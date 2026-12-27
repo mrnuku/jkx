@@ -490,7 +490,71 @@ static void TestIcarusActorBehaviorNames( ) {
 	}
 }
 
+static void TestIcarusRunTaskChannels( ) {
+	using namespace ravenIcarus;
+	unsigned char root[ 768 ]  = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		   = AddIcarusRunFixtureText( root, 8, ID_TASK, "door" );
+	end						   = AddIcarusLoopFixtureBlock( root, end, ID_DECLARE, 2 );
+	end						   = AddIcarusLoopFixtureNumber( root, end, float( TK_STRING ) );
+	end						   = AddCameraFixtureText( root, end, "alias" );
+	end						   = AddIcarusLoopFixtureBlock( root, end, ID_SET, 2 );
+	end						   = AddCameraFixtureText( root, end, "alias" );
+	end						   = AddCameraFixtureText( root, end, "open" );
+	end						   = AddIcarusRunFixtureText( root, end, ID_RUN, "scenes/end" );
+	end						   = AddIcarusLoopFixtureBlock( root, end, ID_SET, 2 );
+	end						   = AddCameraFixtureText( root, end, "SET_USESCRIPT" );
+	end						   = AddCameraFixtureText( root, end, "NULL" );
+	end						   = AddIcarusLoopFixtureBlock( root, end, ID_WAIT, 1 );
+	end						   = AddIcarusLoopFixtureNumber( root, end, 50 );
+	end						   = AddIcarusLoopFixtureBlock( root, end, ID_BLOCK_END, 0 );
+	end						   = AddIcarusRunFixtureText( root, end, ID_DO, "door" );
+	end						   = AddIcarusRunFixtureText( root, end, ID_USE, "bell" );
+	end						   = AddIcarusRunFixtureText( root, end, ID_WAIT, "door" );
+	unsigned char child[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  length	   = AddIcarusLoopFixtureBlock( child, 8, ID_MOVE, 5 );
+	length					   = AddCameraFixtureTypedFloat( child, length, TK_VECTOR, float( TK_VECTOR ) );
+	for ( int value : { 32, 0, 0, 250 } ) {
+		length = AddIcarusLoopFixtureNumber( child, length, float( value ) );
+	}
+	length = AddIcarusLoopFixtureBlock( child, length, ID_SET, 2 );
+	length = AddCameraFixtureText( child, length, "SET_ENDFRAME" );
+	length = AddIcarusLoopFixtureNumber( child, length, 7 );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		char				failure[ 512 ];
+		uint64_t			work   = 100000;
+		icarusRunFixture_t	source = { child, length, 0 };
+		Check( view.Open( root, end, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "grouped", &file, result, failure, work,
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ) &&
+				   source.loads == 1,
+			   "RUN inside a retained task lost the current group" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *move   = strstr( script, "owner.setKey( \"script_move_task\", \"grouped_8\" )" );
+		const char *clear  = move ? strstr( move, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"\" )" ) : NULL;
+		const char *wait   = clear ? strstr( clear, "sys.jkxWaitMS( 50.000000000 )" ) : NULL;
+		const char *bell   = wait ? strstr( wait, "owner.useNamedTarget( \"bell\"" ) : NULL;
+		Check( bell && strstr( bell, "owner.getKey( \"script_move_task\" ) == \"grouped_8\"" ),
+			   "Register and BSET writes dropped a concurrent child move" );
+		if ( mode != 2 ) {
+			const char *assigned =
+				move ? strstr( move, "owner.setKey( \"script_frame_grouped_8\", owner.getKey( \"anim_serial\" ) )" )
+					 : NULL;
+			Check( assigned && clear && assigned < clear && bell &&
+					   strstr( bell, "owner.getKey( \"anim_serial\" ) == owner.getKey( \"script_frame_grouped_8\" )" ),
+				   "Frame token was captured after yielding or lost before the delayed WAIT" );
+		} else {
+			Check( strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_ENDFRAME" ) && !strstr( script, "anim_pending" ),
+				   "Server stub started a campaign frame join" );
+		}
+	}
+}
+
 static void TestIcarusExpressions( ) {
+	TestIcarusRunTaskChannels( );
 	TestIcarusActorBehaviorNames( );
 	TestIcarusReceiverWait( );
 	TestIcarusInsertedRunReturn( );

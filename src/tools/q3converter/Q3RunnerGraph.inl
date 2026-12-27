@@ -45,6 +45,10 @@ struct runnerStage_t {
 	runnerCurve_t rgbCurve;
 	bool		  pairedTint = false;
 	bool		  evenDistribution = false;
+	bool		  cheapOrigin	   = false;
+	bool		  sphere		   = false;
+	bool		  radial		   = false;
+	float		  height[ 2 ]	   = { };
 	runnerCurve_t sizeCurve;
 	runnerCurve_t lengthCurve;
 	float bounce[ 2 ]	  = { };
@@ -117,10 +121,9 @@ static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int componen
 }
 
 struct bossShape_t {
-	float height[ 2 ] = { };
+	bool  sphere	  = false;
 	float top[ 2 ]	  = { };
 	float topEnd[ 2 ] = { };
-	bool  sphere	  = false;
 	bool  cylinder	  = false;
 };
 
@@ -141,7 +144,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				   stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
 		}
 		if ( shape && !key.Icmp( "height" ) ) {
-			if ( !RunnerRange( lex, shape->height, 1 ) ) {
+			if ( !RunnerRange( lex, stage.height, 1 ) ) {
 				return false;
 			}
 		} else if ( shape && !key.Icmp( "radius" ) ) {
@@ -213,8 +216,11 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.pairedTint |= !flag.Icmp( "rgbComponentInterpolation" );
 				stage.evenDistribution |= !flag.Icmp( "evenDistribution" );
-				if ( shape && !flag.Icmp( "orgOnSphere" ) ) {
-					shape->sphere = true;
+				if ( shape ) {
+					shape->sphere |= !flag.Icmp( "orgOnSphere" );
+					stage.sphere = shape->sphere;
+					stage.radial |= !flag.Icmp( "axisFromSphere" );
+					stage.cheapOrigin |= !flag.Icmp( "cheapOrgCalc" );
 				}
 			}
 		} else if ( debris && stage.sound && !key.Icmp( "spawnFlags" ) ) {

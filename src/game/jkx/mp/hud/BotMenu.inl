@@ -160,12 +160,14 @@ static void DrawBotMenuMP( ) {
 	const bool overButton = voicePointer ? jkx::botMenu_t::Hit( voiceMouseX, voiceMouseY, gameLocal.IsTeamGame( ) ) == 3
 										 : voiceSelection == 3;
 	DrawArenaPopupMP( true, overButton );
+	const idVec4 pulse = colorWhite * jkx::MenuFocusPulse( gameLocal.realClientTime );
 	const idVec4 gold( 1, .682f, 0, 1 );
 	const idVec4 muted( .5f, .5f, .5f, 1 );
 	const int	 x = academy ? 187 : 167;
 	for ( int i = 0; i < 3; ++i ) {
 		const idVec4 &color = i == 1 && !gameLocal.IsTeamGame( ) ? muted
-							  : i == voiceSelection || !academy	 ? colorWhite
+							  : i == voiceSelection				 ? pulse
+							  : !academy						 ? colorWhite
 																 : gold;
 		const int	  y		= 59 + 30 * i;
 		const char	 *value =
@@ -178,7 +180,7 @@ static void DrawBotMenuMP( ) {
 		jkxClassicMatchHud::Text( value, x + 8, y, 335 - x, color, 1.2f, false, true );
 	}
 	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_981213" ), academy ? 205 : 225, 151, 160,
-							  voiceSelection == 3 ? colorWhite
+							  voiceSelection == 3 ? pulse
 							  : academy			  ? gold
 												  : idVec4( .65f, .65f, 1, 1 ),
 							  1.3f );

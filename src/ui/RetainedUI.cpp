@@ -184,6 +184,19 @@ void RefreshInterfaceVariant() {
 		ui_interfaceVariant.GetString());
 }
 
+// Opt in only for authored material declarations. Ordinary retained
+// images keep the generated UI stage and its normal/additive blend mode.
+static const idMaterial *RetainedPictureMaterial( const std::string &source, bool additive ) {
+	if ( source.compare( 0, 8, "q4-decl/" ) == 0 ) {
+		const std::string name = source.substr( 8 );
+		if ( additive || name.empty( ) || !openq4::ui::ValidImageSource( name ) ) {
+			return NULL;
+		}
+		return declManager->FindMaterial( name.c_str( ), false );
+	}
+	return declManager->FindMaterial( ( ( additive ? "_retainedAdd/" : "_retained/" ) + source ).c_str( ) );
+}
+
 class EngineHost final : public openq4::ui::Host {
 public:
 	bool timingRequested=false;
@@ -349,12 +362,10 @@ public:
 			const auto& model=modelScenes[slot-1]; width=model.width; height=model.height;
 			return reinterpret_cast<std::uintptr_t>(model.material);
 		}
-		// The spike's images are direct image paths/generated font pages. Full
-		// legacy multi-stage materials and movies need their own draw operation.
 		// Additive pictures (image-blend additive) add their light to the target.
 		const bool additive = source.compare(0,7,"q4-add/") == 0;
 		if (additive) source = source.substr(7);
-		const idMaterial* material = declManager->FindMaterial(((additive ? "_retainedAdd/" : "_retained/") + source).c_str());
+		const idMaterial *material = RetainedPictureMaterial( source, additive );
 		if (material == NULL || material->GetState() == DS_DEFAULTED) return 0;
 		width = material->GetImageWidth(); height = material->GetImageHeight();
 		if (width <= 0 || height <= 0) {
@@ -2930,11 +2941,11 @@ int RetainedUI_PromptGlyphs() {
 int RetainedUI_ViewCount() { return static_cast<int>(views.size()); }
 void RetainedUI_PrecacheImage(const std::string& source, bool additive) {
 	if (source.empty() || !openq4::ui::ValidImageSource(source)) return;
-	declManager->FindMaterial(((additive ? "_retainedAdd/" : "_retained/") + source).c_str());
+	RetainedPictureMaterial( source, additive );
 }
 void RetainedUI_ReloadImage(const std::string& source, bool additive) {
 	if (source.empty() || !openq4::ui::ValidImageSource(source)) return;
-	if (const idMaterial* material = declManager->FindMaterial(((additive ? "_retainedAdd/" : "_retained/") + source).c_str()))
+	if ( const idMaterial *material = RetainedPictureMaterial( source, additive ) )
 		material->ReloadImages(false);
 }
 bool RetainedUI_ViewFailed(retainedUIView_t* view) { return !RegisteredView(view) || view->failed; }

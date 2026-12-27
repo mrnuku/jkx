@@ -359,6 +359,21 @@ void rvParticle::HandleEndLength(rvBSE* effect, rvParticleTemplate* pt, rvPartic
 	}
 }
 
+void rvParticle::AdmitBirth( rvBSE *effect, rvSegment *segment, rvParticleTemplate *pt, float time ) {
+	const int lateMsec = effect->GetPresentationMsec( ) - idMath::Ftoi( mStartTime * 1000.0f + 0.5f );
+	// Lifetime starts now, even for an overdue primitive. A relative bolt
+	// uses its current attachment transform and receives zero lateness.
+	FinishSpawn( effect, segment, time, mFraction, vec3_origin, mat3_identity );
+	const bool moving =
+		pt->GetType( ) == PTYPE_SPRITE || pt->GetType( ) == PTYPE_ORIENTED || pt->mRavenTail || pt->mRavenEmitter;
+	if ( moving && !GetLocked( ) && lateMsec > 0 ) {
+		for ( int i = 0; i < 3; ++i ) {
+			openq4::bse::RavenLateMotion( mInitPos[ i ], mVelocity[ i ], mAcceleration[ i ], lateMsec );
+		}
+		mPosition = mInitPos;
+	}
+}
+
 void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime, float fraction, const idVec3& initOffset, const idMat3& initAxis) {
 	if (!effect || !segment) {
 		return;
@@ -447,7 +462,11 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 			normal.Normalize();
 		}
 		if (hasAccel) {
-			mAcceleration = normal.ToMat3() * mAcceleration;
+			// Raven's velocity and acceleration are independent vectors in
+			// the effect frame. Tilting one with the other bends flame jets.
+			if ( !st->GetRavenBurst( ) ) {
+				mAcceleration = normal.ToMat3( ) * mAcceleration;
+			}
 			if (hasFriction && (mAcceleration.x != 0.0f || mAcceleration.y != 0.0f || mAcceleration.z != 0.0f)) {
 				normal = mAcceleration;
 				normal.Normalize();
@@ -467,6 +486,7 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 		// extrapolate the emitter's last movement to a future birth.
 		mInitEffectPos = effect->GetOriginalOrigin( );
 		mInitAxis	   = effect->GetOriginalAxis( );
+		st->SpawnRavenOffset( mInitAxis, mInitPos, mVelocity, mAcceleration );
 	} else {
 		mInitEffectPos = effect->GetCurrentOrigin();
 		mInitAxis = effect->GetCurrentAxis();
@@ -598,7 +618,11 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 		// into the current local frame used by the particle simulation.
 		const idVec3 gravityWorld =
 			pt->WorldGravity( ) ? idVec3( 0, 0, gravityScale ) : effect->GetGravity( ) * gravityScale;
-		mAcceleration += effect->GetCurrentAxisTransposed() * gravityWorld;
+		if ( st->GetRavenBurst( ) && !GetLocked( ) ) {
+			mAcceleration += mInitAxis.Transpose( ) * gravityWorld;
+		} else {
+			mAcceleration += effect->GetCurrentAxisTransposed( ) * gravityWorld;
+		}
 	}
 
 	HandleTiling(pt);

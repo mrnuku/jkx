@@ -1,6 +1,14 @@
 #pragma once
 
 namespace jkx {
+// CG_AddBracketedEnt reserves MAX_CLIENTS + 16 entries before any
+// projection or visibility checks. The PC release has 32 player slots.
+constexpr int bracketCapacityJK3MP = 32 + 16;
+
+constexpr bool BracketRangeJK3MP( bool targeted, float distance ) {
+	return targeted || distance >= 2000;
+}
+
 constexpr float asteroidRangeJK3MP = 10000.0f;
 
 constexpr bool AsteroidInRangeJK3MP( float distance, float radius ) {

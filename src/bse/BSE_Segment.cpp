@@ -66,6 +66,7 @@ ID_INLINE void BSE_BoundTriSurf(srfTriangles_t* tri) {
 }
 
 void rvSegment::FreeParticleArray(void) {
+	mScheduledHead = NULL;
 	if (!mParticles) {
 		mUsedHead = NULL;
 		mUsedTail = NULL;
@@ -316,10 +317,16 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 	// InitLight publishes a render light immediately. Raven checks both
 	// admission and removal on the presentation clock, even across snapshots.
 	rvSegmentTemplate *st = ( rvSegmentTemplate * )mEffectDecl->GetSegmentTemplate( mSegmentTemplateHandle );
-	if ( st && st->mSegType == SEG_LIGHT && st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK ) ) {
+	if ( st && ( st->GetRavenBurst( ) ||
+				 ( st->mSegType == SEG_LIGHT && st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK ) ) ) ) {
 		time = presentationTime;
 	}
-	if (time < mSegStartTime) {
+	// Reserve the batch at dispatch, including stages whose minimum delay
+	// is nonzero. The due list below owns each subsequent creation time.
+	const float dispatch = st && st->mSegType == SEG_SPAWNER && st->GetRavenBurst( )
+							   ? mSegStartTime - st->mLocalStartTime.x
+							   : mSegStartTime;
+	if ( time < dispatch ) {
 		return false;
 	}
 	if (!st || !st->GetEnabled() || st->DetailCull()) {
@@ -382,7 +389,7 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 			const float sample = AttenuateCount( effect, st, mCount.x, mCount.y );
 			const int	count  = st->GetRavenBurst( ) ? openq4::bse::RavenBurstCount( sample, mCount.x != mCount.y )
 													  : static_cast<int>( sample );
-			SpawnParticles(effect, st, mSegStartTime, idMath::ClampInt(0, GetSegmentParticleCap(), count));
+			SpawnParticles( effect, st, mSegStartTime, idMath::ClampInt( 0, GetSegmentParticleCap( ), count ), time );
 		}
 		SetExpired(true);
 		return true;
@@ -493,6 +500,9 @@ bool rvSegment::UpdateParticles(rvBSE* effect, float time) {
 		return false;
 	}
 
+	if ( mScheduledHead ) {
+		AdmitScheduledParticles( effect, st, time );
+	}
 	Handle(effect, time);
 
 	// Finish marks every segment that needs per-particle work as complex: constant,
@@ -507,7 +517,7 @@ bool rvSegment::UpdateParticles(rvBSE* effect, float time) {
 
 	rvBSEManagerLocal::AddPerfCounter(PERF_NUM_PARTICLES, mActiveCount);
 	rvBSEManagerLocal::AddPerfCounter(PERF_NUM_SEGMENTS);
-	return mUsedHead != NULL;
+	return mUsedHead != NULL || mScheduledHead != NULL;
 }
 
 void rvSegment::CalcCounts(rvBSE* effect, float time) {

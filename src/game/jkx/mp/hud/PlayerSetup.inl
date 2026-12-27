@@ -35,7 +35,9 @@ static void SetupPictureMP( const jkx::playerSetupMP_t &setup, const char *name,
 		return;
 	}
 	const idStr slot = va( "layer%d_", setup.layers++ );
-	setup.document->SetStateString( slot + "image", texture );
+	// Animated frames must keep all material stages when submitted in
+	// the retained item order. Raw portraits still use the image wrapper.
+	setup.document->SetStateString( slot + "image", image->GetNumStages( ) > 1 ? va( "q4-decl/%s", name ) : texture );
 	setup.document->SetStateBool( slot + "visible", true );
 	const char *const axes[]	 = { "x", "y", "w", "h" };
 	const char *const channels[] = { "r", "g", "b", "a" };

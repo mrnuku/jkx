@@ -181,8 +181,18 @@ def check_controls(game):
                 raise ValueError("Missing Force template hover border")
         if (round(nodes["fcflist"]["height"]["value"] * 4.8) != 110
                 or round(nodes["fcf-selected"]["height"]["value"] * 4.8) != 17
-                or states["templatesavebutton.image"] != {"state": "button"}):
+                or states["templatesavebutton.image"] != states["applyjoinbutton.image"]):
             raise ValueError("Incorrect Force template row or save highlight")
+        def panel(leaf):
+            return {"op": "select", "args": [{"state": "academy"}, "q4-decl/jk3/hud/player/" + leaf,
+                                              "q4-decl/jk2/hud/player/" + leaf]}
+
+        if (states["applyjoinbutton.image"] != panel("menu_buttonback")
+                or states["playerconfigtitle.image"] != panel("menu_blendbox")):
+            raise ValueError("Missing animated Force panel material")
+        for key in ("academySide", "outcastSide"):
+            if states[key + ".image"]["args"] != [{"state": "darkSide"}, panel("menu_blendboxr"), panel("menu_blendbox")]:
+                raise ValueError("Force alignment must select the matching animated material")
         for name in ("guis/hud/classic_cursor.rui", "guis/hud/mission_failed.rui"):
             if package.read(name) != (ROOT / "content/jkx" / name).read_bytes():
                 raise ValueError(f"Stale retained overlay {name}")
@@ -219,14 +229,18 @@ def check_controls(game):
         popup = json.loads(data[data.index(b"{"):])
         states = {b["id"]: b["value"] for b in popup["bindings"]}
         for node, expected in zip(popup["root"]["children"], ((105, 40, 240, 128), (125, 134, 200, 30),
-                                                             (10, 100, 180, 260)), strict=True):
+                                                             (10, 100, 180, 260), (10, 105, 180, 26)), strict=True):
             props = node["properties"]
             key = node["id"]
             rect = tuple(round(props[k]["value"] * dim / 100) for k, dim in
                          zip(("left", "top", "width", "height"), (640, 480, 640, 480)))
-            if rect != expected or states[key + ".show"]["args"][0] != {"state": key}:
+            visible = "voice" if key == "voiceTitle" else key
+            if rect != expected or states[key + ".show"]["args"][0] != {"state": visible}:
                 raise ValueError(f"Incorrect arena popup rectangle or visibility on {key}")
-            if key == "okButton" and props["image-blend"]["value"] != "additive":
+            if key == "voiceTitle" and (props["image"]["value"] != "q4-decl/jk3/hud/player/menu_blendbox"
+                                        or states["voiceTitle.height"]["args"][0] != {"state": "voiceGroup"}):
+                raise ValueError("Missing voice group title expansion")
+            if key == "okButton" and states[key + ".image"] != panel("menu_buttonback"):
                 raise ValueError("Add bot lost its OK highlight")
         name = "guis/hud/mission_loadout.rui"
         data = package.read(name)

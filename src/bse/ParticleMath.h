@@ -27,6 +27,17 @@ constexpr int RavenDelayMsec( int span, int index, int count, bool even, float r
 	return span > 0 && count > 0 ? static_cast<int>( even ? index * ( float( span ) / count ) : span * random ) : 0;
 }
 
+// FxScheduler::CreateEffect advances velocity first. Its position estimate
+// deliberately uses that updated velocity in BOTH terms in all four games.
+constexpr void RavenLateMotion( float &position, float &velocity, float acceleration, int lateMsec ) {
+	if ( lateMsec > 0 ) {
+		const float elapsed	   = lateMsec * 0.001f;
+		const float halfSquare = elapsed * elapsed * 0.5f;
+		velocity += elapsed * acceleration;
+		position = position + elapsed * velocity + halfSquare * velocity;
+	}
+}
+
 // Raven chooses media at birth. A single shader must not consume a draw.
 template<typename Draw> constexpr int ParticleMaterialIndex( int choices, Draw draw ) {
 	return choices > 1 ? draw( 0, choices - 1 ) : 0;

@@ -168,7 +168,8 @@ public:
 	rvParticle* InitParticleArray(rvBSE* effect);
 	rvParticle* GetFreeParticle(rvBSE* effect);
 	rvParticle* SpawnParticle(rvBSE* effect, rvSegmentTemplate* st, float birthTime, const idVec3& initPos = vec3_origin, const idMat3& initAxis = mat3_identity);
-	void					SpawnParticles(rvBSE* effect, rvSegmentTemplate* st, float birthTime, int count);
+	void SpawnParticles( rvBSE *effect, rvSegmentTemplate *st, float birthTime, int count, float time );
+	void AdmitScheduledParticles( rvBSE *effect, rvSegmentTemplate *st, float time );
 	void					LinkUsedParticle(rvSegmentTemplate* st, rvParticle* particle);
 
 	void					AllocateSurface(rvBSE* effect, idRenderModel* model);
@@ -201,6 +202,7 @@ protected:
 	int						mActiveCount;					// Number of active particles 
 
 	rvParticle* mFreeHead;						// Linked list of particles
+	rvParticle *mScheduledHead = NULL;			// Reserved slots, not yet visible to motion, trails or rendering.
 	rvParticle* mUsedHead;
 	// openQ4: the last particle of the used list, how many it holds and the end
 	// times of its first and last particles, kept by every change to the list, so
@@ -231,6 +233,9 @@ enum {
 	STFLAG_CALCULATE_DURATION = BITT< 14 >::VALUE,
 	STFLAG_RAVEN_BURST		  = BITT<15>::VALUE,
 	STFLAG_RAVEN_EVEN		  = BITT<16>::VALUE,
+	STFLAG_RAVEN_WORLD_OFFSET = BITT<17>::VALUE,
+	STFLAG_RAVEN_SPHERE		  = BITT<18>::VALUE,
+	STFLAG_RAVEN_RADIAL		  = BITT<19>::VALUE,
 };
 
 class rvSegmentTemplate
@@ -277,6 +282,8 @@ public:
 	bool GetRavenBurst( void ) const {
 		return ( mFlags & STFLAG_RAVEN_BURST ) != 0;
 	}
+
+	void SpawnRavenOffset( const idMat3 &axis, idVec3 &position, idVec3 &velocity, idVec3 &acceleration ) const;
 
 	void					SetEnabled(bool enabled) { SetFlag(enabled, STFLAG_ENABLED); }
 	void					SetLocked(bool locked) { SetFlag(locked, STFLAG_LOCKED); }
@@ -340,6 +347,7 @@ private:
 	idVec2					mLocalDuration;					// Min and max duration
 	idVec2					mAttenuation;					// How effect fades off to the distance
 	idVec4					mCameraShake; // Intensity and radius ranges, or zero for native attenuation
+	idVec4					mRavenSphere;
 	float					mParticleCap;
 	float					mScale;
 	float					mDetail;						// bse_scale value that culls out this segment

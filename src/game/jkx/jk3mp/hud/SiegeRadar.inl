@@ -56,11 +56,16 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 						   : -1;
 	const bool teams = gameLocal.IsTeamGame( );
 	const int  side	 = !teams ? 0 : view.team == TEAM_MARINE ? 1 : view.team == TEAM_STROGG ? 2 : 0;
-	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
-		if ( ent == ride || !ent->IsType( jkxMount::Type ) || ent->GetInstance( ) != view.GetInstance( ) ||
+	// SV_QsortEntityNumbers establishes slot order before CG_AddBracketedEnt.
+	// A replacement in a reused slot keeps that priority.
+	int count = 0;
+	for ( int slot = MAX_CLIENTS; slot < ENTITYNUM_MAX_NORMAL && count < jkx::bracketCapacityJK3MP; ++slot ) {
+		idEntity *ent = gameLocal.entities[ slot ];
+		if ( !ent || ent == ride || !ent->IsType( jkxMount::Type ) || ent->GetInstance( ) != view.GetInstance( ) ||
 			 ent->IsHidden( ) || ent->fl.networkStale ) {
 			continue;
 		}
+		++count;
 		const jkxMount &mount  = *static_cast<const jkxMount *>( ent );
 		const idVec3	origin = RadarVehicleOriginJK3MP( mount );
 		const idVec3	delta  = origin - camera->vieworg;
@@ -75,8 +80,8 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 													   pilot ? gameLocal.GetSpawnId( pilot ) : -1, lock, aim );
 		// Near or occluded vehicles only get brackets while targeted.
 		trace_t trace;
-		if ( !targeted &&
-			 ( distance < 2000 || clip->TracePoint( trace, camera->vieworg, origin, MASK_OPAQUE, ride ) ) ) {
+		if ( !jkx::BracketRangeJK3MP( targeted, distance ) ||
+			 ( !targeted && clip->TracePoint( trace, camera->vieworg, origin, MASK_OPAQUE, ride ) ) ) {
 			continue;
 		}
 		const float radius	 = mount.spawnArgs.GetFloat( "veh_g2radius" );
@@ -193,9 +198,11 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 	jkxClassicHud::ClassicPic( centerX - 60, centerY - 60, 120, 120, background, false, false, true );
 	const rvVehicle *ride	   = view.GetVehicleController( ).GetVehicle( );
 	const jkxMount	*mountView = ride && ride->IsType( jkxMount::Type ) ? static_cast<const jkxMount *>( ride ) : NULL;
-	// CG_DrawRadar draws the list backwards so players cover objective icons.
-	for ( idEntity *ent = gameLocal.spawnedEntities.Prev( ); ent; ent = ent->spawnNode.Prev( ) ) {
-		if ( ent->GetInstance( ) != view.GetInstance( ) || ent->fl.networkStale ) {
+	// CG_DrawRadar reverses the sorted snapshot. The first dangerous rock
+	// owns the shared impact alarm, and players cover objective icons.
+	for ( int i = ENTITYNUM_MAX_NORMAL - 1; i >= MAX_CLIENTS; --i ) {
+		idEntity *ent = gameLocal.entities[ i ];
+		if ( !ent || ent->GetInstance( ) != view.GetInstance( ) || ent->fl.networkStale ) {
 			continue;
 		}
 		idVec4	   color = colorWhite;

@@ -3394,16 +3394,17 @@ static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int coun
 }
 
 enum taskChannel_t {
-	TASK_MOVE	= 1,
-	TASK_ROTATE = 2,
-	TASK_VOICE	= 4,
-	TASK_NAV	= 8,
-	TASK_UPPER	= 16,
+	TASK_MOVE	  = 1,
+	TASK_ROTATE	  = 2,
+	TASK_VOICE	  = 4,
+	TASK_NAV	  = 8,
+	TASK_UPPER	  = 16,
 	TASK_LOWER	  = 32,
 	TASK_LOCATION = 64,
 	TASK_FACING	  = 128,
 	TASK_BEHAVIOR = 256,
-	TASK_ROFF	  = 512
+	TASK_ROFF	  = 512,
+	TASK_FRAME	  = 1024
 };
 
 // All three angle orders supersede TID_ANGLE_FACE on the receiver.
@@ -3435,6 +3436,21 @@ static int AnimationTaskChannels( const char *field ) {
 			   : 0;
 }
 
+static bool ActivationField( const char *field, bool arena );
+
+// DECLARE, FREE and ordinary value or BSET writes complete in Go. They
+// neither own an animation ID nor end a pending task group. The body
+// writer still validates each operand against the selected game.
+static bool ImmediateTaskWrite( const icarusView_t &script, const icarusInstruction_t &op ) {
+	char line[ 384 ];
+	if ( FormatRegisterWrite( script, op, line, true ) ) {
+		return true;
+	}
+	icarusMember_t field;
+	return op.opcode == ID_SET && script.ReadMember( op, 0, field ) &&
+		   ( ActivationField( field.Text( ), false ) || jkx::CampaignBehaviorField( field.Text( ) ) );
+}
+
 // MarkTask assigns commands to the innermost active group. A DO inside
 // this group starts a different one. Only an explicit WAIT joins it.
 // An AFFECT merely dispatches its sequence. Remote moves and animations
@@ -3461,6 +3477,12 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 				at = blocks[ i ].after;
 				break;
 			}
+			case ID_DECLARE:
+			case ID_FREE:
+				if ( !ImmediateTaskWrite( script, op ) ) {
+					return 0;
+				}
+				break;
 			case ID_SET: {
 				icarusMember_t field;
 				if ( !script.ReadMember( op, 0, field ) || !field.Text( ) ) {
@@ -3477,9 +3499,18 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 					break;
 				} else if ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) {
 					channels |= TASK_NAV;
+				} else if ( AsciiEqual( field.Text( ), "set_endframe" ) ) {
+					channels |= TASK_FRAME;
 				} else if ( !AsciiEqual( field.Text( ), "set_walking" ) &&
-							!AsciiEqual( field.Text( ), "set_running" ) ) {
-					return 0;
+							!AsciiEqual( field.Text( ), "set_running" ) && !ImmediateTaskWrite( script, op ) ) {
+					char line[ 384 ];
+					if ( AsciiEqual( field.Text( ), "set_solid" ) ||
+						 ( !FormatBrushSet( script, op, field.Text( ), line, true ) &&
+						   !FormatTaggedOrigin( script, op, field.Text( ), line, true ) &&
+						   !( AsciiEqual( field.Text( ), "set_startframe" ) &&
+							  FormatSourceParmSet( script, op, field.Text( ), line, true ) ) ) ) {
+						return 0;
+					}
 				}
 				break;
 			}
@@ -3508,6 +3539,7 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 				break;
 			}
 			case ID_WAIT:
+			case ID_RUN:
 			case ID_WAITSIGNAL:
 			case ID_SIGNAL:
 			case ID_DO:
@@ -3563,8 +3595,7 @@ static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &ta
 			case ID_SET:
 			case ID_DECLARE:
 			case ID_FREE: {
-				char line[ 384 ];
-				if ( !FormatFloatVariable( script, op, line, true ) ) {
+				if ( !ImmediateTaskWrite( script, op ) ) {
 					return false;
 				}
 				break;
@@ -3653,9 +3684,9 @@ static bool ResolveTaskCalls( const icarusView_t &script, scriptBlock_t *blocks,
 // Raven DO queues work without joining it. These receiver operations finish
 // in the current tick. Dispatch them in source order before the caller's
 // next USE. Solidification retries and timed movement require separate waits.
-static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t &task, bool requireFrame = false ) {
-	bool range = false;
-	if ( task.begin >= task.end ) {
+static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t &task ) {
+
+	if ( !script.AcademySource( ) || task.begin >= task.end ) {
 		return false;
 	}
 	int offset = task.begin;
@@ -3669,7 +3700,7 @@ static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t 
 		if ( op.opcode == ID_SET ) {
 			char		line[ 384 ];
 			const char *field = first.Text( );
-			range |= AsciiEqual( field, "set_endframe" );
+
 			if ( AsciiEqual( field, "set_solid" ) ||
 				 ( !FormatTaggedOrigin( script, op, field, line, true ) &&
 				   !FormatBrushSet( script, op, field, line, true ) &&
@@ -3682,7 +3713,7 @@ static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t 
 		}
 		offset = op.nextOffset;
 	}
-	return offset == task.end && ( range || ( !requireFrame && script.AcademySource( ) ) );
+	return offset == task.end;
 }
 
 static const char *MotionTaskChannel( const icarusView_t &script, const scriptBlock_t &block ) {
@@ -3720,10 +3751,7 @@ static const scriptBlock_t *PreviousMotionTask( const icarusView_t &script, cons
 		}
 		const scriptBlock_t *task = FindLocalTask( blocks, count, block.begin, block.end, name );
 		if ( task ) {
-			return task->receiverGroup || MotionTaskChannel( script, *task ) ||
-						   ImmediateModelTask( script, *task, true )
-					   ? task
-					   : NULL;
+			return task->receiverGroup || MotionTaskChannel( script, *task ) ? task : NULL;
 		}
 	}
 	return NULL;
@@ -4110,6 +4138,21 @@ static bool WriteTaskChannels( const scriptBlock_t &task, const char *stem, bool
 	if ( ( task.channels & TASK_ROFF ) && !WriteRoffTask( task, stem, reset, arena, taskBody, file, result ) ) {
 		return false;
 	}
+	if ( !arena && ( task.channels & TASK_FRAME ) ) {
+		if ( reset ) {
+			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_frame_%s_%d\", \"\" );\n", stem,
+							 task.offset );
+		} else {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\twhile ( !!owner && owner.getKey( \"script_frame_%s_%d\" ) != \"\" && "
+							 "owner.getKey( \"anim_serial\" ) == owner.getKey( \"script_frame_%s_%d\" ) && "
+							 "owner.getFloatKey( \"anim_pending\" ) ) { sys.waitFrame(); }\n",
+							 stem, task.offset, stem, task.offset );
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+	}
 	if ( task.channels & TASK_BEHAVIOR ) {
 		if ( reset ) {
 			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_behavior_%s_%d\", \"\" );\n", stem,
@@ -4299,12 +4342,6 @@ static bool WriteGroupWait( const icarusView_t &script, const scriptBlock_t &tas
 						 "\twhile ( !!owner && owner.getKey( \"%s\" ) == \"%s_%d\" ) { sys.waitFrame(); }\n"
 						 "\tif ( !owner ) { return%s; }\n",
 						 channel, stem, task.offset, taskBody ? " 0" : "" );
-	} else if ( !arena && ImmediateModelTask( script, task, true ) ) {
-		idStr::snPrintf( line, sizeof( line ),
-						 "\twhile ( !!owner && owner.getKey( \"script_frame_%s_%d\" ) != \"\" && "
-						 "owner.getKey( \"anim_serial\" ) == owner.getKey( \"script_frame_%s_%d\" ) && "
-						 "owner.getFloatKey( \"anim_pending\" ) ) { sys.waitFrame(); }\n",
-						 stem, task.offset, stem, task.offset );
 	} else {
 		// Synchronous groups have already returned, including an empty
 		// retained group that has not been started yet.
@@ -4332,10 +4369,6 @@ static bool WriteGroupFunctions( const icarusView_t &script, const scriptBlock_t
 	line[ 0 ] = '\0';
 	if ( !task.receiverGroup && motion ) {
 		idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%s_%d\" );\n", motion, stem, task.offset );
-	} else if ( !arena && ImmediateModelTask( script, task, true ) ) {
-		idStr::snPrintf( line, sizeof( line ),
-						 "\towner.setKey( \"script_frame_%s_%d\", owner.getKey( \"anim_serial\" ) );\n", stem,
-						 task.offset );
 	}
 	if ( *line && !ScriptWrite( file, line, result ) ) {
 		return false;
@@ -4453,17 +4486,11 @@ static bool WriteTaskRoute( const icarusView_t &script, const char *stem, idFile
 				if ( !ScriptWrite( file, line, result ) ) {
 					return false;
 				}
-				if ( block->receiverGroup || MotionTaskChannel( script, *block ) ) {
-					if ( !WriteTaskChannels( *block, stem, true, arena, false, file, result ) ) {
-						return false;
-					}
-					continue;
+				if ( ( block->receiverGroup || MotionTaskChannel( script, *block ) ) &&
+					 !WriteTaskChannels( *block, stem, true, arena, false, file, result ) ) {
+					return false;
 				}
-				if ( arena || !ImmediateModelTask( script, *block, true ) ) {
-					continue;
-				}
-				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_frame_%s_%d\", \"\" );\n", stem,
-								 block->offset );
+				continue;
 			}
 			if ( !ScriptWrite( file, line, result ) ) {
 				return false;
@@ -4682,8 +4709,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( !taskBody && !task ) {
 				task = PreviousMotionTask( script, blocks, count, begin, name.Text( ) );
 			}
-			const bool consumeWait =
-				joined && task && !task->receiverGroup && ( arena || !ImmediateModelTask( script, *task, true ) );
+			const bool consumeWait = joined && task && !task->receiverGroup;
 			if ( !WriteGroupLookup( name.Text( ), task, stem, script.AcademySource( ), taskBody, true, consumeWait,
 									file, result ) ) {
 				return false;
@@ -4698,13 +4724,6 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				// Even an adjacent WAIT must join after all channels start.
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
 								 taskBlock.offset, failureValue );
-			} else if ( !arena && ImmediateModelTask( script, taskBlock, true ) ) {
-				// ENDFRAME owns TID_ANIM_BOTH. Bind the join to this assignment so
-				// a replacement range cannot hold the previous task open.
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n"
-								 "\towner.setKey( \"script_frame_%s_%d\", owner.getKey( \"anim_serial\" ) );\n",
-								 stem, taskBlock.offset, failureValue, stem, taskBlock.offset );
 			} else if ( joined ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return%s; }\n", stem,
 								 taskBlock.offset, failureValue );
@@ -5305,6 +5324,20 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		if ( instruction.opcode == ID_SET && !WriteBehaviorTask( script, instruction, group, stem, file, result ) ) {
 			return false;
 		}
+		if ( !arena && group && ( group->channels & TASK_FRAME ) && instruction.opcode == ID_SET ) {
+			icarusMember_t field;
+			// Only the reached ENDFRAME owns TID_ANIM_BOTH. Capturing at
+			// DO return can steal a replacement issued during a later wait.
+			if ( script.ReadMember( instruction, 0, field ) && field.Text( ) &&
+				 AsciiEqual( field.Text( ), "set_endframe" ) ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\towner.setKey( \"script_frame_%s_%d\", owner.getKey( \"anim_serial\" ) );\n", stem,
+								 group->offset );
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+			}
+		}
 		if ( group && instruction.opcode == ID_PLAY ) {
 			idStr::snPrintf( line, sizeof( line ),
 							 "\towner.setKey( \"script_roff_%s_%d\", owner.getKey( \"roff_token\" ) );\n", stem,
@@ -5744,8 +5777,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	for ( int i = 0; i < count; ++i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		if ( block.calledByTask || ( block.opcode == ID_TASK && block.parentBegin != icarusView_t::FIRST_INSTRUCTION &&
-									 ( block.receiverGroup || MotionTaskChannel( script, block ) ||
-									   ImmediateModelTask( script, block, true ) ) ) ) {
+									 ( block.receiverGroup || MotionTaskChannel( script, block ) ) ) ) {
 			idStr::snPrintf( line, sizeof( line ), "float icarus_%s_task_%d( entity owner, float jkxWaitVoice );\n",
 							 stem, block.offset );
 			if ( !ScriptWrite( file, line, result ) ) {
@@ -6170,10 +6202,12 @@ struct taskFiles_t {
 struct runSource_t {
 	idList<unsigned char> bytes;
 	icarusView_t		  view;
-	uint32_t			  direct	   = 0;
-	uint32_t			  subtree	   = 0;
-	bool				  taskScope	   = false;
-	bool				  importsTasks = false;
+	uint32_t			  direct		  = 0;
+	uint32_t			  subtree		  = 0;
+	uint32_t			  channelPrograms = 0;
+	uint32_t			  taskChildren	  = 0;
+	bool				  taskScope		  = false;
+	bool				  importsTasks	  = false;
 };
 
 struct runLink_t {
@@ -6217,6 +6251,11 @@ static void ResolveTaskScopes( runLink_t &link ) {
 	// Deferred handlers get a separate route even when also reached by RUN.
 	uint32_t flushing = 0;
 	uint32_t shared = 0;
+	// ParseRun changes the sequence, not the current group. Commands
+	// reached inside a TASK still contribute their IDs to that receiver.
+	for ( int i = 0; i < link.bindings.Num( ); ++i ) {
+		shared |= link.sources[ i ].taskChildren;
+	}
 	for ( int i = 1; i < link.bindings.Num( ); ++i ) {
 		if ( link.bindings[ i ].mayFlush ) {
 			flushing |= 1u << i;
@@ -6292,9 +6331,32 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 	runSource_t &source = link.sources[ index ];
 	source.view			= script;
 	icarusInstruction_t instruction;
-	int					offset = icarusView_t::FIRST_INSTRUCTION;
+	int					offset	  = icarusView_t::FIRST_INSTRUCTION;
+	int					taskDepth = 0;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
+		if ( instruction.opcode == ID_TASK ||
+			 ( taskDepth && ( instruction.opcode == ID_IF || instruction.opcode == ID_ELSE ||
+							  instruction.opcode == ID_LOOP || instruction.opcode == ID_AFFECT ) ) ) {
+			++taskDepth;
+		} else if ( taskDepth && instruction.opcode == ID_BLOCK_END ) {
+			--taskDepth;
+		}
+		// A synchronous leaf or a private declaration keeps its own public
+		// entry. Only reachable channel producers need the caller's task ID.
+		if ( !taskDepth ) {
+			icarusMember_t field;
+			const char	  *name =
+				instruction.opcode == ID_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
+			if ( instruction.opcode == ID_MOVE || instruction.opcode == ID_ROTATE || instruction.opcode == ID_PLAY ||
+				 ( instruction.opcode == ID_SOUND && script.ReadMember( instruction, 0, field ) &&
+				   IsVoiceChannel( field.Text( ) ) ) ||
+				 ( name && ( AnimationTaskChannels( name ) || MovementTaskChannel( name ) ||
+							 AsciiEqual( name, "set_endframe" ) || AsciiEqual( name, "set_navgoal" ) ||
+							 AsciiEqual( name, "set_behavior_state" ) ) ) ) {
+				source.channelPrograms |= 1u << index;
+			}
+		}
 		icarusMember_t group;
 		if ( ( instruction.opcode == ID_TASK || instruction.opcode == ID_DO || instruction.opcode == ID_WAIT ) &&
 			 instruction.memberCount == 1 && script.ReadMember( instruction, 0, group ) && group.Text( ) ) {
@@ -6361,6 +6423,11 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			if ( instruction.opcode == ID_RUN ) {
 				source.direct |= 1u << existing;
 				source.subtree |= link.sources[ existing ].subtree;
+				if ( taskDepth ) {
+					source.taskChildren |= link.sources[ existing ].channelPrograms;
+				} else if ( link.sources[ existing ].channelPrograms ) {
+					source.channelPrograms |= link.sources[ existing ].channelPrograms | ( 1u << index );
+				}
 				link.bindings[ index ].routeDraws += child.routeDraws;
 			}
 			if ( child.depthBelow >= link.bindings[ index ].depthBelow ) {
@@ -6379,6 +6446,11 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		if ( instruction.opcode == ID_RUN ) {
 			source.direct |= 1u << childIndex;
 			source.subtree |= link.sources[ childIndex ].subtree;
+			if ( taskDepth ) {
+				source.taskChildren |= link.sources[ childIndex ].channelPrograms;
+			} else if ( link.sources[ childIndex ].channelPrograms ) {
+				source.channelPrograms |= link.sources[ childIndex ].channelPrograms | ( 1u << index );
+			}
 			link.bindings[ index ].routeDraws += link.bindings[ childIndex ].routeDraws;
 		}
 		if ( childDepth >= link.bindings[ index ].depthBelow ) {

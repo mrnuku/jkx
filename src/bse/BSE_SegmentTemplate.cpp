@@ -101,7 +101,7 @@ bool rvSegmentTemplate::Compare(const rvSegmentTemplate& a) const
 	}
 
 	if ( mScale != a.mScale || mDetail != a.mDetail || mAttenuation != a.mAttenuation ||
-		 mCameraShake != a.mCameraShake ) {
+		 mCameraShake != a.mCameraShake || mRavenSphere != a.mRavenSphere ) {
 		return false;
 	}
 
@@ -245,6 +245,7 @@ void rvSegmentTemplate::Duplicate(const rvSegmentTemplate& copy)
 	mScale = copy.mScale;
 	mAttenuation = copy.mAttenuation;
 	mCameraShake	   = copy.mCameraShake;
+	mRavenSphere	   = copy.mRavenSphere;
 	mParticleCap = copy.mParticleCap;
 	mDetail = copy.mDetail;
 	mCount = copy.mCount;
@@ -272,6 +273,7 @@ void rvSegmentTemplate::Init(rvDeclEffect* decl)
 	mLocalDuration.Zero();
 	mAttenuation.Zero();
 	mCameraShake.Zero( );
+	mRavenSphere.Zero( );
 	mParticleCap = 0.0f;
 	mScale = 1.0f;
 	mDetail = 0.0f;
@@ -353,6 +355,11 @@ bool rvSegmentTemplate::Finish(rvDeclEffect* effect)
 		v3 = &mParticleTemplate;
 		mParticleTemplate.Finish();
 		if ( GetRavenBurst( ) ) {
+			// A temporary segment reuses the same particle for every birth.
+			// A scheduled burst needs an independent slot for every due time.
+			if ( mSegType == SEG_SPAWNER && ( GetTemporary( ) || mLocalStartTime.x != mLocalStartTime.y ) ) {
+				return false;
+			}
 			if ( !( mLocalDuration.x >= 0 && mLocalDuration.x <= 3600 && mLocalDuration.y == mLocalDuration.x ) ) {
 				return false;
 			}
@@ -426,6 +433,7 @@ void rvSegmentTemplate::operator=(const rvSegmentTemplate& copy)
 	this->mScale = copy.mScale;
 	this->mAttenuation = copy.mAttenuation;
 	mCameraShake			 = copy.mCameraShake;
+	mRavenSphere			 = copy.mRavenSphere;
 	this->mParticleCap = copy.mParticleCap;
 	this->mDetail = copy.mDetail;
 	this->mCount = copy.mCount;
@@ -461,6 +469,33 @@ void rvSegmentTemplate::SetMaxDuration(rvDeclEffect* effect)
 			effecta = v2->mLocalDuration.x + v2->mLocalStartTime.x + v2->mParticleTemplate.mDuration.y;
 			v3->SetMaxDuration(effecta);
 		}
+	}
+}
+
+void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, idVec3 &velocity,
+										  idVec3 &acceleration ) const {
+	if ( mFlags & STFLAG_RAVEN_WORLD_OFFSET ) {
+		position = axis.Transpose( ) * position;
+	}
+	if ( !( mFlags & STFLAG_RAVEN_SPHERE ) ) {
+		return;
+	}
+	// FxScheduler adds a world-space ellipsoid to the sampled origin.
+	// Both polar angles are uniform, not the area on a bounding sphere.
+	float sx, cx, sy, cy;
+	idMath::SinCos( rvRandom::flrand( 0, idMath::TWO_PI ), sx, cx );
+	idMath::SinCos( rvRandom::flrand( 0, idMath::PI ), sy, cy );
+	const float radius = mRavenSphere.x + rvRandom::flrand( ) * ( mRavenSphere.y - mRavenSphere.x );
+	const float height = mRavenSphere.z + rvRandom::flrand( ) * ( mRavenSphere.w - mRavenSphere.z );
+	idVec3		offset( sx * radius * sy, cx * radius * sy, cy * height );
+	position += axis.Transpose( ) * offset;
+	if ( ( mFlags & STFLAG_RAVEN_RADIAL ) && offset.Normalize( ) > 0 ) {
+		idVec3 right( offset.z, -offset.x, offset.y );
+		right -= offset * ( right * offset );
+		right.Normalize( );
+		const idMat3 radial( offset, right, right.Cross( offset ) );
+		velocity	 = axis.Transpose( ) * ( radial * velocity );
+		acceleration = axis.Transpose( ) * ( radial * acceleration );
 	}
 }
 
@@ -577,6 +612,18 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			}
 			mFlags |= STFLAG_RAVEN_BURST;
 			SetFlag( !token.Icmp( "ravenEvenBurst" ), STFLAG_RAVEN_EVEN );
+		} else if ( !token.Icmp( "ravenWorldOffset" ) ) {
+			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER ) {
+				return false;
+			}
+			mFlags |= STFLAG_RAVEN_WORLD_OFFSET;
+		} else if ( !token.Icmp( "ravenSphere" ) || !token.Icmp( "ravenRadial" ) ) {
+			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER || ( mFlags & STFLAG_RAVEN_SPHERE ) ||
+				 !lexer->Parse1DMatrix( 4, mRavenSphere.ToFloatPtr( ) ) ) {
+				return false;
+			}
+			mFlags |= STFLAG_RAVEN_SPHERE;
+			SetFlag( !token.Icmp( "ravenRadial" ), STFLAG_RAVEN_RADIAL );
 		} else if ( !token.Icmp( "ravenShake" ) ) {
 			if ( mSegType != SEG_SHAKE || !lexer->Parse1DMatrix( 4, mCameraShake.ToFloatPtr( ) ) ||
 				 !openq4::bse::ValidCameraShake( mCameraShake.x, mCameraShake.y, mCameraShake.z, mCameraShake.w ) ) {

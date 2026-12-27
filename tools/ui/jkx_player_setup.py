@@ -27,10 +27,16 @@ def player_setup_document() -> dict:
     return doc.build(ui.group("setup-root", ui.FULL, layers))
 
 
+def panel_material(academy, leaf):
+    # Retain ui.shader's four scrolling stages as well as the additive base.
+    return op("select", academy, "q4-decl/jk3/hud/player/" + leaf, "q4-decl/jk2/hud/player/" + leaf)
+
+
 def arena_popup_document() -> dict:
     """ingame_addbot and ingame_voicechat artwork in original 640 by 480 coordinates."""
     doc = HudDocument("jkx.arena_popup")
     layers = []
+    academy = S(doc.boolean("academy"))
     for key, source, x, y, width, height in (
         ("bot", "panel", 105, 40, 240, 128),
         ("okButton", "accent", 125, 134, 200, 30),
@@ -39,11 +45,17 @@ def arena_popup_document() -> dict:
         props = ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),
                             ui.length(width * 100 / 640, "%"), ui.length(height * 100 / 480, "%"))
         props["display"] = ui.keyword("none")
-        if key == "okButton":
-            props["image-blend"] = ui.keyword("additive")
         doc.show(key, S(doc.boolean(key)))
-        doc.bind(key + ".image", key, "image", S(doc.string(source, "_white")))
+        image = panel_material(academy, "menu_buttonback") if key == "okButton" else S(doc.string(source, "_white"))
+        doc.bind(key + ".image", key, "image", image)
         layers.append(ui.picture(key, "_white", props, fit="fill"))
+    props = ui.absolute(ui.length(10 * 100 / 640, "%"), ui.length(105 * 100 / 480, "%"),
+                        ui.length(180 * 100 / 640, "%"), ui.length(26 * 100 / 480, "%"))
+    props["display"] = ui.keyword("none")
+    doc.show("voiceTitle", S(doc.boolean("voice")))
+    doc.bind("voiceTitle.height", "voiceTitle", "height",
+             op("select", S(doc.boolean("voiceGroup")), 48 * 100 / 480, 26 * 100 / 480))
+    layers.append(ui.picture("voiceTitle", "q4-decl/jk3/hud/player/menu_blendbox", props, fit="fill"))
     return doc.build(ui.group("popup-root", ui.FULL, layers))
 
 
@@ -53,27 +65,34 @@ def force_allocation_document() -> dict:
     layers = []
     unit = S(doc.number("unit", 1))
 
-    def layer(key, x, y, width, height, image, *, hidden=True):
+    academy = S(doc.boolean("academy"))
+    active = S(doc.boolean("templates"))
+    button = panel_material(academy, "menu_buttonback")
+
+    def layer(key, x, y, width, height, image, *, hidden=True, visible=None):
         props = ui.absolute(ui.length(0, "%"), ui.length(y * 100 / 480, "%"),
                             ui.length(0, "%"), ui.length(height * 100 / 480, "%"))
         props["image-color"] = ui.colour([1, 1, 1, 1])
         if hidden:
             props["display"] = ui.keyword("none")
-            doc.show(key, S(doc.boolean(key)))
-        if key != "panel":
+            doc.show(key, S(doc.boolean(key)) if visible is None else visible)
+        if key.startswith("rank_"):
             props["image-blend"] = ui.keyword("additive")
         doc.bind(key + ".left", key, "left", op("+", 50, op("*", unit, (x - 320) * 100 / 640)))
         doc.bind(key + ".width", key, "width", op("*", unit, width * 100 / 640))
-        doc.bind(key + ".image", key, "image", S(doc.string(image, "_white")))
+        doc.bind(key + ".image", key, "image", image if isinstance(image, dict) else S(doc.string(image, "_white")))
         layers.append(ui.picture(key, "_white", props, fit="fill"))
 
     layer("panel", 105, 40, 430, 425, "backdrop", hidden=False)
-    layer("applyjoinbutton", 245, 410, 150, 32, "button")
+    layer("playerconfigtitle", 125, 45, 390, 28, panel_material(academy, "menu_blendbox"), hidden=False)
+    dark = S(doc.boolean("darkSide"))
+    side = op("select", dark, panel_material(academy, "menu_blendboxr"), panel_material(academy, "menu_blendbox"))
+    layer("academySide", 105, 125, 225, 20, side, visible=op("&&", active, academy))
+    layer("outcastSide", 125, 125, 400, 20, side, visible=op("&&", active, op("!", academy)))
+    layer("applyjoinbutton", 245, 410, 150, 32, button)
     # ingame_playerforce.menu uses the same feeder at two different offsets.
     # Preserve the title-specific field and Save button instead of scaling
     # their hit boxes independently from the bitmap text.
-    academy = S(doc.boolean("academy"))
-    active = S(doc.boolean("templates"))
     first = op("select", academy, 121, 125)
     selected = S(doc.number("selection", -1))
     thumb = S(doc.number("thumb", 17))
@@ -89,7 +108,7 @@ def force_allocation_document() -> dict:
         doc.bind(key + ".top", key, "top", op("*", y, 100/480))
         doc.bind(key + ".width", key, "width", op("*", unit, width*100/640))
         if image:
-            doc.bind(key + ".image", key, "image", S(doc.string(image, "_white")))
+            doc.bind(key + ".image", key, "image", image if isinstance(image, dict) else S(doc.string(image, "_white")))
         layers.append(ui.picture(key, "_white", props, fit="fill"))
 
     cell("fcflist", 0, 170, 185, 110, tint=(0, 0, .5, .25))
@@ -105,8 +124,8 @@ def force_allocation_document() -> dict:
     cell("fcf-thumb", 168, op("+", 170, thumb), 16, 16, "scrollbar_thumb", additive=True)
     cell("fcf-selected", 3, op("+", 173, op("*", selected, 17)), 165, 17, tint=(.25, .464, .578, .5),
          visible=op("&&", active, op("&&", op(">=", selected, 0), op("<", selected, 6))))
-    cell("templatesavebutton", 0, op("select", academy, 320, 340), 185, 32, "button",
-         additive=True, visible=op("&&", active, S(doc.boolean("saveFocus"))))
+    cell("templatesavebutton", 0, op("select", academy, 320, 340), 185, 32, button,
+         visible=op("&&", active, S(doc.boolean("saveFocus"))))
     size = 16
     for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
         for step in range(3):

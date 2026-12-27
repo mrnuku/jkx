@@ -2537,10 +2537,12 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL110.** [Training input, team HUD and electricity](../jkx-presentation-source-inventory.md#xl110-training-input), [rank keys](../jkx-force-source-inventory.md#xl110-rank-keys) and [actor callbacks](../jkx-mission-source-inventory.md#xl110-actor-callbacks) passed focused checks. Include title switching, Siege timing, callback reassignment and forked electrical effects in live qualification.
 
+**XL120.** [Animated panels, targeting and effect admission](../jkx-presentation-source-inventory.md#xl120-animated-panels), [Force materials](../jkx-force-source-inventory.md#xl120-force-materials) and [RUN channels](../jkx-mission-source-inventory.md#xl120-run-channels) passed focused checks. Live playback and remote HUD checks remain pending.
+
 <!-- JKX XL begin -->
 <!-- XL schedule 5d713cc2d8e8cdeb2e12283df11b17ff66980c2f27956ae0711ca5fd857f4cee -->
 
-XL0 found 291 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,573 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
+XL0 found 291 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,575 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|

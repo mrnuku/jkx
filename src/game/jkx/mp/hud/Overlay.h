@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// CG_Draw2D waits for positive lock age, even for an instant-lock
+// vehicle weapon. A frozen ray uses the last sample instead.
+constexpr bool DrawLockMP( int elapsed, bool frozen ) {
+	return frozen || elapsed > 0;
+}
+
 // Outcast votes and both team votes precede the lagometer. Academy
 // moves the general vote into the pausable upper-right stack.
 constexpr bool ArenaVoteMP( bool academy, bool teamVote, bool upperRight ) {

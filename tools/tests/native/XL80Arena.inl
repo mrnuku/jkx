@@ -2,6 +2,7 @@
 #include "../../../src/game/jkx/jk3mp/hud/Gauges.h"
 #include "../../../src/game/jkx/jk3mp/hud/SiegeClock.h"
 #include "../../../src/game/jkx/mp/hud/Match.h"
+#include "../../../src/game/jkx/mp/hud/Overlay.h"
 #include "../../../src/game/jkx/mp/hud/Summary.h"
 
 static_assert( jkx::SiegeTimedSideJK3MP( 1800, 1200 ) == 2 );
@@ -21,12 +22,20 @@ static_assert( jkx::BoardTitleMP( true, true, true, true, false ) == jkx::boardT
 
 // A target crosses behind the camera after two visible wedges. The
 // next clear ray must freeze the five acquired wedges, not the two heard.
+static_assert( !jkx::DrawLockMP( 0, false ) );
+static_assert( !jkx::DrawLockMP( -1, false ) );
+static_assert( jkx::DrawLockMP( 1, false ) );
+static_assert( jkx::DrawLockMP( 0, true ) );
 static_assert( jkx::LockSampleJK3MP( 0, false, 8, 2 ) == -1 );
 static_assert( jkx::LockSampleJK3MP( 100, false, 5, 2 ) == 5 );
 static_assert( jkx::LockSampleJK3MP( 100, true, 8, 5 ) == 5 );
 static_assert( jkx::LockSampleJK3MP( 100, false, 8, 5 ) == 8 );
 
 // Occupied craft override the map team. Empty neutral craft remain white.
+static_assert( jkx::bracketCapacityJK3MP == 48 );
+static_assert( !jkx::BracketRangeJK3MP( false, 1999.9f ) );
+static_assert( jkx::BracketRangeJK3MP( false, 2000 ) );
+static_assert( jkx::BracketRangeJK3MP( true, 1 ) );
 static_assert( jkx::BracketSideJK3MP( true, true, 2, 1 ) == 1 );
 static_assert( jkx::BracketSideJK3MP( true, false, 1, 1 ) == -1 );
 static_assert( jkx::BracketSideJK3MP( false, false, 0, 0 ) == 0 );

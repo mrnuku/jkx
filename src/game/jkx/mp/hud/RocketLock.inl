@@ -41,10 +41,13 @@ static const idEntity *VehicleLockJK3MP( idPlayer &view, rvVehicle &ride, int &c
 	if ( !info ) {
 		return NULL;
 	}
-	const int start	   = args.GetInt( "rocketLockTime" );
+	const int  start  = args.GetInt( "rocketLockTime" );
+	const bool frozen = args.GetBool( "rocketLockFrozen" );
+	if ( !jkx::DrawLockMP( gameLocal.time - start, frozen ) ) {
+		return NULL;
+	}
 	const int acquired = jkx::rocketLock_t::VehicleWedges( gameLocal.time - start, info->GetInt( "veh_lockOnTime" ) );
-	count			   = jkx::LockSampleJK3MP( start, args.GetBool( "rocketLockFrozen" ), acquired,
-											   view.spawnArgs.GetInt( "rocketLastValid" ) );
+	count			   = jkx::LockSampleJK3MP( start, frozen, acquired, view.spawnArgs.GetInt( "rocketLastValid" ) );
 	return count < 0 ? NULL : target;
 }
 
@@ -61,9 +64,13 @@ void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 	if ( ride ) {
 		target = VehicleLockJK3MP( view, *ride, count );
 	} else if ( view.weapon && view.weapon->IsType( jkxWeaponRocket::Type ) ) {
-		const jkxWeaponRocket &weapon = *static_cast<jkxWeaponRocket *>( view.weapon );
-		target						  = weapon.LockTarget( );
-		count						  = jkx::rocketLock_t::Wedges( weapon.LockTime( ), !arena || jkx::SiegeJK3MP( ) );
+		const jkxWeaponRocket &weapon  = *static_cast<jkxWeaponRocket *>( view.weapon );
+		const int			   elapsed = weapon.LockTime( );
+		if ( arena && !jkx::DrawLockMP( elapsed, false ) ) {
+			return;
+		}
+		target = weapon.LockTarget( );
+		count  = jkx::rocketLock_t::Wedges( elapsed, !arena || jkx::SiegeJK3MP( ) );
 	}
 	if ( !target || ( arena && jkxWeaponRocket::FriendlyLockMP( view, *target, true ) ) ) {
 		return;

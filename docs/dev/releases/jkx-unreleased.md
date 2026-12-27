@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer restores animated menu backgrounds and focus highlights for Force selection, Add Bot and Academy voice commands.
+
 - Keyboard navigation follows the visible Force ranks. Use Page Up and Page Down to select templates, or Home and End to browse without changing your build.
 - The Classic team HUD keeps the timer below teammate rows. Academy Siege displays the original first-side clock on maps with two time limits.
 

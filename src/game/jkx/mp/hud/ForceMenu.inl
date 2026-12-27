@@ -1,4 +1,5 @@
 #include "../PlayerSetup.h"
+#include "../../hud/MenuPaint.h"
 
 static const char *MatchLabelMP( const char *leaf, const char *fallback );
 
@@ -52,8 +53,7 @@ static void ForcePageMP( const jkx::forceMenu_t &menu, float unit, int highlight
 	const char *title = menu.academy ? "jk3" : "jk2";
 	doc->SetStateFloat( "unit", unit );
 	doc->SetStateString( "backdrop", declManager->FindMaterial( va( "%s/hud/menu_box_ingame", title ) )->ImageName( ) );
-	doc->SetStateString( "button",
-						 declManager->FindMaterial( va( "%s/classic/menu_buttonback", title ) )->ImageName( ) );
+	doc->SetStateBool( "darkSide", menu.powers.side == 2 );
 	doc->SetStateBool( "applyjoinbutton", highlight == jkx::forceMenu_t::Commit );
 	for ( int row = 0; row < 13; ++row ) {
 		for ( int step = 0; step < 3; ++step ) {
@@ -83,14 +83,6 @@ static void ForcePageMP( const jkx::forceMenu_t &menu, float unit, int highlight
 	doc->Redraw( gameLocal.realClientTime );
 	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
-	renderSystem->DrawStretchPic( 320 - 195 * unit, 45, 390 * unit, 28, 0, 0, 1, 1,
-								  declManager->FindMaterial( va( "%s/hud/player/menu_blendbox", title ) ) );
-	if ( active ) {
-		renderSystem->DrawStretchPic( 320 - ( menu.academy ? 215 : 195 ) * unit, 125,
-									  ( menu.academy ? 225 : 400 ) * unit, 20, 0, 0, 1, 1,
-									  declManager->FindMaterial( va( "%s/hud/player/menu_blendbox%s", title,
-																	 menu.powers.side == 2 ? "r" : "" ) ) );
-	}
 }
 
 #include "../../jk3sp/Character.h"
@@ -153,6 +145,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 	const float	 rowScale	  = academy ? 1.f : .9f;
 	const float	 headingScale = academy ? 1.f : .57f;
 	const idVec4 muted( .5f, .5f, .5f, 1 );
+	const idVec4 pulse = colorWhite * jkx::MenuFocusPulse( gameLocal.realClientTime );
 	ForcePageMP( *menu, unit, highlight );
 	Text( menu->chooseJedi ? ForceLabelMP( academy, 25 ) : common->GetLocalizedString( "#str_989934" ),
 		  menu->chooseJedi ? 320 - 90 * unit : 320, 59, ( menu->chooseJedi ? 187 : 378 ) * unit, heading, .9f );
@@ -160,7 +153,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 		const idStr label = ForceLabelMP( academy, 26 );
 		const idStr value = ForceLabelMP( academy, menu->jedi ? 27 : 28 );
 		Text( va( "%s < %s >", label.c_str( ), value.c_str( ) ), 320 + 102 * unit, 59, 181 * unit,
-			  highlight == jkx::forceMenu_t::Jedi ? colorWhite : gold );
+			  highlight == jkx::forceMenu_t::Jedi ? pulse : gold );
 	}
 	if ( !menu->jedi || menu->AllocationDisabled( ) ) {
 		Text( MatchLabelMP( "NOFPSET", academy ? "#str_91205149" : "#str_90000576" ), 320, 220, 390 * unit, muted );
@@ -179,7 +172,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 		const idStr label	  = ForceLabelMP( academy, 19 );
 		const idStr alignment = ForceLabelMP( academy, menu->powers.side == 1 ? 23 : 24 );
 		Text( va( "%s %s", label.c_str( ), alignment.c_str( ) ), 320 - ( academy ? 102 : 98 ) * unit, 135, 175 * unit,
-			  highlight == jkx::forceMenu_t::Side ? colorWhite
+			  highlight == jkx::forceMenu_t::Side ? pulse
 			  : menu->CanChangeSide( )			  ? ( academy ? idVec4( .615f, .615f, .956f, 1 ) : colorWhite )
 												  : muted,
 			  rowScale );
@@ -213,12 +206,12 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 					  headingScale );
 			}
 			SetupNameMP( menu->filename, common->GetLocalizedString( "#str_989930" ), field, top, 185 * unit, top + 30,
-						 highlight == jkx::forceMenu_t::Filename ? colorWhite
+						 highlight == jkx::forceMenu_t::Filename ? pulse
 						 : academy								 ? listColor
 																 : colorWhite,
 						 academy ? 4 : 0, academy ? 1.f : .8f, menu->selected == jkx::forceMenu_t::Filename, academy );
 			Text( common->GetLocalizedString( "#str_989931" ), x + 92 * unit, top + 46, 180 * unit,
-				  highlight == jkx::forceMenu_t::SaveTemplate ? colorWhite : gold, academy ? 1.f : .9f );
+				  highlight == jkx::forceMenu_t::SaveTemplate ? pulse : gold, academy ? 1.f : .9f );
 			if ( menu->saveFailed || ( academy && highlight == jkx::forceMenu_t::SaveTemplate ) ) {
 				Text( common->GetLocalizedString( menu->saveFailed ? "#str_989933" : "#str_989932" ), x, top + 79,
 					  185 * unit, menu->saveFailed ? colorRed : gold, .8f, false, true );
@@ -232,10 +225,10 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 			}
 		}
 	}
-	Text( ForceLabelMP( academy, 21 ), 320, 426, 150 * unit, highlight == jkx::forceMenu_t::Commit ? colorWhite : gold,
+	Text( ForceLabelMP( academy, 21 ), 320, 426, 150 * unit, highlight == jkx::forceMenu_t::Commit ? pulse : gold,
 		  rowScale );
 	Text( ForceLabelMP( academy, 22 ), 320 - 140 * unit, 426, 118 * unit,
-		  highlight == jkx::forceMenu_t::Cancel ? colorWhite : gold );
+		  highlight == jkx::forceMenu_t::Cancel ? pulse : gold );
 	if ( menu->pointer ) {
 		jkx::DrawMenuCursor( academy, true, menu->mouseX, menu->mouseY );
 	}

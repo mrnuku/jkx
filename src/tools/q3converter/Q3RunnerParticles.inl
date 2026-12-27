@@ -131,6 +131,13 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 	if ( interval > 0 ) {
 		fx += va( "duration %g,%g ", interval, interval );
 	}
+	if ( stage.cheapOrigin ) {
+		fx += "ravenWorldOffset ";
+	}
+	if ( stage.sphere ) {
+		fx += va( "%s ( %g %g %g %g ) ", stage.radial ? "ravenRadial" : "ravenSphere", stage.radius[ 0 ],
+				  stage.radius[ 1 ], stage.height[ 0 ], stage.height[ 1 ] );
+	}
 }
 
 static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer,

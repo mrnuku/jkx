@@ -1,5 +1,18 @@
 #include "src/bse/ParticleMath.h"
 
+constexpr bool RavenLateMotionXL( ) {
+	float position = 1.0f;
+	float velocity = 4.0f;
+	openq4::bse::RavenLateMotion( position, velocity, 8.0f, 0 );
+	if ( position != 1.0f || velocity != 4.0f ) {
+		return false;
+	}
+	openq4::bse::RavenLateMotion( position, velocity, 8.0f, 500 );
+	return velocity == 8.0f && position == 6.0f;
+}
+
+static_assert( RavenLateMotionXL( ) );
+
 constexpr bool RavenBoltStreamXL( ) {
 	unsigned int seed = 1;
 	return openq4::bse::BoltDraw( seed ) == 3534.0f / 65536.0f &&

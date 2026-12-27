@@ -151,6 +151,8 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 		}
 		runnerStage_t stage;
 		bossShape_t	  shape;
+		stage.radius[ 0 ] = stage.radius[ 1 ] = stage.height[ 0 ] = stage.height[ 1 ] =
+			outputNamespace.academy ? 10.0f : 1.0f;
 		stage.tail			= !type.Icmp( "Tail" );
 		stage.electricity	= !type.Icmp( "Electricity" );
 		stage.sound			= !type.Icmp( "Sound" );
@@ -236,17 +238,6 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 			RunnerParticle( burst, stage, i, material, false );
 			if ( oriented ) {
 				burst.Replace( "sprite {", "oriented { ravenQuad " );
-			}
-			if ( shape.sphere ) {
-				idStr from;
-				RunnerVector( from, "position", stage.origin );
-				const float r		 = stage.radius[ 1 ];
-				const float h		 = shape.height[ 1 ] > 0 ? shape.height[ 1 ] : r;
-				const float bounds[] = { stage.origin[ 0 ] - r, stage.origin[ 1 ] - r, stage.origin[ 2 ] - h,
-										 stage.origin[ 3 ] + r, stage.origin[ 4 ] + r, stage.origin[ 5 ] + h };
-				idStr		to;
-				RunnerVector( to, "position", bounds, "sphere" );
-				burst.Replace( from, to );
 			}
 			fx += burst;
 		}

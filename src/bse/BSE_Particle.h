@@ -175,6 +175,14 @@ public:
 		return time < mStartTime;
 	}
 
+	void ScheduleBirth( float due, float fraction, rvParticle *next ) {
+		mStartTime = due;
+		mFraction  = fraction;
+		mNext	   = next;
+	}
+
+	void AdmitBirth( rvBSE *effect, rvSegment *segment, rvParticleTemplate *pt, float time );
+
 	bool Expired( float time ) const {
 		return openq4::bse::ParticleExpired( time, mEndTime, BSE_TIME_EPSILON, GetFlag( PTFLAG_RAVEN_CLOCK ) );
 	}

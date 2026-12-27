@@ -41,6 +41,7 @@ static idCVar cg_drawTeamOverlay( "cg_drawTeamOverlay", "1", CVAR_GAME | CVAR_AR
 								  "Show teammates on the classic arena HUD" );
 
 #include "../../common/gamesys/WorldSound.h"
+#include "Overlay.h"
 #include "RocketLock.inl"
 
 #include "CenterPrint.inl"
@@ -438,7 +439,6 @@ void jkxClassicMatchHud::DrawActionTimer( const jkxMultiplayerPlayer &view ) {
 
 #include "PowerIcons.inl"
 #include "Match.inl"
-#include "Overlay.h"
 #include "Chat.inl"
 #include "Team.inl"
 #include "Summary.inl"
@@ -546,6 +546,12 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		}
 	}
 	const bool frozen = gameLocal.mpGame.IsGameplayFrozen( );
+	// CG_Draw2D paints the brackets underneath the upper-right stack.
+	// Holding Scores covers these layers later, but does not stop radar alarms.
+	const bool activeRadar = !frozen && academy && !local->spectating && !local->wantSpectate;
+	if ( activeRadar ) {
+		DrawVehicleBracketsJK3MP( view );
+	}
 	// CG_DrawUpperRight stacks the timer below all teammate rows. OpenJK
 	// restores this Outcast ordering for Academy's optional overlay too.
 	const float teamBottom = !frozen && gameLocal.IsTeamGame( ) ? DrawTeamOverlayMP( view, hud, 0 ) : 0;
@@ -556,8 +562,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const float clockBottom = elapsed ? DrawElapsedMP( hud, teamBottom ) : teamBottom + 15.f + TextScaleMP( 12 );
 	stackBottom				= Max( stackBottom, clockBottom );
 	float radarBottom		= 0;
-	if ( !frozen && academy && !local->spectating && !local->wantSpectate && !local->scoreBoardOpen ) {
-		DrawVehicleBracketsJK3MP( view );
+	if ( activeRadar ) {
 		radarBottom = DrawSiegeRadarJK3MP( view, scale, clockBottom );
 		stackBottom = Max( stackBottom, radarBottom );
 	}

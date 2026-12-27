@@ -1,4 +1,5 @@
 #include "SiegeMenu.h"
+#include "../../hud/MenuPaint.h"
 #include "../../hud/MenuCursor.h"
 
 // The Academy chat page and the Outcast response head are distinct menus.
@@ -181,9 +182,7 @@ static void DrawVoiceMenuJK3MP( const idDict &menu ) {
 	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
 	DrawArenaPopupMP( false, false );
-	// The title's second material stage scrolls static over the additive gradient.
-	renderSystem->DrawStretchPic( 10, 105, 180, voicePage ? 48 : 26, 0, 0, 1, 1,
-								  declManager->FindMaterial( "jk3/hud/menu_blendbox" ) );
+	const idVec4 pulse = colorWhite * jkx::MenuFocusPulse( gameLocal.realClientTime );
 	jkxClassicMatchHud::Text( VoiceLabelJK3MP( menu, 0 ), 100, 117, 176, blue, 1.2f );
 	if ( voicePage ) {
 		jkxClassicMatchHud::Text( VoiceLabelJK3MP( menu, title ), 100, 137, 176, blue, 1.2f );
@@ -192,7 +191,7 @@ static void DrawVoiceMenuJK3MP( const idDict &menu ) {
 		const bool	cancel = i == count;
 		const float y	   = cancel ? 343 : ( voicePage ? 167 : 153 ) + i * 30;
 		jkxClassicMatchHud::Text( VoiceLabelJK3MP( menu, cancel ? 7 : title + 1 + i ), cancel ? 100 : 24, y, 156,
-								  i == voiceSelection ? colorWhite : gold, 1.33f, false, !cancel );
+								  i == voiceSelection ? pulse : gold, 1.33f, false, !cancel );
 	}
 	if ( voicePointer ) {
 		renderSystem->SetColor( colorWhite );

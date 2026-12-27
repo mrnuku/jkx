@@ -394,7 +394,7 @@ rvParticle* rvSegment::SpawnParticle(rvBSE* effect, rvSegmentTemplate* st, float
 	return particle;
 }
 
-void rvSegment::SpawnParticles(rvBSE* effect, rvSegmentTemplate* st, float birthTime, int count) {
+void rvSegment::SpawnParticles( rvBSE *effect, rvSegmentTemplate *st, float birthTime, int count, float time ) {
 	if (!effect || !st || count <= 0) {
 		return;
 	}
@@ -423,10 +423,17 @@ void rvSegment::SpawnParticles(rvBSE* effect, rvSegmentTemplate* st, float birth
 		if (count > 0) {
 			fraction = static_cast<float>(i) / static_cast<float>(count);
 		}
-		float stamp = birthTime;
-		if ( span > 0 ) {
-			const float random = even ? 0.0f : rvRandom::flrand( 0.0f, 1.0f );
-			stamp += openq4::bse::RavenDelayMsec( span, i, count, even, random ) * 0.001f;
+		const float stamp = st->GetRavenBurst( ) ? time : birthTime;
+		if ( st->GetRavenBurst( ) ) {
+			const float random = span > 0 && !even ? rvRandom::flrand( 0.0f, 1.0f ) : 0.0f;
+			const int	delay  = openq4::bse::RavenDelayMsec( span, i, count, even, random );
+			if ( delay > 0 || st->mLocalStartTime.x >= 0.001f ) {
+				// AddScheduledEffects pushes to the front, then visits all due
+				// entries in that order. Do not sample media or lifetime yet.
+				particle->ScheduleBirth( birthTime + delay * 0.001f, fraction, mScheduledHead );
+				mScheduledHead = particle;
+				continue;
+			}
 		}
 		particle->FinishSpawn( effect, this, stamp, fraction, vec3_origin, mat3_identity );
 		BSE_AddSpawned(1);
@@ -439,6 +446,33 @@ void rvSegment::SpawnParticles(rvBSE* effect, rvSegmentTemplate* st, float birth
 		}
 
 		LinkUsedParticle(st, particle);
+	}
+}
+
+void rvSegment::AdmitScheduledParticles( rvBSE *effect, rvSegmentTemplate *st, float time ) {
+	rvParticle *previous = NULL;
+	rvParticle *particle = mScheduledHead;
+	while ( particle ) {
+		rvParticle *next = particle->GetNext( );
+		if ( !effect->GetStopped( ) && particle->AwaitingBirth( time ) ) {
+			previous = particle;
+		} else {
+			if ( previous ) {
+				previous->SetNext( next );
+			} else {
+				mScheduledHead = next;
+			}
+			if ( effect->GetStopped( ) ) {
+				// No particle state or child effect exists until admission.
+				particle->SetNext( mFreeHead );
+				mFreeHead = particle;
+			} else {
+				particle->AdmitBirth( effect, this, st->GetParticleTemplate( ), time );
+				LinkUsedParticle( st, particle );
+				BSE_AddSpawned( 1 );
+			}
+		}
+		particle = next;
 	}
 }
 
