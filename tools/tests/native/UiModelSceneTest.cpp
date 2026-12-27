@@ -231,6 +231,22 @@ static void ClassicRuntime( const char *path ) {
 		std::fprintf( stderr, "%s: %s\n", path, d.message.c_str( ) );
 	}
 	Check( loaded, "Classic RmlUi document loads" );
+	if ( std::string( path ).ends_with( "createserver.rui" ) ) {
+		Viewport view;
+		view.width	= 1280;
+		view.height = 720;
+		std::string error;
+		Check( runtime.SetState( { { "create.draft", true }, { "create.movie", std::string( "video/preview.roq" ) } },
+								 error, .1 ) &&
+				   runtime.Frame( view, .1 ) && host.movies.size( ) == 1,
+			   "Only the arena preview runs its movie" );
+		Check( runtime.SetState( { { "create.draft.academy", true } }, error, .2 ) && runtime.Frame( view, .2 ) &&
+				   host.movies.size( ) == 2 && host.movies.front( ) == host.movies.back( ),
+			   "Changing the preview size retains playback" );
+		Check( runtime.SetState( { { "create.movie", std::string( ) } }, error, .3 ) && runtime.Frame( view, .3 ) &&
+				   host.stopped.size( ) == 1,
+			   "Selecting a still releases the arena movie" );
+	}
 	if ( !std::string( path ).ends_with( "classic_controls.rui" ) ) {
 		runtime.CloseDocument( );
 		return;

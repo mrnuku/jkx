@@ -4128,3 +4128,9 @@ The Academy summary uses the retained grid in [XL180 Academy results](jkx-presen
 ## XL190 Spatial operands
 
 Both SP titles and Academy MP resolve GET and RANDOM vector components in order for spatial SET. Q3_SetTeleportDest keeps destination evaluation separate from the collision retry, including named tasks. Q3_SetOriginOffset uses the authored mover pivot and signed travel. This extends XL180 to flybys and placed models. Outcast MP has no corresponding campaign dispatch. Other property types remain partial. Native RBSP and expression fixtures passed. Check occupied destinations and subsequent task completion live.
+
+## XL200 Callbacks
+
+Raven 85f5846 and d71d53e8 CInterpreter::GetSet and CTaskManager::Set evaluate the field before the data. Both campaigns and Academy MP resolve supported synchronous computed SET names, including a second typed GET. Follow register and parameter copies transitively through late assignments, keeping reachable authored callback programs and terminating cycles. Source names remain case insensitive. JK2MP has no corresponding ICARUS path.
+
+The runner switch covers linked callbacks. The broader registry and property dispatch remain partial. The converter needs a known task channel before assigning an asynchronous property, and a synthesized external script needs source before linking. Reject unsupported cases and check against compiled examples before widening either boundary. Native RBSP and script fixtures passed for literals, numeric data, typed reads, rejected types and cyclic aliases. Group live use, activation and save/load checks with the campaign run.

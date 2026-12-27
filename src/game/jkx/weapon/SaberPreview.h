@@ -1,9 +1,24 @@
 #pragma once
 
+class idAnimator;
 class idPlayer;
 class idVec4;
 
 namespace jkx {
+// Item_Model_Paint rotates continuously, even between whole degrees.
+constexpr float PreviewYawJK3( float angle, int time, int rotation ) {
+	return rotation ? angle + float( time ) / rotation : angle;
+}
+
+constexpr int PreviewFrameJK3( int elapsed, int duration, bool loop ) {
+	if ( elapsed <= 0 || duration <= 0 ) {
+		return 0;
+	}
+	return loop ? elapsed % duration : ( elapsed < duration ? elapsed : duration );
+}
+
+void PreviewTalkingHeadJK3SP( const idPlayer &player, idAnimator &pose, int time );
+
 // UI_SaberDrawBlades validates standalone arena hilts without applying
 // UI_GetSaberForMenu's move-category substitutions.
 enum class previewHilt_t {

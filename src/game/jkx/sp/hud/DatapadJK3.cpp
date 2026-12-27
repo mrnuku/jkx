@@ -55,7 +55,8 @@ static void DrawMoves( idPlayer &player, idUserInterface &gui, const jkx::datapa
 		jkxSaberPreview::Draw( player, character + idVec4( 1, 1, -2, -2 ), category,
 							   player.spawnArgs.GetString( "sab_primary", "single_1" ),
 							   player.spawnArgs.GetString( "sab_secondary" ), jkx::MoveAnimation( category, -1 ),
-							   180 + ( Sys_Milliseconds( ) / 50 ) % 360, index, gui.GetStateBool( "moves_play" ) );
+							   jkx::PreviewYawJK3( 180, Sys_Milliseconds( ), 50 ), index,
+							   gui.GetStateBool( "moves_play" ) );
 		gui.SetStateBool( "moves_play", false );
 	}
 	renderSystem->SetColor( idVec4( 0, 0, 0.6f, 1 ) );

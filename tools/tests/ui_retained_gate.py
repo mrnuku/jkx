@@ -72,6 +72,7 @@ struct idStr : std::string {
     operator const char*() const { return c_str(); }
     void Clear() { clear(); }
     int Length() const { return static_cast<int>(size()); }
+    static int Cmpn(const char* a, const char* b, int n) { return std::strncmp(a, b, n); }
     static int Cmp(const char* a, const char* b) { return std::strcmp(a, b); }
     static int Icmp(const char* a, const char* b) {
         while (*a && *b && std::tolower(*a) == std::tolower(*b)) { ++a; ++b; }
@@ -632,6 +633,8 @@ struct ServerInfo : idDict {
 };
 struct networkServer_t { netadr_t adr; ServerInfo serverInfo; int ping = 0, clients = 0; };
 struct idServerScan {
+    int detailIndex = -1;
+    void RequestServerDetails(int index) { detailIndex = index; }
     enum scan_state_t { IDLE, WAIT_ON_INIT, LAN_SCAN, NET_SCAN };
     std::vector<networkServer_t> servers; std::vector<int> visible; std::set<std::string> favorites;
     serverSort_t sort = SORT_PING; bool ascending = true; int revision = 0; scan_state_t state = IDLE;
@@ -2071,7 +2074,10 @@ int main() {
             declManagerObject.outcast.dict.Set("count", "1"); declManagerObject.outcast.dict.Set("bot0", "Jan");
             declManagerObject.academy.dict.Set("count", "2"); declManagerObject.academy.dict.Set("bot1", "Rosh");
             create->state["create.slot"] = "1"; s.HandleRetainedSessionRequest(create, "createDraft");
-            CHECK(vars["ui_blueteam1"] == "2" && create->state["create.draft1"] == "1. Jan");
+            CHECK(vars["ui_blueteam1"] == "2" && create->state["create.draft1"] == "Jan" && create->state["create.draft1.number"] == "1.");
+            vars["bot_skill"] = "6";
+            create->state["create.slot"] = "-1"; s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(vars["bot_skill"] == "6" && create->state["create.draft.level"] == "#str_981212  #str_90000565");
             vars["bot_skill"] = "5";
             create->state["create.slot"] = "17"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["bot_skill"] == "1" && create->state["create.draft.level"] == "#str_981212  #str_90000565");
@@ -2079,7 +2085,7 @@ int main() {
             create->state["create.slot"] = "-17"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["bot_skill"] == "5" && create->state["create.draft.level"] == "#str_981212  #str_91205142");
             create->state["create.slot"] = "-2"; s.HandleRetainedSessionRequest(create, "createDraft");
-            CHECK(vars["ui_redteam1"] == "3" && create->state["create.draft2"] == "2. Rosh");
+            CHECK(vars["ui_redteam1"] == "3" && create->state["create.draft2"] == "Rosh" && create->state["create.draft2.number"] == "2.");
             create->state["create.slot"] = "3"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(!vars.count("ui_blueteam2") && create->state["create.draft3.enabled"] == "0");
             fileSystemObject.maps.back().Set("Siege", "1");
@@ -2088,7 +2094,26 @@ int main() {
             create->state["create.slot"] = "2"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["ui_redteam1"] == "3" && create->state["create.draft2.enabled"] == "0");
             fileSystemObject.maps.pop_back();
+            const auto priorMaps = fileSystemObject.maps;
+            const auto priorAll = s.retainedCreateMapAllModes;
+            s.retainedCreateMapAllModes = true;
+            fileSystemObject.maps.clear();
+            arena.Set("DM", "1");
+            for (const char* path : {"jk2/late", "jk3/late", "jk2/early", "jk3/early"}) {
+                arena.Set("title", path[2] == '2' ? "jk2" : "jk3");
+                arena.Set("arenaOrder", path[4] == 'l' ? "7" : "2");
+                arena.Set("path", path);
+                fileSystemObject.maps.push_back(arena);
+            }
+            vars["si_map"] = "jk3/late";
+            s.PublishRetainedCreateMaps(create, true);
+            CHECK(s.retainedCreateMaps.Num() == 4 && s.retainedCreateMaps[0] == 2 &&
+                  s.retainedCreateMaps[1] == 3 && s.retainedCreateMaps[2] == 0 &&
+                  s.retainedCreateMapSelected == 3 && vars["si_map"] == "jk3/late");
+            fileSystemObject.maps = priorMaps;
+            s.retainedCreateMapAllModes = priorAll;
             cvarSystemObject = saved;
+            s.PublishRetainedCreateMaps(create, true);
         }
         // CREATE SERVER syncs si_gameType from the remembered choice before starting.
         s.HandleRetainedSessionRequest(create, "createStart");
@@ -2227,9 +2252,9 @@ int main() {
         const auto firstServer = scan.servers[0];
         scan.servers[0] = server("10.0.0.9:28004", "Replacement", 20, 1); ++scan.revision;
         join->state["join.pick"] = "1"; s.HandleRetainedSessionRequest(join, "joinPick");
-        CHECK(s.retainedJoinAddress.empty());
+        CHECK(s.retainedJoinAddress.empty() && scan.detailIndex == -1);
         s.HandleRetainedSessionRequest(join, "joinPick");
-        CHECK(s.retainedJoinAddress == "10.0.0.9:28004");
+        CHECK(s.retainedJoinAddress == "10.0.0.9:28004" && scan.detailIndex == 0);
         scan.servers[0] = firstServer; ++scan.revision;
         s.HandleRetainedSessionRequest(join, "joinServer");
         CHECK(commands.buffered.size() == buffered && s.retainedJoinAddress.empty());

@@ -1,4 +1,5 @@
 #include "SaberMenu.h"
+#include "../../weapon/SaberPreview.h"
 #include "../../hud/MenuCursor.h"
 #include "../script/Campaign.h"
 
@@ -166,7 +167,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 									  dual		  ? 4
 									  : menu.type ? 5
 												  : 2,
-									  first, second, menu.Color( 0 ), menu.Color( 1 ), 180.0f + ( now / 20 ) % 360,
+									  first, second, menu.Color( 0 ), menu.Color( 1 ), PreviewYawJK3( 180, now, 20 ),
 									  menu.story == 7 ? -110.0f : menu.motion.PrimaryY( now, false, dual ) );
 	if ( menu.creation ) {
 		if ( !menu.document && row == 7 ) {

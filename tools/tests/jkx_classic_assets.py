@@ -78,6 +78,8 @@ def check_rules(game, layout, title, source):
     if "image-blend" in nodes["arena-strip"]["properties"]:
         raise ValueError("Arena strip requires its own multi-stage blend")
     if title == "jk2":
+        if "blend GL_ONE, GL_ONE_MINUS_SRC_COLOR" not in stages("menu_box_mp"):
+            raise ValueError("Missing Outcast roster window")
         emblem = stages("menu4")
         if ("blend GL_ONE_MINUS_DST_ALPHA, GL_ONE" not in emblem or "menu5.jpg" not in emblem
                 or "scale 0.5, 1\nscroll time * -0.15, 0" not in emblem
@@ -185,9 +187,16 @@ def check_arena_frames():
             raise ValueError(f"Incorrect retail preview {dimension}")
     if values["arena-preview-shot.image"]["args"] != [{"state": "create.draft"}, {"state": "create.shot"}, ""]:
         raise ValueError("Arena levelshot must be confined to the JK preview")
+    unit = props["arena-window-ja"]["width"]["value"] / 429
+    for node, w, h in (("arena-window-ja", 429, 192), ("arena-window-jo", 200, 370)):
+        for dim, expected in (("width", w), ("height", h)):
+            if abs(props[node][dim]["value"] - expected*unit) > .002:
+                raise ValueError(f"{node} {dim} changed")
     for slot in range(1, 18):
         row = props[f"arena-{slot}"]
         if slot <= 16:
+            if values[f"arena-{slot}-prev.number"] != {"state": f"create.draft{slot}.number"}:
+                raise ValueError("Slot numbers must stay separate from the dimmed name")
             for channel in values[f"arena-{slot}.ink"][:3]:
                 opened, base, dim = channel["args"]
                 if opened["args"] != [{"state": "create.maxplayers"}, slot] or dim["args"][1:] != [base * .5, base * .2]:

@@ -6,6 +6,8 @@
 #include "CharacterChoice.h"
 #include "../../anim/Anim_Library.h"
 #include "../gamesys/Character.h"
+#include "../gamesys/Face.h"
+#include "../weapon/SaberPreview.h"
 #include "MovementReset.h"
 #include "../weapon/SaberMoveController.h"
 
@@ -38,6 +40,33 @@ bool ValidPart( const idStr &name ) {
 }
 
 namespace jkx {
+// UI_TalkingHead runs on the private character and Moves rigs. A quiet
+// interval inside a line selects FACE_TALK0. Outside speech the body
+// animation owns the face again. The arena UI omits this step.
+void PreviewTalkingHeadJK3SP( const idPlayer &player, idAnimator &pose, int time ) {
+	const idDeclModelDef *model = pose.ModelDef( );
+	if ( !model || !model->NumJointsOnChannel( ANIMCHANNEL_HEAD ) ) {
+		return;
+	}
+	const int		index	= player.GetSoundEmitter( );
+	idSoundEmitter *emitter = index > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) : NULL;
+	int				clip	= 0;
+	if ( emitter && emitter->CurrentlyPlaying( SND_CHANNEL_VOICE ) ) {
+		float peak = 0;
+		emitter->AmplitudeHistory( SND_CHANNEL_VOICE, &peak, 1 );
+		clip = model->GetSpecificAnim( va( "FACE_TALK%d", FaceTalkLevel( peak ) ) );
+	}
+	const idAnimBlend *head = pose.CurrentAnim( ANIMCHANNEL_HEAD );
+	if ( clip ) {
+		if ( !head || head->AnimNum( ) != clip ) {
+			const frameBlend_t first = { 0, 0, 0, 1.0f, 0.0f };
+			pose.SetFrame( ANIMCHANNEL_HEAD, clip, first );
+		}
+	} else if ( head && head->AnimNum( ) && !idStr::Icmpn( head->AnimFullName( ), "FACE_TALK", 9 ) ) {
+		pose.Clear( ANIMCHANNEL_HEAD, time, 0 );
+	}
+}
+
 bool UsesAcademyCharacter( const idEntity &actor ) {
 	return GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP &&
 		   actor.spawnArgs.GetBool( "custom_character" );

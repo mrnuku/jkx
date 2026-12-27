@@ -415,6 +415,7 @@ idServerScan::LocalClear
 ================
 */
 void idServerScan::LocalClear( ) {
+	detailIndex = -1;
 	++revision;
 	m_filterPending = false;
 	scan_state = IDLE;
@@ -488,8 +489,9 @@ idServerScan::InfoResponse
 ================
 */
 int idServerScan::InfoResponse( networkServer_t &server ) {
-	if ( ( scan_state != LAN_SCAN && scan_state != NET_SCAN ) ||
-		server.clients < 0 || server.clients > MAX_ASYNC_CLIENTS || Num() >= MAX_BROWSER_SERVERS ) {
+	const bool detail = scan_state == IDLE && detailIndex >= 0 && detailIndex < Num( );
+	if ( ( !detail && scan_state != LAN_SCAN && scan_state != NET_SCAN ) || server.clients < 0 ||
+		 server.clients > MAX_ASYNC_CLIENTS || ( !detail && Num( ) >= MAX_BROWSER_SERVERS ) ) {
 		return -1;
 	}
 
@@ -500,7 +502,16 @@ int idServerScan::InfoResponse( networkServer_t &server ) {
 		return -1;
 	}
 
-	if ( scan_state == NET_SCAN ) {	
+	if ( detail ) {
+		const networkServer_t &selected = ( *this )[ detailIndex ];
+		const unsigned elapsed = static_cast<unsigned>( Sys_Milliseconds( ) ) - static_cast<unsigned>( detailTime );
+		if ( elapsed > REPLY_TIMEOUT || !Sys_CompareNetAdrBase( selected.adr, server.adr ) ||
+			 selected.adr.port != server.adr.port || idStr::Icmp( server.serverInfo.GetString( "fs_game" ), "jkx" ) ) {
+			return -1;
+		}
+		server.id	= selected.id;
+		server.ping = static_cast<int>( elapsed );
+	} else if ( scan_state == NET_SCAN ) {
 		const idKeyValue *info = net_info.FindKey( serv.c_str() );
 		if ( !info ) {
 			common->DPrintf( "idServerScan::InfoResponse NET_SCAN: reply from unknown %s\n", serv.c_str() );
@@ -537,6 +548,18 @@ int idServerScan::InfoResponse( networkServer_t &server ) {
 		server.serverInfo.Set( "si_mapName", mapName );
 	} else {
 		server.serverInfo.Set( "si_mapName", si_map );
+	}
+
+	if ( detail ) {
+		// The endpoint keeps its identity. Re-sort and filter the new
+		// snapshot, including player search and Academy password checks.
+		const int index	   = detailIndex;
+		detailIndex		   = -1;
+		( *this )[ index ] = server;
+		l_serverScan	   = this;
+		m_sortedServers.Sort( idServerScan::Cmp );
+		ApplyFilter( );
+		return index;
 	}
 
 	lastResponder = ServerBrowserText( server.serverInfo.GetString( "si_name" ) );
@@ -651,6 +674,7 @@ idServerScan::NetScan
 ================
 */
 void idServerScan::NetScan( ) {
+	detailIndex = -1;
 	if ( !idAsyncNetwork::client.IsPortInitialized() ) {
 		// if the port isn't open, initialize it, but wait for a short
 		// time to let the OS do whatever magic things it needs to do...
@@ -699,6 +723,7 @@ void idServerScan::NetScan( ) {
 }
 
 void idServerScan::StopRefresh( ) {
+	detailIndex = -1;
 	if ( scan_state == IDLE && !incoming_net ) {
 		return;
 	}
@@ -1080,6 +1105,15 @@ void idServerScan::UpdateBrowserStatus() {
 		status = va( common->GetLanguageDict()->GetString( "#str_107298" ), count.c_str() );
 	} else {
 		status = va( common->GetLanguageDict()->GetString( "#str_42861" ), visible, Num() );
+		// UI_SERVERREFRESHDATE is visible at rest. The retained load notice
+		// is only painted during discovery, so keep the date with the count.
+		if ( ServerBrowserJKX( ) ) {
+			const idStr date = ServerBrowserText( scanned >= 0 ? refreshDate.c_str( ) : GetLoadNotice( ), 32 );
+			if ( date.Length( ) ) {
+				status += "  ";
+				status += date;
+			}
+		}
 	}
 	m_pGUI->SetStateInt( "browser_count", visible );
 	m_pGUI->SetStateInt( "browser_total", Num() );
@@ -1168,6 +1202,27 @@ void idServerScan::SetLoadProgress( const char *notice, float pct ) {
 		m_pGUI->SetStateFloat( "loadPct", loadPct );
 		m_pGUI->StateChanged( common->GetPresentationTime() );
 	}
+}
+
+// Both serverinfo_popmenu layouts request current status on open. The
+// retained equivalent is a locked inspector, never a transient hover.
+void idServerScan::RequestServerDetails( int index ) {
+	if ( !ServerBrowserJKX( ) || scan_state != IDLE || incoming_net || index < 0 || index >= Num( ) ||
+		 !idAsyncNetwork::client.IsPortInitialized( ) ) {
+		return;
+	}
+	networkServer_t &selected = ( *this )[ index ];
+	if ( idStr::Icmp( selected.serverInfo.GetString( "fs_game" ), "jkx" ) || IsFiltered( selected ) ) {
+		return;
+	}
+	const int now = Sys_Milliseconds( );
+	if ( detailIndex == index && static_cast<unsigned>( now ) - static_cast<unsigned>( detailTime ) < 500 ) {
+		return;
+	}
+	detailIndex = index;
+	detailTime	= now;
+	++challenge;
+	EmitGetInfo( selected.adr );
 }
 
 struct browserScore_t {

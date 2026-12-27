@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Multiplayer hosts now see the original roster frames and per-game arena order. Selecting a server refreshes its details. Academy character previews animate through pauses and respond to speech.
 - Right-click a multiplayer roster or difficulty row to cycle backward. Arena previews now use each game’s original proportions. Academy radar warns of incoming missiles with positional alarms. Refresh the Academy arena sound declarations to hear them.
 - Academy mission results now separate counts from labels and distinguish light and dark powers. Refresh the selection export to restore both dividers and the original Drain and Grip rows. Multiplayer riders show the direction of their attacks to observers.
 - Refresh the Classic menu materials for the moving title reflections and multiplayer top bar. JKX servers can now show player scores alongside ping in the browser.

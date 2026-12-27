@@ -206,6 +206,7 @@ public:
 	// team autobalance, pure, spectators), its text read as the browser reads
 	// a server's. False for a server the scan does not hold.
 	bool				GetServerDetails( int index, idStr &address, idStrList &players, idStrList &settings ) const;
+	void RequestServerDetails( int index );
 	// The stock browser's server tooltip, kept each frame the main menu runs:
 	// the row the pointer is over (<list>_hover, which the list draws) shows
 	// its server's details, and no row hides them.
@@ -257,7 +258,9 @@ private:
 	bool				favoritesLoaded;
 	bool				favoritesOnly;		// Favorites source tab: show favorited servers only
 	int					challenge;			// challenge for current scan
-	
+	int					detailIndex = -1;
+	int					detailTime	= 0;
+
 	int					endWaitTime;		// when to stop waiting on a port init
 	int					revision;			// see GetRevision
 

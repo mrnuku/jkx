@@ -9131,7 +9131,7 @@ static void TestIcarusSourceParmSets( ) {
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "owner.getKey( \"source_parm1\" )" ) != NULL &&
 			   strstr( script, "owner.getKey( \"source_parm3\" )" ) != NULL &&
-			   strstr( script, "owner.jkxFloatVar( \"dangerset\", 1," ) != NULL &&
+			   strstr( script, "owner.jkxTextVar( \"dangerset\", 4, \"SET_PARM1\" )" ) != NULL &&
 			   strstr( script, "owner.jkxSetMoverZOffset(" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_AIM\", sys.strToFloat(" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_ALT_FIRE\", 1 )" ) != NULL,

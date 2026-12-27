@@ -5781,11 +5781,14 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		// UI_Skill_HandleKey wraps at the two ends. Keep the host setting
 		// that quickBots consumes after the game module reloads.
 		const bool difficulty = !academy || !decl->GetBool( "Siege" );
-		int		   skill	  = idMath::ClampInt( 1, 5, cvarSystem->GetCVarInteger( "bot_skill" ) );
+		int		   skill	  = cvarSystem->GetCVarInteger( "bot_skill" );
 		if ( difficulty && ( change == 17 || change == -17 ) ) {
-			skill += change > 0 ? 1 : -1;
-			skill = skill < 1 ? 5 : skill > 5 ? 1 : skill;
+			const long long step = static_cast<long long>( skill ) + ( change > 0 ? 1 : -1 );
+			skill				 = step < 1 ? 5 : step > 5 ? 1 : static_cast<int>( step );
 			cvarSystem->SetCVarInteger( "bot_skill", skill, CVAR_ARCHIVE );
+		} else if ( skill < 1 || skill > 5 ) {
+			// UI_DrawSkill displays the first level for an invalid value.
+			skill = 1;
 		}
 		gui->SetStateBool( "create.draft.skill", difficulty );
 		const char *level =
@@ -5807,7 +5810,9 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 			if ( enabled && index >= 0 ) {
 				label = roster->GetString( va( "bot%d", index ), label );
 			}
-			idStr caption = va( "%d. %s", slot, label );
+			// UI_DrawTeamMember dims the ownerdraw only. The numbered menu label stays bright.
+			idStr caption = label;
+			gui->SetStateString( va( "create.draft%d.number", slot ), va( "%d.", slot ) );
 			caption.RemoveColors( );
 			gui->SetStateString( va( "create.draft%d", slot ), caption );
 			gui->SetStateBool( va( "create.draft%d.enabled", slot ), enabled );
@@ -11561,7 +11566,28 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 			for ( int i = 0; i < count; ++i ) {
 				const idDict *dict = fileSystem->GetMapDecl( i );
 				if ( pass == 0 ? MapSupportsStartServerGameType( dict, gametype ) : MapSupportsAnyMPGameType( dict ) ) {
+					// UI_LoadArenas preserves file order through the type filter.
+					// Declarations may load in PK4 order. Only reorder the seats
+					// belonging to this title, leaving other games in place.
+					int seat = allMaps.Num( );
 					allMaps.Append( i );
+					if ( !dict->FindKey( "arenaOrder" ) ) {
+						continue;
+					}
+					const int	order = dict->GetInt( "arenaOrder" );
+					const idStr title = dict->GetString( "title" );
+					for ( int j = seat - 1; j >= 0; --j ) {
+						const idDict *other = fileSystem->GetMapDecl( allMaps[ j ] );
+						if ( !other->FindKey( "arenaOrder" ) || title.Icmp( other->GetString( "title" ) ) ) {
+							continue;
+						}
+						if ( other->GetInt( "arenaOrder" ) <= order ) {
+							break;
+						}
+						allMaps[ seat ] = allMaps[ j ];
+						seat			= j;
+					}
+					allMaps[ seat ] = i;
 				}
 			}
 		}
@@ -14128,6 +14154,7 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		}
 		if ( pick ) {
 			retainedJoinAddress = address;
+			servers.RequestServerDetails( chosen );
 			PublishRetainedJoinGame( gui );
 			return;
 		}

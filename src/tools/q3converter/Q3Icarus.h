@@ -178,6 +178,7 @@ struct icarusRoffRequest_t {
 struct icarusBehaviorValue_t {
 	idStr name;
 	idStr value;
+	bool  indirect = false;
 };
 
 // GET reads can precede their writers, including across independent runners.

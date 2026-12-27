@@ -866,10 +866,7 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	const bool aim		  = AsciiEqual( field, "set_aim" );
 	const bool startFrame = AsciiEqual( field, "set_startframe" );
 	const bool endFrame	  = AsciiEqual( field, "set_endframe" );
-	char	   prefix[ 5 ];
-	idStr::snPrintf( prefix, sizeof( prefix ), "%.4s", field );
-	if ( slot == 0 || ( !offset && !aim && !startFrame && !endFrame &&
-						( !FloatVariableName( field ) || AsciiEqual( prefix, "set_" ) ) ) ) {
+	if ( slot == 0 || ( !offset && !aim && !startFrame && !endFrame ) ) {
 		return false;
 	}
 	const int	byteOffset	= instruction.offset;
@@ -889,13 +886,9 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 		idStr::snPrintf( line + written, sizeof( line ) - written,
 						 "\tif ( !owner.jkxSetActor( \"SET_AIM\", sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
 						 byteOffset, returnValue );
-	} else if ( offset ) {
-		idStr::snPrintf( line + written, sizeof( line ) - written,
-						 "\tif ( !owner.jkxSetMoverZOffset( sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
-						 byteOffset, returnValue );
 	} else {
 		idStr::snPrintf( line + written, sizeof( line ) - written,
-						 "\tif ( !owner.jkxFloatVar( \"%s\", 1, sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n", field,
+						 "\tif ( !owner.jkxSetMoverZOffset( sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
 						 byteOffset, returnValue );
 	}
 	return true;
@@ -3113,6 +3106,106 @@ static bool ComparisonName( const char *name, bool arena ) {
 					 AsciiEqual( name, "set_count" ) || SourceParameterSlot( name ) != 0 );
 }
 
+static const char *ScriptOperand( const char *source, int type, bool arena ) {
+	if ( !source ) {
+		return NULL;
+	}
+	if ( type == TK_FLOAT ) {
+		return ComparisonName( source, arena ) ? source : NULL;
+	}
+	if ( type == TK_VECTOR ) {
+		return SpatialRead( source ) ? source : NULL;
+	}
+	return RegisterName( source ) || SourceParameterSlot( source ) || BehaviorRead( source, arena ) ||
+				   TargetRead( source, arena ) || ( !arena && AsciiEqual( source, "set_enemy" ) )
+			   ? source
+			   : NULL;
+}
+
+// CTaskManager::Get resolves the typed operand before Q3_Set decides how
+// the destination is stored. The destination may be declared by another RUN.
+static const char *RegisterOperand( const icarusView_t &script, const icarusInstruction_t &instruction, int type,
+									bool arena ) {
+	icarusMember_t field;
+	if ( instruction.opcode != ID_SET || instruction.memberCount != 4 || instruction.flags ||
+		 !script.ReadMember( instruction, 0, field ) ||
+		 !( RegisterName( field.Text( ) ) || SourceParameterSlot( field.Text( ) ) ) ) {
+		return NULL;
+	}
+	return ScriptOperand( ReadTypedGet( script, instruction, type, 4, 1 ), type, arena );
+}
+
+// GetSet accepts GET in the name position too. Pass source names separately
+// from literals so "GET:..." in an authored value cannot turn into a lookup.
+static bool FormatComputedField( const icarusView_t &script, const icarusInstruction_t &instruction,
+								 char ( &line )[ 384 ], bool taskBody, bool arena ) {
+	if ( instruction.opcode != ID_SET || instruction.flags ||
+		 ( instruction.memberCount != 4 && instruction.memberCount != 6 ) ) {
+		return false;
+	}
+	const char *name =
+		ScriptOperand( ReadTypedGet( script, instruction, TK_STRING, instruction.memberCount ), TK_STRING, arena );
+	icarusMember_t operand;
+	if ( !name || !script.ReadMember( instruction, 3, operand ) ) {
+		return false;
+	}
+	const char *value = operand.Text( );
+	const char *mode  = "L";
+	char		number[ 64 ];
+	if ( instruction.memberCount == 6 ) {
+		value					  = NULL;
+		const int		  types[] = { TK_FLOAT, TK_STRING, TK_VECTOR };
+		const char *const modes[] = { "F", "S", "V" };
+		for ( int i = 0; i < 3; ++i ) {
+			value = ScriptOperand( ReadTypedGet( script, instruction, types[ i ], 6, 3 ), types[ i ], arena );
+			if ( value ) {
+				mode = modes[ i ];
+				break;
+			}
+		}
+	} else if ( ( operand.type == TK_INT || operand.type == TK_FLOAT ) && operand.length == 4 ) {
+		const uint32_t bits = ReadU32( operand.data );
+		float		   scalar;
+		memcpy( &scalar, &bits, sizeof( scalar ) );
+		if ( operand.type == TK_INT ) {
+			scalar = float( int32_t( bits ) );
+		}
+		if ( !std::isfinite( scalar ) ) {
+			return false;
+		}
+		idStr::snPrintf( number, sizeof( number ), "%.6f", double( scalar ) );
+		for ( char *at = number; *at; ++at ) {
+			if ( *at == ',' ) {
+				*at = '.';
+			}
+		}
+		value = number;
+	}
+	if ( !ScriptText( value ) ) {
+		return false;
+	}
+	const int length = idStr::snPrintf( line, sizeof( line ),
+										"\tif ( !owner.jkxSetScriptField( \"FIELD:%s:%s\", \"%s\" ) ) { return%s; }\n",
+										mode, name, value, taskBody ? " 0" : "" );
+	return length > 0 && length < int( sizeof( line ) );
+}
+
+static bool FormatRegisterCopy( const icarusView_t &script, const icarusInstruction_t &instruction,
+								char ( &line )[ 384 ], bool taskBody, bool arena ) {
+	const int types[] = { TK_FLOAT, TK_STRING, TK_VECTOR };
+	for ( int i = 0; i < 3; ++i ) {
+		if ( const char *source = RegisterOperand( script, instruction, types[ i ], arena ) ) {
+			icarusMember_t field;
+			script.ReadMember( instruction, 0, field );
+			const int length = idStr::snPrintf( line, sizeof( line ),
+												"\tif ( !owner.jkxTextVar( \"%s\", %d, \"%s\" ) ) { return%s; }\n",
+												field.Text( ), 4 + i, source, taskBody ? " 0" : "" );
+			return length > 0 && length < int( sizeof( line ) );
+		}
+	}
+	return false;
+}
+
 // CTaskManager::Wait uses the same float GET as a condition, except that
 // the receiver must be queried again on every pending frame.
 static const char *ReadWaitGet( const icarusView_t &script, const icarusInstruction_t &instruction, bool arena ) {
@@ -3654,8 +3747,12 @@ static int CommandTaskChannels( const icarusView_t &script, const icarusInstruct
 	icarusMember_t first;
 	switch ( op.opcode ) {
 		case ID_SET: {
-			if ( !script.ReadMember( op, 0, first ) || !first.Text( ) ) {
+			if ( !script.ReadMember( op, 0, first ) ) {
 				return -1;
+			}
+			if ( !first.Text( ) ) {
+				// Computed fields are restricted to synchronous assignments.
+				return first.type == ID_GET ? 0 : -1;
 			}
 			const char *field = first.Text( );
 			if ( AsciiEqual( field, "set_navgoal" ) ) {
@@ -5116,7 +5213,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const char	  *fieldName =
 				instruction.opcode == ID_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
 			const bool navGoal = fieldName != NULL && AsciiEqual( fieldName, "set_navgoal" );
-			if ( root && script.AcademySource( ) && fieldName && AsciiEqual( fieldName, "set_collidable_roffs" ) ) {
+			if ( instruction.opcode == ID_SET && !fieldName ) {
+				if ( !FormatComputedField( script, instruction, line, taskBody, arena ) ) {
+					return false;
+				}
+			} else if ( root && script.AcademySource( ) && fieldName &&
+						AsciiEqual( fieldName, "set_collidable_roffs" ) ) {
 				icarusMember_t value;
 				if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, value ) || !value.Text( ) ||
 					 ( !AsciiEqual( value.Text( ), "true" ) && !AsciiEqual( value.Text( ), "false" ) ) ) {
@@ -5290,6 +5392,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatVideo( script, instruction, fieldName, line, taskBody ) &&
 						!FormatAnimation( script, instruction, line, taskBody, arena ) &&
 						!FormatLiteralMoverZOffset( script, instruction, fieldName, line, taskBody ) &&
+						!FormatRegisterCopy( script, instruction, line, taskBody, arena ) &&
 						!FormatSourceParmSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatRegisterWrite( script, instruction, line, taskBody ) ) {
 				return false;
@@ -6090,6 +6193,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			icarusMember_t sample;
 			supported = ScriptText( first.Text( ) ) && *first.Text( ) && script.ReadMember( op, 1, sample ) &&
 						ScriptText( sample.Text( ) ) && *sample.Text( );
+		} else if ( op.opcode == ID_SET && script.ReadMember( op, 0, first ) && first.type == ID_GET ) {
+			char line[ 384 ];
+			supported = FormatComputedField( script, op, line, false, true );
 		} else if ( ActivationGetter( script, op, true, true ) ) {
 			supported = true;
 		} else if ( op.opcode == ID_SET && op.memberCount == 4 && script.ReadMember( op, 0, first ) && first.Text( ) &&
@@ -6208,7 +6314,8 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		}
 		if ( !supported && ( op.opcode == ID_SET || op.opcode == ID_DECLARE || op.opcode == ID_FREE ) ) {
 			char line[ 384 ];
-			supported = FormatRegisterWrite( script, op, line, false );
+			supported =
+				FormatRegisterCopy( script, op, line, false, true ) || FormatRegisterWrite( script, op, line, false );
 		}
 		if ( !supported || op.flags ) {
 			failure.offset = offset;
@@ -6572,6 +6679,15 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			if ( !BehaviorRead( getter, link.arenaUse ) ) {
 				link.behaviors.getters.Append( getter );
 			}
+		} else if ( const char *source = RegisterOperand( script, instruction, TK_STRING, link.arenaUse ) ) {
+			if ( SourceParameterSlot( source ) || RegisterName( source ) ) {
+				icarusMember_t field;
+				script.ReadMember( instruction, 0, field );
+				icarusBehaviorValue_t &entry = link.behaviors.values.Alloc( );
+				entry.name					 = field.Text( );
+				entry.value					 = source;
+				entry.indirect				 = true;
+			}
 		} else if ( instruction.opcode == ID_SET && instruction.memberCount == 2 ) {
 			icarusMember_t field;
 			icarusMember_t literal;
@@ -6863,7 +6979,7 @@ bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 
 			sources.positions.Append( 0 );
 		}
 		int		   &position = sources.positions[ sources.getter ];
-		const char *getter	 = sources.getters[ sources.getter ];
+		const idStr getter	 = sources.getters[ sources.getter ];
 		const bool	parm	 = SourceParameterSlot( getter ) != 0;
 		while ( position < sources.scanned ) {
 			if ( !work ) {
@@ -6874,6 +6990,27 @@ bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 
 			// Parameter fields use the case-insensitive set table. Declared
 			// script variables retain their original spelling.
 			if ( parm ? idStr::Icmp( entry.name, getter ) != 0 : strcmp( entry.name, getter ) != 0 ) {
+				continue;
+			}
+			if ( entry.indirect ) {
+				// Follow only copies reachable from a behavior assignment. A
+				// cycle of registers is legal and does not recurse like RUN.
+				const bool parameter = SourceParameterSlot( entry.value ) != 0;
+				bool	   known	 = false;
+				for ( int i = 0; i < sources.getters.Num( ); ++i ) {
+					if ( !work ) {
+						return false;
+					}
+					--work;
+					if ( parameter ? !idStr::Icmp( entry.value, sources.getters[ i ] )
+								   : !strcmp( entry.value, sources.getters[ i ] ) ) {
+						known = true;
+						break;
+					}
+				}
+				if ( !known ) {
+					sources.getters.Append( entry.value );
+				}
 				continue;
 			}
 			if ( !ClearHandler( entry.value ) && !BehaviorOrder( entry.value ) &&

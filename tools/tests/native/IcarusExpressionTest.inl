@@ -88,6 +88,41 @@ static void TestIcarusMapBehaviorSources( const unsigned char *reader, int lengt
 	}
 	Check( arrival && finish && NextBehaviorProgram( sources, path, work ) && !*path,
 		   "A later GET missed a prior root assignment or linked an unrelated script" );
+
+	// A separate writer can copy an earlier parm into an already scanned
+	// register. A cycle is a finite set of possible values, not a RUN loop.
+	unsigned char copies[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	end							 = 8;
+	auto copy					 = [ & ]( const char *destination, int type, const char *source ) {
+		end = AddIcarusLoopFixtureBlock( copies, end, ID_SET, 4 );
+		end = AddCameraFixtureText( copies, end, destination );
+		end = AddCameraFixtureTypedFloat( copies, end, ID_GET, float( ID_GET ) );
+		end = AddIcarusLoopFixtureNumber( copies, end, float( type ) );
+		end = AddCameraFixtureText( copies, end, source );
+	};
+	copy( "UseProgram", TK_STRING, "SET_PARM9" );
+	copy( "set_parm9", TK_STRING, "Alias" );
+	copy( "Alias", TK_STRING, "UseProgram" );
+	copy( "Alias", TK_STRING, "Set_Parm2" );
+	copy( "alias", TK_STRING, "SET_PARM4" );
+	copy( "SET_PARM10", TK_FLOAT, "Count" );
+	copy( "Where", TK_VECTOR, "SET_ORIGIN" );
+	testFile_t copyFile;
+	Check( view.Open( copies, end, bspSettings_t( ), mode != 0 ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/copies", "copies", &copyFile, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+										  &programs, &sources ),
+		   "Typed register copies rejected" );
+	copyFile.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( copyFile.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxTextVar( \"UseProgram\", 5, \"SET_PARM9\" )" ) &&
+			   strstr( script, "owner.jkxTextVar( \"set_parm9\", 5, \"Alias\" )" ) &&
+			   strstr( script, "owner.jkxTextVar( \"SET_PARM10\", 4, \"Count\" )" ) &&
+			   strstr( script, "owner.jkxTextVar( \"Where\", 6, \"SET_ORIGIN\" )" ),
+		   "Copied operand lost the GET type or source name" );
+	Check( NextBehaviorProgram( sources, path, work ) && !strcmp( path, "scripts/scenes/unrelated.ibi" ) &&
+			   NextBehaviorProgram( sources, path, work ) && !*path && sources.getters.Num( ) == 5,
+		   "Transitive callback lookup repeated a cycle, folded register case or missed a prior root" );
 }
 
 static void TestBehaviorParameters( ) {
@@ -809,6 +844,59 @@ static void TestIcarusRunTaskChannels( ) {
 	}
 }
 
+static void TestIcarusComputedField( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end			= 8;
+	auto		  get			= [ & ]( int type, const char *name ) {
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+		end = AddIcarusLoopFixtureNumber( bytes, end, float( type ) );
+		end = AddCameraFixtureText( bytes, end, name );
+	};
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+	get( TK_STRING, "SET_PARM2" );
+	end = AddCameraFixtureText( bytes, end, "GET:literal" );
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+	get( TK_STRING, "field" );
+	end = AddIcarusLoopFixtureNumber( bytes, end, -5.25f );
+	end = AddIcarusRunFixtureText( bytes, end, ID_TASK, "update" );
+	for ( int type : { TK_STRING, TK_FLOAT, TK_VECTOR } ) {
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 6 );
+		get( TK_STRING, "field" );
+		get( type, "source" );
+	}
+	end			   = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
+	end			   = AddIcarusRunFixtureText( bytes, end, ID_DO, "update" );
+	const int good = end;
+	end			   = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+	get( TK_FLOAT, "SET_PARM1" );
+	end = AddCameraFixtureText( bytes, end, "invalid" );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file, rejected;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		Check( view.Open( bytes, good, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "fields", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+			   "Computed SET field did not translate" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "\"FIELD:L:SET_PARM2\", \"GET:literal\"" ) &&
+				   strstr( script, "\"FIELD:L:field\", \"-5.250000\"" ) &&
+				   strstr( script, "\"FIELD:S:field\", \"source\"" ) &&
+				   strstr( script, "\"FIELD:V:field\", \"source\"" ) &&
+				   strstr( script, "\"FIELD:F:field\", \"source\"" ),
+			   "Computed SET lost a source type or interpreted a literal as GET" );
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+				   !WriteIcarusScriptWithRuns( view, "scenes/start", "invalid", &rejected, result, failure, work,
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+			   "Computed SET accepted a numeric property name" );
+	}
+}
+
 static void TestIcarusLiveActorOperands( ) {
 	using namespace ravenIcarus;
 	for ( int mode = 0; mode < 3; ++mode ) {
@@ -1013,6 +1101,7 @@ static void TestIcarusExpressions( ) {
 	TestIcarusVoiceLoopJoin( );
 	TestIcarusTaskPlacement( );
 	TestIcarusLiveActorOperands( );
+	TestIcarusComputedField( );
 	TestIcarusRunTaskChannels( );
 	TestIcarusActorBehaviorNames( );
 	TestIcarusReceiverWait( );

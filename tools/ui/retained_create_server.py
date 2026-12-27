@@ -853,16 +853,33 @@ def arena_draft(doc: Document, width: float) -> dict:
     cells = []
     # Outcast puts all sixteen entries down the right. Academy moves the
     # first eight to x=207 and starts again at y=55 for the second column.
-    h = width * 20 / 424
+    unit = width / 429
+    h = 20 * unit
     academy = {"state": "create.draft.academy"}
+    # createserver.menu places the paired Academy rows inside a blue 429x192
+    # window. Center Outcast's single 200x370 window in the available column.
+    jo_left = (width - 200 * unit) / 2
+    frame = picture("arena-window-jo", "", {
+        **absolute(left=jo_left, top=0, width=200*unit, height=370*unit),
+        "pointer-events": keyword("none")}, fit="fill")
+    doc.bind("arena-window-jo.image", "arena-window-jo", "image", {"op": "select", "args": [
+        {"op": "&&", "args": [{"state": "create.draft"}, {"op": "!", "args": [academy]}]},
+        "q4-decl/jk2/controls/menu_box_mp", ""]})
+    window = group("arena-window-ja", {
+        **absolute(left=0, top=0, width=width, height=192*unit), "pointer-events": keyword("none"),
+        "box-sizing": keyword("border-box"), "border-width": length(unit),
+        "border-color": colour([0, 0, .6, 1]), "background-color": colour([0, 0, .6, .5])}, [])
+    show_when(doc, window, academy)
+    show_when(doc, frame, {"op": "!", "args": [academy]})
+    cells.extend([frame, window])
     doc.state["create.draft.skill"] = {"type": "boolean", "initial": False}
     # UI_SKILL is 24 units tall, immediately under Academy's two columns.
     # Outcast leaves ten units after its sixteenth row.
     doc.bind("arena-draft.height", "arena-draft", "height", {"op": "select", "args": [
-        academy, {"op": "select", "args": [{"state": "create.draft.skill"}, 184*h/20, 8*h]}, 354*h/20]})
+        academy, 192*unit, 370*unit]})
     for slot in range(1, 18):
         skill = slot == 17
-        w = width * (175 if skill else 196) / 424
+        w = unit * (175 if skill else 196)
         height = h * 1.2 if skill else h
         key = "create.draft.level" if skill else f"create.draft{slot}"
         doc.state[key] = {"type": "string", "initial": ""}
@@ -893,7 +910,13 @@ def arena_draft(doc: Document, width: float) -> dict:
             doc.bind(wash + ".image", wash, "image", art)
             states = doc.states(ident, {state: [(wash, "opacity", number(alpha))] for state, alpha in
                                         [("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1)]})
-            if back:
+            if back and not skill:
+                doc.state[key + ".number"] = {"type": "string", "initial": ""}
+                ink = label(ident + "-number", PLACEHOLDER, {
+                    **FULL, **typeface("lowpixel", h * .76, h, tint),
+                    "white-space": keyword("nowrap"), "pointer-events": keyword("none")})
+                doc.bind(ident + ".number", ident + "-number", "text", {"state": key + ".number"})
+            elif back:
                 ink = vector(ident + "-arrow", FULL, [path("arrow", [(h*.6, h*.3), (h*.35, h*.5), (h*.6, h*.7)], fill=solid(tint))])
             else:
                 ink = label(ident + "-name", PLACEHOLDER, {**FULL, **typeface("lowpixel", h * .76, h, tint),
@@ -907,9 +930,11 @@ def arena_draft(doc: Document, width: float) -> dict:
                                  [layer, ink], control={"role": "button", "label": "#str_42885" if back else "#str_42886",
                                                         "event": event, "states": states}))
         cell = f"arena-{slot}"
+        doc.bind(cell + ".left", cell, "left", {"op": "select", "args": [
+            academy, (3 if slot <= 8 else 231)*unit, jo_left + 2*unit]})
         if skill:
-            row = group(cell, absolute(left=width - 196*h/20, top=8*h, width=w, height=height), buttons)
-            doc.bind(cell + ".top", cell, "top", {"op": "select", "args": [academy, 8*h, 330*h/20]})
+            row = group(cell, absolute(left=231*unit, top=165*unit, width=w, height=height), buttons)
+            doc.bind(cell + ".top", cell, "top", {"op": "select", "args": [academy, 165*unit, 335*unit]})
             show_when(doc, row, {"state": enabled})
             cells.append(row)
             continue
@@ -919,11 +944,9 @@ def arena_draft(doc: Document, width: float) -> dict:
         ink_color = [{"op": "select", "args": [opened, c, {"op": "select", "args": [
             academy, c * .5, c * .2]}]} for c in tint[:3]] + [1]
         doc.bind(cell + ".ink", cell + "-next-name", "color", ink_color)
-        if slot <= 8:
-            doc.bind(cell + ".left", cell, "left", {"op": "select", "args": [academy, 0, width-w]})
-        else:
-            doc.bind(cell + ".top", cell, "top", {"op": "select", "args": [academy, (slot-9)*h, (slot-1)*h]})
-        cells.append(group(cell, {**absolute(left=width-w, top=(slot-1)*h, width=w, height=h),
+        if slot > 8:
+            doc.bind(cell + ".top", cell, "top", {"op": "select", "args": [academy, (slot-9)*h + 5*unit, (slot-1)*h + 5*unit]})
+        cells.append(group(cell, {**absolute(left=jo_left + 2*unit, top=(slot-1)*h + 5*unit, width=w, height=h),
                                   "opacity": number(1)}, buttons))
     return group("arena-draft", {"position": keyword("relative"), "width": length(width),
                                  "height": length(h*8), "flex-shrink": number(0)}, cells)

@@ -15,9 +15,9 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 												"scrollbar_arrow_up_a.tga",
 												"scrollbar_arrow_dwn_a.tga",
 												NULL };
-	static const char *const outcast[]		= { "menu1.jpg",		   "menu2b.jpg", "menu2r.tga",	  "menu3r.jpg",
-												"menu3.jpg",		   "menu4.tga",	 "menu_box1.jpg", "menu_line.tga",
-												"scrollbar_thumb.tga", NULL };
+	static const char *const outcast[]		= { "menu_box_mp.jpg", "menu1.jpg",			  "menu2b.jpg", "menu2r.tga",
+												"menu3r.jpg",	   "menu3.jpg",			  "menu4.tga",	"menu_box1.jpg",
+												"menu_line.tga",   "scrollbar_thumb.tga", NULL };
 	static const char *const academy[]		= { "jediacademy.tga",			"main_background.tga",
 												"main_centerblue.jpg",		"menu_boxes_left.tga",
 												"menu_boxes_right.tga",		"menu_side_text.tga",
@@ -96,7 +96,9 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 				continue;
 			}
 			const char *blend = "blend";
-			if ( key == "scrollbar" || key == "scrollbar_thumb" || key == "menu3r" ) {
+			if ( key == "menu_box_mp" ) {
+				blend = "GL_ONE, GL_ONE_MINUS_SRC_COLOR";
+			} else if ( key == "scrollbar" || key == "scrollbar_thumb" || key == "menu3r" ) {
 				blend = "add";
 			} else if ( key == "menu_line" || !key.Cmpn( "scrollbar_arrow_", 16 ) ) {
 				blend = "GL_ONE, GL_ONE_MINUS_SRC_ALPHA";

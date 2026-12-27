@@ -134,8 +134,29 @@ void idEntity::Event_FloatVar( const char *name, int operation, float value ) {
 	}
 }
 
+static bool ReadRegisterOperand( idEntity &owner, const char *source, int type, idStr &result );
+
 void idEntity::Event_TextVar( const char *name, int operation, const char *value ) {
 	idStr key;
+	idStr resolved;
+	if ( operation >= 4 && operation <= 6 ) {
+		if ( !ScriptReceiver( *this ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		// Copy before writing. A failed GET leaves the old value intact,
+		// including when an earlier task freed the source register.
+		if ( !ReadRegisterOperand( *this, value, operation - 4, resolved ) ) {
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		if ( !idStr::Icmpn( name, "SET_PARM", 8 ) ) {
+			Event_SetScriptParm( jkx::ScriptParameterSlot( name + 8 ), resolved );
+			return;
+		}
+		value	  = resolved.c_str( );
+		operation = 3;
+	}
 	if ( operation == SCRIPT_STRING || operation == SCRIPT_VECTOR ) {
 		idThread::ReturnInt( ScriptVariable( *this, name, key, operation ) != SCRIPT_REJECTED );
 		return;

@@ -181,10 +181,114 @@ static bool TargetOperand( idEntity &owner, const char *source, idStr &result ) 
 	return true;
 }
 
+static bool ReadRegisterOperand( idEntity &owner, const char *source, int type, idStr &result ) {
+	if ( type == SCRIPT_STRING ) {
+		return TargetOperand( owner, source, result );
+	}
+	// CTaskManager::Get passes SET the six-place spelling even when the
+	// eventual destination is a parm or a register of a different type.
+	char text[ 160 ];
+	if ( type == SCRIPT_VECTOR ) {
+		idVec3 vector;
+		if ( !ReadSpatialOperand( owner, source, vector, false ) ) {
+			return false;
+		}
+		idStr::snPrintf( text, sizeof( text ), "%f %f %f", double( vector.x ), double( vector.y ), double( vector.z ) );
+	} else {
+		float number;
+		if ( !ScriptComparisonValue( owner, source, number ) ) {
+			return false;
+		}
+		idStr::snPrintf( text, sizeof( text ), "%f", double( number ) );
+	}
+	result = text;
+	return true;
+}
+
 void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
 		return;
+	}
+	idStr destination, resolved;
+	if ( !idStr::Icmpn( field, "FIELD:", 6 ) ) {
+		// Raven evaluates the destination first. Take copies before either
+		// dictionary is modified, including self-assignment of a parm.
+		const char mode = field[ 6 ];
+		if ( !mode || field[ 7 ] != ':' || !field[ 8 ] ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		if ( !TargetOperand( *this, field + 8, destination ) ) {
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		field = destination.c_str( );
+		if ( mode != 'L' ) {
+			const int type = mode == 'F'   ? SCRIPT_FLOAT
+							 : mode == 'S' ? SCRIPT_STRING
+							 : mode == 'V' ? SCRIPT_VECTOR
+										   : SCRIPT_REJECTED;
+			if ( type == SCRIPT_REJECTED ) {
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			if ( !ReadRegisterOperand( *this, value, type, resolved ) ) {
+				idThread::ReturnInt( 1 );
+				return;
+			}
+			value = resolved.c_str( );
+		}
+		if ( idStr::Icmpn( field, "SET_", 4 ) ) {
+			Event_TextVar( field, 3, value );
+			return;
+		}
+		if ( !idStr::Icmpn( field, "SET_PARM", 8 ) && jkx::ScriptParameterSlot( field + 8 ) ) {
+			Event_SetScriptParm( jkx::ScriptParameterSlot( field + 8 ), value );
+			return;
+		}
+		const bool axis = !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" );
+		if ( axis && gameLocal.isMultiplayer ) {
+			gameLocal.Warning( "JKX_ICARUS_SERVER_UNSUPPORTED %s", field );
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		if ( axis || !idStr::Icmp( field, "SET_HEALTH" ) || !idStr::Icmp( field, "SET_ARMOR" ) ||
+			 !idStr::Icmp( field, "SET_GRAVITY" ) || !idStr::Icmp( field, "SET_XVELOCITY" ) ||
+			 !idStr::Icmp( field, "SET_YVELOCITY" ) || !idStr::Icmp( field, "SET_ZVELOCITY" ) ||
+			 ( !gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_FRICTION" ) ) ) {
+			Event_SetScriptActorValue( field, float( atof( value ) ) );
+			return;
+		}
+		if ( !idStr::Icmp( field, "SET_COPY_ORIGIN" ) ) {
+			Event_CopyScriptOrigin( value );
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		const bool origin = !idStr::Icmp( field, "SET_ORIGIN" );
+		if ( origin || !idStr::Icmp( field, "SET_ANGLES" ) ) {
+			idVec3 vector;
+			if ( !ScriptVectorOperand( value, vector, false ) ) {
+				idThread::ReturnInt( 0 );
+				return;
+			}
+			if ( origin ) {
+				Event_SetScriptOrigin( vector );
+			} else {
+				Event_SetScriptAngles( vector );
+			}
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		// Deferred actions require a statically linked callback or task channel.
+		// Never reinterpret a computed operand as a native function name.
+		if ( !ScriptTargetKey( *this, field ) && idStr::Icmp( field, "SET_COUNT" ) &&
+			 idStr::Icmp( field, "SET_WAIT" ) && idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) &&
+			 ( gameLocal.isMultiplayer || idStr::Icmp( field, "SET_MISSIONSTATUSTIME" ) ) ) {
+			gameLocal.Warning( "JKX_ICARUS_UNSUPPORTED computed SET '%s'", field );
+			idThread::ReturnInt( 0 );
+			return;
+		}
 	}
 	if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3MP &&
 		 ( !idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) || !idStr::Icmp( field, "SET_TEMP_BSTATE" ) ||
@@ -197,7 +301,6 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	idStr resolved;
 	if ( !idStr::Icmpn( field, "GET:", 4 ) ) {
 		field += 4;
 		const bool scalar = !idStr::Icmp( field, "SET_HEALTH" ) || !idStr::Icmp( field, "SET_ARMOR" ) ||

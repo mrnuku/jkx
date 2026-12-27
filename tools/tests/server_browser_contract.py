@@ -365,9 +365,31 @@ int main(){
         s.adr={"10.6.1.3",PORT_SERVER,NA_IP};s.serverInfo.Set("si_name","Bad\nname");
         assert(arena.InfoResponse(s)==2);
         idList<int> visible;arena.VisibleServers(visible);assert(visible.Num()==(academy?1:3));
+        auto &detailQueries=idAsyncNetwork::client.queries;
+        arena.RequestServerDetails(1);
+        assert(detailQueries.empty()); // active scans own their challenge
         clockValue+=20000;arena.RunFrame();
         assert(std::strstr(arena.GetLoadNotice(),"Test date"));
+        assert(std::strstr(arenaMenu.State().GetString("sortNotice"),"Test date"));
         assert(!std::strcmp(arenaMenu.State().GetString("loadNotice"),arena.GetLoadNotice()));
+        arena.RequestServerDetails(-1);arena.RequestServerDetails(3);
+        assert(detailQueries.empty());
+        arena.RequestServerDetails(1);arena.RequestServerDetails(1);
+        assert(detailQueries.size()==1 && detailQueries.back()=="10.6.1.2:28004");
+        auto response=arena[1];
+        assert(arena.InfoResponse(response)==-1); // old challenge
+        response.challenge=arena.GetChallenge();
+        ++response.adr.port;assert(arena.InfoResponse(response)==-1);--response.adr.port;
+        response.serverInfo.Set("fs_game","baseoq4");assert(arena.InfoResponse(response)==-1);
+        response.serverInfo.Set("fs_game","jkx");response.serverInfo.Set("jkxScores","17");
+        clockValue+=42;
+        assert(arena.InfoResponse(response)==1 && arena.Num()==3 && arena[1].ping==42);
+        assert(arena.InfoResponse(response)==-1);
+        assert(arena.GetServerDetails(1,address,players,settings));
+        assert(players.Num()==1 && players[0]==idStr("Pilot  (Score 17  Ping 42)"));
+        arena.RequestServerDetails(1);response.challenge=arena.GetChallenge();
+        clockValue+=1200;assert(arena.InfoResponse(response)==-1 && arena.Num()==3);
+        detailQueries.clear();
         arena.Clear();assert(!arena.CheckJoinAddress("10.6.1.2:28004",prompt));
         arena.Shutdown();
         cvars.game="baseoq4";

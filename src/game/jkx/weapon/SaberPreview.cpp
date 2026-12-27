@@ -251,6 +251,9 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 			gameLocal.DPrintf( "Academy Moves category=%d index=%d\n", category, selected );
 		}
 		demonstration.Update( player, *actor.pose, view.time );
+		if ( !gameLocal.isMultiplayer ) {
+			jkx::PreviewTalkingHeadJK3SP( player, *actor.pose, view.time );
+		}
 		drewMenu = true;
 	}
 	const idMat3 orientation = idAngles( 0, yaw, 0 ).ToMat3( );
