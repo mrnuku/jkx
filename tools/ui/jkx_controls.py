@@ -34,6 +34,7 @@ def controls_document() -> dict:
     group = S(doc.number("group"))
     focus = S(doc.number("focus"))
     waiting = S(doc.boolean("waiting"))
+    pulse = S(doc.number("focusPulse", 1))
     groups = []
 
     def picture(name, image, x, y, width, height, *, additive=False, tint=(1, 1, 1, 1), show=None):
@@ -65,7 +66,7 @@ def controls_document() -> dict:
             picture(name + "-right", None, x + w - 1, y + 1, 1, h - 2, tint=border),
         ]
 
-    def listbox(name, x, top, width, height, border, hot, active, row, thumb, *, campaign=False):
+    def listbox(name, x, top, width, height, border, hot, active, row, thumb, *, campaign=False, outcast=False):
         layers = panel(name + "-list", x, top, width, height, fill=(0, 0, .5, .25), border=border)
         tint = [sel(hot, hover, normal) for hover, normal in zip(active, border)]
         for edge in layers[1:]:
@@ -73,17 +74,21 @@ def controls_document() -> dict:
         left = x + width - 17
         step = 16 if campaign else 15
         count = (height - 2) // step
+        # Item_ListBox_Paint places the JO campaign strip six pixels
+        # below its text row. Academy adds two pixels to its height.
+        cursor_top = top + (7 if campaign and outcast else 3)
+        cursor_height = step + (2 if campaign and not outcast else 0)
         layers.extend([
             picture(name + "-up", "scrollbar_arrow_up_a", left, top + 1, 16, 16),
             picture(name + "-track", "scrollbar", left, top + 16, 16, height - 31, additive=True),
             picture(name + "-down", "scrollbar_arrow_dwn_a", left, top + height - 17, 16, 16),
             picture(name + "-thumb", "scrollbar_thumb", left, top + 17, 16, 16, additive=True),
-            picture(name + "-cursor", None, x + 3, top + 3, width - 20, step + 2 if campaign else step,
+            picture(name + "-cursor", None, x + 3, cursor_top, width - 20, cursor_height,
                     tint=(.5, .5, .5, .5) if campaign else (.1, .1, .7, .5),
                     show=AND(op(">=", row, 0), op("<", row, count))),
         ])
         doc.bind(name + "-thumb.top", name + "-thumb", "top", op("*", thumb, 100 / 480))
-        cursor = op("+", top + 3, op("*", row, step))
+        cursor = op("+", cursor_top, op("*", row, step))
         doc.bind(name + "-cursor.top", name + "-cursor", "top", op("*", cursor, 100 / 480))
         return layers
 
@@ -102,9 +107,10 @@ def controls_document() -> dict:
             top = y + (-2 if thumb else 0) if mp else y + 2
             layers.append(picture(node, image, x - 6 if thumb else x, top, 12 if thumb else span,
                                   20 if mp and thumb else 16, show=visible))
-            if name.startswith("jk3"):
-                tint = [sel(active, 1, channel) for channel in (.615, .615, .956)] + [1]
-                doc.bind(node + ".tint", node, "image-color", tint)
+            # Item_Slider_Paint pulses both pieces with the label, alpha included.
+            idle = (.615, .615, .956, 1) if name.startswith("jk3") else (1, 1, 1, 1)
+            tint = [sel(active, pulse, channel) for channel in idle]
+            doc.bind(node + ".tint", node, "image-color", tint)
             if thumb:
                 left = op("+", x - 6, op("*", S(doc.number(state)), span))
                 doc.bind(node + ".left", node, "left", op("*", left, 100 / 640))
@@ -204,7 +210,7 @@ def controls_document() -> dict:
         border = (0, 0, .8, 1) if ja else (.5, .5, .5, .5)
         active = (1, 1, 1, 1) if ja else (.265, .824, .886, 1)
         layers = listbox(name, *rect, border, op("==", storage_focus, 2), active,
-                         storage_row, storage_thumb, campaign=True)
+                         storage_row, storage_thumb, campaign=True, outcast=not ja)
         layers.extend(panel(name + "-frame", 436, rect[1], 180, 135,
                             fill=(0, 0, 0, 0), border=border if ja else (.265, .824, .886, .25)))
         layers.append(picture(name + "-preview", "storagePreview", 436, rect[1], 180, 135, show=storage_preview))
@@ -312,7 +318,7 @@ def controls_document() -> dict:
         for i in range(5):
             # The campaign leaves an extra slot before Defaults.
             slot = i + 1 if i == 4 and not mp else i
-            layers.append(picture(f"{name}-tab-{i}", "menu_buttonback2", left, top + slot * h, w, h,
+            layers.append(picture(f"{name}-tab-{i}", "menu_blendbox2", left, top + slot * h, w, h,
                                   additive=True, show=op("==", setup_focus, i)))
         if ja:
             rect = (257, 78, 350, 250) if mp else (261, 186, 340, 225)
@@ -349,7 +355,7 @@ def controls_document() -> dict:
         if ja_sp:
             layers.append(picture(name + "-vsync", "menu_buttonback", 260, 328, 340, 20, additive=True,
                                   show=AND(video, op("==", setup_focus, 27))))
-        layers.append(picture(name + "-apply", "menu_blendbox" if variant == "jk3mp" else "menu_buttonback2",
+        layers.append(picture(name + "-apply", "menu_blendbox" if variant == "jk3mp" else "menu_blendbox2",
                               *apply, additive=True, tint=(1, .5, .5, 1), show=AND(video, op("==", setup_focus, 28))))
         ex, ey = ((343, 237 if ja else 242) if mp else (366, 316) if ja else (381, 331))
         layers.append(picture(name + "-eax", "eax", ex, ey, 128, 64, show=AND(sound, setup_eax)))

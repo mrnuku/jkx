@@ -179,6 +179,29 @@ static_assert( jkx::ControlFraction( -1, 0, 10 ) == 0 && jkx::ControlFraction( 1
 			   jkx::ControlFraction( 35, 2, 30 ) == 1 );
 static_assert( jkx::ControlFraction( 6, 6, 6 ) == 0 && jkx::ControlTrack( true ) == 96 &&
 			   jkx::ControlTrack( false ) == 128 );
+
+constexpr bool CheckSliderCapture( bool multiplayer ) {
+	bool		dragging = false;
+	const float end		 = jkx::ControlTrack( multiplayer );
+	const float bottom	 = multiplayer ? 18 : 14;
+	if ( jkx::ControlSliderHit( end, 2, 1, multiplayer, false, dragging ) ||
+		 jkx::ControlSliderHit( end + 6, 2, 1, multiplayer, true, dragging ) ||
+		 jkx::ControlSliderHit( end, bottom, 1, multiplayer, true, dragging ) || dragging ) {
+		return false;
+	}
+	if ( !jkx::ControlSliderHit( end / 2, 2, 1, multiplayer, true, dragging ) || dragging ||
+		 !jkx::ControlSliderHit( end / 2, 2, .5f, multiplayer, false, dragging ) || dragging ) {
+		return false;
+	}
+	return jkx::ControlSliderHit( end + 5, bottom - 1, 1, multiplayer, true, dragging ) && dragging &&
+		   jkx::ControlSliderHit( -100, 100, 1, multiplayer, false, dragging );
+}
+
+static_assert( CheckSliderCapture( false ) && CheckSliderCapture( true ) );
+static_assert( !jkx::ControlPitch( .022f, 0 ) && jkx::ControlPitch( .022f, 1 ) && jkx::ControlPitch( -.022f, 2 ) &&
+			   !jkx::ControlPitch( -.022f, 3 ) );
+static_assert( jkx::ControlPitchValue( true, 0 ) == -.022f && jkx::ControlPitchValue( false, 1 ) == -.022f &&
+			   jkx::ControlPitchValue( false, 2 ) == .022f && jkx::ControlPitchValue( true, 3 ) == .022f );
 static_assert( jkx::PauseRow( 5, false, false, false ) == 5 && jkx::PauseRow( 6, true, false, false ) == -1 );
 static_assert( jkx::PauseRow( 2, false, true, false ) == 2 && jkx::PauseRow( 2, true, true, false ) == 3 &&
 			   jkx::PauseRow( 3, true, true, false ) == 2 && jkx::PauseRow( 4, true, true, true ) == 4 );

@@ -105,6 +105,25 @@ constexpr float ControlTrack( bool multiplayer ) {
 	return multiplayer ? 96.f : 128.f;
 }
 
+// Item_StartCapture runs before Item_Slider_HandleKey. The last six
+// units of a thumb at maximum extend past the track but still drag.
+constexpr bool ControlSliderHit( float x, float y, float fraction, bool multiplayer, bool press, bool &dragging ) {
+	const float width = ControlTrack( multiplayer );
+	const float thumb = fraction * width;
+	if ( press && x > thumb - 6 && x < thumb + 6 && y > -2 && y < ( multiplayer ? 18 : 14 ) ) {
+		dragging = true;
+	}
+	return dragging || ( x > -6 && x < width );
+}
+
+constexpr bool ControlPitch( float pitch, int mask ) {
+	return ( pitch < 0.f ) != ( ( mask & 1 ) != 0 );
+}
+
+constexpr float ControlPitchValue( bool inverted, int mask ) {
+	return inverted != ( ( mask & 1 ) != 0 ) ? -0.022f : 0.022f;
+}
+
 // Item_Multi_FindCvarByValue falls back to index zero before stepping.
 // Keep the display lookup separate so custom resolutions remain visible.
 constexpr int StepMulti( int current, int step, int count ) {

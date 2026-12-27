@@ -14,6 +14,7 @@ void jkx::DrawControls( ) {
 	renderSystem->SetUseUIViewportFor2D( false );
 	const idDict &page = *state->page;
 	const int	  menuTime = state->multiplayer ? gameLocal.realClientTime : Sys_Milliseconds( );
+	state->document->SetStateFloat( "focusPulse", MenuFocusPulse( menuTime ) );
 	state->document->SetStateBool( "pause", state->pause );
 	state->document->SetStateBool( "siege", state->siege );
 	state->document->SetStateFloat( "group", state->group );

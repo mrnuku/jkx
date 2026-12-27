@@ -187,7 +187,7 @@ static void ResetSetup( ) {
 		"g_subtitles\ns_restart\nvid_restart\n" );
 }
 
-static void ChangeSetup( int row, int step, bool mouse ) {
+static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 	setupPage_t &s = controls.setup;
 	if ( row == 51 ) {
 		s.language = StepControl( s.language, step, SetupLanguageCount );
@@ -199,17 +199,14 @@ static void ChangeSetup( int row, int step, bool mouse ) {
 	if ( ( row >= 6 && row <= 8 ) || row == 36 || ( row == 40 && controls.academy ) ) {
 		float gain = 0;
 		if ( row >= 35 ? ReadSetupOption( row, gain ) : ReadSetupSound( row, gain ) ) {
-			const int x =
-				row == 40 && controls.multiplayer ? 439 : SoundTrackLeft( controls.academy, controls.multiplayer );
-			const int width = SoundTrackWidth( controls.multiplayer );
-			if ( mouse && !controls.dragging ) {
-				if ( controls.x <= x - 6 || controls.x >= x + width ) {
+			float fraction = gain;
+			if ( mouse ) {
+				if ( !ControlSlider( va( "setup%d", row ), fraction, press ) ) {
 					return;
 				}
-				controls.dragging = idMath::Fabs( controls.x - x - width * gain ) < 6;
+			} else {
+				fraction += float( step ) / ( row == 40 ? 15 : ControlTrack( controls.multiplayer ) );
 			}
-			const float fraction =
-				mouse ? ControlFraction( controls.x, x, x + width ) : gain + float( step ) / ( row == 40 ? 15 : width );
 			if ( row >= 35 ) {
 				SetSetupOption( row, fraction );
 			} else {
@@ -308,7 +305,7 @@ static bool SetupInput( const char *op ) {
 		}
 		if ( right || middle ) {
 			if ( MenuEqual( type, "slider" ) ) {
-				ChangeSetup( s.focus, 1, true );
+				ChangeSetup( s.focus, 1, true, true );
 			} else if ( right ) {
 				BackSetup( );
 			}
@@ -359,7 +356,7 @@ static bool SetupInput( const char *op ) {
 	} else if ( row == 28 || row == 32 ) {
 		ApplySetupVideo( );
 	} else {
-		ChangeSetup( row, 1, click );
+		ChangeSetup( row, 1, click || controls.pointer, click );
 	}
 	return true;
 }

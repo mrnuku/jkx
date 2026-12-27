@@ -8,17 +8,58 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def check_classic_widgets(layout, title, mode, fields):
+    """Match retained slider tracks and list strips to the active PC layouts."""
+    bindings = {binding["id"]: binding["value"] for binding in layout["bindings"]}
+    nodes = {node["id"]: node["properties"] for page in layout["root"]["children"]
+             for node in page.get("children", [])}
+
+    def rect(node):
+        props = nodes[node]
+        return tuple(round(props[k]["value"] * dim / 100) for k, dim in
+                     zip(("left", "top", "width", "height"), (640, 480, 640, 480)))
+
+    prefix = title + mode + "-"
+    sliders = {"sensitivity": "sensitivity", "joy_threshold": "threshold", "r_gamma": "setupBrightness",
+               "r_ext_texture_filter_anisotropic": "setupAnisotropy", "s_volume": "setupEffects",
+               "s_musicvolume": "setupMusic", "s_volumevoice": "setupVoice"}
+    for key, kind in fields.items():
+        if not key.endswith("_type") or kind != "slider":
+            continue
+        row = key[:-5]
+        track = prefix + sliders[fields[row + "_command"].lower()] + "-slider"
+        left, top, _, _ = map(int, fields[row + "_rect"].split())
+        left += int(fields[row + "_textalignx"]) + 8
+        top += 2 if mode == "sp" else 0
+        if rect(track) != (left, top, 128 if mode == "sp" else 96, 16):
+            raise ValueError(f"{track} differs from its input track")
+        for node in (track, track + "thumb"):
+            tint = bindings[node + ".tint"]
+            if len(tint) != 4 or any(channel["args"][1] != {"state": "focusPulse"} for channel in tint):
+                raise ValueError(f"{node} must pulse all four channels")
+    if mode == "sp":
+        left, top, width, _ = map(int, fields["save2_rect"].split())
+        y, height = (7, 16) if title == "jk2" else (3, 18)
+        node = prefix + "storage-cursor"
+        if rect(node) != (left + 3, top + y, width - 20, height):
+            raise ValueError(f"Incorrect selected save strip in {node}")
+        if bindings[node + ".top"]["args"][0]["args"][0] != top + y:
+            raise ValueError(f"Scrolling changes the retail inset in {node}")
+
+
 def check_controls(game):
     document = "guis/hud/classic_controls.rui"
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
             raise ValueError("Stale Classic controls document")
+    layout = json.loads((ROOT / "content/jkx" / document).read_text(encoding="utf-8").split("\n", 1)[1])
     actions = "forward back left right speed moveleft moveright strafe moveup movedown".split()
     for title in ("jk2", "jk3"):
         source = (game / f"def/{title}/controls.def").read_text(encoding="utf8")
         for mode in ("sp", "mp"):
             body = source.split(f"entityDef {title}/hud/controls_{mode}", 1)[1].split("}", 1)[0]
             fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))
+            check_classic_widgets(layout, title, mode, fields)
             if int(fields["count"]) != len(actions) or not fields["status_text"] or not fields["join_text"]:
                 raise ValueError(f"Incomplete {title}{mode} movement layout")
             for key in ("yes", "no", "autoswitch0", "autoswitch1", "autoswitch2", "joy", "other"):

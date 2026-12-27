@@ -136,6 +136,19 @@ static void OpenControls( ) {
 	BrowseControls( );
 }
 
+// Both menus use the right edge of their right-aligned caption plus
+// eight units. An Enter over the bar sets its value without a capture.
+static bool ControlSlider( const idStr &slot, float &fraction, bool press ) {
+	const idVec4 rect = controls.page->GetVec4( slot + "_rect" );
+	const float	 left = rect.x + controls.page->GetFloat( slot + "_textalignx" ) + 8;
+	if ( !ControlSliderHit( controls.x - left, controls.y - rect.y, fraction, controls.multiplayer, press,
+							controls.dragging ) ) {
+		return false;
+	}
+	fraction = ControlFraction( controls.x, left, left + ControlTrack( controls.multiplayer ) );
+	return true;
+}
+
 #include "../mp/hud/Proposal.inl"
 #include "PauseArena.inl"
 #include "Pause.inl"
@@ -155,7 +168,7 @@ static int ControlHit( ) {
 	return -2;
 }
 
-static void ChangeControlOption( bool reverse, bool mouse ) {
+static void ChangeControlOption( bool reverse, bool mouse, bool press = false ) {
 	const idDict &page	  = *controls.page;
 	const idStr	  slot	  = controls.Slot( controls.row );
 	const char	 *command = page.GetString( slot + "_command" );
@@ -167,17 +180,14 @@ static void ChangeControlOption( bool reverse, bool mouse ) {
 	if ( MenuEqual( type, "slider" ) ) {
 		const float low	  = page.GetFloat( slot + "_min" );
 		const float high  = page.GetFloat( slot + "_max" );
-		const float width = ControlTrack( controls.multiplayer );
-		const float left  = page.GetVec4( slot + "_rect" ).x + page.GetFloat( slot + "_textalignx" ) + 8;
-		if ( mouse && !controls.dragging ) {
-			if ( controls.x <= left - 6 || controls.x >= left + width ) {
+		float		fraction = ControlFraction( current, low, high );
+		if ( mouse ) {
+			if ( !ControlSlider( slot, fraction, press ) ) {
 				return;
 			}
-			// Only pressing the thumb starts a drag. Clicking the bar sets once.
-			controls.dragging = idMath::Fabs( controls.x - left - width * ControlFraction( current, low, high ) ) < 6;
+		} else {
+			fraction += ( reverse ? -1.f : 1.f ) / ControlTrack( controls.multiplayer );
 		}
-		const float fraction = mouse ? ControlFraction( controls.x, left, left + width )
-									 : ControlFraction( current, low, high ) + ( reverse ? -1.f : 1.f ) / width;
 		SetControlOption( command, low + ( high - low ) * idMath::ClampFloat( 0, 1, fraction ) );
 	} else if ( MenuEqual( type, "multi" ) ) {
 		SetControlOption( command, ControlChoice( int( current ), controls.academy, reverse ) );
@@ -277,7 +287,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 	if ( right || middle ) {
 		controls.row = ControlHit( );
 		if ( ControlPreference( controls.group, controls.row ) ) {
-			ChangeControlOption( right, true );
+			ChangeControlOption( right, true, true );
 		} else if ( right ) {
 			BackControls( );
 		}
@@ -327,7 +337,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 		return;
 	}
 	if ( ControlPreference( controls.group, controls.row ) ) {
-		ChangeControlOption( false, click );
+		ChangeControlOption( false, click || controls.pointer, click );
 		return;
 	}
 	if ( controls.row >= 0 &&

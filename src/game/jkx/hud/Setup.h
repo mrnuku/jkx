@@ -147,11 +147,4 @@ struct setupPage_t {
 	}
 };
 
-constexpr int SoundTrackLeft( bool academy, bool multiplayer ) {
-	return multiplayer ? 394 : academy ? 442 : 433;
-}
-
-constexpr int SoundTrackWidth( bool multiplayer ) {
-	return multiplayer ? 96 : 128;
-}
 }

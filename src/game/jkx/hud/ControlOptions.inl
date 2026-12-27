@@ -27,17 +27,13 @@ static bool ControlOptionAvailable( const char *retail ) {
 	return ControlOptionCvar( retail ) != nullptr;
 }
 
-static bool ControlPitchInverted( ) {
-	return ( cvarSystem->GetCVarInteger( "m_invertLook" ) & 1 ) != 0;
-}
-
 static float ControlOptionValue( const char *retail ) {
 	const idCVar *option = ControlOptionCvar( retail );
 	if ( !option ) {
 		return 0.0f;
 	}
 	if ( MenuEqual( retail, "ui_mousePitch" ) ) {
-		return ( option->GetFloat( ) < 0.0f ) != ControlPitchInverted( ) ? 1.0f : 0.0f;
+		return ControlPitch( option->GetFloat( ), cvarSystem->GetCVarInteger( "m_invertLook" ) ) ? 1.0f : 0.0f;
 	}
 	if ( MenuEqual( retail, "m_filter" ) ) {
 		return option->GetInteger( ) > 1 ? 1.0f : 0.0f;
@@ -58,7 +54,7 @@ static void SetControlOption( const char *retail, float value ) {
 	if ( MenuEqual( retail, "ui_mousePitch" ) ) {
 		// UI_Update writes +/-0.022. Account for Q4's separate pitch
 		// inversion without changing either axis of the profile mask.
-		option->SetFloat( enabled != ControlPitchInverted( ) ? -0.022f : 0.022f );
+		option->SetFloat( ControlPitchValue( enabled, cvarSystem->GetCVarInteger( "m_invertLook" ) ) );
 	} else if ( MenuEqual( retail, "m_filter" ) ) {
 		// CL_MouseMove averages the last two raw deltas before dispatch
 		// to looking or strafing. Q4's m_filter blends view angles later.
