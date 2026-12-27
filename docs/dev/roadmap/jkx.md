@@ -2576,9 +2576,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 1cce63884f0ee0471ff9a5b0841b18d0921ef792803a2d81e35f22107f3c4fe9 -->
+<!-- XL schedule dd3fcb0baeefa11952c484e58d4f13e5ff671d985cfbd562354da061684eef92 -->
 
-XL0 found 187 actionable outcomes in 23 batches, 54 blocked and 117 inactive. The placement review covers 9,787 active JKX targets, including 485 scope conflicts. File reviews include 125 candidates, 391 mixed and 35 irregular files.
+XL0 found 186 actionable outcomes in 23 batches, 54 blocked and 117 inactive. The placement review covers 9,790 active JKX targets, including 485 scope conflicts. File reviews include 125 candidates, 391 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2604,7 +2604,7 @@ XL0 found 187 actionable outcomes in 23 batches, 54 blocked and 117 inactive. Th
 | XL20 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 2 | 2 | 4 | 4 | 0 |
 | XL21 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 5 | 6 | 0 |
 | XL22 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 4 | 3 | 12 | 0 |
-| XL23 | droid | Droid profiles, patrol and component damage | — | 1 | 0 | 1 | 0 | 11 | 5 | 13 |
+| XL23 | droid | Droid profiles, patrol and component damage | — | 0 | 0 | 1 | 0 | 11 | 5 | 13 |
 
 Held-only groups equip (1), siege (2), actor (1), mech (6), volumes (3).
 
