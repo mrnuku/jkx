@@ -117,13 +117,23 @@ static bool Session_ControlInput( const sysEvent_t &event ) {
 		action = key == K_MOUSE2 ? "rightclick" : "middleclick";
 	} else if ( key == K_MWHEELUP || key == K_MWHEELDOWN ) {
 		action = key == K_MWHEELUP ? "wheelup" : "wheeldown";
+	} else if ( key == K_HOME || key == K_KP_HOME ) {
+		action = "home";
+	} else if ( key == K_END || key == K_KP_END ) {
+		action = "end";
+	} else if ( key == K_PGUP || key == K_KP_PGUP ) {
+		action = "pageup";
+	} else if ( key == K_PGDN || key == K_KP_PGDN ) {
+		action = "pagedown";
+	} else if ( key == K_TAB ) {
+		action = "tab";
 	} else if ( key == K_LEFTARROW || key == K_KP_LEFTARROW || key == K_JOY11 ) {
 		action = "previous";
 	} else if ( key == K_RIGHTARROW || key == K_KP_RIGHTARROW || key == K_JOY12 ) {
 		action = "next";
 	} else if ( key == K_UPARROW || key == K_KP_UPARROW || key == K_JOY9 ) {
 		action = "up";
-	} else if ( key == K_DOWNARROW || key == K_KP_DOWNARROW || key == K_JOY10 || key == K_TAB ) {
+	} else if ( key == K_DOWNARROW || key == K_KP_DOWNARROW || key == K_JOY10 ) {
 		action = "down";
 	} else if ( key == K_MOUSE1 ) {
 		action = "click";

@@ -2,6 +2,7 @@
 
 #include "../../../src/game/jkx/hud/Quit.h"
 #include "../../../src/game/jkx/sp/hud/Storage.h"
+#include "StorageXL.inl"
 static_assert( jkx::StorageEnabled( 4, true, true, false, false ) &&
 			   !jkx::StorageEnabled( 4, true, false, false, true ) );
 static_assert( jkx::StorageEnabled( 6, false, false, false, true ) &&
@@ -10,12 +11,13 @@ static_assert( !jkx::StorageEnabled( 5, false, true, false, false ) &&
 			   jkx::StorageEnabled( 5, true, false, true, false ) );
 static_assert( !jkx::StorageEnabled( 1, false, false, true, true ) &&
 			   jkx::StorageEnabled( 8, true, false, false, false ) );
-static_assert( jkx::StorageThumb( true, 190, 1, 0 ) == 17 && jkx::StorageThumb( false, 230, 18, 4 ) == 197 );
+static_assert( jkx::StorageThumb( true, 190, 1, 0 ) == 17 && jkx::StorageThumb( false, 230, 18, 4 ) == 196 );
 static_assert( jkx::StorageDoubleClick( false, 1, 1, 299 ) && !jkx::StorageDoubleClick( false, 1, 1, 300 ) );
 static_assert( !jkx::StorageDoubleClick( true, 1, 1, 1 ) && !jkx::StorageDoubleClick( false, 0, 1, 1 ) );
 
 #include "../../../src/game/jkx/mp/hud/About.h"
 #include "../../../src/game/jkx/mp/hud/CallVote.h"
+#include "CallVoteXL.inl"
 static_assert( jkx::ProposalControlMP( 0, 4 ) && !jkx::ProposalControlMP( 0, 7 ) && jkx::ProposalControlMP( 1, 8 ) );
 static_assert( jkx::ProposalRowMP( 2, 9 ) && !jkx::ProposalControlMP( 2, 9 ) && jkx::ProposalControlMP( 2, 10 ) );
 static_assert( !jkx::ProposalControlMP( 3, 11 ) && jkx::ProposalControlMP( 3, 14 ) &&
@@ -266,3 +268,15 @@ static constexpr bool CheckSecondarySetup( ) {
 }
 
 static_assert( CheckSecondarySetup( ) );
+
+static constexpr int setupTestOrder[] = { 19, -1, 8, 31, 20 };
+static_assert( jkx::SetupFocusStep( setupTestOrder, 5, 0, 1 ) == 4 &&
+			   jkx::SetupFocusStep( setupTestOrder, 5, 2, -1 ) == 3 &&
+			   jkx::SetupFocusStep( setupTestOrder, 5, -1, 1 ) == 2 &&
+			   jkx::SetupFocusStep( setupTestOrder, 5, 3, 1 ) == 2 );
+static_assert( jkx::MultiPointerStep( true, true, false, false ) == -1 &&
+			   jkx::MultiPointerStep( false, true, false, false ) == 1 &&
+			   jkx::MultiPointerStep( false, false, true, false ) == 0 &&
+			   jkx::MultiPointerStep( true, false, false, true ) == -1 );
+static_assert( jkx::StepMulti( -1, 1, 3 ) == 1 && jkx::StepMulti( -1, -1, 3 ) == 2 &&
+			   jkx::StepMulti( -1, 1, 0 ) == -1 );

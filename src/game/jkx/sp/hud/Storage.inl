@@ -107,6 +107,10 @@ static bool StorageCommand( const idCmdArgs &args ) {
 	}
 	idStr	  &text	 = state.description;
 	int		  &caret = state.caret;
+	if ( MenuEqual( op, "home" ) || MenuEqual( op, "end" ) ) {
+		caret = MenuEqual( op, "home" ) ? 0 : text.Length( );
+		return true;
+	}
 	const bool erase = MenuEqual( op, "erase" );
 	if ( erase || MenuEqual( op, "previous" ) ) {
 		const int end = caret;
@@ -177,23 +181,22 @@ static void StorageList( const idVec4 &rect, bool drag ) {
 	const int	   limit  = StorageLimit( state.slots.Num( ), controls.academy );
 	const int	   y	  = controls.y - int( rect.y );
 	const int	   height = int( rect.w );
-	const int	   rows	  = StorageRows( controls.academy );
 	if ( drag ) {
 		state.first = idMath::ClampInt( 0, limit, ( y - 25 ) * limit / ( height - 50 ) );
 		return;
 	}
-	if ( controls.x >= rect.x + rect.z - 17 ) {
+	if ( controls.x > rect.x + rect.z - 16 ) {
 		const int thumb = StorageThumb( controls.academy, height, state.slots.Num( ), state.first );
 		if ( y >= thumb && y < thumb + 16 ) {
 			controls.dragging = true;
 		} else {
-			const int amount = y < 17 || y >= height - 17 ? 1 : rows;
-			state.first		 = idMath::ClampInt( 0, limit, state.first + ( y < thumb ? -amount : amount ) );
+			const char *op = y < 16 ? "up" : y > height - 16 ? "down" : y < thumb ? "pageup" : "pagedown";
+			StorageScroll( op, controls.academy, state.slots.Num( ), state.first );
 		}
 		return;
 	}
-	const int index = state.first + ( y - 3 ) / 16;
-	if ( y < 3 || index >= state.first + rows || index >= state.slots.Num( ) ) {
+	const int index = StoragePick( y, height, controls.academy, state.slots.Num( ), state.first );
+	if ( controls.x == rect.x + rect.z - 16 || index < 0 ) {
 		return;
 	}
 	const int  now	= Sys_Milliseconds( );
@@ -218,8 +221,8 @@ static void StorageConfirm( const char *op ) {
 		} else {
 			return;
 		}
-	} else if ( MenuEqual( op, "previous" ) || MenuEqual( op, "next" ) || MenuEqual( op, "up" ) ||
-				MenuEqual( op, "down" ) ) {
+	} else if ( MenuEqual( op, "tab" ) || MenuEqual( op, "previous" ) || MenuEqual( op, "next" ) ||
+				MenuEqual( op, "up" ) || MenuEqual( op, "down" ) ) {
 		state.yes = !state.yes;
 	}
 	if ( click || MenuEqual( op, "enter" ) ) {
@@ -232,11 +235,26 @@ static void StorageConfirm( const char *op ) {
 
 static bool StorageInput( const char *op ) {
 	storagePage_t &state = controls.storage;
-	if ( MenuEqual( op, "rightclick" ) ) {
-		return false;
+	const bool	   right = MenuEqual( op, "rightclick" );
+	const bool	   wheel = MenuEqual( op, "wheelup" ) || MenuEqual( op, "wheeldown" );
+	if ( right || wheel ) {
+		const idVec4 rect = controls.page->GetVec4( va( "%s2_rect", state.Prefix( ) ) );
+		if ( state.confirm || !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
+			return wheel;
+		}
+		StorageEditing( false );
+		controls.row = StorageFirst + 2;
+		if ( right ) {
+			StorageList( rect, false );
+			return true;
+		}
 	}
 	if ( state.confirm ) {
 		StorageConfirm( op );
+		return true;
+	}
+	if ( controls.row == StorageFirst + 2 && !state.editing &&
+		 StorageScroll( op, controls.academy, state.slots.Num( ), state.first ) ) {
 		return true;
 	}
 	if ( MenuEqual( op, "enddrag" ) ) {
@@ -245,8 +263,7 @@ static bool StorageInput( const char *op ) {
 	}
 	const bool move	 = MenuEqual( op, "move" );
 	const bool click = MenuEqual( op, "click" );
-	const bool wheel = MenuEqual( op, "wheelup" ) || MenuEqual( op, "wheeldown" );
-	const int  step	 = MenuEqual( op, "previous" ) || MenuEqual( op, "up" ) || MenuEqual( op, "wheelup" ) ? -1 : 1;
+	const int  step	 = MenuEqual( op, "previous" ) || MenuEqual( op, "up" ) ? -1 : 1;
 	if ( move && controls.dragging ) {
 		StorageList( controls.page->GetVec4( va( "%s2_rect", state.Prefix( ) ) ), true );
 		return true;
@@ -276,21 +293,9 @@ static bool StorageInput( const char *op ) {
 		if ( move || controls.row < 0 ) {
 			return true;
 		}
-	} else if ( wheel || MenuEqual( op, "down" ) || MenuEqual( op, "up" ) || MenuEqual( op, "next" ) ||
+	} else if ( MenuEqual( op, "tab" ) || MenuEqual( op, "down" ) || MenuEqual( op, "up" ) || MenuEqual( op, "next" ) ||
 				MenuEqual( op, "previous" ) ) {
 		StorageEditing( false );
-		if ( wheel || ( controls.row == StorageFirst + 2 && ( MenuEqual( op, "down" ) || MenuEqual( op, "up" ) ) ) ) {
-			const int next = state.selection < 0 ? state.first : state.selection + step;
-			if ( next >= 0 && next < state.slots.Num( ) ) {
-				SelectStorage( next );
-				state.first =
-					idMath::ClampInt( Max( 0, next - StorageRows( controls.academy ) + 1 ), next, state.first );
-				return true;
-			}
-			if ( wheel ) {
-				return true;
-			}
-		}
 		do {
 			controls.row = StepControl( controls.row, step, StorageFirst + 9 );
 		} while ( controls.row < StorageFirst ? controls.row == state.page - 1 || !PauseAvailable( controls.row )

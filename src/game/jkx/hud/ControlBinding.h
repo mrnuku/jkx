@@ -105,9 +105,23 @@ constexpr float ControlTrack( bool multiplayer ) {
 	return multiplayer ? 96.f : 128.f;
 }
 
+// Item_Multi_FindCvarByValue falls back to index zero before stepping.
+// Keep the display lookup separate so custom resolutions remain visible.
+constexpr int StepMulti( int current, int step, int count ) {
+	return StepControl( current < 0 ? 0 : current, step, count );
+}
+
+constexpr int MultiPointerStep( bool academy, bool right, bool wheelUp, bool wheelDown ) {
+	// OpenJK added wheel selection to the Academy PC multi handlers.
+	if ( !academy && ( wheelUp || wheelDown ) ) {
+		return 0;
+	}
+	return academy && ( right || wheelDown ) ? -1 : 1;
+}
+
 constexpr int ControlChoice( int current, bool academy, bool reverse ) {
 	// The original Outcast multi handler advances on either mouse button.
-	return StepControl( current, academy && reverse ? -1 : 1, 3 );
+	return StepMulti( current, MultiPointerStep( academy, reverse, false, false ), 3 );
 }
 
 // Campaign Item_Bind_HandleKey greys the other items while waiting.

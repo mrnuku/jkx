@@ -62,7 +62,8 @@ static void DrawStorage( const jkx::controls_t &controls, int time ) {
 					const idVec3 layout = page.GetVector( slot + ( col ? "_column1" : "_column0" ) );
 					const float	 left	= rect.x + 5 + layout.x;
 					SetupTextMP( col ? save.date : save.label, left, top, Min( layout.z, rect.x + rect.z - 18 - left ),
-								 color, face, scale, 0, top, top + 16, false );
+								 academy && j == state.selection ? colorWhite : color, face, scale, 0, top, top + 16,
+								 false );
 				}
 			}
 			continue;

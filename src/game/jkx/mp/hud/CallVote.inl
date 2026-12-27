@@ -11,7 +11,7 @@ static void ProposalScrollMP( const idVec4 &rect, bool drag ) {
 	} else if ( y >= thumb && y < thumb + 16 ) {
 		controls.dragging = true;
 	} else {
-		const int amount = y < 17 || y >= height - 17 ? 1 : ProposalRows;
+		const int amount = y < 17 || y >= height - 17 ? 1 : ProposalPageMP( height );
 		first			 = idMath::ClampInt( 0, limit, first + ( y < thumb ? -amount : amount ) );
 	}
 }
@@ -53,16 +53,16 @@ static bool CallVoteInputMP( const char *op ) {
 				continue;
 			}
 			row = i;
-			if ( tab >= 2 && i == list && click ) {
+			if ( tab >= 2 && i == list && ( click || reverse ) ) {
 				if ( controls.x >= rect.x + rect.z - 17 ) {
 					ProposalScrollMP( rect, false );
 				} else {
-					const int offset = controls.y - int( rect.y ) - 3;
-					const int index	 = first + offset / 15;
-					if ( offset >= 0 && index < first + ProposalRows && index < count ) {
+					const int index = ProposalHitMP( controls.y - int( rect.y ), first, count );
+					if ( index >= 0 ) {
 						choice = index;
 					}
 				}
+				return true;
 			}
 			break;
 		}
@@ -84,19 +84,22 @@ static bool CallVoteInputMP( const char *op ) {
 		}
 		return true;
 	}
-	if ( wheel || horizontal || previous || MenuEqual( op, "down" ) ) {
+	const bool down = MenuEqual( op, "down" );
+	const bool edge = MenuEqual( op, "home" ) || MenuEqual( op, "end" );
+	const bool page = MenuEqual( op, "pageup" ) || MenuEqual( op, "pagedown" );
+	if ( tab >= 2 && row == list && !horizontal && ( wheel || previous || down || edge || page ) ) {
+		const int			height	  = int( controls.page->GetVec4( va( "callvote%d_rect", list ) ).w );
+		const int			direction = previous || MenuEqual( op, "home" ) || MenuEqual( op, "pageup" ) ? -1 : 1;
+		const proposalKey_t key		  = edge	? proposalKey_t::EDGE
+										: page	? proposalKey_t::PAGE
+										: wheel ? proposalKey_t::WHEEL
+												: proposalKey_t::ARROW;
+		NavigateProposalMP( key, direction, height, count, choice, first );
+		controls.pointer = wheel;
+		return true;
+	}
+	if ( wheel || horizontal || previous || down || MenuEqual( op, "tab" ) ) {
 		controls.pointer = false;
-		if ( tab >= 2 && row == list && !horizontal && count ) {
-			const int index = choice + step;
-			if ( index >= 0 && index < count ) {
-				choice = index;
-				first  = idMath::ClampInt( Max( 0, index - ProposalRows + 1 ), index, first );
-				return true;
-			}
-			if ( wheel ) {
-				return true;
-			}
-		}
 		do {
 			row = StepControl( row, step, 15 );
 		} while ( !ProposalControlMP( tab, row ) );

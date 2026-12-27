@@ -203,10 +203,10 @@ static void ChangeSetup( int row, int step, bool mouse ) {
 				row == 40 && controls.multiplayer ? 439 : SoundTrackLeft( controls.academy, controls.multiplayer );
 			const int width = SoundTrackWidth( controls.multiplayer );
 			if ( mouse && !controls.dragging ) {
-				if ( controls.x < x - 6 || controls.x > x + width + 6 ) {
+				if ( controls.x <= x - 6 || controls.x >= x + width ) {
 					return;
 				}
-				controls.dragging = idMath::Fabs( controls.x - x - width * gain ) <= 6;
+				controls.dragging = idMath::Fabs( controls.x - x - width * gain ) < 6;
 			}
 			const float fraction =
 				mouse ? ControlFraction( controls.x, x, x + width ) : gain + float( step ) / ( row == 40 ? 15 : width );
@@ -218,7 +218,7 @@ static void ChangeSetup( int row, int step, bool mouse ) {
 		}
 		return;
 	}
-	const int choice = StepControl( SetupChoice( row ), step, controls.page->GetInt( va( "setup%d_count", row ) ) );
+	const int choice = StepMulti( SetupChoice( row ), step, controls.page->GetInt( va( "setup%d_count", row ) ) );
 	if ( choice < 0 ) {
 		return;
 	}
@@ -259,10 +259,10 @@ static bool SetupInput( const char *op ) {
 	setupPage_t &s	   = controls.setup;
 	const bool	 move  = MenuEqual( op, "move" );
 	const bool	 click = MenuEqual( op, "click" );
-	if ( MenuEqual( op, "rightclick" ) ) {
-		BackSetup( );
-		return true;
-	}
+	const bool	 right	   = MenuEqual( op, "rightclick" );
+	const bool	 middle	   = MenuEqual( op, "middleclick" );
+	const bool	 wheelUp   = MenuEqual( op, "wheelup" );
+	const bool	 wheelDown = MenuEqual( op, "wheeldown" );
 	if ( MenuEqual( op, "enddrag" ) ) {
 		controls.dragging = false;
 		return true;
@@ -271,7 +271,8 @@ static bool SetupInput( const char *op ) {
 		ChangeSetup( s.focus, 0, true );
 		return true;
 	}
-	if ( move || click ) {
+	controls.dragging = false;
+	if ( move || click || right || middle ) {
 		controls.pointer = true;
 		controls.row	 = -1;
 		s.focus			 = -1;
@@ -296,16 +297,35 @@ static bool SetupInput( const char *op ) {
 			return true;
 		}
 	}
-	const bool up = MenuEqual( op, "up" ) || MenuEqual( op, "wheelup" );
+	if ( right || middle || ( ( wheelUp || wheelDown ) && controls.pointer ) ) {
+		const char *type = s.focus < 0 ? "" : controls.page->GetString( va( "setup%d_type", s.focus ) );
+		if ( MenuEqual( type, "multi" ) ) {
+			const int step = MultiPointerStep( controls.academy, right, wheelUp, wheelDown );
+			if ( step ) {
+				ChangeSetup( s.focus, step, false );
+				return true;
+			}
+		}
+		if ( right || middle ) {
+			if ( MenuEqual( type, "slider" ) ) {
+				ChangeSetup( s.focus, 1, true );
+			} else if ( right ) {
+				BackSetup( );
+			}
+			return true;
+		}
+	}
+	const bool up = MenuEqual( op, "up" ) || wheelUp;
 	if ( up || MenuEqual( op, "down" ) || MenuEqual( op, "wheeldown" ) ) {
 		controls.row	 = -1;
 		controls.pointer = false;
+		int order[ SetupRows ];
 		for ( int i = 0; i < SetupRows; ++i ) {
-			s.focus = StepControl( s.focus, up ? -1 : 1, SetupRows );
-			if ( SetupEnabled( s.focus ) ) {
-				break;
-			}
+			order[ i ] = SetupEnabled( i )
+							 ? controls.page->FindKeyIndex( i == 34 ? "setup_back_group" : va( "setup%d_group", i ) )
+							 : -1;
 		}
+		s.focus = SetupFocusStep( order, SetupRows, s.focus, up ? -1 : 1 );
 		return true;
 	}
 	const int row = s.focus;

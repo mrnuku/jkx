@@ -55,6 +55,27 @@ constexpr const char *setupLanguages[]	 = { "english", "french",	 "german",	  "s
 											 "turkish", "ukrainian", "korean",	  "japanese", "chinese" };
 constexpr int		  SetupLanguageCount = sizeof( setupLanguages ) / sizeof( setupLanguages[ 0 ] );
 
+// Menu_SetNextCursorItem follows itemDef order. The stable row numbers
+// describe actions, independent of where a title puts them on the page.
+constexpr int SetupFocusStep( const int *order, int count, int current, int direction ) {
+	int best = -1;
+	int wrap = -1;
+	for ( int i = 0; i < count; ++i ) {
+		if ( order[ i ] < 0 ) {
+			continue;
+		}
+		if ( wrap < 0 || ( order[ i ] - order[ wrap ] ) * direction < 0 ) {
+			wrap = i;
+		}
+		if ( current >= 0 && current < count && order[ current ] >= 0 &&
+			 ( order[ i ] - order[ current ] ) * direction > 0 &&
+			 ( best < 0 || ( order[ i ] - order[ best ] ) * direction < 0 ) ) {
+			best = i;
+		}
+	}
+	return best >= 0 ? best : wrap;
+}
+
 struct setupPage_t {
 	int			 language;
 	int			 originalLanguage;
