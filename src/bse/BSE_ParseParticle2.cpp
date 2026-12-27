@@ -1893,6 +1893,11 @@ void  rvParticleTemplate::Finish()
 				v3->mVertexCount		  = Max( v3->mVertexCount, geo->numVerts );
 				v3->mIndexCount			  = Max( v3->mIndexCount, geo->numIndexes );
 			}
+			if ( mRavenCylinder.x ) {
+				constexpr int sides = openq4::bse::RavenCylinderSides( false, 0, 90 );
+				v3->mVertexCount	= 2 * ( sides + 1 );
+				v3->mIndexCount		= 6 * sides;
+			}
 		}
 		break;
 	case 7:

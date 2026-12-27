@@ -349,6 +349,10 @@ struct LanguageDict {
         if (!std::strcmp(key, "#str_91210915")) return "Team Switching";
         if (!std::strcmp(key, "#str_91210916")) return "Switch after the first round";
         if (!std::strcmp(key, "#str_90070914")) return "Unlimited";
+        if (!std::strcmp(key, "#str_91210931")) return "Limited";
+        if (!std::strcmp(key, "#str_90000582")) return "Outcast mastery 1";
+        if (!std::strcmp(key, "#str_90000588")) return "Outcast mastery 7";
+        if (!std::strcmp(key, "#str_91205161")) return "Academy mastery 7";
         if (!std::strncmp(key, "#str_900709", 11)) return "Outcast option";
         if (!std::strncmp(key, "#str_912109", 11)) return "Academy option";
         if (!std::strcmp(key, "#str_91209606")) return "Duel";
@@ -1421,7 +1425,21 @@ int main() {
         cvarSystemObject.strings["cg_hudStyle"]="classic";
         fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
         fileSystemObject.textFiles["maps/jk3/yavin1.proc"]="proc";
+        s.HandleRetainedSessionRequest(page,"jkMixer");
+        CHECK(page->state["jk.mix"]!="1");
         page->state["jk.setup"]=std::to_string(title);
+        cvarSystemObject.strings["s_volume"]="1.5";
+        s.HandleRetainedSessionRequest(page,"jkMixer");
+        CHECK(page->state["jk.mix"]=="1" && page->state["audio.volume"]=="150");
+        s.HandleRetainedSessionRequest(page,"audioVolume 120");
+        CHECK(cvarSystemObject.strings["s_volume"]=="1.5");
+        s.HandleRetainedSessionRequest(page,"audioVolume 65");
+        s.HandleRetainedSessionRequest(page,"audioMusic 25");
+        s.HandleRetainedSessionRequest(page,"audioDialogue 95");
+        CHECK(page->state["audio.volume"]=="65" && page->state["audio.music"]=="25" && page->state["audio.dialogue"]=="95");
+        cvarSystemObject.strings["s_useEAXReverb"]="0";
+        s.HandleRetainedSessionRequest(page,"jkEax");
+        CHECK(page->state["audio.eax"]=="1");
         page->state["jk.route"]=route;
         s.HandleRetainedSessionRequest(page,"settingsBack");
         CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
@@ -2208,7 +2226,21 @@ int main() {
                 CHECK(create->state["create.draft.challengeAvailable"] == "1");
                 create->state["create.slot"] = "-23"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_maxHolocronCarry"] == "5");
+                vars["g_maxForceRank"] = "7";
+                create->state["create.slot"] = "26"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_maxForceRank"] == "7" && create->state["create.draft.masteryAvailable"] == "0");
                 vars["si_gameType"] = "Team DM"; vars["g_forceBasedTeams"] = "0";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_maxForceRank"] == "1" && create->state["create.draft.masteryValue"] == "Outcast mastery 1");
+                create->state["create.slot"] = "-26"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_maxForceRank"] == "7" && create->state["create.draft.masteryValue"] == "Outcast mastery 7");
+                vars["g_forcePowerDisable"] = "0";
+                create->state["create.slot"] = "27"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_forcePowerDisable"] == "32767");
+                vars["g_teamForceBalance"] = "0"; vars["g_autoMapCycle"] = "0";
+                create->state["create.slot"] = "24"; s.HandleRetainedSessionRequest(create, "createDraft");
+                create->state["create.slot"] = "25"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_teamForceBalance"] == "1" && vars["g_autoMapCycle"] == "1");
                 create->state["create.slot"] = "22"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_forceBasedTeams"] == "1" && create->state["create.draft.challengeAvailable"] == "0");
                 fileSystemObject.maps.back().Set("title", "jk3");
@@ -2217,6 +2249,19 @@ int main() {
                 CHECK(vars["g_privateDuel"] == "0" && create->state["create.draft.alignmentAvailable"] == "1");
                 create->state["create.slot"] = "23"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_maxHolocronCarry"] == "5" && create->state["create.draft.holocronsAvailable"] == "0");
+                vars["g_forcePowerDisable"] = "0";
+                create->state["create.slot"] = "27"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_forcePowerDisable"] == "262143" && create->state["create.draft.masteryValue"] == "Academy mastery 7");
+                fileSystemObject.maps.back().Set("Duel", "1"); vars["si_gameType"] = "Duel";
+                vars["g_forcePowerDisable"] = "42";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_forcePowerDisable"] == "42" && create->state["create.draft.disableAvailable"] == "0");
+                create->state["create.slot"] = "28"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_forcePowerDisable"] == "32741" && create->state["create.draft.dualpowersValue"] == "Limited");
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_forcePowerDisable"] == "0");
+                create->state["create.slot"] = "-28"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_forcePowerDisable"] == "32741");
                 fileSystemObject.maps.back() = arena;
                 cvarSystemObject = beforeRules;
             }
@@ -6748,7 +6793,10 @@ def main() -> int:
     settings_document = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/settings.rui').read_text(encoding='utf-8'), flags=re.M))
     assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
-        {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults'}
+        {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
+         'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
+    for verb in ('audioVolume', 'audioMusic', 'audioDialogue'):
+        assert settings_document['actions'][verb] == audio_document['actions'][verb]
     for event in ('openSettingsPage', 'leaveSettingsPage', 'openSettingsHome'):
         assert f'onNamedEvent {event} {{' in stock_menu, event
     settings_out = stock_menu[stock_menu.index('windowDef anim_settingsOut'):]

@@ -1,6 +1,29 @@
 #pragma once
 
 namespace jkx {
+// UI_ForceMaxRank_HandleKey accepts 1 through MAX_FORCE_RANK. Zero
+// can be displayed on menu entry but is skipped when cycling.
+constexpr int CycleArenaMastery( int rank, bool previous ) {
+	return previous ? ( rank <= 1 ? 7 : rank - 1 ) : ( rank >= 7 ? 1 : rank + 1 );
+}
+
+// Both ui_main.c files use the same eighteen power bits. Outcast keeps
+// the three saber skills when disabling powers. Academy's Limited duel
+// setting also leaves Levitation, Push and Pull available.
+constexpr int arenaForceAll		= ( 1 << 18 ) - 1;
+constexpr int arenaForceNoSaber = ( 1 << 15 ) - 1;
+constexpr int arenaForceLimited = arenaForceNoSaber & ~( ( 1 << 1 ) | ( 1 << 3 ) | ( 1 << 4 ) );
+
+constexpr int ArenaForceChoice( int disabled ) {
+	// setui_dualforcepower displays custom restrictions as No. Leave
+	// the actual mask alone until the host operates the control.
+	return !disabled ? 0 : disabled == arenaForceLimited ? 2 : 1;
+}
+
+constexpr int ArenaForceMask( bool academy, bool duel, int choice ) {
+	return !choice ? 0 : !academy ? arenaForceNoSaber : duel && choice == 2 ? arenaForceLimited : arenaForceAll;
+}
+
 // UI_DrawTeamMember numbers the non-team rows in alternating team order.
 // A closed slot keeps its draft when the host lowers the player limit.
 constexpr int ArenaSlot( int row, bool blue, int limit ) {

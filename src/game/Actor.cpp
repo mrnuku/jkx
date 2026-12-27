@@ -3661,7 +3661,13 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	if ( gameLocal.isMultiplayer && attacker != this && IsType( idAI::GetClassType() ) ) {
 		const bool fromMonster = attacker->IsType( idAI::GetClassType() ) && static_cast< idActor * >( attacker )->team == team;
 		const bool unownedShot = inflictor->IsType( idProjectile::GetClassType() ) && !attacker->IsType( idPlayer::GetClassType() );
-		if ( fromMonster || unownedShot ) {
+		// Academy's OnSameTeam excludes ordinary free-team NPCs. Fett
+		// explicitly requests DAMAGE_IGNORE_TEAM on his direct flame trace.
+		const bool arenaFlame = fromMonster && inflictor == attacker && damageDef->GetBool( "noTeam" ) &&
+								GetGameTitle( ) == jkx::GAME_JK3 && attacker->GetGameTitle( ) == jkx::GAME_JK3 &&
+								IsType( jkxNPC::Type ) && attacker->IsType( jkxNPC::Type ) &&
+								!idStr::Icmp( damageDefName, "damage_boba_flame_mp" );
+		if ( ( fromMonster && !arenaFlame ) || unownedShot ) {
 			return;
 		}
 	}

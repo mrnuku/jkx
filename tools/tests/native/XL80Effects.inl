@@ -10,12 +10,21 @@ static_assert( openq4::EffectStartMsec( 234, true, false ) == 234 );
 static_assert( openq4::bse::ScheduleRavenBirth( 0, 0, true, 0 ) );
 static_assert( openq4::bse::ScheduleRavenBirth( 0, 0, false, -1 ) );
 static_assert( !openq4::bse::ScheduleRavenBirth( 0, 0, false, 0 ) );
+// One ignition distributes all three material choices over a single
+// 300 ms burst. Damage continues even after its last scheduled birth.
+static_assert( openq4::bse::RavenDelayMsec( 300, 0, 30, true, 0 ) == 0 );
+static_assert( openq4::bse::RavenDelayMsec( 300, 29, 30, true, 0 ) == 290 );
 static_assert( openq4::bse::RavenDelayMsec( 300, 7, 8, true, 0 ) == 262 );
 static_assert( openq4::bse::RavenDelayMsec( 500, 3, 5, false, .5f ) == 250 );
 
 static_assert( openq4::bse::RavenCylinderHeight( 10, -1 ) == -5 );
 static_assert( openq4::bse::RavenCylinderHeight( 10, 1 ) == 5 );
 static_assert( openq4::bse::RavenCylinderHeight( 0, .75f ) == 0 );
+static_assert( openq4::bse::RavenCylinderSides( false, 0, 90 ) == 40 );
+static_assert( openq4::bse::RavenCylinderSides( true, 0, 90 ) == 32 );
+static_assert( openq4::bse::RavenCylinderSides( false, 1024, 90 ) == 20 );
+static_assert( openq4::bse::RavenCylinderSides( true, 1024, 90 ) == 8 );
+static_assert( openq4::bse::RavenCylinderSides( true, 1024, 45 ) == 16 );
 
 // misc/genrings randomizes the complete fade, including the terminal sample.
 static_assert( openq4::bse::SpriteAlpha( 1, .75f, .5f, .5f ) == .4375f );
@@ -43,6 +52,7 @@ static_assert( openq4::bse::NativeShakeSlot( -1, 0, 300 ) == -2 );
 static_assert( openq4::bse::CameraShakeAmplitude( 4, 400, 200 ) == 2 );
 static_assert( openq4::bse::CameraShakeAmplitude( 2, 150, 151 ) < 0 );
 #include "src/game/jkx/weapon/ThermalCylinder.h"
+static_assert( openq4::bse::RavenCylinderSides( false, 2048, 45 ) == jkx::ThermalSides( false, 2048, 45 ) );
 #include "src/game/jkx/gamesys/Optics.h"
 #include "src/game/jkx/common/gamesys/EffectFlash.h"
 #include "src/game/jkx/sp/vehicle/WalkerDriver.h"

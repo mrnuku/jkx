@@ -17,6 +17,37 @@ EVENT( EV_TeamBlocked, jkxTrain::Event_BlockedTeam )
 EVENT( EV_PartBlocked, jkxTrain::Event_BlockedPart )
 END_CLASS
 
+static bool BindTrainRoot( jkxTrain &train, const char *definition, int flags ) {
+	idEntity   *model = gameLocal.SpawnEntityDef( definition, NULL );
+	idAnimator *body  = model ? model->GetAnimator( ) : NULL;
+	const int	anim  = body ? body->GetAnim( "train_root" ) : 0;
+	const int	cycle = body && ( flags & 32 ) ? body->GetAnim( "train_loop" ) : 0;
+	if ( !anim || ( ( flags & 32 ) && !cycle ) ) {
+		if ( model ) {
+			model->PostEventMS( &EV_Remove, 0 );
+		}
+		return false;
+	}
+	// The inline model remains the sole hull. Save the bound entity's
+	// animator and parent link through the regular SDK save path.
+	model->Bind( &train, true );
+	model->SetOrigin( vec3_origin );
+	model->SetAxis( mat3_identity );
+	train.spawnArgs.SetInt( "root_frames", body->NumFrames( anim ) );
+	if ( cycle ) {
+		// SP_func_train consumes this bit once. The glider's loop runs
+		// independently of G_Animate, with one speed draw per train.
+		train.spawnArgs.SetInt( "source_spawnflags", flags & ~32 );
+		train.spawnArgs.SetInt( "anim_end", 0 );
+		body->CycleAnim( ANIMCHANNEL_ALL, cycle, 0, 0 );
+		body->CurrentAnim( ANIMCHANNEL_ALL )->SetPlaybackRate( 0, 1.0f + 0.1f * gameLocal.random.CRandomFloat( ) );
+	} else {
+		const frameBlend_t first = { 0, 0, 0, 1.0f, 0.0f };
+		body->SetFrame( ANIMCHANNEL_ALL, anim, first );
+	}
+	return true;
+}
+
 void jkxTrain::Spawn( ) {
 	if ( GetGameTitle( ) == jkx::TITLE_UNSET || !spawnArgs.GetString( "source_target" )[ 0 ] ) {
 		gameLocal.Warning( "Train '%s' without an initial path_corner", GetName( ) );
@@ -25,6 +56,14 @@ void jkxTrain::Spawn( ) {
 	}
 	fl.neverDormant = true;
 	const int flags = spawnArgs.GetInt( "source_spawnflags" );
+	const char *model = spawnArgs.GetString( "def_train_model" );
+	if ( !gameLocal.isMultiplayer && *model ) {
+		if ( !BindTrainRoot( *this, model, flags ) ) {
+			gameLocal.Warning( "Train '%s' has no root animation for '%s'", GetName( ), model );
+		} else if ( spawnArgs.GetInt( "anim_end" ) > 0 ) {
+			Event_AdvanceModelFrame( );
+		}
+	}
 	damage			= jkx::TrainDamage( flags, spawnArgs.GetInt( "dmg" ) );
 	fl.usable		= ( flags & 64 ) && ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK3 );
 	spawnArgs.SetBool( "player_use_brush", fl.usable );

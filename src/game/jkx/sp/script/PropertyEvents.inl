@@ -402,7 +402,51 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 	}
 }
 
+static bool AdvanceRootFrameSP( idEntity &owner ) {
+	idDict &args = owner.spawnArgs;
+	for ( idEntity *part = owner.GetNextTeamEntity( ); part; part = part->GetNextTeamEntity( ) ) {
+		if ( part->GetBindMaster( ) != &owner || !part->spawnArgs.GetBool( "train_model" ) ) {
+			continue;
+		}
+		idAnimator *body = part->GetAnimator( );
+		const int	anim = body ? body->GetAnim( "train_root" ) : 0;
+		if ( !anim ) {
+			break;
+		}
+		const int end = args.GetInt( "anim_end" );
+		if ( args.GetInt( "anim_script_frame" ) != end ) {
+			// Raven G_Animate assigns s.frame immediately. The root keeps
+			// moving until a later sample completes the pending task.
+			args.SetInt( "anim_script_frame", end );
+			body->PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time - args.GetInt( "anim_start" ) * 50, 0 );
+			return true;
+		}
+		// GetFrameNumber reports one-based playback frames. Raven checks
+		// sampled frame + 1 because the exclusive end is never displayed.
+		const int sample = body->CurrentAnim( ANIMCHANNEL_ALL )->GetFrameNumber( gameLocal.time ) - 1;
+		if ( !jkx::RootFrameCompleteSP( sample, end ) ) {
+			return true;
+		}
+		const int		   last	  = Max( 0, end - 1 );
+		const frameBlend_t freeze = { 0, last, last, 1.0f, 0.0f };
+		body->SetFrame( ANIMCHANNEL_ALL, anim, freeze );
+		return false;
+	}
+	gameLocal.Warning( "Train '%s' lost its animated model", owner.GetName( ) );
+	return false;
+}
+
 void idEntity::Event_AdvanceModelFrame( ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.GetInt( "root_frames" ) > 0 ) {
+		if ( spawnArgs.GetBool( "script_shader_anim" ) ) {
+			spawnArgs.SetBool( "anim_suspended", true );
+		} else if ( AdvanceRootFrameSP( *this ) ) {
+			PostEventMS( &EV_AdvanceModelFrame, 50 );
+		} else {
+			spawnArgs.SetBool( "anim_pending", false );
+		}
+		return;
+	}
 	const bool brush = BrushFrameReceiver( *this );
 	if ( !brush && spawnArgs.GetBool( "autoanimate" ) ) {
 		const int frames = spawnArgs.GetInt( "model_frames" );
@@ -455,7 +499,8 @@ static bool ShaderClockReceiver( const idEntity &entity ) {
 
 void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	const int  endFrame = spawnArgs.GetInt( "anim_end" );
-	const int  frames	= spawnArgs.GetInt( "model_frames" );
+	const bool root		= spawnArgs.GetInt( "root_frames" ) > 0;
+	const int  frames	= spawnArgs.GetInt( root ? "root_frames" : "model_frames" );
 	const bool model	= frames > 0;
 	// Q3_SetStartFrame rejects client models, but the synchronous SET
 	// still completes. Only SET_ENDFRAME owns an animation task here.
@@ -505,29 +550,30 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 IsType( idActor::Type ) || IsType( idBeam::Type ) || ( !model && !spawnArgs.GetBool( "shader_frames" ) ) ||
 		 !( value >= 0 && value <= 65535 ) || endFrame < 0 || endFrame > 65535 || setMode < 0 || setMode > 3 ||
-		 ( model && setMode != 0 && value >= frames ) ) {
+		 ( model && !jkx::ModelFrameValidSP( setMode, value, frames, root ) ) ) {
 		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
 		idThread::ReturnInt( 0 );
 		return;
 	}
 	// EF_ANIM_ALLFAST bypasses G_Animate. SET still edits s.frame, but
 	// CG_General displays the global clock rather than that field.
-	const bool automatic = model && spawnArgs.GetBool( "autoanimate" );
+	const bool automatic = model && !root && spawnArgs.GetBool( "autoanimate" );
+	const bool separate	 = automatic || root;
 	const int channel = model ? SHADERPARM_MD3_FRAME : 9;
 	if ( setMode == 2 ) {
 		spawnArgs.SetInt( "anim_end", int( value ) );
 	} else if ( setMode == 3 ) {
 		spawnArgs.SetInt( "anim_start", int( value ) );
-		if ( automatic ) {
+		if ( separate ) {
 			spawnArgs.SetInt( "anim_script_frame", int( value ) );
 		} else {
 			SetShaderParm( channel, int( value ) );
 		}
 	} else {
 		const int current =
-			automatic ? spawnArgs.GetInt( "anim_script_frame" ) : int( renderEntity.shaderParms[ channel ] );
+			separate ? spawnArgs.GetInt( "anim_script_frame" ) : int( renderEntity.shaderParms[ channel ] );
 		const int next = jkx::SetAnimFrame( current, spawnArgs.GetInt( "anim_start" ), endFrame, int( value ) );
-		if ( automatic ) {
+		if ( separate ) {
 			spawnArgs.SetInt( "anim_script_frame", next );
 		} else {
 			SetShaderParm( channel, next );
@@ -538,8 +584,8 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 		// pending completion when SET_ANIMFRAME seeks directly to the end.
 		const bool advancing =
 			!automatic && ( EventIsPosted( &EV_AdvanceModelFrame ) || spawnArgs.GetBool( "anim_suspended" ) );
-		const int  frame =
-			automatic ? spawnArgs.GetInt( "anim_script_frame" ) : int( renderEntity.shaderParms[ channel ] );
+		const int frame =
+			separate ? spawnArgs.GetInt( "anim_script_frame" ) : int( renderEntity.shaderParms[ channel ] );
 		const int end = spawnArgs.GetInt( "anim_end" );
 		if ( setMode == 2 ) {
 			// A replacement owns the new task. Keep the token exactly

@@ -454,6 +454,7 @@ idRenderModel* rvBSE::Render(idRenderModel* model, const struct renderEffect_s* 
 
 	mViewAxis = view->renderView.viewaxis;
 	mViewOrg = view->renderView.vieworg;
+	mViewFovX = view->renderView.fov_x;
 
 	float time = view->floatTime;
 	const bool prefetch = bse_particlePrefetch.GetBool();

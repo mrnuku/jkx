@@ -260,7 +260,10 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	}
 	range_t delay;
 	// Each fx_runner pulse specifies a particle count, not a rate per second.
-	const bool pulse = burst || tables != NULL || animationPulse || movement;
+	// Boba's repeatDelay separates successive campaign bolt pulses.
+	// Arena ignition plays just one pulse. Each birth chooses its image.
+	const bool flame = interval > 0 && !idStr::Icmp( name, "fthrw" );
+	const bool pulse = burst || tables != NULL || animationPulse || movement || flame;
 	if ( ( clash || shortFields ) && fields.FindKey( "vel" ) ) {
 		fields.Set( "velocity", fields.GetString( "vel" ) );
 	}
@@ -395,14 +398,14 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		if ( delta.v[ 0 ] || delta.v[ 1 ] ) {
 			motion += va( "ravenRotationDelta %g %g 1\n", delta.v[ 0 ], delta.v[ 1 ] );
 		}
-	} else if ( sprite && spriteRotation != spriteRotation_t::NATIVE ) {
+	} else if ( sprite && ( flame || spriteRotation != spriteRotation_t::NATIVE ) ) {
 		range_t delta;
 		if ( !delta.Read( fields, "rotationDelta" ) ) {
 			return false;
 		}
 		const float rate[ 2 ] = { float( delta.v[ 0 ] ), float( delta.v[ 1 ] ) };
 		char		text[ 96 ];
-		RunnerRotationText( text, rate, true, spriteRotation == spriteRotation_t::ACADEMY_MP );
+		RunnerRotationText( text, rate, true, flame || spriteRotation == spriteRotation_t::ACADEMY_MP );
 		motion += text;
 	}
 	if ( sprite || oriented || ( tail && !electricity ) ) {
@@ -523,13 +526,30 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		copies		 = static_cast<int>( count.v[ 0 ] );
 		count.v[ 0 ] = count.v[ 1 ] = 1;
 	}
-	for ( int part = 0; part < copies * shaders.Num( ); ++part ) {
+	if ( flame ) {
+		if ( !sprite || shaders.Num( ) > 4 || spawnFlags.Find( "evenDistribution", false ) < 0 ||
+			 idStr( fields.GetString( "flags" ) ).Find( "usePhysics", false ) < 0 ) {
+			return false;
+		}
+		range_t bounce;
+		if ( !bounce.Read( fields, "bounce" ) ) {
+			return false;
+		}
+		motion += "ravenAcademyProbe impact { bounce " + bounce.Format( ) + " }\n";
+		for ( int i = 1; i < shaders.Num( ); ++i ) {
+			idStr choice = media[ shaders[ i ] ].shader;
+			choice.StripPath( );
+			motion += "ravenMaterial \"jk3/env/" + choice + "\"\n";
+		}
+	}
+	const int groups = flame ? 1 : shaders.Num( );
+	for ( int part = 0; part < copies * groups; ++part ) {
 		const int	   i		= part % shaders.Num( );
 		const image_t &image	= media[ shaders[ i ] ];
 		idStr		   material = image.shader;
 		material.StripPath( );
 		const double duration = interval ? interval * 0.001 : 0.2;
-		if ( quadBurst ) {
+		if ( quadBurst || flame ) {
 			const bool	 even  = spawnFlags.Find( "evenDistribution", false ) >= 0;
 			const double start = even ? 0 : delay.v[ 0 ] * 0.001;
 			const double span  = ( delay.v[ 1 ] - delay.v[ 0 ] ) * 0.001;
@@ -548,7 +568,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		} else {
 			output += va( "emitter \"%s_%d_%d\" { duration %g,%g count ", name, index, i, duration, duration );
 		}
-		output += count.Format( shaders.Num( ) );
+		output += count.Format( groups );
 		if ( boltedBeam ) {
 			output += " locked";
 		}
@@ -608,8 +628,9 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		} else if ( !tail ) {
 			output += " } rotate { box " + rotation.Format( 360 );
 		}
-		output += " } size { box " + size.Format( 1, !tail ) + " } tint { box " + tint.Format( ) + " } fade { box " +
-				  fade.Format( ) + " }";
+		output += flame ? " } size { line " : " } size { box ";
+		output +=
+			size.Format( 1, !tail ) + " } tint { box " + tint.Format( ) + " } fade { box " + fade.Format( ) + " }";
 		if ( contactLine ) {
 			output += " length { box " + endpoint.Format( ) + " }";
 		} else if ( tail ) {
@@ -622,7 +643,8 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		if ( tintChange ) {
 			output += " tint { envelope linear }";
 		}
-		output += "\n}\nend { size { box " + end.Format( 1, !tail ) + " } fade { box " + finalFade.Format( ) + " }";
+		output += flame ? "\n}\nend { size { line " : "\n}\nend { size { box ";
+		output += end.Format( 1, !tail ) + " } fade { box " + finalFade.Format( ) + " }";
 		if ( contactLine ) {
 			output += " length { box " + endpoint.Format( ) + " }";
 		} else if ( tail ) {

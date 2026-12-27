@@ -456,6 +456,8 @@ bool SessionMenuCommand(const std::string& command) {
 													"settingsDisplay",
 													"settingsAudio",
 													"settingsDefaults",
+													"jkMixer",
+													"jkEax",
 													"joinConnect",
 													"joinSearch",
 													"joinSearchClear",

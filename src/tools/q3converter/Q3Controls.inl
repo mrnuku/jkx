@@ -1203,6 +1203,19 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		labels[ CONTROL_FRONT ].Append( "MENUS3_MAX_HOLO_INFO" );
 		labels[ CONTROL_FRONT ].Append( "MENUS2_UNLIMITED" );
 	}
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_EVEN_TEAMS" : "MENUS0_EVEN_TEAMS" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_THIS_OPTION_RE_BALANCES" : "MENUS0_THIS_OPTION_RE_BALANCES" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_AUTO_MAP_CYCLE" : "MENUS3_AUTO_MAP_CYCLE" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_AUTO_MAP_CYCLE_DESC" : "MENUS3_AUTO_MAP_CYCLE_DESC" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_FORCE_MASTERY" : "MENUS0_FORCE_MASTERY" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_FORCE_MASTERY_INFO" : "MENUS3_FORCE_MASTERY_INFO" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_DISABLE_FORCE" : "MENUS2_DISABLE_FORCE" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_DISABLE_FORCE_INFO" : "MENUS3_DISABLE_FORCE_INFO" );
+	if ( academy ) {
+		labels[ CONTROL_FRONT ].Append( "MENUS_FORCE_POWERS_TITLE" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_FORCE_POWERS_TITLE_DESC" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_LIMITED" );
+	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {

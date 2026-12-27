@@ -72,9 +72,11 @@ static bool ExportChunkBank( const char *base, const idStr &root, const idStr &n
 
 // InitMover records modelindex2 independently of the inline BSP model.
 // Export one native mesh for each scaled source and leave collision on the brush.
-static bool ExportMoverModels( const bspView_t &bsp, const entityView_t &entities, const char *base, bool multiplayer,
-							   assetSet_t &assets, campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues,
-							   uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+static bool ExportMoverModels( const bspView_t &bsp, const entityView_t &entities, const char *base, const char *scene,
+							   bool multiplayer, assetSet_t &assets, campaignRunners_t &campaign,
+							   idList<mapVolumeCue_t> &cues, uint64_t held, uint64_t &work, uint64_t &output,
+							   idList<idStr> &owned ) {
+	idDict trainModels;
 	for ( int n = 0; n < campaign.entries.Num( ); ++n ) {
 		mapScriptRunner_t &runner = campaign.entries[ n ];
 		const int		   i	  = runner.sourceEntity;
@@ -94,8 +96,11 @@ static bool ExportMoverModels( const bspView_t &bsp, const entityView_t &entitie
 			 !archiveView_t::Normalize( path, source ) ) {
 			return false;
 		}
-		if ( !MoverModelAttachment( multiplayer, runner.brushTrain && FighterTrain( entities, i ),
-									runner.placedSource[ 0 ] != 0, idStr::CheckExtension( source, ".glm" ) ) ) {
+		const bool fighter	   = runner.brushTrain && FighterTrain( entities, i );
+		const bool skeletal	   = idStr::CheckExtension( source, ".glm" );
+		const bool placedModel = runner.placedSource[ 0 ] != 0;
+		const bool train	   = TrainRootAttachment( multiplayer, runner.brushTrain, fighter, placedModel, skeletal );
+		if ( !train && !MoverModelAttachment( multiplayer, fighter, placedModel, skeletal ) ) {
 			continue;
 		}
 		const bool scaled = entities.Equal( *type, "func_rotating" ) || entities.Equal( *type, "func_static" );
@@ -110,6 +115,30 @@ static bool ExportMoverModels( const bspView_t &bsp, const entityView_t &entitie
 			return false;
 		}
 		runner.collisionOnlyMover = !hull.surfaceCount && hull.brushCount > 0;
+		if ( train ) {
+			trainMotion_t motion = { };
+			int			  flags;
+			if ( !ArenaBrushInt( entities, i, "spawnflags", flags ) ||
+				 !ArenaBrushInt( entities, i, "startframe", motion.first ) ||
+				 !ArenaBrushInt( entities, i, "endframe", motion.end ) ) {
+				return false;
+			}
+			motion.loop		= ( flags & 32 ) != 0;
+			const idStr key = va( "%s:%d:%d:%d", source, motion.loop, motion.first, motion.end );
+			if ( !trainModels.FindKey( key ) ) {
+				const idStr stem	  = va( "%s_train_%d", scene, i );
+				const float unit[ 3 ] = { 1, 1, 1 };
+				if ( !ExportGhoulModel( assets, source, stem, unit, work, output, owned, &motion ) ) {
+					common->Warning( "jkxQ3Convert: could not bind train root '%s' at %d", source, i );
+					return false;
+				}
+				trainModels.Set( key, idStr( outputNamespace.assets ) + "_" + stem + "_attachment" );
+			}
+			if ( !RotorCue( cues, i, "def_train_model", trainModels.GetString( key ) ) ) {
+				return false;
+			}
+			continue;
+		}
 		const float		  scale	  = MoverModelScale( outputNamespace.academy, multiplayer, scaled, percent );
 		const idStr		  mesh	  = StaticModelPath( source, idVec3( scale, scale, scale ) );
 		mapScriptRunner_t pose	  = { };

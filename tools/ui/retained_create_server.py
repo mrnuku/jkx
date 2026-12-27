@@ -1195,7 +1195,11 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
     rows.insert(rows.index(wins), choice)
     # Outcast puts each choice on its General Rules page. Academy moves
     # challenge and team alignment to Advanced, using a wider value field.
-    for index, name in enumerate(("switch", "challenge", "alignment", "holocrons")):
+    hints = []
+    host_rows = {}
+    available = {"state": "create.draft.switchAvailable"}
+    for index, name in enumerate(("switch", "challenge", "alignment", "holocrons", "balance",
+                                  "rotation", "mastery", "disable", "dualpowers")):
         ident = "arena-" + name
         prefix = "create.draft." + name
         event = "arena" + name.capitalize()
@@ -1207,6 +1211,8 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
             doc.events[event] = [{"op": "setState", "values": {"create.slot": 20 + index}},
                                  {"op": "action", "action": "createDraft"}]
         active = {"state": prefix + "Available"}
+        if index:
+            available = {"op": "||", "args": [available, active]}
         glow = picture(ident + "-glow", "", {**absolute(0, 0, width, row_h), "opacity": number(0),
                                              "pointer-events": keyword("none")}, fit="fill")
         doc.bind(ident + ".art", glow["id"], "image", {"op": "select", "args": [
@@ -1218,12 +1224,12 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
             # Right alignment ends at textalignx in each authored row.
             def geometry(prompt, total):
                 return (0, width * prompt / total) if left else (width * (prompt+4) / total, width * (total-prompt-4) / total)
-            x, span = geometry(150, 221) if index else geometry(145, 180)
+            x, span = geometry(120 if name == "mastery" else 150, 221) if index else geometry(145, 180)
             children.append(label(key, PLACEHOLDER, {**absolute(x, 0, span, row_h),
                                   **typeface("profont", 15, row_h, [.615, .615, .956, 1]), "text-align": keyword(align),
                                   "white-space": keyword("nowrap"), "pointer-events": keyword("none"), "overflow": keyword("hidden")}))
             if index:
-                ax, aw = geometry(165, 280)
+                ax, aw = geometry(145, 180) if name == "balance" else geometry(165, 280)
                 for prop, jo, ja in (("left", x, ax), ("width", span, aw)):
                     if jo != ja:
                         doc.bind(key + "." + prop, key, prop, {"op": "select", "args": [
@@ -1234,17 +1240,26 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
         button = group(ident, absolute(0, 0, width, row_h), children,
                        control={"role": "button", "event": event, "detail": detail, "label": "#str_42501", "states": states})
         doc.events["onRightClick::" + ident] = ([
-            {"op": "setState", "values": {"create.slot": -23}}, {"op": "action", "action": "createDraft"}
-        ] if name == "holocrons" else [{"op": "call", "event": event}])
-        hint = label(ident + "-hint", PLACEHOLDER, {**absolute(0, row_h, width, row_h*2),
+            {"op": "setState", "values": {"create.slot": -(20 + index)}}, {"op": "action", "action": "createDraft"}
+        ] if name in ("holocrons", "mastery", "dualpowers") else [{"op": "call", "event": event}])
+        hint = label(ident + "-hint", PLACEHOLDER, {**absolute(0, 0, width, row_h*2),
                      **typeface("profont", 14, 16, [1, .682, 0, 1]), "text-align": keyword("center"),
                      "white-space": keyword("normal"), "pointer-events": keyword("none"), "overflow": keyword("hidden")})
         doc.bind(ident + ".description", hint["id"], "text", {"state": prefix + "Hint"})
-        show_when(doc, hint, {"op": "==", "args": [{"state": "quickBots.detail"}, detail]})
+        show_when(doc, hint, {"op": "&&", "args": [active, {"op": "==", "args": [{"state": "quickBots.detail"}, detail]}]})
+        hints.append(hint)
         row = group(ident + "-row", {"position": keyword("relative"), "width": length(width),
-                    "height": length(row_h*3), "flex-shrink": number(0)}, [button, hint])
+                    "height": length(row_h), "flex-shrink": number(0)}, [button])
         show_when(doc, row, {"op": "&&", "args": [match, active]})
-        rows.insert(rows.index(by_state["bots"]) + 1, row)
+        host_rows[name] = row
+    # Retail descText uses a single fixed baseline for the entire menu.
+    # Keep one shared two-line area so focusing a row never moves the list.
+    help_row = group("arena-rule-description", {"position": keyword("relative"), "width": length(width),
+                     "height": length(row_h*2), "flex-shrink": number(0)}, hints)
+    show_when(doc, help_row, {"op": "&&", "args": [match, available]})
+    start = rows.index(by_state["bots"]) + 1
+    order = ("switch", "holocrons", "challenge", "mastery", "disable", "dualpowers", "alignment", "balance", "rotation")
+    rows[start:start] = [host_rows[name] for name in order] + [help_row]
     arena_number_fields(doc, width, row_h, rows, by_state, wins)
 
 

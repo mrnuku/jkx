@@ -9,8 +9,29 @@ static bool ReadGhoulAsset( assetSet_t &assets, const char *path, idList<byte> &
 	return true;
 }
 
+struct trainMotion_t {
+	int	 first;
+	int	 end;
+	bool loop;
+};
+
+static bool ExportTrainClip( const glmView_t &mesh, const glaView_t &skeleton, const idStr &path, int first, int count,
+							 bool loop, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	idFile_Memory clip;
+	bspSettings_t limits;
+	limits.maximumReferences = Min( limits.maximumReferences, work );
+	if ( !WriteMd5Anim( clip, mesh, skeleton, first, count, 20, limits, 0.0f, false, 0, loop ) ||
+		 uint64_t( clip.Length( ) ) > work ||
+		 !PublishSceneMedia( path, clip.GetDataPtr( ), clip.Length( ), output, owned ) ) {
+		return false;
+	}
+	work -= uint64_t( clip.Length( ) );
+	return true;
+}
+
 static bool ExportGhoulModel( assetSet_t &assets, const char *path, const idStr &stem, const float *scale,
-							  uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+							  uint64_t &work, uint64_t &output, idList<idStr> &owned,
+							  const trainMotion_t *motion = NULL ) {
 	// Only placed Ghoul models supply a transform. Inventory models are
 	// unscaled and rigid, so they can be placed independently by every rack.
 	const bool	pickup = !scale;
@@ -92,7 +113,33 @@ static bool ExportGhoulModel( assetSet_t &assets, const char *path, const idStr 
 	}
 	work -= uint64_t( payload.Length( ) );
 	const idStr name = idStr( outputNamespace.assets ) + "_" + stem;
-	const idStr def	 = "model " + name + "\n{\nmesh " + model + "\n}\n";
+	idStr		def	 = "model " + name + "\n{\nmesh " + model + "\n";
+	if ( motion ) {
+		glaBone_t	root;
+		const idStr prefix = outputNamespace.Assets( "models" ) + stem;
+		const idStr clip   = prefix + ".md5anim";
+		// InitMover drives model_root, independently of the train's collision
+		// and trajectory. ICARUS frame numbers index the entire authored GLA.
+		if ( !skeleton.ReadBone( 0, root ) || root.parent != -1 || idStr::Icmp( root.name, "model_root" ) ||
+			 !ExportTrainClip( mesh, skeleton, clip, 0, skeleton.FrameCount( ), false, work, output, owned ) ) {
+			return false;
+		}
+		def += "anim train_root " + clip + "\n";
+		if ( motion->loop ) {
+			const idStr cycle = prefix + "_loop.md5anim";
+			if ( motion->first < 0 || motion->end <= motion->first || motion->end > skeleton.FrameCount( ) ||
+				 !ExportTrainClip( mesh, skeleton, cycle, motion->first, motion->end - motion->first, true, work,
+								   output, owned ) ) {
+				return false;
+			}
+			def += "anim train_loop " + cycle + "\n";
+		}
+		def += "}\nentityDef " + name +
+			   "_attachment\n{\n\"spawnclass\" \"idAnimatedEntity\"\n"
+			   "\"noclipmodel\" \"1\"\n\"noshadows\" \"1\"\n\"train_model\" \"1\"\n\"model\" \"" +
+			   name + "\"\n";
+	}
+	def += "}\n";
 	return PublishSceneMedia( "def/" + name + ".def", def.c_str( ), def.Length( ), output, owned );
 }
 

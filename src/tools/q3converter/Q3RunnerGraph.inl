@@ -182,6 +182,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			if ( !RunnerRange( lex, !key.Icmp( "min" ) ? stage.mins : stage.maxs, 3 ) ) {
 				return false;
 			}
+		} else if ( shape && stage.line && !key.Icmp( "impactfx" ) ) {
+			int count = 0;
+			if ( !stage.impactFx.IsEmpty( ) || !ReadRavenValues( lex, &stage.impactFx, 1, count ) || count != 1 ||
+				 ( stage.impactFx.Icmp( "galak/spark" ) && stage.impactFx.Icmp( "env/btend" ) ) ) {
+				return false;
+			}
 		} else if ( shape && !key.Icmp( "impactfx" ) ) {
 			// GM_Laser performs the trace and owns impact scheduling.
 			idStr graph;
@@ -220,6 +226,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				stage.pairedTint |= !flag.Icmp( "rgbComponentInterpolation" );
 				stage.absoluteVelocity |= !flag.Icmp( "absoluteVel" );
 				stage.absoluteAccel |= !flag.Icmp( "absoluteAccel" );
+				stage.traceEnd |= stage.line && !flag.Icmp( "org2fromTrace" );
 				stage.evenDistribution |= !flag.Icmp( "evenDistribution" );
 				if ( shape ) {
 					shape->sphere |= !flag.Icmp( "orgOnSphere" );

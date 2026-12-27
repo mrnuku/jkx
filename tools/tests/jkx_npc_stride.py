@@ -27,6 +27,49 @@ def trial(model, walk, lit):
     yield "waitMsec 200"
 
 
+def stance_windows(frames):
+    """Report low-ankle travel separately from measured boot penetration.
+
+    A testMission joint can be valid even when ModelTrace misses the mesh.
+    Reject incomplete windows at either end of the stable clip or a gap.
+    """
+    for side in (1, 2):
+        samples = []
+        for stamp, frame in frames:
+            foot = re.search(rf"footPlacement actor=probe side={side} .*?foot=\((\S+) (\S+) (\S+)\) "
+                             r"floor=(\S+) support=1 skin=(\d) gap=(\S+)", frame)
+            if foot:
+                x, y, z, floor, skin, gap = map(float, foot.groups())
+                samples.append((stamp, x, y, z - floor, gap if skin else None))
+        if not samples:
+            print(f"  side {side}: no support samples")
+            continue
+        # The lowest quarter of supported poses is a kinematic proxy, not a
+        # contact flag. Keep the actual surface clearance independent.
+        low = statistics.quantiles([p[3] for p in samples], n=4, method="inclusive")[0] if len(samples) > 1 else samples[0][3]
+        travel = []
+        gaps = []
+        start = None
+        for i, point in enumerate(samples):
+            if point[3] <= low and point[4] is not None:
+                gaps.append(point[4])
+            if not i or point[0] - samples[i - 1][0] != 16:
+                start = None
+                continue
+            if point[3] <= low:
+                if samples[i - 1][3] > low:
+                    start = i
+            elif start is not None:
+                window = samples[start:i]
+                if len(window) >= 2:
+                    travel.append(max(p[2] for p in window) - min(p[2] for p in window))
+                start = None
+        median = f"{statistics.median(travel):.2f}" if travel else "unresolved"
+        clearance = f"{min(gaps):.2f}" if gaps else "unresolved"
+        print(f"  side {side}: {len(travel)} low windows, median forward span {median}, "
+              f"{len(gaps)} mesh samples, minimum clearance {clearance}")
+
+
 def measure(log, clip, speed, period):
     blends = re.findall(r"gaitBlend actor=probe time=(\d+) legs=(\S+) weight=(\S+) torso=(\S+) weight=(\S+)", log)
     assert len(blends) == 255, len(blends)
@@ -53,10 +96,10 @@ def measure(log, clip, speed, period):
         foot = re.search(r"footPlacement actor=probe side=1 gait=(\S+).*?foot=\(\S+ (\S+)", frame)
         if foot and foot[1] == clip:
             rows.append((int(re.search(r" time=(\d+)", frame)[1]),
-                         float(re.search(r"origin=\(\S+ (\S+)", frame)[1]), float(foot[2])))
+                         float(re.search(r"origin=\(\S+ (\S+)", frame)[1]), float(foot[2]), frame))
     rows = rows[15:-5]
     assert len(rows) > 90, (clip, len(rows))
-    positions = [f - y for _, y, f in rows]
+    positions = [f - y for _, y, f, _ in rows]
     assert max(positions) - min(positions) > 5
 
     def error(lag):
@@ -67,13 +110,17 @@ def measure(log, clip, speed, period):
     actual = 1000 * (rows[0][1] - rows[-1][1]) / elapsed
     measured = rows[lag][0] - rows[0][0]
     print(log.splitlines()[0], clip, round(actual, 1), "units/s", measured, "ms")
+    stance_windows([(row[0], row[3]) for row in rows])
     assert abs(actual - speed) < 1 and abs(measured - period) < 20
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("q4", type=Path)
+    parser.add_argument("q4", type=Path, nargs="?")
+    parser.add_argument("--replay", type=Path, help="measure a saved gaitlane.log without running the game")
     args = parser.parse_args()
+    if not args.replay and not args.q4:
+        parser.error("supply the game path or --replay LOG")
     cases = []
     for model, suffix, run_ms, walk_ms in (
             ("luke", "1", 650, 1300), ("tavion", "2", 650, 1200),
@@ -94,6 +141,18 @@ if __name__ == "__main__":
                 'spawn func_static name finish navgoal_name rungoal solid 0 origin "1712 -2390 -64"',
                 'spawn func_static name nearend navgoal_name walkgoal solid 0 origin "1712 -1970 -64"',
                 "waitMsec 500"]
+    if args.replay:
+        log = args.replay.read_text(encoding="utf-8", errors="replace")
+        segments = log.split("STRIDECASE_")[1:]
+        if len(segments) == unscaled:
+            print("Historical trace without the two g_noFootSlide 0 cases")
+            cases = cases[:unscaled]
+        for case, segment in zip(cases, segments, strict=True):
+            model, walk, lit = case[:3]
+            expected = f"{model}_{'walkgoal' if walk else 'rungoal'}_{lit}"
+            assert segment.splitlines()[0].strip() == expected, expected
+            measure(segment, *case[3:])
+        raise SystemExit(0)
     with ExitStack() as stack:
         def config(name, lines):
             path = PROFILE / "jkx/configs" / (name + ".cfg")

@@ -1,6 +1,10 @@
 #pragma once
 
 namespace q3converter {
+constexpr bool TrainRootAttachment( bool multiplayer, bool train, bool fighter, bool placed, bool skeletal ) {
+	return !multiplayer && train && !fighter && !placed && skeletal;
+}
+
 // SP_func_static and SP_func_rotating in Academy MP send a ten-bit percentage. CG_Mover treats zero as
 // unscaled. Bake it into model2, never into the brush or its collision.
 constexpr float RotorModelScale( float percent ) {

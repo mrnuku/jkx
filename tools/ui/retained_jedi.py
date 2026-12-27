@@ -820,9 +820,11 @@ def video_warning(doc, live, can_apply):
                         [1, .682, 0, .8] if ja else yellow, 16)
             doc.bind(button + ".hint", hint["id"], "display",
                      _sel(_eq(_s("jk.warningHint"), index), "block", "none"))
+            hint["properties"]["display"] = keyword("none")
             nodes.append(hint)
             x = 180 if index == 3 else 340
-            nodes.append(group(button, rect(x if ja else x + 1, 380 if ja else 387, 120, 24 if ja else 32),
+            nodes.append(group(button, {**rect(x if ja else x + 1, 380 if ja else 387, 120, 24 if ja else 32),
+                                        "opacity": number(1)},
                                [glow, caption], control={"role": "button", "label": key(index), "event": event,
                                                          "detail": index, "states": states}))
         frame = group(name + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
@@ -847,15 +849,74 @@ def _campaign_layers(academy):
     ]
 
 
+def _sound_panel(doc, prefix, ja, art, caption, rect, detail):
+    """setup.menu's sound group uses the parent page, including its hint line."""
+    panel = prefix + "mix"
+    base = 91210167 if ja else 90070167
+    x, w, edge = (260, 340, 174) if ja else (305, 300, 120)
+    idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
+    hot = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
+    rows = []
+    for i, setting in enumerate(("volume", "music", "dialogue", "quality", "eax")):
+        name = panel + "-" + setting
+        y = 188 + 28 * i if ja else (191, 211, 231, 271, 311)[i]
+        key = base + 2 * i
+        text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, 18), idle, 18, "right")
+        children = [text]
+        states = doc.states(name, {
+            state: [(text["id"], "color", colour(hot if active else idle))]
+            for state, active in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        control = {"role": "button", "label": "#str_" + str(key), "states": states,
+                   "detail": detail(name, key + int(i < 4))}
+        if i < 3:
+            # Item_Slider_Paint draws a 128-unit rail eight units past the label.
+            # RmlUi counts the thumb width in the track's travel.
+            rail = art(name + "-rail", "slider", rect(6, 0, 128, 16))
+            thumb = group(name + "-thumb", rect(0, 0, 12, 16), [art(name + "-knob", "sliderthumb", FULL)])
+            fill = group(name + "-fill", rect(0, 0, 0, 16))
+            track = group(name + "-track", rect(edge + 2, 2, 140, 16), [rail, fill, thumb])
+            number_text = caption(name + "-value", key, {**rect(0, 0, 1, 1), "display": keyword("none")}, idle)
+            children.extend([track, number_text])
+            control.update(role="slider", action="audio" + setting.title(), value=_s("audio." + setting),
+                           minimum=0, maximum=100, step=1, decimals=0, orientation="horizontal",
+                           parts={part: name + "-" + part for part in ("track", "thumb", "fill", "value")})
+        elif i == 3:
+            # The native mixer has no s_khz switch. Expose its actual device options here.
+            control["action"] = "settingsAudio"
+            children.append(caption(name + "-options", 229962, rect(edge + 8, 0, w - edge - 8, 20), idle, 17, "left"))
+        else:
+            control["action"] = "jkEax"
+            for on in (0, 1):
+                value = name + str(on)
+                children.append(caption(value, (91210135 if ja else 90070133) + on,
+                                        {**rect(edge + 8, 0, 120, 18), "display": keyword("none")}, idle, 18, "left"))
+                doc.bind(value + ".show", value, "display", _sel(_eq(_s("audio.eax"), bool(on)), "block", "none"))
+        rows.append(group(name, rect(x, y, w, 20), children, control=control))
+    rows.append(art(panel + "-logo", "eax", rect(366, 316, 128, 64) if ja else rect(381, 331, 128, 64)))
+    rows[-1]["properties"]["display"] = keyword("none")
+    doc.bind(panel + ".eax", panel + "-logo", "display", _sel(_s("audio.eax"), "block", "none"))
+    doc.bind(panel + ".show", panel, "display", _sel(_and(_s("jk.mix"), _not(_s("jk.reset"))), "block", "none"))
+    return group(panel, {**FULL, "display": keyword("none")}, rows)
+
+
 def setup_pages(doc, stock_nodes):
     """The two setup.menu frames share the retained settings transactions."""
     _logo_state(doc)
     doc.state["jk.route"] = {"type": "string", "initial": ""}
     doc.state["jk.more"] = {"type": "boolean", "initial": False}
+    doc.state["jk.mix"] = {"type": "boolean", "initial": False}
+    doc.state["audio.eax"] = {"type": "boolean", "initial": False}
+    for verb in ("audioVolume", "audioMusic", "audioDialogue"):
+        doc.state["audio." + verb[5:].lower()] = {"type": "number", "initial": 0}
+        doc.actions[verb] = {"operation": "session.menuValue", "input": "number",
+                             "arguments": {"command": verb, "value": {"input": "value"}}}
+    doc.session("jkMixer", "jkMixer")
+    doc.session("jkEax", "jkEax")
     doc.state["jk.reset"] = {"type": "boolean", "initial": False}
     stock = _eq(_s("jk.setup"), 0)
     doc.bind("jk.native.visible", "jk-native", "display", _sel(stock, "block", "none"))
-    pages = [group("jk-native", FULL, stock_nodes)]
+    pages = [group("jk-native", {**FULL, "display": keyword("block")}, stock_nodes)]
     doc.events["jk-reset-hide"] = [{"op": "setState", "values": {"jk.reset": False}}]
     doc.events["jk-reset-show"] = [{"op": "setState", "values": {"jk.reset": True}}]
     doc.events["jk-reset-yes"] = [{"op": "call", "event": "jk-reset-hide"},
@@ -900,6 +961,15 @@ def setup_pages(doc, stock_nodes):
         reset = [art(prefix + "red", "menu_boxred", rect(257, 182, 343, 228) if ja else rect(300, 171, 300, 250))]
         hints = []
 
+        def description(name, hint):
+            detail = 20 + len(hints)
+            hint_id = name + "-hint"
+            hints.append(caption(hint_id, hint, rect(10, 416, 620, 22) if ja else rect(125, 421, 500, 22),
+                                 [1, .682, 0, .8] if ja else [.235, .882, .847, 1], 16))
+            hints[-1]["properties"]["display"] = keyword("none")
+            doc.bind(hint_id + ".visible", hint_id, "display", _sel(_eq(_s("summary.section"), detail), "block", "none"))
+            return detail
+
         def button(route, key, hint, box, *, side=False, action=None, event=None, confirm=False):
             name = prefix + route
             glow = art(name + "-glow", "menu_blendbox2" if side else "menu_buttonback",
@@ -911,11 +981,7 @@ def setup_pages(doc, stock_nodes):
                         (text["id"], "color", colour(white if hot else ink))]
                 for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
             })
-            detail = 20 + len(hints)
-            hint_id = name + "-hint"
-            hints.append(caption(hint_id, hint, rect(10, 416, 620, 22) if ja else rect(125, 421, 500, 22),
-                                 [1, .682, 0, .8] if ja else [.235, .882, .847, 1], 16))
-            doc.bind(hint_id + ".visible", hint_id, "display", _sel(_eq(_s("summary.section"), detail), "block", "none"))
+            detail = description(name, hint)
             command = {"action": action} if action else {"event": event or "jk-setup-" + route}
             (reset if confirm else nodes).append(group(name, rect(*box), [glow, text], control={
                 "role": "button", "label": "#str_" + str(key), "detail": detail, "states": states, **command}))
@@ -931,12 +997,13 @@ def setup_pages(doc, stock_nodes):
             button("back", 91210100, 91210101, (59, 444, 130, 24))
         button("exit", bar + 8, bar + 9, (255 if ja else 115, 444, 130, 24))
         # Reserve the original Mods slot until the game can load JK mods.
-        for i, route, action in ((0, "video", None), (1, "more", None), (2, "audio", "settingsAudio"),
+        for i, route, action in ((0, "video", None), (1, "more", None), (2, "audio", "jkMixer"),
                                  (3, "game", "settingsGame"), (5, "defaults", None)):
             key = setup + (9 if i == 5 else i * 2 + 1)
             button(route, (91210183 if ja else 90070180) if i == 3 else key, key + 1,
                    (80, 185 + 24 * i, 170, 24) if ja else (120, 173 + 30 * i, 170, 30),
                    side=True, action=action, event="jk-reset-show" if i == 5 else None)
+        nodes.append(_sound_panel(doc, prefix, ja, art, caption, rect, description))
         for i, key in enumerate((91210177, 91210179, 91210178) if ja else (90070176, 90070184, 90070183)):
             box = rect(260, (202, 230, 286)[i], 340, 56) if ja else rect(305, (191, 231, 291)[i], 300, 56)
             line = caption(prefix + "reset" + str(i), key, box, white if ja or not i else [.96, .933, .40, 1])
@@ -949,7 +1016,8 @@ def setup_pages(doc, stock_nodes):
         doc.bind(prefix + "reset.visible", prefix + "reset", "display", _sel(_s("jk.reset"), "block", "none"))
         nodes.append(group(prefix + "reset", {**FULL, "display": keyword("none")}, reset,
                            modal={"initialFocus": prefix + "no", "back": "jk-reset-hide"}))
-        frame = group(prefix + "frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+        frame = group(prefix + "frame", {**absolute(top=0, width=960, height=720), "display": keyword("none"),
+                                         "left": length(50, "%"),
                                          "margin-left": length(-480)}, nodes + hints)
         doc.bind(prefix + "visible", prefix + "frame", "display", _sel(visible, "block", "none"))
         pages.append(frame)

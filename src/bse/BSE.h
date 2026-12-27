@@ -587,7 +587,14 @@ public:
 	int GetPresentationStep( ) const {
 		return mPresentationStep;
 	}
-	const idMat3& GetViewAxis(void) const { return(mViewAxis); }
+
+	const idMat3 &GetViewAxis( void ) const {
+		return ( mViewAxis );
+	}
+
+	float GetViewFovX( ) const {
+		return mViewFovX;
+	}
 
 	const idVec3& GetGravity(void) const { return(mGravity); }
 	const idVec3& GetGravityDir(void) const { return(mGravityDir); }
@@ -647,6 +654,7 @@ private:
 
 	idVec3					mViewOrg;
 	idMat3					mViewAxis;
+	float					mViewFovX = 90.0f;
 	idVec3					mGravity;
 	idVec3					mGravityDir;
 

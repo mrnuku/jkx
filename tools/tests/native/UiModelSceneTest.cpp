@@ -239,6 +239,20 @@ static void ClassicRuntime( const char *path ) {
 		std::fprintf( stderr, "%s %s: %s\n", path, d.pointer.c_str( ), d.message.c_str( ) );
 	}
 	Check( loaded, "Classic RmlUi document loads" );
+	if ( loaded && std::string( path ).ends_with( "settings.rui" ) ) {
+		Viewport view;
+		view.width	= 1280;
+		view.height = 720;
+		std::string error;
+		Check( runtime.SetState( { { "jk.setup", 2.0 }, { "jk.mix", true }, { "audio.volume", 150.0 } }, error, .1 ) &&
+				   runtime.Frame( view, .1 ),
+			   "Outcast mixer preserves native gain" );
+		Check( runtime.SetState( { { "jk.setup", 3.0 }, { "audio.eax", true }, { "audio.music", 25.0 } }, error, .2 ) &&
+				   runtime.Frame( view, .2 ),
+			   "Academy mixer switches frame and EAX logo" );
+		Check( runtime.SetState( { { "jk.setup", 0.0 }, { "jk.mix", false } }, error, .3 ) && runtime.Frame( view, .3 ),
+			   "Return to native settings" );
+	}
 	if ( loaded && std::string( path ).ends_with( "loadgame.rui" ) ) {
 		Viewport view;
 		view.width	= 1280;

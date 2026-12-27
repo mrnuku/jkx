@@ -59,6 +59,15 @@ constexpr bool ValidCylinder( float start, float end, float nearSquared ) {
 	return start > 0 && start <= 1 && end > 0 && end <= 1 && nearSquared >= 0 && nearSquared <= 65536;
 }
 
+// RB_SurfaceCylinder adjusts midpoint distance for zoom before truncating
+// the budget. Raven kept eight sides to hide the jump at long distances.
+constexpr int RavenCylinderSides( bool arena, float distance, float fovX ) {
+	const int	maximum = arena ? 32 : 40;
+	const float detail	= 1.0f - distance * ( fovX / 90.0f ) / ( arena ? 1024.0f : 2048.0f );
+	const int	sides	= int( maximum * detail );
+	return sides < 8 ? 8 : sides > maximum ? maximum : sides;
+}
+
 // CCylinder::Draw projects the endpoint along axis[0]. A free ring keeps
 // its birth direction as the effect owner turns, so scale each local basis
 // vector before transforming the ring into the current effect space.

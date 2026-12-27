@@ -2356,6 +2356,9 @@ if build_engine or get_option('build_native_tests')
       dependencies: [openq4_retained_dep, jsoncpp_project.get_variable('jsoncpp_dep')], install: false)
     test('openq4-ui-model-scene', openq4_ui_model_scene_test, timeout: 30,
       args: files(
+        'content/baseoq4/pak0/guis/menu/settings.rui',
+        'content/baseoq4/pak0/guis/menu/settings/system.rui',
+        'content/baseoq4/pak0/guis/menu/createserver.rui',
         'content/jkx/guis/hud/arena_network.rui',
         'content/jkx/guis/hud/arena_popup.rui',
         'content/jkx/guis/hud/classic_briefing.rui',

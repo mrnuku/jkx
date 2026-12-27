@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Adjust voices, music and effects directly in Classic campaign Setup. Sound Quality opens the engine's full audio options.
+- Classic hosts can configure Force mastery, power restrictions, team balance and automatic map cycling. Refresh the converted control labels for both games.
+- Reconvert affected maps for Outcast's animated train attachments and Academy's Vjun lightning. Academy multiplayer flamethrowers can now damage opposing NPCs that share an internal AI team.
+
 - Classic multiplayer hosts can change private duels, Force teams and Outcast Holocron limits in the modes that support them. Refresh converted menu assets for the labels.
 - Reconvert affected maps for animated props and Academy generator rings.
 

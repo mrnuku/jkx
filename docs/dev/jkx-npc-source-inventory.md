@@ -6407,3 +6407,13 @@ Academy campaign Seeker now consumes seeker.npc with wp_bot_laser, remote_sp low
 NPC_AI_Jedi.c starts combustfire.mp3 once on CHAN_WEAPON at ignition before the repeated flame damage. ExportArenaNPC resolves the active Academy sample and reports its absence. BobaFlameJK3MP plays it at the four-second gate. The four installed Academy archives omit the recording. Verify one cue with the asset supplied and no substitute from Outcast.
 
 The four Academy archives omit the Mark I and II GLMs. Check the mechanical profile bindings with Academy-compatible models before claiming coverage. Outcast model availability alone cannot qualify this path.
+
+### XL402 Campaign sound and arena options
+
+Boba_FireDecide gates a four-second ignition with right-hand effect, repeated left-hand 128-unit swept damage and 20 to 30 points. Direct Academy NPC flame hits carrying noTeam bypass the Horde AI team rejection in idActor::Damage. Other monster and projectile paths keep their guards. The converted fthrw pulse schedules 30 births at 10 ms intervals with material selection and bounce, and only MP decays spin. Check replicated contact and ignition with fresh assets. Academy omits combustfire.mp3, so sound verification still requires that sample.
+
+#### XL402 Gait and droid evidence
+
+- Replay the retained Kejim trace with `python tools/tests/jkx_npc_stride.py --replay PATH`. The December 15 trace covers 16 campaign cases before the two unscaled runs were added. It passed the existing speed, period and blend checks. For Luke at 200 units/s, median world Y spans during complete lowest-quartile windows were 11.19 and 6.77 units in Outcast and 22.52 and 16.98 in Academy. Minimum sampled clearance was -0.19 and -0.16 respectively. These historical measurements describe ankle motion, not confirmed foot contact. Recheck the staged build with both unscaled controls and capture JK3MP remote movement separately.
+- The effective protocol model files use `animsounds.cfg` in Outcast and `animevents.cfg` in Academy. Both specify WALK1 samples 1, 7 and 5, RUN1 sample 1 and metal bounces on DEATH1/2/3 samples 12, 12 and 15. Preserve the third WALK1 cue even though it follows RUN1. Check actual playback and interruption when DeathFX removes the actor.
+- Both campaigns supply all three Gonk recordings and the Mark II explosion used by protocol and astromech deaths. Academy lacks Mark I's explosion recording as well as the two Mark rigs. Its R5 head and landing graphs live under `effects/chunks/` while Outcast uses `effects/`. Keep missing Mark dependencies separate from the protocol cue and ground-droid effect checks.

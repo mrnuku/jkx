@@ -258,7 +258,7 @@ struct Control {
 	ControlRole role = ControlRole::Button;
 	std::optional<Expression> value;
 	std::variant<std::monostate, ToggleSpec, SliderSpec, ChoiceSpec, NumberSpec, ScrollSpec> widget;
-	// Buttons only: the detail this control names (DocumentModel::detail).
+	// Buttons and sliders: the detail this control names (DocumentModel::detail).
 	std::optional<double> detail;
 	// Buttons and choices may name the current subject/catalog of an activation. A changed context
 	// cancels a held press and invalidates queued work, even if it changes back.

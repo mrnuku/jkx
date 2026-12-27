@@ -15,6 +15,15 @@ static_assert( jkx::ModelFramePendingSP( 4, 1, false ) );
 static_assert( jkx::ModelFramePendingSP( jkx::SetAnimFrame( 1, 1, 4, 7 ), 4, true ) );
 static_assert( !jkx::ModelFramePendingSP( 4, 4, false ) );
 
+// The ore cart has 22 samples. Its two authored ranges share 11 and
+// the second ENDFRAME is one past the last GLA sample.
+static_assert( jkx::ModelFrameValidSP( 2, 22, 22, true ) );
+static_assert( !jkx::ModelFrameValidSP( 3, 22, 22, true ) );
+static_assert( !jkx::ModelFrameValidSP( 2, 22, 22, false ) );
+static_assert( !jkx::ModelFrameValidSP( 2, 23, 22, true ) );
+static_assert( !jkx::RootFrameCompleteSP( 9, 11 ) && jkx::RootFrameCompleteSP( 10, 11 ) );
+static_assert( !jkx::RootFrameCompleteSP( 20, 22 ) && jkx::RootFrameCompleteSP( 21, 22 ) );
+
 // Manual switch frames suspend ENDFRAME even when a seek reaches the
 // endpoint. On release the next tick completes before wrapping the loop.
 static_assert( jkx::ModelFrameTickSP( 2, 1, 4, false, true ).frame == 2 );

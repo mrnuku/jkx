@@ -2523,6 +2523,14 @@ static bool WriteMoverAttachment( mapWriter_t &out, const mapSettings_t &setting
 	}
 	for ( int i = 0; i < settings.volumeCues->Num( ); ++i ) {
 		const mapVolumeCue_t &cue = ( *settings.volumeCues )[ i ];
+		if ( cue.sourceEntity == source && runner.brushTrain && !settings.multiplayerArena &&
+			 !idStr::Icmp( cue.key, "def_train_model" ) ) {
+			out.Text( "\"def_train_model\" \"" );
+			out.Text( cue.shader );
+			out.Text( "\"\n" );
+			return WriteTargetString( out, entities, source, "startframe", "anim_start" ) &&
+				   WriteTargetString( out, entities, source, "endframe", "anim_end" );
+		}
 		if ( cue.sourceEntity != source || idStr::Icmp( cue.key, "model2" ) ) {
 			continue;
 		}

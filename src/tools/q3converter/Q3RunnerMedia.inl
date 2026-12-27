@@ -43,6 +43,79 @@ static bool ExportGeneratorRings( assetSet_t &assets, const idStr &root, uint64_
 		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
+// The vbolt lines have traceImpactFx and usePhysics but no org2fromTrace
+// or relative attachment. FxScheduler and CLine::Update both leave these
+// endpoints alone, so the registered env/btend child never plays.
+static bool ExportRunnerVBolt( assetSet_t &assets, const idStr &root, uint64_t &work, uint64_t &output,
+							   idList<idStr> &owned ) {
+	runnerStage_t stages[ 6 ];
+	int			  count;
+	idStr		  materials;
+	const idStr	  material = root + "_forward";
+	const idStr	  line	   = root + "_line";
+	const idStr	  model	   = "models/" + root + ".lwo";
+	idStr		  bolt	   = "textures/" + root + "_bolt.tga";
+	idStr		  glow	   = "textures/" + root + "_glow.tga";
+	if ( !ReadRunnerGraph( assets, "effects/env/vbolt.efx", stages, count, work, false, false, true, true ) ||
+		 count != 6 || !RunnerScroll( assets, root, false, materials, work, output, owned ) ||
+		 !BindSceneImage( assets, "gfx/misc/bolt1_green.tga", bolt, work, output, owned ) ||
+		 !BindSceneImage( assets, "gfx/misc/blueline1_green.tga", glow, work, output, owned ) ) {
+		return false;
+	}
+	// gfx2.shader has two independently scrolling passes, neither using
+	// vertex color. Only the second pass uses the source image alpha.
+	materials += line + "\n{\nnoShadows\ntwoSided\ntranslucent\n{\nblend add\nmap " + bolt +
+				 "\nscroll 0, time * -5\n}\n{\nblend gl_src_alpha, gl_one\nmap " + glow +
+				 "\nscroll 0, time * -3\n}\n}\n";
+	idStr fx = "effect effects/" + root + "\n{\nsize 3072\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.refCount != 1 ) {
+			return false;
+		}
+		if ( i < 2 ) {
+			if ( !stage.line || stage.traceEnd || stage.refs[ 0 ].Icmp( "gfx/misc/vbolt" ) ||
+				 stage.impactFx.Icmp( "env/btend" ) ) {
+				return false;
+			}
+			RunnerLine( fx, stage, i, line, false, NULL, false );
+			continue;
+		}
+		if ( !stage.ring || stage.refs[ 0 ].Icmp( "gfx/misc/ftailside_c" ) ||
+			 stage.sizeCurve.flags != runnerCurve_t::LINEAR || stage.nearCurve.flags != runnerCurve_t::LINEAR ||
+			 stage.lengthCurve.flags != runnerCurve_t::LINEAR || stage.rgbCurve.flags != runnerCurve_t::LINEAR ||
+			 stage.alphaCurve.flags != runnerCurve_t::LINEAR || stage.size[ 0 ] != stage.size[ 1 ] ||
+			 stage.sizeEnd[ 0 ] != stage.sizeEnd[ 1 ] || stage.length[ 0 ] != stage.length[ 1 ] ||
+			 stage.lengthEnd[ 0 ] != stage.lengthEnd[ 1 ] ) {
+			return false;
+		}
+		for ( int j = 0; j < 2; ++j ) {
+			if ( stage.size[ j ] != stage.nearRadius[ j ] || stage.sizeEnd[ j ] != stage.nearEnd[ j ] ) {
+				return false;
+			}
+		}
+		// Unit shell, X is length and the equal radial axes expand
+		// independently of the contracting length.
+		RunnerBurst( fx, stage, "ring", i );
+		fx += va( "\nmodel { duration %g,%g blend add ravenCylinder ( 1 1 16 ) material \"%s\" model \"%s\"\n"
+				  "start { size { point %g,%g,%g } fade { box %g,%g } ",
+				  stage.life[ 0 ] * .001f, stage.life[ 1 ] * .001f, material.c_str( ), model.c_str( ),
+				  stage.length[ 0 ], stage.size[ 0 ], stage.size[ 0 ], stage.fade[ 0 ], stage.fade[ 1 ] );
+		RunnerVector( fx, "position", stage.origin );
+		RunnerVector( fx, "tint", stage.tint );
+		fx +=
+			va( "}\nmotion { size { envelope linear } tint { envelope linear } fade { envelope linear } }\n"
+				"end { size { point %g,%g,%g } fade { box %g,%g } ",
+				stage.lengthEnd[ 0 ], stage.sizeEnd[ 0 ], stage.sizeEnd[ 0 ], stage.fadeEnd[ 0 ], stage.fadeEnd[ 1 ] );
+		RunnerVector( fx, "tint", stage.tintEnd );
+		fx += "} } }\n";
+	}
+	fx += "}\n";
+	return RunnerRing( model, material, 1, 1, work, output, owned ) &&
+		   PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
+		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+}
+
 // Catalog only the graphs referenced by fx_runner entities. An
 // unsupported declaration can still own targets or deal radius damage.
 static bool ExportRunnerMedia( const char *base, const entityView_t &entities, assetSet_t &assets, const char *stem,
@@ -65,6 +138,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		PROBE_HEAD,
 		PROBE_EXPLOSION,
 		GENERATOR_RINGS,
+		VBOLT,
 		DROID_EXPLOSION
 	};
 
@@ -128,7 +202,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "droidexplosion1", DROID_EXPLOSION, true, false },
 												{ "explosions/probeexplosion1", PROBE_EXPLOSION, false, true },
 												{ "explosions/droidexplosion1", DROID_EXPLOSION, false, true },
-												{ "misc/genrings", GENERATOR_RINGS, false, true, true } };
+												{ "misc/genrings", GENERATOR_RINGS, false, true, true },
+												{ "env/vbolt", VBOLT, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -171,6 +246,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case VBOLT:
+					ok = ExportRunnerVBolt( assets, root, work, output, owned );
+					break;
 				case GENERATOR_RINGS:
 					ok = ExportGeneratorRings( assets, root, work, output, owned );
 					break;

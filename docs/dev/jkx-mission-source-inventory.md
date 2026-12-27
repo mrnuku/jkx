@@ -4200,3 +4200,7 @@ Script registry and scene check. LinkIcarusRun rejects an unsupported arena chil
 ### XL401 Arena settings and scripted props
 
 Raven SET_STARTFRAME and SET_ENDFRAME can address a prop without a use callback. ScriptedBreakableFrames keeps the declared MD3 samples for external targets. Check artus_mine/drill frames 0 to 8 and vjun2/reflector1 frames 0 to 6 on all four script_targetname props. Separate gap in ExportMoverModels and MoverModelAttachment for six JO func_train ore_cart.glm attachments. Bind the 22-frame GLA before checking cart_dump2 and G_Animate sample advancement. The yavin_swamp flag 32 train bypasses that path.
+
+### XL402 Campaign sound and arena options
+
+Both G_Animate paths assign the requested root endpoint and wait for sampled frame plus one. ExportTrainClip and BindTrainRoot retain the moving brush as the only hull and attach an animated child. AdvanceRootFrameSP observes completion at 20 Hz. JO artus_mine t313 calls t314 and t42 on the train, cart_dump2 uses [0,11) then [11,22). Flag 32 consumes one speed draw and drives the glider loop [0,39) independently. Verify mid-task saves, subsequent use and the separate JA Vjun reflector MD3 in grouped play. No MP train change.

@@ -943,3 +943,7 @@ Academy arena beast cuts pass currentOrigin to G_Dismember. The radial term is z
 ### XL380 Host controls and body queue
 
 Both CG_BodyQueueCopy implementations drop weapons above the sidearm cutoff. Capture the bound primary before the SDK death handoff, omit thrown hilts and keep body damage independent. On visibility re-entry replay the 40-byte attachment event with the queue sequence. The snapshot layout is unchanged. Check duplicate delivery, cut limbs and late observers.
+
+### XL402 Campaign sound and arena options
+
+Boba_FireDecide gates a four-second ignition with right-hand effect, repeated left-hand 128-unit swept damage and 20 to 30 points. Direct Academy NPC flame hits carrying noTeam bypass the Horde AI team rejection in idActor::Damage. Other monster and projectile paths keep their guards. The converted fthrw pulse schedules 30 births at 10 ms intervals with material selection and bounce, and only MP decays spin. Check replicated contact and ignition with fresh assets. Academy omits combustfire.mp3, so sound verification still requires that sample.

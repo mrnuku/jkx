@@ -1400,7 +1400,7 @@ private:
 			else if ( role == "slider" )
 				Fields( control, p,
 						{ "role", "action", "label", "enabled", "states", "navigation", "value", "minimum", "maximum",
-						  "maximumValue", "step", "decimals", "orientation", "rainbow", "parts", "tooltip",
+						  "maximumValue", "step", "decimals", "orientation", "rainbow", "parts", "detail", "tooltip",
 						  "extensions" } );
 			else if (role == "choice") Fields(control,p,{"role","action","label","enabled","states","navigation","value","context","parts","visibleRows","options","optionCount","scrollbar","placementBounds","tooltip","extensions"});
 			else if (role == "number") Fields(control,p,{"role","action","label","enabled","states","navigation","value","minimum","maximum","exponent","integer","decimals","maxBytes","parts","tooltip","extensions"});

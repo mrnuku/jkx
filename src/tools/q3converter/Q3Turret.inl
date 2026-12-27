@@ -136,8 +136,8 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 #include "Q3RotorEffects.inl"
 #include "Q3RunnerExplosion.inl"
 #include "Q3RunnerMedia.inl"
-#include "Q3Rotor.inl"
 #include "Q3GhoulMedia.inl"
+#include "Q3Rotor.inl"
 #include "Q3FlybyTracks.inl"
 
 // Academy G_PrecacheDispensers registers both supplies before spawning
@@ -250,8 +250,8 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 		}
 		work -= entities.Diagnostic( ).references;
 		if ( !FindMapTurrets( entities, multiplayer, needed, chair, web, shot ) ||
-			 !ExportMoverModels( bsp, entities, base, multiplayer, assets, campaign, volumeCues, held, work, output,
-								 owned ) ||
+			 !ExportMoverModels( bsp, entities, base, stem, multiplayer, assets, campaign, volumeCues, held, work,
+								 output, owned ) ||
 			 ( multiplayer && outputNamespace.academy &&
 			   !ExportArenaNPCs( entities, base, stem, assets, work, output, owned ) ) ||
 			 ( multiplayer && outputNamespace.academy &&

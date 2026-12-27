@@ -1552,12 +1552,14 @@ bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const
 		// Academy MP compares squared distance directly to fx_nearCull (16).
 		const idVec3 relative = WorldFromLocal( effect, pos ) - effect->GetViewOrg( );
 		const float	 forward	 = relative * effect->GetViewAxis( )[ 0 ];
-		const float	 nearSquared = game && game->IsMultiplayer( ) ? pt->mRotationNearSquared : 16.0f * 16.0f;
+		const bool	 arena		 = game && game->IsMultiplayer( );
+		const float	 nearSquared = arena ? pt->mRotationNearSquared : 16.0f * 16.0f;
 		if ( !openq4::bse::RavenSpriteVisible( forward, relative.LengthSqr( ), nearSquared ) ) {
 			return false;
 		}
-		mSpriteRotation.Advance( effect->GetPresentationMsec( ), effect->GetPresentationStep( ), pt->mRotationDecay,
-								 forward, relative.LengthSqr( ), pt->mRotationNearSquared );
+		// Academy's shared flame template decays its spin only in codemp.
+		mSpriteRotation.Advance( effect->GetPresentationMsec( ), effect->GetPresentationStep( ),
+								 arena && pt->mRotationDecay, forward, relative.LengthSqr( ), nearSquared );
 		rotation += DEG2RAD( mSpriteRotation.degrees );
 	}
 
@@ -1868,6 +1870,49 @@ bool rvOrientedParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, con
 	return true;
 }
 
+static bool DrawRavenCylinder( const rvBSE *effect, const srfTriangles_t &source, srfTriangles_t &tri,
+							   const idVec3 &position, const idMat3 &transform, float nearScale,
+							   const byte rgba[ 4 ] ) {
+	// RunnerRing stores the two radii on a unit-length shell. LWO loading
+	// may reorder vertices, so find each rim by its axial coordinate.
+	float radii[ 2 ] = { -1, -1 };
+	for ( int i = 0; i < source.numVerts && ( radii[ 0 ] < 0 || radii[ 1 ] < 0 ); ++i ) {
+		const idVec3 &p	  = source.verts[ i ].xyz;
+		const int	  end = p.x == 0.0f ? 0 : 1;
+		radii[ end ]	  = idMath::Sqrt( p.y * p.y + p.z * p.z );
+	}
+	if ( radii[ 0 ] < 0 || radii[ 1 ] < 0 ) {
+		return false;
+	}
+	radii[ 0 ] *= nearScale;
+	const idVec3 midpoint = WorldFromLocal( effect, position + transform[ 0 ] * 0.5f );
+	const int	 sides	  = openq4::bse::RavenCylinderSides(
+		game && game->IsMultiplayer( ), ( midpoint - effect->GetViewOrg( ) ).Length( ), effect->GetViewFovX( ) );
+	if ( !HasTriCapacity( &tri, 2 * ( sides + 1 ), 6 * sides ) ) {
+		return false;
+	}
+	const int base = tri.numVerts;
+	for ( int i = 0; i <= sides; ++i ) {
+		const float u = float( i ) / sides;
+		float		sine, cosine;
+		idMath::SinCos( i == sides ? 0.0f : u * idMath::TWO_PI, sine, cosine );
+		const idVec3 normal( 0, -sine, cosine );
+		for ( int end = 0; end < 2; ++end ) {
+			idVec3 point = normal * radii[ end ];
+			point.x		 = float( end );
+			SetDrawVertUnpacked( tri.verts[ tri.numVerts++ ], position + transform * point, u, 1.0f - end, rgba,
+								 &normal );
+		}
+		if ( i < sides ) {
+			const int offsets[] = { 0, 1, 2, 2, 1, 3 };
+			for ( int offset : offsets ) {
+				tri.indexes[ tri.numIndexes++ ] = base + 2 * i + offset;
+			}
+		}
+	}
+	return true;
+}
+
 bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const idMat3& view, srfTriangles_t* tri, float time, float override, const idVec3* preEvaluatedPos) {
 	if (!effect || !pt || !tri || !mModel || mModel->NumSurfaces() <= 0) {
 		return false;
@@ -1930,7 +1975,7 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 	if (!src->verts || !src->indexes || src->numVerts <= 0 || src->numIndexes <= 0) {
 		return false;
 	}
-	if (!HasTriCapacity(tri, src->numVerts, src->numIndexes)) {
+	if ( !cylinder.x && !HasTriCapacity( tri, src->numVerts, src->numIndexes ) ) {
 		return false;
 	}
 	const int baseVert = tri->numVerts;
@@ -1950,6 +1995,7 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 	}
 	if ( cylinder.x ) {
 		openq4::bse::ScaleCylinderAxes( transform, size );
+		return DrawRavenCylinder( effect, *src, *tri, position, transform, nearScale, rgbaBytes );
 	} else {
 		for ( int c = 0; c < 3; ++c ) {
 			transform[ c ][ 0 ] *= size[ 0 ];
@@ -1962,12 +2008,7 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 		idDrawVert& dst = tri->verts[baseVert + i];
 		dst = src->verts[i];
 
-		idVec3 point = src->verts[ i ].xyz;
-		if ( cylinder.x && point.x == 0.0f ) {
-			point.y *= nearScale;
-			point.z *= nearScale;
-		}
-		dst.xyz = position + ( transform * point );
+		dst.xyz = position + ( transform * src->verts[ i ].xyz );
 
 		// Retail rvModelParticle::Render (0x101c8d90) transforms only xyz and
 		// keeps the model's normal and tangents as copied above.

@@ -2918,3 +2918,7 @@ Raven G_BounceMissile switches reflected shrapnel to gravity. The world speed ev
 ### XL400 Campaign setup and shields
 
 Both arena titles replay the two missing extent bits and ShieldPain state on creation, change and PVS acknowledgement. Preserve solidity and sound on late rebuild. Check late join and the native persistent field against retail overlapping 50 ms lines.
+
+### XL402 Campaign sound and arena options
+
+Boba_FireDecide gates a four-second ignition with right-hand effect, repeated left-hand 128-unit swept damage and 20 to 30 points. Direct Academy NPC flame hits carrying noTeam bypass the Horde AI team rejection in idActor::Damage. Other monster and projectile paths keep their guards. The converted fthrw pulse schedules 30 births at 10 ms intervals with material selection and bounce, and only MP decays spin. Check replicated contact and ignition with fresh assets. Academy omits combustfire.mp3, so sound verification still requires that sample.

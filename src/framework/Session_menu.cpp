@@ -2793,6 +2793,9 @@ void idSessionLocal::ReturnRetainedAudio() {
 		return;
 	}
 	if ( guiRetainedSettingsPage != NULL && retainedAudioParent == guiRetainedSettingsPage ) {
+		if ( guiRetainedSettingsPage->State( ).GetBool( "jk.mix" ) ) {
+			PublishRetainedAudio( guiRetainedSettingsPage );
+		}
 		BeginRetainedSubpage( guiRetainedAudio, false, RETAINED_SUBPAGE_SETTINGS_AUDIO );
 		return;
 	}
@@ -2825,6 +2828,12 @@ void idSessionLocal::PublishRetainedAudio( idUserInterface *gui ) {
 	gui->SetStateInt( "audio.volume", percent( "s_volume", 100.0f ) );
 	gui->SetStateInt( "audio.music", percent( "s_musicVolume", 100.0f ) );
 	gui->SetStateInt( "audio.dialogue", percent( "s_dialogueVolume", 100.0f ) );
+	gui->SetStateBool( "audio.eax", cvarSystem->GetCVarBool( "s_useEAXReverb" ) );
+	if ( gui == guiRetainedSettingsPage ) {
+		// Dragging a campaign slider doesn't need to enumerate playback devices.
+		gui->StateChanged( common->GetPresentationTime( ) );
+		return;
+	}
 	gui->SetStateInt( "audio.backend", cvarSystem->GetCVarBool( "s_useOpenAL" ) ? 1 : 0 );
 	idStr names, values;
 	BuildMainMenuAudioDeviceChoices( names, values );
@@ -2844,7 +2853,6 @@ void idSessionLocal::PublishRetainedAudio( idUserInterface *gui ) {
 	}
 	gui->SetStateInt( "audio.device.count", count );
 	gui->SetStateInt( "audio.device", device );
-	gui->SetStateBool( "audio.eax", cvarSystem->GetCVarBool( "s_useEAXReverb" ) );
 	int speakers = 0;
 	for ( int i = 0; i < 3; ++i ) {
 		if ( cvarSystem->GetCVarInteger( "s_numberOfSpeakers" ) == RETAINED_AUDIO_SPEAKERS[ i ] ) {
@@ -5772,9 +5780,11 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 	gui->SetStateBool( "create.draft.duel", false );
 	gui->SetStateBool( "create.draft.siege", false );
 	gui->SetStateBool( "create.draft.switchAvailable", false );
-	gui->SetStateBool( "create.draft.challengeAvailable", false );
-	gui->SetStateBool( "create.draft.alignmentAvailable", false );
-	gui->SetStateBool( "create.draft.holocronsAvailable", false );
+	const char *fieldsMP[] = { "challenge", "alignment", "holocrons", "balance",
+							   "rotation",	"mastery",	 "disable",	  "dualpowers" };
+	for ( const char *name : fieldsMP ) {
+		gui->SetStateBool( va( "create.draft.%sAvailable", name ), false );
+	}
 	const idStr map = cvarSystem->GetCVarString( "si_map" );
 	for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
 		const idDict *decl = fileSystem->GetMapDecl( i );
@@ -5809,25 +5819,37 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		// In both createserver menus a duel counts wins. The one frag
 		// that ends each round is set by StartMenuServer, independently.
 		const char *profile = cvarSystem->GetCVarString( "g_matchProfile" );
-		if ( numeric && !siege && ( !*profile || !idStr::Icmp( profile, "casual" ) ) ) {
+		if ( numeric && ( !*profile || !idStr::Icmp( profile, "casual" ) ) ) {
 			// ui_netGameType is the retail list index. Academy's Advanced
 			// page shows the challenge switch in Team FFA too, even though
 			// Cmd_EngageDuel_f refuses challenges during team games.
 			const idStr mode	   = cvarSystem->GetCVarString( "si_gameType" );
-			const bool	ffa		   = !mode.Icmp( "DM" ) && decl->GetBool( "DM" );
-			const bool	team	   = !mode.Icmp( "Team DM" ) && decl->GetBool( "DM" );
-			const bool	capture	   = !mode.Icmp( "CTF" ) && decl->GetBool( "CTF" );
+			const bool	ffa		   = !siege && !mode.Icmp( "DM" ) && decl->GetBool( "DM" );
+			const bool	team	   = !siege && !mode.Icmp( "Team DM" ) && decl->GetBool( "DM" );
+			const bool	capture	   = !siege && !mode.Icmp( "CTF" ) && decl->GetBool( "CTF" );
+			const bool	duel	   = !siege && !mode.Icmp( "Duel" ) && decl->GetBool( "Duel" );
+			const bool	force	   = ( ffa && !cvarSystem->GetCVarInteger( "si_jkRules" ) ) || team || capture || duel;
 			const int	rules	   = cvarSystem->GetCVarInteger( "si_jkRules" );
 			const bool	holocrons  = !academy && ffa && rules == 1;
-			const bool	visible[]  = { ( ffa && !rules ) || holocrons || ( academy && team ), team || capture,
-									   holocrons };
-			const char *fieldsMP[] = { "challenge", "alignment", "holocrons" };
-			const char *options[]  = { "g_privateDuel", "g_forceBasedTeams", "g_maxHolocronCarry" };
-			for ( int row = 0; row < 3; ++row ) {
+			const bool	visible[]  = { ( ffa && !rules ) || holocrons || ( academy && team ),
+									   team || capture,
+									   holocrons,
+									   team || capture || siege,
+									   ffa || team || capture || duel || siege,
+									   force,
+									   force && !( academy && duel ),
+									   academy && duel };
+			const char *options[]  = { "g_privateDuel",		  "g_forceBasedTeams",	"g_maxHolocronCarry",
+									   "g_teamForceBalance",  "g_autoMapCycle",		"g_maxForceRank",
+									   "g_forcePowerDisable", "g_forcePowerDisable" };
+			static_assert( sizeof( fieldsMP ) == sizeof( options ) );
+			for ( int row = 0; row < int( sizeof( fieldsMP ) / sizeof( fieldsMP[ 0 ] ) ); ++row ) {
 				if ( !visible[ row ] ) {
 					continue;
 				}
-				const int	first	= ( academy ? 91210917 : 90070908 ) + row * 2;
+				// Only Outcast imports the Holocron row and its Unlimited label.
+				const int	first	= row < 3 ? ( academy ? 91210917 : 90070908 ) + row * 2
+											  : ( academy ? 91210921 : 90070915 ) + ( row - 3 ) * 2;
 				const idStr caption = va( "#str_%d", first );
 				const idStr help	= va( "#str_%d", first + 1 );
 				const idStr label	= common->GetLanguageDict( )->GetString( caption );
@@ -5852,6 +5874,40 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 						cvarSystem->SetCVarInteger( key, count );
 					}
 					value = count ? va( "%d", count ) : unlimited.c_str( );
+				} else if ( row == 5 ) {
+					int rank = *cvarSystem->GetCVarString( key )
+								   ? idMath::ClampInt( 0, 7, cvarSystem->GetCVarInteger( key ) )
+								   : 6;
+					if ( change == slot || change == -slot ) {
+						rank = jkx::CycleArenaMastery( rank, change < 0 );
+					}
+					const idStr mastery = va( "#str_%d", ( academy ? 91205154 : 90000581 ) + rank );
+					value				= common->GetLanguageDict( )->GetString( mastery );
+					if ( value.IsEmpty( ) || value == mastery ) {
+						continue;
+					}
+					if ( change == slot || change == -slot ) {
+						cvarSystem->SetCVarInteger( key, rank, CVAR_ARCHIVE );
+					}
+				} else if ( row == 6 || row == 7 ) {
+					const bool choices = row == 7;
+					const int  mask	   = cvarSystem->GetCVarInteger( key );
+					int		   choice  = choices ? jkx::ArenaForceChoice( mask ) : int( mask != 0 );
+					const bool edit	   = change == slot || change == -slot;
+					if ( edit ) {
+						choice = choices ? ( choice + ( change < 0 ? 2 : 1 ) ) % 3 : !choice;
+					}
+					// The ordinary switch asks "Disable Force". The Duel
+					// multi asks the opposite question and adds Limited.
+					const bool	yes	   = choices ? !choice : choice != 0;
+					const char *answer = choice == 2 ? "#str_91210931" : yes ? "#str_42501" : "#str_42502";
+					value			   = common->GetLanguageDict( )->GetString( answer );
+					if ( choice == 2 && ( value.IsEmpty( ) || value == answer ) ) {
+						continue;
+					}
+					if ( edit ) {
+						cvarSystem->SetCVarInteger( key, jkx::ArenaForceMask( academy, duel, choice ), CVAR_ARCHIVE );
+					}
 				} else {
 					bool enabled = *cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarBool( key ) : row == 0;
 					if ( change == slot ) {
@@ -11284,7 +11340,37 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	if ( retainedSettingsDest != 0 || retainedSubpageFrom != NULL || guiMainMenu == NULL ) {
 		return;
 	}
+	const int setupTitle = gui->State( ).GetInt( "jk.setup" );
+	if ( setupTitle == 2 || setupTitle == 3 ) {
+		if ( !idStr::Icmp( request, "jkMixer" ) ) {
+			gui->SetStateBool( "jk.mix", true );
+			PublishRetainedAudio( gui );
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
+																	: "jk3/hud_select" );
+			}
+			return;
+		}
+		if ( gui->State( ).GetBool( "jk.mix" ) ) {
+			if ( !idStr::Icmp( request, "jkEax" ) ) {
+				HandleRetainedAudioRequest( gui,
+											cvarSystem->GetCVarBool( "s_useEAXReverb" ) ? "audioEax 0" : "audioEax 1" );
+				return;
+			}
+			int field = -1;
+			int value = 0;
+			// Raven's three sliders stop at unity. Keep higher native master
+			// gain intact until the player actually moves that slider.
+			if ( Session_RetainedValueRequest( request, RETAINED_AUDIO_VERBS, 3, field, value ) ) {
+				if ( value >= 0 && value <= 100 ) {
+					HandleRetainedAudioRequest( gui, request );
+				}
+				return;
+			}
+		}
+	}
 	if ( !idStr::Icmp( request, "settingsBack" ) ) {
+		gui->SetStateBool( "jk.mix", false );
 		if ( MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::curr", 0 ) &&
 				MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::active", 0 ) ) {
 			// The legacy menu never left home: the home comes back as from any
@@ -11332,6 +11418,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		return;
 	}
 	if ( !idStr::Icmp( request, "settingsDefaults" ) ) {
+		gui->SetStateBool( "jk.mix", false );
 		// The stock dialog's YES: every setting and binding to its default,
 		// and the sound system restarted.
 		HandleMainMenuCommands( "exec cvar_restart ; resetdefaults ; exec s_restart" );
@@ -11347,6 +11434,9 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		return;
 	}
 	const int campaign = gui->State( ).GetInt( "jk.setup" );
+	if ( chosen->dest != 36 ) {
+		gui->SetStateBool( "jk.mix", false );
+	}
 	if ( menuSoundWorld && ( campaign == 2 || campaign == 3 ) ) {
 		menuSoundWorld->PlayShaderDirectly( campaign == 2		? "sound/jk2/interface/button1"
 											: chosen->dest == 4 ? "sound/jk3/interface/button1"
@@ -13221,7 +13311,7 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "createDraft" ) ) {
 		const int slot = gui->State( ).GetInt( "create.slot" );
-		if ( ( slot >= 17 && slot <= 23 ) || slot == -17 || slot == -23 ) {
+		if ( ( slot >= 17 && slot <= 28 ) || slot == -17 || slot == -23 || slot == -26 || slot == -28 ) {
 			PublishArenaSlots( gui, slot );
 			PublishRetainedCreateServer( gui );
 		} else if ( slot && slot >= -16 && slot <= 16 ) {
