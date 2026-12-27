@@ -1604,6 +1604,7 @@ void jkxNPC::Hide( ) {
 	idAI::Hide( );
 	// A hidden actor can stop thinking before the next motor update.
 	if ( !gameLocal.isMultiplayer && !jkx::MotorAudibleSP( GetGameTitle( ) == jkx::GAME_JK3, IsHidden( ) ) ) {
+		jkx::UpdateHoverSP( *this, 0, NULL );
 		jkx::UpdateMotorLoop( *this, false );
 		jkx::UpdateMotorLoop( *this, false, "probe_motor", "snd_probe_hover" );
 	}

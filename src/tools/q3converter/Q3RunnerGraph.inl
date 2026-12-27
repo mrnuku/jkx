@@ -32,6 +32,7 @@ struct runnerStage_t {
 	// destruction, storm impact and ship spray readers.
 	bool		  line			  = false;
 	bool  tail			  = false;
+	bool		  shaderTime	  = false;
 	bool  model			  = false;
 	float		  mins[ 6 ]		  = { };
 	float		  maxs[ 6 ]		  = { };
@@ -253,6 +254,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 					continue;
 				}
 				stage.alpha |= !flag.Icmp( "useAlpha" );
+				stage.shaderTime |= !flag.Icmp( "setShaderTime" );
 				stage.physics |= debris && !flag.Icmp( "usePhysics" );
 				stage.death |= stage.model && !flag.Icmp( "deathFx" );
 				stage.impactKills |= debris && !flag.Icmp( "impactKills" );
@@ -377,11 +379,12 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 			return false;
 		}
 		runnerStage_t stage;
-		if ( directed && !type.Icmp( "particle" ) ) {
+		if ( directed && ( !type.Icmp( "particle" ) || !type.Icmp( "tail" ) ) ) {
 			// FxTemplate defaults changed between Outcast and Academy.
 			const float extent = outputNamespace.academy ? 10.0f : 1.0f;
 			stage.radius[ 0 ] = stage.radius[ 1 ] = extent;
 			stage.height[ 0 ] = stage.height[ 1 ] = extent;
+			stage.length[ 0 ] = stage.length[ 1 ] = stage.lengthEnd[ 0 ] = stage.lengthEnd[ 1 ] = 1.0f;
 		}
 		const bool	  drain = siege || !idStr::Icmp( member, "effects/mp/drain.efx" ) ||
 							  !idStr::Icmp( member, "effects/mp/drainwide.efx" );

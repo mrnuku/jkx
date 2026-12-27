@@ -1342,7 +1342,8 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 	}
 	while (src->ReadToken(&token)) {
 		if (token == "}") {
-			if ( ( mMaterialChoices > 1 && ( !mMaterial || GetTrailType( ) == TRAIL_MOTION ) ) ||
+			if ( ( mSheetFrames && ( mMaterialChoices != 2 * mSheetFrames || GetTrailType( ) != TRAIL_NONE ) ) ||
+				 ( mMaterialChoices > 1 && ( !mMaterial || GetTrailType( ) == TRAIL_MOTION ) ) ||
 				 ( mRavenCylinder.x && mRavenEmitter ) ) {
 				return false;
 			}
@@ -1414,10 +1415,20 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if (debrisDef && game) {
 				game->CacheDictionaryMedia(&debrisDef->dict);
 			}
+		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenSheets" ) ) {
+			if ( mSheetFrames || mMaterialChoices != 1 ) {
+				return false;
+			}
+			mSheetFrames	 = src->ParseInt( );
+			mSheetRates[ 0 ] = src->ParseInt( );
+			mSheetRates[ 1 ] = src->ParseInt( );
+			if ( mSheetFrames < 2 || mSheetFrames > 8 || mSheetRates[ 0 ] < 1 || mSheetRates[ 1 ] < 1 ) {
+				return false;
+			}
 		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ||
 					  mType == PTYPE_DECAL ) &&
 					!token.Icmp( "ravenMaterial" ) ) {
-			if ( mMaterialChoices > 3 || !src->ReadToken( &token ) ) {
+			if ( mMaterialChoices >= ( mSheetFrames ? 2 * mSheetFrames : 4 ) || !src->ReadToken( &token ) ) {
 				return false;
 			}
 			mAlternates[ mMaterialChoices - 1 ] = declManager->FindMaterial( token );
@@ -2070,8 +2081,11 @@ void rvParticleTemplate::Init(void)
 	v1->mRotationDelta.Zero( );
 	v1->mWorldGravity	 = false;
 	v1->mMaterialChoices = 1;
-	for ( int i = 0; i < 3; ++i ) {
+	v1->mSheetFrames = v1->mSheetRates[ 0 ] = v1->mSheetRates[ 1 ] = 0;
+	for ( int i = 0; i < 15; ++i ) {
 		v1->mAlternates[ i ] = NULL;
+	}
+	for ( int i = 0; i < 3; ++i ) {
 		v1->mAlternateModels[ i ] = NULL;
 	}
 	v1->mRavenQuad			 = false;
@@ -2407,7 +2421,9 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		return true;
 	}
 
-	if ( mWorldGravity != a.mWorldGravity || mMaterialChoices != a.mMaterialChoices || mRavenImpact != a.mRavenImpact ||
+	if ( mSheetFrames != a.mSheetFrames || mSheetRates[ 0 ] != a.mSheetRates[ 0 ] ||
+		 mSheetRates[ 1 ] != a.mSheetRates[ 1 ] || mWorldGravity != a.mWorldGravity ||
+		 mMaterialChoices != a.mMaterialChoices || mRavenImpact != a.mRavenImpact ||
 		 mRavenCylinder != a.mRavenCylinder || mRavenTraceCylinder != a.mRavenTraceCylinder ||
 		 mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity ||
 		 mRavenSpinDamping != a.mRavenSpinDamping ) {
@@ -2415,7 +2431,7 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 	}
 	for ( int slot = 1; slot < mMaterialChoices; ++slot ) {
 		if ( MaterialChoice( slot ) != a.MaterialChoice( slot ) ||
-			 mAlternateModels[ slot - 1 ] != a.mAlternateModels[ slot - 1 ] ) {
+			 ( slot <= 3 && mAlternateModels[ slot - 1 ] != a.mAlternateModels[ slot - 1 ] ) ) {
 			return false;
 		}
 	}

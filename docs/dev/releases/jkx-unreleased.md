@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic difficulty menus keep your choice highlighted while you browse the other buttons. Academy hosts can edit all 16 Quick Bots slots in one dialog. Refresh the converted interface text for the new labels.
+- The campaign levelshot command captures a square map preview without the HUD.
+
 - Academy's New Game controls slide into place and the character preview zooms in when selecting a head. Refresh the converted Academy interface sounds for the transition cue.
 - Multiplayer Holocrons glow on the ground again. Voting for the current arena reloads it without advancing the rotation.
 

@@ -249,13 +249,19 @@ bool jkxNPC::CanReleaseVictimJK3( ) const {
 	}
 	// Wampa_CheckDropVictim sweeps a one-unit slab up the full body,
 	// leaving an extra unit of clearance on both horizontal axes.
-	const idBounds box	  = victim->GetPhysics( )->GetBounds( );
-	const idVec3   origin = victim->GetPhysics( )->GetOrigin( );
+	const idPhysics *body	= victim->GetPhysics( );
+	const idBounds	 box	= body->GetBounds( );
+	const idBounds	 world	= body->GetAbsBounds( );
+	const idVec3	 origin = body->GetOrigin( );
+	const idVec3	 start( origin.x, origin.y, world[ 0 ].z );
+	const idVec3	 end( origin.x, origin.y, world[ 1 ].z - 1 );
 	const idBounds slab( idVec3( box[ 0 ].x - 1, box[ 0 ].y - 1, 0 ), idVec3( box[ 1 ].x + 1, box[ 1 ].y + 1, 1 ) );
 	trace_t		   trace;
-	gameLocal.TraceBounds( victim, trace, origin + idVec3( 0, 0, box[ 0 ].z ), origin + idVec3( 0, 0, box[ 1 ].z - 1 ),
-						   slab, victim->GetPhysics( )->GetClipMask( ), victim );
-	return jkx::MonsterReleaseClearJK3( trace.fraction, trace.fraction == 0 );
+	// Both CheckDropVictim paths reject a solid start even if the sweep
+	// exits the obstacle. Q4 reports that overlap on a position test.
+	const bool solid = gameLocal.TraceBounds( victim, trace, start, start, slab, body->GetClipMask( ), victim );
+	gameLocal.TraceBounds( victim, trace, start, end, slab, body->GetClipMask( ), victim );
+	return jkx::MonsterReleaseClearJK3( trace.fraction, solid );
 }
 
 void jkxNPC::ReleaseVictimJK3( bool dropping ) {
@@ -297,6 +303,13 @@ void jkxNPC::ReleaseVictimJK3( bool dropping ) {
 		view.roll		   = 0;
 		released.SetViewAngles( view );
 	}
+	// Wampa_DropVictim starts the release pose and applies the extra
+	// half-second before branching on the captive's health.
+	if ( wampa && jkx::WampaReleasePoseJK3( gameLocal.isMultiplayer, dropping, victim->health ) ) {
+		jkx::MonsterPoseJK3( *victim, "BOTH_RELEASED" );
+		const int end = victim->spawnArgs.GetInt( "monsterPoseEnd", va( "%d", gameLocal.time ) );
+		victim->spawnArgs.SetInt( "monsterReleaseEnd", end + 500 );
+	}
 	if ( victim->health <= 0 ) {
 		if ( rancor ) {
 			const jkx::monsterDrop_t result = jkx::RancorDropJK3( gameLocal.isMultiplayer, player, mouth, true );
@@ -315,14 +328,9 @@ void jkxNPC::ReleaseVictimJK3( bool dropping ) {
 	if ( victim->IsHidden( ) ) {
 		victim->Show( );
 	}
-	if ( wampa ) {
-		jkx::MonsterPoseJK3( *victim, "BOTH_RELEASED" );
-		victim->spawnArgs.SetInt( "monsterReleaseEnd",
-								  victim->spawnArgs.GetInt( "monsterPoseEnd", va( "%d", gameLocal.time ) ) + 500 );
-		if ( victim->IsType( idPlayer::Type ) ) {
-			static_cast<idPlayer *>( victim )->SetViewAngles(
-				idAngles( 30, idMath::AngleNormalize180( move.current_yaw + 180 ), 0 ) );
-		}
+	if ( wampa && player ) {
+		static_cast<idPlayer *>( victim )->SetViewAngles(
+			idAngles( 30, idMath::AngleNormalize180( move.current_yaw + 180 ), 0 ) );
 	}
 }
 

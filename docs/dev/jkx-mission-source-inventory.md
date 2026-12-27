@@ -4170,3 +4170,7 @@ The SP CTaskManager GET and Q3_Interface frame setters resolve a number on the a
 Raven Q3_SetCinematicSkipScript clears both NONE and NULL in both titles. FormatCinematicSkip now agrees with dependency discovery, including the unused NONE edge. TestCampaignSkipReplacement covers clearing. Keep the Academy live FLUSH outcome open pending the receiver, stopped voice and continuing caller trace.
 
 The installed SP literals use MORELIGHT and INVISIBLE in both games, VAMPIRE in Outcast and NO_PVS_CULL and RENDER_CULL_RADIUS in Academy. Event_SetActor and the entity fallback preserve the independent bits and broadcast range. Q4 shaders opt into the fill parameter. The runtime fixture checks set and clear separately. Portal appearance and material coverage still require live checks.
+
+### XL330 Classic menus and combat
+
+Academy MP debits the infantry burst before NPC_CheckAttackScript. A callback replacing the equipped weapon cancels stale execution. Validate orders and follower fire with and without a replacement.

@@ -13,8 +13,9 @@ void jkxNPC::OrderFireJK3MP( idActor &target, const idVec3 &muzzle, const idVec3
 		return;
 	}
 	const bool alternate = jkx::InfantryAlternateJK3MP( weapon, spawnArgs.GetBool( "alt_fire" ), distance );
+	jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate );
 	CheckAttackScript( );
-	if ( GetEnemy( ) == &target && health > 0 && target.health > 0 ) {
+	if ( GetEnemy( ) == &target && health > 0 && target.health > 0 && weapon == jkxWeaponFire::Equipped( *this ) ) {
 		ShootInfantryJK3MP( weapon, alternate, false, jk2::ActorHeadSpot( *this ), muzzle, aim );
 	}
 }
@@ -159,9 +160,10 @@ void jkxNPC::RunAndShootJK3MP( ) {
 							   spawnArgs.GetInt( "shotTime" ) ) ) {
 		return;
 	}
+	const bool alternate = spawnArgs.GetBool( "alt_fire" );
+	jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate );
 	CheckAttackScript( );
-	if ( GetEnemy( ) == target && health > 0 && target->health > 0 ) {
-		ShootInfantryJK3MP( weapon, spawnArgs.GetBool( "alt_fire" ), false, eyes, muzzle,
-							muzzle + aim.ToForward( ) * range );
+	if ( GetEnemy( ) == target && health > 0 && target->health > 0 && weapon == jkxWeaponFire::Equipped( *this ) ) {
+		ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, muzzle + aim.ToForward( ) * range );
 	}
 }

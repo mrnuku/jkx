@@ -178,10 +178,36 @@ def check_arena_frames():
     values = {binding["id"]: binding["value"] for binding in page["bindings"]}
     stack = [page["root"]]
     props = {}
+    controls = {}
     while stack:
         node = stack.pop()
         props[node["id"]] = node.get("properties", {})
+        if "control" in node:
+            controls[node["id"]] = node["control"]
+        if node["id"] == "quick-bots" and node["modal"] != {"initialFocus": "quick-bot1", "back": "quickBotsHide"}:
+            raise ValueError("Academy Quick Bots must dismiss on Escape")
         stack.extend(node.get("children", []))
+    if page["detail"] != {"state": "quickBots.detail", "none": -1}:
+        raise ValueError("Quick Bots must follow the active pointer or keyboard subject")
+    for index, target in enumerate(("quick-select", "quick-bot1", "quick-done")):
+        if (controls[target]["detail"] != index or
+                values[f"quick-hint{index}.text"] != {"state": f"create.draft.quickHint{index}"}):
+            raise ValueError(f"Missing Academy description for {target}")
+    for slot in range(1, 17):
+        target = f"quick-bot{slot}"
+        if (controls[target]["event"] != f"draft{slot}Next" or controls[target]["detail"] != 1 or
+                page["events"]["onRightClick::" + target] != [{"op": "call", "event": f"draft{slot}Prev"}] or
+                values[target + ".enabled"] != {"state": f"create.draft{slot}.enabled"} or
+                values[target + "-name.text"] != {"state": f"create.draft{slot}"}):
+            raise ValueError(f"Academy Quick Bots slot {slot} does not share the live server roster")
+        for key, expected, scale in (("left", 20 if slot <= 8 else 220, 440), ("top", 55+(slot-1)%8*20, 380),
+                                     ("width", 196, 440), ("height", 20, 380)):
+            if abs(props[target][key]["value"] - 100*expected/scale) > .002:
+                raise ValueError(f"Incorrect Academy Quick Bots {target} {key}")
+    for edge in ("left", "right", "top", "bottom"):
+        outside = controls["quick-outside-" + edge]
+        if outside["focusable"] or outside["event"] != "quickBotsHide":
+            raise ValueError("Quick Bots must dismiss on clicks outside its frame without taking focus")
     for dimension, expected in (("width", [210, 190]), ("height", [158, 141])):
         if values["arena-preview." + dimension]["args"][1]["args"][1:] != expected:
             raise ValueError(f"Incorrect retail preview {dimension}")
@@ -656,6 +682,8 @@ def check_controls(game):
                         or not (0 <= left < left + width <= 640 and 0 <= top < top + height <= 480)):
                     raise ValueError(f"Check {title}{mode} movement row {i}")
         keys = set(re.findall(r"#str_[0-9]+", source))
+        front = 91210900 if title == "jk3" else 90070900
+        keys.update(f"#str_{front+i}" for i in range(13 if title == "jk3" else 8))
         for language in ("english", "french", "german", "spanish"):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
@@ -842,7 +870,7 @@ def check_text(batch, title):
     sounds = (batch / f"sound/{title}_arena.sndshd").read_text(encoding="utf8")
     controls = ["button1", "menuroam"]
     if title == "jk3":
-        controls.extend(("esc", "choose_head", "choose_torso", "choose_color"))
+        controls.extend(("esc", "choose_head", "choose_torso", "choose_color", "transition"))
     for cue in controls:
         name = f"sound/{title}/interface/{cue}"
         if f"{name}\n{{\nglobal\n{name}.wav\n}}" not in sounds or (batch / f"{name}.wav").stat().st_size <= 44:

@@ -4809,7 +4809,58 @@ static void R_WriteLevelShotPose( const idStr &baseName, const renderView_t &vie
 	fileSystem->CloseFile( poseFile );
 }
 
+static bool R_CampaignLevelShot( ) {
+	return session && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) && !session->IsMultiplayer( ) &&
+		   *session->GetCurrentMapName( );
+}
+
+static void R_WriteCampaignLevelShot( ) {
+	const int width	 = glConfig.vidWidth;
+	const int height = glConfig.vidHeight;
+	idStr	  map;
+	idStr( session->GetCurrentMapName( ) ).ExtractFileBase( map );
+	if ( map.IsEmpty( ) || !tr.primaryView || !tr.primaryWorld || width <= 0 || height <= 0 ||
+		 width > idMath::INT_MAX / 3 / height ) {
+		common->Warning( "levelshot: no valid campaign view" );
+		return;
+	}
+
+	// CG_ClientLevelShot_f hides the 2D layer. Submit only the current
+	// world view, preserving the player's weapon and the window aspect.
+	renderView_t	  view = tr.primaryView->renderView;
+	idTempArray<byte> rgb( width * height * 3 );
+	if ( !R_ReadTiledPixels( width, height, rgb.Ptr( ), &view ) ) {
+		common->Warning( "levelshot: failed to capture campaign view" );
+		return;
+	}
+
+	constexpr int	  size	= jkx::CAMPAIGN_SHOT_SIZE;
+	constexpr int	  bytes = 18 + size * size * 3;
+	idTempArray<byte> tga( bytes );
+	memset( tga.Ptr( ), 0, 18 );
+	tga[ 2 ]  = 2;
+	tga[ 12 ] = tga[ 14 ] = size & 255;
+	tga[ 13 ] = tga[ 15 ] = size >> 8;
+	tga[ 16 ]			  = 24;
+	for ( int y = 0; y < size; ++y ) {
+		for ( int x = 0; x < size; ++x ) {
+			jkx::CampaignShotPixel( rgb.Ptr( ), width, height, x, y, tga.Ptr( ) + 18 + ( y * size + x ) * 3 );
+		}
+	}
+	const idStr path = va( "levelshots/%s.tga", map.c_str( ) );
+	if ( fileSystem->WriteFile( path, tga.Ptr( ), bytes ) != bytes ) {
+		common->Warning( "levelshot: failed to write %s", path.c_str( ) );
+		return;
+	}
+	common->Printf( "Wrote %s\n", path.c_str( ) );
+}
+
 void R_LevelShot_f( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 1 && R_CampaignLevelShot( ) ) {
+		console->Close( );
+		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "jkxClientLevelShot\n" );
+		return;
+	}
 	idStr baseName;
 	int size = 512;
 	idVec3 cameraOrigin;
@@ -5099,6 +5150,10 @@ else TGA).
 #define	MAX_BLENDS	256	// to keep the accumulation in shorts
 void R_ScreenShot_f( const idCmdArgs &args ) {
 	const bool menuCapture = !idStr::Icmp( args.Argv( 0 ), "screenshot_ui" );
+	if ( !menuCapture && args.Argc( ) == 2 && !idStr::Icmp( args.Argv( 1 ), "levelshot" ) && R_CampaignLevelShot( ) ) {
+		R_WriteCampaignLevelShot( );
+		return;
+	}
 	if ( menuCapture && ( args.Argc( ) != 1 || !cvarSystem->GetCVarBool( "developer" ) ) ) {
 		return;
 	}

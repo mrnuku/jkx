@@ -344,6 +344,8 @@ static bool Session_GetMapDeclDict(const char* map, const char*, idDict& out) {
 static bool Session_FileExistsInSearchPaths(const char* path) { return fileSystemObject.files.count(path) != 0; }
 struct LanguageDict {
     const char* GetString(const char* key) const {
+        if (!std::strcmp(key, "#str_91210909")) return "Bots";
+        if (!std::strcmp(key, "#str_91210910")) return "Select Bots";
         return !std::strcmp(key, "#str_230046") ? "in mission" : !std::strcmp(key, "#str_230048") ? "saved %d min ago" :
                !std::strcmp(key, "#str_230049") ? "saved %d h ago" : !std::strcmp(key, "#str_230050") ? "saved just now" :
                !std::strcmp(key, "#str_231524") ? "%s total" : !std::strcmp(key, "#str_231525") ? "%s played" :
@@ -524,10 +526,13 @@ static bool SessionSilent(const std::vector<std::string>& played) {
 static bool UI_RetainedImageSource(const char* source) { return source && !std::strstr(source, ".."); }
 static std::vector<std::string> precached, reloaded;
 struct idDeclEntityDef { idDict dict; };
-enum { DECL_ENTITYDEF = 1 };
+enum { DECL_ENTITYDEF = 1, DECL_MATERIAL };
 struct DeclManager {
     idDeclEntityDef outcast, academy;
-    const idDeclEntityDef* FindType(int, const char* name, bool, bool) {
+    bool quickArt = true;
+    const idDeclEntityDef* FindType(int type, const char* name, bool, bool) {
+        if (type == DECL_MATERIAL && quickArt && (!std::strcmp(name, "jk3/controls/menu_box_ingame") ||
+            !std::strcmp(name, "jk3/controls/menu_buttonback") || !std::strcmp(name, "jk3/controls/menu_blendbox"))) return &academy;
         return !std::strcmp(name, "jk2mp_roster") ? &outcast : !std::strcmp(name, "jk3mp_roster") ? &academy : nullptr;
     }
     bool insideLoad = false; std::vector<std::string> materials;
@@ -2110,6 +2115,7 @@ int main() {
             declManagerObject.academy.dict.Set("count", "2"); declManagerObject.academy.dict.Set("bot1", "Rosh");
             create->state["create.slot"] = "1"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["ui_blueteam1"] == "2" && create->state["create.draft1"] == "Jan" && create->state["create.draft1.number"] == "1.");
+            CHECK(create->state["create.draft.quick"] == "0");
             vars["bot_skill"] = "6";
             create->state["create.slot"] = "-1"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["bot_skill"] == "6" && create->state["create.draft.level"] == "#str_981212  #str_90000565");
@@ -2119,6 +2125,12 @@ int main() {
             fileSystemObject.maps.back().Set("title", "jk3");
             create->state["create.slot"] = "-17"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["bot_skill"] == "5" && create->state["create.draft.level"] == "#str_981212  #str_91205142");
+            CHECK(create->state["create.draft.quick"] == "1" && create->state["create.draft.quickTitle"] == "Bots" &&
+                  create->state["create.draft.quickOpen"] == "Select Bots");
+            declManagerObject.quickArt = false;
+            s.PublishRetainedCreateServer(create);
+            CHECK(create->state["create.draft.quick"] == "0");
+            declManagerObject.quickArt = true;
             create->state["create.slot"] = "-2"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["ui_redteam1"] == "3" && create->state["create.draft2"] == "Rosh" && create->state["create.draft2.number"] == "2.");
             create->state["create.slot"] = "3"; s.HandleRetainedSessionRequest(create, "createDraft");
@@ -2126,6 +2138,7 @@ int main() {
             fileSystemObject.maps.back().Set("Siege", "1");
             create->state["create.slot"] = "17"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["bot_skill"] == "5" && create->state["create.draft.skill"] == "0");
+            CHECK(create->state["create.draft.quick"] == "0");
             create->state["create.slot"] = "2"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["ui_redteam1"] == "3" && create->state["create.draft2.enabled"] == "0");
             fileSystemObject.maps.pop_back();

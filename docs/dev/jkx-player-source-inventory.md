@@ -2558,3 +2558,7 @@ JK2SP and JK3MP NAVNEW_PushBlocker compare a vector with zero. A cleared value s
 ### XL320 Classic motion and shared decisions
 
 Fighter drag uses the vehicle clock and retains water friction. Confirm late hyperspace transfer reconciliation without changing rider prediction. Both campaign character settings remain title scoped.
+
+### XL330 Classic menus and combat
+
+Academy captive release tests absolute victim bounds and rejects an initially overlapping hull. Verify hanging idle, attack and death poses on release.

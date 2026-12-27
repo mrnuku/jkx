@@ -5,6 +5,29 @@
 namespace jkx {
 void UpdateScreenshot( );
 
+constexpr int CAMPAIGN_SHOT_SIZE = 256;
+
+// R_LevelShot samples a 4 by 3 grid per output pixel. Native readback
+// already supplies bottom-up RGB rows, matching TGA's default origin.
+constexpr void CampaignShotPixel( const unsigned char *rgb, int width, int height, int x, int y, unsigned char *bgr ) {
+	const float xScale	 = width / ( 4.0f * CAMPAIGN_SHOT_SIZE );
+	const float yScale	 = height / ( 3.0f * CAMPAIGN_SHOT_SIZE );
+	int			sum[ 3 ] = { };
+	for ( int yy = 0; yy < 3; ++yy ) {
+		const int row = static_cast<int>( ( y * 3 + yy ) * yScale );
+		for ( int xx = 0; xx < 4; ++xx ) {
+			const int			 column = static_cast<int>( ( x * 4 + xx ) * xScale );
+			const unsigned char *src	= rgb + 3 * ( row * width + column );
+			for ( int i = 0; i < 3; ++i ) {
+				sum[ i ] += src[ 2 - i ];
+			}
+		}
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		bgr[ i ] = static_cast<unsigned char>( sum[ i ] / 12 );
+	}
+}
+
 struct uiScreenshot_t {
 	const char *extension;
 	bool		normalize;

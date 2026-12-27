@@ -27,20 +27,21 @@ def new_game(doc):
     _logo_state(doc)
     doc.state["jk.preview"] = {"type": "boolean", "initial": False}
     doc.events["jkPreviewDone"] = [{"op": "setState", "values": {"jk.preview": False}}]
-    doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.route": "rank"}},
+    doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.route": "rank", "jk.rank": 1}},
                                 {"op": "if", "condition": _and(_s("jk.home"), _s("jk.academy")),
                                  "then": [{"op": "setState", "values": {"jk.preview": True, "jk.rank": 1, "jk.route": "firstRank"}},
                                           {"op": "playTimeline", "timeline": "jkFirstGame"},
                                           {"op": "playTimeline", "timeline": "jkCloseVideo"}], "else": []},
                                 {"op": "setState", "values": {"jk.home": False, "jk.leaving": False}},
                                 {"op": "action", "action": "campaignMenu"}]
-    doc.events["jk-home"] = [{"op": "setState", "values": {"jk.home": True}}]
+    doc.events["jk-home"] = [{"op": "setState", "values": {"jk.home": True, "jk.route": "home"}},
+                             {"op": "action", "action": "campaignMenu"}]
     doc.state["jk.rank"] = {"type": "number", "initial": 1}
     doc.state["jk.stage"] = {"type": "number", "initial": 0}
     doc.session("campaignNew", "campaignNew")
     doc.session("campaignMenu", "campaignMenu")
     doc.state["jk.route"] = {"type": "string", "initial": ""}
-    doc.events["jkRankShow"] = [{"op": "setState", "values": {"jk.home": False, "jk.leaving": False, "jk.stage": 0}}]
+    doc.events["jkRankShow"] = [{"op": "setState", "values": {"jk.rank": 1, "jk.home": False, "jk.leaving": False, "jk.stage": 0}}]
     doc.events["jkQuitShow"] = [{"op": "setState", "values": {"jk.leaving": True, "jk.stage": 0}}]
     doc.events["jkQuitHide"] = [{"op": "setState", "values": {"jk.leaving": False, "jk.home": True}}]
     for route in ("loadGame", "settings", "controls", "exit", "back", "cancel", "stay", "confirmExit"):
@@ -65,6 +66,27 @@ def new_game(doc):
         doc.bind(node + ".image", node, "image", _sel(visible, path, ""))
         return art
 
+    def descriptions(title, page):
+        # The retained page already publishes the pointer or keyboard subject.
+        # Reserve 0 and 1 for the underlying Campaign and Arena summaries.
+        ja = title == "jk3"
+        front = 91210900 if ja else 90070900
+        pause = 91209400 if ja else 90069400
+        descriptions = [front + 1, pause + 3, pause + 5, pause + 7, pause + 9]
+        if page == "new":
+            descriptions.extend(range(front + 2, front + 7))
+            if ja:
+                descriptions.append(front + 8)
+        nodes = []
+        for subject, key in enumerate(descriptions, 2):
+            name = f"{title}-{page}-description{subject}"
+            style = typeface("profont", 18 if ja else 15, 25, [1, .682, 0, .8] if ja else [.235, .882, .847, 1])
+            props = {**rect(10 if ja else 125, 416 if ja else 415, 620 if ja else 500, 22), **style,
+                     "opacity": number(0), "pointer-events": keyword("none"), "text-align": keyword("center")}
+            nodes.append(label(name, "#str_" + str(key), props))
+            doc.bind(name + ".opacity", name, "opacity", _sel(_eq(_s("summary.section"), subject), 1, 0))
+        return nodes
+
     def navigation(title, page, show):
         # The first-run Academy page moves the standard row to the side strips.
         ja = title == "jk3"
@@ -79,7 +101,10 @@ def new_game(doc):
         elif page == "quit":
             positions = [(7, 126), (170, 126), (340, 126), (502, 126)] if ja else [(x, 115) for x in (115, 245, 375, 505)]
             routes = ["newGame", "loadGame", "controls", "settings"]
-        if page == "main":
+        if ja and page == "new":
+            routes.append("exit")
+            positions.append((255, 444))
+        if page == "main" or (not ja and page == "new"):
             routes.insert(0, "newGame")
             positions.insert(0, (36, 212) if ja else (115, 115))
         nodes = []
@@ -88,14 +113,14 @@ def new_game(doc):
             name = f"{title}-{page}-{route}"
             key = "#str_" + str((91209402 if ja else 90069402) + i * 2)
             if i == -1:
-                key = "#str_200000"
+                key = "#str_91210900" if ja else "#str_90070900"
             # main.menu moves one highlight around the side strips. Its
             # authored glow extends past the hit rectangle on both sides.
             area = rect(-20 if x == 36 else -40, -4 if i == 3 else -2, 210, 32) if ja and page == "main" else FULL
             glyph = image(name + "-glow", "q4-decl/" + title + "/controls/menu_buttonback",
                           {**area, "opacity": number(0)}, show)
             ink = [1, .682, 0, 1] if ja else [.64, .65, 1, 1]
-            active = ja and i == -1 and page not in ("main", "quit")
+            active = i == -1 and page not in ("main", "quit")
             if active:
                 ink = [1, 1, 1, 1]
             caption = label(name + "-title", key, {**FULL, **typeface("profont", 20, 36, ink),
@@ -116,7 +141,10 @@ def new_game(doc):
                 nodes.append(group(name, rect(x, y, 130, 24), layers))
                 continue
             nodes.append(group(name, rect(x, y, 130, 24), layers, control={
-                "role": "button", "label": key, "event": "jk-" + route, "states": doc.states(name, states)}))
+                "role": "button", "label": key, "event": "jk-" + route, "detail": i + 3,
+                "states": doc.states(name, states)}))
+        if page in ("main", "new"):
+            nodes.extend(descriptions(title, page))
         return nodes
 
     panels = []
@@ -147,7 +175,7 @@ def new_game(doc):
         # JKX's title switch is outside the original control rectangles.
         other = title + "-main-switch"
         switch = "#str_989944" if ja else "#str_989945"
-        front.append(group(other, {**rect(224, 408, 192, 24), "display": keyword("none"), "opacity": number(.85)},
+        front.append(group(other, {**rect(224, 390, 192, 24), "display": keyword("none"), "opacity": number(.85)},
                            [label(other + "-text", switch, {**FULL, **typeface("profont", 20, 36, ink),
                                                          "text-align": keyword("center"), "pointer-events": keyword("none")})],
                            control={"role": "button", "label": switch, "event": "jkOutcast" if ja else "jkAcademy",
@@ -182,28 +210,39 @@ def new_game(doc):
             _first_game(doc)
         if not ja:
             nodes.insert(2, _emblem(doc, "jk2-rank-emblem", show, rect(-122, 49, 398, 398)))
-        nodes.append(label(title + "-heading", "#str_989942" if ja else "#str_200000",
+        nodes.append(label(title + "-heading", "#str_91210907" if ja else "#str_90070907",
                            {**rect(*layers[-1][1:]), **typeface("profont", 18, 24, [.549, .854, 1, 1] if ja else [1, 1, 1, 1]),
                             "text-align": keyword("center")}))
 
         def button(name, key, box, event, rank=None, visible=show):
             ident = title + "-" + name
-            bg = image(ident + "-bg", prefix + "menu_buttonback", {**FULL, "opacity": number(.55)}, visible)
+            bg = image(ident + "-bg", prefix + "menu_buttonback", {**FULL, "opacity": number(0)}, visible)
             text = label(ident + "-text", key, {**FULL, **typeface("profont", 20, box[3] * 1.5, ink),
                                                "text-align": keyword("center"), "pointer-events": keyword("none")})
             children = [bg, text]
             if rank is not None:
-                marker = image(ident + "-selected", prefix + "menu_buttonback2", FULL,
-                               _and(show, _eq(_s("jk.rank"), rank)))
-                children.insert(1, marker)
+                # diff1_frame through diff4_frame belong to the selected skill.
+                # Focus changes text colour without changing the saved selection.
+                selected = _eq(_s("jk.rank"), rank)
+                doc.bind(ident + ".chosen", bg["id"], "opacity", _sel(selected, 1, 0))
+                white = label(ident + "-chosen", key, {**text["properties"], "color": colour([1, 1, 1, 1]),
+                                                       "opacity": number(0)})
+                text["properties"]["opacity"] = number(1)
+                doc.bind(ident + ".plain", text["id"], "opacity", _sel(selected, 0, 1))
+                doc.bind(ident + ".white", white["id"], "opacity", _sel(selected, 1, 0))
+                children.append(white)
                 doc.events[event] = [{"op": "setState", "values": {"jk.rank": rank, "jk.route": "rank"}},
                                      {"op": "action", "action": "campaignMenu"}]
             states = doc.states(ident, {
-                state: [(bg["id"], "opacity", number(1 if hot else .55)),
-                        (text["id"], "color", colour([1, 1, 1, 1] if hot else ink))]
+                state: ([(bg["id"], "opacity", number(1 if hot else 0))] if rank is None else [])
+                       + [(text["id"], "color", colour([1, 1, 1, 1] if hot else ink))]
                 for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
             })
             command = {"event": event} if event else {"action": "campaignNew"}
+            if rank is not None:
+                command["detail"] = 7 + rank
+            elif name in ("start", "back") and (ja or name == "start"):
+                command["detail"] = 11 if name == "start" else 12
             return group(ident, rect(*box), children,
                          control={"role": "button", "label": key, "states": states, **command})
 
@@ -245,7 +284,7 @@ def new_game(doc):
             nodes.append(button("rank" + str(rank), f"#str_{989938 + rank}", box, title + "Rank" + str(rank), rank))
         nodes.extend(navigation(title, "new", show))
         nodes.append(button("back", "#str_230045", (59 if ja else 255, 444, 130, 24), "jk-home"))
-        other = button("switch", "#str_989944" if ja else "#str_989945", (224, 408, 192, 24),
+        other = button("switch", "#str_989944" if ja else "#str_989945", (224, 390, 192, 24),
                        "jkOutcast" if ja else "jkAcademy")
         other["properties"]["display"] = keyword("none")
         doc.bind(title + ".switch", other["id"], "display", _sel(_s("jk.both"), "block", "none"))
@@ -514,7 +553,7 @@ def load_browser(doc, rows, chosen, root):
 
         x = (7, 170, 340, 502) if academy else (115, 245, 375, 505)
         y = 126 if academy else 115
-        button("newGame", "#str_200000", x[0], y)
+        button("newGame", "#str_91210900" if academy else "#str_90070900", x[0], y)
         nodes.append(art("current", "menu_buttonback", rect(x[1], y, 130, 24)))
         nodes.append(caption(prefix + "load", "#str_91209402" if academy else "#str_90069402",
                              rect(x[1], y + 4, 130, 16), [1, 1, 1, 1]))

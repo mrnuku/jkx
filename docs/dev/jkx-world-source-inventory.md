@@ -5295,3 +5295,7 @@ The Academy-only archive check found no cairn/welder.glm, imp_mine/spotlight.md3
 ### XL320 Classic motion and shared decisions
 
 Event_Link, Event_Activate and Event_Fire retain the existing four-way runner dispatch. Fixed Raven burst ranges skip RNG draws at the BSE consumer. Check delayed debris and impact graphs separately. ArenaAnnouncements adds the Academy transition cue without changing rotating entity selection. Cinematic spawner retries preserve the chosen variant without bypassing hull checks.
+
+### XL330 Classic menus and combat
+
+Map effect runners recognize the authored droidexplosion1 graphs. The converter retains sprite shader time, radial tails, light, sound and shake. Both games passed the native test-droid-explosion fixture with their own retail archives. The fixture checks FX, material and sound outputs in a disposable scene overlay. Verify delayed instances separately.

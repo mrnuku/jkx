@@ -16,7 +16,7 @@ entityDef interrogator {
 	"fly_offset" "0"
 	"turn_rate" "120"
 	"fov" "120"
-	"fx_interrogator_death" "effects/weapons/grenadelauncher/detonate.fx"
+	"fx_interrogator_death" "effects/jk2/droidexplosion1"
 }
 
 entityDef damage_interrogator_inject {

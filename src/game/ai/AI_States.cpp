@@ -1757,6 +1757,10 @@ static bool MovingLegs( const idAI &actor ) {
 	if ( gameLocal.isMultiplayer && actor.IsType( jkxNPC::Type ) ) {
 		return static_cast<const jkxNPC &>( actor ).MovingLegsJK3MP( );
 	}
+	if ( !gameLocal.isMultiplayer && actor.IsType( jkxNPC::Type ) && actor.GetGameTitle( ) == jkx::GAME_JK3 &&
+		 actor.spawnArgs.GetBool( "gaitStalled" ) ) {
+		return false;
+	}
 	return actor.move.fl.moving;
 }
 

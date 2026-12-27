@@ -19,7 +19,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		ION_EXPLOSION,
 		SHOT_SPRAY,
 		CAMPAIGN_EFFECT,
-		PROBE_HEAD
+		PROBE_HEAD,
+		DROID_EXPLOSION
 	};
 
 	struct entry_t {
@@ -78,7 +79,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "sparks/bluesparks_w_sound", SPARK, false, true },
 												{ "env/impact_dust", PARTICLES, true, true },
 												{ "large_fast_steam2", PARTICLES, true, false },
-												{ "volumetric/byss_air", PARTICLES, false, true } };
+												{ "volumetric/byss_air", PARTICLES, false, true },
+												{ "droidexplosion1", DROID_EXPLOSION, true, false },
+												{ "explosions/droidexplosion1", DROID_EXPLOSION, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -156,6 +159,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 				case DOME:
 				case SHIELD:
 					ok		= ExportRunnerSky( assets, root, entry.graph == DOME, work, output, owned );
+					break;
+				case DROID_EXPLOSION:
+					ok = ExportDroidExplosion( assets, root, entry.path, multiplayer, work, output, owned );
 					break;
 				case SPARK:
 				case EXPLOSION:

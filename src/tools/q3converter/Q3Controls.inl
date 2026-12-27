@@ -26,6 +26,7 @@ enum controlsBank_t {
 	CONTROL_RULES_MOVES,
 	CONTROL_DRIVER,
 	CONTROL_VIDWARN,
+	CONTROL_FRONT,
 	CONTROL_BANKS
 };
 
@@ -1166,6 +1167,26 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		 16 ) {
 		common->Warning( "jkxQ3Convert: unexpected %s quit menu label order", title.c_str( ) );
 		return false;
+	}
+	// Front-end item descriptions are not the pause menu's Save/Resume prompts.
+	// Keep their fixed order independent of in-game binding and driver tabs.
+	const char *front[] = { academy ? "MENUS_NEW" : "MENUS1_NEW",
+							academy ? "MENUS_START_A_NEW_GAME" : "MENUS1_START_A_NEW_GAME",
+							academy ? "MENUS_EASY_GAME_SETTINGS" : "MENUS1_EASY_GAME_SETTINGS",
+							academy ? "MENUS_NORMAL_GAME_SETTINGS" : "MENUS1_NORMAL_GAME_SETTINGS",
+							academy ? "MENUS_DIFFICULT_GAME_SETTINGS" : "MENUS1_DIFFICULT_GAME_SETTINGS",
+							academy ? "MENUS_EXTREMELY_DIFFICULT_GAME" : "MENUS1_EXTREMELY_DIFFICULT_GAME",
+							academy ? "MENUS_NEXT_DESC" : "MENUS1_START_JEDI_KNIGHT_II",
+							academy ? "MENUS_SELECT_SKILL" : "MENUS2_NEW_GAME" };
+	for ( const char *key : front ) {
+		labels[ CONTROL_FRONT ].Append( key );
+	}
+	if ( academy ) {
+		labels[ CONTROL_FRONT ].Append( "MENUS_BACKTOMAIN" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_BOTS" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_SELECT_BOTS" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_SELECT_BOTS_DESC" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_CLICK_FOR_HUMAN_BOTS" );
 	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];

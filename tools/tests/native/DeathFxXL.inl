@@ -103,3 +103,10 @@ constexpr bool RepeatedBounceXL( ) {
 
 static_assert( RepeatedBounceXL( ) );
 }
+
+static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, 0.5f ).first == 3 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, 0.5f ).weight == 128 );
+static_assert( openq4::bse::SampleRavenSheet( 1, 7, 9, 0.5f ).next == 12 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, 0.95f ).next == -1 );
+static_assert( openq4::bse::SampleRavenSheet( 1, 7, 9, 0.8f ).first == -1 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, -0.01f ).first == -1 );

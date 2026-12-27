@@ -31,6 +31,8 @@ static bool RotorMaterial( flybyMedia_t &media, idDict &materials, const idStr &
 											   { "gfx/chunks/grate2", "gfx/chunks/grate_bit2.tga" },
 											   { "gfx/misc/steam", "gfx/misc/steam.jpg" },
 											   { "gfx/misc/spark", "gfx/misc/spark.jpg" },
+											   { "gfx/misc/spark3", "gfx/misc/spark3.jpg" },
+											   { "gfx/misc/exp01_2", "gfx/misc/exp01_2.jpg" },
 											   { "gfx/misc/dotfill_a", "gfx/misc/dotfill_a.tga" },
 											   { "gfx/effects/alpha_smoke", "gfx/effects/alpha_smoke.tga" } };
 	idStr					 leaf		   = shader;

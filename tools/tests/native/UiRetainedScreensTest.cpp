@@ -6052,14 +6052,34 @@ static void CheckCreateServerPage(ScreenHost& host, const char* path) {
 	runtime.Frame(viewport, .2);
 	Check(Near(bounds("arena-1").x, bounds("arena-16").x) && bounds("arena-9").y > bounds("arena-8").y,
 		  "the arena draft interleaves blue and red");
-	Check(text("arena-1-next-name", "text") == "1. Jan" && Near(value("arena-3", "opacity"), .2f, .01f),
-		  "Outcast shows the chosen name and dims closed seats");
-	Check(runtime.SetState({{"create.draft.academy", true}}, error, .25), "switch arena title");
+	Check( text( "arena-1-next-name", "text" ) == "1. Jan" &&
+			   Near( value( "arena-3-next-name", "color" ), .65f * .2f, .01f ),
+		   "Outcast shows the chosen name and dims closed seats" );
+	Check( runtime.SetState( { { "create.draft.academy", true },
+							   { "create.draft.quick", true },
+							   { "create.draft.quickOpen", std::string( "Select Bots" ) },
+							   { "create.draft.quickTitle", std::string( "Bots" ) } },
+							 error, .25 ),
+		   "switch arena title" );
 	runtime.Frame(viewport, .3);
 	Check(bounds("arena-1").x < bounds("arena-9").x && Near(bounds("arena-1").y, bounds("arena-9").y),
 		  "Academy uses two columns of eight");
-	Check(Near(value("arena-3", "opacity"), .5f, .01f), "Academy uses the brighter closed seat");
-	Check(runtime.SetState({{"create.draft", false}}, error, .35), "restore ordinary server settings");
+	Check( Near( value( "arena-3-next-name", "color" ), .65f * .5f, .01f ), "Academy uses the brighter closed seat" );
+	Check( runtime.FocusControl( "quick-select", .301 ) && runtime.RunEvent( "quickBotsShow", .302, effects, error ),
+		   "Select Bots opens the Academy roster" );
+	runtime.Frame( viewport, .31 );
+	Check( runtime.FocusedControl( ) == "quick-bot1" && text( "quick-bot1-name", "text" ) == "1. Jan" &&
+			   runtime.GetControlState( "quick-bot3" ) == ControlState::Disabled,
+		   "Quick Bots shares the active host draft" );
+	Check( Near( bounds( "quick-bot9" ).x - bounds( "quick-bot1" ).x, 300 ) &&
+			   Near( bounds( "quick-bot16" ).y - bounds( "quick-bot9" ).y, 210 ),
+		   "Quick Bots uses the two authored columns" );
+	Check( runtime.RunEvent( "quickBotsHide", .32, effects, error ) && effects.actions.empty( ),
+		   "Done only dismisses" );
+	runtime.Frame( viewport, .33 );
+	Check( runtime.FocusedControl( ) == "quick-select", "Done restores Select Bots focus" );
+	Check( runtime.SetState( { { "create.draft", false }, { "create.draft.quick", false } }, error, .35 ),
+		   "restore ordinary server settings" );
 	Check(runtime.SetState(maps,error,0.4),"publish the page");
 	Check(runtime.RunEvent("onActivate",0.5,effects,error),"the page arrives");
 	runtime.Frame(viewport,0.575);

@@ -105,7 +105,8 @@ static bool MarkPartEffects( assetSet_t &assets, idList<idStr> &owned ) {
 	flybyMedia_t  media	 = { assets, work, output, owned, "jk2/mark_parts", "", "", "" };
 	runnerStage_t stages[ 6 ];
 	int			  count = 0;
-	if ( !ReadRunnerGraph( assets, "effects/blaster/smoke_bolton.efx", stages, count, work ) || count != 1 ||
+	if ( !ExportDroidExplosion( assets, "jk2/droidexplosion1", "droidexplosion1", false, work, output, owned ) ||
+		 !ReadRunnerGraph( assets, "effects/blaster/smoke_bolton.efx", stages, count, work ) || count != 1 ||
 		 stages[ 0 ].refCount != 1 || stages[ 0 ].refs[ 0 ].Icmp( "gfx/misc/black_smoke" ) ||
 		 !media.Image( "_smoke", "gfx/effects/black_smoke.tga", true ) ) {
 		return false;
@@ -222,6 +223,7 @@ static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, i
 	out += "\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n\"offsetModel\" \"0 0 24\"\n"
 		   "\"weapon_attack\" \"bot_laser\"\n\"fx_muzzle\" \"effects/jk2/bryar_flash.fx\"\n";
 	out += "\"fx_smoke\" \"effects/jk2/mark_parts_smoke\"\n\"fx_explode\" \"effects/jk2/mark_parts_explode\"\n";
+	out += "\"fx_death\" \"effects/jk2/droidexplosion1\"\n";
 	NPCProfileFields( profile, out, false );
 	if ( !MarkSurfaces( assets, model, rig, role, out ) ) {
 		return false;

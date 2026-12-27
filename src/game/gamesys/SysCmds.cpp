@@ -2475,6 +2475,17 @@ static bool Cmd_GetLevelshotBaseName( const idCmdArgs &args, idStr &baseName ) {
 	return true;
 }
 
+static void Cmd_ClientLevelShot_f( const idCmdArgs & ) {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	idPlayer				*player	 = gameLocal.GetLocalPlayer( );
+	if ( ( variant != jkx::gameVariant_t::JK2SP && variant != jkx::gameVariant_t::JK3SP ) || !player ||
+		 !gameLocal.CheatsOk( ) || player->health <= 0 ) {
+		return;
+	}
+	// CL_GetServerCommand allows four frames for the console to clear.
+	cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "wait 4; screenshot levelshot\n" );
+}
+
 /*
 =================
 Cmd_GotoLevelshot_f
@@ -7730,6 +7741,8 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "mccLandingBorkedLiftState", Cmd_MccLandingBorkedLiftState_f, CMD_FL_GAME|CMD_FL_CHEAT, "prints MCC Landing broken lift player contact state" );
 	cmdSystem->AddCommand( "process1IntroLiftDeathTest", Cmd_Process1IntroLiftDeathTest_f, CMD_FL_GAME|CMD_FL_CHEAT, "sets up the process1 intro lift death repro" );
 	cmdSystem->AddCommand( "process1IntroLiftState", Cmd_Process1IntroLiftState_f, CMD_FL_GAME|CMD_FL_CHEAT, "prints process1 intro lift player contact state" );
+	cmdSystem->AddCommand( "jkxClientLevelShot", Cmd_ClientLevelShot_f, CMD_FL_GAME | CMD_FL_CHEAT,
+						   "request a campaign menu screenshot" );
 	cmdSystem->AddCommand( "gotolevelshot",			Cmd_GotoLevelshot_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"moves the view to the levelshot position" );
 	cmdSystem->AddCommand( "nav", Cmd_Nav_f, CMD_FL_GAME | CMD_FL_CHEAT, "teleports to a campaign navigation point" );
 	cmdSystem->AddCommand( "teleport",				Cmd_Teleport_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"teleports the player to an entity location", idGameLocal::ArgCompletion_EntityName );

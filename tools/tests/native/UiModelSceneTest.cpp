@@ -282,6 +282,9 @@ static void ClassicRuntime( const char *path ) {
 		const bool frame = runtime.Frame( view, .2 );
 		Check( show && frame && host.movies.size( ) == 1 && std::get<bool>( runtime.GetState( ).at( "jk.home" ) ),
 			   "Academy main menu uses the JA01 preview" );
+		Check( runtime.FocusControl( "jk3-main-settings", .2005 ) && runtime.Frame( view, .2005 ) &&
+				   std::get<double>( runtime.GetState( ).at( "summary.section" ) ) == 5,
+			   "Setup selects the Academy configuration hint" );
 		Check( runtime.RunEvent( "jk-newGame", .201, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "firstRank" &&
 				   !std::get<bool>( runtime.GetState( ).at( "jk.home" ) ) &&
@@ -293,26 +296,31 @@ static void ClassicRuntime( const char *path ) {
 				   std::get<double>( runtime.GetState( ).at( "jk.rank" ) ) == 3 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "rank",
 			   "Master selects rank and requests the authored cue" );
+		Check( runtime.FocusControl( "jk3-rank1", .212 ) && runtime.Frame( view, .212 ) &&
+				   std::get<double>( runtime.GetState( ).at( "summary.section" ) ) == 8 &&
+				   std::get<double>( runtime.GetState( ).at( "jk.rank" ) ) == 3,
+			   "Jedi focus updates help without changing the Master selection" );
 		Check( runtime.RunEvent( "jk-controls", .22, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "controls",
 			   "Classic controls row requests controls" );
-		Check( host.movies.size( ) == host.stopped.size( ) + 1, "Academy rank screen uses the JA01 preview" );
+		Check( host.movies.size( ) == 4 && host.stopped.size( ) == 1 && host.movies[ 2 ] == host.movies.back( ),
+			   "Academy rank screen uses the JA01 preview" );
 		Check( runtime.Frame( view, .36 ) && runtime.Frame( view, .37 ) &&
-				   !std::get<bool>( runtime.GetState( ).at( "jk.preview" ) ) &&
-				   host.stopped.size( ) == host.movies.size( ),
+				   !std::get<bool>( runtime.GetState( ).at( "jk.preview" ) ) && host.stopped.size( ) == 2 &&
+				   host.stopped.back( ) == host.movies.back( ),
 			   "Academy closes the preview after the fifteen ten-millisecond steps" );
 		Check( runtime.RunEvent( "jkOutcast", .38, effects, error ) && runtime.Frame( view, .38 ) &&
-				   host.stopped.size( ) == host.movies.size( ),
+				   host.stopped.size( ) == 2 && host.stopped.back( ) == host.movies.back( ),
 			   "Switching to Outcast releases the movie" );
 		Check( runtime.RunEvent( "jk-loadGame", .39, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "loadGame",
 			   "Outcast load row requests the saved-game page" );
 		Check( runtime.RunEvent( "jkAcademy", .4, effects, error ) && runtime.Frame( view, .4 ) &&
-				   host.movies.size( ) == host.stopped.size( ) &&
+				   host.movies.size( ) == 4 && host.stopped.size( ) == 2 &&
 				   !std::get<bool>( runtime.GetState( ).at( "jk.preview" ) ),
 			   "Returning directly to difficulty skips the first-run movie" );
 		Check( runtime.RunEvent( "jkHide", .5, effects, error ) && runtime.Frame( view, .5 ) &&
-				   host.stopped.size( ) == host.movies.size( ),
+				   host.stopped.size( ) == 2 && host.stopped.back( ) == host.movies.back( ),
 			   "Leaving campaign selection releases the movie" );
 		Check( runtime.SetState( { { "jk.open", true },
 								   { "jk.stage", 1.0 },

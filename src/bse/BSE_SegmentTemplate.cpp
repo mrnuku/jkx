@@ -178,8 +178,13 @@ rvParticleTemplate& rvParticleTemplate::operator=(const rvParticleTemplate& __th
 	mPairedTint			 = __that.mPairedTint;
 	mWorldGravity		 = __that.mWorldGravity;
 	mMaterialChoices	 = __that.mMaterialChoices;
-	for ( int i = 0; i < 3; ++i ) {
+	mSheetFrames		 = __that.mSheetFrames;
+	mSheetRates[ 0 ]	 = __that.mSheetRates[ 0 ];
+	mSheetRates[ 1 ]	 = __that.mSheetRates[ 1 ];
+	for ( int i = 0; i < 15; ++i ) {
 		mAlternates[ i ] = __that.mAlternates[ i ];
+	}
+	for ( int i = 0; i < 3; ++i ) {
 		mAlternateModels[ i ] = __that.mAlternateModels[ i ];
 	}
 	mModel = __that.mModel;
@@ -492,9 +497,9 @@ void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, 
 	if ( mFlags & STFLAG_RAVEN_CYLINDER ) {
 		// FxScheduler rotates the side vector about forward, then uses
 		// the entire offset (including height) to direct the next particle.
-		const float radius = mRavenSphere.x + rvRandom::flrand( ) * ( mRavenSphere.y - mRavenSphere.x );
+		const float radius = openq4::bse::RavenRange( mRavenSphere.x, mRavenSphere.y, rvRandom::flrand );
 		const float sample = rvRandom::flrand( -1, 1 );
-		const float height = mRavenSphere.z + rvRandom::flrand( ) * ( mRavenSphere.w - mRavenSphere.z );
+		const float height = openq4::bse::RavenRange( mRavenSphere.z, mRavenSphere.w, rvRandom::flrand );
 		float		sine;
 		float		cosine;
 		idMath::SinCos( rvRandom::flrand( 0, idMath::TWO_PI ), sine, cosine );
@@ -522,8 +527,8 @@ void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, 
 	float sx, cx, sy, cy;
 	idMath::SinCos( rvRandom::flrand( 0, idMath::TWO_PI ), sx, cx );
 	idMath::SinCos( rvRandom::flrand( 0, idMath::PI ), sy, cy );
-	const float radius = mRavenSphere.x + rvRandom::flrand( ) * ( mRavenSphere.y - mRavenSphere.x );
-	const float height = mRavenSphere.z + rvRandom::flrand( ) * ( mRavenSphere.w - mRavenSphere.z );
+	const float radius = openq4::bse::RavenRange( mRavenSphere.x, mRavenSphere.y, rvRandom::flrand );
+	const float height = openq4::bse::RavenRange( mRavenSphere.z, mRavenSphere.w, rvRandom::flrand );
 	idVec3		offset( sx * radius * sy, cx * radius * sy, cy * height );
 	position += axis.Transpose( ) * offset;
 	if ( ( mFlags & STFLAG_RAVEN_RADIAL ) && offset.Normalize( ) > 0 ) {

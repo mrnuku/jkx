@@ -175,6 +175,10 @@ public:
 		return time < mStartTime;
 	}
 
+	float ShaderAge( float time ) const {
+		return time - mStartTime;
+	}
+
 	void ScheduleBirth( float due, float fraction, rvParticle *next ) {
 		mStartTime = due;
 		mFraction  = fraction;
@@ -821,6 +825,10 @@ public:
 					return mMaterialChoices;
 				}
 
+				int BirthChoices( ) const {
+					return mSheetFrames ? mMaterialChoices / mSheetFrames : mMaterialChoices;
+				}
+
 				// Raven's emitter may carry just a model, without a child trail.
 				bool IsRavenEmitter( ) const {
 					return mType == PTYPE_MODEL && !mRavenCylinder.x &&
@@ -921,7 +929,9 @@ private:
 			int						mType;									// Type of particle
 
 			const idMaterial		*mMaterial;
-			const idMaterial		*mAlternates[ 3 ] = { };
+			const idMaterial		*mAlternates[ 15 ]	   = { };
+			int						 mSheetFrames		   = 0;
+			int						 mSheetRates[ 2 ]	   = { };
 			const idRenderModel		*mAlternateModels[ 3 ] = { };
 			int						 mMaterialChoices = 1;
 			bool					 mWorldGravity	  = false;

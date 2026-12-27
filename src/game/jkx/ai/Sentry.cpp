@@ -2,6 +2,7 @@
 #include "../../Projectile.h"
 #include "Sentry.h"
 #include "FlyingDroid.inl"
+#include "Motor.inl"
 #include "../weapon/SaberBlade.h"
 #include "../../mp/match/MatchDeadline.h"
 #include "ImperialProbe.h"
@@ -44,8 +45,12 @@ void jkxSentry::Spawn( ) {
 void jkxSentry::SetHover( bool engaged ) {
 	const int hover = engaged ? 2 : 1;
 	if ( spawnArgs.GetInt( "sentry_hover" ) != hover ) {
-		StartSound( engaged ? "snd_hover_combat" : "snd_hover_idle", SND_CHANNEL_BODY, 0, gameLocal.isMultiplayer,
-					NULL );
+		const char *sound = engaged ? "snd_hover_combat" : "snd_hover_idle";
+		if ( gameLocal.isMultiplayer ) {
+			StartSound( sound, SND_CHANNEL_BODY, 0, true, NULL );
+		} else {
+			jkx::UpdateHoverSP( *this, hover, sound );
+		}
 		spawnArgs.SetInt( "sentry_hover", hover );
 	}
 }
@@ -184,6 +189,8 @@ void jkxSentry::AdjustFlySpeed( idVec3 &velocity ) {
 
 void jkxSentry::ThinkNPC( ) {
 	idAI::Think( );
+	const int hover = spawnArgs.GetInt( "sentry_hover" );
+	jkx::UpdateHoverSP( *this, hover, hover == 2 ? "snd_hover_combat" : "snd_hover_idle" );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || aifl.scripted || CinematicOwnsBehavior( ) ||
 		 ForcedMarch( ) || !jkx::DroidFlightOrderSP( spawnArgs ) || IsFrozenSolid( ) ||
 		 gameLocal.time < spawnArgs.GetInt( "sentry_think_at" ) ) {
@@ -297,6 +304,7 @@ void jkxSentry::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &d
 
 void jkxSentry::OnDeath( ) {
 	idAI::OnDeath( );
+	spawnArgs.Delete( "hoverPlaying" );
 	StopSound( SND_CHANNEL_BODY, gameLocal.isMultiplayer );
 	spawnArgs.SetBool( "sentry_shielded", false );
 	if ( !gameLocal.isMultiplayer ) {

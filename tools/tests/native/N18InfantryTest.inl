@@ -48,6 +48,10 @@ static_assert( !jkx::InfantryAlternateJK3MP( jkx::weapon_t::WP_FLECHETTE, true, 
 static_assert( jkx::InfantryAlternateJK3MP( jkx::weapon_t::WP_REPEATER, true, 128 * 128 ) );
 static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_REPEATER, false, 1 ).minimum == 3 );
 static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_REPEATER, false, 1 ).maximum == 10 );
+static_assert( jkx::InfantryBurstLeftJK3MP( { 3, 10, 1000 }, 0, 7 ) == 10 );
+static_assert( jkx::InfantryBurstLeftJK3MP( { 3, 10, 1000 }, 3, 0 ) == 2 );
+static_assert( jkx::InfantryBurstLeftJK3MP( { 3, 10, 1000 }, 1, 0 ) == 0 );
+static_assert( jkx::InfantryBurstLeftJK3MP( { 0, 0, 1000 }, 2, 0 ) == 0 );
 static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_BLASTER, false, 1 ).spacing == 750 );
 static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_BLASTER, true, 0 ).spacing == 1500 );
 static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_FLECHETTE, false, 2 ).spacing == 1000 );

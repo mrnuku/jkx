@@ -6367,3 +6367,9 @@ The Academy arena Boba flame path still lacks sound/effects/combustfire.mp3. A c
 ### XL320 Classic motion and shared decisions
 
 AI_Droid and NPC_AI_Droid call R2D2_PartsMove even for R5 on both campaign patrols and on arena runs. The lens transform remains R2 only. Preserve the three angle draws, accumulated pitch and timer even without the joint. Campaign spin completion consumes the current command. Test backing, patrol and Gonk exclusion independently. Spawner retries keep their selected profile. Check Academy battery use, head loss and audio on regenerated rigs.
+
+### XL330 Classic menus and combat
+
+Academy MP infantry, orders, follower, grenadier and sniper fire charge burst timing on admission, including failed launches. A callback can change the weapon. Academy Wampa and Rancor release use absolute victim bounds and reject initial overlaps. Wampa corpses receive the release pose before the living camera branch. Check interrupted carries separately. Outcast Mark I, Mark II and Interrogator deaths request droidexplosion1. Verify model deaths and component loss separately.
+
+Interrogator spawn and Sentry death share campaign hover state with the visible think path. Academy Hide silences the loop immediately. Outcast retains its audible hidden motor. Academy SP PmoveSingle suppresses a grounded forward stride after more than one second at speed five or below. Steering remains active. Check wall recovery independently of the 64 ms ankle measurement on Kejim.

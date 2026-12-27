@@ -1,6 +1,16 @@
 #pragma once
 
 namespace jkx {
+// Academy PmoveSingle clears the animation command only after a full
+// second without meaningful travel. The actual movement has already run.
+constexpr int GaitStallStartJK3SP( int now, int previous, float resultSpeed ) {
+	return resultSpeed > 5.0f ? -1 : previous < 0 ? now : previous;
+}
+
+constexpr bool GaitStalledJK3SP( int now, int since, bool walking ) {
+	return walking && since >= 0 && now - since > 1000;
+}
+
 constexpr float GaitSpeedOfAnimJK3SP( bool crouched, bool hazard, bool rancor, bool walking, int style ) {
 	if ( crouched ) {
 		return 75.0f;

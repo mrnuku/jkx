@@ -161,19 +161,19 @@ static void BlockedShotJK3MP( jkxNPC &actor, idEntity *hit ) {
 	}
 }
 
-static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternate, int now, int skill ) {
+// NPC_combat's ShootThink consumes the command before NPC_CheckAttackScript
+// or ClientThink. Never retry a whole burst because FireWeapon failed to
+// spawn a projectile, or spend a burst count per pellet.
+static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternate ) {
+	const int				now		= gameLocal.time;
+	const int				skill	= g_npcspskill.GetInteger( );
 	const bool				initial = args.GetBool( "burstAlternate", alternate ? "1" : "0" );
 	const infantryBurstMP_t burst =
 		InfantryBurstJK3MP( weapon, initial, args.FindKey( "burstSkill" ) ? args.GetInt( "burstSkill" ) : skill );
-	int count = args.GetInt( "burstCount" );
-	// ShootThink starts a burst with the first shot already fired. Its
-	// sampled count is the number of additional shots before the pause.
-	if ( burst.maximum ) {
-		count = count ? count - 1
-					  : burst.minimum + jk2::RandomInteger( gameLocal.random, burst.maximum - burst.minimum + 1 );
-	} else {
-		count = 0;
-	}
+	const int remaining = args.GetInt( "burstCount" );
+	const int roll =
+		burst.maximum && !remaining ? jk2::RandomInteger( gameLocal.random, burst.maximum - burst.minimum + 1 ) : 0;
+	const int count = InfantryBurstLeftJK3MP( burst, remaining, roll );
 	args.SetInt( "burstCount", count );
 	args.SetInt( "shotTime", count ? now : now + burst.spacing );
 	args.SetInt( "attackDebounceTime", now + burst.spacing );
@@ -415,6 +415,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		 !jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
 		return true;
 	}
+	jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate );
 	const bool guided =
 		jkx::InfantryGuideJK3MP( weapon, move.fl.moving, skill ) && !jk2::RandomInteger( gameLocal.random, 4 );
 	if ( guided ) {
@@ -422,6 +423,9 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		alternate = true;
 	} else {
 		CheckAttackScript( );
+		if ( health <= 0 || target != GetEnemy( ) || weapon != jkxWeaponFire::Equipped( *this ) ) {
+			return true;
+		}
 	}
 	ShootInfantryJK3MP( weapon, alternate, guided, eyes, muzzle, aim );
 	return true;
@@ -430,7 +434,6 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guided, const idVec3 &eyes,
 								 const idVec3 &muzzle, const idVec3 &aim ) {
 	const int now	= gameLocal.time;
-	const int skill = g_npcspskill.GetInteger( );
 	if ( !guided ) {
 		spawnArgs.SetInt( "attackButtonUntil", now + 100 );
 	}
@@ -466,7 +469,6 @@ void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guid
 		fired |= jkx::ShootJK3MP( *this, *definition, weapon, alternate, profile, muzzle, shot );
 	}
 	if ( fired ) {
-		jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate, now, skill );
 		spawnArgs.SetInt( "weaponUntil",
 						  now + ( guided ? 1000 + jk2::RandomInteger( gameLocal.random, 1501 ) : profile.fireTime ) );
 		const bool pistol = weapon == jkx::weapon_t::WP_BLASTER_PISTOL || weapon == jkx::weapon_t::WP_BRYAR_PISTOL;
@@ -490,17 +492,17 @@ bool jkxNPC::FireGrenadierJK3MP( idEntity *target ) {
 		return false;
 	}
 	const bool alternate = spawnArgs.GetBool( "alt_fire" );
+	const int  windup	 = jkx::GrenadierWindupJK3MP( thermal, now, spawnArgs.GetInt( "attackDebounceTime" ) );
+	jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate );
 	if ( !alternate ) {
 		CheckAttackScript( );
 		if ( health <= 0 || target != GetEnemy( ) || weapon != jkxWeaponFire::Equipped( *this ) ) {
 			return false;
 		}
 	}
-	const int windup = jkx::GrenadierWindupJK3MP( thermal, now, spawnArgs.GetInt( "attackDebounceTime" ) );
 	if ( windup ) {
 		// ShootThink consumes the request before PM_Weapon tests weaponTime.
 		// A tap is stripped from last_ucmd. Do not invent a delayed projectile.
-		jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate, now, g_npcspskill.GetInteger( ) );
 		spawnArgs.SetInt( "weaponUntil", now + windup );
 		return true;
 	}
@@ -511,7 +513,6 @@ bool jkxNPC::FireGrenadierJK3MP( idEntity *target ) {
 		ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, aim );
 	} else {
 		jkxWeaponFire::FireStunBatonMP( *this, eyes, viewAxis, viewAxis[ 0 ] );
-		jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate, now, g_npcspskill.GetInteger( ) );
 		spawnArgs.SetInt( "weaponUntil", now + jkxWeaponFire::Profile( *this, weapon, alternate ).fireTime );
 		const int clip = animator.GetAnim( "BOTH_ATTACK3" );
 		if ( clip ) {

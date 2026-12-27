@@ -193,7 +193,7 @@ static void RunnerLine( idStr &fx, const runnerStage_t &stage, int i, const idSt
 }
 
 static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer,
-							const char *const *alternatives = NULL, bool oriented = false ) {
+							const char *const *alternatives = NULL, bool oriented = false, const char *sheets = NULL ) {
 	if ( stage.sound ) {
 		RunnerSound( fx, stage, material );
 		return;
@@ -229,6 +229,9 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 	fx += va( "duration %g,%g %s material \"%s\" ravenGravity %g,%g\n", stage.life[ 0 ] * 0.001f,
 			  stage.life[ 1 ] * 0.001f, stage.alpha ? "" : "blend add", material.c_str( ), stage.gravity[ 0 ],
 			  stage.gravity[ 1 ] );
+	if ( sheets ) {
+		fx += sheets;
+	}
 	for ( int j = 1; alternatives && j < stage.refCount; ++j ) {
 		fx += va( "ravenMaterial \"%s\"\n", alternatives[ j - 1 ] );
 	}

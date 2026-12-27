@@ -123,6 +123,25 @@ template<typename Draw> constexpr int ParticleMaterialIndex( int choices, Draw d
 	return choices > 1 ? draw( 0, choices - 1 ) : 0;
 }
 
+// Two adjacent oneshotanimmap stages use complementary sawtooth waves.
+// The last frame blends to black, never back to the first image.
+struct RavenSheetSample {
+	int			  first;
+	int			  next;
+	unsigned char weight;
+};
+
+constexpr RavenSheetSample SampleRavenSheet( int slot, int frames, int rate, float elapsed ) {
+	const float phase = elapsed * rate;
+	if ( !( phase >= 0 && phase < frames ) ) {
+		return { -1, -1, 0 };
+	}
+	const int frame = static_cast<int>( phase );
+	const int first = slot * frames + frame;
+	return { first, frame + 1 < frames ? first + 1 : -1,
+			 static_cast<unsigned char>( ( phase - frame ) * 255.0f + 0.5f ) };
+}
+
 enum ImpactRule : unsigned char {
 	IMPACT_NATIVE,
 	IMPACT_CAMPAIGN,

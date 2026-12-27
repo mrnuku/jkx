@@ -16,4 +16,10 @@ constexpr bool MovingLoop( bool active, bool commanded, bool flying, bool drifti
 constexpr bool MotorAudibleSP( bool academy, bool hidden ) {
 	return !academy || !hidden;
 }
+
+// Sentry and Interrogator keep their current hover choice at rest.
+// Visibility mutes playback without replacing the selected loop.
+constexpr int HoverPlaybackSP( int requested, bool academy, bool hidden, bool alive ) {
+	return alive && MotorAudibleSP( academy, hidden ) ? requested : 0;
+}
 }

@@ -102,7 +102,37 @@ bool jkxNPC::UpdateMoveIntent( idVec3 &delta ) {
 
 bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	const bool arena = gameLocal.isMultiplayer;
-	if ( health <= 0 || !move.fl.allowAnimMove || !move.fl.moving || move.moveType != MOVETYPE_ANIM ||
+	const bool campaign = !arena && GetGameTitle( ) == jkx::GAME_JK3;
+	// PmoveSingle suppresses a stalled stride after movement. Keep submitting
+	// steering even when Legs_Idle no longer supplies a translating clip.
+	bool idleStride = false;
+	if ( campaign ) {
+		const int	now		 = gameLocal.time;
+		const int	previous = spawnArgs.GetInt( "gaitStallStart", "-1" );
+		const char *clip	 = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		const bool	wasIdle	 = spawnArgs.GetBool( "gaitStalled" );
+		const bool	idle	 = !idStr::Cmpn( clip, "idle", 4 ) || !idStr::Cmpn( clip, "BOTH_STAND", 10 );
+		const bool	forward	 = move.moveCommand == MOVE_TO_ENEMY || move.moveCommand == MOVE_TO_ENTITY ||
+							   move.moveCommand == MOVE_TO_POSITION || move.moveCommand == MOVE_TO_POSITION_DIRECT;
+		const bool	eligible = forward && move.fl.moving && move.moveType == MOVETYPE_ANIM && health > 0 &&
+							   !aifl.action && !aifl.scripted && !marchHeld && CanMove( ) &&
+							   !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) &&
+							   ( ( move.fl.allowAnimMove && ForwardGaitAlias( clip ) ) || ( wasIdle && idle ) );
+		const float speed	 = eligible && !physicsObj.IsAtRest( ) && gameLocal.msec > 0
+								   ? ( physicsObj.GetMoveDelta( ).Length( ) / gameLocal.msec ) * 1000.0f
+								   : 0.0f;
+		const int	since	 = eligible ? jkx::GaitStallStartJK3SP( now, previous, speed ) : -1;
+		const bool	stalled	 = jkx::GaitStalledJK3SP( now, since, physicsObj.OnGround( ) );
+		if ( since != previous ) {
+			spawnArgs.SetInt( "gaitStallStart", since );
+		}
+		if ( stalled != wasIdle ) {
+			spawnArgs.SetBool( "gaitStalled", stalled );
+		}
+		idleStride = eligible && wasIdle && idle;
+	}
+	if ( health <= 0 || ( !move.fl.allowAnimMove && !idleStride ) || !move.fl.moving ||
+		 move.moveType != MOVETYPE_ANIM ||
 		 ( move.moveCommand != MOVE_TO_ENEMY && move.moveCommand != MOVE_TO_ENTITY &&
 		   move.moveCommand != MOVE_TO_POSITION && move.moveCommand != MOVE_TO_POSITION_DIRECT ) ||
 		 GetGameTitle( ) == jkx::TITLE_UNSET || ( arena && GetGameTitle( ) != jkx::GAME_JK3 ) ) {
@@ -125,7 +155,7 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 			}
 			return false;
 		}
-		if ( !mineGait && delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
+		if ( !mineGait && !idleStride && delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
 			// NPC_BSCinematic can watch someone other than the goal. The
 			// backwards gait plays in place while the command drives travel.
 			if ( !aifl.scripted || !CinematicOrder( ) || !spawnArgs.GetInt( "watch_target_id" ) ||

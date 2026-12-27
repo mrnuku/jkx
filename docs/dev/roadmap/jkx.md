@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL330.** [Classic menus and combat](../jkx-presentation-source-inventory.md#xl330-classic-menus-and-combat) groups campaign difficulty, Quick Bots, levelshots, droid effects, captive release and Academy MP firing. Focused fixtures passed. Live review remains open.
+
 **XL320.** [Classic motion and shared decisions](../jkx-presentation-source-inventory.md#xl320-classic-motion-and-shared-decisions) groups Academy rank and character transitions, campaign skip and spawning, droid clocks, arena votes, relics, effect scheduling and fighter handoff. Release and focused fixtures passed. Live qualification remains open.
 
 **XL311.** [Campaign prompts and movement decisions](../jkx-presentation-source-inventory.md#xl311-campaign-prompts-and-movement-decisions) covers key notifications, shield edges, navigation pushes and fighter roll. Release, native fixtures and staged briefing checks passed. Remote dimensions and gameplay remain open.

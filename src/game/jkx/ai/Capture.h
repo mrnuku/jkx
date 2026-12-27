@@ -52,4 +52,10 @@ constexpr bool MonsterJointValidJK3( int joint, bool multiplayer ) {
 constexpr bool MonsterReleaseClearJK3( float fraction, bool solid ) {
 	return !solid && fraction >= 1.0f;
 }
+
+constexpr bool WampaReleasePoseJK3( bool multiplayer, bool dropping, int health ) {
+	// The campaign also releases a corpse after sniffing it. Destruction
+	// cleanup should not start a new pose on a discarded body.
+	return health > 0 || ( !multiplayer && dropping );
+}
 }

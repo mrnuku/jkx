@@ -86,6 +86,12 @@ struct infantryBurstMP_t {
 	int spacing;
 };
 
+// ShootThink counts the initial shot separately from the additional
+// shots it draws. The last of those starts the full burst pause.
+constexpr int InfantryBurstLeftJK3MP( infantryBurstMP_t burst, int count, int roll ) {
+	return !burst.maximum ? 0 : count ? count - 1 : burst.minimum + roll;
+}
+
 constexpr infantryBurstMP_t InfantryBurstJK3MP( weapon_t weapon, bool alternate, int skill ) {
 	switch ( weapon ) {
 		case weapon_t::WP_DISRUPTOR:

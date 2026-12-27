@@ -20222,6 +20222,28 @@ bool InstallTitle( const char *title, const char *base, const char *destination 
 // A handler returns true once it recognizes the command, even when the
 // requested export fails. Never retry a failed operation as a BSP export.
 static void ConvertWithNamespace( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && !idStr::Cmp( args.Argv( 1 ), "test-droid-explosion" ) ) {
+		idStr path = fileSystem->RelativePathToOSPath( "pack-fixtures/droid.spool", "fs_savepath" );
+		fileSystem->CreateOSPath( path );
+		sceneStore_t store;
+		assetSet_t	 assets;
+		if ( !store.Begin( path ) || !OpenSources( args.Argv( 2 ), assets ) ) {
+			common->Warning( "jkxQ3Convert: could not begin droid fixture" );
+			return;
+		}
+		idFileOverlayScope scope( store );
+		idList<idStr>	   owned;
+		uint64_t		   work	  = bspSettings_t( ).maximumReferences;
+		uint64_t		   output = 32u * 1024u * 1024u;
+		const char		  *source = outputNamespace.academy ? "explosions/droidexplosion1" : "droidexplosion1";
+		const bool		   ok = ExportDroidExplosion( assets, "fixture/droid", source, false, work, output, owned ) &&
+								store.Good( ) && fileSystem->ReadFile( "effects/fixture/droid.fx", NULL ) > 0 &&
+								fileSystem->ReadFile( "materials/fixture/droid.mtr", NULL ) > 0 &&
+								fileSystem->ReadFile( "sound/fixture_droid.sndshd", NULL ) > 0;
+		assets.Close( );
+		common->Printf( "jkxQ3Convert: droid fixture %s\n", ok ? "passed" : "failed" );
+		return;
+	}
 	if ( DispatchRosterCommand( args ) || DispatchWalkIKCommand( args ) || DispatchEquipmentCommand( args ) ||
 		 DispatchWorldCommand( args ) || DispatchPresentationCommand( args ) || DispatchActorCommand( args ) ||
 		 DispatchMediaCommand( args ) ) {

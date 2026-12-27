@@ -1350,3 +1350,7 @@ Academy arena server notices now include d_saberInterpolate and g_saberTraceSabe
 ### XL300 Classic confirmation and campaign callbacks
 
 Outcast droid spawn dispatch broadens recognized profile names. Shared first-death timer cleanup still follows OnDeath and precedes the campaign protocol cue. Recheck repeated death notifications and ordinary officer loss separately.
+
+### XL330 Classic menus and combat
+
+InitConsoleCommands adds the local campaign levelshot path. The live-player and cheat guards precede capture. Check multiplayer rejection and explicit camera paths separately.

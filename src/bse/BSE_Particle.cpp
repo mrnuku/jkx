@@ -637,7 +637,7 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 	mPosition = mInitPos;
 	// Raven selects the shader independently for each particle. Keep it
 	// through refresh, reflection views and depth sorting.
-	mMaterialIndex = openq4::bse::ParticleMaterialIndex( pt->MaterialChoices( ), rvRandom::irand );
+	mMaterialIndex = openq4::bse::ParticleMaterialIndex( pt->BirthChoices( ), rvRandom::irand );
 }
 
 void rvLineParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime, float fraction, const idVec3& initOffset, const idMat3& initAxis) {

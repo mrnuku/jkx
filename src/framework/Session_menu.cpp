@@ -5763,6 +5763,7 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		return;
 	}
 	gui->SetStateBool( "create.draft", false );
+	gui->SetStateBool( "create.draft.quick", false );
 	const idStr map = cvarSystem->GetCVarString( "si_map" );
 	for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
 		const idDict *decl = fileSystem->GetMapDecl( i );
@@ -5778,6 +5779,27 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		gui->SetStateString( "create.draft.art", academy ? "q4-decl/jk3/hud/player/menu_blendbox"
 														 : "q4-decl/jk2/hud/player/menu_blendbox" );
 		gui->SetStateBool( "create.draft.academy", academy );
+		// Academy's quickgame2 opens quickbots on the same ui_blueteamN
+		// and ui_redteamN values. An incomplete import retains the inline list.
+		if ( academy && count > 0 && limit > 0 &&
+			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_box_ingame", false, true ) &&
+			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_buttonback", false, true ) &&
+			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_blendbox", false, true ) ) {
+			const idStr title = common->GetLanguageDict( )->GetString( "#str_91210909" );
+			const idStr open  = common->GetLanguageDict( )->GetString( "#str_91210910" );
+			if ( !title.IsEmpty( ) && !open.IsEmpty( ) && title != "#str_91210909" && open != "#str_91210910" ) {
+				gui->SetStateString( "create.draft.quickTitle", title );
+				gui->SetStateString( "create.draft.quickOpen", open );
+				// Keep optional Academy help out of the stock document's string table.
+				const char *hints[] = { "#str_91210911", "#str_91210912", "#str_91208052" };
+				for ( int n = 0; n < 3; ++n ) {
+					const char *text = common->GetLanguageDict( )->GetString( hints[ n ] );
+					gui->SetStateString( va( "create.draft.quickHint%d", n ),
+										 idStr::Cmp( text, hints[ n ] ) ? text : "" );
+				}
+				gui->SetStateBool( "create.draft.quick", true );
+			}
+		}
 		// UI_Skill_HandleKey wraps at the two ends. Keep the host setting
 		// that quickBots consumes after the game module reloads.
 		const bool difficulty = !academy || !decl->GetBool( "Siege" );
@@ -9287,6 +9309,12 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 			if ( menu ) {
 				const idStr route	   = gui->State( ).GetString( "jk.route" );
 				const bool	leave	   = route == "exit";
+				if ( !stage && !leaving && route == "home" ) {
+					if ( menuSoundWorld ) {
+						menuSoundWorld->PlayShaderDirectly( jaden ? "sound/jk3/interface/esc" : "saber_off" );
+					}
+					return;
+				}
 				const bool	back	   = ( stage == 1 && route == "back" ) || ( !stage && route == "cancel" );
 				const bool	first	   = !stage && jaden && route == "firstRank";
 				const bool	selectRank = first || ( !stage && route == "rank" );
@@ -9314,6 +9342,7 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 					// newgame_first.menu has its own opening cue. A direct return
 					// from a sibling page goes to the stationary difficulty row.
 					menuSoundWorld->PlayShaderDirectly( first			 ? "sound/jk3/interface/transition"
+														: leave			 ? off
 														: back && !jaden ? off
 														: back			 ? "sound/jk3/interface/esc"
 																		 : button );

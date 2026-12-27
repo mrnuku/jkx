@@ -9160,3 +9160,11 @@ Both SP cg_effects writers use moving brush chunks and a 75 ms SpeedTrail model.
 All four FxScheduler ranges return immediately for fixed endpoints. BSE InitTime and AttenuateCount now avoid advancing the generator for fixed Raven starts, durations and counts, including the sound gate. Native segments retain their sampling. Debris rebounds, arbitrary attached cylinders, detached limbs and the two radial tail emitters and randomized sheets in droidexplosion1 remain separate FX work.
 
 Release and native UI (104 checks), BSE math, BSP, Raven text and combat fixtures passed. Retained gate passed before the final firstRank route separation. Staged and linked game SHA-256 AA1DD9D1B80BBABDCC0061FE3A6808C201F5098060D8018BCAD60A363234164B. Live input, graphics and sound remain unverified.
+
+### XL330 Classic menus and combat
+
+The RmlUi campaign pages use each game's newgame and main menu positions and descriptions. The white button back follows the selected difficulty while hot labels follow focus. Back and Exit use the campaign cues. Academy quickgame2 and quickbots use one set of sixteen server slots in two columns. Reverse clicks and dismissal retain the host changes. Bot availability and Siege gate entry. Outcast keeps its list.
+
+Cmd_LevelShot_f and CL_GetServerCommand now reach the campaign world capture after four frames. R_LevelShot averages four by three samples into 256-square BGR output. Compare the bare command with explicit dimensions and with denied cheats. Dynamic configstrings remain separate. BSE uses particle birth time for the two seven-frame droid sheets. Check terminal black, crossed frames, sparks and independent sounds. Academy suppresses hidden Sentry and Interrogator hover. The Outcast release has no PlayerChoice.txt or updatecharcvars menu caller. OpenJK still compiles the empty list adapter. Keep that missing extension separate from the six Academy choices.
+
+The Release build, retained UI gate, 106 scene checks, eight exported language tables, RBSP, combat, particle and text fixtures passed. In-game visual review remains open.

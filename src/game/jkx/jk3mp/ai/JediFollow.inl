@@ -218,9 +218,13 @@ void jkxNPC::FollowerFireJK3MP( idActor &target ) {
 	if ( weapon == jkx::weapon_t::WP_SABER ) {
 		jediAttackJK3MP = true;
 	} else if ( jkx::InfantryWeaponJK3MP( weapon ) ) {
+		const bool alternate = spawnArgs.GetBool( "alt_fire" );
+		jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate );
 		CheckAttackScript( );
-		ShootInfantryJK3MP( weapon, spawnArgs.GetBool( "alt_fire" ), false, eyes, muzzle,
-							muzzle + aim.ToForward( ) * 512.0f );
+		if ( health <= 0 || GetEnemy( ) != &target || weapon != jkxWeaponFire::Equipped( *this ) ) {
+			return;
+		}
+		ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, muzzle + aim.ToForward( ) * 512.0f );
 	}
 }
 

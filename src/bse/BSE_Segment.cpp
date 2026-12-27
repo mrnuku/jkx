@@ -1057,10 +1057,21 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 		if (!p) {
 			return false;
 		}
+		openq4::bse::RavenSheetSample sheet = { -1, -1, 0 };
 		if ( choices > 1 ) {
-			const int slot = p->MaterialIndex( );
-			if ( slot < 0 || slot >= choices ) {
+			int slot = p->MaterialIndex( );
+			if ( slot < 0 || slot >= pt->BirthChoices( ) ) {
 				return false;
+			}
+			if ( pt->mSheetFrames ) {
+				// FX_SET_SHADER_TIME starts at this particle's birth. Do not
+				// restart all sheets when a delayed sibling is issued.
+				sheet = openq4::bse::SampleRavenSheet( slot, pt->mSheetFrames, pt->mSheetRates[ slot ],
+													   p->ShaderAge( time ) );
+				slot  = sheet.first;
+				if ( slot < 0 ) {
+					return true;
+				}
 			}
 			tri = model->Surface( mSurfaceIndex + slot )->geometry;
 		}
@@ -1098,6 +1109,32 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 			break;
 		}
 		if (drew) {
+			if ( sheet.first >= 0 ) {
+				// One evaluation supplies both additive stages. Their rgbGen
+				// is the wave itself, independent of the sprite's tint.
+				srfTriangles_t *next =
+					sheet.next >= 0 && sheet.weight ? model->Surface( mSurfaceIndex + sheet.next )->geometry : NULL;
+				if ( next && ( next->numVerts + 4 > next->numAllocedVerts ||
+							   next->numIndexes + 6 > next->numAllocedIndices ) ) {
+					return false;
+				}
+				for ( int i = 0; i < 4; ++i ) {
+					idDrawVert &v = tri->verts[ tri->numVerts - 4 + i ];
+					v.color[ 0 ] = v.color[ 1 ] = v.color[ 2 ] = 255 - sheet.weight;
+					if ( next ) {
+						idDrawVert &copy = next->verts[ next->numVerts + i ];
+						copy			 = v;
+						copy.color[ 0 ] = copy.color[ 1 ] = copy.color[ 2 ] = sheet.weight;
+					}
+				}
+				if ( next ) {
+					for ( int i = 0; i < 6; ++i ) {
+						next->indexes[ next->numIndexes++ ] =
+							tri->indexes[ tri->numIndexes - 6 + i ] - ( tri->numVerts - 4 ) + next->numVerts;
+					}
+					next->numVerts += 4;
+				}
+			}
 			++rendered;
 			if (hasBurnTrail) {
 				p->RenderBurnTrail(effect, pt, view, tri, time);

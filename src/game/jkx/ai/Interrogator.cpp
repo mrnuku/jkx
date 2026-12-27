@@ -4,6 +4,7 @@
 #include "../weapon/SaberBlade.h"
 #include "FlyingDroid.inl"
 #include "ImperialProbe.h"
+#include "Motor.inl"
 
 // Copyright (C) 2026 DarkMatter Productions
 
@@ -32,7 +33,7 @@ void jkxInterrogator::Spawn( ) {
 		animator->CycleAnim( ANIMCHANNEL_ALL, idle, gameLocal.time, 0 );
 	}
 	if ( !gameLocal.isMultiplayer ) {
-		StartSound( "snd_interrogator_hover", SND_CHANNEL_BODY, 0, false, NULL );
+		jkx::UpdateHoverSP( *this, 1, "snd_interrogator_hover" );
 	}
 }
 
@@ -144,6 +145,7 @@ void jkxInterrogator::AdjustFlySpeed( idVec3 &velocity ) {
 
 void jkxInterrogator::ThinkNPC( ) {
 	idAI::Think( );
+	jkx::UpdateHoverSP( *this, 1, "snd_interrogator_hover" );
 	if ( health <= 0 || IsHidden( ) || gameLocal.inCinematic || aifl.scripted || CinematicOwnsBehavior( ) ||
 		 ForcedMarch( ) || !jkx::DroidFlightOrderSP( spawnArgs ) || move.moveType != MOVETYPE_FLY || IsFrozenSolid( ) ||
 		 gameLocal.time < spawnArgs.GetInt( "interrogator_hunt_at" ) ) {
@@ -220,6 +222,7 @@ void jkxInterrogator::Decide( ) {
 
 void jkxInterrogator::OnDeath( ) {
 	idAI::OnDeath( );
+	spawnArgs.Delete( "hoverPlaying" );
 	StopSound( SND_CHANNEL_BODY, gameLocal.isMultiplayer );
 	StopSound( SND_CHANNEL_VOICE, gameLocal.isMultiplayer );
 	if ( !gameLocal.isMultiplayer ) {
