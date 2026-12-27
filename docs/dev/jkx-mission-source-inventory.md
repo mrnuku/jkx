@@ -3776,3 +3776,36 @@ Named-task and task-dispatch remain partial. The receiver completion owner
 must track concurrent asynchronous operations separately, including a
 nested group joined after movement and voice complete in either order.
 Check replacement of one operation while another is still pending.
+
+## XL2 parallel task channels
+
+Raven JK2SP 85f58467, JK3SP and JK3MP d71d53e8 and OpenJK 260c59c2
+issue MOVE, ROTATE and SOUND in order in CTaskManager::Go. A timed WAIT
+starts when reached. Only a group WAIT joins outstanding command IDs.
+MarkTask charges the innermost active group. JK2MP lacks that sequencer.
+
+In 635b1fae4 the shared native translator records group assignments on
+the receiver. Another DO resets only that group's markers. A nested DO
+has separate assignments even when its caller later waits for it.
+Independent movement and facing complete through idMover. A combined
+MOVE has a single assignment, released on replacement of either half.
+Q4 keeps independent callbacks so a shorter rotation cannot strand a
+translation. Successful speech keeps the exact voice token. SP tests
+playback and JK3MP retains its authoritative replacement rule. Group
+state uses the existing saved entity keys and script stack.
+
+The earlier bd4d08646 elevator test required arrival before starting a
+four-second timer. Raven begins the timer with the two-second descent.
+The revised fixture checks that the return leg follows the timer and
+the named join waits for the final movement. Release build, fresh clangd
+diagnostics and native policy and RBSP fixtures passed. Nine new cases
+cover adjacent and delayed group waits and nested replacement across
+JK2SP, JK3SP and JK3MP. Staged and linked client SHA-256
+BD738508222F06837694A764840E881DCD0BF016EECD249065D48555FDBB984B.
+
+Keep named-task and task-dispatch partial. The translator's SET handlers
+still need receiver-level tracking for animation and navigation in mixed
+groups. Check replacement of one operation during a pending join. At live
+qualification, reconvert and time the elevator, interrupt speech and check
+a suspended group after reload. The fixtures verify generated script. Live callback checks
+remain queued.
