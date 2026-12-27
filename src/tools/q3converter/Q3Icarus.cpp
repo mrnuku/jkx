@@ -428,7 +428,9 @@ const char waitDeclaration[] = "#ifndef JKX_NATIVE_WAIT_EVENT\n#define JKX_NATIV
 							   "scriptEvent void jkxWait( float seconds );\n#endif\n"
 							   "#ifndef JKX_NATIVE_WAIT_MS_EVENT\n#define JKX_NATIVE_WAIT_MS_EVENT\n"
 							   "scriptEvent void jkxWaitMS( float milliseconds );\n"
-							   "scriptEvent float jkxWaitForVariable( string name );\n#endif\n";
+							   "scriptEvent float jkxWaitForVariable( string name );\n#endif\n"
+							   "#ifndef JKX_NATIVE_SCRIPT_FRAME\n#define JKX_NATIVE_SCRIPT_FRAME\n"
+							   "scriptEvent float jkxScriptFrame();\n#endif\n";
 
 static bool ScriptWrite( idFile *file, const char *line, icarusTranslation_t &result ) {
 	if ( file == NULL ) {
@@ -873,8 +875,6 @@ static bool ReadLoopRange( const icarusView_t &script, const icarusInstruction_t
 	return true;
 }
 
-// A root loop has no actor patrol to stop a non-yielding script. Require
-// an unconditional sleep at its head, outside any remote receiver or IF.
 static bool StartsWithTimedWait( const icarusView_t &script, int offset ) {
 	icarusInstruction_t wait;
 	if ( !script.ReadInstruction( offset, wait ) || wait.opcode != ID_WAIT || wait.flags ) {
@@ -889,6 +889,36 @@ static bool StartsWithTimedWait( const icarusView_t &script, int offset ) {
 	return wait.memberCount == 3 && script.ReadMember( wait, 0, first ) && first.type == ID_RANDOM &&
 		   WaitMilliseconds( script, wait, 1, minimum ) && minimum >= 1 &&
 		   WaitMilliseconds( script, wait, 2, maximum ) && maximum >= 1;
+}
+
+// A conditional WAIT can advance this sequencer, but a TASK declaration or
+// AFFECT receiver sleeps independently. Stop at this loop's own block end.
+static bool LoopHasTimedWait( const icarusView_t &script, int offset ) {
+	int					depth	 = 0;
+	int					detached = 0;
+	icarusInstruction_t op;
+	while ( script.ReadInstruction( offset, op ) ) {
+		if ( op.opcode == ID_BLOCK_END ) {
+			if ( !depth ) {
+				break;
+			}
+			if ( detached == depth ) {
+				detached = 0;
+			}
+			--depth;
+		} else if ( op.opcode == ID_AFFECT || op.opcode == ID_TASK ) {
+			++depth;
+			if ( !detached ) {
+				detached = depth;
+			}
+		} else if ( op.opcode == ID_LOOP || op.opcode == ID_IF || op.opcode == ID_ELSE ) {
+			++depth;
+		} else if ( !detached && op.opcode == ID_WAIT && StartsWithTimedWait( script, offset ) ) {
+			return true;
+		}
+		offset = op.nextOffset;
+	}
+	return false;
 }
 
 static bool IsDispatchTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
@@ -976,7 +1006,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 					affectOwner |= opcode == ID_AFFECT;
 				}
 				if ( iterations < 0 && !affectOwner &&
-					 !( depth == 0 && ( actorPatrol || StartsWithTimedWait( script, offset ) ) ) ) {
+					 !( depth == 0 && ( actorPatrol || LoopHasTimedWait( script, offset ) ) ) ) {
 					return false;
 				}
 			} else if ( instruction.opcode != ID_IF ) {
@@ -4106,6 +4136,15 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				return false;
 			}
 			const bool rootPatrol = actorPatrol && root && iterations < 0;
+			// Raven enters the body immediately. Only throttle an unbounded
+			// back edge that made no simulation progress (e.g. a skipped IF).
+			const bool guard = iterations < 0 && !StartsWithTimedWait( script, offset );
+			if ( guard ) {
+				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxLoopFrame%d = -1;\n", instruction.offset );
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+			}
 			if ( instruction.memberCount == 3 ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tfloat jkxLoop%d = sys.floor( %.9g + sys.random( %.9g ) );\n"
@@ -4129,13 +4168,19 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 instruction.offset, instruction.offset, int( iterations ), instruction.offset,
 								 instruction.offset );
 			}
-			// CTaskManager::Go enters immediately. A timed WAIT suspends
-			// the sequencer itself, so yielding twice drifts every cycle.
-			const bool timed = StartsWithTimedWait( script, offset );
-			if ( !ScriptWrite( file, line, result ) ||
-				 ( !taskBody && !timed &&
-				   !ScriptWrite( file, "\tsys.waitFrame();\n\tif ( !owner ) { return; }\n", result ) ) ) {
+			if ( !ScriptWrite( file, line, result ) ) {
 				return false;
+			}
+			if ( guard ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( jkxLoopFrame%d == sys.jkxScriptFrame() ) {\n"
+								 "\t\tsys.waitFrame();\n\t\tif ( !owner%s ) { return; }\n\t}\n"
+								 "\tjkxLoopFrame%d = sys.jkxScriptFrame();\n",
+								 instruction.offset, rootPatrol ? " || owner.getHealth() <= 0" : "",
+								 instruction.offset );
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
 			}
 			const scriptBlock_t &body = blocks[ index ];
 			if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, body.begin, body.end,
@@ -5420,7 +5465,8 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		} else if ( op.opcode == ID_LOOP ) {
 			float minimum;
 			float maximum;
-			supported = ReadLoopRange( script, op, minimum, maximum ) && minimum >= 0 && maximum >= 0;
+			supported = ReadLoopRange( script, op, minimum, maximum ) &&
+						( minimum >= 0 || LoopHasTimedWait( script, op.nextOffset ) );
 		} else if ( op.opcode == ID_BLOCK_END || op.opcode == ID_ELSE ) {
 			supported = !op.memberCount;
 		} else if ( op.opcode == ID_IF ) {

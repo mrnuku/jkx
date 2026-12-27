@@ -20,6 +20,29 @@ static void TestIcarusSequence( ) {
 	Check( wait && !strstr( head, "sys.waitFrame();" ) && strstr( wait, "if ( !owner )" ) &&
 			   strstr( wait, "owner.useNamedTarget( \"pulse\"" ),
 		   "Timed cycle yielded twice or lost cancellation" );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ),
+		   "Arena rejected a timed root loop" );
+	unsigned char late[ 1024 ];
+	memcpy( late, bytes, 29 );
+	int tail = AddIcarusRunFixtureText( late, 29, ID_USE, "pulse" );
+	tail	 = AddIcarusLoopFixtureBlock( late, tail, ID_WAIT, 1 );
+	tail	 = AddIcarusLoopFixtureNumber( late, tail, 250.0f );
+	tail	 = AddIcarusLoopFixtureBlock( late, tail, ID_BLOCK_END, 0 );
+	testFile_t delayed;
+	Check( view.Open( late, tail, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScript( view, "late", &delayed, result ),
+		   "Late sleep in polling loop rejected" );
+	delayed.bytes.Append( 0 );
+	const char *guard = strstr( reinterpret_cast<const char *>( delayed.bytes.Ptr( ) ), "float jkxLoopFrame8 = -1;" );
+	guard			  = guard ? strstr( guard, "if ( jkxLoopFrame8 == sys.jkxScriptFrame() )" ) : NULL;
+	guard			  = guard ? strstr( guard, "sys.waitFrame();" ) : NULL;
+	guard			  = guard ? strstr( guard, "jkxLoopFrame8 = sys.jkxScriptFrame();" ) : NULL;
+	guard			  = guard ? strstr( guard, "owner.useNamedTarget(" ) : NULL;
+	Check( guard && strstr( guard, "sys.jkxWaitMS(" ), "Late WAIT lost immediate entry or guarded back edge" );
+	PutFloat( late + tail - 13, 0.0f );
+	Check( view.Open( late, tail, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
+			   !WriteIcarusScript( view, "hot", NULL, result ),
+		   "Busy arena loop accepted" );
 	PutFloat( bytes + 25, 1200.0f );
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "longpoll", NULL, result ),
 		   "Rejected Academy 1200-iteration poll" );
@@ -32,6 +55,24 @@ static void TestIcarusSequence( ) {
 	offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
 	offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_FLOAT ) );
 	offset = AddCameraFixtureText( bytes, offset, "SET_PARM16" );
+	// A false condition skips the only sleep. Only the repeated tick should yield.
+	memcpy( late + 29, bytes + 8, offset - 8 );
+	tail = 29 + offset - 8;
+	tail = AddIcarusLoopFixtureBlock( late, tail, ID_WAIT, 1 );
+	tail = AddIcarusLoopFixtureNumber( late, tail, 125.0f );
+	tail = AddIcarusLoopFixtureBlock( late, tail, ID_BLOCK_END, 0 );
+	tail = AddIcarusLoopFixtureBlock( late, tail, ID_BLOCK_END, 0 );
+	testFile_t polling;
+	Check( view.Open( late, tail, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScript( view, "conditional", &polling, result ),
+		   "Conditional WAIT rejected" );
+	polling.bytes.Append( 0 );
+	const char *tick = strstr( reinterpret_cast<const char *>( polling.bytes.Ptr( ) ),
+							   "if ( jkxLoopFrame8 == sys.jkxScriptFrame() )" );
+	tick			 = tick ? strstr( tick, "sys.waitFrame();" ) : NULL;
+	tick			 = tick ? strstr( tick, "owner.jkxCompareActorValues(" ) : NULL;
+	Check( tick && strstr( tick, "sys.jkxWaitMS(" ), "Conditional wait lost guarded back edge" );
+
 	offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "next" );
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
 	testFile_t condition;

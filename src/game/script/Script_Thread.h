@@ -93,6 +93,7 @@ private:
 	void						Event_Pause( void );
 	void						Event_Wait( float time );
 	void Event_IcarusWait( float seconds );
+	void Event_IcarusFrame( );
 	void Event_IcarusWaitMS( float milliseconds );
 	bool WaitingForIcarusValue( ) const;
 	void						Event_WaitFrame( void );

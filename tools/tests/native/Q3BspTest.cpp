@@ -7931,7 +7931,8 @@ static void TestIcarusLiteralLoop( ) {
 		   "ICARUS finite literal loop did not translate" );
 	bounded.bytes.Append( 0 );
 	const char *finiteScript = reinterpret_cast<const char *>( bounded.bytes.Ptr( ) );
-	Check( strstr( finiteScript, "jkxLoop8 < 2" ) != NULL, "ICARUS literal loop count changed" );
+	const char *boundedHead	 = strstr( finiteScript, "jkxLoop8 < 2" );
+	Check( boundedHead && !strstr( boundedHead, "sys.waitFrame();" ), "ICARUS literal loop count changed" );
 	const float counts[] = { 2.75f, 0.0f, -0.5f };
 	for ( int i = 0; i < 3; ++i ) {
 		PutFloat( bytes + 25, counts[ i ] );

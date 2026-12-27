@@ -19,6 +19,7 @@ const idEventDef EV_Thread_Pause( "pause", NULL );
 const idEventDef EV_Thread_Wait( "wait", "f" );
 static const idEventDef EV_Thread_IcarusFloat( "jkxIcarusFloat", "f", 'f' );
 const idEventDef		EV_Thread_IcarusWait( "jkxWait", "f" );
+static const idEventDef EV_Thread_IcarusFrame( "jkxScriptFrame", NULL, 'f' );
 static const idEventDef EV_Thread_IcarusWaitMS( "jkxWaitMS", "f" );
 const idEventDef EV_Thread_WaitFrame( "waitFrame" );
 const idEventDef EV_Thread_WaitFor( "waitFor", "e" );
@@ -165,6 +166,7 @@ CLASS_DECLARATION( idClass, idThread )
 	EVENT( EV_Thread_Wait,					idThread::Event_Wait )
 	EVENT( EV_Thread_IcarusFloat, idThread::Event_IcarusFloat )
 	EVENT( EV_Thread_IcarusWait, idThread::Event_IcarusWait )
+	EVENT( EV_Thread_IcarusFrame, idThread::Event_IcarusFrame )
 	EVENT( EV_Thread_IcarusWaitMS, idThread::Event_IcarusWaitMS )
 	EVENT( EV_Thread_WaitFrame,				idThread::Event_WaitFrame )
 	EVENT( EV_Thread_WaitFor,				idThread::Event_WaitFor )
@@ -1387,6 +1389,11 @@ void idThread::Event_Wait( float time ) {
 void idThread::Event_IcarusWait( float seconds ) {
 	// Existing compiled campaign scripts pass seconds.
 	Event_IcarusWaitMS( seconds * 1000.0f );
+}
+
+void idThread::Event_IcarusFrame( ) {
+	// Loop guards compare consecutive ticks. Keep the token exact in a script float.
+	ReturnFloat( gameLocal.framenum & 0x00ffffff );
 }
 
 void idThread::Event_IcarusWaitMS( float milliseconds ) {
