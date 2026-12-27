@@ -2552,13 +2552,13 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 3b3bf3f4af77e64e14256063a7f084d200583fbcfd490a36852f27ff709ef5f5 -->
+<!-- XL schedule caf3e57ced28277cfc43142d45423455462d5315d6b20b8f446b51821087e280 -->
 
-XL0 found 259 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,642 active JKX targets, including 459 scope conflicts. File reviews include 124 candidates, 383 mixed and 35 irregular files.
+XL0 found 253 actionable outcomes in 26 batches, 35 blocked and 117 inactive. The placement review covers 9,664 active JKX targets, including 469 scope conflicts. File reviews include 124 candidates, 383 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| XL1 | script | Interpreter, runner and task dispatch | — | 3 | 0 | 3 | 3 | 0 | 10 | 137 |
+| XL1 | script | Interpreter, runner and task dispatch | — | 3 | 0 | 3 | 3 | 0 | 10 | 147 |
 | XL2 | fx-clock | Effect clocks, scheduling and teardown | — | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
 | XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 6 | 0 |
 | XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 20 | 2 |
@@ -2579,14 +2579,13 @@ XL0 found 259 actionable outcomes in 27 batches, 35 blocked and 117 inactive. Th
 | XL19 | duel | Loadout, NPC fire and Jedi specials | actor, equip | 2 | 0 | 4 | 2 | 1 | 4 | 0 |
 | XL20 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 7 | 0 |
 | XL21 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 2 | 0 | 7 | 43 |
-| XL22 | siege | Objective state, damage and class feedback | match | 1 | 1 | 1 | 2 | 2 | 2 | 1 |
+| XL22 | siege | Objective state, damage and class feedback | match | 1 | 1 | 1 | 1 | 2 | 2 | 1 |
 | XL23 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 2 | 3 | 4 | 5 | 0 |
 | XL24 | view | Camera, screen blends and impact overlays | — | 2 | 3 | 2 | 4 | 4 | 1 | 0 |
-| XL25 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 4 | 2 | 4 | 3 | 0 |
-| XL26 | mech | Galak phase and weapon events | — | 2 | 0 | 0 | 0 | 6 | 2 | 0 |
-| XL27 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 6 | 3 | 10 | 0 |
+| XL25 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 2 | 2 | 4 | 3 | 0 |
+| XL26 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 5 | 3 | 10 | 0 |
 
-Held-only groups volumes (3).
+Held-only groups mech (6), volumes (3).
 
 Residual file reviews have no active implementation batch. Start with the most conflicts and check shared consumers before any move. Review includes candidates and files with conflicts. Controls are other mixed or irregular files.
 
@@ -2600,7 +2599,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | weapon | 6 | 25 | 8 |
 | saber | 15 | 24 | 4 |
 | world | 15 | 46 | 4 |
-| npc | 8 | 28 | 1 |
+| npc | 9 | 29 | 1 |
 | vehicle | 9 | 3 | 0 |
 | combat | 6 | 7 | 0 |
 | jedi | 5 | 19 | 0 |
