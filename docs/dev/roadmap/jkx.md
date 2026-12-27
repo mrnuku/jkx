@@ -2580,9 +2580,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule ca8bf81cf5b17ce042e202643ec918f0c1bf771ae2e1e3bb39c2bbf2a0333c79 -->
+<!-- XL schedule 708362b2b7d89372dde7b87d5464412df8df754edbd2848ee046183379e3468a -->
 
-XL0 found 181 actionable outcomes in 23 batches, 54 blocked and 117 inactive. The placement review covers 9,796 active JKX targets, including 485 scope conflicts. File reviews include 125 candidates, 392 mixed and 35 irregular files.
+XL0 found 180 actionable outcomes in 23 batches, 54 blocked and 117 inactive. The placement review covers 9,799 active JKX targets, including 485 scope conflicts. File reviews include 125 candidates, 392 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2593,7 +2593,7 @@ XL0 found 181 actionable outcomes in 23 batches, 54 blocked and 117 inactive. Th
 | XL5 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 10 | 203 |
 | XL6 | action | Menu action routing and delayed scripts | menu | 7 | 6 | 7 | 6 | 0 | 7 | 8 |
 | XL7 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 11 | 0 |
-| XL8 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 2 | 0 | 17 | 1 |
+| XL8 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 17 | 1 |
 | XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 3 | 3 | 1 | 12 | 2 |
 | XL10 | join | Server discovery and match setup | config | 0 | 2 | 0 | 2 | 1 | 3 | 0 |
 | XL11 | match | Match commands, chat, follow and scoring | — | 1 | 0 | 1 | 0 | 1 | 6 | 8 |
