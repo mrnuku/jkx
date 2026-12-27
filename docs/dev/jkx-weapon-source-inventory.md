@@ -2898,3 +2898,7 @@ Academy PM_WeaponWampa already has its captive owner. MonsterInputJK3 admits the
 ### XL340 Creation and flight
 
 Since be9dc3541 Academy MP infantry can aim and request fire after a script callback. Keep the existing replication gate. Check three authoritative weapon cues, E11 launch at 2300 within two units, damage 10 and both peer poses.
+
+### XL350 Classic controls and trails
+
+RiderBlasterPose keeps mounted attacks ahead of the campaign look and idle loops. A look has no gun suffix. Check both directions at rest and during recovery. The Academy saber branch preserves its own hand state.

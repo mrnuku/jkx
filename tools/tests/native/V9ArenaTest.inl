@@ -23,6 +23,9 @@ static_assert( jkx::FighterWingsJK3MP( 0x84 ) == -37.5f );
 static_assert( jkx::FighterWingsJK3MP( 0xcc ) == 0.0f );
 
 // Equal-speed craft receive different impulses. Only the server pushes the victim.
+static_assert( jkx::FighterBounceDirectionJK3MP( 50, -50, false ) == 0.0f );
+static_assert( jkx::FighterBounceDirectionJK3MP( 20, -50, false ) == -15.0f );
+static_assert( jkx::FighterBounceDirectionJK3MP( 50, -50, true ) == 1.0f );
 static_assert( jkx::FighterPushJK3MP( 400, 0, 100, false, false, false ) == 1.0f );
 static_assert( jkx::FighterPushJK3MP( 400, 400, 100, true, false, false ) == 0.0f );
 static_assert( jkx::FighterPushJK3MP( 400, 400, 100, true, false, true ) == 80.0f );

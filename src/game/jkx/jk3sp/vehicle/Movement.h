@@ -49,6 +49,15 @@ constexpr bool StartSlideBrake( int now, int turboUntil, bool flying, int forwar
 	return now > turboUntil && !flying && forward < 0 && ( roll > 25.0f || roll < -25.0f );
 }
 
+// SpeederNPC::AnimateRiders checks use + strafe before turbo, flight and
+// bank. A saber keeps its current hand's idle pose when looking behind.
+constexpr const char *SpeederLookJK3SP( bool use, int right, bool saber ) {
+	if ( !use || !right ) {
+		return nullptr;
+	}
+	return saber ? "BOTH_VS_IDLE" : right < 0 ? "BOTH_VS_LOOKLEFT" : "BOTH_VS_LOOKRIGHT";
+}
+
 constexpr bool SpeederSlideJK3SP( bool braking, int now, int lastMove, int turboUntil, bool flying, int forward,
 								  float roll ) {
 	return braking ? forward < 0 && now - lastMove <= 500 : StartSlideBrake( now, turboUntil, flying, forward, roll );

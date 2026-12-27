@@ -204,7 +204,34 @@ constexpr float EmitterSpinStep( float &rate, int elapsed, bool stopped, float d
 }
 
 constexpr bool RavenTrailDue( float distanceSquared, float density ) {
-	return density > 0.0f && distanceSquared >= density * density;
+	return distanceSquared >= density * density;
+}
+
+// CEmitter::Draw picks once per presentation, then again before each
+// child is issued. A negative step is squared, never clamped to zero.
+template<typename Draw, typename Sample, typename Emit>
+constexpr int RavenTrailSamples( bool arena, int elapsed, float density, float variance, Draw draw, Sample sample,
+								 Emit emit ) {
+	const int rate = arena ? 12 : 8;
+	float	  step = density + draw( ) * variance;
+	int		  last = 0;
+	int		  dif  = 0;
+	// Raven's first prediction is one step ahead at the old timestamp.
+	// Limit catch-up for a stalled frame just as for other BSE trails.
+	for ( int t = 0; t <= elapsed && t < 256 * rate; t += rate ) {
+		dif += rate;
+		const float distanceSquared = sample( dif );
+		if ( distanceSquared < 0 ) {
+			break;
+		}
+		if ( RavenTrailDue( distanceSquared, step ) ) {
+			step = density + draw( ) * variance;
+			emit( );
+			dif	 = 0;
+			last = t;
+		}
+	}
+	return last;
 }
 
 // A missing directive leaves the native envelope active. An explicit

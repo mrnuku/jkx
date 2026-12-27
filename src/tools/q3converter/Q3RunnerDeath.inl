@@ -29,7 +29,7 @@ static bool ExportRunnerHead( const char *base, assetSet_t &assets, const idStr 
 	}
 	for ( int i = 0; i < 2; ++i ) {
 		const runnerStage_t &stage = i ? pieces[ 0 ] : head[ 0 ];
-		if ( !stage.physics || stage.impactKills || stage.density[ 0 ] != 8 || stage.density[ 1 ] != 8 ) {
+		if ( !stage.physics || stage.impactKills ) {
 			return false;
 		}
 		const int half = i ? 1 : 10;
@@ -67,7 +67,8 @@ static bool ExportRunnerHead( const char *base, assetSet_t &assets, const idStr 
 		}
 		const idStr child	= i ? name + "_death" : name;
 		idStr		fx		= "effect " + child + "\n{\nsize 4096\n";
-		idStr		binding = va( "ravenEmitter %d %g \"%s\"\n", half, stage.density[ 0 ], smoke.c_str( ) );
+		idStr		binding = va( "ravenEmitter %d %g,%g %g,%g \"%s\"\n", half, stage.density[ 0 ], stage.density[ 1 ],
+								  stage.variance[ 0 ], stage.variance[ 1 ], smoke.c_str( ) );
 		binding += va( "impact { bounce %g,%g ", stage.bounce[ 0 ], stage.bounce[ 1 ] );
 		if ( !i ) {
 			binding += "effect \"" + name + "_land\" ";

@@ -3,8 +3,51 @@
 static_assert( !openq4::bse::RavenExpired( 4.0f, 4.0f ) && openq4::bse::RavenExpired( 4.001f, 4.0f ) );
 static_assert( !openq4::bse::RavenTrailDue( 63.0f, 8.0f ) && openq4::bse::RavenTrailDue( 64.0f, 8.0f ) );
 static_assert( !openq4::bse::RavenTrailDue( 0.0f, 8.0f ) );
+static_assert( openq4::bse::RavenTrailDue( 0.0f, 0.0f ) && openq4::bse::RavenTrailDue( 9.0f, -3.0f ) );
 
 namespace {
+constexpr bool TrailSamplesXL( bool arena ) {
+	using openq4::bse::RavenTrailSamples;
+	const int rate	= arena ? 12 : 8;
+	int		  draws = 0, samples = 0, children = 0;
+	const int last = RavenTrailSamples(
+		arena, 4 * rate, 8.0f, 1.0f,
+		[ & ] {
+			return draws++ ? -1.0f : 1.0f;
+		},
+		[ & ]( int dif ) {
+			// A 9-unit first threshold takes two samples. Then the next
+			// 7-unit threshold accepts the first sample after the reset.
+			if ( ++samples == 4 ) {
+				return -1.0f;
+			}
+			return dif == rate ? 64.0f : 256.0f;
+		},
+		[ & ] {
+			++children;
+		} );
+	if ( last != 2 * rate || children != 2 || draws != 3 || samples != 4 ) {
+		return false;
+	}
+	// Fresh presentation, no pre-impact catch-up. An explicit zero
+	// variance still draws before the child, including the birth tick.
+	RavenTrailSamples(
+		arena, 0, 8.0f, 0.0f,
+		[ & ] {
+			return ++draws, 1.0f;
+		},
+		[ & ]( int dif ) {
+			++samples;
+			return dif == rate ? 64.0f : 0.0f;
+		},
+		[ & ] {
+			++children;
+		} );
+	return children == 3 && draws == 5 && samples == 5;
+}
+
+static_assert( TrailSamplesXL( false ) && TrailSamplesXL( true ) );
+
 constexpr bool EmitterStepXL( float damping, float afterRest ) {
 	float rate = 40.0f;
 	using openq4::bse::EmitterSpinStep;

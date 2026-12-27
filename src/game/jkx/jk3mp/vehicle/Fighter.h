@@ -66,9 +66,14 @@ constexpr float FighterNoseRateJK3MP( int flags ) {
 	return flags & 0x10 ? 50.0f : flags & 1 ? 20.0f : 0.0f;
 }
 
+// Both release and OpenJK CGAME scale bounceDir instead of pushDir
+// for craft-to-craft hits. Opposing speeds can cancel the predicted
+// turn entirely. The server still uses the original direction.
+constexpr float FighterBounceDirectionJK3MP( float speed, float other, bool server ) {
+	return server ? 1.0f : ( speed + other ) * 0.5f;
+}
+
 constexpr float FighterPushJK3MP( float speed, float other, float mass, bool ship, bool struck, bool server ) {
-	// Both release and OpenJK CGAME scale bounceDir instead of pushDir
-	// for craft-to-craft hits. Predict the turn, leave the shove to the server.
 	if ( mass <= 0 || ( ship && !server ) ) {
 		return 0.0f;
 	}

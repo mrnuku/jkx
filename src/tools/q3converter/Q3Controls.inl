@@ -1189,6 +1189,8 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		labels[ CONTROL_FRONT ].Append( "MENUS_CLICK_FOR_HUMAN_BOTS" );
 		labels[ CONTROL_FRONT ].Append( "MENUS_BEGIN_GAME" );
 		labels[ CONTROL_FRONT ].Append( "MENUS_START_JEDI_KNIGHT_III" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_TEAM_SWITCHING" );
+		labels[ CONTROL_FRONT ].Append( "MENUS_TEAM_SWITCHING_DESC" );
 	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];

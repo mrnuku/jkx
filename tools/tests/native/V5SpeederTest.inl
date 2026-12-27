@@ -1,5 +1,10 @@
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 
+static_assert( !jkx::SpeederLookJK3SP( false, 1, false ) && !jkx::SpeederLookJK3SP( true, 0, true ) );
+static_assert( jkx::SpeederLookJK3SP( true, -1, false )[ 12 ] == 'L' );
+static_assert( jkx::SpeederLookJK3SP( true, 1, false )[ 12 ] == 'R' );
+static_assert( jkx::SpeederLookJK3SP( true, -1, true )[ 8 ] == 'I' );
+
 // Half throttle caps an already fast bike. Coasting and backing up do not.
 static_assert( jkx::SpeederSpeedJK3SP( 800, 64, 10, 4, 0, -100, 1270 ) == 640 );
 static_assert( jkx::SpeederSpeedJK3SP( 800, 127, 10.8f, 4, 0, -100, 1270 ) == 810 );

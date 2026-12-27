@@ -1510,9 +1510,22 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			}
 		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenEmitter" ) ) {
 			const float half = src->ParseFloat( );
-			mRavenDensity	 = src->ParseFloat( );
-			if ( !bse || mTraceModelIndex >= 0 || !( half > 0 && half <= 128 ) ||
-				 !( mRavenDensity >= 1 && mRavenDensity <= 1024 ) || !src->ReadToken( &token ) ||
+			mRavenDensity.x = mRavenDensity.y = src->ParseFloat( );
+			if ( src->CheckTokenString( "," ) ) {
+				mRavenDensity.y	 = src->ParseFloat( );
+				mRavenVariance.x = src->ParseFloat( );
+				if ( !src->ExpectTokenString( "," ) ) {
+					return false;
+				}
+				mRavenVariance.y = src->ParseFloat( );
+			}
+			for ( int i = 0; i < 2; ++i ) {
+				if ( !( idMath::Fabs( mRavenDensity[ i ] ) <= 1000000 &&
+						idMath::Fabs( mRavenVariance[ i ] ) <= 1000000 ) ) {
+					return false;
+				}
+			}
+			if ( !bse || mTraceModelIndex >= 0 || !( half > 0 && half <= 128 ) || !src->ReadToken( &token ) ||
 				 !token.Icmp( effect->GetName( ) ) ) {
 				return false;
 			}
@@ -2074,7 +2087,8 @@ void rvParticleTemplate::Init(void)
 	v1->mRavenCylinder.Zero( );
 	v1->mRavenTraceCylinder = false;
 	v1->mRavenEmitter = NULL;
-	v1->mRavenDensity = 0.0f;
+	v1->mRavenDensity.Set( 10, 10 );
+	v1->mRavenVariance.Set( 1, 1 );
 	v1->mRavenSpinDamping = 0.7f;
 	v1->mLengthCurve = openq4::bse::SpriteCurve( );
 	v1->mRGBCurve	= openq4::bse::SpriteCurve( );
@@ -2425,7 +2439,7 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		 mSheetRates[ 1 ] != a.mSheetRates[ 1 ] || mWorldGravity != a.mWorldGravity ||
 		 mMaterialChoices != a.mMaterialChoices || mRavenImpact != a.mRavenImpact ||
 		 mRavenCylinder != a.mRavenCylinder || mRavenTraceCylinder != a.mRavenTraceCylinder ||
-		 mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity ||
+		 mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity || mRavenVariance != a.mRavenVariance ||
 		 mRavenSpinDamping != a.mRavenSpinDamping ) {
 		return false;
 	}

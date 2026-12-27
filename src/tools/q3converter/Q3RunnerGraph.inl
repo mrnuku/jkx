@@ -36,7 +36,9 @@ struct runnerStage_t {
 	bool  model			  = false;
 	float		  mins[ 6 ]		  = { };
 	float		  maxs[ 6 ]		  = { };
-	float		  density[ 2 ]	  = { };
+	// FxTemplate defaults also apply when the emitter omits variance.
+	float		  density[ 2 ]	= { 10, 10 };
+	float		  variance[ 2 ] = { 1, 1 };
 	idStr		  deathFx, impactFx, emitFx;
 	bool		  death			   = false;
 	bool  shake			  = false;
@@ -164,12 +166,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			if ( !graph.IsEmpty( ) || !ReadRavenValues( lex, &graph, 1, count ) || count != 1 ) {
 				return false;
 			}
-		} else if ( stage.model && ( !key.Icmp( "min" ) || !key.Icmp( "max" ) || !key.Icmp( "density" ) ) ) {
-			if ( !RunnerRange( lex,
-							   !key.Icmp( "min" )	? stage.mins
-							   : !key.Icmp( "max" ) ? stage.maxs
-													: stage.density,
-							   !key.Icmp( "density" ) ? 1 : 3 ) ) {
+		} else if ( stage.model && ( !key.Icmp( "density" ) || !key.Icmp( "variance" ) ) ) {
+			if ( !RunnerRange( lex, !key.Icmp( "density" ) ? stage.density : stage.variance, 1 ) ) {
+				return false;
+			}
+		} else if ( stage.model && ( !key.Icmp( "min" ) || !key.Icmp( "max" ) ) ) {
+			if ( !RunnerRange( lex, !key.Icmp( "min" ) ? stage.mins : stage.maxs, 3 ) ) {
 				return false;
 			}
 		} else if ( shape && !key.Icmp( "impactfx" ) ) {

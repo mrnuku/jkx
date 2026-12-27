@@ -346,6 +346,8 @@ def _creation(doc, rect, image, navigation):
         doc.state["jk." + name] = {"type": "string", "initial": ""}
     for i in range(3):
         doc.state[f"jk.tint{i}"] = {"type": "number", "initial": 1}
+    doc.state["jk.scrollable"] = {"type": "boolean", "initial": False}
+    doc.state["jk.thumb"] = {"type": "number", "initial": 47}
     doc.state["jk.ready"] = {"type": "boolean", "initial": False}
     doc.events["jkReturnRank"] = [{"op": "setState", "values": {"jk.stage": 0}}]
     doc.events["jkSaberEscape"] = [{"op": "setState", "values": {"jk.action": "escape"}},
@@ -355,9 +357,12 @@ def _creation(doc, rect, image, navigation):
     blue = [.549, .854, 1, 1]
     white = [1, 1, 1, 1]
 
-    def text(name, key, box, color=blue, size=20):
+    def text(name, key, box, color=blue, size=20, centered=False):
+        if name in ("jaden-title", "weapon-title"):
+            box = (box[0] + 5, box[1] - 1, *box[2:])
+            size, centered = 14, True
         return label(name, key, {**rect(*box), **typeface("profont", size, 1.5 * box[3], color),
-                                 "pointer-events": keyword("none"), "text-align": keyword("center")})
+                                 "pointer-events": keyword("none"), "text-align": keyword("center" if centered else "left")})
 
     def button(name, key, box, action, option=0, *, field=None, icon=None, selected=None):
         if action:
@@ -370,7 +375,11 @@ def _creation(doc, rect, image, navigation):
         content = []
         props = rect(*box)
         if icon is not None:
-            art = picture(name + "-icon", "", {**FULL, "pointer-events": keyword("none")}, fit="fill")
+            inset = rect(1, 1, box[2] - 2, box[3] - 2) if action in ("part", "tint") else FULL
+            art = picture(name + "-icon", "", {**inset, "pointer-events": keyword("none")}, fit="fill")
+            art["properties"]["opacity"] = number(1)
+            if action == "blade":
+                art["properties"]["image-color"] = colour([.75, .75, .75, 1])
             doc.bind(name + ".image", art["id"], "image", icon)
             if action == "part":
                 art["properties"]["image-color"] = colour(white)
@@ -379,27 +388,49 @@ def _creation(doc, rect, image, navigation):
             doc.bind(name + ".visible", name, "display", _sel(_eq(icon, ""), "none", "block"))
             content.append(art)
         else:
-            caption = text(name + "-text", key, (0, 0, *box[2:]), gold, 18)
+            if action == "hilt":
+                caption = text(name + "-text", key, (30, 2, 160, 16), [.65, .65, 1, 1])
+            elif action in ("tab", "species"):
+                ink = gold if action == "tab" else [.615, .615, .956, 1]
+                caption = text(name + "-text", key, (0, -5, *box[2:]), ink, 18)
+            else:
+                caption = text(name + "-text", key, (0, -1, *box[2:]), gold,
+                               20 if action in ("next", "begin") else 22, centered=True)
             if field:
                 doc.bind(name + ".label", caption["id"], "text", _s("jk." + field))
             content.append(caption)
         if action == "tab":
             doc.bind(name + ".selected", caption["id"], "color", [_sel(selected, a, b) for a, b in zip(white, gold)])
         elif selected is not None:
-            mark = group(name + "-mark", {**FULL, "pointer-events": keyword("none"), "display": keyword("none"),
-                                         "border-color": colour(blue), "border-width": length(2),
+            mark = group(name + "-mark", {**rect(0, 0, box[2] - 1, box[3] - 1),
+                                         "pointer-events": keyword("none"), "display": keyword("none"),
+                                         "border-color": colour([.66, .66, 1, 1]), "border-width": length(1.5),
                                          "box-sizing": keyword("border-box")}, [])
             doc.bind(name + ".mark", mark["id"], "display", _sel(selected, "block", "none"))
             content.append(mark)
-        glow = picture(name + "-glow", "q4-decl/jk3/controls/menu_buttonback",
-                       {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
-        states = doc.states(name, {
-            state: [(glow["id"], "opacity", number(.65 if hot else 0))]
-            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
-        })
+        # saber.menu uses a dimmed image and a frame on hover, without
+        # the text buttons' glow or a persistent list selection rectangle.
+        changes = {}
+        for state in ("default", "hover", "focus", "pressed", "disabled"):
+            hot = state in ("hover", "focus", "pressed")
+            if action == "blade":
+                changes[state] = [(art["id"], "image-color", colour(white if hot else [.75, .75, .75, 1])),
+                                  (name + "-rim", "border-color", colour([.66, .66, 1, 1] if hot else [.33, .33, .5, 1]))]
+            elif icon is None:
+                changes[state] = [(name + "-glow", "opacity", number(1 if hot else 0))]
+            else:
+                changes[state] = [(art["id"], "opacity", number(.5 if state == "disabled" else 1))]
+        if action == "blade":
+            content.append(group(name + "-rim", {**FULL, "pointer-events": keyword("none"),
+                                 "border-color": colour([.33, .33, .5, 1]),
+                                 "border-width": length(1.5), "box-sizing": keyword("border-box")}, []))
+        elif icon is None:
+            content.insert(0, picture(name + "-glow", "q4-decl/jk3/controls/menu_buttonback",
+                                      {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill"))
+        states = doc.states(name, changes)
         subject = {"species": 7, "tint": 8, "tab": 9 + option, "part": 14, "scroll": 14,
                    None: 12, "next": 13, "hilt": 7, "blade": 8, "back": 9, "begin": 10}[action]
-        return group(name, props, [glow, *content], control={"role": "button", "label": key, "states": states,
+        return group(name, props, content, control={"role": "button", "label": key, "states": states,
                                                            "detail": subject,
                                                            "event": name if action else "jk-back"})
 
@@ -433,7 +464,7 @@ def _creation(doc, rect, image, navigation):
                                "box-sizing": keyword("border-box"), "background-color": colour([.66, .66, 1, .25]),
                                "border-color": colour([.66, .66, 1, 1]), "border-width": length(1.5)}, []))
     for i in range(9):
-        character.append(button(f"jaden-tint{i}", "#str_91208043", (32 + 32*i, 170, 31, 31), "tint", i,
+        character.append(button(f"jaden-tint{i}", "#str_91208043", (31 + 32*i, 169, 32, 32), "tint", i,
                                 icon=_s(f"jk.swatch{i}"), selected=_eq(_s("jk.chosen3"), i)))
     for i, x in enumerate((30, 126, 224)):
         character.append(button(f"jaden-tab{i}", f"#str_{91208045 + i*2}", (x, 280, 90, 16), "tab", i,
@@ -451,11 +482,19 @@ def _creation(doc, rect, image, navigation):
     current = _sel(_eq(_s("jk.tab"), 0), _s("jk.chosen0"),
                    _sel(_eq(_s("jk.tab"), 1), _s("jk.chosen1"), _s("jk.chosen2")))
     for i in range(4):
-        character.append(button(f"jaden-part{i}", "#str_91208044", (32 + i*72, 308, 71, 72), "part", i,
+        character.append(button(f"jaden-part{i}", "#str_91208044", (31 + i*72, 307, 72, 72), "part", i,
                                 icon=_s(f"jk.part{i}"), selected=_eq(current, {"op": "+", "args": [_s("jk.first"), i]})))
-    for i, (side, delta) in enumerate((("up", -1), ("dwn", 1))):
-        character.append(button("jaden-" + side, "#str_91208044", (31 + i*276, 383, 16, 16), "scroll", delta,
-                                icon=f"q4-decl/jk3/controls/scrollbar_arrow_{side}_a"))
+    scroll = []
+    for ident, material, x, width in (("track", "scrollbar", 46, 261), ("thumb", "scrollbar_thumb", 47, 16)):
+        scroll.append(picture("jaden-" + ident, "q4-decl/jk3/controls/" + material,
+                              {**rect(x, 382, width, 16), "image-blend": keyword("additive"),
+                               "pointer-events": keyword("none")}, fit="fill"))
+    doc.bind("jaden-thumb.left", "jaden-thumb", "left", {"op": "*", "args": [_s("jk.thumb"), 1.5]})
+    for side, x, delta in (("left", 31, -1), ("right", 305, 1)):
+        scroll.append(button("jaden-" + side, "#str_91208044", (x, 382, 16, 16), "scroll", delta,
+                             icon=f"q4-decl/jk3/player_setup/scrollbar_arrow_{side}"))
+    character.append(group("jaden-scroll", {**FULL, "display": keyword("none")}, scroll))
+    doc.bind("jaden-scroll.visible", "jaden-scroll", "display", _sel(_s("jk.scrollable"), "block", "none"))
     character.extend([button("jaden-back", "#str_91208051", (59, 444, 130, 24), None),
                       button("jaden-next", "#str_91208072", (455, 444, 130, 24), "next")])
     creation = page("jaden", 1, [("main_centerblue", 156, 154, 320, 240), ("menu_side_text", 0, 0, 160, 480),
@@ -472,13 +511,13 @@ def _creation(doc, rect, image, navigation):
              text("weapon-hilts", "#str_91200531", (240, 96, 160, 24)),
              button("weapon-cycle", "#str_91200505", (210, 130, 210, 20), "hilt", field="hiltName"),
              text("weapon-tint", "#str_91200507", (446, 96, 160, 24)),
-             text("weapon-style", "#str_91200533", (240, 190, 160, 24)),
-             text("weapon-medium", "#str_91200535", (400, 190, 160, 24)),
+             text("weapon-style", "#str_91200533", (240, 190, 160, 24), [.65, .65, 1, 1]),
+             text("weapon-medium", "#str_91200535", (400, 190, 160, 24), [.65, .65, 1, 1]),
              button("weapon-back", "#str_91200540", (59, 444, 130, 24), "back"),
              button("weapon-begin", "#str_91210913", (455, 444, 130, 24), "begin")]
     for i, color in enumerate(("blue", "green", "orange", "purple", "yellow")):
         saber.append(button("weapon-" + color, "#str_91200507", (446 + i*34, 124, 24, 24), "blade", i,
-                            icon="q4-decl/jk3/saber_menu/saber_icon_" + color, selected=_eq(_s("jk.blade"), i)))
+                            icon="q4-decl/jk3/saber_menu/saber_icon_" + color))
     art = [("sabermenu_back", 0, 0, 640, 480), ("sabermenu_box", 4, 66, 219, 165)]
     for x in (212, 418):
         art.extend([("sabermenu_box_top", x, 66, 219, 60), ("sabermenu_box_bottom", x, 126, 219, 60)])

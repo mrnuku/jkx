@@ -1433,3 +1433,9 @@ Academy MP g_trigger calls TeleportPlayer with angles. Apply 160 ms of knockback
 ### XL340 Creation and flight
 
 Since 33f21852c the campaign fighter reaches FlyFighter. Like BG_FighterUpdate it tests the supplied bounds down to landingHeight. Only arena flight rotates the hull. Compare two bank angles over a ledge. Initial knockback suppresses both campaign dry drag terms while water still contributes. In MP ProcessOrientCommands retains forced heading without a rider until expiry. G_VehicleDamageBoxSizing overwrites back from nose twice after all wings break. The level box degenerates and banking can invert it. Vehicle collision needs a valid bounds decision and clear versus obstructed checks.
+
+### XL350 Classic controls and trails
+
+Academy SpeederNPC AnimateRiders checks use plus strafe before turbo, air and bank. Saber hand posture and the camera's turbo exception are independent. Blaster poses use the unsuffixed look clips with 400 ms blending, turbo 50 and air 800. Verify interruption by firing.
+
+Academy MP PM_VehicleImpact uses the velocity entering the slide. MoveSpeeder captures it after hover, friction and input. CollideJK3MP uses signed average fighter speed for rebound direction and excludes world from terrain exemption. Check a reverse collision and replay across delayed contact. The RMG terrain producer and replicated speeder debounce remain open. No snapshot slots changed.

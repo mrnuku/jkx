@@ -1087,6 +1087,64 @@ def arena_draft(doc: Document, width: float) -> dict:
                                  "height": length(h*8), "flex-shrink": number(0)}, cells)
 
 
+def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows: list, by_state: dict, match: dict) -> None:
+    """The arena replaces the frag field for Duel, and the bot field for Siege."""
+    for key in ("duel", "siege", "switchAvailable"):
+        doc.state["create.draft." + key] = {"type": "boolean", "initial": False}
+    for key in ("winLabel", "switchLabel", "switchValue", "switchHint"):
+        doc.state["create.draft." + key] = {"type": "string", "initial": ""}
+    duel = {"state": "create.draft.duel"}
+    siege = {"state": "create.draft.siege"}
+    for state, hidden in (("fraglimit", {"op": "||", "args": [duel, siege]}), ("capturelimit", siege),
+                          ("timelimit", {"op": "||", "args": [siege, {"op": "&&", "args": [
+                              duel, {"state": "create.draft.academy"}]}]}), ("bots", siege)):
+        binding = next(item for item in doc.bindings if item["node"] == by_state[state]["id"] and item["property"] == "display")
+        binding["value"] = {"op": "select", "args": [hidden, "none", binding["value"]]}
+    for event, slot in (("arenaWins", 18), ("arenaSwitch", 19)):
+        doc.events[event] = [{"op": "setState", "values": {"create.slot": slot}}, {"op": "action", "action": "createDraft"}]
+    # duel_fraglimit counts wins. The native scoreboard carries at most 100.
+    key = "create.draft.wins"
+    doc.state[key] = {"type": "number", "initial": 10}
+    doc.actions["enter.arena-wins"] = {"input": "number", "operation": "ui.state.set",
+                                      "arguments": {"key": key, "value": {"input": "value"}, "event": "arenaWins"}}
+    wins = match_number_row(doc, "arena-wins", "#str_41404", width, value_x, value={"state": key},
+                            action="enter.arena-wins", minimum=0, maximum=100, message="#str_233853", row_h=row_h)
+    doc.bind("arena-wins.caption", "arena-wins-label", "text", {"state": "create.draft.winLabel"})
+    stack_row(doc, wins, width, value_x, row_h)
+    show_when(doc, wins, {"op": "&&", "args": [match, duel]})
+    rows.insert(rows.index(by_state["fraglimit"]) + 1, wins)
+
+    # Academy createserver.menu uses a right aligned prompt and an adjacent
+    # Yes/No ownerdraw. Keep its 145:35 split within the host column.
+    from build_retained_screens import picture
+    unit = width / 180
+    glow = picture("arena-switch-glow", "", {**absolute(0, 0, width, row_h), "opacity": number(0),
+                                             "pointer-events": keyword("none")}, fit="fill")
+    doc.bind("arena-switch.art", glow["id"], "image", {"op": "select", "args": [
+        siege, {"state": "create.draft.art"}, ""]})
+    children = [glow]
+    for part, x, span, align in (("Label", 0, 145, "right"), ("Value", 149, 31, "left")):
+        ident = "arena-switch-" + part.lower()
+        children.append(label(ident, PLACEHOLDER, {**absolute(x*unit, 0, span*unit, row_h),
+                              **typeface("profont", 15, row_h, [.615, .615, .956, 1]), "text-align": keyword(align),
+                              "white-space": keyword("nowrap"), "pointer-events": keyword("none"), "overflow": keyword("hidden")}))
+        doc.bind(ident + ".text", ident, "text", {"state": "create.draft.switch" + part})
+    states = doc.states("arena-switch", {kind: [(glow["id"], "opacity", number(opacity))] for kind, opacity in
+                         (("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1))})
+    button = group("arena-switch", absolute(0, 0, width, row_h), children,
+                   control={"role": "button", "event": "arenaSwitch", "detail": 4, "label": "#str_42501", "states": states})
+    doc.events["onRightClick::arena-switch"] = [{"op": "call", "event": "arenaSwitch"}]
+    hint = label("arena-switch-hint", PLACEHOLDER, {**absolute(0, row_h, width, row_h*2),
+                 **typeface("profont", 14, 16, [1, .682, 0, 1]), "text-align": keyword("center"),
+                 "white-space": keyword("normal"), "pointer-events": keyword("none"), "overflow": keyword("hidden")})
+    doc.bind("arena-switch.description", hint["id"], "text", {"state": "create.draft.switchHint"})
+    show_when(doc, hint, {"op": "==", "args": [{"state": "quickBots.detail"}, 4]})
+    switch = group("arena-switch-row", {"position": keyword("relative"), "width": length(width),
+                   "height": length(row_h*3), "flex-shrink": number(0)}, [button, hint])
+    show_when(doc, switch, {"op": "&&", "args": [match, {"state": "create.draft.switchAvailable"}]})
+    rows.insert(rows.index(by_state["bots"]) + 1, switch)
+
+
 def settings_tabs(doc: Document, width: float, value_x: float, row_h: float, modal_open: dict) -> tuple[list, dict, dict]:
     """The settings column under its tab strip: MATCH, RULES, MODIFIERS and
     SERVER. Uses display:block on create-options so rows never flex-shrink
@@ -1210,6 +1268,7 @@ def settings_tabs(doc: Document, width: float, value_x: float, row_h: float, mod
         elif node.get("control") and node["control"]["role"] != "button":
             stack_row(doc, node, width, value_x, row_h)
     draft = arena_draft(doc, width)
+    arena_limits(doc, width, value_x, row_h, rows, by_state, shows(0))
     # Keep the native selector for ordinary maps. The arena ownerdraw
     # publishes its own localized names from the chosen game's string table.
     skill_row = by_state["botskill"]["id"]

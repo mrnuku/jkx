@@ -1091,6 +1091,11 @@ void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birt
 			emitterRate[ i ] = ( GetDestRotation( )[ i ] - GetInitRotation( )[ i ] ) * 360.0f;
 		}
 		emitterPosition = mInitPos;
+		emitterVelocity = mVelocity;
+		if ( pt->mRavenEmitter ) {
+			emitterDensity	= openq4::bse::RavenRange( pt->mRavenDensity.x, pt->mRavenDensity.y, rvRandom::flrand );
+			emitterVariance = openq4::bse::RavenRange( pt->mRavenVariance.x, pt->mRavenVariance.y, rvRandom::flrand );
+		}
 	}
 }
 
@@ -1117,38 +1122,57 @@ void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, flo
 	}
 	modelStamp		 = effect->GetPresentationMsec( );
 	const idVec3 old = emitterPosition;
+	idVec3		 oldVelocity = emitterVelocity;
 	EvaluatePosition( NULL, pt, emitterPosition, time );
+	EvaluateVelocity( effect, emitterVelocity, time );
 	for ( int i = 0; i < 3; ++i ) {
 		emitterAngles[ i ] += openq4::bse::EmitterSpinStep( emitterRate[ i ], effect->GetPresentationStep( ),
 															old == emitterPosition, pt->mRavenSpinDamping );
 	}
-	if ( !pt->mRavenEmitter || !game || !effect->GetInConnectedArea( ) || GetStationary( ) ) {
+	if ( !pt->mRavenEmitter || !game || !effect->GetInConnectedArea( ) || GetStationary( ) ||
+		 mLastTrailTime < mMotionStartTime ) {
+		// Native physics has already reflected the trajectory. The new
+		// velocity and origin above seed the next frame, never bridge a bounce.
 		mLastTrailTime = time;
 		return;
 	}
-	// CEmitter samples every 8 ms, emitting only after travelling density
-	// units. Never interpolate a smoke path through a bounce.
-	mLastTrailTime	   = Max( mLastTrailTime, mMotionStartTime );
-	const idVec3 saved = mPosition;
-	idVec3		 previous;
-	EvaluatePosition( effect, pt, previous, mLastTrailTime );
-	const float step  = 0.008f;
-	const float start = mLastTrailTime;
-	for ( int i = 1; i <= 256; ++i ) {
-		const float sample = start + i * step;
-		if ( sample > time ) {
-			break;
-		}
-		idVec3 point;
-		EvaluatePosition( effect, pt, point, sample );
-		if ( openq4::bse::RavenTrailDue( ( point - previous ).LengthSqr( ), pt->mRavenDensity ) ) {
-			game->PlayEffect( pt->mRavenEmitter, effect->GetCurrentOrigin( ) + effect->GetCurrentAxis( ) * point,
-							  emitterAngles.ToMat3( ), false, vec3_origin, false, false, EC_IGNORE, vec4_one );
-			previous	   = point;
-			mLastTrailTime = sample;
-		}
-	}
-	mPosition = saved;
+	const bool	  arena	   = game->IsMultiplayer( );
+	const int	  elapsed  = idMath::Ftoi( ( time - mLastTrailTime ) * 1000.0f + 0.5f );
+	const idMat3 &axis	   = GetLocked( ) ? effect->GetCurrentAxis( ) : mInitAxis;
+	const idVec3 &origin   = GetLocked( ) ? effect->GetCurrentOrigin( ) : mInitEffectPos;
+	idVec3		  previous = old;
+	idVec3		  point, velocity;
+	const int	  advance = openq4::bse::RavenTrailSamples(
+		arena, elapsed, emitterDensity, emitterVariance,
+		[] {
+			return rvRandom::flrand( -1.0f, 1.0f );
+		},
+		[ & ]( int dif ) {
+			const float dt = dif * 0.001f;
+			velocity	   = oldVelocity + mAcceleration * dt;
+			// Raven uses velocity in both terms of the trail prediction.
+			// Only the visual child follows it, never the physical model.
+			point = previous + velocity * dt + velocity * ( dt * dt * 0.5f );
+			if ( !arena && pt->GetHasPhysics( ) && bse_physics.GetBool( ) && !session->readDemo ) {
+				idVec3	start = origin + axis * previous;
+				idVec3	end	  = origin + axis * point;
+				trace_t trace;
+				rvBSEManagerLocal::AddPerfCounter( PERF_NUM_TRACES );
+				game->Translation( trace, start, end, bse->GetTraceModel( pt->mTraceModelIndex ),
+								   CONTENTS_SOLID | CONTENTS_RENDERMODEL );
+				if ( trace.fraction < 1.0f ) {
+					return -1.0f;
+				}
+			}
+			return ( point - previous ).LengthSqr( );
+		},
+		[ & ] {
+			game->PlayEffect( pt->mRavenEmitter, origin + axis * point, emitterAngles.ToMat3( ), false, vec3_origin,
+							  false, false, EC_IGNORE, vec4_one );
+			previous	= point;
+			oldVelocity = velocity;
+		} );
+	mLastTrailTime += advance * 0.001f;
 }
 
 void rvParticle::EmitSmokeParticles(rvBSE* effect, rvSegment* child, rvParticleTemplate* pt, float time) {

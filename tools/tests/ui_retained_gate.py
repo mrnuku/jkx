@@ -346,6 +346,10 @@ struct LanguageDict {
     const char* GetString(const char* key) const {
         if (!std::strcmp(key, "#str_91210909")) return "Bots";
         if (!std::strcmp(key, "#str_91210910")) return "Select Bots";
+        if (!std::strcmp(key, "#str_91210915")) return "Team Switching";
+        if (!std::strcmp(key, "#str_91210916")) return "Switch after the first round";
+        if (!std::strcmp(key, "#str_91209617")) return "Academy Duel Limit";
+        if (!std::strcmp(key, "#str_90069616")) return "Outcast Duel Limit";
         return !std::strcmp(key, "#str_230046") ? "in mission" : !std::strcmp(key, "#str_230048") ? "saved %d min ago" :
                !std::strcmp(key, "#str_230049") ? "saved %d h ago" : !std::strcmp(key, "#str_230050") ? "saved just now" :
                !std::strcmp(key, "#str_231524") ? "%s total" : !std::strcmp(key, "#str_231525") ? "%s played" :
@@ -2145,6 +2149,34 @@ int main() {
             CHECK(create->state["create.draft.quick"] == "0");
             create->state["create.slot"] = "2"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["ui_redteam1"] == "3" && create->state["create.draft2.enabled"] == "0");
+            CHECK(create->state["create.draft.switchAvailable"] == "1" && !vars.count("g_siegeTeamSwitch"));
+            vars["bot_minPlayers"] = "2";
+            create->state["create.slot"] = "19"; s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(create->state["create.summary_players"] == "2P" && create->state["create.summary_limits"] == "--");
+            CHECK(vars["g_siegeTeamSwitch"] == "0" && vars["ui_redteam1"] == "3");
+            fileSystemObject.maps.back().Set("Siege", "0");
+            fileSystemObject.maps.back().Set("Duel", "1");
+            vars["si_gameType"] = "Duel"; vars["g_matchProfile"] = "casual";
+            vars["si_timeLimit"] = "6"; vars["si_fragLimit"] = "1";
+            s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(create->state["create.summary_limits"] == "10" && vars["bot_minPlayers"] == "2");
+            CHECK(vars["g_siegeTeamSwitch"] == "0" && create->state["create.draft.switchAvailable"] == "0");
+            CHECK(create->state["create.draft.duel"] == "1" && create->state["create.draft.wins"] == "10" &&
+                  create->state["create.draft.winLabel"] == "Academy Duel Limit");
+            create->state["create.slot"] = "18"; create->state["create.draft.wins"] = "101";
+            s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(!vars.count("duel_fraglimit") && create->state["create.draft.wins"] == "10");
+            create->state["create.draft.wins"] = "0";
+            s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(vars["duel_fraglimit"] == "0" && cvarSystemObject.archived.count("duel_fraglimit"));
+            CHECK(create->state["create.summary_limits"] == "--");
+            fileSystemObject.maps.back().Set("title", "jk2");
+            create->state["create.draft.wins"] = "100";
+            s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(vars["duel_fraglimit"] == "100" && create->state["create.draft.winLabel"] == "Outcast Duel Limit");
+            vars["si_gameType"] = "DM"; create->state["create.draft.wins"] = "5";
+            s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(vars["duel_fraglimit"] == "100" && create->state["create.draft.duel"] == "0");
             fileSystemObject.maps.pop_back();
             const auto priorMaps = fileSystemObject.maps;
             const auto priorAll = s.retainedCreateMapAllModes;
@@ -6907,9 +6939,14 @@ def main() -> int:
             elif action['operation'] == 'session.menuValue':
                 assert action['arguments']['command'] in value_allowlist and action['arguments']['value'] == {'input': 'value'}, relative
             elif action['operation'] == 'ui.state.set':
-                # A text field's Enter writes its text into the document's own
-                # state and runs an event, which asks the session.
-                assert action['input'] == 'string' and action['arguments']['value'] == {'input': 'value'} and                     action['arguments']['event'] in document['events'], relative
+                # Enter commits to local state before the session validates the field.
+                args = action['arguments']
+                if args['key'] == 'create.draft.wins':
+                    assert relative.endswith('/createserver.rui') and action['input'] == 'number', relative
+                    assert args['event'] == 'arenaWins', relative
+                else:
+                    assert action['input'] == 'string', relative
+                assert args['value'] == {'input': 'value'} and args['event'] in document['events'], relative
             elif action['operation'] == 'ui.numberDrafts.focus':
                 assert action['arguments'] == {}, relative
             else:
@@ -7004,7 +7041,8 @@ def main() -> int:
         'static bool Session_RetainedCreateSettingRequest(',
         'idUserInterface *idSessionLocal::RetainedCreateServerPage(', 'void idSessionLocal::OpenRetainedCreateServer(',
         'static const char *ArenaSlotName(', 'static const idDict *ArenaBotRoster(', 'static void PublishArenaSlots(',
-        'void idSessionLocal::PublishRetainedCreateServer(', 'void idSessionLocal::PublishRetainedCreateMaps(',
+        'static void Session_PublishCreateLimits(', 'void idSessionLocal::PublishRetainedCreateServer(',
+        'void idSessionLocal::PublishRetainedCreateMaps(',
         'static bool Session_BanListRow(', 'void idSessionLocal::PublishRetainedCreateBans(',
         'static bool Session_ReadCycleFileText(', 'static const idDict *Session_FindMapDeclByPath(',
         'static idStr Session_MapDisplayName(', 'static int Session_CycleGameTypeIndex(',

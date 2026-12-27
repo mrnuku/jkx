@@ -162,6 +162,7 @@ rvParticleTemplate& rvParticleTemplate::operator=(const rvParticleTemplate& __th
 	mRavenEmitter		 = __that.mRavenEmitter;
 	mRavenSpinDamping	 = __that.mRavenSpinDamping;
 	mRavenDensity		 = __that.mRavenDensity;
+	mRavenVariance		 = __that.mRavenVariance;
 	mRavenImpact		 = __that.mRavenImpact;
 	mRavenCylinder		 = __that.mRavenCylinder;
 	mRavenTraceCylinder	 = __that.mRavenTraceCylinder;

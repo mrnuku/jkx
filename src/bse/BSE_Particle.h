@@ -591,6 +591,9 @@ private:
 				idAngles			 emitterAngles;
 				idAngles			 emitterRate;
 				idVec3				 emitterPosition;
+				idVec3				 emitterVelocity;
+				float				 emitterDensity;
+				float				 emitterVariance;
 				int					 modelStamp = -1;
 				float				 nearScale	= 1.0f;
 				float				 tracedLength = -1.0f;
@@ -960,7 +963,8 @@ private:
 			idVec3					 mRavenCylinder	   = idVec3( 0, 0, 0 ); // size2 scale range, MP near cull squared
 			bool					 mRavenTraceCylinder = false;
 			const rvDeclEffect		*mRavenEmitter = NULL;
-			float					 mRavenDensity = 0.0f;
+			idVec2					 mRavenDensity		 = idVec2( 10, 10 );
+			idVec2					 mRavenVariance		 = idVec2( 1, 1 );
 			float					 mRavenSpinDamping = 0.7f;
 			bool					 mRavenQuad	 = false;
 			bool					 mRavenMuzzleQuad  = false;

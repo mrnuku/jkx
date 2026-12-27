@@ -9178,3 +9178,11 @@ Academy character.menu and saber.menu supply the Exit controls, white selected l
 SV_QsortEntityNumbers precedes CG_Player. Sight keeps 32 slots in entity order before projection, including duplicate debug and shell submissions. Blue carriers can receive a debug bar. Check the strict 422 boundary and offscreen overflow. Native visibility still applies.
 
 Release and retained gates passed, including 108 scene checks. No live visual qualification. Rechecks found separate gaps in trail spacing, linear fog, detached shells, station cameras and vehicle fire. FxPrimitives draws signed variance before sampling and again at each crossing in all four trees. EmitRavenTrail uses fixed density. Check zero variance and bounce reset. Siege radar range does not apply the negative fog override. Exercise a nonzero fogstart. Verify late join at a wall for pilot focus and separately with an occupied station. Check the four missing ship effects against authored muzzle and impact events.
+
+### XL350 Classic controls and trails
+
+Academy character.menu now uses the horizontal scrollbar artwork with Item_ListBox_Paint sizing. The 292-unit strip shows four 72-unit cells and hides the track when they fit. In saber.menu each blade icon rests at 75% brightness with a half-intensity rim. Focus restores full tint. The hilt label sits inside its wider glow. Classic Duel hosts set wins separately from the one-frag round. Siege exposes team switching in place of bot population. Check map changes and retained choices after switching back.
+
+CEmitter::Draw in both Raven releases and OpenJK uses 8 ms campaign samples and 12 ms arena samples. Preserve the signed random step before squaring it. Sample again at each emitted child. A bounce restarts the visual path. Verify child placement in motion and compare the native sweep with campaign point contents. The catch-up ceiling remains 256 samples.
+
+Release, 110 model scene checks, 1176 retained checks, server cards, loading holds, prompts, RBSP, text, combat and BSE math passed. The staged module matches the linked DLL. Native arena text refreshed four Academy tables. Live visual and network checks remain open.

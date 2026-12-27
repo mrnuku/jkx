@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- The Academy skin picker shows a horizontal scrollbar when needed. Saber colors brighten on focus.
+- Duel hosts can set a win limit. Academy Siege hosts can toggle side switching after refreshing the converted arena text.
+- Speeder riders can look behind with Use and strafe. Moving debris trails follow the original games’ spacing and timing.
+
 - Academy character creation restores the original Exit and Begin Game controls. Right-click to cycle species and hilts backward. Refresh converted menu text to see the new labels.
 - Both multiplayer host menus remember the difficulty for named bots.
 

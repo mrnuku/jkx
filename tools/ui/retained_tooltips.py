@@ -305,6 +305,7 @@ TOOLTIPS = {
     "create-gametype": "#str_233900",
     "create-matchtype": "#str_233901",
     "create-fraglimit": "#str_233902",
+    "arena-wins": "#str_41631",
     "create-capturelimit": "#str_233903",
     "create-controltime": "#str_233904",
     "create-timelimit": "#str_233905",

@@ -5303,3 +5303,7 @@ Map effect runners recognize the authored droidexplosion1 graphs. The converter 
 ### XL340 Creation and flight
 
 S_AddLoopSounds and EF_LESS_ATTEN give Academy paired ships and bombers a 1280 to 2530 falloff. Hide stops the loop and Show resumes only on a visible transition. Check breakage while hidden. The separate test/mikeg fighter model remains unavailable. RunnerAudio range does not establish portal and entity channel parity under pressure.
+
+### XL350 Classic controls and trails
+
+RunnerGraph reads authored density and variance ranges, defaulting to 10 and 1. RunnerDeath writes both to the model emitter, whose BSE template retains both ranges through copying and comparison. Verify old single-density declarations and re-exported moving emitters separately. Other graph types remain subject to the existing converter restrictions.

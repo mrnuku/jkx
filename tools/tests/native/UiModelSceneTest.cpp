@@ -333,6 +333,7 @@ static void ClassicRuntime( const char *path ) {
 				   host.calls.back( ).scene.parts[ 0 ].animation == "BOTH_WALK1",
 			   "Jaden preview uses the selected tint and walk animation" );
 		const int bodyWidth = host.calls.back( ).width;
+		Check( !runtime.FocusControl( "jaden-right", .601 ), "A short skin list hides its arrows" );
 		Check( runtime.RunEvent( "onRightClick::jaden-species", .602, effects, error ) &&
 				   std::get<double>( runtime.GetState( ).at( "jk.option" ) ) == -1 && effects.actions.size( ) == 1,
 			   "Secondary click requests the previous species" );
@@ -341,6 +342,10 @@ static void ClassicRuntime( const char *path ) {
 				   host.calls.back( ).width > bodyWidth,
 			   "Head zooms into the animated Jaden preview" );
 		const int zoomWidth = host.calls.back( ).width;
+		Check( runtime.SetState( { { "jk.scrollable", true }, { "jk.thumb", 288.0 } }, error, .66 ) &&
+				   runtime.FocusControl( "jaden-left", .66 ) && runtime.RunEvent( "jaden-left", .66, effects, error ) &&
+				   std::get<double>( runtime.GetState( ).at( "jk.option" ) ) == -1,
+			   "Horizontal skin list scrolls toward earlier choices" );
 		Check( runtime.FocusControl( "jk3-jaden-exit", .66 ) && runtime.RunEvent( "jaden-tab2", .66, effects, error ) &&
 				   runtime.Frame( view, .69 ) && std::get<double>( runtime.GetState( ).at( "summary.section" ) ) == 6 &&
 				   host.calls.back( ).width < zoomWidth && host.calls.back( ).width > bodyWidth,

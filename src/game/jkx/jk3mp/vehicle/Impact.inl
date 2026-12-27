@@ -173,6 +173,7 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 			if ( ship ) {
 				normal = collision.endpos - other->physicsObj.GetOrigin( );
 				normal.Normalize( );
+				normal *= jkx::FighterBounceDirectionJK3MP( speed, other->speed, gameLocal.isServer );
 			}
 			const float strength =
 				idMath::ClampFloat( 0.1f, 2.0f, approachVelocity.Length( ) * mass / 50.0f / 2000.0f );
@@ -196,7 +197,8 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 	// EV_PLAY_EFFECT_ID uses the vehicle's forward direction. The impact
 	// timer and effect still fire on terrain that exempts the speeder hull.
 	VehicleImpactEffectJK3( *this, viewAxis[ 0 ] );
-	const bool terrain	  = !idStr::Icmp( hit->spawnArgs.GetString( "source_classname" ), "terrain" );
+	const bool terrain =
+		hit != gameLocal.world && !idStr::Icmp( hit->spawnArgs.GetString( "source_classname" ), "terrain" );
 	const bool damageHull = jkx::ImpactDamageJK3MP( fighter, terrain, hit->spawnArgs.GetInt( "q3_spawnflags" ) );
 	if ( damageHull ) {
 		spawnArgs.SetInt( "vehLastImpactDmg", impact.magnitude );

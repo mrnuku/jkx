@@ -365,6 +365,11 @@ static void PublishCreation( idUserInterface &gui, const idDict &page, const cha
 	gui.SetStateInt( "jk.family", draft.species );
 	gui.SetStateInt( "jk.tab", draft.tab );
 	gui.SetStateInt( "jk.first", first );
+	// Item_ListBox_Paint reserves the two arrow widths, the thumb and
+	// the border. A four-cell row has no scroll controls until it overflows.
+	const int overflow = draft.count[ draft.tab ] - 4;
+	gui.SetStateBool( "jk.scrollable", overflow > 0 );
+	gui.SetStateInt( "jk.thumb", overflow > 0 ? Min( 288, 47 + 242 * first / overflow ) : 47 );
 	gui.SetStateString( "jk.skin", draft.Skin( ) );
 	gui.SetStateString( "jk.body", draft.family + "_model" );
 	gui.SetStateString( "jk.species",

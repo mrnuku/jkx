@@ -1358,3 +1358,7 @@ InitConsoleCommands adds the local campaign levelshot path. The live-player and 
 ### XL340 Creation and flight
 
 Mount spawn initializes the Academy campaign fighter deadline. Arena station ownership and native session lifetimes remain independent. Check the first occupied frame after ejection.
+
+### XL350 Classic controls and trails
+
+ReadRunnerStage accepts density and variance as separate ranges for model emitters. Non-model stages retain their own grammar. Check missing range endpoints and scalar defaults before publishing a runner.

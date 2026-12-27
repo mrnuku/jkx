@@ -5764,6 +5764,9 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 	}
 	gui->SetStateBool( "create.draft", false );
 	gui->SetStateBool( "create.draft.quick", false );
+	gui->SetStateBool( "create.draft.duel", false );
+	gui->SetStateBool( "create.draft.siege", false );
+	gui->SetStateBool( "create.draft.switchAvailable", false );
 	const idStr map = cvarSystem->GetCVarString( "si_map" );
 	for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
 		const idDict *decl = fileSystem->GetMapDecl( i );
@@ -5771,7 +5774,8 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 			continue;
 		}
 		const bool	  academy = !idStr::Icmp( decl->GetString( "title" ), "jk3" );
-		const bool	  humans  = ( academy && decl->GetBool( "Siege" ) ) || !cvarSystem->GetCVarBool( "bot_enable" );
+		const bool	  siege	  = academy && decl->GetBool( "Siege" );
+		const bool	  humans  = siege || !cvarSystem->GetCVarBool( "bot_enable" );
 		const idDict *roster  = humans ? NULL : ArenaBotRoster( academy );
 		const int	  count	  = roster ? roster->GetInt( "count" ) : 0;
 		const int	  limit	  = cvarSystem->GetCVarInteger( "si_maxPlayers" );
@@ -5779,6 +5783,47 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		gui->SetStateString( "create.draft.art", academy ? "q4-decl/jk3/hud/player/menu_blendbox"
 														 : "q4-decl/jk2/hud/player/menu_blendbox" );
 		gui->SetStateBool( "create.draft.academy", academy );
+		// In both createserver menus a duel counts wins. The one frag
+		// that ends each round is set by StartMenuServer, independently.
+		const char *profile = cvarSystem->GetCVarString( "g_matchProfile" );
+		if ( !siege && ( !*profile || !idStr::Icmp( profile, "casual" ) ) &&
+			 !idStr::Icmp( cvarSystem->GetCVarString( "si_gameType" ), "Duel" ) && decl->GetBool( "Duel" ) ) {
+			const char *key	  = academy ? "#str_91209617" : "#str_90069616";
+			const idStr label = common->GetLanguageDict( )->GetString( key );
+			if ( !label.IsEmpty( ) && label != key ) {
+				int wins = *cvarSystem->GetCVarString( "duel_fraglimit" )
+							   ? cvarSystem->GetCVarInteger( "duel_fraglimit" )
+							   : 10;
+				if ( change == 18 ) {
+					const int request = gui->State( ).GetInt( "create.draft.wins", "-1" );
+					if ( request >= 0 && request <= 100 ) { // MP_PLAYER_MAXWINS
+						wins = request;
+						cvarSystem->SetCVarInteger( "duel_fraglimit", wins, CVAR_ARCHIVE );
+					}
+				}
+				gui->SetStateBool( "create.draft.duel", true );
+				gui->SetStateString( "create.draft.winLabel", label );
+				gui->SetStateInt( "create.draft.wins", idMath::ClampInt( 0, 100, wins ) );
+			}
+		}
+		if ( siege ) {
+			gui->SetStateBool( "create.draft.siege", true );
+			const idStr label = common->GetLanguageDict( )->GetString( "#str_91210915" );
+			const idStr hint  = common->GetLanguageDict( )->GetString( "#str_91210916" );
+			if ( !label.IsEmpty( ) && label != "#str_91210915" && !hint.IsEmpty( ) && hint != "#str_91210916" ) {
+				bool swap = !*cvarSystem->GetCVarString( "g_siegeTeamSwitch" ) ||
+							cvarSystem->GetCVarBool( "g_siegeTeamSwitch" );
+				if ( change == 19 ) {
+					swap = !swap;
+					cvarSystem->SetCVarBool( "g_siegeTeamSwitch", swap, CVAR_ARCHIVE );
+				}
+				gui->SetStateBool( "create.draft.switchAvailable", true );
+				gui->SetStateString( "create.draft.switchLabel", label );
+				gui->SetStateString( "create.draft.switchValue",
+									 common->GetLanguageDict( )->GetString( swap ? "#str_42501" : "#str_42502" ) );
+				gui->SetStateString( "create.draft.switchHint", hint );
+			}
+		}
 		// Academy's quickgame2 opens quickbots on the same ui_blueteamN
 		// and ui_redteamN values. An incomplete import retains the inline list.
 		if ( academy && count > 0 && limit > 0 &&
@@ -5803,7 +5848,7 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		// Both arena UIs archive g_spSkill and default to level two. Before
 		// game registration, an absent preference is distinct from a bad
 		// saved value. Never change the native bot_skill on menu entry.
-		const bool difficulty = !academy || !decl->GetBool( "Siege" );
+		const bool difficulty = !siege;
 		int		   skill = *cvarSystem->GetCVarString( "g_spSkill" ) ? cvarSystem->GetCVarInteger( "g_spSkill" ) : 2;
 		if ( difficulty && ( change == 17 || change == -17 ) ) {
 			const long long step = static_cast<long long>( skill ) + ( change > 0 ? 1 : -1 );
@@ -11659,6 +11704,53 @@ void idSessionLocal::OpenRetainedCreateServer() {
 #endif
 }
 
+// Map selection alone can change the active limits, even within a game type.
+static void Session_PublishCreateLimits( idUserInterface *gui, int gameType ) {
+	const bool	siege		 = gui->State( ).GetBool( "create.draft.siege" );
+	const bool	duel		 = gui->State( ).GetBool( "create.draft.duel" );
+	const int	maxP		 = idMath::ClampInt( 1, 16, cvarSystem->GetCVarInteger( "si_maxPlayers" ) );
+	const int	bots		 = siege ? 0 : idMath::ClampInt( 0, 16, cvarSystem->GetCVarInteger( "bot_minPlayers" ) );
+	const idStr playersLabel = bots > 0 ? va( "%dP (+%d)", maxP, bots ) : va( "%dP", maxP );
+	idStr		limitsLabel;
+	if ( siege ) {
+		// Siege uses the objective clock and ignores automatic bot fill.
+		limitsLabel = "--";
+	} else if ( gameType == 12 ) {
+		const int waves = idMath::ClampInt( 0, 99, cvarSystem->GetCVarInteger( "si_hordeWaves" ) );
+		const int lives = idMath::ClampInt( 1, 9, cvarSystem->GetCVarInteger( "si_hordeLives" ) );
+		limitsLabel		= waves > 0 ? va( "%dW Â· %dL", waves, lives ) : va( "%dL", lives );
+	} else {
+		const int	timeLim		= duel && gui->State( ).GetBool( "create.draft.academy" )
+									  ? 0
+									  : idMath::ClampInt( 0, 60, cvarSystem->GetCVarInteger( "si_timeLimit" ) );
+		int			scoreLim	= 0;
+		const char *scoreSuffix = "";
+		if ( duel ) {
+			scoreLim = gui->State( ).GetInt( "create.draft.wins" );
+		} else if ( gameType == 3 || gameType == 4 || gameType == 10 || gameType == 11 ) {
+			scoreLim = idMath::ClampInt( 1, 999, cvarSystem->GetCVarInteger( "si_captureLimit" ) );
+		} else if ( gameType == 5 ) {
+			scoreLim	= idMath::ClampInt( 1, 999, cvarSystem->GetCVarInteger( "si_controlTime" ) );
+			scoreSuffix = "s";
+		} else if ( gameType == 7 || gameType == 8 || gameType == 9 ) {
+			scoreLim = idMath::ClampInt( 0, 60, cvarSystem->GetCVarInteger( "si_roundLimit" ) );
+		} else {
+			scoreLim = idMath::ClampInt( 0, 999, cvarSystem->GetCVarInteger( "si_fragLimit" ) );
+		}
+		if ( scoreLim > 0 && timeLim > 0 ) {
+			limitsLabel = va( "%d%s Â· %dm", scoreLim, scoreSuffix, timeLim );
+		} else if ( scoreLim > 0 ) {
+			limitsLabel = va( "%d%s", scoreLim, scoreSuffix );
+		} else if ( timeLim > 0 ) {
+			limitsLabel = va( "%dm", timeLim );
+		} else {
+			limitsLabel = "--";
+		}
+	}
+	gui->SetStateString( "create.summary_players", playersLabel.c_str( ) );
+	gui->SetStateString( "create.summary_limits", limitsLabel.c_str( ) );
+}
+
 /*
 ===============
 idSessionLocal::PublishRetainedCreateServer
@@ -11721,38 +11813,6 @@ void idSessionLocal::PublishRetainedCreateServer( idUserInterface *gui ) {
 			}
 		}
 	}
-	const int maxP = idMath::ClampInt( 1, 16, cvarSystem->GetCVarInteger( "si_maxPlayers" ) );
-	const int bots = idMath::ClampInt( 0, 16, cvarSystem->GetCVarInteger( "bot_minPlayers" ) );
-	const idStr playersLabel = bots > 0 ? va( "%dP (+%d)", maxP, bots ) : va( "%dP", maxP );
-	idStr limitsLabel;
-	if ( gameType == 12 ) {
-		const int waves = idMath::ClampInt( 0, 99, cvarSystem->GetCVarInteger( "si_hordeWaves" ) );
-		const int lives = idMath::ClampInt( 1, 9, cvarSystem->GetCVarInteger( "si_hordeLives" ) );
-		limitsLabel		= waves > 0 ? va( "%dW Â· %dL", waves, lives ) : va( "%dL", lives );
-	} else {
-		const int timeLim = idMath::ClampInt( 0, 60, cvarSystem->GetCVarInteger( "si_timeLimit" ) );
-		int scoreLim = 0;
-		const char *scoreSuffix = "";
-		if ( gameType == 3 || gameType == 4 || gameType == 10 || gameType == 11 ) {
-			scoreLim = idMath::ClampInt( 1, 999, cvarSystem->GetCVarInteger( "si_captureLimit" ) );
-		} else if ( gameType == 5 ) {
-			scoreLim = idMath::ClampInt( 1, 999, cvarSystem->GetCVarInteger( "si_controlTime" ) );
-			scoreSuffix = "s";
-		} else if ( gameType == 7 || gameType == 8 || gameType == 9 ) {
-			scoreLim = idMath::ClampInt( 0, 60, cvarSystem->GetCVarInteger( "si_roundLimit" ) );
-		} else {
-			scoreLim = idMath::ClampInt( 0, 999, cvarSystem->GetCVarInteger( "si_fragLimit" ) );
-		}
-		if ( scoreLim > 0 && timeLim > 0 ) {
-			limitsLabel = va( "%d%s Â· %dm", scoreLim, scoreSuffix, timeLim );
-		} else if ( scoreLim > 0 ) {
-			limitsLabel = va( "%d%s", scoreLim, scoreSuffix );
-		} else if ( timeLim > 0 ) {
-			limitsLabel = va( "%dm", timeLim );
-		} else {
-			limitsLabel = "--";
-		}
-	}
 	static const char *const presetKeys[] = {
 		"#str_231960", "#str_231962", "#str_231964", "#str_231966", "#str_231981", "#str_231982",
 		"#str_231983", "#str_231988", "#str_231984", "#str_231985", "#str_41308", "#str_41467"
@@ -11765,10 +11825,9 @@ void idSessionLocal::PublishRetainedCreateServer( idUserInterface *gui ) {
 		presetLabel = common->GetLanguageDict()->GetString( "#str_231960" );
 	}
 	gui->SetStateString( "create.summary_mode", modeLabel.c_str() );
-	gui->SetStateString( "create.summary_players", playersLabel.c_str() );
-	gui->SetStateString( "create.summary_limits", limitsLabel.c_str() );
 	gui->SetStateString( "create.summary_preset", presetLabel.c_str() );
 	PublishArenaSlots( gui );
+	Session_PublishCreateLimits( gui, gameType );
 	gui->StateChanged( common->GetPresentationTime() );
 #endif
 }
@@ -11940,6 +11999,7 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 	}
 	gui->SetStateString( "create.movie", movie.c_str( ) );
 	PublishArenaSlots( gui );
+	Session_PublishCreateLimits( gui, Session_RetainedCreateGameType( ) );
 	gui->StateChanged( common->GetPresentationTime() );
 #endif
 }
@@ -12903,7 +12963,7 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "createDraft" ) ) {
 		const int slot = gui->State( ).GetInt( "create.slot" );
-		if ( slot == 17 || slot == -17 ) {
+		if ( slot == 17 || slot == -17 || slot == 18 || slot == 19 ) {
 			PublishArenaSlots( gui, slot );
 			PublishRetainedCreateServer( gui );
 		} else if ( slot && slot >= -16 && slot <= 16 ) {
