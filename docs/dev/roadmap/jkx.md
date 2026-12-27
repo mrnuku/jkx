@@ -2519,43 +2519,42 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL2 script.** [Loop dispatch](../jkx-mission-source-inventory.md#xl2-script-dispatch) restores immediate entry and guarded polling in both campaigns and Academy MP. [Motion groups](../jkx-mission-source-inventory.md#xl2-motion-groups) support delayed mover joins. [Arena restart](../jkx-mission-source-inventory.md#xl2-arena-restart) isolates JK3MP interpreter lifetimes. [Cross-file task routing](../jkx-mission-source-inventory.md#xl2-task-routing) shares names across synchronous RUN calls. [FLUSH continuations](../jkx-mission-source-inventory.md#xl2-flush-continuations) detach synchronous children, conditionals and loops. [Nested task calls](../jkx-mission-source-inventory.md#xl2-nested-task-calls) propagate synchronous completion and FLUSH through DO. [Parallel task channels](../jkx-mission-source-inventory.md#xl2-parallel-task-channels) join concurrent movement, rotation and speech. [Actor task channels](../jkx-mission-source-inventory.md#xl2-actor-task-channels) track animation and navigation replacements. [Facing and location](../jkx-mission-source-inventory.md#xl2-facing-and-location) separate actor turns from contact polling and preserve server warning behavior. [Behavior and playback](../jkx-mission-source-inventory.md#xl2-behavior-and-playback) join advance-fight and ROFF orders. [Runner identity](../jkx-mission-source-inventory.md#xl2-runner-identity) separates the sender from the activator. [Computed callbacks](../jkx-mission-source-inventory.md#xl2-computed-callbacks) resolve parameters and string variables through linked map programs. [Map sources](../jkx-mission-source-inventory.md#xl2-map-behavior-sources) link initial parameters and assignments across runners. [Behavior names](../jkx-mission-source-inventory.md#xl2-behavior-names) preserve USE and DELAYED reads, copies and NPC orders. [Receiver group lifetime](../jkx-mission-source-inventory.md#xl2-receiver-group-lifetime) covers registration and later AFFECT joins. [Independent callbacks](../jkx-mission-source-inventory.md#xl2-independent-callbacks) resolve receiver tasks across script runs and restore. [Animation assignment order](../jkx-mission-source-inventory.md#xl2-animation-assignment-order) restores immediate campaign holds and explicit joins. [AFFECT registration](../jkx-mission-source-inventory.md#xl2-affect-registration) routes recipient task names before dispatch. [Receiver lifetime](../jkx-mission-source-inventory.md#xl2-receiver-lifetime) guards callbacks and loop clears across saves and alias replacement. [AFFECT operands](../jkx-mission-source-inventory.md#xl2-affect-operands) resolve parameter receivers and validate nested dispatch independently of target names. [Retained polling](../jkx-mission-source-inventory.md#xl2-retained-polling) covers signed repetitions, zero waits and nested task sleeps. Check mixed SET operands next.
 
-**XL3 widgets.** [Academy saber editor](../jkx-presentation-source-inventory.md#xl3-saber-editor) restores the original multiplayer layout in RmlUi with matching hilt and swatch hit areas. The [next three batches](../jkx-presentation-source-inventory.md#xl3-widget-navigation) added arena feeder keys and Academy briefing drag feedback, restored the retained campaign saber screens and moved shared artwork into jk3. The [edit and focus batches](../jkx-presentation-source-inventory.md#xl3-edit-fields-and-style-focus) cover arena name entry, proportional cursor painting and campaign style selection. The [movement binding batches](../jkx-presentation-source-inventory.md#xl3-movement-bindings) import the four retail layouts and wire the retained controls to native input. The [attack and weapon batches](../jkx-presentation-source-inventory.md#xl3-attack-and-weapon-bindings) add title-specific rows and tab selection. The [Force, inventory and quick-key batches](../jkx-presentation-source-inventory.md#xl3-force-inventory-and-quick-keys) cover the remaining PC binding groups. The [input options](../jkx-presentation-source-inventory.md#xl3-input-options) batches cover mouse, joystick, run and autoswitch. The [Classic pause](../jkx-presentation-source-inventory.md#xl3-classic-pause) batches connect campaign and arena navigation. [Quit and Leave](../jkx-presentation-source-inventory.md#xl3-quit-and-leave) now route confirmed actions. [About and Vote](../jkx-presentation-source-inventory.md#xl3-about-and-vote) now use live arena data and native ballot commands. [Call Vote](../jkx-presentation-source-inventory.md#xl3-call-vote) now exposes General, Game Type, Map and Kick in both arenas. [Campaign storage](../jkx-presentation-source-inventory.md#xl3-campaign-storage) now uses the two Classic save and load browsers. [Classic Setup](../jkx-presentation-source-inventory.md#xl3-classic-setup) covers Video 1, Sound and Defaults. [Video 2, gameplay options and language](../jkx-presentation-source-inventory.md#xl3-video-options-and-language) now use the four PC layouts. [Widget input and Siege scroll](../jkx-presentation-source-inventory.md#xl3-widget-input-and-siege-scroll) covers option stepping, campaign and arena list navigation and the Academy Siege frame. [Binding and edit fields](../jkx-presentation-source-inventory.md#xl3-binding-and-edit-fields) closes capture and editing across four variants at source level. [List feeders and option controls](../jkx-presentation-source-inventory.md#xl4-list-feeders-and-option-controls) covers save and arena selection, shared capture timing and the four PC slider layouts. [Text metrics and scrolling](../jkx-presentation-source-inventory.md#xl4-text-metrics-and-scrolling) covers Classic captions, campaign capture and the Siege description. [Academy loadout fields and Siege equipment](../jkx-presentation-source-inventory.md#xl4-loadout-fields-and-siege-equipment) adds independent Force scrolling and three equipment lists. Revisit the MP Rules pages with their frontend and the Outcast SP scope against retail callers. Continue in groups of two to three dependency-ordered batches per turn.
+**XL3 widgets.** [Academy saber editor](../jkx-presentation-source-inventory.md#xl3-saber-editor) restores the original multiplayer layout in RmlUi with matching hilt and swatch hit areas. The [next three batches](../jkx-presentation-source-inventory.md#xl3-widget-navigation) added arena feeder keys and Academy briefing drag feedback, restored the retained campaign saber screens and moved shared artwork into jk3. The [edit and focus batches](../jkx-presentation-source-inventory.md#xl3-edit-fields-and-style-focus) cover arena name entry, proportional cursor painting and campaign style selection. The [movement binding batches](../jkx-presentation-source-inventory.md#xl3-movement-bindings) import the four retail layouts and wire the retained controls to native input. The [attack and weapon batches](../jkx-presentation-source-inventory.md#xl3-attack-and-weapon-bindings) add title-specific rows and tab selection. The [Force, inventory and quick-key batches](../jkx-presentation-source-inventory.md#xl3-force-inventory-and-quick-keys) cover the remaining PC binding groups. The [input options](../jkx-presentation-source-inventory.md#xl3-input-options) batches cover mouse, joystick, run and autoswitch. The [Classic pause](../jkx-presentation-source-inventory.md#xl3-classic-pause) batches connect campaign and arena navigation. [Quit and Leave](../jkx-presentation-source-inventory.md#xl3-quit-and-leave) now route confirmed actions. [About and Vote](../jkx-presentation-source-inventory.md#xl3-about-and-vote) now use live arena data and native ballot commands. [Call Vote](../jkx-presentation-source-inventory.md#xl3-call-vote) now exposes General, Game Type, Map and Kick in both arenas. [Campaign storage](../jkx-presentation-source-inventory.md#xl3-campaign-storage) now uses the two Classic save and load browsers. [Classic Setup](../jkx-presentation-source-inventory.md#xl3-classic-setup) covers Video 1, Sound and Defaults. [Video 2, gameplay options and language](../jkx-presentation-source-inventory.md#xl3-video-options-and-language) now use the four PC layouts. [Widget input and Siege scroll](../jkx-presentation-source-inventory.md#xl3-widget-input-and-siege-scroll) covers option stepping, campaign and arena list navigation and the Academy Siege frame. [Binding and edit fields](../jkx-presentation-source-inventory.md#xl3-binding-and-edit-fields) closes capture and editing across four variants at source level. [List feeders and option controls](../jkx-presentation-source-inventory.md#xl4-list-feeders-and-option-controls) covers save and arena selection, shared capture timing and the four PC slider layouts. [Text metrics and scrolling](../jkx-presentation-source-inventory.md#xl4-text-metrics-and-scrolling) covers Classic captions, campaign capture and the Siege description. [Academy loadout fields and Siege equipment](../jkx-presentation-source-inventory.md#xl4-loadout-fields-and-siege-equipment) adds independent Force scrolling and three equipment lists. [Classic Rules](../jkx-presentation-source-inventory.md#xl4-classic-rules) covers both MP topic readers and identifies the dormant Outcast SP widget. Retain animated previews and front-end navigation for presentation. Continue in groups of two to three dependency-ordered batches per turn.
 
 <!-- JKX XL begin -->
-<!-- XL schedule d4eedcae867e7322e441aa4bf1ce50601ae3ac437cb882059f7ff4921b89e0a7 -->
+<!-- XL schedule 44d8e6523a149528273dad2cc217c4f53360233e6dc60815bbd3d209bb0c90e3 -->
 
-XL0 found 358 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,418 active JKX targets, including 446 scope conflicts. File reviews include 123 candidates, 368 mixed and 34 irregular files.
+XL0 found 355 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,424 active JKX targets, including 446 scope conflicts. File reviews include 123 candidates, 369 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| XL1 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 13 | 0 |
-| XL2 | script | Interpreter, runner and task dispatch | — | 5 | 0 | 5 | 5 | 0 | 9 | 136 |
-| XL3 | fx-clock | Effect clocks, scheduling and teardown | — | 4 | 4 | 6 | 4 | 0 | 1 | 0 |
-| XL4 | widgets | Binding, edit, list and text controls | menu | 1 | 1 | 0 | 1 | 0 | 4 | 8 |
-| XL5 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 6 | 0 |
-| XL6 | equip | Inventory, hilt, aim and selection feedback | — | 4 | 3 | 6 | 6 | 0 | 17 | 17 |
-| XL7 | fx-sample | Emission, curves, collision and sound | fx-clock | 4 | 4 | 4 | 4 | 0 | 1 | 0 |
-| XL8 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 5 | 0 |
-| XL9 | fx-draw | Primitive and beam submission | fx-sample | 7 | 6 | 7 | 6 | 0 | 7 | 0 |
-| XL10 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 3 | 9 | 0 | 6 | 13 |
-| XL11 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 5 | 1 | 11 | 0 |
-| XL12 | actor | Scripted actor placement and damage guards | script | 4 | 0 | 4 | 2 | 1 | 4 | 49 |
-| XL13 | match | Match commands, chat, follow and scoring | — | 1 | 6 | 1 | 6 | 1 | 4 | 0 |
-| XL14 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 4 | 0 | 6 | 13 |
-| XL15 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 4 | 4 | 1 | 11 | 2 |
-| XL16 | preview | Character choice, model list and preview | config, pose, widgets | 2 | 3 | 2 | 3 | 0 | 0 | 0 |
-| XL17 | scene | Script waits, skipping and pose restoration | pose, script | 6 | 0 | 7 | 6 | 0 | 2 | 0 |
-| XL18 | orders | Movement orders, danger and pursuit | actor | 2 | 0 | 2 | 7 | 0 | 13 | 1 |
-| XL19 | join | Server discovery and match setup | config, widgets | 0 | 7 | 0 | 7 | 1 | 2 | 0 |
-| XL20 | duel | Loadout, NPC fire and Jedi specials | actor, equip | 2 | 0 | 5 | 3 | 1 | 4 | 0 |
-| XL21 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 7 | 0 |
-| XL22 | siege | Objective state, damage and class feedback | match, widgets | 1 | 1 | 1 | 4 | 2 | 2 | 1 |
-| XL23 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 2 | 0 | 7 | 43 |
-| XL24 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 2 | 3 | 4 | 5 | 0 |
-| XL25 | view | Camera, screen blends and impact overlays | — | 2 | 3 | 2 | 4 | 4 | 1 | 0 |
-| XL26 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 5 | 2 | 4 | 3 | 0 |
-| XL27 | mech | Galak phase and weapon events | — | 2 | 0 | 0 | 0 | 6 | 2 | 0 |
-| XL28 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 6 | 3 | 12 | 0 |
+| XL1 | script | Interpreter, runner and task dispatch | — | 5 | 0 | 5 | 5 | 0 | 9 | 136 |
+| XL2 | fx-clock | Effect clocks, scheduling and teardown | — | 4 | 4 | 6 | 4 | 0 | 1 | 0 |
+| XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 6 | 0 |
+| XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 13 | 0 |
+| XL5 | equip | Inventory, hilt, aim and selection feedback | — | 4 | 3 | 6 | 6 | 0 | 17 | 17 |
+| XL6 | fx-sample | Emission, curves, collision and sound | fx-clock | 4 | 4 | 4 | 4 | 0 | 1 | 0 |
+| XL7 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 5 | 0 |
+| XL8 | fx-draw | Primitive and beam submission | fx-sample | 7 | 6 | 7 | 6 | 0 | 7 | 0 |
+| XL9 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 3 | 9 | 0 | 6 | 13 |
+| XL10 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 5 | 1 | 11 | 0 |
+| XL11 | actor | Scripted actor placement and damage guards | script | 4 | 0 | 4 | 2 | 1 | 4 | 49 |
+| XL12 | match | Match commands, chat, follow and scoring | — | 1 | 6 | 1 | 6 | 1 | 4 | 0 |
+| XL13 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 4 | 0 | 6 | 13 |
+| XL14 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 4 | 4 | 1 | 11 | 2 |
+| XL15 | preview | Character choice, model list and preview | config, pose | 2 | 3 | 2 | 3 | 0 | 0 | 0 |
+| XL16 | scene | Script waits, skipping and pose restoration | pose, script | 6 | 0 | 7 | 6 | 0 | 2 | 0 |
+| XL17 | orders | Movement orders, danger and pursuit | actor | 2 | 0 | 2 | 7 | 0 | 13 | 1 |
+| XL18 | join | Server discovery and match setup | config | 0 | 7 | 0 | 7 | 1 | 2 | 0 |
+| XL19 | duel | Loadout, NPC fire and Jedi specials | actor, equip | 2 | 0 | 5 | 3 | 1 | 4 | 0 |
+| XL20 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 7 | 0 |
+| XL21 | siege | Objective state, damage and class feedback | match | 1 | 1 | 1 | 4 | 2 | 2 | 1 |
+| XL22 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 2 | 0 | 7 | 43 |
+| XL23 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 2 | 3 | 4 | 5 | 0 |
+| XL24 | view | Camera, screen blends and impact overlays | — | 2 | 3 | 2 | 4 | 4 | 1 | 0 |
+| XL25 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 5 | 2 | 4 | 3 | 0 |
+| XL26 | mech | Galak phase and weapon events | — | 2 | 0 | 0 | 0 | 6 | 2 | 0 |
+| XL27 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 6 | 3 | 12 | 0 |
 
 Held-only groups volumes (3).
 
@@ -2567,11 +2566,11 @@ Residual file reviews have no active implementation batch. Start with the most c
 | mission | 6 | 7 | 19 |
 | modes | 5 | 10 | 19 |
 | player | 11 | 20 | 9 |
+| presentation | 12 | 35 | 8 |
 | weapon | 6 | 25 | 8 |
 | saber | 15 | 24 | 4 |
 | world | 15 | 47 | 4 |
 | npc | 8 | 28 | 1 |
-| presentation | 9 | 33 | 0 |
 | vehicle | 9 | 4 | 0 |
 | combat | 6 | 7 | 0 |
 | jedi | 5 | 19 | 0 |
