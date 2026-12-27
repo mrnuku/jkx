@@ -8372,3 +8372,49 @@ See the preceding focus pass and the earlier setup work in fab705f9d and 6a4475a
   viewport alignment, changing teams, short final lists and re-entry.
   Character preview, broader widget callbacks and save predicates
   remain separate checks. No change to network or save formats.
+
+## XL1 Academy character editor
+
+The two retail ingame_player pages contain portrait grids. Academy alone
+opens ingame_player2 from Custom. The separate page is why looking for
+an animated actor on Outcast's main setup page gives a false gap.
+This follows the retained setup batch through a previously inactive
+button and into the preview and list responsibilities. The native
+appearance menu from 577ffa895 remains available independently.
+
+- Academy d71d53e and OpenJK 260c59c2 use UI_GetCharacterCvars,
+  UI_UpdateCharacter, UI_ResetCharacterListBoxes and UI_UpdateCharacterCvars.
+  [OpenCharacterJK3MP](../../src/game/jkx/jk3mp/CharacterMenu.inl "OpenCharacterJK3MP")
+  opens a local draft. Species changes reset all four feeders. Apply
+  publishes the composite model and RGB through the existing MP cvars.
+  Back discards the draft. The containing menu retains 1dadfd95d's
+  separate name-close handling. No SP character defaults are written.
+- The 22 imported controls reuse the retained RmlUi setup document.
+  Both arena titles use the existing horizontal scrolling math, with
+  Academy's 32 and 72 unit cells distinct from the main grid.
+  [DrawCharacterPreviewJK3MP](../../src/game/jkx/jk3mp/hud/CharacterPreview.cpp "jkx::DrawCharacterPreviewJK3MP")
+  follows Item_Model_Paint using the authored bounds, angle, FOV,
+  rotation and inset. The separate render world uses native HUD
+  lighting and an isolated BOTH_WALK1 animator. It never advances
+  the player's animation or gameplay commands. Outcast MP has no
+  custom page. Both SP menus keep their own activation and persistence.
+- Release jkx-stage, native Raven text and combat policy fixtures passed.
+  Linked and staged DLL SHA-256
+  `ead2a592594ff7dfbf4c313eec5f5a287763fb028bebebba64038959ffd7af51`.
+  Muted isolated Vulkan native exports checked 59 Academy setup labels,
+  22 custom controls, six species, 84 selectable part icons and 51 tint
+  entries. Both games passed arena text checks. The already-populated
+  base-security profile rejected duplicate font output. A clean
+  camera-track export passed. Standalone test materials use local
+  image paths, so they were not copied over installed PK3-owned paths.
+- Pending grouped qualification under the preview owner includes an
+  Academy MP asset refresh with jk3mp_appearances, comparing the
+  walk, overlaid text and animated shader stages with retail, hover and
+  drag, cancelling after a species change and confirming remote model
+  and tint after Apply, team colour and Siege overrides. Keep the
+  broader four-way controls and preview outcomes partial.
+- XL3 placement review flagged mp/SetupLayout.h because its first
+  tracked method is CharacterScroll. The containing playerSetupMP_t
+  also owns both titles' name, focus, head grid, item lookup and
+  scrolling. Retain the shared type. Check the Academy list adapter
+  separately when binding the remaining shared widget methods.
