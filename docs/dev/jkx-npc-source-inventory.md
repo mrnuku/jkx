@@ -6373,3 +6373,7 @@ AI_Droid and NPC_AI_Droid call R2D2_PartsMove even for R5 on both campaign patro
 Academy MP infantry, orders, follower, grenadier and sniper fire charge burst timing on admission, including failed launches. A callback can change the weapon. Academy Wampa and Rancor release use absolute victim bounds and reject initial overlaps. Wampa corpses receive the release pose before the living camera branch. Check interrupted carries separately. Outcast Mark I, Mark II and Interrogator deaths request droidexplosion1. Verify model deaths and component loss separately.
 
 Interrogator spawn and Sentry death share campaign hover state with the visible think path. Academy Hide silences the loop immediately. Outcast retains its audible hidden motor. Academy SP PmoveSingle suppresses a grounded forward stride after more than one second at speed five or below. Steering remains active. Check wall recovery independently of the 64 ms ankle measurement on Kejim.
+
+### XL340 Creation and flight
+
+Droid profiles share RavenLoopSound in both campaigns and Academy arenas. The ordinary radius runs from 256 to 1506. Verify fresh exports and re-entry. Creature cuts still need a replicated nonplayer limb owner in Academy MP. Check late join and an obstructed release. Steering does not establish boot contact. Measure the low ankle window over 64 ms through direction changes and remote playback.

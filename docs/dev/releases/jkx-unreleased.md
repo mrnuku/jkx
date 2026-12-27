@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Academy character creation restores the original Exit and Begin Game controls. Right-click to cycle species and hilts backward. Refresh converted menu text to see the new labels.
+- Both multiplayer host menus remember the difficulty for named bots.
+
 - Classic difficulty menus keep your choice highlighted while you browse the other buttons. Academy hosts can edit all 16 Quick Bots slots in one dialog. Refresh the converted interface text for the new labels.
 - The campaign levelshot command captures a square map preview without the HUD.
 

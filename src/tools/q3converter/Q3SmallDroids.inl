@@ -136,7 +136,7 @@ bool SmallDroids( assetSet_t &assets, idStr &out ) {
 					idStr member = va( "sound/chars/mouse/misc/%s.mp3", cue );
 					if ( !idStr::Cmp( cue, "motor" ) ) {
 						member = "sound/chars/mouse/misc/mouse_lp.wav";
-						sounds += "looping\n";
+						sounds += RavenLoopSound( true, false );
 					} else if ( !idStr::Cmp( cue, "death" ) ) {
 						member = "sound/chars/mouse/misc/death1.mp3";
 					} else if ( !idStr::Cmp( cue, "shocked" ) ) {

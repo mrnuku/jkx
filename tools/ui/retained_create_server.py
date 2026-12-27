@@ -901,8 +901,8 @@ def quick_bots(doc: Document) -> dict:
         name = f"quick-bot{slot}"
         key = f"create.draft{slot}"
         tint = [.65, .65, 1, 1] if slot % 2 else [1, .2, .2, 1]
-        number_ink = ink(name + "-number", box(0, 0, 20, 20, 196, 20), 14, tint, state=key + ".number")
-        bot = ink(name + "-name", box(20, 0, 176, 20, 196, 20), 14, tint, state=key)
+        number_ink = ink(name + "-number", box(0, -4, 20, 20, 196, 20), 14, tint, state=key + ".number")
+        bot = ink(name + "-name", box(20, -4, 176, 20, 196, 20), 14, tint, state=key)
         bot["properties"]["text-align"] = keyword("left")
         opened = {"op": ">=", "args": [{"state": "create.maxplayers"}, slot]}
         doc.bind(name + ".color", bot["id"], "color",
@@ -991,8 +991,12 @@ def arena_draft(doc: Document, width: float) -> dict:
     hint = label("quick-hint0", PLACEHOLDER, {**absolute(0, 192*unit, width, h),
                  **typeface("profont", 14*unit, h, [1, .682, 0, 1]), "text-align": keyword("center"),
                  "white-space": keyword("nowrap"), "overflow": keyword("hidden"), "pointer-events": keyword("none")})
-    doc.bind("quick-hint0.text", hint["id"], "text", {"state": "create.draft.quickHint0"})
-    show_when(doc, hint, {"op": "&&", "args": [quick, {"op": "==", "args": [{"state": "quickBots.detail"}, 0]}]})
+    # createserver.menu uses the same slot description as the popup.
+    select_hot = {"op": "==", "args": [{"state": "quickBots.detail"}, 0]}
+    row_hot = {"op": "==", "args": [{"state": "quickBots.detail"}, 3]}
+    doc.bind("quick-hint0.text", hint["id"], "text", {"op": "select", "args": [
+        select_hot, {"state": "create.draft.quickHint0"}, {"state": "create.draft.quickHint1"}]})
+    show_when(doc, hint, {"op": "&&", "args": [quick, {"op": "||", "args": [select_hot, row_hot]}]})
     cells.append(hint)
     doc.state["create.draft.skill"] = {"type": "boolean", "initial": False}
     # UI_SKILL is 24 units tall, immediately under Academy's two columns.
@@ -1003,6 +1007,9 @@ def arena_draft(doc: Document, width: float) -> dict:
         skill = slot == 17
         w = unit * (175 if skill else 196)
         height = h * 1.2 if skill else h
+        # Both menus give UI_SKILL a 10-unit prefix, half the numbered
+        # slot prefix. Keep the extra reverse control within that margin.
+        prefix = (10 if skill else 20) * unit
         key = "create.draft.level" if skill else f"create.draft{slot}"
         doc.state[key] = {"type": "string", "initial": ""}
         enabled = "create.draft.skill" if skill else key + ".enabled"
@@ -1022,7 +1029,7 @@ def arena_draft(doc: Document, width: float) -> dict:
             wash = ident + "-wash"
             # Both targets light the same full frame. In createserver.menu
             # Academy's difficultyfieldButton starts 25 units before its field.
-            x = 0 if back else -h
+            x = 0 if back else -prefix
             layer = picture(wash, "_white", {**absolute(left=x, top=0, width=w, height=height),
                                               "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
             art = {"state": "create.draft.art"}
@@ -1039,7 +1046,7 @@ def arena_draft(doc: Document, width: float) -> dict:
                     "white-space": keyword("nowrap"), "pointer-events": keyword("none")})
                 doc.bind(ident + ".number", ident + "-number", "text", {"state": key + ".number"})
             elif back:
-                ink = vector(ident + "-arrow", FULL, [path("arrow", [(h*.6, h*.3), (h*.35, h*.5), (h*.6, h*.7)], fill=solid(tint))])
+                ink = vector(ident + "-arrow", FULL, [path("arrow", [(prefix*.75, h*.3), (prefix*.25, h*.5), (prefix*.75, h*.7)], fill=solid(tint))])
             else:
                 ink = label(ident + "-name", PLACEHOLDER, {**FULL, **typeface("lowpixel", h * .76, h, tint),
                             "white-space": keyword("nowrap"), "overflow": keyword("hidden"), "pointer-events": keyword("none")})
@@ -1048,9 +1055,15 @@ def arena_draft(doc: Document, width: float) -> dict:
                     doc.bind(ident + ".tint", ident + "-name", "color", [
                         {"op": "select", "args": [academy, value, 1]} for value in (.615, .615, .956, 1)])
             doc.bind(ident + ".enabled", ident, "enabled", {"state": enabled})
-            buttons.append(group(ident, absolute(left=0 if back else h, top=0, width=h if back else w-h, height=height),
+            if not skill or not back:
+                ink["properties"].update(absolute(left=0, top=-4*unit, width=prefix if back else w-prefix, height=h))
+                if skill:
+                    doc.bind(ident + ".baseline", ink["id"], "top", {"op": "select", "args": [academy, 2*unit, -4*unit]})
+            buttons.append(group(ident, absolute(left=0 if back else prefix, top=0, width=prefix if back else w-prefix, height=height),
                                  [layer, ink], control={"role": "button", "label": "#str_42885" if back else "#str_42886",
                                                         "event": event, "states": states}))
+            if not skill:
+                buttons[-1]["control"]["detail"] = 3
         cell = f"arena-{slot}"
         doc.bind(cell + ".left", cell, "left", {"op": "select", "args": [
             academy, (3 if slot <= 8 else 231)*unit, jo_left + 2*unit]})

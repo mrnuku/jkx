@@ -9,6 +9,7 @@
 #include "Q3PickupText.h"
 #include "Q3RunnerCurve.h"
 #include "Q3RunnerRotation.h"
+#include "Q3Flyby.h"
 #include "Q3Arena.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"

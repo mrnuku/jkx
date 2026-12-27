@@ -2562,3 +2562,7 @@ Fighter drag uses the vehicle clock and retains water friction. Confirm late hyp
 ### XL330 Classic menus and combat
 
 Academy captive release tests absolute victim bounds and rejects an initially overlapping hull. Verify hanging idle, attack and death poses on release.
+
+### XL340 Creation and flight
+
+Flight dispatch preserves the rider boundary in Academy MP. Eject during forced steering and check the last orientation until the deadline. Campaign NPC_Begin starts the knockback window for a new fighter. Check dry and submerged drag separately.

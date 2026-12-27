@@ -28,7 +28,8 @@ template<typename InWater> constexpr int FighterWaterLevelJK3( bool arena, float
 // PM_Friction runs both the profile and FLY_VEHICLE branches in the
 // campaign. The arena skips the former and uses pm_friction without
 // pm_stopspeed. Its client support exception only applies out of water.
-// PMF_TIME_KNOCKBACK suppresses the arena's flight drag, not water drag.
+// PMF_TIME_KNOCKBACK suppresses both campaign contributions and the
+// arena's flight drag. Water still slows a ship during that interval.
 constexpr float FighterFrictionJK3( bool arena, float length, float profile, float seconds, bool onPlayer,
 									int waterLevel = 0, bool knockback = false ) {
 	if ( length < 1 ) {
@@ -37,8 +38,10 @@ constexpr float FighterFrictionJK3( bool arena, float length, float profile, flo
 	if ( arena && onPlayer && !waterLevel ) {
 		return 1;
 	}
-	float drop = arena ? length * ( knockback ? 0.0f : 6.0f ) * seconds
-					   : ( length < 100 ? 100 : length ) * profile * seconds * 2;
+	float drop = 0;
+	if ( !knockback ) {
+		drop = arena ? length * 6.0f * seconds : ( length < 100 ? 100 : length ) * profile * seconds * 2;
+	}
 	drop += length * waterLevel * seconds;
 	return drop >= length ? 0 : ( length - drop ) / length;
 }

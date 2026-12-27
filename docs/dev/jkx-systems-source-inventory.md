@@ -1354,3 +1354,7 @@ Outcast droid spawn dispatch broadens recognized profile names. Shared first-dea
 ### XL330 Classic menus and combat
 
 InitConsoleCommands adds the local campaign levelshot path. The live-player and cheat guards precede capture. Check multiplayer rejection and explicit camera paths separately.
+
+### XL340 Creation and flight
+
+Mount spawn initializes the Academy campaign fighter deadline. Arena station ownership and native session lifetimes remain independent. Check the first occupied frame after ejection.

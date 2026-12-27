@@ -190,8 +190,12 @@ def check_arena_frames():
     if page["detail"] != {"state": "quickBots.detail", "none": -1}:
         raise ValueError("Quick Bots must follow the active pointer or keyboard subject")
     for index, target in enumerate(("quick-select", "quick-bot1", "quick-done")):
-        if (controls[target]["detail"] != index or
-                values[f"quick-hint{index}.text"] != {"state": f"create.draft.quickHint{index}"}):
+        source = values[f"quick-hint{index}.text"]
+        if index == 0:
+            if source["args"][2] != {"state": "create.draft.quickHint1"}:
+                raise ValueError("Inline Academy seats must use the Quick Bots description")
+            source = source["args"][1]
+        if controls[target]["detail"] != index or source != {"state": f"create.draft.quickHint{index}"}:
             raise ValueError(f"Missing Academy description for {target}")
     for slot in range(1, 17):
         target = f"quick-bot{slot}"
@@ -204,6 +208,8 @@ def check_arena_frames():
                                      ("width", 196, 440), ("height", 20, 380)):
             if abs(props[target][key]["value"] - 100*expected/scale) > .002:
                 raise ValueError(f"Incorrect Academy Quick Bots {target} {key}")
+        if any(props[target + part]["top"]["value"] != -20 for part in ("-name", "-number")):
+            raise ValueError("Quick Bots must offset both the number and the bot name by four units")
     for edge in ("left", "right", "top", "bottom"):
         outside = controls["quick-outside-" + edge]
         if outside["focusable"] or outside["event"] != "quickBotsHide":
@@ -220,7 +226,16 @@ def check_arena_frames():
                 raise ValueError(f"{node} {dim} changed")
     for slot in range(1, 18):
         row = props[f"arena-{slot}"]
+        prefix = props[f"arena-{slot}-next"]["left"]["value"]
+        if abs(prefix - (10 if slot == 17 else 20)*unit) > .002:
+            raise ValueError(f"Incorrect arena ownerdraw offset for row {slot}")
+        if slot == 17:
+            _, academy, outcast = values["arena-17-next.baseline"]["args"]
+            if abs(academy - 2*unit) > .002 or abs(outcast + 4*unit) > .002:
+                raise ValueError("Difficulty text placement must follow the selected arena title")
         if slot <= 16:
+            if any(controls[f"arena-{slot}-{side}"]["detail"] != 3 for side in ("prev", "next")):
+                raise ValueError("Missing inline Academy seat description")
             if values[f"arena-{slot}-prev.number"] != {"state": f"create.draft{slot}.number"}:
                 raise ValueError("Slot numbers must stay separate from the dimmed name")
             for channel in values[f"arena-{slot}.ink"][:3]:
@@ -683,7 +698,7 @@ def check_controls(game):
                     raise ValueError(f"Check {title}{mode} movement row {i}")
         keys = set(re.findall(r"#str_[0-9]+", source))
         front = 91210900 if title == "jk3" else 90070900
-        keys.update(f"#str_{front+i}" for i in range(13 if title == "jk3" else 8))
+        keys.update(f"#str_{front+i}" for i in range(15 if title == "jk3" else 8))
         for language in ("english", "french", "german", "spanish"):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):

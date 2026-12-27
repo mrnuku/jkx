@@ -5299,3 +5299,7 @@ Event_Link, Event_Activate and Event_Fire retain the existing four-way runner di
 ### XL330 Classic menus and combat
 
 Map effect runners recognize the authored droidexplosion1 graphs. The converter retains sprite shader time, radial tails, light, sound and shake. Both games passed the native test-droid-explosion fixture with their own retail archives. The fixture checks FX, material and sound outputs in a disposable scene overlay. Verify delayed instances separately.
+
+### XL340 Creation and flight
+
+S_AddLoopSounds and EF_LESS_ATTEN give Academy paired ships and bombers a 1280 to 2530 falloff. Hide stops the loop and Show resumes only on a visible transition. Check breakage while hidden. The separate test/mikeg fighter model remains unavailable. RunnerAudio range does not establish portal and entity channel parity under pressure.

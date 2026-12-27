@@ -6,10 +6,16 @@ static idStr RunnerSoundBank( idStr root ) {
 }
 
 static bool RunnerAudio( assetSet_t &assets, const idStr &name, const idStr *members, int count, bool multiplayer,
-						 bool less, idStr &sounds, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+						 bool less, idStr &sounds, uint64_t &work, uint64_t &output, idList<idStr> &owned,
+						 bool loop = false ) {
 	const int full = RunnerFullVolume( outputNamespace.academy, multiplayer, less );
 	// SOUND_ATTENUATE is 0.0008 per unit after the full-volume distance.
-	sounds += "sound/" + name + va( "\n{\nminDistance %d\nmaxDistance %d\n", full, full + 1250 );
+	sounds += "sound/" + name + "\n{\n";
+	if ( loop ) {
+		sounds += RavenLoopSound( outputNamespace.academy, multiplayer, less ) + "noRandomStart\n";
+	} else {
+		sounds += va( "minDistance %d\nmaxDistance %d\n", full, RavenSilentDistance( full ) );
+	}
 	for ( int i = 0; i < count; ++i ) {
 		assetReference_t source;
 		idStr			 sample;

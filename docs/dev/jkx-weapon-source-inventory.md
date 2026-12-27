@@ -2894,3 +2894,7 @@ Loose and carried arena relics share glow calculations and retain independent re
 ### XL330 Classic menus and combat
 
 Academy PM_WeaponWampa already has its captive owner. MonsterInputJK3 admits the idle hanging strike after weapon changes and attack cooldown, clears swing state and requests BOTH_HANG_ATTACK. SaberPresentation owns the 150 ms trail. Verify switches and recovery while held. Academy MP NPC_AimAdjust, WeaponThink and FireWeapon have an armed infantry path independent of client bots. Debit each burst once before callbacks and projectile spread. Verify an armed nonclient shot after callback weapon replacement before closing the profile.
+
+### XL340 Creation and flight
+
+Since be9dc3541 Academy MP infantry can aim and request fire after a script callback. Keep the existing replication gate. Check three authoritative weapon cues, E11 launch at 2300 within two units, damage 10 and both peer poses.

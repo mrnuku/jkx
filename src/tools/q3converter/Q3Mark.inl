@@ -253,7 +253,9 @@ static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, i
 			common->Warning( "jkxQ3Convert: missing Mark cue %s", member.c_str( ) );
 			return false;
 		}
-		sounds += key + "\n{\nminDistance 2\nmaxDistance 30.48\n" + ( motor ? "looping\n" : "" ) + sample + "\n}\n";
+		sounds += key + "\n{\n";
+		sounds += motor ? RavenLoopSound( false, false ) : idStr( "minDistance 2\nmaxDistance 30.48\n" );
+		sounds += sample + "\n}\n";
 		out += va( "\"snd_%s\" \"%s\"\n", motor ? "motor" : i == 2 ? "explode" : cues[ i ], key.c_str( ) );
 	}
 	out += "}\n";
@@ -384,7 +386,7 @@ static bool BuildOutcastGroundDroids( const char *base, assetSet_t &assets, idSt
 	}
 	uint64_t work	= bspSettings_t( ).maximumReferences;
 	uint64_t output = 32u * 1024u * 1024u;
-	return ExportArenaDroidSounds( assets, "ground", &seen, work, output, owned );
+	return ExportArenaDroidSounds( assets, "ground", &seen, false, work, output, owned );
 }
 
 static void ExportJK2MarkMedia( const char *base ) {

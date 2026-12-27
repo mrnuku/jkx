@@ -280,31 +280,34 @@ inline void DrawSightHealthJK3SP( idPlayer &viewer, const renderView_t *view, bo
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	const idMaterial *white = declManager->FindMaterial( "_white" );
-	int				  count = 0;
-	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent && count < 32; ent = ent->spawnNode.Next( ) ) {
+	sightBarsJK3SP_t  bars;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
 		if ( !ent->IsType( idActor::Type ) || ent->health <= 0 ) {
 			continue;
 		}
-		// CG_Player adds debug subjects independently of the Sight shell.
-		// Blue key carriers remain eligible for the debug display.
-		bool blue = false;
-		if ( debug ) {
-			if ( ent->IsHidden( ) || !ent->GetRenderEntity( )->hModel ||
-				 ( ent == &viewer && view->viewID == viewer.entityNumber + 1 ) ) {
-				continue;
-			}
-		} else if ( !SightSubjectJK3SP( viewer, *view, *ent, rank, blue ) ) {
-			continue;
-		}
+		idVec3 origin = ent->GetPhysics( )->GetOrigin( );
+		origin.z += ent->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
+		const float distance = ( origin - viewer.GetEyePosition( ) ).LengthSqr( );
 		const int maximum = ent->spawnArgs.GetInt( "max_health", ent->spawnArgs.GetString( "health" ) );
-		idVec3	  point	  = ent->GetPhysics( )->GetOrigin( );
-		point.z += ent->GetPhysics( )->GetBounds( )[ 0 ].z + 24.0f;
-		if ( !SightHealthJK3SP( debug ? 3 : rank, blue, ent->health, maximum,
-								( point - viewer.GetEyePosition( ) ).LengthSqr( ) ) ) {
+		if ( !SightHealthJK3SP( 3, false, ent->health, maximum, distance ) ) {
 			continue;
 		}
-		++count;
-		point.z			   = ent->GetPhysics( )->GetAbsBounds( )[ 1 ].z + 13.0f;
+		// CG_Player submits debug bars independently, even on blue key
+		// carriers. A subsequent Sight shell can submit the same actor again.
+		if ( debug && !ent->IsHidden( ) && ent->GetRenderEntity( )->hModel &&
+			 ( ent != &viewer || view->viewID != viewer.entityNumber + 1 ) ) {
+			bars.Add( ent->entityNumber );
+		}
+		bool blue = false;
+		if ( rank > 2 && SightSubjectJK3SP( viewer, *view, *ent, rank, blue ) && !blue ) {
+			bars.Add( ent->entityNumber );
+		}
+	}
+	for ( int i = 0; i < bars.count; ++i ) {
+		const idEntity *ent		= gameLocal.entities[ bars.subjects[ i ] ];
+		const int		maximum = ent->spawnArgs.GetInt( "max_health", ent->spawnArgs.GetString( "health" ) );
+		idVec3			point	= ent->GetPhysics( )->GetOrigin( );
+		point.z					= ent->GetPhysics( )->GetAbsBounds( )[ 1 ].z + 13.0f;
 		const idVec3 local = ( point - view->vieworg ) * view->viewaxis.Transpose( );
 		if ( local.x <= 0.001f ) {
 			continue;

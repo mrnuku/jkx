@@ -407,8 +407,12 @@ static bool ExportFlybyMedia( const entityView_t &entities, const char *base, co
 	flybyMedia_t			media  = { assets, work, output, owned, root, "", "", "" };
 	const placedMd3Export_t debris = { pose, assets, held + PathMemory( owned ), work, output };
 	const bool				flyby  = fighter || bomber;
+	// Academy's destructive fighter and bomber set EF_LESS_ATTEN on
+	// their engine loop. The attack and destruction cues stay separate.
+	const idStr loop = "sound/vehicles/tie-bomber/loop.wav";
 	if ( !FlybyExplosion( media, base, scene, debris, flyby ) ||
-		 ( outputNamespace.academy && flyby && !media.Audio( "_loop", "sound/vehicles/tie-bomber/loop.wav", true ) ) ||
+		 ( outputNamespace.academy && flyby &&
+		   !RunnerAudio( assets, root + "_loop", &loop, 1, false, true, media.sounds, work, output, owned, true ) ) ||
 		 ( bomber && !BomberEffects( media ) ) ) {
 		common->Warning( "jkxQ3Convert: could not bind flyby effects in '%s'", scene );
 		return false;
@@ -446,5 +450,6 @@ static bool ExportFlybyMedia( const entityView_t &entities, const char *base, co
 			return false;
 		}
 	}
-	return media.Publish( );
+	// Native sound declarations are only discovered directly under sound/.
+	return media.Publish( true );
 }

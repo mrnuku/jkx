@@ -5800,14 +5800,15 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 				gui->SetStateBool( "create.draft.quick", true );
 			}
 		}
-		// UI_Skill_HandleKey wraps at the two ends. Keep the host setting
-		// that quickBots consumes after the game module reloads.
+		// Both arena UIs archive g_spSkill and default to level two. Before
+		// game registration, an absent preference is distinct from a bad
+		// saved value. Never change the native bot_skill on menu entry.
 		const bool difficulty = !academy || !decl->GetBool( "Siege" );
-		int		   skill	  = cvarSystem->GetCVarInteger( "bot_skill" );
+		int		   skill = *cvarSystem->GetCVarString( "g_spSkill" ) ? cvarSystem->GetCVarInteger( "g_spSkill" ) : 2;
 		if ( difficulty && ( change == 17 || change == -17 ) ) {
 			const long long step = static_cast<long long>( skill ) + ( change > 0 ? 1 : -1 );
 			skill				 = step < 1 ? 5 : step > 5 ? 1 : static_cast<int>( step );
-			cvarSystem->SetCVarInteger( "bot_skill", skill, CVAR_ARCHIVE );
+			cvarSystem->SetCVarInteger( "g_spSkill", skill, CVAR_ARCHIVE );
 		} else if ( skill < 1 || skill > 5 ) {
 			// UI_DrawSkill displays the first level for an invalid value.
 			skill = 1;

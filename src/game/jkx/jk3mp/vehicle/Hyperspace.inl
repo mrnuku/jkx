@@ -146,16 +146,21 @@ void jkxMount::FlightTriggerJK3MP( idEntity &volume, bool jump ) {
 }
 
 bool jkxMount::ForceHeadingJK3MP( const rvVehiclePosition &seat ) {
-	const bool jump = jkx::InHyperspaceJK3MP( gameLocal.time, hyperSpaceTime );
-	if ( !jump && turnaroundTime <= gameLocal.time ) {
+	idActor						*pilot = seat.GetDriver( );
+	const jkx::forcedHeadingMP_t heading =
+		jkx::ForcedHeadingJK3MP( gameLocal.time, hyperSpaceTime, turnaroundTime, pilot != NULL );
+	if ( heading == jkx::forcedHeadingMP_t::None ) {
 		return false;
+	}
+	if ( heading == jkx::forcedHeadingMP_t::Hold ) {
+		return true;
 	}
 	rvVehiclePosition *input	 = GetPosition( 0 );
 	input->mInputCmd.upmove		 = 127;
 	input->mInputCmd.forwardmove = 0;
 	input->mInputCmd.rightmove	 = 0;
 	const float seconds			 = MS2SEC( gameLocal.GetMSec( ) );
-	if ( jump ) {
+	if ( heading == jkx::forcedHeadingMP_t::Jump ) {
 		int matchedAxes = 0;
 		for ( int i = 0; i < 3; ++i ) {
 			const float delta = idMath::AngleDelta( hyperAngles[ i ], viewAngles[ i ] );
@@ -182,7 +187,6 @@ bool jkxMount::ForceHeadingJK3MP( const rvVehiclePosition &seat ) {
 		viewAngles.pitch -= idMath::AngleDelta( seat.mInputAngles.pitch, target.pitch ) * 0.6f * seconds;
 		viewAngles.Normalize180( );
 	}
-	idActor *pilot = seat.GetDriver( );
 	if ( pilot && pilot->IsType( idPlayer::Type ) ) {
 		static_cast<idPlayer *>( pilot )->SetViewAngles( idAngles( 0, viewAngles.yaw, 0 ) );
 	}

@@ -5,6 +5,11 @@ static_assert( jkx::FlybyMode( jkx::GAME_JK3, false, false ) == jkx::flyby_t::IN
 static_assert( jkx::FlybyMode( jkx::GAME_JK3, false, true ) == jkx::flyby_t::PAIRED );
 static_assert( jkx::FlybyMode( jkx::GAME_JK3, true, false ) == jkx::flyby_t::BOMBER );
 static_assert( jkx::FlybyMode( jkx::TITLE_UNSET, true, true ) == jkx::flyby_t::INACTIVE );
+static_assert( jkx::FlybyEngineLoop( jkx::flyby_t::BOMBER, false, false ) );
+static_assert( jkx::FlybyEngineLoop( jkx::flyby_t::PAIRED, false, false ) );
+static_assert( !jkx::FlybyEngineLoop( jkx::flyby_t::FIGHTER, false, false ) );
+static_assert( !jkx::FlybyEngineLoop( jkx::flyby_t::BOMBER, true, false ) );
+static_assert( !jkx::FlybyEngineLoop( jkx::flyby_t::PAIRED, false, true ) );
 static_assert( jkx::FighterBank( 500, -0.5f ) == 5 );
 static_assert( jkx::FighterBank( 8, 0.25f ) == -2 );
 static_assert( jkx::FighterAttack( 1023, 0.01f, 0.71f, 900, 901 ) );

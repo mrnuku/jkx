@@ -28,6 +28,10 @@ constexpr flyby_t FlybyMode( gameTitle_t title, bool bomber, bool splash ) {
 	return flyby_t::INACTIVE;
 }
 
+constexpr bool FlybyEngineLoop( flyby_t mode, bool hidden, bool broken ) {
+	return !hidden && !broken && ( mode == flyby_t::PAIRED || mode == flyby_t::BOMBER );
+}
+
 constexpr float FighterBank( float speed, float side ) {
 	return -( speed > 10.0f ? 10.0f : speed ) * side;
 }

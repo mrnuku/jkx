@@ -26,6 +26,21 @@ constexpr int RunnerFullVolume( bool academy, bool multiplayer, bool less ) {
 	return less ? ( academy ? 5 : 8 ) * 256 : 256;
 }
 
+// S_AddLoopSounds spatializes each source before merging samples.
+// Preserve the SOUND_ATTENUATE endpoints in Q4 world units. The native
+// mixer still owns occlusion, panning and the curve between the endpoints.
+constexpr int RavenSilentDistance( int full ) {
+	return full + 1250;
+}
+
+inline idStr RavenLoopSound( bool academy, bool multiplayer, bool less = false ) {
+	const int full = RunnerFullVolume( academy, multiplayer, less );
+	char	  text[ 96 ];
+	idStr::snPrintf( text, sizeof( text ), "looping\nminDistance %d\nmaxDistance %d\n", full,
+					 RavenSilentDistance( full ) );
+	return text;
+}
+
 inline bool FighterTrain( const entityView_t &entities, int i ) {
 	// SP_func_train installs the fighter as modelindex2 on the TIE flag,
 	// independently of the model2 string. The train still owns the route.

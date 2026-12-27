@@ -14862,8 +14862,9 @@ static void ExportJK2InterrogatorMedia( const char *base ) {
 			success = false;
 			break;
 		}
-		sounds += va( "interrogator_%s\n{\n%sminDistance 2\nmaxDistance 30.48\n%s\n}\n", cue.name,
-					  cue.loop ? "looping\n" : "", sample.c_str( ) );
+		sounds += va( "interrogator_%s\n{\n%s%s\n}\n", cue.name,
+					  cue.loop ? RavenLoopSound( false, false ).c_str( ) : "minDistance 2\nmaxDistance 30.48\n",
+					  sample.c_str( ) );
 		media += va( "\"snd_interrogator_%s\" \"interrogator_%s\"\n", cue.name, cue.name );
 	}
 	assets.Close( );
@@ -14941,7 +14942,8 @@ static void ExportJK2ProbeMedia( const char *base ) {
 			success = false;
 			break;
 		}
-		sounds += va( "probe_%s\n{\n%sminDistance 2\nmaxDistance 30.48\n%s\n}\n", cue.name, cue.loop ? "looping\n" : "",
+		sounds += va( "probe_%s\n{\n%s%s\n}\n", cue.name,
+					  cue.loop ? RavenLoopSound( false, false ).c_str( ) : "minDistance 2\nmaxDistance 30.48\n",
 					  sample.c_str( ) );
 		media += va( "\"snd_probe_%s\" \"probe_%s\"\n", cue.name, cue.name );
 	}
@@ -15342,7 +15344,7 @@ static void ExportJK2SentrySounds( const char *base ) {
 		if ( i < 6 ) {
 			declaration += name + "\n{\n";
 			if ( i < 2 ) {
-				declaration += "looping\n";
+				declaration += RavenLoopSound( false, false );
 			}
 			declaration += sample + "\n}\n";
 		} else {
@@ -15428,7 +15430,7 @@ static void ExportJK2BaseMouse( const char *base, bool actorOnly ) {
 	idStr motor;
 	bool  success = BindRetailSound( assets, reference, motor, owned, 16u * 1024u * 1024u, NULL, NULL );
 	if ( success ) {
-		const idStr declaration = "mouse_motor\n{\nlooping\n" + motor + "\n}\n";
+		const idStr declaration = "mouse_motor\n{\n" + RavenLoopSound( false, false ) + motor + "\n}\n";
 		success					= PublishGeneratedFile( soundDecl, declaration.c_str( ), declaration.Length( ) );
 	}
 	if ( success ) {

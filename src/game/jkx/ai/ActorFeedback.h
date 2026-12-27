@@ -41,6 +41,29 @@ constexpr int ShockJoint( int attempt, int randomJoint ) {
 	return attempt <= 5 ? randomJoint : attempt < 12 ? attempt - 5 : 6;
 }
 
+// SV_QsortEntityNumbers orders snapshot subjects before CG_AddPacketEntities.
+// An entity reusing a low slot comes first even if it spawned last. Offscreen
+// subjects still consume their slot before CG_DrawHealthBars projects them.
+struct sightBarsJK3SP_t {
+	int subjects[ 32 ] = { };
+	int count		   = 0;
+
+	constexpr void Add( int number ) {
+		if ( count == 32 && number >= subjects[ 31 ] ) {
+			return;
+		}
+		if ( count < 32 ) {
+			++count;
+		}
+		int slot = count - 1;
+		while ( slot && subjects[ slot - 1 ] > number ) {
+			subjects[ slot ] = subjects[ slot - 1 ];
+			--slot;
+		}
+		subjects[ slot ] = number;
+	}
+};
+
 constexpr bool SightHealthJK3SP( int rank, bool blue, int health, int maximum, float distanceSquared ) {
 	return rank > 2 && !blue && health > 0 && maximum > 0 && distanceSquared < 422.0f * 422.0f;
 }

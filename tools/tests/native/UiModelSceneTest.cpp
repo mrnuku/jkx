@@ -333,11 +333,16 @@ static void ClassicRuntime( const char *path ) {
 				   host.calls.back( ).scene.parts[ 0 ].animation == "BOTH_WALK1",
 			   "Jaden preview uses the selected tint and walk animation" );
 		const int bodyWidth = host.calls.back( ).width;
-		Check( runtime.RunEvent( "jaden-tab0", .61, effects, error ) && runtime.Frame( view, .66 ) &&
+		Check( runtime.RunEvent( "onRightClick::jaden-species", .602, effects, error ) &&
+				   std::get<double>( runtime.GetState( ).at( "jk.option" ) ) == -1 && effects.actions.size( ) == 1,
+			   "Secondary click requests the previous species" );
+		Check( runtime.FocusControl( "jaden-tab0", .605 ) && runtime.RunEvent( "jaden-tab0", .61, effects, error ) &&
+				   runtime.Frame( view, .66 ) && std::get<double>( runtime.GetState( ).at( "summary.section" ) ) == 9 &&
 				   host.calls.back( ).width > bodyWidth,
 			   "Head zooms into the animated Jaden preview" );
 		const int zoomWidth = host.calls.back( ).width;
-		Check( runtime.RunEvent( "jaden-tab2", .66, effects, error ) && runtime.Frame( view, .69 ) &&
+		Check( runtime.FocusControl( "jk3-jaden-exit", .66 ) && runtime.RunEvent( "jaden-tab2", .66, effects, error ) &&
+				   runtime.Frame( view, .69 ) && std::get<double>( runtime.GetState( ).at( "summary.section" ) ) == 6 &&
 				   host.calls.back( ).width < zoomWidth && host.calls.back( ).width > bodyWidth,
 			   "Lower selection reverses a partial head zoom from its current size" );
 		Check( runtime.RunEvent( "jaden-next", .7, effects, error ) && effects.actions.size( ) == 1,
@@ -350,9 +355,13 @@ static void ClassicRuntime( const char *path ) {
 				host.calls.back( ).scene.campaignBlade == 3 && host.calls.size( ) == 4 &&
 				host.calls.front( ).lease != host.calls.back( ).lease,
 			"The hilt stage replaces the character with its own preview" );
-		Check( runtime.SetState( { { "jk.blade", 4.0 } }, error, .85 ) && runtime.Frame( view, .85 ) &&
-				   host.calls.size( ) == 5 && host.calls.back( ).scene.campaignBlade == 4 &&
-				   host.calls.back( ).lease == host.calls[ 3 ].lease,
+		Check( runtime.RunEvent( "onRightClick::weapon-cycle", .82, effects, error ) &&
+				   std::get<double>( runtime.GetState( ).at( "jk.option" ) ) == -1 && effects.actions.size( ) == 1,
+			   "Secondary click requests the previous hilt" );
+		Check( runtime.FocusControl( "weapon-begin", .84 ) && runtime.SetState( { { "jk.blade", 4.0 } }, error, .85 ) &&
+				   runtime.Frame( view, .85 ) &&
+				   std::get<double>( runtime.GetState( ).at( "summary.section" ) ) == 10 && host.calls.size( ) == 5 &&
+				   host.calls.back( ).scene.campaignBlade == 4 && host.calls.back( ).lease == host.calls[ 3 ].lease,
 			   "Blade color changes retain the same hilt scene" );
 		Check( !runtime.SetState( { { "jk.blade", 5.0 } }, error, .86 ),
 			   "Reject colors outside the five campaign options" );

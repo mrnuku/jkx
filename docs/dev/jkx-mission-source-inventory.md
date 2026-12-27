@@ -4174,3 +4174,7 @@ The installed SP literals use MORELIGHT and INVISIBLE in both games, VAMPIRE in 
 ### XL330 Classic menus and combat
 
 Academy MP debits the infantry burst before NPC_CheckAttackScript. A callback replacing the equipped weapon cancels stale execution. Validate orders and follower fire with and without a replacement.
+
+### XL340 Creation and flight
+
+Both campaign G_Animate paths sample a nonclient GLM root until frame plus one reaches the end. Verify freeze and task completion on an imported skeletal range before extending Event_AdvanceModelFrame beyond its rigid model path.

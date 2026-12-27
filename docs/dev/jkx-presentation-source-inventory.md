@@ -9170,3 +9170,11 @@ Cmd_LevelShot_f and CL_GetServerCommand now reach the campaign world capture aft
 Two related reviews carry no new credit. The host editor persists bot_skill (default 3) and Cmd_QuickBotsMP reads that value on a host launch. Academy UI_Skill_HandleKey uses g_spSkill (default 2). The modal leaves the existing host preference intact. Check a fresh profile and a saved host separately. Outcast CGG2_AnimSounds and Academy CGG2_AnimEvents dispatch frame cues. MarkDeathFX is triggered by death and hover by visibility, so neither closes the missing animation cue coverage.
 
 The Release build, retained UI gate, 106 scene checks, eight exported language tables, RBSP, combat, particle and text fixtures passed. In-game visual review remains open.
+
+### XL340 Creation and flight
+
+Academy character.menu and saber.menu supply the Exit controls, white selected labels, translucent lists, Begin Game and focus descriptions. Item_Multi_HandleKey moves backward on secondary click. RmlUi dispatches that direction through CampaignCreationJK3. Refresh converted Academy text for the last page. Both arena titles use g_spSkill for named slots. Automatic fill retains bot_skill. Check the two Quick Bots layouts after a restart.
+
+SV_QsortEntityNumbers precedes CG_Player. Sight keeps 32 slots in entity order before projection, including duplicate debug and shell submissions. Blue carriers can receive a debug bar. Check the strict 422 boundary and offscreen overflow. Native visibility still applies.
+
+Release and retained gates passed, including 108 scene checks. No live visual qualification. Rechecks found separate gaps in trail spacing, linear fog, detached shells, station cameras and vehicle fire. FxPrimitives draws signed variance before sampling and again at each crossing in all four trees. EmitRavenTrail uses fixed density. Check zero variance and bounce reset. Siege radar range does not apply the negative fog override. Exercise a nonzero fogstart. Verify late join at a wall for pilot focus and separately with an occupied station. Check the four missing ship effects against authored muzzle and impact events.

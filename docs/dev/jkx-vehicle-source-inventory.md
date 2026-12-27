@@ -1429,3 +1429,7 @@ Both Academy ProcessOrientCommands paths retain the pre-turn bank while strafing
 ### XL320 Classic motion and shared decisions
 
 Academy MP g_trigger calls TeleportPlayer with angles. Apply 160 ms of knockback friction suppression from actual contact while retaining water drag. Existing snapshots imply only the interval ending at launch + 3160 ms. Later contact needs server correction. Pause shifts drop, impact and transfer deadlines. ForceHeading uses the existing real-pilot pitch gate. Check late contact, the separate NPC spawn delay and terrain impact on an RMG receiver. No new fields on the wire.
+
+### XL340 Creation and flight
+
+Since 33f21852c the campaign fighter reaches FlyFighter. Like BG_FighterUpdate it tests the supplied bounds down to landingHeight. Only arena flight rotates the hull. Compare two bank angles over a ledge. Initial knockback suppresses both campaign dry drag terms while water still contributes. In MP ProcessOrientCommands retains forced heading without a rider until expiry. G_VehicleDamageBoxSizing overwrites back from nose twice after all wings break. The level box degenerates and banking can invert it. Vehicle collision needs a valid bounds decision and clear versus obstructed checks.

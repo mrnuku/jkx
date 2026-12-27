@@ -9,8 +9,8 @@ static idStr ActorSoundBank( const idStr &root ) {
 
 // Imperial and neutral droids share cues. Publish one bank per model
 // per scene so removing a map cannot invalidate another arena.
-static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const idDict *seen, uint64_t &work,
-									uint64_t &output, idList<idStr> &owned ) {
+static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const idDict *seen, bool multiplayer,
+									uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	for ( const arenaDroid_t &droid : arenaDroids ) {
 		if ( seen && !seen->FindKey( droid.model ) && !( droid.imperial && seen->FindKey( droid.imperial ) ) ) {
 			continue;
@@ -48,7 +48,8 @@ static bool ExportArenaDroidSounds( assetSet_t &assets, const char *scene, const
 				common->Warning( "jkxQ3Convert: arena droid motor failed: %s", member );
 				return false;
 			}
-			shaders += root + "_motor\n{\nlooping\n" + path + "\n}\n";
+			// Outcast SP also uses this bank for its ground droids.
+			shaders += root + "_motor\n{\n" + RavenLoopSound( outputNamespace.academy, multiplayer ) + path + "\n}\n";
 		}
 		// Academy ships no Gonk pain clips. R2's four bands are actual WAVs.
 		const int bands = droid.painExtension ? 4 : 0;
@@ -557,7 +558,7 @@ static bool ArenaFlightMedia( assetSet_t &assets, const idStr &root, const idStr
 		}
 		shaders += shader + "\n{\n";
 		if ( cues[ i ].loop ) {
-			shaders += "looping\n";
+			shaders += RavenLoopSound( true, true );
 		}
 		shaders += path + "\n}\n";
 		fields += va( "\"snd_%s\" \"%s\"\n", cues[ i ].key, shader.c_str( ) );
@@ -884,7 +885,7 @@ static bool ExportArenaNPCs( const entityView_t &entities, const char *base, con
 			seen.SetBool( role, true );
 		}
 	}
-	if ( !ExportArenaDroidSounds( assets, scene, &seen, work, output, owned ) ) {
+	if ( !ExportArenaDroidSounds( assets, scene, &seen, true, work, output, owned ) ) {
 		return false;
 	}
 	return decl.IsEmpty( ) || PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_" + scene + "_npcs.def",
@@ -914,7 +915,7 @@ static void ExportArenaCast( const char *base ) {
 			break;
 		}
 	}
-	if ( success && ExportArenaDroidSounds( assets, "arena", NULL, work, output, owned ) &&
+	if ( success && ExportArenaDroidSounds( assets, "arena", NULL, true, work, output, owned ) &&
 		 PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_arena_npcs.def", decl.c_str( ), decl.Length( ),
 							output, owned ) ) {
 		common->Printf( "jkxQ3Convert: exported arena cast\n" );

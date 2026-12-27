@@ -61,7 +61,7 @@ void jkxFlyby::Spawn( ) {
 		spawnArgs.Delete( "fx_break" );
 		spawnArgs.Delete( "snd_break" );
 	}
-	if ( mode == jkx::flyby_t::PAIRED || bomber ) {
+	if ( jkx::FlybyEngineLoop( mode, IsHidden( ), spawnArgs.GetBool( "broken" ) ) ) {
 		StartSound( "snd_loop", SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL );
 	}
 	if ( mode == jkx::flyby_t::PAIRED ) {
@@ -69,6 +69,22 @@ void jkxFlyby::Spawn( ) {
 	} else if ( bomber || mode == jkx::flyby_t::FIGHTER ) {
 		attackDebounceTime = bomber ? gameLocal.time + 1000 : 0;
 		PostEventMS( &EV_Flyby, jkx::TARGET_FRAME_TIME );
+	}
+}
+
+void jkxFlyby::Hide( ) {
+	// CG_EntityEffects drops EF_NODRAW loops even while a mover is idle.
+	if ( jkx::FlybyEngineLoop( mode, IsHidden( ), spawnArgs.GetBool( "broken" ) ) ) {
+		StopSound( SND_CHANNEL_AMBIENT, false );
+	}
+	idMover::Hide( );
+}
+
+void jkxFlyby::Show( ) {
+	const bool hidden = IsHidden( );
+	idMover::Show( );
+	if ( hidden && jkx::FlybyEngineLoop( mode, IsHidden( ), spawnArgs.GetBool( "broken" ) ) ) {
+		StartSound( "snd_loop", SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL );
 	}
 }
 

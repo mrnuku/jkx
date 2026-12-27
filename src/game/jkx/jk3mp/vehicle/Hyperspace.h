@@ -27,6 +27,23 @@ constexpr bool InHyperspaceJK3MP( int now, int start ) {
 	return start > 0 && now - start < hyperSpaceDuration;
 }
 
+enum class forcedHeadingMP_t {
+	None,
+	Hold,
+	Boundary,
+	Jump
+};
+
+// Pmove changes the command on the rider. ProcessOrientCommands still
+// holds the last heading if a pilot leaves before the deadline.
+constexpr forcedHeadingMP_t ForcedHeadingJK3MP( int now, int start, int turnaround, bool rider ) {
+	const bool jump = InHyperspaceJK3MP( now, start );
+	if ( !jump && turnaround <= now ) {
+		return forcedHeadingMP_t::None;
+	}
+	return !rider ? forcedHeadingMP_t::Hold : jump ? forcedHeadingMP_t::Jump : forcedHeadingMP_t::Boundary;
+}
+
 constexpr float HyperTurnJK3MP( float delta, float seconds ) {
 	const float rate = 90.0f * seconds;
 	return delta > rate ? rate : delta < -rate ? -rate : delta;

@@ -95,6 +95,10 @@ void jkxMount::Spawn( ) {
 		viewAxis		 = viewAngles.ToMat3( );
 		if ( arena ) {
 			jkx::ApplyFighterHullJK3MP( *this, physicsObj, viewAngles );
+		} else {
+			// NPC_Begin sets the campaign vehicle's movement timer even
+			// though ordinary damage cannot knock the hull back.
+			spawnArgs.SetInt( "vehKnockbackUntil", gameLocal.time + 100 );
 		}
 	} else if ( arena ) {
 		jkx::ApplyGroundHullJK3MP( *this, physicsObj );

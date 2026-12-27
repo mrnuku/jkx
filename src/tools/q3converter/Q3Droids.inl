@@ -285,7 +285,11 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 			if ( !BindCampaignSound( assets, member, wave ) ) {
 				return false;
 			}
-			sounds += stem + "\n{\n" + ( cues[ j ].loop ? "looping\n" : "" ) + wave + "\n}\n";
+			sounds += stem + "\n{\n";
+			if ( cues[ j ].loop ) {
+				sounds += RavenLoopSound( true, false );
+			}
+			sounds += wave + "\n}\n";
 		}
 		if ( !plan ) {
 			out += "}\n";

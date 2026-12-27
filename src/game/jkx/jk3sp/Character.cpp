@@ -398,8 +398,9 @@ void CampaignCreationJK3( idUserInterface &gui ) {
 	const int	  count	  = page->GetInt( "speciescount" );
 	int			  species = opening ? 0 : state.GetInt( "jk.family" );
 	const bool	  cycle	  = stage == 1 && action == "species";
-	if ( cycle ) {
-		species = ( species + 1 ) % count;
+	if ( cycle && species >= 0 && species < count ) {
+		// Academy Item_Multi_HandleKey walks backward on the secondary mouse button.
+		species = option < 0 ? ( species == 0 ? count - 1 : species - 1 ) : ( species + 1 ) % count;
 	}
 	characterMenuJK3MP_t draft;
 	if ( species < 0 || species >= count || !CreationSpecies( draft, *page, species, opening ) ) {
@@ -465,7 +466,7 @@ void CampaignCreationJK3( idUserInterface &gui ) {
 		saber.hilt[ 0 ]	 = state.GetInt( "jk.hilt" );
 		saber.color[ 0 ] = state.GetInt( "jk.blade" );
 		if ( action == "hilt" ) {
-			saber.hilt[ 0 ] = ( saber.hilt[ 0 ] + 1 ) % 9;
+			saber.hilt[ 0 ] = ( saber.hilt[ 0 ] + ( option < 0 ? 8 : 1 ) ) % 9;
 		} else if ( action == "blade" ) {
 			saber.color[ 0 ] = option;
 		}

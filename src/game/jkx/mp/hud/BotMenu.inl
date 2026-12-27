@@ -48,7 +48,9 @@ static void Cmd_QuickBotsMP( const idCmdArgs &args ) {
 		limit = idMath::ClampInt( 0, limit, atoi( args.Argv( 1 ) ) );
 	}
 	const int	count = roster->GetInt( "count" );
-	const float skill = args.Argc( ) > 1 ? cvarSystem->GetCVarFloat( "bot_skill" ) : g_spSkill.GetFloat( );
+	// The host supplies the original slot limit when it reserves a seat.
+	// Both this launch and an explicit ui_quickBots use the arena preference.
+	const float skill = g_spSkill.GetFloat( );
 	for ( int row = 1; row <= 8; ++row ) {
 		for ( int side = 0; side < 2; ++side ) {
 			const bool blue = side == 0;
