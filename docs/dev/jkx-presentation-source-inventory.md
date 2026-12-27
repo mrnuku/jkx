@@ -8621,3 +8621,32 @@ The Classic in-game Setup path now handles the following work together. The reta
 Source comparison used the PC release paths (Outcast MP 85f5846 and OpenJK import 14cea156), OpenJK 260c59c2 and JKX history 060d15355, f73bc9f00 and 1d2476691. Compare ui_shared Script_Defer, Script_RunDeferred, Item_EnableShowViaCvar and Menu_SetNextCursorItem with UI_DeferMenuScript in code/ui/ui_main.cpp, codemp/ui/ui_main.c and CODE-mp/ui/ui_main.c. The one-shot rule also accounts for the later OpenJK deferred script cleanup. Both installed title archives use VideoSetup. Outcast MP also names RulesBackout, with no active producer found for its enabling state. No executable delay statement was found in the shipped menu files. Generic delayed cursors, front-end routing and arbitrary cvar expressions remain partial. Academy SP's setvid1data uses JKX's supported video restart path. The Classic interface does not expose every legacy renderer option.
 
 Release compilation, focused clangd checks, native control and Rules fixtures, native Vulkan converter exports, staged controls validation and retained document reproduction passed. Linked and staged game DLL SHA-256 was 73A025CAE081D935F8D38BAFBBBA42E3FBEEE3BFB511A45FD708A90E0AD14B2E. Pending grouped gameplay checks cover warning appearance, single cue playback, restart cancellation, each title's discard destination and a disconnect during kick selection. No live match or visual equivalence credit.
+
+## XL5 Sights, optics and weapon poses
+
+Source review and implementation at 5af20502f. The four paths were checked against the PC releases (Outcast MP 85f5846 and OpenJK import 14cea156), current OpenJK 260c59c2 and JKX history 3f2461df4, d58d1d1bc and bc64ae027. The following entries distinguish source decisions from native execution.
+
+| Decision | Change and scope |
+|---|---|
+| Classic selector | Both games ship a binary cg_drawCrosshair multi in Setup. The UI_Crosshair_HandleKey cycle and UI_DrawCrosshair owner draw are separate from that authored toggle. JKX keeps the enhanced nine-image picker and leaves Stock choices intact. |
+| SP catalog | PublishRetainedGame supplies the count, one-based selection and preview from one dictionary. |
+| MP catalog | RetainedCrosshairsCached and the published count now set the upper bound. Zero still restores the weapon sight. |
+| RmlUi input | The slider maximumValue expression tracks the list within the authored capacity. Keyboard, pointer, thumb and fill use one limit. Changing lists clears pending input and drag state. |
+| Panel sights | Both SP CG_DrawCrosshair paths use twice the selected size after the pickup pulse and respect the off switch. Private camera presentation remains in DrawPanelTurret. |
+| Vehicle sights | Academy MP resolves the occupied profile's crosshairShader before the player material. Six profiles use five distinct images. VehicleIndicators imports them alongside damage graphics. |
+| SP object tint | Both SP releases take RGB from startRGBA and replace black with white. Academy g_breakable.cpp also assigns FL_RED_CROSSHAIR from redCrosshair on brush and model breakables. Native conversion carries the original keys. Re-export affected maps to acquire them. |
+| SP turret tint | Both titles use pure red for hostile turrets. The slight green and blue components belong to enemy actors. |
+| MP devices | Compare CODE-mp/cgame/cg_draw.c 2594-2674 and codemp/cgame/cg_draw.c 4890-5240 with g_items, g_misc, g_turret and g_weapon. ReticleColorMP resolves personal ownership, team ownership, neutral and unclaimed colors in title order. |
+| Follow and health | ReticleConcealedMP checks the viewed actor on acquisition and fade. Academy viewer-health coloring suppresses the target bar. |
+| Night vision | Both SP CG_GetPlayerLightLevel paths add up to 200 from active blade length to the directed light sample. DrawGoggleMeterSP reads the existing sight grid, clamps the needle and animates the second bracket independently. The grid reader remains shared under its existing jk2 namespace. |
+| Hand samples | CG_MapTorsoToWeaponFrame and CG_AddViewWeapon map floor and ceiling independently. SP blends the last attack frame into idle. MP resets both endpoints when the incoming frame is invalid. |
+| Arena raise | Both MP variants begin with the last putaway sample before crossing into raise. Existing busy holster timing is unchanged. |
+| Animator | PresentHand drives SetFramePair through rvWeapon::Think. Fixed slots use native joint blending without starting a second animation clock. Save and snapshot layouts are unchanged. |
+
+Remaining dependencies and checks
+
+- The Academy archives name the same night vision shader layers but lack side_bit, bracket and bracket2 images. The shared meter skips absent media. The converter needs verified Academy assets before a JA-only visual comparison. Outcast assets were verified in the staged materials.
+- MP target color remains partial. AI snapshots lack dynamic allegiance, charm, seeker owner and max health. Deployed shield replicas lack the FFA owner and station replicas lack charge. Network owners must check late join, follow, ownership changes and depletion before awarding those cases. The narrower physical JK2MP shield header hosts an existing deployment class used by both titles. No wire changes were made.
+- The generic slider range is retained UI infrastructure. The hand pose helper stays with the native animator, while the mapping decisions stay in JKX. No renderer or gameplay timing changes are required.
+
+Release compilation and the native combat policy suite passed. The retained Game and MP Settings/Welcome suites exercised the 9 to 20 transition and distinct Home and End values. Generated RmlUi documents reproduce. The isolated Vulkan vehicle-actors export produced all five sight textures and declarations. Linked and staged DLL SHA-256 was C50E4A6AD5FC2C349E14F97E033480C8559DA4F969FEE5FA46DA606E98B23DA3. No campaign maps were regenerated. Pending campaign-close checks include mounted and breakable aim, goggle brightness transitions, remote equipment, cross-clip joint continuity and mid-action reload. No live verification credit.
