@@ -112,8 +112,7 @@ static void BackControls( ) {
 		return;
 	}
 	if ( controls.setup.page ) {
-		SetupCue( "setup_onesc" );
-		BackSetup( );
+		SetupEscape( );
 		return;
 	}
 	if ( controls.storage.page ) {
@@ -274,6 +273,13 @@ static void PauseInput( const char *op, bool control ) {
 	}
 	const int row = controls.row;
 	if ( ( !click && !MenuEqual( op, "enter" ) ) || !PauseAvailable( row ) ) {
+		return;
+	}
+	ActivatePause( row );
+}
+
+static void ActivatePause( int row ) {
+	if ( !PauseAvailable( row ) ) {
 		return;
 	}
 	if ( row >= QuitFirst ) {

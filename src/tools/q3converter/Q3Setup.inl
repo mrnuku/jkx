@@ -215,7 +215,8 @@ static bool SetupSlot( const idStr &title, const idDict &item, idDict &page, idS
 			// A border insets item content, not the backing panel itself.
 			page.SetVec4( slot, MenuScreenRect( page.GetVec4( "rect" ), item.GetVec4( "rect" ),
 												page.GetInt( "border" ) ? page.GetFloat( "bordersize", "1" ) : 0, 0 ) );
-			const char *fields[] = { "border", "backcolor", "bordercolor", "forecolor", "style" };
+			const char *fields[] = { "border", "backcolor", "bordercolor", "forecolor",
+									 "style",  "cvartest",	"hidecvar" };
 			for ( const char *key : fields ) {
 				if ( item.FindKey( key ) ) {
 					page.Set( slot + "_" + key, item.GetString( key ) );
@@ -312,5 +313,81 @@ static void DriverSlot( const idStr &name, idStr &slot, bool &button ) {
 	} else if ( !name.Icmp( "advancedvideo" ) || !name.Icmp( "advancedvideobutton_glow" ) ) {
 		slot   = "driver_open";
 		button = !name.Icmp( "advancedvideobutton_glow" );
+	}
+}
+
+// Preserve the suspension point. Academy SP plays the Options cue in the
+// deferred tail, while the other tabs play before testing VideoSetup.
+static bool SetupAction( idLexer &lexer, const idStr &token, idDict &data, const idStr &prefix, bool warning ) {
+	idToken target, value;
+	if ( token == "defer" ) {
+		if ( !lexer.ReadToken( &target ) || target.Icmp( "VideoSetup" ) || !lexer.ReadToken( &value ) ||
+			 ( value.Icmp( "videowarningMenu" ) && value.Icmp( "ingamevideowarningMenu" ) ) ) {
+			return false;
+		}
+		data.Set( prefix + "defer", value );
+	} else if ( token == "play" && data.FindKey( prefix + "defer" ) ) {
+		data.SetBool( prefix + "playAfterDefer", true );
+	} else if ( token == "setcvar" ) {
+		if ( !lexer.ReadToken( &target ) || !lexer.ReadToken( &value ) ) {
+			return false;
+		}
+		if ( !target.Icmp( "ui_r_modified" ) ) {
+			data.SetBool( prefix + "modified", value == "1" );
+		}
+	} else if ( !warning && token == "setfocus" ) {
+		if ( !lexer.ReadToken( &target ) ) {
+			return false;
+		}
+		idDict focus;
+		focus.Set( "name", target );
+		const int row = SetupRow( focus );
+		if ( row < 0 ) {
+			return false;
+		}
+		data.SetInt( prefix == "onopen_" ? "focus" : ( prefix + "focus" ).c_str( ), row );
+	} else if ( warning && token == "rundeferred" ) {
+		data.SetBool( prefix + "runDeferred", true );
+	} else if ( warning && token == "uiscript" ) {
+		if ( !lexer.ReadToken( &target ) ) {
+			return false;
+		}
+		target.ToLower( );
+		if ( target == "setvid1data" || target == "updatevideosetup" ) {
+			data.Set( prefix + "apply", target );
+		} else if ( target == "getvid1data" ) {
+			data.SetBool( prefix + "reset", true );
+		}
+	} else if ( warning && token == "open" ) {
+		if ( !lexer.ReadToken( &target ) || ( target.Icmp( "setupMenu" ) && target.Icmp( "ingameSetupMenu" ) ) ) {
+			return false;
+		}
+		data.Set( prefix + "open", target );
+	}
+	return true;
+}
+
+static void SetupActionFields( const idDict &item, idDict &page, const idStr &slot ) {
+	const char *fields[] = { "defer", "playAfterDefer", "modified", "runDeferred", "reset", "open", "apply", "focus" };
+	for ( const char *field : fields ) {
+		if ( item.FindKey( field ) ) {
+			page.Set( slot + "_" + field, item.GetString( field ) );
+		}
+	}
+}
+
+// Menu_PostParse resets fullscreen warning windows before adding the
+// parent border. In both SP menus the authored client rects already
+// place the panel relative to the screen.
+static void VideoWarningSlot( const idStr &name, idStr &slot, bool &button ) {
+	if ( name == "warn_background" ) {
+		slot   = "vidwarn";
+		button = true;
+	} else if ( name == "vidwarn_title" || name == "vidwarn_text1" || name == "vidwarn_text2" ||
+				name == "vidwarn_yes" || name == "vidwarn_no" ) {
+		slot = name;
+	} else if ( name == "vidwarn_yes_button" || name == "vidwarn_no_button" ) {
+		slot   = name.Left( name.Length( ) - 7 );
+		button = true;
 	}
 }

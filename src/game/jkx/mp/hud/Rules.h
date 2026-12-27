@@ -103,6 +103,44 @@ struct rulesMP_t {
 	const char *ViewPrefix( ) const;
 	const char *DescriptionPrefix( ) const;
 
+	constexpr bool EscapeCue( bool academy, bool button ) const {
+		return academy && ( button || section == 0 || section == 5 );
+	}
+
+	// Force and Weapons declare each text field just after its button.
+	// Games and Items put the group of text fields after all the buttons.
+	// Only the visible field participates in Menu_SetNextCursorItem.
+	constexpr int StepFocus( int buttons, bool back, bool view, bool reverse ) const {
+		int		   order[ 18 ] = { };
+		int		   n		   = 0;
+		const bool backFirst   = back && section > 0 && section < 5;
+		const bool inlineView  = view && ( section == 2 || section == 3 );
+		if ( buttons <= 0 || buttons > 16 ) {
+			return -1;
+		}
+		if ( backFirst ) {
+			order[ n++ ] = buttons;
+		}
+		for ( int i = 0; i < buttons; ++i ) {
+			order[ n++ ] = i;
+			if ( inlineView && selected == i ) {
+				order[ n++ ] = buttons + 1;
+			}
+		}
+		if ( view && !inlineView ) {
+			order[ n++ ] = buttons + 1;
+		}
+		if ( back && !backFirst ) {
+			order[ n++ ] = buttons;
+		}
+		for ( int i = 0; i < n; ++i ) {
+			if ( order[ i ] == focus ) {
+				return order[ ( i + n + ( reverse ? -1 : 1 ) ) % n ];
+			}
+		}
+		return order[ reverse ? n - 1 : 0 ];
+	}
+
 	constexpr int Rows( ) const {
 		return lineHeight > 0 ? height / lineHeight : 0;
 	}

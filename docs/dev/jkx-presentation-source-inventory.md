@@ -8595,3 +8595,29 @@ The registered rules cover binding rows to live data and cycling discrete option
 **Setup sounds.** Preserve play on each supported action, onESC and onClose separately. [Local playback](../../src/game/jkx/hud/Setup.inl "SetupCue") reads the imported interface shader. Academy SP uses sub_select on tab switches, esc for Escape and no driver close cue. The other three use button1 on close. Drag motion does not repeat the slider press. General script evaluation, the remaining renderer switches and unrelated front-end actions stay open.
 
 **Batch evidence.** Both classic-controls exports, the staged four-way layout and event checks, the 15 translated format templates, native row and modal-input fixtures, retained document regeneration and Release build passed. Fresh resolver diagnostics found no errors. Linked and staged game DLL SHA-256 `30CFF232BC2F1D350776344BCD66DEDD0581AC982BDA81CFD705B40B08175920`. During grouped Vulkan qualification check the device strings, mouse edges, Done, Escape and underlying draft in both games and modes. Listen for action timing separately. No gameplay or visual verification claimed.
+
+## XL4 Video continuations and focus
+
+The Classic in-game Setup path now handles the following work together. The retained document owns the original panel images and focus layers. Native text painting uses the imported localized labels, scales, face indices, offsets and colours. No retail artwork is stored in Git.
+
+| Work | Evidence and scope |
+|---|---|
+| Warning import | Q3Controls and Q3Setup read the referenced VideoSetup popup separately for each variant, including the Outcast one-pixel inset and Academy SP in-game definition. |
+| Warning rendering | Three RmlUi layouts cover the four menus. BindSetup and DrawVideoWarning keep warning focus independent of Setup and pause highlights. |
+| Modified flag | ChangeSetup latches authored ui_r_modified actions even when a value is changed back. Immediate swap interval changes do not raise it. |
+| Restart | Apply enters the separate restart page. Cancel returns to the draft. Only confirmation submits the supported native video settings. |
+| Deferred tabs | RequestSetup retains the destination and unplayed tail, including Academy SP's delayed options cue. No script string becomes a console command. |
+| Pause transfers | The five Outcast SP strip transfers use ActivatePause and recheck availability after a discard. |
+| SP discard | Outcast No continues the action. Academy No reloads Video 1. Escape reopens Setup in both titles. |
+| MP discard | Both titles resume on No or Escape. TakeDeferred consumes the pending destination before dispatch. |
+| Popup input | WarningInput traps pointer and keyboard navigation. Original item order controls traversal. Fresh entry clears stale state. |
+| Conditions | SetupPredicate applies show, hide, enable and disable masks to drawing and input. This covers the sound, demo and censorship conditions. |
+| Filtering | Vulkan publishes its sampler capability and device limit to the same config used by Setup. The unsupported row hides in SP and disables in MP. |
+| Paired options | Sway items exchange focus. Outcast restricted languages use English and the installed Chinese localization for the Taiwanese slot. |
+| Rules | MP Rules uses authored Back ordering, child focus, escape cues and the selected reader. The retained arena host owns final exit. |
+| Vote highlights | Both MP variants distinguish tab focus, the kick border after pointer exit and the map list border. Right-click on submission still cancels. |
+| Player feeder | The three-second refresh preserves the selected spawn identity or clears it when absent. A replacement in the same slot must never receive the vote. |
+
+Source comparison used the PC release paths (Outcast MP 85f5846 and OpenJK import 14cea156), OpenJK 260c59c2 and JKX history 060d15355, f73bc9f00 and 1d2476691. Compare ui_shared Script_Defer, Script_RunDeferred, Item_EnableShowViaCvar and Menu_SetNextCursorItem with UI_DeferMenuScript in code/ui/ui_main.cpp, codemp/ui/ui_main.c and CODE-mp/ui/ui_main.c. The one-shot rule also accounts for the later OpenJK deferred script cleanup. Both installed title archives use VideoSetup. Outcast MP also names RulesBackout, with no active producer found for its enabling state. No executable delay statement was found in the shipped menu files. Generic delayed cursors, front-end routing and arbitrary cvar expressions remain partial. Academy SP's setvid1data uses JKX's supported video restart path. The Classic interface does not expose every legacy renderer option.
+
+Release compilation, focused clangd checks, native control and Rules fixtures, native Vulkan converter exports, staged controls validation and retained document reproduction passed. Linked and staged game DLL SHA-256 was 73A025CAE081D935F8D38BAFBBBA42E3FBEEE3BFB511A45FD708A90E0AD14B2E. Pending grouped gameplay checks cover warning appearance, single cue playback, restart cancellation, each title's discard destination and a disconnect during kick selection. No live match or visual equivalence credit.

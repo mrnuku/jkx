@@ -20,6 +20,9 @@ def controls_document() -> dict:
     storage_yes = S(doc.boolean("storageYes"))
     storage_preview = S(doc.boolean("storageHasPreview"))
     setup = S(doc.number("setup"))
+    setup_dirty = S(doc.boolean("setupDirty"))
+    setup_anisotropy = S(doc.boolean("setupAnisotropyVisible"))
+    warning = op("==", setup, 7)
     setup_eax = S(doc.boolean("setupEax"))
     setup_focus = S(doc.number("setupFocus", -1))
     about = S(doc.boolean("about"))
@@ -30,6 +33,7 @@ def controls_document() -> dict:
     call_focus = S(doc.number("callFocus", -1))
     call_row = S(doc.number("callRow", -1))
     call_thumb = S(doc.number("callThumb"))
+    call_exited = S(doc.boolean("callBorderExited"))
     siege = S(doc.boolean("siege"))
     group = S(doc.number("group"))
     focus = S(doc.number("focus"))
@@ -70,8 +74,12 @@ def controls_document() -> dict:
             picture(name + "-right", None, x + w - 1, y + 1, 1, h - 2, tint=border),
         ]
 
-    def listbox(name, x, top, width, height, border, hot, active, row, thumb, *, campaign=False, outcast=False):
+    def listbox(name, x, top, width, height, border, hot, active, row, thumb, *,
+                campaign=False, outcast=False, exited=None):
         layers = panel(name + "-list", x, top, width, height, fill=(0, 0, .5, .25), border=border)
+        if exited is not None:
+            # Kick's mouseExit changes the initial border to opaque grey.
+            border = [sel(exited, cold, initial) for cold, initial in zip((.5, .5, .5, 1), border)]
         tint = [sel(hot, hover, normal) for hover, normal in zip(active, border)]
         for edge in layers[1:]:
             doc.bind(edge["id"] + ".tint", edge["id"], "image-color", tint)
@@ -181,7 +189,7 @@ def controls_document() -> dict:
         ("jk2sp-pause", outcast_sp, ((115, 115), (245, 115), (375, 115), (505, 115), (115, 444), (495, 444))),
         ("jk3sp-pause", academy_sp, ((7, 126), (170, 126), (340, 126), (502, 126), (255, 444), (455, 444))),
     ):
-        section(name, AND(condition, pause), [
+        section(name, AND(condition, pause, NOT(warning)), [
             picture(f"{name}-{i}", "menu_buttonback", x, y, 130, 24, additive=True,
                     show=AND(op("==", focus, i), op("==", quit_phase, 0)) if i == 4 else op("==", focus, i))
             for i, (x, y) in enumerate(positions)
@@ -244,7 +252,7 @@ def controls_document() -> dict:
             ordinary = (1, 3, 2)[i - 1]
             action = sel(academy, sel(siege, i + 8, ordinary), i)
         strip.append(picture(f"arena-pause-{i}", "menu_buttonback", 5 + i * 70, 0, 70, 32,
-                             additive=True, show=op("==", focus, action)))
+                             additive=True, show=AND(NOT(warning), op("==", focus, action))))
     section("arena-pause", AND(multiplayer, pause), strip)
 
     # ingame_about.menu and ingame_vote.menu inset their items by the
@@ -275,7 +283,7 @@ def controls_document() -> dict:
         if ja:
             layers.extend(panel(name + "-panel", 392, 77, 235, 135))
         for i in range(4):
-            layers.append(picture(f"{name}-tab-{i}", "menu_buttonback2", 271 if ja else 281,
+            layers.append(picture(f"{name}-tab-{i}", "menu_blendbox2", 271 if ja else 281,
                                   (76 if ja else 84) + 30 * i, 120 if ja else 103, 30, additive=True,
                                   show=op("==", call_focus, i)))
         done = op("==", call_focus, op("+", 5, op("*", call_tab, 3)))
@@ -288,7 +296,8 @@ def controls_document() -> dict:
         top, height = (97, 108) if ja else (85, 120)
         border = (1, .682, 0, .8) if ja else (.5, .5, .5, .5)
         hot = op("==", call_focus, 13) if ja else op("==", call_focus, sel(op("==", call_tab, 2), 10, 13))
-        layers = listbox(name, 392, top, 230, height, border, hot, (.7, 0, 0, 1), call_row, call_thumb)
+        layers = listbox(name, 392, top, 230, height, border, hot, (.7, 0, 0, 1), call_row, call_thumb,
+                         exited=AND(op("==", call_tab, 3), call_exited))
         section(name + "-list", AND(visible, op(">=", call_tab, 2)), layers)
 
     # Both ingame_leave.menu popups retain the strip and reuse the same
@@ -323,7 +332,7 @@ def controls_document() -> dict:
             # The campaign leaves an extra slot before Defaults.
             slot = i + 1 if i == 4 and not mp else i
             layers.append(picture(f"{name}-tab-{i}", "menu_blendbox2", left, top + slot * h, w, h,
-                                  additive=True, show=op("==", setup_focus, i)))
+                                  additive=True, show=AND(NOT(warning), op("==", setup_focus, i))))
         if ja:
             rect = (257, 78, 350, 250) if mp else (261, 186, 340, 225)
             layers.extend(panel(name + "-panel", *rect))
@@ -331,7 +340,7 @@ def controls_document() -> dict:
             layers.append(picture(name + "-panel", "menu_box1", 246 if mp else 300, 82 if mp else 171, 300, 250))
         if variant == "jk3sp":
             layers.append(picture(name + "-back", "menu_buttonback", 59, 444, 130, 24, additive=True,
-                                  show=op("==", setup_focus, 34)))
+                                  show=AND(NOT(warning), op("==", setup_focus, 34))))
         section(name, visible, layers)
 
         x, y, width, step = row
@@ -360,7 +369,8 @@ def controls_document() -> dict:
             layers.append(picture(name + "-vsync", "menu_buttonback", 260, 328, 340, 20, additive=True,
                                   show=AND(video, op("==", setup_focus, 27))))
         layers.append(picture(name + "-apply", "menu_blendbox" if variant == "jk3mp" else "menu_blendbox2",
-                              *apply, additive=True, tint=(1, .5, .5, 1), show=AND(video, op("==", setup_focus, 28))))
+                              *apply, additive=True, tint=(1, .5, .5, 1),
+                              show=AND(video, setup_dirty, op("==", setup_focus, 28))))
         ex, ey = ((343, 237 if ja else 242) if mp else (366, 316) if ja else (381, 331))
         layers.append(picture(name + "-eax", "eax", ex, ey, 128, 64, show=AND(sound, setup_eax)))
         for i, pos in enumerate(volume[1:]):
@@ -392,8 +402,9 @@ def controls_document() -> dict:
                     # authored positions instead of using numbered strips.
                     for key, pos in ((36, 265), (38, 285), (37, 301), (42, 315),
                                      (43, 329), (39, 343), (40, 359), (41, 392)):
+                        hot = op("==", setup_focus, key)
                         layers.append(picture(f"{node}-{key}", "menu_buttonback", 260, pos, 340, 20,
-                                              additive=True, show=op("==", setup_focus, key)))
+                                              additive=True, show=AND(hot, setup_anisotropy) if key == 40 else hot))
                 elif not mp:
                     layers.append(picture(node + "-41", "menu_buttonback", 355, 391, 200, 20,
                                           additive=True, show=op("==", setup_focus, 41)))
@@ -407,7 +418,7 @@ def controls_document() -> dict:
                 slider(variant, layers, "setupBrightness", volume[0], brightness_y, op("==", setup_focus, 36), None)
                 if ja:
                     slider(variant, layers, "setupAnisotropy", 439 if mp else 442, 259 if mp else 359,
-                           op("==", setup_focus, 40), None)
+                           op("==", setup_focus, 40), None if mp else setup_anisotropy)
             elif variant == "jk2mp":
                 layers.append(picture(node + "-54", "menu_blendbox", 411, 302, 120, 32,
                                       additive=True, show=op("==", setup_focus, 54)))
@@ -437,6 +448,23 @@ def controls_document() -> dict:
     setup_page("jk3mp", AND(multiplayer, academy), (66, 41, 510, 28), (66, 79, 185, 30), (266, 79, 300, 20),
                (394, 97, 117, 137), (306, 301, 200, 18), ((256, 77, 352, 252), 476, 266, 277),
                ((256, 77, 302, 252), 413, 286, 277))
+
+    # Leaving Video with unapplied changes opens a separate popup. Both
+    # Outcast menus defer to vid_warning.menu with a one-pixel parent
+    # border. Only Academy SP requests ingamevid_warning.menu.
+    for name, condition, box, title, apply_x, discard_x, y, height in (
+        ("jk2-warning", NOT(academy), (101, 121, 440, 320), (211, 150, 220, 20), 341, 181, 387, 32),
+        ("jk3sp-warning", academy_sp, (100, 120, 440, 320), (120, 130, 400, 20), 340, 180, 380, 24),
+        ("jk3mp-warning", AND(multiplayer, academy), (100, 100, 440, 320), (120, 129, 400, 20), 340, 180, 386, 24),
+    ):
+        section(name, AND(pause, warning, condition), [
+            picture(name + "-box", "menu_boxred", *box),
+            picture(name + "-title", "menu_blendbox", *title, additive=True),
+            picture(name + "-apply", "menu_buttonback", apply_x, y, 120, height, additive=True,
+                    show=op("==", setup_focus, 32)),
+            picture(name + "-discard", "menu_buttonback", discard_x, y, 120, height, additive=True,
+                    show=op("==", setup_focus, 33)),
+        ])
 
     page("jk2sp", outcast_sp, [
         picture("jk2sp-resume", "menu_buttonback", 495, 444, 130, 24, additive=True,
@@ -531,7 +559,7 @@ def controls_document() -> dict:
         return picture(name, image, 0, 0, 16, 16, show=visible, additive=additive)
 
     highlight = rect("ruleFocus")
-    button = OR(S(doc.boolean("ruleBack")), AND(academy, NOT(topics)))
+    button = S(doc.boolean("ruleBack"))
     active = op(">", highlight[2], 0)
     elements = [positioned("rules-focus", "menu_blendbox2", highlight, AND(active, NOT(button)), True),
                 positioned("rules-button", "menu_buttonback", highlight, AND(active, button), True)]

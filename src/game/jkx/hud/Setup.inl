@@ -25,6 +25,7 @@ static void ApplySetupLanguage( ) {
 }
 
 static int PauseHit( );
+static void ActivatePause( int row );
 
 static bool OpenSetup( ) {
 	if ( controls.page->GetInt( "setup_count" ) != SetupRows ) {
@@ -42,7 +43,7 @@ static bool OpenSetup( ) {
 	controls.row	   = -1;
 	controls.dragging  = false;
 	setupPage_t &s	   = controls.setup;
-	s.driver		   = false;
+	s				   = { };
 	s.driverFocus	   = false;
 	s.page			   = 1;
 	s.censored		   = cvarSystem->GetCVarBool( "ui_iscensored" );
@@ -55,7 +56,7 @@ static bool OpenSetup( ) {
 	}
 	s.originalLanguage = s.language;
 
-	s.focus			   = controls.academy && !controls.multiplayer ? 17 : -1;
+	s.focus			   = controls.page->GetInt( "setup_focus", "-1" );
 	videoDraft_t &v	   = s.original;
 	v.width			   = renderSystem->GetScreenWidth( );
 	v.height		   = renderSystem->GetScreenHeight( );
@@ -79,7 +80,7 @@ static void OpenDriver( ) {
 	controls.dragging = false;
 	s.driver		  = true;
 	s.driverFocus	  = false;
-	s.focus			  = controls.academy ? 1 : -1;
+	s.focus			  = controls.page->GetInt( "setup41_focus", "-1" );
 }
 
 static void CloseDriver( bool escape ) {
@@ -115,18 +116,35 @@ static void DriverInput( const char *op ) {
 static void BackSetup( ) {
 	setupPage_t &s	  = controls.setup;
 	controls.dragging = false;
-	if ( s.page != 6 && s.video.Changed( s.original ) ) {
-		s.page	= 6;
-		s.focus = 33;
-		return;
-	}
 	s			 = { };
 	controls.row = controls.multiplayer ? 5 : 3;
 }
 
+static bool SetupCondition( const idStr &slot, bool visibility ) {
+	const idDict &page = *controls.page;
+	const char	 *test = page.GetString( slot + "_cvartest" );
+	if ( !*test ) {
+		return true;
+	}
+	const int value = MenuEqual( test, "r_ext_texture_filter_anisotropic_avail" )
+						  ? int( renderSystem->GetGLConfig( ).anisotropicAvailable )
+						  : cvarSystem->GetCVarInteger( test );
+	return SetupPredicate( value, page.GetInt( slot + ( visibility ? "_showcvar" : "_enablecvar" ) ),
+						   page.GetInt( slot + ( visibility ? "_hidecvar" : "_disablecvar" ) ) );
+}
+
+bool SetupEaxVisible( ) {
+	return SetupCondition( "setup_eax", true );
+}
+
+bool SetupVisible( int row ) {
+	return controls.setup.Visible( row, controls.academy, controls.multiplayer ) &&
+		   SetupCondition( va( "setup%d", row ), true );
+}
+
 bool SetupEnabled( int row ) {
 	const setupPage_t &s = controls.setup;
-	if ( !s.Visible( row, controls.academy, controls.multiplayer ) ) {
+	if ( !SetupVisible( row ) || !SetupCondition( va( "setup%d", row ), false ) ) {
 		return false;
 	}
 	if ( s.page == 6 ) {
@@ -136,7 +154,7 @@ bool SetupEnabled( int row ) {
 		float gain = 0;
 		return ReadSetupSound( row, gain );
 	}
-	if ( row == 41 || row == 51 || row == 54 ) {
+	if ( row == 41 || row == 62 || row == 51 || row == 54 ) {
 		return true;
 	}
 	if ( row >= 35 ) {
@@ -244,9 +262,11 @@ static void ResetSetup( ) {
 
 static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 	setupPage_t &s = controls.setup;
-	if ( row == 51 ) {
+	if ( row == 51 || row == 62 ) {
 		SetupActionCue( row );
-		s.language = StepControl( s.language, step, SetupLanguageCount );
+		// The restricted Outcast list contains English and Taiwanese (retail index 5).
+		s.language = row == 62 ? ( s.language == 0 ? SetupLanguageCount - 1 : 0 )
+							   : StepControl( s.language, step, SetupLanguageCount );
 		if ( !controls.multiplayer ) {
 			ApplySetupLanguage( );
 		}
@@ -281,6 +301,7 @@ static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 	SetupActionCue( row );
 	const idStr key	  = va( "setup%d_choice%d_value", row, choice );
 	const int	value = controls.page->GetInt( key );
+	s.modified		  = s.modified || controls.page->GetBool( va( "setup%d_modified", row ) );
 	switch ( row ) {
 		case 10:
 			SetSetupSound( row, float( value ) );
@@ -306,13 +327,101 @@ static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 		default:
 			if ( row >= 35 ) {
 				SetSetupOption( row, float( value ) );
+				s.focus = controls.page->GetInt( va( "setup%d_focus", row ), va( "%d", row ) );
 			}
 			return;
 	}
 	s.video.preset = 4;
 }
 
+static void ContinueSetup( setupTail_t tail ) {
+	setupPage_t &s = controls.setup;
+	if ( tail.afterCue ) {
+		SetupActionCue( tail.row );
+	}
+	if ( tail.route == setupRoute_t::TAB ) {
+		s.page	= tail.row + 1;
+		s.focus = controls.page->GetInt( va( "setup%d_focus", tail.row ), va( "%d", tail.row == 4 ? 16 : tail.row ) );
+	} else if ( tail.route != setupRoute_t::NONE ) {
+		BackSetup( );
+		if ( tail.route == setupRoute_t::PAUSE ) {
+			ActivatePause( tail.row );
+		}
+	}
+}
+
+static void RequestSetup( setupRoute_t route, int row, const idStr &slot ) {
+	const bool button = route == setupRoute_t::TAB || row == 34;
+	const bool after  = button && controls.page->GetBool( slot + "_playAfterDefer" );
+	if ( button && !after ) {
+		SetupActionCue( row );
+	}
+	controls.dragging = false;
+	controls.row	  = -1;
+	if ( !controls.setup.Defer( route, row, controls.page->FindKey( slot + "_defer" ) != nullptr, after ) ) {
+		ContinueSetup( { route, row, after } );
+	}
+}
+
+static void AnswerWarning( bool escape ) {
+	setupPage_t &s	   = controls.setup;
+	const bool	 apply = !escape && s.focus == 32;
+	SetupCue( escape ? "vidwarn_onesc" : apply ? "vidwarn_yes_sound" : "vidwarn_no_sound" );
+	SetupCue( "vidwarn_onclose" );
+	if ( apply ) {
+		s.deferred = { };
+		ApplySetupVideo( );
+		return;
+	}
+	// The arena menus resume the deferred script. Academy's in-game
+	// discard explicitly refreshes Video 1 instead, even on a tab click.
+	const setupTail_t tail =
+		s.TakeDeferred( controls.page->GetBool( escape ? "vidwarn_onesc_runDeferred" : "vidwarn_no_runDeferred" ) );
+	if ( tail.route == setupRoute_t::NONE ) {
+		OpenSetup( );
+	} else {
+		ContinueSetup( tail );
+	}
+}
+
+static void SetupEscape( ) {
+	if ( controls.setup.page == 7 ) {
+		AnswerWarning( true );
+		return;
+	}
+	SetupCue( "setup_onesc" );
+	RequestSetup( setupRoute_t::BACK, -1, "setup_onesc" );
+}
+
+static void WarningInput( const char *op ) {
+	setupPage_t &s	   = controls.setup;
+	const bool	 click = MenuEqual( op, "click" ) || MenuEqual( op, "rightclick" );
+	if ( click || MenuEqual( op, "move" ) ) {
+		controls.pointer = true;
+		s.focus			 = -1;
+		for ( int i = 32; i <= 33; ++i ) {
+			const idVec4 rect = controls.page->GetVec4( i == 32 ? "vidwarn_yes_rect" : "vidwarn_no_rect" );
+			if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
+				s.focus = i;
+				break;
+			}
+		}
+	} else if ( MenuEqual( op, "up" ) || MenuEqual( op, "down" ) ) {
+		controls.pointer  = false;
+		const int order[] = { controls.page->FindKeyIndex( "vidwarn_yes_rect" ),
+							  controls.page->FindKeyIndex( "vidwarn_no_rect" ) };
+		s.focus			  = 32 + SetupFocusStep( order, 2, s.focus - 32, MenuEqual( op, "up" ) ? -1 : 1 );
+	}
+	if ( s.focus >= 32 && ( click || MenuEqual( op, "enter" ) ) ) {
+		AnswerWarning( false );
+	}
+}
+
 static bool SetupInput( const char *op ) {
+	if ( controls.setup.page == 7 ) {
+		WarningInput( op );
+		return true;
+	}
 	if ( controls.setup.driver ) {
 		DriverInput( op );
 		return true;
@@ -350,8 +459,11 @@ static bool SetupInput( const char *op ) {
 		if ( s.focus < 0 && s.page != 6 ) {
 			controls.row = PauseHit( );
 			if ( click && controls.row >= 0 ) {
-				BackSetup( );
-				return s.page != 0;
+				const int target = controls.row;
+				if ( target != ( controls.multiplayer ? 5 : 3 ) ) {
+					RequestSetup( setupRoute_t::PAUSE, target, va( "setup_pause%d", target ) );
+				}
+				return true;
 			}
 		}
 		if ( move ) {
@@ -371,7 +483,7 @@ static bool SetupInput( const char *op ) {
 			if ( MenuEqual( type, "slider" ) ) {
 				ChangeSetup( s.focus, 1, true, true );
 			} else if ( right ) {
-				BackSetup( );
+				SetupEscape( );
 			}
 			return true;
 		}
@@ -401,29 +513,30 @@ static bool SetupInput( const char *op ) {
 	if ( !click && !MenuEqual( op, "enter" ) ) {
 		return true;
 	}
+	if ( row < 5 || row == 34 ) {
+		RequestSetup( row == 34 ? setupRoute_t::BACK : setupRoute_t::TAB, row,
+					  row == 34 ? "setup_back" : va( "setup%d", row ) );
+		return true;
+	}
 	if ( !MenuEqual( controls.page->GetString( va( "setup%d_type", row ) ), "multi" ) &&
 		 !MenuEqual( controls.page->GetString( va( "setup%d_type", row ) ), "slider" ) ) {
 		SetupActionCue( row );
 	}
 	if ( row == 41 ) {
 		OpenDriver( );
-	} else if ( row < 5 ) {
-		if ( s.page != row + 1 && s.video.Changed( s.original ) ) {
-			BackSetup( );
-			return true;
-		}
-		s.page	= row + 1;
-		s.focus = s.page == 5 ? 16 : row;
 	} else if ( row == 54 ) {
 		ApplySetupLanguage( );
-		s.focus = 51;
+		s.focus = SetupVisible( 51 ) ? 51 : 62;
 	} else if ( row == 15 ) {
 		ResetSetup( );
 	} else if ( row == 16 && controls.multiplayer ) {
 		OpenSetup( );
-	} else if ( row == 16 || row == 34 || row == 33 ) {
+	} else if ( row == 16 ) {
 		BackSetup( );
-	} else if ( row == 28 || row == 32 ) {
+	} else if ( row == 28 || row == 33 ) {
+		s.page	= row == 28 ? 6 : 1;
+		s.focus = controls.page->GetInt( va( "setup%d_focus", row ), "-1" );
+	} else if ( row == 32 ) {
 		ApplySetupVideo( );
 	} else {
 		ChangeSetup( row, 1, click || controls.pointer, click );

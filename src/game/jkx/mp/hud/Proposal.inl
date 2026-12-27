@@ -12,7 +12,36 @@ static int ProposalIdentity( int slot ) {
 			   : 0;
 }
 
+static void ProposalPlayersMP( bool refresh ) {
+	const int selected = controls.choice[ 3 ];
+	const int id =
+		selected >= 0 && selected < controls.proposalPlayers.Num( ) ? controls.proposalPlayers[ selected ] : 0;
+	controls.proposalRefresh = gameLocal.realClientTime + 3000;
+	controls.proposalPlayers.Clear( );
+	controls.proposalPlayerNames.Clear( );
+	// Raven's player feeder strips colors. Preserve the selected player
+	// across refreshes by spawn ID, never by row or display label.
+	for ( int slot = 0; slot < gameLocal.numClients && slot < MAX_CLIENTS; ++slot ) {
+		const int identity = ProposalIdentity( slot );
+		if ( !identity ) {
+			continue;
+		}
+		idStr name = gameLocal.userInfo[ slot ].GetString( "ui_name" );
+		name.RemoveColors( );
+		if ( name.Length( ) ) {
+			controls.proposalPlayers.Append( identity );
+			controls.proposalPlayerNames.Append( name );
+		}
+	}
+	if ( refresh ) {
+		controls.choice[ 3 ] = controls.proposalPlayers.FindIndex( id );
+		controls.first[ 3 ]	 = Min( controls.first[ 3 ], ProposalLimitMP( controls.proposalPlayers.Num( ) ) );
+	}
+}
+
 static void LoadProposal( ) {
+	controls.proposalExited = false;
+	controls.row			= -1;
 	controls.proposalModes.Clear( );
 	controls.proposalMaps.Clear( );
 	controls.proposalMapNames.Clear( );
@@ -41,20 +70,7 @@ static void LoadProposal( ) {
 		}
 	}
 
-	// Raven's player feeder strips colors. Keep that display label
-	// separate from the target so equal names never redirect the vote.
-	for ( int slot = 0; slot < gameLocal.numClients && slot < MAX_CLIENTS; ++slot ) {
-		const int identity = ProposalIdentity( slot );
-		if ( !identity ) {
-			continue;
-		}
-		idStr name = gameLocal.userInfo[ slot ].GetString( "ui_name" );
-		name.RemoveColors( );
-		if ( name.Length( ) ) {
-			controls.proposalPlayers.Append( identity );
-			controls.proposalPlayerNames.Append( name );
-		}
-	}
+	ProposalPlayersMP( false );
 }
 
 static bool ProposalAction( int row, int index ) {

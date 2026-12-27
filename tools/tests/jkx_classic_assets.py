@@ -85,6 +85,32 @@ def check_rules(game, layout, title, source):
 
 def check_driver_popup(layout, title, mode, fields):
     academy = title == "jk3"
+    ingame = academy and mode == "sp"
+    prefix = title + (mode if academy else "")
+    warning = next(node for node in layout["root"]["children"] if node["id"] == prefix + "-warning")
+    keys = ("background", "title_rect", "yes_rect", "no_rect")
+    for item, key in zip(warning["children"], keys, strict=True):
+        props = item["properties"]
+        bounds = [round(props[k]["value"] * scale)
+                  for k, scale in zip(("left", "top", "width", "height"), (6.4, 4.8, 6.4, 4.8))]
+        if bounds != list(map(int, fields["vidwarn_" + key].split())):
+            raise ValueError(f"{title}{mode} warning artwork misaligned with {key}")
+    for part in ("title", "text1", "text2", "yes", "no"):
+        if not fields[f"vidwarn_{part}_text"].startswith("#str_"):
+            raise ValueError(f"{title}{mode} warning {part} lacks localization")
+    for row in ("_onesc", *range(5)):
+        if fields[f"setup{row}_defer"] != ("ingamevideowarningMenu" if ingame else "videowarningMenu"):
+            raise ValueError(f"{title}{mode} wrong warning target for {row}")
+    for key, expected_flag in {
+        "vidwarn_no_reset": ingame, "vidwarn_no_runDeferred": not ingame,
+        "vidwarn_onesc_runDeferred": mode == "mp", "setup3_playAfterDefer": ingame,
+        "setup27_modified": False, "setup17_modified": True,
+        **{f"setup_pause{i}_defer": title == "jk2" and mode == "sp" for i in (0, 1, 2, 4, 5)},
+    }.items():
+        if (fields.get(key, "0") != "0") != expected_flag:
+            raise ValueError(f"{title}{mode} wrong action on {key}")
+    if fields["setup50_focus"] != "61" or fields["setup61_focus"] != "50":
+        raise ValueError(f"{title}{mode} weapon sway pair lost focus transfer")
     dialog = next(node for node in layout["root"]["children"] if node["id"] == title + "-driver")
     for item, name in zip(dialog["children"], ("driver_background", "driver_done_button"), strict=True):
         props = item["properties"]
@@ -373,7 +399,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} controls labels for {language}")
-    print("Verified staged controls document, Rules readers, four driver dialogs and Setup cues, 33 pause actions, 42 exit rows, 58 arena popup rows, four campaign storage pages, 228 bindings, mouse, joystick, gameplay options and eight language tables")
+    print("Verified staged controls document, Rules readers, four driver dialogs, four video warnings, deferred actions and Setup cues, 33 pause actions, 42 exit rows, 58 arena popup rows, four campaign storage pages, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
 def check_languages(game):

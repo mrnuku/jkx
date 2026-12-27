@@ -267,6 +267,7 @@ static constexpr bool CheckSetupPages( ) {
 	if ( s.Visible( 28, true, true ) || s.Visible( 18, true, false ) || s.Visible( 27, false, true ) ) {
 		return false;
 	}
+	s.modified = true;
 	s.video.Preset( 0 );
 	if ( !s.Visible( 28, true, true ) || s.video.mode != 4 || s.video.picmip != 0 ) {
 		return false;
@@ -290,6 +291,35 @@ static constexpr bool CheckSetupPages( ) {
 }
 
 static_assert( CheckSetupPages( ) );
+
+static constexpr bool CheckSetupDeferred( ) {
+	jkx::setupPage_t s = { };
+	s.page			   = 1;
+	using Route		   = jkx::setupRoute_t;
+	if ( s.Defer( Route::TAB, 2, true, false ) ) {
+		return false;
+	}
+	s.modified = true;
+	if ( !s.Visible( 28, false, false ) || s.Defer( Route::BACK, -1, false, false ) ||
+		 !s.Defer( Route::TAB, 3, true, true ) || s.Visible( 0, true, false ) ||
+		 s.Defer( Route::BACK, -1, true, false ) ) {
+		return false;
+	}
+	const jkx::setupTail_t tail = s.TakeDeferred( true );
+	if ( tail.route != Route::TAB || !tail.afterCue || tail.row != 3 || s.modified ||
+		 s.TakeDeferred( true ).route != Route::NONE ) {
+		return false;
+	}
+	s.modified	 = true;
+	s.video.mode = 4;
+	return s.Defer( Route::PAUSE, 2, true, false ) && s.TakeDeferred( false ).route == Route::NONE && s.page == 1 &&
+		   s.video.mode == s.original.mode && !s.modified;
+}
+
+static_assert( CheckSetupDeferred( ) );
+static_assert( jkx::SetupPredicate( 0, 1, 0 ) && !jkx::SetupPredicate( 0, 0, 1 ) );
+static_assert( !jkx::SetupPredicate( 1, 1, 0 ) && jkx::SetupPredicate( 1, 0, 1 ) );
+static_assert( !jkx::SetupPredicate( -1, 1, 0 ) && jkx::SetupPredicate( 64, 0, 2 ) );
 
 static constexpr bool CheckSecondarySetup( ) {
 	jkx::setupPage_t s = { };

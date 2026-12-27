@@ -1,5 +1,28 @@
 #include "src/game/jkx/mp/hud/Rules.h"
 
+constexpr bool RulesFocusXL( ) {
+	jkx::rulesMP_t rules = { };
+	if ( rules.EscapeCue( false, false ) || !rules.EscapeCue( true, false ) ||
+		 rules.StepFocus( 4, false, false, true ) != 3 ) {
+		return false;
+	}
+	rules.section  = 2;
+	rules.selected = rules.focus = 3;
+	if ( rules.EscapeCue( true, false ) || !rules.EscapeCue( true, true ) ||
+		 rules.StepFocus( 15, true, true, false ) != 16 ) {
+		return false;
+	}
+	rules.focus = 16;
+	if ( rules.StepFocus( 15, true, true, false ) != 4 ) {
+		return false;
+	}
+	rules.section = 5;
+	rules.focus	  = 1;
+	return rules.EscapeCue( true, false ) && rules.StepFocus( 2, true, true, false ) == 3;
+}
+
+static_assert( RulesFocusXL( ) );
+
 constexpr bool RulesScrollXL( ) {
 	jkx::rulesMP_t rules;
 	rules.height	 = 225;

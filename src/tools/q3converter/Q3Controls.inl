@@ -25,6 +25,7 @@ enum controlsBank_t {
 	CONTROL_RULES_EQUIPMENT,
 	CONTROL_RULES_MOVES,
 	CONTROL_DRIVER,
+	CONTROL_VIDWARN,
 	CONTROL_BANKS
 };
 
@@ -478,6 +479,18 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 			if ( !SetupSlot( title, item, page, labels, slot, button ) ) {
 				return false;
 			}
+			if ( slot.IsEmpty( ) && !multiplayer && item.FindKey( "defer" ) ) {
+				idStr pause;
+				PauseSlot( name, false, pause, button );
+				if ( !pause.IsEmpty( ) && !button ) {
+					SetupActionFields( item, page, "setup_" + pause );
+					if ( item.FindKey( "actionSound" ) ) {
+						page.Set( "setup_" + pause + "_sound", item.GetString( "actionSound" ) );
+					}
+				}
+			}
+		} else if ( section == CONTROL_VIDWARN ) {
+			VideoWarningSlot( name, slot, button );
 		} else if ( section == CONTROL_DRIVER ) {
 			DriverSlot( name, slot, button );
 			if ( slot == "driver_info" && idStr::Icmp( item.GetString( "ownerdraw" ), "UI_GLINFO" ) &&
@@ -554,11 +567,15 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 			return true;
 		}
 	}
+	if ( !button && ( section == CONTROL_SETUP || section == CONTROL_VIDWARN ) ) {
+		SetupActionFields( item, page, slot );
+	}
 	if ( !button && item.FindKey( "actionSound" ) ) {
 		page.Set( slot + "_sound", item.GetString( "actionSound" ) );
 	}
-	const bool	background = slot == "about" || slot == "vote" || slot == "callvote" || slot == "driver";
-	const idStr rect	   = slot + ( !button ? "_rect" : background ? "_background" : "_button" );
+	const bool background =
+		slot == "about" || slot == "vote" || slot == "callvote" || slot == "driver" || slot == "vidwarn";
+	const idStr rect = slot + ( !button ? "_rect" : background ? "_background" : "_button" );
 	if ( !page.FindKey( "rect" ) || !item.FindKey( "rect" ) || page.FindKey( rect ) ) {
 		return false;
 	}
@@ -626,11 +643,11 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 	if ( !lexer.CheckTokenString( "{" ) ) {
 		return false;
 	}
-	int	   depth  = 1;
-	bool   inItem = false;
+	int		   depth  = 1;
+	bool	   inItem = false;
 	idStr	   soundEvent;
-	const bool setupSound = section == CONTROL_SETUP || section == CONTROL_DRIVER;
-	idDict item;
+	const bool setupSound = section == CONTROL_SETUP || section == CONTROL_DRIVER || section == CONTROL_VIDWARN;
+	idDict	   item;
 	while ( depth && lexer.ReadToken( &token ) ) {
 		token.ToLower( );
 		if ( token == "{" ) {
@@ -652,7 +669,18 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			--depth;
 			continue;
 		}
+		if ( section == CONTROL_VIDWARN && depth == 1 && token == "fullscreen" ) {
+			idToken value;
+			if ( !lexer.ReadToken( &value ) ) {
+				return false;
+			}
+			page.SetBool( "fullscreen", value == "1" );
+			continue;
+		}
 		if ( depth == 1 && token == "itemdef" ) {
+			if ( section == CONTROL_VIDWARN && page.GetBool( "fullscreen" ) ) {
+				page.Set( "rect", "0 0 640 480" );
+			}
 			if ( !lexer.CheckTokenString( "{" ) ) {
 				return false;
 			}
@@ -661,10 +689,18 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			++depth;
 			continue;
 		}
+		if ( ( section == CONTROL_SETUP || section == CONTROL_VIDWARN ) && !soundEvent.IsEmpty( ) &&
+			 depth == ( inItem ? 3 : 2 ) &&
+			 !SetupAction( lexer, token, inItem ? item : page, inItem ? idStr( "" ) : soundEvent + "_",
+						   section == CONTROL_VIDWARN ) ) {
+			return false;
+		}
 		// Retain the cue on its owning event. A play inside a hidden
 		// focus or rollover script is not a button activation.
 		if ( setupSound && inItem && depth == 2 && token == "action" ) {
 			soundEvent = "actionSound";
+		} else if ( section == CONTROL_SETUP && depth == 1 && token == "onopen" ) {
+			soundEvent = token;
 		} else if ( setupSound && depth == 1 && ( token == "onesc" || token == "onclose" ) ) {
 			soundEvent = token;
 		} else if ( !soundEvent.IsEmpty( ) && token == "play" && depth == ( inItem ? 3 : 2 ) ) {
@@ -774,6 +810,14 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				return false;
 			}
 		}
+	}
+	if ( section == CONTROL_VIDWARN ) {
+		return !depth && !lexer.HadError( ) && page.FindKey( "vidwarn_background" ) &&
+			   page.FindKey( "vidwarn_title_text" ) && page.FindKey( "vidwarn_text1_text" ) &&
+			   page.FindKey( "vidwarn_text2_text" ) && page.FindKey( "vidwarn_yes_button" ) &&
+			   page.FindKey( "vidwarn_no_button" ) && page.FindKey( "vidwarn_yes_apply" ) &&
+			   page.FindKey( "vidwarn_yes_text" ) && page.FindKey( "vidwarn_no_text" ) &&
+			   ( page.GetBool( "vidwarn_no_runDeferred" ) || page.GetBool( "vidwarn_no_reset" ) );
 	}
 	if ( section == CONTROL_DRIVER ) {
 		const bool launcher = page.FindKey( "driver_open_text" ) && page.FindKey( "driver_open_button" );
@@ -904,7 +948,8 @@ static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char 
 		common->Warning( "jkxQ3Convert: incomplete %s overlay in %s", title.c_str( ), source );
 		return false;
 	}
-	const idStr prefix = section == CONTROL_DRIVER	   ? "driver"
+	const idStr prefix = section == CONTROL_VIDWARN	   ? "vidwarn"
+						 : section == CONTROL_DRIVER   ? "driver"
 						 : section == CONTROL_SETUP	   ? "setup"
 						 : section == CONTROL_SAVE	   ? "save"
 						 : section == CONTROL_LOAD	   ? "load"
@@ -978,6 +1023,14 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		 !ControlsOverlay( assets, title, arena + "ingame_callvote.menu", pages[ 1 ], labels, true,
 						   CONTROL_CALLVOTE ) ) {
 		return false;
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		const bool	inGame = !idStr::Icmp( pages[ i ].GetString( "setup_onesc_defer" ), "ingamevideowarningMenu" );
+		const idStr source =
+			( i ? arena : idStr( "ui/" ) ) + ( inGame ? "ingamevid_warning.menu" : "vid_warning.menu" );
+		if ( !ControlsOverlay( assets, title, source, pages[ i ], labels, i != 0, CONTROL_VIDWARN ) ) {
+			return false;
+		}
 	}
 	if ( !DriverPages( assets, title, arena, pages, labels ) ) {
 		common->Warning( "jkxQ3Convert: incomplete %s video driver page", title.c_str( ) );

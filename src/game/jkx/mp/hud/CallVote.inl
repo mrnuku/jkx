@@ -1,5 +1,8 @@
 static void ProposalFrameMP( ) {
-	const int	   tab	   = controls.callTab;
+	const int tab = controls.callTab;
+	if ( tab == 3 && gameLocal.realClientTime > controls.proposalRefresh && ProposalAvailable( ) ) {
+		ProposalPlayersMP( true );
+	}
 	listCapture_t &capture = controls.proposalCapture;
 	if ( tab < 2 || !controls.dragging || !capture.step || !capture.Repeat( gameLocal.realClientTime ) ) {
 		return;
@@ -8,6 +11,22 @@ static void ProposalFrameMP( ) {
 	if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
 		int &first = controls.first[ tab ];
 		first	   = idMath::ClampInt( 0, ProposalLimitMP( controls.ProposalCount( ) ), first + capture.step );
+	}
+}
+
+static void ProposalFocusMP( int next ) {
+	if ( controls.row == next ) {
+		return;
+	}
+	// Both ingame_callvote menus reference a missing message_arena item.
+	// The separate setitemcolor on Kick does resolve, changing its border
+	// to opaque gray on mouseExit even after switching away and back.
+	if ( controls.row == 13 ) {
+		controls.proposalExited = true;
+	}
+	controls.row = next;
+	if ( next >= 0 ) {
+		ArenaMenuSoundMP( "menuroam" );
 	}
 }
 
@@ -42,6 +61,7 @@ static bool CallVoteInputMP( const char *op, bool control ) {
 	const bool move	   = MenuEqual( op, "move" );
 	const bool click   = MenuEqual( op, "click" );
 	const bool reverse = MenuEqual( op, "rightclick" );
+	const bool middle  = MenuEqual( op, "middleclick" );
 	const int  tab	   = controls.callTab;
 	int		  &row	   = controls.row;
 	int		  &choice  = controls.choice[ tab ];
@@ -59,14 +79,14 @@ static bool CallVoteInputMP( const char *op, bool control ) {
 	if ( !move ) {
 		controls.dragging = false;
 	}
-	if ( move || click || reverse ) {
+	if ( move || click || reverse || middle ) {
 		controls.pointer = true;
 		const idVec4 box = controls.page->GetVec4( "callvote_rect" );
 		if ( click && !MenuRect( controls.x, controls.y, box.x, box.y, box.z, box.w ) ) {
 			BackControls( );
 			return false;
 		}
-		row = -1;
+		int hit = -1;
 		for ( int i = 0; i < 15; ++i ) {
 			if ( !ProposalControlMP( tab, i ) ) {
 				continue;
@@ -75,25 +95,34 @@ static bool CallVoteInputMP( const char *op, bool control ) {
 			if ( !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
 				continue;
 			}
-			row = i;
-			if ( tab >= 2 && i == list && ( click || reverse ) ) {
-				if ( controls.x > rect.x + rect.z - 16 ) {
-					ProposalScrollMP( rect, false );
-				} else if ( controls.x < rect.x + rect.z - 16 ) {
-					const int index = ProposalHitMP( controls.y - int( rect.y ), first, count );
-					if ( index >= 0 ) {
-						choice = index;
-					}
-				}
-				ArenaMenuSoundMP( "button1" );
-				return true;
-			}
+			hit = i;
 			break;
 		}
-		if ( move ) {
+		ProposalFocusMP( hit );
+		if ( tab >= 2 && row == list && ( click || reverse || middle ) ) {
+			const idVec4 rect = controls.page->GetVec4( va( "callvote%d_rect", list ) );
+			if ( middle ) {
+				const int thumb = ProposalThumbMP( int( rect.y ), int( rect.w ), first, count );
+				if ( MenuRect( controls.x, controls.y, rect.x + rect.z - 16, thumb, 16, 16 ) ) {
+					ProposalScrollMP( rect, false );
+				}
+				return true;
+			}
+			if ( controls.x > rect.x + rect.z - 16 ) {
+				ProposalScrollMP( rect, false );
+			} else if ( controls.x < rect.x + rect.z - 16 ) {
+				const int index = ProposalHitMP( controls.y - int( rect.y ), first, count );
+				if ( index >= 0 ) {
+					choice = index;
+				}
+			}
+			ArenaMenuSoundMP( "button1" );
 			return true;
 		}
-		if ( reverse && row != 7 ) {
+		if ( move || middle ) {
+			return true;
+		}
+		if ( reverse && row != 7 && ( row < 0 || row >= 4 ) ) {
 			BackControls( );
 			return true;
 		}
@@ -138,19 +167,18 @@ static bool CallVoteInputMP( const char *op, bool control ) {
 	}
 	if ( wheel || horizontal || previous || down || MenuEqual( op, "tab" ) ) {
 		controls.pointer = false;
+		int next		 = row;
 		do {
-			row = StepControl( row, step, 15 );
-		} while ( !ProposalControlMP( tab, row ) );
+			next = StepControl( next, step, 15 );
+		} while ( !ProposalControlMP( tab, next ) );
+		ProposalFocusMP( next );
 		return true;
 	}
-	if ( ( click || MenuEqual( op, "enter" ) ) && ProposalControlMP( tab, row ) ) {
+	if ( ( click || reverse || MenuEqual( op, "enter" ) ) && ProposalControlMP( tab, row ) ) {
+		ArenaMenuSoundMP( "button1" );
 		if ( row < 4 ) {
 			controls.callTab = row;
-		} else if ( row == list ) {
-			// ingame_callvote.menu only plays its click cue. The separate
-			// OK control remains the sole owner of vote submission.
-			ArenaMenuSoundMP( "button1" );
-		} else if ( ProposalAction( row, choice ) ) {
+		} else if ( row != list && ProposalAction( row, choice ) ) {
 			CloseControls( );
 		}
 	}

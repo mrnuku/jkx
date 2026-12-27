@@ -247,6 +247,9 @@ static void VK_FillGLConfigFromDevice( void ) {
 			VK_API_VERSION_MINOR( vkCtx.deviceProperties.apiVersion ),
 			VK_API_VERSION_PATCH( vkCtx.deviceProperties.apiVersion ) );
 
+	glConfig.anisotropicAvailable = vkCtx.samplerAnisotropySupported;
+	glConfig.maxTextureAnisotropy =
+		vkCtx.samplerAnisotropySupported ? vkCtx.deviceProperties.limits.maxSamplerAnisotropy : 1.0f;
 	glConfig.renderer_string = rendererString;
 	glConfig.vendor_string = vendorString;
 	glConfig.version_string = versionString;

@@ -5,7 +5,10 @@ static void BindSetup( const jkx::controls_t &state ) {
 		doc.SetStateBool( "driverHover", state.pointer && state.setup.driverFocus );
 	}
 	doc.SetStateFloat( "setup", state.setup.page );
-	doc.SetStateFloat( "setupFocus", state.setup.focus );
+	const int focus = state.setup.focus;
+	doc.SetStateFloat( "setupFocus", focus == 61 ? 50 : focus == 62 ? 51 : focus );
+	doc.SetStateBool( "setupDirty", state.setup.modified );
+	doc.SetStateBool( "setupAnisotropyVisible", !state.academy || state.multiplayer || jkx::SetupVisible( 40 ) );
 	if ( state.setup.page == 2 ) {
 		float value = 0;
 		if ( jkx::ReadSetupOption( 36, value ) ) {
@@ -16,8 +19,7 @@ static void BindSetup( const jkx::controls_t &state ) {
 		}
 	}
 	if ( state.setup.page == 3 ) {
-		float eax = 0;
-		doc.SetStateBool( "setupEax", jkx::ReadSetupSound( 10, eax ) && eax > 0 );
+		doc.SetStateBool( "setupEax", jkx::SetupEaxVisible( ) );
 		static const char *const names[] = { "setupEffects", "setupMusic", "setupVoice" };
 		for ( int i = 0; i < 3; ++i ) {
 			float gain = 0;
@@ -102,10 +104,34 @@ static void DrawDriver( const jkx::controls_t &state, int time ) {
 	}
 }
 
+static void DrawVideoWarning( const jkx::controls_t &state, int time ) {
+	const idDict &page	  = *state.page;
+	const char	 *slots[] = { "vidwarn_title", "vidwarn_text1", "vidwarn_text2", "vidwarn_yes", "vidwarn_no" };
+	for ( int i = 0; i < 5; ++i ) {
+		const idStr	 slot  = slots[ i ];
+		const idVec4 rect  = page.GetVec4( slot + "_rect" );
+		const float	 y	   = rect.y + page.GetFloat( slot + "_textaligny" );
+		idVec4		 color = page.GetVec4( slot + "_forecolor", "1 1 1 1" );
+		if ( i >= 3 && state.setup.focus == i + 29 ) {
+			color			 = page.GetVec4( "vidwarn_focuscolor", "1 1 1 1" ) * jkx::MenuFocusPulse( time );
+			const char *desc = page.GetString( slot + "_desc" );
+			if ( *desc ) {
+				const float top = page.GetFloat( "vidwarn_descy" );
+				SetupTextMP( common->GetLocalizedString( desc ), page.GetFloat( "vidwarn_descx" ), top, 510,
+							 page.GetVec4( "vidwarn_desccolor" ), 1, page.GetFloat( "vidwarn_descscale" ), 1, top,
+							 top + 24, false );
+			}
+		}
+		SetupTextMP( common->GetLocalizedString( page.GetString( slot + "_text" ) ),
+					 rect.x + page.GetFloat( slot + "_textalignx" ), y, rect.z, color, page.GetInt( slot + "_font" ),
+					 page.GetFloat( slot + "_textscale" ), page.GetInt( slot + "_textalign" ), y, y + 24, false );
+	}
+}
+
 static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 	const idDict &page = *state.page;
 	for ( int row = 0; row < jkx::SetupRows; ++row ) {
-		if ( !state.setup.Visible( row, state.academy, state.multiplayer ) ) {
+		if ( !jkx::SetupVisible( row ) ) {
 			continue;
 		}
 		const idStr slot = row == 34 ? "setup_back" : va( "setup%d", row );
@@ -153,7 +179,7 @@ static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 		}
 		const int	index = jkx::SetupChoice( row );
 		const char *value = nullptr;
-		if ( row == 51 ) {
+		if ( row == 51 || row == 62 ) {
 			value = common->GetLocalizedString( va( "#str_%d", 989910 + state.setup.language ) );
 		} else if ( index >= 0 ) {
 			value = common->GetLocalizedString( page.GetString( va( "setup%d_choice%d_text", row, index ) ) );

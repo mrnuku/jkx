@@ -17,13 +17,16 @@ static void BindRulesMP( const jkx::controls_t &state ) {
 	const idVec4  empty( 0, 0, 0, 0 );
 	const idVec4  view =
 		rules.section && rules.selected >= 0 ? page.GetVec4( va( "%sview", rules.ViewPrefix( ) ) ) : empty;
-	const idVec4 back  = page.GetVec4( prefix + "back_rect" );
-	idVec4		 focus = empty;
+	idVec4 focus = empty;
 	if ( rules.focus == count ) {
-		focus = back;
+		focus.Set( 30, 441, 190, 30 );
 	} else if ( rules.focus >= 0 && rules.focus < count ) {
 		if ( rules.section != 5 ) {
 			focus = page.GetVec4( prefix + va( "%d_rect", rules.focus ) );
+			if ( state.academy && !rules.section ) {
+				// setitemrect on button_glow uses a wider strip than the hit box.
+				focus.Set( 175, focus.y + 6, 300, 30 );
+			}
 		} else if ( !rules.focus ) {
 			// rules_moves.menu sets the glow independently of its type selector.
 			focus.Set( 0, 73, 320, 24 );
@@ -32,7 +35,7 @@ static void BindRulesMP( const jkx::controls_t &state ) {
 	RulePanelMP( state, "ruleFocus", focus );
 	RulePanelMP( state, "ruleView", view );
 	state.document->SetStateFloat( "ruleThumb", view.y + rules.DrawThumb( state.y - int( view.y ) ) );
-	state.document->SetStateBool( "ruleBack", rules.focus == count && back.z > 0 );
+	state.document->SetStateBool( "ruleBack", rules.focus == count || rules.section == 0 || rules.section == 5 );
 	for ( int i = 0; i < 2; ++i ) {
 		const char		 *key	= i ? "ruleIcon2" : "ruleIcon";
 		const idStr		  row	= prefix + va( "%d_", rules.selected );

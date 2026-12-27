@@ -58,6 +58,8 @@ struct controls_t {
 	idList<int>	  proposalPlayers;
 	idList<int>	  proposalModes;
 	int			  callTab;
+	bool		  proposalExited;
+	int			  proposalRefresh;
 	int			  choice[ 4 ];
 	int			  first[ 4 ];
 
@@ -129,6 +131,8 @@ bool PauseAvailable( int row );
 const controls_t *CurrentControls( );
 bool ReadSetupOption( int row, float &value );
 int SetupChoice( int row );
+bool SetupEaxVisible( );
+bool SetupVisible( int row );
 bool SetupEnabled( int row );
 bool ReadSetupSound( int row, float &value );
 bool SetSetupSound( int row, float value );

@@ -91,6 +91,11 @@ void jkx::DrawControls( ) {
 		renderSystem->DrawStretchPic( -225, 15, 600, 600, 0, 0, 1, 1,
 									  declManager->FindMaterial( "jk2/controls/menu2b" ) );
 	}
+	if ( state->setup.page == 7 ) {
+		DrawVideoWarning( *state, menuTime );
+		FinishControls( *state, viewport );
+		return;
+	}
 	if ( state->setup.driver ) {
 		DrawDriver( *state, menuTime );
 		FinishControls( *state, viewport );

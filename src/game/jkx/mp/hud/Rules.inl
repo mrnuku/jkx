@@ -104,6 +104,18 @@ static void RulesFrameMP( ) {
 	}
 }
 
+static void RulesBackMP( bool button ) {
+	const rulesMP_t &rules = controls.rules;
+	ArenaMenuSoundMP( rules.EscapeCue( controls.academy, button ) ? "esc" : "button1" );
+	// Both rules.menu files clear ui_rules_backout on open. No shipped
+	// script raises it, so Outcast's deferred root exit always continues.
+	if ( rules.section ) {
+		RulesSectionMP( 0 );
+	} else {
+		CloseControls( );
+	}
+}
+
 static bool RulesInputMP( const char *op, bool control ) {
 	rulesMP_t &rules = controls.rules;
 	if ( !rules.page ) {
@@ -130,12 +142,7 @@ static bool RulesInputMP( const char *op, bool control ) {
 		return true;
 	}
 	if ( MenuEqual( op, "close" ) || MenuEqual( op, "back" ) ) {
-		ArenaMenuSoundMP( "esc" );
-		if ( rules.section ) {
-			RulesSectionMP( 0 );
-		} else {
-			CloseControls( );
-		}
+		RulesBackMP( false );
 		return true;
 	}
 	const idStr	 prefix	 = va( "page%d_", rules.section );
@@ -167,7 +174,7 @@ static bool RulesInputMP( const char *op, bool control ) {
 	const bool up	 = MenuEqual( op, "up" );
 	const bool down	 = MenuEqual( op, "down" );
 	const bool wheel = MenuEqual( op, "wheelup" ) || MenuEqual( op, "wheeldown" );
-	if ( rules.focus == count + 1 && RulesContainsMP( view ) && !MenuEqual( op, "tab" ) ) {
+	if ( rules.focus == count + 1 && view.z > 0 && !MenuEqual( op, "tab" ) ) {
 		if ( pointer && controls.x > view.x + view.z - 16 ) {
 			rules.Press( y, middle, gameLocal.realClientTime );
 		} else if ( up || down || wheel ) {
@@ -182,16 +189,16 @@ static bool RulesInputMP( const char *op, bool control ) {
 	}
 	if ( up || down || MenuEqual( op, "tab" ) ) {
 		controls.pointer = false;
-		const int total	 = count + int( hasBack );
-		if ( total ) {
-			rules.focus = rules.focus < 0 || rules.focus >= total ? ( up ? total - 1 : 0 )
-																  : ( rules.focus + total + ( up ? -1 : 1 ) ) % total;
+		const int next	 = rules.StepFocus( count, hasBack, view.z > 0, up );
+		if ( next >= 0 && next != rules.focus ) {
+			rules.focus = next;
 			ArenaMenuSoundMP( "menuroam" );
 		}
 		return true;
 	}
 	if ( rules.focus == count && hasBack && ( click || reverse || enter ) ) {
-		return RulesInputMP( "back", false );
+		RulesBackMP( true );
+		return true;
 	}
 	if ( rules.focus < 0 || rules.focus >= count || middle ) {
 		return true;
@@ -217,6 +224,7 @@ static bool RulesInputMP( const char *op, bool control ) {
 			return true;
 		}
 	} else if ( !moves && ( click || reverse || enter ) ) {
+		ArenaMenuSoundMP( "button1" );
 		if ( rules.section == 0 ) {
 			const int target = rules.page->GetInt( va( "page0_%d_target", rules.focus ) );
 			if ( target > 0 && target <= ( controls.academy ? 5 : 4 ) ) {
@@ -229,6 +237,8 @@ static bool RulesInputMP( const char *op, bool control ) {
 		return true;
 	}
 	rules.first = rules.count = 0;
-	ArenaMenuSoundMP( "button1" );
+	if ( moves ) {
+		ArenaMenuSoundMP( "button1" );
+	}
 	return true;
 }

@@ -7,6 +7,7 @@ static void BindCallVoteMP( const jkx::controls_t &state ) {
 	const int tab = state.callTab;
 	state.document->SetStateFloat( "callTab", tab );
 	state.document->SetStateFloat( "callFocus", state.row );
+	state.document->SetStateBool( "callBorderExited", state.proposalExited );
 	if ( tab >= 2 ) {
 		const idVec4 rect  = state.page->GetVec4( tab == 2 ? "callvote10_rect" : "callvote13_rect" );
 		const int	 count = state.ProposalCount( );
@@ -34,9 +35,15 @@ static void DrawCallVoteMP( const jkx::controls_t &state, int time ) {
 		const int	 face	= page.GetInt( slot + "_font" );
 		const float	 scale	= page.GetFloat( slot + "_textscale" );
 		const int	 align	= page.GetInt( slot + "_textalign" );
-		const idVec4 color	= state.row == i && i != 10 && i != 13
-								  ? page.GetVec4( "callvote_focuscolor", "1 1 1 1" ) * jkx::MenuFocusPulse( time )
-								  : page.GetVec4( slot + "_forecolor", "1 1 1 1" );
+		// onOpen and each tab action recolor the whole grpbutton group
+		// before setting the selected tab white. Focus temporarily pulses.
+		idVec4 color = page.GetVec4( slot + "_forecolor", "1 1 1 1" );
+		if ( i < 4 ) {
+			color = i == tab ? colorWhite : state.academy ? idVec4( 1, .682f, 0, 1 ) : idVec4( .65f, .65f, 1, 1 );
+		}
+		if ( state.row == i && i != 10 && i != 13 ) {
+			color = page.GetVec4( "callvote_focuscolor", "1 1 1 1" ) * jkx::MenuFocusPulse( time );
+		}
 		if ( i == 10 || i == 13 ) {
 			const int first = state.first[ tab ];
 			for ( int j = first; j < count && j < first + jkx::ProposalRows; ++j ) {
@@ -50,7 +57,7 @@ static void DrawCallVoteMP( const jkx::controls_t &state, int time ) {
 		if ( i == 7 || i == 9 ) {
 			const float width = align == 2 ? x - rect.x : Min( rect.z - 12, SetupLabelWidth( label, face ) * scale );
 			SetupTextMP( label, x, y, width, color, face, scale, align, y, bottom, false );
-			if ( choice < count ) {
+			if ( choice >= 0 && choice < count ) {
 				const float start = ( align == 2 ? x : x + width ) + 8;
 				const char *value = i == 7 ? common->GetLocalizedString( page.GetString(
 												 va( "about_type%d_text", state.proposalModes[ choice ] ) ) )

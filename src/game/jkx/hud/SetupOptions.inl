@@ -32,6 +32,7 @@ static idCVar *SetupOptionCVar( int row ) {
 		case 49:
 			return arena || cvarSystem->GetCVarBool( "ui_iscensored" ) ? nullptr
 																	   : cvarSystem->Find( "g_dismemberment" );
+		case 61:
 		case 50:
 			return cvarSystem->Find( "ui_disableWeaponSway" );
 		case 53:
