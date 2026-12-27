@@ -8460,3 +8460,20 @@ The Release builds and combat policy fixture passed, including cursor position, 
 - **Shared and specialized behavior.** With `classicControls` open, select a side button or use Left/Right. Up/Down wraps within the selected list. The four RmlUi layouts keep the blank highlight rows and title-specific button colors from the menu actions. Capture resolves the authored command independently of the visible row. The existing `weapon` command routes to `SelectRetailWeapon` for SP selection or MP requests. Academy weapon 13 precedes rockets in both menus. Native inputs retain device-family and conflict policy. No changes to the save or usercmd formats.
 - **Batch checks.** Release stage and native binding fixture passed, with matching linked and staged JKX module hashes. The generator check and installed controls fixture verified the packaged document, all 126 movement, attack and weapon rows and eight language tables. The four game, framework and test translation units and the native converter had no fresh resolver errors. Only the controls export ran under Vulkan. Live visual and input checks remain pending.
 - **Remaining scope.** Keep `presentation.menu-bind` partial. The Classic menu owner still needs the Force, inventory, quick and miscellaneous groups where present, defaults and pause navigation. Check the interaction tab, held input, capture conflicts and the concussion, throwable and saber commands on both titles and modes at grouped qualification. Inspect the Outcast logo and localized text fit there as well.
+
+## XL3 Force inventory and quick keys
+
+The PC in-game menus supply the following additional binding counts. Non-binding controls such as auto-switch are outside this table.
+
+| Binding group | JK2SP | JK2MP | JK3SP | JK3MP |
+|---|---:|---:|---:|---:|
+| Force | 10 | 7 | 15 | 7 |
+| Second Force page | — | 10 | — | 10 |
+| Inventory | 8 | 7 | — | — |
+| Quick keys | 5 | — | 5 | — |
+| Other | — | 5 | 1 | 12 |
+
+- **Force and items.** The shared controls document uses the exported group rectangles and authored highlight positions. Navigation skips absent groups. Force taps use the existing campaign and predicted arena commands. Held Grip, Lightning, Drain and selected Force retain both key edges. Team actions use the existing arena handlers. Outcast's field deploys the portable shield. Academy MP cycles items from Interaction.
+- **Quick keys and Other.** Both campaigns accept `uimenu ingameControlsMenu` after the existing player and campaign gates. The save and load menu keys activate the native pause host, refresh the retained home and request the appropriate RmlUi page. Outcast's literal `save quik*` and `load quik` use the same native quick slot as Academy. Academy MP's `IN_AutoMapToggle` in `codemp/client/cl_input.cpp` flips `cg_drawRadar`, consumed by the existing team and vehicle HUD. The chat, voice, scoreboard, duel and taunt rows dispatch to existing owners.
+- **Evidence.** Native conversion in the isolated Vulkan profile and the Release stage succeeded. The linked and staged JKX module hashes match. Native fixtures checked command lookup, aliases and navigation across all four layouts. The retained generator and staged asset checks passed for 25 groups, 228 binding rows and eight language tables. The authored highlight comparison covered all 228 rows. Warm resolver diagnostics returned no errors in the affected translation units.
+- **Open checks.** Keep menu binding and lifecycle partial. The Classic pause route, mouse and joystick configuration, non-binding toggles, default reset and original storage screen artwork remain outside this pass. Grouped live qualification must check held powers and release, team and item selection, chat and radar, save/load page handoff, Back and quick-slot persistence with isolated profiles. No live play or visual parity claim.
