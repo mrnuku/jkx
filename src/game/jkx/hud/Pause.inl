@@ -78,8 +78,10 @@ bool OpenPause( ) {
 		return false;
 	}
 	const char *title = controls.academy ? "jk3" : "jk2";
-	for ( int i = 0; i < ( controls.multiplayer ? 2 : 1 ); ++i ) {
-		const char		 *name	= i ? "menu_top_mp" : "menu_buttonback";
+	static const char *const arenaArt[] = { "menu_top_mp", "scrollbar", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a",
+											"scrollbar_thumb" };
+	for ( int i = 0; i < ( controls.multiplayer ? 1 + int( sizeof( arenaArt ) / sizeof( arenaArt[ 0 ] ) ) : 1 ); ++i ) {
+		const char		 *name	= i ? arenaArt[ i - 1 ] : "menu_buttonback";
 		const idMaterial *image = declManager->FindMaterial( va( "%s/controls/%s", title, name ), false );
 		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
 			CloseControls( );
@@ -96,7 +98,8 @@ bool OpenPause( ) {
 
 static void BackControls( ) {
 	if ( controls.popup != pausePopup_t::CLOSED ) {
-		controls.row   = controls.popup == pausePopup_t::VOTE ? 6 : 0;
+		controls.row = controls.popup == pausePopup_t::CALL_VOTE ? 7 : controls.popup == pausePopup_t::VOTE ? 6 : 0;
+		controls.dragging = false;
 		controls.popup = pausePopup_t::CLOSED;
 		return;
 	}
@@ -140,6 +143,8 @@ static int PauseHit( ) {
 	return -1;
 }
 
+#include "../mp/hud/CallVote.inl"
+
 // About is entirely decorative. Vote has no default choice. A click
 // outside either window closes it before the underlying strip sees it.
 static bool PausePopupInputMP( const char *op ) {
@@ -180,6 +185,9 @@ static bool PausePopupInputMP( const char *op ) {
 }
 
 static void PauseInput( const char *op ) {
+	if ( controls.popup == pausePopup_t::CALL_VOTE && CallVoteInputMP( op ) ) {
+		return;
+	}
 	if ( MenuEqual( op, "rightclick" ) ) {
 		BackControls( );
 		return;
@@ -238,6 +246,17 @@ static void PauseInput( const char *op ) {
 		return;
 	}
 	const bool arena = controls.multiplayer;
+	if ( arena && row == 7 ) {
+		controls.popup	 = pausePopup_t::CALL_VOTE;
+		controls.callTab = 0;
+		controls.row	 = 0;
+		for ( int i = 0; i < 4; ++i ) {
+			controls.choice[ i ] = 0;
+			controls.first[ i ]	 = 0;
+		}
+		LoadProposal( );
+		return;
+	}
 	if ( arena && ( row == 0 || row == 6 ) ) {
 		controls.popup = row == 0 ? pausePopup_t::ABOUT : pausePopup_t::VOTE;
 		controls.row   = -1;

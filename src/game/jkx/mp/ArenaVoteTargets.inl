@@ -111,6 +111,12 @@ static bool VoteArenaIndexMP( const mpMapDatabase &maps, int index, int mode ) {
 								 map->GetBool( gameLocal.gameTitle == jkx::GAME_JK2 ? "Saga" : "Siege" ) );
 }
 
+bool jkx::ProposalMapMP( int index ) {
+	const mpMapDatabase &maps  = mpMapHost.Database( );
+	const mpMapEntry	*entry = maps.Entry( index );
+	return entry && ( entry->flags & MP_MAPDB_VOTE ) && VoteArenaIndexMP( maps, index, gameLocal.gameType );
+}
+
 static const char *VoteArenaTokenMP( const char *token ) {
 	const mpMapDatabase &maps = mpMapHost.Database( );
 	// Resolve retail short names against installed declarations of this

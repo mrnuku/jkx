@@ -3,6 +3,12 @@
 #include "../../../src/game/jkx/hud/Quit.h"
 
 #include "../../../src/game/jkx/mp/hud/About.h"
+#include "../../../src/game/jkx/mp/hud/CallVote.h"
+static_assert( jkx::ProposalControlMP( 0, 4 ) && !jkx::ProposalControlMP( 0, 7 ) && jkx::ProposalControlMP( 1, 8 ) );
+static_assert( jkx::ProposalRowMP( 2, 9 ) && !jkx::ProposalControlMP( 2, 9 ) && jkx::ProposalControlMP( 2, 10 ) );
+static_assert( !jkx::ProposalControlMP( 3, 11 ) && jkx::ProposalControlMP( 3, 14 ) &&
+			   !jkx::ProposalControlMP( 3, 15 ) );
+static_assert( jkx::ProposalThumbMP( 85, 120, 0, 0 ) == 102 && jkx::ProposalThumbMP( 97, 108, 5, 12 ) == 172 );
 
 namespace {
 constexpr bool CheckArenaPopups( ) {

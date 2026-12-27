@@ -6,7 +6,8 @@ namespace jkx {
 enum class pausePopup_t {
 	CLOSED,
 	ABOUT,
-	VOTE
+	VOTE,
+	CALL_VOTE
 };
 
 // The PC cvarFloatList values are sparse. Siege and Saga ride the team

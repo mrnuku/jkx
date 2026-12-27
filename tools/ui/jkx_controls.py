@@ -15,6 +15,11 @@ def controls_document() -> dict:
     about = S(doc.boolean("about"))
     vote = S(doc.boolean("vote"))
     vote_focus = S(doc.number("voteFocus", -1))
+    call_vote = S(doc.boolean("callVote"))
+    call_tab = S(doc.number("callTab"))
+    call_focus = S(doc.number("callFocus", -1))
+    call_row = S(doc.number("callRow", -1))
+    call_thumb = S(doc.number("callThumb"))
     siege = S(doc.boolean("siege"))
     group = S(doc.number("group"))
     focus = S(doc.number("focus"))
@@ -39,12 +44,11 @@ def controls_document() -> dict:
             doc.joins.append(play(doc.timeline(name + "-scroll", 40000, [track], iterations=0, essential=True)))
         return ui.picture(name, "_white", props, fit="fill")
 
-    def panel(name, x, y, w, h):
+    def panel(name, x, y, w, h, *, fill=(0, 0, .6, .5), border=(0, 0, .6, 1)):
         # Item_SetScreenCoords adds the item border before Window_Paint
         # insets the fill. Keep the four outlines one virtual pixel wide.
-        border = (0, 0, .6, 1)
         return [
-            picture(name + "-fill", None, x + 1, y + 1, w - 2, h - 2, tint=(0, 0, .6, .5)),
+            picture(name + "-fill", None, x + 1, y + 1, w - 2, h - 2, tint=fill),
             picture(name + "-top", None, x, y, w, 1, tint=border),
             picture(name + "-bottom", None, x, y + h - 1, w, 1, tint=border),
             picture(name + "-left", None, x, y + 1, 1, h - 2, tint=border),
@@ -183,6 +187,48 @@ def controls_document() -> dict:
         picture("arena-vote-yes", "menu_buttonback", 433, 45, 76, 30, additive=True, show=op("==", vote_focus, 0)),
         picture("arena-vote-no", "menu_buttonback", 433, 75, 76, 30, additive=True, show=op("==", vote_focus, 1)),
     ])
+
+    # ingame_callvote.menu uses the same bordered popup for four groups.
+    # The General rows and Game Type cycle use text focus without a glow.
+    for ja, condition, name in ((False, NOT(academy), "jk2mp-call"), (True, academy, "jk3mp-call")):
+        visible = AND(condition, multiplayer, pause, call_vote)
+        layers = [
+            picture(name + "-box", "menu_box_ingame", 271, 41, 360, 210),
+            picture(name + "-title", "menu_blendbox", 281, 46, 340, 15, additive=True,
+                    tint=(.549, .854, 1, 1) if ja else (1, 1, 1, 1)),
+        ]
+        if ja:
+            layers.extend(panel(name + "-panel", 392, 77, 235, 135))
+        for i in range(4):
+            layers.append(picture(f"{name}-tab-{i}", "menu_buttonback2", 271 if ja else 281,
+                                  (76 if ja else 84) + 30 * i, 120 if ja else 103, 30, additive=True,
+                                  show=op("==", call_focus, i)))
+        done = op("==", call_focus, op("+", 5, op("*", call_tab, 3)))
+        layers.append(picture(name + "-done", "menu_buttonback", 411 if ja else 541, 227 if ja else 211,
+                              80, 30, additive=True, show=AND(op(">=", call_tab, 1), done)))
+        section(name, visible, layers)
+
+        # Map and Kick share the list geometry. Academy's maplist item
+        # targets "map" on mouseEnter, so its own border stays orange.
+        top, height = (97, 108) if ja else (85, 120)
+        border = (1, .682, 0, .8) if ja else (.5, .5, .5, .5)
+        layers = panel(name + "-list", 392, top, 230, height, fill=(0, 0, .5, .25), border=border)
+        hot = op("==", call_focus, 13) if ja else op("==", call_focus, sel(op("==", call_tab, 2), 10, 13))
+        tint = [sel(hot, active, normal) for active, normal in zip((.7, 0, 0, 1), border)]
+        for edge in layers[1:]:
+            doc.bind(edge["id"] + ".tint", edge["id"], "image-color", tint)
+        layers.extend([
+            picture(name + "-up", "scrollbar_arrow_up_a", 605, top + 1, 16, 16),
+            picture(name + "-track", "scrollbar", 605, top + 16, 16, height - 31, additive=True),
+            picture(name + "-down", "scrollbar_arrow_dwn_a", 605, top + height - 17, 16, 16),
+            picture(name + "-thumb", "scrollbar_thumb", 605, top + 17, 16, 16, additive=True),
+            picture(name + "-cursor", None, 395, top + 3, 210, 15, tint=(.1, .1, .7, .5),
+                    show=AND(op(">=", call_row, 0), op("<", call_row, 7))),
+        ])
+        doc.bind(name + "-thumb.top", name + "-thumb", "top", op("*", call_thumb, 100 / 480))
+        cursor = op("+", top + 3, op("*", call_row, 15))
+        doc.bind(name + "-cursor.top", name + "-cursor", "top", op("*", cursor, 100 / 480))
+        section(name + "-list", AND(visible, op(">=", call_tab, 2)), layers)
 
     # Both ingame_leave.menu popups retain the strip and reuse the same
     # three highlights. Confirmation prompts have no mouseEnter handler.

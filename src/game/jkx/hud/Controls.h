@@ -2,9 +2,26 @@
 #include "ControlBinding.h"
 #include "Quit.h"
 #include "../mp/hud/About.h"
+#include "../mp/hud/CallVote.h"
 
 namespace jkx {
 struct controls_t {
+	idList<idStr> proposalMaps;
+	idList<idStr> proposalMapNames;
+	idList<idStr> proposalPlayerNames;
+	idList<int>	  proposalPlayers;
+	idList<int>	  proposalModes;
+	int			  callTab;
+	int			  choice[ 4 ];
+	int			  first[ 4 ];
+
+	int ProposalCount( ) const {
+		return callTab == 1	  ? proposalModes.Num( )
+			   : callTab == 2 ? proposalMaps.Num( )
+			   : callTab == 3 ? proposalPlayers.Num( )
+							  : 0;
+	}
+
 	pausePopup_t	 popup;
 	const idDict	*page;
 	idUserInterface *document;

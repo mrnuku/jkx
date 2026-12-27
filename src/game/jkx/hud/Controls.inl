@@ -127,6 +127,7 @@ static void OpenControls( ) {
 	BrowseControls( );
 }
 
+#include "../mp/hud/Proposal.inl"
 #include "PauseArena.inl"
 #include "Pause.inl"
 

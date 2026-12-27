@@ -1,6 +1,7 @@
 #include "Controls.h"
 #include "MenuPaint.h"
 #include "../mp/hud/About.inl"
+#include "../mp/hud/CallVoteHud.inl"
 
 void jkx::DrawControls( ) {
 	const controls_t *state = CurrentControls( );
@@ -16,6 +17,7 @@ void jkx::DrawControls( ) {
 	state->document->SetStateFloat( "group", state->group );
 	const bool childFocus = state->quit && state->row >= QuitFirst;
 	const bool popup	  = state->popup != pausePopup_t::CLOSED;
+	BindCallVoteMP( *state );
 	state->document->SetStateBool( "about", state->popup == pausePopup_t::ABOUT );
 	state->document->SetStateBool( "vote", state->popup == pausePopup_t::VOTE );
 	state->document->SetStateFloat( "voteFocus", state->popup == pausePopup_t::VOTE ? state->row : -1 );
@@ -129,7 +131,9 @@ void jkx::DrawControls( ) {
 						 bottom, false );
 		}
 	}
-	if ( popup ) {
+	if ( state->popup == pausePopup_t::CALL_VOTE ) {
+		DrawCallVoteMP( *state, menuTime );
+	} else if ( popup ) {
 		DrawPausePopupMP( *state, menuTime );
 	}
 	if ( !state->waiting && *desc ) {

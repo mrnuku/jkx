@@ -41,13 +41,14 @@ static bool PauseArenaAvailable( int row ) {
 			return true;
 		case 6:
 			return BallotAvailable( );
+		case 7:
+			return controls.page->GetInt( "callvote_count" ) == 16 && ProposalAvailable( );
 		case 9:
 		case 10:
 			return PauseSiege( ) && SiegePageJK3MP( ) != nullptr;
 		case 11:
 			return PauseSiege( ) && VoiceMenuJK3MP( ) != nullptr;
 		default:
-			// Calling a vote requires a separate proposal page.
 			return false;
 	}
 }

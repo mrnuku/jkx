@@ -66,7 +66,27 @@ def check_controls(game):
                     if (not fields[f"vote{i}_text"] or fields[f"vote{i}_button"] != rect
                             or fields[f"vote{i}_rect"] != rect):
                         raise ValueError(f"Check {title} Vote button {i}")
-            elif "about_count" in fields or "vote_count" in fields:
+                if (fields["callvote_count"] != "16" or fields["callvote7_ownerdraw"] != "UI_NETGAMETYPE"
+                        or fields["callvote9_ownerdraw"] != "UI_ALLMAPS_SELECTION"):
+                    raise ValueError(f"Check {title} Call Vote selectors")
+                for i in range(16):
+                    key = f"callvote{i}"
+                    if i in (10, 13):
+                        feeder = "FEEDER_ALLMAPS" if i == 10 else "FEEDER_PLAYER_LIST"
+                        rect = "392 97 230 108" if academy else "392 85 230 120"
+                        if (fields[key + "_feeder"] != feeder or fields[key + "_rect"] != rect
+                                or fields[key + "_elementheight"] != "15"):
+                            raise ValueError(f"Check {title} {feeder}")
+                    elif not fields[key + "_text"]:
+                        raise ValueError(f"Check {title} Call Vote caption {i}")
+                    if i in (8, 11, 14) and fields[key + "_button"] != (
+                            "411 227 80 30" if academy else "541 211 80 30"):
+                        raise ValueError(f"Check {title} Call Vote confirmation {i}")
+                materials = (game / f"materials/{title}/controls.mtr").read_text()
+                for image in ("scrollbar", "scrollbar_thumb", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a"):
+                    if f"{title}/controls/{image}\n" not in materials:
+                        raise ValueError(f"Missing {title} scrollbar image {image}")
+            elif any(key in fields for key in ("about_count", "vote_count", "callvote_count")):
                 raise ValueError("Arena popups exported in campaign controls")
             joy = ["cl_freelook", "sensitivity", "ui_mousePitch", "m_filter", "in_joystick",
                    "joy_threshold", "joy_xbutton", "joy_ybutton"]
@@ -156,7 +176,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} controls labels for {language}")
-    print("Verified staged controls document, 33 pause actions, 42 exit rows, 26 arena popup rows, 228 bindings, mouse, joystick, gameplay options and eight language tables")
+    print("Verified staged controls document, 33 pause actions, 42 exit rows, 58 arena popup rows, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
 def check_languages(game):

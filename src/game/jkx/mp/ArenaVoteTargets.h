@@ -2,6 +2,8 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+bool ProposalMapMP( int index );
+
 enum class voteModeMP_t {
 	INVALID,
 	FFA,

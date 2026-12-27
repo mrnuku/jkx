@@ -15,6 +15,7 @@
 #include "../../framework/ForceTemplate.h"
 #include "../jkx/mp/Holdable.h"
 #include "../jkx/mp/ArenaTeam.h"
+#include "../jkx/mp/ArenaVoteTargets.h"
 #include "../jkx/mp/ArenaVoteLimits.h"
 #include "../jkx/mp/ArenaTeamVote.h"
 #include "../jkx/mp/ArenaChat.h"
