@@ -243,6 +243,8 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 #include "Q3VoiceMenu.inl"
 #include "Q3TeamMenu.inl"
 #include "Q3PlayerSetup.inl"
+#include "Q3Controls.inl"
+#include "Q3ControlArt.inl"
 
 // Both PC browsers ask for levelshots/<arena map>. Outcast shares its
 // directory with the campaign while Academy's arena names start with mp/.
@@ -347,7 +349,7 @@ static void ExportArenaText( const char *base ) {
 	}
 	defs += "}\n";
 	idStr templates;
-	if ( !PlayerSetupMP( assets, title, defs, materials ) ) {
+	if ( !ExportControlPage( assets, title ) || !PlayerSetupMP( assets, title, defs, materials ) ) {
 		common->Warning( "jkxQ3Convert: incomplete %s player setup", title.c_str( ) );
 		return;
 	}

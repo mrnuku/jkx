@@ -1,0 +1,48 @@
+// ui/ingamecontrols.menu and the arena popup share the frames but
+// select different art in each title. Bind the actual shader image.
+static bool ControlArt( assetSet_t &assets, const idStr &title ) {
+	static const char *const commonImages[] = { "menu_box_dark.tga", "menu_blendbox.jpg", "menu_buttonback2.jpg",
+												"cursor1.tga", NULL };
+	static const char *const outcast[]		= { "menu1.jpg",	 "menu2b.jpg",	  "menu3.jpg", "menu4.tga",
+												"menu_box1.jpg", "menu_line.tga", NULL };
+	static const char *const academy[] = { "jediacademy.tga",		   "main_background.tga",  "main_centerblue.jpg",
+										   "menu_boxes_left.tga",	   "menu_boxes_right.tga", "menu_side_text.tga",
+										   "menu_side_text_right.tga", "menu_side_text_b.jpg", NULL };
+	const char *const		*sets[]	   = { commonImages, title == "jk3" ? academy : outcast };
+	idStrList				 owned;
+	idStr					 materials;
+	for ( const char *const *set : sets ) {
+		for ( int i = 0; set[ i ]; ++i ) {
+			idStr path;
+			if ( !BindRetailArt( assets, owned, idStr( "gfx/menus/" ) + set[ i ], path, 8u * 1024u * 1024u ) ) {
+				return false;
+			}
+			idStr key = set[ i ];
+			key.StripFileExtension( );
+			if ( key == "menu_box_dark" ) {
+				key = "menu_box_ingame";
+			}
+			if ( key == "menu2b" ) {
+				// Two counter-rotating layers behind the smaller mirrored flare.
+				materials += title + "/controls/menu2\n{\nnoShadows\n{\nblend add\ncolored\nmap " + path +
+							 "\nrotate time * 0.027777778\n}\n{\nblend add\ncolored\nmap " + path +
+							 "\nrotate time * -0.013888889\nscale -1, 1\n}\n}\n";
+				materials += title + "/controls/menu2b\n{\nnoShadows\n{\nblend add\ncolored\nmap " + path +
+							 "\nrotate time * -0.016666667\nscale -1, 1\n}\n}\n";
+				continue;
+			}
+			materials +=
+				title + "/controls/" + key + "\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + path + "\ncolored\n}\n}\n";
+		}
+	}
+	return PublishGeneratedFile( "materials/" + title + "/controls.mtr", materials.c_str( ), materials.Length( ) );
+}
+
+static bool ExportControlPage( assetSet_t &assets, const idStr &title ) {
+	if ( !ExportControls( assets, title ) || !ControlArt( assets, title ) ) {
+		common->Warning( "jkxQ3Convert: incomplete %s Classic controls", title.c_str( ) );
+		return false;
+	}
+	common->Printf( "jkxQ3Convert: exported %s Classic controls\n", title.c_str( ) );
+	return true;
+}
