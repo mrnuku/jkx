@@ -41,6 +41,21 @@ enum class setupActionMP_t {
 	CUSTOM
 };
 
+// Ownerdraws accept either mouse button or Enter. Only the portrait
+// feeder uses directional keys for selection on ingame_player.
+constexpr bool SetupActivateMP( setupActionMP_t action, bool accept ) {
+	return accept || action == setupActionMP_t::HEAD;
+}
+
+constexpr int SetupSkinMP( const forceMenu_t &menu, int team, int held ) {
+	// UI_UpdateForceStatus leaves the selected skin alone for True Jedi.
+	// Only Academy remembers a non-team color when reopening the page.
+	if ( menu.academy && ( menu.chooseJedi || !menu.teams ) ) {
+		return held;
+	}
+	return menu.teams && ( team == 1 || team == 2 ) ? team : 0;
+}
+
 // UI_UpdateForceStatus and the per-item gametype predicates both apply.
 // Outcast hides both side buttons once playing. Neither title filters
 // the spectator's two buttons by Force alignment (disabled in Raven).

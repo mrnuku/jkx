@@ -185,6 +185,7 @@ def controls_document() -> dict:
         picture("right-frame", "menu_boxes_right", 320, 50, 320, 160, show=NOT(moves)),
     ])
 
+    toolbar = S(doc.number("controlToolbar", -1))
     for name, condition, positions in (
         ("jk2sp-pause", outcast_sp, ((115, 115), (245, 115), (375, 115), (505, 115), (115, 444), (495, 444))),
         ("jk3sp-pause", academy_sp, ((7, 126), (170, 126), (340, 126), (502, 126), (255, 444), (455, 444))),
@@ -193,6 +194,14 @@ def controls_document() -> dict:
             picture(f"{name}-{i}", "menu_buttonback", x, y, 130, 24, additive=True,
                     show=AND(op("==", focus, i), op("==", quit_phase, 0)) if i == 4 else op("==", focus, i))
             for i, (x, y) in enumerate(positions)
+        ])
+
+        # Campaign bindings share the in-game toolbar. Resume and Back are
+        # separate controls on this page. Outcast decorates the active tab.
+        section(name + "-controls", AND(condition, NOT(pause), NOT(rules), NOT(waiting)), [
+            picture(f"{name}-shortcut-{i}", "menu_buttonback", x, y, 130, 24, additive=True,
+                    show=op("==", toolbar, i))
+            for i, (x, y) in enumerate(positions[:5]) if i != 2 or name == "jk3sp-pause"
         ])
 
     # ingamequit.menu keeps the toolbar and Resume. Both confirmations

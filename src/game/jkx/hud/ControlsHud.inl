@@ -53,6 +53,7 @@ void jkx::DrawControls( ) {
 	state->document->SetStateBool( "pause", state->pause );
 	state->document->SetStateBool( "siege", state->siege );
 	state->document->SetStateFloat( "group", state->group );
+	state->document->SetStateInt( "controlToolbar", ControlToolbarButtonSP( state->row ) );
 	const bool childFocus = state->quit && state->row >= QuitFirst;
 	const bool popup	  = state->popup != pausePopup_t::CLOSED;
 	BindStorage( *state );
@@ -104,7 +105,14 @@ void jkx::DrawControls( ) {
 	const char *desc = "";
 	const int	count = state->pause ? ( state->multiplayer ? 9 : 6 ) : state->Count( );
 	const int	end	  = count + ( state->quit ? page.GetInt( "quit_count" ) : 0 );
-	for ( int index = state->pause ? 0 : FirstControlTab; index < end; ++index ) {
+	// ingamecontrols.menu opens movecontrols at zero alpha. Fade advances
+	// only when painted and does not rewind when another tab hides the group.
+	const bool	bindings	  = !state->pause && !state->multiplayer;
+	const float movementAlpha = bindings && state->academy && state->group == 0
+									? state->movementFade.Paint( menuTime, 1.0f, 1, 10, .1f )
+									: 1.0f;
+	const int	first		  = state->pause ? 0 : bindings ? ControlToolbarFocusSP( 4 ) : FirstControlTab;
+	for ( int index = first; index < end; ++index ) {
 		const bool child = index >= count;
 		const int  item	 = index - count;
 		if ( child && !( state->multiplayer ? LeaveVisible( item, state->quit ) : QuitVisible( item, state->quit ) ) ) {
@@ -116,12 +124,16 @@ void jkx::DrawControls( ) {
 		if ( state->quit && !state->multiplayer && i == 4 ) {
 			continue;
 		}
+		const int button = ControlToolbarButtonSP( i );
 		const int group = ControlTab( i );
 		if ( ( i == -2 && !state->waiting ) ||
 			 ( group >= 0 && !ControlCount( group, state->academy, state->multiplayer ) ) ) {
 			continue;
 		}
-		const idStr slot   = child ? va( "quit%d", item ) : state->pause ? va( "pause%d", i ) : state->Slot( i );
+		const idStr slot   = child			? va( "quit%d", item )
+							 : button >= 0	? va( "pause%d", button )
+							 : state->pause ? va( "pause%d", i )
+											: state->Slot( i );
 		const int	action = !state->pause && i >= 0 ? state->actions[ state->group ][ i ] : -1;
 		const char *text   = page.GetString( slot + "_text" );
 		if ( !*text ) {
@@ -137,7 +149,7 @@ void jkx::DrawControls( ) {
 		idVec4		 color	= page.GetVec4( slot + "_forecolor", "1 1 1 1" );
 		// Academy starts the campaign rows transparent before its menu fade.
 		if ( color.w == 0 ) {
-			color.w = 1;
+			color.w = i >= 0 ? movementAlpha : 1;
 		}
 		if ( !state->multiplayer && i == -2 ) {
 			// UI_OwnerDrawWidth measures the message in the medium font,
@@ -160,13 +172,17 @@ void jkx::DrawControls( ) {
 		float	   value	   = 0;
 		const bool unavailable = preference && !ReadControlOption( page.GetString( slot + "_command" ), value );
 		const bool label	   = child && ( state->multiplayer ? state->quit > 1 && item % 3 == 0 : item >= 6 );
+		if ( button == 2 ) {
+			color = colorWhite;
+		}
 		if ( ControlInactive( state->multiplayer, state->waiting, i == state->row ) ) {
 			// Campaign Item_TextColor overrides all inactive items, including
 			// the tab strip, with a solid grey while the key is captured.
 			color.Set( .5f, .5f, .5f, 1 );
 		} else if ( state->storage.page && i == state->storage.page - 1 ) {
 			color = colorWhite;
-		} else if ( ( state->pause && !label && !PauseAvailable( i ) ) || unavailable ||
+		} else if ( ( state->pause && !label && !PauseAvailable( i ) ) ||
+					( button >= 0 && !PauseAvailable( button ) ) || unavailable ||
 					( action >= 0 && !ControlCommand( action ) ) ) {
 			color *= .5f;
 		} else if ( !popup && i == state->row && i != -2 ) {
@@ -178,10 +194,10 @@ void jkx::DrawControls( ) {
 					MenuFocusPulse( menuTime );
 		}
 		SetupTextMP( common->GetLocalizedString( text ), x, y,
-					 state->pause ? rect.z
-					 : i >= 0	  ? offset
-					 : rect.z > 0 ? rect.z
-								  : 500,
+					 state->pause || button >= 0 ? rect.z
+					 : i >= 0					 ? offset
+					 : rect.z > 0				 ? rect.z
+												 : 500,
 					 color, face, scale, page.GetInt( slot + "_textalign" ), y, bottom, false );
 		if ( preference && !unavailable && !MenuEqual( page.GetString( slot + "_type" ), "slider" ) ) {
 			const char *label = MenuEqual( page.GetString( slot + "_type" ), "multi" )

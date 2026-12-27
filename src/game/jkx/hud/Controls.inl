@@ -158,7 +158,21 @@ static bool ControlSlider( const idStr &slot, float &fraction, bool press ) {
 #include "Pause.inl"
 #include "../mp/hud/Rules.inl"
 
+static void ControlsEscape( ) {
+	if ( !controls.pause && !controls.rules.page ) {
+		SetupCue( "controls_onesc" );
+		SetupCue( "controls_onclose" );
+	}
+	BackControls( );
+}
+
 static int ControlHit( ) {
+	if ( !controls.multiplayer ) {
+		const int button = PauseHit( );
+		if ( button >= 0 && button < 5 && ( button != 2 || controls.academy ) ) {
+			return ControlToolbarFocusSP( button );
+		}
+	}
 	for ( int i = FirstControlTab; i < controls.Count( ); ++i ) {
 		const int group = ControlTab( i );
 		if ( i == -2 || i == -5 || ( group >= 0 && !ControlCount( group, controls.academy, controls.multiplayer ) ) ) {
@@ -256,7 +270,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !idStr::Icmp( op, "close" ) ) {
-		BackControls( );
+		ControlsEscape( );
 
 		return;
 	}
@@ -320,7 +334,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 		if ( ControlPreference( controls.group, controls.row ) ) {
 			ChangeControlOption( right, true, true );
 		} else if ( right ) {
-			BackControls( );
+			ControlsEscape( );
 		}
 		return;
 	}
@@ -332,6 +346,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 	const bool previous = !idStr::Icmp( op, "previous" );
 	if ( previous || !idStr::Icmp( op, "next" ) ) {
 		controls.group	 = StepControlTab( controls.group, previous ? -1 : 1, controls.academy, controls.multiplayer );
+		SetupCue( va( "%s_sound", controls.Slot( controls.group ? -controls.group - 5 : -1 ) ) );
 		controls.row	 = 0;
 		controls.pointer = false;
 		return;
@@ -347,19 +362,39 @@ void ControlsCommand( const idCmdArgs &args ) {
 		controls.row	  = ControlHit( );
 		const idVec4 rect = controls.page->GetVec4( "rect" );
 		if ( controls.row == -3 ) {
+			SetupCue( "resume_sound" );
+			SetupCue( "controls_onclose" );
 			CloseControls( );
 			return;
 		}
-		if ( controls.row == -4 ||
-			 ( controls.multiplayer && !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) ) {
+		if ( controls.row == -4 ) {
+			SetupCue( "back_sound" );
+			SetupCue( "controls_onclose" );
+			BackControls( );
+			return;
+		}
+		if ( ( controls.multiplayer && !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) ) {
 			BackControls( );
 			return;
 		}
 	} else if ( idStr::Icmp( op, "enter" ) ) {
 		return;
 	}
+	const int button = ControlToolbarButtonSP( controls.row );
+	if ( !controls.multiplayer && button >= 0 ) {
+		if ( button != 2 && PauseAvailable( button ) ) {
+			SetupCue( va( "controls_pause%d_sound", button ) );
+			SetupCue( "controls_onclose" );
+			controls.parent = true;
+			controls.pause	= true;
+			controls.row	= button;
+			ActivatePause( button );
+		}
+		return;
+	}
 	const int tab = ControlTab( controls.row );
 	if ( tab >= 0 ) {
+		SetupCue( va( "%s_sound", controls.Slot( controls.row ) ) );
 		controls.group = tab;
 		if ( !click ) {
 			controls.row	 = 0;
@@ -377,6 +412,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 		if ( !ControlCommand( action ) ) {
 			return;
 		}
+		SetupCue( va( "%s_sound", controls.Slot( controls.row ) ) );
 		controls.waiting = true;
 		ui_classicControls.SetInteger( action + 1 );
 	}

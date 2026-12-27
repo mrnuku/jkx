@@ -192,6 +192,21 @@ def check_controls(game):
         for mode in ("sp", "mp"):
             body = source.split(f"entityDef {title}/hud/controls_{mode}", 1)[1].split("}", 1)[0]
             fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))
+            click = f"sound/{title}/interface/button1"
+            academy_sp = title == "jk3" and mode == "sp"
+            expected = {"controls_onesc": "sound/jk3/interface/esc" if academy_sp else click,
+                        "movement_sound": "jk3/hud_select" if academy_sp else click, "row0_sound": click}
+            if mode == "sp":
+                expected["controls_pause4_sound"] = "sound/jk3/weapons/saber/saberoff" if academy_sp else click
+                for button in (0, 1, 3, 4):
+                    show = f"{title}sp-pause-shortcut-{button}.show"
+                    if not any(b["id"] == show and b["value"]["args"][0] ==
+                               {"op": "==", "args": [{"state": "controlToolbar"}, button]}
+                               for b in layout["bindings"]):
+                        raise ValueError(f"Missing {title} campaign toolbar shortcut {button}")
+            for event, shader in expected.items():
+                if fields.get(event) != shader:
+                    raise ValueError(f"Unexpected {title}{mode} {event} cue")
             check_classic_widgets(layout, title, mode, fields)
             check_driver_popup(layout, title, mode, fields)
             if int(fields["count"]) != len(actions) or not fields["status_text"] or not fields["join_text"]:

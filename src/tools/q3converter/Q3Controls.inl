@@ -474,6 +474,16 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	controlsBank_t bank	 = CONTROL_MOVEMENT;
 	idStr		   slot;
 	bool		   button = false;
+	if ( section == CONTROL_MOVEMENT && !multiplayer && item.FindKey( "actionSound" ) ) {
+		// The sidebar retains its pause geometry, but each destination page
+		// supplies its own actions, including Academy's saber shutdown on Exit.
+		idStr pause;
+		bool  backing;
+		PauseSlot( name, false, pause, backing );
+		if ( !pause.IsEmpty( ) && !backing ) {
+			page.Set( "controls_" + pause + "_sound", item.GetString( "actionSound" ) );
+		}
+	}
 	if ( section != CONTROL_MOVEMENT ) {
 		if ( section == CONTROL_SETUP ) {
 			if ( !SetupSlot( title, item, page, labels, slot, button ) ) {
@@ -646,7 +656,8 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 	int		   depth  = 1;
 	bool	   inItem = false;
 	idStr	   soundEvent;
-	const bool setupSound = section == CONTROL_SETUP || section == CONTROL_DRIVER || section == CONTROL_VIDWARN;
+	const bool readSound = section == CONTROL_MOVEMENT || section == CONTROL_SETUP || section == CONTROL_DRIVER ||
+						   section == CONTROL_VIDWARN;
 	idDict	   item;
 	while ( depth && lexer.ReadToken( &token ) ) {
 		token.ToLower( );
@@ -697,12 +708,15 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		}
 		// Retain the cue on its owning event. A play inside a hidden
 		// focus or rollover script is not a button activation.
-		if ( setupSound && inItem && depth == 2 && token == "action" ) {
+		if ( readSound && inItem && depth == 2 && token == "action" ) {
 			soundEvent = "actionSound";
 		} else if ( section == CONTROL_SETUP && depth == 1 && token == "onopen" ) {
 			soundEvent = token;
-		} else if ( setupSound && depth == 1 && ( token == "onesc" || token == "onclose" ) ) {
+		} else if ( readSound && depth == 1 && ( token == "onesc" || token == "onclose" ) ) {
 			soundEvent = token;
+			if ( section == CONTROL_MOVEMENT ) {
+				soundEvent = "controls_" + soundEvent;
+			}
 		} else if ( !soundEvent.IsEmpty( ) && token == "play" && depth == ( inItem ? 3 : 2 ) ) {
 			idToken file;
 			if ( !lexer.ReadToken( &file ) ) {
@@ -716,6 +730,8 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				const idStr shader =
 					cue == "sub_select" ? title + "/hud_select" : "sound/" + title + "/interface/" + cue;
 				( inItem ? item : page ).Set( soundEvent, shader );
+			} else if ( section == CONTROL_MOVEMENT && cue == "sound/weapons/saber/saberoff" ) {
+				( inItem ? item : page ).Set( soundEvent, "sound/" + title + "/weapons/saber/saberoff" );
 			}
 			continue;
 		}
@@ -1074,5 +1090,15 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		WriteSetupPageMP( defs, title + ( i ? "/hud/controls_mp" : "/hud/controls_sp" ), pages[ i ] );
 	}
 	WriteSetupPageMP( defs, title + "/hud/rules", rules );
+	const idStr off = "sound/" + title + "/weapons/saber/saberoff";
+	if ( off == pages[ 0 ].GetString( "controls_pause4_sound" ) ) {
+		assetReference_t sample;
+		idStr			 shaders;
+		if ( !assets.Find( "sound/weapons/saber/saberoff.mp3", sample ) ||
+			 !InterfaceCue( assets, sample, off, shaders ) ||
+			 !WriteAsset( "sound/" + title + "_controls.sndshd", shaders.c_str( ), shaders.Length( ) ) ) {
+			return false;
+		}
+	}
 	return WriteAsset( "def/" + title + "/controls.def", defs.c_str( ), defs.Length( ) );
 }

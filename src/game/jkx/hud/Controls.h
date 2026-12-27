@@ -1,5 +1,6 @@
 #pragma once
 #include "ControlBinding.h"
+#include "MenuTransition.h"
 #include "Quit.h"
 #include "Setup.h"
 #include "../sp/hud/Storage.h"
@@ -76,6 +77,7 @@ struct controls_t {
 	idUserInterface *document;
 	int				 quit;
 	int				 group;
+	mutable menuTransition_t movementFade{ 0.0f };
 	int				 actions[ ControlGroups ][ ControlLimit ];
 	int				 row;
 	int				 x;

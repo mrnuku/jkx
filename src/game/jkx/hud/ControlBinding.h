@@ -47,6 +47,16 @@ constexpr int ControlGroups	  = 9;
 constexpr int ControlLimit	  = 15;
 constexpr int FirstControlTab = -ControlGroups - 4;
 
+// The campaign toolbar precedes the tab groups. Resume and Back already
+// have dedicated slots. The active Controls label is decorative in Outcast.
+constexpr int ControlToolbarFocusSP( int button ) {
+	return FirstControlTab - 1 - button;
+}
+
+constexpr int ControlToolbarButtonSP( int focus ) {
+	return focus < FirstControlTab && focus >= ControlToolbarFocusSP( 4 ) ? FirstControlTab - 1 - focus : -1;
+}
+
 constexpr int ControlTab( int focus ) {
 	return focus == -1 ? 0 : focus <= -6 && focus >= FirstControlTab ? -focus - 5 : -1;
 }

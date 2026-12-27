@@ -8660,3 +8660,21 @@ The retained campaign document now owns the creation and style title strips, thr
 Academy MP uses OpenJK CG_WorldCoordToScreenCoordFloat with the actual half-FOV tangents for the sight, vehicle brackets and rocket wedges. Original Raven uses 96/102 estimates. Other views retain their clipping rules. PM_RocketLock freezes a miss, rejects an obstruction or invalid target and observes the packed powerup check. The vehicle network owner must replicate bank and acquisition/freeze times before a late follower can distinguish eight and ten wedge timing. Verify a 500 ms miss and reacquisition from both seats. XL5 remote tint and missing goggles media dependencies remain open.
 
 Release passed with matching linked and staged game DLL SHA-256 3DA1783F8578F255038D4A0D3E95DBD335E5023087A966CE5622962777F01957. Retained document reproduction, staged saber asset validation, combat policy and focused clangd diagnostics passed. At campaign close verify creation after a staff, both reward screens, save labels, key capture and vehicle projection in Vulkan. No live credit.
+
+## XL7 Classic menu actions
+
+The retail archive comparison covers ui/ingamecontrols.menu and both arena ingame_controls.menu files. The preceding setup and binding work in fdd5374a6 and aacdb3432 left the shared campaign toolbar on Pause alone. The following actions now run on the Classic Controls page.
+
+| Area | Source and implementation | Scope |
+|---|---|---|
+| Save and Load | Both campaigns use the Pause rectangles, labels and availability checks, with RmlUi hover images and the existing storage owner. | SP |
+| Setup and Exit | ActivatePause opens Setup or the quit dialog. Controls is decorative in Outcast. Academy permits its hover without an action. Back and Resume retain their own slots. | SP |
+| Menu sounds | ControlsPage and ControlsItem read the active play statements. Escape, Resume, Back, tab changes and binding capture resolve the authored cues. Academy uses sub_select on tabs, esc for Back and the saber shutdown for Exit. | Both titles and modes |
+| Movement fade | UI Item_TextColor advances Fade once per eligible paint before the focus pulse. The initial transparent group keeps its alpha across tab changes and restarts on opening Controls. | Academy SP |
+| Tier transition | Script_Transition2 starts at the current rectangle. Item_Paint steps a hidden planet before visibility testing. The tier-three actions all target big_planet. The retained and immediate order is starfield, close stars, planet, galaxy, markers. | Academy SP |
+| Character controls | UI_OwnerDrawHandleKey accepts Enter and mouse buttons for side, skin, role and saber color. Directional input belongs to the portrait feeder. A live team change rebuilds the list and cancels a stale drag. Academy retains the True Jedi exception. | MP |
+| Force publication | UI_JediNonJedi_HandleKey publishes the cleared powers using the previous touched state before marking the new draft dirty. Explicit team actions retain native spectator joining. | Academy MP |
+
+No active cinematic window was found in the four retail menu sets. The arena start-map owner draw tries a silent looping map RoQ then falls back to the levelshot. Neither retail archive set ships a matching map preview. The Academy title video is a shader videoMap, a separate front-end dependency. The front-end owner still needs a movie-capable retained item and a start, resize, stop and reopen test with real media. Both call-vote files refer to a missing message_arena item. Neither campaign datapad requests an orbit. Arbitrary scripted mod pages, generic actions and command copying remain open.
+
+The LLVM Release build, combat policy suite, retained document regeneration, warm diagnostics, native Vulkan classic-controls exports and four-way staged Controls checks passed. The linked and staged game DLL SHA-256 was 531922A1EA552CB4193EC1F91BF0935D64DA4F2D0B408FC5DF075A2C0C2C9370. At campaign close verify toolbar navigation, sound timing, planet reselection after Back, team changes while dragging and True Jedi role switching in live Vulkan gameplay. No live verification credit.

@@ -9,7 +9,35 @@ static void SetSetupFirstMP( int first ) {
 	}
 }
 
+static const char *SetupModelCvarMP( ) {
+	return !forceMenu.academy && forceMenu.teams ? "team_model" : "model";
+}
+
+static void SetupHeadsMP( bool initial );
+
+static void UpdateSetupSkinMP( bool opening ) {
+	const idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( !player || !playerSetup.page || playerSetup.character.profile || ( !opening && !forceMenu.teams ) ) {
+		return;
+	}
+	const int team = player->spectating ? 3 : player->team == TEAM_MARINE ? 1 : 2;
+	int		  held = playerSetup.skin;
+	if ( opening && forceMenu.academy ) {
+		const char *model = cvarSystem->GetCVarString( SetupModelCvarMP( ) );
+		held			  = strstr( model, "/red" ) ? 1 : strstr( model, "/blue" ) ? 2 : 0;
+	}
+	const int skin = jkx::SetupSkinMP( forceMenu, team, held );
+	if ( opening || skin != playerSetup.skin ) {
+		// Rebuild the feeder on an authoritative team change without
+		// committing another model or continuing the previous drag.
+		playerSetup.dragging = false;
+		playerSetup.skin	 = skin;
+		SetupHeadsMP( true );
+	}
+}
+
 const jkx::playerSetupMP_t *jkx::CurrentPlayerSetupMP( ) {
+	UpdateSetupSkinMP( false );
 	// An authoritative team change can hide the focused join/apply item.
 	// Leave it without activating its replacement on a pending Enter.
 	if ( playerSetup.page && playerSetup.focus >= 0 &&
@@ -97,10 +125,6 @@ bool jkx::playerSetupMP_t::Active( const forceMenu_t &menu, const idStr &item ) 
 						  jkx::HolocronMP( ) || jkx::JediMasterMP( ) );
 }
 
-static const char *SetupModelCvarMP( ) {
-	return !forceMenu.academy && forceMenu.teams ? "team_model" : "model";
-}
-
 static void SetupHeadsMP( bool initial ) {
 	// UI_SelectedTeamHead counts only the currently selected skin set.
 	const char *filter = playerSetup.skin == 1 ? "/red" : playerSetup.skin == 2 ? "/blue" : "/default";
@@ -182,16 +206,9 @@ static bool OpenPlayerSetupMP( ) {
 	}
 	ClosePlayerSetupMP( false );
 	playerSetup.page	   = page;
-	const idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( forceMenu.teams && player && !player->spectating ) {
-		playerSetup.skin = player->team == TEAM_MARINE ? 1 : 2;
-	} else if ( !forceMenu.teams ) {
-		const char *model = cvarSystem->GetCVarString( SetupModelCvarMP( ) );
-		playerSetup.skin  = strstr( model, "/red" ) ? 1 : strstr( model, "/blue" ) ? 2 : 0;
-	}
+	UpdateSetupSkinMP( true );
 	playerSetup.name.Begin( cvarSystem->GetCVarString( "ui_name" ), page->GetInt( "namefield_maxchars" ),
 							page->GetInt( "namefield_maxpaintchars" ) );
-	SetupHeadsMP( true );
 	// Menus_CloseByName drops window focus, not the item's focus.
 	// Menus_ActivateByName then tests the cursor without a second click.
 	if ( setupReturnFocusMP >= 0 && setupReturnFocusMP < page->GetInt( "count" ) &&
@@ -356,6 +373,7 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 		ApplyForceMenuMP( true );
 		return;
 	}
+	UpdateSetupSkinMP( false );
 	if ( playerSetup.dragging && move ) {
 		if ( !playerSetup.repeat.step ) {
 			const idVec4			   rect	  = playerSetup.Rect( "headlist" );
@@ -406,15 +424,15 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 		return;
 	}
 	const bool accept = forceMenu.pointer || !idStr::Icmp( action, "enter" );
-	if ( !playerSetup.Active( forceMenu, item ) ||
+	if ( !playerSetup.Active( forceMenu, item ) || !jkx::SetupActivateMP( key, accept ) ||
 		 ( !accept && !wheel && idStr::Icmp( action, "left" ) && idStr::Icmp( action, "right" ) ) ) {
 		return;
 	}
-	if ( key == control::CUSTOM && accept ) {
+	if ( key == control::CUSTOM ) {
 		OpenCharacterJK3MP( );
 		return;
 	}
-	if ( key == control::NAME && accept ) {
+	if ( key == control::NAME ) {
 		// Academy runs namefield's action on either mouse button, not Enter.
 		if ( forceMenu.academy && forceMenu.pointer ) {
 			ArenaMenuSoundMP( "button1" );
@@ -425,40 +443,35 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	}
 	const jkx::teamRequestMP_t request = jkx::SetupTeamMP( key );
 	if ( key == control::APPLY || request != jkx::teamRequestMP_t::COUNT ) {
-		if ( accept ) {
-			ApplyForceMenuMP( true );
-			idPlayer *local = gameLocal.GetLocalPlayer( );
-			if ( request != jkx::teamRequestMP_t::COUNT && local && local->IsType( jkxMultiplayerPlayer::Type ) ) {
-				static_cast<jkxMultiplayerPlayer *>( local )->TeamCommandMP( int( request ) );
-			}
+		ApplyForceMenuMP( true );
+		idPlayer *local = gameLocal.GetLocalPlayer( );
+		if ( request != jkx::teamRequestMP_t::COUNT && local && local->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( local )->TeamCommandMP( int( request ) );
 		}
 		return;
 	}
 	if ( key == control::FORCE || key == control::SABER ) {
-		if ( accept ) {
-			ArenaMenuSoundMP( "button1" );
-			setupReturnFocusMP = playerSetup.focus;
-			ClosePlayerSetupMP( true );
-			if ( key == control::SABER ) {
-				OpenSaberEditorMP( &forceMenu );
-			} else {
-				PublishForceMenuMP( );
-				const int hit = forceMenu.pointer ? forceMenu.Hit( ForceMenuUnitMP( ) ) : -1;
-				if ( hit >= 0 && hit != forceMenu.selected ) {
-					forceMenu.selected = hit;
-					ArenaMenuSoundMP( "menuroam" );
-				}
-				if ( !forceMenu.Focusable( forceMenu.selected ) ) {
-					forceMenu.Move( 1 );
-				}
+		ArenaMenuSoundMP( "button1" );
+		setupReturnFocusMP = playerSetup.focus;
+		ClosePlayerSetupMP( true );
+		if ( key == control::SABER ) {
+			OpenSaberEditorMP( &forceMenu );
+		} else {
+			PublishForceMenuMP( );
+			const int hit = forceMenu.pointer ? forceMenu.Hit( ForceMenuUnitMP( ) ) : -1;
+			if ( hit >= 0 && hit != forceMenu.selected ) {
+				forceMenu.selected = hit;
+				ArenaMenuSoundMP( "menuroam" );
+			}
+			if ( !forceMenu.Focusable( forceMenu.selected ) ) {
+				forceMenu.Move( 1 );
 			}
 		}
 		return;
 	}
 	if ( key == control::SIDE || key == control::ROLE ) {
 		forceMenu.selected = key == control::SIDE ? jkx::forceMenu_t::Side : jkx::forceMenu_t::Jedi;
-		forceMenu.Adjust( step );
-		forceMenu.presetCount = presetNames[ forceMenu.powers.side - 1 ].Num( );
+		AdjustForceMenuMP( step );
 		if ( key == control::ROLE ) {
 			return;
 		}

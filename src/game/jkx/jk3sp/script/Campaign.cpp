@@ -1,7 +1,7 @@
 #include "../../../Game_local.h"
 #include "../../../../framework/GameDirPolicy.h"
 #include "../../hud/ClassicHud.h"
-#include "../../hud/MenuTransition.h"
+#include "MissionMotion.h"
 #include "../../weapon/WeaponIdentity.h"
 #include "../../sp/Inventory.h"
 #include "../../sp/hud/Datapad.h"
@@ -120,12 +120,12 @@ unsigned int EnabledRows( const idDict &state, int page );
 // marker sizes and opacity if Back interrupts a zoom. A saved briefing
 // can also resume from the existing selection_zoom checkpoint.
 struct missionMotion_t {
-	jkx::menuTransition_t galaxy{ 1 };
-	jkx::menuTransition_t markers{ 1 };
-	jkx::menuTransition_t planet;
-	jkx::menuTransition_t caption;
-	int					  zoom = -1;
-	int					  last = -1;
+	jkx::menuTransition_t	 galaxy{ 1 };
+	jkx::menuTransition_t	 markers{ 1 };
+	jkx::planetMotionJK3SP_t planets;
+	jkx::menuTransition_t	 caption;
+	int						 zoom = -1;
+	int						 last = -1;
 };
 
 missionMotion_t missionMotion;
@@ -163,7 +163,6 @@ void SetPage( idDict &state, int page ) {
 	if ( page == BRIEFING && old == MISSIONS ) {
 		state.SetInt( "selection_zoom", gameLocal.time );
 		missionMotion.zoom	  = gameLocal.time;
-		missionMotion.planet  = jkx::menuTransition_t( );
 		missionMotion.caption = jkx::menuTransition_t( );
 	} else if ( page == MISSIONS ) {
 		if ( old == BRIEFING ) {
@@ -2043,6 +2042,16 @@ struct selectionView_t {
 		const int	location  = tier * 5 + idMath::ClampInt( 0, 4, index );
 		const int	zoom	  = state.GetInt( "selection_zoom", "-1" );
 		const bool	overview  = page == MISSIONS;
+		const bool	zooming	  = !overview && !state.GetBool( "selection_return" ) && index >= 0 && index < 5;
+		const idStr planet	  = zooming ? layout.GetString( "zoom_item_" + rowKey ) : "";
+		int			itemIndex = zooming ? index : -1;
+		// Some missions share a transition target. In tier three the action
+		// changes the texture on one big_planet item for all five missions.
+		for ( int i = 0; i < itemIndex && !planet.IsEmpty( ); ++i ) {
+			if ( !planet.Icmp( layout.GetString( va( "zoom_item_%smiss%d", group.c_str( ), i + 1 ) ) ) ) {
+				itemIndex = i;
+			}
+		}
 		if ( missionMotion.zoom != zoom || gameLocal.time < missionMotion.last ) {
 			missionMotion		  = missionMotion_t( );
 			missionMotion.zoom	  = zoom;
@@ -2051,20 +2060,34 @@ struct selectionView_t {
 			const float markers	  = jkx::MissionStepJK3( elapsed, 20, 25 );
 			missionMotion.galaxy  = jkx::menuTransition_t( overview ? fade : 1 - fade );
 			missionMotion.markers = jkx::menuTransition_t( overview ? markers : 1 - markers );
-			missionMotion.planet  = jkx::menuTransition_t( jkx::MissionStepJK3( elapsed, 10, 15 ) );
+			if ( zooming ) {
+				missionMotion.planets.items[ itemIndex ] =
+					jkx::menuTransition_t( jkx::MissionStepJK3( elapsed, 10, 15 ) );
+			}
 			missionMotion.caption = jkx::menuTransition_t( jkx::MissionStepJK3( elapsed, 20, 15 ) );
 		}
-		missionMotion.last		= gameLocal.time;
-		const int	 now		= Sys_Milliseconds( );
-		const float	 fraction	= missionMotion.galaxy.Paint( now, overview ? 1 : 0, 25, 20, .05f );
-		const float	 markerSize = missionMotion.markers.Paint( now, overview ? 1 : 0, 20, 25 );
+		missionMotion.last		  = gameLocal.time;
+		const int	 now		  = Sys_Milliseconds( );
+		const float	 fraction	  = missionMotion.galaxy.Paint( now, overview ? 1 : 0, 25, 20, .05f );
+		const float	 markerSize	  = missionMotion.markers.Paint( now, overview ? 1 : 0, 20, 25 );
+		const float	 zoomProgress = missionMotion.planets.Paint( now, itemIndex );
 		const idVec4 tint( 1, 1, 1, fraction );
 		if ( fraction > 0 ) {
 			Layer( "stars", group + "starfield", tint );
-			Layer( "galaxy", group + "galaxy", tint );
 		}
 		if ( fraction < 1 ) {
 			Layer( "closeStars", group + "stars_close", idVec4( 1, 1, 1, 1 - fraction ) );
+		}
+		// The fading galaxy and its shrinking markers overlay the growing
+		// planet in all three mission menus, including the first zoom frame.
+		if ( zooming ) {
+			const idVec4 from = !planet.IsEmpty( ) ? layout.GetVec4( planet ) : idVec4( 320, 148, 0, 0 );
+			const idVec4 to = !planet.IsEmpty( ) ? layout.GetVec4( "zoom_to_" + rowKey ) : idVec4( 192, 20, 256, 256 );
+			Image( "planetFrame", from + ( to - from ) * zoomProgress,
+				   layout.GetString( va( "planet_%s_%d", planets[ location ], ( gameLocal.time / 125 ) % 32 ) ) );
+		}
+		if ( fraction > 0 ) {
+			Layer( "galaxy", group + "galaxy", tint );
 		}
 		if ( markerSize > 0 ) {
 			for ( int i = 0; i < 5; ++i ) {
@@ -2123,13 +2146,7 @@ struct selectionView_t {
 				PlanetLabel( group, index, names[ location ], 0 );
 			}
 		} else {
-			if ( !state.GetBool( "selection_return" ) ) {
-				const float	 zoomProgress = missionMotion.planet.Paint( now, 1, 10, 15 );
-				const char	*planet		  = layout.GetString( "zoom_item_" + rowKey );
-				const idVec4 from		  = *planet ? layout.GetVec4( planet ) : idVec4( 320, 148, 0, 0 );
-				const idVec4 to = *planet ? layout.GetVec4( "zoom_to_" + rowKey ) : idVec4( 192, 20, 256, 256 );
-				Image( "planetFrame", from + ( to - from ) * zoomProgress,
-					   layout.GetString( va( "planet_%s_%d", planets[ location ], ( gameLocal.time / 125 ) % 32 ) ) );
+			if ( zooming ) {
 				PlanetLabel( group, index, names[ location ], missionMotion.caption.Paint( now, 1, 20, 15 ) );
 			}
 			if ( page == ACKNOWLEDGMENT ) {

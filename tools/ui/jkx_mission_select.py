@@ -68,9 +68,10 @@ def _mission_document(ident: str, build_layers) -> dict:
 
 
 def _selection_layers(slot) -> list:
-    layers = [slot(name) for name in ("background", "grid", "trim", "frame", "panel", "stars", "galaxy", "closeStars")]
+    layers = [slot(name) for name in ("background", "grid", "trim", "frame", "panel", "stars", "closeStars",
+                                      "planetFrame", "galaxy")]
     layers.extend(slot(f"marker{i}") for i in range(5))
-    layers.extend((slot("planetFrame"), slot("briefingPanel"), slot("glow"), slot("activeMarker")))
+    layers.extend((slot("briefingPanel"), slot("glow"), slot("activeMarker")))
     for i in range(8):
         layers.extend((slot(f"hex{i}"), slot(f"power{i}")))
     layers.extend((slot("title", 16), slot("heading", 16)))

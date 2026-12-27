@@ -113,6 +113,20 @@ static void PublishForceMenuMP( ) {
 	forceMenu.touched = false;
 }
 
+static void AdjustForceMenuMP( int step ) {
+	const bool touched		= forceMenu.touched;
+	const bool becomingMerc = forceMenu.selected == jkx::forceMenu_t::Jedi && forceMenu.chooseJedi && forceMenu.jedi;
+	forceMenu.Adjust( step );
+	if ( becomingMerc ) {
+		// UI_JediNonJedi_HandleKey publishes the cleared powers using
+		// the previous touch state, then marks this change for Apply.
+		forceMenu.touched = touched;
+		PublishForceMenuMP( );
+		forceMenu.touched = true;
+	}
+	forceMenu.presetCount = presetNames[ forceMenu.powers.side - 1 ].Num( );
+}
+
 static void OpenForceMenuMP( int team, int rank, bool publish = true ) {
 	ClosePlayerSetupMP( false );
 	setupReturnFocusMP	 = -1;
@@ -271,8 +285,7 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		if ( forceMenu.selected == jkx::forceMenu_t::Preset ) {
 			StepPresetMP( forceMenu, direction );
 		} else {
-			forceMenu.Adjust( direction );
-			forceMenu.presetCount = presetNames[ forceMenu.powers.side - 1 ].Num( );
+			AdjustForceMenuMP( direction );
 		}
 	}
 }
