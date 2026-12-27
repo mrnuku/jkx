@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL311.** [Campaign prompts and movement decisions](../jkx-presentation-source-inventory.md#xl311-campaign-prompts-and-movement-decisions) covers key notifications, shield edges, navigation pushes and fighter roll. Release, native fixtures and staged briefing checks passed. Remote dimensions and gameplay remain open.
+
 **XL310.** [Classic load navigation and actor state](../jkx-presentation-source-inventory.md#xl310-classic-load-navigation-and-actor-state) covers SP menu routing, campaign frame operands, arena rosters and previews, beast contact timers and sound scheduling. Release, native fixtures and the retained gate passed. Live checks remain grouped.
 
 **XL300.** [Classic confirmation and campaign callbacks](../jkx-presentation-source-inventory.md#xl300-classic-confirmation-and-campaign-callbacks) group SP quit screens, arena portraits and ballots, skip dependencies, protocol droids and cylindrical dust emission. Release, native fixtures, session gate and localized menu export passed. Live actor, particle and connected checks remain pending.

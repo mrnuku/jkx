@@ -88,23 +88,21 @@ void jkxPortableShield::CreateShield( ) {
 		return;
 	}
 	SetOrigin( center + side * ( halfWidth - negative ) );
-	BuildField( );
+	BuildField( positive + negative, height );
 	if ( bot_debug.GetInteger( ) ) {
-		gameLocal.Printf( "JKX_SHIELD_FIELD width=%d height=%d time=%d\n", 2 * halfWidth, 2 * halfHeight,
+		gameLocal.Printf( "JKX_SHIELD_FIELD width=%d height=%d time=%d\n", positive + negative, height,
 						  gameLocal.time );
 	}
 }
 
-void jkxPortableShield::BuildField( ) {
+void jkxPortableShield::BuildField( int width, int height ) {
 	const idVec3   edge = alongX ? idVec3( halfWidth, 0, 0 ) : idVec3( 0, halfWidth, 0 );
 	const idVec3   up( 0, 0, halfHeight );
 	const idVec3   extent = edge + up + ( alongX ? idVec3( 0, 4, 0 ) : idVec3( 4, 0, 0 ) );
 	idBounds	   bounds( -extent, extent );
 	// Both releases give the north/south field a full-height upper
 	// clip extent, while the quad remains centered on the measured span.
-	if ( !alongX ) {
-		bounds[ 1 ].z *= 2.0f;
-	}
+	bounds[ 1 ].z = jkx::ShieldUpperClipMP( height, alongX );
 	GetPhysics( )->SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
 	GetPhysics( )->SetContents( 0 );
 	if ( !gameLocal.isServer || gameLocal.isListenServer ) {
@@ -115,11 +113,17 @@ void jkxPortableShield::BuildField( ) {
 		quad->numIndexes		  = 6;
 		quad->bounds			  = bounds;
 		quad->tangentsCalculated  = true;
-		const idVec3	points[]  = { -edge - up, edge - up, edge + up, -edge + up };
+		// FX_DrawPortableShield uses the original base and the two traced
+		// widths. Undo only the integer centering already in our origin.
+		idVec3 positive			   = edge;
+		positive[ alongX ? 0 : 1 ] = jkx::ShieldPositiveEdgeMP( width );
+		const idVec3	span( 0, 0, height * .5f );
+		const idVec3	points[]  = { -edge - span, positive - span, positive + span, -edge + span };
 		const glIndex_t indices[] = { 0, 1, 2, 0, 2, 3 };
 		for ( int i = 0; i < 4; i++ ) {
 			quad->verts[ i ].Clear( );
 			quad->verts[ i ].xyz = points[ i ];
+			quad->bounds.AddPoint( points[ i ] );
 			quad->verts[ i ].st.Set( jkx::ShieldSMP( i ), jkx::ShieldTMP( i ) );
 		}
 		memcpy( quad->indexes, indices, sizeof( indices ) );
@@ -129,7 +133,7 @@ void jkxPortableShield::BuildField( ) {
 		surface.geometry	   = quad;
 		field->AddSurface( surface );
 		renderEntity.hModel	  = field;
-		renderEntity.bounds	  = bounds;
+		renderEntity.bounds	  = quad->bounds;
 		renderEntity.noShadow = true;
 	}
 }
@@ -281,7 +285,8 @@ void jkxPortableShield::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	SetOrigin( origin );
 	if ( !field ) {
-		BuildField( );
+		// The existing JKX snapshot carries integral half extents only.
+		BuildField( halfWidth * 2, halfHeight * 2 );
 	}
 	if ( IsHidden( ) == solid ) {
 		SetSolid( solid );

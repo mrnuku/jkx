@@ -6359,3 +6359,7 @@ Outcast named and generic droid spawners now include protocol and Imperial proto
 ### XL310 Classic load navigation and actor state
 
 JK3SP Rancor_Attack and Wampa_Attack retire the expired attack timer before choosing another attack on the following tick. Pain leaves a zero timer on Wampa and retains the sniff decision on attacker replacement. The Wampa zero draw selects PAIN2. Hold-start completion returns and the default behavior redirects threatened Jawa and Ugnaught actors unless they already face a Rancor. Academy MP omits that handoff and Outcast has no corresponding beast. CreatureXL covers the timer and pain decisions. Check live interrupted captures, severing and restoration separately.
+
+### XL311 Campaign prompts and movement decisions
+
+The Academy arena Boba flame path still lacks sound/effects/combustfire.mp3. A case-insensitive inventory found it only in Outcast. Verify the original ignition sound against the right hand and repeated damage from the left when the Academy media dependency is resolved. No change to SP flame balance.

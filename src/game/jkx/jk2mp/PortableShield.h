@@ -28,7 +28,7 @@ private:
 	void Event_Touch( idEntity *other, trace_t *trace );
 	void RemoveField( );
 	void CreateShield( );
-	void BuildField( );
+	void BuildField( int width, int height );
 	void SetSolid( bool solid );
 	idEntityPtr<idPlayer> owner;
 	int					  deployerId  = 0;

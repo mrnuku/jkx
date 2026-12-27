@@ -56,6 +56,7 @@ void jkxMount::TurnFighter( const rvVehiclePosition &seat, const trace_t &ground
 	if ( gameLocal.isMultiplayer ) {
 		FighterMalfunctionJK3MP( landing, valid );
 	}
+	const int	strafe	  = spawnArgs.GetInt( "fighterStrafe" );
 	const float oldYaw	  = viewAngles.yaw;
 	const bool	touchDown = landing && !broken;
 	const bool	control	  = steering && ( touchDown ? occupied : pilot ) &&
@@ -87,14 +88,13 @@ void jkxMount::TurnFighter( const rvVehiclePosition &seat, const trace_t &ground
 		if ( gameLocal.isMultiplayer ) {
 			FighterNoseJK3MP( valid );
 		}
-		viewAngles.roll -= idMath::ClampFloat( -8, 8, idMath::AngleDelta( viewAngles.yaw, oldYaw ) );
-		viewAngles.roll = jkx::FighterDecrementJK3( 0.93f, modifier * 2, viewAngles.roll );
+		viewAngles.roll = jkx::FighterTurnRollJK3( viewAngles.roll, idMath::AngleDelta( viewAngles.yaw, oldYaw ),
+												   modifier, rollLimit, strafe );
 	}
 	if ( !occupied && !inSpace && ground.fraction >= 0.1f &&
 		 !jkx::FighterSuspendedJK3( spawnArgs.GetInt( "q3_spawnflags" ), false, speed, 0 ) ) {
 		viewAngles.pitch = Min( 60.0f, viewAngles.pitch + modifier );
 	}
-	const int strafe = spawnArgs.GetInt( "fighterStrafe" );
 	if ( !strafe && steering && !alternate ) {
 		viewAngles.yaw -= viewAngles.roll * 0.05f * modifier;
 	} else if ( strafe ) {

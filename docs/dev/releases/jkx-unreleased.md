@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Academy displays the translated security-key message again after refreshing campaign presentation assets. Fighters no longer bank twice during a strafe.
+- Multiplayer shield placement preserves odd dimensions on the host. NPCs can step aside again after a push clears.
+
 - The Classic load screen keeps your game selected when returning to the main menu, starting a campaign or opening the quit screen.
 - Outcast team orders skip disconnected players and spectators. Academy Wampas and Rancors now respect their attack recovery tick.
 

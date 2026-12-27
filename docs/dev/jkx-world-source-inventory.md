@@ -5285,3 +5285,9 @@ The source survey found 23 Outcast and 29 Academy directed spark and blue spark 
 Follow the mission review for delayed registration of linked actor callbacks. Outcast surfOn overrides the hidden bit before the regular skin decision. The walker hatch rule remains separate.
 
 Both retail FxScheduler paths center cylinder spawns along local forward and leave the radial cross products unnormalized. FxTemplate defaults radius and height to one in Outcast and ten in Academy. Across the original 45 and 57 BSPs, impact_dust has 29 and eight runner references respectively. The native catalog also includes large_fast_steam2 and volumetric/byss_air. Check rendered dust, steam, debris and the existing sphere graphs before claiming live coverage.
+
+### XL311 Campaign prompts and movement decisions
+
+Event_SecurityKey sends the Academy center print before a give, including NPC recipients and full inventories. Removal still uses the actor message without printing. The new native SP_INGAME binding and translations passed the staged text check. Verify inventory and prompt ordering in gameplay.
+
+The Academy-only archive check found no cairn/welder.glm, imp_mine/spotlight.md3, env/light_cone.efx, gfx/world/bhaze or test/mikeg/tie_fighter.md3. The first four are present in Outcast. Keep title independence. Q3Machinery needs the welder flash joint, Q3SignalMedia needs a cone and repeated target2 checks, Q3WeatherMedia needs both cloud shapes, and the fighter mover needs the named test model and an authored pre-movement think. These asset dependencies do not grant implementation credit.

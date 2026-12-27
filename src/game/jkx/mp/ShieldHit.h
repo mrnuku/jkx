@@ -20,6 +20,16 @@ constexpr float ShieldScaleMP( int intensity ) {
 	return float( 1.4 - intensity * ( 0.4 / 255.0 ) );
 }
 
+// CreateShield recenters the collision hull with integer halves. The
+// positive endpoint keeps the odd unit when drawing the oriented line.
+constexpr int ShieldPositiveEdgeMP( int width ) {
+	return width - width / 2;
+}
+
+constexpr int ShieldUpperClipMP( int height, bool alongX ) {
+	return alongX ? height / 2 : height;
+}
+
 // DoLine_Oriented maps S from top to bottom and T along the barrier.
 constexpr int ShieldSMP( int corner ) {
 	return corner < 2 ? 1 : 0;

@@ -78,6 +78,21 @@ constexpr float FighterDecrementJK3( float scale, float timeMod, float value ) {
 	return value > step ? value - step : value < -step ? value + step : 0.0f;
 }
 
+constexpr float FighterTurnRollJK3( float roll, float yawDelta, float modifier, float limit, int strafe ) {
+	// Raven's turn bank lives in curRoll. A strafe (including its recovery)
+	// uses the pre-turn orientation instead, so the two banks never stack.
+	if ( strafe ) {
+		return roll;
+	}
+	const float turn = yawDelta > 8 ? 8 : yawDelta < -8 ? -8 : yawDelta;
+	roll			 = FighterDecrementJK3( 0.93f, modifier * 2, roll - turn );
+	// The capped bank contributes to yaw on this same command.
+	if ( limit >= 0 ) {
+		return roll > limit ? limit : roll < -limit ? -limit : roll;
+	}
+	return roll;
+}
+
 constexpr void FighterLiftJK3( float &speed, float &pitch, float &vertical, float fraction, int up, float increment,
 							   float modifier ) {
 	if ( up > 0 ) {

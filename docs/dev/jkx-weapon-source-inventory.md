@@ -2882,3 +2882,7 @@ G_MissileImpact in both campaigns excludes heavy shots and DEMP2 from ordinary s
 ### XL280 Classic saves and runner effects
 
 In Outcast CTY only the timed Ysalamiri counts as the existing timed pickup in CanGrabArenaItem. A flag carrier still has the Force and tint restrictions. Compare re-collection before and after the timed effect ends with a carrier and a noncarrier. See the [presentation paths](jkx-presentation-source-inventory.md#xl280-classic-saves-and-runner-effects).
+
+### XL311 Campaign prompts and movement decisions
+
+CreateShield keeps the measured height for the north/south positive clip bound in both MP games. The other extents retain integer halves. Listen-server presentation uses the original width and height independently. Check an odd 253 unit height in both orientations against a remote client. The half-extent snapshot remains unchanged.

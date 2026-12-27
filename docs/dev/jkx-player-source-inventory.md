@@ -2550,3 +2550,7 @@ Both games ship noMotion.cfg and restoreMotion.cfg. [BobCycle](../../src/game/Pl
 ## XL10 integration
 
 Academy SP now applies a validated live character draft before entering saber creation. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).
+
+### XL311 Campaign prompts and movement decisions
+
+JK2SP and JK3MP NAVNEW_PushBlocker compare a vector with zero. A cleared value stored in the dictionary no longer blocks another shove. Keep the OpenJK bbaaa481 player slot correction over the Academy release. AI_Move calls the navigation decision after native steering and AddPushVecToUcmd projects the movement delta. Academy SP has the consumer without the active navigation writer. Outcast MP has no corresponding writer. ShiftNPCTimersJK3MP moves an existing deadline across server pause. The native fixture checks counts 30 and 31 and the pause shift. Recheck two players and an NPC after pause in a live session. See the vehicle review for mounted orientation.

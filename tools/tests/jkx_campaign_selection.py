@@ -13,6 +13,8 @@ def check_briefings():
     """Check staged declarations and line budgets without entering a map."""
     content = RUNTIME / "jkx"
     decl = (content / "def/jk3_presentation.def").read_text(encoding="utf-8-sig")
+    if '"SP_INGAME_YOU_TOOK_SECURITY_KEY" "#str_91130206"' not in decl:
+        raise ValueError("Missing Academy ICARUS security key prompt")
     keys = dict(re.findall(r'"briefing_(\w+)"\s+"(#str_\d+)"', decl))
     tiers = "T1_SOUR T1_SURPRISE T1_FATAL T1_DANGER T1_RAIL T2_RANCOR T2_TRIP T2_WEDGE T2_ROGUE T2_DPRED T3_RIFT T3_STAMP T3_HEVIL T3_BYSS T3_BOUNTY"
     mandatory = {"HOTH2", "VJUN1", "TASPIR1"}
@@ -30,6 +32,8 @@ def check_briefings():
             tables[language] = package.read(f"strings/{path.name}").decode("utf-8-sig")
     for language, table in tables.items():
         values = dict(re.findall(r'^\s*"(#str_\d+)"\s+"(.*)"\r?$', table, re.M))
+        if not values.get("#str_91130206"):
+            raise ValueError((language, "Missing Academy ICARUS security key prompt"))
         for name, key in keys.items():
             lines = textwrap.wrap(values[key], 60, break_on_hyphens=False)
             limit = 6 if name in mandatory else 14

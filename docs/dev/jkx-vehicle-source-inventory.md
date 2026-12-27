@@ -1421,3 +1421,7 @@ Academy CG_CalcIdealThirdPersonViewTarget and G_EstimateCamPos share pilot origi
 ### XL280 Classic saves and runner effects
 
 The campaign driver release is implemented for the current ground vehicles. EjectAll still depends on passenger seats on lambdashuttle and yt-1300 and the x-wing droid attachment. The Academy fighter importer and seating owner must supply those references. Check destruction, restored passengers and individual release. Keep rider pose separate until flight and ghost transitions are covered.
+
+### XL311 Campaign prompts and movement decisions
+
+Both Academy ProcessOrientCommands paths retain the pre-turn bank while strafing or recovering. TurnFighter caps ordinary roll before deriving yaw. Native assertions cover unbounded and limited bank, strafe and recovery. No change to Outcast. Check forced steering and timed knockback during live movement. The passenger turret check still needs the applicable shuttle or freighter seats.

@@ -1442,6 +1442,8 @@ static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3SP, true, false,
 static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3MP, false, false, 0 ) );
 static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3MP, true, true, 0 ) );
 static_assert( jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3MP, true, false, 0 ) );
+static_assert( jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3MP, true, false, 30 ) );
+static_assert( !jkx::PushBlockerAllowed( jkx::gameVariant_t::JK3MP, true, false, 31 ) );
 static_assert( jkx::PushDistance( 16, 16 ) == 38.4f );
 static_assert( jkx::PushSide( 0, 0 ) == 0 && jkx::PushSide( 0.5f, 0.5f ) == -1 );
 static_assert( jkx::PushSide( 0.5f, 1 ) == 1 && jkx::PushSide( 1, 0 ) == -1 );

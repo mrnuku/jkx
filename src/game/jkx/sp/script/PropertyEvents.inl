@@ -2,6 +2,7 @@
 #include "../../ai/NPC.h"
 #include "ForceOrders.h"
 #include "../Inventory.h"
+#include "../camera/Interface.h"
 #include "../Spawn.h"
 #include "../../entity/Placement.h"
 #include "../../entity/TargetActions.h"
@@ -144,6 +145,9 @@ void idEntity::Event_SecurityKey( const char *message ) {
 		jkx::SecurityKeyTake( *static_cast<idActor *>( this ), spawnArgs.GetString( "message" ) );
 		return;
 	}
+	// Q3_GiveSecurityKey sends cp to player zero before INV_SecurityKeyGive,
+	// even when the recipient is an NPC or all of its slots are occupied.
+	jkx::CenterPrintSP( "@SP_INGAME_YOU_TOOK_SECURITY_KEY" );
 	jkx::SecurityKeyGive( *static_cast<idActor *>( this ), message );
 }
 

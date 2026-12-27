@@ -41,8 +41,8 @@ static void PushBlocker( idAI &actor, const idVec3 &goal ) {
 		return;
 	}
 	const int count = actor.spawnArgs.GetInt( "shoveCount" );
-	if ( !PushBlockerAllowed( variant, other->IsType( jkxNPC::Type ), other->spawnArgs.FindKey( "pushVec" ) != NULL,
-							  count ) ) {
+	if ( !PushBlockerAllowed( variant, other->IsType( jkxNPC::Type ),
+							  other->spawnArgs.GetVector( "pushVec" ) != vec3_origin, count ) ) {
 		return;
 	}
 	idAI &blocker = *static_cast<idAI *>( other );

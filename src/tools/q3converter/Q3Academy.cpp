@@ -1091,12 +1091,14 @@ bool Presentation( assetSet_t &assets ) {
 		}
 		// The common door and speeder scripts and the Rosh choice pass package
 		// references through cp. Keep the complete authored names for lookup.
-		const char *const prompts[] = { "DOOR_ELSEWHERE", "USE_TURBO", "WRONG_WAY",
-										"LSDS_CHOICE",	  "EXIT_VIEW", "ALONGTIME" };
-		for ( int i = 0; i < 6; ++i ) {
+		const char *const prompts[]	  = { "DOOR_ELSEWHERE",		  "USE_TURBO", "WRONG_WAY",
+										  "LSDS_CHOICE",		  "EXIT_VIEW", "ALONGTIME",
+										  "YOU_TOOK_SECURITY_KEY" };
+		const int		  promptCount = sizeof( prompts ) / sizeof( prompts[ 0 ] );
+		for ( int i = 0; i < promptCount; ++i ) {
 			const char *package = i >= 3 ? "SP_INGAME" : "MENUS";
-			if ( ( i == 0 || i == 3 ) &&
-				 !StringTable( assets, language, i == 3 ? "sp_ingame" : "menus", values, prompts + i, 3 ) ) {
+			if ( ( i == 0 || i == 3 ) && !StringTable( assets, language, i == 3 ? "sp_ingame" : "menus", values,
+													   prompts + i, i == 3 ? promptCount - i : 3 ) ) {
 				return false;
 			}
 			const int key = 91130200 + i;
