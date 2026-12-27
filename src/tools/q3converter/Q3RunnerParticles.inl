@@ -51,7 +51,7 @@ static void RunnerCull( idStr &fx, const runnerStage_t &stage ) {
 static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *prefix, int i );
 
 static void RunnerSound( idStr &fx, const runnerStage_t &stage, const idStr &shader ) {
-	fx += "sound \"pulse\" { ravenBurst ";
+	fx += outputNamespace.academy ? "sound \"pulse\" { ravenBurst ravenAcademyCount " : "sound \"pulse\" { ravenBurst ";
 	RunnerCull( fx, stage );
 	fx += va( "count %g,%g start %g,%g ", stage.count[ 0 ], stage.count[ 1 ],
 			  stage.evenDistribution ? 0.0f : stage.delay[ 0 ] * 0.001f,
@@ -146,6 +146,9 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 			  stage.count[ 1 ] );
 	if ( interval > 0 ) {
 		fx += va( "duration %g,%g ", interval, interval );
+	}
+	if ( outputNamespace.academy ) {
+		fx += "ravenAcademyCount ";
 	}
 	RunnerCull( fx, stage );
 	if ( stage.cheapOrigin ) {

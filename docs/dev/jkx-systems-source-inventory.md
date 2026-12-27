@@ -1386,3 +1386,7 @@ The t1_rail and taspir2 misc/genrings runner uses two cylinder stages, one to tw
 ### XL402 Campaign sound and arena options
 
 Both SP setup.menu sound groups now keep the original label alignment, 128-unit rails, volume and speech hints, EAX logo and toggle in the retained Setup frame. Native gain above unity survives opening, while direct edits use the retail range. The sound quality row opens actual device options because openQ4 has no s_khz choice. Return republishes mixer values. The native loader now exercises both frames, slider detail and video warning bindings. Check loaded art and pointer response in grouped play. Classic Create Server follows ui_force.c rank wrap 1 to 7, JO ui_main.c saber exemptions (32767), JA full mask 262143 and Duel Limited 32741. Keep arbitrary server masks intact until edited. Both frames expose team balance and map cycling with the original hints. Verify the wider Academy Advanced page separately from the retained host controls.
+
+### XL405 More Video and arena admission
+
+Raven codemp FxScheduler rounds even fixed fractional counts and scales wide ranges with fx_countScale. Academy graphs opt in through ravenAcademyCount and BSE checks mode at playback. Both campaigns and Outcast MP keep their original count rounding. Preserve sound distribution alongside attenuation. Refresh converted declarations before checking delayed portal sounds, vehicle shots, fragments and moving attachments.

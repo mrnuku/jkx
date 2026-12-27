@@ -1142,3 +1142,7 @@ Team pickup icons reuse reliable equipment messages. Remote station and asteroid
 ### XL390 Video warning and flight replay
 
 Raven G_BounceMissile switches reflected shrapnel to gravity. The world speed event now distinguishes equal-speed linear redirects from moving gravity legs, including late arrivals and join replay. Launch and RestoreForceMissileMP resample by spawn and command time without a second fuse. Test unseen bounce and first visibility with matching peers. Terminal impact-only snapshots remain a separate limitation. Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.
+
+### XL405 More Video and arena admission
+
+SV_DirectConnect in the pinned JK2MP and JK3MP servers checks challenge latency outside LAN. OpenJK removed the ping filter. Classic Advanced edits both limits and Academy reconnect delay. JKX samples the first valid connect per challenge, preserves native retry handling and keeps the two-second reconnect floor. Validate remote rejection and repeated prompts live. Downloads remain disabled.

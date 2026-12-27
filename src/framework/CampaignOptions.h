@@ -33,6 +33,16 @@ constexpr int		  SetupLanguageCount = sizeof( setupLanguages ) / sizeof( setupLa
 // supplies the selected title rather than reading a previous map.
 constexpr const char *CampaignOptionName( int row, bool academy, bool censored ) {
 	switch ( row ) {
+		case 37:
+			return "g_classicDynamicLights";
+		case 38:
+			return "cg_shadows";
+		case 39:
+			return "g_decals";
+		case 40:
+			return academy ? nullptr : "image_anisotropy";
+		case 41:
+			return academy ? nullptr : "r_swapInterval";
 		case 44:
 			return "cg_drawCrosshair";
 		case 45:
@@ -59,6 +69,9 @@ constexpr const char *CampaignOptionName( int row, bool academy, bool censored )
 
 constexpr int CampaignOptionValue( int row, int current ) {
 	switch ( row ) {
+		case 40:
+			return current > 1 ? 1 : 0;
+		case 38:
 		case 46:
 		case 53:
 		case 55:
@@ -72,6 +85,8 @@ constexpr int CampaignOptionValue( int row, int current ) {
 
 constexpr bool CampaignOptionAllowed( int row, int value ) {
 	switch ( row ) {
+		case 38:
+			return value >= 0 && value <= 2;
 		case 46:
 			return value >= 0 && value <= 6;
 		case 49:

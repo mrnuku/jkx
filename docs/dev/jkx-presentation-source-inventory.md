@@ -9326,3 +9326,19 @@ The changed paths covered config, action, menu, join, script, scene, fx-clock, f
 | duel | N18InfantryTest Academy burst and debounce deadlines | Remote shot cue and projectile timing |
 
 No full outcome was promoted by these checks. Compare the Classic menus with the original layouts in play and exercise the voice switch on an active line before marking visual or audio parity.
+
+### XL405 More Video and arena admission
+
+Both PC setup.menu video2 groups use the converted greyscale chart and original brightness, shadow, dynamic light, mark and filter rows in retained RmlUi. Outcast keeps Sync here and toggles 1x or 2x. Academy exposes 1x to 16x and leaves unsupported glow and flare controls inactive. Opening the group preserves custom values. Check native Video 1 and driver navigation separately.
+
+SV_DirectConnect in the pinned JK2MP and JK3MP servers checks challenge latency outside LAN. OpenJK removed the ping filter. Classic Advanced edits both limits and Academy reconnect delay. JKX samples the first valid connect per challenge, preserves native retry handling and keeps the two-second reconnect floor. Validate remote rejection and repeated prompts live. Downloads remain disabled.
+
+CG_Player returns before hidden animation cues. Academy CG_PlayerAnimEventDo supplies lower-channel contacts. ServiceAnims admits Academy NPC legs and CallFrameCommands permits their two named heavy contacts on replicas. PlayerFootsteps suppresses hidden NPC presentation in both campaigns and Academy MP. Only the authority runs the AI callback. Check heavy and light steps across a network and during channel replacement.
+
+Raven codemp FxScheduler rounds even fixed fractional counts and scales wide ranges with fx_countScale. Academy graphs opt in through ravenAcademyCount and BSE checks mode at playback. Both campaigns and Outcast MP keep their original count rounding. Preserve sound distribution alongside attenuation. Refresh converted declarations before checking delayed portal sounds, vehicle shots, fragments and moving attachments.
+
+#### XL405 grouped qualification
+
+Release and staged game DLL SHA-256 `58747F6C756EB00DD83529CCA6E71A0F2354D03AA96BF0D0B1CBD0A58152C3E1` agreed. The retained UI gate passed 1,444 checks, including invalid gamma requests and title-specific filtering. Document regeneration, 119 scene checks, 163 scrollbar checks, combat policy, RBSP, Raven text and BSE math passed. The staged Vulkan converter regenerated 22 bolt assets after checking the previous receipts. Both Academy FX files have four count directives each and Outcast has none. Models, material scripts and textures were byte-identical. Other effect families still require refreshed content for live testing.
+
+Changed paths span config, menu, action, join, pose, fx-clock, fx-sample, fx-draw, ambient and mounted-fire. Regression checks only covered orders (GaitXL speed), death (H4ReplicaTest ragdoll threshold), duel (N18InfantryTest burst deadlines), droid (X20DroidTest head gates) and mount (RiderXL camera). These fixture checks do not close the live movement, replica, rig or camera reviews. No new gameplay verification credit.

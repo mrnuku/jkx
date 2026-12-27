@@ -181,6 +181,11 @@ static const char *FootstepForSurfaceJK3( idActor &actor, bool right, bool heavy
 
 static bool PlayerFootsteps( idActor &actor, const idEventDef *command ) {
 	const gameVariant_t variant = GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer );
+	// Mute the contact itself on hidden NPCs, leaving the server AI callback intact.
+	if ( actor.IsHidden( ) && actor.IsType( idAI::Type ) &&
+		 ( variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP || variant == gameVariant_t::JK3MP ) ) {
+		return true;
+	}
 	if ( variant == gameVariant_t::NONE || actor.GetAnimator( )->GetJointHandle( "lower_lumbar" ) == INVALID_JOINT ) {
 		return false;
 	}

@@ -950,6 +950,11 @@ void TestRavenClip( ) {
 	}
 	// A synchronized lower channel may have ordinary commands disabled.
 	// A torso-only copy, replay and both kinds of fade-out own no step.
+	Check( jkx::LowerFrameSteps( true, true, false, true ) && jkx::LowerFrameSteps( false, true, false, true ) &&
+			   jkx::LowerFrameSteps( true, false, true, false ) && jkx::LowerFrameSteps( true, true, true, false ) &&
+			   !jkx::LowerFrameSteps( false, false, false, true ) &&
+			   !jkx::LowerFrameSteps( true, false, false, true ) && !jkx::LowerFrameSteps( true, true, false, false ),
+		   "Academy NPC contacts need lower-channel ownership alongside players, without changing Outcast NPCs" );
 	const jkx::frameCommandOwner_t legs	 = jkx::FrameCommandOwner( false, true, false, true, true );
 	const jkx::frameCommandOwner_t torso = jkx::FrameCommandOwner( true, true, true, false, true );
 	Check( legs.Accepts( false, false, true ) && !legs.Accepts( false, false ) &&

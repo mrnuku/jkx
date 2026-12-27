@@ -10,13 +10,19 @@ struct frameCommandOwner_t {
 	bool lower;
 	bool footstep;
 
-	constexpr bool Accepts( bool upperSound, bool lowerSound, bool step = false, bool hiddenCampaign = false ) const {
-		if ( hiddenCampaign && ( upperSound || lowerSound ) ) {
+	constexpr bool Accepts( bool upperSound, bool lowerSound, bool step = false, bool hiddenActor = false ) const {
+		if ( hiddenActor && ( upperSound || lowerSound ) ) {
 			return false;
 		}
 		return upperSound ? upper : lowerSound ? lower : step ? footstep : ordinary;
 	}
 };
+
+// Among JK actors, both Academy clients sample LOWEREVENTS for NPCs too.
+// Outcast SP retains its native animation command ownership.
+constexpr bool LowerFrameSteps( bool multiplayer, bool academy, bool player, bool npc ) {
+	return ( multiplayer && player ) || ( academy && ( !multiplayer || npc ) );
+}
 
 constexpr frameCommandOwner_t FrameCommandOwner( bool ordinary, bool current, bool torso, bool legs,
 												 bool lowerSteps = false, bool fading = false ) {

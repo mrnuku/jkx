@@ -33,6 +33,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "OutOfBandReply.h"
 #include "Rcon2Protocol.h"
 
+#include "../ArenaDraft.h"
 #include "../Session_local.h"
 #include "../../sys/NetworkEndpoint.h"
 
@@ -41,6 +42,13 @@ If you have questions concerning this license or the applicable additional terms
 static ID_INLINE int AsyncServer_NextGameFrameMsec( int gameFrame ) {
 	return common->GetUserCmdDeltaMsec( gameFrame + 1 );
 }
+
+static idCVar sv_minPing( "sv_minPing", "0", CVAR_SYSTEM | CVAR_INTEGER | CVAR_ARCHIVE,
+						  "JK arena minimum challenge ping in milliseconds (0 disables)", 0, 9999 );
+static idCVar sv_maxPing( "sv_maxPing", "0", CVAR_SYSTEM | CVAR_INTEGER | CVAR_ARCHIVE,
+						  "JK arena maximum challenge ping in milliseconds (0 disables)", 0, 9999 );
+static idCVar sv_reconnectlimit( "sv_reconnectlimit", "3", CVAR_SYSTEM | CVAR_INTEGER,
+								 "Academy reconnect interval in seconds (minimum 2)", 2, 9999 );
 
 const int MIN_RECONNECT_TIME			= 2000;
 const int EMPTY_RESEND_TIME				= 500;
@@ -117,6 +125,7 @@ static void AsyncServer_ClearChallenge( challenge_t &challenge ) {
 	challenge.challenge = 0;
 	challenge.time = 0;
 	challenge.pingTime = 0;
+	challenge.arenaPing	   = -1;
 	challenge.connected = false;
 	challenge.authState = CDK_WAIT;
 	challenge.authReply = AUTH_NONE;
@@ -714,6 +723,20 @@ void idAsyncServer::ExecuteMapChange( void ) {
 	}
 	serverReloadingEngine = false;
 
+	// Use the authoritative map declaration, never the incoming client
+	// settings. Keep the network defaults for ordinary Q4 servers.
+	arenaAdmission = academyArena = false;
+	if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+		const char *map = sessLocal.mapSpawnData.serverInfo.GetString( "si_map" );
+		for ( int index = 0; index < fileSystem->GetNumMaps( ); ++index ) {
+			const idDict *decl = fileSystem->GetMapDecl( index );
+			if ( decl && decl->FindKey( "arenaOrder" ) && !idStr::Icmp( decl->GetString( "path" ), map ) ) {
+				academyArena   = !idStr::Icmp( decl->GetString( "title" ), "jk3" );
+				arenaAdmission = academyArena || !idStr::Icmp( decl->GetString( "title" ), "jk2" );
+				break;
+			}
+		}
+	}
 	// openQ4: an rcon lockout is a server time and the clock restarts here. A lockout
 	// set late in a long map lasted until the new map's clock reached the old value,
 	// twenty minutes where thirty seconds were meant. Carry over what is left of it.
@@ -3098,7 +3121,9 @@ int idAsyncServer::ValidateChallenge( const netadr_t from, int challenge, int cl
 		}
 		if ( Sys_CompareNetAdrBase( from, client.channel.GetRemoteAddress() ) &&
 					( clientId == client.clientId || from.port == client.channel.GetRemoteAddress().port ) ) {
-			if ( AsyncServer_Elapsed( serverTime, client.lastConnectTime ) < MIN_RECONNECT_TIME ) {
+			const int interval =
+				jkx::ArenaReconnectMsec( academyArena, sv_reconnectlimit.GetInteger( ), MIN_RECONNECT_TIME );
+			if ( AsyncServer_Elapsed( serverTime, client.lastConnectTime ) < static_cast<std::uint32_t>( interval ) ) {
 				common->Printf( "%s: reconnect rejected : too soon\n", Sys_NetAdrToString( from ) );
 				return -1;
 			}
@@ -3280,9 +3305,27 @@ void idAsyncServer::ProcessConnectMessage( const netadr_t from, const idBitMsg &
 		return;
 	}
 	char reason[MAX_STRING_CHARS];
-	admissionChallenge = ichallenge;
-	allowReply_t reply = game->ServerAllowClient(clientId, numClients, Sys_NetAdrToString( from ), guid, password, password, reason );
-	admissionChallenge = -1;
+	const char *denial = NULL;
+	if ( arenaAdmission ) {
+		challenge_t &entry = challenges[ ichallenge ];
+		if ( entry.arenaPing < 0 ) {
+			// ValidateChallenge has already bounded this age by the challenge timeout.
+			entry.arenaPing = static_cast<int>( AsyncServer_Elapsed( serverTime, entry.pingTime ) );
+		}
+		denial = jkx::ArenaPingDenial( Sys_IsLANAddress( from ), entry.arenaPing, sv_minPing.GetInteger( ),
+									   sv_maxPing.GetInteger( ) );
+	}
+	allowReply_t reply = ALLOW_NO;
+	if ( denial ) {
+		idStr::Copynz( reason, denial, sizeof( reason ) );
+		// Consume rejected challenges so waiting cannot turn a low ping into a pass.
+		AsyncServer_ClearChallenge( challenges[ ichallenge ] );
+	} else {
+		admissionChallenge = ichallenge;
+		reply = game->ServerAllowClient( clientId, numClients, Sys_NetAdrToString( from ), guid, password, password,
+										 reason );
+		admissionChallenge = -1;
+	}
 	idCrypto::SecureZero( password, sizeof( password ) );
 	if ( reply != ALLOW_YES ) {
 		common->DPrintf( "game denied connection for %s\n", Sys_NetAdrToString( from ) );

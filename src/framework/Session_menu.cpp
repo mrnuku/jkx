@@ -5898,10 +5898,10 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 									  NULL,
 									  "si_pure",
 									  NULL,
+									  "sv_minPing",
+									  "sv_maxPing",
 									  NULL,
-									  NULL,
-									  NULL,
-									  NULL,
+									  "sv_reconnectlimit",
 									  "g_friendlySaber",
 									  "si_warmup",
 									  "si_countDown" };
@@ -5930,7 +5930,17 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 				const char *key	 = options[ row ];
 				const int	slot = 21 + row;
 				idStr		value;
-				if ( row == 23 ) {
+				if ( row == 17 || row == 18 || row == 20 ) {
+					const idStr state	= va( "create.draft.%s", fieldsMP[ row ] );
+					const int	minimum = row == 20 ? 2 : 0;
+					if ( change == slot ) {
+						const int request = gui->State( ).GetInt( state, "-1" );
+						if ( request >= minimum && request <= 9999 ) {
+							cvarSystem->SetCVarInteger( key, request );
+						}
+					}
+					gui->SetStateInt( state, cvarSystem->GetCVarInteger( key ) );
+				} else if ( row == 23 ) {
 					// Outcast hides the countdown field while warmup is off.
 					// Keep the native match rule's 4..3600 second limits.
 					if ( change == slot ) {
@@ -11452,7 +11462,12 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 	const bool	  censored = cvarSystem->GetCVarBool( "ui_iscensored" );
 	const int	  delta	   = academy && request < 0 ? -1 : 1;
 	gui->SetStateBool( "jk.censored", censored );
-	for ( int row = 44; row <= 55; ++row ) {
+	const bool more = gui->State( ).GetBool( "jk.video2" );
+	if ( more ) {
+		gui->SetStateInt( "jk.gamma", int( cvarSystem->GetCVarFloat( "r_gamma" ) * 100.0f + 0.5f ) );
+		gui->SetStateInt( "jk.filter", cvarSystem->GetCVarInteger( "image_anisotropy" ) );
+	}
+	for ( int row = more ? 37 : 44; row <= ( more ? 41 : 55 ); ++row ) {
 		const bool	change = request == row || request == -row;
 		const idStr field  = va( "jk.choice%d", row );
 		if ( row == 51 ) {
@@ -11499,14 +11514,15 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 			continue;
 		}
 		const int current = jkx::CampaignOptionValue( row, cvarSystem->GetCVarInteger( option ) );
-		const int count	  = page.GetInt( va( "setup%d_count", row ) );
+		// Outcast puts Sync in Video 2 on the front end, outside the in-game list.
+		const int count = row == 41 ? 2 : page.GetInt( va( "setup%d_count", row ) );
 		if ( count < 1 || count > 7 ) {
 			gui->SetStateInt( field, -1 );
 			continue;
 		}
 		int index = -1;
 		for ( int i = 0; i < count; ++i ) {
-			if ( page.GetInt( va( "setup%d_choice%d_value", row, i ) ) == current ) {
+			if ( ( row == 41 ? i : page.GetInt( va( "setup%d_choice%d_value", row, i ) ) ) == current ) {
 				index = i;
 				break;
 			}
@@ -11514,9 +11530,9 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 		if ( change ) {
 			const int	next  = ( Max( index, 0 ) + delta + count ) % count;
 			const idStr key	  = va( "setup%d_choice%d_value", row, next );
-			const int	value = page.GetInt( key );
-			if ( page.FindKey( key ) && jkx::CampaignOptionAllowed( row, value ) ) {
-				cvarSystem->SetCVarInteger( option, value );
+			const int	value = row == 41 ? next : page.GetInt( key );
+			if ( ( row == 41 || page.FindKey( key ) ) && jkx::CampaignOptionAllowed( row, value ) ) {
+				cvarSystem->SetCVarInteger( option, row == 40 ? value + 1 : value );
 				index = next;
 			}
 		}
@@ -11545,14 +11561,34 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	}
 	const int setupTitle = gui->State( ).GetInt( "jk.setup" );
 	if ( setupTitle == 2 || setupTitle == 3 ) {
+		if ( gui->State( ).GetBool( "jk.video2" ) ) {
+			const char *const verbs[] = { "jkGamma", "jkFilter" };
+			int				  field	  = -1;
+			int				  value	  = 0;
+			if ( Session_RetainedValueRequest( request, verbs, 2, field, value ) ) {
+				if ( field == 0 && value >= 50 && value <= 300 ) {
+					cvarSystem->SetCVarFloat( "r_gamma", value * 0.01f );
+				} else if ( field == 1 && setupTitle == 3 && value >= 1 && value <= 16 ) {
+					cvarSystem->SetCVarInteger( "image_anisotropy", value );
+				} else {
+					return;
+				}
+				Session_CampaignOptions( gui, setupTitle == 3, 0 );
+				gui->StateChanged( common->GetPresentationTime( ) );
+				return;
+			}
+		}
 		if ( !idStr::Icmp( request, "jkOptions" ) ) {
 			const int row = gui->State( ).GetInt( "jk.option" );
-			if ( row && ( !gui->State( ).GetBool( "jk.options" ) ||
-						  gui->State( ).GetInt( "jk.optionTitle" ) != setupTitle ) ) {
+			const bool more = row == 35 || ( row && gui->State( ).GetBool( "jk.video2" ) );
+			if ( row && row != 35 &&
+				 ( ( !more && !gui->State( ).GetBool( "jk.options" ) ) ||
+				   gui->State( ).GetInt( "jk.optionTitle" ) != setupTitle ) ) {
 				return;
 			}
 			gui->SetStateBool( "jk.mix", false );
-			gui->SetStateBool( "jk.options", true );
+			gui->SetStateBool( "jk.options", !more );
+			gui->SetStateBool( "jk.video2", more );
 			Session_CampaignOptions( gui, setupTitle == 3, row );
 			if ( menuSoundWorld ) {
 				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
@@ -11563,6 +11599,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			return;
 		}
 		if ( !idStr::Icmp( request, "jkMixer" ) ) {
+			gui->SetStateBool( "jk.video2", false );
 			gui->SetStateBool( "jk.options", false );
 			gui->SetStateBool( "jk.mix", true );
 			PublishRetainedAudio( gui );
@@ -11591,6 +11628,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		}
 	}
 	if ( !idStr::Icmp( request, "settingsBack" ) ) {
+		gui->SetStateBool( "jk.video2", false );
 		gui->SetStateBool( "jk.mix", false );
 		gui->SetStateBool( "jk.options", false );
 		if ( MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::curr", 0 ) &&
@@ -11640,6 +11678,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		return;
 	}
 	if ( !idStr::Icmp( request, "settingsDefaults" ) ) {
+		gui->SetStateBool( "jk.video2", false );
 		gui->SetStateBool( "jk.mix", false );
 		gui->SetStateBool( "jk.options", false );
 		// The stock dialog's YES: every setting and binding to its default,
@@ -11657,6 +11696,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		return;
 	}
 	const int campaign = gui->State( ).GetInt( "jk.setup" );
+	gui->SetStateBool( "jk.video2", false );
 	gui->SetStateBool( "jk.options", false );
 	if ( chosen->dest != 36 ) {
 		gui->SetStateBool( "jk.mix", false );
@@ -13535,7 +13575,7 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "createDraft" ) ) {
 		const int slot = gui->State( ).GetInt( "create.slot" );
-		if ( ( slot >= 17 && slot <= 36 ) || slot == 40 || ( slot >= 42 && slot <= 44 ) || slot == -17 || slot == -23 ||
+		if ( ( slot >= 17 && slot <= 36 ) || ( slot >= 38 && slot <= 44 ) || slot == -17 || slot == -23 ||
 			 slot == -26 || slot == -28 ) {
 			PublishArenaSlots( gui, slot );
 			if ( slot == 35 && gui->State( ).GetBool( "create.draft.passwordAvailable" ) ) {

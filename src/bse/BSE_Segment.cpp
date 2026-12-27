@@ -28,6 +28,12 @@
 namespace {
 idCVar cl_autolodscale( "cl_autolodscale", "1", CVAR_BOOL | CVAR_ARCHIVE,
 						"scale Outcast multiplayer effect culling by connected player count" );
+idCVar fx_countScale( "fx_countScale", "1", CVAR_FLOAT | CVAR_ARCHIVE, "reduce wide Academy multiplayer effect counts",
+					  0.0f, 1.0f );
+
+static bool AcademyArenaCount( const rvSegmentTemplate *st ) {
+	return st->GetRavenAcademyCount( ) && game && game->IsMultiplayer( );
+}
 
 ID_INLINE int GetSegmentParticleCap() {
 	return idMath::ClampInt(0, MAX_PARTICLES, bse_maxParticles.GetInteger());
@@ -216,7 +222,8 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		// CFxScheduler admits each sound before selecting its delay and media.
 		// A silent roll must not extend the effect to the end of a sample.
 		mSegStartTime = mSegEndTime = time;
-		if ( GetExpired( ) || !openq4::bse::RavenPulse( st->mCount.x, st->mCount.y, rvRandom::flrand ) ) {
+		if ( GetExpired( ) ||
+			 !openq4::bse::RavenPulse( st->mCount.x, st->mCount.y, rvRandom::flrand, AcademyArenaCount( st ) ) ) {
 			SetExpired( true );
 			return;
 		}
@@ -430,7 +437,9 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 		const rvParticleTemplate* pt = st->GetParticleTemplate();
 		if (pt && pt->GetType() != PTYPE_NONE && pt->GetType() == mParticleType) {
 			const float sample = AttenuateCount( effect, st, mCount.x, mCount.y );
-			const int	count  = st->GetRavenBurst( ) ? openq4::bse::RavenBurstCount( sample, mCount.x != mCount.y )
+			const int	count  = st->GetRavenBurst( ) ? openq4::bse::RavenScheduledCount( sample, mCount.x, mCount.y,
+																						  AcademyArenaCount( st ),
+																						  fx_countScale.GetFloat( ) )
 													  : static_cast<int>( sample );
 			SpawnParticles( effect, st, mSegStartTime, idMath::ClampInt( 0, GetSegmentParticleCap( ), count ), time );
 		}
@@ -486,8 +495,10 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 			int marks = 1;
 			if ( st->GetRavenBurst( ) ) {
 				const float sample = AttenuateCount( effect, st, mCount.x, mCount.y );
-				marks =
-					idMath::ClampInt( 0, mParticleCount, openq4::bse::RavenBurstCount( sample, mCount.x != mCount.y ) );
+				marks			   = idMath::ClampInt( 0, mParticleCount,
+													   openq4::bse::RavenScheduledCount( sample, mCount.x, mCount.y,
+																						 AcademyArenaCount( st ),
+																						 fx_countScale.GetFloat( ) ) );
 			}
 			for ( int i = 0; i < marks; ++i ) {
 				CreateDecal( effect, mSegStartTime );

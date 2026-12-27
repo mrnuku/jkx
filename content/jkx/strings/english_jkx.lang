@@ -116,4 +116,6 @@
 	"#str_989943"	"Begin game"
 	"#str_989944"	"Jedi Outcast"
 	"#str_989945"	"Jedi Academy"
+	"#str_981998"	"Your ping is below the server minimum."
+	"#str_981999"	"Your ping exceeds the server maximum."
 }

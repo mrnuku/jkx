@@ -119,4 +119,6 @@
 	"#str_989943"	"Rozpocznij"
 	"#str_989944"	"Jedi Outcast"
 	"#str_989945"	"Jedi Academy"
+	"#str_981998"	"Twój ping jest niższy niż minimum dozwolone na serwerze."
+	"#str_981999"	"Twój ping przekracza maksimum dozwolone na serwerze."
 }

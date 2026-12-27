@@ -2578,3 +2578,7 @@ Record the death attachment once on the authoritative player before the normal d
 ### XL390 Video warning and flight replay
 
 Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.
+
+### XL405 More Video and arena admission
+
+CG_Player returns before hidden animation cues. Academy CG_PlayerAnimEventDo supplies lower-channel contacts. ServiceAnims admits Academy NPC legs and CallFrameCommands permits their two named heavy contacts on replicas. PlayerFootsteps suppresses hidden NPC presentation in both campaigns and Academy MP. Only the authority runs the AI callback. Check heavy and light steps across a network and during channel replacement.

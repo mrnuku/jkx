@@ -237,10 +237,11 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 					stage.cheapOrigin |= !flag.Icmp( "cheapOrgCalc" );
 				}
 			}
-		} else if ( debris && stage.sound && !key.Icmp( "spawnFlags" ) ) {
+		} else if ( stage.sound && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.lessAttenuation |= !flag.Icmp( "lessAttenuation" );
+				stage.evenDistribution |= !flag.Icmp( "evenDistribution" );
 			}
 		} else if ( primitiveName && !key.Icmp( "name" ) ) {
 			idToken name;

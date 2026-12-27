@@ -1467,6 +1467,20 @@ int main() {
         CHECK(cvarSystemObject.GetCVarInteger("d_slowmodeath")== (title==2 ? 1 : 6));
         for (const char *key : {"cg_saberAutoThird","cg_footsteps","g_dismemberment"})
             cvarSystemObject.SetCVarInteger(key,0);
+        choose(35);
+        CHECK(page->state["jk.video2"]=="1" && page->state["jk.options"]=="0");
+        cvarSystemObject.SetCVarInteger("r_swapInterval",0);
+        choose(41);
+        CHECK(cvarSystemObject.GetCVarInteger("r_swapInterval")== (title==2));
+        s.HandleRetainedSessionRequest(page,"jkGamma 175");
+        s.HandleRetainedSessionRequest(page,"jkGamma 301");
+        CHECK(cvarSystemObject.GetCVarFloat("r_gamma")==1.75f);
+        cvarSystemObject.SetCVarInteger("image_anisotropy",1);
+        s.HandleRetainedSessionRequest(page,"jkFilter 12");
+        CHECK(cvarSystemObject.GetCVarInteger("image_anisotropy")== (title==3 ? 12 : 1));
+        choose(0);
+        s.HandleRetainedSessionRequest(page,"jkGamma 200");
+        CHECK(cvarSystemObject.GetCVarFloat("r_gamma")==1.75f);
         choose(47); choose(55);
         CHECK(cvarSystemObject.GetCVarInteger("cg_saberAutoThird")== (title==2));
         CHECK(cvarSystemObject.GetCVarInteger("cg_footsteps")== (title==3));
@@ -2288,6 +2302,19 @@ int main() {
                 CHECK(vars["g_forceBasedTeams"] == "1" && create->state["create.draft.challengeAvailable"] == "0");
                 CHECK(create->state["create.draft.advanced"] == "1" && create->state["create.draft.friendlysaberAvailable"] == "1");
                 CHECK(create->state["create.draft.friendlyAvailable"] == "1" && create->state["create.draft.reconnectAvailable"] == "0");
+                CHECK(!jkx::ArenaPingDenial(true, 4, 10, 200) && !jkx::ArenaPingDenial(false, 500, 0, 0));
+                CHECK(!jkx::ArenaPingDenial(false, 10, 10, 200) && !jkx::ArenaPingDenial(false, 200, 10, 200));
+                CHECK(!std::strcmp(jkx::ArenaPingDenial(false, 9, 10, 200), "#str_981998"));
+                CHECK(!std::strcmp(jkx::ArenaPingDenial(false, 201, 10, 200), "#str_981999"));
+                CHECK(jkx::ArenaReconnectMsec(false, 5, 2000) == 2000 && jkx::ArenaReconnectMsec(true, 0, 2000) == 2000);
+                CHECK(jkx::ArenaReconnectMsec(true, 3, 2000) == 3000);
+                vars["sv_reconnectlimit"] = "3";
+                create->state["create.slot"] = "41"; create->state["create.draft.reconnect"] = "6";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["sv_reconnectlimit"] == "3");
+                create->state["create.slot"] = "38"; create->state["create.draft.minping"] = "10";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["sv_minPing"] == "10");
                 vars["si_warmup"] = "0"; vars["si_countDown"] = "10"; vars["g_friendlySaber"] = "0";
                 create->state["create.slot"] = "42"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_friendlySaber"] == "1" && create->state["create.draft.warmuptimeAvailable"] == "0");
@@ -2303,6 +2330,15 @@ int main() {
                 create->state["create.slot"] = "30"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_weaponDisable"] == "65531");
                 fileSystemObject.maps.back().Set("title", "jk3");
+                create->state["create.slot"] = "41"; create->state["create.draft.reconnect"] = "6";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["sv_reconnectlimit"] == "6");
+                create->state["create.draft.reconnect"] = "1";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["sv_reconnectlimit"] == "6");
+                create->state["create.slot"] = "39"; create->state["create.draft.maxping"] = "200";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["sv_maxPing"] == "200" && create->state["create.draft.minping"] == "10");
                 vars["g_allowVote"] = "42"; vars["si_allowVoting"] = "0"; vars["g_weaponDisable"] = "0";
                 s.PublishRetainedCreateServer(create);
                 CHECK(create->state["create.draft.advanced"] == "1" && create->state["create.draft.friendlyAvailable"] == "1");
@@ -6426,7 +6462,7 @@ def check_retained_multiplayer(menu: str, session: str) -> None:
     assert 'vote' not in handoffs
     adapter = (ROOT / 'src/ui/UserInterfaceRetained.cpp').read_text(encoding='utf-8', errors='replace')
     # (The Create Server and Multiplayer Preferences pages' verbs have their own checks.)
-    value_verbs = {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if not verb.startswith(('create', 'audio', 'game', 'controls', 'weaponOrder', 'mpPrefs', 'storage'))}
+    value_verbs = {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if verb not in ('jkGamma', 'jkFilter') and not verb.startswith(('create', 'audio', 'game', 'controls', 'weaponOrder', 'mpPrefs', 'storage'))}
     fields = re.findall(r'"(mpVote[A-Za-z]+)"', re.search(r'RETAINED_MP_VOTE_FIELDS\[\] = \{([^}]*)\};', menu).group(1))
     appearance = re.findall(r'"(mp[A-Za-z]+)"', re.search(r'RETAINED_MP_APPEARANCE_VALUES\[\] = \{([^}]*)\};', menu).group(1))
     choices = re.findall(r'"(mp[A-Za-z]+)"', re.search(r'RETAINED_MP_MATCH_CHOICES\[\] = \{([^}]*)\};', menu).group(1))
@@ -6883,6 +6919,8 @@ def main() -> int:
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
         {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
          'jkOptions': 'jkOptions', 'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
+    for verb in ('jkGamma', 'jkFilter'):
+        assert settings_document['actions'][verb]['arguments']['command'] == verb
     for verb in ('audioVolume', 'audioMusic', 'audioDialogue'):
         assert settings_document['actions'][verb] == audio_document['actions'][verb]
     for event in ('openSettingsPage', 'leaveSettingsPage', 'openSettingsHome'):

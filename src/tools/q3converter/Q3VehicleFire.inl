@@ -57,9 +57,9 @@ static bool VehicleFireSound( assetSet_t &assets, idLexer &lex, const idStr &eff
 					  "}\n";
 		}
 		const int offset = RunnerVoiceDelay( float( delay.v[ 0 ] ), float( delay.v[ 1 ] ), i, voices );
-		output += va( "sound \"shot%d\" { ravenBurst count %g,%g start %g,%g ", i, voices == 1 ? count.v[ 0 ] : 1,
-					  voices == 1 ? count.v[ 1 ] : 1, ( even ? offset : delay.v[ 0 ] ) * 0.001,
-					  ( even ? offset : delay.v[ 1 ] ) * 0.001 );
+		output += va( "sound \"shot%d\" { ravenBurst ravenAcademyCount count %g,%g start %g,%g ", i,
+					  voices == 1 ? count.v[ 0 ] : 1, voices == 1 ? count.v[ 1 ] : 1,
+					  ( even ? offset : delay.v[ 0 ] ) * 0.001, ( even ? offset : delay.v[ 1 ] ) * 0.001 );
 		if ( cull.v[ 0 ] > 0 ) {
 			output += va( "ravenCampaignCullRange %g ", cull.v[ 0 ] );
 		}

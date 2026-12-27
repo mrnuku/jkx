@@ -661,6 +661,11 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			}
 			mFlags |= STFLAG_RAVEN_BURST;
 			SetFlag( !token.Icmp( "ravenEvenBurst" ), STFLAG_RAVEN_EVEN );
+		} else if ( !token.Icmp( "ravenAcademyCount" ) ) {
+			if ( !GetRavenBurst( ) || ( mFlags & STFLAG_RAVEN_ACADEMY_COUNT ) ) {
+				return false;
+			}
+			mFlags |= STFLAG_RAVEN_ACADEMY_COUNT;
 		} else if ( !token.Icmp( "ravenCullRange" ) || !token.Icmp( "ravenCampaignCullRange" ) ) {
 			if ( mRavenCullRange != 0.0f ) {
 				return false;

@@ -6295,8 +6295,11 @@ idAI::FootStep
 */
 void idAI::FootStep ( void ) {
 	idActor::FootStep ( );
-	
-	ExecScriptFunction( funcs.footstep );	
+	// The Academy replica samples contacts locally. Only the server runs AI scripts.
+	if ( gameLocal.isClient && IsNetworkReplica( ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return;
+	}
+	ExecScriptFunction( funcs.footstep );
 }
 
 /*

@@ -958,6 +958,64 @@ def _sound_panel(doc, prefix, ja, art, caption, rect, detail):
     return group(panel, {**FULL, "display": keyword("none")}, rows)
 
 
+def _more_video(doc, prefix, ja, art, caption, rect, detail):
+    """The PC video2 group edits live controls without applying a Video 1 preset."""
+    panel = prefix + "video2"
+    base = 91210200 if ja else 90070200
+    x, w, edge, height = (260, 340, 174, 14) if ja else (305, 300, 165, 20)
+    idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
+    hot = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
+    nodes = [art(panel + "-grey", "greyscale", rect(290, 198, 280, 36) if ja else rect(310, 171, 280, 36))]
+    for line in range(2):
+        nodes.append(caption(panel + "-instruction" + str(line), base + 1 - line,
+                             rect(x, (234 if ja else 211) + line * 14, w, 18), idle, 16))
+    toggle = (9, 10) if ja else (4, 5)
+    options = ([(36, 267, 2, None), (38, 287, 7, (4, 5, 6)), (37, 301, 11, toggle),
+                (39, 343, 17, toggle), (40, 359, 19, None)] if ja else
+               [(36, 251, 2, None), (38, 271, 8, (100, 101, 102)), (41, 291, -35, toggle),
+                (37, 311, 6, toggle), (39, 331, 10, toggle), (40, 351, 12, toggle)])
+    # Keep Academy's authored glow and flare slots. Neither means whole-scene bloom.
+    if ja:
+        for y, offset in ((315, 13), (329, 15)):
+            nodes.append(caption(panel + "-disabled" + str(offset), base + offset, rect(x, y, edge, 18),
+                                 [.35, .35, .48, 1], 16, "right"))
+    for row, y, offset, choices in options:
+        name = f"{panel}-{row}"
+        key = base + offset
+        text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, height + 4), idle, 16, "right")
+        children = [text]
+        control = {"role": "button", "label": "#str_" + str(key), "detail": detail(name, key + 1)}
+        if choices:
+            field = f"jk.choice{row}"
+            doc.state[field] = {"type": "number", "initial": -1}
+            for index, value in enumerate(choices):
+                ident = name + "-choice" + str(index)
+                box = {**rect(edge + 8, 0 if ja else -2, w - edge - 8, height + 5), "display": keyword("none")}
+                children.append(caption(ident, base + value, box, idle, 16, "left"))
+                doc.bind(ident + ".show", ident, "display", _sel(_eq(_s(field), index), "block", "none"))
+            for event, step in ((name, row), ("onRightClick::" + name, -row)):
+                doc.events[event] = [{"op": "setState", "values": {"jk.option": step, "jk.optionTitle": 3 if ja else 2}},
+                                     {"op": "action", "action": "jkOptions"}]
+            control["event"] = name
+        control["states"] = doc.states(name, {
+            state: [(child["id"], "color", colour(hot if active else idle)) for child in children]
+            for state, active in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        if not choices:
+            rail = art(name + "-rail", "slider", rect(6, 0, 128, 16))
+            thumb = group(name + "-thumb", rect(0, 0, 12, 16), [art(name + "-knob", "sliderthumb", FULL)])
+            fill = group(name + "-fill", rect(0, 0, 0, 16))
+            children.append(group(name + "-track", rect(edge + 2, 0, 140, 16), [rail, fill, thumb]))
+            children.append(caption(name + "-value", key, {**rect(0, 0, 1, 1), "display": keyword("none")}, idle))
+            setting, low, high = ("gamma", 50, 300) if row == 36 else ("filter", 1, 16)
+            control.update(role="slider", action="jk" + setting.title(), value=_s("jk." + setting),
+                           minimum=low, maximum=high, step=1, decimals=0, orientation="horizontal",
+                           parts={part: name + "-" + part for part in ("track", "thumb", "fill", "value")})
+        nodes.append(group(name, rect(x, y, w, height), children, control=control))
+    doc.bind(panel + ".show", panel, "display", _sel(_and(_s("jk.video2"), _not(_s("jk.reset"))), "block", "none"))
+    return group(panel, {**FULL, "display": keyword("none")}, nodes)
+
+
 def setup_pages(doc, stock_nodes):
     """The two setup.menu frames share the retained settings transactions."""
     _logo_state(doc)
@@ -991,7 +1049,14 @@ def setup_pages(doc, stock_nodes):
     for route in ("new", "load", "exit", "back"):
         doc.events["jk-setup-" + route] = [{"op": "setState", "values": {"jk.route": route}},
                                            {"op": "action", "action": "back"}]
-    for route in ("video", "more"):
+    doc.state["jk.video2"] = {"type": "boolean", "initial": False}
+    for verb in ("jkGamma", "jkFilter"):
+        doc.state["jk." + verb[2:].lower()] = {"type": "number", "initial": 100 if verb == "jkGamma" else 1}
+        doc.actions[verb] = {"operation": "session.menuValue", "input": "number",
+                             "arguments": {"command": verb, "value": {"input": "value"}}}
+    doc.events["jk-setup-more"] = [{"op": "setState", "values": {"jk.option": 35}},
+                                   {"op": "action", "action": "jkOptions"}]
+    for route in ("video",):
         doc.events["jk-setup-" + route] = [{"op": "setState", "values": {"jk.more": route == "more"}},
                                            {"op": "action", "action": "settingsDisplay"}]
 
@@ -1071,6 +1136,7 @@ def setup_pages(doc, stock_nodes):
                    side=True, action=action, event="jk-reset-show" if i == 5 else None)
         # Keep the engine's accessibility and device-specific game options available.
         button("native", 200065, 200084, (456, 444, 155, 24), action="settingsGame")
+        nodes.append(_more_video(doc, prefix, ja, art, caption, rect, description))
         nodes.append(_game_panel(doc, prefix, ja, caption, rect, description))
         nodes.append(_sound_panel(doc, prefix, ja, art, caption, rect, description))
         for i, key in enumerate((91210177, 91210179, 91210178) if ja else (90070176, 90070184, 90070183)):

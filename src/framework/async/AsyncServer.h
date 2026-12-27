@@ -84,6 +84,7 @@ typedef struct challenge_s {
 	int					challenge;		// challenge code
 	int					time;			// time the challenge was created
 	int					pingTime;		// time the challenge response was sent to client
+	int					arenaPing;		// first valid connect sample, local to this challenge
 	bool				connected;		// true if the client is connected
 	authState_t			authState;		// local state regarding the client
 	authReply_t			authReply;		// cd key check replies
@@ -285,6 +286,8 @@ private:
 	int					serverDataChecksum;			// checksum of the data used by the server
 	int					localClientNum;				// local client on listen server
 	int					admissionChallenge = -1;
+	bool				arenaAdmission	   = false;
+	bool				academyArena	   = false;
 
 	challenge_t			challenges[MAX_CHALLENGES];	// to prevent invalid IPs from connecting
 	rcon2Challenge_t	rcon2Challenges[MAX_RCON2_CHALLENGES];

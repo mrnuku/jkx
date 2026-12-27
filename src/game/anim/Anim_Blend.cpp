@@ -1009,6 +1009,7 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 	int numframes;
 	const bool replica = gameLocal.isClient && ent != NULL && ent->IsType( idAI::GetClassType() ) &&
 		static_cast< idAI * >( ent )->IsNetworkReplica();
+	const bool academyNPC = ent && ent->GetGameTitle( ) == jkx::GAME_JK3 && ent->IsType( idAI::Type );
 
 	numframes = anims[ 0 ]->NumFrames();
 
@@ -1032,13 +1033,13 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 												 !command.string->Icmp( EV_HeavyRightFoot.GetName( ) ) );
 			const bool			  step =
 				heavy || command.type == FC_FOOTSTEP || command.type == FC_LEFTFOOT || command.type == FC_RIGHTFOOT;
-			// Both SP CG_Player paths return on EF_NODRAW before sampling
+			// CG_Player returns on EF_NODRAW before sampling
 			// model cues. Q4 still services hidden movement and triggered
 			// animations, including gameplay events and AI footstep callbacks.
-			const bool hiddenCampaign = !gameLocal.isMultiplayer && ent && ent->IsHidden( ) &&
-										ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( idActor::Type );
+			const bool hiddenActor = ent && ent->IsHidden( ) && ( !gameLocal.isMultiplayer || academyNPC ) &&
+									 ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( idActor::Type );
 			const bool lower = command.type == FC_SOUND_LOWER || command.type == FC_JKX_EFFECT_LOWER;
-			if ( !owner.Accepts( upperSound || upperEffect, lower, step, hiddenCampaign ) ) {
+			if ( !owner.Accepts( upperSound || upperEffect, lower, step, hiddenActor ) ) {
 				continue;
 			}
 
@@ -1064,7 +1065,10 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 			// openQ4 MP-26: a client's monster is a replica of the server's, so it
 			// only plays what its animation looks and sounds like; the server
 			// runs the attacks, damage, script calls and AI state changes
-			const bool isPresentation = upperEffect || FrameCommandIsPresentation( command.type );
+			// Heavy Academy footsteps are named events, unlike leftfoot/rightfoot.
+			// Keep every other script event under server authority.
+			const bool isPresentation =
+				upperEffect || ( academyNPC && heavy ) || FrameCommandIsPresentation( command.type );
 			if ( replica && !isPresentation ) {
 				continue;
 			}
@@ -5814,10 +5818,10 @@ void idAnimator::ServiceAnims( int fromtime, int totime ) {
 		blend = channels[ 0 ];
 		// Academy stores foot contacts in LOWEREVENTS. A torso copy can
 		// outlive the legs or run on its own during a moving staff attack.
-		const bool lowerSteps =
-			entity &&
-			( gameLocal.isMultiplayer ? entity->IsType( idPlayer::Type ) && entity->GetGameTitle( ) != jkx::TITLE_UNSET
-									  : entity->IsType( idActor::Type ) && entity->GetGameTitle( ) == jkx::GAME_JK3 );
+		const bool lowerSteps = entity && entity->GetGameTitle( ) != jkx::TITLE_UNSET &&
+								entity->IsType( idActor::Type ) &&
+								jkx::LowerFrameSteps( gameLocal.isMultiplayer, entity->GetGameTitle( ) == jkx::GAME_JK3,
+													  entity->IsType( idPlayer::Type ), entity->IsType( idAI::Type ) );
 		const bool leading = totime > fromtime && ( !gameLocal.isClient || gameLocal.isNewFrame );
 		// BlendAnim keeps an authored full-body death at its terminal pose.
 		// Do not resume underlying part sounds just because its timer elapsed.

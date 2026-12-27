@@ -105,4 +105,6 @@
 	"#str_989943"	"Spiel starten"
 	"#str_989944"	"Jedi Outcast"
 	"#str_989945"	"Jedi Academy"
+	"#str_981998"	"Dein Ping liegt unter dem Mindestwert des Servers."
+	"#str_981999"	"Dein Ping überschreitet den Höchstwert des Servers."
 }

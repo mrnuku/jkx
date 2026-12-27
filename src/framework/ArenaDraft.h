@@ -1,6 +1,19 @@
 #pragma once
 
 namespace jkx {
+// SV_DirectConnect tests the first challenge round trip, not the time
+// spent answering a password prompt or negotiating pure content.
+constexpr const char *ArenaPingDenial( bool lan, int ping, int minimum, int maximum ) {
+	return lan							   ? nullptr
+		   : minimum > 0 && ping < minimum ? "#str_981998"
+		   : maximum > 0 && ping > maximum ? "#str_981999"
+										   : nullptr;
+}
+
+constexpr int ArenaReconnectMsec( bool academy, int seconds, int nativeFloor ) {
+	return academy && seconds > 0 && seconds <= 9999 && seconds * 1000 > nativeFloor ? seconds * 1000 : nativeFloor;
+}
+
 // UI_ForceMaxRank_HandleKey accepts 1 through MAX_FORCE_RANK. Zero
 // can be displayed on menu entry but is skipped when cycling.
 constexpr int CycleArenaMastery( int rank, bool previous ) {

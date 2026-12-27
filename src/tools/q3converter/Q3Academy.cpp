@@ -558,6 +558,9 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			if ( span > 0 ) {
 				output += va( "duration %g,%g ", span, span );
 			}
+			if ( !movement || !idStr::Icmp( movement, "jk3" ) ) {
+				output += "ravenAcademyCount ";
+			}
 			output += quadPlacement + "count ";
 		} else if ( pulse ) {
 			range_t start = delay;

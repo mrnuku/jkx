@@ -122,14 +122,28 @@ constexpr int RavenBurstCount( float sample, bool ranged ) {
 	return static_cast<int>( ranged ? sample + 0.5f : sample );
 }
 
+// Academy's arena scheduler uses Round even on fixed counts. Its quality
+// setting only reduces wide ranges, retaining one guaranteed primitive.
+constexpr int RavenScheduledCount( float sample, float low, float high, bool academyArena, float scale ) {
+	if ( !academyArena ) {
+		return RavenBurstCount( sample, low != high );
+	}
+	if ( high - low > 1.0f || low - high > 1.0f ) {
+		sample *= scale <= 0.0f ? 0.0f : scale < 1.0f ? scale : 1.0f;
+	}
+	const int count = static_cast<int>( sample + 0.5f );
+	return low >= 1.0f && count < 1 ? 1 : count;
+}
+
 // FxScheduler samples spawn counts and delays in primitive order.
 // A fixed range leaves the next primitive's choice untouched.
 constexpr float RavenRange( float low, float high, float ( *draw )( float, float ) ) {
 	return low == high ? low : draw( low, high );
 }
 
-constexpr bool RavenPulse( float low, float high, float ( *draw )( float, float ) ) {
-	return RavenBurstCount( RavenRange( low, high, draw ), low != high ) != 0;
+constexpr bool RavenPulse( float low, float high, float ( *draw )( float, float ), bool academyArena = false ) {
+	// Each sound pulse has count in [0,1], outside the scalable range.
+	return RavenScheduledCount( RavenRange( low, high, draw ), low, high, academyArena, 1.0f ) != 0;
 }
 
 // CFxScheduler assigns GetVal to an integer before comparing with the

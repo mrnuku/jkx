@@ -1015,7 +1015,7 @@ def advanced_rules(doc, visible, box, ink, outcast):
             doc.state[prefix + "Available"] = {"type": "boolean", "initial": False}
             for part in ("Label", "Value", "Hint"):
                 doc.state[prefix + part] = {"type": "string", "initial": ""}
-        unsupported = name in ("download", "minping", "maxping", "reconnect")
+        unsupported = name == "download"
         tint = [.5, .5, .5, 1] if unsupported else [1, 1, 1, 1]
         span, split, dy = (320, 190, -3) if outcast else (280, 165, 0)
         x = 10 if outcast else 5 if n < len(positions) else 285
@@ -1031,7 +1031,7 @@ def advanced_rules(doc, visible, box, ink, outcast):
             states = doc.states(ident, {mode: [(glow["id"], "opacity", number(0 if mode in ("default", "disabled") else 1))]
                                         for mode in ("default", "disabled", "hover", "focus", "pressed")})
             detail = 20 + n
-            if name in ("password", "maxrate"):
+            if name in ("password", "maxrate", "minping", "maxping", "reconnect"):
                 row = advanced_field(doc, name, ident, states, rect, glow, prompt)
                 row["control"]["detail"] = detail
             else:
@@ -1066,14 +1066,20 @@ def advanced_field(doc, name, ident, states, rect, glow, prompt):
         row = text_row(doc, ident, "#str_233850", 280*U, 165*U, "create.password", "advancedPassword", 16,
                        20*U, allow_empty=True, masked=True, caption=False, feedback=states)
     else:
-        key = "create.draft.rate"
-        doc.state[key] = {"type": "number", "initial": 0}
-        doc.events["advancedRate"] = [{"op": "setState", "values": {"create.slot": 40}},
-                                      {"op": "action", "action": "createDraft"}]
-        doc.actions["enter.advanced-rate"] = {"input": "number", "operation": "ui.state.set",
-            "arguments": {"key": key, "value": {"input": "value"}, "event": "advancedRate"}}
+        # Both menus cap challenge ping and reconnect at four digits.
+        # Preserve the SDK's minimum reconnect interval.
+        field, slot, minimum, maximum = {
+            "minping": ("minping", 38, 0, 9999), "maxping": ("maxping", 39, 0, 9999),
+            "maxrate": ("rate", 40, 1, 999999), "reconnect": ("reconnect", 41, 2, 9999)
+        }[name]
+        key, event, action = "create.draft." + field, "advanced" + field.capitalize(), "enter.advanced-" + field
+        doc.state[key] = {"type": "number", "initial": minimum}
+        doc.events[event] = [{"op": "setState", "values": {"create.slot": slot}},
+                             {"op": "action", "action": "createDraft"}]
+        doc.actions[action] = {"input": "number", "operation": "ui.state.set",
+            "arguments": {"key": key, "value": {"input": "value"}, "event": event}}
         row = match_number_row(doc, ident, "#str_233844", 280*U, 165*U, value={"state": key},
-                               action="enter.advanced-rate", minimum=1, maximum=999999, message="#str_43104",
+                               action=action, minimum=minimum, maximum=maximum, message="#str_43104",
                                feedback=states, row_h=20*U)
     viewport, validation = row["children"][-2:]
     viewport["children"].pop(0)

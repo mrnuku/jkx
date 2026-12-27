@@ -252,8 +252,9 @@ static bool ShipFragments( assetSet_t &assets, idDict &seen, idLexer &lex, idStr
 			return false;
 		}
 	}
-	output += "spawner \"legs\" { ravenBurst count " + count.Format( ) + "\nmodel { duration " + life.Format( 1000 ) +
-			  " ravenGravity " + gravity.Format( ) + " ravenAcademyProbe impact { bounce " + bounce.Format( ) + " }\n";
+	output += "spawner \"legs\" { ravenBurst ravenAcademyCount count " + count.Format( ) + "\nmodel { duration " +
+			  life.Format( 1000 ) + " ravenGravity " + gravity.Format( ) + " ravenAcademyProbe impact { bounce " +
+			  bounce.Format( ) + " }\n";
 	for ( int i = 0; i < 2; ++i ) {
 		idToken member;
 		idStr	model;

@@ -2,6 +2,11 @@
 
 ## Siege and campaign combat
 
+- Adjust brightness on the original Classic More Video calibration chart. Outcast and Academy use their own shadow and texture filtering controls.
+- Arena hosts can set minimum and maximum ping for remote players. Academy also offers a reconnect delay. LAN players bypass the ping limits.
+- Academy multiplayer NPCs can play heavy footsteps on remote clients. Hidden NPCs no longer give themselves away with footstep sounds in either campaign.
+- After refreshing converted effects, Academy multiplayer respects the particle count setting for supported bursts.
+
 - Choose spoken dialogue separately from subtitles in Classic Setup. Missing recordings fall back to English. Outcast hosts can set a password and warmup in the original Advanced layout. Refresh the converted Outcast controls for these labels.
 - Bowcaster bolts and campaign AT-ST side shots regain their animated heads after refreshing the converted effects. Academy riders use updated mounted poses and fighter steering respects the launch delay.
 

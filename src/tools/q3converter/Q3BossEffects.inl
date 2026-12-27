@@ -199,8 +199,9 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 				return false;
 			}
 			const float start = stage.delay[ 0 ] * 0.001f;
-			fx += va( "decal \"mark%d\" { ravenBurst start %g,%g count %g,%g decal { material \"%s\" ", i, start, start,
-					  stage.count[ 0 ], stage.count[ 1 ], material.c_str( ) );
+			fx += va( "decal \"mark%d\" { ravenBurst %sstart %g,%g count %g,%g decal { material \"%s\" ", i,
+					  outputNamespace.academy ? "ravenAcademyCount " : "", start, start, stage.count[ 0 ],
+					  stage.count[ 1 ], material.c_str( ) );
 			for ( int j = 1; j < stage.refCount; ++j ) {
 				fx += va( "ravenMaterial \"%s\" ", choices[ j - 1 ] );
 			}
