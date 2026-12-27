@@ -1471,3 +1471,5 @@ Academy MP pauses shift pending gunReady clocks and both weapon and turret bank 
 ### XL410 Classic menus and arena effects
 
 Academy RB_SurfaceCylinder uses size2 and T=1 at the exhaust bolt and size and T=0 at the signed far end. Choose detail per midpoint and view and preserve random sampling before culling. Check both rider views and distant visibility. MP attached lifetime remains separate.
+
+The flight and mounted impact reviews share a dependency. Raven 14cea156 SP_terrain forces RMG and reads terrainDef. OpenJK 9bfae495 removed that generator and its spawn path now frees the entity. JKX ImpactDamageJK3MP preserves the flag-1 exemption for a terrain receiver, while ordinary world brushes still damage the hull. The world owner needs a real terrain collision receiver to exercise that exception. Check fighter and speeder contacts with both flag values. PM_VehicleImpact uses a strict local 200 ms deadline. JKX Seat.cpp sends the deadline only for fighters. Test speeder replay immediately before, at and after expiry with a server correction before changing wire data.
