@@ -1,6 +1,11 @@
 // Included next to the controller's contact pass and native ray tracer.
 static idCVar g_saberInterpolate( "g_saberInterpolate", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_NETWORKSYNC,
 								  "Retry a missed Outcast saber attack from the blade back toward its hilt" );
+static idCVar d_saberInterpolate( "d_saberInterpolate", "0", saberTraceCheat | CVAR_INTEGER,
+								  "Academy attack trace retries (1 includes angular interpolation)" );
+static idCVar g_saberTraceSaberFirst( "g_saberTraceSaberFirst", "0",
+									  CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_NETWORKSYNC,
+									  "Prioritize sabers in Academy interpolation (1 always, 2+ duels only)" );
 static idCVar g_saberWallDamageScale( "g_saberWallDamageScale", "0.4", CVAR_GAME | CVAR_FLOAT | CVAR_SERVERINFO,
 									  "Academy arena saber damage multiplier against non-client targets" );
 
@@ -12,18 +17,54 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 
 static void TraceMissedBladeMP( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t &pose,
 								const idVec3 &axis ) {
-	// Only Outcast retries by default. An idle test has spent its deadline already.
-	if ( gameLocal.GameVariant( ) != gameVariant_t::JK2MP || !g_saberInterpolate.GetBool( ) || !sweep.hasSaberMotion ||
-		 sweep.baseDamage <= 5 || pass.victims.Num( ) || pass.guard.defender >= 0 ) {
-		return;
-	}
 	for ( int i = 0; i < 5; ++i ) {
-		const idVec3 start = sweep.base + axis * SaberReverseReachJK2MP( i );
+		const idVec3 start = sweep.base + axis * SaberReverseReachMP( i );
 		if ( SaberDamageForTrace( sweep, pass, pose, start, sweep.base, 1.0f, false, axis ) || pass.victims.Num( ) ||
-			 pass.guard.defender >= 0 ) {
+			 pass.guard.defender >= 0 || pass.flightClashMP ) {
 			break;
 		}
 	}
+}
+
+static void TraceInterpolatedBladeJK3MP( const heldBlade_t &sweep, contactPass_t &pass, saberTracePose_t &pose,
+										 const idVec3 &before, const idVec3 &after, int mode ) {
+	// WP_SaberPositionUpdate spends no extra traces outside the weapon timer.
+	if ( sweep.controller->EndTime( ) <= gameLocal.time ) {
+		mode = 0;
+	}
+	const bool duel	 = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY ||
+					   DuelOpponentMP( *sweep.actor.GetEntity( ) ) >= 0;
+	const bool first = SaberFirstJK3MP( mode, g_saberTraceSaberFirst.GetInteger( ), duel );
+	for ( int phase = first ? 0 : 1; phase <= 1; ++phase ) {
+		pass.saberFirstMP = phase == 0;
+		SaberDamageForTrace( sweep, pass, pose, sweep.base, sweep.tip, 1.0f, false, after );
+		if ( !mode || pass.victims.Num( ) || pass.guard.defender >= 0 || pass.flightClashMP ) {
+			break;
+		}
+		// CheckSaberDamage disables the reverse samples in SP-style damage mode.
+		if ( !sweep.sweptMP ) {
+			TraceMissedBladeMP( sweep, pass, pose, after );
+			if ( pass.victims.Num( ) || pass.guard.defender >= 0 || pass.flightClashMP ) {
+				break;
+			}
+		}
+		const idAngles old		  = before.ToAngles( );
+		const idAngles now		  = after.ToAngles( );
+		const float	   pitch	  = idMath::AngleDelta( old.pitch, now.pitch );
+		const float	   yaw		  = idMath::AngleDelta( old.yaw, now.yaw );
+		const bool	   transition = sweep.move >= LS_T1_BR__R && sweep.move <= LS_T1_BL__L;
+		if ( SaberMidpointJK3MP( mode, sweep.attackMP || transition, pitch, yaw ) ) {
+			// Raven adds the signed half-deltas to the old angles but the
+			// base displacement to the current hilt, not the previous hilt.
+			const idVec3 axis = idAngles( old.pitch + pitch * 0.5f, old.yaw + yaw * 0.5f, 0 ).ToForward( );
+			const idVec3 base = sweep.base + ( sweep.base - sweep.previousBase ) * 0.5f;
+			SaberDamageForTrace( sweep, pass, pose, base, base + axis * sweep.maxLengthMP, 1.0f, false, axis );
+			if ( pass.victims.Num( ) || pass.guard.defender >= 0 || pass.flightClashMP ) {
+				break;
+			}
+		}
+	}
+	pass.saberFirstMP = false;
 }
 
 // BG_InKnockDownOnGround limits the actual hit more tightly than move selection.

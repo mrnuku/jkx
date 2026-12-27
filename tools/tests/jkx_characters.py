@@ -444,7 +444,8 @@ def inventory():
         text = path.read_text()
         for role, mesh_path, body in re.findall(
                 r"^model (\w+)\n\{\nmesh (models/jk3/\S+\.md5mesh)\n((?:[^{}]|\{[^{}]*\})*)^\}", text, re.M):
-            if role in {"cin_datapad_model", "cin_hilt_model", "cin_scepter_model", "academy_pistol_model"}:
+            if role in {"cin_datapad_model", "cin_hilt_model", "cin_scepter_model", "cin_scepter_only_model",
+                        "cin_comlink_model", "academy_pistol_model"}:
                 continue
             mesh_file = game / mesh_path
             with mesh_file.open() as source:

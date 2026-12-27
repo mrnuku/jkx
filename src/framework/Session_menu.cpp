@@ -9261,6 +9261,9 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 			const bool academy = fileSystem->ReadFile( "maps/jk3/yavin1.proc", NULL ) > 0;
 			if ( campaign ) {
 				if ( outcast || academy ) {
+					if ( outcast ) {
+						game->HandleMainMenuCommands( "jkCampaign", gui );
+					}
 					gui->SetStateBool( "jk.both", outcast && academy );
 					gui->SetStateBool( "jk.academy", !outcast );
 					gui->SetStateInt( "jk.rank", 1 );
@@ -9276,7 +9279,7 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 				return;
 			}
 			const int stage = gui->State( ).GetInt( "jk.stage" );
-			if ( stage < 0 || stage > 2 || ( !jaden && stage ) ) {
+			if ( stage < 0 || stage > 2 || ( !jaden && stage ) || ( !menu && gui->State( ).GetBool( "jk.home" ) ) ) {
 				return;
 			}
 			if ( menu ) {

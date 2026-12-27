@@ -166,9 +166,23 @@ void idEntity::Event_FacingDone( ) {
 	idThread::ReturnInt( 1 );
 }
 
+static bool CampaignActivationNumber( const char *field ) {
+	return !gameLocal.isMultiplayer &&
+		   ( !idStr::Icmp( field, "SET_WAIT" ) || !idStr::Icmp( field, "SET_COUNT" ) ||
+			 !idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) || !idStr::Icmp( field, "SET_MISSIONSTATUSTIME" ) );
+}
+
 void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 	if ( !ScriptReceiver( *this ) || !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
 		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( CampaignActivationNumber( field ) ) {
+		// CTaskManager::Get prints RANDOM with %f before Q3_Set chooses
+		// atof, atoi or the signed increment rule for SET_COUNT.
+		char text[ 64 ];
+		idStr::snPrintf( text, sizeof( text ), "%f", double( value ) );
+		Event_SetScriptField( field, text );
 		return;
 	}
 	if ( gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_ENDFRAME" ) ) {

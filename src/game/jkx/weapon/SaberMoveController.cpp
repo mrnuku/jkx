@@ -874,6 +874,7 @@ struct guardCandidate_t {
 };
 
 struct contactPass_t {
+	bool							  saberFirstMP	= false;
 	bool							  flightClashMP = false;
 	idEntityPtr<jkxJedi>			  breakableHilt;
 	float							  hiltFraction	= 1.0f;
@@ -1419,6 +1420,12 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 	const idEntity *mount = owner->IsInVehicle( ) ? owner->GetVehicleController( ).GetVehicle( ) : NULL;
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = nearby[ i ];
+		// Academy's optional first pass removes CONTENTS_BODY from living
+		// clients. Filter only this ray, leaving world physics linked.
+		if ( pass.saberFirstMP && ( !( victim->GetPhysics( )->GetContents( ) & CONTENTS_BODY ) ||
+									( victim->IsType( idPlayer::Type ) && victim->health > 0 ) ) ) {
+			continue;
+		}
 		if ( victim == owner || victim == mount || victim->IsHidden( ) || !victim->fl.takedamage ) {
 			continue;
 		}
@@ -1729,11 +1736,21 @@ void TraceSaberDamage( const heldBlade_t &sweep, contactPass_t &pass, bool inFli
 	// WP_SaberDamageTrace constructs both tip positions at the current blade length.
 	const idVec3 oldTip = sweep.previousBase + before * length;
 	saberTracePose_t tracePose;
+	if ( !inFlight && gameLocal.GameVariant( ) == gameVariant_t::JK3MP && sweep.hasSaberMotion ) {
+		const int interpolate = gameLocal.serverInfo.GetInt( d_saberInterpolate.GetName( ) );
+		if ( interpolate ) {
+			TraceInterpolatedBladeJK3MP( sweep, pass, tracePose, before, after, interpolate );
+			return;
+		}
+	}
 	if ( gameLocal.isMultiplayer && !inFlight && !sweep.sweptMP ) {
 		// CheckSaberDamage traces the current blade first. Only a missed
 		// attack can interpolate. An idle sample has spent its deadline.
 		SaberDamageForTrace( sweep, pass, tracePose, sweep.base, sweep.tip, 1.0f, false, after );
-		TraceMissedBladeMP( sweep, pass, tracePose, after );
+		if ( gameLocal.GameVariant( ) == gameVariant_t::JK2MP && g_saberInterpolate.GetBool( ) &&
+			 sweep.hasSaberMotion && sweep.baseDamage > 5 && !pass.victims.Num( ) && pass.guard.defender < 0 ) {
+			TraceMissedBladeMP( sweep, pass, tracePose, after );
+		}
 		return;
 	}
 	if ( sweep.base.Compare( sweep.previousBase, 0.0001f ) && sweep.tip.Compare( oldTip, 0.0001f ) ) {

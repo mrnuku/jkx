@@ -676,7 +676,8 @@ void idActor::Spawn( void ) {
 
 	if ( cinematic && spawnArgs.GetBool( "cinematic_hand_props" ) ) {
 		const char *const modelKeys[] = { "cinematic_comlink_model", "cinematic_crystal_model",
-										  "cinematic_datapad_model" };
+										  "cinematic_datapad_model", "cinematic_beerglass_model",
+										  "cinematic_scepter_model", "cinematic_scepter_only_model" };
 		for ( const char *key : modelKeys ) {
 			const char *model = spawnArgs.GetString( key );
 			if ( model[ 0 ] != '\0' && !CinematicPropModelAvailable( model ) ) {
@@ -2948,13 +2949,35 @@ static bool ReadCinematicPropVector( const idDict &args, const char *key, idVec3
 
 void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 	const bool remove  = !idStr::Icmp( prop, "none" );
-	const bool datapad = !idStr::Icmp( prop, "datapad" );
-	const bool comlink = !idStr::Icmp( prop, "comlink" );
-	const bool crystal = !idStr::Icmp( prop, "crystal" );
-	const bool scepter = !idStr::Icmp( prop, "scepter" );
-	const bool saber   = hand == 1 && !idStr::Icmp( prop, "saber" ) && GetGameTitle( ) == jkx::GAME_JK3;
+	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
+
+	// Q3_AddLHandModel / Q3_AddRHandModel bind the exact GLM specified by SET.
+	// The separate scepter is not the equipped hilt and staff mesh.
+	static const struct cinematicProp_t {
+		const char *name;
+		const char *model;
+	} props[] = {
+		{ "datapad", "cin_datapad_model" },
+		{ "crystal", "cinematic_crystal_prop_model" },
+		{ "scepter", "cin_scepter_model" },
+		{ "scepter_only", "cin_scepter_only_model" },
+		{ "beerglass", "cinematic_beerglass_prop_model" },
+	};
+
+	const char *fallback = NULL;
+	if ( !idStr::Icmp( prop, "comlink" ) ) {
+		fallback = academy ? "cin_comlink_model" : "cinematic_comlink_prop_model";
+	} else {
+		for ( const cinematicProp_t &entry : props ) {
+			if ( !idStr::Icmp( prop, entry.name ) ) {
+				fallback = entry.model;
+				break;
+			}
+		}
+	}
+	const bool saber = hand == 1 && !idStr::Icmp( prop, "saber" ) && academy;
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
-		 ( hand != 0 && hand != 1 ) || ( !remove && !comlink && !crystal && !datapad && !scepter && !saber ) ) {
+		 ( hand != 0 && hand != 1 ) || ( !remove && !fallback && !saber ) ) {
 		gameLocal.Warning( "JKX_CINEMATIC_PROP_INVALID on '%s' (hand %d, prop '%s')", GetName( ), hand, prop );
 		idThread::ReturnInt( 0 );
 		return;
@@ -2984,11 +3007,7 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 		}
 	}
 	if ( !remove ) {
-		const char *model = datapad	  ? spawnArgs.GetString( "cinematic_datapad_model", "cin_datapad_model" )
-							: comlink ? spawnArgs.GetString( "cinematic_comlink_model", "cinematic_comlink_prop_model" )
-							: scepter
-								? spawnArgs.GetString( "cinematic_scepter_model", "cin_scepter_model" )
-								: spawnArgs.GetString( "cinematic_crystal_model", "cinematic_crystal_prop_model" );
+		const char *model	  = saber ? NULL : spawnArgs.GetString( va( "cinematic_%s_model", prop ), fallback );
 		const char *side  = hand == 0 ? "left" : "right";
 		const char *jointName = spawnArgs.GetString( va( "cinematic_hand_%s_joint", side ) );
 		const bool	authored  = *jointName != '\0';

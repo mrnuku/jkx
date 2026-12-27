@@ -2721,9 +2721,16 @@ static bool FormatCinematicHandProp( const icarusView_t &script, const icarusIns
 		} else if ( script.AcademySource( ) &&
 					AsciiEqual( operand.Text( ), "models/weapons2/sith_scepter/sith_scepter_w.glm" ) ) {
 			prop = "scepter";
+		} else if ( script.AcademySource( ) &&
+					AsciiEqual( operand.Text( ), "models/weapons2/sith_scepter/sith_scepter_only.glm" ) ) {
+			prop = "scepter_only";
+		} else if ( !script.AcademySource( ) &&
+					AsciiEqual( operand.Text( ), "models/map_objects/nar_shaddar/beerglass.glm" ) ) {
+			prop = "beerglass";
 		} else if ( AsciiEqual( operand.Text( ), "models/map_objects/cinematics/comlink.glm" ) ) {
 			prop = "comlink";
-		} else if ( AsciiEqual( operand.Text( ), "models/map_objects/cinematics/crystal.glm" ) ) {
+		} else if ( !script.AcademySource( ) &&
+					AsciiEqual( operand.Text( ), "models/map_objects/cinematics/crystal.glm" ) ) {
 			prop = "crystal";
 		} else {
 			return false;
@@ -3213,6 +3220,11 @@ static const char *ReadWaitGet( const icarusView_t &script, const icarusInstruct
 	return ComparisonName( name, arena ) ? name : NULL;
 }
 
+static bool ActivationNumber( const char *field ) {
+	return field && ( AsciiEqual( field, "set_count" ) || AsciiEqual( field, "set_wait" ) ||
+					  AsciiEqual( field, "set_delayscripttime" ) || AsciiEqual( field, "set_missionstatustime" ) );
+}
+
 // CTaskManager::Get resolves the operand on the executing receiver. Keep
 // its spelling through a wait or an AFFECT and draw RANDOM only at SET.
 static bool FormatActorExpression( const icarusView_t &script, const icarusInstruction_t &op, const char *field,
@@ -3221,7 +3233,7 @@ static bool FormatActorExpression( const icarusView_t &script, const icarusInstr
 		return false;
 	}
 	const char *source = NULL;
-	if ( ActorNumberField( field ) ) {
+	if ( ActorNumberField( field ) || ( !arena && ActivationNumber( field ) ) ) {
 		const bool stub = arena && ServerMovementStub( field );
 		if ( arena && !stub && !ServerActorScalar( field ) ) {
 			return false;
@@ -4043,9 +4055,7 @@ static bool ActivationOperand( const icarusView_t &script, const icarusInstructi
 		idStr::snPrintf( value, sizeof( value ), "%s", operand.Text( ) );
 		return true;
 	}
-	if ( operand.type == TK_FLOAT && operand.length == 4 &&
-		 ( AsciiEqual( field, "set_count" ) || AsciiEqual( field, "set_wait" ) ||
-		   AsciiEqual( field, "set_delayscripttime" ) || AsciiEqual( field, "set_missionstatustime" ) ) ) {
+	if ( operand.type == TK_FLOAT && operand.length == 4 && ActivationNumber( field ) ) {
 		const uint32_t bits = ReadU32( operand.data );
 		float		   number;
 		memcpy( &number, &bits, sizeof( number ) );
@@ -5296,6 +5306,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				++result.instructions;
 				continue;
+			} else if ( !arena && ActivationNumber( fieldName ) && instruction.memberCount == 4 ) {
+				if ( !FormatActorExpression( script, instruction, fieldName, line, taskBody, arena ) ) {
+					return false;
+				}
 			} else if ( ActivationField( fieldName, arena ) ||
 						( !arena && instruction.memberCount == 4 && ActorBehaviorSlot( fieldName ) ) ) {
 				char		value[ 128 ] = { };

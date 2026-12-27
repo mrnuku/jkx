@@ -307,7 +307,8 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 							!idStr::Icmp( field, "SET_GRAVITY" ) || !idStr::Icmp( field, "SET_XVELOCITY" ) ||
 							!idStr::Icmp( field, "SET_YVELOCITY" ) || !idStr::Icmp( field, "SET_ZVELOCITY" );
 		const bool axis = !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" );
-		if ( scalar || axis || ( !gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_FRICTION" ) ) ) {
+		if ( scalar || axis || CampaignActivationNumber( field ) ||
+			 ( !gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_FRICTION" ) ) ) {
 			float number;
 			if ( !ScriptComparisonValue( *this, value, number ) ) {
 				// A failed GET never reaches the setter. In particular it must

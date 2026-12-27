@@ -18,11 +18,20 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 	static const char *const outcast[]		= { "menu_box_mp.jpg", "menu1.jpg",			  "menu2b.jpg", "menu2r.tga",
 												"menu3r.jpg",	   "menu3.jpg",			  "menu4.tga",	"menu_box1.jpg",
 												"menu_line.tga",   "scrollbar_thumb.tga", NULL };
-	static const char *const academy[]		= { "jediacademy.tga",			"main_background.tga",
-												"main_centerblue.jpg",		"menu_boxes_left.tga",
-												"menu_boxes_right.tga",		"menu_side_text.tga",
-												"menu_side_text_right.tga", "menu_side_text_b.jpg",
-												"scrollbar_thumb.jpg",		NULL };
+	static const char *const academy[]		= { "jediacademy.tga",
+												"main_background.tga",
+												"main_ring.tga",
+												"main_leftwindow.tga",
+												"main_rightwindow.tga",
+												"main_centerwindow.tga",
+												"main_centerblue.jpg",
+												"menu_boxes_left.tga",
+												"menu_boxes_right.tga",
+												"menu_side_text.tga",
+												"menu_side_text_right.tga",
+												"menu_side_text_b.jpg",
+												"scrollbar_thumb.jpg",
+												NULL };
 	const char *const		*sets[]			= { commonImages, title == "jk3" ? academy : outcast, sliders };
 	idStrList				 owned;
 	for ( const char *const *set : sets ) {
@@ -34,6 +43,12 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 			}
 			idStr key = set[ i ];
 			key.StripFileExtension( );
+			if ( key == "main_ring" ) {
+				// ui.shader rotates five degrees per second, with the opposite texture-axis convention.
+				materials += title + "/controls/main_ring\n{\nnoShadows\ntranslucent\n{\nblend blend\nclamp\nmap " +
+							 path + "\ncolored\nrotate time * -0.013888889\n}\n}\n";
+				continue;
+			}
 			if ( key == "menu_box_dark" ) {
 				key = "menu_box_ingame";
 			}

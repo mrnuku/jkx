@@ -284,6 +284,84 @@ static bool ExportMarkAmmo( const char *base, assetSet_t &assets, idStr &out, id
 	return true;
 }
 
+// Outcast's R5 has its own skeleton and embedded materials. Neither skin file
+// exists, so both classes keep the GLM material and only their profile differs.
+static bool BuildOutcastAstromechs( const char *base, assetSet_t &assets, idStr &out, idList<idStr> &owned ) {
+	idDict seen;
+	for ( const arenaDroid_t &droid : arenaDroids ) {
+		const bool r5 = !idStr::Icmp( droid.model, "r5d2" );
+		if ( !r5 && idStr::Icmp( droid.model, "r2d2" ) ) {
+			continue;
+		}
+		const idStr root  = idStr( "models/players/" ) + droid.model + "/";
+		const idStr sound = outputNamespace.Assets( "sound" ) + "ground_" + droid.model;
+		for ( int imperial = 0; imperial < 2; ++imperial ) {
+			const char *role = droid.Role( imperial );
+			idDict		profile;
+			if ( !ReadOutcastNPCProfile( assets, role, profile ) ||
+				 idStr::Icmp( profile.GetString( "playerModel" ), droid.model ) ||
+				 idStr::Icmp( profile.GetString( "class" ), droid.model ) ) {
+				return false;
+			}
+			const int width	 = profile.GetInt( "width" );
+			const int height = profile.GetInt( "height" );
+			if ( width <= 0 || width > 1024 || height <= 0 || height > 1024 ) {
+				return false;
+			}
+			const char *stem = r5 ? droid.model : role;
+			if ( !seen.FindKey( stem ) ) {
+				idStr skin = root + "model_" + profile.GetString( "customSkin", "default" ) + ".skin";
+				if ( r5 ) {
+					assetReference_t ref;
+					if ( !assets.Find( skin, ref ) ) {
+						skin = "-";
+					}
+				}
+				const int start = owned.Num( );
+				ExportSkeletal( base, root + "model.glm", root + droid.model + ".gla", stem, NULL, NULL, skin, 0.0f,
+								false, &owned );
+				idDict clips;
+				if ( start == owned.Num( ) || !ReadJK2GameplayClips( stem, clips ) || !clips.FindKey( "BOTH_STAND1" ) ||
+					 !clips.FindKey( "BOTH_WALK1" ) || !clips.FindKey( "BOTH_RUN1" ) ) {
+					return false;
+				}
+				seen.Set( stem, role );
+				out += va( "model %s_model {\nmesh models/jk2/%s.md5mesh\n", stem, stem );
+				out += va( "anim idle \"%s\"\nanim walk \"%s\"\nanim run \"%s\"\n", clips.GetString( "BOTH_STAND1" ),
+						   clips.GetString( "BOTH_WALK1" ), clips.GetString( "BOTH_RUN1" ) );
+				for ( int i = 0; i < clips.GetNumKeyVals( ); ++i ) {
+					const idKeyValue *clip = clips.GetKeyVal( i );
+					out += va( "anim %s \"%s\"\n", clip->GetKey( ).c_str( ), clip->GetValue( ).c_str( ) );
+				}
+				out += "}\n";
+			}
+			out += va( "entityDef %s {\n\"spawnclass\" \"jkxGroundDroid\"\n\"title\" \"jk2\"\n\"model\" \"%s_model\"\n"
+					   "\"npc_class\" \"%s\"\n\"npc_type\" \"%s\"\n",
+					   role, stem, droid.model, role );
+			out += va( "\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n\"eye_height\" \"%d\"\n", width, width, width,
+					   width, height, height - 6 );
+			out += "\"use_combat_bbox\" \"1\"\n\"offsetModel\" \"0 0 24\"\n\"use_aas\" \"aas32\"\n\"team\" \"2\"\n"
+				   "\"weapon_none\" \"1\"\n\"can_pickup_weapons\" \"0\"\n\"fx_death\" \"effects/jk2/med_explode\"\n";
+			out += va( "\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n\"turn_rate\" \"%d\"\n"
+					   "\"script_walk_speed\" \"%d\"\n\"script_run_speed\" \"%d\"\n",
+					   profile.GetInt( "health", "100" ), int( !profile.FindKey( "health" ) ),
+					   profile.GetInt( "yawSpeed" ), profile.GetInt( "walkSpeed" ), profile.GetInt( "runSpeed" ) );
+			NPCProfileFields( profile, out, false );
+			out += va( "\"snd_motor\" \"%s_motor\"\n\"snd_death\" \"%s_explode\"\n", sound.c_str( ), sound.c_str( ) );
+			for ( int i = 1; i <= droid.count; ++i ) {
+				out += va( "\"snd_chatter%d\" \"%s_%s%d\"\n", i, sound.c_str( ), droid.chatter, i );
+			}
+			for ( int i = 25; i <= 100; i += 25 ) {
+				out += va( "\"snd_pain%d\" \"%s_pain%d\"\n", i, sound.c_str( ), i );
+			}
+			out += "}\n";
+		}
+	}
+	uint64_t work	= bspSettings_t( ).maximumReferences;
+	uint64_t output = 32u * 1024u * 1024u;
+	return ExportArenaDroidSounds( assets, "ground", &seen, work, output, owned );
+}
+
 static void ExportJK2MarkMedia( const char *base ) {
 	const idStr def		= "def/mark_droids.def";
 	const idStr shaders = "sound/mark_droids.sndshd";
@@ -303,12 +381,14 @@ static void ExportJK2MarkMedia( const char *base ) {
 	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
 	const bool	  ok = MarkPartEffects( assets, owned ) && BuildMarkActor( base, assets, false, out, sounds, owned ) &&
 					   BuildMarkActor( base, assets, true, out, sounds, owned ) &&
-					   ExportMarkAmmo( base, assets, out, owned, output, work );
+					   ExportMarkAmmo( base, assets, out, owned, output, work ) &&
+					   BuildOutcastAstromechs( base, assets, out, owned );
 	assets.Close( );
 	if ( ok && PublishGeneratedFile( shaders, sounds.c_str( ), sounds.Length( ) ) ) {
 		owned.Append( shaders );
 		if ( PublishGeneratedFile( def, out.c_str( ), out.Length( ) ) ) {
-			common->Printf( "jkxQ3Convert: exported Mark I and II models, profiles, tags, motions and sounds\n" );
+			common->Printf(
+				"jkxQ3Convert: exported R2, R5, Mark I and II models, profiles, tags, motions and sounds\n" );
 			return;
 		}
 	}

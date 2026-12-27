@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic single-player menus now open with Outcast’s rotating emblem or Academy’s animated title screen. Refresh converted Classic controls for the Academy artwork.
+- Refresh campaign media for Outcast astromechs and missing cinematic props in both games.
+
 - Load saves from the Classic campaign screens with the original Outcast or Academy layout. Load Checkpoint resumes the latest protected automatic save.
 - Outcast CTY now uses the matching flag models, colored carrier effects and announcements. Refresh converted deployables to see the new models.
 - Rancors and Wampas stop dealing contact damage when another animation interrupts the attack. Converted spark effects now use their original sounds and line effects.

@@ -265,6 +265,11 @@ struct outcastDroid_t {
 };
 
 inline const outcastDroid_t *OutcastDroid( const entityView_t &entities, int i, const entityString_t &type ) {
+	static constexpr outcastDroid_t ground[][ 2 ] = {
+		{ { "NPC_Droid_R2D2", "r2d2", "r2d2", { "def/mark_droids.def" } },
+		  { "NPC_Droid_R2D2", "r2d2_imp", "r2d2_imp", { "def/mark_droids.def" } } },
+		{ { "NPC_Droid_R5D2", "r5d2", "r5d2", { "def/mark_droids.def" } },
+		  { "NPC_Droid_R5D2", "r5d2_imp", "r5d2_imp", { "def/mark_droids.def" } } } };
 	static constexpr outcastDroid_t profiles[] = {
 		{ "NPC_Droid_Probe",
 		  "probe",
@@ -278,6 +283,23 @@ inline const outcastDroid_t *OutcastDroid( const entityView_t &entities, int i, 
 		{ "NPC_Droid_Mark1", "mark1", "mark1", { "def/mark_droids.def" } },
 		{ "NPC_Droid_Mark2", "mark2", "mark2", { "def/mark_droids.def" } } };
 	const entityString_t *npc = entities.Equal( type, "NPC_spawner" ) ? entities.Find( i, "NPC_type" ) : NULL;
+	for ( const outcastDroid_t( &pair )[ 2 ] : ground ) {
+		for ( const outcastDroid_t &profile : pair ) {
+			if ( npc && entities.Equal( *npc, profile.profile ) ) {
+				return &profile;
+			}
+		}
+		if ( entities.Equal( type, pair[ 0 ].spawner ) ) {
+			float flags = 0;
+			bool  found;
+			if ( !entities.Scalar( i, "spawnflags", flags, found ) || !( flags >= 0 && flags <= 65535 ) ||
+				 flags != float( int( flags ) ) ) {
+				return NULL;
+			}
+			// SP_NPC_Droid_R5D2: ALWAYSDIE does not select the Imperial variant.
+			return &pair[ int( flags ) & 1 ];
+		}
+	}
 	for ( const outcastDroid_t &profile : profiles ) {
 		if ( entities.Equal( type, profile.spawner ) || ( npc && entities.Equal( *npc, profile.profile ) ) ) {
 			return &profile;

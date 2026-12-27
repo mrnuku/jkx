@@ -6347,3 +6347,7 @@ The Academy Rancor cinematic has nine unbolted lower-channel quake cues on BOTH_
 ### XL280 Classic saves and runner effects
 
 AI_Rancor and AI_Wampa evaluate the active animation before applying contact damage. Playing now also checks the actual full-body animation so that scripted replacement invalidates a stale attack window. Reject ineligible targets before retiring a swallowed victim. The first devour cut and a live retry use the victim jump voice from EV_JUMP. Check interruption, restored mouth captures and limb display in gameplay. Academy lacks the Mark I and II model.glm files present in Outcast. Keep the remaining independent Seeker and Outcast ground profile work open. Galak and scepter lines use the [shared import](jkx-world-source-inventory.md#xl280-classic-saves-and-runner-effects).
+
+### XL290 Classic campaign and actor bindings
+
+Outcast R2 and R5 NPC names resolve through OutcastDroid and BuildOutcastAstromechs. Imperial bit 1 is independent of death flag 2. R5 uses its own GLA and embedded materials. Both campaigns use the Mark II explosion cue on astromech death. Academy Gonk binds its three death clips and battery transfer. Check converted skins, head loss and charge in play. Outcast protocol surfaces remain open.

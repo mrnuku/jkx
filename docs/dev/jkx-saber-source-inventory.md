@@ -5339,3 +5339,7 @@ The six Academy profile selections for blades, parsing and sounds share [SaberCa
 ## XL10 integration
 
 Academy campaign character confirmation opens the existing single saber creation page. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).
+
+### XL290 Classic campaign and actor bindings
+
+Academy MP WP_SaberPositionUpdate gates reverse retries and signed half-angle traces on the weapon timer. g_saberTraceSaberFirst admits all or only duel priority when interpolation runs. Outcast keeps its own activation gate and shares the reverse sample loop. Native world clipping stays active throughout. Check duels, default traces and corrected remote hits.

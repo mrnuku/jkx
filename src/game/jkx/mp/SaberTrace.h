@@ -2,10 +2,18 @@
 
 namespace jkx {
 
-// CheckSaberDamage computes the old points too, but Outcast actually traces
+// CheckSaberDamage computes the old points too, but both games actually trace
 // each short segment back to the current hilt. The first increment is one.
-constexpr int SaberReverseReachJK2MP( int sample ) {
+constexpr int SaberReverseReachMP( int sample ) {
 	return sample == 0 ? 8 : 1 + 8 * sample;
+}
+
+constexpr bool SaberFirstJK3MP( int interpolate, int priority, bool duel ) {
+	return interpolate == 1 && priority != 0 && ( priority < 2 || duel );
+}
+
+constexpr bool SaberMidpointJK3MP( int interpolate, bool attackOrTransition, float pitch, float yaw ) {
+	return interpolate == 1 && attackOrTransition && ( pitch != 0 || yaw != 0 ) && pitch < 180 && yaw < 180;
 }
 
 // G_SPSaberDamageTraceLerped keeps this latch across all angular subdivisions.

@@ -1342,3 +1342,7 @@ also loaded successfully. MP reachability was checked in source only.
 ### XL250 arena setting notices
 
 Academy G_UpdateCvars includes d_siegeSeekerNPC in the server notice sequence. The existing seeker deployment consumes the setting. The other eight unsupported cvar consumers stay open. Check a change while dedicated clients are connected and compare the next deployment. Outcast registration remains independent.
+
+### XL290 Classic campaign and actor bindings
+
+Academy arena server notices now include d_saberInterpolate and g_saberTraceSaberFirst in retail order. Check announcements, duel-only selection and cvar reset across a map change. No SP cvar policy changed.

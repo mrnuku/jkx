@@ -50,7 +50,7 @@ def check():
     beam = (game / "effects/jk3/scepter/beam.fx").read_text()
     assert beam.count("locked\nline {") == 2 and beam.count("locked\nsprite {") == 3
     assert "length { box -512,0,0,-490,0,0 }" in beam and "length { box -516,0,0,-496,0,0 }" in beam
-    for prop in ("cin_scepter", "cin_hilt_single_1", "cin_datapad"):
+    for prop in ("cin_scepter", "cin_scepter_only", "cin_comlink", "cin_hilt_single_1", "cin_datapad"):
         assert (game / f"models/jk3/{prop}.md5mesh").is_file()
         assert (game / f"materials/jk3/{prop}_skin_0.mtr").is_file()
     print("Yavin brush UV islands, compiled material families and cast prop dependencies passed")

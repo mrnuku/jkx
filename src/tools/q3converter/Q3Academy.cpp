@@ -3279,6 +3279,8 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 			  "{\n"
 			  "mesh models/jk3/cin_scepter.md5mesh\n"
 			  "}\n"
+			  "model cin_scepter_only_model\n{\nmesh models/jk3/cin_scepter_only.md5mesh\n}\n"
+			  "model cin_comlink_model\n{\nmesh models/jk3/cin_comlink.md5mesh\n}\n"
 			  "entityDef cin_tavion_scepter\n"
 			  "{\n"
 			  "\"inherit\" \"cinematic_hand_prop\"\n"
@@ -3324,6 +3326,10 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 			out += "skeletal-skin models/items/datapad.glm *default - cin_datapad\n";
 			out += va( "skeletal-skin %s *default - cin_hilt_single_1\n", model.c_str( ) );
 			out += "skeletal-skin models/weapons2/sith_scepter/sith_scepter_w.glm *default - cin_scepter\n";
+			// The separate scepter prop uses its own two-bone GLA, unlike the equipped weapon.
+			out += "skeletal-skin models/weapons2/sith_scepter/sith_scepter_only.glm "
+				   "models/weapons2/sith_scepter/unused/sith_scepter_only.gla - cin_scepter_only\n";
+			out += "skeletal-skin models/map_objects/cinematics/comlink.glm *default - cin_comlink\n";
 		}
 	}
 	if ( plan ) {

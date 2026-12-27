@@ -931,3 +931,7 @@ damage path remain unchanged (90e6d6a91).
 ### XL260 Classic previews and actor dispatch
 
 Academy MP BrushDamageAllowed classifies kicks, creature melee and the vehicle slide together with punches for G_HeavyMelee restrictions. Vehicle projectiles use a different damage method. SiegeXL covers the classification. Check direct versus splash damage on protected objectives. The two campaign means-of-death tables remain separate work.
+
+### XL290 Classic campaign and actor bindings
+
+SaberDamageForTrace removes live player body candidates during the optional Academy MP saber priority phase only. The normal pass retains the existing shared damage and hit-region rules. Verify wall occlusion and opponents standing behind a guard.

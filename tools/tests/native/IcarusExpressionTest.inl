@@ -928,6 +928,14 @@ static void TestIcarusLiveActorOperands( ) {
 		} else {
 			assign( "SET_RIGHTMOVE", TK_FLOAT, "SET_FORWARDMOVE" );
 			assign( "SET_FORWARDMOVE", TK_FLOAT, "SET_COUNT" );
+			assign( "SET_COUNT", TK_FLOAT, "SET_PARM2" );
+			assign( "SET_WAIT", TK_FLOAT, "SET_COUNT" );
+			assign( "SET_MISSIONSTATUSTIME", TK_FLOAT, "SET_DELAYSCRIPTTIME" );
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+			end = AddCameraFixtureText( bytes, end, "SET_DELAYSCRIPTTIME" );
+			end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 16777216.0f );
+			end = AddIcarusLoopFixtureNumber( bytes, end, 100 );
+			end = AddIcarusLoopFixtureNumber( bytes, end, 1000 );
 		}
 		assign( "SET_ORIGIN", TK_VECTOR, "destination" );
 		assign( "SET_ANGLES", TK_VECTOR, "SET_PARM3" );
@@ -979,6 +987,14 @@ static void TestIcarusLiveActorOperands( ) {
 				   strstr( script, "owner.jkxSetScriptField( \"GET:SET_ARMOR\", \"SET_HEALTH\" )" ) &&
 				   strstr( script, "owner.jkxSetScriptActorValue( \"SET_YVELOCITY\", -1.5 + sys.random( 4 ) )" ),
 			   "Velocity or stat GET lost its receiver or signed random range" );
+		if ( !arena ) {
+			Check( strstr( script, "\"GET:SET_COUNT\", \"SET_PARM2\"" ) &&
+					   strstr( script, "\"GET:SET_WAIT\", \"SET_COUNT\"" ) &&
+					   strstr( script, "\"GET:SET_MISSIONSTATUSTIME\", \"SET_DELAYSCRIPTTIME\"" ) &&
+					   strstr( script,
+							   "owner.jkxSetScriptActorValue( \"SET_DELAYSCRIPTTIME\", 100 + sys.random( 900 ) )" ),
+				   "SP activation operands lost a runtime read or the authored random delay" );
+		}
 		Check( strstr( script, "\"GET:SET_ORIGIN\", \"destination\"" ) &&
 				   strstr( script, "\"GET:SET_ANGLES\", \"SET_PARM3\"" ) &&
 				   strstr( script, "\"GET:SET_COPY_ORIGIN\", \"SET_TARGET\"" ) &&

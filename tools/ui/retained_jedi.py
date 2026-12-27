@@ -8,6 +8,13 @@ from retained_join_game import _and, _eq, _not, _s, _sel
 def new_game(doc):
     for field in ("open", "both", "academy"):
         doc.state["jk." + field] = {"type": "boolean", "initial": False}
+    doc.state["jk.home"] = {"type": "boolean", "initial": False}
+    doc.state["jk.logo"] = {"type": "string", "initial": ""}
+    for axis in "XYZ":
+        doc.state["jk.logo" + axis] = {"type": "number", "initial": 0}
+    doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.home": False, "jk.route": "rank"}},
+                                {"op": "action", "action": "campaignMenu"}]
+    doc.events["jk-home"] = [{"op": "setState", "values": {"jk.home": True}}]
     doc.state["jk.rank"] = {"type": "number", "initial": 1}
     doc.state["jk.stage"] = {"type": "number", "initial": 0}
     doc.session("campaignNew", "campaignNew")
@@ -16,7 +23,7 @@ def new_game(doc):
     for route in ("loadGame", "settings", "controls", "exit", "back", "cancel"):
         doc.events["jk-" + route] = [{"op": "setState", "values": {"jk.route": route}},
                                      {"op": "action", "action": "campaignMenu"}]
-    for event, changes in (("jkShow", {"jk.open": True}), ("jkHide", {"jk.open": False}),
+    for event, changes in (("jkShow", {"jk.open": True, "jk.home": True}), ("jkHide", {"jk.open": False, "jk.home": False}),
                            ("jkOutcast", {"jk.academy": False}), ("jkAcademy", {"jk.academy": True})):
         doc.events[event] = [{"op": "setState", "values": changes}]
     doc.events["onDeactivate"].extend(doc.events["jkHide"])
@@ -34,22 +41,32 @@ def new_game(doc):
     def navigation(title, page, show):
         # The first-run Academy page moves the standard row to the side strips.
         ja = title == "jk3"
-        positions = ([(170, 16), (340, 16), (502, 16)] if page != "new" else
+        positions = ([(170, 16), (340, 16), (502, 16)] if page not in ("new", "main") else
                      [(36, 310), (456, 212), (456, 310)] if ja else [(245, 115), (375, 115), (505, 115)])
         positions.append((255 if ja else 115, 444))
+        routes = ["loadGame", "controls", "settings", "exit"]
+        if page == "main":
+            routes.insert(0, "newGame")
+            positions.insert(0, (36, 212) if ja else (115, 115))
         nodes = []
-        for i, (route, (x, y)) in enumerate(zip(("loadGame", "controls", "settings", "exit"), positions)):
+        for route, (x, y) in zip(routes, positions):
+            i = ("newGame", "loadGame", "controls", "settings", "exit").index(route) - 1
             name = f"{title}-{page}-{route}"
             key = "#str_" + str((91209402 if ja else 90069402) + i * 2)
+            if i == -1:
+                key = "#str_200000"
+            # main.menu moves one highlight around the side strips. Its
+            # authored glow extends past the hit rectangle on both sides.
+            area = rect(-20 if x == 36 else -40, -4 if i == 3 else -2, 210, 32) if ja and page == "main" else FULL
             glyph = image(name + "-glow", "q4-decl/" + title + "/controls/menu_buttonback",
-                          {**FULL, "opacity": number(0)}, show)
+                          {**area, "opacity": number(0)}, show)
             ink = [1, .682, 0, 1] if ja else [.64, .65, 1, 1]
             caption = label(name + "-title", key, {**FULL, **typeface("profont", 20, 36, ink),
                             "text-align": keyword("center"), "pointer-events": keyword("none")})
             layers = [glyph, caption]
-            if ja and page == "new" and i < 3:
+            if ja and page in ("new", "main") and i < 3:
                 layers.append(label(name + "-echo", key, {**rect(-8 if i == 1 else 0, -18, 146 if i == 1 else 130, 24),
-                              **typeface("profont", 14, 30, [.79, .64, .22, .2]), "opacity": number(0),
+                              **typeface("profont", 14, 30, [.02, 0, .33, 1] if page == "main" else [.79, .64, .22, .2]), "opacity": number(0),
                               "text-align": keyword("center"), "pointer-events": keyword("none")}))
             states = {}
             for state in ("default", "hover", "focus", "pressed", "disabled"):
@@ -62,12 +79,53 @@ def new_game(doc):
                 "role": "button", "label": key, "event": "jk-" + route, "states": doc.states(name, states)}))
         return nodes
 
+    def emblem(ident, visible):
+        # The converter computes Item_Model_Paint's origin from MD3 frame zero.
+        doc.bind(ident + ".visible", ident, "display", _sel(_and(visible, _not(_eq(_s("jk.logo"), ""))), "block", "none"))
+        return {"id": ident, "type": "model",
+                "properties": {**rect(-122, 49, 398, 398), "display": keyword("none"), "pointer-events": keyword("none")},
+                "scene": {"parts": [{"model": _s("jk.logo")}], "lights": [], "camera": [0, 0, 0],
+                          "origin": [_s("jk.logo" + axis) for axis in "XYZ"],
+                          "rotation": [0, 90, 0], "rotationSpeed": 3, "fov": 45}}
+
     panels = []
     for ja in (False, True):
         title = "jk3" if ja else "jk2"
-        show = _and(_eq(_s("jk.stage"), 0), _and(opened, academy if ja else _not(academy)))
+        selected = _and(_eq(_s("jk.stage"), 0), _and(opened, academy if ja else _not(academy)))
+        main = _and(selected, _s("jk.home"))
+        show = _and(selected, _not(_s("jk.home")))
         ink = [1, .682, 0, 1] if ja else [.65, .65, 1, 1]
         prefix = "q4-decl/" + title + "/controls/"
+        home = [
+            ("videologo", 200, 144, 256, 256), ("menu_side_text", 0, 0, 160, 480),
+            ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
+            ("main_ring", 193, 145, 256, 256), ("main_centerwindow", 156, 154, 320, 240),
+            ("main_leftwindow", 0, 150, 320, 240), ("main_rightwindow", 320, 150, 320, 240),
+            ("jediacademy", 107, 8, 428, 112),
+        ] if ja else [
+            ("menu1", 0, 0, 640, 480), ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
+            ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600), ("menu_line", 125, 136, 500, 4),
+        ]
+        front = [image(title + "-main-" + name, "video/jk3/ja01.roq" if name == "videologo" else prefix + name,
+                       rect(x, y, w, h), main) for name, x, y, w, h in home]
+        if not ja:
+            front.insert(4, emblem("jk2-main-emblem", main))
+        front.extend(navigation(title, "main", main))
+        # JKX's title switch is outside the original control rectangles.
+        other = title + "-main-switch"
+        switch = "#str_989944" if ja else "#str_989945"
+        front.append(group(other, {**rect(224, 408, 192, 24), "display": keyword("none"), "opacity": number(.85)},
+                           [label(other + "-text", switch, {**FULL, **typeface("profont", 20, 36, ink),
+                                                         "text-align": keyword("center"), "pointer-events": keyword("none")})],
+                           control={"role": "button", "label": switch, "event": "jkOutcast" if ja else "jkAcademy",
+                                    "states": doc.states(other, {s: [(other, "opacity", number(.65 if s == "default" else 1))]
+                                                 for s in ("default", "hover", "focus", "pressed", "disabled")})}))
+        doc.bind(other + ".display", other, "display", _sel(_s("jk.both"), "block", "none"))
+        canvas = group(title + "-main-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                                              "margin-left": length(-480), "overflow": keyword("hidden")}, front)
+        panels.append(group(title + "-main", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
+                            [canvas], modal={"initialFocus": title + "-main-newGame", "back": "jk-cancel"}))
+        doc.bind(title + ".main", title + "-main", "display", _sel(main, "block", "none"))
         # Retail newgame_first.menu uses videologo underneath its side strips.
         layers = [
             ("main_background", 0, 0, 640, 480), ("main_centerblue", 156, 154, 320, 240),
@@ -83,6 +141,8 @@ def new_game(doc):
         ]
         nodes = [image(title + "-" + name, "video/jk3/ja01.roq" if name == "videologo" else prefix + name,
                        rect(x, y, w, h), show) for name, x, y, w, h in layers]
+        if not ja:
+            nodes.insert(2, emblem("jk2-rank-emblem", show))
         nodes.append(label(title + "-heading", "#str_989942" if ja else "#str_200000",
                            {**rect(*layers[-1][1:]), **typeface("profont", 18, 24, [1, 1, 1, 1]),
                             "text-align": keyword("center")}))
@@ -112,7 +172,7 @@ def new_game(doc):
             box = (225, y, 190, 40) if ja else (250, y, 250, 40)
             nodes.append(button("rank" + str(rank), f"#str_{989938 + rank}", box, title + "Rank" + str(rank), rank))
         nodes.extend(navigation(title, "new", show))
-        nodes.append(button("back", "#str_230045", (59 if ja else 255, 444, 130, 24), "jk-cancel"))
+        nodes.append(button("back", "#str_230045", (59 if ja else 255, 444, 130, 24), "jk-home"))
         other = button("switch", "#str_989944" if ja else "#str_989945", (224, 408, 192, 24),
                        "jkOutcast" if ja else "jkAcademy")
         other["properties"]["display"] = keyword("none")
@@ -123,7 +183,7 @@ def new_game(doc):
                                          "margin-left": length(-480), "overflow": keyword("hidden")}, nodes)
         panels.append(group(title + "-new", {**FULL, "display": keyword("none"),
                                              "background-color": colour([0, 0, 0, 1])}, [frame],
-                            modal={"initialFocus": title + "-rank1", "back": "jk-cancel"}))
+                            modal={"initialFocus": title + "-rank1", "back": "jk-home"}))
         doc.bind(title + ".visible", title + "-new", "display", _sel(show, "block", "none"))
     panels.extend(_creation(doc, rect, image, navigation))
     doc.bind("jk.opened", "jk-campaign", "display", _sel(opened, "block", "none"))

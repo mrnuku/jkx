@@ -279,6 +279,14 @@ static void ClassicRuntime( const char *path ) {
 			   "Campaign preview waits for the rank screen" );
 		const bool show	 = runtime.RunEvent( "jkShow", .2, effects, error );
 		const bool frame = runtime.Frame( view, .2 );
+		Check( show && frame && host.movies.size( ) == 1 && std::get<bool>( runtime.GetState( ).at( "jk.home" ) ),
+			   "Academy main menu uses the JA01 preview" );
+		Check( runtime.RunEvent( "jk-newGame", .201, effects, error ) && effects.actions.size( ) == 1 &&
+				   !std::get<bool>( runtime.GetState( ).at( "jk.home" ) ) &&
+				   runtime.RunEvent( "jk-home", .202, effects, error ) &&
+				   std::get<bool>( runtime.GetState( ).at( "jk.home" ) ) &&
+				   runtime.RunEvent( "jk-newGame", .203, effects, error ) && runtime.Frame( view, .204 ),
+			   "New Game enters ranks and Back restores the main menu" );
 		Check( runtime.RunEvent( "jk3Rank3", .21, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<double>( runtime.GetState( ).at( "jk.rank" ) ) == 3 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "rank",
@@ -286,18 +294,18 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.RunEvent( "jk-controls", .22, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "controls",
 			   "Classic controls row requests controls" );
-		Check( show && frame && host.movies.size( ) == 1, "Academy rank screen uses the JA01 preview" );
+		Check( host.movies.size( ) == host.stopped.size( ) + 1, "Academy rank screen uses the JA01 preview" );
 		Check( runtime.RunEvent( "jkOutcast", .3, effects, error ) && runtime.Frame( view, .3 ) &&
-				   host.stopped.size( ) == 1,
+				   host.stopped.size( ) == host.movies.size( ),
 			   "Switching to Outcast releases the movie" );
 		Check( runtime.RunEvent( "jk-loadGame", .35, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "loadGame",
 			   "Outcast load row requests the saved-game page" );
 		Check( runtime.RunEvent( "jkAcademy", .4, effects, error ) && runtime.Frame( view, .4 ) &&
-				   host.movies.size( ) == 2,
+				   host.movies.size( ) == host.stopped.size( ) + 1,
 			   "Academy can reacquire the preview" );
 		Check( runtime.RunEvent( "jkHide", .5, effects, error ) && runtime.Frame( view, .5 ) &&
-				   host.stopped.size( ) == 2,
+				   host.stopped.size( ) == host.movies.size( ),
 			   "Leaving campaign selection releases the movie" );
 		Check( runtime.SetState( { { "jk.open", true },
 								   { "jk.stage", 1.0 },
@@ -332,8 +340,15 @@ static void ClassicRuntime( const char *path ) {
 			   "Back from saber selection routes through the session" );
 		Check( runtime.RunEvent( "jkHide", 1, effects, error ) && runtime.Frame( view, 1 ) && host.calls.size( ) == 3,
 			   "Closing creation stops both previews" );
+		Check( runtime.SetState(
+				   { { "jk.logo", std::string( "fixture.lwo" ) }, { "jk.stage", 0.0 }, { "jk.academy", false } }, error,
+				   1.1 ) &&
+				   runtime.RunEvent( "jkShow", 1.2, effects, error ) && runtime.Frame( view, 1.2 ) &&
+				   host.calls.size( ) == 4 && host.calls.back( ).scene.rotationSpeed == 3 &&
+				   host.calls.back( ).scene.parts[ 0 ].model == "fixture.lwo",
+			   "Outcast binds its converted rotating emblem" );
 		runtime.CloseDocument( );
-		Check( host.released.size( ) == 2, "Closing the document releases both preview leases" );
+		Check( host.released.size( ) == 3, "Closing releases character, saber and emblem leases" );
 		return;
 	}
 	if ( std::string( path ).ends_with( "createserver.rui" ) ) {

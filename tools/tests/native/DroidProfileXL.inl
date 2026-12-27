@@ -14,6 +14,10 @@ static void DroidProfileXL( ) {
 { classname NPC_Droid_Protocol spawnflags -1 }
 { classname NPC_spawner NPC_type interrogator }
 { classname NPC_spawner NPC_type sentry }
+{ classname NPC_Droid_R2D2 NPC_type protocol spawnflags 1 }
+{ classname NPC_Droid_R5D2 spawnflags 2 }
+{ classname NPC_spawner NPC_type r5d2_imp }
+{ classname NPC_Droid_R2D2 }
 )map";
 	idList<unsigned char> data	   = EntityFixture( source, sizeof( source ) );
 	bspView_t			  bsp;
@@ -37,7 +41,11 @@ static void DroidProfileXL( ) {
 					 { "probe", "probe", "probe" },
 					 { NULL, NULL, NULL },
 					 { NULL, "interrogator", "interrogator" },
-					 { NULL, "sentry", "sentry" } };
+					 { NULL, "sentry", "sentry" },
+					 { "r2d2_imp", "r2d2_imp", "r2d2_imp" },
+					 { "r5d2", "r5d2", "r5d2" },
+					 { "r5d2_imp", "r5d2_imp", "r5d2_imp" },
+					 { "r2d2", "r2d2", "r2d2" } };
 
 	int i = 0;
 	for ( const droidCase_t &row : expected ) {

@@ -10146,6 +10146,37 @@ static void TestIcarusCinematicHandProps( ) {
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "props", &invalid, result ) &&
 			   result.offset == fieldOffset && result.opcode == 26,
 		   "ICARUS accepted a hand prop without a converted model" );
+
+	const struct cinematicProp_t {
+		bool		academy;
+		const char *field;
+		const char *path;
+		const char *call;
+	} additions[] = {
+		{ false, "SET_ADDRHANDBOLT_MODEL", "models/map_objects/nar_shaddar/beerglass.glm",
+		  "jkxCinematicHandProp( 1, \"beerglass\" )" },
+		{ true, "SET_ADDLHANDBOLT_MODEL", "models/weapons2/sith_scepter/sith_scepter_only.glm",
+		  "jkxCinematicHandProp( 0, \"scepter_only\" )" },
+		{ true, "SET_ADDLHANDBOLT_MODEL", "models/weapons2/sith_scepter/sith_scepter_w.glm",
+		  "jkxCinematicHandProp( 0, \"scepter\" )" },
+	};
+
+	for ( const cinematicProp_t &prop : additions ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, prop.field );
+		offset = AddCameraFixtureText( bytes, offset, prop.path );
+		testFile_t translated;
+		Check( view.Open( bytes, offset, bspSettings_t( ), prop.academy ) &&
+				   WriteIcarusScript( view, "prop", &translated, result ),
+			   "Authored SP hand model rejected" );
+		translated.bytes.Append( 0 );
+		Check( strstr( reinterpret_cast<const char *>( translated.bytes.Ptr( ) ), prop.call ) != NULL,
+			   "Hand model lost its hand or equipped and detached props collapsed" );
+		testFile_t otherTitle;
+		Check( view.Open( bytes, offset, bspSettings_t( ), !prop.academy ) &&
+				   !WriteIcarusScript( view, "prop", &otherTitle, result ),
+			   "Wrong campaign hand model accepted" );
+	}
 }
 
 static void TestIcarusHallRoff( ) {

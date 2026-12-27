@@ -87,6 +87,7 @@ namespace q3converter {
 static const char *const CINEMATIC_HAND_DEFS	 = "def/cinematic_hand_props.def";
 static const char *const CINEMATIC_COMLINK_MODEL = "models/jk2/cinematic_comlink.md5mesh";
 static const char *const CINEMATIC_CRYSTAL_MODEL = "models/jk2/cinematic_crystal.md5mesh";
+static const char *const CINEMATIC_BEERGLASS_MODEL = "models/jk2/cinematic_beerglass.md5mesh";
 
 static bool HaveCinematicHandProp( const char *model ) {
 	return fileSystem->ReadFile( CINEMATIC_HAND_DEFS, NULL ) > 0 && fileSystem->ReadFile( model, NULL ) > 0;
@@ -6102,6 +6103,7 @@ campaignStep_t campaignReader_t::OpenCallback( idStr &path, icarusView_t &script
 campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, bool &cinematic3, const char *&skipSource,
 												  int &deferredCallback ) {
 	bool				cinematic2 = false;
+	bool				beerglass  = false;
 	icarusInstruction_t op;
 	for ( int at = icarusView_t::FIRST_INSTRUCTION; script.ReadInstruction( at, op ); at = op.nextOffset ) {
 		if ( op.opcode != ravenIcarus::ID_SET || op.memberCount != 2 ) {
@@ -6120,9 +6122,11 @@ campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, bo
 			 !idStr::Icmp( field.Text( ), "SET_ADDRHANDBOLT_MODEL" ) ) {
 			cinematic2 |= !idStr::Icmp( value.Text( ), "models/map_objects/cinematics/comlink.glm" );
 			cinematic3 |= !idStr::Icmp( value.Text( ), "models/map_objects/cinematics/crystal.glm" );
+			beerglass |= !idStr::Icmp( value.Text( ), "models/map_objects/nar_shaddar/beerglass.glm" );
 		}
 	}
 	if ( ( cinematic2 && !HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL ) ) ||
+		 ( beerglass && !HaveCinematicHandProp( CINEMATIC_BEERGLASS_MODEL ) ) ||
 		 ( cinematic3 && ( !HaveCinematic3Actors( ) || !HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL ) ) ) ) {
 		common->Warning( "jkxQ3Convert: deferred runner %d (missing cinematic actor or hand prop)", index );
 		++deferredCallback;
@@ -11392,6 +11396,7 @@ static void ExportJK2CinematicHandProps( const char *base ) {
 	};
 	const char *const skeleton = "models/players/_humanoid/_humanoid.gla";
 	idStr definitions		   = "model cinematic_comlink_prop_model\n{\nmesh models/jk2/cinematic_comlink.md5mesh\n}\n"
+								 "model cinematic_beerglass_prop_model\n{\nmesh models/jk2/cinematic_beerglass.md5mesh\n}\n"
 								 "model cinematic_crystal_prop_model\n{\nmesh models/jk2/cinematic_crystal.md5mesh\n}\n";
 	for ( int i = 0; i < int( sizeof( bindings ) / sizeof( bindings[ 0 ] ) ); ++i ) {
 		const handPropBinding_t &binding	= bindings[ i ];
@@ -11414,16 +11419,28 @@ static void ExportJK2CinematicHandProps( const char *base ) {
 		definitions += declaration;
 	}
 	idList<idStr> owned;
-	ExportSkeletal( base, "models/map_objects/cinematics/comlink.glm", "*default", "cinematic_comlink", NULL, NULL, "-",
-					0.0f, false, &owned );
-	if ( owned.Num( ) > 0 ) {
+
+	const struct cinematicProp_t {
+		const char *source;
+		const char *stem;
+	} props[] = {
+		{ "models/map_objects/cinematics/comlink.glm", "cinematic_comlink" },
+		{ "models/map_objects/cinematics/crystal.glm", "cinematic_crystal" },
+		{ "models/map_objects/nar_shaddar/beerglass.glm", "cinematic_beerglass" },
+	};
+
+	bool complete = true;
+	for ( const cinematicProp_t &prop : props ) {
 		const int previous = owned.Num( );
-		ExportSkeletal( base, "models/map_objects/cinematics/crystal.glm", "*default", "cinematic_crystal", NULL, NULL,
-						"-", 0.0f, false, &owned );
-		if ( owned.Num( ) > previous && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
-			common->Printf( "jkxQ3Convert: exported JK2 cinematic hand props and three authored hand bindings\n" );
-			return;
+		ExportSkeletal( base, prop.source, "*default", prop.stem, NULL, NULL, "-", 0.0f, false, &owned );
+		if ( owned.Num( ) <= previous ) {
+			complete = false;
+			break;
 		}
+	}
+	if ( complete && PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
+		common->Printf( "jkxQ3Convert: exported JK2 cinematic hand props and three authored hand bindings\n" );
+		return;
 	}
 	for ( int i = 0; i < owned.Num( ); ++i ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );

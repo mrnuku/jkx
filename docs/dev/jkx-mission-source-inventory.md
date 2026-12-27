@@ -4150,3 +4150,9 @@ Q3_SetVampire suppresses the ordinary view, including third person, through the 
 ### XL280 Classic saves and runner effects
 
 The remaining campaign SET_WEAPON dependency belongs to the mounted weapon and seat owners. WP_ATST_MAIN, WP_ATST_SIDE and WP_EMPLACED_GUN lack selectable campaign weapon identities. A scripted grant must address the mounted controller rather than substitute an ordinary handheld weapon. Recheck an on-foot grant, a seated grant and release in both campaigns. The existing inventory and timing paths retain their earlier evidence.
+
+### XL290 Classic campaign and actor bindings
+
+Both SP Q3_AddLHandModel and Q3_AddRHandModel paths now cover the 13 Outcast and 16 Academy retail hand statements, including the bartender glass and the detached scepter. Academy supplies its own comlink. The last successful prop owns removal independently of the equipped saber. Check opposite-hand removal and save restoration on the actual rigs. Arbitrary custom GLM imports remain separate.
+
+Across 1,356 Outcast and 1,011 Academy compiled scripts, all 71 and 60 RUN operands and 184 and 148 script destinations respectively were literal. The four computed Outcast SET names read PARM5. Both SP task paths now resolve numeric GET and RANDOM for count, wait and delay before the Q3_Set equivalent, including the mikeg 100–1000 interval. Check nested registration and live delays. Dynamic asynchronous targets and Academy arena registration remain separate.

@@ -100,23 +100,56 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 		const char *file;
 		bool		loop;
 	} cues[] = {
-		{ "gonk", "gonk_death", "death1.mp3", false },		 { "gonk", "chatter1", "gonktalk1.mp3", false },
-		{ "gonk", "chatter2", "gonktalk2.mp3", false },		 { "probe", "probe_hover", "probedroidloop.wav", true },
-		{ "probe", "probe_anger", "anger1.wav", false },	 { "probe", "probe_fire", "fire.mp3", false },
-		{ "probe", "probe_death", "death1.mp3", false },	 { "probe", "probe_talk1", "probetalk1.mp3", false },
-		{ "probe", "probe_talk2", "probetalk2.mp3", false }, { "probe", "probe_talk3", "probetalk3.mp3", false },
+		{ "gonk", "chatter1", "gonktalk1.mp3", false },
+		{ "gonk", "chatter2", "gonktalk2.mp3", false },
+		{ "probe", "probe_hover", "probedroidloop.wav", true },
+		{ "probe", "probe_anger", "anger1.wav", false },
+		{ "probe", "probe_fire", "fire.mp3", false },
+		{ "probe", "probe_death", "death1.mp3", false },
+		{ "probe", "probe_talk1", "probetalk1.mp3", false },
+		{ "probe", "probe_talk2", "probetalk2.mp3", false },
+		{ "probe", "probe_talk3", "probetalk3.mp3", false },
 
 #include "Q3FlightCues.inl"
-		{ "r2d2", "chatter1", "r2d2talk01.mp3", false },	 { "r2d2", "chatter2", "r2d2talk02.mp3", false },
-		{ "r2d2", "chatter3", "r2d2talk03.mp3", false },	 { "r2d2", "pain25", "pain25.wav", false },
-		{ "r2d2", "pain50", "pain50.wav", false },			 { "r2d2", "pain75", "pain75.wav", false },
-		{ "r2d2", "pain100", "pain100.wav", false },		 { "r5d2", "motor", "r2_move_lp2.wav", true },
-		{ "r5d2", "chatter1", "r5talk1.mp3", false },		 { "r5d2", "chatter2", "r5talk2.mp3", false },
-		{ "r5d2", "chatter3", "r5talk3.mp3", false },		 { "r5d2", "chatter4", "r5talk4.mp3", false },
-		{ "r5d2", "pain25", "pain25.mp3", false },			 { "r5d2", "pain50", "pain50.mp3", false },
-		{ "r5d2", "pain75", "pain75.mp3", false },			 { "r5d2", "pain100", "pain100.mp3", false },
-		{ "r5d2", "death", "r5explode.mp3", false } };
+		{ "r2d2", "chatter1", "r2d2talk01.mp3", false },
+		{ "r2d2", "chatter2", "r2d2talk02.mp3", false },
+		{ "r2d2", "chatter3", "r2d2talk03.mp3", false },
+		{ "r2d2", "pain25", "pain25.wav", false },
+		{ "r2d2", "pain50", "pain50.wav", false },
+		{ "r2d2", "pain75", "pain75.wav", false },
+		{ "r2d2", "pain100", "pain100.wav", false },
+		{ "r5d2", "motor", "r2_move_lp2.wav", true },
+		{ "r5d2", "chatter1", "r5talk1.mp3", false },
+		{ "r5d2", "chatter2", "r5talk2.mp3", false },
+		{ "r5d2", "chatter3", "r5talk3.mp3", false },
+		{ "r5d2", "chatter4", "r5talk4.mp3", false },
+		{ "r5d2", "pain25", "pain25.mp3", false },
+		{ "r5d2", "pain50", "pain50.mp3", false },
+		{ "r5d2", "pain75", "pain75.mp3", false },
+		{ "r5d2", "pain100", "pain100.mp3", false },
+	};
 
+	if ( !plan ) {
+		// Both games' DeathFX use the Mark II explosion for astromechs,
+		// even in Academy, which no longer ships the Mark II player model.
+		idStr explosion;
+		idStr charge;
+		if ( !BindCampaignSound( assets, "sound/chars/mark2/misc/mark2_explo.mp3", explosion ) ||
+			 !BindCampaignSound( assets, "sound/interface/pickup_battery.mp3", charge ) ) {
+			return false;
+		}
+		sounds += "duelist_droid_astromech_death\n{\n" + explosion + "\n}\n";
+		sounds += "duelist_droid_gonk_charge\n{\n" + charge + "\n}\n";
+		sounds += "duelist_droid_gonk_gonk_death\n{\n";
+		for ( int i = 1; i <= 3; ++i ) {
+			idStr sample;
+			if ( !BindCampaignSound( assets, va( "sound/chars/gonk/misc/death%d.mp3", i ), sample ) ) {
+				return false;
+			}
+			sounds += sample + "\n";
+		}
+		sounds += "}\n";
+	}
 	if ( !MechanicalActors( assets, sources, plan, out ) || ( !plan && !SmallDroids( assets, out ) ) ) {
 		return false;
 	}
@@ -217,9 +250,12 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 						out += "\"npc_default_health\" \"1\"\n";
 					}
 				} else if ( model == "gonk" ) {
+					out += "\"snd_charge\" \"duelist_droid_gonk_charge\"\n\"snd_gonk_death\" "
+						   "\"duelist_droid_gonk_gonk_death\"\n";
 					out += "\"fx_gonk_death\" \"effects/jk2/med_explode\"\n";
 					out += "\"actor_player_usable\" \"1\"\n\"actor_native_use\" \"1\"\n";
 				} else {
+					out += "\"snd_death\" \"duelist_droid_astromech_death\"\n";
 					out += "\"fx_death\" \"effects/jk2/med_explode\"\n";
 				}
 			}

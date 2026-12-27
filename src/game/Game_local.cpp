@@ -7722,6 +7722,15 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 			}
 		}
 		gui->SetStateInt( "level_image_count", images );
+	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCampaign" ) ) {
+		const idDict *page = FindEntityDefDict( "jk2/hud/controls_sp", false );
+		gui->SetStateString( "jk.logo", page ? page->GetString( "logo_model" ) : "" );
+		if ( page ) {
+			const idVec3 origin = page->GetVector( "logo_origin" );
+			gui->SetStateFloat( "jk.logoX", origin.x );
+			gui->SetStateFloat( "jk.logoY", origin.y );
+			gui->SetStateFloat( "jk.logoZ", origin.z );
+		}
 	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCreation" ) ) {
 		jkx::CampaignCreationJK3( *gui );
 	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCreationPreview" ) ) {
