@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../hud/ListCapture.h"
+
 #include "../hud/MenuCondition.h"
 #include "ArenaTeam.h"
 #include "ForceMenu.h"
@@ -216,27 +218,6 @@ struct setupScrollMP_t {
 			return Clamp( first + ( ( target - first - capacity ) / stride + 1 ) * stride );
 		}
 		return first;
-	}
-};
-
-struct headRepeatMP_t {
-	int step	   = 0;
-	int nextScroll = 0;
-	int nextAdjust = 0;
-	int delay	   = 500;
-
-	constexpr bool Repeat( int now ) {
-		const bool due = now > nextScroll;
-		if ( due ) {
-			nextScroll = now + delay;
-		}
-		if ( now > nextAdjust ) {
-			nextAdjust = now + 150;
-			if ( delay > 20 ) {
-				delay -= 40;
-			}
-		}
-		return due;
 	}
 };
 

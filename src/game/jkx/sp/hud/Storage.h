@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../hud/ListCapture.h"
+
 #include "../../hud/MenuCondition.h"
 
 namespace jkx {
@@ -36,9 +38,15 @@ constexpr int StorageLimit( int count, bool academy ) {
 	return count > StorageRows( academy ) ? count - StorageRows( academy ) : 0;
 }
 
-constexpr int StorageThumb( bool academy, int height, int count, int first ) {
+constexpr int StorageThumbPosition( bool academy, int height, int count, int first ) {
 	const int limit = StorageLimit( count, academy );
-	const int thumb = 17 + ( limit ? first * ( height - 50 ) / limit : 0 );
+	return 17 + ( limit ? first * ( height - 50 ) / limit : 0 );
+}
+
+constexpr int StorageThumb( bool academy, int height, int count, int first, int pointer = -1 ) {
+	// During capture the thumb tracks the mouse even between integral rows.
+	const int thumb =
+		pointer >= 25 && pointer <= height - 25 ? pointer - 8 : StorageThumbPosition( academy, height, count, first );
 	// Item_ListBox_Paint keeps a pixel between the thumb and down arrow.
 	return thumb > height - 34 ? height - 34 : thumb;
 }
@@ -74,6 +82,10 @@ constexpr int StoragePick( int y, int height, bool academy, int count, int first
 	const int row	= ( y - 2 ) / 16;
 	const int index = first + ( row < rows ? row : rows - 1 );
 	return index < count ? index : -1;
+}
+
+constexpr bool StorageNotify( bool academy, int selected, int clicked ) {
+	return clicked >= 0 && ( academy || selected != clicked );
 }
 
 // ReadSaveDirectory keeps auto out of the list. Only Resume Mission

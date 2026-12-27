@@ -58,4 +58,31 @@ constexpr void NavigateProposalMP( proposalKey_t key, int step, int height, int 
 constexpr int ProposalThumbMP( int top, int height, int first, int count ) {
 	return top + 17 + ( count > ProposalRows ? first * ( height - 50 ) / ProposalLimitMP( count ) : 0 );
 }
+
+// Item_ListBox_ThumbDrawPosition follows the pointer between the ends.
+// Paint clips the last pixel separately from the thumb's hit rectangle.
+constexpr int ProposalDrawThumbMP( int top, int height, int first, int count, int y, bool dragging ) {
+	const int thumb =
+		dragging && y >= top + 25 && y <= top + height - 25 ? y - 8 : ProposalThumbMP( top, height, first, count );
+	return thumb > top + height - 34 ? top + height - 34 : thumb;
+}
+
+constexpr int ProposalDragMP( int y, int height, int count ) {
+	const int limit = ProposalLimitMP( count );
+	return height <= 50 || y <= 25 ? 0 : y >= height - 25 ? limit : ( y - 25 ) * limit / ( height - 50 );
+}
+
+// Both menus use the outer sixteen units for input, one beyond the art.
+constexpr int ProposalScrollStepMP( int y, int height, int thumb ) {
+	if ( y > 0 && y < 16 ) {
+		return -1;
+	}
+	if ( y > height - 16 && y < height ) {
+		return 1;
+	}
+	if ( y > 16 && y < thumb ) {
+		return -ProposalPageMP( height );
+	}
+	return y > thumb + 16 && y <= height - 16 ? ProposalPageMP( height ) : 0;
+}
 }

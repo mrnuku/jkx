@@ -1,3 +1,16 @@
+static void ProposalFrameMP( ) {
+	const int	   tab	   = controls.callTab;
+	listCapture_t &capture = controls.proposalCapture;
+	if ( tab < 2 || !controls.dragging || !capture.step || !capture.Repeat( gameLocal.realClientTime ) ) {
+		return;
+	}
+	const idVec4 rect = controls.page->GetVec4( tab == 2 ? "callvote10_rect" : "callvote13_rect" );
+	if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
+		int &first = controls.first[ tab ];
+		first	   = idMath::ClampInt( 0, ProposalLimitMP( controls.ProposalCount( ) ), first + capture.step );
+	}
+}
+
 static void ProposalScrollMP( const idVec4 &rect, bool drag ) {
 	const int tab	 = controls.callTab;
 	int		 &first	 = controls.first[ tab ];
@@ -7,18 +20,25 @@ static void ProposalScrollMP( const idVec4 &rect, bool drag ) {
 	const int height = int( rect.w );
 	const int thumb	 = ProposalThumbMP( 0, height, first, count );
 	if ( drag ) {
-		first = idMath::ClampInt( 0, limit, ( ( y - 25 ) * limit + ( height - 50 ) / 2 ) / ( height - 50 ) );
-	} else if ( y >= thumb && y < thumb + 16 ) {
+		if ( !controls.proposalCapture.step ) {
+			first = ProposalDragMP( y, height, count );
+		}
+	} else if ( y > thumb && y < thumb + 16 ) {
+		controls.proposalCapture.Begin( 0, y, gameLocal.realClientTime );
 		controls.dragging = true;
 	} else {
-		const int amount = y < 17 || y >= height - 17 ? 1 : ProposalPageMP( height );
-		first			 = idMath::ClampInt( 0, limit, first + ( y < thumb ? -amount : amount ) );
+		const int step = ProposalScrollStepMP( y, height, thumb );
+		first		   = idMath::ClampInt( 0, limit, first + step );
+		if ( step == 1 || step == -1 ) {
+			controls.proposalCapture.Begin( step, y, gameLocal.realClientTime );
+			controls.dragging = true;
+		}
 	}
 }
 
 // General submits immediately. The three selectors change only the
 // local feeder until their own OK action runs.
-static bool CallVoteInputMP( const char *op ) {
+static bool CallVoteInputMP( const char *op, bool control ) {
 	const bool move	   = MenuEqual( op, "move" );
 	const bool click   = MenuEqual( op, "click" );
 	const bool reverse = MenuEqual( op, "rightclick" );
@@ -35,6 +55,9 @@ static bool CallVoteInputMP( const char *op ) {
 	if ( move && controls.dragging && tab >= 2 ) {
 		ProposalScrollMP( controls.page->GetVec4( va( "callvote%d_rect", list ) ), true );
 		return true;
+	}
+	if ( !move ) {
+		controls.dragging = false;
 	}
 	if ( move || click || reverse ) {
 		controls.pointer = true;
@@ -54,14 +77,15 @@ static bool CallVoteInputMP( const char *op ) {
 			}
 			row = i;
 			if ( tab >= 2 && i == list && ( click || reverse ) ) {
-				if ( controls.x >= rect.x + rect.z - 17 ) {
+				if ( controls.x > rect.x + rect.z - 16 ) {
 					ProposalScrollMP( rect, false );
-				} else {
+				} else if ( controls.x < rect.x + rect.z - 16 ) {
 					const int index = ProposalHitMP( controls.y - int( rect.y ), first, count );
 					if ( index >= 0 ) {
 						choice = index;
 					}
 				}
+				ArenaMenuSoundMP( "button1" );
 				return true;
 			}
 			break;
@@ -88,14 +112,28 @@ static bool CallVoteInputMP( const char *op ) {
 	const bool edge = MenuEqual( op, "home" ) || MenuEqual( op, "end" );
 	const bool page = MenuEqual( op, "pageup" ) || MenuEqual( op, "pagedown" );
 	if ( tab >= 2 && row == list && !horizontal && ( wheel || previous || down || edge || page ) ) {
-		const int			height	  = int( controls.page->GetVec4( va( "callvote%d_rect", list ) ).w );
-		const int			direction = previous || MenuEqual( op, "home" ) || MenuEqual( op, "pageup" ) ? -1 : 1;
-		const proposalKey_t key		  = edge	? proposalKey_t::EDGE
-										: page	? proposalKey_t::PAGE
-										: wheel ? proposalKey_t::WHEEL
-												: proposalKey_t::ARROW;
-		NavigateProposalMP( key, direction, height, count, choice, first );
-		controls.pointer = wheel;
+		const idVec4		rect		  = controls.page->GetVec4( va( "callvote%d_rect", list ) );
+		const int			height		  = int( rect.w );
+		const int			direction	  = previous || MenuEqual( op, "home" ) || MenuEqual( op, "pageup" ) ? -1 : 1;
+		const proposalKey_t key			  = edge	? proposalKey_t::EDGE
+											: page	? proposalKey_t::PAGE
+											: wheel ? proposalKey_t::WHEEL
+													: proposalKey_t::ARROW;
+		const int			stepSize	  = wheel && controls.academy && control ? 5 : 1;
+		const int			previousFirst = first;
+		// MouseEnter changes listPtr->cursorPos, not the proposal. Resolve
+		// that cursor only when a key actually selects a feeder entry.
+		if ( controls.pointer && !edge && !wheel && controls.x > rect.x && controls.x < rect.x + rect.z - 16 ) {
+			const int hit = ProposalHitMP( controls.y - int( rect.y ), first, count );
+			if ( hit >= 0 ) {
+				choice = hit;
+			}
+		}
+		NavigateProposalMP( key, direction * stepSize, height, count, choice, first );
+		if ( !wheel || first == previousFirst + direction * stepSize ) {
+			ArenaMenuSoundMP( "button1" );
+		}
+		controls.pointer = wheel && controls.pointer;
 		return true;
 	}
 	if ( wheel || horizontal || previous || down || MenuEqual( op, "tab" ) ) {
@@ -109,9 +147,9 @@ static bool CallVoteInputMP( const char *op ) {
 		if ( row < 4 ) {
 			controls.callTab = row;
 		} else if ( row == list ) {
-			if ( !click && count ) {
-				++row;
-			}
+			// ingame_callvote.menu only plays its click cue. The separate
+			// OK control remains the sole owner of vote submission.
+			ArenaMenuSoundMP( "button1" );
 		} else if ( ProposalAction( row, choice ) ) {
 			CloseControls( );
 		}

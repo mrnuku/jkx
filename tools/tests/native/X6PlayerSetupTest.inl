@@ -117,9 +117,10 @@ static_assert( jkx::SetupTeamMP( jkx::setupActionMP_t::APPLY ) == jkx::teamReque
 static_assert( jkx::SetupTeamMP( jkx::setupActionMP_t::JOIN ) == jkx::teamRequestMP_t::AUTO );
 
 constexpr bool SetupArrowHoldMP( ) {
-	jkx::headRepeatMP_t repeat{ 1, 500, 150, 500 };
-	return !repeat.Repeat( 150 ) && !repeat.Repeat( 151 ) && repeat.delay == 460 && !repeat.Repeat( 500 ) &&
-		   repeat.Repeat( 501 ) && repeat.nextScroll == 921;
+	jkx::listCapture_t repeat;
+	repeat.Begin( 1, 0, 0 );
+	return !repeat.Repeat( 150 ) && !repeat.Repeat( 151 ) && repeat.interval == 460 && !repeat.Repeat( 500 ) &&
+		   repeat.Repeat( 501 ) && repeat.nextScrollTime == 921;
 }
 
 static_assert( SetupArrowHoldMP( ) );

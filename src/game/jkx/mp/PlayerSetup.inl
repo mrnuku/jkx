@@ -121,7 +121,8 @@ static void SetupHeadsMP( bool initial ) {
 		}
 		playerSetup.heads.Append( i );
 	}
-	playerSetup.selected = idMath::ClampInt( 0, Max( 0, playerSetup.heads.Num( ) - 1 ), playerSetup.selected );
+	playerSetup.selected   = idMath::ClampInt( 0, Max( 0, playerSetup.heads.Num( ) - 1 ), playerSetup.selected );
+	playerSetup.headCursor = playerSetup.selected;
 	const jkx::setupScrollMP_t scroll = playerSetup.Scroll( forceMenu.academy, playerSetup.Rect( "headlist" ) );
 	SetSetupFirstMP( scroll.Reveal( playerSetup.selected ) );
 }
@@ -153,6 +154,17 @@ static void FocusSetupPointerMP( ) {
 		const idStr key = playerSetup.Key( i );
 		if ( SetupContainsMP( playerSetup.Rect( key ) ) && playerSetup.Active( forceMenu, key ) ) {
 			playerSetup.hover = i;
+			// Item_ListBox_MouseEnter moves the feeder cursor. Only a
+			// selection commits the portrait and changes userinfo.
+			if ( !playerSetup.character.profile && !key.Icmp( "headlist" ) ) {
+				const idVec4 rect = playerSetup.Rect( key );
+				const int	 hit  = jkx::SetupHeadHitMP( forceMenu.academy, int( forceMenu.mouseX - rect.x ),
+														 int( forceMenu.mouseY - rect.y ), playerSetup.first,
+														 playerSetup.heads.Num( ) );
+				if ( hit >= 0 ) {
+					playerSetup.headCursor = hit;
+				}
+			}
 			if ( playerSetup.focus != i ) {
 				playerSetup.focus = i;
 				ArenaMenuSoundMP( "menuroam" );
@@ -228,7 +240,7 @@ static bool SetupScrollClickMP( const jkx::setupScrollMP_t &scroll, int position
 		if ( !secondary && ( step == 1 || step == -1 ) ) {
 			const int now		 = gameLocal.realClientTime;
 			playerSetup.dragging = true;
-			playerSetup.repeat	 = { step, now + 500, now + 150, 500 };
+			playerSetup.repeat.Begin( step, 0, now );
 		}
 		return true;
 	}
@@ -272,13 +284,14 @@ static bool SetupHeadInputMP( int step, bool wheel, bool secondary, bool vertica
 		}
 		playerSetup.selected = hit;
 	} else {
-		const int next = scroll.Navigate( playerSetup.selected, step, vertical, page );
+		const int next = scroll.Navigate( playerSetup.headCursor, step, vertical, page );
 		if ( next < 0 ) {
 			return false;
 		}
 		playerSetup.selected = next;
 		SetSetupFirstMP( page ? scroll.PageFirst( next ) : scroll.Reveal( next ) );
 	}
+	playerSetup.headCursor = playerSetup.selected;
 	SelectSetupHeadMP( );
 	return true;
 }
@@ -312,7 +325,7 @@ static bool EditSetupNameMP( const char *action, int key, bool move ) {
 	} else if ( !idStr::Icmp( action, "insert" ) ) {
 		name.overstrike = !name.overstrike;
 	} else {
-		const bool done = !idStr::Icmp( action, "escape" ) || !idStr::Icmp( action, "enter" );
+		const bool done	   = !idStr::Icmp( action, "escape" ) || !idStr::Icmp( action, "enter" );
 		const bool outside = !idStr::Icmp( action, "click" ) && !SetupContainsMP( playerSetup.Rect( "namefield" ) );
 		ui_playerNameEdit.SetInteger( 0 );
 		return name.FinishEdit( forceMenu.academy, done, outside );
@@ -366,10 +379,16 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	const idStr	  item	= playerSetup.Key( playerSetup.focus );
 	const control key	= playerSetup.Action( item );
 	if ( key == control::HEAD && playerSetup.Active( forceMenu, item ) ) {
+		// Enter executes the authored button cue without advancing the feeder.
+		if ( !idStr::Icmp( action, "enter" ) ) {
+			ArenaMenuSoundMP( "button1" );
+			return;
+		}
 		const int edge =
 			SetupListEdgeMP( action, playerSetup.Scroll( forceMenu.academy, playerSetup.Rect( "headlist" ) ) );
 		if ( edge >= 0 ) {
 			SetSetupFirstMP( edge );
+			ArenaMenuSoundMP( "button1" );
 			return;
 		}
 		const int  jump		 = SetupListPageMP( action );

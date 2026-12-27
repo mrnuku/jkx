@@ -122,7 +122,7 @@ static void CharacterListJK3MP( int list, const idStr &item, int step, bool whee
 				draft.capture		 = list;
 				playerSetup.dragging = true;
 				const int now		 = gameLocal.realClientTime;
-				playerSetup.repeat	 = { delta, now + 500, now + 150, 500 };
+				playerSetup.repeat.Begin( delta, 0, now );
 			}
 			return;
 		}

@@ -47,6 +47,8 @@ static void SelectStorage( int index ) {
 
 static void ReadStorage( ) {
 	storagePage_t &state = controls.storage;
+	controls.dragging	 = false;
+	state.capture		 = listCapture_t{ };
 	state.lastRow		 = -1;
 	state.confirm		 = false;
 	state.yes			 = false;
@@ -198,22 +200,39 @@ static void StorageAction( const char *action ) {
 	controls.storage.capturing = false;
 }
 
+static void StorageFrame( ) {
+	storagePage_t &state = controls.storage;
+	if ( !controls.dragging || !state.capture.step || !state.capture.Repeat( Sys_Milliseconds( ) ) ) {
+		return;
+	}
+	const idVec4 rect = controls.page->GetVec4( va( "%s2_rect", state.Prefix( ) ) );
+	if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
+		StorageScroll( state.capture.step < 0 ? "up" : "down", controls.academy, state.slots.Num( ), state.first );
+	}
+}
+
 static void StorageList( const idVec4 &rect, bool drag ) {
 	storagePage_t &state  = controls.storage;
 	const int	   limit  = StorageLimit( state.slots.Num( ), controls.academy );
 	const int	   y	  = controls.y - int( rect.y );
 	const int	   height = int( rect.w );
 	if ( drag ) {
-		state.first = idMath::ClampInt( 0, limit, ( y - 25 ) * limit / ( height - 50 ) );
+		if ( !state.capture.step ) {
+			state.capture.Drag( y, height, limit, state.first );
+		}
 		return;
 	}
 	if ( controls.x > rect.x + rect.z - 16 ) {
-		const int thumb = StorageThumb( controls.academy, height, state.slots.Num( ), state.first );
-		if ( y >= thumb && y < thumb + 16 ) {
+		const int thumb = StorageThumbPosition( controls.academy, height, state.slots.Num( ), state.first );
+		const int step	= y < 16 ? -1 : y > height - 16 ? 1 : 0;
+		if ( step || ( y > thumb && y < thumb + 16 ) ) {
+			state.capture.Begin( step, y, Sys_Milliseconds( ) );
 			controls.dragging = true;
-		} else {
-			const char *op = y < 16 ? "up" : y > height - 16 ? "down" : y < thumb ? "pageup" : "pagedown";
-			StorageScroll( op, controls.academy, state.slots.Num( ), state.first );
+			if ( step ) {
+				StorageScroll( step < 0 ? "up" : "down", controls.academy, state.slots.Num( ), state.first );
+			}
+		} else if ( ( y > 16 && y < thumb ) || y > thumb + 16 ) {
+			StorageScroll( y < thumb ? "pageup" : "pagedown", controls.academy, state.slots.Num( ), state.first );
 		}
 		return;
 	}
@@ -225,7 +244,11 @@ static void StorageList( const idVec4 &rect, bool drag ) {
 	const bool load = StorageDoubleClick( state.page == 1, state.lastRow, index, now - state.lastClick );
 	state.lastClick = now;
 	state.lastRow	= index;
-	SelectStorage( index );
+	// Outcast only calls feederSelection when the save changes. Clicking
+	// the same slot must not discard edits to its description.
+	if ( StorageNotify( controls.academy, state.selection, index ) ) {
+		SelectStorage( index );
+	}
 	if ( load ) {
 		StorageAction( "load" );
 	}
@@ -257,6 +280,10 @@ static void StorageConfirm( const char *op ) {
 
 static bool StorageInput( const char *op ) {
 	storagePage_t &state = controls.storage;
+	if ( controls.dragging && !MenuEqual( op, "move" ) ) {
+		controls.dragging = false;
+		state.capture	  = listCapture_t{ };
+	}
 	const bool	   right = MenuEqual( op, "rightclick" );
 	const bool	   wheel = MenuEqual( op, "wheelup" ) || MenuEqual( op, "wheeldown" );
 	if ( right && state.page == 1 && !state.confirm ) {
@@ -285,10 +312,6 @@ static bool StorageInput( const char *op ) {
 	}
 	if ( controls.row == StorageFirst + 2 && !state.editing &&
 		 StorageScroll( op, controls.academy, state.slots.Num( ), state.first ) ) {
-		return true;
-	}
-	if ( MenuEqual( op, "enddrag" ) ) {
-		controls.dragging = false;
 		return true;
 	}
 	const bool move	 = MenuEqual( op, "move" );

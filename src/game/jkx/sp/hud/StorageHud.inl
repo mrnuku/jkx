@@ -7,8 +7,9 @@ static void BindStorage( const jkx::controls_t &controls ) {
 	}
 	const idVec4 rect = controls.page->GetVec4( va( "%s2_rect", state.Prefix( ) ) );
 	doc.SetStateFloat( "storageFocus", controls.row - jkx::StorageFirst );
-	doc.SetStateFloat( "storageThumb",
-					   rect.y + jkx::StorageThumb( controls.academy, int( rect.w ), state.slots.Num( ), state.first ) );
+	const int pointer = controls.dragging && !state.capture.step ? controls.y - int( rect.y ) : -1;
+	doc.SetStateFloat( "storageThumb", rect.y + jkx::StorageThumb( controls.academy, int( rect.w ), state.slots.Num( ),
+																   state.first, pointer ) );
 	doc.SetStateFloat( "storageRow", state.selection - state.first );
 	doc.SetStateBool( "storageConfirm", state.confirm );
 	doc.SetStateBool( "storageYes", state.yes );

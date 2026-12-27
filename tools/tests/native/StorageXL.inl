@@ -37,4 +37,41 @@ static_assert( jkx::StoragePick( 18, 230, false, 20, 2 ) == 3 );
 static_assert( jkx::StoragePick( 18, 190, true, 1, 0 ) == -1 );
 static_assert( jkx::StoragePick( 186, 190, true, 20, 0 ) == -1 );
 static_assert( jkx::StoragePick( 185, 190, true, 20, 0 ) == 10 );
+
+constexpr bool CheckStorageCapture( ) {
+	jkx::listCapture_t capture;
+	capture.Begin( -1, 4, 100 );
+	if ( capture.Repeat( 251 ) || capture.Repeat( 402 ) || capture.Repeat( 553 ) || capture.Repeat( 600 ) ||
+		 !capture.Repeat( 601 ) || capture.nextScrollTime != 981 || capture.Repeat( 981 ) || !capture.Repeat( 982 ) ) {
+		return false;
+	}
+	for ( unsigned now = 1200; now < 6000; now += 151 ) {
+		capture.Repeat( now );
+	}
+	if ( capture.interval != 20 || !capture.Repeat( 8000 ) || capture.Repeat( 8000 ) ) {
+		return false;
+	}
+	int first = 2;
+	capture.Begin( 0, 40, 100 );
+	capture.Drag( 40, 190, 10, first );
+	if ( first != 2 ) {
+		return false;
+	}
+	capture.Drag( 95, 190, 10, first );
+	if ( first != 5 ) {
+		return false;
+	}
+	capture.Drag( 205, 190, 10, first );
+	if ( first != 10 ) {
+		return false;
+	}
+	capture.Drag( -10, 190, 10, first );
+	return first == 0;
+}
+
+static_assert( CheckStorageCapture( ) );
+static_assert( jkx::StorageThumb( true, 190, 21, 5, 96 ) == 88 );
+static_assert( jkx::StorageThumb( false, 230, 18, 4, 205 ) == 196 );
+static_assert( !jkx::StorageNotify( false, 2, 2 ) && jkx::StorageNotify( true, 2, 2 ) );
+static_assert( jkx::StorageNotify( false, -1, 0 ) && !jkx::StorageNotify( true, -1, -1 ) );
 }

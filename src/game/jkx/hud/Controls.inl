@@ -37,9 +37,17 @@ static bool ControlsAvailable( ) {
 		   !cvarSystem->GetCVarBool( "ui_campaignMenu" ) && ( !gameLocal.isMultiplayer || ArenaMenuAvailableMP( ) );
 }
 
+static void StorageFrame( );
+static void ProposalFrameMP( );
+
 const controls_t *CurrentControls( ) {
 	if ( controls.document && !ControlsAvailable( ) ) {
 		CloseControls( );
+	}
+	if ( controls.document && controls.storage.page ) {
+		StorageFrame( );
+	} else if ( controls.document && controls.popup == pausePopup_t::CALL_VOTE ) {
+		ProposalFrameMP( );
 	}
 	return controls.document ? &controls : NULL;
 }
@@ -244,7 +252,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 			controls.x = MenuCursor( controls.x, atoi( args.Argv( 2 ) ), 640 );
 			controls.y = MenuCursor( controls.y, atoi( args.Argv( 3 ) ), 480 );
 		}
-		PauseInput( op );
+		PauseInput( op, args.Argc( ) == 3 && MenuEqual( args.Argv( 2 ), "ctrl" ) );
 		return;
 	}
 	if ( !idStr::Icmp( op, "move" ) ) {

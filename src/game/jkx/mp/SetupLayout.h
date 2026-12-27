@@ -12,15 +12,16 @@ struct playerSetupMP_t {
 	mutable int					layers	 = 0;
 	mutable setupAppearanceMP_t appearance;
 	characterMenuJK3MP_t		character;
-	nameFieldMP_t  name;
-	const idDict  *page		= NULL;
-	int			   focus	= -1;
-	int			   hover	= -1;
-	int			   skin		= 0;
-	int			   selected = 0;
-	int			   first	= 0;
-	bool		   dragging = false;
-	headRepeatMP_t repeat;
+	nameFieldMP_t				name;
+	const idDict			   *page	   = NULL;
+	int							focus	   = -1;
+	int							hover	   = -1;
+	int							skin	   = 0;
+	int							selected   = 0;
+	int							headCursor = 0;
+	int							first	   = 0;
+	bool						dragging   = false;
+	listCapture_t				repeat;
 
 	setupScrollMP_t Scroll( bool academy, const idVec4 &rect ) const {
 		return { academy, heads.Num( ), int( academy ? rect.w : rect.z ), first };

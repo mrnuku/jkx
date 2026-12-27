@@ -12,7 +12,8 @@ static void BindCallVoteMP( const jkx::controls_t &state ) {
 		const int	 count = state.ProposalCount( );
 		state.document->SetStateFloat( "callRow", count ? state.choice[ tab ] - state.first[ tab ] : -1 );
 		state.document->SetStateFloat(
-			"callThumb", jkx::ProposalThumbMP( int( rect.y ), int( rect.w ), state.first[ tab ], count ) );
+			"callThumb", jkx::ProposalDrawThumbMP( int( rect.y ), int( rect.w ), state.first[ tab ], count, state.y,
+												   state.dragging && !state.proposalCapture.step ) );
 	}
 }
 

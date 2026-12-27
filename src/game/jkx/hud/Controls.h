@@ -18,6 +18,7 @@ struct storageSlot_t {
 };
 
 struct storagePage_t {
+	listCapture_t		  capture;
 	bool				  capturing;
 	int					  page;
 	int					  selection;
@@ -49,6 +50,7 @@ struct storagePage_t {
 struct controls_t {
 	setupPage_t	  setup;
 	storagePage_t storage;
+	listCapture_t proposalCapture;
 	idList<idStr> proposalMaps;
 	idList<idStr> proposalMapNames;
 	idList<idStr> proposalPlayerNames;

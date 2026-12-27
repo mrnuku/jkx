@@ -36,4 +36,15 @@ constexpr bool CheckProposalNavigation( int height, int page ) {
 static_assert( CheckProposalNavigation( 120, 8 ) && CheckProposalNavigation( 108, 7 ) );
 static_assert( jkx::ProposalHitMP( 16, 2, 4 ) == 2 && jkx::ProposalHitMP( 17, 2, 4 ) == 3 );
 static_assert( jkx::ProposalHitMP( 32, 2, 4 ) == -1 && jkx::ProposalHitMP( 107, 0, 9 ) == -1 );
+static_assert( jkx::ProposalScrollStepMP( 15, 120, 45 ) == -1 );
+static_assert( jkx::ProposalScrollStepMP( 16, 120, 45 ) == 0 );
+static_assert( jkx::ProposalScrollStepMP( 17, 120, 45 ) == -8 );
+static_assert( jkx::ProposalScrollStepMP( 61, 108, 45 ) == 0 );
+static_assert( jkx::ProposalScrollStepMP( 62, 108, 45 ) == 7 );
+static_assert( jkx::ProposalScrollStepMP( 93, 108, 45 ) == 1 );
+static_assert( jkx::ProposalDragMP( 34, 108, 12 ) == 0 && jkx::ProposalDragMP( 37, 108, 12 ) == 1 );
+static_assert( jkx::ProposalDragMP( 120, 108, 12 ) == 5 && jkx::ProposalDragMP( -1, 120, 12 ) == 0 );
+static_assert( jkx::ProposalDrawThumbMP( 97, 108, 5, 12, 0, false ) == 171 );
+static_assert( jkx::ProposalDrawThumbMP( 97, 108, 1, 12, 137, true ) == 129 );
+static_assert( jkx::ProposalDrawThumbMP( 97, 108, 1, 12, 108, true ) == 125 );
 }

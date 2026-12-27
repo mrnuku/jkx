@@ -164,7 +164,9 @@ static bool Session_ControlInput( const sysEvent_t &event ) {
 		action = "enter";
 	}
 	if ( action ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicControls %s", action ) );
+		const bool wheel	   = key == K_MWHEELUP || key == K_MWHEELDOWN;
+		const bool accelerated = wheel && idKeyInput::IsDown( K_CTRL );
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicControls %s%s", action, accelerated ? " ctrl" : "" ) );
 	}
 	return true;
 }

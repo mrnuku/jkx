@@ -200,14 +200,14 @@ static bool PausePopupInputMP( const char *op ) {
 	return true;
 }
 
-static void PauseInput( const char *op ) {
+static void PauseInput( const char *op, bool control ) {
 	if ( controls.setup.page && SetupInput( op ) ) {
 		return;
 	}
 	if ( controls.storage.page && StorageInput( op ) ) {
 		return;
 	}
-	if ( controls.popup == pausePopup_t::CALL_VOTE && CallVoteInputMP( op ) ) {
+	if ( controls.popup == pausePopup_t::CALL_VOTE && CallVoteInputMP( op, control ) ) {
 		return;
 	}
 	if ( MenuEqual( op, "rightclick" ) ) {
