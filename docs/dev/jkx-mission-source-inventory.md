@@ -3903,3 +3903,11 @@ advance orders, prop interruption and reload, motion replacement and
 server completion. Keep task grouping and dispatch partial while
 receiver lookup across independent runner invocations and the lifetime
 of outstanding assignments during replacement remain under review.
+
+## XL2 runner identity
+
+At d1d5b2c3b the immediate sender survives a relay separately from the original activator. In Outcast SP (85f58467, g_target.cpp:787) and Academy SP (d71d53e8, g_target.cpp:785), target_scriptrunner_use calls G_SetEnemy after use admission. NPC_combat.cpp:347/403 rejects null and notarget senders. Academy redirects an occupied gun to its driver. Academy MP (d71d53e8 g_target.c:824, OpenJK 260c59c2:857) assigns other directly, including null. Outcast MP has no corresponding ICARUS runner.
+
+Named activation, native target lists and random relays forward the sender to UseFrom. Direct activation has no sender. Count, cooldown and pending checks precede assignment. The existing delayed event retains the activator for runonactivator. A spawn ID in the existing saved dictionary guards against slot reuse. The same receiver lookup supplies KILL and REMOVE enemy (OpenJK Q3_Interface.cpp:7681/7793 and 9671/9727, Academy server Q3_Kill and Q3_Remove). SP GET reads the current targetname (original Q3_Interface.cpp:8668/10560 and OpenJK). Missing text fails either comparison. Academy MP lacks this getter and likewise fails both tests. No wire or save layout change.
+
+Incremental Release, combat policy and native RBSP fixtures passed, including translation of equality and inequality for both campaigns and Academy MP. Staged DLL SHA-256 1761DBBCF01AF00A25D8A200D2E72794D0241DF1722CC323DA29CE7F4EE49A99 matched the linked module. Live checks pending for delayed activation across save/load in jkx_task_restore.py and server sender removal. Runtime-computed behavior bindings and independent task group lifetime remain open.
