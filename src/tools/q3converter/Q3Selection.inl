@@ -355,6 +355,10 @@ struct selectionMedia_t {
 				continue;
 			}
 			idStr key = idStr( prefix ) + name;
+			// Each tier reuses map_title for the galaxy and the mission list.
+			if ( tier && !name.Icmp( "map_title" ) && fields.FindKey( key ) ) {
+				key = idStr( prefix ) + "missions_title";
+			}
 			if ( launch >= 0 ) {
 				// Four beginmission items share one name but have distinct actions and tests.
 				key += va( "_%d", launch );

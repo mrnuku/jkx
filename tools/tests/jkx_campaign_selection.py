@@ -44,6 +44,9 @@ def check_selection(game=RUNTIME / "jkx", *, portrait_root=None):
     if len(fields) != len(entries):
         raise ValueError("Duplicate menu field")
     for tier in range(1, 4):
+        if (fields[f"tier{tier}_map_title"] != "40 14 600 18"
+                or fields[f"tier{tier}_missions_title"] != "10 305 400 20"):
+            raise ValueError(f"Incorrect tier {tier} heading rectangles")
         for mission in range(1, 6):
             row = f"tier{tier}_miss{mission}"
             planet = fields[f"zoom_item_{row}"].casefold()

@@ -133,6 +133,7 @@ void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 }
 
 void jkxCampaign::Shutdown( ) {
+	CloseMissionMenu( );
 	campaignScroll = campaignScroll_t{ };
 	ui_campaignMenu.SetBool( false );
 	FreePortrait( );
