@@ -61,7 +61,7 @@ struct ModelHost final:Host {
 	bool RenderMovie( std::uint64_t owner, const std::string &path, double, std::string &image ) override {
 		movies.push_back( owner );
 		image = "q4-movie/1";
-		return !movieMissing && path == "video/preview.roq";
+		return !movieMissing && ( path == "video/preview.roq" || path == "video/jk3/ja01.roq" );
 	}
 
 	void ReleaseMovie( std::uint64_t owner ) override {
@@ -76,7 +76,11 @@ struct ModelHost final:Host {
 		return text;
 	}
 
-	bool ReadCVar( const std::string &, std::size_t, StateValue & ) override {
+	bool ReadCVar( const std::string &name, std::size_t, StateValue &value ) override {
+		if ( name == "sys_lang" ) {
+			value = std::string( "english" );
+			return true;
+		}
 		return false;
 	}
 
@@ -231,6 +235,28 @@ static void ClassicRuntime( const char *path ) {
 		std::fprintf( stderr, "%s: %s\n", path, d.message.c_str( ) );
 	}
 	Check( loaded, "Classic RmlUi document loads" );
+	if ( std::string( path ).ends_with( "singleplayer.rui" ) ) {
+		Viewport view;
+		view.width	= 1280;
+		view.height = 720;
+		std::string			  error;
+		Runtime::EventEffects effects;
+		Check( runtime.SetState( { { "jk.both", true }, { "jk.academy", true } }, error, .1 ) &&
+				   runtime.Frame( view, .1 ) && host.movies.empty( ),
+			   "Campaign preview waits for the rank screen" );
+		const bool show	 = runtime.RunEvent( "jkShow", .2, effects, error );
+		const bool frame = runtime.Frame( view, .2 );
+		Check( show && frame && host.movies.size( ) == 1, "Academy rank screen uses the JA01 preview" );
+		Check( runtime.RunEvent( "jkOutcast", .3, effects, error ) && runtime.Frame( view, .3 ) &&
+				   host.stopped.size( ) == 1,
+			   "Switching to Outcast releases the movie" );
+		Check( runtime.RunEvent( "jkAcademy", .4, effects, error ) && runtime.Frame( view, .4 ) &&
+				   host.movies.size( ) == 2,
+			   "Academy can reacquire the preview" );
+		Check( runtime.RunEvent( "jkHide", .5, effects, error ) && runtime.Frame( view, .5 ) &&
+				   host.stopped.size( ) == 2,
+			   "Leaving campaign selection releases the movie" );
+	}
 	if ( std::string( path ).ends_with( "createserver.rui" ) ) {
 		Viewport view;
 		view.width	= 1280;
