@@ -17,6 +17,10 @@ static_assert( openq4::bse::RavenCylinderHeight( 10, -1 ) == -5 );
 static_assert( openq4::bse::RavenCylinderHeight( 10, 1 ) == 5 );
 static_assert( openq4::bse::RavenCylinderHeight( 0, .75f ) == 0 );
 
+// misc/genrings randomizes the complete fade, including the terminal sample.
+static_assert( openq4::bse::SpriteAlpha( 1, .75f, .5f, .5f ) == .4375f );
+static_assert( openq4::bse::SpriteAlpha( 1, .75f, 0, .5f ) == .375f );
+
 static_assert( openq4::bse::SkipImpact( openq4::bse::IMPACT_ACADEMY_PROBE, true ) );
 static_assert( !openq4::bse::SkipImpact( openq4::bse::IMPACT_ACADEMY_PROBE, false ) );
 static_assert( !openq4::bse::SkipImpact( openq4::bse::IMPACT_PROBE_SOLID, true ) );

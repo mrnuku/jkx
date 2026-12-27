@@ -5772,6 +5772,9 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 	gui->SetStateBool( "create.draft.duel", false );
 	gui->SetStateBool( "create.draft.siege", false );
 	gui->SetStateBool( "create.draft.switchAvailable", false );
+	gui->SetStateBool( "create.draft.challengeAvailable", false );
+	gui->SetStateBool( "create.draft.alignmentAvailable", false );
+	gui->SetStateBool( "create.draft.holocronsAvailable", false );
 	const idStr map = cvarSystem->GetCVarString( "si_map" );
 	for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
 		const idDict *decl = fileSystem->GetMapDecl( i );
@@ -5806,6 +5809,63 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		// In both createserver menus a duel counts wins. The one frag
 		// that ends each round is set by StartMenuServer, independently.
 		const char *profile = cvarSystem->GetCVarString( "g_matchProfile" );
+		if ( numeric && !siege && ( !*profile || !idStr::Icmp( profile, "casual" ) ) ) {
+			// ui_netGameType is the retail list index. Academy's Advanced
+			// page shows the challenge switch in Team FFA too, even though
+			// Cmd_EngageDuel_f refuses challenges during team games.
+			const idStr mode	   = cvarSystem->GetCVarString( "si_gameType" );
+			const bool	ffa		   = !mode.Icmp( "DM" ) && decl->GetBool( "DM" );
+			const bool	team	   = !mode.Icmp( "Team DM" ) && decl->GetBool( "DM" );
+			const bool	capture	   = !mode.Icmp( "CTF" ) && decl->GetBool( "CTF" );
+			const int	rules	   = cvarSystem->GetCVarInteger( "si_jkRules" );
+			const bool	holocrons  = !academy && ffa && rules == 1;
+			const bool	visible[]  = { ( ffa && !rules ) || holocrons || ( academy && team ), team || capture,
+									   holocrons };
+			const char *fieldsMP[] = { "challenge", "alignment", "holocrons" };
+			const char *options[]  = { "g_privateDuel", "g_forceBasedTeams", "g_maxHolocronCarry" };
+			for ( int row = 0; row < 3; ++row ) {
+				if ( !visible[ row ] ) {
+					continue;
+				}
+				const int	first	= ( academy ? 91210917 : 90070908 ) + row * 2;
+				const idStr caption = va( "#str_%d", first );
+				const idStr help	= va( "#str_%d", first + 1 );
+				const idStr label	= common->GetLanguageDict( )->GetString( caption );
+				const idStr hint	= common->GetLanguageDict( )->GetString( help );
+				if ( label.IsEmpty( ) || label == caption || hint.IsEmpty( ) || hint == help ) {
+					continue;
+				}
+				const char *key	 = options[ row ];
+				const int	slot = 21 + row;
+				idStr		value;
+				if ( row == 2 ) {
+					const idStr unlimited = common->GetLanguageDict( )->GetString( "#str_90070914" );
+					if ( unlimited.IsEmpty( ) || unlimited == "#str_90070914" ) {
+						continue;
+					}
+					int count = *cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarInteger( key ) : 3;
+					if ( change == slot || change == -slot ) {
+						if ( count < 0 || count > 5 ) {
+							count = 0;
+						}
+						count = ( count + ( change < 0 ? 5 : 1 ) ) % 6;
+						cvarSystem->SetCVarInteger( key, count );
+					}
+					value = count ? va( "%d", count ) : unlimited.c_str( );
+				} else {
+					bool enabled = *cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarBool( key ) : row == 0;
+					if ( change == slot ) {
+						enabled = !enabled;
+						cvarSystem->SetCVarBool( key, enabled, CVAR_ARCHIVE );
+					}
+					value = common->GetLanguageDict( )->GetString( enabled ? "#str_42501" : "#str_42502" );
+				}
+				gui->SetStateBool( va( "create.draft.%sAvailable", fieldsMP[ row ] ), true );
+				gui->SetStateString( va( "create.draft.%sLabel", fieldsMP[ row ] ), label );
+				gui->SetStateString( va( "create.draft.%sValue", fieldsMP[ row ] ), value );
+				gui->SetStateString( va( "create.draft.%sHint", fieldsMP[ row ] ), hint );
+			}
+		}
 		if ( !siege && ( !*profile || !idStr::Icmp( profile, "casual" ) ) &&
 			 !idStr::Icmp( cvarSystem->GetCVarString( "si_gameType" ), "Duel" ) && decl->GetBool( "Duel" ) ) {
 			const char *key	  = academy ? "#str_91209617" : "#str_90069616";
@@ -13161,7 +13221,7 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "createDraft" ) ) {
 		const int slot = gui->State( ).GetInt( "create.slot" );
-		if ( slot == 17 || slot == -17 || slot == 18 || slot == 19 || slot == 20 ) {
+		if ( ( slot >= 17 && slot <= 23 ) || slot == -17 || slot == -23 ) {
 			PublishArenaSlots( gui, slot );
 			PublishRetainedCreateServer( gui );
 		} else if ( slot && slot >= -16 && slot <= 16 ) {

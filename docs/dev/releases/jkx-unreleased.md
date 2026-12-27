@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer hosts can change private duels, Force teams and Outcast Holocron limits in the modes that support them. Refresh converted menu assets for the labels.
+- Reconvert affected maps for animated props and Academy generator rings.
+
 - Classic campaign Setup returns to each game's layout and remembers the section you visited. More Video opens image settings.
 - Use matching multiplayer builds for portable shield size and damage corrections. Refresh Academy assets for the combat students and breath effects.
 

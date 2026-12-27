@@ -6401,3 +6401,9 @@ The Academy files ext_data/npcs/mark1.npc and mark2.npc request playerModel mark
 ### XL390 Video warning and flight replay
 
 Academy campaign Seeker now consumes seeker.npc with wp_bot_laser, remote_sp lower model and explicit hiss. Portable inventory and Outcast stay independent. Mark I and II require absent Academy player rigs. Check both map aliases after conversion.
+
+### XL401 Arena settings and scripted props
+
+NPC_AI_Jedi.c starts combustfire.mp3 once on CHAN_WEAPON at ignition before the repeated flame damage. ExportArenaNPC resolves the active Academy sample and reports its absence. BobaFlameJK3MP plays it at the four-second gate. The four installed Academy archives omit the recording. Verify one cue with the asset supplied and no substitute from Outcast.
+
+The four Academy archives omit the Mark I and II GLMs. Check the mechanical profile bindings with Academy-compatible models before claiming coverage. Outcast model availability alone cannot qualify this path.

@@ -223,7 +223,7 @@ static bool VehicleFlash( idLexer &lex, bool shake, idStr &output ) {
 		}
 		// Both Academy ship flashes specify linear radius and no RGB.
 		// CLight::Update does not evaluate the separate particle alpha.
-		output += "light \"flash\" {\nlight {\nduration " + life.Format( 1000 ) +
+		output += "light \"flash\" {\nlight { ravenClock\nduration " + life.Format( 1000 ) +
 				  "\nmaterial \"lights/defaultPointLight\"\nstart { ";
 		char endpoint[ 384 ];
 		WriteLightEndpoint( endpoint, start, start, NULL );

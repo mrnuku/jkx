@@ -403,7 +403,7 @@ inline void SampleTint( float *dest, const float *low, const float *high, float 
 	}
 }
 
-inline float SpriteAlpha( float start, float end, float weight, float scale = 1.0f ) {
+constexpr float SpriteAlpha( float start, float end, float weight, float scale = 1.0f ) {
 	const float value = start * weight + end * ( 1.0f - weight );
 	// Alpha randomizes the clamped result. Size randomizes the weight.
 	return scale * ( value < 0.0f ? 0.0f : value > 1.0f ? 1.0f : value );

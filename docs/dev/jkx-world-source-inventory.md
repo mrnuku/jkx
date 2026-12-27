@@ -5329,3 +5329,7 @@ RunnerImpactRule and RunPhysics separate ordinary endpoint checks from expensive
 ### XL400 Campaign setup and shields
 
 Academy SP reads misc/breath and waterbreath from Raven effects. Preserve eight staggered puffs, independent bubbles and absolute axes. Verify a fresh export on land and underwater. JKX bolt effects wait one millisecond before validating the joint. Queue zero-delay portal and bolt particles before sampling, resolve delayed emitter position and use the current bolt at birth for marked templates. Check live portal order, post-start removal and remaining graphs.
+
+### XL401 Arena settings and scripted props
+
+Raven SET_STARTFRAME and SET_ENDFRAME can address a prop without a use callback. ScriptedBreakableFrames keeps the declared MD3 samples for external targets. Check artus_mine/drill frames 0 to 8 and vjun2/reflector1 frames 0 to 6 on all four script_targetname props. Separate gap in ExportMoverModels and MoverModelAttachment for six JO func_train ore_cart.glm attachments. Bind the 22-frame GLA before checking cart_dump2 and G_Animate sample advancement. The yavin_swamp flag 32 train bypasses that path. The t1_rail and taspir2 misc/genrings runner uses two cylinder stages, one to two and two rings with 500 and 1800 cull distances and 250 ms lives. Keep start radii for unflagged endpoints. Native conversion shares a scrolling ring mesh. BSE samples linear alpha endpoints once per particle. Check env/vbolt, rockettrooper/light_cone and LOD separately.

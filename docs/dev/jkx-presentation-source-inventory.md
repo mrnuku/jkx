@@ -9252,3 +9252,15 @@ Both arena titles replay the two missing extent bits and ShieldPain state on cre
 JKX bolt effects wait one millisecond before validating the joint. Queue zero-delay portal and bolt particles before sampling, resolve delayed emitter position and use the current bolt at birth for marked templates. Check live portal order, post-start removal and remaining graphs.
 
 Academy SP reads misc/breath and waterbreath from Raven effects. Preserve eight staggered puffs, independent bubbles and absolute axes. Verify a fresh export on land and underwater.
+
+### XL401 Arena settings and scripted props
+
+The original JO createserver.menu places private duel on game indices 0/1, Force teams on 4/5/6 and unlimited or 1 to 5 Holocrons on 1. JA advancedcreateserver.menu uses 0/3 and 3/5. Classic RmlUi publishes the matching switches, hints and wrapped carry values. The session checks title and mode again on action. Neither retail MP menu set uses UI_TIER or UI_HANDICAP. Team challenge enforcement remains with Cmd_EngageDuel_f. Check the wider host script and layout independently.
+
+The t1_rail and taspir2 misc/genrings runner uses two cylinder stages, one to two and two rings with 500 and 1800 cull distances and 250 ms lives. Keep start radii for unflagged endpoints. Native conversion shares a scrolling ring mesh. BSE samples linear alpha endpoints once per particle. Check env/vbolt, rockettrooper/light_cone and LOD separately.
+
+Raven FX_AddLight and OpenJK do not scale light color by particle alpha. VehicleFireFlash and VehicleFlash keep authored tints and light timing on mounted flashes and hull bursts. Check relative muzzle tracking against CLight::Update, including the 300 to 350 side muzzle and four white impacts. Four unavailable EFX and client autoLOD remain open.
+
+JO compiles UI_BuildPlayerModel_List but supplies neither PlayerChoice.txt, character.menu nor the updatecharcvars caller. Keep the optional adapter separate from the six Academy choices.
+
+Raven SET_STARTFRAME and SET_ENDFRAME can address a prop without a use callback. ScriptedBreakableFrames keeps the declared MD3 samples for external targets. Check artus_mine/drill frames 0 to 8 and vjun2/reflector1 frames 0 to 6 on all four script_targetname props. Separate gap in ExportMoverModels and MoverModelAttachment for six JO func_train ore_cart.glm attachments. Bind the 22-frame GLA before checking cart_dump2 and G_Animate sample advancement. The yavin_swamp flag 32 train bypasses that path.

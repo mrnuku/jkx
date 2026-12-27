@@ -5930,6 +5930,10 @@ static void TestStaticMd3( ) {
 	PutInt( animated.Ptr( ) + 220 + 104, 260 );
 	animated[ 456 ] = 42;
 	int frames		= 0;
+	Check( Md3DeclaredFrames( bytes, sizeof( bytes ) ) == 1 &&
+			   Md3DeclaredFrames( animated.Ptr( ), animated.Num( ) ) == 2 &&
+			   Md3DeclaredFrames( animated.Ptr( ), 79 ) == 0,
+		   "scripted prop frame classification" );
 	Check( !ReadStaticMd3( animated.Ptr( ), animated.Num( ), limits, meshes ) &&
 			   ReadStaticMd3( animated.Ptr( ), animated.Num( ), limits, meshes, &frames ) && frames == 2,
 		   "MD3 animation must require explicit frame retention" );

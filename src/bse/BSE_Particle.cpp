@@ -1094,6 +1094,9 @@ void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birt
 		SetModel( pt->mAlternateModels[ MaterialIndex( ) - 1 ] );
 	}
 	modelStamp = -1;
+	if ( pt->mRavenCylinder.x && pt->mAlphaCurve.Randomized( ) ) {
+		mCurveSeed = rvRandom::GetSeed( );
+	}
 	nearScale  = 1.0f;
 	tracedLength = -1.0f;
 	if ( pt->IsRavenEmitter( ) ) {
@@ -1900,6 +1903,13 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 													nearScale, []( float a, float b ) {
 														return rvRandom::flrand( a, b );
 													} );
+		if ( pt->mAlphaCurve.Randomized( ) ) {
+			// CParticle::UpdateAlpha modulates the interpolated result, not
+			// the linear weight. Reuse the same draw across render views.
+			idRandom2 random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
+			color[ 3 ] = openq4::bse::SpriteAlpha( *mFadeEnv.GetStart( ), *mFadeEnv.GetEnd( ),
+												   1.0f - evalTime * mOneOverDuration, random.RandomFloat( ) );
+		}
 	}
 
 	float size[3] = { 1.0f, 1.0f, 1.0f };

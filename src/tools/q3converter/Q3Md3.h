@@ -6,6 +6,10 @@
 
 namespace q3converter {
 
+// Choose the static or animated export path before validating all surfaces.
+// Zero denotes an invalid MD3 header.
+int Md3DeclaredFrames( const unsigned char *bytes, int length );
+
 // Import a one-frame model with one material per surface. Tags are validated
 // for bounds and deliberately excluded from the native static geometry.
 bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t &limits, idList<surfaceMesh_t> &meshes,

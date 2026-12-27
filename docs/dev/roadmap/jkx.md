@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL401.** [Arena settings and scripted props](../jkx-presentation-source-inventory.md#xl401-arena-settings-and-scripted-props) covers Classic host options, externally animated breakables, ignition, generator rings and vehicle lights. Release, retained UI, BSE, combat and native converter checks passed. Verify refreshed media, session settings and prop playback in grouped play.
+
 **XL400.** [Campaign setup and shields](../jkx-presentation-source-inventory.md#xl400-campaign-setup-and-shields) restores the two campaign Setup pages, Academy student combat profiles and breath, arena shield replay and delayed joint effects. Release and focused UI, combat, BSE and BSP checks passed. Verify the retained frames, fresh cast and breath media, remote field corrections and portal timing in grouped play.
 
 **XL390.** [Video warning and flight replay](../jkx-presentation-source-inventory.md#xl390-video-warning-and-flight-replay) restores the campaign warning panels, Academy Seeker profile and attack cues, both arena shrapnel paths and ship debris. Release, retained UI, BSE, projectile and converter fixtures passed. Check the warning, newly converted assets and first remote bounce in grouped play.
@@ -2598,9 +2600,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 349dafd447643748304e77964c8d31cf57a0cfbf6c564d86eed65fc3f3d70c2e -->
+<!-- XL schedule 6a5820e88fffcbf61920f587a12faac4db99f24f19bd494b1e1f15eb8d8ba935 -->
 
-XL0 found 158 actionable outcomes in 20 batches, 51 blocked and 117 inactive. The placement review covers 9,839 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
+XL0 found 158 actionable outcomes in 20 batches, 51 blocked and 117 inactive. The placement review covers 9,844 active JKX targets, including 490 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2616,7 +2618,7 @@ XL0 found 158 actionable outcomes in 20 batches, 51 blocked and 117 inactive. Th
 | XL10 | join | Server discovery and match setup | config | 0 | 1 | 0 | 1 | 1 | 3 | 0 |
 | XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL12 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 9 | 0 |
-| XL13 | death | Damage feedback and corpse poses | pose | 1 | 1 | 2 | 2 | 0 | 13 | 22 |
+| XL13 | death | Damage feedback and corpse poses | pose | 1 | 1 | 2 | 2 | 0 | 13 | 27 |
 | XL14 | scene | Script waits, skipping and pose restoration | pose, script | 1 | 0 | 2 | 4 | 0 | 1 | 0 |
 | XL15 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |
 | XL16 | preview | Character choice, model list and preview | config, pose | 1 | 0 | 0 | 0 | 0 | 3 | 6 |

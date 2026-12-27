@@ -348,6 +348,9 @@ struct LanguageDict {
         if (!std::strcmp(key, "#str_91210910")) return "Select Bots";
         if (!std::strcmp(key, "#str_91210915")) return "Team Switching";
         if (!std::strcmp(key, "#str_91210916")) return "Switch after the first round";
+        if (!std::strcmp(key, "#str_90070914")) return "Unlimited";
+        if (!std::strncmp(key, "#str_900709", 11)) return "Outcast option";
+        if (!std::strncmp(key, "#str_912109", 11)) return "Academy option";
         if (!std::strcmp(key, "#str_91209606")) return "Duel";
         if (!std::strcmp(key, "#str_91209607")) return "Power Duel";
         if (!std::strcmp(key, "#str_91209617")) return "Academy Duel Limit";
@@ -2195,6 +2198,28 @@ int main() {
             CHECK(vars["ui_blueteam1"] == "2" && create->state["create.draft1"] == "Jan" && create->state["create.draft1.number"] == "1.");
             CHECK(create->state["create.draft.quick"] == "0");
             CHECK(!vars.count("g_spSkill") && create->state["create.draft.level"] == "#str_981212  #str_90000566");
+            {
+                const CVarSystem beforeRules = cvarSystemObject;
+                vars["cg_hudStyle"] = "classic"; vars["si_gameType"] = "DM"; vars["g_matchProfile"] = "casual";
+                vars["si_jkRules"] = "1"; vars["g_maxHolocronCarry"] = "5";
+                fileSystemObject.maps.back().Set("DM", "1");
+                create->state["create.slot"] = "23"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_maxHolocronCarry"] == "0" && create->state["create.draft.holocronsValue"] == "Unlimited");
+                CHECK(create->state["create.draft.challengeAvailable"] == "1");
+                create->state["create.slot"] = "-23"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_maxHolocronCarry"] == "5");
+                vars["si_gameType"] = "Team DM"; vars["g_forceBasedTeams"] = "0";
+                create->state["create.slot"] = "22"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_forceBasedTeams"] == "1" && create->state["create.draft.challengeAvailable"] == "0");
+                fileSystemObject.maps.back().Set("title", "jk3");
+                vars["g_privateDuel"] = "1";
+                create->state["create.slot"] = "21"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_privateDuel"] == "0" && create->state["create.draft.alignmentAvailable"] == "1");
+                create->state["create.slot"] = "23"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_maxHolocronCarry"] == "5" && create->state["create.draft.holocronsAvailable"] == "0");
+                fileSystemObject.maps.back() = arena;
+                cvarSystemObject = beforeRules;
+            }
             vars["bot_skill"] = "4";
             vars["g_spSkill"] = "6";
             create->state["create.slot"] = "-1"; s.HandleRetainedSessionRequest(create, "createDraft");

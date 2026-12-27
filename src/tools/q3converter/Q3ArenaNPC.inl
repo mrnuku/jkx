@@ -707,6 +707,20 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		media = &local;
 	}
 	idStr fields = media->fields;
+	if ( !campaign && boba ) {
+		// Academy requests this Outcast sample but omits it from the shipped
+		// archives. Resolve it only from the active Academy search path.
+		const char		*source = "sound/effects/combustfire.mp3";
+		assetReference_t sample;
+		if ( assets.Find( source, sample ) ) {
+			if ( !ArenaJediSound( assets, idStr( scene ) + "_npc_" + role, "combustfire", source, false, fields, work,
+								  output, owned ) ) {
+				return false;
+			}
+		} else {
+			common->Warning( "jkxQ3Convert: %s has no Academy ignition sample %s", role, source );
+		}
+	}
 	// The destroyer can share the drain cultist's mesh. Keep its terminal
 	// attack and looping sound on the profile, outside the media cache.
 	if ( !campaign && !idStr::Icmp( role, "cultist_destroyer" ) ) {

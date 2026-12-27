@@ -1,5 +1,48 @@
 #include "Q3RunnerDeath.inl"
 
+static bool ExportGeneratorRings( assetSet_t &assets, const idStr &root, uint64_t &work, uint64_t &output,
+								  idList<idStr> &owned ) {
+	runnerStage_t stages[ 2 ];
+	int			  count;
+	idStr		  materials;
+	if ( !ReadRunnerGraph( assets, "effects/misc/genrings.efx", stages, count, work, false, false, false, true ) ||
+		 count != 2 || !RunnerScroll( assets, root, false, materials, work, output, owned ) ) {
+		return false;
+	}
+	const idStr material = root + "_forward";
+	const idStr model	 = "models/" + root + ".lwo";
+	idStr		fx		 = "effect effects/" + root + "\n{\nsize 256\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		// UpdateSize/UpdateSize2 retain the start radii with no flags,
+		// even though both endpoints and a parameter are present.
+		if ( !stage.ring || stage.refCount != 1 || stage.refs[ 0 ].Icmp( "gfx/misc/ftailside_c" ) ||
+			 stage.sizeCurve.flags || stage.nearCurve.flags || stage.lengthCurve.flags ||
+			 stage.rgbCurve.flags != runnerCurve_t::LINEAR ||
+			 stage.alphaCurve.flags != ( runnerCurve_t::LINEAR | runnerCurve_t::RANDOMIZE ) ||
+			 stage.size[ 0 ] != stage.size[ 1 ] || stage.nearRadius[ 0 ] != stage.nearRadius[ 1 ] ||
+			 stage.size[ 0 ] != stages[ 0 ].size[ 0 ] || stage.nearRadius[ 0 ] != stages[ 0 ].nearRadius[ 0 ] ||
+			 stage.length[ 0 ] != stage.length[ 1 ] ) {
+			return false;
+		}
+		RunnerBurst( fx, stage, "generator", i );
+		fx += va( "\nmodel { duration %g,%g blend add ravenCylinder ( 1 1 16 ) ravenAlphaCurve 17 0 0 "
+				  "material \"%s\" model \"%s\"\nstart { size { point %g,1,1 } ",
+				  stage.life[ 0 ] * .001f, stage.life[ 1 ] * .001f, material.c_str( ), model.c_str( ),
+				  stage.length[ 0 ] );
+		RunnerVector( fx, "position", stage.origin );
+		RunnerVector( fx, "tint", stage.tint );
+		fx += va( "fade { box %g,%g } }\nmotion { tint { envelope linear } fade { envelope linear } }\nend { ",
+				  stage.fade[ 0 ], stage.fade[ 1 ] );
+		RunnerVector( fx, "tint", stage.tintEnd );
+		fx += va( "fade { box %g,%g } } } }\n", stage.fadeEnd[ 0 ], stage.fadeEnd[ 1 ] );
+	}
+	fx += "}\n";
+	return RunnerRing( model, material, stages[ 0 ].nearRadius[ 0 ], stages[ 0 ].size[ 0 ], work, output, owned ) &&
+		   PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
+		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+}
+
 // Catalog only the graphs referenced by fx_runner entities. An
 // unsupported declaration can still own targets or deal radius damage.
 static bool ExportRunnerMedia( const char *base, const entityView_t &entities, assetSet_t &assets, const char *stem,
@@ -21,6 +64,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		CAMPAIGN_EFFECT,
 		PROBE_HEAD,
 		PROBE_EXPLOSION,
+		GENERATOR_RINGS,
 		DROID_EXPLOSION
 	};
 
@@ -83,7 +127,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "volumetric/byss_air", PARTICLES, false, true },
 												{ "droidexplosion1", DROID_EXPLOSION, true, false },
 												{ "explosions/probeexplosion1", PROBE_EXPLOSION, false, true },
-												{ "explosions/droidexplosion1", DROID_EXPLOSION, false, true } };
+												{ "explosions/droidexplosion1", DROID_EXPLOSION, false, true },
+												{ "misc/genrings", GENERATOR_RINGS, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -126,6 +171,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case GENERATOR_RINGS:
+					ok = ExportGeneratorRings( assets, root, work, output, owned );
+					break;
 				case PROBE_HEAD:
 					ok = ExportRunnerHead( base, assets, root, entry.path, multiplayer, work, output, owned );
 					break;

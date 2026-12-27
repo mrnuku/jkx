@@ -178,6 +178,11 @@ void jkxNPC::BobaFlameJK3MP( ) {
 		spawnArgs.SetInt( "nextAttackDelay", now + 4000 );
 		spawnArgs.SetInt( "flameTime", now + 4000 );
 		spawnArgs.SetInt( "walking", now );
+		// Boba_StartFlameThrower plays from the actor before resolving the
+		// right hand. A missing attachment must not suppress the weapon cue.
+		if ( *spawnArgs.GetString( "snd_combustfire" ) ) {
+			StartSound( "snd_combustfire", SND_CHANNEL_WEAPON, 0, true, NULL );
+		}
 		idVec3 point;
 		idMat3 right;
 		if ( jkx::MonsterJointJK3( *this, "*r_hand", point, right ) ) {

@@ -99,15 +99,20 @@ static bool Md3ReadMesh( const unsigned char *surface, const md3Span_t spans[ 4 
 	return true;
 }
 
+int Md3DeclaredFrames( const unsigned char *bytes, int length ) {
+	if ( bytes == NULL || length < int( MD3_HEADER_BYTES ) || length > 64 * 1024 * 1024 ||
+		 Md3Unsigned( bytes ) != MD3_MAGIC || Md3Unsigned( bytes + 4 ) != 15 ) {
+		return 0;
+	}
+	const uint32_t frames = Md3Unsigned( bytes + 76 );
+	return frames <= 1024 ? int( frames ) : 0;
+}
+
 bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t &limits, idList<surfaceMesh_t> &meshes,
 					int *frameCount ) {
 	meshes.Clear( );
-	if ( bytes == NULL || length < int( MD3_HEADER_BYTES ) || length > 64 * 1024 * 1024 ||
-		 Md3Unsigned( bytes ) != MD3_MAGIC || Md3Unsigned( bytes + 4 ) != 15 || Md3Cancelled( limits ) ) {
-		return false;
-	}
-	const uint32_t frames = Md3Unsigned( bytes + 76 );
-	if ( frames == 0 || frames > 1024 || ( !frameCount && frames != 1 ) ) {
+	const uint32_t frames = Md3DeclaredFrames( bytes, length );
+	if ( frames == 0 || ( !frameCount && frames != 1 ) || Md3Cancelled( limits ) ) {
 		return false;
 	}
 	const uint32_t	tags	   = Md3Unsigned( bytes + 80 );

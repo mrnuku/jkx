@@ -1443,3 +1443,7 @@ Academy MP PM_VehicleImpact uses the velocity entering the slide. MoveSpeeder ca
 ### XL380 Host controls and body queue
 
 VehicleActor emits a dedicated hull death effect through the existing vehicle contact consumer. OpenJK corrects the zero SP direction in Raven DeathUpdate to negative Y. Arena pitch minus ninety points up. Preserve destruction sound and once-only ownership. Refresh vehicle actors and check the single 700 ms swoop ring and paired 1500/2000 ms ship rings in both variants. Other aircraft graphs remain open.
+
+### XL401 Arena settings and scripted props
+
+Raven FX_AddLight and OpenJK do not scale light color by particle alpha. VehicleFireFlash and VehicleFlash keep authored tints and light timing on mounted flashes and hull bursts. Check relative muzzle tracking against CLight::Update, including the 300 to 350 side muzzle and four white impacts. Four unavailable EFX and client autoLOD remain open. PM_VehicleWeaponAnimate skips passengers, walkers and fighters. FighterNPC AnimateRiders is empty. The neutral saber PM_irand_timesync draw truncates to the right as in RiderSeatJK3MP and RiderAttack. Verify passenger station ownership separately.

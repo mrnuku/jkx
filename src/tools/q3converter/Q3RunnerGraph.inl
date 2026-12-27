@@ -64,6 +64,10 @@ struct runnerStage_t {
 	float radius[ 2 ]	  = { };
 	float length[ 2 ]	  = { };
 	float lengthEnd[ 2 ]  = { };
+	float		  nearRadius[ 2 ] = { };
+	float		  nearEnd[ 2 ]	  = { };
+	runnerCurve_t nearCurve;
+	bool		  ring			  = false;
 	float angles[ 6 ]	  = { };
 	float angleDelta[ 6 ] = { };
 	idStr		  refs[ 6 ];
@@ -277,7 +281,11 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			if ( !RunnerRange( lex, stage.radius, 1 ) ) {
 				return false;
 			}
-		} else if ( stage.tail && !key.Icmp( "length" ) ) {
+		} else if ( stage.ring && !key.Icmp( "size2" ) ) {
+			if ( !RunnerEnvelope( lex, stage.nearRadius, stage.nearEnd, 1, &stage.nearCurve ) ) {
+				return false;
+			}
+		} else if ( ( stage.tail || stage.ring ) && !key.Icmp( "length" ) ) {
 			if ( !RunnerEnvelope( lex, stage.length, stage.lengthEnd, 1, &stage.lengthCurve ) ) {
 				return false;
 			}
@@ -364,7 +372,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 
 template<int capacity>
 static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
-							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false ) {
+							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false,
+							 bool rings = false ) {
 	num = 0;
 	assetReference_t source;
 	idList<byte>	 bytes;
@@ -409,7 +418,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.shake = debris && !type.Icmp( "cameraShake" );
 		stage.line	= directed && !type.Icmp( "line" );
 		bossShape_t shape;
-		const bool	sprite = stage.line || !type.Icmp( "particle" );
+		stage.ring		  = rings && !type.Icmp( "cylinder" );
+		const bool sprite = stage.line || stage.ring || !type.Icmp( "particle" );
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail && !stage.electricity &&
 			   !sprite ) ||
 			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL ) ) {

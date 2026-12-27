@@ -104,7 +104,7 @@ static bool VehicleStageFields( idLexer &lex, idDict &fields ) {
 	return token == "}" && prefix.IsEmpty( ) && !lex.HadError( );
 }
 
-static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output ) {
+static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output, bool muzzle = false ) {
 	idDict fields;
 	if ( !VehicleStageFields( lex, fields ) ) {
 		return false;
@@ -126,20 +126,35 @@ static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output ) {
 			va( "\nravenShake ( %g %g %g %g )\n}\n", intensity.v[ 0 ], intensity.v[ 1 ], radius.v[ 0 ], radius.v[ 1 ] );
 		return true;
 	}
-	range_t size;
-	range_t rgb;
-	if ( !size.Read( fields, "size.start" ) || !rgb.Read( fields, "rgb.start", 6, 1 ) ) {
+	// Both Academy schedulers pass only size and RGB to FX_AddLight.
+	// Impact stages animate the radius but their particle alpha never dims
+	// the light. The AT-ST side muzzle samples one radius for all axes.
+	range_t size[ 2 ];
+	range_t rgb[ 2 ];
+	idStr	motion;
+	if ( !size[ 0 ].Read( fields, "size.start", 2, 1 ) || !size[ 1 ].Read( fields, "size.end", 2, 1 ) ||
+		 !rgb[ 0 ].Read( fields, "rgb.start", 6, 1 ) || !rgb[ 1 ].Read( fields, "rgb.end", 6, 1 ) ||
+		 !SpriteMotion( fields, "size", "ravenSizeCurve", size[ 0 ], size[ 1 ], motion ) ||
+		 !SpriteMotion( fields, "rgb", "ravenRGBCurve", rgb[ 0 ], rgb[ 1 ], motion ) ) {
 		return false;
 	}
-	const double start = ( size.v[ 0 ] + size.v[ 1 ] ) * 0.5;
-	const double end   = fields.FindKey( "size.end" ) ? fields.GetFloat( "size.end" ) : start;
-	const double fade  = fields.GetFloat( "alpha.end", "1" );
-	output += "light \"flash\" {\nlight {\nduration " + life.Format( 1000 ) +
-			  va( "\nmaterial \"lights/defaultPointLight\"\nstart { size { point %g,%g,%g } tint { box %s } }\n"
-				  "motion { size { envelope linear } tint { envelope linear } }\n"
-				  "end { size { point %g,%g,%g } tint { point %g,%g,%g } }\n}\n}\n",
-				  start, start, start, rgb.Format( ).c_str( ), end, end, end, rgb.v[ 0 ] * fade, rgb.v[ 1 ] * fade,
-				  rgb.v[ 2 ] * fade );
+	// The arena muzzle rides the vehicle. SP dispatches the same template
+	// at a detached world transform, so its frame stays fixed.
+	output += muzzle ? "light \"flash\" { locked\n" : "light \"flash\" {\n";
+	output +=
+		"light { ravenClock\nduration " + life.Format( 1000 ) + "\nmaterial \"lights/defaultPointLight\"\n" + motion;
+	for ( int i = 0; i < 2; ++i ) {
+		float tint[ 6 ];
+		for ( int j = 0; j < 6; ++j ) {
+			tint[ j ] = float( rgb[ i ].v[ j ] );
+		}
+		char endpoint[ 384 ];
+		WriteLightEndpoint( endpoint, float( size[ i ].v[ 0 ] ), float( size[ i ].v[ 1 ] ), tint );
+		output += i ? "motion { size { envelope linear } tint { envelope linear } }\nend { " : "start { ";
+		output += endpoint;
+		output += "}\n";
+	}
+	output += "}\n}\n";
 	return true;
 }
 
@@ -224,7 +239,7 @@ static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &s
 				return false;
 			}
 		} else if ( !token.Icmp( "Light" ) || !token.Icmp( "CameraShake" ) ) {
-			if ( !VehicleFireFlash( lex, !token.Icmp( "CameraShake" ), output ) ) {
+			if ( !VehicleFireFlash( lex, !token.Icmp( "CameraShake" ), output, muzzle ) ) {
 				common->Warning( "jkxQ3Convert: invalid %s in %s:%d", token.c_str( ), path.c_str( ),
 								 lex.GetLineNum( ) );
 				return false;

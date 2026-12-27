@@ -165,7 +165,8 @@ def reviewed_anchors(sm, header, index, changes):
             ["git", "log", "-1", "--format=%H", "-L", f"{line},{end}:{path}"], text=True).splitlines()[0]
         sm.require(revision == change["commit"], f"Wrong source revision {target}")
         queries.append(dict(operation="block-list", file=path, line=line, endLine=end,
-                            anchors=[dict(kind=k, line=line) for k in ("Function", "CXXMethod", "FunctionTemplate")]))
+                            anchors=[dict(kind=k, line=line) for k in ("Function", "CXXMethod", "CXXConstructor",
+                                                                "CXXDestructor", "FunctionTemplate")]))
         for item in anchors[target]:
             item.update(commit=revision, digest=current)
     for target, query, result in zip(changes, queries, sm.blocks.query(queries), strict=True):

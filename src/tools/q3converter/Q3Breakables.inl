@@ -66,6 +66,30 @@ static bool LinkBreakableCallbacks( const entityView_t &entities, campaignRunCon
 	return true;
 }
 
+// AFFECT can animate a named prop from another entity's script. Inspect
+// the winning member once per model, including on loose map conversions.
+static bool ScriptedBreakableFrames( assetSet_t &assets, mapScriptRunner_t &runner, idDict &cache, uint64_t &work ) {
+	const char *source = runner.placedSource;
+	if ( !cache.FindKey( source ) ) {
+		assetReference_t ref;
+		idList<byte>	 bytes;
+		if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes ) || assets.Diagnostic( ).references > work ) {
+			return false;
+		}
+		work -= assets.Diagnostic( ).references;
+		const int frames = Md3DeclaredFrames( bytes.Ptr( ), bytes.Num( ) );
+		if ( !frames ) {
+			common->Warning( "jkxQ3Convert: invalid scripted breakable MD3 %s", source );
+			return false;
+		}
+		cache.SetInt( source, frames );
+	}
+	if ( cache.GetInt( source ) > 1 ) {
+		runner.modelFrames = -1;
+	}
+	return true;
+}
+
 static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
 								 campaignRunners_t &campaign, uint64_t &work ) {
 	if ( multiplayer && !outputNamespace.academy ) {
@@ -90,6 +114,7 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 		}
 	}
 	campaignSoundContext_t sounds = { assets, scene, campaign.sounds };
+	idDict				   scriptedFrames;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type ) {
@@ -234,10 +259,16 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 			// LWO path discards the frames selected by SET_STARTFRAME/ENDFRAME.
 			// AUTOANIMATE is independent of use scripts. CG_General uses the
 			// global 10 Hz frame even for models that start hidden.
-			if ( !brush && ( ( flags & 2 ) || ( outputNamespace.academy && entities.Find( i, "usescript" ) ) ) &&
-				 runner.placedScale[ 0 ] == runner.placedScale[ 1 ] &&
+			if ( !brush && runner.placedScale[ 0 ] == runner.placedScale[ 1 ] &&
 				 runner.placedScale[ 0 ] == runner.placedScale[ 2 ] ) {
-				runner.modelFrames = -1;
+				const bool use = entities.Find( i, "usescript" ) != NULL;
+				if ( ( flags & 2 ) || ( outputNamespace.academy && use ) ) {
+					runner.modelFrames = -1;
+				} else if ( ( use || entities.Find( i, "script_targetname" ) || entities.Find( i, "targetname" ) ||
+							  entities.Find( i, "painscript" ) || entities.Find( i, "deathscript" ) ) &&
+							!ScriptedBreakableFrames( assets, runner, scriptedFrames, work ) ) {
+					return false;
+				}
 			}
 		} else if ( entities.Find( i, "painscript" ) || entities.Find( i, "deathscript" ) ||
 			 ( entities.Find( i, "usescript" ) && !runner.usableCallback ) ) {

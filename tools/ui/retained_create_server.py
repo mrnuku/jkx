@@ -1193,32 +1193,58 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
     doc.events["onRightClick::arena-duel"] = [{"op": "call", "event": "arenaDuelMode"}]
     show_when(doc, choice, {"op": "&&", "args": [match, mode]})
     rows.insert(rows.index(wins), choice)
-    unit = width / 180
-    glow = picture("arena-switch-glow", "", {**absolute(0, 0, width, row_h), "opacity": number(0),
+    # Outcast puts each choice on its General Rules page. Academy moves
+    # challenge and team alignment to Advanced, using a wider value field.
+    for index, name in enumerate(("switch", "challenge", "alignment", "holocrons")):
+        ident = "arena-" + name
+        prefix = "create.draft." + name
+        event = "arena" + name.capitalize()
+        detail = 4 + index
+        if index:
+            doc.state[prefix + "Available"] = {"type": "boolean", "initial": False}
+            for part in ("Label", "Value", "Hint"):
+                doc.state[prefix + part] = {"type": "string", "initial": ""}
+            doc.events[event] = [{"op": "setState", "values": {"create.slot": 20 + index}},
+                                 {"op": "action", "action": "createDraft"}]
+        active = {"state": prefix + "Available"}
+        glow = picture(ident + "-glow", "", {**absolute(0, 0, width, row_h), "opacity": number(0),
                                              "pointer-events": keyword("none")}, fit="fill")
-    doc.bind("arena-switch.art", glow["id"], "image", {"op": "select", "args": [
-        siege, {"state": "create.draft.art"}, ""]})
-    children = [glow]
-    for part, x, span, align in (("Label", 0, 145, "right"), ("Value", 149, 31, "left")):
-        ident = "arena-switch-" + part.lower()
-        children.append(label(ident, PLACEHOLDER, {**absolute(x*unit, 0, span*unit, row_h),
-                              **typeface("profont", 15, row_h, [.615, .615, .956, 1]), "text-align": keyword(align),
-                              "white-space": keyword("nowrap"), "pointer-events": keyword("none"), "overflow": keyword("hidden")}))
-        doc.bind(ident + ".text", ident, "text", {"state": "create.draft.switch" + part})
-    states = doc.states("arena-switch", {kind: [(glow["id"], "opacity", number(opacity))] for kind, opacity in
-                         (("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1))})
-    button = group("arena-switch", absolute(0, 0, width, row_h), children,
-                   control={"role": "button", "event": "arenaSwitch", "detail": 4, "label": "#str_42501", "states": states})
-    doc.events["onRightClick::arena-switch"] = [{"op": "call", "event": "arenaSwitch"}]
-    hint = label("arena-switch-hint", PLACEHOLDER, {**absolute(0, row_h, width, row_h*2),
-                 **typeface("profont", 14, 16, [1, .682, 0, 1]), "text-align": keyword("center"),
-                 "white-space": keyword("normal"), "pointer-events": keyword("none"), "overflow": keyword("hidden")})
-    doc.bind("arena-switch.description", hint["id"], "text", {"state": "create.draft.switchHint"})
-    show_when(doc, hint, {"op": "==", "args": [{"state": "quickBots.detail"}, 4]})
-    switch = group("arena-switch-row", {"position": keyword("relative"), "width": length(width),
-                   "height": length(row_h*3), "flex-shrink": number(0)}, [button, hint])
-    show_when(doc, switch, {"op": "&&", "args": [match, {"state": "create.draft.switchAvailable"}]})
-    rows.insert(rows.index(by_state["bots"]) + 1, switch)
+        doc.bind(ident + ".art", glow["id"], "image", {"op": "select", "args": [
+            active, {"state": "create.draft.art"}, ""]})
+        children = [glow]
+        for part, align in (("Label", "right"), ("Value", "left")):
+            key = ident + "-" + part.lower()
+            left = part == "Label"
+            # Right alignment ends at textalignx in each authored row.
+            def geometry(prompt, total):
+                return (0, width * prompt / total) if left else (width * (prompt+4) / total, width * (total-prompt-4) / total)
+            x, span = geometry(150, 221) if index else geometry(145, 180)
+            children.append(label(key, PLACEHOLDER, {**absolute(x, 0, span, row_h),
+                                  **typeface("profont", 15, row_h, [.615, .615, .956, 1]), "text-align": keyword(align),
+                                  "white-space": keyword("nowrap"), "pointer-events": keyword("none"), "overflow": keyword("hidden")}))
+            if index:
+                ax, aw = geometry(165, 280)
+                for prop, jo, ja in (("left", x, ax), ("width", span, aw)):
+                    if jo != ja:
+                        doc.bind(key + "." + prop, key, prop, {"op": "select", "args": [
+                            {"state": "create.draft.academy"}, ja, jo]})
+            doc.bind(key + ".text", key, "text", {"state": prefix + part})
+        states = doc.states(ident, {kind: [(glow["id"], "opacity", number(opacity))] for kind, opacity in
+                             (("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1))})
+        button = group(ident, absolute(0, 0, width, row_h), children,
+                       control={"role": "button", "event": event, "detail": detail, "label": "#str_42501", "states": states})
+        doc.events["onRightClick::" + ident] = ([
+            {"op": "setState", "values": {"create.slot": -23}}, {"op": "action", "action": "createDraft"}
+        ] if name == "holocrons" else [{"op": "call", "event": event}])
+        hint = label(ident + "-hint", PLACEHOLDER, {**absolute(0, row_h, width, row_h*2),
+                     **typeface("profont", 14, 16, [1, .682, 0, 1]), "text-align": keyword("center"),
+                     "white-space": keyword("normal"), "pointer-events": keyword("none"), "overflow": keyword("hidden")})
+        doc.bind(ident + ".description", hint["id"], "text", {"state": prefix + "Hint"})
+        show_when(doc, hint, {"op": "==", "args": [{"state": "quickBots.detail"}, detail]})
+        row = group(ident + "-row", {"position": keyword("relative"), "width": length(width),
+                    "height": length(row_h*3), "flex-shrink": number(0)}, [button, hint])
+        show_when(doc, row, {"op": "&&", "args": [match, active]})
+        rows.insert(rows.index(by_state["bots"]) + 1, row)
     arena_number_fields(doc, width, row_h, rows, by_state, wins)
 
 

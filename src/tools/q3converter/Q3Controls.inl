@@ -1192,6 +1192,17 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		labels[ CONTROL_FRONT ].Append( "MENUS_TEAM_SWITCHING" );
 		labels[ CONTROL_FRONT ].Append( "MENUS_TEAM_SWITCHING_DESC" );
 	}
+	// Outcast keeps these under Create Server. Academy moves the two
+	// switches to Advanced and has no selectable Holocron limit.
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_ALLOW_SABER_CHALLENGE" : "MENUS2_ALLOW_SABER_CHALLENGE" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_SABER_CHALLENGE_INFO" : "MENUS3_SABER_CHALLENGE_INFO" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_LIGHT_DARK_TEAMS" : "MENUS2_LIGHT_DARK_TEAMS" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_LIGHT_DARK_INFO" : "MENUS3_LIGHT_DARK_INFO" );
+	if ( !academy ) {
+		labels[ CONTROL_FRONT ].Append( "MENUS2_MAXIMUM_HOLOCRONS" );
+		labels[ CONTROL_FRONT ].Append( "MENUS3_MAX_HOLO_INFO" );
+		labels[ CONTROL_FRONT ].Append( "MENUS2_UNLIMITED" );
+	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {
