@@ -24,6 +24,16 @@ def check_controls(game):
             for key in ("yes", "no", "autoswitch0", "autoswitch1", "autoswitch2", "joy", "other"):
                 if not fields[key + "_text"]:
                     raise ValueError(f"Missing {title}{mode} {key} label")
+            if int(fields["setup_count"]) != 34 or "setup30_text2" not in fields:
+                raise ValueError(f"Incomplete {title}{mode} Setup confirmation")
+            for row, command in ((6, "s_volume"), (7, "s_musicvolume"), (19, "ui_r_mode"),
+                                 (23, "ui_r_picmip"), (25, "ui_r_texturemode")):
+                if fields[f"setup{row}_command"].lower() != command.lower():
+                    raise ValueError(f"Incorrect {title}{mode} Setup option {row}")
+            modes = [int(fields[f"setup19_choice{i}_value"]) for i in range(int(fields["setup19_count"]))]
+            expected = [3, 4, 5, 6, 7, 8, 9, 10] if title == "jk2" else [3, 4, 6, 7, 8, 9, 10, 12]
+            if modes != expected or ("setup8_text" in fields) != (title != "jk2" or mode != "mp"):
+                raise ValueError(f"Incorrect {title}{mode} Setup choices")
             count = 6 if mode == "sp" else 9 if title == "jk2" else 12
             if int(fields["pause_count"]) != count:
                 raise ValueError(f"Incomplete {title}{mode} pause menu")

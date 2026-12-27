@@ -214,3 +214,35 @@ static_assert( jkx::StepControl( 9, 1 ) == 0 && jkx::StepControl( 0, -1 ) == 9 &
 static_assert( jkx::ControlInactive( false, true, false ) && !jkx::ControlInactive( true, true, false ) );
 static_assert( !jkx::ControlInactive( false, true, true ) && !jkx::ControlInactive( false, false, false ) );
 } // namespace
+
+#include "../../../src/game/jkx/hud/Setup.h"
+
+static constexpr bool CheckSetupPages( ) {
+	jkx::setupPage_t s = { };
+	s.page			   = 1;
+	if ( s.Visible( 28, true, true ) || s.Visible( 18, true, false ) || s.Visible( 27, false, true ) ) {
+		return false;
+	}
+	s.video.Preset( 0 );
+	if ( !s.Visible( 28, true, true ) || s.video.mode != 4 || s.video.picmip != 0 ) {
+		return false;
+	}
+	s.video.Preset( 3 );
+	s.video.Preset( 4 );
+	if ( s.video.filter != 1 || s.video.mode != 3 || s.video.picmip != 3 ) {
+		return false;
+	}
+	s.page = 3;
+	if ( s.Visible( 8, false, true ) || !s.Visible( 8, false, false ) || !s.Visible( 8, true, true ) ) {
+		return false;
+	}
+	s.page = 5;
+	if ( s.Visible( 13, true, false ) || !s.Visible( 13, true, true ) ) {
+		return false;
+	}
+	s.page = 6;
+	return s.Visible( 33, false, true ) && !s.Visible( 15, false, true ) && jkx::SetupMode( 2400, 600 ) == 12 &&
+		   jkx::SetupMode( 3840, 2160 ) == -1;
+}
+
+static_assert( CheckSetupPages( ) );

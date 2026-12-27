@@ -19,6 +19,9 @@ def controls_document() -> dict:
     storage_confirm = S(doc.boolean("storageConfirm"))
     storage_yes = S(doc.boolean("storageYes"))
     storage_preview = S(doc.boolean("storageHasPreview"))
+    setup = S(doc.number("setup"))
+    setup_eax = S(doc.boolean("setupEax"))
+    setup_focus = S(doc.number("setupFocus", -1))
     about = S(doc.boolean("about"))
     vote = S(doc.boolean("vote"))
     vote_focus = S(doc.number("voteFocus", -1))
@@ -88,27 +91,23 @@ def controls_document() -> dict:
     tabs = (("movement", -1), ("attack", -6), ("weapons", -7), ("force", -8),
             ("force2", -9), ("inventory", -10), ("quick", -11), ("other", -12), ("joy", -13))
 
-    def sliders(name, layers, rows, x, sensitivity_y, threshold_y):
+    def slider(name, layers, state, x, y, active, visible):
         # Item_Slider_Paint uses the label's right edge + 8. The PC campaign
         # thumb is level with the bar, while MP extends it two units each way.
         mp = name.endswith("mp")
         span = 96 if mp else 128
-        visible = op("==", group, 8)
-        for state, y, slot in (("sensitivity", sensitivity_y, 4 if name == "jk3sp" else 3),
-                               ("threshold", threshold_y, 9)):
-            active = op("==", focus, rows.index(slot))
-            for image in ("slider", "sliderthumb"):
-                node = f"{name}-{state}-{image}"
-                thumb = image == "sliderthumb"
-                top = y + (-2 if thumb else 0) if mp else y + 2
-                layers.append(picture(node, image, x - 6 if thumb else x, top, 12 if thumb else span,
-                                      20 if mp and thumb else 16, show=visible))
-                if name.startswith("jk3"):
-                    tint = [sel(active, 1, channel) for channel in (.615, .615, .956)] + [1]
-                    doc.bind(node + ".tint", node, "image-color", tint)
-                if thumb:
-                    left = op("+", x - 6, op("*", S(doc.number(state)), span))
-                    doc.bind(node + ".left", node, "left", op("*", left, 100 / 640))
+        for image in ("slider", "sliderthumb"):
+            node = f"{name}-{state}-{image}"
+            thumb = image == "sliderthumb"
+            top = y + (-2 if thumb else 0) if mp else y + 2
+            layers.append(picture(node, image, x - 6 if thumb else x, top, 12 if thumb else span,
+                                  20 if mp and thumb else 16, show=visible))
+            if name.startswith("jk3"):
+                tint = [sel(active, 1, channel) for channel in (.615, .615, .956)] + [1]
+                doc.bind(node + ".tint", node, "image-color", tint)
+            if thumb:
+                left = op("+", x - 6, op("*", S(doc.number(state)), span))
+                doc.bind(node + ".left", node, "left", op("*", left, 100 / 640))
 
     def section(name, condition, layers):
         doc.show(name, condition)
@@ -140,7 +139,10 @@ def controls_document() -> dict:
                                   show=AND(op("==", group, number), op(">=", focus, 0), op("<", focus, len(rows)))))
             top = op("+", y, op("*", position, height))
             doc.bind(highlight + ".top", highlight, "top", op("*", top, 100 / 480))
-        sliders(name, layers, bindings["joy"][1], *slider_layout)
+        x, sensitivity_y, threshold_y = slider_layout
+        for state, pos, slot in (("sensitivity", sensitivity_y, 4 if name == "jk3sp" else 3),
+                                 ("threshold", threshold_y, 9)):
+            slider(name, layers, state, x, pos, op("==", focus, bindings["joy"][1].index(slot)), op("==", group, 8))
         section(name, AND(condition, NOT(pause)), layers)
 
     # ui/ingame.menu shares the campaign artwork with ingamecontrols.menu.
@@ -293,6 +295,93 @@ def controls_document() -> dict:
                                   width - 4, 30, additive=True,
                                   show=AND(show, op("==", quit_phase, 1)) if row == 0 else show))
         section(name, AND(condition, multiplayer, pause, op(">=", quit_phase, 1)), layers)
+
+    def setup_page(variant, condition, title, tab, row, volume, apply, defaults, restart):
+        # PC ingamesetup.menu and ingame_setup.menu share the row names,
+        # but their mouseEnter scripts select different numbered highlights.
+        ja = variant.startswith("jk3")
+        mp = variant.endswith("mp")
+        name = variant + "-setup"
+        visible = AND(condition, pause, op(">=", setup, 1))
+        layers = []
+        if mp:
+            layers.append(picture(name + "-box", "menu_box_ingame", 46, 36 if ja else 41, 570 if ja else 550, 335))
+        layers.append(picture(name + "-title", "menu_blendbox", *title, additive=True,
+                              tint=(.549, .854, 1, 1) if ja else (1, 1, 1, 1)))
+        left, top, w, h = tab
+        for i in range(5):
+            # The campaign leaves an extra slot before Defaults.
+            slot = i + 1 if i == 4 and not mp else i
+            layers.append(picture(f"{name}-tab-{i}", "menu_buttonback2", left, top + slot * h, w, h,
+                                  additive=True, show=op("==", setup_focus, i)))
+        if ja:
+            rect = (257, 78, 350, 250) if mp else (261, 186, 340, 225)
+            layers.extend(panel(name + "-panel", *rect))
+        else:
+            layers.append(picture(name + "-panel", "menu_box1", 246 if mp else 300, 82 if mp else 171, 300, 250))
+        if variant == "jk3sp":
+            layers.append(picture(name + "-back", "menu_buttonback", 59, 444, 130, 24, additive=True,
+                                  show=op("==", setup_focus, 34)))
+        section(name, visible, layers)
+
+        x, y, width, step = row
+        video = op("==", setup, 1)
+        sound = op("==", setup, 3)
+        ja_sp = variant == "jk3sp"
+        layers = []
+        video_hot = AND(video, op(">=", setup_focus, 17), op("<", setup_focus, 28 if variant == "jk3mp" else 27))
+        if ja:
+            video_hot = AND(video_hot, NOT(op("==", setup_focus, 18)))
+        sound_hot = AND(sound, op(">=", setup_focus, 6), op("<", setup_focus, 11))
+        if variant == "jk2mp":
+            sound_hot = AND(sound_hot, NOT(op("==", setup_focus, 8)))
+        sound_row = op("+", setup_focus, -6)
+        if ja_sp:
+            sound_row = op("*", sound_row, 2)
+        else:
+            sound_row = op("+", sound_row, sel(op("<", setup_focus, 9), 1, op("+", setup_focus, -7)))
+        for mode, hot, index in (("video", video_hot, op("+", setup_focus, -17)), ("sound", sound_hot, sound_row)):
+            # Move one strip per group. Preserve the gaps for hidden rows.
+            highlight = name + "-" + mode + "-highlight"
+            layers.append(picture(highlight, "menu_blendbox", x, y, width, step, additive=True, show=hot))
+            position = op("+", y, op("*", index, step))
+            doc.bind(highlight + ".top", highlight, "top", op("*", position, 100 / 480))
+        if ja_sp:
+            layers.append(picture(name + "-vsync", "menu_buttonback", 260, 328, 340, 20, additive=True,
+                                  show=AND(video, op("==", setup_focus, 27))))
+        layers.append(picture(name + "-apply", "menu_blendbox" if variant == "jk3mp" else "menu_buttonback2",
+                              *apply, additive=True, tint=(1, .5, .5, 1), show=AND(video, op("==", setup_focus, 28))))
+        ex, ey = ((343, 237 if ja else 242) if mp else (366, 316) if ja else (381, 331))
+        layers.append(picture(name + "-eax", "eax", ex, ey, 128, 64, show=AND(sound, setup_eax)))
+        for i, pos in enumerate(volume[1:]):
+            state = ("setupEffects", "setupMusic", "setupVoice")[i]
+            slider(variant, layers, state, volume[0], pos, op("==", setup_focus, 6 + i), sound)
+        section(name + "-settings", visible, layers)
+
+        # Defaults and restart overlay the normal panel. Academy SP uses
+        # another blue bordered fill instead of the red warning artwork.
+        for group_id, key, label, (box, yes, no, y) in ((5, 15, "defaults", defaults), (6, 32, "restart", restart)):
+            node = name + "-" + label
+            layers = panel(node + "-box", *rect) if ja_sp else [
+                picture(node + "-box", "menu_boxred", *box, tint=(1, 1, 1, 1 if ja else .5))
+            ]
+            layers.extend([
+                picture(node + "-yes", "menu_buttonback", yes, y, 120, 32, additive=True, show=op("==", setup_focus, key)),
+                picture(node + "-no", "menu_buttonback", no, y, 120, 32, additive=True, show=op("==", setup_focus, key + 1)),
+            ])
+            section(node, AND(visible, op("==", setup, group_id)), layers)
+
+    jo_warning = ((300, 171, 300, 250), 467, 305, 386)
+    setup_page("jk2sp", outcast_sp, (150, 145, 450, 16), (120, 173, 170, 30), (305, 171, 300, 20),
+               (433, 191, 211, 231), (120, 383, 170, 30), jo_warning, jo_warning)
+    setup_page("jk3sp", academy_sp, (100, 164, 440, 16), (80, 185, 180, 24), (260, 190, 340, 14),
+               (442, 188, 216, 244), (260, 384, 340, 14), (None, 466, 276, 356), (None, 467, 305, 386))
+    setup_page("jk2mp", AND(multiplayer, NOT(academy)), (66, 46, 510, 28), (66, 84, 170, 30), (266, 82, 300, 20),
+               (394, 102, 122), (66, 264, 170, 30), ((246, 82, 300, 250), 393, 266, 282),
+               ((266, 82, 300, 250), 413, 286, 282))
+    setup_page("jk3mp", AND(multiplayer, academy), (66, 41, 510, 28), (66, 79, 185, 30), (266, 79, 300, 20),
+               (394, 97, 117, 137), (306, 301, 200, 18), ((256, 77, 352, 252), 476, 266, 277),
+               ((256, 77, 302, 252), 413, 286, 277))
 
     page("jk2sp", outcast_sp, [
         picture("jk2sp-box", "menu_box1", 300, 171, 300, 250),

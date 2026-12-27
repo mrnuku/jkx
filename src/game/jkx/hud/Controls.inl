@@ -6,6 +6,7 @@ static idCVar	  ui_classicControls( "ui_classicControls", "0", CVAR_GAME | CVAR_
 									  "Classic bindings: 0 closed, -1 browsing, -2 text entry, positive capture slot" );
 static controls_t controls;
 #include "ControlOptions.inl"
+#include "SetupSound.inl"
 
 bool ReadControlOption( const char *command, float &value ) {
 	if ( !ControlOptionAvailable( command ) ) {
@@ -179,6 +180,12 @@ static void ChangeControlOption( bool reverse, bool mouse ) {
 
 void ControlsCommand( const idCmdArgs &args ) {
 	const char *op = args.Argv( 1 );
+	if ( MenuEqual( op, "setup" ) ) {
+		if ( OpenPause( ) ) {
+			OpenSetup( );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 1 || !idStr::Icmp( op, "open" ) ) {
 		OpenControls( );
 		return;

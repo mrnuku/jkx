@@ -1,6 +1,7 @@
 #pragma once
 #include "ControlBinding.h"
 #include "Quit.h"
+#include "Setup.h"
 #include "../sp/hud/Storage.h"
 #include "../mp/hud/About.h"
 #include "../mp/hud/CallVote.h"
@@ -45,6 +46,7 @@ struct storagePage_t {
 };
 
 struct controls_t {
+	setupPage_t	  setup;
 	storagePage_t storage;
 	idList<idStr> proposalMaps;
 	idList<idStr> proposalMapNames;
@@ -120,6 +122,10 @@ struct controls_t {
 bool OpenPause( );
 bool PauseAvailable( int row );
 const controls_t *CurrentControls( );
+int SetupChoice( int row );
+bool SetupEnabled( int row );
+bool ReadSetupSound( int row, float &value );
+bool SetSetupSound( int row, float value );
 bool ReadControlOption( const char *command, float &value );
 void CloseControls( );
 void DrawControls( );

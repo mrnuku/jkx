@@ -96,7 +96,13 @@ bool OpenPause( ) {
 	return true;
 }
 
+#include "Setup.inl"
+
 static void BackControls( ) {
+	if ( controls.setup.page ) {
+		BackSetup( );
+		return;
+	}
 	if ( controls.storage.page ) {
 		if ( controls.storage.confirm ) {
 			controls.storage.confirm = false;
@@ -195,6 +201,9 @@ static bool PausePopupInputMP( const char *op ) {
 }
 
 static void PauseInput( const char *op ) {
+	if ( controls.setup.page && SetupInput( op ) ) {
+		return;
+	}
 	if ( controls.storage.page && StorageInput( op ) ) {
 		return;
 	}
@@ -291,14 +300,13 @@ static void PauseInput( const char *op ) {
 		controls.row   = 0;
 		return;
 	}
+	if ( row == ( arena ? 5 : 3 ) && OpenSetup( ) ) {
+		return;
+	}
 	CloseControls( );
-	if ( arena ) {
-		if ( row == 5 ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicHost" );
-		} else {
-			PauseArenaAction( row );
-		}
-	} else if ( row == 3 ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicHost settings" );
+	if ( row == ( arena ? 5 : 3 ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, arena ? "classicHost" : "classicHost settings" );
+	} else if ( arena ) {
+		PauseArenaAction( row );
 	}
 }
