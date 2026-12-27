@@ -83,6 +83,31 @@ def check_rules(game, layout, title, source):
         raise ValueError("Rules scroll position no longer follows the active description")
 
 
+def check_driver_popup(layout, title, mode, fields):
+    academy = title == "jk3"
+    dialog = next(node for node in layout["root"]["children"] if node["id"] == title + "-driver")
+    for item, name in zip(dialog["children"], ("driver_background", "driver_done_button"), strict=True):
+        props = item["properties"]
+        bounds = [round(props[key]["value"] * scale)
+                  for key, scale in zip(("left", "top", "width", "height"), (6.4, 4.8, 6.4, 4.8))]
+        if bounds != list(map(int, fields[name].split())):
+            raise ValueError(f"{title}{mode} driver panel does not match {name}")
+    if fields["driver_done_button"] != fields["driver_done_rect"] or not fields["driver_done_text"].startswith("#str_"):
+        raise ValueError(f"{title}{mode} driver close target")
+    if fields["driver_info_rect"] != ("110 123 430 280" if academy else "111 124 430 280"):
+        raise ValueError(f"{title}{mode} GLINFO owner draw")
+    if ("setup41_text" in fields) != (mode == "sp") or not fields["driver_open_text"].startswith("#str_"):
+        raise ValueError(f"{title}{mode} misplaced driver launcher")
+    button = f"sound/{title}/interface/button1"
+    academy_sp = academy and mode == "sp"
+    expected = {"driver_open_sound": button, "setup0_sound": "jk3/hud_select" if academy_sp else button,
+                "driver_onesc": "sound/jk3/interface/esc" if academy_sp else button,
+                "driver_onclose": None if academy_sp else button}
+    for key, cue in expected.items():
+        if fields.get(key) != cue:
+            raise ValueError(f"{title}{mode} wrong cue on {key}")
+
+
 def check_controls(game):
     document = "guis/hud/classic_controls.rui"
     with zipfile.ZipFile(game / "jkx.pk4") as package:
@@ -130,6 +155,10 @@ def check_controls(game):
             if (round(props["left"]["value"] * 6.4), round(props["top"]["value"] * 4.8)) != (610, y):
                 raise ValueError("Siege scrollbar no longer fits the JK3 description viewport")
     layout = json.loads((ROOT / "content/jkx" / document).read_text(encoding="utf-8").split("\n", 1)[1])
+    for lang in (ROOT / "content/jkx/strings").glob("*_jkx.lang"):
+        entries = re.findall(r'"#str_989925"\s+"([^"]+)"', lang.read_text(encoding="utf-8"))
+        if len(entries) != 1 or sorted(re.findall(r"\{.\}", entries[0])) != ["{c}", "{d}", "{s}"]:
+            raise ValueError(f"Missing driver pixel format fields in {lang}")
     actions = "forward back left right speed moveleft moveright strafe moveup movedown".split()
     for title in ("jk2", "jk3"):
         source = (game / f"def/{title}/controls.def").read_text(encoding="utf8")
@@ -138,6 +167,7 @@ def check_controls(game):
             body = source.split(f"entityDef {title}/hud/controls_{mode}", 1)[1].split("}", 1)[0]
             fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))
             check_classic_widgets(layout, title, mode, fields)
+            check_driver_popup(layout, title, mode, fields)
             if int(fields["count"]) != len(actions) or not fields["status_text"] or not fields["join_text"]:
                 raise ValueError(f"Incomplete {title}{mode} movement layout")
             for key in ("yes", "no", "autoswitch0", "autoswitch1", "autoswitch2", "joy", "other"):
@@ -343,7 +373,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} controls labels for {language}")
-    print("Verified staged controls document, 33 pause actions, 42 exit rows, 58 arena popup rows, four campaign storage pages, 228 bindings, mouse, joystick, gameplay options and eight language tables")
+    print("Verified staged controls document, Rules readers, four driver dialogs and Setup cues, 33 pause actions, 42 exit rows, 58 arena popup rows, four campaign storage pages, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
 def check_languages(game):

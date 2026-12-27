@@ -546,6 +546,17 @@ def controls_document() -> dict:
                                ("scrollbar_thumb", S(doc.number("ruleThumb")), 16)):
         elements.append(positioned("rules-" + image, image, (right, top, 16, height), op(">", w, 0)))
     section("rules-content", rules, elements)
+    driver = S(doc.boolean("driver"))
+    for title, condition, left, top, done in (
+        ("jk2", NOT(academy), 101, 121, (281, 414, 40, 24)),
+        ("jk3", academy, 100, 120, (250, 413, 140, 24)),
+    ):
+        section(title + "-driver", AND(driver, condition), [
+            picture(title + "-driver-box", "menu_boxred", left, top, 440, 320),
+            picture(title + "-driver-done", "menu_buttonback", *done, additive=True,
+                    show=S(doc.boolean("driverHover"))),
+        ])
+
     doc.on("onInit", *doc.joins)
     return doc.build(ui.group("controls-root", ui.FULL, groups))
 

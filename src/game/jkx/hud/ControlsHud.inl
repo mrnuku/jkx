@@ -91,6 +91,11 @@ void jkx::DrawControls( ) {
 		renderSystem->DrawStretchPic( -225, 15, 600, 600, 0, 0, 1, 1,
 									  declManager->FindMaterial( "jk2/controls/menu2b" ) );
 	}
+	if ( state->setup.driver ) {
+		DrawDriver( *state, menuTime );
+		FinishControls( *state, viewport );
+		return;
+	}
 	const char *desc = "";
 	const int	count = state->pause ? ( state->multiplayer ? 9 : 6 ) : state->Count( );
 	const int	end	  = count + ( state->quit ? page.GetInt( "quit_count" ) : 0 );

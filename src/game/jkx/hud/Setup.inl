@@ -1,5 +1,17 @@
 #include "SetupOptions.inl"
 
+static void SetupCue( const char *key ) {
+	const char			*name  = controls.page->GetString( key );
+	const idSoundShader *sound = *name ? declManager->FindSound( name, false ) : nullptr;
+	if ( sound ) {
+		soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, sound->GetName( ) );
+	}
+}
+
+static void SetupActionCue( int row ) {
+	SetupCue( row == 34 ? "setup_back_sound" : va( "setup%d_sound", row ) );
+}
+
 static void ApplySetupLanguage( ) {
 	setupPage_t &s = controls.setup;
 	if ( s.language == s.originalLanguage ) {
@@ -30,6 +42,8 @@ static bool OpenSetup( ) {
 	controls.row	   = -1;
 	controls.dragging  = false;
 	setupPage_t &s	   = controls.setup;
+	s.driver		   = false;
+	s.driverFocus	   = false;
 	s.page			   = 1;
 	s.censored		   = cvarSystem->GetCVarBool( "ui_iscensored" );
 	s.language		   = 0;
@@ -57,6 +71,47 @@ static bool OpenSetup( ) {
 	return true;
 }
 
+static void OpenDriver( ) {
+	setupPage_t &s = controls.setup;
+	if ( !controls.page->FindKey( "driver_info_rect" ) || !controls.page->FindKey( "driver_done_text" ) ) {
+		return;
+	}
+	controls.dragging = false;
+	s.driver		  = true;
+	s.driverFocus	  = false;
+	s.focus			  = controls.academy ? 1 : -1;
+}
+
+static void CloseDriver( bool escape ) {
+	if ( escape ) {
+		SetupCue( "driver_onesc" );
+	}
+	SetupCue( "driver_onclose" );
+	controls.setup.driver	   = false;
+	controls.setup.driverFocus = false;
+	if ( escape ) {
+		OpenSetup( );
+	}
+}
+
+static void DriverInput( const char *op ) {
+	const bool	 click = MenuEqual( op, "click" ) || MenuEqual( op, "rightclick" );
+	const idVec4 rect  = controls.page->GetVec4( "driver_done_rect" );
+	const bool	 hit   = MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w );
+	setupPage_t &s	   = controls.setup;
+	// WINDOW_POPUP keeps out-of-bounds clicks from reaching Video 2.
+	if ( click || MenuEqual( op, "move" ) ) {
+		controls.pointer = true;
+		s.driverFocus	 = hit;
+	} else if ( MenuEqual( op, "up" ) || MenuEqual( op, "down" ) ) {
+		controls.pointer = false;
+		s.driverFocus	 = true;
+	}
+	if ( s.DriverDone( click, hit, MenuEqual( op, "enter" ) ) ) {
+		CloseDriver( false );
+	}
+}
+
 static void BackSetup( ) {
 	setupPage_t &s	  = controls.setup;
 	controls.dragging = false;
@@ -81,7 +136,7 @@ bool SetupEnabled( int row ) {
 		float gain = 0;
 		return ReadSetupSound( row, gain );
 	}
-	if ( row == 51 || row == 54 ) {
+	if ( row == 41 || row == 51 || row == 54 ) {
 		return true;
 	}
 	if ( row >= 35 ) {
@@ -190,6 +245,7 @@ static void ResetSetup( ) {
 static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 	setupPage_t &s = controls.setup;
 	if ( row == 51 ) {
+		SetupActionCue( row );
 		s.language = StepControl( s.language, step, SetupLanguageCount );
 		if ( !controls.multiplayer ) {
 			ApplySetupLanguage( );
@@ -207,6 +263,9 @@ static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 			} else {
 				fraction += float( step ) / ( row == 40 ? 15 : ControlTrack( controls.multiplayer ) );
 			}
+			if ( press || !mouse ) {
+				SetupActionCue( row );
+			}
 			if ( row >= 35 ) {
 				SetSetupOption( row, fraction );
 			} else {
@@ -219,6 +278,7 @@ static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 	if ( choice < 0 ) {
 		return;
 	}
+	SetupActionCue( row );
 	const idStr key	  = va( "setup%d_choice%d_value", row, choice );
 	const int	value = controls.page->GetInt( key );
 	switch ( row ) {
@@ -253,6 +313,10 @@ static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 }
 
 static bool SetupInput( const char *op ) {
+	if ( controls.setup.driver ) {
+		DriverInput( op );
+		return true;
+	}
 	setupPage_t &s	   = controls.setup;
 	const bool	 move  = MenuEqual( op, "move" );
 	const bool	 click = MenuEqual( op, "click" );
@@ -337,7 +401,13 @@ static bool SetupInput( const char *op ) {
 	if ( !click && !MenuEqual( op, "enter" ) ) {
 		return true;
 	}
-	if ( row < 5 ) {
+	if ( !MenuEqual( controls.page->GetString( va( "setup%d_type", row ) ), "multi" ) &&
+		 !MenuEqual( controls.page->GetString( va( "setup%d_type", row ) ), "slider" ) ) {
+		SetupActionCue( row );
+	}
+	if ( row == 41 ) {
+		OpenDriver( );
+	} else if ( row < 5 ) {
 		if ( s.page != row + 1 && s.video.Changed( s.original ) ) {
 			BackSetup( );
 			return true;

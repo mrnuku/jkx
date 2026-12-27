@@ -322,3 +322,18 @@ static_assert( jkx::MultiPointerStep( true, true, false, false ) == -1 &&
 			   jkx::MultiPointerStep( true, false, false, true ) == -1 );
 static_assert( jkx::StepMulti( -1, 1, 3 ) == 1 && jkx::StepMulti( -1, -1, 3 ) == 2 &&
 			   jkx::StepMulti( -1, 1, 0 ) == -1 );
+
+static_assert( jkx::DriverRows( false, 280 ) == 14 && jkx::DriverRows( true, 280 ) == 22 );
+static_assert( jkx::DriverRows( false, 59 ) == 0 && jkx::DriverRows( true, 44 ) == 0 );
+
+static constexpr bool DriverPopupInput( ) {
+	jkx::setupPage_t state = { };
+	state.driver		   = true;
+	if ( state.DriverDone( false, false, true ) || !state.DriverDone( true, true, false ) ) {
+		return false;
+	}
+	state.driverFocus = true;
+	return state.DriverDone( false, false, true ) && !state.DriverDone( true, false, false );
+}
+
+static_assert( DriverPopupInput( ) );

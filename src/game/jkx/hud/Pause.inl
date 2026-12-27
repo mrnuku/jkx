@@ -107,7 +107,12 @@ bool OpenPause( ) {
 #include "Setup.inl"
 
 static void BackControls( ) {
+	if ( controls.setup.driver ) {
+		CloseDriver( true );
+		return;
+	}
 	if ( controls.setup.page ) {
+		SetupCue( "setup_onesc" );
 		BackSetup( );
 		return;
 	}

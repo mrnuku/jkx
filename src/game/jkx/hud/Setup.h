@@ -76,7 +76,23 @@ constexpr int SetupFocusStep( const int *order, int count, int current, int dire
 	return best >= 0 ? best : wrap;
 }
 
+// UI_DrawGLInfo places the SP extensions below a separate format
+// line. Both PC arena builds instead wrap pairs of names per line.
+constexpr int DriverRows( bool multiplayer, int height ) {
+	if ( multiplayer ) {
+		return height < 45 ? 0 : 1 + ( height - 45 ) / 11;
+	}
+	return height < 60 ? 0 : 1 + ( height - 60 ) / 16;
+}
+
 struct setupPage_t {
+	bool driver;
+	bool driverFocus;
+
+	constexpr bool DriverDone( bool pointer, bool hit, bool enter ) const {
+		return driver && ( pointer ? hit : enter && driverFocus );
+	}
+
 	int			 language;
 	int			 originalLanguage;
 	bool		 censored;

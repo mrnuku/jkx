@@ -212,6 +212,14 @@ void ControlsCommand( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( MenuEqual( op, "driver" ) ) {
+		if ( OpenPause( ) && OpenSetup( ) ) {
+			controls.setup.page = 2;
+			SetupCue( "driver_open_sound" );
+			OpenDriver( );
+		}
+		return;
+	}
 	if ( MenuEqual( op, "setup" ) ) {
 		if ( OpenPause( ) ) {
 			OpenSetup( );

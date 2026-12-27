@@ -1,5 +1,9 @@
 static void BindSetup( const jkx::controls_t &state ) {
 	idUserInterface &doc = *state.document;
+	doc.SetStateBool( "driver", state.setup.driver );
+	if ( state.setup.driver ) {
+		doc.SetStateBool( "driverHover", state.pointer && state.setup.driverFocus );
+	}
 	doc.SetStateFloat( "setup", state.setup.page );
 	doc.SetStateFloat( "setupFocus", state.setup.focus );
 	if ( state.setup.page == 2 ) {
@@ -21,6 +25,80 @@ static void BindSetup( const jkx::controls_t &state ) {
 				doc.SetStateFloat( names[ i ], gain );
 			}
 		}
+	}
+}
+
+struct driverLine_t {
+	idVec4 color;
+	int	   face;
+	float  scale;
+
+	void operator( )( const char *text, float x, float y, float width, int height ) const {
+		SetupTextMP( text, x, y, width, color, face, scale, 0, y, y + height, false );
+	}
+};
+
+static void DrawDriver( const jkx::controls_t &state, int time ) {
+	const idDict &page = *state.page;
+	const idVec4  done = page.GetVec4( "driver_done_rect" );
+	const idVec4  tint =
+		state.setup.driverFocus ? colorWhite * jkx::MenuFocusPulse( time ) : page.GetVec4( "driver_done_forecolor" );
+	SetupTextMP( common->GetLocalizedString( page.GetString( "driver_done_text" ) ),
+				 done.x + page.GetFloat( "driver_done_textalignx" ), done.y + page.GetFloat( "driver_done_textaligny" ),
+				 done.z, tint, page.GetInt( "driver_done_font" ), page.GetFloat( "driver_done_textscale" ),
+				 page.GetInt( "driver_done_textalign" ), done.y, done.y + done.w, false );
+
+	const glconfig_t  &config  = renderSystem->GetGLConfig( );
+	const idVec4	   rect	   = page.GetVec4( "driver_info_rect" );
+	const float		   x	   = rect.x + ( state.multiplayer ? 2 : 0 );
+	const float		   top	   = rect.y + page.GetFloat( "driver_info_textaligny" );
+	const float		   scale   = page.GetFloat( "driver_info_textscale" );
+	const int		   face	   = page.GetInt( "driver_info_font" );
+	const idVec4	   color   = page.GetVec4( "driver_info_forecolor" );
+	const bool		   gl	   = config.glVersion > 0;
+	const char		  *vendor  = config.vendor_string ? config.vendor_string : "";
+	const char		  *version = config.version_string ? config.version_string : "";
+	const char		  *device  = config.renderer_string ? config.renderer_string : "";
+	const driverLine_t line	   = { color, face, scale };
+	line( gl ? va( "GL_VENDOR: %s", vendor ) : vendor, x, top, rect.z, 15 );
+	line( va( "%s%s: %s", gl ? "GL_VERSION: " : "", version, device ), x, top + 15, rect.z, 15 );
+	// Other backends can publish compatibility bit depths in glconfig_t.
+	// Only present a GL pixel format or GL extensions for a real GL context.
+	if ( !gl ) {
+		return;
+	}
+	idStr format = common->GetLocalizedString( "#str_989925" );
+	format.Replace( "{c}", va( "%d", config.colorBits ) );
+	format.Replace( "{d}", va( "%d", config.depthBits ) );
+	format.Replace( "{s}", va( "%d", config.stencilBits ) );
+	if ( state.multiplayer ) {
+		line( va( "GL_PIXELFORMAT: %s", format.c_str( ) ), x, top + 30, rect.z, 15 );
+	} else {
+		line( "GL_PIXELFORMAT:", x, top + 30, rect.z, 15 );
+		line( format.c_str( ), x, top + 45, rect.z, 15 );
+	}
+
+	// Limit by visible cells as in the OpenJK GL info correction. Never
+	// collect the driver's entire extension string into Raven's fixed array.
+	const int	columns = state.multiplayer ? 2 : 1;
+	const int	step	= state.multiplayer ? 11 : 16;
+	const int	rows	= jkx::DriverRows( state.multiplayer, int( rect.w ) );
+	const char *at		= config.extensions_string;
+	char		extension[ 256 ];
+	for ( int i = 0; at && i < rows * columns; ++i ) {
+		while ( *at == ' ' ) {
+			++at;
+		}
+		if ( !*at ) {
+			break;
+		}
+		const char *start = at;
+		while ( *at && *at != ' ' ) {
+			++at;
+		}
+		idStr::Copynz( extension, start, Min( int( sizeof( extension ) ), int( at - start ) + 1 ) );
+		const float left = i % columns ? rect.x + rect.z * .5f : x;
+		line( extension, left, top + ( state.multiplayer ? 45 : 60 ) + step * ( i / columns ), rect.z / columns, step );
 	}
 }
 
