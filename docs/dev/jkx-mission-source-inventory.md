@@ -4240,3 +4240,5 @@ Academy MP g_misc and Q3_Play permit a named misc_model_breakable to receive AFF
 ### XL411 Server information and frame events
 
 Raven 14cea156 Q3_Play starts a translated server track. CROFFSystem::ProcessNote dispatches every command on its originating side. G_ROFF_NotetrackCallback handles loop and resets origin2 and angles2 for any argument. Apply restart after the complete frame so another reset or Outcast cue survives. Academy has an EV_PLAY_ROFF consumer but no game emitter in either release or OpenJK. No remote cosmetics are due from that server callback. Check loop plus reset and concurrent Outcast audio on an addressed mover. Receiver coverage remains under move.
+
+For script interruption, AffectEvents.inl flushes the receiver chain and cancels active named tracks before starting a replacement. INSERT inherits routes and skips cancellation. No additional client sound event should originate from either operation. Check a replacement on the same tick as a loop, including a queued INSERT. Dynamic script registration outside the linked dependency graph remains open.

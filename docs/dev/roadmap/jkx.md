@@ -2620,9 +2620,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 8c8a22ca576800fce2424fcf34699cdcc8302b539f3d7ffb8b611a01f89c4438 -->
+<!-- XL schedule 9a1e77b48784881246f5b59a5a966dce403e4c35e377766d8113b2e5ce5172f7 -->
 
-XL0 found 137 actionable outcomes in 18 batches, 59 blocked and 117 inactive. The placement review covers 9,877 active JKX targets, including 495 scope conflicts. File reviews include 124 candidates, 395 mixed and 35 irregular files.
+XL0 found 136 actionable outcomes in 18 batches, 59 blocked and 117 inactive. The placement review covers 9,879 active JKX targets, including 495 scope conflicts. File reviews include 124 candidates, 395 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2639,7 +2639,7 @@ XL0 found 137 actionable outcomes in 18 batches, 59 blocked and 117 inactive. Th
 | XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL12 | death | Damage feedback and corpse poses | pose | 1 | 0 | 2 | 1 | 0 | 15 | 43 |
 | XL13 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |
-| XL14 | scene | Script waits, skipping and pose restoration | pose, script | 0 | 0 | 0 | 2 | 0 | 3 | 0 |
+| XL14 | scene | Script waits, skipping and pose restoration | pose, script | 0 | 0 | 0 | 1 | 0 | 4 | 0 |
 | XL15 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 7 | 0 |
 | XL16 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 4 | 5 | 8 | 0 |
 | XL17 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
@@ -2653,7 +2653,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 |---|---:|---:|---:|
 | bots | 4 | 4 | 99 |
 | modes | 6 | 12 | 20 |
-| mission | 7 | 7 | 19 |
+| mission | 7 | 6 | 19 |
 | presentation | 17 | 43 | 16 |
 | player | 11 | 21 | 9 |
 | weapon | 6 | 29 | 9 |

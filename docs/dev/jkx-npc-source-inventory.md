@@ -6457,3 +6457,5 @@ Academy MP WP_FlechetteMainFire and AltFire give primary pellets 5 to 8 bounces.
 ### XL411 Server information and frame events
 
 CG_PlayerAnimSounds and CG_PlayerAnimEvents allow exact keys or crossed keys within three frames of an endpoint. After a loop only the outgoing tail and exact arrival qualify. Converted reversed ranges run in playback order. CallFrameCommands filters only imported presentation events on campaign actors and Academy arena actors. Preserve authoritative footstep callbacks. Check channel replacement, network playback and contact depth separately. Missing Outcast samples and the Academy t1_sour cast remain separate. Arena CGAME ignores FIRE and MOVE.
+
+For direct movement orders, ForwardGaitJK3MP takes idealRunning and the Jedi command direction for the requested clip, then checks the available legs animation. The skipped-frame audio window changes no gait velocities. Check the same clip during remote re-entry with ankle travel over the planted interval before changing speed or awarding foot placement credit.

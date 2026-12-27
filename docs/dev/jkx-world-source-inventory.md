@@ -5397,3 +5397,5 @@ Both MP CG_Special paths call FX_DrawPortableShield each visible frame. Retain e
 ### XL411 Server information and frame events
 
 Runner graphs add 122 campaign placements. Outcast env/huge_explosion uses two simultaneous voices, rocket-first sheets and the authored burnmark image. Academy hugeexplosion1 uses extended attenuation and independent mark choices. Resolve powerbolt variants and absolute spout motion through native conversion. Check overlapping bursts and mark variation in motion. Traced electricity needs child endpoint propagation in converter and BSE.
+
+Academy MP SP_worldspawn preserves fogstart in Q3Map.cpp. cg_view passes the negative override to R_SetRangedFog. rd-vanilla tr_shade applies its absolute value as the linear start only on the global or special fog pass and ends at distanceCull. Local volume opacity is a different control. Renderer qualification needs a global fog scene with a nonzero start and a separate local volume. Verify zoom and restoration before assigning coverage.
