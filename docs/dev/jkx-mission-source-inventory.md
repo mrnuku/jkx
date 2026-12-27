@@ -3836,3 +3836,33 @@ Keep named-task and task-dispatch partial. Check grouped location and
 facing setters against their individual wait paths. Live qualification still
 needs reconversion, replacing one half during a join, repeating a goal,
 reloading mid-order and checking Academy MP replacement after pose expiry.
+
+## XL2 facing and location
+
+a9360ca98 extends the individual movement waits from 1e208c95f and
+the receiver task channels from 2e7f5c65a. Raven 85f58467 and d71d53e8,
+OpenJK 260c59c2, Q3_Interface Q3_Set, G_CheckTasksCompleted and
+NPC_UpdateAngles distinguish location contact from angle completion.
+
+- Both campaigns start a location poll on DO when the actor is outside
+  the requested location. A subsequent WAIT joins that worker even if
+  the actor has already left the area. A newer unmatched request
+  supersedes the earlier one. A matching location consumes no new slot.
+- DYAW, DPITCH and VIEWTARGET replace the same angle slot. An accepted
+  order gets a serial independent of its issuing thread. A replacement
+  from the same thread releases the previous waiter. Polling still uses
+  the native NPC command cadence. No additional turn on the same tick.
+- Academy MP g_ICARUScb.c Q3_Set lines 4939-4961 and 5152 warn through
+  the original setter stubs. Location completes. Angles still allocate
+  TID_ANGLE_FACE. An exact NPC command, new angle assignment or scripted
+  mover angle completion retires the wait. Preserve motion while retiring
+  the previous combined MOVE assignment. Later OpenJK setter changes do
+  not justify applying SP turns to server actors. JK2MP has no ICARUS path.
+
+Release compilation and clangd diagnostics passed. The staged and linked
+DLL share SHA-256 prefix 57FF46E9. Native RBSP and policy fixtures passed,
+including six mixed actor translations across immediate and delayed
+joins. The script text checks do not prove runtime timing. Reconvert at
+campaign qualification and check transient contact, replacement during
+an active turn, reload during the poll and MP mover completion. Keep
+task dispatch and grouping partial pending behavior-state and ROFF joins.
