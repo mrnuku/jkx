@@ -1,3 +1,79 @@
+static void TestIcarusFacingTask( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "turn" );
+	const char	 *fields[]	   = { "SET_LOCATION", "SET_DYAW", "SET_DPITCH", "SET_VIEWTARGET", "SET_ANIM_UPPER" };
+	const char	 *values[]	   = { "courtyard", NULL, NULL, "beacon", "BOTH_CONSOLE1" };
+	for ( int i = 0; i < 5; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset = AddCameraFixtureText( bytes, offset, fields[ i ] );
+		offset = values[ i ] ? AddCameraFixtureText( bytes, offset, values[ i ] )
+							 : AddIcarusLoopFixtureNumber( bytes, offset, i == 1 ? 90 : 15 );
+	}
+	offset			  = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	const int afterDo = AddIcarusRunFixtureText( bytes, offset, ID_DO, "turn" );
+	for ( int delayed = 0; delayed < 2; ++delayed ) {
+		offset = afterDo;
+		if ( delayed ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 25 );
+		}
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "turn" );
+		for ( int mode = 0; mode < 3; ++mode ) {
+			const bool			arena = mode == 2;
+			icarusView_t		view;
+			icarusTranslation_t result;
+			icarusRunFixture_t	child = { };
+			char				failure[ 512 ];
+			uint64_t			work = 100000;
+			testFile_t			file;
+			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+					   WriteIcarusScriptWithRuns( view, "scenes/start", "turn", &file, result, failure, work,
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+				   "Mixed location, facing and animation task failed to translate" );
+			file.bytes.Append( 0 );
+			const char *script	 = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			const char *location = strstr( script, arena ? "JKX_ICARUS_SERVER_UNSUPPORTED SET_LOCATION"
+														 : "jkxIcarusStartLocation( owner, \"courtyard\" )" );
+			const char *yaw		 = location ? strstr( location, arena ? "JKX_ICARUS_SERVER_UNSUPPORTED SET_DYAW"
+																	  : "owner.jkxSetActor( \"SET_DYAW\", 90 )" )
+											: NULL;
+			const char *pitch	 = yaw ? strstr( yaw, arena ? "JKX_ICARUS_SERVER_UNSUPPORTED SET_DPITCH"
+															: "owner.jkxSetActor( \"SET_DPITCH\", 15 )" )
+									   : NULL;
+			const char *target	 = pitch ? strstr( pitch, arena ? "JKX_ICARUS_SERVER_UNSUPPORTED SET_VIEWTARGET"
+																: "owner.jkxViewTarget( \"beacon\" )" )
+										 : NULL;
+			const char *anim	 = target ? strstr( target, "owner.jkxPlayUpperAnim( \"BOTH_CONSOLE1\" )" ) : NULL;
+			const char *call	 = "icarus_turn_task_8( owner, 0 )";
+			const char *dispatch = anim ? strstr( anim, call ) : NULL;
+			const char *join	 = delayed && dispatch ? strstr( dispatch, "sys.jkxWaitMS( 25." ) : dispatch;
+			const char *wait	 = location ? strstr( location, "sys.waitFrame()" ) : NULL;
+			Check( join && wait && wait > join && !strstr( dispatch + 1, call ) &&
+					   !strstr( location, "jkxIcarusWaitFacing( owner )" ) &&
+					   strstr( join, "\"script_upper_turn_8\"" ) && strstr( join, "\"script_facing_turn_8\"" ),
+				   "Location or facing blocked a parallel order or failed to join its assigned channel" );
+			if ( arena ) {
+				// Retail MP still assigns TID_ANGLE_FACE after its warning.
+				// Q3_SetLocation returns true and issues no TID_LOCATION.
+				Check( !strstr( script, "\"script_location_turn_8\"" ) &&
+						   !strstr( script, "owner.jkxViewTarget( \"beacon\"" ) &&
+						   !strstr( script, "owner.jkxSetActor( \"SET_DYAW\"" ) &&
+						   !strstr( script, "owner.jkxSetActor( \"SET_DPITCH\"" ),
+					   "Arena dispatched campaign actor orders" );
+			} else {
+				const char *worker =
+					location
+						? strstr( location, "sys.waitForThread( owner.getFloatKey( \"script_location_turn_8\" ) )" )
+						: NULL;
+				const char *facing = location ? strstr( location, "jkxIcarusJoinFacing( owner," ) : NULL;
+				Check( join && worker && worker > join && facing && facing > join,
+					   "Campaign task did not defer location and facing completion to WAIT" );
+			}
+		}
+	}
+}
+
 static void TestIcarusMixedActorTask( ) {
 	using namespace ravenIcarus;
 	unsigned char bytes[ 512 ]	= { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -272,6 +348,7 @@ static void TestIcarusNestedTasks( ) {
 }
 
 static void TestIcarusTasks( ) {
+	TestIcarusFacingTask( );
 	TestIcarusMixedActorTask( );
 	TestIcarusParallelTask( );
 	TestIcarusNestedTasks( );
@@ -522,11 +599,11 @@ static void TestIcarusMovementOrders( ) {
 					   !strstr( script, "jkxIcarusWaitFacing( owner )" ),
 				   "arena must complete stubbed orders without movement waits" );
 		} else {
-			const char *start = strstr( script, "jkxOrderThread8 = thread " );
+			const char *start = strstr( script, "icarus_orders_task_8( owner, 0 )" );
 			const char *move  = start ? strstr( start, "owner.jkxStartNavGoal( \"goal\" )" ) : NULL;
-			Check( move && strstr( move, "sys.waitForThread( jkxOrderThread8 )" ) &&
+			Check( move && strstr( move, "sys.waitForThread( owner.getFloatKey( \"script_location_orders_8\" ) )" ) &&
 					   strstr( script, "owner.jkxMatchLocation( label ) == 1" ) &&
-					   strstr( script, "jkxIcarusWaitLocation( owner, \"courtyard\" )" ) &&
+					   strstr( script, "jkxIcarusStartLocation( owner, \"courtyard\" )" ) &&
 					   strstr( script, "owner.jkxSetActor( \"SET_SHOT_SPACING\", 600 )" ) &&
 					   strstr( script, "owner.jkxSetScriptActorValue( \"SET_RIGHTMOVE\", -127 )" ) &&
 					   strstr( script, "jkxIcarusWaitFacing( owner )" ) &&

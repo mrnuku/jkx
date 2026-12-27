@@ -4934,14 +4934,21 @@ void jkxNPC::Event_WatchTarget( const char *target ) {
 	idThread::ReturnInt( 1 );
 }
 
+static void AssignFacingTaskSP( idDict &args ) {
+	// DYAW, DPITCH and VIEWTARGET replace the receiver's TID_ANGLE_FACE,
+	// even when the next command is issued by the same script thread.
+	const int serial = args.GetInt( "face_serial" );
+	args.SetInt( "face_serial", serial <= 0 || serial >= 16777215 ? 1 : serial + 1 );
+	args.SetInt( "face_thread", idThread::CurrentThreadNum( ) );
+}
+
 void jkxNPC::Event_FacingDone( ) {
-	const int thread = idThread::CurrentThreadNum( );
-	if ( !gameLocal.isMultiplayer && !aifl.dead && health > 0 && spawnArgs.GetInt( "face_thread" ) == thread ) {
+	if ( !gameLocal.isMultiplayer && !aifl.dead && health > 0 && spawnArgs.GetInt( "face_thread" ) ) {
 		// A stationary scripted actor can skip idAI::Turn. UpdateAngles
 		// owns the command deadline, so polling never consumes two turns.
 		if ( UpdateAngles( ) ) {
 			viewAxis = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
-			if ( spawnArgs.GetInt( "face_thread" ) == thread ) {
+			if ( spawnArgs.GetInt( "face_thread" ) ) {
 				idThread::ReturnInt( 0 );
 				return;
 			}
@@ -4961,7 +4968,11 @@ void jkxNPC::Event_ViewTarget( const char *target ) {
 		// Academy's Q3_SetViewTarget warns on a missing name (including
 		// "NULL"). Q3_Set still schedules TID_ANGLE_FACE on the unchanged
 		// angles, so let the generated script run its normal facing wait.
-		idThread::ReturnInt( !destination && AcademyBehavior( ) );
+		const bool accepted = !destination && AcademyBehavior( );
+		if ( accepted ) {
+			AssignFacingTaskSP( spawnArgs );
+		}
+		idThread::ReturnInt( accepted );
 		return;
 	}
 	const bool skipping = gameLocal.skipCinematic || gameLocal.IsCinematicSkipRunning( );
@@ -4974,6 +4985,7 @@ void jkxNPC::Event_ViewTarget( const char *target ) {
 	}
 	idVec3 direction;
 	physicsObj.GetGravityAxis( ).ProjectVector( point - GetEyePosition( ), direction );
+	const int serial = spawnArgs.GetInt( "face_serial" );
 	if ( Square( direction.x ) + Square( direction.y ) > 0.0f ) {
 		Event_SetActor( "SET_DYAW", direction.ToYaw( ) );
 	}
@@ -4981,6 +4993,10 @@ void jkxNPC::Event_ViewTarget( const char *target ) {
 	if ( !skipping && direction.LengthSqr( ) > 0.0f ) {
 		Event_SetActor( "SET_DPITCH", direction.ToAngles( ).pitch );
 		spawnArgs.SetVector( "view_aim_point", point );
+	}
+	if ( spawnArgs.GetInt( "face_serial" ) == serial ) {
+		// Coincident targets still replace the previous facing request.
+		AssignFacingTaskSP( spawnArgs );
 	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "VIEW_TARGET actor=%s target=%s skipping=%d direction=(%s) elevation=%.2f\n", GetName( ),
@@ -5639,14 +5655,14 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		// The SDK's focus elevation is positive up. Outcast's desired pitch is positive down.
 		spawnArgs.SetFloat( "view_pitch", -pitch );
 		spawnArgs.SetFloat( "face_pitch_command", lookAng.pitch );
-		spawnArgs.SetInt( "face_thread", idThread::CurrentThreadNum( ) );
+		AssignFacingTaskSP( spawnArgs );
 	} else if ( idStr::Icmp( field, "SET_DYAW" ) == 0 ) {
 		if ( !( value >= -360000.0f && value <= 360000.0f ) ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
 		spawnArgs.Delete( "view_aim_point" );
-		spawnArgs.SetInt( "face_thread", idThread::CurrentThreadNum( ) );
+		AssignFacingTaskSP( spawnArgs );
 		if ( GetEnemy( ) == NULL ) {
 			if ( spawnArgs.GetBool( "yaw_locked" ) ) {
 				spawnArgs.SetFloat( "lock_yaw", idMath::AngleNormalize180( value ) );

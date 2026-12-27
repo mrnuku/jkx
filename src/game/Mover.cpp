@@ -1209,6 +1209,11 @@ void idMover::DoneRotating( void ) {
 	if ( scripted ) {
 		spawnArgs.SetBool( "script_rotate", false );
 		spawnArgs.Delete( "script_rotate_task" );
+		// anglerCallback completes the current angle slot, even if a SET
+		// replaced its task without changing the existing rotation.
+		if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			spawnArgs.Delete( "face_pending" );
+		}
 		if ( spawnArgs.GetBool( "script_move_with_angles" ) ) {
 			spawnArgs.Delete( "script_move_with_angles" );
 			spawnArgs.Delete( "script_move_task" );
@@ -1955,6 +1960,9 @@ void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, fl
 	}
 	if ( milliDegrees ) {
 		spawnArgs.Delete( "script_rotate_task" );
+		if ( gameLocal.isMultiplayer ) {
+			spawnArgs.Delete( "face_pending" );
+		}
 		idThread::ObjectMoveDone( rotate_thread, this );
 		rotate_thread = 0;
 		idAngles start;

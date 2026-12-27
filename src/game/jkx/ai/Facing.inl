@@ -46,6 +46,7 @@ bool jkxNPC::UpdateAngles( ) {
 			face  = true;
 		}
 	}
+	float pitchError = 0;
 	if ( face ) {
 		idVec3 origin;
 		if ( ( GetGameTitle( ) == jkx::GAME_JK3 && jkx::ArenaBeast( kind ) ) ||
@@ -68,10 +69,17 @@ bool jkxNPC::UpdateAngles( ) {
 			target.pitch += gameLocal.random.CRandomFloat( ) * 2;
 		}
 		move.ideal_yaw = idMath::AngleNormalize180( target.yaw );
-		lookAng.pitch  = idMath::AngleNormalize180(
-			jk2::JediFacingCommand( target.pitch, idMath::AngleDelta( lookAng.pitch, target.pitch ), step ) );
+		pitchError	   = idMath::AngleDelta( lookAng.pitch, target.pitch );
+		lookAng.pitch  = idMath::AngleNormalize180( jk2::JediFacingCommand( target.pitch, pitchError, step ) );
 	}
-	if ( !gameLocal.isMultiplayer && spawnArgs.GetInt( "face_thread" ) ) {
+	if ( gameLocal.isMultiplayer ) {
+		// Academy's server assigns TID_ANGLE_FACE even though the SET itself
+		// leaves the desired angles alone. Test the NPC's own incoming command.
+		if ( gameLocal.isServer && spawnArgs.GetInt( "face_pending" ) > 0 &&
+			 jkx::FacingExactSP( idMath::AngleDelta( move.current_yaw, move.ideal_yaw ), pitchError ) ) {
+			spawnArgs.Delete( "face_pending" );
+		}
+	} else if ( spawnArgs.GetInt( "face_thread" ) ) {
 		// NPC_UpdateAngles completes TID_ANGLE_FACE on the first exact
 		// command. A watch target can take over either requested angle.
 		const float pitch = -spawnArgs.GetFloat( "view_pitch" );
