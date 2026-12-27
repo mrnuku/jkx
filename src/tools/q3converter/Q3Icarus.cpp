@@ -463,6 +463,7 @@ struct scriptBlock_t {
 	int			channels	  = 0;
 	bool		receiverGroup = false;
 	bool		retainsRoutes = false;
+	bool		receiverVariable = false;
 };
 
 static int ReadSourceParmGet( const icarusView_t &script, const icarusInstruction_t &instruction, uint32_t resultType,
@@ -494,186 +495,9 @@ static bool IsInsertedLoopClear( const icarusView_t &script, const scriptBlock_t
 		   script.ReadMember( clear, 1, sample ) && sample.Text( ) != NULL && AsciiEqual( sample.Text( ), "null" );
 }
 
-// Academy can insert a continuation on a receiver already suspended by
-// another actor's AFFECT. The normal emitter still validates every operand,
-// task and nested block. Never insert an unbounded loop or flush its caller.
-static bool CanInsertJK3( const icarusView_t &script, const scriptBlock_t &block ) {
-	if ( !script.AcademySource( ) || block.begin >= block.end ) {
-		return false;
-	}
-	for ( int at = block.begin; at < block.end; ) {
-		icarusInstruction_t op;
-		// An INSERT can stop an actor's voice and then sever its return
-		// sequence with FLUSH. The inserted receiver remains in control.
-		if ( !script.ReadInstruction( at, op ) || op.flags || op.opcode == ID_LOOP ) {
-			return false;
-		}
-		at = op.nextOffset;
-	}
-	return true;
-}
-
-// Instant concealment changes can run on the receiver without taking its task queue.
-static bool IsInsertedConcealment( const icarusView_t &script, const scriptBlock_t &block ) {
-	for ( int offset = block.begin; offset < block.end; ) {
-		icarusInstruction_t instruction;
-		icarusMember_t		field;
-		icarusMember_t		value;
-		if ( !script.ReadInstruction( offset, instruction ) || instruction.opcode != ID_SET || instruction.flags ||
-			 instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) || !field.Text( ) ||
-			 ( !AsciiEqual( field.Text( ), "set_notarget" ) && !AsciiEqual( field.Text( ), "set_invisible" ) ) ||
-			 !script.ReadMember( instruction, 1, value ) || !value.Text( ) ||
-			 ( !AsciiEqual( value.Text( ), "true" ) && !AsciiEqual( value.Text( ), "false" ) ) ) {
-			return false;
-		}
-		offset = instruction.nextOffset;
-	}
-	return block.begin < block.end;
-}
-
-static bool IsInsertedActorRestore( const icarusView_t &script, const scriptBlock_t &block ) {
-	if ( block.begin == block.end ) {
-		return false;
-	}
-	for ( int offset = block.begin; offset < block.end; ) {
-		icarusInstruction_t instruction;
-		icarusMember_t		field;
-		if ( !script.ReadInstruction( offset, instruction ) || instruction.opcode != ID_SET || instruction.flags != 0 ||
-			 instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ) {
-			return false;
-		}
-		const char *name = field.Text( );
-		if ( !AsciiEqual( name, "set_behavior_state" ) && !AsciiEqual( name, "set_chase_enemies" ) &&
-			 !AsciiEqual( name, "set_no_response" ) && !AsciiEqual( name, "set_look_for_enemies" ) &&
-			 !AsciiEqual( name, "set_ignorealerts" ) && !AsciiEqual( name, "set_walking" ) &&
-			 !AsciiEqual( name, "set_running" ) && !AsciiEqual( name, "set_ignoreenemies" ) &&
-			 !AsciiEqual( name, "set_dyaw" ) && !AsciiEqual( name, "set_dpitch" ) &&
-			 !AsciiEqual( name, "set_no_groups" ) && !AsciiEqual( name, "set_dontshoot" ) ) {
-			return false;
-		}
-		offset = instruction.nextOffset;
-	}
-	return true;
-}
-
-static bool IsInsertedCombatTalkFlag( const icarusView_t &script, const scriptBlock_t &block ) {
-	icarusInstruction_t instruction;
-	icarusMember_t		field;
-	return script.ReadInstruction( block.begin, instruction ) && instruction.opcode == ID_SET &&
-		   instruction.flags == 0 && instruction.memberCount == 2 && instruction.nextOffset == block.end &&
-		   script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
-		   AsciiEqual( field.Text( ), "set_no_combat_talk" );
-}
-
-// This INSERT schedules Jan independently while the officer continues his own tasks.
-static bool IsInsertedAlarmNavigation( const icarusView_t &script, const scriptBlock_t &block ) {
-	struct step_t {
-		uint32_t	opcode;
-		const char *field;
-	};
-
-	const step_t steps[] = { { ID_SET, "set_behavior_state" },
-							 { ID_SET, "set_walking" },
-							 { ID_SET, "set_running" },
-							 { ID_SET, "set_look_for_enemies" },
-							 { ID_SET, "set_chase_enemies" },
-							 { ID_TASK, NULL },
-							 { ID_SET, "set_navgoal" },
-							 { ID_BLOCK_END, NULL },
-							 { ID_WAIT, NULL },
-							 { ID_SET, "set_dontfire" },
-							 { ID_DO, NULL },
-							 { ID_WAIT, NULL } };
-	int			 offset	 = block.begin;
-	for ( const step_t &step : steps ) {
-		icarusInstruction_t instruction;
-		if ( offset >= block.end || !script.ReadInstruction( offset, instruction ) || instruction.flags != 0 ||
-			 instruction.opcode != step.opcode || instruction.nextOffset > block.end ) {
-			return false;
-		}
-		if ( step.field != NULL ) {
-			icarusMember_t field;
-			if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
-				 !AsciiEqual( field.Text( ), step.field ) ) {
-				return false;
-			}
-		}
-		offset = instruction.nextOffset;
-	}
-	return offset == block.end;
-}
-
-static bool FormatFloatVariable( const icarusView_t &script, const icarusInstruction_t &instruction,
-								 char ( &line )[ 384 ], bool							taskBody );
-
 static bool AnimationHoldField( const char *field ) {
 	return field && ( AsciiEqual( field, "set_anim_holdtime_both" ) || AsciiEqual( field, "set_anim_holdtime_upper" ) ||
 					  AsciiEqual( field, "set_anim_holdtime_lower" ) );
-}
-
-static bool IsInsertedPresentation( const icarusView_t &script, const scriptBlock_t &block,
-									const scriptBlock_t *blocks = NULL, int count = 0 ) {
-	bool presentation = false;
-	for ( int offset = block.begin; offset < block.end; ) {
-		icarusInstruction_t instruction;
-		if ( !script.ReadInstruction( offset, instruction ) || instruction.flags != 0 ) {
-			return false;
-		}
-		offset = instruction.nextOffset;
-		switch ( instruction.opcode ) {
-			case ID_TASK:
-			case ID_BLOCK_END:
-			case ID_DO:
-			case ID_WAIT:
-				break;
-			case ID_SOUND:
-				presentation = true;
-				break;
-			case ID_AFFECT: {
-				// A conversation can hand off its next line after the joined
-				// voice task. The parent has no work after that handoff.
-				const scriptBlock_t *child = NULL;
-				for ( int i = 0; i < count; ++i ) {
-					if ( blocks[ i ].offset == instruction.offset ) {
-						child = &blocks[ i ];
-						break;
-					}
-				}
-				if ( !presentation || child == NULL || child->parentBegin != block.begin || child->after != block.end ||
-					 !child->insertPresentation || !IsInsertedPresentation( script, *child, blocks, count ) ) {
-					return false;
-				}
-				offset = child->after;
-				break;
-			}
-			case ID_SET: {
-				icarusMember_t field;
-				if ( !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ) {
-					return false;
-				}
-				if ( script.AcademySource( ) && AnimationHoldField( field.Text( ) ) ) {
-					// The body animation formatter validates and consumes the paired hold.
-					break;
-				}
-				if ( AsciiEqual( field.Text( ), "set_viewtarget" ) || AsciiEqual( field.Text( ), "set_anim_upper" ) ||
-					 AsciiEqual( field.Text( ), "set_anim_lower" ) ||
-					 ( script.AcademySource( ) && AsciiEqual( field.Text( ), "set_anim_both" ) ) ) {
-					presentation = true;
-					break;
-				}
-				// A presentation callback can update an authored counter before
-				// it starts or joins its voice task.
-				char line[ 384 ];
-				if ( !FormatFloatVariable( script, instruction, line, false ) ) {
-					return false;
-				}
-				break;
-			}
-			default:
-				return false;
-		}
-	}
-	return presentation;
 }
 
 static bool MatchNamedCommand( const icarusView_t &script, int &offset, uint32_t opcode, const char *name ) {
@@ -686,147 +510,6 @@ static bool MatchNamedCommand( const icarusView_t &script, int &offset, uint32_t
 	}
 	offset = instruction.nextOffset;
 	return true;
-}
-
-static const scriptBlock_t *DoorContinuationChild( const scriptBlock_t *blocks, int count, int offset,
-												   const char *name ) {
-	for ( int i = 0; i < count; ++i ) {
-		if ( blocks[ i ].offset == offset && blocks[ i ].opcode == ID_AFFECT && AsciiEqual( blocks[ i ].name, name ) ) {
-			return &blocks[ i ];
-		}
-	}
-	return NULL;
-}
-
-static bool IsInsertedDoorContinuation( const icarusView_t &script, const scriptBlock_t &block,
-										const scriptBlock_t *blocks, int count ) {
-	scriptBlock_t		presentation = block;
-	icarusInstruction_t instruction;
-	int					offset = block.begin;
-	while ( offset < block.end && script.ReadInstruction( offset, instruction ) && instruction.opcode != ID_REMOVE ) {
-		offset = instruction.nextOffset;
-	}
-	presentation.end = offset;
-	if ( !IsInsertedPresentation( script, presentation ) ||
-		 !MatchNamedCommand( script, offset, ID_REMOVE, "finish_check" ) ||
-		 !MatchNamedCommand( script, offset, ID_USE, "tower_door" ) ||
-		 !MatchNamedCommand( script, offset, ID_USE, "spawn_tower_troops1" ) ) {
-		return false;
-	}
-	const scriptBlock_t *jan = DoorContinuationChild( blocks, count, offset, "jan" );
-	icarusMember_t		 delay;
-	if ( jan == NULL || !jan->insertPresentation || !IsInsertedActorRestore( script, *jan ) ||
-		 !script.ReadInstruction( jan->after, instruction ) || instruction.flags != 0 ||
-		 instruction.opcode != ID_WAIT || instruction.memberCount != 1 || !script.ReadMember( instruction, 0, delay ) ||
-		 delay.type != TK_FLOAT || ReadU32( delay.data ) != 0x447a0000u ) {
-		return false;
-	}
-	const scriptBlock_t *trigger = DoorContinuationChild( blocks, count, instruction.nextOffset, "inactive_trig" );
-	icarusMember_t		 field;
-	icarusMember_t		 value;
-	return trigger != NULL && !trigger->insertLoopClear && !trigger->insertPresentation &&
-		   trigger->after == block.end && script.ReadInstruction( trigger->begin, instruction ) &&
-		   instruction.nextOffset == trigger->end && instruction.flags == 0 && instruction.opcode == ID_SET &&
-		   instruction.memberCount == 2 && script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
-		   AsciiEqual( field.Text( ), "set_inactive" ) && script.ReadMember( instruction, 1, value ) &&
-		   value.Text( ) != NULL && AsciiEqual( value.Text( ), "false" );
-}
-
-// Raven dispatches AFFECT to each receiver's own sequencer. The caller's
-// DO/WAIT joins dispatch of the group; it does not join remote mover completion.
-static bool IsArmMoverDispatchTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
-									int count ) {
-	const bool rotate = AsciiEqual( task.name, "rotate" );
-	if ( !rotate && !AsciiEqual( task.name, "extend" ) ) {
-		return false;
-	}
-	int offset = task.begin;
-	for ( int index = 0; index < ( rotate ? 2 : 1 ); ++index ) {
-		const scriptBlock_t *child =
-			DoorContinuationChild( blocks, count, offset, rotate && index == 0 ? "arm" : "claw" );
-		icarusInstruction_t motion;
-		icarusMember_t		destination;
-		if ( child == NULL || child->parentBegin != task.begin || child->insertLoopClear || child->insertPresentation ||
-			 !script.ReadInstruction( child->begin, motion ) || motion.flags != 0 || motion.nextOffset != child->end ||
-			 motion.opcode != ( rotate ? ID_ROTATE : ID_MOVE ) ) {
-			return false;
-		}
-		if ( !rotate && ( !script.ReadMember( motion, 1, destination ) || destination.Text( ) == NULL ||
-						  !AsciiEqual( destination.Text( ), "pod2_grab" ) ) ) {
-			return false;
-		}
-		offset = child->after;
-	}
-	return offset == task.end;
-}
-
-static bool IsBedMoverDispatchTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
-									int count ) {
-	const bool rotate = AsciiEqual( task.name, "rotate_beds" );
-	const bool floors = AsciiEqual( task.name, "raise_floors" );
-	if ( !rotate && !floors && !AsciiEqual( task.name, "raise_beds" ) ) {
-		return false;
-	}
-	int offset = task.begin;
-	for ( int bed = 1; bed <= 4; ++bed ) {
-		char receiver[ 16 ];
-		idStr::snPrintf( receiver, sizeof( receiver ), floors ? "bed%d" : "bed%d_model", bed );
-		const scriptBlock_t *child = DoorContinuationChild( blocks, count, offset, receiver );
-		icarusInstruction_t	 motion;
-		if ( child == NULL || child->parentBegin != task.begin || child->insertLoopClear || child->insertPresentation ||
-			 !script.ReadInstruction( child->begin, motion ) || motion.flags != 0 || motion.nextOffset != child->end ||
-			 motion.opcode != ( rotate ? ID_ROTATE : ID_MOVE ) ) {
-			return false;
-		}
-		if ( !rotate ) {
-			char tag[ 16 ];
-			idStr::snPrintf( tag, sizeof( tag ), "bed%d_ref", bed );
-			icarusMember_t destination;
-			if ( !script.ReadMember( motion, 1, destination ) || destination.Text( ) == NULL ||
-				 !AsciiEqual( destination.Text( ), tag ) ) {
-				return false;
-			}
-		}
-		offset = child->after;
-	}
-	return offset == task.end;
-}
-
-static bool IsInsertedArmContinuation( const icarusView_t &script, const scriptBlock_t &block ) {
-	if ( !AsciiEqual( block.name, "kyle" ) ) {
-		return false;
-	}
-	scriptBlock_t		presentation = block;
-	icarusInstruction_t instruction;
-	int					offset = block.begin;
-	while ( offset < block.end && script.ReadInstruction( offset, instruction ) && instruction.opcode != ID_USE ) {
-		offset = instruction.nextOffset;
-	}
-	presentation.end = offset;
-	return IsInsertedPresentation( script, presentation ) &&
-		   MatchNamedCommand( script, offset, ID_USE, "trigger_extend" ) && offset == block.end;
-}
-
-static bool IsInsertedWalkwayPlayerSafety( const icarusView_t &script, const scriptBlock_t &block ) {
-	if ( !AsciiEqual( block.name, "kyle" ) ) {
-		return false;
-	}
-	static const char *const fields[] = { "set_invincible", "set_player_locked" };
-	int						 offset	  = block.begin;
-	for ( const char *expected : fields ) {
-		icarusInstruction_t instruction;
-		icarusMember_t		field;
-		icarusMember_t		value;
-		if ( offset >= block.end || !script.ReadInstruction( offset, instruction ) || instruction.flags != 0 ||
-			 instruction.opcode != ID_SET || instruction.memberCount != 2 ||
-			 !script.ReadMember( instruction, 0, field ) || field.Text( ) == NULL ||
-			 !AsciiEqual( field.Text( ), expected ) || !script.ReadMember( instruction, 1, value ) ||
-			 value.Text( ) == NULL || !AsciiEqual( value.Text( ), "true" ) ) {
-			return false;
-		}
-		offset = instruction.nextOffset;
-	}
-	return offset == block.end;
 }
 
 static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstruction_t &instruction, int &count ) {
@@ -928,39 +611,54 @@ static bool LoopHasTimedWait( const icarusView_t &script, int offset ) {
 	return false;
 }
 
-static bool IsDispatchTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
-							int count ) {
-	if ( !script.AcademySource( ) ) {
+static const char *ReadRegisterGet( const icarusView_t &script, const icarusInstruction_t &instruction,
+									uint32_t resultType, int members = 3 );
+
+// ParseAffect and CheckAffect both read the caller's string. The first
+// lookup assigns the sequence, the second checks its receiver at execution.
+static bool ReadAffect( const icarusView_t &script, const icarusInstruction_t &op, scriptBlock_t &block, bool arena ) {
+	icarusMember_t mode;
+	icarusMember_t name;
+	if ( op.flags || ( op.memberCount != 2 && op.memberCount != 4 ) ||
+		 !script.ReadMember( op, op.memberCount - 1, mode ) || mode.type != TK_FLOAT || mode.length != 4 ) {
 		return false;
 	}
-	int	 offset	  = task.begin;
-	bool dispatch = false;
-	while ( offset < task.end ) {
-		icarusInstruction_t op;
-		char				line[ 384 ];
-		if ( !script.ReadInstruction( offset, op ) || op.flags ) {
-			return false;
-		}
-		if ( op.opcode == ID_SET && FormatFloatVariable( script, op, line, true ) ) {
-			offset = op.nextOffset;
-			continue;
-		}
-		int i = 0;
-		while ( i < count && blocks[ i ].offset != offset ) {
-			++i;
-		}
-		if ( i == count || op.opcode != ID_AFFECT || blocks[ i ].parentBegin != task.begin ||
-			 blocks[ i ].insertPresentation || blocks[ i ].insertLoopClear || blocks[ i ].after <= offset ) {
-			return false;
-		}
-		dispatch = true;
-		offset	 = blocks[ i ].after;
+	const uint32_t value	 = ReadU32( mode.data );
+	block.insertPresentation = value == EncodedIdentifier( TYPE_INSERT );
+	if ( !block.insertPresentation && value != EncodedIdentifier( TYPE_FLUSH ) ) {
+		return false;
 	}
-	return dispatch && offset == task.end;
+	if ( op.memberCount == 4 ) {
+		block.receiverParm = ReadSourceParmGet( script, op, TK_STRING, 4 );
+		if ( !block.receiverParm ) {
+			// The arena server only guarantees a returned pointer for PARMs.
+			if ( arena || !ReadRegisterGet( script, op, TK_STRING, 4 ) ) {
+				return false;
+			}
+			block.receiverVariable = true;
+		}
+	}
+	if ( !script.ReadMember( op, op.memberCount == 4 ? 2 : 0, name ) || !ScriptText( name.Text( ) ) ||
+		 !*name.Text( ) ) {
+		return false;
+	}
+	block.name = name.Text( );
+	return true;
+}
+
+static void AffectTarget( const scriptBlock_t &block, char ( &target )[ 160 ] ) {
+	if ( block.receiverParm ) {
+		idStr::snPrintf( target, sizeof( target ), "owner.getKey( \"source_parm%d\" )", block.receiverParm );
+	} else if ( block.receiverVariable ) {
+		idStr::snPrintf( target, sizeof( target ), "owner.jkxGetTextVar( \"%s\", 1 )", block.name );
+	} else {
+		idStr::snPrintf( target, sizeof( target ), "\"%s\"", block.name );
+	}
 }
 
 static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ MAX_SCRIPT_BLOCKS ], int &count,
-								 int &end, bool &hasNavGoal, icarusTranslation_t &result, bool actorPatrol ) {
+								 int &end, bool &hasNavGoal, icarusTranslation_t &result, bool actorPatrol,
+								 bool arena ) {
 	int					stack[ MAX_SCRIPT_DEPTH ];
 	int					depth  = 0;
 	int					lastClosed = -1;
@@ -989,9 +687,8 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				return false;
 			}
 			const int	parentBegin = depth == 0 ? icarusView_t::FIRST_INSTRUCTION : blocks[ stack[ depth - 1 ] ].begin;
-			const char *label		= NULL;
-			bool		insertLoopClear = false;
-			int			receiverParm	= 0;
+			scriptBlock_t &block	   = blocks[ count ];
+			block = { NULL, instruction.opcode, parentBegin, instruction.offset, offset, 0, 0, false, false };
 			if ( instruction.opcode == ID_ELSE ) {
 				if ( instruction.memberCount != 0 || lastClosed < 0 || blocks[ lastClosed ].opcode != ID_IF ||
 					 blocks[ lastClosed ].parentBegin != parentBegin ||
@@ -1016,45 +713,18 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 					 !( depth == 0 && ( actorPatrol || LoopHasTimedWait( script, offset ) ) ) ) {
 					return false;
 				}
-			} else if ( instruction.opcode != ID_IF ) {
+			} else if ( instruction.opcode == ID_AFFECT ) {
+				if ( !ReadAffect( script, instruction, block, arena ) ) {
+					return false;
+				}
+			} else if ( instruction.opcode == ID_TASK ) {
 				icarusMember_t name;
-				if ( script.AcademySource( ) && instruction.opcode == ID_AFFECT && instruction.memberCount == 4 ) {
-					receiverParm = ReadSourceParmGet( script, instruction, TK_STRING, 4 );
-					if ( !receiverParm ) {
-						return false;
-					}
-				}
-				if ( !script.ReadMember( instruction, receiverParm ? 2 : 0, name ) || !ScriptText( name.Text( ) ) ||
-					 name.Text( )[ 0 ] == '\0' ) {
+				if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, name ) ||
+					 !ScriptText( name.Text( ) ) || !*name.Text( ) ) {
 					return false;
 				}
-				label = name.Text( );
-				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
-					if ( instruction.opcode != ID_TASK && blocks[ stack[ ancestor ] ].opcode == ID_TASK &&
-						 !( instruction.opcode == ID_AFFECT &&
-							( ancestor == depth - 1 ||
-							  ( script.AcademySource( ) && blocks[ stack[ ancestor + 1 ] ].opcode == ID_AFFECT ) ) ) ) {
-						return false;
-					}
-				}
-				if ( instruction.opcode == ID_AFFECT ) {
-					icarusMember_t mode;
-					if ( instruction.memberCount != ( receiverParm ? 4 : 2 ) ||
-						 !script.ReadMember( instruction, instruction.memberCount - 1, mode ) ||
-						 mode.type != TK_FLOAT ) {
-						return false;
-					}
-					const uint32_t value = ReadU32( mode.data );
-					insertLoopClear		 = value == EncodedIdentifier( TYPE_INSERT );
-					if ( !insertLoopClear && value != EncodedIdentifier( TYPE_FLUSH ) ) {
-						return false;
-					}
-				} else if ( instruction.memberCount != 1 ) {
-					return false;
-				}
+				block.name = name.Text( );
 			}
-			blocks[ count ]	 = { label, instruction.opcode, parentBegin, instruction.offset, offset, 0,
-								 0,		insertLoopClear,	false,		 receiverParm };
 			stack[ depth++ ] = count++;
 		} else {
 			if ( depth == 0 || instruction.memberCount != 0 ) {
@@ -1064,56 +734,11 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			scriptBlock_t &block = blocks[ lastClosed ];
 			block.end			 = instruction.offset;
 			block.after			 = offset;
-			if ( block.opcode == ID_TASK ) {
-				for ( int index = lastClosed + 1; index < count; ++index ) {
-					const scriptBlock_t &child = blocks[ index ];
-					if ( child.opcode == ID_AFFECT && child.parentBegin == block.begin &&
-						 !IsArmMoverDispatchTask( script, block, blocks, count ) &&
-						 !IsBedMoverDispatchTask( script, block, blocks, count ) &&
-						 !IsDispatchTask( script, block, blocks, count ) ) {
-						result.offset = child.offset;
-						result.opcode = child.opcode;
-						return false;
-					}
-				}
-			}
-			if ( block.insertLoopClear && !IsInsertedLoopClear( script, block ) ) {
-				const scriptBlock_t *owner		= NULL;
-				const scriptBlock_t *outerOwner = NULL;
-				for ( int ancestor = depth - 1; ancestor >= 0; --ancestor ) {
-					const scriptBlock_t &parent = blocks[ stack[ ancestor ] ];
-					if ( parent.opcode == ID_AFFECT ) {
-						if ( owner != NULL ) {
-							outerOwner = &parent;
-							break;
-						}
-						owner = &parent;
-					}
-				}
-				const bool janRestore = owner != NULL && owner->insertLoopClear && AsciiEqual( owner->name, "kyle" ) &&
-										outerOwner != NULL && !outerOwner->insertLoopClear &&
-										AsciiEqual( outerOwner->name, "jan" ) && AsciiEqual( block.name, "jan" ) &&
-										IsInsertedActorRestore( script, block );
-				const bool doorContinuation = owner != NULL && !owner->insertLoopClear &&
-											  AsciiEqual( owner->name, "jan" ) && AsciiEqual( block.name, "kyle" ) &&
-											  IsInsertedDoorContinuation( script, block, blocks, count );
-				block.insertLoopClear		= false;
-				const bool armContinuation	= depth == 0 && IsInsertedArmContinuation( script, block );
-				const bool walkwaySafety	= depth == 0 && IsInsertedWalkwayPlayerSafety( script, block );
-				const bool alarmJan =
-					AsciiEqual( block.name, "jan" ) && ( depth == 0 ? IsInsertedCombatTalkFlag( script, block )
-																	: owner != NULL && !owner->insertLoopClear &&
-																		  AsciiEqual( owner->name, "imp_booth1" ) &&
-																		  IsInsertedAlarmNavigation( script, block ) );
-				if ( janRestore || doorContinuation || armContinuation || walkwaySafety || alarmJan ||
-					 CanInsertJK3( script, block ) || ( depth == 0 && IsInsertedConcealment( script, block ) ) ||
-					 IsInsertedPresentation( script, block, blocks, count ) ) {
-					block.insertPresentation = true;
-				} else {
-					result.offset = block.offset;
-					result.opcode = block.opcode;
-					return false;
-				}
+			// INSERT and FLUSH use the same command grammar. Only an
+			// immediate loop clear can leave the actor's thread untouched.
+			if ( block.insertPresentation && IsInsertedLoopClear( script, block ) ) {
+				block.insertLoopClear	 = true;
+				block.insertPresentation = false;
 			}
 		}
 	}
@@ -1346,11 +971,11 @@ static bool FormatRegisterWrite( const icarusView_t &script, const icarusInstruc
 }
 
 static const char *ReadRegisterGet( const icarusView_t &script, const icarusInstruction_t &instruction,
-									uint32_t resultType ) {
+									uint32_t resultType, int members ) {
 	icarusMember_t get;
 	icarusMember_t type;
 	icarusMember_t name;
-	if ( instruction.memberCount != 3 || !script.ReadMember( instruction, 0, get ) || get.type != ID_GET ||
+	if ( instruction.memberCount != members || !script.ReadMember( instruction, 0, get ) || get.type != ID_GET ||
 		 get.length != 4 || ReadU32( get.data ) != EncodedIdentifier( ID_GET ) ||
 		 !script.ReadMember( instruction, 1, type ) || type.type != TK_FLOAT || type.length != 4 ||
 		 ReadU32( type.data ) != EncodedIdentifier( resultType ) || !script.ReadMember( instruction, 2, name ) ||
@@ -2954,7 +2579,7 @@ static bool FormatCrystalProperty( const icarusView_t &script, const icarusInstr
 			receiver = &block;
 		}
 	}
-	if ( receiver == NULL ) {
+	if ( !receiver || receiver->receiverParm || receiver->receiverVariable ) {
 		return false;
 	}
 	const bool moving = AsciiEqual( receiver->name, "cinematic3_crystal" );
@@ -3523,7 +3148,7 @@ static bool IsHallRoffAffect( const icarusView_t &script, const icarusInstructio
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode != ID_AFFECT || block.begin != instruction.offset || block.end != instruction.nextOffset ||
-			 block.insertLoopClear || block.insertPresentation ) {
+			 block.receiverVariable || block.receiverParm || block.insertLoopClear || block.insertPresentation ) {
 			continue;
 		}
 		for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
@@ -3548,6 +3173,9 @@ static int FlightClipIndex( const icarusView_t &script, const icarusInstruction_
 		const scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode != ID_AFFECT || block.begin > play.offset || block.end < play.nextOffset ) {
 			continue;
+		}
+		if ( block.receiverVariable || block.receiverParm ) {
+			return -1;
 		}
 		for ( const flightBinding_t &flight : FLIGHT_BINDINGS ) {
 			if ( flight.academy == script.AcademySource( ) && AsciiEqual( block.name, flight.alias ) &&
@@ -3587,7 +3215,8 @@ static int BoundRoffClipIndex( const icarusView_t &script, const icarusInstructi
 		for ( int j = 0; j < i; ++j ) {
 			const scriptBlock_t &affect = blocks[ j ];
 			if ( affect.opcode != ID_AFFECT || affect.begin != task.parentBegin || affect.begin != task.offset ||
-				 affect.insertLoopClear || affect.insertPresentation || !AsciiEqual( affect.name, "hall2b" ) ) {
+				 affect.receiverVariable || affect.receiverParm || affect.insertLoopClear ||
+				 affect.insertPresentation || !AsciiEqual( affect.name, "hall2b" ) ) {
 				continue;
 			}
 			int offset = task.after;
@@ -3750,6 +3379,8 @@ static int AnimationTaskChannels( const char *field ) {
 
 // MarkTask assigns commands to the innermost active group. A DO inside
 // this group starts a different one. Only an explicit WAIT joins it.
+// An AFFECT merely dispatches its sequence. Remote moves and animations
+// belong to the other sequencer and never delay this group's completion.
 static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
 						 int count ) {
 	int channels = 0;
@@ -3760,6 +3391,7 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 		}
 		at = op.nextOffset;
 		switch ( op.opcode ) {
+			case ID_AFFECT:
 			case ID_TASK: {
 				int i = 0;
 				while ( i < count && blocks[ i ].offset != op.offset ) {
@@ -3846,8 +3478,9 @@ static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &ta
 		if ( !script.ReadInstruction( offset, op ) || op.flags ) {
 			return false;
 		}
-		if ( nested || op.opcode == ID_TASK ) {
-			if ( op.opcode == ID_TASK || op.opcode == ID_IF || op.opcode == ID_ELSE || op.opcode == ID_LOOP ) {
+		if ( nested || op.opcode == ID_TASK || op.opcode == ID_AFFECT ) {
+			if ( op.opcode == ID_TASK || op.opcode == ID_AFFECT || op.opcode == ID_IF || op.opcode == ID_ELSE ||
+				 op.opcode == ID_LOOP ) {
 				++nested;
 			} else if ( op.opcode == ID_BLOCK_END ) {
 				--nested;
@@ -4023,8 +3656,8 @@ static const scriptBlock_t *PreviousMotionTask( const icarusView_t &script, cons
 			}
 			continue;
 		}
-		if ( block.receiverParm != receiver->receiverParm || block.parentBegin != receiver->parentBegin ||
-			 idStr::Icmp( block.name, receiver->name ) ) {
+		if ( block.receiverVariable || receiver->receiverVariable || block.receiverParm || receiver->receiverParm ||
+			 block.parentBegin != receiver->parentBegin || idStr::Icmp( block.name, receiver->name ) ) {
 			continue;
 		}
 		const scriptBlock_t *task = FindLocalTask( blocks, count, block.begin, block.end, name );
@@ -4059,7 +3692,8 @@ static const scriptBlock_t *InsertedNavGoal( const icarusView_t &script, const s
 				return NULL;
 			}
 			receiver = &block;
-		} else if ( idStr::Icmp( block.name, receiver->name ) == 0 ) {
+		} else if ( !block.receiverVariable && !receiver->receiverVariable && !block.receiverParm &&
+					!receiver->receiverParm && idStr::Icmp( block.name, receiver->name ) == 0 ) {
 			const scriptBlock_t *task = FindLocalTask( blocks, count, block.begin, before, name );
 			if ( !task ) {
 				return NULL;
@@ -4753,12 +4387,7 @@ static bool WriteTaskRoute( const icarusView_t &script, const char *stem, idFile
 									 context );
 				} else {
 					char target[ 160 ];
-					if ( block->receiverParm ) {
-						idStr::snPrintf( target, sizeof( target ), "owner.getKey( \"source_parm%d\" )",
-										 block->receiverParm );
-					} else {
-						idStr::snPrintf( target, sizeof( target ), "\"%s\"", block->name );
-					}
+					AffectTarget( *block, target );
 					char receiver[ 512 ];
 					idStr::snPrintf( receiver, sizeof( receiver ), "owner.jkxRouteAffect( %s, \"%s:%d\", %s )", target,
 									 stem, block->offset, context );
@@ -4950,23 +4579,24 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( block.opcode == ID_TASK ) {
 				continue;
 			}
-			if ( block.receiverParm ) {
-				if ( arena || block.insertLoopClear || block.insertPresentation ) {
-					return false;
-				}
-				idStr::snPrintf( line, sizeof( line ),
-								 "\towner.jkxAffect( owner.getKey( \"source_parm%d\" ), \"jk3::icarus_%s_affect_%d\", "
-								 "\"%s:%d\" );\n",
-								 block.receiverParm, stem, block.offset, stem, block.offset );
-			} else if ( block.insertLoopClear ) {
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !owner.jkxInsertLoopClear( \"%s\", \"%s:%d\" ) ) { return%s; }\n", block.name,
-								 stem, block.offset, taskBody ? " 0" : "" );
+			char target[ 160 ];
+			AffectTarget( block, target );
+			char dispatch[ 512 ];
+			if ( block.insertLoopClear ) {
+				idStr::snPrintf( dispatch, sizeof( dispatch ),
+								 "\tif ( !owner.jkxInsertLoopClear( %s, \"%s:%d\" ) ) { return%s; }\n", target, stem,
+								 block.offset, taskBody ? " 0" : "" );
 			} else {
-				idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\", \"%sicarus_%s_affect_%d\", \"%s:%d\" );\n",
-								 block.insertPresentation ? "jkxInsertAffect" : "jkxAffect", block.name,
+				idStr::snPrintf( dispatch, sizeof( dispatch ),
+								 "\towner.%s( %s, \"%sicarus_%s_affect_%d\", \"%s:%d\" );\n",
+								 block.insertPresentation ? "jkxInsertAffect" : "jkxAffect", target,
 								 script.AcademySource( ) ? "jk3::" : "", stem, block.offset, stem, block.offset );
 			}
+			if ( !ScriptWrite( file, dispatch, result ) ) {
+				return false;
+			}
+			++result.instructions;
+			continue;
 		} else if ( instruction.opcode == ID_DO ) {
 			icarusMember_t		name;
 			icarusMember_t		waitName;
@@ -5016,8 +4646,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\towner.setKey( \"%s\", \"%s_%d\" );\n",
 								 stem, taskBlock.offset, failureValue, MotionTaskChannel( script, taskBlock ), stem,
 								 taskBlock.offset );
-			} else if ( IsDispatchTask( script, taskBlock, blocks, count ) || ImmediateModelTask( script, taskBlock ) ||
-						SynchronousTask( script, taskBlock ) ) {
+			} else if ( ImmediateModelTask( script, taskBlock ) || SynchronousTask( script, taskBlock ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
 								 taskBlock.offset, failureValue );
 			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
@@ -5071,8 +4700,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				// A literal AFFECT binds this track to the receiver, even when
 				// its BSP entity is exported later than the calling script.
 				idList<icarusRoffRequest_t> &requests = *( *runs )[ 0 ].motions;
-				if ( !receiver || receiver->receiverParm || !path || instruction.flags || requests.Num( ) >= 64 ||
-					 path[ 0 ] == '/' ||
+				if ( !receiver || receiver->receiverParm || receiver->receiverVariable || !path || instruction.flags ||
+					 requests.Num( ) >= 64 || path[ 0 ] == '/' ||
 					 strspn( path, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/-" ) !=
 						 strlen( path ) ) {
 					return false;
@@ -5683,7 +5312,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	int			  end		 = 0;
 	bool		  hasNavGoal = false;
 	const bool	  arena		 = runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse;
-	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol ) ) {
+	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol, arena ) ) {
 		return false;
 	}
 	for ( int i = 0; i < count; ++i ) {
@@ -6202,8 +5831,8 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			// The body writer checks the literal, tag and parameter encodings.
 			supported = op.memberCount >= 4 && op.memberCount <= 9;
 		} else if ( op.opcode == ID_AFFECT ) {
-			// CollectScriptBlocks checks the mode, receiver and matching end.
-			supported = op.memberCount == 2;
+			scriptBlock_t receiver = { };
+			supported			   = ReadAffect( script, op, receiver, true );
 		} else if ( op.opcode == ID_WAIT ) {
 			double minimum;
 			double maximum;

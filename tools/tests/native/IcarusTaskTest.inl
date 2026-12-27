@@ -752,15 +752,41 @@ static void TestIcarusRoutedChildTask( ) {
 // be captured. A retained task can run after its registering thread exits.
 static void TestIcarusLeafRoutes( ) {
 	using namespace ravenIcarus;
+
+	const struct {
+		bool		retained;
+		bool		insert;
+		const char *getter;
+	} cases[] = { { false, false, NULL },	   { true, false, NULL },	 { true, false, "SET_PARM1" },
+				  { true, true, "SET_PARM1" }, { true, false, "alias" }, { true, true, "alias" } };
+
 	for ( int mode = 0; mode < 3; ++mode ) {
-		for ( int retained = 0; retained < ( mode ? 2 : 1 ); ++retained ) {
+		for ( const auto &scenario : cases ) {
+			const bool retained = scenario.retained;
+			const bool variable = scenario.getter && !strcmp( scenario.getter, "alias" );
+			if ( variable && mode == 2 ) {
+				continue;
+			}
 			unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 			const int	  leaf		   = retained ? AddIcarusRunFixtureText( bytes, 8, ID_TASK, "notify" ) : 8;
-			int			  offset	   = AddIcarusLoopFixtureBlock( bytes, leaf, ID_AFFECT, 2 );
-			offset					   = AddCameraFixtureText( bytes, offset, "guard" );
-			offset					   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
-			offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "gate" );
-			offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+			int			  offset	   = AddIcarusLoopFixtureBlock( bytes, leaf, ID_AFFECT, scenario.getter ? 4 : 2 );
+			int			  typeOffset   = 0;
+			if ( scenario.getter ) {
+				offset	   = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+				typeOffset = offset + 8;
+				offset	   = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_STRING ) );
+			}
+			const int nameOffset = offset + 8;
+			offset				 = AddCameraFixtureText( bytes, offset, scenario.getter ? scenario.getter : "guard" );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, float( scenario.insert ? TYPE_INSERT : TYPE_FLUSH ) );
+			if ( scenario.insert ) {
+				offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+				offset = AddCameraFixtureText( bytes, offset, "SET_ANIM_UPPER" );
+				offset = AddCameraFixtureText( bytes, offset, "BOTH_CONSOLE1" );
+			} else {
+				offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "gate" );
+			}
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
 			if ( retained ) {
 				offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
 				offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "notify" );
@@ -772,6 +798,7 @@ static void TestIcarusLeafRoutes( ) {
 			uint64_t			work = 100000;
 			testFile_t			file;
 			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+					   ( mode != 2 || ArenaUseScript( view, result ) ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "leaf", &file, result, failure, work,
 												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
 				   "Leaf AFFECT registration failed" );
@@ -781,8 +808,11 @@ static void TestIcarusLeafRoutes( ) {
 			const char *route  = entry ? strstr( entry, "icarus_register_leaf( owner, owner, \"\" );" ) : NULL;
 			const char *registration =
 				strstr( script, "icarus_register_leaf( entity owner, entity keeper, string group ) {" );
-			char expected[ 128 ];
-			idStr::snPrintf( expected, sizeof( expected ), "owner.jkxRouteAffect( \"guard\", \"leaf:%d\", %s )", leaf,
+			const char *target = variable		   ? "owner.jkxGetTextVar( \"alias\", 1 )"
+								 : scenario.getter ? "owner.getKey( \"source_parm1\" )"
+												   : "\"guard\"";
+			char		expected[ 128 ];
+			idStr::snPrintf( expected, sizeof( expected ), "owner.jkxRouteAffect( %s, \"leaf:%d\", %s )", target, leaf,
 							 retained ? "owner, \"leaf_8\"" : "keeper, group" );
 			const char *capture = registration ? strstr( registration, expected ) : NULL;
 			const char *stop	= registration ? strstr( registration, "\n}" ) : NULL;
@@ -790,13 +820,35 @@ static void TestIcarusLeafRoutes( ) {
 			const char *body =
 				retained ? strstr( script, "float icarus_leaf_task_8( entity owner, float jkxWaitVoice ) {" ) : entry;
 			const char *load = retained && body ? strstr( body, "owner.jkxTaskRoutes( \"leaf_8\" )" ) : route;
-			idStr::snPrintf( expected, sizeof( expected ),
-							 "owner.jkxAffect( \"guard\", \"%sicarus_leaf_affect_%d\", \"leaf:%d\" )",
-							 mode ? "jk3::" : "", leaf, leaf );
+			idStr::snPrintf( expected, sizeof( expected ), "owner.%s( %s, \"%sicarus_leaf_affect_%d\", \"leaf:%d\" )",
+							 scenario.insert ? "jkxInsertAffect" : "jkxAffect", target, mode ? "jk3::" : "", leaf,
+							 leaf );
 			const char *dispatch = body ? strstr( body, expected ) : NULL;
 			const char *end		 = body ? strstr( body, "\n}" ) : NULL;
 			Check( load && dispatch && end && load < dispatch && dispatch < end,
 				   "AFFECT execution did not load the route captured for its source instruction" );
+			if ( scenario.getter ) {
+				PutFloat( bytes + typeOffset, float( TK_FLOAT ) );
+				testFile_t invalid;
+				work = 100000;
+				Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+						   !WriteIcarusScriptWithRuns( view, "scenes/start", "leaf", &invalid, result, failure, work,
+													   LoadIcarusRunFixture, &child, NULL, NULL, false, false,
+													   mode == 2 ) &&
+						   !invalid.bytes.Num( ),
+					   "Retained AFFECT accepted a non-string receiver GET" );
+				if ( !variable ) {
+					PutFloat( bytes + typeOffset, float( TK_STRING ) );
+					memcpy( bytes + nameOffset, "SET_FAKE1", sizeof( "SET_FAKE1" ) );
+					work = 100000;
+					Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+							   !WriteIcarusScriptWithRuns( view, "scenes/start", "leaf", &invalid, result, failure,
+														   work, LoadIcarusRunFixture, &child, NULL, NULL, false, false,
+														   mode == 2 ) &&
+							   !invalid.bytes.Num( ),
+						   "Reserved SET_* receiver was treated as a string variable" );
+				}
+			}
 		}
 	}
 }

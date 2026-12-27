@@ -8251,10 +8251,15 @@ static void TestIcarusBedDispatch( ) {
 			   strstr( text, "jkxMoveToTag( \"bed1_ref\", 2.000 )" ) != NULL &&
 			   strstr( text, "jkxMoveToTag( \"bed4_ref\", 2.000 )" ) != NULL,
 		   "Base examiner dispatch lost the authored receivers, tags, or durations" );
-	bytes[ firstTagText + 3 ] = '4';
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "examiner", NULL, result ) &&
-			   result.opcode == ID_AFFECT,
-		   "Base examiner task admitted a cross-wired ref tag" );
+	bytes[ firstTagText + 3 ] = '9';
+	testFile_t retargeted;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "examiner", &retargeted, result ),
+		   "Mover task rejected an independent destination tag" );
+	retargeted.bytes.Append( 0 );
+	text = reinterpret_cast<const char *>( retargeted.bytes.Ptr( ) );
+	Check( strstr( text, "jkxAffect( \"bed1_model\"" ) && strstr( text, "jkxMoveToTag( \"bed9_ref\", 2.000 )" ) &&
+			   !strstr( text, "jkxMoveToTag( \"bed1_ref\"" ),
+		   "Mover destination was inferred from the receiver name" );
 }
 
 static void TestIcarusReceiverMoveTask( ) {
@@ -8351,6 +8356,7 @@ static void TestIcarusPresentationInsert( ) {
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
 	offset					   = AddCameraFixtureText( bytes, offset, "jan" );
 	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	const int set			   = offset;
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
 	const int field			   = offset;
 	offset					   = AddCameraFixtureText( bytes, offset, "SET_VIEWTARGET" );
@@ -8375,10 +8381,11 @@ static void TestIcarusPresentationInsert( ) {
 			   strstr( qualified, "jk3::icarus_insert_affect_8" ) != NULL &&
 			   strstr( qualified, "owner.jkxViewTarget( \"kyle\" )" ) != NULL,
 		   "Academy callback lost namespace or shared target" );
-	bytes[ field + 8 ] = 'X';
+	bytes[ field + 8 + 4 ] = 'X';
 	testFile_t invalid;
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "insert", &invalid, result ) && result.opcode == 19,
-		   "ICARUS INSERT accepted an unsupported body" );
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "insert", &invalid, result ) &&
+			   result.opcode == 26 && result.offset == set,
+		   "ICARUS INSERT failed to diagnose the unsupported SET field" );
 }
 
 static void TestIcarusPresentationCounterInsert( ) {
@@ -8392,10 +8399,10 @@ static void TestIcarusPresentationCounterInsert( ) {
 	PutInt( bytes + offset, 17 );
 	PutInt( bytes + offset + 4, 4 );
 	offset			 = AddIcarusLoopFixtureNumber( bytes, offset + 12, 0.0f );
-	const int insert = offset;
 	offset			 = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
 	offset			 = AddCameraFixtureText( bytes, offset, "kyle" );
 	offset			 = AddIcarusLoopFixtureNumber( bytes, offset, 55.0f );
+	const int set	 = offset;
 	offset			 = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
 	offset			 = AddCameraFixtureText( bytes, offset, "counter" );
 	const int value	 = offset;
@@ -8426,10 +8433,13 @@ static void TestIcarusPresentationCounterInsert( ) {
 			   strstr( script, "owner.jkxInsertAffect( \"kyle\"" ) != NULL,
 		   "ICARUS INSERT lost the condition, counter mutation, or joined cue" );
 
-	memcpy( bytes + value + 8, "??", 2 );
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "count_voice", NULL, result ) &&
-			   result.opcode == 19 && result.offset == insert,
-		   "ICARUS presentation INSERT accepted a nonnumeric counter assignment" );
+	// A declared string can accept arbitrary text. Corrupt the operand
+	// itself so the failure is independent of the runtime variable type.
+	bytes[ value + 8 ] = '"';
+	Check( view.Open( bytes, offset ) &&
+			   !WriteIcarusScript( view, "count_voice", NULL, result, TestIcarusVoiceSample, &voice ) &&
+			   result.opcode == 26 && result.offset == set,
+		   "ICARUS presentation INSERT accepted a malformed SET operand" );
 }
 
 static void TestIcarusPresentationTailInsert( ) {
@@ -8468,9 +8478,15 @@ static void TestIcarusPresentationTailInsert( ) {
 
 	offset = AddIcarusRunFixtureText( bytes, parentEnd, 29, "parent continues" );
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "conversation", NULL, result ) &&
-			   result.opcode == 19 && result.offset == 8,
-		   "ICARUS accepted a nested presentation followed by parent work" );
+	testFile_t continued;
+	Check( view.Open( bytes, offset ) &&
+			   WriteIcarusScript( view, "conversation", &continued, result, TestIcarusVoiceSample, &voice ),
+		   "ICARUS rejected parent work after a nested INSERT" );
+	continued.bytes.Append( 0 );
+	const char *nested =
+		strstr( reinterpret_cast<const char *>( continued.bytes.Ptr( ) ), "owner.jkxInsertAffect( \"guard_second\"" );
+	Check( nested && strstr( nested, "sys.println( \"parent continues\" )" ),
+		   "ICARUS lost the parent continuation after INSERT" );
 }
 
 static void TestIcarusWalkwaySafetyInsert( ) {
@@ -8482,6 +8498,7 @@ static void TestIcarusWalkwaySafetyInsert( ) {
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
 	offset					   = AddCameraFixtureText( bytes, offset, "SET_INVINCIBLE" );
 	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	const int lockSet		   = offset;
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
 	offset					   = AddCameraFixtureText( bytes, offset, "SET_PLAYER_LOCKED" );
 	const int value			   = offset;
@@ -8500,15 +8517,22 @@ static void TestIcarusWalkwaySafetyInsert( ) {
 			   protection != NULL && lock != NULL && protection < lock,
 		   "ICARUS walkway safety lost insertion or changed safety-command order" );
 	memcpy( bytes + receiver + 8, "test", 4 );
-	testFile_t wrongReceiver;
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway", &wrongReceiver, result ) &&
-			   result.offset == 8 && result.opcode == 19,
-		   "ICARUS walkway safety INSERT accepted the wrong receiver" );
+	testFile_t otherReceiver;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "walkway", &otherReceiver, result ),
+		   "ICARUS safety INSERT rejected another receiver" );
+	otherReceiver.bytes.Append( 0 );
+	script = reinterpret_cast<const char *>( otherReceiver.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxInsertAffect( \"test\", \"icarus_walkway_affect_8\"" ) &&
+			   strstr( script, "owner.jkxSetScriptActorValue( \"SET_INVINCIBLE\", 1 )" ) &&
+			   strstr( script, "$player1.jkxSetActor( \"SET_PLAYER_LOCKED\", 1 )" ),
+		   "ICARUS changed the safety receiver or redirected the global player lock" );
 	memcpy( bytes + receiver + 8, "kyle", 4 );
-	memcpy( bytes + value + 8, "nope", 4 );
+	// Non-true strings unlock the player. A float is not a string operand.
+	offset = AddIcarusLoopFixtureNumber( bytes, value, 1.0f );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
 	testFile_t wrongValue;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway", &wrongValue, result ) &&
-			   result.offset == 8 && result.opcode == 19,
+			   result.offset == lockSet && result.opcode == 26,
 		   "ICARUS walkway safety INSERT accepted the wrong operand" );
 }
 
@@ -9542,14 +9566,27 @@ static void TestIcarusNestedDoorInsert( ) {
 			   strstr( output, "owner.jkxSetActor( \"SET_DONTSHOOT\", 0 )" ) != NULL && voice.calls == 2,
 		   "nested door INSERT lost Kyle continuation order, Jan INSERT, or trigger state" );
 	bytes[ receiver + 8 ] = 'x';
+	testFile_t differentTrigger;
 	Check( view.Open( bytes, offset ) &&
-			   !WriteIcarusScript( view, "door_insert", NULL, result, TestIcarusVoiceSample, &voice ),
-		   "door continuation accepted a different receiver" );
+			   WriteIcarusScript( view, "door_insert", &differentTrigger, result, TestIcarusVoiceSample, &voice ),
+		   "Door continuation rejected another trigger receiver" );
+	differentTrigger.bytes.Append( 0 );
+	output = reinterpret_cast<const char *>( differentTrigger.bytes.Ptr( ) );
+	Check( strstr( output, "owner.jkxAffect( \"xnactive_trig\"" ) &&
+			   strstr( output, "owner.jkxSetTriggerInactive( 0 )" ) &&
+			   !strstr( output, "owner.jkxAffect( \"inactive_trig\"" ),
+		   "Door continuation changed its trigger receiver or state" );
 	bytes[ receiver + 8 ] = 'i';
 	bytes[ wave + 17 ]	  = 'x';
+	testFile_t differentWave;
 	Check( view.Open( bytes, offset ) &&
-			   !WriteIcarusScript( view, "door_insert", NULL, result, TestIcarusVoiceSample, &voice ),
-		   "nested door INSERT accepted an unauthored wave target" );
+			   WriteIcarusScript( view, "door_insert", &differentWave, result, TestIcarusVoiceSample, &voice ),
+		   "Nested door INSERT rejected another wave target" );
+	differentWave.bytes.Append( 0 );
+	output = reinterpret_cast<const char *>( differentWave.bytes.Ptr( ) );
+	Check( strstr( output, "owner.useNamedTarget( \"xpawn_tower_troops1\"" ) &&
+			   !strstr( output, "owner.useNamedTarget( \"spawn_tower_troops1\"" ),
+		   "Nested door INSERT lost the authored wave target" );
 }
 
 static void TestIcarusActorPatrol( ) {
@@ -10854,8 +10891,10 @@ static void TestIcarusArmMoverDispatchTasks( ) {
 		}
 		offset	 = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
 		offset	 = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
+		const int doName   = offset + 8;
 		offset	 = AddCameraFixtureText( bytes, offset, task );
 		offset	 = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
+		const int waitName = offset + 8;
 		offset	 = AddCameraFixtureText( bytes, offset, task );
 		int tail = 0;
 		if ( rotate ) {
@@ -10900,13 +10939,29 @@ static void TestIcarusArmMoverDispatchTasks( ) {
 					   activation != NULL && wait < activation && voice.calls == 1,
 				   "Kyle continuation preserves the wait before enabling the extension trigger" );
 			bytes[ tail ] = 'X';
-			Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "arm_test", NULL, result ),
-				   "arm continuation rejects an unrelated activation target" );
+			testFile_t differentActivation;
+			Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "arm_test", &differentActivation, result,
+																	TestIcarusVoiceSample, &voice ),
+				   "Arm continuation rejected another activation target" );
+			differentActivation.bytes.Append( 0 );
+			generated = reinterpret_cast<const char *>( differentActivation.bytes.Ptr( ) );
+			Check( strstr( generated, "owner.useNamedTarget( \"Xrigger_extend\"" ) &&
+					   !strstr( generated, "owner.useNamedTarget( \"trigger_extend\"" ),
+				   "Arm continuation changed the authored activation target" );
 			bytes[ tail ] = 't';
 		}
-		bytes[ 25 ] = 'X'; // First byte of the task name.
-		Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "arm_test", NULL, result ),
-			   "unrecognized task cannot dispatch nested mover affects" );
+		bytes[ 25 ] = bytes[ doName ] = bytes[ waitName ] = 'X';
+		testFile_t renamed;
+		Check( view.Open( bytes, offset ) &&
+				   WriteIcarusScript( view, "arm_test", &renamed, result, TestIcarusVoiceSample, &voice ),
+			   "Renamed task could not dispatch nested mover affects" );
+		renamed.bytes.Append( 0 );
+		generated = reinterpret_cast<const char *>( renamed.bytes.Ptr( ) );
+		Check( strstr( generated, rotate ? "owner.jkxBindTask( \"Xotate\", \"icarus_group_arm_test_8\" )"
+										 : "owner.jkxBindTask( \"Xxtend\", \"icarus_group_arm_test_8\" )" ) &&
+				   strstr( generated, "owner.jkxAffect( \"claw\"" ) &&
+				   strstr( generated, "icarus_arm_test_task_8( owner, 1 )" ),
+			   "Renamed task lost the exact binding, nested receiver or joined dispatch" );
 	}
 }
 
