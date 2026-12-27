@@ -6395,3 +6395,5 @@ Droid follow-up. Q3ArenaNPC.inl explicitly gates the Seeker branch on !campaign.
 ### XL380 Host controls and body queue
 
 The acknowledged snapshot path sends a corpse attachment only for jkxCorpse. NPC limb delivery retains its own entity, life and replay checks. Verify simultaneous late entry for a body and a severed NPC.
+
+The Academy files ext_data/npcs/mark1.npc and mark2.npc request playerModel mark1 and mark2, but the four assets archives have neither player rig. NPC_AI_Jedi.c requests sound/effects/combustfire.mp3, available in Outcast alone. Keep Academy-only installation independent. By contrast, seeker.npc names remote and the existing arena converter has models/players/remote_sp/lower.md3. Check a separately spawned campaign Seeker through the NPC owner with 30 shots per NPC_spawn.cpp, independently of the inventory deployable.

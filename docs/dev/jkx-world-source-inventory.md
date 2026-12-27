@@ -5319,3 +5319,5 @@ RunnerSoundVoices and RunnerVoiceDelay apply authored count and even distributio
 ### XL380 Host controls and body queue
 
 Campaign score bindings compare parsed intro and loop fields without invoking world targets. Recheck a quoted track pair after reload. Academy MP team colors apply to detached player parts only. Verify a custom tint on an NPC beside the player.
+
+Dependency review for ambient effects and flybys. The installed Academy archives lack both models/map_objects/cairn/welder.glm and models/test/mikeg/tie_fighter.md3 referenced by g_misc.cpp and g_main.cpp. Outcast provides the welder only. The new ring profiles cannot resolve either geometry dependency. Recheck each lookup in the native converter if media changes, then check the welder joint and per-frame fighter pass separately.

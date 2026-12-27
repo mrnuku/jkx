@@ -4194,3 +4194,5 @@ Of 68 Outcast and 92 Academy SP tracks inspected, only camera tracks in kor1, t1
 ### XL380 Host controls and body queue
 
 The two SP CG_StartMusic consumers share the native conversion tokenizer for quoted intro and loop names. Maintained OpenJK handles a distinct loop where original Outcast repeated the intro. Match default extensions, dynamic labels and empty map fallback without firing a target's use script. Check a changed loop and restore. The MP visibility callback adds independent corpse replay without changing crystal synchronization.
+
+Script registry and scene check. LinkIcarusRun rejects an unsupported arena child before linking its descendants. Event_FlushActor requires an active thread and receiver. FlushActorCallbacks walks joined children and stops at the current thread, independent DO task, dying child or other owner. Keep the Academy live gate for voice stop plus continuation of the current thread. A successful two-token music fixture cannot establish that gate.
