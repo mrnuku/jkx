@@ -1839,6 +1839,10 @@ int idEntity::BeginRoff( int clip, int scope, const idAngles &angles ) {
 		spawnArgs.SetBool( "alt_fire", true );
 	}
 	spawnArgs.SetInt( "roff_token", token );
+	if ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// A loop restarts the trajectory without assigning a new ICARUS task.
+		spawnArgs.SetInt( "roff_assignment", token );
+	}
 	spawnArgs.SetInt( "roff_scope", scope );
 	spawnArgs.SetInt( "roff_start", gameLocal.time );
 	spawnArgs.SetInt( "roff_clip", clip );
@@ -1940,6 +1944,7 @@ void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, fl
 		move_thread = 0;
 	}
 	if ( origin ) {
+		spawnArgs.Delete( "roff_assignment" );
 		const bool toSecond = !spawnArgs.GetBool( "script_to_pos2" );
 		if ( jkx::OpenScriptPortal( gameLocal.isMultiplayer, toSecond, spawnArgs.GetBool( "script_travel" ),
 									spawnArgs.GetBool( "adjust_area_portals" ) ) ) {

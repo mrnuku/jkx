@@ -5186,6 +5186,10 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 		SearchStart( home );
 	}
 	if ( order == 12 ) {
+		// Q3_SetBState replaces TID_BSTATE even when the new order is
+		// also BS_ADVANCE_FIGHT. A delayed WAIT owns only its original use.
+		const int serial = spawnArgs.GetInt( "advanceFightSerial" );
+		spawnArgs.SetInt( "advanceFightSerial", serial <= 0 || serial >= 16777215 ? 1 : serial + 1 );
 		spawnArgs.SetBool( "advanceFightPending", true );
 	} else {
 		spawnArgs.Delete( "advanceFightPending" );

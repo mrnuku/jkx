@@ -1,3 +1,75 @@
+static void TestIcarusBehaviorAndRoffTasks( ) {
+	using namespace ravenIcarus;
+	for ( int mode = 0; mode < 3; ++mode ) {
+		const bool arena = mode == 2;
+		for ( int scenario = 0; scenario < 3; ++scenario ) {
+			const bool	  roff		   = scenario == 2;
+			const bool	  delayed	   = scenario != 0;
+			unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+			int			  offset	   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "advance" );
+			if ( roff ) {
+				offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_PLAY, 2 );
+				offset = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+				offset =
+					AddCameraFixtureText( bytes, offset, arena ? "tracks/test" : "roff/cinematic3_crystal_rotate" );
+				offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "track_started" );
+			} else {
+				offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+				offset = AddCameraFixtureText( bytes, offset, "SET_BEHAVIOR_STATE" );
+				offset = AddCameraFixtureText( bytes, offset, "BS_ADVANCE_FIGHT" );
+				offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+				offset = AddCameraFixtureText( bytes, offset, "SET_ANIM_UPPER" );
+				offset = AddCameraFixtureText( bytes, offset, "BOTH_CONSOLE1" );
+			}
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+			offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "advance" );
+			if ( delayed ) {
+				offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "between" );
+			}
+			offset = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "advance" );
+			icarusView_t		view;
+			icarusTranslation_t result;
+			icarusRunFixture_t	child = { };
+			char				failure[ 512 ];
+			uint64_t			work = 100000;
+			testFile_t			file;
+			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+					   WriteIcarusScriptWithRuns( view, "scenes/start", "advance", &file, result, failure, work,
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+				   "Mixed behavior or ROFF task failed to translate" );
+			file.bytes.Append( 0 );
+			const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			const char *first =
+				roff ? ( arena ? "owner.jkxStartNamedRoff( \"tracks/test\" )" : "owner.jkxStartRoff( 0 )" )
+					 : ( arena ? "owner.jkxSetScriptField( \"SET_BEHAVIOR_STATE\", \"BS_ADVANCE_FIGHT\" )"
+							   : "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 12 )" );
+			const char *second =
+				roff ? "owner.useNamedTarget( \"track_started\"" : "owner.jkxPlayUpperAnim( \"BOTH_CONSOLE1\" )";
+			const char *slot   = roff ? "\"script_roff_advance_8\"" : "\"script_behavior_advance_8\"";
+			const char *serial = roff ? "\"roff_token\"" : "\"advanceFightSerial\"";
+			const char *pending =
+				roff ? ( arena ? "\"roff_assignment\"" : "\"roff_active\"" ) : "\"advanceFightPending\"";
+			const char *issued	   = strstr( script, first );
+			const char *token	   = issued ? strstr( issued, slot ) : NULL;
+			const char *assignment = issued ? strstr( issued, serial ) : NULL;
+			const char *next	   = issued ? strstr( issued, second ) : NULL;
+			const char *call	   = "icarus_advance_task_8( owner, 0 )";
+			const char *dispatch   = next ? strstr( next, call ) : NULL;
+			const char *join = delayed && dispatch ? strstr( dispatch, "owner.useNamedTarget( \"between\"" ) : dispatch;
+			const char *wait = issued ? strstr( issued, "sys.waitFrame()" ) : NULL;
+			Check( join && token && token < next && assignment && assignment < next && wait && wait > join &&
+					   !strstr( dispatch + 1, call ) && !strstr( issued + 1, first ),
+				   "Mixed task blocked before issuing all commands or WAIT reissued an order" );
+			// Arena playback can finish while its task assignment is still pending.
+			Check( join && strstr( join, slot ) && strstr( join, serial ) && strstr( join, pending ) &&
+					   ( !roff || !arena || !strstr( join, "\"roff_active\"" ) ) &&
+					   ( roff ||
+						 ( strstr( join, "\"script_upper_advance_8\"" ) && strstr( join, "\"anim_task_upper\"" ) ) ),
+				   "Named WAIT lost the original behavior, animation or ROFF assignment" );
+		}
+	}
+}
+
 static void TestIcarusFacingTask( ) {
 	using namespace ravenIcarus;
 	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -348,6 +420,7 @@ static void TestIcarusNestedTasks( ) {
 }
 
 static void TestIcarusTasks( ) {
+	TestIcarusBehaviorAndRoffTasks( );
 	TestIcarusFacingTask( );
 	TestIcarusMixedActorTask( );
 	TestIcarusParallelTask( );

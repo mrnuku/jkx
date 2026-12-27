@@ -10106,11 +10106,12 @@ static void TestFirstWalkwayJoinedRoff( ) {
 	Check( strstr( script, "owner.jkxAffect( \"hall2b\", \"icarus_walkway_join_affect_8\"" ) != NULL,
 		   "FLUSH must dispatch through the receiver's ICARUS queue" );
 	char		expected[ 96 ];
-	snprintf( expected, sizeof( expected ), "icarus_walkway_join_task_%d( owner, 1 )", task );
+	snprintf( expected, sizeof( expected ), "icarus_walkway_join_task_%d( owner, 0 )", task );
 	const char *join   = strstr( script, expected );
 	const char *action = strstr( script, "owner.useNamedTarget( \"hall2b\"" );
 	Check( join != NULL && action != NULL && join < action && strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
-			   strstr( script, "owner.jkxRoffStatus(" ) != NULL,
+			   strstr( join, "\"roff_complete\"" ) && strstr( join, "\"roff_complete\"" ) < action &&
+			   strstr( join, "\"roff_active\"" ) && strstr( join, "\"roff_active\"" ) < action,
 		   "hall2b activation was emitted before the guarded ROFF completion" );
 	for ( int i = 1; i < 4 && action != NULL; ++i ) {
 		snprintf( expected, sizeof( expected ), "owner.useNamedTarget( \"%s\"", uses[ i ] );
@@ -10157,6 +10158,35 @@ static void TestCampaignNamedRoff( ) {
 										   &motions ) &&
 			   motions.Num( ) == 1,
 		   "invalid named ROFF entered the scene" );
+
+	// Breakable receivers share BeginRoff, but have no idMover status event.
+	offset = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "bridge" );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_TASK, "open" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_PLAY, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+	offset = AddCameraFixtureText( bytes, offset, "test/roffs/open" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_BLOCK_END, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_DO, "open" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_WAIT, "open" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_USE, "opened" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_BLOCK_END, 0 );
+	testFile_t					grouped;
+	idList<icarusRoffRequest_t> groupedMotions;
+	work = 100000;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "prop", &grouped, result, failure, work,
+										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false,
+										  &groupedMotions ) &&
+			   groupedMotions.Num( ) == 1 && !strcmp( groupedMotions[ 0 ].receiver, "bridge" ) &&
+			   !strcmp( groupedMotions[ 0 ].path, "test/roffs/open" ),
+		   "Grouped PLAY lost the literal prop and track dependency" );
+	grouped.bytes.Append( 0 );
+	const char *body = reinterpret_cast<const char *>( grouped.bytes.Ptr( ) );
+	const char *done = strstr( body, "\"roff_complete\"" );
+	Check( done && strstr( done, "owner.useNamedTarget( \"opened\"" ) && !strstr( body, "owner.jkxRoffStatus(" ),
+		   "Grouped prop activation must follow track completion without a mover-only event" );
 
 	offset = AddIcarusLoopFixtureBlock( bytes, 8, 19, 4 );
 	PutInt( bytes + offset, 36 );
@@ -10244,7 +10274,8 @@ static void TestIcarusRoff( ) {
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 	Check( strstr( script, "owner.jkxStartRoff( 1 )" ) != NULL &&
 			   strstr( script, "icarus_roff_task_8( owner, 0 )" ) != NULL &&
-			   strstr( script, "owner.jkxRoffStatus(" ) != NULL,
+			   strstr( script, "\"script_roff_roff_8\", owner.getKey( \"roff_token\" )" ) != NULL &&
+			   !strstr( script, "\"roff_active\"" ),
 		   "ICARUS lost ROFF playback token or detached task semantics" );
 	bytes[ path + 8 ] = 'x';
 	testFile_t invalid;

@@ -2018,12 +2018,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			} else if ( AsciiEqual( text, "bs_flee" ) ) {
 				value = 11;
 			} else if ( AsciiEqual( text, "bs_advance_fight" ) ) {
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !owner.jkxSetActor( \"%s\", 12 ) ) { return%s; }\n"
-								 "\twhile ( !!owner && owner.getHealth() > 0 && owner.getFloatKey( "
-								 "\"advanceFightPending\" ) ) { sys.waitFrame(); }\n",
-								 field, taskBody ? " 0" : "" );
-				return true;
+				value = 12;
 			} else {
 				return false;
 			}
@@ -3600,13 +3595,6 @@ static int BoundRoffClipIndex( const icarusView_t &script, const icarusInstructi
 	return -1;
 }
 
-static bool IsSingleRoffTask( const icarusView_t &script, const scriptBlock_t &task, const scriptBlock_t *blocks,
-							  int count ) {
-	icarusInstruction_t play;
-	return script.ReadInstruction( task.begin, play ) && play.nextOffset == task.end &&
-		   BoundRoffClipIndex( script, play, blocks, count ) >= 0;
-}
-
 static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t sound;
 	icarusMember_t		channel;
@@ -3752,7 +3740,9 @@ enum taskChannel_t {
 	TASK_UPPER	= 16,
 	TASK_LOWER	  = 32,
 	TASK_LOCATION = 64,
-	TASK_FACING	  = 128
+	TASK_FACING	  = 128,
+	TASK_BEHAVIOR = 256,
+	TASK_ROFF	  = 512
 };
 
 // All three angle orders supersede TID_ANGLE_FACE on the receiver.
@@ -3815,6 +3805,12 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 				const int parts = AnimationTaskChannels( field.Text( ) ) | MovementTaskChannel( field.Text( ) );
 				if ( parts ) {
 					channels |= parts;
+				} else if ( AsciiEqual( field.Text( ), "set_behavior_state" ) ) {
+					channels |= TASK_BEHAVIOR;
+				} else if ( AsciiEqual( field.Text( ), "set_temp_bstate" ) ||
+							AsciiEqual( field.Text( ), "set_default_bstate" ) ) {
+					// Only a primary order can hold TID_BSTATE.
+					break;
 				} else if ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) {
 					channels |= TASK_NAV;
 				} else if ( !AsciiEqual( field.Text( ), "set_walking" ) &&
@@ -3823,6 +3819,12 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 				}
 				break;
 			}
+			case ID_PLAY:
+				if ( !ArenaRoffName( script, op ) ) {
+					return 0;
+				}
+				channels |= TASK_ROFF;
+				break;
 			case ID_MOVE:
 				// MOVE with angles owns one command ID. The mover retires
 				// that assignment when either half is replaced.
@@ -4358,12 +4360,92 @@ static bool WriteTaskOrder( const icarusView_t &script, const icarusInstruction_
 	return ScriptWrite( file, line, result );
 }
 
+// Q3_SetBState assigns a task only for a primary advance-and-fight
+// order. A repeated order must release the first waiter even if the
+// actor never left that behavior between commands.
+static bool WriteBehaviorTask( const icarusView_t &script, const icarusInstruction_t &op, const scriptBlock_t *group,
+							   const char *stem, idFile *file, icarusTranslation_t &result ) {
+	icarusMember_t field;
+	icarusMember_t value;
+	if ( !script.ReadMember( op, 0, field ) || !field.Text( ) || !AsciiEqual( field.Text( ), "set_behavior_state" ) ||
+		 !script.ReadMember( op, 1, value ) || !value.Text( ) || !AsciiEqual( value.Text( ), "bs_advance_fight" ) ) {
+		return true;
+	}
+	char line[ 384 ];
+	if ( group ) {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\towner.setKey( \"script_behavior_%s_%d\", owner.getKey( \"advanceFightSerial\" ) );\n", stem,
+						 group->offset );
+	} else {
+		idStr::snPrintf(
+			line, sizeof( line ),
+			"\tstring jkxAdvance%d = owner.getKey( \"advanceFightSerial\" );\n"
+			"\twhile ( !!owner && owner.getHealth() > 0 && owner.getFloatKey( \"advanceFightPending\" ) && "
+			"owner.getKey( \"advanceFightSerial\" ) == jkxAdvance%d ) { sys.waitFrame(); }\n",
+			op.offset, op.offset );
+	}
+	return ScriptWrite( file, line, result );
+}
+
+static bool WriteRoffTask( const scriptBlock_t &task, const char *stem, bool reset, bool arena, bool taskBody,
+						   idFile *file, icarusTranslation_t &result ) {
+	char line[ 768 ];
+	if ( reset ) {
+		idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_roff_%s_%d\", \"\" );\n", stem, task.offset );
+	} else {
+		// SP G_Roff completes the movement slot. Academy's server stops
+		// the trajectory without delivering that callback. In either mode
+		// a newer assignment releases the old group, including a new PLAY.
+		const char *active = arena ? "" : " && owner.getFloatKey( \"roff_active\" )";
+		const int	length = idStr::snPrintf(
+			line, sizeof( line ),
+			"\twhile ( !!owner && owner.getKey( \"script_roff_%s_%d\" ) != \"\" && "
+			"owner.getKey( \"script_roff_%s_%d\" ) == owner.getKey( \"roff_token\" ) && "
+			"owner.getKey( \"roff_token\" ) == owner.getKey( \"roff_assignment\" )%s ) { sys.waitFrame(); }\n",
+			stem, task.offset, stem, task.offset, active );
+		if ( length <= 0 || length >= int( sizeof( line ) ) ) {
+			return false;
+		}
+		if ( !arena ) {
+			if ( !ScriptWrite( file, line, result ) ) {
+				return false;
+			}
+			// Never dispatch post-motion breakage after a failed or cancelled track.
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( !!owner && owner.getKey( \"script_roff_%s_%d\" ) != \"\" && "
+							 "owner.getKey( \"script_roff_%s_%d\" ) == owner.getKey( \"roff_assignment\" ) && "
+							 "!owner.getFloatKey( \"roff_complete\" ) ) { return%s; }\n",
+							 stem, task.offset, stem, task.offset, taskBody ? " 0" : "" );
+		}
+	}
+	return ScriptWrite( file, line, result );
+}
+
 static bool WriteTaskChannels( const scriptBlock_t &task, const char *stem, bool reset, bool arena, bool taskBody,
 							   idFile *file, icarusTranslation_t &result ) {
 	char line[ 512 ];
 	if ( !reset && !ScriptWrite( file, taskBody ? "\tif ( !owner ) { return 0; }\n" : "\tif ( !owner ) { return; }\n",
 								 result ) ) {
 		return false;
+	}
+	if ( ( task.channels & TASK_ROFF ) && !WriteRoffTask( task, stem, reset, arena, taskBody, file, result ) ) {
+		return false;
+	}
+	if ( task.channels & TASK_BEHAVIOR ) {
+		if ( reset ) {
+			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_behavior_%s_%d\", \"\" );\n", stem,
+							 task.offset );
+		} else {
+			idStr::snPrintf(
+				line, sizeof( line ),
+				"\twhile ( !!owner && owner.getHealth() > 0 && owner.getFloatKey( \"advanceFightPending\" ) && "
+				"owner.getKey( \"script_behavior_%s_%d\" ) != \"\" && owner.getKey( \"script_behavior_%s_%d\" ) == "
+				"owner.getKey( \"advanceFightSerial\" ) ) { sys.waitFrame(); }\n",
+				stem, task.offset, stem, task.offset );
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
 	}
 	if ( !arena && ( task.channels & TASK_LOCATION ) ) {
 		if ( reset ) {
@@ -4758,8 +4840,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\towner.setKey( \"%s\", \"%s_%d\" );\n",
 								 stem, taskBlock.offset, failureValue, MotionTaskChannel( script, taskBlock ), stem,
 								 taskBlock.offset );
-			} else if ( IsSingleRoffTask( script, taskBlock, blocks, count ) ||
-						IsDispatchTask( script, taskBlock, blocks, count ) || ImmediateModelTask( script, taskBlock ) ||
+			} else if ( IsDispatchTask( script, taskBlock, blocks, count ) || ImmediateModelTask( script, taskBlock ) ||
 						SynchronousTask( script, taskBlock ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
 								 taskBlock.offset, failureValue );
@@ -4824,7 +4905,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				continue;
 			}
 			const int clipIndex = BoundRoffClipIndex( script, instruction, blocks, count );
-			if ( !taskBody && clipIndex < 0 && script.AcademySource( ) && runs && runs->Num( ) &&
+			if ( ( !taskBody || group ) && clipIndex < 0 && script.AcademySource( ) && runs && runs->Num( ) &&
 				 ( *runs )[ 0 ].motions ) {
 				const char			*path	  = ArenaRoffName( script, instruction );
 				const scriptBlock_t *receiver = NULL;
@@ -4849,25 +4930,25 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::Copynz( request.path, path, sizeof( request.path ) );
 				requests.Append( request );
 				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !owner || owner.jkxStartNamedRoff( \"%s\" ) <= 0 ) { return; }\n", path );
-				if ( !ScriptWrite( file, line, result ) ) {
-					return false;
-				}
-				++result.instructions;
-				continue;
-			}
-			if ( !taskBody || clipIndex < 0 ) {
+								 "\tif ( !owner || owner.jkxStartNamedRoff( \"%s\" ) <= 0 ) { return%s; }\n", path,
+								 taskBody ? " 0" : "" );
+			} else if ( group && clipIndex >= 0 ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner || owner.jkxStartRoff( %d ) <= 0 ) { return 0; }\n", clipIndex );
+			} else if ( taskBody && clipIndex >= 0 ) {
+				// Bodies with ungrouped operations keep their inline join.
+				idStr::snPrintf(
+					line, sizeof( line ),
+					"\tfloat jkxMotion%d = owner.jkxStartRoff( %d );\n"
+					"\tif ( jkxMotion%d <= 0 ) { return 0; }\n"
+					"\tif ( jkxWaitVoice ) {\n"
+					"\t\twhile ( !!owner && owner.jkxRoffStatus( jkxMotion%d ) > 0 ) { sys.waitFrame(); }\n"
+					"\t\tif ( !owner || owner.jkxRoffStatus( jkxMotion%d ) < 0 ) { return 0; }\n"
+					"\t}\n",
+					instruction.offset, clipIndex, instruction.offset, instruction.offset, instruction.offset );
+			} else {
 				return false;
 			}
-			idStr::snPrintf( line, sizeof( line ),
-							 "\tfloat jkxMotion%d = owner.jkxStartRoff( %d );\n"
-							 "\tif ( jkxMotion%d <= 0 ) { return 0; }\n"
-							 "\tif ( jkxWaitVoice ) {\n"
-							 "\t\twhile ( !!owner && owner.jkxRoffStatus( jkxMotion%d ) > 0 ) { sys.waitFrame(); }\n"
-							 "\t\tif ( !owner || owner.jkxRoffStatus( jkxMotion%d ) < 0 ) { return 0; }\n"
-							 "\t}\n",
-							 instruction.offset, clipIndex, instruction.offset, instruction.offset,
-							 instruction.offset );
 		} else if ( instruction.opcode == ID_CAMERA ) {
 			if ( CameraCommand( script, instruction ) == EncodedIdentifier( TYPE_PATH ) ) {
 				if ( !runs || !runs->Num( ) ||
@@ -5204,18 +5285,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				} else if ( !ActivationOperand( script, instruction, fieldName, value ) ) {
 					return false;
 				}
-				// Only Q3_SetBState holds TID_BSTATE for BS_ADVANCE_FIGHT.
-				// Its temporary and default counterparts finish immediately.
-				const char *wait = "";
-				if ( arena && AsciiEqual( fieldName, "set_behavior_state" ) &&
-					 AsciiEqual( value, "bs_advance_fight" ) ) {
-					wait = "\twhile ( !!owner && owner.getHealth() > 0 && owner.getFloatKey( "
-						   "\"advanceFightPending\" ) ) { sys.waitFrame(); }\n";
-				}
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( !owner ) { return%s; }\n\tif ( !owner.jkxSetScriptField( \"%s\", \"%s\" ) ) { "
-								 "return%s; }\n%s",
-								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "", wait );
+								 "return%s; }\n",
+								 taskBody ? " 0" : "", fieldName, value, taskBody ? " 0" : "" );
 			} else if ( const char *slot = ActorBehaviorSlot( fieldName ) ) {
 				icarusMember_t operand;
 				if ( instruction.memberCount != 2 || instruction.flags ||
@@ -5411,6 +5484,17 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		}
 		if ( !ScriptWrite( file, line, result ) ) {
 			return false;
+		}
+		if ( instruction.opcode == ID_SET && !WriteBehaviorTask( script, instruction, group, stem, file, result ) ) {
+			return false;
+		}
+		if ( group && instruction.opcode == ID_PLAY ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\towner.setKey( \"script_roff_%s_%d\", owner.getKey( \"roff_token\" ) );\n", stem,
+							 group->offset );
+			if ( !ScriptWrite( file, line, result ) ) {
+				return false;
+			}
 		}
 		if ( group && ( instruction.opcode == ID_MOVE || instruction.opcode == ID_ROTATE ) ) {
 			const char *key = instruction.opcode == ID_MOVE ? "script_move_task" : "script_rotate_task";
