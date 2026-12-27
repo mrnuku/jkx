@@ -456,8 +456,8 @@ void idEntity::ActivateNamedTargets( const char *target, const char *source, idE
 			return;
 		}
 		entity = receiver.GetEntity( );
-		if ( entity != NULL && !entity->IsUseInactive( ) ) {
-			entity->ProcessEvent( &EV_Activate, activatorRef.GetEntity( ) );
+		if ( entity != NULL && entity->GetInstance( ) == GetInstance( ) && !entity->IsUseInactive( ) ) {
+			jkxScriptRunner::ActivateFrom( entity, this, activatorRef.GetEntity( ) );
 		}
 		if ( owner.GetEntity( ) == NULL ) {
 			return;

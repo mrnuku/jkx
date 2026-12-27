@@ -1,7 +1,7 @@
 #include "../../../Game_local.h"
 #include "../../../../framework/GameDirPolicy.h"
 #include "../../../Projectile.h"
-#include "../../../vehicle/VehicleStatic.h"
+#include "../../vehicle/Emplaced.h"
 #include "ScriptRunner.h"
 #include "TargetName.h"
 #include "../../entity/TargetActions.h"
@@ -59,6 +59,30 @@ void jkxScriptRunner::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( useScriptSelection );
 }
 
+bool jkxScriptRunner::SetScriptEnemy( const idEntity *candidate ) {
+	// Academy MP target_scriptrunner_use assigns other directly. A null
+	// sender clears the previous enemy and FL_NOTARGET is irrelevant.
+	if ( gameLocal.isMultiplayer ) {
+		if ( candidate ) {
+			spawnArgs.SetInt( "script_enemy", gameLocal.GetSpawnId( candidate ) );
+		} else {
+			spawnArgs.Delete( "script_enemy" );
+		}
+		return true;
+	}
+	// Academy G_CheckControlledTurretEnemy credits the user of a mounted gun.
+	// A runner has no client, so it skips the NPC hostility check.
+	if ( candidate && GetGameTitle( ) == jkx::GAME_JK3 && candidate->IsType( jkxEmplaced::Type ) ) {
+		const jkxEmplaced &gun = *static_cast<const jkxEmplaced *>( candidate );
+		candidate			   = gun.GetNumPositions( ) ? gun.GetPosition( 0 )->GetDriver( ) : NULL;
+	}
+	if ( !candidate || candidate->fl.notarget ) {
+		return false;
+	}
+	spawnArgs.SetInt( "script_enemy", gameLocal.GetSpawnId( candidate ) );
+	return true;
+}
+
 void jkxScriptRunner::Event_SetNamedEnemy( const char *target ) {
 	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !*target ) {
 		idThread::ReturnInt( 0 );
@@ -69,9 +93,7 @@ void jkxScriptRunner::Event_SetNamedEnemy( const char *target ) {
 	if ( !idStr::Icmp( target, "none" ) || !idStr::Icmp( target, "null" ) ) {
 		spawnArgs.Delete( "script_enemy" );
 	} else {
-		idEntity *candidate = jkx::FindScriptTargetSP( *this, target );
-		if ( candidate && !candidate->fl.notarget ) {
-			spawnArgs.SetInt( "script_enemy", gameLocal.GetSpawnId( candidate ) );
+		if ( SetScriptEnemy( jkx::FindScriptTargetSP( *this, target ) ) ) {
 			idThread::ReturnInt( 1 );
 			return;
 		}
@@ -98,7 +120,19 @@ void jkxScriptRunner::Event_SetUseScript( float selection ) {
 	idThread::ReturnInt( 1 );
 }
 
+void jkxScriptRunner::ActivateFrom( idEntity *target, const idEntity *other, idEntity *activator ) {
+	if ( target && target->IsType( jkxScriptRunner::Type ) ) {
+		static_cast<jkxScriptRunner *>( target )->UseFrom( other, activator );
+	} else if ( target ) {
+		target->ProcessEvent( &EV_Activate, activator );
+	}
+}
+
 void jkxScriptRunner::Event_Use( idEntity *activator ) {
+	UseFrom( NULL, activator );
+}
+
+void jkxScriptRunner::UseFrom( const idEntity *other, idEntity *activator ) {
 	if ( !gameLocal.world || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ||
 		 ( gameLocal.isMultiplayer &&
 		   ( GetGameTitle( ) != jkx::GAME_JK3 || ( activator && activator->GetInstance( ) != GetInstance( ) ) ) ) ) {
@@ -120,6 +154,9 @@ void jkxScriptRunner::Event_Use( idEntity *activator ) {
 		}
 		CancelEvents( &EV_RunnerExecute );
 	}
+	// Raven target_scriptrunner_use remembers the immediate sender only on
+	// accepted uses. The original activator still owns runonactivator scripts.
+	SetScriptEnemy( other );
 	const int delayMS = int( SEC2MS( delay ) );
 	if ( !delayMS ) {
 		pending = false;

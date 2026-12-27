@@ -35,13 +35,7 @@ static idEntity *NextScriptVictim( idEntity &owner, const char *target, int &ind
 		if ( !idStr::Icmp( target, "self" ) ) {
 			return &owner;
 		}
-		idEntity *enemy = NULL;
-		if ( owner.IsType( idAI::Type ) ) {
-			enemy = static_cast<idAI &>( owner ).GetEnemy( );
-		} else if ( !gameLocal.isMultiplayer && owner.IsType( idPlayer::Type ) ) {
-			enemy = jkx::PlayerLookEnemy( static_cast<idPlayer &>( owner ) );
-		}
-		return enemy && enemy->GetInstance( ) == owner.GetInstance( ) ? enemy : NULL;
+		return ScriptEnemy( owner );
 	}
 	while ( index < ENTITYNUM_MAX_NORMAL ) {
 		idEntity *entity = gameLocal.entities[ index++ ];

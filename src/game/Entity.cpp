@@ -5873,8 +5873,36 @@ void idEntity::ActivateTargets( idEntity *activator ) const {
 			continue;
 		}
 		if ( ent->RespondsTo( EV_Activate ) || ent->HasSignal( SIG_TRIGGER ) ) {
-			ent->Signal( SIG_TRIGGER );
-			ent->ProcessEvent( &EV_Activate, activator );
+			if ( ent->IsType( jkxScriptRunner::Type ) ) {
+				// G_UseTargets passes both the immediate sender and the original
+				// activator. Either can disappear during a native trigger signal.
+				idEntityPtr<const idEntity> sender( this );
+				idEntityPtr<idEntity>		receiver( ent );
+				idEntityPtr<idEntity>		user( activator );
+				if ( ent->GetInstance( ) != GetInstance( ) ) {
+					continue;
+				}
+				ent->Signal( SIG_TRIGGER );
+				if ( !sender.GetEntity( ) ) {
+					return;
+				}
+				ent = receiver.GetEntity( );
+				if ( !ent || ent->IsUseInactive( ) || ent->GetInstance( ) != GetInstance( ) ) {
+					continue;
+				}
+				jkxScriptRunner::ActivateFrom( ent, this, user.GetEntity( ) );
+				activator = user.GetEntity( );
+				if ( !sender.GetEntity( ) ) {
+					return;
+				}
+				ent = receiver.GetEntity( );
+				if ( !ent ) {
+					continue;
+				}
+			} else {
+				ent->Signal( SIG_TRIGGER );
+				ent->ProcessEvent( &EV_Activate, activator );
+			}
 		} 		
 		for ( j = 0; j < MAX_RENDERENTITY_GUI; j++ ) {
 			if ( ent->renderEntity.gui[ j ] ) {

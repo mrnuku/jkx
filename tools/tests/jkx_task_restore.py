@@ -269,7 +269,44 @@ void restoreWorld(entity owner) {
     if (owner.getKey("script_enemy_team") != "" || owner.getKey("script_enemy") == "") { return; }
     sys.println("RESTORE_WARDEN resumed");
 }
+void restorePersonal(entity owner) {
+    sys.println("RESTORE_RUNNER " + owner.getName());
+}
+void restoreIdentity(entity owner) {
+    if (owner != sys.getEntity("task_identity")) { return; }
+    entity user = sys.getEntity("task_user");
+    entity personal = sys.getEntity("task_personal");
+    if (!user || !personal || owner.getKey("script_enemy") == "") { return; }
+    if (owner.getKey("script_enemy") != personal.getKey("script_enemy")) { return; }
+    string relayName = "task_relay_b";
+    if (owner.getFloatKey("count")) { relayName = "task_relay_a"; }
+    entity sender = sys.getEntity(relayName);
+    if (!sender || sender.getFloatKey("authored_kill")) { return; }
+    if (owner.jkxTestTextVar("SET_ENEMY", 1, sender.getKey("source_targetname")) != 1) { return; }
+    owner.jkxKill("enemy", "fixture:kill");
+    if (!sender.getFloatKey("authored_kill")) { return; }
+    owner.removeNamedTarget("enemy", "fixture:remove");
+    sys.wait(0.2);
+    if (sys.getEntity(relayName) || !user || user.getFloatKey("authored_kill")) { return; }
+    if (owner.jkxTestTextVar("SET_ENEMY", 1, "fixture_relay_a") != -1) { return; }
+    sys.println("RESTORE_RUNNER " + relayName);
+    if (relayName == "task_relay_a") {
+        user.useNamedTarget("fixture_relay_b", "fixture:repeat");
+    }
+}
 void beginRestoreTasks() {
+    // A native trigger has an activator but no immediate sender. In SP
+    // an invalid sender must leave the runner's existing enemy alone.
+    entity probe = sys.getEntity("task_probe");
+    if (!probe.setNamedEnemy("fixture_relay_a")) { return; }
+    string prior = probe.getKey("script_enemy");
+    sys.trigger(probe);
+    if (prior == "" || prior != probe.getKey("script_enemy")) { return; }
+    // Both delayed runners must remember A despite a second use by B
+    // while pending. Only the run_on_activator callback belongs to user.
+    entity user = sys.getEntity("task_user");
+    user.useNamedTarget("fixture_relay_a", "fixture:first");
+    user.useNamedTarget("fixture_relay_b", "fixture:pending");
     // Measure from spawn itself. The console can post a runner before
     // the testMission thread has begun executing on its first tick.
     entity fixtureWorld;
@@ -368,6 +405,10 @@ def run(q4, title):
     map_script = "" if title == "jk2" else (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
         encoding="utf-8", errors="replace")
     for result, event, signature in (
+        ("float", "jkxTestTextVar", "string field, float kind, string literal"),
+        ("void", "useNamedTarget", "string target, string source"),
+        ("void", "jkxKill", "string target, string source"),
+        ("void", "removeNamedTarget", "string target, string source"),
         ("float", "jkxSetActor", "string field, float value"),
         ("float", "setNamedEnemy", "string target"),
         ("float", "jkxWaitForParm", "float slot"),
@@ -411,6 +452,13 @@ def run(q4, title):
         "spawn script_runner name task_late_value source_script_targetname late_value",
         "spawn script_runner name task_clock source_script_targetname clock",
         "spawn script_runner name task_repeat source_targetname fixture_warden function restoreRepeat count 3",
+        "spawn script_runner name task_probe",
+        "spawn script_runner name task_user health 100",
+        "spawn relay name task_relay_a source_targetname fixture_relay_a source_target fixture_runner health 100",
+        "spawn relay name task_relay_b source_targetname fixture_relay_b source_target fixture_runner health 100",
+        "spawn script_runner name task_identity source_targetname fixture_runner function restoreIdentity delay 2 count 2",
+        "spawn script_runner name task_personal source_targetname fixture_runner function restorePersonal "
+        "run_on_activator 1 delay 2 count 2",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}",
         "trigger task_delay", "trigger task_gone",
@@ -438,6 +486,11 @@ def run(q4, title):
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
     before, _, after = log.partition("RESTORE_TASK restored")
+    runners = re.findall(r"^RESTORE_RUNNER (\w+)", after, re.M)
+    if re.search(r"^RESTORE_RUNNER ", before, re.M) or runners != [
+        "task_user", "task_relay_a", "task_user", "task_relay_b"
+    ]:
+        raise RuntimeError(f"{title} incorrect runner sender or activator after restore: {runners}")
     if title == "jk3":
         prior = re.findall(r"^RESTORE_NAV (\w+) (\d+)", before, re.M)
         resumed = re.findall(r"^RESTORE_NAV (\w+) (\d+)", after, re.M)

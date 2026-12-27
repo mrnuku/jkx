@@ -108,9 +108,9 @@ void jkxWorldTarget::FireRandom( idEntity *activator, bool randomUse ) {
 	idEntityPtr<idEntity> receiver( choice );
 	idEntityPtr<idEntity> user( activator );
 	choice->Signal( SIG_TRIGGER );
-	if ( self.GetEntity( ) && receiver.GetEntity( ) && !choice->IsUseInactive( ) &&
-		 choice->RespondsTo( EV_Activate ) ) {
-		choice->ProcessEvent( &EV_Activate, user.GetEntity( ) );
+	if ( self.GetEntity( ) && receiver.GetEntity( ) && choice->GetInstance( ) == GetInstance( ) &&
+		 !choice->IsUseInactive( ) && choice->RespondsTo( EV_Activate ) ) {
+		jkxScriptRunner::ActivateFrom( choice, this, user.GetEntity( ) );
 	}
 }
 

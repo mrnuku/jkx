@@ -1,4 +1,39 @@
+static void TestIcarusEnemyCondition( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = 8;
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_IF, 5 );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_STRING ) );
+		offset = AddCameraFixtureText( bytes, offset, "SET_ENEMY" );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, i ? TK_NOT : TK_EQUALS, 0.0f );
+		offset = AddCameraFixtureText( bytes, offset, "relay" );
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "matched" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	}
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "sender", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+			   "Runner enemy comparison rejected" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "owner.jkxTestTextVar( \"SET_ENEMY\", 1, \"relay\" ) == 1" ) &&
+				   strstr( script, "owner.jkxTestTextVar( \"SET_ENEMY\", 1, \"relay\" ) == 0" ),
+			   "Missing enemy must fail both comparisons" );
+	}
+}
+
 static void TestIcarusExpressions( ) {
+	TestIcarusEnemyCondition( );
 	using namespace ravenIcarus;
 	unsigned char bytes[ 2048 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset		= AddIcarusLoopFixtureBlock( bytes, 8, ID_DECLARE, 2 );

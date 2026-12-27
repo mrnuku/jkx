@@ -1,4 +1,6 @@
 #include "../../entity/TargetActions.h"
+#include "../LookEnemy.h"
+#include "TargetName.h"
 #include "../../jk3sp/script/Prisoner.h"
 #include "../../script/Expression.h"
 #include "../../script/Parameter.h"
@@ -188,7 +190,32 @@ static bool ScriptComparisonVector( const char *text, idVec3 &vector ) {
 	return true;
 }
 
+static idEntity *ScriptEnemy( idEntity &owner ) {
+	idEntity *enemy = NULL;
+	if ( owner.IsType( jkxScriptRunner::Type ) ) {
+		// Delayed and repeating runners can outlive their immediate sender.
+		// Never follow a recycled entity slot into a different activation.
+		idEntityPtr<idEntity> sender;
+		if ( sender.SetSpawnId( owner.spawnArgs.GetInt( "script_enemy", "-1" ) ) ) {
+			enemy = sender.GetEntity( );
+		}
+	} else if ( owner.IsType( idAI::Type ) ) {
+		enemy = static_cast<idAI &>( owner ).GetEnemy( );
+	} else if ( !gameLocal.isMultiplayer && owner.IsType( idPlayer::Type ) ) {
+		enemy = jkx::PlayerLookEnemy( static_cast<idPlayer &>( owner ) );
+	}
+	return enemy && enemy->GetInstance( ) == owner.GetInstance( ) ? enemy : NULL;
+}
+
 void idEntity::Event_TestTextVar( const char *name, int type, const char *literal ) {
+	if ( type == SCRIPT_STRING && !idStr::Icmp( name, "SET_ENEMY" ) ) {
+		// Q3_GetString reads the current targetname, not the name at use time.
+		// The Academy server returns failure even when Q3_Kill can use enemy.
+		const idEntity *enemy  = !gameLocal.isMultiplayer && ScriptReceiver( *this ) ? ScriptEnemy( *this ) : NULL;
+		const char	   *target = enemy ? jkx::ScriptTargetName( *enemy ) : NULL;
+		idThread::ReturnInt( target && *target ? int( !idStr::Icmp( target, literal ) ) : -1 );
+		return;
+	}
 	if ( type == SCRIPT_STRING && !idStr::Icmp( name, "SET_FULLNAME" ) ) {
 		const idKeyValue *entry = spawnArgs.FindKey( "fullName" );
 		idThread::ReturnInt( ScriptHasFullName( *this ) && entry ? int( !idStr::Icmp( entry->GetValue( ), literal ) )

@@ -3243,7 +3243,9 @@ static bool FormatTextCondition( const icarusView_t &script, const icarusInstruc
 		 ReadU32( args[ get ].data ) != EncodedIdentifier( ID_GET ) || args[ get + 1 ].type != TK_FLOAT ||
 		 ReadU32( args[ get + 1 ].data ) != EncodedIdentifier( type ) ||
 		 ( !RegisterName( name ) &&
-		   !( !vector && name && AsciiEqual( name, "set_fullname" ) && ( !script.AcademySource( ) || arena ) ) ) ||
+		   !( !vector && name &&
+			  ( AsciiEqual( name, "set_enemy" ) ||
+				( AsciiEqual( name, "set_fullname" ) && ( !script.AcademySource( ) || arena ) ) ) ) ) ||
 		 ( op.type != TK_EQUALS && op.type != TK_NOT ) || op.length != 4 || ReadU32( op.data ) != 0 ||
 		 args[ literal ].type != type ) {
 		return false;
@@ -6098,9 +6100,10 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 				supported = script.ReadMember( op, n, operand );
 				if ( supported && operand.type == ID_GET ) {
 					icarusMember_t name;
-					supported = n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
-								( ComparisonName( name.Text( ), true ) || AsciiEqual( name.Text( ), "set_anim_both" ) ||
-								  AsciiEqual( name.Text( ), "set_fullname" ) );
+					supported =
+						n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
+						( ComparisonName( name.Text( ), true ) || AsciiEqual( name.Text( ), "set_anim_both" ) ||
+						  AsciiEqual( name.Text( ), "set_fullname" ) || AsciiEqual( name.Text( ), "set_enemy" ) );
 				}
 			}
 		}
