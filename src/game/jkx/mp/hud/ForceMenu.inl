@@ -40,6 +40,7 @@ static void DrawForceStarsMP( const jkx::forceMenu_t &menu, int power, float x, 
 }
 
 #include "PlayerSetup.inl"
+#include "../../jk3/weapon/SaberMenuArt.inl"
 #include "../../jk3mp/SaberMenuHud.inl"
 #include "../../jk3sp/weapon/SaberMenuHud.inl"
 
