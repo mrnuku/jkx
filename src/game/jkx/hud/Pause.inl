@@ -70,7 +70,9 @@ bool OpenPause( ) {
 		return false;
 	}
 	const int count = controls.multiplayer ? ( controls.academy ? 12 : 9 ) : 6;
-	if ( controls.page->GetInt( "pause_count" ) != count ||
+	if ( ( controls.multiplayer &&
+		   ( controls.page->GetInt( "about_count" ) != 11 || controls.page->GetInt( "vote_count" ) != 2 ) ) ||
+		 controls.page->GetInt( "pause_count" ) != count ||
 		 controls.page->GetInt( "quit_count" ) != ( controls.multiplayer ? 12 : 9 ) ) {
 		CloseControls( );
 		return false;
@@ -93,6 +95,11 @@ bool OpenPause( ) {
 }
 
 static void BackControls( ) {
+	if ( controls.popup != pausePopup_t::CLOSED ) {
+		controls.row   = controls.popup == pausePopup_t::VOTE ? 6 : 0;
+		controls.popup = pausePopup_t::CLOSED;
+		return;
+	}
 	if ( controls.quit ) {
 		controls.quit = 0;
 		controls.row  = controls.multiplayer ? 8 : 5;
@@ -133,9 +140,51 @@ static int PauseHit( ) {
 	return -1;
 }
 
+// About is entirely decorative. Vote has no default choice. A click
+// outside either window closes it before the underlying strip sees it.
+static bool PausePopupInputMP( const char *op ) {
+	const bool move	 = MenuEqual( op, "move" );
+	const bool click = MenuEqual( op, "click" );
+	const bool vote	 = controls.popup == pausePopup_t::VOTE;
+	if ( move || click ) {
+		controls.pointer	= true;
+		const idVec4 bounds = controls.page->GetVec4( vote ? "vote_rect" : "about_rect" );
+		if ( click && !MenuRect( controls.x, controls.y, bounds.x, bounds.y, bounds.z, bounds.w ) ) {
+			BackControls( );
+			return false;
+		}
+		controls.row = -1;
+		if ( vote ) {
+			for ( int i = 0; i < 2; ++i ) {
+				const idVec4 rect = controls.page->GetVec4( va( "vote%d_rect", i ) );
+				if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
+					controls.row = i;
+					break;
+				}
+			}
+		}
+	}
+	if ( !vote || move ) {
+		return true;
+	}
+	const bool previous = MenuEqual( op, "up" ) || MenuEqual( op, "previous" ) || MenuEqual( op, "wheelup" );
+	if ( previous || MenuEqual( op, "next" ) || MenuEqual( op, "down" ) || MenuEqual( op, "wheeldown" ) ) {
+		controls.pointer = false;
+		controls.row	 = BallotRowMP( controls.row, previous ? -1 : 1 );
+	} else if ( ( click || MenuEqual( op, "enter" ) ) && BallotRowMP( controls.row, 0 ) >= 0 ) {
+		const int row = controls.row;
+		CloseControls( );
+		BallotAction( row );
+	}
+	return true;
+}
+
 static void PauseInput( const char *op ) {
 	if ( MenuEqual( op, "rightclick" ) ) {
 		BackControls( );
+		return;
+	}
+	if ( controls.popup != pausePopup_t::CLOSED && PausePopupInputMP( op ) ) {
 		return;
 	}
 	const bool move	 = MenuEqual( op, "move" );
@@ -189,6 +238,11 @@ static void PauseInput( const char *op ) {
 		return;
 	}
 	const bool arena = controls.multiplayer;
+	if ( arena && ( row == 0 || row == 6 ) ) {
+		controls.popup = row == 0 ? pausePopup_t::ABOUT : pausePopup_t::VOTE;
+		controls.row   = -1;
+		return;
+	}
 	if ( row == ( arena ? 8 : 4 ) ) {
 		controls.quit = 1;
 		controls.row  = QuitFirst;

@@ -12,6 +12,9 @@ def controls_document() -> dict:
     pause = S(doc.boolean("pause"))
     quit_phase = S(doc.number("quit"))
     quit_focus = S(doc.number("quitFocus", -1))
+    about = S(doc.boolean("about"))
+    vote = S(doc.boolean("vote"))
+    vote_focus = S(doc.number("voteFocus", -1))
     siege = S(doc.boolean("siege"))
     group = S(doc.number("group"))
     focus = S(doc.number("focus"))
@@ -164,6 +167,22 @@ def controls_document() -> dict:
         strip.append(picture(f"arena-pause-{i}", "menu_buttonback", 5 + i * 70, 0, 70, 32,
                              additive=True, show=op("==", focus, action)))
     section("arena-pause", AND(multiplayer, pause), strip)
+
+    # ingame_about.menu and ingame_vote.menu inset their items by the
+    # window border. Academy's About image extends beyond its hit region.
+    for name, condition, width, host_width in (
+        ("jk2mp-about", NOT(academy), 320, 300),
+        ("jk3mp-about", academy, 500, 360),
+    ):
+        section(name, AND(condition, multiplayer, pause, about), [
+            picture(name + "-box", "menu_box_ingame", 11, 41, width, 240),
+            picture(name + "-host", "menu_blendbox", 21, 46, host_width, 20, additive=True),
+        ])
+    section("arena-vote", AND(multiplayer, pause, vote), [
+        picture("arena-vote-box", "menu_box_ingame", 431, 41, 80, 68),
+        picture("arena-vote-yes", "menu_buttonback", 433, 45, 76, 30, additive=True, show=op("==", vote_focus, 0)),
+        picture("arena-vote-no", "menu_buttonback", 433, 75, 76, 30, additive=True, show=op("==", vote_focus, 1)),
+    ])
 
     # Both ingame_leave.menu popups retain the strip and reuse the same
     # three highlights. Confirmation prompts have no mouseEnter handler.

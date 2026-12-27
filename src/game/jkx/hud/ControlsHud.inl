@@ -1,5 +1,6 @@
 #include "Controls.h"
 #include "MenuPaint.h"
+#include "../mp/hud/About.inl"
 
 void jkx::DrawControls( ) {
 	const controls_t *state = CurrentControls( );
@@ -14,7 +15,11 @@ void jkx::DrawControls( ) {
 	state->document->SetStateBool( "siege", state->siege );
 	state->document->SetStateFloat( "group", state->group );
 	const bool childFocus = state->quit && state->row >= QuitFirst;
-	state->document->SetStateFloat( "focus", childFocus ? -1 : state->row );
+	const bool popup	  = state->popup != pausePopup_t::CLOSED;
+	state->document->SetStateBool( "about", state->popup == pausePopup_t::ABOUT );
+	state->document->SetStateBool( "vote", state->popup == pausePopup_t::VOTE );
+	state->document->SetStateFloat( "voteFocus", state->popup == pausePopup_t::VOTE ? state->row : -1 );
+	state->document->SetStateFloat( "focus", childFocus || popup ? -1 : state->row );
 	state->document->SetStateFloat( "quit", state->quit );
 	state->document->SetStateFloat( "quitFocus", childFocus ? state->row - QuitFirst : -1 );
 	state->document->SetStateBool( "waiting", state->waiting );
@@ -95,7 +100,7 @@ void jkx::DrawControls( ) {
 		if ( ( state->pause && !label && !PauseAvailable( i ) ) || unavailable ||
 			 ( action >= 0 && !ControlCommand( action ) ) ) {
 			color *= .5f;
-		} else if ( i == state->row && i != -2 ) {
+		} else if ( !popup && i == state->row && i != -2 ) {
 			desc  = page.GetString( slot + "_desc" );
 			color = state->waiting ? idVec4( 1, .2f, .2f, 1 )
 								   : page.GetVec4( child		  ? "quit_focuscolor"
@@ -123,6 +128,9 @@ void jkx::DrawControls( ) {
 			SetupTextMP( state->keys[ action ].c_str( ), x + 8, y, rect.z - offset - 8, color, face, scale, 0, y,
 						 bottom, false );
 		}
+	}
+	if ( popup ) {
+		DrawPausePopupMP( *state, menuTime );
 	}
 	if ( !state->waiting && *desc ) {
 		const float y = page.GetFloat( state->quit ? "quit_descy" : state->pause ? "pause_descy" : "descy" );

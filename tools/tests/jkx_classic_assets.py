@@ -46,6 +46,28 @@ def check_controls(game):
                     raise ValueError(f"Check {title}{mode} exit row {row}")
                 if mode == "mp" and (x, y, w, h) != (left + 2, top + 5 + 30 * (row % 3), width - 4, 30):
                     raise ValueError(f"Check {title} Leave confirmation {row}")
+            if mode == "mp":
+                academy = title == "jk3"
+                if fields["about_count"] != "11" or fields["vote_count"] != "2":
+                    raise ValueError(f"Incomplete {title} About or Vote page")
+                if fields["about_background"] != ("11 41 500 240" if academy else "11 41 320 240"):
+                    raise ValueError(f"Check {title} About backing")
+                types = {int(m[1]) for key in fields if (m := re.fullmatch(r"about_type(\d)_text", key))}
+                if types != set(range(10 if academy else 9)) - ({5} if academy else set()):
+                    raise ValueError(f"Check {title} game type values")
+                masks = ((926, 768, 24) if academy else (448, 448, 8))
+                if tuple(int(fields[k]) for k in ("about6_hidecvar", "about7_showcvar", "about8_showcvar")) != masks:
+                    raise ValueError(f"Check {title} mode-dependent limits")
+                for i in range(11):
+                    if not fields[f"about{i}_text"] or not fields[f"about{i}_cvar"]:
+                        raise ValueError(f"Check {title} About field {i}")
+                for i in range(2):
+                    rect = f"433 {45 + i * 30} 76 30"
+                    if (not fields[f"vote{i}_text"] or fields[f"vote{i}_button"] != rect
+                            or fields[f"vote{i}_rect"] != rect):
+                        raise ValueError(f"Check {title} Vote button {i}")
+            elif "about_count" in fields or "vote_count" in fields:
+                raise ValueError("Arena popups exported in campaign controls")
             joy = ["cl_freelook", "sensitivity", "ui_mousePitch", "m_filter", "in_joystick",
                    "joy_threshold", "joy_xbutton", "joy_ybutton"]
             if mode == "sp" and title == "jk3":
@@ -134,7 +156,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} controls labels for {language}")
-    print("Verified staged controls document, 33 pause actions, 42 exit rows, 228 bindings, mouse, joystick, gameplay options and eight language tables")
+    print("Verified staged controls document, 33 pause actions, 42 exit rows, 26 arena popup rows, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
 def check_languages(game):

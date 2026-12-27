@@ -3,12 +3,26 @@ static bool PauseSiege( ) {
 	return gameLocal.isMultiplayer && SiegeJK3MP( );
 }
 
+static bool BallotAvailable( ) {
+	// Both ingame_vote pages offer Yes and No even when no vote is
+	// running. Let the server check the current ballot and electorate.
+	return gameLocal.isMultiplayer && ControlsAvailable( );
+}
+
+static void BallotAction( int row ) {
+	if ( ( row == 0 || row == 1 ) && BallotAvailable( ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, row == 0 ? "vote yes" : "vote no" );
+	}
+}
+
 static bool PauseArenaAvailable( int row ) {
 	if ( !gameLocal.isMultiplayer || !ArenaMenuAvailableMP( ) || CurrentForceMenuMP( ) ||
 		 cvarSystem->GetCVarBool( "ui_voiceMenu" ) ) {
 		return false;
 	}
 	switch ( row ) {
+		case 0:
+			return true;
 		case 1:	  // Join
 		case 3: { // Player
 			if ( PauseSiege( ) ) {
@@ -25,14 +39,15 @@ static bool PauseArenaAvailable( int row ) {
 		case 5:
 		case 8:
 			return true;
+		case 6:
+			return BallotAvailable( );
 		case 9:
 		case 10:
 			return PauseSiege( ) && SiegePageJK3MP( ) != nullptr;
 		case 11:
 			return PauseSiege( ) && VoiceMenuJK3MP( ) != nullptr;
 		default:
-			// About and both ballot pages need their own presentation.
-			// A console vote here would cast rather than offer a choice.
+			// Calling a vote requires a separate proposal page.
 			return false;
 	}
 }

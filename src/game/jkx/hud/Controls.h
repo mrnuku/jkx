@@ -1,9 +1,11 @@
 #pragma once
 #include "ControlBinding.h"
 #include "Quit.h"
+#include "../mp/hud/About.h"
 
 namespace jkx {
 struct controls_t {
+	pausePopup_t	 popup;
 	const idDict	*page;
 	idUserInterface *document;
 	int				 quit;

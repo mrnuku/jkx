@@ -2,7 +2,28 @@
 
 #include "../../../src/game/jkx/hud/Quit.h"
 
+#include "../../../src/game/jkx/mp/hud/About.h"
+
 namespace {
+constexpr bool CheckArenaPopups( ) {
+	using namespace jkx;
+	for ( int academy = 0; academy < 2; ++academy ) {
+		if ( AboutGameTypeMP( GAME_DM, academy, false, false, false, false ) != 0 ||
+			 AboutGameTypeMP( GAME_DM, academy, false, false, true, false ) != 1 ||
+			 AboutGameTypeMP( GAME_DM, academy, false, false, false, true ) != 2 ||
+			 AboutGameTypeMP( GAME_DUEL, academy, false, true, false, false ) != ( academy ? 4 : 3 ) ||
+			 AboutGameTypeMP( GAME_TDM, academy, false, false, false, false ) != 5 + academy ||
+			 AboutGameTypeMP( GAME_TDM, academy, true, false, false, false ) != 6 + academy ||
+			 AboutGameTypeMP( GAME_CTF, academy, false, false, false, false ) != 7 + academy ||
+			 AboutGameTypeMP( GAME_SP, academy, false, false, false, false ) != -1 ) {
+			return false;
+		}
+	}
+	return BallotRowMP( -1, 0 ) == -1 && BallotRowMP( 2, 0 ) == -1 && BallotRowMP( -1, -1 ) == 1 &&
+		   BallotRowMP( -1, 1 ) == 0 && BallotRowMP( 0, 1 ) == 1 && BallotRowMP( 1, -1 ) == 0;
+}
+
+static_assert( CheckArenaPopups( ) );
 constexpr bool CheckClassicExit( ) {
 	using namespace jkx;
 	for ( int phase = 0; phase <= 4; ++phase ) {
