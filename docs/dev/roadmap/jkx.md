@@ -2548,20 +2548,20 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 8f7da8775cddc5b7245306721b717d5d3049590843e11105e2aca7371861151c -->
+<!-- XL schedule 8b831cf9ee139449e898341637fdc2846eb31a36caf44ca17a2760bba362273b -->
 
-XL0 found 275 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,608 active JKX targets, including 458 scope conflicts. File reviews include 124 candidates, 383 mixed and 35 irregular files.
+XL0 found 271 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,623 active JKX targets, including 458 scope conflicts. File reviews include 124 candidates, 383 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | XL1 | script | Interpreter, runner and task dispatch | — | 5 | 0 | 5 | 5 | 0 | 10 | 137 |
 | XL2 | fx-clock | Effect clocks, scheduling and teardown | — | 3 | 3 | 5 | 3 | 0 | 1 | 0 |
 | XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 6 | 0 |
-| XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 19 | 2 |
+| XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 20 | 2 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
 | XL6 | equip | Inventory, hilt, aim and selection feedback | — | 0 | 1 | 1 | 1 | 0 | 22 | 17 |
-| XL7 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 6 | 0 |
-| XL8 | fx-draw | Primitive and beam submission | fx-sample | 2 | 2 | 2 | 2 | 0 | 10 | 0 |
+| XL7 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 5 | 0 |
+| XL8 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 11 | 0 |
 | XL9 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 2 | 9 | 0 | 7 | 13 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 4 | 1 | 11 | 0 |
 | XL11 | actor | Scripted actor placement and damage guards | script | 3 | 0 | 3 | 2 | 1 | 4 | 49 |
@@ -2597,7 +2597,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | saber | 15 | 24 | 4 |
 | world | 15 | 46 | 4 |
 | npc | 8 | 28 | 1 |
-| vehicle | 9 | 4 | 0 |
+| vehicle | 9 | 3 | 0 |
 | combat | 6 | 7 | 0 |
 | jedi | 5 | 19 | 0 |
 | force | 4 | 25 | 0 |
