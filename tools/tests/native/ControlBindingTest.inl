@@ -102,6 +102,11 @@ static_assert( jkx::ControlFraction( -1, 0, 10 ) == 0 && jkx::ControlFraction( 1
 			   jkx::ControlFraction( 35, 2, 30 ) == 1 );
 static_assert( jkx::ControlFraction( 6, 6, 6 ) == 0 && jkx::ControlTrack( true ) == 96 &&
 			   jkx::ControlTrack( false ) == 128 );
+static_assert( jkx::PauseRow( 5, false, false, false ) == 5 && jkx::PauseRow( 6, true, false, false ) == -1 );
+static_assert( jkx::PauseRow( 2, false, true, false ) == 2 && jkx::PauseRow( 2, true, true, false ) == 3 &&
+			   jkx::PauseRow( 3, true, true, false ) == 2 && jkx::PauseRow( 4, true, true, true ) == 4 );
+static_assert( jkx::PauseRow( 1, true, true, true ) == 9 && jkx::PauseRow( 2, true, true, true ) == 10 &&
+			   jkx::PauseRow( 3, true, true, true ) == 11 && jkx::PauseRow( 9, true, true, true ) == -1 );
 static_assert( jkx::ControlChoice( 0, true, true ) == 2 && jkx::ControlChoice( 0, false, true ) == 1 &&
 			   jkx::ControlChoice( 2, false, false ) == 0 );
 static_assert( jkx::ControlTab( -1 ) == 0 && jkx::ControlTab( -6 ) == 1 && jkx::ControlTab( -7 ) == 2 );

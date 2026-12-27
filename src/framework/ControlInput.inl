@@ -1,6 +1,23 @@
 #include "ControlCapture.h"
 #include "../sys/KeyEventMetadata.h"
 
+// Do not dispatch another Escape. It would reopen the Classic parent.
+static void Session_ClassicHost( const idCmdArgs &args ) {
+	if ( !game || !sessLocal.IsMapSpawned( ) || sessLocal.GetActiveGUI( ) ||
+		 !cvarSystem->GetCVarBool( "ui_retained" ) ) {
+		return;
+	}
+	if ( sessLocal.IsMultiplayer( ) ) {
+		sessLocal.SetGUI( game->StartMenu( ), NULL );
+		return;
+	}
+	sessLocal.StartMenu( false );
+	if ( !idStr::Icmp( args.Argv( 1 ), "settings" ) ) {
+		sessLocal.UpdateRetainedHome( );
+		sessLocal.BeginRetainedPage( "settings" );
+	}
+}
+
 // The campaign owns permission to open a save or load page. The session
 // owns the pause host and must refresh it before requesting a child page.
 static void Session_CampaignStorage( const idCmdArgs &args ) {

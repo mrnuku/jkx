@@ -127,6 +127,9 @@ static void OpenControls( ) {
 	BrowseControls( );
 }
 
+#include "PauseArena.inl"
+#include "Pause.inl"
+
 static int ControlHit( ) {
 	for ( int i = FirstControlTab; i < controls.Count( ); ++i ) {
 		const int group = ControlTab( i );
@@ -183,7 +186,8 @@ void ControlsCommand( const idCmdArgs &args ) {
 		return;
 	}
 	if ( !idStr::Icmp( op, "close" ) ) {
-		CloseControls( );
+		BackControls( );
+
 		return;
 	}
 	if ( !idStr::Icmp( op, "release" ) ) {
@@ -212,6 +216,14 @@ void ControlsCommand( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( controls.pause ) {
+		if ( MenuEqual( op, "move" ) ) {
+			controls.x = MenuCursor( controls.x, atoi( args.Argv( 2 ) ), 640 );
+			controls.y = MenuCursor( controls.y, atoi( args.Argv( 3 ) ), 480 );
+		}
+		PauseInput( op );
+		return;
+	}
 	if ( !idStr::Icmp( op, "move" ) ) {
 		controls.pointer = true;
 		controls.x		 = MenuCursor( controls.x, atoi( args.Argv( 2 ) ), 640 );
@@ -236,7 +248,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 		if ( ControlPreference( controls.group, controls.row ) ) {
 			ChangeControlOption( right, true );
 		} else if ( right ) {
-			CloseControls( );
+			BackControls( );
 		}
 		return;
 	}
@@ -262,9 +274,13 @@ void ControlsCommand( const idCmdArgs &args ) {
 	if ( click ) {
 		controls.row	  = ControlHit( );
 		const idVec4 rect = controls.page->GetVec4( "rect" );
-		if ( controls.row == -3 || controls.row == -4 ||
-			 ( controls.multiplayer && !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) ) {
+		if ( controls.row == -3 ) {
 			CloseControls( );
+			return;
+		}
+		if ( controls.row == -4 ||
+			 ( controls.multiplayer && !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) ) {
+			BackControls( );
 			return;
 		}
 	} else if ( idStr::Icmp( op, "enter" ) ) {

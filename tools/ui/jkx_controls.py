@@ -1,4 +1,4 @@
-"""Classic binding panels beneath the native labels, values and cursor."""
+"""Classic pause and binding panels beneath the native labels, values and cursor."""
 from __future__ import annotations
 
 import build_retained_screens as ui
@@ -9,6 +9,8 @@ def controls_document() -> dict:
     doc = HudDocument("jkx.classic_controls")
     academy = S(doc.boolean("academy"))
     multiplayer = S(doc.boolean("multiplayer"))
+    pause = S(doc.boolean("pause"))
+    siege = S(doc.boolean("siege"))
     group = S(doc.number("group"))
     focus = S(doc.number("focus"))
     waiting = S(doc.boolean("waiting"))
@@ -70,6 +72,10 @@ def controls_document() -> dict:
                     left = op("+", x - 6, op("*", S(doc.number(state)), span))
                     doc.bind(node + ".left", node, "left", op("*", left, 100 / 640))
 
+    def section(name, condition, layers):
+        doc.show(name, condition)
+        groups.append(ui.group(name, {**ui.FULL, "display": ui.keyword("none")}, layers))
+
     def page(name, condition, layers, title, button, row, bindings, slider_layout):
         heading = (.549, .854, 1, 1) if name in ("jk3sp", "jk3mp") else (1, 1, 1, 1)
         layers.append(picture(name + "-title", "menu_blendbox", *title, additive=True, tint=heading))
@@ -97,16 +103,52 @@ def controls_document() -> dict:
             top = op("+", y, op("*", position, height))
             doc.bind(highlight + ".top", highlight, "top", op("*", top, 100 / 480))
         sliders(name, layers, bindings["joy"][1], *slider_layout)
-        doc.show(name, condition)
-        groups.append(ui.group(name, {**ui.FULL, "display": ui.keyword("none")}, layers))
+        section(name, AND(condition, NOT(pause)), layers)
 
-    # ui/ingamecontrols.menu. Leave Outcast's rotating saber halo stages
-    # to the native material pass.
-    page("jk2sp", AND(NOT(academy), NOT(multiplayer)), [
+    # ui/ingame.menu shares the campaign artwork with ingamecontrols.menu.
+    # Keep the Academy side lettering on the same timeline between pages.
+    outcast_sp = AND(NOT(academy), NOT(multiplayer))
+    academy_sp = AND(academy, NOT(multiplayer))
+    section("outcast-art", outcast_sp, [
         picture("frame", "menu1", 0, 0, 640, 480),
         picture("saber", "menu3", 30, 0, 90, 480, additive=True, tint=(.8, .8, .8, 1)),
         picture("outcast", "menu4", 143, 12, 470, 93),
         picture("header", "menu_line", 125, 136, 500, 4),
+    ])
+    section("academy-art", academy_sp, [
+        picture("center", "main_centerblue", 156, 154, 320, 240),
+        picture("left-strip", "menu_side_text_b", 0, 0, 160, 480),
+        picture("left-text", "menu_side_text", 0, 0, 160, 480),
+        picture("right-strip", "menu_side_text_b", 480, 0, 160, 480),
+        picture("right-text", "menu_side_text_right", 480, 0, 160, 480),
+        picture("background", "main_background", 0, 0, 640, 480),
+        picture("academy-logo", "jediacademy", 107, 8, 428, 112),
+        picture("left-frame", "menu_boxes_left", 0, 50, 320, 160),
+        picture("right-frame", "menu_boxes_right", 320, 50, 320, 160),
+    ])
+
+    for name, condition, positions in (
+        ("jk2sp-pause", outcast_sp, ((115, 115), (245, 115), (375, 115), (505, 115), (115, 444), (495, 444))),
+        ("jk3sp-pause", academy_sp, ((7, 126), (170, 126), (340, 126), (502, 126), (255, 444), (455, 444))),
+    ):
+        section(name, AND(condition, pause), [
+            picture(f"{name}-{i}", "menu_buttonback", x, y, 130, 24, additive=True, show=op("==", focus, i))
+            for i, (x, y) in enumerate(positions)
+        ])
+
+    # Arena ingame.menu is a single strip. Academy swaps Add Bot and
+    # Profile, and Siege reuses those slots for chat and objectives.
+    strip = [picture("arena-strip", "menu_top_mp", 0, 0, 640, 32, additive=True)]
+    for i in range(9):
+        action = i
+        if i in (1, 2, 3):
+            ordinary = (1, 3, 2)[i - 1]
+            action = sel(academy, sel(siege, i + 8, ordinary), i)
+        strip.append(picture(f"arena-pause-{i}", "menu_buttonback", 5 + i * 70, 0, 70, 32,
+                             additive=True, show=op("==", focus, action)))
+    section("arena-pause", AND(multiplayer, pause), strip)
+
+    page("jk2sp", outcast_sp, [
         picture("jk2sp-box", "menu_box1", 300, 171, 300, 250),
     ], (150, 145, 450, 16), (120, 170, 30), (305, 171, 300, 20), {
         "movement": (263, range(1, 11)),
@@ -118,16 +160,7 @@ def controls_document() -> dict:
         "other": (383, (2, 3)),
         "joy": (353, (2, 3, 4, 5, 6, 8, 9, 10, 11)),
     }, (464, 211, 331))
-    page("jk3sp", AND(academy, NOT(multiplayer)), [
-        picture("center", "main_centerblue", 156, 154, 320, 240),
-        picture("left-strip", "menu_side_text_b", 0, 0, 160, 480),
-        picture("left-text", "menu_side_text", 0, 0, 160, 480),
-        picture("right-strip", "menu_side_text_b", 480, 0, 160, 480),
-        picture("right-text", "menu_side_text_right", 480, 0, 160, 480),
-        picture("background", "main_background", 0, 0, 640, 480),
-        picture("academy-logo", "jediacademy", 107, 8, 428, 112),
-        picture("left-frame", "menu_boxes_left", 0, 50, 320, 160),
-        picture("right-frame", "menu_boxes_right", 320, 50, 320, 160),
+    page("jk3sp", academy_sp, [
         *panel("jk3sp-box", 261, 186, 340, 225),
     ], (100, 164, 440, 16), (80, 170, 24), (260, 190, 340, 14), {
         "movement": (185, (1, 2, 3, 4, 5, 6, 7, 8, 12, 13)),

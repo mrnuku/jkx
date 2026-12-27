@@ -113,7 +113,7 @@ static void PublishForceMenuMP( ) {
 	forceMenu.touched = false;
 }
 
-static void OpenForceMenuMP( int team, int rank ) {
+static void OpenForceMenuMP( int team, int rank, bool publish = true ) {
 	ClosePlayerSetupMP( false );
 	setupReturnFocusMP	 = -1;
 	const idDict &server = gameLocal.serverInfo;
@@ -132,7 +132,11 @@ static void OpenForceMenuMP( int team, int rank ) {
 								   forceMenu.teamForce, forceMenu.teams, forceMenu.disabled, forceMenu.academy );
 	forceMenu.InitRole( server.GetBool( "g_jediVmerc" ), jkx::HolocronMP( ) || jkx::JediMasterMP( ) );
 	ListPresetsMP( forceMenu );
-	PublishForceMenuMP( );
+	// Opening the parent Player page needs the draft's visibility rules
+	// but must not publish a Force request before the user applies it.
+	if ( publish ) {
+		PublishForceMenuMP( );
+	}
 	if ( !forceMenu.Focusable( forceMenu.selected ) ) {
 		forceMenu.Move( 1 );
 	}

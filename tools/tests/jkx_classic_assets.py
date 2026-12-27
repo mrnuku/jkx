@@ -24,6 +24,16 @@ def check_controls(game):
             for key in ("yes", "no", "autoswitch0", "autoswitch1", "autoswitch2", "joy", "other"):
                 if not fields[key + "_text"]:
                     raise ValueError(f"Missing {title}{mode} {key} label")
+            count = 6 if mode == "sp" else 9 if title == "jk2" else 12
+            if int(fields["pause_count"]) != count:
+                raise ValueError(f"Incomplete {title}{mode} pause menu")
+            for row in range(count):
+                key = f"pause{row}"
+                x, y, w, h = map(float, fields[key + "_rect"].split())
+                bx, by, bw, bh = map(float, fields[key + "_button"].split())
+                if (not fields[key + "_text"] or not 0 <= x < x + w <= 640 or not 0 <= y < y + h <= 480
+                        or not bx <= x + w / 2 <= bx + bw or not by <= y + h / 2 <= by + bh):
+                    raise ValueError(f"Check {title}{mode} pause row {row}")
             joy = ["cl_freelook", "sensitivity", "ui_mousePitch", "m_filter", "in_joystick",
                    "joy_threshold", "joy_xbutton", "joy_ybutton"]
             if mode == "sp" and title == "jk3":
@@ -112,7 +122,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} controls labels for {language}")
-    print("Verified staged controls document, 228 bindings, mouse, joystick, gameplay options and eight language tables")
+    print("Verified staged controls document, 33 pause actions, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
 def check_languages(game):

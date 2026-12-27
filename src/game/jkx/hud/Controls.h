@@ -10,6 +10,9 @@ struct controls_t {
 	int				 row;
 	int				 x;
 	int				 y;
+	bool			 pause;
+	bool			 siege;
+	bool			 parent;
 	bool			 pointer;
 	bool			 dragging;
 	bool			 waiting;
@@ -53,6 +56,8 @@ struct controls_t {
 	}
 };
 
+bool OpenPause( );
+bool PauseAvailable( int row );
 const controls_t *CurrentControls( );
 bool ReadControlOption( const char *command, float &value );
 void CloseControls( );

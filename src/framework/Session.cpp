@@ -12464,7 +12464,11 @@ void idSessionLocal::Frame() {
 
 	//------------ single player game tics --------------
 
-	if ( !mapSpawned || IsGUIActive() ) {
+	// The Classic pause document is painted by the game. Keep drawing
+	// and polling its cursor while dropping elapsed single-player tics.
+	const bool pauseClassic =
+		mapSpawned && !idAsyncNetwork::IsActive( ) && cvarSystem->GetCVarInteger( "ui_classicControls" ) != 0;
+	if ( !mapSpawned || IsGUIActive( ) || pauseClassic ) {
 		if ( !com_asyncInput.GetBool() ) {
 			// early exit, won't do RunGameTic .. but still need to update mouse position for GUIs
 			usercmdGen->GetDirectUsercmd();
@@ -12476,7 +12480,7 @@ void idSessionLocal::Frame() {
 		return;
 	}
 
-	if ( IsGUIActive() ) {
+	if ( IsGUIActive( ) || pauseClassic ) {
 		lastGameTic = latchedTicNumber;
 		UpdateFramePacingStats( requestedWaitMsec, actualWaitMsec, 0 );
 		return;
@@ -12872,6 +12876,7 @@ void idSessionLocal::Init() {
 
 	common->Printf( "-------- Initializing Session --------\n" );
 
+	cmdSystem->AddCommand( "classicHost", Session_ClassicHost, CMD_FL_SYSTEM, "open native menu from Classic pause" );
 	cmdSystem->AddCommand( "classicStorage", Session_CampaignStorage, CMD_FL_SYSTEM,
 						   "open retained save or load page" );
 	cmdSystem->AddCommand( "classicKeyNames", Session_ControlNames, CMD_FL_SYSTEM, "refresh Classic action bindings" );

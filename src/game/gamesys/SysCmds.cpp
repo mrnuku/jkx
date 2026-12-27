@@ -1341,6 +1341,9 @@ static void Cmd_DuelTeam_f( const idCmdArgs &args ) {
 
 #include "../jkx/mp/ForceTemplate.inl"
 #include "../jkx/mp/ForceMenu.inl"
+static const idDict *BotRosterMP( bool menu );
+static const idDict *SiegePageJK3MP( );
+static const idDict *VoiceMenuJK3MP( );
 #include "../jkx/hud/Controls.inl"
 
 static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {

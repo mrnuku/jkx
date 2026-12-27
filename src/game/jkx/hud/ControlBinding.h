@@ -26,6 +26,21 @@ constexpr int StepControl( int row, int step, int count = ControlRows ) {
 	return ( row + ( step < 0 ? -1 : 1 ) + count ) % count;
 }
 
+// The two arena strips share actions, but Academy swaps Player and
+// Add Bot. Siege reuses the same three cells for different actions.
+constexpr int PauseRow( int column, bool academy, bool multiplayer, bool siege ) {
+	if ( column < 0 || column >= ( multiplayer ? 9 : 6 ) ) {
+		return -1;
+	}
+	if ( academy && multiplayer && column >= 1 && column <= 3 ) {
+		if ( siege ) {
+			return column + 8;
+		}
+		return column == 1 ? 1 : 5 - column;
+	}
+	return column;
+}
+
 // Keep the focus IDs of the original three binding groups. The other
 // negative IDs belong to the description, resume, back and heading items.
 constexpr int ControlGroups	  = 9;

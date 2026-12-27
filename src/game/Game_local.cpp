@@ -7358,13 +7358,16 @@ escReply_t idGameLocal::HandleESC( idUserInterface **gui ) {
 		// openQ4: once an Arena match has ended, Escape skips its ceremony to the
 		// report instead of opening a menu that could abandon the result.
 		if ( mpGame.ArenaCampaignOwnsEscape() ) return ESC_IGNORE;
+		if ( jkx::OpenPause( ) ) {
+			return ESC_IGNORE;
+		}
 		*gui = StartMenu();
 		// we may set the gui back to NULL to hide it
 		return ESC_GUI;
 	}
 	idPlayer *player = GetLocalPlayer();
 	if ( player ) {
-		if ( player->HandleESC() ) {
+		if ( player->HandleESC( ) || jkx::OpenPause( ) ) {
 			return ESC_IGNORE;
 		} else {
 			return ESC_MAIN;
