@@ -10033,7 +10033,8 @@ static bool ReadJK2ObjectiveText( assetSet_t &assets, const char *member, jk2Obj
 			++offset;
 		}
 		bytes[ offset ] = 0;
-		idLexer lexer( LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS );
+		// String package references such as 3RD_PERSON are single identifiers.
+		idLexer lexer( LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS | LEXFL_ALLOWNUMBERNAMES );
 		idToken key;
 		if ( offset > start &&
 			 !lexer.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) + start ), offset - start, member ) ) {
