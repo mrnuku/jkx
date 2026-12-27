@@ -7,6 +7,7 @@ static void TestIcarusSequence( ) {
 	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
 	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 250.0f );
+	const int waitValue		   = offset - 4;
 	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "pulse" );
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
 	testFile_t cycle;
@@ -22,6 +23,28 @@ static void TestIcarusSequence( ) {
 		   "Timed cycle yielded twice or lost cancellation" );
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ),
 		   "Arena rejected a timed root loop" );
+	// Raven checks time strictly after the deadline, so even WAIT(0) advances a tick.
+	for ( int academy = 0; academy < 2; ++academy ) {
+		for ( int fraction = 0; fraction < 2; ++fraction ) {
+			PutFloat( bytes + waitValue, fraction ? 0.25f : 0.0f );
+			testFile_t shortPoll;
+			Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+					   ( !academy || ArenaUseScript( view, result ) ) &&
+					   WriteIcarusScript( view, "short_poll", &shortPoll, result ),
+				   "Zero or sub-millisecond root poll rejected" );
+			shortPoll.bytes.Append( 0 );
+			const char *start = strstr( reinterpret_cast<const char *>( shortPoll.bytes.Ptr( ) ),
+										"void icarus_short_poll( entity owner ) {" );
+			const char *loop  = start ? strstr( start, "while ( !!owner ) {" ) : NULL;
+			const char *delay =
+				loop ? strstr( loop, fraction ? "sys.jkxWaitMS( 0.250000000 )" : "sys.jkxWaitMS( 0.000000000 )" )
+					 : NULL;
+			Check( delay && !strstr( loop, "sys.waitFrame();" ) && strstr( delay, "if ( !owner )" ) &&
+					   strstr( delay, "owner.useNamedTarget( \"pulse\"" ),
+				   "Short root poll lost its delay or yielded twice" );
+		}
+	}
+	PutFloat( bytes + waitValue, 250.0f );
 	unsigned char late[ 1024 ];
 	memcpy( late, bytes, 29 );
 	int tail = AddIcarusRunFixtureText( late, 29, ID_USE, "pulse" );
@@ -40,12 +63,35 @@ static void TestIcarusSequence( ) {
 	guard			  = guard ? strstr( guard, "owner.useNamedTarget(" ) : NULL;
 	Check( guard && strstr( guard, "sys.jkxWaitMS(" ), "Late WAIT lost immediate entry or guarded back edge" );
 	PutFloat( late + tail - 13, 0.0f );
-	Check( view.Open( late, tail, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
-			   !WriteIcarusScript( view, "hot", NULL, result ),
-		   "Busy arena loop accepted" );
+	Check( view.Open( late, tail, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScript( view, "late_zero", NULL, result ),
+		   "Late WAIT(0) rejected" );
+	PutFloat( late + tail - 13, -1.0f );
+	for ( int academy = 0; academy < 2; ++academy ) {
+		Check( view.Open( late, tail, bspSettings_t( ), academy != 0 ) &&
+				   ( !academy || !ArenaUseScript( view, result ) ) && !WriteIcarusScript( view, "hot", NULL, result ),
+			   "Negative WAIT accepted as a polling delay" );
+	}
 	PutFloat( bytes + 25, 1200.0f );
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "longpoll", NULL, result ),
 		   "Rejected Academy 1200-iteration poll" );
+	PutFloat( bytes + 25, 4096.0f );
+	testFile_t extended;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScript( view, "extended", &extended, result ),
+		   "Rejected a long timed poll" );
+	extended.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( extended.bytes.Ptr( ) ), "jkxLoop8 < 4096" ),
+		   "Long polling count was clamped" );
+	PutFloat( bytes + 25, 16777218.0f );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
+			   !WriteIcarusScript( view, "overflow", NULL, result ),
+		   "Admitted a loop whose float counter can stall" );
+	PutFloat( late + 25, 4096.0f );
+	Check( view.Open( late, tail, bspSettings_t( ), true ) && !ArenaUseScript( view, result ) &&
+			   !WriteIcarusScript( view, "burst", NULL, result ),
+		   "Admitted an oversized burst without a guaranteed sleep" );
+	PutFloat( late + 25, -1.0f );
 
 	offset = AddIcarusLoopFixtureBlock( bytes, 8, ID_IF, 7 );
 	offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
@@ -96,6 +142,28 @@ static void TestIcarusSequence( ) {
 	tick			 = tick ? strstr( tick, "sys.waitFrame();" ) : NULL;
 	tick			 = tick ? strstr( tick, "owner.jkxCompareActorValues(" ) : NULL;
 	Check( tick && strstr( tick, "sys.jkxWaitMS(" ), "Conditional wait lost guarded back edge" );
+
+	// An IF enclosing the loop must not move its poll outside the condition.
+	unsigned char nested[ 1024 ];
+	memcpy( nested, bytes, offset );
+	int at = AddIcarusLoopFixtureBlock( nested, offset, ID_LOOP, 1 );
+	at	   = AddIcarusLoopFixtureNumber( nested, at, -1.0f );
+	at	   = AddIcarusLoopFixtureBlock( nested, at, ID_WAIT, 1 );
+	at	   = AddIcarusLoopFixtureNumber( nested, at, 0.0f );
+	at	   = AddIcarusRunFixtureText( nested, at, ID_USE, "pulse" );
+	at	   = AddIcarusLoopFixtureBlock( nested, at, ID_BLOCK_END, 0 );
+	at	   = AddIcarusLoopFixtureBlock( nested, at, ID_BLOCK_END, 0 );
+	testFile_t nestedPoll;
+	Check( view.Open( nested, at, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScript( view, "nested_poll", &nestedPoll, result ),
+		   "Conditional nested polling loop rejected" );
+	nestedPoll.bytes.Append( 0 );
+	const char *inside =
+		strstr( reinterpret_cast<const char *>( nestedPoll.bytes.Ptr( ) ), "owner.jkxCompareActorValues(" );
+	inside = inside ? strstr( inside, "while ( !!owner ) {" ) : NULL;
+	inside = inside ? strstr( inside, "sys.jkxWaitMS( 0.000000000 )" ) : NULL;
+	Check( inside && strstr( inside, "owner.useNamedTarget( \"pulse\"" ) && !strstr( inside, "sys.waitFrame();" ),
+		   "Conditional nested poll lost its tick or target" );
 
 	offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "next" );
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );

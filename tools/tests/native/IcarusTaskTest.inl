@@ -853,7 +853,130 @@ static void TestIcarusLeafRoutes( ) {
 	}
 }
 
+static void TestIcarusTimedTaskLoops( ) {
+	using namespace ravenIcarus;
+	for ( int mode = 0; mode < 3; ++mode ) {
+		for ( int count : { -1, 1200 } ) {
+			unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+			int			  offset	   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "poll" );
+			offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_LOOP, 1 );
+			offset					   = AddIcarusLoopFixtureNumber( bytes, offset, float( count ) );
+			offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "begin_tick" );
+			offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+			offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 50 );
+			offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "end_tick" );
+			offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+			offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+			offset					   = AddIcarusRunFixtureText( bytes, offset, ID_DO, "poll" );
+			icarusView_t		view;
+			icarusTranslation_t result;
+			icarusRunFixture_t	child = { };
+			char				failure[ 512 ];
+			uint64_t			work = 100000;
+			testFile_t			file;
+			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+					   ( mode != 2 || ArenaUseScript( view, result ) ) &&
+					   WriteIcarusScriptWithRuns( view, "scenes/start", "poll", &file, result, failure, work,
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+				   "ICARUS rejected a timed loop inside a retained task" );
+			file.bytes.Append( 0 );
+			const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			const char *loop   = strstr( script, count < 0 ? "while ( !!owner ) {" : " < 1200 ) {" );
+			const char *begin  = loop ? strstr( loop, "owner.useNamedTarget( \"begin_tick\"" ) : NULL;
+			const char *wait   = begin ? strstr( begin, "sys.jkxWaitMS( 50.000000000 );" ) : NULL;
+			const char *end	   = wait ? strstr( wait, "owner.useNamedTarget( \"end_tick\"" ) : NULL;
+			const char *lost   = wait ? strstr( wait, "if ( !owner ) { return 0; }" ) : NULL;
+			Check( end && lost && lost < end && strstr( end, "icarus_poll_task_8( owner, 0 )" ),
+				   "Timed task loop lost its count, dispatch or owner check after WAIT" );
+			const char *guard = loop ? strstr( loop, "sys.waitFrame();" ) : NULL;
+			const char *stop  = guard ? strstr( guard, "if ( !owner ) { return 0; }" ) : NULL;
+			Check( count < 0 ? stop && begin && stop < begin : !guard || ( begin && guard > begin ),
+				   "Task back edge failed to return a float after yielding or throttled a finite loop" );
+		}
+	}
+}
+
+// A synchronous DO suspends its caller. A declaration or a detached AFFECT
+// does not, even when the child body itself contains a timed WAIT.
+static void TestIcarusLoopWaitOwners( ) {
+	using namespace ravenIcarus;
+
+	enum scenario_t {
+		CALL_TASK,
+		DECLARE_ONLY,
+		DETACHED_WAIT,
+		RECEIVER_LOOP
+	};
+
+	for ( scenario_t scenario : { CALL_TASK, DECLARE_ONLY, DETACHED_WAIT, RECEIVER_LOOP } ) {
+		unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  offset	   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "poll" );
+		if ( scenario != RECEIVER_LOOP ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_LOOP, 1 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, -1 );
+		}
+		const int childOffset = offset;
+		if ( scenario == CALL_TASK || scenario == DECLARE_ONLY ) {
+			offset = AddIcarusRunFixtureText( bytes, offset, ID_TASK, "pause" );
+		} else {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_AFFECT, 2 );
+			offset = AddCameraFixtureText( bytes, offset, "guard" );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+		}
+		if ( scenario == RECEIVER_LOOP ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_LOOP, 1 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, -1 );
+		}
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 75 );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+		if ( scenario == CALL_TASK ) {
+			offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "pause" );
+		}
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "tick" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "poll" );
+		for ( int mode = 0; mode < 3; ++mode ) {
+			icarusView_t		view;
+			icarusTranslation_t result;
+			icarusRunFixture_t	child = { };
+			char				failure[ 512 ];
+			uint64_t			work = 100000;
+			testFile_t			file;
+			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ), "Invalid wait owner fixture" );
+			const bool translated =
+				WriteIcarusScriptWithRuns( view, "scenes/start", "pause", &file, result, failure, work,
+										   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 );
+			if ( scenario == DECLARE_ONLY || scenario == DETACHED_WAIT ) {
+				Check( !translated && !file.bytes.Num( ),
+					   "An inactive or detached WAIT authorized a runaway task loop" );
+				continue;
+			}
+			Check( translated && ( mode != 2 || ArenaUseScript( view, result ) ),
+				   "Timed child loop failed to translate" );
+			file.bytes.Append( 0 );
+			const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			const char *loop   = strstr( script, "while ( !!owner ) {" );
+			const char *wait   = strstr( script, "sys.jkxWaitMS( 75.000000000 );" );
+			if ( scenario == CALL_TASK ) {
+				char call[ 96 ];
+				idStr::snPrintf( call, sizeof( call ), "icarus_pause_task_%d( owner, 0 )", childOffset );
+				const char *invoke = loop ? strstr( loop, call ) : NULL;
+				Check( wait && invoke && strstr( invoke, "owner.useNamedTarget( \"tick\"" ),
+					   "Timed DO was not dispatched inside the polling loop" );
+			} else {
+				Check( loop && wait && wait > loop && strstr( wait, "if ( !owner ) { return; }" ) &&
+						   strstr( script, "owner.jkxAffect( \"guard\"" ),
+					   "AFFECT lost its independent timed loop" );
+			}
+		}
+	}
+}
+
 static void TestIcarusTasks( ) {
+	TestIcarusLoopWaitOwners( );
+	TestIcarusTimedTaskLoops( );
 	TestIcarusLeafRoutes( );
 	TestIcarusRoutedChildTask( );
 	TestIcarusForwardAffectTask( );

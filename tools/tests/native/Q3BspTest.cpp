@@ -8010,8 +8010,21 @@ static void TestIcarusActorSignals( ) {
 	icarusView_t		view;
 	icarusTranslation_t result;
 	testFile_t			output;
-	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "student", NULL, result ),
-		   "unbounded foreground loop accepted" );
+	testFile_t			foreground;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+			   WriteIcarusScript( view, "student", &foreground, result ),
+		   "Foreground signal loop rejected" );
+	foreground.bytes.Append( 0 );
+	// The first signal is already latched. Guard the next iteration even
+	// when the first WAITSIGNAL required no suspension.
+	const char *signal = strstr( reinterpret_cast<const char *>( foreground.bytes.Ptr( ) ),
+								 "owner.jkxScriptSignal( \"Student Line\", 1 )" );
+	const char *guard  = signal ? strstr( signal, "while ( !!owner )" ) : NULL;
+	guard			   = guard ? strstr( guard, " == sys.jkxScriptFrame() ) {" ) : NULL;
+	guard			   = guard ? strstr( guard, "sys.waitFrame();\n\t\tif ( !owner ) { return; }" ) : NULL;
+	guard			   = guard ? strstr( guard, " = sys.jkxScriptFrame();" ) : NULL;
+	guard			   = guard ? strstr( guard, "!owner.jkxScriptSignal( \"Student Line\", 0 )" ) : NULL;
+	Check( guard && strstr( guard, "if ( !owner ) { return; }" ), "Prelatched signal lost re-entry or owner guard" );
 	Check( WriteIcarusScript( view, "student", &output, result, NULL, NULL, true ), "actor spawn loop rejected" );
 	icarusRunFixture_t fixture = { bytes, offset, 0 };
 	char			   failure[ 512 ];
@@ -8021,10 +8034,15 @@ static void TestIcarusActorSignals( ) {
 		   "linked spawn rejected" );
 	unsigned char root[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const int	  length	  = AddIcarusRunFixtureText( root, 8, 32, "scenes/end" );
+	testFile_t	  child;
 	Check( view.Open( root, length, bspSettings_t( ), true ) &&
-			   !WriteIcarusScriptWithRuns( view, "scenes/start", "start", NULL, result, failure, work,
-										   LoadIcarusRunFixture, &fixture, NULL, NULL, true ) &&
-			   fixture.loads == 1 && !strcmp( failure, "scripts/scenes/end.ibi" ),
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "start", &child, result, failure, work,
+										  LoadIcarusRunFixture, &fixture, NULL, NULL, true ) &&
+			   fixture.loads == 1,
+		   "Child RUN signal loop rejected" );
+	child.bytes.Append( 0 );
+	const char *childLoop = strstr( reinterpret_cast<const char *>( child.bytes.Ptr( ) ), "while ( !!owner )" );
+	Check( childLoop && strstr( childLoop, "!owner.jkxScriptSignal( \"Student Line\", 0 )" ),
 		   "child RUN inherited spawn lifetime" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -10606,6 +10624,65 @@ static void TestIcarusLoopConditions( ) {
 	}
 }
 
+static void TestIcarusNegativeLoops( ) {
+	using namespace ravenIcarus;
+	// CheckLoop truncates toward zero before testing the count at the
+	// back edge. A draw between -1 and zero therefore runs exactly once.
+	for ( int mode = 0; mode < 3; ++mode ) {
+		for ( int scenario = 0; scenario < 4; ++scenario ) {
+			const bool	  randomCount  = ( scenario & 1 ) != 0;
+			const bool	  timed		   = scenario < 2;
+			unsigned char bytes[ 160 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+			int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, ID_LOOP, randomCount ? 3 : 1 );
+			if ( randomCount ) {
+				offset = AddCameraFixtureTypedFloat( bytes, offset, ID_RANDOM, 0 );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, -2.5f );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, -0.5f );
+			} else {
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, -2 );
+			}
+			if ( timed ) {
+				offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, randomCount ? 0 : 250 );
+			}
+			offset						= AddIcarusRunFixtureText( bytes, offset, ID_USE, "gate" );
+			offset						= AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+			icarusRunFixture_t	fixture = { };
+			icarusView_t		view;
+			icarusTranslation_t result;
+			testFile_t			output;
+			char				failure[ 512 ];
+			uint64_t			work = 2048;
+			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ), "Negative LOOP fixture rejected" );
+			if ( mode == 2 ) {
+				Check( ArenaUseScript( view, result ) == timed, "Arena negative LOOP sleep admission" );
+			}
+			Check( WriteIcarusScriptWithRuns( view, "scenes/start", "negative", &output, result, failure, work,
+											  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false,
+											  mode == 2 ) == timed,
+				   "Negative LOOP conversion must require a yield" );
+			if ( !timed ) {
+				continue;
+			}
+			output.bytes.Append( 0 );
+			const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+			const char *body   = strstr( script, "while ( !!owner )" );
+			if ( randomCount ) {
+				const char *draw	 = strstr( script, "float jkxLoop8 = -2.5 + sys.random( 2 );" );
+				const char *negative = draw ? strstr( draw, "if ( jkxLoop8 <= -1 ) { jkxLoop8 = -1; }" ) : NULL;
+				const char *once   = negative ? strstr( negative, "else if ( jkxLoop8 < 1 ) { jkxLoop8 = 1; }" ) : NULL;
+				const char *finite = once ? strstr( once, "else { jkxLoop8 = sys.floor( jkxLoop8 ); }" ) : NULL;
+				body			   = finite ? strstr( finite, "while ( !!owner && jkxLoop8 != 0 )" ) : NULL;
+				Check( body && strstr( body, "if ( jkxLoop8 > 0 ) { jkxLoop8 = jkxLoop8 - 1; }" ) &&
+						   strstr( script, "sys.random( 1 );" ),
+					   "Negative random LOOP lost routing draw, truncation or infinite sentinel" );
+			}
+			const char *wait = body ? strstr( body, randomCount ? "sys.jkxWaitMS( 0" : "sys.jkxWaitMS( 250" ) : NULL;
+			Check( wait && strstr( wait, "owner.useNamedTarget(" ), "Negative LOOP lost WAIT before USE" );
+		}
+	}
+}
+
 static void TestAcademyDisplayHilt( ) {
 	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
@@ -11838,6 +11915,7 @@ int main( int argc, char **argv ) {
 	TestIcarusTimedBodyHold( );
 	TestIcarusRandomUseScript( );
 	TestIcarusLoopConditions( );
+	TestIcarusNegativeLoops( );
 	TestIcarusTaskRouting( );
 	TestIcarusRunRouteDraws( );
 	TestAcademyDisplayHilt( );

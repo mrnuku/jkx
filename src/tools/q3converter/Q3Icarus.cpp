@@ -464,6 +464,7 @@ struct scriptBlock_t {
 	bool		receiverGroup = false;
 	bool		retainsRoutes = false;
 	bool		receiverVariable = false;
+	bool		checkLoopWait	 = false;
 };
 
 static int ReadSourceParmGet( const icarusView_t &script, const icarusInstruction_t &instruction, uint32_t resultType,
@@ -512,22 +513,26 @@ static bool MatchNamedCommand( const icarusView_t &script, int &offset, uint32_t
 	return true;
 }
 
+// A native script float must still advance by one at every iteration.
+// Keep the original burst limit for loops without an unconditional sleep.
+static const float MAX_EXACT_LOOP_COUNT = 16777216.0f;
+static const float MAX_LOOP_BURST		= 2048.0f;
+
 static bool ReadLiteralLoopCount( const icarusView_t &script, const icarusInstruction_t &instruction, int &count ) {
 	icarusMember_t member;
-	if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) || member.type != TK_FLOAT ) {
+	if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) || member.type != TK_FLOAT ||
+		 member.length != 4 ) {
 		return false;
 	}
 	const uint32_t bits = ReadU32( member.data );
 	float		   authored;
 	memcpy( &authored, &bits, sizeof( authored ) );
-	// Authored timed polling loops exceed 1024 (including the Academy
-	// light/dark choice). Keep a finite import limit for nested loops.
-	if ( !( authored >= -1.0f && authored <= 2048.0f ) ) {
+	if ( !( authored >= -2147483648.0f && authored <= MAX_EXACT_LOOP_COUNT ) ) {
 		return false;
 	}
 	// CheckLoop truncates first and enters the body before checking zero.
 	const int iterations = int( authored );
-	count				 = iterations == 0 ? 1 : iterations;
+	count				 = iterations < 0 ? -1 : Max( 1, iterations );
 	return true;
 }
 
@@ -552,7 +557,7 @@ static bool ReadLoopRange( const icarusView_t &script, const icarusInstruction_t
 		const uint32_t bits = ReadU32( member.data );
 		float		   value;
 		memcpy( &value, &bits, sizeof( value ) );
-		if ( !( value >= 0.0f && value <= 1024.0f ) ) {
+		if ( !( value >= -2147483648.0f && value <= MAX_EXACT_LOOP_COUNT ) ) {
 			return false;
 		}
 		if ( i == 1 ) {
@@ -565,6 +570,7 @@ static bool ReadLoopRange( const icarusView_t &script, const icarusInstruction_t
 	return true;
 }
 
+// CTaskManager::Wait uses a strict deadline. WAIT(0) still gives up this update.
 static bool StartsWithTimedWait( const icarusView_t &script, int offset ) {
 	icarusInstruction_t wait;
 	if ( !script.ReadInstruction( offset, wait ) || wait.opcode != ID_WAIT || wait.flags ) {
@@ -574,39 +580,55 @@ static bool StartsWithTimedWait( const icarusView_t &script, int offset ) {
 	double		   maximum;
 	icarusMember_t first;
 	if ( wait.memberCount == 1 ) {
-		return WaitMilliseconds( script, wait, 0, minimum ) && minimum >= 1;
+		return WaitMilliseconds( script, wait, 0, minimum ) && minimum >= 0;
 	}
 	return wait.memberCount == 3 && script.ReadMember( wait, 0, first ) && first.type == ID_RANDOM &&
-		   WaitMilliseconds( script, wait, 1, minimum ) && minimum >= 1 &&
-		   WaitMilliseconds( script, wait, 2, maximum ) && maximum >= 1;
+		   WaitMilliseconds( script, wait, 1, minimum ) && minimum >= 0 &&
+		   WaitMilliseconds( script, wait, 2, maximum ) && maximum >= 0;
 }
 
-// A conditional WAIT can advance this sequencer, but a TASK declaration or
-// AFFECT receiver sleeps independently. Stop at this loop's own block end.
-static bool LoopHasTimedWait( const icarusView_t &script, int offset ) {
-	int					depth	 = 0;
-	int					detached = 0;
-	icarusInstruction_t op;
-	while ( script.ReadInstruction( offset, op ) ) {
-		if ( op.opcode == ID_BLOCK_END ) {
-			if ( !depth ) {
-				break;
-			}
-			if ( detached == depth ) {
-				detached = 0;
-			}
-			--depth;
-		} else if ( op.opcode == ID_AFFECT || op.opcode == ID_TASK ) {
-			++depth;
-			if ( !detached ) {
-				detached = depth;
-			}
-		} else if ( op.opcode == ID_LOOP || op.opcode == ID_IF || op.opcode == ID_ELSE ) {
-			++depth;
-		} else if ( !detached && op.opcode == ID_WAIT && StartsWithTimedWait( script, offset ) ) {
-			return true;
+static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int count, int scope, int offset,
+										   const char *name );
+
+// DO borrows its task on this sequencer, even when the declaration is
+// later in the file. A declaration alone and an AFFECT on another actor
+// cannot put the caller to sleep. Conditional waits still need a guard.
+static bool LoopCanWait( const icarusView_t &script, const scriptBlock_t *blocks, int count,
+						 const scriptBlock_t &sequence, bool *visited ) {
+	const int index = int( &sequence - blocks );
+	if ( visited[ index ] ) {
+		return false;
+	}
+	visited[ index ] = true;
+	int offset		 = sequence.begin;
+	while ( offset < sequence.end ) {
+		icarusInstruction_t op;
+		if ( !script.ReadInstruction( offset, op ) ) {
+			return false;
 		}
 		offset = op.nextOffset;
+		if ( op.opcode == ID_TASK || op.opcode == ID_AFFECT ) {
+			int i = index + 1;
+			while ( i < count && blocks[ i ].offset != op.offset ) {
+				++i;
+			}
+			if ( i == count ) {
+				return false;
+			}
+			offset = blocks[ i ].after;
+		} else if ( op.opcode == ID_WAITSIGNAL ||
+					( op.opcode == ID_WAIT && StartsWithTimedWait( script, op.offset ) ) ) {
+			return true;
+		} else if ( op.opcode == ID_DO ) {
+			icarusMember_t name;
+			if ( op.memberCount == 1 && script.ReadMember( op, 0, name ) && name.Text( ) ) {
+				const scriptBlock_t *child =
+					FindLocalTask( blocks, count, sequence.begin, icarusView_t::MAX_BYTES, name.Text( ) );
+				if ( child && LoopCanWait( script, blocks, count, *child, visited ) ) {
+					return true;
+				}
+			}
+		}
 	}
 	return false;
 }
@@ -698,20 +720,19 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 			} else if ( instruction.opcode == ID_LOOP ) {
 				float iterations;
 				float maximum;
-				if ( !ReadLoopRange( script, instruction, iterations, maximum ) ) {
+				if ( !ReadLoopRange( script, instruction, iterations, maximum ) ||
+					 ( Max( iterations, maximum ) > MAX_LOOP_BURST && !StartsWithTimedWait( script, offset ) ) ) {
 					return false;
 				}
-				bool affectOwner = false;
-				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
+				block.checkLoopWait = ( iterations <= -1 || maximum <= -1 ) && !( depth == 0 && actorPatrol );
+				// Only the closest sequence owns the loop. A TASK inside an
+				// AFFECT is callable, while a nested AFFECT is detached.
+				for ( int ancestor = depth - 1; block.checkLoopWait && ancestor >= 0; --ancestor ) {
 					const uint32_t opcode = blocks[ stack[ ancestor ] ].opcode;
-					if ( opcode == ID_TASK && ( iterations < 0 || iterations > 1024 ) ) {
-						return false;
+					if ( opcode == ID_TASK || opcode == ID_AFFECT ) {
+						block.checkLoopWait = opcode == ID_TASK || arena;
+						break;
 					}
-					affectOwner |= opcode == ID_AFFECT;
-				}
-				if ( iterations < 0 && !affectOwner &&
-					 !( depth == 0 && ( actorPatrol || LoopHasTimedWait( script, offset ) ) ) ) {
-					return false;
 				}
 			} else if ( instruction.opcode == ID_AFFECT ) {
 				if ( !ReadAffect( script, instruction, block, arena ) ) {
@@ -746,6 +767,16 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 		result.offset = blocks[ stack[ depth - 1 ] ].offset;
 		result.opcode = blocks[ stack[ depth - 1 ] ].opcode;
 		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( blocks[ i ].checkLoopWait ) {
+			bool visited[ MAX_SCRIPT_BLOCKS ] = { };
+			if ( !LoopCanWait( script, blocks, count, blocks[ i ], visited ) ) {
+				result.offset = blocks[ i ].offset;
+				result.opcode = ID_LOOP;
+				return false;
+			}
+		}
 	}
 	end = offset;
 	return true;
@@ -4485,17 +4516,39 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( index == count || !ReadLoopRange( script, instruction, iterations, maximum ) ) {
 				return false;
 			}
-			const bool rootPatrol = actorPatrol && root && iterations < 0;
+			const bool indefinite = iterations <= -1 || maximum <= -1;
+			const bool rootPatrol = actorPatrol && root && indefinite;
 			// Raven enters the body immediately. Only throttle an unbounded
 			// back edge that made no simulation progress (e.g. a skipped IF).
-			const bool guard = iterations < 0 && !StartsWithTimedWait( script, offset );
+			const bool guard = indefinite && !StartsWithTimedWait( script, offset );
 			if ( guard ) {
 				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxLoopFrame%d = -1;\n", instruction.offset );
 				if ( !ScriptWrite( file, line, result ) ) {
 					return false;
 				}
 			}
-			if ( instruction.memberCount == 3 ) {
+			if ( instruction.memberCount == 3 && ( iterations < 0 || maximum < 0 ) ) {
+				// CheckLoop truncates toward zero and decrements only positive
+				// counts. A negative fraction above -1 therefore runs once.
+				idStr::snPrintf( line, sizeof( line ), "\tfloat jkxLoop%d = %.9g + sys.random( %.9g );\n",
+								 instruction.offset, iterations, maximum - iterations );
+				for ( char *at = line; *at; ++at ) {
+					if ( *at == ',' ) {
+						*at = '.';
+					}
+				}
+				if ( !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( jkxLoop%d <= -1 ) { jkxLoop%d = -1; } else if ( jkxLoop%d < 1 ) { jkxLoop%d = "
+								 "1; } else { jkxLoop%d = sys.floor( jkxLoop%d ); }\n"
+								 "\twhile ( !!owner%s && jkxLoop%d != 0 ) {\n\tif ( jkxLoop%d > 0 ) { jkxLoop%d = "
+								 "jkxLoop%d - 1; }\n",
+								 instruction.offset, instruction.offset, instruction.offset, instruction.offset,
+								 instruction.offset, instruction.offset, rootPatrol ? " && owner.getHealth() > 0" : "",
+								 instruction.offset, instruction.offset, instruction.offset, instruction.offset );
+			} else if ( instruction.memberCount == 3 ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tfloat jkxLoop%d = sys.floor( %.9g + sys.random( %.9g ) );\n"
 								 "\tif ( jkxLoop%d < 1 ) { jkxLoop%d = 1; }\n"
@@ -4524,10 +4577,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( guard ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tif ( jkxLoopFrame%d == sys.jkxScriptFrame() ) {\n"
-								 "\t\tsys.waitFrame();\n\t\tif ( !owner%s ) { return; }\n\t}\n"
+								 "\t\tsys.waitFrame();\n\t\tif ( !owner%s ) { return%s; }\n\t}\n"
 								 "\tjkxLoopFrame%d = sys.jkxScriptFrame();\n",
 								 instruction.offset, rootPatrol ? " || owner.getHealth() <= 0" : "",
-								 instruction.offset );
+								 taskBody ? " 0" : "", instruction.offset );
 				if ( !ScriptWrite( file, line, result ) ) {
 					return false;
 				}
@@ -4898,11 +4951,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					*at = '.';
 				}
 			}
-			if ( branch && !taskBody ) {
+			if ( branch || taskBody ) {
 				if ( !ScriptWrite( file, line, result ) ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n" );
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return%s; }\n", taskBody ? " 0" : "" );
 			}
 		} else if ( instruction.opcode == ID_SET || instruction.opcode == ID_DECLARE ||
 					instruction.opcode == ID_FREE ) {
@@ -5761,6 +5814,7 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 	if ( !script.AcademySource( ) || script.Error( ) != ICARUS_OK || !script.Count( ) ) {
 		return false;
 	}
+	bool checkLoops = false;
 	int offset = icarusView_t::FIRST_INSTRUCTION;
 	for ( int i = 0; i < script.Count( ); ++i ) {
 		icarusInstruction_t op;
@@ -5861,8 +5915,8 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		} else if ( op.opcode == ID_LOOP ) {
 			float minimum;
 			float maximum;
-			supported = ReadLoopRange( script, op, minimum, maximum ) &&
-						( minimum >= 0 || LoopHasTimedWait( script, op.nextOffset ) );
+			supported = ReadLoopRange( script, op, minimum, maximum );
+			checkLoops |= supported && ( minimum <= -1 || maximum <= -1 || Max( minimum, maximum ) > MAX_LOOP_BURST );
 		} else if ( op.opcode == ID_BLOCK_END || op.opcode == ID_ELSE ) {
 			supported = !op.memberCount;
 		} else if ( op.opcode == ID_IF ) {
@@ -5892,6 +5946,17 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			return false;
 		}
 		offset = op.nextOffset;
+	}
+	if ( checkLoops ) {
+		scriptBlock_t		blocks[ MAX_SCRIPT_BLOCKS ];
+		int					count	= 0;
+		int					end		= 0;
+		bool				navGoal = false;
+		icarusTranslation_t check;
+		if ( !CollectScriptBlocks( script, blocks, count, end, navGoal, check, false, true ) ) {
+			failure = check;
+			return false;
+		}
 	}
 	return true;
 }

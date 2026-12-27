@@ -120,8 +120,12 @@ static void TestIcarusWave( ) {
 		   "Outcast accepted Academy wave dispatch" );
 	PutFloat( bytes + duration, 0 );
 	PutFloat( bytes + duration + 12, 0 );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "wave", NULL, result ),
+		   "Academy wave rejected a zero-duration random wait" );
+	PutFloat( bytes + duration, -1 );
+	PutFloat( bytes + duration + 12, -1 );
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "wave", NULL, result ),
-		   "Academy wave admitted an infinite task dispatch without a positive wait" );
+		   "Academy wave admitted an infinite task dispatch with only a negative wait" );
 
 	offset = AddIcarusLoopFixtureBlock( bytes, 8, ID_SET, 2 );
 	offset = AddCameraFixtureText( bytes, offset, "SET_DAMAGEENTITY" );
