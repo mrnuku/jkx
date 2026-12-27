@@ -3992,6 +3992,11 @@ bool ExportArsenalBatch( assetSet_t &assets, bool academy ) {
 #include "MovementMedia.inl"
 #include "Q3TargetPrint.inl"
 
+bool ReadSiegeSaberTypes( assetSet_t &assets, idDict &types ) {
+	idStr definitions, jobs, defaultModel;
+	return SaberCatalog( assets, definitions, jobs, defaultModel, NULL, &types );
+}
+
 bool ReadArenaTextTable( assetSet_t &assets, const char *language, const char *table, idDict &values ) {
 	return StringTable( assets, language, table, values );
 }

@@ -111,8 +111,108 @@ static void SiegeLabelJK3MP( idStrList &keys, idStr &defs, const idStr &key, idS
 	}
 }
 
+// UI_SetSiegeClassCvars packs each feed in retail enum order. An item without a
+// description keeps its slot with an empty tooltip. Only learned powers get rows.
+struct siegeFeedItem_t {
+	const char *icon;
+	const char *description;
+};
+
+static void SiegeFeedJK3MP( idStr &defs, idStrList &menus, idStrList &ingame, const idStr &key,
+							const siegeFeedItem_t *items, int total, int mask, const char *levels = NULL ) {
+	int count = 0;
+	for ( int i = 0; i < total; ++i ) {
+		if ( levels ? levels[ i ] == '0' : !( mask & ( 1 << i ) ) ) {
+			continue;
+		}
+		const idStr row = key + va( "%d_", count++ );
+		defs += va( "\"%sicon\" \"jk3/classic/%s\"\n", row.c_str( ), items[ i ].icon );
+		if ( levels ) {
+			defs += va( "\"%slevel\" \"%c\"\n", row.c_str( ), levels[ i ] );
+		}
+		idStr label = items[ i ].description;
+		if ( !label.IsEmpty( ) ) {
+			const int id = label.StripLeadingOnce( "SP_INGAME_" ) ? 91206880 + ingame.AddUnique( label )
+																  : 91206820 + menus.AddUnique( label );
+			defs += va( "\"%sdesc\" \"#str_%d\"\n", row.c_str( ), id );
+		}
+	}
+	defs += va( "\"%sCount\" \"%d\"\n", key.c_str( ), count );
+}
+
+static void SiegeClassFeedsJK3MP( idStr &defs, idStrList &menus, idStrList &ingame, const idDict &types,
+								  const idStr &key, const siegeClass_t &entry ) {
+	siegeFeedItem_t				 weapons[]	 = { { "", "" },
+												 { "w_icon_stunbaton", "" },
+												 { "w_icon_melee", "MELEE_DESC" },
+												 { "w_icon_lightsaber", "AN_ELEGANT_WEAPON_FOR" },
+												 { "w_icon_blaster_pistol", "BLASTER_PISTOL_DESC" },
+												 { "w_icon_blaster", "THE_PRIMARY_WEAPON_OF" },
+												 { "w_icon_disruptor", "THIS_NEFARIOUS_WEAPON" },
+												 { "w_icon_bowcaster", "THIS_ARCHAIC_LOOKING" },
+												 { "w_icon_repeater", "THIS_DESTRUCTIVE_PROJECTILE" },
+												 { "w_icon_demp2", "COMMONLY_REFERRED_TO" },
+												 { "w_icon_flechette", "WIDELY_USED_BY_THE_CORPORATE" },
+												 { "w_icon_merrsonn", "THE_PLX_2M_IS_AN_EXTREMELY" },
+												 { "w_icon_thermal", "THE_THERMAL_DETONATOR" },
+												 { "w_icon_tripmine", "TRIP_MINES_CONSIST_OF" },
+												 { "w_icon_detpack", "A_DETONATION_PACK_IS" },
+												 { "w_icon_c_rifle", "CONC_RIFLE_DESC" },
+												 { "w_icon_briar", "SP_INGAME_BLASTER_PISTOL" },
+												 { "w_icon_blaster", "" },
+												 { "w_icon_blaster", "" } };
+	static const siegeFeedItem_t inventory[] = { { "", "" },
+												 { "i_icon_seeker", "AN_ATTACK_DRONE_SIMILAR" },
+												 { "i_icon_shieldwall", "THIS_STATIONARY_ENERGY" },
+												 { "i_icon_bacta", "SP_INGAME_BACTA_DESC" },
+												 { "i_icon_big_bacta", "SP_INGAME_BACTA_DESC" },
+												 { "i_icon_zoom", "SP_INGAME_LA_GOGGLES_DESC" },
+												 { "i_icon_sentrygun", "THIS_DEADLY_WEAPON_IS" },
+												 { "i_icon_jetpack", "JETPACK_DESC" },
+												 { "i_icon_healthdisp", "" },
+												 { "i_icon_ammodisp", "" },
+												 { "i_icon_eweb", "EWEB_DESC" },
+												 { "i_icon_cloak", "CLOAK_DESC" } };
+	static const siegeFeedItem_t powers[]	 = { { "f_icon_lt_heal", "OF_EFFECT_JEDI_ONLY_NEFFECT" },
+												 { "f_icon_levitation", "DURATION_IMMEDIATE_NAREA" },
+												 { "f_icon_speed", "DURATION_5_SECONDS_NAREA" },
+												 { "f_icon_push", "DURATION_INSTANTANEOUS" },
+												 { "f_icon_pull", "INSTANTANEOUS_EFFECT_NAREA" },
+												 { "f_icon_lt_telepathy", "DURATION_VARIABLE_20" },
+												 { "f_icon_dk_grip", "DURATION_INSTANTANEOUS_NAREA" },
+												 { "f_icon_dk_l1", "OF_EFFECT_LIVING_PERSONS" },
+												 { "f_icon_dk_rage", "DURATION_VARIABLE_10" },
+												 { "f_icon_lt_protect", "DURATION_VARIABLE_NAREA" },
+												 { "f_icon_lt_absorb", "DURATION_CONTINUOUS_NAREA" },
+												 { "f_icon_lt_healother", "OF_EFFECT_JEDI_ALLIES_NEFFECT" },
+												 { "f_icon_dk_forceother", "EFFECT_JEDI_ALLIES_NEFFECT" },
+												 { "f_icon_dk_drain", "VARIABLE_NAREA_OF_EFFECT" },
+												 { "f_icon_sight", "EFFECT_NAREA_OF_EFFECT" },
+												 { "f_icon_saber_attack", "SP_INGAME_FORCE_SABER_OFFENSE_DESC" },
+												 { "f_icon_saber_defend", "SP_INGAME_FORCE_SABER_DEFENSE_DESC" },
+												 { "f_icon_saber_throw", "SP_INGAME_FORCE_SABER_THROW_DESC" } };
+	if ( !entry.saber1.IsEmpty( ) ) {
+		if ( !entry.saber2.IsEmpty( ) ) {
+			weapons[ 3 ].icon = "w_icon_duallightsaber";
+		} else if ( !idStr::Icmp( types.GetString( entry.saber1 ), "SABER_STAFF" ) ) {
+			weapons[ 3 ].icon = "w_icon_saberstaff";
+		}
+	}
+	static_assert( sizeof( powers ) / sizeof( powers[ 0 ] ) == sizeof( entry.forcePowers ) - 1 );
+	SiegeFeedJK3MP( defs, menus, ingame, key + "weapon", weapons, sizeof( weapons ) / sizeof( weapons[ 0 ] ),
+					entry.weapons & ~1 );
+	SiegeFeedJK3MP( defs, menus, ingame, key + "inventory", inventory, sizeof( inventory ) / sizeof( inventory[ 0 ] ),
+					entry.holdables & ~1 );
+	SiegeFeedJK3MP( defs, menus, ingame, key + "force", powers, sizeof( powers ) / sizeof( powers[ 0 ] ), 0,
+					entry.forcePowers );
+}
+
 static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materials, idStr &defs ) {
-	idStrList	labels;
+	idStrList labels, menus, ingame;
+	idDict	  types;
+	if ( !ReadSiegeSaberTypes( assets, types ) ) {
+		return false;
+	}
 	const char *maps[] = { "siege_korriban", "siege_hoth", "siege_desert" };
 	for ( const char *map : maps ) {
 		assetReference_t ref;
@@ -129,6 +229,8 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 			return false;
 		}
 		defs += va( "entityDef jk3/hud/%s\n{\n", map );
+		defs += "\"weaponLabel\" \"#str_91206813\"\n\"inventoryLabel\" \"#str_91206814\"\n\"forceLabel\" "
+				"\"#str_91206815\"\n";
 		SiegeImageJK3MP( assets, images, materials, defs, "map", arena.mapGraphic );
 		for ( int i = 0; i < 2; ++i ) {
 			const siegeSide_t &team = arena.sides[ i ];
@@ -141,6 +243,7 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 				SiegeImageJK3MP( assets, images, materials, defs, key + "portrait", entry.portrait );
 				SiegeImageJK3MP( assets, images, materials, defs, key + "icon", entry.classIcon );
 				SiegeLabelJK3MP( labels, defs, key + "desc", entry.description );
+				SiegeClassFeedsJK3MP( defs, menus, ingame, types, key, entry );
 				defs += va( "\"%sspeed\" \"%.2f\"\n", key.c_str( ), entry.speed );
 				defs += va( "\"%sname\" \"%s\"\n", key.c_str( ), entry.name.c_str( ) );
 			}
@@ -179,16 +282,37 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 										 "CANCEL",
 										 "OKAY",
 										 "SPECTATOR",
-										 "CAP_AUTO_JOIN" };
+										 "CAP_AUTO_JOIN",
+										 "CLASS_WEAPONS",
+										 "CLASS_INVENTORY",
+										 "CLASS_FORCEPOWERS" };
 	const char			*stats[]	 = { "HEALTH", "SHIELDS", "SPEED" };
 	const char			*languages[] = { "english", "french", "german", "spanish" };
 	idList<const char *> keys;
 	for ( int i = 0; i < labels.Num( ); ++i ) {
 		keys.Append( labels[ i ].c_str( ) );
 	}
+	idList<const char *> descriptions;
+	for ( int i = 0; i < menus.Num( ); ++i ) {
+		descriptions.Append( menus[ i ].c_str( ) );
+	}
 	for ( const char *language : languages ) {
-		idStr output = "{\n";
-		if ( !ReadAcademyMenuLabels( assets, language, headers, 13, 91206800, output ) ||
+		idStr  output = "{\n";
+		idDict values;
+		if ( !ReadArenaTextTable( assets, language, "sp_ingame", values ) ) {
+			return false;
+		}
+		for ( int i = 0; i < ingame.Num( ); ++i ) {
+			idStr value = values.GetString( ingame[ i ] );
+			if ( value.IsEmpty( ) ) {
+				common->Warning( "jkxQ3Convert: missing Siege description %s (%s)", ingame[ i ].c_str( ), language );
+				return false;
+			}
+			value.Replace( "\\n", "\n" );
+			AppendJK2ObjectiveString( output, 91206880 + i, value );
+		}
+		if ( !ReadAcademyMenuLabels( assets, language, headers, 16, 91206800, output ) ||
+			 !ReadAcademyMenuLabels( assets, language, descriptions.Ptr( ), descriptions.Num( ), 91206820, output ) ||
 			 !ReadSiegeLabels( assets, language, stats, 3, 91206900, output ) ||
 			 !ReadSiegeLabels( assets, language, keys.Ptr( ), keys.Num( ), 91207000, output ) ) {
 			common->Warning( "jkxQ3Convert: incomplete Siege labels for %s", language );

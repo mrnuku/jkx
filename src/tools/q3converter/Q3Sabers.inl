@@ -57,7 +57,7 @@ static bool SaberPresentationMedia( assetSet_t &assets, idStr &shaders ) {
 
 // Resolve source identity here, never from mounted game data.
 static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, idStr &defaultModel,
-						  idStr *shaders = NULL ) {
+						  idStr *shaders = NULL, idDict *saberTypes = NULL ) {
 	idList<assetReference_t> files;
 	if ( !assets.List( "ext_data/sabers", ".sab", files ) ) {
 		return false;
@@ -104,6 +104,14 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 			}
 			const int authoredFields = data.GetNumKeyVals( );
 			data.SetDefaults( &defaults );
+			if ( saberTypes ) {
+				// Siege reads the hilt type even when its model has not been exported yet.
+				if ( key != "}" || lex.HadError( ) ) {
+					return false;
+				}
+				saberTypes->Set( name, data.GetString( "saberType" ) );
+				continue;
+			}
 			const int blades = data.GetInt( "numBlades", "1" );
 			idStr	  model	 = data.GetString( "saberModel" );
 			model.ToLower( );
@@ -174,6 +182,9 @@ static bool SaberCatalog( assetSet_t &assets, idStr &definitions, idStr &jobs, i
 			definitions += "}\n";
 			++available;
 		}
+	}
+	if ( saberTypes ) {
+		return true;
 	}
 	common->Printf( "Academy sabers %d files %d definitions %d available %d models %d sounds\n", files.Num( ),
 					names.GetNumKeyVals( ), available, meshes.GetNumKeyVals( ), sounds.GetNumKeyVals( ) );

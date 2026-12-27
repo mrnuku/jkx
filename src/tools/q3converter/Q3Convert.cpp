@@ -9972,6 +9972,24 @@ static bool BindRetailSound( assetSet_t &assets, const assetReference_t &source,
 // UI material names are stable. Only the image slot follows the winning PK3
 // member. A standalone campaign still owns and writes its local image.
 bool BindCampaignImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path ) {
+	// A loose menu refresh can reuse the same verified PK3 members as the
+	// installer. A missing member or a mod override must keep its own copy.
+	if ( outputNamespace.installedMenuImages ) {
+		idStr candidate;
+		if ( !SharedSource( source.name, bytes, "image", candidate ) ) {
+			candidate = outputNamespace.Assets( "textures" ) + source.name;
+		}
+		idFileLocal file( fileSystem->OpenFileRead( candidate, false ) );
+		if ( static_cast<idFile *>( file ) && file->Length( ) == bytes.Num( ) && bytes.Num( ) > 0 ) {
+			idList<byte> installed;
+			installed.SetNum( bytes.Num( ) );
+			if ( file->Read( installed.Ptr( ), installed.Num( ) ) == installed.Num( ) &&
+				 !memcmp( bytes.Ptr( ), installed.Ptr( ), installed.Num( ) ) ) {
+				path = candidate;
+				return true;
+			}
+		}
+	}
 	if ( ReuseRetailImage( source, bytes, path ) ) {
 		return true;
 	}
@@ -16473,13 +16491,15 @@ static void ExportAcademyHud( const char *base, const char *menuList ) {
 		"gfx/mp/ammo_rockets.tga",
 		"gfx/hud/mpi_rflag.tga",
 		"gfx/hud/mpi_bflag.tga",
+		"gfx/hud/w_icon_duallightsaber.tga",
+		"gfx/hud/w_icon_saberstaff.tga",
 	};
 	idStrList media;
 	idStr materials;
 	for ( const char *source : sources ) {
 		idStr	  path;
 		idStrList owned;
-		if ( !ExportHudImage( assets, owned, source, path ) ) {
+		if ( !ExportHudImage( assets, owned, source, path, NULL ) ) {
 			common->Error( "jkxQ3Convert: cannot bind Academy HUD image %s", source );
 		}
 		idStr leaf;

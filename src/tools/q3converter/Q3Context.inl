@@ -1,6 +1,7 @@
 struct outputNamespace_t {
 	bool		academy		= false;
 	bool		stageRoster = false;
+	bool		installedMenuImages = false;
 	const char *assets		= "jk2";
 	const char *maps		= "q3convert";
 

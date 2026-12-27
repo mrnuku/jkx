@@ -6,7 +6,9 @@ static bool DispatchRosterCommand( const idCmdArgs &args ) {
 		}
 		return true;
 	}
-	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "arena-text" ) ) {
+	if ( !idStr::Icmp( args.Argv( 1 ), "arena-text" ) &&
+		 ( args.Argc( ) == 3 || ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 3 ), "--installed-images" ) ) ) ) {
+		outputNamespace.installedMenuImages = args.Argc( ) == 4;
 		ExportArenaText( args.Argv( 2 ) );
 		return true;
 	}

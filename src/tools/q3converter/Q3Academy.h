@@ -3,6 +3,7 @@
 
 namespace q3converter {
 struct arena_t;
+bool ReadSiegeSaberTypes( assetSet_t &assets, idDict &types );
 bool ReadArenaTextTable( assetSet_t &assets, const char *language, const char *table, idDict &values );
 bool ReadClassicLabels( assetSet_t &assets, const char *language, idStr &definition, idStr &output );
 bool BuildMutantBreath( assetSet_t &assets, idStr &output, idDict &imagesByShader );
