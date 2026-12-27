@@ -574,7 +574,14 @@ static void TestIcarusLiveActorOperands( ) {
 		end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 0 );
 		end = AddIcarusLoopFixtureNumber( bytes, end, -1.5f );
 		end = AddIcarusLoopFixtureNumber( bytes, end, 2.5f );
-		if ( !arena ) {
+		if ( arena ) {
+			assign( "SET_RIGHTMOVE", TK_FLOAT, "SET_PARM2" );
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+			end = AddCameraFixtureText( bytes, end, "SET_FORWARDMOVE" );
+			end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 0 );
+			end = AddIcarusLoopFixtureNumber( bytes, end, -127 );
+			end = AddIcarusLoopFixtureNumber( bytes, end, 127 );
+		} else {
 			assign( "SET_RIGHTMOVE", TK_FLOAT, "SET_FORWARDMOVE" );
 			assign( "SET_FORWARDMOVE", TK_FLOAT, "SET_COUNT" );
 			assign( "SET_ORIGIN", TK_VECTOR, "destination" );
@@ -587,7 +594,7 @@ static void TestIcarusLiveActorOperands( ) {
 		char				failure[ 512 ];
 		uint64_t			work  = 100000;
 		icarusRunFixture_t	child = { };
-		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) && ( !arena || ArenaUseScript( view, result ) ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "live", &file, result, failure, work,
 											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
 			   "Live actor operands rejected" );
@@ -598,7 +605,14 @@ static void TestIcarusLiveActorOperands( ) {
 				   strstr( script, "owner.jkxSetScriptField( \"GET:SET_ARMOR\", \"SET_HEALTH\" )" ) &&
 				   strstr( script, "owner.jkxSetScriptActorValue( \"SET_YVELOCITY\", -1.5 + sys.random( 4 ) )" ),
 			   "Velocity or stat GET lost its receiver or signed random range" );
-		if ( !arena ) {
+		if ( arena ) {
+			Check( strstr( script, "\"GET:SET_RIGHTMOVE\", \"SET_PARM2\"" ) &&
+					   strstr( script,
+							   "sys.random( 1 );\n\tsys.println( \"JKX_ICARUS_SERVER_UNSUPPORTED SET_FORWARDMOVE" ) &&
+					   !strstr( script, "jkxSetScriptActorValue( \"SET_FORWARDMOVE\"" ) &&
+					   !strstr( script, "jkxSetScriptActorValue( \"SET_RIGHTMOVE\"" ),
+				   "Arena forced axis skipped operand evaluation or moved an actor" );
+		} else {
 			Check( strstr( script, "\"GET:SET_RIGHTMOVE\", \"SET_FORWARDMOVE\"" ) &&
 					   strstr( script, "\"GET:SET_FORWARDMOVE\", \"SET_COUNT\"" ) &&
 					   strstr( script, "\"GET:SET_ORIGIN\", \"destination\"" ) &&

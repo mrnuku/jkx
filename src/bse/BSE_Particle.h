@@ -942,6 +942,7 @@ private:
 			float					 mRavenDensity = 0.0f;
 			float					 mRavenSpinDamping = 0.7f;
 			bool					 mRavenQuad	 = false;
+			bool					 mRavenMuzzleQuad  = false;
 			openq4::bse::SpriteCurve mLengthCurve;
 
 			int						mVertexCount;

@@ -205,9 +205,12 @@ public:
 	}
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	void UpdateGait( idVec3 &delta );
-	void UpdateMoveIntent( idVec3 &delta );
+	bool UpdateMoveIntent( idVec3 &delta );
+	bool HasForcedMoveSP( ) const;
+	void ApplyFlightInputSP( );
+	idVec3 DirectCommandSP( int forward, int right, float speed, bool walking ) const;
 	void ApplyScriptInputSP( idVec3 &delta );
-	void UpdateGaitIntent( idVec3 &delta );
+	bool UpdateGaitIntent( idVec3 &delta );
 	void UpdateGaitJK3MP( idVec3 &delta );
 	bool DirectGaitJK3MP( ) const;
 	bool AirborneMoveJK3MP( );

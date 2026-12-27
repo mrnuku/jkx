@@ -1482,11 +1482,14 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	move.current_yaw	   = angles.yaw;
 	viewAxis			   = idAngles( 0, angles.yaw, 0 ).ToMat3( );
 	const idVec3 direction = viewAxis[ 0 ] * cmd.forwardmove - viewAxis[ 1 ] * cmd.rightmove;
-	const float	 speed	   = jkx::GaitSpeed( spawnArgs, ( cmd.buttons & BUTTON_RUN ) != 0 );
+	const bool	 running   = ( cmd.buttons & BUTTON_RUN ) != 0;
+	const float	 speed	   = jkx::GaitSpeed( spawnArgs, running );
 	idVec3		 delta = direction / 127.0f;
 	delta.Truncate( 1.0f );
-	physicsObj.SetDelta( delta * speed * MS2SEC( gameLocal.msec ) );
-	const char *clip = direction.LengthSqr( ) == 0 ? "idle" : ( cmd.buttons & BUTTON_RUN ? "run" : "walk" );
+	const idVec3 command =
+		HasForcedMoveSP( ) ? DirectCommandSP( cmd.forwardmove, cmd.rightmove, speed, !running ) : delta * speed;
+	physicsObj.SetDelta( command * MS2SEC( gameLocal.msec ) );
+	const char		  *clip	  = command.LengthSqr( ) == 0 ? "idle" : ( running ? "run" : "walk" );
 	const int	anim = animator.GetAnim( clip );
 	const bool	held = spawnArgs.FindKey( "controlledTaunt" ) && GetGameTitle( ) == jkx::GAME_JK2;
 	const bool		   paused = WeaponPausedSP( );
@@ -1503,7 +1506,7 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	const idVec3 up		 = -physicsObj.GetGravityNormal( );
 	const int	 rank	 = spawnArgs.GetInt( "force_jump_level" );
 	if ( jump && !spawnArgs.GetBool( "controlledJumpHeld" ) && allowed && physicsObj.HasGroundContacts( ) ) {
-		physicsObj.SetLinearVelocity( delta * speed + up * jkx::JK2_JUMP_VELOCITY );
+		physicsObj.SetLinearVelocity( command + up * jkx::JK2_JUMP_VELOCITY );
 		if ( rank > 0 ) {
 			spawnArgs.SetFloat( "controlledJumpStart", physicsObj.GetOrigin( ) * up );
 			spawnArgs.SetBool( "controlledJumpExtend", true );
@@ -1996,7 +1999,13 @@ void jkxNPC::Think( ) {
 		if ( UpdateAngles( ) ) {
 			viewAxis = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
 		}
-		physicsObj.SetDelta( vec3_origin );
+		if ( HasForcedMoveSP( ) && move.moveType == MOVETYPE_FLY ) {
+			ApplyFlightInputSP( );
+		}
+		physicsObj.SetDelta( HasForcedMoveSP( ) && move.moveType == MOVETYPE_ANIM
+								 ? DirectCommandSP( 0, 0, jkx::GaitSpeed( spawnArgs, true ), false ) *
+									   MS2SEC( gameLocal.msec )
+								 : vec3_origin );
 		idAnimatedEntity::Think( );
 		return;
 	}

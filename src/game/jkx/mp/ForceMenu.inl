@@ -60,6 +60,16 @@ static jkx::forceMenu_t *EditingForceMP( ) {
 	return jkx::CurrentForceMenuMP( ) && !editingSabers && !editingCampaignSabers ? &forceMenu : NULL;
 }
 
+static void RunSetupModelScriptMP( const idDict &page, const idStr &event ) {
+	for ( int i = 0; i < 2; ++i ) {
+		const char *key	  = jkx::SetupModelRequestMP( forceMenu.academy, i != 0 );
+		const char *value = page.GetString( event + ( i ? "_head" : "_model" ) );
+		if ( key && *value ) {
+			cvarSystem->SetCVarString( key, value );
+		}
+	}
+}
+
 static void ClosePlayerSetupMP( bool userClose ) {
 	if ( playerSetup.page ) {
 		// Both ingame_player pages run ui_SetName on close, before opening
@@ -68,6 +78,9 @@ static void ClosePlayerSetupMP( bool userClose ) {
 			jkx::ClearCharacterPreviewJK3MP( );
 		} else if ( playerSetup.name.PublishOnClose( userClose ) ) {
 			cvarSystem->SetCVarString( "ui_name", playerSetup.name.value );
+		}
+		if ( userClose && !playerSetup.character.profile ) {
+			RunSetupModelScriptMP( *playerSetup.page, "onclose" );
 		}
 		gameLocal.DPrintf( "Player setup %s close\n", forceMenu.academy ? "jk3" : "jk2" );
 		ui_playerNameEdit.SetInteger( 0 );

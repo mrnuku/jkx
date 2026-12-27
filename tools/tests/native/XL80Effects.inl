@@ -1,5 +1,29 @@
 #include "src/bse/ParticleMath.h"
 
+constexpr bool RavenQuadTurnXL( ) {
+	float h = 0, v = 0;
+	// Quarter-turn at radius 5. The two components stay in the plane even
+	// when the muzzle basis rotates under a second independent texture spin.
+	openq4::bse::QuadExtents( 1.0f, 0.0f, 1, 0, 5, h, v );
+	if ( h != 0 || v != 5 ) {
+		return false;
+	}
+	openq4::bse::QuadExtents( 0.0f, 1.0f, 1, 0, 5, h, v );
+	return h == -5 && v == 0;
+}
+
+static_assert( RavenQuadTurnXL( ) );
+static_assert( openq4::bse::QuadFollowsBolt( true, true, false ) );
+static_assert( !openq4::bse::QuadFollowsBolt( true, false, false ) );
+static_assert( !openq4::bse::QuadFollowsBolt( false, true, false ) );
+static_assert( openq4::bse::QuadFollowsBolt( false, false, true ) );
+static_assert( !openq4::bse::QuadVisible( -1, 999, true, 0 ) );
+static_assert( !openq4::bse::QuadVisible( 0, 575, false, 0 ) );
+static_assert( openq4::bse::QuadVisible( 0, 576, false, 0 ) );
+static_assert( !openq4::bse::QuadVisible( 0, 255, true, 256 ) );
+static_assert( openq4::bse::QuadVisible( 0, 256, true, 256 ) );
+static_assert( openq4::bse::QuadVisible( 0, 0, true, 0 ) );
+
 static_assert( openq4::bse::RavenInRange( 10000000, 0 ) );
 static_assert( openq4::bse::RavenInRange( 550 * 550, 550 ) );
 static_assert( !openq4::bse::RavenInRange( 550 * 550 + 1, 550 ) );

@@ -51,6 +51,18 @@ struct playerSetupMP_t {
 	}
 
 	setupActionMP_t Action( const idStr &item ) const {
+		// uiScript setForce names the destination. Item names still drive
+		// controls that use owner draws instead of a team command.
+		const char *team = page->GetString( item + "_setforce" );
+		if ( *team ) {
+			const char *const teams[] = { "none", "free", "red", "blue", "s" };
+			for ( int i = 0; i < 5; ++i ) {
+				if ( !idStr::Icmp( team, teams[ i ] ) ) {
+					return static_cast<setupActionMP_t>( int( setupActionMP_t::APPLY ) + i );
+				}
+			}
+			return setupActionMP_t::NONE;
+		}
 		static const char *names[] = {
 			"",		   "applycurrent", "applyjoin", "applyred",	   "applyblue", "applyspectate", "configforcebutton",
 			"setside", "jedinonjedi",  "saber",		"effectfield", "setcolor",	"headlist",		 "namefield",
@@ -61,7 +73,9 @@ struct playerSetupMP_t {
 				return static_cast<setupActionMP_t>( i );
 			}
 		}
-		return setupActionMP_t::NONE;
+		return page->FindKey( item + "_action_model" ) || page->FindKey( item + "_action_head" )
+				   ? setupActionMP_t::MODEL
+				   : setupActionMP_t::NONE;
 	}
 
 	bool Visible( const forceMenu_t &menu, const idStr &item ) const;

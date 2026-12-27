@@ -15,9 +15,8 @@ static bool ArenaCanHearMP( idPlayer *sender, idPlayer *recipient, bool siege ) 
 										  ( ArenaWatchingMP( recipient ) || ( siege && recipient->spectating ) ) );
 }
 
-// Q4 snapshots do not carry PERS_ATTACKER. Resolve the last damage source
-// at server receipt, including hits since the client submitted its message.
-// The old attacker-head timeout was disabled in both Raven clients.
+// Legacy sentinel requests lack the issuing client's observed attacker.
+// Explicit tells retain the captured recipient through intervening hits.
 static int ArenaAttackerMP( const idPlayer &sender ) {
 	idEntityPtr<idEntity> ref;
 	if ( !ref.SetSpawnId( sender.spawnArgs.GetInt( "arenaAttacker", "-1" ) ) ) {

@@ -163,21 +163,33 @@ static void SetupHeadsMP( bool initial ) {
 	SetSetupFirstMP( scroll.Reveal( playerSetup.selected ) );
 }
 
+static void ChangeSetupFocusMP( int row ) {
+	if ( row == playerSetup.focus ) {
+		return;
+	}
+	if ( playerSetup.focus >= 0 ) {
+		RunSetupModelScriptMP( *playerSetup.page, playerSetup.Key( playerSetup.focus ) + "_leavefocus" );
+	}
+	playerSetup.focus = row;
+	if ( row >= 0 ) {
+		RunSetupModelScriptMP( *playerSetup.page, playerSetup.Key( row ) + "_onfocus" );
+	}
+}
+
 static void StepSetupMP( int step, bool sound ) {
 	const int count = playerSetup.page->GetInt( "count" );
-	if ( playerSetup.focus < 0 && step < 0 ) {
-		playerSetup.focus = 0;
-	}
+	int		  row	= playerSetup.focus < 0 && step < 0 ? 0 : playerSetup.focus;
 	for ( int i = 0; i < count; ++i ) {
-		playerSetup.focus = ( playerSetup.focus + step + count ) % count;
-		if ( playerSetup.Active( forceMenu, playerSetup.Key( playerSetup.focus ) ) ) {
+		row = ( row + step + count ) % count;
+		if ( playerSetup.Active( forceMenu, playerSetup.Key( row ) ) ) {
+			ChangeSetupFocusMP( row );
 			if ( sound ) {
 				ArenaMenuSoundMP( "menuroam" );
 			}
 			return;
 		}
 	}
-	playerSetup.focus = -1;
+	ChangeSetupFocusMP( -1 );
 }
 
 static bool SetupContainsMP( const idVec4 &r ) {
@@ -202,7 +214,7 @@ static void FocusSetupPointerMP( ) {
 				}
 			}
 			if ( playerSetup.focus != i ) {
-				playerSetup.focus = i;
+				ChangeSetupFocusMP( i );
 				ArenaMenuSoundMP( "menuroam" );
 			}
 			return;
@@ -218,6 +230,7 @@ static bool OpenPlayerSetupMP( ) {
 	}
 	ClosePlayerSetupMP( false );
 	playerSetup.page	   = page;
+	RunSetupModelScriptMP( *page, "onopen" );
 	UpdateSetupSkinMP( true );
 	playerSetup.name.Begin( cvarSystem->GetCVarString( "ui_name" ), page->GetInt( "namefield_maxchars" ),
 							page->GetInt( "namefield_maxpaintchars" ) );
@@ -225,7 +238,7 @@ static bool OpenPlayerSetupMP( ) {
 	// Menus_ActivateByName then tests the cursor without a second click.
 	if ( setupReturnFocusMP >= 0 && setupReturnFocusMP < page->GetInt( "count" ) &&
 		 playerSetup.Active( forceMenu, playerSetup.Key( setupReturnFocusMP ) ) ) {
-		playerSetup.focus = setupReturnFocusMP;
+		ChangeSetupFocusMP( setupReturnFocusMP );
 	} else {
 		StepSetupMP( 1, false );
 	}
@@ -413,6 +426,7 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	if ( key == control::HEAD && playerSetup.Active( forceMenu, item ) ) {
 		// Enter executes the authored button cue without advancing the feeder.
 		if ( !idStr::Icmp( action, "enter" ) ) {
+			RunSetupModelScriptMP( page, item + "_action" );
 			ArenaMenuSoundMP( "button1" );
 			return;
 		}
@@ -440,6 +454,13 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	const bool accept = forceMenu.pointer || !idStr::Icmp( action, "enter" );
 	if ( !playerSetup.Active( forceMenu, item ) || !jkx::SetupActivateMP( key, accept ) ||
 		 ( !accept && !wheel && idStr::Icmp( action, "left" ) && idStr::Icmp( action, "right" ) ) ) {
+		return;
+	}
+	if ( accept ) {
+		RunSetupModelScriptMP( page, item + "_action" );
+	}
+	if ( key == control::MODEL ) {
+		SetupHeadsMP( true );
 		return;
 	}
 	if ( key == control::CUSTOM ) {

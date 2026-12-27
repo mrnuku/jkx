@@ -2992,7 +2992,8 @@ static bool FormatActorExpression( const icarusView_t &script, const icarusInstr
 	}
 	const char *source = NULL;
 	if ( ActorNumberField( field ) ) {
-		if ( arena && !ServerActorScalar( field ) ) {
+		const bool stub = arena && ServerMovementStub( field );
+		if ( arena && !stub && !ServerActorScalar( field ) ) {
 			return false;
 		}
 		source = ReadTypedGet( script, op, TK_FLOAT, 4, 1 );
@@ -3011,6 +3012,13 @@ static bool FormatActorExpression( const icarusView_t &script, const icarusInstr
 				if ( !( range[ i ] >= -2147483648.0f && range[ i ] < 2147483648.0f ) ) {
 					return false;
 				}
+			}
+			if ( stub ) {
+				// TaskManager evaluates RANDOM before the server rejects the axis.
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tsys.random( 1 );\n\tsys.println( \"JKX_ICARUS_SERVER_UNSUPPORTED %s at %d\" );\n",
+								 field, op.offset );
+				return true;
 			}
 			idStr::snPrintf(
 				line, sizeof( line ),
@@ -5972,7 +5980,7 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		} else if ( ActivationGetter( script, op, true, false ) ) {
 			supported = true;
 		} else if ( op.opcode == ID_SET && op.memberCount == 4 && script.ReadMember( op, 0, first ) &&
-					ServerActorScalar( first.Text( ) ) ) {
+					ActorNumberField( first.Text( ) ) ) {
 			char line[ 384 ];
 			supported = FormatActorExpression( script, op, first.Text( ), line, false, true );
 		} else if ( op.opcode == ID_SET && ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) ) {

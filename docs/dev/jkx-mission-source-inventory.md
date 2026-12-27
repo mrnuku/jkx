@@ -4092,3 +4092,11 @@ Q3_Set SET_ENDFRAME records its ticket at execution before yielding. Re-entry cl
 CTaskManager::Get resolves operands on the current receiver at command execution. Both campaigns and Academy MP can now read live numeric GET and RANDOM values for scalar SET fields including velocity. Campaign forced axes and friction stay outside the arena path. Campaign origin and angles read vector variables and parameters. COPY_ORIGIN accepts a computed actor name. Failed reads leave the previous order intact. SET formats six decimals and comparison keeps three. Outcast MP has no corresponding ICARUS path.
 
 TestIcarusLiveActorOperands passed with typed rejection checks. Verify AFFECT after a wait, knockback interruption, specialist AI bypass and mover pivots in live qualification. The selection view also preserves the scrolling focus material in Missions, Button and Help without changing their actions.
+
+## XL140 Scripted axes
+
+Q3_SetForwardMove and Q3_SetRightMove are stored on both SP actors. Outcast ClientAlterSpeed consumes those axes for direct commands including ground droids, mouse movement, flight and probe drift. Preserve vertical flight velocity, route direction from PM_WalkMove and the distinction between frozen thinking and ROFF playback. The ground droid Think, probe Drift and NPC ControlCommand paths feed that same Outcast decision. Native hull movement stays with idAI.
+
+Academy d71d53e8 g_navigator.h enables USENEWNAVSYSTEM. The corresponding g_active.cpp ClientAlterSpeed call is restricted to player zero. Keep NPC values readable without redirecting the NPC or removing the route speed penalty. Academy arena setters evaluate GET or RANDOM before the unsupported-axis warning without issuing movement. Preserve Q3_SetVelocity and its knockback interval. Outcast MP has no corresponding ICARUS setter.
+
+Native command and expression fixtures passed. Live checks remain for an Outcast forced droid, a routed Academy NPC and an arena warning with no motion.

@@ -238,8 +238,11 @@ bool jkxGroundDroid::SpinDroid( ) {
 		idMath::ClampFloat( -step, step, idMath::AngleNormalize180( move.ideal_yaw - move.current_yaw ) );
 	viewAxis			= idAngles( 0, move.current_yaw, 0 ).ToMat3( );
 	const float forward = headless ? spawnArgs.GetInt( "droidForward" ) / 127.0f : 0;
-	physicsObj.SetDelta( viewAxis[ 0 ] * ( forward * GroundSpeed( true ) * MS2SEC( gameLocal.msec ) ) );
-	UpdateMotor( forward != 0 );
+	const float	 speed	 = GroundSpeed( true );
+	const idVec3 command = HasForcedMoveSP( ) ? DirectCommandSP( int( forward * 127 ), 0, speed, false )
+											  : viewAxis[ 0 ] * ( forward * speed );
+	physicsObj.SetDelta( command * MS2SEC( gameLocal.msec ) );
+	UpdateMotor( command.LengthSqr( ) != 0 );
 	idAnimatedEntity::Think( );
 	TouchTriggers( );
 	return true;
@@ -250,16 +253,19 @@ void jkxGroundDroid::Think( ) {
 		const float forward = spawnArgs.GetFloat( "remoteForward" );
 		const bool	running = spawnArgs.GetBool( "remoteRunning" );
 		const float speed	= GroundSpeed( running );
+		const idVec3 command = HasForcedMoveSP( ) ? DirectCommandSP( int( forward * 127 ), 0, speed, !running )
+												  : viewAxis[ 0 ] * ( forward * speed );
+		const bool	 moving	 = command.LengthSqr( ) != 0;
 		if ( Astromech( ) ) {
-			UpdateMotor( forward != 0 );
+			UpdateMotor( moving );
 		}
 		const char *clip =
-			forward < 0.0f ? "LEGS_WALKBACK1" : ( forward == 0.0f ? "idle" : ( running ? "run" : "walk" ) );
+			command * viewAxis[ 0 ] < 0.0f ? "LEGS_WALKBACK1" : ( !moving ? "idle" : ( running ? "run" : "walk" ) );
 		const int animation = animator.GetAnim( clip );
 		if ( animation && animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) != animation ) {
 			animator.CycleAnim( ANIMCHANNEL_LEGS, animation, gameLocal.time, 100 );
 		}
-		physicsObj.SetDelta( viewAxis[ 0 ] * ( forward * speed * MS2SEC( gameLocal.msec ) ) );
+		physicsObj.SetDelta( command * MS2SEC( gameLocal.msec ) );
 		idAnimatedEntity::Think( );
 		TouchTriggers( );
 		move.lastMoveTime = gameLocal.time;

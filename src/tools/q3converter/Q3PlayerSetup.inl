@@ -243,6 +243,9 @@ static bool PlayerSetupFieldMP( idLexer &lexer, const idStr &title, idStr key, i
 		return true;
 	}
 	if ( lexer.CheckTokenString( "{" ) ) {
+		if ( key == "action" || key == "onopen" || key == "onclose" || key == "onfocus" || key == "leavefocus" ) {
+			return q3converter::ReadSetupScript( lexer, title == "jk3", key, item );
+		}
 		// Script bodies remain owned by the typed gameplay commands.
 		// ONLYSTRINGS returns braces as names, not punctuation.
 		int depth = 1;

@@ -6938,7 +6938,7 @@ static jkx::teamRequestMP_t ArenaTeamChoice( const char *choice ) {
 static void Cmd_ArenaTell_f( const idCmdArgs &args ) {
 	const char	   *cmd			= args.Argv( 0 );
 	const bool		targetOrder = !idStr::Icmp( cmd, "tcmd" );
-	const bool		attacker	= !idStr::Icmp( cmd, "tell_attacker" );
+	const bool		attacker	= !idStr::Icmp( cmd, "tell_attacker" ) || !idStr::Icmp( cmd, "vtell_attacker" );
 	const bool		suicide		= !idStr::Icmp( cmd, "taskSuicide" );
 	const bool		voice		= !idStr::Icmp( cmd, "vtell_target" ) || !idStr::Icmp( cmd, "vtell_attacker" );
 	const bool		command		= targetOrder || !idStr::Icmp( cmd, "gc" );
@@ -6951,14 +6951,26 @@ static void Cmd_ArenaTell_f( const idCmdArgs &args ) {
 		 ( !suicide && args.Argc( ) <= first ) || ( command && args.Argc( ) != first + 1 ) ) {
 		return;
 	}
-	if ( !idStr::Icmp( cmd, "vtell_attacker" ) ) {
-		idMultiplayerGame::VoiceChat_f( args );
-		return;
-	}
 	const int limit	  = Min( gameLocal.numClients, MAX_CLIENTS );
-	int		  target  = jkx::ARENA_TELL_ATTACKER;
+	int		  target  = -1;
 	int		  spawnId = -1;
-	if ( !attacker ) {
+	if ( attacker ) {
+		const int view = jkx::ChatViewSlotMP( local->entityNumber, local->spectating, local->spectator );
+		if ( view < 0 || view >= limit || !gameLocal.entities[ view ] ||
+			 !local->IsType( jkxMultiplayerPlayer::Type ) ) {
+			return;
+		}
+		spawnId = static_cast<const jkxMultiplayerPlayer *>( local )->LastAttackerMP(
+			gameLocal.GetSpawnId( gameLocal.entities[ view ] ) );
+		target					  = spawnId & ( MAX_GENTITIES - 1 );
+		const idEntity *recipient = target < limit ? gameLocal.entities[ target ] : NULL;
+		if ( !jkx::AttackerRecipientMP( target, limit, spawnId, recipient ? gameLocal.GetSpawnId( recipient ) : -1,
+										voice ) ||
+			 ( recipient &&
+			   ( !recipient->IsType( idPlayer::Type ) || recipient->GetInstance( ) != local->GetInstance( ) ) ) ) {
+			return;
+		}
+	} else {
 		if ( directed ) {
 			const int view = jkx::ChatViewSlotMP( local->entityNumber, local->spectating, local->spectator );
 			if ( view < 0 || view >= limit || !gameLocal.entities[ view ] ||

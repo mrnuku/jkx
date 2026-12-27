@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Create Server restores the original animated roster highlights and difficulty frames. Refresh converted menus for the Outcast skill graphic.
+- Multiplayer replies now select the attacker when you issue the command. Use matching client and server builds.
+
 - Classic controls and pause screens restore scrolling highlights in both games. Academy also restores the original saber color chips and animated mission buttons.
 - Aiming at an occupied Academy vehicle uses the pilot's team color and concealment rules.
 

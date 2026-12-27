@@ -3646,11 +3646,22 @@ void idAI::FlyMove( void ) {
 		IsType( jkxNPC::Type ) && ( gameLocal.isMultiplayer ? GetGameTitle( ) == jkx::GAME_JK3 &&
 																  static_cast<jkxNPC *>( this )->AirborneMoveJK3MP( )
 															: static_cast<jkxNPC *>( this )->SeekerMoveSP( ) );
+	const bool forcedFlight = IsType( jkxNPC::Type ) && static_cast<jkxNPC *>( this )->HasForcedMoveSP( );
 	if ( !airborne && ( !CanMove( ) || legsAnim.Disabled( ) ) ) {
 		// Still allow turning though
 		FlyTurn ( );
 
-		if ( (aifl.action || aifl.scripted ) && legsAnim.Disabled () && move.fl.allowAnimMove ) {
+		if ( forcedFlight ) {
+			// A paused route or an animation hold still receives the scripted command.
+			static_cast<jkxNPC *>( this )->ApplyFlightInputSP( );
+			physicsObj.UseFlyMove( true );
+			physicsObj.UseVelocityMove( false );
+			physicsObj.SetDelta( vec3_zero );
+			physicsObj.ForceDeltaMove( move.fl.noGravity );
+			const idVec3 before = physicsObj.GetOrigin( );
+			RunPhysics( );
+			TouchTriggersLerped( before, before != physicsObj.GetOrigin( ) );
+		} else if ( ( aifl.action || aifl.scripted ) && legsAnim.Disabled( ) && move.fl.allowAnimMove ) {
 			idMat3 oldaxis = viewAxis;
 			idVec3 delta;
 			GetAnimMoveDelta( oldaxis, viewAxis, delta );
@@ -3744,16 +3755,8 @@ void idAI::FlyMove( void ) {
 		FlyTurn( );
 	}
 
-	// ClientAlterSpeed applies forced axes after constructing the NPC
-	// command. Keep the fly controller's vertical velocity and contacts.
-	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && health > 0 && IsType( jkxNPC::Type ) &&
-		 gameLocal.msec > 0 &&
-		 ( spawnArgs.GetInt( "forced_forwardmove" ) || spawnArgs.GetInt( "forced_rightmove" ) ||
-		   spawnArgs.GetInt( "script_lean" ) || spawnArgs.GetInt( "leanofs" ) ) ) {
-		const float seconds = MS2SEC( gameLocal.msec );
-		idVec3		delta	= physicsObj.GetLinearVelocity( ) * seconds;
-		static_cast<jkxNPC *>( this )->ApplyScriptInputSP( delta );
-		physicsObj.SetLinearVelocity( delta / seconds );
+	if ( IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( this )->ApplyFlightInputSP( );
 	}
 
 	// run the physics for this frame
@@ -4059,7 +4062,7 @@ void idAI::AnimMove( void ) {
 	// RVMasterMove requires a loaded AAS and owns a separate obstacle
 	// search. NPC goals use GetMovePos even on marker-only arena routes.
 	if ( ai_useRVMasterMove.GetBool( ) && move.moveCommand != MOVE_TO_POSITION_DIRECT && !NPCGoalMove( *this ) &&
-		 !directGait ) {
+		 !directGait && !( IsType( jkxNPC::Type ) && static_cast<jkxNPC *>( this )->HasForcedMoveSP( ) ) ) {
 		RVMasterMove();
 		return;
 	}
@@ -4175,11 +4178,10 @@ void idAI::AnimMove( void ) {
 		}
 	}
 
-	if ( !gameLocal.isMultiplayer && IsType( jkxNPC::Type ) ) {
-		static_cast<jkxNPC *>( this )->UpdateMoveIntent( delta );
-	}
+	const bool forcedMove =
+		!gameLocal.isMultiplayer && IsType( jkxNPC::Type ) && static_cast<jkxNPC *>( this )->UpdateMoveIntent( delta );
 
-	if ( !directGait && !aifl.action && move.moveCommand > NUM_NONMOVING_COMMANDS &&
+	if ( !forcedMove && !directGait && !aifl.action && move.moveCommand > NUM_NONMOVING_COMMANDS &&
 		 move.moveCommand != MOVE_SLIDE_TO_POSITION && move.moveCommand != MOVE_WANDER ) {
 		//actually *trying* to move to a goal
 		if ( goalDist < delta.ToVec2().LengthFast() ) {
@@ -4201,7 +4203,7 @@ void idAI::AnimMove( void ) {
 		const float distance = idMath::Fabs( move.moveDest.z - oldorigin.z );
 		delta.Set( 0, 0, sign * Min( distance, Min( limit, along + 8.0f * dt * limit ) * dt ) );
 	}
-	physicsObj.SetDelta( IsHoldingPosition( ) ? vec3_origin : delta );
+	physicsObj.SetDelta( !forcedMove && IsHoldingPosition( ) ? vec3_origin : delta );
 	physicsObj.ForceDeltaMove( climb || move.fl.noGravity );
 
 	RunPhysics();

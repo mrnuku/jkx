@@ -13188,6 +13188,9 @@ void idPlayer::ClientEndFrame( ) {
 			playerView.DamageImpulse( localDir, &frameDamageDef->dict, frameDamage, frameDamageDef->GetName( ) );
 		}
 	}
+	if ( gameLocal.isMultiplayer && gameLocal.isServer && IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->UpdateAttackerMP( );
+	}
 	frameDamageDef = NULL;
 	frameDamageEvent = false;
 	frameDamage	   = 0;

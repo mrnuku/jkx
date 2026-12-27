@@ -283,7 +283,8 @@ public:
 		return ( mFlags & STFLAG_RAVEN_BURST ) != 0;
 	}
 
-	void SpawnRavenOffset( const idMat3 &axis, idVec3 &position, idVec3 &velocity, idVec3 &acceleration ) const;
+	void SpawnRavenOffset( const idMat3 &axis, idVec3 &position, idVec3 &velocity, idVec3 &acceleration,
+						   idVec3 &normal ) const;
 
 	void					SetEnabled(bool enabled) { SetFlag(enabled, STFLAG_ENABLED); }
 	void					SetLocked(bool locked) { SetFlag(locked, STFLAG_LOCKED); }

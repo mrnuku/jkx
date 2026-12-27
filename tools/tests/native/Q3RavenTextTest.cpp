@@ -60,6 +60,31 @@ void Check( bool condition, const char *message ) {
 	}
 }
 
+void TestSetupScripts( ) {
+	static const char source[] = "play \"sound/interface/button1\" ; setPlayerModel \"kyle/red\" ; setPlayerHead "
+								 "\"*jan\" uiScript setForce \"red\" }";
+	const int		  flags =
+		LEXFL_ONLYSTRINGS | LEXFL_ALLOWPATHNAMES | LEXFL_NOSTRINGCONCAT | LEXFL_NOERRORS | LEXFL_NOWARNINGS;
+	for ( int i = 0; i < 2; ++i ) {
+		idDict	item;
+		idLexer lexer( source, sizeof( source ) - 1, "setup", flags );
+		Check( q3converter::ReadSetupScript( lexer, i != 0, "action", item ) &&
+				   !idStr::Cmp( item.GetString( "action_model" ), "kyle/red" ) &&
+				   !idStr::Cmp( item.GetString( "action_head" ), i ? "" : "*jan" ) &&
+				   !idStr::Cmp( item.GetString( "setforce" ), "red" ),
+			   "model script and team action" );
+	}
+	idDict			  item;
+	static const char nested[] = "{ setPlayerModel ignored } setPlayerModel jan setPlayerModel kyle }";
+	idLexer			  lexer( nested, sizeof( nested ) - 1, "focus", flags );
+	Check( q3converter::ReadSetupScript( lexer, true, "onfocus", item ) &&
+			   !idStr::Cmp( item.GetString( "onfocus_model" ), "kyle" ),
+		   "last unconditional model" );
+	static const char unsafe[] = "setPlayerModel \"../path\" }";
+	idLexer			  invalid( unsafe, sizeof( unsafe ) - 1, "model", flags );
+	Check( !q3converter::ReadSetupScript( invalid, true, "action", item ), "invalid setup path" );
+}
+
 void TestMenuLayout( ) {
 	static const char source[] = "{ rect 20 30 180 120 border 1 borderSize 2 "
 								 "itemDef { name Weapons group Tabs visible 1 decoration rect 0 0 30 10 } "
@@ -1027,6 +1052,7 @@ int main( int argc, char **argv ) {
 	const bool siege = argc > 1 && !strcmp( argv[ 1 ], "--siege-profiles" );
 	Check( argc == 1 || siege || ( argc == 4 && !strcmp( argv[ 1 ], "--score" ) ),
 		   "--score <jk2 dms.dat> <jk3 dms.dat> or --siege-profiles path.scl ... path.team ... path.siege ..." );
+	TestSetupScripts( );
 	TestMenuLayout( );
 	TestBotGroups( );
 	TestRavenLists( );

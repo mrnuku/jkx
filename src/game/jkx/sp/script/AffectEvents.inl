@@ -228,13 +228,17 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		const bool scalar = !idStr::Icmp( field, "SET_HEALTH" ) || !idStr::Icmp( field, "SET_ARMOR" ) ||
 							!idStr::Icmp( field, "SET_GRAVITY" ) || !idStr::Icmp( field, "SET_XVELOCITY" ) ||
 							!idStr::Icmp( field, "SET_YVELOCITY" ) || !idStr::Icmp( field, "SET_ZVELOCITY" );
-		if ( scalar || ( !gameLocal.isMultiplayer &&
-						 ( !idStr::Icmp( field, "SET_FRICTION" ) || !idStr::Icmp( field, "SET_FORWARDMOVE" ) ||
-						   !idStr::Icmp( field, "SET_RIGHTMOVE" ) ) ) ) {
+		const bool axis = !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" );
+		if ( scalar || axis || ( !gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_FRICTION" ) ) ) {
 			float number;
 			if ( !ScriptComparisonValue( *this, value, number ) ) {
 				// A failed GET never reaches the setter. In particular it must
 				// not clear an existing command or refresh the knockback window.
+				idThread::ReturnInt( 1 );
+				return;
+			}
+			if ( axis && gameLocal.isMultiplayer ) {
+				gameLocal.Warning( "JKX_ICARUS_SERVER_UNSUPPORTED %s", field );
 				idThread::ReturnInt( 1 );
 				return;
 			}

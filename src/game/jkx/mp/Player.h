@@ -220,6 +220,11 @@ public:
 	bool WriteInitialDisintegrationMP( idBitMsg &msg ) const;
 	void RecordPainMP( int damage, int armorSave, const char *damageDefName, const idVec3 &direction );
 	void DamageFeedbackMP( );
+	void UpdateAttackerMP( );
+
+	int LastAttackerMP( int viewId ) const {
+		return viewId == attackerViewMP ? attackerIdMP : -1;
+	}
 
 	int PainDebounceMP( ) const {
 		return damageFeedback.debounce;
@@ -955,8 +960,13 @@ private:
 		EVENT_ARENA_TEAM,
 		EVENT_SHIELD_HIT,
 		EVENT_DISINTEGRATE,
-		EVENT_VIEW_DAMAGE
+		EVENT_VIEW_DAMAGE,
+		EVENT_VIEW_ATTACKER
 	};
+
+	bool attackerSeenMP = false;
+	int	 attackerViewMP = -1;
+	int	 attackerIdMP	= -1;
 
 	jkx::scriptPoseJK3MP_t scriptPose = { };
 	bool WriteScriptAnimationJK3MP( idBitMsg &msg, bool initial );

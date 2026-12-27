@@ -149,7 +149,40 @@ def check_driver_popup(layout, title, mode, fields):
             raise ValueError(f"{title}{mode} wrong cue on {key}")
 
 
+def check_arena_frames():
+    data = (ROOT / "content/baseoq4/pak0/guis/menu/createserver.rui").read_bytes()
+    page = json.loads(data[data.index(b"{"):])
+    values = {binding["id"]: binding["value"] for binding in page["bindings"]}
+    stack = [page["root"]]
+    props = {}
+    while stack:
+        node = stack.pop()
+        props[node["id"]] = node.get("properties", {})
+        stack.extend(node.get("children", []))
+    for slot in range(1, 18):
+        row = props[f"arena-{slot}"]
+        for side in ("prev", "next"):
+            target = f"arena-{slot}-{side}"
+            wash = target + "-wash"
+            frame = props[wash]
+            start = props[target]["left"]["value"]
+            if (frame["width"] != row["width"] or frame["height"] != row["height"]
+                    or frame["image-fit"]["value"] != "fill" or frame["left"]["value"] != -start):
+                raise ValueError(f"{wash} does not cover its full row")
+            art = values[wash + ".image"]
+            if slot == 17:
+                _, academy, outcast = values[wash + ".left"]["args"]
+                if abs(outcast + start) > .001 or abs(academy + start + row["width"]["value"] / 7) > .002:
+                    raise ValueError("Incorrect skill highlight offset")
+                if art["args"][2] != "q4-decl/jk2/controls/menu_blendbox3":
+                    raise ValueError("Missing mirrored skill backing")
+                art = art["args"][1]
+            if art != {"state": "create.draft.art"}:
+                raise ValueError(f"Incorrect frame shader on {wash}")
+
+
 def check_controls(game):
+    check_arena_frames()
     document = "guis/hud/classic_controls.rui"
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():

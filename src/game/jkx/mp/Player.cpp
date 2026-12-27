@@ -1418,6 +1418,53 @@ void jkxMultiplayerPlayer::DamageFeedbackMP( ) {
 	}
 	SendPainEventMP( health );
 	SendViewDamageMP( count, type );
+	// CG_LastAttacker requires a damage event in this client's view.
+	// The attacker-head timeout is disabled in both Raven clients.
+	attackerSeenMP = true;
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		idPlayer *viewer = gameLocal.GetClientByNum( i );
+		if ( viewer && viewer->spectating && viewer->spectator == entityNumber &&
+			 viewer->GetInstance( ) == GetInstance( ) && viewer->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( viewer )->attackerSeenMP = true;
+		}
+	}
+}
+
+void jkxMultiplayerPlayer::UpdateAttackerMP( ) {
+	if ( !attackerSeenMP || botManager.IsBot( entityNumber ) ) {
+		return;
+	}
+	// SpectatorClientEndFrame copies the followed playerstate. Free spectators
+	// have no such view. Never broadcast PERS_ATTACKER to unrelated clients.
+	const int			  slot	 = spectating ? spectator : entityNumber;
+	const idPlayer		 *view	 = slot >= 0 && slot < gameLocal.numClients ? gameLocal.GetClientByNum( slot ) : NULL;
+	const bool			  active = view && !view->spectating && view->GetInstance( ) == GetInstance( );
+	const int			  viewId = active ? gameLocal.GetSpawnId( view ) : -1;
+	const int			  source = active ? view->spawnArgs.GetInt( "arenaAttacker", "-1" ) : -1;
+	idEntityPtr<idPlayer> ref;
+	const int			  attacker =
+		ref.SetSpawnId( source ) && ref.GetEntity( ) && ref->GetInstance( ) == GetInstance( ) ? source : -1;
+	if ( attackerViewMP == viewId && attackerIdMP == attacker ) {
+		return;
+	}
+	attackerViewMP = viewId;
+	attackerIdMP   = attacker;
+	if ( gameLocal.GetLocalPlayer( ) == this ) {
+		return;
+	}
+	byte	 buffer[ 24 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_VIEW_ATTACKER );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 8, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	msg.WriteLong( viewId );
+	msg.WriteLong( attacker );
+	networkSystem->ServerSendReliableMessageNoDemo( entityNumber, msg );
 }
 
 void jkxMultiplayerPlayer::SendViewDamageMP( int count, int type ) {
@@ -2261,6 +2308,13 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 			const int life = msg.ReadLong( );
 			jkx::buttonHoldJK3MP_t &hold = event == EVENT_BUTTON_HOLD ? buttonHold : repairHold;
 			hold.Receive( predicted.life, life, time, msg.ReadShort( ) );
+		}
+		return true;
+	}
+	if ( event == EVENT_VIEW_ATTACKER ) {
+		if ( gameLocal.isClient && gameLocal.GetLocalPlayer( ) == this && msg.GetRemainingReadBits( ) == 64 ) {
+			attackerViewMP = msg.ReadLong( );
+			attackerIdMP   = msg.ReadLong( );
 		}
 		return true;
 	}

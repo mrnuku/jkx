@@ -2541,6 +2541,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL130.** [Classic materials, reticles and effects](../jkx-presentation-source-inventory.md#xl130-classic-materials) and [live operands](../jkx-mission-source-inventory.md#xl130-live-operands) passed focused checks. Regenerate changed converter outputs for grouped gameplay checks.
 
+**XL140.** [RmlUi setup, roster art, attacker replies and oriented particles](../jkx-presentation-source-inventory.md#xl140-setup-commands) and [scripted NPC movement](../jkx-mission-source-inventory.md#xl140-scripted-axes) passed focused checks. Refresh the affected converted declarations before grouped live qualification.
+
 <!-- JKX XL begin -->
 <!-- XL schedule c6c6b86ef3501f17d60f3d31b053e2b5ee1e9bc9fe5e6bc273ba3d209d64709e -->
 

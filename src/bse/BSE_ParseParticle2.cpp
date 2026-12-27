@@ -1503,7 +1503,8 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			mRavenImpact = true;
 		} else if ( mType == PTYPE_LINE && !token.Icmp( "ravenTail" ) ) {
 			mRavenTail = true;
-		} else if ( mType == PTYPE_ORIENTED && !token.Icmp( "ravenQuad" ) ) {
+		} else if ( mType == PTYPE_ORIENTED && ( !token.Icmp( "ravenQuad" ) || !token.Icmp( "ravenMuzzleQuad" ) ) ) {
+			mRavenMuzzleQuad = !token.Icmp( "ravenMuzzleQuad" );
 			mRavenQuad = true;
 		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE ||
 					  mType == PTYPE_ELECTRICITY ) &&
@@ -2056,6 +2057,7 @@ void rvParticleTemplate::Init(void)
 		v1->mAlternateModels[ i ] = NULL;
 	}
 	v1->mRavenQuad			 = false;
+	v1->mRavenMuzzleQuad	 = false;
 	v1->mRotationNearSquared = 0.0f;
 	v1->mRotationDecay		 = false;
 	//v2 = sdSingleton<sdDeclTypeHolder>::GetInstance();
@@ -2404,7 +2406,7 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		 mPhysicsDistance != a.mPhysicsDistance || mWindDeviationAngle != a.mWindDeviationAngle ||
 		 mAlphaCurve != a.mAlphaCurve || mSizeCurve != a.mSizeCurve || mRGBCurve != a.mRGBCurve ||
 		 mPairedTint != a.mPairedTint || mRavenTail != a.mRavenTail || mLengthCurve != a.mLengthCurve ||
-		 mRavenQuad != a.mRavenQuad || mRotationDelta != a.mRotationDelta ||
+		 mRavenQuad != a.mRavenQuad || mRavenMuzzleQuad != a.mRavenMuzzleQuad || mRotationDelta != a.mRotationDelta ||
 		 mRotationNearSquared != a.mRotationNearSquared || mRotationDecay != a.mRotationDecay ||
 		 mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount || mTrailRepeat != a.mTrailRepeat ||
 		 mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms || mNumFrames != a.mNumFrames ||

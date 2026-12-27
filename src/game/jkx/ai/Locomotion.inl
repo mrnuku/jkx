@@ -61,21 +61,52 @@ static idVec3 SeekVelocityJK3( const idVec3 &current, const idVec3 &direction, f
 }
 }
 
-void jkxNPC::UpdateMoveIntent( idVec3 &delta ) {
-	UpdateGaitIntent( delta );
-	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && health > 0 &&
-		 move.moveType == MOVETYPE_ANIM ) {
-		ApplyScriptInputSP( delta );
-	}
+bool jkxNPC::HasForcedMoveSP( ) const {
+	return !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 && health > 0 &&
+		   ( spawnArgs.GetInt( "forced_forwardmove" ) || spawnArgs.GetInt( "forced_rightmove" ) );
 }
 
-void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
+void jkxNPC::ApplyFlightInputSP( ) {
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET || health <= 0 || gameLocal.msec <= 0 ||
+		 ( !HasForcedMoveSP( ) && !spawnArgs.GetInt( "script_lean" ) && !spawnArgs.GetInt( "leanofs" ) ) ) {
+		return;
+	}
+	// Flight and probe drift already supply vertical thrust. Only change the horizontal command.
+	const float seconds	 = MS2SEC( gameLocal.msec );
+	idVec3		velocity = physicsObj.GetLinearVelocity( );
+	idVec3		delta	 = velocity * seconds;
+	ApplyScriptInputSP( delta );
+	velocity.x = delta.x / seconds;
+	velocity.y = delta.y / seconds;
+	physicsObj.SetLinearVelocity( velocity );
+}
+
+idVec3 jkxNPC::DirectCommandSP( int forward, int right, float speed, bool walking ) const {
+	forward			 = jkx::NpcCommandAxisSP( false, forward, spawnArgs.GetInt( "forced_forwardmove" ) );
+	right			 = jkx::NpcCommandAxisSP( false, right, spawnArgs.GetInt( "forced_rightmove" ) );
+	idVec3 direction = viewAxis[ 0 ] * forward - viewAxis[ 1 ] * right;
+	direction.Normalize( );
+	const float scale = Max( idMath::Abs( forward ), idMath::Abs( right ) ) / 127.0f;
+	return direction * scale * jkx::ScriptCommandSpeed( speed, forward < 0, walking, physicsObj.OnGround( ) );
+}
+
+bool jkxNPC::UpdateMoveIntent( idVec3 &delta ) {
+	const bool moveDir = UpdateGaitIntent( delta );
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && health > 0 &&
+		 move.moveType == MOVETYPE_ANIM && !moveDir ) {
+		ApplyScriptInputSP( delta );
+		return HasForcedMoveSP( );
+	}
+	return false;
+}
+
+bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	const bool arena = gameLocal.isMultiplayer;
 	if ( health <= 0 || !move.fl.allowAnimMove || !move.fl.moving || move.moveType != MOVETYPE_ANIM ||
 		 ( move.moveCommand != MOVE_TO_ENEMY && move.moveCommand != MOVE_TO_ENTITY &&
 		   move.moveCommand != MOVE_TO_POSITION && move.moveCommand != MOVE_TO_POSITION_DIRECT ) ||
 		 GetGameTitle( ) == jkx::TITLE_UNSET || ( arena && GetGameTitle( ) != jkx::GAME_JK3 ) ) {
-		return;
+		return false;
 	}
 	const char *kind   = spawnArgs.GetString( "npc_class" );
 	const bool	mine   = !idStr::Icmp( kind, "minemonster" );
@@ -92,18 +123,18 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 				 delta.ToVec2( ).LengthSqr( ) > VECTOR_EPSILON ) {
 				spawnArgs.SetFloat( "lastPathYaw", delta.ToYaw( ) );
 			}
-			return;
+			return false;
 		}
 		if ( !mineGait && delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
 			// NPC_BSCinematic can watch someone other than the goal. The
 			// backwards gait plays in place while the command drives travel.
 			if ( !aifl.scripted || !CinematicOrder( ) || !spawnArgs.GetInt( "watch_target_id" ) ||
 				 move.idealDirection != MOVEDIR_BACKWARD ) {
-				return;
+				return false;
 			}
 			const char *clip = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 			if ( idStr::Icmp( clip, "BOTH_WALKBACK1" ) && idStr::Icmp( clip, "BOTH_RUNBACK1" ) ) {
-				return;
+				return false;
 			}
 		}
 	}
@@ -112,8 +143,9 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	direction.z			   = 0;
 	if ( direction.Normalize( ) <= VECTOR_EPSILON || ( arena && move.fl.blocked ) ) {
 		delta.Zero( );
-		return;
+		return false;
 	}
+	bool		 moveDir	  = false;
 	const bool	 running	  = !move.fl.noRun && ( move.fl.noWalk || move.fl.running );
 	const int	 walk		  = int( jkx::GaitSpeed( spawnArgs, false ) );
 	const int	 base		  = int( jkx::GaitSpeed( spawnArgs, true ) );
@@ -130,8 +162,7 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 			spawnArgs.SetFloat( "lastPathYaw", velocity.ToYaw( ) );
 		}
 		idVec3 heading = velocity;
-		if ( heading.Normalize( ) > 0 && jkx::RouteBackpedalSP( jkx::MoveCommandByte( heading * yaw[ 0 ] ),
-																spawnArgs.GetInt( "forced_forwardmove" ) ) ) {
+		if ( heading.Normalize( ) > 0 && jkx::MoveCommandByte( heading * yaw[ 0 ] ) < 0 ) {
 			velocity *= 0.75f;
 		}
 	} else {
@@ -160,11 +191,14 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 		} else {
 			// Combat and slide moves retain their exact horizontal direction
 			// instead of reconstructing it from quantized command bytes.
+			// Outcast PM_WalkMove uses the original moveDir for the wish direction
+			// even when ClientThink changed the command byte used for speed.
+			moveDir = !arena && physicsObj.OnGround( ) && HasForcedMoveSP( );
 			if ( arena && !running ) {
 				speed = run;
 			} else if ( !arena && running && physicsObj.OnGround( ) &&
-						jkx::RouteBackpedalSP( jkx::MoveCommandByte( direction * yaw[ 0 ] ),
-											   spawnArgs.GetInt( "forced_forwardmove" ) ) ) {
+						jkx::NpcCommandAxisSP( false, jkx::MoveCommandByte( direction * yaw[ 0 ] ),
+											   spawnArgs.GetInt( "forced_forwardmove" ) ) < 0 ) {
 				speed = int( speed * 0.75f );
 			}
 			velocity = direction * speed;
@@ -175,12 +209,14 @@ void jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	if ( !arena ) {
 		delta.z = vertical;
 	}
+	return moveDir;
 }
 
 void jkxNPC::ApplyScriptInputSP( idVec3 &delta ) {
 	const int  lean			 = spawnArgs.GetInt( "script_lean" );
-	const int  forcedForward = spawnArgs.GetInt( "forced_forwardmove" );
-	const int  forcedRight	 = spawnArgs.GetInt( "forced_rightmove" );
+	const bool academy		 = GetGameTitle( ) == jkx::GAME_JK3;
+	const int  forcedForward = jkx::NpcCommandAxisSP( academy, 0, spawnArgs.GetInt( "forced_forwardmove" ) );
+	const int  forcedRight	 = jkx::NpcCommandAxisSP( academy, 0, spawnArgs.GetInt( "forced_rightmove" ) );
 	const int  previous		 = spawnArgs.GetInt( "leanofs" );
 	const bool debounce		 = spawnArgs.GetInt( "scriptLeanUntil" ) > gameLocal.time;
 	if ( !lean && !forcedForward && !forcedRight && !previous && !debounce ) {

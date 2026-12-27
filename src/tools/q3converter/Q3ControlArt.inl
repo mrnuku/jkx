@@ -42,14 +42,20 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 				if ( !BindRetailArt( assets, owned, "gfx/hud/static_menu.jpg", noise, 4u * 1024u * 1024u ) ) {
 					return false;
 				}
-				materials += title + "/controls/menu_blendbox2\n{\nnoShadows\ntranslucent\n{\nblend add\nmap " + path +
-							 "\nclamp\nvertexColor\n}\n";
-				const char *rates[] = { "1", "-1", "1.7", "-1.7" };
-				for ( const char *rate : rates ) {
+				for ( int iBox = 2; iBox <= ( title == "jk2" ? 3 : 2 ); ++iBox ) {
+					// ui.shader mirrors only the additive backing on Outcast's skill row.
 					materials +=
-						va( "{\nblend gl_dst_color, gl_one\nmap %s\nscroll time * %s, 0\n}\n", noise.c_str( ), rate );
+						title + va( "/controls/menu_blendbox%d\n{\nnoShadows\ntranslucent\n{\nblend add\nmap ", iBox ) +
+						path;
+					materials += iBox == 3 ? "\nscale -1, 1\n" : "\nclamp\n";
+					materials += "vertexColor\n}\n";
+					const char *rates[] = { "1", "-1", "1.7", "-1.7" };
+					for ( const char *rate : rates ) {
+						materials += va( "{\nblend gl_dst_color, gl_one\nmap %s\nvertexColor\nscroll time * %s, 0\n}\n",
+										 noise.c_str( ), rate );
+					}
+					materials += "}\n";
 				}
-				materials += "}\n";
 			}
 			if ( key == "menu2b" || key == "menu2r" ) {
 				const char *suffix = key == "menu2r" ? "r" : "";

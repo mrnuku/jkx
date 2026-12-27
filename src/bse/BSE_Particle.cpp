@@ -400,7 +400,8 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 	mMotionStartTime = birthTime;
 	mLastTrailTime = birthTime;
 	mFlags = pt->GetFlags();
-	SetLocked(st->GetLocked());
+	SetLocked( openq4::bse::QuadFollowsBolt(
+		pt->mRavenMuzzleQuad, pt->mRavenMuzzleQuad && game && game->IsMultiplayer( ), st->GetLocked( ) ) );
 	mStartTime = birthTime;
 	mFraction = fraction;
 	mTextureScale = 1.0f;
@@ -444,7 +445,7 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 	// Orientation follows the sampled normal; generated normals also carry velocity and length.
 	// openQ4: only oriented particles take it (HandleOrientation), so the angles,
 	// two arctangents and a square root, are worked out for those alone.
-	const idVec3 orientationNormal = normal;
+	idVec3 orientationNormal = normal;
 	if (generatedOriginNormal || generatedNormal) {
 		normal.Normalize();
 		mVelocity = normal.ToMat3() * mVelocity;
@@ -493,7 +494,7 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 		// extrapolate the emitter's last movement to a future birth.
 		mInitEffectPos = effect->GetOriginalOrigin( );
 		mInitAxis	   = effect->GetOriginalAxis( );
-		st->SpawnRavenOffset( mInitAxis, mInitPos, mVelocity, mAcceleration );
+		st->SpawnRavenOffset( mInitAxis, mInitPos, mVelocity, mAcceleration, orientationNormal );
 	} else {
 		mInitEffectPos = effect->GetCurrentOrigin();
 		mInitAxis = effect->GetCurrentAxis();
@@ -1732,24 +1733,31 @@ bool rvOrientedParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, con
 			return false;
 		}
 		EvaluateQuadCurves( effect, pt, evalTime, mSizeEnv, mSizeParameter, mAlphaParameter, size, tint );
-		// RB_SurfaceOrientedQuad builds the world tangent from the normal.
-		// The caller's roll is not a tangent. The sampled texture rotation
-		// and accumulated spin act in this plane, never on the normal.
-		const idMat3 &basis	 = GetLocked( ) ? effect->GetCurrentAxis( ) : mInitAxis;
-		const idVec3  normal = basis * transform[ 0 ];
-		idVec3		  tangent( normal.z, -normal.x, normal.y );
-		tangent -= normal * ( tangent * normal );
-		tangent.Normalize( );
-		const idVec3  up	  = tangent.Cross( normal );
-		const idMat3 &inverse = effect->GetCurrentAxisTransposed( );
+		if ( pt->mRavenMuzzleQuad && GetLocked( ) ) {
+			// Academy MP FxScheduler stores origin2 as local angular offsets.
+			// BSE applies the live socket transform to the entire local quad.
+			const float *offset = mAngleEnv.GetStart( );
+			BSE_AnglesToMat3( offset[ 0 ], offset[ 1 ], offset[ 2 ], transform, bse_fastTrig.GetBool( ) );
+		} else {
+			// A free quad keeps its birth normal. MakeNormalVectors uses
+			// world coordinates, so the emitter's roll is immaterial.
+			const idMat3 &basis	 = GetLocked( ) ? effect->GetCurrentAxis( ) : mInitAxis;
+			const idVec3  normal = basis * transform[ 0 ];
+			idVec3		  tangent( normal.z, -normal.x, normal.y );
+			tangent -= normal * ( tangent * normal );
+			tangent.Normalize( );
+			const idMat3 &inverse = effect->GetCurrentAxisTransposed( );
+			transform[ 0 ]		  = inverse * normal;
+			transform[ 1 ]		  = inverse * tangent;
+			transform[ 2 ]		  = inverse * tangent.Cross( normal );
+		}
 		float sine;
 		float cosine;
 		BSE_SinCos( rotation[ 2 ] + DEG2RAD( mSpin.degrees ), sine, cosine, bse_fastTrig.GetBool( ) );
-		const idVec3 left		 = inverse * ( tangent * cosine - up * sine ) * size[ 0 ];
-		const idVec3 vertical	 = inverse * ( up * cosine + tangent * sine ) * size[ 0 ];
-		const idVec3 localNormal = inverse * normal;
+		idVec3 left, vertical;
+		openq4::bse::QuadExtents( transform[ 1 ], transform[ 2 ], sine, cosine, size[ 0 ], left, vertical );
 		AppendQuad( tri, position + left + vertical, position - left + vertical, position - left - vertical,
-					position + left - vertical, HandleTint( effect, tint, override ), &localNormal );
+					position + left - vertical, HandleTint( effect, tint, override ), &transform[ 0 ] );
 		return true;
 	}
 	const idVec3 right = transform[1] * -size[0];

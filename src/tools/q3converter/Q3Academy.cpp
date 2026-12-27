@@ -214,7 +214,8 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false,
 			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL,
 			   bool oriented = false, bool shortFields = false, bool electricity = false,
-			   spriteRotation_t spriteRotation = spriteRotation_t::NATIVE, bool boltPulse = false ) {
+			   spriteRotation_t spriteRotation = spriteRotation_t::NATIVE, bool boltPulse = false,
+			   bool muzzle = false ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -359,7 +360,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		}
 	}
 	range_t	   endpoint;
-	const bool contactLine = ( movement || shortFields ) && fields.FindKey( "origin2" );
+	const bool contactLine = !oriented && ( movement || shortFields ) && fields.FindKey( "origin2" );
 	if ( contactLine ) {
 		if ( !endpoint.Read( fields, "origin2", 6 ) ) {
 			return false;
@@ -388,7 +389,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		if ( !delta.Read( fields, "rotationDelta" ) ) {
 			return false;
 		}
-		motion += "ravenQuad\n";
+		motion += muzzle ? "ravenMuzzleQuad\n" : "ravenQuad\n";
 		if ( delta.v[ 0 ] || delta.v[ 1 ] ) {
 			motion += va( "ravenRotationDelta %g %g 1\n", delta.v[ 0 ], delta.v[ 1 ] );
 		}
@@ -437,6 +438,30 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	}
 	bool		cylinder   = false;
 	const bool	sphere	   = ( movement || oriented ) && spawnFlags.Find( "orgOnSphere" ) >= 0;
+	const bool	quadBurst  = oriented && pulse && !animationPulse && shaders.Num( ) == 1;
+	idStr		quadPlacement;
+	if ( quadBurst ) {
+		range_t cull;
+		if ( !cull.Read( fields, "cullrange" ) ) {
+			return false;
+		}
+		if ( cull.v[ 0 ] > 0 ) {
+			quadPlacement += va( "ravenCullRange %g ", cull.v[ 0 ] );
+		}
+		if ( spawnFlags.Find( "cheapOrgCalc", false ) >= 0 ) {
+			quadPlacement += "ravenWorldOffset ";
+		}
+		if ( sphere ) {
+			// A waterfall wake with zero height must stay on the water plane.
+			range_t radius, height;
+			if ( !radius.Read( fields, "radius", 2, 10 ) || !height.Read( fields, "height", 2, 10 ) ) {
+				return false;
+			}
+			quadPlacement += va( "%s ( %g %g %g %g ) ",
+								 spawnFlags.Find( "axisFromSphere", false ) >= 0 ? "ravenRadial" : "ravenSphere",
+								 radius.v[ 0 ], radius.v[ 1 ], height.v[ 0 ], height.v[ 1 ] );
+		}
+	}
 	if ( movement || oriented ) {
 		if ( spawnFlags.Find( "absoluteVel" ) >= 0 ) {
 			// FX supplies world-up lava velocities. The BSE normal axis is local X.
@@ -453,7 +478,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				acceleration.v[ j ]		= up;
 			}
 		}
-		if ( sphere ) {
+		if ( sphere && !quadBurst ) {
 			range_t radius;
 			if ( !radius.Read( fields, "radius" ) ) {
 				return false;
@@ -500,7 +525,17 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		idStr		   material = image.shader;
 		material.StripPath( );
 		const double duration = interval ? interval * 0.001 : 0.2;
-		if ( pulse ) {
+		if ( quadBurst ) {
+			const bool	 even  = spawnFlags.Find( "evenDistribution", false ) >= 0;
+			const double start = even ? 0 : delay.v[ 0 ] * 0.001;
+			const double span  = ( delay.v[ 1 ] - delay.v[ 0 ] ) * 0.001;
+			output += va( "spawner \"%s_%d_%d\" { %s start %g,%g ", name, index, part,
+						  even ? "ravenEvenBurst" : "ravenBurst", start, start );
+			if ( span > 0 ) {
+				output += va( "duration %g,%g ", span, span );
+			}
+			output += quadPlacement + "count ";
+		} else if ( pulse ) {
 			range_t start = delay;
 			if ( animationPulse ) {
 				start.v[ 0 ] = start.v[ 1 ] = static_cast<int>( part * ( delay.v[ 1 ] / copies ) );
@@ -510,7 +545,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			output += va( "emitter \"%s_%d_%d\" { duration %g,%g count ", name, index, i, duration, duration );
 		}
 		output += count.Format( shaders.Num( ) );
-		if ( boltedBeam || oriented ) {
+		if ( boltedBeam ) {
 			output += " locked";
 		}
 		output += ( electricity ? "\nelectricity { intensity 1,1 jitterRate 60 jitterSize 3,7,7 duration "
@@ -547,10 +582,19 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				  : burst	   ? "\"jk3/ships/"
 							   : "\"jk3/env/";
 		output += material + "\"\n" + motion + "start { position { ";
-		output += cylinder ? "cylinder " : sphere ? "sphere " : "box ";
+		output += cylinder ? "cylinder " : sphere && !quadBurst ? "sphere " : "box ";
 		output += origin.Format( ) + " } velocity { box " + velocity.Format( );
 		output += " } acceleration { box " + acceleration.Format( );
 		if ( oriented ) {
+			if ( muzzle ) {
+				// Academy MP keeps origin2 as local angular offsets on the
+				// weapon bolt. Texture spin has its own independent channel.
+				range_t angles;
+				if ( !angles.Read( fields, "origin2", 6 ) ) {
+					return false;
+				}
+				output += " } angle { box " + angles.Format( 360 );
+			}
 			output += va( " } direction { point 1,0,0 } rotate { box 0,0,%g,0,0,%g", rotation.v[ 0 ] / 360.0,
 						  rotation.v[ 1 ] / 360.0 );
 		} else if ( !tail ) {

@@ -238,6 +238,21 @@ constexpr bool QuadVisible( float forward, float distanceSquared, bool multiplay
 	return forward >= 0.0f && distanceSquared >= ( multiplayer ? arenaNearSquared : 24.0f * 24.0f );
 }
 
+// Academy shares the vehicle weapon graph. g_weapon uses a world flash,
+// cg_event uses a moving relative effect at the muzzle instead.
+constexpr bool QuadFollowsBolt( bool vehicleMuzzle, bool arena, bool locked ) {
+	return vehicleMuzzle ? arena : locked;
+}
+
+// Pitch, yaw and roll from the bolt's origin2 have already oriented this
+// plane. Texture spin now rotates only the two half-extents.
+template<class Vector>
+constexpr void QuadExtents( const Vector &left, const Vector &up, float sine, float cosine, float radius,
+							Vector &horizontal, Vector &vertical ) {
+	horizontal = ( left * cosine - up * sine ) * radius;
+	vertical   = ( up * cosine + left * sine ) * radius;
+}
+
 struct SpriteRotation {
 	float degrees = 0.0f;
 	float rate	  = 0.0f;

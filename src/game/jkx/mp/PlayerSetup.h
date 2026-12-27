@@ -38,8 +38,18 @@ enum class setupActionMP_t {
 	SKIN,
 	HEAD,
 	NAME,
-	CUSTOM
+	CUSTOM,
+	MODEL
 };
+
+// Script_SetPlayerHead is an independent Outcast menu request. The
+// portrait feeder intentionally leaves it alone when synchronizing skins.
+constexpr const char *SetupModelRequestMP( bool academy, bool head ) {
+	if ( head ) {
+		return academy ? nullptr : "team_headmodel";
+	}
+	return academy ? "model" : "team_model";
+}
 
 // Ownerdraws accept either mouse button or Enter. Only the portrait
 // feeder uses directional keys for selection on ingame_player.
@@ -69,6 +79,7 @@ constexpr bool SetupActionMP( setupActionMP_t action, const forceMenu_t &menu, b
 		case control::RED:
 		case control::BLUE:
 			return menu.teams && ( menu.academy || watching );
+		case control::MODEL:
 		case control::SPECTATE:
 		case control::NAME:
 		case control::HEAD:

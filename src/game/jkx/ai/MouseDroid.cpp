@@ -118,7 +118,9 @@ void jkxMouseDroid::ThinkNPC( ) {
 			// The normal mouse has no roam timer. Droid_Spin ends on this decision.
 			spawnArgs.Delete( "spinning" );
 			spawnArgs.Delete( "retreatMsec" );
-			physicsObj.SetDelta( vec3_origin );
+			physicsObj.SetDelta( HasForcedMoveSP( )
+									 ? DirectCommandSP( 0, 0, GroundSpeed( true ), false ) * MS2SEC( gameLocal.msec )
+									 : vec3_origin );
 			idAnimatedEntity::Think( );
 			TouchTriggers( );
 			if ( DebugActions( ) ) {
@@ -167,11 +169,14 @@ void jkxMouseDroid::ThinkNPC( ) {
 				} else if ( distance < 100.0f ) {
 					wish = idMath::Floor( wish * turnScale );
 				}
-				if ( running && physicsObj.HasGroundContacts( ) ) {
+				idVec3 direction = -viewAxis[ 0 ];
+				if ( HasForcedMoveSP( ) ) {
+					direction = DirectCommandSP( -127, 0, wish > 0 ? wish : GroundSpeed( true ), !running );
+					wish	  = direction.Normalize( );
+				} else if ( running && physicsObj.HasGroundContacts( ) ) {
 					wish *= 0.75f;
 				}
-				const idVec3 backward = -viewAxis[ 0 ];
-				velocity += backward * idMath::ClampFloat( 0.0f, 12.0f * 0.05f * wish, wish - velocity * backward );
+				velocity += direction * idMath::ClampFloat( 0.0f, 12.0f * 0.05f * wish, wish - velocity * direction );
 				spawnArgs.SetVector( "retreatVelocity", velocity );
 			}
 			const int slice = Min( frame, ( remaining - 1 ) % 50 + 1 );

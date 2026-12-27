@@ -136,6 +136,7 @@ void jkxImperialProbe::Drift( ) {
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
 	Turn( );
+	ApplyFlightInputSP( );
 	physicsObj.UseFlyMove( true );
 	physicsObj.UseVelocityMove( false );
 	physicsObj.SetDelta( vec3_origin );

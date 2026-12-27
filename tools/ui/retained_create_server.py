@@ -878,10 +878,18 @@ def arena_draft(doc: Document, width: float) -> dict:
             doc.events[event] = [{"op": "setState", "values": {"create.slot": -slot if back else slot}},
                                  {"op": "action", "action": "createDraft"}]
             wash = ident + "-wash"
-            layer = picture(wash, "_white", {**FULL, "opacity": number(0), "pointer-events": keyword("none")})
-            doc.bind(wash + ".image", wash, "image", {"state": "create.draft.art"})
+            # Both targets light the same full frame. In createserver.menu
+            # Academy's difficultyfieldButton starts 25 units before its field.
+            x = 0 if back else -h
+            layer = picture(wash, "_white", {**absolute(left=x, top=0, width=w, height=height),
+                                              "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
+            art = {"state": "create.draft.art"}
+            if skill:
+                doc.bind(wash + ".left", wash, "left", {"op": "select", "args": [academy, x - 25*h/20, x]})
+                art = {"op": "select", "args": [academy, art, "q4-decl/jk2/controls/menu_blendbox3"]}
+            doc.bind(wash + ".image", wash, "image", art)
             states = doc.states(ident, {state: [(wash, "opacity", number(alpha))] for state, alpha in
-                                        [("default", 0), ("disabled", 0), ("hover", .5), ("focus", .5), ("pressed", .8)]})
+                                        [("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1)]})
             if back:
                 ink = vector(ident + "-arrow", FULL, [path("arrow", [(h*.6, h*.3), (h*.35, h*.5), (h*.6, h*.7)], fill=solid(tint))])
             else:

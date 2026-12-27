@@ -5,6 +5,14 @@
 #include "../../../src/game/jkx/mp/hud/Health.h"
 #include "../../../src/game/jkx/mp/hud/Overlay.h"
 #include "../../../src/game/jkx/mp/hud/Summary.h"
+#include "../../../src/game/jkx/mp/ArenaChat.h"
+
+static_assert( jkx::AttackerRecipientMP( 0, 3, 4096, 4096, true ) );
+static_assert( jkx::AttackerRecipientMP( 2, 3, 4098, -1, false ) );
+static_assert( !jkx::AttackerRecipientMP( 2, 3, 4098, -1, true ) );
+static_assert( !jkx::AttackerRecipientMP( 2, 3, 4098, 8194, false ) );
+static_assert( !jkx::AttackerRecipientMP( 2, 3, -1, -1, false ) );
+static_assert( !jkx::AttackerRecipientMP( 3, 3, 4099, 4099, false ) );
 
 static_assert( jkx::ReticleActiveMP( 0, false, true ) );
 static_assert( jkx::ReticleActiveMP( 0, true, false ) );

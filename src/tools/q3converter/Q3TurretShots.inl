@@ -27,7 +27,7 @@ static bool ExportTurboImpact( assetSet_t &assets, const idStr &root, idStr &mat
 			const float first = 135.0f + 600.0f * begin;
 			const float last  = 135.0f + 600.0f * end;
 			fx += va( "spawner \"burst%d_%d\" { start %f,%f count 1,1\n"
-					  "oriented { duration %f,%f blend add material \"%s%s\"\n"
+					  "oriented { ravenQuad duration %f,%f blend add material \"%s%s\"\n"
 					  "start { rotate { point 0,0,-0.125 } size { point %f,%f } fade { point %d } }\n"
 					  "motion { size { envelope linear } fade { envelope linear } }\n"
 					  "end { size { point %f,%f } fade { point %d } }\n}\n}\n",
@@ -35,7 +35,7 @@ static bool ExportTurboImpact( assetSet_t &assets, const idStr &root, idStr &mat
 					  1 - fadeIn, last, last, fadeIn );
 		}
 	}
-	fx += "spawner \"glow\" { count 1,1\noriented { duration 0.35,0.35 blend add material \"" + root +
+	fx += "spawner \"glow\" { count 1,1\noriented { ravenQuad duration 0.35,0.35 blend add material \"" + root +
 		  "_impact_glow\"\nstart { size { point 240,240 } tint { point 0.2,0.5,0 } fade { point 1 } }\n"
 		  "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n"
 		  "shake \"shock\" { duration 0.5,0.8 ravenShake ( 0 1 250 250 ) }\n"

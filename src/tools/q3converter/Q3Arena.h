@@ -2,7 +2,11 @@
 #include "../../idlib/Str.h"
 #include "../../idlib/containers/List.h"
 
+class idLexer;
+class idDict;
+
 namespace q3converter {
+bool ReadSetupScript( idLexer &lexer, bool academy, const idStr &event, idDict &item );
 struct siegeClass_t {
 	idStr portrait;
 	idStr classIcon;

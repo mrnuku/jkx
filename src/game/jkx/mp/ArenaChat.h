@@ -11,6 +11,13 @@ constexpr int ChatViewSlotMP( int local, bool spectator, int followed ) {
 	return spectator ? followed : local;
 }
 
+// A hit can arrive from outside the PVS. The server validates the full
+// generation on text delivery. VCHAT only carries a slot, so require a
+// locally matching generation before issuing a directed voice request.
+constexpr bool AttackerRecipientMP( int slot, int clients, int captured, int current, bool voice ) {
+	return slot >= 0 && slot < clients && captured != -1 && ( current == captured || ( !voice && current == -1 ) );
+}
+
 constexpr bool ArenaChatMP( gameVariant_t variant ) {
 	return variant == gameVariant_t::JK2MP || variant == gameVariant_t::JK3MP;
 }

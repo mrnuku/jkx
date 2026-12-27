@@ -1,6 +1,9 @@
 #include "src/game/jkx/mp/PlayerSetup.h"
 
 namespace {
+static_assert( jkx::SetupModelRequestMP( false, true )[ 5 ] == 'h' && !jkx::SetupModelRequestMP( true, true ) );
+static_assert( jkx::SetupModelRequestMP( false, false )[ 0 ] == 't' &&
+			   jkx::SetupModelRequestMP( true, false )[ 0 ] == 'm' );
 constexpr bool SetupActionsXL( bool academy ) {
 	using action		  = jkx::setupActionMP_t;
 	jkx::forceMenu_t menu = { };

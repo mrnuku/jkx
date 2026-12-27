@@ -215,7 +215,8 @@ static bool VehicleShotSmoke( assetSet_t &assets, idLexer &lex, idDict &seen, id
 }
 
 static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &seen, idStr &sounds, idStr &output,
-							  idStr &audit, bool publish, int &index, idStr &profile, int &rings ) {
+							  idStr &audit, bool publish, int &index, idStr &profile, int &rings,
+							  bool muzzle = false ) {
 	const idStr	 path = "effects/" + effect + ".efx";
 	idList<byte> bytes;
 	if ( !Source( assets, path, bytes ) ) {
@@ -242,7 +243,8 @@ static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &s
 					!token.Icmp( "OrientedParticle" ) ) {
 			if ( !Particle( lex, "shot", index++, output, 0, !token.Icmp( "Line" ) || !token.Icmp( "Tail" ),
 							vehicleImages, sizeof( vehicleImages ) / sizeof( vehicleImages[ 0 ] ), true, NULL, false,
-							false, NULL, "jk3", "jk3/ships", !token.Icmp( "OrientedParticle" ), true ) ) {
+							false, NULL, "jk3", "jk3/ships", !token.Icmp( "OrientedParticle" ), true, false,
+							spriteRotation_t::NATIVE, false, muzzle ) ) {
 				common->Warning( "jkxQ3Convert: invalid shot particle %s:%d", path.c_str( ), lex.GetLineNum( ) );
 				return false;
 			}
@@ -305,7 +307,8 @@ static bool VehicleFireMedia( assetSet_t &assets, const idDict &fields, idDict &
 			int	  index	 = 0;
 			idStr profile;
 			int	  rings = 0;
-			if ( !VehicleFireGraph( assets, effect, seen, sounds, output, audit, publish, index, profile, rings ) ||
+			if ( !VehicleFireGraph( assets, effect, seen, sounds, output, audit, publish, index, profile, rings,
+									i == 0 ) ||
 				 !index || ( publish && !WriteText( name + ".fx", output + "}\n" ) ) ) {
 				common->Warning( "jkxQ3Convert: invalid shot effect %s", effect.c_str( ) );
 				return false;

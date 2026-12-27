@@ -5775,7 +5775,8 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		const int	  count	  = roster ? roster->GetInt( "count" ) : 0;
 		const int	  limit	  = cvarSystem->GetCVarInteger( "si_maxPlayers" );
 		gui->SetStateBool( "create.draft", true );
-		gui->SetStateString( "create.draft.art", "textures/jkx/gfx/menus/menu_blendbox.jpg" );
+		gui->SetStateString( "create.draft.art", academy ? "q4-decl/jk3/hud/player/menu_blendbox"
+														 : "q4-decl/jk2/hud/player/menu_blendbox" );
 		gui->SetStateBool( "create.draft.academy", academy );
 		// UI_Skill_HandleKey wraps at the two ends. Keep the host setting
 		// that quickBots consumes after the game module reloads.

@@ -30,6 +30,54 @@ bool ReadDecimal( idLexer &lexer, idStr &number ) {
 }
 }
 
+// Item_RunScript permits a semicolon between commands. Academy's shipped
+// ingame_player often omits it. Keep only typed operands, never console text.
+bool ReadSetupScript( idLexer &lexer, bool academy, const idStr &event, idDict &item ) {
+	idToken token;
+	int		depth = 1;
+	while ( lexer.ReadToken( &token ) ) {
+		if ( token == "{" ) {
+			++depth;
+		} else if ( token == "}" ) {
+			if ( --depth == 0 ) {
+				return true;
+			}
+		} else if ( depth == 1 && token.type != TT_STRING ) {
+			const bool head = !academy && !token.Icmp( "setplayerhead" );
+			if ( head || !token.Icmp( "setplayermodel" ) ) {
+				idToken value;
+				if ( !lexer.ReadToken( &value ) || value.IsEmpty( ) || value.Length( ) >= 64 ||
+					 strspn( value, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-*/.|" ) !=
+						 size_t( value.Length( ) ) ||
+					 value.Find( ".." ) >= 0 || value[ 0 ] == '/' ) {
+					return false;
+				}
+				// Outcast keeps the team head separate. Academy has no head command.
+				item.Set( event + ( head ? "_head" : "_model" ), value );
+			} else if ( event == "action" && !token.Icmp( "uiScript" ) ) {
+				idToken command;
+				if ( !lexer.ReadToken( &command ) ) {
+					return false;
+				}
+				if ( command.Icmp( "setForce" ) ) {
+					lexer.UnreadToken( &command );
+					continue;
+				}
+				idToken team;
+				if ( !lexer.ReadToken( &team ) ) {
+					return false;
+				}
+				team.ToLower( );
+				if ( team != "none" && team != "free" && team != "red" && team != "blue" && team != "s" ) {
+					return false;
+				}
+				item.Set( "setforce", team );
+			}
+		}
+	}
+	return false;
+}
+
 bool ReadArena( const char *text, int length, const char *stem, bool academy, arena_t &arena ) {
 	idLexer lexer( arenaLexerFlags );
 	if ( length <= 0 || memchr( text, 0, length ) || !lexer.LoadMemory( text, length, "arena" ) ) {

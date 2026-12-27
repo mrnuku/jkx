@@ -163,6 +163,7 @@ rvParticleTemplate& rvParticleTemplate::operator=(const rvParticleTemplate& __th
 	mRavenImpact		 = __that.mRavenImpact;
 	mRavenTail			 = __that.mRavenTail;
 	mRavenQuad			 = __that.mRavenQuad;
+	mRavenMuzzleQuad	 = __that.mRavenMuzzleQuad;
 	mRotationDelta		 = __that.mRotationDelta;
 	mRotationNearSquared = __that.mRotationNearSquared;
 	mRotationDecay		 = __that.mRotationDecay;
@@ -475,8 +476,8 @@ void rvSegmentTemplate::SetMaxDuration(rvDeclEffect* effect)
 	}
 }
 
-void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, idVec3 &velocity,
-										  idVec3 &acceleration ) const {
+void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, idVec3 &velocity, idVec3 &acceleration,
+										  idVec3 &normal ) const {
 	if ( mFlags & STFLAG_RAVEN_WORLD_OFFSET ) {
 		position = axis.Transpose( ) * position;
 	}
@@ -497,6 +498,7 @@ void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, 
 		right -= offset * ( right * offset );
 		right.Normalize( );
 		const idMat3 radial( offset, right, right.Cross( offset ) );
+		normal		 = axis.Transpose( ) * offset;
 		velocity	 = axis.Transpose( ) * ( radial * velocity );
 		acceleration = axis.Transpose( ) * ( radial * acceleration );
 	}

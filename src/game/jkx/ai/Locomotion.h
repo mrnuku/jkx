@@ -31,10 +31,10 @@ constexpr float ScriptCommandSpeed( float speed, bool backward, bool walking, bo
 	return backward && !walking && grounded ? speed * 0.75f : speed;
 }
 
-// ClientAlterSpeed replaces the forward command before evaluating the
-// backpedal penalty. A forced axis gets its own test in ApplyScriptInputSP.
-constexpr bool RouteBackpedalSP( int forward, int forcedForward ) {
-	return !forcedForward && forward < 0;
+// In Academy USENEWNAVSYSTEM excludes NPCs from ClientAlterSpeed.
+// Q3_GetFloat can still read a stored forced byte on those actors.
+constexpr int NpcCommandAxisSP( bool academy, int command, int forced ) {
+	return !academy && forced ? forced : command;
 }
 
 // NPC_CheckCombatMove separates the direction of travel from the view.
