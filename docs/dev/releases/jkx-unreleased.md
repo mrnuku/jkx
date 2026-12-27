@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic load screens separate the two campaigns. Resume Mission uses the latest checkpoint. Academy shows the map preview and Outcast prefers the saved screenshot.
+- Use matching server and client builds for Academy multiplayer creature attacks.
+
 - Classic load screens show save timestamps. A single click selects a save and a double click loads it. Classic multiplayer lists use each game's map colors.
 - Academy probe droids use their original explosion after refreshing the converted cast. Rotating cylindrical effects keep their shape.
 - Both campaigns accept `playmusic` for converted tracks and score profiles.

@@ -2566,3 +2566,7 @@ Academy captive release tests absolute victim bounds and rejects an initially ov
 ### XL340 Creation and flight
 
 Flight dispatch preserves the rider boundary in Academy MP. Eject during forced steering and check the last orientation until the deadline. Campaign NPC_Begin starts the knockback window for a new fighter. Check dry and submerged drag separately.
+
+### XL370 Campaign saves and arena contacts
+
+Academy arena player victims keep SeverLimbMP. NPCs use their own death snapshot and event gate, without changing player snapshots or campaign saves. Check early events before death and a late join with the same model on each client.

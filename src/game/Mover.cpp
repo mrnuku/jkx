@@ -13,6 +13,7 @@
 #include "jkx/common/gamesys/WorldSound.h"
 #include "jkx/entity/BinaryPolicy.h"
 #include "jkx/sp/Inventory.h"
+#include "jkx/sp/entity/BreakableModel.h"
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/LooseSaber.h"
@@ -1628,6 +1629,12 @@ static void PlayRoffNote( idEntity &mover, const char *note, const idVec3 &origi
 		if ( sound ) {
 			if ( gameLocal.isMultiplayer ) {
 				mover.StartSoundShader( sound, SND_CHANNEL_BODY, 0, true, NULL );
+			} else if ( mover.GetGameTitle( ) == jkx::GAME_JK3 && mover.IsType( jkxBreakableModel::Type ) ) {
+				// OpenJK Academy's G_RoffNotetrackCallback uses G_SoundOnEnt for ET_GENERAL.
+				// A breakable brush is still ET_MOVER despite sharing the prop tick.
+				if ( cvarSystem->GetCVarInteger( "timescale" ) <= 50 ) {
+					mover.StartSoundShader( sound, SND_CHANNEL_BODY, 0, false, NULL );
+				}
 			} else {
 				// SP mover notes use the trajectory base at the cue, even
 				// when the model travels on while the sample is playing.

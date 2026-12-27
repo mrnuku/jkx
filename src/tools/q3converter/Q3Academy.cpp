@@ -447,7 +447,9 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			return false;
 		}
 		if ( cull.v[ 0 ] > 0 ) {
-			quadPlacement += va( "ravenCullRange %g ", cull.v[ 0 ] );
+			quadPlacement +=
+				va( "%s %g ", movement && !idStr::Icmp( movement, "jk2" ) ? "ravenCullRange" : "ravenCampaignCullRange",
+					cull.v[ 0 ] );
 		}
 		if ( spawnFlags.Find( "cheapOrgCalc", false ) >= 0 ) {
 			quadPlacement += "ravenWorldOffset ";

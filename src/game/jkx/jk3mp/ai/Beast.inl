@@ -21,6 +21,22 @@ static void BeastSoundJK3MP( jkxNPC &source, const char *key, s_channelType chan
 	}
 }
 
+static void BeastLimbJK3MP( idActor &actor, hitLoc_t part ) {
+	if ( !gameLocal.isServer || actor.health > 0 ) {
+		return;
+	}
+	// Both monsters pass currentOrigin directly to G_Dismember. The
+	// point-minus-origin impulse is zero, unlike a saber cut at a bolt.
+	const idVec3 point	  = OutcastActorOrigin( actor );
+	idVec3		 velocity = actor.GetPhysics( )->GetLinearVelocity( );
+	velocity.z += BeastLimbLiftJK3MP( part );
+	if ( actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer &>( actor ).SeverLimbMP( part, point, velocity );
+	} else if ( actor.IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC &>( actor ).SeverBeastLimbJK3MP( part, point, velocity );
+	}
+}
+
 static void BeastSeverJK3MP( idActor &actor ) {
 	// G2_MODELPART_HEAD through RLEG includes the right hand, but not the left.
 	static constexpr hitLoc_t parts[] = { HL_HEAD, HL_WAIST, HL_ARM_LT, HL_ARM_RT, HL_HAND_RT, HL_LEG_LT, HL_LEG_RT };
@@ -29,7 +45,7 @@ static void BeastSeverJK3MP( idActor &actor ) {
 		MonsterPoseJK3( actor, part == HL_HEAD ? "BOTH_DEATH17" : "BOTH_DEATHBACKWARD2" );
 	}
 	actor.GetAnimator( )->CreateFrame( gameLocal.time, true );
-	jkxSeveredLimb::DismemberMP( actor, part );
+	BeastLimbJK3MP( actor, part );
 }
 
 static idVec3 BeastThrowDirectionJK3MP( float yaw ) {
@@ -39,6 +55,68 @@ static idVec3 BeastThrowDirectionJK3MP( float yaw ) {
 }
 
 } // namespace jkx
+
+void jkxNPC::SeverBeastLimbJK3MP( jkx::hitLoc_t part, const idVec3 &point, const idVec3 &velocity ) {
+	if ( !gameLocal.isServer || health > 0 || GetGameTitle( ) != jkx::GAME_JK3 ||
+		 !jkx::BeastLimbEventJK3MP( part, jkx::beastLimbBytesJK3MP * 8, beastLimbJK3MP != jkx::HL_NONE ) ) {
+		return;
+	}
+	beastLimbJK3MP = part;
+	byte	 buffer[ jkx::beastLimbBytesJK3MP ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( part );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( point[ i ] );
+		msg.WriteFloat( velocity[ i ] );
+	}
+	ServerSendInstanceEvent( EVENT_BEAST_LIMB, &msg, false, -1 );
+	if ( gameLocal.isListenServer ) {
+		jkxSeveredLimb::DetachMP( *this, part, point, velocity );
+	}
+}
+
+bool jkxNPC::ReceiveBeastLimbJK3MP( const idBitMsg &msg ) {
+	const int bits = msg.GetRemainingReadBits( );
+	if ( !gameLocal.isClient || fl.networkStale || bits < 8 ) {
+		return true;
+	}
+	const int part = msg.ReadByte( );
+	if ( !jkx::BeastLimbEventJK3MP( part, bits, beastLimbJK3MP != jkx::HL_NONE ) ) {
+		return true;
+	}
+	if ( bits > 8 ) {
+		idVec3 point, velocity;
+		for ( int i = 0; i < 3; ++i ) {
+			point[ i ]	  = msg.ReadFloat( );
+			velocity[ i ] = msg.ReadFloat( );
+			if ( FLOAT_IS_NAN( point[ i ] ) || FLOAT_IS_NAN( velocity[ i ] ) ) {
+				return true;
+			}
+		}
+		spawnArgs.SetVector( "beastLimbPoint", point );
+		spawnArgs.SetVector( "beastLimbVelocity", velocity );
+	}
+	beastLimbJK3MP		  = static_cast<jkx::hitLoc_t>( part );
+	beastLimbPendingJK3MP = true;
+	PresentBeastLimbJK3MP( );
+	return true;
+}
+
+void jkxNPC::PresentBeastLimbJK3MP( ) {
+	// CG_General waits for EF_DEAD. A reliable event can arrive before
+	// the death snapshot, while a later PVS acknowledgement can repeat it.
+	if ( !aifl.dead || health > 0 ) {
+		return;
+	}
+	const bool initial = !spawnArgs.FindKey( "beastLimbPoint" );
+	jkxSeveredLimb::DetachMP( *this, beastLimbJK3MP, spawnArgs.GetVector( "beastLimbPoint" ),
+							  spawnArgs.GetVector( "beastLimbVelocity" ), initial );
+	spawnArgs.Delete( "beastLimbPoint" );
+	spawnArgs.Delete( "beastLimbVelocity" );
+	beastLimbPendingJK3MP = false;
+}
 
 void jkxNPC::BeastContactJK3MP( const char *joint, bool grab, bool smash, bool bite, bool backhand ) {
 	const bool	rancor = jkx::SpeciesJK3MP( this, "rancor" );
@@ -262,7 +340,7 @@ void jkxNPC::BeastAttackJK3MP( bool rancor, float distance, bool charge ) {
 					held->Damage( this, this, vec3_origin, "damage_beast_melee",
 								  25 + jk2::RandomInteger( gameLocal.random, 16 ), INVALID_JOINT );
 					if ( held->health <= 0 ) {
-						jkxSeveredLimb::DismemberMP( *held, jkx::HL_HEAD );
+						jkx::BeastLimbJK3MP( *held, jkx::HL_HEAD );
 						jkx::MonsterPoseJK3( *held, "BOTH_SWIM_IDLE1" );
 					}
 					jkx::BeastSoundJK3MP( *this, "snd_chomp", SND_CHANNEL_ANY, held );
@@ -275,7 +353,7 @@ void jkxNPC::BeastAttackJK3MP( bool rancor, float distance, bool charge ) {
 					}
 					if ( first && held->health <= 0 ) {
 						// The MP limb event consumes the authoritative death life.
-						jkxSeveredLimb::DismemberMP( *held, jkx::HL_WAIST );
+						jkx::BeastLimbJK3MP( *held, jkx::HL_WAIST );
 					}
 					if ( first ) {
 						jkx::MonsterPoseJK3( *held, "BOTH_SWIM_IDLE1" );

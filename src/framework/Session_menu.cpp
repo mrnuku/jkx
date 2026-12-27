@@ -9421,9 +9421,7 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 								game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
 							}
 							retainedPagePending->SetStateInt( "jk.load", jaden ? 3 : 2 );
-							PublishRetainedLoadRows( retainedPagePending );
-							PublishRetainedLoadSave( retainedPagePending, NULL );
-							retainedPagePending->StateChanged( common->GetPresentationTime( ) );
+							PublishRetainedLoadPage( retainedPagePending, -1, NULL );
 						}
 					}
 				}
@@ -9826,8 +9824,13 @@ selection.
 // location ascending/descending. Equal keys use the slot name in either direction.
 void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 #ifndef ID_DEDICATED
-	const int sort = idMath::ClampInt( 0, 5, gui->State().GetInt( "browser.sort" ) );
-	const int filter = idMath::ClampInt( 0, 2, gui->State().GetInt( "browser.filter" ) );
+	const int  title   = gui == guiRetainedLoad ? gui->State( ).GetInt( "jk.load" ) : 0;
+	const bool classic = title == 2 || title == 3;
+	const int  sort	   = classic ? 0 : idMath::ClampInt( 0, 5, gui->State( ).GetInt( "browser.sort" ) );
+	const int  filter  = classic ? 0 : idMath::ClampInt( 0, 2, gui->State( ).GetInt( "browser.filter" ) );
+	retainedLoadCheckpoint.Clear( );
+	retainedClassicStamps.Clear( );
+	idDict			   titles;
 	idStrList files;
 	idList<fileTIME_T> times;
 	GetSaveGameList( files, times );
@@ -9844,10 +9847,30 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 		entry_t entry;
 		entry.slot = files[ times[i].index ];
 		entry.stamp = times[i].timeStamp;
+		if ( classic ) {
+			// ReadSaveDirectory ignores invalid headers. Both campaigns use
+			// the same profile here, so qualify each map once per scan.
+			idStr map;
+			if ( !Session_MenuReadSaveGameHeader( entry.slot, NULL, &map ) ) {
+				continue;
+			}
+			map = Session_ClassicMapKey( map );
+			if ( !titles.FindKey( map ) ) {
+				titles.Set( map, Session_ClassicMapTitle( map ) );
+			}
+			if ( idStr::Icmp( titles.GetString( map ), title == 3 ? "jk3" : "jk2" ) ) {
+				continue;
+			}
+			const idStr token = Session_ClassicSlotStamp( entry.slot, entry.stamp );
+			if ( token.IsEmpty( ) ) {
+				continue;
+			}
+			retainedClassicStamps.Set( entry.slot, token );
+		}
 		sessionMenuSaveDescription_t description;
 		const bool described = Session_MenuReadSaveDescription( entry.slot, description );
 		const bool automatic = described && ( description.noOverwrite || description.screenshot.Length() > 0 );
-		entry.automatic						   = described && description.noOverwrite;
+		entry.automatic						   = classic ? automatic : described && description.noOverwrite;
 		if ( ( filter == 1 && automatic ) || ( filter == 2 && !automatic ) ) continue;
 		Session_RetainedSaveLabel( entry.slot, description, described, entry.name, entry.location );
 		entries.push_back( entry );
@@ -9867,6 +9890,14 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 	// Q4 rotates checkpoints and also keeps a level-start autosave.
 	int resume = -1;
 	for ( const entry_t &entry : entries ) {
+		// Only loadAuto may use the newest checkpoint. Keep it outside
+		// the selectable and deletable list, even for an empty browser.
+		if ( classic && entry.automatic ) {
+			if ( retainedLoadCheckpoint.IsEmpty( ) ) {
+				retainedLoadCheckpoint = entry.slot;
+			}
+			continue;
+		}
 		if ( entry.automatic && ( resume < 0 || entry.stamp > retainedLoadTimes[ resume ] ) ) {
 			resume = retainedLoadSlots.Num( );
 		}
@@ -9882,9 +9913,9 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 	gui->SetStateInt( "browser.generation", retainedSaveGeneration );
 	gui->SetStateString( "browser.context", va( "%d", retainedSaveGeneration ) );
 	if ( gui == guiRetainedLoad ) {
-		gui->SetStateInt( "jk.resume", resume );
+		gui->SetStateInt( "jk.resume", retainedLoadCheckpoint.IsEmpty( ) ? resume : count );
 	}
-	gui->SetStateInt( "browser.total", times.Num() );
+	gui->SetStateInt( "browser.total", classic ? count : times.Num( ) );
 	gui->SetStateInt( "browser.sort", sort );
 	gui->SetStateInt( "browser.filter", filter );
 #endif
@@ -9905,7 +9936,8 @@ bool idSessionLocal::RefreshRetainedSaveList( idUserInterface *gui, const char *
 	const std::string focus = UI_RetainedFocusedControl( gui );
 	idStr focused;
 	for ( int row = 0; row < RETAINED_LOAD_ROWS; ++row ) {
-		if ( focus == va( "row-%d", row ) && retainedLoadFirst + row < retainedLoadSlots.Num() ) {
+		if ( focus == va( gui->State( ).GetInt( "jk.load" ) ? "jk-slot-%d" : "row-%d", row ) &&
+			 retainedLoadFirst + row < retainedLoadSlots.Num( ) ) {
 			focused = retainedLoadSlots[ retainedLoadFirst + row ];
 			break;
 		}
@@ -9924,7 +9956,11 @@ bool idSessionLocal::RefreshRetainedSaveList( idUserInterface *gui, const char *
 	if ( IsRetainedSavePage( gui ) ) PublishRetainedSaveSelection( gui, false );
 	else PublishRetainedLoadSave( gui, NULL );
 	if ( !focused.IsEmpty() ) {
-		gui->HandleNamedEvent( focusIndex >= 0 ? va( "browserFocus%d", focusIndex - retainedLoadFirst ) : "browserFocusRefresh" );
+		const bool classic = gui->State( ).GetInt( "jk.load" ) != 0;
+		gui->HandleNamedEvent( focusIndex >= 0
+								   ? va( classic ? "jkFocus%d" : "browserFocus%d", focusIndex - retainedLoadFirst )
+							   : classic ? "jkFocusBack"
+										 : "browserFocusRefresh" );
 	}
 	return true;
 #else
@@ -10010,16 +10046,41 @@ void idSessionLocal::PublishRetainedLoadRows( idUserInterface *gui ) {
 void idSessionLocal::PublishRetainedLoadSave( idUserInterface *gui, const char *error ) {
 #ifndef ID_DEDICATED
 	idStr shot = RETAINED_LOAD_GENERIC_SHOT, date, time, context, skill, played;
+	const int title = gui->State( ).GetInt( "jk.load" );
+	idStr	  map;
 	if ( retainedLoadSelected >= 0 && retainedLoadSelected < retainedLoadSlots.Num() ) {
 		const idStr &slot = retainedLoadSlots[ retainedLoadSelected ];
 		context = va( "%d:%s", retainedSaveGeneration, slot.c_str() );
 		sessionMenuSaveDescription_t description;
 		const bool described = Session_MenuReadSaveDescription( slot, description );
-		shot = Session_RetainedSaveShot( slot, description, described, RETAINED_LOAD_GENERIC_SHOT );
+		if ( title == 2 || title == 3 ) {
+			// UI_ALLMAPS_SELECTION uses a levelshot. Only Outcast prefers
+			// the image captured when the player saved.
+			shot = title == 2 ? Session_RetainedSaveShot( slot, description, described, "" ) : idStr( );
+			if ( Session_MenuReadSaveGameHeader( slot, NULL, &map ) ) {
+				map = Session_ClassicMapKey( map );
+				map.StripPath( );
+				map.ToLower( );
+			}
+			if ( shot.IsEmpty( ) ) {
+				const char *gameDir	 = title == 3 ? "jk3" : "jk2";
+				const idStr material = va( "%s/controls/levelshots/%s", gameDir, map.c_str( ) );
+				if ( !map.IsEmpty( ) && declManager->FindType( DECL_MATERIAL, material, false, false ) ) {
+					shot = "q4-decl/" + material;
+				} else {
+					shot = va( "q4-decl/%s/controls/unknownmap", gameDir );
+				}
+			}
+		} else {
+			shot = Session_RetainedSaveShot( slot, description, described, RETAINED_LOAD_GENERIC_SHOT );
+		}
 		Session_RetainedSaveStamp( retainedLoadTimes[ retainedLoadSelected ], date, time );
 		Session_RetainedSaveDetails( slot, skill, played );
 	}
-	if ( gui->State( ).GetInt( "jk.load" ) == 2 ) {
+	if ( title == 2 || title == 3 ) {
+		gui->SetStateString( "jk.map", map.c_str( ) );
+	}
+	if ( title == 2 ) {
 		gui->SetStateString( "jk.comment", retainedLoadSelected >= 0 && retainedLoadSelected < retainedLoadNames.Num( )
 											   ? retainedLoadNames[ retainedLoadSelected ].c_str( )
 											   : "" );
@@ -10063,9 +10124,9 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 		if ( menuSoundWorld ) {
 			const char *off	   = academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
 			const char *button = academy ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
-			menuSoundWorld->PlayShaderDirectly( back && academy							? "sound/jk3/interface/esc"
-												: back || ( !start && route == "exit" ) ? off
-																						: button );
+			menuSoundWorld->PlayShaderDirectly( back && academy						 ? "sound/jk3/interface/esc"
+												: !back && !start && route == "exit" ? off
+																					 : button );
 		}
 		ReturnRetainedPage( );
 		if ( guiRetainedHome && guiActive == guiMainMenu ) {
@@ -10125,9 +10186,25 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 	}
 	if ( !idStr::Icmpn( request, "loadSave", 8 ) ) {
 		int target = -1;
-		if ( !Session_RetainedSaveOperand( request, "loadSave", retainedSaveGeneration, count, target ) ) return;
-		retainedLoadSelected = target;
-		const idStr slot = retainedLoadSlots[ retainedLoadSelected ];
+		const bool classic = title == 2 || title == 3;
+		const int  limit   = count + ( classic && !retainedLoadCheckpoint.IsEmpty( ) ? 1 : 0 );
+		if ( !Session_RetainedSaveOperand( request, "loadSave", retainedSaveGeneration, limit, target ) ) {
+			return;
+		}
+		const idStr slot = target == count ? retainedLoadCheckpoint : retainedLoadSlots[ target ];
+		if ( classic ) {
+			if ( !Session_ClassicSlotCurrent( slot, retainedClassicStamps ) ) {
+				PublishRetainedLoadPage( gui, -1, "#str_231102" );
+				return;
+			}
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( title == 3 ? "sound/jk3/interface/button1"
+															   : "sound/jk2/interface/button1" );
+			}
+		}
+		if ( target < count ) {
+			retainedLoadSelected = target;
+		}
 		// A preflight refusal preserves this page. A deeper restore failure
 		// builds a fresh menu and publishes its notice there instead.
 		if ( !LoadGame( slot.c_str() ) && guiActive == gui ) {
@@ -10143,6 +10220,10 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 		// selected; one that is still there stays selected and says so.
 		const idStr slot = retainedLoadSlots[ retainedLoadSelected ];
 		const int at = retainedLoadSelected;
+		if ( ( title == 2 || title == 3 ) && !Session_ClassicSlotCurrent( slot, retainedClassicStamps ) ) {
+			PublishRetainedLoadPage( gui, -1, "#str_231105" );
+			return;
+		}
 		DeleteGame( slot.c_str() );
 		PublishRetainedLoadPage( gui, at, NULL );
 		const int remaining = retainedLoadSlots.FindIndex( slot );

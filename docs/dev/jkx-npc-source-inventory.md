@@ -6385,3 +6385,9 @@ JK3SP Wampa_Slash draws damage once per swing before resolving the bolt. Rancor_
 Academy SP and MP select explosions/probeexplosion1 with the death origin raised 50 units. Both native exports retain the two leg meshes, sprite choices, tails, light, shake and single explosion cue. Leave the separate Outcast death sound on its own binding. Verify actor placement, hidden loops and destruction in both modes. The native droid fixtures passed with both retail sources.
 
 The forward plant review found no new speed difference. Compare JK3SP bg_panimate.cpp 4757–4839 with GaitSpeedOfAnimJK3SP, GaitRateJK3SP and UpdateGait. Outcast and Academy MP skip that scaling. Animation and IK owners still need 64 ms stance windows, ankle travel and transition penetration for Luke and Tavion, then direct commands and remote playback in JK3MP. Existing cycle measurements cannot establish foot contact.
+
+### XL370 Campaign saves and arena contacts
+
+Academy MP NPC_AI_Rancor and NPC_AI_Wampa dispatch G_Dismember on lethal contact. BeastLimbJK3MP routes player and NPC victims through the existing visual cut owner. Keep server damage separate. Present only after the dead snapshot. Replay the body once on acknowledged visibility without launching a second limb. Check both rig masks and censored clients after visibility loss and late join. Native combat fixtures passed. Droids retain their independent head event.
+
+Droid follow-up. Q3ArenaNPC.inl explicitly gates the Seeker branch on !campaign. Q3Mark.inl publishes the Outcast pair. Check independent Academy campaign NPC spawn, projectile and tag resolution without equipping the inventory seeker. Keep this separate from arena corpse replay.

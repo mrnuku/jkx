@@ -9203,3 +9203,20 @@ The two createserver.menu compact map feeders use text rows, title-specific back
 Both SP ClientCommand paths publish playmusic through CS_MUSIC. See [score dispatch](jkx-mission-source-inventory.md#xl360-classic-load-and-probe-effects). For the probe explosion see [droid contacts](jkx-npc-source-inventory.md#xl360-classic-load-and-probe-effects). Raven CCylinder::Draw in all four games extends along local axis zero. The native renderer now scales each Raven basis vector before applying its orientation. Weapon and item rings still need graph and bolt bindings. Check a rotating owner and delayed particle births.
 
 Release and focused checks passed with LLVM 23.1.7. The retained suite reported 1183 checks, 128 server cards, 180 holds and 203 prompt checks. The native harness passed 112 scene and 163 scrollbar checks. The staged game DLL matched the linked module. No live match, campaign or visual qualification in this batch.
+
+### XL370 Campaign saves and arena contacts
+
+The Classic retained load document follows both loadgame.menu layouts and OpenJK ui_main.cpp ReadSaveDirectory and UI_ALLMAPS_SELECTION. Filter manual saves by campaign metadata. Start without a selection and reserve the newest automatic checkpoint for Resume Mission. Outcast uses its screenshot when available. Academy shows the levelshot and localized map caption. Hover and keyboard focus share the localized action descriptions. Outcast uses Escape. Keep native delete confirmation and recheck slot identity before acting. Verify both themes with alternating saves, a stale row and missing previews.
+
+Both MP CG_Player callers distinguish a returning hilt from sentinel bolt2 123. CG_General tints that model and emits fourteen yellow axial sprites. PresentFlyingHilt through PresentReturnPulse and PresentSaberPulse already supplies this branch and retains the enhanced additive material. The holocron branch is exclusive. Detached mesh support and chrome turbulence do not gate the hilt decision. This corrects the XL340 dependency without changing rendering. Recheck a remote throw and return in each title.
+
+Vehicle fire now expands authored sound voices with individual delays. Academy MP FxTemplate skips cullrange, as in the original codemp parser. Shared BSE applies that flagged range only outside Academy MP. Verify distant fire after reconversion. Other weapon graphs and Outcast MP client-count LOD remain separate.
+
+Release and retained gates passed, including 112 scene and 163 scroll checks. Native BSP, text, combat and particle fixtures passed. In-game images, sound and network playback remain pending.
+
+Related XL checks retained after the load-page change
+
+- Preview. OpenJK code/ui/ui_main.cpp calls UI_BuildPlayerModel_List even in JK2_MODE. Check UI_GetCharacterCvars and UI_UpdateCharacterCvars round trips independently of the fixed Kyle preview. Filtering saves does not implement that adapter.
+- Join. retained_create_server.py exposes capture limits from one and frag limits from zero. Session_menu.cpp uses those different minima. Switch FFA to CTF and back, then compare the committed server values with the retail mode draft. Correct map selection alone cannot close setup.
+- Match. Both cg_servercmds.cpp tables receive clientLevelShot. The local jkxClientLevelShot cheat in SysCmds.cpp is a separate entry point. Check dispatch from a campaign command independently of loading its image.
+- FX draw. Q3Thermal.inl reads two radius envelopes and rejects unsupported graphs. Check moving bolt attachment and cylinder axis independently of the vehicle sound envelope. Keep that four-way renderer review open.

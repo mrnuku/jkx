@@ -24,8 +24,10 @@ constexpr float RavenCylinderHeight( float height, float signedSample ) {
 
 // FxScheduler compares the emitter origin before drawing a count. A large
 // effect whose bounds reach the viewer can still be outside this range.
-constexpr bool RavenInRange( float distanceSquared, float range ) {
-	return range == 0.0f || distanceSquared <= range * range;
+constexpr bool RavenInRange( float distanceSquared, float range, bool campaignOnly = false, bool arena = false ) {
+	// Academy's MP FxTemplate consumes the cullrange key but deliberately
+	// leaves the range unset. Outcast MP still applies it.
+	return ( campaignOnly && arena ) || range == 0.0f || distanceSquared <= range * range;
 }
 
 // CFxScheduler plays sounds in the sky scene at the listener. Ordinary

@@ -53,6 +53,12 @@ bool jkxNPC::ClientStale( ) {
 		spawnArgs.Delete( "seekerOwnerId" );
 		spawnArgs.Delete( "maxhealth" );
 		spawnArgs.Delete( "showhealth" );
+		// If we leave before the death snapshot, only restore the cut on
+		// re-entry. Never launch a stale piece from the previous arena.
+		if ( beastLimbPendingJK3MP ) {
+			spawnArgs.Delete( "beastLimbPoint" );
+			spawnArgs.Delete( "beastLimbVelocity" );
+		}
 		if ( spawnArgs.FindKey( "snd_motor" ) || spawnArgs.FindKey( "snd_probe_hover" ) ) {
 			StopSound( SND_CHANNEL_BODY2, false );
 		}
@@ -75,6 +81,9 @@ void jkxNPC::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		}
 	}
 	idAI::ReadFromSnapshot( msg );
+	if ( replica && beastLimbPendingJK3MP ) {
+		PresentBeastLimbJK3MP( );
+	}
 	if ( replica &&
 		 jkx::RevealCorpseJK3MP( IsHidden( ), ( netFlags & horde::AI_NET_FLAG_HIDDEN_BIT ) != 0, aifl.dead ) ) {
 		// Spawning and dying can share one snapshot interval. Reveal the
@@ -117,6 +126,15 @@ void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 			msg.WriteByte( SND_CHANNEL_BODY2 );
 			ReplayNPCEventJK3MP( *this, clientNum, EVENT_STARTSOUNDSHADER, &msg );
 		}
+	}
+	if ( health <= 0 && beastLimbJK3MP != jkx::HL_NONE ) {
+		// Acknowledged first visibility restores the corpse, never a new throw.
+		byte	 buffer[ 1 ];
+		idBitMsg msg;
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.BeginWriting( );
+		msg.WriteByte( beastLimbJK3MP );
+		ReplayNPCEventJK3MP( *this, clientNum, EVENT_BEAST_LIMB, &msg );
 	}
 	if ( jkx::IsMarkJK3MP( *this ) && spawnArgs.GetInt( "markLost" ) ) {
 		// Replay the cumulative loss mask on PVS entry without replaying impacts.

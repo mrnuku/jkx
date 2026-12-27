@@ -1,8 +1,21 @@
 #pragma once
 
 #include "../../ai/BeastTiming.h"
+#include "../../combat/HitRegion.h"
 
 namespace jkx {
+
+constexpr int beastLimbBytesJK3MP = 1 + 6 * 4;
+
+constexpr bool BeastLimbEventJK3MP( int part, int bits, bool received ) {
+	return !received && ( bits == 8 || bits == beastLimbBytesJK3MP * 8 ) &&
+		   ( part == HL_HEAD || part == HL_WAIST || part == HL_ARM_LT || part == HL_ARM_RT || part == HL_HAND_RT ||
+			 part == HL_LEG_LT || part == HL_LEG_RT );
+}
+
+constexpr float BeastLimbLiftJK3MP( hitLoc_t part ) {
+	return part == HL_HEAD || part == HL_WAIST ? 10.0f : 0.0f;
+}
 
 enum class beastAttack_t {
 	Smash,

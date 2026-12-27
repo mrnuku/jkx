@@ -885,6 +885,8 @@ public:
 	int					retainedPageAt;
 	bool				retainedPageReturn;
 	idStrList			retainedLoadSlots;
+	idStr				retainedLoadCheckpoint;
+	idDict				retainedClassicStamps;
 	idList<ID_TIME_T>	retainedLoadTimes;
 	idStrList			retainedLoadNames;
 	idStrList			retainedLoadLocations;

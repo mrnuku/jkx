@@ -194,8 +194,9 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		idVec3 origin;
 		idMat3 axis;
 		game->GetPlayerView( origin, axis );
-		SetExpired(
-			!openq4::bse::RavenInRange( ( effect->GetCurrentOrigin( ) - origin ).LengthSqr( ), st->mRavenCullRange ) );
+		SetExpired( !openq4::bse::RavenInRange( ( effect->GetCurrentOrigin( ) - origin ).LengthSqr( ),
+												st->mRavenCullRange, ( st->mFlags & STFLAG_RAVEN_CAMPAIGN_CULL ) != 0,
+												game->IsMultiplayer( ) ) );
 	}
 	if ( st->mSegType == SEG_SOUND && st->GetRavenBurst( ) ) {
 		// CFxScheduler admits each sound before selecting its delay and media.

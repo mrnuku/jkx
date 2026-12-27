@@ -7,9 +7,13 @@ static bool VehicleFireSound( assetSet_t &assets, idLexer &lex, const idStr &eff
 	}
 	idToken token;
 	idStr	samples;
+	idDict	fields;
 	while ( lex.ReadToken( &token ) && token != "}" ) {
 		if ( token.Icmp( "sounds" ) ) {
-			lex.SkipRestOfLine( );
+			idStr value;
+			lex.ReadRestOfLine( value );
+			value.StripTrailingWhitespace( );
+			fields.Set( token, value );
 			continue;
 		}
 		if ( !lex.ExpectTokenString( "[" ) ) {
@@ -37,15 +41,31 @@ static bool VehicleFireSound( assetSet_t &assets, idLexer &lex, const idStr &eff
 			samples += VehicleDeclName( sample ) + "\n";
 		}
 	}
-	if ( samples.IsEmpty( ) ) {
+	range_t count, delay, cull;
+	if ( token != "}" || samples.IsEmpty( ) || !count.Read( fields, "count", 2, 1 ) || !delay.Read( fields, "delay" ) ||
+		 !cull.Read( fields, "cullrange" ) ) {
 		return false;
 	}
-	const idStr shader = "jk3/mounts/" + effect;
-	if ( publish ) {
-		sounds += VehicleDeclName( shader ) + "\n{\n" + samples + "}\n";
+	const int  voices = RunnerSoundVoices( float( count.v[ 0 ] ), float( count.v[ 1 ] ) );
+	const bool even	  = idStr( fields.GetString( "spawnFlags" ) ).Find( "evenDistribution", false ) >= 0;
+	const int  full	  = RunnerFullVolume( true, false, false );
+	for ( int i = 0; i < voices; ++i ) {
+		const idStr shader = "jk3/mounts/" + effect + ( i ? "_voice2" : "" );
+		if ( publish ) {
+			sounds += VehicleDeclName( shader ) +
+					  va( "\n{\nminDistance %d\nmaxDistance %d\n", full, RavenSilentDistance( full ) ) + samples +
+					  "}\n";
+		}
+		const int offset = RunnerVoiceDelay( float( delay.v[ 0 ] ), float( delay.v[ 1 ] ), i, voices );
+		output += va( "sound \"shot%d\" { ravenBurst count %g,%g start %g,%g ", i, voices == 1 ? count.v[ 0 ] : 1,
+					  voices == 1 ? count.v[ 1 ] : 1, ( even ? offset : delay.v[ 0 ] ) * 0.001,
+					  ( even ? offset : delay.v[ 1 ] ) * 0.001 );
+		if ( cull.v[ 0 ] > 0 ) {
+			output += va( "ravenCampaignCullRange %g ", cull.v[ 0 ] );
+		}
+		output += "soundShader \"" + shader + "\"\n}\n";
 	}
-	output += "sound \"shot\" {\nsoundShader \"" + shader + "\"\n}\n";
-	return true;
+	return voices > 0;
 }
 
 static bool VehicleStageFields( idLexer &lex, idDict &fields ) {

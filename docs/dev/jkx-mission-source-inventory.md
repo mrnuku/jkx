@@ -4184,3 +4184,9 @@ Both campaign G_Animate paths sample a nonclient GLM root until frame plus one r
 Raven G_Animate runs for eligible nonclients in both releases. A brush retains EF_SHADER_ANIM in parm 8 and its frame in parm 9. A manual seek suspends endpoint completion, including after USE. Clearing the flag resumes the same clock. Test coolant_power in kejim_base and scriptname_lava in t1_surprise. The prop converter still needs GLM root ranges before the frame-plus-one freeze can be checked.
 
 Both ClientCommand implementations send argv(1) as the complete music string. The shared campaign command accepts quoted pairs, resolves active world and target declarations without firing their scripts, and searches the current title's converted profiles. Repeating CS_MUSIC does not restart playback. Unsupported literal tracks warn without stopping the current cue. Check profile changes and repeated requests through both campaign controllers. Runtime lookup of arbitrary unconverted files remains outside this adapter.
+
+### XL370 Campaign saves and arena contacts
+
+Raven and OpenJK CGCam_Roff consume only the first indexed string, which can combine a cut with a zoom. Advance across extra entries without shifting subsequent cues. Mover notes remain independent. OpenJK Academy g_roff attaches general model body audio and suppresses extreme timescales, while the original used fixed samples. Brush audio remains positional.
+
+Of 68 Outcast and 92 Academy SP tracks inspected, only camera tracks in kor1, t1_sour and vjun2 had notes. All 20 strings were camera operations. Shipped SP event coverage excludes arbitrary mod dependencies and MP nonmover receivers. The paired camera fixture passed. Check save and resume at a cue in gameplay.

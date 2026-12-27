@@ -128,6 +128,7 @@ public:
 	void SendMarkSurfacesJK3MP( int clientNum = -1 ) const;
 	const idVec3 *markContact = NULL;
 	void ReplayDroidHeadJK3MP( int clientNum ) const;
+	void SeverBeastLimbJK3MP( jkx::hitLoc_t part, const idVec3 &point, const idVec3 &velocity );
 	void BatonShockJK3MP( );
 	void DamageShockJK3MP( bool demp, bool missile );
 	void SendDisintegration( const idVec3 &point );
@@ -322,8 +323,15 @@ protected:
 		EVENT_BODY_POWER,
 		EVENT_DROID_POSE,
 		EVENT_MARK_SURFACES,
-		EVENT_RETICLE
+		EVENT_RETICLE,
+		EVENT_BEAST_LIMB
 	};
+
+	static_assert( EVENT_BEAST_LIMB < 256 );
+	jkx::hitLoc_t beastLimbJK3MP		= jkx::HL_NONE;
+	bool		  beastLimbPendingJK3MP = false;
+	bool ReceiveBeastLimbJK3MP( const idBitMsg &msg );
+	void PresentBeastLimbJK3MP( );
 
 	void SendReticleJK3MP( int clientNum ) const;
 	bool ReceiveReticleJK3MP( int time, const idBitMsg &msg );

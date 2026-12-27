@@ -219,8 +219,7 @@ static bool BomberEffects( flybyMedia_t &media ) {
 	if ( !media.Effect( "effects/ships/tiebomber_bomb_falling.efx", falling, 2 ) ||
 		 !media.Effect( "effects/ships/tiebomber_explosion2.efx", explosion, 6 ) ||
 		 !media.Image( "_sun", "gfx/misc/sun.jpg" ) || !media.Image( "_flare", "gfx/effects/whiteflare.jpg" ) ||
-		 !media.Image( "_circle", "gfx/effects/gcircle.tga" ) || !media.Image( "_ring", "gfx/effects/mring1.jpg" ) ||
-		 !media.Audio( "_concussion", explosion[ 5 ] ) ) {
+		 !media.Image( "_circle", "gfx/effects/gcircle.tga" ) || !media.Image( "_ring", "gfx/effects/mring1.jpg" ) ) {
 		return false;
 	}
 	const idStr &root = media.root;
@@ -265,12 +264,20 @@ static bool BomberEffects( flybyMedia_t &media ) {
 				  : i == 1 ? "line 300,300,330,330"
 						   : "point 1,1" );
 	}
-	fx += "shake \"shock\" { duration 0.15,0.2 ravenShake ( 4 9 10 10 ) }\n"
-		  "sound \"impact\" { soundShader \"sound/" +
-		  root +
-		  "_concussion\" }\n"
-		  "sound \"echo\" { start 0.3,0.3 soundShader \"sound/" +
-		  root + "_concussion\" }\n}\n";
+	fx += "shake \"shock\" { duration 0.15,0.2 ravenShake ( 4 9 10 10 ) }\n";
+	// Both bomber graphs distribute two sounds over the half-open 0..300 ms interval.
+	const idStr sample = explosion[ 5 ];
+	for ( int i = 0; i < 2; ++i ) {
+		const idStr shader = root + ( i ? "_concussion_echo" : "_concussion" );
+		if ( !RunnerAudio( media.assets, shader, &sample, 1, false, false, media.sounds, media.work, media.output,
+						   media.owned ) ) {
+			return false;
+		}
+		const double start = RunnerVoiceDelay( 0, 300, i, 2 ) * 0.001;
+		fx += va( "sound \"%s\" { ravenBurst count 1,1 start %g,%g soundShader \"sound/%s\"\n}\n",
+				  i ? "echo" : "impact", start, start, shader.c_str( ) );
+	}
+	fx += "}\n";
 	return true;
 }
 

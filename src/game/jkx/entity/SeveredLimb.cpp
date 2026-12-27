@@ -278,7 +278,8 @@ void jkxSeveredLimb::LimbThinkJK2MP( ) {
 
 void jkxSeveredLimb::DetachMP( idActor &actor, jkx::hitLoc_t location, const idVec3 &point, const idVec3 &velocity,
 							   bool initial, const jkx::limbFlight_t *resume ) {
-	if ( !gameLocal.isMultiplayer || !actor.IsType( jkxMultiplayerPlayer::Type ) ||
+	const bool arenaNPC = actor.GetGameTitle( ) == jkx::GAME_JK3 && actor.IsType( jkxNPC::Type ) && actor.health <= 0;
+	if ( !gameLocal.isMultiplayer || ( !actor.IsType( jkxMultiplayerPlayer::Type ) && !arenaNPC ) ||
 		 !jkx::ShowLimbMP( cg_dismember.GetInteger( ), location ) || cvarSystem->GetCVarBool( "ui_iscensored" ) ||
 		 actor.spawnArgs.FindKey( "limbOriginalMask" ) || !gameLocal.entities[ ENTITYNUM_CLIENT ] ) {
 		return;

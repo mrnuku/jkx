@@ -2,6 +2,14 @@
 #include "src/game/jkx/jk3mp/ai/Perception.h"
 
 namespace {
+static_assert( jkx::BeastLimbEventJK3MP( jkx::HL_WAIST, 200, false ) );
+static_assert( jkx::BeastLimbEventJK3MP( jkx::HL_HEAD, 8, false ) );
+static_assert( !jkx::BeastLimbEventJK3MP( jkx::HL_HEAD, 8, true ) );
+static_assert( !jkx::BeastLimbEventJK3MP( jkx::HL_LEG_RT, 192, false ) );
+static_assert( !jkx::BeastLimbEventJK3MP( jkx::HL_HAND_LT, 200, false ) );
+static_assert( !jkx::BeastLimbEventJK3MP( jkx::HL_NONE, 8, false ) );
+static_assert( jkx::BeastLimbLiftJK3MP( jkx::HL_HEAD ) == 10 && jkx::BeastLimbLiftJK3MP( jkx::HL_WAIST ) == 10 );
+static_assert( jkx::BeastLimbLiftJK3MP( jkx::HL_ARM_LT ) == 0 );
 static_assert( jkx::DropDeadEnemyJK3MP( true, false ) );
 static_assert( !jkx::DropDeadEnemyJK3MP( true, true ) );
 static_assert( !jkx::DropDeadEnemyJK3MP( false, false ) );

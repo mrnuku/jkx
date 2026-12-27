@@ -34,7 +34,8 @@ static bool SpraySounds( flybyMedia_t &media, const runnerStage_t &stage ) {
 
 static void RunnerCull( idStr &fx, const runnerStage_t &stage ) {
 	if ( stage.cull != 0 ) {
-		fx += va( "ravenCullRange %g ", idMath::Fabs( stage.cull ) );
+		fx += va( "%s %g ", outputNamespace.academy ? "ravenCampaignCullRange" : "ravenCullRange",
+				  idMath::Fabs( stage.cull ) );
 	}
 }
 

@@ -528,6 +528,9 @@ def _creation(doc, rect, image, navigation):
 
 def load_browser(doc, rows, chosen, root):
     """Retail loadgame.menu layouts over the session's guarded save window."""
+    doc.state["jk.hint"] = {"type": "number", "initial": -1}
+    doc.detail = {"state": "jk.hint", "none": -1}
+    doc.state["jk.map"] = {"type": "string", "initial": ""}
     doc.state["jk.comment"] = {"type": "string", "initial": ""}
 
     _logo_state(doc)
@@ -610,7 +613,19 @@ def load_browser(doc, rows, chosen, root):
                         (text["id"], "color", colour([1, 1, 1, 1] if hot else ink[:3] + [.35 if state == "disabled" else 1]))]
                 for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
             })
-            control = {"role": "button", "label": key, "states": states}
+            # descText is shared by pointer hover and keyboard focus.
+            pause = 91209400 if academy else 90069400
+            hints = {"newGame": 91210901 if academy else 90070901, "controls": pause + 5,
+                     "settings": pause + 7, "exit": pause + 9, "save": 91210003 if academy else 90070002,
+                     "delete": 91210005 if academy else 90070004, "checkpoint": 91210007 if academy else 90070006,
+                     "back": 91210001}
+            detail = list(hints).index(route)
+            hint = caption(name + "-hint", "#str_" + str(hints[route]),
+                           rect(10, 416, 620, 22) if academy else rect(125, 415, 500, 22),
+                           [1, .682, 0, .8] if academy else [.235, .882, .847, 1], 18 if academy else 15)
+            nodes.append(hint)
+            shown(hint["id"], _and(_eq(_s("jk.hint"), detail), _eq(_s("load.error"), "")))
+            control = {"role": "button", "label": key, "states": states, "detail": detail}
             if guarded:
                 control["context"] = _s("browser.context" if route == "checkpoint" else "load.context")
                 available = {"op": ">=", "args": [_s("jk.resume"), 0]} if route == "checkpoint" else chosen
@@ -634,7 +649,8 @@ def load_browser(doc, rows, chosen, root):
         button("controls", "#str_91209404" if academy else "#str_90069404", x[2], y)
         button("settings", "#str_91209406" if academy else "#str_90069406", x[3], y)
         button("exit", "#str_91209408" if academy else "#str_90069408", 255 if academy else 115, 444)
-        button("back", "#str_91210000" if academy else "#str_230045", 59 if academy else 255, 444)
+        if academy:
+            button("back", "#str_91210000", 59, 444)
         button("save", load, 440, 360 if academy else 350, 190 if academy else 175, 20 if academy else 25)
         button("delete", "#str_91210004" if academy else "#str_90070003", 440, 385 if academy else 375, 175, 25)
         button("checkpoint", "#str_91210006" if academy else "#str_90070005", 440, 410 if academy else 400, 175, 25)
@@ -646,6 +662,14 @@ def load_browser(doc, rows, chosen, root):
     doc.bind("jk-shot.image", "jk-shot", "image", _sel(_and(active, chosen), _s("load.shot"), ""))
     doc.bind("jk-shot.top", "jk-shot", "top", _sel(ja, 300, 285))
     parts.append(shot)
+    # UI_ALLMAPS_SELECTION paints the stored map name immediately below
+    # the levelshot, independently of the player's editable save comment.
+    map_name = caption("jk-shot-map", "#str_200001", rect(435, 325, 180, 20), [1, 1, 1, 1], 16)
+    map_name["properties"]["text-align"] = keyword("left")
+    doc.bind("jk-shot-map.text", "jk-shot-map", "text", _sel(chosen, _s("jk.map"), ""))
+    doc.bind("jk-shot-map.top", "jk-shot-map", "top", _sel(ja, 502.5, 487.5))
+    doc.bind("jk-shot-map.color", "jk-shot-map", "color", [_sel(ja, c, 1) for c in (.549, .854, 1)] + [1])
+    parts.append(map_name)
     for ident, x, y, w, h, outcast, academy in (
             ("picture", 435, 190, 180, 135, [.265, .824, .886, .25], [0, 0, .8, 1]),
             ("list", 145, 190, 285, 230, [.5, .5, .5, .5], [0, 0, .8, 1])):
@@ -668,6 +692,7 @@ def load_browser(doc, rows, chosen, root):
         doc.state[f"jk.stamp{i}"] = {"type": "string", "initial": ""}
         # FEEDER_SAVEGAMES accepts the selected row on Enter. Pointer users
         # first select it, then repeat within the list box double-click time.
+        doc.events[f"jkFocus{i}"] = [{"op": "focus", "control": ident}]
         doc.events["onFirstClick::" + ident] = [
             {"op": "setState", "values": {"load.pick": i}}, {"op": "action", "action": "select"}]
         bar = group(ident + "-bar", {**FULL, "background-color": colour([.5, .5, .5, .5])})
@@ -733,11 +758,14 @@ def load_browser(doc, rows, chosen, root):
         shown(name, condition)
     parts.append(caption("jk-load-error", "#str_200001", rect(110, 423, 300, 19), [1, .75, .5, 1], 16))
     doc.bind("jk-load-error.text", "jk-load-error", "text", _s("load.error"))
+    doc.events["jkFocusBack"] = [{"op": "if", "condition": ja, "then": [{"op": "focus", "control": "jk3-load-back"}],
+                                   "else": [{"op": "focus", "control": "jk2-load-newGame"}]}]
     for event, slot in (("onActivate", 0), ("pagedOlder", 0), ("pagedNewer", rows - 1)):
         doc.events[event].append({"op": "if", "condition": active, "then": [
             {"op": "if", "condition": ja, "then": [{"op": "focus", "control": "jk3-load-back"}],
-             "else": [{"op": "focus", "control": "jk2-load-back"}]},
-            {"op": "if", "condition": chosen, "then": [{"op": "focus", "control": "jk-slot-" + str(slot)}]}]})
+             "else": [{"op": "focus", "control": "jk2-load-newGame"}]},
+            {"op": "if", "condition": {"op": ">", "args": [_s("load.count"), 0]},
+             "then": [{"op": "focus", "control": "jk-slot-" + str(slot)}]}]})
     def declare_visibility(node):
         if node["id"] in visibility:
             node["properties"] = {"display": keyword("block"), **node["properties"]}

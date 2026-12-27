@@ -5311,3 +5311,7 @@ RunnerGraph reads authored density and variance ranges, defaulting to 10 and 1. 
 ### XL360 Classic load and probe effects
 
 Both SP brush frame clocks now preserve manual shader selection through an outstanding ENDFRAME wait. Map score fallback still strips the campaign prefix and extension. Academy probe effects sample an eight-frame alpha sequence at 3 Hz per birth and preserve vertex tint. Legacy additive sequences retain their RGB envelope. Check a simultaneous pair of deaths and an interrupted looping brush.
+
+### XL370 Campaign saves and arena contacts
+
+RunnerSoundVoices and RunnerVoiceDelay apply authored count and even distribution. A pair spread over 300 ms plays at zero and 150 ms. Preserve ordinary attenuation for separate bomber echoes and separate vehicle shaders. Reconvert and listen for both voices in each campaign. No new map placement or flight control decisions.

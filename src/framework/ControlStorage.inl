@@ -85,6 +85,18 @@ static idStr Session_ClassicSlotStamp( const idStr &slot, ID_TIME_T time ) {
 	return valid ? va( "%lld:%d:%08x", static_cast<long long>( time ), length, tail ) : "";
 }
 
+static bool Session_ClassicSlotCurrent( const idStr &slot, const idDict &stamps ) {
+	const idStr expected = stamps.GetString( slot );
+	if ( expected.IsEmpty( ) ) {
+		return false;
+	}
+	ID_TIME_T stamp = 0;
+	if ( fileSystem->ReadFile( va( "savegames/%s.save", slot.c_str( ) ), NULL, &stamp ) < 0 ) {
+		return false;
+	}
+	return expected == Session_ClassicSlotStamp( slot, stamp );
+}
+
 static void Session_ClassicNewSave( const char *description ) {
 	idStr label = description;
 	label.StripTrailingWhitespace( );

@@ -738,6 +738,9 @@ void jkxNPC::SendDisintegration( const idVec3 &point ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_BEAST_LIMB && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return ReceiveBeastLimbJK3MP( msg );
+	}
 	if ( event == EVENT_RETICLE && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		return ReceiveReticleJK3MP( time, msg );
 	}

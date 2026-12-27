@@ -12,6 +12,10 @@ static_assert( RavenSilentDistance( RunnerFullVolume( false, true, false ) ) == 
 static_assert( RavenSilentDistance( RunnerFullVolume( true, true, false ) ) == 1506 );
 static_assert( RunnerSoundPulse( 0, .8f ) && RunnerSoundPulse( 1, 1 ) );
 static_assert( !RunnerSoundPulse( -1, 1 ) && !RunnerSoundPulse( 1, 2 ) );
+static_assert( RunnerSoundVoices( 2, 2 ) == 2 && RunnerSoundVoices( 0, .8f ) == 1 );
+static_assert( !RunnerSoundVoices( 1, 2 ) && !RunnerSoundVoices( 0, 3 ) );
+static_assert( RunnerVoiceDelay( 0, 300, 0, 2 ) == 0 && RunnerVoiceDelay( 0, 300, 1, 2 ) == 150 );
+static_assert( RunnerVoiceDelay( 300, 51, 1, 2 ) == 124 );
 
 static_assert( RotorModelScale( -1 ) == 1 && RotorModelScale( 0 ) == 1 && RotorModelScale( 100 ) == 1 );
 static_assert( RotorModelScale( 1 ) == 0.01f && RotorModelScale( 175.5f ) == 1.75f );

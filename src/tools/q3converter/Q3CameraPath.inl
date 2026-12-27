@@ -74,9 +74,13 @@ static bool WriteCameraPath( const icarusView_t &script, const icarusInstruction
 	for ( int i = 0; i < clip.frameCount; ++i ) {
 		cameraNote_t note;
 		if ( next < clip.notes.Num( ) && clip.notes[ next ].frame == i ) {
-			if ( !ReadCameraNote( clip.notes[ next++ ].text, note ) ||
-				 ( next < clip.notes.Num( ) && clip.notes[ next ].frame == i ) ) {
+			// CGCam_Roff reads only mStartNote. A cut and lens change share
+			// one command string, unlike G_Roff's per-frame list of prop cues.
+			if ( !ReadCameraNote( clip.notes[ next++ ].text, note ) ) {
 				return false;
+			}
+			while ( next < clip.notes.Num( ) && clip.notes[ next ].frame == i ) {
+				++next;
 			}
 		}
 		// CGCam_Roff reverses roll only. Emit cumulative offsets so a late

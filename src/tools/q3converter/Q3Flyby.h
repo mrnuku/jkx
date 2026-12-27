@@ -17,6 +17,19 @@ constexpr bool RunnerSoundPulse( float low, float high ) {
 	return low >= 0 && low <= 1 && high >= 0 && high <= 1;
 }
 
+// Two simultaneous CHAN_AUTO plays require two BSE sound segments and two
+// shader identities. The mixer rejects a second start of the same shader
+// on one emitter in the same frame, even on a different channel.
+constexpr int RunnerSoundVoices( float low, float high ) {
+	return RunnerSoundPulse( low, high ) ? 1 : low == 2 && high == 2 ? 2 : 0;
+}
+
+// FxScheduler's evenDistribution uses the delay span without the start
+// offset, and truncates to integer milliseconds.
+constexpr int RunnerVoiceDelay( float low, float high, int voice, int voices ) {
+	return static_cast<int>( ( high < low ? low - high : high - low ) * voice / voices );
+}
+
 // snd_dma's SOUND_FULLVOLUME changes in Outcast MP. Only the two
 // campaign schedulers dispatch FX_SND_LESS_ATTENUATION.
 constexpr int RunnerFullVolume( bool academy, bool multiplayer, bool less ) {

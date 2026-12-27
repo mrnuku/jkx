@@ -37,6 +37,17 @@ static void TestCameraPath( ) {
 	Check( strstr( script, "jkxCameraSample(" ) && strstr( script, "50, 1, '60." ) && strstr( script, "-6.000" ) &&
 			   strstr( script, "500.000" ) && strstr( script, "800.000000000, 1" ),
 		   "camera cue order and reversed cumulative roll" );
+	// Frame zero also references the zoom note. Camera playback only takes
+	// its first string, then reads the zoom normally on frame one.
+	PutInt( data + 48, 2 );
+	testFile_t multiple;
+	work = 4096;
+	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "start", &multiple, result, failure, work,
+									  LoadCameraFixture, &fixture ) &&
+			   multiple.bytes.Num( ) + 1 == output.bytes.Num( ) &&
+			   !memcmp( multiple.bytes.Ptr( ), output.bytes.Ptr( ), multiple.bytes.Num( ) ),
+		   "Academy camera must take only the first indexed note of each frame" );
+	work		= 4096;
 	data[ 116 ] = '?';
 	Check( !WriteIcarusScriptWithRuns( view, "scenes/start", "start", NULL, result, failure, work, LoadCameraFixture,
 									   &fixture ),

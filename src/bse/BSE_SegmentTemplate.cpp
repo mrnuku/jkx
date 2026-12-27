@@ -657,10 +657,11 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			}
 			mFlags |= STFLAG_RAVEN_BURST;
 			SetFlag( !token.Icmp( "ravenEvenBurst" ), STFLAG_RAVEN_EVEN );
-		} else if ( !token.Icmp( "ravenCullRange" ) ) {
+		} else if ( !token.Icmp( "ravenCullRange" ) || !token.Icmp( "ravenCampaignCullRange" ) ) {
 			if ( mRavenCullRange != 0.0f ) {
 				return false;
 			}
+			SetFlag( !token.Icmp( "ravenCampaignCullRange" ), STFLAG_RAVEN_CAMPAIGN_CULL );
 			mRavenCullRange = lexer->ParseFloat( );
 			if ( !( mRavenCullRange > 0.0f ) || FLOAT_IS_INF( mRavenCullRange ) ) {
 				return false;

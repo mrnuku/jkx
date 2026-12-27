@@ -535,6 +535,7 @@ struct DeclManager {
     idDeclEntityDef outcast, academy;
     bool quickArt = true;
     const idDeclEntityDef* FindType(int type, const char* name, bool, bool) {
+        if (type == DECL_MATERIAL && !std::strcmp(name, "jk3/controls/levelshots/yavin1b")) return &academy;
         if (type == DECL_MATERIAL && quickArt && (!std::strcmp(name, "jk3/controls/menu_box_ingame") ||
             !std::strcmp(name, "jk3/controls/menu_buttonback") || !std::strcmp(name, "jk3/controls/menu_blendbox"))) return &academy;
         return !std::strcmp(name, "jk2mp_roster") ? &outcast : !std::strcmp(name, "jk3mp_roster") ? &academy : nullptr;
@@ -607,6 +608,19 @@ static bool Session_MenuReadSaveDetails(const idStr& slot, sessionMenuSaveDetail
 }
 idStr Session_RetainedPlayTime(int seconds);
 idStr Session_RetainedList(const char* first, const char* second);
+static std::map<std::string,idStr> classicMaps;
+static bool Session_MenuReadSaveGameHeader(const idStr& slot, idDict*, idStr* map) {
+    if (!classicMaps.count(slot)) return false;
+    *map = classicMaps.at(slot);
+    return true;
+}
+static idStr Session_ClassicMapKey(const idStr& map) { return map; }
+static idStr Session_ClassicMapTitle(const idStr& map) {
+    if (map == "old") return "jk2";
+    return map == "yavin1b" || map == "unknown" ? "jk3" : "";
+}
+static idStr Session_ClassicSlotStamp(const idStr& slot, ID_TIME_T) { return slot; }
+static bool Session_ClassicSlotCurrent(const idStr& slot, const idDict& stamps) { return classicMaps.count(slot) && stamps.FindKey(slot); }
 static std::string describedShot; // an autosave names its loadscreen; other saves name none
 // Each save's menu label as SaveGame writes it: "^:name\t^0level".
 static bool Session_MenuReadSaveDescription(const idStr& slot, sessionMenuSaveDescription_t& out) {
@@ -834,6 +848,8 @@ public:
     // The Load Game page.
     idUserInterface *guiRetainedLoad = nullptr, *retainedPageHome = nullptr, *retainedPagePending = nullptr;
     int retainedPageAt = 0; bool retainedPageReturn = false;
+    idStr retainedLoadCheckpoint;
+    idDict retainedClassicStamps;
     idStrList retainedLoadSlots, retainedLoadNames, retainedLoadLocations; int retainedSaveGeneration=0; idList<ID_TIME_T> retainedLoadTimes; int retainedLoadFirst = 0, retainedLoadSelected = -1;
     bool BeginRetainedPage(const char*); void UpdateRetainedPage(); void ReturnRetainedPage(); void ReturnRetainedSinglePlayerHome();
     void BuildRetainedSaveList(idUserInterface*, int); bool RefreshRetainedSaveList(idUserInterface*, const char*);
@@ -1391,6 +1407,36 @@ int main() {
     fileSystemObject.textFiles.erase("maps/jk3/yavin1.proc");
     cvarSystemObject.strings.erase("fs_game");
     cvarSystemObject.strings.erase("cg_hudStyle");
+    {   // Classic ReadSaveDirectory filters by authored title and isolates loadAuto.
+        auto s = Session(true); s.saves={"quick","older","checkpoint","checkpoint2","manual","corrupt"};
+        describedShot.clear();
+        classicMaps={{"quick","old"},{"older","yavin1b"},{"checkpoint","yavin1b"},{"checkpoint2","yavin1b"},{"manual","unknown"}};
+        saveDescriptions["checkpoint"].noOverwrite = true;
+        saveDescriptions["checkpoint2"].noOverwrite = true;
+        s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        auto* page=s.guiRetainedLoad;
+        page->SetStateInt("jk.load",3);
+        s.PublishRetainedLoadPage(page,-1,nullptr);
+        CHECK(page->state["load.count"]=="2" && page->state["jk.resume"]=="2" && page->state["load.selected"]=="-1");
+        CHECK(s.retainedLoadSlots[0]=="older" && s.retainedLoadSlots[1]=="manual");
+        s.retainedLoadSelected=0; s.PublishRetainedLoadSave(page,nullptr);
+        CHECK(page->state["jk.map"]=="yavin1b" && page->state["load.shot"]=="q4-decl/jk3/controls/levelshots/yavin1b");
+        page->focused="jk-slot-0";
+        s.RefreshRetainedSaveList(page,"saveListRefresh");
+        CHECK(page->named.back()=="jkFocus0");
+        s.retainedLoadSelected=1; s.PublishRetainedLoadSave(page,nullptr);
+        CHECK(page->state["load.shot"]=="q4-decl/jk3/controls/unknownmap");
+        std::string gen=page->state["browser.generation"];
+        s.HandleRetainedLoadRequest(page,("loadDelete 2 "+gen).c_str());
+        CHECK(s.saves.size()==6 && s.retainedLoadCheckpoint=="checkpoint");
+        s.HandleRetainedLoadRequest(page,("loadSave 2 "+gen).c_str());
+        CHECK(s.loadedGames.size()==1 && s.loadedGames.back()=="checkpoint");
+        page->SetStateInt("jk.load",2); s.PublishRetainedLoadPage(page,0,nullptr);
+        CHECK(page->state["load.count"]=="1" && page->state["jk.resume"]=="-1" && page->state["jk.map"]=="old");
+        s.HandleRetainedLoadRequest(page,("loadSave 0 "+gen).c_str());
+        CHECK(s.loadedGames.size()==1);
+        classicMaps.clear(); saveDescriptions.clear();
+    }
     {   // More saves than the page's rows: it pages, selecting the older page's first
         // save or the newer page's last.
         auto s = Session(true);

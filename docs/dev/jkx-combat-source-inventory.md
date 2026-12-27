@@ -935,3 +935,7 @@ Academy MP BrushDamageAllowed classifies kicks, creature melee and the vehicle s
 ### XL290 Classic campaign and actor bindings
 
 SaberDamageForTrace removes live player body candidates during the optional Academy MP saber priority phase only. The normal pass retains the existing shared damage and hit-region rules. Verify wall occlusion and opponents standing behind a guard.
+
+### XL370 Campaign saves and arena contacts
+
+Academy arena beast cuts pass currentOrigin to G_Dismember. The radial term is zero. Retain velocity and add ten vertical units for head and waist. DetachMP applies local censorship and rig checks. The contact fixture covers lift, invalid regions, duplicates and payload lengths. Check an obstructed release and a moving victim on two clients.
