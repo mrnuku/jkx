@@ -175,11 +175,29 @@ struct icarusRoffRequest_t {
 	char path[ 128 ];
 };
 
+struct icarusBehaviorValue_t {
+	idStr name;
+	idStr value;
+};
+
+// GET reads can precede their writers, including across independent runners.
+// Values own their text because a linked script's input dies after conversion.
+struct icarusBehaviorSources_t {
+	idList<idStr>				  getters;
+	idList<icarusBehaviorValue_t> values;
+	idList<int>					  positions;
+	int							  getter  = 0;
+	int							  scanned = 0;
+};
+
+class entityView_t;
+bool CollectBehaviorParameters( const entityView_t &entities, idList<icarusBehaviorValue_t> &values, uint64_t &work );
+bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 ], uint64_t &work );
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound = NULL,
 								void *soundContext = NULL, bool actorSpawn = false, bool modelCallbacks = false,
 								bool arenaUse = false, idList<icarusRoffRequest_t> *motions = NULL,
-								idDict *behaviorPrograms = NULL );
+								idDict *behaviorPrograms = NULL, icarusBehaviorSources_t *sources = NULL );
 } // namespace q3converter
 #endif

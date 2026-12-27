@@ -780,6 +780,7 @@ struct campaignSoundContext_t {
 struct campaignRunners_t {
 	idDict						actorPrograms;
 	idDict						behaviorPrograms;
+	icarusBehaviorSources_t		behaviorSources;
 	scriptRegistry_t		   programs;
 	char					   railSounds[ 30 ][ 128 ] = { };
 	bool					   readRailSounds		   = false;
@@ -6137,10 +6138,10 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 		difficultyRunner && ReadTimedUseCycle( script, scene.entities, index, scene.work, scene.translated, result );
 	if ( !translatedCallback ) {
 		scene.translated.Clear( false );
-		translatedCallback =
-			WriteIcarusScriptWithRuns( script, path.c_str( ), stem, &scene.translated, result, failurePath, scene.work,
-									   LoadCampaignIcarusRun, &runContext, CollectCampaignSound, &soundContext, false,
-									   false, false, NULL, &scene.runners.behaviorPrograms );
+		translatedCallback = WriteIcarusScriptWithRuns(
+			script, path.c_str( ), stem, &scene.translated, result, failurePath, scene.work, LoadCampaignIcarusRun,
+			&runContext, CollectCampaignSound, &soundContext, false, false, false, NULL,
+			&scene.runners.behaviorPrograms, &scene.runners.behaviorSources );
 	}
 	if ( !translatedCallback ) {
 		scene.runners.sounds.SetNum( firstSound );
@@ -6889,7 +6890,8 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 			 script, runner.sourceScript, stem, &translated, result, failurePath, context.work, LoadCampaignIcarusRun,
 			 &context, CollectCampaignSound, &sound, !context.arenaUse && role && !idStr::Icmp( role, "spawn" ),
 			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse,
-			 outputNamespace.academy && !context.arenaUse ? &campaign.motions : NULL, &campaign.behaviorPrograms ) ) {
+			 outputNamespace.academy && !context.arenaUse ? &campaign.motions : NULL, &campaign.behaviorPrograms,
+			 &campaign.behaviorSources ) ) {
 		campaign.sounds.SetNum( firstSound );
 		campaign.motions.SetNum( firstMotion );
 		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
@@ -6927,6 +6929,8 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 	}
 	return true;
 }
+
+#include "Q3BehaviorSources.inl"
 
 // Resolve after brush and prop collection. AFFECT addresses the script alias,
 // not the entity which owns the IBI. Do not copy clips to unrelated actors.

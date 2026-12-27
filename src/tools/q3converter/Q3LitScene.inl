@@ -127,6 +127,51 @@ static bool DiscoverCampaignRunners( const bspView_t &bsp, bool &runners ) {
 	return true;
 }
 
+// Preserve runner names and cue indices on script-only refresh. Every
+// producer must contribute its assignments before computed callbacks link.
+static bool FinishSceneScripts( const bspView_t &bsp, assetSet_t &assets, const char *stem, bool arena,
+								campaignRunners_t &campaign, uint64_t &work ) {
+	if ( !ReadStations( bsp, assets, stem, arena, campaign, work ) ||
+		 !ReadBreakableModels( bsp, assets, stem, arena, campaign, work ) ||
+		 !ReadWorldMovers( bsp, assets, stem, arena, campaign, work ) ||
+		 ( !arena && ( !ReadCampaignKeys( bsp, assets, stem, campaign, work ) ||
+					   !LinkCampaignEntityScripts( bsp, assets, stem, campaign, work ) ) ) ) {
+		return false;
+	}
+	return LinkMapBehaviors( bsp, assets, stem, arena, campaign, work ) &&
+		   ( arena || BindCampaignMotions( bsp, assets, campaign, work ) );
+}
+
+static bool BehaviorBindingsMatch( const char *stem, const idDict &programs ) {
+	if ( !programs.FindKey( "__dynamic" ) ) {
+		return true;
+	}
+	const idStr map	  = idStr( "maps/" ) + outputNamespace.maps + "/" + stem;
+	const int	bytes = fileSystem->ReadFile( map + ".map", NULL );
+	idMapFile	native;
+	if ( bytes <= 0 || bytes > 128 * 1024 * 1024 || !native.Parse( map.c_str( ), true, false, false, true ) ||
+		 !native.GetNumEntities( ) ) {
+		return false;
+	}
+	const idDict &world = native.GetEntity( 0 )->epairs;
+	for ( int i = 0; i < programs.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = programs.GetKeyVal( i );
+		if ( !entry->GetKey( ).Icmp( "__dynamic" ) ) {
+			continue;
+		}
+		const idStr key = idStr( "scriptBinding_" ) + entry->GetKey( );
+		if ( entry->GetValue( ).Cmp( world.GetString( key ) ) ) {
+			return false;
+		}
+	}
+	int installed = 0;
+	for ( const idKeyValue *item = world.MatchPrefix( "scriptBinding_" ); item;
+		  item					 = world.MatchPrefix( "scriptBinding_", item ) ) {
+		++installed;
+	}
+	return installed == programs.GetNumKeyVals( ) - 1;
+}
+
 static void ExportLitScene( const bspView_t &original, const unsigned char *originalBytes, int modelIndex,
 							const char *stem, const char *retailBase, const lightRaySettings_t *pointTrim,
 							const lightRaySettings_t *spotTrim, bool emitSurfaces, bool groupPoints, bool emitRunners,
@@ -238,12 +283,13 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 											   captionLimits.memoryLimit - assets.MemoryBytes( ) - RUNNER_SCRATCH_BYTES,
 											   work, stem, baseExitStem, campaign );
 		}
-		// Match the scene export order so refreshed scripts keep the same
-		// callback names and sound slots as the existing map and sound bank.
-		if ( prepared && scriptOnly && !castOnly ) {
-			prepared = ReadStations( bsp, assets, stem, false, campaign, work ) &&
-					   ReadBreakableModels( bsp, assets, stem, false, campaign, work ) &&
-					   BindCampaignMotions( bsp, assets, campaign, work );
+		if ( prepared && !castOnly && ( scriptOnly || campaign.behaviorSources.getters.Num( ) ) ) {
+			prepared = FinishSceneScripts( bsp, assets, stem, false, campaign, work );
+			if ( prepared && scriptOnly && !BehaviorBindingsMatch( stem, campaign.behaviorPrograms ) ) {
+				common->Warning( "jkxQ3Convert: regenerate map and script together for changed behavior bindings on %s",
+								 stem );
+				return;
+			}
 		}
 		if ( !prepared ||
 			 ( captionsOnly && !ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned ) ) ) {
@@ -479,13 +525,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		}
 		if ( modelIndex == 0 && !refreshMap &&
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) ) &&
-			 ( !ReadStations( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
-			   !ReadBreakableModels( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
-			   !ReadWorldMovers( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ||
-			   ( arena.longName.IsEmpty( ) &&
-				 ( !ReadCampaignKeys( bsp, assets, stem, campaign, remainingWork ) ||
-				   !LinkCampaignEntityScripts( bsp, assets, stem, campaign, remainingWork ) ||
-				   !BindCampaignMotions( bsp, assets, campaign, remainingWork ) ) ) ) ) {
+			 !FinishSceneScripts( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) {
 			common->Warning( "jkxQ3Convert: invalid world mover configuration" );
 			return;
 		}

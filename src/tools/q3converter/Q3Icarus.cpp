@@ -1,5 +1,6 @@
 // Original offline reader for Raven ICARUS 1.57 compiled blocks. See JKX-R05.
 #include "Q3Icarus.h"
+#include "Q3Entities.h"
 #include "Q3Roff.h"
 #include "../../game/jkx/sp/script/Equipment.h"
 #include "../../game/jkx/jk3sp/script/MissionFailure.h"
@@ -6341,7 +6342,7 @@ struct runLink_t {
 	runSource_t			sources[ MAX_RUN_DEPENDENCIES + 1 ];
 	idList<int>			emissionOrder;
 	idList<taskFiles_t> taskFiles;
-	idList<const char *> behaviorGetters;
+	icarusBehaviorSources_t behaviors;
 };
 
 static int CompareTaskNames( const taskFiles_t *a, const taskFiles_t *b ) {
@@ -6458,7 +6459,17 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			link.bindings[ index ].flushes = true;
 		}
 		if ( const char *getter = BehaviorGetter( script, instruction, link.arenaUse ) ) {
-			link.behaviorGetters.Append( getter );
+			link.behaviors.getters.Append( getter );
+		} else if ( instruction.opcode == ID_SET && instruction.memberCount == 2 ) {
+			icarusMember_t field;
+			icarusMember_t literal;
+			if ( script.ReadMember( instruction, 0, field ) &&
+				 ( SourceParameterSlot( field.Text( ) ) || RegisterName( field.Text( ) ) ) &&
+				 script.ReadMember( instruction, 1, literal ) && ScriptText( literal.Text( ) ) && *literal.Text( ) ) {
+				icarusBehaviorValue_t &entry = link.behaviors.values.Alloc( );
+				entry.name					 = field.Text( );
+				entry.value					 = literal.Text( );
+			}
 		}
 		// SET changes a future callback, so rebinding a handler to itself is legal.
 		// Keep RUN synchronous and reject cycles on its active call chain.
@@ -6527,63 +6538,26 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 	return true;
 }
 
-// A variable assignment can precede its GET or live in a different
-// RUN. Visit newly linked programs as well. A deferred callback starts a
-// fresh call chain and never consumes the caller's random route draws.
+// Standalone translation audits have no scene registry. Link discovered
+// callbacks as deferred public entries, never synchronous RUN commands.
 static bool LinkBehaviorPrograms( runLink_t &link ) {
-	if ( !link.behaviorGetters.Num( ) ) {
-		return true;
-	}
-	int first = 0;
-	while ( first < link.behaviorGetters.Num( ) ) {
-		const int last = link.behaviorGetters.Num( );
-		for ( int i = 0; i < link.bindings.Num( ); ++i ) {
-			const icarusView_t &script = link.sources[ i ].view;
-			int					offset = icarusView_t::FIRST_INSTRUCTION;
-			icarusInstruction_t op;
-			while ( script.ReadInstruction( offset, op ) ) {
-				offset = op.nextOffset;
-				icarusMember_t field;
-				icarusMember_t value;
-				if ( op.opcode != ID_SET || op.memberCount != 2 || !script.ReadMember( op, 0, field ) ||
-					 !field.Text( ) || !script.ReadMember( op, 1, value ) || !value.Text( ) || !*value.Text( ) ||
-					 AsciiEqual( value.Text( ), "null" ) ) {
-					continue;
-				}
-				for ( int j = first; j < last; ++j ) {
-					if ( !link.remainingWork ) {
-						return false;
-					}
-					--link.remainingWork;
-					const char *getter	= link.behaviorGetters[ j ];
-					const bool	matches = SourceParameterSlot( getter ) ? AsciiEqual( field.Text( ), getter )
-																		: !strcmp( field.Text( ), getter );
-					if ( !matches ) {
-						continue;
-					}
-					char path[ 512 ];
-					link.result.opcode = op.opcode;
-					link.result.offset = op.offset;
-					if ( !CanonicalIcarusPath( value.Text( ), path ) ) {
-						return false;
-					}
-					const int existing = FindRunBinding( link.bindings, path );
-					if ( existing >= 0 ) {
-						link.bindings[ existing ].deferredRoot = true;
-					} else {
-						idStr::Copynz( link.failurePath, path, sizeof( link.failurePath ) );
-						if ( link.bindings.Num( ) > MAX_RUN_DEPENDENCIES ||
-							 !LoadLinkedProgram( link, path, true, script.AcademySource( ), 0 ) ) {
-							return false;
-						}
-					}
-					break;
-				}
+	char path[ 512 ];
+	while ( NextBehaviorProgram( link.behaviors, path, link.remainingWork ) ) {
+		if ( !*path ) {
+			return true;
+		}
+		const int existing = FindRunBinding( link.bindings, path );
+		if ( existing >= 0 ) {
+			link.bindings[ existing ].deferredRoot = true;
+		} else {
+			idStr::Copynz( link.failurePath, path, sizeof( link.failurePath ) );
+			if ( link.bindings.Num( ) > MAX_RUN_DEPENDENCIES ||
+				 !LoadLinkedProgram( link, path, true, link.sources[ 0 ].view.AcademySource( ), 0 ) ) {
+				return false;
 			}
 		}
-		first = last;
 	}
-	return true;
+	return false;
 }
 
 struct routedCommand_t {
@@ -6715,11 +6689,84 @@ static bool EmitIcarusRun( runLink_t &link, int index ) {
 }
 } // namespace
 
+bool CollectBehaviorParameters( const entityView_t &entities, idList<icarusBehaviorValue_t> &values, uint64_t &work ) {
+	if ( !entities.IsValid( ) ) {
+		return false;
+	}
+	// Match WriteScriptParms' sparse source_parm fields, including its
+	// first-key lookup. Both campaigns and Academy MP use MAX_QPATH bytes
+	// in Q3_SetParm, reserving the last byte for the terminator.
+	const uint64_t scans = ( uint64_t( entities.PairCount( ) ) + entities.Count( ) ) * 16;
+	if ( scans > work ) {
+		return false;
+	}
+	work -= scans;
+	for ( int slot = 1; slot <= 16; ++slot ) {
+		char field[ 16 ];
+		idStr::snPrintf( field, sizeof( field ), "SET_PARM%d", slot );
+		for ( int i = 0; i < entities.Count( ); ++i ) {
+			const entityString_t *parm = entities.Find( i, field + 4 );
+			if ( !parm || !parm->length ) {
+				continue;
+			}
+			const char *text   = entities.StringData( *parm );
+			const int	length = parm->length < 63 ? parm->length : 63;
+			if ( !text || uint64_t( length ) > work ) {
+				return false;
+			}
+			work -= length;
+			icarusBehaviorValue_t entry;
+			entry.name = field;
+			char value[ 64 ];
+			memcpy( value, text, length );
+			value[ length ] = '\0';
+			entry.value		= value;
+			values.Append( entry );
+		}
+	}
+	return true;
+}
+
+bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 ], uint64_t &work ) {
+	path[ 0 ] = '\0';
+	// A newly linked program may introduce both new assignments and new
+	// getters. Resume earlier getters at the first unread value only.
+	if ( sources.scanned != sources.values.Num( ) ) {
+		sources.getter	= 0;
+		sources.scanned = sources.values.Num( );
+	}
+	for ( ; sources.getter < sources.getters.Num( ); ++sources.getter ) {
+		if ( sources.getter == sources.positions.Num( ) ) {
+			sources.positions.Append( 0 );
+		}
+		int		   &position = sources.positions[ sources.getter ];
+		const char *getter	 = sources.getters[ sources.getter ];
+		const bool	parm	 = SourceParameterSlot( getter ) != 0;
+		while ( position < sources.scanned ) {
+			if ( !work ) {
+				return false;
+			}
+			--work;
+			const icarusBehaviorValue_t &entry = sources.values[ position++ ];
+			// Parameter fields use the case-insensitive set table. Declared
+			// script variables retain their original spelling.
+			if ( parm ? idStr::Icmp( entry.name, getter ) != 0 : strcmp( entry.name, getter ) != 0 ) {
+				continue;
+			}
+			if ( !AsciiEqual( entry.value, "null" ) && CanonicalIcarusPath( entry.value, path ) ) {
+				return true;
+			}
+		}
+	}
+	return true;
+}
+
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound, void *soundContext,
 								bool actorSpawn, bool modelCallbacks, bool arenaUse,
-								idList<icarusRoffRequest_t> *motions, idDict *behaviorPrograms ) {
+								idList<icarusRoffRequest_t> *motions, idDict *behaviorPrograms,
+								icarusBehaviorSources_t *sources ) {
 	result			  = icarusTranslation_t( );
 	failurePath[ 0 ]  = '\0';
 	runBinding_t root = { };
@@ -6738,7 +6785,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 					   load, loadContext, sound,  soundContext, actorSpawn,	   arenaUse };
 	link.bindings.Append( root );
 	idStr::snPrintf( failurePath, sizeof( failurePath ), "%s", root.path );
-	if ( !LinkIcarusRun( link, script, 0, 0 ) || !LinkBehaviorPrograms( link ) ) {
+	if ( !LinkIcarusRun( link, script, 0, 0 ) || ( !sources && !LinkBehaviorPrograms( link ) ) ) {
 		return false;
 	}
 	ResolveTaskScopes( link );
@@ -6755,8 +6802,12 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 	}
 	// Publish only emitted entry points after the entire translation succeeds.
 	// An inlined task scope has no independent function to dispatch.
+	if ( sources ) {
+		sources->getters.Append( link.behaviors.getters );
+		sources->values.Append( link.behaviors.values );
+	}
 	if ( behaviorPrograms ) {
-		if ( link.behaviorGetters.Num( ) ) {
+		if ( link.behaviors.getters.Num( ) ) {
 			behaviorPrograms->Set( "__dynamic", "1" );
 		}
 		for ( int i = 0; i < link.bindings.Num( ); ++i ) {

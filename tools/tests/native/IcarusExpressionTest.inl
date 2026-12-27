@@ -32,6 +32,90 @@ static void TestIcarusEnemyCondition( ) {
 	}
 }
 
+static void TestIcarusMapBehaviorSources( const unsigned char *reader, int length, int mode ) {
+	using namespace ravenIcarus;
+	unsigned char writer[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end			= AddIcarusLoopFixtureBlock( writer, 8, ID_SET, 2 );
+	end							= AddCameraFixtureText( writer, end, "SET_PARM2" );
+	end							= AddCameraFixtureText( writer, end, "scenes/unrelated" );
+	end							= AddIcarusLoopFixtureBlock( writer, end, ID_SET, 2 );
+	end							= AddCameraFixtureText( writer, end, "Set_Parm1" );
+	end							= AddCameraFixtureText( writer, end, "Scenes/Arrival" );
+
+	icarusBehaviorSources_t sources = { };
+	idDict					programs;
+	icarusView_t			view;
+	icarusTranslation_t		result;
+	icarusRunFixture_t		child = { };
+	char					failure[ 512 ];
+	char					path[ 512 ];
+	uint64_t				work = 100000;
+	testFile_t				file;
+	Check( view.Open( writer, end, bspSettings_t( ), mode != 0 ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/writer", "writer", &file, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+										  &programs, &sources ) &&
+			   sources.values.Num( ) == 2 && !sources.getters.Num( ) && NextBehaviorProgram( sources, path, work ) &&
+			   !*path,
+		   "Writer-only root failed to retain assignments for later map scripts" );
+
+	// A failing sink must leave the prior map scan intact even though both
+	// GET expressions were parsed and their script body was emitted in memory.
+	testFile_t failed;
+	failed.quota = 0;
+	Check( view.Open( reader, length, bspSettings_t( ), mode != 0 ) &&
+			   !WriteIcarusScriptWithRuns( view, "scenes/failed", "failed", &failed, result, failure, work,
+										   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+										   &programs, &sources ) &&
+			   result.writeFailed && programs.GetNumKeyVals( ) == 1 && sources.values.Num( ) == 2 &&
+			   !sources.getters.Num( ),
+		   "Failed script published map bindings or dynamic sources" );
+	Check( WriteIcarusScriptWithRuns( view, "scenes/reader", "reader", &file, result, failure, work,
+									  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+									  &programs, &sources ) &&
+			   !child.loads && sources.getters.Num( ) == 2 && sources.values.Num( ) == 3 &&
+			   programs.FindKey( "__dynamic" ) && !programs.FindKey( "scripts/scenes/end.ibi" ),
+		   "Map-level GET invoked the eager child linker or omitted an assignment" );
+	icarusBehaviorSources_t limited	  = sources;
+	uint64_t				exhausted = 0;
+	Check( !NextBehaviorProgram( limited, path, exhausted ), "Map-level GET ignored the work limit" );
+	bool arrival = false;
+	bool finish	 = false;
+	for ( int i = 0; i < 2; ++i ) {
+		Check( NextBehaviorProgram( sources, path, work ), "Map-level GET scan exhausted its budget" );
+		arrival |= !strcmp( path, "scripts/scenes/arrival.ibi" );
+		finish |= !strcmp( path, "scripts/scenes/end.ibi" );
+	}
+	Check( arrival && finish && NextBehaviorProgram( sources, path, work ) && !*path,
+		   "A later GET missed a prior root assignment or linked an unrelated script" );
+}
+
+static void TestBehaviorParameters( ) {
+	const char text[]			  = "{ classname worldspawn }\n"
+									"{ classname target_scriptrunner PARM16 Scenes/Finish parm16 ignored parm17 no "
+									"parm1 \"\" parm3 abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ab }\n";
+	idList<unsigned char>	bytes = EntityFixture( text, sizeof( text ) );
+	bspView_t				bsp;
+	entityView_t			entities;
+	icarusBehaviorSources_t sources;
+	uint64_t				work = 10000;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) &&
+			   CollectBehaviorParameters( entities, sources.values, work ) && sources.values.Num( ) == 2 &&
+			   strlen( sources.values[ 0 ].value ) == 63,
+		   "Map behavior parameter bounds or duplicate precedence changed" );
+	char path[ 512 ];
+	sources.getters.Append( "set_parm16" );
+	Check( NextBehaviorProgram( sources, path, work ) && !strcmp( path, "scripts/scenes/finish.ibi" ) &&
+			   NextBehaviorProgram( sources, path, work ) && !*path,
+		   "Sparse map parameter did not resolve exactly once" );
+	icarusBehaviorValue_t &late = sources.values.Alloc( );
+	late.name					= "SET_PARM16";
+	late.value					= "scenes/late";
+	Check( NextBehaviorProgram( sources, path, work ) && !strcmp( path, "scripts/scenes/late.ibi" ) &&
+			   NextBehaviorProgram( sources, path, work ) && !*path,
+		   "New handler assignment replayed old map parameters" );
+}
+
 static void TestIcarusDynamicUseScript( ) {
 	using namespace ravenIcarus;
 	unsigned char bytes[ 512 ]	  = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -57,6 +141,7 @@ static void TestIcarusDynamicUseScript( ) {
 	malformed				 = AddCameraFixtureTypedFloat( bad, malformed, ID_GET, float( ID_GET ) );
 	malformed				 = AddIcarusLoopFixtureNumber( bad, malformed, float( TK_STRING ) );
 	for ( int mode = 0; mode < 3; ++mode ) {
+		TestIcarusMapBehaviorSources( bytes, offset, mode );
 		icarusView_t		view;
 		icarusTranslation_t result;
 		testFile_t			file;
@@ -92,6 +177,7 @@ static void TestIcarusDynamicUseScript( ) {
 }
 
 static void TestIcarusExpressions( ) {
+	TestBehaviorParameters( );
 	TestIcarusDynamicUseScript( );
 	TestIcarusEnemyCondition( );
 	using namespace ravenIcarus;
