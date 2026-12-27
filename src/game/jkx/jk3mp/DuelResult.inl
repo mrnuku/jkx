@@ -142,6 +142,7 @@ void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 	if ( jkx::DuelLimitHit( true ) ) {
 		return;
 	}
+	PublishWinnerMP( NULL );
 	const mpMatchTransitionReason_t reason = gameLocal.mpGame.GetMatchSession( ).GetLastTransition( ).reason;
 	if ( reason != MP_MATCH_TRANSITION_LIMIT_REACHED && reason != MP_MATCH_TRANSITION_FORFEIT ) {
 		return;
@@ -172,6 +173,7 @@ void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 	jkxMultiplayerPlayer *winner = players[ 1 - seat ];
 	jkxMultiplayerPlayer *loser	 = players[ seat ];
 	gameLocal.mpGame.AddPlayerWin( winner, 1 );
+	PublishWinnerMP( winner );
 	loser->duelLosses = Min( loser->duelLosses + 1, MP_PLAYER_MAXWINS );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_DUEL_RESULT winner=%d loser=%d wins=%d losses=%d vitality=%d/%d forfeit=%d\n",

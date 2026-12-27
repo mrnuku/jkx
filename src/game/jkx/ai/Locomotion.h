@@ -1,6 +1,27 @@
 #pragma once
 
 namespace jkx {
+constexpr float GaitSpeedOfAnimJK3SP( bool crouched, bool hazard, bool rancor, bool walking, int style ) {
+	if ( crouched ) {
+		return 75.0f;
+	}
+	if ( hazard || rancor ) {
+		return hazard ? 50.0f : 173.0f;
+	}
+	if ( walking ) {
+		return style == 6 || style == 7 ? 100.0f : 50.0f;
+	}
+	return style == 7 ? 250.0f : 150.0f;
+}
+
+// PM_SetAnimFinal clamps in Ghoul2's 20 Hz clock. Preserve OpenJK's full
+// speed cap and convert back to a multiplier of the native clip rate.
+constexpr float GaitRateJK3SP( float baseSpeed, float timeScaleMod, float resultSpeed, float moveSpeedOfAnim ) {
+	const float animSpeed		 = baseSpeed * timeScaleMod * ( resultSpeed / moveSpeedOfAnim );
+	const float maxPlaybackSpeed = 1.5f * timeScaleMod;
+	return ( animSpeed < 0.01f ? 0.01f : animSpeed > maxPlaybackSpeed ? maxPlaybackSpeed : animSpeed ) / baseSpeed;
+}
+
 constexpr int ScriptCommandByte( int value ) {
 	const int byte = value & 255;
 	return byte >= 128 ? byte - 256 : byte;

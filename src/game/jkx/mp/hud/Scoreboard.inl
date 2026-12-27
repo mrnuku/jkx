@@ -26,6 +26,16 @@ static idStr BoardPlaceMP( const jkxScoreRow *rows, int count, int rank ) {
 static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int rank, bool review ) {
 	const rvDuelGameState *duel	 = MatchDuelMP( );
 	idStr				   title = duel ? DuelTitleMP( *duel, false ) : idStr( "" );
+	if ( review && duel ) {
+		idPlayer   *winner = duel->ReviewWinnerMP( );
+		const char *wins   = MatchLabelMP( "DUEL_WINS", "" );
+		if ( winner && *wins ) {
+			title = winner->GetUserInfo( )->GetString( "ui_name" );
+			title.RemoveEscapes( S_ESCAPE_ICON | S_ESCAPE_COMMAND );
+			title += "^7 ";
+			title += wins;
+		}
+	}
 	// Outcast gives the intermission duelists priority over the frag line.
 	// Academy's release blanks that line, although OpenJK restored it.
 	if ( !MatchAcademyMP( ) && mine >= 0 && !rows[ mine ].spectator && !( review && duel ) ) {

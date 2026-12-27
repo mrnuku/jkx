@@ -32,6 +32,11 @@ struct runnerStage_t {
 	// destruction, storm impact and ship spray readers.
 	bool  tail			  = false;
 	bool  model			  = false;
+	float		  mins[ 6 ]		  = { };
+	float		  maxs[ 6 ]		  = { };
+	float		  density[ 2 ]	  = { };
+	idStr		  deathFx, impactFx, emitFx;
+	bool		  death			   = false;
 	bool  shake			  = false;
 	bool  physics		  = false;
 	bool  impactKills	   = false;
@@ -154,6 +159,22 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			if ( !RunnerRange( lex, stage.origin2, 3 ) ) {
 				return false;
 			}
+		} else if ( stage.model && ( !key.Icmp( "impactfx" ) || !key.Icmp( "deathfx" ) || !key.Icmp( "emitfx" ) ) ) {
+			idStr &graph = !key.Icmp( "impactfx" )	? stage.impactFx
+						   : !key.Icmp( "deathfx" ) ? stage.deathFx
+													: stage.emitFx;
+			int	   count = 0;
+			if ( !graph.IsEmpty( ) || !ReadRavenValues( lex, &graph, 1, count ) || count != 1 ) {
+				return false;
+			}
+		} else if ( stage.model && ( !key.Icmp( "min" ) || !key.Icmp( "max" ) || !key.Icmp( "density" ) ) ) {
+			if ( !RunnerRange( lex,
+							   !key.Icmp( "min" )	? stage.mins
+							   : !key.Icmp( "max" ) ? stage.maxs
+													: stage.density,
+							   !key.Icmp( "density" ) ? 1 : 3 ) ) {
+				return false;
+			}
 		} else if ( shape && !key.Icmp( "impactfx" ) ) {
 			// GM_Laser performs the trace and owns impact scheduling.
 			idStr graph;
@@ -227,6 +248,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				}
 				stage.alpha |= !flag.Icmp( "useAlpha" );
 				stage.physics |= debris && !flag.Icmp( "usePhysics" );
+				stage.death |= stage.model && !flag.Icmp( "deathFx" );
 				stage.impactKills |= debris && !flag.Icmp( "impactKills" );
 			}
 		} else if ( debris && ( !key.Icmp( "bounce" ) || ( stage.shake && !key.Icmp( "intensity" ) ) ) ) {

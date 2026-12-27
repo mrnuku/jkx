@@ -757,7 +757,24 @@ candidate is now the active renderer path.
 // Declared, not dlsym'd: with the renderer linked into the same binary the
 // module's entry point is an ordinary external symbol (RendererGLModule.cpp).
 extern "C" renderExport_t *GetRenderAPI( renderImport_t *moduleImport );
+extern "C" idCinematic *AllocMenuMovie( );
 #endif
+
+// Optional entry keeps the versioned renderer table intact. Never retain a
+// factory across a renderer switch. Retained UI releases movies on reset.
+idCinematic *R_RendererModule_AllocMovie( ) {
+#ifdef OPENQ4_RENDERER_MODULE_STATIC
+	return AllocMenuMovie( );
+#else
+	if ( !rm_state.moduleHandle ) {
+		return nullptr;
+	}
+	using factory_t = idCinematic *( * )( );
+	const factory_t factory =
+		reinterpret_cast<factory_t>( Sys_DLL_GetProcAddress( rm_state.moduleHandle, "AllocMenuMovie" ) );
+	return factory ? factory( ) : nullptr;
+#endif
+}
 
 static bool RM_TryLoadModuleApi( rendererModuleApi_t api, rendererModuleStatus_t &status ) {
 #ifndef OPENQ4_RENDERER_MODULE_ONLY

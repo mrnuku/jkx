@@ -8,6 +8,7 @@
 #
 # Leading underscore is the Mach-O C symbol decoration.
 _GetRenderAPI
+_AllocMenuMovie
 # openQ4_Mem_GetModuleStats is the one deliberate addition. It is not an
 # interposition hazard: nothing inside either binary calls it, so there are no
 # references that could bind to the wrong copy. It exists only to be found by

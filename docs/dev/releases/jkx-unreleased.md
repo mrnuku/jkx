@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Duel scoreboards now identify the winner during review. Academy can keep showing opponent health outside the camera’s visibility area when the server enables it.
+
 - On a Siege team, use `briefing` to review your side’s primary and secondary goals. Refresh the converted Academy menu data to enable it.
 - Both multiplayer scoreboards show tied standings. Outcast identifies the player who killed you.
 - Refresh the Outcast boss effects to see individual sparks vary along Galak’s laser.

@@ -53,6 +53,9 @@ public:
 		return PowerDuel( ) ? 3 : 2;
 	}
 	void AdjustTournamentScoresJK3( );
+	void PublishWinnerMP( const idPlayer *winner );
+	idPlayer *ReviewWinnerMP( ) const;
+	int PublishedHealthJK3MP( const idPlayer &actor ) const;
 	void ChangeDuelTeam( idPlayer *player, jkx::duelTeam_t requested );
 
 	jkx::duelTeam_t GetDuelTeam( int slot ) const {
@@ -86,6 +89,7 @@ public:
 					}
 
 private:
+	void PublishHealthJK3MP( );
 	void			UpdateQueue( void );
 	void			PromoteFromQueue( void );
 	// A seat a bot holds goes to a person waiting in the queue, between matches.

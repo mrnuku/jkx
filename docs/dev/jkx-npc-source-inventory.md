@@ -6262,3 +6262,12 @@ Release build, native RBSP and policy fixtures passed. Coverage includes 14 alia
 - XL17 both sniper and grenadier danger callers can consume a hostile alert without spending the trooper squad speech debounce. Infantry callers retain the cover cue. Check danger behind cover. XL19 mounted NPC fire still requires an NPC operator path at the emplacement.
 
 See [fixtures and DLL](jkx-presentation-source-inventory.md#xl10-campaign-character).
+
+### XL40 gait
+
+XL17 keeps movement under native physics. Both campaign actors apply
+PM_GetTimeScaleMod to stride. Academy PM_SetAnimFinal scales in-place loops
+using the completed move, posture, hazard and Rancor exceptions and the
+equipped style. Use the corrected OpenJK playback cap. Keep forward travel
+independent and leave MP prediction unchanged. GaitXL covers speed and
+cap decisions. Check 64 ms ankle windows and remote poses separately.

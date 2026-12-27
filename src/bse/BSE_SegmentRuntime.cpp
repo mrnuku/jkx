@@ -544,12 +544,18 @@ void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, flo
 			remove = effect->GetStopped();
 		}
 		else {
-			if (p->GetEndTime() - BSE_TIME_EPSILON <= time) {
-				p->CheckTimeoutEffect(effect, st, time);
+			const bool emitter = st->mParticleTemplate.mRavenEmitter != NULL;
+			if ( emitter ? openq4::bse::RavenExpired( time, p->GetEndTime( ) )
+						 : p->GetEndTime( ) - BSE_TIME_EPSILON <= time ) {
+				if ( !emitter || !effect->GetStopped( ) ) {
+					p->CheckTimeoutEffect( effect, st, time );
+				}
 				remove = true;
-			}
-			else {
+			} else {
 				remove = p->RunPhysics(effect, st, time);
+				if ( emitter && !remove && !effect->GetStopped( ) ) {
+					p->EmitRavenTrail( effect, st->GetParticleTemplate( ), time );
+				}
 			}
 		}
 

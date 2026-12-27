@@ -157,9 +157,22 @@ public:
 	// sampled by the ordinary retained geometry/composition path. The owner
 	// lease is unique across all contexts; retirement preserves queued draws.
 	// Providers must either prepare the whole scene or fail with no UI output.
-	virtual bool RenderModelScene(std::uint64_t lease, const ModelScene& scene, int width, int height,
-		double seconds, std::string& image, std::string& error) { error="Model previews are unavailable on this host"; return false; }
-	virtual void ReleaseModelScene(std::uint64_t lease) {}
+	virtual bool RenderModelScene( std::uint64_t lease, const ModelScene &scene, int width, int height, double seconds,
+								   std::string &image, std::string &error ) {
+		error = "Model previews are unavailable on this host";
+		return false;
+	}
+
+	virtual void ReleaseModelScene( std::uint64_t lease ) {
+	}
+
+	// A menu movie has no sound channel. The retained image owns layout and clipping.
+	virtual bool RenderMovie( std::uint64_t lease, const std::string &path, double seconds, std::string &image ) {
+		return false;
+	}
+
+	virtual void ReleaseMovie( std::uint64_t lease ) {
+	}
 	virtual void Draw(const std::vector<Vertex>& vertices, const std::vector<int>& indices, std::uintptr_t material) = 0;
 	// Optional retained submission: while `revision` is unchanged, `mesh` names
 	// the same vertices, indices and material as its previous draw, so a host

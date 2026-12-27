@@ -21,6 +21,11 @@ static void DuelDisconnectJK3MP( rvDuelGameState &duel, int leaving ) {
 		gameLocal.mpGame.SetPlayerScore( opponent, 0 );
 	}
 	gameLocal.mpGame.AddPlayerWin( opponent, 1 );
+	// A vacancy can fill during live play. Only the deciding win survives
+	// into review without a fresh two-player AdjustTournamentScores call.
+	if ( DuelWinLimitReached( gameLocal.mpGame.GetWins( slot ), cvarSystem->GetCVarInteger( "duel_fraglimit" ) ) ) {
+		duel.PublishWinnerMP( opponent );
+	}
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_DUEL_DISCONNECT leaving=%d winner=%d wins=%d score=%d\n", leaving, slot,
 						  gameLocal.mpGame.GetWins( slot ), gameLocal.mpGame.GetScore( slot ) );

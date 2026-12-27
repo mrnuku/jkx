@@ -8786,3 +8786,37 @@ The Release build, native combat, RBSP and Raven text tests, staged controls
 and generated briefing check passed. The staged DLL matched its linked copy.
 Fresh resolver diagnostics found no errors in eleven owning translation units.
 Retail reconversion and live visual and gameplay comparisons remain pending.
+
+### XL40 retained movies
+
+- XL4 and XL7. Raven Window_Paint and Window_CloseCinematic give the
+  rectangle a silent looping movie and remember failed opens. Both titles
+  and modes now use the same RmlUi image property, authored image fit,
+  coordinates, opacity and clipping. The renderer owns the decoder and the
+  retained host leases a generated texture. Hiding or removing the window
+  frees it. A failed open waits until hide or replacement. The 39 retained
+  scene checks include first-frame geometry, resize, failure and release.
+  No original movie window was active in the inspected menus. The UI
+  importer still needs to demonstrate a retail consumer with a real RoQ.
+- XL12. Following CG_DrawIntermission and CG_DrawOldScoreboard, both Duel
+  boards use the result chosen by the server, including forfeit and
+  deciding disconnect. Review ends on rotation or restart. Power Duel keeps
+  its lineup. Compare the winner line with each title and check awards
+  separately. Academy CG_DrawDuelistHealth uses the current snapshot first
+  and a synchronized pair keyed by spawn ID outside visibility. Test a
+  closed portal, late join and slot replacement at both nonzero levels.
+  The existing reliable cvar channel carries changed values. No new Duel
+  packet fields. Compare with the prior rotation policy in 46932b075.
+- XL2, XL5 and XL21. CParticle::Die distinguishes expiry from early
+  removal. For converted probehead emitters, strict expiry delivers the
+  timeout child once, stopped effects suppress it and surviving particles
+  sample trails at bounded intervals. The native runner graph owns the
+  dependency list. Neither surveyed campaign supplies a separate MD3
+  probe head. Test an explicit runner for early impact and natural expiry.
+  Smoke orientation and chunk selection per piece are still open. MP
+  CG_DrawActiveFrame is a frame entry, not proof of identical death rules.
+
+Release compilation, combat policy, retained scene, RBSP and Raven text
+fixtures passed. The staged game DLL matched the linked build (SHA-256
+A43196DE6E86AE761141CD5AC202E53AD6034CED073FC33EBFE6ED44FA406DFE).
+Live image, Duel and effect checks remain pending.

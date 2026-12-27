@@ -66,17 +66,22 @@ static void MatchLineMP( const char *text, float y, float scale = 1.f ) {
 }
 
 static void DrawDuelistHealthJK3MP( const idPlayer &actor, float x, float y, bool spectator ) {
-	const idPlayer *viewer	= gameLocal.GetLocalPlayer( );
-	const bool		current = viewer && actor.GetInstance( ) == viewer->GetInstance( ) &&
-							  ( !gameLocal.isClient || actor.snapshotSequence == viewer->snapshotSequence );
-	if ( !MatchAcademyMP( ) ||
-		 !jkx::ShowDuelHealthJK3MP( gameLocal.serverInfo.GetInt( "g_showDuelHealths" ), spectator,
-									gameLocal.gameType == GAME_DUEL, rvDuelGameState::PowerDuel( ), current ) ) {
+	const idPlayer		  *viewer = gameLocal.GetLocalPlayer( );
+	const rvDuelGameState *duel	  = MatchDuelMP( );
+	if ( !viewer || !duel || actor.GetInstance( ) != viewer->GetInstance( ) ) {
+		return;
+	}
+	const bool current =
+		!gameLocal.isClient || ( !actor.fl.networkStale && actor.snapshotSequence == viewer->snapshotSequence );
+	const int health = current ? actor.health : duel->PublishedHealthJK3MP( actor );
+	if ( !MatchAcademyMP( ) || !jkx::ShowDuelHealthJK3MP( gameLocal.serverInfo.GetInt( "g_showDuelHealths" ), spectator,
+														  gameLocal.gameType == GAME_DUEL,
+														  rvDuelGameState::PowerDuel( ), current || health >= 0 ) ) {
 		return;
 	}
 	// CG_DrawHealthBarRough uses 100 as a fixed interface reference, even
-	// for a fresh spawn with bonus health. Only draw a current snapshot.
-	const float		  ratio = jkx::DuelHealthRatioJK3MP( actor.health );
+	// for a fresh spawn with bonus health. Outside PVS use the server pair.
+	const float		  ratio = jkx::DuelHealthRatioJK3MP( health );
 	const float		  fill	= 62 * ratio;
 	const float		  red	= .5f + .2f * ratio;
 	const idMaterial *white = declManager->FindMaterial( "_white" );

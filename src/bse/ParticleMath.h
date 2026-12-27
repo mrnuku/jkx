@@ -34,6 +34,16 @@ constexpr float ImpactAccelerationStepSP( float seconds, float fraction ) {
 	return seconds * fraction;
 }
 
+// FX_Add compares strictly against killTime, so the final frame can
+// still hit a surface. An earlier impact removal does not run deathFX.
+constexpr bool RavenExpired( float now, float deadline ) {
+	return now > deadline;
+}
+
+constexpr bool RavenTrailDue( float distanceSquared, float density ) {
+	return density > 0.0f && distanceSquared >= density * density;
+}
+
 // A missing directive leaves the native envelope active. An explicit
 // zero holds the start value, even if the EFX also gives an end value.
 struct SpriteCurve {

@@ -1457,7 +1457,21 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
-		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ) &&
+		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenEmitter" ) ) {
+			const float half = src->ParseFloat( );
+			mRavenDensity	 = src->ParseFloat( );
+			if ( !bse || mTraceModelIndex >= 0 || !( half > 0 && half <= 128 ) ||
+				 !( mRavenDensity >= 1 && mRavenDensity <= 1024 ) || !src->ReadToken( &token ) ||
+				 !token.Icmp( effect->GetName( ) ) ) {
+				return false;
+			}
+			mRavenEmitter = declManager->FindEffect( token, false );
+			if ( !mRavenEmitter ) {
+				return false;
+			}
+			mTraceModelIndex = bse->AddTraceModel( new idTraceModel( idBounds( vec3_origin ).Expand( half ) ) );
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ||
+					  mType == PTYPE_MODEL ) &&
 					!token.Icmp( "ravenImpact" ) ) {
 			mRavenImpact = true;
 		} else if ( mType == PTYPE_LINE && !token.Icmp( "ravenTail" ) ) {
@@ -1782,7 +1796,7 @@ void  rvParticleTemplate::Finish()
 		break;
 	case 5:
 		// Model particles draw the model's first surface. They collide as points:
-		// Quake 4 never gives them a trace model.
+		// only an explicit Raven emitter supplies its own trace box.
 		v6 = ( this->mModel != NULL && this->mModel->NumSurfaces() > 0 ) ? this->mModel->Surface( 0 ) : NULL;
 		if ( v6 != NULL && v6->geometry != NULL ) {
 			v3->mVertexCount = v6->geometry->numVerts;
@@ -1983,6 +1997,8 @@ void rvParticleTemplate::Init(void)
 	v1->mPairedTint = false;
 	v1->mRavenTail	 = false;
 	v1->mRavenImpact = false;
+	v1->mRavenEmitter = NULL;
+	v1->mRavenDensity = 0.0f;
 	v1->mLengthCurve = openq4::bse::SpriteCurve( );
 	v1->mRGBCurve	= openq4::bse::SpriteCurve( );
 	v1->mRotationDelta.Zero( );
@@ -2323,8 +2339,8 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		return true;
 	}
 
-	if ( mWorldGravity != a.mWorldGravity || mMaterialChoices != a.mMaterialChoices ||
-		 mRavenImpact != a.mRavenImpact ) {
+	if ( mWorldGravity != a.mWorldGravity || mMaterialChoices != a.mMaterialChoices || mRavenImpact != a.mRavenImpact ||
+		 mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity ) {
 		return false;
 	}
 	for ( int slot = 1; slot < mMaterialChoices; ++slot ) {

@@ -54,18 +54,46 @@ struct ModelHost final:Host {
     unsigned composites=0;
     std::uint64_t frame=1;
     bool refuse=false;
-    bool ReadFile(const std::string&,std::string&) override { return false; }
-    std::string Translate(const std::string& text) override { return text; }
-    bool ReadCVar(const std::string&,std::size_t,StateValue&) override { return false; }
-    void Log(bool,const std::string&) override {}
-    std::uintptr_t LoadMaterial(const std::string& name,int& width,int& height) override {
-        width=height=4; return name.find("q4-model/")==std::string::npos?1:11;
-    }
-    void Draw(const std::vector<Vertex>& vertices,const std::vector<int>&,std::uintptr_t material) override {
-        painted.push_back(material);
+	bool						movieMissing	= false;
+	std::vector<std::uint64_t>	movies, stopped;
+
+	bool RenderMovie( std::uint64_t owner, const std::string &path, double, std::string &image ) override {
+		movies.push_back( owner );
+		image = "q4-movie/1";
+		return !movieMissing && path == "video/preview.roq";
+	}
+
+	void ReleaseMovie( std::uint64_t owner ) override {
+		stopped.push_back( owner );
+	}
+
+	bool ReadFile( const std::string &, std::string & ) override {
+		return false;
+	}
+
+	std::string Translate( const std::string &text ) override {
+		return text;
+	}
+
+	bool ReadCVar( const std::string &, std::size_t, StateValue & ) override {
+		return false;
+	}
+
+	void Log( bool, const std::string & ) override {
+	}
+	std::uintptr_t LoadMaterial(const std::string& name,int& width,int& height) override {
+		width = height = 4;
+		if ( name.find( "q4-movie/" ) == 0 ) {
+			return 17;
+		}
+		return name.find( "q4-model/" ) == std::string::npos ? 1 : 11;
+	}
+
+	void Draw( const std::vector<Vertex> &vertices, const std::vector<int> &, std::uintptr_t material ) override {
+		painted.push_back(material);
         if (material==11 && vertices.size()>=4) modelOrientation=vertices[0].v>vertices[2].v;
-    }
-    std::uint64_t RenderFrame() const override { return frame; }
+	}
+	std::uint64_t RenderFrame() const override { return frame; }
     bool BeginLayer(std::uint32_t,int,int) override { return true; }
     void CompositeLayer(std::uint32_t,std::uint32_t,float,const Bounds&) override { ++composites; }
     void MaskLayer(std::uint32_t,std::uint32_t,const Bounds&) override {}
@@ -151,7 +179,48 @@ static void ActualRuntime() {
     runtime.Shutdown();
     Check(host.released.size()==2 && host.released[0]!=host.released[1],"shutdown releases the remaining scene");
 }
+
+static void MovieRuntime( ) {
+	Json::Value source = Source( );
+	auto	   &node   = source[ "root" ][ "children" ][ 0 ];
+	node.removeMember( "scene" );
+	node[ "type" ]							   = "image";
+	node[ "properties" ][ "image" ][ "type" ]  = "image";
+	node[ "properties" ][ "image" ][ "value" ] = "video/preview.roq";
+	ModelHost				host;
+	Runtime					runtime( host );
+	std::vector<Diagnostic> diagnostics;
+	Check( runtime.Initialize( ) && runtime.LoadDocument( Encode( source ), "movie.rui", diagnostics ),
+		   "movie document loads" );
+	Viewport view;
+	view.width	= 1280;
+	view.height = 720;
+	std::string error;
+	Check( runtime.Frame( view, .1 ) && host.movies.size( ) == 1, "movie opens on first visible paint" );
+	Check( std::find( host.painted.begin( ), host.painted.end( ), 17 ) != host.painted.end( ),
+		   "movie material reaches RmlUi geometry" );
+	const auto lease  = host.movies[ 0 ];
+	view.displayScale = 2;
+	Check( runtime.Frame( view, .2 ) && host.movies.size( ) == 2 && host.movies.back( ) == lease,
+		   "resize retains movie clock" );
+	Check( runtime.SetState( { { "shown", false } }, error, .3 ) && runtime.Frame( view, .3 ) &&
+			   host.stopped.size( ) == 1 && host.stopped[ 0 ] == lease,
+		   "hidden movie releases decoder" );
+	host.movieMissing = true;
+	Check( runtime.SetState( { { "shown", true } }, error, .4 ) && runtime.Frame( view, .4 ) &&
+			   runtime.Frame( view, .5 ) && host.movies.size( ) == 3 && host.stopped.size( ) == 2,
+		   "failed movie is released without repeated opens" );
+	host.movieMissing = false;
+	Check( runtime.SetState( { { "shown", false } }, error, .6 ) && runtime.Frame( view, .6 ) &&
+			   runtime.SetState( { { "shown", true } }, error, .7 ) && runtime.Frame( view, .7 ) &&
+			   host.movies.size( ) == 4,
+		   "show reopens with a fresh owner" );
+	runtime.CloseDocument( );
+	Check( host.stopped.size( ) == 3 && host.stopped.back( ) == host.movies.back( ), "movie closes with document" );
+}
 int main() {
-    SchemaAndTransactions(); ActualRuntime();
-    std::printf("retained model scene: %u checks passed\n",checks);
+	MovieRuntime( );
+	SchemaAndTransactions( );
+	ActualRuntime( );
+	std::printf( "retained model scene: %u checks passed\n", checks );
 }

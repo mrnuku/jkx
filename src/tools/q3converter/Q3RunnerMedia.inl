@@ -1,8 +1,10 @@
+#include "Q3RunnerDeath.inl"
+
 // Catalog only the graphs referenced by fx_runner entities. An
 // unsupported declaration can still own targets or deal radius damage.
-static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets, const char *stem, bool multiplayer,
-							   const idList<mapScriptRunner_t> &runners, idList<mapVolumeCue_t> &cues, uint64_t &work,
-							   uint64_t &output, idList<idStr> &owned ) {
+static bool ExportRunnerMedia( const char *base, const entityView_t &entities, assetSet_t &assets, const char *stem,
+							   bool multiplayer, const idList<mapScriptRunner_t> &runners, idList<mapVolumeCue_t> &cues,
+							   uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	enum graph_t {
 		PARTICLES,
 		SMOKE,
@@ -14,7 +16,8 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 		ION,
 		ION_EXPLOSION,
 		SHOT_SPRAY,
-		CAMPAIGN_EFFECT
+		CAMPAIGN_EFFECT,
+		PROBE_HEAD
 	};
 
 	struct entry_t {
@@ -63,7 +66,9 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 												{ "env/electricity", ELECTRICITY, true, true },
 												{ "smoke", SMOKE, true, false, true },
 												{ "volumetric/droid_smoke", SMOKE, false, true, true },
-												{ "black_smoke", SMOKE, true, false, true } };
+												{ "black_smoke", SMOKE, true, false, true },
+												{ "probehead", PROBE_HEAD, true, false },
+												{ "chunks/probehead", PROBE_HEAD, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -106,6 +111,9 @@ static bool ExportRunnerMedia( const entityView_t &entities, assetSet_t &assets,
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case PROBE_HEAD:
+					ok = ExportRunnerHead( base, assets, root, entry.path, multiplayer, work, output, owned );
+					break;
 				case CAMPAIGN_EFFECT:
 					ok = true;
 					break;

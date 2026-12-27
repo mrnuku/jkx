@@ -166,6 +166,13 @@ std::string NodeBackdropFilterCss(const Node& node) {
 	if (const auto wake = BackdropWakeCss(node); !wake.empty()) { if (!css.empty()) css += ' '; css += wake; }
 	return css;
 }
+
+bool MovieSource( const std::string &source ) {
+	const size_t n = source.size( );
+	return n > 4 && source[ n - 4 ] == '.' && ( source[ n - 3 ] == 'r' || source[ n - 3 ] == 'R' ) &&
+		   ( source[ n - 2 ] == 'o' || source[ n - 2 ] == 'O' ) &&
+		   ( source[ n - 1 ] == 'q' || source[ n - 1 ] == 'Q' ) && ValidImageSource( source );
+}
 bool ValidImageSource(const std::string& source) {
 	if (source.empty()) return true;
 	if (source.size() > 256 || source.front() == '/' || source.back() == '/' || source.front() == '.' ||
@@ -2275,7 +2282,8 @@ bool HasImageCoordinates(const Node& node) {
 		node.properties.contains("image-scale-x") || node.properties.contains("image-scale-y");
 }
 std::string ImageDecorator(const Node& node, const std::string& source) {
-	if (source.empty() || !ValidImageSource(source)) return "none";
+	if ( source.empty( ) || !ValidImageSource( source ) || MovieSource( source ) )
+		return "none";
 	auto keyword = [&](const char* name, const char* fallback) {
 		const auto found = node.properties.find(name);
 		return found != node.properties.end() ? found->second.text : std::string(fallback);

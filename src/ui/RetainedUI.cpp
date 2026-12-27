@@ -8,6 +8,7 @@ bool RetainedUI_UsesPickupPreference( const std::string &name ) {
 }
 
 #ifndef ID_DEDICATED
+#include "../renderer/Cinematic.h"
 #include "LegacyGuiImport.h"
 #include "DeviceContext.h"
 #include "Window.h"
@@ -320,7 +321,25 @@ public:
 	std::uintptr_t LoadMaterial(const std::string& name, int& width, int& height) override {
 		std::string source = name.compare(0,9,"material:") == 0 ? name.substr(9) : name;
 		const std::string modelSource=source.compare(0,8,"_repeat/")==0 ? source.substr(8) : source;
-		if (modelSource.compare(0,9,"q4-model/")==0) {
+		if ( modelSource.compare( 0, 9, "q4-movie/" ) == 0 ) {
+			unsigned slot = 0;
+			for ( const char ch : modelSource.substr( 9 ) ) {
+				if ( ch < '0' || ch > '9' || slot > generatedMaterials.size( ) ) {
+					return 0;
+				}
+				slot = slot * 10 + unsigned( ch - '0' );
+			}
+			for ( const auto &entry : movies ) {
+				const MovieTarget &target = entry.second;
+				if ( slot && target.slot == slot ) {
+					width  = target.width;
+					height = target.height;
+					return target.texture;
+				}
+			}
+			return 0;
+		}
+		if ( modelSource.compare( 0, 9, "q4-model/" ) == 0 ) {
 			unsigned slot=0;
 			for (const char ch:modelSource.substr(9)) {
 				if (ch<'0' || ch>'9' || slot>ModelCapacity) return 0;
@@ -380,8 +399,71 @@ public:
 			}
 		}
 	}
-	bool RenderModelScene(std::uint64_t owner,const openq4::ui::ModelScene& scene,int width,int height,double seconds,
-		std::string& image,std::string& error) override {
+
+	bool RenderMovie( std::uint64_t owner, const std::string &path, double seconds, std::string &image ) override {
+		if ( !renderSystem || !owner || !openq4::ui::MovieSource( path ) || !std::isfinite( seconds ) ) {
+			return false;
+		}
+		MovieTarget &movie = movies[ owner ];
+		if ( !movie.decoder ) {
+			// idCinematic decodes RGBA only. No sound world or full-screen session handoff.
+			movie.decoder.reset( R_RendererModule_AllocMovie( ) );
+			if ( !movie.decoder || !movie.decoder->InitFromFile( path.c_str( ), true ) ) {
+				return false;
+			}
+			movie.start = seconds;
+		}
+		const double elapsed = ( seconds - movie.start ) * 1000.0;
+		if ( elapsed < 0 || elapsed > idMath::INT_MAX ) {
+			movie.decoder->ResetTime( 0 );
+			movie.start = seconds;
+		}
+		const cinData_t data = movie.decoder->ImageForTime( int( ( seconds - movie.start ) * 1000.0 ) );
+		if ( !data.image || data.imageWidth <= 0 || data.imageHeight <= 0 || data.imageWidth > 8192 ||
+			 data.imageHeight > 8192 ) {
+			return false;
+		}
+		if ( !movie.texture ) {
+			movie.width	 = data.imageWidth;
+			movie.height = data.imageHeight;
+			movie.texture =
+				GenerateTexture( { data.image, size_t( movie.width ) * movie.height * 4 }, movie.width, movie.height );
+			if ( !movie.texture ) {
+				return false;
+			}
+			for ( unsigned i = 0; i < generatedMaterials.size( ); ++i ) {
+				if ( reinterpret_cast<std::uintptr_t>( generatedMaterials[ i ] ) == movie.texture ) {
+					movie.slot = i + 1;
+					break;
+				}
+			}
+			if ( !movie.slot ) {
+				return false;
+			}
+		} else if ( movie.width != data.imageWidth || movie.height != data.imageHeight ) {
+			return false;
+		} else if ( ( !data.frameSerial || movie.serial != data.frameSerial ) &&
+					!renderSystem->UploadImage( va( "_retainedGeneratedImage%u", movie.slot ), data.image, movie.width,
+												movie.height ) ) {
+			return false;
+		}
+		movie.serial = data.frameSerial;
+		image		 = "q4-movie/" + std::to_string( movie.slot );
+		return true;
+	}
+
+	void ReleaseMovie( std::uint64_t owner ) override {
+		const auto found = movies.find( owner );
+		if ( found != movies.end( ) ) {
+			if ( found->second.texture ) {
+				ReleaseGeneratedTexture( found->second.texture );
+			}
+			movies.erase( found );
+		}
+	}
+
+	bool RenderModelScene( std::uint64_t owner, const openq4::ui::ModelScene &scene, int width, int height,
+						   double seconds, std::string &image, std::string &error ) override {
 		if (!renderSystem || !gameEdit || !owner || !openq4::ui::ValidModelScene(scene,error)) {
 			if (error.empty()) error="The model preview renderer is unavailable";
 			return false;
@@ -1203,6 +1285,7 @@ public:
 		lastAtlasUpload=0;
 		meshes.clear();
 		for (unsigned i=0;i<ModelCapacity;++i) FreeModel(i);
+		movies.clear( );
 		generatedImages.Reset([this](unsigned slot){ return ShrinkGeneratedImage(slot); });
 		generatedMaterials.fill(nullptr);
 		generatedProbe=0;
@@ -1255,7 +1338,18 @@ public:
 	bool rasterNewMeshes = true;
 	bool gatheringCompilations = false;
 private:
-	static constexpr unsigned ModelCapacity=64;
+	struct MovieTarget {
+		std::unique_ptr<idCinematic> decoder;
+		double						 start	 = 0;
+		std::uintptr_t				 texture = 0;
+		unsigned					 slot	 = 0;
+		int							 width	 = 0;
+		int							 height	 = 0;
+		int							 serial	 = 0;
+	};
+
+	std::map<std::uint64_t, MovieTarget> movies;
+	static constexpr unsigned			 ModelCapacity = 64;
 	static constexpr std::uint64_t ModelPixelBudget=16u*1024u*1024u; // Colour/resolved RGBA plus depth/stencil: at most 256 MiB.
 	struct ModelTarget {
 		std::uint64_t owner=0, frame=0;

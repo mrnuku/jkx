@@ -141,6 +141,7 @@ bool ValidStateValue(const StateValue& value);
 // Image sources are engine VFS image names: empty (no picture) or a relative
 // path of letters, digits, '_', '-', '.' and '/', without '..' or '//'.
 bool ValidImageSource(const std::string& source);
+bool MovieSource( const std::string &source );
 // RmlUi backdrop-filter for a node's soft focus: `backdrop-blur` (a dp/px
 // sigma) and `backdrop-saturate` (0..1), or its speed streak `backdrop-streak`
 // (0..1, The Awakening's speeder blur); "none" when none applies.

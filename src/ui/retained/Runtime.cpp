@@ -2354,7 +2354,44 @@ struct Runtime::Impl {
 	std::unique_ptr<Document> canonical;
 	struct ModelProjection { const ModelSceneSpec* spec=nullptr; VectorElement* element=nullptr; std::uint64_t lease=0; };
 	std::vector<ModelProjection> models;
-	void ReleaseModelScenes() {
+
+	struct MovieProjection {
+		const Node	 *node = nullptr;
+		std::string	  path;
+		std::uint64_t lease	 = 0;
+		bool		  failed = false;
+	};
+
+	std::map<VectorElement *, MovieProjection> movies;
+
+	bool BindMovie( VectorElement *element, const Node *node, const std::string &path ) {
+		const bool movie = node && MovieSource( path );
+		if ( movies.empty( ) && !movie ) {
+			return false;
+		}
+		const auto found = movies.find( element );
+		if ( found != movies.end( ) ) {
+			if ( found->second.path == path ) {
+				return true;
+			}
+			if ( found->second.lease ) {
+				host.ReleaseMovie( found->second.lease );
+			}
+			movies.erase( found );
+		}
+		if ( movie ) {
+			movies.emplace( element, MovieProjection{ node, path } );
+		}
+		return false;
+	}
+
+	void ReleaseModelScenes( ) {
+		for ( const auto &entry : movies ) {
+			if ( entry.second.lease ) {
+				host.ReleaseMovie( entry.second.lease );
+			}
+		}
+		movies.clear( );
 		auto retired=std::move(models); models.clear();
 		for (const auto& scene:retired) if (scene.lease) host.ReleaseModelScene(scene.lease);
 	}
@@ -4066,8 +4103,11 @@ struct Runtime::Impl {
 			} else if (value.type == ValueType::Text) static_cast<VectorElement*>(element)->SetCanonicalText(string);
 			else if (value.type == ValueType::Image) {
 				const auto* node = canonical->Model().FindNode(key.first);
-				if (!static_cast<VectorElement*>(element)->SetImageSource(value.text) &&
-					(!node || !element->SetProperty("decorator",ImageDecorator(*node,value.text)))) host.Log(true,"Canonical image rejected: "+key.first);
+				if ( !BindMovie( static_cast<VectorElement *>( element ), node, value.text ) &&
+					 !static_cast<VectorElement *>( element )->SetImageSource(
+						 MovieSource( value.text ) ? "" : value.text ) &&
+					 ( !node || !element->SetProperty( "decorator", ImageDecorator( *node, value.text ) ) ) )
+					host.Log( true, "Canonical image rejected: " + key.first );
 			}
 			else if (!element->SetProperty(opacity ? "filter" : backdrop ? "backdrop-filter" : key.second,string)) host.Log(true,"Canonical property rejected: "+key.first+"."+key.second);
 			if(!current())return false;
@@ -4427,7 +4467,14 @@ bool Runtime::LoadCanonical(std::unique_ptr<Document> candidate, const std::stri
 			static_cast<VectorElement*>(element)->SetLiteralText(impl->canonical->Model().id=="console");
 			static_cast<VectorElement*>(element)->SetImageSamplingInterface(&impl->backend->renderer);
 			static_cast<VectorElement*>(element)->SetLinearMaskInterface(&impl->backend->renderer);
-			if (node->model) impl->models.push_back({&*node->model,static_cast<VectorElement*>(element),0});
+			const auto source = node->properties.find( "image" );
+			if ( source != node->properties.end( ) && MovieSource( source->second.text ) ) {
+				auto *picture = static_cast<VectorElement *>( element );
+				picture->SetImageSource( "" );
+				impl->BindMovie( picture, node, source->second.text );
+			}
+			if ( node->model )
+				impl->models.push_back( { &*node->model, static_cast<VectorElement *>( element ), 0 } );
 		}
 		for (const auto& child : node->children) nodes.push_back(&child);
 	}
@@ -5154,7 +5201,48 @@ bool Runtime::Frame(const Viewport& viewport, double seconds) {
 	if(!Layout(viewport,seconds))return false;
 	ContextClock clock(*impl->services,impl->time,impl->strictPreparation?&impl->preparationFailed:nullptr);
 	bool modelPixelsChanged=false;
-	for (auto& model:impl->models) {
+	bool		 movieDecorationChanged = false;
+	for ( auto &[ element, movie ] : impl->movies ) {
+		const auto size = element->GetBox( ).GetSize( Rml::BoxArea::Border );
+		if ( !element->IsVisible( true ) || size.x <= 0 || size.y <= 0 ) {
+			if ( movie.lease ) {
+				impl->host.ReleaseMovie( movie.lease );
+				movie.lease = 0;
+			}
+			movie.failed = false;
+			continue;
+		}
+		// Raven's -2 sentinel prevents retrying a failed open on every paint.
+		if ( movie.failed ) {
+			continue;
+		}
+		const bool opening = !movie.lease;
+		if ( opening ) {
+			movie.lease = NewModelSceneLease( );
+		}
+		std::string image;
+		if ( !movie.lease || !impl->host.RenderMovie( movie.lease, movie.path, impl->time, image ) || image.empty( ) ||
+			 !ValidImageSource( image ) ) {
+			if ( movie.lease ) {
+				impl->host.ReleaseMovie( movie.lease );
+			}
+			movie.lease	 = 0;
+			movie.failed = true;
+			if ( !element->SetImageSource( "" ) ) {
+				element->SetProperty( "decorator", "none" );
+				movieDecorationChanged = true;
+			}
+			impl->host.Log( true, "Cannot play menu movie " + movie.path );
+		} else if ( opening && !element->SetImageSource( image ) ) {
+			element->SetProperty( "decorator", ImageDecorator( *movie.node, image ) );
+			movieDecorationChanged = true;
+		}
+		modelPixelsChanged = true;
+	}
+	if ( movieDecorationChanged ) {
+		impl->context->Update( );
+	}
+	for ( auto &model : impl->models ) {
 		if (!model.element->IsVisible(true)) continue;
 		const auto size=model.element->GetBox().GetSize(Rml::BoxArea::Border);
 		if (size.x<=0 || size.y<=0) continue;

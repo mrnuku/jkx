@@ -940,8 +940,17 @@ void rvParticle::CheckTimeoutEffect(rvBSE* effect, rvSegmentTemplate* st, float 
 
 	idVec3 position;
 	idVec3 velocity;
-	EvaluatePosition(effect, pt, position, time);
-	EvaluateVelocity(effect, velocity, time);
+	if ( pt->mRavenEmitter ) {
+		// CParticle::Die uses the last live position and a fresh random
+		// direction, even when the head has stopped moving.
+		EvaluatePosition( effect, pt, position, Max( mStartTime, time - effect->GetPresentationStep( ) * 0.001f ) );
+		for ( int i = 0; i < 3; ++i ) {
+			velocity[ i ] = rvRandom::flrand( -1.0f, 1.0f );
+		}
+	} else {
+		EvaluatePosition( effect, pt, position, time );
+		EvaluateVelocity( effect, velocity, time );
+	}
 	if (velocity.LengthSqr() > 1e-8f) {
 		velocity.NormalizeFast();
 	}
@@ -999,6 +1008,36 @@ void rvParticle::CalcImpactPoint(idVec3& endPos, const idVec3& origin, const idV
 	const float invLen = 0.5f / dominant;
 	const idVec3 push((size.x * invLen) * work.x, (size.y * invLen) * work.y, (size.z * invLen) * work.z);
 	endPos += normal + normal + push;
+}
+
+void rvParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float time ) {
+	if ( !game || !effect->GetInConnectedArea( ) || GetStationary( ) ) {
+		mLastTrailTime = time;
+		return;
+	}
+	// CEmitter samples every 8 ms, emitting only after travelling density
+	// units. Never interpolate a smoke path through a bounce.
+	mLastTrailTime	   = Max( mLastTrailTime, mMotionStartTime );
+	const idVec3 saved = mPosition;
+	idVec3		 previous;
+	EvaluatePosition( effect, pt, previous, mLastTrailTime );
+	const float step  = 0.008f;
+	const float start = mLastTrailTime;
+	for ( int i = 1; i <= 256; ++i ) {
+		const float sample = start + i * step;
+		if ( sample > time ) {
+			break;
+		}
+		idVec3 point;
+		EvaluatePosition( effect, pt, point, sample );
+		if ( openq4::bse::RavenTrailDue( ( point - previous ).LengthSqr( ), pt->mRavenDensity ) ) {
+			game->PlayEffect( pt->mRavenEmitter, effect->GetCurrentOrigin( ) + effect->GetCurrentAxis( ) * point,
+							  mInitAxis, false, vec3_origin, false, false, EC_IGNORE, vec4_one );
+			previous	   = point;
+			mLastTrailTime = sample;
+		}
+	}
+	mPosition = saved;
 }
 
 void rvParticle::EmitSmokeParticles(rvBSE* effect, rvSegment* child, rvParticleTemplate* pt, float time) {

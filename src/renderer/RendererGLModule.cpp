@@ -608,6 +608,12 @@ static void RGM_Shutdown( void ) {
 	#define RENDERER_GL_MODULE_EXPORT __attribute__( ( visibility( "default" ) ) )
 #endif
 
+#include "Cinematic.h"
+
+extern "C" RENDERER_GL_MODULE_EXPORT idCinematic *AllocMenuMovie( ) {
+	return idCinematic::Alloc( );
+}
+
 extern "C" RENDERER_GL_MODULE_EXPORT
 renderExport_t *GetRenderAPI( renderImport_t *moduleImport ) {
 	memset( &rgm_export, 0, sizeof( rgm_export ) );

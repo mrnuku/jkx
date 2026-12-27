@@ -95,6 +95,8 @@ bool	R_RendererModule_RetryFailedStartup( void );
 // unloads any loaded renderer module; safe to call when none is loaded
 void	R_RendererModule_Shutdown( void );
 
+class idCinematic;
+idCinematic *R_RendererModule_AllocMovie( );
 const rendererModuleStatus_t &R_RendererModule_GetStatus( void );
 
 // Engine-owned identity survives module unload/reload. A renderer-local counter

@@ -177,6 +177,7 @@ public:
 				void			CheckTimeoutEffect( rvBSE *effect, rvSegmentTemplate *st, float time );
 				dword			HandleTint( const rvBSE *effect, idVec4 &colour, float alpha );
 				bool			RenderQuadTrail( const rvBSE *effect, srfTriangles_t *tri, idVec3 offset, float fraction, idVec4 &colour, idVec3 &pos, bool first );
+				void EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float time );
 				void			EmitSmokeParticles( rvBSE *effect, rvSegment *child, rvParticleTemplate *pt, float time );
 				void			ScaleAngle( float constant ) { mAngleEnv.Scale( constant ); }
 				float			GetEndTime( void ) const { return( mEndTime ); }
@@ -907,6 +908,8 @@ private:
 			bool					 mPairedTint = false;
 			bool					 mRavenTail	 = false;
 			bool					 mRavenImpact = false;
+			const rvDeclEffect		*mRavenEmitter = NULL;
+			float					 mRavenDensity = 0.0f;
 			bool					 mRavenQuad	 = false;
 			openq4::bse::SpriteCurve mLengthCurve;
 

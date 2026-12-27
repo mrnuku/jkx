@@ -21,6 +21,75 @@ bool rvDuelGameState::PowerDuel( ) {
 
 gameStateType_t rvDuelGameState::type = GS_DUEL;
 
+// Reliable cvar deltas also reach late joiners. Keep the native Duel state
+// packet intact and never infer a result from the next lineup's scores.
+static const int duelFeedFlags = CVAR_GAME | CVAR_INTEGER | CVAR_NETWORKSYNC | CVAR_ROM;
+static idCVar	 g_jkxDuelWinner( "g_jkxDuelWinner", "0", duelFeedFlags, "Arena Duel winner spawn ID" );
+static idCVar	 g_jkxDuelFirst( "g_jkxDuelFirst", "0", duelFeedFlags, "First Duel health sample spawn ID" );
+static idCVar	 g_jkxDuelSecond( "g_jkxDuelSecond", "0", duelFeedFlags, "Second Duel health sample spawn ID" );
+static idCVar	 g_jkxDuelHealth1( "g_jkxDuelHealth1", "0", duelFeedFlags, "First duelist health" );
+static idCVar	 g_jkxDuelHealth2( "g_jkxDuelHealth2", "0", duelFeedFlags, "Second duelist health" );
+
+void rvDuelGameState::PublishWinnerMP( const idPlayer *winner ) {
+	if ( gameLocal.isServer && gameLocal.mpGame.ArenaIntermissionMP( ) ) {
+		g_jkxDuelWinner.SetInteger( winner ? gameLocal.GetSpawnId( winner ) : 0 );
+	}
+}
+
+idPlayer *rvDuelGameState::ReviewWinnerMP( ) const {
+	if ( currentState != GAMEREVIEW || PowerDuel( ) || !gameLocal.mpGame.ArenaIntermissionMP( ) ) {
+		return NULL;
+	}
+	const int identity = g_jkxDuelWinner.GetInteger( );
+	for ( int i = 0; i < 2; ++i ) {
+		idPlayer *actor = contenders[ i ] >= 0 ? gameLocal.GetClientByNum( contenders[ i ] ) : NULL;
+		if ( actor &&
+			 jkx::DuelIdentityMP( contenders[ i ], actor->entityNumber, identity, gameLocal.GetSpawnId( actor ) ) ) {
+			return actor;
+		}
+	}
+	return NULL;
+}
+
+void rvDuelGameState::PublishHealthJK3MP( ) {
+	// CheckTournament sends both healths when enabled, independently of
+	// visibility. Only changed samples need a new reliable update.
+	idPlayer *players[ 2 ] = { };
+	for ( int i = 0; i < 2; ++i ) {
+		const int slot = contenders[ i ];
+		if ( slot >= 0 && gameLocal.mpGame.IsInGame( slot ) ) {
+			players[ i ] = gameLocal.GetClientByNum( slot );
+		}
+	}
+	const bool active  = players[ 0 ] && players[ 1 ] && !players[ 0 ]->spectating && !players[ 1 ]->spectating;
+	const bool publish = jkx::DuelHealthFeedJK3MP( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP, PowerDuel( ),
+												   gameLocal.serverInfo.GetInt( "g_showDuelHealths" ), active );
+	for ( int i = 0; i < 2; ++i ) {
+		idCVar	 &identity = i ? g_jkxDuelSecond : g_jkxDuelFirst;
+		idCVar	 &value	   = i ? g_jkxDuelHealth2 : g_jkxDuelHealth1;
+		const int spawn	   = publish ? gameLocal.GetSpawnId( players[ i ] ) : 0;
+		const int health   = publish ? players[ i ]->health : 0;
+		if ( identity.GetInteger( ) != spawn ) {
+			identity.SetInteger( spawn );
+		}
+		if ( value.GetInteger( ) != health ) {
+			value.SetInteger( health );
+		}
+	}
+}
+
+int rvDuelGameState::PublishedHealthJK3MP( const idPlayer &actor ) const {
+	if ( !gameLocal.mpGame.ArenaIntermissionMP( ) || PowerDuel( ) || contenders[ 0 ] < 0 || contenders[ 1 ] < 0 ) {
+		return -1;
+	}
+	const int seat	   = contenders[ 0 ] == actor.entityNumber ? 0 : 1;
+	const int identity = ( seat ? g_jkxDuelSecond : g_jkxDuelFirst ).GetInteger( );
+	if ( !jkx::DuelIdentityMP( contenders[ seat ], actor.entityNumber, identity, gameLocal.GetSpawnId( &actor ) ) ) {
+		return -1;
+	}
+	return Max( 0, ( seat ? g_jkxDuelHealth2 : g_jkxDuelHealth1 ).GetInteger( ) );
+}
+
 /*
 ================
 rvDuelGameState::rvDuelGameState
@@ -61,6 +130,10 @@ void rvDuelGameState::Clear( void ) {
 		lost = false;
 	}
 	queue.Clear( );
+	if ( trackPrevious && gameLocal.isServer && gameLocal.mpGame.ArenaIntermissionMP( ) ) {
+		PublishWinnerMP( NULL );
+		PublishHealthJK3MP( );
+	}
 }
 
 void rvDuelGameState::PackState( idBitMsg &msg ) {
@@ -538,6 +611,9 @@ bool rvDuelGameState::NewState( mpGameState_t newState ) {
 
 	// CheckIntermissionExit rotates the lineup during review, independently
 	// of the later map restart. Native Duel rotates at NEXTGAME.
+	if ( newState == WARMUP || newState == GAMEON || newState == NEXTGAME ) {
+		PublishWinnerMP( NULL );
+	}
 	if ( newState == GAMEREVIEW && gameLocal.mpGame.ArenaIntermissionMP( ) ) {
 		rotateAfter = gameLocal.time + 2000;
 	} else if ( newState == NEXTGAME && !gameLocal.mpGame.ArenaIntermissionMP( ) ) {
@@ -573,6 +649,9 @@ void rvDuelGameState::ClientDisconnect( idPlayer* player ) {
 		return;
 	}
 
+	if ( gameLocal.isServer && g_jkxDuelWinner.GetInteger( ) == gameLocal.GetSpawnId( player ) ) {
+		PublishWinnerMP( NULL );
+	}
 	for ( i = 0; i < SeatCount( ); i++ ) {
 		if ( contenders[ i ] == player->entityNumber ) {
 			contenders[ i ] = -1;
@@ -672,6 +751,7 @@ void rvDuelGameState::Run( void ) {
 		const bool arena = gameLocal.mpGame.ArenaIntermissionMP( );
 		if ( currentState == GAMEREVIEW && jkx::DuelRotationDue( rotateAfter, gameLocal.time ) ) {
 			rotateAfter = 0;
+			PublishWinnerMP( NULL );
 			if ( PowerDuel( ) ) {
 				RotatePowerLosers( );
 				AddPowerDuelPlayers( );
@@ -701,6 +781,9 @@ void rvDuelGameState::Run( void ) {
 
 	rvDMGameState::Run();
 
+	if ( gameLocal.isServer && gameLocal.mpGame.ArenaIntermissionMP( ) ) {
+		PublishHealthJK3MP( );
+	}
 	if ( gameLocal.isClient || ( currentState == GAMEREVIEW && gameLocal.mpGame.ArenaIntermissionMP( ) ) ) {
 		return;
 	}

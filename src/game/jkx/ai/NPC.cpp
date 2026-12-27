@@ -2331,37 +2331,52 @@ void jkxNPC::UpdateGait( idVec3 &delta ) {
 		 animator.GetJointHandle( "lower_lumbar" ) == INVALID_JOINT ) {
 		return;
 	}
-	idAnimBlend *legs	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const char	*alias	 = ForwardGaitAlias( legs->AnimFullName( ) );
-	if ( !alias ) {
-		return;
-	}
+	idAnimBlend	 *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 	const idAnim *gait = legs->Anim( );
-	const idAnim *travel = jedi ? animator.GetAnim( animator.GetAnim( alias ) ) : gait;
-	if ( !gait || !travel || travel->Length( ) <= 0 || travel->TotalMovementDelta( ).x <= 0.0f ) {
+	if ( !gait ) {
+		return;
+	}
+	const char *clip	 = legs->AnimFullName( );
+	const char *alias	 = ForwardGaitAlias( clip );
+	const auto	variant	 = jkx::GameVariant( GetGameTitle( ), false );
+	const bool	walking	 = alias ? !idStr::Cmp( alias, "walk" ) : jkx::WalkingAnim( clip, variant );
+	const bool	crouched = !idStr::Cmp( clip, "BOTH_CROUCH1WALK" ) || !idStr::Cmp( clip, "BOTH_CROUCH1WALKBACK" );
+	if ( alias ) {
+		const idAnim *travel = jedi ? animator.GetAnim( animator.GetAnim( alias ) ) : gait;
+		if ( !travel || travel->Length( ) <= 0 || travel->TotalMovementDelta( ).x <= 0.0f ) {
+			return;
+		}
+		// The converter authors linear travel in units per cycle. Keep the movement
+		// clock independent of the visible stride, including at a blocked wall.
+		delta = travel->TotalMovementDelta( ) * ( float( gameLocal.msec ) / travel->Length( ) );
+	} else if ( !( walking || crouched || jkx::RunningAnim( clip, variant ) ) || legs->GetEndTime( ) >= 0 ||
+				gait->TotalMovementDelta( ) != vec3_zero ) {
+		// Only in-place loops can change rate without feeding it back into travel.
 		return;
 	}
 
-	// The converter authors linear travel in units per cycle. Keep the movement
-	// clock independent of the visible stride, including at a blocked wall.
-	delta = travel->TotalMovementDelta( ) * ( float( gameLocal.msec ) / travel->Length( ) );
-	if ( !academy ) {
-		return;
+	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
+	float		rate		 = gait->GetPlaybackRate( ) * animator.PlaybackRateScale( ) * timeScaleMod;
+	if ( academy && g_noFootSlide.GetInteger( ) ) {
+		// PM_SetAnimFinal excludes rigs without calibrated foot-travel speeds.
+		static const char *const excluded[] = { "howler",	"wampa", "gonk", "mouse", "probe",
+												"protocol", "r2d2",	 "r5d2", "seeker" };
+		for ( const char *kind : excluded ) {
+			if ( jkx::ForceClass( *this, kind ) ) {
+				return;
+			}
+		}
+		const int	style			= jedi ? static_cast<jkxJedi *>( this )->LocomotionStyle( ) : 0;
+		const float moveSpeedOfAnim = jkx::GaitSpeedOfAnimJK3SP( crouched, jkx::ForceClass( *this, "hazard_trooper" ),
+																 jkx::ForceClass( *this, "rancor" ), walking, style );
+		// PmoveSingle measures actual displacement. Sample the last completed
+		// Q4 physics step here, before submitting the next movement request.
+		const float resultSpeed = !physicsObj.IsAtRest( ) && gameLocal.msec > 0
+									  ? ( physicsObj.GetMoveDelta( ).Length( ) / gameLocal.msec ) * 1000.0f
+									  : 0.0f;
+		const float baseSpeed	= gait->MD5Anim( 0 )->FrameRate( ) / 20.0f;
+		rate					= jkx::GaitRateJK3SP( baseSpeed, timeScaleMod, resultSpeed, moveSpeedOfAnim );
 	}
-
-	// Academy PM_SetAnimFinal expresses playback relative to Ghoul2's 20 Hz.
-	const bool	hazard			= !idStr::Icmpn( spawnArgs.GetString( "npc_type" ), "hazardtrooper", 13 );
-	const bool	walking			= !idStr::Cmp( alias, "walk" );
-	const int	style			= jedi ? static_cast<jkxJedi *>( this )->LocomotionStyle( ) : 0;
-	const float moveSpeedOfAnim = hazard	? 50.0f
-								  : walking ? ( style == 6 || style == 7 ? 100.0f : 50.0f )
-											: ( style == 7 ? 250.0f : 150.0f );
-	const float resultSpeed		= physicsObj.GetLinearVelocity( ).Length( );
-	const float baseSpeed		= gait->MD5Anim( 0 )->FrameRate( ) / 20.0f;
-	const float animSpeed		= idMath::ClampFloat( 0.01f, 1.5f, baseSpeed * resultSpeed / moveSpeedOfAnim );
-	// Restore the clip's normal rate even if the option changed mid-cycle.
-	const float rate =
-		g_noFootSlide.GetInteger( ) ? animSpeed / baseSpeed : gait->GetPlaybackRate( ) * animator.PlaybackRateScale( );
 	legs->SetPlaybackRate( gameLocal.time, rate );
 	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	if ( torso->AnimNum( ) == legs->AnimNum( ) && torso->GetStartTime( ) == legs->GetStartTime( ) ) {
