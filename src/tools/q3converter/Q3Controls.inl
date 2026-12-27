@@ -1028,6 +1028,62 @@ static bool DriverPages( assetSet_t &assets, const idStr &title, const idStr &ar
 
 #include "Q3RulesMenu.inl"
 
+// Outcast Item_Model_Paint uses frame zero bounds even though ui.shader
+// supplies the lighting. Keep both surfaces on the same reflected material.
+static bool ExportOutcastLogo( assetSet_t &assets, idDict *pages, idStr &materials ) {
+	const char			 *source = "models/map_objects/bespin/jk2logo.md3";
+	assetReference_t	  ref;
+	idList<byte>		  bytes;
+	idList<surfaceMesh_t> meshes;
+	lwoSettings_t		  settings;
+	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 8u * 1024u * 1024u ) ||
+		 !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), settings.geometry.limits, meshes ) || !meshes.Num( ) ) {
+		return false;
+	}
+	const byte			*frame = bytes.Ptr( ) + ReadLittleUInt32( bytes.Ptr( ) + 92 );
+	const float			 low   = ReadLittleFloat32( frame + 8 );
+	const float			 high  = ReadLittleFloat32( frame + 20 );
+	const idVec3		 origin( .5f * ( high - low ) / .268f,
+								 .5f * ( ReadLittleFloat32( frame + 4 ) + ReadLittleFloat32( frame + 16 ) ),
+								 -.5f * ( high + low ) );
+	idList<const char *> shaders;
+	for ( int i = 0; i < meshes.Num( ); ++i ) {
+		idStr shader = meshes[ i ].shader.name;
+		shader.StripFileExtension( );
+		if ( shader.Icmp( "models/map_objects/bespin/jk2logo" ) ) {
+			return false;
+		}
+		shaders.Append( "jk2/controls/jk2logo" );
+	}
+	settings.materialNames	   = shaders.Ptr( );
+	settings.materialNameCount = shaders.Num( );
+	idFile_Memory model( "menu logo" );
+	lwoReport_t	  report;
+	idStr		  path = outputNamespace.Assets( "models" ) + ( source + 7 );
+	path.SetFileExtension( "lwo" );
+	if ( !WriteLwoStaticMeshes( meshes, model, settings, report ) ||
+		 !WriteAsset( path, model.GetDataPtr( ), model.Length( ) ) ) {
+		return false;
+	}
+	idStr		 image;
+	idStrList	 owned;
+	uint64_t	 work	= bspSettings_t( ).maximumReferences;
+	uint64_t	 output = 8u * 1024u * 1024u;
+	flybyMedia_t media	= { assets, work, output, owned, "", "", "", "" };
+	const idStr	 cube	= "textures/jk2/gfx/menus/jk2logo";
+	if ( !BindRetailArt( assets, owned, "models/map_objects/bespin/jk2logo.jpg", image, output ) ||
+		 !ExportArenaCube( media, "q3campaign/" + cube, "gfx/menus/jk2logo" ) ) {
+		return false;
+	}
+	materials += "jk2/controls/jk2logo\n{\nnoShadows\n{\nmap " + image + "\n}\n{\nblend add\ntexgen reflect\ncubeMap " +
+				 cube + "\n}\n}\n";
+	for ( int i = 0; i < 2; ++i ) {
+		pages[ i ].Set( "logo_model", path );
+		pages[ i ].Set( "logo_origin", origin.ToString( 6 ) );
+	}
+	return true;
+}
+
 static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &materials ) {
 	const bool	academy = title == "jk3";
 	idStrList	labels[ CONTROL_BANKS ];
@@ -1102,6 +1158,10 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 				return false;
 			}
 		}
+	}
+	if ( !academy && !ExportOutcastLogo( assets, pages, materials ) ) {
+		common->Warning( "jkxQ3Convert: incomplete Outcast menu logo" );
+		return false;
 	}
 	idStr defs;
 	for ( int i = 0; i < 2; ++i ) {

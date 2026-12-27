@@ -21,7 +21,7 @@ def saber_campaign_document() -> dict:
             else:
                 props[prop] = ui.length(value * 100 / extent, "%")
         if image:
-            doc.bind(name + ".image", name, "image", S(doc.string(image, "_white")))
+            doc.bind(name + ".image", name, "image", S(doc.string(image)))
         return ui.picture(name, "_white", props, fit="fill")
 
     def frame(name, x, y, width, height, color, brightness=None):

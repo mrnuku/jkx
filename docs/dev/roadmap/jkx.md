@@ -2543,6 +2543,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL140.** [RmlUi setup, roster art, attacker replies and oriented particles](../jkx-presentation-source-inventory.md#xl140-setup-commands) and [scripted NPC movement](../jkx-mission-source-inventory.md#xl140-scripted-axes) passed focused checks. Both player pages and control materials were refreshed. Regenerate the vehicle effects before grouped live qualification.
 
+**XL150.** [Outcast RmlUi artwork, arena feedback and FX](../jkx-presentation-source-inventory.md#xl150-outcast-emblem), [script task ownership](../jkx-mission-source-inventory.md#xl150-receiver-ownership) and [Tavion’s ground ripples](../jkx-jedi-source-inventory.md#xl150-ground-ripples) passed focused checks. Refresh the duelists before grouped Vulkan checks. Child RUN and CAMERA joins remain open.
+
 <!-- JKX XL begin -->
 <!-- XL schedule da26b3d38f4bdf10aa5948d7855264992d7e9557bdc650f36565c88790da42a1 -->
 

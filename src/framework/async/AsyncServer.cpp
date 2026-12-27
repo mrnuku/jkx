@@ -1300,6 +1300,7 @@ void idAsyncServer::ClearClient( int clientNum ) {
 	client.lastPingTime = 0;
 	client.lastSnapshotTime = 0;
 	client.lastSnapshotGameFrame = 0;
+	client.snapshotRateDelayed		   = false;
 	client.lastPacketTime = 0;
 	client.lastInputTime = 0;
 	client.snapshotSequence = 0;
@@ -1363,6 +1364,7 @@ void idAsyncServer::InitClient( int clientNum, int clientId, int clientRate ) {
 	// from the previous map would sit in the future and suppress everything the game
 	// gates on it until the new map caught up.
 	client.lastSnapshotGameFrame = gameFrame;
+	client.snapshotRateDelayed		   = false;
 	client.lastPacketTime = serverTime;
 	client.lastInputTime = serverTime;
 	client.acknowledgeSnapshotSequence = 0;
@@ -2123,6 +2125,9 @@ bool idAsyncServer::SendSnapshotToClient( int clientNum ) {
 	// game true forever - the hit confirm bit latched on and the client retriggered the
 	// hit feedback on every single snapshot for the rest of the life.
 	memset( clientInPVS, 0, sizeof( clientInPVS ) );
+	if ( client.snapshotRateDelayed && snapshotRateObserver ) {
+		snapshotRateObserver( clientNum, client.snapshotSequence );
+	}
 	game->ServerWriteSnapshot( clientNum, client.snapshotSequence, msg, clientInPVS, MAX_ASYNC_CLIENTS, client.lastSnapshotGameFrame );
 
 	// write the latest user commands from the other clients in the PVS to the snapshot
@@ -2173,6 +2178,7 @@ bool idAsyncServer::SendSnapshotToClient( int clientNum ) {
 						  clientNum, client.snapshotSequence, msg.GetSize() );
 	} else {
 		client.statsSnapshotsSent++;
+		client.snapshotRateDelayed = false;
 		client.statsSnapshotBytes += msg.GetSize();
 	}
 
@@ -4532,6 +4538,7 @@ void idAsyncServer::RunFrame( bool allowBlocking ) {
 				 gameFrame - client.lastSnapshotGameFrame >= AsyncServer_SnapshotFrameInterval() ) {
 				// a snapshot was due and the rate limiter took it
 				client.statsSendsRefusedByRate++;
+				client.snapshotRateDelayed = true;
 			}
 			continue;
 		}

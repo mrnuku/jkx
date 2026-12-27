@@ -683,7 +683,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
-		if ( !ExportTargetBeamMedia( assets, true ) || !ExportBossEffects( assets, true ) ) {
+		if ( !ExportTargetBeamMedia( assets, true ) || !ExportBossEffects( assets, true, out ) ) {
 			return false;
 		}
 		// In SP_NPC_Jedi draw zero means Jedi2. ShadowTrooper uses the opposite order.

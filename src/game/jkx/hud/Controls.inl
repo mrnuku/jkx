@@ -134,6 +134,19 @@ static void OpenControls( ) {
 																			  : image->ImageName( ) );
 		}
 	}
+	if ( !academy ) {
+		static const char *const sweeps[] = { "menu2", "menu2b", "menu2r", "menu2br", NULL };
+		for ( int i = 0; sweeps[ i ]; ++i ) {
+			document->SetStateString( sweeps[ i ], va( "q4-decl/jk2/controls/%s", sweeps[ i ] ) );
+		}
+		const idVec3 origin = page->GetVector( "logo_origin" );
+		const char	*model	= page->GetString( "logo_model" );
+		document->SetStateBool( "hasLogo", *model != '\0' );
+		document->SetStateString( "logoModel", model );
+		document->SetStateFloat( "logoX", origin.x );
+		document->SetStateFloat( "logoY", origin.y );
+		document->SetStateFloat( "logoZ", origin.z );
+	}
 	controls.page		 = page;
 	controls.document	 = document;
 	controls.academy	 = academy;

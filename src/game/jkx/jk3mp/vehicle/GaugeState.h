@@ -46,4 +46,25 @@ struct vehicleGaugeMP_t {
 	}
 };
 
+// The pilot view uses vehicle weaponstate for the bank, and playerstate
+// for the lock clock. Never pair that clock with a replacement target.
+struct vehicleLockMP_t {
+	int	 pilot	= 0;
+	int	 life	= 0;
+	int	 target = -1;
+	int	 start	= 0;
+	int	 bank	= 0;
+	bool frozen = false;
+
+	constexpr bool MatchesGauges( const vehicleGaugeMP_t &state ) const {
+		return state.Matches( pilot, life ) && target != -1 && target == state.lock && ( bank == 1 || bank == 2 ) &&
+			   start > 0;
+	}
+
+	constexpr bool Changed( const vehicleLockMP_t &previous ) const {
+		return pilot != previous.pilot || life != previous.life || target != previous.target ||
+			   start != previous.start || bank != previous.bank || frozen != previous.frozen;
+	}
+};
+
 } // namespace jkx

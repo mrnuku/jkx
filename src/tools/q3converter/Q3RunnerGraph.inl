@@ -122,9 +122,6 @@ static bool RunnerEnvelope( idLexer &lex, float *start, float *end, int componen
 
 struct bossShape_t {
 	bool  sphere	  = false;
-	float top[ 2 ]	  = { };
-	float topEnd[ 2 ] = { };
-	bool  cylinder	  = false;
 };
 
 static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain, bool sprite,
@@ -149,14 +146,6 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			}
 		} else if ( shape && !key.Icmp( "radius" ) ) {
 			if ( !RunnerRange( lex, stage.radius, 1 ) ) {
-				return false;
-			}
-		} else if ( shape && shape->cylinder && !key.Icmp( "size2" ) ) {
-			if ( !RunnerEnvelope( lex, shape->top, shape->topEnd, 1 ) ) {
-				return false;
-			}
-		} else if ( shape && shape->cylinder && !key.Icmp( "length" ) ) {
-			if ( !RunnerEnvelope( lex, stage.length, stage.lengthEnd, 1, &stage.lengthCurve ) ) {
 				return false;
 			}
 		} else if ( shape && !key.Icmp( "origin2" ) ) {

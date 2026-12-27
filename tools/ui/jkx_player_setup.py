@@ -22,7 +22,7 @@ def player_setup_document() -> dict:
             doc.bind(name + "." + prop, name, prop, op("*", value, 100 / extent))
         tint = [S(doc.number(name + "_" + channel, 1)) for channel in "rgba"]
         doc.bind(name + ".tint", name, "image-color", tint)
-        doc.bind(name + ".image", name, "image", S(doc.string(name + "_image", "_white")))
+        doc.bind(name + ".image", name, "image", S(doc.string(name + "_image")))
         layers.append(ui.picture(name, "_white", props, fit="fill"))
     return doc.build(ui.group("setup-root", ui.FULL, layers))
 
@@ -46,7 +46,7 @@ def arena_popup_document() -> dict:
                             ui.length(width * 100 / 640, "%"), ui.length(height * 100 / 480, "%"))
         props["display"] = ui.keyword("none")
         doc.show(key, S(doc.boolean(key)))
-        image = panel_material(academy, "menu_buttonback") if key == "okButton" else S(doc.string(source, "_white"))
+        image = panel_material(academy, "menu_buttonback") if key == "okButton" else S(doc.string(source))
         doc.bind(key + ".image", key, "image", image)
         layers.append(ui.picture(key, "_white", props, fit="fill"))
     props = ui.absolute(ui.length(10 * 100 / 640, "%"), ui.length(105 * 100 / 480, "%"),
@@ -80,7 +80,7 @@ def force_allocation_document() -> dict:
             props["image-blend"] = ui.keyword("additive")
         doc.bind(key + ".left", key, "left", op("+", 50, op("*", unit, (x - 320) * 100 / 640)))
         doc.bind(key + ".width", key, "width", op("*", unit, width * 100 / 640))
-        doc.bind(key + ".image", key, "image", image if isinstance(image, dict) else S(doc.string(image, "_white")))
+        doc.bind(key + ".image", key, "image", image if isinstance(image, dict) else S(doc.string(image)))
         layers.append(ui.picture(key, "_white", props, fit="fill"))
 
     layer("panel", 105, 40, 430, 425, "backdrop", hidden=False)
@@ -108,7 +108,7 @@ def force_allocation_document() -> dict:
         doc.bind(key + ".top", key, "top", op("*", y, 100/480))
         doc.bind(key + ".width", key, "width", op("*", unit, width*100/640))
         if image:
-            doc.bind(key + ".image", key, "image", image if isinstance(image, dict) else S(doc.string(image, "_white")))
+            doc.bind(key + ".image", key, "image", image if isinstance(image, dict) else S(doc.string(image)))
         layers.append(ui.picture(key, "_white", props, fit="fill"))
 
     cell("fcflist", 0, 170, 185, 110, tint=(0, 0, .5, .25))

@@ -630,7 +630,61 @@ static void TestIcarusLiveActorOperands( ) {
 	}
 }
 
+static void TestIcarusTaskPlacement( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 2048 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end			= AddIcarusRunFixtureText( bytes, 8, ID_TASK, "place" );
+	auto		  set			= [ & ]( const char *field, const char *value ) {
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 2 );
+		end = AddCameraFixtureText( bytes, end, field );
+		end = AddCameraFixtureText( bytes, end, value );
+	};
+	set( "SET_SOLID", "true" );
+	end = AddIcarusRunFixtureText( bytes, end, ID_KILL, "enemy" );
+	set( "SET_TELEPORT_DEST", "128 0 24" );
+	end = AddIcarusRunFixtureText( bytes, end, ID_REMOVE, "clearance" );
+	set( "SET_INVISIBLE", "false" );
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
+	end = AddIcarusRunFixtureText( bytes, end, ID_DO, "place" );
+	end = AddIcarusRunFixtureText( bytes, end, ID_USE, "release" );
+	end = AddIcarusRunFixtureText( bytes, end, ID_WAIT, "place" );
+	end = AddIcarusRunFixtureText( bytes, end, ID_USE, "done" );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		icarusRunFixture_t	child = { };
+		testFile_t			file;
+		char				failure[ 512 ];
+		uint64_t			work = 100000;
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "space", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+			   "Mixed placement task failed to translate" );
+		file.bytes.Append( 0 );
+		const char *script	 = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *solid	 = strstr( script, "jkxIcarusPlace( owner, \"script_solid_space_8\", 1" );
+		const char *kill	 = solid ? strstr( solid, "owner.jkxKill( \"enemy\"" ) : NULL;
+		const char *position = kill ? strstr( kill, "jkxIcarusPlace( owner, \"script_teleport_space_8\", 0" ) : NULL;
+		const char *remove	 = position ? strstr( position, "owner.removeNamedTarget( \"clearance\"" ) : NULL;
+		const char *use		 = remove ? strstr( remove, "owner.useNamedTarget( \"release\"" ) : NULL;
+		const char *resize =
+			use ? strstr( use, "sys.waitForThread( owner.getFloatKey( \"script_solid_space_8\"" ) : NULL;
+		const char *move =
+			resize ? strstr( resize, "sys.waitForThread( owner.getFloatKey( \"script_teleport_space_8\"" ) : NULL;
+		Check( move && strstr( move, "owner.useNamedTarget( \"done\"" ) &&
+				   strstr( script, "thread jkxIcarusRetryPlacement(" ) && strstr( script, "owner.jkxRetrySolid()" ) &&
+				   strstr( script, "owner.getFloatKey( slot ) != request" ) &&
+				   strstr( script, "slot = \"navgoal_serial\"; status = owner.jkxTryTeleport( dest )" ) &&
+				   strstr( script, "else { request = jkxIcarusClaimTeleport( owner ); }" ) &&
+				   strstr( script, "owner.setKey( \"script_move_task\", \"\" )" ) &&
+				   strstr( script, "owner.setKey( \"roff_assignment\", \"\" )" ) &&
+				   !strstr( solid, "jkxIcarusTeleport( owner," ),
+			   "Deferred solidification or teleport lost its independent receiver join" );
+	}
+}
+
 static void TestIcarusExpressions( ) {
+	TestIcarusTaskPlacement( );
 	TestIcarusLiveActorOperands( );
 	TestIcarusRunTaskChannels( );
 	TestIcarusActorBehaviorNames( );

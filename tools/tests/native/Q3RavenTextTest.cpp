@@ -61,6 +61,11 @@ void Check( bool condition, const char *message ) {
 }
 
 void TestSetupScripts( ) {
+	Check( q3converter::ArenaPreviewSource( "ffa_raven" ) == "video/ffa_raven.roq" &&
+			   q3converter::ArenaPreviewSource( "mp/ffa2" ) == "mp/ffa2.roq" &&
+			   q3converter::ArenaPreviewSource( "mp/../ffa2" ).IsEmpty( ) &&
+			   q3converter::ArenaPreviewSource( "mp/" ).IsEmpty( ),
+		   "arena cinematic lookup" );
 	static const char source[] = "play \"sound/interface/button1\" ; setPlayerModel \"kyle/red\" ; setPlayerHead "
 								 "\"*jan\" uiScript setForce \"red\" }";
 	const int		  flags =

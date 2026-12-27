@@ -8347,7 +8347,8 @@ static void TestIcarusReceiverMoveTask( ) {
 	const char *prototype = strstr( text, "float jkxWaitVoice );" );
 	const char *call	  = strstr( text, "if ( !icarus_press_task_" );
 	const char *move	  = strstr( text, "jkxMoveToTag( \"top\", 0.350 )" );
-	Check( prototype && call && move && prototype < call && call < move && strstr( move, "sys.waitFor( owner )" ),
+	Check( prototype && call && move && prototype < call && call < move &&
+			   strstr( call, "owner.getKey( \"script_move_task\" ) == \"press_" ),
 		   "mover task lost its declaration, duration or join" );
 
 	int delayed = AddIcarusLoopFixtureBlock( bytes, afterDo, ID_WAIT, 1 );
@@ -8381,7 +8382,7 @@ static void TestIcarusReceiverMoveTask( ) {
 	const char *turnScript = reinterpret_cast<const char *>( turn.bytes.Ptr( ) );
 	Check( strstr( turnScript, "owner.setKey( \"script_rotate_task\"" ) &&
 			   strstr( turnScript, "owner.getKey( \"script_rotate_task\"" ) &&
-			   !strstr( turnScript, "script_move_task" ),
+			   !strstr( turnScript, "owner.setKey( \"script_move_task\", \"turn_" ),
 		   "Turn joined the translation channel" );
 	bytes[ receiver ] = 'x';
 	testFile_t different;
@@ -10805,14 +10806,20 @@ static void TestImmediateModelTask( ) {
 		icarusTranslation_t result;
 		testFile_t			output;
 		Check( view.Open( bytes, offset, bspSettings_t( ), i != 1 ), "open immediate task" );
-		Check( WriteIcarusScript( view, "belt", &output, result ) == ( i == 0 ), "immediate task eligibility" );
-		if ( i == 0 ) {
+		Check( WriteIcarusScript( view, "belt", &output, result ), "brush task eligibility" );
+		if ( i != 2 ) {
 			output.bytes.Append( 0 );
 			const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 			const char *noise  = strstr( script, "owner.useNamedTarget( \"noise\"" );
 			const char *clock  = noise ? strstr( noise, "owner.jkxSetBrushFrame( 4, 1 )" ) : NULL;
 			const char *call   = clock ? strstr( clock, "if ( !icarus_belt_task_8( owner, 0 )" ) : NULL;
 			Check( call && strstr( call, "owner.useNamedTarget( \"push\"" ), "receiver task source order" );
+		} else {
+			output.bytes.Append( 0 );
+			const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+			const char *order  = strstr( script, "jkxIcarusPlace( owner, \"script_solid_belt_8\", 1" );
+			const char *call   = order ? strstr( order, "if ( !icarus_belt_task_8( owner, 0 )" ) : NULL;
+			Check( call && strstr( call, "owner.useNamedTarget( \"push\"" ), "solid task waited before USE" );
 		}
 	}
 }

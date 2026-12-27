@@ -21,19 +21,20 @@ static void RocketWedge( float x, float y, float size, int index, const idMateri
 }
 
 static const idEntity *VehicleLockJK3MP( idPlayer &view, rvVehicle &ride, int &count ) {
-	// TrackMissileJK3MP currently belongs to the authoritative seat only.
-	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
-		 !ride.IsType( jkxMount::Type ) || !static_cast<jkxMount &>( ride ).OwnsSeatMP( view ) ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !ride.IsType( jkxMount::Type ) ||
+		 !static_cast<jkxMount &>( ride ).OwnsSeatMP( view ) ) {
 		return NULL;
 	}
 	const idDict		 &args = ride.spawnArgs;
-	const int			  bank = args.GetInt( "chargingBank" );
+	int					  bank, start;
+	bool				  frozen;
 	idEntityPtr<idEntity> lock;
-	if ( !bank || !lock.SetSpawnId( args.GetInt( "rocketTarget" ) ) ) {
+	if ( !static_cast<jkxMount &>( ride ).DisplayLockJK3MP( bank, start, frozen ) ||
+		 !lock.SetSpawnId( args.GetInt( "rocketTarget", "-1" ) ) ) {
 		return NULL;
 	}
 	const idEntity *target = lock.GetEntity( );
-	if ( !target || target->GetInstance( ) != view.GetInstance( ) ) {
+	if ( !target || target->fl.networkStale || target->GetInstance( ) != view.GetInstance( ) ) {
 		return NULL;
 	}
 	const idStr	  weapon = args.GetString( va( "veh_weap%d", bank ) );
@@ -41,8 +42,6 @@ static const idEntity *VehicleLockJK3MP( idPlayer &view, rvVehicle &ride, int &c
 	if ( !info ) {
 		return NULL;
 	}
-	const int  start  = args.GetInt( "rocketLockTime" );
-	const bool frozen = args.GetBool( "rocketLockFrozen" );
 	if ( !jkx::DrawLockMP( gameLocal.time - start, frozen ) ) {
 		return NULL;
 	}

@@ -149,6 +149,7 @@ struct arena_t {
 bool ReadSiege( const char *text, int length, arena_t &arena );
 bool ReadSaga( const char *text, int length, arena_t &arena );
 bool BindSiegeClasses( arena_t &arena, const idList<siegeTeam_t> &teams, const idList<siegeClass_t> &classes );
+idStr ArenaPreviewSource( const idStr &map );
 bool ReadArena( const char *text, int length, const char *stem, bool academy, arena_t &arena );
 bool ReadBotRoute( const char *text, int length, arena_t &arena );
 } // namespace q3converter

@@ -3791,6 +3791,44 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 
 } // namespace
 
+bool ReadShockRipple( idLexer &lex, int &rings, idStr &profile ) {
+	idDict	fields;
+	range_t delay;
+	if ( !VehicleStageFields( lex, fields ) ||
+		 idStr::Icmp( fields.GetString( "media0" ), "gfx/effects/shock_ripple" ) || !delay.Read( fields, "delay" ) ) {
+		return false;
+	}
+	const int count = fields.GetInt( "count", "1" );
+	const int life	= fields.GetInt( "life" );
+	if ( life < 1 || count < 1 || count > 4 - rings ||
+		 ( count > 1 && idStr::FindText( fields.GetString( "spawnFlags" ), "evenDistribution" ) < 0 ) ) {
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		const int n = rings++;
+		profile += va( "\"life%d\" \"%d\"\n\"delay%d\" \"%d\"\n\"cull%d\" \"%d\"\n", n, life, n,
+					   jkx::ImpactDelayJK3( i, count, int( delay.v[ 0 ] ), int( delay.v[ 1 ] ) ), n,
+					   fields.GetInt( "cullrange" ) );
+		// Raven initializes both radii and length to one, including omitted slam fields.
+		const char *const sizes[] = { "size", "size2" };
+		for ( const char *key : sizes ) {
+			profile += va( "\"%s_%d\" \"%g %g %g\"\n", key, n, fields.GetFloat( va( "%s.start", key ), "1" ),
+						   fields.GetFloat( va( "%s.end", key ) ), fields.GetFloat( va( "%s.parm", key ) ) );
+		}
+		profile +=
+			va( "\"extent%d\" \"0 %g %g\"\n\"lengthSplit%d\" \"%g\"\n", n, fields.GetFloat( "length.start", "1" ),
+				fields.GetFloat( "length.end", fields.GetString( "length.start", "1" ) ), n,
+				fields.GetFloat( "length.parm" ) );
+	}
+	return true;
+}
+
+// effects.shader uses identity RGB and two independent modulation passes.
+void ShockRippleStages( idStr &materials, const idStr &path ) {
+	materials += "{\nblend gl_dst_color, gl_src_color\nmap " + path + "\nscale 3, 1\nscroll time * 0.9, 0\n}\n";
+	materials += "{\nblend gl_dst_color, gl_src_color\nmap " + path + "\nscale 2, 1\nscroll time * -0.4, 0\n}\n";
+}
+
 bool BuildMutantBreath( assetSet_t &assets, idStr &output, idDict &imagesByShader ) {
 	const image_t media[] = { { "gfx/effects/snowpuff2", "gfx/effects/snowpuff2.tga" },
 							  { "gfx/effects/puffdark", "gfx/effects/darkpuff.tga" },
@@ -4226,7 +4264,7 @@ bool ExportGalakMech( assetSet_t &assets ) {
 		}
 		shaders += sample + "\n}\n";
 	}
-	return GalakAttachments( assets, out ) && ExportBossEffects( assets, false ) &&
+	return GalakAttachments( assets, out ) && ExportBossEffects( assets, false, out ) &&
 		   WriteText( "sound/jk2_galak_mech_combat.sndshd", shaders ) && WriteText( "def/jk2_galak_mech.def", out );
 }
 

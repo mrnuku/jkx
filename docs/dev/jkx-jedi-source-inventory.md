@@ -1810,3 +1810,7 @@ Compare the Raven campaign AI_Jedi and NPC_spawn calls with OpenJK, then follow 
 * Kothos healing holds and Rosh rise retain separate timers. Restore does not start a second attack. Kothos_PowerRosh is disabled at the caller in both SP trees. Check save/load during a healer interruption and loss of one partner. The shared saber contact consumer still routes attack bounce through PredictAttackBounce.
 
 Source evidence and media availability do not establish live combat behavior.
+
+## XL150 Ground ripples
+
+JK3SP only. Tavion's ScepterDamageJK3 starts the authored slam effect and contact-normal ripple at the same hit. BossEffect reads three cylinder stages for four rings through the same parser as Academy vehicle impacts. Preserve the delayed pair, 550-unit visibility checks and the two material passes. ScepterSlamJK3 already excludes held and no-knockback victims and tests breakables for 100 damage before the radial actor filter. Earlier missing-branch notes describe the pre-X9 path. Confirm one volume per impact and compare airborne victims after refreshing the converted Academy duelists. Native lifetime checks passed. No live encounter claimed.

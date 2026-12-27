@@ -2368,7 +2368,7 @@ static bool FormatCameraGroupSet( const icarusView_t &script, const icarusInstru
 }
 
 static bool FormatSpatialSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
-							  char ( &line )[ 384 ], bool taskBody ) {
+							  char ( &line )[ 384 ], bool taskBody, const char *placement = NULL ) {
 	icarusMember_t operand;
 	const bool	   teleport = field && AsciiEqual( field, "set_teleport_dest" );
 	const bool	   origin	= teleport || ( field && AsciiEqual( field, "set_origin" ) );
@@ -2417,7 +2417,11 @@ static bool FormatSpatialSet( const icarusView_t &script, const icarusInstructio
 			return false;
 		}
 	}
-	if ( teleport ) {
+	if ( teleport && placement ) {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !jkxIcarusPlace( owner, \"%s\", 0, '%.6f %.6f %.6f' ) ) { return%s; }\n", placement,
+						 components[ 0 ], components[ 1 ], components[ 2 ], taskBody ? " 0" : "" );
+	} else if ( teleport ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusTeleport( owner, '%.6f %.6f %.6f' ) ) { return%s; }\n",
 						 components[ 0 ], components[ 1 ], components[ 2 ], taskBody ? " 0" : "" );
 	} else if ( saber ) {
@@ -2651,7 +2655,7 @@ static bool FormatCrystalProperty( const icarusView_t &script, const icarusInstr
 }
 
 static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
-							char ( &line )[ 384 ], bool taskBody ) {
+							char ( &line )[ 384 ], bool taskBody, const char *placement = NULL ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
 		return false;
 	}
@@ -2673,6 +2677,10 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		} else if ( invisible ) {
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetInvisible( %d ) ) { return%s; }\n",
 							 enabled ? 1 : 0, taskBody ? " 0" : "" );
+		} else if ( enabled && placement ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( !jkxIcarusPlace( owner, \"%s\", 1, '0 0 0' ) ) { return%s; }\n", placement,
+							 taskBody ? " 0" : "" );
 		} else if ( enabled ) {
 			// SolidifyOwner waits one Raven FRAMETIME on each blocked
 			// attempt. A Q4 script frame varies with the simulation tick.
@@ -3479,8 +3487,17 @@ enum taskChannel_t {
 	TASK_FACING	  = 128,
 	TASK_BEHAVIOR = 256,
 	TASK_ROFF	  = 512,
-	TASK_FRAME	  = 1024
+	TASK_FRAME	  = 1024,
+	TASK_SOLID	  = 2048,
+	TASK_TELEPORT = 4096
 };
+
+static int PlacementChannel( const char *field ) {
+	if ( !field ) {
+		return 0;
+	}
+	return AsciiEqual( field, "set_solid" ) ? TASK_SOLID : AsciiEqual( field, "set_teleport_dest" ) ? TASK_TELEPORT : 0;
+}
 
 // All three angle orders supersede TID_ANGLE_FACE on the receiver.
 // A location test remains independent even if the actor is turning.
@@ -3521,13 +3538,26 @@ static bool ImmediateTaskWrite( const icarusView_t &script, const icarusInstruct
 	if ( FormatRegisterWrite( script, op, line, true ) ) {
 		return true;
 	}
-	icarusMember_t field;
-	return op.opcode == ID_SET && script.ReadMember( op, 0, field ) &&
-		   ( ActivationField( field.Text( ), false ) || jkx::CampaignBehaviorField( field.Text( ) ) ||
-			 ActorNumberField( field.Text( ) ) ||
-			 ( field.Text( ) &&
-			   ( AsciiEqual( field.Text( ), "set_origin" ) || AsciiEqual( field.Text( ), "set_angles" ) ||
-				 AsciiEqual( field.Text( ), "set_copy_origin" ) ) ) );
+	icarusMember_t operand;
+	if ( op.opcode != ID_SET || !script.ReadMember( op, 0, operand ) || !operand.Text( ) ) {
+		return false;
+	}
+	const char *field = operand.Text( );
+	if ( PlacementChannel( field ) || AnimationTaskChannels( field ) || MovementTaskChannel( field ) ||
+		 AsciiEqual( field, "set_endframe" ) ) {
+		return false;
+	}
+	// Q3_Set completes ordinary brush, actor and flag changes on the issuing
+	// tick. Validating their operands remains the body writer's responsibility.
+	return ActivationField( field, false ) || jkx::CampaignBehaviorField( field ) || ActorNumberField( field ) ||
+		   AsciiEqual( field, "set_origin" ) || AsciiEqual( field, "set_angles" ) ||
+		   AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_walking" ) ||
+		   AsciiEqual( field, "set_running" ) || AsciiEqual( field, "set_morelight" ) ||
+		   AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_no_knockback" ) ||
+		   AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" ) ||
+		   AsciiEqual( field, "set_lean" ) || AsciiEqual( field, "set_crouched" ) || CampaignDamageGuard( field ) ||
+		   FormatBrushSet( script, op, field, line, true ) ||
+		   ( AsciiEqual( field, "set_startframe" ) && FormatSourceParmSet( script, op, field, line, true ) );
 }
 
 // MarkTask assigns commands to the innermost active group. A DO inside
@@ -3567,7 +3597,8 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 				if ( !script.ReadMember( op, 0, field ) || !field.Text( ) ) {
 					return 0;
 				}
-				const int parts = AnimationTaskChannels( field.Text( ) ) | MovementTaskChannel( field.Text( ) );
+				const int parts = AnimationTaskChannels( field.Text( ) ) | MovementTaskChannel( field.Text( ) ) |
+								  PlacementChannel( field.Text( ) );
 				if ( parts ) {
 					channels |= parts;
 				} else if ( AsciiEqual( field.Text( ), "set_behavior_state" ) ) {
@@ -3580,16 +3611,8 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 					channels |= TASK_NAV;
 				} else if ( AsciiEqual( field.Text( ), "set_endframe" ) ) {
 					channels |= TASK_FRAME;
-				} else if ( !AsciiEqual( field.Text( ), "set_walking" ) &&
-							!AsciiEqual( field.Text( ), "set_running" ) && !ImmediateTaskWrite( script, op ) ) {
-					char line[ 384 ];
-					if ( AsciiEqual( field.Text( ), "set_solid" ) ||
-						 ( !FormatBrushSet( script, op, field.Text( ), line, true ) &&
-						   !FormatTaggedOrigin( script, op, field.Text( ), line, true ) &&
-						   !( AsciiEqual( field.Text( ), "set_startframe" ) &&
-							  FormatSourceParmSet( script, op, field.Text( ), line, true ) ) ) ) {
-						return 0;
-					}
+				} else if ( !ImmediateTaskWrite( script, op ) ) {
+					return 0;
 				}
 				break;
 			}
@@ -3623,6 +3646,8 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 			case ID_SIGNAL:
 			case ID_DO:
 			case ID_FLUSH:
+			case ID_KILL:
+			case ID_REMOVE:
 			case ID_USE:
 			case ID_PRINT:
 			case ID_LOOP:
@@ -3664,6 +3689,8 @@ static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &ta
 			case ID_DO:
 			case ID_FLUSH:
 			case ID_SIGNAL:
+			case ID_KILL:
+			case ID_REMOVE:
 			case ID_USE:
 			case ID_PRINT:
 			case ID_LOOP:
@@ -3671,6 +3698,13 @@ static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &ta
 			case ID_ELSE:
 			case ID_BLOCK_END:
 				break;
+			case ID_SOUND: {
+				icarusMember_t channel;
+				if ( !script.ReadMember( op, 0, channel ) || !channel.Text( ) || IsVoiceChannel( channel.Text( ) ) ) {
+					return false;
+				}
+				break;
+			}
 			case ID_SET:
 			case ID_DECLARE:
 			case ID_FREE: {
@@ -3758,41 +3792,6 @@ static bool ResolveTaskCalls( const icarusView_t &script, scriptBlock_t *blocks,
 	}
 	task.callDepth = longest;
 	return true;
-}
-
-// Raven DO queues work without joining it. These receiver operations finish
-// in the current tick. Dispatch them in source order before the caller's
-// next USE. Solidification retries and timed movement require separate waits.
-static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t &task ) {
-
-	if ( !script.AcademySource( ) || task.begin >= task.end ) {
-		return false;
-	}
-	int offset = task.begin;
-	while ( offset < task.end ) {
-		icarusInstruction_t op;
-		icarusMember_t		first;
-		if ( !script.ReadInstruction( offset, op ) || op.flags || !op.memberCount ||
-			 !script.ReadMember( op, 0, first ) || !ScriptText( first.Text( ) ) ) {
-			return false;
-		}
-		if ( op.opcode == ID_SET ) {
-			char		line[ 384 ];
-			const char *field = first.Text( );
-
-			if ( AsciiEqual( field, "set_solid" ) ||
-				 ( !FormatTaggedOrigin( script, op, field, line, true ) &&
-				   !FormatBrushSet( script, op, field, line, true ) &&
-				   !( ( AsciiEqual( field, "set_startframe" ) || AsciiEqual( field, "set_endframe" ) ) &&
-					  FormatSourceParmSet( script, op, field, line, true ) ) ) ) {
-				return false;
-			}
-		} else if ( op.opcode != ID_USE || op.memberCount != 1 ) {
-			return false;
-		}
-		offset = op.nextOffset;
-	}
-	return offset == task.end;
 }
 
 static const char *MotionTaskChannel( const icarusView_t &script, const scriptBlock_t &block ) {
@@ -4216,6 +4215,24 @@ static bool WriteTaskChannels( const scriptBlock_t &task, const char *stem, bool
 	}
 	if ( ( task.channels & TASK_ROFF ) && !WriteRoffTask( task, stem, reset, arena, taskBody, file, result ) ) {
 		return false;
+	}
+	for ( int bit = TASK_SOLID; bit <= TASK_TELEPORT; bit <<= 1 ) {
+		if ( !( task.channels & bit ) ) {
+			continue;
+		}
+		const char *part = bit == TASK_SOLID ? "solid" : "teleport";
+		if ( reset ) {
+			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_%s_%s_%d\", \"0\" );\n", part, stem,
+							 task.offset );
+		} else {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( !!owner && owner.getFloatKey( \"script_%s_%s_%d\" ) > 0 ) { sys.waitForThread( "
+							 "owner.getFloatKey( \"script_%s_%s_%d\" ) ); }\n",
+							 part, stem, task.offset, part, stem, task.offset );
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
 	}
 	if ( !arena && ( task.channels & TASK_FRAME ) ) {
 		if ( reset ) {
@@ -4788,7 +4805,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( !taskBody && !task ) {
 				task = PreviousMotionTask( script, blocks, count, begin, name.Text( ) );
 			}
-			const bool consumeWait = joined && task && !task->receiverGroup;
+			const bool consumeWait = joined && task && !task->receiverGroup && !MotionTaskChannel( script, *task );
 			if ( !WriteGroupLookup( name.Text( ), task, stem, script.AcademySource( ), taskBody, true, consumeWait,
 									file, result ) ) {
 				return false;
@@ -4803,7 +4820,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				// Even an adjacent WAIT must join after all channels start.
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
 								 taskBlock.offset, failureValue );
-			} else if ( joined ) {
+			} else if ( consumeWait ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return%s; }\n", stem,
 								 taskBlock.offset, failureValue );
 				offset = wait.nextOffset;
@@ -4815,7 +4832,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\towner.setKey( \"%s\", \"%s_%d\" );\n",
 								 stem, taskBlock.offset, failureValue, MotionTaskChannel( script, taskBlock ), stem,
 								 taskBlock.offset );
-			} else if ( ImmediateModelTask( script, taskBlock ) || SynchronousTask( script, taskBlock ) ) {
+			} else if ( SynchronousTask( script, taskBlock ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
 								 taskBlock.offset, failureValue );
 			} else if ( IsVoiceThenLoopTask( script, taskBlock ) ) {
@@ -5087,6 +5104,15 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 				// Academy ships the instruction but Q3_Set has no handler for it.
 				idStr::snPrintf( line, sizeof( line ), "\t// SET_COLLIDABLE_ROFFS has no Academy SP setter.\n" );
+			} else if ( group && PlacementChannel( fieldName ) ) {
+				const bool solid = PlacementChannel( fieldName ) == TASK_SOLID;
+				char	   key[ 192 ];
+				idStr::snPrintf( key, sizeof( key ), "script_%s_%s_%d", solid ? "solid" : "teleport", stem,
+								 group->offset );
+				if ( !( solid ? FormatBrushSet( script, instruction, fieldName, line, taskBody, key )
+							  : FormatSpatialSet( script, instruction, fieldName, line, taskBody, key ) ) ) {
+					return false;
+				}
 			} else if ( navGoal && arena ) {
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tsys.println( \"JKX_ICARUS_SERVER_UNSUPPORTED SET_NAVGOAL at %d\" );\n",
@@ -5661,10 +5687,21 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "scriptEvent float jkxGetArmor();\n#endif\n"
 			 "#ifndef JKX_NATIVE_TELEPORT\n#define JKX_NATIVE_TELEPORT\n"
 			 "scriptEvent float jkxTryTeleport( vector dest );\n"
+			 "float jkxIcarusClaimTeleport( entity owner ) {\n"
+			 " float request = owner.getFloatKey( \"navgoal_serial\" ) + 1;\n"
+			 " if ( request > 16777215 ) { request = 1; }\n"
+			 " owner.setKey( \"navgoal_serial\", request );\n"
+			 " owner.setKey( \"script_move_task\", \"\" );\n"
+			 " owner.setKey( \"script_move_with_angles\", \"0\" );\n"
+			 " owner.setKey( \"roff_assignment\", \"\" );\n"
+			 " return request;\n}\n"
 			 "float jkxIcarusTeleport( entity owner, vector dest ) {\n"
 			 "\tfloat moved = owner.jkxTryTeleport( dest );\n"
+			 "\tfloat request = 0;\n"
+			 "\tif ( moved == 0 ) { request = jkxIcarusClaimTeleport( owner ); }\n"
 			 "\twhile ( moved == 0 ) {\n"
 			 "\t\tsys.wait( 0.1 );\n\t\tif ( !owner ) { return 0; }\n"
+			 "\t\tif ( owner.getFloatKey( \"navgoal_serial\" ) != request ) { return 1; }\n"
 			 "\t\tmoved = owner.jkxTryTeleport( dest );\n\t}\n"
 			 "\treturn moved > 0;\n}\n#endif\n"
 			 "#ifndef JKX_NATIVE_FIND_TAG\n#define JKX_NATIVE_FIND_TAG\n"
@@ -5720,6 +5757,41 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "scriptEvent float jkxSetBrushVisible( float value );\n#endif\n",
 			 result ) ) {
 		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( !blocks[ i ].receiverGroup || !( blocks[ i ].channels & ( TASK_SOLID | TASK_TELEPORT ) ) ) {
+			continue;
+		}
+		// MoveOwner and SolidifyOwner are separate deferred assignments. Attempt
+		// placement during SET and retain only the blocked retry for a later WAIT.
+		if ( !ScriptWrite(
+				 file,
+				 "#ifndef JKX_TASK_PLACEMENT\n#define JKX_TASK_PLACEMENT\n"
+				 "void jkxIcarusRetryPlacement( entity owner, string slot, float request, float solid, vector dest ) "
+				 "{\n"
+				 " float status = 0;\n"
+				 " while ( status == 0 ) {\n"
+				 "  sys.wait( 0.1 );\n"
+				 "  if ( !owner || owner.getFloatKey( slot ) != request ) { return; }\n"
+				 "  if ( solid ) { status = owner.jkxRetrySolid(); } else { status = owner.jkxTryTeleport( dest ); }\n"
+				 " }\n}\n"
+				 "float jkxIcarusPlace( entity owner, string key, float solid, vector dest ) {\n"
+				 " float status; float request; float worker; string slot;\n"
+				 " if ( !owner ) { return 0; }\n"
+				 " if ( solid ) { slot = \"solid_request\"; status = owner.jkxTrySolid(); }\n"
+				 " else { slot = \"navgoal_serial\"; status = owner.jkxTryTeleport( dest ); }\n"
+				 " if ( status != 0 ) { return status > 0; }\n"
+				 " if ( solid ) {\n"
+				 "  request = owner.getFloatKey( slot ) + 1;\n"
+				 "  if ( request > 16777215 ) { request = 1; }\n"
+				 "  owner.setKey( slot, request );\n"
+				 " } else { request = jkxIcarusClaimTeleport( owner ); }\n"
+				 " worker = thread jkxIcarusRetryPlacement( owner, slot, request, solid, dest );\n"
+				 " owner.setKey( key, worker );\n return 1;\n}\n#endif\n",
+				 result ) ) {
+			return false;
+		}
+		break;
 	}
 	if ( arena ) {
 		if ( !ScriptWrite(
@@ -6435,7 +6507,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			if ( instruction.opcode == ID_MOVE || instruction.opcode == ID_ROTATE || instruction.opcode == ID_PLAY ||
 				 ( instruction.opcode == ID_SOUND && script.ReadMember( instruction, 0, field ) &&
 				   IsVoiceChannel( field.Text( ) ) ) ||
-				 ( name && ( AnimationTaskChannels( name ) || MovementTaskChannel( name ) ||
+				 ( name && ( AnimationTaskChannels( name ) || MovementTaskChannel( name ) || PlacementChannel( name ) ||
 							 AsciiEqual( name, "set_endframe" ) || AsciiEqual( name, "set_navgoal" ) ||
 							 AsciiEqual( name, "set_behavior_state" ) ) ) ) {
 				source.channelPrograms |= 1u << index;

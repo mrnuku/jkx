@@ -25,25 +25,15 @@ void jkx::DrawControls( ) {
 	const idDict &page = *state->page;
 	const int	  menuTime = state->multiplayer ? gameLocal.realClientTime : Sys_Milliseconds( );
 	state->document->SetStateFloat( "focusPulse", MenuFocusPulse( menuTime ) );
+	// Both Outcast Item_Model_Paint paths ignore model_rotation and use a 7.2 second turn.
+	if ( !state->academy ) {
+		state->document->SetStateFloat( "logoYaw", ( menuTime % 7200 ) / 20.0f );
+	}
 	if ( state->rules.page ) {
 		BindRulesMP( *state );
 		state->document->StateChanged( menuTime );
 		state->document->Redraw( menuTime );
 		renderSystem->SetUseUIViewportFor2D( false );
-		if ( !state->academy ) {
-			// rules.menu layers two counter-rotating sweeps over each saber.
-			const float glow = state->rules.section ? .3f : .7f;
-			renderSystem->SetColor4( glow, glow, glow, 1 );
-			renderSystem->DrawStretchPic( -255, -50, 600, 600, 0, 0, 1, 1,
-										  declManager->FindMaterial( "jk2/controls/menu2" ) );
-			renderSystem->DrawStretchPic( -195, 35, 600, 600, 0, 0, 1, 1,
-										  declManager->FindMaterial( "jk2/controls/menu2r" ) );
-			renderSystem->SetColor4( .3f, .3f, .3f, 1 );
-			renderSystem->DrawStretchPic( -155, 50, 400, 400, 0, 0, 1, 1,
-										  declManager->FindMaterial( "jk2/controls/menu2b" ) );
-			renderSystem->DrawStretchPic( -95, 135, 400, 400, 0, 0, 1, 1,
-										  declManager->FindMaterial( "jk2/controls/menu2br" ) );
-		}
 		DrawRulesMP( *state, menuTime );
 		FinishControls( *state, viewport );
 		return;
@@ -83,17 +73,6 @@ void jkx::DrawControls( ) {
 	state->document->StateChanged( menuTime );
 	state->document->Redraw( menuTime );
 	renderSystem->SetUseUIViewportFor2D( false );
-	if ( !state->academy && !state->multiplayer ) {
-		const bool	mainPage  = state->pause && !state->setup.page && !state->storage.page && !state->quit && !popup;
-		const float primary	  = mainPage ? .7f : .5f;
-		const float secondary = mainPage ? .3f : .25f;
-		renderSystem->SetColor4( primary, primary, primary, 1 );
-		renderSystem->DrawStretchPic( -425, -185, 1000, 1000, 0, 0, 1, 1,
-									  declManager->FindMaterial( "jk2/controls/menu2" ) );
-		renderSystem->SetColor4( secondary, secondary, secondary, 1 );
-		renderSystem->DrawStretchPic( -225, 15, 600, 600, 0, 0, 1, 1,
-									  declManager->FindMaterial( "jk2/controls/menu2b" ) );
-	}
 	if ( state->setup.page == 7 ) {
 		DrawVideoWarning( *state, menuTime );
 		FinishControls( *state, viewport );

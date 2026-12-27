@@ -34,6 +34,18 @@ void jkxMount::ShieldHitJK3MP( int absorbed ) {
 }
 
 bool jkxMount::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_HULL_LOCK ) {
+		if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+			 msg.GetRemainingReadBits( ) == 18 * 8 ) {
+			pilotLock.pilot	 = msg.ReadLong( );
+			pilotLock.life	 = msg.ReadLong( );
+			pilotLock.target = msg.ReadLong( );
+			pilotLock.start	 = msg.ReadLong( );
+			pilotLock.bank	 = msg.ReadByte( );
+			pilotLock.frozen = msg.ReadByte( ) != 0;
+		}
+		return true;
+	}
 	if ( event == EVENT_HULL_GAUGES ) {
 		if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
 			 msg.GetRemainingReadBits( ) == 6 * 32 + 8 ) {

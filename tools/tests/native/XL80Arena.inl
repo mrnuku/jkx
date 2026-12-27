@@ -6,6 +6,61 @@
 #include "../../../src/game/jkx/mp/hud/Overlay.h"
 #include "../../../src/game/jkx/mp/hud/Summary.h"
 #include "../../../src/game/jkx/mp/ArenaChat.h"
+#include "../../../src/game/jkx/mp/hud/Lagometer.h"
+#include "../../../src/game/jkx/jk3mp/vehicle/GaugeState.h"
+
+static constexpr bool PilotLockXL( ) {
+	jkx::vehicleGaugeMP_t	   gauges{ 4096, 3, 10, 5, 8194 };
+	jkx::vehicleLockMP_t	   lock{ 4096, 3, 8194, 200, 2, false };
+	const jkx::vehicleLockMP_t initial = lock;
+	if ( !lock.MatchesGauges( gauges ) || lock.Changed( initial ) ) {
+		return false;
+	}
+	lock.frozen = true;
+	if ( !lock.Changed( initial ) || !lock.MatchesGauges( gauges ) ) {
+		return false;
+	}
+	lock	  = initial;
+	lock.bank = 1;
+	if ( !lock.Changed( initial ) || !lock.MatchesGauges( gauges ) ) {
+		return false;
+	}
+	lock.bank = 3;
+	if ( lock.MatchesGauges( gauges ) ) {
+		return false;
+	}
+	lock = initial;
+	lock.start++;
+	gauges.life++;
+	if ( !lock.Changed( initial ) || lock.MatchesGauges( gauges ) ) {
+		return false;
+	}
+	gauges.life--;
+	gauges.lock += 4096;
+	return !lock.MatchesGauges( gauges ) && !jkx::vehicleLockMP_t{ }.MatchesGauges( gauges );
+}
+
+static_assert( PilotLockXL( ) );
+
+static constexpr bool RateHistoryXL( ) {
+	jkx::lagometer_t samples;
+	samples.Delayed( 10 );
+	samples.Snapshot( 10, 100, 25 );
+	samples.Delayed( 11 ); // failed snapshot validation
+	samples.Snapshot( 12, 125, 25 );
+	samples.Delayed( 10 ); // stale repeat
+	samples.Snapshot( 13, 135, 25 );
+	if ( !samples.rateDelayed[ 0 ] || samples.snapshots[ 1 ] != -1 || samples.rateDelayed[ 1 ] ||
+		 samples.rateDelayed[ 2 ] || samples.rateDelayed[ 3 ] ) {
+		return false;
+	}
+	samples.Delayed( 1000 );
+	samples.Snapshot( 1000, 300, 75 );
+	return samples.rateDelayed[ 3 ] && samples.snapshots[ 3 ] == 75 && samples.snapshots[ 0 ] == -1 &&
+		   !samples.rateDelayed[ 0 ];
+}
+
+static_assert( RateHistoryXL( ) );
 
 static_assert( jkx::AttackerRecipientMP( 0, 3, 4096, 4096, true ) );
 static_assert( jkx::AttackerRecipientMP( 2, 3, 4098, -1, false ) );

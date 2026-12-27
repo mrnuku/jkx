@@ -4,6 +4,7 @@
 #include "../../sp/entity/BreakableBrush.h"
 #include "../../sp/entity/BreakableModel.h"
 #include "../../weapon/SpecialContact.h"
+#include "../../weapon/ThermalShockwave.h"
 #include "JediRecovery.h"
 #include "Tavion.h"
 
@@ -216,6 +217,10 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 			if ( spawnArgs.FindKey( key ) ) {
 				const idVec3 normal = trace.fraction < 1.0f ? trace.c.normal : idVec3( 0, 0, 1 );
 				gameLocal.PlayEffect( spawnArgs, key, trace.endpos, normal.ToMat3( ), false );
+				if ( slam ) {
+					const idStr profile = idStr( "ripple/" ) + spawnArgs.GetString( key );
+					jkxThermalShockwave::Detonate( *this, trace.endpos, &normal, profile );
+				}
 			}
 		}
 		if ( slam ) {

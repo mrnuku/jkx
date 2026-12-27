@@ -11621,9 +11621,11 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 		gui->SetStateString( va( "create.map%d.cycle", row ), cycleBadge.c_str() );
 	}
 	idStr shot = RETAINED_LOAD_GENERIC_SHOT;
+	const idDict *preview = NULL;
 	idStr selectedName, selectedPath;
 	if ( retainedCreateMapSelected >= 0 ) {
 		const idDict *dict = fileSystem->GetMapDecl( retainedCreateMaps[ retainedCreateMapSelected ] );
+		preview			   = dict;
 		const char *path = dict->GetString( "path" );
 		const char *key = dict->GetString( "name" );
 		selectedName = common->GetLanguageDict()->GetString( key[0] != '\0' ? key : path );
@@ -11645,6 +11647,7 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 			for ( int i = 0; i < count; ++i ) {
 				const idDict *dict = fileSystem->GetMapDecl( i );
 				if ( !current.Icmp( dict->GetString( "path" ) ) ) {
+					preview			= dict;
 					const char *key = dict->GetString( "name" );
 					selectedName = common->GetLanguageDict()->GetString( key[0] != '\0' ? key : current.c_str() );
 					selectedName.RemoveColors();
@@ -11662,6 +11665,22 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 	gui->SetStateString( "create.selected_name", selectedName.c_str() );
 	gui->SetStateString( "create.selected_path", selectedPath.c_str() );
 	gui->SetStateString( "create.shot", shot.c_str() );
+	// UI_STARTMAPCINEMATIC keeps the levelshot underneath the silent loop.
+	// Only the selected local arena supplies a media path, never a server string.
+	idStr movie;
+	if ( preview && preview->FindKey( "arenaOrder" ) ) {
+		const char *title	= preview->GetString( "title" );
+		const char *path	= preview->GetString( "path" );
+		const bool	academy = !idStr::Cmp( title, "jk3" );
+		if ( ( academy || !idStr::Cmp( title, "jk2" ) ) && !idStr::Cmpn( path, title, 3 ) && path[ 3 ] == '/' &&
+			 path[ 4 ] && strspn( path + 4, "abcdefghijklmnopqrstuvwxyz0123456789_-" ) == strlen( path + 4 ) ) {
+			const char *candidate = va( "video/%s/%s%s.roq", title, academy ? "mp/" : "", path + 4 );
+			if ( fileSystem->ReadFile( candidate, NULL ) > 0 ) {
+				movie = candidate;
+			}
+		}
+	}
+	gui->SetStateString( "create.movie", movie.c_str( ) );
 	PublishArenaSlots( gui );
 	gui->StateChanged( common->GetPresentationTime() );
 #endif

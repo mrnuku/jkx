@@ -247,6 +247,22 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 
 // Outcast shares levelshots/ between campaigns and arenas. Academy's
 // arena names start with mp/, leaving its campaign folder independent.
+static bool ExportArenaPreview( assetSet_t &assets, const idStr &title, const idStr &stem ) {
+	const idStr		 source = ArenaPreviewSource( stem );
+	assetReference_t ref;
+	if ( source.IsEmpty( ) || !assets.Find( source, ref ) ) {
+		return true;
+	}
+	idList<byte> bytes;
+	roqInfo_t	 info;
+	uint64_t	 work = bspSettings_t( ).maximumReferences;
+	if ( !assets.Read( ref, bytes, MAX_ROQ_BYTES ) || !InspectRoq( bytes, info, work ) ) {
+		common->Warning( "jkxQ3Convert: invalid preview %s, using levelshot", source.c_str( ) );
+		return true;
+	}
+	return WriteAsset( "video/" + title + "/" + stem + ".roq", bytes.Ptr( ), bytes.Num( ) );
+}
+
 static bool MenuLevelshots( assetSet_t &assets, const idStr &title, idStr *campaignMaterials ) {
 	const bool				 academy	 = outputNamespace.academy;
 	const bool				 campaign	 = campaignMaterials != NULL;
@@ -289,6 +305,9 @@ static bool MenuLevelshots( assetSet_t &assets, const idStr &title, idStr *campa
 		if ( arena.Playable( ) == campaign ||
 			 ( campaign && !assets.Find( idStr( "maps/" ) + stem + ".bsp", source ) ) ) {
 			continue;
+		}
+		if ( !campaign && !ExportArenaPreview( assets, title, stem ) ) {
+			return false;
 		}
 		const idStr path  = "textures/" + title + "/levelshots/" + stem + ".jpg";
 		idStr		image = path;

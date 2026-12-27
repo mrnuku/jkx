@@ -1,4 +1,20 @@
 #include "../../../src/game/jkx/common/gamesys/EffectFlash.h"
+
+constexpr bool FlashDispatchXL( ) {
+	int start = 50;
+	int end	  = 170;
+	if ( jkx::StartScheduledFlash( 49, start, end ) || start != 50 || end != 170 ) {
+		return false;
+	}
+	if ( !jkx::StartScheduledFlash( 64, start, end ) || start != 64 || end != 184 ) {
+		return false;
+	}
+	start = 150;
+	end	  = 300;
+	return jkx::StartScheduledFlash( 305, start, end ) && start == 305 && end == 455;
+}
+
+static_assert( FlashDispatchXL( ) );
 static_assert( jkx::FlashScale( 600.0f, 1.0f ) == 0.0f );
 static_assert( jkx::FlashScale( 300.0f, 1.0f ) == 0.75f );
 static_assert( jkx::FlashScale( 300.0f, 0.5f ) == 0.375f );

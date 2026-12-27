@@ -5,11 +5,19 @@ struct lagometer_t {
 	static constexpr int count				= 128;
 	int					 frames[ count ]	= { };
 	int					 snapshots[ count ] = { };
+	bool				 rateDelayed[ count ] = { };
+	int					 delayedSequence	  = -1;
 	unsigned			 frameHead			= 0;
 	unsigned			 snapshotHead		= 0;
 	int					 lastSequence		= -1;
 	int					 lastFrame			= -1;
 	int					 serverTime			= 0;
+
+	constexpr void Delayed( int sequence ) {
+		if ( sequence > lastSequence ) {
+			delayedSequence = sequence;
+		}
+	}
 
 	constexpr void Snapshot( int sequence, int time, int ping ) {
 		if ( sequence <= lastSequence ) {
@@ -19,9 +27,14 @@ struct lagometer_t {
 		// Bound gap processing to the history still visible after a long interruption.
 		if ( lastSequence >= 0 ) {
 			for ( int i = 1; i < count && i < sequence - lastSequence; ++i ) {
+				rateDelayed[ snapshotHead % count ] = false;
 				snapshots[ snapshotHead++ % count ] = -1;
 			}
 		}
+		// The unreliable rate marker arrives in this same snapshot, before
+		// validation finishes. A rejected snapshot cannot color its successor.
+		rateDelayed[ snapshotHead % count ] = sequence == delayedSequence;
+		delayedSequence						= -1;
 		snapshots[ snapshotHead++ % count ] = ping;
 		lastSequence						= sequence;
 		serverTime							= time;

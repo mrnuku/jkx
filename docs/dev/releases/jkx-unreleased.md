@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Classic menus open reliably again. Refresh Outcast controls to see the rotating emblem in the campaign and multiplayer Rules pages.
+- Matching multiplayer builds show rate-limited snapshots in yellow and preserve Academy vehicle lock timing on remote clients.
 - Create Server restores the original animated roster highlights and difficulty frames. Refresh converted menus for the Outcast skill graphic.
 - Multiplayer replies now select the attacker when you issue the command. Use matching client and server builds.
 

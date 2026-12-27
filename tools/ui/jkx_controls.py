@@ -50,7 +50,7 @@ def failure_document() -> dict:
     props["display"] = ui.keyword("none")
     doc.show("focus", op(">=", choice, 0))
     doc.bind("focus.top", "focus", "top", op("*", u(1), op("+", 378, op("*", choice, 20))))
-    doc.bind("focus.art", "focus", "image", S(doc.string("glow", "_white")))
+    doc.bind("focus.art", "focus", "image", S(doc.string("glow")))
     layers.append(ui.picture("focus", "_white", props, fit="fill"))
     canvas = ui.group("failure-canvas", {
         **ui.absolute(left=ui.length(50, "%"), top=ui.length(50, "%"), width=u(640), height=u(480)),
@@ -112,7 +112,7 @@ def controls_document() -> dict:
         if additive or image == "menu_box1":
             props["image-blend"] = ui.keyword("additive")
         if image:
-            doc.bind(name + ".image", name, "image", S(doc.string(image, "_white")))
+            doc.bind(name + ".image", name, "image", S(doc.string(image)))
         if show is not None:
             props["display"] = ui.keyword("none")
             doc.show(name, show)
@@ -223,6 +223,25 @@ def controls_document() -> dict:
             slider(name, layers, state, x, pos, op("==", focus, bindings["joy"][1].index(slot)), op("==", group, 8))
         section(name, AND(condition, NOT(pause), NOT(rules)), layers)
 
+    # Item_Model_Paint insets the square by one unit on each side.
+    def logo(name, x, y, side):
+        doc.show(name, S(doc.boolean("hasLogo")))
+        return {"id": name, "type": "model",
+                "properties": {**ui.absolute(ui.length((x+1)*100/640, "%"), ui.length((y+1)*100/480, "%"),
+                                             ui.length((side-2)*100/640, "%"), ui.length((side-2)*100/480, "%")),
+                               "display": ui.keyword("none"), "pointer-events": ui.keyword("none")},
+                "scene": {"parts": [{"model": S(doc.string("logoModel"))}], "lights": [],
+                          "origin": [S(doc.number("logo" + key)) for key in "XYZ"],
+                          "camera": [0, 0, 0], "rotation": [0, S(doc.number("logoYaw")), 0], "fov": 45}}
+
+    def halo(name, material, x, y, side, glow):
+        props = ui.absolute(ui.length(x*100/640, "%"), ui.length(y*100/480, "%"),
+                            ui.length(side*100/640, "%"), ui.length(side*100/480, "%"))
+        props["image-color"] = ui.colour([1, 1, 1, 1])
+        doc.bind(name + ".tint", name, "image-color", [glow, glow, glow, 1])
+        doc.bind(name + ".image", name, "image", S(doc.string(material)))
+        return ui.picture(name, "_white", props, fit="fill")
+
     # ui/ingame.menu shares the campaign artwork with ingamecontrols.menu.
     # Keep the Academy side lettering on the same timeline between pages.
     outcast_sp = AND(NOT(academy), NOT(multiplayer))
@@ -235,6 +254,9 @@ def controls_document() -> dict:
         picture("frame", "menu1", 0, 0, 640, 480),
         picture("saber", "menu3", 30, 0, 90, 480, additive=True, tint=(.8, .8, .8, 1)),
         picture("outcast", "menu4", 143, 12, 470, 93),
+        halo("sweep", "menu2", -425, -185, 1000, sel(pause_root, .7, .5)),
+        logo("emblem", -123, 48, 400),
+        halo("flare", "menu2b", -225, 15, 600, sel(pause_root, .3, .25)),
         picture("header", "menu_line", 125, 136, 500, 4),
     ])
     section("academy-art", AND(academy, OR(NOT(multiplayer), rules)), [
@@ -585,6 +607,12 @@ def controls_document() -> dict:
         picture("rules-blue", "menu3", 15, 0, 60, 480, additive=True),
         picture("rules-red", "menu3r", 75, 0, 60, 480, additive=True),
         picture("rules-logo", "menu4", 143, 12, 470, 93),
+        halo("rules-sweep", "menu2", -255, -50, 600, sel(topics, .3, .7)),
+        halo("rules-sweep-r", "menu2r", -195, 35, 600, sel(topics, .3, .7)),
+        logo("rules-emblem", -78, 83, 250),
+        logo("rules-emblem-r", -19, 167, 250),
+        halo("rules-flare", "menu2b", -155, 50, 400, .3),
+        halo("rules-flare-r", "menu2br", -95, 135, 400, .3),
         picture("rules-line", "menu_line", 125, 136, 500, 4),
         picture("rules-title", "menu_blendbox", 150, 145, 450, 16, additive=True),
         picture("rules-detail", "menu_box1", 300, 171, 300, 250, show=topics),
@@ -625,7 +653,7 @@ def controls_document() -> dict:
     x, y, w, h = rect("ruleView")
     right = op("+", x, op("-", w, 17))
     for image, top, height in (("scrollbar_arrow_up_a", op("+", y, 1), 16),
-                               ("scrollbar", op("+", y, 16), op("-", h, 31)),
+                               ("scrollbar", op("+", y, 16), sel(op(">", h, 31), op("-", h, 31), 0)),
                                ("scrollbar_arrow_dwn_a", op("+", y, op("-", h, 17)), 16),
                                ("scrollbar_thumb", S(doc.number("ruleThumb")), 16)):
         elements.append(positioned("rules-" + image, image, (right, top, 16, height), op(">", w, 0)))
@@ -656,7 +684,7 @@ def siege_document(objectives=False, briefing=False) -> dict:
         if color:
             props["image-color"] = ui.colour(list(color))
         else:
-            doc.bind(key + ".image", key, "image", S(doc.string(source or key, "_white")))
+            doc.bind(key + ".image", key, "image", S(doc.string(source or key)))
         if visible:
             props["display"] = ui.keyword("none")
             doc.show(key, S(doc.boolean(visible)))

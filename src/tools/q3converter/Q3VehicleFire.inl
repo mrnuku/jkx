@@ -123,36 +123,6 @@ static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output ) {
 	return true;
 }
 
-static bool VehicleRing( idLexer &lex, int &rings, idStr &profile ) {
-	idDict	fields;
-	range_t delay;
-	if ( !VehicleStageFields( lex, fields ) ||
-		 idStr::Icmp( fields.GetString( "media0" ), "gfx/effects/shock_ripple" ) || !delay.Read( fields, "delay" ) ) {
-		return false;
-	}
-	const int count = fields.GetInt( "count", "1" );
-	const int life	= fields.GetInt( "life" );
-	if ( life < 1 || count < 1 || count > 4 - rings ||
-		 ( count > 1 && idStr::FindText( fields.GetString( "spawnFlags" ), "evenDistribution" ) < 0 ) ) {
-		return false;
-	}
-	for ( int i = 0; i < count; ++i ) {
-		const int n = rings++;
-		profile += va( "\"life%d\" \"%d\"\n\"delay%d\" \"%d\"\n\"cull%d\" \"%d\"\n", n, life, n,
-					   jkx::ImpactDelayJK3( i, count, int( delay.v[ 0 ] ), int( delay.v[ 1 ] ) ), n,
-					   fields.GetInt( "cullrange" ) );
-		const char *const sizes[] = { "size", "size2" };
-		for ( const char *key : sizes ) {
-			profile += va( "\"%s_%d\" \"%g %g %g\"\n", key, n, fields.GetFloat( va( "%s.start", key ) ),
-						   fields.GetFloat( va( "%s.end", key ) ), fields.GetFloat( va( "%s.parm", key ) ) );
-		}
-		profile += va( "\"extent%d\" \"0 %g %g\"\n\"lengthSplit%d\" \"%g\"\n", n, fields.GetFloat( "length.start" ),
-					   fields.GetFloat( "length.end", fields.GetString( "length.start" ) ), n,
-					   fields.GetFloat( "length.parm" ) );
-	}
-	return true;
-}
-
 static bool VehicleMark( idLexer &lex, idStr &profile ) {
 	idDict	fields;
 	range_t radius;
@@ -262,7 +232,7 @@ static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &s
 				return false;
 			}
 		} else if ( !token.Icmp( "Cylinder" ) && effect == "ships/proton_impact" ) {
-			if ( !VehicleRing( lex, rings, profile ) ) {
+			if ( !ReadShockRipple( lex, rings, profile ) ) {
 				return false;
 			}
 		} else if ( !token.Icmp( "FxRunner" ) && ( effect == "atst/wall_impact" || effect == "blaster/sparks" ) ) {

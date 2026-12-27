@@ -22,6 +22,7 @@ public:
 	void PredictMountJK3MP( );
 	void SendGaugesJK3MP( int clientNum );
 	bool GaugesReadyJK3MP( ) const;
+	bool DisplayLockJK3MP( int &bank, int &start, bool &frozen ) const;
 
 	const jkx::vehicleGaugeMP_t &VehicleGaugesJK3MP( ) const {
 		return gauges;
@@ -83,10 +84,13 @@ private:
 	enum {
 		EVENT_HULL_SHIELD = rvVehicleAnimated::EVENT_MAXEVENTS,
 		EVENT_HULL_DISINTEGRATE,
-		EVENT_HULL_GAUGES
+		EVENT_HULL_GAUGES,
+		EVENT_HULL_LOCK
 	};
 
 	jkx::vehicleGaugeMP_t gauges;
+	jkx::vehicleLockMP_t  pilotLock;
+	void SendInstrumentJK3MP( int clientNum, int event, const idBitMsg &msg );
 	int					  nextGaugeUpdate = 0;
 	void ApplyGaugesJK3MP( );
 	int shieldDeadline = 0;

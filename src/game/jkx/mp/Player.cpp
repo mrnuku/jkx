@@ -3,6 +3,7 @@
 #include "Jump.h"
 #include "../gamesys/DamageView.h"
 #include "ArenaSound.h"
+#include "hud/Lagometer.h"
 #include "ai/BotHearing.h"
 #include "ai/Bot.h"
 #include "../../Weapon.h"
@@ -1467,6 +1468,38 @@ void jkxMultiplayerPlayer::UpdateAttackerMP( ) {
 	networkSystem->ServerSendReliableMessageNoDemo( entityNumber, msg );
 }
 
+// Optional engine notification immediately before ServerWriteSnapshot.
+// Neither a high ping nor a gap in sequence numbers proves a rate delay.
+extern "C"
+#if defined( _WIN32 )
+	__declspec( dllexport )
+#else
+	__attribute__( ( visibility( "default" ), used ) )
+#endif
+	void openQ4_SnapshotRateDelayed( int clientNum, int sequence ) {
+	if ( !gameLocal.isServer || clientNum < 0 || clientNum >= gameLocal.numClients ) {
+		return;
+	}
+	const idPlayer *player = gameLocal.GetClientByNum( clientNum );
+	if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<const jkxMultiplayerPlayer *>( player )->QueueRateDelayMP( sequence );
+	}
+}
+
+void jkxMultiplayerPlayer::QueueRateDelayMP( int sequence ) const {
+	// SNAPFLAG_RATE_DELAYED belongs to the receiving connection even in
+	// follow mode. Bypass spectator fanout and append after gameplay events.
+	byte	 buffer[ 10 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_UNRELIABLE_MESSAGE_EVENT );
+	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+	msg.WriteByte( EVENT_SNAPSHOT_RATE_DELAY );
+	msg.WriteLong( sequence );
+	gameLocal.QueueUnreliableMessage( entityNumber, msg );
+}
+
 void jkxMultiplayerPlayer::SendViewDamageMP( int count, int type ) {
 	// Unlike the audible pain event, damage feedback belongs only to
 	// the damaged view and its followers. Health deltas miss shield hits.
@@ -2308,6 +2341,12 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 			const int life = msg.ReadLong( );
 			jkx::buttonHoldJK3MP_t &hold = event == EVENT_BUTTON_HOLD ? buttonHold : repairHold;
 			hold.Receive( predicted.life, life, time, msg.ReadShort( ) );
+		}
+		return true;
+	}
+	if ( event == EVENT_SNAPSHOT_RATE_DELAY ) {
+		if ( gameLocal.isClient && gameLocal.GetLocalPlayer( ) == this && msg.GetRemainingReadBits( ) == 32 ) {
+			jkx::LagometerMP( ).Delayed( msg.ReadLong( ) );
 		}
 		return true;
 	}

@@ -58,6 +58,7 @@
 #include "../sp/force/PullDisarm.h"
 #include "../sp/force/Jump.h"
 #include "../jk3sp/Movement.h"
+#include "../script/MoveTask.h"
 #include "../sp/force/ThrowActor.h"
 #include "../jk3sp/force/HeldPowerRequest.h"
 #include "../jk3sp/force/ScriptThrow.h"
@@ -6260,8 +6261,7 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 	}
 	// Q3_TaskIDSet completes the previous navigation task. Keep the
 	// current name for translated joins, including a join after a save.
-	const int serial = spawnArgs.GetInt( "navgoal_serial" );
-	spawnArgs.SetInt( "navgoal_serial", serial >= 16777215 ? 1 : serial + 1 );
+	jkx::AssignMoveTask( spawnArgs );
 	spawnArgs.SetInt( "navgoal_owner_id", goal ? gameLocal.GetSpawnId( goal ) : 0 );
 	spawnArgs.Delete( "navgoal_arrived" );
 	spawnArgs.Delete( "navgoal_resume" );

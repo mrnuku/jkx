@@ -8797,6 +8797,7 @@ so first put back the callbacks captured when the module was loaded.
 =================
 */
 static void Com_UnloadGameModuleBinary( intptr_t handle, idCVarCompletionSnapshot &completions ) {
+	idAsyncNetwork::server.snapshotRateObserver = NULL;
 	completions.Restore();
 	completions.Clear();
 	Mem_UnregisterModuleStats( (memModuleStats_t) Sys_DLL_GetProcAddress( handle, MEM_MODULE_STATS_ENTRY_POINT ) );
@@ -8935,6 +8936,8 @@ void idCommonLocal::LoadGameDLL( void ) {
 	// counters into the engine's total. Optional symbol, so a module built
 	// before this existed is simply left out rather than rejected.
 	Mem_RegisterModuleStats( (memModuleStats_t) Sys_DLL_GetProcAddress( gameDLL, MEM_MODULE_STATS_ENTRY_POINT ) );
+	idAsyncNetwork::server.snapshotRateObserver = reinterpret_cast<idAsyncServer::snapshotRateObserver_t>(
+		Sys_DLL_GetProcAddress( gameDLL, "openQ4_SnapshotRateDelayed" ) );
 
 	game								= gameExport.game;
 	gameEdit							= gameExport.gameEdit;

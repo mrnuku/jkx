@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <fstream>
 #include <map>
 
 using namespace openq4::ui;
@@ -218,7 +219,49 @@ static void MovieRuntime( ) {
 	runtime.CloseDocument( );
 	Check( host.stopped.size( ) == 3 && host.stopped.back( ) == host.movies.back( ), "movie closes with document" );
 }
-int main() {
+
+static void ClassicRuntime( const char *path ) {
+	std::ifstream			input( path, std::ios::binary );
+	const std::string		source( ( std::istreambuf_iterator<char>( input ) ), std::istreambuf_iterator<char>( ) );
+	ModelHost				host;
+	Runtime					runtime( host );
+	std::vector<Diagnostic> diagnostics;
+	const bool				loaded = runtime.Initialize( ) && runtime.LoadDocument( source, path, diagnostics );
+	for ( const Diagnostic &d : diagnostics ) {
+		std::fprintf( stderr, "%s: %s\n", path, d.message.c_str( ) );
+	}
+	Check( loaded, "Classic RmlUi document loads" );
+	if ( !std::string( path ).ends_with( "classic_controls.rui" ) ) {
+		runtime.CloseDocument( );
+		return;
+	}
+	Viewport view;
+	view.width	= 1280;
+	view.height = 720;
+	std::string error;
+	Check( runtime.SetState( { { "hasLogo", true },
+							   { "logoModel", std::string( "models/jk2/map_objects/bespin/jk2logo.lwo" ) },
+							   { "logoYaw", 90.0 },
+							   { "logoX", 28.5 },
+							   { "pause", true } },
+							 error, .1 ) &&
+			   runtime.Frame( view, .1 ) && host.calls.size( ) == 1 && host.calls[ 0 ].scene.rotation[ 1 ] == 90 &&
+			   host.calls[ 0 ].scene.origin[ 0 ] == 28.5 && host.calls[ 0 ].scene.fov == 45,
+		   "Outcast campaign model" );
+	Check( runtime.SetState( { { "multiplayer", true }, { "rulesPage", 0.0 } }, error, .2 ) &&
+			   runtime.Frame( view, .2 ) && host.calls.size( ) == 3 && host.calls[ 1 ].lease != host.calls[ 2 ].lease,
+		   "Outcast Rules has independent views of the paired models" );
+	Check( runtime.SetState( { { "academy", true } }, error, .3 ) && runtime.Frame( view, .3 ) &&
+			   host.calls.size( ) == 3,
+		   "Academy uses its own artwork" );
+	runtime.CloseDocument( );
+	Check( host.released.size( ) == 3, "Classic closes its three model leases" );
+}
+
+int main( int argc, char **argv ) {
+	for ( int i = 1; i < argc; ++i ) {
+		ClassicRuntime( argv[ i ] );
+	}
 	MovieRuntime( );
 	SchemaAndTransactions( );
 	ActualRuntime( );

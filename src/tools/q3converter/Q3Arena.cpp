@@ -78,6 +78,16 @@ bool ReadSetupScript( idLexer &lexer, bool academy, const idStr &event, idDict &
 	return false;
 }
 
+// CIN_PlayCinematic prepends video/ only to a bare mapLoadName.
+idStr ArenaPreviewSource( const idStr &map ) {
+	const int	first = map.Cmpn( "mp/", 3 ) ? 0 : 3;
+	const char *leaf  = map.c_str( ) + first;
+	if ( !*leaf || strspn( leaf, "abcdefghijklmnopqrstuvwxyz0123456789_-" ) != size_t( map.Length( ) - first ) ) {
+		return "";
+	}
+	return ( first ? map : "video/" + map ) + ".roq";
+}
+
 bool ReadArena( const char *text, int length, const char *stem, bool academy, arena_t &arena ) {
 	idLexer lexer( arenaLexerFlags );
 	if ( length <= 0 || memchr( text, 0, length ) || !lexer.LoadMemory( text, length, "arena" ) ) {

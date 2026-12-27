@@ -1,4 +1,5 @@
 #include "WalkerOrder.h"
+#include "../../script/MoveTask.h"
 #include "../../../ai/AI_Manager.h"
 #include "../ai/Perception.h"
 #include "../../ai/AlertEvents.h"
@@ -149,8 +150,7 @@ void jkxMount::Event_StartNavGoal( const char *goalName ) {
 		return;
 	}
 	// A second order to the same marker supersedes the first join.
-	const int serial = spawnArgs.GetInt( "navgoal_serial" );
-	spawnArgs.SetInt( "navgoal_serial", serial >= 16777215 ? 1 : serial + 1 );
+	jkx::AssignMoveTask( spawnArgs );
 	spawnArgs.Set( "navgoal_task", goalName );
 	spawnArgs.Set( "walkerGoalName", goalName );
 	spawnArgs.SetInt( "walkerGoal", gameLocal.GetSpawnId( goal ) );

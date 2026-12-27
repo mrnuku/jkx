@@ -1,4 +1,15 @@
 #include "src/bse/ParticleMath.h"
+#include "src/game/jkx/weapon/ThermalCylinder.h"
+
+// Scepter slam schedules two unconditional ripples and two close-up rings.
+static_assert( jkx::ImpactDelayJK3( 1, 2, 0, 700 ) == 350 );
+static_assert( !jkx::CylinderVisible( -1, 800 ) && jkx::CylinderVisible( 0, 800 ) );
+static_assert( jkx::CylinderVisible( 1150 - 350, 800 ) && !jkx::CylinderVisible( 1151 - 350, 800 ) );
+static_assert( !jkx::CylinderVisible( 0, 0 ) );
+static_assert( jkx::ImpactVisibleJK3( 550, 302500 ) && !jkx::ImpactVisibleJK3( 550, 302501 ) );
+static_assert( jkx::ThermalRadius( 60, 140, 50, 0.5f ) == 80 );
+static_assert( jkx::ThermalRadius( 2, 140, 90, 0.5f ) == 36.5f );
+static_assert( jkx::ThermalRadius( 1, 160, 90, 0.5f ) == 40.75f );
 
 constexpr bool RavenQuadTurnXL( ) {
 	float h = 0, v = 0;

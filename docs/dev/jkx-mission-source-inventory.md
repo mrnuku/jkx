@@ -4100,3 +4100,9 @@ Q3_SetForwardMove and Q3_SetRightMove are stored on both SP actors. Outcast Clie
 Academy d71d53e8 g_navigator.h enables USENEWNAVSYSTEM. The corresponding g_active.cpp ClientAlterSpeed call is restricted to player zero. Keep NPC values readable without redirecting the NPC or removing the route speed penalty. Academy arena setters evaluate GET or RANDOM before the unsupported-axis warning without issuing movement. Preserve Q3_SetVelocity and its knockback interval. Outcast MP has no corresponding ICARUS setter.
 
 Native command and expression fixtures passed. Live checks remain for an Outcast forced droid, a routed Academy NPC and an arena warning with no motion.
+
+## XL150 Receiver ownership
+
+JK2SP 85f5846 code/game/Q3_Interface.cpp, JK3SP d71d53e8 code/game/Q3_Interface.cpp and JK3MP codemp/game/g_ICARUScb.c distinguish immediate writes from blocked placement. JK2MP has no corresponding campaign task path. Immediate model and brush writes, nonvoice commands, KILL and REMOVE advance DO. A blocked teleport claims the receiver move slot. A solidification retry uses its separate resize join. AssignMoveTask replaces the old token on MOVE, ROFF and NPC or walker navigation. Both adjacent and delayed WAIT observe the receiver. Existing VM and spawn arguments carry the state.
+
+Native script fixtures cover placement and replacement. Check interruption, save and restore and mover pivots in game. TaskChannels still needs explicit child RUN aggregation and CAMERA completion before general task closure.

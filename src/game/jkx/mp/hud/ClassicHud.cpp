@@ -195,10 +195,11 @@ static void DrawLagometerMP( const jkx::lagometer_t &samples ) {
 		}
 	}
 	for ( unsigned i = 0; i < 48; ++i ) {
-		const int ping = samples.snapshots[ ( samples.snapshotHead - 1 - i ) % samples.count ];
+		const unsigned column = ( samples.snapshotHead - 1 - i ) % samples.count;
+		const int	   ping	  = samples.snapshots[ column ];
 		if ( ping ) {
 			const float height = ping < 0 ? 24 : idMath::ClampFloat( 0, 24, ping * ( 24.0f / 900 ) );
-			renderSystem->SetColor( ping < 0 ? colorRed : colorGreen );
+			renderSystem->SetColor( ping < 0 ? colorRed : samples.rateDelayed[ column ] ? colorYellow : colorGreen );
 			renderSystem->DrawStretchPic( 640.0f - i, 384 - height, 1, height, 0, 0, 0, 0, white );
 		}
 	}

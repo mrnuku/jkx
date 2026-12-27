@@ -947,6 +947,16 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	// HUD on it keeps their HUD, as following them without a rig does.
 	const bool rigHidesOverlay = gameCameraRig.IsActive() &&
 		!( gameCameraRig.ShowsPlayerView() && g_showHud.GetBool() );
+	// Hidden overlays still consume scheduled pulses and echoes. A camera
+	// switch after the burst must not change its direction or restart it.
+	for ( int i = effectFlashes.Num( ) - 1; i >= 0; --i ) {
+		effectFlash_t &flash = effectFlashes[ i ];
+		if ( flash.scale < 0.0f && jkx::StartScheduledFlash( gameLocal.time, flash.start, flash.end ) ) {
+			flash.scale = EffectFlashScale( flash.point, *view );
+		} else if ( gameLocal.time > flash.end ) {
+			effectFlashes.RemoveIndex( i );
+		}
+	}
 	if ( !hide2D && !g_skipViewEffects.GetBool( ) && !rigHidesOverlay ) {
 		DrawEffectFlashes( *view );
 		if ( !jkxClassicHud::ClassicHudActive( ) ) {

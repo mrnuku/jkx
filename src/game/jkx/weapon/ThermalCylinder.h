@@ -1,6 +1,11 @@
 #pragma once
 
 namespace jkx {
+// FX_Add avoids freeing an effect until the clock passes its kill time.
+constexpr bool CylinderVisible( int age, int life ) {
+	return life > 0 && age >= 0 && age <= life;
+}
+
 // FxScheduler first culls a primitive against the view, then schedules
 // an evenly distributed group in steps of (max - min) / count.
 constexpr bool ImpactVisibleJK3( float range, float distanceSquared ) {

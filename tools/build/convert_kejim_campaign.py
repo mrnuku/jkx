@@ -686,6 +686,9 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
     # fetched directly by name, independently of the material bank.
     required = {f"textures/{title}/levelshots/" + ("ffa_raven.jpg" if title == "jk2" else "mp/ffa2.jpg"),
                 f"def/{title}mp_forcecfg.def", f"def/{title}/controls.def", f"materials/{title}/controls.mtr"}
+    if title == "jk2":
+        required.add("models/jk2/map_objects/bespin/jk2logo.lwo")
+        required.update(f"textures/jk2/gfx/menus/jk2logo_{face}.tga" for face in ("px", "nx", "py", "ny", "pz", "nz"))
     required.update(f"strings/{lang}_{title}_controls.lang" for lang in ("english", "french", "german", "spanish"))
     cues = (1, 2, 3, 4, 5, 6, 10, 32, *range(35, 53 if title == "jk2" else 47))
     announcer = "mothma" if title == "jk2" else "protocol"

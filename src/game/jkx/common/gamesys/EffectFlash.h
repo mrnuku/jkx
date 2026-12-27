@@ -1,6 +1,17 @@
 #pragma once
 
 namespace jkx {
+// AddScheduledEffects hands off a due primitive to FX_AddPrimitive.
+// Late movement can catch up, but a flash still gets its full lifetime.
+constexpr bool StartScheduledFlash( int now, int &start, int &end ) {
+	if ( now < start ) {
+		return false;
+	}
+	end += now - start;
+	start = now;
+	return true;
+}
+
 // CFlash::Init samples the view once. A nearby burst can still light
 // the view from behind, beyond 100 units it must be in the forward cone.
 constexpr float FlashScale( float distance, float facing, bool academyMP = false ) {

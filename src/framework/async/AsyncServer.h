@@ -194,6 +194,7 @@ typedef struct serverClient_s {
 	int					statsSnapshotsSent;
 	int					statsSnapshotBytes;
 	int					statsSendsRefusedByRate;
+	bool				snapshotRateDelayed;
 	// openQ4: frames run on a repeated command because this client's own had not
 	// come, and the first frame of the run in progress (-1 for none).
 	int					statsLateUsercmds;
@@ -209,15 +210,22 @@ class idAsyncServer {
 public:
 						idAsyncServer();
 
-	bool				InitPort( void );
-	void				ClosePort( void );
-	void				Spawn( void );
-	void				Kill( void );
-	void				ExecuteMapChange( void );
+						// Optional game-module observer, independent of the snapshot ABI.
+						typedef void ( *snapshotRateObserver_t )( int clientNum, int sequence );
+						snapshotRateObserver_t snapshotRateObserver = NULL;
 
-	int					GetPort( void ) const;
-	netadr_t			GetBoundAdr( void ) const;
-	bool				IsActive( void ) const { return active; }
+						bool InitPort( void );
+						void ClosePort( void );
+						void Spawn( void );
+						void Kill( void );
+						void ExecuteMapChange( void );
+
+						int GetPort( void ) const;
+						netadr_t GetBoundAdr( void ) const;
+
+						bool IsActive( void ) const {
+							return active;
+						}
 	int					GetDelay( void ) const { return gameTimeResidual; }
 	int					GetOutgoingRate( void ) const;
 	int					GetIncomingRate( void ) const;

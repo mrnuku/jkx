@@ -36,6 +36,17 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	mpMatchShiftOptionalDeadline( hyperSoundTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( turnaroundTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( nextVehicleFX, deltaMsec );
+	if ( pilotLock.start > 0 ) {
+		mpMatchShiftTimeOrigin( pilotLock.start, deltaMsec );
+	}
+	if ( gameLocal.isServer && spawnArgs.FindKey( "rocketTarget" ) ) {
+		int start  = spawnArgs.GetInt( "rocketLockTime" );
+		int expiry = spawnArgs.GetInt( "rocketTargetTime" );
+		mpMatchShiftOptionalDeadline( start, deltaMsec );
+		mpMatchShiftOptionalDeadline( expiry, deltaMsec );
+		spawnArgs.SetInt( "rocketLockTime", start );
+		spawnArgs.SetInt( "rocketTargetTime", expiry );
+	}
 	int until = spawnArgs.GetInt( "electrifyTime" );
 	if ( until > 0 ) {
 		mpMatchShiftOptionalDeadline( until, deltaMsec );
@@ -233,9 +244,10 @@ void jkxMount::CheckPilotMP( ) {
 }
 
 void jkxMount::SendGaugesJK3MP( int clientNum ) {
-	static_assert( EVENT_HULL_GAUGES < 256 );
+	static_assert( EVENT_HULL_LOCK < 256 );
 	if ( !pilotSpawnId || health <= 0 ) {
-		gauges = { };
+		gauges	  = { };
+		pilotLock = { };
 		return;
 	}
 	if ( !*spawnArgs.GetString( "veh_weap1" ) || ( clientNum < 0 && !gameLocal.isNewFrame ) ) {
@@ -252,6 +264,31 @@ void jkxMount::SendGaugesJK3MP( int clientNum ) {
 		 spawnArgs.GetInt( "ammoWarningLife" ) == pilotLife ) {
 		state.warning	   = spawnArgs.GetInt( "ammoWarning" );
 		state.warningUntil = spawnArgs.GetInt( "ammoWarningUntil" );
+	}
+	jkx::vehicleLockMP_t lock;
+	if ( state.lock != -1 ) {
+		lock = { pilotSpawnId,
+				 pilotLife,
+				 state.lock,
+				 spawnArgs.GetInt( "rocketLockTime" ),
+				 spawnArgs.GetInt( "chargingBank" ),
+				 spawnArgs.GetBool( "rocketLockFrozen" ) };
+	}
+	if ( clientNum >= 0 ? lock.MatchesGauges( state ) : lock.Changed( pilotLock ) ) {
+		byte	 data[ 18 ];
+		idBitMsg timing;
+		timing.Init( data, sizeof( data ) );
+		timing.BeginWriting( );
+		timing.WriteLong( lock.pilot );
+		timing.WriteLong( lock.life );
+		timing.WriteLong( lock.target );
+		timing.WriteLong( lock.start );
+		timing.WriteByte( lock.bank );
+		timing.WriteByte( lock.frozen );
+		SendInstrumentJK3MP( clientNum, EVENT_HULL_LOCK, timing );
+		if ( clientNum < 0 ) {
+			pilotLock = lock;
+		}
 	}
 	if ( clientNum < 0 && !state.Publish( gauges, gameLocal.time, nextGaugeUpdate ) ) {
 		return;
@@ -272,7 +309,13 @@ void jkxMount::SendGaugesJK3MP( int clientNum ) {
 		// transitions must reach the display without waiting for this timer.
 		gauges			= state;
 		nextGaugeUpdate = gameLocal.time + 150;
-		ServerSendInstanceEvent( EVENT_HULL_GAUGES, &msg, false, -1 );
+	}
+	SendInstrumentJK3MP( clientNum, EVENT_HULL_GAUGES, msg );
+}
+
+void jkxMount::SendInstrumentJK3MP( int clientNum, int event, const idBitMsg &msg ) {
+	if ( clientNum < 0 ) {
+		ServerSendInstanceEvent( event, &msg, false, -1 );
 		return;
 	}
 	byte	 packet[ MAX_EVENT_PARAM_SIZE + 16 ];
@@ -281,11 +324,30 @@ void jkxMount::SendGaugesJK3MP( int clientNum ) {
 	initial.BeginWriting( );
 	initial.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
 	initial.WriteLong( gameLocal.GetSpawnId( this ) );
-	initial.WriteByte( EVENT_HULL_GAUGES );
+	initial.WriteByte( event );
 	initial.WriteLong( gameLocal.time );
 	initial.WriteBits( msg.GetSize( ), idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
 	initial.WriteData( msg.GetData( ), msg.GetSize( ) );
 	networkSystem->ServerSendReliableMessage( clientNum, initial );
+}
+
+bool jkxMount::DisplayLockJK3MP( int &bank, int &start, bool &frozen ) const {
+	if ( health <= 0 ) {
+		return false;
+	}
+	if ( gameLocal.isServer ) {
+		bank   = spawnArgs.GetInt( "chargingBank" );
+		start  = spawnArgs.GetInt( "rocketLockTime" );
+		frozen = spawnArgs.GetBool( "rocketLockFrozen" );
+		return bank == 1 || bank == 2;
+	}
+	if ( !GaugesReadyJK3MP( ) || !pilotLock.MatchesGauges( gauges ) ) {
+		return false;
+	}
+	bank   = pilotLock.bank;
+	start  = pilotLock.start;
+	frozen = pilotLock.frozen;
+	return true;
 }
 
 bool jkxMount::GaugesReadyJK3MP( ) const {
@@ -318,6 +380,7 @@ void jkxMount::ReleaseReplicaMP( ) {
 }
 
 bool jkxMount::ClientStale( ) {
+	pilotLock = { };
 	StopExhaust( );
 	nextVehicleFX = 0;
 	ReleaseReplicaMP( );

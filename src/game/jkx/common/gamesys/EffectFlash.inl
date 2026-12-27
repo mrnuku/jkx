@@ -1,5 +1,12 @@
 #include "EffectFlash.h"
 
+static float EffectFlashScale( const idVec3 &point, const renderView_t &view ) {
+	idVec3		direction = point - view.vieworg;
+	const float distance  = direction.Normalize( );
+	return jkx::FlashScale( distance, direction * view.viewaxis[ 0 ],
+							gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
+}
+
 void idPlayerView::QueueEffectFlash( const char *name, const idVec3 &origin ) {
 	const bool pulse	  = !idStr::Icmp( name, "effects/jk2/demp2_pulse" );
 	const bool concussion = !idStr::Icmp( name, "effects/jk3/concussion_explosion" );
@@ -16,17 +23,12 @@ void idPlayerView::QueueEffectFlash( const char *name, const idVec3 &origin ) {
 		return;
 	}
 	const int now = gameLocal.time;
-	for ( int i = effectFlashes.Num( ) - 1; i >= 0; --i ) {
-		if ( now > effectFlashes[ i ].end ) {
-			effectFlashes.RemoveIndex( i );
-		}
-	}
 	effectFlash_t &flash = effectFlashes.Alloc( );
 	flash.point			 = origin;
 	flash.start			 = now + ( pulse ? 50 : 0 );
 	flash.end			 = flash.start + ( pulse ? 120 : 200 );
 	flash.pulse			 = pulse;
-	flash.scale			 = -1.0f;
+	flash.scale			 = !pulse && view ? EffectFlashScale( origin, *view ) : -1.0f;
 	flash.seed			 = now ^ effectFlashes.Num( );
 	flash.color.Set( 0.6f, 0.5f, 0.4f );
 	idRandom sample( flash.seed );
@@ -37,6 +39,7 @@ void idPlayerView::QueueEffectFlash( const char *name, const idVec3 &origin ) {
 		flash.color.z = 0.9843f + 0.0157f * sample.RandomFloat( );
 	} else if ( !pulse && jkx::FlashEcho( walker, rangeSquared, sample.RandomFloat( ) ) ) {
 		effectFlash_t echo = flash;
+		echo.scale		   = -1.0f;
 		echo.start		   = now + 100 + int( 50 * sample.RandomFloat( ) );
 		echo.end		   = echo.start + 150;
 		effectFlashes.Append( echo );
@@ -50,19 +53,9 @@ void idPlayerView::DrawEffectFlashes( const renderView_t &view ) {
 	const int now	= gameLocal.time;
 	idVec3	  total = vec3_origin;
 	for ( int i = effectFlashes.Num( ) - 1; i >= 0; --i ) {
-		effectFlash_t &flash = effectFlashes[ i ];
-		if ( now > flash.end ) {
-			effectFlashes.RemoveIndex( i );
-			continue;
-		}
+		const effectFlash_t &flash = effectFlashes[ i ];
 		if ( now < flash.start ) {
 			continue;
-		}
-		if ( flash.scale < 0.0f ) {
-			idVec3		direction = flash.point - view.vieworg;
-			const float distance  = direction.Normalize( );
-			flash.scale			  = jkx::FlashScale( distance, direction * view.viewaxis[ 0 ],
-													 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
 		}
 		const int age = now - flash.start;
 		idVec3	  rgb;

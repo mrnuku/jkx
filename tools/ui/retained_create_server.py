@@ -1357,6 +1357,9 @@ def _hero_map_card(doc: Document, portrait: dict, vr_cond: dict) -> dict:
     shot = picture("create-shot", "", {**FULL, "pointer-events": keyword("none")}, fit="cover")
     doc.bind("create-shot.image", "create-shot", "image", {"state": "create.shot"})
 
+    movie = picture("create-movie", "", {**FULL, "pointer-events": keyword("none")}, fit="fill")
+    doc.bind("create-movie.image", "create-movie", "image", {"state": "create.movie"})
+
     scrim = vector("create-hero-scrim", {**FULL, "pointer-events": keyword("none")}, [
         path("grad", [(0, 0), (_f(1), 0), (_f(1), _f(1)), (0, _f(1))],
              fill=linear((0, 0), (0, _f(1)), [(0, [0, 0, 0, 0.45]), (0.42, [0, 0, 0, 0.28]),
@@ -1473,7 +1476,7 @@ def _hero_map_card(doc: Document, portrait: dict, vr_cond: dict) -> dict:
         "position": keyword("relative"), "display": keyword("block"), "width": length(100, "%"),
         "height": length(118), "margin-bottom": length(8), "overflow": keyword("hidden"),
         "background-color": colour([0, 0, 0, 0.8]), "flex-shrink": number(0),
-    }, [shot, scrim, overlay, frame, hero_add])
+    }, [shot, movie, scrim, overlay, frame, hero_add])
     doc.bind("layout.create-shot-back.height", "create-shot-back", "height",
              {"op": "select", "args": [portrait, 96.0, {"op": "select", "args": [vr_cond, 134.0, 118.0]}]})
     return hero
@@ -2419,6 +2422,7 @@ def create_server_document() -> dict:
         "create.map_selected": {"type": "number", "initial": -1},
         "create.pick": {"type": "number", "initial": -1},
         "create.shot": {"type": "string", "initial": ""},
+        "create.movie": {"type": "string", "initial": ""},
         "create.selected_name": {"type": "string", "initial": ""},
         "create.selected_path": {"type": "string", "initial": ""},
         "create.summary_mode": {"type": "string", "initial": ""},

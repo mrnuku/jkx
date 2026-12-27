@@ -59,6 +59,10 @@ static bool BossMaterial( assetSet_t &assets, const idStr &root, const idStr &sh
 			common->Warning( "jkxQ3Convert: cannot bind boss image %s%s", image.c_str( ), extension );
 			return false;
 		}
+		if ( leaf == "shock_ripple" ) {
+			ShockRippleStages( materials, path );
+			continue;
+		}
 		materials += "{\n";
 		if ( rate ) {
 			materials +=
@@ -128,7 +132,7 @@ static void BossTail( idStr &fx, const runnerStage_t &stage, int i, const idStr 
 }
 
 static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name, idDict &seen, idStr &materials,
-						idStr &sounds ) {
+						idStr &sounds, idStr &definitions ) {
 	const idStr		 path = va( "effects/%s.efx", name );
 	assetReference_t source;
 	idList<byte>	 bytes;
@@ -144,9 +148,20 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 	idStr		fx	 = "effect " + dest + "\n{\nsize 4096\n";
 	idToken		type;
 	int			i = 0;
+	int			rings = 0;
+	idStr		profile;
+	idStr		ripple;
 	while ( lex.ReadToken( &type ) ) {
 		if ( !type.Icmp( "repeatDelay" ) ) {
 			lex.SkipRestOfLine( );
+			continue;
+		}
+		if ( !type.Icmp( "Cylinder" ) ) {
+			if ( ++i > 32 || !ReadShockRipple( lex, rings, profile ) ||
+				 !BossMaterial( assets, root, "gfx/effects/shock_ripple", false, seen, materials, ripple ) ) {
+				common->Warning( "jkxQ3Convert: unsupported %s cylinder line %d", name, lex.GetLineNum( ) );
+				return false;
+			}
 			continue;
 		}
 		runnerStage_t stage;
@@ -158,10 +173,9 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 		stage.sound			= !type.Icmp( "Sound" );
 		stage.light			= !type.Icmp( "Light" );
 		stage.shake			= !type.Icmp( "CameraShake" );
-		shape.cylinder		= !type.Icmp( "Cylinder" );
 		const bool line		= !type.Icmp( "Line" ) || stage.electricity;
 		const bool decal	= !type.Icmp( "Decal" );
-		const bool oriented = !type.Icmp( "OrientedParticle" ) || shape.cylinder;
+		const bool oriented = !type.Icmp( "OrientedParticle" );
 		const bool visual	= stage.tail || oriented || decal || line || !type.Icmp( "Particle" );
 		if ( !( stage.sound || stage.light || stage.shake || visual ) || ++i > 32 ||
 			 !ReadRunnerStage( lex, stage, true, true, visual, &shape ) ) {
@@ -239,11 +253,16 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 			RunnerParticle( fx, stage, i, material, false, NULL, oriented );
 		}
 	}
+	if ( rings ) {
+		definitions += "entityDef ripple/" + dest + " {\n\"spawnclass\" \"jkxThermalShockwave\"\n";
+		definitions += va( "\"material\" \"%s\"\n\"rings\" \"%d\"\n\"constantAlpha\" \"1\"\n", ripple.c_str( ), rings );
+		definitions += profile + "}\n";
+	}
 	fx += "}\n";
 	return !lex.HadError( ) && i && WriteAsset( dest + ".fx", fx.c_str( ), fx.Length( ) );
 }
 
-bool ExportBossEffects( assetSet_t &assets, bool academy ) {
+bool ExportBossEffects( assetSet_t &assets, bool academy, idStr &definitions ) {
 	const char *const scepter[] = { "scepter/beam_warmup",	 "scepter/slam_warmup",	  "scepter/impact",
 									"scepter/slam",			 "scepter/recharge",	  "scepter/sword",
 									"scepter/invincibility", "force/kothos_recharge", NULL };
@@ -254,7 +273,7 @@ bool ExportBossEffects( assetSet_t &assets, bool academy ) {
 	idStr			  materials;
 	idStr			  sounds;
 	for ( const char *const *entry = academy ? scepter : mech; *entry; ++entry ) {
-		if ( !BossEffect( assets, root, *entry, seen, materials, sounds ) ) {
+		if ( !BossEffect( assets, root, *entry, seen, materials, sounds, definitions ) ) {
 			return false;
 		}
 	}

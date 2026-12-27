@@ -221,6 +221,7 @@ public:
 	void RecordPainMP( int damage, int armorSave, const char *damageDefName, const idVec3 &direction );
 	void DamageFeedbackMP( );
 	void UpdateAttackerMP( );
+	void QueueRateDelayMP( int sequence ) const;
 
 	int LastAttackerMP( int viewId ) const {
 		return viewId == attackerViewMP ? attackerIdMP : -1;
@@ -961,7 +962,8 @@ private:
 		EVENT_SHIELD_HIT,
 		EVENT_DISINTEGRATE,
 		EVENT_VIEW_DAMAGE,
-		EVENT_VIEW_ATTACKER
+		EVENT_VIEW_ATTACKER,
+		EVENT_SNAPSHOT_RATE_DELAY
 	};
 
 	bool attackerSeenMP = false;

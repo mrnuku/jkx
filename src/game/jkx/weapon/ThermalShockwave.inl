@@ -83,14 +83,15 @@ void jkxThermalShockwave::DrawRings( const idDict *profile, bool impact, int see
 				life += sample.RandomInt( longest - life + 1 );
 			}
 		}
-		if ( age < 0 && life > 0 ) {
-			alive = true;
-		} else if ( age >= 0 && age < life ) {
+		if ( jkx::CylinderVisible( age, life ) ) {
 			DrawCylinder( i, *profile, float( age ) / life, impact );
 			alive = true;
-		} else if ( handles[ i ] != -1 ) {
-			gameRenderWorld->FreeEntityDef( handles[ i ] );
-			handles[ i ] = -1;
+		} else {
+			alive |= age < 0 && life > 0;
+			if ( handles[ i ] != -1 ) {
+				gameRenderWorld->FreeEntityDef( handles[ i ] );
+				handles[ i ] = -1;
+			}
 		}
 	}
 	if ( !alive ) {
@@ -156,10 +157,11 @@ void jkxThermalShockwave::DrawCylinder( int ring, const idDict &profile, float a
 	effect.bounds		  = tris->bounds.Expand( 1.0f );
 	// Fade the additive stage through its RGB modulation.
 	const idVec4 tint = impact ? profile.GetVec4( va( "tint%d", ring ) ) : colorWhite;
+	const float	 alpha = tint.w * ( profile.GetBool( "constantAlpha" ) ? 1.0f : 1.0f - age );
 	for ( int i = 0; i < 3; ++i ) {
-		effect.shaderParms[ i ] = tint[ i ] * tint.w * ( 1.0f - age );
+		effect.shaderParms[ i ] = tint[ i ] * alpha;
 	}
-	effect.shaderParms[ SHADERPARM_ALPHA ] = tint.w * ( 1.0f - age );
+	effect.shaderParms[ SHADERPARM_ALPHA ] = alpha;
 	if ( handles[ ring ] == -1 ) {
 		handles[ ring ] = gameRenderWorld->AddEntityDef( &effect );
 	} else {

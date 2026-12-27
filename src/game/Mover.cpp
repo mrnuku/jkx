@@ -9,6 +9,7 @@
 #include "jkx/entity/Usable.h"
 #include "jkx/entity/TargetActions.h"
 #include "jkx/script/Motion.h"
+#include "jkx/script/MoveTask.h"
 #include "jkx/common/gamesys/WorldSound.h"
 #include "jkx/entity/BinaryPolicy.h"
 #include "jkx/sp/Inventory.h"
@@ -1841,6 +1842,7 @@ int idEntity::BeginRoff( int clip, int scope, const idAngles &angles ) {
 	spawnArgs.SetInt( "roff_token", token );
 	if ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK3 ) {
 		// A loop restarts the trajectory without assigning a new ICARUS task.
+		jkx::AssignMoveTask( spawnArgs );
 		spawnArgs.SetInt( "roff_assignment", token );
 	}
 	spawnArgs.SetInt( "roff_scope", scope );
@@ -1938,13 +1940,16 @@ void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, fl
 	// A combined MOVE shares one ID across navigation and facing. A turn
 	// releases that join without stopping the physical translation.
 	if ( origin || ( milliDegrees && spawnArgs.GetBool( "script_move_with_angles" ) ) ) {
-		spawnArgs.Delete( "script_move_task" );
+		if ( origin ) {
+			jkx::AssignMoveTask( spawnArgs );
+		} else {
+			spawnArgs.Delete( "script_move_task" );
+		}
 		spawnArgs.SetBool( "script_move_with_angles", origin && milliDegrees );
 		idThread::ObjectMoveDone( move_thread, this );
 		move_thread = 0;
 	}
 	if ( origin ) {
-		spawnArgs.Delete( "roff_assignment" );
 		const bool toSecond = !spawnArgs.GetBool( "script_to_pos2" );
 		if ( jkx::OpenScriptPortal( gameLocal.isMultiplayer, toSecond, spawnArgs.GetBool( "script_travel" ),
 									spawnArgs.GetBool( "adjust_area_portals" ) ) ) {
