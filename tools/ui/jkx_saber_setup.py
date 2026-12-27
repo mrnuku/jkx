@@ -1,0 +1,55 @@
+"""Academy multiplayer saber popup beneath native animated materials, models and labels."""
+from __future__ import annotations
+
+import build_retained_screens as ui
+from remastered_hud_base import HudDocument, S, op
+
+
+def saber_setup_document() -> dict:
+    doc = HudDocument("jkx.saber_setup")
+
+    def picture(name, x, y, width, height, image=None, color=(1, 1, 1, 1)):
+        # Match the MP pointer and preview's independent 640x480 axis scaling.
+        props = ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),
+                            ui.length(width * 100 / 640, "%"), ui.length(height * 100 / 480, "%"))
+        props["image-color"] = ui.colour(list(color))
+        if image:
+            doc.bind(name + ".image", name, "image", S(doc.string(image, "_white")))
+        return ui.picture(name, "_white", props, fit="fill")
+
+    def frame(name, x, y, width, height, color, brightness=None):
+        # One virtual pixel on each axis, including at widescreen aspect ratios.
+        sides = [picture(name + "-top", x, y, width, 1, color=color),
+                 picture(name + "-bottom", x, y + height - 1, width, 1, color=color),
+                 picture(name + "-left", x, y + 1, 1, height - 2, color=color),
+                 picture(name + "-right", x + width - 1, y + 1, 1, height - 2, color=color)]
+        if brightness:
+            level = S(doc.number(brightness, 1))
+            tint = [op("*", channel, level) for channel in color[:3]] + [color[3]]
+            for side in sides:
+                doc.bind(side["id"] + ".tint", side["id"], "image-color", tint)
+        return sides
+
+    hidden = {**ui.FULL, "display": ui.keyword("none")}
+    layers = [picture("backdrop", 106, 41, 430, 425, "background")]
+    for name, top, height in (("single", 98, 120), ("primary", 92, 55), ("secondary", 162, 55)):
+        items = frame(name, 307, top, 160, height, (0, 0, .8, 1))
+        items.extend((picture(name + "-up", 450, top + 1, 16, 16, "up"),
+                      picture(name + "-track", 450, top + 16, 16, height - 31, "track"),
+                      picture(name + "-down", 450, top + height - 17, 16, 16, "down"),
+                      picture(name + "-thumb", 450, top + 1, 16, 16, "thumb")))
+        doc.bind(name + ".thumb", name + "-thumb", "top", op("*", S(doc.number(name + "_thumb")), 100 / 480))
+        doc.show(name, S(doc.boolean(name)))
+        layers.append(ui.group(name, hidden, items))
+    for hand, x in enumerate((122, 377)):
+        swatches = []
+        for i in range(6):
+            name = f"swatch{hand * 6 + i}"
+            swatches.extend(frame(name, x + 25 * i, 239, 24, 24, (.33, .33, .5, 1), name))
+        if hand:
+            doc.show("second-colors", S("secondary"))
+            layers.append(ui.group("second-colors", hidden, swatches))
+        else:
+            layers.extend(swatches)
+    layers.extend(frame("apply", 247, 402, 150, 32, (1, .682, 0, 1)))
+    return doc.build(ui.group("saber-root", ui.FULL, layers))

@@ -94,12 +94,12 @@ static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
 			if ( move ) {
 				return;
 			}
-			if ( ( hit == 1 || hit == 2 ) && saberDraft.mouseX >= 448 ) {
+			if ( ( hit == 1 || hit == 2 ) && saberDraft.mouseX > jkx::saberListMP_t::scrollbarX ) {
 				const jkx::saberListMP_t list = saberDraft.List( hit );
 				const int				 y	  = saberDraft.mouseY;
 				if ( y < list.top + 16 ) {
 					saberDraft.Scroll( hit, -1 );
-				} else if ( y >= list.top + list.height - 16 ) {
+				} else if ( y > list.top + list.height - 16 ) {
 					saberDraft.Scroll( hit, 1 );
 				} else if ( y < list.Thumb( ) || y >= list.Thumb( ) + 16 ) {
 					saberDraft.Scroll( hit, y < list.Thumb( ) ? -list.Rows( ) : list.Rows( ) );

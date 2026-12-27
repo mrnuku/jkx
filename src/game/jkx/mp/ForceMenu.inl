@@ -70,6 +70,10 @@ static void ClosePlayerSetupMP( bool userClose ) {
 
 void jkx::CloseForceMenuMP( ) {
 	ClosePlayerSetupMP( false );
+	if ( saberDraft.document ) {
+		uiManager->DeAlloc( saberDraft.document );
+		saberDraft.document = NULL;
+	}
 	setupReturnFocusMP = -1;
 	if ( editingSabers || editingCampaignSabers ) {
 		// Multiplayer returns through mpGame.Draw before the SP cleanup pass.

@@ -91,11 +91,11 @@ const char *saberMenu_t::Hilt( int row, int offset ) const {
 
 saberListMP_t saberMenu_t::List( int row ) const {
 	if ( row != 1 && row != 2 ) {
-		return { 96, 120, 0, -1, 0 };
+		return SaberHiltListMP( false, 0, 0 );
 	}
 	const bool	  dual	  = Category( ) == 4;
 	const int	  current = row == 1 ? primary : secondary;
-	saberListMP_t list	  = { dual ? 90 + ( row - 1 ) * 70 : 96, dual ? 55 : 120, 0, -1, first[ row - 1 ] };
+	saberListMP_t list	  = SaberHiltListMP( dual, row - 1, first[ row - 1 ] );
 	if ( !current ) {
 		return list;
 	}
@@ -130,9 +130,8 @@ void saberMenu_t::Move( int dx, int dy ) {
 }
 
 int saberMenu_t::Hit( int &index ) const {
-	index = -1;
-	if ( MenuRect( mouseX, mouseY, 120, 112, 160, 48 ) ) {
-		index = ( mouseY - 112 ) / 16;
+	index = SaberTypeHitMP( mouseX, mouseY );
+	if ( index >= 0 ) {
 		return 0;
 	}
 	for ( int hand = 0; hand < ( Category( ) == 4 ? 2 : 1 ); ++hand ) {
@@ -141,12 +140,12 @@ int saberMenu_t::Hit( int &index ) const {
 			return 3 + hand;
 		}
 		const saberListMP_t list = List( hand + 1 );
-		if ( MenuRect( mouseX, mouseY, 305, list.top, 160, list.height ) ) {
-			index = mouseX < 448 ? list.Index( mouseY ) : -1;
+		if ( MenuRect( mouseX, mouseY, list.left, list.top, list.width, list.height ) ) {
+			index = mouseX < list.scrollbarX ? list.Index( mouseY ) : -1;
 			return 1 + hand;
 		}
 	}
-	return MenuRect( mouseX, mouseY, 265, 400, 110, 32 ) ? 5 : -1;
+	return SaberApplyHitMP( mouseX, mouseY ) ? 5 : -1;
 }
 
 bool saberMenu_t::Select( int row, int index ) {

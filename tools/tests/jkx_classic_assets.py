@@ -556,12 +556,40 @@ def check_moves(game):
                 raise ValueError(f"{language} Moves")
 
 
-def check_media(game):
+def check_saber_setup(game):
+    """Match the installed MP popup to the two hilt layouts and PK3-derived material paths."""
+    name = "guis/hud/saber_setup.rui"
+    with zipfile.ZipFile(game / "jkx.pk4") as package:
+        data = package.read(name)
+    if data != (ROOT / "content/jkx" / name).read_bytes():
+        raise ValueError("Stale Academy saber popup")
+    doc = json.loads(data[data.index(b"{"):])
+    bindings = {b["id"]: b["value"] for b in doc["bindings"]}
+    groups = {node["id"]: node for node in doc["root"]["children"]}
+    for group, top in (("single", 98), ("primary", 92), ("secondary", 162)):
+        parts = {node["id"]: node["properties"] for node in groups[group]["children"]}
+        edge = parts[group + "-top"]
+        if (round(edge["left"]["value"] * 6.4), round(edge["top"]["value"] * 4.8)) != (307, top):
+            raise ValueError(f"{group} hilt list and mouse bounds disagree")
+        if bindings[group + ".thumb"]["args"][0] != {"state": group + "_thumb"}:
+            raise ValueError(f"{group} hilt list lost its own scrollbar")
+    if bindings["secondary.show"] != bindings["second-colors.show"]:
+        raise ValueError("Off-hand swatches outlive the second list")
     menu = (game / "materials/jk3/saber_menu.mtr").read_text(encoding="utf8")
-    for image in ("scrollbar.jpg", "scrollbar_thumb.jpg", "scrollbar_arrow_up_a.tga", "scrollbar_arrow_dwn_a.tga"):
-        path = f"textures/jk3/saber_menu/{image}"
-        if f"jk3/saber_menu/{Path(image).stem}\n" not in menu or f"map {path}\n" not in menu or not (game / path).stat().st_size:
-            raise ValueError(f"Missing Classic scrollbar binding {path}")
+    images = ["menu_box_dark.tga", "scrollbar.jpg", "scrollbar_thumb.jpg",
+              "scrollbar_arrow_up_a.tga", "scrollbar_arrow_dwn_a.tga", "menu_buttonback.jpg", "menu_blendbox.jpg"]
+    images.extend(f"saber_icon_{color}.jpg" for color in ("blue", "green", "orange", "purple", "yellow", "red"))
+    for image in images:
+        material = f"jk3/saber_menu/{Path(image).stem}\n"
+        _, found, tail = menu.partition(material)
+        block = tail.split("\n}\n", 1)[0]
+        paths = re.findall(r"^map (textures/jk[3x]/gfx/menus/\S+)$", block, re.M)
+        if not found or len(paths) != 1 or Path(paths[0]).name != image or not (game / paths[0]).stat().st_size:
+            raise ValueError(f"Missing Classic saber binding {image}")
+
+
+def check_media(game):
+    check_saber_setup(game)
     check_moves(game)
     source = (game / "def/jk3_classic.def").read_text(encoding="utf8")
     rects = re.findall(r'^"(?!color_)(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
@@ -708,8 +736,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--menu-root", type=Path, help="check only menu exports in this jkx game directory")
     parser.add_argument("--title", choices=("jk2", "jk3"), help="limit isolated menu checks to one title")
+    parser.add_argument("--saber-setup", action="store_true", help="check the staged Academy saber popup only")
     args = parser.parse_args()
-    if args.menu_root:
+    if args.saber_setup:
+        check_saber_setup(ROOT / ".install/jkx")
+    elif args.menu_root:
         check_menu(args.menu_root, args.title)
     elif args.title:
         parser.error("--title requires --menu-root")

@@ -39,10 +39,10 @@ static void DrawForceStarsMP( const jkx::forceMenu_t &menu, int power, float x, 
 	renderSystem->SetColor( colorWhite );
 }
 
+#include "PlayerSetup.inl"
 #include "../../jk3mp/SaberMenuHud.inl"
 #include "../../jk3sp/weapon/SaberMenuHud.inl"
 
-#include "PlayerSetup.inl"
 
 bool jkxClassicMatchHud::DrawForceMenu( ) {
 	if ( gameLocal.isMultiplayer && jkx::CurrentForceMenuMP( ) &&
