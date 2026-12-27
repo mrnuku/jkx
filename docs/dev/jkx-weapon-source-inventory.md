@@ -2932,3 +2932,7 @@ Academy arena NPC fire shares ShootThink burst timing for infantry and Boba. Con
 Bowcaster flight retains the enhanced beam and restores the authored shot cylinder and glow in both titles and modes. BindWalkerShotSP selects the AT-ST side shot before pilot handoff in both campaigns. ExportBoltCone and PresentBoltCone preserve independent line stages, scroll and model axes. Native BSE clamps the implicit Outcast millisecond to two, Academy specifies ten. Check moving heads, muzzle handoff and lifetime live.
 
 Academy AnimalNPC and SpeederNPC AnimateRiders select armed idle, look and turbo blends before seat playback. RiderAttack follows the saber side and turbo decision. PM_VehicleWeaponAnimate skips passengers, fighters and walkers. Check live passenger station control and release with a saved rider.
+
+### XL408 Host controls and arena effects
+
+Both MP ShieldThink paths clear pain before the final drain, unlike a blocked solid retry. Pause shifts the next tick. ShieldRemove stops the loop before the 100 ms tail. Check late join and expiry audio. The native mesh still differs from the original repeated line effect.

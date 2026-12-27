@@ -22,6 +22,17 @@ static bool HasScriptBehavior( const idDict &args ) {
 	return false;
 }
 
+bool jkx::RoffReceiverJK3MP( const idEntity &entity ) {
+	// Compute on both peers from initial map keys, before server-only
+	// association or BSET replacement. The converter numbers tracks from 0.
+	if ( !gameLocal.world || gameLocal.GameVariant( ) != gameVariant_t::JK3MP || entity.GetGameTitle( ) != GAME_JK3 ) {
+		return false;
+	}
+	return RoffReceiverJK3MP( *gameLocal.world->spawnArgs.GetString( "roff_0_name" ) != 0,
+							  *entity.spawnArgs.GetString( "source_script_targetname" ) != 0,
+							  HasScriptBehavior( entity.spawnArgs ) );
+}
+
 void jkx::AssociateScriptAlias( idEntity &entity ) {
 	idDict &args = entity.spawnArgs;
 	if ( !*args.GetString( "source_targetname" ) || *args.GetString( "source_script_targetname" ) ||
@@ -858,7 +869,8 @@ static void Affect( idEntity &owner, const char *target, const char *callback, c
 		// TYPE_FLUSH replaces the receiver's full return chain, including
 		// world runners interrupted by another script or cinematic scope.
 		idThread::FlushActorCallbacks( gameLocal.GetSpawnId( receiver ) );
-		if ( receiver->IsType( idMover::GetClassType( ) ) || receiver->spawnArgs.GetBool( "roff_named_sp" ) ) {
+		if ( receiver->IsType( idMover::GetClassType( ) ) || receiver->spawnArgs.GetBool( "roff_named_sp" ) ||
+			 receiver->spawnArgs.GetBool( "roff_named_mp" ) ) {
 			receiver->CancelRoff( scope );
 		}
 	}

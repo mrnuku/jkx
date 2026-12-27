@@ -19,6 +19,17 @@ constexpr int ShieldDrainMP( bool siege, bool solid ) {
 	return solid ? ShieldHealthMP( siege ) / 25 : 1;
 }
 
+struct shieldTickMP_t {
+	int	 health;
+	bool clearPain;
+};
+
+// ShieldThink clears the pain material even on the last drain. A blocked
+// ShieldGoSolid retry spends one point but leaves that material untouched.
+constexpr shieldTickMP_t ShieldTickMP( int health, bool siege, bool solid ) {
+	return { health - ShieldDrainMP( siege, solid ), solid };
+}
+
 constexpr bool ShieldPassMP( bool teams, bool owner, bool sameTeam ) {
 	return teams ? sameTeam : owner;
 }

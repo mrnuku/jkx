@@ -1,5 +1,6 @@
 // Raven JK2MP and JK3MP g_items.c PlaceShield / CreateShield / ShieldThink.
 #include "../../Game_local.h"
+#include "../../mp/match/MatchDeadline.h"
 #include "PortableShield.h"
 #include "../mp/ShieldHit.h"
 #include "../mp/Holdable.h"
@@ -258,6 +259,11 @@ bool jkxPortableShield::Pain( idEntity *inflictor, idEntity *attacker, int damag
 	return true;
 }
 
+void jkxPortableShield::ThinkMatchPaused( int deltaMsec ) {
+	idEntity::ThinkMatchPaused( deltaMsec );
+	mpMatchShiftOptionalDeadline( nextThink, deltaMsec );
+}
+
 void jkxPortableShield::Think( ) {
 	if ( gameLocal.isClient ) {
 		Present( );
@@ -277,7 +283,11 @@ void jkxPortableShield::Think( ) {
 		}
 	}
 	if ( now >= nextThink ) {
-		health -= jkx::ShieldDrainMP( siege, !IsHidden( ) );
+		const jkx::shieldTickMP_t tick = jkx::ShieldTickMP( health, siege, !IsHidden( ) );
+		if ( tick.clearPain ) {
+			DamageField( false );
+		}
+		health = tick.health;
 		if ( health <= 0 ) {
 			RemoveField( );
 			return;
@@ -292,7 +302,6 @@ void jkxPortableShield::Think( ) {
 				nextThink = now + 1000;
 			}
 		} else {
-			DamageField( false );
 			nextThink = now + 1000;
 		}
 	}
@@ -306,7 +315,8 @@ void jkxPortableShield::Killed( idEntity *inflictor, idEntity *attacker, int dam
 
 void jkxPortableShield::RemoveField( ) {
 	fl.takedamage = false;
-	StopSound( SND_CHANNEL_BODY, false );
+	// ShieldRemove clears the loop now, before the 100 ms entity tail.
+	StopSound( SND_CHANNEL_BODY, true );
 	StartSound( "snd_off", SND_CHANNEL_ANY, 0, true, NULL );
 	PostEventMS( &EV_Remove, 100 );
 }

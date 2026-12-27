@@ -2413,9 +2413,16 @@ int main() {
                 CHECK(vars["g_allowVote"] == "42" && vars["si_allowVoting"] == "1");
                 s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_allowVote"] == "42" && vars["si_allowVoting"] == "0");
-                create->state["create.slot"] = "35"; create->state["create.password"] = "invite";
+                CampaignSoundWorld hostAudio;
+                s.menuSoundWorld = &hostAudio;
+                s.HandleRetainedSessionRequest(create, "createArenaButton");
+                create->state["create.slot"] = "35"; create->state["create.password"] = "invitations";
                 s.HandleRetainedSessionRequest(create, "createDraft");
-                CHECK(vars["si_usePass"] == "1" && vars["g_password"] == "invite");
+                CHECK(vars["si_usePass"] == "1" && vars["g_password"] == "invitati");
+                CHECK(hostAudio.sounds.size() == 2 && hostAudio.sounds[0] == hostAudio.sounds[1]);
+                CHECK(hostAudio.sounds[0] == (create->state["create.draft.academy"] == "1" ?
+                    "sound/jk3/interface/button1" : "sound/jk2/interface/button1"));
+                s.menuSoundWorld = nullptr;
                 create->state["create.password"] = ""; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["si_usePass"] == "0" && vars["g_password"].empty());
                 create->state["create.slot"] = "40"; create->state["create.draft.rate"] = "64000";
@@ -6174,7 +6181,7 @@ def check_create_server(menu: str) -> None:
         {'createBack', 'createMap', 'createStart', 'createName', 'createMapCycle', 'createPassword', 'createRconPassword',
          'createMapsNewer', 'createMapsOlder', 'createBanList', 'createBanPick', 'createBanRemove', 'createMotd',
          'createAdminPassword', 'createRefPassword', 'createRevert', 'createResetDefaults',
-         'createMapSearch', 'createMapSearchClear', 'createMapAllModes', 'createDraft',
+         'createMapSearch', 'createMapSearchClear', 'createMapAllModes', 'createDraft', 'createArenaButton',
          'createCycleAddSelected', 'createCycleAddRow', 'createCycleSelect', 'createCycleMoveUp', 'createCycleMoveDown',
          'createCycleRemove', 'createCycleDuplicate', 'createCycleResetStep', 'createCycleShuffle', 'createCycleClear',
          'createCycleFillMode', 'createCycleSave', 'createCycleDeleteSaved'}
@@ -6216,7 +6223,7 @@ def check_create_server(menu: str) -> None:
     policy = {ident: (control.get('masked', False), control.get('allowEmpty', False), control['maxBytes'])
               for ident, control in controls.items() if control['role'] == 'text'}
     assert policy == {'create-name': (False, False, 25), 'create-mapcycle': (False, True, 200),
-                      'advanced-password': (True, True, 16), 'arena-password': (True, True, 16),
+                      'advanced-password': (True, True, 8), 'arena-password': (True, True, 8),
                       'create-password': (True, True, 16), 'create-rconpassword': (True, True, 16),
                       'create-map-search': (False, True, 31), 'cycle-save-name': (False, False, 40),
                       # the Create Server audit (30 November 2026)

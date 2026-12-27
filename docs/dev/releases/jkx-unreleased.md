@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer host controls use the original password field positions, eight-character limit and button sounds.
+- Multiplayer weapon and powerup stands project light again. Refresh both titles’ converted bolt effects to see the new assets. Portable shields stop humming when they expire.
+
 - Classic Setup now opens on the original Video page in both campaigns. Change presets, full screen, texture detail or filtering, then apply or discard edits. The Display button keeps modern resolutions and renderer settings accessible.
 - Outcast multiplayer keeps Bowcaster cylinders visible up close. Academy multiplayer follows the near-effect setting and retains distant impact marks.
 - Refresh converted Academy droids to use their authored sight, hearing and movement settings.

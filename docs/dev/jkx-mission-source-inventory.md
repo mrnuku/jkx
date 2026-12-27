@@ -4226,3 +4226,7 @@ The task restore fixture now registers a camera skip, inserts a callback on an i
 Yavin1b passed a live skip after save and load in the staged Vulkan runtime. With sound enabled and volume zero, task_restore_jk3.log records RESTORE_FLUSH waiting before save, then armed, skipped fixture_skip, stopped and continued. No stale receiver or camera return. Disabling the sound system entirely prevented voice registration in the first attempt. The fixture uses a controlled registered skip and independent receiver, not an authored campaign exit. Dynamic script names outside the linked program set remain open.
 
 Pit passed the same registered skip with a live receiver. Both isolated charge-light logs (task_restore_jk2.log and task_restore_jk3.log) recorded the four ordered FLUSH markers and TASK_RESTORE_END. The fixture enables the sound system with the master and music volumes at zero. It explicitly turns off automatic skipping before requesting the registered skip.
+
+### XL408 Host controls and arena effects
+
+Academy MP PLAY_ROFF uses numbered world tracks on script-addressed static entities and usable props. Both peers opt in at spawn. The server samples, rebases the clock on pause, removes and restores usable obstacles and cancels on AFFECT replacement. Native static snapshots carry the pose and clients relink collision. SP keeps local clip lookup. Check first relevance and interruption live. Siege brushes only transmit health and visibility. No authored arena PLAY_ROFF caller was found. Other receiver types and remote note events remain open.

@@ -9378,3 +9378,13 @@ The Academy archives assets0 through assets3 contain no gfx/world/bhaze. The clo
 Release and staged game DLL SHA-256 `0FA48F14254443BB0D01134083B8B0BD14128556AA9DAC5DC85A2666424A7CE4` matched. The settings document in the staged base package matched the generated source. Native classic-controls appended Academy's main-menu return line in all four retail languages while retaining previous entries. Both bolt-effects exports passed the existing file identity checks for unaffected inputs.
 
 The retained interface gate passed 1,572 primary checks. Native scene (119), scrollbar (163), combat, particle math, Raven text and RBSP checks passed. The grouped work spans menu, config, action, fx-clock, fx-sample, fx-draw, mounted-fire, ambient, world, droid, scene and script. MatchXL (join), GaitXL (orders), H4ReplicaTest (pose and death) and RiderXL (mount) remain regression checks only. The Pit and Yavin1b runs checked the controlled script sequence. They do not establish visual menu, particle, remote actor or mechanical profile parity.
+
+### XL408 Host controls and arena effects
+
+Raven createserver.menu puts the Outcast password at 100/221. Academy advancedcreateserver.menu uses 130/280, separately from numeric entries at 165/280 and Outcast at 190/320. The RmlUi generator and Classic session edit both cap the credential at eight, with native masking and UTF-8 byte handling. Stock stays at sixteen. Host edits and explicit popup buttons select each title's button1. Outside dismissal does not fire Done. Check focus, scaling and actual mix on a hosted game. Download policy and per-menu loops remain separate.
+
+Both MP CG_Item paths draw the hologram before hiding the collectible. A dropped or simple item omits the projector. Opposite-alignment Enlightenment keeps the grey base without the cone. The local viewer or followed player selects it. Native conversion reads mp/itemcone and the Academy rocket spotlight, preserving both opposing scroll stages. Check hidden pickups, client instance changes and respawn live. General cylinder radius curves and signed lengths still need Valley pool and T2 Wedge graph checks.
+
+Both MP ShieldThink paths clear pain before the final drain, unlike a blocked solid retry. Pause shifts the next tick. ShieldRemove stops the loop before the 100 ms tail. Check late join and expiry audio. The native mesh still differs from the original repeated line effect.
+
+Academy SP_CreateWind submits constant wind before gusts. Keep the first twelve zones in SP and ten in MP. Neither misc_bsp nor fx_cloudlayer occurs in the 57 surveyed Academy BSPs. Check custom cloud geometry with the missing gfx/world/bhaze image before claiming cloud-layer support.

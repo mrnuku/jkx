@@ -13791,13 +13791,23 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 		}
 		return;
 	}
-	if ( !idStr::Icmp( request, "createDraft" ) ) {
+	const bool arenaButton = !idStr::Icmp( request, "createArenaButton" );
+	if ( arenaButton || !idStr::Icmp( request, "createDraft" ) ) {
+		if ( menuSoundWorld && gui->State( ).GetBool( "create.draft" ) ) {
+			menuSoundWorld->PlayShaderDirectly( gui->State( ).GetBool( "create.draft.academy" )
+													? "sound/jk3/interface/button1"
+													: "sound/jk2/interface/button1" );
+		}
+		if ( arenaButton ) {
+			return;
+		}
 		const int slot = gui->State( ).GetInt( "create.slot" );
 		if ( ( slot >= 17 && slot <= 36 ) || ( slot >= 38 && slot <= 44 ) || slot == -17 || slot == -23 ||
 			 slot == -26 || slot == -28 ) {
 			PublishArenaSlots( gui, slot );
 			if ( slot == 35 && gui->State( ).GetBool( "create.draft.passwordAvailable" ) ) {
-				const idStr password = Session_RetainedCreateText( gui, "create.password", 16 );
+				// Both Raven host menus cap their game password at eight. Stock keeps its own limit.
+				const idStr password = Session_RetainedCreateText( gui, "create.password", 8 );
 				cvarSystem->SetCVarString( "g_password", password.c_str( ),
 										   Session_RetainedCreateArchiveFlags( "g_password" ) );
 				cvarSystem->SetCVarBool( "si_usePass", !password.IsEmpty( ) );

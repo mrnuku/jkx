@@ -16,3 +16,8 @@ static_assert( !jkx::AutoSelectPickup( 0, 3, 9, true, false ) );
 static_assert( !jkx::GreyEnlightenmentMP( false, 0 ) && !jkx::GreyEnlightenmentMP( true, 0 ) );
 static_assert( jkx::GreyEnlightenmentMP( false, 2 ) && jkx::GreyEnlightenmentMP( true, 1 ) );
 static_assert( !jkx::GreyEnlightenmentMP( false, 1 ) && !jkx::GreyEnlightenmentMP( true, 2 ) );
+static_assert( jkx::ItemProjectorMP( true, false, false, false ) == jkx::itemProjector_t::LIT );
+static_assert( jkx::ItemProjectorMP( true, false, false, true ) == jkx::itemProjector_t::GREY );
+static_assert( jkx::ItemProjectorMP( true, true, false, false ) == jkx::itemProjector_t::NONE );
+static_assert( jkx::ItemProjectorMP( true, false, true, true ) == jkx::itemProjector_t::NONE );
+static_assert( jkx::ItemProjectorMP( false, false, false, false ) == jkx::itemProjector_t::NONE );

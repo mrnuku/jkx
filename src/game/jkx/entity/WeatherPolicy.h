@@ -83,6 +83,11 @@ struct weatherPolicy_t {
 	bool		  outsideShake = false;
 };
 
+// The two Academy renderers have different MAX_WIND_ZONES capacities.
+constexpr int WeatherWindLimit( gameVariant_t variant ) {
+	return variant == gameVariant_t::JK3MP ? 10 : 12;
+}
+
 constexpr bool WeatherClass( const char *name, const char *lower ) {
 	while ( *name && *lower ) {
 		const char c = *name++;

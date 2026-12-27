@@ -5,7 +5,10 @@ static bool DispatchPresentationCommand( const idCmdArgs &args ) {
 		uint64_t   work	  = ConversionContext( ).limits.maximumReferences;
 		uint64_t   output = ConversionContext( ).limits.memoryLimit;
 		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportBoltCone( assets, false, work, output, owned ) ||
-			 !ExportBoltCone( assets, true, work, output, owned ) || !StageCampaignOutputs( owned ) ) {
+			 !ExportBoltCone( assets, true, work, output, owned ) ||
+			 !ExportLightCone( assets, true, work, output, owned ) ||
+			 ( outputNamespace.academy && !ExportLightCone( assets, false, work, output, owned ) ) ||
+			 !StageCampaignOutputs( owned ) ) {
 			for ( int i = 0; i < owned.Num( ); ++i ) {
 				fileSystem->RemoveFileChecked( owned[ i ] );
 			}

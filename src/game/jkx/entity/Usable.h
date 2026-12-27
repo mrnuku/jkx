@@ -17,6 +17,7 @@ public:
 
 	~jkxUsable( ) override;
 	void Spawn( );
+	void Think( ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 	void Hide( ) override;

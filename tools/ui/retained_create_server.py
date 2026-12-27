@@ -856,8 +856,8 @@ def quick_bot_button(doc: Document, ident: str, event: str, caption: dict, glow_
         doc.events["onRightClick::" + ident] = [{"op": "call", "event": f"draft{slot}Prev"}]
         doc.bind(ident + ".enabled", ident, "enabled", {"state": f"create.draft{slot}.enabled"})
     return group(ident, box, [glow, caption], control={"role": "button", "event": event, "states": states,
-                                                       "detail": 1 if slot else 2 if event == "quickBotsHide" else 0,
-                                                       "label": "#str_42926" if event == "quickBotsHide" else "#str_231231"})
+                                                       "detail": 1 if slot else 2 if event == "quickBotsDone" else 0,
+                                                       "label": "#str_42926" if event == "quickBotsDone" else "#str_231231"})
 
 
 def arena_popup(doc: Document, *, advanced=False, outcast=False) -> dict:
@@ -872,6 +872,10 @@ def arena_popup(doc: Document, *, advanced=False, outcast=False) -> dict:
     visible = {"op": "&&", "args": [{"state": flag}, {"state": "create.draft." + prefix}]}
     for action, opened in (("Show", True), ("Hide", False)):
         doc.events[name + action] = [{"op": "setState", "values": {flag: opened}}]
+    # The explicit Done button plays button1. Outside dismissal is silent.
+    doc.events[name + "Show"].append({"op": "action", "action": "createArenaButton"})
+    doc.events[name + "Done"] = [{"op": "action", "action": "createArenaButton"},
+                                {"op": "call", "event": name + "Hide"}]
     if advanced:
         title = {"state": "create.draft.academy"}
         visible = {"op": "&&", "args": [visible, {"op": "!", "args": [title]} if outcast else title]}
@@ -957,7 +961,7 @@ def quick_bots(doc, visible, box, ink):
         show_when(doc, hint, {"op": "==", "args": [{"state": "quickBots.detail"}, index]})
         elements.append(hint)
     done = ink("quick-done-label", FULL, 20, [1, .682, 0, 1], key="#str_42926")
-    elements.append(quick_bot_button(doc, "quick-done", "quickBotsHide", done, box(-10, -2, 200, 34, 160, 30),
+    elements.append(quick_bot_button(doc, "quick-done", "quickBotsDone", done, box(-10, -2, 200, 34, 160, 30),
                                      box(140, 352, 160, 30), visible))
     return elements
 
@@ -1017,7 +1021,7 @@ def advanced_rules(doc, visible, box, ink, outcast):
                 doc.state[prefix + part] = {"type": "string", "initial": ""}
         unsupported = name == "download"
         tint = [.5, .5, .5, 1] if unsupported else [1, 1, 1, 1]
-        span, split, dy = (320, 190, -3) if outcast else (280, 165, 0)
+        span, split, dy = (320, 190, -3) if outcast else (280, 130 if name == "password" else 165, 0)
         x = 10 if outcast else 5 if n < len(positions) else 285
         rect = box(x, y, span, 20)
         prompt = ink(ident + "-prompt", box(0, dy, split, 20, span, 20), 14, tint, state=prefix + "Label")
@@ -1032,7 +1036,7 @@ def advanced_rules(doc, visible, box, ink, outcast):
                                         for mode in ("default", "disabled", "hover", "focus", "pressed")})
             detail = 20 + n
             if name in ("password", "maxrate", "minping", "maxping", "reconnect"):
-                row = advanced_field(doc, name, ident, states, rect, glow, prompt)
+                row = advanced_field(doc, name, ident, states, rect, glow, prompt, span, split, dy, box)
                 row["control"]["detail"] = detail
             else:
                 value = ink(ident + "-value", box(split+4, dy, span-split-4, 20, span, 20), 14, tint, state=prefix + "Value")
@@ -1049,7 +1053,7 @@ def advanced_rules(doc, visible, box, ink, outcast):
         show_when(doc, row, active)
         result.append(row)
     done = ink(page + "-done-label", FULL, 20, [.65, .65, 1, 1] if outcast else accent, state="create.draft.advanced2")
-    button = quick_bot_button(doc, page + "-done", "advancedHide", done,
+    button = quick_bot_button(doc, page + "-done", "advancedDone", done,
                               FULL if outcast else box(-10, -2, 200, 34, 160, 30),
                               box(100, 267, 140, 30) if outcast else box(200, 352, 160, 30), visible)
     button["control"]["detail"] = 40
@@ -1058,12 +1062,12 @@ def advanced_rules(doc, visible, box, ink, outcast):
     return result
 
 
-def advanced_field(doc, name, ident, states, rect, glow, prompt):
+def advanced_field(doc, name, ident, states, rect, glow, prompt, span, split, dy, box):
     # Reuse native masked edit and numeric entry, including selection and validation.
     if name == "password":
         doc.events["advancedPassword"] = [{"op": "setState", "values": {"create.slot": 35}},
                                           {"op": "action", "action": "createDraft"}]
-        row = text_row(doc, ident, "#str_233850", 280*U, 165*U, "create.password", "advancedPassword", 16,
+        row = text_row(doc, ident, "#str_233850", span*U, split*U, "create.password", "advancedPassword", 8,
                        20*U, allow_empty=True, masked=True, caption=False, feedback=states)
     else:
         # Both menus cap challenge ping and reconnect at four digits.
@@ -1078,12 +1082,12 @@ def advanced_field(doc, name, ident, states, rect, glow, prompt):
                              {"op": "action", "action": "createDraft"}]
         doc.actions[action] = {"input": "number", "operation": "ui.state.set",
             "arguments": {"key": key, "value": {"input": "value"}, "event": event}}
-        row = match_number_row(doc, ident, "#str_233844", 280*U, 165*U, value={"state": key},
+        row = match_number_row(doc, ident, "#str_233844", span*U, split*U, value={"state": key},
                                action=action, minimum=minimum, maximum=maximum, message="#str_43104",
                                feedback=states, row_h=20*U)
     viewport, validation = row["children"][-2:]
     viewport["children"].pop(0)
-    viewport["properties"] = {**absolute(length(60, "%"), 2, length(39, "%"), length(90, "%")),
+    viewport["properties"] = {**box(split, dy, span - split, 20, span, 20),
                               "overflow": keyword("hidden"), "display": keyword("block")}
     row["children"] = [glow, prompt, viewport, validation]
     row["properties"] = rect
@@ -1095,6 +1099,7 @@ def arena_draft(doc: Document, width: float) -> dict:
     from build_retained_screens import picture
 
     doc.session("createDraft", "createDraft")
+    doc.session("createArenaButton", "createArenaButton")
     doc.state["create.slot"] = {"type": "number", "initial": 0}
     doc.state["create.draft.art"] = {"type": "string", "initial": ""}
     doc.state["create.draft.quick"] = {"type": "boolean", "initial": False}
@@ -1401,7 +1406,7 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
         if edit:
             if name == "password":
                 button = text_row(doc, ident, "#str_233850", width, width*100/221, "create.password", event,
-                                  16, row_h, allow_empty=True, masked=True, caption=False, feedback=states)
+                                  8, row_h, allow_empty=True, masked=True, caption=False, feedback=states)
             else:
                 key = "create.draft.seconds"
                 doc.state[key] = {"type": "number", "initial": 10}

@@ -137,8 +137,8 @@ jkxWeather::jkxWeather( const idDict &args ) {
 		const weatherKind_t kinds[] = { policy.kind, policy.heavyFog ? weatherKind_t::HEAVY_FOG : weatherKind_t::NONE,
 										policy.fog ? weatherKind_t::FOG : weatherKind_t::NONE,
 										policy.lightFog ? weatherKind_t::LIGHT_FOG : weatherKind_t::NONE };
-		// The Academy renderer accepts up to five particle clouds and twelve
-		// wind zones. Commands without a particle system do not consume a slot.
+		// Both Academy renderers accept up to five particle clouds.
+		// Commands without a particle system do not consume a slot.
 		for ( weatherKind_t kind : kinds ) {
 			const char *binding = WeatherMaterial( kind );
 			if ( !binding ) {
@@ -187,9 +187,20 @@ jkxWeather::jkxWeather( const idDict &args ) {
 				sample.Add( kind, profile.gravity );
 			}
 		}
-		const bool local	 = policy.kind == weatherKind_t::WIND_ZONE;
-		const bool enabled[] = { policy.wind, policy.gustingWind, policy.constantWind || local, policy.snowWind };
-		for ( int i = 0; i < 4 && winds.Num( ) < winds.Max( ); ++i ) {
+		const bool local = policy.kind == weatherKind_t::WIND_ZONE;
+
+		// SP_CreateWind issues constant wind before gusts. At capacity the
+		// renderer keeps the first commands it received.
+		enum {
+			WIND_NORMAL,
+			WIND_CONSTANT,
+			WIND_GUSTING,
+			WIND_SNOW,
+			WIND_COUNT
+		};
+
+		const bool enabled[] = { policy.wind, policy.constantWind || local, policy.gustingWind, policy.snowWind };
+		for ( int i = 0; i < WIND_COUNT && winds.Num( ) < jkx::WeatherWindLimit( variant ); ++i ) {
 			if ( !enabled[ i ] ) {
 				continue;
 			}
@@ -197,9 +208,9 @@ jkxWeather::jkxWeather( const idDict &args ) {
 			zone.velocity.Zero( );
 			zone.target.Zero( );
 			zone.bounds.Zero( );
-			zone.gusting   = i == 1;
-			zone.local	   = local && i == 2;
-			zone.remaining = i < 2 ? 0 : -1;
+			zone.gusting   = i == WIND_GUSTING;
+			zone.local	   = local && i == WIND_CONSTANT;
+			zone.remaining = i == WIND_NORMAL || zone.gusting ? 0 : -1;
 			if ( zone.local ) {
 				const char *bounds = args.GetString( va( "%s_bounds", key ) );
 				if ( sscanf( bounds, "%f %f %f %f %f %f", &zone.bounds[ 0 ].x, &zone.bounds[ 0 ].y, &zone.bounds[ 0 ].z,
@@ -207,8 +218,8 @@ jkxWeather::jkxWeather( const idDict &args ) {
 					continue;
 				}
 			}
-			if ( i >= 2 ) {
-				zone.velocity = i == 3 ? idVec3( 100, 100, -100 ) : angles.ToForward( ) * policy.speed;
+			if ( zone.remaining < 0 ) {
+				zone.velocity = i == WIND_SNOW ? idVec3( 100, 100, -100 ) : angles.ToForward( ) * policy.speed;
 			}
 			bool duplicate = false;
 			for ( int j = 0; j < winds.Num( ); ++j ) {

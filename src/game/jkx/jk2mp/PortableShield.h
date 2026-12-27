@@ -19,6 +19,7 @@ public:
 	}
 	void Spawn( );
 	void Think( ) override;
+	void ThinkMatchPaused( int deltaMsec ) override;
 	void ClientPredictionThink( ) override;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;

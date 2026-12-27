@@ -82,6 +82,8 @@ namespace {
 constexpr bool WeatherPolicies( ) {
 	using jkx::gameVariant_t;
 	using jkx::weatherKind_t;
+	static_assert( jkx::WeatherWindLimit( gameVariant_t::JK3SP ) == 12 );
+	static_assert( jkx::WeatherWindLimit( gameVariant_t::JK3MP ) == 10 );
 	const jkx::weatherPolicy_t outcast = jkx::WeatherPolicy( gameVariant_t::JK2SP, "FX_Rain", 0, 500, 0, 0.5f );
 	const jkx::weatherPolicy_t drizzle = jkx::WeatherPolicy( gameVariant_t::JK3SP, "fx_rain", 0, 40, 0, 1 );
 	const jkx::weatherPolicy_t storm   = jkx::WeatherPolicy( gameVariant_t::JK3SP, "fx_rain", 28, 1, 0, 1 );

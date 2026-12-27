@@ -359,6 +359,7 @@ bool SessionMenuCommand(const std::string& command) {
 													"createMapSearch",
 													"createMapSearchClear",
 													"createMapAllModes",
+													"createArenaButton",
 													"createDraft",
 													"createBanList",
 													"createBanPick",

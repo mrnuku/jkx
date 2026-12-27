@@ -1,4 +1,5 @@
 #include "src/game/jkx/script/Motion.h"
+#include "src/game/jkx/script/Association.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
 
 static_assert( jkx::PresentationRadiusSP( 0, 0 ) == 0 );
@@ -8,5 +9,7 @@ static_assert( jkx::PresentationRadiusSP( 48, 65537 ) == 48 );
 static_assert( jkx::RoffEndSample( 2, false ) == 1 && jkx::RoffEndSample( 2, true ) == 2 );
 static_assert( jkx::RoffNoteCount( 3, true ) == 1 && jkx::RoffNoteCount( 3, false ) == 3 );
 static_assert( !jkx::RoffClientCues( true, false, false ) && jkx::RoffClientCues( false, false, false ) );
+static_assert( jkx::RoffReceiverJK3MP( true, true, false ) && jkx::RoffReceiverJK3MP( true, false, true ) );
+static_assert( !jkx::RoffReceiverJK3MP( false, true, true ) && !jkx::RoffReceiverJK3MP( true, false, false ) );
 static_assert( jkx::NextModelFrame( 3, 5, 2 ) == 2 && jkx::ModelFramePendingSP( 2, 2, true ) );
 static_assert( jkx::NextModelFrame( 2, 5, 2, true ) == 5 && jkx::NextModelFrame( 5, 5, 2 ) == 4 );

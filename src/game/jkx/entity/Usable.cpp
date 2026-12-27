@@ -389,6 +389,16 @@ void jkxUsable::Spawn( ) {
 	SetBlocked( !IsHidden( ) && GetPhysics( )->GetContents( ) != 0 );
 }
 
+void jkxUsable::Think( ) {
+	const bool roff = gameLocal.isServer && ( thinkFlags & TH_THINK ) && spawnArgs.GetBool( "roff_named_mp" );
+	idStaticEntity::Think( );
+	if ( roff ) {
+		// A fixed AAS obstacle cannot follow a moving brush. Restore it
+		// at the settled bounds on completion or interruption.
+		SetBlocked( !spawnArgs.GetBool( "roff_active" ) && !IsHidden( ) && GetPhysics( )->GetContents( ) != 0 );
+	}
+}
+
 void jkxUsable::Save( idSaveGame *savefile ) const {
 	// Native spawn arguments and scheduled events hold the interaction state.
 }

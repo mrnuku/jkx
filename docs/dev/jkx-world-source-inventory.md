@@ -5371,3 +5371,9 @@ Q3SignalMedia requires the imp_mine spotlight MD3 and env/light_cone.efx absent 
 Q3Machinery requires models/map_objects/cairn/welder.glm and matching audio and effects. The four Academy archives omit the rig. Check the moving flash joint and damage timing when available.
 
 Outcast MP FxUtil.cpp update precedes FxPrimitives.cpp culling. Its evaluated sprites continue spinning behind the viewer. Outcast MP and both campaigns leave CCylinder visible. Academy codemp/client/fxprimitives.cpp compares the squared distance directly to fx_nearCull (default 16, four units), with separate trace and oriented paths. Academy arena fxtemplate.cpp ignores cullrange, including the mounted mark and thermal rings. Keep campaign range rejection. Retain the enhanced beam. Check camera crossing, fx_nearCull 0/16/64, moving contacts and distant marks on the refreshed effects. Generic attached radius curves remain open.
+
+### XL408 Host controls and arena effects
+
+Academy SP_CreateWind submits constant wind before gusts. Keep the first twelve zones in SP and ten in MP. Neither misc_bsp nor fx_cloudlayer occurs in the 57 surveyed Academy BSPs. Check custom cloud geometry with the missing gfx/world/bhaze image before claiming cloud-layer support.
+
+Apply authored skill and mode filters before registering submap children and recursing. SP uses the final integer spawnflags value. MP also admits Holocron and Jedi Master declarations. These filters do not enable new match rules. Conditional child collision remains open for custom BSPs.

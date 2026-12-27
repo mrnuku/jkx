@@ -159,6 +159,7 @@ static void TestSubmaps( ) {
 		   "nested submap silently omitted" );
 	const idList<unsigned char> sequence = SubmapBytes(
 		"{ classname worldspawn } { classname misc_bsp bspmodel excluded spawnflags 1792 } "
+		"{ classname target_relay spawnflags 0 spawnflags 1792 targetname excluded } "
 		"{ classname func_static model *1 } { classname misc_bsp bspmodel inner angle 15 origin \"9 0 1\" } "
 		"{ classname misc_bsp bspmodel inner angles \"0 15 0\" } { classname func_static model *1 }",
 		true );
@@ -194,6 +195,22 @@ static void TestSubmaps( ) {
 			   submap::ArenaFilter( nestedEntities, 5, flags ) == submap::spawnFilter_t::SKIP &&
 			   submap::ArenaFilter( nestedEntities, 6, mixed ) == submap::spawnFilter_t::KEEP,
 		   "MP submap eligibility, substring matching and mixed collision" );
+	const idList<unsigned char> relicMap =
+		SubmapBytes( "{ classname worldspawn } { classname misc_bsp bspmodel excluded notfree 1 } "
+					 "{ classname target_relay gametype holocron targetname cube } "
+					 "{ classname target_relay gametype jedimaster targetname saber } "
+					 "{ classname target_relay gametype ffa targetname ordinary }",
+					 true );
+	const submap::arenaModes_t relics = { false, false, false, false, false, true, true };
+	const submap::arenaModes_t master = { false, false, false, false, false, false, true };
+	submapTextFixture_t		   relicOutput;
+	Check( nested.Open( relicMap.Ptr( ), relicMap.Num( ) ) && nestedEntities.Open( nested ) &&
+			   submap::ArenaFilter( nestedEntities, 2, relics ) == submap::spawnFilter_t::MODE &&
+			   submap::ArenaFilter( nestedEntities, 3, relics ) == submap::spawnFilter_t::MODE &&
+			   AppendSubmapEntities( nestedEntities, first, 0, true, 3, "", 2, relicOutput, 2, 2, &master ) &&
+			   strstr( relicOutput.data, "3-saber" ) && !strstr( relicOutput.data, "3-cube" ) &&
+			   !strstr( relicOutput.data, "3-ordinary" ) && !strstr( relicOutput.data, "excluded" ),
+		   "MP relic modes must skip excluded children before expanding nested BSPs or publishing aliases" );
 	const idList<unsigned char> filtered =
 		SubmapBytes( "{\"classname\" \"worldspawn\"}\n{\"classname\" \"target_relay\" \"notsingle\" \"1\"}\n", true );
 	bspView_t			filterMap;

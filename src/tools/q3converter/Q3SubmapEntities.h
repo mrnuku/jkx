@@ -89,6 +89,8 @@ struct arenaModes_t {
 	bool team;
 	bool ctf;
 	bool siege;
+	bool holocron	= false;
+	bool jediMaster = false;
 };
 
 inline spawnFilter_t ArenaFilter( const entityView_t &entities, int index, const arenaModes_t &modes ) {
@@ -118,9 +120,12 @@ inline spawnFilter_t ArenaFilter( const entityView_t &entities, int index, const
 		bool		denied;
 	};
 
-	const mode_t supported[] = { { "ffa", modes.deathmatch, denyFree }, { "duel", modes.duel, denyFree },
-								 { "powerduel", modes.duel, denyFree }, { "team", modes.team, denyTeam },
-								 { "siege", modes.siege, denyTeam },	{ "ctf", modes.ctf, denyTeam } };
+	// Holocron and Jedi Master share the native DM session but have distinct
+	// game names in G_SpawnGEntityFromSpawnVars and both honor notfree.
+	const mode_t supported[] = { { "ffa", modes.deathmatch, denyFree },		   { "holocron", modes.holocron, denyFree },
+								 { "jedimaster", modes.jediMaster, denyFree }, { "duel", modes.duel, denyFree },
+								 { "powerduel", modes.duel, denyFree },		   { "team", modes.team, denyTeam },
+								 { "siege", modes.siege, denyTeam },		   { "ctf", modes.ctf, denyTeam } };
 	bool		 keep		 = false;
 	bool		 skip		 = false;
 	for ( const mode_t &mode : supported ) {
@@ -153,17 +158,24 @@ inline spawnFilter_t CampaignFilter( const entityView_t &entities, int index, bo
 	// G_SpawnSubBSPGEntityFromSpawnVars rejects excluded children before
 	// G_CallSpawn can change the active inline model offset. Ordinary entities
 	// retain their difficulty flags for runtime selection.
-	if ( instance ) {
-		float flags = 0;
-		bool  present;
-		if ( !entities.Scalar( index, "spawnflags", flags, present ) || flags < 0 || flags > 16777215 ) {
-			return spawnFilter_t::INVALID;
-		}
-		const int allSkills = 7 << 8;
-		const int excluded	= int( flags ) & allSkills;
-		if ( excluded != 0 ) {
-			return excluded == allSkills ? spawnFilter_t::SKIP : spawnFilter_t::SKILL;
-		}
+	// G_ParseField writes the integer on every occurrence, unlike the
+	// first-match G_SpawnInt("notsingle") lookup above.
+	const entityString_t *field		 = entities.LastField( index, "spawnflags" );
+	char				  text[ 64 ] = { };
+	if ( field && !entities.CopyString( *field, text, sizeof( text ) ) ) {
+		return spawnFilter_t::INVALID;
+	}
+	const long long flags = strtoll( text, NULL, 10 );
+	if ( flags < -2147483648LL || flags > 2147483647LL ) {
+		return spawnFilter_t::INVALID;
+	}
+	const int allSkills = 7 << 8;
+	const int excluded	= int( flags ) & allSkills;
+	if ( excluded == allSkills ) {
+		return spawnFilter_t::SKIP;
+	}
+	if ( instance && excluded ) {
+		return spawnFilter_t::SKILL;
 	}
 	return spawnFilter_t::KEEP;
 }
@@ -289,7 +301,7 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 template<class output_t>
 inline bool AppendSubmapEntities( const entityView_t &child, const float origin[ 3 ], float yaw, bool arena,
 								  int instance, const char *teamFilter, int firstModel, output_t &output,
-								  int childModels = 0, int rootModels = 0 ) {
+								  int childModels = 0, int rootModels = 0, const submap::arenaModes_t *modes = NULL ) {
 	const entityString_t *world = child.Find( 0, "classname" );
 	if ( !world || !child.Equal( *world, "worldspawn" ) || !origin || !bspView_t::FloatIsFinite( yaw ) ||
 		 ( arena && instance <= 0 ) || firstModel < 1 || childModels < 0 || output.Length( ) > submap::MAX_BYTES ) {
@@ -300,8 +312,9 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 	for ( int i = 1; i < child.Count( ); ++i ) {
 		const entityString_t *type	 = child.Find( i, "classname" );
 		const bool			  nested = type && child.Equal( *type, "misc_bsp" );
-		if ( !arena ) {
-			const submap::spawnFilter_t filter = submap::CampaignFilter( child, i, nested );
+		if ( !arena || modes ) {
+			const submap::spawnFilter_t filter =
+				arena ? submap::ArenaFilter( child, i, *modes ) : submap::CampaignFilter( child, i, nested );
 			if ( filter == submap::spawnFilter_t::INVALID ) {
 				return false;
 			}

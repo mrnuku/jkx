@@ -1,6 +1,9 @@
 static_assert( jkx::ShieldHealthMP( false ) == 250 && jkx::ShieldHealthMP( true ) == 2000 );
 static_assert( jkx::ShieldDrainMP( false, true ) == 10 && jkx::ShieldDrainMP( true, true ) == 80 );
 static_assert( jkx::ShieldDrainMP( false, false ) == 1 && jkx::ShieldDrainMP( true, false ) == 1 );
+static_assert( jkx::ShieldTickMP( 10, false, true ).health == 0 && jkx::ShieldTickMP( 10, false, true ).clearPain );
+static_assert( jkx::ShieldTickMP( 79, true, true ).health < 0 && jkx::ShieldTickMP( 79, true, true ).clearPain );
+static_assert( jkx::ShieldTickMP( 2, true, false ).health == 1 && !jkx::ShieldTickMP( 2, true, false ).clearPain );
 static_assert( jkx::ShieldPassMP( false, true, false ) && !jkx::ShieldPassMP( false, false, true ) );
 static_assert( jkx::ShieldPassMP( true, false, true ) && !jkx::ShieldPassMP( true, false, false ) );
 static_assert( !jkx::SentrySightMP( true, 0.9f, false ) && jkx::SentrySightMP( false, 0.9f, false ) );

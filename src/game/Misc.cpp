@@ -11,6 +11,8 @@ Various utility objects and functions.
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/Push.h"
 #include "jkx/entity/StaticVisibility.h"
+#include "jkx/entity/Usable.h"
+#include "jkx/script/Association.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/movement/HullClearance.inl"
@@ -2541,6 +2543,7 @@ void idLiquidVolume::Spawn( void ) {
 // openQ4 END
 
 CLASS_DECLARATION( idEntity, idStaticEntity )
+EVENT( EV_StartNamedRoff, idStaticEntity::Event_StartPropRoff )
 EVENT( EV_SetUseScript, idStaticEntity::Event_ClearModelUse )
 EVENT( EV_Activate, idStaticEntity::Event_Activate )
 END_CLASS
@@ -2676,6 +2679,13 @@ void idStaticEntity::Spawn( void ) {
 	}
 // RAVEN END
 
+	// Only these receivers use the static transform snapshot and Think
+	// below. Inline geometry and unrelated static props remain local.
+	if ( ( GetType( ) == &idStaticEntity::GetClassType( ) || GetType( ) == &jkxUsable::GetClassType( ) ) &&
+		 jkx::RoffReceiverJK3MP( *this ) ) {
+		spawnArgs.SetBool( "roff_named_mp", true );
+		fl.networkSync = true;
+	}
 	hidden = spawnArgs.GetBool( "hide" );
 	keepContents = spawnArgs.GetBool( "KeepContents" );
 
@@ -2728,6 +2738,10 @@ idStaticEntity::Think
 ================
 */
 void idStaticEntity::Think( void ) {
+	const bool roff = gameLocal.isServer && ( thinkFlags & TH_THINK ) && spawnArgs.GetBool( "roff_named_mp" );
+	if ( roff && spawnArgs.GetBool( "roff_active" ) ) {
+		UpdateRoff( );
+	}
 	idEntity::Think();
 	if ( thinkFlags & TH_THINK ) {
 		if ( runGui && renderEntity.gui[0] ) {
@@ -2749,9 +2763,14 @@ void idStaticEntity::Think( void ) {
 			} else {
 				color = fadeTo;
 				fadeEnd = 0;
-				BecomeInactive( TH_THINK );
+				if ( !roff ) {
+					BecomeInactive( TH_THINK );
+				}
 			}
 			SetColor( color );
+		}
+		if ( roff && !runGui && !fadeEnd && !spawnArgs.GetBool( "roff_active" ) ) {
+			BecomeInactive( TH_THINK );
 		}
 	}
 }
@@ -2983,6 +3002,11 @@ void idStaticEntity::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	bool hidden;
 
 	GetPhysics()->ReadFromSnapshot( msg );
+	// Static physics decodes the transform but unlike parametric physics
+	// does not relink the clip model at the new pose.
+	if ( msg.HasChanged( ) && spawnArgs.GetBool( "roff_named_mp" ) ) {
+		GetPhysics( )->LinkClip( );
+	}
 	ReadBindFromSnapshot( msg );
 	ReadColorFromSnapshot( msg );
 	ReadGUIFromSnapshot( msg );

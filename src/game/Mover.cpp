@@ -621,9 +621,6 @@ void idMover::ThinkMatchPaused( int deltaMsec ) {
 		return;
 	}
 
-	if ( spawnArgs.GetBool( "roff_active" ) ) {
-		spawnArgs.SetInt( "roff_start", spawnArgs.GetInt( "roff_start" ) + deltaMsec );
-	}
 	if ( attenuate ) {
 		mpMatchShiftTimeOrigin( lastTime, deltaMsec );
 	}
@@ -1762,11 +1759,16 @@ bool idMover::StartNamedRoff( const char *path ) {
 
 void idEntity::Event_StartPropRoff( const char *path ) {
 	const idThread *caller = idThread::CurrentThread( );
-	const int		clip   = NamedRoffClip( path );
-	if ( !caller || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || GetGameTitle( ) != gameLocal.CampaignTitle( ) ||
-		 !spawnArgs.GetBool( "roff_named_sp" ) || !spawnArgs.GetBool( "roff_mover" ) || clip < 0 ||
-		 !jkx::RoffTrackValid( spawnArgs.GetInt( va( "roff_%d_frames", clip ) ),
-							   spawnArgs.GetInt( va( "roff_%d_interval", clip ) ) ) ) {
+	const bool		arena  = gameLocal.isMultiplayer;
+	const bool		eligible =
+		arena ? gameLocal.world && gameLocal.isServer && spawnArgs.GetBool( "roff_named_mp" ) &&
+					gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && GetGameTitle( ) == jkx::GAME_JK3
+			  : gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && GetGameTitle( ) == gameLocal.CampaignTitle( ) &&
+					spawnArgs.GetBool( "roff_named_sp" ) && spawnArgs.GetBool( "roff_mover" );
+	const int	  clip = caller && eligible ? NamedRoffClip( path ) : -1;
+	const idDict &data = arena && gameLocal.world ? gameLocal.world->spawnArgs : spawnArgs;
+	if ( clip < 0 || !jkx::RoffTrackValid( data.GetInt( va( "roff_%d_frames", clip ) ),
+										   data.GetInt( va( "roff_%d_interval", clip ) ), arena ) ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}

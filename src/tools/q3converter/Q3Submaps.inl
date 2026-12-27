@@ -47,8 +47,9 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 				 !ReadMultiplayerArena( assets, original, originalBytes, sourceBsp, metadata, waypoints ) ) {
 				return false;
 			}
-			arena = metadata.deathmatch || metadata.duel || metadata.team || metadata.ctf || metadata.siege;
-			modes = { metadata.deathmatch, metadata.duel, metadata.team, metadata.ctf, metadata.siege };
+			arena					   = metadata.Playable( );
+			modes					   = { metadata.deathmatch, metadata.duel,	   metadata.team,	   metadata.ctf,
+										   metadata.siege,		metadata.holocron, metadata.jediMaster };
 			const entityRecord_t &last = *parent.Entity( parent.Count( ) - 1 );
 			if ( uint64_t( last.offset ) + last.length >= submap::MAX_BYTES ||
 				 assets.MemoryBytes( ) + parent.MemoryBytes( ) + original.FileBytes( ) + submap::MAX_BYTES + 1 >
@@ -125,7 +126,8 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 		++instance;
 		if ( cost > work ||
 			 !AppendSubmapEntities( entities, origin, yaw, arena, instance, team, bsp.RecordCount( LUMP_MODELS ), text,
-									child.RecordCount( LUMP_MODELS ), original.RecordCount( LUMP_MODELS ) ) ) {
+									child.RecordCount( LUMP_MODELS ), original.RecordCount( LUMP_MODELS ),
+									arena ? &modes : NULL ) ) {
 			common->Warning( "jkxQ3Convert: invalid or over-budget submap entities in %s at %d", path.c_str( ), i );
 			return false;
 		}

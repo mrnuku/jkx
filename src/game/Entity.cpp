@@ -1800,6 +1800,10 @@ void idEntity::ThinkMatchPaused( int deltaMsec ) {
 	if ( deltaMsec <= 0 ) {
 		return;
 	}
+	// Both movers and Academy script props sample from an absolute clock.
+	if ( spawnArgs.GetBool( "roff_active" ) ) {
+		spawnArgs.SetInt( "roff_start", spawnArgs.GetInt( "roff_start" ) + deltaMsec );
+	}
 	// Parametric physics rebases trajectory/interpolation starts here; physics
 	// implementations driven only by frame delta intentionally implement this
 	// as a no-op.  No collision evaluation or contacts run on a frozen frame.

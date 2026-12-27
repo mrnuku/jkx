@@ -40,17 +40,110 @@ bool jkxArenaPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		   static_cast<jkxMultiplayerPlayer *>( player )->PickupArenaItem( spawnArgs );
 }
 
+bool jkxArenaPickup::GreyItem( ) const {
+	const char *item = spawnArgs.GetString( "arena_item" );
+	const bool	dark = !idStr::Icmp( item, "item_force_enlighten_dark" );
+	if ( !dark && idStr::Icmp( item, "item_force_enlighten_light" ) ) {
+		return false;
+	}
+	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( viewer && viewer->spectating && viewer->spectator >= 0 && viewer->spectator < MAX_CLIENTS ) {
+		viewer = gameLocal.GetClientByNum( viewer->spectator );
+	}
+	return viewer && jkx::GreyEnlightenmentMP( dark, viewer->spawnArgs.GetInt( "force_side" ) );
+}
+
+void jkxArenaPickup::ClearProjector( ) {
+	if ( projector >= 0 ) {
+		gameRenderWorld->FreeEntityDef( projector );
+		projector = -1;
+	}
+}
+
+jkxArenaPickup::~jkxArenaPickup( ) {
+	ClearProjector( );
+}
+
+bool jkxArenaPickup::ClientStale( ) {
+	ClearProjector( );
+	return idItem::ClientStale( );
+}
+
+void jkxArenaPickup::InstanceLeave( ) {
+	ClearProjector( );
+	idItem::InstanceLeave( );
+}
+
+bool jkxArenaPickup::Pickup( idPlayer *player ) {
+	const bool taken = idItem::Pickup( player );
+	// Touch_Item keeps a weapon or powerup placeholder until respawn.
+	// The listen server has no ClientPredictionThink to draw it for us.
+	if ( taken && gameLocal.isListenServer && spin && !simpleItem && !spawnArgs.GetBool( "dropped" ) ) {
+		BecomeActive( TH_THINK );
+	}
+	return taken;
+}
+
+void jkxArenaPickup::Present( ) {
+	idItem::Present( );
+	if ( !gameLocal.isMultiplayer || !gameLocal.isNewFrame || projectorFrame == gameLocal.framenum ) {
+		return;
+	}
+	projectorFrame		   = gameLocal.framenum;
+	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( !viewer || viewer->GetInstance( ) != GetInstance( ) || fl.networkStale || !spin ) {
+		ClearProjector( );
+		return;
+	}
+	const jkx::itemProjector_t mode =
+		jkx::ItemProjectorMP( spin, spawnArgs.GetBool( "dropped" ), simpleItem, GreyItem( ) );
+	if ( mode == jkx::itemProjector_t::NONE ) {
+		ClearProjector( );
+		return;
+	}
+	// The visible weapon bobs. Its projector stays on the trigger floor
+	// and uses the item's original orientation, with a world-up light.
+	const bool			  academy  = GetGameTitle( ) == jkx::GAME_JK3;
+	const idVec3		 &position = GetPhysics( )->GetOrigin( );
+	const renderEntity_t *previous = projector < 0 ? NULL : gameRenderWorld->GetRenderEntity( projector );
+	const float			  tint	   = mode == jkx::itemProjector_t::GREY ? 150.0f / 255.0f : 1.0f;
+	if ( !previous || previous->origin != position || previous->axis != GetPhysics( )->GetAxis( ) ||
+		 previous->shaderParms[ SHADERPARM_RED ] != tint ) {
+		renderEntity_t base = { };
+		base.hModel			= renderModelManager->CheckModel( academy ? "models/jk3/map_objects/mp/holo.lwo"
+																	  : "models/map_objects/mp/holo.lwo" );
+		if ( !base.hModel ) {
+			ClearProjector( );
+			return;
+		}
+		base.entityNum						 = entityNumber;
+		base.origin							 = position;
+		base.axis							 = GetPhysics( )->GetAxis( );
+		base.bounds							 = base.hModel->Bounds( &base );
+		base.shaderParms[ SHADERPARM_RED ]	 = tint;
+		base.shaderParms[ SHADERPARM_GREEN ] = base.shaderParms[ SHADERPARM_BLUE ] = base.shaderParms[ SHADERPARM_RED ];
+		base.shaderParms[ SHADERPARM_ALPHA ]									   = 1.0f;
+		if ( projector < 0 ) {
+			projector = gameRenderWorld->AddEntityDef( &base );
+		} else {
+			gameRenderWorld->UpdateEntityDef( projector, &base );
+		}
+	}
+	if ( mode == jkx::itemProjector_t::LIT ) {
+		const char *path = academy ? "effects/jk3/mp/itemcone" : "effects/jk2/mp/itemcone";
+		if ( const idDecl *graph = declManager->FindType( DECL_EFFECT, path, false ) ) {
+			gameLocal.PlayEffect( graph, position, idVec3( 0, 0, 1 ).ToMat3( ) );
+		}
+	}
+}
+
 // Raven JK2MP CG_Item. The trigger remains on the floor while the visible
 // weapon rotates about its center instead of its equipment attachment.
 bool jkxArenaPickup::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 	const char *identity = spawnArgs.GetString( "arena_item" );
 	const bool	dark	 = !idStr::Icmp( identity, "item_force_enlighten_dark" );
 	if ( dark || !idStr::Icmp( identity, "item_force_enlighten_light" ) ) {
-		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
-		if ( viewer && viewer->spectating && viewer->spectator >= 0 && viewer->spectator < MAX_CLIENTS ) {
-			viewer = gameLocal.GetClientByNum( viewer->spectator );
-		}
-		const bool	grey   = viewer && jkx::GreyEnlightenmentMP( dark, viewer->spawnArgs.GetInt( "force_side" ) );
+		const bool	grey   = GreyItem( );
 		const char *prefix = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3" : "jk2";
 		renderEntity.customShader =
 			grey ? declManager->FindMaterial( va( "%s/classic/mp_%s_enlight_disable", prefix, dark ? "dark" : "light" ),
