@@ -129,6 +129,9 @@ const idEventDef		AI_NavGoalStatus( "jkxNavGoalStatus", "s", 'd' );
 const idEventDef		EV_Affect( "jkxAffect", "sss" );
 static const idEventDef EV_SetTriggerInactive( "jkxSetTriggerInactive", "f", 'f' );
 static const idEventDef EV_InsertAffect( "jkxInsertAffect", "sss" );
+static const idEventDef EV_BindTask( "jkxBindTask", "ss" );
+static const idEventDef EV_TaskBound( "jkxTaskBound", "ss", 'f' );
+static const idEventDef EV_CallTask( "jkxCallTask", "sf", 'f' );
 static const idEventDef EV_GetLocation( "jkxGetLocation", NULL, 's' );
 static const idEventDef EV_MatchLocation( "jkxMatchLocation", "s", 'd' );
 static const idEventDef EV_MatchAnimBoth( "jkxMatchAnimBoth", "s", 'd' );
@@ -265,6 +268,9 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_Affect, idEntity::Event_Affect )
 	EVENT( EV_SetTriggerInactive, idEntity::Event_SetTriggerInactive )
 	EVENT( EV_InsertAffect, idEntity::Event_InsertAffect )
+	EVENT( EV_BindTask, idEntity::Event_BindTask )
+	EVENT( EV_TaskBound, idEntity::Event_TaskBound )
+	EVENT( EV_CallTask, idEntity::Event_CallTask )
 	EVENT( EV_GetLocation, idEntity::Event_GetLocation )
 	EVENT( EV_MatchLocation, idEntity::Event_MatchLocation )
 	EVENT( EV_MatchAnimBoth, idEntity::Event_MatchAnimBoth )

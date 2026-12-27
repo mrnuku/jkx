@@ -7502,6 +7502,14 @@ static bool TestIcarusVoiceSample( const char *sample, int, icarusSoundMode_t mo
 	return true;
 }
 
+// Receiver entry wrappers follow the ordinary script and contain a second
+// dispatch site. They are never reached by falling through a local WAIT.
+static bool IcarusBodyContains( const char *body, const char *needle ) {
+	const char *end	  = strstr( body, "float icarus_group_" );
+	const char *match = strstr( body, needle );
+	return match && ( !end || match < end );
+}
+
 static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode, bool silent = false ) {
 	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	const int	  opcodes[]	   = { 41, 20, 25, 42, 23 };
@@ -7552,12 +7560,9 @@ static void TestIcarusNamedNavGoal( ) {
 	int				  goalTextOffset = 0;
 	int				  waitTextOffset = 0;
 	int				  goalInstructionOffset = 0;
-	int				  waitInstructionOffset = 0;
 	for ( int i = 0; i < int( sizeof( opcodes ) / sizeof( opcodes[ 0 ] ) ); ++i ) {
 		if ( opcodes[ i ] == 26 ) {
 			goalInstructionOffset = offset;
-		} else if ( opcodes[ i ] == 23 ) {
-			waitInstructionOffset = offset;
 		}
 		PutInt( bytes + offset, opcodes[ i ] );
 		PutInt( bytes + offset + 4, members[ i ] );
@@ -7591,8 +7596,8 @@ static void TestIcarusNamedNavGoal( ) {
 	const char *arrived = strstr( script, "owner.useNamedTarget( \"arrived\"" );
 	Check( start && call && midway && join && arrived && start < call && call < midway && midway < join &&
 			   join < arrived && !strstr( start + 1, "owner.jkxStartNavGoal(" ) &&
-			   !strstr( call + 1, "icarus_named_nav_task_8( owner," ) && strstr( script, "thread " ) == NULL &&
-			   strstr( start, "< 0 ) { return 0; }" ) &&
+			   !IcarusBodyContains( call + 1, "icarus_named_nav_task_8( owner," ) &&
+			   strstr( script, "thread " ) == NULL && strstr( start, "< 0 ) { return 0; }" ) &&
 			   strstr( start, "owner.setKey( \"navtask_named_nav_8\", owner.getKey( \"navgoal_serial\" )" ) &&
 			   strstr( script, "status = owner.jkxNavGoalStatus( goal )" ) != NULL &&
 			   strstr( script, "return status > 0;" ) != NULL,
@@ -7600,9 +7605,13 @@ static void TestIcarusNamedNavGoal( ) {
 
 	memcpy( bytes + waitTextOffset, "unseen", sizeof( "unseen" ) );
 	testFile_t unknownWait;
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "named_nav", &unknownWait, translation ) &&
-			   translation.offset == waitInstructionOffset && translation.opcode == 23,
-		   "unknown named movement WAIT did not report its source instruction" );
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "named_nav", &unknownWait, translation ),
+		   "A WAIT on a group from an earlier callback was rejected" );
+	unknownWait.bytes.Append( 0 );
+	const char *lookup =
+		strstr( reinterpret_cast<const char *>( unknownWait.bytes.Ptr( ) ), "jkxIcarusJoinGroup( owner, \"unseen\" )" );
+	Check( lookup && strstr( lookup, "owner.useNamedTarget( \"arrived\"" ),
+		   "An unresolved WAIT must consult the receiver before continuing" );
 	memcpy( bytes + waitTextOffset, "patrol", sizeof( "patrol" ) );
 	memcpy( bytes + goalTextOffset, "null", sizeof( "null" ) );
 	testFile_t cancel;
@@ -7919,9 +7928,10 @@ static void TestIcarusLiteralLoop( ) {
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	char		call[ 96 ];
 	idStr::snPrintf( call, sizeof( call ), "icarus_loop_task_%d( owner, 1 )", task );
-	const char *loop  = strstr( script, "while ( !!owner ) {" );
-	const char *yield = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
-	const char *join  = strstr( script, call );
+	const char *receiver = strstr( script, "void icarus_loop_affect_8( entity owner ) {" );
+	const char *loop	 = receiver ? strstr( receiver, "while ( !!owner ) {" ) : NULL;
+	const char *yield	 = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
+	const char *join	 = strstr( script, call );
 	Check( yield != NULL && join != NULL && yield < join &&
 			   strstr( script, "sys.println( \"main continues\" )" ) != NULL,
 		   "ICARUS infinite loop lost cooperative scheduling, join or independent parent continuation" );
@@ -8264,6 +8274,7 @@ static void TestIcarusReceiverMoveTask( ) {
 	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 350.0f );
 	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
 	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	const int secondAffect = offset;
 	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_AFFECT, 2 );
 	const int receiver = offset + 8;
 	offset			   = AddCameraFixtureText( bytes, offset, "press" );
@@ -8304,7 +8315,8 @@ static void TestIcarusReceiverMoveTask( ) {
 		const char *token = dispatch ? strstr( dispatch, "owner.setKey( \"script_move_task\", \"press_" ) : NULL;
 		const char *pause = token ? strstr( token, "sys.jkxWaitMS( 25." ) : NULL;
 		const char *join  = pause ? strstr( pause, "owner.getKey( \"script_move_task\" ) == \"press_" ) : NULL;
-		Check( join && !strstr( join, "if ( !icarus_press_task_" ), "Named join reissued MOVE or lost receiver token" );
+		Check( join && !IcarusBodyContains( join, "if ( !icarus_press_task_" ),
+			   "Named join reissued MOVE or lost receiver token" );
 	}
 	PutInt( bytes + motionOffset, ID_ROTATE );
 	PutFloat( bytes + angleType, float( TYPE_ANGLES ) );
@@ -8318,9 +8330,19 @@ static void TestIcarusReceiverMoveTask( ) {
 			   !strstr( turnScript, "script_move_task" ),
 		   "Turn joined the translation channel" );
 	bytes[ receiver ] = 'x';
-	Check( view.Open( bytes, delayed, bspSettings_t( ), true ) && !WriteIcarusScript( view, "press", NULL, result ) &&
-			   result.opcode == ID_DO,
-		   "task leaked to another receiver" );
+	testFile_t different;
+	Check( view.Open( bytes, delayed, bspSettings_t( ), true ) &&
+			   WriteIcarusScript( view, "press", &different, result ),
+		   "A different receiver could not resolve its own task" );
+	different.bytes.Append( 0 );
+	char header[ 96 ];
+	idStr::snPrintf( header, sizeof( header ), "void icarus_press_affect_%d( entity owner ) {", secondAffect );
+	const char *body	= strstr( reinterpret_cast<const char *>( different.bytes.Ptr( ) ), header );
+	const char *end		= body ? strstr( body, "\n}" ) : NULL;
+	const char *dynamic = body ? strstr( body, "if ( !owner.jkxCallTask( \"raise\", 0 ) )" ) : NULL;
+	const char *wait	= dynamic ? strstr( dynamic, "jkxIcarusJoinGroup( owner, \"raise\" )" ) : NULL;
+	const char *local	= body ? strstr( body, "icarus_press_task_" ) : NULL;
+	Check( end && wait && wait < end && ( !local || local > end ), "task leaked to another receiver" );
 }
 
 static void TestIcarusPresentationInsert( ) {
@@ -8526,10 +8548,13 @@ static void TestAcademyInsertedNavigation( ) {
 			   strstr( script, "owner.jkxInsertAffect( \"npc_Companion\"" ),
 		   "INSERT must reuse its receiver's active goal" );
 	AddIcarusRunFixtureText( bytes, wait, 23, "no" );
-	testFile_t rejected;
+	testFile_t unrelated;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
-			   !WriteIcarusScript( view, "badwait", &rejected, result ),
-		   "unrelated receiver task resolved" );
+			   WriteIcarusScript( view, "badwait", &unrelated, result ),
+		   "Nested receiver could not wait for an external group" );
+	unrelated.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( unrelated.bytes.Ptr( ) ), "jkxIcarusJoinGroup( owner, \"no\" )" ),
+		   "Nested WAIT claimed an unrelated navigation task" );
 }
 
 static void TestIcarusActorStats( ) {
@@ -9146,7 +9171,7 @@ static void TestIcarusNamedParameterNavGoal( char slot ) {
 			   delay < join && strstr( capture + 1, keyRead ) == NULL &&
 			   strstr( start, "owner.setKey( \"navtask_named_parm_nav_8\", owner.getKey( \"navgoal_serial\" )" ) &&
 			   !strstr( start + 1, "owner.jkxStartNavGoal(" ) &&
-			   !strstr( call + 1, "icarus_named_parm_nav_task_8( owner," ),
+			   !IcarusBodyContains( call + 1, "icarus_named_parm_nav_task_8( owner," ),
 		   "named movement must resolve once at DO, preserve the intervening delay and join the same movement" );
 
 	unsigned char direct[ 128 ];
@@ -10290,7 +10315,9 @@ static void TestIcarusRoff( ) {
 	Check( strstr( script, "owner.jkxStartRoff( 1 )" ) != NULL &&
 			   strstr( script, "icarus_roff_task_8( owner, 0 )" ) != NULL &&
 			   strstr( script, "\"script_roff_roff_8\", owner.getKey( \"roff_token\" )" ) != NULL &&
-			   !strstr( script, "\"roff_active\"" ),
+			   !IcarusBodyContains( script, "\"roff_active\"" ) &&
+			   strstr( script, "float icarus_group_roff_8_wait( entity owner )" ) &&
+			   strstr( script, "\"roff_active\"" ),
 		   "ICARUS lost ROFF playback token or detached task semantics" );
 	bytes[ path + 8 ] = 'x';
 	testFile_t invalid;
@@ -10441,7 +10468,7 @@ static void TestIcarusTaskRouting( ) {
 		idStr::snPrintf( call, sizeof( call ), "icarus_groups_task_%d( owner, 0 )", task );
 		const char *dispatch = strstr( script, call );
 		const char *midway	 = strstr( script, "owner.useNamedTarget( \"middle\"" );
-		Check( dispatch && midway && dispatch < midway && !strstr( dispatch + 1, call ) &&
+		Check( dispatch && midway && dispatch < midway && !IcarusBodyContains( dispatch + 1, call ) &&
 				   strstr( script, "owner.useNamedTarget( \"repeat\"" ) &&
 				   strstr( script, "while ( !!owner && jkxLoop" ),
 			   "ICARUS WAIT restarted the task or blocked a forward DO" );

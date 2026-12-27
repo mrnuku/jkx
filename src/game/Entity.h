@@ -717,6 +717,9 @@ protected:
 	void Event_Affect( const char *target, const char *callback, const char *source );
 	void Event_SetTriggerInactive( float inactive );
 	void Event_InsertAffect( const char *target, const char *callback, const char *source );
+	void Event_BindTask( const char *name, const char *binding );
+	void Event_TaskBound( const char *name, const char *binding );
+	void Event_CallTask( const char *name, float wait );
 	void Event_GetLocation( );
 	void Event_MatchLocation( const char *name );
 	void Event_MatchAnimBoth( const char *clip );

@@ -58,7 +58,7 @@ static void TestIcarusBehaviorAndRoffTasks( ) {
 			const char *join = delayed && dispatch ? strstr( dispatch, "owner.useNamedTarget( \"between\"" ) : dispatch;
 			const char *wait = issued ? strstr( issued, "sys.waitFrame()" ) : NULL;
 			Check( join && token && token < next && assignment && assignment < next && wait && wait > join &&
-					   !strstr( dispatch + 1, call ) && !strstr( issued + 1, first ),
+					   !IcarusBodyContains( dispatch + 1, call ) && !strstr( issued + 1, first ),
 				   "Mixed task blocked before issuing all commands or WAIT reissued an order" );
 			// Arena playback can finish while its task assignment is still pending.
 			Check( join && strstr( join, slot ) && strstr( join, serial ) && strstr( join, pending ) &&
@@ -121,7 +121,7 @@ static void TestIcarusFacingTask( ) {
 			const char *dispatch = anim ? strstr( anim, call ) : NULL;
 			const char *join	 = delayed && dispatch ? strstr( dispatch, "sys.jkxWaitMS( 25." ) : dispatch;
 			const char *wait	 = location ? strstr( location, "sys.waitFrame()" ) : NULL;
-			Check( join && wait && wait > join && !strstr( dispatch + 1, call ) &&
+			Check( join && wait && wait > join && !IcarusBodyContains( dispatch + 1, call ) &&
 					   !strstr( location, "jkxIcarusWaitFacing( owner )" ) &&
 					   strstr( join, "\"script_upper_turn_8\"" ) && strstr( join, "\"script_facing_turn_8\"" ),
 				   "Location or facing blocked a parallel order or failed to join its assigned channel" );
@@ -204,7 +204,7 @@ static void TestIcarusMixedActorTask( ) {
 					   lowerReset < firstWait && firstWait < dispatch,
 				   "Mixed receiver retained prior invocation tokens before the first WAIT" );
 			Check( join && wait && entry && wait > entry && strstr( join, "sys.waitFrame()" ) &&
-					   !strstr( dispatch + 1, call ),
+					   !IcarusBodyContains( dispatch + 1, call ),
 				   "Mixed DO waited before dispatching all channels or WAIT restarted the task" );
 			Check( join && strstr( join, "\"script_upper_mix_8\"" ) && strstr( join, "\"anim_task_upper\"" ) &&
 					   strstr( join, "\"script_lower_mix_8\"" ) && strstr( join, "\"anim_task_lower\"" ),
@@ -270,7 +270,7 @@ static void TestIcarusParallelTask( ) {
 			const char *call	 = "icarus_parallel_task_8( owner, 0 )";
 			const char *dispatch = voice ? strstr( voice, call ) : NULL;
 			const char *token	 = move ? strstr( move, "\"script_voice_parallel_8\"" ) : NULL;
-			Check( dispatch && token && token < dispatch && !strstr( dispatch + 1, call ) &&
+			Check( dispatch && token && token < dispatch && !IcarusBodyContains( dispatch + 1, call ) &&
 					   !strstr( move, "sys.waitFor(" ) && !strstr( move, "return jkxCue" ) &&
 					   strstr( move, "owner.setKey( \"script_move_task\"" ) &&
 					   strstr( move, "owner.setKey( \"script_rotate_task\"" ),
@@ -377,8 +377,8 @@ static void TestIcarusNestedTasks( ) {
 		const char *nested = strstr( script, innerCall );
 		const char *caller = strstr( script, outerCall );
 		Check( nested && caller && strstr( nested, "owner.useNamedTarget( \"outer_tail\"" ) &&
-				   strstr( caller, "owner.useNamedTarget( \"caller_tail\"" ) && !strstr( nested + 1, innerCall ) &&
-				   !strstr( caller + 1, outerCall ),
+				   strstr( caller, "owner.useNamedTarget( \"caller_tail\"" ) &&
+				   !IcarusBodyContains( nested + 1, innerCall ) && !IcarusBodyContains( caller + 1, outerCall ),
 			   "Nested FLUSH lost a return guard or a delayed WAIT restarted a group" );
 
 		// Replace only the callee name, retaining the same bytecode offsets.
@@ -505,16 +505,70 @@ static void TestIcarusSingleChannelTasks( ) {
 				const char *delay	 = strstr( script, "sys.jkxWaitMS( 25." );
 				const char *first	 = delay ? strstr( delay, read ) : NULL;
 				const char *between	 = delay ? strstr( delay, "owner.useNamedTarget( \"between\"" ) : NULL;
-				Check( dispatch && !strstr( dispatch + 1, call ) && strstr( script, store ) && first && between &&
-						   first < between && strstr( between, read ) && !strstr( script, "jkxVoiceToken" ) &&
-						   !strstr( script, "jkxNavStatus" ) && !strstr( script, "jkxAnimToken" ),
+				Check( dispatch && !IcarusBodyContains( dispatch + 1, call ) && strstr( script, store ) && first &&
+						   between && first < between && strstr( between, read ) &&
+						   !strstr( script, "jkxVoiceToken" ) && !strstr( script, "jkxNavStatus" ) &&
+						   !strstr( script, "jkxAnimToken" ),
 					   "Repeated WAIT reissued the command or used a thread-local token" );
 			}
 		}
 	}
 }
 
+static void TestIcarusCallbackTasks( ) {
+	using namespace ravenIcarus;
+	unsigned char declare[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end			 = AddIcarusRunFixtureText( declare, 8, ID_TASK, "StandBy" );
+	end							 = AddIcarusLoopFixtureBlock( declare, end, ID_SET, 2 );
+	end							 = AddCameraFixtureText( declare, end, "SET_ANIM_UPPER" );
+	end							 = AddCameraFixtureText( declare, end, "BOTH_CONSOLE1" );
+	end							 = AddIcarusLoopFixtureBlock( declare, end, ID_BLOCK_END, 0 );
+	end							 = AddIcarusRunFixtureText( declare, end, ID_DO, "StandBy" );
+	end							 = AddIcarusRunFixtureText( declare, end, ID_WAIT, "StandBy" );
+	unsigned char invoke[ 256 ]	 = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  size			 = AddIcarusRunFixtureText( invoke, 8, ID_DO, "StandBy" );
+	size						 = AddIcarusRunFixtureText( invoke, size, ID_WAIT, "StandBy" );
+	size						 = AddIcarusRunFixtureText( invoke, size, ID_DO, "standby" );
+	size						 = AddIcarusRunFixtureText( invoke, size, ID_USE, "after" );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		icarusRunFixture_t	child = { };
+		char				failure[ 512 ];
+		uint64_t			work = 100000;
+		testFile_t			install, use;
+		Check( view.Open( declare, end, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/spawn", "install", &install, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ) &&
+				   view.Open( invoke, size, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/use", "invoke", &use, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+			   "Independent script callbacks could not share receiver task names" );
+		install.bytes.Append( 0 );
+		use.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( install.bytes.Ptr( ) );
+		const char *bind   = strstr( script, mode ? "owner.jkxBindTask( \"StandBy\", \"jk3::icarus_group_install_8\" )"
+												  : "owner.jkxBindTask( \"StandBy\", \"icarus_group_install_8\" )" );
+		const char *guard  = bind ? strstr( bind, "owner.jkxTaskBound(" ) : NULL;
+		Check( guard && IcarusBodyContains( guard, "icarus_install_task_8( owner, 0 )" ) &&
+				   IcarusBodyContains( guard, "owner.jkxCallTask( \"StandBy\", 0 )" ) &&
+				   strstr( script, "float icarus_group_install_8_do( entity owner )" ) &&
+				   strstr( script, "float icarus_group_install_8_wait( entity owner )" ),
+			   "Local task lost the receiver binding, replacement guard or callable entry points" );
+		const char *caller	= reinterpret_cast<const char *>( use.bytes.Ptr( ) );
+		const char *call	= strstr( caller, "if ( !owner.jkxCallTask( \"StandBy\", 0 ) )" );
+		const char *join	= call ? strstr( call, "jkxIcarusJoinGroup( owner, \"StandBy\" )" ) : NULL;
+		const char *missing = join ? strstr( join, "if ( !owner.jkxCallTask( \"standby\", 0 ) )" ) : NULL;
+		const char *stop	= missing ? strstr( missing, "return;" ) : NULL;
+		Check( stop && strstr( stop, "owner.useNamedTarget( \"after\"" ) &&
+				   strstr( caller, "owner.jkxCallTask( name, 1 )" ) && !strstr( caller, "owner.jkxBindTask(" ) &&
+				   !strstr( caller, "icarus_install_task_" ) && !strstr( caller, "icarus_group_install_" ),
+			   "Unbound callback lost task name case, runtime join, or missing-group return" );
+	}
+}
+
 static void TestIcarusTasks( ) {
+	TestIcarusCallbackTasks( );
 	TestIcarusSingleChannelTasks( );
 	TestIcarusBehaviorAndRoffTasks( );
 	TestIcarusFacingTask( );
@@ -552,7 +606,8 @@ static void TestIcarusTasks( ) {
 	const char *flush	= signal ? strstr( signal, "owner.jkxFlushActor()" ) : NULL;
 	const char *join	= flush ? strstr( flush, joined ) : NULL;
 	const char *consume = join ? strstr( join, "!owner.jkxScriptSignal( \"Gate Ready\", 0 )" ) : NULL;
-	Check( consume && strstr( consume, "owner.useNamedTarget( \"open_gate\"" ) && !strstr( join + 1, joined ),
+	Check( consume && strstr( consume, "owner.useNamedTarget( \"open_gate\"" ) &&
+			   !IcarusBodyContains( join + 1, joined ),
 		   "Arena task lost its wait, event order, single join or owner continuation" );
 
 	// FLUSH makes the reached sequence the root. Its task and remaining

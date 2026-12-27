@@ -33,9 +33,65 @@ void restoreNavOuter(entity actor) {
 }
 """
 
+GROUP_SCRIPT = """
+// The binding belongs to the receiver, even when a different callback
+// issues DO and its thread is saved partway through the matching WAIT.
+float icarus_group_restore_123_do(entity owner) {
+    if (owner != sys.getEntity("task_groups")) { return 0; }
+    sys.println("RESTORE_GROUP entered");
+    sys.waitFrame();
+    owner.setKey("group_started", "1");
+    return 1;
+}
+float icarus_group_restore_123_wait(entity owner) {
+    if (!owner.getFloatKey("group_started")) { return 0; }
+    sys.println("RESTORE_GROUP waiting");
+    while (!owner.getFloatKey("group_release")) { sys.waitFrame(); }
+    sys.println("RESTORE_GROUP released");
+    return 1;
+}
+float icarus_group_restore_456_do(entity owner) {
+    owner.setKey("group_runs", "" + (owner.getFloatKey("group_runs") + 1));
+    return 1;
+}
+float icarus_group_restore_456_wait(entity owner) {
+    return owner.getFloatKey("group_runs") == 2;
+}
+"""
+
 # Use the same callback and waitForThread path as converted AFFECT / DO / WAIT.
 # Release both leaves only after replacing one actor's work in the restored world.
 SCRIPT = """
+void restoreGroups(entity owner) {
+    entity peer = sys.getEntity("task_group_peer");
+    if (!owner.jkxTaskBound("Gate", "icarus_group_restore_123")) { return; }
+    if (owner.jkxTaskBound("gate", "icarus_group_restore_123")) { return; }
+    if (peer.jkxCallTask("Gate", 1) != -1) { return; }
+    if (owner.jkxCallTask("gate", 0) != 0) { return; }
+    peer.jkxBindTask("Gate", "icarus_group_restore_456");
+    owner.jkxBindTask("gate", "icarus_group_restore_456");
+    if (owner.jkxCallTask("Gate", 0) != 1) { return; }
+    if (!owner.getFloatKey("group_started")) { return; }
+    sys.println("RESTORE_GROUP returned");
+    if (owner.jkxCallTask("Gate", 1) != 1) { return; }
+    if (!owner.getFloatKey("group_release")) { return; }
+    if (!owner.jkxTaskBound("Gate", "icarus_group_restore_123")) { return; }
+    if (!owner.jkxTaskBound("gate", "icarus_group_restore_456")) { return; }
+    if (!peer.jkxTaskBound("Gate", "icarus_group_restore_456")) { return; }
+    owner.jkxBindTask("Gate", "icarus_group_restore_456");
+    if (owner.jkxTaskBound("Gate", "icarus_group_restore_123")) { return; }
+    if (owner.jkxCallTask("Gate", 0) != 1) { return; }
+    if (owner.jkxCallTask("Gate", 1) != 0) { return; }
+    if (owner.jkxCallTask("Gate", 0) != 1) { return; }
+    if (owner.jkxCallTask("Gate", 1) != 1) { return; }
+    if (peer.getFloatKey("group_runs")) { return; }
+    owner.jkxBindTask("Gate", "icarus_group_restore_invalid");
+    if (!owner.jkxTaskBound("Gate", "icarus_group_restore_456")) { return; }
+    owner.jkxBindTask("Gate", "");
+    if (owner.jkxCallTask("Gate", 1) != -1) { return; }
+    if (owner.jkxCallTask("gate", 1) != 1) { return; }
+    sys.println("RESTORE_GROUP replaced");
+}
 void restoreLeaf(entity actor) {
     sys.println("RESTORE_TASK leaf_wait_" + actor.getKey("name"));
     while (!actor.getFloatKey("resume_leaf")) { sys.waitFrame(); }
@@ -287,7 +343,8 @@ void restoreIdentity(entity owner) {
     if (!sender.getFloatKey("authored_kill")) { return; }
     owner.removeNamedTarget("enemy", "fixture:remove");
     sys.wait(0.2);
-    if (sys.getEntity(relayName) || !user || user.getFloatKey("authored_kill")) { return; }
+    if (sys.getEntity(relayName)) { return; }
+    if (!user || user.getFloatKey("authored_kill")) { return; }
     if (owner.jkxTestTextVar("SET_ENEMY", 1, "fixture_relay_a") != -1) { return; }
     sys.println("RESTORE_RUNNER " + relayName);
     if (relayName == "task_relay_a") {
@@ -338,6 +395,9 @@ void beginRestoreTasks() {
     fixtureWorld = sys.spawn("script_runner");
     sys.trigger(fixtureWorld);
     $player1.setKey("task_stamp", "@STAMP@");
+    entity groups = sys.getEntity("task_groups");
+    groups.jkxBindTask("Gate", "icarus_group_restore_123");
+    $player1.jkxAffect("fixture_groups", "restoreGroups", "fixture:groups");
     $player1.jkxAffect("parm", "restoreParm", "fixture:parm");
     $player1.jkxAffect("late_value", "restoreVariable", "fixture:variable");
     $player1.jkxAffect("clock", "restoreClock", "fixture:clock");
@@ -362,6 +422,8 @@ void markAfterSave() {
 void verifyRestoreTasks() {
     if ($player1.getKey("task_stamp") != "@STAMP@") { return; }
     sys.println("RESTORE_TASK restored");
+    entity groups = sys.getEntity("task_groups");
+    groups.setKey("group_release", "1");
     entity clockActor = sys.getEntity("task_clock");
     if (clockActor.getKey("source_parm2") != "900000") { return; }
     clockActor.setKey("after_restore", "1");
@@ -418,12 +480,20 @@ def run(q4, title):
     config.mkdir(parents=True, exist_ok=True)
     script = config / (label + ".script")
     cfg = config / (label + ".cfg")
-    source = SCRIPT.replace("@STAMP@", uuid.uuid4().hex)
+    if title == "jk3":
+        source = "namespace jk3 {\n" + GROUP_SCRIPT + "}\n" + SCRIPT.replace(
+            '"icarus_group_restore_', '"jk3::icarus_group_restore_')
+    else:
+        source = GROUP_SCRIPT + SCRIPT
+    source = source.replace("@STAMP@", uuid.uuid4().hex)
     commands = ["developer 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
                 "com_showFPS 1", "com_showLightCount 1"]
     map_script = "" if title == "jk2" else (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
         encoding="utf-8", errors="replace")
     for result, event, signature in (
+        ("void", "jkxBindTask", "string name, string binding"),
+        ("float", "jkxTaskBound", "string name, string binding"),
+        ("float", "jkxCallTask", "string name, float join"),
         ("float", "jkxSetScriptField", "string field, string value"),
         ("float", "jkxTestTextVar", "string field, float kind, string literal"),
         ("void", "useNamedTarget", "string target, string source"),
@@ -450,7 +520,12 @@ def run(q4, title):
                      'spawn rosh_penin_noforce name nav_receiver source_script_targetname nav_actor title jk3 '
                      'ignore_enemies 1 neverDormant 1 origin "304 -4800 475"',
                      'spawn script_runner name nav_destination navgoal_name fixture_goal origin "944 -4800 475"']
-        source = ACADEMY_NAV + source.replace(
+        # Older staged maps passed the serial itself. Current exports pass
+        # the receiver key so a replacement cannot be cleared by a stale join.
+        navigation = ACADEMY_NAV
+        if "float status, string groupKey" in map_script:
+            navigation = navigation.replace(', 0, serial)', ', 0, "navtask_fixture")')
+        source = navigation + source.replace(
             'sys.println("RESTORE_TASK inner_wait");',
             'sys.println("RESTORE_TASK inner_wait");\n'
             '    $player1.jkxAffect("nav_actor", "restoreNavOuter", "fixture:nav_outer");')
@@ -458,6 +533,8 @@ def run(q4, title):
     commands += [
         "god", "notarget", "spawn script_runner name task_keep source_script_targetname keeper",
         "spawn script_runner name task_cancel source_script_targetname replaced",
+        "spawn script_runner name task_groups source_script_targetname fixture_groups",
+        "spawn script_runner name task_group_peer",
         "spawn script_runner name task_stack source_script_targetname stack",
         "spawn script_runner name task_observer source_script_targetname observer",
         "spawn script_runner name task_voice source_script_targetname voice",
@@ -498,7 +575,9 @@ def run(q4, title):
             (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
             log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                              PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                             ["+exec", "configs/" + cfg.name], 180, visible=True)
+                             ["+set", "r_screen", "1", "+set", "r_mode", "-1",
+                              "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
+                              "+exec", "configs/" + cfg.name], 180, render_api="vulkan")
         finally:
             cfg.unlink()
     finally:
@@ -506,6 +585,10 @@ def run(q4, title):
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
     before, _, after = log.partition("RESTORE_TASK restored")
+    started = re.findall(r"^RESTORE_GROUP (\w+)", before, re.M)
+    resumed = re.findall(r"^RESTORE_GROUP (\w+)", after, re.M)
+    if started != ["entered", "returned", "waiting"] or resumed != ["released", "replaced"]:
+        raise RuntimeError(f"{title} incorrect receiver task dispatch across restore: {started} -> {resumed}")
     runners = re.findall(r"^RESTORE_RUNNER (\w+)", after, re.M)
     if re.search(r"^RESTORE_RUNNER ", before, re.M) or runners != [
         "task_user", "task_relay_a", "task_user", "task_relay_b"

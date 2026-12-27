@@ -98,11 +98,12 @@ static void TestIcarusWave( ) {
 		   "Academy wave lost its individual shake ranges" );
 	char call[ 80 ];
 	idStr::snPrintf( call, sizeof( call ), "icarus_wave_task_%d( owner, 0 )", task );
-	Check( loop && strstr( loop, call ) && strstr( text, "owner.jkxTextVar( \"fNumDeadTies\", 3, \"+1\" )" ) &&
+	Check( loop && IcarusBodyContains( loop, call ) &&
+			   strstr( text, "owner.jkxTextVar( \"fNumDeadTies\", 3, \"+1\" )" ) &&
 			   strstr( text, "owner.jkxAffect( \"TieDeathCounter\"" ),
 		   "Academy wave lost its unjoined task or counter increment" );
 	idStr::snPrintf( call, sizeof( call ), "icarus_wave_task_%d(", damageTask );
-	Check( start && !strstr( start, call ), "Academy wave executed a dormant damage task" );
+	Check( start && !IcarusBodyContains( start, call ), "Academy wave executed a dormant damage task" );
 	Check( WaveReceiverContains( text, counter, "owner.jkxGetCount() == 0" ) &&
 			   WaveReceiverContains( text, counter, "owner.jkxAffect( \"player\"" ) &&
 			   WaveReceiverContains( text, player, "owner.jkxFlushActor();" ),

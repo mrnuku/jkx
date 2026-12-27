@@ -147,7 +147,7 @@ static void TestIcarusSequence( ) {
 	const char *issue  = move ? strstr( move, lastCall ) : NULL;
 	wait			   = issue ? strstr( issue, "sys.jkxWaitMS( 300.000000000 )" ) : NULL;
 	const char *joined = wait ? strstr( wait, "jkxIcarusJoinNavGoal(" ) : NULL;
-	Check( joined && strstr( joined, lastKey ) && !strstr( script, "icarus_patrol_task_8( owner, 0 )" ),
+	Check( joined && strstr( joined, lastKey ) && !IcarusBodyContains( script, "icarus_patrol_task_8( owner, 0 )" ),
 		   "Named task lost last binding, gait order or delayed join" );
 
 	offset						   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "scene" );
@@ -170,7 +170,8 @@ static void TestIcarusSequence( ) {
 	script			 = reinterpret_cast<const char *>( linked.bytes.Ptr( ) );
 	const char *call = strstr( script, "icarus_cut_task_8( owner, 0 )" );
 	Check( call && strstr( script, "icarus_cut_run_1( owner );" ) &&
-			   strstr( call, "owner.useNamedTarget( \"continue\"" ) && !strstr( call + 1, "icarus_cut_task_8(" ),
+			   strstr( call, "owner.useNamedTarget( \"continue\"" ) &&
+			   !IcarusBodyContains( call + 1, "icarus_cut_task_8(" ),
 		   "Named RUN changed receiver or was issued again at WAIT" );
 
 	// ParseRun registers in lexical order before the first DO. The last
@@ -204,7 +205,7 @@ static void TestIcarusSequence( ) {
 			   "Repeated task import failed or reloaded a shared file" );
 		route.bytes.Append( 0 );
 		const char *program = reinterpret_cast<const char *>( route.bytes.Ptr( ) );
-		Check( strstr( program, expected ) && !strstr( program, "icarus_route_run_1( owner );" ),
+		Check( IcarusBodyContains( program, expected ) && !strstr( program, "icarus_route_run_1( owner );" ),
 			   "Cross-file forward DO ignored the final declaration" );
 	}
 
@@ -231,13 +232,20 @@ static void TestIcarusSequence( ) {
 	const int deferredEnd		= offset;
 	offset						= AddIcarusRunFixtureText( bytes, offset, ID_DO, "raise" );
 	icarusRunFixture_t deferred = { group, size, 0 };
-	testFile_t		   isolated;
+	testFile_t		   installed;
 	work = 100000;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
-			   !WriteIcarusScriptWithRuns( view, "scenes/start", "scope", &isolated, result, failure, work,
-										   LoadIcarusRunFixture, &deferred ) &&
-			   result.opcode == ID_DO && !isolated.bytes.Num( ),
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "scope", &installed, result, failure, work,
+										  LoadIcarusRunFixture, &deferred ),
+		   "Caller could not invoke a receiver group after assigning pain behavior" );
+	installed.bytes.Append( 0 );
+	const char *caller =
+		strstr( reinterpret_cast<const char *>( installed.bytes.Ptr( ) ), "void icarus_scope( entity owner ) {" );
+	Check( caller && IcarusBodyContains( caller, "if ( !owner.jkxCallTask( \"raise\", 0 ) )" ) &&
+			   !IcarusBodyContains( caller, "icarus_scope_run_1_task_" ) &&
+			   !IcarusBodyContains( caller, "owner.jkxBindTask(" ),
 		   "A deferred assignment exported its groups into the caller" );
+	testFile_t isolated;
 	offset = AddIcarusRunFixtureText( bytes, deferredEnd, ID_RUN, "scenes/end" );
 	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "raise" );
 	work   = 100000;
@@ -258,10 +266,15 @@ static void TestIcarusSequence( ) {
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
 	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "raise" );
 	work   = 100000;
-	Check( view.Open( bytes, offset ) &&
-			   !WriteIcarusScriptWithRuns( view, "scenes/start", "scope", NULL, result, failure, work,
-										   LoadIcarusRunFixture, &deferred ) &&
-			   result.opcode == ID_DO,
+	testFile_t affected;
+	Check( view.Open( bytes, offset ) && WriteIcarusScriptWithRuns( view, "scenes/start", "scope", &affected, result,
+																	failure, work, LoadIcarusRunFixture, &deferred ),
+		   "Receiver lookup after an AFFECT failed to translate" );
+	affected.bytes.Append( 0 );
+	caller = strstr( reinterpret_cast<const char *>( affected.bytes.Ptr( ) ), "void icarus_scope( entity owner ) {" );
+	Check( caller && IcarusBodyContains( caller, "if ( !owner.jkxCallTask( \"raise\", 0 ) )" ) &&
+			   !IcarusBodyContains( caller, "icarus_scope_task_" ) &&
+			   !IcarusBodyContains( caller, "owner.jkxBindTask(" ),
 		   "AFFECT leaked an imported group" );
 
 	// Child starts a move declared in the caller, which joins after RUN.
@@ -296,9 +309,12 @@ static void TestIcarusSequence( ) {
 	icarusRunFixture_t missing = { group, size, 0 };
 	testFile_t		   failed;
 	work = 100000;
-	Check( !WriteIcarusScriptWithRuns( view, "scenes/start", "cross", &failed, result, failure, work,
-									   LoadIcarusRunFixture, &missing ) &&
-			   result.opcode == ID_DO && result.offset == 8 && !strcmp( failure, "scripts/scenes/end.ibi" ) &&
-			   !failed.bytes.Num( ),
-		   "Lost child task error or case sensitivity" );
+	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "cross", &failed, result, failure, work,
+									  LoadIcarusRunFixture, &missing ),
+		   "Unknown child DO failed to translate" );
+	failed.bytes.Append( 0 );
+	const char *caseMismatch = reinterpret_cast<const char *>( failed.bytes.Ptr( ) );
+	Check( strstr( caseMismatch, "if ( !owner.jkxCallTask( \"Slide\", 0 ) )" ) &&
+			   !IcarusBodyContains( caseMismatch, "icarus_cross_task_8( owner," ),
+		   "Case-mismatched child DO used the parent's local task" );
 }

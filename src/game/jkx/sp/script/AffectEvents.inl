@@ -458,6 +458,99 @@ void idEntity::Event_MatchLocation( const char *name ) {
 	idThread::ReturnInt( jkx::MatchLocation( location, name ) );
 }
 
+// Raven's task group names are case-sensitive and belong to the receiver
+// across separate callbacks. Encode each byte so idDict cannot fold names.
+static bool TaskBindingKey( const idEntity &owner, const char *name, idStr &key ) {
+	if ( !ScriptReceiver( owner ) || !name || !*name || idStr::Length( name ) >= MAX_STRING_LEN ) {
+		return false;
+	}
+	const char hex[] = "0123456789abcdef";
+	key				 = "icarus_task_";
+	for ( ; *name; ++name ) {
+		const unsigned char ch = *name;
+		key += hex[ ch >> 4 ];
+		key += hex[ ch & 15 ];
+	}
+	return true;
+}
+
+static bool ValidTaskBinding( const char *binding ) {
+	// Only generated task wrappers in the map's namespace may be called.
+	const char *prefix = gameLocal.gameTitle == jkx::GAME_JK3 ? "jk3::icarus_group_" : "icarus_group_";
+	const int	length = idStr::Length( prefix );
+	if ( !binding || idStr::Cmpn( binding, prefix, length ) || idStr::Length( binding ) >= MAX_STRING_LEN ) {
+		return false;
+	}
+	const char *stem	  = binding + length;
+	const char *separator = strrchr( stem, '_' );
+	if ( !separator || separator == stem || !separator[ 1 ] ) {
+		return false;
+	}
+	for ( const char *p = stem; p < separator; ++p ) {
+		if ( !( *p >= 'a' && *p <= 'z' ) && !( *p >= 'A' && *p <= 'Z' ) && !( *p >= '0' && *p <= '9' ) && *p != '_' ) {
+			return false;
+		}
+	}
+	for ( const char *p = separator + 1; *p; ++p ) {
+		if ( *p < '0' || *p > '9' ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void idEntity::Event_BindTask( const char *name, const char *binding ) {
+	idStr key;
+	if ( !TaskBindingKey( *this, name, key ) || !binding ) {
+		return;
+	}
+	if ( !*binding ) {
+		spawnArgs.Delete( key );
+	} else if ( ValidTaskBinding( binding ) ) {
+		spawnArgs.Set( key, binding );
+	}
+}
+
+void idEntity::Event_TaskBound( const char *name, const char *binding ) {
+	idStr key;
+	idThread::ReturnFloat( TaskBindingKey( *this, name, key ) && ValidTaskBinding( binding ) &&
+								   !idStr::Cmp( spawnArgs.GetString( key ), binding )
+							   ? 1.0f
+							   : 0.0f );
+}
+
+void idEntity::Event_CallTask( const char *name, float wait ) {
+	idStr	  key;
+	idThread *thread = idThread::CurrentThread( );
+	if ( !thread || !TaskBindingKey( *this, name, key ) ) {
+		idThread::ReturnFloat( 0.0f );
+		return;
+	}
+	const char *binding = spawnArgs.GetString( key );
+	if ( !*binding ) {
+		// CheckDo ends the chain on an unknown task. CTaskManager::Go
+		// requeues an unresolved WAIT for another lookup next frame.
+		if ( !wait ) {
+			gameLocal.Warning( "ICARUS unable to find task group '%s' on '%s'", name, GetName( ) );
+		}
+		idThread::ReturnFloat( wait ? -1.0f : 0.0f );
+		return;
+	}
+	const function_t *function = ValidTaskBinding( binding )
+									 ? gameLocal.program.FindFunction( va( "%s%s", binding, wait ? "_wait" : "_do" ) )
+									 : NULL;
+	if ( !function || function->eventdef || function->type->ReturnType( ) != &type_float ||
+		 function->type->NumParameters( ) != 1 || function->type->GetParmType( 0 ) != &type_entity ||
+		 !thread->CanCallNestedFunction( function ) ) {
+		gameLocal.Warning( "ICARUS invalid or recursive task '%s' on '%s'", name, GetName( ) );
+		idThread::ReturnFloat( 0.0f );
+		return;
+	}
+	// EnterObjectFunction pops the pending event arguments before pushing
+	// the single entity argument. The wrapper supplies our return value.
+	thread->CallFunction( this, function, false );
+}
+
 static void Affect( idEntity &owner, const char *target, const char *callback, const char *source, bool insert ) {
 	if ( !ScriptReceiver( owner ) ) {
 		return;

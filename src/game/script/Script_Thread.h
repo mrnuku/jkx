@@ -283,6 +283,22 @@ public:
 								// NOTE: If this is called from within a event called by this thread, the function arguments will be invalid after calling this function.
 	void						CallFunction( idEntity *obj, const function_t *func, bool clearStack );
 
+	// A dynamically selected callback can point back at its caller. Leave
+	// room for the dispatch wrapper and its generated body on this stack.
+	bool CanCallNestedFunction( const function_t *function ) const {
+		const int depth = interpreter.GetCallstackDepth( );
+		if ( depth > MAX_STACK_DEPTH - 2 || interpreter.GetCurrentFunction( ) == function ) {
+			return false;
+		}
+		const prstack_t *stack = interpreter.GetCallstack( );
+		for ( int i = 0; i < depth; ++i ) {
+			if ( stack[ i ].f == function ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 // RAVEN BEGIN
 // bgeisler: added way to list functions
 	void						ListStates( void );
