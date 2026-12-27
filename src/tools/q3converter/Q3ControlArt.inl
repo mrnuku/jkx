@@ -1,6 +1,7 @@
 // ui/ingamecontrols.menu and the arena popup share the frames but
 // select different art in each title. Bind the actual shader image.
 static bool ControlArt( assetSet_t &assets, const idStr &title ) {
+	static const char *const sliders[]		= { "slider.tga", "sliderthumb.tga", NULL };
 	static const char *const commonImages[] = { "menu_box_dark.tga", "menu_blendbox.jpg", "menu_buttonback2.jpg",
 												"cursor1.tga", NULL };
 	static const char *const outcast[]		= { "menu1.jpg",	 "menu2b.jpg",	  "menu3.jpg", "menu4.tga",
@@ -8,13 +9,14 @@ static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 	static const char *const academy[] = { "jediacademy.tga",		   "main_background.tga",  "main_centerblue.jpg",
 										   "menu_boxes_left.tga",	   "menu_boxes_right.tga", "menu_side_text.tga",
 										   "menu_side_text_right.tga", "menu_side_text_b.jpg", NULL };
-	const char *const		*sets[]	   = { commonImages, title == "jk3" ? academy : outcast };
+	const char *const		*sets[]			= { commonImages, title == "jk3" ? academy : outcast, sliders };
 	idStrList				 owned;
 	idStr					 materials;
 	for ( const char *const *set : sets ) {
 		for ( int i = 0; set[ i ]; ++i ) {
-			idStr path;
-			if ( !BindRetailArt( assets, owned, idStr( "gfx/menus/" ) + set[ i ], path, 8u * 1024u * 1024u ) ) {
+			idStr		path;
+			const idStr source = idStr( set == sliders ? "menu/new/" : "gfx/menus/" ) + set[ i ];
+			if ( !BindRetailArt( assets, owned, source, path, 8u * 1024u * 1024u ) ) {
 				return false;
 			}
 			idStr key = set[ i ];

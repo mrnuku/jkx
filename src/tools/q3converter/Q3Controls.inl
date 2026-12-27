@@ -10,6 +10,7 @@ enum controlsBank_t {
 	CONTROL_MOVEMENT,
 	CONTROL_COMBAT,
 	CONTROL_ADDITIONAL,
+	CONTROL_PREFERENCES,
 	CONTROL_BANKS
 };
 
@@ -169,6 +170,55 @@ static bool ControlsCommand( const idStr &command, const idStr &group ) {
 			 strspn( command.c_str( ) + 1, "abcdefghijklmnopqrstuvwxyz" ) == size_t( command.Length( ) - 1 ) );
 }
 
+static bool ControlsPreference( const idStr &title, const idDict &item, idDict &page, idStrList &labels, bool joy,
+								idStr &slot ) {
+	const idStr command = item.GetString( "cvar" );
+	const idStr type	= item.GetString( "type" );
+	const char *count	= joy ? "joy_count" : "prefs_count";
+	const int	row		= page.GetInt( count );
+	if ( row >= ( joy ? 9 : 2 ) || !item.FindKey( "desctext" ) ) {
+		return false;
+	}
+	slot = va( "%s%d", joy ? "joy" : "prefs", row );
+	if ( joy && ( command == "sensitivity" || command == "joy_threshold" ) ) {
+		if ( type.Icmp( "ITEM_TYPE_SLIDER" ) || !item.FindKey( "default" ) ||
+			 item.GetFloat( "min" ) >= item.GetFloat( "max" ) || item.GetFloat( "default" ) < item.GetFloat( "min" ) ||
+			 item.GetFloat( "default" ) > item.GetFloat( "max" ) ) {
+			return false;
+		}
+		page.Set( slot + "_type", "slider" );
+		page.Set( slot + "_min", item.GetString( "min" ) );
+		page.Set( slot + "_max", item.GetString( "max" ) );
+		page.Set( slot + "_default", item.GetString( "default" ) );
+	} else if ( !joy && command == "cg_autoswitch" ) {
+		if ( type.Icmp( "ITEM_TYPE_MULTI" ) ) {
+			return false;
+		}
+		page.Set( slot + "_type", "multi" );
+		for ( int i = 0; i < 3; ++i ) {
+			idStr choice = item.GetString( va( "choice%d", i ) );
+			if ( !choice.StripLeadingOnce( "@" ) ) {
+				return false;
+			}
+			const int index =
+				ControlsLabelBase( title ) + controlsBankSize * CONTROL_PREFERENCES + labels.AddUnique( choice );
+			page.Set( va( "autoswitch%d_text", i ), va( "#str_%d", index ) );
+		}
+	} else {
+		const bool toggle = joy ? ( command == "cl_freelook" || command == "ui_mousePitch" || command == "m_filter" ||
+									command == "in_joystick" || command == "joy_xbutton" || command == "joy_ybutton" ||
+									command == "use_ff" )
+								: command == "cl_run";
+		if ( !toggle || type.Icmp( "ITEM_TYPE_YESNO" ) ) {
+			return false;
+		}
+		page.Set( slot + "_type", "yesno" );
+	}
+	page.SetInt( count, row + 1 );
+	page.Set( slot + "_command", command );
+	return true;
+}
+
 static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels ) {
 	const idStr	   name	 = item.GetString( "name" );
 	const idStr	   group = item.GetString( "group" );
@@ -182,6 +232,15 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 		slot = "resume";
 	} else if ( !name.Icmp( "keyBindStatus" ) ) {
 		slot = "status";
+	} else if ( !name.Icmp( "mousejoystickcontrolbutton" ) ) {
+		bank = CONTROL_PREFERENCES;
+		slot = "joy";
+	} else if ( !group.Icmp( "joycontrols" ) ||
+				( !group.Icmp( "othercontrols" ) && idStr::Icmp( item.GetString( "type" ), "ITEM_TYPE_BIND" ) ) ) {
+		bank = CONTROL_PREFERENCES;
+		if ( !ControlsPreference( title, item, page, labels[ bank ], !group.Icmp( "joycontrols" ), slot ) ) {
+			return false;
+		}
 	} else {
 		for ( const controlsGroup_t &entry : controlsGroups ) {
 			if ( !name.Icmp( entry.button ) ) {
@@ -284,8 +343,31 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		if ( depth > 2 || ( depth == 2 && !inItem ) ) {
 			continue;
 		}
-		if ( depth == 2 && ( token == "name" || token == "group" || token == "type" || token == "cvar" ||
-							 token == "text" || token == "desctext" ) ) {
+		if ( depth == 2 && token == "cvarfloat" ) {
+			const char *fields[] = { "cvar", "default", "min", "max" };
+			for ( int i = 0; i < 4; ++i ) {
+				idToken value;
+				if ( !lexer.ReadToken( &value ) || ( i && !value.IsNumeric( ) ) ) {
+					return false;
+				}
+				item.Set( fields[ i ], value );
+			}
+		} else if ( depth == 2 && token == "cvarfloatlist" ) {
+			if ( !lexer.CheckTokenString( "{" ) ) {
+				return false;
+			}
+			for ( int i = 0; i < 3; ++i ) {
+				idToken choice;
+				if ( !lexer.ReadToken( &choice ) || !lexer.CheckTokenString( va( "%d", i ) ) ) {
+					return false;
+				}
+				item.Set( va( "choice%d", i ), choice );
+			}
+			if ( !lexer.CheckTokenString( "}" ) ) {
+				return false;
+			}
+		} else if ( depth == 2 && ( token == "name" || token == "group" || token == "type" || token == "cvar" ||
+									token == "text" || token == "desctext" ) ) {
 			idToken value;
 			if ( !lexer.ReadToken( &value ) ) {
 				return false;
@@ -304,6 +386,17 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		}
 	}
 	const int variant = ( title == "jk3" ? 2 : 0 ) + int( multiplayer );
+	// Outcast's SP patch adds the force feedback toggle between mouse and joystick.
+	const int joyCount = page.GetInt( "joy_count" );
+	if ( ( joyCount != 8 && !( variant == 0 && joyCount == 9 ) ) || page.GetInt( "prefs_count" ) != 2 ||
+		 !page.FindKey( "joy_text" ) || !page.FindKey( "other_text" ) || !page.FindKey( "autoswitch2_text" ) ) {
+		return false;
+	}
+	const int base = ControlsLabelBase( title ) + controlsBankSize * CONTROL_PREFERENCES;
+	const int yes  = labels[ CONTROL_PREFERENCES ].AddUnique( title == "jk3" ? "MENUS_YES" : "MENUS0_YES" );
+	const int no   = labels[ CONTROL_PREFERENCES ].AddUnique( title == "jk3" ? "MENUS_NO" : "MENUS0_NO" );
+	page.Set( "yes_text", va( "#str_%d", base + yes ) );
+	page.Set( "no_text", va( "#str_%d", base + no ) );
 	for ( const controlsGroup_t &entry : controlsGroups ) {
 		const int count = page.GetInt( entry.count );
 		if ( count != entry.rows[ variant ] || ( count && !page.FindKey( va( "%s_text", entry.tab ) ) ) ) {
