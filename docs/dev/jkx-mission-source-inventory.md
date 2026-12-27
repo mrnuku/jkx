@@ -3680,3 +3680,36 @@ BD2BBB9402451F31CFA8461E79E342AD98AE98603C374925269A37B1264E5A87.
 Live tournament checks remain queued. Hold a receiver in a timed wait in B,
 restart A, verify one completion in B and no stale activation in A. Reverse
 the arenas with a pending signal, then perform a full restart and check fresh IDs.
+
+## XL2 task routing
+
+The pinned Outcast and Academy campaigns and Academy MP agree with OpenJK.
+ParseRun routes the child on the issuing sequencer before execution, ParseTask
+registers a case-sensitive name and AddTaskGroup resets duplicates. The final
+routed definition wins, including for a DO before the first RUN. AFFECT assigns
+the receiver. JK2MP has no corresponding sequencer.
+
+In 2f03930db the native linker builds on the per-edge routing draws and local
+completion slots from abeefc81f and 39d5f01af.
+[ResolveTaskScopes](../../src/tools/q3converter/Q3Icarus.cpp "ResolveTaskScopes")
+checks which synchronous call edges share group names. Independent programs
+retain their native function calls. [RouteTaskCommands](../../src/tools/q3converter/Q3Icarus.cpp "RouteTaskCommands")
+expands each sharing occurrence in routing order, keeping task locals together.
+BSET installs a future entry without importing its names. A dual-use file
+keeps both entry paths. Inputs remain owned through emission. Expansion charges
+the conversion work budget, rejects unbalanced child blocks and observes the
+depth, instruction, byte and output caps. Emission errors identify original
+file and instruction offsets. Unsupported graphs publish no partial script.
+
+Fresh clangd diagnostics, Release build and native policy and RBSP fixtures
+passed. New fixtures cover repeated imports, forward lookup, child dispatch
+and caller join in JK2SP, JK3SP and JK3MP, plus independent task files, wrong
+case, separate receivers, deferred bindings and dual-use entries. Staged and
+linked client SHA-256 D02D76703EECC8E9CB8246B7D5B4FF88379C98BF4D60B030FD038FA22A1FEF4E.
+Reconvert affected scripts before live checks. Verify one receiver activation
+per DO and one continuation after a suspended child in each applicable variant.
+
+Keep sequence-dispatch partial until the script translator can unwind a child
+FLUSH without resuming the discarded caller. Keep named-task partial until
+the receiver task manager handles nested and parallel asynchronous groups.
+Exercise an interrupted group containing a child DO and two pending operations.
