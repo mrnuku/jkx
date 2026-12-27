@@ -23,3 +23,12 @@ static_assert( jkx::EffectPulseJK3SP( 10000, 300, 0, 10450 ).next == 10300 );
 static_assert( !jkx::EffectPulseJK3SP( 10300, 300, 10300, 10450 ).play );
 static_assert( jkx::EffectPulseJK3SP( 10301, 300, 10300, 10450 ).next == 10601 );
 static_assert( jkx::EffectPulseJK3SP( 10602, 300, 10601, 10450 ).next == 0 );
+
+// Mutant Rancor breath uses repeatDelay 280. The game timer remains
+// untouched when the visual scheduler restores a residual loop.
+static_assert( jkx::EffectPulseJK3SP( 100, 280, 0, 900 ).next == 380 );
+static_assert( !jkx::EffectPulseJK3SP( 380, 280, 380, 900 ).play );
+static_assert( jkx::EffectPulseJK3SP( 381, 280, 380, 900 ).next == 661 );
+static_assert( jkx::RestoredLoopStopJK3SP( 500, 661, 900 ) == 739 );
+static_assert( jkx::EffectPulseJK3SP( 500, 280, 0, 739 ).next == 780 );
+static_assert( jkx::EffectPulseJK3SP( 781, 280, 780, 739 ).next == 0 );

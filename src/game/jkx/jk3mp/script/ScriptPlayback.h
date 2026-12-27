@@ -27,6 +27,9 @@ inline void AssignAnimationTaskJK3MP( idDict &args, bool torso, bool legs ) {
 	animationTasksJK3MP_t tasks = { args.GetInt( "anim_task_serial" ), args.GetInt( "anim_task_upper" ),
 									args.GetInt( "anim_task_lower" ) };
 	tasks.Assign( torso, legs );
+	// A single-channel request clears TID_ANIM_BOTH. A paired request
+	// replaces it. Neither owns the old server frame assignment.
+	args.Delete( "anim_task_frame" );
 	args.SetInt( "anim_task_serial", tasks.serial );
 	args.SetInt( "anim_task_upper", tasks.upper );
 	args.SetInt( "anim_task_lower", tasks.lower );

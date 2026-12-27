@@ -23,11 +23,16 @@ public:
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
+	void ReplayRespawnJK3MP( int clientNum ) const;
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 				 float damageScale, int location ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
 private:
+	enum {
+		EVENT_TURRET_RESPAWN = idAnimatedEntity::EVENT_MAXEVENTS
+	};
 	void Event_Toggle( idEntity *activator );
 	jkxArenaTurretHead *Head( ) const;
 	void ApplyPose( );

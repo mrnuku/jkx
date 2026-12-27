@@ -59,7 +59,9 @@ void jkxNPC::MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, 
 		return;
 	}
 	const bool second = !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark2" );
-	StartSound( "snd_pain", SND_CHANNEL_ANY, 0, true, NULL );
+	if ( !second ) {
+		StartSound( "snd_pain", SND_CHANNEL_ANY, 0, true, NULL );
+	}
 	idStr surface;
 	if ( markContact ) {
 		const idVec3 point = *markContact;
@@ -77,6 +79,7 @@ void jkxNPC::MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, 
 		}
 		return;
 	}
+	bool	  terminal = false;
 	const int lost = spawnArgs.GetInt( "markLost" );
 	for ( int i = 0; i < ( second ? 3 : 8 ); ++i ) {
 		if ( ( lost & ( 1 << i ) ) || surface.Icmp( jkx::MarkPartJK3MP( second, i ) ) ) {
@@ -86,7 +89,7 @@ void jkxNPC::MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, 
 		const int	total = spawnArgs.GetInt( key ) + damage;
 		spawnArgs.SetInt( key, total );
 		if ( !jkx::MarkPartDestroyed( second, total ) ) {
-			return;
+			break;
 		}
 		const char *socket = second || i >= 2 ? surface.c_str( ) : i ? "flash4" : "flash3";
 		// Both pain handlers remove the surface even without an effect bolt.
@@ -97,11 +100,16 @@ void jkxNPC::MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, 
 		if ( !second && i >= 2 ) {
 			jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 		}
-		if ( jkx::MarkBrokenJK3MP( second, mask, bolted ) ) {
-			Damage( gameLocal.world, gameLocal.world, vec3_origin,
-					second ? "damage_mark_canister" : "damage_mark_failure", health, INVALID_JOINT );
-		}
-		return;
+		terminal = jkx::MarkBrokenJK3MP( second, mask, bolted );
+		break;
+	}
+	// Mark II plays pain after detaching the pod, before the failure hit.
+	if ( second ) {
+		StartSound( "snd_pain", SND_CHANNEL_ANY, 0, true, NULL );
+	}
+	if ( terminal ) {
+		Damage( gameLocal.world, gameLocal.world, vec3_origin, second ? "damage_mark_canister" : "damage_mark_failure",
+				health, INVALID_JOINT );
 	}
 }
 
@@ -181,9 +189,7 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 		return;
 	}
 	if ( !second ) {
-		if ( jkx::TimerDone( spawnArgs, "patrolNoise", now ) && jkx::TimerDone( spawnArgs, "angerNoise", now ) ) {
-			spawnArgs.SetInt( "patrolNoise", now + 4000 + jk2::RandomInteger( gameLocal.random, 6001 ) );
-		}
+		jkx::MarkAttackNoise( *this );
 		if ( GetEnemy( )->health < 1 || !CheckEnemyJK3MP( false ) ) {
 			ClearEnemy( );
 			return;
@@ -203,6 +209,9 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 	if ( !second ) {
 		const int  lost	  = spawnArgs.GetInt( "markLost" );
 		const bool rocket = jkx::MarkRocket( lost & 1, lost & 2, distance );
+		if ( clear && !ready && !rocket ) {
+			jkx::MarkEndBurst( *this );
+		}
 		if ( !clear || jkx::MarkAdvanceJK3MP( distance, ready ) ) {
 			MoveToEnemy( );
 			return;
@@ -219,6 +228,7 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 		}
 		const int count = spawnArgs.GetInt( "markBurst" ) + 1;
 		if ( jkx::MarkBurstPause( count, 1 + jk2::RandomInteger( gameLocal.random, 5 ) ) ) {
+			jkx::MarkEndBurst( *this );
 			spawnArgs.SetInt( "markBurst", 0 );
 			spawnArgs.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
 			return;
@@ -249,9 +259,7 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 			break;
 		case jkx::markAction_t::RISE:
 			spawnArgs.SetBool( "sentry_shielded", false );
-			// A missing pose is ordinarily a no-op. Mark2_AttackDecision
-			// requires the actual transition clip to finish in each direction.
-			if ( animator.GetAnim( "BOTH_RUN1START" ) && jkx::MarkPose( *this, "BOTH_RUN1START", ANIMCHANNEL_ALL ) ) {
+			if ( jkx::MarkPose( *this, "BOTH_RUN1START", ANIMCHANNEL_ALL ) ) {
 				spawnArgs.SetInt( "markStance", int( jkx::markStance_t::UP ) );
 			}
 			break;
@@ -261,7 +269,7 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 		case jkx::markAction_t::DROP:
 			// Reroll until the transition finishes, even if the enemy moves.
 			spawnArgs.SetInt( "downTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 6001 ) );
-			if ( animator.GetAnim( "BOTH_RUN1STOP" ) && jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL ) ) {
+			if ( jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL ) ) {
 				spawnArgs.SetBool( "sentry_shielded", true );
 				spawnArgs.SetInt( "markStance", int( jkx::markStance_t::DOWN ) );
 			}

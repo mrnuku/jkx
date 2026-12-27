@@ -9,6 +9,13 @@
 #include "../../../src/game/jkx/mp/hud/Lagometer.h"
 #include "../../../src/game/jkx/jk3mp/vehicle/GaugeState.h"
 #include "../../../src/game/jkx/mp/Rotation.h"
+#include "../../../src/game/jkx/ai/Replica.h"
+
+// A late join can first see a live gun, or its second wreck. The
+// persistent respawn marker never bypasses the wreck's health check.
+static_assert( jkx::EnteredReplicaJK3MP( 4, 4, -1, false ) && jkx::TurretMarkedJK3MP( false, 0, true ) );
+static_assert( !jkx::EnteredReplicaJK3MP( 5, 4, 3, true ) );
+static_assert( !jkx::ReticleActiveMP( 0, false, false ) && jkx::TurretMarkedJK3MP( false, 0, true ) );
 
 static_assert( jkx::FreeArenaMP( 0, false, true, false, false ) );
 static_assert( jkx::FreeArenaMP( 1, false, true, true, false ) );

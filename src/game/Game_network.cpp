@@ -15,6 +15,7 @@
 #include "jkx/mp/ArenaSpecial.h"
 #include "jkx/mp/Password.h"
 #include "jkx/jk3mp/Admission.h"
+#include "jkx/jk3mp/ai/ArenaTurret.h"
 #include "jkx/mp/Corpse.h"
 #include "jkx/entity/LightSwitch.h"
 #include "jkx/entity/PortalSurface.h"
@@ -1735,7 +1736,8 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 				}
 				const bool replayActor = slot >= MAX_CLIENTS && ( entities[ slot ]->IsType( jkxNPC::Type ) ||
 																  entities[ slot ]->IsType( jkxMount::Type ) );
-				if ( !replayActor && !entities[ slot ]->spawnArgs.FindKey( "iModelScale" ) ) {
+				const bool replayTurret = slot >= MAX_CLIENTS && entities[ slot ]->IsType( jkxArenaTurret::Type );
+				if ( !replayActor && !replayTurret && !entities[ slot ]->spawnArgs.FindKey( "iModelScale" ) ) {
 					continue;
 				}
 				const unsigned mask = 1u << ( slot & 31 );
@@ -1747,6 +1749,9 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 				if ( jkx::EnteredReplicaJK3MP( spawnIds[ slot ], ReplicaSpawnNumber( state ),
 											   ReplicaSpawnNumber( previous ), visible ) ) {
 					entities[ slot ]->ReplayScriptScaleJK3MP( clientNum );
+					if ( replayTurret ) {
+						static_cast<jkxArenaTurret *>( entities[ slot ] )->ReplayRespawnJK3MP( clientNum );
+					}
 					if ( !replayActor ) {
 						continue;
 					}

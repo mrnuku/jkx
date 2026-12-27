@@ -37,16 +37,41 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 			if ( key == "menu_box_dark" ) {
 				key = "menu_box_ingame";
 			}
-			if ( key == "menu_buttonback2" ) {
+			if ( key == "menu4" || key == "jediacademy" ) {
+				// ui.shader uses the Outcast lettering's destination alpha for
+				// the sweep. Academy redraws its foreground over the reflection.
+				const bool academyLogo = key == "jediacademy";
+				idStr	   detail;
+				if ( !BindRetailArt( assets, owned, academyLogo ? "gfx/menus/env_logo.jpg" : "gfx/menus/menu5.jpg",
+									 detail, 8u * 1024u * 1024u ) ) {
+					return false;
+				}
+				materials += title + "/controls/" + key + "\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " + path +
+							 "\nclamp\nvertexColor\n}\n";
+				if ( academyLogo ) {
+					materials += "{\nblend blend\nmap " + detail +
+								 "\nalpha 0.25\nscroll time * 0.03, time * 0.05\n}\n{\nblend blend\nmap " + path +
+								 "\nclamp\n}\n";
+				} else {
+					materials += "{\nblend GL_ONE_MINUS_DST_ALPHA, GL_ONE\nmap " + detail +
+								 "\nscale 0.5, 1\nscroll time * -0.15, 0\n}\n";
+				}
+				materials += "}\n";
+				continue;
+			}
+			if ( key == "menu_buttonback2" || key == "menu_top_mp" ) {
 				idStr noise;
 				if ( !BindRetailArt( assets, owned, "gfx/hud/static_menu.jpg", noise, 4u * 1024u * 1024u ) ) {
 					return false;
 				}
-				for ( int iBox = 2; iBox <= ( title == "jk2" ? 3 : 2 ); ++iBox ) {
+				const bool top	= key == "menu_top_mp";
+				const int  last = !top && title == "jk2" ? 3 : 2;
+				for ( int iBox = 2; iBox <= last; ++iBox ) {
 					// ui.shader mirrors only the additive backing on Outcast's skill row.
-					materials +=
-						title + va( "/controls/menu_blendbox%d\n{\nnoShadows\ntranslucent\n{\nblend add\nmap ", iBox ) +
-						path;
+					const idStr panel = top ? key.c_str( ) : va( "menu_blendbox%d", iBox );
+					materials += title + "/controls/" + panel + "\n{\nnoShadows\ntranslucent\n{\nblend ";
+					materials += top ? "GL_ONE, GL_ONE_MINUS_SRC_COLOR" : "add";
+					materials += "\nmap " + path;
 					materials += iBox == 3 ? "\nscale -1, 1\n" : "\nclamp\n";
 					materials += "vertexColor\n}\n";
 					const char *rates[] = { "1", "-1", "1.7", "-1.7" };
@@ -55,6 +80,9 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 										 noise.c_str( ), rate );
 					}
 					materials += "}\n";
+				}
+				if ( top ) {
+					continue;
 				}
 			}
 			if ( key == "menu2b" || key == "menu2r" ) {
@@ -70,7 +98,7 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 			const char *blend = "blend";
 			if ( key == "scrollbar" || key == "scrollbar_thumb" || key == "menu3r" ) {
 				blend = "add";
-			} else if ( !key.Cmpn( "scrollbar_arrow_", 16 ) ) {
+			} else if ( key == "menu_line" || !key.Cmpn( "scrollbar_arrow_", 16 ) ) {
 				blend = "GL_ONE, GL_ONE_MINUS_SRC_ALPHA";
 			}
 			materials += title + "/controls/" + key + "\n{\nnoShadows\n{\nblend " + blend + "\nclamp\nmap " + path +

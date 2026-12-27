@@ -3514,7 +3514,8 @@ enum taskChannel_t {
 	TASK_ROFF	  = 512,
 	TASK_FRAME	  = 1024,
 	TASK_SOLID	  = 2048,
-	TASK_TELEPORT = 4096
+	TASK_TELEPORT	= 4096,
+	TASK_ANIM_FRAME = 8192
 };
 
 static int PlacementChannel( const char *field ) {
@@ -3553,38 +3554,53 @@ static int AnimationTaskChannels( const char *field ) {
 			   : 0;
 }
 
-static bool ActivationField( const char *field, bool arena );
-
-// DECLARE, FREE and ordinary value or BSET writes complete in Go. They
-// neither own an animation ID nor end a pending task group. The body
-// writer still validates each operand against the selected game.
-static bool ImmediateTaskWrite( const icarusView_t &script, const icarusInstruction_t &op ) {
-	char line[ 384 ];
-	if ( FormatRegisterWrite( script, op, line, true ) ) {
-		return true;
+// Q3_Set retires the command at the bottom of its switch unless it
+// assigns an asynchronous task ID and returns early. Keep that distinction
+// separate from operand validation in WriteIcarusBody. An immediate SET
+// (weapon, objective, target, etc.) must not erase a preceding assignment.
+// ParseRun and the receiving group must agree about which IDs can escape.
+static int CommandTaskChannels( const icarusView_t &script, const icarusInstruction_t &op ) {
+	icarusMember_t first;
+	switch ( op.opcode ) {
+		case ID_SET: {
+			if ( !script.ReadMember( op, 0, first ) || !first.Text( ) ) {
+				return -1;
+			}
+			const char *field = first.Text( );
+			if ( AsciiEqual( field, "set_navgoal" ) ) {
+				return TASK_NAV;
+			}
+			// Q3_SetTempBState always reports completion. Only a primary
+			// behavior can defer TID_BSTATE (BS_ADVANCE_FIGHT).
+			if ( AsciiEqual( field, "set_behavior_state" ) ) {
+				return TASK_BEHAVIOR;
+			}
+			if ( AsciiEqual( field, "set_endframe" ) ) {
+				return TASK_FRAME;
+			}
+			if ( AsciiEqual( field, "set_animframe" ) ) {
+				return TASK_ANIM_FRAME;
+			}
+			return AnimationTaskChannels( field ) | MovementTaskChannel( field ) | PlacementChannel( field );
+		}
+		case ID_PLAY:
+			return ArenaRoffName( script, op ) ? TASK_ROFF : -1;
+		case ID_MOVE:
+			// MOVE with angles owns one command ID. The mover retires
+			// that assignment when either half is replaced.
+			return TASK_MOVE;
+		case ID_ROTATE:
+			return TASK_ROTATE;
+		case ID_SOUND:
+			if ( !script.ReadMember( op, 0, first ) || !first.Text( ) ) {
+				return -1;
+			}
+			return IsVoiceChannel( first.Text( ) ) ? TASK_VOICE : 0;
+		default:
+			// CAMERA completes on issue. WAIT and WAITSIGNAL suspend the
+			// sequencer itself and leave no pending ID once DO returns.
+			return 0;
 	}
-	icarusMember_t operand;
-	if ( op.opcode != ID_SET || !script.ReadMember( op, 0, operand ) || !operand.Text( ) ) {
-		return false;
-	}
-	const char *field = operand.Text( );
-	if ( PlacementChannel( field ) || AnimationTaskChannels( field ) || MovementTaskChannel( field ) ||
-		 AsciiEqual( field, "set_endframe" ) ) {
-		return false;
-	}
-	// Q3_Set completes ordinary brush, actor and flag changes on the issuing
-	// tick. SET_LOOPSOUND updates the ambient loop while the preceding
-	// CHAN_VOICE still owns its task ID. Only WAIT joins that voice.
-	return ActivationField( field, false ) || jkx::CampaignBehaviorField( field ) || ActorNumberField( field ) ||
-		   AsciiEqual( field, "set_origin" ) || AsciiEqual( field, "set_angles" ) ||
-		   AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_walking" ) ||
-		   AsciiEqual( field, "set_running" ) || AsciiEqual( field, "set_morelight" ) ||
-		   AsciiEqual( field, "set_notarget" ) || AsciiEqual( field, "set_no_knockback" ) ||
-		   AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" ) ||
-		   AsciiEqual( field, "set_lean" ) || AsciiEqual( field, "set_crouched" ) || CampaignDamageGuard( field ) ||
-		   ServerCinematicStub( field ) || AsciiEqual( field, "set_loopsound" ) ||
-		   AsciiEqual( field, "set_z_offset" ) || FormatBrushSet( script, op, field, line, true ) ||
-		   ( AsciiEqual( field, "set_startframe" ) && FormatSourceParmSet( script, op, field, line, true ) );
 }
 
 // MarkTask assigns commands to the innermost active group. A DO inside
@@ -3596,160 +3612,28 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 	int channels = 0;
 	for ( int at = task.begin; at < task.end; ) {
 		icarusInstruction_t op;
-		if ( !script.ReadInstruction( at, op ) || op.flags ) {
-			return 0;
+		if ( !script.ReadInstruction( at, op ) || op.flags || op.nextOffset > task.end ) {
+			return -1;
 		}
 		at = op.nextOffset;
-		switch ( op.opcode ) {
-			case ID_AFFECT:
-			case ID_TASK: {
-				int i = 0;
-				while ( i < count && blocks[ i ].offset != op.offset ) {
-					++i;
-				}
-				if ( i == count || blocks[ i ].after <= op.offset ) {
-					return 0;
-				}
-				at = blocks[ i ].after;
-				break;
+		if ( op.opcode == ID_AFFECT || op.opcode == ID_TASK ) {
+			int i = 0;
+			while ( i < count && blocks[ i ].offset != op.offset ) {
+				++i;
 			}
-			case ID_DECLARE:
-			case ID_FREE:
-				if ( !ImmediateTaskWrite( script, op ) ) {
-					return 0;
-				}
-				break;
-			case ID_SET: {
-				icarusMember_t field;
-				if ( !script.ReadMember( op, 0, field ) || !field.Text( ) ) {
-					return 0;
-				}
-				const int parts = AnimationTaskChannels( field.Text( ) ) | MovementTaskChannel( field.Text( ) ) |
-								  PlacementChannel( field.Text( ) );
-				if ( parts ) {
-					channels |= parts;
-				} else if ( AsciiEqual( field.Text( ), "set_behavior_state" ) ) {
-					channels |= TASK_BEHAVIOR;
-				} else if ( AsciiEqual( field.Text( ), "set_temp_bstate" ) ||
-							AsciiEqual( field.Text( ), "set_default_bstate" ) ) {
-					// Only a primary order can hold TID_BSTATE.
-					break;
-				} else if ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) {
-					channels |= TASK_NAV;
-				} else if ( AsciiEqual( field.Text( ), "set_endframe" ) ) {
-					channels |= TASK_FRAME;
-				} else if ( !ImmediateTaskWrite( script, op ) ) {
-					return 0;
-				}
-				break;
+			if ( i == count || blocks[ i ].after <= op.offset || blocks[ i ].after > task.end ) {
+				return -1;
 			}
-			case ID_PLAY:
-				if ( !ArenaRoffName( script, op ) ) {
-					return 0;
-				}
-				channels |= TASK_ROFF;
-				break;
-			case ID_MOVE:
-				// MOVE with angles owns one command ID. The mover retires
-				// that assignment when either half is replaced.
-				channels |= TASK_MOVE;
-				break;
-			case ID_ROTATE:
-				channels |= TASK_ROTATE;
-				break;
-			case ID_SOUND: {
-				icarusMember_t channel;
-				if ( !script.ReadMember( op, 0, channel ) ) {
-					return 0;
-				}
-				if ( IsVoiceChannel( channel.Text( ) ) ) {
-					channels |= TASK_VOICE;
-				}
-				break;
-			}
-			// CTaskManager::Camera completes on issue, even for a timed
-			// move. It must not swallow the other assignments in this TASK.
-			case ID_CAMERA:
-			case ID_WAIT:
-			case ID_RUN:
-			case ID_WAITSIGNAL:
-			case ID_SIGNAL:
-			case ID_DO:
-			case ID_FLUSH:
-			case ID_KILL:
-			case ID_REMOVE:
-			case ID_USE:
-			case ID_PRINT:
-			case ID_LOOP:
-			case ID_IF:
-			case ID_ELSE:
-			case ID_BLOCK_END:
-				break;
-			default:
-				return 0;
-		}
-	}
-	return channels;
-}
-
-// CTaskManager::Go blocks the current sequencer on explicit waits. These
-// commands leave no asynchronous completion outstanding once DO returns.
-static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &task ) {
-	int nested = 0;
-	int offset = task.begin;
-	while ( offset < task.end ) {
-		icarusInstruction_t op;
-		if ( !script.ReadInstruction( offset, op ) || op.flags ) {
-			return false;
-		}
-		if ( nested || op.opcode == ID_TASK || op.opcode == ID_AFFECT ) {
-			if ( op.opcode == ID_TASK || op.opcode == ID_AFFECT || op.opcode == ID_IF || op.opcode == ID_ELSE ||
-				 op.opcode == ID_LOOP ) {
-				++nested;
-			} else if ( op.opcode == ID_BLOCK_END ) {
-				--nested;
-			}
-			offset = op.nextOffset;
+			at = blocks[ i ].after;
 			continue;
 		}
-		switch ( op.opcode ) {
-			case ID_CAMERA:
-			case ID_WAIT:
-			case ID_WAITSIGNAL:
-			case ID_RUN:
-			case ID_DO:
-			case ID_FLUSH:
-			case ID_SIGNAL:
-			case ID_KILL:
-			case ID_REMOVE:
-			case ID_USE:
-			case ID_PRINT:
-			case ID_LOOP:
-			case ID_IF:
-			case ID_ELSE:
-			case ID_BLOCK_END:
-				break;
-			case ID_SOUND: {
-				icarusMember_t channel;
-				if ( !script.ReadMember( op, 0, channel ) || !channel.Text( ) || IsVoiceChannel( channel.Text( ) ) ) {
-					return false;
-				}
-				break;
-			}
-			case ID_SET:
-			case ID_DECLARE:
-			case ID_FREE: {
-				if ( !ImmediateTaskWrite( script, op ) ) {
-					return false;
-				}
-				break;
-			}
-			default:
-				return false;
+		const int parts = CommandTaskChannels( script, op );
+		if ( parts < 0 ) {
+			return -1;
 		}
-		offset = op.nextOffset;
+		channels |= parts;
 	}
-	return offset == task.end;
+	return channels;
 }
 
 // CheckDo borrows the receiver's retained sequence and installs one
@@ -3776,36 +3660,24 @@ static bool ResolveTaskCalls( const icarusView_t &script, scriptBlock_t *blocks,
 			while ( i < count && blocks[ i ].offset != op.offset ) {
 				++i;
 			}
-			if ( i == count || blocks[ i ].after <= op.offset ||
-				 ( op.opcode == ID_TASK && !blocks[ i ].channels && !SynchronousTask( script, blocks[ i ] ) ) ) {
+			if ( i == count || blocks[ i ].after <= op.offset ) {
 				return false;
 			}
 			at = blocks[ i ].after;
 			continue;
 		}
-		if ( op.opcode != ID_DO && op.opcode != ID_WAIT && op.opcode != ID_FLUSH ) {
-			continue;
-		}
 		icarusMember_t name;
-		if ( op.opcode != ID_FLUSH && ( op.memberCount != 1 || !script.ReadMember( op, 0, name ) || !name.Text( ) ) ) {
+		if ( ( op.opcode != ID_DO && op.opcode != ID_WAIT ) || op.memberCount != 1 ||
+			 !script.ReadMember( op, 0, name ) || !name.Text( ) ) {
 			continue;
 		}
 		result.offset = op.offset;
-		result.opcode = op.opcode;
-		if ( op.opcode == ID_FLUSH ) {
-			if ( !task.channels && !SynchronousTask( script, task ) ) {
-				return false;
-			}
-			continue;
-		}
+		result.opcode				= op.opcode;
 		const scriptBlock_t *target = FindLocalTask( blocks, count, task.begin, icarusView_t::MAX_BYTES, name.Text( ) );
 		if ( !target ) {
 			// A previous, independently invoked program may own the retained
 			// sequence. Only locally resolved calls participate in this graph.
 			continue;
-		}
-		if ( !target->channels && !SynchronousTask( script, *target ) ) {
-			return false;
 		}
 		scriptBlock_t &child = blocks[ target - blocks ];
 		if ( child.channels ) {
@@ -4265,10 +4137,35 @@ static bool WriteTaskChannels( const scriptBlock_t &task, const char *stem, bool
 			return false;
 		}
 	}
-	if ( !arena && ( task.channels & TASK_FRAME ) ) {
+	if ( task.channels & TASK_ANIM_FRAME ) {
+		// Raven Q3_Set returns after SET_ANIMFRAME without calling Completed
+		// or assigning TID_ANIM_BOTH. Only an explicit WAIT on a group that
+		// actually reached that command stays pending. A new DO resets it.
+		if ( reset ) {
+			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_animframe_%s_%d\", \"\" );\n", stem,
+							 task.offset );
+		} else {
+			idStr::snPrintf(
+				line, sizeof( line ),
+				"\twhile ( !!owner && owner.getKey( \"script_animframe_%s_%d\" ) != \"\" ) { sys.waitFrame(); }\n",
+				stem, task.offset );
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+	}
+	if ( task.channels & TASK_FRAME ) {
 		if ( reset ) {
 			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_frame_%s_%d\", \"\" );\n", stem,
 							 task.offset );
+		} else if ( arena ) {
+			// No model playback callback on the server. An explicit WAIT
+			// follows the slot only until replacement or receiver removal.
+			idStr::snPrintf( line, sizeof( line ),
+							 "\twhile ( !!owner && owner.getKey( \"script_frame_%s_%d\" ) != \"\" && "
+							 "owner.getKey( \"anim_task_frame\" ) == owner.getKey( \"script_frame_%s_%d\" ) ) "
+							 "{ sys.waitFrame(); }\n",
+							 stem, task.offset, stem, task.offset );
 		} else {
 			idStr::snPrintf( line, sizeof( line ),
 							 "\twhile ( !!owner && owner.getKey( \"script_frame_%s_%d\" ) != \"\" && "
@@ -4863,7 +4760,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\towner.setKey( \"%s\", \"%s_%d\" );\n",
 								 stem, taskBlock.offset, failureValue, MotionTaskChannel( script, taskBlock ), stem,
 								 taskBlock.offset );
-			} else if ( SynchronousTask( script, taskBlock ) ) {
+			} else if ( !taskBlock.channels ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
 								 taskBlock.offset, failureValue );
 			} else {
@@ -5462,17 +5359,32 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		if ( instruction.opcode == ID_SET && !WriteBehaviorTask( script, instruction, group, stem, file, result ) ) {
 			return false;
 		}
-		if ( !arena && group && ( group->channels & TASK_FRAME ) && instruction.opcode == ID_SET ) {
+		if ( instruction.opcode == ID_SET &&
+			 ( arena || ( group && ( group->channels & ( TASK_FRAME | TASK_ANIM_FRAME ) ) ) ) ) {
 			icarusMember_t field;
-			// Only the reached ENDFRAME owns TID_ANIM_BOTH. Capturing at
-			// DO return can steal a replacement issued during a later wait.
-			if ( script.ReadMember( instruction, 0, field ) && field.Text( ) &&
-				 AsciiEqual( field.Text( ), "set_endframe" ) ) {
-				idStr::snPrintf( line, sizeof( line ),
-								 "\towner.setKey( \"script_frame_%s_%d\", owner.getKey( \"anim_serial\" ) );\n", stem,
+			const bool	   named = script.ReadMember( instruction, 0, field ) && field.Text( );
+			if ( named && group && ( group->channels & TASK_ANIM_FRAME ) &&
+				 AsciiEqual( field.Text( ), "set_animframe" ) ) {
+				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_animframe_%s_%d\", \"1\" );\n", stem,
 								 group->offset );
 				if ( !ScriptWrite( file, line, result ) ) {
 					return false;
+				}
+			}
+			// Only the reached ENDFRAME owns TID_ANIM_BOTH. Capturing at
+			// DO return can steal a replacement issued during a later wait.
+			if ( named && AsciiEqual( field.Text( ), "set_endframe" ) ) {
+				if ( arena &&
+					 !ScriptWrite( file, "\towner.jkxSetScriptActorValue( \"SET_ENDFRAME\", 0 );\n", result ) ) {
+					return false;
+				}
+				if ( group ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\towner.setKey( \"script_frame_%s_%d\", owner.getKey( \"%s\" ) );\n", stem,
+									 group->offset, arena ? "anim_task_frame" : "anim_serial" );
+					if ( !ScriptWrite( file, line, result ) ) {
+						return false;
+					}
 				}
 			}
 		}
@@ -5578,6 +5490,11 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode == ID_TASK ) {
 			block.channels = TaskChannels( script, block, blocks, count );
+			if ( block.channels < 0 ) {
+				result.offset = block.offset;
+				result.opcode = block.opcode;
+				return false;
+			}
 			// A nonzero hold replaces the previous animation task immediately.
 			// Track even a lone BOTH by its two assignments so a later WAIT
 			// cannot follow the replacement pose or freeze it again.
@@ -6535,18 +6452,8 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		}
 		// A synchronous leaf or a private declaration keeps its own public
 		// entry. Only reachable channel producers need the caller's task ID.
-		if ( !taskDepth ) {
-			icarusMember_t field;
-			const char	  *name =
-				instruction.opcode == ID_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
-			if ( instruction.opcode == ID_MOVE || instruction.opcode == ID_ROTATE || instruction.opcode == ID_PLAY ||
-				 ( instruction.opcode == ID_SOUND && script.ReadMember( instruction, 0, field ) &&
-				   IsVoiceChannel( field.Text( ) ) ) ||
-				 ( name && ( AnimationTaskChannels( name ) || MovementTaskChannel( name ) || PlacementChannel( name ) ||
-							 AsciiEqual( name, "set_endframe" ) || AsciiEqual( name, "set_navgoal" ) ||
-							 AsciiEqual( name, "set_behavior_state" ) ) ) ) {
-				source.channelPrograms |= 1u << index;
-			}
+		if ( !taskDepth && CommandTaskChannels( script, instruction ) > 0 ) {
+			source.channelPrograms |= 1u << index;
 		}
 		icarusMember_t group;
 		if ( ( instruction.opcode == ID_TASK || instruction.opcode == ID_DO || instruction.opcode == ID_WAIT ) &&

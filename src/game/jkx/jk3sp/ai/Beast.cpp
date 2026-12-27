@@ -2,6 +2,7 @@
 // timer dictionary. Contact uses the animated attachment, not the AI goal.
 #include "../../../Game_local.h"
 #include "Beast.h"
+#include "EffectLoop.inl"
 #include "BeastContact.h"
 #include "../../entity/SeveredLimb.h"
 #include "../../combat/HitRegion.h"
@@ -549,7 +550,9 @@ void jkxBeast::Attack( const idVec3 &offset, bool charge, float brushRange ) {
 		spawnArgs.SetInt( "breathAttack", now + length - 500 );
 		StartSound( "snd_breath_start", SND_CHANNEL_WEAPON, 0, false, NULL );
 		StartSound( "snd_breath_loop", SND_CHANNEL_BODY, 0, false, NULL );
-		spawnArgs.SetInt( "beastBreathFX", now );
+		spawnArgs.SetInt( "breathEffectEnd", now + length - 500 );
+		spawnArgs.Delete( "beastBreathFX" );
+		BreathEffect( );
 	} else {
 		spawnArgs.SetInt( "attack_dmg", now + delay );
 	}
@@ -874,23 +877,34 @@ stateResult_t jkxBeast::State_Beast( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
+// AI_Rancor starts the mouth effect with the attack. Its repeat clock
+// belongs to the effect scheduler, independently of the 100 ms damage tick.
+void jkxBeast::BreathEffect( ) {
+	if ( !jkx::BoltPulseJK3SP( spawnArgs, "breathEffectEnd", "beastBreathFX", 280 ) ||
+		 !*spawnArgs.GetString( "fx_breath" ) ) {
+		return;
+	}
+	idVec3 origin;
+	idMat3 axis;
+	if ( jkx::MonsterJointJK3( *this, "*head_mouth", origin, axis ) ) {
+		PlayEffect( "fx_breath", origin, axis, false );
+	}
+}
+
 void jkxBeast::Think( ) {
+	if ( !breathInitialized ) {
+		// FX_Read resets the pulse phase. Do not shift the gameplay deadline.
+		jkx::RestoreBoltLoopJK3SP( spawnArgs, "breathEffectEnd", "beastBreathFX" );
+		breathInitialized = true;
+	}
 	if ( spawnArgs.FindKey( "breathAttack" ) && ( health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ||
 												  jkx::TimerDone( spawnArgs, "breathAttack", gameLocal.time ) ) ) {
-		spawnArgs.Delete( "beastBreathFX" );
+		jkx::StopBoltLoopJK3SP( spawnArgs, "breathEffectEnd", "beastBreathFX" );
 		StopSound( SND_CHANNEL_BODY, false );
 		spawnArgs.Delete( "breathAttack" );
 	}
-	// mrancor/breath repeats from the posed bolt, not the jaw bone.
-	// Sample at render ticks independently from the 100 ms damage cadence.
-	if ( spawnArgs.FindKey( "breathAttack" ) && gameLocal.time >= spawnArgs.GetInt( "beastBreathFX" ) &&
-		 *spawnArgs.GetString( "fx_breath" ) ) {
-		idVec3 origin;
-		idMat3 axis;
-		if ( jkx::MonsterJointJK3( *this, "*head_mouth", origin, axis ) ) {
-			PlayEffect( "fx_breath", origin, axis, false );
-			spawnArgs.SetInt( "beastBreathFX", gameLocal.time + 280 );
-		}
+	if ( spawnArgs.FindKey( "breathEffectEnd" ) ) {
+		BreathEffect( );
 	}
 	jkxNPC::Think( );
 }

@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// Mark2_AttackDecision waits for the named transition, even if a different
+// pose has already ended. A cycling native animation has no end time.
+constexpr bool MarkTransitionComplete( int clip, int current, int end, int now ) {
+	return clip > 0 && current == clip && end >= 0 && end <= now;
+}
+
 // NPC_RemoveBody in Outcast updates the running script but still fires.
 // Academy applies G_OkayToRemoveCorpse before calling Mark1_dying.
 constexpr bool MarkDyingSP( bool academy, bool key, bool running, bool riding, bool held ) {

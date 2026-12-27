@@ -67,6 +67,27 @@ def check_rules(game, layout, title, source):
     fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))
     sizes = (4, 7, 15, 13, 6) if title == "jk2" else (5, 6, 15, 13, 9, 6)
     materials = (game / f"materials/{title}/controls.mtr").read_text(encoding="utf8")
+    def stages(name):
+        return materials.split(f"{title}/controls/{name}\n", 1)[1].split("\n}\n}\n", 1)[0]
+
+    strip = stages("menu_top_mp")
+    if ("blend GL_ONE, GL_ONE_MINUS_SRC_COLOR" not in strip
+            or re.findall(r"scroll time \* ([-.0-9]+), 0", strip) != ["1", "-1", "1.7", "-1.7"]):
+        raise ValueError(f"{title} missing arena strip animation")
+    nodes = {node["id"]: node for page in layout["root"]["children"] for node in page.get("children", [])}
+    if "image-blend" in nodes["arena-strip"]["properties"]:
+        raise ValueError("Arena strip requires its own multi-stage blend")
+    if title == "jk2":
+        emblem = stages("menu4")
+        if ("blend GL_ONE_MINUS_DST_ALPHA, GL_ONE" not in emblem or "menu5.jpg" not in emblem
+                or "scale 0.5, 1\nscroll time * -0.15, 0" not in emblem
+                or "GL_ONE, GL_ONE_MINUS_SRC_ALPHA" not in stages("menu_line")):
+            raise ValueError("Outcast emblem reflection or header blend missing")
+    else:
+        emblem = stages("jediacademy")
+        if (emblem.count("jediacademy.tga") != 2 or "env_logo.jpg" not in emblem
+                or "alpha 0.25\nscroll time * 0.03, time * 0.05" not in emblem):
+            raise ValueError("Academy emblem reflection missing")
     for section, count in enumerate(sizes):
         prefix = f"page{section}_"
         if int(fields[prefix + "count"]) != count or not fields[prefix + "header_text"].startswith("#str_"):

@@ -657,6 +657,80 @@ static void TestIcarusVoiceLoopJoin( ) {
 	}
 }
 
+static void AddTaskProperty( unsigned char *bytes, int &end, const char *name, const char *value ) {
+	end = AddIcarusLoopFixtureBlock( bytes, end, ravenIcarus::ID_SET, 2 );
+	end = AddCameraFixtureText( bytes, end, name );
+	end = AddCameraFixtureText( bytes, end, value );
+}
+
+static void TestIcarusTaskProperties( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	for ( int mode = 0; mode < 3; ++mode ) {
+		const bool arena = mode == 2;
+		for ( bool mixed : { false, true } ) {
+			int end = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "equip" );
+			if ( mixed ) {
+				end = AddIcarusLoopFixtureBlock( bytes, end, ID_MOVE, 5 );
+				end = AddCameraFixtureTypedFloat( bytes, end, TK_VECTOR, float( TK_VECTOR ) );
+				for ( int value : { 0, 64, 0, 500 } ) {
+					end = AddIcarusLoopFixtureNumber( bytes, end, float( value ) );
+				}
+			}
+			const int property = end;
+			AddTaskProperty( bytes, end, "SET_WEAPON", "WP_SABER" );
+			AddTaskProperty( bytes, end, "SET_ITEM", "INV_SEEKER" );
+			AddTaskProperty( bytes, end, "SET_REMOVELHANDBOLT_MODEL", "NULL" );
+			AddTaskProperty( bytes, end, "SET_CAPTURE", "rally" );
+			if ( !arena ) {
+				AddTaskProperty( bytes, end, "SET_OBJECTIVE_CLEARALL", "NULL" );
+			}
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
+			end = AddIcarusRunFixtureText( bytes, end, ID_DO, "equip" );
+			end = AddIcarusRunFixtureText( bytes, end, ID_USE, "bell" );
+			end = AddIcarusRunFixtureText( bytes, end, ID_WAIT, "equip" );
+			end = AddIcarusRunFixtureText( bytes, end, ID_USE, "done" );
+			icarusView_t		view;
+			icarusTranslation_t result;
+			char				failure[ 512 ];
+			uint64_t			work = 100000;
+			testFile_t			file;
+			icarusRunFixture_t	child = { };
+			Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+					   WriteIcarusScriptWithRuns( view, "scenes/start", "gear", &file, result, failure, work,
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+				   "Immediate SET discarded a TASK" );
+			file.bytes.Append( 0 );
+			const char *script	= reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			const char *at		= mixed ? strstr( script, "owner.setKey( \"script_move_task\", \"gear_8\" )" ) : script;
+			const char *steps[] = {
+				arena ? "SERVER_UNSUPPORTED SET_WEAPON" : "owner.jkxSetActor( \"SET_WEAPON\", 101 )",
+				arena ? "SERVER_UNSUPPORTED SET_ITEM" : "owner.jkxSetActor( \"SET_ITEM\", 2 )",
+				arena ? "SERVER_UNSUPPORTED SET_REMOVELHANDBOLT_MODEL" : "owner.jkxCinematicHandProp( 0, \"none\" )",
+				"setActorCaptureGoal( owner, \"rally\" )",
+				arena ? "" : "owner.jkxObjective( \"\", 4 )",
+				"owner.useNamedTarget( \"bell\"",
+				mixed ? "owner.getKey( \"script_move_task\" ) == \"gear_8\"" : "",
+				"owner.useNamedTarget( \"done\"" };
+			for ( const char *step : steps ) {
+				at = at ? strstr( at, step ) : NULL;
+			}
+			Check( at && !strstr( script, "sys.waitFor( owner )" ), "TASK lost property order or waited before USE" );
+			// A zero-channel SET still requires a recognized property and operands.
+			end = property;
+			AddTaskProperty( bytes, end, "SET_BADKEY", "WP_SABER" );
+			testFile_t rejected;
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
+			end = AddIcarusRunFixtureText( bytes, end, ID_DO, "equip" );
+			Check( !( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+					  WriteIcarusScriptWithRuns( view, "scenes/start", "gear", &rejected, result, failure, work,
+												 LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ) ) &&
+					   result.opcode == ID_SET && result.offset == property && !rejected.bytes.Num( ),
+				   "Unknown SET escaped validation in TASK" );
+		}
+	}
+}
+
 static void TestIcarusRunTaskChannels( ) {
 	using namespace ravenIcarus;
 	unsigned char root[ 768 ]  = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -686,6 +760,9 @@ static void TestIcarusRunTaskChannels( ) {
 	length = AddIcarusLoopFixtureBlock( child, length, ID_SET, 2 );
 	length = AddCameraFixtureText( child, length, "SET_ENDFRAME" );
 	length = AddIcarusLoopFixtureNumber( child, length, 7 );
+	length = AddIcarusLoopFixtureBlock( child, length, ID_SET, 2 );
+	length = AddCameraFixtureText( child, length, "SET_ANIMFRAME" );
+	length = AddIcarusLoopFixtureNumber( child, length, 2 );
 	for ( int mode = 0; mode < 3; ++mode ) {
 		icarusView_t		view;
 		icarusTranslation_t result;
@@ -706,6 +783,10 @@ static void TestIcarusRunTaskChannels( ) {
 		const char *bell   = wait ? strstr( wait, "owner.useNamedTarget( \"bell\"" ) : NULL;
 		Check( bell && strstr( bell, "owner.getKey( \"script_move_task\" ) == \"grouped_8\"" ),
 			   "Register and BSET writes dropped a concurrent child move" );
+		Check( strstr( script, "owner.setKey( \"script_animframe_grouped_8\", \"\" )" ) &&
+				   strstr( script, "owner.setKey( \"script_animframe_grouped_8\", \"1\" )" ) && bell &&
+				   strstr( bell, "while ( !!owner && owner.getKey( \"script_animframe_grouped_8\" ) != \"\" )" ),
+			   "SET_ANIMFRAME must not synthesize a Completed callback or borrow the ENDFRAME token" );
 		if ( mode != 2 ) {
 			const char *assigned =
 				move ? strstr( move, "owner.setKey( \"script_frame_grouped_8\", owner.getKey( \"anim_serial\" ) )" )
@@ -714,8 +795,16 @@ static void TestIcarusRunTaskChannels( ) {
 					   strstr( bell, "owner.getKey( \"anim_serial\" ) == owner.getKey( \"script_frame_grouped_8\" )" ),
 				   "Frame token was captured after yielding or lost before the delayed WAIT" );
 		} else {
-			Check( strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_ENDFRAME" ) && !strstr( script, "anim_pending" ),
-				   "Server stub started a campaign frame join" );
+			const char *issued = move ? strstr( move, "owner.jkxSetScriptActorValue( \"SET_ENDFRAME\", 0 )" ) : NULL;
+			const char *token =
+				issued
+					? strstr( issued, "owner.setKey( \"script_frame_grouped_8\", owner.getKey( \"anim_task_frame\" )" )
+					: NULL;
+			Check(
+				strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_ENDFRAME" ) && !strstr( script, "anim_pending" ) &&
+					token && clear && token < clear && bell &&
+					strstr( bell, "owner.getKey( \"anim_task_frame\" ) == owner.getKey( \"script_frame_grouped_8\" )" ),
+				"Server frame assignment needs a replacement join without campaign playback" );
 		}
 	}
 }
@@ -852,6 +941,7 @@ static void TestIcarusTaskPlacement( ) {
 
 static void TestIcarusExpressions( ) {
 	TestIcarusTaskCamera( );
+	TestIcarusTaskProperties( );
 	TestIcarusArenaCamera( );
 	TestIcarusVoiceLoopJoin( );
 	TestIcarusTaskPlacement( );

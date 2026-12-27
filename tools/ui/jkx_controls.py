@@ -335,7 +335,7 @@ def controls_document() -> dict:
 
     # Arena ingame.menu is a single strip. Academy swaps Add Bot and
     # Profile, and Siege reuses those slots for chat and objectives.
-    strip = [picture("arena-strip", "menu_top_mp", 0, 0, 640, 32, additive=True)]
+    strip = [picture("arena-strip", "menu_top_mp", 0, 0, 640, 32)]
     for i in range(9):
         action = i
         if i in (1, 2, 3):

@@ -3903,10 +3903,10 @@ void idAsyncServer::ProcessGetInfoMessage( const netadr_t from, const idBitMsg &
 	// (OutOfBandReply.h). The browser's keys and the player list come first:
 	// names are cut only if those alone would not fit, and the other keys fill
 	// what is left.
-	const idDict &serverInfo = sessLocal.mapSpawnData.serverInfo;
+	const idDict &settings			= sessLocal.mapSpawnData.serverInfo;
 	int requiredDictBytes = idOutOfBandReply::DICT_END_BYTES;
-	for ( i = 0; i < serverInfo.GetNumKeyVals(); i++ ) {
-		const idKeyValue *kv = serverInfo.GetKeyVal( i );
+	for ( i = 0; i < settings.GetNumKeyVals( ); i++ ) {
+		const idKeyValue *kv = settings.GetKeyVal( i );
 		if ( idOutOfBandReply::InList( kv->GetKey().c_str(), idOutOfBandReply::BROWSER_KEYS, idOutOfBandReply::BROWSER_KEY_COUNT ) ) {
 			requiredDictBytes += idOutOfBandReply::PairBytes( kv->GetKey().c_str(), kv->GetValue().c_str() );
 		}
@@ -3928,6 +3928,41 @@ void idAsyncServer::ProcessGetInfoMessage( const netadr_t from, const idBitMsg &
 	for ( i = 0; i < players; i++ ) {
 		playerListBytes += 8 + ( nameLimit >= 0 && nameBytes[i] > nameLimit ? nameLimit : nameBytes[i] );
 	}
+	// Raven's status list pairs score and ping by player. Keep our native
+	// player records intact and use only spare dictionary space. A connecting
+	// client occupies a row even before the game owns their score.
+	idDict	  arenaInfo;
+	const int available =
+		idOutOfBandReply::BUDGET_BYTES - outMsg.GetSize( ) - requiredDictBytes - playerListBytes - osMaskBytes;
+	if ( game && players && available > 0 && !idStr::Icmp( settings.GetString( "fs_game" ), "jkx" ) ) {
+		idStr scores;
+		bool  known = false;
+		for ( int player = 0; player < players; ++player ) {
+			const int slot		  = playerSlots[ player ];
+			char	  stats[ 96 ] = { };
+			if ( clients[ slot ].clientState == SCS_INGAME ) {
+				game->GetClientStats( slot, stats, sizeof( stats ) );
+			}
+			if ( player ) {
+				scores += ",";
+			}
+			int score;
+			if ( sscanf( stats, "team=%*d score=%d", &score ) == 1 ) {
+				scores += va( "%d", score );
+				known = true;
+			} else {
+				scores += "x";
+			}
+		}
+		if ( known && idOutOfBandReply::PairBytes( "jkxScores", scores.c_str( ) ) <= available ) {
+			if ( settings.GetString( "si_motd" )[ 0 ] ) {
+				arenaInfo.Set( "si_motd", settings.GetString( "si_motd" ) );
+			}
+			arenaInfo.Set( "jkxScores", scores.c_str( ) );
+			arenaInfo.SetDefaults( &settings );
+		}
+	}
+	const idDict &serverInfo = arenaInfo.GetNumKeyVals( ) ? arenaInfo : settings;
 	const int omitted = AsyncServer_WriteFittedDict( outMsg, serverInfo, idOutOfBandReply::BROWSER_KEYS,
 		idOutOfBandReply::BROWSER_KEY_COUNT, false, playerListBytes + osMaskBytes );
 	if ( omitted > 0 || nameLimit >= 0 ) {

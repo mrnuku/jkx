@@ -130,8 +130,9 @@ static void OpenControls( ) {
 				uiManager->DeAlloc( document );
 				return;
 			}
-			document->SetStateString( images[ i ], image->GetNumStages( ) > 1 ? va( "q4-decl/%s", material.c_str( ) )
-																			  : image->ImageName( ) );
+			document->SetStateString( images[ i ], image->GetNumStages( ) > 1 || !idStr::Cmp( images[ i ], "menu_line" )
+													   ? va( "q4-decl/%s", material.c_str( ) )
+													   : image->ImageName( ) );
 		}
 	}
 	if ( !academy ) {

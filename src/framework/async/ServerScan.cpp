@@ -1170,6 +1170,46 @@ void idServerScan::SetLoadProgress( const char *notice, float pct ) {
 	}
 }
 
+struct browserScore_t {
+	bool known;
+	int	 value;
+};
+
+// Reject the entire optional column if even one row is malformed or missing.
+// Never pass text supplied by an arbitrary server through to a score label.
+static bool ServerBrowserScores( const char *text, int count, browserScore_t ( &scores )[ MAX_ASYNC_CLIENTS ] ) {
+	if ( !text || count <= 0 || count > MAX_ASYNC_CLIENTS ) {
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( i && *text++ != ',' ) {
+			return false;
+		}
+		if ( *text == 'x' ) {
+			++text;
+			scores[ i ] = { false, 0 };
+			continue;
+		}
+		const bool negative = *text == '-';
+		if ( negative ) {
+			++text;
+		}
+		long long value	 = 0;
+		int		  digits = 0;
+		while ( *text >= '0' && *text <= '9' ) {
+			value = value * 10 + ( *text++ - '0' );
+			if ( ++digits > 10 || value > ( negative ? 2147483648LL : 2147483647LL ) ) {
+				return false;
+			}
+		}
+		if ( !digits ) {
+			return false;
+		}
+		scores[ i ] = { true, static_cast<int>( negative ? -value : value ) };
+	}
+	return *text == '\0';
+}
+
 /*
 ================
 idServerScan::GetServerDetails
@@ -1186,9 +1226,14 @@ bool idServerScan::GetServerDetails( int index, idStr &address, idStrList &playe
 	const idDict &info = server.serverInfo;
 	address = Sys_NetAdrToString( server.adr );
 	const bool arena			  = ServerBrowserJKX( ) && !idStr::Icmp( info.GetString( "fs_game" ), "jkx" );
+	browserScore_t scores[ MAX_ASYNC_CLIENTS ];
+	const bool	   scored = arena && ServerBrowserScores( info.GetString( "jkxScores" ), server.clients, scores );
 	for ( int i = 0; i < Min( server.clients, MAX_ASYNC_CLIENTS ); ++i ) {
 		idStr player = ServerBrowserText( server.nickname[ i ], MAX_NICKLEN - 1 );
-		if ( arena ) {
+		if ( scored && scores[ i ].known ) {
+			player += va( "  (%s %d  %s %d)", common->GetLanguageDict( )->GetString( "#str_200198" ), scores[ i ].value,
+						  common->GetLanguageDict( )->GetString( "#str_200037" ), server.pings[ i ] );
+		} else if ( arena ) {
 			player += va( "  (%s %d)", common->GetLanguageDict( )->GetString( "#str_200037" ), server.pings[ i ] );
 		}
 		players.Append( player );

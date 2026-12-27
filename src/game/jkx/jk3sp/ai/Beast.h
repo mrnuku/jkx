@@ -13,6 +13,8 @@ public:
 	void DropPose( );
 
 private:
+	bool breathInitialized = false;
+	void BreathEffect( );
 	stateResult_t State_Beast( const stateParms_t &parms );
 	void ApplyScriptMoveSpeed( idVec3 &delta ) const override;
 	bool Wampa( ) const;

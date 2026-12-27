@@ -73,7 +73,8 @@ static bool BindPauseArt( bool rules = false ) {
 		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
 			return false;
 		}
-		controls.document->SetStateString( name, image->ImageName( ) );
+		controls.document->SetStateString(
+			name, image->GetNumStages( ) > 1 ? va( "q4-decl/%s/controls/%s", title, name ) : image->ImageName( ) );
 	}
 	return true;
 }

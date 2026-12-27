@@ -2,6 +2,18 @@
 
 namespace jkx {
 
+// SET_ENDFRAME still sets TID_ANIM_BOTH on the server, despite the
+// unsupported frame renderer. Only a paired assignment aliases that ID.
+constexpr int AssignFrameTaskJK3MP( int serial, int &upper, int &lower ) {
+	if ( upper == lower ) {
+		upper = lower = 0;
+	}
+	do {
+		serial = serial == 0x7fffffff ? 1 : serial + 1;
+	} while ( serial == upper || serial == lower );
+	return serial;
+}
+
 // Q3_SetSaberActive asks for a toggle when state and input agree. For
 // dual and staff users a single lit blade satisfies neither predicate.
 constexpr bool ScriptSaberToggleJK3MP( bool active, bool lit, bool partial ) {

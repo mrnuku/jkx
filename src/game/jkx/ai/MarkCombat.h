@@ -4,6 +4,8 @@
 #include "NPC.h"
 #include "MarkState.h"
 #include "DroidDeath.h"
+#include "../OutcastRandom.h"
+#include "../gamesys/Timer.h"
 #include "../weapon/SaberBlade.h"
 
 namespace jkx {
@@ -49,15 +51,34 @@ inline bool MarkSocket( idActor &actor, const char *name, idVec3 &origin, idMat3
 	return true;
 }
 
+inline void MarkAttackNoise( idActor &actor ) {
+	// Mark1_AttackDecision leaves the chatter silent but still rolls its
+	// deadline before checking whether the enemy has died.
+	const int now = gameLocal.time;
+	if ( TimerDone( actor.spawnArgs, "patrolNoise", now ) && TimerDone( actor.spawnArgs, "angerNoise", now ) ) {
+		actor.spawnArgs.SetInt( "patrolNoise", now + 4000 + jk2::RandomInteger( gameLocal.random, 6001 ) );
+	}
+}
+
+inline void MarkEndBurst( idActor &actor ) {
+	idAnimator *rig	 = actor.GetAnimator( );
+	const int	clip = rig->GetAnim( "BOTH_ATTACK1" );
+	if ( clip && rig->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) == clip ) {
+		rig->Clear( ANIMCHANNEL_ALL, gameLocal.time, 0 );
+	}
+}
+
 inline bool MarkPose( idActor &actor, const char *name, int channel ) {
-	const int clip = actor.GetAnimator( )->GetAnim( name );
+	idAnimator *rig	 = actor.GetAnimator( );
+	const int	clip = rig->GetAnim( name );
 	if ( !clip ) {
-		return true;
+		return false;
 	}
-	if ( actor.GetAnimator( )->CurrentAnim( channel )->AnimNum( ) != clip ) {
-		actor.GetAnimator( )->PlayAnim( channel, clip, gameLocal.time, 0 );
+	if ( rig->CurrentAnim( channel )->AnimNum( ) != clip ) {
+		rig->PlayAnim( channel, clip, gameLocal.time, 0 );
 	}
-	return actor.GetAnimator( )->CurrentAnim( channel )->GetEndTime( ) <= gameLocal.time;
+	return MarkTransitionComplete( clip, rig->CurrentAnim( channel )->AnimNum( ),
+								   rig->CurrentAnim( channel )->GetEndTime( ), gameLocal.time );
 }
 
 inline void MarkFire( idActor &actor, idEntity *target, bool second, bool rocket, bool dying ) {

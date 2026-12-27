@@ -231,14 +231,21 @@ void jkxMark::AttackFirst( bool clear, int distance ) {
 		return;
 	}
 	const int now = gameLocal.time;
+	const bool rocket =
+		jkx::MarkRocket( spawnArgs.GetBool( "lost_l_arm" ), spawnArgs.GetBool( "lost_r_arm" ), distance );
 	if ( !jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
+		if ( !rocket ) {
+			jkx::MarkEndBurst( *this );
+		}
 		if ( distance > 128 * 128 ) {
 			Hunt( );
+		} else {
+			StopMove( MOVE_STATUS_DONE );
 		}
 		return;
 	}
 	StopMove( MOVE_STATUS_DONE );
-	if ( jkx::MarkRocket( spawnArgs.GetBool( "lost_l_arm" ), spawnArgs.GetBool( "lost_r_arm" ), distance ) ) {
+	if ( rocket ) {
 		spawnArgs.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
 		jkx::MarkPose( *this, "BOTH_ATTACK2", ANIMCHANNEL_TORSO );
 		jkx::MarkFire( *this, enemy.ent.GetEntity( ), Second( ), true, false );
@@ -246,6 +253,7 @@ void jkxMark::AttackFirst( bool clear, int distance ) {
 	}
 	const int burst = spawnArgs.GetInt( "markBurst" ) + 1;
 	if ( jkx::MarkBurstPause( burst, 1 + jk2::RandomInteger( gameLocal.random, 5 ) ) ) {
+		jkx::MarkEndBurst( *this );
 		spawnArgs.SetInt( "markBurst", 0 );
 		spawnArgs.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
 		return;
@@ -320,8 +328,14 @@ stateResult_t jkxMark::State_Mark( const stateParms_t &parms ) {
 		return SRESULT_WAIT;
 	}
 	spawnArgs.SetInt( "markThink", gameLocal.time + 100 );
+	if ( enemy.ent && !Second( ) ) {
+		jkx::MarkAttackNoise( *this );
+	}
 	if ( enemy.ent && enemy.ent->health <= 0 ) {
 		ClearEnemy( );
+		if ( !Second( ) ) {
+			return SRESULT_WAIT;
+		}
 	}
 	if ( !enemy.ent ) {
 		if ( spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
@@ -331,15 +345,15 @@ stateResult_t jkxMark::State_Mark( const stateParms_t &parms ) {
 				}
 				return SRESULT_WAIT;
 			}
-			if ( move.fl.moving ) {
-				move.fl.idealRunning = false;
-			}
 			// Mark2_Patrol arms patrolNoise even though it plays no sound.
 			if ( Second( ) && jkx::TimerDone( spawnArgs, "patrolNoise", gameLocal.time ) ) {
 				spawnArgs.SetInt( "patrolNoise", gameLocal.time + 2000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
 			}
 		} else if ( !Second( ) ) {
 			jkx::MarkPose( *this, "BOTH_SLEEP1", ANIMCHANNEL_ALL );
+		}
+		if ( move.fl.moving ) {
+			move.fl.idealRunning = false;
 		}
 		return SRESULT_WAIT;
 	}

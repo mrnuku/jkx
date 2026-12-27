@@ -171,6 +171,17 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	if ( gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_ENDFRAME" ) ) {
+		int		  upper	 = spawnArgs.GetInt( "anim_task_upper" );
+		int		  lower	 = spawnArgs.GetInt( "anim_task_lower" );
+		const int serial = jkx::AssignFrameTaskJK3MP( spawnArgs.GetInt( "anim_task_serial" ), upper, lower );
+		spawnArgs.SetInt( "anim_task_upper", upper );
+		spawnArgs.SetInt( "anim_task_lower", lower );
+		spawnArgs.SetInt( "anim_task_serial", serial );
+		spawnArgs.SetInt( "anim_task_frame", serial );
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	if ( !idStr::Icmp( field, "SET_NOTARGET" ) ) {
 		fl.notarget = value != 0.0f;
 		idThread::ReturnInt( 1 );

@@ -2547,15 +2547,17 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
-<!-- JKX XL begin -->
-<!-- XL schedule 8b831cf9ee139449e898341637fdc2846eb31a36caf44ca17a2760bba362273b -->
+**XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
-XL0 found 271 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,623 active JKX targets, including 458 scope conflicts. File reviews include 124 candidates, 383 mixed and 35 irregular files.
+<!-- JKX XL begin -->
+<!-- XL schedule 3b3bf3f4af77e64e14256063a7f084d200583fbcfd490a36852f27ff709ef5f5 -->
+
+XL0 found 259 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,642 active JKX targets, including 459 scope conflicts. File reviews include 124 candidates, 383 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| XL1 | script | Interpreter, runner and task dispatch | — | 5 | 0 | 5 | 5 | 0 | 10 | 137 |
-| XL2 | fx-clock | Effect clocks, scheduling and teardown | — | 3 | 3 | 5 | 3 | 0 | 1 | 0 |
+| XL1 | script | Interpreter, runner and task dispatch | — | 3 | 0 | 3 | 3 | 0 | 10 | 137 |
+| XL2 | fx-clock | Effect clocks, scheduling and teardown | — | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
 | XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 6 | 0 |
 | XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 20 | 2 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
@@ -2564,12 +2566,12 @@ XL0 found 271 actionable outcomes in 27 batches, 35 blocked and 117 inactive. Th
 | XL8 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 11 | 0 |
 | XL9 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 2 | 9 | 0 | 7 | 13 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 2 | 3 | 4 | 1 | 11 | 0 |
-| XL11 | actor | Scripted actor placement and damage guards | script | 3 | 0 | 3 | 2 | 1 | 4 | 49 |
+| XL11 | actor | Scripted actor placement and damage guards | script | 3 | 0 | 3 | 2 | 1 | 4 | 50 |
 | XL12 | match | Match commands, chat, follow and scoring | — | 1 | 0 | 1 | 0 | 1 | 4 | 0 |
 | XL13 | death | Damage feedback and corpse poses | pose | 1 | 2 | 3 | 4 | 0 | 6 | 13 |
 | XL14 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 4 | 3 | 1 | 11 | 2 |
 | XL15 | preview | Character choice, model list and preview | config, pose | 1 | 1 | 1 | 2 | 0 | 2 | 9 |
-| XL16 | scene | Script waits, skipping and pose restoration | pose, script | 5 | 0 | 6 | 5 | 0 | 2 | 0 |
+| XL16 | scene | Script waits, skipping and pose restoration | pose, script | 4 | 0 | 5 | 4 | 0 | 2 | 0 |
 | XL17 | orders | Movement orders, danger and pursuit | actor | 1 | 0 | 1 | 4 | 0 | 13 | 1 |
 | XL18 | join | Server discovery and match setup | config | 0 | 5 | 0 | 5 | 1 | 3 | 0 |
 | XL19 | duel | Loadout, NPC fire and Jedi specials | actor, equip | 2 | 0 | 4 | 2 | 1 | 4 | 0 |
@@ -2578,7 +2580,7 @@ XL0 found 271 actionable outcomes in 27 batches, 35 blocked and 117 inactive. Th
 | XL22 | siege | Objective state, damage and class feedback | match | 1 | 1 | 1 | 2 | 2 | 2 | 1 |
 | XL23 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 2 | 3 | 4 | 5 | 0 |
 | XL24 | view | Camera, screen blends and impact overlays | — | 2 | 3 | 2 | 4 | 4 | 1 | 0 |
-| XL25 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 5 | 2 | 4 | 3 | 0 |
+| XL25 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 4 | 2 | 4 | 3 | 0 |
 | XL26 | mech | Galak phase and weapon events | — | 2 | 0 | 0 | 0 | 6 | 2 | 0 |
 | XL27 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 6 | 3 | 10 | 0 |
 

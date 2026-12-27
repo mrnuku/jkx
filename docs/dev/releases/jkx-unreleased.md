@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Refresh the Classic menu materials for the moving title reflections and multiplayer top bar. JKX servers can now show player scores alongside ping in the browser.
 - Refresh both titles’ Controls assets for the original highlight positions, focus order and menu sounds. Keyboard navigation now reaches the tabs and menu buttons.
 - Classic menus open reliably again. Refresh Outcast controls to see the rotating emblem in the campaign and multiplayer Rules pages.
 - Matching multiplayer builds show rate-limited snapshots in yellow and preserve Academy vehicle lock timing on remote clients.

@@ -173,11 +173,14 @@ void jkxArenaTurret::SetMoving( bool moving ) {
 
 void jkxArenaTurret::SetBroken( bool broken ) {
 	fl.takedamage = !broken;
-	if ( kind == jkx::TURRET_G2 && !broken ) {
+	if ( kind == jkx::TURRET_G2 && !broken && !spawnArgs.GetBool( "turretRespawned" ) ) {
 		// turretG2_respawn always sets shouldtarget, even without showhealth.
-		// Replicas can observe this transition, but a first snapshot of a
-		// live turret carries no indication of an earlier destruction.
+		// A short wreck phase can fall between two snapshots. Publish the
+		// first transition only. Health still suppresses tint on every wreck.
 		spawnArgs.SetBool( "turretRespawned", true );
+		if ( gameLocal.isServer && !DisplayMaximum( ) ) {
+			ServerSendInstanceEvent( EVENT_TURRET_RESPAWN, NULL, false, -1 );
+		}
 	}
 	if ( kind == jkx::TURRET_TURBO ) {
 		if ( broken && gameLocal.isClient ) {
@@ -188,6 +191,34 @@ void jkxArenaTurret::SetBroken( bool broken ) {
 		SetModel( spawnArgs.GetString( broken ? "model2" : "model" ) );
 	}
 	ApplyPose( );
+}
+
+void jkxArenaTurret::ReplayRespawnJK3MP( int clientNum ) const {
+	static_assert( EVENT_TURRET_RESPAWN < 256 );
+	if ( kind != jkx::TURRET_G2 || DisplayMaximum( ) || !spawnArgs.GetBool( "turretRespawned" ) ) {
+		return;
+	}
+	// ServerApplySnapshot verified this client's instance, PVS and generation.
+	byte	 buffer[ 16 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteLong( gameLocal.GetSpawnId( this ) );
+	msg.WriteByte( EVENT_TURRET_RESPAWN );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 0, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	networkSystem->ServerSendReliableMessage( clientNum, msg );
+}
+
+bool jkxArenaTurret::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_TURRET_RESPAWN ) {
+		if ( gameLocal.isClient && kind == jkx::TURRET_G2 && !msg.GetRemainingReadBits( ) ) {
+			spawnArgs.SetBool( "turretRespawned", true );
+		}
+		return true;
+	}
+	return idAnimatedEntity::ClientReceiveEvent( event, time, msg );
 }
 
 void jkxArenaTurret::Event_Toggle( idEntity *activator ) {

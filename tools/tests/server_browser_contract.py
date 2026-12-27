@@ -187,6 +187,7 @@ struct UIManager {idListGUILocal *last=nullptr;idListGUI *AllocListGUI(){return 
 struct Language {
     const char *GetString(const char *token){
         if(!std::strcmp(token,"#str_200037"))return "Ping";
+        if(!std::strcmp(token,"#str_200198"))return "Score";
         if(!std::strcmp(token,"#str_233826"))return "Message of the Day";
         if(!std::strcmp(token,"#str_42861"))return "Showing %d out of %d servers";
         if(!std::strcmp(token,"#str_107298"))return "Scanning - Found: %s";
@@ -347,6 +348,19 @@ int main(){
         idStrList players,settings;
         assert(arena.GetServerDetails(1,address,players,settings));
         assert(players.Num()==1 && players[0]==idStr("Pilot  (Ping 42)"));
+        arena[1].serverInfo.Set("jkxScores","-7");
+        assert(arena.GetServerDetails(1,address,players,settings));
+        assert(players.Num()==1 && players[0]==idStr("Pilot  (Score -7  Ping 42)"));
+        browserScore_t scores[MAX_ASYNC_CLIENTS];
+        assert(ServerBrowserScores("x,0,-2147483648,2147483647",4,scores));
+        assert(!scores[0].known && scores[1].known && scores[1].value==0);
+        assert(scores[2].value==-2147483647-1 && scores[3].value==2147483647);
+        for(const char *bad : {"","-","2147483648","-2147483649","3,2","3\nname","^2","x,"}) {
+            arena[1].serverInfo.Set("jkxScores",bad);
+            assert(arena.GetServerDetails(1,address,players,settings));
+            assert(players.Num()==1 && players[0]==idStr("Pilot  (Ping 42)"));
+        }
+        assert(!ServerBrowserScores("4",2,scores) && !ServerBrowserScores("3",MAX_ASYNC_CLIENTS+1,scores));
         assert(settings.Num()==8 && settings[7]==idStr("Modifiers: Instagib  Message of the Day: Hello world"));
         s.adr={"10.6.1.3",PORT_SERVER,NA_IP};s.serverInfo.Set("si_name","Bad\nname");
         assert(arena.InfoResponse(s)==2);
