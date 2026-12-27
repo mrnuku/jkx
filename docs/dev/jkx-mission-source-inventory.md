@@ -3592,3 +3592,34 @@ Academy now follows the map's authored script fields, literal callbacks and runs
 Muted offscreen Vulkan runs used the staged Release client, existing Kejim Post and Yavin1b maps, and isolated loose actor declarations. Explicit requests on spawned actors reported both legsClip and torsoClip for Jan's BOTH_CONSOLE1, BOTH_TALKGESTURE1 and BOTH_TALKGESTURE4 and Rosh's BOTH_CIN_46 and BOTH_CROUCH1. These samples cover clip availability and channel selection. Full encounter timing and dynamically computed script targets remain outside this check.
 
 The Actor exporter changed its cast-library parameter in be01319ce. Three older full-function mappings still referred to bd5972a3a. The two-pistol frame event, wall exits and facial channel branches were identical in both revisions and after the companion change. Their bindings now cover those branches only. The custom character branch retained its existing fingerprint. None of these reviews changes gameplay credit.
+
+## XL2 script dispatch
+
+Raven's SP sequencers and the Academy server route CheckLoop into the body immediately.
+OpenJK retains this order. JK2MP has no corresponding sequencer. The guard originating
+in the JKX translation path (bb463ecd6) still charged a frame before a USE followed
+by WAIT, and before each bounded iteration. In 9159fc801 the common translator
+keeps truncation, minimum one pass, random draw order and owner checks. A timed head
+sleeps on its own. Other unbounded loops save the simulation tick locally and yield
+only on re-entry in the same tick. The native script event exposes the low 24 bits
+of the simulation frame as an exact float. This is a cooperative Q4 safeguard.
+The Academy server admits timed loops through the same scan. Detached TASK and
+AFFECT waits cannot qualify their enclosing foreground loop. Existing generated
+scripts require reconversion for the new scheduling.
+
+Release compilation, focused clangd diagnostics and native RBSP and combat policy
+fixtures passed. The fixtures inspect emitted code for bounded repeats, timed heads,
+late and conditional sleeps and rejection of zero-delay polling. Staged and linked
+game DLL SHA-256 AD7AA46AD4C798B89ECAF1785A7C4FA050B354C3A24F8A90281BFAAB70A397B1.
+Live checks remain queued for both SP titles and Academy MP. Trace a polling
+condition both ways, owner removal and nested loop stress against the VM budget.
+Keep loop coverage partial pending nested task scheduling.
+
+Follow-up owners and checks for this batch
+
+- The receiver task manager needs generation-aware delayed MOVE joins. Replace a
+  mover before WAIT and check that the original join completes without reissuing.
+- ScriptRunner and the entity dispatcher need separate sender and activator
+  identities for a readable enemy property. Check accepted and rejected uses.
+- The Academy MP restart owner must preserve other tournament instances' script
+  threads. Restart one instance while another waits and check one completion.
