@@ -19,8 +19,14 @@ const jkx::playerSetupMP_t *jkx::CurrentPlayerSetupMP( ) {
 	}
 	if ( playerSetup.page && playerSetup.dragging && playerSetup.repeat.step &&
 		 playerSetup.repeat.Repeat( gameLocal.realClientTime ) ) {
-		const setupScrollMP_t scroll = playerSetup.Scroll( false, playerSetup.Rect( "headlist" ) );
-		SetSetupFirstMP( scroll.Clamp( scroll.first + playerSetup.repeat.step ) );
+		const int capture = playerSetup.character.capture;
+		if ( capture >= 0 ) {
+			const setupScrollMP_t scroll		   = playerSetup.CharacterScroll( capture );
+			playerSetup.character.first[ capture ] = scroll.Clamp( scroll.first + playerSetup.repeat.step );
+		} else {
+			const setupScrollMP_t scroll = playerSetup.Scroll( false, playerSetup.Rect( "headlist" ) );
+			SetSetupFirstMP( scroll.Clamp( scroll.first + playerSetup.repeat.step ) );
+		}
 	}
 	return playerSetup.page ? &playerSetup : NULL;
 }
@@ -42,6 +48,10 @@ bool jkx::playerSetupMP_t::Visible( const forceMenu_t &menu, const idStr &item )
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !player || item.IsEmpty( ) ) {
 		return false;
+	}
+	if ( character.profile ) {
+		return menu.academy &&
+			   character.Visible( item, Key( menu.pointer ? hover : focus ), page->GetBool( item + "_visible" ) );
 	}
 	if ( !SetupGateMP( *page->GetString( item + "_cvartest" ) != 0, SetupGameTypeMP( menu ),
 					   page->GetInt( item + "_showcvar" ), page->GetInt( item + "_hidecvar" ) ) ) {
@@ -73,6 +83,11 @@ bool jkx::playerSetupMP_t::Enabled( const forceMenu_t &menu, const idStr &item )
 }
 
 bool jkx::playerSetupMP_t::Active( const forceMenu_t &menu, const idStr &item ) const {
+	if ( character.profile ) {
+		return ( character.List( item ) >= 0 || character.Tab( item ) >= 0 || !item.Icmp( "speciesbut" ) ||
+				 !item.Icmp( "backmenu_button" ) || !item.Icmp( "applycurrent" ) ) &&
+			   Visible( menu, item ) && Enabled( menu, item );
+	}
 	const setupActionMP_t action = Action( item );
 	if ( action == setupActionMP_t::NONE || ( action == setupActionMP_t::HEAD && !heads.Num( ) ) ||
 		 page->GetBool( item + "_decoration" ) || !Visible( menu, item ) || !Enabled( menu, item ) ) {
@@ -289,11 +304,17 @@ static bool EditSetupNameMP( const char *action, int key, bool move ) {
 	return true;
 }
 
+#include "../jk3mp/CharacterMenu.inl"
+
 static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) {
 	using control	   = jkx::setupActionMP_t;
 	const idDict &page = *playerSetup.page;
 	if ( !idStr::Icmp( action, "cancel" ) || !*action ) {
 		jkx::CloseForceMenuMP( );
+		return;
+	}
+	if ( playerSetup.character.profile ) {
+		CharacterInputJK3MP( action, move, secondary );
 		return;
 	}
 	if ( !idStr::Icmp( action, "escape" ) ||
@@ -342,6 +363,10 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 	const bool accept = forceMenu.pointer || !idStr::Icmp( action, "enter" );
 	if ( !playerSetup.Active( forceMenu, item ) ||
 		 ( !accept && !wheel && idStr::Icmp( action, "left" ) && idStr::Icmp( action, "right" ) ) ) {
+		return;
+	}
+	if ( key == control::CUSTOM && accept ) {
+		OpenCharacterJK3MP( );
 		return;
 	}
 	if ( key == control::NAME && accept ) {

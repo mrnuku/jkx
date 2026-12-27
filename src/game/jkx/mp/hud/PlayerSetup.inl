@@ -48,6 +48,8 @@ static void SetupPanelMP( const jkx::playerSetupMP_t &setup, float x, float y, f
 	SetupPictureMP( setup, "_white", idVec4( x, y, width, height ), color );
 }
 
+#include "../../jk3mp/hud/CharacterMenu.inl"
+
 static void SetupScrollPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, const jkx::forceMenu_t &menu ) {
 	const bool				   academy = menu.academy;
 	const jkx::setupScrollMP_t scroll  = setup.Scroll( academy, rect );
@@ -123,7 +125,9 @@ static void SetupLabelMP( const jkx::playerSetupMP_t &setup, const jkx::forceMen
 	const idVec4  rect	= setup.Rect( item );
 	const idStr	  name	= page.GetString( item + "_name" );
 	const idVec4  pulse = page.GetVec4( "focuscolor", "1 1 1 1" ) * jkx::MenuFocusPulse( gameLocal.realClientTime );
-	const char	 *label = page.GetString( item + "_text" );
+	const char	 *label = setup.character.profile && !item.Icmp( "speciesbut" )
+							  ? page.GetString( va( "species%d_text", setup.character.species ) )
+							  : page.GetString( item + "_text" );
 	if ( !*label ) {
 		return;
 	}
@@ -233,9 +237,13 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			SetupBorderMP( setup, rect, page.GetFloat( item + "_bordersize", "1" ),
 						   page.GetVec4( item + "_bordercolor" ) );
 		}
+		if ( setup.character.profile && setup.character.List( item ) >= 0 ) {
+			CharacterListPaintJK3MP( setup, menu, item, setup.character.List( item ), i == focus );
+			continue;
+		}
 		if ( !setup.document ) {
 			SetupLabelMP( setup, menu, item, fore, enabled && i == setup.focus );
-		} else if ( *page.GetString( item + "_text" ) ) {
+		} else if ( *page.GetString( item + "_text" ) || !item.Icmp( "speciesbut" ) ) {
 			labels.Append( i );
 			colors.Append( fore );
 		}
@@ -248,6 +256,12 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		setup.document->StateChanged( gameLocal.realClientTime );
 		setup.document->Redraw( gameLocal.realClientTime );
 		renderSystem->SetUseUIViewportFor2D( true );
+	}
+	if ( setup.character.profile ) {
+		jkx::DrawCharacterPreviewJK3MP( page, setup.character.family, setup.character.Skin( ),
+										setup.character.color / 255.f );
+	}
+	if ( setup.document ) {
 		for ( int i = 0; i < labels.Num( ); ++i ) {
 			const idStr item = setup.Key( labels[ i ] );
 			const idStr name = page.GetString( item + "_name" );
@@ -267,8 +281,9 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			// Outcast puts help below the action row. Academy puts it in
 			// the strip between the lower panel and the row's first label.
 			const idVec4 box   = setup.Rect( "background_4" );
-			const float	 upper = menu.academy ? box.y + box.w : y;
-			const float	 lower = menu.academy
+			const bool	 beforeButtons = menu.academy && !setup.character.profile;
+			const float	 upper		   = beforeButtons ? box.y + box.w : y;
+			const float	 lower = beforeButtons
 									 ? setup.Rect( "applycurrent" ).y + page.GetFloat( "applycurrent_textaligny" ) - 1
 									 : panel.y + panel.w;
 			SetupTextMP( common->GetLocalizedString( desc ), x, y, width, page.GetVec4( "desccolor", "1 1 1 1" ),

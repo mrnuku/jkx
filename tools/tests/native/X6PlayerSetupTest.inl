@@ -14,7 +14,12 @@ constexpr bool PlayerSetupActionsMP( bool academy ) {
 	jkx::forceMenu_t menu;
 	menu.academy										   = academy;
 	menu.powers.level[ jkx::forceLoadout_t::SaberOffense ] = 1;
-	if ( jkx::SetupActionMP( action::RED, menu, true, false ) ||
+	constexpr jkx::setupScrollMP_t torso{ false, 7, 292, 0, 72 };
+	constexpr jkx::setupScrollMP_t tint{ false, 16, 292, 0, 32 };
+	static_assert( torso.MaxPage( ) == 4 && torso.Reveal( 6 ) == 3 && torso.Limit( ) == 3 );
+	static_assert( tint.MaxPage( ) == 9 && tint.Reveal( 15 ) == 7 && tint.Limit( ) == 7 );
+	if ( jkx::SetupActionMP( action::CUSTOM, menu, true, false ) != academy ||
+		 jkx::SetupActionMP( action::RED, menu, true, false ) ||
 		 jkx::SetupActionMP( action::COLOR, menu, false, false ) == academy ||
 		 jkx::SetupActionMP( action::SABER, menu, false, false ) != academy ||
 		 jkx::SetupActionMP( action::FORCE, menu, false, true ) ) {

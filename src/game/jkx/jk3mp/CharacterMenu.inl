@@ -1,0 +1,199 @@
+// Included with the arena menu input owner in SysCmds.cpp.
+#include "CharacterMenu.h"
+#include "../mp/SetupLayout.h"
+static const char *const tintCvarsJK3MP[] = { "char_color_red", "char_color_green", "char_color_blue" };
+
+// UI_UpdateCharacter resets all four feeders on a species change.
+// Skin lists differ between models, so carrying an index across is unsafe.
+bool jkx::characterMenuJK3MP_t::SelectSpecies( const idDict &page, int index, const idStr &request ) {
+	const idStr	  model	  = page.GetString( va( "species%d", index ) );
+	const idDict *choices = gameLocal.FindEntityDefDict( "appearance_" + model, false );
+	if ( !choices || model.IsEmpty( ) ) {
+		return false;
+	}
+	characterMenuJK3MP_t draft;
+	draft.profile = choices;
+	draft.family  = model;
+	draft.species = index;
+	draft.tab	  = tab;
+	if ( !request.IsEmpty( ) ) {
+		for ( int channel = 0; channel < 3; ++channel ) {
+			draft.color[ channel ] = cvarSystem->GetCVarFloat( tintCvarsJK3MP[ channel ] );
+		}
+	} else {
+		draft.color = choices->GetVector( "tint_0" );
+	}
+	for ( int list = 0; list < 4; ++list ) {
+		int &size = draft.count[ list ];
+		while ( *draft.Choice( list, size ) ) {
+			const idStr choice = draft.Choice( list, size );
+			if ( list == 3 ) {
+				if ( draft.color == choices->GetVector( va( "tint_%d", size ) ) ) {
+					draft.selected[ list ] = size;
+				}
+			} else if ( request.Find( ( list == 0 ? idStr( "/" ) : idStr( "|" ) ) + choice + ( list == 2 ? "" : "|" ),
+									  false ) >= 0 ) {
+				draft.selected[ list ] = size;
+			}
+			++size;
+		}
+		if ( !size ) {
+			return false;
+		}
+	}
+	if ( !declManager->FindSkin( draft.Skin( ), false ) ) {
+		return false;
+	}
+	*this = draft;
+	return true;
+}
+
+static void OpenCharacterJK3MP( ) {
+	const idDict *page = gameLocal.FindEntityDefDict( "jk3/hud/player_custom", false );
+	if ( !page || !forceMenu.academy ) {
+		return;
+	}
+	const idStr request = cvarSystem->GetCVarString( "model" );
+	const int	slash	= request.Find( '/' );
+	const idStr family	= slash > 0 && request.Find( '|' ) > slash ? request.Left( slash ) : idStr( "jedi_tf" );
+	int			species = 0;
+	for ( int i = 0; i < page->GetInt( "speciescount" ); ++i ) {
+		if ( !family.Icmp( page->GetString( va( "species%d", i ) ) ) ) {
+			species = i;
+			break;
+		}
+	}
+	jkx::characterMenuJK3MP_t draft;
+	if ( !draft.SelectSpecies( *page, species, request.IsEmpty( ) ? idStr( "default" ) : request ) ) {
+		gameLocal.Warning( "Could not load Academy character choices for %s", family.c_str( ) );
+		return;
+	}
+	setupReturnFocusMP = playerSetup.focus;
+	ClosePlayerSetupMP( true );
+	playerSetup.page	  = page;
+	playerSetup.character = draft;
+	for ( int i = 0; i < 4; ++i ) {
+		playerSetup.character.first[ i ] = playerSetup.CharacterScroll( i ).Reveal( draft.selected[ i ] );
+	}
+	StepSetupMP( 1, false );
+	if ( forceMenu.pointer ) {
+		FocusSetupPointerMP( );
+	}
+	ArenaMenuSoundMP( "button1" );
+}
+
+static void ReturnCharacterJK3MP( bool apply ) {
+	const jkx::characterMenuJK3MP_t &draft = playerSetup.character;
+	if ( apply ) {
+		// UI_UpdateCharacterCvars commits the composite skin and tint together.
+		const idStr model = draft.family + "/" + draft.Parts( "|" );
+		if ( model.Length( ) >= 64 || !declManager->FindSkin( draft.Skin( ), false ) ) {
+			gameLocal.Warning( "Invalid Academy character %s", model.c_str( ) );
+			return;
+		}
+		cvarSystem->SetCVarString( "model", model );
+		for ( int channel = 0; channel < 3; ++channel ) {
+			cvarSystem->SetCVarInteger( tintCvarsJK3MP[ channel ], int( draft.color[ channel ] ) );
+		}
+	}
+	ClosePlayerSetupMP( false );
+	if ( !OpenPlayerSetupMP( ) ) {
+		jkx::CloseForceMenuMP( );
+	} else {
+		ArenaMenuSoundMP( "button1" );
+	}
+}
+
+static void CharacterListJK3MP( int list, const idStr &item, int step, bool wheel, bool secondary ) {
+	jkx::characterMenuJK3MP_t &draft  = playerSetup.character;
+	const jkx::setupScrollMP_t scroll = playerSetup.CharacterScroll( list );
+	if ( wheel ) {
+		draft.first[ list ] = scroll.Clamp( scroll.first + step );
+		return;
+	}
+	int index = draft.selected[ list ] + step;
+	if ( forceMenu.pointer ) {
+		const idVec4 rect = playerSetup.Rect( item );
+		const int	 x	  = int( forceMenu.mouseX - rect.x );
+		if ( forceMenu.mouseY >= rect.y + rect.w - 16 ) {
+			const int delta		= scroll.Step( x );
+			draft.first[ list ] = scroll.Clamp( scroll.first + delta );
+			if ( !secondary && ( delta == 1 || delta == -1 || ( x >= scroll.Thumb( ) && x < scroll.Thumb( ) + 16 ) ) ) {
+				draft.capture		 = list;
+				playerSetup.dragging = true;
+				const int now		 = gameLocal.realClientTime;
+				playerSetup.repeat	 = { delta, now + 500, now + 150, 500 };
+			}
+			return;
+		}
+		if ( x < 1 || x > scroll.MaxPage( ) * scroll.cell ) {
+			return;
+		}
+		index = scroll.first + ( x - 1 ) / scroll.cell;
+	}
+	if ( index < 0 || index >= draft.count[ list ] ) {
+		return;
+	}
+	const int previous	   = draft.selected[ list ];
+	draft.selected[ list ] = index;
+	if ( list == 3 ) {
+		draft.color = draft.profile->GetVector( va( "tint_%d", index ) );
+	} else if ( !declManager->FindSkin( draft.Skin( ), false ) ) {
+		draft.selected[ list ] = previous;
+		return;
+	}
+	draft.first[ list ] = scroll.Reveal( index );
+	ArenaMenuSoundMP( list == 3 ? "choose_color" : list == 1 ? "choose_torso" : "choose_head" );
+}
+
+static void CharacterInputJK3MP( const char *action, bool move, bool secondary ) {
+	jkx::characterMenuJK3MP_t &draft = playerSetup.character;
+	if ( !idStr::Icmp( action, "escape" ) ||
+		 ( forceMenu.pointer && !move && !SetupContainsMP( playerSetup.page->GetVec4( "rect" ) ) ) ) {
+		ReturnCharacterJK3MP( false );
+		return;
+	}
+	if ( playerSetup.dragging && move && draft.capture >= 0 ) {
+		if ( !playerSetup.repeat.step ) {
+			const jkx::setupScrollMP_t scroll = playerSetup.CharacterScroll( draft.capture );
+			draft.first[ draft.capture ] =
+				scroll.Drag( int( forceMenu.mouseX - playerSetup.Rect( playerSetup.Key( playerSetup.focus ) ).x ) );
+		}
+		return;
+	}
+	playerSetup.dragging = false;
+	draft.capture		 = -1;
+	if ( forceMenu.pointer ) {
+		FocusSetupPointerMP( );
+		if ( move || playerSetup.hover < 0 ) {
+			return;
+		}
+	}
+	const idStr item  = playerSetup.Key( playerSetup.focus );
+	const int	list  = draft.List( item );
+	const bool	wheel = !idStr::Icmp( action, "wheelup" ) || !idStr::Icmp( action, "wheeldown" );
+	const int	step  = secondary || !idStr::Icmp( action, "left" ) || !idStr::Icmp( action, "wheelup" ) ? -1 : 1;
+	if ( !idStr::Icmp( action, "up" ) || !idStr::Icmp( action, "down" ) || !idStr::Icmp( action, "tab" ) ||
+		 ( wheel && list < 0 ) ) {
+		StepSetupMP( !idStr::Icmp( action, "up" ) ? -1 : step, true );
+		return;
+	}
+	const bool accept = forceMenu.pointer || !idStr::Icmp( action, "enter" );
+	if ( !playerSetup.Active( forceMenu, item ) ||
+		 ( !accept && !wheel && idStr::Icmp( action, "left" ) && idStr::Icmp( action, "right" ) ) ) {
+		return;
+	}
+	if ( list >= 0 ) {
+		CharacterListJK3MP( list, item, step, wheel, secondary );
+	} else if ( !item.Icmp( "speciesbut" ) ) {
+		const int count = playerSetup.page->GetInt( "speciescount" );
+		if ( count > 0 && draft.SelectSpecies( *playerSetup.page, ( draft.species + step + count ) % count, "" ) ) {
+			ArenaMenuSoundMP( "button1" );
+		}
+	} else if ( accept && draft.Tab( item ) >= 0 ) {
+		draft.tab = draft.Tab( item );
+		ArenaMenuSoundMP( "button1" );
+	} else if ( accept ) {
+		ReturnCharacterJK3MP( !item.Icmp( "applycurrent" ) );
+	}
+}

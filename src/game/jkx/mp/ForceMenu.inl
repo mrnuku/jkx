@@ -1,6 +1,7 @@
 // Included beside the template command in SysCmds.cpp.
 #include "ForceMenu.h"
 #include "SetupLayout.h"
+#include "../jk3mp/hud/CharacterPreview.h"
 #include "hud/ClassicHud.h"
 #include "hud/CenterPrint.h"
 #include "ArenaSpecial.h"
@@ -53,7 +54,9 @@ static void ClosePlayerSetupMP( bool userClose ) {
 	if ( playerSetup.page ) {
 		// Both ingame_player pages run ui_SetName on close, before opening
 		// any other editor. Teardown and an explicit discard have no script.
-		if ( playerSetup.name.PublishOnClose( userClose ) ) {
+		if ( playerSetup.character.profile ) {
+			jkx::ClearCharacterPreviewJK3MP( );
+		} else if ( playerSetup.name.PublishOnClose( userClose ) ) {
 			cvarSystem->SetCVarString( "ui_name", playerSetup.name.value );
 		}
 		gameLocal.DPrintf( "Player setup %s close\n", forceMenu.academy ? "jk3" : "jk2" );

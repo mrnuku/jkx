@@ -35,7 +35,8 @@ enum class setupActionMP_t {
 	COLOR,
 	SKIN,
 	HEAD,
-	NAME
+	NAME,
+	CUSTOM
 };
 
 // UI_UpdateForceStatus and the per-item gametype predicates both apply.
@@ -55,6 +56,7 @@ constexpr bool SetupActionMP( setupActionMP_t action, const forceMenu_t &menu, b
 		case control::NAME:
 		case control::HEAD:
 			return true;
+		case control::CUSTOM:
 		case control::SABER:
 			return menu.academy;
 		case control::ROLE:
@@ -136,9 +138,10 @@ struct setupScrollMP_t {
 	int	 count;
 	int	 extent;
 	int	 first;
+	int	 cell = 64;
 
 	constexpr int Limit( ) const {
-		const int maximum = count + 1 - ( extent + 63 ) / 64;
+		const int maximum = count + 1 - ( extent + cell - 1 ) / cell;
 		return maximum > 0 ? maximum : 0;
 	}
 
@@ -165,6 +168,10 @@ struct setupScrollMP_t {
 		return Clamp( ( pointer - 25 ) * ( Limit( ) / stride ) / ( extent - 50 ) * stride );
 	}
 
+	constexpr int MaxPage( ) const {
+		return cell == 64 ? 6 : extent / cell;
+	}
+
 	constexpr int Step( int position ) const {
 		if ( position > 0 && position < 16 ) {
 			return academy ? -6 : -1;
@@ -175,17 +182,17 @@ struct setupScrollMP_t {
 		// Item_ListBox_OverLB maps Academy's arrows to page presses and
 		// leaves the gap on either side of the thumb inert.
 		if ( !academy && position > 16 && position < Thumb( ) ) {
-			return -6;
+			return -MaxPage( );
 		}
 		if ( !academy && position > Thumb( ) + 16 && position < extent - 16 ) {
-			return 6;
+			return MaxPage( );
 		}
 		return 0;
 	}
 
 	constexpr int Reveal( int target ) const {
 		const int stride   = academy ? 6 : 1;
-		const int capacity = academy ? 18 : 6;
+		const int capacity = academy ? 18 : MaxPage( );
 		if ( target < first ) {
 			return Clamp( first - ( ( first - target + stride - 1 ) / stride ) * stride );
 		}

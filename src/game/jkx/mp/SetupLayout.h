@@ -2,6 +2,7 @@
 
 #include "PlayerSetup.h"
 #include "NameField.h"
+#include "../jk3mp/CharacterMenu.h"
 
 class idUserInterface;
 
@@ -10,6 +11,7 @@ struct playerSetupMP_t {
 	mutable idUserInterface	   *document = NULL;
 	mutable int					layers	 = 0;
 	mutable setupAppearanceMP_t appearance;
+	characterMenuJK3MP_t		character;
 	nameFieldMP_t  name;
 	const idDict  *page		= NULL;
 	int			   focus	= -1;
@@ -22,6 +24,13 @@ struct playerSetupMP_t {
 
 	setupScrollMP_t Scroll( bool academy, const idVec4 &rect ) const {
 		return { academy, heads.Num( ), int( academy ? rect.w : rect.z ), first };
+	}
+
+	setupScrollMP_t CharacterScroll( int list ) const {
+		const char *const items[] = { "headlistbox", "torsolistbox", "lowerlistbox", "colorbox" };
+		const idStr		  item	  = items[ list ];
+		return { false, character.count[ list ], int( Rect( item ).z ), character.first[ list ],
+				 Max( 1, page->GetInt( item + "_elementwidth", list == 3 ? "32" : "72" ) ) };
 	}
 
 	idList<int> heads;
@@ -43,7 +52,8 @@ struct playerSetupMP_t {
 	setupActionMP_t Action( const idStr &item ) const {
 		static const char *names[] = {
 			"",		   "applycurrent", "applyjoin", "applyred",	   "applyblue", "applyspectate", "configforcebutton",
-			"setside", "jedinonjedi",  "saber",		"effectfield", "setcolor",	"headlist",		 "namefield" };
+			"setside", "jedinonjedi",  "saber",		"effectfield", "setcolor",	"headlist",		 "namefield",
+			"custom" };
 		const char *name = page->GetString( item + "_name" );
 		for ( int i = 1; i < int( sizeof( names ) / sizeof( names[ 0 ] ) ); ++i ) {
 			if ( !idStr::Icmp( name, names[ i ] ) ) {
