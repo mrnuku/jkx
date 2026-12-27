@@ -2955,12 +2955,20 @@ static bool BehaviorRead( const char *field, bool arena ) {
 	return DeferredField( field ) || ( slot && slot->readable );
 }
 
-static bool CampaignTargetRead( const char *field ) {
+static bool TargetRead( const char *field, bool arena ) {
+	if ( arena ) {
+		return AsciiEqual( field, "set_target" ) || AsciiEqual( field, "set_targetname" );
+	}
 	return AsciiEqual( field, "set_target" ) || AsciiEqual( field, "set_target2" ) ||
 		   AsciiEqual( field, "set_targetname" ) || AsciiEqual( field, "set_remove_target" ) ||
 		   AsciiEqual( field, "set_paintarget" ) || AsciiEqual( field, "set_camera_group" ) ||
 		   AsciiEqual( field, "set_capture" ) || AsciiEqual( field, "set_watchtarget" ) ||
 		   AsciiEqual( field, "set_look_target" );
+}
+
+static bool SpatialRead( const char *name ) {
+	return name && ( RegisterName( name ) || SourceParameterSlot( name ) || AsciiEqual( name, "set_origin" ) ||
+					 AsciiEqual( name, "set_angles" ) );
 }
 
 static bool FormatTextCondition( const icarusView_t &script, const icarusInstruction_t &instruction,
@@ -2983,10 +2991,9 @@ static bool FormatTextCondition( const icarusView_t &script, const icarusInstruc
 	if ( args[ get ].type != ID_GET || args[ get ].length != 4 ||
 		 ReadU32( args[ get ].data ) != EncodedIdentifier( ID_GET ) || args[ get + 1 ].type != TK_FLOAT ||
 		 ReadU32( args[ get + 1 ].data ) != EncodedIdentifier( type ) ||
-		 ( !RegisterName( name ) &&
+		 ( !( vector ? SpatialRead( name ) : RegisterName( name ) ) &&
 		   !( !vector && name &&
-			  ( BehaviorRead( name, arena ) || AsciiEqual( name, "set_enemy" ) ||
-				( !arena && CampaignTargetRead( name ) ) ||
+			  ( BehaviorRead( name, arena ) || AsciiEqual( name, "set_enemy" ) || TargetRead( name, arena ) ||
 				( AsciiEqual( name, "set_fullname" ) && ( !script.AcademySource( ) || arena ) ) ) ) ) ||
 		 ( op.type != TK_EQUALS && op.type != TK_NOT ) || op.length != 4 || ReadU32( op.data ) != 0 ||
 		 args[ literal ].type != type ) {
@@ -3080,15 +3087,15 @@ static bool FormatActorExpression( const icarusView_t &script, const icarusInstr
 		if ( !ComparisonName( source, arena ) ) {
 			return false;
 		}
-	} else if ( !arena && AsciiEqual( field, "set_copy_origin" ) ) {
+	} else if ( AsciiEqual( field, "set_copy_origin" ) ) {
 		source = ReadTypedGet( script, op, TK_STRING, 4, 1 );
-		if ( !source || !( RegisterName( source ) || SourceParameterSlot( source ) || BehaviorRead( source, false ) ||
-						   CampaignTargetRead( source ) || AsciiEqual( source, "set_enemy" ) ) ) {
+		if ( !source || !( RegisterName( source ) || SourceParameterSlot( source ) || BehaviorRead( source, arena ) ||
+						   TargetRead( source, arena ) || ( !arena && AsciiEqual( source, "set_enemy" ) ) ) ) {
 			return false;
 		}
-	} else if ( !arena && ( AsciiEqual( field, "set_origin" ) || AsciiEqual( field, "set_angles" ) ) ) {
+	} else if ( AsciiEqual( field, "set_origin" ) || AsciiEqual( field, "set_angles" ) ) {
 		source = ReadTypedGet( script, op, TK_VECTOR, 4, 1 );
-		if ( !source || !( RegisterName( source ) || SourceParameterSlot( source ) ) ) {
+		if ( !SpatialRead( source ) ) {
 			return false;
 		}
 	} else {
@@ -3813,8 +3820,8 @@ static bool ActivationField( const char *field, bool arena ) {
 			 AsciiEqual( field, "set_count" ) || AsciiEqual( field, "set_wait" ) || AsciiEqual( field, "set_target" ) ||
 			 AsciiEqual( field, "set_targetname" ) || AsciiEqual( field, "set_usescript" ) ||
 			 AsciiEqual( field, "set_delayedscript" ) || AsciiEqual( field, "set_delayscripttime" ) ||
-			 ( !arena && ( AsciiEqual( field, "set_target2" ) || AsciiEqual( field, "set_paintarget" ) ||
-						   AsciiEqual( field, "set_missionstatustime" ) ) ) );
+			 AsciiEqual( field, "set_target2" ) || AsciiEqual( field, "set_paintarget" ) ||
+			 ( !arena && AsciiEqual( field, "set_missionstatustime" ) ) );
 }
 
 // CTaskManager::Set evaluates GET on the executing receiver, after any
@@ -3835,10 +3842,10 @@ static const char *ActivationGetter( const icarusView_t &script, const icarusIns
 	}
 	const char *name = source.Text( );
 	if ( !DeferredField( field.Text( ) ) && !jkx::CampaignBehaviorField( field.Text( ) ) ) {
-		if ( !targets || arena || !CampaignTargetRead( field.Text( ) ) || !name ) {
+		if ( !targets || !TargetRead( field.Text( ), false ) || !name ) {
 			return NULL;
 		}
-		if ( CampaignTargetRead( name ) || AsciiEqual( name, "set_enemy" ) ) {
+		if ( TargetRead( name, arena ) || ( !arena && AsciiEqual( name, "set_enemy" ) ) ) {
 			return name;
 		}
 	}
@@ -5998,10 +6005,11 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			icarusMember_t sample;
 			supported = ScriptText( first.Text( ) ) && *first.Text( ) && script.ReadMember( op, 1, sample ) &&
 						ScriptText( sample.Text( ) ) && *sample.Text( );
-		} else if ( ActivationGetter( script, op, true, false ) ) {
+		} else if ( ActivationGetter( script, op, true, true ) ) {
 			supported = true;
-		} else if ( op.opcode == ID_SET && op.memberCount == 4 && script.ReadMember( op, 0, first ) &&
-					ActorNumberField( first.Text( ) ) ) {
+		} else if ( op.opcode == ID_SET && op.memberCount == 4 && script.ReadMember( op, 0, first ) && first.Text( ) &&
+					( ActorNumberField( first.Text( ) ) || AsciiEqual( first.Text( ), "set_origin" ) ||
+					  AsciiEqual( first.Text( ), "set_angles" ) || AsciiEqual( first.Text( ), "set_copy_origin" ) ) ) {
 			char line[ 384 ];
 			supported = FormatActorExpression( script, op, first.Text( ), line, false, true );
 		} else if ( op.opcode == ID_SET && ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) ) {
@@ -6106,6 +6114,7 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 					supported =
 						n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
 						( ComparisonName( name.Text( ), true ) || DeferredField( name.Text( ) ) ||
+						  TargetRead( name.Text( ), true ) || SpatialRead( name.Text( ) ) ||
 						  AsciiEqual( name.Text( ), "set_anim_both" ) || AsciiEqual( name.Text( ), "set_fullname" ) ||
 						  AsciiEqual( name.Text( ), "set_enemy" ) );
 				}

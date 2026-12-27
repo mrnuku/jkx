@@ -34,6 +34,17 @@ void jkxMount::ShieldHitJK3MP( int absorbed ) {
 }
 
 bool jkxMount::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_RIDER_STRIKE ) {
+		if ( gameLocal.isClient && ArenaGroundMount( ) && msg.GetRemainingReadBits( ) == 17 * 8 ) {
+			// A reliable event can arrive before its matching seat snapshot.
+			const jkx::riderStrikeMP_t next{ msg.ReadLong( ), msg.ReadLong( ), msg.ReadLong( ), msg.ReadLong( ),
+											 msg.ReadByte( ) };
+			if ( next.Valid( ) ) {
+				riderStrike = next;
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_HULL_LOCK ) {
 		if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
 			 msg.GetRemainingReadBits( ) == 18 * 8 ) {

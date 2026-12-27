@@ -1,11 +1,28 @@
 #include "src/game/jkx/jk3sp/ai/BeastContact.h"
 
+static_assert( jkx::RancorProbeJK3SP( true, 0, true ) == jkx::rancorProbe_t::ABANDON );
+static_assert( jkx::RancorProbeJK3SP( true, 1, false ) == jkx::rancorProbe_t::ABANDON );
+static_assert( jkx::RancorProbeJK3SP( false, 0, true ) == jkx::rancorProbe_t::STRIKE );
+static_assert( jkx::RancorProbeJK3SP( false, 0.5f, false ) == jkx::rancorProbe_t::SEEK );
+static_assert( jkx::RancorProbeJK3SP( false, 1, true ) == jkx::rancorProbe_t::SEEK );
+static_assert( jkx::RancorObstacleJK3SP( true, false, false, true ) == jkx::rancorObstacle_t::START );
+static_assert( jkx::RancorObstacleJK3SP( true, false, true, false ) == jkx::rancorObstacle_t::TRACK );
+static_assert( jkx::RancorObstacleJK3SP( true, false, true, true ) == jkx::rancorObstacle_t::EXPIRE );
+static_assert( jkx::RancorObstacleJK3SP( false, false, true, true ) == jkx::rancorObstacle_t::CLEAR );
+static_assert( jkx::RancorObstacleJK3SP( true, true, false, true ) == jkx::rancorObstacle_t::CLEAR );
+
 static_assert( !jkx::BeastFullCutJK3SP( false, 2 ) && jkx::BeastFullCutJK3SP( false, 3 ) );
 static_assert( !jkx::BeastFullCutJK3SP( true, 3 ) && jkx::BeastFullCutJK3SP( true, 4 ) );
 static_assert( jkx::RancorSwallowCutJK3SP( true, 0 ) && jkx::RancorSwallowCutJK3SP( false, 1 ) );
 static_assert( !jkx::RancorSwallowCutJK3SP( false, 0 ) && !jkx::RancorSwallowCutJK3SP( false, -1 ) );
 
 #include "src/game/jkx/ai/GalakPolicy.h"
+
+static_assert( jk2::GalakCut( true, 0 ) == jk2::galakCut_t::EMBEDDED );
+static_assert( jk2::GalakCut( true, 1 ) == jk2::galakCut_t::EMBEDDED );
+static_assert( jk2::GalakCut( false, 0 ) == jk2::galakCut_t::HIT );
+static_assert( jk2::GalakCut( false, 0.5f ) == jk2::galakCut_t::HIT );
+static_assert( jk2::GalakCut( false, 1 ) == jk2::galakCut_t::MISS );
 
 static_assert( jk2::GalakBeamRange( true ) == 1024 && jk2::GalakBeamRange( false ) == 2048 );
 static_assert( jk2::GalakSpark( true, false, 1 ) && !jk2::GalakSpark( true, false, 0 ) );

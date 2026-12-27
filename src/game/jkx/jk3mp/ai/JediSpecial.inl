@@ -304,7 +304,16 @@ void jkxNPC::JediDestroyerFinishJK3MP( ) {
 			SendBodyPowerJK3MP( -1 );
 			gameLocal.RadiusDamage( jkx::OutcastActorOrigin( *this ), this, this, NULL, NULL,
 									spawnArgs.GetString( "def_destroyer_damage" ) );
-			ActivateTargets( this );
+			// WP_Explode checks the current target after splash. SET_TARGET can
+			// replace or clear the NPC's inherited link before detonation.
+			const char *target = spawnArgs.GetString( "source_target" );
+			if ( *target ) {
+				idEntityPtr<idEntity> self( this );
+				ActivateNamedTargets( target, GetName( ), this );
+				if ( !self.GetEntity( ) ) {
+					return;
+				}
+			}
 			PostEventMS( &EV_Remove, 50 );
 			return;
 		}

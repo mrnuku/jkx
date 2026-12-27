@@ -1874,19 +1874,43 @@ struct selectionView_t {
 		Caption( slot, rect, Localized( strings, key ), active ? focusColor : menuGold );
 	}
 
-	void Statistic( const char *label, const char *key, int x, int y, int width ) {
+	void Statistic( const char *label, const char *key, const char *item, const idVec4 &color ) {
 		// Saves made on this page before snapshots use the original counters.
 		const idStr frozen	= idStr( "selection_stat_" ) + key;
 		const int	value	= state.GetInt( frozen, state.GetString( key, "0" ) );
 		const idStr heading = Localized( layout, va( "summary_label_%s", label ) );
-		Caption( va( "stat%d", statisticIndex++ ), idVec4( x, y, width, 19 ), va( "%s  %d", heading.c_str( ), value ),
-				 menuBlue, 0.74f );
+		const int	index	= statisticIndex++;
+		const idStr slot	= va( "stat%d", index );
+		idVec4		rect	= layout.GetVec4( va( "summary_%s", item ), "430 215 150 32" );
+
+		if ( !index ) {
+			Caption( slot, rect, va( "%s  %d", heading.c_str( ), value ), color );
+			return;
+		}
+		// Item_TextField_Paint places the value eight units beyond the
+		// right-aligned caption. Longer translations grow to the left.
+		const float anchor = rect.x + ( index <= 5 ? 100 : 150 );
+		const float width  = Min( anchor, index <= 5 ? 160.0f : 130.0f );
+		rect.x			   = anchor - width;
+		rect.z			   = width;
+		if ( !missionMenu ) {
+			rect.z = Min( width, Width( heading ) * .8f );
+			rect.x = anchor - rect.z;
+		}
+		Caption( slot, rect, heading, color, .8f, false );
+		Caption( va( "count%d", index ), idVec4( anchor + 8, rect.y, 52, rect.w ), va( "%d", value ), color, .8f,
+				 false );
 	}
 
 	void Statistics( const idPlayer &player ) {
 		Caption( "title", layout.GetVec4( "summary_complete" ), Localized( layout, "summary_label_MISSION_COMPLETE" ),
-				 menuGold, 1 );
-		Statistic( "ENEMIESKILLED", "enemiesKilled", 0, 52, 320 );
+				 menuBlue, 1 );
+		const idVec4 divider( .403f, .584f, .741f, 1 );
+		idVec4		 border = layout.GetVec4( "summary_border" );
+		Panel( "saberRule", border, divider );
+		border = layout.GetVec4( "summary_border_second", "70 165 500 2" );
+		Panel( "forceRule", border, divider );
+		Statistic( "ENEMIESKILLED", "enemiesKilled", "killed", menuBlue );
 		// A zero authored total hides this line, even if a target fired.
 		const int total =
 			state.GetInt( "selection_stat_total", gameLocal.world->spawnArgs.GetString( "newTotalSecrets", "0" ) );
@@ -1897,24 +1921,32 @@ struct selectionView_t {
 			const char *of	  = layout.FindKey( "summary_label_SECRETAREAS_OF" )
 									? Localized( layout, "summary_label_SECRETAREAS_OF" )
 									: "/";
-			Caption( "secrets", idVec4( 320, 52, 320, 19 ), va( "%s  %d %s %d", title.c_str( ), found, of, total ),
-					 menuBlue );
+			Caption( "secrets", layout.GetVec4( "summary_secretsfound" ),
+					 va( "%s  %d %s %d", title.c_str( ), found, of, total ), menuBlue );
 		}
 		Caption( "saberUse", layout.GetVec4( "summary_saberuse" ), Localized( layout, "summary_label_LIGHTSABERUSE" ),
-				 menuBlue );
-		Statistic( "THROWN", "saberThrownCnt", 20, 115, 200 );
-		Statistic( "BLOCKS", "saberBlocksCnt", 20, 140, 200 );
-		Statistic( "LEGATTACKS", "legAttacksCnt", 220, 115, 200 );
-		Statistic( "ARMATTACKS", "armAttacksCnt", 220, 140, 200 );
-		Statistic( "BODYATTACKS", "torsoAttacksCnt", 420, 115, 200 );
+				 menuBlue, 1 );
+		Statistic( "THROWN", "saberThrownCnt", "saber_thrown", menuBlue );
+		Statistic( "BLOCKS", "saberBlocksCnt", "saber_blocks", menuBlue );
+		Statistic( "LEGATTACKS", "legAttacksCnt", "leg_attacks", menuBlue );
+		Statistic( "ARMATTACKS", "armAttacksCnt", "arm_attacks", menuBlue );
+		Statistic( "BODYATTACKS", "torsoAttacksCnt", "body_attacks", menuBlue );
 		Caption( "forceUse", layout.GetVec4( "summary_forceuse" ), Localized( layout, "summary_label_FORCEUSE" ),
-				 menuBlue );
+				 menuBlue, 1 );
+		// Both mission summaries name Drain and Grip "grip". The first
+		// rectangle belongs to Drain. Grip uses the second declaration.
+		const char	*items[] = { "absorb", "heal",		  "mindtrick", "protection", "jump",	"pull",
+								 "push",   "sense",		  "speed",	   "defense",	 "offense", "throw",
+								 "grip",   "grip_second", "lightning", "rage" };
+		const idVec4 neutral( .631f, .631f, .815f, 1 );
 		const char *labels[] = { "ABSORB",		"HEAL",		   "MINDTRICK",		  "PROTECTION", "FORCE_JUMP", "PULL",
 								 "PUSH",		"FORCE_SENSE", "SPEED",			  "DEFENSE",	"OFFENSE",	  "THROW",
 								 "FORCE_DRAIN", "FORCE_GRIP",  "FORCE_LIGHTNING", "RAGE" };
 		for ( int i = 0; i < 16; ++i ) {
-			Statistic( labels[ i ], va( "forceUsed_%s", summaryPowers[ i ] ), 10 + 155 * ( i / 4 ),
-					   195 + 20 * ( i % 4 ), 153 );
+			Statistic( labels[ i ], va( "forceUsed_%s", summaryPowers[ i ] ), items[ i ],
+					   i < 4	? colorBlue
+					   : i < 12 ? neutral
+								: colorRed );
 		}
 	}
 

@@ -1609,3 +1609,7 @@ Academy MP d71d53e8 and OpenJK 260c59c2 supply the Siege decisions here. Outcast
 
 - Both MP titles carry free, Holocron and Jedi Master selections through VOTE_GAMETYPE. Academy also accepts mode names. CallVote_f, ServerCallVote and ExecuteVote validate the installed title, DM eligibility, rotation and vote limits. NextArena filters by the active rule. MapRestart reloads even on the same map when si_jkRules changes. Neither campaign enters this chain.
 - Outcast checks explicit type tokens. Academy retains the OpenJK FFA to Master map expansion with EnsureMasterSaber. No staged Academy Holocron declarations were established. Saga and CTY vote handling remain open. Arena policy fixtures passed. Check same-map restart and rotation on connected clients at qualification.
+
+## XL180 Siege hull damage
+
+Academy MP G_Damage and g_vehicles accept surface and terminal vehicle bursts against heavy-only Siege brushes. Keep the vehicle as the surface attacker and attribute the final burst to the world. The arena fixtures cover both and reject unrelated damage. Campaign weapon filters and Outcast MP remain independent. Check splash attribution on protected objectives live.

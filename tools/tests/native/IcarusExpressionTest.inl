@@ -840,10 +840,27 @@ static void TestIcarusLiveActorOperands( ) {
 		} else {
 			assign( "SET_RIGHTMOVE", TK_FLOAT, "SET_FORWARDMOVE" );
 			assign( "SET_FORWARDMOVE", TK_FLOAT, "SET_COUNT" );
-			assign( "SET_ORIGIN", TK_VECTOR, "destination" );
-			assign( "SET_ANGLES", TK_VECTOR, "SET_PARM3" );
-			assign( "SET_COPY_ORIGIN", TK_STRING, "SET_TARGET" );
 		}
+		assign( "SET_ORIGIN", TK_VECTOR, "destination" );
+		assign( "SET_ANGLES", TK_VECTOR, "SET_PARM3" );
+		assign( "SET_COPY_ORIGIN", TK_STRING, "SET_TARGET" );
+		assign( "SET_TARGET", TK_STRING, "SET_TARGETNAME" );
+		assign( "SET_TARGETNAME", TK_STRING, "SET_PARM1" );
+		assign( "SET_PAINTARGET", TK_STRING, "alias" );
+		assign( "SET_TARGET2", TK_STRING, "SET_TARGET" );
+		assign( "SET_ORIGIN", TK_VECTOR, "SET_ORIGIN" );
+		assign( "SET_ANGLES", TK_VECTOR, "SET_ANGLES" );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_IF, 8 );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+		end = AddIcarusLoopFixtureNumber( bytes, end, float( TK_VECTOR ) );
+		end = AddCameraFixtureText( bytes, end, "SET_ORIGIN" );
+		end = AddCameraFixtureTypedFloat( bytes, end, TK_EQUALS, 0.0f );
+		end = AddCameraFixtureTypedFloat( bytes, end, TK_VECTOR, float( TK_VECTOR ) );
+		for ( int component : { 0, 0, 24 } ) {
+			end = AddIcarusLoopFixtureNumber( bytes, end, float( component ) );
+		}
+		end = AddIcarusRunFixtureText( bytes, end, ID_USE, "matched" );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
 		testFile_t			file;
 		icarusView_t		view;
 		icarusTranslation_t result;
@@ -861,6 +878,17 @@ static void TestIcarusLiveActorOperands( ) {
 				   strstr( script, "owner.jkxSetScriptField( \"GET:SET_ARMOR\", \"SET_HEALTH\" )" ) &&
 				   strstr( script, "owner.jkxSetScriptActorValue( \"SET_YVELOCITY\", -1.5 + sys.random( 4 ) )" ),
 			   "Velocity or stat GET lost its receiver or signed random range" );
+		Check( strstr( script, "\"GET:SET_ORIGIN\", \"destination\"" ) &&
+				   strstr( script, "\"GET:SET_ANGLES\", \"SET_PARM3\"" ) &&
+				   strstr( script, "\"GET:SET_COPY_ORIGIN\", \"SET_TARGET\"" ) &&
+				   strstr( script, "\"GET:SET_TARGET\", \"SET_TARGETNAME\"" ) &&
+				   strstr( script, "\"GET:SET_TARGETNAME\", \"SET_PARM1\"" ) &&
+				   strstr( script, "\"GET:SET_PAINTARGET\", \"alias\"" ) &&
+				   strstr( script, "\"GET:SET_TARGET2\", \"SET_TARGET\"" ) &&
+				   strstr( script, "\"GET:SET_ORIGIN\", \"SET_ORIGIN\"" ) &&
+				   strstr( script, "\"GET:SET_ANGLES\", \"SET_ANGLES\"" ) &&
+				   strstr( script, "owner.jkxTestTextVar( \"SET_ORIGIN\", 2," ),
+			   "Spatial or target GET did not resolve on the active script receiver" );
 		if ( arena ) {
 			Check( strstr( script, "\"GET:SET_RIGHTMOVE\", \"SET_PARM2\"" ) &&
 					   strstr( script,
@@ -870,11 +898,8 @@ static void TestIcarusLiveActorOperands( ) {
 				   "Arena forced axis skipped operand evaluation or moved an actor" );
 		} else {
 			Check( strstr( script, "\"GET:SET_RIGHTMOVE\", \"SET_FORWARDMOVE\"" ) &&
-					   strstr( script, "\"GET:SET_FORWARDMOVE\", \"SET_COUNT\"" ) &&
-					   strstr( script, "\"GET:SET_ORIGIN\", \"destination\"" ) &&
-					   strstr( script, "\"GET:SET_ANGLES\", \"SET_PARM3\"" ) &&
-					   strstr( script, "\"GET:SET_COPY_ORIGIN\", \"SET_TARGET\"" ),
-				   "Campaign relocation or forced command GET lost its source" );
+					   strstr( script, "\"GET:SET_FORWARDMOVE\", \"SET_COUNT\"" ),
+				   "Campaign forced command GET lost its source" );
 		}
 		end = 8;
 		assign( "SET_XVELOCITY", TK_VECTOR, "SET_PARM2" );
@@ -883,6 +908,12 @@ static void TestIcarusLiveActorOperands( ) {
 				   !WriteIcarusScriptWithRuns( view, "scenes/start", "bad", &bad, result, failure, work,
 											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
 			   "Velocity accepted a vector GET" );
+		if ( arena ) {
+			end = 8;
+			assign( "SET_TARGET", TK_STRING, "SET_TARGET2" );
+			Check( view.Open( bytes, end, bspSettings_t( ), true ) && !ArenaUseScript( view, result ),
+				   "Arena exposed a campaign-only target getter" );
+		}
 	}
 }
 
@@ -1065,7 +1096,7 @@ static void TestIcarusExpressions( ) {
 
 	// A numeric campaign property inside a valid IF must not fall through
 	// to the user variable setter when validating a server callback.
-	const char *const rejected[] = { "SET_PAINTARGET", "set_objective_lightside", "SET_PARM17" };
+	const char *const rejected[] = { "SET_MISSIONSTATUSTIME", "set_objective_lightside", "SET_PARM17" };
 	for ( const char *field : rejected ) {
 		int end = AddIcarusLoopFixtureBlock( bytes, set, ID_SET, 2 );
 		end		= AddCameraFixtureText( bytes, end, field );

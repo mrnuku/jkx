@@ -32,6 +32,10 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	// Both server and predicting pilot keep engine time during a timeout.
 	// An expired turbo deadline still anchors the recharge interval.
 	mpMatchShiftTimeOrigin( turboTime, deltaMsec );
+	if ( riderStrike.Valid( ) ) {
+		mpMatchShiftTimeOrigin( riderStrike.start, deltaMsec );
+		mpMatchShiftTimeOrigin( riderStrike.end, deltaMsec );
+	}
 	mpMatchShiftOptionalDeadline( hyperSpaceTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( hyperSoundTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( turnaroundTime, deltaMsec );
@@ -243,12 +247,65 @@ void jkxMount::CheckPilotMP( ) {
 	}
 }
 
+void jkxMount::RecordRiderStrikeJK3MP( const idAnimBlend &animation, int pose ) {
+	if ( !gameLocal.isServer || animation.GetStartTime( ) != gameLocal.time ||
+		 ( riderStrike.Active( pilotSpawnId, pilotLife, gameLocal.time ) && riderStrike.start == gameLocal.time ) ) {
+		return;
+	}
+	const bool	animal = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
+	const char *name   = jkx::RiderStrikeNameJK3MP( animal, pose );
+	if ( !name || idStr::Icmp( animation.AnimFullName( ), name ) || animation.GetEndTime( ) <= gameLocal.time ) {
+		return;
+	}
+	riderStrike = { pilotSpawnId, pilotLife, gameLocal.time, animation.GetEndTime( ), pose };
+	SendRiderStrikeJK3MP( -1 );
+}
+
+void jkxMount::SendRiderStrikeJK3MP( int clientNum ) {
+	static_assert( EVENT_RIDER_STRIKE < 256 );
+	byte	 data[ 17 ];
+	idBitMsg msg;
+	msg.Init( data, sizeof( data ) );
+	msg.BeginWriting( );
+	msg.WriteLong( riderStrike.pilot );
+	msg.WriteLong( riderStrike.life );
+	msg.WriteLong( riderStrike.start );
+	msg.WriteLong( riderStrike.end );
+	msg.WriteByte( riderStrike.pose );
+	SendInstrumentJK3MP( clientNum, EVENT_RIDER_STRIKE, msg );
+}
+
+bool jkxMount::ReplayRiderStrikeJK3MP( idAnimator &rider, bool saber ) {
+	if ( !gameLocal.isClient || !riderStrike.Active( pilotSpawnId, pilotLife, gameLocal.time ) ||
+		 ( riderStrike.pose >= 4 ) != saber || riderStrike.start < boardingStart ) {
+		return false;
+	}
+	const bool animal = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
+	const int  clip	  = rider.GetAnim( jkx::RiderStrikeNameJK3MP( animal, riderStrike.pose ) );
+	if ( !clip ) {
+		return false;
+	}
+	// Match the server's full-body blaster and layered saber playback. A
+	// correction or first visible snapshot catches up instead of restarting.
+	const int channels[] = { ANIMCHANNEL_ALL, ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+	for ( int i = 0; i < ( saber ? 3 : 1 ); ++i ) {
+		const idAnimBlend *current = rider.CurrentAnim( channels[ i ] );
+		if ( current->AnimNum( ) != clip || current->GetStartTime( ) != riderStrike.start ) {
+			rider.PlayAnim( channels[ i ], clip, riderStrike.start, saber ? 100 : 200 );
+		}
+	}
+	return true;
+}
+
 void jkxMount::SendGaugesJK3MP( int clientNum ) {
-	static_assert( EVENT_HULL_LOCK < 256 );
 	if ( !pilotSpawnId || health <= 0 ) {
+		riderStrike = { };
 		gauges	  = { };
 		pilotLock = { };
 		return;
+	}
+	if ( clientNum >= 0 && riderStrike.Active( pilotSpawnId, pilotLife, gameLocal.time ) ) {
+		SendRiderStrikeJK3MP( clientNum );
 	}
 	if ( !*spawnArgs.GetString( "veh_weap1" ) || ( clientNum < 0 && !gameLocal.isNewFrame ) ) {
 		return;

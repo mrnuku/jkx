@@ -41,6 +41,18 @@ constexpr int GalakBeamRange( bool damageTick ) {
 	return damageTick ? 1024 : 2048;
 }
 
+enum class galakCut_t {
+	EMBEDDED,
+	MISS,
+	HIT
+};
+
+// An embedded muzzle pins the cutting loop to the hand without rolling
+// a damage sound. A flush contact still participates in both decisions.
+constexpr galakCut_t GalakCut( bool startSolid, float fraction ) {
+	return startSolid ? galakCut_t::EMBEDDED : fraction < 1 ? galakCut_t::HIT : galakCut_t::MISS;
+}
+
 constexpr bool GalakSpark( bool cutting, bool damageTick, int remaining ) {
 	return cutting && !damageTick && remaining > 0;
 }

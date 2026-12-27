@@ -33,6 +33,16 @@ void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 	if ( gameLocal.isClient || !fl.takedamage || !gameLocal.isMultiplayer ) {
 		return;
 	}
+	const bool	hull  = GetGameTitle( ) == jkx::GAME_JK3 && inflictor && inflictor->IsType( rvVehicle::Type );
+	const char *death = hull ? inflictor->spawnArgs.GetString( "def_vehicleExplosion" ) : "";
+	const jkx::hullBurstJK3MP_t burst =
+		jkx::HullBurstJK3MP( hull, hull && !idStr::Icmp( damageDefName, "damage_fighter_surface" ),
+							 *death && !idStr::Icmp( damageDefName, death ) );
+	if ( burst == jkx::hullBurstJK3MP_t::DEATH ) {
+		// Native kill credit for the destroyed vehicle is independent of
+		// the team check and trigger activator for the surrounding brushes.
+		attacker = gameLocal.world;
+	}
 	if ( jkx::ProtectedBrush( *this, attacker ) ) {
 		return;
 	}
@@ -54,7 +64,7 @@ void jkxSiegeBrush::Damage( idEntity *inflictor, idEntity *attacker, const idVec
 	const bool detonated = inflictor && inflictor->IsType( idProjectile::Type ) &&
 						   !static_cast<const idProjectile *>( inflictor )->IsMovingMissile( );
 	if ( !jkx::HeavyBrushHitMP( heavy, directOnly, detonated ) ||
-		 !jkx::BrushDamageAllowed( damageDefName, heavy, attacker ) ) {
+		 ( burst == jkx::hullBurstJK3MP_t::OTHER && !jkx::BrushDamageAllowed( damageDefName, heavy, attacker ) ) ) {
 		return;
 	}
 	idEntity::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );

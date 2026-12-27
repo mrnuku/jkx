@@ -124,6 +124,7 @@ public:
 	jkxMount *CurrentMountJK3MP( ) const;
 	void MountCommandJK3MP( jkxMount &mount, usercmd_t &cmd );
 	bool RiderSeatJK3MP( ) const;
+	bool ReplayRiderSaberJK3MP( );
 	bool RiderHullJK3MP( idEntity *mount, idClipModel &body, const idVec3 &position );
 	bool SpeederGunJK3MP( ) const;
 	void LinkWeaponsJK3MP( );

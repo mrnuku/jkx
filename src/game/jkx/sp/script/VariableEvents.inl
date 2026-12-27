@@ -229,8 +229,12 @@ static const char *ScriptBehaviorNameKey( const char *field ) {
 
 static const char *ScriptTargetKey( idEntity &owner, const char *field );
 
-static bool ReadCampaignTargetSP( idEntity &owner, const char *name, const char *&actual ) {
+static bool ReadScriptTarget( idEntity &owner, const char *name, const char *&actual ) {
 	actual = NULL;
+	// Q3_GetString on the Academy server exposes only these two target fields.
+	if ( gameLocal.isMultiplayer && idStr::Icmp( name, "SET_TARGETNAME" ) && idStr::Icmp( name, "SET_TARGET" ) ) {
+		return false;
+	}
 	if ( !idStr::Icmp( name, "SET_TARGETNAME" ) ) {
 		actual = jkx::ScriptTargetName( owner );
 	} else if ( !idStr::Icmp( name, "SET_CAMERA_GROUP" ) ) {
@@ -269,11 +273,79 @@ static bool ReadCampaignTargetSP( idEntity &owner, const char *name, const char 
 	return true;
 }
 
+// Q3_GetVector and Q3_SetCopyOrigin use current world coordinates. Translate
+// native feet back to the authored pivot before evaluating a script operand.
+static idVec3 ScriptCurrentOrigin( idEntity &owner ) {
+	idVec3 position = owner.GetPhysics( )->GetOrigin( );
+	if ( owner.IsType( idActor::Type ) ) {
+		position.z += 24.0f;
+	} else if ( !gameLocal.isMultiplayer && owner.IsType( jkxCinematicSpawner::Type ) ) {
+		idVec3 source;
+		if ( owner.spawnArgs.GetVector( "source_origin", NULL, source ) ) {
+			position = source;
+		}
+	}
+	return position;
+}
+
+static idVec3 ScriptCurrentAngles( idEntity &owner ) {
+	// Copy the actor's view, not camera shake, damage kick or a mounted
+	// player's rendered seat. NPC hulls stay upright during pitch.
+	idMat3 axis = owner.GetPhysics( )->GetAxis( );
+	if ( owner.IsType( idActor::Type ) ) {
+		idVec3 eye;
+		static_cast<idActor &>( owner ).GetViewPos( eye, axis );
+	}
+	idAngles angles = axis.ToAngles( );
+	if ( owner.IsType( idPlayer::Type ) ) {
+		angles = static_cast<idPlayer &>( owner ).viewAngles;
+	} else if ( owner.IsType( jkxNPC::Type ) ) {
+		angles.pitch = -owner.spawnArgs.GetFloat( "view_pitch" );
+	}
+	return idVec3( angles.pitch, angles.yaw, angles.roll );
+}
+
+static bool ReadScriptTextOperand( const idEntity &owner, const char *name, idStr &program );
+
+static bool ReadSpatialOperand( idEntity &owner, const char *name, idVec3 &vector, bool comparison ) {
+	if ( !ScriptReceiver( owner ) ) {
+		return false;
+	}
+	const bool origin = !idStr::Icmp( name, "SET_ORIGIN" );
+	if ( origin || !idStr::Icmp( name, "SET_ANGLES" ) ) {
+		if ( !owner.GetPhysics( ) ) {
+			return false;
+		}
+		vector = origin ? ScriptCurrentOrigin( owner ) : ScriptCurrentAngles( owner );
+		for ( int i = 0; i < 3; ++i ) {
+			vector[ i ] = comparison ? jkx::IcarusFloat( vector[ i ] ) : ScriptSetNumber( vector[ i ] );
+		}
+		return true;
+	}
+	if ( !idStr::Icmpn( name, "SET_PARM", 8 ) ) {
+		idStr text;
+		if ( !ReadScriptTextOperand( owner, name, text ) ) {
+			return false;
+		}
+		if ( ScriptVectorOperand( text, vector, comparison ) ) {
+			return true;
+		}
+		// OpenJK's server explicitly clears an unparsable parm vector.
+		if ( gameLocal.isMultiplayer ) {
+			vector.Zero( );
+			return true;
+		}
+		return false;
+	}
+	idStr key;
+	return ScriptVariable( owner, name, key ) == SCRIPT_VECTOR &&
+		   ScriptVectorOperand( gameLocal.world->spawnArgs.GetString( key ), vector, comparison );
+}
+
 void idEntity::Event_TestTextVar( const char *name, int type, const char *literal ) {
 	if ( type == SCRIPT_STRING ) {
 		const char *actual = NULL;
-		if ( !gameLocal.isMultiplayer && !idStr::Icmpn( name, "SET_", 4 ) && ScriptReceiver( *this ) &&
-			 ReadCampaignTargetSP( *this, name, actual ) ) {
+		if ( !idStr::Icmpn( name, "SET_", 4 ) && ScriptReceiver( *this ) && ReadScriptTarget( *this, name, actual ) ) {
 			// A cleared field compares unequal in OpenJK. A missing referenced
 			// entity fails GET before either comparison.
 			idThread::ReturnInt( actual ? int( *actual && !idStr::Icmp( actual, literal ) ) : -1 );
@@ -301,18 +373,16 @@ void idEntity::Event_TestTextVar( const char *name, int type, const char *litera
 		return;
 	}
 	idStr key;
-	if ( ( type != SCRIPT_STRING && type != SCRIPT_VECTOR ) || ScriptVariable( *this, name, key ) != type ) {
-		idThread::ReturnInt( -1 );
-		return;
-	}
-	const char *actual = gameLocal.world->spawnArgs.GetString( key );
 	if ( type == SCRIPT_STRING ) {
-		idThread::ReturnInt( idStr::Icmp( actual, literal ) == 0 );
+		idThread::ReturnInt( ScriptVariable( *this, name, key ) == SCRIPT_STRING
+								 ? int( !idStr::Icmp( gameLocal.world->spawnArgs.GetString( key ), literal ) )
+								 : -1 );
 		return;
 	}
 	idVec3 left;
 	idVec3 right;
-	if ( !ScriptVectorOperand( actual, left, true ) || !ScriptVectorOperand( literal, right, true ) ) {
+	if ( type != SCRIPT_VECTOR || !ReadSpatialOperand( *this, name, left, true ) ||
+		 !ScriptVectorOperand( literal, right, true ) ) {
 		idThread::ReturnInt( -1 );
 		return;
 	}

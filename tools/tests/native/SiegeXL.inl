@@ -1,6 +1,11 @@
 #include "../../../src/game/jkx/jk3mp/BrushPolicy.h"
 #include "../../../src/game/jkx/entity/BrushPain.h"
 
+static_assert( jkx::HullBurstJK3MP( true, true, false ) == jkx::hullBurstJK3MP_t::SURFACE );
+static_assert( jkx::HullBurstJK3MP( true, false, true ) == jkx::hullBurstJK3MP_t::DEATH );
+static_assert( jkx::HullBurstJK3MP( false, true, false ) == jkx::hullBurstJK3MP_t::OTHER );
+static_assert( jkx::HullBurstJK3MP( true, false, false ) == jkx::hullBurstJK3MP_t::OTHER );
+
 // An NPC's actual client session, including TEAM_FREE, wins after NPC_Begin.
 static_assert( jkx::BrushTeamProtected( true, false, 2, jkx::ObjectiveTeamJK3MP( true, 2, 1 ) ) );
 static_assert( !jkx::BrushTeamProtected( true, false, 1, jkx::ObjectiveTeamJK3MP( true, 0, 1 ) ) );

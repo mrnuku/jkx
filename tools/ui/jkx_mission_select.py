@@ -20,7 +20,7 @@ def _mission_document(ident: str, build_layers) -> dict:
             if size and axis == "h":
                 doc.bind(name + ".line", name, "line-height", length)
         tint = [S(doc.number(name + "_" + channel, 1)) for channel in "rgba"]
-        if name in ("briefingPanel", "helpOuter", "helpInner"):
+        if name in ("briefingPanel", "helpOuter", "helpInner", "saberRule", "forceRule"):
             props["background-color"] = ui.colour(white)
             if name == "briefingPanel":
                 props.update({"border-width": ui.length(u(1)), "box-sizing": ui.keyword("border-box"),
@@ -31,9 +31,10 @@ def _mission_document(ident: str, build_layers) -> dict:
         if size:
             line = name.startswith(("line", "helpLine"))
             action = ident == "jkx.mission_loadout" and name in ("helpButton", "nextButton")
-            left = action or line or name.startswith("row") or name in ("planet", "primaryLeft", "backLeft")
+            right = name.startswith("stat") and name != "stat0"
+            left = name.startswith("count") or action or line or name.startswith("row") or name in ("planet", "primaryLeft", "backLeft")
             props.update(ui.typeface("lowpixel", u(size), u(size), white))
-            props.update({"text-align": ui.keyword("left" if left else "center"), "white-space": ui.keyword("nowrap")})
+            props.update({"text-align": ui.keyword("right" if right else "left" if left else "center"), "white-space": ui.keyword("nowrap")})
             if line:
                 points = S(doc.number(name + "_size", size))
                 doc.bind(name + ".size", name, "font-size", op("*", u(1), points))
@@ -77,8 +78,10 @@ def _selection_layers(slot) -> list:
     layers.extend((slot("title", 16), slot("heading", 16)))
     layers.extend(slot(f"row{i}", 11.2) for i in range(6))
     layers.append(slot("planet", 12.8))
-    layers.extend(slot(f"stat{i}", 11.84) for i in range(22))
-    layers.extend(slot(name, 12.8) for name in ("secrets", "saberUse", "forceUse", "nextButton", "backLeft"))
+    layers.extend((slot("saberRule"), slot("forceRule"), slot("saberUse", 16), slot("forceUse", 16)))
+    layers.extend(slot(f"stat{i}", 12.8) for i in range(22))
+    layers.extend(slot(f"count{i}", 12.8) for i in range(1, 22))
+    layers.extend(slot(name, 12.8) for name in ("secrets", "nextButton", "backLeft"))
     layers.extend(slot(name, 11.2) for name in ("primary", "primaryLeft"))
     layers.extend(slot(f"line{i}", 12.48) for i in range(16))
     layers.extend(slot(name) for name in ("upArrow", "downArrow", "scrollTrack", "scrollThumb"))

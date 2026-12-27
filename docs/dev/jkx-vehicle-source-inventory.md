@@ -1409,3 +1409,7 @@ Following 33f21852c, 62ce3bd07 and 446aba2cb, the controller uses the actor's ve
 ## XL70 liquid friction
 
 Academy PM_SetWaterLevel and PM_Friction sample feet, integer midpoint and eyes in order. FlyFighter uses the original center and native Contents excluding the vehicle. SP uses the half height minus four convention from ViewHeightFix. MP uses 36 and excludes player support from friction only when dry. See 206c6d803. Ordinary damage knockback is gated in both retail paths. Check the first SP view height and liquid boundaries live. Outcast flight cheats and walkers stay separate.
+
+## XL180 Rider strikes
+
+Academy MP PM_VehicleWeaponAnimate chooses the side on the pilot. Record an accepted animation once and send its pilot generation, start, end and pose in a new 17-byte event. Remote saber and pistol playback use the original start, including first visibility, and reject obsolete occupants. Native snapshot and campaign save layouts stay intact. Other variants do not consume this event. Check a late join, timeout and remount during a slash live after the focused pose checks.

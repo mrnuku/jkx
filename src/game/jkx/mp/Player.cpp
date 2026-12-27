@@ -4662,6 +4662,11 @@ void jkxMultiplayerPlayer::LinkWeaponsJK3MP( ) {
 	}
 }
 
+bool jkxMultiplayerPlayer::ReplayRiderSaberJK3MP( ) {
+	jkxMount *mount = CurrentMountJK3MP( );
+	return mount && !IsLocalClient( ) && mount->ReplayRiderStrikeJK3MP( *GetAnimator( ), true );
+}
+
 bool jkxMultiplayerPlayer::RiderWeaponJK3MP( jkxMount &mount, bool animal, const char *pose, const usercmd_t &input ) {
 	if ( !RiderSeatJK3MP( ) || CurrentMountJK3MP( ) != &mount || !weapon ) {
 		return false;
@@ -4691,6 +4696,10 @@ bool jkxMultiplayerPlayer::RiderWeaponJK3MP( jkxMount &mount, bool animal, const
 		if ( static_cast<jkxWeaponSaber *>( weapon )->RiderAttack( animal, pose, attack, input.rightmove,
 																   mount.spawnArgs.GetBool( "trace_vehicle" ) ) ) {
 			mount.spawnArgs.SetBool( "riderSaber", true );
+			if ( gameLocal.isServer && attack ) {
+				mount.RecordRiderStrikeJK3MP( *GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL ),
+											  jkx::RiderStrikeJK3MP( true, input.rightmove ) );
+			}
 			return true;
 		}
 	}
@@ -4703,14 +4712,18 @@ bool jkxMultiplayerPlayer::RiderWeaponJK3MP( jkxMount &mount, bool animal, const
 	const idAngles aim( viewAngles.pitch, jkx::RiderYawJK3MP( mount.GetAxis( )[ 0 ].ToYaw( ), input.rightmove ), 0.0f );
 	const bool	   fired   = weapon->RiderBlasterJK3( aim.ToForward( ), attack, alternate );
 	idAnimator	  &rider   = *GetAnimator( );
+	if ( gameLocal.isClient && !IsLocalClient( ) && mount.ReplayRiderStrikeJK3MP( rider, false ) ) {
+		return true;
+	}
 	idAnimBlend	  *current = rider.CurrentAnim( ANIMCHANNEL_ALL );
 	const char	  *prefix  = animal ? "BOTH_VT_" : "BOTH_VS_";
-	const char	  *suffix  = input.rightmove < 0 ? "ATL_G" : input.rightmove > 0 ? "ATR_G" : "ATF_G";
+	const int	   strike  = jkx::RiderStrikeJK3MP( false, input.rightmove );
 	const bool	   reverse = mount.Speed( ) < 0;
-	const char	  *name	   = fired ? va( "%s%s", prefix, suffix ) : reverse ? pose : va( "%sIDLE_G", prefix );
+	const char *name = fired ? jkx::RiderStrikeNameJK3MP( animal, strike ) : reverse ? pose : va( "%sIDLE_G", prefix );
 	const int	   clip	   = rider.GetAnim( name );
 	if ( clip && fired ) {
 		rider.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 200 );
+		mount.RecordRiderStrikeJK3MP( *rider.CurrentAnim( ANIMCHANNEL_ALL ), strike );
 	} else if ( clip && current->AnimNum( ) != clip && current->GetEndTime( ) <= gameLocal.time ) {
 		rider.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, reverse ? 600 : 0 );
 	}

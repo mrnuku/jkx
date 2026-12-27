@@ -1,6 +1,21 @@
 #pragma once
 
 namespace jkx {
+enum class hullBurstJK3MP_t {
+	OTHER,
+	SURFACE,
+	DEATH
+};
+
+// G_FlyVehicleDestroySurface credits the ship. DeathUpdate passes NULL
+// (world) for the final explosion. Both means resolve to MOD_SUICIDE.
+constexpr hullBurstJK3MP_t HullBurstJK3MP( bool vehicle, bool surface, bool death ) {
+	return !vehicle	 ? hullBurstJK3MP_t::OTHER
+		   : surface ? hullBurstJK3MP_t::SURFACE
+		   : death	 ? hullBurstJK3MP_t::DEATH
+					 : hullBurstJK3MP_t::OTHER;
+}
+
 // NPC_Begin can assign TEAM_FREE even when a spawner had a team.
 // Only actors without a session team retain their authored side.
 constexpr int ObjectiveTeamJK3MP( bool hasSession, int session, int authored ) {

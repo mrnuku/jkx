@@ -76,6 +76,38 @@ bool Breakable( idEntity *ent, const idEntity &breaker ) {
 		   ( ent->IsType( jkxBreakableBrush::Type ) || ent->IsType( jkxBreakableModel::Type ) ||
 			 ent->IsType( jkxGlass::Type ) || ent->IsType( jkxMaglock::Type ) );
 }
+
+void UpdateRancorObstacle( jkxBeast &beast, int now ) {
+	idDict &args = beast.spawnArgs;
+	if ( !args.FindKey( "beastObstacle" ) && !args.FindKey( "beastObstructed" ) &&
+		 !args.FindKey( "blockedEntityIgnore" ) ) {
+		return;
+	}
+	idEntityPtr<idEntity> obstacle;
+	const bool blocked = args.FindKey( "beastObstacle" ) && obstacle.SetSpawnId( args.GetInt( "beastObstacle" ) ) &&
+						 Breakable( obstacle.GetEntity( ), beast );
+	// NPC_BSRancor_Default runs this before attack, breath and pain returns.
+	// Raven clears both clocks on the first tick without a tracked obstruction.
+	switch ( jkx::RancorObstacleJK3SP( blocked, !jkx::TimerDone( args, "blockedEntityIgnore", now ),
+									   args.FindKey( "beastObstructed" ) != NULL,
+									   jkx::TimerDone( args, "beastObstructed", now ) ) ) {
+		case jkx::rancorObstacle_t::CLEAR:
+			args.Delete( "beastObstacle" );
+			args.Delete( "beastObstructed" );
+			args.Delete( "blockedEntityIgnore" );
+			break;
+		case jkx::rancorObstacle_t::START:
+			args.SetInt( "beastObstructed", now + 5000 );
+			break;
+		case jkx::rancorObstacle_t::EXPIRE:
+			args.Delete( "beastObstacle" );
+			args.Delete( "beastObstructed" );
+			args.SetInt( "blockedEntityIgnore", now + 25000 );
+			break;
+		case jkx::rancorObstacle_t::TRACK:
+			break;
+	}
+}
 }
 
 void jkx::CaptiveScreamJK3SP( idActor &victim ) {
@@ -556,7 +588,8 @@ void jkxBeast::Attack( const idVec3 &offset, bool charge, float brushRange ) {
 	} else {
 		spawnArgs.SetInt( "attack_dmg", now + delay );
 	}
-	if ( !Wampa( ) && debounce && !brush && enemy.ent && enemy.ent->IsType( idPlayer::Type ) ) {
+	// Even a brush grab rolls the player delay. AttackBrush then removes it.
+	if ( !Wampa( ) && debounce && enemy.ent && enemy.ent->IsType( idPlayer::Type ) ) {
 		spawnArgs.SetInt( "attackDebounce", now + length + Roll( 2000, jkx::RancorDelayMaxJK3SP( Skill( ) ) ) );
 	}
 	spawnArgs.SetInt( "attacking", now + length + int( jk2::RandomFloat( gameLocal.random, 0, 200 ) ) );
@@ -567,20 +600,13 @@ bool jkxBeast::AttackBrush( idEntity &obstacle ) {
 	if ( !jkx::TimerDone( spawnArgs, "blockedEntityIgnore", now ) ) {
 		return false;
 	}
-	if ( spawnArgs.GetInt( "beastObstacle" ) != gameLocal.GetSpawnId( &obstacle ) ) {
-		spawnArgs.SetInt( "beastObstacle", gameLocal.GetSpawnId( &obstacle ) );
-		spawnArgs.SetInt( "beastObstructed", now + 5000 );
-	} else if ( now > spawnArgs.GetInt( "beastObstructed" ) ) {
-		spawnArgs.SetInt( "blockedEntityIgnore", now + 25000 );
-		spawnArgs.Delete( "beastObstacle" );
-		return false;
-	}
+	spawnArgs.SetInt( "beastObstacle", gameLocal.GetSpawnId( &obstacle ) );
 	const idBounds bounds = obstacle.GetPhysics( )->GetAbsBounds( );
 	const idVec3   size	  = bounds[ 1 ] - bounds[ 0 ];
-	idVec3		   center = obstacle.spawnArgs.GetVector( "origin" );
-	if ( center == vec3_origin ) {
-		center = bounds.GetCenter( );
-	}
+	// Follow an authored pivot if the brush moves. Originless brushes use
+	// their current world bounds instead.
+	idVec3 center = obstacle.spawnArgs.GetVector( "origin" ) == vec3_origin ? bounds.GetCenter( )
+																			: obstacle.GetPhysics( )->GetOrigin( );
 	const idVec3 offset = center - jkx::OutcastActorOrigin( *this );
 	idVec3		 dir	= offset;
 	dir.z				= 0;
@@ -595,12 +621,20 @@ bool jkxBeast::AttackBrush( idEntity &obstacle ) {
 		const idVec3 start = physicsObj.GetOrigin( );
 		gameLocal.TraceBounds( this, check, start, start + dir * 64, physicsObj.GetBounds( ), physicsObj.GetClipMask( ),
 							   this );
-		if ( check.fraction <= 0 ) {
+		// Native swept traces have no separate startsolid flag. A position
+		// test with the same hull detects penetration without losing flush hits.
+		trace_t					 overlap;
+		const bool				 solid = gameLocal.TraceBounds( this, overlap, start, start, physicsObj.GetBounds( ),
+																physicsObj.GetClipMask( ), this );
+		const jkx::rancorProbe_t probe = jkx::RancorProbeJK3SP(
+			solid, check.fraction, check.fraction < 1 && gameLocal.GetTraceEntity( check ) == &obstacle );
+		if ( probe == jkx::rancorProbe_t::ABANDON ) {
 			spawnArgs.Delete( "beastObstacle" );
 			return false;
 		}
 		range = 64 * check.fraction;
-		if ( check.fraction >= 1 || gameLocal.GetTraceEntity( check ) != &obstacle ) {
+		if ( probe == jkx::rancorProbe_t::SEEK ) {
+			move.fl.idealRunning = true;
 			MoveTo( center, 8 );
 			return true;
 		}
@@ -646,13 +680,15 @@ void jkxBeast::Pursue( const idVec3 &offset, bool visible ) {
 							   physicsObj.GetClipMask( ) & ~CONTENTS_MONSTERCLIP, this );
 	}
 	idEntity *hit = check.fraction < 1 ? gameLocal.GetTraceEntity( check ) : NULL;
-	if ( hit && hit != enemy.ent.GetEntity( ) && hit->IsType( idActor::Type ) && ValidOpponentSP( hit ) &&
-		 !Roll( 0, 9 ) && SetEnemy( hit ) ) {
+	const bool infighting = !idStr::Icmp( enemy.ent->spawnArgs.GetString( "npc_class" ), "rancor" );
+	if ( !infighting && hit && hit != enemy.ent.GetEntity( ) && hit->IsType( idActor::Type ) &&
+		 ValidOpponentSP( hit ) && !Roll( 0, 9 ) && SetEnemy( hit ) ) {
+		spawnArgs.Delete( "beastObstacle" );
 		spawnArgs.Delete( "beastSniff" );
 		spawnArgs.SetInt( "lookForNewEnemy", now + Roll( 2000, 5000 ) );
 		return;
 	}
-	if ( Breakable( hit, *this ) && AttackBrush( *hit ) ) {
+	if ( !infighting && Breakable( hit, *this ) && AttackBrush( *hit ) ) {
 		return;
 	}
 	spawnArgs.Delete( "beastObstacle" );
@@ -722,6 +758,17 @@ void jkxBeast::Patrol( ) {
 void jkxBeast::Combat( ) {
 	const int  now	 = gameLocal.time;
 	const bool wampa = Wampa( );
+	// Academy SP makes the threatened civilian flee this rancor, unless
+	// another rancor is already chasing it. The MP branch is disabled.
+	if ( !wampa && enemy.ent && enemy.ent->IsType( jkxNPC::Type ) ) {
+		jkxNPC	   &prey   = *static_cast<jkxNPC *>( enemy.ent.GetEntity( ) );
+		const char *kind   = prey.spawnArgs.GetString( "npc_class" );
+		idEntity   *danger = prey.GetEnemy( );
+		if ( ( !idStr::Icmp( kind, "jawa" ) || !idStr::Icmp( kind, "ugnaught" ) ) && danger != this &&
+			 ( !danger || idStr::Icmp( danger->spawnArgs.GetString( "npc_class" ), "rancor" ) ) ) {
+			prey.SetEnemy( this );
+		}
+	}
 	if ( jkx::TimerDone( spawnArgs, "angrynoise", now ) ) {
 		StartSound( va( "snd_anger%d", Roll( 1, wampa ? 2 : 3 ) ), SND_CHANNEL_VOICE, 0, false, NULL );
 		spawnArgs.SetInt( "angrynoise", now + Roll( 5000, 10000 ) );
@@ -731,18 +778,28 @@ void jkxBeast::Combat( ) {
 	}
 	const char *kind	   = wampa ? "wampa" : "rancor";
 	const bool	infighting = enemy.ent && !idStr::Icmp( enemy.ent->spawnArgs.GetString( "npc_class" ), kind );
+	if ( !wampa && !infighting && spawnArgs.FindKey( "beastObstacle" ) ) {
+		idEntityPtr<idEntity> obstacle;
+		if ( obstacle.SetSpawnId( spawnArgs.GetInt( "beastObstacle" ) ) && AttackBrush( *obstacle.GetEntity( ) ) ) {
+			return;
+		}
+	}
 	if ( !infighting && !ValidOpponentSP( GetEnemy( ) ) ) {
 		spawnArgs.Delete( "lookForNewEnemy" );
-		if ( !enemy.ent || ( !wampa && ( spawnArgs.GetInt( "spawnflags" ) & 2 ) ) ||
-			 jkx::BeastLostEnemyJK3( now, enemy.ent->spawnArgs.GetInt( "deathTime" ), Roll( 10000, 15000 ) ) ) {
+		if ( !enemy.ent ||
+			 jkx::BeastLostEnemyJK3( now, enemy.ent->spawnArgs.GetInt( "deathTime" ), Roll( 10000, 15000 ) ) ||
+			 ( !wampa && ( spawnArgs.GetInt( "spawnflags" ) & 2 ) ) ) {
 			// A mutant returns to the player when no other prey remains.
 			idPlayer *player = Mutant( ) ? gameLocal.GetLocalPlayer( ) : NULL;
+			const bool changed = player != enemy.ent.GetEntity( );
 			if ( !player || player->health <= 0 || !SetEnemy( player ) ) {
 				ClearEnemy( true );
 				Patrol( );
 				return;
 			}
-			spawnArgs.Delete( "beastSniff" );
+			if ( changed ) {
+				spawnArgs.Delete( "beastSniff" );
+			}
 		}
 	}
 	if ( infighting ) {
@@ -809,6 +866,7 @@ stateResult_t jkxBeast::State_Beast( const stateParms_t &parms ) {
 	if ( !Wampa( ) ) {
 		jkx::AddAlertEvent( *this, jkx::OutcastActorOrigin( *this ), 1024, jkx::alertLevel_t::DANGER_GREAT,
 							jkx::alertType_t::SIGHT, false, 50 );
+		UpdateRancorObstacle( *this, now );
 	}
 	if ( !jkx::TimerDone( spawnArgs, "breathAttack", now ) ) {
 		Breath( );

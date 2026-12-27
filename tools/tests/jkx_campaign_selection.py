@@ -1,5 +1,6 @@
 """Exercise Academy campaign exits and menu input on the staged Yavin1b."""
 import argparse
+import json
 from pathlib import Path
 import re
 import textwrap
@@ -37,8 +38,29 @@ def check_briefings():
         print(language, len(keys), "briefings")
 
 
+def check_summary_columns(fields):
+    """Check the repeated Grip and border names and retained column alignment."""
+    src = ROOT / "content/jkx/guis/hud/mission_select.rui"
+    document = json.loads(src.read_text(encoding="utf-8").split("\n", 1)[1])
+    nodes = {n["id"]: n["properties"] for n in document["root"]["children"][0]["children"]}
+    for key in ("saberRule", "forceRule"):
+        if "background-color" not in nodes[key]:
+            raise ValueError(f"Missing summary rule {key}")
+    for index in range(1, 22):
+        for slot, alignment in (("stat", "right"), ("count", "left")):
+            if nodes[f"{slot}{index}"]["text-align"]["value"] != alignment:
+                raise ValueError(f"Incorrect alignment for {slot}{index}")
+    for group in ("summary", "goto"):
+        for key, rect in (("border", "70 80 500 2"), ("border_second", "70 165 500 2"),
+                          ("grip", "430 195 150 32"), ("grip_second", "430 215 150 32"),
+                          ("saber_thrown", "20 115 200 32"), ("absorb", "-20 195 150 32")):
+            if fields[f"{group}_{key}"] != rect:
+                raise ValueError(f"Incorrect {group} anchor {key}")
+
+
 def check_mission_frames(fields, paths):
     """Require the authored layers even when an import silently omits both key and material."""
+    check_summary_columns(fields)
     for group in ("summary", "tier1", "tier2", "tier3"):
         layers = {"background": ("0 0 640 480", "mission_back"),
                   "eyecandy1": ("17 309 357 153", "mission_bottomleft_grid"),
@@ -139,7 +161,9 @@ def check_retained_mission(log):
             raise ValueError(f"Retained mission resource error: {line}")
 
 
-def check_selection(game=RUNTIME / "jkx", *, portrait_root=None):
+def check_selection(game=RUNTIME / "jkx", *, portrait_root=None, sound_root=None):
+    # The PK3 asset pass owns sounds referenced by the separate selection export.
+    sound_root = sound_root or game
     data = (game / "def/jk3_selection.def").read_text(encoding="ascii")
     entries = re.findall(r'^"([^"]+)" "([^"]+)"$', data, re.M)
     fields = {key.casefold(): value for key, value in entries}
@@ -173,12 +197,12 @@ def check_selection(game=RUNTIME / "jkx", *, portrait_root=None):
         if int(fields[f"ammo_select{slot}"]) != amount:
             raise ValueError(f"Incorrect weapon selection ammunition {slot}")
         path = fields[f"snd_select{slot}"]
-        cue = game / path
+        cue = sound_root / path
         if (not re.fullmatch(r"sound/jk3/weapons/[\w/-]+\.wav", path)
                 or not cue.is_file() or cue.read_bytes()[:4] != b"RIFF"):
             raise ValueError(f"Missing selection cue {slot}")
     if "snd_nomenu" in fields and (fields["snd_nomenu"] != "sound/jk3/misc/nomenu.wav"
-                                  or (game / fields["snd_nomenu"]).stat().st_size <= 44):
+                                  or (sound_root / fields["snd_nomenu"]).stat().st_size <= 44):
         raise ValueError("Invalid disabled menu sound")
     for key, path in fields.items():
         if key.startswith("voice_") and not re.fullmatch(r"sound/jk3/chars/[\w/-]+\.wav", path):
@@ -228,7 +252,7 @@ def check_selection(game=RUNTIME / "jkx", *, portrait_root=None):
                          ("victory", [key[8:] for key in fields if key.startswith("speaker_")])):
         for item in items:
             key = f"{group}_{item}"
-            if not fields[key].startswith("#str_") or (game / fields["voice_" + key]).stat().st_size <= 44:
+            if not fields[key].startswith("#str_") or (sound_root / fields["voice_" + key]).stat().st_size <= 44:
                 raise ValueError(f"Incomplete summary {key}")
     speakers = [value for key, value in entries if key.startswith("speaker_")]
     if len(speakers) != 15 or set(speakers) != {"kyle", "luke", "protocol", "wedge"}:
@@ -247,7 +271,7 @@ def check_selection(game=RUNTIME / "jkx", *, portrait_root=None):
             for item in (f"miss{row}", f"loc_but0{row}_off", f"loc_but0{row}_on", f"accbut{row}"):
                 if not fields.get(f"tier{tier}_{item}"):
                     raise ValueError(f"Missing tier {tier} {item}")
-            sound = game / fields[f"voice_tier{tier}_accbut{row}"]
+            sound = sound_root / fields[f"voice_tier{tier}_accbut{row}"]
             if sound.stat().st_size <= 44:
                 raise ValueError(f"Empty voice cue {sound}")
     for planet in "tatooine bakura blenjeel core narkreeta zonju krildor coruscant dosuun chandrila tanaab yalara byss ordman".split():

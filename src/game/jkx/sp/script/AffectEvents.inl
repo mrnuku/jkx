@@ -155,7 +155,7 @@ static const char *ScriptBehaviorKey( const idEntity &owner, const char *field )
 	return owner.IsType( idMover::GetClassType( ) ) ? "mover_use_function" : "function";
 }
 
-static bool TargetOperandSP( idEntity &owner, const char *source, idStr &result ) {
+static bool TargetOperand( idEntity &owner, const char *source, idStr &result ) {
 	const char *actual = NULL;
 	if ( !idStr::Icmp( source, "SET_ENEMY" ) ) {
 		const idEntity *enemy = ScriptEnemy( owner );
@@ -170,7 +170,7 @@ static bool TargetOperandSP( idEntity &owner, const char *source, idStr &result 
 		}
 		result = entry->GetValue( );
 		return true;
-	} else if ( !ReadCampaignTargetSP( owner, source, actual ) ) {
+	} else if ( !ReadScriptTarget( owner, source, actual ) ) {
 		return ReadScriptTextOperand( owner, source, result );
 	}
 	if ( !actual ) {
@@ -178,31 +178,6 @@ static bool TargetOperandSP( idEntity &owner, const char *source, idStr &result 
 	}
 	// Copy before writing. The destination may be the source key itself.
 	result = actual;
-	return true;
-}
-
-static bool ReadSpatialOperandSP( idEntity &owner, const char *name, idVec3 &vector, bool origin ) {
-	idStr text;
-	if ( !idStr::Icmpn( name, "SET_PARM", 8 ) ) {
-		if ( !ReadScriptTextOperand( owner, name, text ) ) {
-			return false;
-		}
-	} else {
-		idStr key;
-		if ( ScriptVariable( owner, name, key ) != SCRIPT_VECTOR ) {
-			return false;
-		}
-		text = gameLocal.world->spawnArgs.GetString( key );
-	}
-	if ( !ScriptVectorOperand( text, vector, false ) ) {
-		return false;
-	}
-	const float limit = origin ? 131072.0f : 3600.0f;
-	for ( int i = 0; i < 3; ++i ) {
-		if ( vector[ i ] < -limit || vector[ i ] > limit ) {
-			return false;
-		}
-	}
 	return true;
 }
 
@@ -245,14 +220,12 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			Event_SetScriptActorValue( field, ScriptSetNumber( number ) );
 			return;
 		}
-		if ( gameLocal.isMultiplayer ) {
-			idThread::ReturnInt( 0 );
-			return;
-		}
 		const bool origin = !idStr::Icmp( field, "SET_ORIGIN" );
 		if ( origin || !idStr::Icmp( field, "SET_ANGLES" ) ) {
 			idVec3 vector;
-			if ( ReadSpatialOperandSP( *this, value, vector, origin ) ) {
+			const float limit = origin ? 131072.0f : 3600.0f;
+			if ( ReadSpatialOperand( *this, value, vector, false ) && vector.x >= -limit && vector.x <= limit &&
+				 vector.y >= -limit && vector.y <= limit && vector.z >= -limit && vector.z <= limit ) {
 				if ( origin ) {
 					Event_SetScriptOrigin( vector );
 				} else {
@@ -263,7 +236,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			return;
 		}
 		if ( !idStr::Icmp( field, "SET_COPY_ORIGIN" ) ) {
-			if ( TargetOperandSP( *this, value, resolved ) ) {
+			if ( TargetOperand( *this, value, resolved ) ) {
 				Event_CopyScriptOrigin( resolved );
 			}
 			idThread::ReturnInt( 1 );
@@ -273,7 +246,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		if ( !TargetOperandSP( *this, value, resolved ) ) {
+		if ( !TargetOperand( *this, value, resolved ) ) {
 			idThread::ReturnInt( 1 );
 			return;
 		}
@@ -336,7 +309,9 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		}
 	} else if ( targetKey != NULL ) {
 		// The unsupported Academy MP target fields are completed no-ops.
-		if ( *targetKey ) {
+		if ( !*targetKey ) {
+			gameLocal.Warning( "JKX_ICARUS_SERVER_UNSUPPORTED %s", field );
+		} else {
 			// A scripted reassignment supersedes even a compiled point
 			// or camera link. A failed subsequent G_Find holds the last aim.
 			if ( IsType( jkxSecurityViewCamera::Type ) && !idStr::Icmp( targetKey, "source_target" ) ) {

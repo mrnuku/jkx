@@ -11,6 +11,15 @@
 #include "../../../src/game/jkx/mp/Rotation.h"
 #include "../../../src/game/jkx/ai/Replica.h"
 
+constexpr jkx::riderStrikeMP_t arenaStrikeXL{ 7, 2, 100, 440, 4 };
+static_assert( arenaStrikeXL.Active( 7, 2, 100 ) && arenaStrikeXL.Active( 7, 2, 439 ) );
+static_assert( !arenaStrikeXL.Active( 7, 2, 440 ) && !arenaStrikeXL.Active( 7, 2, 99 ) );
+static_assert( !arenaStrikeXL.Active( 8, 2, 120 ) && !arenaStrikeXL.Active( 7, 3, 120 ) );
+static_assert( !jkx::riderStrikeMP_t{ 7, 2, 100, 110, 6 }.Valid( ) );
+static_assert( jkx::RiderStrikeJK3MP( true, 0 ) == 5 && jkx::RiderStrikeJK3MP( true, -1 ) == 4 );
+static_assert( jkx::RiderStrikeJK3MP( false, 0 ) == 3 && jkx::RiderStrikeJK3MP( false, -1 ) == 1 &&
+			   jkx::RiderStrikeJK3MP( false, 1 ) == 2 );
+
 // A late join can first see a live gun, or its second wreck. The
 // persistent respawn marker never bypasses the wreck's health check.
 static_assert( jkx::EnteredReplicaJK3MP( 4, 4, -1, false ) && jkx::TurretMarkedJK3MP( false, 0, true ) );

@@ -5,6 +5,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/WeaponFire.h"
 #include "Capture.h"
+#include "CeilingTurret.h"
 #include "GalakMech.h"
 #include "GalakPolicy.h"
 #include "PortableSentry.h"
@@ -393,12 +394,19 @@ void jkxGalakMech::TrackLaser( bool damageTick ) {
 	Muzzle( "flashc", point, axis );
 	const bool cutting = spawnArgs.GetInt( "galakBeam" ) == 2;
 	trace_t	   trace;
+	jk2::galakCut_t cut = jk2::galakCut_t::EMBEDDED;
 	idVec3	   end = vec3_origin;
-	if ( cutting ) {
+	if ( cutting && damageTick ) {
 		const idBounds box( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
-		gameLocal.TraceBounds( this, trace, point, point + axis[ 0 ] * jk2::GalakBeamRange( true ), box,
-							   MASK_SHOT_BOUNDINGBOX, this );
-		end = trace.fraction <= 0 ? point : trace.endpos;
+		// Native moving traces do not expose startsolid. Test the same box
+		// at the bolt before sweeping it along the damaging part of the beam.
+		const bool solid = gameLocal.TraceBounds( this, trace, point, point, box, MASK_SHOT_BOUNDINGBOX, this );
+		if ( !solid ) {
+			gameLocal.TraceBounds( this, trace, point, point + axis[ 0 ] * jk2::GalakBeamRange( true ), box,
+								   MASK_SHOT_BOUNDINGBOX, this );
+		}
+		cut = jk2::GalakCut( solid, trace.fraction );
+		end = solid ? point : trace.endpos;
 		// NPC_BSGM_Attack has a second loop at the moving cut, in
 		// addition to the one emitted by the mech itself.
 		const int index = spawnArgs.GetInt( "galakCutSound", "-1" );
@@ -441,10 +449,10 @@ void jkxGalakMech::TrackLaser( bool damageTick ) {
 			effect->SetEndOrigin( end );
 		}
 	}
-	if ( !cutting || !damageTick || trace.fraction <= 0 ) {
+	if ( !cutting || !damageTick || cut == jk2::galakCut_t::EMBEDDED ) {
 		return;
 	}
-	idEntity			*hit   = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
+	idEntity			*hit   = cut == jk2::galakCut_t::HIT ? gameLocal.GetTraceEntity( trace ) : NULL;
 	const idSoundShader *sound = declManager->FindSound( spawnArgs.GetString( "snd_laserdamage" ), false );
 	if ( hit && hit->fl.takedamage ) {
 		jkx::SoundAtSpot( end, sound );
@@ -477,6 +485,13 @@ void jkxGalakMech::Laser( ) {
 				const int index = soundSystem->AllocSoundEmitter( SOUNDWORLD_GAME );
 				if ( idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, index ) ) {
 					spawnArgs.SetInt( "galakCutSound", index );
+					// The cover target starts at the muzzle. Its first move
+					// to the trace endpoint belongs to the next attack tick.
+					idVec3 point;
+					idMat3 axis;
+					Muzzle( "flashc", point, axis );
+					const soundShaderParms_t overrides = { };
+					emitter->UpdateEmitter( point, 0, &overrides );
 					emitter->StartSound( sound, SND_CHANNEL_WEAPON );
 				}
 			}
@@ -589,6 +604,9 @@ void jkxGalakMech::Fight( idEntity &target ) {
 	const float facing = forward * viewAxis[ 0 ];
 	idActor	   *actor  = target.IsType( idActor::Type ) ? static_cast<idActor *>( &target ) : NULL;
 	const bool	sentry = target.IsType( jkxPortableSentry::Type );
+	// Both fixed and portable guns carry WP_TURRET. Only PAS changes
+	// repeater selection, but neither can trigger a laser sweep.
+	const bool	turret = sentry || target.IsType( jkxCeilingTurret::Type );
 	const bool	rapid  = jkx::TimerDone( spawnArgs, "noRapid", now );
 	const bool	lob	   = jkx::TimerDone( spawnArgs, "noLob", now );
 	const bool	ready  = jkx::TimerDone( spawnArgs, "attackDelay", now );
@@ -620,7 +638,7 @@ void jkxGalakMech::Fight( idEntity &target ) {
 		return;
 	}
 	if ( ready && generatorDamage > 25 && facing > 0.3f &&
-		 jk2::GalakLaser( generatorDamage, distance, facing, sentry, !rapid && !lob,
+		 jk2::GalakLaser( generatorDamage, distance, facing, turret, !rapid && !lob,
 						  DecisionDelay( 0, 10 * Max( 0, 2 - g_skill.GetInteger( ) ) ) ) ) {
 		StopMove( MOVE_STATUS_DONE );
 		Laser( );

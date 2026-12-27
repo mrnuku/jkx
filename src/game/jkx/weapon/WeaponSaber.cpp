@@ -3189,6 +3189,10 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 		hilt->BindToJoint( owner, hand, true );
 	}
 	handMountReady = UpdateHandMount( );
+	if ( arena && gameLocal.isClient && static_cast<jkxMultiplayerPlayer *>( owner )->ReplayRiderSaberJK3MP( ) ) {
+		PresentBlade( );
+		return true;
+	}
 	if ( !change && !saberMoves.Committed( ) ) {
 		if ( saberMoves.Current( ) != jkx::LS_READY ) {
 			saberMoves.Reset( );

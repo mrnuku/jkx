@@ -359,6 +359,13 @@ struct selectionMedia_t {
 			if ( tier && !name.Icmp( "map_title" ) && fields.FindKey( key ) ) {
 				key = idStr( prefix ) + "missions_title";
 			}
+			// Both result menus reuse "border" for the two rules and
+			// "grip" for Drain and Grip. Preserve both authored rectangles.
+			const bool summary = !idStr::Icmp( prefix, "summary_" ) || !idStr::Icmp( prefix, "goto_" );
+			const bool divider = summary && !name.Icmp( "border" );
+			if ( ( divider || ( summary && !name.Icmp( "grip" ) ) ) && fields.FindKey( key ) ) {
+				key += "_second";
+			}
 			if ( launch >= 0 ) {
 				// Four beginmission items share one name but have distinct actions and tests.
 				key += va( "_%d", launch );
@@ -393,7 +400,7 @@ struct selectionMedia_t {
 			if ( ( ( item.rect.z > 0 && item.rect.w > 0 ) || ( tier && ( item.rect.x || item.rect.y ) ) ) &&
 				 !fields.FindKey( key ) ) {
 				const idVec4 rect = MenuScreenRect( parent.rect, item.rect, parent.border ? parent.size : 0,
-													item.border ? item.size : 0 );
+													!divider && item.border ? item.size : 0 );
 				fields.Set( key, rect.ToString( 0 ) );
 			}
 			image.ToLower( );

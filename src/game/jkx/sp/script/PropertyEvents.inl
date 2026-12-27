@@ -355,17 +355,7 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 			 idStr::Icmp( target, jkx::ScriptTargetName( *other ) ) ) {
 			continue;
 		}
-		idVec3 position = other->GetPhysics( )->GetOrigin( );
-		if ( other->IsType( idActor::Type ) ) {
-			position.z += 24.0f;
-		} else if ( !gameLocal.isMultiplayer && other->IsType( jkxCinematicSpawner::Type ) ) {
-			// A campaign NPC spawner's native position is the spawn feet.
-			// Q3_SetCopyOrigin reads currentOrigin at the authored pivot.
-			idVec3 source;
-			if ( other->spawnArgs.GetVector( "source_origin", NULL, source ) ) {
-				position = source;
-			}
-		}
+		idVec3 position = ScriptCurrentOrigin( *other );
 		// Q3_SetCopyOrigin uses Q3_SetOrigin. Lift client feet a unit and
 		// hold input for 160ms without a kill box or surface snap.
 		if ( IsType( idActor::Type ) ) {
@@ -377,21 +367,7 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 			} else {
 				spawnArgs.SetInt( "dodgeMoveUntil", gameLocal.time + 160 );
 			}
-			// The upright collision hull does not turn with an actor's view.
-			idMat3 axis = other->GetPhysics( )->GetAxis( );
-			if ( other->IsType( idActor::Type ) ) {
-				idVec3 eye;
-				static_cast<idActor *>( other )->GetViewPos( eye, axis );
-			}
-			idAngles angles = axis.ToAngles( );
-			// Copy s.angles, not camera shake, damage kick or a mounted
-			// player's rendered seat. NPC hulls stay upright during pitch.
-			if ( !gameLocal.isMultiplayer && other->IsType( idPlayer::Type ) ) {
-				angles = static_cast<idPlayer *>( other )->viewAngles;
-			} else if ( !gameLocal.isMultiplayer && other->IsType( jkxNPC::Type ) ) {
-				angles.pitch = -other->spawnArgs.GetFloat( "view_pitch" );
-			}
-			Event_SetScriptAngles( idVec3( angles.pitch, angles.yaw, angles.roll ) );
+			Event_SetScriptAngles( ScriptCurrentAngles( *other ) );
 		}
 		RelocateScriptOwner( *this, position );
 		return;

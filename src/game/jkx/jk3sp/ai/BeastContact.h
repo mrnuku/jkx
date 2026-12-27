@@ -5,6 +5,32 @@ class idActor;
 namespace jkx {
 void CaptiveScreamJK3SP( idActor &victim );
 
+enum class rancorProbe_t {
+	ABANDON,
+	SEEK,
+	STRIKE
+};
+
+// A flush hit on the intended brush is a zero-range strike. Only an
+// overlap at the start of the sweep invalidates the probe.
+constexpr rancorProbe_t RancorProbeJK3SP( bool startSolid, float fraction, bool intended ) {
+	return startSolid ? rancorProbe_t::ABANDON : fraction < 1 && intended ? rancorProbe_t::STRIKE : rancorProbe_t::SEEK;
+}
+
+enum class rancorObstacle_t {
+	CLEAR,
+	START,
+	TRACK,
+	EXPIRE
+};
+
+constexpr rancorObstacle_t RancorObstacleJK3SP( bool blocked, bool ignoring, bool timed, bool elapsed ) {
+	if ( !blocked || ignoring ) {
+		return rancorObstacle_t::CLEAR;
+	}
+	return !timed ? rancorObstacle_t::START : elapsed ? rancorObstacle_t::EXPIRE : rancorObstacle_t::TRACK;
+}
+
 // Rancor_Attack and Wampa_Attack switch on the current pose again for
 // attack_dmg2. A pending second hit cannot fire a different single-hit move.
 template<class PoseTest> constexpr bool BeastSecondContactJK3SP( bool wampa, const PoseTest &playing ) {

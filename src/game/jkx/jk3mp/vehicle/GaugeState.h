@@ -2,6 +2,45 @@
 
 namespace jkx {
 
+// PM_VehicleWeaponAnimate publishes the chosen torso pose. A remote
+// rider has neither the pilot command nor the weapon's acceptance result.
+struct riderStrikeMP_t {
+	int pilot = 0;
+	int life  = 0;
+	int start = 0;
+	int end	  = 0;
+	int pose  = 0;
+
+	constexpr bool Valid( ) const {
+		return pilot && pose >= 1 && pose <= 5 && end > start;
+	}
+
+	constexpr bool Active( int owner, int generation, int now ) const {
+		return Valid( ) && pilot == owner && life == generation && start <= now && now < end;
+	}
+};
+
+constexpr int RiderStrikeJK3MP( bool saber, int right ) {
+	return saber ? ( right < 0 ? 4 : 5 ) : ( right < 0 ? 1 : right > 0 ? 2 : 3 );
+}
+
+constexpr const char *RiderStrikeNameJK3MP( bool animal, int pose ) {
+	switch ( pose ) {
+		case 1:
+			return animal ? "BOTH_VT_ATL_G" : "BOTH_VS_ATL_G";
+		case 2:
+			return animal ? "BOTH_VT_ATR_G" : "BOTH_VS_ATR_G";
+		case 3:
+			return animal ? "BOTH_VT_ATF_G" : "BOTH_VS_ATF_G";
+		case 4:
+			return animal ? "BOTH_VT_ATL_S" : "BOTH_VS_ATL_S";
+		case 5:
+			return animal ? "BOTH_VT_ATR_S" : "BOTH_VS_ATR_S";
+		default:
+			return nullptr;
+	}
+}
+
 // WP_FireVehicleWeapon warns only for barrels that could have fired.
 // Linked banks need all sockets ready before testing the combined cost.
 constexpr bool VehicleAmmoWarningJK3MP( int bank, int ready, int next, bool linked, int rounds, int cost ) {
