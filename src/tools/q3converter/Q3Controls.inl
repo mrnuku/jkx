@@ -18,6 +18,7 @@ enum controlsBank_t {
 	CONTROL_CALLVOTE,
 	CONTROL_SAVE,
 	CONTROL_LOAD,
+	CONTROL_SETUP,
 	CONTROL_BANKS
 };
 
@@ -441,6 +442,8 @@ static bool StorageColumns( idLexer &lexer, idDict &item ) {
 	return true;
 }
 
+#include "Q3Setup.inl"
+
 static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels,
 						  controlsBank_t section, bool multiplayer ) {
 	const idStr	   name	 = item.GetString( "name" );
@@ -449,7 +452,11 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	idStr		   slot;
 	bool		   button = false;
 	if ( section != CONTROL_MOVEMENT ) {
-		if ( section == CONTROL_SAVE || section == CONTROL_LOAD ) {
+		if ( section == CONTROL_SETUP ) {
+			if ( !SetupSlot( title, item, page, labels[ section ], slot, button ) ) {
+				return false;
+			}
+		} else if ( section == CONTROL_SAVE || section == CONTROL_LOAD ) {
 			StorageSlot( name, item, page, section == CONTROL_SAVE, slot, button );
 		} else if ( section == CONTROL_CALLVOTE ) {
 			if ( !CallVoteSlot( name, item, page, slot, button ) ) {
@@ -617,6 +624,9 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			++depth;
 			continue;
 		}
+		if ( section == CONTROL_SETUP && depth == 3 && inItem && token == "setitemrect" && !SetupGlow( lexer, item ) ) {
+			return false;
+		}
 		if ( depth > 2 || ( depth == 2 && !inItem ) ) {
 			continue;
 		}
@@ -633,6 +643,10 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 					return false;
 				}
 				item.Set( fields[ i ], value );
+			}
+		} else if ( depth == 2 && section == CONTROL_SETUP && ( token == "cvarfloatlist" || token == "cvarstrlist" ) ) {
+			if ( !SetupChoices( lexer, item, token == "cvarstrlist" ) ) {
+				return false;
 			}
 		} else if ( depth == 2 && section == CONTROL_ABOUT && token == "cvarfloatlist" ) {
 			if ( !AboutGameTypes( lexer, title, page, labels[ CONTROL_ABOUT ] ) ) {
@@ -652,6 +666,13 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			if ( !lexer.CheckTokenString( "}" ) ) {
 				return false;
 			}
+		} else if ( depth == 2 && section == CONTROL_SETUP &&
+					( token == "text2" || token == "text2alignx" || token == "text2aligny" ) ) {
+			idToken value;
+			if ( !lexer.ReadToken( &value ) || ( token != "text2" && !value.IsNumeric( ) ) ) {
+				return false;
+			}
+			item.Set( token, value );
 		} else if ( depth == 2 && ( token == "name" || token == "group" || token == "type" || token == "cvar" ||
 									token == "text" || token == "desctext" ) ) {
 			idToken value;
@@ -663,7 +684,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 					( depth == 2 && storage &&
 					  ( token == "maxchars" || token == "flag" || token == "cvartest" || token == "enablecvar" ||
 						token == "showcvar" ) ) ||
-					( depth == 2 && ( section == CONTROL_CALLVOTE || storage ) &&
+					( depth == 2 && ( section == CONTROL_CALLVOTE || storage || section == CONTROL_SETUP ) &&
 					  ( token == "elementwidth" || token == "elementheight" || token == "elementtype" ||
 						token == "feeder" || token == "ownerdraw" || token == "bordercolor" || token == "backcolor" ||
 						token == "outlinecolor" || token == "style" ) ) ||
@@ -680,6 +701,9 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				return false;
 			}
 		}
+	}
+	if ( section == CONTROL_SETUP ) {
+		return !depth && !lexer.HadError( ) && SetupComplete( title, source, page, multiplayer );
 	}
 	if ( section == CONTROL_SAVE || section == CONTROL_LOAD ) {
 		const bool	save	= section == CONTROL_SAVE;
@@ -801,7 +825,8 @@ static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char 
 		common->Warning( "jkxQ3Convert: incomplete %s overlay in %s", title.c_str( ), source );
 		return false;
 	}
-	const idStr prefix = section == CONTROL_SAVE	   ? "save"
+	const idStr prefix = section == CONTROL_SETUP	   ? "setup"
+						 : section == CONTROL_SAVE	   ? "save"
 						 : section == CONTROL_LOAD	   ? "load"
 						 : section == CONTROL_CALLVOTE ? "callvote"
 						 : section == CONTROL_PAUSE	   ? "pause"
@@ -825,13 +850,16 @@ static bool ExportControls( assetSet_t &assets, const idStr &title ) {
 	const char *quitSources[]  = { "ui/ingamequit.menu",
 								   academy ? "ui/jamp/ingame_leave.menu" : "ui/jk2mp/ingame_leave.menu" };
 	const char *pauseSources[] = { "ui/ingame.menu", academy ? "ui/jamp/ingame.menu" : "ui/jk2mp/ingame.menu" };
+	const char *setupSources[] = { "ui/ingamesetup.menu",
+								   academy ? "ui/jamp/ingame_setup.menu" : "ui/jk2mp/ingame_setup.menu" };
 	for ( int i = 0; i < 2; ++i ) {
 		if ( !ControlsPage( assets, title, sources[ i ], pages[ i ], labels, i != 0, CONTROL_MOVEMENT ) ) {
 			common->Warning( "jkxQ3Convert: incomplete %s controls in %s", title.c_str( ), sources[ i ] );
 			return false;
 		}
 		if ( !ControlsOverlay( assets, title, pauseSources[ i ], pages[ i ], labels, i != 0, CONTROL_PAUSE ) ||
-			 !ControlsOverlay( assets, title, quitSources[ i ], pages[ i ], labels, i != 0, CONTROL_QUIT ) ) {
+			 !ControlsOverlay( assets, title, quitSources[ i ], pages[ i ], labels, i != 0, CONTROL_QUIT ) ||
+			 !ControlsOverlay( assets, title, setupSources[ i ], pages[ i ], labels, i != 0, CONTROL_SETUP ) ) {
 			return false;
 		}
 	}
