@@ -114,6 +114,8 @@ struct ravenRigidTag_t {
 
 // Read one Raven tag surface without including it in the exported render mesh.
 bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex, ravenRigidTag_t &out );
+bool ReadRavenRigidSurfaceBolt( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex,
+								ravenRigidTag_t &out );
 
 struct ravenSkinEntry_t {
 	char surface[ 64 ];

@@ -12,9 +12,9 @@ constexpr bool CheckArenaPresets( bool academy ) {
 	if ( draft.selected != menu::Preset || draft.NextPreset( -1 ) != 2 ) {
 		return false;
 	}
-	draft.mouseX = 455;
-	draft.mouseY = 389;
-	if ( draft.Hit( 1 ) != menu::Preset ) {
+	draft.mouseX = 210;
+	draft.mouseY = 213;
+	if ( draft.Hit( 1 ) != menu::Preset || draft.PresetAtPointer( ) != 2 ) {
 		return false;
 	}
 	draft.powers = jkx::LegalizedForcePowers( "1-1-110000000000000000", 1, false, 0, false, 0, academy );

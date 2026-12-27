@@ -22,6 +22,12 @@ constexpr bool MarkPartDestroyed( bool second, int total ) {
 	return total > ( second ? 1 : 40 );
 }
 
+// Only NPC_Mark2_Part_Explode increments the pod count. Hiding an
+// unbolted surface alone does not trigger the terminal damage call.
+constexpr bool MarkTerminalHit( bool second, bool bolted, bool lostLeft, bool lostRight ) {
+	return second ? bolted : lostLeft && lostRight;
+}
+
 enum class markStance_t {
 	UP,
 	DROPPING,

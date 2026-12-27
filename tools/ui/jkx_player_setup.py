@@ -45,3 +45,35 @@ def arena_popup_document() -> dict:
         doc.bind(key + ".image", key, "image", S(doc.string(source, "_white")))
         layers.append(ui.picture(key, "_white", props, fit="fill"))
     return doc.build(ui.group("popup-root", ui.FULL, layers))
+
+
+def force_allocation_document() -> dict:
+    """Retained ingame_playerforce panel and the three ownerdraw ranks on each visible row."""
+    doc = HudDocument("jkx.force_allocation")
+    layers = []
+    unit = S(doc.number("unit", 1))
+
+    def layer(key, x, y, width, height, image, *, hidden=True):
+        props = ui.absolute(ui.length(0, "%"), ui.length(y * 100 / 480, "%"),
+                            ui.length(0, "%"), ui.length(height * 100 / 480, "%"))
+        props["image-color"] = ui.colour([1, 1, 1, 1])
+        if hidden:
+            props["display"] = ui.keyword("none")
+            doc.show(key, S(doc.boolean(key)))
+        if key != "panel":
+            props["image-blend"] = ui.keyword("additive")
+        doc.bind(key + ".left", key, "left", op("+", 50, op("*", unit, (x - 320) * 100 / 640)))
+        doc.bind(key + ".width", key, "width", op("*", unit, width * 100 / 640))
+        doc.bind(key + ".image", key, "image", S(doc.string(image, "_white")))
+        layers.append(ui.picture(key, "_white", props, fit="fill"))
+
+    layer("panel", 105, 40, 430, 425, "backdrop", hidden=False)
+    layer("applyjoinbutton", 245, 410, 150, 32, "button")
+    for title, size in (("jk2", 16), ("jk3", 24)):
+        for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
+            for step in range(3):
+                key = f"{title}_{row}_{step}"
+                layer(key, 450 + step * (size + 4), y, size, size, key + "_image")
+                value = S(doc.number(key + "_tint", 1))
+                doc.bind(key + ".tint", key, "image-color", [value, value, value, 1])
+    return doc.build(ui.group("force-root", ui.FULL, layers))

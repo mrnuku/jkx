@@ -16,12 +16,12 @@ constexpr bool ForceMenuEventsMP( bool academy ) {
 		return false;
 	}
 	menu.pointer = true;
-	menu.mouseX	 = 180;
-	menu.mouseY	 = 141;
+	menu.mouseX	 = 360;
+	menu.mouseY	 = 176;
 	if ( menu.Highlight( 1 ) != menu.selected ) {
 		return false;
 	}
-	menu.mouseY = 155;
+	menu.mouseY = 186;
 	if ( menu.Highlight( 1 ) != -1 ) {
 		return false;
 	}

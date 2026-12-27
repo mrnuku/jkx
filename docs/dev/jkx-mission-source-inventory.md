@@ -4007,3 +4007,7 @@ JKX 0b691b18f supersedes the zero-delay rejection recorded under XL2 script disp
 The repetition rule is implemented for both campaigns and the Academy server. Exact behavioral equivalence remains partial. JKX keeps Q4 scheduling and random numbers, rejects foreground cycles without a recognized wait and requires an unconditional timed head above 2,048 iterations. Script float counters must advance by one, limiting timed counts to 16,777,216. The converter owns any future extension for waits supplied only by runtime-resolved calls or variables. Check a dynamically bound DO and a rejected non-yielding target together before widening admission.
 
 LLVM 23.1.7 Release staging, fresh converter and RBSP diagnostics, native RBSP and combat policy fixtures passed. Cases include zero and fractional waits, negative waits, signed literal and randomized counts, retained TASK and IF loops, nested DO, independent AFFECT, latched signals, lost owners, a 4,096-pass timed poll and counter overflow. Staged and linked game DLL SHA-256 40945948944FF4A2970E1EE1BA0DD3BB67707EF8B6219A08D9631F608462D5D5. These are translation and policy checks. Regenerate scripts before live checks of Taspir and arena polling, interruption and restoration at campaign qualification.
+
+## XL9 behavior callbacks
+
+For both campaigns, use, anger, pain and death callbacks resolve behavior names before looking up scripts. See [droid dispatch](jkx-npc-source-inventory.md#xl9-droid-dispatch) for the gated mouse route fixture and remaining asset checks.

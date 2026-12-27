@@ -254,6 +254,38 @@ inline bool CampaignBeast( const char *role ) {
 	}
 	return false;
 }
+
+// The named Outcast spawners overwrite NPC_type even if the mapper supplied it.
+// Keep the original profile name separate from the actor declaration (inventory seekers).
+struct outcastDroid_t {
+	const char *spawner;
+	const char *profile;
+	const char *actor;
+	const char *media[ 3 ];
+};
+
+inline const outcastDroid_t *OutcastDroid( const entityView_t &entities, int i, const entityString_t &type ) {
+	static constexpr outcastDroid_t profiles[] = {
+		{ "NPC_Droid_Probe",
+		  "probe",
+		  "probe",
+		  { "def/probe_runtime.def", "def/probe_model.def", "def/e11_effects.def" } },
+		{ "NPC_Droid_Remote", "remote", "remote", { "def/jk2_remote.def" } },
+		{ "NPC_Droid_Seeker",
+		  "seeker",
+		  "outcast_seeker_npc",
+		  { "models/jk2/outcast_seeker.lwo", "sound/jk2/outcast_seeker.wav" } },
+		{ "NPC_Droid_Mark1", "mark1", "mark1", { "def/mark_droids.def" } },
+		{ "NPC_Droid_Mark2", "mark2", "mark2", { "def/mark_droids.def" } } };
+	const entityString_t *npc = entities.Equal( type, "NPC_spawner" ) ? entities.Find( i, "NPC_type" ) : NULL;
+	for ( const outcastDroid_t &profile : profiles ) {
+		if ( entities.Equal( type, profile.spawner ) || ( npc && entities.Equal( *npc, profile.profile ) ) ) {
+			return &profile;
+		}
+	}
+	return NULL;
+}
+
 inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const entityString_t &type,
 									 bool multiplayer ) {
 	const char *legacy = LegacyCreature( entities, type );
@@ -285,7 +317,7 @@ inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const 
 	// These campaign aliases overwrite NPC_type before SP_NPC_spawner.
 	if ( !multiplayer ) {
 		for ( const arenaDroid_t &profile : arenaDroids ) {
-			if ( entities.Equal( type, profile.spawner ) && idStr::Icmp( profile.model, "protocol" ) ) {
+			if ( entities.Equal( type, profile.spawner ) ) {
 				float flags = 0;
 				bool  found;
 				if ( !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 65535 ||
@@ -309,6 +341,43 @@ inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const 
 		}
 		if ( entities.Equal( type, "NPC_Droid_Interrogator" ) ) {
 			return { "interrogator" };
+		}
+		// Academy's saber and assassin spawners honor an explicit profile.
+		const bool saberDroid = entities.Equal( type, "NPC_Droid_Saber" );
+		const bool assassin	  = entities.Equal( type, "NPC_Droid_Assassin" );
+		if ( saberDroid || assassin || entities.Equal( type, "NPC_spawner" ) ) {
+			const entityString_t *npc = entities.Find( i, "NPC_type" );
+			if ( npc && npc->length ) {
+				for ( const arenaDroid_t &droid : arenaDroids ) {
+					if ( entities.Equal( *npc, droid.model ) ) {
+						return { droid.model };
+					}
+					if ( droid.imperial && entities.Equal( *npc, droid.imperial ) ) {
+						return { droid.imperial };
+					}
+				}
+				static constexpr const char *roles[] = { "assassin_droid", "saber_droid", "saber_droid_training",
+														 "probe",		   "sentry",	  "interrogator",
+														 "remote_sp" };
+				for ( const char *role : roles ) {
+					if ( entities.Equal( *npc, role ) ) {
+						return { role };
+					}
+				}
+				if ( entities.Equal( *npc, "seeker" ) ) {
+					return { "seeker_npc" };
+				}
+			} else if ( assassin ) {
+				return { "assassin_droid" };
+			} else if ( saberDroid ) {
+				float flags = 0;
+				bool  found;
+				if ( !entities.Scalar( i, "spawnflags", flags, found ) || flags < 0 || flags > 65535 ||
+					 flags != float( int( flags ) ) ) {
+					return { };
+				}
+				return { int( flags ) & 1 ? "saber_droid_training" : "saber_droid" };
+			}
 		}
 	}
 	const arenaNPC_t duelist = DuelistSpawner( entities, i, type, true, multiplayer );

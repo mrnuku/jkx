@@ -3281,24 +3281,29 @@ static void ReadCampaignMouseSpawner( const campaignEntity_t &input, mapScriptRu
 	++mouseSpawnerCount;
 }
 
-static void ReadCampaignProbeDroid( const campaignEntity_t &input, mapScriptRunner_t &runner, int &deferred ) {
+static void ReadCampaignDroid( const campaignEntity_t &input, const outcastDroid_t &profile, mapScriptRunner_t &runner,
+							   int &deferred ) {
 	bool found;
-	if ( !input.hasRunnerOrigin || input.count != 1 || input.flags != 0 ||
+	if ( !input.hasRunnerOrigin || input.count != 1 ||
+		 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
+					  sizeof( runner.scriptTargetName ) ) ||
+		 !RunnerText( input.entities, input.index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) ) {
-		common->Warning( "jkxQ3Convert: deferred unsupported JK2 probe %d", input.index );
+		common->Warning( "jkxQ3Convert: deferred unsupported JK2 %s %d", profile.profile, input.index );
 		++deferred;
 		return;
 	}
-	if ( fileSystem->ReadFile( "def/probe_runtime.def", NULL ) <= 0 ||
-		 fileSystem->ReadFile( "def/probe_model.def", NULL ) <= 0 ||
-		 fileSystem->ReadFile( "def/e11_effects.def", NULL ) <= 0 ) {
-		common->Warning( "jkxQ3Convert: deferred Post probe %d (missing runtime or media)", input.index );
-		++deferred;
-		return;
+	for ( const char *path : profile.media ) {
+		if ( path && fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning( "jkxQ3Convert: deferred JK2 %s %d (missing %s)", profile.profile, input.index, path );
+			++deferred;
+			return;
+		}
 	}
 	runner.actorSpawnOnStart = !runner.targetName[ 0 ];
-	idStr::Copynz( runner.actorSpawnDef, "probe", sizeof( runner.actorSpawnDef ) );
+	idStr::Copynz( runner.actorSpawnDef, profile.actor, sizeof( runner.actorSpawnDef ) );
 	runner.actorSpawnCombat = true;
+	runner.excludedSkills	= ( runner.actorSpawnFlags >> 8 ) & 7;
 	input.runners.entries.Append( runner );
 }
 
@@ -4631,7 +4636,7 @@ struct campaignReader_t {
 	int					  navGoalSize	 = 0;
 
 	const char			 *creature			  = NULL;
-	bool				  probeDroid		  = false;
+	const outcastDroid_t *outcastDroid		  = NULL;
 	bool				  jan				  = false;
 	bool				  kyle				  = false;
 	bool				  imperial			  = false;
@@ -4884,7 +4889,7 @@ void campaignReader_t::ClassifyMovers( ) {
 
 void campaignReader_t::ClassifyActors( ) {
 	creature						= classname ? LegacyCreature( scene.entities, *classname ) : NULL;
-	probeDroid						= classname != NULL && scene.entities.Equal( *classname, "NPC_Droid_Probe" );
+	outcastDroid					= classname ? OutcastDroid( scene.entities, index, *classname ) : NULL;
 	jan								= classname != NULL && scene.entities.Equal( *classname, "NPC_Jan" );
 	kyle							= classname != NULL && scene.entities.Equal( *classname, "NPC_Kyle" );
 	const entityString_t *npcTarget = scene.entities.Find( index, "NPC_targetname" );
@@ -4954,8 +4959,9 @@ campaignStep_t campaignReader_t::Admit( ) {
 		 !largeShield && !bacta && !goggles && !floorStation && !gravityModel && !placedModel && !radarDish && !cargo &&
 		 !ammoRack && !gunRack && !securityCamera && !coolantSteam && !hallSteam && !fuelPulse && !fuelSmoke &&
 		 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && !beamTrain && !mouseSpawner && !gonk &&
-		 !probeDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod &&
-		 navGoalSize == 0 && ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+		 !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+		 !crystalPod && navGoalSize == 0 &&
+		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
 			duelist = DuelistSpawner( scene.entities, index, *classname, false, false ).role;
@@ -5152,8 +5158,8 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 		ReadCampaignMouseSpawner( input, runner, scene.mouseSpawnerCount );
 		return STEP_DONE;
 	}
-	if ( probeDroid ) {
-		ReadCampaignProbeDroid( input, runner, scene.deferred );
+	if ( outcastDroid ) {
+		ReadCampaignDroid( input, *outcastDroid, runner, scene.deferred );
 		return STEP_DONE;
 	}
 	if ( gonk ) {

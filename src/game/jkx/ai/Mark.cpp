@@ -29,10 +29,11 @@ void jkxMark::Spawn( ) {
 	}
 }
 
-void jkxMark::ExplodePart( const char *surface, const char *socket ) {
+bool jkxMark::ExplodePart( const char *surface, const char *socket ) {
 	idVec3 point;
 	idMat3 axis;
-	if ( jkx::MarkSocket( *this, socket, point, axis ) ) {
+	const bool bolted = jkx::MarkSocket( *this, socket, point, axis );
+	if ( bolted ) {
 		gameLocal.PlayEffect( spawnArgs, "fx_explode", point, axis );
 		gameLocal.PlayEffect( spawnArgs, "fx_smoke", point, axis );
 	}
@@ -41,18 +42,19 @@ void jkxMark::ExplodePart( const char *surface, const char *socket ) {
 		HideSurface( spawnArgs.GetString( va( "mtr_%s", surface ), surface ) );
 		UpdateVisuals( );
 	}
+	return bolted;
 }
 
-void jkxMark::HitPart( const char *surface, int damage ) {
+bool jkxMark::HitPart( const char *surface, int damage ) {
 	if ( !surface || !*surface || spawnArgs.GetBool( va( "lost_%s", surface ) ) ) {
-		return;
+		return false;
 	}
 	const bool second = Second( );
 	if ( !second && !idStr::Icmp( surface, "torso_front" ) ) {
 		if ( !jk2::RandomInteger( gameLocal.random, 4 ) && damage > 5 ) {
 			jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 		}
-		return;
+		return false;
 	}
 	const bool left	 = !second && !idStr::Icmp( surface, "l_arm" );
 	const bool right = !second && !idStr::Icmp( surface, "r_arm" );
@@ -61,25 +63,20 @@ void jkxMark::HitPart( const char *surface, int damage ) {
 		const int	length = idStr::Length( prefix );
 		if ( idStr::Icmpn( surface, prefix, length ) || surface[ length ] < '1' ||
 			 surface[ length ] > ( second ? '3' : '6' ) || surface[ length + 1 ] ) {
-			return;
+			return false;
 		}
 	}
 	const idStr key	  = va( "markDamage_%s", surface );
 	const int	total = spawnArgs.GetInt( key ) + damage;
 	spawnArgs.SetInt( key, total );
 	if ( !jkx::MarkPartDestroyed( second, total ) ) {
-		return;
+		return false;
 	}
-	ExplodePart( surface, left ? "flash3" : right ? "flash4" : surface );
+	const bool bolted = ExplodePart( surface, left ? "flash3" : right ? "flash4" : surface );
 	if ( !second && !left && !right ) {
 		jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 	}
-	// The first destroyed canister kills Mark II. Mark I can keep fighting
-	// with either weapon until the second arm fails.
-	if ( second || ( spawnArgs.GetBool( "lost_l_arm" ) && spawnArgs.GetBool( "lost_r_arm" ) ) ) {
-		Damage( gameLocal.world, gameLocal.world, vec3_origin, second ? "damage_mark_canister" : "damage_mark_failure",
-				health, INVALID_JOINT );
-	}
+	return jkx::MarkTerminalHit( second, bolted, spawnArgs.GetBool( "lost_l_arm" ), spawnArgs.GetBool( "lost_r_arm" ) );
 }
 
 bool jkx::DamageMarkContact( idEntity &victim, idEntity *inflictor, idEntity *attacker, const idVec3 &dir,
@@ -114,11 +111,23 @@ bool jkxMark::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 							   !idStr::Icmp( painDamageName, "damage_mark_failure" ) ) ) ) {
 		return pain;
 	}
-	StartSound( "snd_pain", SND_CHANNEL_BODY, 0, false, NULL );
+	const bool second = Second( );
+	if ( !second ) {
+		StartSound( "snd_pain", SND_CHANNEL_BODY, 0, false, NULL );
+	}
+	bool terminal = false;
 	if ( contact ) {
-		HitPart( jkx::MarkHitSurface( *this, *contact, dir ), damage );
-	} else if ( SaberDamageRegion( ) == jkx::HL_ARM_LT || SaberDamageRegion( ) == jkx::HL_ARM_RT ) {
-		HitPart( SaberDamageRegion( ) == jkx::HL_ARM_LT ? "l_arm" : "r_arm", damage );
+		terminal = HitPart( jkx::MarkHitSurface( *this, *contact, dir ), damage );
+	} else if ( !second && ( SaberDamageRegion( ) == jkx::HL_ARM_LT || SaberDamageRegion( ) == jkx::HL_ARM_RT ) ) {
+		terminal = HitPart( SaberDamageRegion( ) == jkx::HL_ARM_LT ? "l_arm" : "r_arm", damage );
+	}
+	// Mark II plays its pain cue after losing the pod, before self-damage.
+	if ( second ) {
+		StartSound( "snd_pain", SND_CHANNEL_BODY, 0, false, NULL );
+	}
+	if ( terminal ) {
+		Damage( gameLocal.world, gameLocal.world, vec3_origin, second ? "damage_mark_canister" : "damage_mark_failure",
+				health, INVALID_JOINT );
 	}
 	return pain;
 }

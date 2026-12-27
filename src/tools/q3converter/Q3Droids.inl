@@ -82,10 +82,17 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 		const char *role;
 		const char *actor;
 		int			flashes;
-	} roles[] = { { "r2d2", "jkxGroundDroid", 0 }, { "r2d2_imp", "jkxGroundDroid", 0 },
-				  { "r5d2", "jkxGroundDroid", 0 }, { "r5d2_imp", "jkxGroundDroid", 0 },
-				  { "gonk", "jkxGonk", 0 },		   { "probe", "jkxImperialProbe", 1 },
-				  { "sentry", "jkxSentry", 3 },	   { "interrogator", "jkxInterrogator", 0 } };
+	} roles[] = { { "r2d2", "jkxGroundDroid", 0 },
+				  { "r2d2_imp", "jkxGroundDroid", 0 },
+				  { "r5d2", "jkxGroundDroid", 0 },
+				  { "r5d2_imp", "jkxGroundDroid", 0 },
+				  // TEAM_NEUTRAL protocol units use NPC_BehaviorSet_Default, not astromech patrols.
+				  { "protocol", "jkxNPC", 0 },
+				  { "protocol_imp", "jkxNPC", 0 },
+				  { "gonk", "jkxGonk", 0 },
+				  { "probe", "jkxImperialProbe", 1 },
+				  { "sentry", "jkxSentry", 3 },
+				  { "interrogator", "jkxInterrogator", 0 } };
 
 	static const struct {
 		const char *model;
@@ -203,7 +210,13 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 				}
 			} else {
 				out += "\"use_aas\" \"aas32\"\n\"can_pickup_weapons\" \"0\"\n";
-				if ( model == "gonk" ) {
+				if ( model == "protocol" ) {
+					out += "\"weapon_none\" \"1\"\n\"npc_team\" \"neutral\"\n\"npc_enemy_team\" \"neutral\"\n";
+					out += va( "\"fov\" \"%d\"\n\"voice_profile\" \"protocol\"\n", fields.GetInt( "hfov" ) );
+					if ( !fields.FindKey( "health" ) ) {
+						out += "\"npc_default_health\" \"1\"\n";
+					}
+				} else if ( model == "gonk" ) {
 					out += "\"fx_gonk_death\" \"effects/jk2/med_explode\"\n";
 					out += "\"actor_player_usable\" \"1\"\n\"actor_native_use\" \"1\"\n";
 				} else {

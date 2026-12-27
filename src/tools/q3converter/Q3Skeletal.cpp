@@ -983,14 +983,17 @@ int ReadRavenTagOrigin( const glmView_t &mesh, const glaView_t &skeleton, int su
 	return vertex.weightCount;
 }
 
-bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex, ravenRigidTag_t &out ) {
+// G2_ProcessSurfaceBolt2 uses the first three authored vertices for a
+// named surface as well as a tag. A fixed joint binding is exact only
+// when all three vertices use the same single bone.
+bool ReadRavenRigidSurfaceBolt( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex,
+								ravenRigidTag_t &out ) {
 	out = ravenRigidTag_t( );
 	glmSurface_t surface;
 	uint32_t	 triangle[ 3 ];
 	if ( mesh.BoneCount( ) != skeleton.BoneCount( ) || !mesh.ReadSurface( surfaceIndex, surface ) ||
-		 ( surface.flags & 1u ) == 0 || surface.vertices != 3 || surface.triangles != 1 ||
-		 !mesh.ReadTriangle( surfaceIndex, 0, triangle ) || triangle[ 0 ] == triangle[ 1 ] ||
-		 triangle[ 0 ] == triangle[ 2 ] || triangle[ 1 ] == triangle[ 2 ] ) {
+		 surface.vertices < 3 || surface.triangles < 1 || !mesh.ReadTriangle( surfaceIndex, 0, triangle ) ||
+		 triangle[ 0 ] == triangle[ 1 ] || triangle[ 0 ] == triangle[ 2 ] || triangle[ 1 ] == triangle[ 2 ] ) {
 		return false;
 	}
 	glmVertex_t vertices[ 3 ];
@@ -1048,6 +1051,13 @@ bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int su
 		}
 	}
 	return true;
+}
+
+bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex, ravenRigidTag_t &out ) {
+	out = ravenRigidTag_t( );
+	glmSurface_t surface;
+	return mesh.ReadSurface( surfaceIndex, surface ) && ( surface.flags & 1u ) != 0 && surface.vertices == 3 &&
+		   surface.triangles == 1 && ReadRavenRigidSurfaceBolt( mesh, skeleton, surfaceIndex, out );
 }
 
 const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin, bool *hidden,

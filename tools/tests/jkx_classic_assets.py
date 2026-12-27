@@ -154,6 +154,23 @@ def check_controls(game):
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
             raise ValueError("Stale Classic controls document")
+        name = "guis/hud/force_allocation.rui"
+        data = package.read(name)
+        if data != (ROOT / "content/jkx" / name).read_bytes():
+            raise ValueError("Stale Force allocation page")
+        force = json.loads(data[data.index(b"{"):])
+        nodes = {node["id"]: node["properties"] for node in force["root"]["children"]}
+        states = {b["id"]: b["value"] for b in force["bindings"]}
+        for title, size in (("jk2", 16), ("jk3", 24)):
+            for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
+                for step in range(3):
+                    key = f"{title}_{row}_{step}"
+                    props = nodes[key]
+                    if (round(props["top"]["value"] * 4.8) != y or round(props["height"]["value"] * 4.8) != size
+                            or props["image-blend"]["value"] != "additive"
+                            or states[key + ".image"] != {"state": key + "_image"}
+                            or states[key + ".show"]["args"][0] != {"state": key}):
+                        raise ValueError(f"Incorrect Force rank cell {key}")
         name = "guis/hud/arena_popup.rui"
         data = package.read(name)
         if data != (ROOT / "content/jkx" / name).read_bytes():

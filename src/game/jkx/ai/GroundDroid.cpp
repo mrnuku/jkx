@@ -334,12 +334,18 @@ void jkxGroundDroid::ThinkNPC( ) {
 }
 
 void jkxGroundDroid::ApplyScriptMoveSpeed( idVec3 &delta ) const {
-	if ( !UsesDroidBehavior( ) || !CanMove( ) ) {
+	// NPC_BehaviorSet_Droid delegates BS_WANDER and BS_SEARCH to ordinary
+	// waypoint steering. Those legs have no goal entity, and a static mouse
+	// has no animation displacement to carry it along the selected path.
+	const bool waypoint = !gameLocal.isMultiplayer && move.fl.moving && move.moveCommand == MOVE_TO_POSITION &&
+						  spawnArgs.FindKey( "searchGoal" ) && !aifl.scripted && !IsFrozenSolid( ) &&
+						  !CinematicOwnsBehavior( ) && !ForcedMarch( );
+	if ( ( !waypoint && !UsesDroidBehavior( ) ) || !CanMove( ) ) {
 		jkxNPC::ApplyScriptMoveSpeed( delta );
 		return;
 	}
 	const bool patrol = spawnArgs.GetBool( "look_for_enemies", "1" );
-	const bool goal	  = move.fl.moving && move.goalEntity;
+	const bool goal	  = waypoint || ( move.fl.moving && move.goalEntity );
 	if ( !goal && ( patrol || aifl.scripted ) ) {
 		jkxNPC::ApplyScriptMoveSpeed( delta );
 		return;
@@ -348,7 +354,8 @@ void jkxGroundDroid::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	idVec3		  direction = goal ? move.seekPos - physicsObj.GetOrigin( ) : viewAxis[ 0 ];
 	direction -= gravity * ( direction * gravity );
 	direction.Normalize( );
-	const float speed		 = GroundSpeed( !patrol );
+	const bool	running		 = waypoint ? !move.fl.noRun && ( move.fl.noWalk || move.fl.running ) : !patrol;
+	const float speed		 = GroundSpeed( running );
 	const float commandScale = goal ? 1.0f : 64.0f / 127.0f;
 	delta = gravity * ( delta * gravity ) + direction * ( speed * commandScale * MS2SEC( gameLocal.msec ) );
 }

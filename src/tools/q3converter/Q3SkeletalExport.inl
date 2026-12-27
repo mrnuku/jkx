@@ -279,8 +279,8 @@ struct skeletalAttachment_t {
 	idMat3	   *sourceAxis = NULL;
 };
 
-static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skeleton,
-									skeletalAttachment_t &attachment ) {
+static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skeleton, skeletalAttachment_t &attachment,
+									bool surfaceBolt = false ) {
 	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
 		glmSurface_t surface;
 		if ( !mesh.ReadSurface( i, surface ) ) {
@@ -291,7 +291,9 @@ static bool ReadSkeletalAttachment( const glmView_t &mesh, const glaView_t &skel
 		}
 		ravenRigidTag_t tag;
 		glaBone_t		bone;
-		if ( !ReadRavenRigidTag( mesh, skeleton, i, tag ) || !skeleton.ReadBone( tag.bone, bone ) ) {
+		const bool		found = surfaceBolt ? ReadRavenRigidSurfaceBolt( mesh, skeleton, i, tag )
+											: ReadRavenRigidTag( mesh, skeleton, i, tag );
+		if ( !found || !skeleton.ReadBone( tag.bone, bone ) ) {
 			return false;
 		}
 		idVec3 first;

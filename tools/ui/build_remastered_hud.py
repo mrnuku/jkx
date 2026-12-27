@@ -19,7 +19,7 @@ from pathlib import Path
 import build_retained_screens as ui
 from jkx_controls import controls_document, siege_document
 from jkx_mission_select import mission_loadout_document, mission_select_document
-from jkx_player_setup import arena_popup_document, player_setup_document
+from jkx_player_setup import arena_popup_document, force_allocation_document, player_setup_document
 from jkx_saber_campaign import saber_campaign_document
 from jkx_saber_setup import saber_setup_document
 from remastered_hud_base import (AND, NOT, S, HudDocument, anchor, beyond_minimal, gameplay_root, join_events, layout_state,
@@ -173,6 +173,7 @@ JKX_DOCUMENTS = {
     "mission_loadout.rui": mission_loadout_document,
     "mission_select.rui": mission_select_document,
     "arena_popup.rui": arena_popup_document,
+    "force_allocation.rui": force_allocation_document,
     "player_setup.rui": player_setup_document,
     "saber_campaign.rui": saber_campaign_document,
     "saber_setup.rui": saber_setup_document,

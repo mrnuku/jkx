@@ -43,16 +43,16 @@ constexpr bool ForceFocusH22MP( bool academy ) {
 	if ( draft.selected >= menu::Rank || !draft.Focusable( draft.selected ) || !draft.Focusable( power::Push ) ) {
 		return false;
 	}
-	draft.mouseX = 209;
+	draft.mouseX = 320;
 	draft.mouseY = 424;
 	if ( draft.Hit( 1 ) != menu::Commit ) {
 		return false;
 	}
-	draft.mouseX = 403;
+	draft.mouseX = 215;
 	if ( draft.Hit( .75f ) != menu::Cancel ) {
 		return false;
 	}
-	draft.mouseY = 384;
+	draft.mouseY = 135;
 	if ( draft.Hit( 1 ) != -1 ) {
 		return false;
 	}

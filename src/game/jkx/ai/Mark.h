@@ -17,8 +17,8 @@ protected:
 
 private:
 	bool Second( ) const;
-	void ExplodePart( const char *surface, const char *socket );
-	void HitPart( const char *surface, int damage );
+	bool ExplodePart( const char *surface, const char *socket );
+	bool HitPart( const char *surface, int damage );
 	void Dying( );
 	void Hunt( );
 	void AttackFirst( bool clear, int distance );

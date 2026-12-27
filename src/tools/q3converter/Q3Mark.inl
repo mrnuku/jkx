@@ -43,6 +43,20 @@ static bool MarkSurfaces( assetSet_t &assets, const idStr &model, const idStr &r
 		if ( !idGameDirPolicy::IsPortableSegment( surface.name ) ) {
 			return false;
 		}
+		// Mark II requests the visible pod itself, without the '*' tag
+		// prefix. The stock Outcast chassis has no such surfaces.
+		if ( !idStr::Icmp( role, "mark2" ) &&
+			 ( !idStr::Icmp( surface.name, "torso_canister1" ) || !idStr::Icmp( surface.name, "torso_canister2" ) ||
+			   !idStr::Icmp( surface.name, "torso_canister3" ) ) ) {
+			skeletalAttachment_t tag = { surface.name, idStr( ), vec3_origin, ang_zero };
+			if ( !ReadSkeletalAttachment( mesh, skeleton, tag, true ) || tag.joint.Find( '"' ) >= 0 ) {
+				common->Warning( "jkxQ3Convert: unsupported Mark II surface bolt %s", surface.name );
+				return false;
+			}
+			out += va( "\"%s_joint\" \"%s\"\n", surface.name, tag.joint.c_str( ) );
+			out += va( "\"%s_offset\" \"%s\"\n", surface.name, tag.offset.ToString( 8 ) );
+			out += va( "\"%s_angles\" \"%s\"\n", surface.name, tag.angles.ToString( 8 ) );
+		}
 		out += va( "\"mtr_%s\" \"textures/jk2/%s_skin_%d/material\"\n", surface.name, role, i );
 	}
 	return true;

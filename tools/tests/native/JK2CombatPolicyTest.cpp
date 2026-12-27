@@ -5792,6 +5792,7 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "TailXL.inl"
 #include "PolygonXL.inl"
 #include "TargetBeamXL.inl"
+#include "MarkArenaXL.inl"
 #include "OwnerDrawXL.inl"
 #include "CampaignFadeXL.inl"
 #include "SetupXL.inl"

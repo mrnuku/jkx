@@ -89,15 +89,15 @@ void jkxNPC::MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, 
 			return;
 		}
 		const char *socket = second || i >= 2 ? surface.c_str( ) : i ? "flash4" : "flash3";
-		if ( !jkx::MarkExplosionJK3MP( *this, socket ) ) {
-			return;
-		}
+		// Both pain handlers remove the surface even without an effect bolt.
+		// Only a bolted Mark II canister increments the destroyed pod count.
+		const bool bolted = jkx::MarkExplosionJK3MP( *this, socket );
 		const int mask = lost | ( 1 << i );
 		MarkSurfacesJK3MP( mask );
 		if ( !second && i >= 2 ) {
 			jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 		}
-		if ( jkx::MarkBrokenJK3MP( second, mask ) ) {
+		if ( jkx::MarkBrokenJK3MP( second, mask, bolted ) ) {
 			Damage( gameLocal.world, gameLocal.world, vec3_origin,
 					second ? "damage_mark_canister" : "damage_mark_failure", health, INVALID_JOINT );
 		}
@@ -181,7 +181,7 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 		return;
 	}
 	if ( !second ) {
-		if ( jkx::TimerDone( spawnArgs, "patrolNoise", now ) ) {
+		if ( jkx::TimerDone( spawnArgs, "patrolNoise", now ) && jkx::TimerDone( spawnArgs, "angerNoise", now ) ) {
 			spawnArgs.SetInt( "patrolNoise", now + 4000 + jk2::RandomInteger( gameLocal.random, 6001 ) );
 		}
 		if ( GetEnemy( )->health < 1 || !CheckEnemyJK3MP( false ) ) {
@@ -249,7 +249,9 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 			break;
 		case jkx::markAction_t::RISE:
 			spawnArgs.SetBool( "sentry_shielded", false );
-			if ( jkx::MarkPose( *this, "BOTH_RUN1START", ANIMCHANNEL_ALL ) ) {
+			// A missing pose is ordinarily a no-op. Mark2_AttackDecision
+			// requires the actual transition clip to finish in each direction.
+			if ( animator.GetAnim( "BOTH_RUN1START" ) && jkx::MarkPose( *this, "BOTH_RUN1START", ANIMCHANNEL_ALL ) ) {
 				spawnArgs.SetInt( "markStance", int( jkx::markStance_t::UP ) );
 			}
 			break;
@@ -259,12 +261,15 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 		case jkx::markAction_t::DROP:
 			// Reroll until the transition finishes, even if the enemy moves.
 			spawnArgs.SetInt( "downTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 6001 ) );
-			if ( jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL ) ) {
+			if ( animator.GetAnim( "BOTH_RUN1STOP" ) && jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL ) ) {
 				spawnArgs.SetBool( "sentry_shielded", true );
 				spawnArgs.SetInt( "markStance", int( jkx::markStance_t::DOWN ) );
 			}
 			break;
 		case jkx::markAction_t::FIRE:
+			if ( !up ) {
+				spawnArgs.SetBool( "sentry_shielded", true );
+			}
 			if ( ready ) {
 				spawnArgs.SetInt( "attackDelay",
 								  now + ( up ? 500 : 100 ) + jk2::RandomInteger( gameLocal.random, up ? 1501 : 401 ) );

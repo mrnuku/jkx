@@ -810,6 +810,9 @@ static void TestDuelistSpawners( ) {
 	}
 }
 
+#include "DroidProfileXL.inl"
+#include "MouseXL.inl"
+
 static void TestArenaInfantry( ) {
 	const char			  text[] = R"map(
 { classname worldspawn }
@@ -11458,6 +11461,13 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 			   tag.bone == 0 && tag.origin[ 0 ] == 0.0 && tag.origin[ 1 ] == 1.0 && tag.origin[ 2 ] == 0.0 &&
 			   tag.axis[ 0 ][ 1 ] == -1.0 && tag.axis[ 1 ][ 0 ] == 1.0 && tag.axis[ 2 ][ 2 ] == 1.0,
 		   "GLM tag lost its authored frame or native joint-local transform" );
+	PutInt( data + 232, 0 );
+	Check( view.Open( data, sizeof( data ), rotatedSkeleton ) &&
+			   ReadRavenRigidSurfaceBolt( view, rotatedSkeleton, 0, tag ) && tag.bone == 0 && tag.origin[ 1 ] == 1.0 &&
+			   tag.axis[ 0 ][ 1 ] == -1.0 && tag.axis[ 1 ][ 0 ] == 1.0 &&
+			   !ReadRavenRigidTag( view, rotatedSkeleton, 0, tag ),
+		   "A rigid visible pod must support an explicit surface bolt without becoming a tag" );
+	PutInt( data + 232, 1 );
 	PutInt( surface + 168, 1 );
 	Check( view.Open( data, sizeof( data ), rotatedSkeleton ) && !ReadRavenRigidTag( view, rotatedSkeleton, 0, tag ) &&
 			   tag.bone == -1,
@@ -12082,6 +12092,8 @@ int main( int argc, char **argv ) {
 	TestOutcastArenaStarts( );
 	TestEntities( );
 	TestDuelistSpawners( );
+	DroidProfileXL( );
+	Check( MouseXL( ), "Campaign mouse route and pain" );
 	TestArenaInfantry( );
 	TestGridSun( );
 	TestSourceGrid( );

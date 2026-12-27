@@ -1310,3 +1310,7 @@ both campaigns too. Keep this mixed header with its dispatcher.
 ## XL3 arena pause drafts
 
 In both MP titles the [Classic pause strip](jkx-presentation-source-inventory.md#xl3-classic-pause) opens Player and Join using the existing legal Force draft, with publication disabled on entry. The existing Force entry points retain their previous publication behavior. No SP, cost or snapshot change. Release compilation passed. Verify unchanged team and Force userinfo before explicit application in grouped arena checks.
+
+## XL9 multiplayer allocation
+
+The [Classic Force allocation panel](jkx-presentation-source-inventory.md#xl9-force-allocation) shares draft editing across both multiplayer variants. Both use the existing server validation and keep their own rank artwork. Scrolling the preset list leaves the current draft unchanged.

@@ -11,6 +11,15 @@
 static idCVar			ui_forceMenu( "ui_forceMenu", "0", CVAR_GAME | CVAR_BOOL | CVAR_ROM,
 									  "Multiplayer Force editor owns local input" );
 static jkx::forceMenu_t forceMenu;
+static idUserInterface *allocationDocument;
+
+idUserInterface *jkx::ForceAllocationDocumentMP( ) {
+	if ( !allocationDocument && uiManager ) {
+		allocationDocument = uiManager->FindGui( "guis/hud/force_allocation.rui", true, true );
+	}
+	return allocationDocument;
+}
+
 static jkx::playerSetupMP_t playerSetup;
 static idCVar				ui_playerNameEdit( "ui_playerNameEdit", "0", CVAR_GAME | CVAR_ROM | CVAR_INTEGER,
 											   "Classic name input: 0 closed, 1 keyboard, 2 keyboard and paste" );
@@ -69,6 +78,10 @@ static void ClosePlayerSetupMP( bool userClose ) {
 }
 
 void jkx::CloseForceMenuMP( ) {
+	if ( allocationDocument ) {
+		uiManager->DeAlloc( allocationDocument );
+		allocationDocument = NULL;
+	}
 	ClosePlayerSetupMP( false );
 	if ( campaignDraft.document ) {
 		uiManager->DeAlloc( campaignDraft.document );
@@ -226,6 +239,14 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 		playerSetup.dragging = false;
 		return;
 	}
+	// Scroll the list without applying whichever template passes under
+	// the pointer. The draft changes only on explicit selection.
+	if ( !playerSetup.page && forceMenu.pointer &&
+		 ( !idStr::Icmp( action, "wheelup" ) || !idStr::Icmp( action, "wheeldown" ) ) &&
+		 forceMenu.Hit( ForceMenuUnitMP( ) ) == jkx::forceMenu_t::Preset ) {
+		forceMenu.ScrollPresets( !idStr::Icmp( action, "wheelup" ) ? -1 : 1 );
+		return;
+	}
 	const bool move		 = !idStr::Icmp( action, "move" );
 	const bool click	 = !idStr::Icmp( action, "click" );
 	const bool secondary = !idStr::Icmp( action, "secondary" );
@@ -283,7 +304,8 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 			ArenaMenuSoundMP( "button1" );
 		}
 		if ( forceMenu.selected == jkx::forceMenu_t::Preset ) {
-			StepPresetMP( forceMenu, direction );
+			SelectTemplateMP( forceMenu,
+							  forceMenu.pointer ? forceMenu.PresetAtPointer( ) : forceMenu.NextPreset( direction ) );
 		} else {
 			AdjustForceMenuMP( direction );
 		}

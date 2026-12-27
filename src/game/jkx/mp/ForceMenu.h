@@ -3,7 +3,10 @@
 #include "../hud/MenuRect.h"
 #include "ForceLoadout.h"
 
+class idUserInterface;
+
 namespace jkx {
+idUserInterface *ForceAllocationDocumentMP( );
 // A local edit never changes the active life. The server validates the
 // resulting forcepowers request again when the next character spawns.
 struct forceMenu_t {
@@ -19,6 +22,7 @@ struct forceMenu_t {
 
 	forceLoadout_t powers;
 	forceLoadout_t custom;
+	int			   presetOffset = -1;
 	int			   preset	   = 0;
 	int			   presetCount = 0;
 	int			   rank		   = 7;
@@ -107,6 +111,7 @@ struct forceMenu_t {
 			}
 			powers = LegalizedForcePowers( request, rank, freeSaber, teamForce, teams, disabled, academy );
 		}
+		presetOffset = -1;
 		preset = index;
 	}
 
@@ -183,40 +188,69 @@ struct forceMenu_t {
 		} while ( !Focusable( selected ) );
 	}
 
-	// ingame_playerforce.menu runs setForce "none" from onClose.
-	// Use the bounds of the rendered panel, including the widescreen scale.
+	// ingame_playerforce.menu overlays the light and dark rows. Keep
+	// the authored gaps between neutral, alignment and saber powers.
+	constexpr int PowerRow( int power ) const {
+		constexpr int rows[] = { 6, 0, 3, 1, 2, 8, 5, 7, 8, 7, 5, 9, 9, 6, 4, 10, 11, 12 };
+		return rows[ power ];
+	}
+
+	constexpr int PowerTop( int power ) const {
+		constexpr int top[] = { 170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390 };
+		return top[ PowerRow( power ) ];
+	}
+
+	constexpr bool ShowPower( int power ) const {
+		return VisiblePower( power ) && ( !forcePowerSide[ power ] || forcePowerSide[ power ] == powers.side );
+	}
+
+	constexpr int PresetStart( ) const {
+		const int first = presetOffset >= 0 ? presetOffset : preset > 5 ? preset - 5 : 0;
+		const int last	= presetCount > 5 ? presetCount - 5 : 0;
+		return first < last ? first : last;
+	}
+
+	constexpr void ScrollPresets( int direction ) {
+		const int first = PresetStart( ) + direction;
+		presetOffset	= first < 0 ? 0 : first;
+		presetOffset	= PresetStart( );
+	}
+
+	constexpr int PresetAtPointer( ) const {
+		const int row = PresetStart( ) + ( mouseY - 170 ) / 18;
+		return row <= presetCount ? row : -1;
+	}
+
 	constexpr bool Outside( float unit ) const {
-		return !MenuRect( mouseX, mouseY, 320 - 276 * unit, 24, 552 * unit, 432 );
+		return !MenuRect( mouseX, mouseY, 320 - 215 * unit, 40, 430 * unit, 425 );
 	}
 
 	constexpr int Hit( float unit ) const {
-		const float x = ( mouseX - 320 ) / unit;
-		if ( MenuRect( x, mouseY, -213, 409, 204, 30 ) ) {
+		const float x = 320 + ( mouseX - 320 ) / unit;
+		if ( MenuRect( x, mouseY, 245, 410, 150, 32 ) ) {
 			return Commit;
 		}
-		if ( MenuRect( x, mouseY, 9, 409, 204, 30 ) ) {
+		if ( MenuRect( x, mouseY, 121, 410, 118, 32 ) ) {
 			return Cancel;
 		}
-		if ( chooseJedi && MenuRect( x, mouseY, 4, 35, 262, 28 ) ) {
+		if ( chooseJedi && MenuRect( x, mouseY, 330, 45, 185, 28 ) ) {
 			return Jedi;
 		}
 		if ( !jedi || AllocationDisabled( ) ) {
 			return -1;
 		}
-		if ( presetCount && MenuRect( x, mouseY, 4, 375, 262, 28 ) ) {
+		if ( presetCount && MenuRect( x, mouseY, academy ? 121 : 125, 170, 185, 108 ) && PresetAtPointer( ) >= 0 ) {
 			return Preset;
 		}
-		if ( MenuRect( x, mouseY, presetCount ? -266 : -131, presetCount ? 375 : 370, 262, 28 ) ) {
+		if ( MenuRect( x, mouseY, academy ? 131 : 135, 125, 175, 16 ) ) {
 			return CanChangeSide( ) ? Side : -1;
 		}
-		const int	column = x >= 4 ? 1 : 0;
-		const float offset = x + 266 - 270 * column;
-		const int	y	   = mouseY - 96;
-		if ( !MenuRect( offset, y, 0, 0, 262, 279 ) || y % 31 == 0 || y % 31 >= 28 ) {
-			return -1;
+		for ( int power = 0; power < Rank; ++power ) {
+			if ( Focusable( power ) && MenuRect( x, mouseY, 335, PowerTop( power ), 175, 15 ) ) {
+				return power;
+			}
 		}
-		const int row = column * 9 + y / 31;
-		return Focusable( row ) ? row : -1;
+		return -1;
 	}
 
 	// Hover is separate from keyboard focus. Leaving a control restores
@@ -282,6 +316,6 @@ struct forceMenu_t {
 
 const forceMenu_t *CurrentForceMenuMP( );
 void ApplyForceRankMP( bool prompt );
-const char *ForcePresetNameMP( );
+const char *ForcePresetNameMP( int index );
 void CloseForceMenuMP( );
 } // namespace jkx

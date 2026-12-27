@@ -102,7 +102,7 @@ static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fi
 	const idStr root	 = title + "/hud/player/";
 	const bool	academy	 = title == "jk3";
 	const char *panels[] = { "menu_buttonback", "menu_blendbox", "menu_blendboxr" };
-	for ( int i = 0; i < ( academy ? 2 : 3 ); ++i ) {
+	for ( int i = 0; i < 3; ++i ) {
 		const idStr name	= root + panels[ i ];
 		const idStr overlay = root + ( i == 2 ? "static_menur" : "static_menu" );
 		if ( !ArenaImageMP( assets, images, materials, name + "_base", idStr( "gfx/menus/" ) + panels[ i ] ) ||

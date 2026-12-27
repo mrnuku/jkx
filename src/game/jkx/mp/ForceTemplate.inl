@@ -55,10 +55,10 @@ static void ListPresetsMP( jkx::forceMenu_t &menu ) {
 	menu.presetCount = presetNames[ menu.powers.side - 1 ].Num( );
 }
 
-const char *jkx::ForcePresetNameMP( ) {
+const char *jkx::ForcePresetNameMP( int index ) {
 	const forceMenu_t *menu = CurrentForceMenuMP( );
-	if ( menu && menu->preset > 0 && menu->preset <= menu->presetCount ) {
-		return presetNames[ menu->powers.side - 1 ][ menu->preset - 1 ].c_str( );
+	if ( menu && index > 0 && index <= menu->presetCount ) {
+		return presetNames[ menu->powers.side - 1 ][ index - 1 ].c_str( );
 	}
 	return common->GetLocalizedString( "#str_981209" );
 }
@@ -107,8 +107,7 @@ static void ApplyPresetMP( jkx::forceMenu_t &menu, const char *name, const char 
 	}
 }
 
-static void StepPresetMP( jkx::forceMenu_t &menu, int direction ) {
-	const int next = menu.NextPreset( direction );
+static void SelectTemplateMP( jkx::forceMenu_t &menu, int next ) {
 	if ( !next ) {
 		menu.SelectPreset( 0, NULL );
 		menu.presetCount = presetNames[ menu.powers.side - 1 ].Num( );
