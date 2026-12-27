@@ -222,6 +222,72 @@ def check_text(batch, title):
     print(f"Verified {title} font metrics and {len(expected)} server references")
 
 
+def check_setup_art(batch, title, fields):
+    """Check original arena layers independently of the visible team and Force groups."""
+    academy = title == "jk3"
+    values = {k.casefold(): v for k, v in fields.items()}
+    player = f"{title}/hud/player/"
+    required = {
+        "background_pic_rect": "21 26 600 440" if academy else "106 41 430 425",
+        "background_pic_background": f"{title}/hud/menu_box_ingame",
+        "headlist_elementtype": "LISTBOX_IMAGE", "headlist_feeder": "FEEDER_Q3HEADS",
+        "headlist_elementwidth": "64", "headlist_elementheight": "64",
+        "headlist_border": "1", "headlist_backcolor": "0 0 0 1",
+        "headlist_bordercolor": "1 .682 0 1" if academy else ".5 .5 .5 1",
+        "applyjoinbutton_appearance_slot": "3",
+    }
+    if values.get("headlist_horizontalscroll", "0") != ("0" if academy else "1"):
+        raise ValueError(f"{title} player setup scroll orientation")
+    for i, action in enumerate(("join", "red", "blue", "spectate")):
+        key = f"apply{action}"
+        rect = f"{(26 if academy else 111) + 105 * i} {438 if academy else 411} 105 32"
+        required[key + "_rect"] = required[key + "button_rect"] = rect
+        required[key + "button_background"] = player + "menu_buttonback"
+    if academy:
+        for item, image, rect in (("custom", "custom_mp_default", "486 186 75 75"),
+                                  ("saber", "saberonly", "486 348 75 75"),
+                                  ("configforcebutton", "configforce", "296 346 75 75"),
+                                  ("nameglow", "menu_buttonback", "46 57 300 24"),
+                                  ("playerconfigtitle_glow", "menu_buttonback", "41 29 560 30")):
+            required[item + "_background"] = player + image
+            required[item + "_rect"] = rect
+        for i, rect in enumerate(("21 446 600 20", "38 93 570 230", "38 83 570 20", "38 327 410 100",
+                                  "38 326 410 18", "453 327 155 100", "453 326 155 18"), 1):
+            key = "background" if i == 1 else f"background_{i}"
+            required[key + "_rect"] = rect
+            required[key + ("_backcolor" if i % 2 else "_bordercolor")] = ".298 .305 .690 1"
+            if not i % 2:
+                required[key + "_border"] = "1"
+                required[key + "_bordersize"] = "2"
+    else:
+        for key in ("effectfield", "effectfield2"):
+            required[key + "_ownerdraw"] = "UI_EFFECTS"
+            required[key + "_rect"] = "126 261 388 40"
+        for i, color in enumerate(("red", "orange", "yellow", "green", "blue", "purple")):
+            required[f"saber{i}"] = player + "saber_" + color
+        required["stunbatonicon_background"] = player + "w_icon_stunbaton"
+        required["playerconfigtitle_background"] = player + "menu_blendbox"
+        required["configforcebuttonback_background"] = player + "menu_buttonback"
+        for suffix in ("", "_2", "_3", "_4"):
+            required[f"forcetitlebk{suffix}_background"] = player + ("menu_blendboxr" if suffix == "_2" else "menu_blendbox")
+    for key, value in required.items():
+        if values.get(key) != value:
+            raise ValueError(f"{title} player setup {key}: expected {value}, got {values.get(key)}")
+    material = (batch / f"materials/{title}/hud_text.mtr").read_text(encoding="utf8")
+    pictures = {v for k, v in values.items() if k.endswith("_background")}
+    if not academy:
+        pictures.update(values[f"saber{i}"] for i in range(6))
+        pictures.update("jk2/player_setup/scrollbar" + suffix for suffix in ("", "_thumb", "_arrow_left", "_arrow_right"))
+    for name in pictures:
+        match = re.search(rf"^{re.escape(name)}\n\{{\n(.*?)(?=^\S+/|\Z)", material, re.M | re.S)
+        images = re.findall(r"^map (\S+)$", match[1], re.M) if match else []
+        if not images or any(not (batch / path).stat().st_size for path in images):
+            raise ValueError(f"Missing player setup picture {name}")
+        if name.startswith(player + "saber_") and images != [
+                f"textures/{name}_{suffix}" for suffix in ("base.tga", "glow.jpg", "glow2.jpg")]:
+            raise ValueError(f"Incorrect saber layers for {name}")
+
+
 def check_player_setup(batch, title, defs):
     academy = title == "jk3"
     block = defs.split(f"entityDef {title}/hud/player_setup\n", 1)[1].split("}", 1)[0]
@@ -264,13 +330,7 @@ def check_player_setup(batch, title, defs):
         localized = re.findall(r'^"(#str_\d+)" (".*")$', text, re.M)
         if len(localized) != size or {k for k, v in localized if json.loads(v) not in ("", "#same")} != ids:
             raise ValueError(f"{language} {title} player setup label coverage")
-    material = (batch / f"materials/{title}/hud_text.mtr").read_text(encoding="utf8")
-    pictures = {v for k, v in entries if k.endswith("_background")}
-    if not academy:
-        pictures.update(fields[f"saber{i}"] for i in range(6))
-    for name in pictures:
-        if f"{name}\n{{" not in material:
-            raise ValueError(f"Missing player setup picture {name}")
+    check_setup_art(batch, title, fields)
 
 
 def check_menu(game, title=None):
