@@ -38,6 +38,7 @@ def controls_document() -> dict:
     rules_page = S(doc.number("rulesPage", -1))
     rules = op(">=", rules_page, 0)
     topics = op(">", rules_page, 0)
+    moves = op("==", rules_page, 5)
     groups = []
 
     def picture(name, image, x, y, width, height, *, additive=False, tint=(1, 1, 1, 1), show=None):
@@ -171,9 +172,9 @@ def controls_document() -> dict:
         picture("right-strip", "menu_side_text_b", 480, 0, 160, 480, show=NOT(rules)),
         picture("right-text", "menu_side_text_right", 480, 0, 160, 480),
         picture("background", "main_background", 0, 0, 640, 480),
-        picture("academy-logo", "jediacademy", 107, 8, 428, 112),
-        picture("left-frame", "menu_boxes_left", 0, 50, 320, 160),
-        picture("right-frame", "menu_boxes_right", 320, 50, 320, 160),
+        picture("academy-logo", "jediacademy", 107, 8, 428, 112, show=NOT(moves)),
+        picture("left-frame", "menu_boxes_left", 0, 50, 320, 160, show=NOT(moves)),
+        picture("right-frame", "menu_boxes_right", 320, 50, 320, 160, show=NOT(moves)),
     ])
 
     for name, condition, positions in (
@@ -507,9 +508,19 @@ def controls_document() -> dict:
     section("rules-academy", AND(rules, academy), [
         picture("rules-heading", "menu_buttonback", 150, 162, 340, 20, additive=True, show=NOT(topics)),
         picture("rules-category", "menu_blendbox", 100, 164, 440, 16, additive=True,
-                tint=(.549, .854, 1, 1), show=topics),
+                tint=(.549, .854, 1, 1), show=AND(topics, NOT(moves))),
     ])
     section("rules-panel", AND(academy, topics, op("<", rules_page, 5)), panel("rules-box", 226, 184, 370, 230))
+
+    # rules_moves.menu replaces the logo and top row with the stance selector.
+    section("rules-moves", AND(academy, moves), [
+        picture("moves-header", "menu_blendbox", 100, 5, 440, 24, additive=True, tint=(.549, .854, 1, 1)),
+        picture("moves-type-title", None, 25, 47, 255, 23, tint=(0, 0, .6, 1)),
+        *panel("moves-type", 25, 69, 255, 30, fill=(0, 0, 0, 0)),
+        picture("moves-list-title", None, 26, 110, 253, 23, tint=(0, 0, .6, 1)),
+        *panel("moves-list", 26, 131, 253, 250, fill=(0, 0, .5, .25), border=(0, 0, .8, 1)),
+        *panel("moves-character", 286, 39, 330, 370, fill=(0, 0, 0, 0)),
+    ])
 
     def rect(key):
         return tuple(S(doc.number(key + suffix)) for suffix in "XYWH")
