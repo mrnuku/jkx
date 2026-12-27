@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 107 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 37 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -366,12 +366,12 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Saber | 192 | 97 | 146 | 0 | 145 | 10 | 15 | 111 | 99 | 6 | 1 | 0 |
 | Weapon | 313 | 250 | 257 | 0 | 9 | 4 | 4 | 45 | 97 | 4 | 0 | 0 |
 | Force | 29 | 133 | 162 | 1 | 1 | 0 | 4 | 79 | 41 | 5 | 1 | 0 |
-| Mission | 16 | 428 | 10 | 0 | 1 | 7 | 3 | 97 | 120 | 504 | 0 | 0 |
+| Mission | 16 | 428 | 10 | 0 | 1 | 7 | 3 | 97 | 118 | 506 | 0 | 0 |
 | Network | 0 | 14 | 131 | 0 | 0 | 0 | 0 | 0 | 60 | 0 | 0 | 0 |
 | Modes | 0 | 7 | 234 | 0 | 0 | 0 | 24 | 0 | 160 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
 | Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 53 | 137 | 0 | 0 | 0 |
-| Total | 1890 | 2487 | 2144 | 18 | 657 | 252 | 144 | 1362 | 1989 | 1342 | 15 | 0 |
+| Total | 1890 | 2487 | 2144 | 18 | 657 | 252 | 144 | 1362 | 1987 | 1344 | 15 | 0 |
 
 ### Sharing by variant
 
@@ -379,10 +379,10 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 5,945 | 5,632 | 61 | 252 |
+| JK2SP | 5,947 | 5,634 | 61 | 252 |
 | JK2MP | 4,254 | 4,078 | 32 | 144 |
-| JK3SP | 7,695 | 5,632 | 701 | 1,362 |
-| JK3MP | 8,008 | 4,078 | 1,941 | 1,989 |
+| JK3SP | 7,697 | 5,634 | 701 | 1,362 |
+| JK3MP | 8,008 | 4,078 | 1,943 | 1,987 |
 
 ### Candidate overlap
 
@@ -403,13 +403,13 @@ Of 1,646 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 | JK3 | 193 | 0 |
 | JK2SP | 110 | 0 |
 | JK2MP | 26 | 0 |
-| JK3SP | 625 | 0 |
+| JK3SP | 624 | 0 |
 | JK3MP | 1001 | 0 |
 | Other | 524 | 0 |
 
 ### Physical ownership
 
-12,300 mapped targets cover 6,682 resolved ranges (2,881 repeated) and 0 unresolved targets. 3,125 targets lie outside the JKX directory.
+12,300 mapped targets cover 6,681 resolved ranges (2,881 repeated) and 0 unresolved targets. 3,125 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -423,9 +423,9 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 3308 explicit mappings · 3170 whole function · 138 partial function · 604 common · 1231 specialized.
 
-10,664 indexed symbols · 120,684 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,664 indexed symbols · 120,648 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7450 unchanged | 4850 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7452 unchanged | 4848 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
