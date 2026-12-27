@@ -11098,6 +11098,33 @@ bool Session_IsLoadingOrInitScreen( void ) {
 	return sessLocal.IsLoadingOrInitScreen();
 }
 
+// Academy's Item_TextField_Paste feeds the same characters as typing.
+// Decode the platform clipboard like SDL text input. Never pass clipboard
+// text to the command parser or synthesize another Ctrl-V from its contents.
+static void Session_PasteArenaName( ) {
+	char *text = Sys_GetClipboardData( );
+	if ( !text ) {
+		return;
+	}
+	int length = 0;
+	while ( length < 2047 && text[ length ] ) {
+		++length;
+	}
+	for ( int i = 0; i < length; ) {
+		unsigned int codePoint = 0;
+		const int	 bytes	   = LangDict_DecodeUtf8( text + i, length - i, codePoint );
+		if ( bytes <= 0 ) {
+			++i;
+			continue;
+		}
+		i += bytes;
+		if ( codePoint >= 32 && codePoint <= 255 && codePoint != 127 ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceMenu paste %u", codePoint ) );
+		}
+	}
+	Mem_Free( text );
+}
+
 bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
     if (!NativeInput_SessionCurrent()) return false;
 	// Release the original scrollbar before a covering console or GUI takes
@@ -11225,9 +11252,14 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 	// The draft inhibits usercmd. Campaign pages still need the native
 	// attack and mouse bindings for their pointer and the datapad toggle.
 	const bool draft = cvarSystem->GetCVarBool( "ui_forceMenu" );
-	if ( draft && cvarSystem->GetCVarBool( "ui_playerNameEdit" ) ) {
+	const int  nameEdit = draft ? cvarSystem->GetCVarInteger( "ui_playerNameEdit" ) : 0;
+	if ( nameEdit ) {
 		if ( event->evType == SE_CHAR ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceMenu char %d", event->evValue ) );
+			if ( event->evValue == 22 && nameEdit == 2 ) {
+				Session_PasteArenaName( );
+			} else {
+				cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceMenu char %d", event->evValue ) );
+			}
 			return true;
 		}
 		if ( event->evType == SE_KEY && event->evValue2 == 1 ) {
@@ -11240,9 +11272,11 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 				case K_KP_PGDN:
 					return true; // Keep paging out of the active name field.
 				case K_DEL:
+				case K_KP_DEL:
 					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu delete" );
 					return true;
 				case K_INS:
+				case K_KP_INS:
 					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu insert" );
 					return true;
 			}

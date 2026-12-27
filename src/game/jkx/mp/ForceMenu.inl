@@ -12,8 +12,8 @@ static idCVar			ui_forceMenu( "ui_forceMenu", "0", CVAR_GAME | CVAR_BOOL | CVAR_
 									  "Multiplayer Force editor owns local input" );
 static jkx::forceMenu_t forceMenu;
 static jkx::playerSetupMP_t playerSetup;
-static idCVar				ui_playerNameEdit( "ui_playerNameEdit", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
-											   "Classic player name field owns text input" );
+static idCVar				ui_playerNameEdit( "ui_playerNameEdit", "0", CVAR_GAME | CVAR_ROM | CVAR_INTEGER,
+											   "Classic name input: 0 closed, 1 keyboard, 2 keyboard and paste" );
 static int					setupReturnFocusMP = -1;
 
 static bool ArenaMenuAvailableMP( ) {
@@ -60,7 +60,7 @@ static void ClosePlayerSetupMP( bool userClose ) {
 			cvarSystem->SetCVarString( "ui_name", playerSetup.name.value );
 		}
 		gameLocal.DPrintf( "Player setup %s close\n", forceMenu.academy ? "jk3" : "jk2" );
-		ui_playerNameEdit.SetBool( false );
+		ui_playerNameEdit.SetInteger( 0 );
 		if ( playerSetup.document ) {
 			uiManager->DeAlloc( playerSetup.document );
 		}

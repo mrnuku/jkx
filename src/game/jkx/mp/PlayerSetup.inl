@@ -177,7 +177,8 @@ static bool OpenPlayerSetupMP( ) {
 		const char *model = cvarSystem->GetCVarString( SetupModelCvarMP( ) );
 		playerSetup.skin  = strstr( model, "/red" ) ? 1 : strstr( model, "/blue" ) ? 2 : 0;
 	}
-	playerSetup.name.Begin( cvarSystem->GetCVarString( "ui_name" ), page->GetInt( "namefield_maxchars" ) );
+	playerSetup.name.Begin( cvarSystem->GetCVarString( "ui_name" ), page->GetInt( "namefield_maxchars" ),
+							page->GetInt( "namefield_maxpaintchars" ) );
 	SetupHeadsMP( true );
 	// Menus_CloseByName drops window focus, not the item's focus.
 	// Menus_ActivateByName then tests the cursor without a second click.
@@ -286,30 +287,39 @@ static bool SetupHeadInputMP( int step, bool wheel, bool secondary, bool vertica
 // ui_Name is a draft there, while Q4 ui_name is already networked.
 static bool EditSetupNameMP( const char *action, int key, bool move ) {
 	jkx::nameFieldMP_t &name = playerSetup.name;
+	if ( !idStr::Icmp( action, "paste" ) ) {
+		name.Paste( forceMenu.academy, key );
+		return true;
+	}
 	if ( !name.editing ) {
 		return !idStr::Icmp( action, "char" );
 	}
-	if ( move ) {
+	if ( move || !idStr::Icmp( action, "pgup" ) || !idStr::Icmp( action, "pgdn" ) ) {
 		return true;
 	}
 	if ( !idStr::Icmp( action, "char" ) ) {
 		name.Type( key );
 	} else if ( !idStr::Icmp( action, "left" ) ) {
-		name.cursor = Max( 0, name.cursor - 1 );
+		name.MoveCursor( name.cursor - 1 );
 	} else if ( !idStr::Icmp( action, "right" ) ) {
-		name.cursor = Min( name.Length( ), name.cursor + 1 );
+		name.MoveCursor( name.cursor + 1 );
 	} else if ( !idStr::Icmp( action, "home" ) ) {
-		name.cursor = 0;
+		name.MoveCursor( 0 );
 	} else if ( !idStr::Icmp( action, "end" ) ) {
-		name.cursor = name.Length( );
+		name.MoveCursor( name.Length( ) );
 	} else if ( !idStr::Icmp( action, "delete" ) ) {
 		name.Remove( false );
 	} else if ( !idStr::Icmp( action, "insert" ) ) {
 		name.overstrike = !name.overstrike;
 	} else {
-		name.editing = false;
-		ui_playerNameEdit.SetBool( false );
-		return !idStr::Icmp( action, "escape" ) || !idStr::Icmp( action, "enter" );
+		const bool done = !idStr::Icmp( action, "escape" ) || !idStr::Icmp( action, "enter" );
+		if ( forceMenu.academy && done ) {
+			name.overstrike = false;
+		}
+		name.paintOffset = 0;
+		name.editing	 = false;
+		ui_playerNameEdit.SetInteger( 0 );
+		return done;
 	}
 	return true;
 }
@@ -390,9 +400,9 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 		return;
 	}
 	if ( key == control::NAME && accept ) {
-		playerSetup.name.cursor	 = 0;
+		playerSetup.name.MoveCursor( 0 );
 		playerSetup.name.editing = true;
-		ui_playerNameEdit.SetBool( true );
+		ui_playerNameEdit.SetInteger( forceMenu.academy ? 2 : 1 );
 		return;
 	}
 	const jkx::teamRequestMP_t request = jkx::SetupTeamMP( key );

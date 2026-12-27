@@ -1,6 +1,42 @@
 #include "../../../src/game/jkx/mp/PlayerSetup.h"
+#include "../../../src/game/jkx/mp/NameField.h"
 
 namespace {
+constexpr bool SetupNamePasteMP( ) {
+	jkx::nameFieldMP_t name;
+	name.Begin( "Jan", 4, 2 );
+	name.Paste( true, 'X' );
+	name.editing = true;
+	name.MoveCursor( 3 );
+	name.Paste( false, 'X' );
+	name.Paste( true, 8 );
+	name.Paste( true, 22 );
+	name.Paste( true, 127 );
+	name.Paste( true, ';' );
+	name.Paste( true, '\\' );
+	name.Paste( true, '"' );
+	if ( name.changed || name.cursor != 3 || name.paintOffset != 1 ) {
+		return false;
+	}
+	name.MoveCursor( 0 );
+	name.Paste( true, 'X' );
+	name.Paste( true, 'Y' );
+	if ( name.Length( ) != 4 || name.paintOffset || name.cursor != 1 || name.value[ 1 ] != 'J' ) {
+		return false;
+	}
+	name.overstrike = true;
+	name.Paste( true, 'A' );
+	name.MoveCursor( 99 );
+	if ( name.value[ 1 ] != 'A' || name.value[ 2 ] != 'a' || name.cursor != 4 || name.paintOffset != 2 ) {
+		return false;
+	}
+	name.MoveCursor( 2 );
+	name.Type( 8 );
+	return name.paintOffset == 1 && name.cursor == 1 && name.Length( ) == 3 && name.PublishOnClose( true );
+}
+
+static_assert( SetupNamePasteMP( ) );
+
 constexpr bool SetupAppearanceMP( ) {
 	jkx::setupAppearanceMP_t page;
 	return page.Paint( 0, 10, 0 ) && !page.Paint( 3, 10, 0 ) && !page.Paint( 3, 10, 0 ) && !page.Paint( 3, 11, 0 ) &&
