@@ -1826,3 +1826,7 @@ The former AdjustHealthByDamage override is superseded by RoshTwinPresentJK3SP u
 ### XL320 Classic motion and shared decisions
 
 SP_NPC_Jedi in the released Academy code cycles three students. JKX follows OpenJK's twelve eligible profiles with a maximum of twenty attempts to avoid Jaden's family. Both campaigns store the choice before retries and SHY. Kothos bit one chooses V, otherwise D. Rosh DARK wins over NOFORCE. These campaign gates leave MP dispatch intact. Non-cinematic random Jedi profiles and Outcast trainer exports remain open.
+
+### XL360 Classic load and probe effects
+
+ExportArenaNPC branches on the airborne probe model before importing its death graph. The Jedi Force profile, saber attachments and humanoid selection are unchanged. Recheck a mixed arena cast with a probe and a saber user.

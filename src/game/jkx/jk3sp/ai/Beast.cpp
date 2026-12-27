@@ -222,25 +222,19 @@ bool jkxBeast::Hold( idActor &target ) {
 }
 
 void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool backhand ) {
-	idVec3 point;
-	idMat3 axis;
+	// Wampa_Slash draws once per swing, before looking for contacts.
+	const bool wampa = Wampa( );
+	const int  slash = wampa ? ( backhand ? Roll( 10, 15 ) : Roll( 20, 30 ) ) : 0;
+	idVec3	   point;
+	idMat3	   axis;
 	if ( !jkx::MonsterJointJK3( *this, joint, point, axis ) ) {
 		return;
 	}
-	const bool	 wampa	= Wampa( );
 	const bool	 mutant = Mutant( );
 	const float	 radius = jkx::BeastRadiusJK3( mutant, smash, bite );
-	const int	 slash	= wampa ? ( backhand ? Roll( 10, 15 ) : Roll( 20, 30 ) ) : 0;
 	const idVec3 origin = jkx::OutcastActorOrigin( *this );
 	if ( smash ) {
 		jkx::AddAlertEvent( *this, origin, 512, jkx::alertLevel_t::DANGER, jkx::alertType_t::SOUND );
-		idPlayer *viewer = gameLocal.GetLocalPlayer( );
-		if ( viewer ) {
-			const float distance = ( jkx::OutcastActorOrigin( *viewer ) - point ).Length( );
-			if ( distance < 2 * radius ) {
-				viewer->playerView.StartCameraShake( distance / radius, 1000 );
-			}
-		}
 	}
 	idEntityPtr<idEntity> targets[ jkx::MAX_BOLT_ENTITIES ];
 	const int			  count = jkx::BeastCandidatesJK3( *this, point, radius, targets );
@@ -326,6 +320,16 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 		if ( smash && actor.health > 0 && jkx::BeastStaggerClassJK3( actor.spawnArgs.GetString( "npc_class" ) ) &&
 			 ( inner || actor.GetPhysics( )->HasGroundContacts( ) ) ) {
 			StaffKnockdown( actor, vec3_origin, false, mutant ? 500 : Roll( 200, 350 ), this );
+		}
+	}
+	// Rancor_Attack measures the player from the hand after the smash resolves.
+	if ( smash ) {
+		idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( viewer ) {
+			const float distance = ( jkx::OutcastActorOrigin( *viewer ) - point ).Length( );
+			if ( distance < 2 * radius ) {
+				viewer->playerView.StartCameraShake( distance / radius, 1000 );
+			}
 		}
 	}
 }

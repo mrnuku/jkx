@@ -49,4 +49,19 @@ constexpr int SetAnimFrame( int frame, int start, int end, int requested ) {
 constexpr bool ModelFramePendingSP( int current, int end, bool advancing ) {
 	return current != end || advancing;
 }
+
+// G_Animate samples EF_SHADER_ANIM before the frame or loop flag. A
+// manual shader frame may sit at the endpoint without releasing a WAIT.
+struct modelFrameTickSP_t {
+	int	 frame;
+	bool suspended;
+	bool complete;
+};
+
+constexpr modelFrameTickSP_t ModelFrameTickSP( int frame, int start, int end, bool loop, bool shader ) {
+	if ( shader ) {
+		return { frame, true, false };
+	}
+	return { NextModelFrame( frame, start, end, loop ), false, frame == end };
+}
 }

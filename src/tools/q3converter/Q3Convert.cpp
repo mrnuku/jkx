@@ -10761,6 +10761,26 @@ bool staticItem_t::Export( const char *base, idList<idStr> &owned ) const {
 
 #include "Q3Orb.inl"
 
+static bool StageCampaignOutputs( idList<idStr> &owned ) {
+	// Only newly written files belong to this batch. Leave any matching
+	// model or materials already published by a scene in their own receipt.
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		const idStr staged = "q3campaign/" + owned[ i ];
+		if ( fileSystem->ReadFile( staged, NULL ) >= 0 || !fileSystem->PromoteFile( owned[ i ], staged ) ) {
+			for ( int j = 0; j < owned.Num( ); ++j ) {
+				const idStr path = j < i ? "q3campaign/" + owned[ j ] : owned[ j ];
+				fileSystem->RemoveFileChecked( path );
+			}
+			owned.Clear( );
+			return false;
+		}
+	}
+	for ( int i = 0; i < owned.Num( ); ++i ) {
+		common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) );
+	}
+	return true;
+}
+
 // WP_ATST_SIDE fires the same missile model as the rocket launcher.
 // The Academy arsenal must not depend on Outcast's player-rocket batch.
 static bool ExportAcademyWalkerRocket( const char *base, assetSet_t &assets ) {
@@ -10775,22 +10795,7 @@ static bool ExportAcademyWalkerRocket( const char *base, assetSet_t &assets ) {
 	if ( !ExportStaticMd3( base, "models/weapons2/merr_sonn/projectile.md3", NULL, &owned, NULL, &placed, true ) ) {
 		return false;
 	}
-	// Only newly written files belong to this batch. Leave any matching
-	// model or materials already published by a scene in their own receipt.
-	for ( int i = 0; i < owned.Num( ); ++i ) {
-		const idStr staged = "q3campaign/" + owned[ i ];
-		if ( fileSystem->ReadFile( staged, NULL ) >= 0 || !fileSystem->PromoteFile( owned[ i ], staged ) ) {
-			for ( int j = 0; j < owned.Num( ); ++j ) {
-				const idStr path = j < i ? "q3campaign/" + owned[ j ] : owned[ j ];
-				fileSystem->RemoveFileChecked( path );
-			}
-			return false;
-		}
-	}
-	for ( int i = 0; i < owned.Num( ); ++i ) {
-		common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) );
-	}
-	return true;
+	return StageCampaignOutputs( owned );
 }
 
 enum weaponView_t {
@@ -12921,6 +12926,8 @@ static void ExportJK2BaseCeilingTurret( const char *base, bool definitionOnly ) 
 	common->Warning( "jkxQ3Convert: JK2 Base ceiling turret export failed; incomplete owned outputs removed" );
 }
 
+static bool ExportAcademyProbeExplosion( const char *base, assetSet_t &assets, const idStr &root, bool multiplayer,
+										 uint64_t &work, uint64_t &output, idList<idStr> &owned );
 #include "Q3ArenaNPC.inl"
 #include "Q3Turret.inl"
 #include "Q3RackMedia.inl"
@@ -20238,10 +20245,38 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		uint64_t		   work	  = bspSettings_t( ).maximumReferences;
 		uint64_t		   output = 32u * 1024u * 1024u;
 		const char		  *source = outputNamespace.academy ? "explosions/droidexplosion1" : "droidexplosion1";
-		const bool		   ok = ExportDroidExplosion( assets, "fixture/droid", source, false, work, output, owned ) &&
+		bool			   ok = ExportDroidExplosion( assets, "fixture/droid", source, false, work, output, owned ) &&
 								store.Good( ) && fileSystem->ReadFile( "effects/fixture/droid.fx", NULL ) > 0 &&
 								fileSystem->ReadFile( "materials/fixture/droid.mtr", NULL ) > 0 &&
 								fileSystem->ReadFile( "sound/fixture_droid.sndshd", NULL ) > 0;
+		for ( int i = 0; ok && outputNamespace.academy && i < 2; ++i ) {
+			const idStr root = i ? "fixture/probe_mp" : "fixture/probe_sp";
+			ok			= ExportAcademyProbeExplosion( args.Argv( 2 ), assets, root, i != 0, work, output, owned ) &&
+						  store.Good( ) && fileSystem->ReadFile( "materials/" + root + ".mtr", NULL ) > 0;
+			void *graph = NULL;
+			void *audio = NULL;
+			if ( ok && fileSystem->ReadFile( "effects/" + root + ".fx", &graph ) > 0 &&
+				 fileSystem->ReadFile( RunnerSoundBank( root ), &audio ) > 0 ) {
+				const idStr fx	= static_cast<const char *>( graph );
+				const int	cue = fx.Find( "soundShader" );
+				ok = cue >= 0 && fx.Find( "soundShader", true, cue + 1 ) < 0 && fx.Find( "ravenAlphaSheet 8 3" ) >= 0 &&
+					 fx.Find( "probe_droid_smleg" ) >= 0 && fx.Find( "probe_droid_bigleg" ) >= 0 &&
+					 idStr::FindText( static_cast<const char *>( audio ), "explosion_huge3" ) >= 0;
+			} else {
+				ok = false;
+			}
+			if ( graph ) {
+				fileSystem->FreeFile( graph );
+			}
+			if ( audio ) {
+				fileSystem->FreeFile( audio );
+			}
+		}
+		if ( ok && outputNamespace.academy ) {
+			ok = StageCampaignOutputs( owned ) && store.PromoteCampaign( false ) &&
+				 fileSystem->ReadFile( "effects/fixture/probe_sp.fx", NULL ) > 0 &&
+				 fileSystem->ReadFile( "sound/fixture_probe_mp.sndshd", NULL ) > 0;
+		}
 		assets.Close( );
 		common->Printf( "jkxQ3Convert: droid fixture %s\n", ok ? "passed" : "failed" );
 		return;

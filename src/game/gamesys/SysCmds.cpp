@@ -6,6 +6,7 @@
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/jk3sp/Grab.h"
 #include "../jkx/sp/Score.h"
+#include "../jkx/sp/script/Score.h"
 #include "../jkx/jk3sp/script/Campaign.h"
 #include "../jkx/sp/hud/Datapad.h"
 #include "../jkx/gamesys/CommandSubject.h"
@@ -7815,6 +7816,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "gloat", Cmd_Taunt_f, CMD_FL_GAME, "perform a victory gesture" );
 	cmdSystem->AddCommand( "playerTint", jkx::PlayerTint, CMD_FL_GAME, "set Academy character tint" );
 	cmdSystem->AddCommand( "npc", jkx::NPCScore_f, CMD_FL_GAME | CMD_FL_CHEAT, "npc score [targetname]" );
+	cmdSystem->AddCommand( "playmusic", jkxScore::PlayMusic_f, CMD_FL_GAME, "select a converted campaign music track" );
 	cmdSystem->AddCommand( "grab", jkx::Grab_f, CMD_FL_GAME | CMD_FL_CHEAT,
 						   "grab an Academy NPC by targetname or release the held actor" );
 	cmdSystem->AddCommand( "playerModel",			Cmd_PlayerModel_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"sets the given model on the player", idCmdSystem::ArgCompletion_Decl<DECL_MODELDEF> );

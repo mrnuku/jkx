@@ -1536,12 +1536,20 @@ void Interaction::Pointer(bool down) {
                 else {
                     scrollSource=ProposalToken();const auto& g=items.at(id).scroll->geometry;
                     const double pointer=*pointerFraction*g.track;
-                    if(pointerScrollThumb && pointer>=g.position && pointer<=g.position+g.thumb) {
-                        scrollGrabFraction=std::clamp((pointer-g.position)/g.thumb,0.0,1.0);dragging=id;
-                    } else if(pointer<g.position) QueueScroll(id,ScrollStep::PageBackward);
-                    else if(pointer>g.position+g.thumb) QueueScroll(id,ScrollStep::PageForward);
-                }
-            }
+					const bool buttons = std::get<ScrollSpec>( items.at( id ).control.widget ).lineButtons;
+					if ( buttons && pointer < 0 ) {
+						QueueScroll( id, ScrollStep::LineBackward );
+					} else if ( buttons && pointer > g.track ) {
+						QueueScroll( id, ScrollStep::LineForward );
+					} else if ( pointerScrollThumb && pointer >= g.position && pointer <= g.position + g.thumb ) {
+						scrollGrabFraction = std::clamp( ( pointer - g.position ) / g.thumb, 0.0, 1.0 );
+						dragging		   = id;
+					} else if ( pointer < g.position )
+						QueueScroll( id, ScrollStep::PageBackward );
+					else if ( pointer > g.position + g.thumb )
+						QueueScroll( id, ScrollStep::PageForward );
+				}
+			}
 			if (items.at(id).control.role == ControlRole::Slider) {
 				if (pointerFraction) { dragging = id; dragPreview = SliderValue(std::get<SliderSpec>(items.at(id).control.widget),*pointerFraction); }
 				else armed.clear();

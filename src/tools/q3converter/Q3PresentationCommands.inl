@@ -47,9 +47,19 @@ static bool DispatchPresentationCommand( const idCmdArgs &args ) {
 		 !idStr::Cmp( args.Argv( 1 ), "campaign-assets" ) ) {
 		const char *title = outputNamespace.academy ? "Academy" : "Outcast";
 		assetSet_t assets;
-		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportAcademyCampaign( assets, args ) ||
+		idList<idStr> owned;
+		uint64_t	  work	 = bspSettings_t( ).maximumReferences;
+		uint64_t	  output = 32u * 1024u * 1024u;
+		if ( !OpenSources( args.Argv( 2 ), assets ) ||
+			 ( !idStr::Cmp( args.Argv( 3 ), "duelists" ) &&
+			   !ExportAcademyProbeExplosion( args.Argv( 2 ), assets, "jk3/explosions/probeexplosion1", false, work,
+											 output, owned ) ) ||
+			 !ExportAcademyCampaign( assets, args ) || !StageCampaignOutputs( owned ) ||
 			 ( !idStr::Cmp( args.Argv( 3 ), "arsenal" ) &&
 			   ( !ExportAcademyWalkerRocket( args.Argv( 2 ), assets ) || !ExportRepeaterOrb( assets ) ) ) ) {
+			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+				fileSystem->RemoveFileChecked( owned[ i ] );
+			}
 			common->Warning( "jkxQ3Convert: %s campaign export failed for %s", title, args.Argv( 3 ) );
 		} else {
 			common->Printf( "jkxQ3Convert: %s campaign export complete %s\n", title, args.Argv( 3 ) );

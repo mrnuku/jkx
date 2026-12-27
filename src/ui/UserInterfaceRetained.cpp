@@ -1203,6 +1203,9 @@ struct idUserInterfaceRetained::Impl {
 	}
 	bool interactive = true, interactiveSet = false, unique = false, active = false;
 	bool suspended = false, close = false, worldReported = false;
+	std::string	  lastClickNode;
+	std::uint64_t lastClickContext = 0;
+	double		  lastClickTime	   = 0;
 	// openQ4: a view the pull-down console stands over keeps its input: the
 	// on-screen keyboard while it types into the console (UI_RetainedServeConsole).
 	bool servesConsole = false;
@@ -1240,6 +1243,7 @@ struct idUserInterfaceRetained::Impl {
 	}
 	void Quarantine(bool forget = false, bool cancelRuntime = true, bool discardPrograms = false) {
 		openq4::NativeInputBeforeUiChange(0,textBackend);
+		lastClickNode.clear( );
 		input.Cancel(forget); input.Take(); held.clear(); close = false; pointerPlaced = false;
 		routedPointerValid = false;
 		// Completed programs retain their immutable invocations through input
@@ -1597,7 +1601,8 @@ struct idUserInterfaceRetained::Impl {
 			static_cast<unsigned>(count),static_cast<unsigned>(effects.stateChanges.size()));
 		return true;
 	}
-	void CollectActions(bool semantic = false) {
+
+	void CollectActions( bool semantic = false, bool pointerRelease = false ) {
 		for (const auto& event : RuntimeView()->TakeActions()) {
 			const auto reject = [&] { if (event.proposalToken)
 				RuntimeView()->AcknowledgeControlProposal(event.node,event.proposalToken,false); };
@@ -1619,6 +1624,25 @@ struct idUserInterfaceRetained::Impl {
 				continue;
 			}
 			if (!RuntimeView()->CanDispatchControlAction(event,RetainedUI_PresentationTime())) { reject(); continue; }
+			// Item_ListBox_HandleKey uses a 300 ms double-click interval.
+			// A republished row can represent a different save, even at the
+			// same pointer position. Keep the subject token in the comparison.
+			const double now	= RetainedUI_PresentationTime( );
+			const bool	 repeat = pointerRelease && lastClickNode == event.node &&
+								  lastClickContext == event.contextToken && now >= lastClickTime &&
+								  now - lastClickTime < 0.3;
+			lastClickNode.clear( );
+			if ( pointerRelease && !repeat && !event.event.empty( ) ) {
+				const std::string first = "onFirstClick::" + event.node;
+				if ( RuntimeView( )->HasEvent( first ) ) {
+					if ( RunEvent( first ) ) {
+						lastClickNode	 = event.node;
+						lastClickContext = event.contextToken;
+						lastClickTime	 = now;
+					}
+					continue;
+				}
+			}
 			if (!event.event.empty()) { RunEvent(event.event); continue; }
 			ActionInvocation invocation; std::string error;
 			if (!RuntimeView()->ResolveAction(event.action,invocation,error,event.proposal ? &*event.proposal : nullptr) ||
@@ -2333,7 +2357,7 @@ const char* idUserInterfaceRetained::HandleEvent(const sysEvent_t* event, int ti
 	// A swipe across a tab strip runs onTabPrevious or onTabNext, as Q and E do.
 	for (const auto& name : impl->RuntimeView()->TakeGestureEvents())
 		if (impl->RuntimeView()->HasEvent(name) && impl->RunEvent(name)) impl->shortcutCue = ControlCue::Kind::Activate;
-	impl->CollectActions();
+	impl->CollectActions( false, event->evType == SE_KEY && event->evValue == K_MOUSE1 && !event->evValue2 );
 	impl->PlayCues();
 	if (updateVisuals) *updateVisuals = true;
 	return impl->close || !impl->actions.empty() ? ActionMarker : "";

@@ -14,6 +14,7 @@ public:
 	void SetCinematicCue( const char *cue, bool restart, bool literalTarget = false );
 	static jkxScore *EnsureController( );
 	static jkxScore *StartProfile( const idStr &profile );
+	static void PlayMusic_f( const idCmdArgs &args );
 
 private:
 	scoreState_t	state		   = SCORE_START;

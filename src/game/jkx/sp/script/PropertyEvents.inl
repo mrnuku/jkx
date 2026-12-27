@@ -403,7 +403,8 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 }
 
 void idEntity::Event_AdvanceModelFrame( ) {
-	if ( spawnArgs.GetBool( "autoanimate" ) ) {
+	const bool brush = BrushFrameReceiver( *this );
+	if ( !brush && spawnArgs.GetBool( "autoanimate" ) ) {
 		const int frames = spawnArgs.GetInt( "model_frames" );
 		if ( frames > 1 && !spawnArgs.GetBool( "broken" ) ) {
 			const int sample = jkx::FastModelFrameSP( gameLocal.time, frames );
@@ -412,24 +413,25 @@ void idEntity::Event_AdvanceModelFrame( ) {
 		}
 		return;
 	}
-	// G_Animate returns before checking the endpoint under EF_SHADER_ANIM.
-	// Preserve the outstanding tick, even if a script seeks to the end.
-	// EF_ANIM_ALLFAST above samples the client clock independently.
-	if ( spawnArgs.GetBool( "script_shader_anim" ) ) {
+	// G_Animate runs on nonclients, including brushes. MD3 uses parm 8
+	// for the frame itself, while a brush uses it for EF_SHADER_ANIM.
+	const int  channel = brush ? 9 : SHADERPARM_MD3_FRAME;
+	const int  frame   = int( renderEntity.shaderParms[ channel ] );
+	const bool shader  = brush ? renderEntity.shaderParms[ 8 ] != 0 : spawnArgs.GetBool( "script_shader_anim" );
+	const jkx::modelFrameTickSP_t tick =
+		jkx::ModelFrameTickSP( frame, spawnArgs.GetInt( "anim_start" ), spawnArgs.GetInt( "anim_end" ),
+							   spawnArgs.GetBool( "loopAnim" ), shader );
+	if ( tick.suspended ) {
 		spawnArgs.SetBool( "anim_suspended", true );
 		return;
 	}
-	const int end	= spawnArgs.GetInt( "anim_end" );
-	const int frame = int( renderEntity.shaderParms[ SHADERPARM_MD3_FRAME ] );
-	const int start = spawnArgs.GetInt( "anim_start" );
-	if ( frame == end && spawnArgs.GetBool( "anim_pending" ) ) {
+	if ( tick.complete && spawnArgs.GetBool( "anim_pending" ) ) {
 		spawnArgs.SetBool( "anim_pending", false );
 	}
-	const int next = jkx::NextModelFrame( frame, start, end, spawnArgs.GetBool( "loopAnim" ) );
-	if ( frame == next ) {
+	if ( frame == tick.frame ) {
 		return;
 	}
-	SetShaderParm( SHADERPARM_MD3_FRAME, next );
+	SetShaderParm( channel, tick.frame );
 	// G_Animate tests loopAnim on the tick *after* reaching the end.
 	// Leave that interval available to script changes even on a one-shot.
 	PostEventMS( &EV_AdvanceModelFrame, 50 );
@@ -472,15 +474,19 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 		if ( setMode == 1 ) {
 			// Only brush materials reserve parm 8 for frame control. Retain
 			// the script flag separately on MD3 and non-rendering receivers.
-			if ( BrushFrameReceiver( *this ) ) {
+			const bool brush = BrushFrameReceiver( *this );
+			if ( brush ) {
 				SetShaderParm( 8, value );
 			} else {
 				spawnArgs.SetBool( "script_shader_anim", value != 0 );
-				if ( value == 0 && model && spawnArgs.GetBool( "anim_suspended" ) ) {
-					spawnArgs.Delete( "anim_suspended" );
-					if ( !spawnArgs.GetBool( "broken" ) && !EventIsPosted( &EV_AdvanceModelFrame ) ) {
-						PostEventMS( &EV_AdvanceModelFrame, 50 );
-					}
+			}
+			// A USE can also change the manual brush frame between SETs.
+			if ( value == 0 && ( model || brush ) &&
+				 ( spawnArgs.GetBool( "anim_suspended" ) ||
+				   ( brush && int( renderEntity.shaderParms[ 9 ] ) != endFrame ) ) ) {
+				spawnArgs.Delete( "anim_suspended" );
+				if ( !spawnArgs.GetBool( "broken" ) && !EventIsPosted( &EV_AdvanceModelFrame ) ) {
+					PostEventMS( &EV_AdvanceModelFrame, 50 );
 				}
 			}
 		} else if ( setMode == 4 ) {
@@ -527,7 +533,7 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 			SetShaderParm( channel, next );
 		}
 	}
-	if ( model ) {
+	if ( model || BrushFrameReceiver( *this ) ) {
 		// Editing the range must not restart the frame clock or cancel a
 		// pending completion when SET_ANIMFRAME seeks directly to the end.
 		const bool advancing =

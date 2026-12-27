@@ -5307,3 +5307,7 @@ S_AddLoopSounds and EF_LESS_ATTEN give Academy paired ships and bombers a 1280 t
 ### XL350 Classic controls and trails
 
 RunnerGraph reads authored density and variance ranges, defaulting to 10 and 1. RunnerDeath writes both to the model emitter, whose BSE template retains both ranges through copying and comparison. Verify old single-density declarations and re-exported moving emitters separately. Other graph types remain subject to the existing converter restrictions.
+
+### XL360 Classic load and probe effects
+
+Both SP brush frame clocks now preserve manual shader selection through an outstanding ENDFRAME wait. Map score fallback still strips the campaign prefix and extension. Academy probe effects sample an eight-frame alpha sequence at 3 Hz per birth and preserve vertex tint. Legacy additive sequences retain their RGB envelope. Check a simultaneous pair of deaths and an interrupted looping brush.

@@ -1405,8 +1405,13 @@ private:
 			else if (role == "choice") Fields(control,p,{"role","action","label","enabled","states","navigation","value","context","parts","visibleRows","options","optionCount","scrollbar","placementBounds","tooltip","extensions"});
 			else if (role == "number") Fields(control,p,{"role","action","label","enabled","states","navigation","value","minimum","maximum","exponent","integer","decimals","maxBytes","parts","tooltip","extensions"});
 			else if (role == "text") Fields(control,p,{"role","action","label","enabled","states","navigation","value","maxBytes","allowEmpty","masked","colorEscapes","parts","tooltip","extensions"});
-			else if (role == "scrollbar") Fields(control,p,{"role","label","enabled","states","navigation","viewport","orientation","lineStep","minimumThumb","parts","extensions"});
-            else Require(false,control["role"],p+"/role","Supported roles are button, toggle, slider, choice, number, text and scrollbar");
+			else if ( role == "scrollbar" )
+				Fields( control, p,
+						{ "role", "label", "enabled", "states", "navigation", "viewport", "orientation", "lineStep",
+						  "minimumThumb", "lineButtons", "parts", "extensions" } );
+			else
+				Require( false, control[ "role" ], p + "/role",
+						 "Supported roles are button, toggle, slider, choice, number, text and scrollbar" );
 			result.control.emplace(); auto& parsed = *result.control;
 			// A prompt button (section 13.4) replays a menu input in place of an
 			// action or event, and never takes the focus.
@@ -1457,9 +1462,16 @@ private:
                     Require(control["orientation"] == "horizontal" || control["orientation"] == "vertical",control["orientation"],p+"/orientation","Expected horizontal or vertical orientation");
                     spec.vertical = control["orientation"] == "vertical";
                 }
-                if (control.isMember("lineStep")) spec.lineStep = Numeric(control["lineStep"],p+"/lineStep",1,4096);
-                if (control.isMember("minimumThumb")) spec.minimumThumb = Numeric(control["minimumThumb"],p+"/minimumThumb",1,4096);
-                parsed.widget = std::move(spec);
+				if ( control.isMember( "lineButtons" ) ) {
+					Require( control[ "lineButtons" ].isBool( ), control[ "lineButtons" ], p + "/lineButtons",
+							 "Expected a boolean" );
+					spec.lineButtons = control[ "lineButtons" ].asBool( );
+				}
+				if ( control.isMember( "lineStep" ) )
+					spec.lineStep = Numeric( control[ "lineStep" ], p + "/lineStep", 1, 4096 );
+				if ( control.isMember( "minimumThumb" ) )
+					spec.minimumThumb = Numeric( control[ "minimumThumb" ], p + "/minimumThumb", 1, 4096 );
+				parsed.widget = std::move(spec);
             } else if (role != "button") {
                 parsed.value = ReadExpression(control["value"],p+"/value");
 				const auto& parts = control["parts"]; const auto at = p+"/parts";

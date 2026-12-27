@@ -43,6 +43,17 @@ constexpr bool ValidCylinder( float start, float end, float nearSquared ) {
 	return start > 0 && start <= 1 && end > 0 && end <= 1 && nearSquared >= 0 && nearSquared <= 65536;
 }
 
+// CCylinder::Draw projects the endpoint along axis[0]. A free ring keeps
+// its birth direction as the effect owner turns, so scale each local basis
+// vector before transforming the ring into the current effect space.
+template<typename Basis> constexpr void ScaleCylinderAxes( Basis &axis, const float *size ) {
+	for ( int i = 0; i < 3; ++i ) {
+		for ( int j = 0; j < 3; ++j ) {
+			axis[ i ][ j ] *= size[ i ];
+		}
+	}
+}
+
 // Only Academy MP forwards org2fromTrace to FX_AddCylinder. Both SP
 // schedulers leave the authored length envelope in charge.
 template<typename Trace>
@@ -131,8 +142,13 @@ struct RavenSheetSample {
 	unsigned char weight;
 };
 
-constexpr RavenSheetSample SampleRavenSheet( int slot, int frames, int rate, float elapsed ) {
+constexpr RavenSheetSample SampleRavenSheet( int slot, int frames, int rate, float elapsed, bool alpha = false ) {
 	const float phase = elapsed * rate;
+	// Both one-shot passes hold the same terminal frame after the final
+	// transition. Additive droid sheets end in black and can be dropped.
+	if ( alpha && phase >= frames - 1 ) {
+		return { frames - 1, -1, 0 };
+	}
 	if ( !( phase >= 0 && phase < frames ) ) {
 		return { -1, -1, 0 };
 	}

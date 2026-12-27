@@ -6377,3 +6377,11 @@ Interrogator spawn and Sentry death share campaign hover state with the visible 
 ### XL340 Creation and flight
 
 Droid profiles share RavenLoopSound in both campaigns and Academy arenas. The ordinary radius runs from 256 to 1506. Verify fresh exports and re-entry. Creature cuts still need a replicated nonplayer limb owner in Academy MP. Check late join and an obstructed release. Steering does not establish boot contact. Measure the low ankle window over 64 ms through direction changes and remote playback.
+
+### XL360 Classic load and probe effects
+
+JK3SP Wampa_Slash draws damage once per swing before resolving the bolt. Rancor_Attack completes damage and knockdowns before measuring camera shake from the hand. See Raven d71d53e8 AI_Wampa.cpp and AI_Rancor.cpp and OpenJK. Source closure covers SP contacts only. Check interruption, a held corpse, and two victims in one arc in the live group. Arena victim replication stays separate.
+
+Academy SP and MP select explosions/probeexplosion1 with the death origin raised 50 units. Both native exports retain the two leg meshes, sprite choices, tails, light, shake and single explosion cue. Leave the separate Outcast death sound on its own binding. Verify actor placement, hidden loops and destruction in both modes. The native droid fixtures passed with both retail sources.
+
+The forward plant review found no new speed difference. Compare JK3SP bg_panimate.cpp 4757–4839 with GaitSpeedOfAnimJK3SP, GaitRateJK3SP and UpdateGait. Outcast and Academy MP skip that scaling. Animation and IK owners still need 64 ms stance windows, ankle travel and transition penetration for Luke and Tavion, then direct commands and remote playback in JK3MP. Existing cycle measurements cannot establish foot contact.

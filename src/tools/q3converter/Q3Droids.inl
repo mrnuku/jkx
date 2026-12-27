@@ -105,7 +105,6 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 		{ "probe", "probe_hover", "probedroidloop.wav", true },
 		{ "probe", "probe_anger", "anger1.wav", false },
 		{ "probe", "probe_fire", "fire.mp3", false },
-		{ "probe", "probe_death", "death1.mp3", false },
 		{ "probe", "probe_talk1", "probetalk1.mp3", false },
 		{ "probe", "probe_talk2", "probetalk2.mp3", false },
 		{ "probe", "probe_talk3", "probetalk3.mp3", false },
@@ -233,7 +232,7 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 					   fields.GetInt( "runSpeed" ), fields.GetInt( "yawSpeed", "90" ) );
 			if ( fly ) {
 				if ( model == "probe" ) {
-					out += "\"fx_probe_death\" \"effects/jk2/probe_explosion\"\n";
+					out += "\"fx_probe_death\" \"effects/jk3/explosions/probeexplosion1\"\n";
 				} else if ( model == "sentry" ) {
 					out += "\"fx_sentry_death\" \"effects/jk2/med_explode\"\n";
 				}

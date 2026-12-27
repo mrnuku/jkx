@@ -1911,10 +1911,14 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 			transform *= BuildInitToCurrentAxis( effect, mInitAxis );
 		}
 	}
-	for (int c = 0; c < 3; ++c) {
-		transform[c][0] *= size[0];
-		transform[c][1] *= size[1];
-		transform[c][2] *= size[2];
+	if ( cylinder.x ) {
+		openq4::bse::ScaleCylinderAxes( transform, size );
+	} else {
+		for ( int c = 0; c < 3; ++c ) {
+			transform[ c ][ 0 ] *= size[ 0 ];
+			transform[ c ][ 1 ] *= size[ 1 ];
+			transform[ c ][ 2 ] *= size[ 2 ];
+		}
 	}
 
 	for (int i = 0; i < src->numVerts; ++i) {

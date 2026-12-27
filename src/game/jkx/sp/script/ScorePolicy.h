@@ -14,6 +14,12 @@ enum scoreState_t {
 };
 
 namespace jkx {
+// A literal file has priority over the dynamic lookup. A dynamic label
+// may still have an exported explore loop if its score isn't available.
+constexpr bool TryScoreProfile( bool hasLiteral, bool dynamicLabel ) {
+	return !hasLiteral || dynamicLabel;
+}
+
 enum class targetFade_t {
 	KEEP,
 	MUTE,

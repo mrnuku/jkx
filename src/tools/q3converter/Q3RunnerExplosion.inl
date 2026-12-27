@@ -71,6 +71,105 @@ static bool ExportRunnerExplosion( assetSet_t &assets, const idStr &root, const 
 	return media.Publish( true );
 }
 
+// Both Academy DeathFX paths request the same one-shot. Its repeatDelay
+// applies only to looping runners. The sound belongs to the graph.
+static bool ExportAcademyProbeExplosion( const char *base, assetSet_t &assets, const idStr &root, bool multiplayer,
+										 uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
+	runnerStage_t stages[ 12 ];
+	int			  count;
+	if ( !ReadRunnerGraph( assets, "effects/explosions/probeexplosion1.efx", stages, count, work, true, false, true ) ||
+		 count != 12 ) {
+		return false;
+	}
+	// shaders/explosions.shader uses two offset one-shot lists. Reuse
+	// exp1a_6 while it holds, then fade into the shared rocket frame.
+	idStr frames = "ravenAlphaSheet 8 3\n";
+	for ( int i = 0; i < 8; ++i ) {
+		const idStr suffix = va( "_frame%d", Min( i, 3 ) + ( i == 7 ? 1 : 0 ) );
+		if ( i < 4 || i == 7 ) {
+			const char *image = i == 7 ? "gfx/exp/rocketa_8.tga" : va( "gfx/exp/exp1a_%d.tga", i + 3 );
+			if ( !media.Image( suffix, image, true ) ) {
+				return false;
+			}
+		}
+		if ( i ) {
+			frames += "ravenMaterial \"" + root + suffix + "\"\n";
+		}
+	}
+	idDict materials;
+	idStr &fx = media.effects;
+	fx		  = "effect effects/" + root + "\n{\nsize 1024\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.light != ( i == 2 ) || stage.shake != ( i == 4 ) || stage.sound != ( i == 5 ) ||
+			 stage.tail != ( i == 6 || i == 7 ) || stage.model != ( i == 9 ) || stage.line || stage.electricity ) {
+			return false;
+		}
+		if ( i == 0 || i == 10 ) {
+			if ( !stage.alpha || !stage.shaderTime || stage.refCount != 1 ||
+				 stage.refs[ 0 ].Icmp( "gfx/exp/explosion1_a" ) ) {
+				return false;
+			}
+			RunnerParticle( fx, stage, i, root + "_frame0", multiplayer, NULL, false, frames );
+		} else if ( stage.shake ) {
+			RotorPrimitive( fx, stage, i, "", multiplayer );
+		} else if ( stage.light ) {
+			RunnerParticle( fx, stage, i, "", multiplayer );
+		} else if ( stage.sound ) {
+			if ( stage.refCount != 1 || !RunnerAudio( assets, root + "_boom", stage.refs, 1, multiplayer,
+													  stage.lessAttenuation, media.sounds, work, output, owned ) ) {
+				return false;
+			}
+			RunnerSound( fx, stage, root + "_boom" );
+		} else if ( stage.model ) {
+			if ( stage.refCount != 2 || !stage.physics ||
+				 stage.refs[ 0 ].Icmp( "models/players/droids/probe_droid_bigleg.md3" ) ||
+				 stage.refs[ 1 ].Icmp( "models/players/droids/probe_droid_smleg.md3" ) ) {
+				return false;
+			}
+			for ( int j = 0; j < stage.refCount; ++j ) {
+				if ( !ExportStaticMd3( base, stage.refs[ j ], NULL, &owned, NULL, NULL, true ) ) {
+					return false;
+				}
+			}
+			RotorPrimitive( fx, stage, i, stage.refs[ 0 ], multiplayer );
+		} else if ( i == 8 ) {
+			if ( stage.refCount != 3 || !stage.sphere || !stage.radial || !stage.alpha ) {
+				return false;
+			}
+			for ( int j = 0; j < 3; ++j ) {
+				if ( stage.refs[ j ].Icmp( va( "gfx/misc/probechunk0%d", j + 1 ) ) ||
+					 !media.Image( va( "_chunk%d", j ), stage.refs[ j ] + ".tga", true ) ) {
+					return false;
+				}
+			}
+			const idStr second		 = root + "_chunk1";
+			const idStr third		 = root + "_chunk2";
+			const char *alternates[] = { second.c_str( ), third.c_str( ) };
+			RunnerParticle( fx, stage, i, root + "_chunk0", multiplayer, alternates );
+		} else if ( i == 11 ) {
+			if ( stage.refCount != 1 || stage.refs[ 0 ].Icmp( "gfx/effects/whiteFlare" ) ||
+				 !media.Image( "_flare", "gfx/effects/whiteflare.jpg" ) ) {
+				return false;
+			}
+			RunnerParticle( fx, stage, i, root + "_flare", multiplayer );
+		} else {
+			if ( stage.refCount != 1 || !RotorMaterial( media, materials, stage.refs[ 0 ], stage.alpha ) ) {
+				return false;
+			}
+			const idStr material = materials.GetString( stage.refs[ 0 ] );
+			if ( stage.tail ) {
+				RotorPrimitive( fx, stage, i, material, multiplayer );
+			} else {
+				RunnerParticle( fx, stage, i, material, multiplayer );
+			}
+		}
+	}
+	fx += "}\n";
+	return media.Publish( true );
+}
+
 // Both droidexplosion1 graphs select between two additive one-shot
 // sequences at birth. Their terminal black images have no additive pass.
 static bool ExportDroidExplosion( assetSet_t &assets, const idStr &root, const char *path, bool multiplayer,

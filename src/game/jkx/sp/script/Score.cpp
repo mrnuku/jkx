@@ -1,6 +1,8 @@
 #include "../../../Game_local.h"
 #include "Score.h"
 #include "ScoreTiming.h"
+#include "../../entity/CinematicMusic.h"
+#include "../../entity/MusicTarget.h"
 #include "../../ai/AlertEvents.h"
 #include "../../../ai/AI_Manager.h"
 #include "../../ai/CeilingTurret.h"
@@ -27,6 +29,17 @@ jkxScore *FindScore( ) {
 	return entity != NULL && entity->IsType( jkxScore::GetClassType( ) ) ? static_cast<jkxScore *>( entity ) : NULL;
 }
 
+static idStr MapScoreName( const idDict &world ) {
+	idStr map = world.GetString( "score_map" );
+	if ( map.IsEmpty( ) ) {
+		map = gameLocal.GetMapName( );
+		map.StripPath( );
+		map.StripFileExtension( );
+		map.StripLeading( "campaign_" );
+	}
+	return map;
+}
+
 void StartMapScore( ) {
 	if ( gameLocal.world == NULL || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
 		 gameLocal.FindEntity( SCORE_NAME ) != NULL ) {
@@ -46,14 +59,7 @@ void StartMapScore( ) {
 	// Music_DynamicDataAvailable uses the server level name for an empty
 	// music string. This is how both Yavin maps select their dynamic score.
 	if ( music.IsEmpty( ) && shader.IsEmpty( ) ) {
-		idStr map = world.GetString( "score_map" );
-		if ( map.IsEmpty( ) ) {
-			map = gameLocal.GetMapName( );
-			map.StripPath( );
-			map.StripFileExtension( );
-			map.StripLeading( "campaign_" );
-		}
-		jkxScore::StartProfile( prefix + map );
+		jkxScore::StartProfile( prefix + MapScoreName( world ) );
 		return;
 	}
 
@@ -75,6 +81,59 @@ void StartMapScore( ) {
 	// Literal maps still need a controller for ICARUS SET_MUSIC_STATE.
 	if ( jkxScore *score = jkxScore::EnsureController( ) ) {
 		score->SetCinematicCue( shader, false, true );
+	}
+}
+
+void jkxScore::PlayMusic_f( const idCmdArgs &args ) {
+	if ( gameLocal.isMultiplayer || !gameLocal.world || !gameLocal.GetLocalPlayer( ) ||
+		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		return;
+	}
+	// Both ClientCommand implementations send argv(1) as one CS_MUSIC
+	// value. A lead-in and loop therefore belong in one quoted argument.
+	const idStr music = args.Argv( 1 );
+	idDict	   &world = gameLocal.world->spawnArgs;
+	if ( !jkx::ChangeTargetMusic( gameLocal.GameVariant( ), !music.Cmp( world.GetString( "target_music" ) ) ) ) {
+		return;
+	}
+
+	// Reuse the converter's exact intro/loop binding. Never activate the
+	// target here: its use script belongs to the entity, not CS_MUSIC.
+	const idDict *binding = NULL;
+	if ( !music.Icmp( world.GetString( "music" ) ) ) {
+		binding = &world;
+	} else if ( !music.IsEmpty( ) ) {
+		for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity; entity = entity->spawnNode.Next( ) ) {
+			if ( entity->IsType( jkxCinematicMusic::Type ) && !music.Icmp( entity->spawnArgs.GetString( "music" ) ) ) {
+				binding = &entity->spawnArgs;
+				break;
+			}
+		}
+	}
+	const idStr shader = binding ? binding->GetString( binding == &world ? "snd_level_music" : "s_shader" ) : "";
+	if ( jkx::TryScoreProfile( !shader.IsEmpty( ), binding && binding->GetBool( "music_dynamic" ) ) ) {
+		const idStr prefix = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "music_jk3_" : "music_";
+		idStr		name   = binding ? binding->GetString( "music_profile", music ) : music.c_str( );
+		if ( name.IsEmpty( ) ) {
+			name = MapScoreName( world );
+		}
+		name.StripPath( );
+		const idStr	  profile = prefix + name;
+		// Outcast's music_ prefix also matches Academy's music_jk3_ namespace.
+		const bool local = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 || idStr::Icmpn( name, "jk3_", 4 );
+		const idDict *data = local ? gameLocal.FindEntityDefDict( profile, false ) : NULL;
+		if ( data && *data->GetString( "explore" ) && StartProfile( profile ) ) {
+			world.Set( "target_music", music );
+			return;
+		}
+	}
+	if ( shader.IsEmpty( ) || !declManager->FindSound( shader, false ) ) {
+		gameLocal.Warning( "No converted campaign music binding for '%s'", music.c_str( ) );
+		return;
+	}
+	if ( jkxScore *score = EnsureController( ) ) {
+		score->SetCinematicCue( shader, false, true );
+		world.Set( "target_music", music );
 	}
 }
 

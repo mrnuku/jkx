@@ -1300,6 +1300,12 @@ int main() {
         CHECK(page->state["load.row0.name"] == "quick" && page->state["load.row0.location"] == "Air Defense Bunker" &&
               page->state["load.row2.name"] == "medic" && page->state["load.row3.name"].empty());
         CHECK(page->state["load.date"] == "09/29/2026" && page->state["load.time"] == "12:40pm" && page->state["load.error"].empty());
+        page->SetStateInt("jk.load", 2);
+        s.PublishRetainedLoadRows(page);
+        s.PublishRetainedLoadSave(page, NULL);
+        CHECK(page->state["jk.stamp0"] == "09/29/2026 12:40pm" && page->state["jk.stamp3"].empty());
+        CHECK(page->state["jk.comment"] == "quick");
+        page->SetStateInt("jk.load", 0);
         CHECK(page->state["load.shot"] == "savegames/quick.tga");
         CHECK(page->state["load.skill"].empty() && page->state["load.played"].empty());  // a save from an earlier build
         s.HandleRetainedSessionRequest(title, "loadGame"); CHECK(legacyActions.empty());  // one hand-off at a time
@@ -2183,6 +2189,7 @@ int main() {
             s.retainedCreateMapAllModes = true;
             fileSystemObject.maps.clear();
             arena.Set("DM", "1");
+            arena.Set("Duel", "1");
             for (const char* path : {"jk2/late", "jk3/late", "jk2/early", "jk3/early"}) {
                 arena.Set("title", path[2] == '2' ? "jk2" : "jk3");
                 arena.Set("arenaOrder", path[4] == 'l' ? "7" : "2");
@@ -2194,6 +2201,23 @@ int main() {
             CHECK(s.retainedCreateMaps.Num() == 4 && s.retainedCreateMaps[0] == 2 &&
                   s.retainedCreateMaps[1] == 3 && s.retainedCreateMaps[2] == 0 &&
                   s.retainedCreateMapSelected == 3 && vars["si_map"] == "jk3/late");
+            CHECK(create->state["create.map0.title"] == "jk2" && create->state["create.map1.title"] == "jk3" &&
+                  create->state["create.map4.title"].empty());
+            // Explicit All Modes keeps the choice. A normal type change
+            // resets the filtered feeder to the first arena of this title.
+            s.HandleRetainedSessionRequest(create, "createGameType 6");
+            CHECK(vars["si_map"] == "jk3/late");
+            s.retainedCreateMapAllModes = false;
+            s.HandleRetainedSessionRequest(create, "createGameType 0");
+            CHECK(vars["si_map"] == "jk3/early" && s.retainedCreateMapSelected == 1 &&
+                  create->state["create.selected_path"] == "jk3/early");
+            vars["si_map"] = "jk2/late";
+            s.PublishRetainedCreateMaps(create, true);
+            s.HandleRetainedSessionRequest(create, "createGameType 0");
+            CHECK(vars["si_map"] == "jk2/late");
+            s.HandleRetainedSessionRequest(create, "createGameType 6");
+            CHECK(vars["si_map"] == "jk2/early" && s.retainedCreateMapSelected == 0 &&
+                  create->state["create.selected_path"] == "jk2/early");
             fileSystemObject.maps = priorMaps;
             s.retainedCreateMapAllModes = priorAll;
             cvarSystemObject = saved;

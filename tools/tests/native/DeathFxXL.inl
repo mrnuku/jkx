@@ -133,6 +133,16 @@ constexpr bool CylinderTraceXL( ) {
 
 static_assert( CylinderTraceXL( ) );
 
+constexpr bool CylinderAxisXL( ) {
+	// A quarter turn places the original cylinder axis along local Y.
+	float		axis[ 3 ][ 3 ] = { { 0, 1, 0 }, { -1, 0, 0 }, { 0, 0, 1 } };
+	const float size[]		   = { 486, 1, 1 };
+	openq4::bse::ScaleCylinderAxes( axis, size );
+	return axis[ 0 ][ 1 ] == 486 && axis[ 1 ][ 0 ] == -1 && axis[ 2 ][ 2 ] == 1;
+}
+
+static_assert( CylinderAxisXL( ) );
+
 constexpr bool RepeatedBounceXL( ) {
 	using namespace openq4::bse;
 	float elasticity = .5f;
@@ -153,3 +163,7 @@ static_assert( openq4::bse::SampleRavenSheet( 1, 7, 9, 0.5f ).next == 12 );
 static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, 0.95f ).next == -1 );
 static_assert( openq4::bse::SampleRavenSheet( 1, 7, 9, 0.8f ).first == -1 );
 static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, -0.01f ).first == -1 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 8, 3, 0.5f, true ).weight == 128 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 8, 3, 2.2f, true ).next == 7 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 8, 3, 2.9f, true ).first == 7 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 8, 3, 2.9f, true ).next == -1 );

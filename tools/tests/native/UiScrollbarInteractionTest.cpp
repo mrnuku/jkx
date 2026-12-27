@@ -6,12 +6,63 @@
 using namespace openq4::ui;
 static unsigned checks=0;
 #define CHECK(v) do{++checks;if(!(v)){std::fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#v);std::exit(1);}}while(false)
-static Control Button(){Control c;c.action="test";for(auto state:{ControlState::Default,ControlState::Hover,ControlState::Focus,ControlState::Pressed,ControlState::Disabled})c.states[state]="paint";return c;}
-struct Fixture {DocumentModel model;Interaction input;ScrollReadback read;std::string error;
- Fixture(){model.id="scroll";model.root.id="root";Node viewport;viewport.id="viewport";Node button;button.id="content";button.control=Button();viewport.children.push_back(button);model.root.children.push_back(viewport);Node bar;bar.id="bar";bar.control=Button();bar.control->role=ControlRole::Scrollbar;bar.control->action.clear();bar.control->widget=ScrollSpec{"viewport","track","thumb",true,36,36};model.root.children.push_back(bar);Node modal;modal.id="modal";model.root.children.push_back(modal);
-  input.Reset(model);CHECK(MeasureScroll({100,1000,0,200,36},read.geometry));read.available=true;read.geometryToken=1;CHECK(input.SetReadbacks({},error));CHECK(input.SetScrollReadbacks({{"bar",read}},error));input.SetBounds({{"bar",{200,0,36,200,true}},{"content",{0,0,100,30,true}}});CHECK(input.Focus("content"));}
- ScrollCommand Take(){auto commands=input.TakeScrollCommands();CHECK(commands.size()==1);CHECK(input.TakeActions().empty());return commands.front();}
- void Step(MenuInput key){input.Input(key,true);input.Input(key,false);}
+
+static Control Button( ) {
+	Control c;
+	c.action = "test";
+	for ( auto state : { ControlState::Default, ControlState::Hover, ControlState::Focus, ControlState::Pressed,
+						 ControlState::Disabled } )
+		c.states[ state ] = "paint";
+	return c;
+}
+
+struct Fixture {
+	DocumentModel  model;
+	Interaction	   input;
+	ScrollReadback read;
+	std::string	   error;
+
+	Fixture( bool arrows = false ) {
+		model.id	  = "scroll";
+		model.root.id = "root";
+		Node viewport;
+		viewport.id = "viewport";
+		Node button;
+		button.id	   = "content";
+		button.control = Button( );
+		viewport.children.push_back( button );
+		model.root.children.push_back( viewport );
+		Node bar;
+		bar.id			  = "bar";
+		bar.control		  = Button( );
+		bar.control->role = ControlRole::Scrollbar;
+		bar.control->action.clear( );
+		bar.control->widget = ScrollSpec{ "viewport", "track", "thumb", true, 36, 36, arrows };
+		model.root.children.push_back( bar );
+		Node modal;
+		modal.id = "modal";
+		model.root.children.push_back( modal );
+		input.Reset( model );
+		CHECK( MeasureScroll( { 100, 1000, 0, 200, 36 }, read.geometry ) );
+		read.available	   = true;
+		read.geometryToken = 1;
+		CHECK( input.SetReadbacks( { }, error ) );
+		CHECK( input.SetScrollReadbacks( { { "bar", read } }, error ) );
+		input.SetBounds( { { "bar", { 200, 0, 36, 200, true } }, { "content", { 0, 0, 100, 30, true } } } );
+		CHECK( input.Focus( "content" ) );
+	}
+
+	ScrollCommand Take( ) {
+		auto commands = input.TakeScrollCommands( );
+		CHECK( commands.size( ) == 1 );
+		CHECK( input.TakeActions( ).empty( ) );
+		return commands.front( );
+	}
+
+	void Step( MenuInput key ) {
+		input.Input( key, true );
+		input.Input( key, false );
+	}
 };
 static void Layout(){Fixture f;CHECK(f.input.State("bar")==ControlState::Default);CHECK(f.input.Widget("bar")->scroll->geometry.range==900);auto before=f.input.Widget("bar")->scroll;
  for(int fault=0;fault<9;++fault){auto bad=f.read;switch(fault){case 0:bad.geometryToken=0;break;case 1:bad.dpRatio=0;break;case 2:bad.lineStep=0;break;case 3:bad.geometry.offset=901;break;case 4:bad.geometry.travel=-1;break;case 5:bad.geometry.usable=false;break;case 6:bad.geometry.thumb=201;break;case 7:bad.geometry.track=std::numeric_limits<double>::infinity();break;case 8:bad.geometry.position=201;break;}CHECK(!f.input.SetScrollReadbacks({{"bar",bad}},f.error));CHECK(f.input.Widget("bar")->scroll->geometryToken==before->geometryToken);}
@@ -19,6 +70,18 @@ static void Layout(){Fixture f;CHECK(f.input.State("bar")==ControlState::Default
  CHECK(!f.input.SetReadbacks({{"bar",{0.,false,{}}}},f.error));CHECK(!f.input.SetScrollReadbacks({},f.error));CHECK(!f.input.SetScrollReadbacks({{"other",f.read}},f.error));
  CHECK(MeasureScroll({100,100,0,200,36},f.read.geometry));++f.read.geometryToken;CHECK(f.input.SetScrollReadbacks({{"bar",f.read}},f.error));CHECK(!f.input.Focus("bar"));CHECK(f.input.State("bar")==ControlState::Disabled);CHECK(f.input.ScrollPulse("bar",ScrollStep::End)==false);
  CHECK(MeasureScroll({100,1000,0,20,36},f.read.geometry));++f.read.geometryToken;CHECK(f.input.SetScrollReadbacks({{"bar",f.read}},f.error));CHECK(!f.read.geometry.usable&&f.read.geometry.range==900);CHECK(!f.input.Focus("bar"));
+}
+
+static void EndCaps( ) {
+	Fixture f( true );
+	for ( double position : { -0.05, 1.05 } ) {
+		f.input.PointerPart( "bar", position, { }, false );
+		f.input.Pointer( true );
+		const ScrollCommand action = f.Take( );
+		CHECK( action.step == ( position < 0 ? ScrollStep::LineBackward : ScrollStep::LineForward ) );
+		CHECK( !action.drag && f.input.CanDispatchScrollCommand( action ) );
+		f.input.Pointer( false );
+	}
 }
 static void Semantics(){Fixture f;
  f.input.PointerPart("bar",.9,{},false);f.input.Pointer(true);auto page=f.Take();CHECK(!page.drag&&page.step==ScrollStep::PageForward&&f.input.CanDispatchScrollCommand(page));CHECK(f.input.Focused()=="content");auto bad=page;bad.step=static_cast<ScrollStep>(255);CHECK(!f.input.CanDispatchScrollCommand(bad));bad=page;bad.control="content";CHECK(!f.input.CanDispatchScrollCommand(bad));bad=page;bad.sourceToken=0;CHECK(!f.input.CanDispatchScrollCommand(bad));f.input.Pointer(false);CHECK(f.input.TakeActions().empty());
@@ -38,6 +101,48 @@ static void Drag(){Fixture f;const double grab=.25;f.input.PointerPart("bar",f.r
  const auto saved=f.input.CaptureWidgets();CHECK(saved.version==3&&saved.widgets.at("bar").scrollOffsetDp==0.);CHECK(f.input.RestoreWidgets(saved,f.error));CHECK(f.input.CapturedPointerControl().empty()&&f.input.PendingScrollOffset("bar")==0.);CHECK(!f.input.CanActivate("bar"));CHECK(f.input.AcknowledgeScrollRestore("bar",0));f.input.SetBounds({{"bar",{200,0,36,200,true}},{"content",{0,0,100,30,true}}});CHECK(f.input.CanActivate("bar"));
  auto bad=saved;bad.widgets.at("bar").scrollOffsetDp=-1;CHECK(!f.input.RestoreWidgets(bad,f.error));CHECK(!f.input.PendingScrollOffset("bar"));bad=saved;bad.version=2;CHECK(!f.input.RestoreWidgets(bad,f.error));
 }
-static void InvalidLayout(){Fixture f;f.input.PointerPart("bar",.02,{},true);f.input.Pointer(true);CHECK(f.input.CapturedPointerControl()=="bar");f.input.InvalidateLayout();CHECK(f.input.CapturedPointerControl().empty()&&!f.input.CanActivate("bar"));f.input.PointerPart("bar",.02,{},true);f.input.Pointer(true);CHECK(f.input.CapturedPointerControl().empty());f.input.SetBounds({{"bar",{200,0,36,200,true}},{"content",{0,0,100,30,true}}});CHECK(f.input.Focused()=="content");f.input.Pointer(false);f.input.PointerPart("bar",.02,{},true);f.input.Pointer(true);CHECK(f.input.CapturedPointerControl()=="bar");f.input.Reset(f.model);CHECK(f.input.CapturedPointerControl().empty()&&f.input.TakeScrollCommands().empty());}
-static void Quarantine(){Fixture f;CHECK(f.input.Focus("bar"));for(auto key:{MenuInput::Accept,MenuInput::Back,MenuInput::Down}){f.input.QuarantineInput(key,true);CHECK(f.input.TakeActions().empty()&&f.input.TakeScrollCommands().empty());f.input.Input(key,true);CHECK(f.input.TakeActions().empty()&&f.input.TakeScrollCommands().empty());f.input.Input(key,false);}CHECK(f.input.Focus("bar"));f.Step(MenuInput::Down);f.Take();}
-int main(){Layout();Semantics();Drag();InvalidLayout();Quarantine();std::printf("PASS %u checks; pure actual Interaction and ScrollGeometry, no layout/native input.\n",checks);}
+
+static void InvalidLayout( ) {
+	Fixture f;
+	f.input.PointerPart( "bar", .02, { }, true );
+	f.input.Pointer( true );
+	CHECK( f.input.CapturedPointerControl( ) == "bar" );
+	f.input.InvalidateLayout( );
+	CHECK( f.input.CapturedPointerControl( ).empty( ) && !f.input.CanActivate( "bar" ) );
+	f.input.PointerPart( "bar", .02, { }, true );
+	f.input.Pointer( true );
+	CHECK( f.input.CapturedPointerControl( ).empty( ) );
+	f.input.SetBounds( { { "bar", { 200, 0, 36, 200, true } }, { "content", { 0, 0, 100, 30, true } } } );
+	CHECK( f.input.Focused( ) == "content" );
+	f.input.Pointer( false );
+	f.input.PointerPart( "bar", .02, { }, true );
+	f.input.Pointer( true );
+	CHECK( f.input.CapturedPointerControl( ) == "bar" );
+	f.input.Reset( f.model );
+	CHECK( f.input.CapturedPointerControl( ).empty( ) && f.input.TakeScrollCommands( ).empty( ) );
+}
+
+static void Quarantine( ) {
+	Fixture f;
+	CHECK( f.input.Focus( "bar" ) );
+	for ( auto key : { MenuInput::Accept, MenuInput::Back, MenuInput::Down } ) {
+		f.input.QuarantineInput( key, true );
+		CHECK( f.input.TakeActions( ).empty( ) && f.input.TakeScrollCommands( ).empty( ) );
+		f.input.Input( key, true );
+		CHECK( f.input.TakeActions( ).empty( ) && f.input.TakeScrollCommands( ).empty( ) );
+		f.input.Input( key, false );
+	}
+	CHECK( f.input.Focus( "bar" ) );
+	f.Step( MenuInput::Down );
+	f.Take( );
+}
+
+int main( ) {
+	EndCaps( );
+	Layout( );
+	Semantics( );
+	Drag( );
+	InvalidLayout( );
+	Quarantine( );
+	std::printf( "PASS %u checks; pure actual Interaction and ScrollGeometry, no layout/native input.\n", checks );
+}

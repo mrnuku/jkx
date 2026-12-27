@@ -528,7 +528,7 @@ def _creation(doc, rect, image, navigation):
 
 def load_browser(doc, rows, chosen, root):
     """Retail loadgame.menu layouts over the session's guarded save window."""
-    from build_retained_screens import objectives_scrollbar
+    doc.state["jk.comment"] = {"type": "string", "initial": ""}
 
     _logo_state(doc)
     doc.state["jk.load"] = {"type": "number", "initial": 0}
@@ -584,13 +584,27 @@ def load_browser(doc, rows, chosen, root):
         if not academy:
             nodes.insert(4, _emblem(doc, "jk2-load-emblem", visible, rect(-122, 49, 398, 398)))
         load = "#str_91210002" if academy else "#str_90070000"
-        nodes.append(caption(prefix + "title", load, rect(*layers[-1][1:]), [1, 1, 1, 1]))
+        white = [1, 1, 1, 1]
+        if not academy:
+            for node, glow in ((nodes[3], .5), (nodes[5], .25)):
+                node["properties"]["image-color"] = colour([glow, glow, glow, 1])
+            desc = caption(prefix + "desc", "#str_90070001", rect(150, 161, 52, 16), white, 16)
+            comment = caption(prefix + "comment", "#str_200001", rect(202, 161, 398, 16), white, 16)
+            for item in (desc, comment):
+                item["properties"]["text-align"] = keyword("left")
+            doc.bind(prefix + "comment.text", comment["id"], "text", _s("jk.comment"))
+            nodes.extend([desc, comment])
+        title_box = (105, 163, 440, 16) if academy else (150, 143, 450, 16)
+        nodes.append(caption(prefix + "title", load, rect(*title_box), [.549, .854, 1, 1] if academy else white, 14))
 
         def button(route, key, x, y, w=130, h=24):
             name = prefix + route
             guarded = route in ("save", "delete", "checkpoint")
             glow = art(route + "-glow", "menu_blendbox2" if guarded else "menu_buttonback", {**FULL, "opacity": number(0)})
-            text = caption(name + "-label", key, {**FULL, "margin-top": length((h * 1.5 - 24) / 2)}, ink)
+            text = caption(name + "-label", key, rect(0, 1, 175, 16) if guarded else
+                           {**FULL, "margin-top": length((h * 1.5 - 24) / 2)}, ink, 16 if guarded else 19)
+            if guarded:
+                text["properties"]["text-align"] = keyword("right")
             states = doc.states(name, {
                 state: [(glow["id"], "opacity", number(1 if hot else 0)),
                         (text["id"], "color", colour([1, 1, 1, 1] if hot else ink[:3] + [.35 if state == "disabled" else 1]))]
@@ -632,6 +646,18 @@ def load_browser(doc, rows, chosen, root):
     doc.bind("jk-shot.image", "jk-shot", "image", _sel(_and(active, chosen), _s("load.shot"), ""))
     doc.bind("jk-shot.top", "jk-shot", "top", _sel(ja, 300, 285))
     parts.append(shot)
+    for ident, x, y, w, h, outcast, academy in (
+            ("picture", 435, 190, 180, 135, [.265, .824, .886, .25], [0, 0, .8, 1]),
+            ("list", 145, 190, 285, 230, [.5, .5, .5, .5], [0, 0, .8, 1])):
+        name = "jk-load-border-" + ident
+        frame = group(name, {**rect(x, y, w, h), "border-width": length(1.5), "border-color": colour(outcast),
+                             "box-sizing": keyword("border-box"), "pointer-events": keyword("none")}, [])
+        doc.bind(name + ".tint", name, "border-color", [_sel(ja, a, b) for a, b in zip(academy, outcast)])
+        doc.bind(name + ".top", name, "top", _sel(ja, 300, 285))
+        if ident == "list":
+            for prop, a, b in (("left", 40, x), ("width", 360, w), ("height", 190, h)):
+                doc.bind(name + "." + prop, name, prop, _sel(ja, a * 1.5, b * 1.5))
+        parts.append(frame)
     cells = []
     for i in range(rows):
         ident = "jk-slot-" + str(i)
@@ -639,22 +665,30 @@ def load_browser(doc, rows, chosen, root):
         slot = {"op": "+", "args": [_s("load.first"), i]}
         selected = _eq(_s("load.selected"), slot)
         shown(ident, {"op": "<", "args": [slot, _s("load.count")]})
-        bar = group(ident + "-bar", {**FULL, "background-color": colour([.25, .48, .85, .58])})
+        doc.state[f"jk.stamp{i}"] = {"type": "string", "initial": ""}
+        # FEEDER_SAVEGAMES accepts the selected row on Enter. Pointer users
+        # first select it, then repeat within the list box double-click time.
+        doc.events["onFirstClick::" + ident] = [
+            {"op": "setState", "values": {"load.pick": i}}, {"op": "action", "action": "select"}]
+        bar = group(ident + "-bar", {**FULL, "background-color": colour([.5, .5, .5, .5])})
         shown(bar["id"], selected)
         children = [bar]
-        for prop, left, width in (("name", 1, 150), ("location", 153, 113)):
+        for prop, left, width in (("name", 7, 150), ("stamp", 160, 108)):
             label_id = ident + "-" + prop
             children.append(caption(label_id, "#str_200001", {**rect(left, 0, width, 16)},
-                                    [.63, .63, .98, 1], 17))
+                                    [.65, .65, 1, 1], 14))
             children[-1]["properties"]["text-align"] = keyword("left")
-            if prop == "location":
-                doc.bind(label_id + ".width", label_id, "width", _sel(ja, 282, 169.5))
-            doc.bind(label_id + ".text", label_id, "text", _s(field + "." + prop))
+            doc.bind(label_id + ".color", label_id, "color",
+                     [_sel(selected, 1, _sel(ja, a, b)) for a, b in ((.615, .65), (.615, .65), (.956, 1))] + [1])
+            if prop == "stamp":
+                doc.bind(label_id + ".width", label_id, "width", _sel(ja, 274.5, 162))
+            doc.bind(label_id + ".text", label_id, "text", _s(f"jk.stamp{i}" if prop == "stamp" else field + ".name"))
         states = doc.states(ident, {
             state: [(ident, "background-color", colour([.34, .41, .67, .45 if hot else 0]))]
             for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
         })
-        cells.append(group(ident, {"position": keyword("relative"), "background-color": colour([0, 0, 0, 0]), "height": length(24), "width": length(100, "%")},
+        cells.append(group(ident, {"position": keyword("relative"), "background-color": colour([0, 0, 0, 0]), "height": length(24), "width": length(100, "%"),
+                                   "flex-shrink": number(0)},
                            children, control={"role": "button", "label": "#str_200001", "event": "loadRow" + str(i),
                                               "context": _s(field + ".context"), "states": states}))
     cells.append(caption("jk-no-saves", "#str_231100", rect(0, 8, 266, 16), [1, 1, 1, 1]))
@@ -663,9 +697,30 @@ def load_browser(doc, rows, chosen, root):
                                    "background-color": colour([0, 0, .5, .25])}, cells))
     for prop, a, b in (("left", 40, 145), ("top", 200, 190), ("width", 344, 269), ("height", 190, 230)):
         doc.bind("jk-list." + prop, "jk-list", prop, _sel(ja, a * 1.5, b * 1.5))
-    parts.append(objectives_scrollbar(doc, "jk-scroll", "jk-list", "9299ff", "ffffff", 621, 285, 345,
-                                      line_step=24, key="#str_200001"))
-    for prop, a, b in (("left", 384, 414), ("top", 200, 190), ("height", 190, 230)):
+    # The original menu dedicates the ends to line arrows. Keep native
+    # wheel, page, capture and keyboard handling on the same scrollbar.
+    def scroll_art(name, leaf, props, additive=False):
+        if additive:
+            props["image-blend"] = keyword("additive")
+        node = picture(name, "", {**props, "pointer-events": keyword("none")}, fit="fill")
+        doc.bind(name + ".image", name, "image", _sel(active, _sel(ja, "q4-decl/jk3/controls/" + leaf,
+                                                                    "q4-decl/jk2/controls/" + leaf), ""))
+        return node
+
+    thumb = group("jk-scroll-thumb", {**absolute(0, 0, 24, 24), "opacity": number(1)},
+                  [scroll_art("jk-grip", "scrollbar_thumb", {**absolute(0, 0, 24, 24)}, True)])
+    track_node = group("jk-scroll-track", absolute(0, 24, 24, 294),
+                       [scroll_art("jk-rail", "scrollbar", dict(FULL), True), thumb])
+    doc.bind("jk-scroll-track.height", "jk-scroll-track", "height", _sel(ja, 234, 294))
+    states = doc.states("jk-scroll", {state: [("jk-scroll-thumb", "opacity", number(.5 if state == "disabled" else 1))]
+                                     for state in ("default", "hover", "focus", "pressed", "disabled")})
+    parts.append(group("jk-scroll", absolute(619.5, 286.5, 24, 342), [
+        scroll_art("jk-up", "scrollbar_arrow_up_a", absolute(0, 0, 24, 24)), track_node,
+        scroll_art("jk-down", "scrollbar_arrow_dwn_a", absolute(left=0, bottom=0, width=24, height=24))],
+        control={"role": "scrollbar", "label": "#str_200001", "viewport": "jk-list", "lineStep": 24,
+                 "lineButtons": True, "minimumThumb": 24, "parts": {"track": "jk-scroll-track", "thumb": "jk-scroll-thumb"},
+                 "states": states}))
+    for prop, a, b in (("left", 383, 413), ("top", 201, 191), ("height", 188, 228)):
         doc.bind("jk-scroll." + prop, "jk-scroll", prop, _sel(ja, a * 1.5, b * 1.5))
     for action, key, x, condition in (
             ("newer", "#str_231425", 405, {"op": ">", "args": [_s("load.first"), 0]}),

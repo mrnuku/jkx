@@ -10,6 +10,7 @@ import time
 
 from convert_kejim_campaign import native_run
 from shared_images import dependencies as shared_images
+from convert_yavin import model_dependencies
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,7 +27,10 @@ LEGACY = ("rancor", "wampa", "r5d2", "r5d2_imp")
 BANK = r"models/jk3/anims/v\d+_[a-z0-9_]+"
 CLIP = rf"{BANK}/(?:clips|[\w-]+\.md5anim)"
 SAMPLE = r"sound/jk3/(?:chars|effects|interface|movers|weapons)/[\w/-]+\.wav"
-SHARED = re.compile(rf"{CLIP}|textures/jkx/[\w./-]+\.(?:jpg|tga)|{SAMPLE}")
+DEBRIS = (r"models/jk3/players/droids/probe_droid_(?:big|sm)leg\.lwo"
+          r"|materials/jk3/md3_[a-f0-9]{8}_md3_\d+\.mtr"
+          r"|textures/jk3/md3_[a-f0-9]{8}_md3_\d+/[\w.-]+\.(?:tga|png|jpg|dds)")
+SHARED = re.compile(rf"{CLIP}|textures/jkx/[\w./-]+\.(?:jpg|tga)|{SAMPLE}|{DEBRIS}")
 
 
 def checked(root, key):
@@ -59,6 +63,8 @@ def local_outputs(scene, declaration):
         if scene == "campaign" else r"(?!)",
         rf"(?:models/jk3/{static}\.lwo|materials/jk3/{static}\.mtr|textures/jk3/{static}\.jpg)"
         if scene == "arena" else r"(?!)",
+        r"(?:effects/jk3/arena_npc_probe_death\.fx|materials/jk3/arena_npc_probe_death\.mtr"
+        r"|textures/jk3/arena_npc_probe_death_\w+\.(?:jpg|tga))" if scene == "arena" else r"(?!)",
         rf"sound/jk3_{stem}\.sndshd",
         r"sound/jk3_arena_(?:r2d2|r5d2|gonk|protocol|mouse)\.sndshd" if scene == "arena" else r"(?!)",
         # Old nested declarations are receipt-owned for cleanup only.
@@ -88,12 +94,30 @@ def scratch_files(scene, pattern):
                 # Yield each file once so rollback can move it atomically.
                 if path.is_file() and "campaign_" not in key and pattern.fullmatch(key.removesuffix(".pending")):
                     yield checked(SOURCE, key)
-    for folder in ("def", "models/jk3", "materials/jk3", "textures/jk3", "sound/jk3", "sound"):
+    for folder in ("def", "effects/jk3", "models/jk3", "materials/jk3", "textures/jk3", "sound/jk3", "sound"):
         for entry in (SOURCE / folder).glob(f"*{scene}_*"):
             for path in entry.rglob("*") if entry.is_dir() else (entry,):
                 key = path.relative_to(SOURCE).as_posix()
                 if path.is_file() and pattern.fullmatch(key.removesuffix(".pending")):
                     yield checked(SOURCE, key)
+
+
+def probe_debris():
+    """Publish only new debris dependencies, leaving existing shared files in place."""
+    models = {f"models/jk3/players/droids/probe_droid_{size}leg.lwo" for size in ("big", "sm")}
+    meshes = [checked(DEST if (DEST / key).exists() else SOURCE, key) for key in models]
+    for key in sorted(models | model_dependencies(SOURCE, meshes, DEST)):
+        source = checked(SOURCE, key)
+        target = checked(DEST, key)
+        if not re.fullmatch(DEBRIS, key):
+            raise ValueError(f"Unexpected probe model dependency {key}")
+        if target.is_file():
+            if source.is_file() and digest(source) != digest(target):
+                raise ValueError(f"Conflicting probe dependency {key}")
+        elif source.is_file():
+            yield key
+        else:
+            raise FileNotFoundError(key)
 
 
 def legacy_files(declaration):
@@ -230,6 +254,11 @@ def stage(args):
         if declaration not in keys or any(key.endswith(".pending") for key in keys):
             raise ValueError(f"Incomplete native export {label}")
         if scene == "arena":
+            required = {"effects/jk3/arena_npc_probe_death.fx", "materials/jk3/arena_npc_probe_death.mtr",
+                        "sound/jk3_arena_npc_probe_death.sndshd"}
+            if missing := required - keys:
+                raise ValueError(f"Incomplete probe explosion {sorted(missing)}")
+            keys.update(probe_debris())
             # A cached static model may serve multiple NPC names. Check the
             # actual declaration before publishing any part of its asset set.
             text = (SOURCE / declaration).read_text(encoding="utf-8")

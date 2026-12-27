@@ -326,6 +326,11 @@ def academy_cast(recipe, stem):
     recipe.campaign("students")
     recipe.require(
         "def/jk3_duelists.def",
+        "effects/jk3/explosions/probeexplosion1.fx",
+        "materials/jk3/explosions/probeexplosion1.mtr",
+        "sound/jk3_explosions_probeexplosion1.sndshd",
+        "models/jk3/players/droids/probe_droid_bigleg.lwo",
+        "models/jk3/players/droids/probe_droid_smleg.lwo",
         "def/jk3_intro.def",
         "def/jk3_students.def",
     )

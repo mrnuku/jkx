@@ -4178,3 +4178,9 @@ Academy MP debits the infantry burst before NPC_CheckAttackScript. A callback re
 ### XL340 Creation and flight
 
 Both campaign G_Animate paths sample a nonclient GLM root until frame plus one reaches the end. Verify freeze and task completion on an imported skeletal range before extending Event_AdvanceModelFrame beyond its rigid model path.
+
+### XL360 Classic load and probe effects
+
+Raven G_Animate runs for eligible nonclients in both releases. A brush retains EF_SHADER_ANIM in parm 8 and its frame in parm 9. A manual seek suspends endpoint completion, including after USE. Clearing the flag resumes the same clock. Test coolant_power in kejim_base and scriptname_lava in t1_surprise. The prop converter still needs GLM root ranges before the frame-plus-one freeze can be checked.
+
+Both ClientCommand implementations send argv(1) as the complete music string. The shared campaign command accepts quoted pairs, resolves active world and target declarations without firing their scripts, and searches the current title's converted profiles. Repeating CS_MUSIC does not restart playback. Unsupported literal tracks warn without stopping the current cue. Check profile changes and repeated requests through both campaign controllers. Runtime lookup of arbitrary unconverted files remains outside this adapter.

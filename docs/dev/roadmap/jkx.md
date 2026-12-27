@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL360.** [Classic load and probe effects](../jkx-presentation-source-inventory.md#xl360-classic-load-and-probe-effects) restores Classic save and arena rows, campaign frame and score control, Academy contacts and probe effects. Release and focused fixtures passed. Visual checks and foot contact measurements remain open.
+
 **XL350.** [Classic controls and trails](../jkx-presentation-source-inventory.md#xl350-classic-controls-and-trails) restores skin scrolling and saber focus, Duel and Siege host choices, emitter spacing and speeder decisions. Release and focused fixtures passed. Live review remains open.
 
 **XL340.** [Creation and flight](../jkx-presentation-source-inventory.md#xl340-creation-and-flight) groups Classic RmlUi creation, host controls, Sight, loops and fighter control. Focused fixtures passed. Visual, audio and network checks remain open.

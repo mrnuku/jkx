@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Classic load screens show save timestamps. A single click selects a save and a double click loads it. Classic multiplayer lists use each game's map colors.
+- Academy probe droids use their original explosion after refreshing the converted cast. Rotating cylindrical effects keep their shape.
+- Both campaigns accept `playmusic` for converted tracks and score profiles.
+
 - The Academy skin picker shows a horizontal scrollbar when needed. Saber colors brighten on focus.
 - Duel hosts can set a win limit. Academy Siege hosts can toggle side switching after refreshing the converted arena text.
 - Speeder riders can look behind with Use and strafe. Moving debris trails follow the original games’ spacing and timing.

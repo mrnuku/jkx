@@ -8,6 +8,10 @@ static_assert( !jkx::ChangeTargetMusic( jkx::gameVariant_t::JK2MP, false ) );
 static_assert( !jkx::ChangeTargetMusic( jkx::gameVariant_t::NONE, false ) );
 static_assert( !jkx::ChangeTargetMusic( jkx::gameVariant_t::JK3MP, true ) );
 static_assert( !jkx::ChangeTargetMusic( jkx::gameVariant_t::JK3SP, true ) );
+static_assert( !jkx::ChangeTargetMusic( jkx::gameVariant_t::JK2SP, true ) );
+static_assert( !jkx::TryScoreProfile( true, false ) );
+static_assert( jkx::TryScoreProfile( true, true ) );
+static_assert( jkx::TryScoreProfile( false, false ) );
 
 static_assert( jkx::ArenaLevelMusic( jkx::gameVariant_t::JK2MP, false ) );
 static_assert( jkx::ArenaLevelMusic( jkx::gameVariant_t::JK3MP, false ) );

@@ -2902,3 +2902,7 @@ Since be9dc3541 Academy MP infantry can aim and request fire after a script call
 ### XL350 Classic controls and trails
 
 RiderBlasterPose keeps mounted attacks ahead of the campaign look and idle loops. A look has no gun suffix. Check both directions at rest and during recovery. The Academy saber branch preserves its own hand state.
+
+### XL360 Classic load and probe effects
+
+ExportAcademyWalkerRocket shares the campaign output promotion step with the probe importer. Only newly written dependencies enter the batch. A failed promotion removes the staged subset and remaining owned files. Verify a repeated rocket binding without taking ownership of an installed model.

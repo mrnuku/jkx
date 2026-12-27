@@ -9193,3 +9193,13 @@ Related checks for the next export and playback pass
 - **Pose.** Outcast has Mark I and II model, GLA and animsounds files. Academy has the probe rig but no equivalent Mark folders. The Mark sound fixture requires a matching rig and clip set. Keep missing media separate from event playback.
 - **Preview.** Outcast ships neither ui/character.menu nor playerchoice.txt. The six Academy definitions remain the consumers of PublishCreation. Do not expose a fabricated Outcast chooser to satisfy the shared OpenJK adapter.
 - **Match dispatch.** Both campaign CG_ConfigStringModified paths handle replacement of a CS_MODELS entry. Map selection invalidates the retained host summary, but does not exercise a live model replacement. Verify a changed model index on an already visible entity before closing that outcome.
+
+### XL360 Classic load and probe effects
+
+Both SP loadgame.menu layouts use FEEDER_SAVEGAMES comments and timestamps. The RmlUi list uses the original column positions, selection highlight, title colors and line buttons. Outcast repeats the comment by the preview. Keep the localized native date and time. Item_ListBox_HandleKey allows 300 ms for a double click. A first pointer release selects a row even if it is current. The next release must match its subject and generation. Keyboard activation remains immediate. Check rapid reordering and confirmation on real saves.
+
+The two createserver.menu compact map feeders use text rows, title-specific background alpha, selection wash and hover and focus outlines. Right click selects. Reselecting a JK row keeps focus. Mode changes restart selection at the first eligible arena for the title. Q4 tiles and map-cycle badges remain available. Compare the mixed list and a mode with no eligible map. Full screen fidelity awaits visual review.
+
+Both SP ClientCommand paths publish playmusic through CS_MUSIC. See [score dispatch](jkx-mission-source-inventory.md#xl360-classic-load-and-probe-effects). For the probe explosion see [droid contacts](jkx-npc-source-inventory.md#xl360-classic-load-and-probe-effects). Raven CCylinder::Draw in all four games extends along local axis zero. The native renderer now scales each Raven basis vector before applying its orientation. Weapon and item rings still need graph and bolt bindings. Check a rotating owner and delayed particle births.
+
+Release and focused checks passed with LLVM 23.1.7. The retained suite reported 1183 checks, 128 server cards, 180 holds and 203 prompt checks. The native harness passed 112 scene and 163 scrollbar checks. The staged game DLL matched the linked module. No live match, campaign or visual qualification in this batch.

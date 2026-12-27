@@ -537,7 +537,6 @@ static bool ArenaFlightMedia( assetSet_t &assets, const idStr &root, const idStr
 		{ "remote", "remote_hiss", "hiss.wav", false },
 		{ "probe", "probe_hover", "probedroidloop.wav", true },
 		{ "probe", "probe_fire", "fire.mp3", false },
-		{ "probe", "droid_death", "death1.mp3", false },
 		{ "probe", "anger", "anger1.wav", false },
 		{ "probe", "talk1", "probetalk1.mp3", false },
 		{ "probe", "talk2", "probetalk2.mp3", false },
@@ -746,10 +745,15 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		} else if ( model == "interrogator" ) {
 			fields +=
 				"\"use_aas\" \"aas48\"\n\"fx_interrogator_death\" \"effects/weapons/grenadelauncher/detonate.fx\"\n";
+		} else if ( remote ) {
+			fields += "\"use_aas\" \"aas48\"\n\"def_remote_bolt\" \"remote_droid_bolt\"\n\"fx_droid_death\" "
+					  "\"effects/jk2/small_explode\"\n";
 		} else {
-			fields += remote ? "\"use_aas\" \"aas48\"\n\"def_remote_bolt\" \"remote_droid_bolt\"\n\"fx_droid_death\" "
-							   "\"effects/jk2/small_explode\"\n"
-							 : "\"use_aas\" \"aas_probe\"\n\"fx_droid_death\" \"effects/jk2/probe_explosion\"\n";
+			const idStr death = idStr( outputNamespace.assets ) + "/" + scene + "_npc_" + role + "_death";
+			if ( !ExportAcademyProbeExplosion( base, assets, death, true, work, output, owned ) ) {
+				return false;
+			}
+			fields += "\"use_aas\" \"aas_probe\"\n\"fx_droid_death\" \"effects/" + death + "\"\n";
 		}
 	}
 	if ( !campaign && !idStr::Icmp( profile.GetString( "weapon" ), "WP_MELEE" ) ) {

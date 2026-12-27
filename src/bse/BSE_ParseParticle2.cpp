@@ -1342,7 +1342,8 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 	}
 	while (src->ReadToken(&token)) {
 		if (token == "}") {
-			if ( ( mSheetFrames && ( mMaterialChoices != 2 * mSheetFrames || GetTrailType( ) != TRAIL_NONE ) ) ||
+			if ( ( mSheetFrames && ( mMaterialChoices != ( mSheetRates[ 1 ] ? 2 : 1 ) * mSheetFrames ||
+									 GetTrailType( ) != TRAIL_NONE ) ) ||
 				 ( mMaterialChoices > 1 && ( !mMaterial || GetTrailType( ) == TRAIL_MOTION ) ) ||
 				 ( mRavenCylinder.x && mRavenEmitter ) ) {
 				return false;
@@ -1415,14 +1416,15 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if (debrisDef && game) {
 				game->CacheDictionaryMedia(&debrisDef->dict);
 			}
-		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenSheets" ) ) {
+		} else if ( mType == PTYPE_SPRITE && ( !token.Icmp( "ravenSheets" ) || !token.Icmp( "ravenAlphaSheet" ) ) ) {
 			if ( mSheetFrames || mMaterialChoices != 1 ) {
 				return false;
 			}
 			mSheetFrames	 = src->ParseInt( );
 			mSheetRates[ 0 ] = src->ParseInt( );
-			mSheetRates[ 1 ] = src->ParseInt( );
-			if ( mSheetFrames < 2 || mSheetFrames > 8 || mSheetRates[ 0 ] < 1 || mSheetRates[ 1 ] < 1 ) {
+			const bool alpha = !token.Icmp( "ravenAlphaSheet" );
+			mSheetRates[ 1 ] = alpha ? 0 : src->ParseInt( );
+			if ( mSheetFrames < 2 || mSheetFrames > 8 || mSheetRates[ 0 ] < 1 || ( !alpha && mSheetRates[ 1 ] < 1 ) ) {
 				return false;
 			}
 		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ||

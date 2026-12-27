@@ -1067,7 +1067,7 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 				// FX_SET_SHADER_TIME starts at this particle's birth. Do not
 				// restart all sheets when a delayed sibling is issued.
 				sheet = openq4::bse::SampleRavenSheet( slot, pt->mSheetFrames, pt->mSheetRates[ slot ],
-													   p->ShaderAge( time ) );
+													   p->ShaderAge( time ), !pt->mSheetRates[ 1 ] );
 				slot  = sheet.first;
 				if ( slot < 0 ) {
 					return true;
@@ -1110,8 +1110,8 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 		}
 		if (drew) {
 			if ( sheet.first >= 0 ) {
-				// One evaluation supplies both additive stages. Their rgbGen
-				// is the wave itself, independent of the sprite's tint.
+				// explosion1_a waves alpha and keeps the sprite tint. The
+				// additive variants use the wave itself for rgbGen.
 				srfTriangles_t *next =
 					sheet.next >= 0 && sheet.weight ? model->Surface( mSurfaceIndex + sheet.next )->geometry : NULL;
 				if ( next && ( next->numVerts + 4 > next->numAllocedVerts ||
@@ -1120,11 +1120,19 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 				}
 				for ( int i = 0; i < 4; ++i ) {
 					idDrawVert &v = tri->verts[ tri->numVerts - 4 + i ];
-					v.color[ 0 ] = v.color[ 1 ] = v.color[ 2 ] = 255 - sheet.weight;
+					if ( pt->mSheetRates[ 1 ] ) {
+						v.color[ 0 ] = v.color[ 1 ] = v.color[ 2 ] = 255 - sheet.weight;
+					} else {
+						v.color[ 3 ] = 255 - sheet.weight;
+					}
 					if ( next ) {
 						idDrawVert &copy = next->verts[ next->numVerts + i ];
 						copy			 = v;
-						copy.color[ 0 ] = copy.color[ 1 ] = copy.color[ 2 ] = sheet.weight;
+						if ( pt->mSheetRates[ 1 ] ) {
+							copy.color[ 0 ] = copy.color[ 1 ] = copy.color[ 2 ] = sheet.weight;
+						} else {
+							copy.color[ 3 ] = sheet.weight;
+						}
 					}
 				}
 				if ( next ) {

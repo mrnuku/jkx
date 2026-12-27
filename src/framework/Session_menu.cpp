@@ -9421,6 +9421,8 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 								game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
 							}
 							retainedPagePending->SetStateInt( "jk.load", jaden ? 3 : 2 );
+							PublishRetainedLoadRows( retainedPagePending );
+							PublishRetainedLoadSave( retainedPagePending, NULL );
 							retainedPagePending->StateChanged( common->GetPresentationTime( ) );
 						}
 					}
@@ -9974,6 +9976,20 @@ void idSessionLocal::PublishRetainedLoadRows( idUserInterface *gui ) {
 			location = retainedLoadLocations[ index ];
 		}
 		const idStr context = index < retainedLoadSlots.Num() ? va( "%d:%s", retainedSaveGeneration, retainedLoadSlots[ index ].c_str() ) : "";
+		// FEEDER_SAVEGAMES uses the save comment and local timestamp.
+		// Keep the location available to the native browser and its sort.
+		if ( !IsRetainedSavePage( gui ) && gui->State( ).GetInt( "jk.load" ) ) {
+			idStr date;
+			idStr time;
+			if ( index < retainedLoadTimes.Num( ) ) {
+				Session_RetainedSaveStamp( retainedLoadTimes[ index ], date, time );
+				if ( !time.IsEmpty( ) ) {
+					date += " ";
+					date += time;
+				}
+			}
+			gui->SetStateString( va( "jk.stamp%d", row ), date.c_str( ) );
+		}
 		gui->SetStateString( va( "%s.row%d.context", list, row ), context.c_str() );
 		gui->SetStateString( va( "%s.row%d.name", list, row ), name.c_str() );
 		gui->SetStateString( va( "%s.row%d.location", list, row ), location.c_str() );
@@ -10002,6 +10018,11 @@ void idSessionLocal::PublishRetainedLoadSave( idUserInterface *gui, const char *
 		shot = Session_RetainedSaveShot( slot, description, described, RETAINED_LOAD_GENERIC_SHOT );
 		Session_RetainedSaveStamp( retainedLoadTimes[ retainedLoadSelected ], date, time );
 		Session_RetainedSaveDetails( slot, skill, played );
+	}
+	if ( gui->State( ).GetInt( "jk.load" ) == 2 ) {
+		gui->SetStateString( "jk.comment", retainedLoadSelected >= 0 && retainedLoadSelected < retainedLoadNames.Num( )
+											   ? retainedLoadNames[ retainedLoadSelected ].c_str( )
+											   : "" );
 	}
 	gui->SetStateInt( "load.selected", retainedLoadSelected );
 	gui->SetStateString( "load.context", context.c_str() );
@@ -11914,9 +11935,12 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 	}
 	for ( int row = 0; row < RETAINED_CREATE_MAP_ROWS; ++row ) {
 		const int index = retainedCreateMapFirst + row;
-		idStr name, shortPath, rowShot, cycleBadge;
+		idStr	  name, shortPath, rowShot, cycleBadge, arenaTitle;
 		if ( index < retainedCreateMaps.Num() ) {
 			const idDict *dict = fileSystem->GetMapDecl( retainedCreateMaps[ index ] );
+			if ( dict->FindKey( "arenaOrder" ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+				arenaTitle = dict->GetString( "title" );
+			}
 			const char *path = dict->GetString( "path" );
 			const char *key = dict->GetString( "name" );
 			name = common->GetLanguageDict()->GetString( key[0] != '\0' ? key : path );
@@ -11934,6 +11958,7 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 		}
 		gui->SetStateString( va( "create.map%d", row ), name.c_str() );
 		gui->SetStateString( va( "create.map%d.path", row ), shortPath.c_str() );
+		gui->SetStateString( va( "create.map%d.title", row ), arenaTitle.c_str( ) );
 		gui->SetStateString( va( "create.map%d.shot", row ), rowShot.c_str() );
 		gui->SetStateString( va( "create.map%d.cycle", row ), cycleBadge.c_str() );
 	}
@@ -13050,6 +13075,32 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 		if ( value < 0 || value >= RETAINED_CREATE_GAMETYPE_COUNT ) {
 			common->Warning( "retained UI: Create Server asked for game type %d", value );
 			return;
+		}
+		// Both Raven UI_NetGameType_HandleKey implementations reset FEEDER_ALLMAPS
+		// to row zero. Keep that row in the chosen title when both are installed.
+		// An explicit search or All Modes view keeps its own selection.
+		if ( value != Session_RetainedCreateGameType( ) && !retainedCreateMapAllModes &&
+			 retainedCreateMapSearch.IsEmpty( ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+			 retainedCreateMapSelected >= 0 && retainedCreateMapSelected < retainedCreateMaps.Num( ) ) {
+			const idDict *selected = fileSystem->GetMapDecl( retainedCreateMaps[ retainedCreateMapSelected ] );
+			if ( selected && selected->FindKey( "arenaOrder" ) ) {
+				const idStr title = selected->GetString( "title" );
+				idStr		first;
+				int			order = 0;
+				const int	count = fileSystem->GetNumMaps( );
+				for ( int i = 0; i < count; ++i ) {
+					const idDict *map = fileSystem->GetMapDecl( i );
+					if ( map && map->FindKey( "arenaOrder" ) && !title.Icmp( map->GetString( "title" ) ) &&
+						 ( first.IsEmpty( ) || map->GetInt( "arenaOrder" ) < order ) &&
+						 MapSupportsStartServerGameType( map, RETAINED_CREATE_GAMETYPES[ value ] ) ) {
+						first = map->GetString( "path" );
+						order = map->GetInt( "arenaOrder" );
+					}
+				}
+				if ( !first.IsEmpty( ) ) {
+					cvarSystem->SetCVarString( "si_map", first.c_str( ), CVAR_ARCHIVE );
+				}
+			}
 		}
 		cvarSystem->SetCVarString( "si_gameType", RETAINED_CREATE_GAMETYPES[ value ], CVAR_ARCHIVE );
 		cvarSystem->SetCVarString( "gui_createServerGameType", RETAINED_CREATE_GAMETYPES[ value ], CVAR_ARCHIVE );

@@ -1752,6 +1752,8 @@ def _adaptive_map_card(doc: Document, index: int, is_tile: dict, tile_3col: dict
     path_key = f"create.map{index}.path"
     shot_key = f"create.map{index}.shot"
     cycle_key = f"create.map{index}.cycle"
+    title_key = f"create.map{index}.title"
+    doc.state[title_key] = {"type": "string", "initial": ""}
     doc.state[name_key] = {"type": "string", "initial": ""}
     doc.state[path_key] = {"type": "string", "initial": ""}
     doc.state[shot_key] = {"type": "string", "initial": ""}
@@ -1877,26 +1879,64 @@ def _adaptive_map_card(doc: Document, index: int, is_tile: dict, tile_3col: dict
         "pointer-events": keyword("none"),
     }, [plate, tile_shot, tile_scrim, list_shot, hover, sel_node, focus_rail, cycle_badge, code_badge, meta])
 
+    # createserver.menu FEEDER_ALLMAPS. Draw the original text-only row for
+    # converted arenas. The tile view and cycle builder retain their badges.
+    academy = {"op": "==", "args": [{"state": title_key}, "jk3"]}
+    arena = {"op": "||", "args": [academy, {"op": "==", "args": [{"state": title_key}, "jk2"]}]}
+    compact = {"op": "&&", "args": [arena, {"op": "&&", "args": [
+        {"op": "!", "args": [is_tile]}, {"op": "!=", "args": [{"state": "create.tab"}, len(CREATE_TABS)]}]}]}
+    classic = f"{ident}-classic"
+    doc.bind(f"{ident}-inner.display", inner["id"], "display", {"op": "select", "args": [compact, "none", "block"]})
+    row_title = label(classic + "-name", PLACEHOLDER, {
+        **absolute(left=9, right=3, top=0, bottom=0), **typeface("profont", 15.75, 30, [.65, .65, 1, 1]),
+        "white-space": keyword("nowrap"), "overflow": keyword("hidden"), "text-overflow": keyword("ellipsis"),
+        "pointer-events": keyword("none"),
+    })
+    doc.bind(classic + ".name", row_title["id"], "text", {"state": name_key})
+    doc.bind(classic + ".ink", row_title["id"], "color", [
+        {"op": "select", "args": [academy, ja, jo]} for ja, jo in ((.615, .65), (.615, .65), (.956, 1))] + [1])
+    highlight = group(classic + "-selected", {
+        **FULL, "display": keyword("none"), "background-color": colour([.25, .464, .578, .5]), "pointer-events": keyword("none"),
+    }, [])
+    doc.bind(classic + ".selected", highlight["id"], "display", {"op": "select", "args": [selected, "block", "none"]})
+    outline = group(classic + "-outline", {
+        **FULL, "border-width": length(1), "border-color": colour([.79, .64, .22, 1]),
+        "opacity": number(0), "pointer-events": keyword("none"),
+    }, [])
+    classic_row = group(classic, {
+        "position": keyword("relative"), "display": keyword("none"), "width": length(100, "%"), "height": length(100, "%"),
+        "background-color": colour([0, 0, .5, .25]), "pointer-events": keyword("none"),
+    }, [highlight, row_title, outline])
+    doc.bind(classic + ".display", classic, "display", {"op": "select", "args": [compact, "block", "none"]})
+    doc.bind(classic + ".bg", classic, "background-color", [0, 0, .5, {"op": "select", "args": [academy, .75, .25]}])
+
     event = f"mapRow{index}"
+    pick = [{"op": "setState", "values": {"create.pick": index}}, {"op": "action", "action": "createMap"}]
+    doc.events["onRightClick::" + ident] = [{"op": "if", "condition": compact, "then": pick}]
     doc.events[event] = [
         {"op": "if", "condition": {"op": "==", "args": [{"state": "create.tab"}, len(CREATE_TABS)]},
          "then": [{"op": "setState", "values": {"create.pick": index}}, {"op": "action", "action": "createCycleAddRow"}],
          "else": [
-             {"op": "if", "condition": selected,
+             {"op": "if", "condition": {"op": "&&", "args": [selected, {"op": "!", "args": [compact]}]},
               "then": [{"op": "focus", "control": "create_start"}],
-              "else": [{"op": "setState", "values": {"create.pick": index}}, {"op": "action", "action": "createMap"}]}
+              "else": pick}
          ]}
     ]
     ids = doc.states(ident, {
         "default": [(f"{ident}-hover", "opacity", number(0)), (f"{ident}-focus", "opacity", number(0)),
+                    (outline["id"], "opacity", number(0)),
                     (f"{ident}-name", "color", colour([1, 1, 1, 0.94]))],
         "hover": [(f"{ident}-hover", "opacity", number(1)), (f"{ident}-focus", "opacity", number(0)),
+                  (outline["id"], "opacity", number(.5)),
                   (f"{ident}-name", "color", colour([1, 1, 1, 1]))],
         "focus": [(f"{ident}-hover", "opacity", number(0.5)), (f"{ident}-focus", "opacity", number(1)),
+                  (outline["id"], "opacity", number(1)),
                   (f"{ident}-name", "color", colour(rgb(ORANGE)))],
         "pressed": [(f"{ident}-hover", "opacity", number(1)), (f"{ident}-focus", "opacity", number(1)),
+                    (outline["id"], "opacity", number(1)),
                     (f"{ident}-name", "color", colour(rgb(ORANGE)))],
         "disabled": [(f"{ident}-hover", "opacity", number(0)), (f"{ident}-focus", "opacity", number(0)),
+                     (outline["id"], "opacity", number(0)),
                      (f"{ident}-name", "color", colour([1, 1, 1, 0.35]))],
     })
 
@@ -1910,12 +1950,15 @@ def _adaptive_map_card(doc: Document, index: int, is_tile: dict, tile_3col: dict
         "position": keyword("relative"), "display": keyword("none"), "box-sizing": keyword("border-box"),
         "width": length(50, "%"), "height": length(112),
         "padding-right": length(6), "padding-bottom": length(6), "flex-shrink": number(0),
-    }, [inner], control={"role": "button", "label": PLACEHOLDER, "event": event, "states": ids})
+    }, [inner, classic_row], control={"role": "button", "label": PLACEHOLDER, "event": event, "states": ids})
     doc.bind(f"{ident}.display", ident, "display", {"op": "select", "args": [visible, "block", "none"]})
     doc.bind(f"{ident}.width", ident, "width", {"op": "select", "args": [is_tile, tile_w, 100.0]})
-    doc.bind(f"{ident}.height", ident, "height", {"op": "select", "args": [is_tile, tile_h, list_h]})
+    classic_h = {"op": "select", "args": [vr_cond, list_h, text_times(30.0)]}
+    doc.bind(f"{ident}.height", ident, "height", {"op": "select", "args": [is_tile, tile_h,
+             {"op": "select", "args": [compact, classic_h, list_h]}]})
     doc.bind(f"{ident}.padding-right", ident, "padding-right", {"op": "select", "args": [is_tile, 6.0, 0.0]})
-    doc.bind(f"{ident}.padding-bottom", ident, "padding-bottom", {"op": "select", "args": [is_tile, 6.0, 3.0]})
+    doc.bind(f"{ident}.padding-bottom", ident, "padding-bottom", {"op": "select", "args": [is_tile, 6.0,
+             {"op": "select", "args": [compact, 0.0, 3.0]}]})
     return slot
 
 

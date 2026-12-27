@@ -161,12 +161,17 @@ ScrollbarView::PointerResult ScrollbarView::PointerPart(Rml::Element* hit,float 
     PointerResult result;const auto captured=interaction.CapturedPointerControl();
     for(const auto& [id,e]:impl->entries) {
         if(!captured.empty() && captured!=id)continue;
-        if(captured!=id && (!interaction.CanActivate(id)||!Within(hit,e.track)))continue;
-        result.control=id;result.thumb=Within(hit,e.thumb);Rml::Vector2f point{x,y};
-        if(!e.readback.available || e.readback.geometry.track<=0 || !std::isfinite(x)||!std::isfinite(y)||!e.track->Project(point)) {
-            result.invalidProjection=true;return result;
-        }
-        point-=e.track->GetAbsoluteOffset(Rml::BoxArea::Content);
+		if ( captured != id &&
+			 ( !interaction.CanActivate( id ) || !Within( hit, e.spec.lineButtons ? e.owner : e.track ) ) )
+			continue;
+		result.control = id;
+		result.thumb   = Within( hit, e.thumb );
+		Rml::Vector2f point{ x, y };
+		if ( !e.readback.available || e.readback.geometry.track <= 0 || !std::isfinite( x ) || !std::isfinite( y ) ||
+			 !e.track->Project( point ) ) {
+			result.invalidProjection=true;return result;
+		}
+		point-=e.track->GetAbsoluteOffset(Rml::BoxArea::Content);
         const double fraction=(e.spec.vertical?point.y:point.x)/e.readback.geometry.track;
         if(!std::isfinite(fraction))result.invalidProjection=true;else result.fraction=fraction;
         return result;

@@ -262,6 +262,13 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.RunEvent( "loadRow1", .25, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<double>( runtime.GetState( ).at( "load.pick" ) ) == 1,
 			   "Classic row requests selection" );
+		Check( runtime.SetState( { { "load.selected", 1.0 } }, error, .26 ) &&
+				   runtime.RunEvent( "onFirstClick::jk-slot-1", .27, effects, error ) && effects.actions.size( ) == 1 &&
+				   effects.actions.front( ).action == "select",
+			   "A selected save still waits for the second pointer click" );
+		Check( runtime.RunEvent( "loadRow1", .28, effects, error ) && effects.actions.size( ) == 1 &&
+				   effects.actions.front( ).action == "save",
+			   "Repeat click or keyboard activation loads the selected save" );
 		Check( runtime.RunEvent( "deleteRequested", .3, effects, error ) && effects.actions.empty( ) &&
 				   std::get<double>( runtime.GetState( ).at( "load.deleteGeneration" ) ) == 73,
 			   "Classic deletion first confirms guarded generation" );

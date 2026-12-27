@@ -20,6 +20,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		SHOT_SPRAY,
 		CAMPAIGN_EFFECT,
 		PROBE_HEAD,
+		PROBE_EXPLOSION,
 		DROID_EXPLOSION
 	};
 
@@ -81,6 +82,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "large_fast_steam2", PARTICLES, true, false },
 												{ "volumetric/byss_air", PARTICLES, false, true },
 												{ "droidexplosion1", DROID_EXPLOSION, true, false },
+												{ "explosions/probeexplosion1", PROBE_EXPLOSION, false, true },
 												{ "explosions/droidexplosion1", DROID_EXPLOSION, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
@@ -162,6 +164,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 					break;
 				case DROID_EXPLOSION:
 					ok = ExportDroidExplosion( assets, root, entry.path, multiplayer, work, output, owned );
+					break;
+				case PROBE_EXPLOSION:
+					ok = ExportAcademyProbeExplosion( base, assets, root, multiplayer, work, output, owned );
 					break;
 				case SPARK:
 				case EXPLOSION:

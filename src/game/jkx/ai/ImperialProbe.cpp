@@ -445,7 +445,11 @@ void jkxImperialProbe::OnDeath( ) {
 	const idVec3 origin = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::ProbeDeathOffset( ) );
 	gameLocal.PlayEffect( spawnArgs, "fx_probe_death", origin, idVec3( 0, 0, 1 ).ToMat3( ) );
 	int soundLength = 0;
-	StartSound( "snd_probe_death", SND_CHANNEL_ANY, 0, false, &soundLength );
+	// Academy's DeathFX graph plays its own explosion at the raised origin.
+	// Outcast keeps the separate actor channel alive until its cue finishes.
+	if ( *spawnArgs.GetString( "snd_probe_death" ) ) {
+		StartSound( "snd_probe_death", SND_CHANNEL_ANY, 0, false, &soundLength );
+	}
 	GetPhysics( )->SetContents( 0 );
 	Hide( );
 	PostEventMS( &EV_Remove, Max( 1000, soundLength ) );

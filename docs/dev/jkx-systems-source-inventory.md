@@ -1362,3 +1362,7 @@ Mount spawn initializes the Academy campaign fighter deadline. Arena station own
 ### XL350 Classic controls and trails
 
 ReadRunnerStage accepts density and variance as separate ranges for model emitters. Non-model stages retain their own grammar. Check missing range endpoints and scalar defaults before publishing a runner.
+
+### XL360 Classic load and probe effects
+
+InitConsoleCommands registers playmusic alongside campaign commands. The callback rejects multiplayer, missing player or world and unset campaign title before reading the score. No save or packet fields change. Check both campaign titles and a multiplayer console request.

@@ -215,6 +215,7 @@ struct ScrollSpec {
     std::string viewport, track, thumb;
     bool vertical = true;
     double lineStep = 36, minimumThumb = 36; // Authored dp, converted once by layout.
+	bool		lineButtons = false;			  // End caps outside the track move one row.
 };
 struct ChoiceSpec {
 	std::string popup, viewport, content, valueText;
