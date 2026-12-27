@@ -492,8 +492,8 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 	} else if ( st->GetRavenBurst( ) ) {
 		// Unattached delayed primitives keep the dispatch transform. Never
 		// extrapolate the emitter's last movement to a future birth.
-		mInitEffectPos = effect->GetOriginalOrigin( );
-		mInitAxis	   = effect->GetOriginalAxis( );
+		mInitEffectPos = st->GetRavenBolt( ) ? effect->GetCurrentOrigin( ) : effect->GetOriginalOrigin( );
+		mInitAxis	   = st->GetRavenBolt( ) ? effect->GetCurrentAxis( ) : effect->GetOriginalAxis( );
 		st->SpawnRavenOffset( mInitAxis, mInitPos, mVelocity, mAcceleration, orientationNormal );
 	} else {
 		mInitEffectPos = effect->GetCurrentOrigin();
@@ -1104,8 +1104,6 @@ void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birt
 			emitterAngles[ i ] += GetInitRotation( )[ i ] * 360.0f;
 			emitterRate[ i ] = ( GetDestRotation( )[ i ] - GetInitRotation( )[ i ] ) * 360.0f;
 		}
-		emitterPosition = mInitPos;
-		emitterVelocity = mVelocity;
 		if ( pt->mRavenEmitter ) {
 			emitterDensity	= openq4::bse::RavenRange( pt->mRavenDensity.x, pt->mRavenDensity.y, rvRandom::flrand );
 			emitterVariance = openq4::bse::RavenRange( pt->mRavenVariance.x, pt->mRavenVariance.y, rvRandom::flrand );
@@ -1133,6 +1131,12 @@ void rvModelParticle::TraceCylinder( rvBSE *effect, rvParticleTemplate *pt, floa
 void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float time ) {
 	if ( modelStamp == effect->GetPresentationMsec( ) ) {
 		return;
+	}
+	if ( modelStamp < 0 ) {
+		// AdmitBirth applies late motion after FinishSpawn. Begin the trail
+		// at the adjusted position, without replaying the missed interval.
+		emitterPosition = mInitPos;
+		emitterVelocity = mVelocity;
 	}
 	modelStamp		 = effect->GetPresentationMsec( );
 	const idVec3 old = emitterPosition;

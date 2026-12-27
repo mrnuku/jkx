@@ -756,6 +756,7 @@ def dialogs(doc: Document) -> list:
     gate(doc, "discard_apply_changes", APPLY_EXIT)
     from retained_jedi import video_warning
     doc.state["jk.setup"] = {"type": "number", "initial": 0}
+    doc.state["jk.more"] = {"type": "boolean", "initial": False}
     stock = both(DISCARD_LIVE, op("==", st("jk.setup"), 0))
     discard = dialog(doc, "discard", "#str_230014", [], [apply_exit, keep_editing, drop], stock, "discard_keep_editing",
                      "continueEditing")
@@ -1355,7 +1356,8 @@ def system_document(touch: bool = False) -> dict:
 
     # The pages' bounds hold every list the rows unfold.
     def activate(focus: list) -> list:
-        return [{"op": "setState", "values": {"page.discardVisible": False}}, {"op": "action", "action": "begin"}, *focus]
+        return [{"op": "setState", "values": {"page.discardVisible": False}}, {"op": "action", "action": "begin"}, *focus,
+                {"op": "if", "condition": st("jk.more"), "then": [{"op": "call", "event": "tab_image"}]}]
     # SCREEN's first rows show only on desktop (or with several displays); mobile opens on VSync.
     device_shown = next(binding["value"]["args"][0] for binding in doc.bindings if binding["id"] == "settings_display_device.display")
     focus = lambda control: {"op": "focus", "control": control}

@@ -1407,6 +1407,24 @@ int main() {
         CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0") && commonObject.quits==before);
         CHECK(!s.guiActive->named.empty() && s.guiActive->named.back()==(request=="loadBack"?"jkShow":request=="loadNewGame"?"jkRankShow":"jkQuitShow"));
     }
+    for (int title : {2,3}) for (const std::string route : {"back","new","exit","load"}) {
+        auto s = Session(true);
+        s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        s.HandleRetainedSessionRequest(s.guiRetainedHome,"settings");
+        commonObject.time += 550; s.UpdateRetainedHome(); s.UpdateRetainedPage();
+        auto* page = s.guiRetainedSettingsPage;
+        CHECK(s.guiActive==page && page->state["jk.setup"]=="0");
+        cvarSystemObject.strings["fs_game"]="jkx";
+        cvarSystemObject.strings["cg_hudStyle"]="classic";
+        fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
+        fileSystemObject.textFiles["maps/jk3/yavin1.proc"]="proc";
+        page->state["jk.setup"]=std::to_string(title);
+        page->state["jk.route"]=route;
+        s.HandleRetainedSessionRequest(page,"settingsBack");
+        CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
+        CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0") && page->state["jk.setup"]=="0");
+        CHECK(s.guiActive->named.back()==(route=="back"?"jkShow":route=="new"?"jkRankShow":route=="load"?"jk-loadGame":"jkQuitShow"));
+    }
     fileSystemObject.textFiles.erase("maps/jk2/kejim_post.proc");
     fileSystemObject.textFiles.erase("maps/jk3/yavin1.proc");
     cvarSystemObject.strings.erase("fs_game");

@@ -734,7 +734,7 @@ static void TestDuelistSpawners( ) {
 { classname NPC_ShadowTrooper }
 { classname NPC_Jedi }
 { classname NPC_Jedi spawnflags 3 }
-{ classname NPC_Jedi spawnflags 4 }
+{ classname NPC_Jedi spawnflags 7 }
 { classname NPC_Tavion_New spawnflags 3 }
 { classname NPC_Kyle spawnflags 1 }
 { classname NPC_Luke NPC_type Desann }
@@ -753,6 +753,7 @@ static void TestDuelistSpawners( ) {
 { classname NPC_spawner NPC_type VKothos }
 { classname NPC_spawner NPC_type DKothos }
 { classname NPC_spawner NPC_type Rosh_Dark }
+{ classname NPC_Jedi spawnflags 7 NPC_type Jedi_TF2 }
 )map";
 	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 	bspView_t			  bsp;
@@ -782,6 +783,7 @@ static void TestDuelistSpawners( ) {
 							   NULL,
 							   NULL,
 							   NULL,
+							   NULL,
 							   NULL };
 	const char *campaign[] = { NULL,
 							   "rebornforceuser",
@@ -789,7 +791,7 @@ static void TestDuelistSpawners( ) {
 							   "shadow_pair",
 							   "jedi_pair",
 							   "jedimaster",
-							   NULL,
+							   "student",
 							   "tavion_scepter",
 							   "kyle_boss",
 							   "luke",
@@ -807,7 +809,8 @@ static void TestDuelistSpawners( ) {
 							   "rosh_dark",
 							   "vkothos",
 							   "dkothos",
-							   "rosh_dark" };
+							   "rosh_dark",
+							   "jedi_tf2" };
 	const char *arena[]	   = { NULL,
 							   "rebornforceuser",
 							   "rebornfencer",
@@ -827,6 +830,7 @@ static void TestDuelistSpawners( ) {
 							   "tavion_new",
 							   "tavion_scepter",
 							   "tavion_scepter",
+							   NULL,
 							   NULL,
 							   NULL,
 							   NULL,

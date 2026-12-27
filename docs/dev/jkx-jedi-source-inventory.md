@@ -1830,3 +1830,7 @@ SP_NPC_Jedi in the released Academy code cycles three students. JKX follows Open
 ### XL360 Classic load and probe effects
 
 ExportArenaNPC branches on the airborne probe model before importing its death graph. The Jedi Force profile, saber attachments and humanoid selection are unchanged. Recheck a mixed arena cast with a probe and a saber user.
+
+### XL400 Campaign setup and shields
+
+Academy SP RANDOM NPC_Jedi and explicit numbered roles use twelve student combat bindings sharing cast skins. Jaden exclusion stays with the spawner. Check color randomization and combat versus cinematic poses separately. Arena modular students remain missing.

@@ -39,6 +39,11 @@ constexpr bool RavenInRange( float distanceSquared, float range, bool campaignOn
 	return distanceSquared <= limit;
 }
 
+// CFxScheduler queues even zero-delay particles for bolts and portal views.
+constexpr bool ScheduleRavenBirth( int delay, float start, bool bolt, int viewID ) {
+	return delay > 0 || start >= 0.001f || bolt || viewID == -1;
+}
+
 // CFxScheduler plays sounds in the sky scene at the listener. Ordinary
 // first-person surfaces have a positive view ID and remain positional.
 constexpr bool RavenPortalSound( bool ravenPulse, int viewID ) {

@@ -5325,3 +5325,7 @@ Dependency review for ambient effects and flybys. The installed Academy archives
 ### XL390 Video warning and flight replay
 
 RunnerImpactRule and RunPhysics separate ordinary endpoint checks from expensive tracing. Academy MP ordinary usePhysics integrates without contact. Academy ship_explosion2 and dest_destroyed emit independently randomized hull fragments and damp spin per mode. Check delayed births and refresh converted effects. Inverted bounds and unrelated emitter graphs remain unresolved. Raven G_BounceMissile switches reflected shrapnel to gravity. The world speed event now distinguishes equal-speed linear redirects from moving gravity legs, including late arrivals and join replay. Launch and RestoreForceMissileMP resample by spawn and command time without a second fuse. Test unseen bounce and first visibility with matching peers. Terminal impact-only snapshots remain a separate limitation.
+
+### XL400 Campaign setup and shields
+
+Academy SP reads misc/breath and waterbreath from Raven effects. Preserve eight staggered puffs, independent bubbles and absolute axes. Verify a fresh export on land and underwater. JKX bolt effects wait one millisecond before validating the joint. Queue zero-delay portal and bolt particles before sampling, resolve delayed emitter position and use the current bolt at birth for marked templates. Check live portal order, post-start removal and remaining graphs.

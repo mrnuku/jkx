@@ -26,6 +26,35 @@ constexpr int ShieldPositiveEdgeMP( int width ) {
 	return width - width / 2;
 }
 
+// The snapshot already has the recentered origin and integral half
+// extents. Only the two discarded low bits and ShieldPain are missing.
+constexpr int shieldDamageMP = 4;
+
+constexpr int ShieldFieldStateMP( int width, int height, bool damaged ) {
+	return ( width & 1 ) | ( ( height & 1 ) << 1 ) | ( damaged ? shieldDamageMP : 0 );
+}
+
+constexpr int ShieldFieldWidthMP( int halfWidth, int state ) {
+	return halfWidth * 2 + ( state & 1 );
+}
+
+constexpr int ShieldFieldHeightMP( int halfHeight, int state ) {
+	return halfHeight * 2 + ( ( state >> 1 ) & 1 );
+}
+
+enum class shieldReplayMP_t {
+	Ignore,
+	Apply,
+	Rebuild
+};
+
+constexpr shieldReplayMP_t ShieldFieldReplayMP( int current, int incoming, bool built ) {
+	if ( incoming < 0 || incoming > 7 || current == incoming ) {
+		return shieldReplayMP_t::Ignore;
+	}
+	return built && ( ( current ^ incoming ) & 3 ) ? shieldReplayMP_t::Rebuild : shieldReplayMP_t::Apply;
+}
+
 constexpr int ShieldUpperClipMP( int height, bool alongX ) {
 	return alongX ? height / 2 : height;
 }

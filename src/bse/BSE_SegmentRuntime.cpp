@@ -427,7 +427,8 @@ void rvSegment::SpawnParticles( rvBSE *effect, rvSegmentTemplate *st, float birt
 		if ( st->GetRavenBurst( ) ) {
 			const float random = span > 0 && !even ? rvRandom::flrand( 0.0f, 1.0f ) : 0.0f;
 			const int	delay  = openq4::bse::RavenDelayMsec( span, i, count, even, random );
-			if ( delay > 0 || st->mLocalStartTime.x >= 0.001f ) {
+			if ( openq4::bse::ScheduleRavenBirth( delay, st->mLocalStartTime.x, st->GetRavenBolt( ),
+												  effect->GetLightViewID( ) ) ) {
 				// AddScheduledEffects pushes to the front, then visits all due
 				// entries in that order. Do not sample media or lifetime yet.
 				particle->ScheduleBirth( birthTime + delay * 0.001f, fraction, mScheduledHead );

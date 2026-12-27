@@ -1,6 +1,17 @@
 #include "src/bse/ParticleMath.h"
+#include "src/game/client/EffectLifetime.h"
 #include "src/bse/CameraShake.h"
 #include "src/game/jkx/weapon/Terminal.h"
+
+static_assert( openq4::EffectStartMsec( 234, true, true ) == 235 );
+static_assert( openq4::EffectStartMsec( -1, true, true ) == -1 );
+static_assert( openq4::EffectStartMsec( 234, false, true ) == 234 );
+static_assert( openq4::EffectStartMsec( 234, true, false ) == 234 );
+static_assert( openq4::bse::ScheduleRavenBirth( 0, 0, true, 0 ) );
+static_assert( openq4::bse::ScheduleRavenBirth( 0, 0, false, -1 ) );
+static_assert( !openq4::bse::ScheduleRavenBirth( 0, 0, false, 0 ) );
+static_assert( openq4::bse::RavenDelayMsec( 300, 7, 8, true, 0 ) == 262 );
+static_assert( openq4::bse::RavenDelayMsec( 500, 3, 5, false, .5f ) == 250 );
 
 static_assert( openq4::bse::RavenCylinderHeight( 10, -1 ) == -5 );
 static_assert( openq4::bse::RavenCylinderHeight( 10, 1 ) == 5 );

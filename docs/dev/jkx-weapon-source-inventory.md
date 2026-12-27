@@ -2914,3 +2914,7 @@ Slot zero is the sidearm in both arenas. Slot 12 is Outcast's baton or Academy m
 ### XL390 Video warning and flight replay
 
 Raven G_BounceMissile switches reflected shrapnel to gravity. The world speed event now distinguishes equal-speed linear redirects from moving gravity legs, including late arrivals and join replay. Launch and RestoreForceMissileMP resample by spawn and command time without a second fuse. Test unseen bounce and first visibility with matching peers. Terminal impact-only snapshots remain a separate limitation.
+
+### XL400 Campaign setup and shields
+
+Both arena titles replay the two missing extent bits and ShieldPain state on creation, change and PVS acknowledgement. Preserve solidity and sound on late rebuild. Check late join and the native persistent field against retail overlapping 50 ms lines.

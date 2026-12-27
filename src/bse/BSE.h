@@ -238,6 +238,8 @@ enum {
 	STFLAG_RAVEN_RADIAL		  = BITT<19>::VALUE,
 	STFLAG_RAVEN_CYLINDER	  = BITT<20>::VALUE,
 	STFLAG_RAVEN_CAMPAIGN_CULL = BITT<21>::VALUE,
+	STFLAG_RAVEN_BOLT		   = BITT<22>::VALUE,
+	STFLAG_RAVEN_WORLD_MOTION  = BITT<23>::VALUE,
 };
 
 class rvSegmentTemplate
@@ -281,6 +283,9 @@ public:
 		return ( !!( mFlags & STFLAG_CALCULATE_DURATION ) );
 	}
 
+	bool GetRavenBolt( void ) const {
+		return ( mFlags & STFLAG_RAVEN_BOLT ) != 0;
+	}
 	bool GetRavenBurst( void ) const {
 		return ( mFlags & STFLAG_RAVEN_BURST ) != 0;
 	}

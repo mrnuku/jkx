@@ -572,17 +572,7 @@ def load_browser(doc, rows, chosen, root):
                      _sel(visible, "q4-decl/" + title + "/controls/" + material, ""))
             return node
 
-        layers = [
-            ("main_centerblue", 156, 154, 320, 240), ("menu_side_text", 0, 0, 160, 480),
-            ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
-            ("jediacademy", 107, 8, 428, 112),
-            ("menu_boxes_left", 0, 50, 320, 160), ("menu_boxes_right", 320, 50, 320, 160),
-            ("menu_blendbox", 100, 164, 440, 16),
-        ] if academy else [
-            ("menu1", 0, 0, 640, 480), ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
-            ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600),
-            ("menu_line", 125, 136, 500, 4), ("menu_blendbox", 150, 145, 450, 16),
-        ]
+        layers = _campaign_layers(academy)
         nodes = [art(name, name, rect(*box)) for name, *box in layers]
         if not academy:
             nodes.insert(4, _emblem(doc, "jk2-load-emblem", visible, rect(-122, 49, 398, 398)))
@@ -840,4 +830,137 @@ def video_warning(doc, live, can_apply):
         doc.bind(name + ".visible", name, "display", _sel(visible, "block", "none"))
         pages.append(group(name, {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, .65])},
                            [frame], modal={"initialFocus": name + "-discard", "back": "continueEditing"}))
+    return pages
+
+
+def _campaign_layers(academy):
+    return [
+        ("main_centerblue", 156, 154, 320, 240), ("menu_side_text", 0, 0, 160, 480),
+        ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
+        ("jediacademy", 107, 8, 428, 112),
+        ("menu_boxes_left", 0, 50, 320, 160), ("menu_boxes_right", 320, 50, 320, 160),
+        ("menu_blendbox", 100, 164, 440, 16),
+    ] if academy else [
+        ("menu1", 0, 0, 640, 480), ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
+        ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600),
+        ("menu_line", 125, 136, 500, 4), ("menu_blendbox", 150, 145, 450, 16),
+    ]
+
+
+def setup_pages(doc, stock_nodes):
+    """The two setup.menu frames share the retained settings transactions."""
+    _logo_state(doc)
+    doc.state["jk.route"] = {"type": "string", "initial": ""}
+    doc.state["jk.more"] = {"type": "boolean", "initial": False}
+    doc.state["jk.reset"] = {"type": "boolean", "initial": False}
+    stock = _eq(_s("jk.setup"), 0)
+    doc.bind("jk.native.visible", "jk-native", "display", _sel(stock, "block", "none"))
+    pages = [group("jk-native", FULL, stock_nodes)]
+    doc.events["jk-reset-hide"] = [{"op": "setState", "values": {"jk.reset": False}}]
+    doc.events["jk-reset-show"] = [{"op": "setState", "values": {"jk.reset": True}}]
+    doc.events["jk-reset-yes"] = [{"op": "call", "event": "jk-reset-hide"},
+                                  {"op": "action", "action": "settingsDefaults"}]
+    doc.events["onDeactivate"].append({"op": "call", "event": "jk-reset-hide"})
+    for route in ("new", "load", "exit", "back"):
+        doc.events["jk-setup-" + route] = [{"op": "setState", "values": {"jk.route": route}},
+                                           {"op": "action", "action": "back"}]
+    for route in ("video", "more"):
+        doc.events["jk-setup-" + route] = [{"op": "setState", "values": {"jk.more": route == "more"}},
+                                           {"op": "action", "action": "settingsDisplay"}]
+
+    def rect(x, y, w, h):
+        return absolute(left=x * 1.5, top=y * 1.5, width=w * 1.5, height=h * 1.5)
+
+    for title in (2, 3):
+        ja = title == 3
+        prefix = f"jk{title}-setup-"
+        visible = _eq(_s("jk.setup"), title)
+        white = [1, 1, 1, 1]
+        ink = [1, .682, 0, 1] if ja else [.65, .65, 1, 1]
+        bar = 91209400 if ja else 90069400
+        start = 91210900 if ja else 90070900
+        setup = 91210102 if ja else 90070100
+
+        def art(node, material, box):
+            doc.bind(node + ".art", node, "image", _sel(visible, f"q4-decl/jk{title}/controls/" + material, ""))
+            return picture(node, "", {**box, "pointer-events": keyword("none")}, fit="fill")
+
+        def caption(node, key, box, color, size=19, align="center"):
+            return label(node, "#str_" + str(key), {**box, **typeface("profont", size, 24, color),
+                         "text-align": keyword(align), "white-space": keyword("nowrap"),
+                         "overflow": keyword("hidden"), "pointer-events": keyword("none")})
+
+        layers = _campaign_layers(ja)
+        nodes = [art(prefix + name, name, rect(*box)) for name, *box in layers]
+        if not ja:
+            nodes.insert(4, _emblem(doc, prefix + "emblem", visible, rect(-122, 49, 398, 398)))
+            for node, glow in ((nodes[3], .5), (nodes[5], .25)):
+                node["properties"]["image-color"] = colour([glow, glow, glow, 1])
+        nodes.append(caption(prefix + "title", setup, rect(*layers[-1][1:]), [.549, .854, 1, 1] if ja else white, 15))
+        reset = [art(prefix + "red", "menu_boxred", rect(257, 182, 343, 228) if ja else rect(300, 171, 300, 250))]
+        hints = []
+
+        def button(route, key, hint, box, *, side=False, action=None, event=None, confirm=False):
+            name = prefix + route
+            glow = art(name + "-glow", "menu_blendbox2" if side else "menu_buttonback",
+                       {**(rect(-40, -1, 220, 26) if ja and side else FULL), "opacity": number(0)})
+            text = caption(name + "-label", key, rect(0, (box[3] - 16) / 2, box[2], 16), ink,
+                           20 if side else 19, "right" if side else "center")
+            states = doc.states(name, {
+                state: [(glow["id"], "opacity", number(1 if hot else 0)),
+                        (text["id"], "color", colour(white if hot else ink))]
+                for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+            })
+            detail = 20 + len(hints)
+            hint_id = name + "-hint"
+            hints.append(caption(hint_id, hint, rect(10, 416, 620, 22) if ja else rect(125, 421, 500, 22),
+                                 [1, .682, 0, .8] if ja else [.235, .882, .847, 1], 16))
+            doc.bind(hint_id + ".visible", hint_id, "display", _sel(_eq(_s("summary.section"), detail), "block", "none"))
+            command = {"action": action} if action else {"event": event or "jk-setup-" + route}
+            (reset if confirm else nodes).append(group(name, rect(*box), [glow, text], control={
+                "role": "button", "label": "#str_" + str(key), "detail": detail, "states": states, **command}))
+
+        x = (7, 170, 340, 502) if ja else (115, 245, 375, 505)
+        y = 126 if ja else 115
+        button("new", start, start + 1, (x[0], y, 130, 24))
+        button("load", bar + 2, bar + 3, (x[1], y, 130, 24))
+        button("controls", bar + 4, bar + 5, (x[2], y, 130, 24), action="settingsControls")
+        nodes.extend([art(prefix + "current", "menu_buttonback", rect(x[3], y, 130, 24)),
+                      caption(prefix + "setup", bar + 6, rect(x[3], y + 4, 130, 16), white)])
+        if ja:
+            button("back", 91210100, 91210101, (59, 444, 130, 24))
+        button("exit", bar + 8, bar + 9, (255 if ja else 115, 444, 130, 24))
+        # Reserve the original Mods slot until the game can load JK mods.
+        for i, route, action in ((0, "video", None), (1, "more", None), (2, "audio", "settingsAudio"),
+                                 (3, "game", "settingsGame"), (5, "defaults", None)):
+            key = setup + (9 if i == 5 else i * 2 + 1)
+            button(route, (91210183 if ja else 90070180) if i == 3 else key, key + 1,
+                   (80, 185 + 24 * i, 170, 24) if ja else (120, 173 + 30 * i, 170, 30),
+                   side=True, action=action, event="jk-reset-show" if i == 5 else None)
+        for i, key in enumerate((91210177, 91210179, 91210178) if ja else (90070176, 90070184, 90070183)):
+            box = rect(260, (202, 230, 286)[i], 340, 56) if ja else rect(305, (191, 231, 291)[i], 300, 56)
+            line = caption(prefix + "reset" + str(i), key, box, white if ja or not i else [.96, .933, .40, 1])
+            line["properties"]["white-space"] = keyword("normal")
+            reset.append(line)
+        button("no", bar + 105, 91210180 if ja else 90070186, (297, 364, 120, 24) if ja else (305, 386, 120, 32),
+               event="jk-reset-hide", confirm=True)
+        button("yes", bar + 107, 91210181 if ja else 90070185, (443, 364, 120, 24) if ja else (467, 386, 120, 32),
+               event="jk-reset-yes", confirm=True)
+        doc.bind(prefix + "reset.visible", prefix + "reset", "display", _sel(_s("jk.reset"), "block", "none"))
+        nodes.append(group(prefix + "reset", {**FULL, "display": keyword("none")}, reset,
+                           modal={"initialFocus": prefix + "no", "back": "jk-reset-hide"}))
+        frame = group(prefix + "frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                                         "margin-left": length(-480)}, nodes + hints)
+        doc.bind(prefix + "visible", prefix + "frame", "display", _sel(visible, "block", "none"))
+        pages.append(frame)
+        focus = [{"op": "focus", "control": prefix + "video"}]
+        for section in ("controls", "display", "game", "audio"):
+            control = prefix + section
+            if section == "display":
+                focus.append({"op": "if", "condition": _and(_s("from_display"), _s("jk.more")),
+                              "then": [{"op": "focus", "control": prefix + "more"}]})
+            else:
+                focus.append({"op": "if", "condition": _s("from_" + section),
+                              "then": [{"op": "focus", "control": control}]})
+        doc.events["onActivate"].append({"op": "if", "condition": visible, "then": focus})
     return pages

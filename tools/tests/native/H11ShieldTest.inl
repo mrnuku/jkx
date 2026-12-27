@@ -17,6 +17,26 @@ static_assert( jkx::ShieldUpperClipMP( 253, true ) == 126 );
 static_assert( jkx::ShieldUpperClipMP( 253, false ) == 253 );
 static_assert( jkx::ShieldPositiveEdgeMP( 510 ) == 255 );
 static_assert( jkx::ShieldPositiveEdgeMP( 174 + 79 ) + ( 174 + 79 ) / 2 - 79 == 174 );
+
+static constexpr bool ShieldReplicaMP( int positive, int negative, int height, bool damaged ) {
+	const int halfWidth = ( positive + negative ) / 2;
+	const int state		= jkx::ShieldFieldStateMP( positive + negative, height, damaged );
+	const int span		= jkx::ShieldFieldWidthMP( halfWidth, state );
+	const int rise		= jkx::ShieldFieldHeightMP( height / 2, state );
+	return ( ( state & jkx::shieldDamageMP ) != 0 ) == damaged && rise == height &&
+		   jkx::ShieldUpperClipMP( rise, false ) == height && jkx::ShieldUpperClipMP( rise, true ) == height / 2 &&
+		   halfWidth - negative + jkx::ShieldPositiveEdgeMP( span ) == positive;
+}
+
+static_assert( ShieldReplicaMP( 255, 255, 254, false ) );
+static_assert( ShieldReplicaMP( 174, 79, 253, true ) );
+static_assert( ShieldReplicaMP( 79, 174, 254, false ) );
+static_assert( ShieldReplicaMP( 55, 55, 123, true ) );
+static_assert( jkx::ShieldFieldReplayMP( 0, 7, false ) == jkx::shieldReplayMP_t::Apply );
+static_assert( jkx::ShieldFieldReplayMP( 0, 7, true ) == jkx::shieldReplayMP_t::Rebuild );
+static_assert( jkx::ShieldFieldReplayMP( 7, 3, true ) == jkx::shieldReplayMP_t::Apply );
+static_assert( jkx::ShieldFieldReplayMP( 7, 7, true ) == jkx::shieldReplayMP_t::Ignore );
+static_assert( jkx::ShieldFieldReplayMP( 7, 8, true ) == jkx::shieldReplayMP_t::Ignore );
 static_assert( jkx::ShieldSMP( 0 ) == 1 && jkx::ShieldTMP( 0 ) == 0 );
 static_assert( jkx::ShieldSMP( 1 ) == 1 && jkx::ShieldTMP( 1 ) == 1 );
 static_assert( jkx::ShieldSMP( 2 ) == 0 && jkx::ShieldTMP( 2 ) == 1 );

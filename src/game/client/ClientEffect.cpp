@@ -171,6 +171,18 @@ void rvClientEffect::Think ( void ) {
 
 	MEM_SCOPED_TAG( tag, MA_EFFECT );
 	if ( step == openq4::effectStep_t::Start ) {
+		if ( gameLocal.gameTitle != jkx::TITLE_UNSET && bindJoint != INVALID_JOINT ) {
+			if ( renderEffect.startTime > MS2SEC( gameLocal.time ) ) {
+				return;
+			}
+			// A model swap or removal can invalidate the bolt while queued.
+			idAnimator *animator = bindMaster ? bindMaster->GetAnimator( ) : NULL;
+			if ( !animator || int( bindJoint ) < 0 || int( bindJoint ) >= animator->NumJoints( ) ) {
+				Stop( );
+				PostEventMS( &EV_Remove, 0 );
+				return;
+			}
+		}
 		// Make sure our origins are all straight before starting the effect
 		UpdateBind();
 
@@ -294,7 +306,9 @@ bool rvClientEffect::Play ( int _startTime, bool _loop, const idVec3& endOrigin 
 
 	assert( effectDefHandle < 0 );
 
-	renderEffect.startTime = MS2SEC( _startTime );
+	const int start		   = openq4::EffectStartMsec( _startTime, gameLocal.gameTitle != jkx::TITLE_UNSET,
+													  bindMaster && bindJoint != INVALID_JOINT );
+	renderEffect.startTime = MS2SEC( start );
 	// Queue only the accepted, detached burst. Native restore and
 	// presentation transform refreshes must not start a second flash.
 	if ( !_loop && !bindMaster && gameLocal.gameTitle != jkx::TITLE_UNSET ) {

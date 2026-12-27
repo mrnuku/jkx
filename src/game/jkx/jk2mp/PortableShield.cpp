@@ -11,10 +11,15 @@ EVENT( EV_Touch, jkxPortableShield::Event_Touch )
 END_CLASS
 
 jkxPortableShield::~jkxPortableShield( ) {
+	FreeField( );
+}
+
+void jkxPortableShield::FreeField( ) {
 	if ( field ) {
 		FreeModelDef( );
 		renderEntity.hModel = NULL;
 		renderModelManager->FreeModel( field );
+		field = NULL;
 	}
 }
 
@@ -88,14 +93,20 @@ void jkxPortableShield::CreateShield( ) {
 		return;
 	}
 	SetOrigin( center + side * ( halfWidth - negative ) );
-	BuildField( positive + negative, height );
+	fieldState = jkx::ShieldFieldStateMP( positive + negative, height, false );
+	BuildField( );
+	if ( fieldState ) {
+		SendFieldStateMP( -1 );
+	}
 	if ( bot_debug.GetInteger( ) ) {
 		gameLocal.Printf( "JKX_SHIELD_FIELD width=%d height=%d time=%d\n", positive + negative, height,
 						  gameLocal.time );
 	}
 }
 
-void jkxPortableShield::BuildField( int width, int height ) {
+void jkxPortableShield::BuildField( ) {
+	const int	   width  = jkx::ShieldFieldWidthMP( halfWidth, fieldState );
+	const int	   height = jkx::ShieldFieldHeightMP( halfHeight, fieldState );
 	const idVec3   edge = alongX ? idVec3( halfWidth, 0, 0 ) : idVec3( 0, halfWidth, 0 );
 	const idVec3   up( 0, 0, halfHeight );
 	const idVec3   extent = edge + up + ( alongX ? idVec3( 0, 4, 0 ) : idVec3( 4, 0, 0 ) );
@@ -139,11 +150,40 @@ void jkxPortableShield::BuildField( int width, int height ) {
 }
 
 void jkxPortableShield::ClientPredictionThink( ) {
-	if ( damageUntil && gameLocal.time >= damageUntil ) {
-		SetShaderParm( SHADERPARM_MODE, 0 );
-		damageUntil = 0;
-	}
 	Present( );
+}
+
+void jkxPortableShield::SendFieldStateMP( int clientNum ) const {
+	if ( !gameLocal.isServer || !halfWidth || !halfHeight ) {
+		return;
+	}
+	static_assert( EVENT_FIELD_STATE < 256 );
+	byte	 buffer[ 16 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	if ( clientNum < 0 ) {
+		msg.WriteByte( fieldState );
+		ServerSendInstanceEvent( EVENT_FIELD_STATE, &msg, false, -1 );
+		return;
+	}
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteLong( gameLocal.GetSpawnId( this ) );
+	msg.WriteByte( EVENT_FIELD_STATE );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 1, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByte( fieldState );
+	networkSystem->ServerSendReliableMessage( clientNum, msg );
+}
+
+void jkxPortableShield::DamageField( bool damaged ) {
+	// ShieldDie plays the same sound as ShieldPain but does not set
+	// the damage shader. ShieldThink clears it after the last pain.
+	if ( damaged != ( ( fieldState & jkx::shieldDamageMP ) != 0 ) ) {
+		fieldState ^= jkx::shieldDamageMP;
+		SetShaderParm( SHADERPARM_MODE, damaged ? 1 : 0 );
+		SendFieldStateMP( -1 );
+	}
 }
 
 int jkxPortableShield::DeployerIdMP( ) const {
@@ -159,15 +199,26 @@ bool jkxPortableShield::ClientReceiveEvent( int event, int time, const idBitMsg 
 		}
 		return true;
 	}
-	// ShieldPain always sends the damage sound. Observe its existing
-	// server timestamp without consuming the SDK's sound message.
-	if ( event == EVENT_STARTSOUNDSHADER && time + 400 > gameLocal.clientSnapshotTime ) {
-		idBitMsg	  copy	= msg;
-		const idDecl *sound = idGameLocal::ReadDecl( copy, DECL_SOUND );
-		if ( !idStr::Icmp( sound->GetName( ), spawnArgs.GetString( "snd_damage" ) ) ) {
-			damageUntil = gameLocal.time + Min( 400, time + 400 - gameLocal.clientSnapshotTime );
-			SetShaderParm( SHADERPARM_MODE, 1 );
+	if ( event == EVENT_FIELD_STATE ) {
+		if ( !gameLocal.isClient || msg.GetRemainingReadBits( ) != 8 ) {
+			return true;
 		}
+		const int					incoming = msg.ReadByte( );
+		const jkx::shieldReplayMP_t replay	 = jkx::ShieldFieldReplayMP( fieldState, incoming, field != NULL );
+		if ( replay == jkx::shieldReplayMP_t::Ignore ) {
+			return true;
+		}
+		fieldState = incoming;
+		// An early event is consumed by the first non-empty snapshot.
+		// A later correction must not restart the loop or change solidity.
+		if ( replay == jkx::shieldReplayMP_t::Rebuild ) {
+			FreeField( );
+			BuildField( );
+			GetPhysics( )->SetContents( IsHidden( ) ? 0 : CONTENTS_SOLID );
+			UpdateVisuals( );
+		}
+		SetShaderParm( SHADERPARM_MODE, fieldState & jkx::shieldDamageMP ? 1 : 0 );
+		return true;
 	}
 	return idEntity::ClientReceiveEvent( event, time, msg );
 }
@@ -202,7 +253,7 @@ void jkxPortableShield::Event_Touch( idEntity *other, trace_t *trace ) {
 
 bool jkxPortableShield::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	nextThink = gameLocal.time + 400;
-	SetShaderParm( SHADERPARM_MODE, 1 );
+	DamageField( true );
 	StartSound( "snd_damage", SND_CHANNEL_ANY, 0, true, NULL );
 	return true;
 }
@@ -241,7 +292,7 @@ void jkxPortableShield::Think( ) {
 				nextThink = now + 1000;
 			}
 		} else {
-			SetShaderParm( SHADERPARM_MODE, 0 );
+			DamageField( false );
 			nextThink = now + 1000;
 		}
 	}
@@ -285,8 +336,7 @@ void jkxPortableShield::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	SetOrigin( origin );
 	if ( !field ) {
-		// The existing JKX snapshot carries integral half extents only.
-		BuildField( halfWidth * 2, halfHeight * 2 );
+		BuildField( );
 	}
 	if ( IsHidden( ) == solid ) {
 		SetSolid( solid );

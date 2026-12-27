@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL400.** [Campaign setup and shields](../jkx-presentation-source-inventory.md#xl400-campaign-setup-and-shields) restores the two campaign Setup pages, Academy student combat profiles and breath, arena shield replay and delayed joint effects. Release and focused UI, combat, BSE and BSP checks passed. Verify the retained frames, fresh cast and breath media, remote field corrections and portal timing in grouped play.
+
 **XL390.** [Video warning and flight replay](../jkx-presentation-source-inventory.md#xl390-video-warning-and-flight-replay) restores the campaign warning panels, Academy Seeker profile and attack cues, both arena shrapnel paths and ship debris. Release, retained UI, BSE, projectile and converter fixtures passed. Check the warning, newly converted assets and first remote bounce in grouped play.
 
 **XL380.** [Host controls and body queue](../jkx-presentation-source-inventory.md#xl380-host-controls-and-body-queue) restores Classic numeric host entries, Power Duel selection, campaign music tokens, corpse attachments and hull rings. Release and focused fixtures passed. Live network and visual checks remain open.

@@ -151,6 +151,12 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 	if ( stage.cheapOrigin ) {
 		fx += "ravenWorldOffset ";
 	}
+	if ( stage.bolted ) {
+		fx += "ravenBolt ";
+	}
+	if ( stage.absoluteVelocity && stage.absoluteAccel ) {
+		fx += "ravenWorldMotion ";
+	}
 	if ( stage.sphere ) {
 		fx += va( "%s ( %g %g %g %g ) ", stage.radial ? "ravenRadial" : "ravenSphere", stage.radius[ 0 ],
 				  stage.radius[ 1 ], stage.height[ 0 ], stage.height[ 1 ] );

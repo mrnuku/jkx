@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic campaign Setup returns to each game's layout and remembers the section you visited. More Video opens image settings.
+- Use matching multiplayer builds for portable shield size and damage corrections. Refresh Academy assets for the combat students and breath effects.
+
 - Campaign video changes now prompt you with the original Outcast or Academy warning panel.
 - Use matching multiplayer builds for reflected flechette trajectories. Academy attack jump voices follow `cg_jumpSounds`.
 - Refresh converted Academy assets for campaign Seekers and ship debris.

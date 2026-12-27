@@ -7,10 +7,12 @@ public:
 	static bool Place( idPlayer &player );
 
 	enum {
-		EVENT_DEPLOYER = idEntity::EVENT_MAXEVENTS
+		EVENT_DEPLOYER = idEntity::EVENT_MAXEVENTS,
+		EVENT_FIELD_STATE
 	};
 
 	int DeployerIdMP( ) const;
+	void SendFieldStateMP( int clientNum ) const;
 
 	bool IsOwner( const idPlayer *player ) const {
 		return owner.GetEntity( ) == player;
@@ -28,14 +30,16 @@ private:
 	void Event_Touch( idEntity *other, trace_t *trace );
 	void RemoveField( );
 	void CreateShield( );
-	void BuildField( int width, int height );
+	void FreeField( );
+	void BuildField( );
+	void DamageField( bool damaged );
 	void SetSolid( bool solid );
 	idEntityPtr<idPlayer> owner;
 	int					  deployerId  = 0;
 	int					  halfWidth	 = 0;
 	int					  halfHeight = 0;
 	int					  nextThink	 = 0;
-	int					  damageUntil = 0;
+	int					  fieldState  = 0;
 	bool				  alongX	 = false;
 	bool				  siege		  = false;
 	idRenderModel		 *field		 = NULL;

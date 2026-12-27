@@ -495,6 +495,10 @@ void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, 
 	if ( mFlags & STFLAG_RAVEN_WORLD_OFFSET ) {
 		position = axis.Transpose( ) * position;
 	}
+	if ( mFlags & STFLAG_RAVEN_WORLD_MOTION ) {
+		velocity	 = axis.Transpose( ) * velocity;
+		acceleration = axis.Transpose( ) * acceleration;
+	}
 	if ( mFlags & STFLAG_RAVEN_CYLINDER ) {
 		// FxScheduler rotates the side vector about forward, then uses
 		// the entire offset (including height) to direct the next particle.
@@ -666,6 +670,11 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			if ( !( mRavenCullRange > 0.0f ) || FLOAT_IS_INF( mRavenCullRange ) ) {
 				return false;
 			}
+		} else if ( !token.Icmp( "ravenBolt" ) || !token.Icmp( "ravenWorldMotion" ) ) {
+			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER ) {
+				return false;
+			}
+			mFlags |= !token.Icmp( "ravenBolt" ) ? STFLAG_RAVEN_BOLT : STFLAG_RAVEN_WORLD_MOTION;
 		} else if ( !token.Icmp( "ravenWorldOffset" ) ) {
 			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER ) {
 				return false;

@@ -6,6 +6,12 @@
 
 namespace q3converter {
 
+// NPC_Jedi chooses a species and appearance. Keep the retail order for
+// re-rolling a student matching the player and for the numbered cast meshes.
+inline constexpr const char *campaignStudentRoles[] = { "jedi_hf1",	 "jedi_hf2",  "jedi_hm1", "jedi_hm2",
+														"jedi_kdm1", "jedi_kdm2", "jedi_rm1", "jedi_rm2",
+														"jedi_tf1",	 "jedi_tf2",  "jedi_zf1", "jedi_zf2" };
+
 inline constexpr const char *arenaRoles[] = { "rancor",
 											  "minemonster",
 											  "glider",
@@ -173,6 +179,11 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 					}
 				}
 				if ( !multiplayer ) {
+					for ( const char *role : campaignStudentRoles ) {
+						if ( entities.Equal( *npc, role ) ) {
+							return { role };
+						}
+					}
 					const char *campaign[] = { "kyle_boss", "rosh_dark", "dkothos", "vkothos" };
 					for ( const char *role : campaign ) {
 						if ( entities.Equal( *npc, role ) ) {
@@ -218,7 +229,7 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 		// Retain OpenJK's MASTER and RANDOM arena choices. The released
 		// server only checked TRAINER. RANDOM needs a modular student.
 		if ( flags & 4 ) {
-			return { };
+			return multiplayer ? arenaNPC_t{ } : arenaNPC_t{ "student" };
 		}
 		if ( flags & 3 ) {
 			return { flags & 2 ? "jedimaster" : "jeditrainer" };

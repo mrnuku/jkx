@@ -51,6 +51,9 @@ struct runnerStage_t {
 	bool		  pairedTint = false;
 	bool		  evenDistribution = false;
 	bool		  cheapOrigin	   = false;
+	bool		  absoluteVelocity = false;
+	bool		  absoluteAccel	   = false;
+	bool		  bolted		   = false;
 	bool		  cylinder		   = false;
 	bool		  sphere		   = false;
 	bool		  radial		   = false;
@@ -211,6 +214,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.pairedTint |= !flag.Icmp( "rgbComponentInterpolation" );
+				stage.absoluteVelocity |= !flag.Icmp( "absoluteVel" );
+				stage.absoluteAccel |= !flag.Icmp( "absoluteAccel" );
 				stage.evenDistribution |= !flag.Icmp( "evenDistribution" );
 				if ( shape ) {
 					shape->sphere |= !flag.Icmp( "orgOnSphere" );
@@ -314,6 +319,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			}
 		} else {
 			float cull[ 2 ] = { };
+			// FxTemplate stores wind, but FxScheduler never applies it.
+			float wind[ 2 ] = { };
 
 			struct range_t {
 				const char *key;
@@ -330,6 +337,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 									   { "acceleration", stage.acceleration, 3 },
 									   { "accel", stage.acceleration, 3 },
 									   { "gravity", stage.gravity, 1 },
+									   { "wind", wind, 1 },
 									   { "rotation", stage.rotation, 1 },
 									   { "rotationDelta", stage.rotationDelta, 1 },
 									   { "cullrange", cull, 1 } };

@@ -672,6 +672,15 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			DuelistDefinition( role, binding, profile, out, NULL, sword ? &socket : NULL );
 		}
 	}
+	if ( !base ) {
+		for ( const char *student : campaignStudentRoles ) {
+			idDict profile;
+			if ( !ReadActorProfile( assets, sources, student, profile ) ||
+				 !DeflectVoice( assets, profile, deflections, deflectSounds ) ) {
+				return false;
+			}
+		}
+	}
 	if ( plan ) {
 		// Full voice jobs already transcode their numbered sounds.
 		for ( int i = 0; i < deflections.GetNumKeyVals( ); ++i ) {

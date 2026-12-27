@@ -2648,6 +2648,7 @@ bool idSessionLocal::OpenSystemSettings() {
 	guiSystem = child;
 	const int campaign	  = guiActive == guiRetainedSettingsPage ? guiActive->State( ).GetInt( "jk.setup" ) : 0;
 	child->SetStateInt( "jk.setup", campaign );
+	child->SetStateBool( "jk.more", campaign && guiActive->State( ).GetBool( "jk.more" ) );
 	child->SetStateBool( "vrProfile.active", VRConfigProfile_IsActive() );
 	systemGuiTransition = true;
 	SetGUI( child, NULL );
@@ -9461,6 +9462,9 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 						if ( route == "settings" && retainedPagePending &&
 							 retainedPagePending == guiRetainedSettingsPage ) {
 							retainedPagePending->SetStateInt( "jk.setup", jaden ? 3 : 2 );
+							if ( !jaden ) {
+								game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
+							}
 						} else if ( route == "loadGame" && retainedPagePending &&
 									IsRetainedLoadPage( retainedPagePending ) ) {
 							if ( !jaden ) {
@@ -9712,6 +9716,8 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		page->StateChanged( common->GetPresentationTime() );
 	} else if ( settings ) {
 		page->SetStateInt( "jk.setup", 0 );
+		page->SetStateString( "jk.route", "" );
+		page->SetStateBool( "jk.more", false );
 		// From the home the page starts on CONTROLS.
 		retainedSettingsDest = 0;
 		for ( int i = 0; i < RETAINED_SETTINGS_SECTION_COUNT; i++ ) {
@@ -10198,6 +10204,9 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 				HandleRetainedSessionRequest( guiRetainedHome, "settings" );
 				if ( retainedPagePending && retainedPagePending == guiRetainedSettingsPage ) {
 					retainedPagePending->SetStateInt( "jk.setup", title );
+					if ( title == 2 ) {
+						game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
+					}
 				}
 			}
 		}
@@ -11221,6 +11230,16 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			// The legacy menu never left home: the home comes back as from any
 			// retained page.
 			const int title = gui->State( ).GetInt( "jk.setup" );
+			const idStr route = gui->State( ).GetString( "jk.route" );
+			if ( menuSoundWorld && ( title == 2 || title == 3 ) && route != "load" ) {
+				const bool	academy = title == 3;
+				const char *off		= academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
+				const char *button	= academy ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
+				menuSoundWorld->PlayShaderDirectly( route == "exit"				? off
+													: academy && route != "new" ? "sound/jk3/interface/esc"
+																				: button );
+			}
+			gui->SetStateInt( "jk.setup", 0 );
 			ReturnRetainedPage();
 			if ( ( title == 2 || title == 3 ) && guiActive == guiMainMenu ) {
 				OpenCampaignSelector( false );
@@ -11229,6 +11248,12 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 					if ( guiActive && !idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
 						guiActive->SetStateBool( "jk.academy", title == 3 );
 						guiActive->StateChanged( common->GetPresentationTime( ) );
+						if ( route == "new" || route == "exit" ) {
+							guiActive->HandleNamedEvent( route == "new" ? "jkRankShow" : "jkQuitShow" );
+						} else if ( route == "load" ) {
+							guiActive->HandleNamedEvent( "jk-loadGame" );
+							PumpApplicationActions( guiActive );
+						}
 					}
 				}
 			}
@@ -11260,6 +11285,12 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	}
 	if ( chosen == NULL ) {
 		return;
+	}
+	const int campaign = gui->State( ).GetInt( "jk.setup" );
+	if ( menuSoundWorld && ( campaign == 2 || campaign == 3 ) ) {
+		menuSoundWorld->PlayShaderDirectly( campaign == 2		? "sound/jk2/interface/button1"
+											: chosen->dest == 4 ? "sound/jk3/interface/button1"
+																: "jk3/hud_select" );
 	}
 	// The section the page returns onto.
 	for ( int i = 0; i < RETAINED_SETTINGS_SECTION_COUNT; i++ ) {

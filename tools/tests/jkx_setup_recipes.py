@@ -117,13 +117,22 @@ def check_bacta_samples(members, title):
 
 def check_academy_samples(archive, members, *, followup=True):
     """Both the independent export and the installed media must resolve these consumers."""
+    students = archive.read("def/jk3_students.def").decode("utf-8")
+    for index, species in enumerate(("hf", "hm", "kdm", "rm", "tf", "zf")):
+        for appearance in (1, 2):
+            number = 2 * index + appearance
+            role = f"jedi_{species}{appearance}"
+            if (f'entityDef academy_student_{number}\n{{\n"inherit" "academy_{role}"' not in students
+                    or f'entityDef academy_{role}\n' not in students
+                    or f'model duelist_{role}_model\n{{\nmesh models/jk3/cin_student_{number}.md5mesh' not in students):
+                raise ValueError(f"Incorrect Academy student combat binding for {role}")
     prefixes = ("sound/jk3/duelist_", "sound/jk3/selection/", "sound/jk3/y1b_howler_")
     if any(key.startswith(prefixes) and key.endswith(".wav") for key in members):
         raise ValueError("Obsolete Academy actor or mission sample")
     samples = {f"sound/jk3/weapons/scepter/{cue}.wav"
                for cue in ("beam_warmup", "loop", "recharge", "slam", "slam_warmup")}
     for path, count in (("def/jk3_selection.def", 69), ("sound/jk3_howler.sndshd", 39),
-                        ("sound/jk3_duelists.sndshd", 85), ("sound/jk3_small_droids.sndshd", 12)):
+                        ("sound/jk3_duelists.sndshd", 91), ("sound/jk3_small_droids.sndshd", 12)):
         if not followup and path == "sound/jk3_howler.sndshd":
             continue
         waves = re.findall(r'sound/jk3/[^"\s]+\.wav', archive.read(path).decode("utf-8"))

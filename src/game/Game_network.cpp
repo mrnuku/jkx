@@ -1734,6 +1734,9 @@ static void ReplayDeploymentMP( const idEntity &entity, int clientNum, bool shie
 	msg.WriteLong( shield ? static_cast<const jkxPortableShield &>( entity ).DeployerIdMP( )
 						  : static_cast<const jkxPortableSentry &>( entity ).DeploymentSideMP( ) );
 	networkSystem->ServerSendReliableMessage( clientNum, msg );
+	if ( shield ) {
+		static_cast<const jkxPortableShield &>( entity ).SendFieldStateMP( clientNum );
+	}
 }
 
 /*

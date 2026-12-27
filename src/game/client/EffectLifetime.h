@@ -1,6 +1,12 @@
 #pragma once
 
 namespace openq4 {
+// Raven queues joint effects for the next millisecond so a pose can be
+// submitted before sampling its bolt. Negative times denote stopped effects.
+constexpr int EffectStartMsec( int requested, bool jkx, bool bolted ) {
+	return jkx && bolted && requested >= 0 && requested < 2147483647 ? requested + 1 : requested;
+}
+
 enum class effectStep_t {
 	Retire,
 	Wait,

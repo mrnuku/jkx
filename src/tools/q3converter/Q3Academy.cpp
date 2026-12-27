@@ -11,6 +11,7 @@
 #include "Q3RunnerRotation.h"
 #include "Q3Flyby.h"
 #include "Q3Arena.h"
+#include "Q3ArenaNPC.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
 #include "Q3Entities.h"
@@ -1388,11 +1389,10 @@ static const castExport_t companionExport = { "yavin1b", "y1b_" };
 static const castExport_t ceremonyExport  = { "academy1", "academy1_" };
 
 // SP_NPC_Jedi rolls 0..11 in this order, rerolling the player family.
-static const char *const studentRaces[] = { "hf", "hm", "kdm", "rm", "tf", "zf" };
-static const int		 studentCount	= 2 * int( sizeof( studentRaces ) / sizeof( studentRaces[ 0 ] ) );
+static const int studentCount = int( sizeof( campaignStudentRoles ) / sizeof( campaignStudentRoles[ 0 ] ) );
 
 static idStr StudentProfile( int index ) {
-	return va( "jedi_%s%d", studentRaces[ index / 2 ], 1 + index % 2 );
+	return campaignStudentRoles[ index ];
 }
 
 static void StudentSpawner( idStr &out, const char *prefix ) {
@@ -1450,6 +1450,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
 			const char *armoredAttack = "BOTH_ATTACK1", const char *eventModel = "" ) {
 	const bool	cinematic = scene != NULL;
+	const bool	duelist	  = actor.Find( "duelist_" ) == 0 || role.Find( "duelist_" ) == 0;
 	const idStr gait	  = scene ? scene->settings.GetString( "gait" ) : "";
 	const bool	family	  = actor.Find( "jedi_" ) == 0;
 	const bool	companion = !cinematic && actor == "rosh_penin";
@@ -1748,7 +1749,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		}
 	}
 	if ( !cinematic && !family && role != "jaden" ) {
-		if ( actor == "academy_reborn" || actor.Find( "duelist_" ) == 0 ) {
+		if ( actor == "academy_reborn" || duelist ) {
 			const char *combatMoves[] = { "BOTH_FORCEPUSH",
 										  "BOTH_FORCEPULL",
 										  "BOTH_RESISTPUSH",
@@ -1773,7 +1774,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 				}
 			}
 		}
-		if ( actor.Find( "duelist_" ) == 0 ) {
+		if ( duelist ) {
 			const char *specials[] = { "BOTH_ALORA_SPIN",
 									   "BOTH_ALORA_SPIN_THROW",
 									   "BOTH_ALORA_FLIP_1",
@@ -1869,7 +1870,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		return false;
 	}
 	if ( !cinematic && !family && role != "jaden" &&
-		 !BindJediReactions( out, modelStart, library, actor == "academy_reborn" || actor.Find( "duelist_" ) == 0 ) ) {
+		 !BindJediReactions( out, modelStart, library, actor == "academy_reborn" || duelist ) ) {
 		return false;
 	}
 	out += "}\n";
@@ -3278,13 +3279,13 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 	}
 	const idStr				 studentPrefix = "cin_student_";
 	idList<assetReference_t> sources;
-	if ( plan ) {
-		if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
-			return false;
-		}
-	} else if ( students ) {
+	if ( ( plan || students ) && !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
+		return false;
+	}
+	if ( !plan && students ) {
 		StudentSpawner( out, scene.settings.GetString( "rolePrefix" ) );
-	} else {
+		StudentSpawner( out, "academy_" );
+	} else if ( !plan ) {
 		out = "model cin_datapad_model\n"
 			  "{\n"
 			  "mesh models/jk3/cin_datapad.md5mesh\n"
@@ -3312,6 +3313,8 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 	if ( !students && !CinematicModels( scene, true, models ) ) {
 		return false;
 	}
+	idDict speakers;
+	idStr  shaders;
 	for ( int i = 0; i < ( students ? studentCount : models.Num( ) ); ++i ) {
 		if ( !students ) {
 			scene.model = models[ i ].settings;
@@ -3330,6 +3333,23 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 		} else if ( !Actor( assets, name, shared ? role : name, out, &scene ) ) {
 			common->Warning( "jkxQ3Convert: failed to bind %s", name.c_str( ) );
 			return false;
+		} else if ( students ) {
+			// A scripted cast member and a combat student use the same skin
+			// and skeleton, but only the latter has combat poses and NPC gaits.
+			idDict profile;
+			if ( !ReadActorProfile( assets, sources, role, profile ) ||
+				 !DeflectVoice( assets, profile, speakers, shaders ) ) {
+				return false;
+			}
+			idDict gaits;
+			gaits.Set( "walk", va( "models/jk3/duelist_walk_%d.md5anim", profile.GetInt( "walkSpeed", "90" ) ) );
+			gaits.Set( "run", va( "models/jk3/duelist_run_%d.md5anim", profile.GetInt( "runSpeed", "300" ) ) );
+			const idStr binding = "duelist_" + role;
+			if ( !Actor( assets, binding, name, out, NULL, &gaits ) ) {
+				return false;
+			}
+			DuelistDefinition( role, binding, profile, out );
+			out += va( "entityDef academy_student_%d\n{\n\"inherit\" \"academy_%s\"\n}\n", i + 1, role.c_str( ) );
 		}
 	}
 	if ( !students ) {

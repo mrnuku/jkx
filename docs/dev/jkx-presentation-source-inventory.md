@@ -9242,3 +9242,13 @@ RunnerImpactRule and RunPhysics separate ordinary endpoint checks from expensive
 Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.
 
 Both retail menu sets use VideoSetup deferral. In the retained System page the two localized choices issue discard or applyExit. Escape continues editing. The apply confirmation stays with native display recovery. The retained UI gate checks the seven converted keys and both action bindings for each title. Check hover, focus and Back during a live campaign session. Standalone arena settings still need separate routing.
+
+### XL400 Campaign setup and shields
+
+Classic setup.menu now selects the title frame, control row, hints, defaults modal and sibling routes. State follows retained section returns. More Video selects Image. Keep original Mods slot empty pending a compatible loader. Native section interiors and unconverted sounds remain partial.
+
+Both arena titles replay the two missing extent bits and ShieldPain state on creation, change and PVS acknowledgement. Preserve solidity and sound on late rebuild. Check late join and the native persistent field against retail overlapping 50 ms lines.
+
+JKX bolt effects wait one millisecond before validating the joint. Queue zero-delay portal and bolt particles before sampling, resolve delayed emitter position and use the current bolt at birth for marked templates. Check live portal order, post-start removal and remaining graphs.
+
+Academy SP reads misc/breath and waterbreath from Raven effects. Preserve eight staggered puffs, independent bubbles and absolute axes. Verify a fresh export on land and underwater.
