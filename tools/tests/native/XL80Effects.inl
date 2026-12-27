@@ -1,5 +1,17 @@
 #include "src/bse/ParticleMath.h"
 
+static_assert( openq4::bse::RavenInRange( 10000000, 0 ) );
+static_assert( openq4::bse::RavenInRange( 550 * 550, 550 ) );
+static_assert( !openq4::bse::RavenInRange( 550 * 550 + 1, 550 ) );
+static_assert( !openq4::bse::RavenSpriteVisible( -1, 256, 256 ) );
+static_assert( openq4::bse::RavenSpriteVisible( 0, 256, 256 ) );
+static_assert( !openq4::bse::RavenSpriteVisible( 1, 143, 144 ) );
+static_assert( openq4::bse::RavenSpriteVisible( 1, 16, 16 ) );
+static_assert( openq4::bse::RavenSpanVisibleSP( -1, 0, false ) );
+static_assert( !openq4::bse::RavenSpanVisibleSP( -1, 0, true ) );
+static_assert( !openq4::bse::RavenSpanVisibleSP( -1, -1, false ) );
+static_assert( openq4::bse::RavenSpanVisibleSP( 0, -1, true ) );
+
 constexpr bool RavenLateMotionXL( ) {
 	float position = 1.0f;
 	float velocity = 4.0f;

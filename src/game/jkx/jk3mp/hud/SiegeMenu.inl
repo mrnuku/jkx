@@ -326,7 +326,7 @@ static void OpenSiegePageJK3MP( bool objectives = false, bool briefing = false )
 	for ( int i = 0; i < ( briefing ? 3 : objectives ? 2 : 8 ); ++i ) {
 		const char		 *material = i == 0		? "jk3/hud/menu_box_ingame"
 									 : i == 1	? page->GetString( "map" )
-									 : briefing ? "jk3/hud/menu_blendbox"
+									 : briefing ? "jk3/hud/player/menu_blendbox"
 									 : i >= 6	? va( "jk3/player_setup/%s", keys[ i ] )
 												: va( "jk3/saber_menu/%s", keys[ i ] );
 		const idMaterial *image	   = declManager->FindMaterial( material, false );
@@ -335,7 +335,11 @@ static void OpenSiegePageJK3MP( bool objectives = false, bool briefing = false )
 			CloseVoiceJK3MP( );
 			return;
 		}
-		siegeDocument->SetStateString( briefing && i == 2 ? "blend" : keys[ i ], image->ImageName( ) );
+		if ( briefing && i == 2 ) {
+			siegeDocument->SetStateString( "blend", va( "q4-decl/%s", material ) );
+		} else {
+			siegeDocument->SetStateString( keys[ i ], image->ImageName( ) );
+		}
 	}
 	const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	SelectSiegeSideJK3MP( *map, gameLocal.GetLocalPlayer( )->team == TEAM_STROGG ? 2 : 1 );

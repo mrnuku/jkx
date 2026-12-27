@@ -267,22 +267,28 @@ static jkx::netHealthJK3MP_t TargetHealth( const idEntity &target, int &owner ) 
 	if ( base && base->GetInstance( ) == target.GetInstance( ) && base->IsType( jkxArenaTurret::Type ) ) {
 		const jkxArenaTurret &gun = static_cast<const jkxArenaTurret &>( *base );
 		owner					  = gun.DisplayTeam( );
+		// G_Damage only publishes health for an authored maximum. The
+		// native turret snapshot carries simulation health regardless.
+		if ( !gun.DisplayMaximum( ) ) {
+			return { 0, 0 };
+		}
 		return jkx::ScaleNetHealthJK3MP( gun.health, gun.DisplayMaximum( ) );
 	}
 	return { 0, 0 };
 }
 
 void jkxClassicMatchHud::ReticleColorMP( const idPlayer &view, const idEntity &target, idVec4 &color ) {
-	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	const bool teams   = gameLocal.IsTeamGame( );
-	const bool station = academy && target.IsType( jkxFloorStation::Type );
-	const bool npc	   = academy && ( target.IsType( jkxNPC::Type ) || target.IsType( jkxMount::Type ) );
-	if ( target.IsHidden( ) || target.fl.networkStale || ( !station && target.health <= 0 ) ) {
+	const bool academy	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool teams	= gameLocal.IsTeamGame( );
+	const bool station	= academy && target.IsType( jkxFloorStation::Type );
+	const bool emplaced = target.IsType( jkxArenaEmplaced::Type );
+	const bool npc		= academy && ( target.IsType( jkxNPC::Type ) || target.IsType( jkxMount::Type ) );
+	if ( target.IsHidden( ) || target.fl.networkStale || !jkx::ReticleActiveMP( target.health, station, emplaced ) ) {
 		return;
 	}
 	int	 owner	= 0;
 	bool mine	= false;
-	bool marked = station || target.IsType( jkxArenaEmplaced::Type );
+	bool marked = station || emplaced;
 	if ( target.IsType( jkxPortableShield::Type ) ) {
 		const jkxPortableShield &field = static_cast<const jkxPortableShield &>( target );
 		// The shield's definition retains its deployment side across disconnects.
@@ -298,34 +304,22 @@ void jkxClassicMatchHud::ReticleColorMP( const idPlayer &view, const idEntity &t
 		marked = true;
 	} else if ( academy ) {
 		const jkx::netHealthJK3MP_t display = TargetHealth( target, owner );
-		// SP_misc_turret marks both halves regardless of showhealth.
-		// The skeletal turret ties shouldtarget to its health publication.
 		marked |= target.IsType( jkxArenaTurretHead::Type ) ||
 				  ( target.IsType( jkxArenaTurret::Type ) &&
-					( display.health || !idStr::Icmp( target.spawnArgs.GetString( "source_class" ), "misc_turret" ) ) );
+					jkx::TurretMarkedJK3MP( !idStr::Icmp( target.spawnArgs.GetString( "source_class" ), "misc_turret" ),
+											display.maximum, target.spawnArgs.GetBool( "turretRespawned" ) ) );
 		if ( !marked && !npc && !display.health && !( owner && target.IsType( idMover::Type ) ) ) {
 			return;
 		}
 		if ( npc && target.spawnArgs.GetBool( "cloaked" ) ) {
 			return;
 		}
-		if ( npc && !owner ) {
-			const idActor *pilot = NULL;
-			if ( target.IsType( jkxMount::Type ) ) {
-				const jkxMount &mount = static_cast<const jkxMount &>( target );
-				pilot				  = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
-				if ( pilot && !mount.OwnsSeatMP( *pilot ) ) {
-					pilot = NULL;
-				}
-			} else {
-				idEntityPtr<idPlayer> seekerOwner;
-				const int			  id = target.spawnArgs.GetInt( "seekerOwnerId" );
-				if ( id && seekerOwner.SetSpawnId( id ) ) {
-					pilot = seekerOwner.GetEntity( );
-				}
-			}
-			if ( pilot && pilot->IsType( idPlayer::Type ) && pilot->GetInstance( ) == view.GetInstance( ) ) {
-				color = teams && pilot->team == view.team ? colorGreen : colorRed;
+		if ( !owner && target.IsType( jkxNPC::Type ) ) {
+			idEntityPtr<idEntity> seekerOwner;
+			const int			  id   = target.spawnArgs.GetInt( "seekerOwnerId" );
+			const idEntity		 *user = id && seekerOwner.SetSpawnId( id ) ? seekerOwner.GetEntity( ) : NULL;
+			if ( user && user->IsType( idPlayer::Type ) && user->GetInstance( ) == view.GetInstance( ) ) {
+				color = teams && static_cast<const idPlayer *>( user )->team == view.team ? colorGreen : colorRed;
 				return;
 			}
 		}
@@ -737,8 +731,8 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 		}
 	}
 	BoardSummaryMP( rows, count, mine, rank, review );
-	const idMaterial *strip =
-		declManager->FindMaterial( academy ? "jk3/classic/menu_buttonback" : "jk2/classic/menu_buttonback", false );
+	const idMaterial *strip = declManager->FindMaterial(
+		academy ? "jk3/hud/player/menu_buttonback" : "jk2/hud/player/menu_buttonback", false );
 	if ( strip ) {
 		renderSystem->SetColor( colorWhite );
 		renderSystem->DrawStretchPic( 60, 81, 520, 40, 0, 0, 1, 1, strip );

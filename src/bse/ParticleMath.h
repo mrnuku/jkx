@@ -17,6 +17,22 @@
 
 namespace openq4::bse {
 
+// FxScheduler compares the emitter origin before drawing a count. A large
+// effect whose bounds reach the viewer can still be outside this range.
+constexpr bool RavenInRange( float distanceSquared, float range ) {
+	return range == 0.0f || distanceSquared <= range * range;
+}
+
+constexpr bool RavenSpriteVisible( float forward, float distanceSquared, float nearSquared ) {
+	return forward >= 0.0f && distanceSquared >= nearSquared;
+}
+
+// SP CTail checks only the head. CLine and CElectricity survive as long
+// as either endpoint is in front, even while the head is behind the view.
+constexpr bool RavenSpanVisibleSP( float head, float end, bool tail ) {
+	return head >= 0.0f || ( !tail && end >= 0.0f );
+}
+
 // FxScheduler samples a total count once, then schedules each primitive in
 // integer milliseconds. Even distribution starts at zero and excludes the end.
 constexpr int RavenBurstCount( float sample, bool ranged ) {

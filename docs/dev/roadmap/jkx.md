@@ -2539,6 +2539,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL120.** [Animated panels, targeting and effect admission](../jkx-presentation-source-inventory.md#xl120-animated-panels), [Force materials](../jkx-force-source-inventory.md#xl120-force-materials) and [RUN channels](../jkx-mission-source-inventory.md#xl120-run-channels) passed focused checks. Live playback and remote HUD checks remain pending.
 
+**XL130.** [Classic materials, reticles and effects](../jkx-presentation-source-inventory.md#xl130-classic-materials) and [live operands](../jkx-mission-source-inventory.md#xl130-live-operands) passed focused checks. Regenerate changed converter outputs for grouped gameplay checks.
+
 <!-- JKX XL begin -->
 <!-- XL schedule 5d713cc2d8e8cdeb2e12283df11b17ff66980c2f27956ae0711ca5fd857f4cee -->
 

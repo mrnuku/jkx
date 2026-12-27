@@ -66,8 +66,9 @@ static bool BindPauseArt( bool rules = false ) {
 	static const char *const arenaArt[] = { "menu_top_mp",			 "scrollbar",		"scrollbar_arrow_up_a",
 											"scrollbar_arrow_dwn_a", "scrollbar_thumb", "menu3r" };
 	const int				 count = controls.multiplayer ? int( sizeof( arenaArt ) / sizeof( arenaArt[ 0 ] ) ) : 1;
-	for ( int i = 0; i < count + ( rules && !controls.academy ? 1 : 0 ); ++i ) {
-		const char		 *name	= i ? arenaArt[ i - 1 ] : "menu_buttonback";
+	// OpenControls already bound the animated button for every page.
+	for ( int i = 1; i < count + ( rules && !controls.academy ? 1 : 0 ); ++i ) {
+		const char		 *name	= arenaArt[ i - 1 ];
 		const idMaterial *image = declManager->FindMaterial( va( "%s/controls/%s", title, name ), false );
 		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
 			return false;

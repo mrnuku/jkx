@@ -178,14 +178,22 @@ void idEntity::Event_GetTextVar( const char *name, int type ) {
 	idThread::ReturnString( gameLocal.world->spawnArgs.GetString( key ) );
 }
 
-static bool ScriptComparisonVector( const char *text, idVec3 &vector ) {
+// CTaskManager::Get formats floating SET operands with %f, unlike
+// EvaluateConditional's three decimal comparison representation.
+static float ScriptSetNumber( float value ) {
+	char text[ 64 ];
+	idStr::snPrintf( text, sizeof( text ), "%.6f", double( value ) );
+	return strtof( text, NULL );
+}
+
+static bool ScriptVectorOperand( const char *text, idVec3 &vector, bool comparison ) {
 	for ( int i = 0; i < 3; ++i ) {
 		char	   *end;
 		const float component = strtof( text, &end );
 		if ( end == text || FLOAT_IS_NAN( component ) || FLOAT_IS_INF( component ) ) {
 			return false;
 		}
-		vector[ i ] = jkx::IcarusFloat( component );
+		vector[ i ] = comparison ? jkx::IcarusFloat( component ) : ScriptSetNumber( component );
 		text		= end;
 	}
 	return true;
@@ -304,7 +312,7 @@ void idEntity::Event_TestTextVar( const char *name, int type, const char *litera
 	}
 	idVec3 left;
 	idVec3 right;
-	if ( !ScriptComparisonVector( actual, left ) || !ScriptComparisonVector( literal, right ) ) {
+	if ( !ScriptVectorOperand( actual, left, true ) || !ScriptVectorOperand( literal, right, true ) ) {
 		idThread::ReturnInt( -1 );
 		return;
 	}

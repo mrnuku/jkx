@@ -2,9 +2,17 @@
 #include "../../../src/game/jkx/jk3mp/hud/Gauges.h"
 #include "../../../src/game/jkx/jk3mp/hud/SiegeClock.h"
 #include "../../../src/game/jkx/mp/hud/Match.h"
+#include "../../../src/game/jkx/mp/hud/Health.h"
 #include "../../../src/game/jkx/mp/hud/Overlay.h"
 #include "../../../src/game/jkx/mp/hud/Summary.h"
 
+static_assert( jkx::ReticleActiveMP( 0, false, true ) );
+static_assert( jkx::ReticleActiveMP( 0, true, false ) );
+static_assert( !jkx::ReticleActiveMP( 0, false, false ) );
+static_assert( jkx::TurretMarkedJK3MP( true, 0, false ) );
+static_assert( !jkx::TurretMarkedJK3MP( false, 0, false ) );
+static_assert( jkx::TurretMarkedJK3MP( false, 300, false ) );
+static_assert( jkx::TurretMarkedJK3MP( false, 0, true ) );
 static_assert( jkx::SiegeTimedSideJK3MP( 1800, 1200 ) == 2 );
 static_assert( jkx::SiegeDisplayLimitJK3MP( 1800, 1200, 0, 1200000 ) == 1800000 );
 static_assert( jkx::SiegeDisplayLimitJK3MP( 1800, 1200, 82900, 82900 ) == 82900 );

@@ -189,7 +189,9 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 				sounds += file + "\n";
 			}
 			sounds += "}\n";
-			fx += va( "sound \"sound%d\" { soundShader \"%s\" }\n", i, cue.c_str( ) );
+			fx += va( "sound \"sound%d\" { ", i );
+			RunnerCull( fx, stage );
+			fx += va( "soundShader \"%s\" }\n", cue.c_str( ) );
 			continue;
 		}
 		if ( stage.shake ) {
@@ -234,12 +236,7 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 			RunnerEnvelope( fx, stage.size, stage.tint, stage.fade );
 			fx += "} } }\n";
 		} else {
-			idStr burst;
-			RunnerParticle( burst, stage, i, material, false );
-			if ( oriented ) {
-				burst.Replace( "sprite {", "oriented { ravenQuad " );
-			}
-			fx += burst;
+			RunnerParticle( fx, stage, i, material, false, NULL, oriented );
 		}
 	}
 	fx += "}\n";

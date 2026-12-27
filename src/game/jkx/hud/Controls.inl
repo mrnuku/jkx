@@ -121,13 +121,17 @@ static void OpenControls( ) {
 	for ( int group = 0; group < 2; ++group ) {
 		const char *const *images = group == 0 ? commonArt : academy ? academyArt : outcastArt;
 		for ( int i = 0; images[ i ]; ++i ) {
-			const idMaterial *image = declManager->FindMaterial( va( "%s/controls/%s", title, images[ i ] ), false );
+			const bool panel =
+				!idStr::Cmp( images[ i ], "menu_buttonback" ) || !idStr::Cmp( images[ i ], "menu_blendbox" );
+			const idStr		  material = va( "%s/%s/%s", title, panel ? "hud/player" : "controls", images[ i ] );
+			const idMaterial *image	   = declManager->FindMaterial( material, false );
 			if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
 				common->Warning( "Missing %s controls image %s", title, images[ i ] );
 				uiManager->DeAlloc( document );
 				return;
 			}
-			document->SetStateString( images[ i ], image->ImageName( ) );
+			document->SetStateString( images[ i ], image->GetNumStages( ) > 1 ? va( "q4-decl/%s", material.c_str( ) )
+																			  : image->ImageName( ) );
 		}
 	}
 	controls.page		 = page;

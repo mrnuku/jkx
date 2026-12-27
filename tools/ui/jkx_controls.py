@@ -47,7 +47,6 @@ def failure_document() -> dict:
         props["background-color"] = ui.colour([.015, .015, .229, .5])
         layers.append(ui.group(name, props, []))
     props = ui.absolute(left=u(170), top=u(378), width=u(300), height=u(24))
-    props["image-blend"] = ui.keyword("additive")
     props["display"] = ui.keyword("none")
     doc.show("focus", op(">=", choice, 0))
     doc.bind("focus.top", "focus", "top", op("*", u(1), op("+", 378, op("*", choice, 20))))
@@ -106,6 +105,10 @@ def controls_document() -> dict:
         props["image-color"] = ui.colour(list(tint))
         # ui.shader uses GL_ONE, GL_ONE for the Outcast settings panel.
         # Its opaque JPEG carries light only, including on the Rules pages.
+        # These declarations own the additive base and four scrolling static
+        # stages. A second additive image wrapper would flatten the material.
+        if image in ("menu_buttonback", "menu_blendbox", "menu_blendbox2"):
+            additive = False
         if additive or image == "menu_box1":
             props["image-blend"] = ui.keyword("additive")
         if image:

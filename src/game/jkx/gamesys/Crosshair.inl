@@ -351,6 +351,17 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	idPlayer  *viewer = ( arena || gunner ) ? gameLocal.GetLocalPlayer( ) : NULL;
 	const bool activeView =
 		viewer && jkx::ChatViewSlotMP( viewer->entityNumber, viewer->spectating, viewer->spectator ) == entityNumber;
+	// CG_ScanForCrosshairEntity promotes a vehicle's pilot before both
+	// crosshair tint and name selection. Keep the hull as the bar target.
+	const idEntity *subject = target;
+	if ( arena && target && target->IsType( jkxMount::Type ) ) {
+		const jkxMount &mount = static_cast<const jkxMount &>( *target );
+		const idActor  *pilot = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
+		subject				  = pilot && mount.OwnsSeatMP( *pilot ) ? pilot : NULL;
+	}
+	const jkxMultiplayerPlayer *aimPlayer = subject && subject->IsType( jkxMultiplayerPlayer::Type )
+												? static_cast<const jkxMultiplayerPlayer *>( subject )
+												: NULL;
 	if ( activeView ) {
 		idDict	 &aimState = viewer->spawnArgs;
 		const int viewId   = gameLocal.GetSpawnId( this );
@@ -359,15 +370,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			aimState.Delete( "arenaAim" );
 			aimState.SetInt( "arenaAimView", viewId );
 		}
-		const idEntity *subject = target;
-		if ( arena && target && target->IsType( jkxMount::Type ) ) {
-			const jkxMount &mount = static_cast<const jkxMount &>( *target );
-			const idActor  *pilot = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
-			subject				  = pilot && mount.OwnsSeatMP( *pilot ) ? pilot : NULL;
-		}
-		const jkxMultiplayerPlayer *other = subject && subject->IsType( jkxMultiplayerPlayer::Type )
-												? static_cast<const jkxMultiplayerPlayer *>( subject )
-												: NULL;
+		const jkxMultiplayerPlayer *other = aimPlayer;
 		if ( other && ReticleConcealedMP( *this, *other ) ) {
 			if ( aimState.GetInt( "arenaAim", "-1" ) == gameLocal.GetSpawnId( other ) ) {
 				aimState.Delete( "arenaAim" );
@@ -395,8 +398,8 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	if ( hint || moverHint ) {
 		color.Set( .2f, .5f, 1, 1 );
 	} else if ( target && ( arena || gunner || ( cg_crosshairIdentifyTarget.GetBool( ) ) ) ) {
-		if ( jkxClassicHud::MultiplayerActive( ) && target->IsType( jkxMultiplayerPlayer::Type ) ) {
-			const jkxMultiplayerPlayer &other = *static_cast<const jkxMultiplayerPlayer *>( target );
+		if ( jkxClassicHud::MultiplayerActive( ) && aimPlayer ) {
+			const jkxMultiplayerPlayer &other = *aimPlayer;
 			if ( other.health > 0 && !other.spectating && !ReticleConcealedMP( *this, other ) ) {
 				const bool ally = ( gameLocal.IsTeamGame( ) && other.team == team ) ||
 								  ( arena && rvDuelGameState::PowerDuel( ) && jkx::SameDuelRoleMP( *arena, other ) );

@@ -188,6 +188,15 @@ void rvSegment::GetSecondsPerParticle(rvBSE* effect, rvSegmentTemplate* st, rvPa
 
 void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	SetExpired(false);
+	// Test once at dispatch, before any delayed births. Crossing into range
+	// cannot bring back a primitive skipped by this invocation.
+	if ( st->mRavenCullRange && game ) {
+		idVec3 origin;
+		idMat3 axis;
+		game->GetPlayerView( origin, axis );
+		SetExpired(
+			!openq4::bse::RavenInRange( ( effect->GetCurrentOrigin( ) - origin ).LengthSqr( ), st->mRavenCullRange ) );
+	}
 	mSegStartTime = rvRandom::flrand(st->mLocalStartTime.x, st->mLocalStartTime.y) + time;
 	mSegEndTime = rvRandom::flrand(st->mLocalDuration.x, st->mLocalDuration.y) + mSegStartTime;
 	if (!st->GetIgnoreDuration() || (!effect->GetLooping() && !st->GetSoundLooping())) {

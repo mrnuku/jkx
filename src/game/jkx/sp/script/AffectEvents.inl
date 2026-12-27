@@ -181,6 +181,31 @@ static bool TargetOperandSP( idEntity &owner, const char *source, idStr &result 
 	return true;
 }
 
+static bool ReadSpatialOperandSP( idEntity &owner, const char *name, idVec3 &vector, bool origin ) {
+	idStr text;
+	if ( !idStr::Icmpn( name, "SET_PARM", 8 ) ) {
+		if ( !ReadScriptTextOperand( owner, name, text ) ) {
+			return false;
+		}
+	} else {
+		idStr key;
+		if ( ScriptVariable( owner, name, key ) != SCRIPT_VECTOR ) {
+			return false;
+		}
+		text = gameLocal.world->spawnArgs.GetString( key );
+	}
+	if ( !ScriptVectorOperand( text, vector, false ) ) {
+		return false;
+	}
+	const float limit = origin ? 131072.0f : 3600.0f;
+	for ( int i = 0; i < 3; ++i ) {
+		if ( vector[ i ] < -limit || vector[ i ] > limit ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
@@ -198,8 +223,48 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		return;
 	}
 	idStr resolved;
-	if ( !gameLocal.isMultiplayer && !idStr::Icmpn( field, "GET:", 4 ) ) {
+	if ( !idStr::Icmpn( field, "GET:", 4 ) ) {
 		field += 4;
+		const bool scalar = !idStr::Icmp( field, "SET_HEALTH" ) || !idStr::Icmp( field, "SET_ARMOR" ) ||
+							!idStr::Icmp( field, "SET_GRAVITY" ) || !idStr::Icmp( field, "SET_XVELOCITY" ) ||
+							!idStr::Icmp( field, "SET_YVELOCITY" ) || !idStr::Icmp( field, "SET_ZVELOCITY" );
+		if ( scalar || ( !gameLocal.isMultiplayer &&
+						 ( !idStr::Icmp( field, "SET_FRICTION" ) || !idStr::Icmp( field, "SET_FORWARDMOVE" ) ||
+						   !idStr::Icmp( field, "SET_RIGHTMOVE" ) ) ) ) {
+			float number;
+			if ( !ScriptComparisonValue( *this, value, number ) ) {
+				// A failed GET never reaches the setter. In particular it must
+				// not clear an existing command or refresh the knockback window.
+				idThread::ReturnInt( 1 );
+				return;
+			}
+			Event_SetScriptActorValue( field, ScriptSetNumber( number ) );
+			return;
+		}
+		if ( gameLocal.isMultiplayer ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		const bool origin = !idStr::Icmp( field, "SET_ORIGIN" );
+		if ( origin || !idStr::Icmp( field, "SET_ANGLES" ) ) {
+			idVec3 vector;
+			if ( ReadSpatialOperandSP( *this, value, vector, origin ) ) {
+				if ( origin ) {
+					Event_SetScriptOrigin( vector );
+				} else {
+					Event_SetScriptAngles( vector );
+				}
+			}
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		if ( !idStr::Icmp( field, "SET_COPY_ORIGIN" ) ) {
+			if ( TargetOperandSP( *this, value, resolved ) ) {
+				Event_CopyScriptOrigin( resolved );
+			}
+			idThread::ReturnInt( 1 );
+			return;
+		}
 		if ( !ScriptTargetKey( *this, field ) ) {
 			idThread::ReturnInt( 0 );
 			return;

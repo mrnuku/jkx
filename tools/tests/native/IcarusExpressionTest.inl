@@ -553,7 +553,71 @@ static void TestIcarusRunTaskChannels( ) {
 	}
 }
 
+static void TestIcarusLiveActorOperands( ) {
+	using namespace ravenIcarus;
+	for ( int mode = 0; mode < 3; ++mode ) {
+		const bool	  arena			= mode == 2;
+		unsigned char bytes[ 2048 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  end			= 8;
+		auto		  assign		= [ & ]( const char *field, int type, const char *source ) {
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+			end = AddCameraFixtureText( bytes, end, field );
+			end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+			end = AddIcarusLoopFixtureNumber( bytes, end, float( type ) );
+			end = AddCameraFixtureText( bytes, end, source );
+		};
+		assign( "SET_XVELOCITY", TK_FLOAT, "SET_PARM2" );
+		assign( "SET_ZVELOCITY", TK_FLOAT, "impulse" );
+		assign( "SET_ARMOR", TK_FLOAT, "SET_HEALTH" );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+		end = AddCameraFixtureText( bytes, end, "SET_YVELOCITY" );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 0 );
+		end = AddIcarusLoopFixtureNumber( bytes, end, -1.5f );
+		end = AddIcarusLoopFixtureNumber( bytes, end, 2.5f );
+		if ( !arena ) {
+			assign( "SET_RIGHTMOVE", TK_FLOAT, "SET_FORWARDMOVE" );
+			assign( "SET_FORWARDMOVE", TK_FLOAT, "SET_COUNT" );
+			assign( "SET_ORIGIN", TK_VECTOR, "destination" );
+			assign( "SET_ANGLES", TK_VECTOR, "SET_PARM3" );
+			assign( "SET_COPY_ORIGIN", TK_STRING, "SET_TARGET" );
+		}
+		testFile_t			file;
+		icarusView_t		view;
+		icarusTranslation_t result;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { };
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "live", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "Live actor operands rejected" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "owner.jkxSetScriptField( \"GET:SET_XVELOCITY\", \"SET_PARM2\" )" ) &&
+				   strstr( script, "owner.jkxSetScriptField( \"GET:SET_ZVELOCITY\", \"impulse\" )" ) &&
+				   strstr( script, "owner.jkxSetScriptField( \"GET:SET_ARMOR\", \"SET_HEALTH\" )" ) &&
+				   strstr( script, "owner.jkxSetScriptActorValue( \"SET_YVELOCITY\", -1.5 + sys.random( 4 ) )" ),
+			   "Velocity or stat GET lost its receiver or signed random range" );
+		if ( !arena ) {
+			Check( strstr( script, "\"GET:SET_RIGHTMOVE\", \"SET_FORWARDMOVE\"" ) &&
+					   strstr( script, "\"GET:SET_FORWARDMOVE\", \"SET_COUNT\"" ) &&
+					   strstr( script, "\"GET:SET_ORIGIN\", \"destination\"" ) &&
+					   strstr( script, "\"GET:SET_ANGLES\", \"SET_PARM3\"" ) &&
+					   strstr( script, "\"GET:SET_COPY_ORIGIN\", \"SET_TARGET\"" ),
+				   "Campaign relocation or forced command GET lost its source" );
+		}
+		end = 8;
+		assign( "SET_XVELOCITY", TK_VECTOR, "SET_PARM2" );
+		testFile_t bad;
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+				   !WriteIcarusScriptWithRuns( view, "scenes/start", "bad", &bad, result, failure, work,
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "Velocity accepted a vector GET" );
+	}
+}
+
 static void TestIcarusExpressions( ) {
+	TestIcarusLiveActorOperands( );
 	TestIcarusRunTaskChannels( );
 	TestIcarusActorBehaviorNames( );
 	TestIcarusReceiverWait( );

@@ -139,6 +139,13 @@ ID_INLINE idVec3 WorldFromLocal(const rvBSE* effect, const idVec3& local) {
 	return effect->GetCurrentOrigin() + effect->GetCurrentAxis() * local;
 }
 
+static bool CullRavenSpanSP( const rvBSE *effect, const idVec3 &position, const idVec3 &length, bool tail ) {
+	const idVec3 &forward = effect->GetViewAxis( )[ 0 ];
+	const float	  head	  = ( WorldFromLocal( effect, position ) - effect->GetViewOrg( ) ) * forward;
+	const float	  end	  = ( WorldFromLocal( effect, position + length ) - effect->GetViewOrg( ) ) * forward;
+	return !openq4::bse::RavenSpanVisibleSP( head, end, tail );
+}
+
 // Bolt side axis: horizontal and square to the bolt, +x when the bolt is vertical.
 ID_INLINE idVec3 BoltLeft(const idVec3& forward) {
 	const float planar = forward.x * forward.x + forward.y * forward.y;
@@ -1449,13 +1456,17 @@ bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const
 	EvaluateQuadCurves( effect, pt, evalTime, mSizeEnv, mSizeParameter, mAlphaParameter, size, color );
 	float rotation = 0.0f;
 	pt->mpRotateEnvelope->Evaluate(mRotationEnv, evalTime, mOneOverDuration, &rotation);
-	if ( mSpriteRotation.rate != 0.0f || mSpriteRotation.degrees != 0.0f ) {
-		// Raven only updates rotation when CParticle::Cull passes. Keep BSE's
-		// own draw policy, including its extra views, independent of this gate.
+	if ( GetFlag( PTFLAG_RAVEN_CLOCK ) ) {
+		// CParticle::Cull gates the entire quad, even with no rotationDelta.
+		// Academy MP compares squared distance directly to fx_nearCull (16).
 		const idVec3 relative = WorldFromLocal( effect, pos ) - effect->GetViewOrg( );
+		const float	 forward	 = relative * effect->GetViewAxis( )[ 0 ];
+		const float	 nearSquared = game && game->IsMultiplayer( ) ? pt->mRotationNearSquared : 16.0f * 16.0f;
+		if ( !openq4::bse::RavenSpriteVisible( forward, relative.LengthSqr( ), nearSquared ) ) {
+			return false;
+		}
 		mSpriteRotation.Advance( effect->GetPresentationMsec( ), effect->GetPresentationStep( ), pt->mRotationDecay,
-								 relative * effect->GetViewAxis( )[ 0 ], relative.LengthSqr( ),
-								 pt->mRotationNearSquared );
+								 forward, relative.LengthSqr( ), pt->mRotationNearSquared );
 		rotation += DEG2RAD( mSpriteRotation.degrees );
 	}
 
@@ -1576,6 +1587,10 @@ bool rvLineParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const i
 		return false;
 	}
 
+	if ( GetFlag( PTFLAG_RAVEN_CLOCK ) && game && !game->IsMultiplayer( ) &&
+		 CullRavenSpanSP( effect, pos, length, pt->mRavenTail ) ) {
+		return false;
+	}
 	const idVec3 end = pos + length;
 	const idVec3 toView = view[0] - (pos + length * 0.5f);
 	idVec3 side = length.Cross(toView);
@@ -1717,17 +1732,24 @@ bool rvOrientedParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, con
 			return false;
 		}
 		EvaluateQuadCurves( effect, pt, evalTime, mSizeEnv, mSizeParameter, mAlphaParameter, size, tint );
-		if ( !GetLocked( ) && effect->HasAxisRotated( ) ) {
-			transform *= BuildInitToCurrentAxis( effect, mInitAxis );
-		}
-		// RB_SurfaceOrientedQuad uses a single radius for both half extents.
+		// RB_SurfaceOrientedQuad builds the world tangent from the normal.
+		// The caller's roll is not a tangent. The sampled texture rotation
+		// and accumulated spin act in this plane, never on the normal.
+		const idMat3 &basis	 = GetLocked( ) ? effect->GetCurrentAxis( ) : mInitAxis;
+		const idVec3  normal = basis * transform[ 0 ];
+		idVec3		  tangent( normal.z, -normal.x, normal.y );
+		tangent -= normal * ( tangent * normal );
+		tangent.Normalize( );
+		const idVec3  up	  = tangent.Cross( normal );
+		const idMat3 &inverse = effect->GetCurrentAxisTransposed( );
 		float sine;
 		float cosine;
-		BSE_SinCos( DEG2RAD( mSpin.degrees ), sine, cosine, bse_fastTrig.GetBool( ) );
-		const idVec3 left	  = ( transform[ 1 ] * cosine - transform[ 2 ] * sine ) * size[ 0 ];
-		const idVec3 vertical = ( transform[ 2 ] * cosine + transform[ 1 ] * sine ) * size[ 0 ];
+		BSE_SinCos( rotation[ 2 ] + DEG2RAD( mSpin.degrees ), sine, cosine, bse_fastTrig.GetBool( ) );
+		const idVec3 left		 = inverse * ( tangent * cosine - up * sine ) * size[ 0 ];
+		const idVec3 vertical	 = inverse * ( up * cosine + tangent * sine ) * size[ 0 ];
+		const idVec3 localNormal = inverse * normal;
 		AppendQuad( tri, position + left + vertical, position - left + vertical, position - left - vertical,
-					position + left - vertical, HandleTint( effect, tint, override ), &transform[ 0 ] );
+					position + left - vertical, HandleTint( effect, tint, override ), &localNormal );
 		return true;
 	}
 	const idVec3 right = transform[1] * -size[0];
@@ -2125,6 +2147,9 @@ bool rvElectricityParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, 
 	}
 
 	const rvElectricityInfo *info = pt->mElecInfo;
+	if ( info && info->mBoltStep == 16 && CullRavenSpanSP( effect, position, length, false ) ) {
+		return false;
+	}
 	if ( info && info->mGrow ) {
 		length *= openq4::bse::BoltGrowth( evalTime, mOneOverDuration );
 	}

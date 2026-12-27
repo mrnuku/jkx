@@ -111,7 +111,7 @@ void jkxDatapad::DrawJK3( idPlayer &player ) {
 	}
 	const idVec4 glow = pad.Glow( control );
 	if ( glow.z > 0 && glow.w > 0 ) {
-		DrawPadPic( "jk3/classic/menu_buttonback", glow );
+		DrawPadPic( "jk3/hud/player/menu_buttonback", glow );
 	}
 	DrawPadPic( "jk3/classic/scanlines", 0, 0, 640, 640 );
 	renderSystem->SetColor( colorWhite );

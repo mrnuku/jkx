@@ -90,8 +90,7 @@ void DrawFailurePanels( int focus ) {
 		if ( !failurePanels ) {
 			return;
 		}
-		failurePanels->SetStateString( "glow",
-									   declManager->FindMaterial( "jk3/classic/menu_buttonback" )->ImageName( ) );
+		failurePanels->SetStateString( "glow", "q4-decl/jk3/hud/player/menu_buttonback" );
 	}
 	failurePanels->SetStateInt( "choice", focus );
 	failurePanels->StateChanged( gameLocal.realClientTime );

@@ -348,6 +348,7 @@ private:
 	idVec2					mAttenuation;					// How effect fades off to the distance
 	idVec4					mCameraShake; // Intensity and radius ranges, or zero for native attenuation
 	idVec4					mRavenSphere;
+	float					mRavenCullRange;
 	float					mParticleCap;
 	float					mScale;
 	float					mDetail;						// bse_scale value that culls out this segment

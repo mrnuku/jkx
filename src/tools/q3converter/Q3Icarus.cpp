@@ -1003,14 +1003,15 @@ static bool FormatRegisterWrite( const icarusView_t &script, const icarusInstruc
 }
 
 static const char *ReadTypedGet( const icarusView_t &script, const icarusInstruction_t &instruction,
-								 uint32_t resultType, int members ) {
+								 uint32_t resultType, int members, int first = 0 ) {
 	icarusMember_t get;
 	icarusMember_t type;
 	icarusMember_t name;
-	if ( instruction.memberCount != members || !script.ReadMember( instruction, 0, get ) || get.type != ID_GET ||
+	if ( instruction.memberCount != members || !script.ReadMember( instruction, first, get ) || get.type != ID_GET ||
 		 get.length != 4 || ReadU32( get.data ) != EncodedIdentifier( ID_GET ) ||
-		 !script.ReadMember( instruction, 1, type ) || type.type != TK_FLOAT || type.length != 4 ||
-		 ReadU32( type.data ) != EncodedIdentifier( resultType ) || !script.ReadMember( instruction, 2, name ) ) {
+		 !script.ReadMember( instruction, first + 1, type ) || type.type != TK_FLOAT || type.length != 4 ||
+		 ReadU32( type.data ) != EncodedIdentifier( resultType ) ||
+		 !script.ReadMember( instruction, first + 2, name ) ) {
 		return NULL;
 	}
 	return name.Text( );
@@ -1269,6 +1270,11 @@ static bool ServerActorField( const char *field ) {
 						AsciiEqual( field, "set_lockyaw" ) ) );
 }
 
+static bool ActorNumberField( const char *field ) {
+	return field && ( ServerActorScalar( field ) || AsciiEqual( field, "set_friction" ) ||
+					  AsciiEqual( field, "set_forwardmove" ) || AsciiEqual( field, "set_rightmove" ) );
+}
+
 static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							char ( &line )[ 384 ], bool taskBody, bool arena, bool waitFacing = true ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
@@ -1403,8 +1409,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 						 label, taskBody ? " 0" : "" );
 		return true;
 	}
-	const bool scalar		= ServerActorScalar( field ) || AsciiEqual( field, "set_friction" ) ||
-							  AsciiEqual( field, "set_forwardmove" ) || AsciiEqual( field, "set_rightmove" );
+	const bool scalar		= ActorNumberField( field );
 	const bool aim			= AsciiEqual( field, "set_aim" );
 	const bool moveSpeed	= AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" );
 	const bool width		= AsciiEqual( field, "set_width" );
@@ -2978,6 +2983,68 @@ static const char *ReadWaitGet( const icarusView_t &script, const icarusInstruct
 	return ComparisonName( name, arena ) ? name : NULL;
 }
 
+// CTaskManager::Get resolves the operand on the executing receiver. Keep
+// its spelling through a wait or an AFFECT and draw RANDOM only at SET.
+static bool FormatActorExpression( const icarusView_t &script, const icarusInstruction_t &op, const char *field,
+								   char ( &line )[ 384 ], bool taskBody, bool arena ) {
+	if ( !field || op.memberCount != 4 || op.opcode != ID_SET || op.flags ) {
+		return false;
+	}
+	const char *source = NULL;
+	if ( ActorNumberField( field ) ) {
+		if ( arena && !ServerActorScalar( field ) ) {
+			return false;
+		}
+		source = ReadTypedGet( script, op, TK_FLOAT, 4, 1 );
+		if ( !source ) {
+			icarusMember_t opnd;
+			if ( !script.ReadMember( op, 1, opnd ) || opnd.type != ID_RANDOM ) {
+				return false;
+			}
+			float range[ 2 ];
+			for ( int i = 0; i < 2; ++i ) {
+				if ( !script.ReadMember( op, 2 + i, opnd ) || opnd.type != TK_FLOAT || opnd.length != 4 ) {
+					return false;
+				}
+				const uint32_t bits = ReadU32( opnd.data );
+				memcpy( &range[ i ], &bits, sizeof( float ) );
+				if ( !( range[ i ] >= -2147483648.0f && range[ i ] < 2147483648.0f ) ) {
+					return false;
+				}
+			}
+			idStr::snPrintf(
+				line, sizeof( line ),
+				"\tif ( !owner.jkxSetScriptActorValue( \"%s\", %.9g + sys.random( %.9g ) ) ) { return%s; }\n", field,
+				double( range[ 0 ] ), double( range[ 1 ] - range[ 0 ] ), taskBody ? " 0" : "" );
+			for ( char *at = line; *at; ++at ) {
+				if ( *at == ',' && at[ 1 ] >= '0' && at[ 1 ] <= '9' ) {
+					*at = '.';
+				}
+			}
+			return true;
+		}
+		if ( !ComparisonName( source, arena ) ) {
+			return false;
+		}
+	} else if ( !arena && AsciiEqual( field, "set_copy_origin" ) ) {
+		source = ReadTypedGet( script, op, TK_STRING, 4, 1 );
+		if ( !source || !( RegisterName( source ) || SourceParameterSlot( source ) || BehaviorRead( source, false ) ||
+						   CampaignTargetRead( source ) || AsciiEqual( source, "set_enemy" ) ) ) {
+			return false;
+		}
+	} else if ( !arena && ( AsciiEqual( field, "set_origin" ) || AsciiEqual( field, "set_angles" ) ) ) {
+		source = ReadTypedGet( script, op, TK_VECTOR, 4, 1 );
+		if ( !source || !( RegisterName( source ) || SourceParameterSlot( source ) ) ) {
+			return false;
+		}
+	} else {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetScriptField( \"GET:%s\", \"%s\" ) ) { return%s; }\n",
+					 field, source, taskBody ? " 0" : "" );
+	return true;
+}
+
 static bool FormatCondition( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
 							 bool taskBody, bool arena ) {
 	if ( FormatTextCondition( script, instruction, line, arena ) ) {
@@ -3448,7 +3515,11 @@ static bool ImmediateTaskWrite( const icarusView_t &script, const icarusInstruct
 	}
 	icarusMember_t field;
 	return op.opcode == ID_SET && script.ReadMember( op, 0, field ) &&
-		   ( ActivationField( field.Text( ), false ) || jkx::CampaignBehaviorField( field.Text( ) ) );
+		   ( ActivationField( field.Text( ), false ) || jkx::CampaignBehaviorField( field.Text( ) ) ||
+			 ActorNumberField( field.Text( ) ) ||
+			 ( field.Text( ) &&
+			   ( AsciiEqual( field.Text( ), "set_origin" ) || AsciiEqual( field.Text( ), "set_angles" ) ||
+				 AsciiEqual( field.Text( ), "set_copy_origin" ) ) ) );
 }
 
 // MarkTask assigns commands to the innermost active group. A DO inside
@@ -5147,7 +5218,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					++result.instructions;
 					continue;
 				}
-			} else if ( !FormatActorSet( script, instruction, fieldName, line, taskBody, arena ) &&
+			} else if ( !FormatActorExpression( script, instruction, fieldName, line, taskBody, arena ) &&
+						!FormatActorSet( script, instruction, fieldName, line, taskBody, arena ) &&
 						!FormatSecurityKey( script, instruction, fieldName, line ) &&
 						!FormatRailCenter( script, instruction, fieldName, line ) &&
 						!FormatTriggerInactive( script, instruction, fieldName, line, taskBody ) &&
@@ -5899,6 +5971,10 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 						ScriptText( sample.Text( ) ) && *sample.Text( );
 		} else if ( ActivationGetter( script, op, true, false ) ) {
 			supported = true;
+		} else if ( op.opcode == ID_SET && op.memberCount == 4 && script.ReadMember( op, 0, first ) &&
+					ServerActorScalar( first.Text( ) ) ) {
+			char line[ 384 ];
+			supported = FormatActorExpression( script, op, first.Text( ), line, false, true );
 		} else if ( op.opcode == ID_SET && ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) ) {
 			supported = true;
 		} else if ( op.opcode == ID_SET && script.ReadMember( op, 0, first ) && first.Text( ) &&

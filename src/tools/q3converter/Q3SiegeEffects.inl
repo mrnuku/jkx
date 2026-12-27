@@ -1,14 +1,13 @@
 // SiegeItemRespawnEffect uses independent casts at both ends of a return.
 // Unlike the ordinary Force drain bolts, these bolts never trace a target.
 static void SiegeBolt( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {
-	fx += va( "spawner \"bolt%d\" { count %g,%g locked ", i, stage.count[ 0 ], stage.count[ 1 ] );
-	if ( stage.cull > 1 ) {
-		fx += va( "attenuateEmitter attenuation %g,%g ", stage.cull - 1, stage.cull );
-	}
+	RunnerBurst( fx, stage, "bolt", i );
+	fx += "locked ";
 	fx += va( "electricity { ravenStep 20 grow taper intensity %g,%g jitterRate 60 jitterSize 3,7,7 "
 			  "duration %g,%g %s material \"%s\"\n",
 			  stage.intensity[ 0 ], stage.intensity[ 1 ], stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
 			  stage.alpha ? "" : "blend add", material.c_str( ) );
+	RunnerSpriteMotion( fx, stage, true );
 	fx += va( "start { size { line %g,%g } fade { line %g,%g } ", stage.size[ 0 ], stage.size[ 1 ], stage.fade[ 0 ],
 			  stage.fade[ 1 ] );
 	RunnerVector( fx, "length", stage.origin2 );

@@ -40,7 +40,7 @@ def _mission_document(ident: str, build_layers) -> dict:
             doc.bind(name + ".text", name, "text", S(doc.string(name + "_text")))
             return ui.label(name, BOUND_TEXT, props)
         # Match the two scrolling galaxy layers and the additive Classic overlay.
-        if name in ("glow", "helpGlow", "scanlines"):
+        if name == "scanlines":
             props["image-blend"] = ui.keyword("additive")
         if name in ("grid", "trim", "scanlines"):
             axis = "image-offset-y" if name == "scanlines" else "image-offset-x"

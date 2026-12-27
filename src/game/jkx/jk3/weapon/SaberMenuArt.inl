@@ -49,7 +49,9 @@ void BindSaberDocument( idUserInterface *&document, const char *path, const char
 					document = NULL;
 					break;
 				}
-				document->SetStateString( keys ? keys[ i ] : images[ i ], image->ImageName( ) );
+				// Retain the additive blade chips as well as the scrolling focus panels.
+				document->SetStateString( keys ? keys[ i ] : images[ i ],
+										  va( "q4-decl/jk3/saber_menu/%s", images[ i ] ) );
 			}
 		}
 	}

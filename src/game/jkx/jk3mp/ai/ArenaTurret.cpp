@@ -173,6 +173,12 @@ void jkxArenaTurret::SetMoving( bool moving ) {
 
 void jkxArenaTurret::SetBroken( bool broken ) {
 	fl.takedamage = !broken;
+	if ( kind == jkx::TURRET_G2 && !broken ) {
+		// turretG2_respawn always sets shouldtarget, even without showhealth.
+		// Replicas can observe this transition, but a first snapshot of a
+		// live turret carries no indication of an earlier destruction.
+		spawnArgs.SetBool( "turretRespawned", true );
+	}
 	if ( kind == jkx::TURRET_TURBO ) {
 		if ( broken && gameLocal.isClient ) {
 			GetPhysics( )->SetContents( 0 );

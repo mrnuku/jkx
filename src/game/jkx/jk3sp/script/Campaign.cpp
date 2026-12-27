@@ -1605,8 +1605,8 @@ struct selectionView_t {
 		if ( !missionMenu || foreground ) {
 			Picture( r, path, tint );
 		} else if ( *path && r.z > 0 && r.w > 0 ) {
-			// Retained image nodes sample the source texture. The document
-			// supplies the menu shader's blending, scale and scrolling.
+			// The galaxy and scanline transforms live in the document. Focus
+			// strips retain the four independently scrolling shader stages.
 			const idMaterial *material = declManager->FindMaterial( path, false );
 			if ( !material || material->GetState( ) == DS_DEFAULTED ) {
 				return;
@@ -1615,7 +1615,8 @@ struct selectionView_t {
 			if ( !image || !idStr::Icmp( image, "_scratch" ) ) {
 				return;
 			}
-			missionMenu->SetStateString( slot + "_image", image );
+			const bool focus = slot == "glow" || slot == "helpGlow";
+			missionMenu->SetStateString( slot + "_image", focus ? va( "q4-decl/%s", path ) : image );
 			Publish( slot, r, tint );
 		}
 	}
@@ -1868,7 +1869,7 @@ struct selectionView_t {
 
 	void Button( const idVec4 &rect, const char *key, bool active, const char *slot = "nextButton" ) {
 		if ( active ) {
-			Image( "glow", rect, "jk3/classic/menu_buttonback" );
+			Image( "glow", rect, "jk3/hud/player/menu_buttonback" );
 		}
 		Caption( slot, rect, Localized( strings, key ), active ? focusColor : menuGold );
 	}
@@ -1995,7 +1996,7 @@ struct selectionView_t {
 			Image( "helpGlow",
 				   layout.GetVec4( page == FORCE ? "glow_forcehelp_inst_done_button"
 												 : "glow_weaponhelp_inst_done_button" ),
-				   "jk3/classic/menu_buttonback" );
+				   "jk3/hud/player/menu_buttonback" );
 		}
 		Caption( "helpDone", done, Localized( layout, "OKAY" ), doneFocus ? focusColor : menuGold );
 	}
@@ -2129,7 +2130,7 @@ struct selectionView_t {
 				if ( hover == i && !done ) {
 					const idStr glow = va( "glow_tier%d_miss%d", tier + 1, i + 1 );
 					Image( "glow", layout.FindKey( glow ) ? layout.GetVec4( glow ) : idVec4( 20, r.y - 2, 380, 22 ),
-						   "jk3/classic/menu_buttonback" );
+						   "jk3/hud/player/menu_buttonback" );
 				}
 				r.x += 8;
 				const char *label = returning ? "menu_RETURN_TO_ACADEMY" : va( "menu_%s", missions[ row ].label );
@@ -2178,7 +2179,7 @@ struct selectionView_t {
 			const idStr		   glow		 = "glow_" + ( cursor ? back : accept );
 			const unsigned int available = EnabledRows( state, page );
 			if ( hover == cursor && ( available & ( cursor ? 2u : 1u ) ) ) {
-				Image( "glow", layout.GetVec4( glow ), "jk3/classic/menu_buttonback" );
+				Image( "glow", layout.GetVec4( glow ), "jk3/hud/player/menu_buttonback" );
 			}
 			if ( available & 2u ) {
 				idVec4 button = layout.GetVec4( back );

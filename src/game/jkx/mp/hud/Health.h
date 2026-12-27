@@ -1,6 +1,18 @@
 #pragma once
 
 namespace jkx {
+// Both SP_emplaced_gun spawners keep shouldtarget through the warning
+// and wreck phases. A depleted station also remains a marked object.
+constexpr bool ReticleActiveMP( int health, bool station, bool emplaced ) {
+	return health > 0 || station || emplaced;
+}
+
+// Hoth marks both halves on spawn. The skeletal gun starts unmarked
+// without showhealth and gains the marker on its first respawn.
+constexpr bool TurretMarkedJK3MP( bool hoth, int displayMaximum, bool respawned ) {
+	return hoth || displayMaximum > 0 || respawned;
+}
+
 // Academy publishes a station's remaining charge as health. Only the
 // shield wall converter ignores nodrain. Health converters publish no bar.
 constexpr bool StationBarJK3MP( bool authoritative, bool shieldWall, bool floorOrAmmo, bool noDrain ) {

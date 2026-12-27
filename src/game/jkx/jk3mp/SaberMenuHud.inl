@@ -8,6 +8,8 @@ void SaberFrameMP( const jkx::saberMenu_t &menu, bool dual, int focus, int over 
 								   "scrollbar_thumb" };
 	BindSaberDocument( menu.document, "guis/hud/saber_setup.rui", images, keys, 5 );
 	if ( menu.document ) {
+		menu.document->SetStateInt( "focusCategory", focus == 0 ? over : -1 );
+		menu.document->SetStateBool( "applyFocus", focus == 5 );
 		menu.document->SetStateBool( "single", !dual );
 		menu.document->SetStateBool( "primary", dual );
 		menu.document->SetStateBool( "secondary", dual );
@@ -34,6 +36,7 @@ void SaberFrameMP( const jkx::saberMenu_t &menu, bool dual, int focus, int over 
 			const float light = focus == 3 + hand && over == i ? 2.f : 1.f;
 			if ( menu.document ) {
 				menu.document->SetStateFloat( va( "swatch%d", hand * 6 + i ), light );
+				menu.document->SetStateFloat( va( "swatch%dTint", hand * 6 + i ), light > 1.f ? 1.f : .75f );
 			} else {
 				SaberBorderMP( 122 + hand * 255 + i * 25, 239, 24, 24,
 							   idVec4( .33f * light, .33f * light, .5f * light, 1 ) );
@@ -77,15 +80,15 @@ bool DrawSaberMenuMP( ) {
 		}
 	}
 	SaberFrameMP( *menu, dual, focus, over );
-	// The highlights scroll four noise passes. The icons add light to
-	// the backdrop. A single image layer would lose these shader stages.
-	SaberArt( "menu_blendbox", 126, 46, 390, 28 );
+	if ( !menu->document ) {
+		SaberArt( "menu_blendbox", 126, 46, 390, 28 );
+	}
 	SetupTextMP( SaberLabel( 0 ), 321, 48, 390, colorWhite, 3, .9f, 1, 48, 74 );
 	SetupTextMP( SaberLabel( 1 ), 121, 79, 160, blue, 3, .9f, 0, 79, 103 );
 	for ( int i = 0; i < 3; ++i ) {
 		const int  y		 = 113 + 16 * i;
 		const bool highlight = focus == 0 && over == i;
-		if ( highlight ) {
+		if ( highlight && !menu->document ) {
 			SaberArt( "menu_buttonback", 121, y, 180, 16 );
 		}
 		SetupTextMP( SaberLabel( 2 + i ), 121, y, 160, highlight || type == i ? colorWhite : idVec4( .65f, .65f, 1, 1 ),
@@ -110,6 +113,9 @@ bool DrawSaberMenuMP( ) {
 		}
 		const int x = 121 + 255 * hand;
 		SetupTextMP( SaberLabel( 7 + hand ), x, 218, 160, blue, 2, .8f, 0, 218, 239 );
+		if ( menu->document ) {
+			continue;
+		}
 		for ( int i = 0; i < 6; ++i ) {
 			renderSystem->SetColor( focus == 3 + hand && over == i ? colorWhite : idVec4( .75f, .75f, .75f, 1 ) );
 			renderSystem->DrawStretchPic(
@@ -122,7 +128,7 @@ bool DrawSaberMenuMP( ) {
 	const bool ready = jkxSaberPreview::DrawLoadout(
 		*player, idVec4( 106, 260, 430, 128 ), menu->Category( ), menu->Value( 1 ), menu->Value( 2 ), menu->Value( 3 ),
 		menu->Value( 4 ), 180 + ( now / 20 ) % 360, menu->motion.PrimaryY( now, true, dual ) );
-	if ( focus == 5 ) {
+	if ( focus == 5 && !menu->document ) {
 		SaberArt( "menu_buttonback", 266, 401, 110, 32 );
 	}
 	SetupTextMP( SaberLabel( 9 ), 321, 403, 144, focus == 5 ? colorWhite : gold, 2, 1, 1, 403, 433 );

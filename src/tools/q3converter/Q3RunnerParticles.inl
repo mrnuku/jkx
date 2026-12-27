@@ -38,6 +38,14 @@ static bool SpraySounds( flybyMedia_t &media, const runnerStage_t &stage ) {
 	return true;
 }
 
+static void RunnerCull( idStr &fx, const runnerStage_t &stage ) {
+	if ( stage.cull != 0 ) {
+		fx += va( "ravenCullRange %g ", idMath::Fabs( stage.cull ) );
+	}
+}
+
+static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *prefix, int i );
+
 static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char *path, int &choices, uint64_t &work,
 							   uint64_t &output, idList<idStr> &owned ) {
 	const bool	  green	 = !idStr::Icmp( path, "env/green_shot_spray" );
@@ -61,18 +69,21 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 	// CTail::CalcNewEndpoint draws back toward the previous position.
 	// These straight, impact-killed bolts keep their collision sample at
 	// the head. Fade starts only after the authored percentage of life.
-	const float rate = 100.0f / ( 100.0f - tail.alphaCurve.parm[ 0 ] );
-	media.materials += "table " + root + "_fade { clamp { 0, 1 } }\n";
-	idStr bolt = va( "spawner \"bolt\" { count %g,%g\nline { trailingLine ravenTail duration %g,%g ", tail.count[ 0 ],
-					 tail.count[ 1 ], tail.life[ 0 ] * 0.001f, tail.life[ 1 ] * 0.001f );
+	idStr bolt;
+	RunnerBurst( bolt, tail, "bolt", 0 );
+	bolt += va( "\nline { trailingLine ravenTail ravenImpact duration %g,%g ", tail.life[ 0 ] * 0.001f,
+				tail.life[ 1 ] * 0.001f );
+	char curve[ 96 ];
+	tail.alphaCurve.Write( curve, true, tail.fade, tail.fadeEnd );
+	bolt += curve;
 	RunnerImpact( bolt, tail );
 	bolt += "material \"" + root + "_shot\"\nstart { ";
 	RunnerVector( bolt, "position", tail.origin );
 	RunnerVector( bolt, "velocity", tail.velocity );
 	bolt += va( "size { line %g,%g } length { line %g,0,0,%g,0,0 } fade { box %g,%g } }\n", tail.size[ 0 ],
 				tail.size[ 1 ], tail.length[ 0 ], tail.length[ 1 ], tail.fade[ 0 ], tail.fade[ 1 ] );
-	bolt += va( "motion { fade { envelope \"%s_fade\" count %g offset %g } }\nend { fade { box %g,%g } }\n}\n}\n",
-				root.c_str( ), rate, 1.0f - rate, tail.fadeEnd[ 0 ], tail.fadeEnd[ 1 ] );
+	bolt += va( "motion { fade { envelope linear } }\nend { fade { box %g,%g } }\n}\n}\n", tail.fadeEnd[ 0 ],
+				tail.fadeEnd[ 1 ] );
 	// A pulse lives far beyond the runner origin. Bound the full sampled
 	// travel and both endpoints for visibility through the last frame.
 	float travelSquared = 0;
@@ -131,6 +142,7 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 	if ( interval > 0 ) {
 		fx += va( "duration %g,%g ", interval, interval );
 	}
+	RunnerCull( fx, stage );
 	if ( stage.cheapOrigin ) {
 		fx += "ravenWorldOffset ";
 	}
@@ -141,15 +153,19 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 }
 
 static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer,
-							const char *const *alternatives = NULL ) {
+							const char *const *alternatives = NULL, bool oriented = false ) {
 	if ( stage.sound ) {
-		fx += "sound \"rocks\" { soundShader \"sound/" + material + "\" }\n";
+		fx += "sound \"rocks\" { ";
+		RunnerCull( fx, stage );
+		fx += "soundShader \"sound/" + material + "\" }\n";
 		return;
 	}
 	if ( stage.light ) {
-		fx += va(
-			"light \"fire\" { start %g,%g light { duration %g,%g material \"lights/defaultPointLight\" ravenClock\n",
-			stage.delay[ 0 ] * 0.001f, stage.delay[ 1 ] * 0.001f, stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f );
+		fx += "light \"fire\" { ";
+		RunnerCull( fx, stage );
+		fx += va( "start %g,%g light { duration %g,%g material \"lights/defaultPointLight\" ravenClock\n",
+				  stage.delay[ 0 ] * 0.001f, stage.delay[ 1 ] * 0.001f, stage.life[ 0 ] * 0.001f,
+				  stage.life[ 1 ] * 0.001f );
 		char text[ 96 ];
 		stage.sizeCurve.Write( text, false, stage.size, stage.sizeEnd );
 		fx += text;
@@ -170,17 +186,18 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 		return;
 	}
 	RunnerBurst( fx, stage, "stage", i );
-	if ( stage.cull > 1 ) {
-		fx += va( "attenuateEmitter attenuation %g,%g ", stage.cull - 1, stage.cull );
-	}
 	// FxScheduler applies gravity in world Z after rotating the authored acceleration.
-	fx += va( "\nsprite { duration %g,%g %s material \"%s\" ravenGravity %g,%g\n", stage.life[ 0 ] * 0.001f,
+	fx += oriented ? "\noriented { ravenQuad " : "\nsprite { ";
+	fx += va( "duration %g,%g %s material \"%s\" ravenGravity %g,%g\n", stage.life[ 0 ] * 0.001f,
 			  stage.life[ 1 ] * 0.001f, stage.alpha ? "" : "blend add", material.c_str( ), stage.gravity[ 0 ],
 			  stage.gravity[ 1 ] );
 	for ( int j = 1; alternatives && j < stage.refCount; ++j ) {
 		fx += va( "ravenMaterial \"%s\"\n", alternatives[ j - 1 ] );
 	}
 	RunnerSpriteMotion( fx, stage, multiplayer );
+	if ( multiplayer && !oriented && !stage.rotationDelta[ 0 ] && !stage.rotationDelta[ 1 ] ) {
+		fx += outputNamespace.academy ? "ravenRotationNear 4\n" : "ravenRotationNear 12\n";
+	}
 	if ( !multiplayer && stage.physics ) {
 		fx += "ravenImpact ";
 	}
@@ -189,7 +206,13 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 	RunnerVector( fx, "position", stage.origin );
 	RunnerVector( fx, "velocity", stage.velocity );
 	RunnerVector( fx, "acceleration", stage.acceleration );
-	fx += va( "rotate { box %g,%g } ", stage.rotation[ 0 ] / 360.0f, stage.rotation[ 1 ] / 360.0f );
+	if ( oriented ) {
+		// The surface normal is local X. The texture's rotation is its roll.
+		fx += va( "direction { point 1,0,0 } rotate { box 0,0,%g,0,0,%g } ", stage.rotation[ 0 ] / 360.0f,
+				  stage.rotation[ 1 ] / 360.0f );
+	} else {
+		fx += va( "rotate { box %g,%g } ", stage.rotation[ 0 ] / 360.0f, stage.rotation[ 1 ] / 360.0f );
+	}
 	RunnerEnvelope( fx, stage.size, stage.tint, stage.fade );
 	fx += "}\nmotion { size { envelope linear } tint { envelope linear } fade { envelope linear } }\nend { ";
 	RunnerEnvelope( fx, stage.sizeEnd, stage.tintEnd, stage.fadeEnd );
@@ -219,7 +242,8 @@ static bool ExportRunnerElectricity( assetSet_t &assets, const idStr &root, bool
 	}
 	idStr fx = "effect effects/" + root + "\n{\n";
 	fx += multiplayer ? "size 16384\n" : "size 131072\n";
-	fx += "spawner \"bolt\" { count 1,1 locked\nelectricity { ";
+	RunnerBurst( fx, bolt, "bolt", 0 );
+	fx += "locked\nelectricity { ";
 	// SP resets the fork budget for each bolt. The MP renderer leaves
 	// its file-static counter at zero, even when RF_FORKED is present.
 	fx += multiplayer ? "ravenStep 20 " : "ravenStep 16 ";

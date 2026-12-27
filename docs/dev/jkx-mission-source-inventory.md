@@ -4086,3 +4086,9 @@ BehaviorRead, ActivationGetter and Event_SetScriptField support copying readable
 In JK2SP, JK3SP and JK3MP, CheckRun and MarkTask retain asynchronous work across synchronous child runs. Following 123f41826, a20f750ae and b4501ff90, the converter now tracks pending movement and frame channels through those calls. A synchronous leaf still has its public entry and original receiver. Register, PARM, declaration, free, BSET and synchronous property writes preserve the pending group. Deferred callbacks stay independent.
 
 Q3_Set SET_ENDFRAME records its ticket at execution before yielding. Re-entry clears the previous ticket and WAIT joins the same pending serial only. MP retains its frame stub. Native RBSP fixtures passed for grouped children, independent RUN, timed waits and reset. Check actual SP switch playback and subsequent activation in game. Other asynchronous IDs and constructed script names remain open.
+
+## XL130 Live operands
+
+CTaskManager::Get resolves operands on the current receiver at command execution. Both campaigns and Academy MP can now read live numeric GET and RANDOM values for scalar SET fields including velocity. Campaign forced axes and friction stay outside the arena path. Campaign origin and angles read vector variables and parameters. COPY_ORIGIN accepts a computed actor name. Failed reads leave the previous order intact. SET formats six decimals and comparison keeps three. Outcast MP has no corresponding ICARUS path.
+
+TestIcarusLiveActorOperands passed with typed rejection checks. Verify AFFECT after a wait, knockback interruption, specialist AI bypass and mover pivots in live qualification. The selection view also preserves the scrolling focus material in Missions, Button and Help without changing their actions.

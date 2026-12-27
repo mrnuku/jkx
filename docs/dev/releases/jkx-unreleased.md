@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic controls and pause screens restore scrolling highlights in both games. Academy also restores the original saber color chips and animated mission buttons.
+- Aiming at an occupied Academy vehicle uses the pilot's team color and concealment rules.
+
 - Classic multiplayer restores animated menu backgrounds and focus highlights for Force selection, Add Bot and Academy voice commands.
 
 - Keyboard navigation follows the visible Force ranks. Use Page Up and Page Down to select templates, or Home and End to browse without changing your build.

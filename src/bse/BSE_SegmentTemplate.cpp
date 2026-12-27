@@ -101,7 +101,7 @@ bool rvSegmentTemplate::Compare(const rvSegmentTemplate& a) const
 	}
 
 	if ( mScale != a.mScale || mDetail != a.mDetail || mAttenuation != a.mAttenuation ||
-		 mCameraShake != a.mCameraShake || mRavenSphere != a.mRavenSphere ) {
+		 mCameraShake != a.mCameraShake || mRavenSphere != a.mRavenSphere || mRavenCullRange != a.mRavenCullRange ) {
 		return false;
 	}
 
@@ -246,6 +246,7 @@ void rvSegmentTemplate::Duplicate(const rvSegmentTemplate& copy)
 	mAttenuation = copy.mAttenuation;
 	mCameraShake	   = copy.mCameraShake;
 	mRavenSphere	   = copy.mRavenSphere;
+	mRavenCullRange	   = copy.mRavenCullRange;
 	mParticleCap = copy.mParticleCap;
 	mDetail = copy.mDetail;
 	mCount = copy.mCount;
@@ -274,6 +275,7 @@ void rvSegmentTemplate::Init(rvDeclEffect* decl)
 	mAttenuation.Zero();
 	mCameraShake.Zero( );
 	mRavenSphere.Zero( );
+	mRavenCullRange = 0.0f;
 	mParticleCap = 0.0f;
 	mScale = 1.0f;
 	mDetail = 0.0f;
@@ -434,6 +436,7 @@ void rvSegmentTemplate::operator=(const rvSegmentTemplate& copy)
 	this->mAttenuation = copy.mAttenuation;
 	mCameraShake			 = copy.mCameraShake;
 	mRavenSphere			 = copy.mRavenSphere;
+	mRavenCullRange			 = copy.mRavenCullRange;
 	this->mParticleCap = copy.mParticleCap;
 	this->mDetail = copy.mDetail;
 	this->mCount = copy.mCount;
@@ -612,6 +615,14 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			}
 			mFlags |= STFLAG_RAVEN_BURST;
 			SetFlag( !token.Icmp( "ravenEvenBurst" ), STFLAG_RAVEN_EVEN );
+		} else if ( !token.Icmp( "ravenCullRange" ) ) {
+			if ( mRavenCullRange != 0.0f ) {
+				return false;
+			}
+			mRavenCullRange = lexer->ParseFloat( );
+			if ( !( mRavenCullRange > 0.0f ) || FLOAT_IS_INF( mRavenCullRange ) ) {
+				return false;
+			}
 		} else if ( !token.Icmp( "ravenWorldOffset" ) ) {
 			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER ) {
 				return false;

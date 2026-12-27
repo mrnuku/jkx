@@ -154,6 +154,31 @@ def check_controls(game):
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
             raise ValueError("Stale Classic controls document")
+        controls = json.loads(package.read(document)[package.read(document).index(b"{"):])
+        panels = {"menu_blendbox", "menu_buttonback", "menu_blendbox2"}
+        found = set()
+        stack = [controls["root"]]
+        props = {}
+        while stack:
+            node = stack.pop()
+            props[node["id"]] = node["properties"]
+            stack.extend(node.get("children", []))
+        for binding in controls["bindings"]:
+            value = binding["value"]
+            if binding["id"].endswith(".image") and isinstance(value, dict) and value.get("state") in panels:
+                if "image-blend" in props[binding["id"].removesuffix(".image")]:
+                    raise ValueError(f"Second blend wrapper on {binding['id']}")
+                found.add(value["state"])
+        if found != panels:
+            raise ValueError("Missing animated Classic control panels")
+        for title in ("jk2", "jk3"):
+            for panel in panels:
+                path = "controls" if panel == "menu_blendbox2" else "hud_text"
+                materials = (game / f"materials/{title}/{path}.mtr").read_text(encoding="utf8")
+                prefix = "controls" if path == "controls" else "hud/player"
+                body = materials.partition(f"{title}/{prefix}/{panel}\n")[2].split("\n}\n}\n", 1)[0]
+                if body.count("scroll time *") != 4 or body.count("blend gl_dst_color, gl_one") != 4:
+                    raise ValueError(f"Missing static layers on {title}/{panel}")
         name = "guis/hud/force_allocation.rui"
         data = package.read(name)
         if data != (ROOT / "content/jkx" / name).read_bytes():
@@ -1161,6 +1186,18 @@ def check_saber_setup(game):
             raise ValueError(f"{group} hilt list lost its own scrollbar")
     if bindings["secondary.show"] != bindings["second-colors.show"]:
         raise ValueError("Off-hand swatches outlive the second list")
+    chips = {**groups, **{n["id"]: n for n in groups["second-colors"]["children"]}}
+    for slot in range(12):
+        chip = f"swatch{slot}-chip"
+        art = chips[chip]["properties"]
+        color = ("blue", "green", "orange", "purple", "yellow", "red")[slot % 6]
+        if (art["image"]["value"] != "q4-decl/jk3/saber_menu/saber_icon_" + color
+                or round(art["left"]["value"] * 6.4) != 123 + 255 * (slot // 6) + 25 * (slot % 6)
+                or bindings[chip + ".tint"][:3] != [{"state": f"swatch{slot}Tint"}] * 3):
+            raise ValueError(f"Incorrect saber chip {slot}")
+    for i in range(3):
+        if bindings[f"category-{i}.show"]["args"][0] != {"op": "==", "args": [{"state": "focusCategory"}, i]}:
+            raise ValueError(f"Incorrect saber type focus {i}")
     menu = (game / "materials/jk3/saber_menu.mtr").read_text(encoding="utf8")
     images = ["menu_box_dark.tga", "scrollbar.jpg", "scrollbar_thumb.jpg",
               "scrollbar_arrow_up_a.tga", "scrollbar_arrow_dwn_a.tga", "menu_buttonback.jpg", "menu_blendbox.jpg"]
