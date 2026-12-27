@@ -20,6 +20,23 @@ void jkxMount::UpdateEffectsJK3MP( ) {
 		spawnArgs.Delete( "vehEngineStartPending" );
 		return;
 	}
+	// CG_VehicleEffects uses the listener's movement speed and view
+	// direction, even for an observer who isn't driving another hull.
+	idPlayer  *viewer = gameLocal.GetLocalPlayer( );
+	const bool first  = spawnArgs.FindKey( "snd_soundFlyBy" ) != NULL;
+	const bool second = spawnArgs.FindKey( "snd_soundFlyBy2" ) != NULL;
+	if ( viewer && ( first || second ) && viewer->GetVehicleController( ).GetVehicle( ) != this ) {
+		const idPhysics_Player &physics = *static_cast<idPhysics_Player *>( viewer->GetPlayerPhysics( ) );
+		if ( jkx::VehicleFlyByJK3MP( gameLocal.time, spawnArgs.GetInt( "vehLastFlyBy" ), speed, physics.GetMoveSpeed( ),
+									 ( renderEntity.origin - physics.GetOrigin( ) ).LengthSqr( ),
+									 viewer->viewAngles.ToForward( ) * renderEntity.axis[ 0 ] ) ) {
+			// A local sound choice must not advance the server's damage RNG.
+			idRandom	choice( gameLocal.time + entityNumber );
+			const char *key = first && ( !second || choice.RandomInt( 2 ) ) ? "snd_soundFlyBy" : "snd_soundFlyBy2";
+			StartSound( key, SND_CHANNEL_ANY, 0, false, NULL );
+			spawnArgs.SetInt( "vehLastFlyBy", gameLocal.time );
+		}
+	}
 	// A listen server observes the hull directly. Remote pilots can
 	// re-simulate input, so use only received speeds for their edge.
 	if ( gameLocal.isServer ) {

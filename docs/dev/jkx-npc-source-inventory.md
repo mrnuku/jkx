@@ -6465,3 +6465,9 @@ For direct movement orders, ForwardGaitJK3MP takes idealRunning and the Jedi com
 Academy DeathFX selects explosions/droidexplosion1 for the Interrogator in SP and MP. Export the graph with its own sound and material dependencies. Scripted Academy SP humanoid kills now retain normal articulated figure eligibility, with removal and unsupported rigs excluded. Check single burst, sound and airborne death. Academy Mark I and II still need their missing model sources.
 
 Outcast SP NPC_Jedi dispatch selects Jedi2 on zero and Jedi otherwise, with the trainer flag taking priority. Separate retail skins, head surfaces, saber colors and Force settings feed the existing actor. Check trainer Pull, both random choices and actor colors. Voice banks remain open.
+
+### XL413 Classic favorites and actor feedback
+
+Both campaign PM_Footsteps paths retain an active blade during ordinary throws. Academy selects reverse single, dual and staff walks and RUNBACK2. Preserve the signed library rate for explicit clips and exclude reverse-authored playback from foot-slide scaling in PM_SetAnimFinal order. Check scripted backing and a moving throw. Boot-depth and low-stance contact measurements remain open.
+
+Academy reverse staff walks keep converted frame order. The library stores the original rate sign only for gait eligibility. idAnim::CallFrameCommands still samples the converted frame numbers through AnimationCueFrame. Check note order with watched backing and a wrapped step. No new cue type or coverage credit.

@@ -8,6 +8,18 @@ constexpr bool EngineStartsJK3MP( bool wasStopped, float speed ) {
 	return wasStopped && speed > 0;
 }
 
+constexpr bool EngineLoopJK3MP( int pilotId, bool visible, bool dead, bool sameInstance ) {
+	return pilotId != 0 && visible && !dead && sameInstance;
+}
+
+// CG_VehicleEffects scales both forward vectors before taking the dot
+// product. This is a signed speed test, not an angle in degrees.
+constexpr bool VehicleFlyByJK3MP( int now, int last, float speed, float listenerSpeed, float distanceSquared,
+								  float facing ) {
+	return now > last && now - last > 2000 && speed != 0 && listenerSpeed + speed > 500 &&
+		   distanceSquared < 2048.0f * 2048.0f && facing * listenerSpeed * speed < 500;
+}
+
 constexpr const char *ShipPartKeyJK3MP( int index ) {
 	return index < 2 ? "lwingFX" : index < 4 ? "rwingFX" : "noseFX";
 }

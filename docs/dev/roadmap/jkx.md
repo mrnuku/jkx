@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL413.** [Classic favorites and actor feedback](../jkx-presentation-source-inventory.md#xl413-classic-favorites-and-actor-feedback). This group touches 15 queue families including pose and rider binding reviews. Add the Classic browser action row and New Favorite popup, restore campaign saber gait selection, Outcast point emitters, Academy flybys and rider loops, and synchronize repeating Siege brush trajectories. The Release DLL matches the staged module at 9C274B0E0D65. Retained checks (1,608), scenes (133), interaction (163), server browser, combat policy, RBSP, text and BSE passed. Native conversion preserved eight existing language tables and added eight labels apiece. Live and visual qualification pending. Find Player currently opens the existing filter.
+
 **XL412.** [Classic passwords and world effects](../jkx-presentation-source-inventory.md#xl412-classic-passwords-and-world-effects). Grouped review covers 15 XL queue families including a binding-only pose review. Restore the JK2MP and JK3MP RmlUi password dialog, Outcast Jedi variants, SP arc endpoints, Academy crystal shield stages, Interrogator death effects, scripted humanoid ragdoll eligibility, Siege brush tracks and pilot engine cues. Release game DLL matches stage at 03D6C92908C8. Retained checks (1,606), scenes (131), interaction (163), policy, RBSP, text, droid export and BSE passed. Four new labels per table in eight Classic tables. Native Jedi, Jedi2 and JediTrainer exports succeeded with yellow, orange and purple saber names and lieutenant, lieutenant and commander ranks. Live qualification and full outcome closure pending.
 
 **XL411.** [Server information and frame events](../jkx-presentation-source-inventory.md#xl411-server-information-and-frame-events). Restore multiplayer RmlUi popup feedback and original labels, campaign effect graphs, animation cue filtering, ROFF note order and Academy pilot prediction. Release DLL matches stage at A86372EE924E. Native conversion added five labels in each of eight tables with existing lines preserved. Retained checks (1,602), scenes (130), interaction (163), policy, RBSP, text and BSE passed. Live qualification pending.
@@ -2622,9 +2624,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule cb767adef4b608e953ba6cc54d8598bb1f487939d7aa3d880d1d1f86deca972c -->
+<!-- XL schedule 94e646d0ffca0142e173af9208ec6f0871713480dfce62c083d1f37c98f70563 -->
 
-XL0 found 136 actionable outcomes in 18 batches, 59 blocked and 117 inactive. The placement review covers 9,882 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
+XL0 found 136 actionable outcomes in 18 batches, 59 blocked and 117 inactive. The placement review covers 9,887 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2635,7 +2637,7 @@ XL0 found 136 actionable outcomes in 18 batches, 59 blocked and 117 inactive. Th
 | XL5 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 11 | 203 |
 | XL6 | action | Menu action routing and delayed scripts | menu | 6 | 6 | 6 | 6 | 0 | 7 | 8 |
 | XL7 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 14 | 8 |
-| XL8 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 16 | 1 |
+| XL8 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 17 | 1 |
 | XL9 | join | Server discovery and match setup | config | 0 | 1 | 0 | 1 | 1 | 3 | 0 |
 | XL10 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 1 | 2 | 12 | 2 |
 | XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
@@ -2657,7 +2659,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | modes | 6 | 12 | 20 |
 | mission | 7 | 6 | 19 |
 | presentation | 17 | 43 | 16 |
-| player | 11 | 21 | 9 |
+| player | 11 | 20 | 9 |
 | weapon | 6 | 29 | 9 |
 | saber | 15 | 25 | 4 |
 | world | 15 | 43 | 4 |

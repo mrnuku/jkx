@@ -182,6 +182,7 @@ bool idAnim::SetLibraryAnim( const idDeclModelDef *definition, const char *clip,
 					return false;
 				}
 				sourceLoopFrames = loopFrames;
+				libraryRate		 = frameRate;
 				cycle->SetSourceLoopFrames( loopFrames );
 			}
 		}

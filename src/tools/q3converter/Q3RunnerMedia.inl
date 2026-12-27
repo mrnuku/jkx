@@ -378,6 +378,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		TRACE_BEAM,
 		ELECTRICITY,
 		ARC,
+		BEAM_TRAIL,
 		DOME,
 		TRACTOR,
 		SHIELD,
@@ -477,7 +478,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/mini_beam", ARC, true, false, true },
 												{ "env/kejim_bolts", ARC, true, false, true },
 												{ "env/small_electricity", ARC, true, true, true },
-												{ "env/small_electricity2", ARC, false, true, true } };
+												{ "env/small_electricity2", ARC, false, true, true },
+												{ "env/beam", BEAM_TRAIL, true, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -557,6 +559,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 					break;
 				case ARC:
 					ok = ExportRunnerArcs( assets, root, entry.path, work, output, owned );
+					break;
+				case BEAM_TRAIL:
+					ok = ExportRunnerBeamTrail( assets, root, work, output, owned );
 					break;
 				case TRACE_BEAM:
 					ok = ExportRunnerBeam( assets, root, work, output, owned );

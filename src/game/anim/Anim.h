@@ -393,6 +393,10 @@ public:
 	bool UsesAuthoredLoop( ) const {
 		return sourceLoopFrames >= 0;
 	}
+
+	bool IsAuthoredReverse( ) const {
+		return libraryRate < 0;
+	}
 	const char					*Name( void ) const;
 	const char					*FullName( void ) const;
 	const idMD5Anim				*MD5Anim( int num ) const;

@@ -1519,8 +1519,9 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if ( !( mRavenSpinDamping >= 0.0f && mRavenSpinDamping <= 1.0f ) ) {
 				return false;
 			}
-		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenEmitter" ) ) {
-			const float half = src->ParseFloat( );
+		} else if ( mType == PTYPE_MODEL && ( !token.Icmp( "ravenEmitter" ) || !token.Icmp( "ravenPointEmitter" ) ) ) {
+			const bool	point = !token.Icmp( "ravenPointEmitter" );
+			const float half  = point ? 0.0f : src->ParseFloat( );
 			mRavenDensity.x = mRavenDensity.y = src->ParseFloat( );
 			if ( src->CheckTokenString( "," ) ) {
 				mRavenDensity.y	 = src->ParseFloat( );
@@ -1536,15 +1537,21 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 					return false;
 				}
 			}
-			if ( !bse || mTraceModelIndex >= 0 || !( half > 0 && half <= 128 ) || !src->ReadToken( &token ) ||
-				 !token.Icmp( effect->GetName( ) ) ) {
+			if ( !bse || mRavenEmitter || mTraceModelIndex >= 0 || ( !point && !( half > 0 && half <= 128 ) ) ||
+				 !src->ReadToken( &token ) || !token.Icmp( effect->GetName( ) ) ) {
 				return false;
 			}
 			mRavenEmitter = declManager->FindEffect( token, false );
 			if ( !mRavenEmitter ) {
 				return false;
 			}
-			mTraceModelIndex = bse->AddTraceModel( new idTraceModel( idBounds( vec3_origin ).Expand( half ) ) );
+			if ( point ) {
+				// CEmitter::Draw emits its trail without FX_ATTACHED_MODEL.
+				// Leave the trace model absent for the matching point test.
+				mModel = NULL;
+			} else {
+				mTraceModelIndex = bse->AddTraceModel( new idTraceModel( idBounds( vec3_origin ).Expand( half ) ) );
+			}
 		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ||
 					  mType == PTYPE_MODEL ) &&
 					( !token.Icmp( "ravenImpact" ) || !token.Icmp( "ravenImpactSolid" ) ||

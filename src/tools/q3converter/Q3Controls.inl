@@ -1298,6 +1298,15 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_ENTER_PASSWORD" : "MENUS1_ENTER_PASSWORD" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_INPUT_PASSWORD_1" : "MENUS1_INPUT_PASSWORD_1" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_FINISHED_INPUTTING_INFO" : "MENUS1_FINISHED_INPUTTING_INFO" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_NEW_FAVORITE" : "MENUS0_NEW_FAVORITE" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_FAVORITE_SERVER_INFO" : "MENUS1_FAVORITE_SERVER_INFO" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_ENTER_IP_ADDRESS" : "MENUS2_ENTER_IP_ADDRESS" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_INPUT_IP_ADDRESS_OF_SERVER"
+											: "MENUS1_INPUT_IP_ADDRESS_OF_SERVER" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_ADD_FAVORITE" : "MENUS0_ADD_FAVORITE" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_DEL_FAVORITE" : "MENUS0_DEL_FAVORITE" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_GET_SERVER_INFO" : "MENUS0_GET_SERVER_INFO" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_FIND_PLAYER" : "MENUS0_FIND_PLAYER" );
 	// The PC front end returns to the main menu. The in-game prompt
 	// uses a different second line even though the dialog is shared.
 	if ( academy ) {

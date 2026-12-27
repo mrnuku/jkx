@@ -2390,7 +2390,9 @@ void jkxNPC::UpdateGait( idVec3 &delta ) {
 
 	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
 	float		rate		 = gait->GetPlaybackRate( ) * animator.PlaybackRateScale( ) * timeScaleMod;
-	if ( academy && g_noFootSlide.GetInteger( ) ) {
+	// PM_SetAnimFinal excludes negative frameLerp. The converter already
+	// reversed the frames, so the MD5 rate alone loses this distinction.
+	if ( academy && g_noFootSlide.GetInteger( ) && !gait->IsAuthoredReverse( ) ) {
 		// PM_SetAnimFinal excludes rigs without calibrated foot-travel speeds.
 		static const char *const excluded[] = { "howler",	"wampa", "gonk", "mouse", "probe",
 												"protocol", "r2d2",	 "r5d2", "seeker" };

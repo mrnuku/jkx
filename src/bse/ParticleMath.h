@@ -142,7 +142,7 @@ constexpr float RavenRange( float low, float high, float ( *draw )( float, float
 }
 
 constexpr bool RavenPulse( float low, float high, float ( *draw )( float, float ), bool academyArena = false ) {
-	// Each sound pulse has count in [0,1], outside the scalable range.
+	// Each sound or child pulse has count in [0,1], outside the scalable range.
 	return RavenScheduledCount( RavenRange( low, high, draw ), low, high, academyArena, 1.0f ) != 0;
 }
 

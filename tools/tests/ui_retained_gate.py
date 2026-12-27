@@ -732,6 +732,7 @@ struct idServerScan {
     void ResetSorting() { calls.push_back("ResetSorting"); sort = SORT_NONE; ascending = true; ++revision; }
     // The favorites file, which the scan writes; the mod filter, which it
     // writes on the legacy menu (filterMod).
+    bool AddFavoriteAddress(const char *text) { return !strcmp(text,"10.2.0.3:28004"); }
     bool ToggleFavoriteServer(int index) {
         calls.push_back("ToggleFavoriteServer " + std::to_string(index));
         if (index < 0 || index >= Num()) return false;
@@ -2744,6 +2745,13 @@ int main() {
         CHECK(infoAudio.sounds.size()==3);
         s.menuSoundWorld=nullptr;
         join->state["join.info.open"]="0";
+        s.HandleRetainedSessionRequest(join, "joinNewFavorite");
+        CHECK(join->named.back()=="joinFavoriteShow");
+        join->state["join.newFavorite.open"]="1";
+        join->state["join.newFavorite.address"]="10.2.0.3:28004";
+        s.HandleRetainedSessionRequest(join, "joinSaveFavorite");
+        CHECK(join->named.back()=="joinFavoriteDismiss");
+        join->state["join.newFavorite.open"]="0";
         s.HandleRetainedSessionRequest(join, "joinPasswordOpen");
         CHECK(join->named.back()=="joinPasswordShow");
         join->state["join.password.open"]="1";

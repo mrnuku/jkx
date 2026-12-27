@@ -513,6 +513,14 @@ int main(){
      const std::string kept=fileValue.files["server_favorites.list"];
      assert(!local.ToggleFavoriteServer(1)&&!local.ToggleFavoriteServer(-1)&&fileValue.files["server_favorites.list"]==kept);
      assert(local.ToggleFavoriteServer(0)&&local.IsFavoriteServer(0));
+     const auto oldList=fileValue.files["server_favorites.list"];
+     assert(local.AddFavoriteAddress("127.0.0.1:28004") && local.IsFavoriteServer(0));
+     assert(!local.AddFavoriteAddress("10.2.0.3:28004;quit"));
+     assert(local.AddFavoriteAddress("10.2.0.3:28004"));
+     const auto added=fileValue.files["server_favorites.list"];
+     assert(added.find("10.2.0.3:28004")!=std::string::npos && local.AddFavoriteAddress("10.2.0.3:28004"));
+     assert(fileValue.files["server_favorites.list"]==added);
+     fileValue.files["server_favorites.list"]=oldList;
      local.Shutdown();}
     // FIND PLAYER/CLAN: only servers with a player whose name holds the text
     // (colors removed, any case) pass; empty text, or a new search, clears it.

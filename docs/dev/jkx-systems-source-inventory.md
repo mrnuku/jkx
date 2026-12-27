@@ -1406,3 +1406,11 @@ Runner graphs add 122 campaign placements. Outcast env/huge_explosion uses two s
 Academy MP CG_VehicleEffects revs on stopped to positive speed. Listen hosts sample authoritative speed, remote riders sample snapshot edges. Clear stale state on loss of visibility. Check first visibility, reverse and repeated predicted commands independently of mounted muzzle effects.
 
 Outcast and Academy SP FxScheduler sample independent second origins and trace authored rays at birth. ExportRunnerArcs and native line particles retain the chosen endpoint. Check lightning and electricity against a moving blocker. Outcast env/beam still needs model-less child emission in BSE. Academy MP Siege Korriban red_cyc reads ten authored stages including eight width ranges and both cylinders. Check shaft widths and ring spacing.
+
+### XL413 Classic favorites and actor feedback
+
+Academy MP Board plays the ignition cue on each accepted rider. Retain the ambient loop across promotion, reconstruct from pilot identity after PVS entry and release on disconnect. CG_VehicleEffects tests the listener, relative velocity, distance and two-second deadline for flybys. Check pause, spectator, boarding, late join and instance transfer. Terrain and missing turret assets remain separate.
+
+Both campaign PM_Footsteps paths retain an active blade during ordinary throws. Academy selects reverse single, dual and staff walks and RUNBACK2. Preserve the signed library rate for explicit clips and exclude reverse-authored playback from foot-slide scaling in PM_SetAnimFinal order. Check scripted backing and a moving throw. Boot-depth and low-stance contact measurements remain open.
+
+Outcast env/beam uses a point emitter with no visible model. The two traced lines and moving origin emit env/beam_lights until collision. Evaluate the child effect gate before the two independent bolt draws. Compare CEmitter::Draw and FxScheduler with BSE trail emission at 3000 units per second. Check the first solid, light lifetime and invisible mover in newly converted Kejim Post and Cairn Reactor. Other graph families remain independent.

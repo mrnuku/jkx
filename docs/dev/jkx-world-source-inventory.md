@@ -5407,3 +5407,7 @@ Outcast and Academy SP FxScheduler sample independent second origins and trace a
 Academy MP Q3_Play and G_RunRoff feed named brush tracks. Siege brushes admit EV_StartNamedRoff, retain authoritative completion, stop on break and replay active seeds or final pose on visibility acknowledgement. No extra snapshot bits. Check replacement, cancellation, reset and late join using a named brush fixture. No shipped arena caller confirmed.
 
 Outcast SP NPC_Jedi dispatch selects Jedi2 on zero and Jedi otherwise, with the trainer flag taking priority. Separate retail skins, head surfaces, saber colors and Force settings feed the existing actor. Check trainer Pull, both random choices and actor colors. Voice banks remain open.
+
+### XL413 Classic favorites and actor feedback
+
+Outcast env/beam uses a point emitter with no visible model. The two traced lines and moving origin emit env/beam_lights until collision. Evaluate the child effect gate before the two independent bolt draws. Compare CEmitter::Draw and FxScheduler with BSE trail emission at 3000 units per second. Check the first solid, light lifetime and invisible mover in newly converted Kejim Post and Cairn Reactor. Other graph families remain independent.

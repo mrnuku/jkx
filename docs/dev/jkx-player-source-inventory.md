@@ -2590,3 +2590,7 @@ Academy arena g_ICARUScb.c Q3_SetAnimUpper and Q3_SetAnimLower admit the global 
 ### XL411 Server information and frame events
 
 CG_PlayerAnimSounds and CG_PlayerAnimEvents allow exact keys or crossed keys within three frames of an endpoint. After a loop only the outgoing tail and exact arrival qualify. Converted reversed ranges run in playback order. CallFrameCommands filters only imported presentation events on campaign actors and Academy arena actors. Preserve authoritative footstep callbacks. Check channel replacement, network playback and contact depth separately. Missing Outcast samples and the Academy t1_sour cast remain separate. Arena CGAME ignores FIRE and MOVE.
+
+### XL413 Classic favorites and actor feedback
+
+Both campaign PM_Footsteps paths retain an active blade during ordinary throws. Academy selects reverse single, dual and staff walks and RUNBACK2. Preserve the signed library rate for explicit clips and exclude reverse-authored playback from foot-slide scaling in PM_SetAnimFinal order. Check scripted backing and a moving throw. Boot-depth and low-stance contact measurements remain open.

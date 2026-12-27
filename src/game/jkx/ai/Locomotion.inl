@@ -163,7 +163,8 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 				return false;
 			}
 			const char *clip = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-			if ( idStr::Icmp( clip, "BOTH_WALKBACK1" ) && idStr::Icmp( clip, "BOTH_RUNBACK1" ) ) {
+			if ( idStr::Icmp( clip, "BOTH_WALKBACK1" ) && idStr::Icmp( clip, "BOTH_RUNBACK1" ) &&
+				 !( campaign && IsType( jkxJedi::Type ) && jkx::BackwardSaberGaitJK3SP( clip ) ) ) {
 				return false;
 			}
 		}

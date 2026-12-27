@@ -4246,3 +4246,9 @@ For script interruption, AffectEvents.inl flushes the receiver chain and cancels
 ### XL412 Classic passwords and world effects
 
 Academy MP Q3_Play and G_RunRoff feed named brush tracks. Siege brushes admit EV_StartNamedRoff, retain authoritative completion, stop on break and replay active seeds or final pose on visibility acknowledgement. No extra snapshot bits. Check replacement, cancellation, reset and late join using a named brush fixture. No shipped arena caller confirmed.
+
+### XL413 Classic favorites and actor feedback
+
+Both campaign PM_Footsteps paths retain an active blade during ordinary throws. Academy selects reverse single, dual and staff walks and RUNBACK2. Preserve the signed library rate for explicit clips and exclude reverse-authored playback from foot-slide scaling in PM_SetAnimFinal order. Check scripted backing and a moving throw. Boot-depth and low-stance contact measurements remain open.
+
+JK3MP Q3_Play holds one task across G_ROFF_NotetrackCallback restarts. A delayed replica that starts a new loop at local receipt time can otherwise stay out of phase. SiegeBrush sends the authoritative trajectory seed on a full interval restart even with the same token. Keep initial, replacement and terminal events, suppress per-tick zero-frame updates. Test delayed loop reset and PVS entry without duplicate completion.

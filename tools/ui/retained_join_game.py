@@ -1709,16 +1709,13 @@ def _inspector_panel(doc: Document, portrait: dict, wide_cols: dict, vr_cond: di
         doc.bind(f"{sid}.display", sid, "display", _sel(_ne(_s(skey), ""), "block", "none"))
         setting_lines.append(ln)
 
-    status = _pager_button(doc, "server-info", "#str_200190", "joinInfo", _s("join.info.available"), vr_cond)
-    password_button = _pager_button(doc, "server-password", "#str_233850", "joinPasswordOpen", _s("join.info.available"), vr_cond)
-    doc.bind("server-password.text", "server-password-label", "text", _s("join.info.label5"))
     details_scroll = group("join-detail-scroll", {
         "position": keyword("relative"), "display": keyword("block"),
         "flex-grow": number(1), "min-width": length(0), "min-height": length(0), "overflow": keyword("auto"),
         "padding-left": length(12), "padding-right": length(12), "padding-top": length(10), "padding-bottom": length(8),
         "box-sizing": keyword("border-box"),
     }, [
-        d_name, addr_row, status, password_button,
+        d_name, addr_row,
         group("join-detail-pl-row", {
             "position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("row"),
             "align-items": keyword("center"), "width": length(100, "%"),
@@ -1996,12 +1993,12 @@ def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list) -
     return result
 
 
-def _server_dialogs(doc: Document) -> tuple[dict, dict]:
+def _server_dialogs(doc: Document) -> tuple[dict, dict, dict]:
     """Both serverinfo_popmenu layouts use a 360-unit frame and a 16-unit row pitch."""
     academy = _s("join.info.academy")
     # The browser already publishes row focus through join.detail. Keep
     # dialog help subjects outside the selectable server range.
-    for i in range(10):
+    for i in range(18):
         doc.state[f"join.info.label{i}"] = {"type": "string", "initial": ""}
     for action in ("joinInfoDone", "joinInfoEscape"):
         doc.session(action, action)
@@ -2012,7 +2009,9 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict]:
     def artwork(ident, name, props, *, outcast=False):
         node = picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill")
         image = _sel(academy, "" if outcast else "q4-decl/jk3/controls/" + name, "q4-decl/jk2/controls/" + name)
-        doc.bind(ident + ".image", ident, "image", _sel(_s("join.password.open" if ident.startswith("password-") else "join.info.open"), image, ""))
+        opened = "join.newFavorite.open" if ident.startswith("favorite-") else (
+            "join.password.open" if ident.startswith("password-") else "join.info.open")
+        doc.bind(ident + ".image", ident, "image", _sel(_s(opened), image, ""))
         return node
 
     def button(ident, key, props, close=False, entry=False):
@@ -2046,11 +2045,11 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict]:
             **typeface("profont", 15, 30, [.235, .882, .847, 1]),
             "text-align": keyword("center"), "display": keyword("none"),
             "pointer-events": keyword("none"), "overflow": keyword("hidden")})
-        doc.bind(ident + ".text", ident, "text", _s(f"join.info.label{slot}"))
+        doc.bind(ident + ".text", ident, "text", _s(f"join.info.label{9 if slot == 19 else slot}"))
         doc.bind(ident + ".show", ident, "display", _sel(_eq(_s("join.detail"), JOIN_ROWS + slot), "block", "none"))
         doc.bind(ident + ".color", ident, "color",
                  [_sel(academy, 1, .235), _sel(academy, .682, .882), _sel(academy, 0, .847), _sel(academy, .8, 1)])
-        doc.bind(ident + ".top", ident, "top", _sel(academy, 243, 225) if slot > 4 else _sel(academy, 495, 492))
+        doc.bind(ident + ".top", ident, "top", _sel(academy, 246 if slot > 9 else 243, 225) if slot > 4 else _sel(academy, 495, 492))
         return node
 
     frame = artwork("info-frame", "menu_box_ingame", FULL, outcast=True)
@@ -2124,42 +2123,121 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict]:
                          ("Clear", {"join.password.open": False, password: ""})):
         doc.events["joinPassword" + name] = [{"op": "setState", "values": values}]
 
-    field_id = "password-entry"
-    field_states = doc.states(field_id, {
-        state: [(field_id, "background-color", colour([.25, .25, .25, .75 if hot else .5]))]
-        for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
-    })
-    field = text_row(doc, field_id, "#str_233850", 300, 24, password, "joinPasswordEntered", 15, 45,
-                     allow_empty=True, masked=True, caption=False, feedback=field_states)
-    field["control"]["detail"] = JOIN_ROWS + 7
-    field["properties"].update({**absolute(left=30, top=75, width=300, height=45),
-                                "background-color": colour([.25, .25, .25, .5])})
-    # Keep the retained editor's caret, mask and IME. Both games draw a flat entry box.
-    parts = field["control"]["parts"]
-    field["children"] = [node for node in field["children"] if node["id"] in (parts["viewport"], parts["validation"])]
-    viewport = next(node for node in field["children"] if node["id"] == parts["viewport"])
-    viewport["children"] = [node for node in viewport["children"] if node["id"] != field_id + "-field"]
-    border = group("password-border", {"display": keyword("none"), **absolute(left=30, top=75, width=300, height=45),
-                   "pointer-events": keyword("none"), "box-sizing": keyword("border-box"),
-                   "border-width": length(1.5), "border-color": colour([.79, .64, .22, 1])})
-    doc.bind("password-border.visible", "password-border", "display", _sel(academy, "block", "none"))
-    band = absolute(left=15, top=7.5, width=330, height=30)
-    heading = label("password-title", "#str_233850", {**band, **typeface("profont", 19, 30, [1, 1, 1, 1]),
-                                                     "text-align": keyword("center")})
-    doc.bind("password-title.text", "password-title", "text", _s("join.info.label6"))
-    doc.bind("password-title.color", "password-title", "color", [_sel(academy, .549, 1), _sel(academy, .854, 1), 1, 1])
-    background = group("password-blue", dict(blue["properties"]))
-    doc.bind("password-blue.display", "password-blue", "display", _sel(academy, "block", "none"))
-    box = group("password-panel", {**absolute(top=225, width=360, height=270), "left": length(50, "%"),
-                "margin-left": length(-180)}, [
-        artwork("password-frame", "menu_box_ingame", FULL, outcast=True), background,
-        artwork("password-band", "menu_blendbox", band), heading, field, border,
-        button("password-done", "#str_42926", absolute(left=30, top=165, width=300, height=45), True, True),
-        hint(7), hint(9)])
-    prompt = group("join-password", {**FULL, "display": keyword("none")}, [box],
-                   modal={"initialFocus": field_id, "back": "joinPasswordBack"})
-    doc.bind("join-password.display", "join-password", "display", _sel(_s("join.password.open"), "block", "none"))
-    return modal, prompt
+    def entry_dialog(favorite):
+        prefix = "favorite" if favorite else "password"
+        shown = _s("join.newFavorite.open" if favorite else "join.password.open")
+        field_id = prefix + "-entry"
+        field_states = doc.states(field_id, {
+            state: [(field_id, "background-color", colour([.25, .25, .25, .75 if hot else .5]))]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        x, y, w, h = (15, 88.5, 330, 30) if favorite else (30, 75, 300, 45)
+        key = "#str_200025" if favorite else "#str_233850"
+        # OpenJK extends the original 21-character favorite field to fit IPv6.
+        field = text_row(doc, field_id, key, w, 24, "join.newFavorite.address" if favorite else password,
+                         "joinFavoriteEntered" if favorite else "joinPasswordEntered", 48 if favorite else 15, h,
+                         allow_empty=True, masked=not favorite, caption=False, feedback=field_states)
+        field["control"]["detail"] = JOIN_ROWS + (13 if favorite else 7)
+        field["properties"].update({**absolute(left=x, top=y, width=w, height=h),
+                                    "background-color": colour([.25, .25, .25, .5])})
+        # Keep the retained editor's caret, mask and IME. Both games draw a flat entry box.
+        parts = field["control"]["parts"]
+        field["children"] = [node for node in field["children"] if node["id"] in (parts["viewport"], parts["validation"])]
+        viewport = next(node for node in field["children"] if node["id"] == parts["viewport"])
+        viewport["children"] = [node for node in viewport["children"] if node["id"] != field_id + "-field"]
+        border = group(prefix + "-border", {"display": keyword("none"), **absolute(left=x, top=y, width=w, height=h),
+                       "pointer-events": keyword("none"), "box-sizing": keyword("border-box"),
+                       "border-width": length(1.5), "border-color": colour([.79, .64, .22, 1])})
+        doc.bind(prefix + "-border.visible", border["id"], "display", _sel(academy, "block", "none"))
+        band = absolute(left=15, top=7.5, width=330, height=30)
+        title_color = [_sel(academy, .549, 1), _sel(academy, .854, 1), 1, 1]
+        heading = label(prefix + "-title", key, {**band, **typeface("profont", 19, 30, [1, 1, 1, 1]),
+                                                 "text-align": keyword("center")})
+        doc.bind(prefix + "-title.text", heading["id"], "text", _s("join.info.label11" if favorite else "join.info.label6"))
+        doc.bind(prefix + "-title.color", heading["id"], "color", title_color)
+        background = group(prefix + "-blue", dict(blue["properties"]))
+        doc.bind(prefix + "-blue.display", background["id"], "display", _sel(academy, "block", "none"))
+        strip = artwork(prefix + "-band", "menu_blendbox", band, outcast=favorite)
+        extras = []
+        if favorite:
+            glow = picture("favorite-title-glow", "", absolute(left=0, top=6, width=405, height=33), fit="fill")
+            doc.bind("favorite.glow", glow["id"], "image", _sel(_and(academy, shown), "q4-decl/jk3/controls/menu_buttonback", ""))
+            doc.bind("favorite.title.x", heading["id"], "left", _sel(academy, 7.5, 15))
+            caption = label("favorite-caption", key, {**absolute(left=15, top=52.5, width=330, height=30),
+                            **typeface("profont", 18, 30, [1, 1, 1, 1]), "text-align": keyword("center")})
+            doc.bind("favorite.caption", caption["id"], "text", _s("join.info.label12"))
+            doc.bind("favorite.color", caption["id"], "color", title_color)
+            error = label("favorite-error", PLACEHOLDER, {**absolute(left=15, top=121, width=330, height=42),
+                          **typeface("profont", 14, 20, [1, .7, .35, 1]), "text-align": keyword("center")})
+            doc.bind("favorite.error", error["id"], "text", _s("join.newFavorite.error"))
+            extras = [glow, caption, error]
+        done = button(prefix + "-done", "#str_42926", absolute(left=30, top=165, width=300, height=45), True, True)
+        if favorite:
+            done["control"].update(action="joinSaveFavorite", detail=JOIN_ROWS + 19)
+        box = group(prefix + "-panel", {**absolute(top=225, width=360, height=270), "left": length(50, "%"),
+                    "margin-left": length(-180)}, [
+            artwork(prefix + "-frame", "menu_box_ingame", FULL, outcast=True), background, strip, *extras,
+            heading, field, border, done, hint(13 if favorite else 7), hint(19 if favorite else 9)])
+        prompt = group("join-" + prefix, {**FULL, "display": keyword("none")}, [box],
+                       modal={"initialFocus": field_id, "back": "joinFavoriteBack" if favorite else "joinPasswordBack"})
+        doc.bind("join-" + prefix + ".display", prompt["id"], "display", _sel(shown, "block", "none"))
+        return prompt
+
+    for verb in ("joinNewFavorite", "joinSaveFavorite", "joinCancelFavorite", "joinPasswordOpen", "joinInfo"):
+        doc.session(verb, verb)
+    for name in ("address", "error"):
+        doc.state["join.newFavorite." + name] = {"type": "string", "initial": ""}
+    doc.state["join.newFavorite.open"] = {"type": "boolean", "initial": False}
+    doc.events["joinFavoriteEntered"] = [{"op": "action", "action": "joinSaveFavorite"}]
+    doc.events["joinFavoriteBack"] = [{"op": "action", "action": "joinCancelFavorite"}]
+    for event, active in (("joinFavoriteShow", True), ("joinFavoriteDismiss", False)):
+        doc.events[event] = [{"op": "setState", "values": {"join.newFavorite.open": active,
+                              "join.newFavorite.error": "", "join.newFavorite.address": ""}}]
+    return modal, entry_dialog(False), entry_dialog(True)
+
+
+def _classic_join_actions(doc: Document) -> dict:
+    academy = _s("join.info.academy")
+    classic = _s("join.classic")
+    children = []
+    for ident, key, slot, verb in (
+        ("server-password", "#str_233850", 5, "joinPasswordOpen"),
+        ("server-create", KEY_FAVORITES, 10, "joinNewFavorite"),
+        ("server-star", FAVORITE_KEYS[0], 14, "joinFavorite"),
+        ("server-info", "#str_200190", 16, "joinInfo"),
+        ("server-find", KEY_SEARCH_HINT, 17, "findOpen"),
+    ):
+        glow = picture(ident + "-glow", "", {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
+        doc.bind(ident + ".art", glow["id"], "image", _sel(classic, _sel(academy,
+                 "q4-decl/jk3/controls/menu_buttonback", "q4-decl/jk2/controls/menu_buttonback"), ""))
+        labels = []
+        for game, tint in (("jk2", [.65, .65, 1, 1]), ("jk3", [1, .682, 0, 1])):
+            lid = ident + "-" + game
+            labels.append(label(lid, key, {**FULL, **typeface("profont", 16, 36, tint),
+                           "display": keyword("block"), "text-align": keyword("center"),
+                           "pointer-events": keyword("none"), "overflow": keyword("hidden")}))
+            value = _s(f"join.info.label{slot}")
+            if slot == 14:
+                value = _sel(_s("join.favorite"), _s("join.info.label15"), value)
+            doc.bind(lid + ".text", lid, "text", value)
+            doc.bind(lid + ".visible", lid, "display", _sel(academy if game == "jk3" else _not(academy), "block", "none"))
+        states = doc.states(ident, {
+            state: [(glow["id"], "opacity", number(1 if hot else 0))] + [
+                (node["id"], "color", colour([1, 1, 1, 1]) if hot else node["properties"]["color"]) for node in labels]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        control = {"role": "button", "label": key, "states": states, "event" if slot == 17 else "action": verb}
+        children.append(group(ident, {"position": keyword("relative"), "width": length(19, "%"),
+                        "height": length(36), "opacity": number(1)}, [glow, *labels], control=control))
+        if slot in (5, 14, 16):
+            doc.bind(ident + ".enabled", ident, "enabled", _s("join.info.available"))
+            doc.bind(ident + ".opacity", ident, "opacity", _sel(_s("join.info.available"), 1, .35))
+    bar = group("join-classic-strip", {"position": keyword("relative"), "display": keyword("none"),
+                "flex-direction": keyword("row"), "justify-content": keyword("space-around"),
+                "height": length(36), "flex-shrink": number(0), "background-color": colour([0, 0, .35, .9])}, children)
+    doc.bind("classic-strip.show", bar["id"], "display", _sel(classic, "flex", "none"))
+    doc.bind("classic-strip.tint", bar["id"], "background-color", [0, 0, _sel(academy, .35, 0), _sel(academy, .9, .5)])
+    return bar
 
 
 def join_game_document() -> dict:
@@ -2196,7 +2274,9 @@ def join_game_document() -> dict:
     # North cycles sort, View cycles layout (Table / List / Tiles), L3 spectates, R3 favorites!
     for field in ("available", "academy", "open"):
         doc.state["join.info." + field] = {"type": "boolean", "initial": False}
-    quiet = _and(_and(_not(_s("joinIpModal.visible")), _not(_s("join.info.open"))), _not(_s("join.password.open")))
+    doc.state["join.classic"] = {"type": "boolean", "initial": False}
+    quiet = _and(_and(_not(_s("joinIpModal.visible")), _not(_s("join.info.open"))),
+                 _and(_not(_s("join.password.open")), _not(_s("join.newFavorite.open"))))
     doc.events["onSecondary"] = [{"op": "if", "condition": quiet, "then": [{"op": "action", "action": "joinRefresh"}]}]
     doc.events["onTertiary"] = [{"op": "if", "condition": quiet, "then": [{"op": "action", "action": "joinSortNext"}]}]
     doc.events["onViewButton"] = [{"op": "if", "condition": quiet, "then": [{"op": "call", "event": "joinViewCycle"}]}]
@@ -2287,7 +2367,7 @@ def join_game_document() -> dict:
     stage = group("join-stage", {
         "position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("column"),
         "width": length(100, "%"), "max-width": length(1400), "height": length(100, "%"),
-    }, [topbar, workspace])
+    }, [topbar, workspace, _classic_join_actions(doc)])
 
     stage_wrap = group("join-stage-wrap", {
         **absolute(left=0, top=64, right=0, bottom=66),
@@ -2312,7 +2392,8 @@ def join_game_document() -> dict:
 
     modal_ip = join_ip_modal(doc)
     result = _subpage_frame(doc, stage_wrap, back, [modal_ip, *_server_dialogs(doc)])
-    result["events"]["onDeactivate"].append({"op": "call", "event": "joinPasswordClear"})
+    for dismiss in ("joinPasswordClear", "joinFavoriteDismiss"):
+        result["events"]["onDeactivate"].append({"op": "call", "event": dismiss})
 
     # Attach tooltip card for all iconic buttons!
     tip_node, tip_enter, tip_leave = tooltip_card(result.setdefault("state", {}), result.setdefault("bindings", []))

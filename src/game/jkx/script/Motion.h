@@ -46,6 +46,13 @@ constexpr bool RoffTrackValid( int frames, int interval, bool arena = false ) {
 	return frames >= ( arena ? 1 : 2 ) && frames <= 512 && interval >= 50 && interval <= 1000;
 }
 
+// G_ROFF_NotetrackCallback restarts the trajectory under the same PLAY task.
+// Correct the remote clock when the server crosses a loop note. A loop at
+// frame zero has no elapsed motion and must not send an event every tick.
+constexpr bool BrushRoffChangedJK3MP( int token, int sent, bool playing, int start, int restart, int interval ) {
+	return token > 0 && ( token != sent || !playing || ( interval > 0 && restart - start >= interval ) );
+}
+
 // An acknowledged brush can enter visibility after the last sample. In
 // that case only the stopped pose is needed, including on interruption.
 constexpr int BrushRoffBytesJK3MP( bool playing ) {

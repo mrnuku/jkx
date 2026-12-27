@@ -45,6 +45,11 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	mpMatchShiftOptionalDeadline( hyperSoundTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( turnaroundTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( nextVehicleFX, deltaMsec );
+	if ( spawnArgs.FindKey( "vehLastFlyBy" ) ) {
+		int last = spawnArgs.GetInt( "vehLastFlyBy" );
+		mpMatchShiftTimeOrigin( last, deltaMsec );
+		spawnArgs.SetInt( "vehLastFlyBy", last );
+	}
 	if ( pilotLock.start > 0 ) {
 		mpMatchShiftTimeOrigin( pilotLock.start, deltaMsec );
 	}
@@ -166,6 +171,7 @@ int jkxMount::BoardPassengerMP( idActor &driver ) {
 			// including passengers. The same Use press must not eject them.
 			spawnArgs.SetInt( "boardingUntil", gameLocal.time + 1500 );
 			passengerLife[ i - 1 ] = static_cast<jkxMultiplayerPlayer &>( driver ).MountLifeMP( );
+			StartSound( "snd_soundOn", SND_CHANNEL_ANY, 0, true, NULL );
 			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 				gameLocal.Printf( "passenger %d %s driver %s seat=%d\n", gameLocal.time, GetName( ), driver.GetName( ),
 								  i );
@@ -268,6 +274,9 @@ void jkxMount::CheckPilotMP( ) {
 		}
 		if ( health > 0 ) {
 			PromotePassengerMP( );
+		}
+		if ( !pilotSpawnId && spawnArgs.FindKey( "snd_soundLoop" ) ) {
+			StopSound( SND_CHANNEL_AMBIENT, false );
 		}
 		return;
 	}
@@ -485,7 +494,20 @@ void jkxMount::ReleaseReplicaMP( ) {
 	}
 }
 
+static void StopReplicaLoopJK3MP( jkxMount &mount ) {
+	// A stale snapshot can arrive outside a new prediction frame or
+	// after an instance change. Stop only our existing local channel.
+	if ( mount.spawnArgs.GetBool( "vehReplicaLoop" ) ) {
+		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, mount.GetSoundEmitter( ) );
+		if ( emitter ) {
+			emitter->StopSound( SND_CHANNEL_AMBIENT );
+		}
+		mount.spawnArgs.Delete( "vehReplicaLoop" );
+	}
+}
+
 bool jkxMount::ClientStale( ) {
+	StopReplicaLoopJK3MP( *this );
 	spawnArgs.Delete( "vehEngineStopped" );
 	spawnArgs.Delete( "vehEngineStartPending" );
 	pilotLock = { };
@@ -702,6 +724,21 @@ void jkxMount::ClientPredictionThink( ) {
 	// pilot orders, projectile creation or collision damage on a replica.
 	if ( GetNumPositions( ) < 1 || fl.networkStale ) {
 		return;
+	}
+	if ( gameLocal.isNewFrame && spawnArgs.FindKey( "snd_soundLoop" ) ) {
+		// Academy keeps loopSound through promotion. Use the actual pilot
+		// identity even before that rider's separate bind reaches the PVS.
+		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		const bool		loop   = jkx::EngineLoopJK3MP( pilotSpawnId, !IsHidden( ), vfl.dead,
+													   viewer && viewer->GetInstance( ) == GetInstance( ) );
+		if ( loop != spawnArgs.GetBool( "vehReplicaLoop" ) ) {
+			if ( loop ) {
+				StartSound( "snd_soundLoop", SND_CHANNEL_AMBIENT, 0, false, NULL );
+				spawnArgs.SetBool( "vehReplicaLoop", true );
+			} else {
+				StopReplicaLoopJK3MP( *this );
+			}
+		}
 	}
 	idActor *previous = GetPosition( 0 )->GetDriver( );
 	if ( previous ) {

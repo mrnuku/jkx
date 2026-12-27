@@ -270,6 +270,33 @@ static_assert( openq4::bse::RavenScheduledCount( 7, 2, 8, true, 0 ) == 1 );
 static_assert( openq4::bse::RavenScheduledCount( 7, 0, 8, true, 0 ) == 0 );
 static_assert( openq4::bse::RavenScheduledCount( 7, 2, 8, false, 0 ) == 7 );
 static_assert( !openq4::bse::RavenPulse( .5f, .5f, nullptr ) && openq4::bse::RavenPulse( .5f, .5f, nullptr, true ) );
+
+// Outcast env/beam travels 3 units per millisecond. Its invisible emitter
+// samples at 8 ms intervals, emitting the first light after crossing 100.
+constexpr bool OutcastBeamTrail( ) {
+	int		  lights = 0;
+	const int last	 = openq4::bse::RavenTrailSamples(
+		false, 100, 100, 1,
+		[] {
+			return 0.0f;
+		},
+		[ & ]( int ms ) {
+			const float distance = ms * 3.0f;
+			return lights && ms >= 16 ? -1.0f : distance * distance;
+		},
+		[ & ] {
+			++lights;
+		} );
+	return lights == 1 && last == 32;
+}
+
+static_assert( OutcastBeamTrail( ) );
+static_assert( openq4::bse::RavenPulse( 0, .6f, []( float, float high ) {
+	return high;
+} ) );
+static_assert( !openq4::bse::RavenPulse( 0, .6f, []( float low, float ) {
+	return low;
+} ) );
 static_assert( openq4::bse::RavenDelayMsec( 1000, 0, 0, true, 0.5f ) == 0 );
 static_assert( openq4::bse::RavenDelayMsec( 1000, 0, 3, true, 0.5f ) == 0 );
 static_assert( openq4::bse::RavenDelayMsec( 1000, 1, 3, true, 0.5f ) == 333 );

@@ -15197,12 +15197,13 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 	}
 	idStr address;
 	idStrList players, settings;
-	const bool classic = locked && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+	const bool classic = !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
 						 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
 	idStrList  roster;
-	const bool described = servers.GetServerDetails( index, address, players, settings, classic ? &roster : NULL );
+	const bool described =
+		servers.GetServerDetails( index, address, players, settings, classic && locked ? &roster : NULL );
 	const bool arena =
-		described && classic && !idStr::Icmp( servers[ index ].serverInfo.GetString( "fs_game" ), "jkx" );
+		described && classic && locked && !idStr::Icmp( servers[ index ].serverInfo.GetString( "fs_game" ), "jkx" );
 	if ( gui->State( ).GetBool( "join.info.open" ) &&
 		 ( !arena || address.Icmp( gui->State( ).GetString( "join.detail.address" ) ) ) ) {
 		gui->HandleNamedEvent( "joinInfoHide" );
@@ -15213,15 +15214,36 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 		}
 	}
 	gui->SetStateBool( "join.info.available", arena );
-	gui->SetStateBool( "join.info.academy", arena && servers[ index ].academyMap );
-	if ( arena ) {
-		const int	first	   = servers[ index ].academyMap ? 91210966 : 90070958;
-		const char *fallback[] = { "#str_200260", "#str_200028", "", "#str_232772", "",
-								   "#str_233850", "#str_233850", "", "#str_42926",	"" };
-		for ( int i = 0; i < 10; ++i ) {
+	const bool academy =
+		arena ? servers[ index ].academyMap : !idStr::Icmpn( cvarSystem->GetCVarString( "si_map" ), "jk3/", 4 );
+	gui->SetStateBool( "join.classic", classic );
+	gui->SetStateBool( "join.info.academy", classic && academy );
+	if ( !classic && gui->State( ).GetBool( "join.newFavorite.open" ) ) {
+		gui->HandleNamedEvent( "joinFavoriteDismiss" );
+	}
+	if ( classic ) {
+		const int	first	   = academy ? 91210966 : 90070958;
+		const char *fallback[] = { "#str_200260",
+								   "#str_200028",
+								   "",
+								   "#str_232772",
+								   "",
+								   "#str_233850",
+								   "#str_233850",
+								   "",
+								   "#str_42926",
+								   "",
+								   "#str_234260",
+								   "#str_234260",
+								   "#str_200025",
+								   "",
+								   "#str_200292",
+								   "#str_200293",
+								   "#str_200190",
+								   "#str_234261" };
+		for ( int i = 0; i < 18; ++i ) {
 			// Both password menus reuse the Advanced Server Done label.
-			const int label =
-				i == 8 ? ( servers[ index ].academyMap ? 91210934 : 90070931 ) : first + ( i == 9 ? 8 : i );
+			const int	label = i == 8 ? ( academy ? 91210934 : 90070931 ) : first + ( i > 8 ? i - 1 : i );
 			const idStr token = va( "#str_%d", label );
 			const idStr text  = common->GetLanguageDict( )->GetString( token );
 			gui->SetStateString( va( "join.info.label%d", i ),
@@ -15340,7 +15362,42 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	const bool pick			   = !idStr::Icmp( request, "joinPick" );
 	const bool favoriteRequest = !idStr::Icmp( request, "joinFavorite" );
 	int		   chosen		   = -1;
-	const bool cancel		   = !idStr::Icmp( request, "joinPasswordCancel" );
+	const bool create		   = !idStr::Icmp( request, "joinNewFavorite" );
+	const bool save			   = !idStr::Icmp( request, "joinSaveFavorite" );
+	if ( create || save || !idStr::Icmp( request, "joinCancelFavorite" ) ) {
+		if ( !gui->State( ).GetBool( "join.classic" ) || gui->State( ).GetBool( "join.newFavorite.open" ) == create ) {
+			return;
+		}
+		const bool academy = gui->State( ).GetBool( "join.info.academy" );
+		if ( menuSoundWorld && ( academy || create || save ) ) {
+			menuSoundWorld->PlayShaderDirectly( !academy		 ? "sound/jk2/interface/button1"
+												: create || save ? "sound/jk3/interface/button1"
+																 : "sound/jk3/interface/esc" );
+		}
+		if ( create ) {
+			gui->HandleNamedEvent( "joinFavoriteShow" );
+			return;
+		}
+		if ( save ) {
+			const idStr address = Session_RetainedCreateText( gui, "join.newFavorite.address", 48 );
+			if ( address.Length( ) && !servers.AddFavoriteAddress( address.c_str( ) ) ) {
+				gui->SetStateString( "join.newFavorite.error",
+									 va( common->GetLanguageDict( )->GetString( "#str_06734" ), address.c_str( ) ) );
+				gui->StateChanged( common->GetPresentationTime( ) );
+				return;
+			}
+			gui->HandleNamedEvent( "joinFavoriteDismiss" );
+			if ( address.Length( ) && servers.IsFavoritesOnly( ) ) {
+				HandleRetainedJoinGameRequest( gui, "joinNewList" );
+			} else {
+				PublishRetainedJoinGame( gui );
+			}
+		} else {
+			gui->HandleNamedEvent( "joinFavoriteDismiss" );
+		}
+		return;
+	}
+	const bool cancel = !idStr::Icmp( request, "joinPasswordCancel" );
 	if ( cancel || !idStr::Icmp( request, "joinPasswordDone" ) ) {
 		if ( gui->State( ).GetBool( "join.password.open" ) ) {
 			if ( menuSoundWorld && gui->State( ).GetBool( "join.info.academy" ) ) {

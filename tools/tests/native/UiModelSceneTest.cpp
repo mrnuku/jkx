@@ -299,6 +299,16 @@ static void ClassicRuntime( const char *path ) {
 				   runtime.RunEvent( "joinPasswordClear", .34, effects, error ) &&
 				   !std::get<bool>( runtime.GetState( ).at( "join.password.open" ) ),
 			   "Academy masked entry and cancellation" );
+		Check( runtime.SetState( { { "join.classic", true } }, error, .4 ) &&
+				   runtime.RunEvent( "joinFavoriteShow", .4, effects, error ) && runtime.Frame( view, .4 ) &&
+				   runtime.RunEvent( "joinFavoriteBack", .42, effects, error ) && effects.actions.size( ) == 1 &&
+				   runtime.RunEvent( "joinFavoriteDismiss", .44, effects, error ) &&
+				   !std::get<bool>( runtime.GetState( ).at( "join.newFavorite.open" ) ),
+			   "Academy favorite address and cancellation" );
+		Check( runtime.SetState( { { "join.info.academy", false } }, error, .5 ) &&
+				   runtime.RunEvent( "joinFavoriteShow", .5, effects, error ) && runtime.Frame( view, .5 ) &&
+				   runtime.RunEvent( "joinFavoriteEntered", .52, effects, error ) && effects.actions.size( ) == 1,
+			   "Outcast favorite entry submits once" );
 	}
 	if ( loaded && std::string( path ).ends_with( "loadgame.rui" ) ) {
 		Viewport view;

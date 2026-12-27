@@ -224,9 +224,9 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 			return;
 		}
 	}
-	if ( st->mSegType == SEG_SOUND && st->GetRavenBurst( ) ) {
-		// CFxScheduler admits each sound before selecting its delay and media.
-		// A silent roll must not extend the effect to the end of a sample.
+	if ( ( st->mSegType == SEG_SOUND || st->mSegType == SEG_EFFECT ) && st->GetRavenBurst( ) ) {
+		// CFxScheduler admits the sound or child before selecting its delay.
+		// Each primitive inside an admitted child then rolls its own count.
 		mSegStartTime = mSegEndTime = time;
 		if ( !openq4::bse::RavenPulse( st->mCount.x, st->mCount.y, rvRandom::flrand, AcademyArenaCount( st ) ) ) {
 			SetExpired( true );

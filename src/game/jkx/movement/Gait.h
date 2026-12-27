@@ -52,6 +52,14 @@ inline bool RunningAnim( const char *clip, gameVariant_t variant ) {
 		   !strcmp( clip, variant == gameVariant_t::JK3MP ? "BOTH_RUNBACK_DUAL" : "BOTH_RUN4" );
 }
 
+// The backwards branch of PM_Footsteps never requests RUNBACK_STAFF
+// or RUNBACK_DUAL. Keep those authored poses outside the gait selector.
+inline bool BackwardSaberGaitJK3SP( const char *clip ) {
+	return !strcmp( clip, "BOTH_WALKBACK1" ) || !strcmp( clip, "BOTH_WALKBACK2" ) ||
+		   !strcmp( clip, "BOTH_WALKBACK_DUAL" ) || !strcmp( clip, "BOTH_WALKBACK_STAFF" ) ||
+		   !strcmp( clip, "BOTH_RUNBACK1" ) || !strcmp( clip, "BOTH_RUNBACK2" );
+}
+
 // Academy PM_Footsteps selects RUNBACK2 even with the staff.
 constexpr const char *SaberGaitJK3( int style, bool running, bool backward ) {
 	if ( running ) {

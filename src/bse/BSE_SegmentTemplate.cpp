@@ -328,8 +328,8 @@ bool rvSegmentTemplate::Finish(rvDeclEffect* effect)
 													 mParticleTemplate.mType != PTYPE_ELECTRICITY ) ) ) {
 		return false;
 	}
-	if ( mSegType == SEG_SOUND && GetRavenBurst( ) &&
-		 ( !mSoundShader || GetSoundLooping( ) ||
+	if ( ( mSegType == SEG_SOUND || mSegType == SEG_EFFECT ) && GetRavenBurst( ) &&
+		 ( ( mSegType == SEG_SOUND ? !mSoundShader || GetSoundLooping( ) : mNumEffects != 1 || !mEffects[ 0 ] ) ||
 		   !( mCount.x >= 0 && mCount.x <= 1 && mCount.y >= 0 && mCount.y <= 1 ) ) ) {
 		return false;
 	}
@@ -662,7 +662,8 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			mFreqShift.y = lexer->ParseFloat();
 		} else if ( !token.Icmp( "ravenBurst" ) || !token.Icmp( "ravenEvenBurst" ) ) {
 			if ( ( mSegType != SEG_SPAWNER &&
-				   ( ( mSegType != SEG_DECAL && mSegType != SEG_SOUND ) || token.Icmp( "ravenBurst" ) ) ) ||
+				   ( ( mSegType != SEG_DECAL && mSegType != SEG_SOUND && mSegType != SEG_EFFECT ) ||
+					 token.Icmp( "ravenBurst" ) ) ) ||
 				 GetRavenBurst( ) ) {
 				return false;
 			}

@@ -376,7 +376,13 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	}
 	if ( added >= 0 ) {
 		PlayMountSound( *this, "snd_soundLoop", SND_CHANNEL_AMBIENT );
-		PlayMountSound( *this, "snd_soundOn", SND_CHANNEL_BODY );
+		if ( gameLocal.isMultiplayer ) {
+			// Board plays the one-shot on each new rider. The continuous
+			// sound is reconstructed independently from pilot ownership.
+			StartSound( "snd_soundOn", SND_CHANNEL_ANY, 0, true, NULL );
+		} else {
+			PlayMountSound( *this, "snd_soundOn", SND_CHANNEL_BODY );
+		}
 	}
 	if ( added >= 0 && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
 		speed = 0;

@@ -999,10 +999,39 @@ bool idServerScan::ToggleFavoriteServer( int index ) {
 	if ( index < 0 || index >= Num() ) {
 		return false;
 	}
-	const idStr address = ServerBrowserEndpoint( (*this)[ index ].adr );
+	return StoreFavorite( ServerBrowserEndpoint( ( *this )[ index ].adr ), true );
+}
+
+// Both JK CreateFavorite scripts allow a new address from any list.
+// Adding it twice must never remove an existing favorite.
+bool idServerScan::AddFavoriteAddress( const char *text ) {
+	if ( !text || !*text || strlen( text ) > 48 ) {
+		return false;
+	}
+	for ( const char *p = text; *p; ++p ) {
+		if ( *p <= 32 || *p == 127 || *p == ';' || *p == '"' || *p == '\\' ) {
+			return false;
+		}
+	}
+	netadr_t endpoint;
+	if ( !Sys_StringToNetAdr( text, &endpoint, false ) ||
+		 ( endpoint.type != NA_IP && endpoint.type != NA_IP6 && endpoint.type != NA_LOOPBACK ) ) {
+		return false;
+	}
+	if ( !endpoint.port ) {
+		endpoint.port = PORT_SERVER;
+	}
+	LoadFavorites( );
+	return StoreFavorite( ServerBrowserEndpoint( endpoint ), false );
+}
+
+bool idServerScan::StoreFavorite( const idStr &address, bool toggle ) {
 	idStrList updated = favorites;
 	const int old = updated.FindIndex( address );
 	if ( old >= 0 ) {
+		if ( !toggle ) {
+			return true;
+		}
 		updated.RemoveIndex( old );
 	} else if ( updated.Num() < MAX_BROWSER_FAVORITES ) {
 		updated.Append( address );

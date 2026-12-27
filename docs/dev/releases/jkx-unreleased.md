@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer lets you save a favorite by IP address, even when the server list is empty. Refresh Classic controls for the new labels.
+- Academy Jedi use their backward saber walks and preserve the original timing of reversed clips. Outcast beam effects regain moving light trails on reconversion.
+- Academy multiplayer vehicles restore boarding sounds, engine loops and flybys. Looping Siege brushes correct their timing on remote clients.
+
 - Classic multiplayer lets you enter a server password from the browser using each game’s original popup layout. Refresh Classic controls for the new translations.
 - Reconverted maps gain Outcast Jedi variants, campaign lightning that stops at obstacles and Academy’s animated Korriban crystal shield.
 - Academy Interrogators regain their own explosion effect. Vehicle engines rev as they start moving forward.

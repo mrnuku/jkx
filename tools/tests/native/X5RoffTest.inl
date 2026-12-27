@@ -20,6 +20,12 @@ static_assert( !jkx::BrushRoffTrackJK3MP( 2, 50, 921, 920, 1, 0 ) );
 static_assert( !jkx::BrushRoffTrackJK3MP( 2, 50, 900, 920, 3, 0 ) );
 static_assert( !jkx::BrushRoffTrackJK3MP( 2, 50, 900, 920, 1, 2 ) );
 static_assert( !jkx::RoffReceiverJK3MP( false, true, true ) && !jkx::RoffReceiverJK3MP( true, false, false ) );
+static_assert( jkx::BrushRoffChangedJK3MP( 2, 1, true, 100, 100, 0 ) );
+static_assert( jkx::BrushRoffChangedJK3MP( 2, 2, false, 100, 100, 0 ) );
+static_assert( jkx::BrushRoffChangedJK3MP( 2, 2, true, 100, 160, 50 ) );
+static_assert( !jkx::BrushRoffChangedJK3MP( 2, 2, true, 100, 116, 50 ) );
+static_assert( !jkx::BrushRoffChangedJK3MP( 2, 2, true, 160, 160, 0 ) );
+static_assert( !jkx::BrushRoffChangedJK3MP( 0, 0, false, 0, 0, 0 ) );
 // An addressed arena prop can take SET_ANGLES without having a ROFF bank.
 static_assert( jkx::ScriptPoseJK3MP( true, false ) && !jkx::RoffReceiverJK3MP( false, true, false ) );
 static_assert( jkx::ScriptPoseJK3MP( false, true ) && !jkx::ScriptPoseJK3MP( false, false ) );

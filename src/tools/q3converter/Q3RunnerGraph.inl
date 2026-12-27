@@ -35,6 +35,9 @@ struct runnerStage_t {
 	bool  tail			  = false;
 	bool		  shaderTime	  = false;
 	bool  model			  = false;
+	bool		  pointEmitter	  = false;
+	bool		  play			  = false;
+	bool		  emits			  = false;
 	float		  mins[ 6 ]		  = { };
 	float		  maxs[ 6 ]		  = { };
 	// FxTemplate defaults also apply when the emitter omits variance.
@@ -154,9 +157,10 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 		if ( key == "}" ) {
 			return ( !stage.sound || RunnerSoundPulse( stage.count[ 0 ], stage.count[ 1 ] ) ||
 					 ( repeatSounds && RunnerSoundVoices( stage.count[ 0 ], stage.count[ 1 ] ) == 2 ) ) &&
-				   ( stage.light || stage.shake || stage.refCount > 0 ) && stage.count[ 0 ] >= 0 &&
-				   stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 && stage.count[ 1 ] <= 1024 &&
-				   stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
+				   ( stage.light || stage.shake || stage.refCount > 0 ||
+					 ( stage.pointEmitter && stage.emits && !stage.emitFx.IsEmpty( ) ) ) &&
+				   stage.count[ 0 ] >= 0 && stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 &&
+				   stage.count[ 1 ] <= 1024 && stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
 		}
 		if ( shape && !key.Icmp( "height" ) ) {
 			if ( !RunnerRange( lex, stage.height, 1 ) ) {
@@ -289,6 +293,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				stage.physics |= debris && !flag.Icmp( "usePhysics" );
 				stage.expensivePhysics |= debris && !flag.Icmp( "expensivePhysics" );
 				stage.death |= stage.model && !flag.Icmp( "deathFx" );
+				stage.emits |= stage.model && !flag.Icmp( "emitFx" );
 				stage.impactKills |= debris && !flag.Icmp( "impactKills" );
 			}
 		} else if ( debris && ( !key.Icmp( "bounce" ) ||
@@ -312,8 +317,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			if ( !RunnerRange( lex, !key.Icmp( "angle" ) ? stage.angles : stage.angleDelta, 3 ) ) {
 				return false;
 			}
-		} else if ( ( stage.model && !key.Icmp( "models" ) ) || !key.Icmp( "shader" ) || !key.Icmp( "shaders" ) ||
-					!key.Icmp( "sounds" ) ) {
+		} else if ( ( stage.play && !key.Icmp( "playFx" ) ) || ( stage.model && !key.Icmp( "models" ) ) ||
+					!key.Icmp( "shader" ) || !key.Icmp( "shaders" ) || !key.Icmp( "sounds" ) ) {
 			int		  count;
 			const int capacity = ( shape && stage.sound ? 6 : stage.model || sprite ? 4 : 3 ) - stage.refCount;
 			if ( stage.light || stage.sound != ( !key.Icmp( "sounds" ) ) ||
@@ -438,6 +443,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.sound = !type.Icmp( "sound" );
 		stage.tail	= debris && !type.Icmp( "tail" );
 		stage.model = debris && !type.Icmp( "emitter" );
+		stage.pointEmitter = stage.model && !idStr::Icmp( member, "effects/env/beam.efx" );
+		stage.play		   = !type.Icmp( "fxrunner" ) && !idStr::Icmp( member, "effects/env/beam_lights.efx" );
 		stage.shake = debris && !type.Icmp( "cameraShake" );
 		stage.line	= directed && !type.Icmp( "line" );
 		bossShape_t shape;
@@ -445,8 +452,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.oriented	  = oriented && !type.Icmp( "orientedParticle" );
 		stage.decal		  = decals && !type.Icmp( "decal" );
 		const bool sprite = stage.line || stage.ring || stage.oriented || !type.Icmp( "particle" );
-		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail && !stage.electricity &&
-			   !sprite && !stage.decal ) ||
+		if ( ( !stage.light && !stage.sound && !stage.model && !stage.play && !stage.shake && !stage.tail &&
+			   !stage.electricity && !sprite && !stage.decal ) ||
 			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL, NULL, repeatSounds ) ) {
 			return false;
 		}

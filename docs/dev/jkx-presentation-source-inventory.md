@@ -9446,3 +9446,15 @@ Academy DeathFX selects explosions/droidexplosion1 for the Interrogator in SP an
 Outcast SP NPC_Jedi dispatch selects Jedi2 on zero and Jedi otherwise, with the trainer flag taking priority. Separate retail skins, head surfaces, saber colors and Force settings feed the existing actor. Check trainer Pull, both random choices and actor colors. Voice banks remain open.
 
 Academy MP CG_VehicleEffects revs on stopped to positive speed. Listen hosts sample authoritative speed, remote riders sample snapshot edges. Clear stale state on loss of visibility. Check first visibility, reverse and repeated predicted commands independently of mounted muzzle effects.
+
+### XL413 Classic favorites and actor feedback
+
+Both joinserver.menu files put Password, New Favorite, Add or Delete, Server Info and Find Player in one row. Classic RmlUi now groups those controls and uses each title’s createfavorite.menu title band, address box, Done highlight and focus hints. Both UI_RunMenuScript paths allow adding from any list. Use OpenJK’s extended IPv6 field and the native numeric endpoint store. Duplicate additions retain the entry. Check keyboard, controller, empty list, invalid addresses and both title layouts. Find Player still focuses the native filter.
+
+Outcast env/beam uses a point emitter with no visible model. The two traced lines and moving origin emit env/beam_lights until collision. Evaluate the child effect gate before the two independent bolt draws. Compare CEmitter::Draw and FxScheduler with BSE trail emission at 3000 units per second. Check the first solid, light lifetime and invisible mover in newly converted Kejim Post and Cairn Reactor. Other graph families remain independent.
+
+Academy MP Board plays the ignition cue on each accepted rider. Retain the ambient loop across promotion, reconstruct from pilot identity after PVS entry and release on disconnect. CG_VehicleEffects tests the listener, relative velocity, distance and two-second deadline for flybys. Check pause, spectator, boarding, late join and instance transfer. Terrain and missing turret assets remain separate.
+
+JK3MP Q3_Play holds one task across G_ROFF_NotetrackCallback restarts. A delayed replica that starts a new loop at local receipt time can otherwise stay out of phase. SiegeBrush sends the authoritative trajectory seed on a full interval restart even with the same token. Keep initial, replacement and terminal events, suppress per-tick zero-frame updates. Test delayed loop reset and PVS entry without duplicate completion.
+
+Academy reverse staff walks keep converted frame order. The library stores the original rate sign only for gait eligibility. idAnim::CallFrameCommands still samples the converted frame numbers through AnimationCueFrame. Check note order with watched backing and a wrapped step. No new cue type or coverage credit.

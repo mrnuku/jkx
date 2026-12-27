@@ -7210,17 +7210,20 @@ const char *jkxJedi::SaberGait( const char *current ) {
 		return current;
 	}
 	const char *alias = ForwardGaitAlias( current );
-	if ( !alias ) {
+	const bool	backward = !alias && AcademyBehavior( ) && jkx::BackwardSaberGaitJK3SP( current );
+	if ( !alias && !backward ) {
 		return current;
 	}
-	const bool	walk = !idStr::Cmp( alias, "walk" );
-	const bool	lit	 = spawnArgs.GetBool( "saber_active" ) && !SaberInFlight( );
+	const bool walk = backward ? jkx::WalkingAnim( current, jkx::gameVariant_t::JK3SP ) : !idStr::Cmp( alias, "walk" );
+	// Both PM_Footsteps paths test the weapon and active blade. A
+	// regular throw ignites the saber even while it is out of hand.
+	const bool	lit	 = spawnArgs.GetBool( "saber_equipped", "1" ) && spawnArgs.GetBool( "saber_active" );
 	const char *clip = jkx::WeaponGait( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), lit,
-										saberAnimLevel, !walk, false, true );
+										saberAnimLevel, !walk, backward, true );
 	if ( !idStr::Cmp( current, clip ) ) {
 		return current;
 	}
-	return animator.GetAnim( animator.GetAnim( clip ) ) ? clip : alias;
+	return animator.GetAnim( animator.GetAnim( clip ) ) ? clip : ( backward ? current : alias );
 }
 
 bool jkxJedi::SetSaberActive( bool active ) {

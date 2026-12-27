@@ -11,6 +11,15 @@ static_assert( jkx::ExhaustDrawRangeJK3MP( 0x22 ) == 2 && jkx::ExhaustDrawRangeJ
 			   jkx::ExhaustDrawRangeJK3MP( 0xdd ) == 0 );
 static_assert( jkx::EngineStartsJK3MP( true, 1 ) && !jkx::EngineStartsJK3MP( true, -1 ) &&
 			   !jkx::EngineStartsJK3MP( true, 0 ) && !jkx::EngineStartsJK3MP( false, 1 ) );
+static_assert( jkx::VehicleFlyByJK3MP( 2101, 100, 251, 250, 2047 * 2047, -1 ) );
+static_assert( !jkx::VehicleFlyByJK3MP( 2100, 100, 251, 250, 0, -1 ) );
+static_assert( !jkx::VehicleFlyByJK3MP( 2101, 100, 250, 250, 0, -1 ) );
+static_assert( !jkx::VehicleFlyByJK3MP( 2101, 100, 251, 250, 2048 * 2048, -1 ) );
+static_assert( !jkx::VehicleFlyByJK3MP( 2101, 100, 500, 1, 0, 1 ) );
+static_assert( !jkx::VehicleFlyByJK3MP( 2101, 100, 0, 600, 0, 0 ) );
+static_assert( jkx::EngineLoopJK3MP( 7, true, false, true ) && !jkx::EngineLoopJK3MP( 0, true, false, true ) );
+static_assert( !jkx::EngineLoopJK3MP( 7, false, false, true ) && !jkx::EngineLoopJK3MP( 7, true, true, true ) );
+static_assert( !jkx::EngineLoopJK3MP( 7, true, false, false ) );
 static_assert( !jkx::VehicleExhaustJK3MP( -1, false, true, true ) &&
 			   !jkx::VehicleExhaustJK3MP( 1, true, true, false ) && jkx::VehicleExhaustJK3MP( 1, false, true, false ) );
 static_assert( jkx::DetachedSurfacesJK3MP( 0x0d, 0 ) == 0x0c );

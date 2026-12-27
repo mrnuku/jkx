@@ -28,12 +28,18 @@ void jkxSiegeBrush::Spawn( ) {
 
 void jkxSiegeBrush::Think( ) {
 	if ( gameLocal.isServer && ( thinkFlags & TH_THINK ) && spawnArgs.GetBool( "roff_named_mp" ) ) {
+		const int start = spawnArgs.GetInt( "roff_start" );
 		if ( spawnArgs.GetBool( "roff_active" ) ) {
 			UpdateRoff( );
 		}
 		const bool playing = spawnArgs.GetBool( "roff_active" );
 		const int  token   = spawnArgs.GetInt( "roff_token" );
-		if ( token && ( token != sentRoffToken || !playing ) ) {
+		const int  restart = spawnArgs.GetInt( "roff_start" );
+		const int  interval =
+			restart != start
+				? gameLocal.world->spawnArgs.GetInt( va( "roff_%d_interval", spawnArgs.GetInt( "roff_clip" ) ) )
+				: 0;
+		if ( jkx::BrushRoffChangedJK3MP( token, sentRoffToken, playing, start, restart, interval ) ) {
 			SendRoffJK3MP( -1 );
 			sentRoffToken = token;
 		}

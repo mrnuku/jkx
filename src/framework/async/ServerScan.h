@@ -129,6 +129,7 @@ public:
 	// does for the stock list's selection. False when the favorites cannot
 	// change (no such server, the limit reached, the file not written).
 	bool				ToggleFavoriteServer( int index );
+	bool AddFavoriteAddress( const char *text );
 	void				AddFavoriteServers();
 	void				UpdateFilterByMod( int direction );
 	// FIND PLAYER/CLAN: only servers with a player whose name holds `text`
@@ -288,6 +289,7 @@ private:
 	void				SetLoadProgress( const char *notice, float pct );
 	void				LoadFavorites();
 	bool				IsFavorite( const netadr_t &address ) const;
+	bool StoreFavorite( const idStr &address, bool toggle );
 
 	static int			Cmp( const int *a, const int *b );
 };
