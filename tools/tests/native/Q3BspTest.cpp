@@ -8187,8 +8187,8 @@ static void TestIcarusElevatorMoves( ) {
 			   strstr( body, "if ( jkxWaitVoice ) { sys.waitFor( owner ); }" ) &&
 			   !strstr( call, "sys.waitFor( owner )" ),
 		   "unjoined MOVE delayed REMOVE" );
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "crate", NULL, result ),
-		   "Academy detached MOVE leaked into Outcast" );
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "crate", NULL, result ),
+		   "Outcast could not dispatch a detached MOVE" );
 }
 
 static void TestIcarusBedDispatch( ) {
@@ -8247,11 +8247,13 @@ static void TestIcarusReceiverMoveTask( ) {
 	offset					   = AddCameraFixtureText( bytes, offset, "press" );
 	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
 	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_TASK, "raise" );
+	const int motionOffset	   = offset;
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_MOVE, 4 );
 	PutInt( bytes + offset, ID_TAG );
 	PutInt( bytes + offset + 4, 4 );
 	PutFloat( bytes + offset + 8, float( ID_TAG ) );
 	offset			   = AddCameraFixtureText( bytes, offset + 12, "top" );
+	const int angleType = offset + 8;
 	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_ORIGIN ) );
 	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, 350.0f );
 	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
@@ -8261,6 +8263,7 @@ static void TestIcarusReceiverMoveTask( ) {
 	offset			   = AddCameraFixtureText( bytes, offset, "press" );
 	offset			   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
 	offset			   = AddIcarusRunFixtureText( bytes, offset, ID_DO, "raise" );
+	const int afterDo	= offset;
 	offset			   = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "raise" );
 	offset			   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
 	icarusView_t		view;
@@ -8275,8 +8278,41 @@ static void TestIcarusReceiverMoveTask( ) {
 	const char *move	  = strstr( text, "jkxMoveToTag( \"top\", 0.350 )" );
 	Check( prototype && call && move && prototype < call && call < move && strstr( move, "sys.waitFor( owner )" ),
 		   "mover task lost its declaration, duration or join" );
+
+	int delayed = AddIcarusLoopFixtureBlock( bytes, afterDo, ID_WAIT, 1 );
+	delayed		= AddIcarusLoopFixtureNumber( bytes, delayed, 25.0f );
+	delayed		= AddIcarusRunFixtureText( bytes, delayed, ID_WAIT, "raise" );
+	delayed		= AddIcarusLoopFixtureBlock( bytes, delayed, ID_BLOCK_END, 0 );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		char			   failure[ 512 ];
+		uint64_t		   work	 = 100000;
+		icarusRunFixture_t child = { };
+		testFile_t		   file;
+		Check( view.Open( bytes, delayed, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "press", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+			   "Delayed receiver task join rejected" );
+		file.bytes.Append( 0 );
+		const char *dispatch =
+			strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), "if ( !icarus_press_task_" );
+		const char *token = dispatch ? strstr( dispatch, "owner.setKey( \"script_move_task\", \"press_" ) : NULL;
+		const char *pause = token ? strstr( token, "sys.jkxWaitMS( 25." ) : NULL;
+		const char *join  = pause ? strstr( pause, "owner.getKey( \"script_move_task\" ) == \"press_" ) : NULL;
+		Check( join && !strstr( join, "if ( !icarus_press_task_" ), "Named join reissued MOVE or lost receiver token" );
+	}
+	PutInt( bytes + motionOffset, ID_ROTATE );
+	PutFloat( bytes + angleType, float( TYPE_ANGLES ) );
+	testFile_t turn;
+	Check( view.Open( bytes, delayed, bspSettings_t( ), true ) && WriteIcarusScript( view, "turn", &turn, result ),
+		   "Detached ROTATE rejected" );
+	turn.bytes.Append( 0 );
+	const char *turnScript = reinterpret_cast<const char *>( turn.bytes.Ptr( ) );
+	Check( strstr( turnScript, "owner.setKey( \"script_rotate_task\"" ) &&
+			   strstr( turnScript, "owner.getKey( \"script_rotate_task\"" ) &&
+			   !strstr( turnScript, "script_move_task" ),
+		   "Turn joined the translation channel" );
 	bytes[ receiver ] = 'x';
-	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "press", NULL, result ) &&
+	Check( view.Open( bytes, delayed, bspSettings_t( ), true ) && !WriteIcarusScript( view, "press", NULL, result ) &&
 			   result.opcode == ID_DO,
 		   "task leaked to another receiver" );
 }

@@ -3081,7 +3081,7 @@ static bool MotionVector( const icarusView_t &script, const icarusInstruction_t 
 }
 
 static bool FormatLiteralMotion( const icarusView_t &script, const icarusInstruction_t &instruction,
-								 char ( &line )[ 384 ], bool taskBody, const char *moveWait = "" ) {
+								 char ( &line )[ 384 ], bool taskBody, const char *moveWait ) {
 	const bool move		= instruction.opcode == ID_MOVE;
 	const bool rotate	= !move || instruction.memberCount == 9;
 	const int  duration = move && rotate ? 8 : 4;
@@ -3107,7 +3107,7 @@ static bool FormatLiteralMotion( const icarusView_t &script, const icarusInstruc
 		idStr::snPrintf( line, sizeof( line ),
 						 "\tif ( !owner.jkxRotateMover( '%d %d %d', %d.%03d ) ) { return%s; }\n%s", milliDegrees[ 0 ],
 						 milliDegrees[ 1 ], milliDegrees[ 2 ], milliseconds / 1000, milliseconds % 1000,
-						 taskBody ? " 0" : "", taskBody ? "\tsys.waitFor( owner );\n" : "" );
+						 taskBody ? " 0" : "", moveWait );
 	}
 	return true;
 }
@@ -3823,18 +3823,24 @@ static bool ImmediateModelTask( const icarusView_t &script, const scriptBlock_t 
 	return offset == task.end && ( range || ( !requireFrame && script.AcademySource( ) ) );
 }
 
-static bool SingleMoveTask( const icarusView_t &script, const scriptBlock_t &block ) {
-	icarusInstruction_t move;
-	return block.opcode == ID_TASK && script.ReadInstruction( block.begin, move ) && move.opcode == ID_MOVE &&
-		   move.nextOffset == block.end;
+static const char *MotionTaskChannel( const icarusView_t &script, const scriptBlock_t &block ) {
+	icarusInstruction_t op;
+	if ( block.opcode != ID_TASK || !script.ReadInstruction( block.begin, op ) || op.nextOffset != block.end ) {
+		return NULL;
+	}
+	if ( op.opcode == ID_MOVE ) {
+		return "script_move_task";
+	}
+	return op.opcode == ID_ROTATE ? "script_rotate_task" : NULL;
 }
 
 // ParseTask registers the task with the receiving sequencer. A subsequent
 // AFFECT on that same entity can DO and join it from a new script thread.
-// Only a self-contained MOVE can be joined here without any earlier locals.
-static const scriptBlock_t *PreviousMoveTask( const icarusView_t &script, const scriptBlock_t *blocks, int count,
-											  int scope, const char *name ) {
+// Only a self-contained motion can be joined here without any earlier locals.
+static const scriptBlock_t *PreviousMotionTask( const icarusView_t &script, const scriptBlock_t *blocks, int count,
+												int scope, const char *name ) {
 	const scriptBlock_t *receiver = NULL;
+	scope						  = TaskScope( blocks, count, scope );
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode != ID_AFFECT ) {
@@ -3846,12 +3852,13 @@ static const scriptBlock_t *PreviousMoveTask( const icarusView_t &script, const 
 			}
 			continue;
 		}
-		if ( block.parentBegin != receiver->parentBegin || idStr::Icmp( block.name, receiver->name ) ) {
+		if ( block.receiverParm != receiver->receiverParm || block.parentBegin != receiver->parentBegin ||
+			 idStr::Icmp( block.name, receiver->name ) ) {
 			continue;
 		}
 		const scriptBlock_t *task = FindLocalTask( blocks, count, block.begin, block.end, name );
 		if ( task ) {
-			return SingleMoveTask( script, *task ) ? task : NULL;
+			return MotionTaskChannel( script, *task ) ? task : NULL;
 		}
 	}
 	return NULL;
@@ -4057,9 +4064,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 	const bool			arena = runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse;
 	// CheckDo starts MOVE before the next command. Only a group joined
 	// by WAIT must suspend the caller while native movement completes.
-	const char *moveWait = !taskBody						   ? ""
-						   : script.AcademySource( ) && !arena ? "\tif ( jkxWaitVoice ) { sys.waitFor( owner ); }\n"
-															   : "\tsys.waitFor( owner );\n";
+	const char *moveWait = taskBody ? "\tif ( jkxWaitVoice ) { sys.waitFor( owner ); }\n" : "";
 	// ParseTask registers the group during routing, before any DO or WAIT.
 	// An empty group is complete until DO resets it. Do not lose a pending
 	// join when a loop visits the declaration again.
@@ -4257,8 +4262,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								wait.flags == 0 && wait.memberCount == 1 && script.ReadMember( wait, 0, waitName ) &&
 								waitName.Text( ) != NULL && strcmp( name.Text( ), waitName.Text( ) ) == 0;
 			const scriptBlock_t *task = FindLocalTask( blocks, count, begin, icarusView_t::MAX_BYTES, name.Text( ) );
-			if ( !taskBody && !task && joined && script.AcademySource( ) ) {
-				task = PreviousMoveTask( script, blocks, count, begin, name.Text( ) );
+			if ( !taskBody && !task ) {
+				task = PreviousMotionTask( script, blocks, count, begin, name.Text( ) );
 			}
 			if ( task == NULL ) {
 				return false;
@@ -4334,8 +4339,15 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 stem, taskBlock.offset, failureValue );
 				}
 				offset = wait.nextOffset;
-			} else if ( ( script.AcademySource( ) && !arena && SingleMoveTask( script, taskBlock ) ) ||
-						IsSingleRoffTask( script, taskBlock, blocks, count ) ||
+			} else if ( MotionTaskChannel( script, taskBlock ) ) {
+				// A later WAIT can be in another AFFECT thread. Record the
+				// dispatched definition on its receiver, never on the caller.
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n"
+								 "\towner.setKey( \"%s\", \"%s_%d\" );\n",
+								 stem, taskBlock.offset, failureValue, MotionTaskChannel( script, taskBlock ), stem,
+								 taskBlock.offset );
+			} else if ( IsSingleRoffTask( script, taskBlock, blocks, count ) ||
 						IsDispatchTask( script, taskBlock, blocks, count ) || ImmediateModelTask( script, taskBlock ) ||
 						SynchronousTask( script, taskBlock ) ) {
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return%s; }\n", stem,
@@ -4500,7 +4512,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				}
 			}
 		} else if ( instruction.opcode == ID_ROTATE ) {
-			if ( !FormatLiteralMotion( script, instruction, line, taskBody ) ) {
+			if ( !FormatLiteralMotion( script, instruction, line, taskBody, moveWait ) ) {
 				icarusMember_t token;
 				icarusMember_t tag;
 				icarusMember_t kind;
@@ -4521,8 +4533,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					"\tif ( !rotationTag%d ) { return%s; }\n"
 					"\tif ( !owner.jkxRotateMover( rotationTag%d.getAngles() * 1000, %d.%03d ) ) { return%s; }\n%s",
 					instruction.offset, tag.Text( ), instruction.offset, taskBody ? " 0" : "", instruction.offset,
-					duration / 1000, duration % 1000, taskBody ? " 0" : "",
-					taskBody ? "\tsys.waitFor( owner );\n" : "" );
+					duration / 1000, duration % 1000, taskBody ? " 0" : "", moveWait );
 			}
 		} else if ( instruction.opcode == ID_MOVE &&
 					FormatLiteralMotion( script, instruction, line, taskBody, moveWait ) ) {
@@ -4559,13 +4570,16 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\", %d.%03d ) ) { return%s; }\n%s",
 								 zeroAngles ? "jkxMoveToTagZeroAngles" : "jkxMoveToTag", tag.Text( ),
 								 milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "",
-								 !script.AcademySource( ) ? "\tsys.waitFor( owner );\n" : moveWait );
+								 !taskBody && !script.AcademySource( ) ? "\tsys.waitFor( owner );\n" : moveWait );
 			}
 		} else if ( instruction.opcode == ID_WAIT ) {
 			icarusMember_t name;
 			if ( instruction.memberCount == 1 && script.ReadMember( instruction, 0, name ) && name.Text( ) != NULL ) {
 				const scriptBlock_t *task =
 					FindLocalTask( blocks, count, begin, icarusView_t::MAX_BYTES, name.Text( ) );
+				if ( !task && !taskBody ) {
+					task = PreviousMotionTask( script, blocks, count, begin, name.Text( ) );
+				}
 				if ( task == NULL ) {
 					const scriptBlock_t *outer = script.AcademySource( ) && !taskBody
 													 ? InsertedNavGoal( script, blocks, count, begin, name.Text( ) )
@@ -4588,7 +4602,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					continue;
 				}
 				const navGoalTask_t nav = SingleNavGoalTask( script, *task );
-				if ( nav.IsValid( ) && arena ) {
+				const char		   *channel = MotionTaskChannel( script, *task );
+				if ( channel ) {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\twhile ( !!owner && owner.getKey( \"%s\" ) == \"%s_%d\" ) { sys.waitFrame(); }\n"
+									 "\tif ( !owner ) { return%s; }\n",
+									 channel, stem, task->offset, taskBody ? " 0" : "" );
+				} else if ( nav.IsValid( ) && arena ) {
 					// The server acknowledged the unsupported request synchronously at DO.
 					++result.instructions;
 					continue;
@@ -5284,9 +5304,9 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	}
 	// Later AFFECT blocks are emitted first. Declare independent mover
 	// tasks before those callers, preserving statement order inside each body.
-	for ( int i = 0; script.AcademySource( ) && i < count; ++i ) {
+	for ( int i = 0; i < count; ++i ) {
 		const scriptBlock_t &block = blocks[ i ];
-		if ( block.parentBegin != icarusView_t::FIRST_INSTRUCTION && SingleMoveTask( script, block ) ) {
+		if ( block.parentBegin != icarusView_t::FIRST_INSTRUCTION && MotionTaskChannel( script, block ) ) {
 			idStr::snPrintf( line, sizeof( line ), "float icarus_%s_task_%d( entity owner, float jkxWaitVoice );\n",
 							 stem, block.offset );
 			if ( !ScriptWrite( file, line, result ) ) {

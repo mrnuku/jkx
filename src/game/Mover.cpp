@@ -926,6 +926,8 @@ idMover::DoneMoving
 void idMover::DoneMoving( void ) {
 	if ( spawnArgs.GetBool( "script_travel" ) ) {
 		spawnArgs.SetBool( "script_travel", false );
+		spawnArgs.Delete( "script_move_task" );
+		spawnArgs.Delete( "script_move_with_angles" );
 		if ( !gameLocal.isMultiplayer && !spawnArgs.GetBool( "script_to_pos2" ) &&
 			 spawnArgs.GetBool( "adjust_area_portals" ) ) {
 			Event_ClosePortal( );
@@ -1206,6 +1208,13 @@ void idMover::DoneRotating( void ) {
 	const bool scripted = spawnArgs.GetBool( "script_rotate" );
 	if ( scripted ) {
 		spawnArgs.SetBool( "script_rotate", false );
+		spawnArgs.Delete( "script_rotate_task" );
+		if ( spawnArgs.GetBool( "script_move_with_angles" ) ) {
+			spawnArgs.Delete( "script_move_with_angles" );
+			spawnArgs.Delete( "script_move_task" );
+			idThread::ObjectMoveDone( move_thread, this );
+			move_thread = 0;
+		}
 	}
 
 // RAVEN BEGIN
@@ -1916,9 +1925,16 @@ void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, fl
 	const extrapolation_t type	   = linear ? EXTRAPOLATION_LINEAR : EXTRAPOLATION_DECELSINE;
 	const int			  duration = jkx::ScriptTravelTime( seconds );
 	const float			  scale	   = 1000.0f / ( duration * ( linear ? 1.0f : idMath::SQRT_1OVER2 ) );
-	if ( origin ) {
+	// Q3_TaskIDSet completes the old assignment before replacing it.
+	// A combined MOVE shares one ID across navigation and facing. A turn
+	// releases that join without stopping the physical translation.
+	if ( origin || ( milliDegrees && spawnArgs.GetBool( "script_move_with_angles" ) ) ) {
+		spawnArgs.Delete( "script_move_task" );
+		spawnArgs.SetBool( "script_move_with_angles", origin && milliDegrees );
 		idThread::ObjectMoveDone( move_thread, this );
-		move_thread			= 0;
+		move_thread = 0;
+	}
+	if ( origin ) {
 		const bool toSecond = !spawnArgs.GetBool( "script_to_pos2" );
 		if ( jkx::OpenScriptPortal( gameLocal.isMultiplayer, toSecond, spawnArgs.GetBool( "script_travel" ),
 									spawnArgs.GetBool( "adjust_area_portals" ) ) ) {
@@ -1938,6 +1954,7 @@ void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, fl
 		physicsObj.SetLinearExtrapolation( type, gameLocal.time, duration, start, move_delta, vec3_origin );
 	}
 	if ( milliDegrees ) {
+		spawnArgs.Delete( "script_rotate_task" );
 		idThread::ObjectMoveDone( rotate_thread, this );
 		rotate_thread = 0;
 		idAngles start;
