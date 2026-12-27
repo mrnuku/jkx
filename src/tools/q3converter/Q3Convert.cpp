@@ -779,6 +779,7 @@ struct campaignSoundContext_t {
 
 struct campaignRunners_t {
 	idDict						actorPrograms;
+	idDict						behaviorPrograms;
 	scriptRegistry_t		   programs;
 	char					   railSounds[ 30 ][ 128 ] = { };
 	bool					   readRailSounds		   = false;
@@ -6138,7 +6139,8 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 		scene.translated.Clear( false );
 		translatedCallback =
 			WriteIcarusScriptWithRuns( script, path.c_str( ), stem, &scene.translated, result, failurePath, scene.work,
-									   LoadCampaignIcarusRun, &runContext, CollectCampaignSound, &soundContext );
+									   LoadCampaignIcarusRun, &runContext, CollectCampaignSound, &soundContext, false,
+									   false, false, NULL, &scene.runners.behaviorPrograms );
 	}
 	if ( !translatedCallback ) {
 		scene.runners.sounds.SetNum( firstSound );
@@ -6887,7 +6889,7 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 			 script, runner.sourceScript, stem, &translated, result, failurePath, context.work, LoadCampaignIcarusRun,
 			 &context, CollectCampaignSound, &sound, !context.arenaUse && role && !idStr::Icmp( role, "spawn" ),
 			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse,
-			 outputNamespace.academy && !context.arenaUse ? &campaign.motions : NULL ) ) {
+			 outputNamespace.academy && !context.arenaUse ? &campaign.motions : NULL, &campaign.behaviorPrograms ) ) {
 		campaign.sounds.SetNum( firstSound );
 		campaign.motions.SetNum( firstMotion );
 		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,

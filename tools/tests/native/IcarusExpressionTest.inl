@@ -32,7 +32,67 @@ static void TestIcarusEnemyCondition( ) {
 	}
 }
 
+static void TestIcarusDynamicUseScript( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ]	  = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset		  = AddIcarusLoopFixtureBlock( bytes, 8, ID_DECLARE, 2 );
+	offset						  = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_STRING ) );
+	offset						  = AddCameraFixtureText( bytes, offset, "UseProgram" );
+	offset						  = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+	offset						  = AddCameraFixtureText( bytes, offset, "UseProgram" );
+	offset						  = AddCameraFixtureText( bytes, offset, "Scenes/End" );
+	unsigned char callback[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const int	  length		  = AddIcarusRunFixtureText( callback, 8, ID_USE, "done" );
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 4 );
+		offset = AddCameraFixtureText( bytes, offset, "SET_USESCRIPT" );
+		offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_STRING ) );
+		offset = AddCameraFixtureText( bytes, offset, i ? "UseProgram" : "SET_PARM1" );
+	}
+	// Complete IBI framing, but the GET lacks the name of the source field.
+	unsigned char bad[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  malformed	 = AddIcarusLoopFixtureBlock( bad, 8, ID_SET, 3 );
+	malformed				 = AddCameraFixtureText( bad, malformed, "SET_USESCRIPT" );
+	malformed				 = AddCameraFixtureTypedFloat( bad, malformed, ID_GET, float( ID_GET ) );
+	malformed				 = AddIcarusLoopFixtureNumber( bad, malformed, float( TK_STRING ) );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		char				failure[ 512 ];
+		uint64_t			work  = 100000;
+		icarusRunFixture_t	child = { callback, length, 0 };
+		idDict				programs;
+		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "dispatch", &file, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+											  &programs ),
+			   "Dynamic use-script GET rejected" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"GET:SET_PARM1\" )" ) &&
+				   strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"GET:UseProgram\" )" ) &&
+				   programs.FindKey( "__dynamic" ) && child.loads == 1 &&
+				   !strcmp( programs.GetString( "scripts/scenes/end.ibi" ),
+							mode ? "jk3::icarus_dispatch_run_1" : "icarus_dispatch_run_1" ) &&
+				   !strcmp( programs.GetString( "scripts/scenes/start.ibi" ),
+							mode ? "jk3::icarus_dispatch" : "icarus_dispatch" ),
+			   "Dynamic use-script GET lost the source variable or canonical program binding" );
+		testFile_t invalid;
+		work = 100000;
+		idDict rejectedPrograms;
+		Check( view.Open( bad, malformed, bspSettings_t( ), mode != 0 ) &&
+				   !WriteIcarusScriptWithRuns( view, "scenes/start", "invalid", &invalid, result, failure, work,
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+											   &rejectedPrograms ),
+			   "Malformed use-script GET accepted" );
+	}
+}
+
 static void TestIcarusExpressions( ) {
+	TestIcarusDynamicUseScript( );
 	TestIcarusEnemyCondition( );
 	using namespace ravenIcarus;
 	unsigned char bytes[ 2048 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };

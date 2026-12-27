@@ -90,6 +90,52 @@ static const char *ScriptTargetKey( idEntity &owner, const char *field ) {
 	return NULL;
 }
 
+// CTaskManager::Set reads the argument when the command executes. A failed
+// GET never reaches Q3_SetBehaviorSet. An allocated but unset parm is empty.
+static bool ReadBehaviorProgram( const idEntity &owner, const char *name, idStr &program ) {
+	if ( !idStr::Icmpn( name, "SET_PARM", 8 ) ) {
+		if ( !owner.spawnArgs.MatchPrefix( "source_parm" ) ) {
+			return false;
+		}
+		const int slot = atoi( name + 8 );
+		if ( slot < 1 || slot > 16 ) {
+			return false;
+		}
+		program = owner.spawnArgs.GetString( va( "source_parm%d", slot ) );
+	} else {
+		idStr key;
+		if ( ScriptVariable( owner, name, key ) != SCRIPT_STRING ) {
+			return false;
+		}
+		program = gameLocal.world->spawnArgs.GetString( key );
+	}
+	return true;
+}
+
+// The script may supply a retail path, never a native function name. Only
+// public callbacks emitted with this map can enter the receiver's namespace.
+static const char *FindBehaviorProgram( const idStr &program ) {
+	if ( program.IsEmpty( ) || !program.Icmp( "NULL" ) ) {
+		return "";
+	}
+	idStr path = program;
+	path.BackSlashesToSlashes( );
+	idStr key = "scriptBinding_";
+	if ( path.Icmpn( "scripts/", 8 ) ) {
+		key += "scripts/";
+	}
+	key += path;
+	if ( !idStr::CheckExtension( path, ".ibi" ) ) {
+		key += ".ibi";
+	}
+	const char *function = gameLocal.world->spawnArgs.GetString( key );
+	if ( !*function ) {
+		// A missing program must not leave the old callback armed.
+		gameLocal.Warning( "ICARUS behavior '%s' was not linked for this map", program.c_str( ) );
+	}
+	return function;
+}
+
 void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
@@ -110,6 +156,15 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	const bool	useScript	 = !idStr::Icmp( field, "SET_USESCRIPT" );
 	const bool	delayed		 = !idStr::Icmp( field, "SET_DELAYEDSCRIPT" );
 	const char *targetKey	 = ScriptTargetKey( *this, field );
+	if ( ( useScript || delayed ) && !idStr::Icmpn( value, "GET:", 4 ) ) {
+		idStr program;
+		if ( !ReadBehaviorProgram( *this, value + 4, program ) ) {
+			gameLocal.Warning( "ICARUS behavior GET failed for '%s'", value + 4 );
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		value = FindBehaviorProgram( program );
+	}
 	if ( ( useScript || delayed ) && *value && !FindTargetScript( value, *this ) ) {
 		idThread::ReturnInt( 0 );
 		return;

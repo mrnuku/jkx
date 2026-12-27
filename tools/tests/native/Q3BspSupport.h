@@ -7,6 +7,8 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
+#include <vector>
 #if !defined( _WIN32 )
 #include <strings.h>
 #endif
@@ -75,5 +77,65 @@ public:
 		const int result = vsnprintf( buffer, size_t( size ), format, args );
 		va_end( args );
 		return result;
+	}
+};
+
+// The standalone BSP serializer needs ordered, case-insensitive script bindings.
+class idKeyValue {
+	friend class idDict;
+	std::string key;
+	std::string value;
+
+public:
+	const char *GetKey( ) const {
+		return key.c_str( );
+	}
+
+	const char *GetValue( ) const {
+		return value.c_str( );
+	}
+};
+
+class idDict {
+	std::vector<idKeyValue> entries;
+
+public:
+	void Clear( ) {
+		entries.clear( );
+	}
+
+	int GetNumKeyVals( ) const {
+		return int( entries.size( ) );
+	}
+
+	const idKeyValue *GetKeyVal( int index ) const {
+		return index >= 0 && index < GetNumKeyVals( ) ? &entries[ size_t( index ) ] : NULL;
+	}
+
+	const idKeyValue *FindKey( const char *key ) const {
+		for ( const idKeyValue &entry : entries ) {
+			if ( !idStr::Icmp( entry.GetKey( ), key ) ) {
+				return &entry;
+			}
+		}
+		return NULL;
+	}
+
+	const char *GetString( const char *key, const char *fallback = "" ) const {
+		const idKeyValue *entry = FindKey( key );
+		return entry ? entry->GetValue( ) : fallback;
+	}
+
+	void Set( const char *key, const char *value ) {
+		for ( idKeyValue &entry : entries ) {
+			if ( !idStr::Icmp( entry.GetKey( ), key ) ) {
+				entry.value = value;
+				return;
+			}
+		}
+		idKeyValue entry;
+		entry.key	= key;
+		entry.value = value;
+		entries.push_back( entry );
 	}
 };

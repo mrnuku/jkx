@@ -4,6 +4,7 @@
 #include "Q3Bsp.h"
 
 class idFile;
+class idDict;
 
 namespace q3converter {
 
@@ -178,6 +179,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound = NULL,
 								void *soundContext = NULL, bool actorSpawn = false, bool modelCallbacks = false,
-								bool arenaUse = false, idList<icarusRoffRequest_t> *motions = NULL );
+								bool arenaUse = false, idList<icarusRoffRequest_t> *motions = NULL,
+								idDict *behaviorPrograms = NULL );
 } // namespace q3converter
 #endif

@@ -4140,6 +4140,25 @@ static bool DeferredField( const char *field ) {
 	return field && ( AsciiEqual( field, "set_usescript" ) || AsciiEqual( field, "set_delayedscript" ) );
 }
 
+// CTaskManager::Set evaluates GET on the executing receiver, after any
+// outstanding waits. The source name, not the current contents, is linked.
+static const char *BehaviorGetter( const icarusView_t &script, const icarusInstruction_t &op, bool arena ) {
+	icarusMember_t field;
+	icarusMember_t get;
+	icarusMember_t type;
+	icarusMember_t source;
+	if ( op.opcode != ID_SET || op.memberCount != 4 || op.flags || !script.ReadMember( op, 0, field ) ||
+		 !DeferredField( field.Text( ) ) || !ActivationField( field.Text( ), arena ) ||
+		 !script.ReadMember( op, 1, get ) || get.type != ID_GET || get.length != 4 ||
+		 ReadU32( get.data ) != EncodedIdentifier( ID_GET ) || !script.ReadMember( op, 2, type ) ||
+		 type.type != TK_FLOAT || type.length != 4 || ReadU32( type.data ) != EncodedIdentifier( TK_STRING ) ||
+		 !script.ReadMember( op, 3, source ) ) {
+		return NULL;
+	}
+	const char *name = source.Text( );
+	return SourceParameterSlot( name ) || RegisterName( name ) ? name : NULL;
+}
+
 static bool ActivationOperand( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							   char ( &value )[ 128 ] ) {
 	icarusMember_t operand;
@@ -5267,7 +5286,9 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 ( *runs )[ target ].stem );
 			} else if ( ActivationField( fieldName, arena ) ) {
 				char value[ 128 ] = { };
-				if ( DeferredField( fieldName ) ) {
+				if ( const char *getter = BehaviorGetter( script, instruction, arena ) ) {
+					idStr::snPrintf( value, sizeof( value ), "GET:%s", getter );
+				} else if ( DeferredField( fieldName ) ) {
 					icarusMember_t operand;
 					if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, operand ) ) {
 						return false;
@@ -6004,6 +6025,8 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			icarusMember_t sample;
 			supported = ScriptText( first.Text( ) ) && *first.Text( ) && script.ReadMember( op, 1, sample ) &&
 						ScriptText( sample.Text( ) ) && *sample.Text( );
+		} else if ( BehaviorGetter( script, op, true ) ) {
+			supported = true;
 		} else if ( op.opcode == ID_SET && ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) ) {
 			supported = true;
 		} else if ( op.opcode == ID_SET && script.ReadMember( op, 0, first ) && first.Text( ) &&
@@ -6318,6 +6341,7 @@ struct runLink_t {
 	runSource_t			sources[ MAX_RUN_DEPENDENCIES + 1 ];
 	idList<int>			emissionOrder;
 	idList<taskFiles_t> taskFiles;
+	idList<const char *> behaviorGetters;
 };
 
 static int CompareTaskNames( const taskFiles_t *a, const taskFiles_t *b ) {
@@ -6375,6 +6399,33 @@ static void ResolveTaskScopes( runLink_t &link ) {
 	}
 }
 
+static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int index, int depth );
+
+static bool LoadLinkedProgram( runLink_t &link, const char *path, bool deferred, bool academy, int depth ) {
+	idList<unsigned char> &bytes = link.sources[ link.bindings.Num( ) ].bytes;
+	if ( !link.load( path, bytes, MAX_RUN_INPUT, link.loadContext ) || bytes.Num( ) > MAX_RUN_INPUT ||
+		 uint64_t( bytes.Num( ) ) * 3 > link.remainingWork ) {
+		return false;
+	}
+	link.remainingWork -= uint64_t( bytes.Num( ) ) * 3;
+	icarusView_t child;
+	if ( !child.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), academy ) ) {
+		idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", path );
+		link.result.offset = child.ErrorOffset( );
+		link.result.opcode = 0;
+		return false;
+	}
+	runBinding_t binding = { };
+	binding.deferredRoot = deferred;
+	idStr::snPrintf( binding.path, sizeof( binding.path ), "%s", path );
+	idStr::snPrintf( binding.stem, sizeof( binding.stem ), "%s_run_%d", link.rootStem, link.bindings.Num( ) );
+	const int childIndex = link.bindings.Append( binding );
+	if ( !LinkIcarusRun( link, child, childIndex, depth ) ) {
+		return false;
+	}
+	return true;
+}
+
 static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int index, int depth ) {
 	// ParseRun inherits the caller's receiver. Check each newly loaded program
 	// before resolving its children so a RUN cannot introduce SP-only events.
@@ -6405,6 +6456,9 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 				return false;
 			}
 			link.bindings[ index ].flushes = true;
+		}
+		if ( const char *getter = BehaviorGetter( script, instruction, link.arenaUse ) ) {
+			link.behaviorGetters.Append( getter );
 		}
 		// SET changes a future callback, so rebinding a handler to itself is legal.
 		// Keep RUN synchronous and reject cycles on its active call chain.
@@ -6449,25 +6503,8 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		if ( depth == MAX_RUN_DEPTH || link.bindings.Num( ) > MAX_RUN_DEPENDENCIES ) {
 			return false;
 		}
-		idList<unsigned char> &bytes = link.sources[ link.bindings.Num( ) ].bytes;
-		if ( !link.load( path, bytes, MAX_RUN_INPUT, link.loadContext ) || bytes.Num( ) > MAX_RUN_INPUT ||
-			 uint64_t( bytes.Num( ) ) * 3 > link.remainingWork ) {
-			return false;
-		}
-		link.remainingWork -= uint64_t( bytes.Num( ) ) * 3;
-		icarusView_t child;
-		if ( !child.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), script.AcademySource( ) ) ) {
-			idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", path );
-			link.result.offset = child.ErrorOffset( );
-			link.result.opcode = 0;
-			return false;
-		}
-		runBinding_t binding = { };
-		binding.deferredRoot = deferred;
-		idStr::snPrintf( binding.path, sizeof( binding.path ), "%s", path );
-		idStr::snPrintf( binding.stem, sizeof( binding.stem ), "%s_run_%d", link.rootStem, link.bindings.Num( ) );
-		const int childIndex = link.bindings.Append( binding );
-		if ( !LinkIcarusRun( link, child, childIndex, depth + 1 ) ) {
+		const int childIndex = link.bindings.Num( );
+		if ( !LoadLinkedProgram( link, path, deferred, script.AcademySource( ), depth + 1 ) ) {
 			return false;
 		}
 		const int childDepth = link.bindings[ childIndex ].depthBelow;
@@ -6487,6 +6524,65 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 	source.subtree |= 1u << index;
 	link.emissionOrder.Append( index );
 	link.bindings[ index ].complete = true;
+	return true;
+}
+
+// A variable assignment can precede its GET or live in a different
+// RUN. Visit newly linked programs as well. A deferred callback starts a
+// fresh call chain and never consumes the caller's random route draws.
+static bool LinkBehaviorPrograms( runLink_t &link ) {
+	if ( !link.behaviorGetters.Num( ) ) {
+		return true;
+	}
+	int first = 0;
+	while ( first < link.behaviorGetters.Num( ) ) {
+		const int last = link.behaviorGetters.Num( );
+		for ( int i = 0; i < link.bindings.Num( ); ++i ) {
+			const icarusView_t &script = link.sources[ i ].view;
+			int					offset = icarusView_t::FIRST_INSTRUCTION;
+			icarusInstruction_t op;
+			while ( script.ReadInstruction( offset, op ) ) {
+				offset = op.nextOffset;
+				icarusMember_t field;
+				icarusMember_t value;
+				if ( op.opcode != ID_SET || op.memberCount != 2 || !script.ReadMember( op, 0, field ) ||
+					 !field.Text( ) || !script.ReadMember( op, 1, value ) || !value.Text( ) || !*value.Text( ) ||
+					 AsciiEqual( value.Text( ), "null" ) ) {
+					continue;
+				}
+				for ( int j = first; j < last; ++j ) {
+					if ( !link.remainingWork ) {
+						return false;
+					}
+					--link.remainingWork;
+					const char *getter	= link.behaviorGetters[ j ];
+					const bool	matches = SourceParameterSlot( getter ) ? AsciiEqual( field.Text( ), getter )
+																		: !strcmp( field.Text( ), getter );
+					if ( !matches ) {
+						continue;
+					}
+					char path[ 512 ];
+					link.result.opcode = op.opcode;
+					link.result.offset = op.offset;
+					if ( !CanonicalIcarusPath( value.Text( ), path ) ) {
+						return false;
+					}
+					const int existing = FindRunBinding( link.bindings, path );
+					if ( existing >= 0 ) {
+						link.bindings[ existing ].deferredRoot = true;
+					} else {
+						idStr::Copynz( link.failurePath, path, sizeof( link.failurePath ) );
+						if ( link.bindings.Num( ) > MAX_RUN_DEPENDENCIES ||
+							 !LoadLinkedProgram( link, path, true, script.AcademySource( ), 0 ) ) {
+							return false;
+						}
+					}
+					break;
+				}
+			}
+		}
+		first = last;
+	}
 	return true;
 }
 
@@ -6623,7 +6719,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound, void *soundContext,
 								bool actorSpawn, bool modelCallbacks, bool arenaUse,
-								idList<icarusRoffRequest_t> *motions ) {
+								idList<icarusRoffRequest_t> *motions, idDict *behaviorPrograms ) {
 	result			  = icarusTranslation_t( );
 	failurePath[ 0 ]  = '\0';
 	runBinding_t root = { };
@@ -6642,7 +6738,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 					   load, loadContext, sound,  soundContext, actorSpawn,	   arenaUse };
 	link.bindings.Append( root );
 	idStr::snPrintf( failurePath, sizeof( failurePath ), "%s", root.path );
-	if ( !LinkIcarusRun( link, script, 0, 0 ) ) {
+	if ( !LinkIcarusRun( link, script, 0, 0 ) || !LinkBehaviorPrograms( link ) ) {
 		return false;
 	}
 	ResolveTaskScopes( link );
@@ -6656,6 +6752,25 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 		 file->Write( link.output.bytes.Ptr( ), link.output.bytes.Num( ) ) != link.output.bytes.Num( ) ) {
 		result.writeFailed = true;
 		return false;
+	}
+	// Publish only emitted entry points after the entire translation succeeds.
+	// An inlined task scope has no independent function to dispatch.
+	if ( behaviorPrograms ) {
+		if ( link.behaviorGetters.Num( ) ) {
+			behaviorPrograms->Set( "__dynamic", "1" );
+		}
+		for ( int i = 0; i < link.bindings.Num( ); ++i ) {
+			const runBinding_t &binding = link.bindings[ i ];
+			if ( i && link.sources[ i ].taskScope && !binding.deferredRoot ) {
+				continue;
+			}
+			if ( !behaviorPrograms->FindKey( binding.path ) ) {
+				char function[ 96 ];
+				idStr::snPrintf( function, sizeof( function ), "%sicarus_%s", script.AcademySource( ) ? "jk3::" : "",
+								 binding.stem );
+				behaviorPrograms->Set( binding.path, function );
+			}
+		}
 	}
 	result.instructions = link.instructions;
 	failurePath[ 0 ]	= '\0';

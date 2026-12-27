@@ -2,6 +2,7 @@
 #include "Q3ArenaNPC.h"
 #include "Q3Flyby.h"
 #include "Q3Ghoul.h"
+#include "Q3Icarus.h"
 #include "Q3Rack.h"
 #include "Q3TargetPrint.h"
 #include "Q3ArsenalPickups.h"
@@ -6194,9 +6195,46 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	return WriteRelayOrScriptRunner( out, settings, runner );
 }
 
+static bool WriteBehaviorPrograms( mapWriter_t &out, const idDict &programs, bool academy ) {
+	// Literal callbacks are linked directly. Only computed behavior names
+	// need the map's retail path to compiled entry point lookup at runtime.
+	if ( !programs.FindKey( "__dynamic" ) ) {
+		return true;
+	}
+	const char	*prefix = academy ? "jk3::icarus_" : "icarus_";
+	const size_t length = strlen( prefix );
+	for ( int i = 0; i < programs.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry	   = programs.GetKeyVal( i );
+		const char		 *path	   = entry->GetKey( );
+		const char		 *function = entry->GetValue( );
+		if ( !idStr::Icmp( path, "__dynamic" ) ) {
+			continue;
+		}
+		char canonical[ 512 ];
+		if ( !CanonicalIcarusPath( path, canonical ) || strcmp( path, canonical ) || strlen( function ) <= length ||
+			 memcmp( function, prefix, length ) || strlen( function + length ) > 80 ||
+			 function[ length + strspn( function + length,
+										"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" ) ] ) {
+			return false;
+		}
+		if ( !out.Text( "\"scriptBinding_" ) || !out.Text( path ) || !out.Text( "\" \"" ) || !out.Text( function ) ||
+			 !out.Text( "\"\n" ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool WriteMapWorldspawn( const bspView_t &bsp, const bspModel_t &model, int modelIndex, mapWriter_t &out,
 								const mapSettings_t &settings, mapReport_t &report ) {
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
+	if ( modelIndex == 0 && settings.behaviorPrograms &&
+		 !WriteBehaviorPrograms( out, *settings.behaviorPrograms, settings.academyScene ) ) {
+		if ( report.error == MAP_OK ) {
+			report.error = MAP_BAD_INPUT;
+		}
+		return false;
+	}
 	if ( settings.arenaRoffs ) {
 		for ( int i = 0; i < settings.arenaRoffs->Num( ); ++i ) {
 			WriteRoffTrack( out, ( *settings.arenaRoffs )[ i ], i, true );

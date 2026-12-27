@@ -307,6 +307,20 @@ void beginRestoreTasks() {
     entity user = sys.getEntity("task_user");
     user.useNamedTarget("fixture_relay_a", "fixture:first");
     user.useNamedTarget("fixture_relay_b", "fixture:pending");
+    // Change the pending callback after use but before the save. Only
+    // the script linked by the map can become a future entry point.
+    entity level = sys.getEntity("*4094"); // ENTITYNUM_WORLD
+    entity personal = sys.getEntity("task_personal");
+    if (!level || !personal) { return; }
+    level.setKey("scriptBinding_scripts/tests/personal.ibi", "restorePersonal");
+    personal.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
+    if (personal.getKey("function") != "restoreIdentity") { return; }
+    personal.jkxSetScriptParm(1, "NULL");
+    personal.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
+    if (personal.getKey("function") != "") { return; }
+    personal.jkxSetScriptParm(1, "Tests/Personal");
+    personal.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
+    if (personal.getKey("function") != "restorePersonal") { return; }
     // Measure from spawn itself. The console can post a runner before
     // the testMission thread has begun executing on its first tick.
     entity fixtureWorld;
@@ -405,6 +419,7 @@ def run(q4, title):
     map_script = "" if title == "jk2" else (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
         encoding="utf-8", errors="replace")
     for result, event, signature in (
+        ("float", "jkxSetScriptField", "string field, string value"),
         ("float", "jkxTestTextVar", "string field, float kind, string literal"),
         ("void", "useNamedTarget", "string target, string source"),
         ("void", "jkxKill", "string target, string source"),
@@ -457,7 +472,7 @@ def run(q4, title):
         "spawn relay name task_relay_a source_targetname fixture_relay_a source_target fixture_runner health 100",
         "spawn relay name task_relay_b source_targetname fixture_relay_b source_target fixture_runner health 100",
         "spawn script_runner name task_identity source_targetname fixture_runner function restoreIdentity delay 2 count 2",
-        "spawn script_runner name task_personal source_targetname fixture_runner function restorePersonal "
+        "spawn script_runner name task_personal source_targetname fixture_runner function restoreIdentity "
         "run_on_activator 1 delay 2 count 2",
         "spawn script_runner name task_delay function restoreDelayed delay 3 count 1", "wait 6",
         f"testMission call beginRestoreTasks configs/{script.name}",

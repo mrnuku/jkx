@@ -5,6 +5,7 @@
 #include "Q3Entities.h"
 #include "Q3Remap.h"
 #include "Q3Roff.h"
+class idDict;
 class idFile;
 
 namespace q3converter {
@@ -538,6 +539,7 @@ struct mapSettings_t {
 	bool					  bakeOnlyPoints	 = false;
 	bool					  groupPoints		 = false;
 	const idList<flightClip_t> *arenaRoffs			 = NULL;
+	const idDict			   *behaviorPrograms	 = NULL;
 	const idList<int>		   *vehicleCallbacks	 = NULL;
 	const mapScriptRunner_t	   *scriptRunners		 = NULL;
 	int						  scriptRunnerCount	 = 0;
