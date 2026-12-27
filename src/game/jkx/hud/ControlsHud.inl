@@ -9,6 +9,7 @@ void jkx::DrawControls( ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	const idDict &page = *state->page;
+	state->document->SetStateFloat( "group", state->group );
 	state->document->SetStateFloat( "focus", state->row );
 	state->document->SetStateBool( "waiting", state->waiting );
 	state->document->StateChanged( gameLocal.realClientTime );
@@ -23,17 +24,13 @@ void jkx::DrawControls( ) {
 									  declManager->FindMaterial( "jk2/controls/menu2b" ) );
 	}
 	const char *desc = "";
-	for ( int i = -5; i < ControlRows; ++i ) {
+	for ( int i = -7; i < state->Count( ); ++i ) {
 		if ( i == -2 && !state->waiting ) {
 			continue;
 		}
-		const idStr slot = i == -5	 ? "heading"
-						   : i == -4 ? "back"
-						   : i == -3 ? "resume"
-						   : i == -2 ? "status"
-						   : i == -1 ? "movement"
-									 : va( "row%d", i );
-		const char *text = page.GetString( slot + "_text" );
+		const idStr slot   = state->Slot( i );
+		const int	action = i >= 0 ? state->actions[ state->group ][ i ] : -1;
+		const char *text   = page.GetString( slot + "_text" );
 		if ( !*text ) {
 			continue;
 		}
@@ -49,7 +46,16 @@ void jkx::DrawControls( ) {
 		if ( color.w == 0 ) {
 			color.w = 1;
 		}
-		if ( i == state->row && i != -2 ) {
+		// Both controlbutton actions restore the title color on siblings.
+		const int tab = ControlTab( i );
+		if ( tab >= 0 ) {
+			color = tab == state->group ? colorWhite
+					: state->academy	? idVec4( 1, .682f, 0, 1 )
+										: idVec4( .64f, .65f, 1, 1 );
+		}
+		if ( action >= 0 && !ControlCommand( action ) ) {
+			color *= .5f;
+		} else if ( i == state->row && i != -2 ) {
 			desc  = page.GetString( slot + "_desc" );
 			color = state->waiting
 						? idVec4( 1, .2f, .2f, 1 )
@@ -62,9 +68,9 @@ void jkx::DrawControls( ) {
 					 : rect.z > 0 ? rect.z
 								  : 500,
 					 color, face, scale, page.GetInt( slot + "_textalign" ), y, bottom, false );
-		if ( i >= 0 ) {
-			SetupTextMP( state->keys[ i ].c_str( ), x + 8, y, rect.z - offset - 8, color, face, scale, 0, y, bottom,
-						 false );
+		if ( i >= 0 && ControlCommand( action ) ) {
+			SetupTextMP( state->keys[ action ].c_str( ), x + 8, y, rect.z - offset - 8, color, face, scale, 0, y,
+						 bottom, false );
 		}
 	}
 	if ( !state->waiting && *desc ) {

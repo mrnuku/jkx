@@ -11,9 +11,38 @@ constexpr bool MovementBindings( ) {
 			return false;
 		}
 	}
-	return jkx::ControlRow( "+moveLEFT" ) == 5 && jkx::ControlRow( "+attack" ) == -1 &&
-		   jkx::ControlRow( nullptr ) == -1 && !jkx::ControlCommand( -1 ) && !jkx::ControlRetail( 10 );
+	return jkx::ControlRow( "+moveLEFT" ) == 5 && jkx::ControlRow( "+attack" ) == 10 &&
+		   jkx::ControlRow( nullptr ) == -1 && !jkx::ControlCommand( -1 ) && !jkx::ControlRetail( jkx::ControlSlots );
 }
+
+constexpr bool CombatBindings( ) {
+	using namespace jkx;
+	static_assert( ControlSlots == 36 );
+	for ( int i = ControlRows; i < ControlSlots; ++i ) {
+		if ( ControlRow( ControlRetail( i ) ) != i || ( !ControlCommand( i ) && i != 22 ) ) {
+			return false;
+		}
+		if ( i >= 23 && !MenuEqual( ControlRetail( i ), ControlCommand( i ) ) ) {
+			return false;
+		}
+	}
+	return MenuEqual( ControlCommand( ControlRow( "+attack" ) ), "_attack" ) &&
+		   MenuEqual( ControlCommand( ControlRow( "+altattack" ) ), "_zoom" ) &&
+		   MenuEqual( ControlCommand( ControlRow( "+button2" ) ), "_useItem" ) &&
+		   MenuEqual( ControlCommand( ControlRow( "+use" ) ), "_use" ) &&
+		   MenuEqual( ControlCommand( ControlRow( "cg_thirdperson !" ) ), "toggle pm_thirdPerson" ) &&
+		   ControlRow( "exitview" ) == 22 && !ControlCommand( 22 ) && ControlRow( "weapon 1" ) == 23 &&
+		   ControlRow( "weapon 10" ) == 32 && ControlRow( "weapon 13" ) == 33 && ControlRow( "weapon 11" ) == -1 &&
+		   ControlRow( "weapnext" ) == 34 && ControlRow( "weapprev" ) == 35;
+}
+
+static_assert( CombatBindings( ) );
+static_assert( jkx::ControlTab( -1 ) == 0 && jkx::ControlTab( -6 ) == 1 && jkx::ControlTab( -7 ) == 2 );
+static_assert( jkx::ControlTab( -2 ) < 0 && jkx::ControlTab( 0 ) < 0 );
+static_assert( jkx::StepControl( 0, -1, jkx::ControlCount( 1, true, true ) ) == 10 );
+static_assert( jkx::StepControl( 7, 1, jkx::ControlCount( 1, false, true ) ) == 0 );
+static_assert( jkx::StepControl( 0, -1, jkx::ControlCount( 2, true, false ) ) == 12 );
+static_assert( jkx::StepControl( 11, 1, jkx::ControlCount( 2, false, false ) ) == 0 );
 
 constexpr bool CaptureMovementBinding( ) {
 	using key	 = jkx::controlKey_t;

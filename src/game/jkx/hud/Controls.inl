@@ -3,7 +3,7 @@
 
 namespace jkx {
 static idCVar	  ui_classicControls( "ui_classicControls", "0", CVAR_GAME | CVAR_ROM | CVAR_INTEGER,
-									  "Movement bindings: 0 closed, -1 browsing, positive capture slot" );
+									  "Classic bindings: 0 closed, -1 browsing, positive capture slot" );
 static controls_t controls;
 
 void CloseControls( ) {
@@ -48,15 +48,32 @@ static void OpenControls( ) {
 	const char	 *title	  = academy ? "jk3" : "jk2";
 	const idDict *page =
 		gameLocal.FindEntityDefDict( va( "%s/hud/controls_%s", title, gameLocal.isMultiplayer ? "mp" : "sp" ), false );
-	if ( !page || page->GetInt( "count" ) != ControlRows ) {
+	if ( !page ) {
 		return;
 	}
-	// A stale export must never redirect a physical key to another action.
-	for ( int i = 0; i < ControlRows; ++i ) {
-		if ( ControlRow( page->GetString( va( "row%d_command", i ) ) ) != i ) {
+	// Academy inserts the concussion rifle before rockets. Bind by the
+	// exported command rather than applying a visual row number as an impulse.
+	const char *counts[]			 = { "count", "attack_count", "weapon_count" };
+	bool		seen[ ControlSlots ] = { };
+	for ( int group = 0; group < ControlGroups; ++group ) {
+		const int count = ControlCount( group, academy, gameLocal.isMultiplayer );
+		if ( page->GetInt( counts[ group ] ) != count ) {
+			common->Warning( "Incomplete %s Classic controls group %d", title, group );
 			return;
 		}
+		controls.group = group;
+		for ( int i = 0; i < count; ++i ) {
+			const idStr slot   = controls.Slot( i );
+			const int	action = ControlRow( page->GetString( slot + "_command" ) );
+			if ( action < 0 || seen[ action ] || ( group == 0 && action != i ) ) {
+				common->Warning( "Invalid %s binding at %s", title, slot.c_str( ) );
+				return;
+			}
+			seen[ action ]				   = true;
+			controls.actions[ group ][ i ] = action;
+		}
 	}
+	controls.group			  = 0;
 	idUserInterface *document = uiManager->FindGui( "guis/hud/classic_controls.rui", true, true );
 	if ( !document ) {
 		return;
@@ -91,15 +108,12 @@ static void OpenControls( ) {
 }
 
 static int ControlHit( ) {
-	for ( int i = -4; i < ControlRows; ++i ) {
-		if ( i == -2 ) {
+	for ( int i = -7; i < controls.Count( ); ++i ) {
+		if ( i == -2 || i == -5 ) {
 			continue;
 		}
-		const char	*key  = i == -4	  ? "back_rect"
-							: i == -3 ? "resume_rect"
-							: i == -1 ? "movement_rect"
-									  : va( "row%d_rect", i );
-		const idVec4 rect = controls.page->GetVec4( key, "0 0 0 0" );
+		const idStr	 slot = controls.Slot( i );
+		const idVec4 rect = controls.page->GetVec4( slot + "_rect", "0 0 0 0" );
 		if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
 			return i;
 		}
@@ -129,7 +143,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 	}
 	if ( !idStr::Icmp( op, "names" ) && args.Argc( ) >= 3 ) {
 		const int row = atoi( args.Argv( 2 ) );
-		if ( row >= 0 && row < ControlRows ) {
+		if ( row >= 0 && row < ControlSlots ) {
 			idStr &names = controls.keys[ row ];
 			names.Clear( );
 			for ( int i = 3; i < args.Argc( ); ++i ) {
@@ -153,17 +167,24 @@ void ControlsCommand( const idCmdArgs &args ) {
 		controls.row	 = ControlHit( );
 		return;
 	}
+	const bool previous = !idStr::Icmp( op, "previous" );
+	if ( previous || !idStr::Icmp( op, "next" ) ) {
+		controls.group	 = StepControl( controls.group, previous ? -1 : 1, ControlGroups );
+		controls.row	 = 0;
+		controls.pointer = false;
+		return;
+	}
 	const bool up = !idStr::Icmp( op, "up" );
 	if ( up || !idStr::Icmp( op, "down" ) ) {
 		controls.pointer = false;
-		controls.row	 = StepControl( controls.row, up ? -1 : 1 );
+		controls.row	 = StepControl( controls.row, up ? -1 : 1, controls.Count( ) );
 		return;
 	}
 	const bool click = !idStr::Icmp( op, "click" );
 	if ( click ) {
 		controls.row	  = ControlHit( );
 		const idVec4 rect = controls.page->GetVec4( "rect" );
-		if ( controls.row <= -3 ||
+		if ( controls.row == -3 || controls.row == -4 ||
 			 ( controls.multiplayer && !MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) ) {
 			CloseControls( );
 			return;
@@ -171,10 +192,23 @@ void ControlsCommand( const idCmdArgs &args ) {
 	} else if ( idStr::Icmp( op, "enter" ) ) {
 		return;
 	}
+	const int tab = ControlTab( controls.row );
+	if ( tab >= 0 ) {
+		controls.group = tab;
+		if ( !click ) {
+			controls.row	 = 0;
+			controls.pointer = false;
+		}
+		return;
+	}
 	if ( controls.row >= 0 &&
 		 ControlBinding( false, click ? controlKey_t::CLICK : controlKey_t::ENTER ) == controlAction_t::CAPTURE ) {
+		const int action = controls.actions[ controls.group ][ controls.row ];
+		if ( !ControlCommand( action ) ) {
+			return;
+		}
 		controls.waiting = true;
-		ui_classicControls.SetInteger( controls.row + 1 );
+		ui_classicControls.SetInteger( action + 1 );
 	}
 }
 }

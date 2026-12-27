@@ -7,7 +7,10 @@ static void Session_ControlNames( const idCmdArgs & ) {
 	if ( !cvarSystem->GetCVarInteger( "ui_classicControls" ) ) {
 		return;
 	}
-	for ( int row = 0; row < jkx::ControlRows; ++row ) {
+	for ( int row = 0; row < jkx::ControlSlots; ++row ) {
+		if ( !jkx::ControlCommand( row ) ) {
+			continue;
+		}
 		idCmdArgs reply;
 		reply.AppendArg( "classicControls" );
 		reply.AppendArg( "names" );
@@ -66,6 +69,10 @@ static bool Session_ControlInput( const sysEvent_t &event ) {
 	const char *action = NULL;
 	if ( escape || key == K_MOUSE2 || key == K_JOY4 ) {
 		action = "close";
+	} else if ( key == K_LEFTARROW || key == K_KP_LEFTARROW || key == K_JOY11 ) {
+		action = "previous";
+	} else if ( key == K_RIGHTARROW || key == K_KP_RIGHTARROW || key == K_JOY12 ) {
+		action = "next";
 	} else if ( key == K_UPARROW || key == K_KP_UPARROW || key == K_MWHEELUP || key == K_JOY9 ) {
 		action = "up";
 	} else if ( key == K_DOWNARROW || key == K_KP_DOWNARROW || key == K_MWHEELDOWN || key == K_JOY10 || key == K_TAB ) {

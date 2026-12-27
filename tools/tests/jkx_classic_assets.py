@@ -12,7 +12,7 @@ def check_controls(game):
     document = "guis/hud/classic_controls.rui"
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
-            raise ValueError("Stale Classic movement document")
+            raise ValueError("Stale Classic controls document")
     actions = "forward back left right speed moveleft moveright strafe moveup movedown".split()
     for title in ("jk2", "jk3"):
         source = (game / f"def/{title}/controls.def").read_text(encoding="utf8")
@@ -21,6 +21,30 @@ def check_controls(game):
             fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))
             if int(fields["count"]) != len(actions) or not fields["status_text"] or not fields["join_text"]:
                 raise ValueError(f"Incomplete {title}{mode} movement layout")
+            attacks = ["+attack", "+altattack", "saberAttackCycle"]
+            if title != "jk2" or mode != "mp":
+                attacks.append("+use")
+            if title == "jk3" and mode == "mp":
+                attacks.extend(("+button2", "invnext", "invprev"))
+            attacks.extend(("+lookup", "+lookdown", "+mlook", "centerview"))
+            if title == "jk2":
+                attacks.append("cg_thirdperson !")
+            weapons = [f"weapon {slot}" for slot in range(1, 11)]
+            if title == "jk3":
+                weapons.insert(8, "weapon 13")
+            weapons.extend(("weapnext", "weapprev"))
+            for group, expected in (("attack", attacks), ("weapon", weapons)):
+                tab = "weapons" if group == "weapon" else group
+                if int(fields[group + "_count"]) != len(expected) or not fields[tab + "_text"]:
+                    raise ValueError(f"Incomplete {title}{mode} {group} layout")
+                last = 0
+                for i, command in enumerate(expected):
+                    item = f"{group}{i}"
+                    left, top, width, height = map(float, fields[item + "_rect"].split())
+                    if (fields[item + "_command"] != command or not fields[item + "_text"]
+                            or not (0 <= left < left + width <= 640 and last <= top < top + height <= 480)):
+                        raise ValueError(f"Check {title}{mode} {item}")
+                    last = top + height
             for i, action in enumerate(actions):
                 left, top, width, height = map(float, fields[f"row{i}_rect"].split())
                 if (fields[f"row{i}_command"] != "+" + action or not fields[f"row{i}_text"]
@@ -31,7 +55,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} movement labels for {language}")
-    print("Verified staged movement document, four layouts and eight language tables")
+    print("Verified staged controls document, twelve groups and eight language tables")
 
 
 def check_languages(game):
@@ -778,7 +802,7 @@ if __name__ == "__main__":
     parser.add_argument("--menu-root", type=Path, help="check only menu exports in this jkx game directory")
     parser.add_argument("--title", choices=("jk2", "jk3"), help="limit isolated menu checks to one title")
     parser.add_argument("--saber-setup", action="store_true", help="check the staged Academy saber popup only")
-    parser.add_argument("--controls", action="store_true", help="check the four staged movement layouts")
+    parser.add_argument("--controls", action="store_true", help="check the four staged controls layouts")
     args = parser.parse_args()
     if args.controls:
         check_controls(ROOT / ".install/jkx")

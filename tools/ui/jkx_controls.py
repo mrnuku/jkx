@@ -1,4 +1,4 @@
-"""Classic movement binding panels beneath the native labels, values and cursor."""
+"""Classic binding panels beneath the native labels, values and cursor."""
 from __future__ import annotations
 
 import build_retained_screens as ui
@@ -9,6 +9,7 @@ def controls_document() -> dict:
     doc = HudDocument("jkx.classic_controls")
     academy = S(doc.boolean("academy"))
     multiplayer = S(doc.boolean("multiplayer"))
+    group = S(doc.number("group"))
     focus = S(doc.number("focus"))
     waiting = S(doc.boolean("waiting"))
     groups = []
@@ -43,21 +44,37 @@ def controls_document() -> dict:
             picture(name + "-right", None, x + w - 1, y + 1, 1, h - 2, tint=border),
         ]
 
-    def page(name, condition, layers, title, button, row):
+    def page(name, condition, layers, title, buttons, row, attack_rows, weapon_rows):
         heading = (.549, .854, 1, 1) if name in ("jk3sp", "jk3mp") else (1, 1, 1, 1)
         layers.append(picture(name + "-title", "menu_blendbox", *title, additive=True, tint=heading))
-        layers.append(picture(name + "-movement", "menu_buttonback2", *button, additive=True,
-                              show=AND(op("==", focus, -1), NOT(waiting))))
+        x, tops, width, height = buttons
+        for (tab, key), top in zip((("movement", -1), ("attack", -6), ("weapons", -7)), tops):
+            layers.append(picture(name + "-" + tab, "menu_buttonback2", x, top, width, height,
+                                  additive=True, show=AND(op("==", focus, key), NOT(waiting))))
+
+        # The menu's mouseEnter scripts select numbered highlights. They skip
+        # blank rows independently of the shorter list of binding commands.
         x, y, width, height = row
-        index = focus
+        movement = focus
         if name == "jk3sp":
-            # Jump and crouch use highlight12 and highlight13 after strafe.
-            index = sel(op(">=", focus, 8), op("+", focus, 3), focus)
-        highlight = name + "-highlight"
-        layers.append(picture(highlight, "menu_blendbox", x, y, width, height, additive=True,
-                              show=AND(op(">=", focus, 0), op("<", focus, 10))))
-        top = op("+", y, op("*", index, height))
-        doc.bind(highlight + ".top", highlight, "top", op("*", top, 100 / 480))
+            movement = sel(op(">=", focus, 8), op("+", focus, 3), focus)
+        elif name.endswith("mp"):
+            movement = op("+", focus, 1)
+        attack = focus
+        previous = 0
+        for i, index in enumerate(attack_rows):
+            gap = index - previous - 1
+            if gap:
+                attack = op("+", attack, sel(op(">=", focus, i), gap, 0))
+            previous = index
+        for number, (tab, count, position) in enumerate((
+                ("movement", 10, movement), ("attack", len(attack_rows), attack),
+                ("weapons", weapon_rows, focus))):
+            highlight = name + "-" + tab + "-highlight"
+            layers.append(picture(highlight, "menu_blendbox", x, y, width, height, additive=True,
+                                  show=AND(op("==", group, number), op(">=", focus, 0), op("<", focus, count))))
+            top = op("+", y, op("*", position, height))
+            doc.bind(highlight + ".top", highlight, "top", op("*", top, 100 / 480))
         doc.show(name, condition)
         groups.append(ui.group(name, {**ui.FULL, "display": ui.keyword("none")}, layers))
 
@@ -69,7 +86,8 @@ def controls_document() -> dict:
         picture("outcast", "menu4", 143, 12, 470, 93),
         picture("header", "menu_line", 125, 136, 500, 4),
         picture("jk2sp-box", "menu_box1", 300, 171, 300, 250),
-    ], (150, 145, 450, 16), (120, 263, 170, 30), (305, 171, 300, 20))
+    ], (150, 145, 450, 16), (120, (263, 233, 173), 170, 30), (305, 171, 300, 20),
+         (1, 2, 3, 5, 7, 8, 9, 10, 12), 12)
     page("jk3sp", AND(academy, NOT(multiplayer)), [
         picture("center", "main_centerblue", 156, 154, 320, 240),
         picture("left-strip", "menu_side_text_b", 0, 0, 160, 480),
@@ -81,17 +99,20 @@ def controls_document() -> dict:
         picture("left-frame", "menu_boxes_left", 0, 50, 320, 160),
         picture("right-frame", "menu_boxes_right", 320, 50, 320, 160),
         *panel("jk3sp-box", 261, 186, 340, 225),
-    ], (100, 164, 440, 16), (80, 185, 170, 24), (260, 190, 340, 14))
+    ], (100, 164, 440, 16), (80, (185, 209, 233), 170, 24), (260, 190, 340, 14),
+         (1, 2, 3, 5, 9, 10, 11, 12), 13)
 
     # ui/jk2mp and ui/jamp ingame_controls.menu include the window border.
     # The movement rows activate highlight2 through highlight11.
     page("jk2mp", AND(NOT(academy), multiplayer), [
         picture("jk2mp-popup", "menu_box_ingame", 46, 41, 550, 335),
         picture("jk2mp-box", "menu_box1", 246, 82, 300, 250),
-    ], (66, 46, 510, 28), (66, 204, 170, 30), (226, 102, 300, 20))
+    ], (66, 46, 510, 28), (66, (204, 174, 84), 170, 30), (226, 82, 300, 20),
+         (2, 3, 4, 6, 7, 8, 9, 11), 12)
     page("jk3mp", AND(academy, multiplayer), [
         picture("jk3mp-popup", "menu_box_ingame", 46, 36, 550, 345),
         *panel("jk3mp-box", 257, 78, 320, 280),
-    ], (66, 41, 510, 28), (66, 79, 185, 30), (266, 96, 300, 20))
+    ], (66, 41, 510, 28), (66, (79, 109, 139), 185, 30), (266, 76, 300, 20),
+         (2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13), 13)
     doc.on("onInit", *doc.joins)
     return doc.build(ui.group("controls-root", ui.FULL, groups))
