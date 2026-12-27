@@ -201,6 +201,13 @@ static int SiegeMenuSlotJK3MP( const idDict &map, int side, int button, int afte
 // restores the authored colors without discarding the last keyboard focus.
 static int siegeFocus;
 static bool siegeObjectivesOnly;
+static bool siegeBriefing;
+static int	siegePrimary;
+
+static bool SecondaryGoalJK3MP( const idDict &menu, int goal ) {
+	return goal > 0 && goal <= 7 && *menu.GetString( va( "team%d_obj%d_desc", siegePageSide, goal ) ) &&
+		   !menu.GetBool( va( "team%d_obj%d_primary", siegePageSide, goal ) );
+}
 
 static bool SiegeDoneHitJK3MP( ) {
 	return voiceMouseX >= 105 && voiceMouseX < 255 && voiceMouseY >= 456;
@@ -209,6 +216,15 @@ static bool SiegeDoneHitJK3MP( ) {
 static void FocusSiegePointerJK3MP( const idDict &menu ) {
 	const int x = voiceMouseX;
 	const int y = voiceMouseY;
+	if ( siegeBriefing ) {
+		const int hit	= jkx::BriefingHitJK3MP( x, y );
+		const int focus = hit < 0 || SecondaryGoalJK3MP( menu, hit ) ? hit : 0;
+		if ( focus && focus != siegeFocus ) {
+			ArenaMenuSoundMP( "menuroam" );
+		}
+		siegeFocus = focus;
+		return;
+	}
 	if ( siegeObjectivesOnly ) {
 		const int side	= x < 46 ? 1 : 2;
 		const int goal	= jkx::SiegeObjectiveHitJK3MP( side, x, y );
@@ -287,13 +303,15 @@ static void SelectSiegeSideJK3MP( const idDict &map, int side ) {
 	}
 }
 
-static void OpenSiegePageJK3MP( bool objectives = false ) {
+static void OpenSiegePageJK3MP( bool objectives = false, bool briefing = false ) {
 	const idDict *page = SiegePageJK3MP( );
 	if ( !page || !uiManager || !renderSystem || siegeDocument ) {
 		return;
 	}
-	siegeDocument =
-		uiManager->FindGui( objectives ? "guis/hud/classic_objectives.rui" : "guis/hud/classic_siege.rui", true, true );
+	siegeDocument = uiManager->FindGui( briefing	 ? "guis/hud/classic_briefing.rui"
+										: objectives ? "guis/hud/classic_objectives.rui"
+													 : "guis/hud/classic_siege.rui",
+										true, true );
 	if ( !siegeDocument ) {
 		return;
 	}
@@ -305,25 +323,37 @@ static void OpenSiegePageJK3MP( bool objectives = false ) {
 										"scrollbar_thumb",
 										"scrollbar_arrow_left",
 										"scrollbar_arrow_right" };
-	for ( int i = 0; i < ( objectives ? 2 : 8 ); ++i ) {
-		const char		 *material = i == 0	  ? "jk3/hud/menu_box_ingame"
-									 : i == 1 ? page->GetString( "map" )
-									 : i >= 6 ? va( "jk3/player_setup/%s", keys[ i ] )
-											  : va( "jk3/saber_menu/%s", keys[ i ] );
+	for ( int i = 0; i < ( briefing ? 3 : objectives ? 2 : 8 ); ++i ) {
+		const char		 *material = i == 0		? "jk3/hud/menu_box_ingame"
+									 : i == 1	? page->GetString( "map" )
+									 : briefing ? "jk3/hud/menu_blendbox"
+									 : i >= 6	? va( "jk3/player_setup/%s", keys[ i ] )
+												: va( "jk3/saber_menu/%s", keys[ i ] );
 		const idMaterial *image	   = declManager->FindMaterial( material, false );
 		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
 			common->Warning( "Missing Siege menu image %s", keys[ i ] );
 			CloseVoiceJK3MP( );
 			return;
 		}
-		siegeDocument->SetStateString( keys[ i ], image->ImageName( ) );
+		siegeDocument->SetStateString( briefing && i == 2 ? "blend" : keys[ i ], image->ImageName( ) );
 	}
 	const idDict *map = MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	SelectSiegeSideJK3MP( *map, gameLocal.GetLocalPlayer( )->team == TEAM_STROGG ? 2 : 1 );
 	// siege_class.menu always starts with the first team's first objective.
 	siegeObjectivesOnly = objectives;
 	siegeGoalSide		= 1;
-	siegeClassShown = true;
+	siegeBriefing		= briefing;
+	if ( briefing ) {
+		siegePageGoal = 0;
+		siegePrimary  = 0;
+		for ( int goal = 1; goal <= 8; ++goal ) {
+			if ( page->GetBool( va( "team%d_obj%d_primary", siegePageSide, goal ) ) ) {
+				siegePrimary = goal;
+			}
+		}
+	} else if ( !objectives ) {
+		siegeClassShown = true;
+	}
 	siegeFocus		= 0;
 	siegeAction		= jkx::teamRequestMP_t::COUNT;
 	voicePointer	= false;
@@ -332,6 +362,18 @@ static void OpenSiegePageJK3MP( bool objectives = false ) {
 	siegePicking	= true;
 	ui_voiceMenu.SetBool( true );
 	usercmdGen->InhibitUsercmd( INHIBIT_VOICE_MENU, true );
+}
+
+static void Cmd_SiegeBriefingJK3MP( const idCmdArgs & ) {
+	const idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !local || local->spectating || ui_voiceMenu.GetBool( ) ||
+		 ( local->team != TEAM_MARINE && local->team != TEAM_STROGG ) ) {
+		return;
+	}
+	const idDict *page = SiegePageJK3MP( );
+	if ( page && page->GetBool( local->team == TEAM_STROGG ? "team2_briefing" : "team1_briefing" ) ) {
+		OpenSiegePageJK3MP( false, true );
+	}
 }
 
 static void Cmd_OpenSiegeMenuJK3MP( const idCmdArgs &args ) {
@@ -350,6 +392,28 @@ static void SiegeInputJK3MP( int key, bool control ) {
 	}
 	const bool click = key == K_MOUSE1 || key == K_MOUSE2;
 	const bool enter = key == K_ENTER || key == K_KP_ENTER || key == K_JOY3;
+	if ( siegeBriefing ) {
+		const int hit = jkx::BriefingHitJK3MP( voiceMouseX, voiceMouseY );
+		if ( enter || key == K_MOUSE2 || ( click && hit < 0 ) ) {
+			CloseVoiceJK3MP( );
+		} else if ( click && SecondaryGoalJK3MP( *menu, hit ) ) {
+			siegePageGoal = hit;
+		} else if ( key == K_TAB || key == K_MWHEELDOWN || key == K_MWHEELUP ) {
+			for ( int i = 1; i <= 7; ++i ) {
+				const int goal = ( ( siegePageGoal		 ? siegePageGoal - 1
+									 : key == K_MWHEELUP ? 0
+														 : 6 ) +
+								   ( key == K_MWHEELUP ? 7 - i : i ) ) %
+									 7 +
+								 1;
+				if ( SecondaryGoalJK3MP( *menu, goal ) ) {
+					siegePageGoal = goal;
+					break;
+				}
+			}
+		}
+		return;
+	}
 	if ( siegeObjectivesOnly && key != K_MWHEELUP && key != K_MWHEELDOWN ) {
 		// ingame_objectives is read-only. Never pass input to the class pickers behind it.
 		if ( enter || key == K_MOUSE2 || ( click && ( SiegeDoneHitJK3MP( ) || voiceMouseX >= 322 ) ) ) {
@@ -617,10 +681,60 @@ static void DrawSiegeFeedLabelsJK3MP( const idDict &menu, const idStr &selected 
 	}
 }
 
+static void DrawSiegeBriefingJK3MP( const idDict &menu ) {
+	const idVec4 gold( .79f, .64f, .22f, 1 );
+	const int	 hover = voicePointer ? jkx::BriefingHitJK3MP( voiceMouseX, voiceMouseY ) : 0;
+	for ( int goal = 1; goal <= 7; ++goal ) {
+		siegeDocument->SetStateBool( va( "secondary%d", goal ), SecondaryGoalJK3MP( menu, goal ) );
+	}
+	const int slots[] = { siegePrimary, siegePageGoal };
+	for ( int i = 0; i < 2; ++i ) {
+		siegeDocument->SetStateBool(
+			va( "pic%d", i ), slots[ i ] && *menu.GetString( va( "team%d_obj%d_pic", siegePageSide, slots[ i ] ) ) );
+	}
+	siegeDocument->StateChanged( gameLocal.realClientTime );
+	siegeDocument->Redraw( gameLocal.realClientTime );
+	renderSystem->SetUseUIViewportFor2D( false );
+	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_91206800" ), 330, 59, 390, colorWhite, 1.3f );
+	for ( int i = 0; i < 2; ++i ) {
+		const char *label = common->GetLocalizedString( i ? "#str_91206818" : "#str_91206816" );
+		jkxClassicMatchHud::Text( label, 125, i ? 202 : 94, 195, colorWhite, 1.f );
+		if ( !slots[ i ] ) {
+			continue;
+		}
+		const idStr goal = va( "team%d_obj%d_", siegePageSide, slots[ i ] );
+		SiegeDescriptionJK3MP( menu.GetString( goal + "desc" ), 25, i ? 216 : 108, 402, 5 );
+		const int x = i ? 227 : 25;
+		SiegePictureJK3MP( menu.GetString( goal + "pic" ), x + 1, 295, 190, 126, colorWhite );
+		jkxClassicMatchHud::Text( label, x + 96, 429, 192, gold, .8f );
+		// Script_SetItemRectCvar adds the parent origin, even for the separate briefing screen.
+		const idVec4 rect = menu.GetVec4( goal + "rect", "0 0 0 0" );
+		if ( rect.z > 0 && rect.w > 0 ) {
+			SiegePictureJK3MP( menu.GetString( goal + "icon" ), rect.x + 15, rect.y + 40, rect.z, rect.w, colorWhite );
+		}
+	}
+	for ( int goal = 1; goal <= 7; ++goal ) {
+		if ( SecondaryGoalJK3MP( menu, goal ) ) {
+			jkxClassicMatchHud::Text( va( "%d", goal ), 242 + ( goal - 1 ) * 29, 202, 22,
+									  goal == hover ? gold : colorWhite, 1.1f );
+		}
+	}
+	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_91206810" ), 325, 445, 295,
+							  hover < 0 ? colorWhite : gold, 1.2f );
+	if ( voicePointer ) {
+		SiegePictureJK3MP( "_white", voiceMouseX - 2, voiceMouseY - 2, 4, 4, colorWhite );
+	}
+}
+
 static void DrawSiegePageJK3MP( const idDict &menu ) {
 	const idDict &map	   = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	const bool	  viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
+	if ( siegeBriefing ) {
+		DrawSiegeBriefingJK3MP( menu );
+		renderSystem->SetUseUIViewportFor2D( viewport );
+		return;
+	}
 	const idVec4 blue( .549f, .854f, 1, 1 );
 	const idVec4 gold( 1, .682f, 0, 1 );
 	const idVec4 dim( .5f, .5f, .5f, 1 );

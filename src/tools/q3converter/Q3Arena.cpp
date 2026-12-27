@@ -663,7 +663,10 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 					objective->final = atoi( value );
 				}
 			} else if ( side ) {
-				if ( !saga && !key.Icmp( "teamicon" ) ) {
+				if ( !saga && !key.Icmp( "briefing" ) ) {
+					// CG_SiegeBriefingDisplay checks the key before opening the objective screen.
+					side->hasBriefing = true;
+				} else if ( !saga && !key.Icmp( "teamicon" ) ) {
 					side->teamIcon = value;
 				} else if ( !key.Icmp( "wonround" ) || !key.Icmp( "lostround" ) ) {
 					if ( !ReadMissionCue( side->roundMessage[ !key.Icmp( "wonround" ) ? 0 : 1 ], value, saga ) ) {

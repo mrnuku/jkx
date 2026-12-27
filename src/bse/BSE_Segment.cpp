@@ -642,7 +642,7 @@ void rvSegment::AllocateSurface(rvBSE* effect, idRenderModel* model) {
 		}
 		surf.geometry->numVerts	  = 0;
 		surf.geometry->numIndexes = 0;
-		surf.geometry->surfaceFlags |= STF_SOFT_PARTICLE_CANDIDATE;
+		surf.geometry->surfaceFlags |= tri->surfaceFlags & STF_SOFT_PARTICLE_CANDIDATE;
 		surf.shader = pt->MaterialChoice( slot );
 		model->AddSurface( surf );
 	}
@@ -985,8 +985,8 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 		if (!p) {
 			return false;
 		}
-		if ( choices > 1 && particleType == PTYPE_SPRITE ) {
-			const int slot = static_cast<rvSpriteParticle *>( p )->MaterialIndex( );
+		if ( choices > 1 ) {
+			const int slot = p->MaterialIndex( );
 			if ( slot < 0 || slot >= choices ) {
 				return false;
 			}
@@ -1103,7 +1103,11 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 			}
 		}
 	}
-	BSE_BoundTriSurf(tri);
+	// The last rendered particle can belong to any slot. Recompute all
+	// bounds, including slots which lost their final particle this frame.
+	for ( int slot = 0; slot < choices; ++slot ) {
+		BSE_BoundTriSurf( model->Surface( mSurfaceIndex + slot )->geometry );
+	}
 	BSE_AddRendered(rendered);
 }
 

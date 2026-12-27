@@ -58,6 +58,7 @@ struct siegeObjective_t {
 };
 
 struct siegeSide_t {
+	bool			 hasBriefing = false;
 	idStr			 friendlyShader;
 	idStr			 teamIcon;
 	idStr			 name;

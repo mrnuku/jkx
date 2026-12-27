@@ -5895,6 +5895,8 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "PoseXL.inl"
 #include "MatchXL.inl"
 #include "SceneXL.inl"
+#include "EffectChoiceXL.inl"
+#include "MatchNextXL.inl"
 #include "../../../src/game/jkx/jk3sp/vehicle/Animal.h"
 #include "RiderXL.inl"
 #include "CreatureXL.inl"

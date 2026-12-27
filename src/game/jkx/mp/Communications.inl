@@ -23,6 +23,7 @@ static void RegisterCommunicationsMP( ) {
 	for ( const voiceAliasJK2MP_t &alias : voiceAliasesJK2MP ) {
 		cmdSystem->AddCommand( alias.command, Cmd_VoiceAliasJK2MP, CMD_FL_GAME, "Outcast arena voice request" );
 	}
+	cmdSystem->AddCommand( "briefing", Cmd_SiegeBriefingJK3MP, CMD_FL_GAME, "show the current Siege team objectives" );
 	cmdSystem->AddCommand( "ui_opensiegemenu", Cmd_OpenSiegeMenuJK3MP, CMD_FL_GAME,
 						   "open the Academy Siege team and class menu" );
 	cmdSystem->AddCommand( "voicechat", Cmd_VoiceChatJK3MP, CMD_FL_GAME, "open the Academy team voice menu" );

@@ -200,6 +200,16 @@ def check_controls(game):
                     raise ValueError("Academy Force scrollbars share visibility")
                 if key + "_y" not in str(states[key + ".top"]):
                     raise ValueError("Academy Force scrollbars share positions")
+        page = "guis/hud/classic_briefing.rui"
+        data = package.read(page)
+        if data != (ROOT / "content/jkx" / page).read_bytes():
+            raise ValueError("Stale team briefing")
+        panel = json.loads(data[data.index(b"{"):])
+        parts = {node["id"]: node["properties"] for node in panel["root"]["children"]}
+        for number in range(1, 8):
+            left = parts[f"secondary{number}-border"]["left"]["value"]
+            if round(left * 6.4) != 230 + (number - 1) * 29:
+                raise ValueError("Siege briefing lost retail objective numbering")
         page = "guis/hud/classic_objectives.rui"
         data = package.read(page)
         if data != (ROOT / "content/jkx" / page).read_bytes():
@@ -587,7 +597,7 @@ def check_teams(batch, title, defs):
     if ('"jk3/hud/radar/yt-1300"' not in materials or
             not re.search(r'^map "textures/jk3/(?:hud|gfx/menus)/radar/yt-1300\.tga"$', materials, re.M)):
         raise ValueError("The declaration lexer splits unquoted hyphenated radar paths")
-    labels = {f"#str_{91206800 + i}" for i in range(18)} | {f"#str_{91206900 + i}" for i in range(3)}
+    labels = {f"#str_{91206800 + i}" for i in range(19)} | {f"#str_{91206900 + i}" for i in range(3)}
     for side in ("left", "right"):
         if f"jk3/player_setup/scrollbar_arrow_{side}" not in shaders:
             raise ValueError(f"Missing Siege list arrow {side}")

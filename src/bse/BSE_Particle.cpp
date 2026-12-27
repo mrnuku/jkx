@@ -599,6 +599,9 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 
 	HandleTiling(pt);
 	mPosition = mInitPos;
+	// Raven selects the shader independently for each particle. Keep it
+	// through refresh, reflection views and depth sorting.
+	mMaterialIndex = openq4::bse::ParticleMaterialIndex( pt->MaterialChoices( ), rvRandom::irand );
 }
 
 void rvLineParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime, float fraction, const idVec3& initOffset, const idMat3& initAxis) {
@@ -803,11 +806,14 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		return false;
 	}
 
-	if (time - mMotionStartTime < BSE_PHYSICS_TIME_SAMPLE) {
+	// A Raven particle tests only the current presentation step. Never
+	// replay a contact during a paused or repeated scene submission.
+	const float sample = pt->mRavenImpact ? effect->GetPresentationStep( ) * 0.001f : BSE_PHYSICS_TIME_SAMPLE;
+	if ( pt->mRavenImpact ? ( sample <= 0 || time <= mMotionStartTime ) : time - mMotionStartTime < sample ) {
 		return false;
 	}
 
-	float sourceTime = time - BSE_PHYSICS_TIME_SAMPLE;
+	float sourceTime = time - sample;
 	if (sourceTime < mMotionStartTime) {
 		sourceTime = mMotionStartTime;
 	}
@@ -829,12 +835,16 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	idVec3 source = sourceWorld;
 	idVec3 dest = destWorld;
 	rvBSEManagerLocal::AddPerfCounter(PERF_NUM_TRACES);
-	game->Translation(trace, source, dest, trm, CONTENTS_SOLID | CONTENTS_RENDERMODEL);
-	if (trace.fraction >= 1.0f) {
+	const int mask = CONTENTS_SOLID | CONTENTS_RENDERMODEL | ( pt->mRavenImpact ? CONTENTS_WATER : 0 );
+	game->Translation( trace, source, dest, trm, mask );
+	if ( trace.fraction >= 1.0f ||
+		 ( pt->mRavenImpact && trace.fraction <= 0.0f && trace.c.normal.LengthSqr( ) == 0.0f ) ) {
 		return false;
 	}
 
-	if (pt->mNumImpactEffects > 0 && bse->CanPlayRateLimited(EC_IMPACT_PARTICLES)) {
+	const bool suppress =
+		pt->mRavenImpact && trace.c.material && ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT );
+	if ( pt->mNumImpactEffects > 0 && !suppress && bse->CanPlayRateLimited( EC_IMPACT_PARTICLES ) ) {
 		idVec3 impactPos = trace.endpos;
 		if (trm) {
 			const idVec3 motion = (destWorld - sourceWorld) * trace.fraction;
@@ -850,8 +860,12 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		}
 	}
 
-	if ( mImpactBounce != 0.0f ) {
-		Bounce(effect, pt, trace.endpos, trace.c.normal, time);
+	if ( pt->mRavenImpact && pt->GetDeleteOnImpact( ) ) {
+		return true;
+	}
+	if ( pt->mRavenImpact || mImpactBounce != 0.0f ) {
+		const float impactStep = openq4::bse::ImpactAccelerationStepSP( time - sourceTime, trace.fraction );
+		Bounce( effect, pt, trace.endpos, trace.c.normal, time, impactStep );
 	}
 
 	return pt->GetDeleteOnImpact();
@@ -870,7 +884,8 @@ void rvLineParticle::CaptureTailOrigin( rvBSE *effect, rvParticleTemplate *pt, f
 	mPosition = saved;
 }
 
-void rvParticle::Bounce(rvBSE* effect, rvParticleTemplate* pt, idVec3 endPos, idVec3 normal, float time) {
+void rvParticle::Bounce( rvBSE *effect, rvParticleTemplate *pt, idVec3 endPos, idVec3 normal, float time,
+						 float impactStep ) {
 	if (!effect || !pt) {
 		return;
 	}
@@ -885,6 +900,9 @@ void rvParticle::Bounce(rvBSE* effect, rvParticleTemplate* pt, idVec3 endPos, id
 
 	idVec3 velocity;
 	EvaluateVelocity(effect, velocity, time);
+	if ( pt->mRavenImpact ) {
+		velocity += mAcceleration * impactStep;
+	}
 	velocity = frameAxis * velocity;
 	velocity -= normal * (2.0f * (velocity * normal));
 	velocity *= mImpactBounce;
@@ -896,8 +914,10 @@ void rvParticle::Bounce(rvBSE* effect, rvParticleTemplate* pt, idVec3 endPos, id
 	mMotionStartTime = time;
 
 	// A slow bounce off a floor-like surface (normal against gravity) comes to rest.
-	if (mVelocity.LengthSqr() < BSE_BOUNCE_LIMIT && normal * effect->GetGravityDir() < -idMath::SQRT_1OVER2) {
-		SetStationary(true);
+	if ( pt->mRavenImpact
+			 ? openq4::bse::RestAfterImpactSP( normal.z, velocity.z )
+			 : mVelocity.LengthSqr( ) < BSE_BOUNCE_LIMIT && normal * effect->GetGravityDir( ) < -idMath::SQRT_1OVER2 ) {
+		SetStationary( true );
 		mVelocity.Zero();
 	}
 }
@@ -1168,9 +1188,6 @@ void rvSpriteParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float bir
 	mSpriteRotation				 = openq4::bse::SpriteRotation( );
 	rvSegmentTemplate		 *st = segment ? segment->GetSegmentTemplate( ) : NULL;
 	const rvParticleTemplate *pt = st ? st->GetParticleTemplate( ) : NULL;
-	// Raven picks a shader for each birth. A second view or a later frame
-	// must see the same particle, even when the draw order changes.
-	materialIndex = pt && pt->MaterialChoices( ) > 1 ? rvRandom::irand( 0, pt->MaterialChoices( ) - 1 ) : 0;
 	if ( pt ) {
 		const idVec2 &range	 = pt->mRotationDelta;
 		mSpriteRotation.rate = range.x;

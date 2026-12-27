@@ -1,24 +1,60 @@
 #include "../../jk3mp/SiegeClass.h"
+#include "../ScoreFeedback.h"
 
 static void BoardLabelMP( const char *text, int x, int y, int width, float scale = 1.f, bool smallFont = false ) {
 	// CG_Text_Paint maps ITEM_TEXTSTYLE_OUTLINED to a single drop shadow.
 	jkxClassicMatchHud::Proportional( text, x, y, width, colorWhite, scale, false, smallFont, true );
 }
 
+static idStr BoardPlaceMP( const jkxScoreRow *rows, int count, int rank ) {
+	const char *suffixes[] = { "NUMBER_TH", "NUMBER_ST", "NUMBER_ND", "NUMBER_RD" };
+	idStr		place;
+	if ( rank + 1 < count ) {
+		const jkxScoreRow &next = rows[ rank + 1 ];
+		if ( jkx::BoardSharesRankMP( rows[ rank ].score, next.score, next.spectator, next.ping ) ) {
+			place = MatchLabelMP( "TIED_FOR", "" );
+			if ( !place.IsEmpty( ) ) {
+				place += " ";
+			}
+		}
+	}
+	place += va( "%d", rank + 1 );
+	place += MatchLabelMP( suffixes[ jkx::PlaceSuffixMP( rank + 1 ) ], "" );
+	return place;
+}
+
 static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int rank, bool review ) {
 	const rvDuelGameState *duel	 = MatchDuelMP( );
-	const idStr			   title = duel ? DuelTitleMP( *duel, false ) : idStr( "" );
+	idStr				   title = duel ? DuelTitleMP( *duel, false ) : idStr( "" );
+	// Outcast gives the intermission duelists priority over the frag line.
+	// Academy's release blanks that line, although OpenJK restored it.
+	if ( !MatchAcademyMP( ) && mine >= 0 && !rows[ mine ].spectator && !( review && duel ) ) {
+		const idPlayer *viewer = MatchPlayerMP( rows[ mine ].client );
+		idPlayer	   *killer = viewer && viewer->health <= 0 ? viewer->lastKiller.GetEntity( ) : NULL;
+		if ( killer && killer != viewer && killer->GetInstance( ) == viewer->GetInstance( ) ) {
+			const char *label = MatchLabelMP( "KILLEDBY", "" );
+			if ( *label ) {
+				title = va( "%s %s", label, killer->GetUserInfo( )->GetString( "ui_name" ) );
+				title.RemoveEscapes( S_ESCAPE_ICON | S_ESCAPE_COMMAND );
+			}
+		}
+	}
 	MatchLineMP( title.IsEmpty( ) ? ( review ? common->GetLocalizedString( "#str_981207" )
 											 : gameLocal.serverInfo.GetString( "si_name" ) )
 								  : title.c_str( ),
 				 40 );
 	if ( gameLocal.IsTeamGame( ) ) {
-		const int winner = jkx::SiegeJK3MP( ) ? cvarSystem->GetCVarInteger( "g_siegeWinTeam" ) : 0;
-		const int red	 = gameLocal.mpGame.GetScoreForTeam( TEAM_MARINE );
-		const int blue	 = gameLocal.mpGame.GetScoreForTeam( TEAM_STROGG );
-		if ( winner == 1 || winner == 2 ) {
-			MatchLineMP( MatchLabelMP( winner == 1 ? "SIEGETEAM1WIN" : "SIEGETEAM2WIN", "#str_981207" ), 60 );
-		} else if ( red == blue ) {
+		if ( jkx::SiegeJK3MP( ) ) {
+			// Siege rounds announce a winner, never the running frag lead.
+			const int winner = cvarSystem->GetCVarInteger( "g_siegeWinTeam" );
+			if ( winner == 1 || winner == 2 ) {
+				MatchLineMP( MatchLabelMP( winner == 1 ? "SIEGETEAM1WIN" : "SIEGETEAM2WIN", "#str_981207" ), 60 );
+			}
+			return;
+		}
+		const int red  = gameLocal.mpGame.GetScoreForTeam( TEAM_MARINE );
+		const int blue = gameLocal.mpGame.GetScoreForTeam( TEAM_STROGG );
+		if ( red == blue ) {
 			MatchLineMP( va( "%s %d", MatchLabelMP( "TIEDAT", "#str_981138" ), red ), 60 );
 		} else {
 			const char *lead =
@@ -30,7 +66,9 @@ static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int ra
 		const char *of	  = MatchLabelMP( "OF", "" );
 		const char *with  = MatchLabelMP( "WITH", "" );
 		if ( *place && *of && *with ) {
-			MatchLineMP( va( "%d %s (%s %d) %s %d", rank + 1, place, of, count, with, rows[ mine ].score ), 60 );
+			const idStr standing = BoardPlaceMP( rows, count, rank );
+			MatchLineMP( va( "%s %s (%s %d) %s %d", standing.c_str( ), place, of, count, with, rows[ mine ].score ),
+						 60 );
 		} else {
 			MatchLineMP(
 				va( "%d/%d   %s %d", rank + 1, count, common->GetLocalizedString( "#str_981195" ), rows[ mine ].score ),

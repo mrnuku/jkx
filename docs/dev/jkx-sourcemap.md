@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 79 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 62 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 ## Milestone
 
@@ -110,14 +110,14 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 9,503 indexed functions under `src/game/jkx/`, 5,408 have an owner or block link. Reverse triage covers 1,631 functions, including 1,161 without those links. 2,934 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 9,510 indexed functions under `src/game/jkx/`, 5,412 have an owner or block link. Reverse triage covers 1,631 functions, including 1,161 without those links. 2,937 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 2412 | 570 | 341 | 93 | 0 | 195 | 0 |
-| JK2MP | 1938 | 254 | 118 | 15 | 0 | 80 | 0 |
+| JK2MP | 1941 | 254 | 118 | 15 | 0 | 80 | 0 |
 | JK3SP | 3045 | 754 | 357 | 91 | 0 | 229 | 0 |
-| JK3MP | 3302 | 300 | 127 | 19 | 0 | 96 | 0 |
+| JK3MP | 3306 | 300 | 127 | 19 | 0 | 96 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -359,7 +359,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Player | 101 | 122 | 109 | 1 | 45 | 4 | 17 | 66 | 97 | 8 | 0 | 0 |
 | Combat | 28 | 47 | 41 | 0 | 0 | 0 | 0 | 18 | 14 | 7 | 0 | 0 |
 | World | 467 | 479 | 246 | 0 | 73 | 50 | 27 | 160 | 307 | 214 | 4 | 0 |
-| Presentation | 845 | 314 | 603 | 16 | 131 | 50 | 35 | 244 | 239 | 141 | 3 | 0 |
+| Presentation | 845 | 314 | 605 | 16 | 131 | 50 | 35 | 244 | 241 | 141 | 3 | 0 |
 | Systems | 77 | 93 | 57 | 0 | 4 | 3 | 2 | 9 | 24 | 7 | 2 | 0 |
 | Npc | 12 | 389 | 7 | 0 | 71 | 119 | 0 | 392 | 437 | 377 | 1 | 0 |
 | Jedi | 0 | 132 | 5 | 0 | 11 | 6 | 0 | 103 | 162 | 69 | 0 | 0 |
@@ -371,7 +371,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 7 | 234 | 0 | 0 | 0 | 24 | 0 | 162 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 14 | 0 | 24 | 0 | 3 | 0 |
 | Vehicle | 0 | 39 | 0 | 0 | 176 | 0 | 0 | 54 | 138 | 0 | 0 | 0 |
-| Total | 2080 | 2550 | 2213 | 18 | 667 | 253 | 145 | 1378 | 2022 | 1380 | 15 | 0 |
+| Total | 2080 | 2550 | 2215 | 18 | 667 | 253 | 145 | 1378 | 2024 | 1380 | 15 | 0 |
 
 ### Sharing by variant
 
@@ -380,9 +380,9 @@ Each active target counts once per participating variant. The same-mode column c
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
 | JK2SP | 6,237 | 5,923 | 61 | 253 |
-| JK2MP | 4,514 | 4,337 | 32 | 145 |
+| JK2MP | 4,516 | 4,339 | 32 | 145 |
 | JK3SP | 8,012 | 5,923 | 711 | 1,378 |
-| JK3MP | 8,348 | 4,337 | 1,989 | 2,022 |
+| JK3MP | 8,352 | 4,339 | 1,989 | 2,024 |
 
 ### Candidate overlap
 
@@ -392,24 +392,24 @@ Of 834 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 576 
 
 Of 1,848 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,428, some decisions in 131 and no confirmed decision in 289. These figures include decisions also used in multiplayer.
 
-Of 1,705 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,297, some decisions in 85 and no confirmed decision in 323. These figures include decisions also used in single-player.
+Of 1,708 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,299, some decisions in 85 and no confirmed decision in 324. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 834 | 0 |
 | SP | 1848 | 0 |
-| MP | 1705 | 0 |
+| MP | 1708 | 0 |
 | JK2 | 1 | 0 |
 | JK3 | 197 | 0 |
 | JK2SP | 118 | 0 |
 | JK2MP | 27 | 0 |
 | JK3SP | 632 | 0 |
-| JK3MP | 1027 | 0 |
-| Other | 548 | 0 |
+| JK3MP | 1028 | 0 |
+| Other | 547 | 0 |
 
 ### Physical ownership
 
-12,721 mapped targets cover 6,937 resolved ranges (3,014 repeated) and 0 unresolved targets. 3,176 targets lie outside the JKX directory.
+12,725 mapped targets cover 6,940 resolved ranges (3,013 repeated) and 0 unresolved targets. 3,176 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -423,9 +423,9 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 3331 explicit mappings · 3192 whole function · 139 partial function · 604 common · 1232 specialized.
 
-10,663 indexed symbols · 120,714 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,663 indexed symbols · 120,717 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7983 unchanged | 4738 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7996 unchanged | 4729 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

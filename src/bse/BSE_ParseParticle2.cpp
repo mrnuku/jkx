@@ -1404,7 +1404,8 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if (debrisDef && game) {
 				game->CacheDictionaryMedia(&debrisDef->dict);
 			}
-		} else if ( mType == PTYPE_SPRITE && !token.Icmp( "ravenMaterial" ) ) {
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ) &&
+					!token.Icmp( "ravenMaterial" ) ) {
 			if ( mMaterialChoices > 3 || !src->ReadToken( &token ) ) {
 				return false;
 			}
@@ -1456,6 +1457,9 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ) &&
+					!token.Icmp( "ravenImpact" ) ) {
+			mRavenImpact = true;
 		} else if ( mType == PTYPE_LINE && !token.Icmp( "ravenTail" ) ) {
 			mRavenTail = true;
 		} else if ( mType == PTYPE_ORIENTED && !token.Icmp( "ravenQuad" ) ) {
@@ -1978,6 +1982,7 @@ void rvParticleTemplate::Init(void)
 	v1->mSizeCurve	= openq4::bse::SpriteCurve( );
 	v1->mPairedTint = false;
 	v1->mRavenTail	 = false;
+	v1->mRavenImpact = false;
 	v1->mLengthCurve = openq4::bse::SpriteCurve( );
 	v1->mRGBCurve	= openq4::bse::SpriteCurve( );
 	v1->mRotationDelta.Zero( );
@@ -2318,7 +2323,8 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		return true;
 	}
 
-	if ( mWorldGravity != a.mWorldGravity || mMaterialChoices != a.mMaterialChoices ) {
+	if ( mWorldGravity != a.mWorldGravity || mMaterialChoices != a.mMaterialChoices ||
+		 mRavenImpact != a.mRavenImpact ) {
 		return false;
 	}
 	for ( int slot = 1; slot < mMaterialChoices; ++slot ) {

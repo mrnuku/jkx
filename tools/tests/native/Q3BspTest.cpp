@@ -8871,7 +8871,6 @@ static void TestIcarusCombatPointCondition( ) {
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
 	icarusView_t		view;
 	icarusTranslation_t result;
-	const char *const	comparisons[] = { ">", "<", "==", "!=" };
 	for ( int i = 0; i < 4; ++i ) {
 		PutInt( bytes + comparison, 15 + i );
 		testFile_t output;
@@ -8880,10 +8879,10 @@ static void TestIcarusCombatPointCondition( ) {
 		output.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		char		expression[ 96 ];
-		snprintf( expression, sizeof( expression ), "owner.getFloatKey( \"cover_nearest\" ) %s 1", comparisons[ i ] );
+		snprintf( expression, sizeof( expression ), "owner.jkxTestFloatVar( \"SET_USE_CP_NEAREST\", %d, 1 )", 15 + i );
 		Check( strstr( script, "owner.jkxSetActor( \"SET_USE_CP_NEAREST\", 1 )" ) != NULL &&
-				   strstr( script, expression ) != NULL && strstr( script, "owner.jkxTestFloatVar(" ) == NULL,
-			   "actor policy GET must read the same actor field as SET without a map variable" );
+				   strstr( script, expression ) != NULL && strstr( script, "cover_nearest" ) == NULL,
+			   "combat-point GET must preserve the NPC-only SCF mask and failed reads" );
 		testFile_t repeat;
 		Check( WriteIcarusScript( view, "combat_point_query", &repeat, result ) &&
 				   repeat.bytes.Num( ) + 1 == output.bytes.Num( ) &&

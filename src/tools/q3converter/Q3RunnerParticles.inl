@@ -166,6 +166,9 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 		fx += va( "ravenMaterial \"%s\"\n", alternatives[ j - 1 ] );
 	}
 	RunnerSpriteMotion( fx, stage, multiplayer );
+	if ( !multiplayer && stage.physics ) {
+		fx += "ravenImpact ";
+	}
 	RunnerImpact( fx, stage );
 	fx += "start { ";
 	RunnerVector( fx, "position", stage.origin );

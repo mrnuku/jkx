@@ -8752,3 +8752,37 @@ three variants retain their own menu and movement paths.
 Release build, native RBSP and combat fixtures and the staged controls check
 passed. The staged game DLL matched the linked module. No live play or
 full retail export was performed in this group.
+
+### XL30 team briefing
+
+This review groups ten existing XL packages. It adds no new milestone or
+implementation credit for a partially covered outcome.
+
+- XL4 and XL7. Academy MP CG_SiegeBriefing_f and CG_SiegeBriefingDisplay
+  require a playing team and its authored briefing key. The native reader
+  preserves that condition in both teams for the three Siege definitions.
+  The retained ingame_siegeobjectives panel keeps the original 610 by 425
+  frame, positive final flag, seven numbered secondary slots, picture pair
+  and Script_SetItemRectCvar offsets. The two-team Objectives panel and
+  class selection remain independent. Check the original icon positions,
+  changing sides and a spectator rejection in Korriban.
+- XL12. Both arena boards use CG_PlaceString ordering and exclude spectators
+  and connecting clients from ties. Outcast reads lastKiller. The Academy
+  release omitted this line and OpenJK restored it. Siege uses the round
+  winner instead of a frag lead. The duel winner still requires an authoritative
+  result across late joins and rotation.
+- XL2, XL5, XL8 and XL26. Raven's FxScheduler samples a shader at birth.
+  The BSE owner retains that choice across views and bounds every material
+  surface. A single Galak spark graph now varies each line independently,
+  superseding the per-contact limitation above. SP runner particles with
+  authored physics use the presentation step, water mask, impact-kill order
+  and vertical rest test from FxPrimitives. Native hull integration remains.
+  Outcast MP omits water and Academy MP changes restitution and rest speed.
+  Neither arena opts into the SP collision decision. Compare paused and
+  repeated draws, material visibility and fractional bounces in game.
+- XL1, XL11 and XL16. See [script readback](jkx-mission-source-inventory.md#xl-script-readback).
+
+The Release build, native combat, RBSP and Raven text tests, staged controls
+and generated briefing check passed. The staged DLL matched its linked copy.
+Fresh resolver diagnostics found no errors in eleven owning translation units.
+Retail reconversion and live visual and gameplay comparisons remain pending.

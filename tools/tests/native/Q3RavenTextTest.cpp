@@ -753,13 +753,15 @@ void TestArena( ) {
 		   "Siege mode registration" );
 	const char mission[] =
 		"Unknown { Nested { Teams { team1 Wrong } } } preround_state 1 roundbegin_target droidhead "
-		"@Attack { UseTeam \"A\" attackers 1 Timed 1800 RequiredObjectives 6 Objective1 { final -1 target \"start\" "
+		"@Attack { UseTeam \"A\" briefing @SIEGE_TEST attackers 1 Timed 1800 RequiredObjectives 6 Objective1 { final "
+		"-1 target \"start\" "
 		"message_team1 \"@SIEGE_3_KOR_DS_LOST\" sound_team2 \"sound/chars/protocol/misc/siege6.mp3\" } "
 		"Objective1 { target wrong } Display { Objective6 { final 0 } } "
 		"Objective6 { final 1 } roundover_target end }\n"
 		"Teams { team1 @Attack team2 @Defense } Teams { team1 Wrong } @Attack { UseTeam Wrong }\n"
 		"@Defense { UseTeam B Objective1 { extra { final 1 } final 0 } }";
-	Check( ReadSiege( mission, sizeof( mission ) - 1, scenario ) && scenario.sides[ 0 ].theme == "A" &&
+	Check( ReadSiege( mission, sizeof( mission ) - 1, scenario ) && scenario.sides[ 0 ].hasBriefing &&
+			   !scenario.sides[ 1 ].hasBriefing && scenario.sides[ 0 ].theme == "A" &&
 			   scenario.sides[ 0 ].timed == 1800 && scenario.sides[ 0 ].required == 6 &&
 			   scenario.sides[ 0 ].attackers == 1 && scenario.sides[ 0 ].objectives[ 0 ].final == -1 &&
 			   scenario.sides[ 0 ].objectives[ 0 ].target == "start" &&

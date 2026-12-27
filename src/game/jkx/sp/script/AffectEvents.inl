@@ -2,8 +2,6 @@
 #include "../../jk3mp/ai/NPCSpawner.h"
 #include "CinematicSpawner.h"
 #include "LocationPolicy.h"
-#include "ScriptRunner.h"
-#include "Relay.h"
 #include "../../script/Association.h"
 
 static bool HasScriptBehavior( const idDict &args ) {
@@ -247,14 +245,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		// These Raven spawn functions convert seconds to milliseconds before
-		// any scripted write. JKX stores seconds even on those receivers.
-		const char *source = spawnArgs.GetString( "source_classname" );
-		const bool	milliseconds =
-			IsType( jkxScriptRunner::Type ) ||
-			( !gameLocal.isMultiplayer && ( IsType( jkxRelay::Type ) || !idStr::Icmp( source, "target_relay" ) ||
-											!idStr::Icmp( source, "target_speaker" ) ) );
-		spawnArgs.SetFloat( "wait", milliseconds ? wait * 0.001f : wait );
+		spawnArgs.SetFloat( "wait", ScriptWaitMilliseconds( *this ) ? wait * 0.001f : wait );
 	} else if ( !idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) ) {
 		if ( !gameLocal.isMultiplayer ) {
 			// Despite the editor's seconds label, Q3_SetDelayScriptTime adds

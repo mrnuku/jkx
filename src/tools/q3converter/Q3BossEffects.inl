@@ -71,7 +71,8 @@ static bool BossMaterial( assetSet_t &assets, const idStr &root, const idStr &sh
 	return true;
 }
 
-static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool trace ) {
+static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool trace,
+					  const idStr *alternates ) {
 	const float interval = ( stage.delay[ 1 ] - stage.delay[ 0 ] ) * 0.001f;
 	const float rate	 = interval > 0 ? 1.0f / interval : 1.0f;
 	const float start	 = stage.delay[ 0 ] * 0.001f;
@@ -91,6 +92,9 @@ static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr 
 	}
 	fx += va( "duration %g,%g blend add material \"%s\"\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
 			  material.c_str( ) );
+	for ( int j = 1; j < stage.refCount; ++j ) {
+		fx += va( "ravenMaterial \"%s\"\n", alternates[ j - 1 ].c_str( ) );
+	}
 	// BSE electricity takes its color interpolation from the native
 	// endpoints. The runner curve tokens belong to lines and sprites.
 	if ( !stage.electricity ) {
@@ -114,8 +118,8 @@ static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr 
 }
 
 static void BossTail( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {
-	fx += va( "spawner \"tail%d\" { count %g,%g\nline { trailingLine ravenTail blend add material \"%s\" ", i,
-			  stage.count[ 0 ], stage.count[ 1 ], material.c_str( ) );
+	fx += va( "spawner \"tail%d\" { count %g,%g\nline { trailingLine ravenTail ravenImpact blend add material \"%s\" ",
+			  i, stage.count[ 0 ], stage.count[ 1 ], material.c_str( ) );
 	fx += va( "duration %g,%g ravenGravity %g,%g\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
 			  stage.gravity[ 0 ], stage.gravity[ 1 ] );
 	RunnerImpact( fx, stage );
@@ -142,7 +146,6 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 	}
 	const idStr dest = va( "effects/%.3s/%s", root.c_str( ), name );
 	idStr		fx	 = "effect " + dest + "\n{\nsize 4096\n";
-	idStr		firstLine, alternateLine;
 	idToken		type;
 	int			i = 0;
 	while ( lex.ReadToken( &type ) ) {
@@ -203,19 +206,18 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 		}
 		if ( stage.tail ) {
 			BossTail( fx, stage, i, material );
-		} else if ( line && !idStr::Icmp( name, "galak/spark" ) ) {
-			// Native line particles keep one material per graph. The contact chooses
-			// the graph, leaving the trailing particle on its own authored shader.
-			idStr alternate;
-			if ( stage.refCount != 2 || !firstLine.IsEmpty( ) ||
-				 !BossMaterial( assets, root, stage.refs[ 1 ], stage.alpha, seen, materials, alternate ) ) {
+		} else if ( line ) {
+			idStr alternates[ 3 ];
+			if ( stage.refCount > 4 || ( stage.electricity && stage.refCount > 1 ) ) {
 				return false;
 			}
-			BossLine( firstLine, stage, i, material, false );
-			BossLine( alternateLine, stage, i, alternate, false );
-			fx += firstLine;
-		} else if ( line ) {
-			BossLine( fx, stage, i, material, !idStr::Icmp( name, "galak/trace_beam" ) );
+			for ( int j = 1; j < stage.refCount; ++j ) {
+				if ( !BossMaterial( assets, root, stage.refs[ j ], stage.alpha, seen, materials,
+									alternates[ j - 1 ] ) ) {
+					return false;
+				}
+			}
+			BossLine( fx, stage, i, material, !idStr::Icmp( name, "galak/trace_beam" ), alternates );
 		} else if ( decal ) {
 			fx += va( "decal \"mark%d\" { decal { material \"%s\" start { size { point %g,%g } } } }\n", i,
 					  material.c_str( ), stage.size[ 0 ], stage.size[ 0 ] );
@@ -240,15 +242,7 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 		}
 	}
 	fx += "}\n";
-	if ( lex.HadError( ) || !i || !WriteAsset( dest + ".fx", fx.c_str( ), fx.Length( ) ) ) {
-		return false;
-	}
-	if ( !firstLine.IsEmpty( ) ) {
-		fx.Replace( firstLine, alternateLine );
-		fx.Replace( "effect " + dest + "\n", "effect " + dest + "2\n" );
-		return WriteAsset( dest + "2.fx", fx.c_str( ), fx.Length( ) );
-	}
-	return true;
+	return !lex.HadError( ) && i && WriteAsset( dest + ".fx", fx.c_str( ), fx.Length( ) );
 }
 
 bool ExportBossEffects( assetSet_t &assets, bool academy ) {

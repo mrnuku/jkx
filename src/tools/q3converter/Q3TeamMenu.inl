@@ -236,6 +236,9 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 			const siegeSide_t &team = arena.sides[ i ];
 			const idStr		   side = va( "team%d_", i + 1 );
 			SiegeLabelJK3MP( labels, defs, side + "name", team.name );
+			if ( team.hasBriefing ) {
+				defs += va( "\"%sbriefing\" \"1\"\n", side.c_str( ) );
+			}
 			SiegeImageJK3MP( assets, images, materials, defs, side + "icon", team.teamIcon );
 			for ( int j = 0; j < team.classCount; ++j ) {
 				const siegeClass_t &entry = team.classes[ j ];
@@ -254,6 +257,9 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 				}
 				const idStr key = side + va( "obj%d_", n + 1 );
 				SiegeLabelJK3MP( labels, defs, key + "desc", goal.description );
+				if ( goal.final > 0 ) {
+					defs += va( "\"%sprimary\" \"1\"\n", key.c_str( ) );
+				}
 				SiegeImageJK3MP( assets, images, materials, defs, key + "pic", goal.graphic );
 				SiegeImageJK3MP( assets, images, materials, defs, key + "icon", goal.mapIcon );
 				SiegeImageJK3MP( assets, images, materials, defs, key + "lit", goal.litMapIcon );
@@ -287,7 +293,8 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 										 "CLASS_INVENTORY",
 										 "CLASS_FORCEPOWERS",
 										 "PRIMARY_OBJECTIVES",
-										 "OBJECTIVE_COMPLETED" };
+										 "OBJECTIVE_COMPLETED",
+										 "SECONDARY_OBJECTIVES" };
 	const char			*stats[]	 = { "HEALTH", "SHIELDS", "SPEED" };
 	const char			*languages[] = { "english", "french", "german", "spanish" };
 	idList<const char *> keys;
@@ -313,7 +320,7 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 			value.Replace( "\\n", "\n" );
 			AppendJK2ObjectiveString( output, 91206880 + i, value );
 		}
-		if ( !ReadAcademyMenuLabels( assets, language, headers, 18, 91206800, output ) ||
+		if ( !ReadAcademyMenuLabels( assets, language, headers, 19, 91206800, output ) ||
 			 !ReadAcademyMenuLabels( assets, language, descriptions.Ptr( ), descriptions.Num( ), 91206820, output ) ||
 			 !ReadSiegeLabels( assets, language, stats, 3, 91206900, output ) ||
 			 !ReadSiegeLabels( assets, language, keys.Ptr( ), keys.Num( ), 91207000, output ) ) {

@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- On a Siege team, use `briefing` to review your side’s primary and secondary goals. Refresh the converted Academy menu data to enable it.
+- Both multiplayer scoreboards show tied standings. Outcast identifies the player who killed you.
+- Refresh the Outcast boss effects to see individual sparks vary along Galak’s laser.
+
 - Open Objectives from the Academy Siege pause menu to inspect both teams' goals without changing class. Refresh Academy menu assets for the new labels.
 - Tauntaun riders can roll off to the side. Wampa and Rancor swipes now respect armor in Academy single-player.
 - Refresh Outcast boss assets to see sparks along Galak’s laser.

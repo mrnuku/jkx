@@ -680,7 +680,8 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 			mine = i;
 			if ( !teams && !rows[ i ].spectator && rows[ i ].ping >= 0 ) {
 				rank = i;
-				while ( rank > 0 && rows[ rank - 1 ].score == rows[ i ].score ) {
+				while ( rank > 0 && jkx::BoardSharesRankMP( rows[ i ].score, rows[ rank - 1 ].score,
+															rows[ rank - 1 ].spectator, rows[ rank - 1 ].ping ) ) {
 					--rank;
 				}
 			}

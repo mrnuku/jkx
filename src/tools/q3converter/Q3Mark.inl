@@ -74,7 +74,7 @@ bool GalakAttachments( assetSet_t &assets, idStr &out ) {
 	}
 	out += "entityDef galak_mech_bindings {\n";
 	out += "\"fx_warmup\" \"effects/jk2/galak/beam_warmup\"\n\"fx_beam\" \"effects/jk2/galak/trace_beam\"\n"
-		   "\"fx_spark\" \"effects/jk2/galak/spark\"\n\"fx_spark2\" \"effects/jk2/galak/spark2\"\n\"galakSparkLife\" "
+		   "\"fx_spark\" \"effects/jk2/galak/spark\"\n\"galakSparkLife\" "
 		   "\"3000\"\n"
 		   "\"fx_small\" \"effects/jk2/env/small_explode2\"\n\"fx_explode\" \"effects/jk2/env/med_explode2\"\n"
 		   "\"fx_death\" \"effects/jk2/galak/explode\"\n";

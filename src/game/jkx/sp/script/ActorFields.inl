@@ -2,6 +2,8 @@
 #include "../../ai/NPC.h"
 #include "Orders.h"
 #include "ScriptAnimation.h"
+#include "ScriptRunner.h"
+#include "Relay.h"
 
 static bool ScriptHasFullName( const idEntity &owner ) {
 	return ScriptReceiver( owner ) &&
@@ -24,12 +26,23 @@ static int ScriptCount( const idDict &args ) {
 	return args.GetInt( "counter_remaining", args.GetString( "count", "0" ) );
 }
 
+static bool ScriptWaitMilliseconds( const idEntity &owner ) {
+	// These spawn functions convert seconds to milliseconds before Q3_SetWait
+	// or Q3_GetFloat runs. Native timers retain seconds on the same receivers.
+	const char *source = owner.spawnArgs.GetString( "source_classname" );
+	return owner.IsType( jkxScriptRunner::Type ) ||
+		   ( !gameLocal.isMultiplayer && ( owner.IsType( jkxRelay::Type ) || !idStr::Icmp( source, "target_relay" ) ||
+										   !idStr::Icmp( source, "target_speaker" ) ) );
+}
+
 static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 	const idDict &args	 = owner.spawnArgs;
 	const bool	  npc	 = owner.IsType( jkxNPC::Type );
 	const bool	  player = owner.IsType( idPlayer::Type );
 	if ( !idStr::Icmp( name, "SET_COUNT" ) ) {
 		value = float( ScriptCount( args ) );
+	} else if ( !idStr::Icmp( name, "SET_WAIT" ) ) {
+		value = args.GetFloat( "wait" ) * ( ScriptWaitMilliseconds( owner ) ? 1000.0f : 1.0f );
 	} else if ( !idStr::Icmpn( name, "SET_PARM", 8 ) ) {
 		const int slot = jkx::ScriptParameterSlot( name + 8 );
 		if ( !slot || !args.MatchPrefix( "source_parm" ) ) {
@@ -70,6 +83,12 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value		   = god || args.GetBool( player ? "script_invincible" : "actor_invincible" ) ? 16.0f : 0.0f;
 	} else if ( gameLocal.isMultiplayer ) {
 		return false;
+	} else if ( !idStr::Icmp( name, "SET_DELAYSCRIPTTIME" ) ) {
+		// Expired and cleared deadlines deliberately yield a signed interval.
+		value = float( int64_t( args.GetInt( "delayScriptTime" ) ) - gameLocal.time );
+	} else if ( !idStr::Icmp( name, "SET_DONTSHOOT" ) ) {
+		// FL_DONT_SHOOT belongs to the target, even on a non-NPC receiver.
+		value = args.GetBool( "no_npc_shots" ) ? 8192.0f : 0.0f;
 	} else if ( !idStr::Icmp( name, "SET_STARTFRAME" ) ) {
 		value = args.GetFloat( "anim_start" );
 	} else if ( !idStr::Icmp( name, "SET_ENDFRAME" ) ) {
@@ -125,6 +144,12 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value = args.GetBool( "lock_player_weapons" ) ? 65536.0f : 0.0f;
 	} else if ( !npc ) {
 		return false;
+	} else if ( !idStr::Icmp( name, "SET_DONTFIRE" ) ) {
+		value = args.GetBool( "no_ranged_fire" ) ? 16384.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_ALT_FIRE" ) ) {
+		value = args.GetBool( "alt_fire" ) ? 64.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_USE_CP_NEAREST" ) ) {
+		value = args.GetBool( "cover_nearest" ) ? 1048576.0f : 0.0f;
 	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_MORELIGHT" ) ) {
 		value = args.GetBool( "script_more_light" ) ? 4.0f : 0.0f;
 	} else if ( !gameLocal.isMultiplayer && !idStr::Icmp( name, "SET_NO_FORCE" ) ) {

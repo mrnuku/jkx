@@ -613,9 +613,9 @@ def controls_document() -> dict:
     return doc.build(ui.group("controls-root", ui.FULL, groups))
 
 
-def siege_document(objectives=False) -> dict:
+def siege_document(objectives=False, briefing=False) -> dict:
     """Academy siege_class.menu backdrop, map and text-scroll viewport."""
-    doc = HudDocument("jkx.classic_objectives" if objectives else "jkx.classic_siege")
+    doc = HudDocument("jkx.classic_briefing" if briefing else "jkx.classic_objectives" if objectives else "jkx.classic_siege")
     layers = []
 
     def layer(key, x, y, w, h, color=None, *, source=None, visible=None):
@@ -629,6 +629,23 @@ def siege_document(objectives=False) -> dict:
             props["display"] = ui.keyword("none")
             doc.show(key, S(doc.boolean(visible)))
         layers.append(ui.picture(key, "_white", props, fit="fill"))
+
+    if briefing:
+        # ingame_siegeobjectives.menu coordinates are relative to (15, 40).
+        blue = (.2, .3, .7, 1)
+        gold = (.79, .64, .22, 1)
+        layer("backdrop", 15, 40, 610, 425)
+        layer("mappic", 435, 82, 180, 348)
+        layer("objectivetitle", 135, 45, 390, 28, source="blend")
+        layer("primaryobj", 25, 82, 200, 24, blue)
+        layer("secondaryobj", 25, 190, 200, 24, blue)
+        for i in range(7):
+            key = f"secondary{i + 1}"
+            layer(key + "-border", 230 + i * 29, 190, 24, 24, gold, visible=key)
+            layer(key + "-button", 231 + i * 29, 191, 22, 22, blue, visible=key)
+        for i, x in enumerate((25, 227)):
+            layer(f"pic{i}-frame", x, 294, 192, 128, gold, visible=f"pic{i}")
+        return doc.build(ui.group("briefing-root", ui.FULL, layers))
 
     if not objectives:
         layer("base", 0, 0, 640, 480, (.05, .07, .09, 1))

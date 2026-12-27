@@ -403,10 +403,8 @@ void jkxGalakMech::TrackLaser( bool damageTick ) {
 							  MASK_SHOT_BOUNDINGBOX, this );
 		end = visual.endpos;
 		if ( jk2::GalakSpark( cutting, damageTick, spawnArgs.GetInt( "galakSparkEnd" ) - gameLocal.time ) ) {
-			// Choosing a line material must not advance the attack decision stream.
-			idRandom	choice( gameLocal.time ^ entityNumber );
-			const char *key	 = choice.RandomFloat( ) < 0.5f ? "fx_spark" : "fx_spark2";
-			const char *name = spawnArgs.GetString( key );
+			// The effect chooses the shader independently for each line.
+			const char *name = spawnArgs.GetString( "fx_spark" );
 			if ( *name ) {
 				const idMat3 normal =
 					visual.fraction < 1 && visual.c.normal.LengthSqr( ) > 0 ? visual.c.normal.ToMat3( ) : mat3_identity;

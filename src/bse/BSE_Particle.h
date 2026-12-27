@@ -171,7 +171,8 @@ public:
 				void			HandleEndOrigin( rvBSE *effect, rvParticleTemplate *pt, idVec3 *normal = NULL, idVec3 *centre = NULL );
 				void			SetLengthUsingEndOrigin( rvBSE *effect, rvParticleParms &parms, float *length );
 				void			HandleEndLength( rvBSE *effect, rvParticleTemplate *pt, rvParticleParms &parms, float *length );
-				void			Bounce( rvBSE *effect, rvParticleTemplate *pt, idVec3 endPos, idVec3 normal, float time );
+				void Bounce( rvBSE *effect, rvParticleTemplate *pt, idVec3 endPos, idVec3 normal, float time,
+							 float impactStep );
 				bool			RunPhysics( rvBSE *effect, rvSegmentTemplate *pt, float time );
 				void			CheckTimeoutEffect( rvBSE *effect, rvSegmentTemplate *st, float time );
 				dword			HandleTint( const rvBSE *effect, idVec4 &colour, float alpha );
@@ -255,6 +256,10 @@ public:
 	virtual		void			SetupElectricity( rvParticleTemplate *pt ) {}
 	virtual		void			Refresh( rvBSE *effect, rvSegmentTemplate *st, rvParticleTemplate *pt ) {}
 
+	int MaterialIndex( ) const {
+		return mMaterialIndex;
+	}
+
 				float			UpdateViewDist( const idVec3 &eyePos ) { return (mPosition - eyePos).LengthSqr(); }
 //REMOVE		unsigned int				GetSortKey( void ) { return *((int *)(&mSqrViewDist)); }
 //REMOVE	const idVec3&				GetPosition() const { return mPosition; }
@@ -271,6 +276,7 @@ protected:
 				int				mFlags;
 
 				// Fixed at spawn time
+				int				mMaterialIndex = 0;
 				float			mImpactBounce = 0.0f;
 				float			mStartTime;								// World start time of particle in seconds
 				float			mEndTime;								// End of particle's life
@@ -311,12 +317,7 @@ protected:
 
 class rvSpriteParticle : public rvParticle
 {
-	int materialIndex = 0;
-
 public:
-	int MaterialIndex( ) const {
-		return materialIndex;
-	}
 	friend		class			rvParticleTemplate;
 
 	void FinishSpawn( rvBSE *effect, rvSegment *segment, float birthTime, float fraction, const idVec3 &initOffset,
@@ -905,6 +906,7 @@ private:
 			openq4::bse::SpriteCurve mRGBCurve;
 			bool					 mPairedTint = false;
 			bool					 mRavenTail	 = false;
+			bool					 mRavenImpact = false;
 			bool					 mRavenQuad	 = false;
 			openq4::bse::SpriteCurve mLengthCurve;
 

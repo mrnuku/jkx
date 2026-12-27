@@ -17,6 +17,23 @@
 
 namespace openq4::bse {
 
+// Raven chooses media at birth. A single shader must not consume a draw.
+template<typename Draw> constexpr int ParticleMaterialIndex( int choices, Draw draw ) {
+	return choices > 1 ? draw( 0, choices - 1 ) : 0;
+}
+
+// CParticle::UpdateOrigin tests world Z after reflection and restitution,
+// ignoring lateral speed. Even a shallow upward slope can stop a spark.
+constexpr bool RestAfterImpactSP( float normalZ, float velocityZ ) {
+	return normalZ > 0.0f && velocityZ < 4.0f;
+}
+
+// A physics frame has already applied the full velocity update. Raven adds
+// a further fraction of the frame's acceleration before reflecting it.
+constexpr float ImpactAccelerationStepSP( float seconds, float fraction ) {
+	return seconds * fraction;
+}
+
 // A missing directive leaves the native envelope active. An explicit
 // zero holds the start value, even if the EFX also gives an end value.
 struct SpriteCurve {

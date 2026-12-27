@@ -7,6 +7,15 @@
 #include "../../mp/hud/Rules.h"
 
 namespace jkx {
+// The primary slot does not renumber the seven secondary buttons.
+constexpr int BriefingHitJK3MP( int x, int y ) {
+	if ( x >= 175 && x < 475 && y >= 432 && y < 458 ) {
+		return -1;
+	}
+	const int dx = x - 230;
+	return dx >= 0 && dx < 7 * 29 && dx % 29 < 24 && y >= 190 && y < 214 ? 1 + dx / 29 : 0;
+}
+
 // siege_class.menu uses three horizontal image lists. Item_SetScreenCoords
 // adds each list's one-unit border to its authored origin.
 constexpr int SiegeFeedLeftJK3MP( int feed ) {

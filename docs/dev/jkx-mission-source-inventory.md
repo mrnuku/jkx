@@ -4015,3 +4015,15 @@ For both campaigns, use, anger, pain and death callbacks resolve behavior names 
 ## XL11 campaign actors
 
 Both SP titles retain NPC_target on the spawned actor while SET_TARGET changes the spawner's final activation. SET_COPY_ORIGIN uses its source pivot. Check renamed receivers and alternate mover pivots separately. XL16 reads start, end, frame, loop and invisible properties through the converter and runtime GET paths. A shader clock and a script frame can differ. The native expression fixture covers both campaigns. Check interrupted playback on an animated receiver. XL19 preserves inventory grants while honoring lock, emplacement and rider restrictions. Only an unarmed player needs an immediate weapon. Dedicated mounted weapon identifiers remain open. See [batch evidence](jkx-presentation-source-inventory.md#xl10-campaign-character).
+
+### XL script readback
+
+XL1, XL11 and XL16 compare campaign Q3_GetFloat in both titles. ReadActorFloat
+returns the original bit masks for DONTFIRE, DONTSHOOT, ALT_FIRE and
+USE_CP_NEAREST. DONTSHOOT belongs to the target even without NPC state.
+FormatCondition now goes through the getter for the combat point comparison.
+Delay script time is a signed interval. The wait getter shares the setter’s
+receiver-specific conversion between native seconds and script milliseconds.
+Academy MP can read WAIT. Outcast MP has no corresponding campaign runner.
+Check a cleared timer and compare a raw flag against one and its full mask.
+General mixed expressions, linked death callbacks and task serials remain open.

@@ -12,6 +12,12 @@ constexpr int BoardCapacityMP( int players ) {
 	return players > 12 ? 19 : 12;
 }
 
+// CalculateRanks marks the entire run of equal scores. The score command
+// also lists spectators and connecting clients, who cannot create a tie.
+constexpr bool BoardSharesRankMP( int score, int other, bool spectator, int ping ) {
+	return !spectator && ping >= 0 && score == other;
+}
+
 // CG_GetTeamCount caps each team before reserving room for the losing
 // team's highest scorers. Keep the rest accessible by native scrolling.
 constexpr int BoardLeadingRowsMP( int first, int second, int capacity ) {
