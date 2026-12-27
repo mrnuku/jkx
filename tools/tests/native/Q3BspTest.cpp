@@ -7532,10 +7532,13 @@ static void TestIcarusVoiceMode( const char *channel, icarusSoundMode_t mode, bo
 		   "ICARUS voice did not preserve the source sample and channel mode" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *completion = silent ? "if ( !jkxWaitVoice ) { return 0; }" : "owner.jkxVoice( \"sound/jk2/jan_cue\", ";
-	Check( strstr( script, completion ) != NULL &&
-			   strstr( script, "jkxVoiceToken8 = icarus_voice_mode_task_8( owner, 0 )" ) != NULL &&
-			   strstr( script, "owner.jkxVoicePlaying( jkxVoiceToken8 )" ) != NULL,
+	const char *cue	   = strstr( script, "owner.jkxVoice( \"sound/jk2/jan_cue\", " );
+	const char *binding =
+		strstr( script, "owner.setKey( \"script_voice_voice_mode_8\", owner.getKey( \"voiceTaskToken\" )" );
+	const char *call = strstr( script, "icarus_voice_mode_task_8( owner, 0 )" );
+	Check( ( silent ? !cue && !binding : cue && binding && cue < binding ) &&
+			   strstr( script, "owner.setKey( \"script_voice_voice_mode_8\", \"\" )" ) && call &&
+			   strstr( call, "owner.jkxVoicePlaying( owner.getFloatKey( \"script_voice_voice_mode_8\" ) )" ),
 		   "ICARUS voice changed task startup or playback-based join" );
 }
 
@@ -7580,16 +7583,17 @@ static void TestIcarusNamedNavGoal( ) {
 		   "ICARUS named movement did not translate" );
 	output.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( \"post\" )" );
+	const char *start	= strstr( script, "owner.jkxStartNavGoal( \"post\" )" );
+	const char *call	= strstr( script, "icarus_named_nav_task_8( owner, 0 )" );
 	const char *midway	= strstr( script, "owner.useNamedTarget( \"midway\"" );
-	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, \"post\", jkxNavStatus8, jkxNavSerial8 )" );
+	const char *join =
+		strstr( script, "jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" ), 0, \"navtask_named_nav_8\" )" );
 	const char *arrived = strstr( script, "owner.useNamedTarget( \"arrived\"" );
-	Check( start != NULL && midway != NULL && join != NULL && arrived != NULL && start < midway && midway < join &&
-			   join < arrived &&
-			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal( \"post\" )" ) - 1,
-					   "owner.jkxStartNavGoal(" ) == NULL &&
-			   strstr( script, "thread " ) == NULL &&
-			   strstr( script, "if ( jkxNavStatus8 < 0 ) { return; }" ) != NULL &&
+	Check( start && call && midway && join && arrived && start < call && call < midway && midway < join &&
+			   join < arrived && !strstr( start + 1, "owner.jkxStartNavGoal(" ) &&
+			   !strstr( call + 1, "icarus_named_nav_task_8( owner," ) && strstr( script, "thread " ) == NULL &&
+			   strstr( start, "< 0 ) { return 0; }" ) &&
+			   strstr( start, "owner.setKey( \"navtask_named_nav_8\", owner.getKey( \"navgoal_serial\" )" ) &&
 			   strstr( script, "status = owner.jkxNavGoalStatus( goal )" ) != NULL &&
 			   strstr( script, "return status > 0;" ) != NULL,
 		   "ICARUS named movement must launch once, keep work between DO and WAIT, and gate continuation on arrival" );
@@ -8516,7 +8520,7 @@ static void TestAcademyInsertedNavigation( ) {
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *start  = strstr( script, "owner.jkxStartNavGoal( \"door\" )" );
 	Check( start && !strstr( start + 1, "owner.jkxStartNavGoal( \"door\" )" ) &&
-			   strstr( script, "jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" ), 0, owner.getKey( "
+			   strstr( script, "jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" ), 0, "
 							   "\"navtask_insertnav_" ) &&
 			   strstr( script, "owner.getKey( \"navgoal_serial\" ) != serial" ) &&
 			   strstr( script, "owner.jkxInsertAffect( \"npc_Companion\"" ),
@@ -9133,15 +9137,16 @@ static void TestIcarusNamedParameterNavGoal( char slot ) {
 	char		keyRead[ 48 ];
 	idStr::snPrintf( keyRead, sizeof( keyRead ), "owner.getKey( \"source_parm%c\" )", slot );
 	const char *capture = strstr( script, keyRead );
-	const char *start	= strstr( script, "jkxNavStatus8 = owner.jkxStartNavGoal( jkxNavGoal8 )" );
+	const char *start	= strstr( script, "owner.jkxStartNavGoal( owner.getKey( \"source_parm" );
+	const char *call	= strstr( script, "icarus_named_parm_nav_task_8( owner, 0 )" );
 	const char *delay	= strstr( script, "sys.jkxWaitMS( 750.000000000 );" );
-	const char *join	= strstr( script, "jkxIcarusJoinNavGoal( owner, jkxNavGoal8, jkxNavStatus8, jkxNavSerial8 )" );
-	Check( capture != NULL && start != NULL && delay != NULL && join != NULL && capture < start && start < delay &&
+	const char *join	= strstr(
+		script, "jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" ), 0, \"navtask_named_parm_nav_8\" )" );
+	Check( capture && start && call && delay && join && start < capture && capture < call && call < delay &&
 			   delay < join && strstr( capture + 1, keyRead ) == NULL &&
-			   strstr( start, "jkxNavSerial8 = owner.getKey( \"navgoal_serial\" )" ) &&
-			   strstr( start + sizeof( "jkxNavStatus8 = owner.jkxStartNavGoal(" ) - 1, "owner.jkxStartNavGoal(" ) ==
-				   NULL &&
-			   strstr( script, "icarus_named_parm_nav_task_8" ) == NULL,
+			   strstr( start, "owner.setKey( \"navtask_named_parm_nav_8\", owner.getKey( \"navgoal_serial\" )" ) &&
+			   !strstr( start + 1, "owner.jkxStartNavGoal(" ) &&
+			   !strstr( call + 1, "icarus_named_parm_nav_task_8( owner," ),
 		   "named movement must resolve once at DO, preserve the intervening delay and join the same movement" );
 
 	unsigned char direct[ 128 ];
@@ -9556,7 +9561,8 @@ static void TestIcarusActorPatrol( ) {
 	const char *loop   = strstr( native, "while ( !!owner && owner.getHealth() > 0 )" );
 	const char *yield  = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
 	const char *guard  = yield != NULL ? strstr( yield, "if ( !owner || owner.getHealth() <= 0 )" ) : NULL;
-	Check( guard != NULL && strstr( guard, "jkxStartNavGoal(" ) != NULL &&
+	Check( guard && strstr( native, "owner.jkxStartNavGoal( owner.getKey( \"source_parm1\" ) )" ) &&
+			   strstr( guard, "icarus_patrol_task_" ) && strstr( guard, "jkxIcarusJoinNavGoal(" ) &&
 			   strstr( guard, "jkxWaitForParm( 3 )" ) != NULL,
 		   "actor patrol lost cooperative yield, owner lifetime, navigation, or authored delay" );
 	const int extra = AddIcarusLoopFixtureBlock( bytes, offset, 31, 0 );
@@ -9569,7 +9575,11 @@ static void TestIcarusThreePointPatrol( ) {
 	const char *const tasks[]	   = { "nav_patrol1", "nav_patrol2", "nav_patrol3" };
 	const char *const parameters[] = { "SET_PARM1", "SET_PARM2", "SET_PARM3" };
 	int				  offset	   = 8;
+	int				  third		   = 0;
 	for ( int leg = 0; leg < 3; ++leg ) {
+		if ( leg == 2 ) {
+			third = offset;
+		}
 		offset = AddIcarusRunFixtureText( bytes, offset, 41, tasks[ leg ] );
 		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 4 );
 		offset = AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
@@ -9599,7 +9609,12 @@ static void TestIcarusThreePointPatrol( ) {
 	output.bytes.Append( 0 );
 	const char *native = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *loop   = strstr( native, "while ( !!owner && owner.getHealth() > 0 )" );
-	Check( loop != NULL && strstr( loop, "source_parm3" ) != NULL && strstr( loop, "jkxWaitForParm( 4 )" ) != NULL,
+	char		call[ 80 ];
+	idStr::snPrintf( call, sizeof( call ), "icarus_gonk_task_%d( owner, 0 )", third );
+	const char *move = loop ? strstr( loop, call ) : NULL;
+	const char *join = move ? strstr( move, "jkxIcarusJoinNavGoal(" ) : NULL;
+	Check( join && strstr( native, "owner.jkxStartNavGoal( owner.getKey( \"source_parm3\" ) )" ) &&
+			   strstr( join, "jkxWaitForParm( 4 )" ),
 		   "Gonk patrol lost its third authored leg or delay" );
 }
 

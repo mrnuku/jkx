@@ -157,7 +157,9 @@ static void TestIcarusMixedActorTask( ) {
 		offset = AddCameraFixtureText( bytes, offset, order[ 0 ] );
 		offset = AddCameraFixtureText( bytes, offset, order[ 1 ] );
 	}
-	offset			  = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	// The first WAIT on a fresh script invocation cannot inherit prior orders.
+	offset			  = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "mix" );
 	const int afterDo = AddIcarusRunFixtureText( bytes, offset, ID_DO, "mix" );
 	for ( int delayed = 0; delayed < 2; ++delayed ) {
 		offset = afterDo;
@@ -191,10 +193,18 @@ static void TestIcarusMixedActorTask( ) {
 				lower ? strstr( lower, "owner.setKey( \"script_lower_mix_8\", owner.getKey( \"anim_task_serial\" )" )
 					  : NULL;
 			const char *call	 = "icarus_mix_task_8( owner, 0 )";
-			const char *dispatch = lowerKey ? strstr( lowerKey, call ) : NULL;
-			const char *join	 = delayed && dispatch ? strstr( dispatch, "sys.jkxWaitMS( 25." ) : dispatch;
-			const char *wait	 = nav ? strstr( nav, "sys.waitFrame()" ) : NULL;
-			Check( join && wait && wait > join && !strstr( dispatch + 1, call ),
+			const char *dispatch   = lowerKey ? strstr( lowerKey, call ) : NULL;
+			const char *join	   = delayed && dispatch ? strstr( dispatch, "sys.jkxWaitMS( 25." ) : dispatch;
+			const char *entry	   = lowerKey ? strstr( lowerKey, "void icarus_mix( entity owner ) {" ) : NULL;
+			const char *upperReset = entry ? strstr( entry, "owner.setKey( \"script_upper_mix_8\", \"\" )" ) : NULL;
+			const char *lowerReset = entry ? strstr( entry, "owner.setKey( \"script_lower_mix_8\", \"\" )" ) : NULL;
+			const char *firstWait  = entry ? strstr( entry, "owner.getKey( \"script_upper_mix_8\" )" ) : NULL;
+			const char *wait	   = nav ? strstr( nav, "sys.waitFrame()" ) : NULL;
+			Check( upperReset && lowerReset && firstWait && dispatch && upperReset < firstWait &&
+					   lowerReset < firstWait && firstWait < dispatch,
+				   "Mixed receiver retained prior invocation tokens before the first WAIT" );
+			Check( join && wait && entry && wait > entry && strstr( join, "sys.waitFrame()" ) &&
+					   !strstr( dispatch + 1, call ),
 				   "Mixed DO waited before dispatching all channels or WAIT restarted the task" );
 			Check( join && strstr( join, "\"script_upper_mix_8\"" ) && strstr( join, "\"anim_task_upper\"" ) &&
 					   strstr( join, "\"script_lower_mix_8\"" ) && strstr( join, "\"anim_task_lower\"" ),
@@ -419,7 +429,93 @@ static void TestIcarusNestedTasks( ) {
 	}
 }
 
+// AFFECT starts a new native thread, but the actor retains the named group.
+// The second AFFECT must only read the token issued by the first one.
+static void TestIcarusSingleChannelTasks( ) {
+	using namespace ravenIcarus;
+	for ( int mode = 0; mode < 3; ++mode ) {
+		const bool arena = mode == 2;
+		for ( int kind = 0; kind < 2; ++kind ) {
+			const bool	  voice		   = kind == 0;
+			unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+			int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, ID_AFFECT, 2 );
+			offset					   = AddCameraFixtureText( bytes, offset, "guard" );
+			const int task			   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+			offset					   = AddIcarusRunFixtureText( bytes, task, ID_TASK, "action" );
+			offset					   = AddIcarusLoopFixtureBlock( bytes, offset, voice ? ID_SOUND : ID_SET, 2 );
+			offset					   = AddCameraFixtureText( bytes, offset,
+															   voice   ? "CHAN_VOICE"
+															   : arena ? "SET_ANIM_UPPER"
+																	   : "SET_NAVGOAL" );
+			offset = AddCameraFixtureText( bytes, offset, voice ? "sound/jan.wav" : arena ? "BOTH_CONSOLE1" : "post" );
+			const int end = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+			for ( int nested = 0; nested < 2; ++nested ) {
+				offset = end;
+				if ( nested ) {
+					offset = AddIcarusRunFixtureText( bytes, offset, ID_TASK, "outer" );
+					offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "action" );
+					offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+				}
+				offset					 = AddIcarusRunFixtureText( bytes, offset, ID_DO, nested ? "outer" : "action" );
+				offset					 = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+				offset					 = AddIcarusLoopFixtureBlock( bytes, offset, ID_AFFECT, 2 );
+				offset					 = AddCameraFixtureText( bytes, offset, "guard" );
+				offset					 = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+				offset					 = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+				offset					 = AddIcarusLoopFixtureNumber( bytes, offset, 25.0f );
+				offset					 = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "action" );
+				offset					 = AddIcarusRunFixtureText( bytes, offset, ID_USE, "between" );
+				offset					 = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "action" );
+				offset					 = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+				icarusVoiceFixture_t cue = { arena ? ICARUS_SOUND_ARENA : ICARUS_SOUND_DEFAULT, 0, false };
+				icarusView_t		 view;
+				icarusTranslation_t	 result;
+				icarusRunFixture_t	 child = { };
+				char				 failure[ 512 ];
+				uint64_t			 work = 100000;
+				testFile_t			 file;
+				Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+						   WriteIcarusScriptWithRuns( view, "scenes/start", "single", &file, result, failure, work,
+													  LoadIcarusRunFixture, &child, TestIcarusVoiceSample, &cue, false,
+													  false, arena ) &&
+						   cue.calls == ( voice ? 1 : 0 ),
+					   "Single-channel task lost across AFFECT threads" );
+				file.bytes.Append( 0 );
+				const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+				const char *key	   = voice ? "script_voice" : arena ? "script_upper" : "navtask";
+				char		call[ 96 ];
+				char		store[ 128 ];
+				char		read[ 128 ];
+				idStr::snPrintf( call, sizeof( call ), "icarus_single_task_%d( owner, 0 )", task );
+				idStr::snPrintf( store, sizeof( store ), "owner.setKey( \"%s_single_%d\", owner.getKey( \"%s\" )", key,
+								 task,
+								 voice	 ? "voiceTaskToken"
+								 : arena ? "anim_task_serial"
+										 : "navgoal_serial" );
+				if ( !voice && !arena ) {
+					idStr::snPrintf(
+						read, sizeof( read ),
+						"jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" ), 0, \"navtask_single_%d\" )",
+						task );
+				} else {
+					idStr::snPrintf( read, sizeof( read ), "owner.%s( \"%s_single_%d\" )",
+									 voice ? "getFloatKey" : "getKey", key, task );
+				}
+				const char *dispatch = strstr( script, call );
+				const char *delay	 = strstr( script, "sys.jkxWaitMS( 25." );
+				const char *first	 = delay ? strstr( delay, read ) : NULL;
+				const char *between	 = delay ? strstr( delay, "owner.useNamedTarget( \"between\"" ) : NULL;
+				Check( dispatch && !strstr( dispatch + 1, call ) && strstr( script, store ) && first && between &&
+						   first < between && strstr( between, read ) && !strstr( script, "jkxVoiceToken" ) &&
+						   !strstr( script, "jkxNavStatus" ) && !strstr( script, "jkxAnimToken" ),
+					   "Repeated WAIT reissued the command or used a thread-local token" );
+			}
+		}
+	}
+}
+
 static void TestIcarusTasks( ) {
+	TestIcarusSingleChannelTasks( );
 	TestIcarusBehaviorAndRoffTasks( );
 	TestIcarusFacingTask( );
 	TestIcarusMixedActorTask( );
@@ -637,6 +733,7 @@ static void TestIcarusMovementOrders( ) {
 	offset						= AddCameraFixtureText( bytes, offset, "courtyard" );
 	offset						= AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
 	offset						= AddIcarusRunFixtureText( bytes, offset, ID_DO, "arrival" );
+	const int route				= offset;
 	offset						= AddIcarusRunFixtureText( bytes, offset, ID_TASK, "route" );
 	offset						= AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
 	offset						= AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
@@ -681,8 +778,11 @@ static void TestIcarusMovementOrders( ) {
 				   "arena must complete stubbed orders without movement waits" );
 		} else {
 			const char *start = strstr( script, "icarus_orders_task_8( owner, 0 )" );
-			const char *move  = start ? strstr( start, "owner.jkxStartNavGoal( \"goal\" )" ) : NULL;
-			Check( move && strstr( move, "sys.waitForThread( owner.getFloatKey( \"script_location_orders_8\" ) )" ) &&
+			char		call[ 80 ];
+			idStr::snPrintf( call, sizeof( call ), "icarus_orders_task_%d( owner, 0 )", route );
+			const char *move = start ? strstr( start, call ) : NULL;
+			Check( move && strstr( script, "owner.jkxStartNavGoal( \"goal\" )" ) &&
+					   strstr( move, "sys.waitForThread( owner.getFloatKey( \"script_location_orders_8\" ) )" ) &&
 					   strstr( script, "owner.jkxMatchLocation( label ) == 1" ) &&
 					   strstr( script, "jkxIcarusStartLocation( owner, \"courtyard\" )" ) &&
 					   strstr( script, "owner.jkxSetActor( \"SET_SHOT_SPACING\", 600 )" ) &&
@@ -912,9 +1012,11 @@ static void TestIcarusFrameJoin( ) {
 					   !strstr( script, "owner.jkxSetBrushFrame(" ) && !strstr( script, "anim_pending" ),
 				   "arena entered campaign frame wait" );
 		} else {
-			const char *issued = strstr( script, "jkxFrameSerial8 = owner.getKey( \"anim_serial\" )" );
-			const char *used   = issued ? strstr( issued, "owner.useNamedTarget( \"bell\"" ) : NULL;
-			Check( used && strstr( used, "owner.getKey( \"anim_serial\" ) == jkxFrameSerial8" ) &&
+			const char *issued =
+				strstr( script, "owner.setKey( \"script_frame_frames_8\", owner.getKey( \"anim_serial\" ) );" );
+			const char *used = issued ? strstr( issued, "owner.useNamedTarget( \"bell\"" ) : NULL;
+			Check( used &&
+					   strstr( used, "owner.getKey( \"anim_serial\" ) == owner.getKey( \"script_frame_frames_8\" )" ) &&
 					   strstr( used, "owner.getFloatKey( \"anim_pending\" )" ),
 				   "frame wait blocked DO or lost its generation" );
 		}

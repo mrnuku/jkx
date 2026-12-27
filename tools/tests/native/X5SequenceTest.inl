@@ -110,9 +110,11 @@ static void TestIcarusSequence( ) {
 
 	// Routing registers both declarations before the DO. The last body
 	// supplies the gait and the outstanding ID joined after the delay.
+	int lastTask = 0;
 	offset = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "patrol" );
 	for ( int i = 0; i < 2; ++i ) {
 		if ( i ) {
+			lastTask = offset;
 			offset = AddIcarusRunFixtureText( bytes, offset, ID_TASK, "patrol" );
 		}
 		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
@@ -138,9 +140,14 @@ static void TestIcarusSequence( ) {
 	const char *walk = strstr( script, "jkxSetActor( \"SET_WALKING\", 0 )" );
 	const char *run	 = walk ? strstr( walk, "jkxSetActor( \"SET_RUNNING\", 1 )" ) : NULL;
 	const char *move = run ? strstr( run, "jkxStartNavGoal( \"second\" )" ) : NULL;
-	wait			 = move ? strstr( move, "sys.jkxWaitMS( 300.000000000 )" ) : NULL;
-	Check( wait && strstr( wait, "jkxIcarusJoinNavGoal( owner, \"second\"" ) &&
-			   !strstr( script, "jkxStartNavGoal( \"first\" )" ),
+	char		lastCall[ 80 ];
+	char		lastKey[ 80 ];
+	idStr::snPrintf( lastCall, sizeof( lastCall ), "icarus_patrol_task_%d( owner, 0 )", lastTask );
+	idStr::snPrintf( lastKey, sizeof( lastKey ), "\"navtask_patrol_%d\"", lastTask );
+	const char *issue  = move ? strstr( move, lastCall ) : NULL;
+	wait			   = issue ? strstr( issue, "sys.jkxWaitMS( 300.000000000 )" ) : NULL;
+	const char *joined = wait ? strstr( wait, "jkxIcarusJoinNavGoal(" ) : NULL;
+	Check( joined && strstr( joined, lastKey ) && !strstr( script, "icarus_patrol_task_8( owner, 0 )" ),
 		   "Named task lost last binding, gait order or delayed join" );
 
 	offset						   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "scene" );
