@@ -12,6 +12,21 @@ void jkx::DrawControls( ) {
 	state->document->SetStateFloat( "group", state->group );
 	state->document->SetStateFloat( "focus", state->row );
 	state->document->SetStateBool( "waiting", state->waiting );
+	if ( state->group == 8 ) {
+		for ( int i = 0; i < state->Count( ); ++i ) {
+			const idStr slot = state->Slot( i );
+			if ( !MenuEqual( page.GetString( slot + "_type" ), "slider" ) ) {
+				continue;
+			}
+			const char *command = page.GetString( slot + "_command" );
+			float		value	= 0;
+			if ( ReadControlOption( command, value ) ) {
+				const float t =
+					ControlFraction( value, page.GetFloat( slot + "_min" ), page.GetFloat( slot + "_max" ) );
+				state->document->SetStateFloat( MenuEqual( command, "sensitivity" ) ? "sensitivity" : "threshold", t );
+			}
+		}
+	}
 	state->document->StateChanged( gameLocal.realClientTime );
 	state->document->Redraw( gameLocal.realClientTime );
 	renderSystem->SetUseUIViewportFor2D( false );
@@ -49,13 +64,15 @@ void jkx::DrawControls( ) {
 			color.w = 1;
 		}
 		// Both controlbutton actions restore the title color on siblings.
-
 		if ( group >= 0 ) {
 			color = group == state->group ? colorWhite
 					: state->academy	  ? idVec4( 1, .682f, 0, 1 )
 										  : idVec4( .64f, .65f, 1, 1 );
 		}
-		if ( action >= 0 && !ControlCommand( action ) ) {
+		const bool preference  = ControlPreference( state->group, i );
+		float	   value	   = 0;
+		const bool unavailable = preference && !ReadControlOption( page.GetString( slot + "_command" ), value );
+		if ( unavailable || ( action >= 0 && !ControlCommand( action ) ) ) {
 			color *= .5f;
 		} else if ( i == state->row && i != -2 ) {
 			desc  = page.GetString( slot + "_desc" );
@@ -70,7 +87,14 @@ void jkx::DrawControls( ) {
 					 : rect.z > 0 ? rect.z
 								  : 500,
 					 color, face, scale, page.GetInt( slot + "_textalign" ), y, bottom, false );
-		if ( i >= 0 && ControlCommand( action ) ) {
+		if ( preference && !unavailable && !MenuEqual( page.GetString( slot + "_type" ), "slider" ) ) {
+			const char *label = MenuEqual( page.GetString( slot + "_type" ), "multi" )
+									? va( "autoswitch%d_text", idMath::ClampInt( 0, 2, int( value ) ) )
+								: value ? "yes_text"
+										: "no_text";
+			SetupTextMP( common->GetLocalizedString( page.GetString( label ) ), x + 8, y, rect.z - offset - 8, color,
+						 face, scale, 0, y, bottom, false );
+		} else if ( i >= 0 && ControlCommand( action ) ) {
 			SetupTextMP( state->keys[ action ].c_str( ), x + 8, y, rect.z - offset - 8, color, face, scale, 0, y,
 						 bottom, false );
 		}

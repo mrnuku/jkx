@@ -54,6 +54,11 @@ static bool Session_ControlInput( const sysEvent_t &event ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicControls move %d %d", event.evValue, event.evValue2 ) );
 		return true;
 	}
+	if ( state < 0 && event.evType == SE_KEY && !event.evValue2 &&
+		 ( event.evValue == K_MOUSE1 || event.evValue == K_MOUSE2 || event.evValue == K_MOUSE3 ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicControls enddrag" );
+		return true;
+	}
 	if ( event.evType != SE_KEY || !event.evValue2 ) {
 		return event.evType == SE_CHAR || event.evType == SE_MOUSE;
 	}
@@ -83,15 +88,19 @@ static bool Session_ControlInput( const sysEvent_t &event ) {
 		return true;
 	}
 	const char *action = NULL;
-	if ( escape || key == K_MOUSE2 || key == K_JOY4 ) {
+	if ( escape || key == K_JOY4 ) {
 		action = "close";
+	} else if ( key == K_MOUSE2 || key == K_MOUSE3 ) {
+		action = key == K_MOUSE2 ? "rightclick" : "middleclick";
+	} else if ( key == K_MWHEELUP || key == K_MWHEELDOWN ) {
+		action = key == K_MWHEELUP ? "wheelup" : "wheeldown";
 	} else if ( key == K_LEFTARROW || key == K_KP_LEFTARROW || key == K_JOY11 ) {
 		action = "previous";
 	} else if ( key == K_RIGHTARROW || key == K_KP_RIGHTARROW || key == K_JOY12 ) {
 		action = "next";
-	} else if ( key == K_UPARROW || key == K_KP_UPARROW || key == K_MWHEELUP || key == K_JOY9 ) {
+	} else if ( key == K_UPARROW || key == K_KP_UPARROW || key == K_JOY9 ) {
 		action = "up";
-	} else if ( key == K_DOWNARROW || key == K_KP_DOWNARROW || key == K_MWHEELDOWN || key == K_JOY10 || key == K_TAB ) {
+	} else if ( key == K_DOWNARROW || key == K_KP_DOWNARROW || key == K_JOY10 || key == K_TAB ) {
 		action = "down";
 	} else if ( key == K_MOUSE1 ) {
 		action = "click";

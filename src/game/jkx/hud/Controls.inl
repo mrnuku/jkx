@@ -5,6 +5,15 @@ namespace jkx {
 static idCVar	  ui_classicControls( "ui_classicControls", "0", CVAR_GAME | CVAR_ROM | CVAR_INTEGER,
 									  "Classic bindings: 0 closed, -1 browsing, positive capture slot" );
 static controls_t controls;
+#include "ControlOptions.inl"
+
+bool ReadControlOption( const char *command, float &value ) {
+	if ( !ControlOptionAvailable( command ) ) {
+		return false;
+	}
+	value = ControlOptionValue( command );
+	return true;
+}
 
 void CloseControls( ) {
 	if ( !controls.document ) {
@@ -48,23 +57,33 @@ static void OpenControls( ) {
 	const char	 *title	  = academy ? "jk3" : "jk2";
 	const idDict *page =
 		gameLocal.FindEntityDefDict( va( "%s/hud/controls_%s", title, gameLocal.isMultiplayer ? "mp" : "sp" ), false );
-	if ( !page ) {
+	if ( !page || page->GetInt( "prefs_count" ) != 2 ) {
 		return;
 	}
 	// Academy inserts the concussion rifle before rockets. Bind by the
 	// exported command rather than applying a visual row number as an impulse.
 	bool		seen[ ControlSlots ] = { };
 	for ( int group = 0; group < ControlGroups; ++group ) {
-		const int count = ControlCount( group, academy, gameLocal.isMultiplayer );
-		if ( count > ControlLimit ||
-			 page->GetInt( group ? va( "%s_count", controls_t::Prefix( group ) ) : "count" ) != count ) {
+		int count = ControlCount( group, academy, gameLocal.isMultiplayer );
+		if ( group == 8 && count == 9 && page->GetInt( "joy_count" ) == 8 ) {
+			count = 8;
+		}
+		if ( count > ControlLimit || page->GetInt( group ? va( "%s_count", controls_t::Prefix( group ) ) : "count" ) !=
+										 count - ( group == 7 ? 2 : 0 ) ) {
 			common->Warning( "Incomplete %s Classic controls group %d", title, group );
 			return;
 		}
 		controls.group = group;
 		for ( int i = 0; i < count; ++i ) {
 			const idStr slot   = controls.Slot( i );
-			const int	action = ControlRow( page->GetString( slot + "_command" ) );
+			if ( ControlPreference( group, i ) ) {
+				if ( !page->FindKey( slot + "_command" ) || !page->FindKey( slot + "_type" ) ) {
+					return;
+				}
+				controls.actions[ group ][ i ] = -1;
+				continue;
+			}
+			const int action = ControlRow( page->GetString( slot + "_command" ) );
 			if ( action < 0 || seen[ action ] || ( group == 0 && action != i ) ) {
 				common->Warning( "Invalid %s binding at %s", title, slot.c_str( ) );
 				return;
@@ -78,7 +97,8 @@ static void OpenControls( ) {
 	if ( !document ) {
 		return;
 	}
-	static const char *const commonArt[]  = { "menu_box_ingame", "menu_blendbox", "menu_buttonback2", NULL };
+	static const char *const commonArt[]  = { "menu_box_ingame", "menu_blendbox", "menu_buttonback2",
+											  "slider",			 "sliderthumb",	  NULL };
 	static const char *const outcastArt[] = { "menu1", "menu3", "menu4", "menu_box1", "menu_line", NULL };
 	static const char *const academyArt[] = { "jediacademy",		  "main_background",  "main_centerblue",
 											  "menu_boxes_left",	  "menu_boxes_right", "menu_side_text",
@@ -120,6 +140,37 @@ static int ControlHit( ) {
 		}
 	}
 	return -2;
+}
+
+static void ChangeControlOption( bool reverse, bool mouse ) {
+	const idDict &page	  = *controls.page;
+	const idStr	  slot	  = controls.Slot( controls.row );
+	const char	 *command = page.GetString( slot + "_command" );
+	float		  current = 0;
+	if ( !ReadControlOption( command, current ) ) {
+		return;
+	}
+	const char *type = page.GetString( slot + "_type" );
+	if ( MenuEqual( type, "slider" ) ) {
+		const float low	  = page.GetFloat( slot + "_min" );
+		const float high  = page.GetFloat( slot + "_max" );
+		const float width = ControlTrack( controls.multiplayer );
+		const float left  = page.GetVec4( slot + "_rect" ).x + page.GetFloat( slot + "_textalignx" ) + 8;
+		if ( mouse && !controls.dragging ) {
+			if ( controls.x <= left - 6 || controls.x >= left + width ) {
+				return;
+			}
+			// Only pressing the thumb starts a drag. Clicking the bar sets once.
+			controls.dragging = idMath::Fabs( controls.x - left - width * ControlFraction( current, low, high ) ) < 6;
+		}
+		const float fraction = mouse ? ControlFraction( controls.x, left, left + width )
+									 : ControlFraction( current, low, high ) + ( reverse ? -1.f : 1.f ) / width;
+		SetControlOption( command, low + ( high - low ) * idMath::ClampFloat( 0, 1, fraction ) );
+	} else if ( MenuEqual( type, "multi" ) ) {
+		SetControlOption( command, ControlChoice( int( current ), controls.academy, reverse ) );
+	} else if ( MenuEqual( type, "yesno" ) ) {
+		SetControlOption( command, current == 0 ? 1 : 0 );
+	}
 }
 
 void ControlsCommand( const idCmdArgs &args ) {
@@ -165,7 +216,33 @@ void ControlsCommand( const idCmdArgs &args ) {
 		controls.pointer = true;
 		controls.x		 = MenuCursor( controls.x, atoi( args.Argv( 2 ) ), 640 );
 		controls.y		 = MenuCursor( controls.y, atoi( args.Argv( 3 ) ), 480 );
-		controls.row	 = ControlHit( );
+		if ( controls.dragging ) {
+			ChangeControlOption( false, true );
+			return;
+		}
+		controls.row = ControlHit( );
+		return;
+	}
+	controls.dragging = false;
+	if ( !idStr::Icmp( op, "enddrag" ) ) {
+		return;
+	}
+	const bool right	 = !idStr::Icmp( op, "rightclick" );
+	const bool middle	 = !idStr::Icmp( op, "middleclick" );
+	const bool wheelUp	 = !idStr::Icmp( op, "wheelup" );
+	const bool wheelDown = !idStr::Icmp( op, "wheeldown" );
+	if ( right || middle ) {
+		controls.row = ControlHit( );
+		if ( ControlPreference( controls.group, controls.row ) ) {
+			ChangeControlOption( right, true );
+		} else if ( right ) {
+			CloseControls( );
+		}
+		return;
+	}
+	if ( ( wheelUp || wheelDown ) && controls.academy && controls.pointer && controls.group == 7 &&
+		 controls.row == 1 ) {
+		ChangeControlOption( wheelDown, false );
 		return;
 	}
 	const bool previous = !idStr::Icmp( op, "previous" );
@@ -175,8 +252,8 @@ void ControlsCommand( const idCmdArgs &args ) {
 		controls.pointer = false;
 		return;
 	}
-	const bool up = !idStr::Icmp( op, "up" );
-	if ( up || !idStr::Icmp( op, "down" ) ) {
+	const bool up = wheelUp || !idStr::Icmp( op, "up" );
+	if ( up || wheelDown || !idStr::Icmp( op, "down" ) ) {
 		controls.pointer = false;
 		controls.row	 = StepControl( controls.row, up ? -1 : 1, controls.Count( ) );
 		return;
@@ -200,6 +277,10 @@ void ControlsCommand( const idCmdArgs &args ) {
 			controls.row	 = 0;
 			controls.pointer = false;
 		}
+		return;
+	}
+	if ( ControlPreference( controls.group, controls.row ) ) {
+		ChangeControlOption( false, click );
 		return;
 	}
 	if ( controls.row >= 0 &&

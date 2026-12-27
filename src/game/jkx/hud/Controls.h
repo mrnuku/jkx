@@ -11,23 +11,27 @@ struct controls_t {
 	int				 x;
 	int				 y;
 	bool			 pointer;
+	bool			 dragging;
 	bool			 waiting;
 	bool			 academy;
 	bool			 multiplayer;
 	idStr			 keys[ ControlSlots ];
 
 	int Count( ) const {
-		return ControlCount( group, academy, multiplayer );
+		return group == 8 ? page->GetInt( "joy_count" ) : ControlCount( group, academy, multiplayer );
 	}
 
 	static const char *Prefix( int groupIndex ) {
-		static const char *const prefixes[ ControlGroups ] = { "row",	   "attack",	"weapon", "force",
-															   "forceAlt", "inventory", "quick",  "other" };
+		static const char *const prefixes[ ControlGroups ] = { "row",		"attack", "weapon", "force", "forceAlt",
+															   "inventory", "quick",  "other",	"joy" };
 		return prefixes[ groupIndex ];
 	}
 
 	const char *Slot( int index ) const {
 		if ( index >= 0 ) {
+			if ( group == 7 ) {
+				return index < 2 ? va( "prefs%d", index ) : va( "other%d", index - 2 );
+			}
 			return va( "%s%d", Prefix( group ), index );
 		}
 		switch ( index ) {
@@ -50,6 +54,7 @@ struct controls_t {
 };
 
 const controls_t *CurrentControls( );
+bool ReadControlOption( const char *command, float &value );
 void CloseControls( );
 void DrawControls( );
 void ControlsCommand( const idCmdArgs &args );

@@ -21,6 +21,28 @@ def check_controls(game):
             fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))
             if int(fields["count"]) != len(actions) or not fields["status_text"] or not fields["join_text"]:
                 raise ValueError(f"Incomplete {title}{mode} movement layout")
+            for key in ("yes", "no", "autoswitch0", "autoswitch1", "autoswitch2", "joy", "other"):
+                if not fields[key + "_text"]:
+                    raise ValueError(f"Missing {title}{mode} {key} label")
+            joy = ["cl_freelook", "sensitivity", "ui_mousePitch", "m_filter", "in_joystick",
+                   "joy_threshold", "joy_xbutton", "joy_ybutton"]
+            if mode == "sp" and title == "jk3":
+                joy = ["ui_mousePitch", "m_filter", "sensitivity", "in_joystick", "joy_xbutton", "joy_ybutton",
+                       "joy_threshold", "use_ff"]
+            elif mode == "sp" and int(fields["joy_count"]) == 9:
+                joy.insert(4, "use_ff")
+            for prefix, rows in (("joy", joy), ("prefs", ["cl_run", "cg_autoswitch"])):
+                if int(fields[prefix + "_count"]) != len(rows):
+                    raise ValueError(f"Check {title}{mode} {prefix} count")
+                for i, command in enumerate(rows):
+                    item = f"{prefix}{i}"
+                    limits = {"sensitivity": (5, 2, 30), "joy_threshold": (.15, .05, .75)}
+                    kind = "slider" if command in limits else "multi" if command == "cg_autoswitch" else "yesno"
+                    if fields[item + "_command"] != command or fields[item + "_type"] != kind:
+                        raise ValueError(f"Check {title}{mode} {command} option")
+                    if kind == "slider" and tuple(float(fields[item + suffix]) for suffix in
+                                                  ("_default", "_min", "_max")) != limits[command]:
+                        raise ValueError(f"Check {title}{mode} {command} range")
             attacks = ["+attack", "+altattack", "saberAttackCycle"]
             if title != "jk2" or mode != "mp":
                 attacks.append("+use")
@@ -90,7 +112,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} controls labels for {language}")
-    print("Verified staged controls document, 25 groups, 228 rows and eight language tables")
+    print("Verified staged controls document, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
 def check_languages(game):

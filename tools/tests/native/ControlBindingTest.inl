@@ -73,9 +73,9 @@ static_assert( ControlMapsTo( "automap_toggle", "toggle cg_drawRadar" ) );
 
 constexpr bool ControlLayout( bool academy, bool multiplayer, int force, int second, int items, int quick, int other ) {
 	using namespace jkx;
-	const int counts[] = { force, second, items, quick, other };
+	const int counts[] = { force, second, items, quick, other + 2, !academy && !multiplayer ? 9 : 8 };
 	int		  last	   = 2;
-	for ( int group = 3; group <= 7; ++group ) {
+	for ( int group = 3; group < ControlGroups; ++group ) {
 		if ( ControlTab( -5 - group ) != group || ControlCount( group, academy, multiplayer ) != counts[ group - 3 ] ) {
 			return false;
 		}
@@ -96,6 +96,14 @@ static_assert( ControlLayout( false, false, 10, 0, 8, 5, 0 ) );
 static_assert( ControlLayout( false, true, 7, 10, 7, 0, 5 ) );
 static_assert( ControlLayout( true, false, 15, 0, 0, 5, 1 ) );
 static_assert( ControlLayout( true, true, 7, 10, 0, 0, 12 ) );
+static_assert( jkx::ControlPreference( 7, 0 ) && jkx::ControlPreference( 7, 1 ) && !jkx::ControlPreference( 7, 2 ) );
+static_assert( jkx::ControlPreference( 8, 7 ) && !jkx::ControlPreference( 8, -1 ) );
+static_assert( jkx::ControlFraction( -1, 0, 10 ) == 0 && jkx::ControlFraction( 16, 2, 30 ) == .5f &&
+			   jkx::ControlFraction( 35, 2, 30 ) == 1 );
+static_assert( jkx::ControlFraction( 6, 6, 6 ) == 0 && jkx::ControlTrack( true ) == 96 &&
+			   jkx::ControlTrack( false ) == 128 );
+static_assert( jkx::ControlChoice( 0, true, true ) == 2 && jkx::ControlChoice( 0, false, true ) == 1 &&
+			   jkx::ControlChoice( 2, false, false ) == 0 );
 static_assert( jkx::ControlTab( -1 ) == 0 && jkx::ControlTab( -6 ) == 1 && jkx::ControlTab( -7 ) == 2 );
 static_assert( jkx::ControlTab( -2 ) < 0 && jkx::ControlTab( 0 ) < 0 );
 static_assert( jkx::StepControl( 0, -1, jkx::ControlCount( 1, true, true ) ) == 10 );

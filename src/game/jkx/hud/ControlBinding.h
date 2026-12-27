@@ -28,7 +28,7 @@ constexpr int StepControl( int row, int step, int count = ControlRows ) {
 
 // Keep the focus IDs of the original three binding groups. The other
 // negative IDs belong to the description, resume, back and heading items.
-constexpr int ControlGroups	  = 8;
+constexpr int ControlGroups	  = 9;
 constexpr int ControlLimit	  = 15;
 constexpr int FirstControlTab = -ControlGroups - 4;
 
@@ -55,7 +55,9 @@ constexpr int ControlCount( int group, bool academy, bool multiplayer ) {
 		case 6:
 			return multiplayer ? 0 : 5;
 		case 7:
-			return academy ? ( multiplayer ? 12 : 1 ) : multiplayer ? 5 : 0;
+			return 2 + ( academy ? ( multiplayer ? 12 : 1 ) : multiplayer ? 5 : 0 );
+		case 8:
+			return !academy && !multiplayer ? 9 : 8;
 		default:
 			return 0;
 	}
@@ -72,6 +74,25 @@ constexpr int StepControlTab( int group, int step, bool academy, bool multiplaye
 		}
 	}
 	return -1;
+}
+
+constexpr bool ControlPreference( int group, int row ) {
+	return row >= 0 && ( group == 8 || ( group == 7 && row < 2 ) );
+}
+
+// Scroll_Slider_ThumbFunc keeps the original thumb captured even after
+// leaving its row, clamping the horizontal cursor to the track.
+constexpr float ControlFraction( float value, float low, float high ) {
+	return high <= low || value <= low ? 0.f : value >= high ? 1.f : ( value - low ) / ( high - low );
+}
+
+constexpr float ControlTrack( bool multiplayer ) {
+	return multiplayer ? 96.f : 128.f;
+}
+
+constexpr int ControlChoice( int current, bool academy, bool reverse ) {
+	// The original Outcast multi handler advances on either mouse button.
+	return StepControl( current, academy && reverse ? -1 : 1, 3 );
 }
 
 // Campaign Item_Bind_HandleKey greys the other items while waiting.

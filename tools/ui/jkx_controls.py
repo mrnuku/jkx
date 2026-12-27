@@ -46,9 +46,31 @@ def controls_document() -> dict:
 
     # Group numbers and negative tab focus values are shared by all layouts.
     tabs = (("movement", -1), ("attack", -6), ("weapons", -7), ("force", -8),
-            ("force2", -9), ("inventory", -10), ("quick", -11), ("other", -12))
+            ("force2", -9), ("inventory", -10), ("quick", -11), ("other", -12), ("joy", -13))
 
-    def page(name, condition, layers, title, button, row, bindings):
+    def sliders(name, layers, rows, x, sensitivity_y, threshold_y):
+        # Item_Slider_Paint uses the label's right edge + 8. The PC campaign
+        # thumb is level with the bar, while MP extends it two units each way.
+        mp = name.endswith("mp")
+        span = 96 if mp else 128
+        visible = op("==", group, 8)
+        for state, y, slot in (("sensitivity", sensitivity_y, 4 if name == "jk3sp" else 3),
+                               ("threshold", threshold_y, 9)):
+            active = op("==", focus, rows.index(slot))
+            for image in ("slider", "sliderthumb"):
+                node = f"{name}-{state}-{image}"
+                thumb = image == "sliderthumb"
+                top = y + (-2 if thumb else 0) if mp else y + 2
+                layers.append(picture(node, image, x - 6 if thumb else x, top, 12 if thumb else span,
+                                      20 if mp and thumb else 16, show=visible))
+                if name.startswith("jk3"):
+                    tint = [sel(active, 1, channel) for channel in (.615, .615, .956)] + [1]
+                    doc.bind(node + ".tint", node, "image-color", tint)
+                if thumb:
+                    left = op("+", x - 6, op("*", S(doc.number(state)), span))
+                    doc.bind(node + ".left", node, "left", op("*", left, 100 / 640))
+
+    def page(name, condition, layers, title, button, row, bindings, slider_layout):
         heading = (.549, .854, 1, 1) if name in ("jk3sp", "jk3mp") else (1, 1, 1, 1)
         layers.append(picture(name + "-title", "menu_blendbox", *title, additive=True, tint=heading))
         left, w, h = button
@@ -60,8 +82,8 @@ def controls_document() -> dict:
             layers.append(picture(name + "-" + tab, "menu_buttonback2", left, button_y, w, h,
                                   additive=True, show=AND(op("==", focus, key), NOT(waiting))))
 
-            # ITEM_TYPE_BIND mouseEnter scripts select numbered highlights.
-            # Preserve gaps for blank lines, toggles and multi-choice settings.
+            # The mouseEnter scripts select numbered highlights. Preserve gaps
+            # for blank rows and controls outside the active retail group.
             position = focus
             previous = 0
             for i, index in enumerate(rows):
@@ -74,6 +96,7 @@ def controls_document() -> dict:
                                   show=AND(op("==", group, number), op(">=", focus, 0), op("<", focus, len(rows)))))
             top = op("+", y, op("*", position, height))
             doc.bind(highlight + ".top", highlight, "top", op("*", top, 100 / 480))
+        sliders(name, layers, bindings["joy"][1], *slider_layout)
         doc.show(name, condition)
         groups.append(ui.group(name, {**ui.FULL, "display": ui.keyword("none")}, layers))
 
@@ -92,7 +115,9 @@ def controls_document() -> dict:
         "force": (203, (1, 2, 3, 4, 5, 6, 7, 9, 10, 11)),
         "inventory": (293, (2, 3, 4, 5, 6, 8, 9, 10)),
         "quick": (323, (2, 4, 5, 6, 7)),
-    })
+        "other": (383, (2, 3)),
+        "joy": (353, (2, 3, 4, 5, 6, 8, 9, 10, 11)),
+    }, (464, 211, 331))
     page("jk3sp", AND(academy, NOT(multiplayer)), [
         picture("center", "main_centerblue", 156, 154, 320, 240),
         picture("left-strip", "menu_side_text_b", 0, 0, 160, 480),
@@ -110,8 +135,9 @@ def controls_document() -> dict:
         "weapons": (233, range(1, 14)),
         "force": (257, range(1, 16)),
         "quick": (281, (1, 3, 4, 5, 6)),
-        "other": (329, (4,)),
-    })
+        "other": (329, (1, 2, 4)),
+        "joy": (305, (2, 3, 4, 6, 7, 8, 9, 11)),
+    }, (442, 230, 300))
 
     # ui/jk2mp and ui/jamp ingame_controls.menu include the window border.
     # The movement rows activate highlight2 through highlight11.
@@ -125,8 +151,9 @@ def controls_document() -> dict:
         "force": (114, (2, 3, 4, 5, 7, 8, 9)),
         "force2": (144, range(2, 12)),
         "inventory": (234, (2, 3, 4, 5, 7, 8, 9)),
-        "other": (294, (5, 6, 8, 9, 11)),
-    })
+        "other": (294, (2, 3, 5, 6, 8, 9, 11)),
+        "joy": (264, (2, 3, 4, 5, 8, 9, 10, 11)),
+    }, (425, 122, 242))
     page("jk3mp", AND(academy, multiplayer), [
         picture("jk3mp-popup", "menu_box_ingame", 46, 36, 550, 345),
         *panel("jk3mp-box", 257, 78, 320, 280),
@@ -136,7 +163,8 @@ def controls_document() -> dict:
         "weapons": (139, range(1, 14)),
         "force": (169, (2, 3, 4, 5, 7, 8, 9)),
         "force2": (199, range(2, 12)),
-        "other": (259, range(3, 15)),
-    })
+        "other": (259, range(1, 15)),
+        "joy": (229, (2, 3, 4, 5, 8, 9, 10, 11)),
+    }, (425, 117, 237))
     doc.on("onInit", *doc.joins)
     return doc.build(ui.group("controls-root", ui.FULL, groups))
