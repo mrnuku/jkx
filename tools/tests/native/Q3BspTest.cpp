@@ -7927,12 +7927,13 @@ static void TestIcarusLiteralLoop( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	char		call[ 96 ];
-	idStr::snPrintf( call, sizeof( call ), "icarus_loop_task_%d( owner, 1 )", task );
+	idStr::snPrintf( call, sizeof( call ), "icarus_loop_task_%d( owner, 0 )", task );
 	const char *receiver = strstr( script, "void icarus_loop_affect_8( entity owner ) {" );
 	const char *loop	 = receiver ? strstr( receiver, "while ( !!owner ) {" ) : NULL;
 	const char *yield	 = loop != NULL ? strstr( loop, "sys.waitFrame();" ) : NULL;
-	const char *join	 = strstr( script, call );
-	Check( yield != NULL && join != NULL && yield < join &&
+	const char *dispatch = yield ? strstr( yield, call ) : NULL;
+	Check( dispatch && IcarusBodyContains( dispatch, "owner.getKey( \"anim_task_upper\" )" ) &&
+			   IcarusBodyContains( dispatch, "owner.getKey( \"anim_task_lower\" )" ) &&
 			   strstr( script, "sys.println( \"main continues\" )" ) != NULL,
 		   "ICARUS infinite loop lost cooperative scheduling, join or independent parent continuation" );
 
@@ -10782,8 +10783,7 @@ static void TestIcarusTimedBodyHold( ) {
 						   "\"SET_ANIM_HOLDTIME_BOTH\", 6000 )" ) != NULL &&
 			   strstr( strstr( script, "owner.jkxSetActor( \"SET_ANIM_HOLDTIME_" ), "while ( !!owner" ) == NULL,
 		   "ICARUS timed body animation must set its duration without blocking subsequent commands" );
-	// Without the paired hold, Outcast waits on both animation timers. Academy
-	// starts the same clip asynchronously until a task barrier requests a join.
+	// Both campaign sequencers advance after SET. Only a task barrier waits.
 	for ( int academy = 0; academy <= 1; ++academy ) {
 		testFile_t single;
 		Check( view.Open( bytes, hold, bspSettings_t( ), academy != 0 ) &&
@@ -10791,9 +10791,8 @@ static void TestIcarusTimedBodyHold( ) {
 			   "ICARUS standalone body animation did not translate" );
 		single.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( single.bytes.Ptr( ) );
-		const char *join = strstr( text, "while ( !!owner && ( owner.getFloatKey( \"anim_hold_until\" ) || "
-										 "owner.getFloatKey( \"anim_hold_legs_until\" ) ) )" );
-		Check( ( join != NULL ) == ( academy == 0 ) && strstr( text, "!owner.scriptedDone()" ) == NULL,
+		const char *play = strstr( text, "owner.playBodyAnim( \"BOTH_CONSOLE1\" )" );
+		Check( play && !strstr( play, "sys.waitFrame()" ) && !strstr( play, "owner.scriptedDone()" ),
 			   "ICARUS animation wait inherited movement ownership or blocked asynchronous SET" );
 	}
 	PutFloat( bytes + offset - 4, 600001.0f );

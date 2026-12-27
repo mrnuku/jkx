@@ -515,6 +515,71 @@ static void TestIcarusSingleChannelTasks( ) {
 	}
 }
 
+static void TestIcarusBodyTaskHold( ) {
+	using namespace ravenIcarus;
+	for ( int academy = 0; academy < 2; ++academy ) {
+		unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, ID_AFFECT, 2 );
+		offset					   = AddCameraFixtureText( bytes, offset, "guard" );
+		const int task			   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+		offset					   = AddIcarusRunFixtureText( bytes, task, ID_TASK, "gesture" );
+		offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset					   = AddCameraFixtureText( bytes, offset, "SET_ANIM_BOTH" );
+		offset					   = AddCameraFixtureText( bytes, offset, "BOTH_CONSOLE1" );
+		offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+		offset					   = AddIcarusRunFixtureText( bytes, offset, ID_DO, "gesture" );
+		offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset					   = AddCameraFixtureText( bytes, offset, "SET_ANIM_HOLDTIME_BOTH" );
+		offset =
+			academy ? AddIcarusLoopFixtureNumber( bytes, offset, -1.0f ) : AddCameraFixtureText( bytes, offset, "-1" );
+		offset			= AddIcarusRunFixtureText( bytes, offset, ID_USE, "continue" );
+		const int later = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+		offset			= AddIcarusLoopFixtureBlock( bytes, later, ID_AFFECT, 2 );
+		offset			= AddCameraFixtureText( bytes, offset, "guard" );
+		offset			= AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+		offset			= AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "gesture" );
+		offset			= AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScript( view, "body", &file, result ),
+			   "Single-body task lost its later AFFECT join" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		char		expected[ 128 ];
+		idStr::snPrintf( expected, sizeof( expected ), "icarus_body_task_%d( owner, 0 )", task );
+		const char *guard	 = strstr( script, "owner.jkxTaskBound( \"gesture\"" );
+		const char *fallback = guard ? strstr( guard, "owner.jkxCallTask( \"gesture\", 0 )" ) : NULL;
+		const char *local	 = fallback ? strstr( fallback, expected ) : NULL;
+		const char *end		 = local ? strstr( local, "\n\t}\n" ) : NULL;
+		const char *hold	 = strstr( script, "owner.jkxHoldAnim()" );
+		const char *next	 = local ? strstr( local, "owner.useNamedTarget( \"continue\"" ) : NULL;
+		Check( end && hold && next && end < hold && hold < next && !strstr( hold + 1, "owner.jkxHoldAnim()" ) &&
+				   !strstr( script, "thread icarus_body_task_" ) && !strstr( script, "thread jkxIcarusPlayAndHold" ) &&
+				   !strstr( script, "script_anim_body_" ) && !strstr( script, "jkxAnimThread" ),
+			   "The independent hold must follow both local and displaced DO without a delayed worker" );
+		idStr::snPrintf( expected, sizeof( expected ), "void icarus_body_affect_%d( entity owner ) {", later );
+		const char *join		= strstr( script, expected );
+		const char *stop		= join ? strstr( join, "\n}" ) : NULL;
+		const char *play		= strstr( script, "owner.playBodyAnim( \"BOTH_CONSOLE1\" )" );
+		const char *replacement = join ? strstr( join, "jkxIcarusJoinGroup( owner, \"gesture\" )" ) : NULL;
+		Check( play && !strstr( play + 1, "owner.playBodyAnim(" ) && stop && replacement && replacement < stop,
+			   "Later AFFECT restarted the clip or lost the replacement group" );
+		const char *parts[] = { "upper", "lower" };
+		for ( const char *part : parts ) {
+			idStr::snPrintf( expected, sizeof( expected ),
+							 "owner.setKey( \"script_%s_body_%d\", owner.getKey( \"anim_task_serial\" )", part, task );
+			const char *store = play ? strstr( play, expected ) : NULL;
+			idStr::snPrintf( expected, sizeof( expected ),
+							 "owner.getKey( \"script_%s_body_%d\" ) == owner.getKey( \"anim_task_%s\" )", part, task,
+							 part );
+			const char *read = join ? strstr( join, expected ) : NULL;
+			Check( store && read && stop && read < stop, "Body task lost a receiver-owned animation assignment" );
+		}
+	}
+}
+
 static void TestIcarusCallbackTasks( ) {
 	using namespace ravenIcarus;
 	unsigned char declare[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -568,6 +633,7 @@ static void TestIcarusCallbackTasks( ) {
 }
 
 static void TestIcarusTasks( ) {
+	TestIcarusBodyTaskHold( );
 	TestIcarusCallbackTasks( );
 	TestIcarusSingleChannelTasks( );
 	TestIcarusBehaviorAndRoffTasks( );

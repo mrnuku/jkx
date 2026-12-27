@@ -2567,11 +2567,12 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 	if ( clip == NULL ) {
 		return false;
 	}
-	// Academy SET starts a channel task. Only a task barrier waits for its completion.
+	// Both campaign task managers advance after SET. Only an explicit
+	// barrier joins the animation, never a following unrelated command.
 	const char *channel = !strcmp( play, "jkxPlayLowerAnim" )	? "set_anim_holdtime_lower"
 						  : !strcmp( play, "jkxPlayUpperAnim" ) ? "set_anim_holdtime_upper"
 																: "set_anim_holdtime_both";
-	const char *wait	= AnimationHoldWait( channel, !arena && ( !script.AcademySource( ) || taskBody ) );
+	const char *wait	= AnimationHoldWait( channel, !arena && taskBody );
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n%s", play, clip,
 					 taskBody ? " 0" : "", wait );
 	return true;
@@ -3602,16 +3603,6 @@ static int BoundRoffClipIndex( const icarusView_t &script, const icarusInstructi
 	return -1;
 }
 
-static const char *SingleBodyAnimationTask( const icarusView_t &script, const scriptBlock_t &task ) {
-	icarusInstruction_t animation;
-	if ( !script.ReadInstruction( task.begin, animation ) || animation.nextOffset != task.end ) {
-		return NULL;
-	}
-	const char *play = NULL;
-	const char *clip = BodyClip( script, animation, play );
-	return clip && !strcmp( play, "playBodyAnim" ) ? clip : NULL;
-}
-
 static const char *ReadNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t field;
 	icarusMember_t goal;
@@ -4629,11 +4620,6 @@ static bool WriteGroupWait( const icarusView_t &script, const scriptBlock_t &tas
 						 "owner.getKey( \"anim_serial\" ) == owner.getKey( \"script_frame_%s_%d\" ) && "
 						 "owner.getFloatKey( \"anim_pending\" ) ) { sys.waitFrame(); }\n",
 						 stem, task.offset, stem, task.offset );
-	} else if ( SingleBodyAnimationTask( script, task ) ) {
-		idStr::snPrintf( line, sizeof( line ),
-						 "\tif ( owner.getFloatKey( \"script_anim_%s_%d\" ) > 0 ) { sys.waitForThread( "
-						 "owner.getFloatKey( \"script_anim_%s_%d\" ) ); }\n",
-						 stem, task.offset, stem, task.offset );
 	} else {
 		// Synchronous groups have already returned, including an empty
 		// retained group that has not been started yet.
@@ -4653,26 +4639,18 @@ static bool WriteGroupFunctions( const icarusView_t &script, const scriptBlock_t
 		return false;
 	}
 	const char *motion = MotionTaskChannel( script, task );
-	if ( !task.receiverGroup && SingleBodyAnimationTask( script, task ) ) {
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return 0; }\n", stem,
+					 task.offset );
+	if ( !ScriptWrite( file, line, result ) ) {
+		return false;
+	}
+	line[ 0 ] = '\0';
+	if ( !task.receiverGroup && motion ) {
+		idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%s_%d\" );\n", motion, stem, task.offset );
+	} else if ( !arena && ImmediateModelTask( script, task, true ) ) {
 		idStr::snPrintf( line, sizeof( line ),
-						 "\tfloat worker = thread icarus_%s_task_%d( owner, 1 );\n"
-						 "\towner.setKey( \"script_anim_%s_%d\", worker );\n",
-						 stem, task.offset, stem, task.offset );
-	} else {
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 0 ) ) { return 0; }\n", stem,
+						 "\towner.setKey( \"script_frame_%s_%d\", owner.getKey( \"anim_serial\" ) );\n", stem,
 						 task.offset );
-		if ( !ScriptWrite( file, line, result ) ) {
-			return false;
-		}
-		line[ 0 ] = '\0';
-		if ( !task.receiverGroup && motion ) {
-			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%s_%d\" );\n", motion, stem,
-							 task.offset );
-		} else if ( !arena && ImmediateModelTask( script, task, true ) ) {
-			idStr::snPrintf( line, sizeof( line ),
-							 "\towner.setKey( \"script_frame_%s_%d\", owner.getKey( \"anim_serial\" ) );\n", stem,
-							 task.offset );
-		}
 	}
 	if ( *line && !ScriptWrite( file, line, result ) ) {
 		return false;
@@ -4723,11 +4701,6 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		if ( !arena && ImmediateModelTask( script, block, true ) ) {
 			idStr::snPrintf( line, sizeof( line ), "\tif ( owner ) { owner.setKey( \"script_frame_%s_%d\", \"\" ); }\n",
 							 stem, block.offset );
-		} else if ( SingleBodyAnimationTask( script, block ) ) {
-			idStr::snPrintf(
-				line, sizeof( line ),
-				"\tfloat jkxAnimThread%d = 0;\n\tif ( owner ) { owner.setKey( \"script_anim_%s_%d\", \"0\" ); }\n",
-				block.offset, stem, block.offset );
 		} else {
 			continue;
 		}
@@ -4909,7 +4882,6 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				continue;
 			}
 			const scriptBlock_t &taskBlock = *task;
-			const char			*clip	   = SingleBodyAnimationTask( script, taskBlock );
 			const char			*failureValue = taskBody ? " 0" : "";
 			if ( taskBlock.receiverGroup ) {
 				// Even an adjacent WAIT must join after all channels start.
@@ -4923,14 +4895,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\towner.setKey( \"script_frame_%s_%d\", owner.getKey( \"anim_serial\" ) );\n",
 								 stem, taskBlock.offset, failureValue, stem, taskBlock.offset );
 			} else if ( joined ) {
-				if ( clip != NULL ) {
-					idStr::snPrintf( line, sizeof( line ),
-									 "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return%s; }\n\tjkxAnimThread%d = 0;\n",
-									 stem, taskBlock.offset, failureValue, taskBlock.offset );
-				} else {
-					idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return%s; }\n",
-									 stem, taskBlock.offset, failureValue );
-				}
+				idStr::snPrintf( line, sizeof( line ), "\tif ( !icarus_%s_task_%d( owner, 1 ) ) { return%s; }\n", stem,
+								 taskBlock.offset, failureValue );
 				offset = wait.nextOffset;
 			} else if ( MotionTaskChannel( script, taskBlock ) ) {
 				// A later WAIT can be in another AFFECT thread. Record the
@@ -4948,32 +4914,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ), "\tthread icarus_%s_task_%d( owner, 1 );\n", stem,
 								 taskBlock.offset );
 			} else {
-				icarusInstruction_t hold;
-				if ( clip == NULL ) {
-					return false;
-				}
-				if ( offset < end && script.ReadInstruction( offset, hold ) &&
-					 IsIndefiniteAnimationHold( script, hold ) ) {
-					idStr::snPrintf( line, sizeof( line ),
-									 "\tjkxAnimThread%d = thread jkxIcarusPlayAndHold( owner, \"%s\" );\n",
-									 taskBlock.offset, clip );
-					offset = hold.nextOffset;
-				} else {
-					idStr::snPrintf( line, sizeof( line ),
-									 "\tjkxAnimThread%d = thread icarus_%s_task_%d( owner, 1 );\n", taskBlock.offset,
-									 stem, taskBlock.offset );
-				}
+				return false;
 			}
 			if ( !ScriptWrite( file, line, result ) ) {
 				return false;
-			}
-			if ( !taskBlock.receiverGroup && clip ) {
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( owner ) { owner.setKey( \"script_anim_%s_%d\", jkxAnimThread%d ); }\n", stem,
-								 taskBlock.offset, taskBlock.offset );
-				if ( !ScriptWrite( file, line, result ) ) {
-					return false;
-				}
 			}
 			idStr::Copynz( line, "\t}\n", sizeof( line ) );
 		} else if ( arena && instruction.opcode == ID_PLAY ) {
@@ -5636,10 +5580,10 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode == ID_TASK ) {
 			block.channels = TaskChannels( script, block, blocks, count );
-			// A later AFFECT can join even a single voice, goal or arena pose.
-			// Campaign play-and-hold still needs its animation thread.
-			block.receiverGroup = block.channels && !MotionTaskChannel( script, block ) &&
-								  ( arena || !SingleBodyAnimationTask( script, block ) );
+			// A nonzero hold replaces the previous animation task immediately.
+			// Track even a lone BOTH by its two assignments so a later WAIT
+			// cannot follow the replacement pose or freeze it again.
+			block.receiverGroup = block.channels && !MotionTaskChannel( script, block );
 		}
 	}
 	for ( int i = 0; i < count; ++i ) {
@@ -5815,12 +5759,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "scriptEvent float jkxHoldAnim();\n"
 			 "scriptEvent float jkxHoldUpperAnim();\n"
 			 "scriptEvent float scriptedDone();\n"
-			 "void jkxIcarusPlayAndHold( entity actor, string clip ) {\n"
-			 "\tif ( !actor || !actor.playBodyAnim( clip ) ) { return; }\n"
-			 "\twhile ( !!actor && ( actor.getFloatKey( \"anim_hold_until\" ) || actor.getFloatKey( "
-			 "\"anim_hold_legs_until\" ) ) ) { sys.waitFrame(); }\n"
-			 "\tif ( !!actor ) { actor.jkxHoldAnim(); }\n"
-			 "}\n#endif\n"
+			 "#endif\n"
 			 "#ifndef JKX_NATIVE_LOOK_TARGET_EVENT\n#define JKX_NATIVE_LOOK_TARGET_EVENT\n"
 			 "scriptEvent float jkxLookTarget( string target );\n"
 			 "scriptEvent float jkxViewTarget( string target );\n"
