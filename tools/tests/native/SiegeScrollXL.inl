@@ -48,6 +48,36 @@ constexpr bool SiegeCaptureXL( ) {
 
 static_assert( SiegeCaptureXL( ) );
 
+static_assert( jkx::SiegeFeedHitJK3MP( 327, 248 ) == -1 );
+static_assert( jkx::SiegeFeedHitJK3MP( 328, 248 ) == 0 );
+static_assert( jkx::SiegeFeedHitJK3MP( 480, 260 ) == -1 );
+static_assert( jkx::SiegeFeedHitJK3MP( 481, 260 ) == 1 );
+static_assert( jkx::SiegeFeedHitJK3MP( 631, 351 ) == 2 );
+static_assert( jkx::SiegeFeedHitJK3MP( 631, 352 ) == -1 );
+
+constexpr bool SiegeFeedXL( ) {
+	jkx::siegeFeedJK3MP_t feed;
+	if ( feed.Hit( 0, 1, 1 ) != -1 || feed.Navigate( 0, 1, false ) ) {
+		return false;
+	}
+	feed.count = 6;
+	if ( feed.Scroll( 0 ).Limit( ) != 2 || feed.Hit( 0, 135, 35 ) != 3 || feed.Hit( 0, 136, 35 ) != -1 ||
+		 feed.Hit( 0, 1, 36 ) != -1 ) {
+		return false;
+	}
+	feed.cursor = feed.Hit( 0, 103, 1 );
+	if ( feed.choice || !feed.Navigate( 0, 1, false ) || feed.choice != 4 || feed.first != 1 ) {
+		return false;
+	}
+	feed = { 12 };
+	if ( !feed.Navigate( 2, 1, true ) || feed.first != 1 || feed.choice != 9 || feed.Scroll( 2 ).Limit( ) != 3 ) {
+		return false;
+	}
+	return feed.Navigate( 2, 1, true ) && feed.first == 3 && feed.choice == 11 && feed.Hit( 2, 305, 1 ) == 11;
+}
+
+static_assert( SiegeFeedXL( ) );
+
 constexpr bool SiegeWrapXL( const char *text, int limit, int first, int end, int next, bool unspaced = false ) {
 	int					   cursor = 0;
 	const jkx::siegeLine_t line =

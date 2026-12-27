@@ -5,6 +5,7 @@ static idCVar					ui_voiceMenu( "ui_voiceMenu", "0", CVAR_GAME | CVAR_ROM | CVAR
 											  "Academy team voice menu captures local input" );
 static bool						siegePicking;
 static jkx::siegeCaptureJK3MP_t siegeCapture;
+static int						siegeCapturedFeed = -1;
 static bool						botPicking;
 static bool						siegeClassShown;
 static int						voicePage;
@@ -24,6 +25,7 @@ static void CloseVoiceJK3MP( ) {
 		ui_voiceMenu.SetBool( false );
 		siegePicking		= false;
 		siegeCapture.active = false;
+		siegeCapturedFeed	= -1;
 		botPicking			= false;
 		voicePointer		= false;
 		voiceSelection		= -1;
@@ -65,6 +67,7 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	}
 	if ( !idStr::Icmp( args.Argv( 1 ), "release" ) ) {
 		siegeCapture.active = false;
+		siegeCapturedFeed	= -1;
 		return;
 	}
 	const bool move = !idStr::Icmp( args.Argv( 1 ), "move" );
@@ -82,6 +85,7 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 	}
 	if ( siegePicking && !move ) {
 		siegeCapture.active = false;
+		siegeCapturedFeed	= -1;
 		SiegeInputJK3MP( atoi( args.Argv( 2 ) ), atoi( args.Argv( 3 ) ) != 0 );
 		return;
 	}
@@ -91,7 +95,9 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		return;
 	}
 	if ( move ) {
-		if ( siegePicking && siegeCapture.active ) {
+		if ( siegePicking && siegeCapturedFeed >= 0 ) {
+			DragSiegeFeedJK3MP( siegeCapturedFeed );
+		} else if ( siegePicking && siegeCapture.active ) {
 			siegeCapture.Drag( voiceMouseY, siegeScrollLimit, siegeFirstLine );
 		} else if ( siegePicking ) {
 			FocusSiegePointerJK3MP( *menu );

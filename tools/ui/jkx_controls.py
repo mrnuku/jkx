@@ -500,13 +500,16 @@ def siege_document() -> dict:
     doc = HudDocument("jkx.classic_siege")
     layers = []
 
-    def layer(key, x, y, w, h, color=None):
+    def layer(key, x, y, w, h, color=None, *, source=None, visible=None):
         props = ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),
                             ui.length(w * 100 / 640, "%"), ui.length(h * 100 / 480, "%"))
         if color:
             props["image-color"] = ui.colour(list(color))
         else:
-            doc.bind(key + ".image", key, "image", S(doc.string(key, "_white")))
+            doc.bind(key + ".image", key, "image", S(doc.string(source or key, "_white")))
+        if visible:
+            props["display"] = ui.keyword("none")
+            doc.show(key, S(doc.boolean(visible)))
         layers.append(ui.picture(key, "_white", props, fit="fill"))
 
     layer("base", 0, 0, 640, 480, (.05, .07, .09, 1))
@@ -517,6 +520,33 @@ def siege_document() -> dict:
     layer("obj_minidesc", 7, 378, 308, 20, title)
     layer("joinateam", 318, 27, 316, 20, title)
     layer("siegeclassconfigtitle", 318, 130, 316, 20, title)
+    # Item_SetScreenCoords adds the one-unit item border. Each list has a
+    # separate horizontal scroll range and a 34-unit image cell.
+    def outline(key, x, y, w, h, visible=None):
+        props = ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),
+                            ui.length(w * 100 / 640, "%"), ui.length(h * 100 / 480, "%"))
+        props.update({"border-width": ui.length(1), "box-sizing": ui.keyword("border-box"),
+                      "border-color": ui.colour([1, 1, 1, 1])})
+        if visible:
+            props["display"] = ui.keyword("none")
+            doc.show(key, S(doc.boolean(visible)))
+        layers.append(ui.group(key, props, []))
+
+    for row, (x, y, width, count) in enumerate(((327, 247, 148, 4), (480, 247, 148, 4), (321, 300, 311, 9))):
+        feed = f"feed{row}"
+        outline(feed, x, y, width, 52)
+        for column in range(count):
+            key = f"{feed}_{column}"
+            left = x + 34 * column
+            layer(key, left + 2, y + 2, 32, 32, visible=key + "_visible")
+            outline(key + "-border", left + 1, y + 1, 33, 33, key + "_selected")
+        for part, source, left, size in (("left", "scrollbar_arrow_left", x + 1, 16),
+                                          ("track", "scrollbar", x + 16, width - 31),
+                                          ("right", "scrollbar_arrow_right", x + width - 17, 16),
+                                          ("thumb", "scrollbar_thumb", x + 17, 16)):
+            layer(feed + "-" + part, left, y + 35, size, 16, source=source, visible=feed + "_bar")
+        doc.bind(feed + ".thumb", feed + "-thumb", "left", op("*", S(doc.number(feed + "_thumb")), 100 / 640))
+
     frame = layers
     layers = []
     layer("scrollbar_arrow_up_a", 610, 357, 16, 16)

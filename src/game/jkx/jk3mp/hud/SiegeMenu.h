@@ -3,8 +3,59 @@
 #include "../../hud/ListCapture.h"
 #include "../../hud/MenuRect.h"
 #include "../../mp/ArenaTeam.h"
+#include "../../mp/PlayerSetup.h"
 
 namespace jkx {
+// siege_class.menu uses three horizontal image lists. Item_SetScreenCoords
+// adds each list's one-unit border to its authored origin.
+constexpr int SiegeFeedLeftJK3MP( int feed ) {
+	return feed == 0 ? 327 : feed == 1 ? 480 : 321;
+}
+
+constexpr int SiegeFeedTopJK3MP( int feed ) {
+	return feed == 2 ? 300 : 247;
+}
+
+constexpr int SiegeFeedHitJK3MP( int x, int y ) {
+	for ( int i = 0; i < 3; ++i ) {
+		if ( MenuRect( x, y, SiegeFeedLeftJK3MP( i ), SiegeFeedTopJK3MP( i ), i == 2 ? 311 : 148, 52 ) ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+struct siegeFeedJK3MP_t {
+	int count  = 0;
+	int first  = 0;
+	int cursor = 0;
+	int choice = 0;
+
+	constexpr setupScrollMP_t Scroll( int feed ) const {
+		return { false, count, feed == 2 ? 311 : 148, first, 34 };
+	}
+
+	constexpr int Hit( int feed, int x, int y ) const {
+		const int index = first + x / 34;
+		return x > 0 && x < Scroll( feed ).MaxPage( ) * 34 && y > 0 && y < 36 && index < count ? index : -1;
+	}
+
+	constexpr bool Navigate( int feed, int step, bool page ) {
+		const setupScrollMP_t scroll = Scroll( feed );
+		const int			  next	 = scroll.Navigate( cursor, step, false, page );
+		if ( next < 0 ) {
+			return false;
+		}
+		const bool select = page || ( next != cursor && next >= first );
+		cursor			  = next;
+		first			  = scroll.PageFirst( next );
+		if ( select ) {
+			choice = next;
+		}
+		return select;
+	}
+};
+
 // CG_GetClassCount reads the team's installed class. A userinfo request
 // can precede the reinforcement that actually changes the player's kit.
 constexpr int SiegeRosterSlotJK3MP( bool spectator, int team, int side, int approvedSide, int slot, int count ) {

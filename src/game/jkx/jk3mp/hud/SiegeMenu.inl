@@ -2,15 +2,19 @@
 #include "../Siege.h"
 #include "../SiegeClass.h"
 
-static int					siegePageSide;
-static int					siegePageClass;
-static int					siegePageGoal;
-static int					siegeGoalSide;
-static int					siegePageSlot;
-static bool					siegeDescriptionVisible;
-static int					siegeFirstLine;
-static int					siegeScrollLimit;
-static jkx::teamRequestMP_t siegeAction = jkx::teamRequestMP_t::COUNT;
+static int					 siegePageSide;
+static int					 siegePageClass;
+static int					 siegePageGoal;
+static int					 siegeGoalSide;
+static int					 siegePageSlot;
+static bool					 siegeDescriptionVisible;
+static int					 siegeFirstLine;
+static int					 siegeScrollLimit;
+static jkx::teamRequestMP_t	 siegeAction	 = jkx::teamRequestMP_t::COUNT;
+static const char *const	 siegeFeedKeys[] = { "weapon", "inventory", "force" };
+static jkx::siegeFeedJK3MP_t siegeFeeds[ 3 ];
+static jkx::listCapture_t	 siegeFeedCapture;
+static int					 siegeItemFeed = -1;
 
 static void FocusSiegeActionJK3MP( jkx::teamRequestMP_t next ) {
 	if ( next != siegeAction && next != jkx::teamRequestMP_t::COUNT ) {
@@ -20,10 +24,94 @@ static void FocusSiegeActionJK3MP( jkx::teamRequestMP_t next ) {
 }
 
 static void ResetSiegeScrollJK3MP( ) {
+	for ( jkx::siegeFeedJK3MP_t &feed : siegeFeeds ) {
+		feed = { };
+	}
+	siegeCapturedFeed		= -1;
+	siegeItemFeed			= -1;
 	siegeDescriptionVisible = false;
 	siegeFirstLine			= 0;
 	siegeScrollLimit		= 0;
 	siegeCapture.active		= false;
+}
+
+static void DragSiegeFeedJK3MP( int index ) {
+	jkx::siegeFeedJK3MP_t	  &feed	  = siegeFeeds[ index ];
+	const jkx::setupScrollMP_t scroll = feed.Scroll( index );
+	if ( !siegeFeedCapture.step ) {
+		siegeFeedCapture.Drag( voiceMouseX - jkx::SiegeFeedLeftJK3MP( index ), scroll.extent, scroll.Limit( ),
+							   feed.first );
+	}
+}
+
+static bool SiegeFeedInputJK3MP( int key ) {
+	const int index = voicePointer ? jkx::SiegeFeedHitJK3MP( voiceMouseX, voiceMouseY ) : -1;
+	if ( index < 0 || !siegeFeeds[ index ].count ) {
+		return false;
+	}
+	jkx::siegeFeedJK3MP_t	  &feed	  = siegeFeeds[ index ];
+	const jkx::setupScrollMP_t scroll = feed.Scroll( index );
+	const int				   x	  = voiceMouseX - jkx::SiegeFeedLeftJK3MP( index );
+	const int				   y	  = voiceMouseY - jkx::SiegeFeedTopJK3MP( index );
+	switch ( key ) {
+		case K_MOUSE1:
+		case K_MOUSE2:
+		case K_MOUSE3: {
+			if ( y > 36 && scroll.Limit( ) ) {
+				const int step = scroll.Step( x );
+				if ( ( key != K_MOUSE3 && ( step == 1 || step == -1 ) ) ||
+					 ( x > scroll.Thumb( ) && x < scroll.Thumb( ) + 16 ) ) {
+					siegeCapturedFeed = index;
+					siegeFeedCapture.Begin( step, x, gameLocal.realClientTime );
+				}
+				if ( key == K_MOUSE3 ) {
+					return true;
+				}
+				feed.first = scroll.Clamp( feed.first + step );
+			} else {
+				const int hit = feed.Hit( index, x, y );
+				if ( hit < 0 || key == K_MOUSE3 ) {
+					return true;
+				}
+				feed.choice = feed.cursor = hit;
+			}
+			break;
+		}
+		case K_HOME:
+		case K_KP_HOME:
+			feed.first = 0;
+			break;
+		case K_END:
+		case K_KP_END:
+			feed.first = scroll.Limit( );
+			break;
+		case K_LEFTARROW:
+		case K_KP_LEFTARROW:
+		case K_RIGHTARROW:
+		case K_KP_RIGHTARROW:
+		case K_PGUP:
+		case K_KP_PGUP:
+		case K_PGDN:
+		case K_KP_PGDN: {
+			const bool up		= key == K_PGUP || key == K_KP_PGUP;
+			const bool page		= up || key == K_PGDN || key == K_KP_PGDN;
+			const bool previous = up || key == K_LEFTARROW || key == K_KP_LEFTARROW;
+			if ( !feed.Navigate( index, previous ? -1 : 1, page ) ) {
+				return true;
+			}
+			break;
+		}
+		case K_ENTER:
+		case K_KP_ENTER:
+			break;
+		default:
+			return false;
+	}
+	// All three list actions show itemdescription and reset its startPos.
+	// Hover updates only the list cursor and the footer's short description.
+	siegeItemFeed  = index;
+	siegeFirstLine = siegeScrollLimit = 0;
+	return true;
 }
 
 static bool SiegeScrollKeyJK3MP( int key, bool control ) {
@@ -142,6 +230,16 @@ static void FocusSiegePointerJK3MP( const idDict &menu ) {
 	} else if ( siegeDescriptionVisible && jkx::SiegeScrollHitJK3MP( x, y ) ) {
 		// The class description is a focusable item after the two footer buttons.
 		focus = lastGoal + classCount + 3;
+	} else {
+		const int index = jkx::SiegeFeedHitJK3MP( x, y );
+		if ( index >= 0 && siegeFeeds[ index ].count ) {
+			focus		  = lastGoal + classCount + 4 + index;
+			const int hit = siegeFeeds[ index ].Hit( index, x - jkx::SiegeFeedLeftJK3MP( index ),
+													 y - jkx::SiegeFeedTopJK3MP( index ) );
+			if ( hit >= 0 ) {
+				siegeFeeds[ index ].cursor = hit;
+			}
+		}
 	}
 	if ( focus && focus != siegeFocus ) {
 		siegeFocus = focus;
@@ -182,11 +280,18 @@ static void OpenSiegePageJK3MP( ) {
 	if ( !siegeDocument ) {
 		return;
 	}
-	static const char *const keys[] = {
-		"backdrop", "mappic", "scrollbar_arrow_up_a", "scrollbar", "scrollbar_arrow_dwn_a", "scrollbar_thumb" };
-	for ( int i = 0; i < 6; ++i ) {
+	static const char *const keys[] = { "backdrop",
+										"mappic",
+										"scrollbar_arrow_up_a",
+										"scrollbar",
+										"scrollbar_arrow_dwn_a",
+										"scrollbar_thumb",
+										"scrollbar_arrow_left",
+										"scrollbar_arrow_right" };
+	for ( int i = 0; i < 8; ++i ) {
 		const char		 *material = i == 0	  ? "jk3/hud/menu_box_ingame"
 									 : i == 1 ? page->GetString( "map" )
+									 : i >= 6 ? va( "jk3/player_setup/%s", keys[ i ] )
 											  : va( "jk3/saber_menu/%s", keys[ i ] );
 		const idMaterial *image	   = declManager->FindMaterial( material, false );
 		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
@@ -248,7 +353,7 @@ static void SiegeInputJK3MP( int key, bool control ) {
 		}
 		return;
 	}
-	if ( SiegeScrollKeyJK3MP( key, control ) ) {
+	if ( SiegeFeedInputJK3MP( key ) || SiegeScrollKeyJK3MP( key, control ) ) {
 		return;
 	}
 	if ( key == K_MOUSE2 ) {
@@ -424,6 +529,58 @@ static void SiegeClassDescriptionJK3MP( const char *token ) {
 	}
 }
 
+static void BindSiegeFeedsJK3MP( const idDict &menu, const idStr &selected, bool valid ) {
+	for ( int i = 0; i < 3; ++i ) {
+		jkx::siegeFeedJK3MP_t &feed	  = siegeFeeds[ i ];
+		const idStr			   prefix = selected + siegeFeedKeys[ i ];
+		feed.count					  = valid ? idMath::ClampInt( 0, 32, menu.GetInt( prefix + "Count" ) ) : 0;
+		const bool			 captured = siegeCapturedFeed == i;
+		const int			 x		  = jkx::SiegeFeedLeftJK3MP( i );
+		jkx::setupScrollMP_t scroll	  = feed.Scroll( i );
+		if ( captured && siegeFeedCapture.step && siegeFeedCapture.Repeat( gameLocal.realClientTime ) &&
+			 jkx::SiegeFeedHitJK3MP( voiceMouseX, voiceMouseY ) == i ) {
+			feed.first += siegeFeedCapture.step;
+		}
+		scroll.first = feed.first = scroll.Clamp( feed.first );
+		feed.choice				  = idMath::ClampInt( 0, Max( 0, feed.count - 1 ), feed.choice );
+		siegeDocument->SetStateBool( va( "feed%d_bar", i ), scroll.Limit( ) > 0 );
+		siegeDocument->SetStateFloat( va( "feed%d_thumb", i ),
+									  x + scroll.DrawThumb( voiceMouseX - x, captured && !siegeFeedCapture.step ) );
+		for ( int slot = 0; slot < scroll.MaxPage( ); ++slot ) {
+			const int		  index	   = feed.first + slot;
+			const char		 *material = index < feed.count ? menu.GetString( prefix + va( "%d_icon", index ) ) : "";
+			const idMaterial *image	   = *material ? declManager->FindMaterial( material, false ) : NULL;
+			const bool		  visible =
+				image && image->GetState( ) != DS_DEFAULTED && image->ImageName( ) && *image->ImageName( );
+			const idStr state = va( "feed%d_%d", i, slot );
+			siegeDocument->SetStateBool( state + "_visible", visible );
+			siegeDocument->SetStateBool( state + "_selected", visible && index == feed.choice );
+			siegeDocument->SetStateString( state, visible ? image->ImageName( ) : "" );
+		}
+	}
+}
+
+static void DrawSiegeFeedLabelsJK3MP( const idDict &menu, const idStr &selected ) {
+	// UI_FeederItemImage maps power ranks to the visible slots after horizontal scrolling.
+	const jkx::siegeFeedJK3MP_t &powers = siegeFeeds[ 2 ];
+	for ( int slot = 0; slot < 9 && powers.first + slot < powers.count; ++slot ) {
+		const int level = menu.GetInt( selected + va( "force%d_level", powers.first + slot ) );
+		if ( level > 0 ) {
+			jkxClassicMatchHud::MenuLabel( va( "%d", level ), slot == 8 ? 620 : 350 + 34 * slot, 322, 10, colorWhite, 4,
+										   .5f, 10 );
+		}
+	}
+	const int hover = voicePointer ? jkx::SiegeFeedHitJK3MP( voiceMouseX, voiceMouseY ) : -1;
+	if ( hover >= 0 && siegeFeeds[ hover ].count ) {
+		const char *token = menu.GetString( va( "%sLabel", siegeFeedKeys[ hover ] ) );
+		if ( *token ) {
+			const char *label = common->GetLocalizedString( token );
+			const float width = Min( 312.f, jkxClassicMatchHud::MenuLabelWidth( label, 4 ) );
+			jkxClassicMatchHud::MenuLabel( label, 480 - width / 2, 444, width, idVec4( 1, .682f, 0, .8f ), 4, 1, 13 );
+		}
+	}
+}
+
 static void DrawSiegePageJK3MP( const idDict &menu ) {
 	const idDict &map	   = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	const bool	  viewport = renderSystem->GetUseUIViewportFor2D( );
@@ -433,10 +590,15 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 	const idVec4 dim( .5f, .5f, .5f, 1 );
 	const idStr	 selected = va( "team%d_class%d_", siegePageSide, siegePageSlot );
 	const char	*approved = map.GetString( va( "siege%d_class%d_name", siegePageSide, siegePageSlot ) );
-	SiegeClassDescriptionJK3MP( siegePageSlot && *approved &&
-										!idStr::Icmp( approved, menu.GetString( selected + "name" ) )
-									? menu.GetString( selected + "desc" )
-									: "" );
+	const bool	 valid	  = siegePageSlot && *approved && !idStr::Icmp( approved, menu.GetString( selected + "name" ) );
+	BindSiegeFeedsJK3MP( menu, selected, valid );
+	const char *description = valid ? menu.GetString( selected + "desc" ) : "";
+	if ( siegeItemFeed >= 0 && siegeFeeds[ siegeItemFeed ].count ) {
+		description = menu.GetString(
+			selected + va( "%s%d_desc", siegeFeedKeys[ siegeItemFeed ], siegeFeeds[ siegeItemFeed ].choice ) );
+	}
+	SiegeClassDescriptionJK3MP( description );
+	DrawSiegeFeedLabelsJK3MP( menu, selected );
 	const char *titles[] = { "#str_91206800", "#str_91206801", "#str_91206802" };
 	for ( int i = 0; i < 3; i++ ) {
 		const float y[] = { 17, 37, 140 };

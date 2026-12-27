@@ -52,6 +52,19 @@ def check_controls(game):
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
             raise ValueError("Stale Classic controls document")
+        name = "guis/hud/mission_loadout.rui"
+        data = package.read(name)
+        if data != (ROOT / "content/jkx" / name).read_bytes():
+            raise ValueError("Stale Academy loadout")
+        loadout = json.loads(data[data.index(b"{"):])
+        states = {b["id"]: b["value"] for b in loadout["bindings"]}
+        for suffix in ("", "2"):
+            for part in ("upArrow", "scrollTrack", "downArrow", "scrollThumb"):
+                key = part + suffix
+                if states[key + ".show"]["args"][0] != {"state": key + "_visible"}:
+                    raise ValueError("Academy Force scrollbars share visibility")
+                if key + "_y" not in str(states[key + ".top"]):
+                    raise ValueError("Academy Force scrollbars share positions")
         siege = "guis/hud/classic_siege.rui"
         data = package.read(siege)
         if data != (ROOT / "content/jkx" / siege).read_bytes():
@@ -61,7 +74,21 @@ def check_controls(game):
                     if item["id"] in {"thumb.top", "description-bar.show"}}
         if bindings != {"thumb.top": {"state": "thumb"}, "description-bar.show": {"state": "description"}}:
             raise ValueError("Siege class description lost its scrollbar bindings")
-        bar = next(item for item in doc["root"]["children"] if item["id"] == "description-bar")
+        nodes = {item["id"]: item for item in doc["root"]["children"]}
+        values = {item["id"]: item["value"] for item in doc["bindings"]}
+        for row, (x, y, columns) in enumerate(((329, 249, 4), (482, 249, 4), (323, 302, 9))):
+            feed = f"feed{row}"
+            if values[feed + ".thumb"]["args"][0] != {"state": feed + "_thumb"}:
+                raise ValueError("Siege feeder lost independent horizontal scrolling")
+            for column in range(columns):
+                key = f"{feed}_{column}"
+                props = nodes[key]["properties"]
+                rect = tuple(round(props[k]["value"] * scale) for k, scale in
+                             (("left", 6.4), ("top", 4.8), ("width", 6.4), ("height", 4.8)))
+                if (rect != (x + 34 * column, y, 32, 32) or values[key + ".image"] != {"state": key}
+                        or values[key + "-border.show"]["args"][0] != {"state": key + "_selected"}):
+                    raise ValueError(f"Incorrect Siege feeder cell {key}")
+        bar = nodes["description-bar"]
         for item, y in zip(bar["children"], (357, 372, 424, 373), strict=True):
             props = item["properties"]
             if (round(props["left"]["value"] * 6.4), round(props["top"]["value"] * 4.8)) != (610, y):
@@ -388,20 +415,41 @@ def check_teams(batch, title, defs):
     if title != "jk3":
         return
     if ('"jk3/hud/radar/yt-1300"' not in materials or
-            'map "textures/jk3/hud/radar/yt-1300.tga"' not in materials):
+            not re.search(r'^map "textures/jk3/(?:hud|gfx/menus)/radar/yt-1300\.tga"$', materials, re.M)):
         raise ValueError("The declaration lexer splits unquoted hyphenated radar paths")
     labels = {f"#str_{91206800 + i}" for i in range(13)} | {f"#str_{91206900 + i}" for i in range(3)}
+    for side in ("left", "right"):
+        if f"jk3/player_setup/scrollbar_arrow_{side}" not in shaders:
+            raise ValueError(f"Missing Siege list arrow {side}")
+    totals = [0, 0, 0]
     for level, count in (("korriban", 6), ("hoth", 6), ("desert", 5)):
         page = defs.split(f"entityDef jk3/hud/siege_{level}\n", 1)[1].split("}", 1)[0]
         entries = dict(re.findall(r'"(\w+)" "([^"]+)"', page))
         labels.update(value for value in entries.values() if value.startswith("#str_"))
         required = ["map"]
+        for feed in ("weapon", "inventory", "force"):
+            if not entries[feed + "Label"].startswith("#str_"):
+                raise ValueError(f"Missing Siege list help for {feed}")
         for side in (1, 2):
             prefix = f"team{side}_"
             required.append(prefix + "icon")
             for slot in range(1, 7):
                 key = f"{prefix}class{slot}_"
                 required.extend([key + "portrait", key + "icon"])
+                for row, feed in enumerate(("weapon", "inventory", "force")):
+                    feed_key = key + feed
+                    size = int(entries[feed_key + "Count"])
+                    totals[row] += size
+                    for column in range(size):
+                        cell = f"{feed_key}{column}_"
+                        image = entries[cell + "icon"]
+                        if not image.startswith("jk3/classic/"):
+                            raise ValueError(f"Invalid Siege icon {image}")
+                        if image not in ("jk3/classic/i_icon_healthdisp", "jk3/classic/i_icon_ammodisp"):
+                            if not entries[cell + "desc"].startswith("#str_"):
+                                raise ValueError(f"Missing Siege item description {cell}")
+                        if feed == "force" and entries[cell + "level"] not in ("1", "2", "3"):
+                            raise ValueError(f"Invalid Siege power rank {cell}")
                 if not entries[key + "desc"].startswith("#str_") or float(entries[key + "speed"]) <= 0:
                     raise ValueError(f"Invalid class {level}/{key}")
             for n in range(1, count + 1):
@@ -418,6 +466,8 @@ def check_teams(batch, title, defs):
             raise ValueError(f"Check {language} Siege menu strings")
         if language == "english" and "once it is disabled the door can be accessed." not in text:
             raise ValueError("Truncated multiline Siege objective")
+    if totals != [93, 32, 123]:
+        raise ValueError(f"Unexpected Siege equipment totals {totals}")
     print(f"Verified 36 Siege class portraits, 34 objective graphics and {len(labels)} labels per retail language")
 
 
@@ -744,7 +794,7 @@ def check_menu(game, title=None):
                     raise ValueError(f"Check {language} HUD line breaks and fallback")
             media = re.findall(r'^"mtr_hud\d+" "([^"]+)"', decl, re.M)
             material = (game / "materials/jk3/classic.mtr").read_text(encoding="utf8")
-            if len(media) != 118 or media != re.findall(r"^jk3/classic/\w+", material, re.M):
+            if len(media) != 120 or media != re.findall(r"^jk3/classic/\w+", material, re.M):
                 raise ValueError("Check Academy Classic HUD preload bindings")
             for icon in ("lt_absorb", "lt_protect", "sight", "dk_drain", "dk_rage"):
                 if f"jk3/classic/f_icon_{icon}" not in media:
@@ -925,6 +975,7 @@ def check_media(game):
     icons = {"jk3/classic/i_icon_" + name for name in ("seeker", "shieldwall", "big_bacta", "eweb", "cloak")}
     powers = ("lt_heal", "speed", "push", "pull", "lt_telepathy", "dk_grip", "dk_l1", "dk_rage",
               "lt_protect", "lt_absorb", "lt_healother", "dk_forceother", "dk_drain", "sight")
+    icons.update(("jk3/classic/w_icon_duallightsaber", "jk3/classic/w_icon_saberstaff"))
     icons.update("jk3/classic/f_icon_" + name for name in powers)
     for title in ("jk2", "jk3"):
         roll = (game / f"def/{title}_credits.def").read_text(encoding="utf-8")
@@ -1012,7 +1063,7 @@ def check_media(game):
                     raise ValueError(f"Check {title} disabled {side} enlightenment")
     if outcast.is_file() and sorted(re.findall(r"^jk2/classic/f_icon_(\w+)", outcast.read_text(encoding="utf8"), re.M)) != sorted(powers):
         raise ValueError("Check Outcast arena Force selector icons")
-    if not icons.issubset(declared) or len(set(declared)) != 118 or sorted(media) != sorted(declared) or len(paths) != len(media):
+    if not icons.issubset(declared) or len(set(declared)) != 120 or sorted(media) != sorted(declared) or len(paths) != len(media):
         raise ValueError("Check Academy material registration and preload list")
     for path in paths:
         if not (game / path).is_file():
