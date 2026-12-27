@@ -11,6 +11,7 @@ enum controlsBank_t {
 	CONTROL_COMBAT,
 	CONTROL_ADDITIONAL,
 	CONTROL_PREFERENCES,
+	CONTROL_PAUSE,
 	CONTROL_BANKS
 };
 
@@ -219,12 +220,43 @@ static bool ControlsPreference( const idStr &title, const idDict &item, idDict &
 	return true;
 }
 
-static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels ) {
+// Academy swaps the add-bot and player positions, and Siege reuses three
+// buttons for class, objectives and chat. Keep actions independent of x order.
+static void PauseSlot( const idStr &name, bool multiplayer, idStr &slot, bool &button ) {
+	static const char *const campaign[] = {
+		"savegamebutton", "loadgamebutton", "controlsbutton", "setupbutton", "exitgamebutton", "resume", NULL };
+	static const char *const arena[] = { "about",	 "join",  "addBot", "player",	  "controls", "setup", "vote",
+										 "callvote", "leave", "class",	"objectives", "chat",	  NULL };
+	const char *const		*names	 = multiplayer ? arena : campaign;
+	for ( int i = 0; names[ i ]; ++i ) {
+		idStr backing = names[ i ];
+		if ( multiplayer ) {
+			backing += "Button";
+		} else {
+			backing += i == 5 ? "button_glow" : "_glow";
+		}
+		button = !name.Icmp( backing );
+		if ( button || !name.Icmp( names[ i ] ) ) {
+			slot = va( "pause%d", i );
+			return;
+		}
+	}
+}
+
+static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels, bool pause,
+						  bool multiplayer ) {
 	const idStr	   name	 = item.GetString( "name" );
 	const idStr	   group = item.GetString( "group" );
 	controlsBank_t bank	 = CONTROL_MOVEMENT;
 	idStr		   slot;
-	if ( !name.Icmp( "playerconfigtitle" ) || !name.Icmp( "control_title" ) ) {
+	bool		   button = false;
+	if ( pause ) {
+		PauseSlot( name, multiplayer, slot, button );
+		if ( slot.IsEmpty( ) ) {
+			return true;
+		}
+		bank = CONTROL_PAUSE;
+	} else if ( !name.Icmp( "playerconfigtitle" ) || !name.Icmp( "control_title" ) ) {
 		slot = "heading";
 	} else if ( !name.Icmp( "backbutton" ) ) {
 		slot = "back";
@@ -264,13 +296,19 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 			return true;
 		}
 	}
-	if ( !page.FindKey( "rect" ) || !item.FindKey( "rect" ) || page.FindKey( slot + "_rect" ) ) {
+	const idStr rect = slot + ( button ? "_button" : "_rect" );
+	if ( !page.FindKey( "rect" ) || !item.FindKey( "rect" ) || page.FindKey( rect ) ) {
 		return false;
 	}
 	const float parentBorder = page.GetInt( "border" ) ? page.GetFloat( "bordersize", "1" ) : 0;
 	const float itemBorder	 = item.GetInt( "border" ) ? item.GetFloat( "bordersize", "1" ) : 0;
-	page.SetVec4( slot + "_rect",
-				  MenuScreenRect( page.GetVec4( "rect" ), item.GetVec4( "rect" ), parentBorder, itemBorder ) );
+	page.SetVec4( rect, MenuScreenRect( page.GetVec4( "rect" ), item.GetVec4( "rect" ), parentBorder, itemBorder ) );
+	if ( button ) {
+		return true;
+	}
+	if ( pause ) {
+		page.SetInt( slot + "_textstyle", item.GetInt( "textstyle" ) );
+	}
 	const char *layout[] = { "font", "textscale", "textalign", "textalignx", "textaligny", "forecolor" };
 	for ( const char *key : layout ) {
 		page.Set( slot + "_" + key, item.GetString( key, "0" ) );
@@ -293,7 +331,7 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 }
 
 static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *source, idDict &page, idStrList *labels,
-						  bool multiplayer ) {
+						  bool multiplayer, bool pause ) {
 	assetReference_t ref;
 	idList<byte>	 bytes;
 	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 128 * 1024 ) ) {
@@ -321,7 +359,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		}
 		if ( token == "}" ) {
 			if ( depth == 2 && inItem ) {
-				if ( !ControlsItem( title, item, page, labels ) ) {
+				if ( !ControlsItem( title, item, page, labels, pause, multiplayer ) ) {
 					common->Warning( "jkxQ3Convert: invalid controls item in %s at line %d", source,
 									 lexer.GetLineNum( ) );
 					return false;
@@ -377,13 +415,29 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 					( depth == 1 && ( token == "descx" || token == "descy" || token == "descscale" ||
 									  token == "desccolor" || token == "descalignment" || token == "focuscolor" ) ) ||
 					( depth == 2 && ( token == "font" || token == "textscale" || token == "textalign" ||
-									  token == "textalignx" || token == "textaligny" || token == "forecolor" ) ) ) {
+									  ( pause && token == "textstyle" ) || token == "textalignx" ||
+									  token == "textaligny" || token == "forecolor" ) ) ) {
 			if ( !PlayerSetupFieldMP( lexer, title, token, depth == 1 ? page : item, labels[ CONTROL_MOVEMENT ] ) ) {
 				common->Warning( "jkxQ3Convert: invalid controls layout in %s at line %d", source,
 								 lexer.GetLineNum( ) );
 				return false;
 			}
 		}
+	}
+	if ( pause ) {
+		const int count = multiplayer ? ( title == "jk3" ? 12 : 9 ) : 6;
+		if ( count == 12 ) {
+			// Class shares the join button's mouse-over highlight.
+			page.Set( "pause9_button", page.GetString( "pause1_button" ) );
+		}
+		for ( int i = 0; i < count; ++i ) {
+			if ( !page.FindKey( va( "pause%d_text", i ) ) || !*page.GetString( va( "pause%d_button", i ) ) ) {
+				common->Warning( "jkxQ3Convert: missing pause button %d in %s", i, source );
+				return false;
+			}
+		}
+		page.SetInt( "pause_count", count );
+		return !depth && !lexer.HadError( );
 	}
 	const int variant = ( title == "jk3" ? 2 : 0 ) + int( multiplayer );
 	// Outcast's SP patch adds the force feedback toggle between mouse and joystick.
@@ -414,12 +468,23 @@ static bool ExportControls( assetSet_t &assets, const idStr &title ) {
 	const bool	academy = title == "jk3";
 	idStrList	labels[ CONTROL_BANKS ];
 	idDict		pages[ 2 ];
-	const char *sources[] = { "ui/ingamecontrols.menu",
-							  academy ? "ui/jamp/ingame_controls.menu" : "ui/jk2mp/ingame_controls.menu" };
+	const char *sources[]	   = { "ui/ingamecontrols.menu",
+								   academy ? "ui/jamp/ingame_controls.menu" : "ui/jk2mp/ingame_controls.menu" };
+	const char *pauseSources[] = { "ui/ingame.menu", academy ? "ui/jamp/ingame.menu" : "ui/jk2mp/ingame.menu" };
 	for ( int i = 0; i < 2; ++i ) {
-		if ( !ControlsPage( assets, title, sources[ i ], pages[ i ], labels, i != 0 ) ) {
+		if ( !ControlsPage( assets, title, sources[ i ], pages[ i ], labels, i != 0, false ) ) {
 			common->Warning( "jkxQ3Convert: incomplete %s controls in %s", title.c_str( ), sources[ i ] );
 			return false;
+		}
+		idDict pause;
+		if ( !ControlsPage( assets, title, pauseSources[ i ], pause, labels, i != 0, true ) ) {
+			common->Warning( "jkxQ3Convert: incomplete %s pause menu in %s", title.c_str( ), pauseSources[ i ] );
+			return false;
+		}
+		for ( int j = 0; j < pause.GetNumKeyVals( ); ++j ) {
+			const idKeyValue *entry = pause.GetKeyVal( j );
+			const idStr		 &key	= entry->GetKey( );
+			pages[ i ].Set( !key.Cmpn( "pause", 5 ) ? key : idStr( "pause_" ) + key, entry->GetValue( ) );
 		}
 	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );

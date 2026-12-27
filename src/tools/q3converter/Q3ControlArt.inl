@@ -2,8 +2,13 @@
 // select different art in each title. Bind the actual shader image.
 static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 	static const char *const sliders[]		= { "slider.tga", "sliderthumb.tga", NULL };
-	static const char *const commonImages[] = { "menu_box_dark.tga", "menu_blendbox.jpg", "menu_buttonback2.jpg",
-												"cursor1.tga", NULL };
+	static const char *const commonImages[] = { "menu_box_dark.tga",
+												"menu_blendbox.jpg",
+												"menu_buttonback2.jpg",
+												"cursor1.tga",
+												"menu_buttonback.jpg",
+												"menu_top_mp.jpg",
+												NULL };
 	static const char *const outcast[]		= { "menu1.jpg",	 "menu2b.jpg",	  "menu3.jpg", "menu4.tga",
 												"menu_box1.jpg", "menu_line.tga", NULL };
 	static const char *const academy[] = { "jediacademy.tga",		   "main_background.tga",  "main_centerblue.jpg",
