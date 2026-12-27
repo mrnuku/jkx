@@ -1822,3 +1822,7 @@ Academy SP AI_Jedi.cpp Tavion_ScepterDamage uses continuous throw strength. The 
 ### XL240 linked Rosh
 
 The former AdjustHealthByDamage override is superseded by RoshTwinPresentJK3SP under CheckScriptDeath. Preserve the suppressor only on eligible opposing-client hits. The linked search still expects a living twin. See [campaign thresholds](jkx-mission-source-inventory.md#xl240-campaign-thresholds).
+
+### XL320 Classic motion and shared decisions
+
+SP_NPC_Jedi in the released Academy code cycles three students. JKX follows OpenJK's twelve eligible profiles with a maximum of twenty attempts to avoid Jaden's family. Both campaigns store the choice before retries and SHY. Kothos bit one chooses V, otherwise D. Rosh DARK wins over NOFORCE. These campaign gates leave MP dispatch intact. Non-cinematic random Jedi profiles and Outcast trainer exports remain open.

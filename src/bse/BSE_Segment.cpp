@@ -207,10 +207,16 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		}
 		mSegStartTime =
 			time + openq4::bse::RavenSoundDelay( st->mLocalStartTime.x, st->mLocalStartTime.y, rvRandom::flrand );
+	} else if ( st->GetRavenBurst( ) ) {
+		mSegStartTime =
+			time + openq4::bse::RavenRange( st->mLocalStartTime.x, st->mLocalStartTime.y, rvRandom::flrand );
 	} else {
 		mSegStartTime = rvRandom::flrand( st->mLocalStartTime.x, st->mLocalStartTime.y ) + time;
 	}
-	mSegEndTime = rvRandom::flrand(st->mLocalDuration.x, st->mLocalDuration.y) + mSegStartTime;
+	const float duration = st->GetRavenBurst( )
+							   ? openq4::bse::RavenRange( st->mLocalDuration.x, st->mLocalDuration.y, rvRandom::flrand )
+							   : rvRandom::flrand( st->mLocalDuration.x, st->mLocalDuration.y );
+	mSegEndTime			 = duration + mSegStartTime;
 	if (!st->GetIgnoreDuration() || (!effect->GetLooping() && !st->GetSoundLooping())) {
 		effect->SetDuration(mSegEndTime - time);
 	}
@@ -243,7 +249,8 @@ float rvSegment::AttenuateInterval(rvBSE* effect, rvSegmentTemplate* st) {
 float rvSegment::AttenuateCount(rvBSE* effect, rvSegmentTemplate* st, float min, float max) {
 	const float scale = idMath::ClampFloat(0.0f, 1.0f, bse_scale.GetFloat());
 	const float scaledMax = idMath::Lerp(min, max, scale);
-	float count = rvRandom::flrand(min, scaledMax);
+	float		count	  = st->GetRavenBurst( ) ? openq4::bse::RavenRange( min, scaledMax, rvRandom::flrand )
+												 : rvRandom::flrand( min, scaledMax );
 	count = idMath::ClampFloat(min, max, count);
 	if (!st->GetAttenuateEmitter()) {
 		return count;

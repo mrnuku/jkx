@@ -51,10 +51,14 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 		spawnArgs.SetInt( "rocketLockTime", start );
 		spawnArgs.SetInt( "rocketTargetTime", expiry );
 	}
-	int until = spawnArgs.GetInt( "electrifyTime" );
-	if ( until > 0 ) {
-		mpMatchShiftOptionalDeadline( until, deltaMsec );
-		spawnArgs.SetInt( "electrifyTime", until );
+	// A paused drop must still occupy the fighter timing slot rather
+	// than exposing a strafe command before the drop has finished.
+	for ( const char *key : { "electrifyTime", "vehDropUntil", "impactDebounce", "vehKnockbackUntil" } ) {
+		int deadline = spawnArgs.GetInt( key );
+		if ( deadline > 0 ) {
+			mpMatchShiftOptionalDeadline( deadline, deltaMsec );
+			spawnArgs.SetInt( key, deadline );
+		}
 	}
 	// Eject keeps the seat unavailable for one second of play. Only the
 	// server admits a new driver, even when the previous pilot has left.
@@ -70,7 +74,7 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 			spawnArgs.SetInt( "reboardAfter", reboardAfter );
 		}
 	}
-	until = spawnArgs.GetInt( "boardingUntil" );
+	int until = spawnArgs.GetInt( "boardingUntil" );
 	if ( until > 0 ) {
 		mpMatchShiftOptionalDeadline( until, deltaMsec );
 		spawnArgs.SetInt( "boardingUntil", until );

@@ -8,9 +8,10 @@ constexpr float DroidHeadYawSP( float previous, float desired, bool smoothing ) 
 	return smoothing ? previous + ( desired - previous ) * 0.25f : desired;
 }
 
-constexpr bool DroidEyeMoves( bool r2, bool patrol, bool run ) {
-	// R5 shares R2's skeleton but its dome has no lens geometry.
-	return r2 && ( patrol || run );
+constexpr bool DroidEyeMoves( bool arena, bool gonk, bool r5, bool patrol, bool run ) {
+	// R2D2_PartsMove draws the angles and schedules eyeDelay even without
+	// a lens. Only arena patrol explicitly skips the R5, never Droid_Run.
+	return run || ( patrol && !gonk && !( arena && r5 ) );
 }
 
 constexpr bool AcceptDroidPoseJK3MP( int time, int last, int bits, bool headOff ) {

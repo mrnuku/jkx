@@ -84,8 +84,14 @@ constexpr int RavenBurstCount( float sample, bool ranged ) {
 	return static_cast<int>( ranged ? sample + 0.5f : sample );
 }
 
+// FxScheduler samples spawn counts and delays in primitive order.
+// A fixed range leaves the next primitive's choice untouched.
+constexpr float RavenRange( float low, float high, float ( *draw )( float, float ) ) {
+	return low == high ? low : draw( low, high );
+}
+
 constexpr bool RavenPulse( float low, float high, float ( *draw )( float, float ) ) {
-	return RavenBurstCount( low == high ? low : draw( low, high ), low != high ) != 0;
+	return RavenBurstCount( RavenRange( low, high, draw ), low != high ) != 0;
 }
 
 // CFxScheduler assigns GetVal to an integer before comparing with the
@@ -94,7 +100,7 @@ constexpr bool RavenPulse( float low, float high, float ( *draw )( float, float 
 inline float RavenSoundDelay( float low, float high, float ( *draw )( float, float ) ) {
 	const float first = std::round( low * 1000.0f );
 	const float last  = std::round( high * 1000.0f );
-	return std::trunc( first == last ? first : draw( first, last ) ) * 0.001f;
+	return std::trunc( RavenRange( first, last, draw ) ) * 0.001f;
 }
 
 constexpr int RavenDelayMsec( int span, int index, int count, bool even, float random ) {

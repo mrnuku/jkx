@@ -4164,3 +4164,9 @@ Academy RegisterScript now follows skip dependencies from linked actors, trigger
 ### XL310 Classic load navigation and actor state
 
 The SP CTaskManager GET and Q3_Interface frame setters resolve a number on the affected entity. Reviewed six Doom Comm color panel assignments and four Academy switch start or end assignments. FormatActorExpression retains the GET until Event_SetScriptField dispatches the value to Event_SetBrushFrame. Failed reads leave the previous assignment alone. Native operand checks passed. Check fractional values in gameplay and a replaced WAIT. Nonclient GLM root playback in G_Animate still requires scene model export and Event_AdvanceModelFrame support. No change to MP field handling.
+
+### XL320 Classic motion and shared decisions
+
+Raven Q3_SetCinematicSkipScript clears both NONE and NULL in both titles. FormatCinematicSkip now agrees with dependency discovery, including the unused NONE edge. TestCampaignSkipReplacement covers clearing. Keep the Academy live FLUSH outcome open pending the receiver, stopped voice and continuing caller trace.
+
+The installed SP literals use MORELIGHT and INVISIBLE in both games, VAMPIRE in Outcast and NO_PVS_CULL and RENDER_CULL_RADIUS in Academy. Event_SetActor and the entity fallback preserve the independent bits and broadcast range. Q4 shaders opt into the fill parameter. The runtime fixture checks set and clear separately. Portal appearance and material coverage still require live checks.

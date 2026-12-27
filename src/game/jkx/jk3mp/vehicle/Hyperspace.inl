@@ -15,6 +15,12 @@ void jkxMount::WriteHyperspaceJK3MP( idBitMsgDelta &msg ) const {
 void jkxMount::ReadHyperspaceJK3MP( const idBitMsgDelta &msg ) {
 	hyperSpaceTime = msg.ReadLong( );
 	hyperReady	   = msg.ReadBits( 1 ) != 0;
+	const int remaining = jkx::HyperKnockbackRemainingJK3MP( hyperSpaceTime, hyperReady, gameLocal.time );
+	if ( remaining ) {
+		spawnArgs.SetInt( "vehKnockbackUntil", mpMatchAddMillisecondsClamped( gameLocal.time, remaining ) );
+	} else {
+		spawnArgs.Delete( "vehKnockbackUntil" );
+	}
 	for ( int i = 0; i < 3; ++i ) {
 		hyperAngles[ i ] = msg.ReadFloat( );
 	}
@@ -133,6 +139,9 @@ void jkxMount::FlightTriggerJK3MP( idEntity &volume, bool jump ) {
 	// pilot through the same transform without a second teleport or unbind.
 	physicsObj.SetOrigin( exit->GetPhysics( )->GetOrigin( ) + local * viewAxis - center + idVec3( 0, 0, 1 ) );
 	physicsObj.SetLinearVelocity( viewAxis[ 0 ] * 400.0f );
+	// TeleportPlayer sets PMF_TIME_KNOCKBACK even on an otherwise
+	// knockback-immune fighter. Start at actual contact, which may be late.
+	spawnArgs.SetInt( "vehKnockbackUntil", mpMatchAddMillisecondsClamped( now, jkx::hyperKnockback ) );
 	StartSound( "snd_hyperEnd", SND_CHANNEL_ANY, 0, true, NULL );
 }
 
@@ -178,8 +187,8 @@ bool jkxMount::ForceHeadingJK3MP( const rvVehiclePosition &seat ) {
 		static_cast<idPlayer *>( pilot )->SetViewAngles( idAngles( 0, viewAngles.yaw, 0 ) );
 	}
 	const float limit = spawnArgs.GetFloat( "veh_pitchLimit", "-1" );
-	if ( limit >= 0 && !gameLocal.serverInfo.GetBool( "bg_fighterAltControl" ) &&
-		 !spawnArgs.GetInt( "vehRemovedSurfaces" ) && spawnArgs.GetInt( "electrifyTime" ) < gameLocal.time ) {
+	if ( Fighter( ) && limit >= 0 && !UnrestrainedPitchRollJK3MP( ) && !spawnArgs.GetInt( "vehRemovedSurfaces" ) &&
+		 spawnArgs.GetInt( "electrifyTime" ) < gameLocal.time ) {
 		viewAngles.pitch = idMath::ClampFloat( -limit, limit, viewAngles.pitch );
 	}
 	return true;

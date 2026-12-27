@@ -1639,3 +1639,7 @@ ClassicScoreRowsMP and CanGrabArenaItem use the timed Ysalamiri flag independent
 ### XL300 Classic confirmation and campaign callbacks
 
 UI_MapCountByGameType and Cmd_CallVote_f admit the eligible current map. Both arena titles allow that standalone reload through the Classic list and both vote handlers. Retain the stock combined-field exclusion, installed map and mode checks, and managed-match ownership. Check live execution, restart arguments and rotation preservation.
+
+### XL320 Classic motion and shared decisions
+
+Both g_cmds map votes preserve nextmap even when the caller names the current arena. ExecuteVote now uses the same full map session command as ExecutePackedVote under the native managed and campaign exclusions. Verify the following rotation and same-map reload with both vote forms. The native host defaults match the 10/5 cap presets. Quick Game layout remains partial.

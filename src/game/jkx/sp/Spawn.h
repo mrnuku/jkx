@@ -7,6 +7,19 @@ class idBounds;
 class idVec3;
 
 namespace jkx {
+// SP_NPC_Jedi in OpenJK expands Raven's three-student rotation into a
+// bounded random draw. Keep the final pick even if every draw matched.
+template<typename Draw, typename Excluded> constexpr int SpawnVariantSP( Draw draw, Excluded excluded ) {
+	int choice = 0;
+	for ( int i = 0; i < 20; ++i ) {
+		choice = draw( ) + 1;
+		if ( !excluded( choice ) ) {
+			break;
+		}
+	}
+	return choice;
+}
+
 bool SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents );
 bool SpawnOccupied( const idEntity &spot, const idBounds &bounds, const idEntity *ignore );
 bool SafeSpawnBlockedJK3( const idEntity &spot, const idVec3 &source );

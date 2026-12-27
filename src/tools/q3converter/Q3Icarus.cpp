@@ -2348,8 +2348,11 @@ static bool FormatCinematicSkip( const icarusView_t &script, const icarusInstruc
 		 !script.ReadMember( instruction, 1, member ) || !ScriptText( member.Text( ) ) ) {
 		return false;
 	}
+	// Both Q3_SetCinematicSkipScript implementations clear the active
+	// callback for NONE and NULL. Keep playback consistent with precaching.
+	const char *dependency	= script.LiteralDependency( instruction );
 	char path[ 512 ] = { };
-	if ( !AsciiEqual( member.Text( ), "null" ) && !CanonicalIcarusPath( member.Text( ), path ) ) {
+	if ( dependency && !CanonicalIcarusPath( dependency, path ) ) {
 		return false;
 	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxRegisterCinematicSkip( \"%s\" ) ) { return%s; }\n", path,

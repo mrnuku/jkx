@@ -186,12 +186,13 @@ void jkxGroundDroid::DroidChatter( ) {
 void jkxGroundDroid::UpdateDroidPose( bool spinning ) {
 	const int  now	  = gameLocal.time;
 	const bool patrol = spawnArgs.GetBool( "look_for_enemies", "1" );
-	if ( jkx::DroidEyeMoves( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ), !spinning && patrol,
+	const char *kind   = spawnArgs.GetString( "npc_class" );
+	if ( jkx::DroidEyeMoves( false, !idStr::Icmp( kind, "gonk" ), !idStr::Icmp( kind, "r5d2" ), !spinning && patrol,
 							 !spinning && !patrol ) &&
 		 jkx::TimerDone( spawnArgs, "eyeDelay", now ) ) {
 		MoveDroidEye( );
 	}
-	if ( ( !spinning && !spawnArgs.GetBool( "look_for_enemies", "1" ) ) || now < spawnArgs.GetInt( "droidPainEnd" ) ) {
+	if ( !Astromech( ) || ( !spinning && !patrol ) || now < spawnArgs.GetInt( "droidPainEnd" ) ) {
 		return;
 	}
 	const char *turn = jkx::DroidTurn( idMath::AngleNormalize180( move.current_yaw - move.ideal_yaw ) );
@@ -201,14 +202,9 @@ void jkxGroundDroid::UpdateDroidPose( bool spinning ) {
 	}
 }
 
-bool jkxGroundDroid::SpinDroid( ) {
+void jkxGroundDroid::SpinDroid( ) {
 	const int  now		= gameLocal.time;
 	const bool headless = spawnArgs.GetBool( "headOff" );
-	if ( !headless && jkx::TimerDone( spawnArgs, "roam", now ) ) {
-		spawnArgs.Delete( "spinning" );
-		spawnArgs.Delete( "droidSpinCheck" );
-		return false;
-	}
 	// A temporary spin expires with roam. Once the head is lost roam
 	// instead picks a new heading, and smoke alone expires after five seconds.
 	if ( now >= spawnArgs.GetInt( "droidSpinCheck" ) ) {
@@ -229,6 +225,11 @@ bool jkxGroundDroid::SpinDroid( ) {
 				spawnArgs.SetInt( "roam", now + DecisionDelay( 250, 1000 ) );
 				move.ideal_yaw = DecisionDelay( 0, 360 );
 			}
+		} else if ( jkx::TimerDone( spawnArgs, "roam", now ) ) {
+			// Droid_Spin still owns NPC_UpdateAngles on this command.
+			// Resume patrol or run only on the following decision.
+			spawnArgs.Delete( "spinning" );
+			spawnArgs.Delete( "droidSpinCheck" );
 		} else {
 			move.ideal_yaw = idMath::AngleNormalize360( move.ideal_yaw + 40 );
 		}
@@ -245,7 +246,6 @@ bool jkxGroundDroid::SpinDroid( ) {
 	UpdateMotor( command.LengthSqr( ) != 0 );
 	idAnimatedEntity::Think( );
 	TouchTriggers( );
-	return true;
 }
 
 void jkxGroundDroid::Think( ) {
@@ -304,10 +304,11 @@ void jkxGroundDroid::ClearRemoteCommand( ) {
 
 void jkxGroundDroid::ThinkNPC( ) {
 	const bool astromech = Astromech( );
-	if ( astromech && UsesDroidBehavior( ) && !aifl.scripted && !IsFrozenSolid( ) ) {
-		const bool spinning = spawnArgs.GetBool( "spinning" );
+	if ( UsesDroidBehavior( ) && !aifl.scripted && !IsFrozenSolid( ) ) {
+		const bool spinning = astromech && spawnArgs.GetBool( "spinning" );
 		UpdateDroidPose( spinning );
-		if ( spinning && SpinDroid( ) ) {
+		if ( spinning ) {
+			SpinDroid( );
 			return;
 		}
 	}

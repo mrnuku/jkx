@@ -33,4 +33,15 @@ constexpr int OrbitGlowMP( int power ) {
 												   : 6;
 }
 
+// CG_General pulses the loose sprite more slowly than CG_Player's
+// carried sprite. Neither clock follows the solid shell's tint.
+constexpr float HolocronGlowRateMP( bool carried ) {
+	return carried ? 0.004f : 0.002f;
+}
+
+constexpr float HolocronGlowAlphaMP( int channels, float pulse ) {
+	const float alpha = pulse * 12 * ( channels == 1 ? 3.0f : channels == 6 ? 0.5f : 1.5f );
+	return alpha > 1.0f ? 1.0f : alpha;
+}
+
 } // namespace jkx

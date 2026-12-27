@@ -1334,3 +1334,7 @@ Both PC multiplayer menus list Jump, Push, Pull, Speed and Sight before the two 
 ## XL120 Force materials
 
 Both MP variants retain the rank and preset logic from XL110. The RmlUi title, side, Apply and Save layers now resolve the original scrolling material, with separate 400 and 225 unit alignment strips. The staged document checks passed. Verify dark and light selection, focus pulse and template saving live.
+
+### XL320 Classic motion and shared decisions
+
+The arena ThinkJK3MP eye timer change applies after the same class and perception routing. Mind Trick gates and power decisions retain their callers. Holocron glow has no effect on granted ranks.

@@ -172,8 +172,13 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 						return { role };
 					}
 				}
-				if ( !multiplayer && entities.Equal( *npc, "kyle_boss" ) ) {
-					return { "kyle_boss" };
+				if ( !multiplayer ) {
+					const char *campaign[] = { "kyle_boss", "rosh_dark", "dkothos", "vkothos" };
+					for ( const char *role : campaign ) {
+						if ( entities.Equal( *npc, role ) ) {
+							return { role };
+						}
+					}
 				}
 			}
 			return { };
@@ -222,6 +227,13 @@ inline arenaNPC_t DuelistSpawner( const entityView_t &entities, int i, const ent
 	}
 	if ( entities.Equal( type, "NPC_Kyle" ) ) {
 		return { !multiplayer && ( flags & 1 ) ? "kyle_boss" : "kyle" };
+	}
+	if ( !multiplayer && entities.Equal( type, "NPC_Kothos" ) ) {
+		return { flags & 1 ? "vkothos" : "dkothos" };
+	}
+	// DARK takes priority over NOFORCE, which uses the companion owner.
+	if ( !multiplayer && entities.Equal( type, "NPC_Rosh_Penin" ) && ( flags & 1 ) ) {
+		return { "rosh_dark" };
 	}
 	if ( entities.Equal( type, "NPC_Alora" ) ) {
 		return { flags & 1 ? "alora_dual" : "alora" };

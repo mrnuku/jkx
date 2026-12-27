@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Academy's New Game controls slide into place and the character preview zooms in when selecting a head. Refresh the converted Academy interface sounds for the transition cue.
+- Multiplayer Holocrons glow on the ground again. Voting for the current arena reloads it without advancing the rotation.
+
 - Academy displays the translated security-key message again after refreshing campaign presentation assets. Fighters no longer bank twice during a strafe.
 - Multiplayer shield placement preserves odd dimensions on the host. NPCs can step aside again after a push clears.
 

@@ -283,6 +283,7 @@ static void ClassicRuntime( const char *path ) {
 		Check( show && frame && host.movies.size( ) == 1 && std::get<bool>( runtime.GetState( ).at( "jk.home" ) ),
 			   "Academy main menu uses the JA01 preview" );
 		Check( runtime.RunEvent( "jk-newGame", .201, effects, error ) && effects.actions.size( ) == 1 &&
+				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "firstRank" &&
 				   !std::get<bool>( runtime.GetState( ).at( "jk.home" ) ) &&
 				   runtime.RunEvent( "jk-home", .202, effects, error ) &&
 				   std::get<bool>( runtime.GetState( ).at( "jk.home" ) ) &&
@@ -296,15 +297,20 @@ static void ClassicRuntime( const char *path ) {
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "controls",
 			   "Classic controls row requests controls" );
 		Check( host.movies.size( ) == host.stopped.size( ) + 1, "Academy rank screen uses the JA01 preview" );
-		Check( runtime.RunEvent( "jkOutcast", .3, effects, error ) && runtime.Frame( view, .3 ) &&
+		Check( runtime.Frame( view, .36 ) && runtime.Frame( view, .37 ) &&
+				   !std::get<bool>( runtime.GetState( ).at( "jk.preview" ) ) &&
+				   host.stopped.size( ) == host.movies.size( ),
+			   "Academy closes the preview after the fifteen ten-millisecond steps" );
+		Check( runtime.RunEvent( "jkOutcast", .38, effects, error ) && runtime.Frame( view, .38 ) &&
 				   host.stopped.size( ) == host.movies.size( ),
 			   "Switching to Outcast releases the movie" );
-		Check( runtime.RunEvent( "jk-loadGame", .35, effects, error ) && effects.actions.size( ) == 1 &&
+		Check( runtime.RunEvent( "jk-loadGame", .39, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "loadGame",
 			   "Outcast load row requests the saved-game page" );
 		Check( runtime.RunEvent( "jkAcademy", .4, effects, error ) && runtime.Frame( view, .4 ) &&
-				   host.movies.size( ) == host.stopped.size( ) + 1,
-			   "Academy can reacquire the preview" );
+				   host.movies.size( ) == host.stopped.size( ) &&
+				   !std::get<bool>( runtime.GetState( ).at( "jk.preview" ) ),
+			   "Returning directly to difficulty skips the first-run movie" );
 		Check( runtime.RunEvent( "jkHide", .5, effects, error ) && runtime.Frame( view, .5 ) &&
 				   host.stopped.size( ) == host.movies.size( ),
 			   "Leaving campaign selection releases the movie" );
@@ -318,6 +324,14 @@ static void ClassicRuntime( const char *path ) {
 				   host.calls.back( ).scene.rotationSpeed == 50 &&
 				   host.calls.back( ).scene.parts[ 0 ].animation == "BOTH_WALK1",
 			   "Jaden preview uses the selected tint and walk animation" );
+		const int bodyWidth = host.calls.back( ).width;
+		Check( runtime.RunEvent( "jaden-tab0", .61, effects, error ) && runtime.Frame( view, .66 ) &&
+				   host.calls.back( ).width > bodyWidth,
+			   "Head zooms into the animated Jaden preview" );
+		const int zoomWidth = host.calls.back( ).width;
+		Check( runtime.RunEvent( "jaden-tab2", .66, effects, error ) && runtime.Frame( view, .69 ) &&
+				   host.calls.back( ).width < zoomWidth && host.calls.back( ).width > bodyWidth,
+			   "Lower selection reverses a partial head zoom from its current size" );
 		Check( runtime.RunEvent( "jaden-next", .7, effects, error ) && effects.actions.size( ) == 1,
 			   "Character confirmation asks the session to advance" );
 		Check(
@@ -325,12 +339,12 @@ static void ClassicRuntime( const char *path ) {
 				{ { "jk.stage", 2.0 }, { "jk.blade", 3.0 }, { "jk.hiltModel", std::string( "sab_single_1_model" ) } },
 				error, .8 ) &&
 				runtime.Frame( view, .8 ) && host.calls.back( ).scene.parts[ 0 ].model == "sab_single_1_model" &&
-				host.calls.back( ).scene.campaignBlade == 3 && host.calls.size( ) == 2 &&
+				host.calls.back( ).scene.campaignBlade == 3 && host.calls.size( ) == 4 &&
 				host.calls.front( ).lease != host.calls.back( ).lease,
 			"The hilt stage replaces the character with its own preview" );
 		Check( runtime.SetState( { { "jk.blade", 4.0 } }, error, .85 ) && runtime.Frame( view, .85 ) &&
-				   host.calls.size( ) == 3 && host.calls.back( ).scene.campaignBlade == 4 &&
-				   host.calls.back( ).lease == host.calls[ 1 ].lease,
+				   host.calls.size( ) == 5 && host.calls.back( ).scene.campaignBlade == 4 &&
+				   host.calls.back( ).lease == host.calls[ 3 ].lease,
 			   "Blade color changes retain the same hilt scene" );
 		Check( !runtime.SetState( { { "jk.blade", 5.0 } }, error, .86 ),
 			   "Reject colors outside the five campaign options" );
@@ -339,24 +353,24 @@ static void ClassicRuntime( const char *path ) {
 			   "Saber Escape requests a preference write before returning" );
 		Check( runtime.RunEvent( "weapon-back", .9, effects, error ) && effects.actions.size( ) == 1,
 			   "Back from saber selection routes through the session" );
-		Check( runtime.RunEvent( "jkHide", 1, effects, error ) && runtime.Frame( view, 1 ) && host.calls.size( ) == 3,
+		Check( runtime.RunEvent( "jkHide", 1, effects, error ) && runtime.Frame( view, 1 ) && host.calls.size( ) == 5,
 			   "Closing creation stops both previews" );
 		Check( runtime.SetState(
 				   { { "jk.logo", std::string( "fixture.lwo" ) }, { "jk.stage", 0.0 }, { "jk.academy", false } }, error,
 				   1.1 ) &&
 				   runtime.RunEvent( "jkShow", 1.2, effects, error ) && runtime.Frame( view, 1.2 ) &&
-				   host.calls.size( ) == 4 && host.calls.back( ).scene.rotationSpeed == 3 &&
+				   host.calls.size( ) == 6 && host.calls.back( ).scene.rotationSpeed == 3 &&
 				   host.calls.back( ).scene.parts[ 0 ].model == "fixture.lwo",
 			   "Outcast binds its converted rotating emblem" );
 		Check( runtime.RunEvent( "jkQuitShow", 1.3, effects, error ) && runtime.Frame( view, 1.3 ) &&
-				   host.calls.size( ) == 5 && runtime.RunEvent( "jk-stay", 1.4, effects, error ) &&
+				   host.calls.size( ) == 7 && runtime.RunEvent( "jk-stay", 1.4, effects, error ) &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "stay" &&
 				   runtime.RunEvent( "jkQuitHide", 1.5, effects, error ) && runtime.Frame( view, 1.5 ) &&
-				   host.calls.size( ) == 6 && std::get<bool>( runtime.GetState( ).at( "jk.home" ) ),
+				   host.calls.size( ) == 8 && std::get<bool>( runtime.GetState( ).at( "jk.home" ) ),
 			   "Declining quit restores the Outcast main menu and emblem" );
 		runtime.CloseDocument( );
-		Check( host.released.size( ) == 4 && host.calls.size( ) == 6 &&
-				   host.calls[ 3 ].lease == host.calls[ 5 ].lease && host.calls[ 4 ].lease != host.calls[ 3 ].lease,
+		Check( host.released.size( ) == 4 && host.calls.size( ) == 8 &&
+				   host.calls[ 5 ].lease == host.calls[ 7 ].lease && host.calls[ 6 ].lease != host.calls[ 5 ].lease,
 			   "Returning reuses the main emblem and closes four distinct preview leases" );
 		for ( const ModelHost::Call &call : host.calls ) {
 			Check( std::count( host.released.begin( ), host.released.end( ), call.lease ) == 1,

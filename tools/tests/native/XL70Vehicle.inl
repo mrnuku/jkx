@@ -23,6 +23,9 @@ static_assert( jkx::FighterFrictionJK3( false, 200, 1, 0.125f, false, 2 ) == 0.5
 static_assert( jkx::FighterFrictionJK3( true, 200, 1, 0.125f, true, 0 ) == 1 );
 static_assert( jkx::FighterFrictionJK3( true, 200, 1, 0.125f, true, 1 ) == 0.125f );
 static_assert( jkx::FighterFrictionJK3( true, 200, 1, 0.125f, false, 3 ) == 0 );
+static_assert( jkx::FighterFrictionJK3( true, 200, 1, 0.125f, false, 0, true ) == 1 );
+static_assert( jkx::FighterFrictionJK3( true, 200, 1, 0.125f, false, 2, true ) == 0.75f );
+static_assert( jkx::FighterFrictionJK3( false, 200, 1, 0.125f, false, 2, true ) == 0.5f );
 static_assert( jkx::FighterTurnRollJK3( 4, -15, 1, 10, -1 ) == 4 );
 static_assert( jkx::FighterTurnRollJK3( -4, 15, 1, 10, 2000 ) == -4 );
 static_assert( jkx::FighterTurnRollJK3( 4, -15, 1, 10, 0 ) == 10 );

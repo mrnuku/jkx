@@ -1362,11 +1362,15 @@ void jkxNPC::ThinkJK3MP( ) {
 		}
 		const jkx::droidOrder_t droid =
 			waiting || role != jkx::specialistMP_t::Droid ? jkx::droidOrder_t::Other : jkx::ArenaDroidOrder( *this );
-		if ( jkx::DroidEyeMoves( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ),
-								 droid == jkx::droidOrder_t::Patrol, droid == jkx::droidOrder_t::Run ) &&
+		const char *droidClass = spawnArgs.GetString( "npc_class" );
+		if ( jkx::DroidEyeMoves( true, !idStr::Icmp( droidClass, "gonk" ), !idStr::Icmp( droidClass, "r5d2" ),
+								 droid == jkx::droidOrder_t::Patrol,
+								 droid == jkx::droidOrder_t::Run || droid == jkx::droidOrder_t::BackUp ) &&
 			 jkx::TimerDone( spawnArgs, "eyeDelay", gameLocal.time ) ) {
 			MoveDroidEye( );
-			SendDroidPoseJK3MP( -1 );
+			if ( !idStr::Icmp( droidClass, "r2d2" ) ) {
+				SendDroidPoseJK3MP( -1 );
+			}
 		}
 		if ( jkx::ArenaAstromech( spawnArgs.GetString( "npc_class" ) ) &&
 			 ( droid == jkx::droidOrder_t::Headless || droid == jkx::droidOrder_t::Spin ||

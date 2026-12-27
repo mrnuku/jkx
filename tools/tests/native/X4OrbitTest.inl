@@ -13,3 +13,8 @@ static_assert( jkx::OrbitGlowMP( jkx::forceLoadout_t::Lightning ) == 1 );
 static_assert( jkx::OrbitGlowMP( jkx::forceLoadout_t::Heal ) == 7 );
 static_assert( jkx::OrbitGlowMP( jkx::forceLoadout_t::SaberDefense ) == 2 );
 static_assert( jkx::OrbitGlowMP( jkx::forceLoadout_t::See ) == 6 );
+static_assert( jkx::HolocronGlowRateMP( false ) == 0.002f && jkx::HolocronGlowRateMP( true ) == 0.004f );
+static_assert( jkx::HolocronGlowAlphaMP( 1, 0.03125f ) == 1.0f );
+static_assert( jkx::HolocronGlowAlphaMP( 7, 0.03125f ) == 0.5625f );
+static_assert( jkx::HolocronGlowAlphaMP( 2, 0.03125f ) == 0.5625f );
+static_assert( jkx::HolocronGlowAlphaMP( 6, 0.03125f ) == 0.1875f );

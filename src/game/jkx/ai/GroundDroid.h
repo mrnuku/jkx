@@ -28,7 +28,7 @@ protected:
 
 private:
 	bool Astromech( ) const;
-	bool SpinDroid( );
+	void SpinDroid( );
 	void UpdateDroidPose( bool spinning );
 	void DroidChatter( );
 };

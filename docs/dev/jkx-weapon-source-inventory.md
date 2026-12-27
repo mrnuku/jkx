@@ -2886,3 +2886,7 @@ In Outcast CTY only the timed Ysalamiri counts as the existing timed pickup in C
 ### XL311 Campaign prompts and movement decisions
 
 CreateShield keeps the measured height for the north/south positive clip bound in both MP games. The other extents retain integer halves. Listen-server presentation uses the original width and height independently. Check an odd 253 unit height in both orientations against a remote client. The half-extent snapshot remains unchanged.
+
+### XL320 Classic motion and shared decisions
+
+Loose and carried arena relics share glow calculations and retain independent render handles. No changes to pickup acceptance, rider weapons or damage. Recheck removal during pickup and respawn.

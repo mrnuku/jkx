@@ -21,10 +21,12 @@ public:
 	}
 
 private:
+	void ClearHolocronMP( );
 	void ResetRelic( );
 	void DropRelic( idPlayer &player, idPlayer *killer, bool death );
 	idAnimator			  pose;
 	int					  shellHandle = -1;
+	int					  glowHandle		= -1;
 	qhandle_t			  masterPulse[ 16 ] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 	idEntityPtr<idPlayer> carrier;
 	idVec3				  home;

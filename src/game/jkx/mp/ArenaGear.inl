@@ -1,5 +1,5 @@
 #include "ArenaGear.h"
-#include "Orbit.h"
+#include "HolocronGlow.h"
 #include "../weapon/SaberWrist.h"
 #include "../jk3mp/Refraction.h"
 
@@ -144,27 +144,7 @@ static bool OrbitHolocronMP( int &modelHandle, int &glowHandle, int slot, int po
 	model.noShadow				  = true;
 	ShowGearMP( modelHandle, model );
 
-	const int	   channels		 = jkx::OrbitGlowMP( power );
-	const float	   pulse		 = idMath::Sin( gameLocal.time * 0.004f ) * 0.08f + 0.1f;
-	renderEntity_t glow			 = { };
-	glow.hModel					 = renderModelManager->FindModel( "_sprite" );
-	glow.customShader			 = declManager->FindMaterial( va( "%s/deployables/orbit", root ) );
-	glow.entityNum				 = body.entityNum;
-	glow.suppressSurfaceInViewID = body.suppressSurfaceInViewID;
-	glow.noShadow				 = true;
-	glow.axis					 = view ? view->viewaxis : mat3_identity;
-	// Retail places the glow 18 units up the half-sized axis. The mesh
-	// is pre-scaled here, so the unit basis needs just nine.
-	glow.origin = model.origin + model.axis[ 2 ] * 9;
-	for ( int i = 0; i < 3; ++i ) {
-		glow.shaderParms[ i ] = ( channels & ( 1 << i ) ) ? 1 : 0;
-	}
-	// FX_USE_ALPHA writes alpha independently of the additive RGB layers.
-	const float alpha							 = pulse * 12 * ( channels == 1 ? 3.0f : channels == 6 ? 0.5f : 1.5f );
-	glow.shaderParms[ SHADERPARM_ALPHA ]		 = idMath::ClampFloat( 0, 1, alpha );
-	glow.shaderParms[ SHADERPARM_SPRITE_WIDTH ]	 = pulse * 120;
-	glow.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = pulse * 120;
-	ShowGearMP( glowHandle, glow );
+	jkx::PresentHolocronGlowMP( glowHandle, power, true, root, model, view );
 	return changed;
 }
 

@@ -2,6 +2,7 @@
 #include "MouseDroid.h"
 #include "DroidPain.h"
 #include "DroidDeath.h"
+#include "../gamesys/Timer.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
 
@@ -132,6 +133,9 @@ void jkxMouseDroid::ThinkNPC( ) {
 		// Raven's Droid_Run clears the backing state as it issues the reverse command.
 		// Only the command duration carries over, or the droid would keep backing up.
 		if ( remaining == 0 ) {
+			if ( jkx::TimerDone( spawnArgs, "eyeDelay", gameLocal.time ) ) {
+				MoveDroidEye( );
+			}
 			remaining = 100; // NPC_Think decides once per FRAMETIME and reuses the command halfway through.
 			spawnArgs.Delete( "backingUp" );
 			TurnToward( move.ideal_yaw + 5.0f );

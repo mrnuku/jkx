@@ -1425,3 +1425,7 @@ The campaign driver release is implemented for the current ground vehicles. Ejec
 ### XL311 Campaign prompts and movement decisions
 
 Both Academy ProcessOrientCommands paths retain the pre-turn bank while strafing or recovering. TurnFighter caps ordinary roll before deriving yaw. Native assertions cover unbounded and limited bank, strafe and recovery. No change to Outcast. Check forced steering and timed knockback during live movement. The passenger turret check still needs the applicable shuttle or freighter seats.
+
+### XL320 Classic motion and shared decisions
+
+Academy MP g_trigger calls TeleportPlayer with angles. Apply 160 ms of knockback friction suppression from actual contact while retaining water drag. Existing snapshots imply only the interval ending at launch + 3160 ms. Later contact needs server correction. Pause shifts drop, impact and transfer deadlines. ForceHeading uses the existing real-pilot pitch gate. Check late contact, the separate NPC spawn delay and terrain impact on an RMG receiver. No new fields on the wire.

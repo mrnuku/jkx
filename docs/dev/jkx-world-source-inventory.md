@@ -5291,3 +5291,7 @@ Both retail FxScheduler paths center cylinder spawns along local forward and lea
 Event_SecurityKey sends the Academy center print before a give, including NPC recipients and full inventories. Removal still uses the actor message without printing. The new native SP_INGAME binding and translations passed the staged text check. Verify inventory and prompt ordering in gameplay.
 
 The Academy-only archive check found no cairn/welder.glm, imp_mine/spotlight.md3, env/light_cone.efx, gfx/world/bhaze or test/mikeg/tie_fighter.md3. The first four are present in Outcast. Keep title independence. Q3Machinery needs the welder flash joint, Q3SignalMedia needs a cone and repeated target2 checks, Q3WeatherMedia needs both cloud shapes, and the fighter mover needs the named test model and an authored pre-movement think. These asset dependencies do not grant implementation credit.
+
+### XL320 Classic motion and shared decisions
+
+Event_Link, Event_Activate and Event_Fire retain the existing four-way runner dispatch. Fixed Raven burst ranges skip RNG draws at the BSE consumer. Check delayed debris and impact graphs separately. ArenaAnnouncements adds the Academy transition cue without changing rotating entity selection. Cinematic spawner retries preserve the chosen variant without bypassing hull checks.

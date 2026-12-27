@@ -14917,6 +14917,13 @@ void idMultiplayerGame::ExecuteVote( void ) {
 		}
 		case VOTE_MAP:
 			cvarSystem->SetCVarString( "si_map", voteValue );
+			if ( ArenaTeamsMP( ) ) {
+				// Both arena releases issue "map" even for the current level.
+				// Match ExecutePackedVote: load si_map without advancing the
+				// configured rotation. A local restart would skip map setup.
+				gameLocal.sessionCommand = "nextMap";
+				break;
+			}
 			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n");
 			break;
 		case VOTE_BUYING:

@@ -9288,7 +9288,8 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 				const idStr route	   = gui->State( ).GetString( "jk.route" );
 				const bool	leave	   = route == "exit";
 				const bool	back	   = ( stage == 1 && route == "back" ) || ( !stage && route == "cancel" );
-				const bool	selectRank = !stage && route == "rank";
+				const bool	first	   = !stage && jaden && route == "firstRank";
+				const bool	selectRank = first || ( !stage && route == "rank" );
 				if ( leaving && ( route == "stay" || route == "confirmExit" ) ) {
 					if ( menuSoundWorld ) {
 						menuSoundWorld->PlayShaderDirectly( !jaden			  ? "sound/jk2/interface/button1"
@@ -9310,9 +9311,12 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 				if ( menuSoundWorld ) {
 					const char *off	   = jaden ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
 					const char *button = jaden ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
-					menuSoundWorld->PlayShaderDirectly( back && !jaden ? off
-														: back		   ? "sound/jk3/interface/esc"
-																	   : button );
+					// newgame_first.menu has its own opening cue. A direct return
+					// from a sibling page goes to the stationary difficulty row.
+					menuSoundWorld->PlayShaderDirectly( first			 ? "sound/jk3/interface/transition"
+														: back && !jaden ? off
+														: back			 ? "sound/jk3/interface/esc"
+																		 : button );
 				}
 				if ( selectRank ) {
 					return;

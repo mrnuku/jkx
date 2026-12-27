@@ -3,7 +3,7 @@
 #include "ArenaSpecial.h"
 #include "Player.h"
 #include "RelicPolicy.h"
-#include "Orbit.h"
+#include "HolocronGlow.h"
 #include "ObjectTrajectory.h"
 #include "../weapon/SaberPulse.h"
 
@@ -17,12 +17,20 @@ jkxArenaRelic::~jkxArenaRelic( ) {
 	FreeModelDef( );
 }
 
-void jkxArenaRelic::FreeModelDef( ) {
-	jkx::ClearSaberPulse( masterPulse );
+void jkxArenaRelic::ClearHolocronMP( ) {
+	if ( glowHandle >= 0 ) {
+		gameRenderWorld->FreeEntityDef( glowHandle );
+		glowHandle = -1;
+	}
 	if ( shellHandle >= 0 ) {
 		gameRenderWorld->FreeEntityDef( shellHandle );
 		shellHandle = -1;
 	}
+}
+
+void jkxArenaRelic::FreeModelDef( ) {
+	jkx::ClearSaberPulse( masterPulse );
+	ClearHolocronMP( );
 	idItem::FreeModelDef( );
 }
 
@@ -48,10 +56,16 @@ void jkxArenaRelic::Present( ) {
 	}
 	// CG_General submits the original pickup first. Only the alignment
 	// shell grows and moves down, leaving the pickup trigger untouched.
+	idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( !viewer || viewer->GetInstance( ) != GetInstance( ) || fl.networkStale || !jkx::HolocronMP( ) ) {
+		ClearHolocronMP( );
+		return;
+	}
 	const char *material = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3/items/solidWhite_cull" : "jk2/items/solidWhite_cull";
 	renderEntity_t tint	 = renderEntity;
 	tint.customShader	 = declManager->FindMaterial( material, false );
 	if ( !tint.customShader ) {
+		ClearHolocronMP( );
 		return;
 	}
 	tint.noShadow = true;
@@ -67,6 +81,8 @@ void jkxArenaRelic::Present( ) {
 	} else {
 		gameRenderWorld->UpdateEntityDef( shellHandle, &tint );
 	}
+	jkx::PresentHolocronGlowMP( glowHandle, power, false, GetGameTitle( ) == jkx::GAME_JK3 ? "jk3" : "jk2", tint,
+								viewer->GetRenderView( ) );
 }
 
 void jkxArenaRelic::RestoreItemPose( ) {

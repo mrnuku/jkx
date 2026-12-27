@@ -1388,6 +1388,18 @@ static const castExport_t ceremonyExport  = { "academy1", "academy1_" };
 static const char *const studentRaces[] = { "hf", "hm", "kdm", "rm", "tf", "zf" };
 static const int		 studentCount	= 2 * int( sizeof( studentRaces ) / sizeof( studentRaces[ 0 ] ) );
 
+static idStr StudentProfile( int index ) {
+	return va( "jedi_%s%d", studentRaces[ index / 2 ], 1 + index % 2 );
+}
+
+static void StudentSpawner( idStr &out, const char *prefix ) {
+	out += va( "entityDef %sstudent\n{\n\"spawn_variants\" \"%d\"\n", prefix, studentCount );
+	for ( int i = 0; i < studentCount; ++i ) {
+		out += va( "\"student_type_%d\" \"%s\"\n", i + 1, StudentProfile( i ).c_str( ) );
+	}
+	out += "}\n";
+}
+
 static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool students, castLibrary_t &scene,
 							idStr *jobs = NULL, const char *companion = NULL, const idStrList *shared = NULL );
 
@@ -2922,8 +2934,9 @@ static bool CinematicModels( const castLibrary_t &scene, bool exportSkins, idLis
 					 { "cultist", "cultist_saber", "duelist_cultist_saber" },
 					 { "master", "jedimaster", "" },
 					 { "trainer", "jeditrainer", "" },
-					 { "jedi_1", "jedi", "duelist_jedi" },
-					 { "jedi_2", "jedi2", "" } };
+					 // In SP_NPC_Jedi a zero draw selects Jedi2.
+					 { "jedi_1", "jedi2", "" },
+					 { "jedi_2", "jedi", "duelist_jedi" } };
 
 	for ( const castProfile_t &profile : profiles ) {
 		if ( !present.GetBool( !idStr::Cmpn( profile.role, "jedi_", 5 ) ? "jedi" : profile.role ) ) {
@@ -2989,7 +3002,7 @@ static bool WriteCastModels( assetSet_t &assets, idStr &out, castLibrary_t &scen
 		out += va( "entityDef %sjedi\n{\n\"spawn_variants\" \"%d\"\n}\n", prefix.c_str( ), variants );
 	}
 	if ( students ) {
-		out += va( "entityDef %sstudent\n{\n\"spawn_variants\" \"%d\"\n}\n", prefix.c_str( ), students );
+		StudentSpawner( out, prefix );
 	}
 	for ( int i = 1; i <= students; ++i ) {
 		const idStr suffix = va( "%d", i );
@@ -3267,8 +3280,7 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 			return false;
 		}
 	} else if ( students ) {
-		out = va( "entityDef %sstudent\n{\n\"spawn_variants\" \"%d\"\n}\n", scene.settings.GetString( "rolePrefix" ),
-				  studentCount );
+		StudentSpawner( out, scene.settings.GetString( "rolePrefix" ) );
 	} else {
 		out = "model cin_datapad_model\n"
 			  "{\n"
@@ -3301,8 +3313,7 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 		if ( !students ) {
 			scene.model = models[ i ].settings;
 		}
-		const idStr role =
-			students ? va( "jedi_%s%d", studentRaces[ i / 2 ], 1 + i % 2 ) : scene.model.GetString( "source" );
+		const idStr role   = students ? StudentProfile( i ) : idStr( scene.model.GetString( "source" ) );
 		const idStr name   = students ? idStr( va( "%s%d", studentPrefix.c_str( ), i + 1 ) )
 									  : scene.settings.GetString( "rolePrefix" ) + models[ i ].role;
 		const bool	shared = scene.model.GetBool( "shared" );

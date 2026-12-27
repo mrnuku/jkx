@@ -3,6 +3,7 @@
 namespace jkx {
 constexpr int	hyperSpaceDuration = 4000;
 constexpr int	hyperTransfer	   = 3000;
+constexpr int	hyperKnockback	   = 160;
 constexpr float hyperSpeed		   = 10000.0f;
 
 constexpr bool BoundaryScanJK3MP( int now, int until ) {
@@ -11,6 +12,15 @@ constexpr bool BoundaryScanJK3MP( int now, int until ) {
 
 constexpr bool FlightTransferJK3MP( bool jump, bool ready, int elapsed ) {
 	return jump && ready && elapsed >= hyperTransfer && elapsed < hyperSpaceDuration;
+}
+
+// The snapshot clears readiness on transfer, but doesn't timestamp the
+// touch. Only predict the interval guaranteed even for the earliest exit.
+constexpr int HyperKnockbackRemainingJK3MP( int start, bool ready, int now ) {
+	const int elapsed = now - start;
+	return start > 0 && !ready && elapsed >= hyperTransfer && elapsed < hyperTransfer + hyperKnockback
+			   ? hyperTransfer + hyperKnockback - elapsed
+			   : 0;
 }
 
 constexpr bool InHyperspaceJK3MP( int now, int start ) {

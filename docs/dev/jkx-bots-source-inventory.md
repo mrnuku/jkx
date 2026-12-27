@@ -1108,3 +1108,7 @@ bots.rmg-trail JK3MP stays missing producer. ai_wpnav.c LoadPath_ThisLevel:3355 
 ### XL300 Classic confirmation and campaign callbacks
 
 ServerCallVote now permits a standalone arena map reload. The bot-removal branch and its permission checks remain independent. Check the removal ballot alongside a same-map vote.
+
+### XL320 Classic motion and shared decisions
+
+ExecuteVote keeps mass removal independent of the named arena reload branch. No bot slot, team or removal eligibility changed. Recheck a removal vote before a same-level vote.

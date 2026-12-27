@@ -6363,3 +6363,7 @@ JK3SP Rancor_Attack and Wampa_Attack retire the expired attack timer before choo
 ### XL311 Campaign prompts and movement decisions
 
 The Academy arena Boba flame path still lacks sound/effects/combustfire.mp3. A case-insensitive inventory found it only in Outcast. Verify the original ignition sound against the right hand and repeated damage from the left when the Academy media dependency is resolved. No change to SP flame balance.
+
+### XL320 Classic motion and shared decisions
+
+AI_Droid and NPC_AI_Droid call R2D2_PartsMove even for R5 on both campaign patrols and on arena runs. The lens transform remains R2 only. Preserve the three angle draws, accumulated pitch and timer even without the joint. Campaign spin completion consumes the current command. Test backing, patrol and Gonk exclusion independently. Spawner retries keep their selected profile. Check Academy battery use, head loss and audio on regenerated rigs.

@@ -1,7 +1,7 @@
 """Classic campaign selection on the retained Single Player page."""
 
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
-                                    number, picture, typeface)
+                                    number, picture, track, typeface)
 from retained_join_game import _and, _eq, _not, _s, _sel
 
 
@@ -25,7 +25,14 @@ def new_game(doc):
         doc.state["jk." + field] = {"type": "boolean", "initial": False}
     doc.state["jk.home"] = {"type": "boolean", "initial": False}
     _logo_state(doc)
-    doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.home": False, "jk.leaving": False, "jk.route": "rank"}},
+    doc.state["jk.preview"] = {"type": "boolean", "initial": False}
+    doc.events["jkPreviewDone"] = [{"op": "setState", "values": {"jk.preview": False}}]
+    doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.route": "rank"}},
+                                {"op": "if", "condition": _and(_s("jk.home"), _s("jk.academy")),
+                                 "then": [{"op": "setState", "values": {"jk.preview": True, "jk.rank": 1, "jk.route": "firstRank"}},
+                                          {"op": "playTimeline", "timeline": "jkFirstGame"},
+                                          {"op": "playTimeline", "timeline": "jkCloseVideo"}], "else": []},
+                                {"op": "setState", "values": {"jk.home": False, "jk.leaving": False}},
                                 {"op": "action", "action": "campaignMenu"}]
     doc.events["jk-home"] = [{"op": "setState", "values": {"jk.home": True}}]
     doc.state["jk.rank"] = {"type": "number", "initial": 1}
@@ -42,6 +49,10 @@ def new_game(doc):
     for event, changes in (("jkShow", {"jk.open": True, "jk.home": True}), ("jkHide", {"jk.open": False, "jk.home": False, "jk.leaving": False}),
                            ("jkOutcast", {"jk.academy": False}), ("jkAcademy", {"jk.academy": True})):
         doc.events[event] = [{"op": "setState", "values": changes}]
+    for event in ("jkHide", "jk-home", "jkOutcast", "jkRankShow", "jkQuitShow"):
+        doc.events[event].extend([{"op": "cancelTimeline", "timeline": name, "policy": "base"}
+                                  for name in ("jkFirstGame", "jkCloseVideo")])
+        doc.events[event].extend(doc.events["jkPreviewDone"])
     doc.events["onDeactivate"].extend(doc.events["jkHide"])
     opened = _s("jk.open")
     academy = _s("jk.academy")
@@ -61,7 +72,11 @@ def new_game(doc):
                      [(36, 310), (456, 212), (456, 310)] if ja else [(245, 115), (375, 115), (505, 115)])
         positions.append((255 if ja else 115, 444))
         routes = ["loadGame", "controls", "settings", "exit"]
-        if page == "quit":
+        if ja and page != "main":
+            y = 126 if page in ("new", "quit") else 16
+            positions = [(x, y) for x in (7, 170, 340, 502)]
+            routes = ["newGame", "loadGame", "controls", "settings"]
+        elif page == "quit":
             positions = [(7, 126), (170, 126), (340, 126), (502, 126)] if ja else [(x, 115) for x in (115, 245, 375, 505)]
             routes = ["newGame", "loadGame", "controls", "settings"]
         if page == "main":
@@ -80,10 +95,13 @@ def new_game(doc):
             glyph = image(name + "-glow", "q4-decl/" + title + "/controls/menu_buttonback",
                           {**area, "opacity": number(0)}, show)
             ink = [1, .682, 0, 1] if ja else [.64, .65, 1, 1]
+            active = ja and i == -1 and page not in ("main", "quit")
+            if active:
+                ink = [1, 1, 1, 1]
             caption = label(name + "-title", key, {**FULL, **typeface("profont", 20, 36, ink),
                             "text-align": keyword("center"), "pointer-events": keyword("none")})
             layers = [glyph, caption]
-            if ja and page in ("new", "main") and i < 3:
+            if ja and page == "main" and i < 3:
                 layers.append(label(name + "-echo", key, {**rect(-8 if i == 1 else 0, -18, 146 if i == 1 else 130, 24),
                               **typeface("profont", 14, 30, [.02, 0, .33, 1] if page == "main" else [.79, .64, .22, .2]), "opacity": number(0),
                               "text-align": keyword("center"), "pointer-events": keyword("none")}))
@@ -94,6 +112,9 @@ def new_game(doc):
                                  (caption["id"], "color", colour([1, 1, 1, 1] if hot else ink))]
                 if len(layers) == 3:
                     states[state].append((layers[2]["id"], "opacity", number(1 if hot else 0)))
+            if active:
+                nodes.append(group(name, rect(x, y, 130, 24), layers))
+                continue
             nodes.append(group(name, rect(x, y, 130, 24), layers, control={
                 "role": "button", "label": key, "event": "jk-" + route, "states": doc.states(name, states)}))
         return nodes
@@ -140,9 +161,12 @@ def new_game(doc):
         doc.bind(title + ".main", title + "-main", "display", _sel(main, "block", "none"))
         # Retail newgame_first.menu uses videologo underneath its side strips.
         layers = [
-            ("main_background", 0, 0, 640, 480), ("main_centerblue", 156, 154, 320, 240),
-            ("videologo", 200, 144, 256, 256), ("menu_side_text", 0, 0, 160, 480),
-            ("menu_side_text_right", 480, 0, 160, 480), ("menu_boxes_left", 0, 50, 320, 160),
+            ("main_centerblue", 156, 154, 320, 240),
+            ("videologo", 321, 273, 0, 0), ("menu_side_text", 0, 0, 160, 480),
+            ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
+            ("main_ring", 321, 273, 0, 0), ("main_centerwindow", 321, 273, 0, 0),
+            ("main_leftwindow", -320, 150, 320, 240), ("main_rightwindow", 640, 150, 320, 240),
+            ("menu_boxes_left", 0, 50, 320, 160),
             ("menu_boxes_right", 320, 50, 320, 160), ("jediacademy", 107, 8, 428, 112),
             ("menu_blendbox", 100, 164, 440, 16),
         ] if ja else [
@@ -152,11 +176,14 @@ def new_game(doc):
             ("menu_blendbox", 150, 145, 450, 16),
         ]
         nodes = [image(title + "-" + name, "video/jk3/ja01.roq" if name == "videologo" else prefix + name,
-                       rect(x, y, w, h), show) for name, x, y, w, h in layers]
+                       rect(x, y, w, h), _and(show, _s("jk.preview")) if name == "videologo" else show)
+                 for name, x, y, w, h in layers]
+        if ja:
+            _first_game(doc)
         if not ja:
             nodes.insert(2, _emblem(doc, "jk2-rank-emblem", show, rect(-122, 49, 398, 398)))
         nodes.append(label(title + "-heading", "#str_989942" if ja else "#str_200000",
-                           {**rect(*layers[-1][1:]), **typeface("profont", 18, 24, [1, 1, 1, 1]),
+                           {**rect(*layers[-1][1:]), **typeface("profont", 18, 24, [.549, .854, 1, 1] if ja else [1, 1, 1, 1]),
                             "text-align": keyword("center")}))
 
         def button(name, key, box, event, rank=None, visible=show):
@@ -233,6 +260,34 @@ def new_game(doc):
     panels.extend(_creation(doc, rect, image, navigation))
     doc.bind("jk.opened", "jk-campaign", "display", _sel(opened, "block", "none"))
     return group("jk-campaign", {**FULL, "display": keyword("none")}, panels)
+
+
+def _first_game(doc):
+    # newgame_first.menu uses separate step intervals for the preview,
+    # difficulty rows and frame halves. Returning from a sibling uses newgame.menu.
+    def move(name, start, end, ms=500):
+        # The retained runtime retargets the first key from the current pose.
+        # Seed the authored start on the first millisecond for repeat opens.
+        return [track("jk3-" + name, axis, [(0, length(a*1.5)), (1, length(a*1.5)), (ms, length(b*1.5))])
+                for axis, a, b in zip(("left", "top", "width", "height"), start, end) if a != b]
+
+    center = (321, 273, 0, 0)
+    doc.timelines.add("jkCloseVideo", 150, move("videologo", (200, 144, 320, 320), center, 150),
+                      complete="jkPreviewDone")
+    tracks = (move("main_ring", (161, 114, 320, 320), center)
+              + move("main_centerwindow", (156, 154, 320, 240), center)
+              + move("main_leftwindow", (0, 150), (-320, 150))
+              + move("main_rightwindow", (320, 150), (640, 150))
+              + move("menu_boxes_left", (-320, 50), (0, 50), 50)
+              + move("menu_boxes_right", (640, 50), (320, 50))
+              + move("back", (-320, 444), (59, 444))
+              + move("start", (834, 444), (455, 444)))
+    for route, x, y, goal in (("newGame", 36, 212, 7), ("loadGame", 36, 310, 170),
+                               ("controls", 456, 212, 340), ("settings", 456, 310, 502)):
+        tracks.extend(move("new-" + route, (x, y), (goal, 126)))
+    for i, (start, end) in enumerate(zip((526, 578, 629, 680), (196, 243, 289, 335))):
+        tracks.extend(move("rank" + str(i), (225, start), (225, end), 375))
+    doc.timelines.add("jkFirstGame", 500, tracks)
 
 
 def _creation(doc, rect, image, navigation):
@@ -323,6 +378,16 @@ def _creation(doc, rect, image, navigation):
     for i, x in enumerate((30, 126, 224)):
         character.append(button(f"jaden-tab{i}", f"#str_{91208045 + i*2}", (x, 280, 90, 16), "tab", i,
                                 selected=_eq(_s("jk.tab"), i)))
+    # character.menu transition2 starts at the current interpolated rectangle,
+    # so a second click during a zoom reverses it without a jump.
+    for name, target in (("jkHead", (52, 900, 1000)), ("jkBody", (355, 300, 340))):
+        doc.timelines.add(name, 500, [track("jaden-body", axis, [(0, length(a*1.5)), (500, length(b*1.5))])
+                                      for axis, a, b in zip(("left", "width", "height"), (355, 300, 340), target)])
+    for i in range(3):
+        doc.events[f"jaden-tab{i}"].append({"op": "playTimeline", "timeline": "jkBody" if i else "jkHead"})
+    for event in ("jkReturnRank", "jkHide"):
+        doc.events[event].append({"op": "playTimeline", "timeline": "jkBody"})
+    doc.events["onDeactivate"].append({"op": "playTimeline", "timeline": "jkBody"})
     current = _sel(_eq(_s("jk.tab"), 0), _s("jk.chosen0"),
                    _sel(_eq(_s("jk.tab"), 1), _s("jk.chosen1"), _s("jk.chosen2")))
     for i in range(4):

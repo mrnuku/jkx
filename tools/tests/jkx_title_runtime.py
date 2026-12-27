@@ -76,6 +76,8 @@ CALLBACK = PLAYER_CHANNELS + """scriptEvent float jkxStartNavGoal( string goal )
 scriptEvent float jkxNavGoalStatus( string goal );
 scriptEvent float jkxMakeNonSolid();
 scriptEvent float jkxSetInvisible( float invisible );
+scriptEvent float jkxSetScriptActorValue( string field, float value );
+scriptEvent float jkxTestFloatVar( string name, float comparison, float value );
 scriptEvent float jkxTrySolid();
 scriptEvent float jkxRetrySolid();
 scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );
@@ -265,6 +267,15 @@ void cinematicRequests() {
     if ( actor.getFloatKey( "render_cull_radius" ) != 1000 ) { return; }
     if ( !actor.jkxSetActor( "SET_NO_PVS_CULL", 0 ) ) { return; }
     if ( !actor.jkxSetActor( "SET_RENDER_CULL_RADIUS", 0 ) ) { return; }
+    if ( actor.getFloatKey( "render_cull_radius" ) || actor.getKey( "broadcast_previous_never_dormant" ) != "" ) { return; }
+    if ( !actor.jkxSetActor( "SET_MORELIGHT", 1 ) || actor.jkxTestFloatVar( "SET_MORELIGHT", 17, 4 ) != 1 ) { return; }
+    if ( actor.getFloatKey( "actor_fill_material" ) && actor.getShaderParm( 10 ) <= 0 ) { return; }
+    if ( !actor.jkxSetActor( "SET_MORELIGHT", 0 ) || actor.jkxTestFloatVar( "SET_MORELIGHT", 17, 0 ) != 1 ) { return; }
+    if ( actor.getFloatKey( "actor_fill_material" ) && actor.getShaderParm( 10 ) != 0 ) { return; }
+    if ( !actor.jkxSetScriptActorValue( "SET_VAMPIRE", 1 ) || actor.isHidden() ) { return; }
+    if ( actor.jkxTestFloatVar( "SET_VAMPIRE", 17, 1 ) != 1 ) { return; }
+    if ( !actor.jkxSetScriptActorValue( "SET_VAMPIRE", 0 ) || actor.jkxTestFloatVar( "SET_VAMPIRE", 17, 0 ) != 1 ) { return; }
+    sys.println( "TITLE_RENDER_FLAGS_OK" );
     entity fixture = sys.getEntity( "q3_ref_tag_fixture" );
     if ( !fixture.jkxMakeNonSolid() ) { return; }
     if ( !actor.jkxSetInvisible( 1 ) || !actor.isHidden() ) { return; }
@@ -504,7 +515,7 @@ def main():
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
     for marker in ["TITLE_NPC_SPEED visitor", "TITLE_NPC_SPEED resident", "TITLE_PLAYER_LEAP_CLOCK",
-                   "TITLE_LOCK_OK", "TITLE_ANIM_QUERY_OK", "TITLE_CHANNELS_OK", "TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+                   "TITLE_LOCK_OK", "TITLE_ANIM_QUERY_OK", "TITLE_CHANNELS_OK", "TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_RENDER_FLAGS_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jedi_tf_model"]:
         if marker not in log:

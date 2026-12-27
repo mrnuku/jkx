@@ -747,13 +747,41 @@ static void TestDuelistSpawners( ) {
 { classname NPC_Tavion_New NPC_type tavion_sith_sword }
 { classname NPC_spawner NPC_type Tavion_Scepter }
 { classname NPC_Jedi spawnflags 4 NPC_type tavion_scepter }
+{ classname NPC_Kothos NPC_type VKothos }
+{ classname NPC_Kothos spawnflags 1 NPC_type DKothos }
+{ classname NPC_Rosh_Penin spawnflags 3 }
+{ classname NPC_spawner NPC_type VKothos }
+{ classname NPC_spawner NPC_type DKothos }
+{ classname NPC_spawner NPC_type Rosh_Dark }
 )map";
 	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 	bspView_t			  bsp;
 	entityView_t		  entities;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "Jedi spawner fixture" );
-	const char *outcast[]  = { NULL,   "rebornforceuser", "rebornfencer", "shadow_pair", NULL, NULL, NULL, NULL, NULL,
-							   "luke", "rebornacrobat",	  NULL,			  NULL,			 NULL, NULL, NULL, NULL, NULL,
+	const char *outcast[]  = { NULL,
+							   "rebornforceuser",
+							   "rebornfencer",
+							   "shadow_pair",
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   "luke",
+							   "rebornacrobat",
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
 							   NULL };
 	const char *campaign[] = { NULL,
 							   "rebornforceuser",
@@ -773,7 +801,13 @@ static void TestDuelistSpawners( ) {
 							   "tavion_scepter",
 							   "tavion_new",
 							   "tavion_scepter",
-							   "tavion_scepter" };
+							   "tavion_scepter",
+							   "dkothos",
+							   "vkothos",
+							   "rosh_dark",
+							   "vkothos",
+							   "dkothos",
+							   "rosh_dark" };
 	const char *arena[]	   = { NULL,
 							   "rebornforceuser",
 							   "rebornfencer",
@@ -792,7 +826,13 @@ static void TestDuelistSpawners( ) {
 							   "tavion_scepter",
 							   "tavion_new",
 							   "tavion_scepter",
-							   "tavion_scepter" };
+							   "tavion_scepter",
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL,
+							   NULL };
 	Check( entities.Count( ) == int( sizeof( arena ) / sizeof( arena[ 0 ] ) ), "duelist spawner coverage" );
 	static_assert( sizeof( outcast ) == sizeof( arena ) && sizeof( campaign ) == sizeof( arena ) );
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -10905,6 +10945,33 @@ static void TestAcademyFrameRange( ) {
 	Check( start && strstr( start, "owner.jkxSetBrushFrame( 2, 4 )" ), "incorrect scripted frame order" );
 }
 
+static void TestCampaignSkipReplacement( ) {
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		   = 8;
+	for ( const char *path : { "cinematics/leave", "NoNe", "cinematics/leave", "null" } ) {
+		end = AddIcarusLoopFixtureBlock( bytes, end, ravenIcarus::ID_SET, 2 );
+		end = AddCameraFixtureText( bytes, end, "SET_CINEMATIC_SKIPSCRIPT" );
+		end = AddCameraFixtureText( bytes, end, path );
+	}
+	for ( bool academy : { false, true } ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			output;
+		Check( view.Open( bytes, end, bspSettings_t( ), academy ) &&
+				   WriteIcarusScript( view, "replace_skip", &output, result ),
+			   "campaign skip replacement" );
+		output.bytes.Append( 0 );
+		const char *script	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *install = "sys.jkxRegisterCinematicSkip( \"scripts/cinematics/leave.ibi\" )";
+		const char *clear	= "sys.jkxRegisterCinematicSkip( \"\" )";
+		const char *first	= strstr( script, install );
+		const char *none	= first ? strstr( first, clear ) : NULL;
+		const char *second	= none ? strstr( none, install ) : NULL;
+		Check( second && strstr( second, clear ) && !strstr( script, "scripts/none.ibi" ),
+			   "NONE and NULL must both clear an installed skip callback" );
+	}
+}
+
 static void TestAcademySkipFlush( ) {
 	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
@@ -12023,6 +12090,7 @@ int main( int argc, char **argv ) {
 	TestImmediateModelTask( );
 	TestModelPlayback( );
 	TestAcademyFrameRange( );
+	TestCampaignSkipReplacement( );
 	TestAcademySkipFlush( );
 	TestIcarusAffectEntryFlush( );
 	TestIcarusAnnouncer( );

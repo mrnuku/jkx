@@ -206,6 +206,10 @@ int main() {
 	for (const float x : edges) CHECK(RoundToByte(x) == static_cast<unsigned char>(std::lrint(x)));
 	CHECK(RoundToByte(2.5f * 255.0f) == 126);	// 637.5 rounds to 638: a colour past 1 wraps, it is not clamped
 
+	CHECK( openq4::bse::RavenRange( 3, 3, nullptr ) == 3 );
+	CHECK( openq4::bse::RavenRange( 2, 4, []( float low, float high ) {
+			   return ( low + high ) * .5f;
+		   } ) == 3 );
 	CHECK( openq4::bse::RavenSoundDelay( .029f, .029f, nullptr ) == 29 * .001f );
 	CHECK( openq4::bse::RavenSoundDelay( 0, .020f, []( float, float high ) {
 			   return high - .25f;

@@ -189,8 +189,10 @@ void jkxMount::FlyFighter( const rvVehiclePosition &seat ) {
 			const idVec3 point = origin + idVec3( 0, 0, center + offset );
 			return ( gameLocal.Contents( this, point, NULL, mat3_identity, MASK_WATER, this ) & MASK_WATER ) != 0;
 		} );
-		velocity *= jkx::FighterFrictionJK3( gameLocal.isMultiplayer, length, spawnArgs.GetFloat( "veh_friction" ),
-											 seconds, support && support->IsType( idPlayer::Type ), waterLevel );
+		const bool	knockback  = gameLocal.isMultiplayer && gameLocal.time < spawnArgs.GetInt( "vehKnockbackUntil" );
+		velocity *=
+			jkx::FighterFrictionJK3( gameLocal.isMultiplayer, length, spawnArgs.GetFloat( "veh_friction" ), seconds,
+									 support && support->IsType( idPlayer::Type ), waterLevel, knockback );
 	}
 	if ( vertical < 0 && ( gravity || grounded ) ) {
 		velocity.z = grounded ? 0 : vertical;

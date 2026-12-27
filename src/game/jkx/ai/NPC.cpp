@@ -3411,19 +3411,20 @@ void jkxNPC::HideDroidHead( ) {
 }
 
 void jkxNPC::MoveDroidEye( ) {
-	const jointHandle_t eye = animator.GetJointHandle( "f_eye" );
-	if ( eye == INVALID_JOINT ) {
-		return;
-	}
 	// R2D2_PartsMove accumulates the first component only. Map POSTMULT
 	// POSITIVE_X, NEGATIVE_Y, NEGATIVE_Z onto the converted local joint.
 	const float pitch = spawnArgs.GetFloat( "eyePitch" ) + DecisionDelay( -20, 20 );
 	const float yaw	  = DecisionDelay( -20, 20 );
 	const float roll  = DecisionDelay( -20, 20 );
-	droidEye.Set( pitch, roll, yaw );
-	animator.SetJointAxis( eye, JOINTMOD_LOCAL, droidEye.ToMat3( ) );
 	spawnArgs.SetFloat( "eyePitch", pitch );
 	spawnArgs.SetInt( "eyeDelay", gameLocal.time + DecisionDelay( 100, 1000 ) );
+	if ( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "r2d2" ) ) {
+		const jointHandle_t eye = animator.GetJointHandle( "f_eye" );
+		if ( eye != INVALID_JOINT ) {
+			droidEye.Set( pitch, roll, yaw );
+			animator.SetJointAxis( eye, JOINTMOD_LOCAL, droidEye.ToMat3( ) );
+		}
+	}
 }
 
 void jkxNPC::DroidLookSP( jointHandle_t skull ) {

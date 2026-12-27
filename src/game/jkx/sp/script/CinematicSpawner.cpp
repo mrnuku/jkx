@@ -19,6 +19,8 @@ EVENT( EV_Activate, jkxCinematicSpawner::Event_Activate )
 EVENT( EV_NPCSpawnAttempt, jkxCinematicSpawner::Event_SpawnAttempt )
 END_CLASS
 
+static jkx::gameTitle_t SpawnTitle( const idDict &args, const idDict *definition );
+
 void jkxCinematicSpawner::Spawn( ) {
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 ) {
 		jkx::InitSpawnerFullName( spawnArgs );
@@ -30,6 +32,26 @@ void jkxCinematicSpawner::Spawn( ) {
 		const int flags = jkx::CultistFlags( style, gameLocal.random.RandomInt( 2 ) );
 		spawnArgs.Set( "def_spawn_actor", va( "%s%s", prefix, jkx::CultistSaberProfile( flags, false ) ) );
 		spawnArgs.SetInt( "source_spawnflags", flags );
+	}
+	// NPC_type belongs to the spawner. Repeated triggers, a blocked spawn
+	// and saved retries must all retain the same skin, including on SHY actors.
+	const char *actor = spawnArgs.GetString( "def_spawn_actor" );
+	if ( !gameLocal.isMultiplayer && *actor ) {
+		const idDict *definition = gameLocal.FindEntityDefDict( actor, false );
+		const int	  variants	 = definition ? definition->GetInt( "spawn_variants" ) : 0;
+		if ( variants > 0 ) {
+			const bool student =
+				SpawnTitle( spawnArgs, definition ) == jkx::GAME_JK3 && definition->FindKey( "student_type_1" );
+			const int choice = jkx::SpawnVariantSP(
+				[ & ]( ) {
+					return gameLocal.random.RandomInt( variants );
+				},
+				[ & ]( int index ) {
+					return student && strstr( definition->GetString( va( "student_type_%d", index ) ),
+											  cvarSystem->GetCVarString( "g_char_model" ) ) != NULL;
+				} );
+			spawnArgs.SetInt( "spawn_choice", choice );
+		}
 	}
 	spawned = false;
 	if ( spawnArgs.GetBool( "combat_spawn" ) && TargetExcludedOnSkill( spawnArgs ) ) {
@@ -199,7 +221,10 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	if ( *selected ) {
 		args.Set( "classname", selected );
 	} else if ( variants > 0 ) {
-		args.Set( "classname", va( "%s_%d", actorDef, gameLocal.random.RandomInt( variants ) + 1 ) );
+		const int choice = spawnArgs.GetInt( "spawn_choice" );
+		args.Set( "classname",
+				  va( "%s_%d", actorDef,
+					  choice > 0 && choice <= variants ? choice : gameLocal.random.RandomInt( variants ) + 1 ) );
 	} else {
 		args.Set( "classname", actorDef );
 	}
