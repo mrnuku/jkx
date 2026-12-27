@@ -2646,6 +2646,8 @@ bool idSessionLocal::OpenSystemSettings() {
 	guiSystemParent = guiActive;
 	guiSystemParentHandle = guiHandle;
 	guiSystem = child;
+	const int campaign	  = guiActive == guiRetainedSettingsPage ? guiActive->State( ).GetInt( "jk.setup" ) : 0;
+	child->SetStateInt( "jk.setup", campaign );
 	child->SetStateBool( "vrProfile.active", VRConfigProfile_IsActive() );
 	systemGuiTransition = true;
 	SetGUI( child, NULL );
@@ -9456,7 +9458,11 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 						OpenRetainedControlsRoute( );
 					} else {
 						HandleRetainedSessionRequest( guiRetainedHome, route.c_str( ) );
-						if ( route == "loadGame" && retainedPagePending && IsRetainedLoadPage( retainedPagePending ) ) {
+						if ( route == "settings" && retainedPagePending &&
+							 retainedPagePending == guiRetainedSettingsPage ) {
+							retainedPagePending->SetStateInt( "jk.setup", jaden ? 3 : 2 );
+						} else if ( route == "loadGame" && retainedPagePending &&
+									IsRetainedLoadPage( retainedPagePending ) ) {
 							if ( !jaden ) {
 								game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
 							}
@@ -9705,6 +9711,7 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		Session_PublishMultiplayerSummaries( page, this );
 		page->StateChanged( common->GetPresentationTime() );
 	} else if ( settings ) {
+		page->SetStateInt( "jk.setup", 0 );
 		// From the home the page starts on CONTROLS.
 		retainedSettingsDest = 0;
 		for ( int i = 0; i < RETAINED_SETTINGS_SECTION_COUNT; i++ ) {
@@ -10189,6 +10196,9 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 				OpenRetainedControlsRoute( );
 			} else {
 				HandleRetainedSessionRequest( guiRetainedHome, "settings" );
+				if ( retainedPagePending && retainedPagePending == guiRetainedSettingsPage ) {
+					retainedPagePending->SetStateInt( "jk.setup", title );
+				}
 			}
 		}
 		return;
@@ -11210,7 +11220,18 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 				MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::active", 0 ) ) {
 			// The legacy menu never left home: the home comes back as from any
 			// retained page.
+			const int title = gui->State( ).GetInt( "jk.setup" );
 			ReturnRetainedPage();
+			if ( ( title == 2 || title == 3 ) && guiActive == guiMainMenu ) {
+				OpenCampaignSelector( false );
+				if ( guiActive && !idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
+					HandleRetainedSessionRequest( guiActive, "campaigns" );
+					if ( guiActive && !idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
+						guiActive->SetStateBool( "jk.academy", title == 3 );
+						guiActive->StateChanged( common->GetPresentationTime( ) );
+					}
+				}
+			}
 			return;
 		}
 		// After the stock settings screen the legacy menu goes home as that

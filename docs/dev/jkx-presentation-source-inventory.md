@@ -9232,3 +9232,13 @@ Outcast cg_event.c and Academy cg_servercmds.c CG_BodyQueueCopy carry an eligibl
 Outcast MP FxScheduler scales the squared cutoff by 8/count with cl_autolodscale from eight occupied slots. Native active clients supply the count. Campaigns and Academy MP retain their previous gates. Academy hull effects use authored cylinders and nonlinear gray ring fading. Test delayed bolts, portals and other aircraft graphs separately.
 
 Release, retained UI gate, 112 scene, 163 scroll, native combat, BSP, text and BSE fixtures passed. Visual, audio and network qualification remains pending.
+
+### XL390 Video warning and flight replay
+
+Classic campaign and load routes carry the selected title into the retained system page. vid_warning.menu selects separate panel, button, focus and descText layouts. Native settings still own apply, cancellation and timed rollback. Check both campaign returns and stock reentry. Generic delay and wider setup navigation remain partial.
+
+RunnerImpactRule and RunPhysics separate ordinary endpoint checks from expensive tracing. Academy MP ordinary usePhysics integrates without contact. Academy ship_explosion2 and dest_destroyed emit independently randomized hull fragments and damp spin per mode. Check delayed births and refresh converted effects. Inverted bounds and unrelated emitter graphs remain unresolved.
+
+Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.
+
+Both retail menu sets use VideoSetup deferral. In the retained System page the two localized choices issue discard or applyExit. Escape continues editing. The apply confirmation stays with native display recovery. The retained UI gate checks the seven converted keys and both action bindings for each title. Check hover, focus and Back during a live campaign session. Standalone arena settings still need separate routing.

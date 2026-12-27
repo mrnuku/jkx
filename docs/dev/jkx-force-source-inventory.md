@@ -1338,3 +1338,7 @@ Both MP variants retain the rank and preset logic from XL110. The RmlUi title, s
 ### XL320 Classic motion and shared decisions
 
 The arena ThinkJK3MP eye timer change applies after the same class and perception routing. Mind Trick gates and power decisions retain their callers. Holocron glow has no effect on granted ranks.
+
+### XL390 Video warning and flight replay
+
+Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.

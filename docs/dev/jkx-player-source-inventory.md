@@ -2574,3 +2574,7 @@ Academy arena player victims keep SeverLimbMP. NPCs use their own death snapshot
 ### XL380 Host controls and body queue
 
 Record the death attachment once on the authoritative player before the normal death callback. Outcast uses flight rank and Academy also checks retrieval. Only the matching corpse sequence renders the attachment. Check a new life equipped with a different weapon.
+
+### XL390 Video warning and flight replay
+
+Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.

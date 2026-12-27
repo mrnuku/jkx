@@ -219,20 +219,41 @@ static bool ShipCylinder( idLexer &lex, idStr &profile, int index, bool swoop ) 
 }
 
 static bool ShipFragments( assetSet_t &assets, idDict &seen, idLexer &lex, idStr &output ) {
-	// Both probe legs in dest_destroyed use the same bounce and bounds.
-	if ( !lex.ExpectTokenString( "{" ) ) {
+	// Hull and detached-surface bursts share one emitter. Each fragment
+	// chooses its model independently, including two copies of one leg.
+	if ( !lex.ExpectTokenString( "{" ) || !lex.ExpectTokenString( "flags" ) || !lex.ExpectTokenString( "useModel" ) ||
+		 !lex.ExpectTokenString( "useBBox" ) || !lex.ExpectTokenString( "usePhysics" ) ) {
 		return false;
 	}
 	idToken field;
+	idDict	fields;
 	while ( lex.ReadToken( &field ) && field != "models" ) {
-		if ( field == "}" ) {
+		if ( field == "}" || fields.FindKey( field ) ) {
 			return false;
 		}
-		lex.SkipRestOfLine( );
+		idStr value;
+		lex.ReadRestOfLine( value );
+		value.StripTrailingWhitespace( );
+		fields.Set( field, value );
 	}
-	if ( !lex.ExpectTokenString( "[" ) ) {
+	range_t count, life, bounce, origin, angle, delta, velocity, gravity, mins, maxs;
+	if ( fields.GetNumKeyVals( ) != 10 || !count.Read( fields, "count" ) || !life.Read( fields, "life" ) ||
+		 !bounce.Read( fields, "bounce" ) || !origin.Read( fields, "origin", 6 ) || !angle.Read( fields, "angle", 6 ) ||
+		 !delta.Read( fields, "angleDelta", 6 ) || !velocity.Read( fields, "velocity", 6 ) ||
+		 !gravity.Read( fields, "gravity" ) || !mins.Read( fields, "min", 3 ) || !maxs.Read( fields, "max", 3 ) ||
+		 life.v[ 0 ] <= 0 || life.v[ 1 ] > 60000 || count.v[ 0 ] < 0 || count.v[ 1 ] > 2 ||
+		 !lex.ExpectTokenString( "[" ) ) {
 		return false;
 	}
+	// Both retail files specify an inverted box on all axes. Never feed
+	// an invalid trace model into Q4. Model particles retain their point trace.
+	for ( int i = 0; i < 3; ++i ) {
+		if ( mins.v[ i ] != -1 || maxs.v[ i ] != -2 ) {
+			return false;
+		}
+	}
+	output += "spawner \"legs\" { ravenBurst count " + count.Format( ) + "\nmodel { duration " + life.Format( 1000 ) +
+			  " ravenGravity " + gravity.Format( ) + " ravenAcademyProbe impact { bounce " + bounce.Format( ) + " }\n";
 	for ( int i = 0; i < 2; ++i ) {
 		idToken member;
 		idStr	model;
@@ -240,13 +261,15 @@ static bool ShipFragments( assetSet_t &assets, idDict &seen, idLexer &lex, idStr
 		if ( !lex.ReadToken( &member ) || !ShipPartMesh( assets, member, seen, model, material ) ) {
 			return false;
 		}
-		output +=
-			va( "spawner \"leg%d\" { count %s\nmodel { duration 1,3 material \"%s\" model \"%s\" gravity -0.005,0.006 "
-				"impact { bounce 0.15 }\n"
-				"start { offset { box -10,0,0,10,0,0 } velocity { box -300,-190,-190,350,190,190 } size { point 1,1,1 "
-				"} rotate { box 0,0,0,1,1,1 } }\n"
-				"motion { rotate { envelope linear } } end { rotate { box 0,0,0,0.25,0.25,0.25 relative } }\n}\n}\n",
-				i, i ? "0,1" : "1,1", material.c_str( ), model.c_str( ) );
+		if ( i ) {
+			output += "ravenModel \"" + model + "\"\n";
+		} else {
+			output += "material \"" + material + "\" model \"" + model + "\"\n";
+		}
 	}
+	output += "start { position { box " + origin.Format( ) + " } velocity { box " + velocity.Format( ) +
+			  " } size { point 1,1,1 } rotate { box " + angle.Format( 360 ) +
+			  " } }\nmotion { rotate { envelope linear } } end { rotate { box " + delta.Format( 360 ) +
+			  " relative } }\n}\n}\n";
 	return lex.ExpectTokenString( "]" ) && lex.ExpectTokenString( "}" );
 }

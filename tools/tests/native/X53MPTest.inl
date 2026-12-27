@@ -1,8 +1,18 @@
 #include "src/game/jkx/jk3mp/ai/Beast.h"
 #include "src/game/jkx/jk3mp/ai/Perception.h"
 #include "src/game/jkx/mp/BodyQueue.h"
+#include "src/game/jkx/mp/Throw.h"
 
 namespace {
+// A boosted linear shot and a bounced pellet can have identical speeds.
+constexpr jkx::missileSpeedMP_t boostedPellet{ 400, 800, 360.0f };
+constexpr jkx::missileSpeedMP_t bouncedPellet{ 400, 820, 360.0f, true };
+static_assert( !boostedPellet.ForLaunch( 400, 800 ).shrapnelGravity );
+static_assert( !bouncedPellet.ForLaunch( 400, 800 ).shrapnelGravity );
+static_assert( bouncedPellet.ForLaunch( 400, 820 ).shrapnelGravity );
+static_assert( bouncedPellet.ForLaunch( 400, 1020 ).shrapnelGravity );
+static_assert( !bouncedPellet.ForLaunch( 4496, 1020 ).shrapnelGravity );
+static_assert( bouncedPellet.ForLaunch( 4496, 1020 ).speed == 0.0f );
 static_assert( jkx::BodyWeaponMP( 12, false, false ) && !jkx::BodyWeaponMP( 15, false, false ) );
 static_assert( jkx::BodyWeaponMP( 2, false, false ) && !jkx::BodyWeaponMP( 2, true, false ) );
 static_assert( jkx::BodyWeaponMP( 0, false, true ) && jkx::BodyWeaponMP( 15, false, true ) );

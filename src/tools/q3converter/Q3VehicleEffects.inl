@@ -314,7 +314,7 @@ static bool VehicleBurst( assetSet_t &assets, const idDict &fields, idDict &seen
 			if ( !ShipCylinder( lex, profile, rings++, swoop ) ) {
 				return false;
 			}
-		} else if ( detached && token == "Emitter" ) {
+		} else if ( ( detached || effect == "ships/ship_explosion2" ) && token == "Emitter" ) {
 			if ( !ShipFragments( assets, seen, lex, output ) ) {
 				return false;
 			}

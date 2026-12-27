@@ -95,13 +95,12 @@ entityDef outcast_seeker {
 	"snd_hiss" "sound/jk2/outcast_seeker.wav"
 }
 
-// Both campaign seeker profiles use the remote lower model, the player's
-// team and the same flyswim movement values. Inventory drones keep their
-// own lifetime and save path above.
-entityDef academy_seeker_npc {
-	"inherit" "academy_seeker"
+// Outcast does not require the Academy campaign roster. Academy imports
+// its own NPC profile separately from the player's inventory drone.
+entityDef outcast_seeker_npc {
+	"inherit" "outcast_seeker"
 	"spawnclass" "jkxNPC"
-	"title" "jk3"
+	"title" "jk2"
 	"npc_class" "seeker"
 	"npc_type" "seeker"
 	"npc_team" "player"
@@ -124,13 +123,6 @@ entityDef academy_seeker_npc {
 	"turn_rate" "120"
 	"fov" "160"
 	"use_aas" "aas48"
-}
-
-entityDef outcast_seeker_npc {
-	"inherit" "academy_seeker_npc"
-	"title" "jk2"
-	"model" "models/jk2/outcast_seeker.lwo"
-	"snd_hiss" "sound/jk2/outcast_seeker.wav"
 }
 
 entityDef academy_seeker_projectile {

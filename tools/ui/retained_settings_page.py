@@ -93,6 +93,7 @@ def settings_page_document() -> dict:
                  and a return fades it in from nothing."""
     check_settings_fits()
     doc = Document("openq4.settings")
+    doc.state["jk.setup"] = {"type": "number", "initial": 0}
     doc.session("back", "settingsBack")
     doc.session("settingsDefaults", "settingsDefaults")
     defaults = confirmation(doc, "defaultsModal", "#str_200086", "#str_200156", None, yes_event="defaultsConfirmed")

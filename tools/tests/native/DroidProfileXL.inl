@@ -22,6 +22,7 @@ static void DroidProfileXL( ) {
 { classname NPC_spawner NPC_type mouse }
 { classname NPC_Droid_Protocol NPC_type probe spawnflags 2 }
 { classname NPC_spawner NPC_type protocol_imp }
+{ classname NPC_Droid_Seeker NPC_type remote_sp }
 )map";
 	idList<unsigned char> data	   = EntityFixture( source, sizeof( source ) );
 	bspView_t			  bsp;
@@ -53,7 +54,8 @@ static void DroidProfileXL( ) {
 					 { "gonk", "gonk", "gonk" },
 					 { "mouse_droid", "mouse", "mouse" },
 					 { "protocol", "protocol", "protocol" },
-					 { "protocol_imp", "protocol_imp", "protocol_imp" } };
+					 { "protocol_imp", "protocol_imp", "protocol_imp" },
+					 { "outcast_seeker_npc", "seeker_npc", "seeker" } };
 
 	int i = 0;
 	for ( const droidCase_t &row : expected ) {

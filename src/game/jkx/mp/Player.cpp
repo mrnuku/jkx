@@ -149,6 +149,8 @@ static idCVar cg_thirdPersonSpecialCam( "cg_thirdPersonSpecialCam", "0", CVAR_GA
 										"Follow the primary blade during Academy multiplayer saber specials" );
 static idCVar cg_oldPainSounds( "cg_oldPainSounds", "0", CVAR_GAME | CVAR_BOOL,
 								"Use local health changes for Academy multiplayer pain sounds" );
+static idCVar cg_jumpSounds( "cg_jumpSounds", "0", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_NOCHEAT,
+							 "Play Academy multiplayer jump voices during saber attacks" );
 static idCVar g_saberDmgVelocityScale( "g_saberDmgVelocityScale", "0", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE,
 									   "Scale saber hit velocity in Academy multiplayer" );
 static idCVar g_saberDamageScale( "g_saberDamageScale", "1", CVAR_GAME | CVAR_FLOAT | CVAR_ARCHIVE | CVAR_SERVERINFO,
@@ -5254,6 +5256,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 				cmd.upmove		= 0;
 			}
 		}
+		bool attackHop = false;
 		if ( academy && move == jkx::LS_JUMPATTACK_DUAL ) {
 			const int elapsed	= gameLocal.time - moveStart;
 			const int remaining = moveEnd - gameLocal.time;
@@ -5276,10 +5279,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 					predicted.jumping	 = false;
 					predicted.levitating = false;
 					predicted.jumpMove	 = jkx::jumpMove_t::None;
-					if ( gameLocal.isNewFrame ) {
-						StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, false,
-										  NULL );
-					}
+					attackHop			 = true;
 				}
 			}
 		}
@@ -5311,9 +5311,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 				velocity.z		= lift;
 				physics.SetLinearVelocity( velocity );
 				predicted.jumpStart = physics.GetOrigin( ).z;
-				if ( gameLocal.isNewFrame ) {
-					StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
-				}
+				attackHop			= true;
 			}
 		}
 		int forward = 0;
@@ -5330,11 +5328,15 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 					velocity.z		= 300.0f;
 					physics.SetLinearVelocity( velocity );
 					predicted.jumpStart = physics.GetOrigin( ).z;
-					if ( gameLocal.isNewFrame ) {
-						StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
-					}
+					attackHop			= true;
 				}
 			}
+		}
+		// Academy emits EV_JUMP on each takeoff, including both dual jumps.
+		// Replay can revisit the same command without a second voice cue.
+		if ( attackHop && gameLocal.isNewFrame && cg_jumpSounds.GetBool( ) &&
+			 attackHopEvent.Admit( predicted.life, predicted.life, cmd.gameTime, 0 ) ) {
+			StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
 		}
 		if ( jkx::SpecialSaberInput( move, moveStart, moveEnd, gameLocal.time, forward, academy ) ) {
 			cmd.forwardmove = forward;

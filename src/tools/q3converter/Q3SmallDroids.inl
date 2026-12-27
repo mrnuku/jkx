@@ -69,6 +69,50 @@ static bool SmallDroidSound( assetSet_t &assets, const char *member, idStr &soun
 	return true;
 }
 
+// SP_NPC_Droid_Seeker chooses seeker, not the player-deployed inventory
+// drone. Academy's legsmodel remote shares the remote_sp lower mesh.
+static bool CampaignSeeker( assetSet_t &assets, const idStr &model, idStr &sounds, idStr &out ) {
+	idDict profile;
+	if ( !ReadSmallDroidProfile( assets, "seeker", profile ) ||
+		 idStr::Icmp( profile.GetString( "legsmodel" ), "remote" ) ||
+		 idStr::Icmp( profile.GetString( "class" ), "class_seeker" ) ||
+		 idStr::Icmp( profile.GetString( "playerTeam" ), "team_player" ) ||
+		 idStr::Icmp( profile.GetString( "moveType" ), "flyswim" ) ||
+		 idStr::Icmp( profile.GetString( "weapon" ), "wp_bot_laser" ) ) {
+		common->Warning( "jkxQ3Convert: unsupported Academy seeker profile" );
+		return false;
+	}
+	const int width	 = profile.GetInt( "width" );
+	const int height = profile.GetInt( "height" );
+	const int speed	 = profile.GetInt( "runSpeed" );
+	const int health = profile.GetInt( "health" );
+	if ( width < 1 || width > 1024 || height < 1 || height > 1024 || speed <= 0 ) {
+		return false;
+	}
+	out += "entityDef academy_seeker_npc {\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n"
+		   "\"npc_type\" \"seeker\"\n\"npc_class\" \"seeker\"\n\"team\" \"0\"\n\"model\" \"" +
+		   model + "\"\n";
+	NPCProfileFields( profile, out );
+	out += va( "\"mins\" \"-%d -%d -24\"\n\"maxs\" \"%d %d %d\"\n\"eye_height\" \"%d\"\n\"chest_height\" \"%d\"\n",
+			   width, width, width, width, height - 24, height - 28, height / 2 - 24 );
+	out += va( "\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n\"turn_rate\" \"%d\"\n\"fov\" \"%d\"\n",
+			   health ? health : 100, int( !health ), profile.GetInt( "yawSpeed" ), profile.GetInt( "hfov" ) * 2 );
+	out += va( "\"script_walk_speed\" \"%d\"\n\"script_run_speed\" \"%d\"\n\"fly_speed\" \"%d\"\n",
+			   profile.GetInt( "walkSpeed" ), speed, speed );
+	out +=
+		"\"flying\" \"1\"\n\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_offset\" \"0\"\n"
+		"\"fly_bob_strength\" \"0\"\n\"use_combat_bbox\" \"1\"\n\"can_pickup_weapons\" \"0\"\n\"use_aas\" \"aas48\"\n"
+		"\"def_seeker_bolt\" \"academy_seeker_projectile\"\n\"fx_muzzle\" \"effects/jk2/bryar_flash.fx\"\n"
+		"\"snd_hiss\" \"duelist_droid_seeker_hiss\"\n}\n";
+	// AI_Seeker explicitly registers this hiss even though snd names remote.
+	sounds += "duelist_droid_seeker_hiss\n{\n";
+	if ( !SmallDroidSound( assets, "sound/chars/seeker/misc/hiss.wav", sounds ) ) {
+		return false;
+	}
+	sounds += "}\n";
+	return true;
+}
+
 bool SmallDroids( assetSet_t &assets, idStr &out ) {
 	idStr			  materials;
 	idStr			  sounds;
@@ -116,6 +160,9 @@ bool SmallDroids( assetSet_t &assets, idStr &out ) {
 				return false;
 			}
 			sounds += "}\n";
+			if ( !CampaignSeeker( assets, model, sounds, out ) ) {
+				return false;
+			}
 		} else {
 			out += "\"use_aas\" \"aas32\"\n\"can_pickup_weapons\" \"0\"\n\"weapon_none\" \"1\"\n"
 				   "\"patrol_weave\" \"25\"\n\"fx_death\" \"effects/jk2/small_explode\"\n";

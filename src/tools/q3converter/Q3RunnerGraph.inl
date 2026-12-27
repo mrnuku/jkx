@@ -43,6 +43,7 @@ struct runnerStage_t {
 	bool		  death			   = false;
 	bool  shake			  = false;
 	bool  physics		  = false;
+	bool		  expensivePhysics = false;
 	bool  impactKills	   = false;
 	bool  lessAttenuation  = false;
 	runnerCurve_t alphaCurve;
@@ -258,6 +259,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				stage.alpha |= !flag.Icmp( "useAlpha" );
 				stage.shaderTime |= !flag.Icmp( "setShaderTime" );
 				stage.physics |= debris && !flag.Icmp( "usePhysics" );
+				stage.expensivePhysics |= debris && !flag.Icmp( "expensivePhysics" );
 				stage.death |= stage.model && !flag.Icmp( "deathFx" );
 				stage.impactKills |= debris && !flag.Icmp( "impactKills" );
 			}

@@ -173,8 +173,23 @@ enum ImpactRule : unsigned char {
 	IMPACT_NATIVE,
 	IMPACT_CAMPAIGN,
 	IMPACT_SOLID,
-	IMPACT_DECAY
+	IMPACT_DECAY,
+	IMPACT_PROBE,
+	IMPACT_PROBE_SOLID,
+	IMPACT_ACADEMY_PROBE,
+	IMPACT_ACADEMY_CAMPAIGN
 };
+
+// CParticle::UpdateOrigin uses an endpoint contents test for inexpensive
+// collisions. Academy MP does not run that branch at all.
+constexpr bool SkipImpact( ImpactRule rule, bool arena ) {
+	return rule == IMPACT_ACADEMY_PROBE && arena;
+}
+
+constexpr bool ProbeImpact( ImpactRule rule, bool expensive ) {
+	return rule == IMPACT_PROBE || rule == IMPACT_PROBE_SOLID || rule == IMPACT_ACADEMY_PROBE ||
+		   ( rule == IMPACT_ACADEMY_CAMPAIGN && !expensive );
+}
 
 // Academy MP uses the previous elasticity for this bounce and halves it
 // for the next one. Its rest test uses the full velocity, even on walls.

@@ -77,9 +77,10 @@ static bool BossMaterial( assetSet_t &assets, const idStr &root, const idStr &sh
 
 static void BossTail( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {
 	RunnerBurst( fx, stage, "tail", i );
-	fx += va( "line { trailingLine ravenTail ravenImpact blend add material \"%s\" ", material.c_str( ) );
+	fx += va( "line { trailingLine ravenTail blend add material \"%s\" ", material.c_str( ) );
 	fx += va( "duration %g,%g ravenGravity %g,%g\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
 			  stage.gravity[ 0 ], stage.gravity[ 1 ] );
+	RunnerImpactRule( fx, stage, false );
 	RunnerImpact( fx, stage );
 	fx += "start { ";
 	RunnerVector( fx, "velocity", stage.velocity );

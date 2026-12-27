@@ -39,9 +39,14 @@ struct missileSpeedMP_t {
 	int	  spawnId = 0;
 	int	  time	  = 0;
 	float speed	  = 0.0f;
+	bool  shrapnelGravity = false;
 
 	constexpr bool Matches( int id, int launchTime ) const {
 		return spawnId == id && time <= launchTime && speed > 0.0f;
+	}
+
+	constexpr missileSpeedMP_t ForLaunch( int id, int launchTime ) const {
+		return Matches( id, launchTime ) ? *this : missileSpeedMP_t{ };
 	}
 };
 }

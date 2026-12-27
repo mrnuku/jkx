@@ -1370,3 +1370,7 @@ InitConsoleCommands registers playmusic alongside campaign commands. The callbac
 ### XL370 Campaign saves and arena contacts
 
 Keep the existing event ordinals. The appended Academy NPC event carries 25 bytes on the live path and one byte for body replay. Use matching builds. Reject stale or duplicate cuts and keep timer expiry independent. Check reconnect and corpse visibility with delayed snapshots.
+
+### XL390 Video warning and flight replay
+
+Raven G_BounceMissile switches reflected shrapnel to gravity. The world speed event now distinguishes equal-speed linear redirects from moving gravity legs, including late arrivals and join replay. Launch and RestoreForceMissileMP resample by spawn and command time without a second fuse. Test unseen bounce and first visibility with matching peers. Terminal impact-only snapshots remain a separate limitation. RunnerImpactRule and RunPhysics separate ordinary endpoint checks from expensive tracing. Academy MP ordinary usePhysics integrates without contact. Academy ship_explosion2 and dest_destroyed emit independently randomized hull fragments and damp spin per mode. Check delayed births and refresh converted effects. Inverted bounds and unrelated emitter graphs remain unresolved.

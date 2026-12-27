@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL390.** [Video warning and flight replay](../jkx-presentation-source-inventory.md#xl390-video-warning-and-flight-replay) restores the campaign warning panels, Academy Seeker profile and attack cues, both arena shrapnel paths and ship debris. Release, retained UI, BSE, projectile and converter fixtures passed. Check the warning, newly converted assets and first remote bounce in grouped play.
+
 **XL380.** [Host controls and body queue](../jkx-presentation-source-inventory.md#xl380-host-controls-and-body-queue) restores Classic numeric host entries, Power Duel selection, campaign music tokens, corpse attachments and hull rings. Release and focused fixtures passed. Live network and visual checks remain open.
 
 **XL370.** [Campaign saves and arena contacts](../jkx-presentation-source-inventory.md#xl370-campaign-saves-and-arena-contacts) covers Classic load previews, arena contact replay, returning hilts, camera cues and vehicle sound timing. Focused fixtures passed. Live visual and network checks remain open.
@@ -2594,9 +2596,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 3d6ec1b34e2608c36b4c4a6752600f5a9cfe304d967818f3d4ba49f56282c7b2 -->
+<!-- XL schedule 349dafd447643748304e77964c8d31cf57a0cfbf6c564d86eed65fc3f3d70c2e -->
 
-XL0 found 160 actionable outcomes in 20 batches, 51 blocked and 117 inactive. The placement review covers 9,836 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
+XL0 found 158 actionable outcomes in 20 batches, 51 blocked and 117 inactive. The placement review covers 9,839 active JKX targets, including 485 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2608,7 +2610,7 @@ XL0 found 160 actionable outcomes in 20 batches, 51 blocked and 117 inactive. Th
 | XL6 | action | Menu action routing and delayed scripts | menu | 7 | 6 | 7 | 6 | 0 | 7 | 8 |
 | XL7 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 11 | 0 |
 | XL8 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 17 | 1 |
-| XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 3 | 3 | 1 | 11 | 2 |
+| XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 3 | 2 | 1 | 11 | 2 |
 | XL10 | join | Server discovery and match setup | config | 0 | 1 | 0 | 1 | 1 | 3 | 0 |
 | XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL12 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 9 | 0 |

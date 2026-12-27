@@ -1427,6 +1427,15 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if ( mSheetFrames < 2 || mSheetFrames > 8 || mSheetRates[ 0 ] < 1 || ( !alpha && mSheetRates[ 1 ] < 1 ) ) {
 				return false;
 			}
+		} else if ( !token.Icmp( "ravenImpactProbe" ) || !token.Icmp( "ravenImpactProbeSolid" ) ||
+					!token.Icmp( "ravenAcademyProbe" ) || !token.Icmp( "ravenAcademyCampaign" ) ) {
+			if ( mType != PTYPE_SPRITE && mType != PTYPE_LINE && mType != PTYPE_ORIENTED && mType != PTYPE_MODEL ) {
+				return false;
+			}
+			mRavenImpact = !token.Icmp( "ravenImpactProbeSolid" )  ? openq4::bse::IMPACT_PROBE_SOLID
+						   : !token.Icmp( "ravenAcademyProbe" )	   ? openq4::bse::IMPACT_ACADEMY_PROBE
+						   : !token.Icmp( "ravenAcademyCampaign" ) ? openq4::bse::IMPACT_ACADEMY_CAMPAIGN
+																   : openq4::bse::IMPACT_PROBE;
 		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ||
 					  mType == PTYPE_DECAL ) &&
 					!token.Icmp( "ravenMaterial" ) ) {

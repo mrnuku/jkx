@@ -4411,7 +4411,12 @@ OPERATION_RESETS = {'settings.system.display': {'r_mode', 'r_displayRefresh'},
 
 def retained_system_document() -> dict:
     text = (ROOT / 'content/baseoq4/pak0/guis/menu/settings/system.rui').read_text(encoding='utf-8')
-    return json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
+    document = json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
+    for title, base in ((2, 90070800), (3, 91210800)):
+        for action in ("applyExit", "discard"):
+            assert f'jk{title}-warning-{action}' in text
+        assert all(f'#str_{base + i}' in text for i in range(7))
+    return document
 
 
 def control_settings(value) -> set[str]:

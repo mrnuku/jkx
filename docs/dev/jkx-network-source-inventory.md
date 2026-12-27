@@ -1138,3 +1138,7 @@ A new Academy hull gauge event carries pilot spawn ID, life, two round counts, l
 ## XL10 integration
 
 Team pickup icons reuse reliable equipment messages. Remote station and asteroid health remain open. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).
+
+### XL390 Video warning and flight replay
+
+Raven G_BounceMissile switches reflected shrapnel to gravity. The world speed event now distinguishes equal-speed linear redirects from moving gravity legs, including late arrivals and join replay. Launch and RestoreForceMissileMP resample by spawn and command time without a second fuse. Test unseen bounce and first visibility with matching peers. Terminal impact-only snapshots remain a separate limitation. Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.

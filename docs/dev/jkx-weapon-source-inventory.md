@@ -2910,3 +2910,7 @@ ExportAcademyWalkerRocket shares the campaign output promotion step with the pro
 ### XL380 Host controls and body queue
 
 Slot zero is the sidearm in both arenas. Slot 12 is Outcast's baton or Academy melee. Academy slot 15 is the baton and the old Bryar in 13 is dropped. Keep throw ownership separate. Hull explosion rings do not change mounted weapon damage. Verify a thrown hilt and a moving vehicle kill.
+
+### XL390 Video warning and flight replay
+
+Raven G_BounceMissile switches reflected shrapnel to gravity. The world speed event now distinguishes equal-speed linear redirects from moving gravity legs, including late arrivals and join replay. Launch and RestoreForceMissileMP resample by spawn and command time without a second fuse. Test unseen bounce and first visibility with matching peers. Terminal impact-only snapshots remain a separate limitation.

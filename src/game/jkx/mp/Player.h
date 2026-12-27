@@ -661,6 +661,7 @@ private:
 	jkx::playerEventMP_t  fallEvent;
 	jkx::playerEventMP_t  spaceEvent;
 	jkx::playerEventMP_t  itemFailureEvent;
+	jkx::playerEventMP_t  attackHopEvent;
 	int					  fallTime				  = 0;
 	idVec3				  fallOrigin			  = vec3_origin;
 	idEntityPtr<idEntity> spaceVolume;

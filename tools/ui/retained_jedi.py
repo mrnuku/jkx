@@ -779,3 +779,65 @@ def load_browser(doc, rows, chosen, root):
     frame = group("jk-load-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                     "margin-left": length(-480), "overflow": keyword("hidden")}, parts)
     return group("jk-load-panel", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [frame])
+
+
+def video_warning(doc, live, can_apply):
+    """vid_warning.menu defers navigation while display edits are pending."""
+    doc.state["jk.warningHint"] = {"type": "number", "initial": -1}
+    doc.detail = {"state": "jk.warningHint", "none": -1}
+    pages = []
+    for title in (2, 3):
+        ja = title == 3
+        name = f"jk{title}-warning"
+        visible = _and(live, _eq(_s("jk.setup"), title))
+        white = [1, 1, 1, 1]
+        yellow = [.96, .933, .40, 1]
+
+        def rect(x, y, w, h):
+            return absolute(left=x * 1.5, top=y * 1.5, width=w * 1.5, height=h * 1.5)
+
+        def art(node, material, box):
+            doc.bind(node + ".art", node, "image", _sel(visible, f"q4-decl/jk{title}/controls/" + material, ""))
+            return picture(node, "", {**box, "pointer-events": keyword("none")}, fit="fill")
+
+        def key(index):
+            return "#str_" + str((91210800 if ja else 90070800) + index)
+
+        def text(index, box, ink, size=19):
+            return label(name + str(index), key(index), {**box, **typeface("profont", size, 24, ink),
+                         "text-align": keyword("center"), "pointer-events": keyword("none"), "overflow": keyword("hidden")})
+
+        strip = rect(120, 130, 400, 20) if ja else rect(211, 150, 220, 20)
+        nodes = [art(name + "-box", "menu_boxred", rect(100, 120, 440, 300) if ja else rect(101, 121, 440, 320)),
+                 art(name + "-strip", "menu_blendbox", strip),
+                 text(0, strip, [.549, .854, 1, 1] if ja else white, 16),
+                 text(1, rect(115, 240 if ja else 231, 410, 20 if ja else 60), white if ja else yellow),
+                 text(2, rect(115, 260 if ja else 301, 410, 60), white if ja else yellow)]
+        for index, event in ((3, "discard"), (5, "applyExit")):
+            button = name + "-" + event
+            ink = [.79, .64, .22, 1] if ja else yellow
+            glow = art(button + "-glow", "menu_buttonback", {**FULL, "opacity": number(0)})
+            caption = text(index, {**FULL, "margin-top": length(6 if ja else 12)}, ink)
+            states = doc.states(button, {
+                state: [(glow["id"], "opacity", number(1 if hot else 0)),
+                        (caption["id"], "color", colour(white if hot else ink))]
+                for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+            })
+            enabled = can_apply if index == 5 else live
+            doc.bind(button + ".enabled", button, "enabled", enabled)
+            doc.bind(button + ".opacity", button, "opacity", _sel(enabled, 1, .35))
+            hint = text(index + 1, rect(10, 360 if ja else 450, 620, 20),
+                        [1, .682, 0, .8] if ja else yellow, 16)
+            doc.bind(button + ".hint", hint["id"], "display",
+                     _sel(_eq(_s("jk.warningHint"), index), "block", "none"))
+            nodes.append(hint)
+            x = 180 if index == 3 else 340
+            nodes.append(group(button, rect(x if ja else x + 1, 380 if ja else 387, 120, 24 if ja else 32),
+                               [glow, caption], control={"role": "button", "label": key(index), "event": event,
+                                                         "detail": index, "states": states}))
+        frame = group(name + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                                         "margin-left": length(-480)}, nodes)
+        doc.bind(name + ".visible", name, "display", _sel(visible, "block", "none"))
+        pages.append(group(name, {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, .65])},
+                           [frame], modal={"initialFocus": name + "-discard", "back": "continueEditing"}))
+    return pages

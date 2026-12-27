@@ -123,7 +123,7 @@ def check_academy_samples(archive, members, *, followup=True):
     samples = {f"sound/jk3/weapons/scepter/{cue}.wav"
                for cue in ("beam_warmup", "loop", "recharge", "slam", "slam_warmup")}
     for path, count in (("def/jk3_selection.def", 69), ("sound/jk3_howler.sndshd", 39),
-                        ("sound/jk3_duelists.sndshd", 85), ("sound/jk3_small_droids.sndshd", 11)):
+                        ("sound/jk3_duelists.sndshd", 85), ("sound/jk3_small_droids.sndshd", 12)):
         if not followup and path == "sound/jk3_howler.sndshd":
             continue
         waves = re.findall(r'sound/jk3/[^"\s]+\.wav', archive.read(path).decode("utf-8"))

@@ -9,8 +9,17 @@ static void RunnerEnvelope( idStr &fx, const float *size, const float *tint, con
 }
 
 static void RunnerImpactRule( idStr &fx, const runnerStage_t &stage, bool multiplayer ) {
-	if ( stage.physics ) {
-		fx += !multiplayer ? "ravenImpact " : outputNamespace.academy ? "ravenImpactDecay " : "ravenImpactSolid ";
+	if ( !stage.physics ) {
+		return;
+	}
+	if ( outputNamespace.academy ) {
+		fx += !stage.expensivePhysics ? "ravenAcademyProbe "
+			  : multiplayer			  ? "ravenImpactDecay "
+									  : "ravenAcademyCampaign ";
+	} else if ( multiplayer ) {
+		fx += stage.expensivePhysics ? "ravenImpactSolid " : "ravenImpactProbeSolid ";
+	} else {
+		fx += stage.expensivePhysics ? "ravenImpact " : "ravenImpactProbe ";
 	}
 }
 
@@ -75,11 +84,11 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 	// the head. Fade starts only after the authored percentage of life.
 	idStr bolt;
 	RunnerBurst( bolt, tail, "bolt", 0 );
-	bolt += va( "\nline { trailingLine ravenTail ravenImpact duration %g,%g ", tail.life[ 0 ] * 0.001f,
-				tail.life[ 1 ] * 0.001f );
+	bolt += va( "\nline { trailingLine ravenTail duration %g,%g ", tail.life[ 0 ] * 0.001f, tail.life[ 1 ] * 0.001f );
 	char curve[ 96 ];
 	tail.alphaCurve.Write( curve, true, tail.fade, tail.fadeEnd );
 	bolt += curve;
+	RunnerImpactRule( bolt, tail, false );
 	RunnerImpact( bolt, tail );
 	bolt += "material \"" + root + "_shot\"\nstart { ";
 	RunnerVector( bolt, "position", tail.origin );

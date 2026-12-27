@@ -36,13 +36,14 @@ public:
 		EVENT_TELEPORT_PULSE,
 		EVENT_BRUSH_CHUNKS,
 		EVENT_MISSILE_SPEED,
-		EVENT_SCRIPT_SOUND
+		EVENT_SCRIPT_SOUND,
+		EVENT_MISSILE_GRAVITY_SPEED
 	};
 
 	void SetMissileSpeedMP( const idEntity &missile, float speed );
 	void SendMissileSpeedsMP( const idMessageSender &sender, int clientNum ) const;
-	void ReceiveMissileSpeedMP( const idBitMsg &msg );
-	float MissileSpeedMP( int spawnId, int launchTime ) const;
+	void ReceiveMissileSpeedMP( const idBitMsg &msg, bool shrapnelGravity );
+	jkx::missileSpeedMP_t MissileSpeedMP( int spawnId, int launchTime ) const;
 
 	void SetScriptTimeScale( float scale );
 	void SetAmbientSet( const char *name );

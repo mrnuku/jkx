@@ -6,6 +6,15 @@ static_assert( openq4::bse::RavenCylinderHeight( 10, -1 ) == -5 );
 static_assert( openq4::bse::RavenCylinderHeight( 10, 1 ) == 5 );
 static_assert( openq4::bse::RavenCylinderHeight( 0, .75f ) == 0 );
 
+static_assert( openq4::bse::SkipImpact( openq4::bse::IMPACT_ACADEMY_PROBE, true ) );
+static_assert( !openq4::bse::SkipImpact( openq4::bse::IMPACT_ACADEMY_PROBE, false ) );
+static_assert( !openq4::bse::SkipImpact( openq4::bse::IMPACT_PROBE_SOLID, true ) );
+static_assert( openq4::bse::ProbeImpact( openq4::bse::IMPACT_PROBE_SOLID, true ) );
+static_assert( openq4::bse::ProbeImpact( openq4::bse::IMPACT_PROBE, true ) );
+static_assert( openq4::bse::ProbeImpact( openq4::bse::IMPACT_ACADEMY_CAMPAIGN, false ) );
+static_assert( !openq4::bse::ProbeImpact( openq4::bse::IMPACT_ACADEMY_CAMPAIGN, true ) );
+static_assert( !openq4::bse::ProbeImpact( openq4::bse::IMPACT_DECAY, false ) );
+
 static_assert( jkx::PlayDetonationGraph( true, false, false ) );
 static_assert( jkx::PlayDetonationGraph( true, false, true ) );
 static_assert( jkx::PlayDetonationGraph( true, true, true ) );

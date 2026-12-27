@@ -754,9 +754,12 @@ def dialogs(doc: Document) -> list:
     gate(doc, "discard_keep_editing", op("&&", DISCARD_OPEN, EDITING))
     gate(doc, "discard_changes", DISCARD_LIVE)
     gate(doc, "discard_apply_changes", APPLY_EXIT)
-    discard = dialog(doc, "discard", "#str_230014", [], [apply_exit, keep_editing, drop], DISCARD_LIVE, "discard_keep_editing",
+    from retained_jedi import video_warning
+    doc.state["jk.setup"] = {"type": "number", "initial": 0}
+    stock = both(DISCARD_LIVE, op("==", st("jk.setup"), 0))
+    discard = dialog(doc, "discard", "#str_230014", [], [apply_exit, keep_editing, drop], stock, "discard_keep_editing",
                      "continueEditing")
-    return [confirm, discard]
+    return [confirm, discard, *video_warning(doc, DISCARD_LIVE, APPLY_EXIT)]
 
 
 def hdr_calibration_overlay(doc: Document, hdr_on: dict, hdr_peak_cvar: dict, hdr_paper_cvar: dict,

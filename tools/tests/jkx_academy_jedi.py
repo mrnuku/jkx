@@ -6,10 +6,19 @@ import re
 def check_droid(game, profiles, name, fields, spawnclass, sabers):
     assert fields["spawnclass"] == spawnclass, name
     model = fields["model"]
-    if name in ("mouse", "remote_sp"):
+    if name in ("mouse", "remote_sp", "seeker_npc"):
         assert model.endswith(".lwo") and (game / model).is_file()
         if name == "remote_sp":
             assert fields["def_remote_bolt"] == "academy_remote_bolt"
+        elif name == "seeker_npc":
+            assert fields["npc_class"] == "seeker" and fields["def_seeker_bolt"] == "academy_seeker_projectile"
+            assert fields["npc_weapon"] == "wp_bot_laser" and fields["npc_move_type"] == "flyswim"
+            assert fields["npc_team"] == "team_player" and fields["npc_enemy_team"] == "team_enemy"
+            assert fields["mins"] == "-8 -8 -24" and fields["maxs"] == "8 8 8"
+            assert fields["health"] == "100" and fields["fly_speed"] == "500"
+            assert fields["hfov"] == "160" and fields["vfov"] == "22" and fields["aim"] == "1"
+            assert fields["snd_hiss"] == "duelist_droid_seeker_hiss"
+            assert model == "models/jk3/duelist_droid_remote_sp.lwo"
         return
     # Droid models and their frame commands are inline in jk3_duelists.def.
     decl = re.search(rf"^model {re.escape(model)} \{{\n(.*?)(?=^(?:model |entityDef |\Z))", profiles, re.M | re.S)[1]
@@ -56,7 +65,7 @@ def roster():
     civilians = {"jawa": 150, "jawa_armed": 100, "ugnaught": 200, "ugnaught2": 200}
     droids = dict.fromkeys(("r2d2", "r2d2_imp", "r5d2", "r5d2_imp"), "jkxGroundDroid")
     droids.update(gonk="jkxGonk", probe="jkxImperialProbe", sentry="jkxSentry", interrogator="jkxInterrogator",
-                  mouse="jkxMouseDroid", remote_sp="jkxRemote", assassin_droid="jkxStormtrooper",
+                  mouse="jkxMouseDroid", remote_sp="jkxRemote", seeker_npc="jkxNPC", assassin_droid="jkxStormtrooper",
                   saber_droid="jkxJedi", saber_droid_training="jkxJedi")
     pairs = {}
     for key, role in (("storm_pair", "stormtrooper"), ("ugnaught_pair", "ugnaught"), ("jedi_pair", "jedi")):
@@ -81,7 +90,7 @@ def roster():
         if name in pairs:
             assert fields == pairs[name], name
             continue
-        assert fields["npc_type"] == name and fields["title"] == "jk3"
+        assert fields["npc_type"] == ("seeker" if name == "seeker_npc" else name) and fields["title"] == "jk3"
         if name in droids:
             check_droid(game, profiles, name, fields, droids[name], sabers)
             continue

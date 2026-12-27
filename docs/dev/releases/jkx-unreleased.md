@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Campaign video changes now prompt you with the original Outcast or Academy warning panel.
+- Use matching multiplayer builds for reflected flechette trajectories. Academy attack jump voices follow `cg_jumpSounds`.
+- Refresh converted Academy assets for campaign Seekers and ship debris.
+
 - Classic multiplayer hosts can type arena limits directly and choose Power Duel on Academy Duel maps.
 - Both campaigns recognize separate music introductions and loops. Refresh Academy vehicle assets for the new explosion rings.
 - Use matching multiplayer builds for weapon attachments on fallen players.

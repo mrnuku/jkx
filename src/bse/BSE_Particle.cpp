@@ -833,6 +833,9 @@ void rvParticle::EvaluatePosition(const rvBSE* effect, rvParticleTemplate* pt, i
 	mPosition = pos;
 }
 
+static idCVar fx_expensivePhysics( "fx_expensivePhysics", "1", CVAR_BOOL | CVAR_ARCHIVE,
+								   "allow full Academy campaign traces on expensive effect primitives" );
+
 bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	if (!effect || !st || !game || !bse_physics.GetBool() || session->readDemo) {
 		return false;
@@ -844,6 +847,9 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 
 	rvParticleTemplate* pt = st->GetParticleTemplate();
 	if (!pt || !pt->GetHasPhysics()) {
+		return false;
+	}
+	if ( pt->mRavenImpact && openq4::bse::SkipImpact( pt->mRavenImpact, game->IsMultiplayer( ) ) ) {
 		return false;
 	}
 
@@ -877,10 +883,18 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	idVec3 dest = destWorld;
 	rvBSEManagerLocal::AddPerfCounter(PERF_NUM_TRACES);
 	const bool decay = pt->mRavenImpact == openq4::bse::IMPACT_DECAY;
-	const bool solid = decay || pt->mRavenImpact == openq4::bse::IMPACT_SOLID;
+	const bool solid =
+		decay || pt->mRavenImpact == openq4::bse::IMPACT_SOLID || pt->mRavenImpact == openq4::bse::IMPACT_PROBE_SOLID;
 	const int  mask =
 		solid ? CONTENTS_SOLID : CONTENTS_SOLID | CONTENTS_RENDERMODEL | ( pt->mRavenImpact ? CONTENTS_WATER : 0 );
-	if ( decay ) {
+	if ( openq4::bse::ProbeImpact( pt->mRavenImpact, fx_expensivePhysics.GetBool( ) ) ) {
+		// Probe the point, even when the subsequent sweep has a trace model.
+		game->Translation( trace, dest, dest, NULL, mask );
+		if ( trace.fraction >= 1.0f ) {
+			return false;
+		}
+		rvBSEManagerLocal::AddPerfCounter( PERF_NUM_TRACES );
+	} else if ( decay ) {
 		// Academy MP stops a particle inside solid without playing its
 		// ordinary impact. Q4 tests starting contents with a zero-length trace.
 		game->Translation( trace, source, source, trm, mask );
@@ -1125,9 +1139,12 @@ void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, flo
 	idVec3		 oldVelocity = emitterVelocity;
 	EvaluatePosition( NULL, pt, emitterPosition, time );
 	EvaluateVelocity( effect, emitterVelocity, time );
+	const bool	arena = game && game->IsMultiplayer( );
+	const float damping =
+		pt->mRavenImpact == openq4::bse::IMPACT_ACADEMY_PROBE && !arena ? 0.6f : pt->mRavenSpinDamping;
 	for ( int i = 0; i < 3; ++i ) {
 		emitterAngles[ i ] += openq4::bse::EmitterSpinStep( emitterRate[ i ], effect->GetPresentationStep( ),
-															old == emitterPosition, pt->mRavenSpinDamping );
+															old == emitterPosition, damping );
 	}
 	if ( !pt->mRavenEmitter || !game || !effect->GetInConnectedArea( ) || GetStationary( ) ||
 		 mLastTrailTime < mMotionStartTime ) {
@@ -1136,7 +1153,6 @@ void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, flo
 		mLastTrailTime = time;
 		return;
 	}
-	const bool	  arena	   = game->IsMultiplayer( );
 	const int	  elapsed  = idMath::Ftoi( ( time - mLastTrailTime ) * 1000.0f + 0.5f );
 	const idMat3 &axis	   = GetLocked( ) ? effect->GetCurrentAxis( ) : mInitAxis;
 	const idVec3 &origin   = GetLocked( ) ? effect->GetCurrentOrigin( ) : mInitEffectPos;
@@ -1157,6 +1173,13 @@ void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, flo
 				idVec3	start = origin + axis * previous;
 				idVec3	end	  = origin + axis * point;
 				trace_t trace;
+				if ( openq4::bse::ProbeImpact( pt->mRavenImpact, fx_expensivePhysics.GetBool( ) ) ) {
+					rvBSEManagerLocal::AddPerfCounter( PERF_NUM_TRACES );
+					game->Translation( trace, end, end, NULL, CONTENTS_SOLID | CONTENTS_RENDERMODEL );
+					if ( trace.fraction >= 1.0f ) {
+						return ( point - previous ).LengthSqr( );
+					}
+				}
 				rvBSEManagerLocal::AddPerfCounter( PERF_NUM_TRACES );
 				game->Translation( trace, start, end, bse->GetTraceModel( pt->mTraceModelIndex ),
 								   CONTENTS_SOLID | CONTENTS_RENDERMODEL );

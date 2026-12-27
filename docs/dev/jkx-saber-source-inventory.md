@@ -5343,3 +5343,7 @@ Academy campaign character confirmation opens the existing single saber creation
 ### XL290 Classic campaign and actor bindings
 
 Academy MP WP_SaberPositionUpdate gates reverse retries and signed half-angle traces on the weapon timer. g_saberTraceSaberFirst admits all or only duel priority when interpolation runs. Outcast keeps its own activation gate and shares the reverse sample loop. Native world clipping stays active throughout. Check duels, default traces and corrected remote hits.
+
+### XL390 Video warning and flight replay
+
+Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.

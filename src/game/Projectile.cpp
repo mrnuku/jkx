@@ -588,6 +588,11 @@ void idProjectile::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 
 	if ( gameLocal.isMultiplayer &&
 		 ( spawnArgs.GetBool( "repeater_alt" ) || spawnArgs.GetBool( "flechette_grenade" ) ) ) {
 		gravVec = jkx::TrajectoryGravity( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), gravVec );
+	} else if ( gameLocal.isClient && !syncPhysics && gameLocal.world && spawnArgs.GetBool( "flechette_pellet" ) &&
+				gameLocal.world->MissileSpeedMP( gameLocal.GetSpawnId( this ), launchTime ).shrapnelGravity ) {
+		// First visibility can be mid-bounce. Skip the linear muzzle
+		// prestep before RestoreForceMissileMP samples this flight leg.
+		gravVec = jkx::TrajectoryGravity( gameLocal.GameVariant( ), gravVec );
 	}
 
 	Unbind();
@@ -2382,9 +2387,18 @@ void idProjectile::RestoreForceMissileMP( ) {
 	if ( syncPhysics || state != LAUNCHED || !gameLocal.world || !gameLocal.isClient ) {
 		return;
 	}
-	const float velocity = gameLocal.world->MissileSpeedMP( gameLocal.GetSpawnId( this ), launchTime );
+	const jkx::missileSpeedMP_t leg		 = gameLocal.world->MissileSpeedMP( gameLocal.GetSpawnId( this ), launchTime );
+	const float					velocity = leg.speed;
+	// The reliable correction may arrive after its launch snapshot.
+	// Never infer a shrapnel bounce from a Force speed change.
+	const bool changeGravity = velocity > 0.0f && spawnArgs.GetBool( "flechette_pellet" ) &&
+							   ( physicsObj.GetGravity( ).z < 0.0f ) != leg.shrapnelGravity;
+	if ( changeGravity ) {
+		physicsObj.SetGravity( leg.shrapnelGravity ? jkx::TrajectoryGravity( gameLocal.GameVariant( ), vec3_origin )
+												   : vec3_origin );
+	}
 	if ( jkx::AcceleratedMissileMP( *this ) ) {
-		if ( physicsObj.IsAtRest( ) && ( velocity <= 0.0f || velocity == launchSpeed ) ) {
+		if ( !changeGravity && physicsObj.IsAtRest( ) && ( velocity <= 0.0f || velocity == launchSpeed ) ) {
 			return;
 		}
 		if ( velocity > 0.0f ) {
@@ -2396,7 +2410,7 @@ void idProjectile::RestoreForceMissileMP( ) {
 		UpdateVisuals( );
 		return;
 	}
-	if ( velocity > 0.0f && ( launchSpeed != velocity || deadReckonPrestep ) ) {
+	if ( velocity > 0.0f && ( changeGravity || launchSpeed != velocity || deadReckonPrestep ) ) {
 		launchSpeed		  = velocity;
 		deadReckonPrestep = 0;
 		physicsObj.SetOrigin( DeadReckonOrigin( gameLocal.time ) );

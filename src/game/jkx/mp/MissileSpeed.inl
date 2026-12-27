@@ -9,7 +9,9 @@ static void SendMissileSpeedMP( const jkx::missileSpeedMP_t &entry, const idEnti
 	msg.BeginWriting( );
 	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
 	msg.WriteBits( gameLocal.GetSpawnId( gameLocal.world ), 32 );
-	msg.WriteByte( idWorldspawn::EVENT_MISSILE_SPEED );
+	static_assert( idWorldspawn::EVENT_MISSILE_GRAVITY_SPEED < 256 );
+	msg.WriteByte( entry.shrapnelGravity ? idWorldspawn::EVENT_MISSILE_GRAVITY_SPEED
+										 : idWorldspawn::EVENT_MISSILE_SPEED );
 	msg.WriteLong( gameLocal.time );
 	msg.WriteBits( 12, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
 	msg.WriteLong( entry.spawnId );
@@ -27,7 +29,11 @@ void idWorldspawn::SetMissileSpeedMP( const idEntity &missile, float speed ) {
 		missileSpeeds.SetNum( MAX_GENTITIES );
 	}
 	jkx::missileSpeedMP_t &entry = missileSpeeds[ missile.entityNumber ];
-	entry						 = { gameLocal.GetSpawnId( &missile ), gameLocal.time, speed };
+	// Force can also change the speed of a linear pellet. Only a
+	// G_BounceMissile shrapnel reflection transitions it to TR_GRAVITY.
+	const bool gravity =
+		missile.spawnArgs.GetBool( "flechette_pellet" ) && missile.GetPhysics( )->GetGravity( ).z < 0.0f;
+	entry = { gameLocal.GetSpawnId( &missile ), gameLocal.time, speed, gravity };
 	SendMissileSpeedMP( entry, missile, NULL );
 }
 
@@ -47,13 +53,13 @@ void idWorldspawn::SendMissileSpeedsMP( const idMessageSender &sender, int clien
 	}
 }
 
-void idWorldspawn::ReceiveMissileSpeedMP( const idBitMsg &msg ) {
+void idWorldspawn::ReceiveMissileSpeedMP( const idBitMsg &msg, bool shrapnelGravity ) {
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 	if ( !gameLocal.isClient || this != gameLocal.world || msg.GetRemainingReadBits( ) != 96 ||
 		 ( variant != jkx::gameVariant_t::JK2MP && variant != jkx::gameVariant_t::JK3MP ) ) {
 		return;
 	}
-	const jkx::missileSpeedMP_t entry = { msg.ReadLong( ), msg.ReadLong( ), msg.ReadFloat( ) };
+	const jkx::missileSpeedMP_t entry = { msg.ReadLong( ), msg.ReadLong( ), msg.ReadFloat( ), shrapnelGravity };
 	const int					slot  = entry.spawnId & ( MAX_GENTITIES - 1 );
 	if ( slot < MAX_CLIENTS || slot >= ENTITYNUM_MAX_NORMAL ||
 		 !( entry.speed > 0 && entry.speed < idMath::INFINITY ) ) {
@@ -72,10 +78,10 @@ void idWorldspawn::ReceiveMissileSpeedMP( const idBitMsg &msg ) {
 	}
 }
 
-float idWorldspawn::MissileSpeedMP( int spawnId, int launchTime ) const {
+jkx::missileSpeedMP_t idWorldspawn::MissileSpeedMP( int spawnId, int launchTime ) const {
 	if ( !missileSpeeds.Num( ) ) {
-		return 0;
+		return { };
 	}
 	const jkx::missileSpeedMP_t &entry = missileSpeeds[ spawnId & ( MAX_GENTITIES - 1 ) ];
-	return entry.Matches( spawnId, launchTime ) ? entry.speed : 0;
+	return entry.ForLaunch( spawnId, launchTime );
 }
