@@ -98,8 +98,8 @@ static void OpenControls( ) {
 	if ( !document ) {
 		return;
 	}
-	static const char *const commonArt[]  = { "menu_box_ingame", "menu_blendbox", "menu_buttonback2",
-											  "slider",			 "sliderthumb",	  NULL };
+	static const char *const commonArt[]  = { "menu_box_ingame", "menu_blendbox", "menu_buttonback2", "menu_blendbox2",
+											  "menu_buttonback", "slider",		  "sliderthumb",	  NULL };
 	static const char *const outcastArt[] = { "menu1", "menu3", "menu4", "menu_box1", "menu_line", NULL };
 	static const char *const academyArt[] = { "jediacademy",		  "main_background",  "main_centerblue",
 											  "menu_boxes_left",	  "menu_boxes_right", "menu_side_text",
@@ -229,7 +229,9 @@ void ControlsCommand( const idCmdArgs &args ) {
 					names += common->GetLocalizedString( controls.page->GetString( "join_text" ) );
 					names += " ";
 				}
-				names += args.Argv( i );
+				for ( const char *c = args.Argv( i ); *c; ++c ) {
+					names += ControlKeyLetter( *c, controls.academy );
+				}
 			}
 			if ( names.IsEmpty( ) ) {
 				names = "???";

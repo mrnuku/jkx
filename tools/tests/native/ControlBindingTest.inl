@@ -211,6 +211,25 @@ constexpr bool CaptureMovementBinding( ) {
 }
 
 static_assert( MovementBindings( ) && CaptureMovementBinding( ) );
+
+constexpr bool CheckControlPair( ) {
+	jkx::controlPair_t pair;
+	if ( pair.Replace( 12 ) ) {
+		return false;
+	}
+	pair.Add( 12 );
+	if ( pair.Replace( 98 ) ) {
+		return false;
+	}
+	pair.Add( 98 );
+	pair.Add( 101 );
+	return pair.count == 2 && pair.keys[ 0 ] == 12 && pair.keys[ 1 ] == 98 && !pair.Replace( 12 ) &&
+		   !pair.Replace( 98 ) && pair.Replace( 101 );
+}
+
+static_assert( CheckControlPair( ) );
+static_assert( jkx::ControlKeyLetter( 'w', false ) == 'W' && jkx::ControlKeyLetter( 'w', true ) == 'w' &&
+			   jkx::ControlKeyLetter( char( 0xc3 ), false ) == char( 0xc3 ) );
 static_assert( jkx::StepControl( -1, 1 ) == 0 && jkx::StepControl( -1, -1 ) == 9 );
 static_assert( jkx::StepControl( 9, 1 ) == 0 && jkx::StepControl( 0, -1 ) == 9 && jkx::StepControl( 5, 0 ) == 5 );
 static_assert( jkx::ControlInactive( false, true, false ) && !jkx::ControlInactive( true, true, false ) );

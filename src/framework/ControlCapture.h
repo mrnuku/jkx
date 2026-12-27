@@ -108,6 +108,23 @@ constexpr const char *ControlCommand( int row ) {
 	return row >= 0 && row < ControlSlots ? controlCommands[ row ].native : nullptr;
 }
 
+// Raven's Controls_GetKeyAssignment stops after two matches. Backspace
+// and replacement own that same pair, never unrelated profile binds.
+struct controlPair_t {
+	int keys[ 2 ] = { -1, -1 };
+	int count	  = 0;
+
+	constexpr void Add( int key ) {
+		if ( count < 2 ) {
+			keys[ count++ ] = key;
+		}
+	}
+
+	constexpr bool Replace( int key ) const {
+		return count == 2 && key != keys[ 0 ] && key != keys[ 1 ];
+	}
+};
+
 enum class controlKey_t {
 	CLICK,
 	ENTER,

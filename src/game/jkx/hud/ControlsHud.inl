@@ -103,21 +103,22 @@ void jkx::DrawControls( ) {
 		float	   value	   = 0;
 		const bool unavailable = preference && !ReadControlOption( page.GetString( slot + "_command" ), value );
 		const bool label	   = child && ( state->multiplayer ? state->quit > 1 && item % 3 == 0 : item >= 6 );
-		if ( state->storage.page && i == state->storage.page - 1 ) {
+		if ( ControlInactive( state->multiplayer, state->waiting, i == state->row ) ) {
+			// Campaign Item_TextColor overrides all inactive items, including
+			// the tab strip, with a solid grey while the key is captured.
+			color.Set( .5f, .5f, .5f, 1 );
+		} else if ( state->storage.page && i == state->storage.page - 1 ) {
 			color = colorWhite;
 		} else if ( ( state->pause && !label && !PauseAvailable( i ) ) || unavailable ||
 					( action >= 0 && !ControlCommand( action ) ) ) {
 			color *= .5f;
 		} else if ( !popup && i == state->row && i != -2 ) {
 			desc  = page.GetString( slot + "_desc" );
-			color = state->waiting ? idVec4( 1, .2f, .2f, 1 )
-								   : page.GetVec4( child		  ? "quit_focuscolor"
-												   : state->pause ? "pause_focuscolor"
-																  : "focuscolor",
-												   "1 1 1 1" ) *
-										 MenuFocusPulse( menuTime );
-		} else if ( i >= 0 && ControlInactive( state->multiplayer, state->waiting, false ) ) {
-			color *= .5f;
+			color = page.GetVec4( child			 ? "quit_focuscolor"
+								  : state->pause ? "pause_focuscolor"
+												 : "focuscolor",
+								  "1 1 1 1" ) *
+					MenuFocusPulse( menuTime );
 		}
 		SetupTextMP( common->GetLocalizedString( text ), x, y,
 					 state->pause ? rect.z
@@ -133,6 +134,12 @@ void jkx::DrawControls( ) {
 			SetupTextMP( common->GetLocalizedString( page.GetString( label ) ), x + 8, y, rect.z - offset - 8, color,
 						 face, scale, 0, y, bottom, false );
 		} else if ( i >= 0 && ControlCommand( action ) ) {
+			// Item_Bind_Paint pulses only the key names toward red. The
+			// caption stays on the ordinary Item_Text_Paint focus cycle.
+			if ( state->waiting && i == state->row ) {
+				const float fraction = float( .5 + .5 * sin( double( MenuFocusPhase( menuTime ) ) ) );
+				color.Lerp( page.GetVec4( "focuscolor", "1 1 1 1" ), idVec4( .8f, 0, 0, .8f ), fraction );
+			}
 			SetupTextMP( state->keys[ action ].c_str( ), x + 8, y, rect.z - offset - 8, color, face, scale, 0, y,
 						 bottom, false );
 		}

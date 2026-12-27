@@ -34,6 +34,16 @@ static void Session_CampaignStorage( const idCmdArgs &args ) {
 	sessLocal.BeginRetainedPage( saving ? "saveGame" : "loadGame" );
 }
 
+static jkx::controlPair_t Session_ControlPair( const char *binding, bool controller ) {
+	jkx::controlPair_t pair;
+	for ( int k = 1; k < K_LAST_KEY && pair.count < 2; ++k ) {
+		if ( idKeyInput::IsControllerKey( k ) == controller && idKeyInput::KeyIsBoundTo( k, binding ) ) {
+			pair.Add( k );
+		}
+	}
+	return pair;
+}
+
 // Keep key names tokenized. A name containing a delimiter must remain
 // display data when crossing from the engine to the game DLL.
 static void Session_ControlNames( const idCmdArgs & ) {
@@ -49,13 +59,9 @@ static void Session_ControlNames( const idCmdArgs & ) {
 		reply.AppendArg( "names" );
 		reply.AppendArg( va( "%d", row ) );
 		for ( int family = 0; family < 2; ++family ) {
-			int found = 0;
-			for ( int k = 1; k < K_LAST_KEY && found < 2; ++k ) {
-				if ( idKeyInput::IsControllerKey( k ) == ( family != 0 ) &&
-					 idKeyInput::KeyIsBoundTo( k, jkx::ControlCommand( row ) ) ) {
-					reply.AppendArg( idKeyInput::KeyNumToString( k, true ) );
-					++found;
-				}
+			const jkx::controlPair_t pair = Session_ControlPair( jkx::ControlCommand( row ), family != 0 );
+			for ( int i = 0; i < pair.count; ++i ) {
+				reply.AppendArg( idKeyInput::KeyNumToString( pair.keys[ i ], true ) );
 			}
 		}
 		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, reply );
@@ -67,8 +73,14 @@ static bool Session_ControlInput( const sysEvent_t &event ) {
 	if ( !state ) {
 		return false;
 	}
-	if ( state == -2 && event.evType == SE_CHAR ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicControls character %d", event.evValue ) );
+	const bool editing = state == -2 && !sessLocal.IsMultiplayer( );
+	if ( editing && event.evType == SE_CHAR ) {
+		// Editing shortcuts are handled on key down. Some layouts also
+		// send the corresponding control character (or a printable H).
+		if ( event.evValue != 8 && event.evValue != 127 &&
+			 !( ( event.evValue == 'h' || event.evValue == 'H' ) && idKeyInput::IsDown( K_CTRL ) ) ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicControls character %d", event.evValue ) );
+		}
 		return true;
 	}
 	if ( event.evType == SE_MOUSE && state < 0 ) {
@@ -99,18 +111,29 @@ static bool Session_ControlInput( const sysEvent_t &event ) {
 		const jkx::controlAction_t action = jkx::ControlBinding( true, escape				? input::ESC
 																	   : key == K_BACKSPACE ? input::BACKSPACE
 																							: input::OTHER );
-		if ( binding && action == jkx::controlAction_t::CLEAR ) {
-			idKeyInput::UnbindBinding( binding );
-		} else if ( binding && action == jkx::controlAction_t::BIND && key > 0 && key < K_LAST_KEY ) {
-			// Native two-key replacement keeps controller assignments independent.
-			idKeyInput::BindForMenu( key, binding );
+		if ( binding && action != jkx::controlAction_t::CANCEL && key > 0 && key < K_LAST_KEY ) {
+			// Keep Q4's separate controller assignments. Backspace is
+			// a keyboard edit, so it only clears keyboard and mouse slots.
+			const jkx::controlPair_t pair = Session_ControlPair( binding, idKeyInput::IsControllerKey( key ) );
+			if ( action == jkx::controlAction_t::CLEAR || pair.Replace( key ) ) {
+				for ( int i = 0; i < pair.count; ++i ) {
+					idKeyInput::SetBinding( pair.keys[ i ], "" );
+				}
+			}
+			if ( action == jkx::controlAction_t::BIND ) {
+				idKeyInput::SetBinding( key, binding );
+			}
 		}
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicControls release" );
 		return true;
 	}
 	const char *action = NULL;
-	if ( state == -2 && key == K_BACKSPACE ) {
+	if ( editing && ( key == K_BACKSPACE || ( key == 'h' && idKeyInput::IsDown( K_CTRL ) ) ) ) {
 		action = "erase";
+	} else if ( editing && ( key == K_DEL || key == K_KP_DEL ) ) {
+		action = "delete";
+	} else if ( editing && ( key == K_INS || key == K_KP_INS ) ) {
+		action = "insert";
 	} else if ( escape || key == K_JOY4 ) {
 		action = "close";
 	} else if ( key == K_MOUSE2 || key == K_MOUSE3 ) {

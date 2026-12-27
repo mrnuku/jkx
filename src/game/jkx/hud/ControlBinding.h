@@ -129,4 +129,10 @@ constexpr int ControlChoice( int current, bool academy, bool reverse ) {
 constexpr bool ControlInactive( bool multiplayer, bool capturing, bool selected ) {
 	return !multiplayer && capturing && !selected;
 }
+
+// Outcast BindingFromName capitalizes key labels, never the translated
+// separator. Leave UTF-8 bytes intact as in Academy's localized menus.
+constexpr char ControlKeyLetter( char c, bool academy ) {
+	return !academy && c >= 'a' && c <= 'z' ? char( c - 'a' + 'A' ) : c;
+}
 } // namespace jkx

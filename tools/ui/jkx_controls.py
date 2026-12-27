@@ -122,7 +122,7 @@ def controls_document() -> dict:
             if tab not in bindings:
                 continue
             button_y, rows = bindings[tab]
-            layers.append(picture(name + "-" + tab, "menu_buttonback2", left, button_y, w, h,
+            layers.append(picture(name + "-" + tab, "menu_blendbox2", left, button_y, w, h,
                                   additive=True, show=AND(op("==", focus, key), NOT(waiting))))
 
             # The mouseEnter scripts select numbered highlights. Preserve gaps
@@ -429,6 +429,8 @@ def controls_document() -> dict:
                ((256, 77, 302, 252), 413, 286, 277))
 
     page("jk2sp", outcast_sp, [
+        picture("jk2sp-resume", "menu_buttonback", 495, 444, 130, 24, additive=True,
+                show=AND(op("==", focus, -3), NOT(waiting))),
         picture("jk2sp-box", "menu_box1", 300, 171, 300, 250),
     ], (150, 145, 450, 16), (120, 170, 30), (305, 171, 300, 20), {
         "movement": (263, range(1, 11)),
@@ -441,6 +443,10 @@ def controls_document() -> dict:
         "joy": (353, (2, 3, 4, 5, 6, 8, 9, 10, 11)),
     }, (464, 211, 331))
     page("jk3sp", academy_sp, [
+        picture("jk3sp-resume", "menu_buttonback", 455, 444, 130, 24, additive=True,
+                show=AND(op("==", focus, -3), NOT(waiting))),
+        picture("jk3sp-back", "menu_buttonback", 59, 444, 130, 24, additive=True,
+                show=AND(op("==", focus, -4), NOT(waiting))),
         *panel("jk3sp-box", 261, 186, 340, 225),
     ], (100, 164, 440, 16), (80, 170, 24), (260, 190, 340, 14), {
         "movement": (185, (1, 2, 3, 4, 5, 6, 7, 8, 12, 13)),
