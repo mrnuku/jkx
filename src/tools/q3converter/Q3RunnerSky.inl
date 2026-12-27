@@ -84,7 +84,8 @@ static bool RunnerDome( const idStr &root, idStr &fx, uint64_t &work, uint64_t &
 		if ( !RunnerRing( model, material, radii[ i ], radii[ i + 1 ], work, output, owned ) ) {
 			return false;
 		}
-		fx += va( "spawner \"ring%d\" { count 1,1\nmodel { duration 0.5,0.5 material \"%s\" model \"%s\"\n"
+		fx += va( "spawner \"ring%d\" { ravenBurst count 1,1\nmodel { duration 0.5,0.5 ravenCylinder ( 1 1 16 ) "
+				  "material \"%s\" model \"%s\"\n"
 				  "start { position { point %d,0,0 } size { point %d,1,1 } tint { line 1,0,0,1,0.3255,0 } }\n}\n}\n",
 				  i, material.c_str( ), model.c_str( ), origin, lengths[ i ] );
 		origin += lengths[ i ];
@@ -106,29 +107,23 @@ static bool RunnerCrystalShield( const idStr &root, idStr &fx, uint64_t &work, u
 			return false;
 		}
 	}
-	// The two cylinders choose independently between the same two shaders.
-	// A BSE model fixes its material, so publish all four pulse combinations.
-	for ( int choice = 0; choice < 4; ++choice ) {
-		fx += "effect effects/" + root;
-		if ( choice ) {
-			fx += va( "_%d", choice );
-		}
-		fx += "\n{\nsize 1024\n";
-		for ( int i = 0; i < 8; ++i ) {
-			fx += va( "spawner \"beam%d\" { count 1,1\nline { duration 0.5,0.5 blend add material \"%s_glow\"\n"
-					  "start { position { point -20,%d,%d } length { point 436,0,0 } size { line 12,50 } "
-					  "tint { line 1,0,0,1,0.3255,0 } fade { line 0.8,1 } }\n}\n}\n",
-					  i, root.c_str( ), lines[ i ][ 0 ], lines[ i ][ 1 ] );
-		}
-		for ( int i = 0; i < 2; ++i ) {
-			const int scroll = ( choice >> i ) & 1;
-			fx += va( "spawner \"ring%d\" { count 1,1\nmodel { duration 0.5,0.5 material \"%s\" model \"%s\"\n"
-					  "start { position { line -100,0,0,300,0,0 } size { line 100,1,1,200,1,1 } "
-					  "tint { line 1,0,0,1,0.3255,0 } }\n}\n}\n",
-					  i, materials[ scroll ].c_str( ), models[ scroll ].c_str( ) );
-		}
-		fx += "}\n";
+	fx = "effect effects/" + root + "\n{\nsize 1024\n";
+	for ( int i = 0; i < 8; ++i ) {
+		fx += va( "spawner \"beam%d\" { ravenBurst count 1,1\nline { duration 0.5,0.5 blend add material \"%s_glow\"\n"
+				  "start { position { point -20,%d,%d } length { point 436,0,0 } size { line 12,50 } "
+				  "tint { line 1,0,0,1,0.3255,0 } fade { line 0.8,1 } }\n}\n}\n",
+				  i, root.c_str( ), lines[ i ][ 0 ], lines[ i ][ 1 ] );
 	}
+	// Each cylinder chooses its scrolling surface at birth. A one-member
+	// evenDistribution starts at zero, including the second cylinder.
+	for ( int i = 0; i < 2; ++i ) {
+		fx += va( "spawner \"ring%d\" { ravenBurst count 1,1\nmodel { duration 0.5,0.5 ravenCylinder ( 1 1 16 ) "
+				  "material \"%s\" model \"%s\" ravenModel \"%s\"\n"
+				  "start { position { line -100,0,0,300,0,0 } size { line 100,1,1,200,1,1 } "
+				  "tint { line 1,0,0,1,0.3255,0 } }\n}\n}\n",
+				  i, materials[ 0 ].c_str( ), models[ 0 ].c_str( ), models[ 1 ].c_str( ) );
+	}
+	fx += "}\n";
 	return true;
 }
 

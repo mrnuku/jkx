@@ -2,12 +2,13 @@
 
 static_assert( jkx::MarkMaskJK3MP( false, 511 ) == 255 );
 static_assert( jkx::MarkMaskJK3MP( true, 255 ) == 7 );
-static_assert( !jkx::MarkBrokenJK3MP( true, 8 ) && jkx::MarkBrokenJK3MP( true, 4 ) );
-static_assert( !jkx::MarkBrokenJK3MP( false, 253 ) && jkx::MarkBrokenJK3MP( false, 3 ) );
+static_assert( !jkx::MarkBrokenJK3MP( true, 8, 0 ) && jkx::MarkBrokenJK3MP( true, 4, 1 ) );
+static_assert( !jkx::MarkBrokenJK3MP( false, 253, 1 ) && jkx::MarkBrokenJK3MP( false, 3, 0 ) );
+static_assert( jkx::MarkBrokenJK3MP( true, 0, 1 ) && !jkx::MarkBrokenJK3MP( true, 7, -1 ) );
 static_assert( jkx::MarkCorpseShotJK3MP( true, 1, 1 ) && !jkx::MarkCorpseShotJK3MP( false, 1, 1 ) );
 static_assert( !jkx::MarkCorpseShotJK3MP( true, 2, 1 ) && !jkx::MarkCorpseShotJK3MP( false, 2, 2 ) );
-static_assert( !jkx::MarkAdvanceJK3MP( 128 * 128, false ) && jkx::MarkAdvanceJK3MP( 128 * 128 + 1, false ) );
-static_assert( !jkx::MarkAdvanceJK3MP( 320 * 320, true ) );
+static_assert( !jkx::MarkAdvance( 128 * 128, false ) && jkx::MarkAdvance( 128 * 128 + 1, false ) );
+static_assert( !jkx::MarkAdvance( 320 * 320, true ) );
 static_assert( !jkx::MarkPartDestroyed( false, 40 ) && jkx::MarkPartDestroyed( false, 41 ) );
 static_assert( !jkx::MarkPartDestroyed( true, 1 ) && jkx::MarkPartDestroyed( true, 2 ) );
 static_assert( jkx::MarkRocket( true, false, 1 ) && !jkx::MarkRocket( false, true, 321 * 321 ) );

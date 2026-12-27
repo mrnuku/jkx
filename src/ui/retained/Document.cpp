@@ -1308,7 +1308,9 @@ private:
 	}
 	ModelSceneSpec ReadModelScene(const Json::Value& value, const std::string& path) {
 		Require(++modelCount<=32,value,path,"A document supports at most 32 model scenes");
-		Fields(value,path,{"parts","lights","origin","rotation","camera","fov","outline","outlineWidth","rimlight","brightSkin","extensions"});
+		Fields( value, path,
+				{ "parts", "lights", "origin", "rotation", "camera", "tint", "fov", "outline", "outlineWidth",
+				  "rimlight", "brightSkin", "extensions" } );
 		ModelSceneSpec result;
 		const auto& parts=value["parts"];
 		Require(parts.isArray() && !parts.empty() && parts.size()<=3,parts,path+"/parts","A model scene needs one root and at most two attachments");
@@ -1340,8 +1342,11 @@ private:
 				result.lights.push_back(std::move(parsed));
 			}
 		} else result.lights.emplace_back();
-		for (const auto& [key,target] : std::array<std::pair<const char*,std::array<Expression,3>*>,3>{{
-			{"origin",&result.origin},{"rotation",&result.rotation},{"camera",&result.camera}}})
+		for ( const auto &[ key, target ] :
+			  std::array<std::pair<const char *, std::array<Expression, 3> *>, 4>{ { { "tint", &result.tint },
+																					 { "origin", &result.origin },
+																					 { "rotation", &result.rotation },
+																					 { "camera", &result.camera } } } )
 			if (value.isMember(key)) ReadModelVector(value[key],path+"/"+key,*target);
 		for (const auto& [key,target] : std::array<std::pair<const char*,std::array<Expression,4>*>,3>{{
 			{"outline",&result.outline},{"rimlight",&result.rimlight},{"brightSkin",&result.brightSkin}}})

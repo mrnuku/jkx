@@ -48,7 +48,8 @@ static bool ExportPortraits( assetSet_t &assets ) {
 			const idStr directory = "portraits/" + model + "/";
 			const idStr material  = title + "/" + directory + part;
 			idStr		image;
-			if ( !ExportHudImage( assets, owned, source, image, directory.c_str( ) ) ) {
+			// Keep the declaration namespace independent of the PK3 image path.
+			if ( !ExportHudImage( assets, owned, source, image, NULL ) ) {
 				return false;
 			}
 			bindings.Set( key, material );

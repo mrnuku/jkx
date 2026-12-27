@@ -256,6 +256,29 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.RunEvent( "jkHide", .5, effects, error ) && runtime.Frame( view, .5 ) &&
 				   host.stopped.size( ) == 2,
 			   "Leaving campaign selection releases the movie" );
+		Check( runtime.SetState( { { "jk.open", true },
+								   { "jk.stage", 1.0 },
+								   { "jk.tint1", .4 },
+								   { "jk.body", std::string( "jedi_tf_model" ) },
+								   { "jk.skin", std::string( "jk3/jedi_tf/head_a1_torso_a1_lower_a1" ) } },
+								 error, .6 ) &&
+				   runtime.Frame( view, .6 ) && host.calls.size( ) == 1 && host.calls.back( ).scene.tint[ 1 ] == .4 &&
+				   host.calls.back( ).scene.parts[ 0 ].animation == "BOTH_WALK1",
+			   "Jaden preview uses the selected tint and walk animation" );
+		Check( runtime.RunEvent( "jaden-next", .7, effects, error ) && effects.actions.size( ) == 1,
+			   "Character confirmation asks the session to advance" );
+		Check( runtime.SetState( { { "jk.stage", 2.0 }, { "jk.hiltModel", std::string( "sab_single_1_model" ) } },
+								 error, .8 ) &&
+				   runtime.Frame( view, .8 ) && host.calls.back( ).scene.parts[ 0 ].model == "sab_single_1_model" &&
+				   host.calls.size( ) == 2 && host.calls.front( ).lease != host.calls.back( ).lease,
+			   "The hilt stage replaces the character with its own preview" );
+		Check( runtime.RunEvent( "weapon-back", .9, effects, error ) && effects.actions.size( ) == 1,
+			   "Back from saber selection routes through the session" );
+		Check( runtime.RunEvent( "jkHide", 1, effects, error ) && runtime.Frame( view, 1 ) && host.calls.size( ) == 2,
+			   "Closing creation stops both previews" );
+		runtime.CloseDocument( );
+		Check( host.released.size( ) == 2, "Closing the document releases both preview leases" );
+		return;
 	}
 	if ( std::string( path ).ends_with( "createserver.rui" ) ) {
 		Viewport view;

@@ -143,7 +143,6 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 					break;
 				case DOME:
 				case SHIELD:
-					choices = entry.graph == SHIELD ? 4 : 1;
 					ok		= ExportRunnerSky( assets, root, entry.graph == DOME, work, output, owned );
 					break;
 				case EXPLOSION:

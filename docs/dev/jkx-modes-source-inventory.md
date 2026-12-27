@@ -1617,3 +1617,7 @@ Academy MP G_Damage and g_vehicles accept surface and terminal vehicle bursts ag
 ## XL220 Team rule votes
 
 Following ee1b56b1f, both games distinguish ordinary Team FFA from the objective modes sharing Q4 TDM. The retained proposal checks eligible installed arenas and execution resolves eligibility again. A Team FFA vote can leave Siege or Saga. Outcast’s numeric Saga request requires an installed eligible map and its retail menu stays unavailable. Academy only removes bots on entering Siege. CTY lacks a dedicated match owner. Native policy checks passed. Exercise vote expiry and map changes with clients at qualification.
+
+### XL250 arena mode votes
+
+Cmd_CallVote_f and G_VoteGametype replace g_gametype as one value. A successful JKX packed vote now also clears incompatible relic and Power Duel settings. Ordinary FFA validates against the normal destination. Named selections retain only their applicable selector. Keep the existing server vote delay and wire format. Check Master to Team FFA to DM and Power Duel to Siege to Duel. CTY still needs its rules owner. D4TargetTest passed.

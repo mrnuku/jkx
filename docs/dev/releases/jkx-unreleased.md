@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Choose Jaden’s appearance, outfit tint, saber hilt and blade color before starting Academy. Existing loose installations need a fresh Classic HUD export for torso and leg thumbnails.
+- Changing multiplayer modes by vote clears settings that could restart the previous mode.
+
 - Select a JKX server in the Classic desktop browser and open Server Info for the original Outcast or Academy layout. Shield and sentry targeting now follows the owner and deployment team.
 - Refresh the thermal, detpack, trip mine and flechette bundles for weapon-specific explosion shake. Multiplayer clients avoid replaying the detonation effect on snapshot receipt.
 

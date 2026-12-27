@@ -2913,7 +2913,11 @@ int main() {
         page->state["jk.open"]="1";
         page->state["jk.rank"]="3";
         s.HandleRetainedSessionRequest(page,"campaignNew");
+        CHECK(s.started.empty() && gameObject.commands.back()=="jkCreation");
+        gameObject.publish = [](idUserInterface* gui) { gui->SetStateBool("jk.ready",true); };
+        s.HandleRetainedSessionRequest(page,"campaignNew");
         CHECK(s.started.size()==1 && s.started.back()=="jk3/yavin1" && cvarSystemObject.GetCVarInteger("handicap")==50);
+        gameObject.publish = nullptr;
         fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
         s.HandleRetainedSessionRequest(page,"campaigns");
         CHECK(page->state["jk.both"]=="1" && page->state["jk.academy"]=="0");
@@ -6605,7 +6609,7 @@ def main() -> int:
     game = (ROOT / 'src/game/Game_local.cpp').read_text(encoding='utf-8')
     assert 'game->HandleMainMenuCommands( "retainedPauseFamily", guiMainMenu );' in function_body(menu, 'bool idSessionLocal::RetainedPauseIsStrogg(')
     # Only game_sp answered it; the one game module keeps it to that mode.
-    family = game[game.index('( !IsMultiplayerMode() && !idStr::Icmp( menuCommand, "retainedPauseFamily" ) ) {'):]
+    family = game[game.index('!idStr::Icmp( menuCommand, "retainedPauseFamily" ) ) {'):]
     family = family[:family.index('}')]
     assert 'gui->SetStateBool( "pause_strogg", player != NULL && player->spawnArgs.GetBool( "strogg" ) );' in family
     assert 'retainedPauseStrogg = -1;' in function_body(menu, 'void idSessionLocal::PrepareRetainedLevel(')

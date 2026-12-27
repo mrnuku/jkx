@@ -1,5 +1,15 @@
 #include "src/game/jkx/mp/ArenaVoteTargets.h"
 
+static_assert( jkx::VoteSelectorsMP( false, true, false, 1, false ).rules == 1 );
+static_assert( jkx::VoteSelectorsMP( true, true, false, 2, true ).rules == 2 );
+static_assert( !jkx::VoteSelectorsMP( true, true, false, 2, true ).power );
+static_assert( !jkx::VoteSelectorsMP( false, false, true, 0, true ).power );
+static_assert( jkx::VoteSelectorsMP( true, false, true, 2, true ).power );
+static_assert( jkx::VoteSelectorsMP( true, false, true, 2, true ).rules == 0 );
+static_assert( !jkx::VoteSelectorsMP( true, false, true, 0, false ).power );
+static_assert( !jkx::VoteSelectorsMP( true, false, false, 2, true ).power &&
+			   jkx::VoteSelectorsMP( true, false, false, 2, true ).rules == 0 );
+
 static_assert( jkx::VoteModeMP( jkx::gameVariant_t::JK2MP, 0 ) == jkx::voteModeMP_t::FFA );
 static_assert( jkx::VoteModeMP( jkx::gameVariant_t::JK3MP, 3 ) == jkx::voteModeMP_t::DUEL );
 static_assert( jkx::VoteModeMP( jkx::gameVariant_t::JK2MP, 5 ) == jkx::voteModeMP_t::TEAM );

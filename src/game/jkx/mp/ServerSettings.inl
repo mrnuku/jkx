@@ -51,6 +51,7 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_saberBladeFaces", NULL, GAME_JK3 },
 										   { "d_saberAlwaysBoxTrace", NULL, GAME_JK3 },
 										   { "d_saberBoxTraceSize", NULL, GAME_JK3 },
+										   { "d_siegeSeekerNPC", NULL, GAME_JK3 },
 										   { "g_locationBasedDamage", NULL, GAME_JK3 },
 										   { "g_allowHighPingDuelist", NULL, GAME_JK3 },
 										   { "g_logClientInfo", NULL, GAME_JK3 },

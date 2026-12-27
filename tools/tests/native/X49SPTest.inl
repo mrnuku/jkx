@@ -1,5 +1,33 @@
 #include "src/game/jkx/ai/MarkState.h"
 
+constexpr bool MarkFallRestore( ) {
+	struct tick_t {
+		int deadline;
+
+		constexpr int GetInt( const char * ) const {
+			return deadline;
+		}
+
+		constexpr void SetInt( const char *, int value ) {
+			deadline = value;
+		}
+	};
+
+	tick_t actor{ 0 };
+	if ( jkx::MarkDeathTick( actor, 0, 0, 2000, 1000 ) || jkx::MarkDeathTick( actor, 1, 2, 2000, 1000 ) ||
+		 actor.deadline || !jkx::MarkDeathTick( actor, 1, 1, 2000, 1000 ) ||
+		 jkx::MarkDyingSP( true, false, true, false, false ) ) {
+		return false;
+	}
+	// The script releases the body just after a saved corpse tick.
+	tick_t restored = actor;
+	return restored.deadline == 1100 && !jkx::MarkDeathTick( restored, 1, 1, 2000, 1001 ) &&
+		   jkx::MarkDeathTick( restored, 1, 1, 2000, 1100 ) && restored.deadline == 1200 &&
+		   !jkx::MarkDeathTick( restored, 1, 1, -1, 1200 ) && !jkx::MarkDeathTick( restored, 1, 1, 2000, 2000 );
+}
+
+static_assert( MarkFallRestore( ) );
+
 static_assert( !jkx::MarkTransitionComplete( 0, 0, 0, 100 ) );
 static_assert( !jkx::MarkTransitionComplete( 3, 4, 90, 100 ) );
 static_assert( !jkx::MarkTransitionComplete( 3, 3, -1, 100 ) );

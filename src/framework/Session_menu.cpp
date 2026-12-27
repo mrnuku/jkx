@@ -9263,6 +9263,7 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 					gui->SetStateBool( "jk.both", outcast && academy );
 					gui->SetStateBool( "jk.academy", !outcast );
 					gui->SetStateInt( "jk.rank", 1 );
+					gui->SetStateInt( "jk.stage", 0 );
 					gui->StateChanged( common->GetPresentationTime( ) );
 					gui->HandleNamedEvent( "jkShow" );
 				}
@@ -9272,6 +9273,14 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 			const int  rank	 = gui->State( ).GetInt( "jk.rank", "-1" );
 			if ( !gui->State( ).GetBool( "jk.open" ) || rank < 0 || rank > 3 || !( jaden ? academy : outcast ) ) {
 				return;
+			}
+			if ( jaden ) {
+				gui->SetStateBool( "jk.ready", false );
+				game->HandleMainMenuCommands( "jkCreation", gui );
+				if ( !gui->State( ).GetBool( "jk.ready" ) ) {
+					gui->StateChanged( common->GetPresentationTime( ) );
+					return;
+				}
 			}
 			// newgame.menu and newgame_first.menu share Knight AI for Master.
 			// CampaignSkill maps the fourth selection to Knight at simulation time.

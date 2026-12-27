@@ -586,7 +586,8 @@ private:
 				idAngles			 emitterAngles;
 				idAngles			 emitterRate;
 				idVec3				 emitterPosition;
-				int					 emitterStamp = -1;
+				int					 modelStamp = -1;
+				float				 nearScale	= 1.0f;
 };
 
 class rvLightParticle : public rvParticle
@@ -820,7 +821,8 @@ public:
 
 				// Raven's emitter may carry just a model, without a child trail.
 				bool IsRavenEmitter( ) const {
-					return mType == PTYPE_MODEL && ( mRavenEmitter || GetFlag( PTFLAG_RAVEN_CLOCK ) );
+					return mType == PTYPE_MODEL && !mRavenCylinder.x &&
+						   ( mRavenEmitter || GetFlag( PTFLAG_RAVEN_CLOCK ) );
 				}
 
 				const idMaterial *MaterialChoice( int slot ) const {
@@ -942,7 +944,8 @@ private:
 			openq4::bse::SpriteCurve mRGBCurve;
 			bool					 mPairedTint = false;
 			bool					 mRavenTail	 = false;
-			bool					 mRavenImpact = false;
+			openq4::bse::ImpactRule	 mRavenImpact	   = openq4::bse::IMPACT_NATIVE;
+			idVec3					 mRavenCylinder	   = idVec3( 0, 0, 0 ); // size2 scale range, MP near cull squared
 			const rvDeclEffect		*mRavenEmitter = NULL;
 			float					 mRavenDensity = 0.0f;
 			float					 mRavenSpinDamping = 0.7f;

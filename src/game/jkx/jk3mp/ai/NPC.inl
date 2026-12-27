@@ -1435,8 +1435,8 @@ void jkxNPC::ThinkJK3MP( ) {
 			}
 		} else if ( !RunBehaviorJK3MP( waiting ) && role != jkx::specialistMP_t::Disabled ) {
 			if ( role == jkx::specialistMP_t::Mark &&
-				 jkx::MarkOrderJK3MP( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark2" ),
-									  spawnArgs.GetString( "behavior" ) ) ) {
+				 jkx::MarkOrder( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark2" ),
+								 spawnArgs.GetString( "behavior" ) ) ) {
 				MarkBehaviorJK3MP( );
 			} else if ( role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ) {
 				BeastBehaviorJK3MP( role == jkx::specialistMP_t::Rancor );

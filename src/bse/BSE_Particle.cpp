@@ -876,7 +876,23 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	idVec3 source = sourceWorld;
 	idVec3 dest = destWorld;
 	rvBSEManagerLocal::AddPerfCounter(PERF_NUM_TRACES);
-	const int mask = CONTENTS_SOLID | CONTENTS_RENDERMODEL | ( pt->mRavenImpact ? CONTENTS_WATER : 0 );
+	const bool decay = pt->mRavenImpact == openq4::bse::IMPACT_DECAY;
+	const bool solid = decay || pt->mRavenImpact == openq4::bse::IMPACT_SOLID;
+	const int  mask =
+		solid ? CONTENTS_SOLID : CONTENTS_SOLID | CONTENTS_RENDERMODEL | ( pt->mRavenImpact ? CONTENTS_WATER : 0 );
+	if ( decay ) {
+		// Academy MP stops a particle inside solid without playing its
+		// ordinary impact. Q4 tests starting contents with a zero-length trace.
+		game->Translation( trace, source, source, trm, mask );
+		if ( trace.fraction < 1.0f ) {
+			mInitPos = GetLocked( ) ? sourceLocal : mInitAxis.Transpose( ) * ( sourceWorld - mInitEffectPos );
+			SetStationary( true );
+			mVelocity.Zero( );
+			mAcceleration.Zero( );
+			return false;
+		}
+		rvBSEManagerLocal::AddPerfCounter( PERF_NUM_TRACES );
+	}
 	game->Translation( trace, source, dest, trm, mask );
 	if ( trace.fraction >= 1.0f ||
 		 ( pt->mRavenImpact && trace.fraction <= 0.0f && trace.c.normal.LengthSqr( ) == 0.0f ) ) {
@@ -906,7 +922,8 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	}
 	if ( pt->mRavenImpact || mImpactBounce != 0.0f ) {
 		const float impactStep = openq4::bse::ImpactAccelerationStepSP( time - sourceTime, trace.fraction );
-		Bounce( effect, pt, trace.endpos, trace.c.normal, time, impactStep );
+		const idVec3 hit		= decay ? trace.endpos + trace.c.normal : trace.endpos;
+		Bounce( effect, pt, hit, trace.c.normal, time, impactStep );
 	}
 
 	return pt->GetDeleteOnImpact();
@@ -946,7 +963,7 @@ void rvParticle::Bounce( rvBSE *effect, rvParticleTemplate *pt, idVec3 endPos, i
 	}
 	velocity = frameAxis * velocity;
 	velocity -= normal * (2.0f * (velocity * normal));
-	velocity *= mImpactBounce;
+	velocity *= openq4::bse::BounceElasticity( pt->mRavenImpact, mImpactBounce );
 
 	// Motion restarts from the impact point in the particle's motion frame so unlocked
 	// particles stay consistent with mInitEffectPos/mInitAxis/mAcceleration.
@@ -956,7 +973,7 @@ void rvParticle::Bounce( rvBSE *effect, rvParticleTemplate *pt, idVec3 endPos, i
 
 	// A slow bounce off a floor-like surface (normal against gravity) comes to rest.
 	if ( pt->mRavenImpact
-			 ? openq4::bse::RestAfterImpactSP( normal.z, velocity.z )
+			 ? openq4::bse::RestAfterImpact( pt->mRavenImpact, normal.z, velocity.z, velocity.LengthSqr( ) )
 			 : mVelocity.LengthSqr( ) < BSE_BOUNCE_LIMIT && normal * effect->GetGravityDir( ) < -idMath::SQRT_1OVER2 ) {
 		SetStationary( true );
 		mVelocity.Zero();
@@ -1062,6 +1079,8 @@ void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birt
 	if ( MaterialIndex( ) ) {
 		SetModel( pt->mAlternateModels[ MaterialIndex( ) - 1 ] );
 	}
+	modelStamp = -1;
+	nearScale  = 1.0f;
 	if ( pt->IsRavenEmitter( ) ) {
 		// FxScheduler adds the heading of the effect's forward vector to
 		// the sampled Euler angles. A basis multiplication would add roll.
@@ -1071,15 +1090,14 @@ void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birt
 			emitterRate[ i ] = ( GetDestRotation( )[ i ] - GetInitRotation( )[ i ] ) * 360.0f;
 		}
 		emitterPosition = mInitPos;
-		emitterStamp	= -1;
 	}
 }
 
 void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float time ) {
-	if ( emitterStamp == effect->GetPresentationMsec( ) ) {
+	if ( modelStamp == effect->GetPresentationMsec( ) ) {
 		return;
 	}
-	emitterStamp	 = effect->GetPresentationMsec( );
+	modelStamp		 = effect->GetPresentationMsec( );
 	const idVec3 old = emitterPosition;
 	EvaluatePosition( NULL, pt, emitterPosition, time );
 	for ( int i = 0; i < 3; ++i ) {
@@ -1798,6 +1816,23 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 	idVec4 color;
 	EvaluateTint(pt->mpTintEnvelope, pt->mpFadeEnvelope, evalTime, mOneOverDuration, color);
 
+	const idVec3 &cylinder = pt->mRavenCylinder;
+	if ( cylinder.x ) {
+		// Academy MP delegates fixed-length cylinders to CParticle::Cull.
+		// Outcast leaves the entire column visible even behind its origin.
+		if ( cylinder.z > 0 && game && game->IsMultiplayer( ) ) {
+			const idVec3 relative = WorldFromLocal( effect, position ) - effect->GetViewOrg( );
+			if ( !openq4::bse::RavenSpriteVisible( relative * effect->GetViewAxis( )[ 0 ], relative.LengthSqr( ),
+												   cylinder.z ) ) {
+				return false;
+			}
+		}
+		nearScale = openq4::bse::CylinderNearScale( cylinder.x, cylinder.y, effect->GetPresentationMsec( ), modelStamp,
+													nearScale, []( float a, float b ) {
+														return rvRandom::flrand( a, b );
+													} );
+	}
+
 	float size[3] = { 1.0f, 1.0f, 1.0f };
 	EvaluateSize(pt->mpSizeEnvelope, evalTime, mOneOverDuration, size);
 
@@ -1841,7 +1876,12 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 		idDrawVert& dst = tri->verts[baseVert + i];
 		dst = src->verts[i];
 
-		dst.xyz = position + (transform * src->verts[i].xyz);
+		idVec3 point = src->verts[ i ].xyz;
+		if ( cylinder.x && point.x == 0.0f ) {
+			point.y *= nearScale;
+			point.z *= nearScale;
+		}
+		dst.xyz = position + ( transform * point );
 
 		// Retail rvModelParticle::Render (0x101c8d90) transforms only xyz and
 		// keeps the model's normal and tangents as copied above.

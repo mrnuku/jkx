@@ -71,9 +71,7 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 	RunnerBurst( fx, stage, "stage", i );
 	fx += va( "\n%s { duration %g,%g ravenGravity %g,%g\n", stage.model ? "model" : "line", stage.life[ 0 ] * 0.001f,
 			  stage.life[ 1 ] * 0.001f, stage.gravity[ 0 ], stage.gravity[ 1 ] );
-	if ( !arena && stage.physics ) {
-		fx += "ravenImpact\n";
-	}
+	RunnerImpactRule( fx, stage, arena );
 	if ( emitter ) {
 		fx += emitter;
 	} else {

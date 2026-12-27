@@ -6321,3 +6321,9 @@ Following 8422f7787, NPC_BSWampa_Default gives voluntary and pain drops priority
 ## XL230 Rancor pain
 
 Academy AI_Rancor checks NPC ignorePain before interrupting an attack. Read the script writer's ignore_pain key in jkxBeast::Pain. Keep the existing breath timer and exclude Wampas. The grouped native fixture checks both guards, clearing and the Wampa case. Recheck scripted pain and release with a held victim. For portable sentry side capture and deployment replay see [server information](jkx-presentation-source-inventory.md#xl230-server-information).
+
+### XL250 mechanical orders and lethal damage
+
+NPC_BehaviorSet_Mark1 admits guard while Mark II handles hunt and stand-and-shoot. Other orders return to default behavior. Compare codeJK2 and code AI_Mark1.cpp and OpenJK codemp NPC_AI_Mark1.c. The latter enables dispatch omitted by the original arena path. JK2MP has no corresponding actor. Both campaigns and Academy MP share attack deadlines, repeated pose restart and the fixed 50 ms random draw. NPC_RemoveBody reserves the next 100 ms before key, script and vehicle checks. Mark II pod loss updates the same signed count as SET_COUNT, independent of merely hiding a surface.
+
+Q3Mark and Q3ArenaNPC own the missing Academy Mark I and II rigs. Outcast Mark II also lacks torso_canister1 through torso_canister3. Reopen when matching models are available and verify each socket, patrol, burst, shielded death retry and corpse fire. No substitute rigs or implementation credit for those asset-dependent outcomes. N13MarkTest, MarkArenaXL and both X49 fixtures passed.

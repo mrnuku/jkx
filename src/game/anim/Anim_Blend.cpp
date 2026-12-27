@@ -6938,12 +6938,9 @@ const idMD5Anim *idGameEdit::ANIM_GetAnimFromEntityDef( const char *classname, c
 	const idDeclModelDef *modelDef;
 
 	args = gameLocal.FindEntityDefDict( classname, false );
-	if ( !args ) {
-		return NULL;
-	}
-
+	// A menu preview can name a modelDef directly when no actor has spawned.
 	md5anim = NULL;
-	modelname = args->GetString( "model" );
+	modelname = args ? args->GetString( "model" ) : classname;
 	modelDef = static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, modelname, false ) );
 	if ( modelDef ) {
 		animNum = modelDef->GetAnim( animname );

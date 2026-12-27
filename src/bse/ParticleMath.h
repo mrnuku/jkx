@@ -27,6 +27,26 @@ constexpr bool RavenSpriteVisible( float forward, float distanceSquared, float n
 	return forward >= 0.0f && distanceSquared >= nearSquared;
 }
 
+// RunnerRing bakes the largest radius into the mesh for conservative bounds.
+constexpr bool ValidCylinder( float start, float end, float nearSquared ) {
+	return start > 0 && start <= 1 && end > 0 && end <= 1 && nearSquared >= 0 && nearSquared <= 65536;
+}
+
+// CCylinder::UpdateSize2 modulates the start weight, leaving the far ring
+// alone. A second render view must reuse the sample from this update.
+template<typename Draw>
+constexpr float CylinderNearScale( float start, float end, int time, int &stamp, float previous, Draw draw ) {
+	if ( start == end ) {
+		return start;
+	}
+	if ( time == stamp ) {
+		return previous;
+	}
+	stamp			   = time;
+	const float weight = draw( 0.0f, 1.0f );
+	return start * weight + end * ( 1.0f - weight );
+}
+
 // SP CTail checks only the head. CLine and CElectricity survive as long
 // as either endpoint is in front, even while the head is behind the view.
 constexpr bool RavenSpanVisibleSP( float head, float end, bool tail ) {
@@ -63,10 +83,31 @@ template<typename Draw> constexpr int ParticleMaterialIndex( int choices, Draw d
 	return choices > 1 ? draw( 0, choices - 1 ) : 0;
 }
 
+enum ImpactRule : unsigned char {
+	IMPACT_NATIVE,
+	IMPACT_CAMPAIGN,
+	IMPACT_SOLID,
+	IMPACT_DECAY
+};
+
+// Academy MP uses the previous elasticity for this bounce and halves it
+// for the next one. Its rest test uses the full velocity, even on walls.
+constexpr float BounceElasticity( ImpactRule rule, float &elasticity ) {
+	const float applied = elasticity;
+	if ( rule == IMPACT_DECAY ) {
+		elasticity *= 0.5f;
+	}
+	return applied;
+}
+
 // CParticle::UpdateOrigin tests world Z after reflection and restitution,
 // ignoring lateral speed. Even a shallow upward slope can stop a spark.
 constexpr bool RestAfterImpactSP( float normalZ, float velocityZ ) {
 	return normalZ > 0.0f && velocityZ < 4.0f;
+}
+
+constexpr bool RestAfterImpact( ImpactRule rule, float normalZ, float velocityZ, float speedSquared ) {
+	return rule == IMPACT_DECAY ? speedSquared < 100.0f : RestAfterImpactSP( normalZ, velocityZ );
 }
 
 // A physics frame has already applied the full velocity update. Raven adds

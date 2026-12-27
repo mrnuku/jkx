@@ -7720,7 +7720,9 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 			}
 		}
 		gui->SetStateInt( "level_image_count", images );
-	} else if ( !IsMultiplayerMode() && !idStr::Icmp( menuCommand, "retainedPauseFamily" ) ) {
+	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCreation" ) ) {
+		jkx::CampaignCreationJK3( *gui );
+	} else if ( !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "retainedPauseFamily" ) ) {
 		// openQ4: after Kane's stroggification (the player_strogg definition)
 		// the retained pause screen takes the Strogg family.
 		idPlayer *player = GetLocalPlayer();

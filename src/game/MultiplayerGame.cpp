@@ -14799,7 +14799,7 @@ void idMultiplayerGame::ExecuteVote( void ) {
 		// controls which objective fields the new map's snapshots carry.
 		si_map.SetString( arena );
 		si_gameType.SetString( MPGameTypeName( GAME_DM ) );
-		jkx::si_jkRules.SetInteger( freeRules );
+		CommitVoteSelectorsMP( MPGameTypeName( GAME_DM ), freeRules );
 		CorrectDuelVoteLimit( MPGameTypeName( GAME_DM ) );
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
 		return;
@@ -14822,6 +14822,7 @@ void idMultiplayerGame::ExecuteVote( void ) {
 		}
 		si_map.SetString( arena );
 		si_gameType.SetString( MPGameTypeName( GAME_TDM ) );
+		CommitVoteSelectorsMP( MPGameTypeName( GAME_TDM ) );
 		CorrectDuelVoteLimit( MPGameTypeName( GAME_TDM ) );
 		// CheckVote kicks bots only when the change actually executes.
 		// Like OpenJK, RemoveAll inserts slot kicks before the map command.
@@ -14874,7 +14875,7 @@ void idMultiplayerGame::ExecuteVote( void ) {
 			}
 			break;
 		case VOTE_GAMETYPE: {
-			const char *arena = mpMapHost.ServerVoteArenaMap( voteValue.c_str( ) );
+			const char *arena = VoteDestinationMP( voteValue.c_str( ) );
 			if ( arena ) {
 				if ( !arena[ 0 ] ) {
 					gameLocal.Warning( "No installed arena of this title supports %s", voteValue.c_str( ) );
@@ -14882,10 +14883,8 @@ void idMultiplayerGame::ExecuteVote( void ) {
 				}
 				si_map.SetString( arena );
 			}
-			if ( duelSelector ) {
-				cvarSystem->SetCVarBool( "si_powerDuel", powerDuel );
-			}
 			cvarSystem->SetCVarString( "si_gametype", voteValue );
+			CommitVoteSelectorsMP( voteValue.c_str( ), jkx::NORMAL_DM, duelSelector && powerDuel );
 			CorrectDuelVoteLimit( voteValue.c_str( ) );
 			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n");
 			break;
@@ -16175,7 +16174,7 @@ void idMultiplayerGame::ExecutePackedVote( void ) {
 		// native ballot with its own map choice keeps that choice instead.
 		const bool explicitMap =
 			( currentVoteData.m_fieldFlags & ( VOTEFLAG_MAP | VOTEFLAG_RANDOMMAP | VOTEFLAG_NEXTMAP ) ) != 0;
-		const char *arena = explicitMap ? NULL : mpMapHost.ServerVoteArenaMap( gameTypeString );
+		const char *arena = explicitMap ? NULL : VoteDestinationMP( gameTypeString );
 		if ( arena ) {
 			if ( arena[ 0 ] ) {
 				si_map.SetString( arena );
@@ -16205,6 +16204,9 @@ void idMultiplayerGame::ExecutePackedVote( void ) {
 			} else {
 				needRestart = true;
 			}
+		}
+		if ( !arena || arena[ 0 ] ) {
+			CommitVoteSelectorsMP( gameTypeString );
 		}
 		// Native packed votes can explicitly specify a limit alongside the mode.
 		if ( !( currentVoteData.m_fieldFlags & VOTEFLAG_FRAGLIMIT ) && ( !arena || arena[ 0 ] ) ) {

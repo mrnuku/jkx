@@ -22,8 +22,8 @@ struct ModelLight {
 struct ModelScene {
     std::vector<ModelPart> parts;
     std::vector<ModelLight> lights;
-    std::array<double,3> origin{}, rotation{}, camera{-128,0,0};
-    std::array<double,4> outline{}, rimlight{}, brightSkin{};
+	std::array<double, 3>	origin{ }, rotation{ }, camera{ -128, 0, 0 }, tint{ 1, 1, 1 };
+	std::array<double,4> outline{}, rimlight{}, brightSkin{};
     double fov = 90, outlineWidth = 2;
     bool operator==(const ModelScene&) const = default;
 };

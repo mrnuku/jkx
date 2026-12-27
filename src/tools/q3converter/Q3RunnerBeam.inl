@@ -16,7 +16,7 @@ static bool ExportRunnerBeam( assetSet_t &assets, const idStr &root, uint64_t &w
 	if ( !PanelImage( assets, root, "_line", shaders[ 0 ] + ".jpg", "add", "vertexColor", materials, work, output,
 					  owned ) ||
 		 !BindSceneImage( assets, "gfx/effects/plasma.jpg", plasma, work, output, owned ) ||
-		 ( !academy && !RunnerRing( "models/" + root + ".lwo", root + "_shell", 95, 20, work, output, owned ) ) ) {
+		 ( !academy && !RunnerRing( "models/" + root + ".lwo", root + "_shell", 100, 20, work, output, owned ) ) ) {
 		return false;
 	}
 	materials += root +
@@ -52,11 +52,12 @@ static bool ExportRunnerBeam( assetSet_t &assets, const idStr &root, uint64_t &w
 			  "motion { tint { envelope linear } }\nend { tint { point 1,0,0 } }\n}\n}\n",
 			  root.c_str( ), academy ? "1,0,0" : "1,0.5,0" );
 	if ( !academy ) {
-		// Native model particles sample the 90..100 spread per spawn and
-		// scale both rings together. The original jittered the near ring each frame.
-		fx += va( "spawner \"cylinder\" { count 1,1 locked\nmodel { duration 0.4,0.4 blend add "
+		// mp/laser has random + wave with a zero size2 frequency, so the
+		// near radius varies from 90 to 100 and the far radius stays at 20.
+		fx += va( "spawner \"cylinder\" { ravenBurst count 1,1 locked\nmodel { duration 0.4,0.4 blend add "
+				  "ravenCylinder ( 0.9 1 0 ) "
 				  "material \"%s_shell\" model \"models/%s.lwo\"\n"
-				  "start { size { line 2470,0.947368,0.947368,2470,1.052632,1.052632 } tint { point 0,0.502,0 } fade { "
+				  "start { size { point 2470,1,1 } tint { point 0,0.502,0 } fade { "
 				  "point 0.4 } }\n}\n}\n",
 				  root.c_str( ), root.c_str( ) );
 	}

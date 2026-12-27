@@ -1342,7 +1342,8 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 	}
 	while (src->ReadToken(&token)) {
 		if (token == "}") {
-			if ( mMaterialChoices > 1 && ( !mMaterial || GetTrailType( ) == TRAIL_MOTION ) ) {
+			if ( ( mMaterialChoices > 1 && ( !mMaterial || GetTrailType( ) == TRAIL_MOTION ) ) ||
+				 ( mRavenCylinder.x && mRavenEmitter ) ) {
 				return false;
 			}
 			Finish();
@@ -1467,6 +1468,11 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
+		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenCylinder" ) ) {
+			if ( mRavenCylinder.x || !src->Parse1DMatrix( 3, mRavenCylinder.ToFloatPtr( ) ) ||
+				 !openq4::bse::ValidCylinder( mRavenCylinder.x, mRavenCylinder.y, mRavenCylinder.z ) ) {
+				return false;
+			}
 		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenModel" ) ) {
 			if ( mMaterialChoices > 3 || !src->ReadToken( &token ) ) {
 				return false;
@@ -1499,8 +1505,11 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			mTraceModelIndex = bse->AddTraceModel( new idTraceModel( idBounds( vec3_origin ).Expand( half ) ) );
 		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ||
 					  mType == PTYPE_MODEL ) &&
-					!token.Icmp( "ravenImpact" ) ) {
-			mRavenImpact = true;
+					( !token.Icmp( "ravenImpact" ) || !token.Icmp( "ravenImpactSolid" ) ||
+					  !token.Icmp( "ravenImpactDecay" ) ) ) {
+			mRavenImpact = !token.Icmp( "ravenImpactDecay" )   ? openq4::bse::IMPACT_DECAY
+						   : !token.Icmp( "ravenImpactSolid" ) ? openq4::bse::IMPACT_SOLID
+															   : openq4::bse::IMPACT_CAMPAIGN;
 		} else if ( mType == PTYPE_LINE && !token.Icmp( "ravenTail" ) ) {
 			mRavenTail = true;
 		} else if ( mType == PTYPE_ORIENTED && ( !token.Icmp( "ravenQuad" ) || !token.Icmp( "ravenMuzzleQuad" ) ) ) {
@@ -2043,7 +2052,8 @@ void rvParticleTemplate::Init(void)
 	v1->mSizeCurve	= openq4::bse::SpriteCurve( );
 	v1->mPairedTint = false;
 	v1->mRavenTail	 = false;
-	v1->mRavenImpact = false;
+	v1->mRavenImpact = openq4::bse::IMPACT_NATIVE;
+	v1->mRavenCylinder.Zero( );
 	v1->mRavenEmitter = NULL;
 	v1->mRavenDensity = 0.0f;
 	v1->mRavenSpinDamping = 0.7f;
@@ -2390,7 +2400,7 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 	}
 
 	if ( mWorldGravity != a.mWorldGravity || mMaterialChoices != a.mMaterialChoices || mRavenImpact != a.mRavenImpact ||
-		 mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity ||
+		 mRavenCylinder != a.mRavenCylinder || mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity ||
 		 mRavenSpinDamping != a.mRavenSpinDamping ) {
 		return false;
 	}

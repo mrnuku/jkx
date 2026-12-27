@@ -76,7 +76,7 @@ bool jkxMark::HitPart( const char *surface, int damage ) {
 	if ( !second && !left && !right ) {
 		jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 	}
-	return jkx::MarkTerminalHit( second, bolted, spawnArgs.GetBool( "lost_l_arm" ), spawnArgs.GetBool( "lost_r_arm" ) );
+	return second && bolted;
 }
 
 bool jkx::DamageMarkContact( idEntity &victim, idEntity *inflictor, idEntity *attacker, const idVec3 &dir,
@@ -115,23 +115,23 @@ bool jkxMark::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	if ( !second ) {
 		StartSound( "snd_pain", SND_CHANNEL_BODY, 0, false, NULL );
 	}
-	bool terminal = false;
+	bool podLost = false;
 	if ( contact ) {
-		terminal = HitPart( jkx::MarkHitSurface( *this, *contact, dir ), damage );
+		podLost = HitPart( jkx::MarkHitSurface( *this, *contact, dir ), damage );
 	} else if ( !second && ( SaberDamageRegion( ) == jkx::HL_ARM_LT || SaberDamageRegion( ) == jkx::HL_ARM_RT ) ) {
-		terminal = HitPart( SaberDamageRegion( ) == jkx::HL_ARM_LT ? "l_arm" : "r_arm", damage );
+		HitPart( SaberDamageRegion( ) == jkx::HL_ARM_LT ? "l_arm" : "r_arm", damage );
 	}
 	// Mark II plays its pain cue after losing the pod, before self-damage.
 	if ( second ) {
+		if ( podLost ) {
+			jkx::MarkPodLost( spawnArgs );
+		}
 		StartSound( "snd_pain", SND_CHANNEL_BODY, 0, false, NULL );
 	}
 	// Both pain handlers test the accumulated damage state on every hit.
 	// A scripted guard can absorb the first self-damage without repairing
 	// either weapon. Mark II counts only pods with a resolved bolt.
-	if ( second && terminal ) {
-		spawnArgs.SetInt( "markPods", spawnArgs.GetInt( "markPods" ) + 1 );
-	}
-	if ( jkx::MarkTerminalHit( second, spawnArgs.GetInt( "markPods" ) > 0, spawnArgs.GetBool( "lost_l_arm" ),
+	if ( jkx::MarkTerminalHit( second, spawnArgs.GetInt( "count" ), spawnArgs.GetBool( "lost_l_arm" ),
 							   spawnArgs.GetBool( "lost_r_arm" ) ) ) {
 		Damage( gameLocal.world, gameLocal.world, vec3_origin, second ? "damage_mark_canister" : "damage_mark_failure",
 				health, INVALID_JOINT );
@@ -175,8 +175,8 @@ void jkxMark::OnDeath( ) {
 void jkxMark::Dying( ) {
 	const int now  = gameLocal.time;
 	const int clip = spawnArgs.GetInt( "death_anim_index" );
-	if ( !clip || animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ||
-		 animator.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( ) <= now || now < spawnArgs.GetInt( "markDeathThink" ) ) {
+	const idAnimBlend *fall = animator.CurrentAnim( ANIMCHANNEL_ALL );
+	if ( !jkx::MarkDeathTick( spawnArgs, clip, fall->AnimNum( ), fall->GetEndTime( ), now ) ) {
 		return;
 	}
 	const int			  id = gameLocal.GetSpawnId( this );
@@ -191,7 +191,6 @@ void jkxMark::Dying( ) {
 	if ( !jkx::MarkDyingSP( academy, carrying, academy && idThread::ActorRunning( id ), IsInVehicle( ), held ) ) {
 		return;
 	}
-	spawnArgs.SetInt( "markDeathThink", now + 100 );
 	if ( jkx::TimerDone( spawnArgs, "dyingExplosion", now ) ) {
 		if ( !jk2::RandomInteger( gameLocal.random, 3 ) ) {
 			const idStr flash = va( "flash%d", 8 + jk2::RandomInteger( gameLocal.random, 3 ) );
@@ -222,7 +221,9 @@ void jkxMark::Think( ) {
 
 bool jkxMark::CheckActions( ) {
 	// State_Mark owns firing cadence. Scripted actions still use the NPC receiver.
-	return ( aifl.scripted || spawnArgs.GetBool( "force_fire" ) ) && jkxNPC::CheckActions( );
+	return ( aifl.scripted || spawnArgs.GetBool( "force_fire" ) ||
+			 !jkx::MarkOrder( Second( ), spawnArgs.GetString( "behavior" ) ) ) &&
+		   jkxNPC::CheckActions( );
 }
 
 void jkxMark::Hunt( ) {
@@ -240,35 +241,17 @@ void jkxMark::AttackFirst( bool clear, int distance ) {
 	const int now = gameLocal.time;
 	const bool rocket =
 		jkx::MarkRocket( spawnArgs.GetBool( "lost_l_arm" ), spawnArgs.GetBool( "lost_r_arm" ), distance );
-	if ( !jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
-		if ( !rocket ) {
-			jkx::MarkEndBurst( *this );
-		}
-		if ( distance > 128 * 128 ) {
-			Hunt( );
-		} else {
-			StopMove( MOVE_STATUS_DONE );
-		}
+	const bool ready = jkx::TimerDone( spawnArgs, "attackDelay", now );
+	if ( !ready && !rocket ) {
+		jkx::MarkEndBurst( *this );
+	}
+	if ( jkx::MarkAdvance( distance, ready ) ) {
+		Hunt( );
 		return;
 	}
 	StopMove( MOVE_STATUS_DONE );
-	if ( rocket ) {
-		spawnArgs.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
-		jkx::MarkPose( *this, "BOTH_ATTACK2", ANIMCHANNEL_TORSO );
-		jkx::MarkFire( *this, enemy.ent.GetEntity( ), Second( ), true, false );
-		return;
-	}
-	const int burst = spawnArgs.GetInt( "markBurst" ) + 1;
-	if ( jkx::MarkBurstPause( burst, 1 + jk2::RandomInteger( gameLocal.random, 5 ) ) ) {
-		jkx::MarkEndBurst( *this );
-		spawnArgs.SetInt( "markBurst", 0 );
-		spawnArgs.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
-		return;
-	}
-	spawnArgs.SetInt( "markBurst", burst );
-	if ( jkx::TimerStart( spawnArgs, "attackDelay2", now, 50 ) ) {
-		jkx::MarkFire( *this, enemy.ent.GetEntity( ), Second( ), false, false );
-		jkx::MarkPose( *this, "BOTH_ATTACK1", ANIMCHANNEL_ALL );
+	if ( ready ) {
+		jkx::MarkFirstWeapon( *this, enemy.ent.GetEntity( ), rocket );
 	}
 }
 
@@ -320,7 +303,8 @@ void jkxMark::AttackSecond( bool clear, int distance ) {
 }
 
 stateResult_t jkxMark::State_Mark( const stateParms_t &parms ) {
-	if ( gameLocal.isMultiplayer || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) ) {
+	if ( gameLocal.isMultiplayer || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) ||
+		 !jkx::MarkOrder( Second( ), spawnArgs.GetString( "behavior" ) ) ) {
 		return State_DefaultCombat( parms );
 	}
 	if ( !parms.stage ) {
@@ -334,12 +318,16 @@ stateResult_t jkxMark::State_Mark( const stateParms_t &parms ) {
 	spawnArgs.SetInt( "markThink", gameLocal.time + 100 );
 	if ( enemy.ent && !Second( ) ) {
 		jkx::MarkAttackNoise( *this );
-	}
-	if ( enemy.ent && enemy.ent->health <= 0 ) {
-		ClearEnemy( );
-		if ( !Second( ) ) {
+		// Mark1_AttackDecision short-circuits on a dead opponent. For a
+		// living one it still calls NPC_CheckEnemyExt without alert scans.
+		if ( enemy.ent->health <= 0 || !CheckEnemySP( false ) ) {
+			if ( enemy.ent ) {
+				ClearEnemy( );
+			}
 			return SRESULT_WAIT;
 		}
+	} else if ( enemy.ent && enemy.ent->health <= 0 ) {
+		ClearEnemy( );
 	}
 	if ( !enemy.ent ) {
 		if ( spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
@@ -360,12 +348,6 @@ stateResult_t jkxMark::State_Mark( const stateParms_t &parms ) {
 			move.fl.idealRunning = false;
 		}
 		return SRESULT_WAIT;
-	}
-	if ( !Second( ) ) {
-		ReconsiderPlayerSP( );
-		if ( !enemy.ent ) {
-			return SRESULT_WAIT;
-		}
 	}
 	idEntity	*target = enemy.ent.GetEntity( );
 	const idVec3 goal	= target->GetPhysics( )->GetOrigin( );

@@ -57,4 +57,34 @@ constexpr bool SprayPulseXL( ) {
 }
 
 static_assert( SprayPulseXL( ) );
+
+constexpr bool CylinderViewXL( ) {
+	using namespace openq4::bse;
+	int		   stamp  = -1;
+	int		   draws  = 0;
+	const auto sample = [ &draws ]( float first, float last ) {
+		return draws++ ? last : first;
+	};
+	const float radius = CylinderNearScale( .9f, 1, 200, stamp, 1, sample );
+	return radius == 1 && CylinderNearScale( .9f, 1, 200, stamp, radius, sample ) == radius &&
+		   CylinderNearScale( .9f, 1, 201, stamp, radius, sample ) == .9f &&
+		   CylinderNearScale( 1, 1, 202, stamp, 1, sample ) == 1 && draws == 2 && ValidCylinder( .9f, 1, 0 ) &&
+		   ValidCylinder( 1, 1, 16 ) && !ValidCylinder( 0, 1, 16 ) && !ValidCylinder( 1, 2, 0 ) &&
+		   !RavenSpriteVisible( -1, 200, 16 ) && !RavenSpriteVisible( 0, 15, 16 ) && RavenSpriteVisible( 0, 16, 16 );
+}
+
+static_assert( CylinderViewXL( ) );
+
+constexpr bool RepeatedBounceXL( ) {
+	using namespace openq4::bse;
+	float elasticity = .5f;
+	return BounceElasticity( IMPACT_NATIVE, elasticity ) == .5f &&
+		   BounceElasticity( IMPACT_CAMPAIGN, elasticity ) == .5f &&
+		   BounceElasticity( IMPACT_SOLID, elasticity ) == .5f && BounceElasticity( IMPACT_DECAY, elasticity ) == .5f &&
+		   BounceElasticity( IMPACT_DECAY, elasticity ) == .25f && elasticity == .125f &&
+		   RestAfterImpact( IMPACT_SOLID, .1f, 3.9f, 150 ) && !RestAfterImpact( IMPACT_DECAY, .1f, 3.9f, 150 ) &&
+		   !RestAfterImpact( IMPACT_DECAY, 1, 0, 100 ) && RestAfterImpact( IMPACT_DECAY, 0, 9.9f, 99 );
+}
+
+static_assert( RepeatedBounceXL( ) );
 }

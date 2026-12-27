@@ -32,7 +32,9 @@ void jkxNPC::MarkSurfacesJK3MP( int mask ) {
 		spawnArgs.Delete( "markBurst" );
 		spawnArgs.Delete( "markStance" );
 		spawnArgs.Delete( "markBarrel" );
-		spawnArgs.Delete( "markPods" );
+		if ( second && previous ) {
+			spawnArgs.Delete( "count" );
+		}
 	}
 	for ( int i = 0; i < ( second ? 3 : 8 ); ++i ) {
 		const int	bit		 = 1 << i;
@@ -100,7 +102,7 @@ void jkxNPC::MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, 
 			jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 		}
 		if ( second && bolted ) {
-			spawnArgs.SetInt( "markPods", spawnArgs.GetInt( "markPods" ) + 1 );
+			jkx::MarkPodLost( spawnArgs );
 		}
 		break;
 	}
@@ -108,7 +110,7 @@ void jkxNPC::MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, 
 	if ( second ) {
 		StartSound( "snd_pain", SND_CHANNEL_ANY, 0, true, NULL );
 	}
-	if ( jkx::MarkBrokenJK3MP( second, spawnArgs.GetInt( "markLost" ), spawnArgs.GetInt( "markPods" ) > 0 ) ) {
+	if ( jkx::MarkBrokenJK3MP( second, spawnArgs.GetInt( "markLost" ), spawnArgs.GetInt( "count" ) ) ) {
 		Damage( gameLocal.world, gameLocal.world, vec3_origin, second ? "damage_mark_canister" : "damage_mark_failure",
 				health, INVALID_JOINT );
 	}
@@ -133,9 +135,11 @@ void jkxNPC::MarkDeathJK3MP( ) {
 void jkxNPC::MarkDyingJK3MP( ) {
 	const int now  = gameLocal.time;
 	const int clip = spawnArgs.GetInt( "death_anim_index" );
-	if ( gameLocal.isClient || IsHidden( ) || idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark1" ) || !clip ||
-		 animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ||
-		 animator.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( ) <= now || now < spawnArgs.GetInt( "markDeathThink" ) ) {
+	if ( gameLocal.isClient || IsHidden( ) || idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark1" ) ) {
+		return;
+	}
+	const idAnimBlend *fall = animator.CurrentAnim( ANIMCHANNEL_ALL );
+	if ( !jkx::MarkDeathTick( spawnArgs, clip, fall->AnimNum( ), fall->GetEndTime( ), now ) ) {
 		return;
 	}
 	idEntityPtr<idEntity> key;
@@ -143,7 +147,6 @@ void jkxNPC::MarkDyingJK3MP( ) {
 		 key->spawnArgs.GetInt( "corpse_key" ) == gameLocal.GetSpawnId( this ) && !key->IsHidden( ) ) {
 		return;
 	}
-	spawnArgs.SetInt( "markDeathThink", now + 100 );
 	const int mask = spawnArgs.GetInt( "markLost" );
 	if ( jkx::TimerDone( spawnArgs, "dyingExplosion", now ) ) {
 		if ( !jk2::RandomInteger( gameLocal.random, 3 ) ) {
@@ -213,7 +216,7 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 		if ( clear && !ready && !rocket ) {
 			jkx::MarkEndBurst( *this );
 		}
-		if ( !clear || jkx::MarkAdvanceJK3MP( distance, ready ) ) {
+		if ( !clear || jkx::MarkAdvance( distance, ready ) ) {
 			MoveToEnemy( );
 			return;
 		}
@@ -221,24 +224,7 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 		if ( !ready ) {
 			return;
 		}
-		if ( rocket ) {
-			spawnArgs.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
-			jkx::MarkPose( *this, "BOTH_ATTACK2", ANIMCHANNEL_TORSO );
-			jkx::MarkFire( *this, target, false, true, false );
-			return;
-		}
-		const int count = spawnArgs.GetInt( "markBurst" ) + 1;
-		if ( jkx::MarkBurstPause( count, 1 + jk2::RandomInteger( gameLocal.random, 5 ) ) ) {
-			jkx::MarkEndBurst( *this );
-			spawnArgs.SetInt( "markBurst", 0 );
-			spawnArgs.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
-			return;
-		}
-		spawnArgs.SetInt( "markBurst", count );
-		if ( jkx::TimerStart( spawnArgs, "attackDelay2", now, 50 ) ) {
-			jkx::MarkFire( *this, target, false, false, false );
-			jkx::MarkPose( *this, "BOTH_ATTACK1", ANIMCHANNEL_ALL );
-		}
+		jkx::MarkFirstWeapon( *this, target, rocket );
 		return;
 	}
 

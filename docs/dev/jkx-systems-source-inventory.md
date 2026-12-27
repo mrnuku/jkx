@@ -1338,3 +1338,7 @@ On the packed release maps both games previously fell back to default
 samples for the 17 debris shaders per title. Vulkan SP runs on Kejim Post
 and both Yavin maps resolved the sounds after registration. Pit and Pit2
 also loaded successfully. MP reachability was checked in source only.
+
+### XL250 arena setting notices
+
+Academy G_UpdateCvars includes d_siegeSeekerNPC in the server notice sequence. The existing seeker deployment consumes the setting. The other eight unsupported cvar consumers stay open. Check a change while dedicated clients are connected and compare the next deployment. Outcast registration remains independent.

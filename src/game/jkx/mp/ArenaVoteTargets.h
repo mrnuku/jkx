@@ -14,6 +14,17 @@ enum class voteModeMP_t {
 	CTF
 };
 
+// Raven's g_gametype replaces the entire previous mode. A native packed
+// ballot can only name ordinary DM or Duel, never an arena submode.
+struct voteSelectorsMP_t {
+	int	 rules;
+	bool power;
+};
+
+constexpr voteSelectorsMP_t VoteSelectorsMP( bool academy, bool free, bool duel, int rules, bool power ) {
+	return { free ? rules : 0, academy && duel && power };
+}
+
 // GT_SINGLE_PLAYER moves one slot in Academy. Power Duel and Siege need
 // additional ruleset state, so never alias either to its packed transport.
 constexpr voteModeMP_t VoteModeMP( gameVariant_t variant, int mode ) {

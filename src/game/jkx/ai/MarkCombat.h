@@ -3,6 +3,7 @@
 #include "../../Projectile.h"
 #include "NPC.h"
 #include "MarkState.h"
+#include "MarkPolicy.h"
 #include "DroidDeath.h"
 #include "../OutcastRandom.h"
 #include "../gamesys/Timer.h"
@@ -111,6 +112,33 @@ inline void MarkFire( idActor &actor, idEntity *target, bool second, bool rocket
 		shot->SetInstance( actor.GetInstance( ) );
 		shot->Create( &actor, muzzle, forward );
 		shot->Launch( muzzle, forward, vec3_origin );
+	}
+}
+
+// Mark1_RocketAttack and Mark1_BlasterAttack reach this point after
+// the movement decision, once the shared attackDelay has elapsed.
+inline void MarkFirstWeapon( idActor &actor, idEntity *target, bool rocket ) {
+	idDict	 &args = actor.spawnArgs;
+	const int now  = gameLocal.time;
+	if ( rocket ) {
+		args.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+		MarkPose( actor, "BOTH_ATTACK2", ANIMCHANNEL_TORSO );
+		MarkFire( actor, target, false, true, false );
+		return;
+	}
+	const int burst = args.GetInt( "markBurst" ) + 1;
+	if ( MarkBurstPause( burst, 1 + jk2::RandomInteger( gameLocal.random, 5 ) ) ) {
+		MarkEndBurst( actor );
+		args.SetInt( "markBurst", 0 );
+		args.SetInt( "attackDelay", now + 1000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
+		return;
+	}
+	args.SetInt( "markBurst", burst );
+	if ( TimerDone( args, "attackDelay2", now ) ) {
+		// Raven's Q_irand(50, 50) still advances the random stream.
+		args.SetInt( "attackDelay2", now + 50 + jk2::RandomInteger( gameLocal.random, 1 ) );
+		MarkFire( actor, target, false, false, false );
+		MarkPose( actor, "BOTH_ATTACK1", ANIMCHANNEL_ALL );
 	}
 }
 

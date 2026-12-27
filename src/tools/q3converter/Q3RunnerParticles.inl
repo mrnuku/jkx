@@ -8,6 +8,12 @@ static void RunnerEnvelope( idStr &fx, const float *size, const float *tint, con
 	RunnerVector( fx, "tint", tint );
 }
 
+static void RunnerImpactRule( idStr &fx, const runnerStage_t &stage, bool multiplayer ) {
+	if ( stage.physics ) {
+		fx += !multiplayer ? "ravenImpact " : outputNamespace.academy ? "ravenImpactDecay " : "ravenImpactSolid ";
+	}
+}
+
 static void RunnerImpact( idStr &fx, const runnerStage_t &stage ) {
 	if ( stage.physics && stage.impactKills ) {
 		fx += "impact { remove 1 } ";
@@ -198,9 +204,7 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 	if ( multiplayer && !oriented && !stage.rotationDelta[ 0 ] && !stage.rotationDelta[ 1 ] ) {
 		fx += outputNamespace.academy ? "ravenRotationNear 4\n" : "ravenRotationNear 12\n";
 	}
-	if ( !multiplayer && stage.physics ) {
-		fx += "ravenImpact ";
-	}
+	RunnerImpactRule( fx, stage, multiplayer );
 	RunnerImpact( fx, stage );
 	fx += "start { ";
 	RunnerVector( fx, "position", stage.origin );

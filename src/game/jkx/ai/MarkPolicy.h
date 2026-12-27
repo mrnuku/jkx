@@ -1,6 +1,23 @@
 #pragma once
 
+#include "NPCLoadout.h"
+
 namespace jkx {
+
+// NPC_BehaviorSet_Mark1 and Mark2 disagree on guard and chase orders.
+// Both campaigns and OpenJK's enabled arena sets delegate all other
+// orders to the default controller.
+constexpr bool MarkOrder( bool second, const char *behavior ) {
+	if ( !*behavior || NPCNameMatch( behavior, "bs_default" ) || NPCNameMatch( behavior, "bs_patrol" ) ) {
+		return true;
+	}
+	return second ? NPCNameMatch( behavior, "bs_stand_and_shoot" ) || NPCNameMatch( behavior, "bs_hunt_and_kill" )
+				  : NPCNameMatch( behavior, "bs_stand_guard" );
+}
+
+constexpr bool MarkAdvance( int distanceSq, bool ready ) {
+	return !ready && distanceSq > 128 * 128;
+}
 
 constexpr int MarkDamage( int damage, bool second, bool demp, bool saber ) {
 	if ( demp ) {
@@ -22,10 +39,17 @@ constexpr bool MarkPartDestroyed( bool second, int total ) {
 	return total > ( second ? 1 : 40 );
 }
 
-// Only NPC_Mark2_Part_Explode increments the pod count. Hiding an
-// unbolted surface alone does not trigger the terminal damage call.
-constexpr bool MarkTerminalHit( bool second, bool bolted, bool lostLeft, bool lostRight ) {
-	return second ? bolted : lostLeft && lostRight;
+// NPC_Mark2_Part_Explode increments the same entity field that ICARUS
+// reads and writes with SET_COUNT. Hiding an unbolted pod does not count.
+template<class Dict> constexpr void MarkPodLost( Dict &args ) {
+	const int count = args.GetInt( "count" );
+	if ( count < 0x7fffffff ) {
+		args.SetInt( "count", count + 1 );
+	}
+}
+
+constexpr bool MarkTerminalHit( bool second, int count, bool lostLeft, bool lostRight ) {
+	return second ? count > 0 : lostLeft && lostRight;
 }
 
 enum class markStance_t {

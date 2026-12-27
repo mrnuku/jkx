@@ -29,15 +29,16 @@ bool ValidModelScene(const ModelScene& scene, std::string& error) {
             error = "Model assets must be bounded relative VFS names; the root has no attachment joint"; return false;
         }
     }
-    if (!Bounded(scene.origin,-32768,32768) || !Bounded(scene.rotation,-360000,360000) ||
-        !Bounded(scene.camera,-32768,32768) || !Bounded(scene.outline,0,16) ||
-        !Bounded(scene.rimlight,0,16) || !Bounded(scene.brightSkin,0,16) ||
-        !std::isfinite(scene.fov) || scene.fov < 1 || scene.fov > 179 ||
-        !std::isfinite(scene.outlineWidth) || scene.outlineWidth < 0 || scene.outlineWidth > 6) {
-        error = "Model camera, transform or surface effects are outside their finite bounds"; return false;
-    }
-    for (const auto& light : scene.lights)
-        if (!Bounded(light.origin,-32768,32768) || !Bounded(light.colour,0,16)) {
+	if ( !Bounded( scene.origin, -32768, 32768 ) || !Bounded( scene.rotation, -360000, 360000 ) ||
+		 !Bounded( scene.camera, -32768, 32768 ) || !Bounded( scene.outline, 0, 16 ) || !Bounded( scene.tint, 0, 1 ) ||
+		 !Bounded( scene.rimlight, 0, 16 ) || !Bounded( scene.brightSkin, 0, 16 ) || !std::isfinite( scene.fov ) ||
+		 scene.fov < 1 || scene.fov > 179 || !std::isfinite( scene.outlineWidth ) || scene.outlineWidth < 0 ||
+		 scene.outlineWidth > 6 ) {
+		error = "Model camera, transform or surface effects are outside their finite bounds";
+		return false;
+	}
+	for ( const auto &light : scene.lights )
+		if (!Bounded(light.origin,-32768,32768) || !Bounded(light.colour,0,16)) {
             error = "Model lights are outside their finite position/colour bounds"; return false;
         }
     return true;
@@ -82,12 +83,14 @@ bool ResolveModelScene(const ModelSceneSpec& spec, const StateValues& state, Mod
         if (!vector(light.origin,resolved.origin) || !vector(light.colour,resolved.colour)) return false;
         candidate.lights.push_back(std::move(resolved));
     }
-    if (!vector(spec.origin,candidate.origin) || !vector(spec.rotation,candidate.rotation) ||
-        !vector(spec.camera,candidate.camera) || !vector(spec.outline,candidate.outline) ||
-        !vector(spec.rimlight,candidate.rimlight) || !vector(spec.brightSkin,candidate.brightSkin) ||
-        !number(spec.fov,candidate.fov) || !number(spec.outlineWidth,candidate.outlineWidth) ||
-        !ValidModelScene(candidate,error)) return false;
-    out = std::move(candidate); return true;
+	if ( !vector( spec.tint, candidate.tint ) || !vector( spec.origin, candidate.origin ) ||
+		 !vector( spec.rotation, candidate.rotation ) || !vector( spec.camera, candidate.camera ) ||
+		 !vector( spec.outline, candidate.outline ) || !vector( spec.rimlight, candidate.rimlight ) ||
+		 !vector( spec.brightSkin, candidate.brightSkin ) || !number( spec.fov, candidate.fov ) ||
+		 !number( spec.outlineWidth, candidate.outlineWidth ) || !ValidModelScene( candidate, error ) )
+		return false;
+	out = std::move( candidate );
+	return true;
 }
 
 }

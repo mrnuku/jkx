@@ -9,6 +9,7 @@ def new_game(doc):
     for field in ("open", "both", "academy"):
         doc.state["jk." + field] = {"type": "boolean", "initial": False}
     doc.state["jk.rank"] = {"type": "number", "initial": 1}
+    doc.state["jk.stage"] = {"type": "number", "initial": 0}
     doc.session("campaignNew", "campaignNew")
     for event, changes in (("jkShow", {"jk.open": True}), ("jkHide", {"jk.open": False}),
                            ("jkOutcast", {"jk.academy": False}), ("jkAcademy", {"jk.academy": True})):
@@ -28,7 +29,7 @@ def new_game(doc):
     panels = []
     for ja in (False, True):
         title = "jk3" if ja else "jk2"
-        show = _and(opened, academy if ja else _not(academy))
+        show = _and(_eq(_s("jk.stage"), 0), _and(opened, academy if ja else _not(academy)))
         ink = [1, .682, 0, 1] if ja else [.65, .65, 1, 1]
         prefix = "q4-decl/" + title + "/controls/"
         # Retail newgame_first.menu uses videologo underneath its side strips.
@@ -79,12 +80,136 @@ def new_game(doc):
         other["properties"]["display"] = keyword("none")
         doc.bind(title + ".switch", other["id"], "display", _sel(_s("jk.both"), "block", "none"))
         nodes.append(other)
-        nodes.append(button("start", "#str_989943", (455 if ja else 435, 444, 130, 24), None))
+        nodes.append(button("start", "#str_91208072" if ja else "#str_989943", (455 if ja else 435, 444, 130, 24), None))
         frame = group(title + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                          "margin-left": length(-480), "overflow": keyword("hidden")}, nodes)
         panels.append(group(title + "-new", {**FULL, "display": keyword("none"),
                                              "background-color": colour([0, 0, 0, 1])}, [frame],
                             modal={"initialFocus": title + "-rank1", "back": "jkHide"}))
         doc.bind(title + ".visible", title + "-new", "display", _sel(show, "block", "none"))
+    panels.extend(_creation(doc, rect, image))
     doc.bind("jk.opened", "jk-campaign", "display", _sel(opened, "block", "none"))
     return group("jk-campaign", {**FULL, "display": keyword("none")}, panels)
+
+
+def _creation(doc, rect, image):
+    """ui/character.menu and ui/saber.menu before a player exists."""
+    for name in ("family", "tab", "first", "hilt", "blade", "option", *[f"chosen{i}" for i in range(4)]):
+        doc.state["jk." + name] = {"type": "number", "initial": 0}
+    for name in ("body", "skin", "species", "hiltModel", "hiltName", "action",
+                 *[f"part{i}" for i in range(4)], *[f"swatch{i}" for i in range(9)]):
+        doc.state["jk." + name] = {"type": "string", "initial": ""}
+    for i in range(3):
+        doc.state[f"jk.tint{i}"] = {"type": "number", "initial": 1}
+    doc.state["jk.ready"] = {"type": "boolean", "initial": False}
+    doc.events["jkReturnRank"] = [{"op": "setState", "values": {"jk.stage": 0}}]
+    tint = [_s(f"jk.tint{i}") for i in range(3)]
+    gold = [1, .682, 0, 1]
+    blue = [.549, .854, 1, 1]
+    white = [1, 1, 1, 1]
+
+    def text(name, key, box, color=blue, size=20):
+        return label(name, key, {**rect(*box), **typeface("profont", size, 1.5 * box[3], color),
+                                 "pointer-events": keyword("none"), "text-align": keyword("center")})
+
+    def button(name, key, box, action, option=0, *, field=None, icon=None, selected=None):
+        if action:
+            doc.events[name] = [{"op": "setState", "values": {"jk.action": action, "jk.option": option}},
+                                {"op": "action", "action": "campaignNew"}]
+        content = []
+        props = rect(*box)
+        if icon is not None:
+            art = picture(name + "-icon", "", {**FULL, "pointer-events": keyword("none")}, fit="fill")
+            doc.bind(name + ".image", art["id"], "image", icon)
+            if action == "part":
+                art["properties"]["image-color"] = colour(white)
+                doc.bind(name + ".tint", art["id"], "image-color", [*tint, 1])
+            props["display"] = keyword("none")
+            doc.bind(name + ".visible", name, "display", _sel(_eq(icon, ""), "none", "block"))
+            content.append(art)
+        else:
+            caption = text(name + "-text", key, (0, 0, *box[2:]), gold, 18)
+            if field:
+                doc.bind(name + ".label", caption["id"], "text", _s("jk." + field))
+            content.append(caption)
+        if selected is not None:
+            mark = group(name + "-mark", {**FULL, "pointer-events": keyword("none"), "display": keyword("none"),
+                                         "border-color": colour(blue), "border-width": length(2),
+                                         "box-sizing": keyword("border-box")}, [])
+            doc.bind(name + ".mark", mark["id"], "display", _sel(selected, "block", "none"))
+            content.append(mark)
+        glow = picture(name + "-glow", "q4-decl/jk3/controls/menu_buttonback",
+                       {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
+        states = doc.states(name, {
+            state: [(glow["id"], "opacity", number(.65 if hot else 0))]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        return group(name, props, [glow, *content], control={"role": "button", "label": key, "states": states,
+                                                           "event": name if action else "jkReturnRank"})
+
+    def page(name, stage, art, children, focus, back):
+        show = _and(_s("jk.open"), _and(_s("jk.academy"), _eq(_s("jk.stage"), stage)))
+        directory = "hud/player/" if stage == 1 else "saber_menu/"
+        nodes = [image(f"{name}-art{i}", "q4-decl/jk3/" + directory + material, rect(*box), show)
+                 for i, (material, *box) in enumerate(art)]
+        frame = group(name + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                                         "margin-left": length(-480), "overflow": keyword("hidden")}, nodes + children)
+        doc.bind(name + ".visible", name, "display", _sel(show, "block", "none"))
+        return group(name, {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
+                     [frame], modal={"initialFocus": focus, "back": back})
+
+    lights = [{"origin": [-64, -48, 48], "colour": [.85, .85, .85]},
+              {"origin": [-40, 72, 80], "colour": [.65, .65, .65]}]
+    boxes = [("menu_boxes_left", 0, -60, 320, 160), ("menu_boxes_right", 320, -60, 320, 160)]
+    body = {"id": "jaden-body", "type": "model", "properties": {**rect(355, 84, 300, 340),
+                                                               "pointer-events": keyword("none")},
+            "scene": {"parts": [{"model": _s("jk.body"), "skin": _s("jk.skin"), "anim": "BOTH_WALK1",
+                                 "animClass": _s("jk.body")}], "tint": tint, "fov": 50, "rotation": [0, 180, 0],
+                      "origin": [0, 0, -10], "camera": [-20 / .268, 0, 0], "lights": lights}}
+    character = [body, text("jaden-title", "#str_91208059", (100, 54, 440, 16)),
+                 text("jaden-family", "#str_91208041", (30, 88, 140, 24)),
+                 button("jaden-species", "#str_91208041", (176, 92, 150, 16), "species", field="species"),
+                 text("jaden-color", "#str_91208043", (30, 144, 160, 24)),
+                 text("jaden-appearance", "#str_91208044", (30, 252, 180, 24))]
+    for i in range(9):
+        character.append(button(f"jaden-tint{i}", "#str_91208043", (32 + 32*i, 170, 31, 31), "tint", i,
+                                icon=_s(f"jk.swatch{i}"), selected=_eq(_s("jk.chosen3"), i)))
+    for i, x in enumerate((30, 126, 224)):
+        character.append(button(f"jaden-tab{i}", f"#str_{91208045 + i*2}", (x, 280, 90, 16), "tab", i,
+                                selected=_eq(_s("jk.tab"), i)))
+    current = _sel(_eq(_s("jk.tab"), 0), _s("jk.chosen0"),
+                   _sel(_eq(_s("jk.tab"), 1), _s("jk.chosen1"), _s("jk.chosen2")))
+    for i in range(4):
+        character.append(button(f"jaden-part{i}", "#str_91208044", (32 + i*72, 308, 71, 72), "part", i,
+                                icon=_s(f"jk.part{i}"), selected=_eq(current, {"op": "+", "args": [_s("jk.first"), i]})))
+    for i, (side, delta) in enumerate((("up", -1), ("dwn", 1))):
+        character.append(button("jaden-" + side, "#str_91208044", (31 + i*276, 383, 16, 16), "scroll", delta,
+                                icon=f"q4-decl/jk3/controls/scrollbar_arrow_{side}_a"))
+    character.extend([button("jaden-back", "#str_91208051", (59, 444, 130, 24), None),
+                      button("jaden-next", "#str_91208072", (455, 444, 130, 24), "next")])
+    creation = page("jaden", 1, [("main_centerblue", 156, 154, 320, 240), ("menu_side_text", 0, 0, 160, 480),
+                                ("menu_side_text_right", 480, 0, 160, 480), ("charmenu", 0, 0, 640, 480),
+                                *boxes, ("menu_blendbox", 100, 54, 440, 16), ("charmenu_bottom", 320, 360, 320, 120)],
+                    character, "jaden-species", "jkReturnRank")
+    hilt = {"id": "weapon-hilt", "type": "model", "properties": {**rect(12, 240, 615, 170),
+                                                              "pointer-events": keyword("none")},
+            "scene": {"parts": [{"model": _s("jk.hiltModel")}], "rotation": [0, 90, 0],
+                      "camera": [-32, 0, 0], "lights": lights, "fov": 50}}
+    saber = [hilt, text("weapon-title", "#str_91200500", (100, 48, 440, 20), white),
+             text("weapon-type", "#str_91200501", (32, 96, 160, 24)),
+             text("weapon-standard", "#str_91200502", (32, 132, 160, 16), white),
+             text("weapon-hilts", "#str_91200531", (240, 96, 160, 24)),
+             button("weapon-cycle", "#str_91200505", (210, 130, 210, 20), "hilt", field="hiltName"),
+             text("weapon-tint", "#str_91200507", (446, 96, 160, 24)),
+             text("weapon-style", "#str_91200533", (240, 190, 160, 24)),
+             text("weapon-medium", "#str_91200535", (400, 190, 160, 24)),
+             button("weapon-back", "#str_91200540", (59, 444, 130, 24), "back"),
+             button("weapon-begin", "#str_91200541", (455, 444, 130, 24), "begin")]
+    for i, color in enumerate(("blue", "green", "orange", "purple", "yellow")):
+        saber.append(button("weapon-" + color, "#str_91200507", (446 + i*34, 124, 24, 24), "blade", i,
+                            icon="q4-decl/jk3/saber_menu/saber_icon_" + color, selected=_eq(_s("jk.blade"), i)))
+    art = [("sabermenu_back", 0, 0, 640, 480), ("sabermenu_box", 4, 66, 219, 165)]
+    for x in (212, 418):
+        art.extend([("sabermenu_box_top", x, 66, 219, 60), ("sabermenu_box_bottom", x, 126, 219, 60)])
+    return [creation, page("weapon", 2, [*art, *boxes, ("menu_blendbox", 100, 48, 440, 20)], saber,
+                           "weapon-cycle", "weapon-back")]

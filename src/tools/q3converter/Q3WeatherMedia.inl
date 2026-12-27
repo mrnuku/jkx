@@ -191,9 +191,10 @@ static bool ExportLightningGraph( assetSet_t &assets, const idStr &root, idStr *
 		  "end { size { line 12,12,16,16 } fade { point 0 } }\n}\n}\n";
 	for ( int i = 0; i < 2; ++i ) {
 		const runnerStage_t &spark = stages[ i + 2 ];
-		fx += va( "spawner \"sparks%d\" { count %g,%g\nsprite { duration 0.7,0.9 blend add material \"%s_spark\"\n", i,
-				  spark.count[ 0 ], spark.count[ 1 ], root.c_str( ) );
+		RunnerBurst( fx, spark, "sparks", i );
+		fx += va( "\nsprite { duration 0.7,0.9 blend add material \"%s_spark\"\n", root.c_str( ) );
 		RunnerSpriteMotion( fx, spark, multiplayer );
+		RunnerImpactRule( fx, spark, multiplayer );
 		RunnerImpact( fx, spark );
 		fx += "start { position { box -2,-2,-2,2,2,2 } velocity { box -100,-80,-80,100,80,80 } "
 			  "acceleration { box 0,0,-240,0,0,-120 } rotate { box 0,1 } size { line 0.3,0.3,0.8,0.8 } "

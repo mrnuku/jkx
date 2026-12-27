@@ -2,6 +2,16 @@
 
 namespace jkx {
 
+// NPC_RemoveBody advances nextBStateThink even if carrying a key or
+// waiting on ICARUS prevents Mark1_dying on this tick.
+template<class Dict> constexpr bool MarkDeathTick( Dict &args, int clip, int current, int end, int now ) {
+	if ( clip <= 0 || current != clip || end <= now || now < args.GetInt( "markDeathThink" ) ) {
+		return false;
+	}
+	args.SetInt( "markDeathThink", now + 100 );
+	return true;
+}
+
 // Mark2_AttackDecision waits for the named transition, even if a different
 // pose has already ended. A cycling native animation has no end time.
 constexpr bool MarkTransitionComplete( int clip, int current, int end, int now ) {

@@ -4,6 +4,8 @@
 #include "../../Game_local.h"
 #include "Character.h"
 #include "CharacterChoice.h"
+#include "../jk3mp/CharacterMenu.h"
+#include "weapon/SaberMenu.h"
 #include "../../anim/Anim_Library.h"
 #include "../gamesys/Character.h"
 #include "../gamesys/Face.h"
@@ -325,14 +327,182 @@ bool ChangePlayerModel( idPlayer &player, characterSelection_t &selection ) {
 		player.GetAnimator( )->RestoreModelPose( pose );
 	}
 	player.ApplyCharacterSkin( );
-	charModel.SetString( selection.model );
-	charHead.SetString( selection.head );
-	charTorso.SetString( selection.torso );
-	charLegs.SetString( selection.legs );
-	charRed.SetInteger( int( selection.color.x ) );
-	charGreen.SetInteger( int( selection.color.y ) );
-	charBlue.SetInteger( int( selection.color.z ) );
+	selection.SavePreferences( );
 	return true;
+}
+
+void characterSelection_t::SavePreferences( ) const {
+	charModel.SetString( model );
+	charHead.SetString( head );
+	charTorso.SetString( torso );
+	charLegs.SetString( legs );
+	charRed.SetInteger( int( color.x ) );
+	charGreen.SetInteger( int( color.y ) );
+	charBlue.SetInteger( int( color.z ) );
+}
+
+// The front end has no idPlayer. Keep the draft in the retained document,
+// separate from an active save, and resolve it against the same skin feeders
+// as UI_UpdateCharacter before publishing the new campaign cvars.
+static bool CreationSpecies( characterMenuJK3MP_t &draft, const idDict &page, int index, bool opening ) {
+	characterSelection_t current;
+	idStr				 parts;
+	if ( opening ) {
+		current.FromCvars( );
+		for ( int i = 0; i < page.GetInt( "speciescount" ); ++i ) {
+			if ( !current.model.Icmp( page.GetString( va( "species%d", i ) ) ) ) {
+				index		= i;
+				draft.color = current.color;
+				parts		= current.model + "/" + current.head + "|" + current.torso + "|" + current.legs;
+				break;
+			}
+		}
+	}
+	return draft.SelectSpecies( page, index, parts );
+}
+
+static void PublishCreation( idUserInterface &gui, const idDict &page, const characterMenuJK3MP_t &draft, int first ) {
+	gui.SetStateInt( "jk.family", draft.species );
+	gui.SetStateInt( "jk.tab", draft.tab );
+	gui.SetStateInt( "jk.first", first );
+	gui.SetStateString( "jk.skin", draft.Skin( ) );
+	gui.SetStateString( "jk.body", draft.family + "_model" );
+	gui.SetStateString( "jk.species",
+						common->GetLocalizedString( page.GetString( va( "species%d_text", draft.species ) ) ) );
+	for ( int i = 0; i < 4; ++i ) {
+		gui.SetStateInt( va( "jk.chosen%d", i ), draft.selected[ i ] );
+		const char *choice = draft.Choice( draft.tab, first + i );
+		const idStr image  = *choice ? "q4-decl/jk3/portraits/" + draft.family + "/" + choice : idStr( );
+		gui.SetStateString( va( "jk.part%d", i ), image );
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		gui.SetStateFloat( va( "jk.tint%d", i ), draft.color[ i ] / 255.0f );
+	}
+	for ( int i = 0; i < 9; ++i ) {
+		const idStr material = page.GetString( va( "swatch_%s_%d", draft.family.c_str( ), i ) );
+		gui.SetStateString( va( "jk.swatch%d", i ), material.IsEmpty( ) ? "" : va( "q4-decl/%s", material.c_str( ) ) );
+	}
+}
+
+void CampaignCreationJK3( idUserInterface &gui ) {
+	const idDict *page = gameLocal.FindEntityDefDict( "jk3/hud/character", false );
+	if ( !page || page->GetInt( "speciescount" ) <= 0 ) {
+		gameLocal.Warning( "Missing Academy character menu" );
+		return;
+	}
+	const idDict &state	  = gui.State( );
+	const int	  stage	  = state.GetInt( "jk.stage" );
+	const idStr	  action  = state.GetString( "jk.action" );
+	const int	  option  = state.GetInt( "jk.option" );
+	const bool	  opening = stage == 0;
+	const int	  count	  = page->GetInt( "speciescount" );
+	int			  species = opening ? 0 : state.GetInt( "jk.family" );
+	const bool	  cycle	  = stage == 1 && action == "species";
+	if ( cycle ) {
+		species = ( species + 1 ) % count;
+	}
+	characterMenuJK3MP_t draft;
+	if ( species < 0 || species >= count || !CreationSpecies( draft, *page, species, opening ) ) {
+		gameLocal.Warning( "Invalid Academy character family" );
+		return;
+	}
+	draft.tab = opening ? 1 : state.GetInt( "jk.tab" );
+	if ( stage == 1 && action == "tab" ) {
+		draft.tab = option;
+	}
+	if ( draft.tab < 0 || draft.tab > 2 ) {
+		return;
+	}
+	int first = opening || cycle || action == "tab" ? 0 : state.GetInt( "jk.first" );
+	if ( !opening && !cycle ) {
+		for ( int i = 0; i < 4; ++i ) {
+			const int selected = state.GetInt( va( "jk.chosen%d", i ) );
+			if ( selected < 0 || selected >= draft.count[ i ] ) {
+				return;
+			}
+			draft.selected[ i ] = selected;
+		}
+		// Keep a custom playerTint even when no palette swatch matches it.
+		for ( int i = 0; i < 3; ++i ) {
+			draft.color[ i ] =
+				idMath::ClampInt( 0, 255, idMath::Ftoi( state.GetFloat( va( "jk.tint%d", i ) ) * 255.0f + .5f ) );
+		}
+	}
+	if ( opening || action == "tab" ) {
+		first = Max( 0, draft.selected[ draft.tab ] - 3 );
+	}
+	if ( stage == 1 && action == "scroll" ) {
+		first += option;
+	}
+	first = idMath::ClampInt( 0, Max( 0, draft.count[ draft.tab ] - 4 ), first );
+	if ( stage == 1 && action == "part" && option >= 0 && option < 4 && first + option < draft.count[ draft.tab ] ) {
+		draft.selected[ draft.tab ] = first + option;
+	}
+	if ( stage == 1 && action == "tint" && option >= 0 && option < draft.count[ 3 ] ) {
+		draft.selected[ 3 ] = option;
+		draft.color			= draft.profile->GetVector( va( "tint_%d", option ) );
+	}
+	if ( !declManager->FindSkin( draft.Skin( ), false ) ) {
+		return;
+	}
+	if ( opening || ( stage == 1 && action != "next" ) || ( stage == 2 && action == "back" ) ) {
+		PublishCreation( gui, *page, draft, first );
+		gui.SetStateInt( "jk.stage", 1 );
+		return;
+	}
+	// The initial saber.menu offers a single hilt and the five light-side
+	// colors. The later reward menus own staff, dual and style selection.
+	campaignSaberMenu_t saber = { };
+	if ( stage == 1 ) {
+		for ( int i = 0; i < 5; ++i ) {
+			saber.color[ 0 ] = i;
+			if ( !idStr::Icmp( saber.Color( 0 ), cvarSystem->GetCVarString( "g_saber_color" ) ) ) {
+				break;
+			}
+		}
+	} else if ( stage == 2 ) {
+		saber.hilt[ 0 ]	 = state.GetInt( "jk.hilt" );
+		saber.color[ 0 ] = state.GetInt( "jk.blade" );
+		if ( action == "hilt" ) {
+			saber.hilt[ 0 ] = ( saber.hilt[ 0 ] + 1 ) % 9;
+		} else if ( action == "blade" ) {
+			saber.color[ 0 ] = option;
+		}
+	} else {
+		return;
+	}
+	if ( saber.hilt[ 0 ] < 0 || saber.hilt[ 0 ] >= 9 || saber.color[ 0 ] < 0 || saber.color[ 0 ] >= 5 ) {
+		return;
+	}
+	const idStr	  hilt = saber.Hilt( 0 );
+	const idDict *def  = gameLocal.FindEntityDefDict( "jk3_saber_" + hilt, false );
+	if ( !def || !*def->GetString( "hilt" ) ) {
+		gameLocal.Warning( "Missing Academy hilt %s", hilt.c_str( ) );
+		return;
+	}
+	if ( stage == 2 && action == "begin" ) {
+		characterSelection_t choice;
+		choice.model = draft.family;
+		choice.head	 = draft.Choice( 0, draft.selected[ 0 ] );
+		choice.torso = draft.Choice( 1, draft.selected[ 1 ] );
+		choice.legs	 = draft.Choice( 2, draft.selected[ 2 ] );
+		choice.color = draft.color;
+		if ( !choice.Resolve( ) ) {
+			gameLocal.Warning( "Invalid campaign skin %s", choice.SkinName( ).c_str( ) );
+			return;
+		}
+		choice.SavePreferences( );
+		charSound.SetString( choice.voice );
+		charSex.SetString( choice.sex );
+		saber.SavePreferences( );
+		gui.SetStateBool( "jk.ready", true );
+		return;
+	}
+	gui.SetStateInt( "jk.hilt", saber.hilt[ 0 ] );
+	gui.SetStateString( "jk.hiltModel", def->GetString( "hilt" ) );
+	gui.SetStateString( "jk.hiltName", common->GetLocalizedString( va( "#str_%d", 91200510 + saber.hilt[ 0 ] ) ) );
+	gui.SetStateInt( "jk.blade", saber.color[ 0 ] );
+	gui.SetStateInt( "jk.stage", 2 );
 }
 
 static const idDict *CharacterProfile( const idStr &model ) {

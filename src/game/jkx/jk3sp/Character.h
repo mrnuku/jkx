@@ -3,7 +3,9 @@
 #include "../gamesys/Taunt.h"
 
 // A campaign selection is data. Each actor keeps its own animator and equipment.
+class idUserInterface;
 namespace jkx {
+void CampaignCreationJK3( idUserInterface &gui );
 struct characterSelection_t {
 	idStr  model;
 	idStr  head;
@@ -14,6 +16,7 @@ struct characterSelection_t {
 	idStr  sex;
 
 	void FromCvars( );
+	void SavePreferences( ) const;
 	void Read( const idDict &args );
 	void Write( idDict &args ) const;
 	void Apply( idEntity &actor ) const;

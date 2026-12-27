@@ -152,6 +152,31 @@ static const char *VoteFreeMapMP( int rules ) {
 	return VoteRuleMapMP( rules );
 }
 
+static const char *VoteDestinationMP( const char *gameType ) {
+	// A previously configured relic selector belongs to ordinary rotation,
+	// not to a proposal to switch from a different game type to plain FFA.
+	if ( ArenaTeamsMP( ) && gameLocal.gameType != GAME_DM && gameLocal.serverInfo.GetInt( "si_jkRules" ) &&
+		 !idStr::Icmp( gameType, MPGameTypeName( GAME_DM ) ) ) {
+		const char *map = VoteFreeMapMP( jkx::NORMAL_DM );
+		return map ? map : "";
+	}
+	return mpMapHost.ServerVoteArenaMap( gameType );
+}
+
+static void CommitVoteSelectorsMP( const char *gameType, int rules = jkx::NORMAL_DM, bool power = false ) {
+	if ( !ArenaTeamsMP( ) || idStr::Icmp( si_gameType.GetString( ), gameType ) ) {
+		return;
+	}
+	const bool					 academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const jkx::voteSelectorsMP_t selectors =
+		jkx::VoteSelectorsMP( academy, !idStr::Icmp( gameType, MPGameTypeName( GAME_DM ) ),
+							  !idStr::Icmp( gameType, MPGameTypeName( GAME_DUEL ) ), rules, power );
+	jkx::si_jkRules.SetInteger( selectors.rules );
+	if ( academy ) {
+		cvarSystem->SetCVarBool( "si_powerDuel", selectors.power );
+	}
+}
+
 static bool VoteArenaIndexMP( const mpMapDatabase &maps, int index, int mode ) {
 	if ( !mpMapHost.InstalledArena( index ) || !maps.Supports( index, mode ) ) {
 		return false;
@@ -211,7 +236,7 @@ static bool VoteArenaModeMP( const char *gameType, const char *map ) {
 	}
 	const bool explicitMap = map != NULL;
 	if ( !map ) {
-		map = mpMapHost.ServerVoteArenaMap( gameType );
+		map = VoteDestinationMP( gameType );
 		if ( !map ) {
 			map = si_map.GetString( );
 		}

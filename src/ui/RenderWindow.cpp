@@ -405,6 +405,11 @@ void idRenderWindow::Render( int time ) {
 
 	worldEntity[0].origin = modelOrigin.ToVec3();
 	worldEntity[0].axis = RenderWindowRotationToAxis( modelRotate );
+	if ( sceneConfigured ) {
+		for ( int i = 0; i < 3; ++i ) {
+			worldEntity[ 0 ].shaderParms[ i ] = float( configuredScene.tint[ i ] );
+		}
+	}
 	RenderWindowApplyPreviewEffects( worldEntity[0], RenderWindowVec4( outlineColor ), outlineWidth, RenderWindowVec4( rimlightColor ), RenderWindowVec4( brightSkinColor ) );
 	if ( modelDef[0] != -1 ) {
 		world->UpdateEntityDef( modelDef[0], &worldEntity[0] );

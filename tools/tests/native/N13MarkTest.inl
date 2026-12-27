@@ -1,5 +1,34 @@
 #include "../../../src/game/jkx/ai/MarkPolicy.h"
 
+static_assert( !jkx::MarkOrder( false, "bs_cinematic" ) && !jkx::MarkOrder( true, "bs_advance_fight" ) );
+static_assert( !jkx::MarkOrder( false, "bs_sleep" ) && !jkx::MarkOrder( true, "bs_flee" ) );
+static_assert( !jkx::MarkAdvance( 0, false ) && !jkx::MarkAdvance( 999999, true ) );
+
+constexpr bool MarkPodCount( ) {
+	struct pod_t {
+		int count;
+
+		constexpr int GetInt( const char *key ) const {
+			return jkx::NPCNameMatch( key, "count" ) ? count : 0;
+		}
+
+		constexpr void SetInt( const char *key, int value ) {
+			if ( jkx::NPCNameMatch( key, "count" ) ) {
+				count = value;
+			}
+		}
+	};
+
+	pod_t actor{ -1 };
+	jkx::MarkPodLost( actor );
+	if ( actor.count != 0 || jkx::MarkTerminalHit( true, actor.count, false, false ) ) {
+		return false;
+	}
+	jkx::MarkPodLost( actor );
+	return actor.count == 1 && jkx::MarkTerminalHit( true, actor.count, false, false );
+}
+
+static_assert( MarkPodCount( ) );
 static_assert( jkx::MarkDamage( 7, false, false, true ) == 5 && jkx::MarkDamage( 7, true, false, true ) == 7 );
 static_assert( jkx::MarkDamage( 4, false, true, false ) == 20 && jkx::MarkDamage( 4, true, true, false ) == 20 );
 
