@@ -3809,3 +3809,30 @@ groups. Check replacement of one operation during a pending join. At live
 qualification, reconvert and time the elevator, interrupt speech and check
 a suspended group after reload. The fixtures verify generated script. Live callback checks
 remain queued.
+
+## XL2 actor task channels
+
+The follow-up to 635b1fae4 handles mixed SET orders in 2e7f5c65a. Compare
+Raven JK2 and JK3 (85f58467 and d71d53e8) with OpenJK 260c59c2,
+Q3_Interface animation and navigation setters, NPC_SetAnim and task completion.
+The translator issues independent orders before joining them. The receiver
+records the accepted channel, so a failed assignment cannot claim another
+animation and a second order can replace a clip at the same end time.
+
+* JK2SP and JK3SP share upper and lower playback identity. Replacing one
+  half leaves the other running. A direct nonzero hold replacing a shared
+  BOTH task retires that alias. Wait for a matching token and active timer.
+  Keep native animator playback and existing Academy lock checks.
+* SP joins pending navigation by assignment serial, including a walker
+  sent to the same marker twice. Keep JK2 goal and Academy tag eligibility.
+* JK3MP keeps its own replacement rules, including clearing linked halves
+  and no invented expiry for the hold setter. NAVGOAL has no pending task
+  there. JK2MP has no corresponding ICARUS path.
+
+Release compilation, focused clangd diagnostics, six mixed task conversion
+cases and native replacement, zero hold and wrap checks passed. Staged
+client and DLL hashes matched the linked outputs (DA6B842D and 889A0939).
+Keep named-task and task-dispatch partial. Check grouped location and
+facing setters against their individual wait paths. Live qualification still
+needs reconversion, replacing one half during a join, repeating a goal,
+reloading mid-order and checking Academy MP replacement after pose expiry.

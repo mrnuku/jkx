@@ -2517,17 +2517,17 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL1 menu.** [Classic controls](../jkx-presentation-source-inventory.md#xl1-classic-menu-controls) resolved all six assigned placement conflicts. [Layout and conditions](../jkx-presentation-source-inventory.md#xl1-menu-layout-and-conditions) cover imported datapad controls, Academy mission and loadout predicates and both arena setup pages. [Activation and focus](../jkx-presentation-source-inventory.md#xl1-menu-activation-and-focus) covers bound Tab, authored control traversal, campaign Help and preview, MP setup transfers, name dismissal and capture release. [Dynamic menu presentation](../jkx-presentation-source-inventory.md#xl1-dynamic-menu-presentation) covers Classic cursor bounds, appearance slots, focus colour, tier motion and the retained Academy galaxy screen. The 28 outcomes remain partial. [Briefing and summary](../jkx-presentation-source-inventory.md#xl1-retained-briefing-and-summary) now share the retained tier document with native speaker rendering. [Retained loadout](../jkx-presentation-source-inventory.md#xl1-retained-loadout) covers Academy Force, weapons, tutorials, Back and confirmation. [Retained arena setup](../jkx-presentation-source-inventory.md#xl1-retained-arena-setup) binds both games' original player setup frames, portrait lists and scrollbars to RmlUi. [Academy character editor](../jkx-presentation-source-inventory.md#xl1-academy-character-editor) follows the Custom button through list selection, preview, Apply and Back. Recheck live userinfo, class and team overrides with the preview batch. Trace save/load predicates and callbacks with actions and widgets.
 
-**XL2 script.** [Loop dispatch](../jkx-mission-source-inventory.md#xl2-script-dispatch) restores immediate entry and guarded polling in both campaigns and Academy MP. [Motion groups](../jkx-mission-source-inventory.md#xl2-motion-groups) support delayed mover joins. [Arena restart](../jkx-mission-source-inventory.md#xl2-arena-restart) isolates JK3MP interpreter lifetimes. [Cross-file task routing](../jkx-mission-source-inventory.md#xl2-task-routing) shares names across synchronous RUN calls. [FLUSH continuations](../jkx-mission-source-inventory.md#xl2-flush-continuations) detach synchronous children, conditionals and loops. [Nested task calls](../jkx-mission-source-inventory.md#xl2-nested-task-calls) propagate synchronous completion and FLUSH through DO. [Parallel task channels](../jkx-mission-source-inventory.md#xl2-parallel-task-channels) join concurrent movement, rotation and speech. Mixed SET joins and runner identity remain open.
+**XL2 script.** [Loop dispatch](../jkx-mission-source-inventory.md#xl2-script-dispatch) restores immediate entry and guarded polling in both campaigns and Academy MP. [Motion groups](../jkx-mission-source-inventory.md#xl2-motion-groups) support delayed mover joins. [Arena restart](../jkx-mission-source-inventory.md#xl2-arena-restart) isolates JK3MP interpreter lifetimes. [Cross-file task routing](../jkx-mission-source-inventory.md#xl2-task-routing) shares names across synchronous RUN calls. [FLUSH continuations](../jkx-mission-source-inventory.md#xl2-flush-continuations) detach synchronous children, conditionals and loops. [Nested task calls](../jkx-mission-source-inventory.md#xl2-nested-task-calls) propagate synchronous completion and FLUSH through DO. [Parallel task channels](../jkx-mission-source-inventory.md#xl2-parallel-task-channels) join concurrent movement, rotation and speech. [Actor task channels](../jkx-mission-source-inventory.md#xl2-actor-task-channels) track animation and navigation replacements. Other asynchronous setters and runner identity remain open.
 
 <!-- JKX XL begin -->
-<!-- XL schedule cc9beb92d5ea35c68e2b3bb4ff8d17d3fdc3c1ba1a3074aef2dcc2ea498178bd -->
+<!-- XL schedule 25f0ca8c1836e8e1a13a122be730eb80dec55c10654d398afaa1fa25913970d4 -->
 
-XL0 found 382 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,132 active JKX targets, including 402 scope conflicts. File reviews include 121 candidates, 364 mixed and 33 irregular files.
+XL0 found 382 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,139 active JKX targets, including 402 scope conflicts. File reviews include 120 candidates, 365 mixed and 33 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | XL1 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 10 | 0 |
-| XL2 | script | Interpreter, runner and task dispatch | — | 6 | 0 | 6 | 6 | 0 | 6 | 95 |
+| XL2 | script | Interpreter, runner and task dispatch | — | 6 | 0 | 6 | 6 | 0 | 7 | 96 |
 | XL3 | widgets | Binding, edit, list and text controls | menu | 6 | 6 | 6 | 6 | 0 | 3 | 4 |
 | XL4 | fx-clock | Effect clocks, scheduling and teardown | — | 4 | 4 | 6 | 4 | 0 | 1 | 0 |
 | XL5 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 7 | 0 |
@@ -2549,7 +2549,7 @@ XL0 found 382 actionable outcomes in 28 batches, 35 blocked and 116 inactive. Th
 | XL21 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 7 | 0 |
 | XL22 | siege | Objective state, damage and class feedback | match, widgets | 1 | 1 | 1 | 4 | 2 | 2 | 1 |
 | XL23 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 2 | 0 | 7 | 43 |
-| XL24 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 2 | 3 | 4 | 6 | 1 |
+| XL24 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 2 | 3 | 4 | 5 | 0 |
 | XL25 | view | Camera, screen blends and impact overlays | — | 2 | 3 | 2 | 4 | 4 | 1 | 0 |
 | XL26 | capture | Creature pursuit, grabs and release | — | 0 | 0 | 5 | 2 | 4 | 3 | 0 |
 | XL27 | mech | Galak phase and weapon events | — | 2 | 0 | 0 | 0 | 6 | 2 | 0 |
@@ -2564,7 +2564,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | bots | 4 | 4 | 99 |
 | mission | 6 | 7 | 19 |
 | modes | 5 | 10 | 19 |
-| player | 12 | 19 | 9 |
+| player | 11 | 20 | 9 |
 | weapon | 6 | 25 | 8 |
 | saber | 15 | 24 | 4 |
 | world | 15 | 47 | 4 |
