@@ -1,0 +1,82 @@
+#include "ControlCapture.h"
+#include "../sys/KeyEventMetadata.h"
+
+// Keep key names tokenized. A name containing a delimiter must remain
+// display data when crossing from the engine to the game DLL.
+static void Session_ControlNames( const idCmdArgs & ) {
+	if ( !cvarSystem->GetCVarInteger( "ui_classicControls" ) ) {
+		return;
+	}
+	for ( int row = 0; row < jkx::ControlRows; ++row ) {
+		idCmdArgs reply;
+		reply.AppendArg( "classicControls" );
+		reply.AppendArg( "names" );
+		reply.AppendArg( va( "%d", row ) );
+		for ( int family = 0; family < 2; ++family ) {
+			int found = 0;
+			for ( int k = 1; k < K_LAST_KEY && found < 2; ++k ) {
+				if ( idKeyInput::IsControllerKey( k ) == ( family != 0 ) &&
+					 idKeyInput::KeyIsBoundTo( k, jkx::ControlCommand( row ) ) ) {
+					reply.AppendArg( idKeyInput::KeyNumToString( k, true ) );
+					++found;
+				}
+			}
+		}
+		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, reply );
+	}
+}
+
+static bool Session_ControlInput( const sysEvent_t &event ) {
+	const int state = cvarSystem->GetCVarInteger( "ui_classicControls" );
+	if ( !state ) {
+		return false;
+	}
+	if ( event.evType == SE_MOUSE && state < 0 ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicControls move %d %d", event.evValue, event.evValue2 ) );
+		return true;
+	}
+	if ( event.evType != SE_KEY || !event.evValue2 ) {
+		return event.evType == SE_CHAR || event.evType == SE_MOUSE;
+	}
+	openq4::KeyEventMetadata metadata;
+	if ( event.evPtrLength > 0 && openq4::DecodeKeyEventMetadata( event.evPtr, event.evPtrLength, metadata ) &&
+		 metadata.repeated ) {
+		return true;
+	}
+	const int  key	  = event.evValue;
+	const bool escape = key == K_ESCAPE || key == K_JOY7 || key == K_JOY8;
+	if ( openq4::Console_IsConsoleKey( key ) ) {
+		return state > 0;
+	}
+	if ( state > 0 ) {
+		const char *binding				  = jkx::ControlCommand( state - 1 );
+		using input						  = jkx::controlKey_t;
+		const jkx::controlAction_t action = jkx::ControlBinding( true, escape				? input::ESC
+																	   : key == K_BACKSPACE ? input::BACKSPACE
+																							: input::OTHER );
+		if ( binding && action == jkx::controlAction_t::CLEAR ) {
+			idKeyInput::UnbindBinding( binding );
+		} else if ( binding && action == jkx::controlAction_t::BIND && key > 0 && key < K_LAST_KEY ) {
+			// Native two-key replacement keeps controller assignments independent.
+			idKeyInput::BindForMenu( key, binding );
+		}
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicControls release" );
+		return true;
+	}
+	const char *action = NULL;
+	if ( escape || key == K_MOUSE2 || key == K_JOY4 ) {
+		action = "close";
+	} else if ( key == K_UPARROW || key == K_KP_UPARROW || key == K_MWHEELUP || key == K_JOY9 ) {
+		action = "up";
+	} else if ( key == K_DOWNARROW || key == K_KP_DOWNARROW || key == K_MWHEELDOWN || key == K_JOY10 || key == K_TAB ) {
+		action = "down";
+	} else if ( key == K_MOUSE1 ) {
+		action = "click";
+	} else if ( key == K_ENTER || key == K_KP_ENTER || key == K_JOY3 ) {
+		action = "enter";
+	}
+	if ( action ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicControls %s", action ) );
+	}
+	return true;
+}

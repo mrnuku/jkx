@@ -86,6 +86,7 @@ void jkxMultiplayerPlayer::DrawPickupMP( ) const {
 	}
 }
 #include "ArenaFont.inl"
+#include "../../hud/ControlsHud.inl"
 
 idVec4 jkxClassicMatchHud::ColorForHealth( int health, int armor ) {
 	const int count = jkx::EffectiveHealthMP( health, armor );

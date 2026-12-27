@@ -11098,6 +11098,8 @@ bool Session_IsLoadingOrInitScreen( void ) {
 	return sessLocal.IsLoadingOrInitScreen();
 }
 
+#include "ControlInput.inl"
+
 // Academy's Item_TextField_Paste feeds the same characters as typing.
 // Decode the platform clipboard like SDL text input. Never pass clipboard
 // text to the command parser or synthesize another Ctrl-V from its contents.
@@ -11158,6 +11160,10 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 	// openQ4 (PAD-05): the on-screen keyboard over the console takes the
 	// controller, Menu included, and the pointer over its panel first
 	if ( oskConsole && console->Active() && OnScreenKeyboardEvent( event ) ) {
+		return true;
+	}
+	if ( mapSpawned && !guiActive && !guiTest && !console->Active( ) && !RetainedUI_IsOpen( ) &&
+		 Session_ControlInput( *event ) ) {
 		return true;
 	}
 	// hitting escape anywhere brings up the menu
@@ -12866,6 +12872,8 @@ void idSessionLocal::Init() {
 
 	common->Printf( "-------- Initializing Session --------\n" );
 
+	cmdSystem->AddCommand( "classicKeyNames", Session_ControlNames, CMD_FL_SYSTEM,
+						   "refresh Classic movement bindings" );
 	cmdSystem->AddCommand( "writePrecache", Sess_WritePrecache_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "writes precache commands" );
 
 	VideoCapture_Init();

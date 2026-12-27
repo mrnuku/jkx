@@ -35,6 +35,7 @@
 #include "jkx/mp/ArenaRelic.h"
 #include "jkx/mp/ArenaSpecial.h"
 #include "jkx/mp/ForceMenu.h"
+#include "jkx/hud/Controls.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/DuelContact.h"
 #include "jkx/mp/DamageContact.h"
@@ -4407,6 +4408,7 @@ void idGameLocal::MapShutdown( void ) {
 	g_requiredSnapshotRevision.SetInteger( 0 );
 	jkx::RestorePasswordMP( );
 	jkx::ResetCommunicationsMP( );
+	jkx::CloseControls( );
 	jkx::CloseForceMenuMP( );
 	gameTitle = jkx::TITLE_UNSET;
 	if ( mapGravityCvar != NULL ) {
@@ -6995,6 +6997,7 @@ bool idGameLocal::Draw( int clientNum, bool menuPaused ) {
 		}
 		const bool drawn = mpGame.Draw( clientNum );
 		if ( drawn ) {
+			jkx::DrawControls( );
 			CheckAutoExecAfterMapLoad();
 		}
 		return drawn;
@@ -7043,6 +7046,7 @@ bool idGameLocal::Draw( int clientNum, bool menuPaused ) {
 		jkx::DrawCampaignSabers( *player );
 	}
 	jkxSaberPreview::DrawTest( *player );
+	jkx::DrawControls( );
 	DrawCredits( *player );
 
 	// RAVEN BEGIN

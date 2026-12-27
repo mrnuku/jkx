@@ -17,6 +17,7 @@ import json
 from pathlib import Path
 
 import build_retained_screens as ui
+from jkx_controls import controls_document
 from jkx_mission_select import mission_loadout_document, mission_select_document
 from jkx_player_setup import player_setup_document
 from jkx_saber_campaign import saber_campaign_document
@@ -167,6 +168,7 @@ DOCUMENTS = {
 }
 
 JKX_DOCUMENTS = {
+    "classic_controls.rui": controls_document,
     "mission_loadout.rui": mission_loadout_document,
     "mission_select.rui": mission_select_document,
     "player_setup.rui": player_setup_document,

@@ -8,6 +8,32 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def check_controls(game):
+    document = "guis/hud/classic_controls.rui"
+    with zipfile.ZipFile(game / "jkx.pk4") as package:
+        if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
+            raise ValueError("Stale Classic movement document")
+    actions = "forward back left right speed moveleft moveright strafe moveup movedown".split()
+    for title in ("jk2", "jk3"):
+        source = (game / f"def/{title}/controls.def").read_text(encoding="utf8")
+        for mode in ("sp", "mp"):
+            body = source.split(f"entityDef {title}/hud/controls_{mode}", 1)[1].split("}", 1)[0]
+            fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))
+            if int(fields["count"]) != len(actions) or not fields["status_text"] or not fields["join_text"]:
+                raise ValueError(f"Incomplete {title}{mode} movement layout")
+            for i, action in enumerate(actions):
+                left, top, width, height = map(float, fields[f"row{i}_rect"].split())
+                if (fields[f"row{i}_command"] != "+" + action or not fields[f"row{i}_text"]
+                        or not (0 <= left < left + width <= 640 and 0 <= top < top + height <= 480)):
+                    raise ValueError(f"Check {title}{mode} movement row {i}")
+        keys = set(re.findall(r"#str_[0-9]+", source))
+        for language in ("english", "french", "german", "spanish"):
+            data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
+            if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
+                raise ValueError(f"Incomplete {title} movement labels for {language}")
+    print("Verified staged movement document, four layouts and eight language tables")
+
+
 def check_languages(game):
     """Resolve keys without the engine's English fallback and detect collisions."""
     content = Path(__file__).resolve().parents[2] / "content/jkx"
@@ -752,8 +778,11 @@ if __name__ == "__main__":
     parser.add_argument("--menu-root", type=Path, help="check only menu exports in this jkx game directory")
     parser.add_argument("--title", choices=("jk2", "jk3"), help="limit isolated menu checks to one title")
     parser.add_argument("--saber-setup", action="store_true", help="check the staged Academy saber popup only")
+    parser.add_argument("--controls", action="store_true", help="check the four staged movement layouts")
     args = parser.parse_args()
-    if args.saber_setup:
+    if args.controls:
+        check_controls(ROOT / ".install/jkx")
+    elif args.saber_setup:
         check_saber_setup(ROOT / ".install/jkx")
     elif args.menu_root:
         check_menu(args.menu_root, args.title)

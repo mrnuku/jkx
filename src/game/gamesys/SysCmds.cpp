@@ -1341,6 +1341,7 @@ static void Cmd_DuelTeam_f( const idCmdArgs &args ) {
 
 #include "../jkx/mp/ForceTemplate.inl"
 #include "../jkx/mp/ForceMenu.inl"
+#include "../jkx/hud/Controls.inl"
 
 static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {
 	if ( ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
@@ -7742,6 +7743,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 						   "edit Academy sabers [open|up|down|left|right|enter|commit|cancel]" );
 	cmdSystem->AddCommand( "uimenu", jkxCampaign::OpenNamed, CMD_FL_GAME, "open a campaign menu by name" );
 	cmdSystem->AddCommand( "campaignMenuKey", jkxCampaign::MenuKey, CMD_FL_GAME, "route campaign menu input" );
+	cmdSystem->AddCommand( "classicControls", jkx::ControlsCommand, CMD_FL_GAME, "edit Classic movement bindings" );
 	cmdSystem->AddCommand( "forceMenu", Cmd_ForceMenu_f, CMD_FL_GAME,
 						   "edit next spawn's Force ranks [open|up|down|left|right|enter|commit|cancel]" );
 	cmdSystem->AddCommand( "use_jetpack", Cmd_UseEquipmentJK3MP_f, CMD_FL_GAME, "use Academy multiplayer equipment" );
