@@ -55,6 +55,30 @@ static void TestIcarusSequence( ) {
 	offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
 	offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_FLOAT ) );
 	offset = AddCameraFixtureText( bytes, offset, "SET_PARM16" );
+	// CheckFlush clears only the reached sequence's return link. An untaken
+	// IF must still reach the next command. A retained loop gets its back edge.
+	for ( int loop = 0; loop < 2; ++loop ) {
+		unsigned char branch[ 1024 ];
+		memcpy( branch, bytes, offset );
+		int cursor = offset;
+		if ( loop ) {
+			cursor = AddIcarusLoopFixtureBlock( branch, 8, ID_LOOP, 1 );
+			cursor = AddIcarusLoopFixtureNumber( branch, cursor, 2.0f );
+		}
+		cursor = AddIcarusLoopFixtureBlock( branch, cursor, ID_FLUSH, 0 );
+		cursor = AddIcarusRunFixtureText( branch, cursor, ID_USE, "inside" );
+		cursor = AddIcarusLoopFixtureBlock( branch, cursor, ID_BLOCK_END, 0 );
+		cursor = AddIcarusRunFixtureText( branch, cursor, ID_USE, "outside" );
+		testFile_t flushed;
+		Check( view.Open( branch, cursor, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
+				   WriteIcarusScript( view, "flush", &flushed, result ),
+			   "Nested FLUSH rejected" );
+		flushed.bytes.Append( 0 );
+		const char *command = strstr( reinterpret_cast<const char *>( flushed.bytes.Ptr( ) ), "owner.jkxFlushActor()" );
+		command				= command ? strstr( command, "\"inside\"" ) : NULL;
+		command				= command ? strstr( command, loop ? "\n}\n\treturn;\n" : "\n\treturn;\n}\n" ) : NULL;
+		Check( command && strstr( command, "\"outside\"" ), "FLUSH detached at the wrong branch boundary" );
+	}
 	// A false condition skips the only sleep. Only the repeated tick should yield.
 	memcpy( late + 29, bytes + 8, offset - 8 );
 	tail = 29 + offset - 8;

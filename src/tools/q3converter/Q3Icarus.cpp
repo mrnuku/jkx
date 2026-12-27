@@ -4053,10 +4053,17 @@ static int FindRunBinding( const idList<runBinding_t> &bindings, const char *pat
 	return -1;
 }
 
+struct flushBoundary_t {
+	int offset;
+	int end;
+};
+
 static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
 							 icarusSound_t sound, void *context, const scriptBlock_t *blocks, int count, int begin,
-							 int end, bool root, bool taskBody, const idList<runBinding_t> *runs, bool branch = false,
-							 bool actorPatrol = false ) {
+							 int end, bool root, bool taskBody, const idList<runBinding_t> *runs,
+							 const idList<flushBoundary_t> *boundaries, int branch = 0, bool actorPatrol = false ) {
+	bool				detach	   = false;
+	bool				childFlush = false;
 	int					offset = begin;
 	char				line[ 384 ];
 	bool				pendingMovie = false;
@@ -4189,7 +4196,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			const scriptBlock_t &body = blocks[ index ];
 			if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, body.begin, body.end,
-								   false, taskBody, runs, true, actorPatrol ) ) {
+								   false, taskBody, runs, boundaries, ID_LOOP, actorPatrol ) ) {
 				return false;
 			}
 			++result.instructions;
@@ -4214,7 +4221,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			const scriptBlock_t &body = blocks[ index ];
 			if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, body.begin, body.end,
-								   false, taskBody, runs, true ) ) {
+								   false, taskBody, runs, boundaries, instruction.opcode ) ) {
 				return false;
 			}
 			++result.instructions;
@@ -4900,22 +4907,23 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 member.Text( ), taskBody ? " 0" : "" );
 			}
 		} else if ( instruction.opcode == ID_FLUSH ) {
-			// FLUSH makes the current sequence the root even when it follows
-			// a WAIT or SOUND. A child RUN, task or conditional would also
-			// have to discard a return address inside the native call stack.
-			// SET registers a new root. Its FLUSH can discard the prior actor
-			// thread without unwinding the program that installed the callback.
-			bool linkedChild = false;
-			if ( root && runs ) {
-				for ( int i = 1; i < runs->Num( ); ++i ) {
-					if ( !strcmp( stem, ( *runs )[ i ].stem ) ) {
-						linkedChild = !( *runs )[ i ].deferredRoot;
-						break;
-					}
-				}
-			}
-			if ( taskBody || branch || linkedChild || instruction.flags || instruction.memberCount ) {
+			// CSequencer::Flush cuts the return link, not the commands still
+			// queued in this sequence. A routed RUN has no native call frame,
+			// so stop emitting at the end of that particular invocation.
+			if ( taskBody || instruction.flags || instruction.memberCount ) {
 				return false;
+			}
+			detach = true;
+			for ( int i = 0; boundaries && i < boundaries->Num( ); ++i ) {
+				const flushBoundary_t &boundary = ( *boundaries )[ i ];
+				if ( boundary.offset == instruction.offset ) {
+					if ( boundary.end < offset || boundary.end > end ) {
+						return false;
+					}
+					end		   = boundary.end;
+					childFlush = true;
+					break;
+				}
 			}
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\towner.jkxFlushActor();\n" );
 		} else if ( instruction.opcode == ID_RUN ) {
@@ -4979,6 +4987,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 		}
 		++result.instructions;
 	}
+	// CheckLoop retains the sequence until the last iteration. An inner
+	// RUN or IF instead detaches before the loop can take its back edge.
+	if ( detach && branch ) {
+		return ScriptWrite( file, branch == ID_LOOP && !childFlush ? "}\n\treturn;\n" : "\treturn;\n}\n", result );
+	}
 	return ScriptWrite( file, taskBody && !branch ? "\treturn 1;\n}\n" : "}\n", result );
 }
 } // namespace
@@ -5030,7 +5043,8 @@ bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] ) {
 
 static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *stem, idFile *file,
 									 icarusTranslation_t &result, icarusSound_t sound, void *context,
-									 const idList<runBinding_t> *runs, bool actorPatrol = false, int routeDraws = -1 ) {
+									 const idList<runBinding_t> *runs, bool actorPatrol = false, int routeDraws = -1,
+									 const idList<flushBoundary_t> *boundaries = NULL ) {
 	result = icarusTranslation_t( );
 	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
 		return false;
@@ -5325,7 +5339,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 						 stem, task ? "task" : "affect", block.offset, task ? ", float jkxWaitVoice" : "" );
 		if ( !ScriptWrite( file, line, result ) ||
 			 !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, block.begin, block.end, false,
-							   task, runs ) ) {
+							   task, runs, boundaries ) ) {
 			return false;
 		}
 	}
@@ -5354,7 +5368,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		idStr::snPrintf( line, sizeof( line ), "void icarus_routed_%s( entity owner ) {\n", stem );
 		if ( !ScriptWrite( file, line, result ) ||
 			 !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count,
-							   icarusView_t::FIRST_INSTRUCTION, end, true, false, runs, false, actorPatrol ) ) {
+							   icarusView_t::FIRST_INSTRUCTION, end, true, false, runs, boundaries, 0, actorPatrol ) ) {
 			return false;
 		}
 	}
@@ -5373,7 +5387,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			return false;
 		}
 	} else if ( !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count,
-								  icarusView_t::FIRST_INSTRUCTION, end, true, false, runs, false, actorPatrol ) ) {
+								  icarusView_t::FIRST_INSTRUCTION, end, true, false, runs, boundaries, 0,
+								  actorPatrol ) ) {
 		return false;
 	}
 	return !script.AcademySource( ) || ScriptWrite( file, "}\n", result );
@@ -5734,7 +5749,20 @@ static void ResolveTaskScopes( runLink_t &link ) {
 			link.taskFiles[ names++ ] = task;
 		}
 	}
+	// All synchronous ancestors of FLUSH must share its return chain.
+	// Deferred handlers get a separate route even when also reached by RUN.
+	uint32_t flushing = 0;
 	uint32_t shared = 0;
+	for ( int i = 1; i < link.bindings.Num( ); ++i ) {
+		if ( link.bindings[ i ].flushes ) {
+			flushing |= 1u << i;
+		}
+	}
+	for ( int i = 1; i < link.bindings.Num( ); ++i ) {
+		if ( link.sources[ i ].subtree & flushing ) {
+			shared |= 1u << i;
+		}
+	}
 	for ( int root = 0; root < link.bindings.Num( ); ++root ) {
 		if ( root && !link.bindings[ root ].deferredRoot ) {
 			continue;
@@ -5785,12 +5813,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			++link.bindings[ index ].routeDraws;
 		}
 		if ( instruction.opcode == ID_FLUSH ) {
-			// A later SET may expose the same file as a public entry. It
-			// cannot make FLUSH safe on its original synchronous call path.
-			if ( index && !link.bindings[ index ].deferredRoot ) {
-				idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
-				link.result.offset = instruction.offset;
-				link.result.opcode = instruction.opcode;
+			if ( instruction.flags || instruction.memberCount ) {
 				return false;
 			}
 			link.bindings[ index ].flushes = true;
@@ -5820,7 +5843,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 				link.bindings[ existing ].deferredRoot = true;
 				continue;
 			}
-			if ( !child.complete || child.flushes || depth + 1 + child.depthBelow > MAX_RUN_DEPTH ) {
+			if ( !child.complete || depth + 1 + child.depthBelow > MAX_RUN_DEPTH ) {
 				return false;
 			}
 			// Bind code once, but ParseRun routes every occurrence, even if a
@@ -5888,7 +5911,9 @@ struct routedCommand_t {
 // Raven ParseRun routes before execution. Each occurrence contributes its
 // declarations in source order, even under a false IF. Keep the receiver's
 // local completion slots together across RUN, but never route a future BSET.
-static bool RouteTaskCommands( runLink_t &link, int index, idList<routedCommand_t> &commands, int &length, int depth ) {
+static bool RouteTaskCommands( runLink_t &link, int index, idList<routedCommand_t> &commands, int &length, int depth,
+							   idList<flushBoundary_t> &boundaries ) {
+	const int			firstBoundary = boundaries.Num( );
 	const icarusView_t &script	= link.sources[ index ].view;
 	int					offset	= icarusView_t::FIRST_INSTRUCTION;
 	int					nesting = 0;
@@ -5921,8 +5946,8 @@ static bool RouteTaskCommands( runLink_t &link, int index, idList<routedCommand_
 			if ( depth ) {
 				continue;
 			}
-		} else if ( depth && op.opcode == ID_FLUSH ) {
-			return false;
+		} else if ( depth && !nesting && op.opcode == ID_FLUSH ) {
+			boundaries.Append( { length, 0 } );
 		} else if ( op.opcode == ID_RUN ) {
 			char path[ 512 ];
 			if ( !CanonicalRunPath( script, op, path ) ) {
@@ -5934,7 +5959,7 @@ static bool RouteTaskCommands( runLink_t &link, int index, idList<routedCommand_
 			}
 			if ( link.sources[ child ].taskScope ) {
 				idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", path );
-				if ( !RouteTaskCommands( link, child, commands, length, depth + 1 ) ) {
+				if ( !RouteTaskCommands( link, child, commands, length, depth + 1, boundaries ) ) {
 					return false;
 				}
 				idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
@@ -5946,6 +5971,11 @@ static bool RouteTaskCommands( runLink_t &link, int index, idList<routedCommand_
 		}
 		commands.Append( { index, op.offset, size } );
 		length += size;
+	}
+	for ( int i = firstBoundary; i < boundaries.Num( ); ++i ) {
+		if ( !boundaries[ i ].end ) {
+			boundaries[ i ].end = length;
+		}
 	}
 	return nesting == 0;
 }
@@ -5960,11 +5990,12 @@ static bool EmitIcarusRun( runLink_t &link, int index ) {
 	}
 	idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", binding.path );
 	idList<routedCommand_t> commands;
+	idList<flushBoundary_t> boundaries;
 	idList<unsigned char>	bytes;
 	icarusView_t			body = source.view;
 	if ( source.importsTasks ) {
 		int length = icarusView_t::FIRST_INSTRUCTION;
-		if ( !RouteTaskCommands( link, index, commands, length, 0 ) ) {
+		if ( !RouteTaskCommands( link, index, commands, length, 0, boundaries ) ) {
 			return false;
 		}
 		bytes.SetNum( length );
@@ -5981,7 +6012,7 @@ static bool EmitIcarusRun( runLink_t &link, int index ) {
 		}
 	}
 	if ( !WriteIcarusLinkedScript( body, binding.stem, &link.output, link.result, link.sound, link.soundContext,
-								   &link.bindings, link.actorSpawn && index == 0, binding.routeDraws ) ) {
+								   &link.bindings, link.actorSpawn && index == 0, binding.routeDraws, &boundaries ) ) {
 		int cursor = icarusView_t::FIRST_INSTRUCTION;
 		for ( int i = 0; i < commands.Num( ); ++i ) {
 			const routedCommand_t &command = commands[ i ];

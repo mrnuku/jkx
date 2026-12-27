@@ -33,18 +33,26 @@ static void TestIcarusTasks( ) {
 	Check( consume && strstr( consume, "owner.useNamedTarget( \"open_gate\"" ) && !strstr( join + 1, joined ),
 		   "Arena task lost its wait, event order, single join or owner continuation" );
 
-	// A child FLUSH would sever the caller's return path. An ordinary
-	// synchronous function call cannot implement that transfer.
-	unsigned char root[ 64 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
-	const int	  end		 = AddIcarusRunFixtureText( root, 8, ID_RUN, "scenes/end" );
-	child.bytes				 = bytes;
-	child.length			 = offset;
-	testFile_t rejected;
+	// FLUSH makes the reached sequence the root. Its task and remaining
+	// commands still run, but control cannot return to the parent.
+	unsigned char root[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		  = AddIcarusRunFixtureText( root, 8, ID_USE, "enter_gate" );
+	end						  = AddIcarusRunFixtureText( root, end, ID_RUN, "scenes/end" );
+	end						  = AddIcarusRunFixtureText( root, end, ID_USE, "close_gate" );
+	child.bytes				  = bytes;
+	child.length			  = offset;
+	testFile_t linked;
 	Check( view.Open( root, end, bspSettings_t( ), true ) &&
-			   !WriteIcarusScriptWithRuns( view, "scenes/start", "arena_tasks", &rejected, result, failure, work,
-										   LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ) &&
-			   !strcmp( failure, "scripts/scenes/end.ibi" ) && result.opcode == ID_FLUSH && !rejected.bytes.Num( ),
-		   "Arena RUN published a child that cannot flush its caller" );
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "arena_tasks", &linked, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+		   "Arena RUN rejected a child FLUSH" );
+	linked.bytes.Append( 0 );
+	script			  = reinterpret_cast<const char *>( linked.bytes.Ptr( ) );
+	const char *enter = strstr( script, "owner.useNamedTarget( \"enter_gate\"" );
+	flush			  = enter ? strstr( enter, "owner.jkxFlushActor()" ) : NULL;
+	consume			  = flush ? strstr( flush, "!owner.jkxScriptSignal( \"Gate Ready\", 0 )" ) : NULL;
+	Check( consume && strstr( consume, "owner.useNamedTarget( \"open_gate\"" ) && !strstr( script, "\"close_gate\"" ),
+		   "Arena FLUSH discarded the reached sequence or resumed its caller" );
 
 	offset = AddIcarusLoopFixtureBlock( bytes, 8, ID_WAIT, 1 );
 	offset = AddIcarusLoopFixtureNumber( bytes, offset, -1.0f );

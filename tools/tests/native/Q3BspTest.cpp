@@ -11007,12 +11007,14 @@ static void TestIcarusUseScriptSwitch( ) {
 				   strstr( text, "icarus_nested_run_1( owner );" ) && !strstr( text, "icarus_nested( owner );" ),
 			   "Mixed SET/RUN changed title namespace or invoked the deferred parent" );
 	}
-	// A deferred handler runs on a fresh stack. Calling the same FLUSH via
-	// an immediate RUN would have to unwind its caller.
+	// Installing a deferred FLUSH leaves the caller intact. Reaching the
+	// same command through RUN discards the caller's remaining commands.
 	offset		   = AddIcarusLoopFixtureBlock( bytes, 8, ravenIcarus::ID_SET, 2 );
 	offset		   = AddCameraFixtureText( bytes, offset, "SET_ANGERSCRIPT" );
 	offset		   = AddCameraFixtureText( bytes, offset, "scenes/end" );
-	fixture.length = AddIcarusLoopFixtureBlock( child, 8, ravenIcarus::ID_FLUSH, 0 );
+	offset		   = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_USE, "caller_tail" );
+	end			   = AddIcarusLoopFixtureBlock( child, 8, ravenIcarus::ID_FLUSH, 0 );
+	fixture.length = AddIcarusRunFixtureText( child, end, ravenIcarus::ID_USE, "child_tail" );
 	fixture.loads  = 0;
 	work		   = 4096;
 	testFile_t fresh;
@@ -11020,6 +11022,25 @@ static void TestIcarusUseScriptSwitch( ) {
 			   WriteIcarusScriptWithRuns( view, "scripts/scenes/start.ibi", "fresh", &fresh, result, failure, work,
 										  LoadIcarusRunFixture, &fixture ),
 		   "A deferred FLUSH must start as a fresh callback" );
+	fresh.bytes.Append( 0 );
+	script = reinterpret_cast<const char *>( fresh.bytes.Ptr( ) );
+	Check( strstr( script, "owner.useNamedTarget( \"caller_tail\"" ), "Installing FLUSH ended its caller" );
+
+	offset = AddIcarusRunFixtureText( bytes, 8, ravenIcarus::ID_RUN, "scenes/end" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_USE, "caller_tail" );
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		work = 4096;
+		testFile_t immediate;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "immediate", &immediate, result, failure, work,
+											  LoadIcarusRunFixture, &fixture ),
+			   "Campaign RUN rejected a child FLUSH" );
+		immediate.bytes.Append( 0 );
+		script			  = reinterpret_cast<const char *>( immediate.bytes.Ptr( ) );
+		const char *flush = strstr( script, "owner.jkxFlushActor()" );
+		Check( flush && strstr( flush, "owner.useNamedTarget( \"child_tail\"" ) && !strstr( script, "\"caller_tail\"" ),
+			   "Campaign FLUSH discarded the reached sequence or resumed its caller" );
+	}
 }
 
 // Resolve a safe shader name for translation probes without requiring a staged sound bank.
