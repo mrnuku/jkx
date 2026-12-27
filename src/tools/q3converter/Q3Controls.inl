@@ -16,6 +16,8 @@ enum controlsBank_t {
 	CONTROL_ABOUT,
 	CONTROL_VOTE,
 	CONTROL_CALLVOTE,
+	CONTROL_SAVE,
+	CONTROL_LOAD,
 	CONTROL_BANKS
 };
 
@@ -374,6 +376,71 @@ static bool CallVoteSlot( const idStr &name, const idDict &item, const idDict &p
 	return true;
 }
 
+static void StorageSlot( const idStr &name, const idDict &item, const idDict &page, bool save, idStr &slot,
+						 bool &button ) {
+	const idStr prefix = save ? "save" : "load";
+	const idStr game   = prefix + "game";
+	if ( !name.Icmp( game + "_title" ) ) {
+		slot = prefix + "0";
+	} else if ( !name.Icmp( game + "desc" ) ) {
+		slot = prefix + "1";
+	} else if ( !name.Icmp( game + "list" ) ) {
+		slot = prefix + "2";
+	} else if ( !name.Icmp( game + "pic" ) ) {
+		slot = prefix + "3";
+	} else if ( !name.Icmp( "savegame_desc" ) ) {
+		slot = prefix + "7";
+	} else {
+		// The Save action and top navigation tab share a name. Only the
+		// action uses the same localized label as the page title.
+		const char *const actions[] = { save ? "savegamebutton" : "loadgameaction", "deletegamebutton",
+										"resumeautobutton", NULL, "backbutton" };
+		const char *const glows[]	= { save ? "savegameaction_glow" : "loadgameaction_glow", "deletegameaction_glow",
+										"resumegameaction_glow", NULL, "backbutton_glow" };
+		for ( int i = 0; i < 5; ++i ) {
+			if ( !actions[ i ] ) {
+				continue;
+			}
+			button = !name.Icmp( glows[ i ] );
+			if ( !button && name.Icmp( actions[ i ] ) ) {
+				continue;
+			}
+			if ( !button && save && !i && !page.FindKey( "save0_text" ) ) {
+				return;
+			}
+			// Academy's mission-failure Back targets a different menu with
+			// the same artwork, geometry and caption.
+			if ( !button && !save && i == 4 && item.GetInt( "showcvar" ) ) {
+				return;
+			}
+			slot = prefix + va( "%d", i + 4 );
+			return;
+		}
+	}
+}
+
+static bool StorageColumns( idLexer &lexer, idDict &item ) {
+	if ( !lexer.CheckTokenString( "2" ) ) {
+		return false;
+	}
+	item.SetInt( "columns", 2 );
+	for ( int i = 0; i < 2; ++i ) {
+		idStr triplet;
+		for ( int j = 0; j < 3; ++j ) {
+			idToken number;
+			if ( !lexer.ReadToken( &number ) || !number.IsNumeric( ) ) {
+				return false;
+			}
+			if ( j ) {
+				triplet += " ";
+			}
+			triplet += number;
+		}
+		item.Set( va( "column%d", i ), triplet );
+	}
+	return true;
+}
+
 static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels,
 						  controlsBank_t section, bool multiplayer ) {
 	const idStr	   name	 = item.GetString( "name" );
@@ -382,7 +449,9 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	idStr		   slot;
 	bool		   button = false;
 	if ( section != CONTROL_MOVEMENT ) {
-		if ( section == CONTROL_CALLVOTE ) {
+		if ( section == CONTROL_SAVE || section == CONTROL_LOAD ) {
+			StorageSlot( name, item, page, section == CONTROL_SAVE, slot, button );
+		} else if ( section == CONTROL_CALLVOTE ) {
 			if ( !CallVoteSlot( name, item, page, slot, button ) ) {
 				return false;
 			}
@@ -461,9 +530,11 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	if ( button ) {
 		return true;
 	}
-	if ( section == CONTROL_CALLVOTE ) {
-		const char *fields[] = { "elementwidth", "elementheight", "elementtype", "feeder",		 "ownerdraw",
-								 "border",		 "bordercolor",	  "backcolor",	 "outlinecolor", "style" };
+	if ( section == CONTROL_CALLVOTE || section == CONTROL_SAVE || section == CONTROL_LOAD ) {
+		const char *fields[] = { "elementwidth", "elementheight", "elementtype", "feeder",	 "ownerdraw",
+								 "columns",		 "column0",		  "column1",	 "maxchars", "cvar",
+								 "flag",		 "cvartest",	  "enablecvar",	 "border",	 "bordercolor",
+								 "backcolor",	 "outlinecolor",  "style" };
 		for ( const char *field : fields ) {
 			if ( item.FindKey( field ) ) {
 				page.Set( slot + "_" + field, item.GetString( field ) );
@@ -481,7 +552,7 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	for ( const char *key : layout ) {
 		page.Set( slot + "_" + key, item.GetString( key, "0" ) );
 	}
-	if ( slot == "status" ) {
+	if ( slot == "status" || slot == "save2" || slot == "save3" || slot == "load2" || slot == "load3" ) {
 		return true;
 	}
 	for ( int i = 0; i < 2; ++i ) {
@@ -549,7 +620,12 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		if ( depth > 2 || ( depth == 2 && !inItem ) ) {
 			continue;
 		}
-		if ( depth == 2 && token == "cvarfloat" ) {
+		const bool storage = section == CONTROL_SAVE || section == CONTROL_LOAD;
+		if ( depth == 2 && storage && token == "columns" ) {
+			if ( !StorageColumns( lexer, item ) ) {
+				return false;
+			}
+		} else if ( depth == 2 && token == "cvarfloat" ) {
 			const char *fields[] = { "cvar", "default", "min", "max" };
 			for ( int i = 0; i < 4; ++i ) {
 				idToken value;
@@ -584,7 +660,10 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			}
 			item.Set( token, value );
 		} else if ( token == "rect" || token == "border" || token == "bordersize" ||
-					( depth == 2 && section == CONTROL_CALLVOTE &&
+					( depth == 2 && storage &&
+					  ( token == "maxchars" || token == "flag" || token == "cvartest" || token == "enablecvar" ||
+						token == "showcvar" ) ) ||
+					( depth == 2 && ( section == CONTROL_CALLVOTE || storage ) &&
 					  ( token == "elementwidth" || token == "elementheight" || token == "elementtype" ||
 						token == "feeder" || token == "ownerdraw" || token == "bordercolor" || token == "backcolor" ||
 						token == "outlinecolor" || token == "style" ) ) ||
@@ -601,6 +680,27 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				return false;
 			}
 		}
+	}
+	if ( section == CONTROL_SAVE || section == CONTROL_LOAD ) {
+		const bool	save	= section == CONTROL_SAVE;
+		const bool	academy = title == "jk3";
+		const idStr prefix	= save ? "save" : "load";
+		const int	count	= academy ? 9 : save ? 6 : 7;
+		for ( int i = 0; i < count; ++i ) {
+			if ( ( i == 1 && academy && !save ) || ( i == 6 && save ) || ( i == 7 && !save ) ) {
+				continue;
+			}
+			const idStr slot = prefix + va( "%d", i );
+			if ( !page.FindKey( slot + "_rect" ) || ( i >= 4 && i != 7 && !page.FindKey( slot + "_button" ) ) ) {
+				common->Warning( "jkxQ3Convert: missing item %d in %s", i, source );
+				return false;
+			}
+		}
+		page.SetInt( prefix + "_count", count );
+		return !depth && !lexer.HadError( ) && page.GetInt( prefix + "2_columns" ) == 2 &&
+			   page.GetInt( prefix + "2_elementheight" ) > 0 &&
+			   !idStr::Icmp( page.GetString( prefix + "2_feeder" ), "FEEDER_SAVEGAMES" ) &&
+			   page.GetInt( prefix + "3_ownerdraw" ) == 236;
 	}
 	if ( section == CONTROL_CALLVOTE ) {
 		// All three OK actions display the same doneButton highlight.
@@ -701,11 +801,13 @@ static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char 
 		common->Warning( "jkxQ3Convert: incomplete %s overlay in %s", title.c_str( ), source );
 		return false;
 	}
-	const idStr prefix = section == CONTROL_CALLVOTE ? "callvote"
-						 : section == CONTROL_PAUSE	 ? "pause"
-						 : section == CONTROL_ABOUT	 ? "about"
-						 : section == CONTROL_VOTE	 ? "vote"
-													 : "quit";
+	const idStr prefix = section == CONTROL_SAVE	   ? "save"
+						 : section == CONTROL_LOAD	   ? "load"
+						 : section == CONTROL_CALLVOTE ? "callvote"
+						 : section == CONTROL_PAUSE	   ? "pause"
+						 : section == CONTROL_ABOUT	   ? "about"
+						 : section == CONTROL_VOTE	   ? "vote"
+													   : "quit";
 	for ( int i = 0; i < overlay.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = overlay.GetKeyVal( i );
 		const idStr		 &key	= entry->GetKey( );
@@ -732,6 +834,10 @@ static bool ExportControls( assetSet_t &assets, const idStr &title ) {
 			 !ControlsOverlay( assets, title, quitSources[ i ], pages[ i ], labels, i != 0, CONTROL_QUIT ) ) {
 			return false;
 		}
+	}
+	if ( !ControlsOverlay( assets, title, "ui/ingamesave.menu", pages[ 0 ], labels, false, CONTROL_SAVE ) ||
+		 !ControlsOverlay( assets, title, "ui/ingameload.menu", pages[ 0 ], labels, false, CONTROL_LOAD ) ) {
+		return false;
 	}
 	const idStr arena = academy ? "ui/jamp/" : "ui/jk2mp/";
 	if ( !ControlsOverlay( assets, title, arena + "ingame_about.menu", pages[ 1 ], labels, true, CONTROL_ABOUT ) ||

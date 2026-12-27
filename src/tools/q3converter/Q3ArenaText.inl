@@ -244,16 +244,17 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 #include "Q3TeamMenu.inl"
 #include "Q3PlayerSetup.inl"
 #include "Q3Controls.inl"
-#include "Q3ControlArt.inl"
 
-// Both PC browsers ask for levelshots/<arena map>. Outcast shares its
-// directory with the campaign while Academy's arena names start with mp/.
-static bool ArenaLevelshots( assetSet_t &assets, const idStr &title ) {
-	const bool				 academy = outputNamespace.academy;
+// Outcast shares levelshots/ between campaigns and arenas. Academy's
+// arena names start with mp/, leaving its campaign folder independent.
+static bool MenuLevelshots( assetSet_t &assets, const idStr &title, idStr *campaignMaterials ) {
+	const bool				 academy	 = outputNamespace.academy;
+	const bool				 campaign	 = campaignMaterials != NULL;
+	const bool				 arenaFolder = academy && !campaign;
 	idList<assetReference_t> shots;
 	idList<assetReference_t> scripts;
-	if ( !assets.List( academy ? "levelshots/mp" : "levelshots", ".jpg", shots, bspSettings_t( ), false ) ||
-		 !assets.List( "scripts", ".arena", scripts ) ) {
+	if ( !assets.List( arenaFolder ? "levelshots/mp" : "levelshots", ".jpg", shots, bspSettings_t( ), false ) ||
+		 ( ( !academy || !campaign ) && !assets.List( "scripts", ".arena", scripts ) ) ) {
 		return false;
 	}
 	assetReference_t source;
@@ -278,26 +279,33 @@ static bool ArenaLevelshots( assetSet_t &assets, const idStr &title ) {
 		if ( name.IsEmpty( ) || strspn( name, "abcdefghijklmnopqrstuvwxyz0123456789_-" ) != size_t( name.Length( ) ) ) {
 			continue;
 		}
-		const idStr stem = academy ? idStr( "mp/" ) + name : name;
+		const idStr stem = arenaFolder ? idStr( "mp/" ) + name : name;
 		arena_t		arena;
 		for ( int j = 0; j < lists.Num( ); ++j ) {
 			if ( !ReadArena( lists[ j ], lists[ j ].Length( ), stem, academy, arena ) ) {
 				return false;
 			}
 		}
-		if ( !arena.Playable( ) ) {
+		if ( arena.Playable( ) == campaign ||
+			 ( campaign && !assets.Find( idStr( "maps/" ) + stem + ".bsp", source ) ) ) {
 			continue;
 		}
 		const idStr path  = "textures/" + title + "/levelshots/" + stem + ".jpg";
 		idStr		image = path;
 		if ( !assets.Read( shots[ i ], bytes, 4 * 1024 * 1024 ) || bytes.Num( ) < 3 || bytes[ 0 ] != 0xff ||
-			 bytes[ 1 ] != 0xd8 || !BindCampaignImage( shots[ i ], bytes, image ) || image != path ) {
+			 bytes[ 1 ] != 0xd8 || !BindCampaignImage( shots[ i ], bytes, image ) || ( !campaign && image != path ) ) {
 			return false;
+		}
+		if ( campaign ) {
+			*campaignMaterials += title + "/controls/levelshots/" + stem +
+								  "\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + image + "\ncolored\n}\n}\n";
 		}
 		++written;
 	}
-	return written > 0;
+	return campaign || written > 0;
 }
+
+#include "Q3ControlArt.inl"
 
 static void ExportArenaText( const char *base ) {
 	assetSet_t	assets;
@@ -312,7 +320,7 @@ static void ExportArenaText( const char *base ) {
 		common->Warning( "jkxQ3Convert: incomplete arena font data" );
 		return;
 	}
-	if ( !ArenaLevelshots( assets, title ) ) {
+	if ( !MenuLevelshots( assets, title, NULL ) ) {
 		common->Warning( "jkxQ3Convert: incomplete %s arena levelshots", title.c_str( ) );
 		return;
 	}

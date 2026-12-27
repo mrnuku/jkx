@@ -34,6 +34,20 @@ static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 			if ( key == "menu_box_dark" ) {
 				key = "menu_box_ingame";
 			}
+			if ( key == "menu_buttonback2" ) {
+				idStr noise;
+				if ( !BindRetailArt( assets, owned, "gfx/hud/static_menu.jpg", noise, 4u * 1024u * 1024u ) ) {
+					return false;
+				}
+				materials += title + "/controls/menu_blendbox2\n{\nnoShadows\ntranslucent\n{\nblend add\nmap " + path +
+							 "\nclamp\nvertexColor\n}\n";
+				const char *rates[] = { "1", "-1", "1.7", "-1.7" };
+				for ( const char *rate : rates ) {
+					materials +=
+						va( "{\nblend gl_dst_color, gl_one\nmap %s\nscroll time * %s, 0\n}\n", noise.c_str( ), rate );
+				}
+				materials += "}\n";
+			}
 			if ( key == "menu2b" ) {
 				// Two counter-rotating layers behind the smaller mirrored flare.
 				materials += title + "/controls/menu2\n{\nnoShadows\n{\nblend add\ncolored\nmap " + path +
@@ -53,6 +67,15 @@ static bool ControlArt( assetSet_t &assets, const idStr &title ) {
 						 "\ncolored\n}\n}\n";
 		}
 	}
+	// UI_ALLMAPS_SELECTION falls back to the menu backdrop when a save
+	// lacks both a usable thumbnail and a levelshot for its map.
+	idStr fallback;
+	if ( !BindRetailArt( assets, owned, "menu/art/unknownmap.jpg", fallback, 4u * 1024u * 1024u ) ||
+		 !MenuLevelshots( assets, title, &materials ) ) {
+		return false;
+	}
+	materials +=
+		title + "/controls/unknownmap\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + fallback + "\ncolored\n}\n}\n";
 	return PublishGeneratedFile( "materials/" + title + "/controls.mtr", materials.c_str( ), materials.Length( ) );
 }
 
