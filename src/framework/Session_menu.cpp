@@ -35,6 +35,9 @@ If you have questions concerning this license or the applicable additional terms
 #include "NativeInputDispatch.h"
 #include "ArenaDraft.h"
 #include "CampaignOptions.h"
+#ifndef ID_DEDICATED
+static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row );
+#endif
 #include "Session_local.h"
 #include "SessionLoading.h"
 #include "UserStorage.h"
@@ -3631,6 +3634,10 @@ bool idSessionLocal::ReturnSystemSettings() {
 		// One level up to the SETTINGS page, onto DISPLAY: the page leaves
 		// and the SETTINGS page takes over (PresentRetainedSubpage).
 		idUserInterface *child = guiSystem;
+		const int		 campaign = parent->State( ).GetInt( "jk.setup" );
+		if ( campaign == 2 || campaign == 3 ) {
+			Session_CampaignVideo( parent, campaign == 3, 0 );
+		}
 		BeginRetainedSubpage( child, false, RETAINED_SUBPAGE_SETTINGS_SYSTEM );
 		return guiSystem == NULL || retainedSubpageFrom == child;
 	}
@@ -9874,6 +9881,77 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 #endif
 }
 
+#ifndef ID_DEDICATED
+static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row ) {
+	const int				width	 = renderSystem->GetScreenWidth( );
+	const int				height	 = renderSystem->GetScreenHeight( );
+	const char			   *filter	 = cvarSystem->GetCVarString( "image_filter" );
+	const jkx::videoDraft_t original = { 4,
+										 jkx::SetupMode( width, height ),
+										 cvarSystem->GetCVarBool( "r_fullscreen" ),
+										 cvarSystem->GetCVarInteger( "image_picmip" ),
+										 !idStr::Icmp( filter, "GL_LINEAR_MIPMAP_LINEAR" )	  ? 0
+										 : !idStr::Icmp( filter, "GL_LINEAR_MIPMAP_NEAREST" ) ? 1
+																							  : -1,
+										 width,
+										 height };
+	jkx::videoDraft_t		draft	 = original;
+	if ( row ) {
+		draft.preset	 = gui->State( ).GetInt( "jk.vPreset" );
+		draft.mode		 = gui->State( ).GetInt( "jk.vMode" );
+		draft.fullscreen = gui->State( ).GetInt( "jk.vFull" );
+		draft.picmip	 = gui->State( ).GetInt( "jk.vDetail" );
+		draft.filter	 = gui->State( ).GetInt( "jk.vFilter" );
+	}
+	if ( row == 1 ) {
+		draft.Apply( original, cvarSystem );
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "vid_restart\n" );
+	} else if ( row ) {
+		const int direction = academy && row < 0 ? -1 : 1;
+		switch ( row < 0 ? -row : row ) {
+			case 17:
+				draft.Preset( ( draft.preset + direction + 5 ) % 5 );
+				break;
+			case 19:
+				draft.mode = jkx::NextVideoMode( draft.mode, academy, direction );
+				break;
+			case 21:
+				draft.fullscreen = !draft.fullscreen;
+				break;
+			case 23:
+				draft.picmip = draft.picmip < 0 || draft.picmip > 3 ? 3 : ( draft.picmip - direction + 4 ) % 4;
+				break;
+			case 25:
+				draft.filter = draft.filter <= 0 ? 1 : 0;
+				break;
+			case 27:
+				if ( academy ) {
+					cvarSystem->SetCVarBool( "r_swapInterval", !cvarSystem->GetCVarInteger( "r_swapInterval" ) );
+				}
+				break;
+			default:
+				return;
+		}
+		if ( row != 17 && row != -17 && row != 27 && row != -27 ) {
+			draft.preset = 4;
+		}
+	}
+	gui->SetStateInt( "jk.vPreset", draft.preset );
+	gui->SetStateInt( "jk.vMode", draft.mode );
+	gui->SetStateInt( "jk.vFull", draft.fullscreen );
+	gui->SetStateInt( "jk.vDetail", draft.picmip );
+	gui->SetStateInt( "jk.vFilter", draft.filter );
+	gui->SetStateInt( "jk.vSync", cvarSystem->GetCVarInteger( "r_swapInterval" ) != 0 );
+	gui->SetStateString( "jk.vSize", va( "%d x %d", width, height ) );
+	gui->SetStateBool( "jk.dirty", row != 1 && draft.Changed( original ) );
+	gui->SetStateBool( "jk.video", true );
+	gui->SetStateBool( "jk.mix", false );
+	gui->SetStateBool( "jk.options", false );
+	gui->SetStateBool( "jk.video2", false );
+}
+
+#endif
+
 /*
 ===============
 idSessionLocal::BeginRetainedPage
@@ -9963,6 +10041,9 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		page->SetStateString( "jk.route", "" );
 		page->SetStateBool( "jk.more", false );
 		page->SetStateBool( "jk.driver", false );
+		page->SetStateBool( "jk.defer", false );
+		page->SetStateBool( "jk.confirm", false );
+		Session_CampaignVideo( page, false, 0 );
 		// From the home the page starts on CONTROLS.
 		retainedSettingsDest = 0;
 		for ( int i = 0; i < RETAINED_SETTINGS_SECTION_COUNT; i++ ) {
@@ -11589,6 +11670,86 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	}
 	const int setupTitle = gui->State( ).GetInt( "jk.setup" );
 	if ( setupTitle == 2 || setupTitle == 3 ) {
+		if ( gui->State( ).GetBool( "jk.confirm" ) ) {
+			const bool yes = !idStr::Icmp( request, "jkApplyYes" );
+			const bool no  = !idStr::Icmp( request, "jkApplyNo" ) || !idStr::Icmp( request, "settingsBack" );
+			if ( !yes && !no ) {
+				return;
+			}
+			gui->SetStateBool( "jk.confirm", false );
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
+																	: "sound/jk3/interface/button1" );
+			}
+			if ( yes ) {
+				Session_CampaignVideo( gui, setupTitle == 3, 1 );
+				gui->SetStateString( "jk.route", "" );
+			}
+			gui->StateChanged( common->GetPresentationTime( ) );
+			if ( yes ) {
+				HandleRetainedSettingsPageRequest( gui, "settingsBack" );
+			}
+			return;
+		}
+		if ( gui->State( ).GetBool( "jk.defer" ) ) {
+			const bool apply   = !idStr::Icmp( request, "jkKeep" );
+			const bool discard = !idStr::Icmp( request, "jkDiscard" );
+			const bool escape  = !idStr::Icmp( request, "settingsBack" );
+			if ( !apply && !discard && !escape ) {
+				return;
+			}
+			// Script_Defer resumes only the action tail. Clear the guard before
+			// replay so the original section can open exactly once.
+			const idStr tail = gui->State( ).GetString( "jk.tail" );
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
+													: apply			? "sound/jk3/interface/button1"
+																	: "sound/jk3/interface/esc" );
+				if ( setupTitle == 2 ) {
+					menuSoundWorld->PlayShaderDirectly( "sound/jk2/interface/button1" );
+				}
+			}
+			if ( !discard ) {
+				gui->SetStateString( "jk.route", "" );
+			}
+			gui->SetStateBool( "jk.defer", false );
+			Session_CampaignVideo( gui, setupTitle == 3, apply ? 1 : 0 );
+			gui->StateChanged( common->GetPresentationTime( ) );
+			if ( !escape ) {
+				HandleRetainedSettingsPageRequest( gui, apply ? "settingsBack" : tail.c_str( ) );
+			}
+			return;
+		}
+		if ( !idStr::Icmp( request, "jkVideo" ) ) {
+			const int row = gui->State( ).GetInt( "jk.videoRow" );
+			if ( row && ( !gui->State( ).GetBool( "jk.video" ) || row == 1 || row < -27 || row > 27 ||
+						  gui->State( ).GetInt( "jk.optionTitle" ) != setupTitle ) ) {
+				return;
+			}
+			if ( row || !gui->State( ).GetBool( "jk.video" ) ) {
+				Session_CampaignVideo( gui, setupTitle == 3, row );
+			}
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
+													: row			? "sound/jk3/interface/button1"
+																	: "jk3/hud_select" );
+			}
+			gui->StateChanged( common->GetPresentationTime( ) );
+			return;
+		}
+		if ( gui->State( ).GetBool( "jk.video" ) && gui->State( ).GetBool( "jk.dirty" ) ) {
+			if ( !idStr::Icmp( request, "jkApply" ) ) {
+				gui->SetStateBool( "jk.confirm", true );
+			} else if ( !idStr::Icmp( request, "jkMixer" ) || !idStr::Icmp( request, "jkOptions" ) ||
+						!idStr::Icmp( request, "settingsControls" ) || !idStr::Icmp( request, "settingsDisplay" ) ||
+						!idStr::Icmp( request, "settingsGame" ) || !idStr::Icmp( request, "settingsBack" ) ||
+						!idStr::Icmp( request, "settingsDefaults" ) ) {
+				gui->SetStateString( "jk.tail", request );
+				gui->SetStateBool( "jk.defer", true );
+			}
+			gui->StateChanged( common->GetPresentationTime( ) );
+			return;
+		}
 		if ( gui->State( ).GetBool( "jk.driver" ) ) {
 			const bool escape = !idStr::Icmp( request, "jkDriverEscape" ) || !idStr::Icmp( request, "settingsBack" );
 			if ( escape || !idStr::Icmp( request, "jkDriverDone" ) ) {
@@ -11642,6 +11803,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 				return;
 			}
 			gui->SetStateBool( "jk.mix", false );
+			gui->SetStateBool( "jk.video", false );
 			gui->SetStateBool( "jk.options", !more );
 			gui->SetStateBool( "jk.video2", more );
 			Session_CampaignOptions( gui, setupTitle == 3, row );
@@ -11656,6 +11818,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		if ( !idStr::Icmp( request, "jkMixer" ) ) {
 			gui->SetStateBool( "jk.video2", false );
 			gui->SetStateBool( "jk.options", false );
+			gui->SetStateBool( "jk.video", false );
 			gui->SetStateBool( "jk.mix", true );
 			PublishRetainedAudio( gui );
 			if ( menuSoundWorld ) {

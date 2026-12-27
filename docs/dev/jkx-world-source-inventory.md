@@ -5363,3 +5363,11 @@ Q3Turret needs models/map_objects/nar_shaddar/turret/turret.glm absent in Academ
 The Academy g_main fighter mover references models/test/mikeg/tie_fighter.md3 absent in all four archives. Flyby conversion needs this model for the separate mover and shot check. The shipped map_objects ship is a different asset.
 
 Raven JO 85f5846 and JA d71d53e cg_weapons.cpp AT-ST side primary hits on actors and walls use atst/side_main_impact. BindWalkerShotSP selects that graph in both campaigns. ExportWalkerImpact retains seven stages including the 200-unit light, shake, sound at 1500 and mark at 1750. InitTime now rejects an out-of-range group before scheduling delay and lifetime. Keep Academy arena range exemptions. Other timed and attached effects still require review. Check near and far wall and actor hits with the refreshed bolt-effects output.
+
+### XL407 Classic video and effect visibility
+
+Q3SignalMedia requires the imp_mine spotlight MD3 and env/light_cone.efx absent in the four Academy archives. Check the 2048-unit sweep, socket and target2 threshold against the original media.
+
+Q3Machinery requires models/map_objects/cairn/welder.glm and matching audio and effects. The four Academy archives omit the rig. Check the moving flash joint and damage timing when available.
+
+Outcast MP FxUtil.cpp update precedes FxPrimitives.cpp culling. Its evaluated sprites continue spinning behind the viewer. Outcast MP and both campaigns leave CCylinder visible. Academy codemp/client/fxprimitives.cpp compares the squared distance directly to fx_nearCull (default 16, four units), with separate trace and oriented paths. Academy arena fxtemplate.cpp ignores cullrange, including the mounted mark and thermal rings. Keep campaign range rejection. Retain the enhanced beam. Check camera crossing, fx_nearCull 0/16/64, moving contacts and distant marks on the refreshed effects. Generic attached radius curves remain open.

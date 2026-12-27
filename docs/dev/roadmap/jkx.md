@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL407.** [Classic video and effect visibility](../jkx-presentation-source-inventory.md#xl407-classic-video-and-effect-visibility) restores campaign Video 1 and the deferred warning, arena effect visibility and Academy mechanical stats. [Registered skips](../jkx-mission-source-inventory.md#xl407-classic-video-and-effect-visibility) passed in both campaigns after reload. Check the original menu layout, distant marks and refreshed droid bindings live.
+
 **XL406.** [Driver info and script assignments](../jkx-presentation-source-inventory.md#xl406-driver-info-and-script-assignments) covers Classic campaign driver panels, Academy arena script admission and blade colors, walker impacts and missing retail assets. Check live backend switching, late joins, converted NPCs and near and far projectile hits.
 
 **XL405.** [More Video and arena admission](../jkx-presentation-source-inventory.md#xl405-more-video-and-arena-admission) covers Classic campaign calibration, arena latency controls, Academy replica contacts and particle counts. Check the original menu framing, remote admission and contact timing, and refreshed effect graphs in live qualification.
@@ -2610,9 +2612,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule e68b8dafb0f983e013e48d966ce1f3a7340ed491453b95be719038042ed69c67 -->
+<!-- XL schedule 8a177a6faf4ef9b3226082d10f5cd585dc4ebbf45812cf81e8f4d73afa5214b4 -->
 
-XL0 found 146 actionable outcomes in 19 batches, 55 blocked and 117 inactive. The placement review covers 9,862 active JKX targets, including 490 scope conflicts. File reviews include 124 candidates, 395 mixed and 34 irregular files.
+XL0 found 141 actionable outcomes in 18 batches, 59 blocked and 117 inactive. The placement review covers 9,858 active JKX targets, including 490 scope conflicts. File reviews include 124 candidates, 395 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2627,16 +2629,15 @@ XL0 found 146 actionable outcomes in 19 batches, 55 blocked and 117 inactive. Th
 | XL9 | join | Server discovery and match setup | config | 0 | 1 | 0 | 1 | 1 | 3 | 0 |
 | XL10 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 1 | 2 | 12 | 2 |
 | XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
-| XL12 | world | Scene submission, submaps and weather | — | 0 | 1 | 4 | 4 | 3 | 10 | 0 |
-| XL13 | death | Damage feedback and corpse poses | pose | 1 | 1 | 2 | 2 | 0 | 13 | 27 |
-| XL14 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |
-| XL15 | scene | Script waits, skipping and pose restoration | pose, script | 0 | 0 | 1 | 2 | 0 | 1 | 0 |
-| XL16 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 7 | 0 |
-| XL17 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 1 | 1 | 5 | 43 |
+| XL12 | death | Damage feedback and corpse poses | pose | 1 | 1 | 2 | 2 | 0 | 13 | 27 |
+| XL13 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |
+| XL14 | scene | Script waits, skipping and pose restoration | pose, script | 0 | 0 | 0 | 2 | 0 | 2 | 0 |
+| XL15 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 7 | 0 |
+| XL16 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 4 | 5 | 9 | 0 |
+| XL17 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
 | XL18 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 0 | 1 | 3 | 5 | 12 | 0 |
-| XL19 | droid | Droid profiles, patrol and component damage | — | 0 | 0 | 1 | 0 | 11 | 5 | 13 |
 
-Held-only groups equip (1), preview (1), match (1), siege (2), actor (1), capture (3), mech (6), view (4), volumes (3).
+Held-only groups equip (1), preview (1), match (1), siege (2), actor (1), droid (12), capture (3), mech (6), view (4), volumes (3).
 
 Residual file reviews have no active implementation batch. Start with the most conflicts and check shared consumers before any move. Review includes candidates and files with conflicts. Controls are other mixed or irregular files.
 
@@ -2646,11 +2647,11 @@ Residual file reviews have no active implementation batch. Start with the most c
 | presentation | 18 | 43 | 22 |
 | modes | 6 | 12 | 20 |
 | mission | 7 | 7 | 19 |
+| npc | 12 | 34 | 14 |
 | player | 11 | 21 | 9 |
 | weapon | 6 | 29 | 9 |
 | saber | 15 | 25 | 4 |
 | world | 15 | 44 | 4 |
-| npc | 11 | 30 | 1 |
 | vehicle | 9 | 3 | 0 |
 | combat | 6 | 7 | 0 |
 | jedi | 5 | 19 | 0 |

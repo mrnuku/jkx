@@ -223,6 +223,10 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 			out += va( "entityDef academy_%s {\n\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"npc_type\" "
 					   "\"%s\"\n\"npc_class\" \"%s\"\n\"model\" \"%s\"\n",
 					   role, roles[ i ].actor, role, model.c_str( ), mesh.c_str( ) );
+			// NPC_ParseParms supplies the same ratings and team data before
+			// dispatching ground and airborne droids to their own behaviors.
+			NPCProfileFields( fields, out );
+			AppendNPCScaleSP( fields.GetVector( "profileAxes" ), out );
 			out += va( "\"mins\" \"-%d -%d %d\"\n\"maxs\" \"%d %d %d\"\n\"offsetModel\" \"0 0 %d\"\n\"eye_height\" "
 					   "\"%d\"\n\"use_combat_bbox\" \"1\"\n",
 					   width, width, bottom, width, width, bottom + height, bottom + 24, bottom + height - 6 );
@@ -251,7 +255,7 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 				if ( model == "protocol" ) {
 					out += "\"snd_droid_death\" \"duelist_droid_astromech_death\"\n\"fx_droid_death\" "
 						   "\"effects/jk2/med_explode\"\n";
-					out += "\"weapon_none\" \"1\"\n\"npc_team\" \"neutral\"\n\"npc_enemy_team\" \"neutral\"\n";
+					out += "\"weapon_none\" \"1\"\n";
 					out += va( "\"fov\" \"%d\"\n\"voice_profile\" \"protocol\"\n", fields.GetInt( "hfov" ) );
 					if ( !fields.FindKey( "health" ) ) {
 						out += "\"npc_default_health\" \"1\"\n";

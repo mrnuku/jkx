@@ -2121,6 +2121,7 @@ void rvParticleTemplate::Init(void)
 	v1->mRavenQuad			 = false;
 	v1->mRavenMuzzleQuad	 = false;
 	v1->mRotationNearSquared = 0.0f;
+	v1->mRavenAcademy		 = false;
 	v1->mRotationDecay		 = false;
 	//v2 = sdSingleton<sdDeclTypeHolder>::GetInstance();
 	v1->SetMaterial((idMaterial *)declManager->FindMaterial("_default"));
@@ -2472,10 +2473,11 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 		 mAlphaCurve != a.mAlphaCurve || mSizeCurve != a.mSizeCurve || mRGBCurve != a.mRGBCurve ||
 		 mPairedTint != a.mPairedTint || mRavenTail != a.mRavenTail || mLengthCurve != a.mLengthCurve ||
 		 mRavenQuad != a.mRavenQuad || mRavenMuzzleQuad != a.mRavenMuzzleQuad || mRotationDelta != a.mRotationDelta ||
-		 mRotationNearSquared != a.mRotationNearSquared || mRotationDecay != a.mRotationDecay ||
-		 mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount || mTrailRepeat != a.mTrailRepeat ||
-		 mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms || mNumFrames != a.mNumFrames ||
-		 mNumImpactEffects != a.mNumImpactEffects || mNumTimeoutEffects != a.mNumTimeoutEffects ) {
+		 mRotationNearSquared != a.mRotationNearSquared || mRavenAcademy != a.mRavenAcademy ||
+		 mRotationDecay != a.mRotationDecay || mVertexCount != a.mVertexCount || mIndexCount != a.mIndexCount ||
+		 mTrailRepeat != a.mTrailRepeat || mNumSizeParms != a.mNumSizeParms || mNumRotateParms != a.mNumRotateParms ||
+		 mNumFrames != a.mNumFrames || mNumImpactEffects != a.mNumImpactEffects ||
+		 mNumTimeoutEffects != a.mNumTimeoutEffects ) {
 		return false;
 	}
 

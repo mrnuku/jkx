@@ -25,7 +25,7 @@ static void VehicleShotImpactJK3( idPlayer &viewer, const char *effect, const id
 		jkxThermalShockwave::Detonate( viewer, point, &axis[ 0 ], key );
 	}
 	const char *mark = profile->GetString( "mtr_mark" );
-	if ( *mark && ImpactVisibleJK3( profile->GetFloat( "markRange" ), distance ) ) {
+	if ( *mark && ImpactVisibleJK3( profile->GetFloat( "markRange" ), distance, gameLocal.isMultiplayer ) ) {
 		const int count =
 			idMath::ClampInt( 0, 3, int( VehicleSample( profile->GetVec2( "markCount" ), sample ) + 0.5f ) );
 		for ( int i = 0; i < count; ++i ) {

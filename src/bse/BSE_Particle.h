@@ -953,6 +953,7 @@ private:
 			float					mWindDeviationAngle;
 			idVec2					mRotationDelta		 = idVec2( 0.0f, 0.0f );
 			float					mRotationNearSquared = 0.0f;
+			bool					 mRavenAcademy		  = false;
 			bool					mRotationDecay		 = false;
 			openq4::bse::SpriteCurve mAlphaCurve;
 			openq4::bse::SpriteCurve mSizeCurve;

@@ -233,25 +233,7 @@ int SetupChoice( int row ) {
 static void ApplySetupVideo( ) {
 	const videoDraft_t &v	   = controls.setup.video;
 	const videoDraft_t &before = controls.setup.original;
-	if ( v.mode != before.mode ) {
-		for ( const videoSize_t &size : setupModes ) {
-			if ( size.mode == v.mode ) {
-				cvarSystem->SetCVarInteger( "r_mode", -1 );
-				cvarSystem->SetCVarInteger( "r_customWidth", size.width );
-				cvarSystem->SetCVarInteger( "r_customHeight", size.height );
-				break;
-			}
-		}
-	}
-	if ( v.fullscreen != before.fullscreen ) {
-		cvarSystem->SetCVarBool( "r_fullscreen", v.fullscreen != 0 );
-	}
-	if ( v.picmip != before.picmip ) {
-		cvarSystem->SetCVarInteger( "image_picmip", v.picmip );
-	}
-	if ( v.filter != before.filter ) {
-		cvarSystem->SetCVarString( "image_filter", v.filter ? "GL_LINEAR_MIPMAP_NEAREST" : "GL_LINEAR_MIPMAP_LINEAR" );
-	}
+	v.Apply( before, cvarSystem );
 	CloseControls( );
 	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "vid_restart\n" );
 }

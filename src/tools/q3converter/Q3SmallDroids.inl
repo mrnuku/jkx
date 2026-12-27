@@ -139,15 +139,16 @@ bool SmallDroids( assetSet_t &assets, idStr &out ) {
 		out += va( "entityDef academy_%s {\n\"spawnclass\" \"%s\"\n\"title\" \"jk3\"\n\"npc_type\" \"%s\"\n"
 				   "\"npc_class\" \"%s\"\n\"model\" \"%s\"\n",
 				   role, remote ? "jkxRemote" : "jkxMouseDroid", role, kind, model.c_str( ) );
+		NPCProfileFields( profile, out );
 		out += va( "\"mins\" \"-%d -%d %d\"\n\"maxs\" \"%d %d %d\"\n\"offsetModel\" \"0 0 %d\"\n"
 				   "\"eye_height\" \"%d\"\n\"chest_height\" \"%d\"\n\"use_combat_bbox\" \"1\"\n",
 				   width, width, bottom, width, width, bottom + height, bottom + 24, bottom + height - 4,
 				   bottom + height / 2 );
-		out += va( "\"team\" \"%d\"\n\"npc_team\" \"%s\"\n\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n",
-				   remote ? 1 : 2, remote ? "enemy" : "neutral", health ? health : 100, int( !health ) );
-		out += va( "\"walkSpeed\" \"%d\"\n\"runSpeed\" \"%d\"\n\"turn_rate\" \"%d\"\n\"fov\" \"%d\"\n\"vfov\" \"%d\"\n",
+		out += va( "\"team\" \"%d\"\n\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n", remote ? 1 : 2,
+				   health ? health : 100, int( !health ) );
+		out += va( "\"walkSpeed\" \"%d\"\n\"runSpeed\" \"%d\"\n\"turn_rate\" \"%d\"\n\"fov\" \"%d\"\n",
 				   profile.GetInt( "walkSpeed" ), profile.GetInt( "runSpeed" ), profile.GetInt( "yawSpeed" ),
-				   profile.GetInt( "hfov" ) * 2, profile.GetInt( "vfov" ) / 2 * 2 );
+				   profile.GetInt( "hfov" ) * 2 );
 		if ( remote ) {
 			out += va( "\"fly_speed\" \"%d\"\n", profile.GetInt( "runSpeed" ) );
 			out += "\"use_aas\" \"aas48\"\n\"weapon_attack\" \"bot_laser\"\n\"flying\" \"1\"\n"

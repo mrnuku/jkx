@@ -92,7 +92,11 @@ static_assert( jkx::CylinderVisible( 1150 - 350, 800 ) && !jkx::CylinderVisible(
 static_assert( !jkx::CylinderVisible( 0, 0 ) );
 static_assert( jkx::CylinderInView( false, -1, 1 ) && jkx::CylinderInView( true, 0, 16 ) );
 static_assert( !jkx::CylinderInView( true, -1, 144 ) && !jkx::CylinderInView( true, 1, 15 ) );
+static_assert( jkx::CylinderInView( true, 0, 0, 0 ) && !jkx::CylinderInView( true, -1, 0, 0 ) );
+static_assert( jkx::CylinderInView( true, 1, 64, 64 ) && !jkx::CylinderInView( true, 1, 63, 64 ) );
+static_assert( jkx::CylinderInView( false, -1, 0, 64 ) );
 static_assert( jkx::ImpactVisibleJK3( 550, 302500 ) && !jkx::ImpactVisibleJK3( 550, 302501 ) );
+static_assert( jkx::ImpactVisibleJK3( 550, 302501, true ) );
 static_assert( jkx::ThermalRadius( 60, 140, 50, 0.5f ) == 80 );
 // Swoop detonation starts at 20% opacity. The delayed half of the
 // fade remains at its initial value through 60% of the ring lifetime.

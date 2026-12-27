@@ -1287,6 +1287,11 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		labels[ CONTROL_FRONT ].Append( "MENUS0_WARMUP_TIME" );
 		labels[ CONTROL_FRONT ].Append( "MENUS0_SETS_THE_AMOUNT_OF_TIME" );
 	}
+	// The PC front end returns to the main menu. The in-game prompt
+	// uses a different second line even though the dialog is shared.
+	if ( academy ) {
+		labels[ CONTROL_SETUP ].AddUnique( "MENUS_AND_RETURN_TO_THE_MAIN" );
+	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {

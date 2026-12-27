@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Classic Setup now opens on the original Video page in both campaigns. Change presets, full screen, texture detail or filtering, then apply or discard edits. The Display button keeps modern resolutions and renderer settings accessible.
+- Outcast multiplayer keeps Bowcaster cylinders visible up close. Academy multiplayer follows the near-effect setting and retains distant impact marks.
+- Refresh converted Academy droids to use their authored sight, hearing and movement settings.
+
 - Open Driver Info from Classic More Video in either campaign to see the active graphics device and available OpenGL extensions.
 - Academy arena actors retain their individual saber colors after regenerating NPC profiles. Scripted actors keep their pose when a requested animation is unavailable on their model.
 - Refresh the converted bolt effects to see the AT-ST side cannon impact in both campaigns.

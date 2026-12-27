@@ -6441,3 +6441,7 @@ Raven codemp FxScheduler rounds even fixed fractional counts and scales wide ran
 The Academy NPC importer has mark1 and mark2 definitions without the corresponding models/players GLMs in assets0 through assets3. Check mechanical bindings and hit surfaces with those rigs. Keep the independent Seeker review open.
 
 NPC_stats.c saberColor and saber2Color feed the two hands independently in Academy arenas. CG_AddSaberBlade uses blue for an unspecified hand in an overridden pair and the saber blade defaults when both slots are zero. ExportArenaNPC preserves the authored overrides for PresentHiltsJK3MP. Check Trainer purple, Master green, Jedi yellow and Jedi2 orange after refreshing arena-cast on server and replica. Random student selection still needs the modular student rigs and authority draw.
+
+### XL407 Classic video and effect visibility
+
+OpenJK code/game/NPC_stats.cpp NPC_ParseParms retains horizontal FOV but halves vertical FOV. DroidProfiles and SmallDroids now forward the Academy NPC ratings, team names, weapon, sight, hearing and speeds for ten mechanical profiles plus Mouse and Remote. Both Seeker aliases select the independent CampaignSeeker path with 30 shots, distinct from equipment. Refresh the generated duelists and check actual spawn and fire. The mechanical importer requires Academy-compatible Mark I and II rigs for component and hit checks. The four JA archives supply the profiles but omit both model.glm files.

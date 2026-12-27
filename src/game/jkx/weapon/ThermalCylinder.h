@@ -14,14 +14,15 @@ constexpr bool CylinderVisible( int age, int life ) {
 
 // Only Academy MP delegates fixed-length cylinders to CParticle::Cull.
 // The original fx_nearCull value is already compared to squared distance.
-constexpr bool CylinderInView( bool academyArena, float forward, float distanceSquared ) {
-	return !academyArena || ( forward >= 0 && distanceSquared >= 16 );
+constexpr bool CylinderInView( bool academyArena, float forward, float distanceSquared, float nearCull = 16.0f ) {
+	return !academyArena || ( forward >= 0 && distanceSquared >= nearCull );
 }
 
 // FxScheduler first culls a primitive against the view, then schedules
 // an evenly distributed group in steps of (max - min) / count.
-constexpr bool ImpactVisibleJK3( float range, float distanceSquared ) {
-	return range <= 0.0f || distanceSquared <= range * range;
+constexpr bool ImpactVisibleJK3( float range, float distanceSquared, bool arena = false ) {
+	// Academy's MP FxTemplate consumes cullrange without setting mCullRange.
+	return arena || range <= 0.0f || distanceSquared <= range * range;
 }
 
 constexpr int ImpactDelayJK3( int index, int count, int minimum, int maximum ) {

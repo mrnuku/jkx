@@ -350,6 +350,43 @@ void restoreMotion(entity actor) {
         sys.println("RESTORE_MEDIA roff_done");
     }
 }
+// An INSERT must leave the interrupted receiver available until the
+// explicit FLUSH. The skip sequence itself must survive that FLUSH.
+void restoreFlushInsert(entity actor) {
+    float token = actor.getFloatKey("fixture_voice");
+    if (!token || !actor.jkxVoicePlaying(token)) { return; }
+    actor.stopSound(1, 0);
+    if (actor.jkxVoicePlaying(token)) { return; }
+    sys.println("RESTORE_FLUSH stopped");
+    actor.jkxFlushActor();
+    sys.waitFrame();
+    sys.firstPerson();
+    sys.println("RESTORE_FLUSH continued");
+}
+void restoreFlushOuter(entity actor) {
+    sys.println("RESTORE_FLUSH waiting");
+    while (!actor.getFloatKey("flush_release")) { sys.waitFrame(); }
+    float token = actor.jkxVoice("@VOICE@", 2);
+    if (!token) { return; }
+    actor.setKey("fixture_voice", "" + token);
+    sys.wait(0.8);
+    sys.println("RESTORE_FLUSH stale");
+}
+void restoreSkipReceiver(entity actor) {
+    actor.jkxInsertAffect("fixture_flush", "restoreFlushInsert", "fixture:flush_insert");
+}
+void beginRestoreSkip() {
+    // Keep the receiver outside the camera scope. Cancelling just that
+    // scope must not count as flushing the receiver's suspended callback.
+    entity actor = sys.getEntity("task_flush");
+    actor.setKey("flush_release", "1");
+    while (!actor.getFloatKey("fixture_voice")) { sys.waitFrame(); }
+    if (!sys.jkxRegisterCinematicSkip("fixture_skip")) { sys.println("flush registry failed"); return; }
+    if (!sys.jkxCameraBegin("", 90)) { sys.println("flush camera failed"); return; }
+    sys.println("RESTORE_FLUSH armed");
+    sys.wait(0.8);
+    sys.println("RESTORE_FLUSH stale_camera");
+}
 void restoreVoice(entity actor) {
     float duration = actor.startSoundShader("@VOICE@", 1);
     if (duration < 1) { return; }
@@ -467,6 +504,7 @@ void beginRestoreTasks() {
     $player1.jkxAffect("orphan", "restoreOrphan", "fixture:orphan");
     $player1.jkxAffect("motion", "restoreMotion", "fixture:roff");
     $player1.jkxAffect("voice", "restoreVoice", "fixture:voice");
+    $player1.jkxAffect("fixture_flush", "restoreFlushOuter", "fixture:flush");
     sys.waitFrame();
     $player1.jkxAffect("observer", "restoreObserver", "fixture:observer");
     $player1.jkxInsertAffect("stack", "restoreMiddle", "fixture:insert");
@@ -553,6 +591,11 @@ def run(q4, title):
         ("entity", "jkxRouteAffect", "string target, string source, entity keeper, string group"),
         ("float", "jkxInsertLoopClear", "string target, string source"),
         ("entity", "jkxAffectReceiver", "string target"),
+        ("void", "jkxFlushActor", ""),
+        ("float", "jkxRegisterCinematicSkip", "string sourceScript"),
+        ("float", "jkxCameraBegin", "string tag, float angle"),
+        ("float", "jkxVoice", "string shader, float mode"),
+        ("float", "jkxVoicePlaying", "float token"),
         ("void", "jkxBindTask", "string name, string binding"),
         ("float", "jkxTaskBound", "string name, string binding"),
         ("float", "jkxCallTask", "string name, float join"),
@@ -602,6 +645,7 @@ def run(q4, title):
         "spawn script_runner name task_stack source_script_targetname stack",
         "spawn script_runner name task_observer source_script_targetname observer",
         "spawn script_runner name task_voice source_script_targetname voice",
+        "spawn script_runner name task_flush source_script_targetname fixture_flush",
         'spawn func_mover name task_motion source_script_targetname motion solid 0 mins "-1 -1 -1" maxs "1 1 1" '
         'roff_mover 1 roff_0_frames 60 roff_0_interval 50',
         "spawn script_runner name task_gone source_script_targetname orphan function restoreDelayed delay 2 count 1",
@@ -628,7 +672,10 @@ def run(q4, title):
         "waitMsec 350",
         f"saveGame {label}", "wait 15", "testMission call markAfterSave", "wait 5",
         f"loadGame {label}", "wait 15", "testMission call verifyRestoreTasks", "waitMsec 3400",
-        "trigger task_world", "trigger task_delay", "waitMsec 3300", "echo TASK_RESTORE_END", "quit",
+        "trigger task_world", "trigger task_delay", "waitMsec 3300",
+        "spawn script_runner name task_skip function restoreSkipReceiver source_script fixture_skip",
+        "wait 4", "g_autoSkipCinematics 0", "testMission call beginRestoreSkip", "waitMsec 200",
+        "testMission skipIf fixture_skip", "waitMsec 1400", "echo TASK_RESTORE_END", "quit",
     ]
     with script.open("x", encoding="ascii") as output:
         output.write(source)
@@ -639,7 +686,7 @@ def run(q4, title):
             (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
             log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                              PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                             ["+set", "r_screen", "1", "+set", "r_mode", "-1",
+                             ["+set", "s_noSound", "0", "+set", "r_screen", "1", "+set", "r_mode", "-1",
                               "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
                               "+exec", "configs/" + cfg.name], 180, render_api="vulkan")
         finally:
@@ -649,6 +696,11 @@ def run(q4, title):
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
     before, _, after = log.partition("RESTORE_TASK restored")
+    pending = re.findall(r"^RESTORE_FLUSH (\w+)", before, re.M)
+    flushed = re.findall(r"^RESTORE_FLUSH (\w+)", after, re.M)
+    if (pending != ["waiting"] or flushed != ["armed", "stopped", "continued"] or
+            "testMission: skipped fixture_skip" not in after):
+        raise RuntimeError(f"{title} incorrect INSERT voice stop or receiver FLUSH: {pending} -> {flushed}")
     captured = re.findall(r"^RESTORE_ROUTE (\w+)", before, re.M)
     dispatched = re.findall(r"^RESTORE_ROUTE (\w+)", after, re.M)
     if captured != ["captured"] or dispatched != ["continued", "effect_route_keep"]:

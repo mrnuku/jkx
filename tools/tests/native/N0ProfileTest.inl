@@ -87,6 +87,24 @@ void TestNPCProfile( ) {
 	out.Clear( );
 	NPCProfileFields( profile, out );
 	Check( out.Find( "shootDistance" ) < 0 && !NPCStatValid( "shootDistance", "-1" ), "Weapon range defaults" );
+	// Academy seeker.npc is an independent player-side flier. Keep the
+	// asymmetric FOV units of NPC_ParseParms even on a static lower mesh.
+	idDict seeker;
+	seeker.Set( "playerTeam", "team_player" );
+	seeker.Set( "enemyTeam", "team_enemy" );
+	seeker.Set( "moveType", "flyswim" );
+	seeker.SetInt( "hfov", 160 );
+	seeker.SetInt( "vfov", 45 );
+	seeker.SetInt( "runSpeed", 500 );
+	seeker.SetInt( "aim", 1 );
+	NPCWeaponField( seeker, "WP_BOT_LASER" );
+	out.Clear( );
+	NPCProfileFields( seeker, out );
+	Check( out.Find( "\"npc_team\" \"team_player\"" ) >= 0 && out.Find( "\"npc_enemy_team\" \"team_enemy\"" ) >= 0 &&
+			   out.Find( "\"npc_move_type\" \"flyswim\"" ) >= 0 && out.Find( "\"run_speed\" \"500\"" ) >= 0 &&
+			   out.Find( "\"hfov\" \"160\"" ) >= 0 && out.Find( "\"vfov\" \"22\"" ) >= 0 &&
+			   out.Find( "\"aim\" \"1\"" ) >= 0 && out.Find( "\"npc_weapon\" \"wp_bot_laser\"" ) >= 0,
+		   "Academy campaign Seeker profile lost a flight, team or sensing field" );
 	idDict arena;
 	arena.Set( "fullName", "Arena Guard" );
 	arena.Set( "playerTeam", "team_enemy" );

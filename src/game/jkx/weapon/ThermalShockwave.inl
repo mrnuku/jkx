@@ -77,7 +77,8 @@ void jkxThermalShockwave::DrawRings( const idDict *profile, bool impact, int see
 	const int count	  = profile ? idMath::ClampInt( 0, 4, profile->GetInt( "rings", "2" ) ) : 0;
 	for ( int i = 0; i < count; ++i ) {
 		if ( !jkx::ImpactVisibleJK3( profile->GetFloat( va( "cull%d", i ) ),
-									 spawnArgs.GetFloat( "impactDistanceSquared" ) ) ) {
+									 spawnArgs.GetFloat( "impactDistanceSquared" ),
+									 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 			continue;
 		}
 		const int age  = elapsed - profile->GetInt( va( "delay%d", i ) );
@@ -123,7 +124,8 @@ void jkxThermalShockwave::DrawCylinder( int ring, const idDict &profile, float a
 	if ( view ) {
 		const bool	 academyArena = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 		const idVec3 delta		  = base - view->vieworg;
-		if ( !jkx::CylinderInView( academyArena, delta * view->viewaxis[ 0 ], delta.LengthSqr( ) ) ) {
+		const float	 nearCull	  = academyArena ? cvarSystem->GetCVarFloat( "fx_nearCull" ) : 0.0f;
+		if ( !jkx::CylinderInView( academyArena, delta * view->viewaxis[ 0 ], delta.LengthSqr( ), nearCull ) ) {
 			// CCylinder::Update keeps its original clock while outside the view.
 			if ( handles[ ring ] != -1 ) {
 				gameRenderWorld->FreeEntityDef( handles[ ring ] );

@@ -38,6 +38,17 @@ struct SElecWork {
 };
 
 namespace {
+// Academy compares squared sprite distance directly against fx_nearCull.
+// The game module owns the archived setting. Keep its default while the
+// module is unavailable, and share the engine's live CVar record.
+static float AcademyNearCull( float defaultSquared ) {
+	static idCVar *nearCull = NULL;
+	if ( !nearCull && cvarSystem ) {
+		nearCull = cvarSystem->Find( "fx_nearCull" );
+	}
+	return nearCull ? nearCull->GetFloat( ) : defaultSquared;
+}
+
 ID_INLINE int BSE_GetFrameCounterMode() {
 	// openQ4: asked for every particle a draw skips (an emitter's particles are
 	// born up to BSE_FUTURE ahead, so each is skipped once), and the by-name
@@ -1549,17 +1560,23 @@ bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const
 	pt->mpRotateEnvelope->Evaluate(mRotationEnv, evalTime, mOneOverDuration, &rotation);
 	if ( GetFlag( PTFLAG_RAVEN_CLOCK ) ) {
 		// CParticle::Cull gates the entire quad, even with no rotationDelta.
-		// Academy MP compares squared distance directly to fx_nearCull (16).
 		const idVec3 relative = WorldFromLocal( effect, pos ) - effect->GetViewOrg( );
 		const float	 forward	 = relative * effect->GetViewAxis( )[ 0 ];
 		const bool	 arena		 = game && game->IsMultiplayer( );
-		const float	 nearSquared = arena ? pt->mRotationNearSquared : 16.0f * 16.0f;
-		if ( !openq4::bse::RavenSpriteVisible( forward, relative.LengthSqr( ), nearSquared ) ) {
+		const float	 nearSquared = !arena							 ? 16.0f * 16.0f
+								   : pt->mRavenAcademy				 ? AcademyNearCull( 16.0f )
+								   : pt->mRotationNearSquared > 0.0f ? pt->mRotationNearSquared
+																	 : 12.0f * 12.0f;
+		const bool	 visible	 = openq4::bse::RavenSpriteVisible( forward, relative.LengthSqr( ), nearSquared );
+		// Outcast MP updates spin before the draw cull. The campaigns and
+		// Academy MP only advance visible sprites.
+		if ( visible || ( arena && !pt->mRavenAcademy ) ) {
+			mSpriteRotation.Advance( effect->GetPresentationMsec( ), effect->GetPresentationStep( ),
+									 arena && pt->mRotationDecay, 0.0f, 0.0f, 0.0f );
+		}
+		if ( !visible ) {
 			return false;
 		}
-		// Academy's shared flame template decays its spin only in codemp.
-		mSpriteRotation.Advance( effect->GetPresentationMsec( ), effect->GetPresentationStep( ),
-								 arena && pt->mRotationDecay, forward, relative.LengthSqr( ), nearSquared );
 		rotation += DEG2RAD( mSpriteRotation.degrees );
 	}
 
@@ -1813,10 +1830,12 @@ bool rvOrientedParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, con
 		const idVec3 relative = WorldFromLocal( effect, position ) - effect->GetViewOrg( );
 		const float	 forward  = relative * effect->GetViewAxis( )[ 0 ];
 		const bool	 arena	  = game && game->IsMultiplayer( );
-		const bool	 visible =
-			openq4::bse::QuadVisible( forward, relative.LengthSqr( ), arena, pt->mRotationNearSquared );
+		// COrientedParticle disables Academy's near check entirely. Outcast
+		// keeps a larger near radius on quads than on ordinary particles.
+		const bool visible =
+			openq4::bse::QuadVisible( forward, relative.LengthSqr( ), arena, pt->mRavenAcademy ? 0.0f : 16.0f * 16.0f );
 		// In Outcast MP rotation advances in Update even when Draw is culled.
-		const bool advanceHidden = arena && pt->mRotationNearSquared > 0.0f;
+		const bool advanceHidden = arena && !pt->mRavenAcademy;
 		if ( visible || advanceHidden ) {
 			mSpin.Advance( effect->GetPresentationMsec( ), effect->GetPresentationStep( ), arena && pt->mRotationDecay,
 						   0.0f, 0.0f, 0.0f );
@@ -1940,7 +1959,7 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 		if ( cylinder.z > 0 && game && game->IsMultiplayer( ) ) {
 			const idVec3 relative = WorldFromLocal( effect, position ) - effect->GetViewOrg( );
 			if ( !openq4::bse::RavenSpriteVisible( relative * effect->GetViewAxis( )[ 0 ], relative.LengthSqr( ),
-												   cylinder.z ) ) {
+												   AcademyNearCull( cylinder.z ) ) ) {
 				return false;
 			}
 		}

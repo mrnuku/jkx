@@ -9364,3 +9364,17 @@ Vehicle media importer requires the absent ships/bomb_launch and ships/yt_turbom
 Release and staged game DLL SHA-256 `FEBF94D5719C468FE5FD066041D49CC0EE82766764D3098A2127E8AFAE100A53` agreed. The retained UI gate passed, including 1,492 checks in its main set, along with 119 native scene checks and 163 scrollbar checks. Native combat, RBSP, Raven text and BSE particle math passed. The native bolt-effects export added the seven-stage walker graph and eight dependencies per title in the staged runtime. No live verification credit.
 
 Implementation and dependency review covered config, menu, action, preview, scene, script, duel, fx-clock, fx-sample, fx-draw, ambient, mounted-fire, flight and droid. Regression-only coverage included mount (RiderXL), pose and death (H4ReplicaTest) and orders (GaitXL). Keep model and camera checks pending until live qualification.
+
+### XL407 Classic video and effect visibility
+
+PC setup.menu opens the Video group. The RmlUi front end follows each title's 640 by 480 row positions, choice order, right-click direction and separate Apply button. Academy drops 960 by 720 and adds surround. UI_Update presets share videoDraft_t with in-game Setup (ee1b56b1f, 9364b1e53). Preserve custom sizes on unrelated changes. Discard executes only the deferred navigation tail, Escape reopens Video, Apply returns to the main menu. Keep the native display editor for widescreen and renderer-specific options. Legacy depth, LOD, texture bits, detailed shader and GL extension slots are inactive. Check framing, focus, restart and native return live.
+
+Outcast MP FxUtil.cpp update precedes FxPrimitives.cpp culling. Its evaluated sprites continue spinning behind the viewer. Outcast MP and both campaigns leave CCylinder visible. Academy codemp/client/fxprimitives.cpp compares the squared distance directly to fx_nearCull (default 16, four units), with separate trace and oriented paths. Academy arena fxtemplate.cpp ignores cullrange, including the mounted mark and thermal rings. Keep campaign range rejection. Retain the enhanced beam. Check camera crossing, fx_nearCull 0/16/64, moving contacts and distant marks on the refreshed effects. Generic attached radius curves remain open.
+
+The Academy archives assets0 through assets3 contain no gfx/world/bhaze. The cloud importer requires that source before checking the disk, curved tube and alternate scroll at the authored origin. The separate weather command and player gust behavior are outside this media dependency.
+
+#### XL407 qualification
+
+Release and staged game DLL SHA-256 `0FA48F14254443BB0D01134083B8B0BD14128556AA9DAC5DC85A2666424A7CE4` matched. The settings document in the staged base package matched the generated source. Native classic-controls appended Academy's main-menu return line in all four retail languages while retaining previous entries. Both bolt-effects exports passed the existing file identity checks for unaffected inputs.
+
+The retained interface gate passed 1,572 primary checks. Native scene (119), scrollbar (163), combat, particle math, Raven text and RBSP checks passed. The grouped work spans menu, config, action, fx-clock, fx-sample, fx-draw, mounted-fire, ambient, world, droid, scene and script. MatchXL (join), GaitXL (orders), H4ReplicaTest (pose and death) and RiderXL (mount) remain regression checks only. The Pit and Yavin1b runs checked the controlled script sequence. They do not establish visual menu, particle, remote actor or mechanical profile parity.

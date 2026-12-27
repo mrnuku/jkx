@@ -171,6 +171,7 @@ rvParticleTemplate& rvParticleTemplate::operator=(const rvParticleTemplate& __th
 	mRavenMuzzleQuad	 = __that.mRavenMuzzleQuad;
 	mRotationDelta		 = __that.mRotationDelta;
 	mRotationNearSquared = __that.mRotationNearSquared;
+	mRavenAcademy		 = __that.mRavenAcademy;
 	mRotationDecay		 = __that.mRotationDecay;
 	mAlphaCurve			 = __that.mAlphaCurve;
 	mSizeCurve			 = __that.mSizeCurve;
@@ -382,6 +383,8 @@ bool rvSegmentTemplate::Finish(rvDeclEffect* effect)
 				return false;
 			}
 			mParticleTemplate.mFlags |= PTFLAG_RAVEN_CLOCK;
+			// The same Academy declaration may be drawn in either mode.
+			mParticleTemplate.mRavenAcademy = GetRavenAcademyCount( );
 		}
 		v3->mFlags &= 0xFFF7FFFF;
 	}

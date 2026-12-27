@@ -771,10 +771,12 @@ def load_browser(doc, rows, chosen, root):
     return group("jk-load-panel", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [frame])
 
 
-def video_warning(doc, live, can_apply):
+def video_warning(doc, live, can_apply, setup=False):
     """vid_warning.menu defers navigation while display edits are pending."""
-    doc.state["jk.warningHint"] = {"type": "number", "initial": -1}
-    doc.detail = {"state": "jk.warningHint", "none": -1}
+    hint_state = "summary.section" if setup else "jk.warningHint"
+    if not setup:
+        doc.state[hint_state] = {"type": "number", "initial": -1}
+        doc.detail = {"state": hint_state, "none": -1}
     pages = []
     for title in (2, 3):
         ja = title == 3
@@ -819,19 +821,19 @@ def video_warning(doc, live, can_apply):
             hint = text(index + 1, rect(10, 360 if ja else 450, 620, 20),
                         [1, .682, 0, .8] if ja else yellow, 16)
             doc.bind(button + ".hint", hint["id"], "display",
-                     _sel(_eq(_s("jk.warningHint"), index), "block", "none"))
+                     _sel(_eq(_s(hint_state), index), "block", "none"))
             hint["properties"]["display"] = keyword("none")
             nodes.append(hint)
             x = 180 if index == 3 else 340
             nodes.append(group(button, {**rect(x if ja else x + 1, 380 if ja else 387, 120, 24 if ja else 32),
                                         "opacity": number(1)},
-                               [glow, caption], control={"role": "button", "label": key(index), "event": event,
+                               [glow, caption], control={"role": "button", "label": key(index), "event": ("jk-" + event if setup else event),
                                                          "detail": index, "states": states}))
         frame = group(name + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                          "margin-left": length(-480)}, nodes)
         doc.bind(name + ".visible", name, "display", _sel(visible, "block", "none"))
         pages.append(group(name, {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, .65])},
-                           [frame], modal={"initialFocus": name + "-discard", "back": "continueEditing"}))
+                           [frame], modal={"initialFocus": name + "-discard", "back": "jk-cancel-tail" if setup else "continueEditing"}))
     return pages
 
 
@@ -1000,6 +1002,90 @@ def _driver_info(doc, prefix, ja, art, caption, rect, detail):
                          modal={"initialFocus": panel + "-done", "back": "jk-driver-escape"})
 
 
+def _video_panel(doc, prefix, ja, art, caption, rect, detail):
+    """The PC setup.menu video group. Retain the slots for legacy renderer options."""
+    panel = prefix + "video1"
+    base = 91210113 if ja else 90070111
+    x, y, w, edge, step = (260, 188, 340, 174, 14) if ja else (305, 171, 300, 165, 20)
+    idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
+    focus = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
+    nodes = []
+    modes = (3, 4, 6, 7, 8, 9, 10, 12) if ja else tuple(range(3, 11))
+    rows = [(17, 0, 5, "Preset", range(5), 0), (19, 2, 15, "Mode", modes, 7),
+            (20, 3, 20, None, (), 0), (21, 4, 24, "Full", (0, 1), 22),
+            (22, 5, 29, None, (), 0), (23, 6, 32, "Detail", (3, 2, 1, 0), 26),
+            (24, 7, 34, None, (), 0), (25, 8, 38, "Filter", (1, 0), 36),
+            (26, 9, 40, None, (), 0)]
+    rows.append((27, 10, 42, "Sync", (0, 1), 22) if ja else (18, 1, 45, None, (), 0))
+    for row, slot, offset, prop, choices, first in rows:
+        key = base + offset
+        name = f"{panel}-{row}"
+        top = y + slot * step
+        if not prop:
+            nodes.append(caption(name, key, rect(x, top, edge, 18), [.35, .35, .48, 1], 16, "right"))
+            continue
+        children = [caption(name + "-label", key, rect(0, 0, edge, 18), idle, 16, "right")]
+        field = "jk.v" + prop
+        doc.state[field] = {"type": "number", "initial": -1}
+        selected = _s(field)
+        box = {**rect(edge + 8, 0, w - edge - 8, 19), "display": keyword("none")}
+        for i, value in enumerate(choices):
+            ident = name + "-value" + str(i)
+            option = 31 if row == 23 and i == 3 else first + i
+            children.append(caption(ident, base + option, box, idle, 16, "left"))
+            doc.bind(ident + ".show", ident, "display", _sel(_eq(selected, value), "block", "none"))
+        if row == 19:
+            ident = name + "-size"
+            children.append(caption(ident, 200001, box, idle, 16, "left"))
+            doc.bind(ident + ".value", ident, "text", _s("jk.vSize"))
+            native = _eq(selected, -1)
+            native = _sel(_eq(selected, 5 if ja else 12), True, native)
+            doc.bind(ident + ".show", ident, "display", _sel(native, "block", "none"))
+        for event, step_value in ((name, row), ("onRightClick::" + name, -row)):
+            doc.events[event] = [{"op": "setState", "values": {"jk.videoRow": step_value, "jk.optionTitle": 3 if ja else 2}},
+                                 {"op": "action", "action": "jkVideo"}]
+        states = doc.states(name, {
+            state: [(child["id"], "color", colour(focus if hot else idle)) for child in children]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        nodes.append(group(name, rect(x, top, w, step), children, control={
+            "role": "button", "label": "#str_" + str(key), "detail": detail(name, key + 1), "states": states, "event": name}))
+
+    def command(suffix, action, key, box, tint, hint=None):
+        name = panel + suffix
+        glow = art(name + "-glow", "menu_buttonback", {**FULL, "opacity": number(0)})
+        text = caption(name + "-label", key, rect(0, (box[3]-16)/2, box[2], 20), tint, 17)
+        states = doc.states(name, {
+            state: [(glow["id"], "opacity", number(1 if hot else 0)),
+                    (text["id"], "color", colour([1, 1, 1, 1] if hot else tint))]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        control = {"role": "button", "label": "#str_" + str(key), "states": states, "action": action}
+        if hint:
+            control["detail"] = detail(name, hint)
+        return group(name, rect(*box), [glow, text], control=control)
+
+    apply = command("-apply", "jkApply", base + (46 if ja else 44),
+                    (260, 384, 340, 14) if ja else (120, 383, 170, 30), [1, 0, 0, 1])
+    apply["properties"]["display"] = keyword("none")
+    doc.bind(panel + ".apply", apply["id"], "display", _sel(_s("jk.dirty"), "block", "none"))
+    nodes.append(apply)
+    nodes.append(command("-display", "settingsDisplay", 229900, (450, 354, 150, 21) if ja else (455, 383, 150, 21), idle))
+    confirm = []
+    for i, index in enumerate((48, 73, 49) if ja else (71, 70, 49)):
+        confirm.append(caption(panel + "-prompt" + str(i), base + index,
+                               rect(305, 230 + i * 27, 290, 22), idle, 17))
+    for suffix, action, index, left in (("-no", "jkApplyNo", 52, 305), ("-yes", "jkApplyYes", 50, 467)):
+        confirm.append(command(suffix, action, base + index, (left, 386, 120, 32),
+                               [1, .682, 0, 1] if ja else [.65, .65, 1, 1], 91210184 if ja and index == 50 else base + index + 1))
+    doc.bind(panel + ".confirm", panel + "-confirm", "display", _sel(_s("jk.confirm"), "block", "none"))
+    doc.bind(panel + ".show", panel, "display",
+             _sel(_and(_s("jk.video"), _and(_not(_s("jk.reset")), _not(_s("jk.confirm")))), "block", "none"))
+    return [group(panel, {**FULL, "display": keyword("none")}, nodes),
+            group(panel + "-confirm", {**FULL, "display": keyword("none")}, confirm,
+                  modal={"initialFocus": panel + "-no", "back": "jk-apply-cancel"})]
+
+
 def _more_video(doc, prefix, ja, art, caption, rect, detail):
     """The PC video2 group edits live controls without applying a Video 1 preset."""
     panel = prefix + "video2"
@@ -1102,9 +1188,17 @@ def setup_pages(doc, stock_nodes):
                              "arguments": {"command": verb, "value": {"input": "value"}}}
     doc.events["jk-setup-more"] = [{"op": "setState", "values": {"jk.option": 35}},
                                    {"op": "action", "action": "jkOptions"}]
-    for route in ("video",):
-        doc.events["jk-setup-" + route] = [{"op": "setState", "values": {"jk.more": route == "more"}},
-                                           {"op": "action", "action": "settingsDisplay"}]
+    for flag in ("video", "dirty", "defer", "confirm"):
+        doc.state["jk." + flag] = {"type": "boolean", "initial": False}
+    doc.state["jk.vSize"] = {"type": "string", "initial": ""}
+    doc.state["jk.videoRow"] = {"type": "number", "initial": 0}
+    doc.state["jk.tail"] = {"type": "string", "initial": ""}
+    for verb in ("jkVideo", "jkApply", "jkApplyNo", "jkApplyYes", "jkKeep", "jkDiscard"):
+        doc.session(verb, verb)
+    doc.events["jk-setup-video"] = [{"op": "setState", "values": {"jk.videoRow": 0}},
+                                    {"op": "action", "action": "jkVideo"}]
+    for event, action in (("jk-apply-cancel", "jkApplyNo"), ("jk-cancel-tail", "back"), ("jk-discard", "jkDiscard"), ("jk-applyExit", "jkKeep")):
+        doc.events[event] = [{"op": "action", "action": action}]
 
     def rect(x, y, w, h):
         return absolute(left=x * 1.5, top=y * 1.5, width=w * 1.5, height=h * 1.5)
@@ -1185,6 +1279,7 @@ def setup_pages(doc, stock_nodes):
         opener, driver = _driver_info(doc, prefix, ja, art, caption, rect, description)
         second = _more_video(doc, prefix, ja, art, caption, rect, description)
         second["children"].append(opener)
+        nodes.extend(_video_panel(doc, prefix, ja, art, caption, rect, description))
         nodes.append(second)
         nodes.append(_game_panel(doc, prefix, ja, caption, rect, description))
         nodes.append(_sound_panel(doc, prefix, ja, art, caption, rect, description))
@@ -1216,4 +1311,5 @@ def setup_pages(doc, stock_nodes):
                 focus.append({"op": "if", "condition": _s("from_" + section),
                               "then": [{"op": "focus", "control": control}]})
         doc.events["onActivate"].append({"op": "if", "condition": visible, "then": focus})
+    pages.extend(video_warning(doc, _s("jk.defer"), _s("jk.defer"), setup=True))
     return pages

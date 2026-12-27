@@ -107,10 +107,11 @@ static bool ExportBoltCone( assetSet_t &assets, bool walker, uint64_t &work, uin
 		}
 		RunnerParticle( fx, glow, 0, root + "_glow", arena != 0 );
 		RunnerBurst( fx, cone, "cone", 0 );
-		fx += va( "\nmodel { duration %g,%g ravenCylinder ( 1 1 16 ) material \"%s\" model \"%s\"\n"
+		// Outcast CCylinder::Cull never discards the shell, even in MP.
+		fx += va( "\nmodel { duration %g,%g ravenCylinder ( 1 1 %d ) material \"%s\" model \"%s\"\n"
 				  "start { size { box %g,%g,1,%g,%g,1 } ",
-				  cone.life[ 0 ] * .001f, cone.life[ 1 ] * .001f, root.c_str( ), model.c_str( ), cone.length[ 0 ],
-				  cone.nearRadius[ 0 ], cone.length[ 1 ], cone.nearRadius[ 1 ] );
+				  cone.life[ 0 ] * .001f, cone.life[ 1 ] * .001f, outputNamespace.academy ? 16 : 0, root.c_str( ),
+				  model.c_str( ), cone.length[ 0 ], cone.nearRadius[ 0 ], cone.length[ 1 ], cone.nearRadius[ 1 ] );
 		RunnerVector( fx, "position", cone.origin );
 		fx += "} } }\n}\n";
 	}

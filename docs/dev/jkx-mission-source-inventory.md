@@ -4216,3 +4216,13 @@ Academy arena Q3_SetAnimUpper and Q3_SetAnimLower use separate replacement tasks
 ### XL406 Driver info and script assignments
 
 Academy arena g_ICARUScb.c Q3_SetAnimUpper and Q3_SetAnimLower admit the global animTable name before BG_SetAnim can fail. The server checks all 1,543 Raven d71d53e names without case sensitivity and resolves the canonical clip against the receiver. A recognized but unavailable clip still replaces the assigned channel task without changing its hold or broadcasting a pose. Reject names present only in a local animation bank. Keep the droid fallback and paired-task release from XL404. Other variants retain their own paths. Check the named wait, replacement and late join during a held pose.
+
+### XL407 Classic video and effect visibility
+
+Both MP movers replicate their parametric transform on first relevance. Academy ROFF stops trajectories without replaying prior notes at join. The Academy nonmover Q3_Play receiver still needs an authoritative trajectory and snapshot. No MP or Siege PLAY_ROFF caller was found in the installed IBI inventory. Check late join and nonmover events separately.
+
+The task restore fixture now registers a camera skip, inserts a callback on an independent script runner, requests stopSound and flushes the receiver after load. Require waiting, armed, stopped and continued with neither a stale return nor camera owner.
+
+Yavin1b passed a live skip after save and load in the staged Vulkan runtime. With sound enabled and volume zero, task_restore_jk3.log records RESTORE_FLUSH waiting before save, then armed, skipped fixture_skip, stopped and continued. No stale receiver or camera return. Disabling the sound system entirely prevented voice registration in the first attempt. The fixture uses a controlled registered skip and independent receiver, not an authored campaign exit. Dynamic script names outside the linked program set remain open.
+
+Pit passed the same registered skip with a live receiver. Both isolated charge-light logs (task_restore_jk2.log and task_restore_jk3.log) recorded the four ordered FLUSH markers and TASK_RESTORE_END. The fixture enables the sound system with the master and music volumes at zero. It explicitly turns off automatic skipping before requesting the registered skip.

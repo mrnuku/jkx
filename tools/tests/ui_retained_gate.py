@@ -167,6 +167,8 @@ struct glconfig_t {
     const char* extensions_string = nullptr;
 };
 struct DriverFixture {
+    int GetScreenWidth() { return 3840; }
+    int GetScreenHeight() { return 2160; }
     glconfig_t config;
     const glconfig_t& GetGLConfig() { return config; }
 } displayFixture;
@@ -1448,6 +1450,33 @@ int main() {
         s.HandleRetainedSessionRequest(page,"jkMixer");
         CHECK(page->state["jk.mix"]!="1");
         page->state["jk.setup"]=std::to_string(title);
+        CHECK(page->state["jk.video"]=="1" && page->state["jk.vSize"]=="3840 x 2160");
+        page->state["jk.optionTitle"]=std::to_string(title);
+        auto video = [&](int row){ page->state["jk.videoRow"]=std::to_string(row); s.HandleRetainedSessionRequest(page,"jkVideo"); };
+        video(19);
+        CHECK(page->state["jk.vMode"]=="3" && page->state["jk.dirty"]=="1");
+        video(-19);
+        CHECK(page->state["jk.vMode"]==(title==3?"12":"4"));
+        video(17);
+        CHECK(page->state["jk.vMode"]=="4" && page->state["jk.vFull"]=="1");
+        s.HandleRetainedSessionRequest(page,"jkApply");
+        CHECK(page->state["jk.confirm"]=="1");
+        s.HandleRetainedSessionRequest(page,"jkApplyNo");
+        CHECK(page->state["jk.confirm"]=="0" && page->state["jk.dirty"]=="1");
+        s.HandleRetainedSessionRequest(page,"jkMixer");
+        CHECK(page->state["jk.defer"]=="1" && page->state["jk.mix"]=="0");
+        s.HandleRetainedSessionRequest(page,"jkDiscard");
+        CHECK(page->state["jk.defer"]=="0" && page->state["jk.mix"]=="1" && page->state["jk.dirty"]=="0");
+        video(0);
+        const auto oldMode=cvarSystemObject.strings["r_mode"];
+        video(21);
+        s.HandleRetainedSessionRequest(page,"jkMixer");
+        s.HandleRetainedSessionRequest(page,"settingsBack");
+        CHECK(page->state["jk.defer"]=="0" && page->state["jk.video"]=="1" && page->state["jk.dirty"]=="0");
+        video(21);
+        Session_CampaignVideo(page, title==3, 1);
+        CHECK(cvarSystemObject.strings["r_mode"]==oldMode && page->state["jk.dirty"]=="0");
+        page->state["jk.optionTitle"]="0";
         cvarSystemObject.strings["s_volume"]="1.5";
         s.HandleRetainedSessionRequest(page,"jkMixer");
         CHECK(page->state["jk.mix"]=="1" && page->state["audio.volume"]=="150");
@@ -6951,7 +6980,7 @@ def main() -> int:
     assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
         {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
-         'jkDriver':'jkDriver','jkDriverEscape':'jkDriverEscape','jkDriverDone':'jkDriverDone','jkOptions': 'jkOptions', 'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
+         'jkVideo':'jkVideo','jkApply':'jkApply','jkApplyYes':'jkApplyYes','jkApplyNo':'jkApplyNo','jkKeep':'jkKeep','jkDiscard':'jkDiscard','jkDriver':'jkDriver','jkDriverEscape':'jkDriverEscape','jkDriverDone':'jkDriverDone','jkOptions': 'jkOptions', 'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
     for verb in ('jkGamma', 'jkFilter'):
         assert settings_document['actions'][verb]['arguments']['command'] == verb
     for verb in ('audioVolume', 'audioMusic', 'audioDialogue'):
@@ -7344,6 +7373,7 @@ def main() -> int:
     create_presets = menu[presets_start:menu.index("// A setting's value as the page offers it.", presets_start)]
     bodies = [gate_functions, tables, campaign_page, weapon_order,
               (ROOT / 'src/framework/CampaignOptions.h').read_text(encoding="utf-8").replace("#pragma once", ""),
+              function_body(menu, 'static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row ) {'),
               function_body(menu, 'static void Session_CampaignDriver('),
               function_body(menu, 'static void Session_CampaignOptions('),
               (ROOT / 'src/framework/ArenaDraft.h').read_text(encoding="utf-8").replace("#pragma once", ""),
