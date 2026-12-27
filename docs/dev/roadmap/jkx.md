@@ -2606,9 +2606,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule a3e5106e76a67f88e6e0884fcef9443d70952317dc38871aaca139ade392f5da -->
+<!-- XL schedule 6a05389eb7368a420332985264210e10b8e483dc59393278585f7f899dcbe637 -->
 
-XL0 found 154 actionable outcomes in 20 batches, 51 blocked and 117 inactive. The placement review covers 9,850 active JKX targets, including 490 scope conflicts. File reviews include 124 candidates, 394 mixed and 34 irregular files.
+XL0 found 154 actionable outcomes in 20 batches, 51 blocked and 117 inactive. The placement review covers 9,857 active JKX targets, including 490 scope conflicts. File reviews include 124 candidates, 395 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2618,9 +2618,9 @@ XL0 found 154 actionable outcomes in 20 batches, 51 blocked and 117 inactive. Th
 | XL4 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 1 | 0 |
 | XL5 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 10 | 203 |
 | XL6 | action | Menu action routing and delayed scripts | menu | 7 | 6 | 7 | 6 | 0 | 7 | 8 |
-| XL7 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 12 | 0 |
+| XL7 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 13 | 0 |
 | XL8 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 16 | 1 |
-| XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 3 | 1 | 1 | 11 | 2 |
+| XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 3 | 1 | 1 | 12 | 2 |
 | XL10 | join | Server discovery and match setup | config | 0 | 1 | 0 | 1 | 1 | 3 | 0 |
 | XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL12 | world | Scene submission, submaps and weather | — | 0 | 1 | 4 | 4 | 3 | 10 | 0 |
@@ -2644,7 +2644,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | mission | 7 | 7 | 19 |
 | presentation | 15 | 43 | 16 |
 | player | 11 | 21 | 9 |
-| weapon | 6 | 30 | 9 |
+| weapon | 6 | 29 | 9 |
 | saber | 15 | 25 | 4 |
 | world | 15 | 44 | 4 |
 | npc | 11 | 30 | 1 |

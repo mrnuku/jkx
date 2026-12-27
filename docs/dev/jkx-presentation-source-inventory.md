@@ -9310,3 +9310,19 @@ Classic Setup follows the PC setup and ingamesetup menus and both arena ingame_s
 Outcast retained hosting uses the JK2MP Advanced popup dimensions, password state and countdown controls. PublishArenaSlots and HandleRetainedCreateServerRequest retain native limits and leave Academy separate. Downloads, ping restrictions and live reopening still need review.
 
 Bowcaster flight retains the enhanced beam and restores the authored shot cylinder and glow in both titles and modes. BindWalkerShotSP selects the AT-ST side shot before pilot handoff in both campaigns. ExportBoltCone and PresentBoltCone preserve independent line stages, scroll and model axes. Native BSE clamps the implicit Outcast millisecond to two, Academy specifies ten. Check moving heads, muzzle handoff and lifetime live.
+
+#### XL404 grouped qualification
+
+Release and staged game DLL SHA-256 `2B77251F8BE1847AB21A766BD67990378CC75881ED6389594A87097609F15406` matched. The generated screens check, 1,393 retained gate checks, 163 interaction checks, 119 scene checks, RBSP, Raven text, BSE particle math and combat policy fixtures passed. Native bolt and control exports ran against both retail effect sets and the four Outcast control translations. This is source and fixture evidence only.
+
+The changed paths covered config, action, menu, join, script, scene, fx-clock, fx-draw, ambient, mount, flight and mounted-fire. Five adjacent queues received deterministic regression coverage only.
+
+| Queue | Release fixture | Pending observation |
+|---|---|---|
+| fx-sample | XL80Effects portal sound gates | Delayed sound after emitter movement |
+| orders | GaitXL Academy movement speed selection | Foot planting during remote playback |
+| death | H4ReplicaTest ragdoll threshold at 400 and 401 | Live pilot release and landing |
+| droid | X20DroidTest head yaw and eye gates | Rig-specific alignment |
+| duel | N18InfantryTest Academy burst and debounce deadlines | Remote shot cue and projectile timing |
+
+No full outcome was promoted by these checks. Compare the Classic menus with the original layouts in play and exercise the voice switch on an active line before marking visual or audio parity.
