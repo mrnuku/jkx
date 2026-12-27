@@ -847,7 +847,8 @@ def quick_bot_button(doc: Document, ident: str, event: str, caption: dict, glow_
 
     glow = picture(ident + "-glow", "", {**glow_box, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
     doc.bind(ident + ".glow", glow["id"], "image", {"op": "select", "args": [
-        available, "q4-decl/jk3/controls/menu_buttonback", ""]})
+        available, {"op": "select", "args": [{"state": "create.draft.academy"},
+            "q4-decl/jk3/controls/menu_buttonback", "q4-decl/jk2/controls/menu_buttonback"]}, ""]})
     states = doc.states(ident, {state: [(glow["id"], "opacity", number(alpha))] for state, alpha in
                                 [("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1)]})
     if slot:
@@ -859,27 +860,32 @@ def quick_bot_button(doc: Document, ident: str, event: str, caption: dict, glow_
                                                        "label": "#str_42926" if event == "quickBotsHide" else "#str_231231"})
 
 
-def arena_popup(doc: Document, *, advanced=False) -> dict:
-    """Academy quickbots.menu, reached from quickgame2's Select Bots action."""
+def arena_popup(doc: Document, *, advanced=False, outcast=False) -> dict:
+    """Both titles use advancedcreateserver.menu. Academy also has quickbots.menu."""
     from build_retained_screens import ASPECT_STATE, TEXT_STATE, picture
 
     name = "advanced" if advanced else "quickBots"
     prefix = "advanced" if advanced else "quick"
-    panel = "advanced-server" if advanced else "quick-bots"
+    panel = "outcast-server" if outcast else "advanced-server" if advanced else "quick-bots"
     flag = name + ".visible"
     doc.state[flag] = {"type": "boolean", "initial": False}
     visible = {"op": "&&", "args": [{"state": flag}, {"state": "create.draft." + prefix}]}
     for action, opened in (("Show", True), ("Hide", False)):
         doc.events[name + action] = [{"op": "setState", "values": {flag: opened}}]
-    # Both popups are centered on the same 640x480 virtual canvas.
-    width = 560 if advanced else 440
+    if advanced:
+        title = {"state": "create.draft.academy"}
+        visible = {"op": "&&", "args": [visible, {"op": "!", "args": [title]} if outcast else title]}
+    if outcast:
+        prefix = "outcast"
+    # Outcast's smaller frame is 10 virtual pixels above screen center.
+    width, height = (340, 300) if outcast else (560, 380) if advanced else (440, 380)
     half = {"op": "*", "args": [{"state": ASPECT_STATE}, 360]}
     scale = {"op": "min", "args": [U, {"op": "/", "args": [half, width/2+5]}]}
 
     def scaled(n):
         return {"op": "*", "args": [scale, n]}
 
-    def box(x, y, w, h, parent_w=width, parent_h=380):
+    def box(x, y, w, h, parent_w=width, parent_h=height):
         return absolute(length(100*x/parent_w, "%"), length(100*y/parent_h, "%"),
                         length(100*w/parent_w, "%"), length(100*h/parent_h, "%"))
 
@@ -893,11 +899,13 @@ def arena_popup(doc: Document, *, advanced=False) -> dict:
             doc.bind(name + "." + prop, name, prop, {"op": "/", "args": [scaled(amount), {"state": TEXT_STATE}]})
         return label_node
 
-    elements = advanced_rules(doc, visible, box, ink) if advanced else quick_bots(doc, visible, box, ink)
-    frame = group(panel + "-panel", absolute(0, 0, width*U, 380*U), elements)
+    elements = (advanced_rules(doc, visible, box, ink, outcast) if advanced else quick_bots(doc, visible, box, ink))
+    frame = group(panel + "-panel", absolute(0, 0, width*U, height*U), elements)
     edges = []
-    for axis, dim, center, span in (("left", "width", half, width/2), ("top", "height", 360, 190)):
+    for axis, dim, center, span in (("left", "width", half, width/2), ("top", "height", 360, height/2)):
         edge = {"op": "-", "args": [center, scaled(span)]}
+        if outcast and axis == "top":
+            edge = {"op": "-", "args": [edge, scaled(10)]}
         doc.bind(prefix + "." + axis, frame["id"], axis, edge)
         doc.bind(prefix + "." + dim, frame["id"], dim, scaled(2*span))
         # outOfBoundsClick dismisses only clicks beyond the frame, never
@@ -909,8 +917,9 @@ def arena_popup(doc: Document, *, advanced=False) -> dict:
                                         ("default", "disabled", "hover", "focus", "pressed")})
             edges.append(group(ident, {**bounds, side: length(0), "opacity": number(1)}, control={
                 "role": "button", "label": "#str_42926", "focusable": False, "event": name + "Hide", "states": states}))
-            doc.bind(ident + ".extent", ident, dim, edge)
-    modal = group(panel, dict(FULL), [*edges, frame], modal={"initialFocus": "advanced-done" if advanced else "quick-bot1", "back": name + "Hide"})
+            extent = {"op": "+", "args": [edge, scaled(20)]} if outcast and side == "bottom" else edge
+            doc.bind(ident + ".extent", ident, dim, extent)
+    modal = group(panel, dict(FULL), [*edges, frame], modal={"initialFocus": prefix + "-done" if advanced else "quick-bot1", "back": name + "Hide"})
     show_when(doc, modal, visible)
     return modal
 
@@ -953,23 +962,37 @@ def quick_bots(doc, visible, box, ink):
     return elements
 
 
-def advanced_rules(doc, visible, box, ink):
-    """Academy advancedcreateserver.menu. The filled panel extends below the click bounds."""
+def advanced_rules(doc, visible, box, ink, outcast):
+    """Use the authored frame, split columns and invisible rows for each release."""
     from build_retained_screens import picture
 
-    sky, gold = [.549, .854, 1, 1], [1, .682, 0, 1]
-    result = [group("advanced-fill", {**box(0, 0, 560, 420), "box-sizing": keyword("border-box"),
-                    "border-width": length(U), "border-color": colour([0, 0, .6, 1]),
-                    "background-color": colour([0, 0, .4, .95]), "pointer-events": keyword("none")})]
-    strip = picture("advanced-strip", "", {**box(115, 5, 330, 16), "pointer-events": keyword("none")}, fit="fill")
-    doc.bind("advanced-strip.art", strip["id"], "image", {"op": "select", "args": [
-        visible, "q4-decl/jk3/controls/menu_blendbox", ""]})
-    result += [strip, ink("advanced-title", box(115, 4, 330, 18), 14, sky, state="create.draft.advanced4")]
-    for n, (key, x, y) in enumerate(((5, 5, 35), (6, 5, 205), (4, 285, 35), (7, 285, 205))):
-        result.append(ink(f"advanced-heading{n}", box(x, y-2, 280, 20), 16, sky, state=f"create.draft.advanced{key}"))
+    page = "outcast" if outcast else "advanced"
+    material = "q4-decl/jk2/controls/" if outcast else "q4-decl/jk3/controls/"
+    sky = [1, 1, 1, 1] if outcast else [.549, .854, 1, 1]
+    accent = [.235, .882, .847, 1] if outcast else [1, .682, 0, 1]
+    result = []
+
+    def art(suffix, bounds, shader):
+        ident = page + "-" + suffix
+        result.append(picture(ident, "", {**bounds, "pointer-events": keyword("none")}, fit="fill"))
+        doc.bind(ident + ".art", ident, "image", {"op": "select", "args": [visible, material + shader, ""]})
+
+    if outcast:
+        art("frame", FULL, "menu_box_ingame")
+    else:
+        # Academy's filled background extends below the click bounds.
+        result.append(group("advanced-fill", {**box(0, 0, 560, 420), "box-sizing": keyword("border-box"),
+                      "border-width": length(U), "border-color": colour([0, 0, .6, 1]),
+                      "background-color": colour([0, 0, .4, .95]), "pointer-events": keyword("none")}))
+        for n, (key, x, y) in enumerate(((5, 5, 35), (6, 5, 205), (4, 285, 35), (7, 285, 205))):
+            result.append(ink(f"advanced-heading{n}", box(x, y-2, 280, 20), 16, sky, state=f"create.draft.advanced{key}"))
+    title_x = 5 if outcast else 115
+    art("strip", box(title_x, 5, 330, 16), "menu_blendbox")
+    result.append(ink(page + "-title", box(title_x, 4, 330, 18), 14, sky, state="create.draft.advanced4"))
 
     def description(ident, detail, state):
-        hint = ink(ident + "-hint", box(5, 376, 550, 40), 14, gold, state=state)
+        hint = ink(ident + "-hint", box(5, 238, 330, 30) if outcast else box(5, 376, 550, 40),
+                   13 if outcast else 14, accent, state=state)
         hint["properties"]["white-space"] = keyword("normal")
         show_when(doc, hint, {"op": "==", "args": [{"state": "quickBots.detail"}, detail]})
         result.append(hint)
@@ -979,10 +1002,14 @@ def advanced_rules(doc, visible, box, ink):
                  ("dualpowers", 135), ("saberlock", 175), ("jointeam", 225), ("alignment", 285))
     server = (("rotation", 55), ("allowvote", 75), ("dedicated", 95), ("password", 115), ("pure", 225),
               ("download", 245), ("minping", 265), ("maxping", 285), ("maxrate", 305), ("reconnect", 325))
+    if outcast:
+        positions = (("friendlysaber", 40), ("jointeam", 60), ("pure", 80), ("download", 100), ("saberlock", 120),
+                     ("minping", 140), ("maxping", 160), ("maxrate", 180))
+        server = ()
     extras = ("friendly", "saberonly", "saberlock", "jointeam", "allowvote", "dedicated", "password",
-              "pure", "download", "minping", "maxping", "maxrate", "reconnect")
+              "pure", "download", "minping", "maxping", "maxrate", "reconnect", "friendlysaber")
     for n, (name, y) in enumerate(positions + server):
-        ident, prefix = "advanced-" + name, "create.draft." + name
+        ident, prefix = page + "-" + name, "create.draft." + name
         active = {"state": prefix + "Available"}
         if name in extras and name not in ("friendly", "saberonly", "allowvote"):
             doc.state[prefix + "Available"] = {"type": "boolean", "initial": False}
@@ -990,15 +1017,17 @@ def advanced_rules(doc, visible, box, ink):
                 doc.state[prefix + part] = {"type": "string", "initial": ""}
         unsupported = name in ("download", "minping", "maxping", "reconnect")
         tint = [.5, .5, .5, 1] if unsupported else [1, 1, 1, 1]
-        rect = box(5 if n < len(positions) else 285, y, 280, 20)
-        prompt = ink(ident + "-prompt", box(0, 0, 165, 20, 280, 20), 14, tint, state=prefix + "Label")
+        span, split, dy = (320, 190, -3) if outcast else (280, 165, 0)
+        x = 10 if outcast else 5 if n < len(positions) else 285
+        rect = box(x, y, span, 20)
+        prompt = ink(ident + "-prompt", box(0, dy, split, 20, span, 20), 14, tint, state=prefix + "Label")
         prompt["properties"]["text-align"] = keyword("right")
         if unsupported:
             row = group(ident, {**rect, "pointer-events": keyword("none")}, [prompt])
         else:
             glow = picture(ident + "-glow", "", {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
             doc.bind(ident + ".art", glow["id"], "image", {"op": "select", "args": [
-                visible, "q4-decl/jk3/controls/menu_blendbox", ""]})
+                visible, material + "menu_blendbox", ""]})
             states = doc.states(ident, {mode: [(glow["id"], "opacity", number(0 if mode in ("default", "disabled") else 1))]
                                         for mode in ("default", "disabled", "hover", "focus", "pressed")})
             detail = 20 + n
@@ -1006,7 +1035,7 @@ def advanced_rules(doc, visible, box, ink):
                 row = advanced_field(doc, name, ident, states, rect, glow, prompt)
                 row["control"]["detail"] = detail
             else:
-                value = ink(ident + "-value", box(169, 0, 111, 20, 280, 20), 14, tint, state=prefix + "Value")
+                value = ink(ident + "-value", box(split+4, dy, span-split-4, 20, span, 20), 14, tint, state=prefix + "Value")
                 value["properties"]["text-align"] = keyword("left")
                 event = "arena" + name.capitalize()
                 if name in extras and name not in ("friendly", "saberonly", "allowvote"):
@@ -1019,12 +1048,13 @@ def advanced_rules(doc, visible, box, ink):
             description(ident, detail, prefix + "Hint")
         show_when(doc, row, active)
         result.append(row)
-    done = ink("advanced-done-label", FULL, 20, gold, state="create.draft.advanced2")
-    button = quick_bot_button(doc, "advanced-done", "advancedHide", done, box(-10, -2, 200, 34, 160, 30),
-                              box(200, 352, 160, 30), visible)
+    done = ink(page + "-done-label", FULL, 20, [.65, .65, 1, 1] if outcast else accent, state="create.draft.advanced2")
+    button = quick_bot_button(doc, page + "-done", "advancedHide", done,
+                              FULL if outcast else box(-10, -2, 200, 34, 160, 30),
+                              box(100, 267, 140, 30) if outcast else box(200, 352, 160, 30), visible)
     button["control"]["detail"] = 40
     result.append(button)
-    description("advanced-done", 40, "create.draft.advanced3")
+    description(page + "-done", 40, "create.draft.advanced3")
     return result
 
 
@@ -1316,7 +1346,8 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
     host_rows = {}
     available = {"state": "create.draft.switchAvailable"}
     for index, name in enumerate(("switch", "challenge", "alignment", "holocrons", "balance",
-                                  "rotation", "mastery", "disable", "dualpowers", "friendly", "saberonly", "allowvote")):
+                                  "rotation", "mastery", "disable", "dualpowers", "friendly", "saberonly", "allowvote",
+                                  "dedicated", "dowarmup", "warmuptime", "password")):
         ident = "arena-" + name
         prefix = "create.draft." + name
         event = "arena" + name.capitalize()
@@ -1325,11 +1356,13 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
             doc.state[prefix + "Available"] = {"type": "boolean", "initial": False}
             for part in ("Label", "Value", "Hint"):
                 doc.state[prefix + part] = {"type": "string", "initial": ""}
-            doc.events[event] = [{"op": "setState", "values": {"create.slot": 33 if name == "allowvote" else 20 + index}},
+            slot = {"allowvote": 33, "dedicated": 34, "dowarmup": 43, "warmuptime": 44, "password": 35}.get(name, 20 + index)
+            doc.events[event] = [{"op": "setState", "values": {"create.slot": slot}},
                                  {"op": "action", "action": "createDraft"}]
         active = {"state": prefix + "Available"}
         if name not in ("switch", "balance"):
-            active = {"op": "&&", "args": [active, {"op": "!", "args": [advanced]}]}
+            hidden = {"op": "&&", "args": [advanced, {"state": "create.draft.academy"}]}
+            active = {"op": "&&", "args": [active, {"op": "!", "args": [hidden]}]}
         if index:
             available = {"op": "||", "args": [available, active]}
         glow = picture(ident + "-glow", "", {**absolute(0, 0, width, row_h), "opacity": number(0),
@@ -1337,13 +1370,16 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
         doc.bind(ident + ".art", glow["id"], "image", {"op": "select", "args": [
             active, {"state": "create.draft.art"}, ""]})
         children = [glow]
+        edit = name in ("warmuptime", "password")
         for part, align in (("Label", "right"), ("Value", "left")):
+            if edit and part == "Value":
+                continue
             key = ident + "-" + part.lower()
             left = part == "Label"
             # Right alignment ends at textalignx in each authored row.
             def geometry(prompt, total):
                 return (0, width * prompt / total) if left else (width * (prompt+4) / total, width * (total-prompt-4) / total)
-            x, span = geometry(120 if name == "mastery" else 150, 221) if index else geometry(145, 180)
+            x, span = geometry(100 if name == "password" else 120 if name == "mastery" else 150, 221) if index else geometry(145, 180)
             children.append(label(key, PLACEHOLDER, {**absolute(x, 0, span, row_h),
                                   **typeface("profont", 15, row_h, [.615, .615, .956, 1]), "text-align": keyword(align),
                                   "white-space": keyword("nowrap"), "pointer-events": keyword("none"), "overflow": keyword("hidden")}))
@@ -1356,11 +1392,28 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
             doc.bind(key + ".text", key, "text", {"state": prefix + part})
         states = doc.states(ident, {kind: [(glow["id"], "opacity", number(opacity))] for kind, opacity in
                              (("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1))})
-        button = group(ident, absolute(0, 0, width, row_h), children,
-                       control={"role": "button", "event": event, "detail": detail, "label": "#str_42501", "states": states})
-        doc.events["onRightClick::" + ident] = ([
-            {"op": "setState", "values": {"create.slot": -(20 + index)}}, {"op": "action", "action": "createDraft"}
-        ] if name in ("holocrons", "mastery", "dualpowers") else [{"op": "call", "event": event}])
+        if edit:
+            if name == "password":
+                button = text_row(doc, ident, "#str_233850", width, width*100/221, "create.password", event,
+                                  16, row_h, allow_empty=True, masked=True, caption=False, feedback=states)
+            else:
+                key = "create.draft.seconds"
+                doc.state[key] = {"type": "number", "initial": 10}
+                doc.actions["enter.arena-seconds"] = {"input": "number", "operation": "ui.state.set",
+                    "arguments": {"key": key, "value": {"input": "value"}, "event": event}}
+                button = match_number_row(doc, ident, "#str_233806", width, width*150/221, value={"state": key},
+                                          action="enter.arena-seconds", minimum=4, maximum=3600,
+                                          message="#str_43104", feedback=states, row_h=row_h)
+            viewport, validation = button["children"][-2:]
+            viewport["children"].pop(0)
+            button["children"] = [*children, viewport, validation]
+            button["control"]["detail"] = detail
+        else:
+            button = group(ident, absolute(0, 0, width, row_h), children,
+                           control={"role": "button", "event": event, "detail": detail, "label": "#str_42501", "states": states})
+            doc.events["onRightClick::" + ident] = ([
+                {"op": "setState", "values": {"create.slot": -(20 + index)}}, {"op": "action", "action": "createDraft"}
+            ] if name in ("holocrons", "mastery", "dualpowers") else [{"op": "call", "event": event}])
         hint = label(ident + "-hint", PLACEHOLDER, {**absolute(0, 0, width, row_h*2),
                      **typeface("profont", 14, 16, [1, .682, 0, 1]), "text-align": keyword("center"),
                      "white-space": keyword("normal"), "pointer-events": keyword("none"), "overflow": keyword("hidden")})
@@ -1377,7 +1430,9 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
                    "text-align": keyword("center"), "pointer-events": keyword("none")})
     doc.bind("advanced-open.text", opener["id"], "text", {"state": "create.draft.advanced0"})
     launch = quick_bot_button(doc, "advanced-open", "advancedShow", opener, FULL, absolute(0, 0, width, row_h), advanced)
-    launch["control"]["detail"] = 19
+    doc.bind("advanced-open.color", opener["id"], "color", [
+        {"op": "select", "args": [{"state": "create.draft.academy"}, a, b]} for a, b in zip((1, .682, 0), (.65, .65, 1))] + [1])
+    launch["control"]["detail"] = 41
     launcher = group("advanced-launch", {"position": keyword("relative"), "width": length(width),
                      "height": length(row_h), "flex-shrink": number(0)}, [launch])
     show_when(doc, launcher, {"op": "&&", "args": [match, advanced]})
@@ -1385,7 +1440,7 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
                  **typeface("profont", 14, 16, [1, .682, 0, 1]), "text-align": keyword("center"),
                  "white-space": keyword("normal"), "pointer-events": keyword("none"), "overflow": keyword("hidden")})
     doc.bind("advanced-open.hint", hint["id"], "text", {"state": "create.draft.advanced1"})
-    show_when(doc, hint, {"op": "&&", "args": [advanced, {"op": "==", "args": [{"state": "quickBots.detail"}, 19]}]})
+    show_when(doc, hint, {"op": "&&", "args": [advanced, {"op": "==", "args": [{"state": "quickBots.detail"}, 41]}]})
     hints.append(hint)
     available = {"op": "||", "args": [advanced, available]}
     help_row = group("arena-rule-description", {"position": keyword("relative"), "width": length(width),
@@ -1393,7 +1448,8 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
     show_when(doc, help_row, {"op": "&&", "args": [match, available]})
     start = rows.index(by_state["bots"]) + 1
     order = ("switch", "friendly", "holocrons", "saberonly", "challenge", "mastery", "disable",
-             "dualpowers", "alignment", "balance", "rotation", "allowvote")
+             "dualpowers", "alignment", "balance", "rotation", "dowarmup", "warmuptime", "allowvote",
+             "dedicated", "password")
     rows[start:start] = [host_rows[name] for name in order] + [launcher, help_row]
     arena_number_fields(doc, width, row_h, rows, by_state, wins)
 
@@ -3212,4 +3268,5 @@ def create_server_document() -> dict:
 
     activate = [{"op": "setState", "values": {"create.tab": 0, "quickBots.visible": False, "advanced.visible": False}},
                 {"op": "focus", "control": "create_start"}]
-    return _subpage_frame(doc, stage, back, [bans, reset_modal, *cycle_modals, arena_popup(doc), arena_popup(doc, advanced=True)], activate=activate)
+    return _subpage_frame(doc, stage, back, [bans, reset_modal, *cycle_modals, arena_popup(doc), arena_popup(doc, advanced=True),
+                                               arena_popup(doc, advanced=True, outcast=True)], activate=activate)

@@ -1447,3 +1447,11 @@ VehicleActor emits a dedicated hull death effect through the existing vehicle co
 ### XL401 Arena settings and scripted props
 
 Raven FX_AddLight and OpenJK do not scale light color by particle alpha. VehicleFireFlash and VehicleFlash keep authored tints and light timing on mounted flashes and hull bursts. Check relative muzzle tracking against CLight::Update, including the 300 to 350 side muzzle and four white impacts. Four unavailable EFX and client autoLOD remain open. PM_VehicleWeaponAnimate skips passengers, walkers and fighters. FighterNPC AnimateRiders is empty. The neutral saber PM_irand_timesync draw truncates to the right as in RiderSeatJK3MP and RiderAttack. Verify passenger station ownership separately.
+
+### XL404 Voice banks and mounted combat
+
+Academy AnimalNPC and SpeederNPC AnimateRiders select armed idle, look and turbo blends before seat playback. RiderAttack follows the saber side and turbo decision. PM_VehicleWeaponAnimate skips passengers, fighters and walkers. Check live passenger station control and release with a saved rider.
+
+Both Academy FighterNPC paths hold unoccupied steering through positive inclusive drop deadlines. AddDriver avoids manufacturing a zero-time drop. Academy MP bg_slidemove impact checks use pilot ownership on the server and hull ownership during prediction. Check terrain input and speeder timer replication separately.
+
+Bowcaster flight retains the enhanced beam and restores the authored shot cylinder and glow in both titles and modes. BindWalkerShotSP selects the AT-ST side shot before pilot handoff in both campaigns. ExportBoltCone and PresentBoltCone preserve independent line stages, scroll and model axes. Native BSE clamps the implicit Outcast millisecond to two, Academy specifies ten. Check moving heads, muzzle handoff and lifetime live.

@@ -10,7 +10,7 @@ void jkxMount::ProcessFighterJK3SP( const rvVehiclePosition &seat, const trace_t
 	// clears SVF_CUSTOM_GRAVITY for an empty craft, restoring world gravity
 	// (or zero in a space trigger), including after a drop or suspension.
 	const int worldGravity = inSpace ? 0 : gravity;
-	if ( spawnArgs.GetInt( "vehDropUntil" ) >= now ) {
+	if ( jkx::FighterDroppingJK3( now, spawnArgs.GetInt( "vehDropUntil" ) ) ) {
 		speed	= 0.0f;
 		gravity = occupied ? 800 : worldGravity;
 		return;

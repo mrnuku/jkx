@@ -794,6 +794,8 @@ public:
 	bool						needsRestart;
 
 	bool						insideLevelLoad;
+	idList<idSoundSample *>		pendingVoiceReload;
+	void RefreshVoiceBank( );
 	int64						residencyEvictionCount = 0;
 	// samples whose PCM is decoding on a job worker (LoadResourceAsync), or whose
 	// streamed envelope is (LoadSampleOutsideLevelLoad)

@@ -547,6 +547,8 @@ struct DeclManager {
     bool quickArt = true;
     const idDeclEntityDef* FindType(int type, const char* name, bool, bool) {
         if (type == DECL_MATERIAL && !std::strcmp(name, "jk3/controls/levelshots/yavin1b")) return &academy;
+        if (type == DECL_MATERIAL && quickArt && (!std::strcmp(name, "jk2/controls/menu_box_ingame") ||
+            !std::strcmp(name, "jk2/controls/menu_buttonback") || !std::strcmp(name, "jk2/controls/menu_blendbox"))) return &outcast;
         if (type == DECL_MATERIAL && quickArt && (!std::strcmp(name, "jk3/controls/menu_box_ingame") ||
             !std::strcmp(name, "jk3/controls/menu_buttonback") || !std::strcmp(name, "jk3/controls/menu_blendbox"))) return &academy;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/controls_sp")) return &outcast;
@@ -1474,6 +1476,13 @@ int main() {
         choose(49); CHECK(cvarSystemObject.GetCVarInteger("g_dismemberment")==3);
         cvarSystemObject.SetCVarInteger("g_subtitles",1);
         choose(53); CHECK(cvarSystemObject.GetCVarInteger("g_subtitles")==2);
+        cvarSystemObject.strings["s_language"]="english";
+        cvarSystemObject.strings["sys_lang"]="hungarian";
+        cvarSystemObject.SetCVarInteger("com_demo",1);
+        choose(52); CHECK(page->state["jk.hideVoice"]=="1" && cvarSystemObject.strings["s_language"]=="english");
+        cvarSystemObject.SetCVarInteger("com_demo",0);
+        choose(-52); CHECK(cvarSystemObject.strings["s_language"]==(title==3?"espanol":"francais"));
+        CHECK(page->state["jk.choice52"]==(title==3?"3":"1") && cvarSystemObject.strings["sys_lang"]=="hungarian");
         page->state["jk.route"]=route;
         s.HandleRetainedSessionRequest(page,"settingsBack");
         CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
@@ -2277,8 +2286,19 @@ int main() {
                 CHECK(vars["g_teamForceBalance"] == "1" && vars["g_autoMapCycle"] == "1");
                 create->state["create.slot"] = "22"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_forceBasedTeams"] == "1" && create->state["create.draft.challengeAvailable"] == "0");
-                CHECK(create->state["create.draft.advanced"] == "0");
-                CHECK(create->state["create.draft.friendlyAvailable"] == "1");
+                CHECK(create->state["create.draft.advanced"] == "1" && create->state["create.draft.friendlysaberAvailable"] == "1");
+                CHECK(create->state["create.draft.friendlyAvailable"] == "1" && create->state["create.draft.reconnectAvailable"] == "0");
+                vars["si_warmup"] = "0"; vars["si_countDown"] = "10"; vars["g_friendlySaber"] = "0";
+                create->state["create.slot"] = "42"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_friendlySaber"] == "1" && create->state["create.draft.warmuptimeAvailable"] == "0");
+                create->state["create.slot"] = "44"; create->state["create.draft.seconds"] = "17";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["si_countDown"] == "10");
+                create->state["create.slot"] = "43"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["si_warmup"] == "1" && create->state["create.draft.warmuptimeAvailable"] == "1");
+                create->state["create.slot"] = "44"; create->state["create.draft.seconds"] = "17";
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["si_countDown"] == "17");
                 vars["g_weaponDisable"] = "0";
                 create->state["create.slot"] = "30"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_weaponDisable"] == "65531");
@@ -2287,6 +2307,8 @@ int main() {
                 s.PublishRetainedCreateServer(create);
                 CHECK(create->state["create.draft.advanced"] == "1" && create->state["create.draft.friendlyAvailable"] == "1");
                 CHECK(vars["g_allowVote"] == "42" && vars["g_weaponDisable"] == "0");
+                create->state["create.slot"] = "42"; s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_friendlySaber"] == "1" && create->state["create.draft.friendlysaberAvailable"] == "0");
                 create->state["create.slot"] = "30"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_weaponDisable"] == "524279");
                 create->state["create.slot"] = "33"; s.HandleRetainedSessionRequest(create, "createDraft");
@@ -6096,7 +6118,7 @@ def check_create_server(menu: str) -> None:
     policy = {ident: (control.get('masked', False), control.get('allowEmpty', False), control['maxBytes'])
               for ident, control in controls.items() if control['role'] == 'text'}
     assert policy == {'create-name': (False, False, 25), 'create-mapcycle': (False, True, 200),
-                      'advanced-password': (True, True, 16),
+                      'advanced-password': (True, True, 16), 'arena-password': (True, True, 16),
                       'create-password': (True, True, 16), 'create-rconpassword': (True, True, 16),
                       'create-map-search': (False, True, 31), 'cycle-save-name': (False, False, 40),
                       # the Create Server audit (30 November 2026)

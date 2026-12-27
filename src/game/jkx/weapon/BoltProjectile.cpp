@@ -568,6 +568,7 @@ void jkxBoltProjectile::presentation_t::Clear( ) {
 	}
 	orbRoll	 = 0;
 	orbFrame = -1;
+	headFrame = -1;
 	for ( int index = 0; index < layerCount; ++index ) {
 		boltLayer_t &layer = layers[ index ];
 		if ( layer.handle != -1 ) {
@@ -612,6 +613,20 @@ void jkxBoltProjectile::presentation_t::ReadLayers( const char *name, int charge
 	}
 }
 
+// Prediction and replication share this presentation. Never submit the
+// head again for replayed commands or a second view of the same frame.
+static void PresentBoltCone( jkxBoltProjectile::presentation_t &visual, const char *effect, const idVec3 &origin,
+							 const idVec3 &direction ) {
+	if ( !gameLocal.isNewFrame || visual.headFrame == gameLocal.framenum || !gameLocal.GetLocalPlayer( ) ) {
+		return;
+	}
+	visual.headFrame	= gameLocal.framenum;
+	const idDecl *graph = declManager->FindType( DECL_EFFECT, effect, false );
+	if ( graph ) {
+		gameLocal.PlayEffect( graph, origin, direction.ToMat3( ) );
+	}
+}
+
 void jkxBoltProjectile::Present( ) {
 	idProjectile::Present( );
 	if ( state != LAUNCHED || IsHidden( ) ) {
@@ -619,6 +634,13 @@ void jkxBoltProjectile::Present( ) {
 		return;
 	}
 	idVec3 direction = GetPhysics( )->GetLinearVelocity( );
+	const char *sideShot  = spawnArgs.GetString( "fx_side_shot" );
+	if ( !gameLocal.isMultiplayer && *sideShot ) {
+		// The side barrel uses trDelta alone. The main gun shortens its trail on launch.
+		PresentBoltCone( visual, sideShot, GetPhysics( )->GetOrigin( ),
+						 jkx::BoltFlightDirection( direction, vec3_origin ) );
+		return;
+	}
 	const bool blaster	 = jk2::UsesBlasterImpact( this );
 	const int  tailMsec	 = gameLocal.isMultiplayer ? 0 : spawnArgs.GetInt( "bolt_tail_ms" );
 	if ( !gameLocal.isMultiplayer &&
@@ -656,7 +678,15 @@ void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !idStr::Icmp( profile, "repeater_alt_bolt" ) ) {
 		visual.DistortionOrbJK3MP( entityNumber, origin, view );
 	}
-	const float			scale  = jkx::BoltTailScale( gameLocal.isMultiplayer, blaster, age, tailMsec );
+	const bool	bowcaster = !idStr::Icmp( profile, "bowcaster_bolt" );
+	const float scale	  = jkx::BoltTailScale( gameLocal.isMultiplayer, blaster || bowcaster, age, tailMsec );
+	if ( bowcaster && view ) {
+		const idEntity *source	= gameLocal.entities[ entityNumber ];
+		const bool		academy = ( source ? source->GetGameTitle( ) : gameLocal.gameTitle ) == jkx::GAME_JK3;
+		PresentBoltCone(
+			visual, va( "effects/%s/bowcaster/shot%s", academy ? "jk3" : "jk2", gameLocal.isMultiplayer ? "_mp" : "" ),
+			origin, direction );
+	}
 	const bool			bloom  = blaster && jkxWeaponPresentation::UseHDRBloom( );
 	for ( int index = 0; index < visual.layerCount; ++index ) {
 		presentation_t::boltLayer_t &layer	= visual.layers[ index ];

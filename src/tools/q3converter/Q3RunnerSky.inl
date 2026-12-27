@@ -31,12 +31,17 @@ static bool RunnerRing( const idStr &name, const idStr &material, float nearRadi
 		}
 		if ( i < segments ) {
 			const int first = i * 2;
-			mesh.indices.Append( first );
-			mesh.indices.Append( first + 1 );
-			mesh.indices.Append( first + 3 );
-			mesh.indices.Append( first + 3 );
-			mesh.indices.Append( first + 2 );
-			mesh.indices.Append( first );
+			// A pointed cone has just one nondegenerate face per segment.
+			if ( farRadius != 0 ) {
+				mesh.indices.Append( first );
+				mesh.indices.Append( first + 1 );
+				mesh.indices.Append( first + 3 );
+			}
+			if ( nearRadius != 0 ) {
+				mesh.indices.Append( first + 3 );
+				mesh.indices.Append( first + 2 );
+				mesh.indices.Append( first );
+			}
 		}
 	}
 	const char	 *surface = material.c_str( );

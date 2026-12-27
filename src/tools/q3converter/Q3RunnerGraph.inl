@@ -408,6 +408,9 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 			return false;
 		}
 		runnerStage_t stage;
+		// FxTemplate's omitted lifetime is a one-frame pulse in Outcast.
+		// Academy raised the default to 50 ms. An explicit life replaces both.
+		stage.life[ 0 ] = stage.life[ 1 ] = outputNamespace.academy ? 50.0f : 1.0f;
 		if ( directed && ( !type.Icmp( "particle" ) || !type.Icmp( "tail" ) ) ) {
 			// FxTemplate defaults changed between Outcast and Academy.
 			const float extent = outputNamespace.academy ? 10.0f : 1.0f;

@@ -21,6 +21,7 @@ public:
 		qhandle_t orb	   = -1;
 		int		  orbFrame = -1;
 		int		  orbRoll  = 0;
+		int		  headFrame = -1;
 		void DistortionOrbJK3MP( int number, const idVec3 &origin, const renderView_t *view );
 		boltLayer_t layers[ MAX_BOLT_LAYERS ];
 		int			layerCount	 = -1;

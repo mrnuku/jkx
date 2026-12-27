@@ -4208,3 +4208,7 @@ Both G_Animate paths assign the requested root endpoint and wait for sampled fra
 ### XL403 Campaign options and advanced host
 
 Named campaign AFFECT PLAY_ROFF attaches literal tracks to props and movers in either title, rolls back failed callback dependencies and checks the active campaign before dispatch. Check pipes1 through pipes3 in artus_mine. Both MP readers distinguish operand spelling, accept a single v2 sample and split control bytes per CROFFSystem. Only Academy tries the scripts fallback. Nonmover replication and remote late joins remain open. Silent voice cues retain timed cleanup in both campaigns. Academy FLUSH still requires a live receiver. Academy arena NPC fire shares ShootThink burst timing for infantry and Boba. Consume timing before script callbacks and validate the target, owner and weapon before launching. Preserve JKX weapon switching because NPC_ChangeWeapon is commented out in the original and OpenJK. Saber and bowcaster follow ChangeWeapon. Check live ET_NPC weapon cue, E-11 speed and damage before promoting the profile.
+
+### XL404 Voice banks and mounted combat
+
+Academy arena Q3_SetAnimUpper and Q3_SetAnimLower use separate replacement tasks. Earlier reports of absent joins predate 123f41826 and e49d10a2f. BodyClip and WriteTaskAnimation now carry string GET parameters 1 through 16 through direct, paired and named actions. A rejected clip creates no wait. Repeated joins pass native RBSP fixtures. Model-local lookup still needs comparison with Raven animTable for absent clips and live replay.

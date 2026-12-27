@@ -33,6 +33,11 @@ inline void BindWalkerShotSP( idProjectile &shot, gameTitle_t title, int index )
 	if ( index < 3 ) {
 		shot.spawnArgs.Set( "title", jkx::GameTitleName( title ) );
 		shot.spawnArgs.Set( "def_bolt", title == jkx::GAME_JK3 ? "academy_atst_bolt" : "atst_bolt" );
+	} else if ( index == WalkerBarrelSP( true, false ) && !gameLocal.isMultiplayer ) {
+		// FX_ATSTSideMainProjectileThink belongs to the walker. Create inherits
+		// the pilot's title later, so resolve the effect before that handoff.
+		shot.spawnArgs.Set( "fx_side_shot", title == jkx::GAME_JK3 ? "effects/jk3/atst/side_main_shot"
+																   : "effects/jk2/atst/side_main_shot" );
 	} else if ( index == WalkerBarrelSP( true, true ) && !gameLocal.isMultiplayer ) {
 		// CG_MissileHitWall and CG_MissileHitPlayer both run the same
 		// uncapped flash pair. Configurable weapons carry their own graph.

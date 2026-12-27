@@ -133,6 +133,8 @@ struct setupPage_t {
 
 	int			 language;
 	int			 originalLanguage;
+	int			 voice;
+	int			 originalVoice;
 	bool		 censored;
 	int			 page;
 	int			 focus;
@@ -169,7 +171,7 @@ struct setupPage_t {
 		}
 		if ( page == 4 ) {
 			if ( row == 54 ) {
-				return multiplayer && language != originalLanguage;
+				return multiplayer && ( language != originalLanguage || voice != originalVoice );
 			}
 			if ( row == 55 ) {
 				return academy;

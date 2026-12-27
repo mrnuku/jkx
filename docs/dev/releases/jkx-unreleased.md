@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Choose spoken dialogue separately from subtitles in Classic Setup. Missing recordings fall back to English. Outcast hosts can set a password and warmup in the original Advanced layout. Refresh the converted Outcast controls for these labels.
+- Bowcaster bolts and campaign AT-ST side shots regain their animated heads after refreshing the converted effects. Academy riders use updated mounted poses and fighter steering respects the launch delay.
+
 - Open Game Options from Classic campaign Setup to adjust crosshair, camera, subtitles and other gameplay preferences. Academy includes footstep settings.
 - Outcast hosts can change friendly fire, voting and saber-only play on the main host page. Academy hosts get an Advanced panel. Refresh both titles’ converted control labels.
 - Reconvert affected campaign maps for scripted moving props and Academy rocket trooper searchlights. Academy multiplayer NPCs now respect more weapon delays and stop firing when a script removes their weapon.

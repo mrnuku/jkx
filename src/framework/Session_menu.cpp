@@ -5782,10 +5782,10 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 	gui->SetStateBool( "create.draft.duel", false );
 	gui->SetStateBool( "create.draft.siege", false );
 	gui->SetStateBool( "create.draft.switchAvailable", false );
-	const char *fieldsMP[] = { "challenge", "alignment",  "holocrons", "balance",	"rotation",	 "mastery",
-							   "disable",	"dualpowers", "friendly",  "saberonly", "saberlock", "jointeam",
-							   "allowvote", "dedicated",  "password",  "pure",		"download",	 "minping",
-							   "maxping",	"maxrate",	  "reconnect" };
+	const char *fieldsMP[] = { "challenge", "alignment",  "holocrons", "balance",		"rotation",	 "mastery",
+							   "disable",	"dualpowers", "friendly",  "saberonly",		"saberlock", "jointeam",
+							   "allowvote", "dedicated",  "password",  "pure",			"download",	 "minping",
+							   "maxping",	"maxrate",	  "reconnect", "friendlysaber", "dowarmup",	 "warmuptime" };
 	for ( const char *name : fieldsMP ) {
 		gui->SetStateBool( va( "create.draft.%sAvailable", name ), false );
 	}
@@ -5837,40 +5837,50 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 			const bool	holocrons  = !academy && ffa && rules == 1;
 			// Advanced has no dependency on the optional bot roster. A partial
 			// menu import leaves the existing inline host controls in place.
-			bool advanced = academy && ( ffa || team || capture || duel || siege ) &&
-							declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_buttonback", false, true ) &&
-							declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_blendbox", false, true );
-			for ( int n = 0; advanced && n < 8; ++n ) {
-				const idStr token = va( "#str_%d", 91210932 + n );
+			const bool arena   = ffa || team || capture || duel || siege;
+			const bool outcast = !academy && arena;
+			bool	   advanced =
+				arena &&
+				declManager->FindType( DECL_MATERIAL, va( "%s/controls/menu_buttonback", academy ? "jk3" : "jk2" ),
+									   false, true ) &&
+				declManager->FindType( DECL_MATERIAL, va( "%s/controls/menu_blendbox", academy ? "jk3" : "jk2" ), false,
+									   true ) &&
+				( academy || declManager->FindType( DECL_MATERIAL, "jk2/controls/menu_box_ingame", false, true ) );
+			for ( int n = 0; advanced && n < ( academy ? 8 : 5 ); ++n ) {
+				const idStr token = va( "#str_%d", ( academy ? 91210932 : 90070929 ) + n );
 				const idStr text  = common->GetLanguageDict( )->GetString( token );
 				advanced		  = !text.IsEmpty( ) && text != token;
 				gui->SetStateString( va( "create.draft.advanced%d", n ), text );
 			}
 			gui->SetStateBool( "create.draft.advanced", advanced );
-			const bool visible[] = {
-				( ffa && !rules ) || holocrons || ( academy && team ),
-				team || capture,
-				holocrons,
-				team || capture || siege,
-				ffa || team || capture || duel || siege,
-				force,
-				force && !( academy && duel ),
-				academy && duel,
-				( advanced || !academy ) &&
-					( team || capture || siege || ( duel && cvarSystem->GetCVarBool( "si_powerDuel" ) ) ||
-					  ( !academy && ffa && rules == 2 ) ),
-				( advanced && !siege ) || ( !academy && ( team || capture || duel || ( ffa && rules != 2 ) ) ),
-				advanced,
-				advanced,
-				advanced || ( !academy && ( ffa || team || capture || duel ) ),
-				advanced,
-				advanced,
-				advanced,
-				advanced,
-				advanced,
-				advanced,
-				advanced,
-				advanced };
+			const bool	visible[] = { ( ffa && !rules ) || holocrons || ( academy && team ),
+									  team || capture,
+									  holocrons,
+									  team || capture || siege,
+									  ffa || team || capture || duel || siege,
+									  force,
+									  force && !( academy && duel ),
+									  academy && duel,
+									  ( advanced || !academy ) &&
+										  ( team || capture || siege ||
+											( duel && cvarSystem->GetCVarBool( "si_powerDuel" ) ) ||
+											( !academy && ffa && rules == 2 ) ),
+									  ( advanced && academy && !siege ) ||
+										  ( !academy && ( team || capture || duel || ( ffa && rules != 2 ) ) ),
+									  advanced,
+									  advanced,
+									  advanced || outcast,
+									  advanced || outcast,
+									  advanced || outcast,
+									  advanced,
+									  advanced,
+									  advanced,
+									  advanced,
+									  advanced,
+									  advanced && academy, // Outcast's reconnect row is authored invisible.
+									  advanced && outcast,
+									  outcast,
+									  outcast && cvarSystem->GetCVarBool( "si_warmup" ) };
 			const char *options[] = { "g_privateDuel",
 									  "g_forceBasedTeams",
 									  "g_maxHolocronCarry",
@@ -5891,19 +5901,25 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 									  NULL,
 									  NULL,
 									  NULL,
-									  NULL };
+									  NULL,
+									  "g_friendlySaber",
+									  "si_warmup",
+									  "si_countDown" };
 			static_assert( sizeof( visible ) / sizeof( visible[ 0 ] ) == sizeof( fieldsMP ) / sizeof( fieldsMP[ 0 ] ) );
 			static_assert( sizeof( fieldsMP ) == sizeof( options ) );
 			for ( int row = 0; row < int( sizeof( fieldsMP ) / sizeof( fieldsMP[ 0 ] ) ); ++row ) {
 				if ( !visible[ row ] ) {
 					continue;
 				}
-				// Only Outcast imports the Holocron row and its Unlimited label.
-				const int	first	= row >= 8	? ( academy		? 91210940 + ( row - 8 ) * 2
-													: row == 12 ? 90070927
-																: 90070923 + ( row - 8 ) * 2 )
-									  : row < 3 ? ( academy ? 91210917 : 90070908 ) + row * 2
-												: ( academy ? 91210921 : 90070915 ) + ( row - 3 ) * 2;
+				// The front-end language banks follow each title's authored page
+				// order. Zero marks an absent control, never a fallback label.
+				static const int jo[] = { 908, 910, 912, 915, 917, 919, 921, 0,	  923, 925, 934, 936,
+										  927, 938, 940, 942, 944, 946, 948, 950, 0,   952, 954, 956 };
+				static const int ja[] = { 917, 919, 0,	 921, 923, 925, 927, 929, 940, 942, 944, 946,
+										  948, 950, 952, 954, 956, 958, 960, 962, 964, 0,	0,	 0 };
+				static_assert( sizeof( ja ) == sizeof( jo ) &&
+							   sizeof( ja ) / sizeof( ja[ 0 ] ) == sizeof( visible ) / sizeof( visible[ 0 ] ) );
+				const int	first	= academy ? 91210000 + ja[ row ] : 90070000 + jo[ row ];
 				const idStr caption = va( "#str_%d", first );
 				const idStr help	= va( "#str_%d", first + 1 );
 				const idStr label	= common->GetLanguageDict( )->GetString( caption );
@@ -5914,7 +5930,17 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 				const char *key	 = options[ row ];
 				const int	slot = 21 + row;
 				idStr		value;
-				if ( row == 19 ) {
+				if ( row == 23 ) {
+					// Outcast hides the countdown field while warmup is off.
+					// Keep the native match rule's 4..3600 second limits.
+					if ( change == slot ) {
+						const int seconds = gui->State( ).GetInt( "create.draft.seconds" );
+						if ( seconds >= 4 && seconds <= 3600 ) {
+							cvarSystem->SetCVarInteger( key, seconds, CVAR_ARCHIVE );
+						}
+					}
+					gui->SetStateInt( "create.draft.seconds", cvarSystem->GetCVarInteger( key ) );
+				} else if ( row == 19 ) {
 					if ( change == slot ) {
 						const int rate = gui->State( ).GetInt( "create.draft.rate", "-1" );
 						if ( rate > 0 && rate <= 999999 ) {
@@ -11450,6 +11476,24 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 			gui->SetStateInt( field, current );
 			continue;
 		}
+		if ( row == 52 ) {
+			const bool demo = cvarSystem->GetCVarInteger( "com_demo" ) == 1;
+			gui->SetStateBool( "jk.hideVoice", demo );
+			const char *bank	= cvarSystem->GetCVarString( "s_language" );
+			int			current = 0;
+			for ( int i = 0; i < jkx::VoiceLanguageCount; ++i ) {
+				if ( !idStr::Icmp( bank, jkx::voiceLanguages[ i ] ) ) {
+					current = i;
+					break;
+				}
+			}
+			if ( change && !demo ) {
+				current = ( current + delta + jkx::VoiceLanguageCount ) % jkx::VoiceLanguageCount;
+				cvarSystem->SetCVarString( "s_language", jkx::voiceLanguages[ current ] );
+			}
+			gui->SetStateInt( field, current );
+			continue;
+		}
 		const char *option = jkx::CampaignOptionName( row, academy, censored );
 		if ( !option ) {
 			continue;
@@ -13491,7 +13535,8 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "createDraft" ) ) {
 		const int slot = gui->State( ).GetInt( "create.slot" );
-		if ( ( slot >= 17 && slot <= 36 ) || slot == 40 || slot == -17 || slot == -23 || slot == -26 || slot == -28 ) {
+		if ( ( slot >= 17 && slot <= 36 ) || slot == 40 || ( slot >= 42 && slot <= 44 ) || slot == -17 || slot == -23 ||
+			 slot == -26 || slot == -28 ) {
 			PublishArenaSlots( gui, slot );
 			if ( slot == 35 && gui->State( ).GetBool( "create.draft.passwordAvailable" ) ) {
 				const idStr password = Session_RetainedCreateText( gui, "create.password", 16 );

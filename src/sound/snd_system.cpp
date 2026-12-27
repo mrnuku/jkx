@@ -29,6 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "snd_local.h"
 #include "SoundSettings.h"
+#include "../framework/CampaignOptions.h"
 #include "SoundHrtfPolicy.h"
 #include "SoundRestart.h"
 #include "SoundMemoryTrim.h"
@@ -40,6 +41,8 @@ If you have questions concerning this license or the applicable additional terms
 // NOCHEAT as in retail Quake4.exe 1.4.2: a multiplayer spawn or join without
 // cheats resets every other unarchived CVar, which switched a dedicated server's
 // silence (and a player's own s_noSound) back off.
+idCVar s_language( "s_language", "english", CVAR_SOUND | CVAR_ARCHIVE | CVAR_NORESET | CVAR_NOCHEAT,
+				   "JK character voice language" );
 idCVar s_noSound( "s_noSound", "0", CVAR_SOUND | CVAR_BOOL | CVAR_NOCHEAT, "returns NULL for all sounds loaded and does not update the sound rendering" );
 // Unbounded as in retail Quake4.exe 1.4.2, whose own menu slider runs from 0 to 2;
 // the mixer still keeps a channel's gain within its headroom.
@@ -760,6 +763,7 @@ void idSoundSystemLocal::Shutdown()
 	}
 	currentSoundWorld = NULL;
 	decodingSamples.Clear();
+	pendingVoiceReload.Clear( );
 	samples.DeleteContents( true );
 	sampleHash.Free();
 	FreeStreamBuffers();
@@ -936,6 +940,9 @@ idSoundSystemLocal::Render
 void idSoundSystemLocal::Render()
 {
 	SoundVoiceChat_Render();
+	if ( !insideLevelLoad && ( s_language.IsModified( ) || pendingVoiceReload.Num( ) ) ) {
+		RefreshVoiceBank( );
+	}
 
 	// Envelope jobs of tracks loaded outside a level load (LoadSampleOutsideLevelLoad):
 	// join each once its worker is done, device or not. A level load joins its own.
@@ -1679,6 +1686,39 @@ static void CompactFreedDecodingSamples( SampleList& decodingSamples, idList<con
 		}
 	}
 	decodingSamples.SetNum( writeIdx );
+}
+
+// Only drop cached character samples. Active channels keep their current
+// recording and envelope until the line finishes, including during a pause.
+void idSoundSystemLocal::RefreshVoiceBank( ) {
+	if ( s_language.IsModified( ) ) {
+		s_language.ClearModified( );
+		pendingVoiceReload.Clear( );
+		for ( int i = 0; i < samples.Num( ); ++i ) {
+			idSoundSample *sample = samples[ i ];
+			if ( ( sample->IsLoaded( ) || sample->IsDecoding( ) ) && jkx::CharacterVoice( sample->GetName( ) ) ) {
+				pendingVoiceReload.Append( sample );
+			}
+		}
+	}
+	if ( !pendingVoiceReload.Num( ) ) {
+		return;
+	}
+	idList<const idSoundSample *> active;
+	CollectSortedActiveSamples( soundWorlds, active );
+	idList<const idSoundSample *> freed;
+	for ( int i = pendingVoiceReload.Num( ) - 1; i >= 0; --i ) {
+		idSoundSample *sample = pendingVoiceReload[ i ];
+		if ( active.FindIndex( sample ) >= 0 ) {
+			continue;
+		}
+		sample->FreeData( );
+		pendingVoiceReload.RemoveIndex( i );
+		if ( decodingSamples.Num( ) ) {
+			freed.Append( sample );
+		}
+	}
+	CompactFreedDecodingSamples( decodingSamples, freed );
 }
 
 void idSoundSystemLocal::TrimMemory( const char* reason, int idleSeconds, int osLevel )

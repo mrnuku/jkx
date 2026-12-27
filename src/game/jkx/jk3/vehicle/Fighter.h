@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// ProcessOrientCommands and ProcessMoveCommands use the same inclusive
+// drop deadline. An unpiloted ship uses its own orientation as rider input.
+constexpr bool FighterDroppingJK3( int now, int until ) {
+	return until > 0 && now <= until;
+}
+
 constexpr bool FighterLookOverrideJK3( bool arena, bool scaleCampaign, bool alternate ) {
 	return arena ? !alternate : scaleCampaign;
 }

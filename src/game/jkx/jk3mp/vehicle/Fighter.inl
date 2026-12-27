@@ -81,7 +81,7 @@ void jkxMount::ProcessFighterJK3MP( const rvVehiclePosition &seat, const trace_t
 	const bool occupied = seat.IsOccupied( );
 	const int  now		= gameLocal.time;
 	gravity				= jkx::FighterInitialGravityJK3MP( occupied, spawnArgs.GetInt( "veh_gravity" ), gravity );
-	if ( spawnArgs.GetInt( "vehDropUntil" ) >= now ) {
+	if ( jkx::FighterDroppingJK3( now, spawnArgs.GetInt( "vehDropUntil" ) ) ) {
 		speed	= 0.0f;
 		gravity = 800;
 		return;

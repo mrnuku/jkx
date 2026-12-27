@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../../mp/match/MatchDeadline.h"
 #include "Mount.h"
 #include "../sp/camera/Interface.h"
 #include "Camera.h"
@@ -354,7 +355,12 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 		spawnArgs.SetInt( "boardingUntil", gameLocal.time + 1500 );
 		if ( gameLocal.isMultiplayer && ( spawnArgs.GetInt( "q3_spawnflags" ) & 2 ) ) {
 			spawnArgs.SetInt( "q3_spawnflags", spawnArgs.GetInt( "q3_spawnflags" ) & ~2 );
-			spawnArgs.SetInt( "vehDropUntil", gameLocal.time + spawnArgs.GetInt( "vehicle_drop_time" ) );
+			// Board clears suspension even without a scripted drop. A zero
+			// duration must not claim one command at the inclusive deadline.
+			const int duration = spawnArgs.GetInt( "vehicle_drop_time" );
+			if ( duration > 0 ) {
+				spawnArgs.SetInt( "vehDropUntil", mpMatchAddMillisecondsClamped( gameLocal.time, duration ) );
+			}
 		}
 	}
 	if ( added >= 0 && ConfiguredWalker( ) ) {
@@ -1059,16 +1065,19 @@ static void RiderBlasterPose( idPlayer &player, const idMat3 &axis, bool animal,
 		const bool	looking	  = !animal && !idStr::Icmpn( pose + 8, "LOOK", 4 );
 		const bool	airborne  = !animal && !idStr::Icmp( pose + 8, "AIR" );
 		const bool	landing	  = !animal && !attack && !idStr::Icmp( pose + 8, "LAND" );
-		const bool	finishing = active && !attack && current->GetEndTime( ) > gameLocal.time &&
-								!idStr::Icmp( active, "BOTH_VS_LAND_G" ) && idStr::Icmp( pose, "BOTH_VS_AIR" );
-		const idStr name = attack ? va( "%s%s", prefix, suffix ) : ( turbo || looking ? pose : va( "%s_G", pose ) );
+		const bool	finishing = active && !attack && !looking && !turbo && !airborne &&
+								current->GetEndTime( ) > gameLocal.time && !idStr::Icmp( active, "BOTH_VS_LAND_G" );
+		const idStr name	  = attack			   ? va( "%s%s", prefix, suffix )
+								: turbo || looking ? pose
+								: animal		   ? "BOTH_VT_IDLE_G"
+												   : va( "%s_G", pose );
 		const int	clip = animator.GetAnim( name );
 		if ( clip && !finishing && ( attack || current->AnimNum( ) != clip ) ) {
 			animator.ClearAllAnims( gameLocal.time, 0 );
 			if ( attack || landing ) {
 				animator.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 100 );
 			} else {
-				const int blend = animal ? 100 : looking ? 400 : turbo ? 50 : airborne ? 800 : 300;
+				const int blend = jkx::RiderPoseBlendJK3SP( looking, turbo, airborne );
 				animator.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, blend );
 			}
 		}
@@ -1162,15 +1171,20 @@ void jkxMount::AttachRiders( ) {
 							!( input.buttons & BUTTON_ZOOM );
 		if ( selected == 1 && player.spawnArgs.GetBool( "saber_active", "1" ) ) {
 			jkxWeaponSaber *saber = RiderSaber( driver );
-			if ( look ) {
-				pose = jkx::SpeederLookJK3SP( true, input.rightmove, true );
-			}
-			if ( saber &&
-				 saber->RiderAttack( animal, pose, attack, input.rightmove, spawnArgs.GetBool( "trace_vehicle" ) ) ) {
+			const bool		boostRight = animal && speed > 0.0f && gameLocal.time < turboTime;
+			idActor		   *enemy = attack && !boostRight && !input.rightmove ? jkx::PlayerLookEnemy( player ) : NULL;
+			const float		enemyRight =
+				enemy ? ( player.GetPhysics( )->GetOrigin( ) - enemy->GetPhysics( )->GetOrigin( ) ) * viewAxis[ 1 ]
+					  : 0.0f;
+			const int side = jkx::RiderSaberSideJK3SP( boostRight, input.rightmove, enemy != NULL, enemyRight );
+			if ( saber && saber->RiderAttack( animal, pose, attack, side, spawnArgs.GetBool( "trace_vehicle" ) ) ) {
 				if ( !active ) {
 					spawnArgs.SetBool( "riderSaber", true );
 				}
 				return;
+			}
+			if ( look ) {
+				pose = jkx::SpeederLookJK3SP( true, input.rightmove, true );
 			}
 		} else if ( selected == 3 && slot == player.GetCurrentWeapon( ) && player.weapon ) {
 			player.weapon->ShowWorldModel( );
@@ -1205,7 +1219,7 @@ void jkxMount::AttachRiders( ) {
 			}
 		}
 	}
-	if ( !animal && !spawnArgs.GetBool( "vehFlying" ) && gameLocal.time >= turboTime &&
+	if ( !animal && !look && !spawnArgs.GetBool( "vehFlying" ) && gameLocal.time >= turboTime &&
 		 gameLocal.time < spawnArgs.GetInt( "riderLanding" ) ) {
 		return;
 	}
@@ -1241,11 +1255,11 @@ void jkxMount::AttachRiders( ) {
 	}
 	const int	clip  = rider->GetAnim( pose );
 	if ( clip && rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
-		const int blend = gameLocal.isMultiplayer								   ? ( speed < 0 ? 600 : 0 )
-						  : look												   ? 400
-						  : gameLocal.time < turboTime && ( !animal || speed > 0 ) ? 50
-						  : !animal && spawnArgs.GetBool( "vehFlying" )			   ? 800
-																				   : 300;
+		const int blend =
+			gameLocal.isMultiplayer
+				? ( speed < 0 ? 600 : 0 )
+				: jkx::RiderPoseBlendJK3SP( look != NULL, gameLocal.time < turboTime && ( !animal || speed > 0 ),
+											!animal && spawnArgs.GetBool( "vehFlying" ) );
 		rider->ClearAllAnims( gameLocal.time, blend );
 		rider->CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, blend );
 		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {

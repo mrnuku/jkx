@@ -3235,22 +3235,27 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 			idAnimBlend *current   = rider.CurrentAnim( ANIMCHANNEL_ALL );
 			const bool	 landing   = !arena && !animal && !idStr::Icmp( pose, "BOTH_VS_LAND" );
 			const bool	 airborne  = !arena && !animal && !idStr::Icmp( pose, "BOTH_VS_AIR" );
+			const bool	 looking   = !arena && !animal && !idStr::Icmpn( pose, "BOTH_VS_LOOK", 12 );
+			const bool	 turbo	   = !arena && !idStr::Icmp( pose, animal ? "BOTH_VT_TURBO" : "BOTH_VS_TURBO" );
 			const bool	 finishing = !animal && current->GetEndTime( ) > gameLocal.time &&
 									 !idStr::Icmpn( current->AnimFullName( ), "BOTH_VS_LAND_", 13 );
 			// PM_VehicleWeaponAnimate requests the single VT_IDLE_S. As
 			// in PM_SetAnim, an absent pose leaves the current channels alone.
 			const bool reverse =
 				arena && ( !idStr::Cmp( pose, "BOTH_VT_WALK_REV" ) || !idStr::Cmp( pose, "BOTH_VS_REV" ) );
-			const int clip =
-				rider.GetAnim( reverse ? pose
-							   : arena ? ( animal ? "BOTH_VT_IDLE_S" : "BOTH_VS_IDLE_SR" )
-									   : va( "%s_S%s", animal ? "BOTH_VT_IDLE" : pose, inLeft ? "L" : "R" ) );
-			if ( clip && current->AnimNum( ) != clip && ( !finishing || airborne ) ) {
+			// AnimateRiders keeps the saber hand during a look, but turbo
+			// uses one unsuffixed pose until the delayed holster.
+			const char *idle = animal ? "BOTH_VT_IDLE" : looking ? "BOTH_VS_IDLE" : pose;
+			const int	clip = rider.GetAnim( reverse || turbo ? pose
+											  : arena		   ? ( animal ? "BOTH_VT_IDLE_S" : "BOTH_VS_IDLE_SR" )
+															   : va( "%s_S%s", idle, inLeft ? "L" : "R" ) );
+			if ( clip && current->AnimNum( ) != clip && ( !finishing || airborne || looking || turbo ) ) {
 				rider.ClearAllAnims( gameLocal.time, 0 );
 				if ( landing || airborne ) {
 					rider.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, landing ? 100 : 800 );
 				} else {
-					rider.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, reverse ? 600 : arena ? 0 : 300 );
+					const int blend = reverse ? 600 : arena ? 0 : looking ? 400 : turbo ? 50 : 300;
+					rider.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, blend );
 				}
 			}
 		}

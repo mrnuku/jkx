@@ -1838,3 +1838,7 @@ Academy SP RANDOM NPC_Jedi and explicit numbered roles use twelve student combat
 ### XL401 Arena settings and scripted props
 
 NPC_AI_Jedi.c starts combustfire.mp3 once on CHAN_WEAPON at ignition before the repeated flame damage. ExportArenaNPC resolves the active Academy sample and reports its absence. BobaFlameJK3MP plays it at the four-second gate. The four installed Academy archives omit the recording. Verify one cue with the asset supplied and no substitute from Outcast.
+
+### XL404 Voice banks and mounted combat
+
+Bowcaster flight retains the enhanced beam and restores the authored shot cylinder and glow in both titles and modes. BindWalkerShotSP selects the AT-ST side shot before pilot handoff in both campaigns. ExportBoltCone and PresentBoltCone preserve independent line stages, scroll and model axes. Native BSE clamps the implicit Outcast millisecond to two, Academy specifies ten. Check moving heads, muzzle handoff and lifetime live.

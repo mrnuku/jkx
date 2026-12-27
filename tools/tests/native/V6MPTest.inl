@@ -1,6 +1,8 @@
 #include "src/game/jkx/jk3mp/vehicle/Fighter.h"
 
 static_assert( jkx::FighterTimingJK3MP( 0, 0, 0 ).dropping == false );
+static_assert( !jkx::FighterDroppingJK3( 0, 0 ) && !jkx::FighterDroppingJK3( 0, -1 ) );
+static_assert( jkx::FighterDroppingJK3( 1800, 1800 ) && !jkx::FighterDroppingJK3( 1801, 1800 ) );
 static_assert( jkx::FighterTimingJK3MP( 1250000, 1250000, 0 ).DropUntil( ) == 1250000 );
 static_assert( jkx::FighterTimingJK3MP( 1250000, 1250000, 0 ).Strafe( ) == 0 );
 static_assert( jkx::FighterTimingJK3MP( 1250001, 1250000, -2016 ).DropUntil( ) == 0 );

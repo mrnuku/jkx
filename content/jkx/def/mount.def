@@ -162,6 +162,8 @@ entityDef legacy_shot_side_hit {
 
 entityDef legacy_shot_side {
 	"inherit" "emplaced_projectile"
+	"spawnclass" "jkxBoltProjectile"
+	"model" ""
 	"bounce_count" "0"
 	"def_damage" "legacy_shot_side_hit"
 	"velocity" "1300 0 0"
@@ -200,13 +202,8 @@ entityDef legacy_shot_side_ai0_hit {
 }
 
 entityDef legacy_shot_side_ai0 {
-	"inherit" "emplaced_projectile"
-	"bounce_count" "0"
+	"inherit" "legacy_shot_side"
 	"def_damage" "legacy_shot_side_ai0_hit"
-	"velocity" "1300 0 0"
-	"mins" "-4 -4 -4"
-	"maxs" "4 4 4"
-	"fuse" "10"
 }
 
 entityDef legacy_shot_side_ai1_hit {
@@ -215,13 +212,8 @@ entityDef legacy_shot_side_ai1_hit {
 }
 
 entityDef legacy_shot_side_ai1 {
-	"inherit" "emplaced_projectile"
-	"bounce_count" "0"
+	"inherit" "legacy_shot_side"
 	"def_damage" "legacy_shot_side_ai1_hit"
-	"velocity" "1300 0 0"
-	"mins" "-4 -4 -4"
-	"maxs" "4 4 4"
-	"fuse" "10"
 }
 
 entityDef legacy_shot_side_ai2_hit {
@@ -230,13 +222,8 @@ entityDef legacy_shot_side_ai2_hit {
 }
 
 entityDef legacy_shot_side_ai2 {
-	"inherit" "emplaced_projectile"
-	"bounce_count" "0"
+	"inherit" "legacy_shot_side"
 	"def_damage" "legacy_shot_side_ai2_hit"
-	"velocity" "1300 0 0"
-	"mins" "-4 -4 -4"
-	"maxs" "4 4 4"
-	"fuse" "10"
 }
 
 entityDef legacy_shot_rocket_ai0_hit {

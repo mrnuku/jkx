@@ -1,4 +1,20 @@
 static bool DispatchPresentationCommand( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "bolt-effects" ) ) {
+		assetSet_t assets;
+		idStrList  owned;
+		uint64_t   work	  = ConversionContext( ).limits.maximumReferences;
+		uint64_t   output = ConversionContext( ).limits.memoryLimit;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportBoltCone( assets, false, work, output, owned ) ||
+			 !ExportBoltCone( assets, true, work, output, owned ) || !StageCampaignOutputs( owned ) ) {
+			for ( int i = 0; i < owned.Num( ); ++i ) {
+				fileSystem->RemoveFileChecked( owned[ i ] );
+			}
+			common->Warning( "jkxQ3Convert: incomplete bolt effects for %s", outputNamespace.assets );
+		} else {
+			common->Printf( "jkxQ3Convert: exported %s bolt effects\n", outputNamespace.assets );
+		}
+		return true;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-classic-datapad" ) == 0 ) {
 		ExportClassicDatapad( args.Argv( 2 ) );
 		return true;

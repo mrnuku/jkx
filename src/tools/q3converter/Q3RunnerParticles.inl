@@ -185,8 +185,8 @@ static void RunnerLine( idStr &fx, const runnerStage_t &stage, int i, const idSt
 	} else {
 		fx += "line { ";
 	}
-	fx += va( "duration %g,%g blend add material \"%s\"\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
-			  material.c_str( ) );
+	fx += va( "duration %g,%g %s material \"%s\"\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
+			  stage.alpha ? "" : "blend add", material.c_str( ) );
 	for ( int j = 1; j < stage.refCount; ++j ) {
 		fx += va( "ravenMaterial \"%s\"\n", alternates[ j - 1 ].c_str( ) );
 	}

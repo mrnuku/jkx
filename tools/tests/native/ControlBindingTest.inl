@@ -262,6 +262,13 @@ static_assert( !jkx::ControlInactive( false, true, true ) && !jkx::ControlInacti
 
 #include "../../../src/game/jkx/hud/Setup.h"
 
+static_assert( jkx::CharacterVoice( "sound/jk2/chars/kyle/02kyk004" ) );
+static_assert( jkx::CharacterVoice( "sound/jk3/chars/jaden_fmle/misc/hint1" ) );
+static_assert( jkx::CharacterVoice( "sound/jkx/chars/worker1/misc/anger1" ) );
+static_assert( !jkx::CharacterVoice( "sound/vo/chars/test" ) && !jkx::CharacterVoice( "sound/jk3/chr_d/luke" ) );
+static_assert( !jkx::CharacterVoice( "sound/" ) && !jkx::CharacterVoice( "sound/jk2/chars2/npc" ) );
+static_assert( jkx::VoiceBank( 1 )[ 4 ] == 'f' && jkx::VoiceBank( 2 )[ 4 ] == 'd' && jkx::VoiceBank( 3 )[ 4 ] == 'e' );
+
 static constexpr bool CheckSetupPages( ) {
 	jkx::setupPage_t s = { };
 	s.page			   = 1;

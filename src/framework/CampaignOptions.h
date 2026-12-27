@@ -1,6 +1,28 @@
 #pragma once
 
 namespace jkx {
+// The four PC menus name the banks independently of the subtitle language.
+constexpr const char *voiceLanguages[]	 = { "english", "francais", "deutsch", "espanol" };
+constexpr int		  VoiceLanguageCount = sizeof( voiceLanguages ) / sizeof( voiceLanguages[ 0 ] );
+
+constexpr const char *VoiceBank( int language ) {
+	return language == 1 ? "chr_f" : language == 2 ? "chr_d" : language == 3 ? "chr_e" : "chars";
+}
+
+// Sample names are canonical lowercase paths at this boundary. Do not treat
+// arbitrary directories containing "chars" or stock /vo/ samples as dialogue.
+constexpr bool CharacterVoice( const char *path ) {
+	const char *pattern = "sound/jk?/chars/";
+	for ( int i = 0; pattern[ i ]; ++i ) {
+		if ( pattern[ i ] == '?' ? path[ i ] != '2' && path[ i ] != '3' && path[ i ] != 'x'
+								 : path[ i ] != pattern[ i ] ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+
 constexpr const char *setupLanguages[]	 = { "english", "french",	 "german",	  "spanish",  "italian",
 											 "polish",	"russian",	 "brazilian", "czech",	  "hungarian",
 											 "turkish", "ukrainian", "korean",	  "japanese", "chinese" };

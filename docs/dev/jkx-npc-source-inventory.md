@@ -6423,3 +6423,9 @@ Boba_FireDecide gates a four-second ignition with right-hand effect, repeated le
 Academy SP rocket trooper flag 2 enables the patrol scan before ordinary enemy selection and the converted light_cone effect. Reuse native actor light ownership for the hit light at distance minus five with radius clamped to 128–1024. Check scripted interruption, obstruction, death and reload after exporting campaign effects. This does not resolve the independent world spotlight model or other effect graphs.
 
 Academy arena NPC fire shares ShootThink burst timing for infantry and Boba. Consume timing before script callbacks and validate the target, owner and weapon before launching. Preserve JKX weapon switching because NPC_ChangeWeapon is commented out in the original and OpenJK. Saber and bowcaster follow ChangeWeapon. Check live ET_NPC weapon cue, E-11 speed and damage before promoting the profile.
+
+### XL404 Voice banks and mounted combat
+
+Bowcaster flight retains the enhanced beam and restores the authored shot cylinder and glow in both titles and modes. BindWalkerShotSP selects the AT-ST side shot before pilot handoff in both campaigns. ExportBoltCone and PresentBoltCone preserve independent line stages, scroll and model axes. Native BSE clamps the implicit Outcast millisecond to two, Academy specifies ten. Check moving heads, muzzle handoff and lifetime live.
+
+Academy arena Q3_SetAnimUpper and Q3_SetAnimLower use separate replacement tasks. Earlier reports of absent joins predate 123f41826 and e49d10a2f. BodyClip and WriteTaskAnimation now carry string GET parameters 1 through 16 through direct, paired and named actions. A rejected clip creates no wait. Repeated joins pass native RBSP fixtures. Model-local lookup still needs comparison with Raven animTable for absent clips and live replay.

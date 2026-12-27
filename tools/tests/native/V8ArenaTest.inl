@@ -56,6 +56,8 @@ static_assert( !jkx::WingProbeJK3MP( 0x32, true ) && jkx::WingProbeJK3MP( 0x32, 
 static_assert( jkx::FatalShipImpactJK3MP( 1, false, true, -0.7f ) );
 static_assert( !jkx::FatalShipImpactJK3MP( 1, false, true, -0.699f ) );
 static_assert( jkx::FatalShipImpactJK3MP( 1, true, false, 0 ) && !jkx::FatalShipImpactJK3MP( 0, true, true, -1 ) );
+static_assert( jkx::OwnImpactMissileJK3MP( true, true, false ) && !jkx::OwnImpactMissileJK3MP( false, true, false ) );
+static_assert( !jkx::OwnImpactMissileJK3MP( true, false, true ) && jkx::OwnImpactMissileJK3MP( false, false, true ) );
 static_assert( jkx::FighterImpactScaleJK3MP( 45, false, false ) == 4.5f );
 static_assert( jkx::FighterImpactScaleJK3MP( -30, true, true ) == 1.5f );
 static_assert( jkx::FighterImpactScaleJK3MP( 45, true, false ) == 0.5f );

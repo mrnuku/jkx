@@ -9302,3 +9302,11 @@ Config, action, join, script, scene, fx-draw, ambient and duel had implementatio
 | fx-sample | EffectChoiceXL material choice and XL80Effects portal sound gates | Verify portal order and audible output in play. |
 
 These checks grant no new full-outcome credit. Live mouse and keyboard interaction, layout fidelity and campaign or network playback remain pending.
+
+### XL404 Voice banks and mounted combat
+
+Classic Setup follows the PC setup and ingamesetup menus and both arena ingame_setup layouts. The independent Voice row applies immediately in campaigns and joins the arena Apply transaction. Raven snd_mem and OpenJK code and codemp probe localized character banks before English. SoundSample_BuildVariants handles title and shared paths for both decode routes. RefreshVoiceBank lets active lines finish. Verify language changes during playback, missing Spanish Outcast samples and arena cancellation live.
+
+Outcast retained hosting uses the JK2MP Advanced popup dimensions, password state and countdown controls. PublishArenaSlots and HandleRetainedCreateServerRequest retain native limits and leave Academy separate. Downloads, ping restrictions and live reopening still need review.
+
+Bowcaster flight retains the enhanced beam and restores the authored shot cylinder and glow in both titles and modes. BindWalkerShotSP selects the AT-ST side shot before pilot handoff in both campaigns. ExportBoltCone and PresentBoltCone preserve independent line stages, scroll and model axes. Native BSE clamps the implicit Outcast millisecond to two, Academy specifies ten. Check moving heads, muzzle handoff and lifetime live.

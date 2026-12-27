@@ -871,19 +871,15 @@ def _game_panel(doc, prefix, ja, caption, rect, detail):
         (49, 272 if ja else 291, 43 if ja else 35, toggle),
         (50, 286 if ja else 311, 45 if ja else 37, toggle[::-1]),
         (51, 314 if ja else 351, 47 if ja else 39, range(15)),
-        (52, 328 if ja else 371, 50 if ja else 41, ()),
+        (52, 328 if ja else 371, 50 if ja else 41, (100, 49, 101, 102) if ja else (103, 104, 105, 106)),
         (53, 342 if ja else 391, 53 if ja else 45, (4, 52) if ja else (43, 44)),
     ])
     nodes = []
     for row, y, offset, choices in options:
         name = f"{panel}-{row}"
         key = base + offset
-        # The native sound bank has no independent voice-language selector.
         text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, height + 4),
-                       idle if choices else [.5, .5, .5, 1], 16 if ja else 17, "right")
-        if not choices:
-            nodes.append(group(name, rect(x, y, w, height), [text]))
-            continue
+                       idle, 16 if ja else 17, "right")
         field = f"jk.choice{row}"
         doc.state[field] = {"type": "number", "initial": -1}
         children = [text]
@@ -901,9 +897,9 @@ def _game_panel(doc, prefix, ja, caption, rect, detail):
             doc.events[event] = [{"op": "setState", "values": {"jk.option": step, "jk.optionTitle": 3 if ja else 2}},
                                  {"op": "action", "action": "jkOptions"}]
         props = rect(x, y, w, height)
-        if row == 49:
+        if row in (49, 52):
             props["display"] = keyword("none")
-            doc.bind(name + ".show", name, "display", _sel(_s("jk.censored"), "none", "block"))
+            doc.bind(name + ".show", name, "display", _sel(_s("jk.censored" if row == 49 else "jk.hideVoice"), "none", "block"))
         nodes.append(group(name, props, children, control={
             "role": "button", "label": "#str_" + str(key), "detail": detail(name, key + 1),
             "states": states, "event": name}))
@@ -976,6 +972,7 @@ def setup_pages(doc, stock_nodes):
     doc.session("jkMixer", "jkMixer")
     doc.session("jkOptions", "jkOptions")
     doc.state["jk.options"] = {"type": "boolean", "initial": False}
+    doc.state["jk.hideVoice"] = {"type": "boolean", "initial": False}
     doc.state["jk.censored"] = {"type": "boolean", "initial": False}
     doc.state["jk.option"] = {"type": "number", "initial": 0}
     doc.state["jk.optionTitle"] = {"type": "number", "initial": 0}

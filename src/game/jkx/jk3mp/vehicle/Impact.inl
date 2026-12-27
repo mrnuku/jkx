@@ -120,10 +120,12 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 								  !OwnsSeatMP( *pilot ) ) ) {
 		return false;
 	}
-	const bool missile =
-		pilot && hit->IsType( idProjectile::Type ) && static_cast<idProjectile *>( hit )->GetOwner( ) == pilot;
-	const bool rotor =
-		hit->IsType( jkxPeriodicMover::Type ) && static_cast<jkxPeriodicMover *>( hit )->ImpactInsteadOfPush( );
+	const idEntity *owner = hit->IsType( idProjectile::Type ) ? static_cast<idProjectile *>( hit )->GetOwner( ) : NULL;
+	const bool		missile = jkx::OwnImpactMissileJK3MP( gameLocal.isServer, pilot && owner == pilot, owner == this );
+	// Only the authoritative rotor hit forces surface destruction. The
+	// predicting pilot still observes the ordinary speed and timer gates.
+	const bool		   rotor = gameLocal.isServer && hit->IsType( jkxPeriodicMover::Type ) &&
+							   static_cast<jkxPeriodicMover *>( hit )->ImpactInsteadOfPush( );
 	const idClipModel *clip = hit == gameLocal.world ? NULL : hit->GetPhysics( )->GetClipModel( );
 	const bool brush = ( hit == gameLocal.world || ( clip && !clip->IsTraceModel( ) && !clip->IsRenderModel( ) ) ) &&
 					   collision.c.normal != vec3_zero;

@@ -11,6 +11,12 @@ constexpr bool ImpactDamageJK3MP( bool fighter, bool terrain, int flags ) {
 	return fighter || !terrain || !( flags & 1 );
 }
 
+// PM_VehicleImpact tests the pilot's ownership on the server. CGAME
+// compares the contact owner with the vehicle before claiming its timer.
+constexpr bool OwnImpactMissileJK3MP( bool server, bool pilotOwned, bool vehicleOwned ) {
+	return server ? pilotOwned : vehicleOwned;
+}
+
 struct vehicleImpactMP_t {
 	int	 selfDamage;
 	int	 targetDamage;

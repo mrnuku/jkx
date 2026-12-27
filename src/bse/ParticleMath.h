@@ -72,9 +72,11 @@ constexpr int RavenCylinderSides( bool arena, float distance, float fovX ) {
 // its birth direction as the effect owner turns, so scale each local basis
 // vector before transforming the ring into the current effect space.
 template<typename Basis> constexpr void ScaleCylinderAxes( Basis &axis, const float *size ) {
+	// Raven samples length and radius independently. A box spawn must
+	// reuse that same radius on both sides of the circular cross-section.
 	for ( int i = 0; i < 3; ++i ) {
 		for ( int j = 0; j < 3; ++j ) {
-			axis[ i ][ j ] *= size[ i ];
+			axis[ i ][ j ] *= size[ i == 0 ? 0 : 1 ];
 		}
 	}
 }

@@ -1,5 +1,59 @@
 #include "Q3RunnerDeath.inl"
 
+static bool ExportBoltCone( assetSet_t &assets, bool walker, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	const char	 *path	= walker ? "atst/side_main_shot" : "bowcaster/shot";
+	const idStr	  root	= idStr( outputNamespace.assets ) + "/" + path;
+	const idStr	  model = "models/" + root + ".lwo";
+	runnerStage_t stages[ 4 ];
+	int			  count;
+	// The walker reuses the Bowcaster graph with a different palette and taper.
+	// The enhanced Bowcaster already owns its axial beam.
+	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, false, false, true,
+						   true ) ||
+		 count != 4 || !stages[ 0 ].line || !stages[ 1 ].line || stages[ 0 ].refCount != 1 ||
+		 stages[ 0 ].refs[ 0 ].Icmp( walker ? "gfx/effects/rorangeShot" : "gfx/effects/greenShot" ) ||
+		 stages[ 1 ].refCount != 1 || stages[ 1 ].refs[ 0 ].Icmp( "gfx/effects/whiteGlow" ) ) {
+		return false;
+	}
+	const runnerStage_t &glow = stages[ 2 ];
+	const runnerStage_t &cone = stages[ 3 ];
+	if ( glow.line || glow.ring || glow.refCount != 1 || glow.refs[ 0 ].Icmp( "gfx/effects/whiteGlow" ) || !cone.ring ||
+		 !cone.alpha || cone.refCount != 1 || cone.refs[ 0 ].Icmp( walker ? "gfx/effects/jet4" : "gfx/effects/jet3" ) ||
+		 cone.sizeCurve.flags || cone.nearCurve.flags || cone.lengthCurve.flags || cone.size[ 0 ] != 0 ||
+		 cone.size[ 1 ] != 0 ) {
+		return false;
+	}
+	idStr materials;
+	if ( !PanelImage( assets, root, "", walker ? "gfx/effects/jet4.tga" : "gfx/effects/jet3.tga", "blend",
+					  "vertexColor", materials, work, output, owned ) ||
+		 !materials.Replace( "\nclamp\n", "\nscroll time, 0\n" ) ||
+		 !PanelImage( assets, root, "_glow", "gfx/effects/whiteglow.jpg", "add", "vertexColor", materials, work, output,
+					  owned ) ||
+		 ( walker && !PanelImage( assets, root, "_line", "gfx/effects/rorange_shot.tga", "blend", "vertexColor",
+								  materials, work, output, owned ) ) ) {
+		return false;
+	}
+	idStr fx;
+	for ( int arena = 0; arena < ( walker ? 1 : 2 ); ++arena ) {
+		fx += "effect effects/" + root + ( arena ? "_mp" : "" ) + ( walker ? "\n{\nsize 128\n" : "\n{\nsize 32\n" );
+		if ( walker ) {
+			RunnerLine( fx, stages[ 0 ], 0, root + "_line", false, NULL, false );
+			RunnerLine( fx, stages[ 1 ], 1, root + "_glow", false, NULL, false );
+		}
+		RunnerParticle( fx, glow, 0, root + "_glow", arena != 0 );
+		RunnerBurst( fx, cone, "cone", 0 );
+		fx += va( "\nmodel { duration %g,%g ravenCylinder ( 1 1 16 ) material \"%s\" model \"%s\"\n"
+				  "start { size { box %g,%g,1,%g,%g,1 } ",
+				  cone.life[ 0 ] * .001f, cone.life[ 1 ] * .001f, root.c_str( ), model.c_str( ), cone.length[ 0 ],
+				  cone.nearRadius[ 0 ], cone.length[ 1 ], cone.nearRadius[ 1 ] );
+		RunnerVector( fx, "position", cone.origin );
+		fx += "} } }\n}\n";
+	}
+	return RunnerRing( model, root, 1, 0, work, output, owned ) &&
+		   PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
+		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+}
+
 static bool ExportRocketSpotlight( assetSet_t &assets, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	const idStr	  root	= "jk3/rockettrooper/light_cone";
 	const idStr	  model = "models/" + root + ".lwo";

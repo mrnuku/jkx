@@ -306,6 +306,8 @@ TOOLTIPS = {
     "create-matchtype": "#str_233901",
     "create-fraglimit": "#str_233902",
     "arena-wins": "#str_41631",
+    "arena-warmuptime": "#str_233916",
+    "arena-password": "#str_233963",
     "create-capturelimit": "#str_233903",
     "create-controltime": "#str_233904",
     "create-timelimit": "#str_233905",

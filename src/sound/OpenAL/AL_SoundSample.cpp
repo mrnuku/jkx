@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 */
 
 #include "../snd_local.h"
+#include "../../framework/CampaignOptions.h"
 #include "../../framework/ParallelJobSystem.h"
 #include "../../framework/StartupMovie.h"
 #include <cstdlib>
@@ -72,6 +73,7 @@ static const int ROQ_AUDIO_MAX_SAMPLE = 32767;
 static std::atomic<bool> openQ4_openALBufferAllocationWarningIssued( false );
 
 extern idCVar sys_lang;
+extern idCVar s_language;
 
 idCVar s_audioMemoryMB( "s_audioMemoryMB", "0", CVAR_SOUND | CVAR_ARCHIVE | CVAR_INTEGER,
 	"MiB cap for managed audio payloads, decoders and conservative queue/scratch reservations; excludes provider internals and metadata; 0 follows s_audioMemoryClass", 0, 2048 );
@@ -875,6 +877,23 @@ The files LoadResource probes for a sample, in order.
 static void SoundSample_BuildVariants( const char* name, idList< idStr >& sampleVariants )
 {
 	idStr baseSampleName = name;
+	// Raven's S_LoadSound retries the original chars recording if the
+	// localized sample is absent. Shared samples may use a different
+	// namespace from their translated recordings.
+	if ( jkx::CharacterVoice( name ) ) {
+		for ( int i = 1; i < jkx::VoiceLanguageCount; ++i ) {
+			if ( !idStr::Icmp( s_language.GetString( ), jkx::voiceLanguages[ i ] ) ) {
+				idStr localized = baseSampleName;
+				localized.Replace( "/chars/", va( "/%s/", jkx::VoiceBank( i ) ) );
+				SoundSample_AppendUniqueSampleVariant( sampleVariants, localized );
+				if ( localized[ 8 ] != 'x' ) {
+					localized[ 8 ] = 'x';
+					SoundSample_AppendUniqueSampleVariant( sampleVariants, localized );
+				}
+				break;
+			}
+		}
+	}
 	if( baseSampleName.Find( "/vo/" ) >= 0 )
 	{
 		SoundSample_AppendLocalizedVOVariants( sampleVariants, baseSampleName, sys_lang.GetString() );

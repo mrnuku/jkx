@@ -109,6 +109,6 @@ struct fighterTimingMP_t {
 };
 
 constexpr fighterTimingMP_t FighterTimingJK3MP( int now, int drop, int strafe ) {
-	return drop > 0 && now <= drop ? fighterTimingMP_t{ drop, true } : fighterTimingMP_t{ strafe, false };
+	return FighterDroppingJK3( now, drop ) ? fighterTimingMP_t{ drop, true } : fighterTimingMP_t{ strafe, false };
 }
 } // namespace jkx

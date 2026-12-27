@@ -648,6 +648,8 @@ static bool ExportInstalledEffects( const char *base, assetSet_t &assets ) {
 	uint64_t  output   = job.limits.memoryLimit;
 	idStrList owned;
 	if ( !ExportInstalledChunks( base, assets, work, output, owned ) ||
+		 !ExportBoltCone( assets, false, work, output, owned ) ||
+		 !ExportBoltCone( assets, true, work, output, owned ) ||
 		 !ExportEmplaced( base, NULL, false, false, assets, work, output, owned ) ||
 		 !ExportInstalledTurret( base, assets, work, output, owned ) ||
 		 ( parent.recipeAcademy && !ExportEmplaced( base, NULL, true, false, assets, work, output, owned ) ) ||

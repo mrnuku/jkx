@@ -441,19 +441,29 @@ static void TestIcarusSingleChannelTasks( ) {
 	using namespace ravenIcarus;
 	for ( int mode = 0; mode < 3; ++mode ) {
 		const bool arena = mode == 2;
-		for ( int kind = 0; kind < 2; ++kind ) {
+		for ( int kind = 0; kind < ( arena ? 4 : 2 ); ++kind ) {
 			const bool	  voice		   = kind == 0;
 			unsigned char bytes[ 768 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 			int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, ID_AFFECT, 2 );
 			offset					   = AddCameraFixtureText( bytes, offset, "guard" );
 			const int task			   = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
 			offset					   = AddIcarusRunFixtureText( bytes, task, ID_TASK, "action" );
-			offset					   = AddIcarusLoopFixtureBlock( bytes, offset, voice ? ID_SOUND : ID_SET, 2 );
-			offset					   = AddCameraFixtureText( bytes, offset,
-															   voice   ? "CHAN_VOICE"
-															   : arena ? "SET_ANIM_UPPER"
-																	   : "SET_NAVGOAL" );
-			offset = AddCameraFixtureText( bytes, offset, voice ? "sound/jan.wav" : arena ? "BOTH_CONSOLE1" : "post" );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, voice ? ID_SOUND : ID_SET, kind >= 2 ? 4 : 2 );
+			offset = AddCameraFixtureText( bytes, offset,
+										   voice	   ? "CHAN_VOICE"
+										   : kind == 2 ? "SET_ANIM_LOWER"
+										   : arena	   ? "SET_ANIM_UPPER"
+													   : "SET_NAVGOAL" );
+			if ( kind >= 2 ) {
+				offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+				offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_STRING ) );
+				offset = AddCameraFixtureText( bytes, offset, "SET_PARM16" );
+			} else {
+				offset = AddCameraFixtureText( bytes, offset,
+											   voice   ? "sound/jan.wav"
+											   : arena ? "BOTH_CONSOLE1"
+													   : "post" );
+			}
 			const int end = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
 			for ( int nested = 0; nested < 2; ++nested ) {
 				offset = end;
@@ -488,7 +498,17 @@ static void TestIcarusSingleChannelTasks( ) {
 					   "Single-channel task lost across AFFECT threads" );
 				file.bytes.Append( 0 );
 				const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-				const char *key	   = voice ? "script_voice" : arena ? "script_upper" : "navtask";
+				const char *key	   = voice		 ? "script_voice"
+									 : kind == 2 ? "script_lower"
+									 : arena	 ? "script_upper"
+												 : "navtask";
+				if ( kind >= 2 ) {
+					Check( strstr( script, kind == 2
+											   ? "owner.jkxPlayLowerAnim( owner.getKey( \"source_parm16\" ) )"
+											   : "owner.jkxPlayUpperAnim( owner.getKey( \"source_parm16\" ) )" ) &&
+							   !strstr( script, "anim_hold_" ),
+						   "Arena GET must join the selected assignment independently of its visual deadline" );
+				}
 				char		call[ 96 ];
 				char		store[ 128 ];
 				char		read[ 128 ];

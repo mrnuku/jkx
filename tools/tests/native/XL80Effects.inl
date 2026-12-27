@@ -31,6 +31,15 @@ static_assert( openq4::bse::RavenCylinderSides( false, 1024, 90 ) == 20 );
 static_assert( openq4::bse::RavenCylinderSides( true, 1024, 90 ) == 8 );
 static_assert( openq4::bse::RavenCylinderSides( true, 1024, 45 ) == 16 );
 
+constexpr bool BowcasterConeXL( ) {
+	float		basis[ 3 ][ 3 ] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+	const float size[]			= { 2.25f, 7.75f, 1 };
+	openq4::bse::ScaleCylinderAxes( basis, size );
+	return basis[ 0 ][ 0 ] == 2.25f && basis[ 1 ][ 1 ] == 7.75f && basis[ 2 ][ 2 ] == 7.75f;
+}
+
+static_assert( BowcasterConeXL( ) );
+
 // misc/genrings randomizes the complete fade, including the terminal sample.
 static_assert( openq4::bse::SpriteAlpha( 1, .75f, .5f, .5f ) == .4375f );
 static_assert( openq4::bse::SpriteAlpha( 1, .75f, 0, .5f ) == .375f );

@@ -35,8 +35,10 @@ void jkxMount::TurnFighter( const rvVehiclePosition &seat, const trace_t &ground
 	if ( gameLocal.isMultiplayer && ForceHeadingJK3MP( seat ) ) {
 		return;
 	}
-	if ( occupied && spawnArgs.GetInt( "vehDropUntil" ) >= gameLocal.time ) {
-		viewAngles.yaw = seat.mInputAngles.yaw;
+	if ( jkx::FighterDroppingJK3( gameLocal.time, spawnArgs.GetInt( "vehDropUntil" ) ) ) {
+		if ( occupied ) {
+			viewAngles.yaw = seat.mInputAngles.yaw;
+		}
 		return;
 	}
 	if ( gameLocal.isMultiplayer ) {

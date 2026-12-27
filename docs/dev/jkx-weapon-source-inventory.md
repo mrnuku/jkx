@@ -2926,3 +2926,9 @@ Boba_FireDecide gates a four-second ignition with right-hand effect, repeated le
 ### XL403 Campaign options and advanced host
 
 Academy arena NPC fire shares ShootThink burst timing for infantry and Boba. Consume timing before script callbacks and validate the target, owner and weapon before launching. Preserve JKX weapon switching because NPC_ChangeWeapon is commented out in the original and OpenJK. Saber and bowcaster follow ChangeWeapon. Check live ET_NPC weapon cue, E-11 speed and damage before promoting the profile.
+
+### XL404 Voice banks and mounted combat
+
+Bowcaster flight retains the enhanced beam and restores the authored shot cylinder and glow in both titles and modes. BindWalkerShotSP selects the AT-ST side shot before pilot handoff in both campaigns. ExportBoltCone and PresentBoltCone preserve independent line stages, scroll and model axes. Native BSE clamps the implicit Outcast millisecond to two, Academy specifies ten. Check moving heads, muzzle handoff and lifetime live.
+
+Academy AnimalNPC and SpeederNPC AnimateRiders select armed idle, look and turbo blends before seat playback. RiderAttack follows the saber side and turbo decision. PM_VehicleWeaponAnimate skips passengers, fighters and walkers. Check live passenger station control and release with a saved rider.

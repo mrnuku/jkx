@@ -58,6 +58,20 @@ constexpr const char *SpeederLookJK3SP( bool use, int right, bool saber ) {
 	return saber ? "BOTH_VS_IDLE" : right < 0 ? "BOTH_VS_LOOKLEFT" : "BOTH_VS_LOOKRIGHT";
 }
 
+// AnimateRiders lets a turboing animal override either strafe key. Otherwise
+// a neutral saber swing has no blaster-style dead zone. Without an enemy,
+// zero asks RiderAttack to keep the weapon in its current hand.
+constexpr int RiderSaberSideJK3SP( bool animalTurbo, int strafe, bool hasEnemy, float enemyRight ) {
+	if ( animalTurbo ) {
+		return 1;
+	}
+	return strafe || !hasEnemy ? strafe : enemyRight < 0.0f ? -1 : 1;
+}
+
+constexpr int RiderPoseBlendJK3SP( bool look, bool turbo, bool airborne ) {
+	return look ? 400 : turbo ? 50 : airborne ? 800 : 300;
+}
+
 constexpr bool SpeederSlideJK3SP( bool braking, int now, int lastMove, int turboUntil, bool flying, int forward,
 								  float roll ) {
 	return braking ? forward < 0 && now - lastMove <= 500 : StartSlideBrake( now, turboUntil, flying, forward, roll );

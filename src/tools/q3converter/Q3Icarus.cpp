@@ -2204,6 +2204,30 @@ static bool IsIndefiniteAnimationHold( const icarusView_t &script, const icarusI
 			 ( duration.type == TK_FLOAT && ReadU32( duration.data ) == 0xbf800000u ) );
 }
 
+static const char *AnimationMethod( const char *field ) {
+	if ( AsciiEqual( field, "set_anim_upper" ) ) {
+		return "jkxPlayUpperAnim";
+	} else if ( AsciiEqual( field, "set_anim_lower" ) ) {
+		return "jkxPlayLowerAnim";
+	} else if ( AsciiEqual( field, "set_anim_both" ) ) {
+		return "playBodyAnim";
+	} else {
+		return NULL;
+	}
+}
+
+// GET is evaluated on the affected receiver at SET time. The same TASK
+// can run again after a callback replaces its parameter.
+static int AnimationParameter( const icarusView_t &script, const icarusInstruction_t &instruction, const char *&play ) {
+	icarusMember_t field;
+	if ( instruction.opcode != ID_SET || instruction.flags || instruction.memberCount != 4 ||
+		 !script.ReadMember( instruction, 0, field ) || !field.Text( ) ) {
+		return 0;
+	}
+	play = AnimationMethod( field.Text( ) );
+	return play ? SourceParameterSlot( ReadTypedGet( script, instruction, TK_STRING, 4, 1 ) ) : 0;
+}
+
 static const char *BodyClip( const icarusView_t &script, const icarusInstruction_t &instruction, const char *&play ) {
 	icarusMember_t field;
 	icarusMember_t clip;
@@ -2212,16 +2236,8 @@ static const char *BodyClip( const icarusView_t &script, const icarusInstruction
 		 !script.ReadMember( instruction, 1, clip ) || !ScriptText( clip.Text( ) ) || clip.Text( )[ 0 ] == '\0' ) {
 		return NULL;
 	}
-	if ( AsciiEqual( field.Text( ), "set_anim_upper" ) ) {
-		play = "jkxPlayUpperAnim";
-	} else if ( AsciiEqual( field.Text( ), "set_anim_lower" ) ) {
-		play = "jkxPlayLowerAnim";
-	} else if ( AsciiEqual( field.Text( ), "set_anim_both" ) ) {
-		play = "playBodyAnim";
-	} else {
-		return NULL;
-	}
-	return clip.Text( );
+	play = AnimationMethod( field.Text( ) );
+	return play ? clip.Text( ) : NULL;
 }
 
 static bool FormatTimedBodyAnimation( const icarusView_t &script, const icarusInstruction_t &instruction, int end,
@@ -2266,7 +2282,17 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 	const char *play = NULL;
 	const char *clip = BodyClip( script, instruction, play );
 	if ( clip == NULL ) {
-		return false;
+		const int slot = AnimationParameter( script, instruction, play );
+		if ( !slot ) {
+			return false;
+		}
+		// Q3_Set acknowledges unrecognized names without scheduling a wait.
+		idStr::snPrintf( line, sizeof( line ), "\towner.%s( owner.getKey( \"source_parm%d\" ) );\n", play, slot );
+		return true;
+	}
+	if ( arena ) {
+		idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\" );\n", play, clip );
+		return true;
 	}
 	// Both campaign task managers advance after SET. Only an explicit
 	// barrier joins the animation, never a following unrelated command.
@@ -4176,6 +4202,9 @@ static bool WriteTaskAnimation( const icarusView_t &script, const icarusInstruct
 	const char *clip = BodyClip( script, op, play );
 	if ( clip ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.%s( \"%s\" ) ) {\n", play, clip );
+	} else if ( const int slot = AnimationParameter( script, op, play ) ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.%s( owner.getKey( \"source_parm%d\" ) ) ) {\n", play,
+						 slot );
 	} else {
 		icarusMember_t operand;
 		int			   duration = 0;
@@ -6221,6 +6250,10 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			supported = FormatComputedField( script, op, line, false, true );
 		} else if ( ActivationGetter( script, op, true, true ) ) {
 			supported = true;
+		} else if ( op.opcode == ID_SET && op.memberCount == 4 && script.ReadMember( op, 0, first ) && first.Text( ) &&
+					AnimationMethod( first.Text( ) ) ) {
+			const char *play = NULL;
+			supported		 = AnimationParameter( script, op, play ) != 0;
 		} else if ( op.opcode == ID_SET && op.memberCount == 4 && script.ReadMember( op, 0, first ) && first.Text( ) &&
 					( ActorNumberField( first.Text( ) ) || AsciiEqual( first.Text( ), "set_origin" ) ||
 					  AsciiEqual( first.Text( ), "set_angles" ) || AsciiEqual( first.Text( ), "set_copy_origin" ) ) ) {

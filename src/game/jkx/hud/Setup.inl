@@ -14,6 +14,10 @@ static void SetupActionCue( int row ) {
 
 static void ApplySetupLanguage( ) {
 	setupPage_t &s = controls.setup;
+	if ( s.voice != s.originalVoice ) {
+		cvarSystem->SetCVarString( "s_language", voiceLanguages[ s.voice ] );
+		s.originalVoice = s.voice;
+	}
 	if ( s.language == s.originalLanguage ) {
 		return;
 	}
@@ -55,6 +59,13 @@ static bool OpenSetup( ) {
 		}
 	}
 	s.originalLanguage = s.language;
+	for ( int i = 0; i < VoiceLanguageCount; ++i ) {
+		if ( !idStr::Icmp( cvarSystem->GetCVarString( "s_language" ), voiceLanguages[ i ] ) ) {
+			s.voice = i;
+			break;
+		}
+	}
+	s.originalVoice = s.voice;
 
 	s.focus			   = controls.page->GetInt( "setup_focus", "-1" );
 	videoDraft_t &v	   = s.original;
@@ -154,7 +165,7 @@ bool SetupEnabled( int row ) {
 		float gain = 0;
 		return ReadSetupSound( row, gain );
 	}
-	if ( row == 41 || row == 62 || row == 51 || row == 54 ) {
+	if ( row == 41 || row == 62 || row == 51 || row == 52 || row == 54 ) {
 		return true;
 	}
 	if ( row >= 35 ) {
@@ -169,6 +180,8 @@ int SetupChoice( int row ) {
 	const videoDraft_t &v	  = controls.setup.video;
 	int					value = -1;
 	switch ( row ) {
+		case 52:
+			return controls.setup.voice;
 		case 10: {
 			float on = 0;
 			if ( !ReadSetupSound( row, on ) ) {
@@ -262,6 +275,14 @@ static void ResetSetup( ) {
 
 static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 	setupPage_t &s = controls.setup;
+	if ( row == 52 ) {
+		SetupActionCue( row );
+		s.voice = StepControl( s.voice, step, VoiceLanguageCount );
+		if ( !controls.multiplayer ) {
+			ApplySetupLanguage( );
+		}
+		return;
+	}
 	if ( row == 51 || row == 62 ) {
 		SetupActionCue( row );
 		// The restricted Outcast list contains English and Taiwanese (retail index 5).
