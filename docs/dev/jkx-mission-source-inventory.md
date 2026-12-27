@@ -3649,3 +3649,34 @@ Reconvert affected scripts before live checks. Interrupt a combined move with
 a turn, repeat with an independent translation and reload during travel. Check
 that each join resumes once. Composite parallel groups and late-bound cross-file
 names still need receiver registration and completion tracking.
+
+## XL2 arena restart
+
+Academy MP d71d53e codemp/icarus/instance.cpp gives each sequencer a task
+manager, recalls its outstanding blocks before deletion and allocates sequence
+IDs from the shared interpreter. OpenJK keeps these lifetime boundaries.
+Q4 tournament instances are a native adaptation. JK2MP has no Raven ICARUS
+sequencer. Both campaigns retain their map-wide lifecycle.
+
+The earlier receiver cleanup (2cf3d1bb7) and scoped registers (abeefc81f)
+could not protect other arenas from idProgram::Restart. In 461194889
+[LocalMapRestart](../../src/game/Game_local.cpp "idGameLocal::LocalMapRestart")
+retains the compiled program for a partial scripted Academy server restart.
+[CancelArenaCallbacks](../../src/game/script/Script_Thread.cpp "idThread::CancelArenaCallbacks")
+retires roots, interrupted callbacks and DO children by receiver before the
+engine enters shutdown and reuses spawn IDs. Invalid owners cannot resume.
+Native thread IDs and functions in surviving arenas remain valid. Arena zero
+respawns worldspawn, whose existing CompileText file cache deduplicates the script.
+MapPopulate restores the other arenas' registers and signals before pending events
+can consume them. InitScriptForMap recreates the frame-command thread and skips
+the global initializer on the retained VM. A full restart still resets the VM.
+Client restart, ambient music and gravity policy remain unchanged.
+
+Source implementation closes mission.interpreter-lifetime for JK3MP.
+Fresh clangd diagnostics, Release build and native policy and RBSP fixtures passed.
+Policy assertions cover both restart directions, invalid receivers, the four
+variants, full restart, client and unscripted paths. Staged and linked DLL SHA-256
+BD2BBB9402451F31CFA8461E79E342AD98AE98603C374925269A37B1264E5A87.
+Live tournament checks remain queued. Hold a receiver in a timed wait in B,
+restart A, verify one completion in B and no stale activation in A. Reverse
+the arenas with a pending signal, then perform a full restart and check fresh IDs.

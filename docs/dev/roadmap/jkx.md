@@ -2517,17 +2517,17 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL1 menu.** [Classic controls](../jkx-presentation-source-inventory.md#xl1-classic-menu-controls) resolved all six assigned placement conflicts. [Layout and conditions](../jkx-presentation-source-inventory.md#xl1-menu-layout-and-conditions) cover imported datapad controls, Academy mission and loadout predicates and both arena setup pages. [Activation and focus](../jkx-presentation-source-inventory.md#xl1-menu-activation-and-focus) covers bound Tab, authored control traversal, campaign Help and preview, MP setup transfers, name dismissal and capture release. [Dynamic menu presentation](../jkx-presentation-source-inventory.md#xl1-dynamic-menu-presentation) covers Classic cursor bounds, appearance slots, focus colour, tier motion and the retained Academy galaxy screen. The 28 outcomes remain partial. [Briefing and summary](../jkx-presentation-source-inventory.md#xl1-retained-briefing-and-summary) now share the retained tier document with native speaker rendering. [Retained loadout](../jkx-presentation-source-inventory.md#xl1-retained-loadout) covers Academy Force, weapons, tutorials, Back and confirmation. [Retained arena setup](../jkx-presentation-source-inventory.md#xl1-retained-arena-setup) binds both games' original player setup frames, portrait lists and scrollbars to RmlUi. [Academy character editor](../jkx-presentation-source-inventory.md#xl1-academy-character-editor) follows the Custom button through list selection, preview, Apply and Back. Recheck live userinfo, class and team overrides with the preview batch. Trace save/load predicates and callbacks with actions and widgets.
 
-**XL2 script.** [Loop dispatch](../jkx-mission-source-inventory.md#xl2-script-dispatch) restores immediate entry and guarded polling in both campaigns and Academy MP. [Motion groups](../jkx-mission-source-inventory.md#xl2-motion-groups) support delayed mover joins. Composite tasks, runner identity and partial restart isolation remain open.
+**XL2 script.** [Loop dispatch](../jkx-mission-source-inventory.md#xl2-script-dispatch) restores immediate entry and guarded polling in both campaigns and Academy MP. [Motion groups](../jkx-mission-source-inventory.md#xl2-motion-groups) support delayed mover joins. [Arena restart](../jkx-mission-source-inventory.md#xl2-arena-restart) isolates JK3MP interpreter lifetimes. Composite tasks and runner identity remain open.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 062d52878fc3fd9000ad3047023113e807bb42231c4f5efa70beac57ed6161b6 -->
+<!-- XL schedule a459e1488ff50b8d87c7b818edd5d08110e4691171589ff4598526db4843b7fc -->
 
-XL0 found 386 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,130 active JKX targets, including 402 scope conflicts. File reviews include 121 candidates, 364 mixed and 33 irregular files.
+XL0 found 385 actionable outcomes in 28 batches, 35 blocked and 116 inactive. The placement review covers 9,132 active JKX targets, including 402 scope conflicts. File reviews include 121 candidates, 364 mixed and 33 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | XL1 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 10 | 0 |
-| XL2 | script | Interpreter, runner and task dispatch | — | 7 | 0 | 7 | 8 | 0 | 6 | 95 |
+| XL2 | script | Interpreter, runner and task dispatch | — | 7 | 0 | 7 | 7 | 0 | 6 | 95 |
 | XL3 | widgets | Binding, edit, list and text controls | menu | 6 | 6 | 6 | 6 | 0 | 3 | 4 |
 | XL4 | fx-clock | Effect clocks, scheduling and teardown | — | 4 | 4 | 6 | 4 | 0 | 1 | 0 |
 | XL5 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 7 | 0 |
