@@ -92,12 +92,14 @@ static void PlayRollEventSP( idActor &actor ) {
 
 // G_Damage calls G_StartRoll directly when a held blade shears the nose off
 // a speeder. The attacker is already swinging, so PM_TryRoll would reject it.
-void jkx::StartSpeederRollJK3( idActor &attacker ) {
+void jkx::StartSpeederRollJK3( idActor &attacker, int side ) {
 	if ( GameVariant( attacker.GetGameTitle( ), gameLocal.isMultiplayer ) != gameVariant_t::JK3SP ||
 		 ( !attacker.IsType( idPlayer::Type ) && !attacker.IsType( jkxJedi::Type ) ) ) {
 		return;
 	}
-	const int	direction = gameLocal.random.RandomInt( 2 ) == 0 ? JK2_MOVE_LEFT : JK2_MOVE_RIGHT;
+	// UpdateRider supplies a side. Only G_StartRoll draws a random one.
+	const bool	right	  = side ? side > 0 : gameLocal.random.RandomInt( 2 ) != 0;
+	const int	direction = right ? JK2_MOVE_RIGHT : JK2_MOVE_LEFT;
 	idAnimator &animator  = *attacker.GetAnimator( );
 	const int	clip	  = animator.GetAnim( jk2RollClips[ direction ] );
 	const int	length	  = RollHold( animator.AnimLength( clip ), GetTimeScaleMod( attacker ) );

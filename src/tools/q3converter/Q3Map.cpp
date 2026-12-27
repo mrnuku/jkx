@@ -5283,7 +5283,9 @@ static bool WriteBreakableBrushFields( const bspView_t &bsp, mapWriter_t &out, c
 		} else if ( runner.siegeBrush ) {
 			out.Text( "\"\n" );
 			// WriteSiegeHealing already writes all the receiver's media.
-			if ( !WriteSiegeHealing( out, settings, runner.sourceEntity ) ||
+			if ( ( ( runner.actorUseFunction[ 0 ] || runner.actorPainFunction[ 0 ] ) &&
+				   !WriteBreakableCallbacks( out, settings.entities, runner ) ) ||
+				 !WriteSiegeHealing( out, settings, runner.sourceEntity ) ||
 				 !WriteChunkKeys( out, *settings.entities, runner.sourceEntity ) ||
 				 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "NPC_targetname",
 									 "npc_targetname" ) ) {

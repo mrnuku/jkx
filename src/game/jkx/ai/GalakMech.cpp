@@ -370,6 +370,7 @@ void jkxGalakMech::StopLaser( ) {
 	}
 	StopSound( SND_CHANNEL_WEAPON, false );
 	spawnArgs.Delete( "galakCutSound" );
+	spawnArgs.Delete( "galakSparkEnd" );
 	spawnArgs.Delete( "galakFx" );
 	spawnArgs.Delete( "galakBeam" );
 }
@@ -383,7 +384,8 @@ void jkxGalakMech::TrackLaser( bool damageTick ) {
 	idVec3	   end = vec3_origin;
 	if ( cutting ) {
 		const idBounds box( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
-		gameLocal.TraceBounds( this, trace, point, point + axis[ 0 ] * 1024, box, MASK_SHOT_BOUNDINGBOX, this );
+		gameLocal.TraceBounds( this, trace, point, point + axis[ 0 ] * jk2::GalakBeamRange( true ), box,
+							   MASK_SHOT_BOUNDINGBOX, this );
 		end = trace.fraction <= 0 ? point : trace.endpos;
 		// NPC_BSGM_Attack has a second loop at the moving cut, in
 		// addition to the one emitted by the mech itself.
@@ -393,13 +395,36 @@ void jkxGalakMech::TrackLaser( bool damageTick ) {
 			emitter->UpdateEmitter( end, 0, &overrides );
 		}
 	}
+	if ( cutting && !damageTick ) {
+		// Raven's relative line does a separate point trace every visual update.
+		// The larger gameplay hull still controls damage and both cutting loops.
+		trace_t visual;
+		gameLocal.TracePoint( this, visual, point, point + axis[ 0 ] * jk2::GalakBeamRange( false ),
+							  MASK_SHOT_BOUNDINGBOX, this );
+		end = visual.endpos;
+		if ( jk2::GalakSpark( cutting, damageTick, spawnArgs.GetInt( "galakSparkEnd" ) - gameLocal.time ) ) {
+			// Choosing a line material must not advance the attack decision stream.
+			idRandom	choice( gameLocal.time ^ entityNumber );
+			const char *key	 = choice.RandomFloat( ) < 0.5f ? "fx_spark" : "fx_spark2";
+			const char *name = spawnArgs.GetString( key );
+			if ( *name ) {
+				const idMat3 normal =
+					visual.fraction < 1 && visual.c.normal.LengthSqr( ) > 0 ? visual.c.normal.ToMat3( ) : mat3_identity;
+				gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, name, false ), end, normal );
+			}
+		}
+	}
 	// Start each authored graph once. Track the animated hand every
 	// frame without turning the combat decision clock into a damage rate.
-	if ( !spawnArgs.FindKey( "galakFx" ) ) {
+	if ( !damageTick && !spawnArgs.FindKey( "galakFx" ) ) {
 		rvClientEntityPtr<rvClientEffect> effect;
 		effect = gameLocal.PlayEffect( spawnArgs, cutting ? "fx_beam" : "fx_warmup", point, axis, false, end );
 		spawnArgs.SetInt( "galakFx", effect.GetSpawnId( ) );
-	} else if ( rvClientEffect *effect = GalakEffect( spawnArgs ) ) {
+	} else if ( !damageTick ) {
+		rvClientEffect *effect = GalakEffect( spawnArgs );
+		if ( !effect ) {
+			return;
+		}
 		effect->SetOrigin( point );
 		effect->SetAxis( axis );
 		if ( cutting ) {
@@ -435,6 +460,7 @@ void jkxGalakMech::Laser( ) {
 			const int end = Pose( DecisionDelay( 0, 1 ) ? "BOTH_ATTACK2" : "BOTH_ATTACK7" );
 			spawnArgs.SetInt( "attackDelay", end + DecisionDelay( 1000, 3000 ) );
 			spawnArgs.SetInt( "galakBeam", 2 );
+			spawnArgs.SetInt( "galakSparkEnd", now + spawnArgs.GetInt( "galakSparkLife" ) );
 			StartSound( "snd_lasercutting", SND_CHANNEL_WEAPON, 0, false, NULL );
 			const idSoundShader *sound = declManager->FindSound( spawnArgs.GetString( "snd_lasercutting" ), false );
 			if ( sound ) {

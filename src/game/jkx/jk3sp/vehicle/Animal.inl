@@ -2,6 +2,57 @@
 
 static void VehicleShiftSound( jkxMount &ride );
 
+// Raven UpdateRider checks Use before the jump transfer. Only the animated
+// dismount reserves the seat until its clip finishes.
+bool jkxMount::UpdateAnimalRiderJK3SP( rvVehiclePosition &seat ) {
+	idActor	  *driver  = seat.GetDriver( );
+	const bool pending = spawnArgs.FindKey( "animalDismount" ) != NULL;
+	if ( !driver || driver->health <= 0 || !driver->IsType( idPlayer::Type ) || gameLocal.inCinematic ||
+		 gameLocal.GetCamera( ) ||
+		 ( !pending && ( !( seat.mInputCmd.buttons & BUTTON_USE ) || g_dragEntity.GetInteger( ) ) ) ) {
+		return false;
+	}
+	const int				side   = seat.mInputCmd.rightmove;
+	const jkx::animalExit_t action = pending
+										 ? jkx::animalExit_t::Dismount
+										 : jkx::AnimalUseJK3SP( spawnArgs.GetBool( "vehFlying" ), int( speed ), side );
+	idVec3					velocity = physicsObj.GetLinearVelocity( ) * 0.25f;
+	if ( pending ) {
+		velocity = spawnArgs.GetVector( "animalDismount" );
+		spawnArgs.Delete( "animalDismount" );
+	} else if ( action == jkx::animalExit_t::Dismount ) {
+		// The shipped SP branch uses the VS clips even on a Tauntaun.
+		idAnimator &rider  = *driver->GetAnimator( );
+		const int	clip   = rider.GetAnim( side > 0 ? "BOTH_VS_DISMOUNT_R" : "BOTH_VS_DISMOUNT_L" );
+		const int	length = clip ? jkx::NominalAnimLength( rider, clip ) : 0;
+		if ( length > 0 ) {
+			spawnArgs.SetInt( "boardingUntil", gameLocal.time + length );
+			spawnArgs.SetVector( "animalDismount", velocity );
+			spawnArgs.SetBool( "animalExitRight", side > 0 );
+			rider.ClearAllAnims( gameLocal.time, 500 );
+			rider.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 500 );
+			seat.mInputCmd.upmove = 0;
+			physicsObj.SetDelta( vec3_origin );
+			return true;
+		}
+	}
+	// The roll sets its facing only after Eject, so it tests the default
+	// left exit. The animated branch sets the exit side before the trace.
+	driver->ProcessEvent( &AI_PostExitVehicle, false );
+	if ( driver->IsInVehicle( ) ) {
+		spawnArgs.Delete( "animalExitRight" );
+		return false;
+	}
+	OnExit( );
+	if ( action != jkx::animalExit_t::Fall ) {
+		driver->GetPhysics( )->SetLinearVelocity( velocity );
+	}
+	if ( action == jkx::animalExit_t::Roll ) {
+		jkx::StartSpeederRollJK3( *driver, side );
+	}
+	return true;
+}
+
 static bool AnimalBuckingJK3SP( idAnimator &animator, idDict &args ) {
 	const int		   buck = animator.GetAnim( "BOTH_VT_BUCK" );
 	const idAnimBlend *legs = animator.CurrentAnim( ANIMCHANNEL_ALL );

@@ -1,6 +1,5 @@
 #include "Airborne.h"
 #include "../../ai/ProbeCombat.h"
-#include "../../ai/Motor.inl"
 
 namespace jkx {
 
@@ -271,9 +270,5 @@ bool jkxNPC::AirborneMoveJK3MP( ) {
 	velocity += move.addVelocity;
 	move.addVelocity.Zero( );
 	physicsObj.SetLinearVelocity( velocity );
-	if ( role == jkx::specialistMP_t::Probe ) {
-		jkx::UpdateMotorLoop( *this, jkx::MovingLoop( true, patrol, true, velocity.LengthSqr( ) > 0 ), "probe_motor",
-							  "snd_probe_hover" );
-	}
 	return true;
 }

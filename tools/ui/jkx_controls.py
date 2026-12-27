@@ -613,9 +613,9 @@ def controls_document() -> dict:
     return doc.build(ui.group("controls-root", ui.FULL, groups))
 
 
-def siege_document() -> dict:
+def siege_document(objectives=False) -> dict:
     """Academy siege_class.menu backdrop, map and text-scroll viewport."""
-    doc = HudDocument("jkx.classic_siege")
+    doc = HudDocument("jkx.classic_objectives" if objectives else "jkx.classic_siege")
     layers = []
 
     def layer(key, x, y, w, h, color=None, *, source=None, visible=None):
@@ -630,12 +630,20 @@ def siege_document() -> dict:
             doc.show(key, S(doc.boolean(visible)))
         layers.append(ui.picture(key, "_white", props, fit="fill"))
 
-    layer("base", 0, 0, 640, 480, (.05, .07, .09, 1))
+    if not objectives:
+        layer("base", 0, 0, 640, 480, (.05, .07, .09, 1))
     layer("backdrop", 0, 0, 640, 480)
     layer("mappic", 70, 46, 180, 320)
     title = (.05, .13, .25, 1)
     layer("objectivetitle", 7, 7, 308, 20, title)
     layer("obj_minidesc", 7, 378, 308, 20, title)
+    if objectives:
+        # ingame_objectives.menu has a full backdrop but only a 322-unit interactive panel.
+        for top, height in ((5, 370), (378, 98)):
+            for edge, rect in enumerate(((5, top, 310, 1), (5, top + height - 1, 310, 1),
+                                         (5, top, 1, height), (314, top, 1, height))):
+                layer(f"border-{top}-{edge}", *rect, (1, 1, 1, 1))
+        return doc.build(ui.group("objectives-root", ui.FULL, layers))
     layer("joinateam", 318, 27, 316, 20, title)
     layer("siegeclassconfigtitle", 318, 130, 316, 20, title)
     # Item_SetScreenCoords adds the one-unit item border. Each list has a

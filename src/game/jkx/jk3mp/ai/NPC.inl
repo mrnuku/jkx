@@ -1478,7 +1478,14 @@ void jkxNPC::ThinkJK3MP( ) {
 		gameLocal.Printf( "JKX_NPC_AI role=%s entity=%d time=%d\n", gameLocal.isClient ? "client" : "server",
 						  entityNumber, gameLocal.time );
 	}
-	if ( spawnArgs.FindKey( "snd_motor" ) && jkx::ArenaGroundDroid( spawnArgs.GetString( "npc_class" ) ) ) {
+	const char *motorClass = spawnArgs.GetString( "npc_class" );
+	const bool	probe	   = !idStr::Icmp( motorClass, "probe" );
+	if ( spawnArgs.FindKey( "snd_motor" ) && !idStr::Icmp( motorClass, "mark2" ) ) {
+		// Mark II has its own combat orders, but the same controlled movement
+		// test. A blocked pursuit still drives the motor.
+		const bool active = health > 0 && !down && !locked && !IsHidden( );
+		jkx::UpdateMotorLoop( *this, jkx::MovingLoop( active, move.fl.moving, false, false ) );
+	} else if ( spawnArgs.FindKey( "snd_motor" ) && jkx::ArenaGroundDroid( motorClass ) ) {
 		const bool				active = health > 0 && !down && !locked && !IsHidden( ) && !WaitingForOrder( ) &&
 										 spawnArgs.GetInt( "takingPain" ) < gameLocal.time;
 		const jkx::droidOrder_t order  = jkx::ArenaDroidOrder( *this );
@@ -1494,11 +1501,21 @@ void jkxNPC::ThinkJK3MP( ) {
 		JediWallRunJK3MP( );
 	}
 	const bool	 thrown	  = ( down || throwUntilJK3MP > gameLocal.time ) && health > 0 && !IsHidden( );
+	const bool	 commanded = probe && !thrown && !locked && move.fl.moving &&
+							 ( !spawnArgs.GetBool( "probe_drop" ) || spawnArgs.GetBool( "look_for_enemies", "1" ) );
 	const idVec3 previous = physicsObj.GetOrigin( );
 	if ( thrown ) {
 		ThrowMoveJK3MP( );
 	} else {
 		idAI::Think( );
+	}
+	if ( probe ) {
+		// G_CheckMovingLoopingSounds applies to the class even on orders
+		// that bypass probe flight AI. Keep the command from before motion
+		// and sample drift after either native or specialist movement.
+		const bool moving = jkx::MovingLoop( health > 0 && !IsHidden( ), commanded, FlyingCreature( ),
+											 physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0 );
+		jkx::UpdateMotorLoop( *this, moving, "probe_motor", "snd_probe_hover" );
 	}
 	// G_TouchTriggers also runs on a stationary command. Moving AI
 	// already touches trigger brushes in the SDK movement path.

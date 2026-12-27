@@ -8,6 +8,12 @@ entityDef damage_beast_melee {
  "noArmor" "1"
 }
 
+// Academy SP swipes allow armor to absorb the hit.
+entityDef damage_beast_melee_sp {
+ "inherit" "damage_beast_melee"
+ "noArmor" "0"
+}
+
 entityDef damage_beast_crush {
  "inherit" "damage_beast_melee"
  "noGod" "1"

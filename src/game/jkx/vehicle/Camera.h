@@ -20,6 +20,12 @@ constexpr float StrafeOffsetJK3MP( float lateral, float strafe ) {
 	return lateral - strafe * 80;
 }
 
+// CG_OffsetFighterView uses AngleVectors' right vector. Ordinary chase
+// and G_EstimateCamPos both use AnglesToAxis' left vector instead.
+constexpr float SeatLeftOffsetJK3MP( float lateral, bool freeFlight ) {
+	return freeFlight ? -lateral : lateral;
+}
+
 constexpr float PullbackJK3SP( float range, float distance, float dot ) {
 	return distance > range && distance < 400 && dot < -0.5f ? distance : range;
 }

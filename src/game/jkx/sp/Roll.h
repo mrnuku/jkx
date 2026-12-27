@@ -4,7 +4,7 @@
 class idActor;
 
 namespace jkx {
-void StartSpeederRollJK3( idActor &attacker );
+void StartSpeederRollJK3( idActor &attacker, int side = 0 );
 
 struct rollSounds_t {
 	const char *voice;

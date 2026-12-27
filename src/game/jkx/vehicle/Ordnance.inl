@@ -73,11 +73,7 @@ bool jkxMount::VehicleCameraTraceJK3MP( idActor &pilot, const idVec3 &end, float
 						   MASK_SOLID | CONTENTS_PLAYERCLIP, this );
 	idVec3 eye = trace.endpos;
 	if ( lateral ) {
-		idVec3 axis = target - eye;
-		if ( !axis.Normalize( ) || !axis.x || !axis.y ) {
-			axis = angles.ToForward( );
-		}
-		eye += axis.ToAngles( ).ToMat3( )[ 1 ] * lateral;
+		eye += SeatFocusAxisJK3MP( target, eye, angles.ToForward( ) )[ 1 ] * lateral;
 	}
 	idVec3 ray = end - eye;
 	if ( !ray.Normalize( ) ) {

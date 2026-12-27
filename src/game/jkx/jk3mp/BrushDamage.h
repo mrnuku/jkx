@@ -10,6 +10,14 @@
 #include "../mp/BrushExplosion.h"
 
 namespace jkx {
+inline int ActorSessionTeamJK3MP( const idDict &args ) {
+	const int authored =
+		NPCTeamJK3MP( *args.GetString( "npc_map_team" ) != 0, args.GetInt( "npc_map_team" ), args.GetInt( "teamowner" ),
+					  args.GetInt( "teamuser", args.GetString( "alliedTeam", "0" ) ), args.GetInt( "teamnodmg" ) );
+	return ObjectiveTeamJK3MP( args.FindKey( "npc_session_team" ) != NULL, args.GetInt( "npc_session_team" ),
+							   authored );
+}
+
 inline bool ProtectedBrush( const idEntity &brush, const idEntity *attacker ) {
 	const int protectedTeam = brush.spawnArgs.GetInt( "teamnodmg" );
 	if ( !attacker || !protectedTeam ) {
@@ -22,10 +30,7 @@ inline bool ProtectedBrush( const idEntity &brush, const idEntity *attacker ) {
 		side = static_cast<const idPlayer *>( attacker )->team == TEAM_MARINE ? 1 : 2;
 	} else if ( academy && attacker->IsType( idActor::Type ) ) {
 		// Academy NPCs and vehicles carry a client session team, independent of the pilot.
-		const idDict &args = attacker->spawnArgs;
-		side = NPCTeamJK3MP( *args.GetString( "npc_map_team" ) != 0, args.GetInt( "npc_map_team" ),
-							 args.GetInt( "teamowner" ), args.GetInt( "teamuser", args.GetString( "alliedTeam", "0" ) ),
-							 args.GetInt( "teamnodmg" ) );
+		side = ActorSessionTeamJK3MP( attacker->spawnArgs );
 	} else if ( academy ) {
 		// G_Damage permits a hostile player operating a protected emplacement
 		// to hit that side's objectives. A stray shot after dismount loses the exception.

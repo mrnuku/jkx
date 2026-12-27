@@ -2,6 +2,9 @@
 // timer dictionary. Contact uses the animated attachment, not the AI goal.
 #include "../../../Game_local.h"
 #include "Beast.h"
+#include "BeastContact.h"
+#include "../../entity/SeveredLimb.h"
+#include "../../combat/HitRegion.h"
 #include "../../weapon/SpecialContact.h"
 #include "../../ai/BeastPolicy.h"
 #include "../../ai/Capture.h"
@@ -25,6 +28,42 @@ END_CLASS_STATES
 namespace {
 int Roll( int lo, int hi ) {
 	return lo + jk2::RandomInteger( gameLocal.random, hi - lo + 1 );
+}
+
+idVec3 BeastPush( float yaw ) {
+	const float turn  = jk2::RandomFloat( gameLocal.random, 25, 50 );
+	const float pitch = jk2::RandomFloat( gameLocal.random, -25, -15 );
+	return idAngles( pitch, yaw + turn, 0 ).ToForward( );
+}
+
+void BeastImpact( const idDict &sounds, idActor &victim, const char *key ) {
+	const char *name = sounds.GetString( key );
+	if ( *name ) {
+		victim.StartSoundShader( declManager->FindSound( name ), SND_CHANNEL_ANY, 0, false, NULL );
+	}
+}
+
+void SeverVictim( idActor &victim, jkx::hitLoc_t part ) {
+	victim.spawnArgs.Delete( "dismembered" );
+	jkxSeveredLimb::pose_t pose;
+	jkxSeveredLimb::Capture( victim, pose );
+	jkxSeveredLimb::Detach( victim, pose, part, jkx::OutcastActorOrigin( victim ) );
+}
+
+void BeastCut( idActor &victim, bool wampa, bool held ) {
+	// A lethal held wampa swipe always tries to sever. Free strikes only do so half the time.
+	if ( !held && Roll( 0, 1 ) ) {
+		return;
+	}
+	const bool			full = jkx::BeastFullCutJK3SP( wampa, cvarSystem->GetCVarInteger( "g_dismemberment" ) );
+	const jkx::hitLoc_t part =
+		jkx::hitLoc_t( full ? Roll( jkx::HL_WAIST, jkx::HL_HEAD ) : Roll( jkx::HL_BACK_RT, jkx::HL_HAND_LT ) );
+	if ( !held && part == jkx::HL_HEAD ) {
+		jkx::MonsterPoseJK3( victim, "BOTH_DEATH17" );
+	} else if ( !held && part == jkx::HL_WAIST ) {
+		jkx::MonsterPoseJK3( victim, "BOTH_DEATHBACKWARD2" );
+	}
+	SeverVictim( victim, part );
 }
 
 int Skill( ) {
@@ -87,14 +126,13 @@ bool jkxBeast::Roar( ) {
 }
 
 void jkxBeast::Toss( idActor &target, float power, float strength, bool chance ) {
+	const idVec3 dir  = BeastPush( viewAxis[ 0 ].ToYaw( ) );
 	const char *kind = target.spawnArgs.GetString( "npc_class" );
 	if ( target.fl.noknockback || !jkx::BeastStaggerClassJK3( kind ) || ( chance && !idStr::Icmp( kind, "wampa" ) ) ) {
 		return;
 	}
-	const idVec3 dir = idAngles( jk2::RandomFloat( gameLocal.random, -25, -15 ),
-								 viewAxis[ 0 ].ToYaw( ) + jk2::RandomFloat( gameLocal.random, 25, 50 ), 0 )
-						   .ToForward( );
-	jkx::ContactThrowSP( target, dir, power );
+	// A missed grab rolls its throw strength only after checking immunity.
+	jkx::ContactThrowSP( target, dir, power > 0 ? power : Roll( 30, 70 ) );
 	if ( target.health > 0 && ( !chance || Roll( 0, 1 ) ) ) {
 		StaffKnockdown( target, dir, true, strength, this );
 	}
@@ -185,15 +223,15 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 		}
 		const bool inner = range == jkx::beastRange_t::Hit;
 		if ( wampa ) {
-			actor.Damage( this, this, vec3_origin, "damage_beast_melee", slash, INVALID_JOINT );
+			actor.Damage( this, this, vec3_origin, "damage_beast_melee_sp", slash, INVALID_JOINT );
 			if ( backhand ) {
 				Toss( actor, 65, 300, true );
-			} else if ( actor.health > 0 && !Roll( 0, 3 ) ) {
-				const idAngles hitAngles( jk2::RandomFloat( gameLocal.random, -25, -15 ),
-										  viewAxis[ 0 ].ToYaw( ) + jk2::RandomFloat( gameLocal.random, 25, 50 ), 0 );
-				StaffKnockdown( actor, hitAngles.ToForward( ), true, 35, this );
+			} else if ( actor.health <= 0 ) {
+				BeastCut( actor, true, false );
+			} else if ( !Roll( 0, 3 ) ) {
+				StaffKnockdown( actor, BeastPush( viewAxis[ 0 ].ToYaw( ) ), true, 35, this );
 			}
-			StartSound( "snd_swipe", SND_CHANNEL_ANY, 0, false, NULL );
+			BeastImpact( spawnArgs, actor, "snd_swipe" );
 			continue;
 		}
 		if ( !smash && !bite ) {
@@ -201,7 +239,7 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 				continue;
 			}
 			// A normal swing throws without direct damage. FASTKILL never applies to clients.
-			StartSound( "snd_swipe", SND_CHANNEL_ANY, 0, false, NULL );
+			BeastImpact( spawnArgs, actor, "snd_swipe" );
 			if ( FastKill( actor ) ) {
 				actor.Damage( this, this, vec3_origin, "damage_beast_crush", actor.health + 1000, INVALID_JOINT );
 			}
@@ -209,11 +247,19 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			continue;
 		}
 		if ( bite || inner ) {
+			if ( !bite ) {
+				BeastImpact( spawnArgs, actor, "snd_swipe" );
+			}
 			const bool kill = FastKill( actor );
 			const int  low	= bite ? ( mutant ? 35 : 15 ) : mutant ? 40 : 10;
-			actor.Damage( this, this, vec3_origin, kill ? "damage_beast_crush" : "damage_beast_melee",
+			actor.Damage( this, this, vec3_origin, kill ? "damage_beast_crush" : "damage_beast_melee_sp",
 						  kill ? actor.health + 1000 : Roll( low, low + 15 ), INVALID_JOINT );
-			StartSound( bite ? "snd_chomp" : "snd_swipe", SND_CHANNEL_ANY, 0, false, NULL );
+			if ( bite ) {
+				if ( actor.health <= 0 ) {
+					BeastCut( actor, false, false );
+				}
+				BeastImpact( spawnArgs, actor, "snd_chomp" );
+			}
 		}
 		if ( smash && actor.health > 0 && jkx::BeastStaggerClassJK3( actor.spawnArgs.GetString( "npc_class" ) ) &&
 			 ( inner || actor.GetPhysics( )->HasGroundContacts( ) ) ) {
@@ -273,9 +319,10 @@ void jkxBeast::HandleVictim( idActor &target ) {
 			spawnArgs.SetInt( "attacking", now + duration + Roll( 3000, 10000 ) );
 		} else if ( Playing( "BOTH_HOLD_ATTACK" ) && end > now &&
 					jkx::TimerDone2( spawnArgs, "grabAttackDamage", now, true ) ) {
-			StartSound( "snd_swipehit", SND_CHANNEL_ANY, 0, false, NULL );
+			BeastImpact( spawnArgs, target, "snd_swipehit" );
 			target.Damage( this, this, vec3_origin, "damage_beast_melee", Roll( 25, 40 ), INVALID_JOINT );
 			if ( target.health <= 0 ) {
+				BeastCut( target, true, true );
 				spawnArgs.SetInt( "sniffCorpse", now + Roll( 2000, 5000 ) );
 			}
 			jkx::MonsterPoseJK3( target, "BOTH_HANG_PAIN" );
@@ -325,8 +372,8 @@ void jkxBeast::CheckContacts( ) {
 					return;
 				}
 				if ( distance < 128 ) {
-					StartSound( "snd_swipe", SND_CHANNEL_ANY, 0, false, NULL );
-					Toss( target, Roll( 30, 70 ), 300, false );
+					BeastImpact( spawnArgs, target, "snd_swipe" );
+					Toss( target, 0, 300, false );
 				}
 			}
 			Play( "BOTH_HOLD_MISS" );
@@ -357,16 +404,30 @@ void jkxBeast::CheckContacts( ) {
 	} else if ( grab ) {
 		Strike( "*r_hand", true, false, false );
 	} else if ( held && Playing( "BOTH_ATTACK1" ) ) {
-		StartSound( "snd_chomp", SND_CHANNEL_ANY, 0, false, NULL );
-		jkx::MonsterPoseJK3( *held, "BOTH_HANG_PAIN" );
-		held->Damage( this, this, vec3_origin, "damage_beast_melee", Mutant( ) ? Roll( 55, 70 ) : Roll( 25, 40 ),
+		const bool kill = FastKill( *held );
+		held->Damage( this, this, vec3_origin, kill ? "damage_beast_crush" : "damage_beast_melee_sp",
+					  kill		  ? held->health + 1000
+					  : Mutant( ) ? Roll( 55, 70 )
+								  : Roll( 25, 40 ),
 					  INVALID_JOINT );
-	} else if ( held && Playing( "BOTH_ATTACK3" ) ) {
-		if ( held->health > 0 ) {
-			held->Damage( this, this, vec3_origin, "damage_beast_crush", held->health + 1000, INVALID_JOINT );
+		if ( held->health <= 0 ) {
+			if ( jkx::BeastFullCutJK3SP( false, cvarSystem->GetCVarInteger( "g_dismemberment" ) ) ) {
+				SeverVictim( *held, jkx::HL_HEAD );
+			}
+			jkx::MonsterPoseJK3( *held, "BOTH_SWIM_IDLE1" );
 		}
-		StartSound( first ? "snd_swipe" : "snd_chomp", SND_CHANNEL_ANY, 0, false, NULL );
+		BeastImpact( spawnArgs, *held, "snd_chomp" );
+	} else if ( held && Playing( "BOTH_ATTACK3" ) ) {
+		if ( !first ) {
+			BeastImpact( spawnArgs, *held, "snd_chomp" );
+		}
+		if ( jkx::RancorSwallowCutJK3SP( first, held->health ) ) {
+			SeverVictim( *held, jkx::HL_WAIST );
+			held->Damage( this, this, vec3_origin, "damage_beast_crush", held->health + 1000, INVALID_JOINT );
+			jkx::MonsterPoseJK3( *held, "BOTH_SWIM_IDLE1" );
+		}
 		if ( first ) {
+			BeastImpact( spawnArgs, *held, "snd_swipe" );
 			spawnArgs.SetInt( "attack_dmg2", now + 1350 );
 		} else {
 			CaptureVictimJK3( *held, "*head_mouth" );
@@ -492,11 +553,16 @@ bool jkxBeast::AttackBrush( idEntity &obstacle ) {
 	}
 	const idBounds bounds = obstacle.GetPhysics( )->GetAbsBounds( );
 	const idVec3   size	  = bounds[ 1 ] - bounds[ 0 ];
-	const idVec3   center = bounds.GetCenter( );
-	const idVec3   offset = center - jkx::OutcastActorOrigin( *this );
-	idVec3		   dir	  = offset;
-	dir.z				  = 0;
-	const float gap		  = dir.Normalize( ) - physicsObj.GetBounds( )[ 1 ].x - ( size.x + size.y ) * 0.25f;
+	idVec3		   center = obstacle.spawnArgs.GetVector( "origin" );
+	if ( center == vec3_origin ) {
+		center = bounds.GetCenter( );
+	}
+	const idVec3 offset = center - jkx::OutcastActorOrigin( *this );
+	idVec3		 dir	= offset;
+	dir.z				= 0;
+	const float gap		= dir.Normalize( ) - physicsObj.GetBounds( )[ 1 ].x - ( size.x + size.y ) * 0.25f;
+	// Ground steering ignores height, but the strike still uses the original vertical offset.
+	center.z = physicsObj.GetOrigin( ).z;
 	TurnToward( center );
 	float range = 0;
 	if ( gap >= 128 * spawnArgs.GetFloat( "beast_scale", "1" ) ) {

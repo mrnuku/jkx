@@ -200,6 +200,20 @@ def check_controls(game):
                     raise ValueError("Academy Force scrollbars share visibility")
                 if key + "_y" not in str(states[key + ".top"]):
                     raise ValueError("Academy Force scrollbars share positions")
+        page = "guis/hud/classic_objectives.rui"
+        data = package.read(page)
+        if data != (ROOT / "content/jkx" / page).read_bytes():
+            raise ValueError("Stale Siege objectives panel")
+        panel = json.loads(data[data.index(b"{"):])
+        parts = {node["id"]: node["properties"] for node in panel["root"]["children"]}
+        if "joinateam" in parts or "description-bar" in parts:
+            raise ValueError("Class controls leaked into the objectives panel")
+        for key, expected_rect in (("objectivetitle", (7, 7, 308, 20)), ("mappic", (70, 46, 180, 320)),
+                                   ("obj_minidesc", (7, 378, 308, 20))):
+            bounds = tuple(round(parts[key][k]["value"] * scale) for k, scale in
+                           (("left", 6.4), ("top", 4.8), ("width", 6.4), ("height", 4.8)))
+            if bounds != expected_rect:
+                raise ValueError(f"Incorrect Siege objective rectangle for {key}")
         siege = "guis/hud/classic_siege.rui"
         data = package.read(siege)
         if data != (ROOT / "content/jkx" / siege).read_bytes():
@@ -573,7 +587,7 @@ def check_teams(batch, title, defs):
     if ('"jk3/hud/radar/yt-1300"' not in materials or
             not re.search(r'^map "textures/jk3/(?:hud|gfx/menus)/radar/yt-1300\.tga"$', materials, re.M)):
         raise ValueError("The declaration lexer splits unquoted hyphenated radar paths")
-    labels = {f"#str_{91206800 + i}" for i in range(13)} | {f"#str_{91206900 + i}" for i in range(3)}
+    labels = {f"#str_{91206800 + i}" for i in range(18)} | {f"#str_{91206900 + i}" for i in range(3)}
     for side in ("left", "right"):
         if f"jk3/player_setup/scrollbar_arrow_{side}" not in shaders:
             raise ValueError(f"Missing Siege list arrow {side}")

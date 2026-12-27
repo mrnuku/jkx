@@ -161,6 +161,7 @@ private:
 	void ATSTAttack( );
 	jkxMount *AnimalUpdateLeader( );
 	void AnimalDefault( );
+	bool UpdateAnimalRiderJK3SP( rvVehiclePosition &seat );
 	void ProcessAnimalJK3SP( const rvVehiclePosition &seat );
 	void ProcessSpeederCommands( const rvVehiclePosition &seat, const idVec3 &normal, bool flying, float lift,
 								 float timeModifier, float prevSpeed );

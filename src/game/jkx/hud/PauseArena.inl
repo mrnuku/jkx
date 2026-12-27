@@ -92,8 +92,8 @@ static void PauseArenaAction( int row ) {
 			break;
 		case 9:
 		case 10:
-			// The native class page also hosts the interactive objective map.
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "ui_opensiegemenu ingame_siegeclass" );
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, row == 10 ? "ui_opensiegemenu ingame_objectives"
+																  : "ui_opensiegemenu ingame_siegeclass" );
 			break;
 		case 11:
 			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "voicechat" );

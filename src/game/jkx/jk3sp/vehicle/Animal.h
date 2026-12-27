@@ -4,6 +4,17 @@
 #include "../../vehicle/AnimalGait.h"
 
 namespace jkx {
+enum class animalExit_t {
+	Fall,
+	Roll,
+	Dismount
+};
+
+// UpdateRider checks signed ps.speed, so reverse travel permits a roll.
+constexpr animalExit_t AnimalUseJK3SP( bool flying, int speed, int right ) {
+	return flying ? animalExit_t::Fall : speed <= 600 && right ? animalExit_t::Roll : animalExit_t::Dismount;
+}
+
 // NPC_AnimalUpdateLeader keeps the first leader in pack order on a tie.
 // Slots survive a save and the last pack replaces a departing pack.
 constexpr bool NearerAnimalPack( float distance, int slot, float nearest, int best ) {

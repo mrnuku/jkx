@@ -8,6 +8,9 @@ static bool ArenaBrushInt( const entityView_t &entities, int i, const char *key,
 	return true;
 }
 
+static bool LinkBreakableCallbacks( const entityView_t &entities, campaignRunContext_t &context, const char *scene,
+									campaignRunners_t &campaign, mapScriptRunner_t &runner );
+
 static bool ReadArenaBreakables( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
 								  campaignRunners_t &campaign, uint64_t &work ) {
 	if ( !multiplayer ) {
@@ -76,6 +79,12 @@ static bool ReadArenaBreakables( const bspView_t &bsp, assetSet_t &assets, const
 			runner.breakableHeavy = !runner.breakableSaberOnly && ( flags & 32 ) != 0;
 			runner.useNotBreak = ( flags & 64 ) != 0;
 			runner.breakableNoExplosion = ( flags & 2048 ) != 0;
+			// funcBBrushUse and funcBBrushPain execute on the brush, even
+			// without a separate target. Keep the arena command restrictions.
+			campaignRunContext_t context = { assets, work, NULL, true };
+			if ( !LinkBreakableCallbacks( entities, context, scene, campaign, runner ) ) {
+				return false;
+			}
 		} else {
 			if ( !runner.breakableHealth ) {
 				runner.breakableHealth = 1;

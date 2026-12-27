@@ -285,7 +285,9 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 										 "CAP_AUTO_JOIN",
 										 "CLASS_WEAPONS",
 										 "CLASS_INVENTORY",
-										 "CLASS_FORCEPOWERS" };
+										 "CLASS_FORCEPOWERS",
+										 "PRIMARY_OBJECTIVES",
+										 "OBJECTIVE_COMPLETED" };
 	const char			*stats[]	 = { "HEALTH", "SHIELDS", "SPEED" };
 	const char			*languages[] = { "english", "french", "german", "spanish" };
 	idList<const char *> keys;
@@ -311,7 +313,7 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 			value.Replace( "\\n", "\n" );
 			AppendJK2ObjectiveString( output, 91206880 + i, value );
 		}
-		if ( !ReadAcademyMenuLabels( assets, language, headers, 16, 91206800, output ) ||
+		if ( !ReadAcademyMenuLabels( assets, language, headers, 18, 91206800, output ) ||
 			 !ReadAcademyMenuLabels( assets, language, descriptions.Ptr( ), descriptions.Num( ), 91206820, output ) ||
 			 !ReadSiegeLabels( assets, language, stats, 3, 91206900, output ) ||
 			 !ReadSiegeLabels( assets, language, keys.Ptr( ), keys.Num( ), 91207000, output ) ) {

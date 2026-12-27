@@ -1,5 +1,11 @@
 # JKX unreleased changes
 
+## Siege and campaign combat
+
+- Open Objectives from the Academy Siege pause menu to inspect both teams' goals without changing class. Refresh Academy menu assets for the new labels.
+- Tauntaun riders can roll off to the side. Wampa and Rancor swipes now respect armor in Academy single-player.
+- Refresh Outcast boss assets to see sparks along Galak’s laser.
+
 ## Classic character and match screens
 
 - In an Academy campaign, open the console and enter `uimenu characterMenu` to preview Jaden's outfit and colors. Next applies the choice and opens saber creation. Back discards your changes. Refresh Academy menu assets if upgrading a loose installation.

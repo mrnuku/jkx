@@ -235,7 +235,8 @@ bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const
 		// VEH_Init starts left. Walker Use and EjectAll explicitly select
 		// rear and top respectively. A directional roll chooses its own side.
 		const jkx::ejectSide_t first =
-			health <= 0 ? jkx::ejectSide_t::Top
+			health <= 0								 ? jkx::ejectSide_t::Top
+			: spawnArgs.GetBool( "animalExitRight" ) ? jkx::ejectSide_t::Right
 			: walker
 				? jkx::ejectSide_t::Rear
 				: static_cast<jkx::ejectSide_t>( idMath::ClampInt( 0, 4, pilot->spawnArgs.GetInt( "ejectSide" ) ) );
@@ -512,6 +513,8 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	viewAxis		= viewAngles.ToMat3( );
 	spawnArgs.Delete( "boardingUntil" );
 	spawnArgs.Delete( "boardingVelocity" );
+	spawnArgs.Delete( "animalDismount" );
+	spawnArgs.Delete( "animalExitRight" );
 	if ( health > 0 && !vfl.scripted && !legacy && !Fighter( ) ) {
 		if ( ConfiguredWalker( ) ) {
 			if ( gameLocal.isMultiplayer ) {
@@ -583,8 +586,18 @@ bool jkxMount::UnrestrainedPitchRollJK3MP( ) const {
 		   GetPosition( 0 )->GetDriver( )->IsType( idPlayer::Type );
 }
 
+// CG_OffsetThirdPersonView and G_EstimateCamPos face the clipped target,
+// falling back to the requested forward axis for degenerate and axial rays.
+static idMat3 SeatFocusAxisJK3MP( const idVec3 &target, const idVec3 &eye, const idVec3 &forward ) {
+	idVec3 direction = target - eye;
+	if ( !direction.Normalize( ) || !direction.x || !direction.y ) {
+		direction = forward;
+	}
+	return direction.ToAngles( ).ToMat3( );
+}
+
 void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
-	const rvVehiclePosition *seat = GetPosition( position );
+	const rvVehiclePosition *seat		= GetPosition( position );
 	idAngles				 angles		= seat->fl.inputValid ? seat->mInputAngles : viewAxis.ToAngles( );
 	const bool				 arena		= gameLocal.isMultiplayer;
 	const bool				 freeFlight = UnrestrainedPitchRollJK3MP( );
@@ -593,15 +606,18 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	if ( freeFlight ) {
 		angles = viewAngles;
 	}
-	const bool				 legacy		= spawnArgs.GetBool( "legacy_walker" );
-	const bool				 configured = spawnArgs.GetBool( "veh_cameraOverride" );
-	const float				 strafe		= arena && configured ? spawnArgs.GetInt( "fighterStrafe" ) / 2000.0f : 0;
-	float		range	 = legacy		? 240
-						   : configured ? jkx::StrafeRangeJK3MP( spawnArgs.GetFloat( "veh_cameraRange" ), strafe )
-										: pm_thirdPersonRange.GetFloat( );
+	const bool	legacy	   = spawnArgs.GetBool( "legacy_walker" );
+	const bool	configured = spawnArgs.GetBool( "veh_cameraOverride" );
+	const float strafe	   = arena && configured ? spawnArgs.GetInt( "fighterStrafe" ) / 2000.0f : 0;
+	float		range	   = legacy		  ? 240
+							 : configured ? jkx::StrafeRangeJK3MP( spawnArgs.GetFloat( "veh_cameraRange" ), strafe )
+										  : pm_thirdPersonRange.GetFloat( );
 	float		vertical = configured ? spawnArgs.GetFloat( "veh_cameraVertOffset" ) : pm_thirdPersonHeight.GetFloat( );
 	const float lateral =
-		arena && configured ? jkx::StrafeOffsetJK3MP( spawnArgs.GetFloat( "veh_cameraHorzOffset" ), strafe ) : 0;
+		arena && configured
+			? jkx::SeatLeftOffsetJK3MP( jkx::StrafeOffsetJK3MP( spawnArgs.GetFloat( "veh_cameraHorzOffset" ), strafe ),
+										freeFlight )
+			: 0;
 	float		 yaw   = pm_thirdPersonAngle.GetFloat( );
 	const idMat3 local = angles.ToMat3( );
 	if ( legacy ||
@@ -647,7 +663,7 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 		( !freeFlight && seat->fl.driverVisible ? seat->mDriverOffset + idVec3( 0, 0, 30 ) : vec3_origin ) * viewAxis;
 	// Free flight lifts in the banked fighter frame before pulling back along the camera axis.
 	const idVec3 ideal =
-		pivot + ( freeFlight ? local[ 2 ] * vertical - local[ 1 ] * lateral : idVec3( 0, 0, vertical ) );
+		pivot + ( freeFlight ? local[ 2 ] * vertical + local[ 1 ] * lateral : idVec3( 0, 0, vertical ) );
 	const idBounds camera( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
 	trace_t		   trace;
 	gameLocal.TraceBounds( this, trace, pivot, ideal, camera, MASK_SOLID | CONTENTS_PLAYERCLIP, this );
@@ -655,8 +671,9 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	gameLocal.TraceBounds( this, trace, target, ( freeFlight ? target : ideal ) - axis[ 0 ] * range, camera,
 						   MASK_SOLID | CONTENTS_PLAYERCLIP, this );
 	origin = trace.endpos;
-	if ( !freeFlight && lateral ) {
-		origin -= axis[ 1 ] * lateral;
+	if ( arena && !freeFlight ) {
+		axis = SeatFocusAxisJK3MP( target, origin, axis[ 0 ] );
+		origin += axis[ 1 ] * lateral;
 	}
 }
 
@@ -1246,6 +1263,10 @@ void jkxMount::RunPrePhysics( ) {
 			FlyFighter( *seat );
 		}
 		AttachRiders( );
+		return;
+	}
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && health > 0 && !IsLocked( ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) && UpdateAnimalRiderJK3SP( *seat ) ) {
 		return;
 	}
 	// Academy walkers release on Use. Only visible riders can jump off here.

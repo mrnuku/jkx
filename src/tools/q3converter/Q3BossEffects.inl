@@ -113,6 +113,20 @@ static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr 
 	fx += "} } }\n";
 }
 
+static void BossTail( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {
+	fx += va( "spawner \"tail%d\" { count %g,%g\nline { trailingLine ravenTail blend add material \"%s\" ", i,
+			  stage.count[ 0 ], stage.count[ 1 ], material.c_str( ) );
+	fx += va( "duration %g,%g ravenGravity %g,%g\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
+			  stage.gravity[ 0 ], stage.gravity[ 1 ] );
+	RunnerImpact( fx, stage );
+	fx += "start { ";
+	RunnerVector( fx, "velocity", stage.velocity );
+	fx += va( "size { box %g,%g } length { box %g,0,0,%g,0,0 } }\n", stage.size[ 0 ], stage.size[ 1 ],
+			  stage.length[ 0 ], stage.length[ 1 ] );
+	fx += va( "motion { length { envelope linear } }\nend { length { box %g,0,0,%g,0,0 } } }\n}\n",
+			  stage.lengthEnd[ 0 ], stage.lengthEnd[ 1 ] );
+}
+
 static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name, idDict &seen, idStr &materials,
 						idStr &sounds ) {
 	const idStr		 path = va( "effects/%s.efx", name );
@@ -128,6 +142,7 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 	}
 	const idStr dest = va( "effects/%.3s/%s", root.c_str( ), name );
 	idStr		fx	 = "effect " + dest + "\n{\nsize 4096\n";
+	idStr		firstLine, alternateLine;
 	idToken		type;
 	int			i = 0;
 	while ( lex.ReadToken( &type ) ) {
@@ -137,6 +152,7 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 		}
 		runnerStage_t stage;
 		bossShape_t	  shape;
+		stage.tail			= !type.Icmp( "Tail" );
 		stage.electricity	= !type.Icmp( "Electricity" );
 		stage.sound			= !type.Icmp( "Sound" );
 		stage.light			= !type.Icmp( "Light" );
@@ -145,7 +161,7 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 		const bool line		= !type.Icmp( "Line" ) || stage.electricity;
 		const bool decal	= !type.Icmp( "Decal" );
 		const bool oriented = !type.Icmp( "OrientedParticle" ) || shape.cylinder;
-		const bool visual	= oriented || decal || line || !type.Icmp( "Particle" );
+		const bool visual	= stage.tail || oriented || decal || line || !type.Icmp( "Particle" );
 		if ( !( stage.sound || stage.light || stage.shake || visual ) || ++i > 32 ||
 			 !ReadRunnerStage( lex, stage, true, true, visual, &shape ) ) {
 			common->Warning( "jkxQ3Convert: unsupported %s stage %s line %d", name, type.c_str( ), lex.GetLineNum( ) );
@@ -162,7 +178,7 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 					member += ".wav";
 				}
 				if ( !assets.Find( member, source ) ) {
-					member.SetFileExtension( "mp3" );
+					member.SetFileExtension( member.CheckExtension( ".mp3" ) ? "wav" : "mp3" );
 				}
 				idStr file;
 				if ( !BindCampaignSound( assets, member, file ) ) {
@@ -185,7 +201,20 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 			 !BossMaterial( assets, root, stage.refs[ 0 ], stage.alpha || decal, seen, materials, material ) ) {
 			return false;
 		}
-		if ( line ) {
+		if ( stage.tail ) {
+			BossTail( fx, stage, i, material );
+		} else if ( line && !idStr::Icmp( name, "galak/spark" ) ) {
+			// Native line particles keep one material per graph. The contact chooses
+			// the graph, leaving the trailing particle on its own authored shader.
+			idStr alternate;
+			if ( stage.refCount != 2 || !firstLine.IsEmpty( ) ||
+				 !BossMaterial( assets, root, stage.refs[ 1 ], stage.alpha, seen, materials, alternate ) ) {
+				return false;
+			}
+			BossLine( firstLine, stage, i, material, false );
+			BossLine( alternateLine, stage, i, alternate, false );
+			fx += firstLine;
+		} else if ( line ) {
 			BossLine( fx, stage, i, material, !idStr::Icmp( name, "galak/trace_beam" ) );
 		} else if ( decal ) {
 			fx += va( "decal \"mark%d\" { decal { material \"%s\" start { size { point %g,%g } } } }\n", i,
@@ -211,14 +240,22 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 		}
 	}
 	fx += "}\n";
-	return !lex.HadError( ) && i && WriteAsset( dest + ".fx", fx.c_str( ), fx.Length( ) );
+	if ( lex.HadError( ) || !i || !WriteAsset( dest + ".fx", fx.c_str( ), fx.Length( ) ) ) {
+		return false;
+	}
+	if ( !firstLine.IsEmpty( ) ) {
+		fx.Replace( firstLine, alternateLine );
+		fx.Replace( "effect " + dest + "\n", "effect " + dest + "2\n" );
+		return WriteAsset( dest + "2.fx", fx.c_str( ), fx.Length( ) );
+	}
+	return true;
 }
 
 bool ExportBossEffects( assetSet_t &assets, bool academy ) {
 	const char *const scepter[] = { "scepter/beam_warmup",	 "scepter/slam_warmup",	  "scepter/impact",
 									"scepter/slam",			 "scepter/recharge",	  "scepter/sword",
 									"scepter/invincibility", "force/kothos_recharge", NULL };
-	const char *const mech[]	= { "galak/beam_warmup",  "galak/trace_beam", "galak/explode",
+	const char *const mech[]	= { "galak/beam_warmup",  "galak/trace_beam", "galak/spark", "galak/explode",
 									"env/small_explode2", "env/med_explode2", NULL };
 	const idStr		  root		= academy ? "jk3/boss" : "jk2/boss";
 	idDict			  seen;

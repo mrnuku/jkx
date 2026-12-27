@@ -30,6 +30,15 @@ constexpr const char *GalakBlastTag( int roll ) {
 	return tags[ roll - 1 ];
 }
 
+// CLine::Update traces the visible cut farther than NPC_BSGM_Attack can damage.
+constexpr int GalakBeamRange( bool damageTick ) {
+	return damageTick ? 1024 : 2048;
+}
+
+constexpr bool GalakSpark( bool cutting, bool damageTick, int remaining ) {
+	return cutting && !damageTick && remaining > 0;
+}
+
 constexpr bool GalakSmack( bool shield, float distanceSquared, float facing ) {
 	return !shield && distanceSquared < 80 * 80 && facing > 0.3f;
 }

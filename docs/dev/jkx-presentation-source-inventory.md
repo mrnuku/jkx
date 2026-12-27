@@ -8710,3 +8710,45 @@ XL10 through XL19 cover ten related areas in the current queue. This is a source
 - **Other owners.** See [mission](jkx-mission-source-inventory.md#xl11-campaign-actors) and [NPC](jkx-npc-source-inventory.md#xl10-actor-feedback). Shared changes preserve SP save and MP snapshot formats.
 
 LLVM 23.1.7 Release, RBSP, combat policy and browser fixtures passed. Hidden Vulkan conversion in the charge-light profile imported the retail menu and checked all 74 combined English, French, German and Spanish setup references. The converter reads NEW MISSION_DESC as one reference instead of colliding with NEW. Reused installed images and published changed declarations and sound dependencies only. Linked and staged DLL SHA-256 `10B9403714A721A778BD9AC73A2C2D6F32C18E3042570DCCC6C62857E3C4C7BC`. Live campaign and network qualification remains pending.
+
+### XL20 Siege objectives
+
+Grouped XL4 and XL7 with XL20–27. Reuse the retained controls and native
+label painter. Academy MP alone exposes the Siege pause rows. The other
+three variants retain their own menu and movement paths.
+
+- XL4, XL7 and XL21. Raven's ingame.menu opens ingame_objectives separately
+  from ingame_siegeclass. The smaller panel owns the two objective columns,
+  selected picture, completion overlay and Done action. It ignores class and
+  team input. The original feeder changes in 2f63ed4a3 and the automatic
+  class prompt in Communications.inl complete the earlier source finding.
+  Compare each class icon and both menu exits in a live Siege match.
+- XL21. Arena brush callbacks link use and pain alongside the ordinary
+  target. BrushPain owns debounce and rechecks removal before fragments.
+  NPC session affiliation takes precedence even for neutral attackers.
+  Check direct and splash attribution and paused pain scripts separately.
+- XL22. G_CheckMovingLoopingSounds follows the probe across changes of
+  behavior. Mark II needs its authored rig and motor. Check grounding and
+  reacquisition after an electrical hit.
+- XL23 and XL27. Academy SP UpdateRider evaluates animal exits before
+  normal movement. Check blocked dismounts and reload mid-exit. Academy
+  MP G_EstimateCamPos and the mounted view use the clipped left basis
+  with the original degenerate-direction fallback. Check damping and
+  lateral alignment separately from fighter free flight.
+- XL25. AI_Rancor and AI_Wampa retain distinct throw, armor, held-hit,
+  dismemberment and sound decisions. Test carried victims across death
+  and interruption, moving obstacles and actual limb meshes.
+- XL26. Outcast CLine::Update traces 2048 units independently of the
+  1024-unit damage hull. The spark importer handles six sound choices
+  and two line materials. Selection is per contact. Individual particle
+  variation and death cap visibility remain open.
+- XL20 and XL24 audit. Academy gfx2 shaders reference an absent
+  gfx/world/bhaze image. Check disk and tube variants once available.
+  Both retail titles use 500–800 ms explosive shakes. Q4 pak001 medium.fx
+  already supplies 700 ms and 200–600 attenuation. PlayRocketBlast
+  bypasses that graph. Other explosives need a replacement shake segment
+  that preserves the rest of the graph. Verify one impulse per impact.
+
+Release build, native RBSP and combat fixtures and the staged controls check
+passed. The staged game DLL matched the linked module. No live play or
+full retail export was performed in this group.

@@ -252,13 +252,7 @@ static int TurretSessionTeamMP( const idEntity &other ) {
 	}
 	// NPC_spawn assigns sessionTeam from the authored NPC, independent of
 	// faction and of any player who later takes the controls of a vehicle.
-	const idDict &args = other.spawnArgs;
-	if ( args.FindKey( "npc_session_team" ) ) {
-		return args.GetInt( "npc_session_team" );
-	}
-	return jkx::NPCTeamJK3MP(
-		*args.GetString( "npc_map_team" ) != 0, args.GetInt( "npc_map_team" ), args.GetInt( "teamowner" ),
-		args.GetInt( "teamuser", args.GetString( "alliedTeam", "0" ) ), args.GetInt( "teamnodmg" ) );
+	return jkx::ActorSessionTeamJK3MP( other.spawnArgs );
 }
 
 static idVec3 TurretTargetOrigin( const idEntity &other ) {

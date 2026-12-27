@@ -47,7 +47,7 @@ struct runnerStage_t {
 	float lengthEnd[ 2 ]  = { };
 	float angles[ 6 ]	  = { };
 	float angleDelta[ 6 ] = { };
-	idStr refs[ 4 ];
+	idStr		  refs[ 6 ];
 	int	  refCount = 0;
 };
 
@@ -248,7 +248,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 		} else if ( ( stage.model && !key.Icmp( "models" ) ) || !key.Icmp( "shader" ) || !key.Icmp( "shaders" ) ||
 					!key.Icmp( "sounds" ) ) {
 			int		  count;
-			const int capacity = ( stage.model || sprite ? 4 : 3 ) - stage.refCount;
+			const int capacity = ( shape && stage.sound ? 6 : stage.model || sprite ? 4 : 3 ) - stage.refCount;
 			if ( stage.light || stage.sound != ( !key.Icmp( "sounds" ) ) ||
 				 !ReadRavenValues( lex, stage.refs + stage.refCount, capacity, count ) || !count ) {
 				return false;
@@ -265,7 +265,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 								  sprite || stage.light || stage.tail ? &stage.rgbCurve : NULL ) ) {
 				return false;
 			}
-		} else if ( !key.Icmp( "size" ) ) {
+		} else if ( !key.Icmp( "size" ) || ( shape && !key.Icmp( "width" ) ) ) {
 			if ( !RunnerEnvelope( lex, stage.size, stage.sizeEnd, 1,
 								  sprite || stage.light || stage.tail ? &stage.sizeCurve : NULL ) ) {
 				return false;

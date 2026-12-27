@@ -35,13 +35,14 @@ static bool LinkBreakableCallbacks( const entityView_t &entities, campaignRunCon
 	const char *roles[] = { "prop_use", "prop_pain", "prop_death" };
 	char *functions[] = { runner.actorUseFunction, runner.actorPainFunction, runner.actorDeathFunction };
 	const int i = runner.sourceEntity;
-	for ( int j = 0; j < ( runner.campaignBrush ? 2 : 3 ); ++j ) {
+	const bool	brush		= runner.campaignBrush || runner.siegeBrush;
+	for ( int j = 0; j < ( brush ? 2 : 3 ); ++j ) {
 		if ( !entities.Find( i, fields[ j ] ) || ( !j && runner.usableCallback ) ) {
 			continue;
 		}
 		mapScriptRunner_t link = { };
 		link.sourceEntity = i;
-		link.campaignBrush = runner.campaignBrush;
+		link.campaignBrush	   = brush;
 		char callback[ 512 ];
 		if ( !RunnerText( entities, i, fields[ j ], callback, sizeof( callback ) ) ) {
 			return false;
