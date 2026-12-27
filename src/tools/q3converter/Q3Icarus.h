@@ -103,6 +103,11 @@ public:
 	bool Open( const unsigned char *data, int length, const bspSettings_t &limits = bspSettings_t( ),
 			   bool academySource = false );
 
+	// Borrow validated instruction bytes while routing a linked program.
+	const unsigned char *Data( ) const {
+		return bytes;
+	}
+
 	bool AcademySource( ) const {
 		return academy;
 	}

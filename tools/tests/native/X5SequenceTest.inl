@@ -141,4 +141,133 @@ static void TestIcarusSequence( ) {
 	Check( call && strstr( script, "icarus_cut_run_1( owner );" ) &&
 			   strstr( call, "owner.useNamedTarget( \"continue\"" ) && !strstr( call + 1, "icarus_cut_task_8(" ),
 		   "Named RUN changed receiver or was issued again at WAIT" );
+
+	// ParseRun registers in lexical order before the first DO. The last
+	// occurrence must win even when it came from an already loaded file.
+	unsigned char group[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  size		   = AddIcarusRunFixtureText( group, 8, ID_TASK, "raise" );
+	size					   = AddIcarusRunFixtureText( group, size, ID_USE, "fromChild" );
+	size					   = AddIcarusLoopFixtureBlock( group, size, ID_BLOCK_END, 0 );
+	const int declarationSize  = size - 8;
+	size					   = AddIcarusLoopFixtureBlock( group, size, ID_EOF, 0 );
+	offset					   = AddIcarusRunFixtureText( bytes, 8, ID_DO, "raise" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "raise" );
+	const int firstRun		   = offset;
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_RUN, "scenes/end" );
+	const int parentGroup	   = offset;
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_TASK, "raise" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "fromParent" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	const int lastGroup		   = firstRun + declarationSize + offset - parentGroup;
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_RUN, "scenes/end" );
+	char expected[ 96 ];
+	idStr::snPrintf( expected, sizeof( expected ), "if ( !icarus_route_task_%d( owner, 1 )", lastGroup );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		testFile_t		   route;
+		icarusRunFixture_t source = { group, size, 0 };
+		work					  = 100000;
+		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "route", &route, result, failure, work,
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ) &&
+				   source.loads == 1,
+			   "Repeated task import failed or reloaded a shared file" );
+		route.bytes.Append( 0 );
+		const char *program = reinterpret_cast<const char *>( route.bytes.Ptr( ) );
+		Check( strstr( program, expected ) && !strstr( program, "icarus_route_run_1( owner );" ),
+			   "Cross-file forward DO ignored the final declaration" );
+	}
+
+	// A callee with independent groups keeps its own native return path.
+	offset						   = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "other" );
+	offset						   = AddIcarusRunFixtureText( bytes, offset, ID_RUN, "scenes/end" );
+	offset						   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset						   = AddIcarusRunFixtureText( bytes, offset, ID_DO, "other" );
+	icarusRunFixture_t independent = { group, size, 0 };
+	testFile_t		   separate;
+	work = 100000;
+	Check( view.Open( bytes, offset ) && WriteIcarusScriptWithRuns( view, "scenes/start", "apart", &separate, result,
+																	failure, work, LoadIcarusRunFixture, &independent ),
+		   "Unrelated task groups interfered" );
+	separate.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( separate.bytes.Ptr( ) ), "icarus_apart_run_1( owner );" ),
+		   "Independent RUN lost its own entry" );
+
+	// A deferred handler gets a fresh sequencer. Its names never enter
+	// the installing receiver, even when both bodies are in one output.
+	offset						= AddIcarusLoopFixtureBlock( bytes, 8, ID_SET, 2 );
+	offset						= AddCameraFixtureText( bytes, offset, "SET_PAINSCRIPT" );
+	offset						= AddCameraFixtureText( bytes, offset, "scenes/end" );
+	const int deferredEnd		= offset;
+	offset						= AddIcarusRunFixtureText( bytes, offset, ID_DO, "raise" );
+	icarusRunFixture_t deferred = { group, size, 0 };
+	testFile_t		   isolated;
+	work = 100000;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
+			   !WriteIcarusScriptWithRuns( view, "scenes/start", "scope", &isolated, result, failure, work,
+										   LoadIcarusRunFixture, &deferred ) &&
+			   result.opcode == ID_DO && !isolated.bytes.Num( ),
+		   "A deferred assignment exported its groups into the caller" );
+	offset = AddIcarusRunFixtureText( bytes, deferredEnd, ID_RUN, "scenes/end" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "raise" );
+	work   = 100000;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "scope", &isolated, result, failure, work,
+										  LoadIcarusRunFixture, &deferred ) &&
+			   deferred.loads == 2,
+		   "A deferred program could not also participate in RUN" );
+	isolated.bytes.Append( 0 );
+	const char *dual = reinterpret_cast<const char *>( isolated.bytes.Ptr( ) );
+	Check( strstr( dual, "void icarus_scope_run_1( entity owner )" ) && strstr( dual, "if ( !icarus_scope_task_" ),
+		   "Shared file lost its public entry or synchronous binding" );
+
+	offset = AddIcarusLoopFixtureBlock( bytes, 8, ID_AFFECT, 2 );
+	offset = AddCameraFixtureText( bytes, offset, "receiver" );
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TYPE_FLUSH ) );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_RUN, "scenes/end" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "raise" );
+	work   = 100000;
+	Check( view.Open( bytes, offset ) &&
+			   !WriteIcarusScriptWithRuns( view, "scenes/start", "scope", NULL, result, failure, work,
+										   LoadIcarusRunFixture, &deferred ) &&
+			   result.opcode == ID_DO,
+		   "AFFECT leaked an imported group" );
+
+	// Child starts a move declared in the caller, which joins after RUN.
+	offset = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "slide" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_MOVE, 5 );
+	offset = AddCameraFixtureTypedFloat( bytes, offset, TK_VECTOR, float( TK_VECTOR ) );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, 12.0f );
+	}
+	offset = AddIcarusLoopFixtureNumber( bytes, offset, 350.0f );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_RUN, "scenes/end" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "after" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "slide" );
+	size   = AddIcarusRunFixtureText( group, 8, ID_DO, "slide" );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		testFile_t		   route;
+		icarusRunFixture_t source = { group, size, 0 };
+		work					  = 100000;
+		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "cross", &route, result, failure, work,
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ),
+			   "Child DO lost parent group" );
+		route.bytes.Append( 0 );
+		const char *start = strstr( reinterpret_cast<const char *>( route.bytes.Ptr( ) ),
+									"owner.setKey( \"script_move_task\", \"cross_8\"" );
+		const char *after = start ? strstr( start, "owner.useNamedTarget( \"after\"" ) : NULL;
+		Check( after && strstr( after, "owner.getKey( \"script_move_task\" ) == \"cross_8\"" ),
+			   "Parent did not join the child's movement" );
+	}
+	size					   = AddIcarusRunFixtureText( group, 8, ID_DO, "Slide" );
+	icarusRunFixture_t missing = { group, size, 0 };
+	testFile_t		   failed;
+	work = 100000;
+	Check( !WriteIcarusScriptWithRuns( view, "scenes/start", "cross", &failed, result, failure, work,
+									   LoadIcarusRunFixture, &missing ) &&
+			   result.opcode == ID_DO && result.offset == 8 && !strcmp( failure, "scripts/scenes/end.ibi" ) &&
+			   !failed.bytes.Num( ),
+		   "Lost child task error or case sensitivity" );
 }

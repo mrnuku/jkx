@@ -5682,6 +5682,22 @@ public:
 	}
 };
 
+static_assert( MAX_RUN_DEPENDENCIES < 32 );
+
+struct taskFiles_t {
+	const char *name;
+	uint32_t	files;
+};
+
+struct runSource_t {
+	idList<unsigned char> bytes;
+	icarusView_t		  view;
+	uint32_t			  direct	   = 0;
+	uint32_t			  subtree	   = 0;
+	bool				  taskScope	   = false;
+	bool				  importsTasks = false;
+};
+
 struct runLink_t {
 	idList<runBinding_t> bindings;
 	icarusRunOutput_t	 output;
@@ -5696,7 +5712,52 @@ struct runLink_t {
 	bool			actorSpawn;
 	bool			arenaUse;
 	int				instructions = 0;
+	runSource_t			sources[ MAX_RUN_DEPENDENCIES + 1 ];
+	idList<int>			emissionOrder;
+	idList<taskFiles_t> taskFiles;
 };
+
+static int CompareTaskNames( const taskFiles_t *a, const taskFiles_t *b ) {
+	return strcmp( a->name, b->name );
+}
+
+// Preserve ordinary RUN function boundaries unless a name crosses a call
+// edge. A deferred handler starts its own route, even in the same graph.
+static void ResolveTaskScopes( runLink_t &link ) {
+	link.taskFiles.Sort( CompareTaskNames );
+	int names = 0;
+	for ( int i = 0; i < link.taskFiles.Num( ); ++i ) {
+		const taskFiles_t &task = link.taskFiles[ i ];
+		if ( names && !strcmp( task.name, link.taskFiles[ names - 1 ].name ) ) {
+			link.taskFiles[ names - 1 ].files |= task.files;
+		} else {
+			link.taskFiles[ names++ ] = task;
+		}
+	}
+	uint32_t shared = 0;
+	for ( int root = 0; root < link.bindings.Num( ); ++root ) {
+		if ( root && !link.bindings[ root ].deferredRoot ) {
+			continue;
+		}
+		const uint32_t route = link.sources[ root ].subtree;
+		for ( int i = 0; i < names; ++i ) {
+			const uint32_t files = link.taskFiles[ i ].files & route;
+			if ( !( files & ( files - 1 ) ) ) {
+				continue;
+			}
+			for ( int j = 1; j < link.bindings.Num( ); ++j ) {
+				const uint32_t subtree = link.sources[ j ].subtree;
+				if ( ( route & ( 1u << j ) ) && ( files & subtree ) && ( files & ~subtree ) ) {
+					shared |= 1u << j;
+				}
+			}
+		}
+	}
+	for ( int i = 0; i < link.bindings.Num( ); ++i ) {
+		link.sources[ i ].taskScope	   = ( shared & ( 1u << i ) ) != 0;
+		link.sources[ i ].importsTasks = ( shared & link.sources[ i ].direct ) != 0;
+	}
+}
 
 static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int index, int depth ) {
 	// ParseRun inherits the caller's receiver. Check each newly loaded program
@@ -5709,14 +5770,29 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		link.result.offset = script.ErrorOffset( );
 		return false;
 	}
+	runSource_t &source = link.sources[ index ];
+	source.view			= script;
 	icarusInstruction_t instruction;
 	int					offset = icarusView_t::FIRST_INSTRUCTION;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
+		icarusMember_t group;
+		if ( ( instruction.opcode == ID_TASK || instruction.opcode == ID_DO || instruction.opcode == ID_WAIT ) &&
+			 instruction.memberCount == 1 && script.ReadMember( instruction, 0, group ) && group.Text( ) ) {
+			link.taskFiles.Append( { group.Text( ), 1u << index } );
+		}
 		if ( instruction.opcode == ID_LOOP && instruction.memberCount == 3 ) {
 			++link.bindings[ index ].routeDraws;
 		}
 		if ( instruction.opcode == ID_FLUSH ) {
+			// A later SET may expose the same file as a public entry. It
+			// cannot make FLUSH safe on its original synchronous call path.
+			if ( index && !link.bindings[ index ].deferredRoot ) {
+				idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
+				link.result.offset = instruction.offset;
+				link.result.opcode = instruction.opcode;
+				return false;
+			}
 			link.bindings[ index ].flushes = true;
 		}
 		// SET changes a future callback, so rebinding a handler to itself is legal.
@@ -5741,6 +5817,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			// switch can point back to its first handler without recursing.
 			// Actual RUN calls must still have a completed callee.
 			if ( deferred ) {
+				link.bindings[ existing ].deferredRoot = true;
 				continue;
 			}
 			if ( !child.complete || child.flushes || depth + 1 + child.depthBelow > MAX_RUN_DEPTH ) {
@@ -5749,6 +5826,8 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			// Bind code once, but ParseRun routes every occurrence, even if a
 			// previous RUN has already loaded this same file.
 			if ( instruction.opcode == ID_RUN ) {
+				source.direct |= 1u << existing;
+				source.subtree |= link.sources[ existing ].subtree;
 				link.bindings[ index ].routeDraws += child.routeDraws;
 			}
 			if ( child.depthBelow >= link.bindings[ index ].depthBelow ) {
@@ -5759,7 +5838,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		if ( depth == MAX_RUN_DEPTH || link.bindings.Num( ) > MAX_RUN_DEPENDENCIES ) {
 			return false;
 		}
-		idList<unsigned char> bytes;
+		idList<unsigned char> &bytes = link.sources[ link.bindings.Num( ) ].bytes;
 		if ( !link.load( path, bytes, MAX_RUN_INPUT, link.loadContext ) || bytes.Num( ) > MAX_RUN_INPUT ||
 			 uint64_t( bytes.Num( ) ) * 3 > link.remainingWork ) {
 			return false;
@@ -5782,6 +5861,8 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		}
 		const int childDepth = link.bindings[ childIndex ].depthBelow;
 		if ( instruction.opcode == ID_RUN ) {
+			source.direct |= 1u << childIndex;
+			source.subtree |= link.sources[ childIndex ].subtree;
 			link.bindings[ index ].routeDraws += link.bindings[ childIndex ].routeDraws;
 		}
 		if ( childDepth >= link.bindings[ index ].depthBelow ) {
@@ -5789,15 +5870,132 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		}
 	}
 	idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
-	// Bound expansion of a deeply shared RUN graph as well as each input.
-	if ( link.bindings[ index ].routeDraws > 2048 ||
-		 !WriteIcarusLinkedScript( script, link.bindings[ index ].stem, &link.output, link.result, link.sound,
-								   link.soundContext, &link.bindings, link.actorSpawn && depth == 0,
-								   link.bindings[ index ].routeDraws ) ) {
+	if ( link.bindings[ index ].routeDraws > 2048 ) {
+		return false;
+	}
+	source.subtree |= 1u << index;
+	link.emissionOrder.Append( index );
+	link.bindings[ index ].complete = true;
+	return true;
+}
+
+struct routedCommand_t {
+	int program;
+	int offset;
+	int length;
+};
+
+// Raven ParseRun routes before execution. Each occurrence contributes its
+// declarations in source order, even under a false IF. Keep the receiver's
+// local completion slots together across RUN, but never route a future BSET.
+static bool RouteTaskCommands( runLink_t &link, int index, idList<routedCommand_t> &commands, int &length, int depth ) {
+	const icarusView_t &script	= link.sources[ index ].view;
+	int					offset	= icarusView_t::FIRST_INSTRUCTION;
+	int					nesting = 0;
+	for ( int i = 0; i < script.Count( ); ++i ) {
+		icarusInstruction_t op;
+		if ( !script.ReadInstruction( offset, op ) ) {
+			return false;
+		}
+		offset				= op.nextOffset;
+		link.result.offset	= op.offset;
+		link.result.opcode	= op.opcode;
+		const int	   size = offset - op.offset;
+		const uint64_t cost = uint64_t( size ) * 3;
+		if ( cost > link.remainingWork || op.flags ) {
+			return false;
+		}
+		link.remainingWork -= cost;
+		// A malformed callee cannot close a block opened in its caller.
+		if ( op.opcode == ID_BLOCK_END ) {
+			if ( --nesting < 0 ) {
+				return false;
+			}
+		} else if ( op.opcode == ID_IF || op.opcode == ID_ELSE || op.opcode == ID_LOOP || op.opcode == ID_AFFECT ||
+					op.opcode == ID_TASK ) {
+			++nesting;
+		} else if ( op.opcode == ID_EOF ) {
+			if ( op.memberCount || i + 1 != script.Count( ) ) {
+				return false;
+			}
+			if ( depth ) {
+				continue;
+			}
+		} else if ( depth && op.opcode == ID_FLUSH ) {
+			return false;
+		} else if ( op.opcode == ID_RUN ) {
+			char path[ 512 ];
+			if ( !CanonicalRunPath( script, op, path ) ) {
+				return false;
+			}
+			const int child = FindRunBinding( link.bindings, path );
+			if ( child < 0 || depth >= MAX_RUN_DEPTH ) {
+				return false;
+			}
+			if ( link.sources[ child ].taskScope ) {
+				idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", path );
+				if ( !RouteTaskCommands( link, child, commands, length, depth + 1 ) ) {
+					return false;
+				}
+				idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
+				continue;
+			}
+		}
+		if ( commands.Num( ) >= 2048 || size > icarusView_t::MAX_BYTES - length ) {
+			return false;
+		}
+		commands.Append( { index, op.offset, size } );
+		length += size;
+	}
+	return nesting == 0;
+}
+
+static bool EmitIcarusRun( runLink_t &link, int index ) {
+	const runSource_t  &source	= link.sources[ index ];
+	const runBinding_t &binding = link.bindings[ index ];
+	// A file can be reached by both RUN and a deferred handler. Only the
+	// latter needs a separate public entry with a fresh receiver namespace.
+	if ( index && source.taskScope && !binding.deferredRoot ) {
+		return true;
+	}
+	idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", binding.path );
+	idList<routedCommand_t> commands;
+	idList<unsigned char>	bytes;
+	icarusView_t			body = source.view;
+	if ( source.importsTasks ) {
+		int length = icarusView_t::FIRST_INSTRUCTION;
+		if ( !RouteTaskCommands( link, index, commands, length, 0 ) ) {
+			return false;
+		}
+		bytes.SetNum( length );
+		int cursor = icarusView_t::FIRST_INSTRUCTION;
+		memcpy( bytes.Ptr( ), source.view.Data( ), cursor );
+		for ( int i = 0; i < commands.Num( ); ++i ) {
+			const routedCommand_t &command = commands[ i ];
+			memcpy( bytes.Ptr( ) + cursor, link.sources[ command.program ].view.Data( ) + command.offset,
+					command.length );
+			cursor += command.length;
+		}
+		if ( !body.Open( bytes.Ptr( ), length, bspSettings_t( ), source.view.AcademySource( ) ) ) {
+			return false;
+		}
+	}
+	if ( !WriteIcarusLinkedScript( body, binding.stem, &link.output, link.result, link.sound, link.soundContext,
+								   &link.bindings, link.actorSpawn && index == 0, binding.routeDraws ) ) {
+		int cursor = icarusView_t::FIRST_INSTRUCTION;
+		for ( int i = 0; i < commands.Num( ); ++i ) {
+			const routedCommand_t &command = commands[ i ];
+			if ( link.result.offset == cursor ) {
+				link.result.offset = command.offset;
+				idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s",
+								 link.bindings[ command.program ].path );
+				break;
+			}
+			cursor += command.length;
+		}
 		return false;
 	}
 	link.instructions += link.result.instructions;
-	link.bindings[ index ].complete = true;
 	return true;
 }
 } // namespace
@@ -5827,6 +6025,13 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 	idStr::snPrintf( failurePath, sizeof( failurePath ), "%s", root.path );
 	if ( !LinkIcarusRun( link, script, 0, 0 ) ) {
 		return false;
+	}
+	ResolveTaskScopes( link );
+	for ( int i = 0; i < link.emissionOrder.Num( ); ++i ) {
+		const int index = link.emissionOrder[ i ];
+		if ( !EmitIcarusRun( link, index ) ) {
+			return false;
+		}
 	}
 	if ( file != NULL &&
 		 file->Write( link.output.bytes.Ptr( ), link.output.bytes.Num( ) ) != link.output.bytes.Num( ) ) {
