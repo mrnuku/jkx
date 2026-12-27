@@ -1,5 +1,33 @@
 #include "../../../src/game/jkx/jk3mp/ScriptAnimation.h"
 #include "../../../src/game/jkx/jk3mp/ai/ActorState.h"
+#include "../../../src/game/jkx/jk3mp/script/ScriptClips.h"
+
+struct scriptBankX5_t {
+	constexpr int GetSpecificAnim( const char *name ) const {
+		return !jkx::CompareScriptClipJK3MP( name, "BOTH_WALK2" )		  ? 7
+			   : !jkx::CompareScriptClipJK3MP( name, "BOTH_KNEELATTACK" ) ? 8
+																		  : 0;
+	}
+};
+
+static constexpr bool TestScriptClipJK3MP( ) {
+	const scriptBankX5_t bank = { };
+	// LADDER_IDLE is in animTable but absent from every retail bank.
+	// KNEELATTACK exists in a bank but does not name a server animation.
+	const jkx::scriptRequestJK3MP_t missing = jkx::ScriptRequestJK3MP( "both_ladder_idle", &bank );
+	const jkx::scriptRequestJK3MP_t unknown = jkx::ScriptRequestJK3MP( "BOTH_KNEELATTACK", &bank );
+	const jkx::scriptRequestJK3MP_t droid	= jkx::ScriptRequestJK3MP( "Both_RunBack1", &bank );
+	if ( !missing.clip || missing.clip[ 0 ] != 'B' || missing.animation || unknown.clip || unknown.animation ||
+		 droid.animation != 7 || jkx::ScriptClipJK3MP( "" ) || jkx::ScriptClipJK3MP( "BOTH_WALK2x" ) ) {
+		return false;
+	}
+	jkx::animationTasksJK3MP_t tasks = { 7, 7, 7 };
+	tasks.Assign( false, true );
+	return tasks.upper == 0 && tasks.lower == 8 && jkx::ScriptRequestJK3MP( "BOTH_WALK2", &bank ).animation == 7;
+}
+
+static_assert( sizeof( jkx::scriptClipsJK3MP ) / sizeof( jkx::scriptClipsJK3MP[ 0 ] ) == 1543 );
+static_assert( TestScriptClipJK3MP( ) );
 
 static constexpr bool TestFrameAssignmentJK3MP( ) {
 	int		  upper	  = 2;

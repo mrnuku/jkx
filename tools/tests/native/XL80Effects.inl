@@ -142,6 +142,20 @@ static_assert( openq4::bse::RavenInRange( 5000, 100, false, true, 16 ) );
 static_assert( !openq4::bse::RavenInRange( 5001, 100, false, true, 16 ) );
 static_assert( openq4::bse::RavenInRange( 10000, 100, false, false, 16 ) );
 static_assert( openq4::bse::RavenInRange( 10001, 100, true, true, 16 ) );
+
+// atst/side_main_impact.efx gates its light, report and decal separately.
+// The even-distributed dust uses the delay span, not the low endpoint.
+constexpr bool WalkerImpactRangesXL( bool academy ) {
+	using openq4::bse::RavenInRange;
+	return RavenInRange( 200 * 200, 200, academy ) && !RavenInRange( 201 * 201, 200, academy ) &&
+		   RavenInRange( 1500 * 1500, 1500, academy ) && !RavenInRange( 1501 * 1501, 1500, academy ) &&
+		   RavenInRange( 1501 * 1501, 1750, academy ) && !RavenInRange( 1751 * 1751, 1750, academy ) &&
+		   RavenInRange( 1751 * 1751, 0, academy );
+}
+
+static_assert( WalkerImpactRangesXL( false ) && WalkerImpactRangesXL( true ) );
+static_assert( openq4::bse::RavenDelayMsec( 500 - 250, 1, 4, true, 0 ) == 62 );
+static_assert( openq4::bse::RavenDelayMsec( 500 - 250, 3, 4, true, 0 ) == 187 );
 static_assert( !openq4::bse::RavenSpriteVisible( -1, 256, 256 ) );
 static_assert( openq4::bse::RavenSpriteVisible( 0, 256, 256 ) );
 static_assert( !openq4::bse::RavenSpriteVisible( 1, 143, 144 ) );

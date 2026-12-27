@@ -131,7 +131,12 @@ void jkxNPC::PresentHiltsJK3MP( ) {
 			}
 			const float radius =
 				def->GetFloat( va( "saberRadius%d", blade + 1 ), def->GetString( "saberRadius", "3" ) );
-			const idVec3 tint = jkx::SaberNameTint( spawnArgs.GetString( slot ? "saberColor2" : "saberColor", "red" ) );
+			const char *color = def->GetString( "saberColor", "red" );
+			if ( blade ) {
+				color = def->GetString( va( "saberColor%d", blade + 1 ), color );
+			}
+			const idVec3 tint = jkx::SaberNameTint( jkx::NPCBladeColorJK3MP(
+				slot, spawnArgs.GetString( "saberColor" ), spawnArgs.GetString( "saber2Color" ), color ) );
 			hilt.blades[ blade ]->Present(
 				*this, base, solid.endpos, tint, 1.0f, 0, viewer->GetRenderView( ), solid.fraction >= 1.0f,
 				arenaSaberMoves.get( ) && arenaSaberMoves->AttackingBlade( ), true, radius / 3.0f, index );

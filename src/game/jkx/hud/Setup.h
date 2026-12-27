@@ -72,15 +72,6 @@ constexpr int SetupFocusStep( const int *order, int count, int current, int dire
 	return best >= 0 ? best : wrap;
 }
 
-// UI_DrawGLInfo places the SP extensions below a separate format
-// line. Both PC arena builds instead wrap pairs of names per line.
-constexpr int DriverRows( bool multiplayer, int height ) {
-	if ( multiplayer ) {
-		return height < 45 ? 0 : 1 + ( height - 45 ) / 11;
-	}
-	return height < 60 ? 0 : 1 + ( height - 60 ) / 16;
-}
-
 constexpr bool SetupPredicate( int value, int include, int exclude ) {
 	const int bit = value >= 0 && value <= 9 ? 1 << value : 0;
 	return ( !include || ( include & bit ) ) && !( exclude & bit );

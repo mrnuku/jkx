@@ -215,15 +215,20 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		idVec3 origin;
 		idMat3 axis;
 		game->GetPlayerView( origin, axis );
-		SetExpired( !openq4::bse::RavenInRange( ( effect->GetCurrentOrigin( ) - origin ).LengthSqr( ),
-												st->mRavenCullRange, campaignOnly, arena, clients ) );
+		if ( !openq4::bse::RavenInRange( ( effect->GetCurrentOrigin( ) - origin ).LengthSqr( ), st->mRavenCullRange,
+										 campaignOnly, arena, clients ) ) {
+			// PlayEffect skips the whole group before sampling delay or life.
+			// A rejected flash must not prolong another primitive's effect.
+			mSegStartTime = mSegEndTime = time;
+			SetExpired( true );
+			return;
+		}
 	}
 	if ( st->mSegType == SEG_SOUND && st->GetRavenBurst( ) ) {
 		// CFxScheduler admits each sound before selecting its delay and media.
 		// A silent roll must not extend the effect to the end of a sample.
 		mSegStartTime = mSegEndTime = time;
-		if ( GetExpired( ) ||
-			 !openq4::bse::RavenPulse( st->mCount.x, st->mCount.y, rvRandom::flrand, AcademyArenaCount( st ) ) ) {
+		if ( !openq4::bse::RavenPulse( st->mCount.x, st->mCount.y, rvRandom::flrand, AcademyArenaCount( st ) ) ) {
 			SetExpired( true );
 			return;
 		}

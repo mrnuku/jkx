@@ -1455,3 +1455,9 @@ Academy AnimalNPC and SpeederNPC AnimateRiders select armed idle, look and turbo
 Both Academy FighterNPC paths hold unoccupied steering through positive inclusive drop deadlines. AddDriver avoids manufacturing a zero-time drop. Academy MP bg_slidemove impact checks use pilot ownership on the server and hull ownership during prediction. Check terrain input and speeder timer replication separately.
 
 Bowcaster flight retains the enhanced beam and restores the authored shot cylinder and glow in both titles and modes. BindWalkerShotSP selects the AT-ST side shot before pilot handoff in both campaigns. ExportBoltCone and PresentBoltCone preserve independent line stages, scroll and model axes. Native BSE clamps the implicit Outcast millisecond to two, Academy specifies ten. Check moving heads, muzzle handoff and lifetime live.
+
+### XL406 Driver info and script assignments
+
+Raven JO 85f5846 and JA d71d53e cg_weapons.cpp AT-ST side primary hits on actors and walls use atst/side_main_impact. BindWalkerShotSP selects that graph in both campaigns. ExportWalkerImpact retains seven stages including the 200-unit light, shake, sound at 1500 and mark at 1750. InitTime now rejects an out-of-range group before scheduling delay and lifetime. Keep Academy arena range exemptions. Other timed and attached effects still require review. Check near and far wall and actor hits with the refreshed bolt-effects output.
+
+CG_VehicleWeaponImpact selects by firing weapon at a contact normal in both Academy clients. VehicleFireMedia reads impactFX independently of muzzleFX and VehicleShot retains the cue at both scales (456ece435). idProjectile uses the definition at tr.c.point with the contact normal and suppresses the generic flash. Q4 carries that identity instead of the Raven event tag. The missing ion impact belongs to an unequipped weapon. Check actor, wall and metal contacts with a mounted source in both modes. This finding covers impact selection only.

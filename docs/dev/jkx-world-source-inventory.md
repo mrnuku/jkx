@@ -5353,3 +5353,13 @@ Academy arena Q3_SetAnimUpper and Q3_SetAnimLower use separate replacement tasks
 ### XL405 More Video and arena admission
 
 Raven codemp FxScheduler rounds even fixed fractional counts and scales wide ranges with fx_countScale. Academy graphs opt in through ravenAcademyCount and BSE checks mode at playback. Both campaigns and Outcast MP keep their original count rounding. Preserve sound distribution alongside attenuation. Refresh converted declarations before checking delayed portal sounds, vehicle shots, fragments and moving attachments.
+
+### XL406 Driver info and script assignments
+
+Q3Emplaced needs models/map_objects/mp/turret_chair.glm absent in the four Outcast archives. Check arena mount, fire and release with a compatible chair.
+
+Q3Turret needs models/map_objects/nar_shaddar/turret/turret.glm absent in Academy. Check the cannon origin trace and acquisition with the original rig.
+
+The Academy g_main fighter mover references models/test/mikeg/tie_fighter.md3 absent in all four archives. Flyby conversion needs this model for the separate mover and shot check. The shipped map_objects ship is a different asset.
+
+Raven JO 85f5846 and JA d71d53e cg_weapons.cpp AT-ST side primary hits on actors and walls use atst/side_main_impact. BindWalkerShotSP selects that graph in both campaigns. ExportWalkerImpact retains seven stages including the 200-unit light, shake, sound at 1500 and mark at 1750. InitTime now rejects an out-of-range group before scheduling delay and lifetime. Keep Academy arena range exemptions. Other timed and attached effects still require review. Check near and far wall and actor hits with the refreshed bolt-effects output.

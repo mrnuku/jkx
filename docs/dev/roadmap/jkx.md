@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL406.** [Driver info and script assignments](../jkx-presentation-source-inventory.md#xl406-driver-info-and-script-assignments) covers Classic campaign driver panels, Academy arena script admission and blade colors, walker impacts and missing retail assets. Check live backend switching, late joins, converted NPCs and near and far projectile hits.
+
 **XL405.** [More Video and arena admission](../jkx-presentation-source-inventory.md#xl405-more-video-and-arena-admission) covers Classic campaign calibration, arena latency controls, Academy replica contacts and particle counts. Check the original menu framing, remote admission and contact timing, and refreshed effect graphs in live qualification.
 
 **XL404.** [Voice banks and mounted combat](../jkx-presentation-source-inventory.md#xl404-voice-banks-and-mounted-combat) groups Classic Setup voice selection, server popup layouts, character audio fallback, Academy script assignment joins, rider poses, drop timing, impact attribution and bolt heads. Release build and staged DLL hashes agree. Retained UI, scene, scrolling, RBSP and particle math checks passed. The targeted native exports produced 29 Outcast labels per retail language and 22 bolt assets. Live audio, host interaction, rider replication, scripted interruption and moving effects remain in grouped qualification.
@@ -2608,43 +2610,42 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 6a05389eb7368a420332985264210e10b8e483dc59393278585f7f899dcbe637 -->
+<!-- XL schedule e68b8dafb0f983e013e48d966ce1f3a7340ed491453b95be719038042ed69c67 -->
 
-XL0 found 154 actionable outcomes in 20 batches, 51 blocked and 117 inactive. The placement review covers 9,857 active JKX targets, including 490 scope conflicts. File reviews include 124 candidates, 395 mixed and 34 irregular files.
+XL0 found 146 actionable outcomes in 19 batches, 55 blocked and 117 inactive. The placement review covers 9,862 active JKX targets, including 490 scope conflicts. File reviews include 124 candidates, 395 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | XL1 | fx-clock | Effect clocks, scheduling and teardown | — | 2 | 2 | 2 | 2 | 0 | 3 | 0 |
-| XL2 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 7 | 0 |
-| XL3 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 23 | 6 |
+| XL2 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 23 | 6 |
+| XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 7 | 0 |
 | XL4 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 1 | 0 |
 | XL5 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 10 | 203 |
 | XL6 | action | Menu action routing and delayed scripts | menu | 7 | 6 | 7 | 6 | 0 | 7 | 8 |
 | XL7 | fx-draw | Primitive and beam submission | fx-sample | 1 | 1 | 1 | 1 | 0 | 13 | 0 |
 | XL8 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 16 | 1 |
-| XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 3 | 1 | 1 | 12 | 2 |
-| XL10 | join | Server discovery and match setup | config | 0 | 1 | 0 | 1 | 1 | 3 | 0 |
+| XL9 | join | Server discovery and match setup | config | 0 | 1 | 0 | 1 | 1 | 3 | 0 |
+| XL10 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 1 | 2 | 12 | 2 |
 | XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL12 | world | Scene submission, submaps and weather | — | 0 | 1 | 4 | 4 | 3 | 10 | 0 |
 | XL13 | death | Damage feedback and corpse poses | pose | 1 | 1 | 2 | 2 | 0 | 13 | 27 |
 | XL14 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |
-| XL15 | scene | Script waits, skipping and pose restoration | pose, script | 0 | 0 | 1 | 4 | 0 | 1 | 0 |
-| XL16 | preview | Character choice, model list and preview | config, pose | 1 | 0 | 0 | 0 | 0 | 3 | 6 |
-| XL17 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 7 | 0 |
-| XL18 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 1 | 1 | 5 | 43 |
-| XL19 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 1 | 3 | 4 | 3 | 12 | 0 |
-| XL20 | droid | Droid profiles, patrol and component damage | — | 0 | 0 | 1 | 0 | 11 | 5 | 13 |
+| XL15 | scene | Script waits, skipping and pose restoration | pose, script | 0 | 0 | 1 | 2 | 0 | 1 | 0 |
+| XL16 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 7 | 0 |
+| XL17 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 1 | 1 | 5 | 43 |
+| XL18 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 0 | 1 | 3 | 5 | 12 | 0 |
+| XL19 | droid | Droid profiles, patrol and component damage | — | 0 | 0 | 1 | 0 | 11 | 5 | 13 |
 
-Held-only groups equip (1), match (1), siege (2), actor (1), capture (3), mech (6), view (4), volumes (3).
+Held-only groups equip (1), preview (1), match (1), siege (2), actor (1), capture (3), mech (6), view (4), volumes (3).
 
 Residual file reviews have no active implementation batch. Start with the most conflicts and check shared consumers before any move. Review includes candidates and files with conflicts. Controls are other mixed or irregular files.
 
 | Primary area | Review | Controls | Conflicts |
 |---|---:|---:|---:|
 | bots | 4 | 4 | 99 |
+| presentation | 18 | 43 | 22 |
 | modes | 6 | 12 | 20 |
 | mission | 7 | 7 | 19 |
-| presentation | 15 | 43 | 16 |
 | player | 11 | 21 | 9 |
 | weapon | 6 | 29 | 9 |
 | saber | 15 | 25 | 4 |

@@ -1846,3 +1846,7 @@ Bowcaster flight retains the enhanced beam and restores the authored shot cylind
 ### XL405 More Video and arena admission
 
 Raven codemp FxScheduler rounds even fixed fractional counts and scales wide ranges with fx_countScale. Academy graphs opt in through ravenAcademyCount and BSE checks mode at playback. Both campaigns and Outcast MP keep their original count rounding. Preserve sound distribution alongside attenuation. Refresh converted declarations before checking delayed portal sounds, vehicle shots, fragments and moving attachments.
+
+### XL406 Driver info and script assignments
+
+NPC_stats.c saberColor and saber2Color feed the two hands independently in Academy arenas. CG_AddSaberBlade uses blue for an unspecified hand in an overridden pair and the saber blade defaults when both slots are zero. ExportArenaNPC preserves the authored overrides for PresentHiltsJK3MP. Check Trainer purple, Master green, Jedi yellow and Jedi2 orange after refreshing arena-cast on server and replica. Random student selection still needs the modular student rigs and authority draw.

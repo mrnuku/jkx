@@ -1,6 +1,35 @@
 #pragma once
 
 namespace jkx {
+// UI_DrawGLInfo places the SP extensions below a separate format
+// line. Both PC arena builds instead wrap pairs of names per line.
+constexpr int DriverRows( bool multiplayer, int height ) {
+	if ( multiplayer ) {
+		return height < 45 ? 0 : 1 + ( height - 45 ) / 11;
+	}
+	return height < 60 ? 0 : 1 + ( height - 60 ) / 16;
+}
+
+// OpenJK bounds the extension list to visible rows. Consume an entire
+// token even when only its first characters fit in the text cell.
+inline bool NextDriverExtension( const char *&at, char *out, int capacity ) {
+	if ( capacity < 1 ) {
+		return false;
+	}
+	int length = 0;
+	while ( at && *at == ' ' ) {
+		++at;
+	}
+	while ( at && *at && *at != ' ' ) {
+		if ( length + 1 < capacity ) {
+			out[ length++ ] = *at;
+		}
+		++at;
+	}
+	out[ length ] = '\0';
+	return length != 0;
+}
+
 // The four PC menus name the banks independently of the subtitle language.
 constexpr const char *voiceLanguages[]	 = { "english", "francais", "deutsch", "espanol" };
 constexpr int		  VoiceLanguageCount = sizeof( voiceLanguages ) / sizeof( voiceLanguages[ 0 ] );

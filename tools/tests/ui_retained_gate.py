@@ -82,6 +82,10 @@ struct idStr : std::string {
         for (int i = 0; i < n; ++i, ++a, ++b) { if (std::tolower(*a) != std::tolower(*b) || !*a) return std::tolower(*a) - std::tolower(*b); }
         return 0;
     }
+    void Replace(const char* from, const char* to) {
+        const size_t pos = find(from);
+        if (pos != npos) replace(pos, std::strlen(from), to);
+    }
     void StripLeading(char c) { while (!empty() && front() == c) erase(begin()); }
     bool IsEmpty() const { return empty(); }
     int Find(char c) const { const auto at = find(c); return at == npos ? -1 : static_cast<int>(at); }
@@ -155,6 +159,18 @@ static void Session_DemoEntryText(const demoLibraryEntry_t& entry, sessionDemoTe
     out.detail = "detail";
 }
 struct fileTIME_T { int index; ID_TIME_T timeStamp; };
+struct glconfig_t {
+    int glVersion = 0, colorBits = 32, depthBits = 24, stencilBits = 8;
+    const char* vendor_string = "vendor";
+    const char* version_string = "1.3";
+    const char* renderer_string = "device";
+    const char* extensions_string = nullptr;
+};
+struct DriverFixture {
+    glconfig_t config;
+    const glconfig_t& GetGLConfig() { return config; }
+} displayFixture;
+DriverFixture* renderSystem = &displayFixture;
 struct Common {
     std::string output; std::vector<std::string> warnings, developer; int time = 1000, quits = 0;
     int GetPresentationTime() const { return time; }
@@ -1467,7 +1483,24 @@ int main() {
         CHECK(cvarSystemObject.GetCVarInteger("d_slowmodeath")== (title==2 ? 1 : 6));
         for (const char *key : {"cg_saberAutoThird","cg_footsteps","g_dismemberment"})
             cvarSystemObject.SetCVarInteger(key,0);
+        s.HandleRetainedSessionRequest(page,"jkDriver");
+        CHECK(page->state["jk.driver"]!="1");
         choose(35);
+        displayFixture.config.glVersion=4;
+        std::string extensions = std::string(320, 'A') + "  GL_test ";
+        displayFixture.config.extensions_string=extensions.c_str();
+        s.HandleRetainedSessionRequest(page,"jkDriver");
+        CHECK(page->state["jk.driver"]=="1" && page->state["jk.driver0"]=="GL_VENDOR: vendor");
+        CHECK(page->state["jk.driver4"].size()==255 && page->state["jk.driver5"]=="GL_test" && page->state["jk.driver6"].empty());
+        s.HandleRetainedSessionRequest(page,"jkDriverDone");
+        CHECK(page->state["jk.driver"]=="0");
+        displayFixture.config.glVersion=0;
+        displayFixture.config.extensions_string=nullptr;
+        s.HandleRetainedSessionRequest(page,"jkDriver");
+        CHECK(page->state["jk.driver1"]=="1.3: device" && page->state["jk.driver2"].empty() && page->state["jk.driver4"].empty());
+        s.HandleRetainedSessionRequest(page,"jkDriverEscape");
+        CHECK(page->state["jk.driver"]=="0");
+
         CHECK(page->state["jk.video2"]=="1" && page->state["jk.options"]=="0");
         cvarSystemObject.SetCVarInteger("r_swapInterval",0);
         choose(41);
@@ -6918,7 +6951,7 @@ def main() -> int:
     assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
         {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
-         'jkOptions': 'jkOptions', 'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
+         'jkDriver':'jkDriver','jkDriverEscape':'jkDriverEscape','jkDriverDone':'jkDriverDone','jkOptions': 'jkOptions', 'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
     for verb in ('jkGamma', 'jkFilter'):
         assert settings_document['actions'][verb]['arguments']['command'] == verb
     for verb in ('audioVolume', 'audioMusic', 'audioDialogue'):
@@ -7311,6 +7344,7 @@ def main() -> int:
     create_presets = menu[presets_start:menu.index("// A setting's value as the page offers it.", presets_start)]
     bodies = [gate_functions, tables, campaign_page, weapon_order,
               (ROOT / 'src/framework/CampaignOptions.h').read_text(encoding="utf-8").replace("#pragma once", ""),
+              function_body(menu, 'static void Session_CampaignDriver('),
               function_body(menu, 'static void Session_CampaignOptions('),
               (ROOT / 'src/framework/ArenaDraft.h').read_text(encoding="utf-8").replace("#pragma once", ""),
               function_body(menu, 'static int Session_RetainedCreateGameType('), create_presets] + [function_body(menu, signature) for signature in (

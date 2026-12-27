@@ -9962,6 +9962,7 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		page->SetStateInt( "jk.setup", 0 );
 		page->SetStateString( "jk.route", "" );
 		page->SetStateBool( "jk.more", false );
+		page->SetStateBool( "jk.driver", false );
 		// From the home the page starts on CONTROLS.
 		retainedSettingsDest = 0;
 		for ( int i = 0; i < RETAINED_SETTINGS_SECTION_COUNT; i++ ) {
@@ -11449,6 +11450,33 @@ bool idSessionLocal::OpenRetainedSettingsPage( const char *section ) {
 #endif
 }
 
+// UI_DrawGLInfo has four header lines in single-player. Backend-specific
+// device names remain useful on Vulkan, but GL extensions do not.
+static void Session_CampaignDriver( idUserInterface *gui ) {
+	const glconfig_t &config  = renderSystem->GetGLConfig( );
+	const bool		  gl	  = config.glVersion > 0;
+	const char		 *vendor  = config.vendor_string ? config.vendor_string : "";
+	const char		 *version = config.version_string ? config.version_string : "";
+	const char		 *device  = config.renderer_string ? config.renderer_string : "";
+	gui->SetStateString( "jk.driver0", gl ? va( "GL_VENDOR: %s", vendor ) : vendor );
+	gui->SetStateString( "jk.driver1", va( "%s%s: %s", gl ? "GL_VERSION: " : "", version, device ) );
+	gui->SetStateString( "jk.driver2", gl ? "GL_PIXELFORMAT:" : "" );
+	idStr format;
+	if ( gl ) {
+		format = common->GetLocalizedString( "#str_989925" );
+		format.Replace( "{c}", va( "%d", config.colorBits ) );
+		format.Replace( "{d}", va( "%d", config.depthBits ) );
+		format.Replace( "{s}", va( "%d", config.stencilBits ) );
+	}
+	gui->SetStateString( "jk.driver3", format.c_str( ) );
+	const char *at = gl ? config.extensions_string : NULL;
+	for ( int i = 0; i < jkx::DriverRows( false, 280 ); ++i ) {
+		char extension[ 256 ];
+		jkx::NextDriverExtension( at, extension, sizeof( extension ) );
+		gui->SetStateString( va( "jk.driver%d", i + 4 ), extension );
+	}
+}
+
 // Resolve the displayed value from the converted multi list. Raven's
 // Item_Multi_FindCvarByValue steps from entry zero for an unknown cvar.
 // Opening the menu alone must never replace a custom value.
@@ -11561,7 +11589,34 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	}
 	const int setupTitle = gui->State( ).GetInt( "jk.setup" );
 	if ( setupTitle == 2 || setupTitle == 3 ) {
+		if ( gui->State( ).GetBool( "jk.driver" ) ) {
+			const bool escape = !idStr::Icmp( request, "jkDriverEscape" ) || !idStr::Icmp( request, "settingsBack" );
+			if ( escape || !idStr::Icmp( request, "jkDriverDone" ) ) {
+				gui->SetStateBool( "jk.driver", false );
+				if ( menuSoundWorld ) {
+					if ( escape ) {
+						menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
+																			: "sound/jk3/interface/esc" );
+					}
+					if ( setupTitle == 2 ) {
+						menuSoundWorld->PlayShaderDirectly( "sound/jk2/interface/button1" );
+					}
+				}
+				gui->StateChanged( common->GetPresentationTime( ) );
+			}
+			return;
+		}
 		if ( gui->State( ).GetBool( "jk.video2" ) ) {
+			if ( !idStr::Icmp( request, "jkDriver" ) ) {
+				Session_CampaignDriver( gui );
+				gui->SetStateBool( "jk.driver", true );
+				if ( menuSoundWorld ) {
+					menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
+																		: "sound/jk3/interface/button1" );
+				}
+				gui->StateChanged( common->GetPresentationTime( ) );
+				return;
+			}
 			const char *const verbs[] = { "jkGamma", "jkFilter" };
 			int				  field	  = -1;
 			int				  value	  = 0;

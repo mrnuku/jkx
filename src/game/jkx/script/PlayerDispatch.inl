@@ -14,11 +14,14 @@ bool idPlayer::PlayScriptAnimation( const char *clip, bool torso, bool legs ) {
 			return false;
 		}
 		jkxMultiplayerPlayer &player = *static_cast<jkxMultiplayerPlayer *>( this );
+		bool				  poseChanged;
 		if ( !jkx::PlayScriptJK3MP( player, clip, torso, legs, player.RageActiveMP( ),
-									player.ForceSpeedActive( gameLocal.time ) ) ) {
+									player.ForceSpeedActive( gameLocal.time ), &poseChanged ) ) {
 			return false;
 		}
-		player.SendScriptAnimationJK3MP( );
+		if ( poseChanged ) {
+			player.SendScriptAnimationJK3MP( );
+		}
 		return true;
 	}
 	if ( !IsJK2ForceWorld( ) || health <= 0 || !spawnArgs.GetBool( "player_body" ) || !animator.ModelDef( ) ||

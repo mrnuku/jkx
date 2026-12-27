@@ -776,7 +776,9 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		}
 	}
 	if ( saber ) {
-		const char *const hilts[] = { "saber", "saber2" };
+		// NPC_ParseParms packs one override per hand into boltToPlayer.
+		// saberColor2 is blade two of the first hilt, not the second hand.
+		const char *const hilts[] = { "saber", "saber2", "saberColor", "saber2Color" };
 		for ( const char *key : hilts ) {
 			const char *value = profile.GetString( key );
 			if ( *value ) {

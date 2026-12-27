@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Open Driver Info from Classic More Video in either campaign to see the active graphics device and available OpenGL extensions.
+- Academy arena actors retain their individual saber colors after regenerating NPC profiles. Scripted actors keep their pose when a requested animation is unavailable on their model.
+- Refresh the converted bolt effects to see the AT-ST side cannon impact in both campaigns.
+
 - Adjust brightness on the original Classic More Video calibration chart. Outcast and Academy use their own shadow and texture filtering controls.
 - Arena hosts can set minimum and maximum ping for remote players. Academy also offers a reconnect delay. LAN players bypass the ping limits.
 - Academy multiplayer NPCs can play heavy footsteps on remote clients. Hidden NPCs no longer give themselves away with footstep sounds in either campaign.

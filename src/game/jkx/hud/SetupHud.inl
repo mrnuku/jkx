@@ -98,18 +98,10 @@ static void DrawDriver( const jkx::controls_t &state, int time ) {
 	const int	rows	= jkx::DriverRows( state.multiplayer, int( rect.w ) );
 	const char *at		= config.extensions_string;
 	char		extension[ 256 ];
-	for ( int i = 0; at && i < rows * columns; ++i ) {
-		while ( *at == ' ' ) {
-			++at;
-		}
-		if ( !*at ) {
+	for ( int i = 0; i < rows * columns; ++i ) {
+		if ( !jkx::NextDriverExtension( at, extension, sizeof( extension ) ) ) {
 			break;
 		}
-		const char *start = at;
-		while ( *at && *at != ' ' ) {
-			++at;
-		}
-		idStr::Copynz( extension, start, Min( int( sizeof( extension ) ), int( at - start ) + 1 ) );
 		const float left = i % columns ? rect.x + rect.z * .5f : x;
 		line( extension, left, top + ( state.multiplayer ? 45 : 60 ) + step * ( i / columns ), rect.z / columns, step );
 	}

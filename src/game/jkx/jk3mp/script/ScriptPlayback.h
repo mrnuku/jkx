@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../ScriptAnimation.h"
+#include "ScriptClips.h"
 #include "../../movement/Gait.h"
 #include "../../script/AnimationState.h"
 
@@ -52,24 +53,32 @@ inline bool ScriptHoldTaskJK3MP( idActor &actor, const char *field ) {
 	return true;
 }
 
-inline bool PlayScriptJK3MP( idActor &actor, const char *clip, bool torso, bool legs, bool rage, bool speed ) {
+inline bool PlayScriptJK3MP( idActor &actor, const char *clip, bool torso, bool legs, bool rage, bool speed,
+							 bool *poseChanged = nullptr ) {
+	if ( poseChanged ) {
+		*poseChanged = false;
+	}
 	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != gameVariant_t::JK3MP || actor.GetGameTitle( ) != GAME_JK3 ||
-		 actor.health <= 0 || !actor.GetAnimator( )->ModelDef( ) ) {
+		 actor.health <= 0 || ( !torso && !legs ) ) {
 		return false;
 	}
-	idAnimator &animator  = *actor.GetAnimator( );
-	int			animation = animator.GetAnim( clip );
-	// BG_SetAnim substitutes the droid walk for three missing gait clips.
-	if ( !animation && ( !idStr::Icmp( clip, "BOTH_RUNBACK1" ) || !idStr::Icmp( clip, "BOTH_WALKBACK1" ) ||
-						 !idStr::Icmp( clip, "BOTH_RUN1" ) ) ) {
-		animation = animator.GetAnim( "BOTH_WALK2" );
+	idAnimator				  &animator = *actor.GetAnimator( );
+	const scriptRequestJK3MP_t request	= ScriptRequestJK3MP( clip, animator.ModelDef( ) );
+	if ( !request.clip ) {
+		gameLocal.Warning( "JKX_ANIMATION_UNKNOWN on '%s' (clip '%s')", actor.GetName( ), clip ? clip : "" );
+		return false;
 	}
+	// Q3_SetAnimUpper/Lower accept the global name even when BG_SetAnim
+	// cannot play it. Replace the task without disturbing a held pose.
+	AssignAnimationTaskJK3MP( actor.spawnArgs, torso, legs );
+	const int animation = request.animation;
 	if ( !animation || !animator.GetAnim( animation ) || animator.AnimLength( animation ) <= 0 ) {
 		gameLocal.Warning( "JKX_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", actor.GetName( ), clip );
-		return false;
+		return true;
 	}
-	const bool gait	  = RunningAnim( clip, gameVariant_t::JK3MP ) || WalkingAnim( clip, gameVariant_t::JK3MP );
-	bool	   played = false;
+	const bool gait =
+		RunningAnim( request.clip, gameVariant_t::JK3MP ) || WalkingAnim( request.clip, gameVariant_t::JK3MP );
+	int played = 0;
 	for ( int part = 0; part < 2; ++part ) {
 		const int channel = ScriptChannelJK3MP( part );
 		if ( !( part ? legs : torso ) || !animator.ModelDef( )->NumJointsOnChannel( channel ) ) {
@@ -77,15 +86,15 @@ inline bool PlayScriptJK3MP( idActor &actor, const char *clip, bool torso, bool 
 		}
 		const int duration = ScriptDurationJK3MP( animator.AnimLength( animation ), !part, gait, rage, speed );
 		ApplyScriptChannelJK3MP( actor, part, { animation, gameLocal.time, gameLocal.time + duration } );
-		played = true;
+		++played;
 	}
-	if ( played && torso && legs && animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) == animation ) {
+	if ( played == 2 ) {
 		animator.CurrentAnim( ANIMCHANNEL_TORSO )->AllowFrameCommands( false );
 	}
-	if ( played ) {
-		AssignAnimationTaskJK3MP( actor.spawnArgs, torso, legs );
+	if ( poseChanged ) {
+		*poseChanged = played != 0;
 	}
-	return played;
+	return true;
 }
 
 inline void ClearScriptAnimationJK3MP( idDict &args ) {

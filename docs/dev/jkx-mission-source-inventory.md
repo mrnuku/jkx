@@ -4212,3 +4212,7 @@ Named campaign AFFECT PLAY_ROFF attaches literal tracks to props and movers in e
 ### XL404 Voice banks and mounted combat
 
 Academy arena Q3_SetAnimUpper and Q3_SetAnimLower use separate replacement tasks. Earlier reports of absent joins predate 123f41826 and e49d10a2f. BodyClip and WriteTaskAnimation now carry string GET parameters 1 through 16 through direct, paired and named actions. A rejected clip creates no wait. Repeated joins pass native RBSP fixtures. Model-local lookup still needs comparison with Raven animTable for absent clips and live replay.
+
+### XL406 Driver info and script assignments
+
+Academy arena g_ICARUScb.c Q3_SetAnimUpper and Q3_SetAnimLower admit the global animTable name before BG_SetAnim can fail. The server checks all 1,543 Raven d71d53e names without case sensitivity and resolves the canonical clip against the receiver. A recognized but unavailable clip still replaces the assigned channel task without changing its hold or broadcasting a pose. Reject names present only in a local animation bank. Keep the droid fallback and paired-task release from XL404. Other variants retain their own paths. Check the named wait, replacement and late join during a held pose.

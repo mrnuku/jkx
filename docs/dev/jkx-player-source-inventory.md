@@ -2582,3 +2582,7 @@ Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life a
 ### XL405 More Video and arena admission
 
 CG_Player returns before hidden animation cues. Academy CG_PlayerAnimEventDo supplies lower-channel contacts. ServiceAnims admits Academy NPC legs and CallFrameCommands permits their two named heavy contacts on replicas. PlayerFootsteps suppresses hidden NPC presentation in both campaigns and Academy MP. Only the authority runs the AI callback. Check heavy and light steps across a network and during channel replacement.
+
+### XL406 Driver info and script assignments
+
+Academy arena g_ICARUScb.c Q3_SetAnimUpper and Q3_SetAnimLower admit the global animTable name before BG_SetAnim can fail. The server checks all 1,543 Raven d71d53e names without case sensitivity and resolves the canonical clip against the receiver. A recognized but unavailable clip still replaces the assigned channel task without changing its hold or broadcasting a pose. Reject names present only in a local animation bank. Keep the droid fallback and paired-task release from XL404. Other variants retain their own paths. Check the named wait, replacement and late join during a held pose.

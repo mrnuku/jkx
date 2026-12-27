@@ -1,5 +1,70 @@
 #include "Q3RunnerDeath.inl"
 
+// Both campaign AT-ST side cannons use a single graph for flesh and walls.
+// The light, report and burn mark have independent cull ranges. In particular
+// the flash can disappear well before the sound or smoke is out of range.
+static bool ExportWalkerImpact( assetSet_t &assets, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	const idStr	  root = idStr( outputNamespace.assets ) + "/atst/side_main_impact";
+	runnerStage_t stages[ 7 ];
+	int			  count;
+	if ( !ReadRunnerGraph( assets, "effects/atst/side_main_impact.efx", stages, count, work, true, false, false, false,
+						   false, true ) ||
+		 count != 7 || !stages[ 2 ].light || !stages[ 4 ].shake || !stages[ 5 ].sound || !stages[ 6 ].decal ) {
+		return false;
+	}
+	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
+	idStr		&fx	   = media.effects;
+	fx				   = "effect effects/" + root + "\n{\nsize 512\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.light ) {
+			RunnerParticle( fx, stage, i, "", false );
+		} else if ( stage.shake ) {
+			RotorPrimitive( fx, stage, i, "", false );
+		} else if ( stage.sound ) {
+			if ( !RunnerAudio( assets, root, stage.refs, stage.refCount, false, stage.lessAttenuation, media.sounds,
+							   work, output, owned ) ) {
+				return false;
+			}
+			RunnerSound( fx, stage, root );
+		} else if ( stage.decal ) {
+			// Raven's burnmark4 shader samples the third burn mark.
+			if ( stage.refCount != 1 || stage.refs[ 0 ].Icmp( "gfx/damage/burnmark4" ) ||
+				 !media.Image( "_mark", "gfx/damage/burnmark3.tga", true ) ) {
+				return false;
+			}
+			fx += "decal \"mark\" { ravenBurst ";
+			RunnerCull( fx, stage );
+			fx += va( "count %g,%g decal { material \"%s_mark\" start { rotate { box %g,%g } ", stage.count[ 0 ],
+					  stage.count[ 1 ], root.c_str( ), stage.rotation[ 0 ] / 360.0f, stage.rotation[ 1 ] / 360.0f );
+			RunnerEnvelope( fx, stage.size, stage.tint, stage.fade );
+			fx += "} } }\n";
+		} else {
+			if ( stage.tail || stage.model || stage.refCount < 1 || stage.refCount > 4 ) {
+				return false;
+			}
+			idStr		paths[ 4 ];
+			const char *alternates[ 3 ] = { };
+			for ( int j = 0; j < stage.refCount; ++j ) {
+				const idStr suffix = va( "_s%d_%d", i, j );
+				const idStr member = !stage.refs[ j ].Icmp( "effects/fire" )
+										 ? idStr( "gfx/effects/fire.jpg" )
+										 : stage.refs[ j ] + ( stage.alpha ? ".tga" : ".jpg" );
+				if ( !media.Image( suffix, member, stage.alpha ) ) {
+					return false;
+				}
+				paths[ j ] = root + suffix;
+				if ( j ) {
+					alternates[ j - 1 ] = paths[ j ].c_str( );
+				}
+			}
+			RunnerParticle( fx, stage, i, paths[ 0 ], false, alternates );
+		}
+	}
+	fx += "}\n";
+	return media.Publish( true );
+}
+
 static bool ExportBoltCone( assetSet_t &assets, bool walker, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	const char	 *path	= walker ? "atst/side_main_shot" : "bowcaster/shot";
 	const idStr	  root	= idStr( outputNamespace.assets ) + "/" + path;
@@ -49,7 +114,8 @@ static bool ExportBoltCone( assetSet_t &assets, bool walker, uint64_t &work, uin
 		RunnerVector( fx, "position", cone.origin );
 		fx += "} } }\n}\n";
 	}
-	return RunnerRing( model, root, 1, 0, work, output, owned ) &&
+	return ( !walker || ExportWalkerImpact( assets, work, output, owned ) ) &&
+		   RunnerRing( model, root, 1, 0, work, output, owned ) &&
 		   PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
 		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }

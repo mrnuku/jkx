@@ -12,6 +12,16 @@ constexpr bool ShowHiltsJK3MP( bool hasViewerInArena, bool stale, bool dead, boo
 	return hasViewerInArena && !stale && !dead && !hidden && hasSaber;
 }
 
+// CG_AddSaberBlade consults the blade only when the entire packed override
+// is zero. A missing hand in a nonzero pair decodes to -1 (CG_DoSaber blue).
+constexpr const char *NPCBladeColorJK3MP( int slot, const char *first, const char *second, const char *blade ) {
+	if ( !*first && !*second ) {
+		return blade;
+	}
+	const char *color = slot ? second : first;
+	return *color ? color : "blue";
+}
+
 constexpr int HiltStateJK3MP( int rank, bool returning, bool down ) {
 	return rank ? rank | ( down ? flightDownJK3MP : returning ? flightReturnJK3MP : 0 ) : 0;
 }

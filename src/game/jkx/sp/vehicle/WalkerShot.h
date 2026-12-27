@@ -38,6 +38,10 @@ inline void BindWalkerShotSP( idProjectile &shot, gameTitle_t title, int index )
 		// the pilot's title later, so resolve the effect before that handoff.
 		shot.spawnArgs.Set( "fx_side_shot", title == jkx::GAME_JK3 ? "effects/jk3/atst/side_main_shot"
 																   : "effects/jk2/atst/side_main_shot" );
+		// CG_MissileHitWall and CG_MissileHitPlayer both use the same normal
+		// and graph. The native vehicle impact path bypasses generic bolts.
+		shot.spawnArgs.Set( "fx_vehicle_impact", title == jkx::GAME_JK3 ? "effects/jk3/atst/side_main_impact"
+																		: "effects/jk2/atst/side_main_impact" );
 	} else if ( index == WalkerBarrelSP( true, true ) && !gameLocal.isMultiplayer ) {
 		// CG_MissileHitWall and CG_MissileHitPlayer both run the same
 		// uncapped flash pair. Configurable weapons carry their own graph.

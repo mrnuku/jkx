@@ -958,6 +958,48 @@ def _sound_panel(doc, prefix, ja, art, caption, rect, detail):
     return group(panel, {**FULL, "display": keyword("none")}, rows)
 
 
+def _driver_info(doc, prefix, ja, art, caption, rect, detail):
+    """PC videodriver.menu, including Outcast's off-centre Done button."""
+    panel = prefix + "driver"
+    ink = [.79, .64, .22, 1] if ja else [.433, .703, .722, 1]
+    key = 91210221 if ja else 90070216
+    done = 91210700 if ja else 90070700
+    normal = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
+
+    def button(name, box, label_key, tint, action, hint=None):
+        back = art(name + "-glow", "menu_buttonback", {**FULL, "opacity": number(0)})
+        text = caption(name + "-text", label_key, rect(0, (box[3] - 16) / 2, box[2], 18),
+                       tint, 18 if label_key == done else 16)
+        states = doc.states(name, {
+            state: [(back["id"], "opacity", number(1 if hot else 0)),
+                    (text["id"], "color", colour([1, 1, 1, 1] if hot else tint))]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        props = {"role": "button", "label": "#str_" + str(label_key), "states": states, "action": action}
+        if hint:
+            props["detail"] = detail(name, hint)
+        return group(name, rect(*box), [back, text], control=props)
+
+    opener = button(panel + "-open", (260, 393, 340, 14) if ja else (355, 391, 200, 20),
+                    key, normal, "jkDriver", key + 1)
+    layers = [art(panel + "-red", "menu_boxred", rect(100, 120, 440, 320))]
+    for i in range(18):
+        field = f"jk.driver{i}"
+        doc.state[field] = {"type": "string", "initial": ""}
+        y = 123 + (14 if ja else 0) + (15*i if i < 4 else 60 + (i-4)*16)
+        ident = panel + "-line" + str(i)
+        line = label(ident, "#str_200001", {**rect(110, y, 430, 16), **typeface("profont", 16 if ja else 15, 22, ink),
+                     "white-space": keyword("nowrap"), "overflow": keyword("hidden"),
+                     "pointer-events": keyword("none")})
+        doc.bind(ident + ".value", ident, "text", _s(field))
+        layers.append(line)
+    layers.append(button(panel + "-done", (250, 413, 140, 24) if ja else (280, 413, 40, 24),
+                         done, ink, "jkDriverDone"))
+    doc.bind(panel + ".show", panel, "display", _sel(_s("jk.driver"), "block", "none"))
+    return opener, group(panel, {**FULL, "display": keyword("none")}, layers,
+                         modal={"initialFocus": panel + "-done", "back": "jk-driver-escape"})
+
+
 def _more_video(doc, prefix, ja, art, caption, rect, detail):
     """The PC video2 group edits live controls without applying a Video 1 preset."""
     panel = prefix + "video2"
@@ -1049,6 +1091,10 @@ def setup_pages(doc, stock_nodes):
     for route in ("new", "load", "exit", "back"):
         doc.events["jk-setup-" + route] = [{"op": "setState", "values": {"jk.route": route}},
                                            {"op": "action", "action": "back"}]
+    doc.state["jk.driver"] = {"type": "boolean", "initial": False}
+    for action in ("jkDriver", "jkDriverEscape", "jkDriverDone"):
+        doc.session(action, action)
+    doc.events["jk-driver-escape"] = [{"op": "action", "action": "jkDriverEscape"}]
     doc.state["jk.video2"] = {"type": "boolean", "initial": False}
     for verb in ("jkGamma", "jkFilter"):
         doc.state["jk." + verb[2:].lower()] = {"type": "number", "initial": 100 if verb == "jkGamma" else 1}
@@ -1136,7 +1182,10 @@ def setup_pages(doc, stock_nodes):
                    side=True, action=action, event="jk-reset-show" if i == 5 else None)
         # Keep the engine's accessibility and device-specific game options available.
         button("native", 200065, 200084, (456, 444, 155, 24), action="settingsGame")
-        nodes.append(_more_video(doc, prefix, ja, art, caption, rect, description))
+        opener, driver = _driver_info(doc, prefix, ja, art, caption, rect, description)
+        second = _more_video(doc, prefix, ja, art, caption, rect, description)
+        second["children"].append(opener)
+        nodes.append(second)
         nodes.append(_game_panel(doc, prefix, ja, caption, rect, description))
         nodes.append(_sound_panel(doc, prefix, ja, art, caption, rect, description))
         for i, key in enumerate((91210177, 91210179, 91210178) if ja else (90070176, 90070184, 90070183)):
@@ -1151,6 +1200,7 @@ def setup_pages(doc, stock_nodes):
         doc.bind(prefix + "reset.visible", prefix + "reset", "display", _sel(_s("jk.reset"), "block", "none"))
         nodes.append(group(prefix + "reset", {**FULL, "display": keyword("none")}, reset,
                            modal={"initialFocus": prefix + "no", "back": "jk-reset-hide"}))
+        nodes.append(driver)
         frame = group(prefix + "frame", {**absolute(top=0, width=960, height=720), "display": keyword("none"),
                                          "left": length(50, "%"),
                                          "margin-left": length(-480)}, nodes + hints)
