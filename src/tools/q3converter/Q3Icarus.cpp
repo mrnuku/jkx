@@ -457,6 +457,8 @@ struct scriptBlock_t {
 	bool		insertLoopClear;
 	bool		insertPresentation;
 	int			receiverParm = 0;
+	int			callDepth	 = 0;
+	bool		calledByTask = false;
 };
 
 static int ReadSourceParmGet( const icarusView_t &script, const icarusInstruction_t &instruction, uint32_t resultType,
@@ -466,11 +468,12 @@ static const int MAX_SCRIPT_BLOCKS = 128;
 static const int MAX_SCRIPT_DEPTH  = 24;
 
 // IF and LOOP have their own instruction sequences but share a task manager.
-// AFFECT changes receiver. A generated task function has separate locals.
+// AFFECT changes receiver. ParseTask pushes a group on the same manager.
 static int TaskScope( const scriptBlock_t *blocks, int count, int begin ) {
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
-		if ( block.begin == begin && ( block.opcode == ID_LOOP || block.opcode == ID_IF || block.opcode == ID_ELSE ) ) {
+		if ( block.begin == begin && ( block.opcode == ID_LOOP || block.opcode == ID_IF || block.opcode == ID_ELSE ||
+									   block.opcode == ID_TASK ) ) {
 			begin = block.parentBegin;
 		}
 	}
@@ -1023,7 +1026,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 				}
 				label = name.Text( );
 				for ( int ancestor = 0; ancestor < depth; ++ancestor ) {
-					if ( blocks[ stack[ ancestor ] ].opcode == ID_TASK &&
+					if ( instruction.opcode != ID_TASK && blocks[ stack[ ancestor ] ].opcode == ID_TASK &&
 						 !( instruction.opcode == ID_AFFECT &&
 							( ancestor == depth - 1 ||
 							  ( script.AcademySource( ) && blocks[ stack[ ancestor + 1 ] ].opcode == ID_AFFECT ) ) ) ) {
@@ -3763,6 +3766,9 @@ static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &ta
 			case ID_WAIT:
 			case ID_WAITSIGNAL:
 			case ID_RUN:
+			case ID_TASK:
+			case ID_DO:
+			case ID_FLUSH:
 			case ID_SIGNAL:
 			case ID_USE:
 			case ID_PRINT:
@@ -3786,6 +3792,73 @@ static bool SynchronousTask( const icarusView_t &script, const scriptBlock_t &ta
 		offset = op.nextOffset;
 	}
 	return offset == task.end;
+}
+
+// CheckDo borrows the receiver's retained sequence and installs one
+// return link per group. Calling an active group again would overwrite
+// that link. Validate the longest call chain before emitting any script.
+static bool ResolveTaskCalls( const icarusView_t &script, scriptBlock_t *blocks, int count, scriptBlock_t &task,
+							  icarusTranslation_t &result, int depth ) {
+	if ( depth >= MAX_SCRIPT_DEPTH || task.callDepth < 0 ) {
+		return false;
+	}
+	if ( task.callDepth ) {
+		return task.callDepth + depth <= MAX_SCRIPT_DEPTH;
+	}
+	task.callDepth = -1;
+	int longest	   = 1;
+	for ( int at = task.begin; at < task.end; ) {
+		icarusInstruction_t op;
+		if ( !script.ReadInstruction( at, op ) ) {
+			return false;
+		}
+		at = op.nextOffset;
+		if ( op.opcode == ID_AFFECT || op.opcode == ID_TASK ) {
+			int i = 0;
+			while ( i < count && blocks[ i ].offset != op.offset ) {
+				++i;
+			}
+			if ( i == count || blocks[ i ].after <= op.offset ||
+				 ( op.opcode == ID_TASK && !SynchronousTask( script, blocks[ i ] ) ) ) {
+				return false;
+			}
+			at = blocks[ i ].after;
+			continue;
+		}
+		if ( op.opcode != ID_DO && op.opcode != ID_WAIT && op.opcode != ID_FLUSH ) {
+			continue;
+		}
+		icarusMember_t name;
+		if ( op.opcode != ID_FLUSH && ( op.memberCount != 1 || !script.ReadMember( op, 0, name ) || !name.Text( ) ) ) {
+			continue;
+		}
+		result.offset = op.offset;
+		result.opcode = op.opcode;
+		// Native completion tokens for detached work live in the issuing
+		// function. Never claim that an outer DO joined a worker implicitly.
+		if ( op.opcode == ID_FLUSH ) {
+			if ( !SynchronousTask( script, task ) ) {
+				return false;
+			}
+			continue;
+		}
+		const scriptBlock_t *target = FindLocalTask( blocks, count, task.begin, icarusView_t::MAX_BYTES, name.Text( ) );
+		if ( !target || !SynchronousTask( script, *target ) ) {
+			return false;
+		}
+		if ( op.opcode == ID_DO ) {
+			scriptBlock_t &child = blocks[ target - blocks ];
+			if ( !ResolveTaskCalls( script, blocks, count, child, result, depth + 1 ) ) {
+				return false;
+			}
+			child.calledByTask = true;
+			if ( longest <= child.callDepth ) {
+				longest = child.callDepth + 1;
+			}
+		}
+	}
+	task.callDepth = longest;
+	return true;
 }
 
 // Raven DO queues work without joining it. These receiver operations finish
@@ -4910,7 +4983,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			// CSequencer::Flush cuts the return link, not the commands still
 			// queued in this sequence. A routed RUN has no native call frame,
 			// so stop emitting at the end of that particular invocation.
-			if ( taskBody || instruction.flags || instruction.memberCount ) {
+			if ( instruction.flags || instruction.memberCount ) {
 				return false;
 			}
 			detach = true;
@@ -4925,7 +4998,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					break;
 				}
 			}
-			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\towner.jkxFlushActor();\n" );
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return%s; }\n\towner.jkxFlushActor();\n",
+							 taskBody ? " 0" : "" );
 		} else if ( instruction.opcode == ID_RUN ) {
 			char path[ 512 ];
 			if ( runs == NULL || !CanonicalRunPath( script, instruction, path ) ) {
@@ -4989,6 +5063,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 	}
 	// CheckLoop retains the sequence until the last iteration. An inner
 	// RUN or IF instead detaches before the loop can take its back edge.
+	// TASK_END pops the current group first. A zero result then unwinds
+	// synchronous DO callers, including a DO nested inside another task.
+	if ( detach && taskBody ) {
+		return ScriptWrite( file, branch == ID_LOOP && !childFlush ? "}\n\treturn 0;\n" : "\treturn 0;\n}\n", result );
+	}
 	if ( detach && branch ) {
 		return ScriptWrite( file, branch == ID_LOOP && !childFlush ? "}\n\treturn;\n" : "\treturn;\n}\n", result );
 	}
@@ -5061,6 +5140,11 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	bool		  hasNavGoal = false;
 	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol ) ) {
 		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( blocks[ i ].opcode == ID_TASK && !ResolveTaskCalls( script, blocks, count, blocks[ i ], result, 0 ) ) {
+			return false;
+		}
 	}
 	char line[ 384 ];
 	if ( !ScriptWrite( file, waitDeclaration, result ) ) {
@@ -5320,7 +5404,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	// tasks before those callers, preserving statement order inside each body.
 	for ( int i = 0; i < count; ++i ) {
 		const scriptBlock_t &block = blocks[ i ];
-		if ( block.parentBegin != icarusView_t::FIRST_INSTRUCTION && MotionTaskChannel( script, block ) ) {
+		if ( block.calledByTask ||
+			 ( block.parentBegin != icarusView_t::FIRST_INSTRUCTION && MotionTaskChannel( script, block ) ) ) {
 			idStr::snPrintf( line, sizeof( line ), "float icarus_%s_task_%d( entity owner, float jkxWaitVoice );\n",
 							 stem, block.offset );
 			if ( !ScriptWrite( file, line, result ) ) {

@@ -1,4 +1,106 @@
+static void TestIcarusNestedTasks( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const int	  inner		   = icarusView_t::FIRST_INSTRUCTION;
+	int			  offset	   = AddIcarusRunFixtureText( bytes, inner, ID_TASK, "inner" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_FLUSH, 0 );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_SIGNAL, "finished" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	const int outer			   = offset;
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_TASK, "outer" );
+	const int invoke		   = offset;
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_DO, "inner" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "outer_tail" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "inner" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_DO, "outer" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_USE, "caller_tail" );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "outer" );
+
+	// A retained group can call an earlier group in the same receiver.
+	// FLUSH cuts both returns after the inner group's remaining commands.
+	for ( int variant = 0; variant < 3; ++variant ) {
+		const bool			arena = variant == 2;
+		icarusView_t		view;
+		icarusTranslation_t result;
+		icarusRunFixture_t	child = { };
+		char				failure[ 512 ];
+		uint64_t			work = 100000;
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), variant != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "nested", &output, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "Nested ICARUS DO with delayed joins failed to translate" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *flush  = strstr( script, "owner.jkxFlushActor()" );
+		const char *signal = flush ? strstr( flush, "owner.jkxScriptSignal( \"finished\", 1 )" ) : NULL;
+		const char *stop   = signal ? strstr( signal, "return 0;" ) : NULL;
+		const char *end	   = signal ? strchr( signal, '}' ) : NULL;
+		Check( stop && end && stop < end, "FLUSH must complete the inner task then cut its return" );
+		char innerCall[ 96 ];
+		char outerCall[ 96 ];
+		idStr::snPrintf( innerCall, sizeof( innerCall ), "if ( !icarus_nested_task_%d( owner, 0 ) ) { return 0; }",
+						 inner );
+		idStr::snPrintf( outerCall, sizeof( outerCall ), "if ( !icarus_nested_task_%d( owner, 0 ) ) { return; }",
+						 outer );
+		const char *nested = strstr( script, innerCall );
+		const char *caller = strstr( script, outerCall );
+		Check( nested && caller && strstr( nested, "owner.useNamedTarget( \"outer_tail\"" ) &&
+				   strstr( caller, "owner.useNamedTarget( \"caller_tail\"" ) && !strstr( nested + 1, innerCall ) &&
+				   !strstr( caller + 1, outerCall ),
+			   "Nested FLUSH lost a return guard or a delayed WAIT restarted a group" );
+
+		// Replace only the callee name, retaining the same bytecode offsets.
+		AddIcarusRunFixtureText( bytes, invoke, ID_DO, "outer" );
+		testFile_t invalid;
+		Check( view.Open( bytes, offset, bspSettings_t( ), variant != 0 ) &&
+				   !WriteIcarusScriptWithRuns( view, "scenes/start", "nested", &invalid, result, failure, work,
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ) &&
+				   !invalid.bytes.Num( ),
+			   "Recursive ICARUS DO emitted executable code" );
+		AddIcarusRunFixtureText( bytes, invoke, ID_DO, "inner" );
+	}
+	// Routing registers a nested declaration before calling either group.
+	// The imported child loses its return link, even across a timed wait.
+	offset = AddIcarusRunFixtureText( bytes, 8, ID_TASK, "parent" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "nested" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_TASK, "nested" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_RUN, "scenes/end" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "discard" );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_DO, "parent" );
+	offset = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "parent" );
+	unsigned char callee[ 160 ];
+	memcpy( callee, bytes, 8 );
+	int length = AddIcarusLoopFixtureBlock( callee, 8, ID_FLUSH, 0 );
+	length	   = AddIcarusLoopFixtureBlock( callee, length, ID_WAIT, 1 );
+	length	   = AddIcarusLoopFixtureNumber( callee, length, 250.0f );
+	length	   = AddIcarusRunFixtureText( callee, length, ID_USE, "finish" );
+	for ( int variant = 0; variant < 3; ++variant ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		icarusRunFixture_t	child = { callee, length, 0 };
+		char				failure[ 512 ];
+		uint64_t			work = 100000;
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), variant != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "imported", &output, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, variant == 2 ),
+			   "Child FLUSH in a nested ICARUS task failed to translate" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *flush  = strstr( script, "owner.jkxFlushActor()" );
+		const char *wait   = flush ? strstr( flush, "sys.jkxWaitMS( 250.000000000 )" ) : NULL;
+		const char *finish = wait ? strstr( wait, "\"finish\"" ) : NULL;
+		Check( finish && strstr( finish, "\n\treturn 0;\n}" ) && !strstr( script, "\"discard\"" ),
+			   "Child FLUSH in TASK lost its wait or resumed the caller" );
+	}
+}
+
 static void TestIcarusTasks( ) {
+	TestIcarusNestedTasks( );
 	using namespace ravenIcarus;
 	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	const int	  task		   = AddIcarusLoopFixtureBlock( bytes, 8, ID_FLUSH, 0 );
