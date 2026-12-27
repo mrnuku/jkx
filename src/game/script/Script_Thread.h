@@ -64,7 +64,8 @@ private:
 	idInterpreter				interpreter;
 
 	idDict						spawnArgs;
-								
+	idDict						icarusRoutes;
+
 	int 						threadNum;
 	idStr 						threadName;
 
@@ -329,6 +330,12 @@ public:
 	static void					KillThread( int num );
 	static void CancelCinematicScope( int scope );
 	void SetActorOwner( int spawnId, bool insert );
+
+	idDict &IcarusRoutes( ) {
+		return icarusRoutes;
+	}
+
+	void InheritIcarusRoutes( const idThread *parent );
 
 	void MarkIcarusTask( ) {
 		icarusTask = true;

@@ -223,7 +223,8 @@ static void TestIcarusSequence( ) {
 	separate.bytes.Append( 0 );
 	const char *program = reinterpret_cast<const char *>( separate.bytes.Ptr( ) );
 	Check( strstr( program, "void icarus_apart_run_1( entity owner ) {" ) &&
-			   strstr( program, "icarus_register_apart_run_1( owner );" ) &&
+			   strstr( program, "icarus_register_apart_run_1( owner, owner, \"\" );" ) &&
+			   strstr( program, "icarus_register_apart_run_1( owner, owner, \"apart_8\" );" ) &&
 			   strstr( program, "icarus_routed_apart_run_1( owner );" ) &&
 			   !strstr( program, "icarus_apart_run_1( owner );" ),
 		   "Independent RUN lost its public entry or registered again during playback" );

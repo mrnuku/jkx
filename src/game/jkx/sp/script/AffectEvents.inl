@@ -305,6 +305,57 @@ void idEntity::Event_AffectReceiver( const char *target ) {
 	idThread::ReturnEntity( ScriptReceiver( *this ) && target ? FindAffectReceiver( *this, target ) : NULL );
 }
 
+// ParseAffect stores a sequence on the original sequencer. CheckAffect
+// looks up the alias again, but another sequencer cannot run that ID.
+// A linked RUN may use the same source offset on several different owners.
+static idStr AffectRouteKey( const idEntity &owner, const char *source ) {
+	return va( "%d:%s", gameLocal.GetSpawnId( &owner ), source );
+}
+
+void idEntity::Event_RouteAffect( const char *target, const char *source, idEntity *keeper, const char *group ) {
+	idThread *thread = idThread::CurrentThread( );
+	if ( !thread || !ScriptReceiver( *this ) || !target || !source || !*source ) {
+		idThread::ReturnEntity( NULL );
+		return;
+	}
+	idEntity   *receiver = FindAffectReceiver( *this, target );
+	const int	spawnId	 = receiver ? gameLocal.GetSpawnId( receiver ) : -1;
+	const idStr key		 = AffectRouteKey( *this, source );
+	thread->IcarusRoutes( ).SetInt( key, spawnId );
+	// SQ_RETAIN groups can outlive their registering thread. Keep their
+	// own copy, including failed lookups, until ParseTask replaces them.
+	if ( group && *group && keeper && keeper->GetInstance( ) == GetInstance( ) && ScriptReceiver( *keeper ) ) {
+		keeper->spawnArgs.SetInt( va( "script_route_%s:%s", group, key.c_str( ) ), spawnId );
+	}
+	idThread::ReturnEntity( receiver );
+}
+
+void idEntity::Event_TaskRoutes( const char *group ) {
+	idThread *thread = idThread::CurrentThread( );
+	if ( !thread || !ScriptReceiver( *this ) || !group || !*group ) {
+		return;
+	}
+	const idStr		  prefix = va( "script_route_%s:", group );
+	const idKeyValue *entry	 = NULL;
+	while ( ( entry = spawnArgs.MatchPrefix( prefix, entry ) ) != NULL ) {
+		thread->IcarusRoutes( ).Set( entry->GetKey( ).c_str( ) + prefix.Length( ), entry->GetValue( ) );
+	}
+}
+
+static idEntity *RoutedAffectReceiver( const idEntity &owner, const char *target, const char *source ) {
+	idEntity *receiver = FindAffectReceiver( owner, target );
+	idThread *thread   = idThread::CurrentThread( );
+	if ( receiver && thread && source ) {
+		// Native callers without a parsed sequence still address a live alias.
+		int spawnId;
+		if ( thread->IcarusRoutes( ).GetInt( AffectRouteKey( owner, source ), "-1", spawnId ) &&
+			 ( spawnId == -1 || spawnId != gameLocal.GetSpawnId( receiver ) ) ) {
+			return NULL;
+		}
+	}
+	return receiver;
+}
+
 void idEntity::Event_ScriptFreeze( const char *target, float frozen ) {
 	if ( !ScriptReceiver( *this ) || !*target ) {
 		return;
@@ -365,10 +416,10 @@ void idEntity::Event_InsertLoopClear( const char *target, const char *source ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	idEntity *receiver = FindAffectReceiver( *this, target );
+	idEntity *receiver = RoutedAffectReceiver( *this, target, source );
 	if ( receiver == NULL ) {
-		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, GetName( ) );
-		idThread::ReturnInt( 0 );
+		// A missing sequence skips this INSERT and continues the caller.
+		idThread::ReturnInt( 1 );
 		return;
 	}
 	// An INSERT containing only this immediate side effect leaves any
@@ -511,6 +562,13 @@ void idEntity::Event_BindTask( const char *name, const char *binding ) {
 	if ( !*binding ) {
 		spawnArgs.Delete( key );
 	} else if ( ValidTaskBinding( binding ) ) {
+		// Do not retain a previous nested receiver after a fresh route.
+		const char *stem =
+			binding + idStr::Length( gameLocal.gameTitle == jkx::GAME_JK3 ? "jk3::icarus_group_" : "icarus_group_" );
+		const idStr prefix = va( "script_route_%s:", stem );
+		while ( const idKeyValue *entry = spawnArgs.MatchPrefix( prefix ) ) {
+			spawnArgs.Delete( entry->GetKey( ) );
+		}
 		spawnArgs.Set( key, binding );
 	}
 }
@@ -565,7 +623,7 @@ static void Affect( idEntity &owner, const char *target, const char *callback, c
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_CALLBACK %s: '%s'", source, callback );
 		return;
 	}
-	idEntity *receiver = FindAffectReceiver( owner, target );
+	idEntity *receiver = RoutedAffectReceiver( owner, target, source );
 	if ( receiver == NULL ) {
 		gameLocal.Warning( "JKX_SOURCE_AFFECT_EMPTY %s: '%s' on '%s'", source, target, owner.GetName( ) );
 		return;
@@ -584,6 +642,7 @@ static void Affect( idEntity &owner, const char *target, const char *callback, c
 	}
 	idThread *thread = new idThread;
 	thread->SetCinematicScope( scope );
+	thread->InheritIcarusRoutes( caller );
 	thread->SetActorOwner( gameLocal.GetSpawnId( receiver ), insert );
 	thread->MarkIcarusTask( );
 	thread->ClearStack( );

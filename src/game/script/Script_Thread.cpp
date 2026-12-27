@@ -426,6 +426,7 @@ idThread::idThread
 idThread::idThread( idInterpreter *source, const function_t *func, int args ) {
 	Init();
 	const idThread *parent = source->GetThread( );
+	InheritIcarusRoutes( parent );
 	cinematicScope		   = parent != NULL ? parent->GetCinematicScope( ) : 0;
 	interpreter.ThreadCall( source, func, args );
 	actorOwner = parent ? parent->actorOwner : 0;
@@ -445,6 +446,7 @@ idThread::idThread( idInterpreter *source, idEntity *self, const function_t *fun
 
 	Init();
 	const idThread *parent = source->GetThread( );
+	InheritIcarusRoutes( parent );
 	cinematicScope		   = parent != NULL ? parent->GetCinematicScope( ) : 0;
 	SetThreadName( self->name );
 	interpreter.ThreadCall( source, func, args );
@@ -515,6 +517,64 @@ void idThread::ManualDelete( void ) {
 	interpreter.terminateOnExit = false;
 }
 
+void idThread::InheritIcarusRoutes( const idThread *parent ) {
+	if ( !parent ) {
+		icarusRoutes.Clear( );
+	} else if ( parent != this ) {
+		icarusRoutes = parent->icarusRoutes;
+	}
+}
+
+// Keep the existing thread dictionary slot in saves. The live spawn
+// dictionary is scratch space for sys.spawn and must never carry routes.
+static const char icarusRoutePrefix[] = "__jkx_icarus_route:";
+static const char icarusRouteFormat[] = "jkx-routes-v1";
+
+static void WriteThreadArgs( idSaveGame *savefile, const idDict &args, const idDict &routes ) {
+	if ( !routes.GetNumKeyVals( ) && !args.FindKey( icarusRoutePrefix ) ) {
+		savefile->WriteDict( &args );
+		return;
+	}
+	idDict stored;
+	stored.Set( icarusRoutePrefix, icarusRouteFormat );
+	for ( int i = 0; i < args.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = args.GetKeyVal( i );
+		idStr			  key	= entry->GetKey( );
+		// Escape genuine spawn arguments that share our reserved prefix.
+		if ( !key.IcmpPrefix( icarusRoutePrefix ) ) {
+			key = idStr( icarusRoutePrefix ) + "s" + entry->GetKey( );
+		}
+		stored.Set( key, entry->GetValue( ) );
+	}
+	for ( int i = 0; i < routes.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = routes.GetKeyVal( i );
+		stored.Set( idStr( icarusRoutePrefix ) + "r" + entry->GetKey( ), entry->GetValue( ) );
+	}
+	savefile->WriteDict( &stored );
+}
+
+static void RestoreThreadArgs( idDict &args, idDict &routes ) {
+	routes.Clear( );
+	if ( idStr::Cmp( args.GetString( icarusRoutePrefix ), icarusRouteFormat ) ) {
+		return;
+	}
+	idDict stored;
+	stored.TransferKeyValues( args );
+	for ( int i = 0; i < stored.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = stored.GetKeyVal( i );
+		const idStr		 &key	= entry->GetKey( );
+		if ( key.IcmpPrefix( icarusRoutePrefix ) ) {
+			args.Set( key, entry->GetValue( ) );
+			continue;
+		}
+		const char *field = key.c_str( ) + sizeof( icarusRoutePrefix ) - 1;
+		const char	kind  = idStr::ToLower( *field );
+		if ( kind == 'r' || kind == 's' ) {
+			( kind == 'r' ? routes : args ).Set( field + 1, entry->GetValue( ) );
+		}
+	}
+}
+
 /*
 ================
 idThread::Save
@@ -528,7 +588,12 @@ void idThread::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( waitingUntil );
 	interpreter.Save( savefile );
 
-	savefile->WriteDict( &spawnArgs );
+	const bool jkxSave = idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0;
+	if ( jkxSave ) {
+		WriteThreadArgs( savefile, spawnArgs, icarusRoutes );
+	} else {
+		savefile->WriteDict( &spawnArgs );
+	}
 
 	savefile->WriteInt( threadNum );
 	savefile->WriteString( threadName );
@@ -539,7 +604,7 @@ void idThread::Save( idSaveGame *savefile ) const {
 	savefile->WriteBool( manualControl );
 
 	savefile->WriteInt( threadIndex );
-	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+	if ( jkxSave ) {
 		savefile->WriteInt( cinematicScope );
 		savefile->WriteInt( actorOwner );
 		savefile->WriteInt( interruptedThread );
@@ -602,6 +667,7 @@ void idThread::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( threadIndex );
 	cinematicScope = 0;
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		RestoreThreadArgs( spawnArgs, icarusRoutes );
 		savefile->ReadInt( cinematicScope );
 		savefile->ReadInt( actorOwner );
 		savefile->ReadInt( interruptedThread );

@@ -62,6 +62,53 @@ float icarus_group_restore_456_wait(entity owner) {
 # Use the same callback and waitForThread path as converted AFFECT / DO / WAIT.
 # Release both leaves only after replacing one actor's work in the restored world.
 SCRIPT = """
+void restoreRoutedEffect(entity owner) {
+    sys.println("RESTORE_ROUTE effect_" + owner.getName());
+}
+void captureRestoreRoutes() {
+    entity keep = sys.getEntity("route_keep");
+    entity first = sys.getEntity("route_first");
+    if (!keep || !first) { return; }
+    if ($player1.jkxRouteAffect("fixture_keep", "fixture:901", $player1, "") != keep) { return; }
+    if ($player1.jkxRouteAffect("fixture_keep", "fixture:902", $player1, "") != keep) { return; }
+    if ($player1.jkxRouteAffect("fixture_shadow", "fixture:903", $player1, "") != first) { return; }
+    if ($player1.jkxRouteAffect("fixture_shadow", "fixture:904", $player1, "") != first) { return; }
+    if ($player1.jkxRouteAffect("fixture_late", "fixture:905", $player1, "")) { return; }
+    if ($player1.jkxRouteAffect("fixture_late", "fixture:906", $player1, "")) { return; }
+    sys.println("RESTORE_ROUTE captured");
+}
+void dispatchRestoreRoutes() {
+    entity keep = sys.getEntity("route_keep");
+    entity first = sys.getEntity("route_first");
+    sys.setSpawnArg("name", "route_second");
+    sys.setSpawnArg("source_script_targetname", "fixture_shadow");
+    entity second = sys.spawn("script_runner");
+    sys.setSpawnArg("name", "route_late");
+    sys.setSpawnArg("source_script_targetname", "fixture_late");
+    entity late = sys.spawn("script_runner");
+    if (!keep || !first || !second || !late) { return; }
+    // Independent lookups see the new aliases. Neither previously routed
+    // command may switch receivers, even when the first actor still exists.
+    if ($player1.jkxAffectReceiver("fixture_shadow") != second) { return; }
+    if ($player1.jkxAffectReceiver("fixture_late") != late) { return; }
+    // Event_LoopSound deletes this key on clear. Seed the observable state
+    // without playing extra audio over the simultaneous voice fixture.
+    keep.setKey("scriptLoopSound", "keep");
+    first.setKey("scriptLoopSound", "first");
+    second.setKey("scriptLoopSound", "second");
+    late.setKey("scriptLoopSound", "late");
+    $player1.jkxAffect("fixture_shadow", "restoreRoutedEffect", "fixture:903");
+    if (!$player1.jkxInsertLoopClear("fixture_shadow", "fixture:904")) { return; }
+    $player1.jkxAffect("fixture_late", "restoreRoutedEffect", "fixture:905");
+    if (!$player1.jkxInsertLoopClear("fixture_late", "fixture:906")) { return; }
+    if (first.getKey("scriptLoopSound") != "first") { return; }
+    if (second.getKey("scriptLoopSound") != "second") { return; }
+    if (late.getKey("scriptLoopSound") != "late") { return; }
+    if (!$player1.jkxInsertLoopClear("fixture_keep", "fixture:902")) { return; }
+    if (keep.getKey("scriptLoopSound") != "") { return; }
+    sys.println("RESTORE_ROUTE continued");
+    $player1.jkxAffect("fixture_keep", "restoreRoutedEffect", "fixture:901");
+}
 void restoreGroups(entity owner) {
     entity peer = sys.getEntity("task_group_peer");
     if (!owner.jkxTaskBound("Gate", "icarus_group_restore_123")) { return; }
@@ -75,6 +122,8 @@ void restoreGroups(entity owner) {
     sys.println("RESTORE_GROUP returned");
     if (owner.jkxCallTask("Gate", 1) != 1) { return; }
     if (!owner.getFloatKey("group_release")) { return; }
+    // Resume the same child thread that inherited the routing table.
+    dispatchRestoreRoutes();
     if (!owner.jkxTaskBound("Gate", "icarus_group_restore_123")) { return; }
     if (!owner.jkxTaskBound("gate", "icarus_group_restore_456")) { return; }
     if (!peer.jkxTaskBound("Gate", "icarus_group_restore_456")) { return; }
@@ -395,6 +444,7 @@ void beginRestoreTasks() {
     fixtureWorld = sys.spawn("script_runner");
     sys.trigger(fixtureWorld);
     $player1.setKey("task_stamp", "@STAMP@");
+    captureRestoreRoutes();
     // AFFECT registers tasks on the last receiver of a case-insensitive
     // alias before starting its callback. The task name itself retains case.
     entity groups = $player1.jkxAffectReceiver("FiXtUrE_GrOuPs");
@@ -500,6 +550,8 @@ def run(q4, title):
     map_script = "" if title == "jk2" else (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(
         encoding="utf-8", errors="replace")
     for result, event, signature in (
+        ("entity", "jkxRouteAffect", "string target, string source, entity keeper, string group"),
+        ("float", "jkxInsertLoopClear", "string target, string source"),
         ("entity", "jkxAffectReceiver", "string target"),
         ("void", "jkxBindTask", "string name, string binding"),
         ("float", "jkxTaskBound", "string name, string binding"),
@@ -545,6 +597,8 @@ def run(q4, title):
         "spawn script_runner name task_cancel source_script_targetname replaced",
         "spawn script_runner name task_group_peer source_script_targetname FIXTURE_GROUPS",
         "spawn script_runner name task_groups source_script_targetname fixture_groups",
+        "spawn script_runner name route_keep source_script_targetname fixture_keep",
+        "spawn script_runner name route_first source_script_targetname fixture_shadow",
         "spawn script_runner name task_stack source_script_targetname stack",
         "spawn script_runner name task_observer source_script_targetname observer",
         "spawn script_runner name task_voice source_script_targetname voice",
@@ -595,6 +649,10 @@ def run(q4, title):
     events = re.findall(r"^RESTORE_TASK (\w+)", log, re.M)
     print(title, events)
     before, _, after = log.partition("RESTORE_TASK restored")
+    captured = re.findall(r"^RESTORE_ROUTE (\w+)", before, re.M)
+    dispatched = re.findall(r"^RESTORE_ROUTE (\w+)", after, re.M)
+    if captured != ["captured"] or dispatched != ["continued", "effect_route_keep"]:
+        raise RuntimeError(f"{title} AFFECT route identity across restore: {captured} -> {dispatched}")
     started = re.findall(r"^RESTORE_GROUP (\w+)", before, re.M)
     resumed = re.findall(r"^RESTORE_GROUP (\w+)", after, re.M)
     if started != ["bound", "entered", "returned", "waiting"] or resumed != ["released", "replaced"]:

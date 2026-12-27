@@ -462,6 +462,7 @@ struct scriptBlock_t {
 	bool		calledByTask  = false;
 	int			channels	  = 0;
 	bool		receiverGroup = false;
+	bool		retainsRoutes = false;
 };
 
 static int ReadSourceParmGet( const icarusView_t &script, const icarusInstruction_t &instruction, uint32_t resultType,
@@ -4667,11 +4668,11 @@ static bool WriteGroupFunctions( const icarusView_t &script, const scriptBlock_t
 // Reset the group's completion markers here and at DO, never on a loop
 // iteration or when the deferred callback finally starts.
 static bool WriteTaskRoute( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,
-							const scriptBlock_t *blocks, int count, int end, const idList<runBinding_t> *runs,
+							scriptBlock_t *blocks, int count, int end, const idList<runBinding_t> *runs,
 							bool &routesTasks ) {
 	const bool arena						   = runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse;
 	bool	   registered[ MAX_SCRIPT_BLOCKS ] = { };
-	char	   line[ 512 ];
+	char	   line[ 1024 ];
 	// Emit inner receivers first. Within each scope preserve source order
 	// so repeated declarations and synchronous RUNs replace the right name.
 	for ( int scope = count - 1; scope >= -1; --scope ) {
@@ -4715,19 +4716,19 @@ static bool WriteTaskRoute( const icarusView_t &script, const char *stem, idFile
 				block = &blocks[ index ];
 				if ( op.opcode == ID_AFFECT ) {
 					offset = block->after;
-					if ( !registered[ index ] ) {
-						continue;
-					}
 				}
 			} else {
 				continue;
 			}
 			if ( !emitted ) {
 				if ( scope < 0 ) {
-					idStr::snPrintf( line, sizeof( line ), "void icarus_register_%s( entity owner ) {\n", stem );
+					idStr::snPrintf( line, sizeof( line ),
+									 "void icarus_register_%s( entity owner, entity keeper, string group ) {\n", stem );
 				} else {
-					idStr::snPrintf( line, sizeof( line ), "void icarus_register_%s_affect_%d( entity owner ) {\n",
-									 stem, blocks[ scope ].offset );
+					idStr::snPrintf(
+						line, sizeof( line ),
+						"void icarus_register_%s_affect_%d( entity owner, entity keeper, string group ) {\n", stem,
+						blocks[ scope ].offset );
 				}
 				if ( !ScriptWrite( file, line, result ) ||
 					 !ScriptWrite( file, "\tif ( !owner ) { return; }\n", result ) ) {
@@ -4735,18 +4736,38 @@ static bool WriteTaskRoute( const icarusView_t &script, const char *stem, idFile
 				}
 				emitted = true;
 			}
-			if ( child ) {
-				idStr::snPrintf( line, sizeof( line ), "\ticarus_register_%s( owner );\n", child->stem );
-			} else if ( op.opcode == ID_AFFECT ) {
-				if ( block->receiverParm ) {
-					idStr::snPrintf( line, sizeof( line ),
-									 "\ticarus_register_%s_affect_%d( owner.jkxAffectReceiver( owner.getKey( "
-									 "\"source_parm%d\" ) ) );\n",
-									 stem, block->offset, block->receiverParm );
+			if ( child || op.opcode == ID_AFFECT ) {
+				// A retained task can run after this thread has returned. Propagate
+				// its receiver and binding through nested AFFECT and RUN scopes.
+				char context[ 128 ] = "keeper, group";
+				for ( int i = count - 1; i > scope; --i ) {
+					scriptBlock_t &task = blocks[ i ];
+					if ( task.opcode == ID_TASK && task.begin <= op.offset && task.end > op.offset ) {
+						task.retainsRoutes = true;
+						idStr::snPrintf( context, sizeof( context ), "owner, \"%s_%d\"", stem, task.offset );
+						break;
+					}
+				}
+				if ( child ) {
+					idStr::snPrintf( line, sizeof( line ), "\ticarus_register_%s( owner, %s );\n", child->stem,
+									 context );
 				} else {
-					idStr::snPrintf( line, sizeof( line ),
-									 "\ticarus_register_%s_affect_%d( owner.jkxAffectReceiver( \"%s\" ) );\n", stem,
-									 block->offset, block->name );
+					char target[ 160 ];
+					if ( block->receiverParm ) {
+						idStr::snPrintf( target, sizeof( target ), "owner.getKey( \"source_parm%d\" )",
+										 block->receiverParm );
+					} else {
+						idStr::snPrintf( target, sizeof( target ), "\"%s\"", block->name );
+					}
+					char receiver[ 512 ];
+					idStr::snPrintf( receiver, sizeof( receiver ), "owner.jkxRouteAffect( %s, \"%s:%d\", %s )", target,
+									 stem, block->offset, context );
+					if ( registered[ index ] ) {
+						idStr::snPrintf( line, sizeof( line ), "\ticarus_register_%s_affect_%d( %s, %s );\n", stem,
+										 block->offset, receiver, context );
+					} else {
+						idStr::snPrintf( line, sizeof( line ), "\t%s;\n", receiver );
+					}
 				}
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\towner.jkxBindTask( \"%s\", \"%sicarus_group_%s_%d\" );\n",
@@ -5681,20 +5702,22 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		}
 	}
 	char line[ 384 ];
-	if ( !ScriptWrite( file,
-					   "#ifndef JKX_NATIVE_TASK_GROUPS\n#define JKX_NATIVE_TASK_GROUPS\n"
-					   "scriptEvent entity jkxAffectReceiver( string target );\n"
-					   "scriptEvent void jkxBindTask( string name, string binding );\n"
-					   "scriptEvent float jkxTaskBound( string name, string binding );\n"
-					   "scriptEvent float jkxCallTask( string name, float join );\n"
-					   "float jkxIcarusJoinGroup( entity owner, string name ) {\n"
-					   "\tfloat status;\n"
-					   "\twhile ( !!owner ) {\n"
-					   "\t\tstatus = owner.jkxCallTask( name, 1 );\n"
-					   "\t\tif ( status >= 0 ) { return status; }\n"
-					   "\t\tsys.waitFrame();\n"
-					   "\t}\n\treturn 0;\n}\n#endif\n",
-					   result ) ||
+	if ( !ScriptWrite(
+			 file,
+			 "#ifndef JKX_NATIVE_TASK_GROUPS\n#define JKX_NATIVE_TASK_GROUPS\n"
+			 "scriptEvent entity jkxRouteAffect( string target, string source, entity keeper, string group );\n"
+			 "scriptEvent void jkxTaskRoutes( string group );\n"
+			 "scriptEvent void jkxBindTask( string name, string binding );\n"
+			 "scriptEvent float jkxTaskBound( string name, string binding );\n"
+			 "scriptEvent float jkxCallTask( string name, float join );\n"
+			 "float jkxIcarusJoinGroup( entity owner, string name ) {\n"
+			 "\tfloat status;\n"
+			 "\twhile ( !!owner ) {\n"
+			 "\t\tstatus = owner.jkxCallTask( name, 1 );\n"
+			 "\t\tif ( status >= 0 ) { return status; }\n"
+			 "\t\tsys.waitFrame();\n"
+			 "\t}\n\treturn 0;\n}\n#endif\n",
+			 result ) ||
 		 !ScriptWrite( file, waitDeclaration, result ) ) {
 		return false;
 	}
@@ -6021,8 +6044,18 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		const bool task = block.opcode == ID_TASK;
 		idStr::snPrintf( line, sizeof( line ), "%s icarus_%s_%s_%d( entity owner%s ) {\n", task ? "float" : "void",
 						 stem, task ? "task" : "affect", block.offset, task ? ", float jkxWaitVoice" : "" );
-		if ( !ScriptWrite( file, line, result ) ||
-			 ( block.receiverGroup && ( !ScriptWrite( file, "\tif ( !owner ) { return 0; }\n", result ) ||
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+		if ( task && block.retainsRoutes ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( !owner ) { return 0; }\n\towner.jkxTaskRoutes( \"%s_%d\" );\n", stem,
+							 block.offset );
+			if ( !ScriptWrite( file, line, result ) ) {
+				return false;
+			}
+		}
+		if ( ( block.receiverGroup && ( !ScriptWrite( file, "\tif ( !owner ) { return 0; }\n", result ) ||
 										!WriteTaskChannels( block, stem, true, arena, task, file, result ) ) ) ||
 			 !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, block.begin, block.end, false,
 							   task, runs, boundaries, 0, false, block.receiverGroup ? &block : NULL ) ) {
@@ -6068,7 +6101,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		}
 	}
 	if ( routesTasks ) {
-		idStr::snPrintf( line, sizeof( line ), "\ticarus_register_%s( owner );\n", stem );
+		idStr::snPrintf( line, sizeof( line ), "\ticarus_register_%s( owner, owner, \"\" );\n", stem );
 		if ( !ScriptWrite( file, line, result ) ) {
 			return false;
 		}

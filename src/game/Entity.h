@@ -718,6 +718,8 @@ protected:
 	void Event_SetTriggerInactive( float inactive );
 	void Event_InsertAffect( const char *target, const char *callback, const char *source );
 	void Event_AffectReceiver( const char *target );
+	void Event_RouteAffect( const char *target, const char *source, idEntity *keeper, const char *group );
+	void Event_TaskRoutes( const char *group );
 	void Event_BindTask( const char *name, const char *binding );
 	void Event_TaskBound( const char *name, const char *binding );
 	void Event_CallTask( const char *name, float wait );
