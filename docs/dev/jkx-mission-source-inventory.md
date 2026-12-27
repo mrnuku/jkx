@@ -3866,3 +3866,40 @@ joins. The script text checks do not prove runtime timing. Reconvert at
 campaign qualification and check transient contact, replacement during
 an active turn, reload during the poll and MP mover completion. Keep
 task dispatch and grouping partial pending behavior-state and ROFF joins.
+
+## XL2 behavior and playback
+
+233dc8f4c builds on 52555624e for actor orders, fe7618950 and 591ed9656
+for motion. Compare Raven 85f58467 Q3_Interface.cpp Q3_SetBState and
+Q3_Play, d71d53e8 Q3_Interface.cpp and g_ICARUScb.c, and OpenJK
+260c59c2. The actor owns the accepted assignment. The converter emits
+the group token after successful dispatch and joins it at WAIT.
+
+- Both campaigns and Academy MP hold TID_BSTATE for a primary
+  BS_ADVANCE_FIGHT order. A newer accepted order can replace it before
+  arrival, including another advance. Temporary and default orders do
+  not register a wait. NPC movement still owns completion.
+- PLAY_ROFF assigns TID_MOVE_NAV. A later PLAY or translation retires the
+  previous assignment. A loop does not allocate another task. Campaign
+  joins monitor the original clip through its final sample and guard
+  dependent actions on failure. Academy named prop tracks under literal
+  AFFECT retain the receiver and use native entity state, including
+  breakables without the mover status event.
+- Academy MP Q3_Play assigns the slot on a successful cache lookup.
+  The published game code does not include the retail engine. OpenJK
+  RoffSystem.cpp leaves TaskIDComplete disabled on removal. Follow that
+  observed source behavior and wait for replacement even after visible
+  motion ends. Verify against an authoritative arena callback before
+  claiming original engine equivalence. JK2MP uses trigger playback
+  without an ICARUS task. Its behavior is unchanged.
+
+Release compilation, focused clangd diagnostics and native policy and
+RBSP fixtures passed. Nine mixed order translations and one grouped
+prop fixture cover issuance, intervening commands and join conditions.
+The existing hall test checks guarded post-motion activation. Staged
+client and DLL SHA-256 prefixes match 8E5CD710 and 06F7848B. These
+are translation checks. Live qualification still needs repeated
+advance orders, prop interruption and reload, motion replacement and
+server completion. Keep task grouping and dispatch partial while
+receiver lookup across independent runner invocations and the lifetime
+of outstanding assignments during replacement remain under review.
