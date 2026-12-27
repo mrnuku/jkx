@@ -933,6 +933,13 @@ void TestRavenClip( ) {
 	};
 
 	sample_t sample;
+	Check( jkx::AnimationCueFrame( 1, 10, 4, false ) && jkx::AnimationCueFrame( 1, 10, 7, false ) &&
+			   !jkx::AnimationCueFrame( 1, 10, 5, false ) && !jkx::AnimationCueFrame( 1, 10, 6, false ) &&
+			   jkx::AnimationCueFrame( 12, 3, 15, true ) && !jkx::AnimationCueFrame( 12, 3, 16, true ) &&
+			   !jkx::AnimationCueFrame( 12, 3, 2, true ) && jkx::AnimationCueFrame( 12, 3, 3, true ) &&
+			   !jkx::AnimationCueFrame( 12, 3, 13, false ) && !jkx::AnimationCueFrame( 3, 2, 4, true ) &&
+			   jkx::AnimationCueFrame( -1, 10, 0, false ),
+		   "Imported frame cues recover within three frames and only on the outgoing tail of a loop" );
 	Check( jkx::CreatureEffectAxis( false, true, true, false ) == 2 &&
 			   jkx::CreatureEffectAxis( true, true, true, false ) == 1 &&
 			   jkx::CreatureEffectAxis( true, false, true, false ) == -1 &&

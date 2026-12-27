@@ -116,8 +116,8 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 		return false;
 	}
 	idActor *pilot = GetPosition( 0 )->GetDriver( );
-	if ( !gameLocal.isServer && ( !gameLocal.isClient || !fighter || !pilot || pilot != gameLocal.GetLocalPlayer( ) ||
-								  !OwnsSeatMP( *pilot ) ) ) {
+	if ( !gameLocal.isServer &&
+		 ( !gameLocal.isClient || !pilot || pilot != gameLocal.GetLocalPlayer( ) || !OwnsSeatMP( *pilot ) ) ) {
 		return false;
 	}
 	const idEntity *owner = hit->IsType( idProjectile::Type ) ? static_cast<idProjectile *>( hit )->GetOwner( ) : NULL;
@@ -166,7 +166,13 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 	if ( impact.slow ) {
 		speed *= MS2SEC( gameLocal.GetMSec( ) );
 	}
-	spawnArgs.SetInt( "impactDebounce", gameLocal.time + 200 );
+	const int deadline = gameLocal.time + jkx::ImpactDelayJK3MP;
+	spawnArgs.SetInt( "impactDebounce", deadline );
+	if ( gameLocal.isClient && !fighter ) {
+		// Record only admitted hits. No local damage, effects or reliable
+		// messages are generated while replaying the pilot's wall slowdown.
+		predictedSpeederImpacts.Append( deadline );
+	}
 	if ( fighter && !removed && !rotor ) {
 		jkxMount  *other = vehicle ? static_cast<jkxMount *>( hit ) : NULL;
 		const bool ship	 = !brush && other && other->Fighter( );

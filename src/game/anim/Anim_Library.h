@@ -33,6 +33,20 @@ constexpr frameCommandOwner_t FrameCommandOwner( bool ordinary, bool current, bo
 	return { ordinary, current && torso, current && legs, step };
 }
 
+// CG_PlayerAnimSounds (Outcast) and CG_PlayerAnimEvents (Academy) recover
+// missed cues only near a sampled frame. On wrap Raven checks the outgoing
+// tail and the exact new frame. Converted clips already run in playback
+// order, including reversed source ranges. A native -1 starts a fresh clip.
+constexpr bool AnimationCueFrame( int from, int to, int key, bool looping ) {
+	if ( from < 0 || key == to ) {
+		return true;
+	}
+	if ( key <= from || ( to <= from && ( !looping || from - to <= 1 ) ) || ( to > from && key > to ) ) {
+		return false;
+	}
+	return key - from <= 3 || ( to > key && to - key <= 3 );
+}
+
 // CG_PlayerAnimEvent supplies a fixed direction when an Academy event
 // has no bolt. Client prediction replays must not spawn a second effect.
 constexpr int CreatureEffectAxis( bool multiplayer, bool hasView, bool newFrame, bool hidden ) {

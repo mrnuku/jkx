@@ -5,6 +5,10 @@
 static_assert( jkx::ChaseRangeJK3( 80 ) == 90 && jkx::ChaseRangeJK3( 240 ) == 240 );
 static_assert( jkx::SeatDampingJK3MP( .3f, false ) == 1 && jkx::SeatDampingJK3MP( 0, false ) == 0 );
 static_assert( jkx::SeatDampingJK3MP( 0, true ) == 1 );
+static_assert( jkx::SeatHullAnglesJK3MP( false, 1, true ) );
+static_assert( !jkx::SeatHullAnglesJK3MP( false, 0, true ) );
+static_assert( !jkx::SeatHullAnglesJK3MP( false, 1, false ) );
+static_assert( jkx::SeatHullAnglesJK3MP( true, 0, true ) );
 static_assert( jkx::SeatElapsedJK3( 150, 100, 8, 8 ) == 50 && jkx::SeatElapsedJK3( 150, 150, 8, 8 ) == 0 );
 static_assert( jkx::SeatElapsedJK3( 99, 100, 8, 8 ) < 0 && jkx::SeatElapsedJK3( 150, 100, 9, 8 ) < 0 );
 static_assert( jkx::SeatPitchLimitJK3( true, true ) == 89 && jkx::SeatPitchLimitJK3( true, false ) == 80 );

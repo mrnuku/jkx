@@ -28,17 +28,10 @@ static bool ExportWalkerImpact( assetSet_t &assets, uint64_t &work, uint64_t &ou
 			}
 			RunnerSound( fx, stage, root );
 		} else if ( stage.decal ) {
-			// Raven's burnmark4 shader samples the third burn mark.
 			if ( stage.refCount != 1 || stage.refs[ 0 ].Icmp( "gfx/damage/burnmark4" ) ||
-				 !media.Image( "_mark", "gfx/damage/burnmark3.tga", true ) ) {
+				 !RunnerBurnMark( media, stage ) ) {
 				return false;
 			}
-			fx += "decal \"mark\" { ravenBurst ";
-			RunnerCull( fx, stage );
-			fx += va( "count %g,%g decal { material \"%s_mark\" start { rotate { box %g,%g } ", stage.count[ 0 ],
-					  stage.count[ 1 ], root.c_str( ), stage.rotation[ 0 ] / 360.0f, stage.rotation[ 1 ] / 360.0f );
-			RunnerEnvelope( fx, stage.size, stage.tint, stage.fade );
-			fx += "} } }\n";
 		} else {
 			if ( stage.tail || stage.model || stage.refCount < 1 || stage.refCount > 4 ) {
 				return false;
@@ -472,7 +465,12 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "sparks/bluesparks", SPARK, false, true, true },
 												{ "sparks/spark_nosnd", SPARK, false, true, true },
 												{ "volumetric/steam_jet", EXPLOSION, false, true, true },
-												{ "black_smoke2", PARTICLES, true, false, true } };
+												{ "black_smoke2", PARTICLES, true, false, true },
+												{ "env/huge_explosion", EXPLOSION, true, false, true },
+												{ "explosions/hugeexplosion1", EXPLOSION, false, true, true },
+												{ "env/powerbolt", EXPLOSION, false, true, true },
+												{ "env/powerbolt_long", EXPLOSION, false, true, true },
+												{ "env/spout", PARTICLES, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {

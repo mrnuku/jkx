@@ -638,7 +638,8 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	}
 	// CG_CalcViewValues uses the predicted hull here. Pilot input leads the
 	// bank and can differ from the actual orientation during a forced turn.
-	if ( freeFlight ) {
+	if ( jkx::SeatHullAnglesJK3MP( freeFlight, position,
+								   arena && Fighter( ) && spawnArgs.GetBool( "veh_hideRider" ) ) ) {
 		angles = viewAngles;
 	}
 	const bool	legacy	   = spawnArgs.GetBool( "legacy_walker" );
@@ -1576,9 +1577,6 @@ bool jkxMount::Pain( idEntity *inflictor, idEntity *attacker, int damage, const 
 bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
 		return rvVehicleAnimated::Collide( collision, velocity );
-	}
-	if ( gameLocal.isClient && !Fighter( ) ) {
-		return false;
 	}
 	if ( physicsObj.IsGroundProbe( ) ) {
 		if ( !gameLocal.isMultiplayer ) {

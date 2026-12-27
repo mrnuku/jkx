@@ -1287,6 +1287,13 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		labels[ CONTROL_FRONT ].Append( "MENUS0_WARMUP_TIME" );
 		labels[ CONTROL_FRONT ].Append( "MENUS0_SETS_THE_AMOUNT_OF_TIME" );
 	}
+	// serverinfo_popmenu shares the join browser, but each game ships its
+	// own button labels and focus descriptions in the campaign menu bank.
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_SERVER_INFORMATION" : "MENUS1_SERVER_INFORMATION" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_REFRESH_LIST" : "MENUS0_REFRESH_LIST" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_REFRESH_SERVER_LIST" : "MENUS0_REFRESH_SERVER_LIST" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_DONE_CAPS" : "MENUS3_DONE_CAPS" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_DONE_DESC" : "MENUS3_DONE_DESC" );
 	// The PC front end returns to the main menu. The in-game prompt
 	// uses a different second line even though the dialog is shared.
 	if ( academy ) {

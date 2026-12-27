@@ -77,8 +77,12 @@ struct ModelHost final:Host {
 	}
 
 	bool ReadCVar( const std::string &name, std::size_t, StateValue &value ) override {
-		if ( name == "ui_retainedSoftFocus" || name == "ui_retainedReducedMotion" ) {
+		if ( name == "ui_tooltips" || name == "ui_retainedSoftFocus" || name == "ui_retainedReducedMotion" ) {
 			value = false;
+			return true;
+		}
+		if ( name == "ui_browserView" ) {
+			value = 0.0;
 			return true;
 		}
 		if ( name == "sys_lang" ) {
@@ -267,6 +271,29 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.SetState( { { "jk.setup", 0.0 }, { "jk.reset", false }, { "jk.video2", false } }, error, .3 ) &&
 				   runtime.Frame( view, .3 ),
 			   "Return to native settings" );
+	}
+	if ( loaded && std::string( path ).ends_with( "joingame.rui" ) ) {
+		Viewport view;
+		view.width	= 1280;
+		view.height = 720;
+		std::string			  error;
+		Runtime::EventEffects effects;
+		Check( runtime.SetState( { { "join.info.available", true },
+								   { "join.info.academy", false },
+								   { "join.info.label0", std::string( "Server" ) } },
+								 error, .1 ) &&
+				   runtime.Frame( view, .1 ),
+			   "Outcast browser presents selected server" );
+		const bool shown = runtime.RunEvent( "joinInfoShow", .12, effects, error );
+		Check( shown, shown ? "Outcast requests server information" : error.c_str( ) );
+		Check( runtime.Frame( view, .12 ), "Outcast server information renders" );
+		Check( std::get<bool>( runtime.GetState( ).at( "join.info.open" ) ), "Outcast server information popup" );
+		Check( runtime.SetState( { { "join.info.academy", true } }, error, .2 ) && runtime.Frame( view, .2 ) &&
+				   runtime.RunEvent( "joinInfoBack", .22, effects, error ) && effects.actions.size( ) == 1,
+			   "Academy server information uses its Escape handler" );
+		Check( runtime.RunEvent( "joinInfoHide", .25, effects, error ) && effects.actions.empty( ) &&
+				   !std::get<bool>( runtime.GetState( ).at( "join.info.open" ) ),
+			   "Stale server dismissal stays silent" );
 	}
 	if ( loaded && std::string( path ).ends_with( "loadgame.rui" ) ) {
 		Viewport view;

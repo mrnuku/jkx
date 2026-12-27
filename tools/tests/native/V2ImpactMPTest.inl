@@ -8,6 +8,14 @@ static_assert( jkx::SpeederImpactJK3MP( 100, 0, 100, 200, 80, false, false, true
 static_assert( !jkx::SpeederImpactJK3MP( 100, 0, 100, 49, 80, false, false, true, false, 1, 0 ).selfDamage );
 static_assert( !jkx::SpeederImpactJK3MP( 800, 0, 800, 200, 80, false, false, true, false, 201, 201 ).selfDamage );
 static_assert( jkx::SpeederImpactJK3MP( 800, 0, 800, 200, 80, false, false, true, false, 202, 201 ).selfDamage == 4 );
+// A correction before contact must re-run the slowdown. A correction at
+// contact already contains that speed, and preserves the local debounce.
+static_assert( !jkx::RetainSpeederImpactJK3MP( 1200, 999, false ) );
+static_assert( jkx::RetainSpeederImpactJK3MP( 1200, 1000, false ) );
+static_assert( jkx::RetainSpeederImpactJK3MP( 1200, 1200, false ) );
+static_assert( !jkx::RetainSpeederImpactJK3MP( 1200, 1201, false ) );
+static_assert( !jkx::RetainSpeederImpactJK3MP( 1200, 1100, true ) );
+static_assert( jkx::RetainSpeederImpactJK3MP( 1200 + 5000, 1100 + 5000, false ) );
 static_assert( jkx::SpeederImpactJK3MP( 800, 0, 800, 200, 80, false, false, false, true, 202, 201 ).targetDamage ==
 			   32 );
 static_assert( jkx::SpeederImpactJK3MP( 800, 0, 800, 200, 80, false, false, false, false, 202, 201 ).targetDamage ==

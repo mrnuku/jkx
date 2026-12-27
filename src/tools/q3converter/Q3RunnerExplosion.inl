@@ -1,17 +1,62 @@
 // The droid and Wedge bursts pick one of two additive image sequences at
 // birth. The original one-shot shaders run the rocket sequence at different
 // speeds, then both passes terminate in black.
-static bool RunnerExplosionSheets( flybyMedia_t &media, int rocketRate, idStr &sheets ) {
-	sheets = va( "ravenSheets 7 7 %d\n", rocketRate );
+static bool RunnerExplosionSheets( flybyMedia_t &media, int rocketRate, idStr &sheets, bool rocketFirst = false ) {
+	sheets = va( "ravenSheets 7 %d %d\n", rocketFirst ? rocketRate : 7, rocketFirst ? 7 : rocketRate );
 	for ( int i = 0; i < 14; ++i ) {
 		const idStr suffix = va( "_frame%d", i );
-		const idStr member = va( "gfx/exp/%s_%d.jpg", i < 7 ? "exp1" : "rocket", i % 7 + 1 );
+		const idStr member = va( "gfx/exp/%s_%d.jpg", ( i < 7 ) == rocketFirst ? "rocket" : "exp1", i % 7 + 1 );
 		if ( !media.Image( suffix, member ) ) {
 			return false;
 		}
 		if ( i ) {
 			sheets += "ravenMaterial \"" + media.root + suffix + "\"\n";
 		}
+	}
+	return true;
+}
+
+static bool RunnerBurnMark( flybyMedia_t &media, const runnerStage_t &stage ) {
+	if ( stage.refCount < 1 || stage.refCount > 2 ) {
+		return false;
+	}
+	idStr &fx = media.effects;
+	fx += "decal \"mark\" { ravenBurst ";
+	RunnerCull( fx, stage );
+	fx += va( "count %g,%g decal { ", stage.count[ 0 ], stage.count[ 1 ] );
+	for ( int j = 0; j < stage.refCount; ++j ) {
+		// In both games burnmark4 samples burnmark3. Each projected
+		// mark independently selects one of the authored materials.
+		const idStr &ref	= stage.refs[ j ];
+		const idStr	 suffix = j ? "_mark2" : "_mark";
+		const char	*image	= !ref.Icmp( "gfx/damage/burnmark4" )	? "gfx/damage/burnmark3.tga"
+							  : !ref.Icmp( "gfx/damage/burnmark1" ) ? "gfx/damage/burnmark1.tga"
+																	: NULL;
+		if ( !image || !media.Image( suffix, image, true ) ) {
+			return false;
+		}
+		fx += va( "%s \"%s%s\" ", j ? "ravenMaterial" : "material", media.root.c_str( ), suffix.c_str( ) );
+	}
+	fx += va( "start { rotate { box %g,%g } ", stage.rotation[ 0 ] / 360.0f, stage.rotation[ 1 ] / 360.0f );
+	RunnerEnvelope( fx, stage.size, stage.tint, stage.fade );
+	fx += "} } }\n";
+	return true;
+}
+
+static bool RunnerExplosionSound( flybyMedia_t &media, const runnerStage_t &stage, int i, bool multiplayer ) {
+	const int voices = RunnerSoundVoices( stage.count[ 0 ], stage.count[ 1 ] );
+	if ( !voices || ( voices > 1 && ( stage.delay[ 0 ] || stage.delay[ 1 ] ) ) ) {
+		return false;
+	}
+	// Outcast's huge explosion plays two simultaneous CHAN_AUTO samples.
+	// Give each its own shader and channel without duplicating the audio.
+	for ( int j = 0; j < voices; ++j ) {
+		const idStr shader = media.root + va( "_cue%d%s", i, j ? "_second" : "" );
+		if ( !RunnerAudio( media.assets, shader, stage.refs, stage.refCount, multiplayer, stage.lessAttenuation,
+						   media.sounds, media.work, media.output, media.owned ) ) {
+			return false;
+		}
+		RunnerSound( media.effects, stage, shader, voices > 1 );
 	}
 	return true;
 }
@@ -90,19 +135,26 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 	// Both releases author the same explosion2 stages. Directed sparks
 	// use the same particle, tail and sound fields plus an initial line.
 	const bool	  wedge = !idStr::Icmp( path, "explosions/wedge_explosion1" );
+	const bool	  hugeJK2 = !idStr::Icmp( path, "env/huge_explosion" );
+	const bool	  hugeJK3 = !idStr::Icmp( path, "explosions/hugeexplosion1" );
 	runnerStage_t stages[ 14 ];
 	int			  count;
-	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, true, false, true,
-						   wedge ) ||
-		 ( wedge ? count != 14 : count > 8 ) ) {
+	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, true, false, true, wedge,
+						   false, hugeJK2 || hugeJK3, hugeJK2 ) ||
+		 ( wedge	 ? count != 14
+		   : hugeJK2 ? count != 9
+		   : hugeJK3 ? count != 10
+					 : count > 8 ) ) {
 		return false;
 	}
 	idDict images;
 	idStr &fx = media.effects;
-	fx		  = "effect effects/" + root + ( wedge ? "\n{\nsize 2048\n" : "\n{\nsize 512\n" );
+	idStr  sheets;
+	fx = "effect effects/" + root + ( wedge || hugeJK2 || hugeJK3 ? "\n{\nsize 2048\n" : "\n{\nsize 512\n" );
 	for ( int i = 0; i < count; ++i ) {
 		const runnerStage_t &stage = stages[ i ];
-		if ( stage.electricity || stage.lessAttenuation || stage.model != ( wedge && i == 5 ) ||
+		if ( stage.electricity || stage.model != ( wedge && i == 5 ) ||
+			 stage.decal != ( ( hugeJK2 && i == 7 ) || ( hugeJK3 && i == 9 ) ) ||
 			 stage.ring != ( wedge && ( i == 11 || i == 12 ) ) ) {
 			return false;
 		}
@@ -118,24 +170,21 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 			}
 			continue;
 		}
-		if ( wedge && i == 8 ) {
-			idStr sheets;
-			if ( !stage.shaderTime || stage.refCount != 2 || stage.refs[ 0 ].Icmp( "gfx/exp/explosion1" ) ||
-				 stage.refs[ 1 ].Icmp( "gfx/exp/rocket_explosion" ) || !RunnerExplosionSheets( media, 6, sheets ) ) {
+		if ( ( wedge && i == 8 ) || ( hugeJK2 && ( i == 0 || i == 8 ) ) ) {
+			if ( !stage.shaderTime || stage.refCount != 2 ||
+				 stage.refs[ hugeJK2 ? 1 : 0 ].Icmp( "gfx/exp/explosion1" ) ||
+				 stage.refs[ hugeJK2 ? 0 : 1 ].Icmp( "gfx/exp/rocket_explosion" ) ||
+				 ( sheets.IsEmpty( ) && !RunnerExplosionSheets( media, 6, sheets, hugeJK2 ) ) ) {
 				return false;
 			}
 			RunnerParticle( fx, stage, i, root + "_frame0", multiplayer, NULL, false, sheets );
 			continue;
 		}
-		if ( stage.sound ) {
-			// A pulse selects a sample only after range and count admission.
-			// Resolve the shipped spark*.mp3 requests against the WAV bank.
-			const idStr shader = root + va( "_cue%d", i );
-			if ( !RunnerAudio( assets, shader, stage.refs, stage.refCount, multiplayer, false, media.sounds, work,
-							   output, owned ) ) {
+		if ( stage.sound || stage.decal ) {
+			if ( stage.sound ? !RunnerExplosionSound( media, stage, i, multiplayer )
+							 : !RunnerBurnMark( media, stage ) ) {
 				return false;
 			}
-			RunnerSound( fx, stage, shader );
 			continue;
 		}
 
@@ -151,7 +200,10 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 				const idStr suffix = va( "_s%d_%d", i, j );
 				// steam_jet's snowpuff2 is additive despite its TGA source.
 				assetReference_t source;
-				const idStr member = ref + ( stage.alpha || !assets.Find( ref + ".jpg", source ) ? ".tga" : ".jpg" );
+				const idStr		 member =
+					!ref.Icmp( "gfx/effects/rorangeShot" )
+						? idStr( "gfx/effects/rorange_shot.tga" )
+						: ref + ( stage.alpha || !assets.Find( ref + ".jpg", source ) ? ".tga" : ".jpg" );
 				if ( ref.Icmpn( "gfx/", 4 ) || !media.Image( suffix, member, stage.alpha ) ) {
 					return false;
 				}

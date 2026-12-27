@@ -10,6 +10,7 @@
 #include "../../vehicle/WalkerPose.h"
 #include "Fighter.h"
 #include "Ground.h"
+#include "Impact.h"
 #include "Damage.inl"
 #include "Effects.inl"
 
@@ -33,6 +34,9 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	// Both server and predicting pilot keep engine time during a timeout.
 	// An expired turbo deadline still anchors the recharge interval.
 	mpMatchShiftTimeOrigin( turboTime, deltaMsec );
+	for ( int i = 0; i < predictedSpeederImpacts.Num( ); ++i ) {
+		mpMatchShiftOptionalDeadline( predictedSpeederImpacts[ i ], deltaMsec );
+	}
 	if ( riderStrike.Valid( ) ) {
 		mpMatchShiftTimeOrigin( riderStrike.start, deltaMsec );
 		mpMatchShiftTimeOrigin( riderStrike.end, deltaMsec );
@@ -546,7 +550,8 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		gameLocal.Error( "Invalid mount model index %d on %s", choice, GetName( ) );
 		return;
 	}
-	if ( incoming != pilotSpawnId || life != pilotLife ) {
+	const bool changedPilot = incoming != pilotSpawnId || life != pilotLife;
+	if ( changedPilot ) {
 		ReleaseReplicaMP( );
 		pilotSpawnId = incoming;
 		pilotLife	 = life;
@@ -573,6 +578,23 @@ void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		fighterImpact.roll	= msg.ReadFloat( );
 		spawnArgs.SetInt( "impactDebounce", msg.ReadLong( ) );
 		ReadHyperspaceJK3MP( msg );
+	} else if ( predictedSpeederImpacts.Num( ) ) {
+		// Unlike fighter state, the speeder timer is client-local. Discard
+		// future contacts before resimulating from the received hull speed.
+		// The strict 200 ms gate permits at most one overlapping deadline.
+		int retained = 0;
+		for ( int i = 0; i < predictedSpeederImpacts.Num( ); ++i ) {
+			const int deadline = predictedSpeederImpacts[ i ];
+			if ( jkx::RetainSpeederImpactJK3MP( deadline, gameLocal.time, changedPilot ) ) {
+				retained = deadline;
+				break;
+			}
+		}
+		predictedSpeederImpacts.SetNum( retained ? 1 : 0 );
+		if ( retained ) {
+			predictedSpeederImpacts[ 0 ] = retained;
+		}
+		spawnArgs.SetInt( "impactDebounce", retained );
 	}
 	const int pose	= msg.ReadBits( 2 );
 	const int start = msg.ReadLong( );

@@ -1394,3 +1394,9 @@ Raven codemp FxScheduler rounds even fixed fractional counts and scales wide ran
 ### XL409 Classic Setup and gameplay
 
 NPC death bookkeeping retains the first-death guard. Raven DeathFX in codeJK2, code and codemp dispatches CLASS_SEEKER at currentOrigin with the upwards small explosion. The two env/small_explode sources match. Map profiles and the deployable bind fx_seeker_death. NPC death and deployed self damage converge on the same presentation helper. The SP camera check survives the native freeze but passive and BS_CINEMATIC actors keep their order. Academy MP uses the existing PVS effect event. Check exhaustion, interruption, restoration and one visible burst per death. Other droid effects and missing event samples remain separate.
+
+### XL411 Server information and frame events
+
+Raven bg_slidemove PM_VehicleImpact and OpenJK keep m_iHitDebounce in local Vehicle_t. Permit piloted speeder brush slowdown on the owning client and keep damage and impact feedback authoritative. Retain the overlapping 200 ms contact across a snapshot, discard future or previous-pilot contacts and shift retained deadlines on pause. No packet change. Check two clients before contact, at expiry and on pilot change. ET_TERRAIN still requires world collision from RMG.
+
+Runner graphs add 122 campaign placements. Outcast env/huge_explosion uses two simultaneous voices, rocket-first sheets and the authored burnmark image. Academy hugeexplosion1 uses extended attenuation and independent mark choices. Resolve powerbolt variants and absolute spout motion through native conversion. Check overlapping bursts and mark variation in motion. Traced electricity needs child endpoint propagation in converter and BSE.

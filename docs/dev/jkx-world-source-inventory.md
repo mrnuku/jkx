@@ -5393,3 +5393,7 @@ Reached_Train and CG_Mover keep secondary geometry on the parent visibility and 
 Academy MP g_misc and Q3_Play permit a named misc_model_breakable to receive AFFECT and PLAY_ROFF. Use authored visual angles in script reads, writes, first frame and loop. Server Think advances playback. Native static pose encoding carries visual orientation without rotating the collision box. SET frame cases in codemp g_ICARUScb explicitly reject SP frame operations. No retail MP PLAY_ROFF caller located. Test custom receiver, replacement and late join. Brush receivers, remote cues and ET_NPC rig setup remain separate.
 
 Both MP CG_Special paths call FX_DrawPortableShield each visible frame. Retain each native oriented line for 50 ms with its own pain shader. Viewer and instance gating, expiry, pause and restart govern scope. The native pool isolates lines from unrelated effect eviction. Verify overlapping samples, damage, expiry, late join and free or follow spectators live.
+
+### XL411 Server information and frame events
+
+Runner graphs add 122 campaign placements. Outcast env/huge_explosion uses two simultaneous voices, rocket-first sheets and the authored burnmark image. Academy hugeexplosion1 uses extended attenuation and independent mark choices. Resolve powerbolt variants and absolute spout motion through native conversion. Check overlapping bursts and mark variation in motion. Traced electricity needs child endpoint propagation in converter and BSE.

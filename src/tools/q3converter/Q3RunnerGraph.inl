@@ -140,7 +140,7 @@ struct bossShape_t {
 };
 
 static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain, bool sprite,
-							 bossShape_t *shape = NULL, idStr *primitiveName = NULL ) {
+							 bossShape_t *shape = NULL, idStr *primitiveName = NULL, bool repeatSounds = false ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -151,7 +151,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 	idToken key;
 	while ( lex.ReadToken( &key ) ) {
 		if ( key == "}" ) {
-			return ( !stage.sound || RunnerSoundPulse( stage.count[ 0 ], stage.count[ 1 ] ) ) &&
+			return ( !stage.sound || RunnerSoundPulse( stage.count[ 0 ], stage.count[ 1 ] ) ||
+					 ( repeatSounds && RunnerSoundVoices( stage.count[ 0 ], stage.count[ 1 ] ) == 2 ) ) &&
 				   ( stage.light || stage.shake || stage.refCount > 0 ) && stage.count[ 0 ] >= 0 &&
 				   stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 && stage.count[ 1 ] <= 1024 &&
 				   stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
@@ -383,7 +384,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 template<int capacity>
 static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
 							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false,
-							 bool rings = false, bool oriented = false, bool decals = false ) {
+							 bool rings = false, bool oriented = false, bool decals = false,
+							 bool repeatSounds = false ) {
 	num = 0;
 	assetReference_t source;
 	idList<byte>	 bytes;
@@ -437,7 +439,7 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		const bool sprite = stage.line || stage.ring || stage.oriented || !type.Icmp( "particle" );
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.shake && !stage.tail && !stage.electricity &&
 			   !sprite && !stage.decal ) ||
-			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL ) ) {
+			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL, NULL, repeatSounds ) ) {
 			return false;
 		}
 		stages[ count++ ] = stage;

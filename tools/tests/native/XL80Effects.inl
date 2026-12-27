@@ -53,6 +53,12 @@ static_assert( [] {
 static_assert( openq4::bse::SampleRavenSheet( 1, 7, 6, 1.0f ).first == 13 );
 static_assert( openq4::bse::SampleRavenSheet( 1, 7, 6, 1.0f ).next == -1 );
 static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, 1.0f ).first == -1 );
+// Outcast huge_explosion reverses the order of the two one-shot lists.
+static_assert( openq4::bse::SampleRavenSheet( 0, 7, 6, 1.0f ).first == 6 );
+static_assert( openq4::bse::SampleRavenSheet( 1, 7, 7, 1.0f ).first == -1 );
+// Academy powerbolt drops the narrow core before its outer glow.
+static_assert( !openq4::bse::RavenInRange( 501 * 501, 500, true ) &&
+			   openq4::bse::RavenInRange( 501 * 501, 1900, true ) );
 
 constexpr bool BowcasterConeXL( ) {
 	float		basis[ 3 ][ 3 ] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };

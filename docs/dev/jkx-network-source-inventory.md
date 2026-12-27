@@ -1152,3 +1152,7 @@ SV_DirectConnect in the pinned JK2MP and JK3MP servers checks challenge latency 
 Both MP CG_Special paths call FX_DrawPortableShield each visible frame. Retain each native oriented line for 50 ms with its own pain shader. Viewer and instance gating, expiry, pause and restart govern scope. The native pool isolates lines from unrelated effect eviction. Verify overlapping samples, damage, expiry, late join and free or follow spectators live.
 
 Academy MP g_misc and Q3_Play permit a named misc_model_breakable to receive AFFECT and PLAY_ROFF. Use authored visual angles in script reads, writes, first frame and loop. Server Think advances playback. Native static pose encoding carries visual orientation without rotating the collision box. SET frame cases in codemp g_ICARUScb explicitly reject SP frame operations. No retail MP PLAY_ROFF caller located. Test custom receiver, replacement and late join. Brush receivers, remote cues and ET_NPC rig setup remain separate.
+
+### XL411 Server information and frame events
+
+Raven bg_slidemove PM_VehicleImpact and OpenJK keep m_iHitDebounce in local Vehicle_t. Permit piloted speeder brush slowdown on the owning client and keep damage and impact feedback authoritative. Retain the overlapping 200 ms contact across a snapshot, discard future or previous-pilot contacts and shift retained deadlines on pause. No packet change. Check two clients before contact, at expiry and on pilot change. ET_TERRAIN still requires world collision from RMG.

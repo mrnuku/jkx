@@ -1009,7 +1009,10 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 	int numframes;
 	const bool replica = gameLocal.isClient && ent != NULL && ent->IsType( idAI::GetClassType() ) &&
 		static_cast< idAI * >( ent )->IsNetworkReplica();
-	const bool academyNPC = ent && ent->GetGameTitle( ) == jkx::GAME_JK3 && ent->IsType( idAI::Type );
+	const bool academyActor = ent && ent->GetGameTitle( ) == jkx::GAME_JK3 && ent->IsType( idActor::Type );
+	const bool academyNPC	= academyActor && ent->IsType( idAI::Type );
+	const bool ravenActor	= academyActor || ( ent && !gameLocal.isMultiplayer &&
+												ent->GetGameTitle( ) == jkx::GAME_JK2 && ent->IsType( idActor::Type ) );
 
 	numframes = anims[ 0 ]->NumFrames();
 
@@ -1040,6 +1043,17 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 									 ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( idActor::Type );
 			const bool lower = command.type == FC_SOUND_LOWER || command.type == FC_JKX_EFFECT_LOWER;
 			if ( !owner.Accepts( upperSound || upperEffect, lower, step, hiddenActor ) ) {
+				continue;
+			}
+			// Only imported presentation cues have Raven's missed-frame
+			// window. Never drop gameplay callbacks or native Q4 commands.
+			if ( ravenActor && ( upperSound || upperEffect || lower || ( step && academyActor ) ) &&
+				 !jkx::AnimationCueFrame( from, to, frame, UsesAuthoredLoop( ) ) ) {
+				// idAI::FootStep also dispatches an independent server script.
+				if ( step && academyNPC && !replica ) {
+					idAI *actor = static_cast<idAI *>( ent );
+					actor->ExecScriptFunction( actor->funcs.footstep );
+				}
 				continue;
 			}
 

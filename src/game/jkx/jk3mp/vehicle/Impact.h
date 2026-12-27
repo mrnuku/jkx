@@ -17,6 +17,14 @@ constexpr bool OwnImpactMissileJK3MP( bool server, bool pilotOwned, bool vehicle
 	return server ? pilotOwned : vehicleOwned;
 }
 
+// PM_VehicleImpact keeps m_iHitDebounce in Vehicle_t on each side.
+// Only a contact at or before the snapshot can gate the replayed commands.
+constexpr int ImpactDelayJK3MP = 200;
+
+constexpr bool RetainSpeederImpactJK3MP( int deadline, int snapshot, bool changedPilot ) {
+	return !changedPilot && deadline >= snapshot && deadline - ImpactDelayJK3MP <= snapshot;
+}
+
 struct vehicleImpactMP_t {
 	int	 selfDamage;
 	int	 targetDamage;

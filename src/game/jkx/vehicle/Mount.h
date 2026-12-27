@@ -137,6 +137,7 @@ private:
 	int			   boardingStart = 0;
 	int			   pilotSpawnId	 = 0;
 	int			   pilotLife	 = 0;
+	idList<int>	   predictedSpeederImpacts;
 	int			   modelChoice	 = -1;
 	idRenderModel *exhaustModel	 = NULL;
 	int			   exhaustHandle = -1;

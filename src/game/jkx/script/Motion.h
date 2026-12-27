@@ -46,6 +46,12 @@ constexpr bool RoffTrackValid( int frames, int interval, bool arena = false ) {
 	return frames >= ( arena ? 1 : 2 ) && frames <= 512 && interval >= 50 && interval <= 1000;
 }
 
+// Once origin2 and angles2 have been restored, another plain loop
+// in the same frame starts from that restored pose too.
+constexpr int RoffRestart( int pending, int request ) {
+	return pending == 2 ? pending : request;
+}
+
 constexpr int RoffLoop( const char *note ) {
 	if ( note[ 0 ] != 'l' || note[ 1 ] != 'o' || note[ 2 ] != 'o' || note[ 3 ] != 'p' ) {
 		return 0;

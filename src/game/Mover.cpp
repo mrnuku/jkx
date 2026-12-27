@@ -1696,35 +1696,40 @@ void idEntity::UpdateRoff( ) {
 		// Both releases read the first note. OpenJK Academy iterates the
 		// entire frame's list, while Outcast retains the original behavior.
 		const int limit = jkx::RoffNoteCount( count, !arena && GetGameTitle( ) == jkx::GAME_JK2 );
+		// CROFFSystem::ProcessNote walks the entire frame. A loop request
+		// must not discard a later reset or a simultaneous client cue.
+		int loop = 0;
 		for ( int n = 0; n < limit; ++n ) {
 			const char *note = data.GetString( va( "roff_%d_%d_note%d", clip, i, n ) );
-			const int	loop = arena ? jkx::RoffLoop( note ) : 0;
-			if ( !loop &&
-				 jkx::RoffClientCues( arena, GetGameTitle( ) == jkx::GAME_JK2, spawnArgs.GetBool( "roff_looped" ) ) ) {
+			const int	request = arena ? jkx::RoffLoop( note ) : 0;
+			if ( request ) {
+				loop = jkx::RoffRestart( loop, request );
+				continue;
+			}
+			if ( jkx::RoffClientCues( arena, GetGameTitle( ) == jkx::GAME_JK2, spawnArgs.GetBool( "roff_looped" ) ) ) {
 				// G_Roff uses the previous trajectory base. Outcast MP plays
 				// the cue at the sampled client pose. Use the existing Q4
 				// event transports so only one clock advances the track.
 				const int previous = arena ? i : Max( 0, i - 1 );
 				PlayRoffNote( *this, note, base + data.GetVector( va( "roff_%d_%d_pos", clip, previous ) ),
 							  angles + data.GetAngles( va( "roff_%d_%d_ang", clip, previous ) ) );
-				continue;
 			}
-			if ( loop ) {
-				// G_ROFF_NotetrackCallback restarts without local translation.
-				// Any argument restores the very first pose before the restart.
-				const idVec3   restart = loop == 2 ? spawnArgs.GetVector( "roff_initial_origin" )
-												   : base + data.GetVector( va( "roff_%d_%d_pos", clip, i ) ) * axis;
-				const idAngles facing  = loop == 2 ? spawnArgs.GetAngles( "roff_initial_angles" )
-												   : angles + data.GetAngles( va( "roff_%d_%d_ang", clip, i ) );
-				spawnArgs.SetVector( "roff_base_origin", restart );
-				spawnArgs.SetAngles( "roff_base_angles", facing );
-				spawnArgs.SetBool( "roff_looped", true );
-				spawnArgs.SetInt( "roff_start", gameLocal.time );
-				spawnArgs.SetInt( "roff_next_note", 0 );
-				SetOrigin( restart );
-				SetRoffAngles( *this, facing );
-				return;
-			}
+		}
+		if ( loop ) {
+			// G_ROFF_NotetrackCallback restarts without local translation.
+			// Any argument restores the very first pose before the restart.
+			const idVec3   restart = loop == 2 ? spawnArgs.GetVector( "roff_initial_origin" )
+											   : base + data.GetVector( va( "roff_%d_%d_pos", clip, i ) ) * axis;
+			const idAngles facing  = loop == 2 ? spawnArgs.GetAngles( "roff_initial_angles" )
+											   : angles + data.GetAngles( va( "roff_%d_%d_ang", clip, i ) );
+			spawnArgs.SetVector( "roff_base_origin", restart );
+			spawnArgs.SetAngles( "roff_base_angles", facing );
+			spawnArgs.SetBool( "roff_looped", true );
+			spawnArgs.SetInt( "roff_start", gameLocal.time );
+			spawnArgs.SetInt( "roff_next_note", 0 );
+			SetOrigin( restart );
+			SetRoffAngles( *this, facing );
+			return;
 		}
 		spawnArgs.SetInt( "roff_next_note", i + 1 );
 	}

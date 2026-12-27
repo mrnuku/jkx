@@ -2727,6 +2727,18 @@ int main() {
         CHECK(scan.detailIndex==0 && join->state["join.info.available"]=="1" && join->state["join.info.academy"]=="1");
         CHECK(!join->named.empty() && join->named.back()=="joinInfoShow");
         join->state["join.info.open"]="1";
+        CampaignSoundWorld infoAudio;
+        s.menuSoundWorld=&infoAudio;
+        s.HandleRetainedSessionRequest(join, "joinInfo");
+        CHECK(infoAudio.sounds.size()==1 && infoAudio.sounds.back()=="sound/jk3/interface/button1");
+        s.HandleRetainedSessionRequest(join, "joinInfoEscape");
+        CHECK(infoAudio.sounds.size()==2 && infoAudio.sounds.back()=="sound/jk3/interface/esc" && join->named.back()=="joinInfoHide");
+        s.HandleRetainedSessionRequest(join, "joinInfoDone");
+        CHECK(infoAudio.sounds.size()==3 && infoAudio.sounds.back()=="sound/jk3/interface/button1");
+        join->state["join.info.academy"]="0";
+        s.HandleRetainedSessionRequest(join, "joinInfoEscape");
+        CHECK(infoAudio.sounds.size()==3);
+        s.menuSoundWorld=nullptr;
         scan.servers[0] = firstServer; ++scan.revision;
         scan.detailIndex = -1;
         s.HandleRetainedSessionRequest(join, "joinInfo");
@@ -6339,7 +6351,8 @@ def check_join_game(menu: str) -> None:
     page = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/joingame.rui').read_text(encoding='utf-8'), flags=re.M))
     assert page['detail'] == {'state': 'join.detail', 'none': -1}, page['detail']
     assert {'info-done', 'info-refresh', 'info-frame', 'info-blue', 'info-player31', 'server-info'} <= nodes
-    assert 'joinInfo' in commands and 'joinInfoHide' in page['events']
+    assert {'joinInfo', 'joinInfoDone', 'joinInfoEscape'} <= set(commands) and 'joinInfoHide' in page['events']
+    assert {'info-desc2', 'info-desc4'} <= nodes
     rows = {}
     stack = [page['root']]
     while stack:

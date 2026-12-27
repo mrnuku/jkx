@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer Server Information shows each game’s original button highlights and contextual help. Refresh Classic controls to install the new translations.
+- Academy multiplayer speeders react to wall impacts locally. Hidden passengers follow the vehicle’s view.
+- Campaign explosions regain layered sounds and burn marks on newly converted maps. Skipped animation frames no longer replay distant sound cues.
+
 - Classic Setup keeps the selected section highlighted. Academy’s menu movie continues into New Game and reopens at full size.
 - Multiplayer shield hits retain their short overlapping flashes. Academy NPCs launch flechette grenades on independent arcs.
 - Reconvert affected maps for restored smoke, sparks, steam and explosions, including the T2 Wedge sequence.

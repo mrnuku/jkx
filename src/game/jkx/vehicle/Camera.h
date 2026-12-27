@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// CG_PredictPlayerState bolts non-pilots to the interpolated hull. The
+// hidden passenger seats have no independently controlled turret view.
+constexpr bool SeatHullAnglesJK3MP( bool freeFlight, int position, bool hiddenFighter ) {
+	return freeFlight || ( position > 0 && hiddenFighter );
+}
+
 // CG_UpdateThirdPersonCameraDamp chooses a tight camera for vehicles
 // inside the nonzero cvar branch. Zero holds the eye until a reset.
 constexpr float SeatDampingJK3MP( float setting, bool hyperspace ) {

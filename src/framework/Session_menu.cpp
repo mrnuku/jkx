@@ -15210,6 +15210,16 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 	gui->SetStateBool( "join.info.available", arena );
 	gui->SetStateBool( "join.info.academy", arena && servers[ index ].academyMap );
 	if ( arena ) {
+		const int	first	   = servers[ index ].academyMap ? 91210966 : 90070958;
+		const char *fallback[] = { "#str_200260", "#str_200028", "", "#str_232772", "" };
+		for ( int i = 0; i < 5; ++i ) {
+			const idStr token = va( "#str_%d", first + i );
+			const idStr text  = common->GetLanguageDict( )->GetString( token );
+			gui->SetStateString( va( "join.info.label%d", i ),
+								 text.IsEmpty( ) || text == token
+									 ? ( *fallback[ i ] ? common->GetLanguageDict( )->GetString( fallback[ i ] ) : "" )
+									 : text.c_str( ) );
+		}
 		for ( int i = 0; i + 2 < roster.Num( ); i += 3 ) {
 			gui->SetStateString( va( "join.info.number%d", i / 3 ), va( "%d", i / 3 ) );
 			gui->SetStateString( va( "join.info.score%d", i / 3 ), roster[ i ].c_str( ) );
@@ -15320,6 +15330,18 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	const bool pick			   = !idStr::Icmp( request, "joinPick" );
 	const bool favoriteRequest = !idStr::Icmp( request, "joinFavorite" );
 	int		   chosen		   = -1;
+	const bool escape		   = !idStr::Icmp( request, "joinInfoEscape" );
+	if ( escape || !idStr::Icmp( request, "joinInfoDone" ) ) {
+		if ( gui->State( ).GetBool( "join.info.open" ) ) {
+			// Outcast has no escape cue and the PC archives omit misc/nomenu.
+			if ( menuSoundWorld && gui->State( ).GetBool( "join.info.academy" ) ) {
+				menuSoundWorld->PlayShaderDirectly( escape ? "sound/jk3/interface/esc"
+														   : "sound/jk3/interface/button1" );
+			}
+			gui->HandleNamedEvent( "joinInfoHide" );
+		}
+		return;
+	}
 	const bool status		   = !idStr::Icmp( request, "joinInfo" );
 	if ( pick || join || favoriteRequest || status ) {
 		// Input can precede this frame's menu update. A refresh may have
@@ -15347,8 +15369,16 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		if ( status ) {
 			servers.RequestServerDetails( chosen );
 			PublishRetainedJoinGame( gui );
-			if ( gui->State( ).GetBool( "join.info.available" ) && !gui->State( ).GetBool( "join.info.open" ) ) {
-				gui->HandleNamedEvent( "joinInfoShow" );
+			if ( gui->State( ).GetBool( "join.info.available" ) ) {
+				const bool opening = !gui->State( ).GetBool( "join.info.open" );
+				const bool academy = gui->State( ).GetBool( "join.info.academy" );
+				if ( menuSoundWorld && ( opening || academy ) ) {
+					menuSoundWorld->PlayShaderDirectly( academy ? "sound/jk3/interface/button1"
+																: "sound/jk2/interface/button1" );
+				}
+				if ( opening ) {
+					gui->HandleNamedEvent( "joinInfoShow" );
+				}
 			}
 			return;
 		}

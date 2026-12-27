@@ -1997,6 +1997,13 @@ def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list) -
 def _server_info(doc: Document) -> dict:
     """Both serverinfo_popmenu layouts use a 360-unit frame and a 16-unit row pitch."""
     academy = _s("join.info.academy")
+    # The browser already publishes row focus through join.detail. Keep
+    # dialog help subjects outside the selectable server range.
+    for i in range(5):
+        doc.state[f"join.info.label{i}"] = {"type": "string", "initial": ""}
+    for action in ("joinInfoDone", "joinInfoEscape"):
+        doc.session(action, action)
+    doc.events["joinInfoBack"] = [{"op": "action", "action": "joinInfoEscape"}]
     doc.events["joinInfoHide"] = [{"op": "setState", "values": {"join.info.open": False}}]
     doc.events["joinInfoShow"] = [{"op": "setState", "values": {"join.info.open": True}}]
 
@@ -2007,20 +2014,40 @@ def _server_info(doc: Document) -> dict:
         return node
 
     def button(ident, key, props, close=False):
-        bg = artwork(ident + "-bg", "menu_buttonback", {**FULL, "opacity": number(1)})
+        # Academy moves the shared button_glow across the frame. The wider
+        # highlight never changes the two adjacent 170-unit input rectangles.
+        bg = artwork(ident + "-bg", "menu_buttonback", {
+            **absolute(left=0, top=0, width=255, height=45), "opacity": number(0)})
+        for prop, jo, ja in (("left", 0, -15), ("width", 255, 300), ("height", 45, 42)):
+            doc.bind(ident + ".glow." + prop, bg["id"], prop, _sel(academy, ja, jo))
         labels = []
         for game, tint in (("jk2", [.65, .65, 1, 1]), ("jk3", [1, .682, 0, 1])):
             lid = ident + "-" + game
             labels.append(label(lid, key, {**FULL, "display": keyword("block"), **typeface("profont", 18, 45, tint),
                                            "text-align": keyword("center"), "pointer-events": keyword("none")}))
+            doc.bind(lid + ".text", lid, "text", _s("join.info.label3" if close else "join.info.label1"))
             doc.bind(lid + ".display", lid, "display", _sel(academy if game == "jk3" else _not(academy), "block", "none"))
         states = doc.states(ident, {
-            state: [(bg["id"], "opacity", number(1 if hot else .45))] + [
+            state: [(bg["id"], "opacity", number(1 if hot else 0))] + [
                 (node["id"], "color", colour([1, 1, 1, 1]) if hot else node["properties"]["color"]) for node in labels]
             for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
         })
         return group(ident, props, [bg, *labels], control={"role": "button", "label": key, "states": states,
-                     **({"event": "joinInfoHide"} if close else {"action": "joinInfo"})})
+                     "detail": JOIN_ROWS + (4 if close else 2), "action": "joinInfoDone" if close else "joinInfo"})
+
+    def hint(slot):
+        ident = f"info-desc{slot}"
+        node = label(ident, PLACEHOLDER, {
+            **absolute(left=0, top=495, width=540, height=30),
+            **typeface("profont", 15, 30, [.235, .882, .847, 1]),
+            "text-align": keyword("center"), "display": keyword("none"),
+            "pointer-events": keyword("none"), "overflow": keyword("hidden")})
+        doc.bind(ident + ".text", ident, "text", _s(f"join.info.label{slot}"))
+        doc.bind(ident + ".show", ident, "display", _sel(_eq(_s("join.detail"), JOIN_ROWS + slot), "block", "none"))
+        doc.bind(ident + ".color", ident, "color",
+                 [_sel(academy, 1, .235), _sel(academy, .682, .882), _sel(academy, 0, .847), _sel(academy, .8, 1)])
+        doc.bind(ident + ".top", ident, "top", _sel(academy, 495, 492))
+        return node
 
     frame = artwork("info-frame", "menu_box_ingame", FULL, outcast=True)
     blue = group("info-blue", {**FULL, "display": keyword("none"), "box-sizing": keyword("border-box"), "border-width": length(1.5),
@@ -2029,6 +2056,7 @@ def _server_info(doc: Document) -> dict:
     band = absolute(left=15, top=7.5, width=510, height=30)
     heading = label("info-title", "#str_200260", {**band, **typeface("profont", 19, 30, [1, 1, 1, 1]),
                                                   "text-align": keyword("center")})
+    doc.bind("info-title.text", "info-title", "text", _s("join.info.label0"))
     doc.bind("info-title.color", "info-title", "color", [_sel(academy, .549, 1), _sel(academy, .854, 1), 1, 1])
     rows = []
 
@@ -2076,9 +2104,10 @@ def _server_info(doc: Document) -> dict:
     panel = group("info-panel", {**absolute(top=90, width=540, height=540), "left": length(50, "%"),
                   "margin-left": length(-270)}, [frame, blue, artwork("info-band", "menu_blendbox", band), heading, box,
                   button("info-refresh", "#str_200028", absolute(left=15, top=465, width=255, height=45)),
-                  button("info-done", "#str_232772", absolute(left=270, top=465, width=255, height=45), True)])
+                  button("info-done", "#str_232772", absolute(left=270, top=465, width=255, height=45), True),
+                  hint(2), hint(4)])
     modal = group("join-info", {**FULL, "display": keyword("none")}, [panel],
-                  modal={"initialFocus": "info-done", "back": "joinInfoHide"})
+                  modal={"initialFocus": "info-done", "back": "joinInfoBack"})
     doc.bind("join-info.display", "join-info", "display", _sel(_s("join.info.open"), "block", "none"))
     return modal
 

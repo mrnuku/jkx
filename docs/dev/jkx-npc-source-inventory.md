@@ -6453,3 +6453,7 @@ Raven DeathFX in codeJK2, code and codemp dispatches CLASS_SEEKER at currentOrig
 ### XL410 Classic menus and arena effects
 
 Academy MP WP_FlechetteMainFire and AltFire give primary pellets 5 to 8 bounces. Trace the alternate origin once and sample both grenade launches independently at 700 to 1400 speed, 8 to 12 degrees lift and two degrees yaw either way. Check shoot distance, blast safety and replicas live. The shipped SP_NPC_Jedi trainer and ordinary Jedi pair precede OpenJK random modular students.
+
+### XL411 Server information and frame events
+
+CG_PlayerAnimSounds and CG_PlayerAnimEvents allow exact keys or crossed keys within three frames of an endpoint. After a loop only the outgoing tail and exact arrival qualify. Converted reversed ranges run in playback order. CallFrameCommands filters only imported presentation events on campaign actors and Academy arena actors. Preserve authoritative footstep callbacks. Check channel replacement, network playback and contact depth separately. Missing Outcast samples and the Academy t1_sour cast remain separate. Arena CGAME ignores FIRE and MOVE.

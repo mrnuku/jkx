@@ -384,6 +384,8 @@ bool SessionMenuCommand(const std::string& command) {
 													"createCycleDeleteSaved",
 													"joinBack",
 													"joinInfo",
+													"joinInfoDone",
+													"joinInfoEscape",
 													"joinPick",
 													"joinServer",
 													"joinSpectate",
