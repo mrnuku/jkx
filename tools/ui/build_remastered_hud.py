@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 
 import build_retained_screens as ui
-from jkx_mission_select import mission_select_document
+from jkx_mission_select import mission_loadout_document, mission_select_document
 from remastered_hud_base import (AND, NOT, S, HudDocument, anchor, beyond_minimal, gameplay_root, join_events, layout_state,
                                  op, sel, status_scale, u)
 from remastered_hud_groups import (boss_bar, dev_readouts, hit_indicator, interactive_brackets, missile_chevron, notices,
@@ -164,6 +164,7 @@ DOCUMENTS = {
 }
 
 JKX_DOCUMENTS = {
+    "mission_loadout.rui": mission_loadout_document,
     "mission_select.rui": mission_select_document,
     "remastered_objectives.rui": lambda: objectives_document(strogg=False, hide_empty_shot=True),
     "remastered_objectives_strogg.rui": lambda: objectives_document(strogg=True, hide_empty_shot=True),

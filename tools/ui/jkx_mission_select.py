@@ -1,12 +1,12 @@
-"""Academy mission selection, briefing and results on the centered 640 by 480 menu canvas."""
+"""Academy mission selection, briefing, loadout and results on the centered 640 by 480 menu canvas."""
 from __future__ import annotations
 
 import build_retained_screens as ui
 from remastered_hud_base import BOUND_TEXT, HudDocument, S, num, op, play, tr, u
 
 
-def mission_select_document() -> dict:
-    doc = HudDocument("jkx.mission_select")
+def _mission_document(ident: str, build_layers) -> dict:
+    doc = HudDocument(ident)
     white = [1, 1, 1, 1]
 
     def slot(name: str, size: float = 0) -> dict:
@@ -20,24 +20,26 @@ def mission_select_document() -> dict:
             if size and axis == "h":
                 doc.bind(name + ".line", name, "line-height", length)
         tint = [S(doc.number(name + "_" + channel, 1)) for channel in "rgba"]
-        if name == "briefingPanel":
-            props.update({"background-color": ui.colour(white), "border-width": ui.length(u(1)),
-                          "box-sizing": ui.keyword("border-box"),
-                          "border-color": ui.colour([0, 0, .8, 1])})
+        if name in ("briefingPanel", "helpOuter", "helpInner"):
+            props["background-color"] = ui.colour(white)
+            if name == "briefingPanel":
+                props.update({"border-width": ui.length(u(1)), "box-sizing": ui.keyword("border-box"),
+                              "border-color": ui.colour([0, 0, .8, 1])})
             doc.bind(name + ".tint", name, "background-color", tint)
             return ui.group(name, props, [])
         doc.bind(name + ".tint", name, "color" if size else "image-color", tint)
         if size:
-            left = name.startswith(("row", "line")) or name in ("planet", "primaryLeft", "backLeft")
+            line = name.startswith(("line", "helpLine"))
+            left = line or name.startswith("row") or name in ("planet", "primaryLeft", "backLeft")
             props.update(ui.typeface("lowpixel", u(size), u(size), white))
             props.update({"text-align": ui.keyword("left" if left else "center"), "white-space": ui.keyword("nowrap")})
-            if name.startswith("line"):
+            if line:
                 points = S(doc.number(name + "_size", size))
                 doc.bind(name + ".size", name, "font-size", op("*", u(1), points))
             doc.bind(name + ".text", name, "text", S(doc.string(name + "_text")))
             return ui.label(name, BOUND_TEXT, props)
         # Match the two scrolling galaxy layers and the additive Classic overlay.
-        if name in ("glow", "scanlines"):
+        if name in ("glow", "helpGlow", "scanlines"):
             props["image-blend"] = ui.keyword("additive")
         if name in ("grid", "trim", "scanlines"):
             axis = "image-offset-y" if name == "scanlines" else "image-offset-x"
@@ -51,6 +53,20 @@ def mission_select_document() -> dict:
         doc.bind(name + ".image", name, "image", S(doc.string(name + "_image")))
         return ui.picture(name, "", props, fit="fill")
 
+    layers = build_layers(slot)
+    layers.extend((slot("scanlines"), slot("failure", 12.8), slot("pointer")))
+    # Standalone retained documents enter through onInit, without a HUD peer.
+    doc.on("onInit", *doc.joins)
+    canvas = ui.group("mission-canvas", {
+        **ui.absolute(left=ui.length(50, "%"), top=ui.length(50, "%"), width=u(640), height=u(480)),
+        "margin-left": ui.length(-u(320)), "margin-top": ui.length(-u(240)),
+        "overflow": ui.keyword("hidden"), "display": ui.keyword("block"),
+    }, layers)
+    root = ui.group("mission-root", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1])}, [canvas])
+    return doc.build(root, {"canvas": {"height": u(480), "minWidth": u(640)}})
+
+
+def _selection_layers(slot) -> list:
     layers = [slot(name) for name in ("background", "grid", "trim", "frame", "panel", "stars", "galaxy", "closeStars")]
     layers.extend(slot(f"marker{i}") for i in range(5))
     layers.extend((slot("planetFrame"), slot("briefingPanel"), slot("glow"), slot("activeMarker")))
@@ -63,15 +79,27 @@ def mission_select_document() -> dict:
     layers.extend(slot(name, 12.8) for name in ("secrets", "saberUse", "forceUse", "nextButton", "backLeft"))
     layers.extend(slot(name, 11.2) for name in ("primary", "primaryLeft"))
     layers.extend(slot(f"line{i}", 12.48) for i in range(16))
-    layers.extend(slot(name) for name in ("upArrow", "downArrow", "scrollTrack", "scrollThumb", "scanlines"))
-    layers.extend((slot("failure", 12.8), slot("pointer")))
+    layers.extend(slot(name) for name in ("upArrow", "downArrow", "scrollTrack", "scrollThumb"))
+    return layers
 
-    # Standalone retained documents enter through onInit, without a HUD peer.
-    doc.on("onInit", *doc.joins)
-    canvas = ui.group("mission-canvas", {
-        **ui.absolute(left=ui.length(50, "%"), top=ui.length(50, "%"), width=u(640), height=u(480)),
-        "margin-left": ui.length(-u(320)), "margin-top": ui.length(-u(240)),
-        "overflow": ui.keyword("hidden"), "display": ui.keyword("block"),
-    }, layers)
-    root = ui.group("mission-root", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1])}, [canvas])
-    return doc.build(root, {"canvas": {"height": u(480), "minWidth": u(640)}})
+
+def _loadout_layers(slot) -> list:
+    layers = [slot("background")]
+    for i in range(18):
+        layers.extend((slot(f"hex{i}"), slot(f"power{i}")))
+    layers.extend((slot("preview"), slot("heading", 12.8), slot("title", 16), slot("glow")))
+    layers.extend(slot(name, 12.8) for name in ("backButton", "nextButton", "helpButton"))
+    layers.extend(slot(f"line{i}", 12.48) for i in range(16))
+    layers.extend(slot(name) for name in ("upArrow", "downArrow", "scrollTrack", "scrollThumb"))
+    layers.extend((slot("helpOuter"), slot("helpInner"), slot("helpTitle", 12.8),
+                   slot("helpGlow"), slot("helpDone", 12.8)))
+    layers.extend(slot(f"helpLine{i}", 12.48) for i in range(16))
+    return layers
+
+
+def mission_select_document() -> dict:
+    return _mission_document("jkx.mission_select", _selection_layers)
+
+
+def mission_loadout_document() -> dict:
+    return _mission_document("jkx.mission_loadout", _loadout_layers)

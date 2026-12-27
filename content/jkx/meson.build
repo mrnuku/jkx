@@ -177,6 +177,7 @@ runtime_data = [
   ['effects', 'repeater_wall_spark.fx'],
   ['materials', 'wall_sparks.mtr'],
   ['def', 'probe_runtime.def'],
+  ['guis/hud', 'mission_loadout.rui'],
   ['guis/hud', 'mission_select.rui'],
   ['guis/hud', 'remastered_objectives.rui'],
   ['guis/hud', 'remastered_objectives_strogg.rui'],
