@@ -49,6 +49,28 @@ struct nameFieldMP_t {
 		}
 	}
 
+	constexpr void StartEdit( bool academy ) {
+		MoveCursor( 0 );
+		editing = true;
+		// Outcast forces overstrike on both Enter and mouse activation.
+		// OpenJK's Academy UI instead keeps the current Insert mode.
+		if ( !academy ) {
+			overstrike = true;
+		}
+	}
+
+	constexpr bool FinishEdit( bool academy, bool acceptOrEscape, bool primaryOutside ) {
+		// OpenJK treats a primary click outside the field like Enter.
+		// Consume that click before the newly pointed button can run.
+		const bool consumed = acceptOrEscape || ( academy && primaryOutside );
+		if ( academy && consumed ) {
+			overstrike = false;
+		}
+		paintOffset = 0;
+		editing		= false;
+		return consumed;
+	}
+
 	constexpr void Remove( bool back ) {
 		if ( back ) {
 			if ( cursor == 0 ) {

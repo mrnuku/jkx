@@ -313,13 +313,9 @@ static bool EditSetupNameMP( const char *action, int key, bool move ) {
 		name.overstrike = !name.overstrike;
 	} else {
 		const bool done = !idStr::Icmp( action, "escape" ) || !idStr::Icmp( action, "enter" );
-		if ( forceMenu.academy && done ) {
-			name.overstrike = false;
-		}
-		name.paintOffset = 0;
-		name.editing	 = false;
+		const bool outside = !idStr::Icmp( action, "click" ) && !SetupContainsMP( playerSetup.Rect( "namefield" ) );
 		ui_playerNameEdit.SetInteger( 0 );
-		return done;
+		return name.FinishEdit( forceMenu.academy, done, outside );
 	}
 	return true;
 }
@@ -400,8 +396,11 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 		return;
 	}
 	if ( key == control::NAME && accept ) {
-		playerSetup.name.MoveCursor( 0 );
-		playerSetup.name.editing = true;
+		// Academy runs namefield's action on either mouse button, not Enter.
+		if ( forceMenu.academy && forceMenu.pointer ) {
+			ArenaMenuSoundMP( "button1" );
+		}
+		playerSetup.name.StartEdit( forceMenu.academy );
 		ui_playerNameEdit.SetInteger( forceMenu.academy ? 2 : 1 );
 		return;
 	}

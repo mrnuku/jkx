@@ -5849,6 +5849,7 @@ static_assert( jkx::CreditScroll( 15000 ) == 480 );
 #include "NamePaintTest.inl"
 #include "ControlBindingTest.inl"
 #include "X6NameFieldTest.inl"
+#include "NameEditXL.inl"
 static_assert( jkx::PlayClosingMovie( false, false ) );
 static_assert( !jkx::PlayClosingMovie( false, true ) );
 static_assert( !jkx::PlayClosingMovie( true, false ) );

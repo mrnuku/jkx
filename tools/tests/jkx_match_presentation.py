@@ -310,7 +310,9 @@ def run(args, title, stamp):
                      "forceMenu move 265 -210" if title == "jk2" else "forceMenu move 196 -123",
                      "forceMenu click", "forceMenu release", "forceMenu move -640 -480",
                      "forceMenu move 220 90" if title == "jk2" else "forceMenu move 80 66",
-                     "forceMenu click", "forceMenu release", "forceMenu char 88", "forceMenu char 8",
+                     "forceMenu click", "forceMenu release",
+                     *(["forceMenu insert"] if title == "jk2" else []),  # Outcast starts in overstrike.
+                     "forceMenu char 88", "forceMenu char 8",
                      "forceMenu end", "forceMenu char 81", "forceMenu enter", "waitMsec 500",
                      shot("edited"), "wait 6", "forceMenu move -640 -480",
                      f"forceMenu move {410 if title == 'jk2' else 330} 364", "forceMenu click",
