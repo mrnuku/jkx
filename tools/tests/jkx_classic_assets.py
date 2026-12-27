@@ -579,6 +579,21 @@ def check_saber_setup(game):
     images = ["menu_box_dark.tga", "scrollbar.jpg", "scrollbar_thumb.jpg",
               "scrollbar_arrow_up_a.tga", "scrollbar_arrow_dwn_a.tga", "menu_buttonback.jpg", "menu_blendbox.jpg"]
     images.extend(f"saber_icon_{color}.jpg" for color in ("blue", "green", "orange", "purple", "yellow", "red"))
+    name = "guis/hud/saber_campaign.rui"
+    with zipfile.ZipFile(game / "jkx.pk4") as package:
+        data = package.read(name)
+    if data != (ROOT / "content/jkx" / name).read_bytes():
+        raise ValueError("Stale Academy campaign saber screen")
+    campaign = json.loads(data[data.index(b"{"):])
+    states = {b["id"]: b["value"] for b in campaign["bindings"]}
+    if (states["second-colors.show"]["args"][0] != {"state": "dual"}
+            or states["styles.show"]["args"][0] != {"state": "styleOnly"}
+            or states["creation.show"]["args"][0] != {"op": "!", "args": [{"state": "styleOnly"}]}):
+        raise ValueError("Campaign creation and style reward visibility disagree")
+    art = {v["state"] for key, v in states.items() if key.endswith(".image")}
+    if len(art) != 9:
+        raise ValueError("Missing Academy saber menu artwork")
+    images.extend(key + (".jpg" if key == "sabermenu_back" else ".tga") for key in sorted(art))
     for image in images:
         material = f"jk3/saber_menu/{Path(image).stem}\n"
         _, found, tail = menu.partition(material)

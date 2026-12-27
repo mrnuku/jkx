@@ -25,17 +25,6 @@ const char *HiltLabel( const char *name ) {
 	return profile ? profile->GetString( "name" ) : SaberLabel( 24 );
 }
 
-void SaberChoice( const char *label, int x, int y, int width, bool selected, bool focused ) {
-	if ( focused ) {
-		SaberArt( "menu_buttonback", x, y, width, 16 );
-	}
-	jkxClassicMatchHud::Text( label, x + width / 2, y + 8, width - 6,
-							  focused	 ? colorWhite
-							  : selected ? idVec4( 1, .68f, 0, 1 )
-										 : idVec4( .61f, .61f, .96f, 1 ),
-							  1.1f );
-}
-
 // Menu_UpdatePosition adds the menu border before Item_SetScreenCoords
 // adds the item's own border. The same offsets apply to the mouse bounds.
 void SaberBorderMP( int x, int y, int width, int height, const idVec4 &color ) {
@@ -45,29 +34,34 @@ void SaberBorderMP( int x, int y, int width, int height, const idVec4 &color ) {
 	ForcePanelMP( x + width - 1, y + 1, 1, height - 2, color );
 }
 
-void SaberFrameMP( const jkx::saberMenu_t &menu, bool dual, int focus, int over ) {
+void BindSaberDocument( idUserInterface *&document, const char *path, const char *const *images,
+						const char *const *keys, int count ) {
 	const bool retained = cvarSystem->GetCVarBool( "ui_retained" );
-	if ( !retained && menu.document ) {
-		uiManager->DeAlloc( menu.document );
-		menu.document = NULL;
+	if ( !retained && document ) {
+		uiManager->DeAlloc( document );
+		document = NULL;
 	}
-	if ( retained && !menu.document ) {
-		menu.document = uiManager->FindGui( "guis/hud/saber_setup.rui", true, true );
-		if ( menu.document ) {
-			const char *const keys[]   = { "background", "up", "track", "down", "thumb" };
-			const char *const images[] = { "menu_box_dark", "scrollbar_arrow_up_a", "scrollbar",
-										   "scrollbar_arrow_dwn_a", "scrollbar_thumb" };
-			for ( int i = 0; i < 5; ++i ) {
+	if ( retained && !document ) {
+		document = uiManager->FindGui( path, true, true );
+		if ( document ) {
+			for ( int i = 0; i < count; ++i ) {
 				const idMaterial *image = declManager->FindMaterial( va( "jk3/saber_menu/%s", images[ i ] ), false );
 				if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
-					uiManager->DeAlloc( menu.document );
-					menu.document = NULL;
+					uiManager->DeAlloc( document );
+					document = NULL;
 					break;
 				}
-				menu.document->SetStateString( keys[ i ], image->ImageName( ) );
+				document->SetStateString( keys ? keys[ i ] : images[ i ], image->ImageName( ) );
 			}
 		}
 	}
+}
+
+void SaberFrameMP( const jkx::saberMenu_t &menu, bool dual, int focus, int over ) {
+	const char *const keys[]   = { "background", "up", "track", "down", "thumb" };
+	const char *const images[] = { "menu_box_dark", "scrollbar_arrow_up_a", "scrollbar", "scrollbar_arrow_dwn_a",
+								   "scrollbar_thumb" };
+	BindSaberDocument( menu.document, "guis/hud/saber_setup.rui", images, keys, 5 );
 	if ( menu.document ) {
 		menu.document->SetStateBool( "single", !dual );
 		menu.document->SetStateBool( "primary", dual );

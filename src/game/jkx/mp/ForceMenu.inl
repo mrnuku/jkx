@@ -70,6 +70,10 @@ static void ClosePlayerSetupMP( bool userClose ) {
 
 void jkx::CloseForceMenuMP( ) {
 	ClosePlayerSetupMP( false );
+	if ( campaignDraft.document ) {
+		uiManager->DeAlloc( campaignDraft.document );
+		campaignDraft.document = NULL;
+	}
 	if ( saberDraft.document ) {
 		uiManager->DeAlloc( saberDraft.document );
 		saberDraft.document = NULL;

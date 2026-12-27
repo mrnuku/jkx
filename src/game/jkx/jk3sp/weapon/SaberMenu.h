@@ -1,8 +1,11 @@
 #pragma once
 #include "../../hud/MenuTransition.h"
 
+class idUserInterface;
+
 namespace jkx {
 struct campaignSaberMenu_t {
+	mutable idUserInterface	 *document = NULL;
 	mutable saberTransition_t motion{ false };
 	int	 row;
 	int	 option;

@@ -1,6 +1,82 @@
 #include "SaberMenu.h"
 #include "../script/Campaign.h"
 
+static float SetupLabelWidth( const char *text, int face );
+
+namespace {
+void SaberMulti( const char *label, const char *value, int x, int y, int width, int face, const idVec4 &color ) {
+	// Item_Multi_Paint leaves eight units after the translated caption.
+	const float offset = Min( SetupLabelWidth( label, face ), width * .62f ) + 8;
+	const int	bottom = y + ( face == 3 ? 24 : 16 );
+	SetupTextMP( label, x, y, offset - 8, color, face, 1, 0, y, bottom );
+	SetupTextMP( value, x + offset, y, width - offset, color, face, 1, 0, y, bottom );
+}
+
+void SaberChoice( const char *label, int x, int y, int width, bool selected, bool focused ) {
+	if ( focused ) {
+		SaberArt( "menu_buttonback", x, y, width, 16 );
+	}
+	SetupTextMP( label, x, y, width, focused || selected ? colorWhite : idVec4( .65f, .65f, 1, 1 ), 4, 1, 0, y,
+				 y + 16 );
+}
+
+void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, float expansion ) {
+	static const char *const images[] = {
+		"sabermenu_back",		"sabermenu_box",		   "sabermenu_box_top",
+		"sabermenu_box_middle", "sabermenu_box_bottom",	   "menu_boxes_left",
+		"menu_boxes_right",		"sabermenu_stylebox_left", "sabermenu_stylebox_right" };
+	BindSaberDocument( menu.document, "guis/hud/saber_campaign.rui", images, NULL,
+					   sizeof( images ) / sizeof( images[ 0 ] ) );
+	const bool dual = menu.type == 1;
+	if ( menu.document ) {
+		menu.document->SetStateBool( "styleOnly", menu.story == 7 );
+		menu.document->SetStateBool( "dual", dual );
+		menu.document->SetStateFloat( "expansion", expansion );
+		for ( int i = 0; i < 10; ++i ) {
+			menu.document->SetStateFloat( va( "swatch%d", i ), row == 3 + i / 5 && menu.option == i % 5 ? 2.f : 1.f );
+		}
+		menu.document->StateChanged( gameLocal.realClientTime );
+		menu.document->Redraw( gameLocal.realClientTime );
+		renderSystem->SetUseUIViewportFor2D( false );
+		return;
+	}
+	SaberArt( "sabermenu_back", 0, 0, 640, 480 );
+	if ( menu.story == 7 ) {
+		for ( int i = 0; i < 2; ++i ) {
+			const int y = 53 + i * 65;
+			SaberArt( "sabermenu_stylebox_left", 127, y, 198, 40 );
+			SaberArt( "sabermenu_stylebox_right", 325, y, 198, 40 );
+		}
+		ForcePanelMP( 127, 160, 395, 64, idVec4( 0, 0, .35f, .7f ) );
+		SaberBorderMP( 127, 160, 395, 64, idVec4( 0, 0, .8f, 1 ) );
+		return;
+	}
+	SaberArt( "sabermenu_box", 4, 66, 219, 165 );
+	const float height = 44 * expansion;
+	for ( int i = 0; i < 2; ++i ) {
+		const int x = i ? 418 : 212;
+		SaberArt( "sabermenu_box_top", x, 66, 219, 60 );
+		if ( height > 0 ) {
+			SaberArt( "sabermenu_box_middle", x, 126, 219, height );
+		}
+		SaberArt( "sabermenu_box_bottom", x, 126 + height, 219, 60 );
+	}
+	SaberArt( "menu_boxes_left", 0, -60, 320, 160 );
+	SaberArt( "menu_boxes_right", 320, -60, 320, 160 );
+	if ( expansion < 1 ) {
+		const float width = 198 * ( 1 - expansion );
+		SaberArt( "sabermenu_stylebox_left", 425 - width, 183, width, 40 );
+		SaberArt( "sabermenu_stylebox_right", 425, 183, width, 40 );
+	}
+
+	for ( int i = 0; i < ( dual ? 10 : 5 ); ++i ) {
+		const float light = row == 3 + i / 5 && menu.option == i % 5 ? 2.f : 1.f;
+		SaberBorderMP( 446 + 34 * ( i % 5 ), i < 5 ? 124 : 170, 24, 24,
+					   idVec4( .33f * light, .33f * light, .5f * light, 1 ) );
+	}
+}
+}
+
 // ui/saber.menu uses the full 640x480 canvas, unlike the arena popup.
 void jkx::DrawCampaignSabers( idPlayer &player ) {
 	const campaignSaberMenu_t &menu = *CampaignSaberMenu( );
@@ -16,43 +92,23 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 	const int	 row  = menu.option < 0 ? -1 : menu.row;
 	const bool	 dual = menu.type == 1;
 	const int	 now  = Sys_Milliseconds( );
-	SaberArt( "sabermenu_back", 0, 0, 640, 480 );
+	const float	 expansion = menu.motion.box.Paint( now, menu.type ? 1.0f : 0.0f, 20, 5 );
+	CampaignSaberFrame( menu, row, expansion );
 	if ( menu.story == 7 ) {
 		SaberArt( "menu_blendbox", 100, 26, 440, 24 );
-		jkxClassicMatchHud::Text( SaberLabel( 54 ), 320, 38, 430, blue, 1.4f );
-		for ( int i = 0; i < 2; ++i ) {
-			const int y = 53 + i * 65;
-			SaberArt( "sabermenu_stylebox_left", 127, y, 198, 40 );
-			SaberArt( "sabermenu_stylebox_right", 325, y, 198, 40 );
-			const bool focus = i && row == 5;
-			if ( focus ) {
-				SaberArt( "menu_buttonback", 140, 125, 380, 24 );
-			}
-			jkxClassicMatchHud::Text( SaberLabel( 55 + i ), 247, y + 20, 200, i ? option : blue, 1.25f );
-			jkxClassicMatchHud::Text( SaberLabel( 33 + ( i ? menu.style : menu.currentStyle ) ), 433, y + 20, 160,
-									  focus ? colorWhite : blue, 1.25f );
+		SetupTextMP( SaberLabel( 54 ), 325, 29, 430, colorWhite, 3, .8f, 1, 26, 50 );
+		if ( row == 5 ) {
+			SaberArt( "menu_buttonback", 140, 125, 380, 24 );
 		}
-		ForcePanelMP( 127, 160, 395, 64, idVec4( 0, 0, .35f, .7f ) );
+		SaberMulti( SaberLabel( 55 ), SaberLabel( 33 + menu.currentStyle ), 140, 60, 380, 3, blue );
+		SaberMulti( SaberLabel( 56 ), SaberLabel( 33 + menu.style ), 140, 125, 380, 3, row == 5 ? colorWhite : option );
 		jkxCampaign::StyleDescription( SaberLabel( menu.style == 1 ? 57 : 58 ) );
 	} else {
-		SaberArt( "sabermenu_box", 4, 66, 219, 165 );
-		const float expansion = menu.motion.box.Paint( now, menu.type ? 1.0f : 0.0f, 20, 5 );
-		const float height	  = 44 * expansion;
-		for ( int i = 0; i < 2; ++i ) {
-			const int x = i ? 418 : 212;
-			SaberArt( "sabermenu_box_top", x, 66, 219, 60 );
-			if ( height > 0 ) {
-				SaberArt( "sabermenu_box_middle", x, 126, 219, height );
-			}
-			SaberArt( "sabermenu_box_bottom", x, 126 + height, 219, 60 );
-		}
-		SaberArt( "menu_boxes_left", 0, -60, 320, 160 );
-		SaberArt( "menu_boxes_right", 320, -60, 320, 160 );
 		SaberArt( "menu_blendbox", 100, 48, 440, 20 );
-		jkxClassicMatchHud::Text( SaberLabel( menu.upgrade ? 30 : 0 ), 320, 58, 430, blue, 1.4f );
-		jkxClassicMatchHud::Text( SaberLabel( 1 ), 112, 108, 170, blue, 1.35f );
-		jkxClassicMatchHud::Text( SaberLabel( 31 ), 320, 108, 170, blue, 1.35f );
-		jkxClassicMatchHud::Text( SaberLabel( 7 ), 526, 108, 170, blue, 1.35f );
+		SetupTextMP( SaberLabel( menu.upgrade ? 30 : 0 ), 325, 49, 430, colorWhite, 3, .7f, 1, 48, 68 );
+		SetupTextMP( SaberLabel( 1 ), 32, 96, 160, blue, 3, 1, 0, 96, 120 );
+		SetupTextMP( SaberLabel( 31 ), 240, 96, 160, blue, 3, 1, 0, 96, 120 );
+		SetupTextMP( SaberLabel( 7 ), 446, 96, 160, blue, 3, 1, 0, 96, 120 );
 		for ( int i = 0; i < 3; ++i ) {
 			if ( menu.upgrade != 2 && i != menu.type ) {
 				continue;
@@ -65,37 +121,29 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 			if ( row == 1 + hand ) {
 				SaberArt( "menu_buttonback", 210, y, 210, 20 );
 			}
-			jkxClassicMatchHud::Text( SaberLabel( 5 + hand ), 266, y + 10, 65, option, 1.1f );
-			jkxClassicMatchHud::Text( HiltLabel( menu.Hilt( hand ) ), 352, y + 10, 103,
-									  row == 1 + hand ? colorWhite : option, 1.2f );
+			SaberMulti( SaberLabel( 5 + hand ), HiltLabel( menu.Hilt( hand ) ), 240, y + 2, 160, 4,
+						row == 1 + hand ? colorWhite : option );
 			const int top = hand ? 170 : 124;
 			for ( int i = 0; i < 5; ++i ) {
 				const int  x	 = 446 + 34 * i;
 				const bool focus = row == 3 + hand && menu.option == i;
-				if ( focus ) {
-					SaberArt( "menu_buttonback", x - 5, top, 34, 24 );
-				}
-				if ( i == menu.color[ hand ] ) {
-					ForcePanelMP( x, top + 24, 24, 2, focus ? colorWhite : gold );
-				}
-				SaberArt( va( "saber_icon_%s", icons[ i ] ), x, top, 24, 24 );
+				const float tint  = focus ? 1.f : .75f;
+				renderSystem->SetColor( idVec4( tint, tint, tint, 1 ) );
+				renderSystem->DrawStretchPic(
+					x + 1, top + 1, 22, 22, 0, 0, 1, 1,
+					declManager->FindMaterial( va( "jk3/saber_menu/saber_icon_%s", icons[ i ] ) ) );
 			}
 		}
-		if ( expansion < 1 ) {
-			const float width = 198 * ( 1 - expansion );
-			SaberArt( "sabermenu_stylebox_left", 425 - width, 183, width, 40 );
-			SaberArt( "sabermenu_stylebox_right", 425, 183, width, 40 );
-		}
+		renderSystem->SetColor( colorWhite );
 		if ( !menu.type ) {
 			if ( row == 5 ) {
 				SaberArt( "menu_buttonback", 240, 190, 380, 24 );
 			}
 			if ( menu.upgrade && !menu.alternate ) {
-				jkxClassicMatchHud::Text( SaberLabel( 36 + menu.style ), 425, 202, 350, blue, 1.3f );
+				SetupTextMP( SaberLabel( 36 + menu.style ), 240, 190, 380, blue, 3, 1, 0, 190, 214 );
 			} else {
-				jkxClassicMatchHud::Text( SaberLabel( 33 ), 366, 202, 196, blue, 1.25f );
-				jkxClassicMatchHud::Text( SaberLabel( 33 + menu.style ), 521, 202, 106, row == 5 ? colorWhite : option,
-										  1.25f );
+				SaberMulti( SaberLabel( 33 ), SaberLabel( 33 + menu.style ), 240, 190, 380, 3,
+							row == 5 ? colorWhite : option );
 			}
 		}
 	}
@@ -111,13 +159,14 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 	if ( row == 6 ) {
 		SaberArt( "menu_buttonback", 455, 444, 130, 24 );
 	}
-	jkxClassicMatchHud::Text( SaberLabel( 41 ), 520, 456, 126, row == 6 ? colorWhite : gold, 1.3f );
+	SetupTextMP( SaberLabel( 41 ), 520, 443, 130, row == 6 ? colorWhite : gold, 3, 1, 1, 443, 468 );
 	if ( menu.rejected || !ready || ( row >= 0 && row != 6 ) ) {
 		const int desc = row == 0	? 43 + menu.option
 						 : row == 5 ? ( menu.story == 7 ? 53 : 52 )
 						 : row <= 2 ? 46 + row
 									: 47 + row;
-		jkxClassicMatchHud::Text( SaberLabel( menu.rejected || !ready ? 24 : desc ), 320, 425, 580, gold, 1.15f );
+		SetupTextMP( SaberLabel( menu.rejected || !ready ? 24 : desc ), 320, 426, 580, idVec4( 1, .682f, 0, .8f ), 4, 1,
+					 1, 420, 443 );
 	}
 	renderSystem->SetColor( colorWhite );
 	if ( menu.pointer ) {

@@ -203,6 +203,13 @@ void jkxClassicMatchHud::Proportional( const char *text, float x, float y, float
 	Text( text, x, y, width, color, height * scale / 15, false, !centered, smallFont, shadow, true );
 }
 
+static float SetupLabelWidth( const char *text, int face ) {
+	const idMaterial  *material = NULL;
+	const arenaFont_t *font		= ArenaTypefaceMP( face, material );
+	const float		   advance	= font ? ArenaAdvanceMP( *font, text ) : -1;
+	return advance > 0 ? advance * TextScaleMP( 1 ) * TextAspectMP( ) : jkxClassicMatchHud::TextWidth( text, 1 );
+}
+
 static void SetupTextMP( const char *text, float x, float y, float width, const idVec4 &color, int face, float scale,
 						 int align, float upper, float lower, bool caption ) {
 	if ( !text || !*text || width <= 0 ) {
