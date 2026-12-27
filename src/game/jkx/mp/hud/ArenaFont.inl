@@ -79,7 +79,7 @@ static int ArenaLetterMP( const char *&text, const char *end ) {
 
 static float ArenaAdvanceMP( const arenaFont_t &font, const char *text, idVec2 *ink = NULL ) {
 	const char *end	  = text + idStr::Length( text );
-	float		width = 0;
+	jkx::classicTextRun_t run;
 	while ( text < end ) {
 		const int escape = idStr::ColorEscapeLength( text );
 		if ( escape ) {
@@ -87,19 +87,44 @@ static float ArenaAdvanceMP( const arenaFont_t &font, const char *text, idVec2 *
 			continue;
 		}
 		const int letter = ArenaLetterMP( text, end );
+		if ( run.Break( letter, font.point ) ) {
+			continue;
+		}
 		if ( !font.glyphs[ letter ].advance ) {
 			// Preserve the native localized path for glyphs outside the atlas.
 			return -1;
 		}
 		const arenaGlyph_t &glyph = font.glyphs[ letter ];
 		if ( ink && letter != ' ' && glyph.height ) {
-			const float top = float( font.baseline - glyph.baseline );
+			const float top = run.lineTop + float( font.baseline - glyph.baseline );
 			ink->x			= Min( ink->x, top );
 			ink->y			= Max( ink->y, top + glyph.height );
 		}
-		width += glyph.advance;
+		run.Advance( glyph.advance );
 	}
-	return width;
+	return run.widest;
+}
+
+static float LocalizedInkWidth( const char *text, idVec2 *ink = NULL ) {
+	idList<uiHudPrimitive_t> glyphs;
+	uiManager->BuildHudText( text, .18f, 1024, 15, glyphs );
+	float left	= 1024;
+	float right = 0;
+	if ( ink ) {
+		ink->Set( 256, -256 );
+	}
+	for ( int i = 0; i < glyphs.Num( ); ++i ) {
+		for ( int n = 0; n < 4; ++n ) {
+			const idVec2 &v = glyphs[ i ].points[ n ];
+			left			= Min( left, v.x );
+			right			= Max( right, v.x );
+			if ( ink ) {
+				ink->x = Min( ink->x, v.y );
+				ink->y = Max( ink->y, v.y );
+			}
+		}
+	}
+	return Max( 0.f, right - left );
 }
 
 float jkxClassicMatchHud::TextWidth( const char *text, float size ) {
@@ -109,20 +134,8 @@ float jkxClassicMatchHud::TextWidth( const char *text, float size ) {
 	const idMaterial  *material = NULL;
 	const arenaFont_t *font		= HudFontMP( false, material );
 	const float		   advance	= font ? ArenaAdvanceMP( *font, text ) : -1;
-	if ( advance >= 0 ) {
-		return advance * 15 / font->point * TextScaleMP( size ) * TextAspectMP( );
-	}
-	idList<uiHudPrimitive_t> glyphs;
-	uiManager->BuildHudText( text, .18f, 1024, 15, glyphs );
-	float left	= 1024;
-	float right = 0;
-	for ( int i = 0; i < glyphs.Num( ); ++i ) {
-		for ( int n = 0; n < 4; ++n ) {
-			left  = Min( left, glyphs[ i ].points[ n ].x );
-			right = Max( right, glyphs[ i ].points[ n ].x );
-		}
-	}
-	return Max( 0.f, right - left ) * TextScaleMP( size ) * TextAspectMP( );
+	const float		   width	= advance >= 0 ? advance * 15 / font->point : LocalizedInkWidth( text );
+	return width * TextScaleMP( size ) * TextAspectMP( );
 }
 
 static int TextColorEscape( const char *cursor, const idVec4 &color, bool shadow ) {
@@ -157,7 +170,7 @@ static bool PaintArenaTextMP( const char *text, float x, float y, float width, c
 	const char *end	   = text + idStr::Length( text );
 	for ( int shadow = dropShadow ? 1 : 0; shadow >= 0; --shadow ) {
 		const float offset = shadow * int( font->point * scale * 0.075f + 0.5f );
-		float		pen	   = left + offset * aspect;
+		jkx::classicTextRun_t run;
 		renderSystem->SetColor( shadow ? idVec4( .15f, .15f, .15f, color.w ) : color );
 		const char *cursor = text;
 		while ( cursor < end ) {
@@ -167,13 +180,17 @@ static bool PaintArenaTextMP( const char *text, float x, float y, float width, c
 				continue;
 			}
 			const int			letter = ArenaLetterMP( cursor, end );
+			if ( run.Break( letter, font->point ) ) {
+				continue;
+			}
 			const arenaGlyph_t &g	   = font->glyphs[ letter ];
 			if ( letter != ' ' && g.width && g.height ) {
-				renderSystem->DrawStretchPic( pen + g.offset * scale * aspect, top + offset - g.baseline * scale,
-											  g.width * scale * aspect, g.height * scale, g.uv.x, g.uv.y, g.uv.z,
-											  g.uv.w, material );
+				const float pen = left + ( offset + run.pen * scale ) * aspect;
+				renderSystem->DrawStretchPic(
+					pen + g.offset * scale * aspect, top + offset + ( run.lineTop - g.baseline ) * scale,
+					g.width * scale * aspect, g.height * scale, g.uv.x, g.uv.y, g.uv.z, g.uv.w, material );
 			}
-			pen += g.advance * scale * aspect;
+			run.Advance( g.advance );
 		}
 	}
 	renderSystem->SetColor( colorWhite );
@@ -205,10 +222,16 @@ void jkxClassicMatchHud::Proportional( const char *text, float x, float y, float
 }
 
 static float SetupLabelWidth( const char *text, int face ) {
+	if ( !text || !*text ) {
+		return 0;
+	}
 	const idMaterial  *material = NULL;
 	const arenaFont_t *font		= ArenaTypefaceMP( face, material );
-	const float		   advance	= font ? ArenaAdvanceMP( *font, text ) : -1;
-	return advance > 0 ? advance * TextScaleMP( 1 ) * TextAspectMP( ) : jkxClassicMatchHud::TextWidth( text, 1 );
+	float			   advance	= font ? ArenaAdvanceMP( *font, text ) : -1;
+	if ( advance < 0 ) {
+		advance = jkx::LocalizedLabelAdvance( LocalizedInkWidth( text ), font ? font->point : 18.f );
+	}
+	return advance * TextScaleMP( 1 ) * TextAspectMP( );
 }
 
 static void SetupTextMP( const char *text, float x, float y, float width, const idVec4 &color, int face, float scale,
@@ -226,21 +249,7 @@ static void SetupTextMP( const char *text, float x, float y, float width, const 
 	if ( !native ) {
 		// Localized glyphs outside the western atlas use the same measured
 		// native HUD primitives as the fallback in Text().
-		idList<uiHudPrimitive_t> glyphs;
-		uiManager->BuildHudText( text, .18f, 1024, 15, glyphs );
-		float left	= 1024;
-		float right = 0;
-		ink.Set( 256, -256 );
-		for ( int i = 0; i < glyphs.Num( ); ++i ) {
-			for ( int n = 0; n < 4; ++n ) {
-				const idVec2 &v = glyphs[ i ].points[ n ];
-				left			= Min( left, v.x );
-				right			= Max( right, v.x );
-				ink.x			= Min( ink.x, v.y );
-				ink.y			= Max( ink.y, v.y );
-			}
-		}
-		advance = right - left + 4;
+		advance = jkx::LocalizedLabelAdvance( LocalizedInkWidth( text, &ink ), point );
 		scale *= ( font ? font->point : 18.f ) / point;
 	}
 	if ( ink.y <= ink.x || advance <= 0 ) {

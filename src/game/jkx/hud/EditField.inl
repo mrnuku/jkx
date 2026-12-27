@@ -9,7 +9,7 @@ static void SetupEditField( const char *value, int cursorPos, bool editing, bool
 	scale						= Min( scale, ( bottom - y ) / ( point * TextScaleMP( 1 ) ) );
 	const float labelWidth		= SetupLabelWidth( label, face ) * scale;
 	SetupTextMP( label, x, y, labelWidth, color, face, scale, 0, y, bottom );
-	const float offset = labelWidth + ( pixelWidth || *label ? 8.f : 0.f );
+	const float offset = labelWidth + jkx::EditLabelGap( gameLocal.isMultiplayer, *label != '\0' );
 	x += offset;
 	if ( !pixelWidth ) {
 		width -= offset;
@@ -44,7 +44,8 @@ static void SetupEditField( const char *value, int cursorPos, bool editing, bool
 	SetupTextMP( visible, x, y, width, color, face, scale, 0, y, bottom );
 	// Text_PaintWithCursor overlays a blinking glyph at the measured prefix.
 	// Inserting it in the string would move the entire suffix each blink.
-	if ( editing && jkx::ShowProportionalText( gameLocal.realClientTime, false, true ) ) {
+	const int clock = gameLocal.isMultiplayer ? gameLocal.realClientTime : Sys_Milliseconds( );
+	if ( editing && jkx::ShowProportionalText( clock, false, true ) ) {
 		SetupTextMP( cursor, x + paint.cursorX, y, width - paint.cursorX, color, face, scale, 0, y, bottom );
 	}
 }
