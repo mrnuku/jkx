@@ -148,6 +148,10 @@ void jkxMount::Event_StartNavGoal( const char *goalName ) {
 		idThread::ReturnInt( -1 );
 		return;
 	}
+	// A second order to the same marker supersedes the first join.
+	const int serial = spawnArgs.GetInt( "navgoal_serial" );
+	spawnArgs.SetInt( "navgoal_serial", serial >= 16777215 ? 1 : serial + 1 );
+	spawnArgs.Set( "navgoal_task", goalName );
 	spawnArgs.Set( "walkerGoalName", goalName );
 	spawnArgs.SetInt( "walkerGoal", gameLocal.GetSpawnId( goal ) );
 	spawnArgs.SetInt( "walkerGoalStatus",

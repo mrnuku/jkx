@@ -1,3 +1,70 @@
+static void TestIcarusMixedActorTask( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 512 ]	= { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset		= AddIcarusRunFixtureText( bytes, 8, ID_TASK, "mix" );
+	const char	 *orders[][ 2 ] = {
+		{ "SET_NAVGOAL", "post" }, { "SET_ANIM_UPPER", "BOTH_CONSOLE1" }, { "SET_ANIM_LOWER", "BOTH_RUN1" } };
+	for ( const char *( &order )[ 2 ] : orders ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_SET, 2 );
+		offset = AddCameraFixtureText( bytes, offset, order[ 0 ] );
+		offset = AddCameraFixtureText( bytes, offset, order[ 1 ] );
+	}
+	offset			  = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	const int afterDo = AddIcarusRunFixtureText( bytes, offset, ID_DO, "mix" );
+	for ( int delayed = 0; delayed < 2; ++delayed ) {
+		offset = afterDo;
+		if ( delayed ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_WAIT, 1 );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, 25 );
+		}
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_WAIT, "mix" );
+		for ( int mode = 0; mode < 3; ++mode ) {
+			const bool			arena = mode == 2;
+			icarusView_t		view;
+			icarusTranslation_t result;
+			icarusRunFixture_t	child = { };
+			char				failure[ 512 ];
+			uint64_t			work = 100000;
+			testFile_t			file;
+			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
+					   WriteIcarusScriptWithRuns( view, "scenes/start", "mix", &file, result, failure, work,
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+				   "Mixed navigation and animation task failed to translate" );
+			file.bytes.Append( 0 );
+			const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			const char *nav	   = strstr( script, arena ? "JKX_ICARUS_SERVER_UNSUPPORTED SET_NAVGOAL"
+													   : "owner.jkxStartNavGoal( \"post\" )" );
+			const char *upper  = nav ? strstr( nav, "owner.jkxPlayUpperAnim( \"BOTH_CONSOLE1\" )" ) : NULL;
+			const char *upperKey =
+				upper ? strstr( upper, "owner.setKey( \"script_upper_mix_8\", owner.getKey( \"anim_task_serial\" )" )
+					  : NULL;
+			const char *lower = upperKey ? strstr( upperKey, "owner.jkxPlayLowerAnim( \"BOTH_RUN1\" )" ) : NULL;
+			const char *lowerKey =
+				lower ? strstr( lower, "owner.setKey( \"script_lower_mix_8\", owner.getKey( \"anim_task_serial\" )" )
+					  : NULL;
+			const char *call	 = "icarus_mix_task_8( owner, 0 )";
+			const char *dispatch = lowerKey ? strstr( lowerKey, call ) : NULL;
+			const char *join	 = delayed && dispatch ? strstr( dispatch, "sys.jkxWaitMS( 25." ) : dispatch;
+			const char *wait	 = nav ? strstr( nav, "sys.waitFrame()" ) : NULL;
+			Check( join && wait && wait > join && !strstr( dispatch + 1, call ),
+				   "Mixed DO waited before dispatching all channels or WAIT restarted the task" );
+			Check( join && strstr( join, "\"script_upper_mix_8\"" ) && strstr( join, "\"anim_task_upper\"" ) &&
+					   strstr( join, "\"script_lower_mix_8\"" ) && strstr( join, "\"anim_task_lower\"" ),
+				   "Mixed WAIT lost an animation channel or its assigned serial" );
+			if ( arena ) {
+				Check( !strstr( script, "owner.jkxStartNavGoal( \"post\"" ) && join &&
+						   !strstr( join, "jkxIcarusJoinNavGoal(" ) && !strstr( join, "\"anim_hold_until\"" ) &&
+						   !strstr( join, "\"anim_hold_legs_until\"" ),
+					   "Arena task waited for a campaign navigation or animation hold" );
+			} else {
+				Check( join && strstr( join, "\"anim_hold_until\"" ) && strstr( join, "\"anim_hold_legs_until\"" ) &&
+						   ( strstr( join, "jkxIcarusJoinNavGoal(" ) || strstr( join, "owner.jkxNavGoalStatus(" ) ),
+					   "Campaign task did not join the navigation and both animation holds" );
+			}
+		}
+	}
+}
+
 static void TestIcarusParallelTask( ) {
 	using namespace ravenIcarus;
 	unsigned char bytes[ 512 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
@@ -205,6 +272,7 @@ static void TestIcarusNestedTasks( ) {
 }
 
 static void TestIcarusTasks( ) {
+	TestIcarusMixedActorTask( );
 	TestIcarusParallelTask( );
 	TestIcarusNestedTasks( );
 	using namespace ravenIcarus;

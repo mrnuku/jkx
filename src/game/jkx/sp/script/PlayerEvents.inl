@@ -51,11 +51,13 @@ void idPlayer::Event_PlayLowerAnim( const char *clip ) {
 }
 
 void idPlayer::Event_HoldAnim( ) {
-	idThread::ReturnInt( SetScriptAnimHold( true, true, -1 ) );
+	const bool accepted = SetScriptAnimHold( true, true, -1 );
+	idThread::ReturnInt( jkx::AssignAnimationTaskSP( spawnArgs, accepted, true, true, true ) );
 }
 
 void idPlayer::Event_HoldUpperAnim( ) {
-	idThread::ReturnInt( SetScriptAnimHold( true, false, -1 ) );
+	const bool accepted = SetScriptAnimHold( true, false, -1 );
+	idThread::ReturnInt( jkx::AssignAnimationTaskSP( spawnArgs, accepted, true, false, true ) );
 }
 
 bool idPlayer::SetScriptAnimHold( bool torso, bool legs, int duration ) {

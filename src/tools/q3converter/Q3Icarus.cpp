@@ -3758,8 +3758,26 @@ static bool MovementWaitTask( const icarusView_t &script, const scriptBlock_t &t
 enum taskChannel_t {
 	TASK_MOVE	= 1,
 	TASK_ROTATE = 2,
-	TASK_VOICE	= 4
+	TASK_VOICE	= 4,
+	TASK_NAV	= 8,
+	TASK_UPPER	= 16,
+	TASK_LOWER	= 32
 };
+
+static int AnimationTaskChannels( const char *field ) {
+	if ( !field ) {
+		return 0;
+	}
+	if ( AsciiEqual( field, "set_anim_upper" ) || AsciiEqual( field, "set_anim_holdtime_upper" ) ) {
+		return TASK_UPPER;
+	}
+	if ( AsciiEqual( field, "set_anim_lower" ) || AsciiEqual( field, "set_anim_holdtime_lower" ) ) {
+		return TASK_LOWER;
+	}
+	return AsciiEqual( field, "set_anim_both" ) || AsciiEqual( field, "set_anim_holdtime_both" )
+			   ? TASK_UPPER | TASK_LOWER
+			   : 0;
+}
 
 // MarkTask assigns commands to the innermost active group. A DO inside
 // this group starts a different one. Only an explicit WAIT joins it.
@@ -3782,6 +3800,22 @@ static int TaskChannels( const icarusView_t &script, const scriptBlock_t &task, 
 					return 0;
 				}
 				at = blocks[ i ].after;
+				break;
+			}
+			case ID_SET: {
+				icarusMember_t field;
+				if ( !script.ReadMember( op, 0, field ) || !field.Text( ) ) {
+					return 0;
+				}
+				const int parts = AnimationTaskChannels( field.Text( ) );
+				if ( parts ) {
+					channels |= parts;
+				} else if ( ReadNavGoal( script, op ) || ReadNavGoalParameter( script, op ) ) {
+					channels |= TASK_NAV;
+				} else if ( !AsciiEqual( field.Text( ), "set_walking" ) &&
+							!AsciiEqual( field.Text( ), "set_running" ) ) {
+					return 0;
+				}
 				break;
 			}
 			case ID_MOVE:
@@ -4206,12 +4240,125 @@ static int FindRunBinding( const idList<runBinding_t> &bindings, const char *pat
 	return -1;
 }
 
+// Bind only orders that actually suspended. Academy can accept a named
+// goal without assigning TID_MOVE_NAV. A later WAIT must not restart it.
+static bool WriteTaskNavigation( const icarusView_t &script, const icarusInstruction_t &op, const scriptBlock_t &task,
+								 const char *stem, idFile *file, icarusTranslation_t &result ) {
+	char		line[ 512 ];
+	const char *goal = ReadNavGoal( script, op );
+	if ( goal ) {
+		idStr::snPrintf( line, sizeof( line ), "\tfloat jkxOrder%d = owner.jkxStartNavGoal( \"%s\" );\n", op.offset,
+						 goal );
+	} else {
+		const int slot = ReadNavGoalParameter( script, op );
+		if ( !slot ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tfloat jkxOrder%d = owner.jkxStartNavGoal( owner.getKey( \"source_parm%d\" ) );\n",
+						 op.offset, slot );
+	}
+	if ( !ScriptWrite( file, line, result ) ) {
+		return false;
+	}
+	idStr::snPrintf(
+		line, sizeof( line ),
+		"\tif ( jkxOrder%d < 0 ) { return 0; }\n"
+		"\tif ( jkxOrder%d == 0 ) { owner.setKey( \"navtask_%s_%d\", owner.getKey( \"navgoal_serial\" ) ); }\n"
+		"\telse { owner.setKey( \"navtask_%s_%d\", \"\" ); }\n",
+		op.offset, op.offset, stem, task.offset, stem, task.offset );
+	return ScriptWrite( file, line, result );
+}
+
+static bool WriteTaskAnimation( const icarusView_t &script, const icarusInstruction_t &op, const char *field,
+								const scriptBlock_t &task, const char *stem, bool arena, idFile *file,
+								icarusTranslation_t &result ) {
+	char		line[ 384 ];
+	const char *play = NULL;
+	const char *clip = BodyClip( script, op, play );
+	if ( clip ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( owner.%s( \"%s\" ) ) {\n", play, clip );
+	} else {
+		icarusMember_t operand;
+		int			   duration = 0;
+		if ( !AnimationHoldField( field ) || op.memberCount != 2 || !script.ReadMember( op, 1, operand ) ||
+			 ( !arena && !AnimationHoldDuration( operand, duration ) ) ) {
+			return false;
+		}
+		if ( duration == -1 && !AsciiEqual( field, "set_anim_holdtime_lower" ) ) {
+			idStr::snPrintf( line, sizeof( line ), "\tif ( owner.%s() ) {\n",
+							 AsciiEqual( field, "set_anim_holdtime_upper" ) ? "jkxHoldUpperAnim" : "jkxHoldAnim" );
+		} else {
+			idStr::snPrintf( line, sizeof( line ), "\tif ( owner.jkxSetActor( \"%s\", %d ) ) {\n", field, duration );
+		}
+	}
+	if ( !ScriptWrite( file, line, result ) ) {
+		return false;
+	}
+	const int parts = AnimationTaskChannels( field );
+	for ( int bit = TASK_UPPER; bit <= TASK_LOWER; bit <<= 1 ) {
+		if ( parts & bit ) {
+			idStr::snPrintf(
+				line, sizeof( line ),
+				"\t\tif ( owner.getKey( \"anim_task_%s\" ) == owner.getKey( \"anim_task_serial\" ) ) {\n"
+				"\t\t\towner.setKey( \"script_%s_%s_%d\", owner.getKey( \"anim_task_serial\" ) );\n\t\t}\n",
+				bit == TASK_UPPER ? "upper" : "lower", bit == TASK_UPPER ? "upper" : "lower", stem, task.offset );
+			if ( !ScriptWrite( file, line, result ) ) {
+				return false;
+			}
+		}
+	}
+	return ScriptWrite( file, "\t}\n", result );
+}
+
 // Each previous assignment completes independently on replacement. Reset
 // only this group's markers before re-entry, never stop the actual mover
 // or sound. A WAIT before the first DO has no pending assignments.
-static bool WriteTaskChannels( const scriptBlock_t &task, const char *stem, bool reset, idFile *file,
-							   icarusTranslation_t &result ) {
-	char line[ 384 ];
+static bool WriteTaskChannels( const scriptBlock_t &task, const char *stem, bool reset, bool arena, bool taskBody,
+							   idFile *file, icarusTranslation_t &result ) {
+	char line[ 512 ];
+	if ( !reset && !ScriptWrite( file, taskBody ? "\tif ( !owner ) { return 0; }\n" : "\tif ( !owner ) { return; }\n",
+								 result ) ) {
+		return false;
+	}
+	if ( !arena && ( task.channels & TASK_NAV ) ) {
+		if ( reset ) {
+			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"navtask_%s_%d\", \"\" );\n", stem, task.offset );
+		} else {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( owner.getKey( \"navtask_%s_%d\" ) != \"\" ) {\n"
+							 "\t\tif ( !jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" ), 0, "
+							 "owner.getKey( \"navtask_%s_%d\" ) ) ) { return%s; }\n"
+							 "\t\towner.setKey( \"navtask_%s_%d\", \"\" );\n\t}\n",
+							 stem, task.offset, stem, task.offset, taskBody ? " 0" : "", stem, task.offset );
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+	}
+	for ( int bit = TASK_UPPER; bit <= TASK_LOWER; bit <<= 1 ) {
+		if ( !( task.channels & bit ) ) {
+			continue;
+		}
+		const char *part = bit == TASK_UPPER ? "upper" : "lower";
+		if ( reset ) {
+			idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"script_%s_%s_%d\", \"\" );\n", part, stem,
+							 task.offset );
+		} else {
+			// Server animation timers are visual only. Campaign tasks also
+			// finish on timer expiry or script interruption.
+			const char *timer = bit == TASK_UPPER ? " && owner.getFloatKey( \"anim_hold_until\" )"
+												  : " && owner.getFloatKey( \"anim_hold_legs_until\" )";
+			idStr::snPrintf(
+				line, sizeof( line ),
+				"\twhile ( !!owner && owner.getKey( \"script_%s_%s_%d\" ) != \"\" && "
+				"owner.getKey( \"script_%s_%s_%d\" ) == owner.getKey( \"anim_task_%s\" )%s ) { sys.waitFrame(); }\n",
+				part, stem, task.offset, part, stem, task.offset, part, arena ? "" : timer );
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+	}
 	for ( int bit = TASK_MOVE; bit <= TASK_ROTATE; bit <<= 1 ) {
 		if ( !( task.channels & bit ) ) {
 			continue;
@@ -4470,7 +4617,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const char			*clip	   = SingleBodyAnimationTask( script, taskBlock );
 			const navGoalTask_t	 nav	   = SingleNavGoalTask( script, taskBlock );
 			const char			*failureValue = taskBody ? " 0" : "";
-			if ( nav.IsValid( ) ) {
+			if ( !taskBlock.receiverGroup && nav.IsValid( ) ) {
 				for ( int at = taskBlock.begin; at < nav.movementOffset; ) {
 					icarusInstruction_t gait;
 					icarusMember_t		field;
@@ -4573,7 +4720,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 									 stem, taskBlock.offset );
 				}
 			}
-			if ( nav.IsValid( ) && !arena ) {
+			if ( !taskBlock.receiverGroup && nav.IsValid( ) && !arena ) {
 				if ( !ScriptWrite( file, line, result ) ) {
 					return false;
 				}
@@ -4805,7 +4952,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				const navGoalTask_t nav = SingleNavGoalTask( script, *task );
 				const char		   *channel = MotionTaskChannel( script, *task );
 				if ( task->receiverGroup ) {
-					if ( !WriteTaskChannels( *task, stem, false, file, result ) ) {
+					if ( !WriteTaskChannels( *task, stem, false, arena, taskBody, file, result ) ) {
 						return false;
 					}
 					idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return%s; }\n", taskBody ? " 0" : "" );
@@ -4928,6 +5075,15 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( line, sizeof( line ),
 								 "\tsys.println( \"JKX_ICARUS_SERVER_UNSUPPORTED SET_NAVGOAL at %d\" );\n",
 								 instruction.offset );
+			} else if ( group && ( navGoal || AnimationTaskChannels( fieldName ) ) ) {
+				const bool written =
+					navGoal ? WriteTaskNavigation( script, instruction, *group, stem, file, result )
+							: WriteTaskAnimation( script, instruction, fieldName, *group, stem, arena, file, result );
+				if ( !written ) {
+					return false;
+				}
+				++result.instructions;
+				continue;
 			} else if ( navGoal ) {
 				const char *goal = ReadNavGoal( script, instruction );
 				if ( goal != NULL ) {
@@ -5277,6 +5433,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	int			  count		 = 0;
 	int			  end		 = 0;
 	bool		  hasNavGoal = false;
+	const bool	  arena		 = runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse;
 	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol ) ) {
 		return false;
 	}
@@ -5284,8 +5441,10 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 		scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode == ID_TASK ) {
 			block.channels = TaskChannels( script, block, blocks, count );
-			block.receiverGroup =
-				block.channels && !MotionTaskChannel( script, block ) && !IsVoiceOnlyTask( script, block );
+			block.receiverGroup = block.channels && !MotionTaskChannel( script, block ) &&
+								  !IsVoiceOnlyTask( script, block ) && !SingleNavGoalTask( script, block ).IsValid( ) &&
+								  !( arena && SingleArenaAnimationTask( script, block ) ) &&
+								  !SingleBodyAnimationTask( script, block );
 		}
 	}
 	for ( int i = 0; i < count; ++i ) {
@@ -5563,7 +5722,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	for ( int i = count - 1; i >= 0; --i ) {
 		const scriptBlock_t &block = blocks[ i ];
 		if ( block.opcode == ID_IF || block.opcode == ID_ELSE || block.opcode == ID_LOOP || block.insertLoopClear ||
-			 ( block.opcode == ID_TASK && SingleNavGoalTask( script, block ).IsValid( ) ) ) {
+			 ( block.opcode == ID_TASK && !block.receiverGroup && SingleNavGoalTask( script, block ).IsValid( ) ) ) {
 			continue;
 		}
 		const bool task = block.opcode == ID_TASK;
@@ -5571,7 +5730,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 						 stem, task ? "task" : "affect", block.offset, task ? ", float jkxWaitVoice" : "" );
 		if ( !ScriptWrite( file, line, result ) ||
 			 ( block.receiverGroup && ( !ScriptWrite( file, "\tif ( !owner ) { return 0; }\n", result ) ||
-										!WriteTaskChannels( block, stem, true, file, result ) ) ) ||
+										!WriteTaskChannels( block, stem, true, arena, task, file, result ) ) ) ||
 			 !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count, block.begin, block.end, false,
 							   task, runs, boundaries, 0, false, block.receiverGroup ? &block : NULL ) ) {
 			return false;

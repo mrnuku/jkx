@@ -5,6 +5,19 @@
 #include "../../script/AnimationState.h"
 
 namespace jkx {
+inline bool AssignAnimationTaskSP( idDict &args, bool accepted, bool torso, bool legs, bool replaceBoth ) {
+	if ( !accepted || gameLocal.isMultiplayer ) {
+		return accepted;
+	}
+	animationTasksSP_t tasks = { args.GetInt( "anim_task_serial" ), args.GetInt( "anim_task_upper" ),
+								 args.GetInt( "anim_task_lower" ) };
+	tasks.AssignSP( ReadAnimationHold( args ).Pending( gameLocal.time ), torso, legs, replaceBoth );
+	args.SetInt( "anim_task_serial", tasks.serial );
+	args.SetInt( "anim_task_upper", tasks.upper );
+	args.SetInt( "anim_task_lower", tasks.lower );
+	return true;
+}
+
 // Academy PM_LockedAnim. These are the actors' paired poses, scepter
 // sequences and Wampa captures. Entry attempts such as BOTH_KYLE_GRAB
 // can still miss and are intentionally interruptible.

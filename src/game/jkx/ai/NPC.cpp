@@ -4504,11 +4504,11 @@ bool jkxNPC::RangedChaseEnabled( ) const {
 }
 
 void jkxNPC::Event_HoldAnim( ) {
-	idThread::ReturnInt( HoldAnimation( false ) );
+	idThread::ReturnInt( jkx::AssignAnimationTaskSP( spawnArgs, HoldAnimation( false ), true, true, true ) );
 }
 
 void jkxNPC::Event_HoldUpperAnim( ) {
-	idThread::ReturnInt( HoldAnimation( true ) );
+	idThread::ReturnInt( jkx::AssignAnimationTaskSP( spawnArgs, HoldAnimation( true ), true, false, true ) );
 }
 
 bool jkxNPC::HoldAnimation( bool upperOnly ) {
@@ -4761,7 +4761,7 @@ bool jkxNPC::PlayLowerAnimation( const char *clip ) {
 		hold.lower				  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->GetEndTime( );
 		jkx::WriteAnimationHold( spawnArgs, hold );
 	}
-	return true;
+	return jkx::AssignAnimationTaskSP( spawnArgs, true, false, true, false );
 }
 
 bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
@@ -4824,7 +4824,7 @@ bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 		const int lower = upperOnly ? hold.lower : ( legJoints ? upper : 0 );
 		jkx::WriteAnimationHold( spawnArgs, { upper, lower } );
 	}
-	return aifl.scripted;
+	return jkx::AssignAnimationTaskSP( spawnArgs, aifl.scripted, true, !upperOnly && legJoints > 0, false );
 }
 
 static idEntity *FindGazeTargetSP( const char *target, bool look ) {
@@ -5752,7 +5752,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		idThread::ReturnInt( SetAnimHoldTime( torso, legs, int( value ) ) );
+		const bool accepted = SetAnimHoldTime( torso, legs, int( value ) );
+		idThread::ReturnInt( jkx::AssignAnimationTaskSP( spawnArgs, accepted, torso, legs, int( value ) != 0 ) );
 		return;
 	} else {
 		if ( value != 0.0f && value != 1.0f ) {

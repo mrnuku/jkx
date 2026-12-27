@@ -61,7 +61,8 @@ bool idPlayer::PlayScriptAnimation( const char *clip, bool torso, bool legs ) {
 		animator.SyncAnimChannels( ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS, gameLocal.time, 0 );
 		animator.CurrentAnim( ANIMCHANNEL_TORSO )->AllowFrameCommands( false );
 	}
-	return SetScriptAnimHold( torso, legs, duration );
+	const bool accepted = SetScriptAnimHold( torso, legs, duration );
+	return jkx::AssignAnimationTaskSP( spawnArgs, accepted, torso, legs, false );
 }
 
 bool idPlayer::SetScriptActorValue( const char *field, float value ) {
@@ -141,7 +142,9 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 		const bool torso = idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) != 0;
 		const bool legs	 = idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" ) != 0;
 		const bool valid = ( value >= 0.0f && value <= 600000.0f ) || value == -1.0f;
-		idThread::ReturnInt( valid && SetScriptAnimHold( torso, legs, int( value ) ) );
+		const bool accepted = valid && SetScriptAnimHold( torso, legs, int( value ) );
+		idThread::ReturnInt(
+			jkx::AssignAnimationTaskSP( spawnArgs, accepted, torso, legs, accepted && int( value ) != 0 ) );
 		return;
 	}
 	if ( value == 0.0f || value == 1.0f ) {
