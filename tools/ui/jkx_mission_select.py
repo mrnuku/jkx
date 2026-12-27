@@ -1,4 +1,4 @@
-"""Academy mission selection on the original centered 640 by 480 menu canvas."""
+"""Academy mission selection, briefing and results on the centered 640 by 480 menu canvas."""
 from __future__ import annotations
 
 import build_retained_screens as ui
@@ -22,9 +22,12 @@ def mission_select_document() -> dict:
         tint = [S(doc.number(name + "_" + channel, 1)) for channel in "rgba"]
         doc.bind(name + ".tint", name, "color" if size else "image-color", tint)
         if size:
-            align = "left" if name.startswith("row") or name == "planet" else "center"
+            left = name.startswith(("row", "line")) or name in ("planet", "primaryLeft", "backLeft")
             props.update(ui.typeface("lowpixel", u(size), u(size), white))
-            props.update({"text-align": ui.keyword(align), "white-space": ui.keyword("nowrap")})
+            props.update({"text-align": ui.keyword("left" if left else "center"), "white-space": ui.keyword("nowrap")})
+            if name.startswith("line"):
+                points = S(doc.number(name + "_size", size))
+                doc.bind(name + ".size", name, "font-size", op("*", u(1), points))
             doc.bind(name + ".text", name, "text", S(doc.string(name + "_text")))
             return ui.label(name, BOUND_TEXT, props)
         # Match the two scrolling galaxy layers and the additive Classic overlay.
@@ -44,10 +47,21 @@ def mission_select_document() -> dict:
 
     layers = [slot(name) for name in ("background", "grid", "trim", "frame", "panel", "stars", "galaxy", "closeStars")]
     layers.extend(slot(f"marker{i}") for i in range(5))
-    layers.extend((slot("glow"), slot("activeMarker"), slot("title", 16), slot("heading", 16)))
+    layers.extend((slot("planetFrame"), slot("glow"), slot("activeMarker")))
+    for i in range(8):
+        layers.extend((slot(f"hex{i}"), slot(f"power{i}")))
+    layers.extend((slot("title", 16), slot("heading", 16)))
     layers.extend(slot(f"row{i}", 11.2) for i in range(6))
-    layers.extend((slot("planet", 12.8), slot("scanlines"), slot("failure", 12.8), slot("pointer")))
+    layers.append(slot("planet", 12.8))
+    layers.extend(slot(f"stat{i}", 11.84) for i in range(22))
+    layers.extend(slot(name, 12.8) for name in ("secrets", "saberUse", "forceUse", "nextButton", "backLeft"))
+    layers.extend(slot(name, 11.2) for name in ("primary", "secondary", "primaryLeft"))
+    layers.extend(slot(f"line{i}", 12.48) for i in range(16))
+    layers.extend(slot(name) for name in ("upArrow", "downArrow", "scrollTrack", "scrollThumb", "scanlines"))
+    layers.extend((slot("failure", 12.8), slot("pointer")))
 
+    # Standalone retained documents enter through onInit, without a HUD peer.
+    doc.on("onInit", *doc.joins)
     canvas = ui.group("mission-canvas", {
         **ui.absolute(left=ui.length(50, "%"), top=ui.length(50, "%"), width=u(640), height=u(480)),
         "margin-left": ui.length(-u(320)), "margin-top": ui.length(-u(240)),

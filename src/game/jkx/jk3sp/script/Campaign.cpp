@@ -53,11 +53,13 @@ struct campaignScroll_t {
 
 campaignScroll_t campaignScroll;
 idUserInterface *missionMenu;
+idStrList		 missionSlots;
 
 void CloseMissionMenu( ) {
 	if ( missionMenu ) {
 		uiManager->DeAlloc( missionMenu );
 		missionMenu = NULL;
+		missionSlots.Clear( );
 	}
 }
 
@@ -1553,12 +1555,28 @@ struct selectionView_t {
 	const idVec4	  focusColor	= colorWhite * jkx::MenuFocusPulse( gameLocal.realClientTime );
 	bool			  loaded[ 256 ] = { };
 	menuGlyph_t		  glyphs[ 256 ];
+	idVec4			  faceRect = vec4_zero;
+	idStr			  speakerName;
+	int				  statisticIndex = 0;
+	bool			  foreground	 = false;
+
+	void Speaker( const idVec4 &rect, const char *name ) {
+		if ( !missionMenu ) {
+			Portrait( rect, name );
+			return;
+		}
+		// The animated head is an independent view. Queue it until the
+		// opaque retained panel has been submitted, below the scanlines.
+		faceRect	= rect;
+		speakerName = name;
+	}
 
 	// The document owns element order, typography and canvas fitting.
 	// Keep selection and the animated rectangles with the campaign so
 	// pointer tests and retained paint consume the same retail controls.
 	void Publish( const char *slot, const idVec4 &r, const idVec4 &tint ) const {
-		missionMenu->SetStateBool( va( "%s_visible", slot ), true );
+		missionSlots.Append( va( "%s_visible", slot ) );
+		missionMenu->SetStateBool( missionSlots[ missionSlots.Num( ) - 1 ], true );
 		const char *const axes[]	 = { "x", "y", "w", "h" };
 		const char *const channels[] = { "r", "g", "b", "a" };
 		for ( int i = 0; i < 4; ++i ) {
@@ -1568,7 +1586,7 @@ struct selectionView_t {
 	}
 
 	void Image( const idStr &slot, const idVec4 &r, const char *path, const idVec4 &tint = colorWhite ) const {
-		if ( !missionMenu ) {
+		if ( !missionMenu || foreground ) {
 			Picture( r, path, tint );
 		} else if ( *path && r.z > 0 && r.w > 0 ) {
 			// Retained image nodes sample the source texture. The document
@@ -1592,9 +1610,12 @@ struct selectionView_t {
 
 	void Caption( const idStr &slot, const idVec4 &r, const char *text, const idVec4 &tint, float scale = .8f,
 				  bool centered = true ) {
-		if ( !missionMenu ) {
+		if ( !missionMenu || foreground ) {
 			Label( r, text, tint, scale, centered );
 		} else if ( *text ) {
+			if ( !slot.Icmpn( "line", 4 ) ) {
+				missionMenu->SetStateFloat( slot + "_size", scale * 16 );
+			}
 			missionMenu->SetStateString( slot + "_text", text );
 			Publish( slot, r, tint );
 		}
@@ -1654,8 +1675,8 @@ struct selectionView_t {
 	// Keep the last complete UTF-8 character when a word itself exceeds
 	// the field. Raven reserves the scrollbar and ten pixels even before
 	// the first line has been formed.
-	void ScrollLines( campaignScroll_t &scroll, float scale ) {
-		const float limit = scroll.rect.z - 26;
+	void ScrollLines( campaignScroll_t &scroll, float scale, float reserve = 26 ) {
+		const float limit = scroll.rect.z - reserve;
 		const char *p	  = scroll.text.c_str( );
 		scroll.lines.Clear( );
 		while ( *p && scroll.lines.Num( ) < 256 ) {
@@ -1717,20 +1738,49 @@ struct selectionView_t {
 		}
 		scroll.page	  = state.GetInt( "selection_page" );
 		const float x = r.x + r.z - 17;
-		Picture( idVec4( x, r.y + 1, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_up_a" );
-		Picture( idVec4( x, r.y + 16, 16, r.w - 31 ), "jk3/saber_menu/scrollbar" );
-		Picture( idVec4( x, r.y + r.w - 17, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_dwn_a" );
-		Picture( idVec4( x, r.y + 17 + scroll.range.Thumb( scroll.start ), 16, 16 ), "jk3/saber_menu/scrollbar_thumb" );
+		Image( "upArrow", idVec4( x, r.y + 1, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_up_a" );
+		Image( "scrollTrack", idVec4( x, r.y + 16, 16, r.w - 31 ), "jk3/saber_menu/scrollbar" );
+		Image( "downArrow", idVec4( x, r.y + r.w - 17, 16, 16 ), "jk3/saber_menu/scrollbar_arrow_dwn_a" );
+		Image( "scrollThumb", idVec4( x, r.y + 17 + scroll.range.Thumb( scroll.start ), 16, 16 ),
+			   "jk3/saber_menu/scrollbar_thumb" );
 		const int end = Min( scroll.lines.Num( ), scroll.start + scroll.range.Visible( ) );
 		for ( int i = scroll.start; i < end; ++i ) {
 			const float y = r.y + ( i - scroll.start ) * spacing;
-			Label( idVec4( r.x + 5 + inset, y, r.z - 26, spacing ), scroll.lines[ i ], color, scale, false );
+			Caption( va( "line%d", i - scroll.start ), idVec4( r.x + 5 + inset, y, r.z - 26, spacing ),
+					 scroll.lines[ i ], color, scale, false );
 		}
 		return true;
 	}
 
 	void Paragraph( const idVec4 &r, const char *text, const idVec4 &color, int spacing = 0, int inset = 0 ) {
 		if ( spacing && ScrollParagraph( r, text, color, spacing, inset ) ) {
+			return;
+		}
+		if ( missionMenu ) {
+			// Fixed story and acknowledgement fields have no scroll gutter.
+			// Reuse the UTF-8 break rules and shrink to the authored rectangle.
+			static campaignScroll_t body = { };
+			static float			scale;
+			if ( body.text != text || body.rect != r ) {
+				body.rect = r;
+				body.text = text;
+				scale	  = .78f;
+				for ( ;; ) {
+					ScrollLines( body, scale, 0 );
+					if ( body.lines.Num( ) * 22 * scale <= r.w || scale <= .45f ) {
+						break;
+					}
+					scale = Max( .45f, scale - .04f );
+				}
+			}
+			if ( body.lines.Num( ) > 16 && ScrollParagraph( r, text, color, 18, inset ) ) {
+				return;
+			}
+			const float height = Min( 22 * Max( scale, .45f ), r.w / Max( 1, body.lines.Num( ) ) );
+			for ( int i = 0; i < body.lines.Num( ) && i < 16; ++i ) {
+				Caption( va( "line%d", i ), idVec4( r.x, r.y + i * height, r.z, height ), body.lines[ i ], color,
+						 Min( Max( scale, .45f ), height / 20 ), false );
+			}
 			return;
 		}
 		if ( DrawLocalizedMenuText( r, text, color, 0.78f, false, true ) ) {
@@ -1781,9 +1831,9 @@ struct selectionView_t {
 
 	void Button( const idVec4 &rect, const char *key, bool active ) {
 		if ( active ) {
-			Picture( rect, "jk3/classic/menu_buttonback" );
+			Image( "glow", rect, "jk3/classic/menu_buttonback" );
 		}
-		Label( rect, Localized( strings, key ), active ? focusColor : menuGold );
+		Caption( "nextButton", rect, Localized( strings, key ), active ? focusColor : menuGold );
 	}
 
 	void Statistic( const char *label, const char *key, int x, int y, int width ) {
@@ -1791,12 +1841,13 @@ struct selectionView_t {
 		const idStr frozen	= idStr( "selection_stat_" ) + key;
 		const int	value	= state.GetInt( frozen, state.GetString( key, "0" ) );
 		const idStr heading = Localized( layout, va( "summary_label_%s", label ) );
-		Label( idVec4( x, y, width, 19 ), va( "%s  %d", heading.c_str( ), value ), menuBlue, 0.74f );
+		Caption( va( "stat%d", statisticIndex++ ), idVec4( x, y, width, 19 ), va( "%s  %d", heading.c_str( ), value ),
+				 menuBlue, 0.74f );
 	}
 
 	void Statistics( const idPlayer &player ) {
-		Label( layout.GetVec4( "summary_complete" ), Localized( layout, "summary_label_MISSION_COMPLETE" ), menuGold,
-			   1 );
+		Caption( "title", layout.GetVec4( "summary_complete" ), Localized( layout, "summary_label_MISSION_COMPLETE" ),
+				 menuGold, 1 );
 		Statistic( "ENEMIESKILLED", "enemiesKilled", 0, 52, 320 );
 		// A zero authored total hides this line, even if a target fired.
 		const int total =
@@ -1808,15 +1859,18 @@ struct selectionView_t {
 			const char *of	  = layout.FindKey( "summary_label_SECRETAREAS_OF" )
 									? Localized( layout, "summary_label_SECRETAREAS_OF" )
 									: "/";
-			Label( idVec4( 320, 52, 320, 19 ), va( "%s  %d %s %d", title.c_str( ), found, of, total ), menuBlue );
+			Caption( "secrets", idVec4( 320, 52, 320, 19 ), va( "%s  %d %s %d", title.c_str( ), found, of, total ),
+					 menuBlue );
 		}
-		Label( layout.GetVec4( "summary_saberuse" ), Localized( layout, "summary_label_LIGHTSABERUSE" ), menuBlue );
+		Caption( "saberUse", layout.GetVec4( "summary_saberuse" ), Localized( layout, "summary_label_LIGHTSABERUSE" ),
+				 menuBlue );
 		Statistic( "THROWN", "saberThrownCnt", 20, 115, 200 );
 		Statistic( "BLOCKS", "saberBlocksCnt", 20, 140, 200 );
 		Statistic( "LEGATTACKS", "legAttacksCnt", 220, 115, 200 );
 		Statistic( "ARMATTACKS", "armAttacksCnt", 220, 140, 200 );
 		Statistic( "BODYATTACKS", "torsoAttacksCnt", 420, 115, 200 );
-		Label( layout.GetVec4( "summary_forceuse" ), Localized( layout, "summary_label_FORCEUSE" ), menuBlue );
+		Caption( "forceUse", layout.GetVec4( "summary_forceuse" ), Localized( layout, "summary_label_FORCEUSE" ),
+				 menuBlue );
 		const char *labels[] = { "ABSORB",		"HEAL",		   "MINDTRICK",		  "PROTECTION", "FORCE_JUMP", "PULL",
 								 "PUSH",		"FORCE_SENSE", "SPEED",			  "DEFENSE",	"OFFENSE",	  "THROW",
 								 "FORCE_DRAIN", "FORCE_GRIP",  "FORCE_LIGHTNING", "RAGE" };
@@ -1829,42 +1883,45 @@ struct selectionView_t {
 	void Summary( int page, const idPlayer &player ) {
 		const idStr speaker	  = state.GetString( "selection_speaker" );
 		const bool	alignment = page == ALIGNMENT;
-		Item( alignment ? "status_background" : "summary_background" );
+		Layer( "background", alignment ? "status_background" : "summary_background" );
 		if ( alignment ) {
-			Label( layout.GetVec4( "status_allocate_text" ), Localized( layout, "summary_label_CUR_FORCE_ALLOC" ),
-				   menuBlue, 1 );
+			Caption( "title", layout.GetVec4( "status_allocate_text" ),
+					 Localized( layout, "summary_label_CUR_FORCE_ALLOC" ), menuBlue, 1 );
 			for ( int i = 0; i < 8; ++i ) {
 				const idStr key	  = idStr( "status_" ) + powerItems[ i ];
 				const int	level = idMath::ClampInt( 0, 3, state.GetInt( powers[ i ].key ) );
-				Picture( layout.GetVec4( key + "_hexpic" ), va( "jk3/selection/gfx/menus/hex_pattern_%d", level ) );
-				Item( key + "_iconpic", level ? colorWhite : menuDim );
+				Image( va( "hex%d", i ), layout.GetVec4( key + "_hexpic" ),
+					   va( "jk3/selection/gfx/menus/hex_pattern_%d", level ) );
+				Layer( va( "power%d", i ), key + "_iconpic", level ? colorWhite : menuDim );
 			}
 		} else {
 			Statistics( player );
-			Item( "summary_eyecandy1" );
-			Item( "summary_botlf" );
+			Layer( "frame", "summary_eyecandy1" );
+			Layer( "panel", "summary_botlf" );
 		}
 		const idVec4 text = layout.GetVec4( alignment ? "status_luke_neutral" : "goto_story1text" );
 		Paragraph( text, Localized( layout, state.GetString( "selection_line" ) ), colorWhite, page == STORY ? 18 : 0,
 				   2 );
 		const idStr face = alignment ? va( "status_%s_face", speaker.c_str( ) )
 									 : va( "summary_%s", speaker == "protocol" ? "prot" : speaker.c_str( ) );
-		Portrait( layout.GetVec4( face ), speaker );
+		Speaker( layout.GetVec4( face ), speaker );
 		const int progress = state.GetInt( "selection_story" ) % 6;
 		idVec4	  primary  = SummaryButton( layout, state, page, 0 );
 		if ( page == STORY && progress == 5 ) {
 			const bool returning = state.GetInt( "selection_cursor" ) == 1;
 			Button( SummaryButton( layout, state, page, 1 ), "menu_RETURN_TO_ACADEMY", returning );
-			Label( primary, Localized( layout, "summary_label_NEXT_MISSION" ), returning ? menuGold : colorWhite, .7f );
+			Caption( "primary", primary, Localized( layout, "summary_label_NEXT_MISSION" ),
+					 returning ? menuGold : colorWhite, .7f );
 		} else if ( page == STORY && progress == 0 ) {
 			Button( primary, "menu_RETURN_TO_ACADEMY", true );
 		} else if ( page == STORY && progress == 1 && !state.FindKey( "selection_interlude" ) ) {
 			primary.x += 8;
 			primary.z -= 8;
-			Label( primary, Localized( layout, "OKAY" ), colorWhite, .7f, false );
+			Caption( "primaryLeft", primary, Localized( layout, "OKAY" ), colorWhite, .7f, false );
 		} else {
-			Label( primary, Localized( layout, alignment || page == VICTORY ? "summary_label_CONTINUE" : "OKAY" ),
-				   colorWhite, .7f );
+			Caption( "primary", primary,
+					 Localized( layout, alignment || page == VICTORY ? "summary_label_CONTINUE" : "OKAY" ), colorWhite,
+					 .7f );
 		}
 	}
 
@@ -2028,13 +2085,13 @@ struct selectionView_t {
 				const char	*planet		  = layout.GetString( "zoom_item_" + rowKey );
 				const idVec4 from		  = *planet ? layout.GetVec4( planet ) : idVec4( 320, 148, 0, 0 );
 				const idVec4 to = *planet ? layout.GetVec4( "zoom_to_" + rowKey ) : idVec4( 192, 20, 256, 256 );
-				Picture( from + ( to - from ) * zoomProgress,
-						 layout.GetString( va( "planet_%s_%d", planets[ location ], ( gameLocal.time / 125 ) % 32 ) ) );
+				Image( "planetFrame", from + ( to - from ) * zoomProgress,
+					   layout.GetString( va( "planet_%s_%d", planets[ location ], ( gameLocal.time / 125 ) % 32 ) ) );
 				PlanetLabel( group, index, names[ location ], missionMotion.caption.Paint( now, 1, 20, 15 ) );
 			}
 			if ( page == ACKNOWLEDGMENT ) {
 				const idStr speaker = layout.GetString( va( "speaker_%s", state.GetString( "selection_map" ) ) );
-				Portrait( layout.GetVec4( group + ( speaker == "protocol" ? "prot" : speaker.c_str( ) ) ), speaker );
+				Speaker( layout.GetVec4( group + ( speaker == "protocol" ? "prot" : speaker.c_str( ) ) ), speaker );
 				const idStr text = group + ( tier == 2 ? "accept_text" : va( "accept%dtext", index + 1 ) );
 				Paragraph( layout.GetVec4( text ),
 						   Localized( layout, va( "accept_%s", state.GetString( "selection_map" ) ) ), colorWhite,
@@ -2052,17 +2109,19 @@ struct selectionView_t {
 			const idStr		   glow		 = "glow_" + ( cursor ? back : accept );
 			const unsigned int available = EnabledRows( state, page );
 			if ( hover == cursor && ( available & ( cursor ? 2u : 1u ) ) ) {
-				Picture( layout.GetVec4( glow ), "jk3/classic/menu_buttonback" );
+				Image( "glow", layout.GetVec4( glow ), "jk3/classic/menu_buttonback" );
 			}
 			if ( available & 2u ) {
 				idVec4 button = layout.GetVec4( back );
 				button.x += 8;
-				Label( button, Localized( strings, "menu_BACK_CAPS" ), cursor ? focusColor : menuGold, .8f, false );
+				Caption( "backLeft", button, Localized( strings, "menu_BACK_CAPS" ), cursor ? focusColor : menuGold,
+						 .8f, false );
 			}
 			if ( available & 1u ) {
 				idVec4 button = layout.GetVec4( accept );
 				button.x += 8;
-				Label( button, Localized( layout, "ACCEPT" ), cursor ? menuGold : focusColor, .7f, false );
+				Caption( "primaryLeft", button, Localized( layout, "ACCEPT" ), cursor ? menuGold : focusColor, .7f,
+						 false );
 			}
 		}
 	}
@@ -2192,8 +2251,8 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	campaignScroll.page = CLOSED;
 	const idDict &state = player.spawnArgs;
 	const int	  page	= state.GetInt( "selection_page" );
-	const bool	  retained =
-		page == MISSIONS && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && cvarSystem->GetCVarBool( "ui_retained" );
+	const bool	  retained = ( page == MISSIONS || page >= BRIEFING ) && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
+							 cvarSystem->GetCVarBool( "ui_retained" );
 	if ( !retained ) {
 		CloseMissionMenu( );
 	}
@@ -2215,14 +2274,10 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	if ( missionMenu ) {
 		// Mouse exit, completed missions and the optional return row
 		// can all remove elements without closing the tier.
-		static const char *const slots[] = { "background", "grid",		   "trim",	  "frame",	 "panel",	"stars",
-											 "galaxy",	   "closeStars",   "marker0", "marker1", "marker2", "marker3",
-											 "marker4",	   "activeMarker", "glow",	  "title",	 "heading", "row0",
-											 "row1",	   "row2",		   "row3",	  "row4",	 "row5",	"planet",
-											 "failure",	   "scanlines",	   "pointer" };
-		for ( const char *slot : slots ) {
-			missionMenu->SetStateBool( va( "%s_visible", slot ), false );
+		for ( int i = 0; i < missionSlots.Num( ); ++i ) {
+			missionMenu->SetStateBool( missionSlots[ i ], false );
 		}
+		missionSlots.SetNum( 0, false );
 	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
@@ -2243,6 +2298,13 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	if ( page == FORCE || page == WEAPONS ) {
 		view.Help( page );
 	}
+	if ( !view.speakerName.IsEmpty( ) ) {
+		missionMenu->StateChanged( gameLocal.time );
+		missionMenu->Redraw( gameLocal.time );
+		renderSystem->FlushGui( );
+		Portrait( view.faceRect, view.speakerName );
+		view.foreground = true;
+	}
 	view.Image( "scanlines", idVec4( 0, 0, 640, 640 ), "jk3/classic/scanlines" );
 	if ( state.GetBool( "selection_failed" ) ) {
 		view.Caption( "failure", idVec4( 20, 423, 600, 20 ), common->GetLocalizedString( "#str_41105" ), colorRed );
@@ -2253,7 +2315,7 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
-	if ( missionMenu ) {
+	if ( missionMenu && !view.foreground ) {
 		missionMenu->StateChanged( gameLocal.time );
 		missionMenu->Redraw( gameLocal.time );
 	}
