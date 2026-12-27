@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../hud/ListCapture.h"
+
 namespace jkx {
 
 // Academy Item_TextScroll_Paint keeps a one-pixel border. The input page
@@ -27,6 +29,34 @@ struct menuScroll_t {
 
 	constexpr int Thumb( int start ) const {
 		return MaxStart( ) > 0 ? ( height - 50 ) * Clamp( start ) / MaxStart( ) : 0;
+	}
+
+	enum hit_t {
+		NO_HIT,
+		UP_ARROW,
+		DOWN_ARROW,
+		THUMB,
+		PAGE_UP,
+		PAGE_DOWN
+	};
+
+	// Item_TextScroll_OverLB tests the outer edge, not the inset used
+	// for painting. The raw thumb position also precedes the paint clamp.
+	constexpr hit_t Hit( int start, float fromRight, int y ) const {
+		if ( !MaxStart( ) || fromRight <= 0 || fromRight >= 16 || y <= 0 || y >= height ) {
+			return NO_HIT;
+		}
+		if ( y < 16 ) {
+			return UP_ARROW;
+		}
+		if ( y > height - 16 ) {
+			return DOWN_ARROW;
+		}
+		const int top = 17 + Thumb( start );
+		if ( y > top && y < top + 16 ) {
+			return THUMB;
+		}
+		return y > 16 && y < top ? PAGE_UP : y > top + 16 ? PAGE_DOWN : NO_HIT;
 	}
 
 	// OpenJK's Item_TextScroll_Paint uses Raven's cursor-centered thumb

@@ -5815,6 +5815,7 @@ static_assert( jkx::SpawnSaberStyle( 3, 1 ) == 1 && jkx::SpawnSaberStyle( 3, 0 )
 #include "H23PreviewTest.inl"
 #include "H23ScrollTest.inl"
 #include "TextMetricsXL.inl"
+#include "CampaignScrollXL.inl"
 #include "SiegeScrollXL.inl"
 #include "H24ArenaTest.inl"
 #include "H24BotTest.inl"

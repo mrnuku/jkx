@@ -38,17 +38,14 @@ enum page_t {
 // Single local campaign view. Hold only text and metrics, never materials,
 // across frames. No gameplay or save state belongs to this menu control.
 struct campaignScroll_t {
-	idStr			  text;
-	idStrList		  lines;
-	idVec4			  rect = idVec4( 0, 0, 0, 0 );
-	int				  lastY;
-	int				  nextPulse;
-	int				  nextAdjust;
-	int				  delay;
-	jkx::menuScroll_t range;
-	int				  start;
-	int				  page;
-	bool			  dragging;
+	idStr			   text;
+	idStrList		   lines;
+	idVec4			   rect = idVec4( 0, 0, 0, 0 );
+	jkx::listCapture_t capture;
+	jkx::menuScroll_t  range;
+	int				   start;
+	int				   page;
+	bool			   dragging;
 };
 
 campaignScroll_t campaignScroll;
@@ -503,12 +500,14 @@ idVec4 SummaryButton( const idDict &layout, const idDict &state, int page, int r
 bool ScrollInput( const idDict &state, const char *key, bool press = false, bool held = false ) {
 	campaignScroll_t &scroll = campaignScroll;
 	const bool		  mouse	 = !key;
-	if ( !mouse || !held ) {
-		scroll.nextPulse = 0;
-		scroll.dragging	 = false;
+	const bool		  active = scroll.page && scroll.page == state.GetInt( "selection_page" ) &&
+							   !state.GetBool( "selection_help" ) && !state.GetBool( "selection_committed" ) &&
+							   scroll.range.MaxStart( );
+	if ( !active || !mouse || !held ) {
+		scroll.capture	= { };
+		scroll.dragging = false;
 	}
-	if ( !scroll.page || scroll.page != state.GetInt( "selection_page" ) || state.GetBool( "selection_help" ) ||
-		 state.GetBool( "selection_committed" ) || !scroll.range.MaxStart( ) ) {
+	if ( !active ) {
 		return false;
 	}
 
@@ -518,41 +517,37 @@ bool ScrollInput( const idDict &state, const char *key, bool press = false, bool
 	const bool focus   = pointer && Hit( scroll.rect, x, y );
 	int		   next	   = scroll.start;
 	if ( mouse ) {
-		const int now = Sys_Milliseconds( );
-		if ( scroll.nextPulse && now > scroll.nextAdjust ) {
-			scroll.nextAdjust = now + 150;
-			scroll.delay	  = Max( 20, scroll.delay - 40 );
-		}
-		const bool repeat = scroll.nextPulse && now > scroll.nextPulse;
-		if ( !scroll.dragging && ( ( !press && !repeat ) || !focus ) ) {
-			return false;
-		}
-		const int offset = y - int( scroll.rect.y ) - 1;
-		const int travel = scroll.range.height - 50;
-		const int thumb	 = 16 + scroll.range.Thumb( next );
-		if ( scroll.dragging && travel > 0 ) {
-			if ( scroll.lastY != y ) {
-				next		 = ( offset - 24 ) * scroll.range.MaxStart( ) / travel;
-				scroll.lastY = y;
+		const int offset = y - int( scroll.rect.y );
+		if ( scroll.dragging ) {
+			scroll.capture.Drag( offset, scroll.range.height, scroll.range.MaxStart( ), next );
+		} else if ( scroll.capture.step ) {
+			// Raven simulates a click on the captured arrow. Moving inside
+			// the paragraph during the hold must not reverse the direction.
+			if ( scroll.capture.Repeat( Sys_Milliseconds( ) ) && focus ) {
+				next += scroll.capture.step;
 			}
-		} else if ( x < scroll.rect.x + scroll.rect.z - 17 ) {
-			return true;
-		} else if ( offset < 16 || offset >= scroll.range.height - 18 ) {
-			if ( press ) {
-				scroll.delay	  = 500;
-				scroll.nextAdjust = now + 150;
+		} else if ( press && focus ) {
+			using range_t			 = jkx::menuScroll_t;
+			const range_t::hit_t hit = scroll.range.Hit( next, scroll.rect.x + scroll.rect.z - x, offset );
+			switch ( hit ) {
+				case range_t::UP_ARROW:
+				case range_t::DOWN_ARROW:
+					scroll.capture.Begin( hit == range_t::UP_ARROW ? -1 : 1, offset, Sys_Milliseconds( ) );
+					next += scroll.capture.step;
+					break;
+				case range_t::THUMB:
+					scroll.capture.Begin( 0, offset, Sys_Milliseconds( ) );
+					scroll.dragging = true;
+					break;
+				case range_t::PAGE_UP:
+				case range_t::PAGE_DOWN:
+					next += hit == range_t::PAGE_UP ? -scroll.range.Page( ) : scroll.range.Page( );
+					break;
+				case range_t::NO_HIT:
+					return true;
 			}
-			scroll.nextPulse = now + scroll.delay;
-			next += offset < 16 ? -1 : 1;
-		} else if ( repeat ) {
-			return true;
-		} else if ( offset < thumb ) {
-			next -= scroll.range.Page( );
-		} else if ( offset >= thumb + 16 ) {
-			next += scroll.range.Page( );
 		} else {
-			scroll.dragging = true;
-			scroll.lastY	= y;
+			return false;
 		}
 	} else if ( pointer && !focus ) {
 		return false;
@@ -569,6 +564,11 @@ bool ScrollInput( const idDict &state, const char *key, bool press = false, bool
 	} else if ( focus && ( !idStr::Icmp( key, "wheeldown" ) || !idStr::Icmp( key, "down" ) ) ) {
 		++next;
 	} else {
+		return false;
+	}
+	// OpenJK adds wheel navigation and passes it back to the menu at either limit.
+	if ( !mouse && ( next < 0 || next > scroll.range.MaxStart( ) ) &&
+		 ( !idStr::Icmp( key, "wheelup" ) || !idStr::Icmp( key, "wheeldown" ) ) ) {
 		return false;
 	}
 	next = scroll.range.Clamp( next );
@@ -703,7 +703,7 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 	}
 	// Menu_HandleMouseMove leaves focus alone while the scrollbar owns
 	// the pointer. Still update its position above for thumb dragging.
-	if ( campaignScroll.dragging || campaignScroll.nextPulse ) {
+	if ( campaignScroll.dragging || campaignScroll.capture.step ) {
 		return true;
 	}
 	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
@@ -1731,9 +1731,9 @@ struct selectionView_t {
 		campaignScroll_t &scroll = campaignScroll;
 		const float		  scale	 = Min( 0.78f, spacing / 20.0f );
 		if ( scroll.text != text || scroll.rect != r || scroll.range.lineHeight != spacing ) {
-			scroll.nextPulse = 0;
-			scroll.text		 = text;
-			scroll.rect		 = r;
+			scroll.capture = { };
+			scroll.text	   = text;
+			scroll.rect	   = r;
 			ScrollLines( scroll, scale );
 			scroll.range	= jkx::menuScroll_t{ scroll.lines.Num( ), int( r.w ), spacing };
 			scroll.start	= 0;
