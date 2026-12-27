@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic menus now show the original animated pointer, including the Academy multiplayer size. In Academy saber creation, Back returns to character selection and Escape saves your preferences first.
+- Multiplayer death notices distinguish homing rockets. Opening setup no longer delays an Outcast CTF order.
+
 - Duel scoreboards now identify the winner during review. Academy can keep showing opponent health outside the camera’s visibility area when the server enables it.
 
 - On a Siege team, use `briefing` to review your side’s primary and secondary goals. Refresh the converted Academy menu data to enable it.

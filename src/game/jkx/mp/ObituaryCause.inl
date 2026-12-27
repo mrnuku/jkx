@@ -1,7 +1,7 @@
 namespace jkx {
 // CG_Obituary distinguishes the projectile or power that landed the hit
 // from the weapon an attacker happens to hold on the death frame.
-static obituaryCause_t DamageCauseMP( const char *name ) {
+static obituaryCause_t DamageCauseMP( const char *name, bool guidedProjectile, bool vehicle ) {
 	if ( !idStr::Icmp( name, "damage_lightning_mp" ) || !idStr::Icmp( name, "damage_force_grip" ) ) {
 		return obituaryCause_t::DarkForce;
 	}
@@ -22,6 +22,6 @@ static obituaryCause_t DamageCauseMP( const char *name ) {
 		 !idStr::Icmp( name, "damage_softfall" ) ) {
 		return obituaryCause_t::Fall;
 	}
-	return obituaryCause_t::Weapon;
+	return ProjectileCauseMP( vehicle, !idStr::Icmp( name, "rocket_damage" ), guidedProjectile );
 }
 }

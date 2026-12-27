@@ -722,7 +722,7 @@ static void DrawSiegeBriefingJK3MP( const idDict &menu ) {
 	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_91206810" ), 325, 445, 295,
 							  hover < 0 ? colorWhite : gold, 1.2f );
 	if ( voicePointer ) {
-		SiegePictureJK3MP( "_white", voiceMouseX - 2, voiceMouseY - 2, 4, 4, colorWhite );
+		jkx::DrawMenuCursor( true, true, voiceMouseX, voiceMouseY );
 	}
 }
 
@@ -831,7 +831,7 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 		jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_91210700" ), 155, 467, 150,
 								  voicePointer && SiegeDoneHitJK3MP( ) ? colorWhite : gold, 1.f );
 		if ( voicePointer ) {
-			SiegePictureJK3MP( "_white", voiceMouseX - 2, voiceMouseY - 2, 4, 4, colorWhite );
+			jkx::DrawMenuCursor( true, true, voiceMouseX, voiceMouseY );
 		}
 		renderSystem->SetUseUIViewportFor2D( viewport );
 		return;
@@ -888,7 +888,7 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_91206810" ), 555, 467, 145,
 							  footer == 2 ? colorWhite : gold, 1.1f );
 	if ( voicePointer ) {
-		SiegePictureJK3MP( "_white", voiceMouseX - 2, voiceMouseY - 2, 4, 4, colorWhite );
+		jkx::DrawMenuCursor( true, true, voiceMouseX, voiceMouseY );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

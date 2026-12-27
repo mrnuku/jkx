@@ -87,7 +87,10 @@ constexpr bool MovesDoubleClickJK3SP( int now, int previous ) {
 
 // Match the visible controls in DrawCampaignSabers. The gap between
 // swatches must never change a colour or activate the last focused row.
-constexpr int SaberFocusJK3( int x, int y, int upgrade, int type ) {
+constexpr int SaberFocusJK3( int x, int y, int upgrade, int type, bool creation = false ) {
+	if ( creation && MenuRect( x, y, 59, 444, 130, 24 ) ) {
+		return 7;
+	}
 	for ( int i = 0; upgrade == 2 && i < 3; ++i ) {
 		if ( MenuRect( x, y, 32, 132 + i * 20, 160, 16 ) ) {
 			return 0;
@@ -131,15 +134,27 @@ constexpr int SaberOptionsJK3( int row, int upgrade, int type ) {
 	}
 }
 
-constexpr int SaberTabJK3( int &row, int option, int upgrade, int type, bool previous ) {
+// ui/saber.menu declares Back before the final button, only during creation.
+constexpr int SaberNextRowJK3( int row, int upgrade, int type, bool previous, bool creation ) {
+	do {
+		if ( creation && row == 7 ) {
+			row = previous ? 5 : 6;
+		} else if ( creation && row == ( previous ? 6 : 5 ) ) {
+			row = 7;
+		} else {
+			row = ( row + ( previous ? 6 : 1 ) ) % 7;
+		}
+	} while ( !SaberOptionsJK3( row, upgrade, type ) );
+	return row;
+}
+
+constexpr int SaberTabJK3( int &row, int option, int upgrade, int type, bool previous, bool creation = false ) {
 	const int direction = previous ? -1 : 1;
 	const int next		= option + direction;
 	if ( next >= 0 && next < SaberOptionsJK3( row, upgrade, type ) ) {
 		return next;
 	}
-	do {
-		row = ( row + direction + 7 ) % 7;
-	} while ( !SaberOptionsJK3( row, upgrade, type ) );
+	row = SaberNextRowJK3( row, upgrade, type, previous, creation );
 	return direction > 0 ? 0 : SaberOptionsJK3( row, upgrade, type ) - 1;
 }
 

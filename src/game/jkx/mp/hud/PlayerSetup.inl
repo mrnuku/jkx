@@ -291,7 +291,7 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		}
 	}
 	if ( menu.pointer ) {
-		ForcePanelMP( menu.mouseX - 2, menu.mouseY - 2, 4, 4, colorWhite );
+		jkx::DrawMenuCursor( menu.academy, true, menu.mouseX, menu.mouseY );
 	}
 	renderSystem->SetColor( colorWhite );
 }

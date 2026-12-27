@@ -28,21 +28,41 @@ enum class obituaryCause_t {
 	RepeaterAlt,
 	FlechetteMine,
 	Sentry,
-	Fall
+	Fall,
+	HomingRocket,
+	Vehicle
 };
 
+// Both WP_FireRocket paths set the direct and splash MOD from altFire,
+// even without a lock. A guided vehicle missile has its own damage MOD.
+constexpr obituaryCause_t ProjectileCauseMP( bool vehicle, bool rocket, bool guided ) {
+	return vehicle			  ? obituaryCause_t::Vehicle
+		   : rocket && guided ? obituaryCause_t::HomingRocket
+							  : obituaryCause_t::Weapon;
+}
+
+// Vehicle guns launch outside rvWeapon. Their native method is world
+// (16), so a single unused byte after the homing range suffices.
+constexpr int vehicleObituaryMP = 241;
+
 constexpr int ObituaryMethodMP( int method, obituaryCause_t cause ) {
+	if ( cause == obituaryCause_t::Vehicle ) {
+		return method == 16 ? vehicleObituaryMP : method;
+	}
 	return method >= 0 && method <= 16 ? method + 32 * int( cause ) : method;
 }
 
 constexpr obituaryCause_t ObituaryCauseMP( int notice ) {
-	return notice >= 32 && notice / 32 <= int( obituaryCause_t::Fall ) && notice % 32 <= 16
+	if ( notice == vehicleObituaryMP ) {
+		return obituaryCause_t::Vehicle;
+	}
+	return notice >= 32 && notice / 32 <= int( obituaryCause_t::HomingRocket ) && notice % 32 <= 16
 			   ? obituaryCause_t( notice / 32 )
 			   : obituaryCause_t::Weapon;
 }
 
 constexpr int ScoringMethodMP( int notice ) {
-	return notice - 32 * int( ObituaryCauseMP( notice ) );
+	return notice == vehicleObituaryMP ? 16 : notice - 32 * int( ObituaryCauseMP( notice ) );
 }
 
 constexpr const char *ObituaryKeyMP( obituaryCause_t cause, bool self ) {
@@ -59,6 +79,10 @@ constexpr const char *ObituaryKeyMP( obituaryCause_t cause, bool self ) {
 			return self ? "SUICIDE_GENERICDEATH" : "KILLED_SENTRY";
 		case obituaryCause_t::Fall:
 			return self ? "SUICIDE_FALLDEATH" : "KILLED_FORCETOSS";
+		case obituaryCause_t::HomingRocket:
+			return self ? "SUICIDE_EXPLOSIVES" : "KILLED_ROCKET_HOMING";
+		case obituaryCause_t::Vehicle:
+			return self ? "SUICIDE_EXPLOSIVES" : "KILLED_GENERIC";
 		default:
 			return nullptr;
 	}
@@ -87,6 +111,8 @@ constexpr const char *KillKeyMP( bool academy, int slot ) {
 		case 9:
 			return "KILLED_THERMAL";
 		case 10:
+			// Even Outcast's timed alt calls laserTrapExplode with
+			// MOD_TRIP_MINE_SPLASH. Neither arena emits the timed MOD.
 			return "KILLED_TRIPMINE";
 		case 11:
 			return "KILLED_DETPACK";

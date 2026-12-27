@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 
 import build_retained_screens as ui
-from jkx_controls import controls_document, siege_document
+from jkx_controls import controls_document, cursor_document, failure_document, siege_document
 from jkx_mission_select import mission_loadout_document, mission_select_document
 from jkx_player_setup import arena_popup_document, force_allocation_document, player_setup_document
 from jkx_saber_campaign import saber_campaign_document
@@ -169,6 +169,8 @@ DOCUMENTS = {
 
 JKX_DOCUMENTS = {
     "classic_controls.rui": controls_document,
+    "classic_cursor.rui": cursor_document,
+    "mission_failed.rui": failure_document,
     "classic_siege.rui": siege_document,
     "classic_briefing.rui": lambda: siege_document(briefing=True),
     "classic_objectives.rui": lambda: siege_document(objectives=True),

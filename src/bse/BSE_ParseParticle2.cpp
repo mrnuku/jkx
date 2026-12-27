@@ -1457,6 +1457,23 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				mTrailInfo->mTrailType = 3;
 				mTrailInfo->mTrailTypeName = token;
 			}
+		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenModel" ) ) {
+			if ( mMaterialChoices > 3 || !src->ReadToken( &token ) ) {
+				return false;
+			}
+			const idRenderModel	 *model	  = renderModelManager->CheckModel( token );
+			const modelSurface_t *surface = model && model->NumSurfaces( ) ? model->Surface( 0 ) : NULL;
+			if ( !surface || !surface->geometry || !surface->shader ) {
+				return false;
+			}
+			mAlternateModels[ mMaterialChoices - 1 ] = model;
+			mAlternates[ mMaterialChoices - 1 ]		 = surface->shader;
+			++mMaterialChoices;
+		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenSpinDamping" ) ) {
+			mRavenSpinDamping = src->ParseFloat( );
+			if ( !( mRavenSpinDamping >= 0.0f && mRavenSpinDamping <= 1.0f ) ) {
+				return false;
+			}
 		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenEmitter" ) ) {
 			const float half = src->ParseFloat( );
 			mRavenDensity	 = src->ParseFloat( );
@@ -1802,6 +1819,13 @@ void  rvParticleTemplate::Finish()
 			v3->mVertexCount = v6->geometry->numVerts;
 			v3->mIndexCount = v6->geometry->numIndexes;
 			v3->mMaterial = v6->shader;
+			// A burst can choose the larger mesh for every piece. Allocate
+			// against the full range of models, with each shader in its own slot.
+			for ( int i = 1; i < mMaterialChoices; ++i ) {
+				const srfTriangles_t *geo = mAlternateModels[ i - 1 ]->Surface( 0 )->geometry;
+				v3->mVertexCount		  = Max( v3->mVertexCount, geo->numVerts );
+				v3->mIndexCount			  = Max( v3->mIndexCount, geo->numIndexes );
+			}
 		}
 		break;
 	case 7:
@@ -1999,6 +2023,7 @@ void rvParticleTemplate::Init(void)
 	v1->mRavenImpact = false;
 	v1->mRavenEmitter = NULL;
 	v1->mRavenDensity = 0.0f;
+	v1->mRavenSpinDamping = 0.7f;
 	v1->mLengthCurve = openq4::bse::SpriteCurve( );
 	v1->mRGBCurve	= openq4::bse::SpriteCurve( );
 	v1->mRotationDelta.Zero( );
@@ -2006,6 +2031,7 @@ void rvParticleTemplate::Init(void)
 	v1->mMaterialChoices = 1;
 	for ( int i = 0; i < 3; ++i ) {
 		v1->mAlternates[ i ] = NULL;
+		v1->mAlternateModels[ i ] = NULL;
 	}
 	v1->mRavenQuad			 = false;
 	v1->mRotationNearSquared = 0.0f;
@@ -2340,11 +2366,13 @@ bool rvParticleTemplate::Compare(const rvParticleTemplate& a) const {
 	}
 
 	if ( mWorldGravity != a.mWorldGravity || mMaterialChoices != a.mMaterialChoices || mRavenImpact != a.mRavenImpact ||
-		 mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity ) {
+		 mRavenEmitter != a.mRavenEmitter || mRavenDensity != a.mRavenDensity ||
+		 mRavenSpinDamping != a.mRavenSpinDamping ) {
 		return false;
 	}
 	for ( int slot = 1; slot < mMaterialChoices; ++slot ) {
-		if ( MaterialChoice( slot ) != a.MaterialChoice( slot ) ) {
+		if ( MaterialChoice( slot ) != a.MaterialChoice( slot ) ||
+			 mAlternateModels[ slot - 1 ] != a.mAlternateModels[ slot - 1 ] ) {
 			return false;
 		}
 	}

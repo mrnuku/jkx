@@ -111,9 +111,10 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 		float delta[ 6 ];
 		for ( int j = 0; j < 6; ++j ) {
 			angles[ j ] = stage.angles[ j ] / 360.0f;
-			// CEmitter accumulates angleDelta in units of 100 ms. BSE
-			// describes one relative rotation over the particle lifetime.
-			delta[ j ] = stage.angleDelta[ j ] * stage.life[ j / 3 ] / 36000.0f;
+			// A live emitter updates its sampled angleDelta each 100 ms of
+			// elapsed time. Ordinary BSE models use a lifetime rotation instead.
+			delta[ j ] =
+				emitter ? stage.angleDelta[ j ] / 360.0f : stage.angleDelta[ j ] * stage.life[ j / 3 ] / 36000.0f;
 		}
 		RunnerVector( fx, "rotate", angles );
 		fx += "} motion { rotate { envelope linear } } end { ";

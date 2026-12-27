@@ -76,9 +76,10 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 			campaignDraft.pointerY = jkx::MenuCursor( campaignDraft.pointerY, atoi( args.Argv( 3 ) ), 480 );
 			campaignDraft.pointer  = true;
 		}
-		const int row = styleOnly ? jkx::StyleFocusJK3SP( campaignDraft.pointerX, campaignDraft.pointerY )
-								  : jkx::SaberFocusJK3( campaignDraft.pointerX, campaignDraft.pointerY,
-														campaignDraft.upgrade, campaignDraft.type );
+		const int row = styleOnly
+							? jkx::StyleFocusJK3SP( campaignDraft.pointerX, campaignDraft.pointerY )
+							: jkx::SaberFocusJK3( campaignDraft.pointerX, campaignDraft.pointerY, campaignDraft.upgrade,
+												  campaignDraft.type, campaignDraft.creation );
 		if ( !campaignDraft.pointer ) {
 			return;
 		}
@@ -115,8 +116,8 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 	// explicit saberMenu console commands for direct row navigation.
 	if ( tab || ( ( up || down ) && !idStr::Icmp( args.Argv( 0 ), "forceMenu" ) ) ) {
 		jkx::MenuFocusSoundSP( player, true );
-		campaignDraft.option =
-			jkx::SaberTabJK3( campaignDraft.row, campaignDraft.option, campaignDraft.upgrade, campaignDraft.type, up );
+		campaignDraft.option = jkx::SaberTabJK3( campaignDraft.row, campaignDraft.option, campaignDraft.upgrade,
+												 campaignDraft.type, up, campaignDraft.creation );
 		SaveRewardFocus( player );
 		return;
 	}
@@ -127,25 +128,30 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 	// saber.menu onESC updates the cvars before closing. Explicit cancel and
 	// map shutdown still discard the draft.
 	const bool escape = !idStr::Icmp( action, "escape" );
-	if ( campaignDraft.story && ( escape || args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ) ) {
-		// closesabermenu only navigates back during character creation.
-		// Reward choices remain mandatory and Escape never learns a style.
-		if ( escape ) {
-			if ( !styleOnly ) {
-				campaignDraft.SavePreferences( );
-			}
-			const idSoundShader *sound = declManager->FindSound( "sound/jk3/interface/esc", false );
-			if ( sound ) {
-				player.StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
-			}
+	// ui/saber.menu Back reopens characterMenu without updatesabercvars.
+	// Escape does run that script before closesabermenu returns to creation.
+	const bool back = campaignDraft.creation && ( escape || ( enter && campaignDraft.row == 7 ) );
+	if ( back || ( campaignDraft.story && escape ) ) {
+		if ( escape && !styleOnly ) {
+			campaignDraft.SavePreferences( );
 		}
+		const idSoundShader *sound = declManager->FindSound( "sound/jk3/interface/esc", false );
+		if ( sound ) {
+			player.StartSoundShader( sound, SND_CHANNEL_ITEM, 0, false, NULL );
+		}
+		if ( back ) {
+			jkx::CloseForceMenuMP( );
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu character" );
+		}
+		return;
+	}
+	// Reward choices remain mandatory and Escape never learns a style.
+	if ( campaignDraft.story && ( args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ) ) {
 		return;
 	}
 	const bool apply = escape || !idStr::Icmp( action, "commit" ) || ( enter && campaignDraft.row == 6 );
 	if ( apply || args.Argc( ) == 1 || !idStr::Icmp( action, "cancel" ) ) {
-		if ( escape && campaignDraft.creation ) {
-			campaignDraft.SavePreferences( );
-		} else if ( apply && !campaignDraft.Apply( player ) ) {
+		if ( apply && !campaignDraft.Apply( player ) ) {
 			campaignDraft.rejected = true;
 			return;
 		}
@@ -165,12 +171,9 @@ static void CampaignSaberCommand( idPlayer &player, const idCmdArgs &args ) {
 			jkxCampaign::ContinueSaber( player );
 		}
 	} else if ( up || down ) {
-		const int step = down ? 1 : 6;
 		jkx::MenuFocusSoundSP( player, true );
-		int		 &row  = campaignDraft.row;
-		do {
-			row = ( row + step ) % 7;
-		} while ( !jkx::SaberOptionsJK3( row, campaignDraft.upgrade, campaignDraft.type ) );
+		int &row = campaignDraft.row;
+		row		 = jkx::SaberNextRowJK3( row, campaignDraft.upgrade, campaignDraft.type, up, campaignDraft.creation );
 		campaignDraft.option = !row ? campaignDraft.type : row == 3 || row == 4 ? campaignDraft.color[ row - 3 ] : 0;
 		SaveRewardFocus( player );
 	} else if ( campaignDraft.row < 6 &&

@@ -25270,6 +25270,9 @@ bool idMultiplayerGame::Draw( int clientNum ) {
 		DrawScoreBoard( player );
 	}
 
+	// Outcast checks pending orders before any CG_Draw2D visibility gates.
+	// Opening Force or player setup must not postpone a CTF order.
+	jkx::UpdateTeamOrdersMP( );
 	// Input belongs to the local client even when a followed actor has no HUD.
 	if ( gameLocal.GetLocalPlayer( ) && !jkxClassicMatchHud::DrawForceMenu( ) ) {
 		jkx::DrawCommunicationsMP( );

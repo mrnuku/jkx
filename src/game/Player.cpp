@@ -17824,7 +17824,9 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 			if ( lastDamageDecl ) {
 				lastDamageDecl->dict.GetInt( "methodOfDeath", va( "%d", methodOfDeath ), methodOfDeath );
 				if ( IsType( jkxMultiplayerPlayer::Type ) ) {
-					cause = jkx::DamageCauseMP( lastDamageDecl->GetName( ) );
+					cause = jkx::DamageCauseMP( lastDamageDecl->GetName( ),
+												inflictor && inflictor->IsType( idGuidedProjectile::GetClassType( ) ),
+												lastDamageDecl->dict.GetBool( "mod_vehicle" ) );
 				}
 			}
 		}

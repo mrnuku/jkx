@@ -10,9 +10,7 @@
 static void FinishControls( const jkx::controls_t &state, bool viewport ) {
 	renderSystem->SetColor( colorWhite );
 	if ( state.pointer ) {
-		renderSystem->DrawStretchPic(
-			state.x - 16, state.y - 16, 32, 32, 0, 0, 1, 1,
-			declManager->FindMaterial( state.academy ? "jk3/controls/cursor1" : "jk2/controls/cursor1" ) );
+		jkx::DrawMenuCursor( state.academy, state.multiplayer, state.x, state.y );
 	}
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

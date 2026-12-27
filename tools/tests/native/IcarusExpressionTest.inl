@@ -239,10 +239,11 @@ static void TestIcarusBehaviorNames( ) {
 
 static void TestIcarusSceneComparison( ) {
 	using namespace ravenIcarus;
-	const char *const fields[]		= { "SET_STARTFRAME", "SET_ENDFRAME", "SET_ANIMFRAME",		 "SET_LOOP_ANIM",
-										"SET_INVISIBLE",  "SET_WAIT",	  "SET_DELAYSCRIPTTIME", "SET_DONTSHOOT",
-										"SET_DONTFIRE",	  "SET_ALT_FIRE", "SET_USE_CP_NEAREST" };
-	unsigned char	  bytes[ 2048 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	const char *const fields[] = { "SET_STARTFRAME",		 "SET_ENDFRAME", "SET_ANIMFRAME",		"SET_LOOP_ANIM",
+								   "SET_INVISIBLE",			 "SET_WAIT",	 "SET_DELAYSCRIPTTIME", "SET_DONTSHOOT",
+								   "SET_DONTFIRE",			 "SET_ALT_FIRE", "SET_USE_CP_NEAREST",	"SET_SHADER_ANIM",
+								   "SET_DISABLE_SHADER_ANIM" };
+	unsigned char	  bytes[ 4096 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int				  offset		= 8;
 	for ( const char *field : fields ) {
 		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_IF, 7 );

@@ -11,6 +11,7 @@
 #include "../../sp/hud/MenuScroll.h"
 #include "../../sp/hud/MenuSound.h"
 #include "Campaign.h"
+#include "../../hud/MenuCursor.h"
 #include "Loadout.h"
 #include "../../hud/MenuCondition.h"
 #include "../../hud/MenuPaint.h"
@@ -2405,14 +2406,13 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	if ( state.GetBool( "selection_failed" ) ) {
 		view.Caption( "failure", idVec4( 20, 423, 600, 20 ), common->GetLocalizedString( "#str_41105" ), colorRed );
 	}
-	if ( state.GetBool( "selection_pointer" ) ) {
-		view.Image( "pointer", idVec4( state.GetInt( "selection_x" ), state.GetInt( "selection_y" ), 24, 24 ),
-					"jk3/classic/cursor1" );
-	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 	if ( missionMenu && !view.foreground ) {
 		missionMenu->StateChanged( gameLocal.time );
 		missionMenu->Redraw( gameLocal.time );
+	}
+	if ( state.GetBool( "selection_pointer" ) ) {
+		jkx::DrawMenuCursor( true, false, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ), true );
 	}
 }

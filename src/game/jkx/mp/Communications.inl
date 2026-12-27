@@ -41,12 +41,16 @@ void jkx::CancelCommunicationsMP( ) {
 	CloseVoiceJK3MP( );
 }
 
-void jkx::DrawCommunicationsMP( ) {
+void jkx::UpdateTeamOrdersMP( ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
 	if ( local && currentOrder.deadline && gameLocal.time > currentOrder.deadline &&
 		 gameLocal.GameVariant( ) == gameVariant_t::JK2MP ) {
 		CheckOrderPendingJK2MP( *local );
 	}
+}
+
+void jkx::DrawCommunicationsMP( ) {
+	idPlayer *local = gameLocal.GetLocalPlayer( );
 	// WP_InitForcePowers sends scl once on entry, even with a legal default
 	// class. Let the native join offer finish first and honour automatic joins.
 	if ( local && local->entityNumber >= 0 && local->entityNumber < MAX_CLIENTS && !local->wantSpectate &&

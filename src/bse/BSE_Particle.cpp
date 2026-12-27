@@ -1010,7 +1010,41 @@ void rvParticle::CalcImpactPoint(idVec3& endPos, const idVec3& origin, const idV
 	endPos += normal + normal + push;
 }
 
-void rvParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float time ) {
+void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birthTime, float fraction,
+								   const idVec3 &initOffset, const idMat3 &initAxis ) {
+	rvParticle::FinishSpawn( effect, segment, birthTime, fraction, initOffset, initAxis );
+	const rvSegmentTemplate	 *st = segment ? segment->GetSegmentTemplate( ) : NULL;
+	const rvParticleTemplate *pt = st ? st->GetParticleTemplate( ) : NULL;
+	if ( !effect || !pt ) {
+		return;
+	}
+	if ( MaterialIndex( ) ) {
+		SetModel( pt->mAlternateModels[ MaterialIndex( ) - 1 ] );
+	}
+	if ( pt->mRavenEmitter ) {
+		// FxScheduler adds the heading of the effect's forward vector to
+		// the sampled Euler angles. A basis multiplication would add roll.
+		emitterAngles = mInitAxis[ 0 ].ToAngles( );
+		for ( int i = 0; i < 3; ++i ) {
+			emitterAngles[ i ] += GetInitRotation( )[ i ] * 360.0f;
+			emitterRate[ i ] = ( GetDestRotation( )[ i ] - GetInitRotation( )[ i ] ) * 360.0f;
+		}
+		emitterPosition = mInitPos;
+		emitterStamp	= -1;
+	}
+}
+
+void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float time ) {
+	if ( emitterStamp == effect->GetPresentationMsec( ) ) {
+		return;
+	}
+	emitterStamp	 = effect->GetPresentationMsec( );
+	const idVec3 old = emitterPosition;
+	EvaluatePosition( NULL, pt, emitterPosition, time );
+	for ( int i = 0; i < 3; ++i ) {
+		emitterAngles[ i ] += openq4::bse::EmitterSpinStep( emitterRate[ i ], effect->GetPresentationStep( ),
+															old == emitterPosition, pt->mRavenSpinDamping );
+	}
 	if ( !game || !effect->GetInConnectedArea( ) || GetStationary( ) ) {
 		mLastTrailTime = time;
 		return;
@@ -1032,7 +1066,7 @@ void rvParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float ti
 		EvaluatePosition( effect, pt, point, sample );
 		if ( openq4::bse::RavenTrailDue( ( point - previous ).LengthSqr( ), pt->mRavenDensity ) ) {
 			game->PlayEffect( pt->mRavenEmitter, effect->GetCurrentOrigin( ) + effect->GetCurrentAxis( ) * point,
-							  mInitAxis, false, vec3_origin, false, false, EC_IGNORE, vec4_one );
+							  emitterAngles.ToMat3( ), false, vec3_origin, false, false, EC_IGNORE, vec4_one );
 			previous	   = point;
 			mLastTrailTime = sample;
 		}
@@ -1699,14 +1733,16 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 	const int baseIndex = tri->numIndexes;
 	const dword rgba = HandleTint(effect, color, override);
 	byte rgbaBytes[4];
-	UnpackColor(rgba, rgbaBytes);
+	UnpackColor( rgba, rgbaBytes );
 
-	idMat3 rotationMat;
-	BSE_AnglesToMat3(rotation[0], rotation[1], rotation[2], rotationMat, bse_fastTrig.GetBool());
-	idMat3 transform = rotationMat;
-	if (!GetLocked() && effect->HasAxisRotated()) {
-		const idMat3 initToCurrent = BuildInitToCurrentAxis(effect, mInitAxis);
-		transform = transform * initToCurrent;
+	idMat3 transform;
+	if ( pt->mRavenEmitter ) {
+		transform = BuildInitToCurrentAxis( effect, emitterAngles.ToMat3( ) );
+	} else {
+		BSE_AnglesToMat3( rotation[ 0 ], rotation[ 1 ], rotation[ 2 ], transform, bse_fastTrig.GetBool( ) );
+		if ( !GetLocked( ) && effect->HasAxisRotated( ) ) {
+			transform *= BuildInitToCurrentAxis( effect, mInitAxis );
+		}
 	}
 	for (int c = 0; c < 3; ++c) {
 		transform[c][0] *= size[0];

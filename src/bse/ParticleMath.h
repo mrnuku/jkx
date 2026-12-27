@@ -40,6 +40,18 @@ constexpr bool RavenExpired( float now, float deadline ) {
 	return now > deadline;
 }
 
+// CEmitter accumulates angular velocity in degrees per 100 ms. Resting
+// debris slows once per presentation step, independent of the number of views.
+constexpr float EmitterSpinStep( float &rate, int elapsed, bool stopped, float damping ) {
+	if ( elapsed <= 0 ) {
+		return 0.0f;
+	}
+	if ( stopped ) {
+		rate *= damping;
+	}
+	return ( elapsed * 0.01f ) * rate;
+}
+
 constexpr bool RavenTrailDue( float distanceSquared, float density ) {
 	return density > 0.0f && distanceSquared >= density * density;
 }

@@ -544,13 +544,10 @@ def classic_mission(doc: HudDocument) -> dict:
         stem = "textures/jk2/gfx/" + asset
         doc.bind(node + ".asset", node, "image", sel(hover, stem + "on", stem))
         buttons.append(arrow)
-    cursor = artwork("datapad-pointer", "menus/cursor1", 0, 0, 48, 48)
-    for prop, axis in (("left", "x"), ("top", "y")):
-        doc.bind("datapad-pointer." + prop, "datapad-pointer", prop, op("*", u(1), S(doc.number("datapad_" + axis))))
     academy = S(doc.boolean("datapad_academy"))
     frame["properties"]["display"] = ui.keyword("block")
     doc.show("datapad-frame", NOT(academy))
-    outcast = full("outcast-controls", [content, *buttons, cursor])
+    outcast = full("outcast-controls", [content, *buttons])
     jedi = full("academy-controls", academy_pad(doc, page))
     doc.show("outcast-controls", NOT(academy))
     doc.show("academy-controls", academy)

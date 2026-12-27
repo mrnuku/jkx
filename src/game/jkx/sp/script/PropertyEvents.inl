@@ -397,6 +397,13 @@ void idEntity::Event_AdvanceModelFrame( ) {
 		}
 		return;
 	}
+	// G_Animate returns before checking the endpoint under EF_SHADER_ANIM.
+	// Preserve the outstanding tick, even if a script seeks to the end.
+	// EF_ANIM_ALLFAST above samples the client clock independently.
+	if ( spawnArgs.GetBool( "script_shader_anim" ) ) {
+		spawnArgs.SetBool( "anim_suspended", true );
+		return;
+	}
 	const int end	= spawnArgs.GetInt( "anim_end" );
 	const int frame = int( renderEntity.shaderParms[ SHADERPARM_MD3_FRAME ] );
 	const int start = spawnArgs.GetInt( "anim_start" );
@@ -441,13 +448,28 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	if ( setMode == 4 || setMode == 5 ) {
+	if ( setMode == 1 || setMode == 4 || setMode == 5 ) {
 		if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 			 GetGameTitle( ) == jkx::TITLE_UNSET || ( value != 0 && value != 1 ) ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		if ( setMode == 4 ) {
+		if ( setMode == 1 ) {
+			// Only brush materials reserve parm 8 for frame control. Retain
+			// the script flag separately on MD3 and non-rendering receivers.
+			if ( BrushFrameReceiver( *this ) ) {
+				SetShaderParm( 8, value );
+			} else {
+				spawnArgs.SetBool( "script_shader_anim", value != 0 );
+				if ( value == 0 && model && spawnArgs.GetBool( "anim_suspended" ) ) {
+					spawnArgs.Delete( "anim_suspended" );
+					if ( !spawnArgs.GetBool( "broken" ) && !EventIsPosted( &EV_AdvanceModelFrame ) ) {
+						PostEventMS( &EV_AdvanceModelFrame, 50 );
+					}
+				}
+			}
+		} else if ( setMode == 4 ) {
+			spawnArgs.SetBool( "script_disable_shader_anim", value != 0 );
 			if ( ShaderClockReceiver( *this ) ) {
 				SetShaderParm( jkx::SHADERPARM_DISABLE_SHADER_ANIM, value );
 			}
@@ -462,8 +484,7 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 IsType( idActor::Type ) || IsType( idBeam::Type ) || ( !model && !spawnArgs.GetBool( "shader_frames" ) ) ||
 		 !( value >= 0 && value <= 65535 ) || endFrame < 0 || endFrame > 65535 || setMode < 0 || setMode > 3 ||
-		 ( setMode == 1 && value != 0 && value != 1 ) ||
-		 ( model && ( setMode == 1 || ( setMode != 0 && value >= frames ) ) ) ) {
+		 ( model && setMode != 0 && value >= frames ) ) {
 		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
 		idThread::ReturnInt( 0 );
 		return;
@@ -472,9 +493,7 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	// CG_General displays the global clock rather than that field.
 	const bool automatic = model && spawnArgs.GetBool( "autoanimate" );
 	const int channel = model ? SHADERPARM_MD3_FRAME : 9;
-	if ( setMode == 1 ) {
-		SetShaderParm( 8, value );
-	} else if ( setMode == 2 ) {
+	if ( setMode == 2 ) {
 		spawnArgs.SetInt( "anim_end", int( value ) );
 	} else if ( setMode == 3 ) {
 		spawnArgs.SetInt( "anim_start", int( value ) );
@@ -496,10 +515,11 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	if ( model ) {
 		// Editing the range must not restart the frame clock or cancel a
 		// pending completion when SET_ANIMFRAME seeks directly to the end.
-		const bool advancing = !automatic && EventIsPosted( &EV_AdvanceModelFrame );
+		const bool advancing =
+			!automatic && ( EventIsPosted( &EV_AdvanceModelFrame ) || spawnArgs.GetBool( "anim_suspended" ) );
 		const int  frame =
 			automatic ? spawnArgs.GetInt( "anim_script_frame" ) : int( renderEntity.shaderParms[ channel ] );
-		const int  end		 = spawnArgs.GetInt( "anim_end" );
+		const int end = spawnArgs.GetInt( "anim_end" );
 		if ( setMode == 2 ) {
 			// A replacement owns the new task. Keep the token exactly
 			// representable in script floats across a save and restore.

@@ -62,30 +62,37 @@ static bool ExportRunnerHead( const char *base, assetSet_t &assets, const idStr 
 				 !ExportStaticMd3( base, member, NULL, &owned, NULL, NULL, true ) ) {
 				return false;
 			}
-			idStr child = name;
-			if ( i ) {
-				child += va( "_death%d", j );
-			}
-			idStr fx	  = "effect " + child + "\n{\nsize 4096\n";
-			idStr binding = va( "ravenEmitter %d %g \"%s\"\n", half, stage.density[ 0 ], smoke.c_str( ) );
-			if ( !arena ) {
-				binding += "ravenImpact\n";
-			}
-			binding += va( "impact { bounce %g,%g ", stage.bounce[ 0 ], stage.bounce[ 1 ] );
-			if ( !i ) {
-				binding += "effect \"" + name + "_land\" ";
-			}
-			binding += "}\n";
-			if ( !i ) {
-				binding += "timeout { effect \"" + name + "_death0\" effect \"" + name + "_death1\" }\n";
-			}
-			RotorPrimitive( fx, stage, 0, member, arena, binding );
-			fx += "sound \"boom\" { soundShader \"sound/" + root + "_boom\" }\n}\n";
-			if ( !i ) {
-				media.effects = fx;
-			} else if ( !PublishSceneMedia( child + ".fx", fx.c_str( ), fx.Length( ), output, owned ) ) {
-				return false;
-			}
+		}
+		const idStr child	= i ? name + "_death" : name;
+		idStr		fx		= "effect " + child + "\n{\nsize 4096\n";
+		idStr		binding = va( "ravenEmitter %d %g \"%s\"\n", half, stage.density[ 0 ], smoke.c_str( ) );
+		// Academy campaign dampens a resting emitter faster than the two
+		// arena clients and Outcast. Apply the rate once per presentation.
+		if ( !arena && outputNamespace.academy ) {
+			binding += "ravenSpinDamping 0.6\n";
+		}
+		if ( !arena ) {
+			binding += "ravenImpact\n";
+		}
+		binding += va( "impact { bounce %g,%g ", stage.bounce[ 0 ], stage.bounce[ 1 ] );
+		if ( !i ) {
+			binding += "effect \"" + name + "_land\" ";
+		}
+		binding += "}\n";
+		if ( !i ) {
+			binding += "timeout { effect \"" + name + "_death\" }\n";
+		}
+		// The child chooses its mesh independently for each piece, not on
+		// the killing contact which invokes the whole burst.
+		for ( int j = 1; j < stage.refCount; ++j ) {
+			binding += "ravenModel \"" + StaticModelPath( stage.refs[ j ], idVec3( 1, 1, 1 ) ) + "\"\n";
+		}
+		RotorPrimitive( fx, stage, 0, stage.refs[ 0 ], arena, binding );
+		fx += "sound \"boom\" { soundShader \"sound/" + root + "_boom\" }\n}\n";
+		if ( !i ) {
+			media.effects = fx;
+		} else if ( !PublishSceneMedia( child + ".fx", fx.c_str( ), fx.Length( ), output, owned ) ) {
+			return false;
 		}
 	}
 	return media.Publish( true );

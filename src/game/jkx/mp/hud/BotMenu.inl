@@ -181,8 +181,7 @@ static void DrawBotMenuMP( ) {
 							  1.3f );
 	if ( voicePointer ) {
 		renderSystem->SetColor( colorWhite );
-		renderSystem->DrawStretchPic( voiceMouseX - 2, voiceMouseY - 2, 4, 4, 0, 0, 1, 1,
-									  declManager->FindMaterial( "_white" ) );
+		jkx::DrawMenuCursor( academy, true, voiceMouseX, voiceMouseY );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

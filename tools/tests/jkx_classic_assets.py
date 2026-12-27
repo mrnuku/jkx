@@ -171,6 +171,21 @@ def check_controls(game):
                             or states[key + ".image"] != {"state": key + "_image"}
                             or states[key + ".show"]["args"][0] != {"state": key}):
                         raise ValueError(f"Incorrect Force rank cell {key}")
+        for name in ("guis/hud/classic_cursor.rui", "guis/hud/mission_failed.rui"):
+            if package.read(name) != (ROOT / "content/jkx" / name).read_bytes():
+                raise ValueError(f"Stale retained overlay {name}")
+        data = package.read("guis/hud/classic_cursor.rui")
+        layers = json.loads(data[data.index(b"{"):])["root"]["children"]
+        if [layer["id"] for layer in layers] != ["stage0", "stage1", "stage2"]:
+            raise ValueError("Cursor must paint its base before both shader waves")
+        for index, layer in enumerate(layers):
+            props = layer["properties"]
+            if index and props["image-blend"]["value"] != "additive":
+                raise ValueError("Cursor glow requires additive blending")
+            for title in ("jk2", "jk3") if index < 2 else ("jk2",):
+                asset = f"textures/{title}/gfx/menus/cursor{index + 1}." + ("jpg" if index else "tga")
+                if asset.encode() not in data:
+                    raise ValueError(f"Missing retail cursor layer {asset}")
         name = "guis/hud/arena_popup.rui"
         data = package.read(name)
         if data != (ROOT / "content/jkx" / name).read_bytes():
@@ -1035,6 +1050,11 @@ def check_outcast_datapad(game):
         for suffix in ("", "_strogg"):
             ui = package.read(f"guis/hud/remastered_objectives{suffix}.rui").decode("utf8")
             images = set(re.findall(r'textures/jk2/gfx/(?:menus|hud)/\w+', ui))
+            pointer = "textures/jk2/gfx/menus/cursor1"
+            cursor = package.read("guis/hud/classic_cursor.rui")
+            if pointer in images or (pointer + ".tga").encode() not in cursor:
+                raise ValueError("The shared cursor overlays the datapad exactly once")
+            images.add(pointer)
             if len(images) != 9 or not all((game / (p + ".tga")).is_file() for p in images):
                 raise ValueError(f"Check Outcast datapad images {suffix}")
 
@@ -1057,7 +1077,9 @@ def check_moves(game):
     samples = re.findall(r"^sound/[^\n]+\.wav$", cues, re.M)
     if len(set(samples)) != 10 or not all((game / path).is_file() for path in samples):
         raise ValueError("Check Academy Moves cue dependencies")
-    if not (game / "textures/jk3/classic/datapad2.jpg").is_file():
+    moves_art = (game / "materials/jk3/moves.mtr").read_text(encoding="utf8")
+    binding = re.search(r"^jk3/classic/datapad2\s+[^}]*?map (textures/jk[3x]/gfx/menus/datapad2\.jpg)$", moves_art, re.M)
+    if not binding or not (game / binding[1]).is_file():
         raise ValueError("Missing Academy Moves background")
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         for path in (ROOT / "content/jkx/strings").glob("*_jkx.lang"):
@@ -1101,6 +1123,14 @@ def check_saber_setup(game):
         raise ValueError("Stale Academy campaign saber screen")
     campaign = json.loads(data[data.index(b"{"):])
     states = {b["id"]: b["value"] for b in campaign["bindings"]}
+    for control, row in (("style-focus", 5), ("continue-focus", 6), ("back-focus", 7)):
+        visible = states[control + ".show"]["args"][0]
+        if row == 7:
+            if visible["args"][0] != {"state": "creating"}:
+                raise ValueError("Back must be restricted to character creation")
+            visible = visible["args"][1]
+        if visible != {"op": "==", "args": [{"state": "focusRow"}, row]}:
+            raise ValueError(f"{control} must follow the actual campaign focus row")
     if (states["second-colors.show"]["args"][0] != {"state": "dual"}
             or states["styles.show"]["args"][0] != {"state": "styleOnly"}
             or states["creation.show"]["args"][0] != {"op": "!", "args": [{"state": "styleOnly"}]}):

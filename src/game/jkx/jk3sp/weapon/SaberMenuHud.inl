@@ -1,4 +1,5 @@
 #include "SaberMenu.h"
+#include "../../hud/MenuCursor.h"
 #include "../script/Campaign.h"
 
 static float SetupLabelWidth( const char *text, int face );
@@ -31,6 +32,7 @@ void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, float ex
 	const bool dual = menu.type == 1;
 	if ( menu.document ) {
 		menu.document->SetStateBool( "styleOnly", menu.story == 7 );
+		menu.document->SetStateBool( "creating", menu.creation );
 		menu.document->SetStateBool( "dual", dual );
 		menu.document->SetStateFloat( "expansion", expansion );
 		menu.document->SetStateInt( "focusRow", row );
@@ -105,10 +107,11 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 		}
 		SetupTextMP( SaberLabel( 54 ), 325, 29, 430, colorWhite, 3, .8f, 1, 26, 50 );
 		if ( !menu.document && row == 5 ) {
-			SaberArt( "menu_buttonback", 140, 125, 380, 24 );
+			SaberArt( "menu_buttonback", 180, 124, 380, 26 );
 		}
 		SaberMulti( SaberLabel( 55 ), SaberLabel( 33 + menu.currentStyle ), 140, 60, 380, 3, blue );
-		SaberMulti( SaberLabel( 56 ), SaberLabel( 33 + menu.style ), 140, 125, 380, 3, row == 5 ? colorWhite : option );
+		SaberMulti( SaberLabel( 56 ), SaberLabel( 33 + menu.style ), 140, 125, 380, 3,
+					row == 5 ? colorWhite : idVec4( .615f, .615f, .956f, 1 ) );
 		jkxCampaign::StyleDescription( SaberLabel( menu.style == 1 ? 57 : 58 ) );
 	} else {
 		if ( !menu.document ) {
@@ -164,12 +167,18 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 									  : menu.type ? 5
 												  : 2,
 									  first, second, menu.Color( 0 ), menu.Color( 1 ), 180.0f + ( now / 20 ) % 360,
-									  menu.motion.PrimaryY( now, false, dual ) );
+									  menu.story == 7 ? -110.0f : menu.motion.PrimaryY( now, false, dual ) );
+	if ( menu.creation ) {
+		if ( !menu.document && row == 7 ) {
+			SaberArt( "menu_buttonback", 59, 444, 130, 24 );
+		}
+		SetupTextMP( SaberLabel( 40 ), 124, 443, 130, row == 7 ? colorWhite : gold, 3, 1.1f, 1, 443, 468 );
+	}
 	if ( !menu.document && row == 6 ) {
 		SaberArt( "menu_buttonback", 455, 444, 130, 24 );
 	}
 	SetupTextMP( SaberLabel( 41 ), 520, 443, 130, row == 6 ? colorWhite : gold, 3, 1, 1, 443, 468 );
-	if ( menu.rejected || !ready || ( row >= 0 && row != 6 ) ) {
+	if ( menu.rejected || !ready || ( row >= 0 && row < 6 ) ) {
 		const int desc = row == 0	? 43 + menu.option
 						 : row == 5 ? ( menu.story == 7 ? 53 : 52 )
 						 : row <= 2 ? 46 + row
@@ -179,8 +188,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 	}
 	renderSystem->SetColor( colorWhite );
 	if ( menu.pointer ) {
-		renderSystem->DrawStretchPic( menu.pointerX, menu.pointerY, 24, 24, 0, 0, 1, 1,
-									  declManager->FindMaterial( "jk3/classic/cursor1" ) );
+		jkx::DrawMenuCursor( true, false, menu.pointerX, menu.pointerY );
 	}
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

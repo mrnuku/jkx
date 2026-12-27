@@ -1197,6 +1197,7 @@ static bool ActorCombatRead( const char *field, bool arena ) {
 						   AsciiEqual( field, "set_lock_player_weapons" ) || AsciiEqual( field, "set_timescale" ) ||
 						   AsciiEqual( field, "set_morelight" ) || AsciiEqual( field, "set_startframe" ) ||
 						   AsciiEqual( field, "set_endframe" ) || AsciiEqual( field, "set_animframe" ) ||
+						   AsciiEqual( field, "set_shader_anim" ) || AsciiEqual( field, "set_disable_shader_anim" ) ||
 						   AsciiEqual( field, "set_loop_anim" ) || AsciiEqual( field, "set_invisible" ) ||
 						   AsciiEqual( field, "set_no_force" ) || AsciiEqual( field, "set_no_acrobatics" ) ||
 						   AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||

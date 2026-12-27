@@ -158,6 +158,7 @@ rvParticleTemplate& rvParticleTemplate::operator=(const rvParticleTemplate& __th
 	mType = __that.mType;
 	mMaterial = __that.mMaterial;
 	mRavenEmitter		 = __that.mRavenEmitter;
+	mRavenSpinDamping	 = __that.mRavenSpinDamping;
 	mRavenDensity		 = __that.mRavenDensity;
 	mRavenImpact		 = __that.mRavenImpact;
 	mRavenTail			 = __that.mRavenTail;
@@ -174,6 +175,7 @@ rvParticleTemplate& rvParticleTemplate::operator=(const rvParticleTemplate& __th
 	mMaterialChoices	 = __that.mMaterialChoices;
 	for ( int i = 0; i < 3; ++i ) {
 		mAlternates[ i ] = __that.mAlternates[ i ];
+		mAlternateModels[ i ] = __that.mAlternateModels[ i ];
 	}
 	mModel = __that.mModel;
 	mEntityDefName = __that.mEntityDefName;

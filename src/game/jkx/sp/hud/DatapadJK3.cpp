@@ -86,8 +86,6 @@ void jkxDatapad::DrawJK3( idPlayer &player ) {
 	renderSystem->SetColor( colorWhite );
 
 	idUserInterface &gui  = *player.objectiveSystem;
-	const int		 x	  = gui.GetStateInt( "datapad_x", "320" );
-	const int		 y	  = gui.GetStateInt( "datapad_y", "380" );
 	const int		 page = gui.GetStateInt( "datapad_page" );
 	const jkx::datapadLayout_t pad( true, page );
 	const int				   control = gui.GetStateInt( "datapad_hover", "-1" );
@@ -116,7 +114,6 @@ void jkxDatapad::DrawJK3( idPlayer &player ) {
 		DrawPadPic( "jk3/classic/menu_buttonback", glow );
 	}
 	DrawPadPic( "jk3/classic/scanlines", 0, 0, 640, 640 );
-	DrawPadPic( "jk3/classic/cursor1", x, y, 48, 48 );
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

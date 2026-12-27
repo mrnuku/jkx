@@ -23,6 +23,7 @@
 #include "../../jk3mp/hud/Gauges.h"
 #include "../../vehicle/Mount.h"
 #include "../../hud/ClassicHud.h"
+#include "../../hud/MenuCursor.inl"
 #include "../../ai/NPC.h"
 #include "../../ai/PortableSentry.h"
 #include "../../entity/FloorStation.h"

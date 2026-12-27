@@ -1,4 +1,5 @@
 #include "SiegeMenu.h"
+#include "../../hud/MenuCursor.h"
 
 // The Academy chat page and the Outcast response head are distinct menus.
 static idCVar					ui_voiceMenu( "ui_voiceMenu", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
@@ -195,8 +196,7 @@ static void DrawVoiceMenuJK3MP( const idDict &menu ) {
 	}
 	if ( voicePointer ) {
 		renderSystem->SetColor( colorWhite );
-		renderSystem->DrawStretchPic( voiceMouseX - 2, voiceMouseY - 2, 4, 4, 0, 0, 1, 1,
-									  declManager->FindMaterial( "_white" ) );
+		jkx::DrawMenuCursor( true, true, voiceMouseX, voiceMouseY );
 	}
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

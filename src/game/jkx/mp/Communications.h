@@ -5,6 +5,7 @@
 namespace jkx {
 void ResetCommunicationsMP( );
 void CancelCommunicationsMP( );
+void UpdateTeamOrdersMP( );
 void DrawCommunicationsMP( );
 
 constexpr bool VoiceOutsideJK3MP( int x, int y ) {

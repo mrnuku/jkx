@@ -58,6 +58,7 @@ def saber_campaign_document() -> dict:
                      picture("stance-left", op("-", 425, width), 183, width, 40, "sabermenu_stylebox_left"),
                      picture("stance-right", 425, 183, width, 40, "sabermenu_stylebox_right")))
     creation.append(picture("creation-title", 100, 48, 440, 20, "menu_blendbox"))
+    creation.append(highlight("back-focus", AND(S(doc.boolean("creating")), op("==", row, 7)), 59, 444, 130, 24))
     for i in range(3):
         creation.append(highlight(f"type-{i}", AND(op("==", row, 0), op("==", choice, i)),
                                   32, 132 + i * 20, 160, 16))
@@ -77,11 +78,12 @@ def saber_campaign_document() -> dict:
     layers.append(group("creation", NOT(style_only), creation))
 
     styles = []
-    for row, y in (("first", 53), ("second", 118)):
-        styles.extend((picture(row + "-left", 127, y, 198, 40, "sabermenu_stylebox_left"),
-                       picture(row + "-right", 325, y, 198, 40, "sabermenu_stylebox_right")))
+    for name, y in (("first", 53), ("second", 118)):
+        styles.extend((picture(name + "-left", 127, y, 198, 40, "sabermenu_stylebox_left"),
+                       picture(name + "-right", 325, y, 198, 40, "sabermenu_stylebox_right")))
     styles.append(picture("reward-title", 100, 26, 440, 24, "menu_blendbox"))
-    styles.append(highlight("style-focus", op("==", row, 5), 140, 125, 380, 24))
+    # saberstyle.menu moves the shared glow independently of the 140,125 hit area.
+    styles.append(highlight("style-focus", op("==", row, 5), 180, 124, 380, 26))
     styles.append(picture("description-panel", 127, 160, 395, 64, color=(0, 0, .35, .7)))
     styles.extend(frame("description", 127, 160, 395, 64, (0, 0, .8, 1)))
     layers.append(group("styles", style_only, styles))

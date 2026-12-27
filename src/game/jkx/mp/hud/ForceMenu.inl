@@ -191,7 +191,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 	Text( ForceLabelMP( academy, 22 ), 320 - 140 * unit, 426, 118 * unit,
 		  highlight == jkx::forceMenu_t::Cancel ? colorWhite : gold );
 	if ( menu->pointer ) {
-		ForcePanelMP( menu->mouseX - 2, menu->mouseY - 2, 4, 4, colorWhite );
+		jkx::DrawMenuCursor( academy, true, menu->mouseX, menu->mouseY );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

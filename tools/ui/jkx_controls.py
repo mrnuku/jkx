@@ -5,6 +5,61 @@ import build_retained_screens as ui
 from remastered_hud_base import AND, NOT, OR, HudDocument, S, num, op, play, sel, tr
 
 
+def cursor_document() -> dict:
+    """ui.shader cursor stages, painted above the native bitmap labels."""
+    doc = HudDocument("jkx.classic_cursor")
+    academy = S(doc.boolean("academy"))
+    x, y, w, h = [S(doc.number(k)) for k in "xywh"]
+    stretch = S(doc.number("stretch", 1))
+    layers = []
+    for layer, suffix in enumerate(("cursor1.tga", "cursor2.jpg", "cursor3.jpg")):
+        name = f"stage{layer}"
+        props = {"position": ui.keyword("absolute"), "image-color": ui.colour([1, 1, 1, 1])}
+        width, height = (op("*", w, stretch), op("*", h, stretch)) if layer == 1 else (w, h)
+        left = op("+", x, op("*", .5, op("-", w, width)))
+        top = op("+", y, op("*", .5, op("-", h, height)))
+        for prop, value, extent in (("left", left, 640), ("top", top, 480),
+                                    ("width", width, 640), ("height", height, 480)):
+            props[prop] = ui.length(0, "%")
+            doc.bind(name + "." + prop, name, prop, op("*", value, 100 / extent))
+        if layer:
+            props["image-blend"] = ui.keyword("additive")
+            light = S(doc.number("light" if layer == 1 else "flare", .5))
+            doc.bind(name + ".tint", name, "image-color", [light, light, light, 1])
+        jo = "textures/jk2/gfx/menus/" + suffix
+        if layer == 2:
+            props["display"] = ui.keyword("none")
+            doc.show(name, NOT(academy))
+        else:
+            doc.bind(name + ".image", name, "image", sel(academy, "textures/jk3/gfx/menus/" + suffix, jo))
+        layers.append(ui.picture(name, jo, props, fit="fill"))
+    return doc.build(ui.group("pointer-root", ui.FULL, layers))
+
+
+def failure_document() -> dict:
+    """Academy missionfailed.menu stays transparent over the death camera."""
+    from remastered_hud_base import u
+    doc = HudDocument("jkx.mission_failed")
+    choice = S(doc.number("choice", -1))
+    layers = []
+    for name, x, y, w, h in (("top", 50, 10, 540, 80), ("bottom", 170, 380, 300, 95)):
+        props = ui.absolute(left=u(x), top=u(y), width=u(w), height=u(h))
+        props["background-color"] = ui.colour([.015, .015, .229, .5])
+        layers.append(ui.group(name, props, []))
+    props = ui.absolute(left=u(170), top=u(378), width=u(300), height=u(24))
+    props["image-blend"] = ui.keyword("additive")
+    props["display"] = ui.keyword("none")
+    doc.show("focus", op(">=", choice, 0))
+    doc.bind("focus.top", "focus", "top", op("*", u(1), op("+", 378, op("*", choice, 20))))
+    doc.bind("focus.art", "focus", "image", S(doc.string("glow", "_white")))
+    layers.append(ui.picture("focus", "_white", props, fit="fill"))
+    canvas = ui.group("failure-canvas", {
+        **ui.absolute(left=ui.length(50, "%"), top=ui.length(50, "%"), width=u(640), height=u(480)),
+        "margin-left": ui.length(-u(320)), "margin-top": ui.length(-u(240)),
+    }, layers)
+    return doc.build(ui.group("failure-root", ui.FULL, [canvas]), {"canvas": {"height": u(480), "minWidth": u(640)}})
+
+
 def controls_document() -> dict:
     doc = HudDocument("jkx.classic_controls")
     academy = S(doc.boolean("academy"))

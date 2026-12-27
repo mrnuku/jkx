@@ -12,6 +12,7 @@
 #include "jkx/entity/PortalPolicy.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
+#include "jkx/hud/MenuCursor.h"
 #include "jkx/sp/hud/Overlay.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/hud/Overlay.h"
@@ -1114,6 +1115,17 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		// and only the open objectives or a failure draw in front (VR-09)
 		if ( player->objectiveSystem && ( !VRWrist_HudOnWrists() || player->VRObjectivesInFront() ) ) {
 			player->objectiveSystem->Redraw( gameLocal.time );
+			// UI_Refresh paints the pointer after the last menu, including
+			// the retained datapad labels and item descriptions.
+			if ( campaign && player->objectiveSystemOpen && player->health > 0 &&
+				 !player->spawnArgs.GetBool( "missionStatusShow" ) ) {
+				const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+				renderSystem->SetUseUIViewportFor2D( false );
+				jkx::DrawMenuCursor( gameLocal.CampaignTitle( ) == jkx::GAME_JK3, false,
+									 player->objectiveSystem->GetStateInt( "datapad_x", "320" ),
+									 player->objectiveSystem->GetStateInt( "datapad_y", "380" ) );
+				renderSystem->SetUseUIViewportFor2D( viewport );
+			}
 		}		
 		// RAVEN END
 	}

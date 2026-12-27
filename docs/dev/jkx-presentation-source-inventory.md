@@ -8820,3 +8820,28 @@ Release compilation, combat policy, retained scene, RBSP and Raven text
 fixtures passed. The staged game DLL matched the linked build (SHA-256
 A43196DE6E86AE761141CD5AC202E53AD6034CED073FC33EBFE6ED44FA406DFE).
 Live image, Duel and effect checks remain pending.
+
+### XL50 Classic cursors
+
+User priority groups the remaining Classic menu work before unrelated
+actor implementations. These are changes within the XL queue. A panel
+change does not close an entire menu subsystem.
+
+| Path | Retail decision and JKX execution |
+|---|---|
+| Controls and setup | UI_Refresh paints from cursorx and cursory. Both SP menus and Outcast MP use 48 units. Academy MP uses 40. Compare be3cbbd95, which centered a 32-unit picture. |
+| Outcast shader | ui.shader layers cursor1 with cursor2 and cursor3. GetNoiseTime uses a shared permutation. The second layer stretches about its center using noise at 10 Hz. Use a private Windows-compatible table to avoid touching gameplay random draws. |
+| Academy shader | The second layer is additive at 0.6 Hz, ranging from 0.15 to 0.85. No third layer. The RmlUi document reads the title's original gfx/menus textures. |
+| Datapads and campaign | Draw once after objective labels. Centered Academy mission and failure screens project into the same virtual canvas as input. The mandatory camera background remains visible under missionfailed.menu. Two retained panels and the button glow leave localized JK glyphs to the existing text owner. |
+| Arena screens | Bot and voice pickers, player setup, Force allocation, hilt selection, Siege briefing, objectives and class selection use the same last paint pass. The white square is gone. Check both edges at 4:3 and widescreen. |
+| Academy creation and rewards | ui/saber.menu Back at 59,444 returns without updatesabercvars. Escape saves first. UI_RunMenuScript preserves mandatory reward choices. Style and Continue read focusRow independently of the second color row. The style preview uses Y -110 and its glow starts at 180,124. This does not add a main menu launcher. |
+| Timed orders | Outcast CG_Draw2D services CheckOrderPending before menu suppression. The three-second CTF deadline keeps the existing team and recipient checks. The release disables CG_LoadVoiceChats and gesture buttons. No live acceptOrderTime producer was found. CTY flag checks require that mode. |
+| Death and rank | Both g_weapon sources mark alternate rockets as homing even without a lock. laserTrapExplode uses the trip-mine cause for both triggers. The existing CG_PlaceString equivalent ranks the reliable scores. Academy vehicle suicide uses the explosive key. Check direct, splash, killer weapon switch and follow across latency. The notice byte has new values and retains its width. |
+| Probe debris | CEmitter updates angles with a 0.01 frame step. Settled spin damps by 0.6 in Academy SP and 0.7 elsewhere. CParticle::Die selects the timeout child at the last live position. Native BSE samples each model on birth and keeps the connected-area gate. Qualify through an explicit probehead runner. No inspected BSP or script requests the separate head on the retail GLM. |
+
+The grouped Release build and the combat, RBSP, Raven text and retained
+scene fixtures passed. Staged Controls, saber setup, Moves and datapad
+checks passed. The staged and linked DLL SHA-256 was
+4AE615B8CC6563BC6A21513DC8D3E796B5B107B4303095D22D4B28E8EB398AD9.
+These are source and fixture results. Visual and network qualification
+remain pending.

@@ -1,4 +1,5 @@
 #include "Controls.h"
+#include "MenuCursor.h"
 #include "../../../idlib/LangDict.h"
 #include "MenuRect.h"
 
@@ -18,6 +19,7 @@ bool ReadControlOption( const char *command, float &value ) {
 }
 
 void CloseControls( ) {
+	ReleaseMenuArt( );
 	if ( !controls.document ) {
 		return;
 	}

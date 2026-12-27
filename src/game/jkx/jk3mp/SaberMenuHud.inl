@@ -140,7 +140,7 @@ bool DrawSaberMenuMP( ) {
 		SetupTextMP( description, 320, 440, 632, gold, 4, 1, 1, 435, 465, true );
 	}
 	if ( menu->pointer ) {
-		ForcePanelMP( menu->mouseX - 2, menu->mouseY - 2, 4, 4, colorWhite );
+		jkx::DrawMenuCursor( true, true, menu->mouseX, menu->mouseY );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

@@ -35,6 +35,11 @@ static bool ScriptWaitMilliseconds( const idEntity &owner ) {
 										   !idStr::Icmp( source, "target_speaker" ) ) );
 }
 
+static bool BrushFrameReceiver( const idEntity &owner ) {
+	return owner.spawnArgs.GetBool( "shader_frames" ) && owner.spawnArgs.GetInt( "model_frames" ) <= 0 &&
+		   !owner.IsType( idBeam::Type ) && !owner.IsType( idActor::Type );
+}
+
 static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 	const idDict &args	 = owner.spawnArgs;
 	const bool	  npc	 = owner.IsType( jkxNPC::Type );
@@ -105,6 +110,14 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		}
 	} else if ( !idStr::Icmp( name, "SET_LOOP_ANIM" ) ) {
 		value = args.GetBool( "loopAnim" ) ? 1.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_SHADER_ANIM" ) ) {
+		// Both Q3_GetFloat implementations expose eFlags masks. Parm 8 is
+		// the active flag on converted brushes but the frame itself on MD3.
+		const bool enabled = BrushFrameReceiver( owner ) ? owner.GetRenderEntity( )->shaderParms[ 8 ] != 0
+														 : args.GetBool( "script_shader_anim" );
+		value			   = enabled ? float( 0x00000008 ) : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_DISABLE_SHADER_ANIM" ) ) {
+		value = args.GetBool( "script_disable_shader_anim" ) ? float( 0x10000000 ) : 0.0f;
 	} else if ( !idStr::Icmp( name, "SET_INVISIBLE" ) ) {
 		// Both campaign getters expose the raw EF_NODRAW mask.
 		value = owner.IsHidden( ) ? 128.0f : 0.0f;

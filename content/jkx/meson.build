@@ -184,6 +184,8 @@ runtime_data = [
   ['guis/hud', 'player_setup.rui'],
   ['guis/hud', 'saber_setup.rui'],
   ['guis/hud', 'classic_controls.rui'],
+  ['guis/hud', 'classic_cursor.rui'],
+  ['guis/hud', 'mission_failed.rui'],
   ['guis/hud', 'classic_siege.rui'],
   ['guis/hud', 'classic_objectives.rui'],
   ['guis/hud', 'classic_briefing.rui'],

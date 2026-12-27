@@ -554,7 +554,7 @@ void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, flo
 			} else {
 				remove = p->RunPhysics(effect, st, time);
 				if ( emitter && !remove && !effect->GetStopped( ) ) {
-					p->EmitRavenTrail( effect, st->GetParticleTemplate( ), time );
+					static_cast<rvModelParticle *>( p )->EmitRavenTrail( effect, st->GetParticleTemplate( ), time );
 				}
 			}
 		}

@@ -4027,3 +4027,15 @@ receiver-specific conversion between native seconds and script milliseconds.
 Academy MP can read WAIT. Outcast MP has no corresponding campaign runner.
 Check a cleared timer and compare a raw flag against one and its full mask.
 General mixed expressions, linked death callbacks and task serials remain open.
+
+### XL50 shader clocks
+
+Both campaigns preserve Q3_GetFloat masks 8 and 0x10000000 for the two
+shader flags. G_Animate holds the outstanding MD3 step during shader
+control without overwriting the MD3 frame in parameter 8. Clearing the
+flag requeues one suspended tick. EF_ANIM_ALLFAST remains independent.
+This extends c7c8a55e5. The RBSP expression fixture covers both reads.
+Verify endpoint activation, a seek during suspension and resumption
+through a portal in both campaigns. MP does not run this campaign clock.
+See [Classic presentation](jkx-presentation-source-inventory.md#xl50-classic-cursors)
+for the independent briefing pointer.
