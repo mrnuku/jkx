@@ -43,6 +43,7 @@ idCVar s_centerFractionVO( "s_centerFractionVO", "0.75", CVAR_FLOAT, "Portion of
 extern idCVar s_playDefaultSound;
 extern idCVar s_noSound;
 extern idCVar s_volume;
+extern idCVar s_effectsVolume;
 extern idCVar s_musicVolume;
 extern idCVar s_dialogueVolume;
 extern idCVar s_announcerVolume;
@@ -992,6 +993,10 @@ void idSoundChannel::UpdateVolume( int currentTime )
 		if( SoundIsDialogue( false, authoredSpeech, sample->GetName() ) )
 		{
 			volumeScale *= SoundSanitizeUnitValue( s_dialogueVolume.GetFloat(), 1.0f );
+		} else {
+			// Raven's effects slider leaves the music and voice buses alone.
+			// The native master gain still applies to every channel below.
+			volumeScale *= SoundSanitizeUnitValue( s_effectsVolume.GetFloat( ), 1.0f );
 		}
 	}
 

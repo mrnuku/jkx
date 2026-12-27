@@ -44,6 +44,9 @@ idCVar s_noSound( "s_noSound", "0", CVAR_SOUND | CVAR_BOOL | CVAR_NOCHEAT, "retu
 // Unbounded as in retail Quake4.exe 1.4.2, whose own menu slider runs from 0 to 2;
 // the mixer still keeps a channel's gain within its headroom.
 idCVar s_volume( "s_volume", "0.5", CVAR_SOUND | CVAR_ARCHIVE | CVAR_FLOAT, "master volume: 1 is full scale, and the menu goes up to 2 as Quake 4's did" );
+idCVar s_effectsVolume( "s_effectsVolume", "1", CVAR_SOUND | CVAR_ARCHIVE | CVAR_FLOAT,
+						"sound effects volume (0-1), independent of music, dialogue and multiplayer announcer", 0.0f,
+						1.0f );
 idCVar s_musicVolume( "s_musicVolume", "0.5", CVAR_ARCHIVE | CVAR_FLOAT, "music volume (0-1)", 0.0f, 1.0f );
 idCVar s_dialogueVolume( "s_dialogueVolume", "1", CVAR_ARCHIVE | CVAR_FLOAT, "spoken dialogue volume (0-1), independent of music, multiplayer announcer and voice chat", 0.0f, 1.0f );
 idCVar s_announcerVolume( "s_announcerVolume", "1", CVAR_SOUND | CVAR_ARCHIVE | CVAR_FLOAT, "multiplayer announcer volume (0-1), independent of dialogue volume", 0.0f, 1.0f );
