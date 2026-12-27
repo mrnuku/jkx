@@ -1,6 +1,19 @@
 #pragma once
 
 namespace jkx {
+constexpr float FlightProjectionJK3MP( float along, float lengthSquared ) {
+	return along <= 0 || lengthSquared <= 0 ? 0 : along >= lengthSquared ? 1 : along / lengthSquared;
+}
+
+constexpr float FlightArcJK3MP( float arc, float right, int attempt ) {
+	const float first = right < 0 ? -arc : arc;
+	return ( attempt >= 2 ? -first : first ) * ( attempt & 1 ? .5f : 1.f );
+}
+
+constexpr bool FlightCrossingJK3MP( float dot ) {
+	return dot > -.35f && dot < .35f;
+}
+
 // ClientThink_real restores run speed after limiting the walk command.
 // The R5 is in NPC_GetRunSpeed's droid exception list, unlike the beasts.
 constexpr float NPCSpeedJK3MP( bool beast, bool walking, int run, int walk ) {

@@ -6282,3 +6282,15 @@ Replay cannot consume an unissued sound edge. The native ownership and
 visibility fixtures passed. Check dormant droids in both campaigns,
 arena PVS transitions and additional Academy animation event keys.
 See [grouped checks](jkx-presentation-source-inventory.md#xl60-classic-setup).
+
+## XL70 actor orders
+
+Academy MP follows the direct NPC_GetMoveDirection branch in Imperial Probe, Remote, Sentry and Seeker pursuit. Interrogator follows the OpenJK restoration. NPC_MoveToGoal still handles owner following. FlightRouteJK3MP projects onto the path edge before reverting to the start, then checks crossing and canyon clearance. Plain NAV_CheckAhead keeps its 48-unit rule. Only a flying final goal gets the height exemption. Check obstructed pursuit and player waypoint reuse live.
+
+Rechecked 72ce1f756 and 8a728469f. UpdateRetreatJK3MP already produces surrender after failed unarmed retreat. FireGrenadierJK3MP already requests the thermal and baton delays before firing. X84MPTest and X86OrderTest exercise those gates. These are source reclassifications.
+
+Academy SP AI_Rancor, AI_Wampa and AI_SandCreature use ordinary G_Knockdown with saber-lock breaking. The delayed hand samples belong only to Wampa attacks 1 and 2 or Rancor melee 2 and attack 3. Swallow cues belong to the victim before death. Sand misses preserve yaw and invert pitch. Compare 2ef1a77c1 and 4e773cc90. Limb display and interrupted capture still need live checks. No Outcast creature branch changed.
+
+Outcast player_die selects BOTH_DEATH1 before GM_Dying samples Galak's moving attachments. NPC_Think uses a 100 ms corpse cadence, with the hard four-second terminal deadline. The final explosion points upward at the original origin. Check cap surfaces and alternate images separately. Academy has the death clip but lacks that GM_Dying call.
+
+Academy MP G_CheckMovingLoopingSounds uses input and airborne drift. The server Probe samples after movement even on alternate orders. Q3ArenaNPC emits R2, R5 and Mouse loops and a separate probe_hover. Mark II still needs an arena model and looping media. ReadArenaSounds supports the Rancor sound bank but BindArenaHumanoidEvents is humanoid-only. Conversion owns the outstanding nine Rancor and five sand creature effect entries.

@@ -85,4 +85,6 @@
 	"#str_90000567" "Jedi"
 	"#str_90067048" "Ysalamiri"
 	"#str_989925" "Farbe ({c} Bit) Z ({d} Bit) Schablone ({s} Bit)"
+	"#str_989926"	"Mensch"
+	"#str_989927"	"Geschlossen"
 }

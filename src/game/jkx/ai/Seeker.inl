@@ -133,7 +133,15 @@ void jkxNPC::SeekerThink( ) {
 		idVec3 next	 = jkx::OutcastActorOrigin( *goal );
 		bool   valid = true;
 		if ( route ) {
-			if ( arena ) {
+			if ( arena && target ) {
+				// Seeker_Hunt asks for a direction. Seeker_FollowPlayer
+				// below uses the ordinary NPC_MoveToGoal path instead.
+				idVec3 direction;
+				valid = FlightRouteJK3MP( *target, direction );
+				if ( valid ) {
+					next = origin + direction;
+				}
+			} else if ( arena ) {
 				const idVec3 dest = move.moveDest;
 				move.moveDest	  = goal->GetPhysics( )->GetOrigin( );
 				valid			  = MoveDirectionJK3MP( move.moveDest, goal, next );

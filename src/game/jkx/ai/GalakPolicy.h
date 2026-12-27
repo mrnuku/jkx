@@ -23,6 +23,12 @@ constexpr bool GalakFinalExplosion( int now, int death ) {
 	return now - death >= 4000;
 }
 
+// NPC_Think keeps the full 100 ms FRAMETIME on the DeadThink branch.
+// Check the absolute terminal deadline even if a previous tick was late.
+constexpr bool GalakCorpseDue( int now, int death, int next ) {
+	return now >= next || GalakFinalExplosion( now, death );
+}
+
 constexpr const char *GalakBlastTag( int roll ) {
 	const char *const tags[] = { "flasha",	   "flashc",	 "hip_fr",	   "hip_fr",	"shldr_l",
 								 "shldr_l",	   "uchest_r",	 "uchest_r",   "head_eyes", "head_eyes",

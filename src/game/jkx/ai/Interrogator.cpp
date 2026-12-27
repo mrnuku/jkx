@@ -119,7 +119,7 @@ void jkxInterrogator::Hunt( const idVec3 &origin, idEntity &target, const idVec3
 			MoveToEntity( &target, 12 );
 			return;
 		}
-		if ( visible || jkx::FlyingRoute( *this, target, move.moveDest, direction ) ) {
+		if ( visible || jkx::FlyingRoute( *this, target, direction ) ) {
 			direction.Normalize( );
 			physicsObj.SetLinearVelocity( velocity + direction * ( 10.0f + 2.0f * jkx::FlyingSkill( ) ) );
 		}

@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Create Server lets you fill individual seats with bots in both games. Lowering the player limit keeps your choices for later. Siege remains human-only.
+- Academy flying droids can steer around blocked approaches. Creature attacks now use the intended knockdown reactions, and Galak plays his falling animation during the final blasts.
+
 - Classic Setup now follows the original menu highlights. Multiplayer restores the connection indicator and lets you dismiss Controls and Setup by clicking outside them.
 - Academy multiplayer remembers your custom character parts when you switch to a roster model. Hidden campaign actors no longer play visible animation cues.
 

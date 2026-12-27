@@ -85,4 +85,6 @@
 	"#str_90067028" "Batteries"
 	"#str_90067048" "Ysalamiri"
 	"#str_989925" "Couleur ({c} bits) Z ({d} bits) pochoir ({s} bits)"
+	"#str_989926"	"Humain"
+	"#str_989927"	"Fermé"
 }

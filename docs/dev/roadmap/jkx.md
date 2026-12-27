@@ -2527,10 +2527,12 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL grouped Classic presentation.** [Setup, network art, radar, preview and effect clocks](../jkx-presentation-source-inventory.md#xl60-classic-setup), [visibility](../jkx-npc-source-inventory.md#xl60-actor-cues) and [campaign input](../jkx-mission-source-inventory.md#xl60-script-state) passed focused checks. Live qualification remains grouped.
 
-<!-- JKX XL begin -->
-<!-- XL schedule 80d5fde37755f658217d3415a373ef6677a983af144ed5ef8023ee2e9fd340e2 -->
+**XL grouped host and actor pass.** Reviewed 39 queued outcomes in 16 groups. [RmlUi host slots](../jkx-presentation-source-inventory.md#xl70-arena-slots), [actor orders](../jkx-npc-source-inventory.md#xl70-actor-orders) and [water friction](../jkx-vehicle-source-inventory.md#xl70-liquid-friction) passed focused checks. Live qualification remains grouped. Damage-source replication, effect graphs and missing rig media remain open.
 
-XL0 found 314 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,556 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
+<!-- JKX XL begin -->
+<!-- XL schedule 6461ef1defb527c0aebf02fb47376de8ad194f2b6115aa0744421d602058239a -->
+
+XL0 found 309 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,557 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2550,9 +2552,9 @@ XL0 found 314 actionable outcomes in 27 batches, 35 blocked and 117 inactive. Th
 | XL14 | flight | Trajectory, flight commands and recovery | — | 1 | 1 | 4 | 3 | 1 | 11 | 2 |
 | XL15 | preview | Character choice, model list and preview | config, pose | 2 | 3 | 1 | 3 | 0 | 2 | 9 |
 | XL16 | scene | Script waits, skipping and pose restoration | pose, script | 6 | 0 | 7 | 6 | 0 | 2 | 0 |
-| XL17 | orders | Movement orders, danger and pursuit | actor | 2 | 0 | 2 | 6 | 0 | 13 | 1 |
-| XL18 | join | Server discovery and match setup | config | 0 | 6 | 0 | 6 | 1 | 3 | 0 |
-| XL19 | duel | Loadout, NPC fire and Jedi specials | actor, equip | 2 | 0 | 5 | 3 | 1 | 4 | 0 |
+| XL17 | orders | Movement orders, danger and pursuit | actor | 2 | 0 | 2 | 4 | 0 | 13 | 1 |
+| XL18 | join | Server discovery and match setup | config | 0 | 5 | 0 | 5 | 1 | 3 | 0 |
+| XL19 | duel | Loadout, NPC fire and Jedi specials | actor, equip | 2 | 0 | 5 | 2 | 1 | 4 | 0 |
 | XL20 | world | Scene submission, submaps and weather | — | 1 | 1 | 4 | 4 | 3 | 7 | 0 |
 | XL21 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 2 | 2 | 0 | 7 | 43 |
 | XL22 | siege | Objective state, damage and class feedback | match | 1 | 1 | 1 | 2 | 2 | 2 | 1 |

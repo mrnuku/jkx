@@ -99,4 +99,6 @@
 	"#str_91205141" "Cavaliere Jedi"
 	"#str_91205142" "Maestro Jedi"
 	"#str_989925" "Colore ({c} bit) Z ({d} bit) stencil ({s} bit)"
+	"#str_989926"	"Umano"
+	"#str_989927"	"Chiuso"
 }

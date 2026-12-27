@@ -27,6 +27,7 @@ constexpr bool ReachedSearchGoal( bool search, float horizontalSquared, float he
 
 int SearchTargetNodeJK3MP( const idAI &actor, const idVec3 &feet );
 int SearchNodeJK3MP( const idAI &actor );
+bool FlightHopJK3MP( const idAI &actor, const idEntity &target, idVec3 &start, idVec3 &hop );
 struct arenaRoute_t;
 bool UnlockedDoorJK3MP( idEntity *obstacle );
 void FailRouteEdgeJK3MP( idAI &actor, const idEntity *goal, int from, int to );

@@ -11,17 +11,33 @@ constexpr bool FighterYawInputJK3( bool arena, bool landing, float fraction, flo
 	return landing ? fraction > 0.1f && ( !arena || speed != 0 ) : speed > 0;
 }
 
+// PM_SetWaterLevel probes from MINS_Z, not the banked fighter's hull.
+// The campaign sets viewheight from the NPC's half height. Arena vehicles
+// retain DEFAULT_VIEWHEIGHT from their unoccupied PM_CheckDuck.
+template<typename InWater> constexpr int FighterWaterLevelJK3( bool arena, float halfHeight, InWater inWater ) {
+	if ( !inWater( -23 ) ) {
+		return 0;
+	}
+	const int viewHeight = arena ? 36 : static_cast<int>( halfHeight - 4 );
+	if ( !inWater( -24 + ( viewHeight + 24 ) / 2 ) ) {
+		return 1;
+	}
+	return inWater( viewHeight ) ? 3 : 2;
+}
+
 // PM_Friction runs both the profile and FLY_VEHICLE branches in the
-// campaign. The arena deliberately skips the former and uses pm_friction
-// without pm_stopspeed, except when standing on another client.
-constexpr float FighterFrictionJK3( bool arena, float length, float profile, float seconds, bool onPlayer ) {
+// campaign. The arena skips the former and uses pm_friction without
+// pm_stopspeed. Its client support exception only applies out of water.
+constexpr float FighterFrictionJK3( bool arena, float length, float profile, float seconds, bool onPlayer,
+									int waterLevel = 0 ) {
 	if ( length < 1 ) {
 		return 0;
 	}
-	if ( arena && onPlayer ) {
+	if ( arena && onPlayer && !waterLevel ) {
 		return 1;
 	}
-	const float drop = arena ? length * 6.0f * seconds : ( length < 100 ? 100 : length ) * profile * seconds * 2;
+	float drop = arena ? length * 6.0f * seconds : ( length < 100 ? 100 : length ) * profile * seconds * 2;
+	drop += length * waterLevel * seconds;
 	return drop >= length ? 0 : ( length - drop ) / length;
 }
 

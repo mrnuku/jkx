@@ -96,4 +96,6 @@
 	"#str_989923" "日本語"
 	"#str_989924" "中文"
 	"#str_989925" "Color({c}-bits) Z({d}-bits) stencil({s}-bits)"
+	"#str_989926"	"Human"
+	"#str_989927"	"Closed"
 }

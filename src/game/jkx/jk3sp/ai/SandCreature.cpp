@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "SandCreature.h"
 #include "SandPolicy.h"
+#include "BeastContact.h"
 #include "../../ai/AlertEvents.h"
 #include "../../ai/Capture.h"
 #include "../../gamesys/Timer.h"
@@ -129,7 +130,9 @@ void jkxSandCreature::Strike( idActor &target, bool miss ) {
 	spawnArgs.SetInt( "attacking", gameLocal.time + length );
 	Shake( 0.75f, length );
 	if ( !miss ) {
-		CaptureVictimJK3( target, "*mouth" );
+		if ( CaptureVictimJK3( target, "*mouth" ) ) {
+			jkx::CaptiveScreamJK3SP( target );
+		}
 		return;
 	}
 	idVec3 dir = jkx::OutcastActorOrigin( target ) - jkx::OutcastActorOrigin( *this );
@@ -141,7 +144,14 @@ void jkxSandCreature::Strike( idActor &target, bool miss ) {
 		jkx::ContactThrowSP( target, dir, jkx::SandThrow( distance ) );
 		if ( g_skill.GetInteger( ) > 1 && target.health > 0 &&
 			 jk2::RandomFloat( gameLocal.random, 50, 150 ) > distance ) {
-			StaffKnockdown( target, dir, true, 300, this );
+			StaffKnockdown( target, dir, false, 300, this );
+			if ( target.IsType( idPlayer::Type ) ) {
+				// SandCreature_Attack reverses the pitch of the throw while
+				// preserving the player's yaw, even if the fall was resisted.
+				idPlayer &player = static_cast<idPlayer &>( target );
+				player.SetViewAngles(
+					idAngles( -idMath::AngleNormalize180( dir.ToAngles( ).pitch ), player.viewAngles.yaw, 0 ) );
+			}
 		}
 	}
 }

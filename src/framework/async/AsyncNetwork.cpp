@@ -769,6 +769,7 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 			reloadArgs.AppendArg( args.Argv( 1 ) );
 			if ( !idStr::Cmp( args.Argv( 2 ), "quickBots" ) ) {
 				reloadArgs.AppendArg( "quickBots" );
+				reloadArgs.AppendArg( args.Argv( 3 ) );
 			}
 		}
 		if ( holdDedicatedAcrossReload ) {
@@ -834,7 +835,8 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 	if ( server.IsActive( ) && !idStr::Cmp( args.Argv( 2 ), "quickBots" ) &&
 		 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
 		 !idStr::Icmp( args.Argv( 1 ), cvarSystem->GetCVarString( "si_map" ) ) ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "ui_quickBots\n" );
+		// The extra listen-server seat belongs to the host, never to a previously closed bot slot.
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "ui_quickBots %d\n", atoi( args.Argv( 3 ) ) ) );
 	}
 }
 

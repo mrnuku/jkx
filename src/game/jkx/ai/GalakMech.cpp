@@ -229,24 +229,36 @@ void jkxGalakMech::Explosion( const char *tag, bool smallBlast ) {
 }
 
 void jkxGalakMech::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
-	const bool first = !aifl.dead;
-	jkxNPC::Killed( inflictor, attacker, damage, dir, location );
-	if ( first && !gameLocal.isMultiplayer ) {
+	const bool first = !aifl.dead && !gameLocal.isMultiplayer;
+	if ( first ) {
+		// player_die selects the full-body fall before GM_Dying samples
+		// its moving bolts. Let idAI::Killed own the held pose and voice.
 		StopLaser( );
+		spawnArgs.Set( "death_anim", "BOTH_DEATH1" );
+	}
+	jkxNPC::Killed( inflictor, attacker, damage, dir, location );
+	if ( first ) {
 		spawnArgs.SetInt( "galakDeath", gameLocal.time );
 		Surface( "torso_shield_off", false );
 	}
 }
 
 void jkxGalakMech::Dying( ) {
-	const int now = gameLocal.time;
-	if ( jk2::GalakFinalExplosion( now, spawnArgs.GetInt( "galakDeath" ) ) ) {
-		gameLocal.PlayEffect( spawnArgs, "fx_death", physicsObj.GetOrigin( ) + idVec3( 0, 0, 24 ), viewAxis );
+	const int now	= gameLocal.time;
+	const int death = spawnArgs.GetInt( "galakDeath" );
+	if ( !jk2::GalakCorpseDue( now, death, spawnArgs.GetInt( "galakCorpseThink" ) ) ) {
+		return;
+	}
+	if ( jk2::GalakFinalExplosion( now, death ) ) {
+		// The origin-only G_PlayEffect overload points up, regardless of facing.
+		gameLocal.PlayEffect( spawnArgs, "fx_death", physicsObj.GetOrigin( ) + idVec3( 0, 0, 24 ),
+							  idVec3( 0, 0, 1 ).ToMat3( ) );
 		spawnArgs.Delete( "galakDeath" );
 		fl.takedamage = false;
 		PostEventMS( &EV_Remove, 100 );
 		return;
 	}
+	spawnArgs.SetInt( "galakCorpseThink", now + 100 );
 	spawnArgs.SetInt( "shockedUntil", now + 1000 );
 	if ( !jkx::TimerDone( spawnArgs, "dyingExplosion", now ) ) {
 		return;

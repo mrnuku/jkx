@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../hud/MenuRect.h"
+#include "../../../../framework/ArenaDraft.h"
 
 namespace jkx {
 struct botMenu_t {
@@ -10,15 +11,11 @@ struct botMenu_t {
 
 	// Both Create Server pages interleave blue first and red second.
 	static constexpr int Slot( int row, bool blue, int limit ) {
-		if ( row < 1 || row > 8 ) {
-			return 0;
-		}
-		const int slot = row * 2 - ( blue ? 1 : 0 );
-		return slot <= limit ? slot : 0;
+		return ArenaSlot( row, blue, limit );
 	}
 
 	static constexpr int RosterIndex( int value, int count ) {
-		return value >= 2 && value - 2 < count ? value - 2 : -1;
+		return ArenaBotIndex( value, count );
 	}
 
 	static constexpr int Hit( int x, int y, bool teams ) {

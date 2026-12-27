@@ -841,6 +841,63 @@ def ban_list_modal(doc: Document, prefix: str = "create", pick_key: str | None =
     return modal
 
 
+def arena_draft(doc: Document, width: float) -> dict:
+    """Raven createserver.menu uses eight paired blue/red team members."""
+    from build_retained_screens import picture
+
+    doc.session("createDraft", "createDraft")
+    doc.state["create.slot"] = {"type": "number", "initial": 0}
+    doc.state["create.draft.art"] = {"type": "string", "initial": ""}
+    for key in ("create.draft", "create.draft.academy"):
+        doc.state[key] = {"type": "boolean", "initial": False}
+    cells = []
+    # Outcast puts all sixteen entries down the right. Academy moves the
+    # first eight to x=207 and starts again at y=55 for the second column.
+    w = width * 196 / 424
+    h = width * 20 / 424
+    academy = {"state": "create.draft.academy"}
+    doc.bind("arena-draft.height", "arena-draft", "height", {"op": "select", "args": [academy, 8*h, 16*h]})
+    for slot in range(1, 17):
+        key = f"create.draft{slot}"
+        doc.state[key] = {"type": "string", "initial": ""}
+        doc.state[key + ".enabled"] = {"type": "boolean", "initial": False}
+        tint = [0.65, 0.65, 1, 1] if slot % 2 else [1, 0.2, 0.2, 1]
+        buttons = []
+        # Split the reverse click into its own focusable target for keyboard and pad.
+        for back in (True, False):
+            ident = f"arena-{slot}-" + ("prev" if back else "next")
+            event = f"draft{slot}" + ("Prev" if back else "Next")
+            doc.events[event] = [{"op": "setState", "values": {"create.slot": -slot if back else slot}},
+                                 {"op": "action", "action": "createDraft"}]
+            wash = ident + "-wash"
+            layer = picture(wash, "_white", {**FULL, "opacity": number(0), "pointer-events": keyword("none")})
+            doc.bind(wash + ".image", wash, "image", {"state": "create.draft.art"})
+            states = doc.states(ident, {state: [(wash, "opacity", number(alpha))] for state, alpha in
+                                        [("default", 0), ("disabled", 0), ("hover", .5), ("focus", .5), ("pressed", .8)]})
+            if back:
+                ink = vector(ident + "-arrow", FULL, [path("arrow", [(h*.6, h*.3), (h*.35, h*.5), (h*.6, h*.7)], fill=solid(tint))])
+            else:
+                ink = label(ident + "-name", PLACEHOLDER, {**FULL, **typeface("lowpixel", h * .76, h, tint),
+                            "white-space": keyword("nowrap"), "overflow": keyword("hidden"), "pointer-events": keyword("none")})
+                doc.bind(ident + ".text", ident + "-name", "text", {"state": key})
+            doc.bind(ident + ".enabled", ident, "enabled", {"state": key + ".enabled"})
+            buttons.append(group(ident, absolute(left=0 if back else h, top=0, width=h if back else w-h, height=h),
+                                 [layer, ink], control={"role": "button", "label": "#str_42885" if back else "#str_42886",
+                                                        "event": event, "states": states}))
+        cell = f"arena-{slot}"
+        closed = {"op": "select", "args": [{"state": "create.draft.academy"}, .5, .2]}
+        doc.bind(cell + ".opacity", cell, "opacity", {"op": "select", "args": [
+            {"op": ">=", "args": [{"state": "create.maxplayers"}, slot]}, 1, closed]})
+        if slot <= 8:
+            doc.bind(cell + ".left", cell, "left", {"op": "select", "args": [academy, 0, width-w]})
+        else:
+            doc.bind(cell + ".top", cell, "top", {"op": "select", "args": [academy, (slot-9)*h, (slot-1)*h]})
+        cells.append(group(cell, {**absolute(left=width-w, top=(slot-1)*h, width=w, height=h),
+                                  "opacity": number(1)}, buttons))
+    return group("arena-draft", {"position": keyword("relative"), "width": length(width),
+                                 "height": length(h*8), "flex-shrink": number(0)}, cells)
+
+
 def settings_tabs(doc: Document, width: float, value_x: float, row_h: float, modal_open: dict) -> tuple[list, dict, dict]:
     """The settings column under its tab strip: MATCH, RULES, MODIFIERS and
     SERVER. Uses display:block on create-options so rows never flex-shrink
@@ -963,6 +1020,9 @@ def settings_tabs(doc: Document, width: float, value_x: float, row_h: float, mod
             stack_marked_row(doc, node, ident, width, value_x, row_h)
         elif node.get("control") and node["control"]["role"] != "button":
             stack_row(doc, node, width, value_x, row_h)
+    draft = arena_draft(doc, width)
+    show_when(doc, draft, {"op": "&&", "args": [{"state": "create.draft"}, shows(0)]})
+    rows.insert(rows.index(by_state["botskill"]) + 1, draft)
     column = group("create-options", {
         "position": keyword("relative"), "display": keyword("block"),
         "width": length(width), "height": length(100, "%"), "flex-shrink": number(0),

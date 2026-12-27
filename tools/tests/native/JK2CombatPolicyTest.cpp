@@ -5902,6 +5902,13 @@ static_assert( !jkx::PlayClosingMovie( true, false ) );
 #include "ObituaryXL.inl"
 #include "CursorXL.inl"
 #include "XL60FX.inl"
+#include "XL70Actor.inl"
+#include "XL70Arena.inl"
+#include "XL70Vehicle.inl"
+static_assert( jkx::CycleArenaSlot( 1, 28, true ) == 29 );
+static_assert( jkx::CycleArenaSlot( 29, 28, false ) == 1 );
+static_assert( jkx::CycleArenaSlot( 42, 28, false ) == 2 );
+static_assert( jkx::CycleArenaSlot( 2, 0, false ) == 1 );
 #include "XL60Script.inl"
 #include "../../../src/game/jkx/hud/MenuRect.h"
 static_assert( jkx::MenuDismiss( true, false, 45, 50, 45, 35, 550, 335 ) );

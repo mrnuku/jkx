@@ -185,6 +185,8 @@ struct idDict {
     std::map<std::string, std::string> values;
     const char* GetString(const char* key, const char* fallback = "") const { const auto found = values.find(key); return found == values.end() ? fallback : found->second.c_str(); }
     bool GetBool(const char* key, const char* fallback = "0") const { return std::atoi(GetString(key, fallback)) != 0; }
+    int GetInt(const char* key) const { return std::atoi(GetString(key, "0")); }
+    bool FindKey(const char* key) const { return values.count(key) != 0; }
     void Set(const char* key, const char* value) { values[key] = value; }
     void Clear() { values.clear(); }
     int GetNumKeyVals() const { return static_cast<int>(values.size()); }
@@ -520,7 +522,13 @@ static bool SessionSilent(const std::vector<std::string>& played) {
 }
 static bool UI_RetainedImageSource(const char* source) { return source && !std::strstr(source, ".."); }
 static std::vector<std::string> precached, reloaded;
+struct idDeclEntityDef { idDict dict; };
+enum { DECL_ENTITYDEF = 1 };
 struct DeclManager {
+    idDeclEntityDef outcast, academy;
+    const idDeclEntityDef* FindType(int, const char* name, bool, bool) {
+        return !std::strcmp(name, "jk2mp_roster") ? &outcast : !std::strcmp(name, "jk3mp_roster") ? &academy : nullptr;
+    }
     bool insideLoad = false; std::vector<std::string> materials;
     bool GetInsideLoad() const { return insideLoad; }
     void SetInsideLoad(bool value) { insideLoad = value; }
@@ -2054,6 +2062,27 @@ int main() {
         cvarSystemObject.strings["si_gameType"] = "singleplayer";
         s.PublishRetainedCreateServer(create);
         CHECK(create->state["create.gametype"] == "5" && create->state["create.gametype.modified"] == "1");
+        {
+            const CVarSystem saved = cvarSystemObject;
+            auto& vars = cvarSystemObject.strings;
+            vars["fs_game"] = "jkx"; vars["si_map"] = "mp/draft"; vars["si_maxPlayers"] = "2"; vars["bot_enable"] = "1";
+            idDict arena; arena.Set("path", "mp/draft"); arena.Set("arenaOrder", "0"); arena.Set("title", "jk2");
+            fileSystemObject.maps.push_back(arena);
+            declManagerObject.outcast.dict.Set("count", "1"); declManagerObject.outcast.dict.Set("bot0", "Jan");
+            declManagerObject.academy.dict.Set("count", "2"); declManagerObject.academy.dict.Set("bot1", "Rosh");
+            create->state["create.slot"] = "1"; s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(vars["ui_blueteam1"] == "2" && create->state["create.draft1"] == "1. Jan");
+            fileSystemObject.maps.back().Set("title", "jk3");
+            create->state["create.slot"] = "-2"; s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(vars["ui_redteam1"] == "3" && create->state["create.draft2"] == "2. Rosh");
+            create->state["create.slot"] = "3"; s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(!vars.count("ui_blueteam2") && create->state["create.draft3.enabled"] == "0");
+            fileSystemObject.maps.back().Set("Siege", "1");
+            create->state["create.slot"] = "2"; s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(vars["ui_redteam1"] == "3" && create->state["create.draft2.enabled"] == "0");
+            fileSystemObject.maps.pop_back();
+            cvarSystemObject = saved;
+        }
         // CREATE SERVER syncs si_gameType from the remembered choice before starting.
         s.HandleRetainedSessionRequest(create, "createStart");
         CHECK(s.serverStarts == 1 && cvarSystemObject.strings["si_gameType"] == "DeadZone");
@@ -5584,7 +5613,7 @@ def check_create_server(menu: str) -> None:
         {'createBack', 'createMap', 'createStart', 'createName', 'createMapCycle', 'createPassword', 'createRconPassword',
          'createMapsNewer', 'createMapsOlder', 'createBanList', 'createBanPick', 'createBanRemove', 'createMotd',
          'createAdminPassword', 'createRefPassword', 'createRevert', 'createResetDefaults',
-         'createMapSearch', 'createMapSearchClear', 'createMapAllModes',
+         'createMapSearch', 'createMapSearchClear', 'createMapAllModes', 'createDraft',
          'createCycleAddSelected', 'createCycleAddRow', 'createCycleSelect', 'createCycleMoveUp', 'createCycleMoveDown',
          'createCycleRemove', 'createCycleDuplicate', 'createCycleResetStep', 'createCycleShuffle', 'createCycleClear',
          'createCycleFillMode', 'createCycleSave', 'createCycleDeleteSaved'}
@@ -6725,8 +6754,10 @@ def main() -> int:
                 assert action['arguments'] == {}, relative
             else:
                 assert action['operation'] == 'session.menu' and action['arguments']['command'] in allowlist, relative
-    # Only the scoped, preference-gated optical overlay adapter in game code
-    # may choose retained documents. Legacy content never names one.
+    # Stock game code may only choose the gated scope. JKX also loads its
+    # packaged Classic HUD documents. Keep menu pages session-owned.
+    classic = ROOT / 'content/jkx/guis/hud'
+    manifest = (ROOT / 'content/jkx/meson.build').read_text(encoding='utf-8')
     for folder in (ROOT / 'content', ROOT / 'src/game'):
         if not folder.exists():
             continue
@@ -6743,6 +6774,10 @@ def main() -> int:
                                  'name.SetFileExtension( ".rui" );'):
                         assert text.count(line) == 1, f'{path} lost its .q4ui save migration'
                         text = text.replace(line, '')
+                if path.is_relative_to(ROOT / 'src/game/jkx'):
+                    for name in re.findall(r'"guis/hud/([a-z_0-9]+\.rui)"', text):
+                        assert (classic / name).is_file() and f"['guis/hud', '{name}']" in manifest, name
+                        text = text.replace(f'"guis/hud/{name}"', '')
                 assert '.rui' not in text, f'{path} names a retained document'
 
     # Behaviour: the production session code against counted doubles.
@@ -6763,6 +6798,7 @@ def main() -> int:
     presets_start = menu.index("// Weapon Arena's choices: si_weaponArena's tokens")
     create_presets = menu[presets_start:menu.index("// A setting's value as the page offers it.", presets_start)]
     bodies = [gate_functions, tables, campaign_page, weapon_order,
+              (ROOT / 'src/framework/ArenaDraft.h').read_text(encoding="utf-8").replace("#pragma once", ""),
               function_body(menu, 'static int Session_RetainedCreateGameType('), create_presets] + [function_body(menu, signature) for signature in (
         'static bool Session_RetainedHomePopup(', 'static const char *Session_RetainedHomeMissingPage(',
         'static bool Session_RetainedMultiplayerRoutes(',
@@ -6807,6 +6843,7 @@ def main() -> int:
         'static bool Session_ResetRetainedCreateSetting(', 'static void Session_ResetRetainedCreateDefaults(',
         'static bool Session_RetainedCreateSettingRequest(',
         'idUserInterface *idSessionLocal::RetainedCreateServerPage(', 'void idSessionLocal::OpenRetainedCreateServer(',
+        'static const char *ArenaSlotName(', 'static const idDict *ArenaBotRoster(', 'static void PublishArenaSlots(',
         'void idSessionLocal::PublishRetainedCreateServer(', 'void idSessionLocal::PublishRetainedCreateMaps(',
         'static bool Session_BanListRow(', 'void idSessionLocal::PublishRetainedCreateBans(',
         'static bool Session_ReadCycleFileText(', 'static const idDict *Session_FindMapDeclByPath(',

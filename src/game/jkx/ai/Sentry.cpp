@@ -158,7 +158,7 @@ void jkxSentry::Hunt( idActor &target, bool visible ) {
 			MoveToEntity( &target, 12 );
 			return;
 		}
-		if ( visible || jkx::FlyingRoute( *this, target, move.moveDest, forward ) ) {
+		if ( visible || jkx::FlyingRoute( *this, target, forward ) ) {
 			forward.Normalize( );
 			velocity += forward * ( 10.0f + 5.0f * skill );
 		}

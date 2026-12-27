@@ -149,6 +149,7 @@ public:
 	bool HeadsIntoFatalFall( );
 	bool FlyingCreature( ) const;
 	bool FlightRouteJK2( idEntity &target, idVec3 &direction );
+	bool FlightRouteJK3MP( idEntity &target, idVec3 &direction );
 	void MatchPlayerWeaponSP( bool initial = false );
 	bool PainJK3MP( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	void JawaFleeSoundJK3( );

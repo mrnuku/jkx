@@ -297,7 +297,7 @@ static const std::set<std::string> SessionCommands = {"continue","singlePlayer",
 	"arenaTierPrevious","arenaTierNext","arenaEasier","arenaHarder","arenaStart","arenaReset","arenaResetConfirm","arenaResetCancel","arenaRetry","arenaDismiss",
 	"multiplayerJoin","multiplayerCreate","multiplayerDemos","multiplayerSetup","multiplayerPreferences","multiplayerBack","playerSetupClose","mpPrefsBack",
 	"createBack","createMap","createStart","createName","createMapCycle","createPassword","createRconPassword","createMapsNewer",
-	"createMapsOlder","createMapSearch","createMapSearchClear","createMapAllModes","createBanList","createBanPick","createBanRemove","createMotd","createAdminPassword","createRefPassword",
+	"createMapsOlder","createMapSearch","createMapSearchClear","createMapAllModes","createDraft","createBanList","createBanPick","createBanRemove","createMotd","createAdminPassword","createRefPassword",
 	"createRevert","createResetDefaults",
 	"createCycleAddSelected","createCycleAddRow","createCycleSelect","createCycleMoveUp","createCycleMoveDown","createCycleRemove",
 	"createCycleDuplicate","createCycleResetStep","createCycleShuffle","createCycleClear","createCycleFillMode","createCycleSave","createCycleDeleteSaved",
@@ -6047,6 +6047,19 @@ static void CheckCreateServerPage(ScreenHost& host, const char* path) {
 		{"create.selected_path",std::string("q4dm2")},{"create.summary_mode",std::string("Deathmatch")},
 		{"create.summary_players",std::string("8P")},{"create.summary_limits",std::string("20 · 10m")},
 		{"create.gametype",0.0},{"create.fraglimit",20.0},{"create.maxplayers",8.0}};
+	Check(runtime.SetState({{"create.draft", true}, {"create.maxplayers", 2.0}, {"create.draft1.enabled", true},
+							{"create.draft1", std::string("1. Jan")}}, error, .1), "publish a blue roster entry");
+	runtime.Frame(viewport, .2);
+	Check(Near(bounds("arena-1").x, bounds("arena-16").x) && bounds("arena-9").y > bounds("arena-8").y,
+		  "the arena draft interleaves blue and red");
+	Check(text("arena-1-next-name", "text") == "1. Jan" && Near(value("arena-3", "opacity"), .2f, .01f),
+		  "Outcast shows the chosen name and dims closed seats");
+	Check(runtime.SetState({{"create.draft.academy", true}}, error, .25), "switch arena title");
+	runtime.Frame(viewport, .3);
+	Check(bounds("arena-1").x < bounds("arena-9").x && Near(bounds("arena-1").y, bounds("arena-9").y),
+		  "Academy uses two columns of eight");
+	Check(Near(value("arena-3", "opacity"), .5f, .01f), "Academy uses the brighter closed seat");
+	Check(runtime.SetState({{"create.draft", false}}, error, .35), "restore ordinary server settings");
 	Check(runtime.SetState(maps,error,0.4),"publish the page");
 	Check(runtime.RunEvent("onActivate",0.5,effects,error),"the page arrives");
 	runtime.Frame(viewport,0.575);

@@ -783,6 +783,53 @@ struct routeEnds_t {
 	}
 };
 
+// NAV_MoveToGoal uses independent nearest nodes and one ranked hop. A
+// blind flyer must not populate NAVNEW's shared chase or failed-edge cache.
+bool FlightHopJK3MP( const idAI &actor, const idEntity &target, idVec3 &start, idVec3 &hop ) {
+	const waypointGraph_t *graph = ArenaGraph( actor );
+	if ( !graph || !graph->nodes.Num( ) || actor.GetInstance( ) != target.GetInstance( ) ) {
+		return false;
+	}
+	const idEntity *ends[]	   = { &actor, &target };
+	int				nodes[ 2 ] = { -1, -1 };
+	for ( int i = 0; i < 2; ++i ) {
+		const idEntity &body   = *ends[ i ];
+		const idVec3	origin = body.GetPhysics( )->GetOrigin( );
+		// Nodes are stored at the foot plane. Flyers retain their original
+		// negative minimum Z, while player physics is based at the feet.
+		const idVec3	  offset( 0, 0, -body.GetPhysics( )->GetBounds( )[ 0 ].z );
+		const idVec3	  feet = origin - offset;
+		int				  indices[ 16 ];
+		float			  distances[ 16 ];
+		const int		  count = CollectNearestNodes( *graph, feet, indices, distances );
+		const pvsHandle_t pvs	= gameLocal.pvs.SetupCurrentPVS( feet + idVec3( 0, 0, 24 ) );
+		for ( int j = 0; j < count; ++j ) {
+			const waypoint_t &node = graph->nodes[ indices[ j ] ];
+			if ( WithinNodeRadius( distances[ j ], node.feet.z - feet.z, node.radius ) ||
+				 ( gameLocal.pvs.InCurrentPVS( pvs, node.feet + idVec3( 0, 0, 24 ) ) &&
+				   ClearRouteHull( body, origin, node.feet + offset, false ) ) ) {
+				nodes[ i ] = indices[ j ];
+				break;
+			}
+		}
+		gameLocal.pvs.FreeCurrentPVS( pvs );
+		if ( nodes[ i ] < 0 ) {
+			return false;
+		}
+	}
+	int		  cost = 0;
+	const int best = RouteHop( *graph, actor, nodes[ 0 ], nodes[ 1 ], false, cost );
+	if ( best < 0 ) {
+		return false;
+	}
+	const idVec3 offset( 0, 0, -actor.GetPhysics( )->GetBounds( )[ 0 ].z );
+	start			 = graph->nodes[ nodes[ 0 ] ].feet + offset;
+	const idVec3 end = graph->nodes[ nodes[ 1 ] ].feet + offset;
+	hop = ClearRouteStep( actor, actor.GetPhysics( )->GetOrigin( ), end, true ) ? end
+																				: graph->nodes[ best ].feet + offset;
+	return true;
+}
+
 // GetBestPathBetweenEnts compares endpoint pairs. The closest two nodes
 // may be on disconnected sides of a door, even when a longer leg works.
 static int BestPathJK3MP( const waypointGraph_t &graph, const idAI &actor, const idVec3 &origin, const idVec3 &goal,

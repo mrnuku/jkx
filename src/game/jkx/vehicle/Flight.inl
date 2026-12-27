@@ -182,8 +182,15 @@ void jkxMount::FlyFighter( const rvVehiclePosition &seat ) {
 		velocity.x = 0;
 		velocity.y = 0;
 	} else {
+		// Native campaign hulls start at the foot plane. The arena's
+		// orientation-dependent clip stays centered on the Raven origin.
+		const float center = gameLocal.isMultiplayer ? jkx::fighterCenterJK3MP : physicsObj.GetBounds( ).GetCenter( ).z;
+		const int	waterLevel = jkx::FighterWaterLevelJK3( gameLocal.isMultiplayer, center, [ & ]( int offset ) {
+			const idVec3 point = origin + idVec3( 0, 0, center + offset );
+			return ( gameLocal.Contents( this, point, NULL, mat3_identity, MASK_WATER, this ) & MASK_WATER ) != 0;
+		} );
 		velocity *= jkx::FighterFrictionJK3( gameLocal.isMultiplayer, length, spawnArgs.GetFloat( "veh_friction" ),
-											 seconds, support && support->IsType( idPlayer::Type ) );
+											 seconds, support && support->IsType( idPlayer::Type ), waterLevel );
 	}
 	if ( vertical < 0 && ( gravity || grounded ) ) {
 		velocity.z = grounded ? 0 : vertical;

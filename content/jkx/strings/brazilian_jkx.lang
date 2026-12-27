@@ -99,4 +99,6 @@
 	"#str_91205141" "Cavaleiro Jedi"
 	"#str_91205142" "Mestre Jedi"
 	"#str_989925" "Cor ({c} bits) Z ({d} bits) estêncil ({s} bits)"
+	"#str_989926"	"Humano"
+	"#str_989927"	"Fechado"
 }

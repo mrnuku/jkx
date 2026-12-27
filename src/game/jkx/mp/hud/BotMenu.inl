@@ -43,9 +43,12 @@ static void Cmd_QuickBotsMP( const idCmdArgs &args ) {
 	if ( !roster ) {
 		return;
 	}
-	const int	limit = gameLocal.serverInfo.GetInt( "si_maxPlayers" );
+	int limit = gameLocal.serverInfo.GetInt( "si_maxPlayers" );
+	if ( args.Argc( ) > 1 ) {
+		limit = idMath::ClampInt( 0, limit, atoi( args.Argv( 1 ) ) );
+	}
 	const int	count = roster->GetInt( "count" );
-	const float skill = g_spSkill.GetFloat( );
+	const float skill = args.Argc( ) > 1 ? cvarSystem->GetCVarFloat( "bot_skill" ) : g_spSkill.GetFloat( );
 	for ( int row = 1; row <= 8; ++row ) {
 		for ( int side = 0; side < 2; ++side ) {
 			const bool blue = side == 0;

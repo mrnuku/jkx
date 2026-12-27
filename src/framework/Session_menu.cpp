@@ -33,6 +33,7 @@ If you have questions concerning this license or the applicable additional terms
 #include <vector>
 
 #include "NativeInputDispatch.h"
+#include "ArenaDraft.h"
 #include "Session_local.h"
 #include "SessionLoading.h"
 #include "UserStorage.h"
@@ -5745,6 +5746,59 @@ void idSessionLocal::HandleMainMenuCommands( const char *menuCommand ) {
 	}
 }
 
+static const char *ArenaSlotName( int slot ) {
+	return va( slot & 1 ? "ui_blueteam%d" : "ui_redteam%d", ( slot + 1 ) / 2 );
+}
+
+static const idDict *ArenaBotRoster( bool academy ) {
+	const idDeclEntityDef *roster = static_cast<const idDeclEntityDef *>(
+		declManager->FindType( DECL_ENTITYDEF, academy ? "jk3mp_roster" : "jk2mp_roster", false, true ) );
+	return roster ? &roster->dict : NULL;
+}
+
+// Use the selected arena's title even before a game module has a world.
+// A signed one-based slot carries only direction and row, never a cvar name.
+static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+		return;
+	}
+	gui->SetStateBool( "create.draft", false );
+	const idStr map = cvarSystem->GetCVarString( "si_map" );
+	for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
+		const idDict *decl = fileSystem->GetMapDecl( i );
+		if ( !decl || map.Icmp( decl->GetString( "path" ) ) || !decl->FindKey( "arenaOrder" ) ) {
+			continue;
+		}
+		const bool	  academy = !idStr::Icmp( decl->GetString( "title" ), "jk3" );
+		const bool	  humans  = ( academy && decl->GetBool( "Siege" ) ) || !cvarSystem->GetCVarBool( "bot_enable" );
+		const idDict *roster  = humans ? NULL : ArenaBotRoster( academy );
+		const int	  count	  = roster ? roster->GetInt( "count" ) : 0;
+		const int	  limit	  = cvarSystem->GetCVarInteger( "si_maxPlayers" );
+		gui->SetStateBool( "create.draft", true );
+		gui->SetStateString( "create.draft.art", "textures/jkx/gfx/menus/menu_blendbox.jpg" );
+		gui->SetStateBool( "create.draft.academy", academy );
+		for ( int slot = 1; slot <= 16; ++slot ) {
+			const bool	enabled = slot <= limit && count > 0;
+			const idStr key		= ArenaSlotName( slot );
+			int			value	= cvarSystem->GetCVarInteger( key );
+			if ( enabled && ( change == slot || change == -slot ) ) {
+				value = jkx::CycleArenaSlot( value, count, change < 0 );
+				cvarSystem->SetCVarInteger( key, value, CVAR_ARCHIVE );
+			}
+			const int	index = jkx::ArenaBotIndex( value, count );
+			const char *label = common->GetLanguageDict( )->GetString( slot > limit ? "#str_989927" : "#str_989926" );
+			if ( enabled && index >= 0 ) {
+				label = roster->GetString( va( "bot%d", index ), label );
+			}
+			idStr caption = va( "%d. %s", slot, label );
+			caption.RemoveColors( );
+			gui->SetStateString( va( "create.draft%d", slot ), caption );
+			gui->SetStateBool( va( "create.draft%d.enabled", slot ), enabled );
+		}
+		return;
+	}
+}
+
 /*
 ==============
 idSessionLocal::StartMenuServer
@@ -5759,6 +5813,8 @@ bool idSessionLocal::StartMenuServer() {
 	const idStr map		= cvarSystem->GetCVarString( "si_map" );
 	bool		arena	= false;
 	bool		academy = false;
+	bool		siege	   = false;
+	int			draftLimit = 0;
 	if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
 		if ( map.IsEmpty( ) ) {
 			return false;
@@ -5774,6 +5830,7 @@ bool idSessionLocal::StartMenuServer() {
 			}
 			arena	= true;
 			academy = !idStr::Icmp( decl->GetString( "title" ), "jk3" );
+			siege	= academy && decl->GetBool( "Siege" );
 			break;
 		}
 	}
@@ -5876,8 +5933,11 @@ bool idSessionLocal::StartMenuServer() {
 		}
 		// Both games make room for the host if every slot names a bot.
 		int bots = 0;
-		for ( int i = 0; i < limit && i < 16; ++i ) {
-			if ( cvarSystem->GetCVarInteger( va( i % 2 ? "ui_redteam%d" : "ui_blueteam%d", i / 2 + 1 ) ) > 1 ) {
+		const idDict *roster = !siege && cvarSystem->GetCVarBool( "bot_enable" ) ? ArenaBotRoster( academy ) : NULL;
+		const int	  count	 = roster ? roster->GetInt( "count" ) : 0;
+		draftLimit			 = count > 0 ? limit : 0;
+		for ( int slot = 1; slot <= limit && slot <= 16; ++slot ) {
+			if ( jkx::ArenaBotIndex( cvarSystem->GetCVarInteger( ArenaSlotName( slot ) ), count ) >= 0 ) {
 				++bots;
 			}
 		}
@@ -5907,7 +5967,10 @@ bool idSessionLocal::StartMenuServer() {
 		idCmdArgs launch;
 		launch.AppendArg( "SpawnServer" );
 		launch.AppendArg( map );
-		launch.AppendArg( "quickBots" );
+		if ( draftLimit ) {
+			launch.AppendArg( "quickBots" );
+			launch.AppendArg( va( "%d", draftLimit ) );
+		}
 		cmdSystem->BufferCommandArgs( CMD_EXEC_APPEND, launch );
 	} else {
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "SpawnServer\n" );
@@ -11451,6 +11514,7 @@ void idSessionLocal::PublishRetainedCreateServer( idUserInterface *gui ) {
 	gui->SetStateString( "create.summary_players", playersLabel.c_str() );
 	gui->SetStateString( "create.summary_limits", limitsLabel.c_str() );
 	gui->SetStateString( "create.summary_preset", presetLabel.c_str() );
+	PublishArenaSlots( gui );
 	gui->StateChanged( common->GetPresentationTime() );
 #endif
 }
@@ -11581,6 +11645,7 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 	gui->SetStateString( "create.selected_name", selectedName.c_str() );
 	gui->SetStateString( "create.selected_path", selectedPath.c_str() );
 	gui->SetStateString( "create.shot", shot.c_str() );
+	PublishArenaSlots( gui );
 	gui->StateChanged( common->GetPresentationTime() );
 #endif
 }
@@ -12538,6 +12603,14 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 		PublishRetainedCreateServer( gui );
 		if ( gameTypeChanged ) {
 			PublishRetainedCreateMaps( gui, true );
+		}
+		return;
+	}
+	if ( !idStr::Icmp( request, "createDraft" ) ) {
+		const int slot = gui->State( ).GetInt( "create.slot" );
+		if ( slot && slot >= -16 && slot <= 16 ) {
+			PublishArenaSlots( gui, slot );
+			gui->StateChanged( common->GetPresentationTime( ) );
 		}
 		return;
 	}

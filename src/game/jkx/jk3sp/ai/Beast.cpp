@@ -77,6 +77,19 @@ bool Breakable( idEntity *ent, const idEntity &breaker ) {
 }
 }
 
+void jkx::CaptiveScreamJK3SP( idActor &victim ) {
+	// EV_DEATH1..3 here expresses fright before the kill. The victim's
+	// voice bank owns the cue and no death or pain callback should run.
+	if ( victim.health <= 0 ) {
+		return;
+	}
+	if ( victim.IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC &>( victim ).PlayNumberedVoice( "snd_death", Roll( 1, 3 ), true );
+	} else {
+		victim.StartSound( "snd_death", SND_CHANNEL_VOICE, SSF_IS_VO, false, NULL );
+	}
+}
+
 bool jkxBeast::Wampa( ) const {
 	return !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "wampa" );
 }
@@ -134,7 +147,9 @@ void jkxBeast::Toss( idActor &target, float power, float strength, bool chance )
 	// A missed grab rolls its throw strength only after checking immunity.
 	jkx::ContactThrowSP( target, dir, power > 0 ? power : Roll( 30, 70 ) );
 	if ( target.health > 0 && ( !chance || Roll( 0, 1 ) ) ) {
-		StaffKnockdown( target, dir, true, strength, this );
+		// Raven's final qtrue requests a saber-lock break in G_Knockdown.
+		// Use ordinary contact pain and evasion, not WP_ForceKnockdown.
+		StaffKnockdown( target, dir, false, strength, this );
 	}
 }
 
@@ -229,7 +244,7 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			} else if ( actor.health <= 0 ) {
 				BeastCut( actor, true, false );
 			} else if ( !Roll( 0, 3 ) ) {
-				StaffKnockdown( actor, BeastPush( viewAxis[ 0 ].ToYaw( ) ), true, 35, this );
+				StaffKnockdown( actor, BeastPush( viewAxis[ 0 ].ToYaw( ) ), false, 35, this );
 			}
 			BeastImpact( spawnArgs, actor, "snd_swipe" );
 			continue;
@@ -263,7 +278,7 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 		}
 		if ( smash && actor.health > 0 && jkx::BeastStaggerClassJK3( actor.spawnArgs.GetString( "npc_class" ) ) &&
 			 ( inner || actor.GetPhysics( )->HasGroundContacts( ) ) ) {
-			StaffKnockdown( actor, vec3_origin, true, mutant ? 500 : Roll( 200, 350 ), this );
+			StaffKnockdown( actor, vec3_origin, false, mutant ? 500 : Roll( 200, 350 ), this );
 		}
 	}
 }
@@ -332,16 +347,17 @@ void jkxBeast::HandleVictim( idActor &target ) {
 		return;
 	}
 	if ( jkx::TimerDone( spawnArgs, "attacking", now ) && jkx::TimerDone( spawnArgs, "attackDebounce", now ) ) {
-		const bool bite = !FastKill( target ) && target.health > 0 && Roll( 0, 1 );
+		const bool bite		= !FastKill( target ) && target.health > 0 && Roll( 0, 1 );
+		const int  duration = Play( bite ? "BOTH_ATTACK1" : "BOTH_ATTACK3" );
+		spawnArgs.SetInt( "attack_dmg", now + ( bite ? 450 : 900 ) );
 		if ( !bite && target.health > 0 ) {
+			jkx::CaptiveScreamJK3SP( target );
 			idAnimator *rig	 = target.GetAnimator( );
 			const int	fall = rig->GetAnim( "BOTH_FALLDEATH1" );
 			if ( fall ) {
 				rig->PlayAnim( ANIMCHANNEL_TORSO, fall, now, 0 );
 			}
 		}
-		const int duration = Play( bite ? "BOTH_ATTACK1" : "BOTH_ATTACK3" );
-		spawnArgs.SetInt( "attack_dmg", now + ( bite ? 450 : 900 ) );
 		spawnArgs.SetInt( "attacking", now + duration + int( jk2::RandomFloat( gameLocal.random, 0, 200 ) ) );
 	}
 }
@@ -381,8 +397,13 @@ void jkxBeast::CheckContacts( ) {
 		return;
 	}
 	const bool first = jkx::TimerDone2( spawnArgs, "attack_dmg", now, true );
-	if ( !first && !jkx::TimerDone2( spawnArgs, "attack_dmg2", now, true ) ) {
-		return;
+	if ( !first ) {
+		if ( !jkx::TimerDone2( spawnArgs, "attack_dmg2", now, true ) ||
+			 !jkx::BeastSecondContactJK3SP( Wampa( ), [ this ]( const char *pose ) {
+				 return Playing( pose );
+			 } ) ) {
+			return;
+		}
 	}
 	idActor *held = HeldVictimJK3( );
 	if ( Wampa( ) ) {

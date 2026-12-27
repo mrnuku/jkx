@@ -8881,3 +8881,17 @@ Release module SHA-256 C4A00189A659B048E0D40F1EADEBB33788B972C8621ECC9138BA816E4
 matched the staged JKX module. Native RBSP, combat policy, Raven text,
 39 retained model checks, both regenerated RmlUi documents and staged
 Classic fixtures passed. Visual, sound and remote checks remain pending.
+
+## XL70 arena slots
+
+The retained Create Server Match tab now uses both multiplayer createserver.menu layouts. Outcast stacks sixteen rows. Academy uses two columns of eight with a 32-unit gutter at the original 196 by 20 proportions. Blue precedes red vertically. The RmlUi generator fits the grid to the existing settings scroll area, uses the converted menu_blendbox on focus and provides a separate previous hit region for pad navigation. The parent menu and typography remain native. No SP menu dispatch changed.
+
+UI_DrawTeamMember and UI_TeamMember_HandleKey supply numbering, Human wrap and closed shading. Academy UpdateBotButtons removes editing in Siege. PublishArenaSlots resolves the selected map before a game world exists. It accepts signed slots only and never trusts a UI-provided name. StartMenuServer counts valid choices and forwards the original limit through SpawnServer_f, so a host seat cannot silently activate a saved bot. Cmd_QuickBotsMP uses the host difficulty and keeps console skill independent. See 577ffa895 for prior host admission. Tier selection, opponent badges and live server qualification remain separate.
+
+XL12 direct chat remains partial. Both MP clients use CG_LastAttacker at send time. JKX validates slot, instance and lifetime but the server alone sees armor-only hits. A pusher can receive lastKiller without being the last attacker. The networking owner must expose the damage source to the victim before a two-attacker latency check.
+
+XL24 explosion feedback remains partial. Both SP cg_weapons paths and Academy cg_event request retail graphs. Outcast MP computes without applying the kick. PlayDetonateEffect already broadcasts medium.fx with SEG_SHAKE. Conversion must preserve visual layers and replace that stage before using thermal and detpack 2 to 4 at 300 to 400, tripmine 2 to 3 at 300 and flechette 1 to 2 at 100 to 150 for 500 to 800 ms. Check exactly one near and far response through prediction and confirmation.
+
+For XL2, XL9, XL10, XL13 and XL21 see [actor orders](jkx-npc-source-inventory.md#xl70-actor-orders). Galak's final blast follows the corpse cadence. Probe pursuit can drive the loop through flight velocity even without forward input. Check PVS re-entry on the server and remote client.
+
+Focused qualification used LLVM 23.1.7 Release. The linked and staged JKX module shared SHA-256 26445A39AFE1D576629EF9D3343D8BACDC6D4EC32FC5346DDA800DC1A8F7AF35. The staged page contains the draft verb and all 15 language tables contain both new labels. The retained Create Server runtime checked both layouts and brightness. The session gate checked selection in both directions, closed slots and Siege. Combat policy including XL70Actor, XL70Arena and XL70Vehicle, model scene, BSP and Raven text fixtures passed. This is deterministic evidence. No live match or visual comparison in this group.

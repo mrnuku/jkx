@@ -30,17 +30,12 @@ inline void HoverDroid( idActor &actor, idEntity *goal, idEntity *target, bool s
 	actor.GetPhysics( )->SetLinearVelocity( velocity );
 }
 
-inline bool FlyingRoute( jkxNPC &actor, idEntity &target, idVec3 &destination, idVec3 &direction ) {
+inline bool FlyingRoute( jkxNPC &actor, idEntity &target, idVec3 &direction ) {
 	if ( !gameLocal.isMultiplayer ) {
 		return actor.FlightRouteJK2( target, direction );
 	}
-	const idVec3 saved = destination;
-	destination		   = target.GetPhysics( )->GetOrigin( );
-	idVec3	   step;
-	const bool routed = actor.MoveDirectionJK3MP( destination, &target, step );
-	destination		  = saved;
+	const bool routed = actor.FlightRouteJK3MP( target, direction );
 	if ( routed ) {
-		direction = step - actor.GetPhysics( )->GetOrigin( );
 		actor.spawnArgs.SetFloat( "lastPathYaw", direction.ToYaw( ) );
 	}
 	return routed;

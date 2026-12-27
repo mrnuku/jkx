@@ -203,16 +203,9 @@ void jkxNPC::AirborneBehaviorJK3MP( bool remote ) {
 	if ( jkx::AirborneRouteJK3MP( remote, visible, horizontal ) ) {
 		// NPC_GetMoveDirection supplies the next step only. Preserve an
 		// existing patrol destination while querying the pursuit route.
-		const idVec3 destination = move.moveDest;
-		move.moveDest			 = target->GetPhysics( )->GetOrigin( );
-		idVec3	   next;
-		const bool routed = MoveDirectionJK3MP( move.moveDest, target, next );
-		move.moveDest	  = destination;
-		if ( !routed ) {
-			TurnToward( spot );
+		if ( !FlightRouteJK3MP( *target, direction ) ) {
 			return;
 		}
-		direction = next - origin;
 		spawnArgs.SetFloat( "lastPathYaw", direction.ToYaw( ) );
 	}
 	direction.Normalize( );

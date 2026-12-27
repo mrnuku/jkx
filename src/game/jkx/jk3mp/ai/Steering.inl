@@ -43,8 +43,10 @@ static bool ClearPathToGoalJK3MP( jkxNPC &actor, const idVec3 &end, idEntity *go
 	}
 	blocker			   = gameLocal.GetTraceEntity( trace );
 	const idVec3 &maxs = body.GetBounds( )[ 1 ];
+	// Only NPC_ClearPathToGoal retries the near-end tolerance for a
+	// high flying goal. NAV_CheckAhead itself keeps the 48-unit limit.
 	if ( CheckAhead( fraction, offset.z, offset.Length( ), Max( maxs.x, maxs.y ), UnlockedDoorJK3MP( blocker ),
-					 actor.FlyingCreature( ) ) ) {
+					 goal && actor.FlyingCreature( ) ) ) {
 		return true;
 	}
 	return goal && ( actor.FlyingCreature( ) || idMath::Fabs( offset.z ) <= 48 ) &&
@@ -52,6 +54,127 @@ static bool ClearPathToGoalJK3MP( jkxNPC &actor, const idVec3 &end, idEntity *go
 		   jkxNPC::NavGoalOverlapsAt( body, *goal, trace.endpos );
 }
 
+}
+
+// The original NPC_GetMoveDirection is still used by the flying hunters.
+// NAV_MoveToGoal tries the closest point on the edge before the start node.
+static bool FlightWaypointJK3MP( jkxNPC &actor, idEntity &target, idVec3 &step, idVec3 &path ) {
+	idVec3 start;
+	if ( !jkx::FlightHopJK3MP( actor, target, start, step ) ) {
+		return false;
+	}
+	idEntity *hit = NULL;
+	if ( !jkx::ClearPathToGoalJK3MP( actor, step, NULL, hit ) ) {
+		const idVec3 edge  = step - start;
+		const float	 along = ( actor.GetPhysics( )->GetOrigin( ) - start ) * edge;
+		step			   = start + edge * jkx::FlightProjectionJK3MP( along, edge.LengthSqr( ) );
+		if ( !jkx::ClearPathToGoalJK3MP( actor, step, NULL, hit ) ) {
+			step = start;
+		}
+	}
+	path = start - step;
+	path.Normalize( );
+	return true;
+}
+
+static bool FlightCanyonJK3MP( jkxNPC &actor, const idVec3 &center, const idVec3 &path, float radius ) {
+	// PerpendicularVector chooses the least aligned coordinate axis.
+	int axis = 0;
+	for ( int i = 1; i < 3; ++i ) {
+		if ( idMath::Fabs( path[ i ] ) < idMath::Fabs( path[ axis ] ) ) {
+			axis = i;
+		}
+	}
+	idVec3 side = path.Cross( mat3_identity[ axis ] );
+	if ( side.Normalize( ) == 0 ) {
+		return false;
+	}
+	const idPhysics &body = *actor.GetPhysics( );
+	int				 mask = body.GetClipMask( ) | CONTENTS_AAS_SOLID;
+	for ( int sign = 1; sign >= -1; sign -= 2 ) {
+		const idVec3 point = center + side * ( radius * sign );
+		trace_t		 trace;
+		if ( !gameLocal.TraceBounds( &actor, trace, point, point, body.GetBounds( ), mask, &actor ) ) {
+			return false;
+		}
+		if ( trace.c.contents & CONTENTS_AAS_SOLID ) {
+			mask &= ~CONTENTS_AAS_SOLID;
+			if ( !gameLocal.TraceBounds( &actor, trace, point, point, body.GetBounds( ), mask, &actor ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+bool jkxNPC::FlightRouteJK3MP( idEntity &target, idVec3 &direction ) {
+	const idVec3 origin = physicsObj.GetOrigin( );
+	const idVec3 goal	= jkx::ArenaSenseOrigin( target );
+	idVec3		 step	= goal;
+	idVec3		 path	= goal - origin;
+	path.Normalize( );
+	idEntity  *hit	 = NULL;
+	const bool macro = !jkx::ClearPathToGoalJK3MP( *this, goal, &target, hit );
+	if ( macro && !FlightWaypointJK3MP( *this, target, step, path ) ) {
+		TurnToward( goal );
+		return false;
+	}
+	direction			   = step - origin;
+	const float	  distance = Min( direction.Normalize( ), 128.f );
+	trace_t		  trace;
+	const float	  fraction = jkx::TraceAhead( *this, trace, origin + direction * distance, CONTENTS_BODY, true );
+	const idVec3 &maxs	   = physicsObj.GetBounds( )[ 1 ];
+	if ( jkx::CheckAhead( fraction, direction.z * distance, distance, Max( maxs.x, maxs.y ), false, false ) ) {
+		return true;
+	}
+	idEntity *blocker = gameLocal.GetTraceEntity( trace );
+	if ( !blocker || blocker == &target ) {
+		return true;
+	}
+	const idVec3 point	 = jkx::ArenaSenseOrigin( *blocker );
+	idVec3		 blocked = point - origin;
+	const float	 length	 = blocked.Normalize( );
+	const float	 radius	 = jkx::AvoidRadius( *this ) + jkx::AvoidRadius( *blocker );
+	const bool	 occupied =
+		!blocker->IsType( idItem::Type ) && blocker->GetPhysics( )->GetAbsBounds( ).Expand( 12 ).ContainsPoint( goal );
+	if ( occupied && distance > 64 ) {
+		return true;
+	}
+	if ( !occupied && !( blocker->IsType( idPlayer::Type ) && FlightCanyonJK3MP( *this, point, path, radius ) ) ) {
+		// NAV_Bypass tries opposite a crossing actor, then alternating
+		// full and half arcs. NAVNEW's held sidestep does not apply.
+		idVec3 velocity = blocker->GetPhysics( )->GetLinearVelocity( );
+		if ( blocker->IsType( idActor::Type ) && velocity.Normalize( ) > 0 &&
+			 jkx::FlightCrossingJK3MP( velocity * blocked ) &&
+			 jkx::ClearPathToGoalJK3MP( *this, origin - velocity * length, NULL, hit ) ) {
+			direction = -velocity;
+			return true;
+		}
+		const float arc = jkx::SidestepArc( length, radius );
+		for ( int i = 0; i < 4; ++i ) {
+			const float	 yaw  = blocked.ToYaw( ) + jkx::FlightArcJK3MP( arc, blocked * -viewAxis[ 1 ], i );
+			const idVec3 side = idAngles( 0, yaw, 0 ).ToForward( );
+			if ( jkx::ClearPathToGoalJK3MP( *this, origin + side * length, NULL, hit ) ) {
+				direction = side;
+				return true;
+			}
+		}
+		if ( blocker->IsType( jkxNPC::Type ) && static_cast<jkxNPC *>( blocker )->move.obstacle.GetEntity( ) == this ) {
+			return true;
+		}
+	}
+	TurnToward( point );
+	// A failed bypass retries the graph only if this was a direct step.
+	// Already on a macro route, Raven keeps the chosen direction.
+	if ( !macro ) {
+		if ( !FlightWaypointJK3MP( *this, target, step, path ) ) {
+			TurnToward( goal );
+			return false;
+		}
+		direction = step - origin;
+		direction.Normalize( );
+	}
+	return true;
 }
 
 bool jkxNPC::MoveDirectionJK3MP( const idVec3 &destination, idEntity *goal, idVec3 &seek ) {

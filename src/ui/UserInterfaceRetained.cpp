@@ -265,7 +265,7 @@ bool SessionMenuCommand(const std::string& command) {
         "multiplayerJoin","multiplayerCreate","multiplayerDemos","multiplayerSetup","multiplayerPreferences","multiplayerBack","playerSetupClose",
         "mpPrefsBack",
         "createBack","createMap","createStart","createName","createMapCycle","createPassword","createRconPassword",
-        "createMapsNewer","createMapsOlder","createMapSearch","createMapSearchClear","createMapAllModes","createBanList","createBanPick","createBanRemove","createMotd","createAdminPassword","createRefPassword",
+        "createMapsNewer","createMapsOlder","createMapSearch","createMapSearchClear","createMapAllModes","createDraft","createBanList","createBanPick","createBanRemove","createMotd","createAdminPassword","createRefPassword",
         "createRevert","createResetDefaults",
         "createCycleAddSelected","createCycleAddRow","createCycleSelect","createCycleMoveUp","createCycleMoveDown","createCycleRemove",
         "createCycleDuplicate","createCycleResetStep","createCycleShuffle","createCycleClear","createCycleFillMode","createCycleSave","createCycleDeleteSaved",
