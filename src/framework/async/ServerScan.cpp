@@ -1270,10 +1270,14 @@ static bool ServerBrowserScores( const char *text, int count, browserScore_t ( &
 idServerScan::GetServerDetails
 ================
 */
-bool idServerScan::GetServerDetails( int index, idStr &address, idStrList &players, idStrList &settings ) const {
+bool idServerScan::GetServerDetails( int index, idStr &address, idStrList &players, idStrList &settings,
+									 idStrList *roster ) const {
 	address.Clear( );
 	players.Clear( );
 	settings.Clear( );
+	if ( roster ) {
+		roster->Clear( );
+	}
 	if ( index < 0 || index >= Num() ) {
 		return false;
 	}
@@ -1285,6 +1289,13 @@ bool idServerScan::GetServerDetails( int index, idStr &address, idStrList &playe
 	const bool	   scored = arena && ServerBrowserScores( info.GetString( "jkxScores" ), server.clients, scores );
 	for ( int i = 0; i < Min( server.clients, MAX_ASYNC_CLIENTS ); ++i ) {
 		idStr player = ServerBrowserText( server.nickname[ i ], MAX_NICKLEN - 1 );
+		// FEEDER_SERVERSTATUS needs separate columns. Keep unknown scores
+		// blank and never parse the localized inspector string back into cells.
+		if ( arena && roster ) {
+			roster->Append( scored && scores[ i ].known ? va( "%d", scores[ i ].value ) : "" );
+			roster->Append( va( "%d", server.pings[ i ] ) );
+			roster->Append( player );
+		}
 		if ( scored && scores[ i ].known ) {
 			player += va( "  (%s %d  %s %d)", common->GetLanguageDict( )->GetString( "#str_200198" ), scores[ i ].value,
 						  common->GetLanguageDict( )->GetString( "#str_200037" ), server.pings[ i ] );

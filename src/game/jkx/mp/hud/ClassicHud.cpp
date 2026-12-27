@@ -218,24 +218,20 @@ static jkx::netHealthJK3MP_t TargetHealth( const idEntity &target, int &owner ) 
 	owner = target.spawnArgs.GetInt( "teamowner" );
 	if ( target.IsType( jkxFloorStation::Type ) ) {
 		// check_recharge publishes count directly, without G_ScaleNetHealth.
-		// Remote station spawn args hold the initial capacity only.
-		owner				  = 0;
-		const char *kind	  = target.spawnArgs.GetString( "source_class" );
-		const bool	wall	  = !idStr::Icmp( kind, "misc_model_shield_power_converter" );
-		const bool	drainable = !idStr::Icmp( kind, "misc_shield_floor_unit" ) ||
-								!idStr::Icmp( kind, "misc_ammo_floor_unit" ) ||
-								!idStr::Icmp( kind, "misc_model_ammo_power_converter" );
-		if ( jkx::StationBarJK3MP( gameLocal.isServer, wall, drainable, target.spawnArgs.GetBool( "nodrain" ) ) ) {
+		owner = 0;
+		if ( static_cast<const jkxFloorStation &>( target ).DisplaysReserve( ) ) {
 			return { target.spawnArgs.GetInt( "station_remaining" ), target.spawnArgs.GetInt( "station_capacity" ) };
 		}
 		return { 0, 0 };
 	}
 	// OpenJK asteroid_field_think gives the launched copy its template's
 	// remaining health as the maximum. The template itself has no bar.
-	if ( gameLocal.isServer && target.IsType( jkxPeriodicMover::Type ) &&
-		 target.spawnArgs.FindKey( "asteroid_owner" ) ) {
-		owner = 0;
-		return jkx::ScaleNetHealthJK3MP( target.health, target.spawnArgs.GetInt( "health" ) );
+	if ( target.IsType( jkxPeriodicMover::Type ) ) {
+		const int maximum = static_cast<const jkxPeriodicMover &>( target ).AsteroidMaximumJK3MP( );
+		if ( maximum > 0 ) {
+			owner = 0;
+			return jkx::ScaleNetHealthJK3MP( target.health, maximum );
+		}
 	}
 	if ( target.IsType( jkxMount::Type ) && target.spawnArgs.GetInt( "showhealth" ) ) {
 		return jkx::ScaleNetHealthJK3MP( target.health, static_cast<const jkxMount &>( target ).MaxHealth( ) );
@@ -294,14 +290,12 @@ void jkxClassicMatchHud::ReticleColorMP( const idPlayer &view, const idEntity &t
 		const jkxPortableShield &field = static_cast<const jkxPortableShield &>( target );
 		// The shield's definition retains its deployment side across disconnects.
 		owner  = !teams ? 16 : !idStr::Icmp( target.GetEntityDefName( ), "portable_shield_red_mp" ) ? 1 : 2;
-		mine   = field.IsOwner( &view );
+		mine   = field.DeployerIdMP( ) && field.DeployerIdMP( ) == gameLocal.GetSpawnId( &view );
 		marked = true;
 	} else if ( target.IsType( jkxPortableSentry::Type ) ) {
-		const idActor *user = static_cast<const jkxPortableSentry &>( target ).Owner( );
-		if ( user && user->IsType( idPlayer::Type ) && user->GetInstance( ) == view.GetInstance( ) ) {
-			owner = teams ? HealthBarTeam( *static_cast<const idPlayer *>( user ) ) : 16;
-			mine  = user == &view;
-		}
+		const jkxPortableSentry &sentry = static_cast<const jkxPortableSentry &>( target );
+		owner							= sentry.DeploymentSideMP( );
+		mine							= sentry.Owner( ) == &view;
 		marked = true;
 	} else if ( academy ) {
 		const jkx::netHealthJK3MP_t display = TargetHealth( target, owner );

@@ -1,4 +1,18 @@
 #include "src/game/jkx/jk3sp/ai/BeastContact.h"
+#include <string_view>
+
+struct beastPainArgs_t {
+	bool scripted;
+
+	constexpr bool GetBool( const char *key ) const {
+		return scripted && std::string_view( key ) == "ignore_pain";
+	}
+};
+
+static_assert( jkx::BeastIgnorePainJK3SP( false, beastPainArgs_t{ true }, false ) );
+static_assert( jkx::BeastIgnorePainJK3SP( false, beastPainArgs_t{ false }, true ) );
+static_assert( !jkx::BeastIgnorePainJK3SP( false, beastPainArgs_t{ false }, false ) );
+static_assert( !jkx::BeastIgnorePainJK3SP( true, beastPainArgs_t{ true }, false ) );
 
 static_assert( jkx::RancorProbeJK3SP( true, 0, true ) == jkx::rancorProbe_t::ABANDON );
 static_assert( jkx::RancorProbeJK3SP( true, 1, false ) == jkx::rancorProbe_t::ABANDON );

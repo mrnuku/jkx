@@ -4,6 +4,8 @@
 #include "Game_local.h"
 #include "jkx/ai/NPC.h"
 #include "jkx/ai/Replica.h"
+#include "jkx/ai/PortableSentry.h"
+#include "jkx/jk2mp/PortableShield.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/hud/Lagometer.h"
 #include "jkx/mp/ScoreFeedback.h"
@@ -19,6 +21,7 @@
 #include "jkx/jk3mp/ai/ArenaTurret.h"
 #include "jkx/mp/Corpse.h"
 #include "jkx/entity/LightSwitch.h"
+#include "jkx/entity/PeriodicMover.h"
 #include "jkx/entity/PortalSurface.h"
 #include "jkx/entity/Speaker.h"
 #include "jkx/jk3mp/SnapshotCull.h"
@@ -1714,6 +1717,25 @@ static int ReplicaSpawnNumber( const entityState_t *state ) {
 	return reader.ReadBits( 32 - GENTITYNUM_BITS );
 }
 
+// Deployment identity is immutable. Replay it only to the client that
+// acknowledged this shield or sentry, independent of the player's PVS.
+static void ReplayDeploymentMP( const idEntity &entity, int clientNum, bool shield ) {
+	static_assert( jkxPortableShield::EVENT_DEPLOYER < 256 && jkxPortableSentry::EVENT_DEPLOYMENT_SIDE < 256 );
+	byte	 buffer[ 16 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteLong( gameLocal.GetSpawnId( &entity ) );
+	msg.WriteByte( shield ? int( jkxPortableShield::EVENT_DEPLOYER )
+						  : int( jkxPortableSentry::EVENT_DEPLOYMENT_SIDE ) );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 4, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteLong( shield ? static_cast<const jkxPortableShield &>( entity ).DeployerIdMP( )
+						  : static_cast<const jkxPortableSentry &>( entity ).DeploymentSideMP( ) );
+	networkSystem->ServerSendReliableMessage( clientNum, msg );
+}
+
 /*
 ================
 idGameLocal::ServerApplySnapshot
@@ -1723,7 +1745,9 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 	// Instance events aren't saved, and an event delivered before the NPC
 	// exists is discarded. Wait until this peer acknowledges its first
 	// visible snapshot, before ApplySnapshot retires the previous baseline.
-	if ( GameVariant( ) == jkx::gameVariant_t::JK3MP && clientNum >= 0 && clientNum < MAX_CLIENTS &&
+	const jkx::gameVariant_t variant = GameVariant( );
+	const bool				 academy = variant == jkx::gameVariant_t::JK3MP;
+	if ( ( academy || variant == jkx::gameVariant_t::JK2MP ) && clientNum >= 0 && clientNum < MAX_CLIENTS &&
 		 entities[ clientNum ] ) {
 		for ( const snapshot_t *frame = clientSnapshots[ clientNum ]; frame; frame = frame->next ) {
 			if ( frame->sequence != sequence ) {
@@ -1735,12 +1759,21 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 					 entities[ slot ]->GetInstance( ) != entities[ clientNum ]->GetInstance( ) ) {
 					continue;
 				}
+				const bool shield = slot >= MAX_CLIENTS && entities[ slot ]->IsType( jkxPortableShield::Type );
+				const bool deployment =
+					shield || ( slot >= MAX_CLIENTS && entities[ slot ]->IsType( jkxPortableSentry::Type ) );
+				if ( !academy && !deployment ) {
+					continue;
+				}
 				const bool replayActor = slot >= MAX_CLIENTS && ( entities[ slot ]->IsType( jkxNPC::Type ) ||
 																  entities[ slot ]->IsType( jkxMount::Type ) );
 				const bool replayTurret = slot >= MAX_CLIENTS && entities[ slot ]->IsType( jkxArenaTurret::Type );
+				const bool replayAsteroid =
+					slot >= MAX_CLIENTS && entities[ slot ]->IsType( jkxPeriodicMover::Type ) &&
+					static_cast<jkxPeriodicMover *>( entities[ slot ] )->AsteroidMaximumJK3MP( ) > 0;
 				const bool replayRadar	= slot >= MAX_CLIENTS && entities[ slot ]->IsType( idProjectile::Type ) &&
 										  static_cast<idProjectile *>( entities[ slot ] )->OnRadarJK3MP( );
-				if ( !replayActor && !replayTurret && !replayRadar &&
+				if ( !deployment && !replayActor && !replayTurret && !replayRadar && !replayAsteroid &&
 					 !entities[ slot ]->spawnArgs.FindKey( "iModelScale" ) ) {
 					continue;
 				}
@@ -1752,12 +1785,21 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 				const bool			 visible  = ( clientPVS[ clientNum ][ slot >> 5 ] & mask ) != 0;
 				if ( jkx::EnteredReplicaJK3MP( spawnIds[ slot ], ReplicaSpawnNumber( state ),
 											   ReplicaSpawnNumber( previous ), visible ) ) {
+					if ( deployment ) {
+						ReplayDeploymentMP( *entities[ slot ], clientNum, shield );
+						if ( !academy ) {
+							continue;
+						}
+					}
 					entities[ slot ]->ReplayScriptScaleJK3MP( clientNum );
 					if ( replayRadar ) {
 						static_cast<idProjectile *>( entities[ slot ] )->ReplayRadarJK3MP( clientNum );
 					}
 					if ( replayTurret ) {
 						static_cast<jkxArenaTurret *>( entities[ slot ] )->ReplayRespawnJK3MP( clientNum );
+					}
+					if ( replayAsteroid ) {
+						static_cast<jkxPeriodicMover *>( entities[ slot ] )->SendAsteroidHealthJK3MP( clientNum );
 					}
 					if ( !replayActor ) {
 						continue;

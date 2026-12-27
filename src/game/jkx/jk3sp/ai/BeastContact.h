@@ -5,6 +5,12 @@ class idActor;
 namespace jkx {
 void CaptiveScreamJK3SP( idActor &victim );
 
+// NPC_Rancor_Pain checks the script latch before clearing confusion or
+// changing enemies. NPC_Wampa_Pain has its own captive release path.
+template<class Args> constexpr bool BeastIgnorePainJK3SP( bool wampa, const Args &args, bool breathing ) {
+	return !wampa && ( args.GetBool( "ignore_pain" ) || breathing );
+}
+
 enum class rancorProbe_t {
 	ABANDON,
 	SEEK,

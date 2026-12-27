@@ -34,6 +34,18 @@ void jkxMount::ShieldHitJK3MP( int absorbed ) {
 }
 
 bool jkxMount::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_HULL_RETICLE ) {
+		if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+			 GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 16 ) {
+			const int side = msg.ReadByte( );
+			const int show = msg.ReadByte( );
+			if ( show <= 1 ) {
+				spawnArgs.SetInt( "teamowner", side );
+				spawnArgs.SetBool( "showhealth", show != 0 );
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_RIDER_STRIKE ) {
 		if ( gameLocal.isClient && ArenaGroundMount( ) && msg.GetRemainingReadBits( ) == 17 * 8 ) {
 			// A reliable event can arrive before its matching seat snapshot.

@@ -7,6 +7,16 @@ public:
 	~jkxPortableSentry( ) override;
 	static bool CheckPlacement( idPlayer &player, idVec3 &origin );
 	static jkxPortableSentry *PlaceMP( idPlayer &player, const idVec3 &origin );
+
+	enum {
+		EVENT_DEPLOYMENT_SIDE = idAnimatedEntity::EVENT_MAXEVENTS
+	};
+
+	int DeploymentSideMP( ) const {
+		return deploymentSide;
+	}
+
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	bool ClientStale( ) override;
@@ -50,6 +60,7 @@ private:
 	void RemoveMP( bool destroyed, idEntity *attacker );
 	idPhysics_RigidBody body;
 	int					ownerTeam	 = 0;
+	int					deploymentSide = 0;
 	int					expireTime	 = 0;
 	bool				shuttingDown = false;
 	bool				received	 = false;

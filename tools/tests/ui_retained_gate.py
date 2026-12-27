@@ -631,7 +631,7 @@ struct ServerInfo : idDict {
     int GetInt(const char* key) const { return std::atoi(GetString(key, "0")); }
     bool GetBool(const char* key) const { return GetInt(key) != 0; }
 };
-struct networkServer_t { netadr_t adr; ServerInfo serverInfo; int ping = 0, clients = 0; };
+struct networkServer_t { netadr_t adr; ServerInfo serverInfo; int ping = 0, clients = 0; bool academyMap = false; };
 struct idServerScan {
     int detailIndex = -1;
     void RequestServerDetails(int index) { detailIndex = index; }
@@ -721,7 +721,7 @@ struct idServerScan {
     // A server's details, as the stock tooltip shows them: its address, the
     // double's players for it, and one setting naming its server.
     std::map<std::string, std::vector<std::string>> players;
-    bool GetServerDetails(int index, idStr& address, idStrList& names, idStrList& settings) const {
+    bool GetServerDetails(int index, idStr& address, idStrList& names, idStrList& settings, idStrList* = nullptr) const {
         if (index < 0 || index >= Num()) return false;
         address = servers[index].adr.address.c_str(); names.clear(); settings.clear();
         const auto found = players.find(servers[index].adr.address);
@@ -2255,7 +2255,22 @@ int main() {
         CHECK(s.retainedJoinAddress.empty() && scan.detailIndex == -1);
         s.HandleRetainedSessionRequest(join, "joinPick");
         CHECK(s.retainedJoinAddress == "10.0.0.9:28004" && scan.detailIndex == 0);
+        cvarSystemObject.strings["fs_game"] = "jkx";
+        cvarSystemObject.strings["cg_hudStyle"] = "classic";
+        scan.servers[0].serverInfo.Set("fs_game","jkx");
+        scan.servers[0].academyMap = true;
+        scan.detailIndex = -1;
+        s.HandleRetainedSessionRequest(join, "joinInfo");
+        CHECK(scan.detailIndex==0 && join->state["join.info.available"]=="1" && join->state["join.info.academy"]=="1");
+        CHECK(!join->named.empty() && join->named.back()=="joinInfoShow");
+        join->state["join.info.open"]="1";
         scan.servers[0] = firstServer; ++scan.revision;
+        scan.detailIndex = -1;
+        s.HandleRetainedSessionRequest(join, "joinInfo");
+        CHECK(scan.detailIndex==-1 && join->state["join.info.available"]=="0" && join->named.back()=="joinInfoHide");
+        join->state["join.info.open"]="0";
+        cvarSystemObject.strings.erase("fs_game");
+        cvarSystemObject.strings.erase("cg_hudStyle");
         s.HandleRetainedSessionRequest(join, "joinServer");
         CHECK(commands.buffered.size() == buffered && s.retainedJoinAddress.empty());
         s.HandleRetainedSessionRequest(join, "joinPick");
@@ -5795,6 +5810,8 @@ def check_join_game(menu: str) -> None:
     assert re.search(r'RETAINED_JOIN_DETAIL_SETTINGS = (\d+);', text).group(1) == str(join.DETAIL_SETTINGS)
     page = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/joingame.rui').read_text(encoding='utf-8'), flags=re.M))
     assert page['detail'] == {'state': 'join.detail', 'none': -1}, page['detail']
+    assert {'info-done', 'info-refresh', 'info-frame', 'info-blue', 'info-player31', 'server-info'} <= nodes
+    assert 'joinInfo' in commands and 'joinInfoHide' in page['events']
     rows = {}
     stack = [page['root']]
     while stack:

@@ -983,7 +983,7 @@ bool jkxBeast::Pain( idEntity *inflictor, idEntity *attacker, int damage, const 
 	const int  now	 = gameLocal.time;
 	const bool wampa = Wampa( );
 	const bool held	 = HeldVictimJK3( ) != NULL && !spawnArgs.FindKey( "clearGrabbed" );
-	if ( !wampa && ( spawnArgs.GetBool( "ignorepain" ) || !jkx::TimerDone( spawnArgs, "breathAttack", now ) ) ) {
+	if ( jkx::BeastIgnorePainJK3SP( wampa, spawnArgs, !jkx::TimerDone( spawnArgs, "breathAttack", now ) ) ) {
 		return false;
 	}
 	spawnArgs.Delete( "confusionTime" );

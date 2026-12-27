@@ -1,6 +1,16 @@
 #pragma once
 
 namespace jkx {
+// Academy publishes a station's remaining charge as health. Only the
+// shield wall converter ignores nodrain. Health converters publish no bar.
+constexpr bool StationBarJK3MP( bool academyMP, bool shieldWall, bool floorOrAmmo, bool noDrain ) {
+	return academyMP && ( shieldWall || ( floorOrAmmo && !noDrain ) );
+}
+
+constexpr int StationReserveJK3MP( int charge, int capacity ) {
+	return charge < 0 || charge > capacity ? 0 : charge;
+}
+
 // g_misc.cpp uses setTime < level.time for both kinds of converter.
 constexpr bool StationReady( int now, int setTime ) {
 	return setTime < now;

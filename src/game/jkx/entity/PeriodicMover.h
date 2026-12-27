@@ -6,6 +6,14 @@ public:
 	idVec3 RadarOriginJK3MP( int time ) const;
 	CLASS_PROTOTYPE( jkxPeriodicMover );
 	void Spawn( );
+
+	int AsteroidMaximumJK3MP( ) const {
+		return asteroidMaximum;
+	}
+
+	void SendAsteroidHealthJK3MP( int clientNum ) const;
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
+	bool ClientStale( ) override;
 	void LaunchAsteroid( const idVec3 &start, const idVec3 &end, int duration, const idAngles &angles,
 						 const idAngles &spin );
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
@@ -16,6 +24,12 @@ public:
 	bool CrushBlocker( idEntity *obstacle );
 
 private:
+	enum {
+		EVENT_ASTEROID_HEALTH = idMover_Periodic::EVENT_MAXEVENTS
+	};
+
+	int	 asteroidMaximum	= 0;
+	int	 asteroidHealthTime = -1;
 	bool breakableRotor	  = false;
 	int painDebounceTime = 0;
 	bool asteroid		  = false;

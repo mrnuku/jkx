@@ -2,6 +2,11 @@
 #include "src/game/jkx/jk3sp/entity/AcidRain.h"
 #include "src/game/jkx/jk3sp/entity/Breath.h"
 #include "src/game/jkx/jk3mp/entity/AsteroidPolicy.h"
+static_assert( jkx::AsteroidHealthJK3MP( 50, -1, 84, 84 ) );
+static_assert( jkx::AsteroidHealthJK3MP( 50, 50, 0, 84 ) );
+static_assert( !jkx::AsteroidHealthJK3MP( 49, 50, 40, 84 ) );
+static_assert( !jkx::AsteroidHealthJK3MP( 51, 50, 0, 0 ) );
+static_assert( !jkx::AsteroidHealthJK3MP( 51, 50, 85, 84 ) );
 
 static_assert( !jkx::AsteroidNeeded( 0, 0 ) && !jkx::AsteroidNeeded( 2, 2 ) );
 static_assert( jkx::AsteroidNeeded( 1, 2 ) );

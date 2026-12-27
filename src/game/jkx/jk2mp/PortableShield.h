@@ -6,6 +6,12 @@ public:
 	~jkxPortableShield( ) override;
 	static bool Place( idPlayer &player );
 
+	enum {
+		EVENT_DEPLOYER = idEntity::EVENT_MAXEVENTS
+	};
+
+	int DeployerIdMP( ) const;
+
 	bool IsOwner( const idPlayer *player ) const {
 		return owner.GetEntity( ) == player;
 	}
@@ -25,6 +31,7 @@ private:
 	void BuildField( );
 	void SetSolid( bool solid );
 	idEntityPtr<idPlayer> owner;
+	int					  deployerId  = 0;
 	int					  halfWidth	 = 0;
 	int					  halfHeight = 0;
 	int					  nextThink	 = 0;

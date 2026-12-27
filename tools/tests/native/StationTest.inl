@@ -24,6 +24,11 @@ static_assert( jkx::StationCapacity( jkx::station_t::SHIELD, true, false, 2, 0, 
 static_assert( jkx::StationCapacity( jkx::station_t::HEALTH, true, false, 0, 0, false ) == 100 );
 static_assert( jkx::StationCapacity( jkx::station_t::AMMO, true, true, 0, 0, false ) == 200 );
 static_assert( jkx::StationCapacity( jkx::station_t::AMMO, true, true, 0, 0, true ) == 0 );
+static_assert( jkx::StationReserveJK3MP( 0, 200 ) == 0 );
+static_assert( jkx::StationReserveJK3MP( 97, 200 ) == 97 );
+static_assert( jkx::StationReserveJK3MP( 1000000, 1000000 ) == 1000000 );
+static_assert( jkx::StationReserveJK3MP( 201, 200 ) == 0 );
+static_assert( jkx::StationReserveJK3MP( -1, 200 ) == 0 );
 static_assert( jkx::StationRateMP( jkx::station_t::SHIELD, false, false, 0 ) == 3000 );
 static_assert( jkx::StationRateMP( jkx::station_t::AMMO, true, true, 0 ) == 100 );
 static_assert( jkx::StationRateMP( jkx::station_t::AMMO, false, true, 400 ) == 0 );

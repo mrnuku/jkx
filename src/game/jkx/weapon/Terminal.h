@@ -3,6 +3,12 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// A non-predicting client accepts the server's effect message. Its terminal
+// snapshot must still finish the projectile without playing the blast twice.
+constexpr bool PlayDetonationGraph( bool detonateOnly, bool remoteClient, bool predicted ) {
+	return !detonateOnly || !remoteClient || predicted;
+}
+
 // The shell's client lifetime is independent of the server's damage pulses.
 constexpr int DempShellDuration( gameVariant_t variant ) {
 	switch ( variant ) {

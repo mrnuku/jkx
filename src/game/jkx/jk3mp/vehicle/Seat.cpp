@@ -298,6 +298,21 @@ bool jkxMount::ReplayRiderStrikeJK3MP( idAnimator &rider, bool saber ) {
 }
 
 void jkxMount::SendGaugesJK3MP( int clientNum ) {
+	if ( clientNum >= 0 && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		const bool show = spawnArgs.GetInt( "showhealth" ) != 0;
+		const int  side = spawnArgs.GetInt( "teamowner" );
+		if ( jkx::ReplayHullReticleJK3MP( clientNum, show, side ) ) {
+			// NPC_Spawn_Do transfers these two fields before NPC_Begin.
+			// Armor comes from the same vehicle profile on both peers.
+			byte	 data[ 2 ];
+			idBitMsg reticle;
+			reticle.Init( data, sizeof( data ) );
+			reticle.BeginWriting( );
+			reticle.WriteByte( side & 255 );
+			reticle.WriteByte( int( show ) );
+			SendInstrumentJK3MP( clientNum, EVENT_HULL_RETICLE, reticle );
+		}
+	}
 	if ( !pilotSpawnId || health <= 0 ) {
 		riderStrike = { };
 		gauges	  = { };

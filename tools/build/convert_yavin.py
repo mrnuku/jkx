@@ -1481,37 +1481,47 @@ def publish_movement(base, run, title, *, refresh=False):
 
 
 def publish_thermal(base, run):
-    """Refresh the shared thermal definition without exporting weapon media."""
-    key = "def/player_thermal.def"
-    source = PROFILE / "jkx" / key
-    target = RUNTIME / "jkx" / key
+    """Refresh the shared thermal definition and its camera effect together."""
+    keys = ("def/player_thermal.def", "effects/jk2/thermal/explosion.fx")
+    game = PROFILE / "jkx"
+    installed = RUNTIME / "jkx"
     receipt = ROOT / ".tmp/jkx/jk2-thermal.json"
-    for path in (source, source.with_suffix(".def.pending"), receipt.with_suffix(".pending")):
+    for path in (receipt.with_suffix(".pending"), *(game / (key + suffix) for key in keys for suffix in ("", ".pending"))):
         if path.resolve() != path or path.exists():
             raise FileExistsError(path)
-    if target.resolve() != target or receipt.resolve() != receipt:
+    if receipt.resolve() != receipt:
         raise ValueError("Unexpected thermal staging path")
     # The pre-H9 native declaration (163f1a4f8^) predates digest receipts.
     legacy = "8192467c351dfd1b06b975a30b69757e18a3016260db311814296bd8912c0d9f"
-    previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {key: legacy}
-    original = target.read_bytes() if target.exists() else None
-    if original is not None and sha256(original).hexdigest() != previous.get(key):
-        raise FileExistsError(target)
+    previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {keys[0]: legacy}
+    originals = {}
+    for key in keys:
+        target = installed / key
+        if target.resolve() != target:
+            raise ValueError(target)
+        originals[target] = target.read_bytes() if target.exists() else None
+        if originals[target] is not None and sha256(originals[target]).hexdigest() != previous.get(key):
+            raise FileExistsError(target)
     try:
         run("outcast-thermal", ["+jkxQ3Convert", "jk2-player-thermal", str(base), "--definition-only"])
-        data = source.read_bytes()
-        if b"entityDef thermal_shockwave\n" not in data or b'"size2_1"' not in data:
+        data = (game / keys[0]).read_bytes()
+        if b"entityDef thermal_shockwave\n" not in data or b'"size2_1"' not in data or keys[1].encode() not in data:
             raise ValueError("Incomplete native thermal shockwave declaration")
-        if (target.read_bytes() if target.exists() else None) != original:
-            raise FileExistsError(target)
+        if b"ravenShake" not in (game / keys[1]).read_bytes():
+            raise ValueError("Incomplete native thermal camera declaration")
+        for target, original in originals.items():
+            if (target.read_bytes() if target.exists() else None) != original:
+                raise FileExistsError(target)
         try:
-            promote_scene(PROFILE / "jkx", RUNTIME / "jkx", [key], previous, receipt)
+            promote_scene(game, installed, keys, previous, receipt)
         except BaseException:
-            if original is not None and not target.exists():
-                target.write_bytes(original)
+            for target, original in originals.items():
+                if original is not None and not target.exists():
+                    target.write_bytes(original)
             raise
     finally:
-        source.unlink(missing_ok=True)
+        for key in keys:
+            (game / key).unlink(missing_ok=True)
         receipt.with_suffix(".pending").unlink(missing_ok=True)
 
 

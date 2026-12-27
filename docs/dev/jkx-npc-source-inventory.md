@@ -6317,3 +6317,7 @@ After e49d10a2f, Mark2_AttackDecision can fire or advance on the initial clear r
 Q3Mark and Q3ArenaNPC need the original models/players/mark1 and mark2 rigs before testing Academy arena patrol, fire, transition and dying sockets. Neither model.glm is in the Academy archives. Outcast does have Mark II but its model contains none of the three torso_canister surface names. Verify independent detachment, hitscan location and the lethal retry with a compatible chassis. The voice importer still needs sound/chars/jawa/misc/ooh-tee-nee.wav or the compressed sibling. Neither title supplies it. Exercise the one-in-four flee cue with that recording.
 
 Following 8422f7787, NPC_BSWampa_Default gives voluntary and pain drops priority over waiting on a dead victim. Use remaining sniff time. Rancor_Combat refreshes sight, consumes pain and checks drop animations. Rancor_Attack retires an expired attack before allowing another on the following tick. Release policy fixtures passed. Check interrupted capture and limb visibility in gameplay.
+
+## XL230 Rancor pain
+
+Academy AI_Rancor checks NPC ignorePain before interrupting an attack. Read the script writer's ignore_pain key in jkxBeast::Pain. Keep the existing breath timer and exclude Wampas. The grouped native fixture checks both guards, clearing and the Wampa case. Recheck scripted pain and release with a held victim. For portable sentry side capture and deployment replay see [server information](jkx-presentation-source-inventory.md#xl230-server-information).

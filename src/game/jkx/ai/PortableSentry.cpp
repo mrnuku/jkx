@@ -58,6 +58,7 @@ jkxPortableSentry *jkxPortableSentry::PlaceMP( idPlayer &player, const idVec3 &o
 	sentry->SetInstance( player.GetInstance( ) );
 	sentry->owner	  = &player;
 	sentry->ownerTeam = player.team;
+	sentry->deploymentSide = jkx::DeploymentSideMP( gameLocal.IsTeamGame( ), player.team == TEAM_MARINE );
 	sentry->StartSound( "snd_startup", SND_CHANNEL_BODY, 0, true, NULL );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_SENTRY_CREATE time=%d origin=%s\n", gameLocal.time, origin.ToString( 2 ) );
@@ -414,6 +415,19 @@ void jkxPortableSentry::RemoveMP( bool destroyed, idEntity *attacker ) {
 						  entityNumber, gameLocal.GetSpawnId( this ), gameLocal.time );
 	}
 	PostEventMS( &EV_Remove, 0 );
+}
+
+bool jkxPortableSentry::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_DEPLOYMENT_SIDE && gameLocal.isMultiplayer ) {
+		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 32 ) {
+			const int side = msg.ReadLong( );
+			if ( jkx::ValidDeploymentSideMP( side ) ) {
+				deploymentSide = side;
+			}
+		}
+		return true;
+	}
+	return idAnimatedEntity::ClientReceiveEvent( event, time, msg );
 }
 
 bool jkxPortableSentry::ClientStale( ) {

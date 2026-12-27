@@ -1,4 +1,19 @@
 #include "src/bse/ParticleMath.h"
+#include "src/bse/CameraShake.h"
+#include "src/game/jkx/weapon/Terminal.h"
+
+static_assert( jkx::PlayDetonationGraph( true, false, false ) );
+static_assert( jkx::PlayDetonationGraph( true, false, true ) );
+static_assert( jkx::PlayDetonationGraph( true, true, true ) );
+static_assert( !jkx::PlayDetonationGraph( true, true, false ) );
+static_assert( jkx::PlayDetonationGraph( false, true, false ) );
+
+static_assert( openq4::bse::NativeShakeSlot( -1, 4, 0 ) == 4 );
+static_assert( openq4::bse::NativeShakeSlot( 4, 5, 0 ) == -2 );
+static_assert( openq4::bse::NativeShakeSlot( -2, 6, 0 ) == -2 );
+static_assert( openq4::bse::NativeShakeSlot( -1, 0, 300 ) == -2 );
+static_assert( openq4::bse::CameraShakeAmplitude( 4, 400, 200 ) == 2 );
+static_assert( openq4::bse::CameraShakeAmplitude( 2, 150, 151 ) < 0 );
 #include "src/game/jkx/weapon/ThermalCylinder.h"
 #include "src/game/jkx/gamesys/Optics.h"
 #include "src/game/jkx/common/gamesys/EffectFlash.h"

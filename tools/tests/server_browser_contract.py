@@ -346,10 +346,13 @@ int main(){
         assert(arena.CheckJoinAddress("10.6.1.2:28004",prompt)&&prompt==academy);
         assert(!arena.CheckJoinAddress("10.6.1.2:28005",prompt));
         idStrList players,settings;
-        assert(arena.GetServerDetails(1,address,players,settings));
+        idStrList roster;
+        assert(arena.GetServerDetails(1,address,players,settings,&roster));
+        assert(roster.Num()==3 && roster[0]==idStr("") && roster[1]==idStr("42") && roster[2]==idStr("Pilot"));
         assert(players.Num()==1 && players[0]==idStr("Pilot  (Ping 42)"));
         arena[1].serverInfo.Set("jkxScores","-7");
-        assert(arena.GetServerDetails(1,address,players,settings));
+        assert(arena.GetServerDetails(1,address,players,settings,&roster));
+        assert(roster.Num()==3 && roster[0]==idStr("-7"));
         assert(players.Num()==1 && players[0]==idStr("Pilot  (Score -7  Ping 42)"));
         browserScore_t scores[MAX_ASYNC_CLIENTS];
         assert(ServerBrowserScores("x,0,-2147483648,2147483647",4,scores));

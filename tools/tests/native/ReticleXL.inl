@@ -1,4 +1,10 @@
 #include "src/game/jkx/gamesys/Target.h"
+#include "src/game/jkx/mp/Deployable.h"
+
+static_assert( jkx::DeploymentSideMP( false, true ) == 16 && jkx::DeploymentSideMP( false, false ) == 16 );
+static_assert( jkx::DeploymentSideMP( true, true ) == 1 && jkx::DeploymentSideMP( true, false ) == 2 );
+static_assert( !jkx::ValidDeploymentSideMP( 0 ) && !jkx::ValidDeploymentSideMP( 3 ) &&
+			   jkx::ValidDeploymentSideMP( 1 ) && jkx::ValidDeploymentSideMP( 2 ) && jkx::ValidDeploymentSideMP( 16 ) );
 
 static_assert( jkx::ReticleHeight( 24, 1, true ) == 48 );
 static_assert( jkx::ReticleHeight( 32, 1.5f, true ) == 96 );

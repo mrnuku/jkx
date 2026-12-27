@@ -1,4 +1,8 @@
 #include "../../../src/game/jkx/jk3mp/vehicle/GaugeState.h"
+static_assert( jkx::ReplayHullReticleJK3MP( 0, true, 0 ) );
+static_assert( jkx::ReplayHullReticleJK3MP( 1, false, 2 ) );
+static_assert( !jkx::ReplayHullReticleJK3MP( 0, false, 0 ) );
+static_assert( !jkx::ReplayHullReticleJK3MP( -1, true, 1 ) );
 #include "../../../src/game/jkx/vehicle/Boarding.h"
 
 namespace {

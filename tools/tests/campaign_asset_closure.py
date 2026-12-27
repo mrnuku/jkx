@@ -191,7 +191,11 @@ class CampaignAssetClosure(unittest.TestCase):
             dest.parent.mkdir(parents=True)
             neighbor = dest.with_name("player_disruptor.def")
             neighbor.write_bytes(b"unchanged")
-            data = b'entityDef thermal_shockwave\n{\n"size2_1" "1 2 3"\n}\n'
+            effect = "effects/jk2/thermal/explosion.fx"
+            graph = module.PROFILE / "jkx" / effect
+            graph.parent.mkdir(parents=True)
+            installed_graph = module.RUNTIME / "jkx" / effect
+            data = b'"fx_detonate" "effects/jk2/thermal/explosion.fx"\nentityDef thermal_shockwave\n{\n"size2_1" "1 2 3"\n}\n'
 
             def convert(client, runtime, q4, profile, cache, label, command, timeout, **kwargs):
                 self.assertEqual(profile, module.PROFILE)
@@ -200,6 +204,7 @@ class CampaignAssetClosure(unittest.TestCase):
                 self.assertEqual(command, ["+jkxQ3Convert", "jk2-player-thermal", str(root),
                                            "--definition-only"])
                 source.write_bytes(data)
+                graph.write_bytes(b"ravenShake")
                 return ""
 
             args = ["convert_yavin.py", "--q4", str(root), "--title", "jk2", "--retail-base", str(root), "thermal"]
@@ -220,6 +225,13 @@ class CampaignAssetClosure(unittest.TestCase):
                     module.main()
                 self.assertFalse(source.exists())
                 self.assertEqual(dest.read_bytes(), original)
+                self.assertFalse(graph.exists())
+                self.assertEqual(installed_graph.read_bytes(), b"ravenShake")
+                installed_graph.write_bytes(b"edited graph")
+                with self.assertRaises(FileExistsError):
+                    module.main()
+                self.assertEqual(installed_graph.read_bytes(), b"edited graph")
+                installed_graph.write_bytes(b"ravenShake")
                 dest.write_bytes(b"edited")
                 with self.assertRaises(FileExistsError):
                     module.main()

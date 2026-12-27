@@ -1365,9 +1365,8 @@ static jkxJedi *RoshPartner( const jkxJedi &self, bool twin ) {
 
 void jkxJedi::AdjustHealthByDamage( int damage ) {
 	if ( AcademyBehavior( ) ) {
-		if ( jkx::ForceInvincibleSP( spawnArgs, gameLocal.time ) ) {
-			return;
-		}
+		// idActor has already applied the powerup and DAMAGE_NO_PROTECTION
+		// together, before armor, pain and health adjustment.
 		if ( health > 0 && damage >= health && spawnArgs.GetBool( "darkRosh" ) && RoshPartner( *this, true ) ) {
 			damage = health - 1;
 		}

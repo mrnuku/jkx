@@ -45,6 +45,7 @@ bool DroidMuzzles( assetSet_t &assets, const idStr &model, const idStr &rig, int
 bool AcademyScepterTags( assetSet_t &assets, idStr &output );
 bool AcademySwordTag( assetSet_t &assets, idStr &output );
 bool ReadShockRipple( idLexer &lex, int &rings, idStr &profile );
+bool ReadExplosionShake( assetSet_t &assets, const idStr &path, idStr &output );
 void ShockRippleStages( idStr &materials, const idStr &path );
 bool ExportBossEffects( assetSet_t &assets, bool academy, idStr &definitions );
 bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &output );

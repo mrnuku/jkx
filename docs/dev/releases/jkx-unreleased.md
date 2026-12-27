@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Select a JKX server in the Classic desktop browser and open Server Info for the original Outcast or Academy layout. Shield and sentry targeting now follows the owner and deployment team.
+- Refresh the thermal, detpack, trip mine and flechette bundles for weapon-specific explosion shake. Multiplayer clients avoid replaying the detonation effect on snapshot receipt.
+
 - Academy character creation shows the original textured color choices and scrolling side panels. Regenerate Academy arena text to refresh existing menu assets.
 - Refresh the Heavy Repeater bundle to see alternate-fire impact rings. Academy multiplayer updates NPC targeting feedback when allegiance changes.
 - Academy character and saber selections now move their previews like the original menus. Moving off a vote button in either game clears its highlight without losing keyboard focus.

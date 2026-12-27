@@ -12,6 +12,7 @@
 #include "BSE_Particle.h"
 #include "BSE.h"
 #include "BSE_SpawnDomains.h"
+#include "CameraShake.h"
 
 namespace {
 int BSE_ParseSegmentType(const idToken& token) {
@@ -356,6 +357,7 @@ bool rvDeclEffect::Parse(const char* text, const int textLength) {
 bool rvDeclEffect::Parse(const char* text, const int textLength, bool noCaching) {
 	idParser src;
 	idToken	token;
+	idStr	 shakeSource;
 	bool parsed = false;
 
 	(void)noCaching;
@@ -392,16 +394,18 @@ bool rvDeclEffect::Parse(const char* text, const int textLength, bool noCaching)
 				segment.GetParticleTemplate()->Purge();
 				segment.GetParticleTemplate()->PurgeTraceModel();
 			}
-		}
-		else if (!token.Icmp("cutOffDistance")) {
+		} else if ( !token.Icmp( "overrideShake" ) ) {
+			if ( shakeSource.Length( ) || !src.ReadToken( &token ) || token.type != TT_STRING || !token.Length( ) ) {
+				src.Warning( "Expected a single quoted effect name in overrideShake for '%s'", GetName( ) );
+				FreeData( );
+				return false;
+			}
+			shakeSource = token;
+		} else if ( !token.Icmp( "cutOffDistance" ) ) {
 			mCutOffDistance = src.ParseFloat();
-		}
-		else if (!token.Icmp("size"))
-		{
+		} else if ( !token.Icmp( "size" ) ) {
 			mSize = src.ParseFloat();
-		}
-		else
-		{
+		} else {
 			src.Warning("^4BSE:^1 Invalid segment type '%s' (file: %s, line: %d)\n", token.c_str(), GetFileName(), src.GetLineNum());
 			if (src.CheckTokenString("{")) {
 				src.SkipBracedSection(false);
@@ -413,6 +417,42 @@ bool rvDeclEffect::Parse(const char* text, const int textLength, bool noCaching)
 		src.Warning("^4BSE:^1 Unexpected end of effect '%s'", GetName());
 		FreeData();
 		return false;
+	}
+
+	if ( shakeSource.Length( ) ) {
+		// Effect events transmit the declaration, not the projectile. Preserve the
+		// source graph's segment order without firing a second camera impulse.
+		static thread_local bool resolvingShake = false;
+		const rvDeclEffect		*source			= NULL;
+		if ( !resolvingShake && shakeSource.Icmp( GetName( ) ) ) {
+			resolvingShake = true;
+			source		   = declManager->FindEffect( shakeSource, false );
+			resolvingShake = false;
+		}
+		int index = -1;
+		if ( source && source != this && source->GetState( ) == DS_PARSED ) {
+			for ( int i = 0; i < source->mSegmentTemplates.Num( ); ++i ) {
+				const rvSegmentTemplate &candidate = source->mSegmentTemplates[ i ];
+				if ( candidate.GetType( ) == SEG_SHAKE ) {
+					index = openq4::bse::NativeShakeSlot( index, i, candidate.mCameraShake.z );
+				}
+			}
+		}
+		if ( index < 0 || mSegmentTemplates.Num( ) != 1 || mSegmentTemplates[ 0 ].GetType( ) != SEG_SHAKE ||
+			 mSegmentTemplates[ 0 ].mCameraShake.z <= 0 ) {
+			src.Warning( "Expected a single native shake in '%s' and a single ravenShake in '%s'", shakeSource.c_str( ),
+						 GetName( ) );
+			FreeData( );
+			return false;
+		}
+		const idVec4 range	  = mSegmentTemplates[ 0 ].mCameraShake;
+		const idVec2 duration = mSegmentTemplates[ 0 ].mLocalDuration;
+		CopyData( *source );
+		rvSegmentTemplate &shake = mSegmentTemplates[ index ];
+		shake.mCameraShake		 = range;
+		shake.mLocalDuration	 = duration;
+		shake.mAttenuation.Zero( );
+		shake.SetFlag( false, STFLAG_ATTENUATE_EMITTER | STFLAG_INVERSE_ATTENUATE );
 	}
 
 	Finish();

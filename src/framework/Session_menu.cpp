@@ -14026,7 +14026,27 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 	}
 	idStr address;
 	idStrList players, settings;
-	const bool described = servers.GetServerDetails( index, address, players, settings );
+	const bool classic = locked && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+						 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
+	idStrList  roster;
+	const bool described = servers.GetServerDetails( index, address, players, settings, classic ? &roster : NULL );
+	const bool arena =
+		described && classic && !idStr::Icmp( servers[ index ].serverInfo.GetString( "fs_game" ), "jkx" );
+	if ( gui->State( ).GetBool( "join.info.open" ) &&
+		 ( !arena || address.Icmp( gui->State( ).GetString( "join.detail.address" ) ) ) ) {
+		gui->HandleNamedEvent( "joinInfoHide" );
+	}
+	gui->SetStateBool( "join.info.available", arena );
+	gui->SetStateBool( "join.info.academy", arena && servers[ index ].academyMap );
+	if ( arena ) {
+		for ( int i = 0; i + 2 < roster.Num( ); i += 3 ) {
+			gui->SetStateString( va( "join.info.number%d", i / 3 ), va( "%d", i / 3 ) );
+			gui->SetStateString( va( "join.info.score%d", i / 3 ), roster[ i ].c_str( ) );
+			gui->SetStateString( va( "join.info.ping%d", i / 3 ), roster[ i + 1 ].c_str( ) );
+			gui->SetStateString( va( "join.info.name%d", i / 3 ),
+								 Session_RetainedColoredText( roster[ i + 2 ].c_str( ), 64, 1 ).c_str( ) );
+		}
+	}
 	retainedJoinDetailRow = hoverRow;
 	gui->SetStateInt( "join.detail.row", described ? subjectRow : -1 );
 	gui->SetStateBool( "join.detail.valid", described );
@@ -14129,7 +14149,8 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	const bool pick			   = !idStr::Icmp( request, "joinPick" );
 	const bool favoriteRequest = !idStr::Icmp( request, "joinFavorite" );
 	int		   chosen		   = -1;
-	if ( pick || join || favoriteRequest ) {
+	const bool status		   = !idStr::Icmp( request, "joinInfo" );
+	if ( pick || join || favoriteRequest || status ) {
 		// Input can precede this frame's menu update. A refresh may have
 		// recycled the displayed row's index for a different endpoint.
 		const int row = gui->State( ).GetInt( "join.pick", "-1" );
@@ -14150,6 +14171,14 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		}
 		if ( chosen < 0 ) {
 			PublishRetainedJoinGame( gui );
+			return;
+		}
+		if ( status ) {
+			servers.RequestServerDetails( chosen );
+			PublishRetainedJoinGame( gui );
+			if ( gui->State( ).GetBool( "join.info.available" ) && !gui->State( ).GetBool( "join.info.open" ) ) {
+				gui->HandleNamedEvent( "joinInfoShow" );
+			}
 			return;
 		}
 		if ( pick ) {

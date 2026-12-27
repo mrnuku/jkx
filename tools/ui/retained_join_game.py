@@ -1709,13 +1709,14 @@ def _inspector_panel(doc: Document, portrait: dict, wide_cols: dict, vr_cond: di
         doc.bind(f"{sid}.display", sid, "display", _sel(_ne(_s(skey), ""), "block", "none"))
         setting_lines.append(ln)
 
+    status = _pager_button(doc, "server-info", "#str_200190", "joinInfo", _s("join.info.available"), vr_cond)
     details_scroll = group("join-detail-scroll", {
         "position": keyword("relative"), "display": keyword("block"),
         "flex-grow": number(1), "min-width": length(0), "min-height": length(0), "overflow": keyword("auto"),
         "padding-left": length(12), "padding-right": length(12), "padding-top": length(10), "padding-bottom": length(8),
         "box-sizing": keyword("border-box"),
     }, [
-        d_name, addr_row,
+        d_name, addr_row, status,
         group("join-detail-pl-row", {
             "position": keyword("relative"), "display": keyword("flex"), "flex-direction": keyword("row"),
             "align-items": keyword("center"), "width": length(100, "%"),
@@ -1993,6 +1994,95 @@ def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list) -
     return result
 
 
+def _server_info(doc: Document) -> dict:
+    """Both serverinfo_popmenu layouts use a 360-unit frame and a 16-unit row pitch."""
+    academy = _s("join.info.academy")
+    doc.events["joinInfoHide"] = [{"op": "setState", "values": {"join.info.open": False}}]
+    doc.events["joinInfoShow"] = [{"op": "setState", "values": {"join.info.open": True}}]
+
+    def artwork(ident, name, props, *, outcast=False):
+        node = picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill")
+        image = _sel(academy, "" if outcast else "q4-decl/jk3/controls/" + name, "q4-decl/jk2/controls/" + name)
+        doc.bind(ident + ".image", ident, "image", _sel(_s("join.info.open"), image, ""))
+        return node
+
+    def button(ident, key, props, close=False):
+        bg = artwork(ident + "-bg", "menu_buttonback", {**FULL, "opacity": number(1)})
+        labels = []
+        for game, tint in (("jk2", [.65, .65, 1, 1]), ("jk3", [1, .682, 0, 1])):
+            lid = ident + "-" + game
+            labels.append(label(lid, key, {**FULL, "display": keyword("block"), **typeface("profont", 18, 45, tint),
+                                           "text-align": keyword("center"), "pointer-events": keyword("none")}))
+            doc.bind(lid + ".display", lid, "display", _sel(academy if game == "jk3" else _not(academy), "block", "none"))
+        states = doc.states(ident, {
+            state: [(bg["id"], "opacity", number(1 if hot else .45))] + [
+                (node["id"], "color", colour([1, 1, 1, 1]) if hot else node["properties"]["color"]) for node in labels]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        return group(ident, props, [bg, *labels], control={"role": "button", "label": key, "states": states,
+                     **({"event": "joinInfoHide"} if close else {"action": "joinInfo"})})
+
+    frame = artwork("info-frame", "menu_box_ingame", FULL, outcast=True)
+    blue = group("info-blue", {**FULL, "display": keyword("none"), "box-sizing": keyword("border-box"), "border-width": length(1.5),
+                                "border-color": colour([0, 0, .8, 1]), "background-color": colour([0, 0, .35, .9])})
+    doc.bind("info-blue.display", "info-blue", "display", _sel(academy, "block", "none"))
+    band = absolute(left=15, top=7.5, width=510, height=30)
+    heading = label("info-title", "#str_200260", {**band, **typeface("profont", 19, 30, [1, 1, 1, 1]),
+                                                  "text-align": keyword("center")})
+    doc.bind("info-title.color", "info-title", "color", [_sel(academy, .549, 1), _sel(academy, .854, 1), 1, 1])
+    rows = []
+
+    def row(ident, items, when=None):
+        cells = []
+        for col, value in items:
+            cid = f"{ident}-{col}"
+            x = [2, 40, 90, 135, 320]
+            xa = [2, 50, 100, 150, 320]
+            end = 4 if len(items) == 1 else 3 if col == 0 and len(items) == 2 else col + 1
+            cell = label(cid, value if isinstance(value, str) else PLACEHOLDER, {
+                **absolute(left=x[col]*1.5, top=0, width=(x[end]-x[col])*1.5, height=24),
+                **typeface("profont", 15, 24, [1, 1, 1, 1]), "overflow": keyword("hidden"),
+                "white-space": keyword("nowrap"), "text-overflow": keyword("ellipsis")})
+            for prop, jo, ja in (("left", x[col], xa[col]), ("width", x[end]-x[col], xa[end]-xa[col])):
+                if jo != ja:
+                    doc.bind(cid + "." + prop, cid, prop, _sel(academy, ja*1.5, jo*1.5))
+            if not isinstance(value, str):
+                doc.bind(cid + ".text", cid, "text", value)
+            cells.append(cell)
+        line = group(ident, {"position": keyword("relative"), "display": keyword("block"), "height": length(24)}, cells)
+        if when:
+            doc.bind(ident + ".display", ident, "display", _sel(when, "block", "none"))
+        rows.append(line)
+
+    for name, key in (("name", "#str_200036"), ("address", "#str_231030"), ("type", "#str_42014"), ("map", "#str_200040")):
+        row("info-" + name, [(0, key), (3, _s("join.detail." + name))])
+    # The inspector already publishes the map as its first setting.
+    for i in range(1, DETAIL_SETTINGS):
+        field = _s(f"join.detail.setting{i}")
+        row(f"info-rule{i}", [(0, field)], _ne(field, ""))
+    count = _s("join.detail.playerCount")
+    row("info-columns", [(1, "#str_200198"), (2, "#str_200037"), (3, "#str_200242")], _ne(count, 0))
+    for i in range(32):
+        doc.state[f"join.info.number{i}"] = {"type": "string", "initial": ""}
+        values = [(0, _s(f"join.info.number{i}"))]
+        for col, key in enumerate(("score", "ping", "name"), 1):
+            name = f"join.info.{key}{i}"
+            doc.state[name] = {"type": "string", "initial": ""}
+            values.append((col, _s(name)))
+        row(f"info-player{i}", values, {"op": ">", "args": [count, i]})
+    box = group("info-list", {**absolute(left=15, top=40.5, width=510, height=420),
+                "box-sizing": keyword("border-box"), "border-width": length(1.5), "border-color": colour([.5, .5, .5, 1]),
+                "background-color": colour([0, 0, 0, .5]), "overflow": keyword("auto")}, rows)
+    panel = group("info-panel", {**absolute(top=90, width=540, height=540), "left": length(50, "%"),
+                  "margin-left": length(-270)}, [frame, blue, artwork("info-band", "menu_blendbox", band), heading, box,
+                  button("info-refresh", "#str_200028", absolute(left=15, top=465, width=255, height=45)),
+                  button("info-done", "#str_232772", absolute(left=270, top=465, width=255, height=45), True)])
+    modal = group("join-info", {**FULL, "display": keyword("none")}, [panel],
+                  modal={"initialFocus": "info-done", "back": "joinInfoHide"})
+    doc.bind("join-info.display", "join-info", "display", _sel(_s("join.info.open"), "block", "none"))
+    return modal
+
+
 def join_game_document() -> dict:
     """Build the modernized Join Game server browser document."""
     doc = Document("openq4.joingame")
@@ -2025,7 +2115,9 @@ def join_game_document() -> dict:
     # Gamepad & Keyboard shortcuts (section 13.5):
     # Q/E or LB/RB cycle sources (Internet / LAN / Favorites), West refreshes,
     # North cycles sort, View cycles layout (Table / List / Tiles), L3 spectates, R3 favorites!
-    quiet = _not(_s("joinIpModal.visible"))
+    for field in ("available", "academy", "open"):
+        doc.state["join.info." + field] = {"type": "boolean", "initial": False}
+    quiet = _and(_not(_s("joinIpModal.visible")), _not(_s("join.info.open")))
     doc.events["onSecondary"] = [{"op": "if", "condition": quiet, "then": [{"op": "action", "action": "joinRefresh"}]}]
     doc.events["onTertiary"] = [{"op": "if", "condition": quiet, "then": [{"op": "action", "action": "joinSortNext"}]}]
     doc.events["onViewButton"] = [{"op": "if", "condition": quiet, "then": [{"op": "call", "event": "joinViewCycle"}]}]
@@ -2140,7 +2232,7 @@ def join_game_document() -> dict:
         fixed_text(doc, node_ref)
 
     modal_ip = join_ip_modal(doc)
-    result = _subpage_frame(doc, stage_wrap, back, [modal_ip])
+    result = _subpage_frame(doc, stage_wrap, back, [modal_ip, _server_info(doc)])
 
     # Attach tooltip card for all iconic buttons!
     tip_node, tip_enter, tip_leave = tooltip_card(result.setdefault("state", {}), result.setdefault("bindings", []))

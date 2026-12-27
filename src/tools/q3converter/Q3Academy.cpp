@@ -3791,6 +3791,27 @@ bool ArsenalTable( assetSet_t &assets, const char *path, bool items, bool academ
 
 } // namespace
 
+bool ReadExplosionShake( assetSet_t &assets, const idStr &path, idStr &output ) {
+	idList<byte> bytes;
+	if ( !Source( assets, path, bytes ) ) {
+		return false;
+	}
+	idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags );
+	idToken token;
+	bool	found = false;
+	while ( lex.ReadToken( &token ) ) {
+		if ( !token.Icmp( "CameraShake" ) ) {
+			if ( found || !VehicleFireFlash( lex, true, output ) ) {
+				return false;
+			}
+			found = true;
+		} else if ( !lex.ExpectTokenString( "{" ) || !lex.SkipBracedSection( false ) ) {
+			return false;
+		}
+	}
+	return found && !lex.HadError( );
+}
+
 bool ReadShockRipple( idLexer &lex, int &rings, idStr &profile ) {
 	idDict	fields;
 	range_t delay;

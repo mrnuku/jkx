@@ -55,6 +55,13 @@ void jkxFloorStation::Spawn( ) {
 	const int capacity = jkx::StationCapacity( type, multiplayer, academy, difficulty, count, specified );
 	spawnArgs.SetInt( "station_remaining", capacity );
 	spawnArgs.SetInt( "station_capacity", capacity );
+	publishReserve = capacity > 0 &&
+					 jkx::StationBarJK3MP( academy && multiplayer, shield && !floorUnit,
+										   floorUnit || type == jkx::station_t::AMMO, spawnArgs.GetBool( "nodrain" ) );
+	if ( publishReserve ) {
+		fl.networkSync = true;
+		reserveKnown   = gameLocal.isServer;
+	}
 	spawnArgs.SetBool( "floor_station", true );
 	spawnArgs.SetBool( "station_shield", shield );
 	fl.usable	  = true;
@@ -96,6 +103,28 @@ void jkxFloorStation::Spawn( ) {
 		spawnArgs.SetInt( "station_charge_start", gameLocal.time + ( academy ? 200 : 3000 ) );
 		BecomeActive( TH_THINK );
 	}
+}
+
+// check_recharge can advance every frame. Delta the count on this
+// map entity instead of enqueueing reliable events for every increment.
+// Both peers derive the fixed capacity from the same station definition.
+void jkxFloorStation::WriteToSnapshot( idBitMsgDelta &msg ) const {
+	if ( publishReserve ) {
+		msg.WriteLong( spawnArgs.GetInt( "station_remaining" ) );
+	}
+}
+
+void jkxFloorStation::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	if ( publishReserve ) {
+		const int charge = jkx::StationReserveJK3MP( msg.ReadLong( ), spawnArgs.GetInt( "station_capacity" ) );
+		spawnArgs.SetInt( "station_remaining", charge );
+		reserveKnown = true;
+	}
+}
+
+bool jkxFloorStation::ClientStale( ) {
+	reserveKnown = false;
+	return idEntity::ClientStale( );
 }
 
 void jkxFloorStation::BeginLoop( ) {

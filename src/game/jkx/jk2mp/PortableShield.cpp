@@ -142,7 +142,19 @@ void jkxPortableShield::ClientPredictionThink( ) {
 	Present( );
 }
 
+int jkxPortableShield::DeployerIdMP( ) const {
+	return gameLocal.isClient ? deployerId : owner.GetSpawnId( );
+}
+
 bool jkxPortableShield::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_DEPLOYER ) {
+		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 32 ) {
+			// The player may still be outside this peer's PVS. Compare the
+			// complete generation at draw time rather than resolving a slot now.
+			deployerId = msg.ReadLong( );
+		}
+		return true;
+	}
 	// ShieldPain always sends the damage sound. Observe its existing
 	// server timestamp without consuming the SDK's sound message.
 	if ( event == EVENT_STARTSOUNDSHADER && time + 400 > gameLocal.clientSnapshotTime ) {

@@ -82,7 +82,7 @@
 #include "jkx/mp/Communications.h"
 #include "jkx/mp/ForceMenu.h"
 #include "jkx/sp/hud/Datapad.h"
-#include "jkx/sp/script/ActorPolicy.h"
+#include "jkx/sp/script/Invincibility.h"
 #include "jkx/sp/script/ObjectiveState.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/sp/Damage.h"
@@ -17646,7 +17646,7 @@ idPlayer::Killed
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
 	if ( IsJK2ForceWorld( ) ) {
 		spawnArgs.Delete( "script_vampire" );
-		spawnArgs.Delete( "force_invincible" );
+		jkx::ClearForceInvincibleSP( spawnArgs );
 	}
 	if ( spawnArgs.FindKey( "monsterHolder" ) && GetBindMaster( ) && jkx::CapturedJK3( *this ) ) {
 		// Death can swap the standing hull for an articulated figure.
@@ -18172,15 +18172,6 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		return;
 	}
 
-	if ( IsJK2ForceWorld( ) &&
-		 jkx::ScriptDamageGuardSP( gameLocal.CampaignTitle( ) == jkx::GAME_JK3,
-								   spawnArgs.GetBool( "script_invincible" ),
-								   spawnArgs.GetBool( "force_invincible" ) ) &&
-		 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "walkway_hurt" ) &&
-			idStr::Icmp( damageDefName, "damage_walkway" ) == 0 ) ) {
-		return;
-	}
-
 	if ( IsJK2ForceWorld( ) && !noclip && !spectating && !gameLocal.inCinematic ) {
 		rvVehicle *mounted = vehicleController.GetVehicle( );
 		// G_Damage redirects only to a vulnerable chair. The E-Web operator
@@ -18231,6 +18222,14 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		return;
 	}
 
+	if ( IsJK2ForceWorld( ) &&
+		 jkx::ScriptDamageGuardSP( GetGameTitle( ) == jkx::GAME_JK3, spawnArgs.GetBool( "script_invincible" ),
+								   jkx::ForceInvincibleSP( spawnArgs, gameLocal.time ),
+								   damageDef->dict.GetBool( "noProtection" ) ||
+									   ( inflictor && inflictor->spawnArgs.GetBool( "walkway_hurt" ) &&
+										 !idStr::Icmp( damageDefName, "damage_walkway" ) ) ) ) {
+		return;
+	}
 	if ( IsJK2ForceWorld( ) && !jkx::ScriptWeaponDamageSP( true, false, spawnArgs.GetBool( "heavy_weapon_only" ), false,
 														   damageDef->dict.GetBool( "filter_heavy" ) ) ) {
 		return;
@@ -18605,7 +18604,7 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		}
 		if ( health <= 0 && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
 			 jkx::ScriptSurvives( oldHealth, health, spawnArgs.GetBool( "script_undying" ),
-								  damageDef->dict.GetBool( "noGod" ) ||
+								  damageDef->dict.GetBool( "noProtection" ) || damageDef->dict.GetBool( "noGod" ) ||
 									  ( inflictor && inflictor->spawnArgs.GetBool( "walkway_hurt" ) ) ) ) {
 			health = 1;
 		}

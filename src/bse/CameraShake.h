@@ -2,6 +2,11 @@
 
 namespace openq4::bse {
 
+// -1 means no shake yet. Multiple impulses and chained overrides are ambiguous.
+constexpr int NativeShakeSlot( int previous, int index, float radius ) {
+	return previous == -1 && radius == 0 ? index : -2;
+}
+
 // Descending ranges are intentional on several ship impacts. The FX
 // scheduler passes a sampled integer radius to the client.
 constexpr bool ValidCameraShake( float a, float b, float nearRadius, float farRadius ) {

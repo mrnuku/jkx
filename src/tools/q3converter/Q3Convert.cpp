@@ -18703,6 +18703,29 @@ static void ExportJK2PlayerDEMP2( const char *base ) {
 #include "Q3Thermal.inl"
 #include "Q3DisruptorRings.inl"
 
+// The four retail EFX files are shared dependencies of the common weapon bank.
+// Keep the enhanced visual graph and replace only its single native shake.
+static bool PublishExplosiveDefinition( assetSet_t &assets, const idStr &effect, const idStr &definition,
+										const idStr &text ) {
+	const idStr source = "effects/" + effect + ".efx";
+	const idStr name   = "effects/jk2/" + effect;
+	const idStr path   = name + ".fx";
+	idStr		graph  = "effect " + name + "\n{\noverrideShake \"effects/explosions/surface/medium\"\n";
+	if ( !ReadExplosionShake( assets, source, graph ) ) {
+		common->Warning( "jkxQ3Convert: missing or invalid CameraShake in %s", source.c_str( ) );
+		return false;
+	}
+	graph += "}\n";
+	if ( !PublishGeneratedFile( path, graph, graph.Length( ) ) ) {
+		return false;
+	}
+	if ( !PublishGeneratedFile( definition, text, text.Length( ) ) ) {
+		fileSystem->RemoveFileChecked( path );
+		return false;
+	}
+	return true;
+}
+
 static bool PublishThermalDefinition( assetSet_t &assets ) {
 	const char decls[] =
 		"model thermal_world_model\n{\nmesh models/jk2/thermal_world.md5mesh\n}\n"
@@ -18741,14 +18764,15 @@ static bool PublishThermalDefinition( assetSet_t &assets ) {
 		"\"snd_fly\" \"thermal_flight\"\n\"snd_bounce\" \"thermal_bounce\"\n\"snd_explode\" "
 		"\"thermal_explode\"\n"
 		"\"fx_fly\" \"\"\n\"fx_impact\" \"\"\n\"detonate_fx_only\" \"1\"\n"
-		"\"fx_detonate\" \"effects/explosions/surface/medium.fx\"\n}\n"
+		"\"fx_detonate\" \"effects/jk2/thermal/explosion.fx\"\n}\n"
 		"entityDef thermal_impact_projectile\n{\n\"inherit\" \"thermal_projectile\"\n"
 		"\"thermal_alt\" \"1\"\n\"detonate_on_world\" \"1\"\n}\n"
 		"entityDef thermal_direct\n{\n\"inherit\" \"thermal_damage\"\n\"damage\" \"100\"\n}\nentityDef "
 		"thermal_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" \"1800\"\n\"damage\" "
 		"\"90\"\n\"radius\" \"128\"\n\"noDifficultyScale\" \"1\"\n}\n";
 	idStr text = decls;
-	return ThermalShockwave( assets, text ) && PublishGeneratedFile( "def/player_thermal.def", text, text.Length( ) );
+	return ThermalShockwave( assets, text ) &&
+		   PublishExplosiveDefinition( assets, "thermal/explosion", "def/player_thermal.def", text );
 }
 
 static void ExportJK2PlayerThermal( const char *base ) {
@@ -18761,7 +18785,8 @@ static void ExportJK2PlayerThermal( const char *base ) {
 	const idStr materialsPath = "materials/jk2/thermal.mtr";
 	const idStr effectPath	  = "effects/jk2/thermal_explosion.fx";
 	const idStr worldPath	  = "models/jk2/thermal_world.md5mesh";
-	const idStr slots[]		  = { definition, soundsPath, materialsPath, effectPath, worldPath };
+	const idStr slots[]		  = { definition, soundsPath, materialsPath,
+								  effectPath, worldPath,  "effects/jk2/thermal/explosion.fx" };
 	for ( const idStr &slot : slots ) {
 		if ( !RefreshFileSlotAvailable( slot ) ) {
 			common->Warning( "jkxQ3Convert: thermal bundle output already exists: %s", slot.c_str( ) );
@@ -19061,10 +19086,10 @@ static idStr PlayerDeployableDecl( bool pack ) {
 			"\"def_damage\" \"%s_damage\"\n\"def_splash_damage\" \"%s_damage\"\n"
 			"\"snd_explode\" \"%s_explode\"\n\"snd_bounce\" \"%s_stick\"\n\"snd_fly\" \"\"\n"
 			"\"snd_warning\" \"%s_warning\"\n%s\"fx_fly\" \"\"\n\"fx_impact\" \"\"\n\"detonate_fx_only\" \"1\"\n"
-			"\"fx_detonate\" \"effects/explosions/surface/medium.fx\"\n"
+			"\"fx_detonate\" \"effects/jk2/%s/explosion.fx\"\n"
 			"\"mtr_trip_beam\" \"jkx/tripmine/beam\"\n}\n",
 			name, pack ? 2 : 1, name, pack ? 500 : 250, pack ? 500 : 250, name, name, name, name, name,
-			pack ? "" : "\"snd_hum\" \"tripmine_hum\"\n" );
+			pack ? "" : "\"snd_hum\" \"tripmine_hum\"\n", name );
 	if ( !pack ) {
 		declarations += "entityDef tripmine_proximity_projectile\n{\n\"inherit\" "
 						"\"tripmine_projectile\"\n\"proximity\" \"1\"\n}\n";
@@ -19089,7 +19114,8 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 	idStr		iconPath;
 	const idStr worldPath	 = va( "models/jk2/%s_world.md5mesh", name );
 	const idStr deployedPath = va( "models/jk2/%s_deployed.lwo", name );
-	const idStr outputs[]	 = { definition, soundPath, materialPath, worldPath, deployedPath };
+	const idStr outputs[]	 = { definition, soundPath,	   materialPath,
+								 worldPath,	 deployedPath, va( "effects/jk2/%s/explosion.fx", name ) };
 	for ( const idStr &path : outputs ) {
 		if ( !RefreshFileSlotAvailable( path ) ) {
 			common->Warning( "jkxQ3Convert: %s bundle output already exists: %s", name, path.c_str( ) );
@@ -19183,7 +19209,7 @@ static void ExportJK2PlayerDeployable( const char *base, bool pack ) {
 		}
 	}
 	const idStr declarations = PlayerDeployableDecl( pack );
-	if ( success && PublishGeneratedFile( definition, declarations.c_str( ), declarations.Length( ) ) ) {
+	if ( success && PublishExplosiveDefinition( assets, idStr( name ) + "/explosion", definition, declarations ) ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 player %s bundle\n", name );
 		return;
 	}
@@ -19310,7 +19336,7 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 		common->Warning( "jkxQ3Convert: export jk2-player-repeater before the flechette bundle" );
 		return;
 	}
-	const idStr outputPaths[] = { defPath, soundPath, materialPath, effectPath };
+	const idStr outputPaths[] = { defPath, soundPath, materialPath, effectPath, "effects/jk2/flechette/alt_blow.fx" };
 	for ( const idStr &path : outputPaths ) {
 		if ( fileSystem->ReadFile( path, NULL ) >= 0 || fileSystem->ReadFile( path + ".pending", NULL ) >= 0 ) {
 			common->Warning( "jkxQ3Convert: player flechette bundle already exists: %s", path.c_str( ) );
@@ -19414,7 +19440,7 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 		"\"fuse\" \"1.5\"\n\"fuse_random\" \"2\"\n"
 		"\"snd_ricochet\" \"flechette_ricochet\"\n\"snd_explode\" \"flechette_explode\"\n"
 		"\"fx_impact\" \"\"\n\"detonate_fx_only\" \"1\"\n"
-		"\"fx_detonate\" \"effects/explosions/surface/medium.fx\"\n}\n"
+		"\"fx_detonate\" \"effects/jk2/flechette/alt_blow.fx\"\n}\n"
 		"entityDef flechette_pellet_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" "
 		"\"1800\"\n\"damage\" \"15\"\n\"noDifficultyScale\" \"1\"\n}\n"
 		"entityDef flechette_grenade_damage\n{\n\"impact_push\" \"300\"\n\"blast_push\" "
@@ -19423,7 +19449,7 @@ static void ExportJK2PlayerFlechette( const char *base ) {
 		"entityDef flechette_bolt\n{\n\"layers\" \"1\"\n"
 		"\"layer0_sprite\" \"1\"\n\"layer0_extent\" \"0 0 4\"\n\"layer0_color\" \"1 0.55 0.2 0.55\"\n"
 		"\"layer0_material\" \"jkx/flechette/glow\"\n}\n";
-	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
+	if ( success && PublishExplosiveDefinition( assets, "flechette/alt_blow", defPath, definition ) ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 player Golan Arms flechette bundle\n" );
 		return;
 	}

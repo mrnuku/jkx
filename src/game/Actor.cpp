@@ -14,7 +14,7 @@
 #include "jkx/ai/PainVoice.h"
 #include "jkx/gamesys/Character.h"
 #include "jkx/gamesys/Idle.h"
-#include "jkx/sp/script/ActorPolicy.h"
+#include "jkx/sp/script/Invincibility.h"
 #include "jkx/sp/script/ScriptAnimation.h"
 #include "jkx/combat/ScriptDamage.h"
 #include "jkx/sp/TeamDamage.h"
@@ -3600,11 +3600,7 @@ calls Damage()
 */
 void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, 
 					  const char *damageDefName, const float damageScale, const int location ) {
-	if ( !fl.takedamage || ( jkx::ScriptDamageGuardSP( gameLocal.CampaignTitle( ) != jkx::GAME_JK2,
-													   spawnArgs.GetBool( "actor_invincible" ),
-													   spawnArgs.GetBool( "force_invincible" ) ) &&
-							 !( inflictor != NULL && inflictor->spawnArgs.GetBool( "walkway_hurt" ) &&
-								idStr::Icmp( damageDefName, "damage_walkway" ) == 0 ) ) ) {
+	if ( !fl.takedamage ) {
 		return;
 	}
 
@@ -3620,7 +3616,13 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 		gameLocal.Error( "Unknown damageDef '%s'", damageDefName );
 	}
 
-	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET &&
+	const jkx::gameTitle_t campaign = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( jkx::ActorDamageGuard( spawnArgs, campaign, gameLocal.time, damageDef->GetBool( "noProtection" ) ) &&
+		 !( inflictor && inflictor->spawnArgs.GetBool( "walkway_hurt" ) &&
+			!idStr::Icmp( damageDefName, "damage_walkway" ) ) ) {
+		return;
+	}
+	if ( campaign != jkx::TITLE_UNSET &&
 		 !jkx::ScriptWeaponDamageSP( true, false, spawnArgs.GetBool( "heavy_weapon_only" ), false,
 									 damageDef->GetBool( "filter_heavy" ) ) ) {
 		return;
@@ -3677,7 +3679,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 
 	jkx::damageImpulse_t impulse	 = { };
 	int					 armorSaved	 = 0;
-	const bool campaignNPC = !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && IsType( jkxNPC::Type );
+	const bool			 campaignNPC = campaign != jkx::TITLE_UNSET && IsType( jkxNPC::Type );
 	const bool			 acid =
 		campaignNPC && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( damageDefName, "damage_openq4_slime" );
 	if ( campaignNPC ) {
@@ -3843,8 +3845,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 				 ? jkx::TeamHealthDamage( sameTeam, team == TEAM_MARINE, false, attacker == this, false, alliedSplash )
 				 : !alliedSplash ) {
 			AdjustHealthByDamage( damage );
-			CheckScriptDeath( *this, oldHealth,
-							  damageDef->GetBool( "noGod" ) || inflictor->spawnArgs.GetBool( "walkway_hurt" ) );
+			CheckScriptDeath( *this, oldHealth, inflictor->spawnArgs.GetBool( "walkway_hurt" ) );
 		}
 		// openQ4 MP-26: hit feedback (hitmarkers, hit sounds, damage numbers)
 		// and Vampiric Damage when a fighter hits a living Horde monster
@@ -3902,7 +3903,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 			}
 			if ( campaignNPC && oldHealth > 0 ) {
 				spawnArgs.Delete( "script_vampire" );
-				spawnArgs.Delete( "force_invincible" );
+				jkx::ClearForceInvincibleSP( spawnArgs );
 				jkx::TrackWeaponUsageSP( attacker, inflictor, *this, damageDefName, 30 );
 				jkx::DeathKnockback( *this, impulse );
 			}
@@ -3973,9 +3974,8 @@ and picks its pain animation from whatever SetPainType last chose.
 ============
 */
 void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, int damage, int location ) {
-	if ( !fl.takedamage || damage <= 0 ||
-		 jkx::ScriptDamageGuardSP( gameLocal.CampaignTitle( ) != jkx::GAME_JK2, spawnArgs.GetBool( "actor_invincible" ),
-								   spawnArgs.GetBool( "force_invincible" ) ) ) {
+	const jkx::gameTitle_t campaign = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( !fl.takedamage || damage <= 0 || jkx::ActorDamageGuard( spawnArgs, campaign, gameLocal.time ) ) {
 		return;
 	}
 
@@ -3990,9 +3990,9 @@ void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3
 	AdjustHealthByDamage( damage );
 	CheckScriptDeath( *this, oldHealth, false );
 	if ( health <= 0 ) {
-		if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && oldHealth > 0 ) {
+		if ( campaign != jkx::TITLE_UNSET && oldHealth > 0 ) {
 			spawnArgs.Delete( "script_vampire" );
-			spawnArgs.Delete( "force_invincible" );
+			jkx::ClearForceInvincibleSP( spawnArgs );
 		}
 		if ( health < -999 ) {
 			health = -999;

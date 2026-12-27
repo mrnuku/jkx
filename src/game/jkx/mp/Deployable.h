@@ -1,6 +1,16 @@
 #pragma once
 
 namespace jkx {
+// PlaceSentryGun records the team at deployment. In a free-for-all
+// teamowner 16 marks hostile equipment except for its own deployer.
+constexpr int DeploymentSideMP( bool teams, bool red ) {
+	return teams ? ( red ? 1 : 2 ) : 16;
+}
+
+constexpr bool ValidDeploymentSideMP( int side ) {
+	return side == 1 || side == 2 || side == 16;
+}
+
 constexpr int ShieldHealthMP( bool siege ) {
 	return siege ? 2000 : 250;
 }

@@ -205,7 +205,8 @@ public:
 	// (the map, the time limit, the limit its game type ends on, team damage,
 	// team autobalance, pure, spectators), its text read as the browser reads
 	// a server's. False for a server the scan does not hold.
-	bool				GetServerDetails( int index, idStr &address, idStrList &players, idStrList &settings ) const;
+	bool GetServerDetails( int index, idStr &address, idStrList &players, idStrList &settings,
+						   idStrList *roster = NULL ) const;
 	void RequestServerDetails( int index );
 	// The stock browser's server tooltip, kept each frame the main menu runs:
 	// the row the pointer is over (<list>_hover, which the list draws) shows

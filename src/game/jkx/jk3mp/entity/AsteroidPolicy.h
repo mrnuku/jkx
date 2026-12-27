@@ -1,6 +1,12 @@
 #pragma once
 
 namespace jkx {
+// A launched copy cannot recharge. Damage and entry replay can share
+// a timestamp, in which case the reliable stream defines their order.
+constexpr bool AsteroidHealthJK3MP( int time, int previous, int health, int maximum ) {
+	return time >= previous && maximum > 0 && health >= 0 && health <= maximum;
+}
+
 // OpenJK's SP_trigger_asteroid_field assigns health, not count, when
 // count is zero. Such a field never reaches the spawn branch.
 constexpr bool AsteroidNeeded( int live, int count ) {

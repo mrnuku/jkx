@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// Spawner overrides stay with the hull across pilot changes. Replay on
+// confirmed entry only, even when the vehicle has no driver or weapons.
+constexpr bool ReplayHullReticleJK3MP( int clientNum, bool showHealth, int teamOwner ) {
+	return clientNum >= 0 && ( showHealth || teamOwner != 0 );
+}
+
 // PM_VehicleWeaponAnimate publishes the chosen torso pose. A remote
 // rider has neither the pilot command nor the weapon's acceptance result.
 struct riderStrikeMP_t {

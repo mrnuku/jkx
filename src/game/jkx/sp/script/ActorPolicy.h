@@ -42,8 +42,14 @@ constexpr int SolidClipMask( int mask, int body, bool npc, int spawnFlags, bool 
 
 // Only Academy G_Damage checks PW_INVINCIBLE independently of FL_GODMODE.
 // In Outcast, SET_INVINCIBLE false can leave the powerup visual running.
-constexpr bool ScriptDamageGuardSP( bool academy, bool god, bool power ) {
-	return god || ( academy && power );
+constexpr bool ScriptDamageGuardSP( bool academy, bool god, bool power, bool noProtection = false ) {
+	return !noProtection && ( god || ( academy && power ) );
+}
+
+// Both G_Damage implementations strip DAMAGE_NO_PROTECTION from hits
+// against non-player entities carrying FL_GODMODE or FL_UNDYING.
+constexpr bool ScriptBypassNPCSP( bool noProtection, bool god, bool undying ) {
+	return noProtection && !god && !undying;
 }
 
 constexpr bool InvincibilityActiveSP( bool scripted, int now, int twinUntil, int swordUntil ) {

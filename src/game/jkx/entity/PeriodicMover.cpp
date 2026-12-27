@@ -4,6 +4,7 @@
 #include "MoverUse.h"
 #include "../script/Motion.h"
 #include "../jk3mp/BrushDamage.h"
+#include "../jk3mp/entity/AsteroidPolicy.h"
 #include "../mp/Breakable.h"
 #include "../mp/BrushExplosion.h"
 
@@ -78,6 +79,7 @@ void jkxPeriodicMover::LaunchAsteroid( const idVec3 &start, const idVec3 &end, i
 		return;
 	}
 	asteroid		= true;
+	asteroidMaximum = Max( 0, health );
 	fl.neverDormant = true;
 	// Q3_Lerp2Origin starts a new mover with alt_fire clear. SetMoverState
 	// therefore selects TR_NONLINEAR_STOP, a single quarter sine without
@@ -93,6 +95,54 @@ void jkxPeriodicMover::LaunchAsteroid( const idVec3 &start, const idVec3 &end, i
 	UpdateVisuals( );
 	// The field frees a clone at its original deadline even after blocked moves.
 	PostEventMS( &EV_Remove, duration );
+}
+
+void jkxPeriodicMover::SendAsteroidHealthJK3MP( int clientNum ) const {
+	if ( !gameLocal.isServer || !asteroid || !asteroidMaximum || GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return;
+	}
+	// asteroid_field_think copies the template's remaining health at
+	// launch. Its definition can no longer supply the correct maximum.
+	byte	 buffer[ 24 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	if ( clientNum >= 0 ) {
+		// ServerApplySnapshot already checked instance, spawn ID and PVS.
+		msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+		msg.WriteLong( gameLocal.GetSpawnId( this ) );
+		msg.WriteByte( EVENT_ASTEROID_HEALTH );
+		msg.WriteLong( gameLocal.time );
+		msg.WriteBits( 8, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	}
+	msg.WriteLong( Max( health, 0 ) );
+	msg.WriteLong( asteroidMaximum );
+	if ( clientNum >= 0 ) {
+		networkSystem->ServerSendReliableMessage( clientNum, msg );
+	} else {
+		ServerSendInstanceEvent( EVENT_ASTEROID_HEALTH, &msg, false, -1 );
+	}
+}
+
+bool jkxPeriodicMover::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event != EVENT_ASTEROID_HEALTH ) {
+		return idMover_Periodic::ClientReceiveEvent( event, time, msg );
+	}
+	if ( gameLocal.isClient && GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 64 ) {
+		const int current = msg.ReadLong( );
+		const int maximum = msg.ReadLong( );
+		if ( jkx::AsteroidHealthJK3MP( time, asteroidHealthTime, current, maximum ) ) {
+			asteroidHealthTime = time;
+			asteroidMaximum	   = maximum;
+			health			   = current;
+		}
+	}
+	return true;
+}
+
+bool jkxPeriodicMover::ClientStale( ) {
+	asteroidMaximum = 0;
+	return idMover_Periodic::ClientStale( );
 }
 
 void jkxPeriodicMover::Rotate( bool moving ) {
@@ -254,7 +304,12 @@ void jkxPeriodicMover::Damage( idEntity *inflictor, idEntity *attacker, const id
 	if ( jkx::ProtectedBrush( *this, attacker ) ) {
 		return;
 	}
+	const int					  before = health;
+	idEntityPtr<jkxPeriodicMover> self( this );
 	idMover_Periodic::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	if ( self.GetEntity( ) && asteroid && health != before ) {
+		SendAsteroidHealthJK3MP( -1 );
+	}
 }
 
 bool jkxPeriodicMover::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {

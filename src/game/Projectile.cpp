@@ -2711,8 +2711,11 @@ void idProjectile::PlayDetonateEffect( const idVec3& origin, const idMat3& axis,
 		return;
 	}
 
-	if ( !spawnArgs.GetBool( "detonate_fx_only" ) &&
-		 ( physicsObj.HasGroundContacts( ) || ( forceImpact && predictedProjectiles ) ) ) {
+	const bool detonateOnly = spawnArgs.GetBool( "detonate_fx_only" );
+	if ( !jkx::PlayDetonationGraph( detonateOnly, gameLocal.isClient, predictedProjectiles ) ) {
+		return;
+	}
+	if ( !detonateOnly && ( physicsObj.HasGroundContacts( ) || ( forceImpact && predictedProjectiles ) ) ) {
 		if ( spawnArgs.GetBool( "detonateTestGroundMaterial" ) ) {
 			trace_t tr;
 			idVec3 down;
