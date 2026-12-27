@@ -12872,6 +12872,8 @@ void idSessionLocal::Init() {
 
 	common->Printf( "-------- Initializing Session --------\n" );
 
+	cmdSystem->AddCommand( "classicStorage", Session_CampaignStorage, CMD_FL_SYSTEM,
+						   "open retained save or load page" );
 	cmdSystem->AddCommand( "classicKeyNames", Session_ControlNames, CMD_FL_SYSTEM, "refresh Classic action bindings" );
 	cmdSystem->AddCommand( "writePrecache", Sess_WritePrecache_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "writes precache commands" );
 

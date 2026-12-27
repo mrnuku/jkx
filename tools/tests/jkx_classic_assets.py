@@ -33,7 +33,42 @@ def check_controls(game):
             if title == "jk3":
                 weapons.insert(8, "weapon 13")
             weapons.extend(("weapnext", "weapprev"))
-            for group, expected in (("attack", attacks), ("weapon", weapons)):
+            force = ["force_throw", "force_pull", "force_speed"]
+            second = []
+            inventory = []
+            quick = []
+            other = []
+            if mode == "mp":
+                force.append("force_seeing")
+                second = ["force_protect", "force_absorb", "force_heal", "force_healother",
+                          "force_distract", "+force_grip", "+force_drain", "+force_lightning",
+                          "force_rage", "force_forcepowerother"]
+                other = ["messagemode", "messagemode2"]
+                if title == "jk2":
+                    inventory = ["use_field", "use_bacta", "use_seeker", "use_sentry", "+button2", "invnext", "invprev"]
+                    other.extend(("+use", "+scores", "engage_duel"))
+                else:
+                    other.extend(("voicechat", "automap_toggle", "+scores", "engage_duel", "cg_thirdperson !",
+                                  "taunt", "bow", "meditate", "flourish", "gloat"))
+            else:
+                quick = ["datapad", "uimenu ingamesavemenu", "uimenu ingameloadmenu"]
+                if title == "jk2":
+                    quick.extend(("save quik*", "load quik"))
+                    force.extend(("force_heal", "+force_grip", "force_distract", "+force_lightning"))
+                    inventory = ["zoom", "use_bacta", "use_seeker", "use_lightamp_goggles",
+                                 "use_sentry", "invuse", "invnext", "invprev"]
+                else:
+                    quick.extend(("save quick", "load quick"))
+                    force.extend(("force_sight", "force_absorb", "force_heal", "force_distract", "force_protect",
+                                  "+force_drain", "+force_grip", "+force_lightning", "force_rage"))
+                    other.append("cg_thirdperson !")
+            force.extend(("+useforce", "forcenext", "forceprev"))
+            for group, expected in (("attack", attacks), ("weapon", weapons), ("force", force),
+                                    ("forceAlt", second), ("inventory", inventory), ("quick", quick), ("other", other)):
+                if not expected:
+                    if int(fields.get(group + "_count", 0)):
+                        raise ValueError(f"Unexpected {title}{mode} {group} bindings")
+                    continue
                 tab = "weapons" if group == "weapon" else group
                 if int(fields[group + "_count"]) != len(expected) or not fields[tab + "_text"]:
                     raise ValueError(f"Incomplete {title}{mode} {group} layout")
@@ -54,8 +89,8 @@ def check_controls(game):
         for language in ("english", "french", "german", "spanish"):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
-                raise ValueError(f"Incomplete {title} movement labels for {language}")
-    print("Verified staged controls document, twelve groups and eight language tables")
+                raise ValueError(f"Incomplete {title} controls labels for {language}")
+    print("Verified staged controls document, 25 groups, 228 rows and eight language tables")
 
 
 def check_languages(game):

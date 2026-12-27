@@ -17,8 +17,8 @@ constexpr bool MovementBindings( ) {
 
 constexpr bool CombatBindings( ) {
 	using namespace jkx;
-	static_assert( ControlSlots == 36 );
-	for ( int i = ControlRows; i < ControlSlots; ++i ) {
+	static_assert( ControlSlots == 79 );
+	for ( int i = ControlRows; i < 36; ++i ) {
 		if ( ControlRow( ControlRetail( i ) ) != i || ( !ControlCommand( i ) && i != 22 ) ) {
 			return false;
 		}
@@ -37,6 +37,65 @@ constexpr bool CombatBindings( ) {
 }
 
 static_assert( CombatBindings( ) );
+
+constexpr bool ExtraBindings( int begin, int end ) {
+	using namespace jkx;
+	for ( int i = begin; i < end; ++i ) {
+		if ( ControlRow( ControlRetail( i ) ) != i || !ControlCommand( i ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static_assert( ExtraBindings( 36, 54 ) );
+static_assert( ExtraBindings( 54, 68 ) );
+static_assert( ExtraBindings( 68, jkx::ControlSlots ) );
+
+constexpr bool ControlMapsTo( const char *retail, const char *native ) {
+	return jkx::MenuEqual( jkx::ControlCommand( jkx::ControlRow( retail ) ), native );
+}
+
+static_assert( ControlMapsTo( "+useforce", "_force" ) && ControlMapsTo( "+force_grip", "_forceGrip" ) );
+static_assert( ControlMapsTo( "+force_lightning", "_forceLightning" ) &&
+			   ControlMapsTo( "+force_drain", "_forceDrain" ) );
+static_assert( ControlMapsTo( "force_healother", "force_healother" ) &&
+			   ControlMapsTo( "force_forcepowerother", "force_forcepowerother" ) );
+static_assert( ControlMapsTo( "force_sight", "force_sight" ) && ControlMapsTo( "force_seeing", "force_seeing" ) );
+static_assert( ControlMapsTo( "use_field", "use_shield" ) && ControlMapsTo( "use_seeker", "use_seeker" ) );
+static_assert( ControlMapsTo( "datapad", "_impulse19" ) && ControlMapsTo( "zoom", "zoom" ) );
+static_assert( ControlMapsTo( "save quik*", "savegame quick" ) && ControlMapsTo( "save quick", "savegame quick" ) );
+static_assert( ControlMapsTo( "load quik", "loadgame quick" ) && ControlMapsTo( "load quick", "loadgame quick" ) );
+static_assert( ControlMapsTo( "uimenu ingamesavemenu", "uimenu ingamesavemenu" ) &&
+			   ControlMapsTo( "uimenu ingameloadmenu", "uimenu ingameloadmenu" ) );
+static_assert( ControlMapsTo( "messagemode2", "clientMessageMode 1" ) && ControlMapsTo( "+scores", "_showScores" ) );
+static_assert( ControlMapsTo( "automap_toggle", "toggle cg_drawRadar" ) );
+
+constexpr bool ControlLayout( bool academy, bool multiplayer, int force, int second, int items, int quick, int other ) {
+	using namespace jkx;
+	const int counts[] = { force, second, items, quick, other };
+	int		  last	   = 2;
+	for ( int group = 3; group <= 7; ++group ) {
+		if ( ControlTab( -5 - group ) != group || ControlCount( group, academy, multiplayer ) != counts[ group - 3 ] ) {
+			return false;
+		}
+		if ( counts[ group - 3 ] ) {
+			if ( StepControlTab( last, 1, academy, multiplayer ) != group ||
+				 StepControlTab( group, -1, academy, multiplayer ) != last ) {
+				return false;
+			}
+			last = group;
+		}
+	}
+	return StepControlTab( last, 1, academy, multiplayer ) == 0 &&
+		   StepControlTab( 0, -1, academy, multiplayer ) == last &&
+		   StepControlTab( last, 0, academy, multiplayer ) == last;
+}
+
+static_assert( ControlLayout( false, false, 10, 0, 8, 5, 0 ) );
+static_assert( ControlLayout( false, true, 7, 10, 7, 0, 5 ) );
+static_assert( ControlLayout( true, false, 15, 0, 0, 5, 1 ) );
+static_assert( ControlLayout( true, true, 7, 10, 0, 0, 12 ) );
 static_assert( jkx::ControlTab( -1 ) == 0 && jkx::ControlTab( -6 ) == 1 && jkx::ControlTab( -7 ) == 2 );
 static_assert( jkx::ControlTab( -2 ) < 0 && jkx::ControlTab( 0 ) < 0 );
 static_assert( jkx::StepControl( 0, -1, jkx::ControlCount( 1, true, true ) ) == 10 );

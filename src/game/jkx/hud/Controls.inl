@@ -53,11 +53,11 @@ static void OpenControls( ) {
 	}
 	// Academy inserts the concussion rifle before rockets. Bind by the
 	// exported command rather than applying a visual row number as an impulse.
-	const char *counts[]			 = { "count", "attack_count", "weapon_count" };
 	bool		seen[ ControlSlots ] = { };
 	for ( int group = 0; group < ControlGroups; ++group ) {
 		const int count = ControlCount( group, academy, gameLocal.isMultiplayer );
-		if ( page->GetInt( counts[ group ] ) != count ) {
+		if ( count > ControlLimit ||
+			 page->GetInt( group ? va( "%s_count", controls_t::Prefix( group ) ) : "count" ) != count ) {
 			common->Warning( "Incomplete %s Classic controls group %d", title, group );
 			return;
 		}
@@ -108,8 +108,9 @@ static void OpenControls( ) {
 }
 
 static int ControlHit( ) {
-	for ( int i = -7; i < controls.Count( ); ++i ) {
-		if ( i == -2 || i == -5 ) {
+	for ( int i = FirstControlTab; i < controls.Count( ); ++i ) {
+		const int group = ControlTab( i );
+		if ( i == -2 || i == -5 || ( group >= 0 && !ControlCount( group, controls.academy, controls.multiplayer ) ) ) {
 			continue;
 		}
 		const idStr	 slot = controls.Slot( i );
@@ -169,7 +170,7 @@ void ControlsCommand( const idCmdArgs &args ) {
 	}
 	const bool previous = !idStr::Icmp( op, "previous" );
 	if ( previous || !idStr::Icmp( op, "next" ) ) {
-		controls.group	 = StepControl( controls.group, previous ? -1 : 1, ControlGroups );
+		controls.group	 = StepControlTab( controls.group, previous ? -1 : 1, controls.academy, controls.multiplayer );
 		controls.row	 = 0;
 		controls.pointer = false;
 		return;

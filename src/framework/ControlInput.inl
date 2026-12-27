@@ -1,6 +1,22 @@
 #include "ControlCapture.h"
 #include "../sys/KeyEventMetadata.h"
 
+// The campaign owns permission to open a save or load page. The session
+// owns the pause host and must refresh it before requesting a child page.
+static void Session_CampaignStorage( const idCmdArgs &args ) {
+	if ( args.Argc( ) != 2 || !sessLocal.IsMapSpawned( ) || sessLocal.IsMultiplayer( ) ||
+		 !cvarSystem->GetCVarBool( "ui_retained" ) ) {
+		return;
+	}
+	const bool saving = !idStr::Icmp( args.Argv( 1 ), "save" );
+	if ( !saving && idStr::Icmp( args.Argv( 1 ), "load" ) ) {
+		return;
+	}
+	sessLocal.StartMenu( );
+	sessLocal.UpdateRetainedHome( );
+	sessLocal.BeginRetainedPage( saving ? "saveGame" : "loadGame" );
+}
+
 // Keep key names tokenized. A name containing a delimiter must remain
 // display data when crossing from the engine to the game DLL.
 static void Session_ControlNames( const idCmdArgs & ) {

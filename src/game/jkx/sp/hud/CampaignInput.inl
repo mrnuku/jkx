@@ -38,6 +38,19 @@ void jkxCampaign::OpenNamed( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( !idStr::Icmp( name, "ingameControlsMenu" ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicControls open" );
+		return;
+	}
+	const bool save = !idStr::Icmp( name, "ingamesavemenu" );
+	if ( save || !idStr::Icmp( name, "ingameloadmenu" ) ) {
+		if ( player->health > 0 && cvarSystem->GetCVarBool( "ui_retained" ) &&
+			 !cvarSystem->GetCVarInteger( "ui_classicControls" ) ) {
+			CloseCampaignOverlay( *player );
+			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, save ? "classicStorage save\n" : "classicStorage load\n" );
+		}
+		return;
+	}
 	static const char *const pages[] = { "datapadMissionMenu", "datapadWeaponsMenu", "datapadInventoryMenu",
 										 "datapadForcePowersMenu", "datapadMovesMenu" };
 	for ( int i = 0; i < 5; ++i ) {

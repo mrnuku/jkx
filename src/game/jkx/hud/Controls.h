@@ -20,12 +20,19 @@ struct controls_t {
 		return ControlCount( group, academy, multiplayer );
 	}
 
+	static const char *Prefix( int groupIndex ) {
+		static const char *const prefixes[ ControlGroups ] = { "row",	   "attack",	"weapon", "force",
+															   "forceAlt", "inventory", "quick",  "other" };
+		return prefixes[ groupIndex ];
+	}
+
 	const char *Slot( int index ) const {
+		if ( index >= 0 ) {
+			return va( "%s%d", Prefix( group ), index );
+		}
 		switch ( index ) {
 			case -7:
 				return "weapons";
-			case -6:
-				return "attack";
 			case -5:
 				return "heading";
 			case -4:
@@ -37,7 +44,7 @@ struct controls_t {
 			case -1:
 				return "movement";
 			default:
-				return va( "%s%d", group == 0 ? "row" : group == 1 ? "attack" : "weapon", index );
+				return Prefix( ControlTab( index ) );
 		}
 	}
 };

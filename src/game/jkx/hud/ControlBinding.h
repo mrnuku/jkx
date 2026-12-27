@@ -26,22 +26,52 @@ constexpr int StepControl( int row, int step, int count = ControlRows ) {
 	return ( row + ( step < 0 ? -1 : 1 ) + count ) % count;
 }
 
-// Button hit targets remain independent of the selected group's binding list.
+// Keep the focus IDs of the original three binding groups. The other
+// negative IDs belong to the description, resume, back and heading items.
+constexpr int ControlGroups	  = 8;
+constexpr int ControlLimit	  = 15;
+constexpr int FirstControlTab = -ControlGroups - 4;
+
 constexpr int ControlTab( int focus ) {
-	return focus == -1 ? 0 : focus == -6 ? 1 : focus == -7 ? 2 : -1;
+	return focus == -1 ? 0 : focus <= -6 && focus >= FirstControlTab ? -focus - 5 : -1;
 }
 
-constexpr int ControlGroups = 3;
-constexpr int ControlLimit	= 13;
-
 constexpr int ControlCount( int group, bool academy, bool multiplayer ) {
-	if ( group == 0 ) {
-		return ControlRows;
+	// PC itemDef order within each group. Academy folds inventory cycling
+	// into interaction in MP and has no separate inventory binding page.
+	switch ( group ) {
+		case 0:
+			return ControlRows;
+		case 1:
+			return academy ? ( multiplayer ? 11 : 8 ) : ( multiplayer ? 8 : 9 );
+		case 2:
+			return academy ? 13 : 12;
+		case 3:
+			return multiplayer ? 7 : academy ? 15 : 10;
+		case 4:
+			return multiplayer ? 10 : 0;
+		case 5:
+			return academy ? 0 : multiplayer ? 7 : 8;
+		case 6:
+			return multiplayer ? 0 : 5;
+		case 7:
+			return academy ? ( multiplayer ? 12 : 1 ) : multiplayer ? 5 : 0;
+		default:
+			return 0;
 	}
-	if ( group == 1 ) {
-		return academy ? ( multiplayer ? 11 : 8 ) : ( multiplayer ? 8 : 9 );
+}
+
+constexpr int StepControlTab( int group, int step, bool academy, bool multiplayer ) {
+	if ( !step ) {
+		return group;
 	}
-	return group == 2 ? ( academy ? 13 : 12 ) : 0;
+	for ( int i = 0; i < ControlGroups; ++i ) {
+		group = StepControl( group, step, ControlGroups );
+		if ( ControlCount( group, academy, multiplayer ) > 0 ) {
+			return group;
+		}
+	}
+	return -1;
 }
 
 // Campaign Item_Bind_HandleKey greys the other items while waiting.

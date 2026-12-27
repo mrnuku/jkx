@@ -24,8 +24,10 @@ void jkx::DrawControls( ) {
 									  declManager->FindMaterial( "jk2/controls/menu2b" ) );
 	}
 	const char *desc = "";
-	for ( int i = -7; i < state->Count( ); ++i ) {
-		if ( i == -2 && !state->waiting ) {
+	for ( int i = FirstControlTab; i < state->Count( ); ++i ) {
+		const int group = ControlTab( i );
+		if ( ( i == -2 && !state->waiting ) ||
+			 ( group >= 0 && !ControlCount( group, state->academy, state->multiplayer ) ) ) {
 			continue;
 		}
 		const idStr slot   = state->Slot( i );
@@ -47,11 +49,11 @@ void jkx::DrawControls( ) {
 			color.w = 1;
 		}
 		// Both controlbutton actions restore the title color on siblings.
-		const int tab = ControlTab( i );
-		if ( tab >= 0 ) {
-			color = tab == state->group ? colorWhite
-					: state->academy	? idVec4( 1, .682f, 0, 1 )
-										: idVec4( .64f, .65f, 1, 1 );
+
+		if ( group >= 0 ) {
+			color = group == state->group ? colorWhite
+					: state->academy	  ? idVec4( 1, .682f, 0, 1 )
+										  : idVec4( .64f, .65f, 1, 1 );
 		}
 		if ( action >= 0 && !ControlCommand( action ) ) {
 			color *= .5f;
