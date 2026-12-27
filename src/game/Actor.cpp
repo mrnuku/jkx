@@ -3556,18 +3556,23 @@ void idActor::CheckDeathObjectives( void )
 	}
 }
 
-static void CheckScriptDeath( idActor &actor, int before, bool bypass ) {
-	if ( actor.health > 0 || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !actor.IsType( jkxNPC::Type ) ||
-		 !jkx::ScriptSurvives( before, actor.health, actor.spawnArgs.GetBool( "script_undying" ), bypass ) ) {
+static void CheckScriptDeath( idActor &actor, const idEntity *attacker, int before, bool bypass, bool noKill ) {
+	if ( actor.health > 0 || before <= 0 ||
+		 jkx::CampaignTitle( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::TITLE_UNSET ||
+		 !actor.IsType( jkxNPC::Type ) ) {
 		return;
 	}
-	// The linked Rosh phase already prevented lethal damage in AdjustHealthByDamage.
-	const idStr callback = actor.spawnArgs.GetString( "death_function" );
-	if ( !callback.IsEmpty( ) ) {
-		const function_t *function = FindTargetScript( callback, actor );
-		if ( function ) {
-			RunTargetScript( function, &actor, callback, actor );
-		}
+	jkxNPC	  &npc			 = static_cast<jkxNPC &>( actor );
+	const bool playerHitAlly = attacker == gameLocal.GetLocalPlayer( ) && npc.ReceivesAlliedHit( attacker );
+	if ( !jkx::ScriptSurvives( before, actor.health, actor.spawnArgs.GetBool( "script_undying" ), bypass, playerHitAlly,
+							   noKill ) ) {
+		return;
+	}
+	const bool opposingClient =
+		attacker && attacker->IsType( idActor::Type ) && static_cast<const idActor *>( attacker )->team != actor.team;
+	const bool twin = actor.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( actor ).RoshTwinPresentJK3SP( );
+	if ( jkx::ScriptDeathCallbackSP( opposingClient, twin ) ) {
+		npc.ActivateBehaviorSlot( "death_function" );
 	}
 	actor.health = 1;
 }
@@ -3845,7 +3850,8 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 				 ? jkx::TeamHealthDamage( sameTeam, team == TEAM_MARINE, false, attacker == this, false, alliedSplash )
 				 : !alliedSplash ) {
 			AdjustHealthByDamage( damage );
-			CheckScriptDeath( *this, oldHealth, inflictor->spawnArgs.GetBool( "walkway_hurt" ) );
+			CheckScriptDeath( *this, attacker, oldHealth, inflictor->spawnArgs.GetBool( "walkway_hurt" ),
+							  damageDef->GetBool( "saberNoKill" ) );
 		}
 		// openQ4 MP-26: hit feedback (hitmarkers, hit sounds, damage numbers)
 		// and Vampiric Damage when a fighter hits a living Horde monster
@@ -3988,7 +3994,7 @@ void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3
 
 	const int oldHealth = health;
 	AdjustHealthByDamage( damage );
-	CheckScriptDeath( *this, oldHealth, false );
+	CheckScriptDeath( *this, attacker, oldHealth, false, false );
 	if ( health <= 0 ) {
 		if ( campaign != jkx::TITLE_UNSET && oldHealth > 0 ) {
 			spawnArgs.Delete( "script_vampire" );

@@ -120,7 +120,16 @@ private:
 	void CheckPilotMP( );
 	void CheckPilotTimeoutJK3( );
 	void Event_VehicleSpawnScript( );
-	static constexpr int maxPassengers					= 10;
+	static constexpr int maxPassengers = 10;
+
+	// Presentation history only. Seed from the live seat after a restore.
+	struct seatCamera_t {
+		idVec3 target;
+		idVec3 eye;
+		int	   rider = 0;
+		int	   time	 = -1;
+		float  yaw	 = 0.0f;
+	} seatCamera[ maxPassengers + 1 ];
 	int					 passengerLife[ maxPassengers ] = { };
 	int BoardPassengerMP( idActor &driver );
 	bool PromotePassengerMP( );

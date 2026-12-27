@@ -1,6 +1,14 @@
 #pragma once
 
+class idVec3;
+
 namespace jkx {
+void ChasePoint( idVec3 &current, const idVec3 &ideal, float damp, float elapsed );
+
+constexpr float ChaseRangeJK3( float range ) {
+	return range == 80.0f ? 90.0f : range;
+}
+
 constexpr float FallTiltSP( int length, int remaining, bool recovering ) {
 	const int progress = recovering ? remaining : length - remaining;
 	if ( length <= 0 || progress <= 0 ) {

@@ -60,7 +60,7 @@ static bool RotorMaterial( flybyMedia_t &media, idDict &materials, const idStr &
 }
 
 static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const idStr &path, bool arena,
-							const char *emitter = NULL ) {
+							const char *emitter = NULL, const char *const *alternatives = NULL ) {
 	const float *size = stage.size;
 	if ( stage.shake ) {
 		fx +=
@@ -68,11 +68,12 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 				stage.life[ 1 ] * 0.001f, stage.bounce[ 0 ], stage.bounce[ 1 ], stage.radius[ 0 ], stage.radius[ 1 ] );
 		return;
 	}
-	const float a = stage.gravity[ 0 ];
-	const float b = stage.gravity[ 1 ];
-	fx += va( "spawner \"stage%d\" { count %g,%g\n%s { duration %g,%g ravenGravity %g,%g\n", i, stage.count[ 0 ],
-			  stage.count[ 1 ], stage.model ? "model" : "line", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
-			  Min( a, b ), Max( a, b ) );
+	RunnerBurst( fx, stage, "stage", i );
+	fx += va( "\n%s { duration %g,%g ravenGravity %g,%g\n", stage.model ? "model" : "line", stage.life[ 0 ] * 0.001f,
+			  stage.life[ 1 ] * 0.001f, stage.gravity[ 0 ], stage.gravity[ 1 ] );
+	if ( !arena && stage.physics ) {
+		fx += "ravenImpact\n";
+	}
 	if ( emitter ) {
 		fx += emitter;
 	} else {
@@ -84,8 +85,19 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 							   va( "md3_%08x_md3_0/material", MD4_BlockChecksum( path.c_str( ), path.Length( ) ) );
 		const idStr model	 = StaticModelPath( path, idVec3( 1, 1, 1 ) );
 		fx += "material \"" + material + "\" model \"" + model + "\"\n";
+		// FxScheduler::CreateEffect chooses the mesh separately for each
+		// emitter, even when the entire burst is due on the same frame.
+		for ( int j = 1; j < stage.refCount; ++j ) {
+			fx += "ravenModel \"" + StaticModelPath( stage.refs[ j ], idVec3( 1, 1, 1 ) ) + "\"\n";
+		}
+		if ( !arena && outputNamespace.academy ) {
+			fx += "ravenSpinDamping 0.6\n";
+		}
 	} else {
 		fx += "blend add material \"" + path + "\"\n";
+		for ( int j = 1; alternatives && j < stage.refCount; ++j ) {
+			fx += va( "ravenMaterial \"%s\"\n", alternatives[ j - 1 ] );
+		}
 		fx += "ravenTail\n";
 		char text[ 96 ];
 		stage.lengthCurve.WriteDirective( text, "ravenLengthCurve", false );
@@ -111,10 +123,9 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 		float delta[ 6 ];
 		for ( int j = 0; j < 6; ++j ) {
 			angles[ j ] = stage.angles[ j ] / 360.0f;
-			// A live emitter updates its sampled angleDelta each 100 ms of
-			// elapsed time. Ordinary BSE models use a lifetime rotation instead.
-			delta[ j ] =
-				emitter ? stage.angleDelta[ j ] / 360.0f : stage.angleDelta[ j ] * stage.life[ j / 3 ] / 36000.0f;
+			// CEmitter::UpdateAngles advances angleDelta per 100 ms, including
+			// plain debris with no child trail.
+			delta[ j ] = stage.angleDelta[ j ] / 360.0f;
 		}
 		RunnerVector( fx, "rotate", angles );
 		fx += "} motion { rotate { envelope linear } } end { ";
@@ -142,18 +153,9 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 	if ( !ReadRunnerGraph( media.assets, source, stages, count, media.work, true ) ) {
 		return false;
 	}
-	int choices = 1;
 	for ( int i = 0; i < count; ++i ) {
 		const runnerStage_t &stage = stages[ i ];
 		if ( stage.light || stage.sound || ( stage.shake && stage.refCount ) ) {
-			return false;
-		}
-		// Sprite materials are sampled per birth. Only model and line
-		// primitives still need distinct native effect declarations.
-		if ( stage.model || stage.tail ) {
-			choices *= Max( 1, stage.refCount );
-		}
-		if ( choices > 8 ) {
 			return false;
 		}
 		for ( int j = 0; j < stage.refCount; ++j ) {
@@ -168,40 +170,26 @@ static bool RotorGraph( flybyMedia_t &media, const char *leaf, idDict &materials
 	}
 	const idStr name = "effects/" + media.root + ( campaignBank ? "/" : "_" ) + leaf;
 	def += va( "\"fx_%s\" \"%s\"\n", leaf, name.c_str( ) );
-	if ( choices > 1 ) {
-		def += va( "\"fx_%s_choices\" \"%d\"\n", leaf, choices );
-	}
-	for ( int k = 0; k < choices; ++k ) {
-		// Native effects are unique-file declarations. MiscModelExplosion
-		// chooses a numbered spawn key before looking up the effect.
-		idStr effect = name;
-		if ( k ) {
-			effect += va( "_%d", k );
-			def += va( "\"fx_%s_%d\" \"%s\"\n", leaf, k, effect.c_str( ) );
+	idStr fx = "effect " + name + "\n{\nsize 512\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.model || stage.shake ) {
+			RotorPrimitive( fx, stage, i, stage.refs[ 0 ], arena );
+			continue;
 		}
-		idStr fx	 = "effect " + effect + "\n{\nsize 512\n";
-		int	  choice = k;
-		for ( int i = 0; i < count; ++i ) {
-			const runnerStage_t &stage = stages[ i ];
-			if ( stage.model || stage.tail || stage.shake ) {
-				const int	 alternatives = Max( 1, stage.refCount );
-				const idStr &ref		  = stage.refs[ choice % alternatives ];
-				choice /= alternatives;
-				RotorPrimitive( fx, stage, i, stage.tail ? materials.GetString( ref ) : ref.c_str( ), arena );
-			} else {
-				const char *shaders[ 3 ] = { };
-				for ( int j = 1; j < stage.refCount; ++j ) {
-					shaders[ j - 1 ] = materials.GetString( stage.refs[ j ] );
-				}
-				RunnerParticle( fx, stage, i, materials.GetString( stage.refs[ 0 ] ), arena, shaders );
-			}
+		const char *shaders[ 3 ] = { };
+		for ( int j = 1; j < stage.refCount; ++j ) {
+			shaders[ j - 1 ] = materials.GetString( stage.refs[ j ] );
 		}
-		fx += "}\n";
-		if ( !PublishSceneMedia( effect + ".fx", fx.c_str( ), fx.Length( ), media.output, media.owned ) ) {
-			return false;
+		const char *material = materials.GetString( stage.refs[ 0 ] );
+		if ( stage.tail ) {
+			RotorPrimitive( fx, stage, i, material, arena, NULL, shaders );
+		} else {
+			RunnerParticle( fx, stage, i, material, arena, shaders );
 		}
 	}
-	return true;
+	fx += "}\n";
+	return PublishSceneMedia( name + ".fx", fx.c_str( ), fx.Length( ), media.output, media.owned );
 }
 
 static bool ExportRotorEffects( assetSet_t &assets, const idStr &root, idStr &def, uint64_t &work, uint64_t &output,

@@ -2,6 +2,8 @@
 #include "Mount.h"
 #include "../sp/camera/Interface.h"
 #include "Camera.h"
+#include "../gamesys/View.h"
+#include "../jk3mp/vehicle/Hyperspace.h"
 #include "Volley.h"
 #include "../sp/camera/MatrixFocus.h"
 #include "../sp/camera/TimeView.h"
@@ -417,6 +419,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 			return false;
 		}
 		passengerLife[ position - 1 ] = 0;
+		seatCamera[ position ].time	  = -1;
 		spawnArgs.SetInt( "reboardAfter", gameLocal.time + 1000 );
 		return true;
 	}
@@ -437,6 +440,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	if ( !rvVehicleAnimated::RemoveDriver( position, force ) ) {
 		return false;
 	}
+	seatCamera[ 0 ].time = -1;
 	if ( legacy && previous && health > 0 ) {
 		SetWalkerHatch( true );
 		PlayMountSound( *this, "snd_hatchOpen", SND_CHANNEL_BODY );
@@ -596,11 +600,27 @@ static idMat3 SeatFocusAxisJK3MP( const idVec3 &target, const idVec3 &eye, const
 	return direction.ToAngles( ).ToMat3( );
 }
 
+// CG_CalcIdealThirdPersonViewTarget and G_EstimateCamPos both lift the
+// rider's origin along world Z, even when the vehicle banks. Native eye
+// height includes the translation from Raven's origin to the foot plane.
+static idVec3 SeatFocusJK3( const idActor &rider ) {
+	return rider.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, rider.EyeHeight( ) );
+}
+
 void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	const rvVehiclePosition *seat		= GetPosition( position );
 	idAngles				 angles		= seat->fl.inputValid ? seat->mInputAngles : viewAxis.ToAngles( );
 	const bool				 arena		= gameLocal.isMultiplayer;
 	const bool				 freeFlight = UnrestrainedPitchRollJK3MP( );
+	const idActor			*rider		= seat->GetDriver( );
+	const bool	  chase = !freeFlight && GetGameTitle( ) == jkx::GAME_JK3 && rider && rider->IsType( idPlayer::Type ) &&
+						  position >= 0 && position <= maxPassengers;
+	seatCamera_t *history = chase ? &seatCamera[ position ] : NULL;
+	const int	  riderId = chase ? gameLocal.GetSpawnId( rider ) : 0;
+	const int elapsed = history ? jkx::SeatElapsedJK3( gameLocal.time, history->time, riderId, history->rider ) : -1;
+	if ( freeFlight && position >= 0 && position <= maxPassengers ) {
+		seatCamera[ position ].time = -1;
+	}
 	// CG_CalcViewValues uses the predicted hull here. Pilot input leads the
 	// bank and can differ from the actual orientation during a forced turn.
 	if ( freeFlight ) {
@@ -613,10 +633,16 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 							 : configured ? jkx::StrafeRangeJK3MP( spawnArgs.GetFloat( "veh_cameraRange" ), strafe )
 										  : pm_thirdPersonRange.GetFloat( );
 	float		vertical = configured ? spawnArgs.GetFloat( "veh_cameraVertOffset" ) : pm_thirdPersonHeight.GetFloat( );
+	if ( !legacy && !configured && ( chase || freeFlight ) ) {
+		range = jkx::ChaseRangeJK3( range );
+		vertical += 16.0f;
+	}
 	const float lateral =
 		arena && configured
 			? jkx::SeatLeftOffsetJK3MP( jkx::StrafeOffsetJK3MP( spawnArgs.GetFloat( "veh_cameraHorzOffset" ), strafe ),
 										freeFlight )
+		: GetGameTitle( ) == jkx::GAME_JK3
+			? jkx::SeatLeftOffsetJK3MP( cvarSystem->GetCVarFloat( "cg_thirdPersonHorzOffset" ), freeFlight )
 			: 0;
 	float		 yaw   = pm_thirdPersonAngle.GetFloat( );
 	const idMat3 local = angles.ToMat3( );
@@ -627,6 +653,8 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 		angles.pitch	  = pitch - pitch * 0.75f;
 	} else if ( configured ) {
 		angles.pitch += spawnArgs.GetFloat( "veh_cameraPitchOffset" );
+	} else if ( chase || freeFlight ) {
+		angles.pitch += cvarSystem->GetCVarFloat( "cg_thirdPersonPitchOffset" );
 	}
 	if ( !arena && configured && gameLocal.time > turboTime &&
 		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
@@ -655,24 +683,69 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	}
 	angles.yaw += yaw;
 	if ( !freeFlight ) {
-		angles.pitch = idMath::ClampFloat( -80, 80, idMath::AngleNormalize180( angles.pitch ) );
+		const float limit = chase ? jkx::SeatPitchLimitJK3( arena, elapsed < 0 ) : 80.0f;
+		angles.pitch	  = idMath::ClampFloat( -limit, limit, idMath::AngleNormalize180( angles.pitch ) );
 	}
 	axis = angles.ToMat3( );
-	const idVec3 pivot =
-		physicsObj.GetOrigin( ) +
-		( !freeFlight && seat->fl.driverVisible ? seat->mDriverOffset + idVec3( 0, 0, 30 ) : vec3_origin ) * viewAxis;
+	idVec3 pivot = physicsObj.GetOrigin( );
+	if ( chase ) {
+		pivot = SeatFocusJK3( *rider );
+	} else if ( freeFlight && rider ) {
+		// CG_OffsetFighterView starts at ps.origin without adding viewheight.
+		pivot	= rider->GetPhysics( )->GetOrigin( );
+		pivot.z = jkx::VehicleOriginHeightJK3( pivot.z );
+	} else if ( seat->fl.driverVisible ) {
+		pivot += ( seat->mDriverOffset + idVec3( 0, 0, 30 ) ) * viewAxis;
+	}
 	// Free flight lifts in the banked fighter frame before pulling back along the camera axis.
 	const idVec3 ideal =
 		pivot + ( freeFlight ? local[ 2 ] * vertical + local[ 1 ] * lateral : idVec3( 0, 0, vertical ) );
 	const idBounds camera( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
 	trace_t		   trace;
-	gameLocal.TraceBounds( this, trace, pivot, ideal, camera, MASK_SOLID | CONTENTS_PLAYERCLIP, this );
+	idVec3		   focus = ideal;
+	idVec3		   eye	 = ideal - axis[ 0 ] * range;
+	if ( history ) {
+		// CG_UpdateThirdPersonTargetDamp keeps a mounted MP focus tight.
+		// Campaign smooths both endpoints independently in real time.
+		const float setting	   = cvarSystem->GetCVarFloat( "cg_thirdPersonCameraDamp" );
+		float		interval   = float( elapsed );
+		float		targetDamp = 1.0f;
+		float		cameraDamp;
+		if ( arena ) {
+			cameraDamp = jkx::SeatDampingJK3MP( setting, jkx::InHyperspaceJK3MP( gameLocal.time, hyperSpaceTime ) );
+		} else {
+			const idEntity *ground = physicsObj.GetGroundEntity( );
+			const bool		moving = ground && ground->IsType( idMover::Type ) &&
+									 ground->GetPhysics( )->GetLinearVelocity( ).LengthSqr( ) > 0;
+			interval   = jkx::ChaseIntervalSP( moving ? -1 : elapsed,
+											   cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( ) );
+			targetDamp = cvarSystem->GetCVarFloat( "cg_thirdPersonTargetDamp" );
+			const float turn = idMath::Fabs( idMath::AngleNormalize180( angles.yaw - history->yaw ) );
+			cameraDamp		 = jkx::ChaseDamping( true, setting, angles.pitch, jkx::ChaseStiffness( turn, elapsed ) );
+		}
+		jkx::ChasePoint( history->target, focus, targetDamp, interval );
+		jkx::ChasePoint( history->eye, eye, cameraDamp, interval );
+		focus = history->target;
+		eye	  = history->eye;
+	}
+	gameLocal.TraceBounds( this, trace, pivot, focus, camera, MASK_SOLID | CONTENTS_PLAYERCLIP, this );
 	const idVec3 target = trace.endpos;
-	gameLocal.TraceBounds( this, trace, target, ( freeFlight ? target : ideal ) - axis[ 0 ] * range, camera,
+	gameLocal.TraceBounds( this, trace, target, freeFlight ? target - axis[ 0 ] * range : eye, camera,
 						   MASK_SOLID | CONTENTS_PLAYERCLIP, this );
 	origin = trace.endpos;
+	if ( history ) {
+		history->time	= gameLocal.time;
+		history->rider	= riderId;
+		history->yaw	= angles.yaw;
+		history->target = target;
+		history->eye	= origin;
+	}
 	if ( arena && !freeFlight ) {
 		axis = SeatFocusAxisJK3MP( target, origin, axis[ 0 ] );
+		origin += axis[ 1 ] * lateral;
+	} else if ( history ) {
+		const idVec3 ray = target - origin;
+		axis			 = ( ray.LengthSqr( ) < 1.0f ? axis[ 0 ] : ray ).ToAngles( ).ToMat3( );
 		origin += axis[ 1 ] * lateral;
 	}
 }

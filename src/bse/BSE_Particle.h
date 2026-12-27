@@ -818,6 +818,11 @@ public:
 					return mMaterialChoices;
 				}
 
+				// Raven's emitter may carry just a model, without a child trail.
+				bool IsRavenEmitter( ) const {
+					return mType == PTYPE_MODEL && ( mRavenEmitter || GetFlag( PTFLAG_RAVEN_CLOCK ) );
+				}
+
 				const idMaterial *MaterialChoice( int slot ) const {
 					return slot ? mAlternates[ slot - 1 ] : mMaterial;
 				}

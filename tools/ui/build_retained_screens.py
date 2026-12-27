@@ -3773,6 +3773,7 @@ def campaign_document(campaigns: bool) -> dict:
             doc.events[event] = [{"op": "playTimeline", "timeline": event}, *by_language(doc, "crumbEnter", fits)]
         doc.events["subpageReturn"] = [{"op": "playTimeline", "timeline": "subpageReturn"}]
     import retained_menu_levels
+    import retained_jedi
     if campaigns:
         title_node = titles_group["children"][1]
         title_node["properties"]["left"] = length(0)
@@ -3784,6 +3785,7 @@ def campaign_document(campaigns: bool) -> dict:
         *lit_field("field", 0.7), *bands, content, titles_group,
         # The pages' prompt bar, as legends: the page's own BACK is its button.
         page_prompts(doc, in_canvas=False),
+        *([] if campaigns else [retained_jedi.new_game(doc)]),
     ])))
     result["canvas"]["minWidth"] = 960
     return result

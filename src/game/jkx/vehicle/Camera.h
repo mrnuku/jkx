@@ -1,6 +1,20 @@
 #pragma once
 
 namespace jkx {
+// CG_UpdateThirdPersonCameraDamp chooses a tight camera for vehicles
+// inside the nonzero cvar branch. Zero holds the eye until a reset.
+constexpr float SeatDampingJK3MP( float setting, bool hyperspace ) {
+	return hyperspace || setting != 0.0f ? 1.0f : 0.0f;
+}
+
+constexpr int SeatElapsedJK3( int now, int last, int rider, int previous ) {
+	return rider != previous || last <= 0 || last > now ? -1 : now - last;
+}
+
+constexpr float SeatPitchLimitJK3( bool arena, bool reset ) {
+	return arena && !reset ? 80.0f : 89.0f;
+}
+
 constexpr float SeatHeight( float pitch, bool legacy ) {
 	const float top	   = legacy ? 300.0f : 130.0f;
 	const float bottom = legacy ? 0.0f : -170.0f;

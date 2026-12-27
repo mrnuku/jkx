@@ -93,8 +93,9 @@ bool rvSegmentTemplate::Compare(const rvSegmentTemplate& a) const
 		return false;
 	}
 
-	// Sound segments intentionally ignore local time ranges.
-	if (mSegType != SEG_SOUND) {
+	// Native sound segments ignore local time ranges. Raven pulses carry
+	// an authored delay independently of the sample's play length.
+	if ( mSegType != SEG_SOUND || GetRavenBurst( ) ) {
 		if (mLocalStartTime != a.mLocalStartTime || mLocalDuration != a.mLocalDuration) {
 			return false;
 		}
@@ -313,6 +314,11 @@ void rvSegmentTemplate::SetMinDuration(rvDeclEffect* effect)
 
 bool rvSegmentTemplate::Finish(rvDeclEffect* effect)
 {
+	if ( mSegType == SEG_SOUND && GetRavenBurst( ) &&
+		 ( !mSoundShader || GetSoundLooping( ) ||
+		   !( mCount.x >= 0 && mCount.x <= 1 && mCount.y >= 0 && mCount.y <= 1 ) ) ) {
+		return false;
+	}
 	rvParticleTemplate* v3; // edi
 	int v5; // ecx
 	float v6; // [esp+4h] [ebp-4h]
@@ -611,7 +617,8 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 			lexer->ExpectTokenString(",");
 			mFreqShift.y = lexer->ParseFloat();
 		} else if ( !token.Icmp( "ravenBurst" ) || !token.Icmp( "ravenEvenBurst" ) ) {
-			if ( ( mSegType != SEG_SPAWNER && ( mSegType != SEG_DECAL || token.Icmp( "ravenBurst" ) ) ) ||
+			if ( ( mSegType != SEG_SPAWNER &&
+				   ( ( mSegType != SEG_DECAL && mSegType != SEG_SOUND ) || token.Icmp( "ravenBurst" ) ) ) ||
 				 GetRavenBurst( ) ) {
 				return false;
 			}

@@ -2901,6 +2901,28 @@ int main() {
         loading.state["loading_mp"] = "1"; const size_t events = loading.named.size(); commonObject.time += 6000;
         s.PublishRetainedLoadingTip(false); s.PublishRetainedLoadingTip(true); CHECK(loading.named.size() == events);
     }
+    {
+        auto s = Session(true); s.OpenCampaignSelector(false); auto* page = s.guiActive;
+        cvarSystemObject.strings["fs_game"]="jkx";
+        cvarSystemObject.strings["cg_hudStyle"]="classic";
+        fileSystemObject.textFiles["maps/jk3/yavin1.proc"]="proc";
+        s.HandleRetainedSessionRequest(page,"campaigns");
+        CHECK(page->named.back()=="jkShow" && page->state["jk.academy"]=="1" && page->state["jk.rank"]=="1");
+        s.HandleRetainedSessionRequest(page,"campaignNew");
+        CHECK(s.started.empty());
+        page->state["jk.open"]="1";
+        page->state["jk.rank"]="3";
+        s.HandleRetainedSessionRequest(page,"campaignNew");
+        CHECK(s.started.size()==1 && s.started.back()=="jk3/yavin1" && cvarSystemObject.GetCVarInteger("handicap")==50);
+        fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
+        s.HandleRetainedSessionRequest(page,"campaigns");
+        CHECK(page->state["jk.both"]=="1" && page->state["jk.academy"]=="0");
+        s.HandleRetainedSessionRequest(page,"campaignNew");
+        CHECK(s.started.back()=="jk2/kejim_post" && cvarSystemObject.GetCVarInteger("handicap")==100);
+        fileSystemObject.textFiles.clear();
+        cvarSystemObject.strings.erase("fs_game");
+        cvarSystemObject.strings.erase("cg_hudStyle");
+    }
     {   // Fourth level: Campaign's choice and its two children, NEW GAME and
         // CHAPTERS; cancellation, draft settings and Start.
         auto s = Session(true); s.OpenCampaignSelector(true); auto* parent = s.guiActive;

@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL240.** [Classic campaign selection and emitter timing](../jkx-presentation-source-inventory.md#xl240-classic-campaign-selection), [script thresholds](../jkx-mission-source-inventory.md#xl240-campaign-thresholds) and [mounted camera](../jkx-vehicle-source-inventory.md#xl240-rider-focus) passed focused checks. Live qualification remains pending.
+
 **XL230.** [Classic server information, target replication and explosion feedback](../jkx-presentation-source-inventory.md#xl230-server-information), [campaign protection and arena aliases](../jkx-mission-source-inventory.md#xl230-protection-and-targets) and [Rancor pain](../jkx-npc-source-inventory.md#xl230-rancor-pain) passed grouped checks. Live qualification remains pending.
 
 **XL220.** [RmlUi character layers, arena feedback, effects and scale](../jkx-presentation-source-inventory.md#xl220-classic-layers-and-dependencies), [mechanical attacks and capture](../jkx-npc-source-inventory.md#xl220-mechanical-attacks-and-capture), [team votes](../jkx-modes-source-inventory.md#xl220-team-rule-votes) and [retail media gates](../jkx-world-source-inventory.md#xl220-retail-media-gates). Native fixtures passed. Live checks remain grouped.

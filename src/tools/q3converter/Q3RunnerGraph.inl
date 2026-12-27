@@ -136,7 +136,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 	idToken key;
 	while ( lex.ReadToken( &key ) ) {
 		if ( key == "}" ) {
-			return ( stage.light || stage.shake || stage.refCount > 0 ) && stage.count[ 0 ] >= 0 &&
+			return ( !stage.sound || RunnerSoundPulse( stage.count[ 0 ], stage.count[ 1 ] ) ) &&
+				   ( stage.light || stage.shake || stage.refCount > 0 ) && stage.count[ 0 ] >= 0 &&
 				   stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 && stage.count[ 1 ] <= 1024 &&
 				   stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
 		}

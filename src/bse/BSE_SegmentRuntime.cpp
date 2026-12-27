@@ -584,7 +584,7 @@ void rvSegment::UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, flo
 			remove = effect->GetStopped();
 		}
 		else {
-			const bool emitter = st->mParticleTemplate.mRavenEmitter != NULL;
+			const bool emitter = st->mParticleTemplate.IsRavenEmitter( );
 			if ( p->Expired( time ) ) {
 				if ( !emitter || !effect->GetStopped( ) ) {
 					p->CheckTimeoutEffect( effect, st, time );

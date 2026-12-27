@@ -372,7 +372,7 @@ void rvParticle::AdmitBirth( rvBSE *effect, rvSegment *segment, rvParticleTempla
 	// uses its current attachment transform and receives zero lateness.
 	FinishSpawn( effect, segment, time, mFraction, vec3_origin, mat3_identity );
 	const bool moving =
-		pt->GetType( ) == PTYPE_SPRITE || pt->GetType( ) == PTYPE_ORIENTED || pt->mRavenTail || pt->mRavenEmitter;
+		pt->GetType( ) == PTYPE_SPRITE || pt->GetType( ) == PTYPE_ORIENTED || pt->mRavenTail || pt->IsRavenEmitter( );
 	if ( moving && !GetLocked( ) && lateMsec > 0 ) {
 		for ( int i = 0; i < 3; ++i ) {
 			openq4::bse::RavenLateMotion( mInitPos[ i ], mVelocity[ i ], mAcceleration[ i ], lateMsec );
@@ -1062,7 +1062,7 @@ void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birt
 	if ( MaterialIndex( ) ) {
 		SetModel( pt->mAlternateModels[ MaterialIndex( ) - 1 ] );
 	}
-	if ( pt->mRavenEmitter ) {
+	if ( pt->IsRavenEmitter( ) ) {
 		// FxScheduler adds the heading of the effect's forward vector to
 		// the sampled Euler angles. A basis multiplication would add roll.
 		emitterAngles = mInitAxis[ 0 ].ToAngles( );
@@ -1086,7 +1086,7 @@ void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, flo
 		emitterAngles[ i ] += openq4::bse::EmitterSpinStep( emitterRate[ i ], effect->GetPresentationStep( ),
 															old == emitterPosition, pt->mRavenSpinDamping );
 	}
-	if ( !game || !effect->GetInConnectedArea( ) || GetStationary( ) ) {
+	if ( !pt->mRavenEmitter || !game || !effect->GetInConnectedArea( ) || GetStationary( ) ) {
 		mLastTrailTime = time;
 		return;
 	}
@@ -1823,7 +1823,7 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 	UnpackColor( rgba, rgbaBytes );
 
 	idMat3 transform;
-	if ( pt->mRavenEmitter ) {
+	if ( pt->IsRavenEmitter( ) ) {
 		transform = BuildInitToCurrentAxis( effect, emitterAngles.ToMat3( ) );
 	} else {
 		BSE_AnglesToMat3( rotation[ 0 ], rotation[ 1 ], rotation[ 2 ], transform, bse_fastTrig.GetBool( ) );

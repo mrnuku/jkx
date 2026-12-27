@@ -255,6 +255,7 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 		} else if ( !idStr::Icmp( field, "SET_VAMPIRE" ) ) {
 			if ( client ) {
 				spawnArgs.SetBool( "script_vampire", enabled );
+				UpdateVisuals( );
 			}
 		} else {
 			handled = false;

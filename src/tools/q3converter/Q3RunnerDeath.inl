@@ -21,7 +21,9 @@ static bool ExportRunnerHead( const char *base, assetSet_t &assets, const idStr 
 		 !media.Audio( "_land", landing[ 0 ].refs[ 0 ] ) ) {
 		return false;
 	}
-	const idStr land = "effect " + name + "_land\n{\nsound \"land\" { soundShader \"sound/" + root + "_land\" }\n}\n";
+	idStr land = "effect " + name + "_land\n{\n";
+	RunnerSound( land, landing[ 0 ], root + "_land" );
+	land += "}\n";
 	if ( !PublishSceneMedia( name + "_land.fx", land.c_str( ), land.Length( ), output, owned ) ) {
 		return false;
 	}
@@ -66,14 +68,6 @@ static bool ExportRunnerHead( const char *base, assetSet_t &assets, const idStr 
 		const idStr child	= i ? name + "_death" : name;
 		idStr		fx		= "effect " + child + "\n{\nsize 4096\n";
 		idStr		binding = va( "ravenEmitter %d %g \"%s\"\n", half, stage.density[ 0 ], smoke.c_str( ) );
-		// Academy campaign dampens a resting emitter faster than the two
-		// arena clients and Outcast. Apply the rate once per presentation.
-		if ( !arena && outputNamespace.academy ) {
-			binding += "ravenSpinDamping 0.6\n";
-		}
-		if ( !arena ) {
-			binding += "ravenImpact\n";
-		}
 		binding += va( "impact { bounce %g,%g ", stage.bounce[ 0 ], stage.bounce[ 1 ] );
 		if ( !i ) {
 			binding += "effect \"" + name + "_land\" ";
@@ -82,13 +76,9 @@ static bool ExportRunnerHead( const char *base, assetSet_t &assets, const idStr 
 		if ( !i ) {
 			binding += "timeout { effect \"" + name + "_death\" }\n";
 		}
-		// The child chooses its mesh independently for each piece, not on
-		// the killing contact which invokes the whole burst.
-		for ( int j = 1; j < stage.refCount; ++j ) {
-			binding += "ravenModel \"" + StaticModelPath( stage.refs[ j ], idVec3( 1, 1, 1 ) ) + "\"\n";
-		}
 		RotorPrimitive( fx, stage, 0, stage.refs[ 0 ], arena, binding );
-		fx += "sound \"boom\" { soundShader \"sound/" + root + "_boom\" }\n}\n";
+		RunnerSound( fx, i ? pieces[ 1 ] : head[ 1 ], root + "_boom" );
+		fx += "}\n";
 		if ( !i ) {
 			media.effects = fx;
 		} else if ( !PublishSceneMedia( child + ".fx", fx.c_str( ), fx.Length( ), output, owned ) ) {

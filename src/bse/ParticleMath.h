@@ -39,6 +39,10 @@ constexpr int RavenBurstCount( float sample, bool ranged ) {
 	return static_cast<int>( ranged ? sample + 0.5f : sample );
 }
 
+constexpr bool RavenPulse( float low, float high, float ( *draw )( float, float ) ) {
+	return RavenBurstCount( low == high ? low : draw( low, high ), low != high ) != 0;
+}
+
 constexpr int RavenDelayMsec( int span, int index, int count, bool even, float random ) {
 	return span > 0 && count > 0 ? static_cast<int>( even ? index * ( float( span ) / count ) : span * random ) : 0;
 }

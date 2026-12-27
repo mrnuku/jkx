@@ -253,7 +253,7 @@ Definitions in the retail decision unit, JKX actor implementation and inline tac
 - [`AreAllies`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AreAllies")
 - [`ReceivesAlliedHit`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ReceivesAlliedHit")
 - [`AlliedSplashDamage`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::AlliedSplashDamage")
-- [`AdjustHealthByDamage`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AdjustHealthByDamage")
+- [`RoshTwinPresentJK3SP`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::RoshTwinPresentJK3SP")
 - [`Pain`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Pain")
 - [`PlayPainSound`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayPainSound")
 - [`ReactToPainSource`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReactToPainSource")
@@ -1818,3 +1818,7 @@ JK3SP only. Tavion's ScepterDamageJK3 starts the authored slam effect and contac
 ## XL190 Scepter effects
 
 Academy SP AI_Jedi.cpp Tavion_ScepterDamage uses continuous throw strength. The slam effect owns its sound. The converter keeps alternate impact glow, steam and linked particle shaders for random selection per particle. Tavion_SithSwordRecharge uses the existing 200 and 300 ms clocks. Traced RunnerParticle through BSE SpawnRavenOffset to FxScheduler.cpp sphere offsets with two angles and sampled radius and height. Other variants lack these attacks. Contact fixtures passed. Check live effects, recharge and interruption after export.
+
+### XL240 linked Rosh
+
+The former AdjustHealthByDamage override is superseded by RoshTwinPresentJK3SP under CheckScriptDeath. Preserve the suppressor only on eligible opposing-client hits. The linked search still expects a living twin. See [campaign thresholds](jkx-mission-source-inventory.md#xl240-campaign-thresholds).

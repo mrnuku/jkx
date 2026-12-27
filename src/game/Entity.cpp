@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "../renderer/SurfaceVisibility.h"
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/common/gamesys/WorldSound.h"
 #include "jkx/combat/ScriptDamage.h"
@@ -1772,6 +1773,16 @@ static int SubmitPresentationModel( idEntity &entity, int handle, const renderEn
 			visible.bounds.AddBounds( idBounds( vec3_origin ).Expand( float( radius ) ) );
 		}
 		submitted = &visible;
+	}
+	// CG_Player maps PW_DISINT_2 to RF_THIRD_PERSON even for NPCs. Hide
+	// the submitted skin outside portal views without disturbing the
+	// normal first-person selector, shadow policy or gameplay visibility.
+	if ( !gameLocal.isMultiplayer && actorRadius > 0 && entity.spawnArgs.GetBool( "script_vampire" ) ) {
+		if ( submitted == &model ) {
+			visible	  = model;
+			submitted = &visible;
+		}
+		visible.suppressSurfaceInViewID = RE_SUPPRESS_NON_PORTAL;
 	}
 	if ( entity.scaledProp ||
 		 ( gameLocal.isMultiplayer && !model.numJoints && model.hModel &&

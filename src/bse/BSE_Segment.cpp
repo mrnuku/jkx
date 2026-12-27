@@ -197,6 +197,15 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		SetExpired(
 			!openq4::bse::RavenInRange( ( effect->GetCurrentOrigin( ) - origin ).LengthSqr( ), st->mRavenCullRange ) );
 	}
+	if ( st->mSegType == SEG_SOUND && st->GetRavenBurst( ) ) {
+		// CFxScheduler admits each sound before selecting its delay and media.
+		// A silent roll must not extend the effect to the end of a sample.
+		mSegStartTime = mSegEndTime = time;
+		if ( GetExpired( ) || !openq4::bse::RavenPulse( st->mCount.x, st->mCount.y, rvRandom::flrand ) ) {
+			SetExpired( true );
+			return;
+		}
+	}
 	mSegStartTime = rvRandom::flrand(st->mLocalStartTime.x, st->mLocalStartTime.y) + time;
 	mSegEndTime = rvRandom::flrand(st->mLocalDuration.x, st->mLocalDuration.y) + mSegStartTime;
 	if (!st->GetIgnoreDuration() || (!effect->GetLooping() && !st->GetSoundLooping())) {
@@ -326,7 +335,7 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 	// InitLight publishes a render light immediately. Raven checks both
 	// admission and removal on the presentation clock, even across snapshots.
 	rvSegmentTemplate *st = ( rvSegmentTemplate * )mEffectDecl->GetSegmentTemplate( mSegmentTemplateHandle );
-	if ( st && ( st->GetRavenBurst( ) ||
+	if ( st && ( st->GetRavenBurst( ) || ( st->mSegType == SEG_SHAKE && st->mCameraShake.z > 0 ) ||
 				 ( st->mSegType == SEG_LIGHT && st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK ) ) ) ) {
 		time = presentationTime;
 	}

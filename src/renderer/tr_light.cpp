@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "SurfaceVisibility.h"
 #include "Model_local.h"
 #include "ShadowMapClassification.h"
 #include "../sound/sound.h"
@@ -4641,8 +4642,7 @@ static bool R_ThroughWorldOutlineEntityAllowed( const idRenderEntityLocal *def )
 	// The same view-id suppression the portal walk honours. Without it a player
 	// whose own body is suppressed in their own view would ring themselves.
 	if ( !r_skipSuppress.GetBool() ) {
-		if ( def->parms.suppressSurfaceInViewID
-				&& def->parms.suppressSurfaceInViewID == tr.viewDef->renderView.viewID ) {
+		if ( R_SuppressSurfaceInView( def->parms.suppressSurfaceInViewID, *tr.viewDef ) ) {
 			return false;
 		}
 		if ( def->parms.allowSurfaceInViewID

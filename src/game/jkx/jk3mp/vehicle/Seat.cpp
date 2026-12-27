@@ -444,6 +444,9 @@ void jkxMount::ApplyGaugesJK3MP( ) {
 
 void jkxMount::ReleaseReplicaMP( ) {
 	for ( int i = GetNumPositions( ) - 1; gameLocal.isClient && i >= 0; --i ) {
+		if ( i <= maxPassengers ) {
+			seatCamera[ i ].time = -1;
+		}
 		idActor *driver = GetPosition( i )->GetDriver( );
 		if ( driver ) {
 			driver->ReleaseMountMP( this );

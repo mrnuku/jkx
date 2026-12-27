@@ -9251,8 +9251,40 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
          ( !idStr::Icmp( gui->Name(), RETAINED_SINGLEPLAYER_GUI ) || !idStr::Icmp( gui->Name(), RETAINED_CAMPAIGNS_GUI ) ) ) {
         // A change of level in progress takes no further request.
         if ( retainedSubpageFrom != NULL ) return;
-        if ( !idStr::Icmp( request, "campaigns" ) ) BeginRetainedSubpage( gui, true );
-        else if ( !idStr::Icmp( request, "campaignNew" ) || !idStr::Icmp( request, "campaignChapters" ) ) {
+		const bool campaign = !idStr::Icmp( request, "campaigns" );
+		const bool newGame	= !idStr::Icmp( request, "campaignNew" );
+		if ( ( campaign || newGame ) && !idStr::Icmp( gui->Name( ), RETAINED_SINGLEPLAYER_GUI ) &&
+			 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+			 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
+			const bool outcast = fileSystem->ReadFile( "maps/jk2/kejim_post.proc", NULL ) > 0;
+			const bool academy = fileSystem->ReadFile( "maps/jk3/yavin1.proc", NULL ) > 0;
+			if ( campaign ) {
+				if ( outcast || academy ) {
+					gui->SetStateBool( "jk.both", outcast && academy );
+					gui->SetStateBool( "jk.academy", !outcast );
+					gui->SetStateInt( "jk.rank", 1 );
+					gui->StateChanged( common->GetPresentationTime( ) );
+					gui->HandleNamedEvent( "jkShow" );
+				}
+				return;
+			}
+			const bool jaden = gui->State( ).GetBool( "jk.academy" );
+			const int  rank	 = gui->State( ).GetInt( "jk.rank", "-1" );
+			if ( !gui->State( ).GetBool( "jk.open" ) || rank < 0 || rank > 3 || !( jaden ? academy : outcast ) ) {
+				return;
+			}
+			// newgame.menu and newgame_first.menu share Knight AI for Master.
+			// CampaignSkill maps the fourth selection to Knight at simulation time.
+			cvarSystem->SetCVarInteger( "g_skill", rank );
+			cvarSystem->SetCVarInteger( "handicap", rank == 3 ? 50 : 100 );
+			cvarSystem->SetCVarInteger( "cg_crosshairForceHint", rank < 2 );
+			gui->HandleNamedEvent( "jkHide" );
+			StartNewGame( jaden ? "jk3/yavin1" : "jk2/kejim_post" );
+			return;
+		}
+		if ( !idStr::Icmp( request, "campaigns" ) )
+			BeginRetainedSubpage( gui, true );
+		else if ( !idStr::Icmp( request, "campaignNew" ) || !idStr::Icmp( request, "campaignChapters" ) ) {
             // The chosen campaign's difficulty (NEW GAME) or its levels (CHAPTERS).
             BeginRetainedCampaignSkill( gui, gui->State().GetBool( "campaign.awakening" ) ? "awakening" : "quake4", false,
                 !idStr::Icmp( request, "campaignChapters" ) );

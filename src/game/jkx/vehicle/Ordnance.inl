@@ -63,7 +63,7 @@ bool jkxMount::VehicleCameraTraceJK3MP( idActor &pilot, const idVec3 &end, float
 	if ( !gameLocal.serverInfo.GetBool( "bg_fighterAltControl" ) ) {
 		angles.pitch = idMath::ClampFloat( -80, 80, idMath::AngleNormalize180( angles.pitch ) );
 	}
-	const idVec3   focus = pilot.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, pilot.EyeHeight( ) );
+	const idVec3   focus = SeatFocusJK3( pilot );
 	const idVec3   ideal = focus + idVec3( 0, 0, vertical );
 	const idBounds camera( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
 	trace_t		   trace;

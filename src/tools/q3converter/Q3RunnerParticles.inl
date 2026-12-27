@@ -18,23 +18,24 @@ static void RunnerImpact( idStr &fx, const runnerStage_t &stage ) {
 }
 
 static bool SpraySounds( flybyMedia_t &media, const runnerStage_t &stage ) {
-	if ( !stage.sound || !stage.lessAttenuation || stage.refCount != 3 || stage.count[ 0 ] != 0.0f ||
-		 stage.count[ 1 ] != 0.8f ) {
+	if ( !stage.sound || !stage.lessAttenuation || stage.refCount != 3 ||
+		 !RunnerSoundPulse( stage.count[ 0 ], stage.count[ 1 ] ) ) {
 		return false;
 	}
+	// Outcast CHAN_LESS_ATTEN starts falling off at 8 * 256, then
+	// attenuates by 0.0008 per unit. OpenJK later shortened that range.
+	media.sounds += "sound/" + media.root + "_shot\n{\nminDistance 2048\nmaxDistance 3298\n";
 	for ( int i = 0; i < stage.refCount; ++i ) {
 		assetReference_t source;
-		const idStr		 shader = "sound/" + media.root + va( "_shot_%d", i );
 		idStr			 sample;
 		if ( !ResolveIcarusSound( media.assets, stage.refs[ i ], source ) ||
 			 !BindRetailSound( media.assets, source, sample, media.owned, 1024u * 1024u, &media.output,
 							   &media.work ) ) {
 			return false;
 		}
-		// Outcast CHAN_LESS_ATTEN starts falling off at 8 * 256, then
-		// attenuates by 0.0008 per unit. OpenJK later shortened that range.
-		media.sounds += shader + "\n{\nminDistance 2048\nmaxDistance 3298\n" + sample + "\n}\n";
+		media.sounds += sample + "\n";
 	}
+	media.sounds += "}\n";
 	return true;
 }
 
@@ -45,6 +46,15 @@ static void RunnerCull( idStr &fx, const runnerStage_t &stage ) {
 }
 
 static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *prefix, int i );
+
+static void RunnerSound( idStr &fx, const runnerStage_t &stage, const idStr &shader ) {
+	fx += "sound \"pulse\" { ravenBurst ";
+	RunnerCull( fx, stage );
+	fx += va( "count %g,%g start %g,%g ", stage.count[ 0 ], stage.count[ 1 ],
+			  stage.evenDistribution ? 0.0f : stage.delay[ 0 ] * 0.001f,
+			  stage.evenDistribution ? 0.0f : stage.delay[ 1 ] * 0.001f );
+	fx += "soundShader \"sound/" + shader + "\" }\n";
+}
 
 static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char *path, int &choices, uint64_t &work,
 							   uint64_t &output, idList<idStr> &owned ) {
@@ -95,20 +105,12 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 	}
 	const float radius = idMath::Sqrt( travelSquared ) + Max( tail.length[ 0 ], tail.length[ 1 ] ) +
 						 Max( tail.size[ 0 ], tail.size[ 1 ] );
-	choices			   = green ? 8 : 1;
-	for ( int i = 0; i < choices; ++i ) {
-		media.effects += "effect effects/" + root;
-		if ( i ) {
-			media.effects += va( "_%d", i );
-		}
-		media.effects += va( "\n{\nsize %g\n", idMath::Ceil( radius ) );
-		media.effects += bolt;
-		const int sound = SpraySoundIndex( i );
-		if ( sound >= 0 ) {
-			media.effects += va( "sound \"fire\" { soundShader \"sound/%s_shot_%d\" }\n", root.c_str( ), sound );
-		}
-		media.effects += "}\n";
+	choices = 1;
+	media.effects += "effect effects/" + root + va( "\n{\nsize %g\n", idMath::Ceil( radius ) ) + bolt;
+	if ( green ) {
+		RunnerSound( media.effects, stages[ 1 ], root + "_shot" );
 	}
+	media.effects += "}\n";
 	return media.Publish( );
 }
 
@@ -155,9 +157,7 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer,
 							const char *const *alternatives = NULL, bool oriented = false ) {
 	if ( stage.sound ) {
-		fx += "sound \"rocks\" { ";
-		RunnerCull( fx, stage );
-		fx += "soundShader \"sound/" + material + "\" }\n";
+		RunnerSound( fx, stage, material );
 		return;
 	}
 	if ( stage.light ) {

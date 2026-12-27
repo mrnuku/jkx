@@ -1594,7 +1594,7 @@ Declaration, data table or other file-level reference.
 | — | [`jkxJedi::AreAllies`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AreAllies") | — |
 | — | [`jkxNPC::ReceivesAlliedHit`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ReceivesAlliedHit") | — |
 | — | [`jkxNPC::AlliedSplashDamage`](../../src/game/jkx/ai/NPC.cpp "jkxNPC::AlliedSplashDamage") | — |
-| — | [`jkxJedi::AdjustHealthByDamage`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AdjustHealthByDamage") | — |
+| — | [`jkxJedi::RoshTwinPresentJK3SP`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::RoshTwinPresentJK3SP") | — |
 | — | [`jkxJedi::Pain`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Pain") | [M112](#m112) · Retained · SDK dispatch |
 | — | [`jkxJedi::PlayPainSound`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayPainSound") | — |
 | — | [`jkxJedi::ReactToPainSource`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReactToPainSource") | [M112](#m112) · Retained · component of paired rule |

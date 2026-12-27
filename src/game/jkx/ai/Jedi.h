@@ -20,7 +20,6 @@ public:
 	void ThinkNPC( ) override;
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef, float scale,
 				 int location ) override;
-	void AdjustHealthByDamage( int damage ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
 	void PlayPainSound( int damage ) override;
 	bool CheckPainActions( ) override;
@@ -30,6 +29,7 @@ public:
 										  idVec3 &outgoing, bool canReflect ) override;
 
 public:
+	bool RoshTwinPresentJK3SP( ) const;
 	static bool DodgeShotSP( idEntity &target, idEntity &shooter, const idVec3 &start, const idVec3 &end );
 	bool DodgeEvasion( idEntity &shooter, const idVec3 &start, const idVec3 &end );
 	static bool AreAllies( const idActor &a, const idActor &b );

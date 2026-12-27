@@ -3,10 +3,8 @@
 #include "src/tools/q3converter/Q3RunnerCurve.h"
 #include "src/tools/q3converter/Q3RunnerRotation.h"
 
-// Five silent pulses and one choice per CHAN_LESS_ATTEN sample.
-static_assert( SpraySoundIndex( 0 ) == -1 && SpraySoundIndex( 1 ) == -1 && SpraySoundIndex( 2 ) == -1 &&
-			   SpraySoundIndex( 3 ) == -1 && SpraySoundIndex( 4 ) == -1 );
-static_assert( SpraySoundIndex( 5 ) == 0 && SpraySoundIndex( 6 ) == 1 && SpraySoundIndex( 7 ) == 2 );
+static_assert( RunnerSoundPulse( 0, .8f ) && RunnerSoundPulse( 1, 1 ) );
+static_assert( !RunnerSoundPulse( -1, 1 ) && !RunnerSoundPulse( 1, 2 ) );
 
 static_assert( RotorModelScale( -1 ) == 1 && RotorModelScale( 0 ) == 1 && RotorModelScale( 100 ) == 1 );
 static_assert( RotorModelScale( 1 ) == 0.01f && RotorModelScale( 175.5f ) == 1.75f );

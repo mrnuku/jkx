@@ -11,10 +11,10 @@ enum flybyKind_t {
 	FLYBY_ESCORT
 };
 
-// Green spray's sound count is rounded after sampling [0, 0.8].
-// Three eighths of pulses play, with one equal share per sample.
-constexpr int SpraySoundIndex( int pulse ) {
-	return pulse >= 5 && pulse < 8 ? pulse - 5 : -1;
+// One sound slot can represent a silent or audible pulse. Repeated
+// simultaneous voices require independent channels.
+constexpr bool RunnerSoundPulse( float low, float high ) {
+	return low >= 0 && low <= 1 && high >= 0 && high <= 1;
 }
 
 inline bool FighterTrain( const entityView_t &entities, int i ) {

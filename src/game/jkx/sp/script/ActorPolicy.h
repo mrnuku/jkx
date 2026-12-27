@@ -56,8 +56,21 @@ constexpr bool InvincibilityActiveSP( bool scripted, int now, int twinUntil, int
 	return scripted || twinUntil > now || swordUntil > now;
 }
 
+// G_Damage allows the player to kill an ally marked FL_UNDYING. The
+// explicit no-kill flag still wins, including for a friendly saber touch.
+constexpr bool ScriptThresholdSP( bool undying, bool bypass, bool playerHitAlly, bool noKill ) {
+	return noKill || ( undying && !bypass && !playerHitAlly );
+}
+
 // Raven G_Damage checks FL_UNDYING after damage and before Killed.
-constexpr bool ScriptSurvives( int before, int after, bool undying, bool bypass ) {
-	return before > 0 && after <= 0 && undying && !bypass;
+constexpr bool ScriptSurvives( int before, int after, bool undying, bool bypass, bool playerHitAlly = false,
+							   bool noKill = false ) {
+	return before > 0 && after <= 0 && ScriptThresholdSP( undying, bypass, playerHitAlly, noKill );
+}
+
+// Academy only suppresses BSET_DEATH in the opposing-client branch.
+// The twins do not grant FL_UNDYING by themselves.
+constexpr bool ScriptDeathCallbackSP( bool opposingClient, bool roshTwinPresent ) {
+	return !opposingClient || !roshTwinPresent;
 }
 }

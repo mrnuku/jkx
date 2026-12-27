@@ -18602,14 +18602,19 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		if ( posed != jkx::HL_NONE && health > 0 ) {
 			static_cast<jkxMultiplayerPlayer *>( this )->RecordArmDamageJK3( posed, damage );
 		}
-		if ( health <= 0 && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
-			 jkx::ScriptSurvives( oldHealth, health, spawnArgs.GetBool( "script_undying" ),
-								  damageDef->dict.GetBool( "noProtection" ) || damageDef->dict.GetBool( "noGod" ) ||
-									  ( inflictor && inflictor->spawnArgs.GetBool( "walkway_hurt" ) ) ) ) {
-			health = 1;
-		}
-		if ( oldHealth > 0 && health <= 0 && damageDef->dict.GetBool( "saberNoKill" ) && IsJK2ForceWorld( ) ) {
-			health = 1;
+		if ( oldHealth > 0 && health <= 0 && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+			const bool bypass = damageDef->dict.GetBool( "noProtection" ) || damageDef->dict.GetBool( "noGod" ) ||
+								( inflictor && inflictor->spawnArgs.GetBool( "walkway_hurt" ) );
+			if ( jkx::ScriptSurvives( oldHealth, health, spawnArgs.GetBool( "script_undying" ), bypass, false,
+									  damageDef->dict.GetBool( "saberNoKill" ) ) ) {
+				const idStr callback = spawnArgs.GetString( "death_function" );
+				if ( !callback.IsEmpty( ) ) {
+					if ( const function_t *function = FindTargetScript( callback, *this ) ) {
+						RunTargetScript( function, this, callback, *this );
+					}
+				}
+				health = 1;
+			}
 		}
 		jkxNPC::RecordPlayerOpponent( attacker, *this, damageDefName );
 
@@ -19319,7 +19324,7 @@ static idCVar cg_thirdPersonPitchOffset( "cg_thirdPersonPitchOffset", "0", CVAR_
 static idCVar cg_thirdPersonHorzOffset( "cg_thirdPersonHorzOffset", "0", CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT,
 										"Third person lateral offset" );
 
-static void ChasePoint( idVec3 &current, const idVec3 &ideal, float damp, float elapsed ) {
+void jkx::ChasePoint( idVec3 &current, const idVec3 &ideal, float damp, float elapsed ) {
 	if ( elapsed < 0 || damp >= 1.0f ) {
 		current = ideal;
 	} else if ( elapsed > 0 && damp > 0.0f ) {
@@ -19353,8 +19358,8 @@ void idPlayer::OffsetThirdPersonView( float angle, float range, float height, bo
 		const bool following = gameLocal.isMultiplayer && FollowCameraMode( ) == FOLLOW_CAMERA_THIRD;
 		if ( !following ) {
 			height += 16.0f;
-			if ( academy && range == 80.0f ) {
-				range = 90.0f;
+			if ( academy ) {
+				range = jkx::ChaseRangeJK3( range );
 			}
 		}
 		float pitchOffset = 0.0f;
@@ -19428,8 +19433,8 @@ void idPlayer::OffsetThirdPersonView( float angle, float range, float height, bo
 		// A swallowed player can be beneath the terrain. Use the monster's Raven origin
 		// for the camera arm and both collision sweeps, keeping focus on the victim.
 		const idVec3 anchor = sand ? holder->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ) : idealTarget;
-		ChasePoint( chaseTarget, idealTarget, cg_thirdPersonTargetDamp.GetFloat( ), interval );
-		ChasePoint( chaseEye, anchor - range * forward, damp, interval );
+		jkx::ChasePoint( chaseTarget, idealTarget, cg_thirdPersonTargetDamp.GetFloat( ), interval );
+		jkx::ChasePoint( chaseEye, anchor - range * forward, damp, interval );
 		if ( clip ) {
 			bounds = idBounds( idVec3( -4, -4, -4 ), idVec3( 4, 4, 4 ) );
 			if ( !gameLocal.isMultiplayer && physicsObj.IsCrouching( ) ) {

@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "SurfaceVisibility.h"
 #include "LightGroups.h"
 #include "../sound/sound.h"
 
@@ -898,8 +899,7 @@ void idRenderWorldLocal::AddAreaEntityRefs( int areaNum, const portalStack_t *ps
 
 		// check for completely suppressing the model
 		if ( !skipSuppress ) {
-			if ( entity->parms.suppressSurfaceInViewID
-					&& entity->parms.suppressSurfaceInViewID == viewID ) {
+			if ( R_SuppressSurfaceInView( entity->parms.suppressSurfaceInViewID, *tr.viewDef ) ) {
 				continue;
 			}
 			if ( entity->parms.allowSurfaceInViewID 

@@ -182,6 +182,7 @@ public:
 	void RespondToMindTrick( idPlayer &caster );
 	void UseNPC( idEntity *activator );
 	bool ActivateBehaviorOrderSP( const char *name );
+	bool ActivateBehaviorSlot( const char *key );
 	void UseResponse( idEntity *user, bool useWhenDone );
 	int ClassDamage( int damage, const idDict &definition, const char *damageDefName ) const;
 	void ShieldHit( int absorbed, const idVec3 &direction, int location, idEntity *inflictor, const idDict &damageDef );
@@ -539,7 +540,6 @@ protected:
 	static const char *ForwardGaitAlias( const char *clip );
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
-	bool ActivateBehaviorSlot( const char *key );
 	void CheckAttackScript( );
 	void ActivatePainBehavior( idEntity *attacker ) override;
 	void UpdateFleeOrder( );

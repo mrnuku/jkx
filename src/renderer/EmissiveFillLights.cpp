@@ -1,4 +1,5 @@
 #include "tr_local.h"
+#include "SurfaceVisibility.h"
 #include "EmissiveFillLights.h"
 #include "EmissiveFillLightCore.h"
 #include "RendererMetrics.h"
@@ -982,8 +983,7 @@ void R_EmissiveFill_SynthesizeViewLights( viewDef_t *viewDef ) {
 				continue;
 			}
 			// Never emit light from the player's own first-person suppressed body.
-			if ( !isWeapon && def->parms.suppressSurfaceInViewID != 0
-				&& def->parms.suppressSurfaceInViewID == viewID ) {
+			if ( !isWeapon && R_SuppressSurfaceInView( def->parms.suppressSurfaceInViewID, *viewDef ) ) {
 				continue;
 			}
 

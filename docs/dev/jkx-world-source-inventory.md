@@ -5263,3 +5263,7 @@ cannot satisfy a required solid breakable.
 ## XL220 Retail media gates
 
 Checked effective paths in both installed retail archive sets. Academy has neither gfx/world/bhaze.jpg nor .tga for its two cloud declarations. Q3WeatherMedia needs that input to compare disk and tube. Its rockettrooper/light_cone is distinct from env/light_cone. Q3SignalMedia needs the latter and imp_mine/spotlight.md3 for the flash and target2 trace. Q3Machinery requires cairn/welder.glm and matching audio and effects to check the flash bolt and damage. Turret conversion requires nar_shaddar/turret/turret.glm for the cannon barrel trace. Outcast MP g_weapon.c selects mp/turret_chair.glm, absent in Outcast, instead of its commented imp_mine path. Check admission, control and dismount with the proper chair. Keep title-local dependencies and do not silently substitute unrelated rigs.
+
+### XL240 runner pulses
+
+The retail emitter picks a model per piece, including delayed births. The converted graph now carries its alternatives to BSE. Spray sounds sample their count before choosing a sample on each pulse. A silent pulse does not start a voice. Check probe, rock and spray loops and their attenuation in both titles. Unsupported runner graphs remain open.

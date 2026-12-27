@@ -1363,15 +1363,8 @@ static jkxJedi *RoshPartner( const jkxJedi &self, bool twin ) {
 	return NULL;
 }
 
-void jkxJedi::AdjustHealthByDamage( int damage ) {
-	if ( AcademyBehavior( ) ) {
-		// idActor has already applied the powerup and DAMAGE_NO_PROTECTION
-		// together, before armor, pain and health adjustment.
-		if ( health > 0 && damage >= health && spawnArgs.GetBool( "darkRosh" ) && RoshPartner( *this, true ) ) {
-			damage = health - 1;
-		}
-	}
-	idAI::AdjustHealthByDamage( damage );
+bool jkxJedi::RoshTwinPresentJK3SP( ) const {
+	return AcademyBehavior( ) && spawnArgs.GetBool( "darkRosh" ) && RoshPartner( *this, true );
 }
 
 static bool DeflectGrab( const idActor &actor ) {

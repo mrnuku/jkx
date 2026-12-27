@@ -1413,3 +1413,7 @@ Academy PM_SetWaterLevel and PM_Friction sample feet, integer midpoint and eyes 
 ## XL180 Rider strikes
 
 Academy MP PM_VehicleWeaponAnimate chooses the side on the pilot. Record an accepted animation once and send its pilot generation, start, end and pose in a new 17-byte event. Remote saber and pistol playback use the original start, including first visibility, and reject obsolete occupants. Native snapshot and campaign save layouts stay intact. Other variants do not consume this event. Check a late join, timeout and remount during a slash live after the focused pose checks.
+
+### XL240 rider focus
+
+Academy CG_CalcIdealThirdPersonViewTarget and G_EstimateCamPos share pilot origin plus eye height in ordinary mounted views. Seat focus and the weapon trace now agree there. SP retains pitch, turn and time scaling. MP keeps the focus tight and clips the eye independently of authoritative aim. Rewind, release and new seat generations clear interpolation. Verify near-wall and late-join behavior. Passenger turret qualification requires the missing YT-1300 rig from the vehicle importer. Check both passenger assignments when available. Outcast keeps its existing camera decisions.
