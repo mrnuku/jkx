@@ -2542,18 +2542,18 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL130.** [Classic materials, reticles and effects](../jkx-presentation-source-inventory.md#xl130-classic-materials) and [live operands](../jkx-mission-source-inventory.md#xl130-live-operands) passed focused checks. Regenerate changed converter outputs for grouped gameplay checks.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 5d713cc2d8e8cdeb2e12283df11b17ff66980c2f27956ae0711ca5fd857f4cee -->
+<!-- XL schedule c6c6b86ef3501f17d60f3d31b053e2b5ee1e9bc9fe5e6bc273ba3d209d64709e -->
 
-XL0 found 291 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,575 active JKX targets, including 457 scope conflicts. File reviews include 125 candidates, 381 mixed and 34 irregular files.
+XL0 found 291 actionable outcomes in 27 batches, 35 blocked and 117 inactive. The placement review covers 9,582 active JKX targets, including 458 scope conflicts. File reviews include 125 candidates, 382 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| XL1 | script | Interpreter, runner and task dispatch | — | 5 | 0 | 5 | 5 | 0 | 9 | 136 |
+| XL1 | script | Interpreter, runner and task dispatch | — | 5 | 0 | 5 | 5 | 0 | 9 | 137 |
 | XL2 | fx-clock | Effect clocks, scheduling and teardown | — | 3 | 3 | 5 | 3 | 0 | 1 | 0 |
 | XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 6 | 0 |
 | XL4 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 19 | 2 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 3 | 3 | 3 | 3 | 0 | 1 | 0 |
-| XL6 | equip | Inventory, hilt, aim and selection feedback | — | 0 | 1 | 1 | 2 | 0 | 21 | 17 |
+| XL6 | equip | Inventory, hilt, aim and selection feedback | — | 0 | 1 | 1 | 2 | 0 | 22 | 17 |
 | XL7 | action | Menu action routing and delayed scripts | menu | 7 | 7 | 7 | 7 | 0 | 6 | 0 |
 | XL8 | fx-draw | Primitive and beam submission | fx-sample | 3 | 3 | 3 | 3 | 0 | 9 | 0 |
 | XL9 | droid | Droid profiles, patrol and component damage | — | 2 | 0 | 2 | 9 | 0 | 7 | 13 |
