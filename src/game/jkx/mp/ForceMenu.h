@@ -209,8 +209,13 @@ struct forceMenu_t {
 		return top[ PowerRow( power ) ];
 	}
 
+	constexpr bool NeedsSaberAttack( ) const {
+		return !freeSaber && !powers.level[ forceLoadout_t::SaberOffense ];
+	}
+
 	constexpr bool ShowPower( int power ) const {
-		return VisiblePower( power ) && ( !forcePowerSide[ power ] || forcePowerSide[ power ] == powers.side );
+		return ( power < forceLoadout_t::SaberDefense || !NeedsSaberAttack( ) ) && VisiblePower( power ) &&
+			   ( !forcePowerSide[ power ] || forcePowerSide[ power ] == powers.side );
 	}
 
 	constexpr int PresetStart( ) const {
@@ -240,6 +245,10 @@ struct forceMenu_t {
 
 	constexpr int FilenameTop( ) const {
 		return academy ? 290 : 310;
+	}
+
+	constexpr bool OverPresetList( float unit ) const {
+		return MenuRect( 320 + ( mouseX - 320 ) / unit, mouseY, PresetLeft( ), 170, 185, 110 );
 	}
 
 	constexpr bool PresetBar( float unit ) const {

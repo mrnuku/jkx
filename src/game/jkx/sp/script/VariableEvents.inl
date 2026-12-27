@@ -351,16 +351,24 @@ void idEntity::Event_WaitForParm( int slot ) {
 }
 
 void idEntity::Event_WaitForVariable( const char *name ) {
-	idStr				   key;
-	const scriptVariable_t type = ScriptVariable( *this, name, key );
+	idStr key;
+	float milliseconds = 0.0f;
+	bool  valid;
+	if ( !idStr::Icmpn( name, "SET_", 4 ) ) {
+		valid = ScriptReceiver( *this ) && ReadActorFloat( *this, name, milliseconds );
+	} else {
+		valid = ScriptVariable( *this, name, key ) == SCRIPT_FLOAT;
+		if ( valid ) {
+			milliseconds = gameLocal.world->spawnArgs.GetFloat( key );
+		}
+	}
 	// A failed GET leaves the same stamped task in the queue. A concurrent
-	// sequence can declare or replace the variable while this one waits.
-	if ( type != SCRIPT_FLOAT && ScriptReceiver( *this ) ) {
+	// sequence can supply the missing value while this one waits.
+	if ( !valid && ScriptReceiver( *this ) ) {
 		idThread::BeginMultiFrameEvent( this, &EV_WaitForVariable );
 		return;
 	}
-	const float milliseconds = type == SCRIPT_FLOAT ? gameLocal.world->spawnArgs.GetFloat( key ) : 0.0f;
-	idThread::WaitForIcarusValue( this, EV_WaitForVariable, milliseconds, type == SCRIPT_FLOAT );
+	idThread::WaitForIcarusValue( this, EV_WaitForVariable, milliseconds, valid );
 }
 
 void idEntity::Event_GetFloatVar( const char *name ) {

@@ -1322,3 +1322,7 @@ Force menu input routes the Academy character draft without publishing a multipl
 ## XL80 template storage
 
 Outcast and Academy UI_SaveForceTemplate and UI_ForceConfigHandle persist the current allocation before refreshing the list. Both MP menus and the console now call SaveTemplateMP. The native file writer validates a single filename and the 22-character request before choosing the title and side. The original filename limits are 18 characters in Outcast and 12 in Academy. Academy displays the overwrite hint. Save leaves server validation and loadout publication to Apply. SP has no such template action. Focus and hit tests passed. Check persistence after reopening each side and verify cancellation leaves the live loadout intact.
+
+## XL100 Training ranks
+
+Both PC multiplayer clients place the no-saber hint over Defense and Throw when the player lacks Saber Attack and free sabers are off. ShowPower now omits their stars and labels together. Focusable retains the purchasing restriction. No change to point costs, server admission or SP progression. The X6ArenaMenu fixture covers both list rectangles and prerequisite visibility. See [Force training](jkx-presentation-source-inventory.md#xl100-force-training) for the UI and live checks.

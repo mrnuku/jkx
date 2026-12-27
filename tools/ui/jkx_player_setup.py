@@ -93,9 +93,12 @@ def force_allocation_document() -> dict:
         layers.append(ui.picture(key, "_white", props, fit="fill"))
 
     cell("fcflist", 0, 170, 185, 110, tint=(0, 0, .5, .25))
+    hover = S(doc.boolean("templateHover"))
     for edge, x, y, w, h in (("top", 0, 170, 185, 1), ("bottom", 0, 279, 185, 1),
                              ("left", 0, 171, 1, 108), ("right", 184, 171, 1, 108)):
         cell("fcf-" + edge, x, y, w, h, tint=(.5, .5, .5, 1))
+        doc.bind("fcf-" + edge + ".tint", "fcf-" + edge, "image-color",
+                 [op("select", hover, value, .5) for value in (1, 0, 0)] + [1])
     cell("fcf-up", 168, 171, 16, 16, "scrollbar_arrow_up_a")
     cell("fcf-track", 168, 186, 16, 79, "scrollbar", additive=True)
     cell("fcf-down", 168, 263, 16, 16, "scrollbar_arrow_dwn_a")
@@ -104,7 +107,7 @@ def force_allocation_document() -> dict:
          visible=op("&&", active, op("&&", op(">=", selected, 0), op("<", selected, 6))))
     cell("templatesavebutton", 0, op("select", academy, 320, 340), 185, 32, "button",
          additive=True, visible=op("&&", active, S(doc.boolean("saveFocus"))))
-    for title, size in (("jk2", 16), ("jk3", 24)):
+    for title, size in (("jk2", 16), ("jk3", 16)):
         for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
             for step in range(3):
                 key = f"{title}_{row}_{step}"

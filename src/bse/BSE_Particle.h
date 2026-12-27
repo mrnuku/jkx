@@ -119,6 +119,7 @@ class rvSegmentTemplate;
 #define PTFLAG_INITED				BIT( 27 )
 #define PTFLAG_TRAILING_LINE		BIT( 28 )
 #define PTFLAG_RAVEN_CLOCK			BIT( 29 )
+#define PTFLAG_RAVEN_TRUNCATE_RGB	BIT( 30 )
 
 // ==============================================
 // Particle types (from multiple elements)
@@ -376,6 +377,8 @@ class rvLineParticle : public rvParticle
 public:
 	friend		class			rvParticleTemplate;
 	void CaptureTailOrigin( rvBSE *effect, rvParticleTemplate *pt, float time );
+	void EvaluateLineCurves( const rvBSE *effect, const rvParticleTemplate *pt, float evalTime, float &width,
+							 idVec3 &length, idVec4 &color );
 
 	virtual		rvParticle		*GetArrayEntry( int i ) const;
 	virtual		int				GetArrayIndex( rvParticle *p ) const;

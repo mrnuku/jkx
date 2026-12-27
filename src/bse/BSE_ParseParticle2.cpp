@@ -1506,13 +1506,18 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 		} else if ( mType == PTYPE_ORIENTED && !token.Icmp( "ravenQuad" ) ) {
 			mRavenQuad = true;
 		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE ||
-					  mType == PTYPE_LIGHT ) &&
+					  mType == PTYPE_ELECTRICITY ) &&
+					!token.Icmp( "ravenTruncateRGB" ) ) {
+			SetFlag( true, PTFLAG_RAVEN_TRUNCATE_RGB );
+		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE || mType == PTYPE_LIGHT ||
+					  mType == PTYPE_ELECTRICITY ) &&
 					!token.Icmp( "ravenPairedTint" ) ) {
 			mPairedTint = true;
 		} else if ( ( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE ||
-						mType == PTYPE_LIGHT ) &&
+						mType == PTYPE_LIGHT || mType == PTYPE_ELECTRICITY ) &&
 					  ( !token.Icmp( "ravenSizeCurve" ) || !token.Icmp( "ravenRGBCurve" ) ) ) ||
-					( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE ) &&
+					( ( mType == PTYPE_SPRITE || mType == PTYPE_ORIENTED || mType == PTYPE_LINE ||
+						mType == PTYPE_ELECTRICITY ) &&
 					  !token.Icmp( "ravenAlphaCurve" ) ) ||
 					( mType == PTYPE_LINE && !token.Icmp( "ravenLengthCurve" ) ) ) {
 			openq4::bse::SpriteCurve &curve = !token.Icmp( "ravenAlphaCurve" )	  ? mAlphaCurve

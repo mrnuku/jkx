@@ -360,7 +360,75 @@ static void TestIcarusSceneComparison( ) {
 	}
 }
 
+// A retained group installed by an earlier callback may FLUSH the task's
+// return chain. A normal return must still run both tails in source order.
+static void TestIcarusInsertedRunReturn( ) {
+	using namespace ravenIcarus;
+	unsigned char root[ 256 ]  = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		   = AddIcarusLoopFixtureBlock( root, 8, ID_AFFECT, 2 );
+	end						   = AddCameraFixtureText( root, end, "guard" );
+	end						   = AddIcarusLoopFixtureNumber( root, end, float( TYPE_INSERT ) );
+	end						   = AddIcarusRunFixtureText( root, end, ID_RUN, "scenes/end" );
+	end						   = AddIcarusRunFixtureText( root, end, ID_USE, "callerTail" );
+	end						   = AddIcarusLoopFixtureBlock( root, end, ID_BLOCK_END, 0 );
+	unsigned char child[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  length	   = AddIcarusRunFixtureText( child, 8, ID_DO, "retained" );
+	length					   = AddIcarusRunFixtureText( child, length, ID_USE, "childTail" );
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		char				failure[ 512 ];
+		uint64_t			work   = 100000;
+		icarusRunFixture_t	source = { child, length, 0 };
+		Check( view.Open( root, end, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "inserted", &file, result, failure, work,
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ),
+			   "Inserted RUN with a retained DO was rejected" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		const char *body   = strstr( script, "void icarus_inserted_affect_8( entity owner ) {" );
+		const char *stop   = body ? strstr( body, "if ( !owner.jkxCallTask( \"retained\", 0 ) ) { return; }" ) : NULL;
+		const char *first  = stop ? strstr( stop, "owner.useNamedTarget( \"childTail\"" ) : NULL;
+		const char *second = first ? strstr( first, "owner.useNamedTarget( \"callerTail\"" ) : NULL;
+		Check( second && IcarusBodyContains( body, "owner.useNamedTarget( \"callerTail\"" ),
+			   "RUN swallowed the receiver's task failure or FLUSH before returning to the caller" );
+	}
+}
+
+static void TestIcarusReceiverWait( ) {
+	using namespace ravenIcarus;
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  end		   = 8;
+	for ( const char *name : { "SET_WAIT", "SET_COUNT", "SET_PARM4" } ) {
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_WAIT, 3 );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+		end = AddIcarusLoopFixtureNumber( bytes, end, float( TK_FLOAT ) );
+		end = AddCameraFixtureText( bytes, end, name );
+	}
+	for ( int mode = 0; mode < 3; ++mode ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		char				failure[ 512 ];
+		uint64_t			work   = 100000;
+		icarusRunFixture_t	source = { };
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "receiver_wait", &file, result, failure, work,
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ),
+			   "Receiver WAIT GET rejected" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "owner.jkxWaitForVariable( \"SET_WAIT\" )" ) &&
+				   strstr( script, "owner.jkxWaitForVariable( \"SET_COUNT\" )" ) &&
+				   strstr( script, "owner.jkxWaitForParm( 4 )" ),
+			   "WAIT lost live receiver reads or sparse parameter handling" );
+	}
+}
+
 static void TestIcarusExpressions( ) {
+	TestIcarusReceiverWait( );
+	TestIcarusInsertedRunReturn( );
 	TestIcarusRetarget( );
 	TestIcarusSceneComparison( );
 	TestIcarusBehaviorNames( );

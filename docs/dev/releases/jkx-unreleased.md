@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- The Classic multiplayer Force menu now fits every rank on its row and explains when Saber Attack is required. Duel results use the original winner and opponent headings.
+
 - Choose bot difficulty under the Classic Create Server roster using the original skill names. Academy hides this choice for Siege.
 - Save and browse Force templates from the Classic multiplayer menu in both games. Saving a draft leaves your active loadout unchanged.
 - Create Server lets you fill individual seats with bots in both games. Lowering the player limit keeps your choices for later. Siege remains human-only.

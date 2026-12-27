@@ -161,7 +161,7 @@ def check_controls(game):
         force = json.loads(data[data.index(b"{"):])
         nodes = {node["id"]: node["properties"] for node in force["root"]["children"]}
         states = {b["id"]: b["value"] for b in force["bindings"]}
-        for title, size in (("jk2", 16), ("jk3", 24)):
+        for title, size in (("jk2", 16), ("jk3", 16)):
             for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
                 for step in range(3):
                     key = f"{title}_{row}_{step}"
@@ -174,6 +174,9 @@ def check_controls(game):
         for key in ("fcflist", "fcf-top", "fcf-thumb", "fcf-selected", "templatesavebutton"):
             if key not in nodes or key + ".show" not in states:
                 raise ValueError(f"Missing Force template control {key}")
+        for edge in ("top", "bottom", "left", "right"):
+            if states["fcf-" + edge + ".tint"][0]["args"] != [{"state": "templateHover"}, 1, .5]:
+                raise ValueError("Missing Force template hover border")
         if (round(nodes["fcflist"]["height"]["value"] * 4.8) != 110
                 or round(nodes["fcf-selected"]["height"]["value"] * 4.8) != 17
                 or states["templatesavebutton.image"] != {"state": "button"}):

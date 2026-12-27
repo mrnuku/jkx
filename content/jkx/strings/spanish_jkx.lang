@@ -92,4 +92,8 @@
 	"#str_989931"	"Guardar archivo"
 	"#str_989932"	"Se sobrescriben los archivos del mismo nombre."
 	"#str_989933"	"No se pudo guardar"
+	"#str_989934"	"Elige tu entrenamiento en la Fuerza"
+	"#str_989935"	"Haz clic en los poderes de la Fuerza para gastar tus puntos."
+	"#str_989936"	"Sin sable láser"
+	"#str_989937"	"(requiere Ataque con sable 1)"
 }

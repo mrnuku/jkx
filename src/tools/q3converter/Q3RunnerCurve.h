@@ -55,7 +55,7 @@ struct runnerCurve_t {
 	void WriteDirective( char ( &text )[ 96 ], const char *name, bool constant, bool clampBeforeFade = false ) const {
 		// Native linear envelopes already interpolate the two samples.
 		// With no flags Raven holds the start, even for a randomized range.
-		if ( flags == LINEAR || ( !flags && constant ) ) {
+		if ( !clampBeforeFade && ( flags == LINEAR || ( !flags && constant ) ) ) {
 			text[ 0 ] = '\0';
 			return;
 		}

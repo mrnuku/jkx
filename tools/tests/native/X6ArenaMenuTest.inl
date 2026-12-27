@@ -30,6 +30,12 @@ constexpr bool ArenaMenuBoundsX6( bool academy ) {
 constexpr bool ForceLayoutXL( bool academy ) {
 	jkx::forceMenu_t menu;
 	menu.academy										   = academy;
+	menu.mouseX											   = menu.PresetLeft( ) + 1;
+	menu.mouseY											   = 279;
+	if ( !menu.OverPresetList( 1.f ) || menu.OverPresetList( .75f ) || !menu.NeedsSaberAttack( ) ||
+		 menu.ShowPower( jkx::forceLoadout_t::SaberDefense ) || menu.ShowPower( jkx::forceLoadout_t::SaberThrow ) ) {
+		return false;
+	}
 	menu.teams											   = true;
 	menu.powers.level[ jkx::forceLoadout_t::SaberOffense ] = 1;
 	for ( int side = 1; side <= 2; ++side ) {

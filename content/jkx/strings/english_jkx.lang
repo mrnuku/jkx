@@ -104,4 +104,8 @@
 	"#str_989931"	"Save File"
 	"#str_989932"	"Matching names overwrite existing files."
 	"#str_989933"	"Cannot save template"
+	"#str_989934"	"Choose your Force Training"
+	"#str_989935"	"Spend your points by clicking on the Force Powers below."
+	"#str_989936"	"No Lightsaber"
+	"#str_989937"	"(requires Saber Attack 1)"
 }

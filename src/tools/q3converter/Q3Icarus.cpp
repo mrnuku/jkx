@@ -1001,19 +1001,24 @@ static bool FormatRegisterWrite( const icarusView_t &script, const icarusInstruc
 	return true;
 }
 
-static const char *ReadRegisterGet( const icarusView_t &script, const icarusInstruction_t &instruction,
-									uint32_t resultType, int members ) {
+static const char *ReadTypedGet( const icarusView_t &script, const icarusInstruction_t &instruction,
+								 uint32_t resultType, int members ) {
 	icarusMember_t get;
 	icarusMember_t type;
 	icarusMember_t name;
 	if ( instruction.memberCount != members || !script.ReadMember( instruction, 0, get ) || get.type != ID_GET ||
 		 get.length != 4 || ReadU32( get.data ) != EncodedIdentifier( ID_GET ) ||
 		 !script.ReadMember( instruction, 1, type ) || type.type != TK_FLOAT || type.length != 4 ||
-		 ReadU32( type.data ) != EncodedIdentifier( resultType ) || !script.ReadMember( instruction, 2, name ) ||
-		 !RegisterName( name.Text( ) ) ) {
+		 ReadU32( type.data ) != EncodedIdentifier( resultType ) || !script.ReadMember( instruction, 2, name ) ) {
 		return NULL;
 	}
 	return name.Text( );
+}
+
+static const char *ReadRegisterGet( const icarusView_t &script, const icarusInstruction_t &instruction,
+									uint32_t resultType, int members ) {
+	const char *name = ReadTypedGet( script, instruction, resultType, members );
+	return name && RegisterName( name ) ? name : NULL;
 }
 
 static const char *StringUseVariable( const icarusView_t &script, const icarusInstruction_t &instruction ) {
@@ -2959,6 +2964,13 @@ static bool ComparisonName( const char *name, bool arena ) {
 					 AsciiEqual( name, "set_count" ) || SourceParameterSlot( name ) != 0 );
 }
 
+// CTaskManager::Wait uses the same float GET as a condition, except that
+// the receiver must be queried again on every pending frame.
+static const char *ReadWaitGet( const icarusView_t &script, const icarusInstruction_t &instruction, bool arena ) {
+	const char *name = ReadTypedGet( script, instruction, TK_FLOAT, 3 );
+	return ComparisonName( name, arena ) ? name : NULL;
+}
+
 static bool FormatCondition( const icarusView_t &script, const icarusInstruction_t &instruction, char ( &line )[ 384 ],
 							 bool taskBody, bool arena ) {
 	if ( FormatTextCondition( script, instruction, line, arena ) ) {
@@ -3757,7 +3769,7 @@ struct runBinding_t {
 	char stem[ 81 ];
 	bool complete;
 	bool						 deferredRoot;
-	bool						 flushes;
+	bool						 mayFlush;
 	bool modelCallbacks;
 	bool arenaUse;
 	bool						 routesTasks;
@@ -4938,7 +4950,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				continue;
 			}
 			const int waitSlot = ReadSourceWaitParm( script, instruction );
-			const char *variable = ReadRegisterGet( script, instruction, TK_FLOAT );
+			const char *variable = ReadWaitGet( script, instruction, arena );
 			double minimum;
 			double maximum;
 			if ( waitSlot != 0 ) {
@@ -5916,7 +5928,7 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			double minimum;
 			double maximum;
 			supported = ( op.memberCount == 1 && WaitMilliseconds( script, op, 0, minimum ) ) ||
-						ReadSourceWaitParm( script, op ) != 0 || ReadRegisterGet( script, op, TK_FLOAT ) ||
+						ReadSourceWaitParm( script, op ) != 0 || ReadWaitGet( script, op, true ) ||
 						( op.memberCount == 1 && script.ReadMember( op, 0, first ) && ScriptText( first.Text( ) ) ) ||
 						( op.memberCount == 3 && script.ReadMember( op, 0, first ) && first.type == ID_RANDOM &&
 						  WaitMilliseconds( script, op, 1, minimum ) && WaitMilliseconds( script, op, 2, maximum ) );
@@ -6208,7 +6220,7 @@ static void ResolveTaskScopes( runLink_t &link ) {
 	uint32_t flushing = 0;
 	uint32_t shared = 0;
 	for ( int i = 1; i < link.bindings.Num( ); ++i ) {
-		if ( link.bindings[ i ].flushes ) {
+		if ( link.bindings[ i ].mayFlush ) {
 			flushing |= 1u << i;
 		}
 	}
@@ -6293,11 +6305,14 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		if ( instruction.opcode == ID_LOOP && instruction.memberCount == 3 ) {
 			++link.bindings[ index ].routeDraws;
 		}
-		if ( instruction.opcode == ID_FLUSH ) {
-			if ( instruction.flags || instruction.memberCount ) {
-				return false;
-			}
-			link.bindings[ index ].flushes = true;
+		if ( instruction.opcode == ID_FLUSH && ( instruction.flags || instruction.memberCount ) ) {
+			return false;
+		}
+		if ( instruction.opcode == ID_FLUSH || instruction.opcode == ID_DO ) {
+			// CheckDo links the receiver's current task, even if a different
+			// callback registered it. A zero return (missing task or CheckFlush)
+			// must also stop the RUN caller, not just its child function.
+			link.bindings[ index ].mayFlush = true;
 		}
 		if ( const char *getter = ActivationGetter( script, instruction, link.arenaUse, false ) ) {
 			// Copying another behavior uses its existing binding directly.

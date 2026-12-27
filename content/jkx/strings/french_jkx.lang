@@ -93,4 +93,8 @@
 	"#str_989931"	"Enregistrer"
 	"#str_989932"	"Un nom identique écrase le fichier."
 	"#str_989933"	"Enregistrement impossible"
+	"#str_989934"	"Entraînement à la Force"
+	"#str_989935"	"Cliquez sur les pouvoirs de la Force pour dépenser vos points."
+	"#str_989936"	"Pas de sabre laser"
+	"#str_989937"	"(Attaque au sabre 1 requise)"
 }

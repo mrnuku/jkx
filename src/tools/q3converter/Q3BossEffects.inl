@@ -89,11 +89,7 @@ static void BossLine( idStr &fx, const runnerStage_t &stage, int i, const idStr 
 	for ( int j = 1; j < stage.refCount; ++j ) {
 		fx += va( "ravenMaterial \"%s\"\n", alternates[ j - 1 ].c_str( ) );
 	}
-	// BSE electricity takes its color interpolation from the native
-	// endpoints. The runner curve tokens belong to lines and sprites.
-	if ( !stage.electricity ) {
-		RunnerSpriteMotion( fx, stage, false );
-	}
+	RunnerSpriteMotion( fx, stage, false );
 	fx += "start { ";
 	RunnerVector( fx, "position", stage.origin );
 	if ( trace ) {

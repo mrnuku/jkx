@@ -1,5 +1,11 @@
 #include "src/bse/ParticleMath.h"
 
+static_assert( openq4::bse::RavenAlphaByte( 0.5f ) == 127 );
+static_assert( openq4::bse::SpriteChannelJK3MP( 1.5f, 255, true ) == 254 );
+static_assert( openq4::bse::SpriteChannelJK3MP( 0.5f, 127, true ) == 63 );
+static_assert( openq4::bse::SpriteChannelJK3MP( 0.5f, 127, false ) == 128 );
+static_assert( openq4::bse::SpriteChannelJK3MP( -1.0f, 127, false ) == 0 );
+
 static_assert( !openq4::bse::RavenVisible( 0.999f, 1.0f, 2.0f ) );
 static_assert( openq4::bse::RavenVisible( 1.0f, 1.0f, 2.0f ) );
 static_assert( openq4::bse::RavenVisible( 2.0f, 1.0f, 2.0f ) );

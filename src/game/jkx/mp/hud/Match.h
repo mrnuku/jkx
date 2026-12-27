@@ -2,6 +2,29 @@
 #include "../../gamesys/ViewOverlay.h"
 
 namespace jkx {
+enum class boardTitleMP_t {
+	DEFAULT,
+	WINNER,
+	ROSTER,
+	KILLER,
+	BLANK
+};
+
+// CG_DrawOldScoreboard reserves the duel result line for intermission.
+// The released Academy client deliberately paints a blank killer line.
+constexpr boardTitleMP_t BoardTitleMP( bool academy, bool review, bool winner, bool roster, bool killed ) {
+	if ( review && winner ) {
+		return boardTitleMP_t::WINNER;
+	}
+	if ( review && roster ) {
+		return boardTitleMP_t::ROSTER;
+	}
+	if ( killed ) {
+		return academy ? boardTitleMP_t::BLANK : boardTitleMP_t::KILLER;
+	}
+	return boardTitleMP_t::DEFAULT;
+}
+
 // CG_DrawOldScoreboard appends a row for a client
 // outside the displayed group. Native scrolling can reach the rest.
 constexpr int BoardHeightMP( int players ) {

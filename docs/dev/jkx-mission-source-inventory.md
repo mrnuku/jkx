@@ -4068,3 +4068,9 @@ Q3_SetTarget, Q3_SetTarget2, Q3_SetTargetName, Q3_SetPainTarget and Q3_SetRemove
 Camera chains exposed a fixed binding from 3b7a70fa1. Both g_misc.cpp camera_use and camera_aim query the current target name again. The native camera writer now preserves those aliases. Script reassignment invalidates cached point and next-camera links so a missing target cannot resume a stale chain. This covers the five setter decisions. Other consumer behavior, map coverage and live qualification are independent.
 
 Native expression and camera export tests passed. Check actor renaming during activation, camera cycling after clear, and deferred NPC removal in both campaigns during live qualification.
+
+## XL100 Receiver waits
+
+CSequencer::CheckDo and Flush (85f5846 and d71d53e8) allow the current receiver to run a task defined in a different callback. Following 959f4b903 and b4501ff90, LinkIcarusRun marks DO as capable of ending a sequence. ResolveTaskScopes propagates zero through the RUN caller while declaration-only imports and independent roots retain their boundaries. TestIcarusInsertedRunReturn checks both tails.
+
+CTaskManager::Wait rereads a float GET while pending. Following abeefc81f, ReadWaitGet accepts supported receiver scalars as well as registers. Event_WaitForVariable polls the native receiver each update. Sparse parameters and the strict deadline remain separate. TestIcarusReceiverWait and the native BSP suite passed. These paths cover both campaigns and Academy MP. Outcast MP has no corresponding sequencer. Concurrent action completion still requires task identity checks, and synthesized RUN paths need validated dependency discovery. Live callback interruption and changing SET_WAIT checks remain pending.

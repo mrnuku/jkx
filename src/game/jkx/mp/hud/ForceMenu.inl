@@ -63,6 +63,7 @@ static void ForcePageMP( const jkx::forceMenu_t &menu, float unit, int highlight
 	const bool active = menu.jedi && !menu.AllocationDisabled( );
 	doc->SetStateBool( "academy", menu.academy );
 	doc->SetStateBool( "templates", active );
+	doc->SetStateBool( "templateHover", active && menu.pointer && menu.OverPresetList( unit ) );
 	if ( active ) {
 		const jkx::setupScrollMP_t scroll = { false, menu.presetCount + 1, 110, menu.PresetStart( ), 17 };
 		doc->SetStateInt( "selection", menu.preset - scroll.first );
@@ -149,8 +150,9 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 	const idVec4 blue( .549f, .854f, 1, 1 );
 	const idVec4 muted( .5f, .5f, .5f, 1 );
 	ForcePageMP( *menu, unit, highlight );
-	Text( ForceLabelMP( academy, 25 ), menu->chooseJedi ? 320 - 90 * unit : 320, 59,
-		  ( menu->chooseJedi ? 187 : 378 ) * unit, blue, 1.25f );
+	Text( menu->chooseJedi ? ForceLabelMP( academy, 25 ) : common->GetLocalizedString( "#str_989934" ),
+		  menu->chooseJedi ? 320 - 90 * unit : 320, 59, ( menu->chooseJedi ? 187 : 378 ) * unit,
+		  academy ? blue : colorWhite, 1.25f );
 	if ( menu->chooseJedi ) {
 		const idStr label = ForceLabelMP( academy, 26 );
 		const idStr value = ForceLabelMP( academy, menu->jedi ? 27 : 28 );
@@ -160,6 +162,12 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 	if ( !menu->jedi || menu->AllocationDisabled( ) ) {
 		Text( MatchLabelMP( "NOFPSET", academy ? "#str_91205149" : "#str_90000576" ), 320, 220, 390 * unit, muted );
 	} else {
+		const float hintScale = academy ? 1.f : .7f;
+		Text( common->GetLocalizedString( "#str_989935" ), 320 + 5 * unit, 110, 385 * unit, gold, hintScale );
+		if ( menu->NeedsSaberAttack( ) ) {
+			Text( common->GetLocalizedString( "#str_989936" ), 320 + 103 * unit, 380, 175 * unit, muted, hintScale );
+			Text( common->GetLocalizedString( "#str_989937" ), 320 + 103 * unit, 397, 175 * unit, muted, hintScale );
+		}
 		const idStr mastery = MatchLabelMP( va( "MASTERY%d", menu->rank ), va( "%d", menu->rank ) );
 		Text( va( "%s %s", ForceLabelMP( academy, 18 ), mastery.c_str( ) ), 320, 90, 390 * unit, blue );
 		Text( va( "%s %d", ForceLabelMP( academy, 20 ), menu->Remaining( ) ), 320 + 116 * unit, 135, 174 * unit, blue );
@@ -193,8 +201,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 				  1, false, true );
 			Text( common->GetLocalizedString( "#str_989929" ), 320 + 119 * unit, 159, 103 * unit, blue, 1, true );
 			for ( int step = 0; step < 3; ++step ) {
-				Text( va( "%d", step + 1 ), 320 + ( 130 + ( academy ? 12 : 8 ) + step * ( academy ? 28 : 20 ) ) * unit,
-					  159, 18 * unit, blue );
+				Text( va( "%d", step + 1 ), 320 + ( 130 + 8 + step * 20 ) * unit, 159, 18 * unit, blue );
 			}
 			SetupNameMP( menu->filename, common->GetLocalizedString( "#str_989930" ), field, top, 185 * unit, top + 30,
 						 highlight == jkx::forceMenu_t::Filename ? colorWhite

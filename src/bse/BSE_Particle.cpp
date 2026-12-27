@@ -498,7 +498,7 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 
 	if ( pt->mRGBCurve.flags >= 0 || pt->mPairedTint ||
 		 ( pt->GetType( ) == PTYPE_LIGHT && pt->mSizeCurve.flags >= 0 ) ||
-		 ( pt->GetType( ) == PTYPE_LINE &&
+		 ( ( pt->GetType( ) == PTYPE_LINE || pt->GetType( ) == PTYPE_ELECTRICITY ) &&
 		   ( pt->mAlphaCurve.flags >= 0 || pt->mSizeCurve.flags >= 0 || pt->mLengthCurve.flags >= 0 ) ) ) {
 		idRandom2 random( rvRandom::GetSeed( ) );
 		if ( pt->mRGBCurve.flags >= 0 ) {
@@ -1335,13 +1335,32 @@ void rvDecalParticle::GetSpawnInfo(idVec4& tint, idVec3& size, idVec3& rotate) {
 //  per-type render
 // ---------------------------------------------------------------------------
 void rvParticle::EvaluateRGB( const rvParticleTemplate *pt, float evalTime, float rgbScale, idVec4 &color ) {
+	const int alpha = openq4::bse::RavenAlphaByte( color[ 3 ] );
+	if ( GetFlag( PTFLAG_RAVEN_CLOCK ) && !GetAdditive( ) ) {
+		color[ 3 ] = alpha / 255.0f;
+	}
 	if ( pt->mRGBCurve.flags >= 0 ) {
 		const float weight	   = pt->mRGBCurve.StartWeight( evalTime * mOneOverDuration, evalTime, mRGBParameter );
 		const bool	clampFirst = ( pt->mRGBCurve.flags & openq4::bse::SpriteCurve::CLAMP_BEFORE_FADE ) != 0;
 		openq4::bse::SpriteRGB( mTintEnv.GetStart( ), mTintEnv.GetEnd( ), weight, rgbScale,
-								GetAdditive( ) ? color[ 3 ] : 1.0f, clampFirst, color.ToFloatPtr( ) );
+								GetAdditive( ) && !clampFirst ? color[ 3 ] : 1.0f, clampFirst, color.ToFloatPtr( ) );
+		if ( clampFirst ) {
+			for ( int i = 0; i < 3; ++i ) {
+				color[ i ] = openq4::bse::SpriteChannelJK3MP( color[ i ], alpha, GetAdditive( ) ) / 255.0f;
+			}
+		}
 		if ( GetAdditive( ) ) {
 			// HandleTint still applies the effect tint, override and brightness.
+			color[ 3 ] = 1.0f;
+		}
+	}
+	if ( GetFlag( PTFLAG_RAVEN_TRUNCATE_RGB ) ) {
+		// Outcast MP's ClampVec truncates each channel after additive fade.
+		const float fade = GetAdditive( ) ? color[ 3 ] : 1.0f;
+		for ( int i = 0; i < 3; ++i ) {
+			color[ i ] = openq4::bse::RavenAlphaByte( color[ i ] * fade ) / 255.0f;
+		}
+		if ( GetAdditive( ) ) {
 			color[ 3 ] = 1.0f;
 		}
 	}
@@ -1358,11 +1377,11 @@ void rvParticle::EvaluateQuadCurves( const rvBSE *effect, const rvParticleTempla
 		if ( pt->mSizeCurve.Randomized( ) ) {
 			sizeScale = random.RandomFloat( );
 		}
-		if ( pt->mAlphaCurve.Randomized( ) ) {
-			alphaScale = random.RandomFloat( );
-		}
 		if ( pt->mRGBCurve.Randomized( ) ) {
 			rgbScale = random.RandomFloat( );
+		}
+		if ( pt->mAlphaCurve.Randomized( ) ) {
+			alphaScale = random.RandomFloat( );
 		}
 	}
 	if ( pt->mAlphaCurve.flags >= 0 ) {
@@ -1439,6 +1458,35 @@ bool rvSpriteParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const
 	return true;
 }
 
+void rvLineParticle::EvaluateLineCurves( const rvBSE *effect, const rvParticleTemplate *pt, float evalTime,
+										 float &width, idVec3 &length, idVec4 &color ) {
+	if ( pt->mSizeCurve.flags >= 0 || pt->mLengthCurve.flags >= 0 || pt->mAlphaCurve.flags >= 0 ||
+		 pt->mRGBCurve.flags >= 0 || GetFlag( PTFLAG_RAVEN_TRUNCATE_RGB ) ) {
+		const float age = evalTime * mOneOverDuration;
+		idRandom2	random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
+		if ( pt->mSizeCurve.flags >= 0 ) {
+			const float scale  = pt->mSizeCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+			const float weight = scale * pt->mSizeCurve.StartWeight( age, evalTime, mWidthParameter );
+			width			   = openq4::bse::EffectValue( *mSizeEnv.GetStart( ), *mSizeEnv.GetEnd( ), weight );
+		}
+		if ( pt->mLengthCurve.flags >= 0 ) {
+			const float scale  = pt->mLengthCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+			const float weight = scale * pt->mLengthCurve.StartWeight( age, evalTime, mLengthParameter );
+			for ( int i = 0; i < 3; ++i ) {
+				length[ i ] =
+					openq4::bse::EffectValue( mLengthEnv.GetStart( )[ i ], mLengthEnv.GetEnd( )[ i ], weight );
+			}
+		}
+		const float rgbScale = pt->mRGBCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+		if ( pt->mAlphaCurve.flags >= 0 ) {
+			const float scale  = pt->mAlphaCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
+			const float weight = pt->mAlphaCurve.StartWeight( age, evalTime, mAlphaParameter );
+			color[ 3 ]		   = openq4::bse::SpriteAlpha( *mFadeEnv.GetStart( ), *mFadeEnv.GetEnd( ), weight, scale );
+		}
+		EvaluateRGB( pt, evalTime, rgbScale, color );
+	}
+}
+
 bool rvLineParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const idMat3& view, srfTriangles_t* tri, float time, float override, const idVec3* preEvaluatedPos) {
 	if (!effect || !pt || !tri) {
 		return false;
@@ -1465,31 +1513,7 @@ bool rvLineParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const i
 
 	idVec3 length(0.0f, 0.0f, 1.0f);
 	pt->mpLengthEnvelope->Evaluate(mLengthEnv, evalTime, mOneOverDuration, length.ToFloatPtr());
-	if ( pt->mSizeCurve.flags >= 0 || pt->mLengthCurve.flags >= 0 || pt->mAlphaCurve.flags >= 0 ||
-		 pt->mRGBCurve.flags >= 0 ) {
-		const float age = evalTime * mOneOverDuration;
-		idRandom2	random( openq4::bse::SpriteCurveSeed( mCurveSeed, effect->GetPresentationMsec( ) ) );
-		if ( pt->mSizeCurve.flags >= 0 ) {
-			const float scale  = pt->mSizeCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
-			const float weight = scale * pt->mSizeCurve.StartWeight( age, evalTime, mWidthParameter );
-			width			   = openq4::bse::EffectValue( *mSizeEnv.GetStart( ), *mSizeEnv.GetEnd( ), weight );
-		}
-		if ( pt->mLengthCurve.flags >= 0 ) {
-			const float scale  = pt->mLengthCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
-			const float weight = scale * pt->mLengthCurve.StartWeight( age, evalTime, mLengthParameter );
-			for ( int i = 0; i < 3; ++i ) {
-				length[ i ] =
-					openq4::bse::EffectValue( mLengthEnv.GetStart( )[ i ], mLengthEnv.GetEnd( )[ i ], weight );
-			}
-		}
-		const float rgbScale = pt->mRGBCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
-		if ( pt->mAlphaCurve.flags >= 0 ) {
-			const float scale  = pt->mAlphaCurve.Randomized( ) ? random.RandomFloat( ) : 1.0f;
-			const float weight = pt->mAlphaCurve.StartWeight( age, evalTime, mAlphaParameter );
-			color[ 3 ]		   = openq4::bse::SpriteAlpha( *mFadeEnv.GetStart( ), *mFadeEnv.GetEnd( ), weight, scale );
-		}
-		EvaluateRGB( pt, evalTime, rgbScale, color );
-	}
+	EvaluateLineCurves( effect, pt, evalTime, width, length, color );
 	// Retail order: rotate the authored length first; a generated line then keeps
 	// only its magnitude and uses the spawn-frame velocity unrotated.
 	if ( pt->mRavenTail ) {
@@ -2038,6 +2062,7 @@ bool rvElectricityParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, 
 	EvaluateSize(pt->mpSizeEnvelope, evalTime, mOneOverDuration, &width);
 	idVec3 length;
 	EvaluateLength(pt->mpLengthEnvelope, evalTime, mOneOverDuration, length);
+	EvaluateLineCurves( effect, pt, evalTime, width, length, tint );
 
 	idVec3 position;
 	if (preEvaluatedPos != NULL) {

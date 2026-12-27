@@ -24,35 +24,29 @@ static idStr BoardPlaceMP( const jkxScoreRow *rows, int count, int rank ) {
 }
 
 static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int rank, bool review ) {
-	const rvDuelGameState *duel	 = MatchDuelMP( );
-	idStr				   title = duel ? DuelTitleMP( *duel, false ) : idStr( "" );
-	if ( review && duel ) {
-		idPlayer   *winner = duel->ReviewWinnerMP( );
-		const char *wins   = MatchLabelMP( "DUEL_WINS", "" );
-		if ( winner && *wins ) {
-			title = winner->GetUserInfo( )->GetString( "ui_name" );
-			title.RemoveEscapes( S_ESCAPE_ICON | S_ESCAPE_COMMAND );
-			title += "^7 ";
-			title += wins;
-		}
+	const bool			   academy = MatchAcademyMP( );
+	const rvDuelGameState *duel	   = review ? MatchDuelMP( ) : NULL;
+	idPlayer			  *winner  = duel ? duel->ReviewWinnerMP( ) : NULL;
+	const idPlayer		  *viewer  = mine >= 0 && !rows[ mine ].spectator ? MatchPlayerMP( rows[ mine ].client ) : NULL;
+	idPlayer			  *killer  = viewer && viewer->health <= 0 ? viewer->lastKiller.GetEntity( ) : NULL;
+	const bool			   killed  = killer && killer != viewer && killer->GetInstance( ) == viewer->GetInstance( );
+	idStr				   title   = duel && !winner ? DuelTitleMP( *duel, false ) : idStr( "" );
+	const jkx::boardTitleMP_t line = jkx::BoardTitleMP( academy, review, winner != NULL, !title.IsEmpty( ), killed );
+	if ( line == jkx::boardTitleMP_t::WINNER ) {
+		title = winner->GetUserInfo( )->GetString( "ui_name" );
+		title += academy ? "^7 " : " ";
+		title += MatchLabelMP( "DUEL_WINS", "" );
+	} else if ( line == jkx::boardTitleMP_t::KILLER ) {
+		title = MatchLabelMP( "KILLEDBY", "" );
+		title += " ";
+		title += killer->GetUserInfo( )->GetString( "ui_name" );
+	} else if ( line == jkx::boardTitleMP_t::DEFAULT ) {
+		title = review ? common->GetLocalizedString( "#str_981207" ) : gameLocal.serverInfo.GetString( "si_name" );
 	}
-	// Outcast gives the intermission duelists priority over the frag line.
-	// Academy's release blanks that line, although OpenJK restored it.
-	if ( !MatchAcademyMP( ) && mine >= 0 && !rows[ mine ].spectator && !( review && duel ) ) {
-		const idPlayer *viewer = MatchPlayerMP( rows[ mine ].client );
-		idPlayer	   *killer = viewer && viewer->health <= 0 ? viewer->lastKiller.GetEntity( ) : NULL;
-		if ( killer && killer != viewer && killer->GetInstance( ) == viewer->GetInstance( ) ) {
-			const char *label = MatchLabelMP( "KILLEDBY", "" );
-			if ( *label ) {
-				title = va( "%s %s", label, killer->GetUserInfo( )->GetString( "ui_name" ) );
-				title.RemoveEscapes( S_ESCAPE_ICON | S_ESCAPE_COMMAND );
-			}
-		}
+	if ( !title.IsEmpty( ) ) {
+		title.RemoveEscapes( S_ESCAPE_ICON | S_ESCAPE_COMMAND );
+		jkxClassicMatchHud::Proportional( title, 320, 40, 620, colorWhite, 1, true, false, true );
 	}
-	MatchLineMP( title.IsEmpty( ) ? ( review ? common->GetLocalizedString( "#str_981207" )
-											 : gameLocal.serverInfo.GetString( "si_name" ) )
-								  : title.c_str( ),
-				 40 );
 	if ( gameLocal.IsTeamGame( ) ) {
 		if ( jkx::SiegeJK3MP( ) ) {
 			// Siege rounds announce a winner, never the running frag lead.
@@ -149,7 +143,9 @@ static void BoardMarkerMP( const jkxScoreRow &row, int y, float scale ) {
 			if ( role == jkx::duelTeam_t::LONE || role == jkx::duelTeam_t::DOUBLE ) {
 				const char *icon =
 					role == jkx::duelTeam_t::LONE ? "jk3/classic/pduel_icon_lone" : "jk3/classic/pduel_icon_double";
-				MatchIconMP( declManager->FindMaterial( icon, false ), 64, y, 32 * scale );
+				// OpenJK fits role badges to the same column and row as carried flags.
+				MatchIconMP( declManager->FindMaterial( icon, false ), jkx::FLAG_X_MP, y,
+							 jkx::FlagSideMP( true, scale == 1.f ) );
 			}
 		}
 	} else if ( jkx::SiegeJK3MP( ) ) {

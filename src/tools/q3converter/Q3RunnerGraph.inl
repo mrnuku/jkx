@@ -291,16 +291,19 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			stage.refCount += count;
 		} else if ( !key.Icmp( "rgb" ) ) {
 			if ( !RunnerEnvelope( lex, stage.tint, stage.tintEnd, 3,
-								  sprite || stage.light || stage.tail ? &stage.rgbCurve : NULL ) ) {
+								  sprite || stage.light || stage.tail || stage.electricity ? &stage.rgbCurve
+																						   : NULL ) ) {
 				return false;
 			}
 		} else if ( !key.Icmp( "size" ) || ( shape && !key.Icmp( "width" ) ) ) {
 			if ( !RunnerEnvelope( lex, stage.size, stage.sizeEnd, 1,
-								  sprite || stage.light || stage.tail ? &stage.sizeCurve : NULL ) ) {
+								  sprite || stage.light || stage.tail || stage.electricity ? &stage.sizeCurve
+																						   : NULL ) ) {
 				return false;
 			}
 		} else if ( !key.Icmp( "alpha" ) ) {
-			if ( !RunnerEnvelope( lex, stage.fade, stage.fadeEnd, 1, sprite || stage.tail ? &stage.alphaCurve : NULL ) ) {
+			if ( !RunnerEnvelope( lex, stage.fade, stage.fadeEnd, 1,
+								  sprite || stage.tail || stage.electricity ? &stage.alphaCurve : NULL ) ) {
 				return false;
 			}
 		} else {

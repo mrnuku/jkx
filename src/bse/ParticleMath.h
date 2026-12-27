@@ -160,6 +160,22 @@ constexpr unsigned int SpriteCurveSeed( unsigned int spawnSeed, int time ) {
 	return spawnSeed ^ ( static_cast<unsigned int>( time ) * 0x9e3779b9u );
 }
 
+// The PC clients truncate an explicit alpha channel. Academy MP additionally
+// packs RGB to bytes before UpdateAlpha and uses an eight-bit shift for the
+// additive modulation. Even full white at full opacity therefore becomes 254.
+constexpr int RavenAlphaByte( float alpha ) {
+	return alpha >= 1.0f ? 255 : alpha > 0.0f ? int( alpha * 255.0f ) : 0;
+}
+
+constexpr int SpriteChannelJK3MP( float value, int alpha, bool additive ) {
+	// VectorToInt used the default nearest-even integer conversion.
+	const float scaled	 = value >= 1.0f ? 255.0f : value > 0.0f ? value * 255.0f : 0.0f;
+	const int	low		 = int( scaled );
+	const float fraction = scaled - low;
+	const int	channel	 = low + ( fraction > 0.5f || ( fraction == 0.5f && ( low & 1 ) ) ? 1 : 0 );
+	return additive ? ( channel * alpha ) >> 8 : channel;
+}
+
 // CParticle::UpdateRGB modulates one start weight for all three channels.
 // Academy MP packs color before UpdateAlpha. The other three paths
 // multiply by the additive fade first. A wave can exceed both endpoints.

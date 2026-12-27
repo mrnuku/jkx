@@ -1,5 +1,13 @@
 #include "../../../src/game/jkx/jk3mp/hud/Radar.h"
 #include "../../../src/game/jkx/jk3mp/hud/Gauges.h"
+#include "../../../src/game/jkx/mp/hud/Match.h"
+
+static_assert( jkx::BoardTitleMP( false, false, true, true, false ) == jkx::boardTitleMP_t::DEFAULT );
+static_assert( jkx::BoardTitleMP( false, false, false, true, true ) == jkx::boardTitleMP_t::KILLER );
+static_assert( jkx::BoardTitleMP( true, false, false, true, true ) == jkx::boardTitleMP_t::BLANK );
+static_assert( jkx::BoardTitleMP( false, true, true, true, true ) == jkx::boardTitleMP_t::WINNER );
+static_assert( jkx::BoardTitleMP( true, true, false, true, true ) == jkx::boardTitleMP_t::ROSTER );
+static_assert( jkx::BoardTitleMP( true, true, true, true, false ) == jkx::boardTitleMP_t::WINNER );
 
 // A target crosses behind the camera after two visible wedges. The
 // next clear ray must freeze the five acquired wedges, not the two heard.

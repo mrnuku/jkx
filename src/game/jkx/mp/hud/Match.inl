@@ -131,7 +131,7 @@ static idStr DuelTitleMP( const rvDuelGameState &duel, bool icons ) {
 		}
 	}
 	idStr title = first->GetUserInfo( )->GetString( "ui_name" );
-	title += "^7 ";
+	title += academy ? "^7 " : " ";
 	title += MatchLabelMP( "SPECHUD_VERSUS", academy ? "#str_91205163" : "#str_90008230" );
 	title += " ";
 	title += second->GetUserInfo( )->GetString( "ui_name" );

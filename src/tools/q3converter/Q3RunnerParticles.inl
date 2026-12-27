@@ -103,8 +103,13 @@ static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char
 
 static void RunnerSpriteMotion( idStr &fx, const runnerStage_t &stage, bool multiplayer ) {
 	char text[ 96 ];
-	RunnerRotationText( text, stage.rotationDelta, outputNamespace.academy, multiplayer );
-	fx += text;
+	if ( !stage.electricity ) {
+		RunnerRotationText( text, stage.rotationDelta, outputNamespace.academy, multiplayer );
+		fx += text;
+	}
+	if ( multiplayer && !outputNamespace.academy ) {
+		fx += "ravenTruncateRGB\n";
+	}
 	stage.alphaCurve.Write( text, true, stage.fade, stage.fadeEnd );
 	fx += text;
 	stage.sizeCurve.Write( text, false, stage.size, stage.sizeEnd );
@@ -223,9 +228,15 @@ static bool ExportRunnerElectricity( assetSet_t &assets, const idStr &root, bool
 	fx +=
 		va( "intensity %g,%g jitterRate 60 jitterSize 3,7,7 duration %g,%g blend add material \"%s_line\"\n",
 			bolt.intensity[ 0 ], bolt.intensity[ 1 ], bolt.life[ 0 ] * 0.001f, bolt.life[ 1 ] * 0.001f, root.c_str( ) );
-	fx += va( "start { size { line %g,%g } length { line 0,0,0,0,0,0 useEndOrigin } }\n"
-			  "motion { size { envelope linear } }\nend { size { line %g,%g } }\n}\n}\n",
-			  bolt.size[ 0 ], bolt.size[ 1 ], bolt.sizeEnd[ 0 ], bolt.sizeEnd[ 1 ] );
+	RunnerSpriteMotion( fx, bolt, multiplayer );
+	fx += va( "start { size { line %g,%g } length { line 0,0,0,0,0,0 useEndOrigin } fade { box %g,%g } ",
+			  bolt.size[ 0 ], bolt.size[ 1 ], bolt.fade[ 0 ], bolt.fade[ 1 ] );
+	RunnerVector( fx, "tint", bolt.tint );
+	fx += "} motion { size { envelope linear } tint { envelope linear } fade { envelope linear } }\n";
+	fx += va( "end { size { line %g,%g } fade { box %g,%g } ", bolt.sizeEnd[ 0 ], bolt.sizeEnd[ 1 ], bolt.fadeEnd[ 0 ],
+			  bolt.fadeEnd[ 1 ] );
+	RunnerVector( fx, "tint", bolt.tintEnd );
+	fx += "}\n}\n}\n";
 	RunnerParticle( fx, flash, 1, root + "_flash", multiplayer );
 	fx += "}\n";
 	return PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
