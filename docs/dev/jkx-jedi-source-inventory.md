@@ -1814,3 +1814,7 @@ Source evidence and media availability do not establish live combat behavior.
 ## XL150 Ground ripples
 
 JK3SP only. Tavion's ScepterDamageJK3 starts the authored slam effect and contact-normal ripple at the same hit. BossEffect reads three cylinder stages for four rings through the same parser as Academy vehicle impacts. Preserve the delayed pair, 550-unit visibility checks and the two material passes. ScepterSlamJK3 already excludes held and no-knockback victims and tests breakables for 100 damage before the radial actor filter. Earlier missing-branch notes describe the pre-X9 path. Confirm one volume per impact and compare airborne victims after refreshing the converted Academy duelists. Native lifetime checks passed. No live encounter claimed.
+
+## XL190 Scepter effects
+
+Academy SP AI_Jedi.cpp Tavion_ScepterDamage uses continuous throw strength. The slam effect owns its sound. The converter keeps alternate impact glow, steam and linked particle shaders for random selection per particle. Tavion_SithSwordRecharge uses the existing 200 and 300 ms clocks. Traced RunnerParticle through BSE SpawnRavenOffset to FxScheduler.cpp sphere offsets with two angles and sampled radius and height. Other variants lack these attacks. Contact fixtures passed. Check live effects, recharge and interruption after export.

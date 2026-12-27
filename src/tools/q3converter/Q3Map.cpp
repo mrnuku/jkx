@@ -3108,6 +3108,15 @@ static bool WriteLightSwitch( mapWriter_t &out, const mapSettings_t &settings, i
 		   ( settings.multiplayerArena || out.SkillExclusions( flags >> 8 ) ) && out.Text( "}\n" );
 }
 
+// Q3_SetOriginOffset reads s.origin even if an external AFFECT is the
+// mover's only script. Its use callback and current position are unrelated.
+static bool WriteScriptMoverPivot( mapWriter_t &out, const mapSettings_t &settings, int sourceEntity,
+								   const float *origin ) {
+	out.VectorKey( "source_origin", origin );
+	return !settings.entities ||
+		   WriteTargetString( out, *settings.entities, sourceEntity, "speed", "source_mover_speed" );
+}
+
 #include "Q3MachineryMap.inl"
 #include "Q3FlybyMap.inl"
 #include "Q3PortalMap.inl"
@@ -4452,7 +4461,9 @@ static bool WritePlacedModel( mapWriter_t &out, const mapSettings_t &settings, m
 		out.Text( "\"\n\"source_script_targetname\" \"" );
 		out.Text( runner.scriptTargetName );
 		out.Text( "\"\n" );
-		out.VectorKey( "source_origin", runner.origin );
+		if ( !WriteScriptMoverPivot( out, settings, runner.sourceEntity, runner.origin ) ) {
+			return false;
+		}
 	}
 	if ( settings.academyScene && runner.placedScenery ) {
 		out.MatrixKey( "rotation", runner.placedAxis );
@@ -4931,6 +4942,9 @@ static bool WriteScriptedModel( mapWriter_t &out, const mapSettings_t &settings,
 	if ( !WriteBehaviorNames( out, settings, runner.sourceEntity ) ) {
 		return false;
 	}
+	if ( !runner.crystalPod && !WriteScriptMoverPivot( out, settings, runner.sourceEntity, runner.origin ) ) {
+		return false;
+	}
 	out.VectorKey( "origin", runner.origin );
 	if ( runner.crystalPod ) {
 		out.VectorKey( "source_origin", runner.origin );
@@ -5143,12 +5157,12 @@ static bool WriteScriptedMoverFields( mapWriter_t &out, const mapSettings_t &set
 		out.Text( "\"hide\" \"1\"\n\"toggle_mover\" \"1\"\n" );
 	}
 	const char *callback = runner.Behavior( "mover_use_function" );
-	if ( runner.moverUseCallback && !*callback ) {
+	if ( ( runner.moverUseCallback && !*callback ) ||
+		 !WriteScriptMoverPivot( out, settings, runner.sourceEntity, runner.origin ) ) {
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
 	if ( *callback ) {
-		out.VectorKey( "source_origin", runner.origin );
 		out.Text( "\"mover_use_function\" \"" );
 		out.Text( callback );
 		out.Text( "\"\n\"source_use_script\" \"" );

@@ -180,10 +180,22 @@ def check_arena_frames():
         node = stack.pop()
         props[node["id"]] = node.get("properties", {})
         stack.extend(node.get("children", []))
+    for dimension, expected in (("width", [210, 190]), ("height", [158, 141])):
+        if values["arena-preview." + dimension]["args"][1]["args"][1:] != expected:
+            raise ValueError(f"Incorrect retail preview {dimension}")
+    if values["arena-preview-shot.image"]["args"] != [{"state": "create.draft"}, {"state": "create.shot"}, ""]:
+        raise ValueError("Arena levelshot must be confined to the JK preview")
     for slot in range(1, 18):
         row = props[f"arena-{slot}"]
+        if slot <= 16:
+            for channel in values[f"arena-{slot}.ink"][:3]:
+                opened, base, dim = channel["args"]
+                if opened["args"] != [{"state": "create.maxplayers"}, slot] or dim["args"][1:] != [base * .5, base * .2]:
+                    raise ValueError(f"Incorrect closed-slot color for row {slot}")
         for side in ("prev", "next"):
             target = f"arena-{slot}-{side}"
+            if page["events"]["onRightClick::" + target] != [{"op": "call", "event": f"draft{slot}Prev"}]:
+                raise ValueError(f"Secondary click must reverse {target}")
             wash = target + "-wash"
             frame = props[wash]
             start = props[target]["left"]["value"]

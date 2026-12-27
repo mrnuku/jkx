@@ -698,7 +698,8 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
     sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
     if title == "jk3":
         sounds.update(f"sound/jk3/interface/{cue}.wav" for cue in ("esc", "choose_head", "choose_color", "choose_torso"))
-        sounds.add("sound/jk3/vehicles/common/impactalarm.wav")
+        sounds.update(f"sound/jk3/vehicles/common/{cue}.wav"
+                      for cue in ("impactalarm", "lockalarm1", "lockalarm2", "lockalarm3"))
         required.update(f"strings/{lang}_jk3mp_siege.lang" for lang in ("english", "french", "german", "spanish"))
         required.update(f"strings/{lang}_jk3mp_voice.lang" for lang in ("english", "french", "german", "spanish"))
     if loose:

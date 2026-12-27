@@ -31,7 +31,9 @@ static bool WriteFlyby( mapWriter_t &out, const mapSettings_t &settings, int i, 
 	out.Scalar( angles[ 1 ] );
 	out.Text( "\"\n" );
 	out.VectorKey( "source_angles", angles );
-	out.VectorKey( "source_origin", origin );
+	if ( !WriteScriptMoverPivot( out, settings, i, origin ) ) {
+		return false;
+	}
 
 	// SP_misc_model_breakable defaults each missing side separately. Academy
 	// substitutes a larger bomber hull before applying authored model scale.

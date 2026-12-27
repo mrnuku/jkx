@@ -2405,8 +2405,62 @@ static bool FormatCameraGroupSet( const icarusView_t &script, const icarusInstru
 	return true;
 }
 
+static bool SpatialRead( const char *name );
+static bool ComparisonName( const char *name, bool arena );
+
+static bool SpatialComponents( const icarusView_t &script, const icarusInstruction_t &instruction, bool arena,
+							   char ( &args )[ 3 ][ 72 ] ) {
+	int next = 2;
+	for ( int i = 0; i < 3; ++i ) {
+		icarusMember_t op;
+		if ( next >= instruction.memberCount || !script.ReadMember( instruction, next++, op ) || op.length != 4 ) {
+			return false;
+		}
+		if ( op.type == ID_GET ) {
+			icarusMember_t type, source;
+			if ( next + 2 > instruction.memberCount || ReadU32( op.data ) != EncodedIdentifier( ID_GET ) ||
+				 !script.ReadMember( instruction, next++, type ) || type.type != TK_FLOAT || type.length != 4 ||
+				 ReadU32( type.data ) != EncodedIdentifier( TK_FLOAT ) ||
+				 !script.ReadMember( instruction, next++, source ) || !ComparisonName( source.Text( ), arena ) ||
+				 strlen( source.Text( ) ) > 64 ) {
+				return false;
+			}
+			idStr::snPrintf( args[ i ], sizeof( args[ i ] ), "GET:%s", source.Text( ) );
+			continue;
+		}
+		const bool random = op.type == ID_RANDOM;
+		if ( !random && op.type != TK_FLOAT ) {
+			return false;
+		}
+		float values[ 2 ];
+		for ( int n = 0; n < ( random ? 2 : 1 ); ++n ) {
+			if ( random && ( next >= instruction.memberCount || !script.ReadMember( instruction, next++, op ) ||
+							 op.type != TK_FLOAT || op.length != 4 ) ) {
+				return false;
+			}
+			const uint32_t bits = ReadU32( op.data );
+			memcpy( &values[ n ], &bits, sizeof( float ) );
+			if ( !( values[ n ] >= -2147483648.0f && values[ n ] < 2147483648.0f ) ) {
+				return false;
+			}
+		}
+		if ( random ) {
+			idStr::snPrintf( args[ i ], sizeof( args[ i ] ), "RANDOM:%.9g %.9g", double( values[ 0 ] ),
+							 double( values[ 1 ] ) );
+		} else {
+			idStr::snPrintf( args[ i ], sizeof( args[ i ] ), "%.9g", double( values[ 0 ] ) );
+		}
+		for ( char *at = args[ i ]; *at; ++at ) {
+			if ( *at == ',' ) {
+				*at = '.';
+			}
+		}
+	}
+	return next == instruction.memberCount;
+}
+
 static bool FormatSpatialSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
-							  char ( &line )[ 384 ], bool taskBody, const char *placement = NULL ) {
+							  char ( &line )[ 384 ], bool taskBody, const char *placement = NULL, bool arena = false ) {
 	icarusMember_t operand;
 	const bool	   teleport = field && AsciiEqual( field, "set_teleport_dest" );
 	const bool	   origin	= teleport || ( field && AsciiEqual( field, "set_origin" ) );
@@ -2414,6 +2468,36 @@ static bool FormatSpatialSet( const icarusView_t &script, const icarusInstructio
 	if ( !field || ( !origin && !saber && !AsciiEqual( field, "set_angles" ) ) ||
 		 !script.ReadMember( instruction, 1, operand ) ) {
 		return false;
+	}
+	if ( ( teleport && operand.type == ID_GET ) ||
+		 ( !saber && instruction.memberCount > 5 && operand.type == TK_VECTOR && operand.length == 4 &&
+		   ReadU32( operand.data ) == EncodedIdentifier( TK_VECTOR ) ) ) {
+		char args[ 3 ][ 72 ] = { };
+		if ( operand.type == ID_GET ) {
+			const char *source = ReadTypedGet( script, instruction, TK_VECTOR, 4, 1 );
+			if ( !SpatialRead( source ) || strlen( source ) > 64 ) {
+				return false;
+			}
+			idStr::Copynz( args[ 0 ], source, sizeof( args[ 0 ] ) );
+		} else if ( !SpatialComponents( script, instruction, arena, args ) ) {
+			return false;
+		}
+		char vector[ 272 ];
+		idStr::snPrintf( vector, sizeof( vector ), "owner.jkxGetScriptVector( \"%s\", \"%s\", \"%s\" )", args[ 0 ],
+						 args[ 1 ], args[ 2 ] );
+		int length;
+		if ( teleport && placement ) {
+			length = idStr::snPrintf( line, sizeof( line ),
+									  "\tif ( !jkxIcarusPlace( owner, \"%s\", 0, %s ) ) { return%s; }\n", placement,
+									  vector, taskBody ? " 0" : "" );
+		} else if ( teleport ) {
+			length = idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusTeleport( owner, %s ) ) { return%s; }\n",
+									  vector, taskBody ? " 0" : "" );
+		} else {
+			length = idStr::snPrintf( line, sizeof( line ), "\towner.%s( %s );\n",
+									  origin ? "jkxSetScriptOrigin" : "jkxSetScriptAngles", vector );
+		}
+		return length > 0 && length < int( sizeof( line ) );
 	}
 	if ( !origin && !saber && instruction.memberCount == 4 && operand.type == ID_TAG && operand.length == 4 &&
 		 ReadU32( operand.data ) == EncodedIdentifier( ID_TAG ) ) {
@@ -5046,7 +5130,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				idStr::snPrintf( key, sizeof( key ), "script_%s_%s_%d", solid ? "solid" : "teleport", stem,
 								 group->offset );
 				if ( !( solid ? FormatBrushSet( script, instruction, fieldName, line, taskBody, key )
-							  : FormatSpatialSet( script, instruction, fieldName, line, taskBody, key ) ) ) {
+							  : FormatSpatialSet( script, instruction, fieldName, line, taskBody, key, arena ) ) ) {
 					return false;
 				}
 			} else if ( navGoal && arena ) {
@@ -5198,7 +5282,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatCinematicHandProp( script, instruction, fieldName, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatTaggedOrigin( script, instruction, fieldName, line, taskBody ) &&
-						!FormatSpatialSet( script, instruction, fieldName, line, taskBody ) &&
+						!FormatSpatialSet( script, instruction, fieldName, line, taskBody, NULL, arena ) &&
 						!FormatNamedTarget( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCameraGroupSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLoopSound( script, instruction, fieldName, line, taskBody, sound, context ) &&
@@ -5642,6 +5726,7 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "scriptEvent float setNamedLeader( string target );\n"
 			 "scriptEvent float jkxGetArmor();\n#endif\n"
 			 "#ifndef JKX_NATIVE_TELEPORT\n#define JKX_NATIVE_TELEPORT\n"
+			 "scriptEvent vector jkxGetScriptVector( string x, string y, string z );\n"
 			 "scriptEvent float jkxTryTeleport( vector dest );\n"
 			 "float jkxIcarusClaimTeleport( entity owner ) {\n"
 			 " float request = owner.getFloatKey( \"navgoal_serial\" ) + 1;\n"
@@ -6018,8 +6103,9 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 					( AsciiEqual( first.Text( ), "set_origin" ) || AsciiEqual( first.Text( ), "set_teleport_dest" ) ||
 					  AsciiEqual( first.Text( ), "set_angles" ) ) ) {
 			char line[ 384 ];
-			supported = ( op.memberCount == 5 || op.memberCount == 2 ) &&
-						FormatSpatialSet( script, op, first.Text( ), line, false );
+			supported = ( op.memberCount >= 5 || op.memberCount == 2 ||
+						  ( op.memberCount == 4 && AsciiEqual( first.Text( ), "set_teleport_dest" ) ) ) &&
+						FormatSpatialSet( script, op, first.Text( ), line, false, NULL, true );
 		} else if ( op.opcode == ID_SET && op.memberCount == 2 && script.ReadMember( op, 0, first ) ) {
 			const char	  *field = first.Text( );
 			icarusMember_t value;

@@ -1,5 +1,7 @@
 #include "../../../src/game/jkx/jk3sp/ai/RocketTrooper.h"
 
+static_assert( jkx::RocketDampedJK3( 999, 1000, 0 ) && jkx::RocketDampedJK3( 999, 0, 1000 ) );
+static_assert( !jkx::RocketDampedJK3( 1000, 1000, 1000 ) && jkx::RocketDampedJK3( 1000, 1000, 1001 ) );
 static_assert( jkx::RocketFrictionJK3( -1 ) == 0 && jkx::RocketFrictionJK3( 10 ) == 7 );
 static_assert( jkx::RocketFrictionJK3( 2, 2 ) == 0 );
 static_assert( jkx::RocketLiftJK3( 299, false ) == 449 );

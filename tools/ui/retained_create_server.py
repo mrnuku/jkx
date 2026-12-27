@@ -877,6 +877,9 @@ def arena_draft(doc: Document, width: float) -> dict:
             event = f"draft{slot}" + ("Prev" if back else "Next")
             doc.events[event] = [{"op": "setState", "values": {"create.slot": -slot if back else slot}},
                                  {"op": "action", "action": "createDraft"}]
+            # UI_TeamMember_HandleKey and UI_Skill_HandleKey both wrap
+            # backwards on mouse two, anywhere in the active item.
+            doc.events["onRightClick::" + ident] = [{"op": "call", "event": f"draft{slot}Prev"}]
             wash = ident + "-wash"
             # Both targets light the same full frame. In createserver.menu
             # Academy's difficultyfieldButton starts 25 units before its field.
@@ -910,9 +913,12 @@ def arena_draft(doc: Document, width: float) -> dict:
             show_when(doc, row, {"state": enabled})
             cells.append(row)
             continue
-        closed = {"op": "select", "args": [{"state": "create.draft.academy"}, .5, .2]}
-        doc.bind(cell + ".opacity", cell, "opacity", {"op": "select", "args": [
-            {"op": ">=", "args": [{"state": "create.maxplayers"}, slot]}, 1, closed]})
+        # UI_DrawTeamMember darkens only the ink. Fading the entire row
+        # makes closed seats translucent over the animated menu artwork.
+        opened = {"op": ">=", "args": [{"state": "create.maxplayers"}, slot]}
+        ink_color = [{"op": "select", "args": [opened, c, {"op": "select", "args": [
+            academy, c * .5, c * .2]}]} for c in tint[:3]] + [1]
+        doc.bind(cell + ".ink", cell + "-next-name", "color", ink_color)
         if slot <= 8:
             doc.bind(cell + ".left", cell, "left", {"op": "select", "args": [academy, 0, width-w]})
         else:
@@ -1355,10 +1361,41 @@ def _hero_map_card(doc: Document, portrait: dict, vr_cond: dict) -> dict:
     from retained_join_game import _f, chamfer_outline
 
     shot = picture("create-shot", "", {**FULL, "pointer-events": keyword("none")}, fit="cover")
-    doc.bind("create-shot.image", "create-shot", "image", {"state": "create.shot"})
+    arena = {"state": "create.draft"}
+    academy = {"state": "create.draft.academy"}
+
+    def arena_value(active, other):
+        return {"op": "select", "args": [arena, active, other]}
+
+    doc.bind("create-shot.image", "create-shot", "image", arena_value("", {"state": "create.shot"}))
 
     movie = picture("create-movie", "", {**FULL, "pointer-events": keyword("none")}, fit="fill")
-    doc.bind("create-movie.image", "create-movie", "image", {"state": "create.movie"})
+    doc.bind("create-movie.image", "create-movie", "image", arena_value("", {"state": "create.movie"}))
+
+    # createserver.menu draws the map inside two consecutive one-unit
+    # cyan frames. Scale the pair together, leaving room for the host's
+    # settings beside it. Never crop the levelshot to the Q4 banner.
+    scale = {"op": "select", "args": [portrait, .5, {"op": "select", "args": [vr_cond, .75, .625]}]}
+
+    def extent(ja, jo):
+        return {"op": "*", "args": [scale, {"op": "select", "args": [academy, ja, jo]}]}
+
+    media = []
+    for kind in ("shot", "movie"):
+        ident = "arena-preview-" + kind
+        media.append(picture(ident, "", {**FULL, "pointer-events": keyword("none")}, fit="fill"))
+        doc.bind(ident + ".image", ident, "image", arena_value({"state": "create." + kind}, ""))
+    preview = group("arena-preview", {
+        **absolute(left=8, top=6, width=120, height=90), "pointer-events": keyword("none"),
+        "box-sizing": keyword("content-box"), "border-width": length(2),
+        "border-color": colour([.265, .824, .886, .25]),
+    }, media)
+    show_when(doc, preview, arena)
+    doc.bind("arena-preview.width", "arena-preview", "width", extent(210, 190))
+    doc.bind("arena-preview.height", "arena-preview", "height", extent(158, 141))
+    doc.bind("arena-preview.border", "arena-preview", "border-width", {"op": "*", "args": [2, scale]})
+    doc.bind("arena-preview.inset", "create-hero-overlay", "padding-left",
+             arena_value({"op": "+", "args": [18, extent(214, 194)]}, 12))
 
     scrim = vector("create-hero-scrim", {**FULL, "pointer-events": keyword("none")}, [
         path("grad", [(0, 0), (_f(1), 0), (_f(1), _f(1)), (0, _f(1))],
@@ -1472,11 +1509,14 @@ def _hero_map_card(doc: Document, portrait: dict, vr_cond: dict) -> dict:
         "width": length(100, "%"), "pointer-events": keyword("none"),
     }, [title_row, pills])])
 
+    for layer in (frame, scrim):
+        layer["properties"]["display"] = keyword("block")
+        doc.bind(layer["id"] + ".visible", layer["id"], "display", arena_value("none", "block"))
     hero = group("create-shot-back", {
         "position": keyword("relative"), "display": keyword("block"), "width": length(100, "%"),
         "height": length(118), "margin-bottom": length(8), "overflow": keyword("hidden"),
         "background-color": colour([0, 0, 0, 0.8]), "flex-shrink": number(0),
-    }, [shot, movie, scrim, overlay, frame, hero_add])
+    }, [shot, movie, preview, scrim, overlay, frame, hero_add])
     doc.bind("layout.create-shot-back.height", "create-shot-back", "height",
              {"op": "select", "args": [portrait, 96.0, {"op": "select", "args": [vr_cond, 134.0, 118.0]}]})
     return hero

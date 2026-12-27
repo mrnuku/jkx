@@ -1,4 +1,5 @@
 #include "Radar.h"
+#include "../../../Projectile.h"
 #include "../../gamesys/Projection.h"
 #include "../../vehicle/Volley.h"
 #include "../../entity/PeriodicMover.h"
@@ -176,6 +177,23 @@ static bool AsteroidRadarJK3MP( const jkxPeriodicMover &rock, const jkxMount &ri
 	return true;
 }
 
+static float MissileRadarSizeJK3MP( idPlayer &view, const idVec3 &direction, float distance ) {
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !local || !local->IsType( jkxMultiplayerPlayer::Type ) || !view.GetRenderView( ) ) {
+		return 3;
+	}
+	int							  &deadline = static_cast<jkxMultiplayerPlayer *>( local )->radarLockSoundDebounceTime;
+	const jkx::missileAlarmJK3MP_t alarm	= jkx::MissileAlarmJK3MP( true, deadline, gameLocal.time, distance );
+	if ( !alarm.sound ) {
+		return 3;
+	}
+	deadline = gameLocal.time + Min( alarm.delay, idMath::INT_MAX - Max( gameLocal.time, 0 ) );
+	const idVec3 point =
+		view.GetRenderView( )->vieworg + direction * ( 500.0f * Min( distance / jkx::missileRangeJK3MP, 1.0f ) );
+	jkx::SoundAtSpot( point, declManager->FindSound( va( "jk3/vehicles/common/lockalarm%d", alarm.sound ), false ) );
+	return 3.0f * alarm.sound;
+}
+
 static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 	const bool teams = gameLocal.IsTeamGame( );
 	if ( !cg_drawRadar.GetBool( ) || view.spectating || view.health <= 0 ||
@@ -208,6 +226,8 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 		idVec4	   color = colorWhite;
 		idStr	   icon;
 		const bool vehicle = ent->IsType( jkxMount::Type );
+		const bool missile	= ent->IsType( idProjectile::Type );
+		bool	   targeted = false;
 		if ( mountView && ent->IsType( jkxPeriodicMover::Type ) ) {
 			const jkxPeriodicMover &rock   = *static_cast<const jkxPeriodicMover *>( ent );
 			const float				radius = rock.RadarRadiusJK3MP( );
@@ -233,6 +253,19 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 			}
 			icon  = RadarMaterialJK3MP( mount.spawnArgs.GetString( "veh_radarIcon" ) );
 			color = RadarVehicleColorJK3MP( view, mount );
+		} else if ( missile ) {
+			const idProjectile	 &shot = *static_cast<const idProjectile *>( ent );
+			idEntityPtr<jkxMount> owner;
+			if ( !shot.OnRadarJK3MP( ) || !owner.SetSpawnId( shot.radarVehicleJK3MP ) ) {
+				continue;
+			}
+			const jkxMount *source = owner.GetEntity( );
+			if ( !source || source->fl.networkStale || source->GetInstance( ) != view.GetInstance( ) ) {
+				continue;
+			}
+			color	 = RadarVehicleColorJK3MP( view, *source );
+			icon	 = "jk3/hud/radar/rocket";
+			targeted = mountView && shot.radarTargetJK3MP == gameLocal.GetSpawnId( mountView );
 		} else if ( siege && ent->IsType( jkxSiegeTarget::Type ) ) {
 			const jkxSiegeTarget &goal = *static_cast<const jkxSiegeTarget *>( ent );
 			if ( !goal.OnRadar( ) ) {
@@ -267,9 +300,12 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 		idVec3		delta	 = ( vehicle ? RadarVehicleOriginJK3MP( *static_cast<const jkxMount *>( ent ) )
 										 : ent->GetPhysics( )->GetOrigin( ) ) -
 							   origin;
-		const float size	 = 9 * jkx::RadarScaleJK3MP( delta.z, false, vehicle );
+		const float height	 = jkx::RadarScaleJK3MP( delta.z, false, vehicle );
 		delta.z				 = 0;
-		const float distance = jkx::RadarDistanceJK3MP( delta.Normalize( ), range, true );
+		const float actual	 = delta.Normalize( );
+		const float base	 = targeted ? MissileRadarSizeJK3MP( view, delta, actual ) : missile ? 3.0f : 9.0f;
+		const float size	 = base * height;
+		const float distance = jkx::RadarDistanceJK3MP( actual, range, true );
 		renderSystem->SetColor( color );
 		// The four-pixel offset stays fixed even as altitude scales the icon.
 		jkxClassicHud::ClassicPic( centerX - 4 - distance * ( delta * axes[ 1 ] ),

@@ -224,15 +224,16 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 			}
 		}
 		if ( slam ) {
-			StartSoundShader( declManager->FindSound( "sound/jk3/weapons/scepter/slam.wav" ), SND_CHANNEL_ITEM, 0,
-							  false, NULL );
+			// The sound stage of scepter/slam.efx plays at the impact point.
+			// Only the warmup cue is emitted by Tavion herself.
 			ScepterSlamJK3( trace.endpos, skill );
 			return;
 		}
 		idEntity *victim = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
-		if ( !victim || !victim->fl.takedamage ||
-			 ( victim != GetEnemy( ) && victim->IsType( idActor::Type ) &&
-			   jkx::ForceClass( *victim, spawnArgs.GetString( "npc_class" ) ) ) ) {
+		if ( !victim || !jkx::ScepterBeamHitJK3( victim->fl.takedamage,
+												 victim->IsType( idActor::Type ) &&
+													 jkx::ForceClass( *victim, spawnArgs.GetString( "npc_class" ) ),
+												 victim == GetEnemy( ) ) ) {
 			continue;
 		}
 		const int damage = jkx::ScepterBeamDamageJK3( skill, JediRandomInt( 11 ) );
@@ -245,7 +246,7 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 				spawnArgs.SetInt( "voice_next", gameLocal.time + 10000 );
 			}
 			idActor &actor = *static_cast<idActor *>( victim );
-			jkx::ContactThrowSP( actor, direction, 50.0f + gameLocal.random.RandomFloat( ) * 30.0f );
+			jkx::ContactThrowSP( actor, direction, jk2::RandomFloat( gameLocal.random, 50.0f, 80.0f ) );
 			if ( actor.health > 0 && !JediRandomInt( 3 ) ) {
 				StaffKnockdown( actor, direction, false, 300.0f, this );
 			}

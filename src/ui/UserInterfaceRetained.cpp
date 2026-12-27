@@ -2033,7 +2033,18 @@ const char* idUserInterfaceRetained::HandleEvent(const sysEvent_t* event, int ti
 		} else if (key == K_MOUSE1) {
 			impl->Pointer(); impl->input.Pointer(key,down,RetainedUI_PresentationTime());
 			lifted = !down && idKeyInput::LastPointerWasTouch();
-		} else if (key == K_MWHEELUP || key == K_MWHEELDOWN) {
+		} else if ( key == K_MOUSE2 && down && !repeated && !impl->held.contains( K_MOUSE1 ) ) {
+			// A secondary hit belongs to the pointed control, not the last
+			// keyboard focus. Only a document that opts in gets a command.
+			impl->Pointer( );
+			const std::string hovered	= impl->RuntimeView( )->HoveredControl( );
+			const std::string eventName = "onRightClick::" + hovered;
+			if ( !hovered.empty( ) && impl->RuntimeView( )->HasEvent( eventName ) &&
+				 impl->RuntimeView( )->CanActivateControl( hovered, RetainedUI_PresentationTime( ) ) &&
+				 impl->RuntimeView( )->HoveredControl( ) == hovered && impl->RunEvent( eventName ) ) {
+				impl->shortcutCue = ControlCue::Kind::Activate;
+			}
+		} else if ( key == K_MWHEELUP || key == K_MWHEELDOWN ) {
 			if (down && !repeated) {
 				impl->Pointer(false);
 				impl->RuntimeView()->PointerWheel(key == K_MWHEELUP ? -1 : 1,RetainedUI_PresentationTime());

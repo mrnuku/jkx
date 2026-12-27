@@ -8,6 +8,7 @@
 #include "jkx/mp/hud/Lagometer.h"
 #include "jkx/mp/ScoreFeedback.h"
 #include "jkx/vehicle/Mount.h"
+#include "Projectile.h"
 #include "jkx/mp/AddressFilter.h"
 #include "jkx/mp/ArenaChat.h"
 #include "mp/ChatTokens.h"
@@ -1737,7 +1738,10 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 				const bool replayActor = slot >= MAX_CLIENTS && ( entities[ slot ]->IsType( jkxNPC::Type ) ||
 																  entities[ slot ]->IsType( jkxMount::Type ) );
 				const bool replayTurret = slot >= MAX_CLIENTS && entities[ slot ]->IsType( jkxArenaTurret::Type );
-				if ( !replayActor && !replayTurret && !entities[ slot ]->spawnArgs.FindKey( "iModelScale" ) ) {
+				const bool replayRadar	= slot >= MAX_CLIENTS && entities[ slot ]->IsType( idProjectile::Type ) &&
+										  static_cast<idProjectile *>( entities[ slot ] )->OnRadarJK3MP( );
+				if ( !replayActor && !replayTurret && !replayRadar &&
+					 !entities[ slot ]->spawnArgs.FindKey( "iModelScale" ) ) {
 					continue;
 				}
 				const unsigned mask = 1u << ( slot & 31 );
@@ -1749,6 +1753,9 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 				if ( jkx::EnteredReplicaJK3MP( spawnIds[ slot ], ReplicaSpawnNumber( state ),
 											   ReplicaSpawnNumber( previous ), visible ) ) {
 					entities[ slot ]->ReplayScriptScaleJK3MP( clientNum );
+					if ( replayRadar ) {
+						static_cast<idProjectile *>( entities[ slot ] )->ReplayRadarJK3MP( clientNum );
+					}
 					if ( replayTurret ) {
 						static_cast<jkxArenaTurret *>( entities[ slot ] )->ReplayRespawnJK3MP( clientNum );
 					}

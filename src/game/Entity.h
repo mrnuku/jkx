@@ -691,6 +691,7 @@ protected:
 	void Event_SetScriptFullName( const char *value );
 	void Event_SetSaberOrigin( const idVec3 &origin );
 	void Event_TryTeleport( const idVec3 &origin );
+	void Event_GetScriptVector( const char *x, const char *y, const char *z );
 	void Event_AdvanceModelFrame( );
 	void Event_SetBrushFrame( int setMode, float value );
 	void Event_SetScriptInvisible( float invisible );

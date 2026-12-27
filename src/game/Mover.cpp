@@ -1891,7 +1891,10 @@ void idMover::Event_SetMoverZOffset( float offset ) {
 	destination.z += offset;
 	// Raven measures duration from the authored offset and source speed,
 	// even when replacing a move already in progress.
-	const float speed	= spawnArgs.GetFloat( "source_mover_speed", "100" );
+	// InitMover substitutes 100 for an unset or zero speed. A signed speed
+	// never changes the destination chosen by the offset.
+	const float authored = spawnArgs.GetFloat( "source_mover_speed" );
+	const float speed	 = authored == 0.0f ? 100.0f : idMath::Fabs( authored );
 	const float seconds = idMath::Fabs( offset ) / Max( speed, 0.001f );
 	if ( !( speed > 0.0f && speed <= 4096.0f ) || !( seconds <= 600.0f ) ) {
 		gameLocal.Warning( "JKX mover Z offset has invalid speed or duration on '%s'", GetName( ) );

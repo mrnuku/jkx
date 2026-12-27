@@ -118,6 +118,7 @@ static const idEventDef EV_SetDisplayText( "jkxSetDisplayText", "ss" );
 static const idEventDef EV_CopyScriptOrigin( "jkxCopyScriptOrigin", "s" );
 static const idEventDef EV_SetScriptFullName( "jkxSetScriptFullName", "s" );
 static const idEventDef EV_TryTeleport( "jkxTryTeleport", "v", 'd' );
+static const idEventDef EV_GetScriptVector( "jkxGetScriptVector", "sss", 'v' );
 static const idEventDef EV_AdvanceModelFrame( "<advanceModelFrame>" );
 const idEventDef		EV_SetScriptInvisible( "jkxSetInvisible", "f", 'd' );
 const idEventDef		EV_TrySolid( "jkxTrySolid", NULL, 'd' );
@@ -302,6 +303,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_CopyScriptOrigin, idEntity::Event_CopyScriptOrigin )
 	EVENT( EV_SetScriptFullName, idEntity::Event_SetScriptFullName )
 	EVENT( EV_TryTeleport, idEntity::Event_TryTeleport )
+	EVENT( EV_GetScriptVector, idEntity::Event_GetScriptVector )
 	EVENT( EV_SetBrushFrame, idEntity::Event_SetBrushFrame )
 	EVENT( EV_AdvanceModelFrame, idEntity::Event_AdvanceModelFrame )
 	EVENT( EV_SetScriptInvisible, idEntity::Event_SetScriptInvisible )

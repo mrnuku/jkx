@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL190.** [RmlUi host controls and radar](../jkx-presentation-source-inventory.md#xl190-host-and-radar), [spatial operands](../jkx-mission-source-inventory.md#xl190-spatial-operands), [flight](../jkx-npc-source-inventory.md#xl190-flight) and [scepter effects](../jkx-jedi-source-inventory.md#xl190-scepter-effects) passed focused checks. Live qualification remains grouped.
+
 **XL180.** [Academy RmlUi results](../jkx-presentation-source-inventory.md#xl180-academy-results), [script operands](../jkx-mission-source-inventory.md#xl180-live-script-operands), [Rancor and Galak](../jkx-npc-source-inventory.md#xl180-rancor-and-galak), [rider strikes](../jkx-vehicle-source-inventory.md#xl180-rider-strikes) and [Siege hull damage](../jkx-modes-source-inventory.md#xl180-siege-hull-damage) passed focused checks. Live qualification remains grouped.
 
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.

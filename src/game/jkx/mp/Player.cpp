@@ -1079,6 +1079,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	spaceVolume				= NULL;
 	spaceLife				= 0;
 	impactSoundDebounceTime = 0;
+	radarLockSoundDebounceTime = 0;
 	fallLife				= 0;
 	ClearBodyShot( spawnArgs );
 	weaponLanding	   = { };

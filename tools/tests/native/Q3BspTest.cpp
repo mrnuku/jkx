@@ -2467,7 +2467,7 @@ static void TestBaseCoolantHurt( ) {
 			"{ classname func_plat height 42 delay 500 light 23 }\n"
 			"{ classname func_train delay 123 target entrance spawnflags 32 color \"1 0 2\" }\n"
 			"{ classname func_breakable light 27 }\n"
-			"{ classname func_static dmg 17 }\n";
+			"{ classname func_static dmg 17 speed -35 }\n";
 		idList<unsigned char> moverBytes = EntityFixture( movers, sizeof( movers ) );
 		bspView_t			  moverBsp;
 		entityView_t		  moverEntities;
@@ -2552,6 +2552,7 @@ static void TestBaseCoolantHurt( ) {
 		}
 		mapScriptRunner_t crusher = { };
 		crusher.sourceEntity	  = 6;
+		crusher.origin[ 2 ]		  = 64;
 		crusher.usableModel		  = 1;
 		crusher.scriptedMover	  = true;
 		converted.scriptRunners	  = &crusher;
@@ -2564,6 +2565,8 @@ static void TestBaseCoolantHurt( ) {
 			const char *map = reinterpret_cast<const char *>( crusherFile.bytes.Ptr( ) );
 			Check( strstr( map, "\"dmg\" \"17\"" ) && strstr( map, "\"scripted_mover\" \"1\"" ),
 				   "scripted mover lost Blocked_Mover damage" );
+			Check( strstr( map, "\"source_origin\" \"0 0 64\"\n\"source_mover_speed\" \"-35\"" ) != NULL,
+				   "AFFECT-only brush mover lost its authored pivot or speed" );
 		}
 	}
 
@@ -3423,6 +3426,7 @@ static void TestScriptedCrystalModel( ) {
 	Check( strstr( map, "\"classname\" \"func_mover\"\n\"name\" \"q3_mover_149\"" ) != NULL &&
 			   strstr( map, "\"scripted_mover\" \"1\"\n\"solid\" \"1\"" ) != NULL &&
 			   strstr( map, "\"source_script_targetname\" \"cutter_crystal\"" ) != NULL &&
+			   strstr( map, "\"source_origin\" \"-3968 -2016 -28\"" ) != NULL &&
 			   strstr( map, "\"source_parm1\" \"crystal_in\"\n\"source_parm2\" \"crystal_out\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"-3968 -2016 -28\"\n\"mins\" \"-12 -13 1\"\n\"maxs\" \"12 12 258\"" ) != NULL,
 		   "cutter crystal export lost mover bounds, source alias or parameter tags" );

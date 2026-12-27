@@ -813,7 +813,7 @@ static void TestIcarusLiveActorOperands( ) {
 	using namespace ravenIcarus;
 	for ( int mode = 0; mode < 3; ++mode ) {
 		const bool	  arena			= mode == 2;
-		unsigned char bytes[ 2048 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		unsigned char bytes[ 4096 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 		int			  end			= 8;
 		auto		  assign		= [ & ]( const char *field, int type, const char *source ) {
 			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
@@ -850,6 +850,19 @@ static void TestIcarusLiveActorOperands( ) {
 		assign( "SET_TARGET2", TK_STRING, "SET_TARGET" );
 		assign( "SET_ORIGIN", TK_VECTOR, "SET_ORIGIN" );
 		assign( "SET_ANGLES", TK_VECTOR, "SET_ANGLES" );
+		assign( "SET_TELEPORT_DEST", TK_VECTOR, "destination" );
+		for ( const char *field : { "SET_ORIGIN", "SET_ANGLES", "SET_TELEPORT_DEST" } ) {
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 9 );
+			end = AddCameraFixtureText( bytes, end, field );
+			end = AddCameraFixtureTypedFloat( bytes, end, TK_VECTOR, float( TK_VECTOR ) );
+			end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+			end = AddIcarusLoopFixtureNumber( bytes, end, float( TK_FLOAT ) );
+			end = AddCameraFixtureText( bytes, end, "SET_PARM2" );
+			end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 0 );
+			end = AddIcarusLoopFixtureNumber( bytes, end, -4.25f );
+			end = AddIcarusLoopFixtureNumber( bytes, end, 3.5f );
+			end = AddIcarusLoopFixtureNumber( bytes, end, 24 );
+		}
 		end = AddIcarusLoopFixtureBlock( bytes, end, ID_IF, 8 );
 		end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
 		end = AddIcarusLoopFixtureNumber( bytes, end, float( TK_VECTOR ) );
@@ -889,6 +902,15 @@ static void TestIcarusLiveActorOperands( ) {
 				   strstr( script, "\"GET:SET_ANGLES\", \"SET_ANGLES\"" ) &&
 				   strstr( script, "owner.jkxTestTextVar( \"SET_ORIGIN\", 2," ),
 			   "Spatial or target GET did not resolve on the active script receiver" );
+		const char *mixed	 = "owner.jkxGetScriptVector( \"GET:SET_PARM2\", \"RANDOM:-4.25 3.5\", \"24\" )";
+		const char *origin	 = strstr( script, "owner.jkxSetScriptOrigin( owner.jkxGetScriptVector(" );
+		const char *angles	 = origin ? strstr( origin, "owner.jkxSetScriptAngles( owner.jkxGetScriptVector(" ) : NULL;
+		const char *teleport = angles ? strstr( angles, "jkxIcarusTeleport( owner, owner.jkxGetScriptVector(" ) : NULL;
+		Check(
+			teleport && strstr( origin, mixed ) && strstr( origin, mixed ) < angles && strstr( angles, mixed ) &&
+				strstr( angles, mixed ) < teleport && strstr( teleport, mixed ) &&
+				strstr( script, "jkxIcarusTeleport( owner, owner.jkxGetScriptVector( \"destination\", \"\", \"\" )" ),
+			"Spatial SET lost a component or re-evaluated a destination during retries" );
 		if ( arena ) {
 			Check( strstr( script, "\"GET:SET_RIGHTMOVE\", \"SET_PARM2\"" ) &&
 					   strstr( script,
@@ -908,6 +930,13 @@ static void TestIcarusLiveActorOperands( ) {
 				   !WriteIcarusScriptWithRuns( view, "scenes/start", "bad", &bad, result, failure, work,
 											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
 			   "Velocity accepted a vector GET" );
+		end = 8;
+		assign( "SET_TELEPORT_DEST", TK_FLOAT, "SET_PARM1" );
+		testFile_t invalid;
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+				   !WriteIcarusScriptWithRuns( view, "scenes/start", "bad", &invalid, result, failure, work,
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "Teleport accepted a scalar GET" );
 		if ( arena ) {
 			end = 8;
 			assign( "SET_TARGET", TK_STRING, "SET_TARGET2" );
@@ -929,6 +958,11 @@ static void TestIcarusTaskPlacement( ) {
 	set( "SET_SOLID", "true" );
 	end = AddIcarusRunFixtureText( bytes, end, ID_KILL, "enemy" );
 	set( "SET_TELEPORT_DEST", "128 0 24" );
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+	end = AddCameraFixtureText( bytes, end, "SET_TELEPORT_DEST" );
+	end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+	end = AddIcarusLoopFixtureNumber( bytes, end, float( TK_VECTOR ) );
+	end = AddCameraFixtureText( bytes, end, "SET_PARM3" );
 	end = AddIcarusRunFixtureText( bytes, end, ID_REMOVE, "clearance" );
 	set( "SET_INVISIBLE", "false" );
 	end = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
@@ -959,6 +993,8 @@ static void TestIcarusTaskPlacement( ) {
 		const char *move =
 			resize ? strstr( resize, "sys.waitForThread( owner.getFloatKey( \"script_teleport_space_8\"" ) : NULL;
 		Check( move && strstr( move, "owner.useNamedTarget( \"done\"" ) &&
+				   strstr( position, "jkxIcarusPlace( owner, \"script_teleport_space_8\", 0, owner.jkxGetScriptVector( "
+									 "\"SET_PARM3\", \"\", \"\" )" ) &&
 				   strstr( script, "thread jkxIcarusRetryPlacement(" ) && strstr( script, "owner.jkxRetrySolid()" ) &&
 				   strstr( script, "owner.getFloatKey( slot ) != request" ) &&
 				   strstr( script, "slot = \"navgoal_serial\"; status = owner.jkxTryTeleport( dest )" ) &&

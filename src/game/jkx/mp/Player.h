@@ -249,6 +249,7 @@ public:
 	void FallView( renderView_t &view ) const;
 	void SpaceTouch( idEntity &volume );
 	int impactSoundDebounceTime = 0;
+	int radarLockSoundDebounceTime = 0;
 	void DuelTeamCommand( const idCmdArgs &args );
 	void CheckForceTeamJK3MP( );
 	void TeamCommandMP( int request );

@@ -10,6 +10,26 @@ constexpr bool BracketRangeJK3MP( bool targeted, float distance ) {
 }
 
 constexpr float asteroidRangeJK3MP = 10000.0f;
+constexpr float missileRangeJK3MP  = 3000.0f;
+
+struct missileAlarmJK3MP_t {
+	int sound;
+	int delay;
+};
+
+// CG_DrawRadar enlarges the rocket only on the frame that plays the alarm.
+constexpr missileAlarmJK3MP_t MissileAlarmJK3MP( bool targeted, int deadline, int now, float distance ) {
+	if ( !targeted || deadline >= now ) {
+		return { 0, 0 };
+	}
+	if ( distance > missileRangeJK3MP * 0.66f ) {
+		return { 1, 1000 };
+	}
+	if ( distance > missileRangeJK3MP / 3.0f ) {
+		return { 2, 500 };
+	}
+	return { 3, 250 };
+}
 
 constexpr bool AsteroidInRangeJK3MP( float distance, float radius ) {
 	return radius > 0 && distance < radius + asteroidRangeJK3MP;

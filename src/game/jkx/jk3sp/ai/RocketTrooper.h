@@ -30,6 +30,10 @@ constexpr int RocketPointFlagsJK3( float horizontalSquared ) {
 															 : jk2::CP_ANY );
 }
 
+constexpr bool RocketDampedJK3( int now, int scriptUntil, int damageUntil ) {
+	return now < scriptUntil || now < damageUntil;
+}
+
 // RT_Flying_MaintainHeight releases control one tick before RT_Flying_Hunt.
 constexpr bool RocketHeightControlJK3( int now, int pushUntil ) {
 	return now >= pushUntil;

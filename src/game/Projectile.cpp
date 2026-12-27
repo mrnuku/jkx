@@ -2836,6 +2836,38 @@ void idProjectile::ClientPredictionThink( void ) {
 	Think();
 }
 
+// The native projectile owner is damage credit. Raven separately gives
+// radar the firing vehicle and, only for a vehicle lock, the target hull.
+// Send once on acknowledged visibility, including late join and PVS return.
+void idProjectile::ReplayRadarJK3MP( int clientNum ) const {
+	static_assert( EVENT_VEHICLE_RADAR < 256 );
+	byte	 data[ 24 ];
+	idBitMsg msg;
+	msg.Init( data, sizeof( data ) );
+	msg.BeginWriting( );
+	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	msg.WriteLong( gameLocal.GetSpawnId( this ) );
+	msg.WriteByte( EVENT_VEHICLE_RADAR );
+	msg.WriteLong( gameLocal.time );
+	msg.WriteBits( 8, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	msg.WriteByteAlign( );
+	msg.WriteLong( radarVehicleJK3MP );
+	msg.WriteLong( radarTargetJK3MP );
+	networkSystem->ServerSendReliableMessage( clientNum, msg );
+}
+
+bool idProjectile::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_VEHICLE_RADAR ) {
+		if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+			 msg.GetRemainingReadBits( ) == 64 ) {
+			radarVehicleJK3MP = msg.ReadLong( );
+			radarTargetJK3MP  = msg.ReadLong( );
+		}
+		return true;
+	}
+	return idEntity::ClientReceiveEvent( event, time, msg );
+}
+
 /*
 ================
 idProjectile::WriteToSnapshot

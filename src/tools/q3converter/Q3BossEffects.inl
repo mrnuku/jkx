@@ -214,43 +214,42 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 					  stage.radius[ 1 ] );
 			continue;
 		}
-		if ( visual &&
-			 !BossMaterial( assets, root, stage.refs[ 0 ], stage.alpha || decal, seen, materials, material ) ) {
-			return false;
+		// CFxScheduler chooses media for each spawned primitive. In particular,
+		// the scepter impact mixes yellow and orange within a single burst.
+		idStr		alternates[ 3 ];
+		const char *choices[ 3 ] = { };
+		if ( visual ) {
+			if ( stage.refCount > 4 || ( ( stage.electricity || stage.tail ) && stage.refCount > 1 ) ||
+				 !BossMaterial( assets, root, stage.refs[ 0 ], stage.alpha || decal, seen, materials, material ) ) {
+				return false;
+			}
+			for ( int j = 1; j < stage.refCount; ++j ) {
+				if ( !BossMaterial( assets, root, stage.refs[ j ], stage.alpha || decal, seen, materials,
+									alternates[ j - 1 ] ) ) {
+					return false;
+				}
+				choices[ j - 1 ] = alternates[ j - 1 ].c_str( );
+			}
 		}
 		if ( stage.tail ) {
 			BossTail( fx, stage, i, material );
 		} else if ( line ) {
-			idStr alternates[ 3 ];
-			if ( stage.refCount > 4 || ( stage.electricity && stage.refCount > 1 ) ) {
-				return false;
-			}
-			for ( int j = 1; j < stage.refCount; ++j ) {
-				if ( !BossMaterial( assets, root, stage.refs[ j ], stage.alpha, seen, materials,
-									alternates[ j - 1 ] ) ) {
-					return false;
-				}
-			}
 			BossLine( fx, stage, i, material, !idStr::Icmp( name, "galak/trace_beam" ), alternates );
 		} else if ( decal ) {
-			if ( stage.refCount > 4 || stage.delay[ 0 ] != stage.delay[ 1 ] ) {
+			if ( stage.delay[ 0 ] != stage.delay[ 1 ] ) {
 				return false;
 			}
 			const float start = stage.delay[ 0 ] * 0.001f;
 			fx += va( "decal \"mark%d\" { ravenBurst start %g,%g count %g,%g decal { material \"%s\" ", i, start, start,
 					  stage.count[ 0 ], stage.count[ 1 ], material.c_str( ) );
 			for ( int j = 1; j < stage.refCount; ++j ) {
-				idStr alternate;
-				if ( !BossMaterial( assets, root, stage.refs[ j ], true, seen, materials, alternate ) ) {
-					return false;
-				}
-				fx += va( "ravenMaterial \"%s\" ", alternate.c_str( ) );
+				fx += va( "ravenMaterial \"%s\" ", choices[ j - 1 ] );
 			}
 			fx += va( "start { rotate { box %g,%g } ", stage.rotation[ 0 ] / 360.0f, stage.rotation[ 1 ] / 360.0f );
 			RunnerEnvelope( fx, stage.size, stage.tint, stage.fade );
 			fx += "} } }\n";
 		} else {
-			RunnerParticle( fx, stage, i, material, false, NULL, oriented );
+			RunnerParticle( fx, stage, i, material, false, choices, oriented );
 		}
 	}
 	if ( rings ) {

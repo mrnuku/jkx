@@ -288,8 +288,17 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 	idThread::ReturnInt( 1 );
 }
 
+static bool ScriptVectorInRange( const idVec3 &vector, float limit ) {
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !( vector[ i ] >= -limit && vector[ i ] <= limit ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 void idEntity::Event_SetScriptAngles( const idVec3 &angles ) {
-	if ( !ScriptReceiver( *this ) ) {
+	if ( !ScriptReceiver( *this ) || !ScriptVectorInRange( angles, 3600.0f ) ) {
 		return;
 	}
 	const idAngles view( angles.x, angles.y, angles.z );
@@ -320,7 +329,7 @@ static void RelocateScriptOwner( idEntity &owner, const idVec3 &position ) {
 }
 
 void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
-	if ( !ScriptReceiver( *this ) || !GetPhysics( ) ) {
+	if ( !ScriptReceiver( *this ) || !GetPhysics( ) || !ScriptVectorInRange( origin, 131072.0f ) ) {
 		return;
 	}
 	// SET_ORIGIN uses G_SetOrigin, not the velocity-clearing Q3_SetOrigin.
@@ -597,10 +606,57 @@ static bool CanPlaceScriptOwner( idEntity &owner ) {
 								 gameLocal.isClient );
 }
 
+static bool ScriptVectorComponent( idEntity &owner, const char *source, float &value ) {
+	if ( !idStr::Icmpn( source, "GET:", 4 ) ) {
+		return ScriptComparisonValue( owner, source + 4, value );
+	}
+	if ( !idStr::Icmpn( source, "RANDOM:", 7 ) ) {
+		float minimum, maximum;
+		if ( sscanf( source + 7, "%f %f", &minimum, &maximum ) != 2 ) {
+			return false;
+		}
+		value = minimum + gameLocal.random.RandomFloat( ) * ( maximum - minimum );
+		return true;
+	}
+	char *end;
+	value = strtof( source, &end );
+	return end != source && !*end;
+}
+
+void idEntity::Event_GetScriptVector( const char *x, const char *y, const char *z ) {
+	// CTaskManager::Get consumes components left to right. A failed GET
+	// stops later random draws. Blocked teleports keep this first sample.
+	idVec3 dest;
+	bool   valid = ScriptReceiver( *this );
+	if ( valid && !*y && !*z ) {
+		valid = ReadSpatialOperand( *this, x, dest, false );
+	} else if ( valid ) {
+		const char *axes[ 3 ] = { x, y, z };
+		for ( int i = 0; i < 3; ++i ) {
+			if ( !ScriptVectorComponent( *this, axes[ i ], dest[ i ] ) ) {
+				valid = false;
+				break;
+			}
+			dest[ i ] = ScriptSetNumber( dest[ i ] );
+		}
+	}
+	if ( !valid ) {
+		// Script events return one vector. Reserve an out-of-world value for
+		// failed GET so it cannot be confused with the valid world origin.
+		dest.Set( 131073.0f, 0.0f, 0.0f );
+	}
+	idThread::ReturnVector( dest );
+}
+
 void idEntity::Event_TryTeleport( const idVec3 &origin ) {
 	idPhysics *physics = GetPhysics( );
 	if ( !CanPlaceScriptOwner( *this ) ) {
 		idThread::ReturnInt( -1 );
+		return;
+	}
+	// A missing or invalid GET skips SET without claiming a movement task.
+	if ( !ScriptVectorInRange( origin, 131072.0f ) ) {
+		idThread::ReturnInt( 1 );
 		return;
 	}
 	// Q3_SetTeleportDest uses G_SetOrigin directly. SET_ORIGIN's Academy

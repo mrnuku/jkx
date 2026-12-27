@@ -2054,6 +2054,12 @@ bool jkxMount::LaunchVehicleShot( idEntity *owner, const idDict &definition, int
 	}
 	shot->Create( owner, muzzle, forward, this, owner );
 	shot->Launch( muzzle, forward, vec3_origin );
+	// WP_FireVehicleWeapon sets EF_RADAROBJECT for stationary mines and
+	// successfully guided shots only. Ordinary unguided rockets stay off.
+	const bool arenaShot = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( arenaShot && definition.FindKey( "veh_lifetime" ) ) {
+		shot->radarVehicleJK3MP = gameLocal.GetSpawnId( this );
+	}
 	if ( spawnArgs.GetBool( "legacy_walker" ) && *definition.GetString( "fx_vehicle_muzzle" ) ) {
 		gameLocal.PlayEffect( definition, "fx_vehicle_muzzle", muzzle, forward.ToMat3( ) );
 	}
@@ -2080,6 +2086,13 @@ bool jkxMount::LaunchVehicleShot( idEntity *owner, const idDict &definition, int
 				 !jkxMultiplayerPlayer::OnSameTeam( *static_cast<idPlayer *>( owner ),
 													*static_cast<idPlayer *>( other ) ) ) {
 				guided->GuideTo( locked );
+				if ( arenaShot ) {
+					shot->radarVehicleJK3MP = gameLocal.GetSpawnId( this );
+					// The server only publishes otherEntityNum for a vehicle lock.
+					if ( locked->IsType( jkxMount::Type ) ) {
+						shot->radarTargetJK3MP = gameLocal.GetSpawnId( locked );
+					}
+				}
 			}
 		}
 	}

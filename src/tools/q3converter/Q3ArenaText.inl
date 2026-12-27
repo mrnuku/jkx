@@ -231,11 +231,15 @@ static bool ArenaAnnouncements( assetSet_t &assets, const idStr &title ) {
 	if ( outputNamespace.academy ) {
 		// CG_DrawRadar requests a WAV but assets0 ships the MP3. The alarm
 		// follows the predicted impact direction instead of playing globally.
-		idStr path;
-		if ( !BindCampaignSound( assets, "sound/vehicles/common/impactalarm.mp3", path ) ) {
-			return false;
+		const char *const alarms[] = { "impactalarm", "lockalarm1", "lockalarm2", "lockalarm3" };
+		for ( const char *alarm : alarms ) {
+			idStr path;
+			if ( !BindCampaignSound( assets, va( "sound/vehicles/common/%s.mp3", alarm ), path ) ) {
+				return false;
+			}
+			shaders +=
+				va( "jk3/vehicles/common/%s\n{\nminDistance 80\nmaxDistance 1200\n%s\n}\n", alarm, path.c_str( ) );
 		}
-		shaders += "jk3/vehicles/common/impactalarm\n{\nminDistance 80\nmaxDistance 1200\n" + path + "\n}\n";
 	}
 	return WriteAsset( "sound/" + title + "_arena.sndshd", shaders.c_str( ), shaders.Length( ) );
 }

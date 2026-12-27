@@ -11,6 +11,13 @@
 #include "../../../src/game/jkx/mp/Rotation.h"
 #include "../../../src/game/jkx/ai/Replica.h"
 
+static_assert( jkx::MissileAlarmJK3MP( true, 0, 1, 3001 ).delay == 1000 );
+static_assert( jkx::MissileAlarmJK3MP( true, 0, 1, 1980 ).sound == 2 );
+static_assert( jkx::MissileAlarmJK3MP( true, 0, 1, 1001 ).delay == 500 );
+static_assert( jkx::MissileAlarmJK3MP( true, 0, 1, 1000 ).delay == 250 );
+static_assert( jkx::MissileAlarmJK3MP( true, 250, 250, 10 ).sound == 0 );
+static_assert( jkx::MissileAlarmJK3MP( false, 0, 251, 10 ).sound == 0 );
+
 constexpr jkx::riderStrikeMP_t arenaStrikeXL{ 7, 2, 100, 440, 4 };
 static_assert( arenaStrikeXL.Active( 7, 2, 100 ) && arenaStrikeXL.Active( 7, 2, 439 ) );
 static_assert( !arenaStrikeXL.Active( 7, 2, 440 ) && !arenaStrikeXL.Active( 7, 2, 99 ) );

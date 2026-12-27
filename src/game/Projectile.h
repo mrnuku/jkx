@@ -38,6 +38,14 @@ public :
 // RITUAL END
 
 	idEntity *GetOwner( void ) const;
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
+	void ReplayRadarJK3MP( int clientNum ) const;
+	int radarVehicleJK3MP = 0;
+	int radarTargetJK3MP  = 0;
+
+	bool OnRadarJK3MP( ) const {
+		return radarVehicleJK3MP && state == LAUNCHED;
+	}
 
 	bool IsMovingMissile( ) const {
 		return state == LAUNCHED && physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f;
@@ -52,6 +60,9 @@ public :
 	}
 
 private:
+	enum {
+		EVENT_VEHICLE_RADAR = idEntity::EVENT_MAXEVENTS
+	};
 	void RedirectMissile( idActor &wielder, const idVec3 &origin, const idVec3 &direction, float speed, bool saber );
 	friend class rvPhysics_Particle;
 	// Only valid across one campaign missile retrace and its collision callback.
