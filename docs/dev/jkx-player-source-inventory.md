@@ -2546,3 +2546,7 @@ owners remain in place.
 ## XL3 Local motion
 
 Both games ship noMotion.cfg and restoreMotion.cfg. [BobCycle](../../src/game/Player.cpp "idPlayer::BobCycle") gates the five run and bob pitch, roll and vertical contributions on the local JKX preference across all four variants. Native synced movement values, step smoothing and landing offsets stay intact. Check motion on and off during the [Setup live pass](jkx-presentation-source-inventory.md#xl3-video-options-and-language).
+
+## XL10 integration
+
+Academy SP now applies a validated live character draft before entering saber creation. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).

@@ -3,11 +3,11 @@
 static bool PlayerSetupLabelsMP( assetSet_t &assets, const idStr &title, const idStrList &labels ) {
 	const bool academy = title == "jk3";
 	const int  count   = labels.Num( );
-	if ( count != ( academy ? 59 : 39 ) ) {
+	if ( count != ( academy ? 74 : 39 ) ) {
 		common->Warning( "jkxQ3Convert: unexpected %d player setup labels for %s", count, title.c_str( ) );
 		return false;
 	}
-	const char		  *keys[ 59 ];
+	const char		  *keys[ 74 ];
 	jk2ObjectiveText_t entries[ 40 ];
 	for ( int i = 0; i < count; ++i ) {
 		const idStr &key	= labels[ i ];
@@ -121,6 +121,14 @@ static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fi
 		materials += "}\n";
 	}
 	if ( academy ) {
+		const char *const frames[] = { "main_centerblue",  "menu_side_text", "menu_side_text_right",
+									   "charmenu",		   "jediacademy",	 "menu_boxes_left",
+									   "menu_boxes_right", "charmenu_bottom" };
+		for ( const char *frame : frames ) {
+			if ( !ArenaImageMP( assets, images, materials, root + frame, idStr( "gfx/menus/" ) + frame ) ) {
+				return false;
+			}
+		}
 		return ArenaImageMP( assets, images, materials, "jk3/player_setup/scrollbar_arrow_left",
 							 "gfx/menus/scrollbar_arrow_left" ) &&
 			   ArenaImageMP( assets, images, materials, "jk3/player_setup/scrollbar_arrow_right",
@@ -338,6 +346,7 @@ static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, 
 	const char *source	= academy ? "ui/jamp/ingame_player.menu" : "ui/jk2mp/ingame_player.menu";
 	idDict		fields;
 	idDict		custom;
+	idDict		creation;
 	idStrList	labels;
 	if ( !PlayerSetupPageMP( assets, title, source, academy ? 45 : 44, fields, labels ) ) {
 		return false;
@@ -363,6 +372,18 @@ static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, 
 			custom.Set( va( "species%d", i ), species[ i ] );
 			custom.Set( va( "species%d_text", i ), va( "#str_%d", 91208000 + index ) );
 		}
+		// Append campaign labels after both arena pages. Existing localized
+		// model and part keys keep their assigned numbers.
+		if ( labels.Num( ) != 59 || !PlayerSetupPageMP( assets, title, "ui/character.menu", 38, creation, labels ) ) {
+			return false;
+		}
+		creation.SetBool( "campaign", true );
+		creation.SetInt( "speciescount", 6 );
+		for ( int i = 0; i < 6; ++i ) {
+			const idStr key = va( "species%d", i );
+			creation.Set( key, custom.GetString( key ) );
+			creation.Set( key + "_text", custom.GetString( key + "_text" ) );
+		}
 	}
 	if ( !PlayerSetupLabelsMP( assets, title, labels ) || !PlayerSetupHeadsMP( assets, title, fields ) ||
 		 !PlayerSetupArtMP( assets, title, fields, materials ) ) {
@@ -371,6 +392,7 @@ static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, 
 	WriteSetupPageMP( defs, title + "/hud/player_setup", fields );
 	if ( academy ) {
 		WriteSetupPageMP( defs, "jk3/hud/player_custom", custom );
+		WriteSetupPageMP( defs, "jk3/hud/character", creation );
 	}
 	return true;
 }

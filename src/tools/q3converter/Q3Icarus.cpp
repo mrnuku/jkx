@@ -1192,11 +1192,13 @@ static bool ActorCombatRead( const char *field, bool arena ) {
 						   AsciiEqual( field, "set_forced_march" ) || SpeechField( field ) ||
 						   AsciiEqual( field, "set_player_locked" ) || AsciiEqual( field, "set_lock_player_weapons" ) ||
 						   AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_morelight" ) ||
-						   AsciiEqual( field, "set_no_force" ) || AsciiEqual( field, "set_no_acrobatics" ) ||
-						   AsciiEqual( field, "set_no_impact_damage" ) || AsciiEqual( field, "set_shields" ) ||
-						   AsciiEqual( field, "set_dismemberable" ) || AsciiEqual( field, "set_vampire" ) ||
-						   AsciiEqual( field, "set_force_invincible" ) || AsciiEqual( field, "set_ignorepain" ) ||
-						   AsciiEqual( field, "set_undying" ) ) ) );
+						   AsciiEqual( field, "set_startframe" ) || AsciiEqual( field, "set_endframe" ) ||
+						   AsciiEqual( field, "set_animframe" ) || AsciiEqual( field, "set_loop_anim" ) ||
+						   AsciiEqual( field, "set_invisible" ) || AsciiEqual( field, "set_no_force" ) ||
+						   AsciiEqual( field, "set_no_acrobatics" ) || AsciiEqual( field, "set_no_impact_damage" ) ||
+						   AsciiEqual( field, "set_shields" ) || AsciiEqual( field, "set_dismemberable" ) ||
+						   AsciiEqual( field, "set_vampire" ) || AsciiEqual( field, "set_force_invincible" ) ||
+						   AsciiEqual( field, "set_ignorepain" ) || AsciiEqual( field, "set_undying" ) ) ) );
 }
 
 static bool ServerEquipmentOrder( const char *field ) {

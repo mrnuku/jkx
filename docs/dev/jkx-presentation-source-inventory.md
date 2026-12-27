@@ -8384,7 +8384,7 @@ appearance menu from 577ffa895 remains available independently.
 
 - Academy d71d53e and OpenJK 260c59c2 use UI_GetCharacterCvars,
   UI_UpdateCharacter, UI_ResetCharacterListBoxes and UI_UpdateCharacterCvars.
-  [OpenCharacterJK3MP](../../src/game/jkx/jk3mp/CharacterMenu.inl "OpenCharacterJK3MP")
+  [OpenCharacterJK3](../../src/game/jkx/jk3mp/CharacterMenu.inl "OpenCharacterJK3")
   opens a local draft. Species changes reset all four feeders. Apply
   publishes the composite model and RGB through the existing MP cvars.
   Back discards the draft. The containing menu retains 1dadfd95d's
@@ -8698,3 +8698,15 @@ The native policy fixture passed tab defaults, independent flash ranges and chan
 Both retail MP ingame_playerforce.menu pages place a 430 by 425 panel at 105,40. The Classic Force editor now uses a retained RmlUi panel, additive Apply highlight and three cost images on each of thirteen visible rows. Restore the separate neutral, alignment and saber groups. Keep Outcast's 16-unit and Academy's 24-unit rank art, the original animated title and alignment materials and native localized text. The Academy converter also exports the red divider. Refresh its player setup media before visual comparison. Preserve the existing Jedi role and explicit Cancel controls, widescreen scaling, free ranks, team restrictions, command publication and server validation.
 
 The template list uses the left column. Pointer selection resolves a list entry, wheel movement scrolls without altering the draft, and keyboard navigation preserves Custom. Native tests exercise both sides and titles, hover gaps and scaled panel edges. The packaged document and all 78 rank slots passed the generated asset check. Template save controls, full visual fidelity and live Vulkan checks remain open. No campaign allocation interface changes. See [XL9 droid dispatch](jkx-npc-source-inventory.md#xl9-droid-dispatch) for the batch build identity.
+
+## XL10 campaign character
+
+XL10 through XL19 cover ten related areas in the current queue. This is a source and fixture checkpoint. The remaining queue still includes independent outcomes within those areas.
+
+- **XL15 preview.** Academy SP `uimenu characterMenu` reads the saved actor, opens on Torso and keeps the edit separate from arena userinfo. Next validates the articulated model, applies the composite skin and tint and opens saber creation. Back discards. Compare Academy UI_GetCharacterCvars, UI_UpdateCharacter and UI_UpdateCharacterCvars with codemp. Reuse the retained player_setup.rui layers, original images, localized JK text and separate walking model view. The authored menu has 38 items. The in-game presentation omits out-of-context main menu commands. New Game integration and full-screen visual comparison remain open. Neither Outcast mode has Academy's modular player.
+- **XL12 match.** Both MP scoreboards separate the appended local player from the scrolling rows. Academy consults the approved class or a validated offscreen class before drawing the Siege icon. Both team strips read reliable pickup timers for living teammates outside visibility and native flag ownership independently. Academy follows OpenJK's restored overlay. Check an offscreen expiry, team change, death and respawn. End awards remain distinct.
+- **XL13 death.** Academy uses the authoritative station reserve and the launched asteroid's live health where available. The asteroid extension follows OpenJK. Keep remote bars pending until network state supplies current health, capacity and NPC ownership. Check scaled values against the server.
+- **XL18 join.** UI_StartServerRefresh records a localized source date before discovery. Keep the one native Internet source and LAN, and archive the same Favorites scan in both retail slots (2 and 6). The retained notice reads history while idle. This extends 577ffa895, preserving native browser transport and timeout policy. The cosmetic month formats remain native.
+- **Other owners.** See [mission](jkx-mission-source-inventory.md#xl11-campaign-actors) and [NPC](jkx-npc-source-inventory.md#xl10-actor-feedback). Shared changes preserve SP save and MP snapshot formats.
+
+LLVM 23.1.7 Release, RBSP, combat policy and browser fixtures passed. Hidden Vulkan conversion in the charge-light profile imported the retail menu and checked all 74 combined English, French, German and Spanish setup references. The converter reads NEW MISSION_DESC as one reference instead of colliding with NEW. Reused installed images and published changed declarations and sound dependencies only. Linked and staged DLL SHA-256 `10B9403714A721A778BD9AC73A2C2D6F32C18E3042570DCCC6C62857E3C4C7BC`. Live campaign and network qualification remains pending.

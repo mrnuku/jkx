@@ -1,6 +1,10 @@
 #pragma once
 
 namespace jkx {
+constexpr int MouseDeathOffset( ) {
+	return -20;
+}
+
 // DeathFX measures vertical offsets from currentOrigin, not the hull
 // center. Both campaigns and Academy MP use the same ground droid offsets.
 constexpr int DroidDeathOffset( bool gonk ) {

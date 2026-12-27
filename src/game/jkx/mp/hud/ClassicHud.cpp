@@ -184,6 +184,27 @@ static int HealthBarTeam( const idPlayer &player ) {
 
 static jkx::netHealthJK3MP_t TargetHealth( const idEntity &target, int &owner ) {
 	owner = target.spawnArgs.GetInt( "teamowner" );
+	if ( target.IsType( jkxFloorStation::Type ) ) {
+		// check_recharge publishes count directly, without G_ScaleNetHealth.
+		// Remote station spawn args hold the initial capacity only.
+		owner				  = 0;
+		const char *kind	  = target.spawnArgs.GetString( "source_class" );
+		const bool	wall	  = !idStr::Icmp( kind, "misc_model_shield_power_converter" );
+		const bool	drainable = !idStr::Icmp( kind, "misc_shield_floor_unit" ) ||
+								!idStr::Icmp( kind, "misc_ammo_floor_unit" ) ||
+								!idStr::Icmp( kind, "misc_model_ammo_power_converter" );
+		if ( jkx::StationBarJK3MP( gameLocal.isServer, wall, drainable, target.spawnArgs.GetBool( "nodrain" ) ) ) {
+			return { target.spawnArgs.GetInt( "station_remaining" ), target.spawnArgs.GetInt( "station_capacity" ) };
+		}
+		return { 0, 0 };
+	}
+	// OpenJK asteroid_field_think gives the launched copy its template's
+	// remaining health as the maximum. The template itself has no bar.
+	if ( gameLocal.isServer && target.IsType( jkxPeriodicMover::Type ) &&
+		 target.spawnArgs.FindKey( "asteroid_owner" ) ) {
+		owner = 0;
+		return jkx::ScaleNetHealthJK3MP( target.health, target.spawnArgs.GetInt( "health" ) );
+	}
 	if ( target.IsType( jkxMount::Type ) && target.spawnArgs.GetInt( "showhealth" ) ) {
 		return jkx::ScaleNetHealthJK3MP( target.health, static_cast<const jkxMount &>( target ).MaxHealth( ) );
 	}
@@ -318,8 +339,9 @@ static void DrawCrosshairBarJK3MP( float x, float y, float fill, int side ) {
 
 void jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &target, const idVec2 &screen,
 										float height ) {
-	if ( target.health <= 0 || target.IsHidden( ) || target.GetGameTitle( ) != jkx::GAME_JK3 ||
-		 !view.IsType( jkxMultiplayerPlayer::Type ) ||
+	if ( ( target.health <= 0 && !target.IsType( jkxFloorStation::Type ) ) || target.IsHidden( ) ||
+		 target.fl.networkStale || target.GetInstance( ) != view.GetInstance( ) ||
+		 target.GetGameTitle( ) != jkx::GAME_JK3 || !view.IsType( jkxMultiplayerPlayer::Type ) ||
 		 static_cast<const jkxMultiplayerPlayer &>( view ).FallingToDeath( ) ) {
 		return;
 	}
@@ -687,11 +709,11 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 		}
 		const jkxScoreRow &row	 = rows[ index ];
 		const int		   group = row.spectator || row.ping < 0 ? -1 : teams ? row.team : 0;
+		if ( jkx::BoardBreakMP( i, capacity, previous, group ) ) {
+			y += 16;
+		}
 		if ( previous != group ) {
-			if ( i ) {
-				y += 16;
-			}
-			if ( teams && group >= 0 ) {
+			if ( teams && group >= 0 && i < capacity ) {
 				int length = 1;
 				while ( i + length < capacity && index + length < count && rows[ index + length ].team == group ) {
 					++length;

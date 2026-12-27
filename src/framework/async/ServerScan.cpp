@@ -50,8 +50,30 @@ static bool ServerBrowserJKX( ) {
 	return !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" );
 }
 
-static idStr ServerRefreshDate( ) {
-	return ServerBrowserJKX( ) ? idStr( Sys_TimeStampToStr( static_cast<ID_TIME_T>( time( NULL ) ) ) ) : idStr( );
+// UI_StartServerRefresh records the start, even when no server replies.
+// The unified browser has one master list. Academy reserves slots 2..5
+// for extra masters, so publish Favorites under both retail indices.
+static idCVar ui_lastServerRefresh_0( "ui_lastServerRefresh_0", "", CVAR_GUI | CVAR_ARCHIVE, "Last LAN scan" );
+static idCVar ui_lastServerRefresh_1( "ui_lastServerRefresh_1", "", CVAR_GUI | CVAR_ARCHIVE, "Last Internet scan" );
+static idCVar ui_lastServerRefresh_2( "ui_lastServerRefresh_2", "", CVAR_GUI | CVAR_ARCHIVE,
+									  "Last Outcast favorites scan" );
+static idCVar ui_lastServerRefresh_6( "ui_lastServerRefresh_6", "", CVAR_GUI | CVAR_ARCHIVE,
+									  "Last Academy favorites scan" );
+
+static idStr ServerRefreshDate( bool lan, bool favorites ) {
+	if ( !ServerBrowserJKX( ) ) {
+		return idStr( );
+	}
+	const idStr stamp = Sys_TimeStampToStr( static_cast<ID_TIME_T>( time( NULL ) ) );
+	if ( lan ) {
+		ui_lastServerRefresh_0.SetString( stamp );
+	} else if ( favorites ) {
+		ui_lastServerRefresh_2.SetString( stamp );
+		ui_lastServerRefresh_6.SetString( stamp );
+	} else {
+		ui_lastServerRefresh_1.SetString( stamp );
+	}
+	return stamp;
 }
 
 // Network text is data, never a row delimiter, a material escape or GUI code.
@@ -453,7 +475,7 @@ idServerScan::SetupLANScan
 void idServerScan::SetupLANScan( ) {
 	Clear();
 	scan_state = LAN_SCAN;
-	refreshDate = ServerRefreshDate( );
+	refreshDate = ServerRefreshDate( true, false );
 	challenge++;
 	lan_pingtime = Sys_Milliseconds();
 	UpdateBrowserStatus();
@@ -646,7 +668,7 @@ void idServerScan::NetScan( ) {
 	idAsyncNetwork::client.InitPort();
 
 	scan_state = NET_SCAN;
-	refreshDate = ServerRefreshDate( );
+	refreshDate = ServerRefreshDate( false, favoritesOnly );
 	challenge++;
 	++revision;
 
@@ -1113,7 +1135,14 @@ void idServerScan::UpdateLoadProgress() {
 		}
 		SetLoadProgress( notice.c_str( ), 1.0f );
 	} else {
-		SetLoadProgress( "", 0.0f );
+		const char *history = "";
+		if ( ServerBrowserJKX( ) ) {
+			const bool lan = m_pGUI && m_pGUI->State( ).GetBool( "lanSet" );
+			history		   = favoritesOnly ? ui_lastServerRefresh_2.GetString( )
+							 : lan		   ? ui_lastServerRefresh_0.GetString( )
+										   : ui_lastServerRefresh_1.GetString( );
+		}
+		SetLoadProgress( history, 0.0f );
 	}
 }
 

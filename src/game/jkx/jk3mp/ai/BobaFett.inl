@@ -177,7 +177,7 @@ void jkxNPC::BobaFlameJK3MP( ) {
 							   jkx::TimerDone( spawnArgs, "flameTime", now ) ) ) {
 		spawnArgs.SetInt( "nextAttackDelay", now + 4000 );
 		spawnArgs.SetInt( "flameTime", now + 4000 );
-		spawnArgs.Delete( "walking" );
+		spawnArgs.SetInt( "walking", now );
 		idVec3 point;
 		idMat3 right;
 		if ( jkx::MonsterJointJK3( *this, "*r_hand", point, right ) ) {
@@ -247,15 +247,25 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		 !jk2::RandomInteger( gameLocal.random, 11 ) && jkx::TimerDone( spawnArgs, "jetRecharge", now ) ) {
 		// In codemp the pain call to Boba_FlyStop is disabled, and
 		// jetPackTime itself never switches a live seeker back to Jedi AI.
+		const bool starting = move.moveType != MOVETYPE_FLY;
 		SetMoveType( MOVETYPE_FLY );
 		physicsObj.UseFlyMove( true );
 		spawnArgs.SetInt( "target_gravity", 0 );
 		spawnArgs.SetBool( "custom_gravity", true );
 		spawnArgs.SetInt( "count", 16777216 ); // Q3_INFINITE, Seeker shot count
-		if ( *spawnArgs.GetString( "snd_jet" ) ) {
-			StartSound( "snd_jet", SND_CHANNEL_BODY, 0, true, NULL );
-		}
 		spawnArgs.SetInt( "jetPackTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 7001 ) );
+		// Seeker AI can call FlyStart again in flight. Raven plays the
+		// item cue again but assigning the same loopSound keeps its phase.
+		StartSoundShader( declManager->FindSound( "sound/jk3/deployables/jeton", false ), SND_CHANNEL_ITEM, 0, true,
+						  NULL );
+		if ( starting ) {
+			if ( *spawnArgs.GetString( "snd_jet" ) ) {
+				StartSound( "snd_jet", SND_CHANNEL_BODY, 0, true, NULL );
+			} else {
+				StartSoundShader( declManager->FindSound( "sound/jk3/deployables/jethover", false ), SND_CHANNEL_BODY,
+								  0, true, NULL );
+			}
+		}
 	}
 	const jkx::weapon_t weapon =
 		jkx::BobaWeaponJK3MP( sniper, jkxWeaponFire::Equipped( target ) == jkx::weapon_t::WP_SABER );

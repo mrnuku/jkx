@@ -38,6 +38,10 @@ void jkxCampaign::OpenNamed( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( academy && !idStr::Icmp( name, "characterMenu" ) ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu character" );
+		return;
+	}
 	if ( !idStr::Icmp( name, "ingameSetupMenu" ) && jkxClassicHud::ClassicHudActive( ) ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "classicControls setup" );
 		return;

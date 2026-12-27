@@ -6253,3 +6253,12 @@ Compare Outcast 85f5846, Academy d71d53e8 and OpenJK 260c59c2. This extends N12,
 - Academy MP NPC.c and NPC_spawn.c disabled Mark tactics, dying and pain in the original release. OpenJK enables them. Preserve that existing extension, filtering behavior orders before specialist dispatch, respecting anger timing and completed transition animations, and renewing the lowered shield during firing. Pain hides a failed part even when no bolt resolves. Retain the unrelated branches in ThinkJK3MP, prediction, drops and shared combat. Academy's two Mark NPC definitions ship without corresponding GLMs and GLAs. Keep their outcomes partial. The character converter owner needs compatible rigs before patrol, fire, component, stance and dying socket checks can run.
 
 Release build, native RBSP and policy fixtures passed. Coverage includes 14 alias cases, the converted gated mouse callback and route fields, rigid surface versus tag acceptance, orders and terminal damage checks. The staged and linked module hashes match (078318E2E4496EE4A6217670B9FD53821823409DCF61385923C54B36F42B29FD). Live checks await grouped Vulkan qualification.
+
+## XL10 actor feedback
+
+- XL10 Academy MP dispatches probe orders through AirborneBehaviorJK3MP. Q3ArenaNPC supplies the three chatter samples and anger. Compare NPC_AI_ImperialProbe.c ImperialProbe_Patrol and ImperialProbe_AttackDecision. Do not spend a random draw or move patrolNoise during anger. Check 2-4 second patrol and 4-10 second combat intervals across acquisition. The older campaign-only observation predates this arena path.
+- XL13 uses the shared Outcast-compatible actor origin minus 20 for the SP mouse explosion. Check floor and wreck placement separately.
+- XL14 Academy MP Boba starts the jet cue on the item channel and preserves loop phase on repeated flight requests. Death releases the body loop. Keep the timer across suspension and reset walking at flame start. The hover sample is present under chars/boba. Combustion audio still needs a source. Check repeated takeoff and a kill on the ground.
+- XL17 both sniper and grenadier danger callers can consume a hostile alert without spending the trooper squad speech debounce. Infantry callers retain the cover cue. Check danger behind cover. XL19 mounted NPC fire still requires an NPC operator path at the emplacement.
+
+See [fixtures and DLL](jkx-presentation-source-inventory.md#xl10-campaign-character).

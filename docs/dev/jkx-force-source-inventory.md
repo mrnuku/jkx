@@ -1314,3 +1314,7 @@ In both MP titles the [Classic pause strip](jkx-presentation-source-inventory.md
 ## XL9 multiplayer allocation
 
 The [Classic Force allocation panel](jkx-presentation-source-inventory.md#xl9-force-allocation) shares draft editing across both multiplayer variants. Both use the existing server validation and keep their own rank artwork. Scrolling the preset list leaves the current draft unchanged.
+
+## XL10 integration
+
+Force menu input routes the Academy character draft without publishing a multiplayer allocation. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).

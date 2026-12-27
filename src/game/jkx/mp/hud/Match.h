@@ -38,6 +38,18 @@ constexpr int BoardIndexMP( int row, int scroll, int capacity, int mine ) {
 	return scroll + row;
 }
 
+// CG_DrawOldScoreboard puts an undisplayed local row below the last
+// team. Keep that break even if scrolling ended on the local team.
+constexpr bool BoardBreakMP( int row, int capacity, int previous, int group ) {
+	return row > 0 && ( row == capacity || previous != group );
+}
+
+// CG_NewClientInfo requires a resolved class for the scoreboard marker.
+// A class-less request must not silently display the first reinforcement kit.
+constexpr int BoardClassSlotJK3MP( int approved, int requested, bool current ) {
+	return current && approved > 0 ? approved : requested;
+}
+
 constexpr bool ShowBoardMP( bool held, bool review, bool alive, bool spectator, bool warmup ) {
 	return held || review || ( !alive && !spectator && !warmup );
 }

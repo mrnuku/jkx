@@ -714,7 +714,7 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 			if ( !idStr::Icmp( kind, "probe" ) ) {
 				point.z += jkx::ProbeDeathOffset( );
 			} else if ( idStr::Icmp( kind, "remote" ) ) {
-				point.z += !idStr::Icmp( kind, "mouse" ) ? -20 : jkx::DroidDeathOffset( gonk );
+				point.z += !idStr::Icmp( kind, "mouse" ) ? jkx::MouseDeathOffset( ) : jkx::DroidDeathOffset( gonk );
 			}
 			gameLocal.PlayEffect( spawnArgs, "fx_droid_death", point, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin,
 								  true );

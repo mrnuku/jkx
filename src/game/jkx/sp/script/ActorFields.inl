@@ -70,6 +70,25 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		value		   = god || args.GetBool( player ? "script_invincible" : "actor_invincible" ) ? 16.0f : 0.0f;
 	} else if ( gameLocal.isMultiplayer ) {
 		return false;
+	} else if ( !idStr::Icmp( name, "SET_STARTFRAME" ) ) {
+		value = args.GetFloat( "anim_start" );
+	} else if ( !idStr::Icmp( name, "SET_ENDFRAME" ) ) {
+		value = args.GetFloat( "anim_end" );
+	} else if ( !idStr::Icmp( name, "SET_ANIMFRAME" ) ) {
+		// Q3_GetFloat reads s.frame, even when EF_ANIM_ALLFAST displays
+		// an independent clock or EF_SHADER_ANIM selects a brush frame.
+		if ( args.GetBool( "autoanimate" ) ) {
+			value = args.GetFloat( "anim_script_frame" );
+		} else if ( args.GetInt( "model_frames" ) > 0 ) {
+			value = owner.GetRenderEntity( )->shaderParms[ SHADERPARM_MD3_FRAME ];
+		} else {
+			value = args.GetBool( "shader_frames" ) ? owner.GetRenderEntity( )->shaderParms[ 9 ] : 0.0f;
+		}
+	} else if ( !idStr::Icmp( name, "SET_LOOP_ANIM" ) ) {
+		value = args.GetBool( "loopAnim" ) ? 1.0f : 0.0f;
+	} else if ( !idStr::Icmp( name, "SET_INVISIBLE" ) ) {
+		// Both campaign getters expose the raw EF_NODRAW mask.
+		value = owner.IsHidden( ) ? 128.0f : 0.0f;
 	} else if ( npc && !idStr::Icmp( name, "SET_GREET_ALLIES" ) ) {
 		value = args.GetBool( "greet_allies" ) ? float( 0x8000 ) : 0.0f;
 	} else if ( npc && !idStr::Icmp( name, "SET_NO_RESPONSE" ) ) {

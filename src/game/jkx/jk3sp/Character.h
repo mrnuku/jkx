@@ -26,6 +26,8 @@ void InitPlayerFromCvars( idEntity &actor );
 void TauntSoundJK3( idActor &actor, taunt_t taunt, float &diversity );
 void PlayAnimationVoice( idEntity &actor, const idStr &key, int chance );
 const char *CharacterSound( const idEntity &actor, const char *name );
+bool ChangePlayerModel( idPlayer &player, characterSelection_t &selection );
+void DrawCampaignCharacter( idPlayer &player );
 void PlayerTint( const idCmdArgs &args );
 void PlayerModel( const idCmdArgs &args );
 bool UsesAcademyCharacter( const idEntity &actor );

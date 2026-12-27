@@ -106,7 +106,7 @@ void jkxNPC::SquadOrdersJK3MP( jk2::squad_t &group ) {
 			continue;
 		}
 		if ( rank < RANK_ENSIGN &&
-			 member->DangerJK3MP( jkx::CheckAlertEvents( *member, -1, jkx::alertLevel_t::DANGER, false ) ) ) {
+			 member->DangerJK3MP( jkx::CheckAlertEvents( *member, -1, jkx::alertLevel_t::DANGER, false ), true ) ) {
 			continue;
 		}
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *member );

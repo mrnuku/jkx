@@ -7,6 +7,29 @@ class idActor;
 namespace jkx {
 void ScriptWeaponChangeSP( idActor &actor );
 
+enum class scriptSelection_t {
+	Locked,
+	Seat,
+	Rider,
+	Switch,
+	Equip
+};
+
+// Both campaigns grant the item before CG_ChangeWeapon tests the lock.
+// RunEmplacedWeapon keeps the gun selected even after an inventory grant.
+constexpr scriptSelection_t ScriptSelectionSP( bool locked, bool seat, bool rider, bool armed ) {
+	if ( locked ) {
+		return scriptSelection_t::Locked;
+	}
+	if ( rider ) {
+		return scriptSelection_t::Rider;
+	}
+	if ( seat ) {
+		return scriptSelection_t::Seat;
+	}
+	return armed ? scriptSelection_t::Switch : scriptSelection_t::Equip;
+}
+
 // Preserve the first four jkxSetActor codes in existing converted scripts.
 // The two campaign WPTable ordinals differ, including their pistol slots.
 constexpr int ScriptWeaponOrderSP( const char *name, bool academy ) {

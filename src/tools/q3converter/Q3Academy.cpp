@@ -823,12 +823,21 @@ bool StringTable( assetSet_t &assets, const char *language, const char *table, i
 				return false;
 			}
 			ref = token;
+			// MENUS contains both NEW and NEW MISSION_DESC. The rest of
+			// the reference line belongs to the key, not to the next value.
+			if ( requested && !idStr::Icmp( table, "menus" ) ) {
+				while ( lex.ReadToken( &token ) ) {
+					ref += " ";
+					ref += token;
+				}
+			}
+			const idStr reference = ref;
 			// MENUS contains duplicate unrelated references. Keep duplicate detection for all consumed keys.
 			if ( requested ) {
 				ref.Clear( );
 				for ( int i = 0; i < count; ++i ) {
-					if ( !token.Icmp( requested[ i ] ) ) {
-						ref = token;
+					if ( !reference.Icmp( requested[ i ] ) ) {
+						ref = reference;
 						break;
 					}
 				}

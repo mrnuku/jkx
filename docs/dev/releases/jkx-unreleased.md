@@ -1,5 +1,10 @@
 # JKX unreleased changes
 
+## Classic character and match screens
+
+- In an Academy campaign, open the console and enter `uimenu characterMenu` to preview Jaden's outfit and colors. Next applies the choice and opens saber creation. Back discards your changes. Refresh Academy menu assets if upgrading a loose installation.
+- Team overlays keep timed pickups visible when teammates leave view. The browser remembers the last scan for each server source.
+
 ## Windows on-demand installation
 
 - The optional PBR pack is now `jkx_upscale.pk4`. Replace the previous model pack when updating. JKX generates fresh textures on demand using models exported directly from Kim2091's checkpoints.

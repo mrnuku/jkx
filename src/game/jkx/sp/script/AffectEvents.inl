@@ -74,7 +74,11 @@ static const char *ScriptTargetKey( idEntity &owner, const char *field ) {
 		return "source_targetname";
 	}
 	if ( !idStr::Icmp( field, "SET_TARGET" ) ) {
-		// NPC_spawn places NPC_target into the new actor's death target.
+		// NPC_spawn fires the spawner's target after its final spawn. Only
+		// the spawned actor inherits NPC_target as its own death target.
+		if ( !gameLocal.isMultiplayer && owner.IsType( jkxCinematicSpawner::Type ) ) {
+			return "source_spawn_target";
+		}
 		return !gameLocal.isMultiplayer && owner.IsType( jkxNPC::Type ) ? "source_death_target" : "source_target";
 	}
 	if ( !idStr::Icmp( field, "SET_TARGET2" ) ) {

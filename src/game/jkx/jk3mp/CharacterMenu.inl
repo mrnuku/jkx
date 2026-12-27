@@ -18,7 +18,8 @@ bool jkx::characterMenuJK3MP_t::SelectSpecies( const idDict &page, int index, co
 	draft.tab	  = tab;
 	if ( !request.IsEmpty( ) ) {
 		for ( int channel = 0; channel < 3; ++channel ) {
-			draft.color[ channel ] = cvarSystem->GetCVarFloat( tintCvarsJK3MP[ channel ] );
+			draft.color[ channel ] =
+				page.GetBool( "campaign" ) ? color[ channel ] : cvarSystem->GetCVarFloat( tintCvarsJK3MP[ channel ] );
 		}
 	} else {
 		draft.color = choices->GetVector( "tint_0" );
@@ -48,12 +49,24 @@ bool jkx::characterMenuJK3MP_t::SelectSpecies( const idDict &page, int index, co
 	return true;
 }
 
-static void OpenCharacterJK3MP( ) {
-	const idDict *page = gameLocal.FindEntityDefDict( "jk3/hud/player_custom", false );
+static void OpenCharacterJK3( const idPlayer *campaign ) {
+	const idDict *page = gameLocal.FindEntityDefDict( campaign ? "jk3/hud/character" : "jk3/hud/player_custom", false );
 	if ( !page || !forceMenu.academy ) {
 		return;
 	}
-	const idStr request = cvarSystem->GetCVarString( "model" );
+	jkx::characterMenuJK3MP_t draft;
+	idStr					  request;
+	if ( campaign ) {
+		// ui/character.menu opens on Torso. A loaded character takes
+		// precedence over the console defaults and multiplayer userinfo.
+		jkx::characterSelection_t current;
+		current.Read( campaign->spawnArgs );
+		request		= current.model + "/" + current.head + "|" + current.torso + "|" + current.legs;
+		draft.color = current.color;
+		draft.tab	= 1;
+	} else {
+		request = cvarSystem->GetCVarString( "model" );
+	}
 	const int	slash	= request.Find( '/' );
 	const idStr family	= slash > 0 && request.Find( '|' ) > slash ? request.Left( slash ) : idStr( "jedi_tf" );
 	int			species = 0;
@@ -63,7 +76,6 @@ static void OpenCharacterJK3MP( ) {
 			break;
 		}
 	}
-	jkx::characterMenuJK3MP_t draft;
 	if ( !draft.SelectSpecies( *page, species, request.IsEmpty( ) ? idStr( "default" ) : request ) ) {
 		gameLocal.Warning( "Could not load Academy character choices for %s", family.c_str( ) );
 		return;
@@ -84,6 +96,25 @@ static void OpenCharacterJK3MP( ) {
 
 static void ReturnCharacterJK3MP( bool apply ) {
 	const jkx::characterMenuJK3MP_t &draft = playerSetup.character;
+	if ( playerSetup.page->GetBool( "campaign" ) ) {
+		if ( apply ) {
+			jkx::characterSelection_t selection;
+			selection.model	 = draft.family;
+			selection.head	 = draft.Choice( 0, draft.selected[ 0 ] );
+			selection.torso	 = draft.Choice( 1, draft.selected[ 1 ] );
+			selection.legs	 = draft.Choice( 2, draft.selected[ 2 ] );
+			selection.color	 = draft.color;
+			idPlayer *player = gameLocal.GetLocalPlayer( );
+			if ( !player || !jkx::ChangePlayerModel( *player, selection ) ) {
+				return;
+			}
+		}
+		jkx::CloseForceMenuMP( );
+		if ( apply ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_NOW, "saberMenu create" );
+		}
+		return;
+	}
 	if ( apply ) {
 		// UI_UpdateCharacterCvars commits the composite skin and tint together.
 		const idStr model = draft.family + "/" + draft.Parts( "|" );
@@ -204,6 +235,6 @@ static void CharacterInputJK3MP( const char *action, bool move, bool secondary )
 		draft.tab = draft.Tab( item );
 		ArenaMenuSoundMP( "button1" );
 	} else if ( accept ) {
-		ReturnCharacterJK3MP( !item.Icmp( "applycurrent" ) );
+		ReturnCharacterJK3MP( !item.Icmp( "applycurrent" ) || !item.Icmp( "next" ) );
 	}
 }

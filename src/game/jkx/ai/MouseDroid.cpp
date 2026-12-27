@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "MouseDroid.h"
 #include "DroidPain.h"
+#include "DroidDeath.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
 
@@ -211,7 +212,7 @@ void jkxMouseDroid::OnDeath( ) {
 	GetPhysics( )->DisableClip( );
 	UpdateMotor( false );
 	StopSound( SND_CHANNEL_BODY, false );
-	const idVec3 center = physicsObj.GetOrigin( ) + idVec3( 0, 0, 4 );
+	const idVec3 center = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::MouseDeathOffset( ) );
 	gameLocal.PlayEffect( spawnArgs, "fx_death", center, idVec3( 0, 0, 1 ).ToMat3( ) );
 	int soundLength = 0;
 	StartSound( "snd_death", SND_CHANNEL_ANY, 0, false, &soundLength );

@@ -262,10 +262,10 @@ void InitPlayerFromCvars( idEntity &actor ) {
 	selection.Apply( actor );
 }
 
-static void ChangePlayerModel( idPlayer &player, characterSelection_t &selection ) {
+bool ChangePlayerModel( idPlayer &player, characterSelection_t &selection ) {
 	if ( !selection.Resolve( ) ) {
 		gameLocal.Warning( "Invalid Academy character %s", selection.SkinName( ).c_str( ) );
-		return;
+		return false;
 	}
 	const idStr name	= selection.model + "_model";
 	const bool	replace = name.Icmp( player.spawnArgs.GetString( "model" ) ) != 0;
@@ -275,12 +275,12 @@ static void ChangePlayerModel( idPlayer &player, characterSelection_t &selection
 		const idDeclModelDef *old = player.GetAnimator( )->ModelDef( );
 		if ( gameLocal.inCinematic || !old || !def || old->NumJoints( ) != def->NumJoints( ) ) {
 			gameLocal.Warning( "Cannot replace this character rig now" );
-			return;
+			return false;
 		}
 		const int joint = jkx::IncompatibleJoint( *old, *def );
 		if ( joint >= 0 ) {
 			gameLocal.Warning( "Incompatible joint %d for %s", joint, name.c_str( ) );
-			return;
+			return false;
 		}
 	}
 	selection.Apply( player );
@@ -303,6 +303,7 @@ static void ChangePlayerModel( idPlayer &player, characterSelection_t &selection
 	charRed.SetInteger( int( selection.color.x ) );
 	charGreen.SetInteger( int( selection.color.y ) );
 	charBlue.SetInteger( int( selection.color.z ) );
+	return true;
 }
 
 static const idDict *CharacterProfile( const idStr &model ) {

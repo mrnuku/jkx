@@ -237,7 +237,45 @@ static void TestIcarusBehaviorNames( ) {
 	}
 }
 
+static void TestIcarusSceneComparison( ) {
+	using namespace ravenIcarus;
+	const char *const fields[]		= { "SET_STARTFRAME", "SET_ENDFRAME", "SET_ANIMFRAME", "SET_LOOP_ANIM",
+										"SET_INVISIBLE" };
+	unsigned char	  bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int				  offset		= 8;
+	for ( const char *field : fields ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_IF, 7 );
+		for ( const char *operand : { field, "SET_COUNT" } ) {
+			if ( operand != field ) {
+				offset = AddCameraFixtureTypedFloat( bytes, offset, TK_EQUALS, 0.0f );
+			}
+			offset = AddCameraFixtureTypedFloat( bytes, offset, ID_GET, float( ID_GET ) );
+			offset = AddIcarusLoopFixtureNumber( bytes, offset, float( TK_FLOAT ) );
+			offset = AddCameraFixtureText( bytes, offset, operand );
+		}
+		offset = AddIcarusRunFixtureText( bytes, offset, ID_USE, "matched" );
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, ID_BLOCK_END, 0 );
+	}
+	for ( bool academy : { false, true } ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			file;
+		Check( view.Open( bytes, offset, bspSettings_t( ), academy ) &&
+				   WriteIcarusScript( view, "scene_query", &file, result ),
+			   "campaign scene GET pair" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		for ( const char *field : fields ) {
+			char expected[ 96 ];
+			idStr::snPrintf( expected, sizeof( expected ), "owner.jkxCompareActorValues( \"%s\", 17, \"SET_COUNT\" )",
+							 field );
+			Check( strstr( script, expected ) != NULL, "scene GET compared as a map variable" );
+		}
+	}
+}
+
 static void TestIcarusExpressions( ) {
+	TestIcarusSceneComparison( );
 	TestIcarusBehaviorNames( );
 	TestBehaviorParameters( );
 	TestIcarusDynamicUseScript( );

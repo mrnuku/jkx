@@ -197,23 +197,38 @@ bool idPlayer::SetScriptWeaponSP( int order ) {
 	}
 	inventory.weapons |= 1 << slot;
 	inventory.ammoIndices[ slot ] = inventory.AmmoIndexForWeaponClass( name );
-	if ( rider ) {
-		// G_SetWeapon grants inventory first. CG_ChangeWeapon supplies a
-		// selection to the next command, leaving drop/raise to PM_Weapon.
-		if ( jkx::RiderRequestJK3SP( kind, spawnArgs.GetBool( "lock_player_weapons" ) ) ) {
+	const bool					 seat = ride && ( ride->IsType( jkxEmplaced::Type ) || ride->IsType( jkxMount::Type ) );
+	const jkx::scriptSelection_t selection =
+		jkx::ScriptSelectionSP( spawnArgs.GetBool( "lock_player_weapons" ), seat, rider, weapon != NULL );
+	switch ( selection ) {
+		case jkx::scriptSelection_t::Locked:
+			jkx::LockedWeaponSpeechSP( *this, false );
+			break;
+		case jkx::scriptSelection_t::Seat:
+			break;
+		case jkx::scriptSelection_t::Rider:
+			if ( !jkx::RiderRequestJK3SP( kind, false ) ) {
+				break;
+			}
 			ride->spawnArgs.SetInt( "riderRequested", jkx::WeaponNumberJK3( kind ) );
+			[[fallthrough]];
+		case jkx::scriptSelection_t::Switch:
+		case jkx::scriptSelection_t::Equip:
+			// CG_ChangeWeapon supplies the next selection. A held weapon
+			// still owns its attack, drop and raise deadlines in PM_Weapon.
 			idealWeapon		 = slot;
 			weaponSwitchTime = SetWeaponSelectTime( *this );
-		}
-	} else {
-		idealWeapon = slot;
-		SetWeapon( slot );
-		weaponCatchup = false;
-		weapon->SetReadyState( );
-		definition = &weapon->spawnArgs;
+			if ( selection == jkx::scriptSelection_t::Equip ) {
+				// There is no native weapon to advance the switch from WP_NONE.
+				SetWeapon( slot );
+				weaponCatchup = false;
+				weapon->SetReadyState( );
+				definition = &weapon->spawnArgs;
+			}
+			break;
 	}
 	UpdateHudWeapon( );
-	const idDict *pickup = jkx::FindItemForWeaponSP( gameLocal.GameVariant( ), kind );
+	const idDict *pickup = jkx::FindItemForWeaponSP( jkx::GameVariant( GetGameTitle( ), false ), kind );
 	if ( pickup ) {
 		jkx::ItemFeedbackSP( *this, *pickup );
 	}

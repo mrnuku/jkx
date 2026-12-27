@@ -863,6 +863,17 @@ def check_player_setup(batch, title, defs):
         ids.update(check_custom_setup(batch, defs))
         if ids != {f"#str_{base + i}" for i in range(59)}:
             raise ValueError("Missing Academy custom player labels")
+        creation = defs.split("entityDef jk3/hud/character", 1)[1].split("}", 1)[0]
+        fields_sp = dict(re.findall(r'"([^"]+)"\s+"([^"]*)"', creation))
+        if fields_sp.get("count") != "38" or fields_sp.get("campaign") != "1":
+            raise ValueError("Academy campaign character menu missing")
+        for key, rect in {"character_rect": (355, 84, 300, 340), "next_rect": (455, 444, 130, 24),
+                          "speciesbut_rect": (176, 92, 150, 16)}.items():
+            if tuple(map(float, fields_sp[key].split())) != rect:
+                raise ValueError(f"Academy campaign {key} misplaced")
+        ids.update(re.findall(r"#str_\d+", creation))
+        if len(ids) != 74:
+            raise ValueError("Academy campaign labels missing")
     elif "/hud/player_custom" in defs:
         raise ValueError("Unexpected Academy character customization in Outcast")
     for language in ("english", "french", "german", "spanish"):

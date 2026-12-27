@@ -45,7 +45,8 @@ static const idMaterial *TeamWeaponMP( idPlayer &actor, int slot, bool academy )
 	return icon ? icon : declManager->FindMaterial( academy ? "jk3/classic/defer" : "jk2/classic/defer", false );
 }
 
-static void TeamPowerupsMP( const idPlayer &actor, bool academy, float x, float y, float width, float height ) {
+static void TeamPowerupsMP( const idPlayer &actor, bool academy, bool alive, float x, float y, float width,
+							float height ) {
 	if ( !actor.IsType( jkxMultiplayerPlayer::Type ) ) {
 		return;
 	}
@@ -59,8 +60,10 @@ static void TeamPowerupsMP( const idPlayer &actor, bool academy, float x, float 
 		ctf && ctf->GetFlagState( TEAM_MARINE ) == FS_TAKEN && ctf->GetFlagCarrier( TEAM_MARINE ) == actor.entityNumber;
 	const bool blue =
 		ctf && ctf->GetFlagState( TEAM_STROGG ) == FS_TAKEN && ctf->GetFlagCarrier( TEAM_STROGG ) == actor.entityNumber;
+	// ClassicTeamInfoMP already rejects stale reports outside the current
+	// snapshot. Timed pickup changes also arrive by reliable entity event.
 	const int mask =
-		jkx::TeamPowerMaskMP( current ? jkx::powerupIconsMP_t( arena ).mask : 0, current, ctf != NULL, red, blue );
+		jkx::TeamPowerMaskMP( jkx::powerupIconsMP_t( arena ).mask, current, ctf != NULL, red, blue, alive );
 	for ( int i = 0; i < jkx::powerIcons::pickupCount; i++ ) {
 		if ( !( mask & ( 1 << i ) ) ) {
 			continue;
@@ -184,7 +187,7 @@ static float DrawTeamOverlayMP( idPlayer &view, idUserInterface &, float top ) {
 		if ( weapon ) {
 			renderSystem->DrawStretchPic( stats + 3 * cell, top, cell, height, 0, 0, 1, 1, weapon );
 		}
-		TeamPowerupsMP( *row.actor, academy, left, top, cell, height );
+		TeamPowerupsMP( *row.actor, academy, row.info.health > 0, left, top, cell, height );
 		top += height;
 	}
 	return top;

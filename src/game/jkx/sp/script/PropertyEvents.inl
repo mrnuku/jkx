@@ -347,6 +347,13 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 		idVec3 position = other->GetPhysics( )->GetOrigin( );
 		if ( other->IsType( idActor::Type ) ) {
 			position.z += 24.0f;
+		} else if ( !gameLocal.isMultiplayer && other->IsType( jkxCinematicSpawner::Type ) ) {
+			// A campaign NPC spawner's native position is the spawn feet.
+			// Q3_SetCopyOrigin reads currentOrigin at the authored pivot.
+			idVec3 source;
+			if ( other->spawnArgs.GetVector( "source_origin", NULL, source ) ) {
+				position = source;
+			}
 		}
 		// Q3_SetCopyOrigin uses Q3_SetOrigin. Lift client feet a unit and
 		// hold input for 160ms without a kill box or surface snap.
@@ -444,7 +451,7 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 			if ( ShaderClockReceiver( *this ) ) {
 				SetShaderParm( jkx::SHADERPARM_DISABLE_SHADER_ANIM, value );
 			}
-		} else if ( model && !IsType( idActor::Type ) && !IsType( idBeam::Type ) ) {
+		} else if ( !IsType( idActor::Type ) ) {
 			// Q3_SetLoopAnim changes only the flag. A stopped MD3 must
 			// not restart, nor may this reset an existing frame deadline.
 			spawnArgs.SetBool( "loopAnim", value != 0 );

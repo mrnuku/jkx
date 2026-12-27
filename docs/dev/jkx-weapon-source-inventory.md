@@ -2870,3 +2870,7 @@ Both SP releases allow signed crystal counts in Add_Ammo2 and Pickup_Ammo. Grant
 Academy MP Touch_Item and BG_CanItemBeGrabbed gate NPC contact. GrantItemJK3MP now handles armor caps and decay, duplicate holdables and selection, stacked Force Boon and Ysalamiri. The server shifts timers on pause, suppresses powers and applies Boon regeneration and spending. NPCs without a Force side cannot take Enlightenment. Pickup ownership does not add tactical use. No changes to player replay, saves or snapshots.
 
 Release and combat policy passed, including CrystalXL, NPCPickupXL and SeatAimXL. Pending live checks cover debt across map travel, flag 4 NPC pickups, expiry after pause and vehicle reacquisition. See [presentation](jkx-presentation-source-inventory.md#xl6-campaign-sabers-and-equipment).
+
+## XL10 integration
+
+Campaign grants respect a locked selection, the current seat and a pending weapon switch. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).

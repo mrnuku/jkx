@@ -22,14 +22,13 @@ static void ProbePoseJK3MP( jkxNPC &actor, bool pain ) {
 static void ProbeTalkJK3MP( jkxNPC &actor, bool engaged ) {
 	idDict	 &args = actor.spawnArgs;
 	const int now  = gameLocal.time;
-	if ( !TimerDone( args, "patrolNoise", now ) ) {
+	// ImperialProbe_Attack keeps patrolNoise due until the anger cry
+	// expires. Neither a sample nor a new interval is drawn while blocked.
+	if ( !ProbeChatterDue( engaged, TimerDone( args, "patrolNoise", now ), TimerDone( args, "angerNoise", now ) ) ) {
 		return;
 	}
-	// The anger debounce suppresses the call but still spends patrolNoise.
-	if ( ProbeChatterDue( engaged, true, TimerDone( args, "angerNoise", now ) ) ) {
-		actor.StartSound( va( "snd_talk%d", 1 + jk2::RandomInteger( gameLocal.random, 3 ) ), SND_CHANNEL_ANY, 0, true,
-						  NULL );
-	}
+	actor.StartSound( va( "snd_talk%d", 1 + jk2::RandomInteger( gameLocal.random, 3 ) ), SND_CHANNEL_ANY, 0, true,
+					  NULL );
 	args.SetInt( "patrolNoise",
 				 now + ( engaged ? 4000 : 2000 ) + jk2::RandomInteger( gameLocal.random, engaged ? 6001 : 2001 ) );
 }

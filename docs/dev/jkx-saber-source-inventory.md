@@ -5335,3 +5335,7 @@ Arena team blade colors now honor the Academy Jedi versus Mercenary exemption. C
 #### H26 catalog binding review
 
 The six Academy profile selections for blades, parsing and sounds share [SaberCatalog](../../src/tools/q3converter/Q3Sabers.inl "SaberCatalog"). `931536c9d` added a nullable shader destination so the MP client can resolve transmitted cues. Cinematic planning still omits that argument. The full export supplies it for the shared Academy asset set. The former four-argument definition is gone, but the catalog decision is still shared. See the [fingerprint review](jkx-sourcemap-qualification.md#h26-fingerprint-review) for retained evidence and gameplay checks.
+
+## XL10 integration
+
+Academy campaign character confirmation opens the existing single saber creation page. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).

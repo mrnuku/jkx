@@ -363,6 +363,7 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 		return false;
 	}
 	if ( academy && ( !ExportCloakCube( media ) || !media.Audio( "/jeton", "sound/chars/boba/jeton.wav" ) ||
+					  !media.Audio( "/jethover", "sound/chars/boba/jethover.wav", true ) ||
 					  !media.Audio( "/cloak", "sound/chars/shadowtrooper/cloak.wav" ) ||
 					  !media.Audio( "/decloak", "sound/chars/shadowtrooper/decloak.wav" ) ) ) {
 		return false;

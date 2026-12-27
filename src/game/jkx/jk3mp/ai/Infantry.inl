@@ -263,7 +263,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		spawnArgs.Delete( "investigateWalk" );
 	}
 	if ( !jkx::CombatSquadJK3MP( *this ) && jkx::TimerDone( spawnArgs, "flee", now ) &&
-		 DangerJK3MP( jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::DANGER, false ) ) ) {
+		 DangerJK3MP( jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::DANGER, false ), true ) ) {
 		return true;
 	}
 	const int	 targetId = gameLocal.GetSpawnId( target );

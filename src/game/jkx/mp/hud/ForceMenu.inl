@@ -80,11 +80,31 @@ static void ForcePageMP( const jkx::forceMenu_t &menu, float unit, int highlight
 	}
 }
 
+#include "../../jk3sp/Character.h"
 #include "PlayerSetup.inl"
 #include "../../jk3/weapon/SaberMenuArt.inl"
 #include "../../jk3mp/SaberMenuHud.inl"
 #include "../../jk3sp/weapon/SaberMenuHud.inl"
 
+void jkx::DrawCampaignCharacter( idPlayer &player ) {
+	if ( gameLocal.isMultiplayer ) {
+		return;
+	}
+	const playerSetupMP_t *setup = CurrentPlayerSetupMP( );
+	if ( !setup || !setup->page || !setup->page->GetBool( "campaign" ) ) {
+		return;
+	}
+	if ( !UsesAcademyCharacter( player ) || player.health <= 0 || gameLocal.inCinematic || gameLocal.GetCamera( ) ||
+		 player.objectiveSystemOpen || player.spawnArgs.GetInt( "selection_page" ) ||
+		 player.spawnArgs.GetInt( "selection_reward" ) ) {
+		CloseForceMenuMP( );
+		return;
+	}
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	DrawPlayerSetupMP( *setup, *CurrentForceMenuMP( ) );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
 
 bool jkxClassicMatchHud::DrawForceMenu( ) {
 	if ( gameLocal.isMultiplayer && jkx::CurrentForceMenuMP( ) &&

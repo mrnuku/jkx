@@ -1134,3 +1134,7 @@ The final prediction frame records lag history while the scoreboard owns the dra
 Academy MP seat zero accepts commands only from a living, bound, reciprocal pilot. A passenger has a distinct position, shares the hidden attachment and does not drive. Eject clears both command samples, charging and lock before promoting the first surviving passenger. A missing earlier passenger must not hide a later occupant. The controller and player bind must agree after snapshot restore before prediction. Check a charged disconnect, gaps in passenger order, stale PVS and death followed by rapid re-entry.
 
 A new Academy hull gauge event carries pilot spawn ID, life, two round counts, lock, link and warning flags and the warning deadline. Per-instance changes coalesce ordinary ammo updates at 150 ms. Ownership, warning, link and lock transitions bypass that throttle. ServerApplySnapshot sends current values on acknowledged replica entry. The client matches pilot and life before applying feedback. This event requires matching builds for the new display and leaves existing snapshots unchanged. Check remote pilot fire, late join, timeout and reconnect. Outcast retains its existing MP paths.
+
+## XL10 integration
+
+Team pickup icons reuse reliable equipment messages. Remote station and asteroid health remain open. See [XL10-19](jkx-presentation-source-inventory.md#xl10-campaign-character).

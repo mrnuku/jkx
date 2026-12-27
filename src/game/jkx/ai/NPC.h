@@ -113,7 +113,7 @@ public:
 	bool JediBlockAtJK3MP( const idVec3 &incoming, const idVec3 &motion, float distance, bool missile );
 	bool SharesPVS( idEntity &other );
 	bool StartFleeJK3MP( idEntity *enemyActor, const idVec3 &danger, int minTime, int maxTime, bool great = true );
-	bool DangerJK3MP( const jkx::alertEvent_t *event );
+	bool DangerJK3MP( const jkx::alertEvent_t *event, bool callForCover = false );
 	void SquadOrdersJK3MP( jk2::squad_t &group );
 	void StartFleeSP( const jkx::alertEvent_t &event, int minimum, int maximum );
 	void OfficerResponseJK2( idEntity *opponent, bool flee );

@@ -317,7 +317,17 @@ int main(){
         assert(!std::strcmp(gui_filter_mod.GetString(),"jkx"));
         arena.UpdateFilterByMod(1);
         assert(!*gui_filter_mod.GetString());
+        ui_lastServerRefresh_0.SetString("");
+        ui_lastServerRefresh_1.SetString("");
         arena.SetupLANScan();
+        assert(!std::strcmp(ui_lastServerRefresh_0.GetString(),"Test date"));
+        assert(!*ui_lastServerRefresh_1.GetString());
+        ServerRefreshDate(false,true);
+        assert(!std::strcmp(ui_lastServerRefresh_2.GetString(),"Test date"));
+        assert(!std::strcmp(ui_lastServerRefresh_6.GetString(),"Test date"));
+        assert(!*ui_lastServerRefresh_1.GetString());
+        ServerRefreshDate(false,false);
+        assert(!std::strcmp(ui_lastServerRefresh_1.GetString(),"Test date"));
         auto s=server("10.6.1.1",7,"^1   ",1);
         s.challenge=arena.GetChallenge();
         s.serverInfo.Set("fs_game","jkx");s.serverInfo.Set("si_map","arena/known");

@@ -15,10 +15,12 @@ constexpr int TeamOverlayColumnsMP( int names, int locations ) {
 	return names + locations + 4 + 7;
 }
 
-// Timed pickups require a current player snapshot. The CTF game state
-// independently reports both flag carriers, even outside the viewer's PVS.
-constexpr int TeamPowerMaskMP( int snapshot, bool current, bool flags, bool red, bool blue ) {
-	const int items = current ? snapshot : 0;
+// RestoreEquipmentMP accepts timers only for the matching player life.
+// Outside the PVS a living team report can still use those deadlines,
+// but never trust stale inventory flag bits.
+constexpr int TeamPowerMaskMP( int snapshot, bool current, bool flags, bool red, bool blue,
+							   bool reportedAlive = false ) {
+	const int items = current ? snapshot : reportedAlive ? ( snapshot & ~3 ) : 0;
 	return flags ? ( items & ~3 ) | ( red ? 1 : 0 ) | ( blue ? 2 : 0 ) : items;
 }
 }

@@ -47,7 +47,19 @@ static const idMaterial *BoardClassIconJK3MP( const jkxScoreRow &row ) {
 	idStr		  stem = gameLocal.serverInfo.GetString( "si_map" );
 	const idDict *map  = MultiplayerResolveMapDecl( stem );
 	const int	  side = row.team == TEAM_MARINE ? 1 : 2;
-	const int	  slot = map ? jkx::RequestedSiegeClassJK3MP( *actor, *map, side ) : 0;
+	if ( !map ) {
+		return NULL;
+	}
+	// The approved loadout travels with the active life. Outside the
+	// snapshot only the public class name can identify the class.
+	const idPlayer *viewer	 = gameLocal.GetLocalPlayer( );
+	const bool		current	 = !gameLocal.isClient || ( viewer && actor->snapshotSequence == viewer->snapshotSequence );
+	const int		approved = actor->spawnArgs.GetInt( "siege_class_side" ) == side
+								   ? jkx::FindSiegeClassJK3MP( *map, side, actor->spawnArgs.GetString( "siege_class" ) )
+								   : 0;
+	const idDict   *info	 = actor->GetUserInfo( );
+	const int		requested = info ? jkx::FindSiegeClassJK3MP( *map, side, info->GetString( "siegeclass" ) ) : 0;
+	const int		slot	  = jkx::BoardClassSlotJK3MP( approved, requested, current );
 	if ( !slot ) {
 		return NULL;
 	}

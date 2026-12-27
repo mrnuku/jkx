@@ -108,6 +108,7 @@ template<class Dict> inline void ShiftNPCTimersJK3MP( Dict &timers, int deltaMse
 												 "forceHandExtendTime",
 												 "dodgeUntil",
 												 "weaponUntil",
+												 "jetPackTime",
 												 "force_grip_until",
 												 "charmUntil",
 												 "mind_trick_until",

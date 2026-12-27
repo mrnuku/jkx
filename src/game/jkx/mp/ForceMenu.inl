@@ -1,5 +1,6 @@
 // Included beside the template command in SysCmds.cpp.
 #include "ForceMenu.h"
+#include "../jk3sp/Character.h"
 #include "SetupLayout.h"
 #include "../jk3mp/hud/CharacterPreview.h"
 #include "hud/ClassicHud.h"
@@ -36,8 +37,8 @@ static bool LoadoutAvailableMP( ) {
 
 static void ArenaMenuSoundMP( const char *cue ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
-	if ( local && gameLocal.isMultiplayer ) {
-		const bool			 academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( local && ( gameLocal.isMultiplayer || ( playerSetup.page && playerSetup.page->GetBool( "campaign" ) ) ) ) {
+		const bool academy = !gameLocal.isMultiplayer || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 		const idSoundShader *sound =
 			declManager->FindSound( va( "sound/%s/interface/%s", academy ? "jk3" : "jk2", cue ), false );
 		if ( sound ) {
@@ -216,7 +217,29 @@ static void Cmd_ForceMenu_f( const idCmdArgs &args ) {
 	}
 	const idPlayer			*player	 = gameLocal.GetLocalPlayer( );
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
-	if ( ( variant != jkx::gameVariant_t::JK2MP && variant != jkx::gameVariant_t::JK3MP ) || !LoadoutAvailableMP( ) ) {
+	if ( variant == jkx::gameVariant_t::JK3SP ) {
+		if ( !player || !usercmdGen || !jkx::UsesAcademyCharacter( *player ) || gameLocal.inCinematic ||
+			 gameLocal.GetCamera( ) || player->health <= 0 || player->objectiveSystemOpen ||
+			 player->spawnArgs.GetInt( "selection_page" ) || player->spawnArgs.GetInt( "selection_reward" ) ) {
+			return;
+		}
+		if ( !jkx::CurrentForceMenuMP( ) ) {
+			if ( !idStr::Icmp( args.Argv( 1 ), "character" ) ) {
+				forceMenu		  = { };
+				forceMenu.academy = true;
+				OpenCharacterJK3( player );
+				if ( playerSetup.page ) {
+					ui_forceMenu.SetBool( true );
+					usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
+				}
+			}
+			return;
+		}
+		if ( !playerSetup.page || !playerSetup.page->GetBool( "campaign" ) ) {
+			return;
+		}
+	} else if ( ( variant != jkx::gameVariant_t::JK2MP && variant != jkx::gameVariant_t::JK3MP ) ||
+				!LoadoutAvailableMP( ) ) {
 		if ( jkx::CurrentForceMenuMP( ) ) {
 			jkx::CloseForceMenuMP( );
 		}

@@ -91,16 +91,19 @@ bool jkxNPC::SleepJK3MP( ) {
 	return true;
 }
 
-bool jkxNPC::DangerJK3MP( const jkx::alertEvent_t *event ) {
+bool jkxNPC::DangerJK3MP( const jkx::alertEvent_t *event, bool callForCover ) {
 	if ( jkx::CheckForDanger( *this, event ) != jkx::dangerReaction_t::LONG_FLEE ) {
 		return false;
 	}
 	idEntityPtr<idEntity> owner;
 	owner.SetSpawnId( event->ownerSpawnId );
-	// An armed actor may fail to find cover. G_CheckForDanger still
-	// consumed this command, including the warning to nearby allies.
+	// G_CheckForDanger consumes this command even if no cover is available.
+	// ST_Speech belongs to the trooper callers. Snipers and grenadiers
+	// leave the group speech debounce alone when they see the same alert.
 	StartFleeJK3MP( owner.GetEntity( ), event->position, 3000, 6000, event->level == jkx::alertLevel_t::DANGER_GREAT );
-	jkx::InvestigationSpeechJK3MP( *this, "snd_cover", 5 );
+	if ( callForCover ) {
+		jkx::InvestigationSpeechJK3MP( *this, "snd_cover", 5 );
+	}
 	return true;
 }
 
@@ -119,7 +122,7 @@ bool jkxNPC::InvestigateJK3MP( bool active ) {
 	const int				 last  = spawnArgs.GetInt( "lastAlertID", "-1" );
 	const jkx::alertEvent_t *event =
 		spawnArgs.GetBool( "ignore_alerts" ) ? NULL : jkx::CheckAlertEvents( *this, active ? last : -1 );
-	if ( active && clear && DangerJK3MP( event ) ) {
+	if ( active && clear && DangerJK3MP( event, true ) ) {
 		return true;
 	}
 	if ( event && ( !active || event->id != last ) ) {

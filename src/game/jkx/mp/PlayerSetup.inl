@@ -78,6 +78,17 @@ bool jkx::playerSetupMP_t::Visible( const forceMenu_t &menu, const idStr &item )
 		return false;
 	}
 	if ( character.profile ) {
+		if ( page->GetBool( "campaign" ) ) {
+			// This is an in-game editor. Main-menu navigation belongs to the front end.
+			if ( item.Find( "newgamebutton", false ) == 0 || item.Find( "loadgamebutton", false ) == 0 ||
+				 item.Find( "controlsbutton", false ) == 0 || item.Find( "setupbutton", false ) == 0 ||
+				 item.Find( "exitgamebutton", false ) == 0 ) {
+				return false;
+			}
+			if ( !item.Icmp( "backbutton" ) ) {
+				return true;
+			}
+		}
 		return menu.academy &&
 			   character.Visible( item, Key( menu.pointer ? hover : focus ), page->GetBool( item + "_visible" ) );
 	}
@@ -113,7 +124,8 @@ bool jkx::playerSetupMP_t::Enabled( const forceMenu_t &menu, const idStr &item )
 bool jkx::playerSetupMP_t::Active( const forceMenu_t &menu, const idStr &item ) const {
 	if ( character.profile ) {
 		return ( character.List( item ) >= 0 || character.Tab( item ) >= 0 || !item.Icmp( "speciesbut" ) ||
-				 !item.Icmp( "backmenu_button" ) || !item.Icmp( "applycurrent" ) ) &&
+				 !item.Icmp( "backmenu_button" ) || !item.Icmp( "applycurrent" ) ||
+				 ( page->GetBool( "campaign" ) && ( !item.Icmp( "next" ) || !item.Icmp( "backbutton" ) ) ) ) &&
 			   Visible( menu, item ) && Enabled( menu, item );
 	}
 	const setupActionMP_t action = Action( item );
@@ -429,7 +441,7 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 		return;
 	}
 	if ( key == control::CUSTOM ) {
-		OpenCharacterJK3MP( );
+		OpenCharacterJK3( NULL );
 		return;
 	}
 	if ( key == control::NAME ) {

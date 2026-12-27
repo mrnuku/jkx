@@ -24,6 +24,7 @@
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Communications.h"
 #include "jkx/jk3sp/weapon/SaberMenu.h"
+#include "jkx/jk3sp/Character.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
 #include "jkx/sp/CampaignCvars.h"
@@ -7044,6 +7045,8 @@ bool idGameLocal::Draw( int clientNum, bool menuPaused ) {
 	EndPresentationSceneForRender();
 	if ( jkx::CampaignSaberMenu( ) ) {
 		jkx::DrawCampaignSabers( *player );
+	} else if ( jkx::CurrentForceMenuMP( ) ) {
+		jkx::DrawCampaignCharacter( *player );
 	}
 	jkxSaberPreview::DrawTest( *player );
 	jkx::DrawControls( );

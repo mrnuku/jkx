@@ -4011,3 +4011,7 @@ LLVM 23.1.7 Release staging, fresh converter and RBSP diagnostics, native RBSP a
 ## XL9 behavior callbacks
 
 For both campaigns, use, anger, pain and death callbacks resolve behavior names before looking up scripts. See [droid dispatch](jkx-npc-source-inventory.md#xl9-droid-dispatch) for the gated mouse route fixture and remaining asset checks.
+
+## XL11 campaign actors
+
+Both SP titles retain NPC_target on the spawned actor while SET_TARGET changes the spawner's final activation. SET_COPY_ORIGIN uses its source pivot. Check renamed receivers and alternate mover pivots separately. XL16 reads start, end, frame, loop and invisible properties through the converter and runtime GET paths. A shader clock and a script frame can differ. The native expression fixture covers both campaigns. Check interrupted playback on an animated receiver. XL19 preserves inventory grants while honoring lock, emplacement and rider restrictions. Only an unarmed player needs an immediate weapon. Dedicated mounted weapon identifiers remain open. See [batch evidence](jkx-presentation-source-inventory.md#xl10-campaign-character).
