@@ -26,6 +26,9 @@
 #include "../framework/Session.h"
 
 namespace {
+idCVar cl_autolodscale( "cl_autolodscale", "1", CVAR_BOOL | CVAR_ARCHIVE,
+						"scale Outcast multiplayer effect culling by connected player count" );
+
 ID_INLINE int GetSegmentParticleCap() {
 	return idMath::ClampInt(0, MAX_PARTICLES, bse_maxParticles.GetInteger());
 }
@@ -191,12 +194,23 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	// Test once at dispatch, before any delayed births. Crossing into range
 	// cannot bring back a primitive skipped by this invocation.
 	if ( st->mRavenCullRange && game ) {
+		const bool arena		= game->IsMultiplayer( );
+		const bool campaignOnly = ( st->mFlags & STFLAG_RAVEN_CAMPAIGN_CULL ) != 0;
+		int		   clients		= 0;
+		if ( arena && !campaignOnly && cl_autolodscale.GetBool( ) ) {
+			// CL_ConfigstringModified counts occupied slots, including bots
+			// and spectators. Do not restrict the count to visible opponents.
+			for ( int i = 0; i < MAX_ASYNC_CLIENTS; ++i ) {
+				if ( game->IsClientActive( i ) ) {
+					++clients;
+				}
+			}
+		}
 		idVec3 origin;
 		idMat3 axis;
 		game->GetPlayerView( origin, axis );
 		SetExpired( !openq4::bse::RavenInRange( ( effect->GetCurrentOrigin( ) - origin ).LengthSqr( ),
-												st->mRavenCullRange, ( st->mFlags & STFLAG_RAVEN_CAMPAIGN_CULL ) != 0,
-												game->IsMultiplayer( ) ) );
+												st->mRavenCullRange, campaignOnly, arena, clients ) );
 	}
 	if ( st->mSegType == SEG_SOUND && st->GetRavenBurst( ) ) {
 		// CFxScheduler admits each sound before selecting its delay and media.

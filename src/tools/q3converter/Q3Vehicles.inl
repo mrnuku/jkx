@@ -488,8 +488,9 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 		}
 		output += "\"fx_impact\" \"" + name + "\"\n";
 	}
+	idStr contacts;
 	if ( ( fighter && ( !VehicleFlightEffects( assets, fields, seen, output ) ||
-						!VehicleBurst( assets, fields, seen, sounds, output, false, true ) ) ) ||
+						!VehicleBurst( assets, fields, seen, sounds, output, contacts, false, true ) ) ) ||
 		 ( type.Icmp( "VH_ANIMAL" ) &&
 		   !VehiclePulse( assets, fields, seen, output, NULL, "vehBurn", "ships/dest_burning" ) ) ) {
 		return false;
@@ -512,8 +513,8 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	}
 	// Fighter explosions use separate, multi-part graphs. Keep their source
 	// identifiers in the profile rather than binding a swoop burst.
-	if ( ( !fighter && ( !VehicleBurst( assets, fields, seen, sounds, output, false ) ||
-						 !VehicleBurst( assets, fields, seen, sounds, output, true ) ) ) ||
+	if ( ( !fighter && ( !VehicleBurst( assets, fields, seen, sounds, output, contacts, false ) ||
+						 !VehicleBurst( assets, fields, seen, sounds, output, contacts, true ) ) ) ||
 		 !VehicleSounds( assets, fields, seen, sounds, output ) || !VehicleTags( assets, model, fields, output ) ) {
 		return false;
 	}
@@ -539,6 +540,7 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 		start = i + 1;
 	}
 	output += "}\n\n";
+	output += contacts;
 	if ( damage > 0 && range > 0.0f ) {
 		output += "entityDef " + VehicleDeclName( "mount_explosion_" + key ) + " {\n";
 		output += "\"inherit\" \"emplaced_splash\"\n\"arenaSplash\" \"1\"\n\"fixedBurst\" \"1\"\n";

@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer hosts can type arena limits directly and choose Power Duel on Academy Duel maps.
+- Both campaigns recognize separate music introductions and loops. Refresh Academy vehicle assets for the new explosion rings.
+- Use matching multiplayer builds for weapon attachments on fallen players.
+
 - Classic load screens separate the two campaigns. Resume Mission uses the latest checkpoint. Academy shows the map preview and Outcast prefers the saved screenshot.
 - Use matching server and client builds for Academy multiplayer creature attacks.
 

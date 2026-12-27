@@ -1439,3 +1439,7 @@ Since 33f21852c the campaign fighter reaches FlyFighter. Like BG_FighterUpdate i
 Academy SpeederNPC AnimateRiders checks use plus strafe before turbo, air and bank. Saber hand posture and the camera's turbo exception are independent. Blaster poses use the unsuffixed look clips with 400 ms blending, turbo 50 and air 800. Verify interruption by firing.
 
 Academy MP PM_VehicleImpact uses the velocity entering the slide. MoveSpeeder captures it after hover, friction and input. CollideJK3MP uses signed average fighter speed for rebound direction and excludes world from terrain exemption. Check a reverse collision and replay across delayed contact. The RMG terrain producer and replicated speeder debounce remain open. No snapshot slots changed.
+
+### XL380 Host controls and body queue
+
+VehicleActor emits a dedicated hull death effect through the existing vehicle contact consumer. OpenJK corrects the zero SP direction in Raven DeathUpdate to negative Y. Arena pitch minus ninety points up. Preserve destruction sound and once-only ownership. Refresh vehicle actors and check the single 700 ms swoop ring and paired 1500/2000 ms ship rings in both variants. Other aircraft graphs remain open.

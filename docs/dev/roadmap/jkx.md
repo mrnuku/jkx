@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL380.** [Host controls and body queue](../jkx-presentation-source-inventory.md#xl380-host-controls-and-body-queue) restores Classic numeric host entries, Power Duel selection, campaign music tokens, corpse attachments and hull rings. Release and focused fixtures passed. Live network and visual checks remain open.
+
 **XL370.** [Campaign saves and arena contacts](../jkx-presentation-source-inventory.md#xl370-campaign-saves-and-arena-contacts) covers Classic load previews, arena contact replay, returning hilts, camera cues and vehicle sound timing. Focused fixtures passed. Live visual and network checks remain open.
 
 **XL360.** [Classic load and probe effects](../jkx-presentation-source-inventory.md#xl360-classic-load-and-probe-effects) restores Classic save and arena rows, campaign frame and score control, Academy contacts and probe effects. Release and focused fixtures passed. Visual checks and foot contact measurements remain open.

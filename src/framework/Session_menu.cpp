@@ -5763,6 +5763,8 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		return;
 	}
 	gui->SetStateBool( "create.draft", false );
+	gui->SetStateBool( "create.draft.numeric", false );
+	gui->SetStateBool( "create.draft.duelChoice", false );
 	gui->SetStateBool( "create.draft.quick", false );
 	gui->SetStateBool( "create.draft.duel", false );
 	gui->SetStateBool( "create.draft.siege", false );
@@ -5783,6 +5785,21 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		gui->SetStateString( "create.draft.art", academy ? "q4-decl/jk3/hud/player/menu_blendbox"
 														 : "q4-decl/jk2/hud/player/menu_blendbox" );
 		gui->SetStateBool( "create.draft.academy", academy );
+		// createserver.menu uses numeric fields. The bot minimum is a fill
+		// target, independent of the minimum human count needed for warmup.
+		const char *fields[]		= { "maxplayers", "timelimit", "fraglimit", "capturelimit", "bots" };
+		const char *outcastLabels[] = { "#str_90069612", "#str_90069613", "#str_90069614", "#str_90069615",
+										"#str_90069617" };
+		const char *academyLabels[] = { "#str_91209613", "#str_91209614", "#str_91209615", "#str_91209616",
+										"#str_91209618" };
+		bool		numeric			= !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
+		for ( int index = 0; numeric && index < 5; ++index ) {
+			const char *key	 = academy ? academyLabels[ index ] : outcastLabels[ index ];
+			const idStr text = common->GetLanguageDict( )->GetString( key );
+			numeric			 = !text.IsEmpty( ) && text != key;
+			gui->SetStateString( va( "create.draft.%sLabel", fields[ index ] ), text );
+		}
+		gui->SetStateBool( "create.draft.numeric", numeric );
 		// In both createserver menus a duel counts wins. The one frag
 		// that ends each round is set by StartMenuServer, independently.
 		const char *profile = cvarSystem->GetCVarString( "g_matchProfile" );
@@ -5802,6 +5819,29 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 					}
 				}
 				gui->SetStateBool( "create.draft.duel", true );
+				// G_GetMapTypeBits grants both modes to every Academy Duel arena.
+				// Keep Q4's game type and let the existing server rule select teams.
+				if ( academy && numeric ) {
+					const idStr single = common->GetLanguageDict( )->GetString( "#str_91209606" );
+					const idStr power  = common->GetLanguageDict( )->GetString( "#str_91209607" );
+					const idStr prompt = common->GetLanguageDict( )->GetString( "#str_91209612" );
+					if ( !single.IsEmpty( ) && single != "#str_91209606" && !power.IsEmpty( ) &&
+						 power != "#str_91209607" && !prompt.IsEmpty( ) && prompt != "#str_91209612" ) {
+						bool paired = cvarSystem->GetCVarBool( "si_powerDuel" );
+						if ( change == 20 ) {
+							paired = !paired;
+							cvarSystem->SetCVarBool( "si_powerDuel", paired );
+							// UI_ClampMaxPlayers reserves a place for each combatant.
+							const int minimum = paired ? 3 : 2;
+							if ( limit < minimum ) {
+								cvarSystem->SetCVarInteger( "si_maxPlayers", minimum, CVAR_ARCHIVE );
+							}
+						}
+						gui->SetStateBool( "create.draft.duelChoice", true );
+						gui->SetStateString( "create.draft.duelPrompt", prompt );
+						gui->SetStateString( "create.draft.duelMode", paired ? power.c_str( ) : single.c_str( ) );
+					}
+				}
 				gui->SetStateString( "create.draft.winLabel", label );
 				gui->SetStateInt( "create.draft.wins", idMath::ClampInt( 0, 100, wins ) );
 			}
@@ -13069,7 +13109,7 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	}
 	if ( !idStr::Icmp( request, "createDraft" ) ) {
 		const int slot = gui->State( ).GetInt( "create.slot" );
-		if ( slot == 17 || slot == -17 || slot == 18 || slot == 19 ) {
+		if ( slot == 17 || slot == -17 || slot == 18 || slot == 19 || slot == 20 ) {
 			PublishArenaSlots( gui, slot );
 			PublishRetainedCreateServer( gui );
 		} else if ( slot && slot >= -16 && slot <= 16 ) {

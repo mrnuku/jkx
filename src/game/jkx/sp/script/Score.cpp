@@ -1,6 +1,7 @@
 #include "../../../Game_local.h"
 #include "Score.h"
 #include "ScoreTiming.h"
+#include "../../common/gamesys/MusicTokens.h"
 #include "../../entity/CinematicMusic.h"
 #include "../../entity/MusicTarget.h"
 #include "../../ai/AlertEvents.h"
@@ -52,13 +53,14 @@ void StartMapScore( ) {
 		return;
 	}
 	const idStr music  = world.GetString( "music" );
+	const jkx::targetMusicTracks_t tracks = jkx::ParseTargetMusic( music );
 	const idStr shader = world.GetString( "snd_level_music" );
 	const idStr prefix = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "music_jk3_" : "music_";
 	world.Set( "target_music", music );
 
 	// Music_DynamicDataAvailable uses the server level name for an empty
 	// music string. This is how both Yavin maps select their dynamic score.
-	if ( music.IsEmpty( ) && shader.IsEmpty( ) ) {
+	if ( !tracks.intro[ 0 ] && shader.IsEmpty( ) ) {
 		jkxScore::StartProfile( prefix + MapScoreName( world ) );
 		return;
 	}
@@ -67,7 +69,7 @@ void StartMapScore( ) {
 	// authored dynamic label the converter also supplies an explore loop
 	// for levels without a complete transition profile.
 	if ( world.GetBool( "music_dynamic" ) ) {
-		idStr profile = world.GetString( "music_profile", music );
+		idStr profile = world.GetString( "music_profile", tracks.intro );
 		profile.StripPath( );
 		if ( !profile.IsEmpty( ) && jkxScore::StartProfile( prefix + profile ) ) {
 			return;
@@ -82,6 +84,25 @@ void StartMapScore( ) {
 	if ( jkxScore *score = jkxScore::EnsureController( ) ) {
 		score->SetCinematicCue( shader, false, true );
 	}
+}
+
+static bool SameMusicFile( const char *a, const char *b ) {
+	idStr first	 = a;
+	idStr second = b;
+	first.BackSlashesToSlashes( );
+	second.BackSlashesToSlashes( );
+	return !first.DefaultFileExtension( ".mp3" ).Icmp( second.DefaultFileExtension( ".mp3" ) );
+}
+
+static bool MatchesScoreBinding( const idDict &binding, const jkx::targetMusicTracks_t &requested ) {
+	const jkx::targetMusicTracks_t tracks = jkx::ParseTargetMusic( binding.GetString( "music" ) );
+	// Dynamic sets use the label, not a literal loop. An empty intro asks
+	// Music_DynamicDataAvailable for the server's map name.
+	if ( binding.GetBool( "music_dynamic" ) || !requested.intro[ 0 ] || !tracks.intro[ 0 ] ) {
+		return !idStr::Icmp( tracks.intro, requested.intro );
+	}
+	return SameMusicFile( tracks.intro, requested.intro ) &&
+		   SameMusicFile( jkx::MusicLoopTrack( tracks ), jkx::MusicLoopTrack( requested ) );
 }
 
 void jkxScore::PlayMusic_f( const idCmdArgs &args ) {
@@ -99,12 +120,13 @@ void jkxScore::PlayMusic_f( const idCmdArgs &args ) {
 
 	// Reuse the converter's exact intro/loop binding. Never activate the
 	// target here: its use script belongs to the entity, not CS_MUSIC.
+	const jkx::targetMusicTracks_t requested = jkx::ParseTargetMusic( music );
 	const idDict *binding = NULL;
-	if ( !music.Icmp( world.GetString( "music" ) ) ) {
+	if ( MatchesScoreBinding( world, requested ) ) {
 		binding = &world;
-	} else if ( !music.IsEmpty( ) ) {
+	} else if ( requested.intro[ 0 ] ) {
 		for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity; entity = entity->spawnNode.Next( ) ) {
-			if ( entity->IsType( jkxCinematicMusic::Type ) && !music.Icmp( entity->spawnArgs.GetString( "music" ) ) ) {
+			if ( entity->IsType( jkxCinematicMusic::Type ) && MatchesScoreBinding( entity->spawnArgs, requested ) ) {
 				binding = &entity->spawnArgs;
 				break;
 			}
@@ -113,7 +135,7 @@ void jkxScore::PlayMusic_f( const idCmdArgs &args ) {
 	const idStr shader = binding ? binding->GetString( binding == &world ? "snd_level_music" : "s_shader" ) : "";
 	if ( jkx::TryScoreProfile( !shader.IsEmpty( ), binding && binding->GetBool( "music_dynamic" ) ) ) {
 		const idStr prefix = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "music_jk3_" : "music_";
-		idStr		name   = binding ? binding->GetString( "music_profile", music ) : music.c_str( );
+		idStr		name   = binding ? binding->GetString( "music_profile", requested.intro ) : requested.intro;
 		if ( name.IsEmpty( ) ) {
 			name = MapScoreName( world );
 		}

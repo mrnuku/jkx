@@ -41,6 +41,15 @@ bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, join
 	}
 
 	academy				  = actor.GetGameTitle( ) == jkx::GAME_JK3;
+	// Academy overrides even custom player colors on detached team limbs.
+	if ( academy && actor.IsType( jkxMultiplayerPlayer::Type ) && gameLocal.IsTeamGame( ) ) {
+		const int side = static_cast<jkxMultiplayerPlayer &>( actor ).team;
+		if ( side == TEAM_MARINE || side == TEAM_STROGG ) {
+			renderEntity.shaderParms[ 0 ] = side == TEAM_MARINE ? 1.0f : 0.0f;
+			renderEntity.shaderParms[ 1 ] = 0.0f;
+			renderEntity.shaderParms[ 2 ] = side == TEAM_STROGG ? 1.0f : 0.0f;
+		}
+	}
 	const bool	   head	  = pivot == animator.GetJointHandle( "cranium" );
 	const float	   extent = academy ? 6.0f : 3.0f;
 	bounds				  = idBounds( idVec3( -extent, -extent, -3 ), idVec3( extent, extent, extent ) );

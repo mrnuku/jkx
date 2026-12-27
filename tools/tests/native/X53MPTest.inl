@@ -1,7 +1,17 @@
 #include "src/game/jkx/jk3mp/ai/Beast.h"
 #include "src/game/jkx/jk3mp/ai/Perception.h"
+#include "src/game/jkx/mp/BodyQueue.h"
 
 namespace {
+static_assert( jkx::BodyWeaponMP( 12, false, false ) && !jkx::BodyWeaponMP( 15, false, false ) );
+static_assert( jkx::BodyWeaponMP( 2, false, false ) && !jkx::BodyWeaponMP( 2, true, false ) );
+static_assert( jkx::BodyWeaponMP( 0, false, true ) && jkx::BodyWeaponMP( 15, false, true ) );
+static_assert( jkx::BodyWeaponMP( 2, false, true ) && !jkx::BodyWeaponMP( 2, true, true ) );
+static_assert( !jkx::BodyWeaponMP( 1, false, true ) && !jkx::BodyWeaponMP( 13, false, true ) );
+static_assert( jkx::BodyWeaponEventMP( 4, 0, 4 ) && !jkx::BodyWeaponEventMP( 4, 0, 3 ) );
+static_assert( !jkx::BodyWeaponEventMP( 4, 5, 5 ) && jkx::BodyWeaponEventMP( 4, 5, 6 ) );
+static_assert( jkx::BodyRagFrameJK3MP( 20, 21 ) == -1 && jkx::BodyRagFrameJK3MP( 21, 21 ) == 19 );
+static_assert( jkx::BodyRagFrameJK3MP( 1, 1 ) == -1 );
 static_assert( jkx::BeastLimbEventJK3MP( jkx::HL_WAIST, 200, false ) );
 static_assert( jkx::BeastLimbEventJK3MP( jkx::HL_HEAD, 8, false ) );
 static_assert( !jkx::BeastLimbEventJK3MP( jkx::HL_HEAD, 8, true ) );

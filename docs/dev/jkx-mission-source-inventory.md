@@ -4190,3 +4190,7 @@ Both ClientCommand implementations send argv(1) as the complete music string. Th
 Raven and OpenJK CGCam_Roff consume only the first indexed string, which can combine a cut with a zoom. Advance across extra entries without shifting subsequent cues. Mover notes remain independent. OpenJK Academy g_roff attaches general model body audio and suppresses extreme timescales, while the original used fixed samples. Brush audio remains positional.
 
 Of 68 Outcast and 92 Academy SP tracks inspected, only camera tracks in kor1, t1_sour and vjun2 had notes. All 20 strings were camera operations. Shipped SP event coverage excludes arbitrary mod dependencies and MP nonmover receivers. The paired camera fixture passed. Check save and resume at a cue in gameplay.
+
+### XL380 Host controls and body queue
+
+The two SP CG_StartMusic consumers share the native conversion tokenizer for quoted intro and loop names. Maintained OpenJK handles a distinct loop where original Outcast repeated the intro. Match default extensions, dynamic labels and empty map fallback without firing a target's use script. Check a changed loop and restore. The MP visibility callback adds independent corpse replay without changing crystal synchronization.

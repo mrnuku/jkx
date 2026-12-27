@@ -554,6 +554,9 @@ def with_tooltips(result: dict, *, touch: bool = False) -> dict:
         ident, control = node["id"], node["control"]
         owner = next((ident[:-len(suffix)] for suffix in SHARED_SUFFIXES if ident.endswith(suffix) and ident[:-len(suffix)] in TOOLTIPS),
                      ident)
+        if ident.startswith("jk-limit-"):
+            field = ident.removeprefix("jk-limit-")
+            owner = "arena-wins" if field == "wins" else "create-" + field
         if owner in TOOLTIPS and ident not in in_modal:
             control["tooltip"] = TOOLTIPS[owner]
             named.add(owner)

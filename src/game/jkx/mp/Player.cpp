@@ -1952,6 +1952,8 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	const bool wasDead = pfl.dead;
 	if ( !wasDead && gameLocal.isServer ) {
 		duelDeathFrame = gameLocal.framenum;
+		const bool thrown = GetGameTitle( ) == jkx::GAME_JK3 ? HasThrownSaberJK3MP( ) : predicted.flight.rank != 0;
+		jkxCorpse::CaptureWeaponMP( *this, thrown );
 	}
 	// A new life's reliable pose can precede the snapshot of this death.
 	if ( grappleLife <= predicted.life ) {

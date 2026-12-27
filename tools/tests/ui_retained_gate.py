@@ -348,7 +348,11 @@ struct LanguageDict {
         if (!std::strcmp(key, "#str_91210910")) return "Select Bots";
         if (!std::strcmp(key, "#str_91210915")) return "Team Switching";
         if (!std::strcmp(key, "#str_91210916")) return "Switch after the first round";
+        if (!std::strcmp(key, "#str_91209606")) return "Duel";
+        if (!std::strcmp(key, "#str_91209607")) return "Power Duel";
         if (!std::strcmp(key, "#str_91209617")) return "Academy Duel Limit";
+        if (!std::strncmp(key, "#str_9120961", 12)) return "Academy field";
+        if (!std::strncmp(key, "#str_9006961", 12) && std::strcmp(key, "#str_90069616")) return "Outcast field";
         if (!std::strcmp(key, "#str_90069616")) return "Outcast Duel Limit";
         return !std::strcmp(key, "#str_230046") ? "in mission" : !std::strcmp(key, "#str_230048") ? "saved %d min ago" :
                !std::strcmp(key, "#str_230049") ? "saved %d h ago" : !std::strcmp(key, "#str_230050") ? "saved just now" :
@@ -2183,6 +2187,13 @@ int main() {
             fileSystemObject.maps.back().Set("title", "jk3");
             s.PublishRetainedCreateServer(create);
             CHECK(create->state["create.draft.level"] == "#str_981212  #str_91205138");
+            vars["cg_hudStyle"] = "classic";
+            s.PublishRetainedCreateServer(create);
+            CHECK(create->state["create.draft.numeric"] == "1" && create->state["create.draft.botsLabel"] == "Academy field");
+            vars["cg_hudStyle"] = "stock";
+            s.PublishRetainedCreateServer(create);
+            CHECK(create->state["create.draft.numeric"] == "0");
+            vars.erase("cg_hudStyle");
             create->state["create.slot"] = "-17"; s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["g_spSkill"] == "5" && create->state["create.draft.level"] == "#str_981212  #str_91205142");
             CHECK(create->state["create.draft.quick"] == "1" && create->state["create.draft.quickTitle"] == "Bots" &&
@@ -2215,6 +2226,13 @@ int main() {
             CHECK(vars["g_siegeTeamSwitch"] == "0" && create->state["create.draft.switchAvailable"] == "0");
             CHECK(create->state["create.draft.duel"] == "1" && create->state["create.draft.wins"] == "10" &&
                   create->state["create.draft.winLabel"] == "Academy Duel Limit");
+            vars["cg_hudStyle"] = "classic"; vars["si_maxPlayers"] = "2";
+            create->state["create.slot"] = "20";
+            s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(create->state["create.draft.duelChoice"] == "1" && create->state["create.draft.duelMode"] == "Power Duel");
+            CHECK(vars["si_powerDuel"] == "1" && vars["si_maxPlayers"] == "3" && vars["si_gameType"] == "Duel");
+            s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(vars["si_powerDuel"] == "0" && create->state["create.draft.duelMode"] == "Duel");
             create->state["create.slot"] = "18"; create->state["create.draft.wins"] = "101";
             s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(!vars.count("duel_fraglimit") && create->state["create.draft.wins"] == "10");
@@ -2223,6 +2241,11 @@ int main() {
             CHECK(vars["duel_fraglimit"] == "0" && cvarSystemObject.archived.count("duel_fraglimit"));
             CHECK(create->state["create.summary_limits"] == "--");
             fileSystemObject.maps.back().Set("title", "jk2");
+            create->state["create.slot"] = "20"; s.HandleRetainedSessionRequest(create, "createDraft");
+            CHECK(vars["si_powerDuel"] == "0" && create->state["create.draft.duelChoice"] == "0");
+            CHECK(create->state["create.draft.fraglimitLabel"] == "Outcast field");
+            vars.erase("cg_hudStyle"); vars.erase("si_powerDuel");
+            create->state["create.slot"] = "18";
             create->state["create.draft.wins"] = "100";
             s.HandleRetainedSessionRequest(create, "createDraft");
             CHECK(vars["duel_fraglimit"] == "100" && create->state["create.draft.winLabel"] == "Outcast Duel Limit");

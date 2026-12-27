@@ -1768,12 +1768,13 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 				const bool replayActor = slot >= MAX_CLIENTS && ( entities[ slot ]->IsType( jkxNPC::Type ) ||
 																  entities[ slot ]->IsType( jkxMount::Type ) );
 				const bool replayTurret = slot >= MAX_CLIENTS && entities[ slot ]->IsType( jkxArenaTurret::Type );
+				const bool replayBody	= slot >= MAX_CLIENTS && entities[ slot ]->IsType( jkxCorpse::Type );
 				const bool replayAsteroid =
 					slot >= MAX_CLIENTS && entities[ slot ]->IsType( jkxPeriodicMover::Type ) &&
 					static_cast<jkxPeriodicMover *>( entities[ slot ] )->AsteroidMaximumJK3MP( ) > 0;
 				const bool replayRadar	= slot >= MAX_CLIENTS && entities[ slot ]->IsType( idProjectile::Type ) &&
 										  static_cast<idProjectile *>( entities[ slot ] )->OnRadarJK3MP( );
-				if ( !deployment && !replayActor && !replayTurret && !replayRadar && !replayAsteroid &&
+				if ( !deployment && !replayActor && !replayTurret && !replayRadar && !replayAsteroid && !replayBody &&
 					 !entities[ slot ]->spawnArgs.FindKey( "iModelScale" ) ) {
 					continue;
 				}
@@ -1792,6 +1793,9 @@ bool idGameLocal::ServerApplySnapshot( int clientNum, int sequence ) {
 						}
 					}
 					entities[ slot ]->ReplayScriptScaleJK3MP( clientNum );
+					if ( replayBody ) {
+						static_cast<jkxCorpse *>( entities[ slot ] )->SendWeaponMP( clientNum );
+					}
 					if ( replayRadar ) {
 						static_cast<idProjectile *>( entities[ slot ] )->ReplayRadarJK3MP( clientNum );
 					}

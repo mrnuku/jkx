@@ -7,6 +7,10 @@ public:
 	CLASS_PROTOTYPE( jkxCorpse );
 	~jkxCorpse( ) override;
 	void Spawn( );
+	static void CaptureWeaponMP( idPlayer &actor, bool thrown );
+	void SendWeaponMP( int clientNum ) const;
+	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
+	bool ClientStale( ) override;
 	static void CopyToBodyQue( idPlayer &actor, int pose, int time, int limb );
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
@@ -16,6 +20,20 @@ public:
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 
 private:
+	enum {
+		EVENT_BODY_WEAPON = idAnimatedEntity::EVENT_MAXEVENTS
+	};
+
+	void ClearWeaponMP( );
+	void PresentWeaponMP( );
+	idAnimator weaponPose;
+	int		   weaponHandle	  = -1;
+	int		   weaponSequence = 0;
+	int		   weaponModel	  = -1;
+	int		   weaponSkin	  = -1;
+	int		   weaponJoint	  = -1;
+	idVec3	   weaponOffset	  = vec3_origin;
+	idAngles   weaponAngles	  = ang_zero;
 	void ApplyAppearance( );
 	void BodySink( );
 	void ClearFigure( );

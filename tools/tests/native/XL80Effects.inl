@@ -46,6 +46,11 @@ static_assert( jkx::CylinderInView( false, -1, 1 ) && jkx::CylinderInView( true,
 static_assert( !jkx::CylinderInView( true, -1, 144 ) && !jkx::CylinderInView( true, 1, 15 ) );
 static_assert( jkx::ImpactVisibleJK3( 550, 302500 ) && !jkx::ImpactVisibleJK3( 550, 302501 ) );
 static_assert( jkx::ThermalRadius( 60, 140, 50, 0.5f ) == 80 );
+// Swoop detonation starts at 20% opacity. The delayed half of the
+// fade remains at its initial value through 60% of the ring lifetime.
+static_assert( jkx::ThermalRadius( 1, 0, 60, 0.5f ) == 0.75f );
+static_assert( jkx::ThermalRadius( 1, 0, 60, 1 ) == 0 );
+static_assert( jkx::ThermalRadius( 40, 280, 40, 1 ) == 280 );
 static_assert( jkx::ThermalRadius( 2, 140, 90, 0.5f ) == 36.5f );
 static_assert( jkx::ThermalRadius( 1, 160, 90, 0.5f ) == 40.75f );
 
@@ -83,6 +88,12 @@ static_assert( !openq4::bse::RavenInRange( 550 * 550 + 1, 550 ) );
 static_assert( !openq4::bse::RavenInRange( 550 * 550 + 1, 550, false, true ) );
 static_assert( !openq4::bse::RavenInRange( 550 * 550 + 1, 550, true, false ) );
 static_assert( openq4::bse::RavenInRange( 550 * 550 + 1, 550, true, true ) );
+static_assert( !openq4::bse::RavenInRange( 10001, 100, false, true, 7 ) );
+static_assert( openq4::bse::RavenInRange( 10000, 100, false, true, 8 ) );
+static_assert( openq4::bse::RavenInRange( 5000, 100, false, true, 16 ) );
+static_assert( !openq4::bse::RavenInRange( 5001, 100, false, true, 16 ) );
+static_assert( openq4::bse::RavenInRange( 10000, 100, false, false, 16 ) );
+static_assert( openq4::bse::RavenInRange( 10001, 100, true, true, 16 ) );
 static_assert( !openq4::bse::RavenSpriteVisible( -1, 256, 256 ) );
 static_assert( openq4::bse::RavenSpriteVisible( 0, 256, 256 ) );
 static_assert( !openq4::bse::RavenSpriteVisible( 1, 143, 144 ) );

@@ -2570,3 +2570,7 @@ Flight dispatch preserves the rider boundary in Academy MP. Eject during forced 
 ### XL370 Campaign saves and arena contacts
 
 Academy arena player victims keep SeverLimbMP. NPCs use their own death snapshot and event gate, without changing player snapshots or campaign saves. Check early events before death and a late join with the same model on each client.
+
+### XL380 Host controls and body queue
+
+Record the death attachment once on the authoritative player before the normal death callback. Outcast uses flight rank and Academy also checks retrieval. Only the matching corpse sequence renders the attachment. Check a new life equipped with a different weapon.

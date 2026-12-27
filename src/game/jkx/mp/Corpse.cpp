@@ -10,10 +10,156 @@ CLASS_DECLARATION( idAnimatedEntity, jkxCorpse )
 END_CLASS
 
 jkxCorpse::~jkxCorpse( ) {
+	ClearWeaponMP( );
 	FreeModelDef( );
 	delete dissolve;
 	if ( GetPhysics( ) == &body ) {
 		SetPhysics( NULL );
+	}
+}
+
+void jkxCorpse::CaptureWeaponMP( idPlayer &actor, bool thrown ) {
+	// CopyToBodyQue uses the outgoing weapon, before death clears the
+	// flight and the SDK unbinds or repurposes the player's world model.
+	idDict &args = actor.spawnArgs;
+	args.Delete( "bodyWeaponModel" );
+	idAnimatedEntity *item = actor.GetWeaponWorldModel( );
+	idVec3			  origin;
+	idMat3			  axis;
+	if ( !jkx::BodyWeaponMP( actor.GetCurrentWeapon( ), thrown, actor.GetGameTitle( ) == jkx::GAME_JK3 ) || !item ||
+		 item->IsHidden( ) || item->GetBindMaster( ) != &actor || item->GetBindJoint( ) == INVALID_JOINT ||
+		 !item->GetAnimator( )->ModelDef( ) || !item->GetMasterPosition( origin, axis ) ) {
+		return;
+	}
+	args.SetInt( "bodyWeaponModel", item->GetAnimator( )->ModelDef( )->Index( ) );
+	args.SetInt( "bodyWeaponSkin", item->GetSkin( ) ? item->GetSkin( )->Index( ) : -1 );
+	args.SetInt( "bodyWeaponJoint", int( item->GetBindJoint( ) ) );
+	args.SetVector( "bodyWeaponOffset", ( item->GetPhysics( )->GetOrigin( ) - origin ) * axis.Transpose( ) );
+	args.SetAngles( "bodyWeaponAngles", ( item->GetPhysics( )->GetAxis( ) * axis.Transpose( ) ).ToAngles( ) );
+}
+
+void jkxCorpse::SendWeaponMP( int clientNum ) const {
+	if ( !gameLocal.isServer || !active || weaponModel < 0 || disintegrated || weaponSequence != sequence ) {
+		return;
+	}
+	static_assert( EVENT_BODY_WEAPON < 254 && MAX_EVENT_PARAM_SIZE >= 40 );
+	byte	 buffer[ 40 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteLong( sequence );
+	msg.WriteLong( weaponModel );
+	msg.WriteLong( weaponSkin );
+	msg.WriteLong( weaponJoint );
+	for ( int i = 0; i < 3; ++i ) {
+		msg.WriteFloat( weaponOffset[ i ] );
+		msg.WriteFloat( weaponAngles[ i ] );
+	}
+	if ( clientNum < 0 ) {
+		ServerSendInstanceEvent( EVENT_BODY_WEAPON, &msg, false, -1 );
+		return;
+	}
+	byte	 data[ 16 + sizeof( buffer ) ];
+	idBitMsg initial;
+	initial.Init( data, sizeof( data ) );
+	initial.BeginWriting( );
+	initial.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	initial.WriteLong( gameLocal.GetSpawnId( this ) );
+	initial.WriteByte( EVENT_BODY_WEAPON );
+	initial.WriteLong( gameLocal.time );
+	initial.WriteBits( msg.GetSize( ), idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
+	initial.WriteData( msg.GetData( ), msg.GetSize( ) );
+	networkSystem->ServerSendReliableMessage( clientNum, initial );
+}
+
+bool jkxCorpse::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event != EVENT_BODY_WEAPON ) {
+		return idAnimatedEntity::ClientReceiveEvent( event, time, msg );
+	}
+	if ( !gameLocal.isClient || msg.GetRemainingReadBits( ) != 40 * 8 ) {
+		return true;
+	}
+	const int incoming = msg.ReadLong( );
+	if ( !jkx::BodyWeaponEventMP( sequence, weaponSequence, incoming ) ) {
+		return true;
+	}
+	const int index	   = msg.ReadLong( );
+	const int material = msg.ReadLong( );
+	const int joint	   = msg.ReadLong( );
+	if ( index < 0 || index >= declManager->GetNumDecls( DECL_MODELDEF ) || material < -1 ||
+		 material >= declManager->GetNumDecls( DECL_SKIN ) || joint < 0 ) {
+		return true;
+	}
+	idVec3	 origin;
+	idAngles angles;
+	for ( int i = 0; i < 3; ++i ) {
+		origin[ i ] = msg.ReadFloat( );
+		angles[ i ] = msg.ReadFloat( );
+		if ( FLOAT_IS_NAN( origin[ i ] ) || FLOAT_IS_NAN( angles[ i ] ) ) {
+			return true;
+		}
+	}
+	ClearWeaponMP( );
+	weaponSequence = incoming;
+	weaponModel	   = index;
+	weaponSkin	   = material;
+	weaponJoint	   = joint;
+	weaponOffset   = origin;
+	weaponAngles   = angles;
+	return true;
+}
+
+void jkxCorpse::ClearWeaponMP( ) {
+	if ( weaponHandle >= 0 && gameRenderWorld ) {
+		gameRenderWorld->FreeEntityDef( weaponHandle );
+	}
+	weaponHandle = -1;
+}
+
+bool jkxCorpse::ClientStale( ) {
+	ClearWeaponMP( );
+	return idAnimatedEntity::ClientStale( );
+}
+
+void jkxCorpse::PresentWeaponMP( ) {
+	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	// CopyBodyMP keeps the intact model when local dismemberment is disabled.
+	const bool removed = renderEntity.hModel != animator.ModelHandle( ) &&
+						 ( limb == jkx::HL_ARM_RT || limb == jkx::HL_HAND_RT || limb == jkx::HL_WAIST );
+	if ( removed || !viewer || viewer->GetInstance( ) != GetInstance( ) || fl.networkStale || IsHidden( ) ||
+		 disintegrated || weaponSequence != sequence || weaponModel < 0 || weaponJoint < 0 ||
+		 weaponJoint >= animator.NumJoints( ) ) {
+		ClearWeaponMP( );
+		return;
+	}
+	idVec3 origin;
+	idMat3 axis;
+	if ( !GetJointWorldTransform( static_cast<jointHandle_t>( weaponJoint ), gameLocal.time, origin, axis ) ) {
+		ClearWeaponMP( );
+		return;
+	}
+	if ( !weaponPose.ModelDef( ) || weaponPose.ModelDef( )->Index( ) != weaponModel ) {
+		ClearWeaponMP( );
+		if ( !weaponPose.SetModel( declManager->DeclByIndex( DECL_MODELDEF, weaponModel )->GetName( ) ) ) {
+			weaponModel = -1;
+			return;
+		}
+	}
+	renderEntity_t attachment = { };
+	attachment.entityNum	  = entityNumber;
+	attachment.hModel		  = weaponPose.ModelHandle( );
+	attachment.customSkin =
+		weaponSkin < 0 ? NULL : static_cast<const idDeclSkin *>( declManager->DeclByIndex( DECL_SKIN, weaponSkin ) );
+	attachment.origin			= origin + weaponOffset * axis;
+	attachment.axis				= weaponAngles.ToMat3( ) * axis;
+	attachment.shaderParms[ 0 ] = attachment.shaderParms[ 1 ] = attachment.shaderParms[ 2 ] = 1;
+	attachment.shaderParms[ SHADERPARM_ALPHA ] = renderEntity.shaderParms[ SHADERPARM_ALPHA ];
+	weaponPose.GetJoints( &attachment.numJoints, &attachment.joints );
+	attachment.bounds = attachment.hModel->Bounds( &attachment );
+	if ( weaponHandle < 0 ) {
+		weaponHandle = gameRenderWorld->AddEntityDef( &attachment );
+	} else {
+		gameRenderWorld->UpdateEntityDef( weaponHandle, &attachment );
 	}
 }
 
@@ -82,6 +228,14 @@ void jkxCorpse::CopyToBodyQue( idPlayer &actor, int pose, int time, int limb ) {
 	slot->pose	  = pose;
 	slot->start	  = time;
 	slot->academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
+	slot->weaponModel			 = actor.spawnArgs.GetInt( "bodyWeaponModel", "-1" );
+	if ( slot->weaponModel >= 0 ) {
+		slot->weaponSequence = slot->sequence;
+		slot->weaponSkin	 = actor.spawnArgs.GetInt( "bodyWeaponSkin" );
+		slot->weaponJoint	 = actor.spawnArgs.GetInt( "bodyWeaponJoint" );
+		slot->weaponOffset	 = actor.spawnArgs.GetVector( "bodyWeaponOffset" );
+		slot->weaponAngles	 = actor.spawnArgs.GetAngles( "bodyWeaponAngles" );
+	}
 	slot->yaw	  = visual.axis[ 0 ].ToYaw( );
 	slot->tint.Set( visual.shaderParms[ 0 ], visual.shaderParms[ 1 ], visual.shaderParms[ 2 ] );
 	const idPhysics &source = *actor.GetPhysics( );
@@ -90,9 +244,11 @@ void jkxCorpse::CopyToBodyQue( idPlayer &actor, int pose, int time, int limb ) {
 	slot->body.SetLinearVelocity( source.HasGroundContacts( ) ? vec3_origin : source.GetLinearVelocity( ) );
 	slot->body.Activate( );
 	slot->ApplyAppearance( );
+	slot->SendWeaponMP( -1 );
 }
 
 void jkxCorpse::ApplyAppearance( ) {
+	ClearWeaponMP( );
 	if ( dissolve ) {
 		FreeModelDef( );
 		delete dissolve;
@@ -171,6 +327,7 @@ void jkxCorpse::BodySink( ) {
 	const jkx::bodyState_t state =
 		jkx::BodySink( academy, gameLocal.time - timestamp, disintegrated ? gameLocal.time - disintegrated : -1 );
 	if ( state.remove ) {
+		ClearWeaponMP( );
 		ClearFigure( );
 		Hide( );
 		body.SetContents( 0 );
@@ -271,6 +428,14 @@ void jkxCorpse::PresentFigureJK3MP( ) {
 			return;
 		}
 		figureUnavailable = false;
+		const idAnimBlend *fall = animator.CurrentAnim( ANIMCHANNEL_ALL );
+		const int		   anim = fall->AnimNum( );
+		const int		   sample =
+			anim ? jkx::BodyRagFrameJK3MP( fall->GetFrameNumber( gameLocal.time ), animator.NumFrames( anim ) ) : -1;
+		if ( sample >= 0 ) {
+			const frameBlend_t frame = { 0, sample, sample, 1.0f, 0.0f };
+			animator.SetFrame( ANIMCHANNEL_ALL, anim, frame );
+		}
 		animator.CreateFrame( gameLocal.time, true );
 		figure.SetupPose( this, gameLocal.time );
 		idPhysics_AF *physics = figure.GetPhysics( );
@@ -304,6 +469,9 @@ void jkxCorpse::Think( ) {
 		}
 		UpdateAnimation( );
 		Present( );
+		if ( ( gameLocal.isClient || gameLocal.isListenServer ) && gameLocal.isNewFrame ) {
+			PresentWeaponMP( );
+		}
 		if ( disintegrated && gameLocal.isNewFrame ) {
 			if ( !dissolve ) {
 				dissolve = new jkxDisintegration( disintegrated, body.GetOrigin( ) + idVec3( 0, 0, 24 ) );
@@ -345,6 +513,7 @@ void jkxCorpse::WriteToSnapshot( idBitMsgDelta &msg ) const {
 
 void jkxCorpse::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( !msg.ReadBits( 1 ) ) {
+		ClearWeaponMP( );
 		ClearFigure( );
 		active = false;
 		Hide( );

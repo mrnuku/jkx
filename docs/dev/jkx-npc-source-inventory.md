@@ -6391,3 +6391,7 @@ The forward plant review found no new speed difference. Compare JK3SP bg_panimat
 Academy MP NPC_AI_Rancor and NPC_AI_Wampa dispatch G_Dismember on lethal contact. BeastLimbJK3MP routes player and NPC victims through the existing visual cut owner. Keep server damage separate. Present only after the dead snapshot. Replay the body once on acknowledged visibility without launching a second limb. Check both rig masks and censored clients after visibility loss and late join. Native combat fixtures passed. Droids retain their independent head event.
 
 Droid follow-up. Q3ArenaNPC.inl explicitly gates the Seeker branch on !campaign. Q3Mark.inl publishes the Outcast pair. Check independent Academy campaign NPC spawn, projectile and tag resolution without equipping the inventory seeker. Keep this separate from arena corpse replay.
+
+### XL380 Host controls and body queue
+
+The acknowledged snapshot path sends a corpse attachment only for jkxCorpse. NPC limb delivery retains its own entity, life and replay checks. Verify simultaneous late entry for a body and a severed NPC.

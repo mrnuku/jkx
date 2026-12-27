@@ -3496,7 +3496,7 @@ def match_text(doc: Document, ident: str, head: str | None, state: str, left: fl
     return nodes
 
 
-def match_number_row(doc: Document, ident: str, label_key: str, width: float, value_x: float, *, value: dict, action: str,
+def match_number_row(doc: Document, ident: str, label_key: str, width: float, value_x: float, *, value: dict, action: str, feedback=None,
                      maximum: int, message: str, minimum: int = 0, row_h: float = VOTE_ROW_H) -> dict:
     """A whole-number field as a setting row (section 7, with the SYSTEM page's
     precise field): the label in its column, then the value, which the player
@@ -3548,7 +3548,7 @@ def match_number_row(doc: Document, ident: str, label_key: str, width: float, va
                            "display": keyword("none")})
     parts = {part: f"{ident}-{part}" for part in ("viewport", "text", "selection", "caret", "composition", "validation")}
     spec = {"role": "number", "label": label_key, "action": action, "value": value, "minimum": minimum, "maximum": maximum, "integer": True,
-            "exponent": False, "maxBytes": 8, "parts": parts, "states": row_states(doc, ident)}
+            "exponent": False, "maxBytes": 8, "parts": parts, "states": feedback or row_states(doc, ident)}
     return group(ident, {"position": keyword("relative"), "display": keyword("block"), "width": length(width),
                          "height": length(row_h), "opacity": number(1), "flex-shrink": number(0)},
                  [plate, wash, rail, head, viewport, validation], control=spec)

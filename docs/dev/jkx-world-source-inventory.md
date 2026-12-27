@@ -5315,3 +5315,7 @@ Both SP brush frame clocks now preserve manual shader selection through an outst
 ### XL370 Campaign saves and arena contacts
 
 RunnerSoundVoices and RunnerVoiceDelay apply authored count and even distribution. A pair spread over 300 ms plays at zero and 150 ms. Preserve ordinary attenuation for separate bomber echoes and separate vehicle shaders. Reconvert and listen for both voices in each campaign. No new map placement or flight control decisions.
+
+### XL380 Host controls and body queue
+
+Campaign score bindings compare parsed intro and loop fields without invoking world targets. Recheck a quoted track pair after reload. Academy MP team colors apply to detached player parts only. Verify a custom tint on an NPC beside the player.

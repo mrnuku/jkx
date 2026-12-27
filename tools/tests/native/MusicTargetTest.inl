@@ -1,5 +1,12 @@
 #include "src/game/jkx/entity/MusicTarget.h"
 #include "src/game/jkx/sp/script/ScorePolicy.h"
+#include "src/game/jkx/common/gamesys/MusicTokens.h"
+
+constexpr jkx::targetMusicTracks_t campaignIntro = jkx::ParseTargetMusic( " music/start.mp3 " );
+constexpr jkx::targetMusicTracks_t campaignLoop	 = jkx::ParseTargetMusic( "music/start   \"music/loop 1\" ignored" );
+static_assert( jkx::MusicLoopTrack( campaignIntro ) == campaignIntro.intro );
+static_assert( jkx::MusicLoopTrack( campaignLoop ) == campaignLoop.loop && campaignLoop.loop[ 11 ] == '1' );
+static_assert( jkx::ParseTargetMusic( "  // use the current map" ).intro[ 0 ] == '\0' );
 
 static_assert( jkx::ChangeTargetMusic( jkx::gameVariant_t::JK2SP, false ) );
 static_assert( jkx::ChangeTargetMusic( jkx::gameVariant_t::JK3SP, false ) );

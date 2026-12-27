@@ -90,9 +90,11 @@ static bool VehicleExplosionImages( assetSet_t &assets ) {
 	// marks.shader maps burnmark4 to the third burn image. The proton
 	// ripple has two independent, oppositely scrolling modulation passes.
 	idStr ripple = "textures/jk3/ships/shock_ripple.jpg";
+	idStr ring	 = "textures/jk3/ships/grayring.jpg";
 	if ( !CopyImage( assets, "gfx/damage/burnmark3.tga", "textures/jk3/ships/burnmark3.tga" ) ||
 		 !CopyImage( assets, "gfx/effects/scorch_mp.tga", "textures/jk3/ships/scorch_mp.tga" ) ||
-		 !CampaignImage( assets, "gfx/effects/shock_ripple.jpg", ripple ) ) {
+		 !CampaignImage( assets, "gfx/effects/shock_ripple.jpg", ripple ) ||
+		 !CampaignImage( assets, "gfx/misc/grayring.jpg", ring ) ) {
 		return false;
 	}
 	materials +=
@@ -104,6 +106,8 @@ static bool VehicleExplosionImages( assetSet_t &assets ) {
 		"jk3/ships/shock_ripple\n{\ntranslucent\nnoShadows\ntwoSided\n";
 	ShockRippleStages( materials, ripple );
 	materials += "}\n";
+	materials += "jk3/ships/grayring\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\nmap " + ring +
+				 "\nvertexColor\nscale 2, 1\n}\n}\n";
 	return WriteText( "materials/jk3/vehicle_explosion.mtr", materials );
 }
 
@@ -233,7 +237,7 @@ static bool VehicleFlash( idLexer &lex, bool shake, idStr &output ) {
 }
 
 static bool VehicleBurst( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor,
-						  bool turbo, bool detached = false ) {
+						  idStr &contacts, bool turbo, bool detached = false ) {
 	const idStr effect = detached ? "ships/dest_destroyed" : fields.GetString( turbo ? "turboStartFX" : "explodeFX" );
 	if ( effect.IsEmpty( ) ) {
 		return true;
@@ -245,7 +249,10 @@ static bool VehicleBurst( assetSet_t &assets, const idDict &fields, idDict &seen
 	}
 	const char *key	   = detached ? "vehDetached" : turbo ? "turboStart" : "death";
 	const idStr shader = turbo ? "jk3/mounts/fireburst" : "jk3/mounts/tieexplode";
-	actor += va( "\"fx_%s\" \"effects/jk3/%s\"\n\"snd_%s\" \"%s\"\n", key, effect.c_str( ), key, shader.c_str( ) );
+	const bool	hull   = !detached && !turbo;
+	const bool	swoop  = effect == "ships/swoop_explosion";
+	actor += va( "\"fx_%s\" \"effects/jk3/%s\"\n\"snd_%s\" \"%s\"\n", hull ? "vehicleExplosion" : key, effect.c_str( ),
+				 key, shader.c_str( ) );
 	if ( !seen.FindKey( "vehicleImages" ) ) {
 		if ( !VehicleExplosionImages( assets ) ) {
 			return false;
@@ -303,8 +310,8 @@ static bool VehicleBurst( assetSet_t &assets, const idDict &fields, idDict &seen
 				seen.SetBool( shader, true );
 			}
 			audio = true;
-		} else if ( detached && token == "Cylinder" ) {
-			if ( !ShipCylinder( lex, profile, rings++ ) ) {
+		} else if ( !turbo && token == "Cylinder" ) {
+			if ( !ShipCylinder( lex, profile, rings++, swoop ) ) {
 				return false;
 			}
 		} else if ( detached && token == "Emitter" ) {
@@ -320,7 +327,17 @@ static bool VehicleBurst( assetSet_t &assets, const idDict &fields, idDict &seen
 			return false;
 		}
 	}
-	if ( detached ) {
+	if ( hull ) {
+		if ( rings != ( swoop ? 1 : 2 ) ) {
+			return false;
+		}
+		// The accepted client effect owns the rings even if the hull has
+		// already disappeared when its broadcast reaches a remote player.
+		contacts += "entityDef vehicle_contact/" + effect + " {\n";
+		contacts += va( "\"spawnclass\" \"jkxThermalShockwave\"\n\"material\" \"%s\"\n\"rings\" \"%d\"\n",
+						swoop ? "jk3/ships/grayring" : "jkx/thermal/shockwave", rings );
+		contacts += profile + "}\n";
+	} else if ( detached ) {
 		if ( rings != 2 || !WriteText( "def/jk3_ship_parts.def",
 									   "entityDef ship_part {\n\"spawnclass\" \"jkxShipPart\"\n}\n"
 									   "entityDef ship_shockwave {\n\"spawnclass\" \"jkxThermalShockwave\"\n"

@@ -2906,3 +2906,7 @@ RiderBlasterPose keeps mounted attacks ahead of the campaign look and idle loops
 ### XL360 Classic load and probe effects
 
 ExportAcademyWalkerRocket shares the campaign output promotion step with the probe importer. Only newly written dependencies enter the batch. A failed promotion removes the staged subset and remaining owned files. Verify a repeated rocket binding without taking ownership of an installed model.
+
+### XL380 Host controls and body queue
+
+Slot zero is the sidearm in both arenas. Slot 12 is Outcast's baton or Academy melee. Academy slot 15 is the baton and the old Bryar in 13 is dropped. Keep throw ownership separate. Hull explosion rings do not change mounted weapon damage. Verify a thrown hilt and a moving vehicle kill.

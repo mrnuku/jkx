@@ -175,8 +175,9 @@ void jkxThermalShockwave::DrawCylinder( int ring, const idDict &profile, float a
 	effect.forceUpdate	  = true;
 	effect.bounds		  = tris->bounds.Expand( 1.0f );
 	// Fade the additive stage through its RGB modulation.
-	const idVec4 tint = impact ? profile.GetVec4( va( "tint%d", ring ) ) : colorWhite;
-	const float	 alpha = tint.w * ( profile.GetBool( "constantAlpha" ) ? 1.0f : 1.0f - age );
+	const idVec4 tint  = profile.GetVec4( va( "tint%d", ring ), impact ? "0 0 0 0" : "1 1 1 1" );
+	const float	 split = profile.GetFloat( va( "alphaSplit%d", ring ) );
+	const float alpha = tint.w * ( profile.GetBool( "constantAlpha" ) ? 1.0f : jkx::ThermalRadius( 1, 0, split, age ) );
 	for ( int i = 0; i < 3; ++i ) {
 		effect.shaderParms[ i ] = tint[ i ] * alpha;
 	}

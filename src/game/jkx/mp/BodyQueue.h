@@ -4,6 +4,23 @@ namespace jkx {
 inline constexpr int bodyQueueSize = 8;
 inline constexpr int gibHealthMP   = -40;
 
+// CG_BodyQueueCopy removes attachments above WP_BRYAR_PISTOL. In
+// both games slot zero is the sidearm. Slot 12 is Outcast's baton or
+// Academy melee. Academy's old Bryar is a dropped weapon.
+constexpr bool BodyWeaponMP( int slot, bool inFlight, bool academy ) {
+	return slot == 0 || slot == 12 || ( academy && slot == 15 ) || ( slot == 2 && !inFlight );
+}
+
+constexpr bool BodyWeaponEventMP( int current, int pending, int incoming ) {
+	return incoming > 0 && incoming >= current && incoming > pending;
+}
+
+// CG_RagDoll locks the current frame. The final sample cannot be
+// the start of a two-frame interval, so use the preceding frame.
+constexpr int BodyRagFrameJK3MP( int oneBased, int count ) {
+	return count >= 2 && oneBased >= count ? count - 2 : -1;
+}
+
 // CG_BodyQueueCopy resumes one frame after the source and freezes at
 // the last frame for an unrelated animation. Native frames are one-based,
 // so the reported frame is already the next zero-based sample.

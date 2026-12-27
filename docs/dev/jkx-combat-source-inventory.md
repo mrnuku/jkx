@@ -939,3 +939,7 @@ SaberDamageForTrace removes live player body candidates during the optional Acad
 ### XL370 Campaign saves and arena contacts
 
 Academy arena beast cuts pass currentOrigin to G_Dismember. The radial term is zero. Retain velocity and add ten vertical units for head and waist. DetachMP applies local censorship and rig checks. The contact fixture covers lift, invalid regions, duplicates and payload lengths. Check an obstructed release and a moving victim on two clients.
+
+### XL380 Host controls and body queue
+
+Both CG_BodyQueueCopy implementations drop weapons above the sidearm cutoff. Capture the bound primary before the SDK death handoff, omit thrown hilts and keep body damage independent. On visibility re-entry replay the 40-byte attachment event with the queue sequence. The snapshot layout is unchanged. Check duplicate delivery, cut limbs and late observers.

@@ -1087,6 +1087,59 @@ def arena_draft(doc: Document, width: float) -> dict:
                                  "height": length(h*8), "flex-shrink": number(0)}, cells)
 
 
+def arena_number_fields(doc: Document, width: float, row_h: float, rows: list, by_state: dict, wins: dict) -> None:
+    """Keep the original mode gates and the session's validated actions on both layouts."""
+    from build_retained_screens import picture
+
+    doc.state["create.draft.numeric"] = {"type": "boolean", "initial": False}
+    enabled = {"state": "create.draft.numeric"}
+    academy = {"state": "create.draft.academy"}
+
+    def choose(a, b):
+        return {"op": "select", "args": [academy, a, b]}
+
+    fields = [entry for entry in SETTINGS if entry[0] in ("maxplayers", "bots", "fraglimit", "capturelimit", "timelimit")]
+    fields.append(("wins", "enter.arena-wins", "#str_41404", "number", 0, 100, "#str_233853"))
+    for state, action, key, _, minimum, maximum, message in fields:
+        original = wins if state == "wins" else by_state[state]
+        display = next(b for b in doc.bindings if b["node"] == original["id"] and b["property"] == "display")
+        gate = display["value"]
+        display["value"] = {"op": "select", "args": [enabled, "none", gate]}
+        ident = "jk-limit-" + state
+        caption = "create.draft." + ("win" if state == "wins" else state) + "Label"
+        if state != "wins":
+            doc.state[caption] = {"type": "string", "initial": ""}
+        # ITEM_TYPE_NUMERICFIELD uses a right-aligned prompt, with the
+        # editable value immediately to its right. Keep the 640-wide ratios.
+        split = choose(width * 145 / 180, width * 150 / 221)
+        wash = picture(ident + "-glow", "", {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
+        doc.bind(ident + ".art", wash["id"], "image", {"op": "select", "args": [
+            enabled, {"state": "create.draft.art"}, ""]})
+        feedback = doc.states(ident, {mode: [(wash["id"], "opacity", number(0 if mode in ("default", "disabled") else 1))]
+                                     for mode in ("default", "disabled", "hover", "focus", "pressed")})
+        value = {"state": "create.draft.wins" if state == "wins" else "create." + state}
+        row = match_number_row(doc, ident, key, width, width * .75, value=value, action=action, feedback=feedback,
+                               minimum=minimum, maximum=maximum, message=message or (
+                                   "#str_231126" if state == "maxplayers" else "#str_43104"), row_h=row_h)
+        viewport, validation = row["children"][-2:]
+        viewport["children"].pop(0)  # The original field has no inset plate.
+        viewport["properties"].pop("right", None)
+        doc.bind(ident + ".left", viewport["id"], "left", {"op": "+", "args": [split, 5]})
+        doc.bind(ident + ".width", viewport["id"], "width", {"op": "-", "args": [width - 5, split]})
+        prompt = label(ident + "-prompt", key, {**absolute(0, 0, width, row_h),
+                       **typeface("profont", 15, row_h, [1, 1, 1, 1]), "text-align": keyword("right"),
+                       "overflow": keyword("hidden"), "white-space": keyword("nowrap"), "pointer-events": keyword("none")})
+        doc.bind(ident + ".prompt", prompt["id"], "text", {"state": caption})
+        doc.bind(ident + ".align", prompt["id"], "width", split)
+        text = next(child for child in viewport["children"] if child["id"] == ident + "-text")
+        text["properties"].update(typeface("profont", 15, row_h - 4, [1, 1, 1, 1]))
+        for node in (prompt, text):
+            doc.bind(node["id"] + ".ink", node["id"], "color", [choose(c, 1) for c in (.615, .615, .956)] + [1])
+        row["children"] = [wash, prompt, viewport, validation]
+        doc.bind(ident + ".show", ident, "display", {"op": "select", "args": [enabled, gate, "none"]})
+        rows.insert(rows.index(original) + 1, row)
+
+
 def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows: list, by_state: dict, match: dict) -> None:
     """The arena replaces the frag field for Duel, and the bot field for Siege."""
     for key in ("duel", "siege", "switchAvailable"):
@@ -1100,7 +1153,7 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
                               duel, {"state": "create.draft.academy"}]}]}), ("bots", siege)):
         binding = next(item for item in doc.bindings if item["node"] == by_state[state]["id"] and item["property"] == "display")
         binding["value"] = {"op": "select", "args": [hidden, "none", binding["value"]]}
-    for event, slot in (("arenaWins", 18), ("arenaSwitch", 19)):
+    for event, slot in (("arenaWins", 18), ("arenaSwitch", 19), ("arenaDuelMode", 20)):
         doc.events[event] = [{"op": "setState", "values": {"create.slot": slot}}, {"op": "action", "action": "createDraft"}]
     # duel_fraglimit counts wins. The native scoreboard carries at most 100.
     key = "create.draft.wins"
@@ -1117,6 +1170,29 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
     # Academy createserver.menu uses a right aligned prompt and an adjacent
     # Yes/No ownerdraw. Keep its 145:35 split within the host column.
     from build_retained_screens import picture
+    doc.state["create.draft.duelChoice"] = {"type": "boolean", "initial": False}
+    mode = {"state": "create.draft.duelChoice"}
+    # Both Duel entries share Q4's native match type. Expose the actual
+    # Academy ownerdraw selection directly above the Duel win limit.
+    glow = picture("arena-duel-glow", "", {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
+    doc.bind("arena-duel.art", glow["id"], "image", {"op": "select", "args": [mode, {"state": "create.draft.art"}, ""]})
+    pieces = [glow]
+    for part, left, align in (("Prompt", 0, "right"), ("Mode", width/2 + 3, "left")):
+        key = "create.draft.duel" + part
+        doc.state[key] = {"type": "string", "initial": ""}
+        ident = "arena-duel-" + part.lower()
+        pieces.append(label(ident, PLACEHOLDER, {**absolute(left, 0, width/2 - 3, row_h),
+                            **typeface("profont", 15, row_h, [.615, .615, .956, 1]), "text-align": keyword(align),
+                            "white-space": keyword("nowrap"), "pointer-events": keyword("none"), "overflow": keyword("hidden")}))
+        doc.bind(ident + ".text", ident, "text", {"state": key})
+    feedback = doc.states("arena-duel", {kind: [(glow["id"], "opacity", number(opacity))] for kind, opacity in
+                          (("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1))})
+    choice = group("arena-duel", {"position": keyword("relative"), "width": length(width), "height": length(row_h),
+                   "flex-shrink": number(0)}, pieces,
+                   control={"role": "button", "event": "arenaDuelMode", "label": "#str_233800", "states": feedback})
+    doc.events["onRightClick::arena-duel"] = [{"op": "call", "event": "arenaDuelMode"}]
+    show_when(doc, choice, {"op": "&&", "args": [match, mode]})
+    rows.insert(rows.index(wins), choice)
     unit = width / 180
     glow = picture("arena-switch-glow", "", {**absolute(0, 0, width, row_h), "opacity": number(0),
                                              "pointer-events": keyword("none")}, fit="fill")
@@ -1143,6 +1219,7 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
                    "height": length(row_h*3), "flex-shrink": number(0)}, [button, hint])
     show_when(doc, switch, {"op": "&&", "args": [match, {"state": "create.draft.switchAvailable"}]})
     rows.insert(rows.index(by_state["bots"]) + 1, switch)
+    arena_number_fields(doc, width, row_h, rows, by_state, wins)
 
 
 def settings_tabs(doc: Document, width: float, value_x: float, row_h: float, modal_open: dict) -> tuple[list, dict, dict]:
@@ -1686,7 +1763,11 @@ def _hero_map_card(doc: Document, portrait: dict, vr_cond: dict) -> dict:
             **typeface("lowpixel", 12.0, 18, rgb(VALUE, 0.96) if accent else [0.92, 0.95, 0.86, 0.92]),
             "white-space": keyword("nowrap"), "pointer-events": keyword("none"),
         })
-        doc.bind(f"{ident}-text.text", f"{ident}-text", "text", {"state": state_key})
+        content = {"state": state_key}
+        if state_key == "create.summary_mode":
+            content = {"op": "select", "args": [{"state": "create.draft.duelChoice"},
+                       {"state": "create.draft.duelMode"}, content]}
+        doc.bind(f"{ident}-text.text", f"{ident}-text", "text", content)
         return group(ident, {
             "position": keyword("relative"), "display": keyword("block"),
             "padding-left": length(8), "padding-right": length(8), "padding-top": length(1), "padding-bottom": length(1),

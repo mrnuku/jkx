@@ -1873,6 +1873,13 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s destroyed occupied=%d\n", gameLocal.time, GetName( ), HasDrivers( ) );
 	}
+	if ( !gameLocal.isClient && spawnArgs.FindKey( "fx_vehicleExplosion" ) ) {
+		// OpenJK corrects Raven's zero DeathUpdate forward vector to -Y
+		// in SP. The arena sends Euler angles (-90, 0, 0) for up.
+		const idVec3 forward = gameLocal.isMultiplayer ? idVec3( 0, 0, 1 ) : idVec3( 0, -1, 0 );
+		gameLocal.PlayEffect( spawnArgs, "fx_vehicleExplosion", physicsObj.GetOrigin( ), forward.ToMat3( ), false,
+							  vec3_origin, gameLocal.isMultiplayer );
+	}
 	// Eject and settle objectives immediately, retaining only the animal
 	// model for the same disintegration interval as an infantry victim.
 	const bool dissolve = sniperDamage && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&

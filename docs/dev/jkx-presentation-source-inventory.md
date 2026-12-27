@@ -9220,3 +9220,15 @@ Related XL checks retained after the load-page change
 - Join. retained_create_server.py exposes capture limits from one and frag limits from zero. Session_menu.cpp uses those different minima. Switch FFA to CTF and back, then compare the committed server values with the retail mode draft. Correct map selection alone cannot close setup.
 - Match. Both cg_servercmds.cpp tables receive clientLevelShot. The local jkxClientLevelShot cheat in SysCmds.cpp is a separate entry point. Check dispatch from a campaign command independently of loading its image.
 - FX draw. Q3Thermal.inl reads two radius envelopes and rejects unsupported graphs. Check moving bolt attachment and cylinder axis independently of the vehicle sound envelope. Keep that four-way renderer review open.
+
+### XL380 Host controls and body queue
+
+Both createserver.menu files use numeric entries. The Classic RmlUi controls follow Outcast's 150/221 and Academy's 145/180 alignment, authored label colors, title-local text, highlight material and mode gates. Use the existing native validation, bot fill and win limits. The Stock path and missing translation fallback keep the native settings. G_GetMapTypeBits admits both Academy Duel variants. The selector uses si_powerDuel, keeps the Q4 Duel identifier and reserves three places for Power Duel per UI_ClampMaxPlayers. This is a port of the relevant fields within the existing host page. Tier, handicap and full-page fidelity remain open.
+
+The two SP CG_ServerCommand tables route through typed campaign display text, caption lifetime, native print, config consumers and the guarded levelshot request. No separate SP chat or cts producer was identified. Music now shares conversion token rules. Arbitrary indexed media replacement belongs to client-config and does not receive credit for the command dispatch change.
+
+Outcast cg_event.c and Academy cg_servercmds.c CG_BodyQueueCopy carry an eligible bound weapon through respawn. Capture at the first server death and restore only the matching sequence. Check a late observer, hilt in flight, dissolved or cut body and a reused queue entry. Academy team limbs and the last AF sample are corrected. Missing DEADFLOP clips and live death physics remain open.
+
+Outcast MP FxScheduler scales the squared cutoff by 8/count with cl_autolodscale from eight occupied slots. Native active clients supply the count. Campaigns and Academy MP retain their previous gates. Academy hull effects use authored cylinders and nonlinear gray ring fading. Test delayed bolts, portals and other aircraft graphs separately.
+
+Release, retained UI gate, 112 scene, 163 scroll, native combat, BSP, text and BSE fixtures passed. Visual, audio and network qualification remains pending.

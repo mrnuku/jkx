@@ -137,8 +137,11 @@ static bool ShipParts( assetSet_t &assets, const idDict &fields, idDict &seen, i
 
 // The two cylinders share the thermal radius envelope. Unlike thermal,
 // their axis follows the positive Z of the destroyed surface.
-static bool ShipCylinder( idLexer &lex, idStr &profile, int index ) {
-	if ( index >= 2 || !lex.ExpectTokenString( "{" ) || !lex.ExpectTokenString( "life" ) ) {
+static bool ShipCylinder( idLexer &lex, idStr &profile, int index, bool swoop ) {
+	if ( index >= 2 || !lex.ExpectTokenString( "{" ) ||
+		 ( swoop &&
+		   ( !lex.ExpectTokenString( "spawnFlags" ) || !lex.ExpectTokenString( "rgbComponentInterpolation" ) ) ) ||
+		 !lex.ExpectTokenString( "life" ) ) {
 		return false;
 	}
 	const int life = lex.ParseInt( );
@@ -146,8 +149,32 @@ static bool ShipCylinder( idLexer &lex, idStr &profile, int index ) {
 		return false;
 	}
 	const float offset = lex.ParseFloat( );
-	if ( lex.ParseFloat( ) != 0 || lex.ParseFloat( ) != 0 || !lex.ExpectTokenString( "alpha" ) ||
-		 !lex.SkipBracedSection( ) ) {
+	if ( lex.ParseFloat( ) != 0 || lex.ParseFloat( ) != 0 ) {
+		return false;
+	}
+	if ( swoop ) {
+		if ( !lex.ExpectTokenString( "rgb" ) || !lex.ExpectTokenString( "{" ) || !lex.ExpectTokenString( "start" ) ) {
+			return false;
+		}
+		const float red	  = lex.ParseFloat( );
+		const float green = lex.ParseFloat( );
+		const float blue  = lex.ParseFloat( );
+		if ( !lex.ExpectTokenString( "}" ) || !lex.ExpectTokenString( "alpha" ) || !lex.ExpectTokenString( "{" ) ||
+			 !lex.ExpectTokenString( "start" ) ) {
+			return false;
+		}
+		const float alpha = lex.ParseFloat( );
+		if ( !lex.ExpectTokenString( "end" ) || lex.ParseFloat( ) != 0 || !lex.ExpectTokenString( "parm" ) ) {
+			return false;
+		}
+		const float split = lex.ParseFloat( );
+		if ( !lex.ExpectTokenString( "flags" ) || !lex.ExpectTokenString( "linear" ) ||
+			 !lex.ExpectTokenString( "nonlinear" ) || !lex.ExpectTokenString( "}" ) ) {
+			return false;
+		}
+		profile +=
+			va( "\"tint%d\" \"%g %g %g %g\"\n\"alphaSplit%d\" \"%g\"\n", index, red, green, blue, alpha, index, split );
+	} else if ( !lex.ExpectTokenString( "alpha" ) || !lex.SkipBracedSection( ) ) {
 		return false;
 	}
 	const char *const sizes[] = { "size", "size2" };
@@ -181,7 +208,7 @@ static bool ShipCylinder( idLexer &lex, idStr &profile, int index ) {
 			return false;
 		}
 	}
-	const char *const tail[] = { "}", "shaders", "[", "gfx/misc/shockwave", "]", "}" };
+	const char *const tail[] = { "}", "shaders", "[", swoop ? "gfx/misc/grayRing" : "gfx/misc/shockwave", "]", "}" };
 	for ( const char *word : tail ) {
 		if ( !lex.ExpectTokenString( word ) ) {
 			return false;
