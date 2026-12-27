@@ -13,6 +13,8 @@ enum controlsBank_t {
 	CONTROL_PREFERENCES,
 	CONTROL_PAUSE,
 	CONTROL_QUIT,
+	CONTROL_ABOUT,
+	CONTROL_VOTE,
 	CONTROL_BANKS
 };
 
@@ -283,6 +285,55 @@ static void QuitSlot( const idStr &name, const idDict &page, bool multiplayer, i
 	}
 }
 
+static bool AboutSlot( const idDict &item, idDict &page, idStr &slot ) {
+	static const char *const fields[] = { "ui_about_hostname",
+										  "cl_currentServerAddress",
+										  "ui_about_mapname",
+										  "ui_about_gametype",
+										  "ui_about_maxclients",
+										  "ui_about_timelimit",
+										  "ui_about_fraglimit",
+										  "ui_about_capturelimit",
+										  "ui_about_duellimit",
+										  "ui_about_botminplayers",
+										  "version",
+										  NULL };
+	for ( int i = 0; fields[ i ]; ++i ) {
+		if ( idStr::Icmp( item.GetString( "cvar" ), fields[ i ] ) ) {
+			continue;
+		}
+		slot = va( "about%d", i );
+		page.Set( slot + "_cvar", fields[ i ] );
+		page.SetInt( slot + "_maxpaintchars", item.GetInt( "maxpaintchars" ) );
+		page.SetInt( slot + "_showcvar", item.GetInt( "showcvar" ) );
+		page.SetInt( slot + "_hidecvar", item.GetInt( "hidecvar" ) );
+		return true;
+	}
+	return false;
+}
+
+static bool AboutGameTypes( idLexer &lexer, const idStr &title, idDict &page, idStrList &labels ) {
+	if ( !lexer.CheckTokenString( "{" ) ) {
+		return false;
+	}
+	// Academy skips type 5, while Outcast repeats FFA for type 4.
+	// The displayed name and the visibility masks use the authored values.
+	for ( int i = 0; i < 9; ++i ) {
+		idToken label, value;
+		if ( !lexer.ReadToken( &label ) || !label.StripLeadingOnce( "@" ) || !lexer.ReadToken( &value ) ||
+			 value.Length( ) != 1 || !idStr::CharIsNumeric( value[ 0 ] ) ) {
+			return false;
+		}
+		const idStr key = va( "about_type%s_text", value.c_str( ) );
+		if ( page.FindKey( key ) ) {
+			return false;
+		}
+		const int index = ControlsLabelBase( title ) + controlsBankSize * CONTROL_ABOUT + labels.AddUnique( label );
+		page.Set( key, va( "#str_%d", index ) );
+	}
+	return lexer.CheckTokenString( "}" );
+}
+
 static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, idStrList *labels,
 						  controlsBank_t section, bool multiplayer ) {
 	const idStr	   name	 = item.GetString( "name" );
@@ -291,7 +342,22 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	idStr		   slot;
 	bool		   button = false;
 	if ( section != CONTROL_MOVEMENT ) {
-		if ( section == CONTROL_QUIT ) {
+		if ( ( section == CONTROL_ABOUT || section == CONTROL_VOTE ) && !name.Icmp( "background_pic" ) ) {
+			// Academy's About backing is larger than its menu horizontally.
+			slot   = section == CONTROL_ABOUT ? "about" : "vote";
+			button = true;
+		} else if ( section == CONTROL_ABOUT ) {
+			if ( !name.Icmp( "about" ) && !AboutSlot( item, page, slot ) ) {
+				return false;
+			}
+		} else if ( section == CONTROL_VOTE ) {
+			button = !name.Icmp( "button1" ) || !name.Icmp( "button2" );
+			if ( !name.Icmp( "yes" ) || !name.Icmp( "button1" ) ) {
+				slot = "vote0";
+			} else if ( !name.Icmp( "no" ) || !name.Icmp( "button2" ) ) {
+				slot = "vote1";
+			}
+		} else if ( section == CONTROL_QUIT ) {
 			QuitSlot( name, page, multiplayer, slot, button );
 		} else {
 			PauseSlot( name, multiplayer, slot, button );
@@ -340,7 +406,7 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 			return true;
 		}
 	}
-	const idStr rect = slot + ( button ? "_button" : "_rect" );
+	const idStr rect = slot + ( !button ? "_rect" : ( slot == "about" || slot == "vote" ) ? "_background" : "_button" );
 	if ( !page.FindKey( "rect" ) || !item.FindKey( "rect" ) || page.FindKey( rect ) ) {
 		return false;
 	}
@@ -434,6 +500,10 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				}
 				item.Set( fields[ i ], value );
 			}
+		} else if ( depth == 2 && section == CONTROL_ABOUT && token == "cvarfloatlist" ) {
+			if ( !AboutGameTypes( lexer, title, page, labels[ CONTROL_ABOUT ] ) ) {
+				return false;
+			}
 		} else if ( depth == 2 && token == "cvarfloatlist" ) {
 			if ( !lexer.CheckTokenString( "{" ) ) {
 				return false;
@@ -456,6 +526,8 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			}
 			item.Set( token, value );
 		} else if ( token == "rect" || token == "border" || token == "bordersize" ||
+					( depth == 2 && section == CONTROL_ABOUT &&
+					  ( token == "maxpaintchars" || token == "showcvar" || token == "hidecvar" ) ) ||
 					( depth == 1 && ( token == "descx" || token == "descy" || token == "descscale" ||
 									  token == "desccolor" || token == "descalignment" || token == "focuscolor" ) ) ||
 					( depth == 2 && ( token == "font" || token == "textscale" || token == "textalign" ||
@@ -467,6 +539,21 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				return false;
 			}
 		}
+	}
+	if ( section == CONTROL_ABOUT || section == CONTROL_VOTE ) {
+		const bool	about  = section == CONTROL_ABOUT;
+		const idStr prefix = about ? "about" : "vote";
+		const int	count  = about ? 11 : 2;
+		for ( int i = 0; i < count; ++i ) {
+			const idStr slot = va( "%s%d", prefix.c_str( ), i );
+			if ( !page.FindKey( slot + "_text" ) || ( !about && !page.FindKey( slot + "_button" ) ) ) {
+				common->Warning( "jkxQ3Convert: missing item %d in %s", i, source );
+				return false;
+			}
+		}
+		page.SetInt( prefix + "_count", count );
+		return !depth && !lexer.HadError( ) && page.FindKey( prefix + "_background" ) &&
+			   ( !about || page.FindKey( "about_type0_text" ) );
 	}
 	if ( section == CONTROL_QUIT ) {
 		const int count = multiplayer ? 12 : 9;
@@ -532,7 +619,10 @@ static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char 
 		common->Warning( "jkxQ3Convert: incomplete %s overlay in %s", title.c_str( ), source );
 		return false;
 	}
-	const idStr prefix = section == CONTROL_PAUSE ? "pause" : "quit";
+	const idStr prefix = section == CONTROL_PAUSE	? "pause"
+						 : section == CONTROL_ABOUT ? "about"
+						 : section == CONTROL_VOTE	? "vote"
+													: "quit";
 	for ( int i = 0; i < overlay.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = overlay.GetKeyVal( i );
 		const idStr		 &key	= entry->GetKey( );
@@ -559,6 +649,11 @@ static bool ExportControls( assetSet_t &assets, const idStr &title ) {
 			 !ControlsOverlay( assets, title, quitSources[ i ], pages[ i ], labels, i != 0, CONTROL_QUIT ) ) {
 			return false;
 		}
+	}
+	const idStr arena = academy ? "ui/jamp/" : "ui/jk2mp/";
+	if ( !ControlsOverlay( assets, title, arena + "ingame_about.menu", pages[ 1 ], labels, true, CONTROL_ABOUT ) ||
+		 !ControlsOverlay( assets, title, arena + "ingame_vote.menu", pages[ 1 ], labels, true, CONTROL_VOTE ) ) {
+		return false;
 	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
