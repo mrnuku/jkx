@@ -8342,3 +8342,33 @@ See the preceding focus pass and the earlier setup work in fab705f9d and 6a4475a
   Pending pointer hover, simultaneous translated text overflow, later
   tiers and map launch in grouped qualification. Broader XL1 controls
   remain partial.
+
+## XL1 retained arena setup
+
+- JK2MP and JK3MP share the Classic ingame_player setup path. The
+  converted menu dictionaries supply original placement, artwork,
+  list orientation and group visibility. The Raven heads feeder scrolls
+  horizontally in Outcast (six portraits) and vertically in Academy
+  (three rows of six). Both retain the authored hit boxes even where
+  the scrollbar art is inset. SP datapads and Academy mission pages
+  have separate retained documents and do not enter this path.
+- [DrawPlayerSetupMP](../../src/game/jkx/mp/hud/PlayerSetup.inl "DrawPlayerSetupMP")
+  builds on 5a8989533 and 80f6a1d71. The document spans the menu
+  viewport with independent 640 and 480 axis scaling. It hides unused
+  layers after team and list changes. Native JK bitmap lettering keeps
+  measured baselines, editing, hover and translated glyph fallback.
+  Outcast UI_EFFECTS still submits the original base, additive glow
+  and screen blend together above the panel. Disabling ui_retained
+  selects direct drawing. Closing or replacing the page releases the
+  document without changing the user-close name policy from 1dadfd95d.
+- Release jkx-stage packaged player_setup.rui. The linked and staged
+  game module SHA-256 was
+  `a1da4022eb74d548bf7ec9028248013f137a15503b054f04f37051403f9a72e8`.
+  Generator check, both native Classic asset fixtures, campaign selection
+  fixture, combat policy and Raven text executables passed. Checked title
+  frames, portrait geometry, bar colours, setup button art and the six
+  original three-stage colour selectors. No new gameplay credit.
+  Grouped Vulkan qualification still needs both player pages, wide
+  viewport alignment, changing teams, short final lists and re-entry.
+  Character preview, broader widget callbacks and save predicates
+  remain separate checks. No change to network or save formats.
