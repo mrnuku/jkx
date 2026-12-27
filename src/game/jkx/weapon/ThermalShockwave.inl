@@ -66,6 +66,13 @@ void jkxThermalShockwave::Think( ) {
 
 void jkxThermalShockwave::DrawRings( const idDict *profile, bool impact, int seed ) {
 	const int elapsed = jkx::SmokeClock( gameLocal.isClient, gameLocal.time, gameLocal.realClientTime ) - startTime;
+	// A rewind before dispatch kills the burst. A negative age caused
+	// by a scheduled delay below still belongs to the active burst.
+	if ( elapsed < 0 ) {
+		FreeEntityDef( );
+		PostEventMS( &EV_Remove, 0 );
+		return;
+	}
 	bool	  alive	  = false;
 	const int count	  = profile ? idMath::ClampInt( 0, 4, profile->GetInt( "rings", "2" ) ) : 0;
 	for ( int i = 0; i < count; ++i ) {
@@ -113,6 +120,18 @@ void jkxThermalShockwave::DrawCylinder( int ring, const idDict &profile, float a
 	const idVec3		center	= base + axis[ 2 ] * ( length * 0.5f );
 	idPlayer		   *viewer	= gameLocal.GetLocalPlayer( );
 	const renderView_t *view	= viewer ? viewer->GetRenderView( ) : NULL;
+	if ( view ) {
+		const bool	 academyArena = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		const idVec3 delta		  = base - view->vieworg;
+		if ( !jkx::CylinderInView( academyArena, delta * view->viewaxis[ 0 ], delta.LengthSqr( ) ) ) {
+			// CCylinder::Update keeps its original clock while outside the view.
+			if ( handles[ ring ] != -1 ) {
+				gameRenderWorld->FreeEntityDef( handles[ ring ] );
+				handles[ ring ] = -1;
+			}
+			return;
+		}
+	}
 	const int sides = jkx::ThermalSides( gameLocal.isMultiplayer, view ? ( center - view->vieworg ).Length( ) : 0.0f,
 										 view ? view->fov_x : 90.0f );
 	idRenderModel *&model = models[ ring ];

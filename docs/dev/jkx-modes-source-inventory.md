@@ -1613,3 +1613,7 @@ Academy MP d71d53e8 and OpenJK 260c59c2 supply the Siege decisions here. Outcast
 ## XL180 Siege hull damage
 
 Academy MP G_Damage and g_vehicles accept surface and terminal vehicle bursts against heavy-only Siege brushes. Keep the vehicle as the surface attacker and attribute the final burst to the world. The arena fixtures cover both and reject unrelated damage. Campaign weapon filters and Outcast MP remain independent. Check splash attribution on protected objectives live.
+
+## XL220 Team rule votes
+
+Following ee1b56b1f, both games distinguish ordinary Team FFA from the objective modes sharing Q4 TDM. The retained proposal checks eligible installed arenas and execution resolves eligibility again. A Team FFA vote can leave Siege or Saga. Outcast’s numeric Saga request requires an installed eligible map and its retail menu stays unavailable. Academy only removes bots on entering Siege. CTY lacks a dedicated match owner. Native policy checks passed. Exercise vote expiry and map changes with clients at qualification.

@@ -183,6 +183,36 @@ static void SetupLabelMP( const jkx::playerSetupMP_t &setup, const jkx::forceMen
 	}
 }
 
+// Menu_Paint visits the model at its authored index. Flush the RmlUi
+// artwork and bitmap labels before the independent view, then collect
+// foreground items such as charmenu_bottom over the moving character.
+static void PaintSetupLayersMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu, int &previous,
+								idList<int> &labels, idList<idVec4> &colors ) {
+	const idDict &page = *setup.page;
+	if ( setup.document ) {
+		// Scrolling into a short last row or changing team can remove items.
+		for ( int i = setup.layers; i < previous; ++i ) {
+			setup.document->SetStateBool( va( "layer%d_visible", i ), false );
+		}
+		setup.document->StateChanged( gameLocal.realClientTime );
+		setup.document->Redraw( gameLocal.realClientTime );
+		renderSystem->SetUseUIViewportFor2D( true );
+		for ( int i = 0; i < labels.Num( ); ++i ) {
+			const idStr item = setup.Key( labels[ i ] );
+			const idStr name = page.GetString( item + "_name" );
+			if ( !name.Icmp( "effectfield" ) || !name.Icmp( "effectfield2" ) ) {
+				SetupEffectMP( setup, menu, setup.Rect( item ), colors[ i ] );
+				continue;
+			}
+			SetupLabelMP( setup, menu, item, colors[ i ], labels[ i ] == setup.focus && setup.Enabled( menu, item ) );
+		}
+	}
+	previous	 = Min( setup.layers, 64 );
+	setup.layers = 0;
+	labels.SetNum( 0 );
+	colors.SetNum( 0 );
+}
+
 static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu ) {
 	const idDict &page		 = *setup.page;
 	const int	  focus		 = menu.pointer ? setup.hover : setup.focus;
@@ -198,7 +228,7 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		setup.document = NULL;
 		setup.layers   = 0;
 	}
-	const int previous = Min( setup.layers, 64 );
+	int previous	   = Min( setup.layers, 64 );
 	setup.layers	   = 0;
 	idList<int>	   labels;
 	idList<idVec4> colors;
@@ -244,6 +274,14 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			SetupBorderMP( setup, rect, page.GetFloat( item + "_bordersize", "1" ),
 						   page.GetVec4( item + "_bordercolor" ) );
 		}
+		if ( setup.character.profile && !name.Icmp( "character" ) ) {
+			PaintSetupLayersMP( setup, menu, previous, labels, colors );
+			jkx::menuItemTransition_t &motion = setup.characterRect;
+			motion.PaintRect( page.GetBool( "campaign" ) ? Sys_Milliseconds( ) : gameLocal.realClientTime );
+			const idVec4 rect( motion.value, motion.other, motion.width, motion.height );
+			jkx::DrawCharacterPreviewJK3MP( page, rect, setup.character.family, setup.character.Skin( ),
+											setup.character.color / 255.f );
+		}
 		if ( setup.character.profile && setup.character.List( item ) >= 0 ) {
 			CharacterListPaintJK3MP( setup, menu, item, setup.character.List( item ), i == focus );
 			continue;
@@ -255,33 +293,8 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			colors.Append( fore );
 		}
 	}
-	if ( setup.document ) {
-		// Scrolling into a short last row or changing team can remove items.
-		for ( int i = setup.layers; i < previous; ++i ) {
-			setup.document->SetStateBool( va( "layer%d_visible", i ), false );
-		}
-		setup.document->StateChanged( gameLocal.realClientTime );
-		setup.document->Redraw( gameLocal.realClientTime );
-		renderSystem->SetUseUIViewportFor2D( true );
-	}
-	if ( setup.character.profile ) {
-		jkx::menuItemTransition_t &motion = setup.characterRect;
-		motion.PaintRect( page.GetBool( "campaign" ) ? Sys_Milliseconds( ) : gameLocal.realClientTime );
-		const idVec4 rect( motion.value, motion.other, motion.width, motion.height );
-		jkx::DrawCharacterPreviewJK3MP( page, rect, setup.character.family, setup.character.Skin( ),
-										setup.character.color / 255.f );
-	}
-	if ( setup.document ) {
-		for ( int i = 0; i < labels.Num( ); ++i ) {
-			const idStr item = setup.Key( labels[ i ] );
-			const idStr name = page.GetString( item + "_name" );
-			if ( !name.Icmp( "effectfield" ) || !name.Icmp( "effectfield2" ) ) {
-				SetupEffectMP( setup, menu, setup.Rect( item ), colors[ i ] );
-				continue;
-			}
-			SetupLabelMP( setup, menu, item, colors[ i ], labels[ i ] == setup.focus && setup.Enabled( menu, item ) );
-		}
-	}
+	PaintSetupLayersMP( setup, menu, previous, labels, colors );
+	setup.layers = previous;
 	if ( focus >= 0 ) {
 		const char *desc = page.GetString( setup.Key( focus ) + "_desc" );
 		if ( *desc ) {

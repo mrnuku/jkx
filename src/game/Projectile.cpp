@@ -11,6 +11,7 @@
 #include "mp/match/MatchDeadline.h"
 #include "Projectile.h"
 #include "jkx/weapon/Blaster.h"
+#include "jkx/weapon/ThermalCylinder.h"
 #include "jkx/entity/IonCannon.h"
 #include "jkx/entity/Push.h"
 #include "jkx/mp/Player.h"
@@ -2207,13 +2208,20 @@ void idProjectile::DefaultDamageEffect( const trace_t &tr, const idVec3 &velocit
 
 	float		  particleAttenuation;
 	const idDecl *impact = gameLocal.WeaponImpactEffect( spawnArgs, tr, particleAttenuation );
+	const bool	  repeater = gameLocal.gameTitle != jkx::TITLE_UNSET && spawnArgs.GetBool( "repeater_alt" );
+	if ( repeater ) {
+		const bool actor = ent && ( ent->IsType( idActor::Type ) || ent->IsType( idAFAttachment::Type ) );
+		axis			 = jkx::RepeaterRippleUp( gameLocal.isMultiplayer, actor ) ? idVec3( 0, 0, 1 ).ToMat3( )
+																				   : tr.c.normal.ToMat3( );
+	}
 	if ( !ent || ( !ent->IsType( idActor::Type ) && !ent->IsType( idAFAttachment::Type ) ) ) {
 		impact = jkx::PelletWallEffect( *this, tr, impact );
 	}
 
 	// Play an impact effect on the entity that got hit
 	rvClientEffect *effect;
-	if ( ent && ent->IsType( idMover::GetClassType( ) ) ) {
+	// Repeater rings expand around the original contact even if a door moves.
+	if ( !repeater && ent && ent->IsType( idMover::GetClassType( ) ) ) {
 		effect = ent->PlayEffect( impact, tr.c.point, axis, false, vec3_origin,
 								  spawnArgs.GetBool( "no_impact_prediction" ), true );
 	} else {

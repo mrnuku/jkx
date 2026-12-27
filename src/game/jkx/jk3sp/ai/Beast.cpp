@@ -326,13 +326,13 @@ void jkxBeast::HandleVictim( idActor &target ) {
 		}
 		return;
 	}
-	if ( Playing( "BOTH_HOLD_DROP" ) || !jkx::TimerDone( spawnArgs, "takingPain", now ) ||
-		 ( wampa && target.health <= 0 ) ) {
-		if ( wampa && ( !jkx::TimerDone( spawnArgs, "sniffCorpse", now ) ||
-						( Playing( "BOTH_HOLD_DROP" ) && now <= spawnArgs.GetInt( "beastDropAt" ) ) ) ) {
+	const bool voluntary = Playing( "BOTH_HOLD_DROP" );
+	const bool pain		 = wampa ? !jkx::TimerDone( spawnArgs, "takingPain", now ) : Playing( "BOTH_PAIN2" );
+	if ( voluntary || pain || ( wampa && target.health <= 0 ) ) {
+		if ( wampa && jkx::WampaWaitToDropJK3SP( voluntary, now > spawnArgs.GetInt( "beastDropAt" ), pain,
+												 !jkx::TimerDone( spawnArgs, "sniffCorpse", now ) ) ) {
 			return;
 		}
-		const bool voluntary = Playing( "BOTH_HOLD_DROP" );
 		if ( !FastKill( target ) && CanReleaseVictimJK3( ) ) {
 			ReleaseVictimJK3( );
 			if ( wampa && voluntary ) {
@@ -340,13 +340,19 @@ void jkxBeast::HandleVictim( idActor &target ) {
 			}
 			return;
 		}
-		if ( wampa || now < end ) {
+		if ( wampa ) {
+			return;
+		}
+	}
+	if ( !wampa ) {
+		enemy.lastVisibleTime = now;
+		if ( jkx::TimerDone2( spawnArgs, "takingPain", now, true ) ) {
 			return;
 		}
 	}
 	const int sniff = spawnArgs.GetInt( "beastSniff" );
-	if ( sniff > 0 && Playing( "BOTH_HOLD_SNIFF" ) ) {
-		if ( sniff <= now + 100 ) {
+	if ( !FastKill( target ) && jkx::BeastSniffActiveJK3SP( now, sniff ) ) {
+		if ( sniff <= now + 100 && !voluntary ) {
 			const int duration = Play( "BOTH_HOLD_DROP" );
 			spawnArgs.SetInt( "beastDropAt", now + 500 );
 			spawnArgs.SetInt( "attacking", now + duration + ( wampa ? 500 : Roll( 500, 1000 ) * ( 3 - Skill( ) ) ) );
@@ -379,7 +385,9 @@ void jkxBeast::HandleVictim( idActor &target ) {
 		}
 		return;
 	}
-	if ( jkx::TimerDone( spawnArgs, "attacking", now ) && jkx::TimerDone( spawnArgs, "attackDebounce", now ) ) {
+	// Rancor_Attack tests TIMER_Exists before clearing the expired attack.
+	// The first tick past its deadline only retires the previous move.
+	if ( !spawnArgs.FindKey( "attacking" ) && jkx::TimerDone( spawnArgs, "attackDebounce", now ) ) {
 		const bool bite		= !FastKill( target ) && target.health > 0 && Roll( 0, 1 );
 		const int  duration = Play( bite ? "BOTH_ATTACK1" : "BOTH_ATTACK3" );
 		spawnArgs.SetInt( "attack_dmg", now + ( bite ? 450 : 900 ) );
@@ -393,6 +401,7 @@ void jkxBeast::HandleVictim( idActor &target ) {
 		}
 		spawnArgs.SetInt( "attacking", now + duration + int( jk2::RandomFloat( gameLocal.random, 0, 200 ) ) );
 	}
+	jkx::TimerDone2( spawnArgs, "attacking", now, true );
 }
 
 void jkxBeast::CheckContacts( ) {

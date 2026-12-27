@@ -301,6 +301,10 @@ bool rvClientEffect::Play ( int _startTime, bool _loop, const idVec3& endOrigin 
 		idPlayer *viewer = gameLocal.GetLocalPlayer( );
 		if ( viewer ) {
 			viewer->playerView.QueueEffectFlash( renderEffect.declEffect->GetName( ), worldOrigin );
+			if ( !idStr::Icmp( renderEffect.declEffect->GetName( ), "effects/jk2/repeater_concussion" ) ) {
+				jkxThermalShockwave::Detonate( *viewer, worldOrigin, &worldAxis[ 0 ],
+											   "ripple/effects/jk2/repeater_concussion" );
+			}
 			if ( gameLocal.gameTitle == jkx::GAME_JK3 ) {
 				jkx::VehicleShotImpactJK3( *viewer, renderEffect.declEffect->GetName( ), worldOrigin, worldAxis,
 										   entityNumber );

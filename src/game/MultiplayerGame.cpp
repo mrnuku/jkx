@@ -14815,8 +14815,8 @@ void idMultiplayerGame::ExecuteVote( void ) {
 		// submode only after revalidating the destination at execution.
 		voteValue = MPGameTypeName( GAME_DUEL );
 	}
-	if ( vote == VOTE_GAMETYPE && voteValue == "Siege" ) {
-		const char *arena = VoteSiegeMapJK3MP( );
+	if ( vote == VOTE_GAMETYPE && ( voteValue == "Siege" || voteValue == "Saga" || voteValue == "TeamFFA" ) ) {
+		const char *arena = VoteTeamMapMP( voteValue.c_str( ) );
 		if ( !arena ) {
 			return;
 		}
@@ -14826,7 +14826,9 @@ void idMultiplayerGame::ExecuteVote( void ) {
 		// CheckVote kicks bots only when the change actually executes.
 		// Like OpenJK, RemoveAll inserts slot kicks before the map command.
 		// Siege suppresses minimum-player checks without losing the setting.
-		botManager.RemoveAll( );
+		if ( voteValue == "Siege" ) {
+			botManager.RemoveAll( );
+		}
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "serverMapRestart\n" );
 		return;
 	}
@@ -29437,13 +29439,21 @@ void idMultiplayerGame::CallVote_f( const idCmdArgs &args ) {
 				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "Duel" );
 				return;
 			}
-			// A packed TDM index alone cannot distinguish Siege. Use the
-			// existing single-value mode request, never a client map path.
+			// A packed TDM index cannot distinguish the objective modes
+			// or a return to Team FFA. The server chooses the actual map.
+			if ( !academyVote && !idStr::Cmp( szArg2, "6" ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "Saga" );
+				return;
+			}
 			if ( academyVote && ( !idStr::Cmp( szArg2, "7" ) || !idStr::Icmp( szArg2, "siege" ) ) ) {
 				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "Siege" );
 				return;
 			}
 			szArg2 = VoteModeNameMP( szArg2 );
+			if ( gameLocal.mpGame.ObjectiveRoundMP( ) && !idStr::Icmp( szArg2, MPGameTypeName( GAME_TDM ) ) ) {
+				gameLocal.mpGame.ClientCallVote( VOTE_GAMETYPE, "TeamFFA" );
+				return;
+			}
 		}
 		if ( '\0' == *szArg2 ) {
 			common->Printf( "%s", common->GetLocalizedString( "#str_104408" ) );
@@ -30288,14 +30298,19 @@ void idMultiplayerGame::ServerCallVote( int clientNum, const idBitMsg &msg ) {
 				break;
 			}
 			const bool power = !idStr::Cmp( value, "PowerDuel" );
-			const bool siege = !idStr::Cmp( value, "Siege" );
-			if ( siege || power || !idStr::Cmp( value, "Duel" ) ) {
-				if ( siege ? !VoteSiegeMapJK3MP( ) : !VoteDuelModeJK3MP( power ) ) {
+			const bool team		= !idStr::Cmp( value, "TeamFFA" );
+			const bool teamRule = team || !idStr::Cmp( value, "Siege" ) || !idStr::Cmp( value, "Saga" );
+			if ( teamRule || power || !idStr::Cmp( value, "Duel" ) ) {
+				if ( teamRule ? !VoteTeamMapMP( value ) : !VoteDuelModeJK3MP( power ) ) {
 					gameLocal.ServerSendChatMessage( clientNum, "server", "#str_41801" );
 					return;
 				}
 				ServerStartVote( clientNum, voteIndex, value );
-				ClientStartVote( clientNum, va( common->GetLocalizedString( "#str_104258" ), value ) );
+				// Outcast's gameNames[GT_SAGA] and About both show N/A.
+				const int	first = gameLocal.gameTitle == jkx::GAME_JK2 ? 90069607 : 91209608;
+				const char *label =
+					teamRule ? common->GetLocalizedString( va( "#str_%d", first + int( !team ) ) ) : value;
+				ClientStartVote( clientNum, va( common->GetLocalizedString( "#str_104258" ), label ) );
 				break;
 			}
 // RAVEN BEGIN

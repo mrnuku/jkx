@@ -47,4 +47,16 @@ constexpr bool BeastFullCutJK3SP( bool wampa, int level ) {
 constexpr bool RancorSwallowCutJK3SP( bool first, int health ) {
 	return first || health > 0;
 }
+
+// NPC_BSWampa_Default checks voluntary release first. A pain interruption
+// can drop even a dead captive before the usual corpse inspection expires.
+constexpr bool WampaWaitToDropJK3SP( bool voluntary, bool pastDropFrame, bool pain, bool inspectingCorpse ) {
+	return voluntary ? !pastDropFrame : !pain && inspectingCorpse;
+}
+
+// Rancor_Combat and NPC_BSWampa_Default share the last 100 ms of the
+// sniff timer. It outlives the clip and must not restart a blocked drop.
+constexpr bool BeastSniffActiveJK3SP( int now, int deadline ) {
+	return deadline > 0 && deadline >= now;
+}
 }

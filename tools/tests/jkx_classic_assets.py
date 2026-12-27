@@ -1068,6 +1068,40 @@ def check_player_setup(batch, title, defs):
             if (fields_sp[name + "_transition"] != target or fields_sp[name + "_interval"] != "20"
                     or fields_sp[name + "_steps"] != "25" or fields_sp[name + "_ink_" + name] != "1 1 1 1"):
                 raise ValueError(f"Academy character tab action mismatch for {name}")
+        order = [fields_sp[f"item{i}"] for i in range(int(fields_sp["count"]))]
+        if not order.index("background") < order.index("character") < order.index("background2"):
+            raise ValueError("Academy character must render between the creation frame and bottom overlay")
+        artwork = (batch / "materials/jk3/hud_text.mtr").read_text(encoding="utf8")
+        choices = dict(re.findall(r'^"(swatch_[^"]+)" "([^"]+)"$', defs, re.M))
+        if len(choices) != 51 or any(defs.count(f'"{key}" "{name}"') != 2 for key, name in choices.items()):
+            raise ValueError("Academy SP and MP must expose all 51 original swatches in the same order")
+        for family in CUSTOM_SPECIES:
+            twilek = family == "jedi_tf"
+            for index in range(6 if twilek else 9):
+                name = choices[f"swatch_{family}_{index}"]
+                if not twilek and not index:
+                    if name != "_white":
+                        raise ValueError(f"{family} starts with the white preset")
+                    continue
+                if not name.startswith(f"jk3/hud/player/gfx/menus/players/{family}/"):
+                    raise ValueError(f"Misdirected {family} swatch {name}")
+                layers = artwork.split(f"{name}\n{{", 1)[1].split("\n}\n}\n", 1)[0]
+                picture = re.findall(r"^map (textures/\S+)$", layers, re.M)
+                if len(picture) != 1 or not (batch / picture[0]).is_file():
+                    raise ValueError(f"Missing swatch texture {name}")
+                if name.endswith("_base"):
+                    if not twilek or "map _white" in layers:
+                        raise ValueError(f"Unexpected base swatch {name}")
+                else:
+                    blend = "gl_one_minus_src_alpha, gl_src_color" if twilek else "gl_dst_color, gl_zero"
+                    if f"blend {blend}" not in layers or len(re.findall(r"^(red|green|blue) ", layers, re.M)) != 3:
+                        raise ValueError(f"Missing swatch modulation {name}")
+        for edge in ("menu_side_text", "menu_side_text_right"):
+            layers = artwork.split(f"jk3/hud/player/{edge}\n{{", 1)[1].split("\n}\n}\n", 1)[0]
+            paths = re.findall(r"^map (\S+)$", layers, re.M)
+            if ([Path(path).name for path in paths] != ["menu_side_text_b.jpg", edge + ".tga"]
+                    or "scroll 0, time * 0.025" not in layers or layers.count("clamp") != 1):
+                raise ValueError(f"Incorrect Academy character edge animation for {edge}")
         if fields_sp.get("count") != "38" or fields_sp.get("campaign") != "1":
             raise ValueError("Academy campaign character menu missing")
         for key, rect in {"character_rect": (355, 84, 300, 340), "next_rect": (455, 444, 130, 24),

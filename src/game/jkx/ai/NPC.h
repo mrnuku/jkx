@@ -320,9 +320,13 @@ protected:
 		EVENT_NPC_SHIELD_HIT,
 		EVENT_BODY_POWER,
 		EVENT_DROID_POSE,
-		EVENT_MARK_SURFACES
+		EVENT_MARK_SURFACES,
+		EVENT_RETICLE
 	};
 
+	void SendReticleJK3MP( int clientNum ) const;
+	bool ReceiveReticleJK3MP( int time, const idBitMsg &msg );
+	int reticleSyncTime = -1;
 	void SendBodyPowerJK3MP( int clientNum ) const;
 
 	jkx::shieldShell_t shieldShell;

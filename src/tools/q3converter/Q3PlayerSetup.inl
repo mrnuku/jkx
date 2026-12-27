@@ -97,6 +97,140 @@ static bool PlayerSetupHeadsMP( assetSet_t &assets, const idStr &title, idDict &
 	return choices.Num( ) > 0;
 }
 
+// UI_FeederItemImage registers the shader named by playerchoice.txt.
+// The swatch's rgbGen is independent of the action's character tint.
+static bool CharacterSwatch( idLexer &shader, const idStr &surface, assetSet_t &assets, idDict &images,
+							 idStr &materials ) {
+	idToken token;
+	if ( !shader.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	if ( shader.CheckTokenString( "qer_editorimage" ) && !shader.ReadToken( &token ) ) {
+		return false;
+	}
+	if ( !shader.ExpectTokenString( "{" ) || !shader.ExpectTokenString( "map" ) || !shader.ReadToken( &token ) ) {
+		return false;
+	}
+	const bool tinted = token == "$whiteimage";
+	idStr	   stages;
+	if ( tinted ) {
+		if ( !shader.ExpectTokenString( "rgbGen" ) || !shader.ExpectTokenString( "const" ) ||
+			 !shader.ExpectTokenString( "(" ) ) {
+			return false;
+		}
+		stages				   = "{\nblend blend\nmap _white\n";
+		const char *channels[] = { "red", "green", "blue" };
+		for ( const char *channel : channels ) {
+			if ( !shader.ReadToken( &token ) || !idStr::IsNumeric( token ) || token.Length( ) > 12 ||
+				 atof( token ) < 0 || atof( token ) > 1 ) {
+				return false;
+			}
+			stages += idStr( channel ) + " " + token + "\n";
+		}
+		stages += "}\n";
+		if ( !shader.ExpectTokenString( ")" ) || !shader.ExpectTokenString( "}" ) || !shader.ExpectTokenString( "{" ) ||
+			 !shader.ExpectTokenString( "map" ) || !shader.ReadToken( &token ) ) {
+			return false;
+		}
+	}
+	const idStr source = token + idStr( ".jpg" );
+	if ( source.Icmpn( "gfx/menus/players/", 18 ) || source.Find( ".." ) >= 0 ) {
+		return false;
+	}
+	idStr image = images.GetString( source );
+	if ( image.IsEmpty( ) ) {
+		idStrList owned;
+		if ( !BindRetailArt( assets, owned, source, image, 4194304 ) ) {
+			return false;
+		}
+		images.Set( source, image );
+	}
+	idStr blend = "blend";
+	if ( tinted ) {
+		idToken src;
+		idToken dst;
+		if ( !shader.ExpectTokenString( "blendFunc" ) || !shader.ReadToken( &src ) || !shader.ReadToken( &dst ) ) {
+			return false;
+		}
+		if ( src == "GL_ONE_MINUS_SRC_ALPHA" && dst == "GL_SRC_COLOR" ) {
+			blend = "gl_one_minus_src_alpha, gl_src_color";
+		} else if ( src == "GL_DST_COLOR" && dst == "GL_ZERO" ) {
+			blend = "gl_dst_color, gl_zero";
+		} else {
+			return false;
+		}
+	}
+	if ( !shader.ExpectTokenString( "}" ) || !shader.ExpectTokenString( "}" ) ) {
+		return false;
+	}
+	materials +=
+		surface + "\n{\nnoShadows\ntranslucent\n" + stages + "{\nblend " + blend + "\nmap " + image + "\nclamp\n}\n}\n";
+	return true;
+}
+
+static bool CharacterSwatches( assetSet_t &assets, idDict &creation, idDict &custom, idStr &materials ) {
+	idDict			 requests;
+	const int		 flags = LEXFL_ALLOWPATHNAMES | LEXFL_NOSTRINGCONCAT | LEXFL_NOFATALERRORS;
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	for ( int i = 0; i < custom.GetInt( "speciescount" ); ++i ) {
+		const idStr family = custom.GetString( va( "species%d", i ) );
+		const idStr source = "models/players/" + family + "/playerchoice.txt";
+		if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 65536 ) ) {
+			return false;
+		}
+		bytes.Append( 0 );
+		idLexer choices( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, source, flags );
+		idToken token;
+		int		index = 0;
+		while ( choices.ReadToken( &token ) ) {
+			const idStr key		= va( "swatch_%s_%d", family.c_str( ), index++ );
+			idStr		surface = "_white";
+			if ( token == "*" ) {
+				if ( !choices.ExpectTokenString( "white" ) ) {
+					return false;
+				}
+			} else {
+				if ( token.Icmpn( "gfx/menus/players/", 18 ) || token.Find( ".." ) >= 0 ||
+					 strspn( token, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_" ) !=
+						 size_t( token.Length( ) ) ) {
+					return false;
+				}
+				surface = idStr( "jk3/hud/player/" ) + token;
+				requests.Set( token, surface );
+			}
+			if ( !choices.ExpectTokenString( "{" ) || !choices.SkipBracedSection( false ) ) {
+				return false;
+			}
+			creation.Set( key, surface );
+			custom.Set( key, surface );
+		}
+		if ( !index || choices.HadError( ) ) {
+			return false;
+		}
+	}
+	if ( !assets.Find( "shaders/ui.shader", ref ) || !assets.Read( ref, bytes, 1024 * 1024 ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	idLexer shader( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, "ui.shader",
+					flags | LEXFL_ONLYSTRINGS );
+	idDict	images;
+	idToken name;
+	while ( requests.GetNumKeyVals( ) && shader.ReadToken( &name ) ) {
+		const idStr surface = requests.GetString( name );
+		if ( surface.IsEmpty( ) ) {
+			continue;
+		}
+		if ( !CharacterSwatch( shader, surface, assets, images, materials ) ) {
+			common->Warning( "jkxQ3Convert: unsupported character swatch %s", name.c_str( ) );
+			return false;
+		}
+		requests.Delete( name );
+	}
+	return !requests.GetNumKeyVals( ) && !shader.HadError( );
+}
+
 static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fields, idStr &materials ) {
 	idDict		images;
 	const idStr root	 = title + "/hud/player/";
@@ -121,9 +255,24 @@ static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fi
 		materials += "}\n";
 	}
 	if ( academy ) {
-		const char *const frames[] = { "main_centerblue",  "menu_side_text", "menu_side_text_right",
-									   "charmenu",		   "jediacademy",	 "menu_boxes_left",
-									   "menu_boxes_right", "charmenu_bottom" };
+		// ui.shader paints opaque backing first. Only the translucent
+		// edge text wraps and scrolls, once every forty seconds.
+		idStrList owned;
+		idStr	  backing;
+		if ( !BindRetailArt( assets, owned, "gfx/menus/menu_side_text_b.jpg", backing, 4194304 ) ) {
+			return false;
+		}
+		const char *const edges[] = { "menu_side_text", "menu_side_text_right" };
+		for ( const char *edge : edges ) {
+			idStr letters;
+			if ( !BindRetailArt( assets, owned, idStr( "gfx/menus/" ) + edge + ".tga", letters, 4194304 ) ) {
+				return false;
+			}
+			materials += root + edge + "\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " + backing +
+						 "\nclamp\n}\n{\nblend blend\nmap " + letters + "\nscroll 0, time * 0.025\n}\n}\n";
+		}
+		const char *const frames[] = { "main_centerblue", "charmenu",		  "jediacademy",
+									   "menu_boxes_left", "menu_boxes_right", "charmenu_bottom" };
 		for ( const char *frame : frames ) {
 			if ( !ArenaImageMP( assets, images, materials, root + frame, idStr( "gfx/menus/" ) + frame ) ) {
 				return false;
@@ -378,6 +527,9 @@ static bool PlayerSetupMP( assetSet_t &assets, const idStr &title, idStr &defs, 
 		// Append campaign labels after both arena pages. Existing localized
 		// model and part keys keep their assigned numbers.
 		if ( labels.Num( ) != 59 || !PlayerSetupPageMP( assets, title, "ui/character.menu", 38, creation, labels ) ) {
+			return false;
+		}
+		if ( !CharacterSwatches( assets, creation, custom, materials ) ) {
 			return false;
 		}
 		creation.SetBool( "campaign", true );

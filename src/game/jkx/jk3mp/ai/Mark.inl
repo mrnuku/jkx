@@ -32,6 +32,7 @@ void jkxNPC::MarkSurfacesJK3MP( int mask ) {
 		spawnArgs.Delete( "markBurst" );
 		spawnArgs.Delete( "markStance" );
 		spawnArgs.Delete( "markBarrel" );
+		spawnArgs.Delete( "markPods" );
 	}
 	for ( int i = 0; i < ( second ? 3 : 8 ); ++i ) {
 		const int	bit		 = 1 << i;
@@ -77,9 +78,7 @@ void jkxNPC::MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, 
 		if ( !jk2::RandomInteger( gameLocal.random, 4 ) && damage > 5 ) {
 			jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 		}
-		return;
 	}
-	bool	  terminal = false;
 	const int lost = spawnArgs.GetInt( "markLost" );
 	for ( int i = 0; i < ( second ? 3 : 8 ); ++i ) {
 		if ( ( lost & ( 1 << i ) ) || surface.Icmp( jkx::MarkPartJK3MP( second, i ) ) ) {
@@ -100,14 +99,16 @@ void jkxNPC::MarkPainJK3MP( idEntity *inflictor, int damage, const idVec3 &dir, 
 		if ( !second && i >= 2 ) {
 			jkx::MarkPose( *this, "BOTH_PAIN1", ANIMCHANNEL_ALL );
 		}
-		terminal = jkx::MarkBrokenJK3MP( second, mask, bolted );
+		if ( second && bolted ) {
+			spawnArgs.SetInt( "markPods", spawnArgs.GetInt( "markPods" ) + 1 );
+		}
 		break;
 	}
 	// Mark II plays pain after detaching the pod, before the failure hit.
 	if ( second ) {
 		StartSound( "snd_pain", SND_CHANNEL_ANY, 0, true, NULL );
 	}
-	if ( terminal ) {
+	if ( jkx::MarkBrokenJK3MP( second, spawnArgs.GetInt( "markLost" ), spawnArgs.GetInt( "markPods" ) > 0 ) ) {
 		Damage( gameLocal.world, gameLocal.world, vec3_origin, second ? "damage_mark_canister" : "damage_mark_failure",
 				health, INVALID_JOINT );
 	}
@@ -246,7 +247,8 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 		jkx::MarkAttack( stance, clear, distance, jkx::TimerDone( spawnArgs, "downTime", now ),
 						 jkx::TimerDone( spawnArgs, "runTime", now ) );
 	const bool up = stance == jkx::markStance_t::UP;
-	if ( action == jkx::markAction_t::HUNT || ( action == jkx::markAction_t::FIRE && up && !ready ) ) {
+	const jkx::markAction_t blaster = jkx::MarkBlasterAction( action, stance, clear, ready );
+	if ( action == jkx::markAction_t::HUNT || ( blaster == jkx::markAction_t::HUNT && up ) ) {
 		MoveToEnemy( );
 		return;
 	}
@@ -278,13 +280,13 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 			if ( !up ) {
 				spawnArgs.SetBool( "sentry_shielded", true );
 			}
-			if ( ready ) {
-				spawnArgs.SetInt( "attackDelay",
-								  now + ( up ? 500 : 100 ) + jk2::RandomInteger( gameLocal.random, up ? 1501 : 401 ) );
-				jkx::MarkFire( *this, target, true, false, false );
-			}
 			break;
 		default:
 			break;
+	}
+	if ( blaster == jkx::markAction_t::HUNT ) {
+		MoveToEnemy( );
+	} else if ( blaster == jkx::markAction_t::FIRE ) {
+		jkx::MarkSecondBlaster( *this, target, up );
 	}
 }

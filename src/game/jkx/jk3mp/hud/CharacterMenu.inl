@@ -23,8 +23,8 @@ static void CharacterListPaintJK3MP( const jkx::playerSetupMP_t &setup, const jk
 		}
 		const idVec4 cell( x + 2, rect.y + 2, scroll.cell - 2, height - 2 );
 		if ( list == 3 ) {
-			const idVec3 color = draft.profile->GetVector( va( "tint_%d", index ) ) / 255.f;
-			SetupPanelMP( setup, cell.x, cell.y, cell.z, cell.w, idVec4( color.x, color.y, color.z, 1 ) );
+			const char *swatch = setup.page->GetString( va( "swatch_%s_%d", draft.family.c_str( ), index ) );
+			SetupPictureMP( setup, swatch, cell, colorWhite );
 		} else {
 			const idStr	 icon  = "jk3/portraits/" + draft.family + "/" + draft.Choice( list, index );
 			const idVec3 color = draft.color / 255.f;

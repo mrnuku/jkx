@@ -114,4 +114,9 @@ inline void MarkFire( idActor &actor, idEntity *target, bool second, bool rocket
 	}
 }
 
+inline void MarkSecondBlaster( idActor &actor, idEntity *target, bool up ) {
+	actor.spawnArgs.SetInt( "attackDelay", gameLocal.time + ( up ? 500 : 100 ) +
+											   jk2::RandomInteger( gameLocal.random, up ? 1501 : 401 ) );
+	MarkFire( actor, target, true, false, false );
+}
 }

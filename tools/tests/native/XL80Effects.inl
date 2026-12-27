@@ -16,11 +16,15 @@ static_assert( !jkx::ToggleOpticsSP( true, false, true, true ) );
 static_assert( !jkx::ToggleOpticsSP( false, true, true, true ) );
 static_assert( jkx::ToggleOpticsSP( true, false, false, true ) );
 
-// Scepter slam schedules two unconditional ripples and two close-up rings.
+static_assert( jkx::RepeaterRippleUp( false, true ) && !jkx::RepeaterRippleUp( false, false ) );
+static_assert( !jkx::RepeaterRippleUp( true, true ) && !jkx::RepeaterRippleUp( true, false ) );
+// Repeater concussion and scepter slam schedule two unconditional ripples and two close-up rings.
 static_assert( jkx::ImpactDelayJK3( 1, 2, 0, 700 ) == 350 );
 static_assert( !jkx::CylinderVisible( -1, 800 ) && jkx::CylinderVisible( 0, 800 ) );
 static_assert( jkx::CylinderVisible( 1150 - 350, 800 ) && !jkx::CylinderVisible( 1151 - 350, 800 ) );
 static_assert( !jkx::CylinderVisible( 0, 0 ) );
+static_assert( jkx::CylinderInView( false, -1, 1 ) && jkx::CylinderInView( true, 0, 16 ) );
+static_assert( !jkx::CylinderInView( true, -1, 144 ) && !jkx::CylinderInView( true, 1, 15 ) );
 static_assert( jkx::ImpactVisibleJK3( 550, 302500 ) && !jkx::ImpactVisibleJK3( 550, 302501 ) );
 static_assert( jkx::ThermalRadius( 60, 140, 50, 0.5f ) == 80 );
 static_assert( jkx::ThermalRadius( 2, 140, 90, 0.5f ) == 36.5f );

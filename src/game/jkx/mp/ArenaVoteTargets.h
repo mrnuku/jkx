@@ -4,6 +4,7 @@
 namespace jkx {
 bool ProposalMapMP( int index );
 bool ProposalFreeModeMP( int mode );
+bool ProposalTeamModeMP( bool objective );
 
 enum class voteModeMP_t {
 	INVALID,
@@ -36,6 +37,22 @@ constexpr voteModeMP_t VoteModeMP( gameVariant_t variant, int mode ) {
 // An ordinary Team DM map ballot must retain its original ruleset.
 constexpr bool SiegeVoteMP( gameVariant_t variant, bool currentSiege, gameTitle_t title, bool siege, bool team ) {
 	return variant == gameVariant_t::JK3MP && !currentSiege && title == GAME_JK3 && siege && team;
+}
+
+// Both objective modes run on Team DM. The explicit return selector
+// is valid only while actually playing the corresponding objective.
+constexpr bool TeamRuleVoteMP( gameVariant_t variant, bool currentObjective, gameTitle_t title, bool objective,
+							   bool saga, bool siege, bool team ) {
+	if ( !team || ( saga && siege ) || currentObjective == objective ) {
+		return false;
+	}
+	if ( variant == gameVariant_t::JK2MP ) {
+		return title == GAME_JK2 && !siege && saga == objective;
+	}
+	if ( objective ) {
+		return SiegeVoteMP( variant, currentObjective, title, siege, team );
+	}
+	return variant == gameVariant_t::JK3MP && title == GAME_JK3 && !saga && !siege;
 }
 
 // Academy SanitizeString2 is the case-sensitive fallback after the

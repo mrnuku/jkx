@@ -241,6 +241,7 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	}
 	if ( spawnArgs.GetInt( "showhealth" ) ) {
 		spawnArgs.SetInt( "maxhealth", health );
+		SendReticleJK3MP( -1 );
 	}
 	spawnArgs.SetInt( "respawnTime", gameLocal.time );
 	jkx::InitNPCLoadout( *this, jkx::gameVariant_t::JK3MP );
@@ -656,6 +657,7 @@ int jkxNPC::MindTrickJK3MP( idPlayer &caster, int rank ) {
 			spawnArgs.Set( "npc_team", !teams ? "neutral" : red ? "enemy" : "player" );
 			spawnArgs.Set( "npc_enemy_team", !teams ? "neutral" : red ? "player" : "enemy" );
 			spawnArgs.SetInt( "teamowner", !teams ? 3 : red ? 1 : 2 );
+			SendReticleJK3MP( -1 );
 		} else if ( reaction == jkx::trickReactionJK3MP_t::Confuse ) {
 			const bool gaze	 = lookTarget.GetEntity( ) && !lookTarget.GetEntity( )->entityNumber;
 			const bool alert = jkx::ConfusionVoiceJK3MP(
@@ -736,6 +738,9 @@ void jkxNPC::SendDisintegration( const idVec3 &point ) {
 }
 
 bool jkxNPC::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_RETICLE && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return ReceiveReticleJK3MP( time, msg );
+	}
 	if ( event == EVENT_STARTSOUNDSHADER && gameLocal.isClient && GetGameTitle( ) == jkx::GAME_JK3 &&
 		 msg.GetRemainingReadBits( ) == 40 && msg.GetData( )[ msg.GetSize( ) - 1 ] == SND_CHANNEL_BODY2 ) {
 		const char *motor = spawnArgs.GetString( "snd_motor", spawnArgs.GetString( "snd_probe_hover" ) );
@@ -1463,6 +1468,7 @@ void jkxNPC::ThinkJK3MP( ) {
 			spawnArgs.Set( "npc_team", spawnArgs.GetString( "charmPreviousSide" ) );
 			spawnArgs.Set( "npc_enemy_team", spawnArgs.GetString( "charmPreviousEnemy" ) );
 			spawnArgs.SetInt( "teamowner", spawnArgs.GetInt( "charmPreviousOwner" ) );
+			SendReticleJK3MP( -1 );
 			spawnArgs.Delete( "charmPreviousSide" );
 			spawnArgs.Delete( "charmPreviousEnemy" );
 			spawnArgs.Delete( "charmPreviousOwner" );

@@ -15,6 +15,12 @@ static_assert( !jkx::BeastFullCutJK3SP( false, 2 ) && jkx::BeastFullCutJK3SP( fa
 static_assert( !jkx::BeastFullCutJK3SP( true, 3 ) && jkx::BeastFullCutJK3SP( true, 4 ) );
 static_assert( jkx::RancorSwallowCutJK3SP( true, 0 ) && jkx::RancorSwallowCutJK3SP( false, 1 ) );
 static_assert( !jkx::RancorSwallowCutJK3SP( false, 0 ) && !jkx::RancorSwallowCutJK3SP( false, -1 ) );
+static_assert( jkx::WampaWaitToDropJK3SP( true, false, true, true ) );
+static_assert( !jkx::WampaWaitToDropJK3SP( true, true, false, true ) );
+static_assert( !jkx::WampaWaitToDropJK3SP( false, false, true, true ) );
+static_assert( jkx::WampaWaitToDropJK3SP( false, false, false, true ) );
+static_assert( !jkx::BeastSniffActiveJK3SP( 0, 0 ) && jkx::BeastSniffActiveJK3SP( 500, 500 ) );
+static_assert( !jkx::BeastSniffActiveJK3SP( 501, 500 ) );
 
 #include "src/game/jkx/ai/GalakPolicy.h"
 

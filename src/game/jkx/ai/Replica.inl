@@ -48,6 +48,11 @@ bool jkxNPC::ClientStale( ) {
 	shieldShell.Clear( );
 	if ( IsNetworkReplica( ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		ClearForceGlow( );
+		// Avoid showing the previous side between re-entry and acknowledgement.
+		spawnArgs.Delete( "teamowner" );
+		spawnArgs.Delete( "seekerOwnerId" );
+		spawnArgs.Delete( "maxhealth" );
+		spawnArgs.Delete( "showhealth" );
 		if ( spawnArgs.FindKey( "snd_motor" ) || spawnArgs.FindKey( "snd_probe_hover" ) ) {
 			StopSound( SND_CHANNEL_BODY2, false );
 		}
@@ -132,6 +137,7 @@ void jkxNPC::ReplayDroidHeadJK3MP( int clientNum ) const {
 }
 
 void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
+	SendReticleJK3MP( clientNum );
 	if ( GetGameTitle( ) == jkx::GAME_JK3 && ( spawnArgs.GetInt( "shockedUntil" ) > gameLocal.time ||
 											   spawnArgs.FindKey( "saber" ) || spawnArgs.GetBool( "force_rage" ) ) ) {
 		SendBodyPowerJK3MP( clientNum );
@@ -152,6 +158,52 @@ void jkxNPC::ReplayEquipmentJK3MP( int clientNum ) const {
 	}
 }
 
+void jkxNPC::SendReticleJK3MP( int clientNum ) const {
+	if ( !gameLocal.isServer || gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+		 GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return;
+	}
+	const int maximum =
+		jkx::ReticleMaximumJK3MP( spawnArgs.GetInt( "showhealth" ) != 0, spawnArgs.GetInt( "maxhealth" ) );
+	const int owner = spawnArgs.GetInt( "seekerOwnerId" );
+	// A restored neutral teamowner is significant even when it is zero.
+	if ( !maximum && !owner && !spawnArgs.FindKey( "teamowner" ) ) {
+		return;
+	}
+	// Current health is already in idAI's delta. Only the authored
+	// maximum and affiliation are absent when a damaged NPC enters PVS.
+	byte	 buffer[ 9 ];
+	idBitMsg msg;
+	msg.Init( buffer, sizeof( buffer ) );
+	msg.BeginWriting( );
+	msg.WriteByte( spawnArgs.GetInt( "teamowner" ) & 255 );
+	msg.WriteLong( maximum );
+	msg.WriteLong( owner );
+	if ( clientNum < 0 ) {
+		ServerSendInstanceEvent( EVENT_RETICLE, &msg, false, -1 );
+	} else {
+		ReplayNPCEventJK3MP( *this, clientNum, EVENT_RETICLE, &msg );
+	}
+}
+
+bool jkxNPC::ReceiveReticleJK3MP( int time, const idBitMsg &msg ) {
+	if ( !gameLocal.isClient || !IsNetworkReplica( ) ||
+		 !jkx::ReticleUpdateJK3MP( time, reticleSyncTime, msg.GetRemainingReadBits( ) ) ) {
+		return true;
+	}
+	const int side	  = msg.ReadByte( );
+	const int maximum = msg.ReadLong( );
+	const int owner	  = msg.ReadLong( );
+	if ( maximum < 0 || ( owner && ( owner & ( MAX_GENTITIES - 1 ) ) >= MAX_CLIENTS ) ) {
+		return true;
+	}
+	reticleSyncTime = time;
+	spawnArgs.SetInt( "teamowner", side );
+	spawnArgs.SetInt( "maxhealth", maximum );
+	spawnArgs.SetBool( "showhealth", maximum > 0 );
+	spawnArgs.SetInt( "seekerOwnerId", owner );
+	return true;
+}
 
 void jkxNPC::SendActorLookJK3MP( int clientNum ) const {
 	byte	 buffer[ 4 ];

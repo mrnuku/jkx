@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Academy character creation shows the original textured color choices and scrolling side panels. Regenerate Academy arena text to refresh existing menu assets.
+- Refresh the Heavy Repeater bundle to see alternate-fire impact rings. Academy multiplayer updates NPC targeting feedback when allegiance changes.
 - Academy character and saber selections now move their previews like the original menus. Moving off a vote button in either game clears its highlight without losing keyboard focus.
 - Multiplayer hosts now see the original roster frames and per-game arena order. Selecting a server refreshes its details. Academy character previews animate through pauses and respond to speech.
 - Right-click a multiplayer roster or difficulty row to cycle backward. Arena previews now use each game’s original proportions. Academy radar warns of incoming missiles with positional alarms. Refresh the Academy arena sound declarations to hear them.

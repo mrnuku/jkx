@@ -18212,6 +18212,42 @@ static bool PublishRepeaterBlast( const idStr &path, bool concussion ) {
 	return PublishGeneratedFile( path, effect.c_str( ), effect.Length( ) );
 }
 
+// Both archives use the same shock_ripple stages as Academy's scepter slam.
+// Keep the detached rings separate from the existing flash and shake.
+static bool RepeaterRings( assetSet_t &assets, idStr &definition ) {
+	const char		*path = "effects/repeater/concussion.efx";
+	assetReference_t source;
+	idList<byte>	 bytes;
+	if ( !assets.Find( path, source ) || !assets.Read( source, bytes, 65536 ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	idLexer lex( LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOFATALERRORS );
+	if ( !lex.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, path ) ) {
+		return false;
+	}
+	idToken type;
+	idStr	profile;
+	int		rings = 0;
+	while ( lex.ReadToken( &type ) ) {
+		if ( !type.Icmp( "Cylinder" ) ) {
+			if ( !ReadShockRipple( lex, rings, profile ) ) {
+				return false;
+			}
+		} else if ( !lex.SkipBracedSection( ) ) {
+			return false;
+		}
+	}
+	if ( lex.HadError( ) || !rings ) {
+		return false;
+	}
+	definition = "entityDef ripple/effects/jk2/repeater_concussion\n{\n\"spawnclass\" \"jkxThermalShockwave\"\n"
+				 "\"material\" \"jkx/repeater/shock_ripple\"\n\"constantAlpha\" \"1\"\n";
+	definition += va( "\"rings\" \"%d\"\n", rings );
+	definition += profile + "}\n";
+	return true;
+}
+
 static void ExportJK2PlayerRepeater( const char *base ) {
 	const idStr defPath		  = "def/player_repeater.def";
 	const idStr soundPath	  = "sound/player_repeater.sndshd";
@@ -18239,10 +18275,12 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 		success = owned.Num( ) > before;
 	}
 
-	const char *const imageSources[] = { "gfx/misc/spark.jpg", "gfx/effects/flare1.jpg", "gfx/effects/whiteflare.jpg",
-										 "gfx/effects/shock_ball.jpg", "gfx/hud/w_icon_repeater.tga" };
-	idStr			  bindings[ 5 ];
-	success						   = success && BindWeaponImages( assets, owned, imageSources, bindings );
+	const char *const imageSources[] = { "gfx/misc/spark.jpg",			"gfx/effects/flare1.jpg",
+										 "gfx/effects/whiteflare.jpg",	"gfx/effects/shock_ball.jpg",
+										 "gfx/hud/w_icon_repeater.tga", "gfx/effects/shock_ripple.jpg" };
+	idStr			  bindings[ 6 ];
+	idStr			  rings;
+	success = success && RepeaterRings( assets, rings ) && BindWeaponImages( assets, owned, imageSources, bindings );
 	const char *const cueNames[]   = { "fire", "alt_fire", "hit_wall", "alt_explode", "select" };
 	const char *const cueSources[] = { "fire.wav", "alt_fire.mp3", "hit_wall.mp3", "alt_explode.mp3", "select.mp3" };
 	idStr			  sounds;
@@ -18273,6 +18311,9 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 						 layerNames[ i ], bindings[ i ].c_str( ) );
 	}
 	materials += WeaponIconStage( "repeater", bindings[ 4 ] );
+	materials += "jkx/repeater/shock_ripple\n{\ntranslucent\nnoShadows\ntwoSided\n";
+	ShockRippleStages( materials, bindings[ 5 ] );
+	materials += "}\n";
 	if ( success ) {
 		success = PublishGeneratedFile( materialPath, materials.c_str( ), materials.Length( ) );
 		if ( success ) {
@@ -18351,7 +18392,8 @@ static void ExportJK2PlayerRepeater( const char *base ) {
 			owned.Append( path );
 		}
 	}
-	if ( success && PublishGeneratedFile( defPath, definition, sizeof( definition ) - 1 ) ) {
+	const idStr definitions = idStr( definition ) + rings;
+	if ( success && PublishGeneratedFile( defPath, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported native JK2 player Heavy Repeater bundle\n" );
 		return;
 	}

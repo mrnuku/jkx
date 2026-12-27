@@ -1,9 +1,21 @@
 #pragma once
 
 namespace jkx {
+// FX_RepeaterAltHitPlayer omits the direction in both campaigns. Both
+// arena implementations pass the same contact normal as a wall impact.
+constexpr bool RepeaterRippleUp( bool arena, bool actor ) {
+	return !arena && actor;
+}
+
 // FX_Add avoids freeing an effect until the clock passes its kill time.
 constexpr bool CylinderVisible( int age, int life ) {
 	return life > 0 && age >= 0 && age <= life;
+}
+
+// Only Academy MP delegates fixed-length cylinders to CParticle::Cull.
+// The original fx_nearCull value is already compared to squared distance.
+constexpr bool CylinderInView( bool academyArena, float forward, float distanceSquared ) {
+	return !academyArena || ( forward >= 0 && distanceSquared >= 16 );
 }
 
 // FxScheduler first culls a primitive against the view, then schedules

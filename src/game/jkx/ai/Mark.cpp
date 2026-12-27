@@ -125,7 +125,14 @@ bool jkxMark::Pain( idEntity *inflictor, idEntity *attacker, int damage, const i
 	if ( second ) {
 		StartSound( "snd_pain", SND_CHANNEL_BODY, 0, false, NULL );
 	}
-	if ( terminal ) {
+	// Both pain handlers test the accumulated damage state on every hit.
+	// A scripted guard can absorb the first self-damage without repairing
+	// either weapon. Mark II counts only pods with a resolved bolt.
+	if ( second && terminal ) {
+		spawnArgs.SetInt( "markPods", spawnArgs.GetInt( "markPods" ) + 1 );
+	}
+	if ( jkx::MarkTerminalHit( second, spawnArgs.GetInt( "markPods" ) > 0, spawnArgs.GetBool( "lost_l_arm" ),
+							   spawnArgs.GetBool( "lost_r_arm" ) ) ) {
 		Damage( gameLocal.world, gameLocal.world, vec3_origin, second ? "damage_mark_canister" : "damage_mark_failure",
 				health, INVALID_JOINT );
 	}
@@ -300,18 +307,15 @@ void jkxMark::AttackSecond( bool clear, int distance ) {
 				spawnArgs.SetInt( "markStance", static_cast<int>( jkx::markStance_t::DOWN ) );
 			}
 			break;
-		case jkx::markAction_t::FIRE:
-			if ( jkx::TimerDone( spawnArgs, "attackDelay", now ) ) {
-				const bool up = stance == jkx::markStance_t::UP;
-				spawnArgs.SetInt( "attackDelay",
-								  now + ( up ? 500 : 100 ) + jk2::RandomInteger( gameLocal.random, up ? 1501 : 401 ) );
-				jkx::MarkFire( *this, enemy.ent.GetEntity( ), Second( ), false, false );
-			} else if ( stance == jkx::markStance_t::UP ) {
-				Hunt( );
-			}
-			break;
 		default:
 			break;
+	}
+	const jkx::markAction_t blaster =
+		jkx::MarkBlasterAction( action, stance, clear, jkx::TimerDone( spawnArgs, "attackDelay", now ) );
+	if ( blaster == jkx::markAction_t::HUNT ) {
+		Hunt( );
+	} else if ( blaster == jkx::markAction_t::FIRE ) {
+		jkx::MarkSecondBlaster( *this, enemy.ent.GetEntity( ), stance == jkx::markStance_t::UP );
 	}
 }
 

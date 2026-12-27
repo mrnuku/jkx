@@ -68,4 +68,16 @@ constexpr markAction_t MarkAttack( markStance_t stance, bool clear, int distance
 	return advance ? markAction_t::FIRE : markAction_t::HOLD;
 }
 
+// Mark2_AttackDecision returns immediately when cover forces the droid
+// upright. Rising to pursue a visible enemy still calls Mark2_BlasterAttack
+// on that tick, using the short delay until the stand animation finishes.
+constexpr markAction_t MarkBlasterAction( markAction_t action, markStance_t stance, bool clear, bool ready ) {
+	if ( action != markAction_t::FIRE && !( action == markAction_t::GET_UP && clear ) ) {
+		return markAction_t::HOLD;
+	}
+	if ( ready ) {
+		return markAction_t::FIRE;
+	}
+	return stance == markStance_t::UP || action == markAction_t::GET_UP ? markAction_t::HUNT : markAction_t::HOLD;
+}
 }

@@ -57,13 +57,19 @@ static const char *VoteModeNameMP( const char *number ) {
 	}
 }
 
-static const char *VoteRuleMapMP( int rules ) {
-	const bool objective = rules < 0;
-	if ( !ArenaTeamsMP( ) || ( objective && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) ||
-		 ( !objective && gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" ) ) ) {
+enum class votePoolMP_t {
+	FREE,
+	OBJECTIVE,
+	TEAM
+};
+
+static const char *VoteRuleMapMP( int rules, votePoolMP_t pool = votePoolMP_t::FREE ) {
+	const bool team = pool != votePoolMP_t::FREE;
+	if ( !ArenaTeamsMP( ) ||
+		 ( !team && gameLocal.world && gameLocal.world->spawnArgs.GetBool( "predictionArsenal" ) ) ) {
 		return NULL;
 	}
-	const bool			 siege	 = jkx::SiegeJK3MP( );
+	const bool			 objective = team && gameLocal.mpGame.ObjectiveRoundMP( );
 	const mpMapDatabase &maps	 = mpMapHost.Database( );
 	const int			 current = maps.Find( gameLocal.GetMapName( ) );
 	if ( !mpMapHost.InstalledArena( current ) ) {
@@ -81,7 +87,7 @@ static const char *VoteRuleMapMP( int rules ) {
 	const char *token	 = NULL;
 	for ( int i = 0; i < maps.Num( ); ++i ) {
 		const mpMapEntry *entry = maps.Entry( i );
-		if ( !mpMapHost.InstalledArena( i ) || !maps.Supports( i, objective ? GAME_TDM : GAME_DM ) ||
+		if ( !mpMapHost.InstalledArena( i ) || !maps.Supports( i, team ? GAME_TDM : GAME_DM ) ||
 			 ( entry->flags & required ) != required ) {
 			continue;
 		}
@@ -89,13 +95,14 @@ static const char *VoteRuleMapMP( int rules ) {
 		if ( !map || jkx::ParseGameTitle( map->GetString( "title" ) ) != gameLocal.gameTitle ) {
 			continue;
 		}
-		if ( objective ? !jkx::SiegeVoteMP( gameLocal.GameVariant( ), siege, gameLocal.gameTitle,
-											map->GetBool( "Siege" ), map->GetBool( MPGameTypeName( GAME_TDM ) ) )
-					   : !jkx::FreeArenaMP( rules, gameLocal.gameTitle == jkx::GAME_JK3, map->GetBool( "DM" ),
-											map->GetBool( "Holocron" ), map->GetBool( "JediMaster" ) ) ) {
+		if ( team ? !jkx::TeamRuleVoteMP( gameLocal.GameVariant( ), objective, gameLocal.gameTitle,
+										  pool == votePoolMP_t::OBJECTIVE, map->GetBool( "Saga" ),
+										  map->GetBool( "Siege" ), map->GetBool( MPGameTypeName( GAME_TDM ) ) )
+				  : !jkx::FreeArenaMP( rules, gameLocal.gameTitle == jkx::GAME_JK3, map->GetBool( "DM" ),
+									   map->GetBool( "Holocron" ), map->GetBool( "JediMaster" ) ) ) {
 			continue;
 		}
-		if ( !objective && current == i && !token ) {
+		if ( !team && current == i && !token ) {
 			token = entry->token;
 		}
 		const int candidate = map->GetInt( "arenaOrder", "-1" );
@@ -108,7 +115,23 @@ static const char *VoteRuleMapMP( int rules ) {
 }
 
 static const char *VoteSiegeMapJK3MP( ) {
-	return VoteRuleMapMP( -1 );
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? VoteRuleMapMP( 0, votePoolMP_t::OBJECTIVE ) : NULL;
+}
+
+static const char *VoteTeamMapMP( const char *value ) {
+	if ( !idStr::Cmp( value, "TeamFFA" ) ) {
+		return VoteRuleMapMP( 0, votePoolMP_t::TEAM );
+	}
+	if ( !idStr::Cmp( value, "Siege" ) ) {
+		return VoteSiegeMapJK3MP( );
+	}
+	return !idStr::Cmp( value, "Saga" ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP
+			   ? VoteRuleMapMP( 0, votePoolMP_t::OBJECTIVE )
+			   : NULL;
+}
+
+bool jkx::ProposalTeamModeMP( bool objective ) {
+	return VoteRuleMapMP( 0, objective ? votePoolMP_t::OBJECTIVE : votePoolMP_t::TEAM ) != NULL;
 }
 
 bool jkx::ProposalFreeModeMP( int mode ) {
