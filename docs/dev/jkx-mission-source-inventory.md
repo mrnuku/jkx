@@ -2864,6 +2864,8 @@ Additional variants reviewed against `2909bd671`
 
 [Execute nested sequences and restore continuations](#scope-mission-sequence-dispatch)
 
+[XL2 nested task calls](#xl2-nested-task-calls) supersedes the earlier SP and MP findings below. The converter keeps this decision at the shared import boundary because both campaigns and Academy arena scripts use the same return semantics.
+
 - **JK2SP, JK3SP** · partial · `mission.sequence-dispatch.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody`. WriteIcarusBody emits direct calls for linked RUN destinations, preserving the owner. Nested calls from task bodies are rejected.
 - **JK3MP** · missing. CSequence::AddChild — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can execute nested sequences and restore continuations. Siege relay activation is independent.
 
@@ -3739,3 +3741,38 @@ Sequence and task dispatch remain partial. The task completion owner must
 retire the active group on FLUSH inside TASK, including a child RUN from
 that task. Check one completion, no caller continuation and preservation
 of independent pending groups before enabling this case.
+
+## XL2 nested task calls
+
+The earlier sequence-dispatch hold is resolved for JK2SP, JK3SP and
+JK3MP. JK2MP has no ICARUS manager. Raven 85f58467 and d71d53e8 and
+OpenJK 260c59c2 agree on these decisions.
+
+- ParseRun reads the filename from the command during routing. CheckRun
+  enters the associated sequence on that receiver. Normal completion
+  returns once. FLUSH removes that continuation after the child's tail.
+  Runtime BSET selection is a separate runner decision.
+- ParseTask registers the group on the receiver before execution. CheckDo
+  pushes the current group, sets one return link and pops the group on
+  TASK_END. An explicit wait still suspends the current sequence. A task
+  declaration in another task shares the same registry. AFFECT changes it.
+- In f5e3f4c6b ResolveTaskCalls checks the directed DO calls and identifies
+  required declarations before emission. Native Q4 script calls preserve
+  the group stack through waits. A zero continuation result unwinds enclosing
+  calls after FLUSH. Named WAIT never executes completed work again.
+  JKX rejects cycles and bounds task depth to 24 and linked RUN depth to 8.
+  These translator safeguards are independent of Raven's gameplay rules.
+
+Release and fresh LLVM 23.1.7 diagnostics passed. Native policy and RBSP
+fixtures passed. All three variants exercised nested DO, delayed joins,
+recursive rejection and a nested declaration calling a child RUN that
+flushes, waits and activates one target. These checks inspect generated
+script. Staged and linked client SHA-256
+CE3EE17213FE90FD1E7DA64604D5F4702BBCE9B394A714FDF08264399CE78F35.
+For live qualification interrupt a suspended child and check the receiver
+fires the final target once and neither caller resumes.
+
+Named-task and task-dispatch remain partial. The receiver completion owner
+must track concurrent asynchronous operations separately, including a
+nested group joined after movement and voice complete in either order.
+Check replacement of one operation while another is still pending.
