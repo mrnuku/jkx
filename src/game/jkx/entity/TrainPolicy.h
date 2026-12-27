@@ -13,6 +13,12 @@ constexpr bool TrainStarts( gameVariant_t variant, bool named, int flags ) {
 	return variant == gameVariant_t::JK2MP || !named || ( flags & 1 );
 }
 
+// Reached_Train leaves a hidden train hidden during an ordinary wait.
+// Only the detention fighter's Think_BeginMoving explicitly reveals it.
+constexpr bool TrainHiddenSP( int cornerFlags, bool delayed, bool wasHidden ) {
+	return ( cornerFlags & 2 ) || ( delayed && wasHidden );
+}
+
 constexpr bool TrainPathValid( gameVariant_t variant, int corners, bool closed ) {
 	return corners >= 2 && ( closed || variant != gameVariant_t::JK2MP );
 }

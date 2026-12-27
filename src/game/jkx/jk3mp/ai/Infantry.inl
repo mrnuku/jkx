@@ -5,6 +5,8 @@
 #include "BobaFett.h"
 #include "../../ai/StormtrooperTactics.h"
 #include "../../weapon/WeaponMelee.h"
+#include "../../weapon/BoltProjectile.h"
+#include "../../common/weapon/MissileBounce.h"
 
 namespace jkx {
 
@@ -43,6 +45,14 @@ static bool ShootJK3MP( jkxNPC &actor, const idDict &definition, weapon_t weapon
 		}
 	}
 	shot->Create( &actor, muzzle, direction );
+	if ( InfantryGrenadeJK3MP( weapon, alternate ) ) {
+		// WP_CreateFlechetteBouncyThing varies speed independently per shot.
+		jkxWeaponFire::PrepareProjectile( *shot, weapon, 0.0f, true );
+	} else if ( weapon == weapon_t::WP_FLECHETTE ) {
+		// Keep arena velocity and damage. PrepareProjectile selects the
+		// campaign's slower NPC pellet when the shooter isn't a player.
+		shot->spawnArgs.SetInt( "bounce_count", ShrapnelBounces( true, gameLocal.random.RandomInt( 4 ) ) );
+	}
 	shot->Launch( muzzle, direction, vec3_origin, 0, power );
 	jkxWeaponFire::FinishProjectile( *shot, weapon );
 	return true;
@@ -457,17 +467,22 @@ void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guid
 		return;
 	}
 	const jkx::weaponFireProfile_t profile = jkxWeaponFire::Profile( *this, weapon, alternate );
+	const bool					   grenade = jkx::InfantryGrenadeJK3MP( weapon, alternate );
+	const idVec3 start = grenade ? jkxBoltProjectile::TraceSetStart( *this, muzzle, weapon, true ) : muzzle;
 	bool						   fired   = false;
 	for ( int i = 0; i < profile.numProjectiles; ++i ) {
 		const float spread = jkx::InfantrySpreadJK3MP( weapon, i, profile.spread );
 		idVec3		shot   = direction;
-		if ( spread > 0 ) {
+		if ( grenade ) {
+			// WP_FlechetteAltFire uses the same upward arc as a player's shot.
+			shot = jkxWeaponFire::Direction( direction.ToMat3( ), 0.0f, true, true, i );
+		} else if ( spread > 0 ) {
 			idAngles angles = direction.ToAngles( );
 			angles.pitch += jk2::RandomFloat( gameLocal.random, -spread, spread );
 			angles.yaw += jk2::RandomFloat( gameLocal.random, -spread, spread );
 			shot = angles.ToForward( );
 		}
-		fired |= jkx::ShootJK3MP( *this, *definition, weapon, alternate, profile, muzzle, shot );
+		fired |= jkx::ShootJK3MP( *this, *definition, weapon, alternate, profile, start, shot );
 	}
 	if ( fired ) {
 		spawnArgs.SetInt( "weaponUntil",

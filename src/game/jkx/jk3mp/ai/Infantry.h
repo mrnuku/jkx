@@ -170,6 +170,12 @@ constexpr bool InfantryScoutJK3MP( bool chase, bool scripted, bool clear, int si
 	return chase && !scripted && !clear && sinceClear > 5000;
 }
 
+constexpr bool InfantryGrenadeJK3MP( weapon_t weapon, bool alternate ) {
+	// Both shots of the alternate volley are grenades. Neither uses the
+	// straight first pellet or the remaining primary pellets' scatter.
+	return weapon == weapon_t::WP_FLECHETTE && alternate;
+}
+
 constexpr float InfantrySpreadJK3MP( weapon_t weapon, int index, float spread ) {
 	// WP_FlechetteMainFire always sends the first pellet down the crosshair.
 	return weapon == weapon_t::WP_FLECHETTE ? ( index == 0 ? 0.0f : 4.0f ) : spread;

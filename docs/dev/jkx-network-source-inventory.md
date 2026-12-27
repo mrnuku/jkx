@@ -1146,3 +1146,9 @@ Raven G_BounceMissile switches reflected shrapnel to gravity. The world speed ev
 ### XL405 More Video and arena admission
 
 SV_DirectConnect in the pinned JK2MP and JK3MP servers checks challenge latency outside LAN. OpenJK removed the ping filter. Classic Advanced edits both limits and Academy reconnect delay. JKX samples the first valid connect per challenge, preserves native retry handling and keeps the two-second reconnect floor. Validate remote rejection and repeated prompts live. Downloads remain disabled.
+
+### XL410 Classic menus and arena effects
+
+Both MP CG_Special paths call FX_DrawPortableShield each visible frame. Retain each native oriented line for 50 ms with its own pain shader. Viewer and instance gating, expiry, pause and restart govern scope. The native pool isolates lines from unrelated effect eviction. Verify overlapping samples, damage, expiry, late join and free or follow spectators live.
+
+Academy MP g_misc and Q3_Play permit a named misc_model_breakable to receive AFFECT and PLAY_ROFF. Use authored visual angles in script reads, writes, first frame and loop. Server Think advances playback. Native static pose encoding carries visual orientation without rotating the collision box. SET frame cases in codemp g_ICARUScb explicitly reject SP frame operations. No retail MP PLAY_ROFF caller located. Test custom receiver, replacement and late join. Brush receivers, remote cues and ET_NPC rig setup remain separate.

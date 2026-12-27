@@ -14,6 +14,7 @@
 #include "jkx/entity/BinaryPolicy.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/entity/BreakableModel.h"
+#include "jkx/jk3mp/ArenaModel.h"
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/LooseSaber.h"
@@ -1659,6 +1660,14 @@ static void PlayRoffNote( idEntity &mover, const char *note, const idVec3 &origi
 	gameLocal.Warning( "Unavailable ROFF note '%s' on '%s'", note, mover.GetName( ) );
 }
 
+static void SetRoffAngles( idEntity &owner, const idAngles &angles ) {
+	if ( owner.IsType( jkxArenaModel::Type ) ) {
+		static_cast<jkxArenaModel &>( owner ).SetModelAngles( angles );
+	} else {
+		owner.SetAngles( angles );
+	}
+}
+
 void idEntity::UpdateRoff( ) {
 	const int	  clip	   = spawnArgs.GetInt( "roff_clip" );
 	const bool	  arena	   = gameLocal.isMultiplayer;
@@ -1713,7 +1722,7 @@ void idEntity::UpdateRoff( ) {
 				spawnArgs.SetInt( "roff_start", gameLocal.time );
 				spawnArgs.SetInt( "roff_next_note", 0 );
 				SetOrigin( restart );
-				SetAngles( facing );
+				SetRoffAngles( *this, facing );
 				return;
 			}
 		}
@@ -1726,7 +1735,7 @@ void idEntity::UpdateRoff( ) {
 	angle.Lerp( data.GetVector( va( "roff_%d_%d_ang", clip, first ) ),
 				data.GetVector( va( "roff_%d_%d_ang", clip, second ) ), fraction );
 	SetOrigin( base + origin * axis );
-	SetAngles( angles + idAngles( angle.x, angle.y, angle.z ) );
+	SetRoffAngles( *this, angles + idAngles( angle.x, angle.y, angle.z ) );
 	if ( elapsed == duration ) {
 		spawnArgs.SetInt( "roff_active", 0 );
 		spawnArgs.SetInt( "roff_complete", 1 );
@@ -1775,7 +1784,9 @@ void idEntity::Event_StartPropRoff( const char *path ) {
 	if ( spawnArgs.GetBool( "roff_active" ) ) {
 		UpdateRoff( );
 	}
-	idThread::ReturnInt( BeginRoff( clip, caller->GetCinematicScope( ), GetPhysics( )->GetAxis( ).ToAngles( ) ) );
+	const idMat3 &axis =
+		IsType( jkxArenaModel::Type ) ? static_cast<jkxArenaModel *>( this )->ModelAxis( ) : GetPhysics( )->GetAxis( );
+	idThread::ReturnInt( BeginRoff( clip, caller->GetCinematicScope( ), axis.ToAngles( ) ) );
 }
 
 void idEntity::ThinkRoffProp( ) {

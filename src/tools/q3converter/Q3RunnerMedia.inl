@@ -464,7 +464,15 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "misc/genrings", GENERATOR_RINGS, false, true, true },
 												{ "env/vbolt", VBOLT, false, true, true },
 												{ "env/pool", POOL, true, false, true },
-												{ "env/pool2", POOL, true, false, true } };
+												{ "env/pool2", POOL, true, false, true },
+												{ "explosions/wedge_explosion1", EXPLOSION, false, true, true },
+												{ "explosion1", EXPLOSION, true, false, true },
+												{ "explosions/explosion1", EXPLOSION, false, true, true },
+												{ "bluesparks", SPARK, true, false, true },
+												{ "sparks/bluesparks", SPARK, false, true, true },
+												{ "sparks/spark_nosnd", SPARK, false, true, true },
+												{ "volumetric/steam_jet", EXPLOSION, false, true, true },
+												{ "black_smoke2", PARTICLES, true, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -561,8 +569,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 				case SPARK:
 				case EXPLOSION:
 				case ION:
-					ok = ExportRunnerExplosion( assets, root, entry.path, entry.graph == ION, multiplayer, work, output,
-												owned );
+					ok = ExportRunnerExplosion( base, assets, root, entry.path, entry.graph == ION, multiplayer, work,
+												output, owned );
 					break;
 			}
 			if ( !ok ) {

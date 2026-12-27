@@ -37,6 +37,16 @@ static_assert( jkx::ShieldFieldReplayMP( 0, 7, true ) == jkx::shieldReplayMP_t::
 static_assert( jkx::ShieldFieldReplayMP( 7, 3, true ) == jkx::shieldReplayMP_t::Apply );
 static_assert( jkx::ShieldFieldReplayMP( 7, 7, true ) == jkx::shieldReplayMP_t::Ignore );
 static_assert( jkx::ShieldFieldReplayMP( 7, 8, true ) == jkx::shieldReplayMP_t::Ignore );
+// A 16 ms draw cadence can leave four simultaneous lines with different pain states.
+static_assert( jkx::ShieldLineActiveMP( 100, 149 ) && jkx::ShieldLineActiveMP( 116, 149 ) &&
+			   jkx::ShieldLineActiveMP( 132, 149 ) && jkx::ShieldLineActiveMP( 148, 149 ) );
+static_assert( !jkx::ShieldLineActiveMP( 100, 150 ) && jkx::ShieldLineActiveMP( 116, 150 ) );
+static_assert( !jkx::ShieldLineActiveMP( 100, 99 ) );
+static_assert( jkx::EmitShieldLineMP( false, false, false, 1, 1 ) );
+static_assert( !jkx::EmitShieldLineMP( true, false, false, 1, 1 ) );
+static_assert( !jkx::EmitShieldLineMP( false, true, false, 1, 1 ) );
+static_assert( !jkx::EmitShieldLineMP( false, false, true, 1, 1 ) );
+static_assert( !jkx::EmitShieldLineMP( false, false, false, 1, 2 ) );
 static_assert( jkx::ShieldSMP( 0 ) == 1 && jkx::ShieldTMP( 0 ) == 0 );
 static_assert( jkx::ShieldSMP( 1 ) == 1 && jkx::ShieldTMP( 1 ) == 1 );
 static_assert( jkx::ShieldSMP( 2 ) == 0 && jkx::ShieldTMP( 2 ) == 1 );

@@ -108,6 +108,7 @@ struct predictionState_t {
 class jkxArenaEmplaced;
 class jkxMount;
 class jkxSiegeItem;
+class jkxShieldLinesMP;
 
 class jkxMultiplayerPlayer : public idPlayer {
 public:
@@ -168,6 +169,7 @@ public:
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
 	~jkxMultiplayerPlayer( ) override;
 	void Spawn( );
+	void Restart( ) override;
 	void SetupGameModelMP( bool forceReload, bool loadNow = false );
 	static void LoadDeferredPlayers( );
 	static void LoadDeferredAfterAddBot( const char *name );
@@ -892,6 +894,7 @@ private:
 	void PresentTeamPowerMP( );
 	void ClearTeamPowerMP( );
 	idList<qhandle_t> sightHandles;
+	jkxShieldLinesMP *shieldLines = NULL;
 	void RunSaberThrow( const usercmd_t &cmd );
 	void ReleaseDownedSaber( );
 	idEntityPtr<idEntity> downedSaber;

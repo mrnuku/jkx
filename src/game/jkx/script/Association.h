@@ -42,10 +42,15 @@ void ReleaseScriptAlias( const idEntity &entity );
 
 // AFFECT can address an alias, while a behavior can run on its own
 // unnamed receiver. A bare targetname alone does not register with ICARUS.
-constexpr bool RoffReceiverJK3MP( bool tracks, bool alias, bool behavior ) {
-	return tracks && ( alias || behavior );
+constexpr bool ScriptPoseJK3MP( bool alias, bool behavior ) {
+	return alias || behavior;
 }
 
+constexpr bool RoffReceiverJK3MP( bool tracks, bool alias, bool behavior ) {
+	return tracks && ScriptPoseJK3MP( alias, behavior );
+}
+
+bool ScriptPoseJK3MP( const idEntity &entity );
 bool RoffReceiverJK3MP( const idEntity &entity );
 
 } // namespace jkx

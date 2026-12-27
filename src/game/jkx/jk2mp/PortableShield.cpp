@@ -11,15 +11,91 @@ CLASS_DECLARATION( idEntity, jkxPortableShield )
 EVENT( EV_Touch, jkxPortableShield::Event_Touch )
 END_CLASS
 
+// The field owns the first reference. A line can outlive a snapshot
+// correction, an owner passing through the shield, or the shield itself.
+struct jkxShieldMeshMP {
+	idRenderModel *model;
+	int			   references = 1;
+
+	void Release( ) {
+		if ( --references == 0 ) {
+			renderModelManager->FreeModel( model );
+			delete this;
+		}
+	}
+};
+
+void jkxShieldLinesMP::ReleaseFirst( ) {
+	gameRenderWorld->FreeEntityDef( lines[ 0 ].handle );
+	lines[ 0 ].mesh->Release( );
+	lines.RemoveIndex( 0 );
+}
+
+jkxShieldLinesMP::~jkxShieldLinesMP( ) {
+	while ( lines.Num( ) ) {
+		ReleaseFirst( );
+	}
+}
+
+void jkxShieldLinesMP::Shift( int deltaMsec ) {
+	pausedFrame = gameLocal.framenum;
+	for ( int i = 0; i < lines.Num( ); ++i ) {
+		mpMatchShiftTimeOrigin( lines[ i ].start, deltaMsec );
+	}
+}
+
+void jkxShieldLinesMP::Draw( int viewInstance ) {
+	const int  now	  = gameLocal.GetPresentationTimeMsec( );
+	const bool paused = pausedFrame == gameLocal.framenum || gameLocal.mpGame.IsGameplayFrozen( ) ||
+						gameLocal.IsPresentationMenuPaused( );
+	const bool reset = instance != viewInstance || ( lines.Num( ) && !paused && now < lines[ lines.Num( ) - 1 ].start );
+	while ( lines.Num( ) && ( reset || ( !paused && !jkx::ShieldLineActiveMP( lines[ 0 ].start, now ) ) ) ) {
+		ReleaseFirst( );
+	}
+	instance = viewInstance;
+	if ( paused ) {
+		return;
+	}
+
+	// CG_Special / FX_DrawPortableShield emit once per drawn frame. Each
+	// emission keeps its own damage shader, including during ShieldPain.
+	for ( idEntity *ent = gameLocal.activeEntities.Next( ); ent; ent = ent->activeNode.Next( ) ) {
+		if ( !ent->IsType( jkxPortableShield::Type ) ||
+			 !jkx::EmitShieldLineMP( paused, ent->IsHidden( ), ent->fl.networkStale, ent->GetInstance( ), instance ) ) {
+			continue;
+		}
+		jkxPortableShield &shield = *static_cast<jkxPortableShield *>( ent );
+		if ( !shield.field ) {
+			continue;
+		}
+		// Both retail local-entity pools recycle the oldest of 512 entries.
+		if ( lines.Num( ) == 512 ) {
+			ReleaseFirst( );
+		}
+		renderEntity_t image = { };
+		image.hModel		 = shield.field->model;
+		image.bounds		 = shield.GetRenderEntity( )->bounds;
+		image.origin		 = shield.GetPhysics( )->GetOrigin( );
+		image.axis.Identity( );
+		image.noShadow							 = true;
+		image.shaderParms[ SHADERPARM_RED ]		 = image.shaderParms[ SHADERPARM_GREEN ] =
+			image.shaderParms[ SHADERPARM_BLUE ] = image.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
+		image.shaderParms[ SHADERPARM_MODE ] = shield.fieldState & jkx::shieldDamageMP ? 1 : 0;
+		const qhandle_t handle				 = gameRenderWorld->AddEntityDef( &image );
+		if ( handle >= 0 ) {
+			++shield.field->references;
+			lines.Append( line_t{ shield.field, handle, now } );
+		}
+	}
+}
+
 jkxPortableShield::~jkxPortableShield( ) {
 	FreeField( );
 }
 
 void jkxPortableShield::FreeField( ) {
 	if ( field ) {
-		FreeModelDef( );
-		renderEntity.hModel = NULL;
-		renderModelManager->FreeModel( field );
+		field->Release( );
 		field = NULL;
 	}
 }
@@ -117,10 +193,13 @@ void jkxPortableShield::BuildField( ) {
 	bounds[ 1 ].z = jkx::ShieldUpperClipMP( height, alongX );
 	GetPhysics( )->SetClipModel( new idClipModel( idTraceModel( bounds ) ), 1.0f );
 	GetPhysics( )->SetContents( 0 );
+	// Retain the field bounds for network PVS tests without a persistent render def.
+	renderEntity.bounds = bounds;
 	if ( !gameLocal.isServer || gameLocal.isListenServer ) {
-		field = renderModelManager->AllocModel( );
-		field->InitEmpty( "_portable_shield" );
-		srfTriangles_t *quad	  = field->AllocSurfaceTriangles( 4, 6 );
+		field		 = new jkxShieldMeshMP;
+		field->model = renderModelManager->AllocModel( );
+		field->model->InitEmpty( "_portable_shield" );
+		srfTriangles_t *quad	  = field->model->AllocSurfaceTriangles( 4, 6 );
 		quad->numVerts			  = 4;
 		quad->numIndexes		  = 6;
 		quad->bounds			  = bounds;
@@ -143,10 +222,8 @@ void jkxPortableShield::BuildField( ) {
 		const char	  *key	   = GetGameTitle( ) == jkx::GAME_JK3 ? "mtr_field_jk3" : "mtr_field_jk2";
 		surface.shader		   = declManager->FindMaterial( spawnArgs.GetString( key ) );
 		surface.geometry	   = quad;
-		field->AddSurface( surface );
-		renderEntity.hModel	  = field;
-		renderEntity.bounds	  = quad->bounds;
-		renderEntity.noShadow = true;
+		field->model->AddSurface( surface );
+		renderEntity.bounds = quad->bounds;
 	}
 }
 
@@ -182,7 +259,6 @@ void jkxPortableShield::DamageField( bool damaged ) {
 	// the damage shader. ShieldThink clears it after the last pain.
 	if ( damaged != ( ( fieldState & jkx::shieldDamageMP ) != 0 ) ) {
 		fieldState ^= jkx::shieldDamageMP;
-		SetShaderParm( SHADERPARM_MODE, damaged ? 1 : 0 );
 		SendFieldStateMP( -1 );
 	}
 }
@@ -218,7 +294,6 @@ bool jkxPortableShield::ClientReceiveEvent( int event, int time, const idBitMsg 
 			GetPhysics( )->SetContents( IsHidden( ) ? 0 : CONTENTS_SOLID );
 			UpdateVisuals( );
 		}
-		SetShaderParm( SHADERPARM_MODE, fieldState & jkx::shieldDamageMP ? 1 : 0 );
 		return true;
 	}
 	return idEntity::ClientReceiveEvent( event, time, msg );

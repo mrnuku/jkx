@@ -1,5 +1,26 @@
 #pragma once
 
+struct jkxShieldMeshMP;
+
+class jkxShieldLinesMP {
+public:
+	~jkxShieldLinesMP( );
+	void Draw( int instance );
+	void Shift( int deltaMsec );
+
+private:
+	struct line_t {
+		jkxShieldMeshMP *mesh;
+		qhandle_t		 handle;
+		int				 start;
+	};
+
+	idList<line_t> lines;
+	int			   pausedFrame = -1;
+	int			   instance	   = -1;
+	void ReleaseFirst( );
+};
+
 class jkxPortableShield : public idEntity {
 public:
 	CLASS_PROTOTYPE( jkxPortableShield );
@@ -28,6 +49,7 @@ public:
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 
 private:
+	friend class jkxShieldLinesMP;
 	void Event_Touch( idEntity *other, trace_t *trace );
 	void RemoveField( );
 	void CreateShield( );
@@ -43,5 +65,5 @@ private:
 	int					  fieldState  = 0;
 	bool				  alongX	 = false;
 	bool				  siege		  = false;
-	idRenderModel		 *field		 = NULL;
+	jkxShieldMeshMP		 *field		  = NULL;
 };

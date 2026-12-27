@@ -11,6 +11,7 @@
 #include "jkx/sp/ActorScale.h"
 #include "jkx/sp/camera/SecurityViewCamera.h"
 #include "jkx/jk3mp/ai/ActorState.h"
+#include "jkx/jk3mp/ArenaModel.h"
 #include "jkx/jk3mp/entity/PropScale.h"
 #include "jkx/entity/BrushModel.h"
 #include "jkx/sp/script/FramePolicy.h"

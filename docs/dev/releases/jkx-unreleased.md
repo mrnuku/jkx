@@ -2,6 +2,10 @@
 
 ## Siege and campaign combat
 
+- Classic Setup keeps the selected section highlighted. Academy’s menu movie continues into New Game and reopens at full size.
+- Multiplayer shield hits retain their short overlapping flashes. Academy NPCs launch flechette grenades on independent arcs.
+- Reconvert affected maps for restored smoke, sparks, steam and explosions, including the T2 Wedge sequence.
+
 - Classic campaign Setup restores the original panel artwork, highlighted rows and video restart prompts.
 - Seekers explode when destroyed. Reconvert older map profiles for their death effect. Outcast’s Valley conversion now includes the animated pool effects.
 - Academy multiplayer pilots respect their mount’s view limits. Pausing a match also pauses mounted weapon cooldowns and ammo recharge.

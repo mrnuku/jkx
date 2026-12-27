@@ -1,7 +1,10 @@
 #include "../../Game_local.h"
 #include "ArenaModel.h"
+#include "../../physics/StaticSnapshot.h"
+#include "../script/Association.h"
 
 CLASS_DECLARATION( idEntity, jkxArenaModel )
+EVENT( EV_StartNamedRoff, jkxArenaModel::Event_StartPropRoff )
 END_CLASS
 
 void jkxArenaModel::Spawn( ) {
@@ -33,6 +36,12 @@ void jkxArenaModel::Spawn( ) {
 		}
 	}
 	idPhysics *hull = GetPhysics( );
+	// AFFECT can target a named prop even though SP_misc_model_breakable
+	// does not install a use callback. Resolve the same keys on both peers.
+	scriptPose = jkx::ScriptPoseJK3MP( *this );
+	if ( scriptPose && jkx::RoffReceiverJK3MP( *this ) ) {
+		spawnArgs.SetBool( "roff_named_mp", true );
+	}
 	modelAxis		= hull->GetAxis( );
 	hull->SetAxis( mat3_identity );
 	hull->SetClipBox( bounds, 1 );
@@ -57,6 +66,23 @@ void jkxArenaModel::Spawn( ) {
 	UpdateVisuals( );
 }
 
+void jkxArenaModel::Think( ) {
+	if ( gameLocal.isServer && ( thinkFlags & TH_THINK ) && spawnArgs.GetBool( "roff_named_mp" ) ) {
+		if ( spawnArgs.GetBool( "roff_active" ) ) {
+			UpdateRoff( );
+		}
+		if ( !spawnArgs.GetBool( "roff_active" ) ) {
+			BecomeInactive( TH_THINK );
+		}
+	}
+	idEntity::Think( );
+}
+
+void jkxArenaModel::SetModelAngles( const idAngles &angles ) {
+	modelAxis = angles.ToMat3( );
+	UpdateVisuals( );
+}
+
 bool jkxArenaModel::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 	// The model can turn without rotating its Quake III axis-aligned box.
 	origin = vec3_origin;
@@ -65,10 +91,28 @@ bool jkxArenaModel::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) 
 }
 
 void jkxArenaModel::WriteToSnapshot( idBitMsgDelta &msg ) const {
+	if ( scriptPose ) {
+		// ET_GENERAL sends currentAngles for the model. The unbound box
+		// follows currentOrigin only, so never turn the physics object.
+		idStaticPState pose;
+		pose.localOrigin = pose.origin = GetPhysics( )->GetOrigin( );
+		pose.localAxis = pose.axis = modelAxis;
+		WriteStaticPoseSnapshot( msg, pose );
+		return;
+	}
 	GetPhysics( )->WriteToSnapshot( msg );
 }
 
 void jkxArenaModel::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	if ( scriptPose ) {
+		idStaticPState pose;
+		if ( ReadStaticPoseSnapshot( msg, pose ) && msg.HasChanged( ) ) {
+			modelAxis = pose.axis;
+			SetOrigin( pose.origin );
+			UpdateVisuals( );
+		}
+		return;
+	}
 	GetPhysics( )->ReadFromSnapshot( msg );
 	if ( msg.HasChanged( ) ) {
 		UpdateVisuals( );

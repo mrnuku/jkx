@@ -30,6 +30,15 @@ constexpr int ShieldPositiveEdgeMP( int width ) {
 // extents. Only the two discarded low bits and ShieldPain are missing.
 constexpr int shieldDamageMP = 4;
 
+// Both releases give LE_OLINE a constant width and full alpha until expiration.
+constexpr bool ShieldLineActiveMP( int start, int now ) {
+	return now >= start && now - start < 50;
+}
+
+constexpr bool EmitShieldLineMP( bool paused, bool hidden, bool stale, int instance, int viewInstance ) {
+	return !paused && !hidden && !stale && instance == viewInstance;
+}
+
 constexpr int ShieldFieldStateMP( int width, int height, bool damaged ) {
 	return ( width & 1 ) | ( ( height & 1 ) << 1 ) | ( damaged ? shieldDamageMP : 0 );
 }

@@ -6449,3 +6449,7 @@ OpenJK code/game/NPC_stats.cpp NPC_ParseParms retains horizontal FOV but halves 
 ### XL409 Classic Setup and gameplay
 
 Raven DeathFX in codeJK2, code and codemp dispatches CLASS_SEEKER at currentOrigin with the upwards small explosion. The two env/small_explode sources match. Map profiles and the deployable bind fx_seeker_death. NPC death and deployed self damage converge on the same presentation helper. The SP camera check survives the native freeze but passive and BS_CINEMATIC actors keep their order. Academy MP uses the existing PVS effect event. Check exhaustion, interruption, restoration and one visible burst per death. Other droid effects and missing event samples remain separate.
+
+### XL410 Classic menus and arena effects
+
+Academy MP WP_FlechetteMainFire and AltFire give primary pellets 5 to 8 bounces. Trace the alternate origin once and sample both grenade launches independently at 700 to 1400 speed, 8 to 12 degrees lift and two degrees yaw either way. Check shoot distance, blast safety and replicas live. The shipped SP_NPC_Jedi trainer and ordinary Jedi pair precede OpenJK random modular students.

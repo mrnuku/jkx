@@ -11813,9 +11813,9 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			gui->SetStateBool( "jk.video2", more );
 			Session_CampaignOptions( gui, setupTitle == 3, row );
 			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
-													: row			? "sound/jk3/interface/button1"
-																	: "jk3/hud_select" );
+				menuSoundWorld->PlayShaderDirectly( setupTitle == 2	   ? "sound/jk2/interface/button1"
+													: row && row != 35 ? "sound/jk3/interface/button1"
+																	   : "jk3/hud_select" );
 			}
 			gui->StateChanged( common->GetPresentationTime( ) );
 			return;

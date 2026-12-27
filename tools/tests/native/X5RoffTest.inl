@@ -11,5 +11,8 @@ static_assert( jkx::RoffNoteCount( 3, true ) == 1 && jkx::RoffNoteCount( 3, fals
 static_assert( !jkx::RoffClientCues( true, false, false ) && jkx::RoffClientCues( false, false, false ) );
 static_assert( jkx::RoffReceiverJK3MP( true, true, false ) && jkx::RoffReceiverJK3MP( true, false, true ) );
 static_assert( !jkx::RoffReceiverJK3MP( false, true, true ) && !jkx::RoffReceiverJK3MP( true, false, false ) );
+// An addressed arena prop can take SET_ANGLES without having a ROFF bank.
+static_assert( jkx::ScriptPoseJK3MP( true, false ) && !jkx::RoffReceiverJK3MP( false, true, false ) );
+static_assert( jkx::ScriptPoseJK3MP( false, true ) && !jkx::ScriptPoseJK3MP( false, false ) );
 static_assert( jkx::NextModelFrame( 3, 5, 2 ) == 2 && jkx::ModelFramePendingSP( 2, 2, true ) );
 static_assert( jkx::NextModelFrame( 2, 5, 2, true ) == 5 && jkx::NextModelFrame( 5, 5, 2 ) == 4 );

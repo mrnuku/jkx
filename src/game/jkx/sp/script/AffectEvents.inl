@@ -22,15 +22,18 @@ static bool HasScriptBehavior( const idDict &args ) {
 	return false;
 }
 
-bool jkx::RoffReceiverJK3MP( const idEntity &entity ) {
+bool jkx::ScriptPoseJK3MP( const idEntity &entity ) {
 	// Compute on both peers from initial map keys, before server-only
 	// association or BSET replacement. The converter numbers tracks from 0.
 	if ( !gameLocal.world || gameLocal.GameVariant( ) != gameVariant_t::JK3MP || entity.GetGameTitle( ) != GAME_JK3 ) {
 		return false;
 	}
-	return RoffReceiverJK3MP( *gameLocal.world->spawnArgs.GetString( "roff_0_name" ) != 0,
-							  *entity.spawnArgs.GetString( "source_script_targetname" ) != 0,
-							  HasScriptBehavior( entity.spawnArgs ) );
+	return ScriptPoseJK3MP( *entity.spawnArgs.GetString( "source_script_targetname" ) != 0,
+							HasScriptBehavior( entity.spawnArgs ) );
+}
+
+bool jkx::RoffReceiverJK3MP( const idEntity &entity ) {
+	return ScriptPoseJK3MP( entity ) && *gameLocal.world->spawnArgs.GetString( "roff_0_name" ) != 0;
 }
 
 void jkx::AssociateScriptAlias( idEntity &entity ) {

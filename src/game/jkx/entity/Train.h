@@ -1,5 +1,10 @@
 #pragma once
 
+namespace jkx {
+idEntity *BoundTrainModel( idEntity &owner );
+void SyncTrainVisibility( idEntity &owner );
+}
+
 class jkxTrain : public idMover {
 public:
 	CLASS_PROTOTYPE( jkxTrain );

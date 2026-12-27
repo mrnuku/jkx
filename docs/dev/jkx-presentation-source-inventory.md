@@ -9400,3 +9400,19 @@ Outcast Valley uses two env/pool and one env/pool2 runners. The converter produc
 Academy MP PM_VehicleViewAngles applies lookPitch to ground pilots, including swoops and Tauntauns. Use the actual seat and life for both simulation and prediction, adjust command deltas on clamp and leave passengers free. SP retains walker bounds. Check immediate reversal at the authored limits. Terrain handling, impact debounce replication and passenger viewpoint checks remain separate.
 
 Academy MP pauses shift pending gunReady clocks and both weapon and turret bank recharge origins. The inclusive recharge edge is distinct from strict muzzle readiness. Command weapon time already stops. Check mid-volley pause, first recharge and passenger fire live. This does not resolve missing muzzle media or change snapshots.
+
+### XL410 Classic menus and arena effects
+
+Raven ui/main.menu and newgame_first.menu share gfx/menus/videologo. OpenJK tr_shader videoMap loops silently and Window_CloseCinematic handles window movies separately. One retained RmlUi element keeps the JA01 decoder through the 150 ms collapse, releases on hide and restores the 256-square rectangle for reopening. Back cancels the animation. No authored Outcast campaign movie window was found. Both use native menu movie sizing and teardown independently of campaign cameras. Verify staged JA01 and title switching live.
+
+Both ui/setup.menu definitions use setitemcolor to keep selected side text white when focus moves. Bind the section separately from the mouse glow, including Defaults. Restore More Video focus from video2 and route Academy row 35 to sub_select like the other section buttons. Check focus after returning from child panels and the sound mix.
+
+Both MP CG_Special paths call FX_DrawPortableShield each visible frame. Retain each native oriented line for 50 ms with its own pain shader. Viewer and instance gating, expiry, pause and restart govern scope. The native pool isolates lines from unrelated effect eviction. Verify overlapping samples, damage, expiry, late join and free or follow spectators live.
+
+Runner conversion covers the fourteen Wedge explosion stages, shockwave length, coupled radius envelopes and terminal sheets. Seven additional graphs cover 114 BSP runner references across both campaigns, including matching explosion1 and bluesparks, smoke alias, silent sparks and steam jets. Academy MP dustFall uses fallingrocks attenuation at 256 to 1506 for 74 placements. Check timing, repeated births, additive art and distance rolloff after conversion. Arbitrary attached graphs remain open.
+
+Academy RB_SurfaceCylinder uses size2 and T=1 at the exhaust bolt and size and T=0 at the signed far end. Choose detail per midpoint and view and preserve random sampling before culling. Check both rider views and distant visibility. MP attached lifetime remains separate.
+
+Academy MP g_misc and Q3_Play permit a named misc_model_breakable to receive AFFECT and PLAY_ROFF. Use authored visual angles in script reads, writes, first frame and loop. Server Think advances playback. Native static pose encoding carries visual orientation without rotating the collision box. SET frame cases in codemp g_ICARUScb explicitly reject SP frame operations. No retail MP PLAY_ROFF caller located. Test custom receiver, replacement and late join. Brush receivers, remote cues and ET_NPC rig setup remain separate.
+
+Reached_Train and CG_Mover keep secondary geometry on the parent visibility and shader clock. Propagate script hide and path arrival to bound train_model only. Preserve brush frame timing when the attached GLM advances. All seven stock GLM trains are Outcast, six mine carts and the swamp glider. XL402 already supplied their animation export. Check cart frames [0,11) and [11,22), glider [0,39), waits and mid-run restore.

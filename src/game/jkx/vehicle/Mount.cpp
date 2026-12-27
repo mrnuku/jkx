@@ -30,6 +30,7 @@
 #include "../weapon/WeaponFire.h"
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/WeaponThermal.h"
+#include "../weapon/ThermalCylinder.h"
 #include "../jk3sp/vehicle/Movement.h"
 #include "../jk3sp/vehicle/Effects.h"
 #include "../jk3sp/vehicle/Walker.h"
@@ -870,8 +871,9 @@ void jkxMount::UpdateExhaust( ) {
 	if ( !gameLocal.isNewFrame ) {
 		return;
 	}
-	if ( gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
-		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	idPlayer  *viewer		= gameLocal.GetLocalPlayer( );
+	const bool academyArena = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
+	if ( academyArena ) {
 		if ( !viewer || viewer->GetInstance( ) != GetInstance( ) ) {
 			StopExhaust( );
 			return;
@@ -904,9 +906,12 @@ void jkxMount::UpdateExhaust( ) {
 	const idVec3	rgb		= spawnArgs.GetVector( "burnerRGB" );
 	const idVec3	end		= spawnArgs.GetVector( "burnerEndRGB" );
 	idRandom		random( gameLocal.time / delay + entityNumber );
-	constexpr int	sides = 12;
+	const renderView_t *view		 = viewer ? viewer->GetRenderView( ) : NULL;
+	const float			nearCull	 = academyArena ? cvarSystem->GetCVarFloat( "fx_nearCull" ) : 0.0f;
+	const int			maxSides	 = jkx::ThermalSides( gameLocal.isMultiplayer, 0.0f, 90.0f );
 	constexpr int	bolts = 4;
-	srfTriangles_t *tris  = exhaustModel->AllocSurfaceTriangles( bolts * ( sides + 1 ) * 2, bolts * sides * 6 );
+	int					visibleBolts = 0;
+	srfTriangles_t *tris  = exhaustModel->AllocSurfaceTriangles( bolts * ( maxSides + 1 ) * 2, bolts * maxSides * 6 );
 	tris->numVerts		  = 0;
 	tris->numIndexes	  = 0;
 	tris->bounds.Clear( );
@@ -931,15 +936,28 @@ void jkxMount::UpdateExhaust( ) {
 		const float length	  = lengths.x + random.RandomFloat( ) * ( endLength - lengths.x );
 		// Constant gain from the fl_blue2orange shader wave at phase 0.6.
 		const idVec3 tint  = ( rgb + ( end - rgb ) * random.RandomFloat( ) ) * 0.524f;
+		const idVec3 origin = renderEntity.origin + base * renderEntity.axis;
+		if ( view && academyArena ) {
+			const idVec3 delta = origin - view->vieworg;
+			if ( !jkx::CylinderInView( academyArena, delta * view->viewaxis[ 0 ], delta.LengthSqr( ), nearCull ) ) {
+				continue;
+			}
+		}
+		const idVec3 center = origin + ( axis * renderEntity.axis ) * ( 0.5f * length );
+		const int	 sides =
+			view ? jkx::ThermalSides( gameLocal.isMultiplayer, ( center - view->vieworg ).Length( ), view->fov_x )
+				 : maxSides;
+		++visibleBolts;
 		const int	 start = tris->numVerts;
 		for ( int j = 0; j <= sides; ++j ) {
 			const float	 u		= float( j ) / sides;
-			const idVec3 radial = idRotation( vec3_origin, axis, u * 360.0f ) * side;
+			const idVec3 radial = j == sides ? side : idRotation( vec3_origin, axis, u * 360.0f ) * side;
 			for ( int k = 0; k < 2; ++k ) {
 				idDrawVert &v = tris->verts[ tris->numVerts++ ];
 				v.Clear( );
-				v.xyz = base + ( k ? axis * length + radial * sizes.z : radial * radius );
-				v.st.Set( u, float( k ) );
+				const jkx::cylinderRim_t rim = jkx::CylinderRim( k != 0, length, radius, sizes.z );
+				v.xyz						 = base + axis * rim.offset + radial * rim.radius;
+				v.st.Set( u, rim.t );
 				v.SetColor( PackColor( idVec4( tint.x, tint.y, tint.z, 1 ) ) );
 				tris->bounds.AddPoint( v.xyz );
 			}
@@ -970,9 +988,8 @@ void jkxMount::UpdateExhaust( ) {
 	if ( exhaustHandle == -1 ) {
 		exhaustHandle = gameRenderWorld->AddEntityDef( &effect );
 		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
-			gameLocal.Printf( "exhaust %d %s on bolts=%d start=%s tip=%s\n", gameLocal.time, GetName( ),
-							  tris->numVerts / ( ( sides + 1 ) * 2 ), tris->verts[ 0 ].xyz.ToString( 1 ),
-							  tris->verts[ 1 ].xyz.ToString( 1 ) );
+			gameLocal.Printf( "exhaust %d %s on bolts=%d start=%s tip=%s\n", gameLocal.time, GetName( ), visibleBolts,
+							  tris->verts[ 0 ].xyz.ToString( 1 ), tris->verts[ 1 ].xyz.ToString( 1 ) );
 		}
 	} else {
 		gameRenderWorld->UpdateEntityDef( exhaustHandle, &effect );

@@ -334,11 +334,13 @@ static bool ExportRunnerElectricity( assetSet_t &assets, const idStr &root, bool
 
 // Outcast smoke uses additive steam. Academy droid smoke instead supplies
 // FX_USE_ALPHA and a shader alias whose source image lives under gfx/effects.
-static bool RunnerSmokeImage( assetSet_t &assets, const runnerStage_t &stage, idStr &image, uint64_t &work ) {
+static bool RunnerSmokeImage( assetSet_t &assets, const runnerStage_t &stage, idStr &image, uint64_t &work,
+							  int index = -1 ) {
 	assetReference_t source;
 	idList<byte>	 bytes;
-	if ( stage.refCount != 1 || stage.light || stage.sound || !assets.Find( "shaders/effects.shader", source ) ||
-		 !assets.Read( source, bytes, 1024u * 1024u ) || assets.Diagnostic( ).references > work ) {
+	if ( ( index < 0 && stage.refCount != 1 ) || index >= stage.refCount || stage.light || stage.sound ||
+		 !assets.Find( "shaders/effects.shader", source ) || !assets.Read( source, bytes, 1024u * 1024u ) ||
+		 assets.Diagnostic( ).references > work ) {
 		return false;
 	}
 	work -= assets.Diagnostic( ).references;
@@ -348,7 +350,7 @@ static bool RunnerSmokeImage( assetSet_t &assets, const runnerStage_t &stage, id
 	char		 path[ 512 ];
 	char		 normalized[ 512 ];
 	if ( !shaders.Open( bytes.Ptr( ), bytes.Num( ), settings ) ||
-		 !SimpleRunnerShader( shaders, stage.refs[ 0 ], stage.alpha, path, sizeof( path ) ) ||
+		 !SimpleRunnerShader( shaders, stage.refs[ Max( 0, index ) ], stage.alpha, path, sizeof( path ) ) ||
 		 !archiveView_t::Normalize( path, normalized ) || idStr::Icmpn( normalized, "gfx/", 4 ) ) {
 		return false;
 	}
@@ -366,10 +368,9 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
 	runnerStage_t stages[ 6 ];
 	int			  count = 0;
-	idStr		  smokeImage;
 	const bool	  impact = !idStr::Icmp( member, "effects/env/impact_dust.efx" );
 	if ( !ReadRunnerGraph( assets, member, stages, count, work, impact, false, impact ) ||
-		 ( smoke && ( count != 1 || !RunnerSmokeImage( assets, stages[ 0 ], smokeImage, work ) ) ) ) {
+		 ( smoke && ( count != 1 || stages[ 0 ].refCount != 1 || stages[ 0 ].light || stages[ 0 ].sound ) ) ) {
 		return false;
 	}
 	choices = 1;
@@ -392,13 +393,23 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 			const idStr	 suffix = va( "_s%d_%d", i, j );
 			const idStr &ref	= stage.refs[ j ];
 			if ( stage.sound ) {
-				if ( ref.Icmp( "sound/effects/fallingrocks.mp3" ) || !media.Audio( suffix, ref ) ) {
+				if ( ref.Icmp( "sound/effects/fallingrocks.mp3" ) ||
+					 !RunnerAudio( assets, root + suffix, &ref, 1, multiplayer, stage.lessAttenuation, media.sounds,
+								   work, output, owned ) ) {
 					return false;
 				}
 			} else {
 				assetReference_t source;
-				const idStr		 image =
-					smoke ? smokeImage : ref + ( assets.Find( ref + ".jpg", source ) ? ".jpg" : ".tga" );
+				idStr			 image;
+				// black_smoke2 mixes two direct alpha sheets with a third
+				// shader that names its texture in a different directory.
+				if ( smoke || !ref.Icmp( "gfx/misc/black_smoke2" ) ) {
+					if ( !RunnerSmokeImage( assets, stage, image, work, j ) ) {
+						return false;
+					}
+				} else {
+					image = ref + ( assets.Find( ref + ".jpg", source ) ? ".jpg" : ".tga" );
+				}
 				if ( !media.Image( suffix, image, stage.alpha ) ) {
 					return false;
 				}

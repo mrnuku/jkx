@@ -6,6 +6,7 @@
 #include "../Spawn.h"
 #include "../../entity/Placement.h"
 #include "../../entity/TargetActions.h"
+#include "../../entity/Train.h"
 #include "../../entity/Usable.h"
 #include "../../entity/IonCannon.h"
 #include "../entity/BreakableBrush.h"
@@ -325,6 +326,8 @@ void idEntity::Event_SetScriptAngles( const idVec3 &angles ) {
 		static_cast<idPlayer *>( this )->SetViewAngles( view );
 	} else if ( IsType( jkxNPC::Type ) ) {
 		static_cast<jkxNPC *>( this )->SetScriptAngles( view );
+	} else if ( IsType( jkxArenaModel::Type ) ) {
+		static_cast<jkxArenaModel *>( this )->SetModelAngles( view );
 	} else {
 		SetAngles( view );
 	}
@@ -404,15 +407,10 @@ void idEntity::Event_CopyScriptOrigin( const char *target ) {
 
 static bool AdvanceRootFrameSP( idEntity &owner ) {
 	idDict &args = owner.spawnArgs;
-	for ( idEntity *part = owner.GetNextTeamEntity( ); part; part = part->GetNextTeamEntity( ) ) {
-		if ( part->GetBindMaster( ) != &owner || !part->spawnArgs.GetBool( "train_model" ) ) {
-			continue;
-		}
-		idAnimator *body = part->GetAnimator( );
-		const int	anim = body ? body->GetAnim( "train_root" ) : 0;
-		if ( !anim ) {
-			break;
-		}
+	idEntity   *part = jkx::BoundTrainModel( owner );
+	idAnimator *body = part ? part->GetAnimator( ) : NULL;
+	const int	anim = body ? body->GetAnim( "train_root" ) : 0;
+	if ( anim ) {
 		const int end = args.GetInt( "anim_end" );
 		if ( args.GetInt( "anim_script_frame" ) != end ) {
 			// Raven G_Animate assigns s.frame immediately. The root keeps
@@ -438,7 +436,8 @@ static bool AdvanceRootFrameSP( idEntity &owner ) {
 
 void idEntity::Event_AdvanceModelFrame( ) {
 	if ( !gameLocal.isMultiplayer && spawnArgs.GetInt( "root_frames" ) > 0 ) {
-		if ( spawnArgs.GetBool( "script_shader_anim" ) ) {
+		if ( BrushFrameReceiver( *this ) ? renderEntity.shaderParms[ 8 ] != 0
+										 : spawnArgs.GetBool( "script_shader_anim" ) ) {
 			spawnArgs.SetBool( "anim_suspended", true );
 		} else if ( AdvanceRootFrameSP( *this ) ) {
 			PostEventMS( &EV_AdvanceModelFrame, 50 );
@@ -538,6 +537,10 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 			spawnArgs.SetBool( "script_disable_shader_anim", value != 0 );
 			if ( ShaderClockReceiver( *this ) ) {
 				SetShaderParm( jkx::SHADERPARM_DISABLE_SHADER_ANIM, value );
+				// CG_Mover carries the same shaderTime through the model2 draw.
+				if ( idEntity *modelPart = jkx::BoundTrainModel( *this ) ) {
+					modelPart->SetShaderParm( jkx::SHADERPARM_DISABLE_SHADER_ANIM, value );
+				}
 			}
 		} else if ( !IsType( idActor::Type ) ) {
 			// Q3_SetLoopAnim changes only the flag. A stopped MD3 must
@@ -648,6 +651,7 @@ void idEntity::Event_SetScriptInvisible( float invisible ) {
 	} else {
 		idEntity::Show( );
 	}
+	jkx::SyncTrainVisibility( *this );
 	GetPhysics( )->SetContents( invisible ? 0 : contents );
 	idThread::ReturnInt( 1 );
 }

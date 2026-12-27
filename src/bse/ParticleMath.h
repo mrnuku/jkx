@@ -361,13 +361,14 @@ constexpr float EffectValue( float start, float end, float weight ) {
 	return start * weight + end * ( 1.0f - weight );
 }
 
-// CCylinder updates length, size and size2 independently. A wave can
-// overshoot its endpoint and signed radii reverse the shell's seam.
+// The converter supplies a shared curve only when both rim envelopes
+// agree or one rim stays fixed. Length retains its own timing. A wave
+// can overshoot its endpoint and signed radii reverse the shell's seam.
 constexpr void CylinderDimensions( float *size, const float *start, const float *end, float lengthWeight,
-								   float farWeight ) {
+								   float rimWeight ) {
 	size[ 0 ] = EffectValue( start[ 0 ], end[ 0 ], lengthWeight );
-	size[ 1 ] = EffectValue( start[ 1 ], end[ 1 ], farWeight );
-	size[ 2 ] = start[ 2 ];
+	size[ 1 ] = EffectValue( start[ 1 ], end[ 1 ], rimWeight );
+	size[ 2 ] = EffectValue( start[ 2 ], end[ 2 ], rimWeight );
 }
 
 // Keep the last moving interval through pause. The bolted CTail path

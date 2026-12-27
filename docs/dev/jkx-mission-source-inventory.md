@@ -4230,3 +4230,9 @@ Pit passed the same registered skip with a live receiver. Both isolated charge-l
 ### XL408 Host controls and arena effects
 
 Academy MP PLAY_ROFF uses numbered world tracks on script-addressed static entities and usable props. Both peers opt in at spawn. The server samples, rebases the clock on pause, removes and restores usable obstacles and cancels on AFFECT replacement. Native static snapshots carry the pose and clients relink collision. SP keeps local clip lookup. Check first relevance and interruption live. Siege brushes only transmit health and visibility. No authored arena PLAY_ROFF caller was found. Other receiver types and remote note events remain open.
+
+### XL410 Classic menus and arena effects
+
+Reached_Train and CG_Mover keep secondary geometry on the parent visibility and shader clock. Propagate script hide and path arrival to bound train_model only. Preserve brush frame timing when the attached GLM advances. All seven stock GLM trains are Outcast, six mine carts and the swamp glider. XL402 already supplied their animation export. Check cart frames [0,11) and [11,22), glider [0,39), waits and mid-run restore.
+
+Academy MP g_misc and Q3_Play permit a named misc_model_breakable to receive AFFECT and PLAY_ROFF. Use authored visual angles in script reads, writes, first frame and loop. Server Think advances playback. Native static pose encoding carries visual orientation without rotating the collision box. SET frame cases in codemp g_ICARUScb explicitly reject SP frame operations. No retail MP PLAY_ROFF caller located. Test custom receiver, replacement and late join. Brush receivers, remote cues and ET_NPC rig setup remain separate.

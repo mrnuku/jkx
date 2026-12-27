@@ -20,6 +20,10 @@ static_assert( !openq4::bse::ScheduleRavenBirth( 0, 0, false, 0 ) );
 static_assert( openq4::bse::RavenDelayMsec( 300, 0, 30, true, 0 ) == 0 );
 static_assert( openq4::bse::RavenDelayMsec( 300, 29, 30, true, 0 ) == 290 );
 static_assert( openq4::bse::RavenDelayMsec( 300, 7, 8, true, 0 ) == 262 );
+// explosion1 distributes eight dust particles across the 250..500 ms
+// span. steam_jet's six-particle head flare likewise omits the endpoint.
+static_assert( openq4::bse::RavenDelayMsec( 500 - 250, 7, 8, true, 0 ) == 218 );
+static_assert( openq4::bse::RavenDelayMsec( 400, 5, 6, true, 0 ) == 333 );
 static_assert( openq4::bse::RavenDelayMsec( 500, 3, 5, false, .5f ) == 250 );
 
 static_assert( openq4::bse::RavenCylinderHeight( 10, -1 ) == -5 );
@@ -32,15 +36,23 @@ static_assert( openq4::bse::RavenCylinderSides( true, 1024, 90 ) == 8 );
 static_assert( openq4::bse::RavenCylinderSides( true, 1024, 45 ) == 16 );
 static_assert( [] {
 	float		size[ 3 ] = { };
-	const float start[] = { 230, 214, 144 }, end[] = { 250, 216, 48 };
+	const float start[] = { 230, 214, 144 }, end[] = { 250, 216, 144 };
 	openq4::bse::CylinderDimensions( size, start, end, -1, 0.5f );
 	if ( size[ 0 ] != 270 || size[ 1 ] != 215 || size[ 2 ] != 144 ) {
+		return false;
+	}
+	const float shock[] = { 14, 30, 120 }, expanded[] = { 28, 240, 500 };
+	openq4::bse::CylinderDimensions( size, shock, expanded, 0.5f, 0.75f );
+	if ( size[ 0 ] != 21 || size[ 1 ] != 82.5f || size[ 2 ] != 215 ) {
 		return false;
 	}
 	const float reversed[] = { 480, -100, -80 };
 	openq4::bse::CylinderDimensions( size, reversed, end, 1, 1 );
 	return size[ 0 ] == 480 && size[ 1 ] == -100 && size[ 2 ] == -80;
 }( ) );
+static_assert( openq4::bse::SampleRavenSheet( 1, 7, 6, 1.0f ).first == 13 );
+static_assert( openq4::bse::SampleRavenSheet( 1, 7, 6, 1.0f ).next == -1 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, 1.0f ).first == -1 );
 
 constexpr bool BowcasterConeXL( ) {
 	float		basis[ 3 ][ 3 ] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
@@ -77,6 +89,11 @@ static_assert( openq4::bse::NativeShakeSlot( -1, 0, 300 ) == -2 );
 static_assert( openq4::bse::CameraShakeAmplitude( 4, 400, 200 ) == 2 );
 static_assert( openq4::bse::CameraShakeAmplitude( 2, 150, 151 ) < 0 );
 #include "src/game/jkx/weapon/ThermalCylinder.h"
+static_assert( jkx::CylinderRim( false, -15, 1.5f, 2 ).radius == 2 );
+static_assert( jkx::CylinderRim( false, -15, 1.5f, 2 ).t == 1 );
+static_assert( jkx::CylinderRim( true, -15, 1.5f, 2 ).radius == 1.5f );
+static_assert( jkx::CylinderRim( true, -15, 1.5f, 2 ).offset == -15 );
+static_assert( jkx::CylinderRim( true, -15, 1.5f, 2 ).t == 0 );
 static_assert( openq4::bse::RavenCylinderSides( false, 2048, 45 ) == jkx::ThermalSides( false, 2048, 45 ) );
 #include "src/game/jkx/gamesys/Optics.h"
 #include "src/game/jkx/common/gamesys/EffectFlash.h"

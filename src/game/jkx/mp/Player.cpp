@@ -447,12 +447,20 @@ jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
 	}
 	ReleaseObjectiveJK3MP( false );
 	jkx::ClearForceGlows( sightHandles );
+	delete shieldLines;
 	ClearTeamPowerMP( );
 	ClearShieldHitMP( );
 	ClearSpeedTrail( );
 	ClearGearMP( );
 	ReconcilePickupsMP( true );
 	jkx::ClearForceArc( lightningLight );
+}
+
+void jkxMultiplayerPlayer::Restart( ) {
+	// LocalMapRestart keeps the player slot but removes its map's deployments.
+	delete shieldLines;
+	shieldLines = NULL;
+	idPlayer::Restart( );
 }
 
 jkxSiegeItem *jkxMultiplayerPlayer::HoldingObjectiveJK3MP( ) const {
@@ -528,6 +536,11 @@ static void SubmitSightActorMP( idActor &target, int instance, const renderView_
 // Keep the projections on the local slot so a change of followed player
 // replaces the previous subject list before we draw the next view.
 void jkxMultiplayerPlayer::PresentSightMP( idPlayer &viewPlayer ) {
+	// CG_Special runs per scene, independently of Sight and the viewed player's life.
+	if ( !shieldLines ) {
+		shieldLines = new jkxShieldLinesMP;
+	}
+	shieldLines->Draw( viewPlayer.GetInstance( ) );
 	if ( !viewPlayer.IsType( jkxMultiplayerPlayer::Type ) || viewPlayer.spectating || viewPlayer.health <= 0 ) {
 		jkx::ClearForceGlows( sightHandles );
 		return;

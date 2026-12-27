@@ -165,8 +165,21 @@ def new_game(doc):
         show = _and(selected, _not(_s("jk.home")))
         ink = [1, .682, 0, 1] if ja else [.65, .65, 1, 1]
         prefix = "q4-decl/" + title + "/controls/"
+        background = {} if ja else {"background-color": colour([0, 0, 0, 1])}
+        if ja:
+            # main.menu and newgame_first.menu reference one videologo shader.
+            # Keep its silent loop alive as the window shrinks into the ring.
+            playing = _and(selected, _sel(_s("jk.home"), True, _s("jk.preview")))
+            blue = image("jk3-main_centerblue", prefix + "main_centerblue", rect(156, 154, 320, 240), show)
+            video = image("jk3-videologo", "video/jk3/ja01.roq", rect(200, 144, 256, 256), playing)
+            scene = group("jk3-backdrop", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                          "margin-left": length(-480), "overflow": keyword("hidden"), "pointer-events": keyword("none")},
+                          [blue, video])
+            panels.append(group("jk3-movie", {**FULL, "display": keyword("none"), "pointer-events": keyword("none"),
+                                "background-color": colour([0, 0, 0, 1])}, [scene]))
+            doc.bind("jk3.backdrop", "jk3-movie", "display", _sel(selected, "block", "none"))
         home = [
-            ("videologo", 200, 144, 256, 256), ("menu_side_text", 0, 0, 160, 480),
+            ("menu_side_text", 0, 0, 160, 480),
             ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
             ("main_ring", 193, 145, 256, 256), ("main_centerwindow", 156, 154, 320, 240),
             ("main_leftwindow", 0, 150, 320, 240), ("main_rightwindow", 320, 150, 320, 240),
@@ -175,7 +188,7 @@ def new_game(doc):
             ("menu1", 0, 0, 640, 480), ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
             ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600), ("menu_line", 125, 136, 500, 4),
         ]
-        front = [image(title + "-main-" + name, "video/jk3/ja01.roq" if name == "videologo" else prefix + name,
+        front = [image(title + "-main-" + name, prefix + name,
                        rect(x, y, w, h), main) for name, x, y, w, h in home]
         if not ja:
             front.insert(4, _emblem(doc, "jk2-main-emblem", main, rect(-122, 49, 398, 398)))
@@ -192,13 +205,11 @@ def new_game(doc):
         doc.bind(other + ".display", other, "display", _sel(_s("jk.both"), "block", "none"))
         canvas = group(title + "-main-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                               "margin-left": length(-480), "overflow": keyword("hidden")}, front)
-        panels.append(group(title + "-main", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
+        panels.append(group(title + "-main", {**FULL, "display": keyword("none"), **background},
                             [canvas], modal={"initialFocus": title + "-main-newGame", "back": "jk-cancel"}))
         doc.bind(title + ".main", title + "-main", "display", _sel(main, "block", "none"))
-        # Retail newgame_first.menu uses videologo underneath its side strips.
         layers = [
-            ("main_centerblue", 156, 154, 320, 240),
-            ("videologo", 321, 273, 0, 0), ("menu_side_text", 0, 0, 160, 480),
+            ("menu_side_text", 0, 0, 160, 480),
             ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
             ("main_ring", 321, 273, 0, 0), ("main_centerwindow", 321, 273, 0, 0),
             ("main_leftwindow", -320, 150, 320, 240), ("main_rightwindow", 640, 150, 320, 240),
@@ -211,8 +222,7 @@ def new_game(doc):
             ("menu4", 143, 12, 470, 93), ("menu_line", 125, 136, 500, 4),
             ("menu_blendbox", 150, 145, 450, 16),
         ]
-        nodes = [image(title + "-" + name, "video/jk3/ja01.roq" if name == "videologo" else prefix + name,
-                       rect(x, y, w, h), _and(show, _s("jk.preview")) if name == "videologo" else show)
+        nodes = [image(title + "-" + name, prefix + name, rect(x, y, w, h), show)
                  for name, x, y, w, h in layers]
         if ja:
             _first_game(doc)
@@ -300,8 +310,7 @@ def new_game(doc):
         nodes.append(button("start", "#str_91208072" if ja else "#str_989943", (455 if ja else 435, 444, 130, 24), None))
         frame = group(title + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                          "margin-left": length(-480), "overflow": keyword("hidden")}, nodes)
-        panels.append(group(title + "-new", {**FULL, "display": keyword("none"),
-                                             "background-color": colour([0, 0, 0, 1])}, [frame],
+        panels.append(group(title + "-new", {**FULL, "display": keyword("none"), **background}, [frame],
                             modal={"initialFocus": title + "-rank1", "back": "jk-home"}))
         doc.bind(title + ".visible", title + "-new", "display", _sel(show, "block", "none"))
     panels.extend(_creation(doc, rect, image, navigation))
@@ -319,8 +328,12 @@ def _first_game(doc):
                 for axis, a, b in zip(("left", "top", "width", "height"), start, end) if a != b]
 
     center = (321, 273, 0, 0)
-    doc.timelines.add("jkCloseVideo", 150, move("videologo", (200, 144, 320, 320), center, 150),
-                      complete="jkPreviewDone")
+    # Completed timelines retain their last pose. Restore main.menu's rectangle
+    # on the same tick that jkPreviewDone hides the shared video.
+    preview = move("videologo", (200, 144, 320, 320), center, 149.999)
+    for channel, rest in zip(preview, (200, 144, 256, 256)):
+        channel["keys"].append({"atMs": 150, "value": length(rest * 1.5)})
+    doc.timelines.add("jkCloseVideo", 150, preview, complete="jkPreviewDone")
     tracks = (move("main_ring", (161, 114, 320, 320), center)
               + move("main_centerwindow", (156, 154, 320, 240), center)
               + move("main_leftwindow", (0, 150), (-320, 150))
@@ -1308,7 +1321,22 @@ def setup_pages(doc, stock_nodes):
             })
             detail = description(name, hint)
             command = {"action": action} if action else {"event": event or "jk-setup-" + route}
-            (reset if confirm else nodes).append(group(name, rect(*box), [glow, text], control={
+            children = [glow, text]
+            if side:
+                # setup.menu sets the selected label white independently of mouseEnter's glow.
+                page = {"video": "video", "more": "video2", "audio": "mix",
+                        "game": "options", "defaults": "reset"}[route]
+                selected = _s("jk." + page)
+                if route != "defaults":
+                    selected = _and(selected, _not(_s("jk.reset")))
+                active = caption(name + "-selected", key, rect(0, (box[3] - 16) / 2, box[2], 16),
+                                 white, 20, "right")
+                active["properties"]["display"] = keyword("none")
+                text["properties"]["display"] = keyword("block")
+                doc.bind(name + ".selected", active["id"], "display", _sel(selected, "block", "none"))
+                doc.bind(name + ".idle", text["id"], "display", _sel(selected, "none", "block"))
+                children.append(active)
+            (reset if confirm else nodes).append(group(name, rect(*box), children, control={
                 "role": "button", "label": "#str_" + str(key), "detail": detail, "states": states, **command}))
 
         x = (7, 170, 340, 502) if ja else (115, 245, 375, 505)
@@ -1368,7 +1396,7 @@ def setup_pages(doc, stock_nodes):
         for section in ("controls", "display", "game", "audio"):
             control = prefix + section
             if section == "display":
-                focus.append({"op": "if", "condition": _and(_s("from_display"), _s("jk.more")),
+                focus.append({"op": "if", "condition": _and(_s("from_display"), _s("jk.video2")),
                               "then": [{"op": "focus", "control": prefix + "more"}]})
             else:
                 focus.append({"op": "if", "condition": _s("from_" + section),

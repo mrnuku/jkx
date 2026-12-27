@@ -17,6 +17,29 @@ EVENT( EV_TeamBlocked, jkxTrain::Event_BlockedTeam )
 EVENT( EV_PartBlocked, jkxTrain::Event_BlockedPart )
 END_CLASS
 
+idEntity *jkx::BoundTrainModel( idEntity &owner ) {
+	if ( owner.spawnArgs.GetInt( "root_frames" ) > 0 ) {
+		for ( idEntity *part = owner.GetNextTeamEntity( ); part; part = part->GetNextTeamEntity( ) ) {
+			if ( part->GetBindMaster( ) == &owner && part->spawnArgs.GetBool( "train_model" ) ) {
+				return part;
+			}
+		}
+	}
+	return NULL;
+}
+
+void jkx::SyncTrainVisibility( idEntity &owner ) {
+	// CG_Mover tests EF_NODRAW for both draws. Q4 renders the animated
+	// attachment separately. Do not hide passengers or disable the hull.
+	if ( idEntity *model = BoundTrainModel( owner ) ) {
+		if ( owner.IsHidden( ) ) {
+			model->idEntity::Hide( );
+		} else {
+			model->idEntity::Show( );
+		}
+	}
+}
+
 static bool BindTrainRoot( jkxTrain &train, const char *definition, int flags ) {
 	idEntity   *model = gameLocal.SpawnEntityDef( definition, NULL );
 	idAnimator *body  = model ? model->GetAnimator( ) : NULL;
@@ -34,6 +57,7 @@ static bool BindTrainRoot( jkxTrain &train, const char *definition, int flags ) 
 	model->SetOrigin( vec3_origin );
 	model->SetAxis( mat3_identity );
 	train.spawnArgs.SetInt( "root_frames", body->NumFrames( anim ) );
+	jkx::SyncTrainVisibility( train );
 	if ( cycle ) {
 		// SP_func_train consumes this bit once. The glider's loop runs
 		// independently of G_Animate, with one speed draw per train.
@@ -339,11 +363,12 @@ void jkxTrain::Event_ReachedTrain( ) {
 		const int flags = corner->spawnArgs.GetInt( "source_spawnflags" );
 		TurnTrain( delta, flags );
 		// Detention bay fighters wait below the visible deck. Only suppress drawing, never collision.
-		if ( flags & 2 ) {
+		if ( jkx::TrainHiddenSP( flags, delay != 0, IsHidden( ) ) ) {
 			idEntity::Hide( );
-		} else if ( !delay ) {
+		} else {
 			idEntity::Show( );
 		}
+		jkx::SyncTrainVisibility( *this );
 	} else if ( GetGameTitle( ) == jkx::GAME_JK3 ) {
 		StartSound( "snd_opened", SND_CHANNEL_ANY, 0, true, NULL );
 	}

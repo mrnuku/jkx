@@ -72,6 +72,15 @@ static_assert( !jkx::InfantryScoutJK3MP( true, false, true, 5001 ) );
 static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_FLECHETTE, 0, 0 ) == 0 );
 static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_FLECHETTE, 1, 0 ) == 4 );
 static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_REPEATER, 0, 1.4f ) == 1.4f );
+static_assert( jkx::InfantryGrenadeJK3MP( jkx::weapon_t::WP_FLECHETTE, true ) );
+static_assert( !jkx::InfantryGrenadeJK3MP( jkx::weapon_t::WP_FLECHETTE, false ) );
+static_assert( !jkx::InfantryGrenadeJK3MP( jkx::weapon_t::WP_REPEATER, true ) );
+static_assert( !jkx::InfantryGrenadeJK3MP( jkx::weapon_t::WP_FLECHETTE,
+										   jkx::InfantryAlternateJK3MP( jkx::weapon_t::WP_FLECHETTE, true,
+																		128 * 128 - 1 ) ) );
+static_assert( jkx::InfantryGrenadeJK3MP( jkx::weapon_t::WP_FLECHETTE,
+										  jkx::InfantryAlternateJK3MP( jkx::weapon_t::WP_FLECHETTE, true,
+																	   128 * 128 ) ) );
 
 } // namespace
 

@@ -46,4 +46,16 @@ constexpr int ThermalSides( bool arena, float distance, float fov ) {
 	const int	sides	= int( maximum * detail );
 	return sides < 8 ? 8 : sides > maximum ? maximum : sides;
 }
+
+// RB_SurfaceCylinder uses size2 at origin and size at oldorigin.
+// A negative length reverses the axial displacement, never the UVs.
+struct cylinderRim_t {
+	float offset;
+	float radius;
+	float t;
+};
+
+constexpr cylinderRim_t CylinderRim( bool farEnd, float length, float size, float size2 ) {
+	return farEnd ? cylinderRim_t{ length, size, 0.0f } : cylinderRim_t{ 0.0f, size2, 1.0f };
+}
 }

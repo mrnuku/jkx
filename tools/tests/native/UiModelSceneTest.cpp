@@ -259,7 +259,12 @@ static void ClassicRuntime( const char *path ) {
 			runtime.SetState( { { "jk.setup", 2.0 }, { "jk.choice47", 1.0 }, { "jk.censored", false } }, error, .27 ) &&
 				runtime.Frame( view, .27 ),
 			"Outcast Game Options with saber camera" );
-		Check( runtime.SetState( { { "jk.setup", 0.0 }, { "jk.options", false } }, error, .3 ) &&
+		Check( runtime.SetState( { { "jk.options", false }, { "jk.video2", true } }, error, .28 ) &&
+				   runtime.Frame( view, .28 ),
+			   "Outcast More Video retains section selection" );
+		Check( runtime.SetState( { { "jk.reset", true } }, error, .29 ) && runtime.Frame( view, .29 ),
+			   "Defaults takes section selection over More Video" );
+		Check( runtime.SetState( { { "jk.setup", 0.0 }, { "jk.reset", false }, { "jk.video2", false } }, error, .3 ) &&
 				   runtime.Frame( view, .3 ),
 			   "Return to native settings" );
 	}
@@ -308,7 +313,7 @@ static void ClassicRuntime( const char *path ) {
 		Runtime::EventEffects effects;
 		Check( runtime.SetState( { { "jk.both", true }, { "jk.academy", true } }, error, .1 ) &&
 				   runtime.Frame( view, .1 ) && host.movies.empty( ),
-			   "Campaign preview waits for the rank screen" );
+			   "Campaign preview waits for the Academy main screen" );
 		const bool show	 = runtime.RunEvent( "jkShow", .2, effects, error );
 		const bool frame = runtime.Frame( view, .2 );
 		Check( show && frame && host.movies.size( ) == 1 && std::get<bool>( runtime.GetState( ).at( "jk.home" ) ),
@@ -334,27 +339,39 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.RunEvent( "jk-controls", .22, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "controls",
 			   "Classic controls row requests controls" );
-		Check( host.movies.size( ) == 4 && host.stopped.size( ) == 1 && host.movies[ 2 ] == host.movies.back( ),
-			   "Academy rank screen uses the JA01 preview" );
+		Check( host.movies.size( ) == 4 && host.stopped.empty( ) && host.movies.front( ) == host.movies.back( ),
+			   "Academy rank transition retains the main JA01 decoder" );
 		Check( runtime.Frame( view, .36 ) && runtime.Frame( view, .37 ) &&
-				   !std::get<bool>( runtime.GetState( ).at( "jk.preview" ) ) && host.stopped.size( ) == 2 &&
+				   !std::get<bool>( runtime.GetState( ).at( "jk.preview" ) ) && host.stopped.size( ) == 1 &&
 				   host.stopped.back( ) == host.movies.back( ),
 			   "Academy closes the preview after the fifteen ten-millisecond steps" );
 		Check( runtime.RunEvent( "jkOutcast", .38, effects, error ) && runtime.Frame( view, .38 ) &&
-				   host.stopped.size( ) == 2 && host.stopped.back( ) == host.movies.back( ),
+				   host.stopped.size( ) == 1 && host.stopped.back( ) == host.movies.back( ),
 			   "Switching to Outcast releases the movie" );
 		Check( runtime.RunEvent( "jk-loadGame", .39, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "loadGame",
 			   "Outcast load row requests the saved-game page" );
 		Check( runtime.RunEvent( "jkAcademy", .4, effects, error ) && runtime.Frame( view, .4 ) &&
-				   host.movies.size( ) == 4 && host.stopped.size( ) == 2 &&
+				   host.movies.size( ) == 4 && host.stopped.size( ) == 1 &&
 				   !std::get<bool>( runtime.GetState( ).at( "jk.preview" ) ),
 			   "Returning directly to difficulty skips the first-run movie" );
 		Check( runtime.RunEvent( "jkHide", .5, effects, error ) && runtime.Frame( view, .5 ) &&
-				   host.stopped.size( ) == 2 && host.stopped.back( ) == host.movies.back( ),
+				   host.stopped.size( ) == 1 && host.stopped.back( ) == host.movies.back( ),
 			   "Leaving campaign selection releases the movie" );
+		Check( runtime.RunEvent( "jkShow", .51, effects, error ) && runtime.Frame( view, .51 ) &&
+				   host.movies.size( ) == 5 && host.movies.front( ) != host.movies.back( ),
+			   "Reopening after a completed transition restores the full movie rectangle" );
+		Check( runtime.RunEvent( "jk-newGame", .52, effects, error ) && runtime.Frame( view, .57 ) &&
+				   runtime.RunEvent( "jk-home", .58, effects, error ) && runtime.Frame( view, .59 ) &&
+				   host.movies.size( ) == 7 && host.movies[ 4 ] == host.movies.back( ) && host.stopped.size( ) == 1,
+			   "Back during the shrink restores the main movie without restarting it" );
+		Check( runtime.RunEvent( "jkOutcast", .592, effects, error ) && runtime.Frame( view, .592 ) &&
+				   host.stopped.size( ) == 2 && host.stopped.back( ) == host.movies.back( ) &&
+				   runtime.RunEvent( "jkHide", .594, effects, error ) && runtime.Frame( view, .594 ),
+			   "Switching title releases the visible Academy movie once" );
 		Check( runtime.SetState( { { "jk.open", true },
 								   { "jk.stage", 1.0 },
+								   { "jk.academy", true },
 								   { "jk.tint1", .4 },
 								   { "jk.body", std::string( "jedi_tf_model" ) },
 								   { "jk.skin", std::string( "jk3/jedi_tf/head_a1_torso_a1_lower_a1" ) } },

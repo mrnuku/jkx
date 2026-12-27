@@ -2936,3 +2936,7 @@ Academy AnimalNPC and SpeederNPC AnimateRiders select armed idle, look and turbo
 ### XL408 Host controls and arena effects
 
 Both MP ShieldThink paths clear pain before the final drain, unlike a blocked solid retry. Pause shifts the next tick. ShieldRemove stops the loop before the 100 ms tail. Check late join and expiry audio. The native mesh still differs from the original repeated line effect.
+
+### XL410 Classic menus and arena effects
+
+Academy MP WP_FlechetteMainFire and AltFire give primary pellets 5 to 8 bounces. Trace the alternate origin once and sample both grenade launches independently at 700 to 1400 speed, 8 to 12 degrees lift and two degrees yaw either way. Check shoot distance, blast safety and replicas live. The shipped SP_NPC_Jedi trainer and ordinary Jedi pair precede OpenJK random modular students.

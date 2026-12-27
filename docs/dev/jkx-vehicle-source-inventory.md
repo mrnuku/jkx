@@ -1467,3 +1467,7 @@ CG_VehicleWeaponImpact selects by firing weapon at a contact normal in both Acad
 Academy MP PM_VehicleViewAngles applies lookPitch to ground pilots, including swoops and Tauntauns. Use the actual seat and life for both simulation and prediction, adjust command deltas on clamp and leave passengers free. SP retains walker bounds. Check immediate reversal at the authored limits. Terrain handling, impact debounce replication and passenger viewpoint checks remain separate.
 
 Academy MP pauses shift pending gunReady clocks and both weapon and turret bank recharge origins. The inclusive recharge edge is distinct from strict muzzle readiness. Command weapon time already stops. Check mid-volley pause, first recharge and passenger fire live. This does not resolve missing muzzle media or change snapshots.
+
+### XL410 Classic menus and arena effects
+
+Academy RB_SurfaceCylinder uses size2 and T=1 at the exhaust bolt and size and T=0 at the signed far end. Choose detail per midpoint and view and preserve random sampling before culling. Check both rider views and distant visibility. MP attached lifetime remains separate.

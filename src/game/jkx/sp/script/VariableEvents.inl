@@ -316,6 +316,8 @@ static idVec3 ScriptCurrentAngles( idEntity &owner ) {
 	if ( owner.IsType( idActor::Type ) ) {
 		idVec3 eye;
 		static_cast<idActor &>( owner ).GetViewPos( eye, axis );
+	} else if ( owner.IsType( jkxArenaModel::Type ) ) {
+		axis = static_cast<jkxArenaModel &>( owner ).ModelAxis( );
 	}
 	idAngles angles = axis.ToAngles( );
 	if ( owner.IsType( idPlayer::Type ) ) {
