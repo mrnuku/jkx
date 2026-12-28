@@ -411,6 +411,14 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC5 gait and events
+
+[Grounding and missing samples](jkx-npc-source-inventory.md#xc5-gait-and-events) and [crossed cues and accepted launches](jkx-presentation-source-inventory.md#xc5-gait-and-events) cover 13 findings. Ten outcomes have source implementations. The Academy SP animation-event outcome remains blocked on the t1_sour Chewie cast and fire receiver. No live verification credit.
+
+Release staging and the combat policy, Raven text and RBSP fixtures passed. The staged and linked JKX game DLL SHA-256 matched (`69de18cff9e54799b25cab925c30c35ffa95feae44d052881f65544f53769b3e`). Both MP titles require matching builds for the two takeoff records (four longs before delta compression). Academy NPCs also transmit one signed offset per cycling torso or leg channel. No migration or save change.
+
+XC11 should run `jkx_npc_stride.py --contacts` on Kejim, comparing the Luke rigs and staff crouch on the same lane. Check both boot gaps and 64 ms contact travel. Use the Jedi overlay in `jkx_npc_replication.py` to compare JKX_NPC_CONTACT server and replica phase with floor support after late entry. Check direct crouched commands separately. Test denied and delayed jumps, duplicate snapshots, loss and rejoin on FFA Raven and FFA2 with d_predictionLog. Compare JKX_JUMP_ACCEPT and JKX_JUMP_VOICE against life, command and mute state. Recheck bank diagnostics on conversion.
+
 ## XC4 effects
 
 The [mover review](jkx-presentation-source-inventory.md#xc4-continuous-effects) covers eight decisions. [Graph delivery](jkx-presentation-source-inventory.md#xc4-effect-delivery) covers thirteen across delayed calls, Academy MP sky ownership, emission and sound. The four variants share native execution. The release build and native policy fixture passed, including equal deadlines, both view orders, stopped calls, trajectory changes and bounded catch-up. The isolated Vulkan converter fixture `tools/tests/jkx_storm_media.py` exercised both retail bases with synthetic graph overrides, ordered samples, a child trail and rejected recursive input. The staged and linked game DLL SHA-256 matched (`e744c34ffd17ab65994f63e39f08a543b6c8fec2401b007bc211c7b2a63d3a9f`).
