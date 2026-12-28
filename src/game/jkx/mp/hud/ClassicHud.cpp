@@ -44,7 +44,8 @@ static idCVar cg_drawTeamOverlay( "cg_drawTeamOverlay", "1", CVAR_GAME | CVAR_AR
 
 #include "../../common/gamesys/WorldSound.h"
 #include "Overlay.h"
-#include "RocketLock.inl"
+#include "../../jk3mp/hud/VehicleLock.inl"
+#include "../../common/hud/RocketLock.inl"
 
 #include "CenterPrint.inl"
 
@@ -93,57 +94,19 @@ void jkxMultiplayerPlayer::DrawPickupMP( ) const {
 		renderSystem->SetColor( colorWhite );
 	}
 }
-#include "ArenaFont.inl"
+#include "../../common/hud/ArenaFont.inl"
+
+static void SetupNameMP( const jkx::nameFieldMP_t &name, const char *label, float x, float y, float width, float bottom,
+						 const idVec4 &color, int face, float scale, bool focused, bool academy ) {
+	SetupEditField( name.value, name.cursor, focused && name.editing, name.overstrike, name.paintOffset,
+					name.maxPaintChars, label, x, y, width, bottom, color, face, scale, academy );
+}
+
 #include "../../hud/ControlsHud.inl"
 
 idVec4 jkxClassicMatchHud::ColorForHealth( int health, int armor ) {
 	const int count = jkx::EffectiveHealthMP( health, armor );
 	return idVec4( health > 0 ? 1.f : 0.f, jkx::HealthGreenMP( count ), jkx::HealthBlueMP( count ), 1 );
-}
-
-void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, const idVec4 &color, float size,
-							   bool alignRight, bool alignLeft, bool smallFont, bool dropShadow, bool topAligned ) {
-	if ( !text || !*text || width <= 0 || size <= 0 ) {
-		return;
-	}
-	if ( PaintArenaTextMP( text, x, y, width, color, size, alignRight, alignLeft, smallFont, dropShadow,
-						   topAligned ) ) {
-		return;
-	}
-	idList<uiHudPrimitive_t> glyphs;
-	uiManager->BuildHudText( text, .18f, 1024, 15, glyphs );
-	if ( !glyphs.Num( ) ) {
-		return;
-	}
-	float left	= 1024;
-	float right = 0;
-	for ( int i = 0; i < glyphs.Num( ); i++ ) {
-		for ( int n = 0; n < 4; n++ ) {
-			left  = Min( left, glyphs[ i ].points[ n ].x );
-			right = Max( right, glyphs[ i ].points[ n ].x );
-		}
-	}
-	const float anchor = alignRight ? right : alignLeft ? left : ( left + right ) * .5f;
-	const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
-						 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
-	const float scale  = Min( size * idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) ),
-							  width / Max( 1.f, ( right - left + 4 ) * aspect ) );
-	for ( int shadow = dropShadow ? 1 : 0; shadow >= 0; shadow-- ) {
-		renderSystem->SetColor( shadow ? idVec4( 0, 0, 0, color.w * .85f ) : color );
-		for ( int i = 0; i < glyphs.Num( ); i++ ) {
-			const uiHudPrimitive_t &item = glyphs[ i ];
-			idVec2					quad[ 4 ];
-			for ( int n = 0; n < 4; n++ ) {
-				quad[ n ].Set( x + ( item.points[ n ].x - anchor + shadow ) * scale * aspect,
-							   y + ( item.points[ n ].y - ( topAligned ? 0.f : 7.5f ) + shadow ) * scale );
-			}
-			const idVec2 uv[ 4 ] = { idVec2( item.uv.x, item.uv.y ), idVec2( item.uv.z, item.uv.y ),
-									 idVec2( item.uv.z, item.uv.w ), idVec2( item.uv.x, item.uv.w ) };
-			renderSystem->DrawStretchTri( quad[ 0 ], quad[ 3 ], quad[ 2 ], uv[ 0 ], uv[ 3 ], uv[ 2 ], item.material );
-			renderSystem->DrawStretchTri( quad[ 0 ], quad[ 2 ], quad[ 1 ], uv[ 0 ], uv[ 2 ], uv[ 1 ], item.material );
-		}
-	}
-	renderSystem->SetColor( colorWhite );
 }
 
 static idCVar cg_lagometer( "cg_lagometer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,

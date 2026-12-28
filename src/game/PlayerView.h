@@ -6,7 +6,7 @@
 #ifndef __GAME_PLAYERVIEW_H__
 #define __GAME_PLAYERVIEW_H__
 #include "gamesys/SubtitlePaging.h"
-#include "jkx/mp/ViewTint.h"
+#include "jkx/common/hud/ViewTint.h"
 #include "jkx/gamesys/ShieldShell.h"
 
 /*

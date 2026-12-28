@@ -1,7 +1,8 @@
 // Copyright (C) 2026 JKX
 #include "ItemMotion.h"
 #include "ObjectMotion.h"
-#include "../mp/ObjectTrajectory.h"
+#include "../common/movement/TrajectoryGravity.h"
+#include "../movement/Trajectory.h"
 #include "../sp/ItemFlight.h"
 
 static bool MovingDrop( const idItem &item ) {

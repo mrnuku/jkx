@@ -1518,3 +1518,7 @@ Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215
 Both FFA Raven and FFA2 passed `jkx_mp_prediction.py --clients 1 --arena-settings` on dedicated servers with a delayed Vulkan peer. The linked and staged game module matched (`47c78fd7f82c4d97bf617bf7b2e2bfa17297cec7c15882d02a6637f85d3b80ef`). Five restricted settings stayed latched through the partial publish and rescan and took effect at restart. The step switch in the server dictionary read 1, 1, 0, 0 at startup, publish, rescan and restart. Both peers received gravity 640 and knockback 960.
 
 The original 6e2366025 fixture incorrectly expected the peer's local step cvar to reflect server info. Academy SlideMove reads the dictionary in MP, like the server-info path from g_main.c through cg_servercmds.c to cg_predict.c at d71d53e8. JK2MP 85f5846 has no step switch and the Outcast movement branch ignores it. These checks cover publication and synchronized cvars. A client slope trace would be needed to qualify step motion.
+
+### CL9 trajectory sampling
+
+Both campaign item bounds and arena trajectories sample TrajectoryGravity. Keep the gravity calculation with the shared movement contracts. Preserve native collision and the flechette reflection order (209adb8d13 and a8acd6c306).

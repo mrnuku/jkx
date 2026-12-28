@@ -3048,3 +3048,7 @@ Both multiplayer titles use jkxArenaPickup, the portable shield and the orbiting
 ### CL8 Academy concussion trigger
 
 Both Academy variants enter [ProcessTrigger](../../src/game/jkx/jk3/weapon/WeaponConcussion.cpp "jkxWeaponConcussion::ProcessTrigger"). Preserve native weapon execution before the next-attack comparison. Multiplayer applies only alternate-fire recoil to the server or local owner. Campaign primary and alternate knockback keep their distinct durations. Neither Outcast variant passes the gate. The registration, model and event identity from 2c50088cc9 are unchanged.
+
+### CL9 rocket indicator and filter
+
+Both campaign and arena HUDs reach DrawRocketLock. In WeaponRocket the campaign branch returns before IgnoreTarget, which only filters the two arena titles. Retain those scopes independently of the shared indicator.

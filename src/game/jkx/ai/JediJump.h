@@ -2,7 +2,7 @@
 #pragma once
 
 #include "JediJumpPolicy.h"
-#include "../mp/ObjectTrajectory.h"
+#include "../common/movement/TrajectoryGravity.h"
 
 namespace jkx {
 

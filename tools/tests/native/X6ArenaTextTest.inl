@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/mp/hud/SetupText.h"
+#include "../../../src/game/jkx/common/hud/SetupText.h"
 
 namespace {
 constexpr jkx::setupCaptionMP_t academyHelp = jkx::SetupCaptionMP( 428, 1, 150, 632, 14, 2, 15, 424, 438 );

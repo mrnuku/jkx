@@ -3,7 +3,8 @@
 #include "BrushChunk.h"
 #include "ChunkPolicy.h"
 #include "../../entity/ItemMotion.h"
-#include "../../mp/ObjectTrajectory.h"
+#include "../movement/TrajectoryGravity.h"
+#include "../../movement/Trajectory.h"
 
 CLASS_DECLARATION( rvClientModel, jkxBrushChunk )
 END_CLASS

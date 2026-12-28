@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/mp/ViewTint.h"
+#include "src/game/jkx/common/hud/ViewTint.h"
 
 static constexpr bool TestTintEnvelope( ) {
 	jkx::tintEnvelope_t tint;

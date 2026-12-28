@@ -6509,8 +6509,8 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review presentation-proportional-text
 
 - **JK2SP** · partial. `presentation.proportional-text.sp.boundary`. JK2 ClassicSelection publishes localized selector_weapon_name. remastered_objectives.rui binds selector-weapon-name in lowpixel with explicit line height and nowrap. The retained layout paints the label without Raven proportional glyph metrics and style flags. [Prior evidence](#scope-presentation-proportional-text)
-- **JK2MP, JK3MP** · Align and style proportional text · partial · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::Text` · `presentation.proportional-text.mp.review1`. Classic selectors and match text use BuildHudText glyph extents, center or right alignment, aspect correction, scale and a shadow pass. The full Raven font and style set is not reproduced. [Prior evidence](#scope-presentation-proportional-text)
-- **JK3SP** · Align and style proportional text · partial · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::Text` · `presentation.proportional-text.sp.review2`. Classic selectors and match text use BuildHudText glyph extents, center or right alignment, aspect correction, scale and a shadow pass. The full Raven font and style set is not reproduced. [Prior evidence](#scope-presentation-proportional-text)
+- **JK2MP, JK3MP** · Align and style proportional text · partial · `src/game/jkx/common/hud/ArenaFont.inl:jkxClassicMatchHud::Text` · `presentation.proportional-text.mp.review1`. Classic selectors and match text use BuildHudText glyph extents, center or right alignment, aspect correction, scale and a shadow pass. The full Raven font and style set is not reproduced. [Prior evidence](#scope-presentation-proportional-text)
+- **JK3SP** · Align and style proportional text · partial · `src/game/jkx/common/hud/ArenaFont.inl:jkxClassicMatchHud::Text` · `presentation.proportional-text.sp.review2`. Classic selectors and match text use BuildHudText glyph extents, center or right alignment, aspect correction, scale and a shadow pass. The full Raven font and style set is not reproduced. [Prior evidence](#scope-presentation-proportional-text)
 
 ### Review presentation-range-fog
 
@@ -6873,7 +6873,7 @@ Remote charge now uses the world attachment and local viewer. The shooter owns c
 
 ### A5 multiplayer lock feedback
 
-[DrawRocketLock](../../src/game/jkx/mp/hud/RocketLock.inl "jkxClassicMatchHud::DrawRocketLock") now serves both Classic arena paths. The first step appears after 75 ms or 150 ms in Siege. Eight steps fill the indicator, while ten permit guidance. The previously indexed Outcast DrawPlayer branch delegates to this shared owner. Target-space marker placement and individual tick audio remain open in both titles. See [A5 timing and pending checks](jkx-weapon-source-inventory.md#a5-explosive-lifecycle).
+[DrawRocketLock](../../src/game/jkx/common/hud/RocketLock.inl "jkxClassicMatchHud::DrawRocketLock") now serves both Classic arena paths. The first step appears after 75 ms or 150 ms in Siege. Eight steps fill the indicator, while ten permit guidance. The previously indexed Outcast DrawPlayer branch delegates to this shared owner. Target-space marker placement and individual tick audio remain open in both titles. See [A5 timing and pending checks](jkx-weapon-source-inventory.md#a5-explosive-lifecycle).
 
 ### F1 selector presentation
 
@@ -7196,7 +7196,7 @@ H12 batch evidence for `219847be2`. LLVM 23.1.7 Release client, dedicated server
 
 Nine responsibilities cover 31 registered title and mode paths. Four retain implemented status, 26 remain partial and one original path is inactive. This is the base for reproducing the graphical HUD in H15–H21. It does not establish a visual match.
 
-- **Menu data and drawing.** Both releases load authored menu lists and item definitions. The native [menu export](../../src/tools/q3converter/Q3HudMenu.inl "ExportHudMenu") preserves layout fields for Classic. Academy label conversion now lives with the retail import. Both modes select their own title data. The [text painter](../../src/game/jkx/mp/hud/ArenaFont.inl "PaintArenaTextMP") uses retail atlas coordinates, advances and baselines for campaign and match consumers. Q4 handles picture drawing and unsupported glyph runs. Arbitrary retail menu scripting, selector measurements and complete mode-specific icon coverage remain open.
+- **Menu data and drawing.** Both releases load authored menu lists and item definitions. The native [menu export](../../src/tools/q3converter/Q3HudMenu.inl "ExportHudMenu") preserves layout fields for Classic. Academy label conversion now lives with the retail import. Both modes select their own title data. The [text painter](../../src/game/jkx/common/hud/ArenaFont.inl "PaintArenaTextMP") uses retail atlas coordinates, advances and baselines for campaign and match consumers. Q4 handles picture drawing and unsupported glyph runs. Arbitrary retail menu scripting, selector measurements and complete mode-specific icon coverage remain open.
 - **Campaign messages.** Compare both pinned cgame/cg_draw.cpp CG_Draw2D paths with cg_text.cpp. [Display commands](../../src/game/jkx/sp/camera/Interface.inl "idEntity::Event_SetDisplayText") wrap scroll text on arrival. The view moves lines at one pixel per 50 ms. Captions displace scrolling and center messages use a separate slot with title-specific timing and camera suppression. Native console output remains separate. Remote and mounted exit prompts need interaction-specific producers and correct exit bindings.
 - **Arena messages.** The [client lookup](../../src/game/jkx/mp/hud/CenterPrint.inl "jkxClassicMatchHud::ServerText") expands server references using the recipient's language. Academy also accepts qualified references. Siege notices use existing map translation IDs. The local receiving player owns center text during follow, including the line limit, fade and scoreboard gate. Check unknown tokens, clipping and multi-client ordering.
 - **Model views.** In Outcast 85f5846 code/cgame/cg_text.cpp the game text producers are commented out. OpenJK 260c59c2 removes them. CG_DrawTalk has no future gameNextTextTime writer, so the campaign head is inactive. Both MP cg_scoreboard.c flag paths reach CG_DrawFlagModel. Academy d71d53e8 codemp/cgame/cg_ents.c also passes a first-person carried objective to CG_DrawSiegeHUDItem. The [native preview](../../src/game/jkx/mp/hud/Model.inl "Draw3DModelMP") uses a separate render world with independent lighting, cleared at map shutdown. Check carrier model availability, flat fallback and icon toggles on CTF and Siege.
@@ -7794,7 +7794,7 @@ X6ResultTest covers layout, tier count and the delay and camera gates. No shippe
 
 ## X6 glyph color
 
-The X6 failure-screen captures exposed a shared text issue in the native font conversion used by both SP and MP. ArenaFont from fab705f9d and 209adb8d1 exported vertexColor while [the glyph painter](../../src/game/jkx/mp/hud/ArenaFont.inl "PaintArenaTextMP") uses SetColor and DrawStretchPic. GuiModel initializes those vertices to white and places the requested RGBA in the surface shader parameters. The atlas stage must read those parameters with colored. Preserve the existing glyph metrics, menu layout, palette, timing and other picture materials. Refresh both titles through the native arena-text task. Check seven atlas stages with jkx_classic_assets.py and compare the Pit and Yavin1b failure messages with [the matched captures](jkx-sourcemap-qualification.md#x6-failure-and-scale).
+The X6 failure-screen captures exposed a shared text issue in the native font conversion used by both SP and MP. ArenaFont from fab705f9d and 209adb8d1 exported vertexColor while [the glyph painter](../../src/game/jkx/common/hud/ArenaFont.inl "PaintArenaTextMP") uses SetColor and DrawStretchPic. GuiModel initializes those vertices to white and places the requested RGBA in the surface shader parameters. The atlas stage must read those parameters with colored. Preserve the existing glyph metrics, menu layout, palette, timing and other picture materials. Refresh both titles through the native arena-text task. Check seven atlas stages with jkx_classic_assets.py and compare the Pit and Yavin1b failure messages with [the matched captures](jkx-sourcemap-qualification.md#x6-failure-and-scale).
 
 ## X7 server and match setup
 
@@ -8424,7 +8424,7 @@ See the preceding focus pass and the earlier setup work in fab705f9d and 6a4475a
   (three rows of six). Both retain the authored hit boxes even where
   the scrollbar art is inset. SP datapads and Academy mission pages
   have separate retained documents and do not enter this path.
-- [DrawPlayerSetupMP](../../src/game/jkx/mp/hud/PlayerSetup.inl "DrawPlayerSetupMP")
+- [DrawPlayerSetupMP](../../src/game/jkx/common/hud/PlayerSetup.inl "DrawPlayerSetupMP")
   builds on 5a8989533 and 80f6a1d71. The document spans the menu
   viewport with independent 640 and 480 axis scaling. It hides unused
   layers after team and list changes. Native JK bitmap lettering keeps
@@ -9915,3 +9915,7 @@ The campaign opens the same species, part selection and preview used by the Acad
 ### CL8 Academy menu dispatch and model lighting
 
 Cmd_SaberMenu_f hands campaign rewards to CampaignSaberCommand and the arena editor to ArenaSaberCommand. Both use saberTransition_t::Select. Only the arena editor and its profile invoke saberMenu_t::Select. DrawCampaignCharacter retains the campaign guards on the shared draft and viewport. The preview and arena icons supply independent render worlds to AddHudLight with the same ambient, directional and distance rules. See 13c9c7b581, fa52caf042 and 6676a42f24. RmlUi documents, input commands and commit paths are unchanged.
+
+### CL9 HUD consumers
+
+ControlsHud and both Classic HUD paths use the same proportional drawing, label metrics and rocket wedges across all four variants. The Academy vehicle indicator remains an arena decision. PlayerView and character setup also use the arena tint and setup painters in Academy SP. The arena name field stays with its editing session. See 71e28842ed, 88490c9e19, 04f3efec81 and d3528dcae2. Retain all original material, viewport, font and RmlUi behavior.

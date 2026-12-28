@@ -9,7 +9,7 @@
 #include "ArenaView.h"
 #include "RelicPolicy.h"
 #include "Recoil.h"
-#include "ViewTint.h"
+#include "../common/hud/ViewTint.h"
 #include "../weapon/SaberMoveController.h"
 #include "CommandRandom.h"
 #include "ItemPrediction.h"

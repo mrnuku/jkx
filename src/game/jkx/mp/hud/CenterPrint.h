@@ -79,8 +79,4 @@ constexpr int CenterTopMP( int y, int lines ) {
 	return y - lines * 16 / 2;
 }
 
-constexpr int HudColorMP( char code ) {
-	return code >= '0' && code <= '9' ? ( code - '0' ) & 7 : -1;
-}
-
 }
