@@ -109,6 +109,7 @@ class jkxArenaEmplaced;
 class jkxMount;
 class jkxSiegeItem;
 class jkxShieldLinesMP;
+class jkxVisualDeath;
 
 class jkxMultiplayerPlayer : public idPlayer {
 public:
@@ -1033,6 +1034,8 @@ private:
 	void StopActivePowersMP( );
 	int DeathAnimation( int pose ) const;
 	void PresentDeathPose( );
+	void ClearVisualDeathJK3MP( );
+	jkxVisualDeath *visualDeath = NULL;
 	void SentryExplosion( int spawnId, const idVec3 &origin );
 	int										   lastSentryExplosion = -1;
 	int										   lastClashTime	   = -1;

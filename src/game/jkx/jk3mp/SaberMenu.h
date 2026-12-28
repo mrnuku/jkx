@@ -122,7 +122,7 @@ struct saberMenu_t {
 	mutable saberTransition_t motion{ true };
 	void Open( );
 	void Cycle( int row, int direction );
-	bool Select( int row, int index );
+	bool Select( int row, int index, bool popup = true );
 	bool NavigateHilt( int row, saberListKey_t key );
 	saberListMP_t List( int row ) const;
 	int Hit( int &index ) const;

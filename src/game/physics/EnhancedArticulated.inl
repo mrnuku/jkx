@@ -199,7 +199,11 @@ bool idPhysics_AF::EvaluateContactsEnhanced( float timeStep ) {
 	contactInfo_t contactInfo[10];
 
 	EvaluateBodies( current.lastTimeStep );
-	ClearContacts();
+	if ( presentationOnly ) {
+		contacts.SetNum( 0, false );
+	} else {
+		ClearContacts( );
+	}
 	contactBodies.SetNum( 0, false );
 	enhancedSeparation.SetNum( 0, false );
 	enhancedContactAge.SetNum( 0, false );
@@ -390,7 +394,9 @@ bool idPhysics_AF::EvaluateContactsEnhanced( float timeStep ) {
 		}
 	}
 
-	AddContactEntitiesForContacts();
+	if ( !presentationOnly ) {
+		AddContactEntitiesForContacts( );
+	}
 
 	return ( contacts.Num() != 0 );
 }
@@ -1821,7 +1827,7 @@ bool idPhysics_AF::EvaluateEnhanced( int timeStepMSec, int endTimeMSec ) {
 			gameLocal.Printf( "AF_REST %s t=%d quiet=%d window=%d\n", self ? self->name.c_str() : "?", gameLocal.time, enhancedQuietFrames, longQuiet ? 1 : 0 );
 		}
 		Rest();
-	} else if ( moving ) {
+	} else if ( moving && !presentationOnly ) {
 		ActivateContactEntities();
 	}
 

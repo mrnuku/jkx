@@ -824,7 +824,19 @@ public:
 // RAVEN BEGIN
 // rjohnson: fast AF eval to skip some things that are not needed for specific circumstances
 							// enable or disable fast evaluation
-	void					SetFastEval( const bool enable ) { fastEval = enable; }
+	void SetFastEval( const bool enable ) {
+		fastEval = enable;
+	}
+
+	// A visual AF follows a separate authoritative hull. Set before
+	// loading the figure. These client simulations are never serialized.
+	void SetPresentationOnly( ) {
+		presentationOnly = true;
+	}
+
+	bool PresentationOnly( ) const {
+		return presentationOnly;
+	}
 // RAVEN END
 							// enable/disable activation by impact
 	void					EnableImpact( void );
@@ -922,8 +934,9 @@ private:
 	idList<int>				contactBodies;					// body id for each contact
 	idList<AFCollision_t>	collisions;						// collisions
 	bool					changedAF;						// true when the articulated figure just changed
+	bool							presentationOnly = false;
 
-							// properties
+	// properties
 	float					linearFriction;					// default translational friction
 	float					angularFriction;				// default rotational friction
 	float					contactFriction;				// default friction with contact surfaces

@@ -32,7 +32,7 @@ def/security_cameras.def def/sentry_model.def def/shield_pickups.def def/shuttle
 effects/jk2/bryar_altflash.fx effects/jk2/bryar_flash.fx effects/jk2/bryar_impact.fx
 effects/jk2/post_fuel_jet.fx effects/jk2/post_fuel_jet_large.fx effects/jk2/post_fuel_smoke.fx
 effects/jk2/post_generator_trail.fx effects/jk2/post_hall_huge.fx effects/jk2/post_hall_ion.fx
-effects/jk2/post_hall_small.fx effects/jk2/post_hall_steam.fx effects/jk2/post_hall_trail.fx
+effects/jk2/post_hall_small.fx effects/jk2/post_hall_trail.fx
 effects/jk2/thermal_explosion.fx materials/jk2/core_beam.mtr materials/jk2/player_bryar.mtr
 materials/jk2/target_beam.mtr models/jk2/base_bridge_crate.lwo models/jk2/base_security_officer.md5mesh
 models/jk2/bryar_view.md5mesh models/jk2/bryar_view_fire.md5anim models/jk2/bryar_view_idle.md5anim

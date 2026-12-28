@@ -858,10 +858,8 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 		 !script.ReadMember( instruction, 3, parameter ) || parameter.Text( ) == NULL ) {
 		return false;
 	}
-	const int  slot		  = SourceParameterSlot( parameter.Text( ) );
-	const bool offset = AsciiEqual( field, "set_z_offset" );
-	const bool aim		  = AsciiEqual( field, "set_aim" );
-	if ( slot == 0 || ( !offset && !aim ) ) {
+	const int slot = SourceParameterSlot( parameter.Text( ) );
+	if ( slot == 0 || !AsciiEqual( field, "set_z_offset" ) ) {
 		return false;
 	}
 	const int	byteOffset	= instruction.offset;
@@ -873,15 +871,9 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	if ( written < 0 || written >= int( sizeof( line ) ) ) {
 		return false;
 	}
-	if ( aim ) {
-		idStr::snPrintf( line + written, sizeof( line ) - written,
-						 "\tif ( !owner.jkxSetActor( \"SET_AIM\", sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
-						 byteOffset, returnValue );
-	} else {
-		idStr::snPrintf( line + written, sizeof( line ) - written,
-						 "\tif ( !owner.jkxSetMoverZOffset( sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
-						 byteOffset, returnValue );
-	}
+	idStr::snPrintf( line + written, sizeof( line ) - written,
+					 "\tif ( !owner.jkxSetMoverZOffset( sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n", byteOffset,
+					 returnValue );
 	return true;
 }
 
@@ -1105,10 +1097,13 @@ static bool VelocityField( const char *field ) {
 // These commands reach Q3_Set in Academy MP, but the release completes
 // them without passing the order on to an NPC. OpenJK later restored some.
 static bool ServerMovementStub( const char *field ) {
-	const char *const fields[] = { "set_leader",		"set_followdist",	  "set_forwardmove",  "set_rightmove",
-								   "set_location",		"set_look_target",	  "set_running",	  "set_walking",
-								   "set_chase_enemies", "set_crouched",		  "set_forced_march", "set_noavoid",
-								   "set_dont_flee",		"set_use_cp_nearest", "set_shot_spacing" };
+	if ( jkx::ScriptNpcField( field ) != jkx::immediateSet_t::Unsupported ) {
+		return true;
+	}
+	const char *const fields[] = { "set_leader",		"set_forwardmove",	"set_rightmove", "set_location",
+								   "set_look_target",	"set_running",		"set_walking",	 "set_chase_enemies",
+								   "set_crouched",		"set_forced_march", "set_noavoid",	 "set_dont_flee",
+								   "set_use_cp_nearest" };
 	for ( const char *name : fields ) {
 		if ( AsciiEqual( field, name ) ) {
 			return true;
@@ -1570,8 +1565,11 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			return false;
 		}
 		value = float( speed );
-	} else if ( AsciiEqual( field, "set_lean" ) && operand.Text( ) ) {
-		value = AsciiEqual( operand.Text( ), "right" ) ? 1 : AsciiEqual( operand.Text( ), "left" ) ? -1 : 0;
+	} else if ( AsciiEqual( field, "set_lean" ) ) {
+		if ( !operand.Text( ) && operand.type != TK_FLOAT && operand.type != TK_INT ) {
+			return false;
+		}
+		value = operand.Text( ) ? jkx::ScriptLeanSP( operand.Text( ) ) : 0;
 	} else if ( scalar || AsciiEqual( field, "set_shot_spacing" ) ) {
 		if ( operand.type != TK_FLOAT || operand.length != 4 ) {
 			return false;

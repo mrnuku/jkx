@@ -1671,3 +1671,9 @@ Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E3
 Academy MP g_saga sends one Siege destruction cue. Its client effect graph chooses steam or steam2 independently at each of five console births over 150 ms. Preserve single-choice Korriban respawns. Probe head, impact and R5 timeout graphs use runner attenuation in all variants, including the shorter Outcast MP range. Other scheduler and ambient graphs remain under review.
 
 Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.
+
+### XL437 Saber setup and actor effects
+
+Academy MP can start a separate visual rig for a dead player and a copied listen-server body. Contact, velocity and pose selection share the body helpers. Visual AF never replaces the authoritative hull, transfers collision impulses or registers contacts. Stale, hidden, respawned and removed actors drop the visual pose. Verify both solvers and remote life changes. The ownerRagging handoff still needs outgoing-life correlation across snapshots.
+
+Release build and staged DLL match (FF014470FF66). Passed 201 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.

@@ -175,7 +175,7 @@ void ArenaProfileJK3MP( idUserInterface &gui ) {
 						: action == "blade" ? 3
 						: action == "other" ? 4
 											: -1;
-		if ( profileSabers.Select( row, pick ) ) {
+		if ( profileSabers.Select( row, pick, false ) ) {
 			PublishHilts( gui );
 		}
 		return;
@@ -188,14 +188,15 @@ void ArenaProfileJK3MP( idUserInterface &gui ) {
 	}
 	if ( action == "next" ) {
 		profileSabers.Open( );
+		profileSabers.motion = saberTransition_t( false );
 		PublishHilts( gui );
 	}
 }
 
 bool ArenaPreviewJK3MP( int time ) {
-	return jkxSaberPreview::RenderLoadout( idVec4( 12, 210, 615, 205 ), profileSabers.Category( ),
+	return jkxSaberPreview::RenderLoadout( idVec4( 12, 120, 615, 295 ), profileSabers.Category( ),
 										   profileSabers.Value( 1 ), profileSabers.Value( 2 ), profileSabers.Value( 3 ),
 										   profileSabers.Value( 4 ), PreviewYawJK3( 180, time, 20 ),
-										   profileSabers.Category( ) == 4 ? -100 : -80, 0, true );
+										   profileSabers.motion.PrimaryY( time ), 0, true );
 }
 } // namespace jkx

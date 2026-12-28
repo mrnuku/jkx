@@ -365,7 +365,7 @@ def classic_play(doc, stock, returns):
                                       ("exit",8,255,click("exit"))):
             if prefix == "jaden" and tag == "exit":
                 continue
-            box = (left,444 if tag=="exit" else 6,130,24)
+            box = (59 if tag == "exit" else left, 444 if tag == "exit" else 16, 130, 24)
             button(prefix+"-"+tag,caption(idx),event,box,box,show,caption(idx+1))
             controls.append(panels.pop())
         return controls

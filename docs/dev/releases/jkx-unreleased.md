@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Academy’s Classic saber setup restores the campaign style frame and multiplayer hilt scrollbars, movement and selection sounds. Multiplayer deaths can use a separate visual ragdoll on listen hosts and remote clients.
+- Both campaigns now resolve scripted NPC orders at execution time. Reconvert Kejim Post and Base to use authored steam timing and aiming.
 - Classic Academy video settings follow the original campaign and multiplayer layouts. Light Flares can be switched independently of bloom in the campaign.
 - Academy supports scripted Tavion skin changes, Force-side corpse effects and varied smoke on destructible Siege consoles. Refresh converted assets for the new effects.
 - Classic multiplayer shows download speed and time remaining on the original connection screens. Exploding emplacements flash red in both games.

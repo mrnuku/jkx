@@ -37,7 +37,9 @@ public:
 // RAVEN BEGIN
 // ddynerman: purge constraints/joints before loading a new one
 	bool					Load( idEntity *ent, const char *fileName, bool purgeAF = false );
-// RAVEN END
+	bool LoadVisual( idEntity *ent, const char *fileName, const idDict &args );
+
+	// RAVEN END
 	bool					IsLoaded( void ) const { return isLoaded && self != NULL; }
 	const char *			GetName( void ) const { return name.c_str(); }
 	void					SetupPose( idEntity *ent, int time );
@@ -95,10 +97,11 @@ protected:
 	bool					hasBindConstraints;	// true if the bind constraints have been added
 
 protected:
-	void					SetBase( idAFBody *body, const idJointMat *joints );
+	bool LoadWithArgs( idEntity *ent, const char *fileName, bool purgeAF, const idDict &args );
+	void SetBase( idAFBody *body, const idJointMat *joints, const char *baseJoint );
 	void					AddBody( idAFBody *body, const idJointMat *joints, const char *jointName, const AFJointModType_t mod );
 
-	bool					LoadBody( const idDeclAF_Body *fb, const idJointMat *joints );
+	bool LoadBody( const idDeclAF_Body *fb, const idJointMat *joints, const char *baseJoint );
 	bool LoadConstraint( const idDeclAF_Constraint *fc, const idJointMat *referenceJoints = NULL );
 };
 

@@ -386,6 +386,24 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			}
 			float argument = enabled ? 1.0f : 0.0f;
 			switch ( immediate ) {
+				case jkx::immediateSet_t::Lean:
+					argument = float( jkx::ScriptLeanSP( value ) );
+					break;
+				case jkx::immediateSet_t::LockYaw:
+					// AUTO samples the receiving NPC's current yaw, including
+					// any turn between the declaration of a task and its DO.
+					if ( !idStr::Icmp( value, "auto" ) || !idStr::Icmp( value, "off" ) ) {
+						field	 = !idStr::Icmp( value, "auto" ) ? "SET_LOCKYAW_AUTO" : "SET_LOCKYAW_OFF";
+						argument = 0.0f;
+						break;
+					}
+					[[fallthrough]];
+				case jkx::immediateSet_t::NpcScalar:
+					argument = float( atof( value ) );
+					break;
+				case jkx::immediateSet_t::NpcInteger:
+					argument = float( atoi( value ) );
+					break;
 				case jkx::immediateSet_t::Skin: {
 					// Q3_Set changes the player model's surface bindings in place.
 					// Leave animations, attachments and the previous skin intact on failure.

@@ -442,6 +442,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 }
 
 jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
+	ClearVisualDeathJK3MP( );
 	if ( masterMusic.level < 10 ) {
 		soundSystem->FadeSoundClasses( SOUNDWORLD_GAME, SOUND_CLASS_MUSICAL, 0.0f, 0.0f );
 	}
@@ -639,6 +640,16 @@ void jkxMultiplayerPlayer::PresentShock( ) {
 #include "ShieldHit.inl"
 #include "DrainFX.inl"
 
+void jkxMultiplayerPlayer::ClearVisualDeathJK3MP( ) {
+	if ( visualDeath ) {
+		if ( gameRenderWorld && modelDefHandle >= 0 && renderEntity.hModel ) {
+			gameRenderWorld->UpdateEntityDef( modelDefHandle, &renderEntity );
+		}
+		delete visualDeath;
+		visualDeath = NULL;
+	}
+}
+
 void jkxMultiplayerPlayer::Present( ) {
 	PresentForceRankMP( );
 	FlushSaberFeedbackMP( );
@@ -647,6 +658,22 @@ void jkxMultiplayerPlayer::Present( ) {
 	PresentDrainMP( );
 	PresentShock( );
 	idPlayer::Present( );
+	if ( !pfl.dead || health > 0 || spectating || IsHidden( ) || IsActiveAF( ) || predicted.life != deathPose.life ||
+		 !deathPose.consumed || disintegratedLife == predicted.life ||
+		 ( visualDeath && visualDeath->life != predicted.life ) ) {
+		ClearVisualDeathJK3MP( );
+	} else if ( GetGameTitle( ) == jkx::GAME_JK3 && gameLocal.isNewFrame ) {
+		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( viewer && viewer->GetInstance( ) == GetInstance( ) && !fl.networkStale &&
+			 cvarSystem->GetCVarInteger( "broadsword" ) ) {
+			if ( !visualDeath ) {
+				visualDeath = new jkxVisualDeath( predicted.life );
+			}
+			visualDeath->Present( *this, deathPose.time );
+		} else {
+			ClearVisualDeathJK3MP( );
+		}
+	}
 	PresentTeamPowerMP( );
 	PresentShieldHitMP( );
 	PresentGearMP( );
@@ -1034,6 +1061,7 @@ static void ClearSoundTrackersMP( jkxMultiplayerPlayer &player ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	ClearVisualDeathJK3MP( );
 	if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
 		 spawnArgs.GetInt( "iModelScale" ) ) {
 		SetScriptScaleJK3MP( 0 );
@@ -5721,6 +5749,7 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
+	ClearVisualDeathJK3MP( );
 	ClearSoundTrackersMP( *this );
 	actionCameraTime = -1;
 	tintLife		 = -1;

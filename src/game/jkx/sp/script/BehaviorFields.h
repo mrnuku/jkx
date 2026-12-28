@@ -30,6 +30,10 @@ enum class immediateSet_t {
 	Unsupported,
 	ActorValue,
 	ActorOrder,
+	NpcInteger,
+	NpcScalar,
+	Lean,
+	LockYaw,
 	Face,
 	NoAngles,
 	Skin,
@@ -161,9 +165,45 @@ inline bool ScriptFaceOrder( const char *field ) {
 		   !idStr::Icmp( field, "SET_FACENORMAL" );
 }
 
+// Q3_Set compares the resolved text, so a numeric operand cancels a lean.
+inline int ScriptLeanSP( const char *value ) {
+	return !idStr::Icmp( value, "right" ) ? 1 : !idStr::Icmp( value, "left" ) ? -1 : 0;
+}
+
+// Keep the atoi/atof split from Q3_Set. In particular turn rate and
+// follow distance may be fractional even though gait speeds are integral.
+inline immediateSet_t ScriptNpcField( const char *field ) {
+	if ( !idStr::Icmp( field, "SET_LEAN" ) ) {
+		return immediateSet_t::Lean;
+	}
+	if ( !idStr::Icmp( field, "SET_FACE_MOVE_DIR" ) ) {
+		return immediateSet_t::ActorOrder;
+	}
+	if ( !idStr::Icmp( field, "SET_WALKSPEED" ) || !idStr::Icmp( field, "SET_RUNSPEED" ) ||
+		 !idStr::Icmp( field, "SET_AIM" ) || !idStr::Icmp( field, "SET_AGGRESSION" ) ||
+		 !idStr::Icmp( field, "SET_SHOT_SPACING" ) || !idStr::Icmp( field, "SET_HFOV" ) ||
+		 !idStr::Icmp( field, "SET_VFOV" ) ) {
+		return immediateSet_t::NpcInteger;
+	}
+	if ( !idStr::Icmp( field, "SET_YAWSPEED" ) || !idStr::Icmp( field, "SET_FOLLOWDIST" ) ||
+		 !idStr::Icmp( field, "SET_SHOOTDIST" ) || !idStr::Icmp( field, "SET_VISRANGE" ) ||
+		 !idStr::Icmp( field, "SET_EARSHOT" ) || !idStr::Icmp( field, "SET_VIGILANCE" ) ) {
+		return immediateSet_t::NpcScalar;
+	}
+	return immediateSet_t::Unsupported;
+}
+
 inline immediateSet_t ImmediateScriptField( const char *field, bool academy, bool arena ) {
 	if ( !field ) {
 		return immediateSet_t::Unsupported;
+	}
+	const immediateSet_t order = ScriptNpcField( field );
+	if ( order != immediateSet_t::Unsupported ) {
+		// Academy's shipped server only warns after evaluating these arguments.
+		return arena ? immediateSet_t::ServerWarning : order;
+	}
+	if ( !idStr::Icmp( field, "SET_LOCKYAW" ) ) {
+		return arena ? immediateSet_t::ServerWarning : immediateSet_t::LockYaw;
 	}
 	if ( !arena && ScriptFaceOrder( field ) ) {
 		return immediateSet_t::Face;

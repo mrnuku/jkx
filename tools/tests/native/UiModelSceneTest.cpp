@@ -78,6 +78,10 @@ struct ModelHost final:Host {
 	}
 
 	bool ReadCVar( const std::string &name, std::size_t, StateValue &value ) override {
+		if ( name == "ui_handicap" ) {
+			value = 100.0;
+			return true;
+		}
 		if ( name == "ui_createMapView" ) {
 			value = 1.0;
 			return true;
@@ -608,6 +612,14 @@ static void ClassicRuntime( const char *path ) {
 				   error, .39 ) &&
 				   runtime.Frame( view, .39 ) && at( "weapon-mode0", 32, 132 ) && at( "weapon-hand2-blue", 446, 170 ),
 			   "Dual saber setup owns both blade palettes" );
+		Check( at( "play-weapon-play", 7, 16 ) && at( "play-weapon-exit", 59, 444 ) &&
+				   at( "weapon-hand1-scroll", 383, 96 ) && at( "weapon-hand2-scroll", 383, 166 ),
+			   "Arena saber frame uses retail tabs and independent dual hilt rails" );
+		Runtime::EventEffects effects;
+		const bool narrowed = runtime.RunEvent( "weapon-mode0", .391, effects, error ) && runtime.Frame( view, .392 );
+		Check( narrowed, narrowed ? "Single saber narrows the color frame" : error.c_str( ) );
+		const bool widened = runtime.RunEvent( "weapon-mode1", .393, effects, error ) && runtime.Frame( view, .394 );
+		Check( widened, widened ? "Dual sabers retarget the active color frame" : error.c_str( ) );
 		Check( runtime.SetState( { { "jk.category", 5.0 } }, error, .395 ) && runtime.Frame( view, .395 ) &&
 				   !runtime.CanActivateControl( "weapon-hand2-blue", .395 ) && at( "weapon-apply", 455, 444 ),
 			   "Staff selection retires the second hilt" );

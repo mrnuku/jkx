@@ -977,3 +977,9 @@ Release DLL matched the staged module. Passed 175 retained scene checks, 163 int
 CG_General in CODE-mp and codemp submits the model and specialized state. CG_Mover owns arbitrary secondary brush models. Following XL433 smoke and XL435 warning overlays, Academy corpse shells now use the death-time Force side and shared disintegration frame. Both arenas retain the sequenced weapon event. Academy adds a separate sequenced side event even for unarmed bodies. Verify opaque skin fade, attachment alignment and PVS return.
 
 Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.
+
+### XL437 Saber setup and actor effects
+
+Academy MP can start a separate visual rig for a dead player and a copied listen-server body. Contact, velocity and pose selection share the body helpers. Visual AF never replaces the authoritative hull, transfers collision impulses or registers contacts. Stale, hidden, respawned and removed actors drop the visual pose. Verify both solvers and remote life changes. The ownerRagging handoff still needs outgoing-life correlation across snapshots.
+
+Release build and staged DLL match (FF014470FF66). Passed 201 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.

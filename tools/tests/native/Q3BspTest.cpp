@@ -3571,34 +3571,46 @@ static void TestShotSwitch( ) {
 }
 
 static void TestCoolantSteam( ) {
-	fixture_t					fixture;
+	fixture_t  fixture;
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname fx_runner origin \"0 0 0\" fxFile env/coolant targetname coolant target jet spawnflags 1 }\n"
+		"{ classname fx_runner origin \"1 0 0\" fxFile pressurized_steam targetname coolant target jet }\n"
+		"{ classname fx_runner origin \"2 0 0\" fxFile large_steam targetname hall_smoke target jet spawnflags 1 }\n"
+		"{ classname info_notnull origin \"0 8 0\" targetname jet }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	const idList<unsigned char> bytes = fixture.Build( );
 	bspView_t					bsp;
-	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "coolant steam fixture BSP rejected" );
-	mapScriptRunner_t jets[ 2 ] = { };
-	const float		  axis[ 9 ] = { 0, 1, 0, -1, 0, 0, 0, 0, 1 };
-	for ( int i = 0; i < 2; ++i ) {
-		jets[ i ].sourceEntity		  = i == 0 ? 545 : 554;
-		jets[ i ].coolantSteam		  = i + 1;
-		jets[ i ].coolantSteamStartOn = i == 1;
-		memcpy( jets[ i ].targetName, "coolant", sizeof( "coolant" ) );
-		memcpy( jets[ i ].aimedEffectAxis, axis, sizeof( axis ) );
+	entityView_t				entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "coolant steam fixture BSP rejected" );
+	idList<mapVolumeCue_t> cues;
+	const mapVolumeCue_t   graphs[] = { { 1, "fx_runner", "effects/fixture/coolant" },
+										{ 2, "fx_runner", "effects/fixture/pressure" },
+										{ 3, "fx_runner", "effects/fixture/hall" } };
+	for ( const mapVolumeCue_t &cue : graphs ) {
+		cues.Append( cue );
 	}
 	mapSettings_t settings;
-	settings.jk2Campaign	   = true;
-	settings.scriptRunners	   = jets;
-	settings.scriptRunnerCount = 2;
+	settings.jk2Campaign = true;
+	settings.entities	 = &entities;
+	settings.volumeCues	 = &cues;
 	testFile_t	output;
 	mapReport_t report;
 	Check( WriteMap( bsp, 0, output, settings, report ), "coolant steam map export failed" );
 	output.bytes.Append( 0 );
-	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"func_fx\"\n\"name\" \"q3_coolant_steam_545\"" ) != NULL &&
-			   strstr( map, "\"source_targetname\" \"coolant\"\n\"loop\" \"1\"" ) != NULL &&
-			   strstr( map, "\"fx\" \"effects/jk2/base_coolant\"\n\"start_on\" \"0\"" ) != NULL &&
-			   strstr( map, "\"fx\" \"effects/jk2/base_pressurized_steam\"\n\"start_on\" \"1\"" ) != NULL &&
-			   strstr( map, "\"rotation\" \"0 1 0 -1 0 0 0 0 1\"" ) != NULL,
-		   "coolant steam export lost native class, activation alias, start states or axis" );
+	const char *map	 = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *fog	 = strstr( map, "\"name\" \"q3_fx_1\"" );
+	const char *jet	 = strstr( map, "\"name\" \"q3_fx_2\"" );
+	const char *hall = strstr( map, "\"name\" \"q3_fx_3\"" );
+	Check( SwitchKey( fog, "\"fx_runner\" \"effects/fixture/coolant\"" ) &&
+			   SwitchKey( fog, "\"source_targetname\" \"coolant\"" ) && SwitchKey( fog, "\"spawnflags\" \"1\"" ) &&
+			   SwitchKey( jet, "\"fx_runner\" \"effects/fixture/pressure\"" ) &&
+			   SwitchKey( jet, "\"source_targetname\" \"coolant\"" ) && SwitchKey( jet, "\"spawnflags\" \"0\"" ) &&
+			   SwitchKey( hall, "\"fx_runner\" \"effects/fixture/hall\"" ) &&
+			   SwitchKey( hall, "\"source_targetname\" \"hall_smoke\"" ) && SwitchKey( hall, "\"spawnflags\" \"1\"" ) &&
+			   SwitchKey( fog, "\"aim_origin\" \"0 8 0\"" ) && SwitchKey( jet, "\"aim_origin\" \"0 8 0\"" ) &&
+			   SwitchKey( hall, "\"aim_origin\" \"0 8 0\"" ) && !strstr( map, "\"classname\" \"func_fx\"" ),
+		   "steam lost original runner graph, activation alias, start state or aim point" );
 }
 
 static void TestPostFuelPulseWriter( ) {
@@ -9220,11 +9232,11 @@ static void TestIcarusSourceParmSets( ) {
 		   "retail scalar parameter GET failed to translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "owner.getKey( \"source_parm1\" )" ) != NULL &&
-			   strstr( script, "owner.getKey( \"source_parm3\" )" ) != NULL &&
+	Check( strstr( script, "owner.getKey( \"source_parm3\" )" ) != NULL &&
 			   strstr( script, "owner.jkxTextVar( \"dangerset\", 4, \"SET_PARM1\" )" ) != NULL &&
 			   strstr( script, "owner.jkxSetMoverZOffset(" ) != NULL &&
-			   strstr( script, "owner.jkxSetActor( \"SET_AIM\", sys.strToFloat(" ) != NULL &&
+			   strstr( script, "owner.jkxSetScriptField( \"VALUE:F:SET_AIM\", \"SET_PARM1\" )" ) != NULL &&
+			   !strstr( script, "owner.jkxSetActor( \"SET_AIM\"" ) &&
 			   strstr( script, "owner.jkxSetActor( \"SET_ALT_FIRE\", 1 )" ) != NULL,
 		   "source parameter GET lost owner binding or set operation" );
 	bytes[ parameter + 8 ] = '0';

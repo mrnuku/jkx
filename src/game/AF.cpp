@@ -480,12 +480,12 @@ idAF::SetBase
   Sets the base body.
 ================
 */
-void idAF::SetBase( idAFBody *body, const idJointMat *joints ) {
+void idAF::SetBase( idAFBody *body, const idJointMat *joints, const char *baseJoint ) {
 	physicsObj.ForceBodyId( body, 0 );
 	baseOrigin = body->GetWorldOrigin();
 	baseAxis = body->GetWorldAxis();
 	if ( HasExactReferencePose( ) ) {
-		AddBody( body, joints, self->spawnArgs.GetString( "death_af_base_joint" ), AF_JOINTMOD_BOTH );
+		AddBody( body, joints, baseJoint, AF_JOINTMOD_BOTH );
 	} else {
 		AddBody( body, joints, animator->GetJointName( animator->GetFirstChild( "origin" ) ), AF_JOINTMOD_AXIS );
 	}
@@ -496,7 +496,7 @@ void idAF::SetBase( idAFBody *body, const idJointMat *joints ) {
 idAF::LoadBody
 ================
 */
-bool idAF::LoadBody( const idDeclAF_Body *fb, const idJointMat *joints ) {
+bool idAF::LoadBody( const idDeclAF_Body *fb, const idJointMat *joints, const char *baseJoint ) {
 	int id, i;
 	float length, mass;
 	idTraceModel trm;
@@ -588,7 +588,7 @@ bool idAF::LoadBody( const idDeclAF_Body *fb, const idJointMat *joints ) {
 	body->SetSelfCollision( fb->selfCollision );
 
 	if ( fb->jointName == "origin" ) {
-		SetBase( body, joints );
+		SetBase( body, joints, baseJoint );
 	} else {
 		AFJointModType_t mod;
 		if ( fb->jointMod == DECLAF_JOINTMOD_AXIS ) {
@@ -864,7 +864,16 @@ idAF::Load
 // RAVEN BEGIN
 // ddynerman: purge constraints/joints before loading a new one
 bool idAF::Load( idEntity *ent, const char *fileName, bool purgeAF /* = false */ ) {
-// RAVEN END
+	return LoadWithArgs( ent, fileName, purgeAF, ent->spawnArgs );
+}
+
+bool idAF::LoadVisual( idEntity *ent, const char *fileName, const idDict &args ) {
+	physicsObj.SetPresentationOnly( );
+	return LoadWithArgs( ent, fileName, false, args );
+}
+
+bool idAF::LoadWithArgs( idEntity *ent, const char *fileName, bool purgeAF, const idDict &args ) {
+	// RAVEN END
 	int i, j;
 	const idDeclAF *file;
 	const idDeclModelDef *modelDef;
@@ -911,16 +920,16 @@ bool idAF::Load( idEntity *ent, const char *fileName, bool purgeAF /* = false */
 		return false;
 	}
 
-	const char *reference	   = self->spawnArgs.GetString( "af_reference_anim" );
-	const bool	exact		   = reference[ 0 ] != '\0' && name.Icmp( self->spawnArgs.GetString( "death_af" ) ) == 0;
-	referenceFrame			   = exact ? self->spawnArgs.GetInt( "af_reference_frame", "-1" ) : -1;
+	const char *reference	   = args.GetString( "af_reference_anim" );
+	const bool	exact		   = reference[ 0 ] != '\0' && name.Icmp( args.GetString( "death_af" ) ) == 0;
+	referenceFrame			   = exact ? args.GetInt( "af_reference_frame", "-1" ) : -1;
 	modifiedAnim		  = animator->GetAnim( exact ? reference : ARTICULATED_FIGURE_ANIM );
 	const idAnim	*animation = animator->GetAnim( modifiedAnim );
 	const idMD5Anim *clip	   = animation != NULL ? animation->MD5Anim( 0 ) : NULL;
 	numJoints				   = animator->NumJoints( );
 	if ( clip == NULL || numJoints <= 0 ||
 		 ( exact && ( referenceFrame < 0 || referenceFrame >= clip->NumFrames( ) || numJoints != clip->NumJoints( ) ||
-					  animator->GetJointHandle( self->spawnArgs.GetString( "death_af_base_joint" ) ) <= 0 ) ) ) {
+					  animator->GetJointHandle( args.GetString( "death_af_base_joint" ) ) <= 0 ) ) ) {
 		gameLocal.Warning( "idAF::Load: invalid reference pose for articulated figure '%s' on '%s'", name.c_str( ),
 						   ent->GetName( ) );
 		return false;
@@ -1020,7 +1029,7 @@ bool idAF::Load( idEntity *ent, const char *fileName, bool purgeAF /* = false */
 // RAVEN END
 	// load bodies from the file
 	for ( i = 0; i < file->bodies.Num(); i++ ) {
-		LoadBody( file->bodies[i], joints );
+		LoadBody( file->bodies[ i ], joints, args.GetString( "death_af_base_joint" ) );
 	}
 
 	// load constraints from the file
@@ -1066,7 +1075,9 @@ void idAF::Start( void ) {
 	animator->ClearAllAnims( gameLocal.time, 0 );
 	animator->ClearAllJoints();
 	// switch to articulated figure physics
-	self->SetPhysics( &physicsObj );
+	if ( !physicsObj.PresentationOnly( ) ) {
+		self->SetPhysics( &physicsObj );
+	}
 	// start the articulated figure physics simulation
 	physicsObj.EnableClip();
 

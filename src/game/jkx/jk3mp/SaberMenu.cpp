@@ -174,13 +174,15 @@ int saberMenu_t::Hit( int &index ) const {
 	return SaberApplyHitMP( mouseX, mouseY ) ? 5 : -1;
 }
 
-bool saberMenu_t::Select( int row, int index ) {
+bool saberMenu_t::Select( int row, int index, bool popup ) {
 	if ( index < 0 || ( !secondary && ( row == 2 || row == 4 ) ) ) {
 		return false;
 	}
 	if ( row == 0 && index < 3 ) {
 		// Even reselecting the same type runs the menu's hilt reset script.
-		motion.Select( true, index );
+		// Full-screen saber.menu starts at the last painted hilt position.
+		// Only ingame_saber adds its popup origin and border.
+		motion.Select( popup, index );
 		primary	   = index == 2 ? 11 : 2;
 		secondary  = index == 1 ? 2 : 0;
 		first[ 0 ] = 0;

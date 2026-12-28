@@ -59,7 +59,7 @@ def commands(case, unit):
         for action in ([], ["trigger q3_runner_1563", "waitMsec 3500", "listThreads"],
                        ["trigger q3_runner_557", "waitMsec 3000"], ["waitMsec 3200", "listThreads"]):
             yield from action
-            yield from ["testMission q3_trigger_133", "testMission q3_coolant_steam_545"]
+            yield from ["testMission q3_trigger_133", "testMission q3_fx_545"]
     yield from ["wait 10", "echo KC_FINISHED", "quit"]
 
 
@@ -84,7 +84,7 @@ def check(case, log):
         for offset in (118, 50):
             if f"JKX_SOURCE_USE_EMPTY runner_1563:{offset}: 'coolant'" not in log:
                 raise RuntimeError(f"Missing live target lookup at cycle offset {offset}")
-        for actor in ("q3_trigger_133", "q3_coolant_steam_545"):
+        for actor in ("q3_trigger_133", "q3_fx_545"):
             states = re.findall(r"testMission: (name|missing)=" + actor + r"\b", log)
             if states[:4] != ["name", "name", "missing", "missing"]:
                 raise RuntimeError(f"Coolant activation/shutdown failed for {actor}: {states[:4]}")

@@ -529,21 +529,24 @@ def _creation(doc, rect, image, navigation, *, arena=False):
     if arena:
         # player2.menu keeps the same model crop and body tabs. saber.menu
         # adds two independent hilt lists, a second palette and red blades.
-        hilt["properties"].update(rect(12, 210, 615, 205))
+        hilt["properties"].update(rect(12, 120, 615, 295))
         del hilt["scene"]["campaignBlade"]
         hilt["scene"]["arenaLoadout"] = True
         doc.state["jk.category"] = {"type": "number", "initial": 2}
         dual = _eq(_s("jk.category"), 4)
-        saber = [hilt, text("weapon-title", "#str_91200500", (100, 50, 440, 16)),
+        saber = [hilt, text("weapon-title", "#str_91200500", (100, 54, 440, 16)),
                  text("weapon-type", "#str_91200501", (32, 96, 160, 24)),
                  button("weapon-apply", "#str_91208028", (455, 444, 130, 24), "begin")]
         for i, category in enumerate((2, 4, 5)):
             control = button(f"weapon-mode{i}", f"#str_{91200502+i}", (32, 132+i*20, 160, 16), "type", i)
+            control["children"][0]["properties"].update(rect(0, 0, 180, 16))
             node = control["children"][-1]
             node["properties"]["text-align"] = keyword("left")
             doc.bind(node["id"]+".color", node["id"], "color",
                      [_sel(_eq(_s("jk.category"), category), 1, n) for n in (.65, .65, 1, 1)])
             saber.append(control)
+            doc.events[f"weapon-mode{i}"].append({"op": "playTimeline",
+                                                 "timeline": "jkBladeWide" if i else "jkBladeNarrow"})
         for hand in (1, 2):
             name = f"weapon-hand{hand}"
             selected = f"jk.selected{hand}"
@@ -571,10 +574,32 @@ def _creation(doc, rect, image, navigation, *, arena=False):
                                               "event":tag, "detail":6+hand}))
             column = group(name+"-rows", {"position": keyword("relative"), "display": keyword("flex"),
                                          "flex-direction": keyword("column")}, entries)
-            nodes.append(group(name+"-hilts", {**rect(240, 95 if hand == 1 else 165, 160, 54),
-                                               "overflow": keyword("auto")}, [column]))
+            y = 95 if hand == 1 else 165
+            nodes.append(group(name+"-hilts", {**rect(240, y, 160, 54), "overflow": keyword("auto"),
+                "box-sizing": keyword("border-box"), "border-width": length(1.5),
+                "border-color": colour([0, 0, .8, 1]), "background-color": colour([0, 0, .5, .25])}, [column]))
+            # Item_ListBox_Paint reserves one 16-unit column for the line buttons.
+            # Both feeders keep independent wheel, thumb and keyboard capture.
+            rail = name+"-scroll"
+            def piece(part, leaf, props):
+                return image(rail+part, "q4-decl/jk3/saber_menu/scrollbar"+leaf,
+                             {**props, "image-blend": keyword("additive"), "pointer-events": keyword("none")},
+                             _and(_eq(_s("play.page"), 7), _eq(_s("jk.stage"), 2)))
+            thumb = group(rail+"-thumb", {**rect(0, 0, 16, 16), "opacity": number(1)},
+                          [piece("-grip", "_thumb", dict(FULL))])
+            channel = group(rail+"-track", rect(0, 16, 16, 20), [piece("-rail", "", dict(FULL)), thumb])
+            states = doc.states(rail, {state: [(rail+"-thumb", "opacity", number(.5 if state == "disabled" else 1))]
+                                       for state in ("default", "hover", "focus", "pressed", "disabled")})
+            nodes.append(group(rail, rect(383, y+1, 16, 52), [
+                piece("-up", "_arrow_up_a", rect(0, 0, 16, 16)), channel,
+                piece("-down", "_arrow_dwn_a", absolute(left=0, bottom=0, width=24, height=24))],
+                control={"role": "scrollbar", "label": f"#str_{91200504+hand}", "viewport": name+"-hilts",
+                         "lineStep": 24, "lineButtons": True, "minimumThumb": 24,
+                         "parts": {"track": rail+"-track", "thumb": rail+"-thumb"}, "states": states}))
             if hand == 1:
                 doc.bind(name+".height", name+"-hilts", "height", _sel(dual, 81, 180))
+                doc.bind(rail+".height", rail, "height", _sel(dual, 78, 177))
+                doc.bind(rail+".span", rail+"-track", "height", _sel(dual, 30, 129))
             for i, color in enumerate(("blue", "green", "orange", "purple", "yellow", "red")):
                 nodes.append(button(name+"-"+color, "#str_91200507", (446+i*27, 124 if hand == 1 else 170, 24, 24),
                                     "blade" if hand == 1 else "other", i, icon="q4-decl/jk3/saber_menu/saber_icon_"+color))
@@ -584,9 +609,19 @@ def _creation(doc, rect, image, navigation, *, arena=False):
                 doc.bind(name+".dual", name, "display", _sel(dual, "block", "none"))
             saber.append(section)
         art = [("sabermenu_back", 0, 0, 640, 480), ("sabermenu_box", 4, 66, 219, 165)]
-        for x in (212, 418):
-            art.extend([("sabermenu_box_top", x, 66, 219, 60), ("sabermenu_box_bottom", x, 126, 219, 60)])
-        return [creation, page("weapon", 2, [*art, *boxes, ("menu_blendbox", 100, 48, 440, 20)], saber,
+        # jamp/saber.menu hides box2. UI_SetSaberBoxesandHilts opens box3
+        # expanded even for single. Only a type selection contracts it.
+        art.extend([("sabermenu_box_top", 418, 66, 219, 60),
+                    ("sabermenu_box_middle", 418, 126, 219, 44),
+                    ("sabermenu_box_bottom", 418, 170, 219, 60)])
+        for timeline, height in (("jkBladeNarrow", 0), ("jkBladeWide", 44)):
+            doc.timelines.add(timeline, 100, [
+                track("weapon-art3", "height", [(0, length(66)), (100, length(height * 1.5))]),
+                track("weapon-art4", "top", [(0, length(255)), (100, length((126 + height) * 1.5))])])
+        for event in ("weapon-apply", "jkSaberEscape", "play.multiplayerSetup", "onDeactivate"):
+            doc.events[event].extend({"op": "cancelTimeline", "timeline": name, "policy": "base"}
+                                     for name in ("jkBladeNarrow", "jkBladeWide"))
+        return [creation, page("weapon", 2, [*art, *boxes, ("menu_blendbox", 100, 54, 440, 16)], saber,
                                "weapon-mode0", "jkSaberEscape")]
 
     saber = [hilt, text("weapon-title", "#str_91200500", (100, 50, 440, 16)),
@@ -605,7 +640,9 @@ def _creation(doc, rect, image, navigation, *, arena=False):
     art = [("sabermenu_back", 0, 0, 640, 480), ("sabermenu_box", 4, 66, 219, 165)]
     for x in (212, 418):
         art.extend([("sabermenu_box_top", x, 66, 219, 60), ("sabermenu_box_bottom", x, 126, 219, 60)])
-    return [creation, page("weapon", 2, [*art, *boxes, ("menu_blendbox", 100, 48, 440, 20)], saber,
+    art.extend([("sabermenu_stylebox_left", 227, 183, 198, 40),
+                ("sabermenu_stylebox_right", 425, 183, 198, 40)])
+    return [creation, page("weapon", 2, [*art, *boxes, ("menu_blendbox", 100, 50, 440, 16)], saber,
                            "weapon-cycle", "jkSaberEscape")]
 
 

@@ -11705,7 +11705,9 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 				game->HandleMainMenuCommands( "jkArenaProfile", gui );
 				if ( menuSoundWorld && action != "scrollHeads" && action != "name" ) {
 					menuSoundWorld->PlayShaderDirectly(
-						( action == "left" || action == "right" )	 ? "jk3/saber_menu/choose_hilt"
+						action == "type"							 ? "jk3/saber_menu/choose_saber"
+						: action == "escape"						 ? "sound/jk3/interface/menuroam"
+						: ( action == "left" || action == "right" )	 ? "jk3/saber_menu/choose_hilt"
 						: ( action == "blade" || action == "other" ) ? "jk3/saber_menu/choose_blade"
 																	 : "sound/jk3/interface/button1" );
 				}

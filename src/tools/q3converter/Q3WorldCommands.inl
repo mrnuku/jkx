@@ -109,14 +109,6 @@ static bool DispatchWorldCommand( const idCmdArgs &args ) {
 		ExportJK2PostHallTrail( args.Argv( 2 ) );
 		return true;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-hall-steam" ) == 0 ) {
-		ExportJK2PostHallSteam( args.Argv( 2 ) );
-		return true;
-	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-coolant-steam" ) == 0 ) {
-		ExportJK2BaseCoolantSteam( args.Argv( 2 ) );
-		return true;
-	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-reticles" ) == 0 ) {
 		ExportJK2Reticles( args.Argv( 2 ) );
 		return true;

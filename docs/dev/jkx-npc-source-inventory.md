@@ -6563,3 +6563,9 @@ Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 i
 Academy SP SET_SKIN resolves scripted names against generated surface remaps on the current rig. The duelist plan requests separate shader slots for affected models and emits default and possessed Tavion bindings from retail skins. Missing remaps keep the current actor, equipment and animation. Check kor2 transitions and reload after asset refresh.
 
 Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. The native Academy plan selected two Tavion exports. Isolated output stems each yielded 21 distinct shader slots. Installed meshes were preserved. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.
+
+### XL437 Saber setup and actor effects
+
+Both campaigns dispatch sixteen computed NPC orders through the same receiving actor as literals. Resolve lean and LOCKYAW AUTO at execution and preserve integer versus scalar parsing on GET, parameter and random values. Academy MP consumes unsupported orders as server warnings. Verify moving recipients, task replay and corner pursuit. Player yaw lock and the face-move chase consumer remain separate.
+
+Release build and staged DLL match (FF014470FF66). Passed 201 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.

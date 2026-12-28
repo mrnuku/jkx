@@ -5858,36 +5858,6 @@ static bool WriteWalkwayExplosion( mapWriter_t &out, const mapScriptRunner_t &ru
 	return true;
 }
 
-static bool WriteSteamJet( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"" );
-	out.Text( runner.hallSteam ? "q3_hall_steam_" : "q3_coolant_steam_" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"q3_source_entity\" \"" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"source_targetname\" \"" );
-	out.Text( runner.targetName );
-	out.Text( "\"\n\"loop\" \"1" );
-	out.Text( "\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
-	if ( runner.hallSteam ) {
-		out.Text( "effects/jk2/post_hall_steam" );
-	} else {
-		out.Text( runner.coolantSteam == 1 ? "effects/jk2/base_coolant" : "effects/jk2/base_pressurized_steam" );
-	}
-	out.Text( runner.coolantSteamStartOn ? "\"\n\"start_on\" \"1\"\n" : "\"\n\"start_on\" \"0\"\n" );
-	out.VectorKey( "origin", runner.origin );
-	out.Text( "\"rotation\" \"" );
-	for ( int i = 0; i < 9; ++i ) {
-		if ( i != 0 ) {
-			out.Text( " " );
-		}
-		out.Scalar( runner.aimedEffectAxis[ i ] );
-	}
-	if ( !out.Text( "\"\n}\n" ) ) {
-		return false;
-	}
-	return true;
-}
-
 static bool WriteWalkwayTrail( mapWriter_t &out, const mapScriptRunner_t &runner ) {
 	out.Text( "{\n\"classname\" \"post_hall_trail\"\n\"name\" \"q3_hall_trail_" );
 	out.Integer( runner.sourceEntity );
@@ -6229,9 +6199,6 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	}
 	if ( runner.walkwayExplosion[ 0 ] != '\0' ) {
 		return WriteWalkwayExplosion( out, runner );
-	}
-	if ( runner.coolantSteam != 0 || runner.hallSteam ) {
-		return WriteSteamJet( out, runner );
 	}
 	if ( runner.walkwayTrail ) {
 		return WriteWalkwayTrail( out, runner );

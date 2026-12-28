@@ -173,14 +173,15 @@ def check_effect_images(files, owners, title):
                 raise ValueError(f"Missing or duplicate chamber beam{suffix}")
         stages = {"beam": 5, "crosshairs": 9, "disruptor_lines": 2, "force_drain": 2, "jk2_crawl": 5,
                   "chunks": 34, "mark_parts": 17, "remote": 1}
-        stages.update({"base_coolant_steam": 1, "base_crystal_break": 2, "base_tripmine": 3,
+        stages.update({"base_crystal_break": 2, "base_tripmine": 3, "kejim_post_runner_1": 1,
                        "core_beam": 1, "force_lightning": 1, "generator_sparks": 1,
                        "kejim_post_gas": 4, "kejim_post_glass_shard": 3, "post_fuel_jet": 3,
-                       "post_fuel_smoke": 3, "post_hall_explosions": 19, "post_hall_steam": 1,
+                       "post_fuel_smoke": 3, "post_hall_explosions": 19,
                        "post_hall_trail": 3, "target_beam": 1})
-        if any(re.search(r"/kejim_post_runner_(?:1|17|25|26|35)[_.]", key) for key in owners):
+        if any(re.search(r"/kejim_post_runner_(?:17|25|26|35)[_.]", key) for key in owners):
             raise ValueError("Script-owned Kejim effects acquired duplicate generic runner media")
         ordered = {
+            "kejim_post_runner_1": ["gfx/misc/steam.jpg"],
             "core_beam": ["gfx/misc/whiteline2.jpg"],
             "base_tripmine": ["gfx/misc/whiteline2.jpg"] * 2 + ["gfx/exp/rocket_2.jpg"],
             "post_fuel_jet": [f"gfx/effects/fire{i}.jpg" for i in (2, 3, 4)],

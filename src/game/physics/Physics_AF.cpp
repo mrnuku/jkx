@@ -5528,7 +5528,7 @@ bool idPhysics_AF::CollisionImpulse( float timeStep, idAFBody *body, trace_t &co
 		return false;
 	}
 	ent = gameLocal.entities[collision.c.entityNum];
-	if ( ent == self || !ent ) {
+	if ( presentationOnly || ent == self || !ent ) {
 		return false;
 	}
 
@@ -5588,6 +5588,9 @@ idEntity *idPhysics_AF::SetupCollisionForBody( idAFBody *body ) const {
 	idEntity *passEntity;
 
 	passEntity = NULL;
+	if ( presentationOnly ) {
+		return self;
+	}
 
 	if ( !selfCollision || !body->fl.selfCollision || af_skipSelfCollision.GetBool() ) {
 
@@ -5751,7 +5754,11 @@ bool idPhysics_AF::EvaluateContacts( void ) {
 	EvaluateBodies( current.lastTimeStep );
 
 	// remove all existing contacts
-	ClearContacts();
+	if ( presentationOnly ) {
+		contacts.SetNum( 0, false );
+	} else {
+		ClearContacts( );
+	}
 
 	contactBodies.SetNum( 0, false );
 
@@ -5818,7 +5825,9 @@ bool idPhysics_AF::EvaluateContacts( void ) {
 
 	}
 
-	AddContactEntitiesForContacts();
+	if ( !presentationOnly ) {
+		AddContactEntitiesForContacts( );
+	}
 
 	return ( contacts.Num() != 0 );
 }
@@ -6139,7 +6148,9 @@ void idPhysics_AF::Rest( void ) {
 		bodies[i]->current->externalForce.Zero();
 	}
 
-	self->BecomeInactive( TH_PHYSICS );
+	if ( !presentationOnly ) {
+		self->BecomeInactive( TH_PHYSICS );
+	}
 }
 
 /*
@@ -6165,7 +6176,9 @@ void idPhysics_AF::Activate( void ) {
 	}
 	current.atRest = -1;
 	current.noMoveTime = 0.0f;
-	self->BecomeActive( TH_PHYSICS );
+	if ( !presentationOnly ) {
+		self->BecomeActive( TH_PHYSICS );
+	}
 }
 
 /*
@@ -6517,7 +6530,9 @@ bool idPhysics_AF::EvaluateLegacy( int timeStepMSec, int endTimeMSec ) {
 	if ( comeToRest && TestIfAtRest( timeStep ) ) {
 		Rest();
 	} else {
-		ActivateContactEntities();
+		if ( !presentationOnly ) {
+			ActivateContactEntities( );
+		}
 	}
 
 	// add gravitational force
@@ -6888,6 +6903,11 @@ idPhysics_AF::~idPhysics_AF
 */
 idPhysics_AF::~idPhysics_AF( void ) {
 	int i;
+	// A visual pose never registered the contacts with other entities.
+	// Do not remove the authoritative hull's entries in the base destructor.
+	if ( presentationOnly ) {
+		contacts.Clear( );
+	}
 
 	trees.DeleteContents( true );
 

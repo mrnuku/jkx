@@ -40,6 +40,12 @@ constexpr int FirstBodyTraceJK3MP( int start, int now, int duration ) {
 	return start > 50 && now - start > duration ? 0 : 2;
 }
 
+// Only the rendering peer advances a second, visual-only figure. Never
+// advance a second time for prediction or touch another duel instance.
+constexpr bool VisualFigureJK3MP( bool academy, bool newFrame, bool viewer, bool sameInstance, bool stale ) {
+	return academy && newFrame && viewer && sameInstance && !stale;
+}
+
 struct bodyState_t {
 	bool remove;
 	bool fade;

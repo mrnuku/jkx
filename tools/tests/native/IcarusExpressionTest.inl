@@ -1344,6 +1344,33 @@ static void TestIcarusLiveActorOperands( ) {
 				   "Campaign forced command GET lost its source" );
 		}
 		end = 8;
+		assign( "SET_LEAN", TK_STRING, "side" );
+		assign( "SET_LOCKYAW", TK_STRING, "SET_PARM1" );
+		assign( "SET_FACE_MOVE_DIR", TK_STRING, "flag" );
+		for ( const char *field : { "SET_WALKSPEED", "SET_RUNSPEED", "SET_YAWSPEED", "SET_SHOT_SPACING",
+									"SET_FOLLOWDIST", "SET_AIM", "SET_AGGRESSION", "SET_VIGILANCE", "SET_EARSHOT",
+									"SET_SHOOTDIST", "SET_VISRANGE", "SET_HFOV", "SET_VFOV" } ) {
+			assign( field, TK_FLOAT, "amount" );
+		}
+		AddTaskProperty( bytes, end, "SET_LEAN", "RiGhT" );
+		testFile_t orders;
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) && ( !arena || ArenaUseScript( view, result ) ) &&
+				   WriteIcarusScriptWithRuns( view, "scenes/start", "stance", &orders, result, failure, work,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+			   "Computed NPC stance and movement orders rejected" );
+		orders.bytes.Append( 0 );
+		const char *stance = reinterpret_cast<const char *>( orders.bytes.Ptr( ) );
+		Check( strstr( stance, "\"VALUE:S:SET_LEAN\", \"side\"" ) &&
+				   strstr( stance, "\"VALUE:S:SET_LOCKYAW\", \"SET_PARM1\"" ) &&
+				   strstr( stance, "\"VALUE:S:SET_FACE_MOVE_DIR\", \"flag\"" ) &&
+				   strstr( stance, "\"VALUE:F:SET_YAWSPEED\", \"amount\"" ) &&
+				   strstr( stance, "\"VALUE:F:SET_SHOT_SPACING\", \"amount\"" ) &&
+				   strstr( stance, "\"VALUE:F:SET_HFOV\", \"amount\"" ) &&
+				   ( arena ? strstr( stance, "JKX_ICARUS_SERVER_UNSUPPORTED SET_LEAN" ) &&
+								 !strstr( stance, "owner.jkxSetActor" )
+						   : strstr( stance, "owner.jkxSetActor( \"SET_LEAN\", 1 )" ) != NULL ),
+			   "NPC stance lost the current receiver, numeric source or arena warning" );
+		end = 8;
 		assign( "SET_XVELOCITY", TK_VECTOR, "SET_PARM2" );
 		testFile_t bad;
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&

@@ -5365,3 +5365,11 @@ Classic Academy MP now follows player.menu, player2.menu and saber.menu in RmlUi
 Outcast and Academy MP use PM_SetSaberMove attack entry and CG_EntityEvent contact sounds. Skip unchanged moves and Academy individual kicks, preserve kick combinations, custom banks and SP choices. Restore eight swings, nine blocks and title-specific hits. Check detached ANY sounds against following weapon audio and remote event prediction. Other effect channels, RMG ranges and fixed trBase offsets remain separate.
 
 Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E37EF28A69CE55A34AE8F77E69C5. Native combat policy, RBSP, Raven text, BSE, 163 interaction checks and 169 scene checks passed. Source evidence only for gameplay until grouped Vulkan qualification.
+
+### XL437 Saber setup and actor effects
+
+Academy jamp/saber.menu uses full-screen hilt motion, a hidden center frame, independent 16-unit scrollbars, saber-type cues and a right frame that opens tall before the first selection. Use the retained 100 ms color-panel timeline and the shared paint-step controller for primary Y. Only ingame_saber adds the popup offset. The SP creation screen restores both style panels. Check rapid reversals, profile re-entry, clipping and both input devices.
+
+Academy MP can start a separate visual rig for a dead player and a copied listen-server body. Contact, velocity and pose selection share the body helpers. Visual AF never replaces the authoritative hull, transfers collision impulses or registers contacts. Stale, hidden, respawned and removed actors drop the visual pose. Verify both solvers and remote life changes. The ownerRagging handoff still needs outgoing-life correlation across snapshots.
+
+Release build and staged DLL match (FF014470FF66). Passed 201 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.

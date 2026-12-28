@@ -6,6 +6,22 @@ namespace jkx {
 const char *RagReferenceJK3MP( idAnimatedEntity &actor, const char *fallback );
 }
 
+class jkxVisualDeath {
+public:
+	explicit jkxVisualDeath( int life ) : life( life ) {
+	}
+
+	void Present( idPlayer &actor, int start );
+	const int life;
+
+private:
+	idAnimator rig;
+	idAF	   figure;
+	idVec3	   offset	   = vec3_origin;
+	int		   frame	   = -1;
+	bool	   unavailable = false;
+};
+
 class jkxCorpse : public idAnimatedEntity {
 public:
 	CLASS_PROTOTYPE( jkxCorpse );
@@ -54,7 +70,6 @@ private:
 	void ApplyAppearance( );
 	void BodySink( );
 	void ClearFigure( );
-	bool BodyContactJK3MP( );
 	void PresentFigureJK3MP( );
 	idAF			  figure;
 	idVec3			  figureOffset		= vec3_origin;
