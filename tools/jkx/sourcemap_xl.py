@@ -215,7 +215,13 @@ def render(plan):
 def run(action, path, roadmap):
     if not store.workspace(path):
         raise ValueError("XL requires the schema 6 workspace")
-    plan = discover(store.load(path, project=store.live_row), POLICY.read_text(encoding="utf8"))
+    import sourcemap_blockers as blockers
+    register = store.load(path, project=store.live_row)
+    dependencies = blockers.publish(blockers.scan(register["responsibilities"]))
+    print(blockers.summary(dependencies))
+    if action == "check":
+        blockers.require_current(dependencies)
+    plan = discover(register, POLICY.read_text(encoding="utf8"))
     report = render(plan)
     batches.blocks.write_local("xl.json", plan)
     (batches.blocks.OUT / "xl.md").write_text(report + "\n", encoding="utf8")

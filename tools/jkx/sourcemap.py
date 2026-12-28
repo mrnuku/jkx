@@ -15,6 +15,7 @@ import sourcemap_blocks as blocks
 import sourcemap_commits as commits
 import sourcemap_sharing as sharing
 import sourcemap_store as store
+import sourcemap_blockers as blockers
 from sourcemap_sources import SHARED_SP
 import sourcemap_discovery as discovery
 import sourcemap_reverse as reverse
@@ -496,6 +497,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False,
                 f"{register['_blocks'].get('repeatedTargets', 0)} repeated targets. Other block results use "
                 "the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).", ""]
                if register.get("_blocks", {}).get("focused") else []),
+             *([blockers.summary(register["_dependencies"]), ""] if "_dependencies" in register else []),
              "## Milestone", "",
              "Pending means the responsibility register is incomplete. Only approved scope unlocks milestone "
              "percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.", "",
@@ -756,6 +758,8 @@ def main():
     mode.add_argument("--write-check", action="store_true",
                       help="Publish and check the dashboard against one full live resolver pass")
     mode.add_argument("--checkpoint", action="store_true", help="Checkpoint the active schema 6 workspace")
+    mode.add_argument("--check-blockers", action="store_true", help="Check held dependencies without a full resolver run")
+    mode.add_argument("--discover-blockers", action="store_true", help="Refresh held dependency queue")
     mode.add_argument("--check-links", action="store_true",
                       help="Validate registered function links and ranges without running live block reconciliation")
     for name in ("write", "check", "audit", "discover", "discover-jkx", "migrate", "check-blocks", "generate-candidates"):
@@ -790,6 +794,14 @@ def main():
     if args.checkpoint:
         print(json.dumps(store.checkpoint()))
         return
+    if args.check_blockers or args.discover_blockers:
+        client, revision, _ = store._connect(store.workspace())
+        dependencies = (store.refresh_dependencies(client, revision) if args.check_blockers
+                        or not hasattr(client, "dependencies") else client.dependencies)
+        if args.check_blockers:
+            blockers.require_current(dependencies)
+        print(blockers.summary(dependencies))
+        return
     if args.ownership_snapshot:
         import sourcemap_ownership
         sourcemap_ownership.snapshot()
@@ -808,6 +820,10 @@ def main():
     # Schema 5 reviews retain all history. The service supplies prior reviews
     # for changed responsibilities when the review is saved.
     register = store.load(REGISTER, project=None if review or args.migrate else dashboard_row, review=review)
+    if args.write or args.check:
+        register["_dependencies"] = blockers.publish(blockers.scan(register["responsibilities"]))
+        if args.check:
+            blockers.require_current(register["_dependencies"])
     if args.migrate:
         text = blocks.migrate(json.dumps(register, ensure_ascii=False, indent=2))
         register = json.loads(text, object_pairs_hook=unique)

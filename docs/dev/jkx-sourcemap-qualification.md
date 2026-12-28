@@ -411,6 +411,14 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## Held outcome checks
+
+Run `python tools/jkx/sourcemap.py --discover-blockers` for the reverse index and pending queue in `.tmp/sourcemap/blockers.json`. Set `JK2_BASE` and `JK3_BASE` to the retail base directories, or supply a local `.tmp/sourcemap/retail.json` object mapping `jk2` and `jk3` to those directories. An unavailable archive bank cannot confirm absence. The effective member identity includes the winning PK3, CRC and size. No retail data goes into the register.
+
+Use the live JKX schema 6 adapter. Opening a session, editing through the adapter or checkpointing refreshes the queue. The held ID cache is keyed by the schema manifest and service revision. Direct external edits are picked up on the next adapter connection. Use `--check-blockers` for an independent rebuild including held-only groups. This and the XL and dashboard completion checks fail on pending dependencies. No background file watcher is required.
+
+After repeating the consumer check, call `sourcemap_blockers.review` on the specific row, variant and outcome in an editable snapshot and save through the service. Supply the owner, check, evidence, reviewed revision and dependencies. Use `source:path`, `dispatch:path#literal|alternative`, `capability:path` or `jk3:logical/path` (likewise `jk2`). Selectors track matching lines including additions and removals. Use whole files if the decision can change outside those lines. The adapter checks source bindings independently. Reopening requires an explicit status and reconciliation edit. Previous evidence stays in the revision journal. Checkpoint explicitly.
+
 ## Discover completion batches
 
 Use the [XL inventory](roadmap/jkx.md#xl-implementation-and-ownership) and

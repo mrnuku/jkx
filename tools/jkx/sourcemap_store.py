@@ -63,6 +63,8 @@ def _connect(directory, *, edit=False):
         raise ValueError("Workspace service is serving a different register")
     if not info.get("metadataHistory") and (status["revision"] or edit):
         raise ValueError("Restart with clangd-resolverator 108dae3 or later to read metadata revisions")
+    if not trial:
+        client = _WatchedClient(client, status["revision"])
     return client, status["revision"], instance
 
 
@@ -81,6 +83,50 @@ def _rows(client, revision, ids, history):
         if [row["id"] for row in rows] != batch:
             raise ValueError("Unexpected responsibility order")
         yield from rows
+
+
+def refresh_dependencies(client, revision, ids=None):
+    """Include held-only groups even if they have no implementation blocks."""
+    import sourcemap_blockers as blockers
+    if ids is None:
+        ids = _read(client, revision, "list")
+    rows = (row for row in _rows(client, revision, ids, False) if blockers.held(row))
+    return blockers.publish(dict(revision=revision, **blockers.scan(rows)))
+
+
+class _WatchedClient:
+    """Refresh at adapter startup and after direct API edits, including journal-only edits."""
+    def __init__(self, client, revision):
+        import sourcemap_blockers as blockers
+        self.client = client
+        self.cache = blockers.QUEUE.with_name("held-index.json")
+        try:
+            previous = json.loads(self.cache.read_text(encoding="utf8"))
+        except (OSError, ValueError):
+            previous = {}
+        self.ids = None
+        if previous.get("identity") == self.identity(revision):
+            self.ids = previous.get("ids")
+        self.refresh(revision)
+
+    def identity(self, revision):
+        return [revision, hashlib.sha256((ROOT / "schema6.json").read_bytes()).hexdigest()]
+
+    def refresh(self, revision):
+        import sourcemap_blockers as blockers
+        self.dependencies = refresh_dependencies(self.client, revision, self.ids)
+        keys = set(self.dependencies["pending"])
+        for group in self.dependencies["reverse"].values():
+            keys.update(group)
+        self.ids = sorted({key.split("/")[0] for key in keys})
+        blockers.publish(dict(identity=self.identity(revision), ids=self.ids), self.cache)
+
+    def request(self, body):
+        result = self.client.request(body)
+        if body["operation"] in ("edit", "checkpoint"):
+            self.ids = sorted(set(self.ids).union(change["id"] for change in body.get("changes", [])))
+            self.refresh(result["revision"])
+        return result
 
 
 def _digest(value):
