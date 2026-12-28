@@ -19,6 +19,7 @@
 #include "FighterDeath.h"
 #include "Hull.inl"
 #include "Hover.h"
+#include "../jk3/vehicle/Fighter.h"
 #include "AnimalGait.inl"
 #include "WalkerPose.inl"
 #include "../movement/ImpactBrush.inl"
@@ -778,6 +779,29 @@ jkxMount::~jkxMount( ) {
 }
 
 void jkxMount::StopExhaust( ) {
+	burnerPulses.Clear( );
+	nextBurner	  = 0;
+	pendingBurner = -1;
+	ClearExhaustMesh( );
+}
+
+void jkxMount::EmitBurner( int bolt, const idVec3 &origin, const idMat3 &axis ) {
+	// FX_CreateEffect samples the endpoints once. The random interpolation
+	// flag then chooses a fraction of that interval on every update.
+	const idVec3  sizes	  = spawnArgs.GetVector( "burnerSize" );
+	const idVec3  lengths = spawnArgs.GetVector( "burnerLength" );
+	idRandom	  random( gameLocal.time ^ entityNumber ^ ( bolt << 8 ) );
+	burnerPulse_t pulse;
+	pulse.birth		= gameLocal.time;
+	pulse.bolt		= bolt;
+	pulse.radiusEnd = sizes.x + random.RandomFloat( ) * ( sizes.y - sizes.x );
+	pulse.lengthEnd = lengths.y + random.RandomFloat( ) * ( lengths.z - lengths.y );
+	pulse.origin	= origin;
+	pulse.axis		= axis;
+	burnerPulses.Append( pulse );
+}
+
+void jkxMount::ClearExhaustMesh( ) {
 	if ( exhaustHandle != -1 ) {
 		gameRenderWorld->FreeEntityDef( exhaustHandle );
 		exhaustHandle = -1;
@@ -890,14 +914,28 @@ void jkxMount::UpdateExhaust( ) {
 	if ( delay <= 0 ) {
 		return;
 	}
+	if ( IsHidden( ) ) {
+		StopExhaust( );
+		return;
+	}
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		UpdateSpeederEffectsJK3SP( );
+		const bool active = HasDrivers( ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) &&
+							GetPosition( 0 )->mInputCmd.forwardmove;
+		if ( jkx::BurnerBirthJK3SP( gameLocal.time, delay, active, nextBurner, pendingBurner ) ) {
+			for ( int i = 1; i <= 4 && spawnArgs.FindKey( va( "exhaust%dBone0", i ) ); ++i ) {
+				EmitBurner( i, vec3_origin, mat3_identity );
+			}
+		}
 	}
-	const bool active = gameLocal.isMultiplayer ? speed > 0 && gameLocal.time >= turboTime && !vfl.dead
-												: HasDrivers( ) && health > 0 && !vfl.scripted && !IsFrozen( ) &&
-													  IsMovementEnabled( ) && GetPosition( 0 )->mInputCmd.forwardmove;
-	if ( !active || IsHidden( ) ) {
-		StopExhaust( );
+	// ships/burner uses FxTemplate's default life, independent of repeatDelay.
+	for ( int i = burnerPulses.Num( ) - 1; i >= 0; --i ) {
+		if ( !jkx::CylinderVisible( gameLocal.time - burnerPulses[ i ].birth, 50 ) ) {
+			burnerPulses.RemoveIndex( i );
+		}
+	}
+	if ( !burnerPulses.Num( ) ) {
+		ClearExhaustMesh( );
 		return;
 	}
 	const idMaterial *shader = declManager->FindMaterial( spawnArgs.GetString( "mtr_exhaust" ), false );
@@ -912,35 +950,43 @@ void jkxMount::UpdateExhaust( ) {
 	const idVec3	lengths = spawnArgs.GetVector( "burnerLength" );
 	const idVec3	rgb		= spawnArgs.GetVector( "burnerRGB" );
 	const idVec3	end		= spawnArgs.GetVector( "burnerEndRGB" );
-	idRandom		random( gameLocal.time / delay + entityNumber );
 	const renderView_t *view		 = viewer ? viewer->GetRenderView( ) : NULL;
 	const float			nearCull	 = academyArena ? cvarSystem->GetCVarFloat( "fx_nearCull" ) : 0.0f;
 	const int			maxSides	 = jkx::ThermalSides( gameLocal.isMultiplayer, 0.0f, 90.0f );
-	constexpr int	bolts = 4;
+	const int			bolts		 = burnerPulses.Num( );
 	int					visibleBolts = 0;
 	srfTriangles_t *tris  = exhaustModel->AllocSurfaceTriangles( bolts * ( maxSides + 1 ) * 2, bolts * maxSides * 6 );
 	tris->numVerts		  = 0;
 	tris->numIndexes	  = 0;
 	tris->bounds.Clear( );
 	tris->tangentsCalculated = true;
-	for ( int i = 1; i <= bolts; ++i ) {
-		idVec3 base;
-		idVec3 first;
-		idVec3 second;
-		if ( !TagPoint( va( "exhaust%d", i ), base ) || !TagPoint( va( "exhaust%dVertex0", i ), first ) ||
-			 !TagPoint( va( "exhaust%dVertex1", i ), second ) ) {
-			break;
+	for ( int n = 0; n < bolts; ++n ) {
+		const burnerPulse_t &pulse = burnerPulses[ n ];
+		const int			 i	   = pulse.bolt;
+		idVec3				 base, side, axis;
+		if ( academyArena ) {
+			// CG_VehicleEffects emits a free pulse at the speeder's old port.
+			// Keep it stationary while the local mesh follows the hull.
+			const idMat3 inverse = renderEntity.axis.Transpose( );
+			base				 = ( pulse.origin - renderEntity.origin ) * inverse;
+			axis				 = pulse.axis[ 0 ] * inverse;
+			side				 = pulse.axis[ 1 ] * inverse;
+		} else {
+			idVec3 first, second;
+			if ( !TagPoint( va( "exhaust%d", i ), base ) || !TagPoint( va( "exhaust%dVertex0", i ), first ) ||
+				 !TagPoint( va( "exhaust%dVertex1", i ), second ) ) {
+				continue;
+			}
+			// FxSystem's bolt axis zero is the GLM tag's positive Y axis.
+			side = first - base;
+			side.Normalize( );
+			axis = second - first;
+			axis -= side * ( side * axis );
+			axis.Normalize( );
 		}
-		// FxSystem's bolt axis zero is the GLM tag's positive Y axis.
-		idVec3 side = first - base;
-		side.Normalize( );
-		idVec3 axis = second - first;
-		axis -= side * ( side * axis );
-		axis.Normalize( );
-		const float endRadius = sizes.x + random.RandomFloat( ) * ( sizes.y - sizes.x );
-		const float radius	  = 1.0f + random.RandomFloat( ) * ( endRadius - 1.0f );
-		const float endLength = lengths.y + random.RandomFloat( ) * ( lengths.z - lengths.y );
-		const float length	  = lengths.x + random.RandomFloat( ) * ( endLength - lengths.x );
+		idRandom random( gameLocal.time ^ entityNumber ^ ( i << 8 ) ^ int( pulse.birth * 127u ) );
+		const float radius = 1.0f + random.RandomFloat( ) * ( pulse.radiusEnd - 1.0f );
+		const float length = lengths.x + random.RandomFloat( ) * ( pulse.lengthEnd - lengths.x );
 		// Constant gain from the fl_blue2orange shader wave at phase 0.6.
 		const idVec3 tint  = ( rgb + ( end - rgb ) * random.RandomFloat( ) ) * 0.524f;
 		const idVec3 origin = renderEntity.origin + base * renderEntity.axis;
@@ -981,7 +1027,7 @@ void jkxMount::UpdateExhaust( ) {
 	surface.geometry	   = tris;
 	exhaustModel->AddSurface( surface );
 	if ( !tris->numVerts ) {
-		StopExhaust( );
+		ClearExhaustMesh( );
 		return;
 	}
 	renderEntity_t effect = { };
@@ -1593,7 +1639,7 @@ bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 	return gameLocal.isMultiplayer ? CollideJK3MP( collision, velocity ) : CollideJK3SP( collision, velocity );
 }
 
-bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal, int *waterContact ) {
+bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal, int *waterContact, int *waterLevel ) {
 	const float	 timeModifier = MS2SEC( gameLocal.GetMSec( ) ) * 60.0f;
 	const idVec3 start		  = physicsObj.GetOrigin( );
 	trace_t		 ground;
@@ -1601,22 +1647,39 @@ bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal, int
 	const idBounds &bounds	 = physicsObj.GetBounds( );
 	const float		buoyancy = spawnArgs.GetFloat( "veh_bouyancy" );
 	const idVec3	bottom	 = start + idVec3( 0, 0, bounds[ 0 ].z );
-	const int		water =
-		gameLocal.Contents( this, bottom + idVec3( 0, 0, 1 ), NULL, mat3_identity, MASK_WATER, this ) & MASK_WATER;
+	// PM_SetWaterLevel probes MINS_Z + 1, the midpoint and viewheight.
+	// Swoops keep Raven's -24 origin offset even with a 32-unit hull.
+	// The second PM_HoverTrace still uses the first probe's result.
+	int water = 0;
+	if ( arena ) {
+		if ( waterLevel && *waterLevel >= 0 ) {
+			water = *waterLevel;
+		} else {
+			water = jkx::FighterWaterLevelJK3( true, 0, [ & ]( int offset ) {
+				const idVec3 point = bottom + idVec3( 0, 0, 24 + offset );
+				return ( gameLocal.Contents( this, point, NULL, mat3_identity, MASK_WATER, this ) & MASK_WATER ) != 0;
+			} );
+			if ( waterLevel ) {
+				*waterLevel = water;
+			}
+		}
+	} else {
+		water =
+			gameLocal.Contents( this, bottom + idVec3( 0, 0, 1 ), NULL, mat3_identity, MASK_WATER, this ) & MASK_WATER;
+	}
 	if ( waterContact ) {
 		*waterContact = water ? 2 : 0;
 	}
 	if ( water ) {
 		const float	 height	   = bounds[ 1 ].z - bounds[ 0 ].z;
 		const idVec3 top	   = bottom + idVec3( 0, 0, height );
-		const bool	 submerged = ( gameLocal.Contents( this, top, NULL, mat3_identity, water, this ) & water ) != 0;
+		const bool	 submerged =
+			!arena && ( gameLocal.Contents( this, top, NULL, mat3_identity, water, this ) & water ) != 0;
 		// MP uses the discrete immersion level and stays in air movement.
 		// Campaign PM_HoverTrace instead uses depth and supports a partly dry hull.
 		float depth = height;
 		if ( arena ) {
-			const bool waist =
-				( gameLocal.Contents( this, ( top + bottom ) * 0.5f, NULL, mat3_identity, water, this ) & water ) != 0;
-			depth = submerged ? 3.0f : waist ? 2.0f : 1.0f;
+			depth = water;
 		} else if ( !submerged ) {
 			depth = gameLocal.LiquidBoundaryBetween( bottom + idVec3( 0, 0, 1 ), top, water, this ).z - bottom.z;
 		}
@@ -1659,45 +1722,6 @@ bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal, int
 	return !flying;
 }
 
-void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity ) {
-	const float seconds = MS2SEC( gameLocal.GetMSec( ) );
-	physicsObj.UseFlyMove( !flying );
-	// Q4 integrates the resulting velocity and resolves gravity and impacts.
-	idVec3 velocity = physicsObj.GetLinearVelocity( );
-	if ( !flying ) {
-		// Q4 hoverpad damping projected onto this vertical support trace.
-		velocity.z *= Max( 0.0f, 1.0f - spawnArgs.GetFloat( "dampen", "10" ) * seconds );
-	}
-	velocity.z += lift;
-	const float magnitude = velocity.Length( );
-	if ( magnitude > 0.0f ) {
-		const float friction = flying && !gameLocal.isMultiplayer ? 0.1f : spawnArgs.GetFloat( "veh_friction" );
-		const float drop	 = Max( magnitude, 100.0f ) * friction * seconds;
-		velocity *= Max( 0.0f, magnitude - drop ) / magnitude;
-	}
-	const bool arena   = gameLocal.isMultiplayer;
-	const bool braking = !arena && spawnArgs.GetBool( "slideBraking" );
-	if ( braking ) {
-		velocity *= 0.8f;
-	}
-	if ( !arena ) {
-		velocity.z = Min( velocity.z, 1000.0f );
-	}
-	if ( arena || ( !flying && !braking ) ) {
-		idVec3		direction = wishVelocity;
-		const float wish	  = direction.Normalize( );
-		const float traction  = spawnArgs.GetFloat( arena ? "veh_traction" : "veh_acceleration" );
-		velocity += direction * jkx::HoverAccelerationJK3( arena, velocity * direction, wish,
-														   flying ? traction : traction * 0.5f, seconds );
-	}
-	// PM_VehicleImpact samples the velocity entering the slide, after
-	// this command's hover lift, friction and acceleration.
-	if ( arena ) {
-		approachVelocity = velocity;
-	}
-	physicsObj.SetLinearVelocity( velocity );
-}
-
 // Log the accepted command after the family-specific limits, before
 // collision. Replayed commands may have several samples at the same tick.
 static void TraceGroundCommandJK3MP( const jkxMount &ride, const rvVehiclePosition &seat, float speed, float yaw ) {
@@ -1712,7 +1736,69 @@ static void TraceGroundCommandJK3MP( const jkxMount &ride, const rvVehiclePositi
 
 #include "../jk3mp/vehicle/Walker.inl"
 #include "../jk3mp/vehicle/Ground.inl"
-#include "../jk3/vehicle/Fighter.h"
+
+void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity, int waterLevel ) {
+	const float seconds = MS2SEC( gameLocal.GetMSec( ) );
+	const bool	arena	 = gameLocal.isMultiplayer;
+	const bool	swimming = arena && waterLevel > 1;
+	physicsObj.UseFlyMove( !flying || swimming );
+	// Q4 integrates the resulting velocity and resolves gravity and impacts.
+	idVec3 velocity = physicsObj.GetLinearVelocity( );
+	if ( !flying ) {
+		// Q4 hoverpad damping projected onto this vertical support trace.
+		velocity.z *= Max( 0.0f, 1.0f - spawnArgs.GetFloat( "dampen", "10" ) * seconds );
+	}
+	velocity.z += lift;
+	const float magnitude = velocity.Length( );
+	if ( arena ) {
+		if ( magnitude < 1 ) {
+			velocity.x = velocity.y = 0;
+		} else {
+			velocity *= jkx::SpeederFrictionJK3MP( magnitude, spawnArgs.GetFloat( "veh_friction" ), seconds, waterLevel,
+												   gameLocal.time < spawnArgs.GetInt( "vehKnockbackUntil" ) );
+		}
+	} else if ( magnitude > 0.0f ) {
+		const float friction = flying ? 0.1f : spawnArgs.GetFloat( "veh_friction" );
+		const float drop	 = Max( magnitude, 100.0f ) * friction * seconds;
+		velocity *= Max( 0.0f, magnitude - drop ) / magnitude;
+	}
+	const bool braking = !arena && spawnArgs.GetBool( "slideBraking" );
+	if ( braking ) {
+		velocity *= 0.8f;
+	}
+	if ( !arena ) {
+		velocity.z = Min( velocity.z, 1000.0f );
+	}
+	if ( swimming ) {
+		// PM_WaterMove uses PM_CmdScale (horizontal input only), then
+		// adds the vertical command and caps the result at pm_swimScale.
+		const rvVehiclePosition &seat	 = *GetPosition( 0 );
+		const float				 forward = seat.IsOccupied( ) ? seat.mInputCmd.forwardmove : 0;
+		const float				 right	 = seat.IsOccupied( ) ? seat.mInputCmd.rightmove : 0;
+		const float				 peak	 = Max( idMath::Fabs( forward ), idMath::Fabs( right ) );
+		idVec3					 direction( 0, 0, -60 );
+		if ( peak && speed ) {
+			const float scale = speed * peak / ( 127.0f * idMath::Sqrt( forward * forward + right * right ) );
+			direction		  = ( viewAxis[ 0 ] * forward - viewAxis[ 1 ] * right ) * scale;
+			direction.z += seat.mInputCmd.upmove * scale;
+		}
+		const float wish = jkx::SpeederSwimLimitJK3MP( direction.Normalize( ), speed );
+		velocity += direction * jkx::HoverAccelerationJK3( true, velocity * direction, wish, 4.0f, seconds );
+	} else if ( arena || ( !flying && !braking ) ) {
+		idVec3		direction = wishVelocity;
+		const float wish	  = direction.Normalize( );
+		const float traction  = spawnArgs.GetFloat( arena ? "veh_traction" : "veh_acceleration" );
+		velocity += direction * jkx::HoverAccelerationJK3( arena, velocity * direction, wish,
+														   flying ? traction : traction * 0.5f, seconds );
+	}
+	// PM_VehicleImpact samples the velocity entering the slide, after
+	// this command's hover lift, friction and acceleration.
+	if ( arena ) {
+		approachVelocity = velocity;
+	}
+	physicsObj.SetLinearVelocity( velocity );
+}
+
 #include "../jk3sp/vehicle/Fighter.inl"
 #include "../jk3mp/vehicle/Fighter.inl"
 #include "FighterPose.inl"

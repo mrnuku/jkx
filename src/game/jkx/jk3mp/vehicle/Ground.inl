@@ -58,7 +58,8 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 	idVec3		normal		 = vec3_origin;
 	float		lift		 = 0.0f;
 	int			waterContact = 0;
-	const bool	flying		 = hover && !HoverSupport( height, lift, &normal, &waterContact );
+	int			waterLevel	 = -1;
+	const bool	flying		 = hover && !HoverSupport( height, lift, &normal, &waterContact, &waterLevel );
 	if ( hover ) {
 		jkx::BankSpeederJK3MP( viewAngles, spawnArgs, normal, flying, waterContact, physicsObj.GetLinearVelocity( ),
 							   seconds );
@@ -126,8 +127,8 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 	TraceGroundCommandJK3MP( *this, seat, speed, viewAngles.yaw );
 	const idVec3 wish = idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * speed;
 	if ( hover ) {
-		MoveSpeeder( flying, lift, wish );
-		postHover = true;
+		MoveSpeeder( flying, lift, wish, waterLevel );
+		postHoverLevel = waterLevel;
 	} else {
 		physicsObj.UseFlyMove( false );
 		physicsObj.SetDelta( wish * seconds );
@@ -140,17 +141,18 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 // PMove repeats the support trace after the step. Apply the lift for
 // the next command without a second throttle update or physics step.
 void jkxMount::FinishHoverJK3MP( ) {
-	if ( !postHover ) {
+	if ( postHoverLevel < 0 ) {
 		return;
 	}
-	postHover = false;
+	int waterLevel = postHoverLevel;
+	postHoverLevel = -1;
 	if ( health <= 0 ) {
 		return;
 	}
 	float	   lift		= 0.0f;
 	idVec3	   normal	= vec3_origin;
 	int		   contact	= 0;
-	const bool flying	= !HoverSupport( spawnArgs.GetFloat( "veh_hoverHeight" ), lift, &normal, &contact );
+	const bool flying = !HoverSupport( spawnArgs.GetFloat( "veh_hoverHeight" ), lift, &normal, &contact, &waterLevel );
 	idVec3	   velocity = physicsObj.GetLinearVelocity( );
 	velocity.z += lift;
 	physicsObj.SetLinearVelocity( velocity );

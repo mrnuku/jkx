@@ -1487,3 +1487,9 @@ Academy MP CG_VehicleEffects revs on stopped to positive speed. Listen hosts sam
 ### XL413 Classic favorites and actor feedback
 
 Academy MP Board plays the ignition cue on each accepted rider. Retain the ambient loop across promotion, reconstruct from pilot identity after PVS entry and release on disconnect. CG_VehicleEffects tests the listener, relative velocity, distance and two-second deadline for flybys. Check pause, spectator, boarding, late join and instance transfer. Terrain and missing turret assets remain separate.
+
+### XL415 Server browser and vehicle effects
+
+Academy ships/burner uses a 50 ms life independent of repeatDelay. SP FxScheduler defers a relative birth, uses a strict repeat deadline and keeps queued pulses on release. MP cg_players emits unbolted world-space snapshots on the existing throttle, damage and boost gates. Retain the two radii, random endpoint samples, culling and pause shifts. The 23 Academy files with 45 Cylinder stages include one registration-only disruptor/rings. The shipped variable-end-width primitive has source coverage. General scheduler behavior stays separate. Check a rotating rider, throttle release, damage, client pause and late visibility.
+
+Academy MP PM_SetWaterLevel probes one unit above the feet, halfway to viewheight and at viewheight. Reuse the result during the second PM_HoverTrace. Apply PM_Friction water drag, sub-unit sinking, PM_WaterMove input scaling, swim cap and gravity suppression independently from campaign buoyancy. Check shallow departures, immersion, prediction correction and knockback. Deep-water ledge jumps still require movement timer replay.

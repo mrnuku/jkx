@@ -1,5 +1,21 @@
 #include "../../../src/game/jkx/jk3sp/vehicle/Effects.h"
 #include "../../../src/game/jkx/jk3mp/vehicle/Effects.h"
+#include "../../../src/game/jkx/jk3mp/vehicle/Ground.h"
+#include "../../../src/game/jkx/jk3/vehicle/Fighter.h"
+
+static_assert( jkx::FighterWaterLevelJK3( true, 0, []( int z ) {
+				   return z + 24 <= 29;
+			   } ) == 1 );
+static_assert( jkx::FighterWaterLevelJK3( true, 0, []( int z ) {
+				   return z + 24 <= 30;
+			   } ) == 2 );
+static_assert( jkx::FighterWaterLevelJK3( true, 0, []( int z ) {
+				   return z + 24 <= 60;
+			   } ) == 3 );
+static_assert( jkx::SpeederFrictionJK3MP( 50, 1, 0.125f, 0, false ) == 0.75f );
+static_assert( jkx::SpeederFrictionJK3MP( 50, 1, 0.125f, 1, false ) == 0.625f );
+static_assert( jkx::SpeederFrictionJK3MP( 50, 1, 0.125f, 2, true ) == 0.75f );
+static_assert( jkx::SpeederSwimLimitJK3MP( 60, 200 ) == 60 && jkx::SpeederSwimLimitJK3MP( 60, 80 ) == 40 );
 
 static_assert( jkx::SpeederSmokeJK3SP( false, 666, 2000 ) && !jkx::SpeederSmokeJK3SP( false, 667, 2000 ) );
 static_assert( jkx::SpeederSmokeJK3SP( true, 2000, 2000 ) && !jkx::SpeederSmokeJK3SP( false, 0, 0 ) );

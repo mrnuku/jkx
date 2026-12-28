@@ -1414,3 +1414,7 @@ Academy MP Board plays the ignition cue on each accepted rider. Retain the ambie
 Both campaign PM_Footsteps paths retain an active blade during ordinary throws. Academy selects reverse single, dual and staff walks and RUNBACK2. Preserve the signed library rate for explicit clips and exclude reverse-authored playback from foot-slide scaling in PM_SetAnimFinal order. Check scripted backing and a moving throw. Boot-depth and low-stance contact measurements remain open.
 
 Outcast env/beam uses a point emitter with no visible model. The two traced lines and moving origin emit env/beam_lights until collision. Evaluate the child effect gate before the two independent bolt draws. Compare CEmitter::Draw and FxScheduler with BSE trail emission at 3000 units per second. Check the first solid, light lifetime and invisible mover in newly converted Kejim Post and Cairn Reactor. Other graph families remain independent.
+
+### XL415 Server browser and vehicle effects
+
+Both SP g_combat DeathFX paths and Academy MP emit Gonk audio before the burst. Use hull-relative origin for the campaign Gonk and preserve Sentry sound order. The mouse and astromechs play after the effect. Outcast MP has no corresponding actor. Check destruction during movement and simultaneous kills. Missing Mark rigs remain separate.

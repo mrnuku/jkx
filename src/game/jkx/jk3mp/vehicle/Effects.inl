@@ -91,7 +91,8 @@ void jkxMount::UpdateEffectsJK3MP( ) {
 	const int  flags = spawnArgs.GetInt( "vehDamageFlags" );
 	// Keep presentation draws off the authoritative damage RNG.
 	idRandom random( now + entityNumber );
-	if ( jkx::VehicleExhaustJK3MP( speed, turbo, spawnArgs.FindKey( "fx_vehExhaust" ) != NULL,
+	const bool burner = !Fighter( ) && spawnArgs.GetInt( "burnerDelay" ) > 0;
+	if ( jkx::VehicleExhaustJK3MP( speed, turbo, burner || spawnArgs.FindKey( "fx_vehExhaust" ) != NULL,
 								   spawnArgs.FindKey( "fx_vehTurbo" ) != NULL ) ) {
 		const char *effect = turbo ? "fx_vehTurbo" : "fx_vehExhaust";
 		const int	range  = jkx::ExhaustDrawRangeJK3MP( flags );
@@ -113,7 +114,12 @@ void jkxMount::UpdateEffectsJK3MP( ) {
 					idAngles flat	  = renderEntity.axis.ToAngles( );
 					flat.pitch		  = 0;
 					const idMat3 axis = flat.ToMat3( );
-					gameLocal.PlayEffect( spawnArgs, effect, renderEntity.origin + port * axis, axis );
+					const idVec3 point = renderEntity.origin + port * axis;
+					if ( burner && !turbo ) {
+						EmitBurner( i, point, axis );
+					} else {
+						gameLocal.PlayEffect( spawnArgs, effect, point, axis );
+					}
 				}
 			}
 		}

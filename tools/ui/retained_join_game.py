@@ -1914,10 +1914,181 @@ def join_ip_modal(doc: Document) -> dict:
     return modal
 
 
+def _classic_browser(doc: Document, visible: dict) -> dict:
+    """Retail joinserver.menu coordinates in the 640 by 480 menu space."""
+    academy = _s("join.info.academy")
+    doc.session("joinDataRate", "joinDataRate")
+    doc.state["join.browser.rate"] = {"type": "string", "initial": ""}
+    for i in range(38):
+        doc.state[f"join.browser.label{i}"] = {"type": "string", "initial": ""}
+
+    def caption(i):
+        return _s(f"join.browser.label{i}")
+
+    def rect(x, y, w, h):
+        return absolute(left=x*1.5, top=y*1.5, width=w*1.5, height=h*1.5)
+
+    def geometry(ident, outcast, jedi):
+        for prop, jo, ja in zip(("left", "top", "width", "height"), outcast, jedi):
+            if jo != ja:
+                doc.bind(ident + "." + prop, ident, prop, _sel(academy, ja*1.5, jo*1.5))
+        return rect(*outcast)
+
+    def image(ident, jo, ja, props):
+        node = picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill")
+        jo = "q4-decl/jk2/controls/" + jo if jo else ""
+        ja = "q4-decl/jk3/controls/" + ja if ja else ""
+        doc.bind(ident + ".image", ident, "image", _sel(visible, _sel(academy, ja, jo), ""))
+        return node
+
+    def text(ident, value, props, size=17, tint=(1, 1, 1, 1), align="center"):
+        node = label(ident, PLACEHOLDER, {**props, **typeface("profont", size, size+5, list(tint)),
+                     "display": keyword("block"), "text-align": keyword(align), "pointer-events": keyword("none"),
+                     "white-space": keyword("nowrap"), "overflow": keyword("hidden"), "text-overflow": keyword("ellipsis")})
+        doc.bind(ident + ".text", ident, "text", value)
+        return node
+
+    nodes = [
+        image("arena-center", "", "main_centerblue", rect(156, 154, 320, 240)),
+        image("arena-left", "", "menu_side_text", rect(0, 0, 160, 480)),
+        image("arena-right", "", "menu_side_text_right", rect(480, 0, 160, 480)),
+        image("arena-frame", "menu1", "main_background", FULL),
+        image("arena-band", "menu_blendbox", "menu_blendbox", rect(50, 4, 540, 16)),
+        text("arena-heading", caption(0), rect(50, 4, 540, 16), 19),
+    ]
+    for name, pos in (("filter", (240, 24, 384, 60)), ("actions", (5, 398, 630, 22))):
+        ident = "arena-base-" + name
+        nodes.append(group(ident, {**rect(*pos), "display": keyword("none"),
+                     "background-color": colour([0, 0, .35, .9])}, []))
+        doc.bind(ident + ".show", ident, "display", _sel(academy, "block", "none"))
+
+    def button(ident, value, action, jo, ja, hint=None, *, event=False, suffix=None, enabled=None, sort=None):
+        small = jo[3] <= 26
+        art = image(ident + "-art", "menu_blendbox3" if small else "menu_buttonback", "menu_buttonback",
+                    {**FULL, "opacity": number(0)})
+        controls = [art]
+        for game, tint in (("jo", [.65, .65, 1, 1]), ("ja", [1, .682, 0, 1])):
+            lid = ident + "-" + game
+            props = {**absolute(left=0, top=0, bottom=0), "width": length(53 if suffix else 100, "%"),
+                     "top": length(3 if small else 6)}
+            controls.append(text(lid, value, props, 15 if small else 18, tint))
+            doc.bind(lid + ".show", lid, "display", _sel(academy if game == "ja" else _not(academy), "block", "none"))
+        if suffix:
+            controls.append(text(ident + "-value", suffix, {"position": keyword("absolute"), "left": length(53, "%"),
+                                 "width": length(47, "%"), "top": length(3), "bottom": length(0)}, 15))
+        states = doc.states(ident, {
+            state: [(art["id"], "opacity", number(1 if hot else 0))] + [
+                (node["id"], "color", colour([1, 1, 1, 1]) if hot else node["properties"]["color"]) for node in controls[1:]]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        control = {"role": "button", "label": PLACEHOLDER, "states": states, "event" if event else "action": action}
+        if hint is not None:
+            control["detail"] = JOIN_ROWS + 100 + hint
+        props = {**geometry(ident, jo, ja), "opacity": number(1)}
+        if enabled:
+            doc.bind(ident + ".enabled", ident, "enabled", enabled)
+            doc.bind(ident + ".dim", ident, "opacity", _sel(enabled, 1, .45))
+        if sort is not None:
+            props["background-color"] = colour([.25, .25, .8, 0])
+            doc.bind(ident + ".sort", ident, "background-color", [.25, .25, .8, _sel(_eq(_s("join.sort"), sort), .6, .2)])
+        nodes.append(group(ident, props, controls, control=control))
+
+    button("arena-scan", caption(1), "joinNewList", (16, 25, 180, 30), (15, 26, 180, 26), 18)
+    button("arena-refresh", _s("join.info.label1"), "joinRefresh", (16, 60, 180, 30), (15, 54, 180, 26), 2)
+    source = _sel(_eq(_s("join.source"), 0), "#str_200033", _sel(_eq(_s("join.source"), 1), "#str_200034", KEY_FAVORITES))
+    button("arena-source", source, "onTabNext", (250, 22, 200, 24), (250, 26, 180, 18), 19, event=True)
+    button("arena-mod", _sel(_ne(_s("join.mod"), ""), _s("join.mod"), "#str_223005"), "joinModNext",
+           (250, 47, 200, 24), (250, 44, 180, 18), 20)
+    button("arena-mode", caption(2), "joinGameTypeNext", (250, 72, 200, 24), (250, 62, 180, 18), 21,
+           suffix=_sel(_eq(_s("join.gameType"), 0), FILTER_ALL_TYPES, _s("join.gameTypeName")))
+    for i, key in enumerate(("Empty", "Full", "Rate")):
+        # Q4 stores an exclusion mask. Both retail checkboxes mean include.
+        suffix = _s("join.browser.rate") if i == 2 else _sel(_s("join.filter" + key), caption(17), caption(16))
+        button("arena-" + key.lower(), caption(3+i), "joinDataRate" if i == 2 else "joinFilter" + key,
+               (460, 22+i*25, 150, 24), (430, 26+i*18, 180, 18), 22+i, suffix=suffix)
+    columns = (("name", 10, 265, 1), ("map", 275, 125, 4), ("players", 400, 60, 2),
+               ("type", 460, 100, 3), ("ping", 560, 52, 0))
+    for i, (key, x, width, sort) in enumerate(columns):
+        action = ("joinSortName", "joinSortMap", "joinSortPlayers", "joinSortGameType", "joinSortPing")[i]
+        button("arena-sort-" + key, caption(9+i), action, (x, 103, width, 26), (x, 88, width, 26), 25+i, sort=sort)
+
+    rows = []
+    for i in range(JOIN_ROWS):
+        ident = f"server-{i}-classic"
+        pos = {"op": "+", "args": [_s("join.first"), i]}
+        chosen = _eq(_s("join.selected"), pos)
+        event = f"arenaSelect{i}"
+        doc.events[event] = [{"op": "if", "condition": chosen, "then": [{"op": "action", "action": "joinServer"}],
+                              "else": [{"op": "setState", "values": {"join.pick": i}}, {"op": "action", "action": "joinPick"}]}]
+        cells = [text(ident + "-" + key, _s(f"join.row{i}.{key}"), rect(x-9, 3, width-3, 18), 15,
+                      align="left" if col < 2 else "center") for col, (key, x, width, _) in enumerate(columns)]
+        line = group(ident + "-focus", {**FULL, "pointer-events": keyword("none"), "opacity": number(0),
+                     "background-color": colour([.35, .5, 1, .32])}, [])
+        states = doc.states(ident, {state: [(line["id"], "opacity", number(1 if hot else 0))]
+                             for state, hot in (("default", False), ("hover", True), ("focus", True),
+                                                ("pressed", True), ("disabled", False))})
+        rows.append(group(ident, {"position": keyword("relative"), "display": keyword("none"), "height": length(30),
+                     "box-sizing": keyword("border-box"), "border-width": length(.5), "border-color": colour([.2, .2, .5, .5]),
+                     "background-color": colour([0, 1, 0, 0])}, [line, *cells],
+                     control={"role": "button", "label": "#str_200036", "states": states, "event": event}))
+        doc.bind(ident + ".display", ident, "display", _sel({"op": "<", "args": [pos, _s("join.count")]}, "block", "none"))
+        doc.bind(ident + ".pitch", ident, "height", _sel(academy, 39, 30))
+        doc.bind(ident + ".mark", ident, "background-color", [_sel(academy, 1, 0), 1, _sel(academy, 1, 0), _sel(chosen, .25, 0)])
+    nodes.append(group("arena-servers", {**geometry("arena-servers", (10, 128, 604, 225), (10, 112, 604, 264)),
+                 "overflow": keyword("auto"), "background-color": colour([.25, .25, .8, .25])}, rows))
+    sb = objectives_scrollbar(doc, "arena-scroll", "arena-servers", OLIVE, ORANGE, 0, 0, 100, line_step=30, key="#str_200187")
+    sb["properties"] = geometry("arena-scroll", (614, 128, 16, 225), (614, 112, 16, 264))
+    nodes.append(sb)
+    nodes.append(text("arena-status", _sel(_ne(_s("join.notice"), ""), _s("join.notice"), _s("join.status")),
+                      geometry("arena-status", (10, 360, 285, 25), (10, 376, 285, 20)), 15, align="left"))
+    button("arena-prev", "#str_231131", "serversNewer", (300, 360, 90, 22), (300, 376, 90, 20),
+           enabled={"op": ">", "args": [_s("join.first"), 0]})
+    button("arena-next", "#str_231132", "serversOlder", (395, 360, 90, 22), (395, 376, 90, 20),
+           enabled={"op": "<", "args": [{"op": "+", "args": [_s("join.first"), JOIN_ROWS]}, _s("join.count")]})
+    button("arena-view", "#str_234133", "arenaExtended", (510, 360, 120, 22), (510, 376, 120, 20), event=True)
+    for i, (slot, action, hint) in enumerate(((5, "joinPasswordOpen", 30), (10, "joinNewFavorite", 31),
+                                              (14, "joinFavorite", 32), (16, "joinInfo", 34), (17, "joinLookupOpen", 35))):
+        value = _s(f"join.info.label{slot}")
+        if slot == 14:
+            value = _sel(_s("join.favorite"), _s("join.info.label15"), value)
+        button(f"arena-action{i}", value, action, (10+i*125, 390, 120, 32), (10+i*125, 402, 120, 20),
+               hint, enabled=_s("join.info.available") if slot in (5, 14, 16) else None)
+    button("arena-back", caption(14), "back", (10, 430, 200, 32), (59, 444, 130, 24), 36)
+    button("arena-join", caption(15), "joinServer", (430, 430, 200, 32), (455, 444, 175, 32), 37,
+           enabled=_ne(_s("join.selected"), -1))
+    for slot in (2, *range(18, 38)):
+        if slot == 33:
+            continue
+        ident = f"arena-help{slot}"
+        value = _s("join.info.label2") if slot == 2 else caption(slot)
+        if slot == 32:
+            value = _sel(_s("join.favorite"), caption(33), value)
+        nodes.append(text(ident, value, geometry(ident, (15, 462, 610, 18), (15, 423, 610, 18)), 15, [.45, .85, 1, 1]))
+        doc.bind(ident + ".show", ident, "display", _sel(_eq(_s("join.detail"), JOIN_ROWS + 100 + slot), "block", "none"))
+    panel = group("arena-browser", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                  "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, nodes)
+    return group("arena-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [panel])
+
+
 def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list) -> dict:
     """Full-bleed widescreen-aware sub-page shell keeping exact Multiplayer ->
     Join Game -> Multiplayer band, crumb and title transition choreography."""
-    panel = group("join-panel", {**absolute(left=0, top=0, right=0, bottom=0), "opacity": number(1)}, [stage, back_bar])
+    doc.state["join.extended"] = {"type": "boolean", "initial": False}
+    visible = _and(_s("join.classic"), _and(_not(_s("join.extended")), _ne(_s("join.browser.label0"), "")))
+    browser = _classic_browser(doc, visible)
+    doc.events["arenaExtended"] = [{"op": "setState", "values": {"join.extended": True}},
+                                   {"op": "focus", "control": "join_newlist"}]
+    doc.events["arenaClassic"] = [{"op": "setState", "values": {"join.extended": False}},
+                                  {"op": "focus", "control": "arena-scan"}]
+    doc.events["onBack"] = [{"op": "if", "condition": _and(_s("join.extended"), _s("join.classic")),
+                             "then": [{"op": "call", "event": "arenaClassic"}], "else": [{"op": "action", "action": "back"}]}]
+    doc.bind("arena-screen.visible", "arena-screen", "display", _sel(visible, "block", "none"))
+    doc.bind("join-stage-wrap.visible", "join-stage-wrap", "display", _sel(visible, "none", "flex"))
+    for row in range(JOIN_ROWS):
+        doc.events[f"joinFocus{row}"] = [{"op": "if", "condition": visible,
+            "then": [{"op": "focus", "control": f"server-{row}-classic"}],
+            "else": [{"op": "focus", "control": f"server-{row}"}]}]
+    panel = group("join-panel", {**absolute(left=0, top=0, right=0, bottom=0), "opacity": number(1)}, [stage, back_bar, browser])
     content = group("content", {**absolute(left=0, top=0, right=0, bottom=0), "transform": transform(), "opacity": number(1)}, [panel])
 
     canvas_titles = {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2)}
@@ -1982,12 +2153,16 @@ def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list) -
         doc.timelines.add(f"crumbRest{suffix}", 1, [track("crumb", "transform", [(0, fitted), (1, fitted)])])
         doc.timelines.add(f"crumbReturn{suffix}", 300, [track("crumb", "transform", [(0, fitted), (150, fitted), (300, identity)])])
     doc.events["onActivate"] = [*by_language(doc, "crumbRest", fits), {"op": "playTimeline", "timeline": "arrive"},
-                                {"op": "focus", "control": "join_newlist"}]
+                                {"op": "if", "condition": visible, "then": [{"op": "focus", "control": "arena-scan"}],
+                                 "else": [{"op": "focus", "control": "join_newlist"}]}]
     doc.events["onDeactivate"] = [{"op": "playTimeline", "timeline": "rest"}, *by_language(doc, "crumbRest", fits)]
     doc.events["subpageLeave"] = [{"op": "playTimeline", "timeline": "subpageLeave"}, *by_language(doc, "crumbReturn", fits)]
 
+    doc.events["onDeactivate"].append({"op": "setState", "values": {"join.extended": False}})
+    furniture = group("join-furniture", {**FULL, "display": keyword("block"), "pointer-events": keyword("none")}, [*bands, titles])
+    doc.bind("join-furniture.visible", "join-furniture", "display", _sel(visible, "none", "block"))
     result = doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1])}, [
-        *lit_field("field", 0.7), *bands, backing_node, content, titles, *overlays,
+        *lit_field("field", 0.7), backing_node, content, furniture, *overlays,
     ]))
     result["canvas"]["minWidth"] = 960
     return result
@@ -2393,8 +2568,6 @@ def join_game_document() -> dict:
     chosen_quiet = _and(quiet, {"op": ">=", "args": [_s("join.selected"), 0]})
     doc.events["onLeftStick"] = [{"op": "if", "condition": chosen_quiet, "then": [{"op": "action", "action": "joinSpectate"}]}]
     doc.events["onRightStick"] = [{"op": "if", "condition": chosen_quiet, "then": [{"op": "action", "action": "joinFavorite"}]}]
-    for row in range(JOIN_ROWS):
-        doc.events[f"joinFocus{row}"] = [{"op": "focus", "control": f"server-{row}"}]
 
     topbar = _topbar(doc, vr_cond)
     thead = _table_header(doc, wide_cols, vr_cond)

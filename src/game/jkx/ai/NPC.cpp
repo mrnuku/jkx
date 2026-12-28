@@ -720,9 +720,15 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 			} else if ( idStr::Icmp( kind, "remote" ) ) {
 				point.z += !idStr::Icmp( kind, "mouse" ) ? jkx::MouseDeathOffset( ) : jkx::DroidDeathOffset( gonk );
 			}
+			// DeathFX orders the Gonk's randomized cue before the burst.
+			// The mouse and astromechs play their sound afterwards.
+			const bool sound = *spawnArgs.GetString( "snd_droid_death" ) != '\0';
+			if ( gonk && sound ) {
+				StartSound( "snd_droid_death", SND_CHANNEL_ANY, 0, true, NULL );
+			}
 			gameLocal.PlayEffect( spawnArgs, "fx_droid_death", point, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin,
 								  true );
-			if ( *spawnArgs.GetString( "snd_droid_death" ) ) {
+			if ( !gonk && sound ) {
 				StartSound( "snd_droid_death", SND_CHANNEL_ANY, 0, true, NULL );
 			}
 		}

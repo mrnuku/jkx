@@ -317,8 +317,8 @@ void jkxSentry::DeathJK3MP( ) {
 }
 
 void jkxSentry::DeathEffect( ) {
+	StartSound( "snd_death", SND_CHANNEL_ANY, 0, gameLocal.isMultiplayer, NULL );
 	const idVec3 origin = jkx::OutcastActorOrigin( *this );
 	gameLocal.PlayEffect( spawnArgs, "fx_sentry_death", origin, idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin,
 						  gameLocal.isMultiplayer );
-	StartSound( "snd_death", SND_CHANNEL_ANY, 0, gameLocal.isMultiplayer, NULL );
 }

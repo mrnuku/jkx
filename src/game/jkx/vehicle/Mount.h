@@ -141,6 +141,21 @@ private:
 	int			   modelChoice	 = -1;
 	idRenderModel *exhaustModel	 = NULL;
 	int			   exhaustHandle = -1;
+
+	struct burnerPulse_t {
+		int	   birth;
+		int	   bolt;
+		float  radiusEnd;
+		float  lengthEnd;
+		idVec3 origin;
+		idMat3 axis;
+	};
+
+	idList<burnerPulse_t> burnerPulses;
+	int					  nextBurner	= 0;
+	int					  pendingBurner = -1;
+	void EmitBurner( int bolt, const idVec3 &origin, const idMat3 &axis );
+	void ClearExhaustMesh( );
 	void StopExhaust( );
 	void UpdateExhaust( );
 	bool VehiclePulse( const char *tag, const char *effect, bool surface = false, idVec3 *point = NULL,
@@ -149,9 +164,10 @@ private:
 	void UpdateEffectsJK3MP( );
 	int nextVehicleFX = 0;
 	void Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
-	bool HoverSupport( float hoverHeight, float &lift, idVec3 *normal = NULL, int *waterContact = NULL );
+	bool HoverSupport( float hoverHeight, float &lift, idVec3 *normal = NULL, int *waterContact = NULL,
+					   int *waterLevel = NULL );
 	void SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, bool sliding );
-	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity );
+	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity, int waterLevel = 0 );
 	float resultSpeed = -1.0f;
 	bool JumpToEnemyVeh( idActor &driver, int side );
 	void Event_Transfer( idEntity *rider, idEntity *pilot, int side );
@@ -172,7 +188,7 @@ private:
 	void RunPrePhysics( ) override;
 	void RunPostPhysics( ) override;
 	void FinishHoverJK3MP( );
-	bool postHover = false;
+	int postHoverLevel = -1;
 	void SetWalkerHatch( bool open );
 	void DriveATST( const usercmd_t &cmd, const idAngles &angles );
 	void Event_StartNavGoal( const char *goalName );

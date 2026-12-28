@@ -2731,6 +2731,14 @@ int main() {
         scan.servers[0].serverInfo.Set("fs_game","jkx");
         scan.servers[0].academyMap = true;
         s.PublishRetainedJoinGame(join);
+        cvarSystemObject.SetCVarInteger("net_clientMaxRate",128000);
+        s.PublishRetainedJoinGame(join);
+        CHECK(join->state["join.browser.rate"]=="128000");
+        for (const int rate: {4000,5000,25000,4000}) {
+            s.HandleRetainedSessionRequest(join, "joinDataRate");
+            CHECK(cvarSystemObject.GetCVarInteger("net_clientMaxRate")==rate);
+        }
+        cvarSystemObject.SetCVarInteger("net_clientMaxRate",128000);
         const auto initialPlayers = scan.players;
         scan.players["10.0.0.9:28004"] = {"^1Ry^3Kyle", "Kyle"};
         join->state["join.lookup.query"]="ykYl";

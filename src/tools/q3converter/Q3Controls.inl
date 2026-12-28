@@ -27,6 +27,7 @@ enum controlsBank_t {
 	CONTROL_DRIVER,
 	CONTROL_VIDWARN,
 	CONTROL_FRONT,
+	CONTROL_BROWSER,
 	CONTROL_BANKS
 };
 
@@ -1313,6 +1314,47 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_SEARCH_DESC" : "MENUS3_SEARCH_DESC" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_JOIN_CAPS" : "MENUS3_JOIN_CAPS" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_JOIN_PLAYER_DESC" : "MENUS3_JOIN_PLAYER_DESC" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_JOIN_A_GAME_IN_PROGRESS" : "MENUS2_JOIN_A_GAME_IN_PROGRESS" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_GET_NEW_LIST" : "MENUS0_GET_NEW_LIST" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_GAME_TYPE" : "MENUS0_GAME_TYPE" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_VIEW_EMPTY" : "MENUS0_VIEW_EMPTY" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_VIEW_FULL" : "MENUS0_VIEW_FULL" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_DATA_RATE" : "MENUS3_DATA_RATE" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_56K" : "MENUS3_56K" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_ISDN" : "MENUS3_ISDN" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_LAN/CABLE" : "MENUS3_LAN/CABLE" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SERVER_NAME" : "MENUS0_SERVER_NAME" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_MAP_NAME_1" : "MENUS0_MAP_NAME_1" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_PLYRS" : "MENUS0_PLYRS" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SORT_TYPE" : "MENUS0_SORT_TYPE" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_PING" : "MENUS0_PING" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_BACK" : "MENUS0_BACK" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_JOIN" : "MENUS0_JOIN" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_YES" : "MENUS0_YES" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_NO" : "MENUS0_NO" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_GET_UPDATED_SERVER_LIST" : "MENUS0_GET_UPDATED_SERVER_LIST" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_CHOOSE_SOURCE_OF_SERVERS" : "MENUS0_CHOOSE_SOURCE_OF_SERVERS" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SET_FILTER_FOR_SPECIFIC" : "MENUS0_SET_FILTER_FOR_SPECIFIC" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_FILTER_FOR_SPECIFIC_GAME" : "MENUS0_FILTER_FOR_SPECIFIC_GAME" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_INCLUDE_EMPTY_SERVERS" : "MENUS0_INCLUDE_EMPTY_SERVERS" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_INCLUDE_FULL_SERVERS" : "MENUS0_INCLUDE_FULL_SERVERS" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_DATA_RATE_DESC" : "MENUS3_DATA_RATE_DESC" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SORT_BY_SERVER_NAME" : "MENUS0_SORT_BY_SERVER_NAME" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SORT_BY_MAP_NAME" : "MENUS0_SORT_BY_MAP_NAME" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SORT_BY_NUMBER_OF_PLAYERS"
+											  : "MENUS0_SORT_BY_NUMBER_OF_PLAYERS" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SORT_BY_GAME_TYPE" : "MENUS0_SORT_BY_GAME_TYPE" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SORT_BY_PING_TIME" : "MENUS0_SORT_BY_PING_TIME" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_INPUT_PASSWORD" : "MENUS0_INPUT_PASSWORD" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_ENTER_IP_ADDRESS_OF_FAVORITE"
+											  : "MENUS0_ENTER_IP_ADDRESS_OF_FAVORITE" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_ADD_SELECTED_SERVER_TO" : "MENUS0_ADD_SELECTED_SERVER_TO" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_DELETE_SELECTED_SERVER" : "MENUS0_DELETE_SELECTED_SERVER" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_DISPLAY_SERVER_INFORMATION"
+											  : "MENUS0_DISPLAY_SERVER_INFORMATION" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SEARCH_CURRENT_SERVER" : "MENUS0_SEARCH_CURRENT_SERVER" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_BACKUP_ONE_MENU" : "MENUS0_BACKUP_ONE_MENU" );
+	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_JOIN_CHOSEN_SERVER" : "MENUS0_JOIN_CHOSEN_SERVER" );
 	// The PC front end returns to the main menu. The in-game prompt
 	// uses a different second line even though the dialog is shared.
 	if ( academy ) {

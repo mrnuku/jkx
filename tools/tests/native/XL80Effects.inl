@@ -318,3 +318,20 @@ static_assert( openq4::bse::RavenDelayMsec( 1000, 1, 3, true, 0.5f ) == 333 );
 static_assert( openq4::bse::RavenDelayMsec( 1000, 2, 3, true, 0.5f ) == 666 );
 static_assert( openq4::bse::RavenDelayMsec( 35, 0, 3, false, 0.5f ) == 17 );
 static_assert( openq4::bse::RavenDelayMsec( 35, 1, 3, false, 0.25f ) == 8 );
+
+#include "src/game/jkx/jk3sp/vehicle/Effects.h"
+#include "src/game/jkx/jk3mp/vehicle/Effects.h"
+
+constexpr bool BurnerBirthsXL( ) {
+	int next = 0, pending = -1;
+	return !jkx::BurnerBirthJK3SP( 0, 50, true, next, pending ) &&
+		   jkx::BurnerBirthJK3SP( 1, 50, true, next, pending ) &&
+		   !jkx::BurnerBirthJK3SP( 50, 50, true, next, pending ) && pending == -1 &&
+		   !jkx::BurnerBirthJK3SP( 51, 50, true, next, pending ) && pending == 51 &&
+		   jkx::BurnerBirthJK3SP( 52, 50, false, next, pending ) && next == 0 &&
+		   !jkx::BurnerBirthJK3SP( 53, 50, false, next, pending );
+}
+
+static_assert( BurnerBirthsXL( ) );
+static_assert( jkx::CylinderVisible( 50, 50 ) && !jkx::CylinderVisible( 51, 50 ) );
+static_assert( !jkx::VehiclePulseDueJK3MP( 49, 50 ) && jkx::VehiclePulseDueJK3MP( 50, 50 ) );

@@ -27,6 +27,39 @@ def trial(model, walk, lit):
     yield "waitMsec 200"
 
 
+def low_stance_travel(samples):
+    """Measure one 64 ms window per complete low pass along the lane's -Y axis."""
+    low = min(p[3] for p in samples) + 1.5
+    travel = []
+    start = None
+    for i, point in enumerate(samples):
+        if not i or point[0] - samples[i - 1][0] != 16:
+            start = None
+            continue
+        if point[3] <= low:
+            if samples[i - 1][3] > low:
+                start = i
+        elif start is not None:
+            # Center on the lowest supported pose. Do not shift the
+            # measurement to rescue truncated or very short contacts.
+            center = min(range(start, i), key=lambda j: samples[j][3])
+            if start <= center - 2 and center + 2 < i:
+                travel.append(samples[center - 2][2] - samples[center + 2][2])
+            start = None
+    return travel
+
+
+def transition_clearance(log, entry, stop):
+    frames = log.split("gaitBlend actor=probe ")[1:]
+    for name, start in (("start", entry), ("stop", stop)):
+        # ModelTrace may miss the boot even when the ankle has support.
+        # A miss prints gap=0, which cannot count as a clearance sample.
+        gaps = [float(gap) for frame in frames[start:start + 8]
+                for gap in re.findall(r"footPlacement actor=probe .*?support=1 skin=1 gap=(\S+)", frame)]
+        minimum = f"{min(gaps):.2f}" if gaps else "unresolved"
+        print(f"  {name} blend: {len(gaps)} mesh samples, minimum clearance {minimum}")
+
+
 def stance_windows(frames):
     """Report low-ankle travel separately from measured boot penetration.
 
@@ -44,6 +77,9 @@ def stance_windows(frames):
         if not samples:
             print(f"  side {side}: no support samples")
             continue
+        centered = low_stance_travel(samples)
+        drift = f"{statistics.median(centered):.2f}" if centered else "unresolved"
+        print(f"  side {side}: {len(centered)} centered 64 ms windows, median forward travel {drift}")
         # The lowest quarter of supported poses is a kinematic proxy, not a
         # contact flag. Keep the actual surface clearance independent.
         low = statistics.quantiles([p[3] for p in samples], n=4, method="inclusive")[0] if len(samples) > 1 else samples[0][3]
@@ -110,6 +146,7 @@ def measure(log, clip, speed, period):
     actual = 1000 * (rows[0][1] - rows[-1][1]) / elapsed
     measured = rows[lag][0] - rows[0][0]
     print(log.splitlines()[0], clip, round(actual, 1), "units/s", measured, "ms")
+    transition_clearance(log, entry, stop)
     stance_windows([(row[0], row[3]) for row in rows])
     assert abs(actual - speed) < 1 and abs(measured - period) < 20
 

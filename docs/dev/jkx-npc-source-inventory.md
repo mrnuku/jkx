@@ -6475,3 +6475,9 @@ Academy reverse staff walks keep converted frame order. The library stores the o
 ### XL414 Find Player and scripted movers
 
 Academy MP NPC_BSST_Default and NPC_BSGrenadier_Default consume forced fire before autonomous shots. Keep shot deadlines on protected targets, use facing for a forced shot and invoke ATTACK for alternate fire as well. Recheck enemy, weapon and life after callbacks. The original d71d53e8 script setters only warn. Do not silently adopt OpenJK setter extensions. Check guided rockets, target loss and remote effects.
+
+### XL415 Server browser and vehicle effects
+
+Both SP g_combat DeathFX paths and Academy MP emit Gonk audio before the burst. Use hull-relative origin for the campaign Gonk and preserve Sentry sound order. The mouse and astromechs play after the effect. Outcast MP has no corresponding actor. Check destruction during movement and simultaneous kills. Missing Mark rigs remain separate.
+
+The gait fixture measures planted travel over a centered 64 ms window within 1.5 units of minimum boot height and reports start and stop clearance separately. Historical gaitlane samples include a 3.70-unit staff stop dip. Recheck the staged player-relative traces for campaign and arena NPCs before accepting foot planting.

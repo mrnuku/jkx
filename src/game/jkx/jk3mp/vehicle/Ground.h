@@ -3,6 +3,21 @@
 #include "../../vehicle/AnimalGait.h"
 
 namespace jkx {
+// PM_Friction adds water drag independently of the profile contribution.
+// The sub-unit early return zeros lateral drift but allows sinking.
+constexpr float SpeederFrictionJK3MP( float length, float profile, float seconds, int waterLevel, bool knockback ) {
+	if ( length < 1 ) {
+		return 0;
+	}
+	const float drop =
+		( knockback ? 0.0f : ( length < 100 ? 100 : length ) * profile * seconds ) + length * waterLevel * seconds;
+	return drop >= length ? 0.0f : ( length - drop ) / length;
+}
+
+constexpr float SpeederSwimLimitJK3MP( float wish, float speed ) {
+	return wish > speed * 0.5f ? speed * 0.5f : wish;
+}
+
 // All three MP ground families turn using the previous speed. Scale the
 // signed arc before applying the family's limit, including in reverse.
 constexpr float GroundYawStepJK3MP( float arc, float speed, float maximum, float limit, float timeModifier ) {

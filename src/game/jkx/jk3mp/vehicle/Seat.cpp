@@ -45,6 +45,9 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	mpMatchShiftOptionalDeadline( hyperSoundTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( turnaroundTime, deltaMsec );
 	mpMatchShiftOptionalDeadline( nextVehicleFX, deltaMsec );
+	for ( int i = 0; i < burnerPulses.Num( ); ++i ) {
+		mpMatchShiftTimeOrigin( burnerPulses[ i ].birth, deltaMsec );
+	}
 	if ( spawnArgs.FindKey( "vehLastFlyBy" ) ) {
 		int last = spawnArgs.GetInt( "vehLastFlyBy" );
 		mpMatchShiftTimeOrigin( last, deltaMsec );

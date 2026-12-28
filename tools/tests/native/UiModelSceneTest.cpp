@@ -315,6 +315,24 @@ static void ClassicRuntime( const char *path ) {
 				   runtime.RunEvent( "joinLookupBack", .56, effects, error ) && effects.actions.size( ) == 1 &&
 				   runtime.RunEvent( "joinLookupHide", .57, effects, error ),
 			   "Find player selection and cancellation" );
+		Bounds first;
+		Bounds next;
+		Check( runtime.SetState( { { "join.browser.label0", std::string( "Servers" ) }, { "join.count", 12.0 } }, error,
+								 .6 ) &&
+				   runtime.Frame( view, .6 ) && runtime.GetBounds( "server-0-classic", first ) &&
+				   runtime.GetBounds( "server-1-classic", next ) && next.y - first.y == 30.0f,
+			   "Outcast browser has twenty-unit rows" );
+		Check( runtime.SetState( { { "join.info.academy", true } }, error, .7 ) && runtime.Frame( view, .7 ) &&
+				   runtime.GetBounds( "server-0-classic", first ) && runtime.GetBounds( "server-1-classic", next ) &&
+				   next.y - first.y == 39.0f,
+			   "Academy browser has twenty-six-unit rows" );
+		Check( runtime.RunEvent( "joinFocus1", .8, effects, error ) && runtime.Frame( view, .8 ) &&
+				   runtime.FocusedControl( ) == "server-1-classic" &&
+				   runtime.RunEvent( "arenaExtended", .9, effects, error ) && runtime.Frame( view, .9 ) &&
+				   std::get<bool>( runtime.GetState( ).at( "join.extended" ) ) &&
+				   runtime.RunEvent( "onBack", 1.0, effects, error ) && runtime.Frame( view, 1.0 ) &&
+				   !std::get<bool>( runtime.GetState( ).at( "join.extended" ) ),
+			   "Browser selection focus and extended view return" );
 	}
 	if ( loaded && std::string( path ).ends_with( "loadgame.rui" ) ) {
 		Viewport view;

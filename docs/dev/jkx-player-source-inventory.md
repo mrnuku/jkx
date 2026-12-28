@@ -2594,3 +2594,7 @@ CG_PlayerAnimSounds and CG_PlayerAnimEvents allow exact keys or crossed keys wit
 ### XL413 Classic favorites and actor feedback
 
 Both campaign PM_Footsteps paths retain an active blade during ordinary throws. Academy selects reverse single, dual and staff walks and RUNBACK2. Preserve the signed library rate for explicit clips and exclude reverse-authored playback from foot-slide scaling in PM_SetAnimFinal order. Check scripted backing and a moving throw. Boot-depth and low-stance contact measurements remain open.
+
+### XL415 Server browser and vehicle effects
+
+Academy MP PM_SetWaterLevel probes one unit above the feet, halfway to viewheight and at viewheight. Reuse the result during the second PM_HoverTrace. Apply PM_Friction water drag, sub-unit sinking, PM_WaterMove input scaling, swim cap and gravity suppression independently from campaign buoyancy. Check shallow departures, immersion, prediction correction and knockback. Deep-water ledge jumps still require movement timer replay.

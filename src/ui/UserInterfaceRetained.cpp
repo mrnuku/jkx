@@ -388,6 +388,7 @@ bool SessionMenuCommand(const std::string& command) {
 													"joinNewFavorite",
 													"joinSaveFavorite",
 													"joinCancelFavorite",
+													"joinDataRate",
 													"joinLookupOpen",
 													"joinLookupSearch",
 													"joinLookupPick",

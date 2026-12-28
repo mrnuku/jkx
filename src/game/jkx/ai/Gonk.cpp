@@ -2,6 +2,7 @@
 #include "Gonk.h"
 #include "DroidDeath.h"
 #include "../sp/Inventory.h"
+#include "../weapon/SaberBlade.h"
 
 // Copyright (C) 2026 DarkMatter Productions
 
@@ -31,10 +32,11 @@ void jkxGonk::OnDeath( ) {
 	fl.usable = false;
 	GetPhysics( )->SetContents( 0 );
 	StopSound( SND_CHANNEL_VOICE, false );
-	const idVec3 center = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 + jkx::DroidDeathOffset( true ) );
-	gameLocal.PlayEffect( spawnArgs, "fx_gonk_death", center, idVec3( 0, 0, 1 ).ToMat3( ) );
+	const idVec3 center = jkx::OutcastActorOrigin( *this ) + idVec3( 0, 0, jkx::DroidDeathOffset( true ) );
+	// DeathFX starts the Gonk's own voice before the medium explosion.
 	int soundLength = 0;
 	StartSound( "snd_gonk_death", SND_CHANNEL_ANY, 0, false, &soundLength );
+	gameLocal.PlayEffect( spawnArgs, "fx_gonk_death", center, idVec3( 0, 0, 1 ).ToMat3( ) );
 	Hide( );
 	PostEventMS( &EV_Remove, Max( 1000, soundLength ) );
 }

@@ -14252,7 +14252,8 @@ void idSessionLocal::PublishRetainedJoinGame( idUserInterface *gui ) {
 	if ( wasLoading && count > 0 ) {
 		gui->HandleNamedEvent( "joinRowsReveal" );
 	}
-	if ( focusIndex >= 0 && focus != va( "server-%d", focusIndex - retainedJoinFirst ) ) {
+	if ( focusIndex >= 0 && focus != va( "server-%d", focusIndex - retainedJoinFirst ) &&
+		 focus != va( "server-%d-classic", focusIndex - retainedJoinFirst ) ) {
 		gui->HandleNamedEvent( va( "joinFocus%d", focusIndex - retainedJoinFirst ) );
 	}
 #endif
@@ -15225,6 +15226,19 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 		gui->HandleNamedEvent( "joinFavoriteDismiss" );
 	}
 	if ( classic ) {
+		// joinserver.menu has its own string bank. A common address
+		// can appear on either title's server page after a refresh.
+		const int bank = academy ? 91211000 : 90071000;
+		for ( int i = 0; i < 38; ++i ) {
+			const idStr token = va( "#str_%d", bank + i );
+			const idStr value = common->GetLanguageDict( )->GetString( token );
+			gui->SetStateString( va( "join.browser.label%d", i ), value == token ? "" : value.c_str( ) );
+		}
+		const int	rate   = cvarSystem->GetCVarInteger( "net_clientMaxRate" );
+		const int	preset = rate == 4000 ? 6 : rate == 5000 ? 7 : rate == 25000 ? 8 : -1;
+		const idStr value =
+			preset < 0 ? va( "%d", rate ) : gui->State( ).GetString( va( "join.browser.label%d", preset ) );
+		gui->SetStateString( "join.browser.rate", value.c_str( ) );
 		const int	first	   = academy ? 91210966 : 90070958;
 		const char *fallback[] = { "#str_200260",
 								   "#str_200028",
@@ -15360,6 +15374,16 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		return;
 	}
 	idServerScan &servers = idAsyncNetwork::client.serverList;
+	if ( !idStr::Icmp( request, "joinDataRate" ) ) {
+		if ( gui->State( ).GetBool( "join.classic" ) ) {
+			// Both retail menus expose the same three byte rates. Keep the
+			// native rate intact until the player explicitly chooses one.
+			const int rate = cvarSystem->GetCVarInteger( "net_clientMaxRate" );
+			cvarSystem->SetCVarInteger( "net_clientMaxRate", rate == 4000 ? 5000 : rate == 5000 ? 25000 : 4000 );
+			PublishRetainedJoinGame( gui );
+		}
+		return;
+	}
 	const bool	  openLookup	= !idStr::Icmp( request, "joinLookupOpen" );
 	const bool	  search		= !idStr::Icmp( request, "joinLookupSearch" );
 	const bool	  selectResult	= !idStr::Icmp( request, "joinLookupPick" );

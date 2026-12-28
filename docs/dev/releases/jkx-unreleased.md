@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer restores the Outcast and Academy server lists. Refresh Classic controls for the new labels. Select View for the extended browser.
+- Academy speeder exhaust now finishes its animation after releasing the throttle. Multiplayer speeders slow down in water.
 - Classic multiplayer can search for a player by name, show their server roster and join the selected match. Refresh Classic controls for both games.
 - Refresh Artus Mine to see the animated spotlight cones.
 - Classic multiplayer lets you save a favorite by IP address, even when the server list is empty. Refresh Classic controls for the new labels.
