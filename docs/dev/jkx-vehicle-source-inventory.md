@@ -1613,3 +1613,11 @@ Academy owns configured flight, hover, gait, weapon banks and spawners. Mount re
 ### CL9 vehicle policy boundaries
 
 Both Academy modes consume seat offset, strafe range, gait and stride. Only arena callers reach the walker pose, crew input and damping decisions. Campaign yaw and muzzle policy stay in SP and the Academy campaign owns the boarding blend. Seat height, driver admission and legacy reboarding remain at the shared boundary.
+
+### CL11 mounted input after restore
+
+In the Academy component test, the right gun survived 40 damage and broke at 41. The saved seat carried sequence bit 1. After restore the next shots were 2 and 2 instead of 4 and 1. The left gun also broke at 41. The component masks were correct.
+
+[RunPrePhysics](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::RunPrePhysics") compares the seat sequence with the driver's command before the SDK advances its history (6e141c6296, e36c462af9). The SDK persists both seat commands and the prior flags. The input generator and idPlayer::Restore reset the player's sequence. The mismatch dispatched impulse zero as a fresh weapon selection.
+
+[Restore](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::Restore") clears only UCF_IMPULSE_SEQUENCE in those three fields for player-occupied campaign seats. Both SP titles share the correction. AI seats and multiplayer retain their existing handling. Save fields and network payloads are unchanged. Recheck both legacy rigs with jkx_vehicle_course.py --components, with and without --restore. Require muzzle order 3, 4, 1 and one new broken surface per arm.

@@ -2163,6 +2163,19 @@ void jkxMount::Save( idSaveGame *savefile ) const {
 void jkxMount::Restore( idRestoreGame *savefile ) {
 	savefile->ReadFloat( speed );
 	savefile->ReadInt( turboTime );
+	// idPlayer::Restore starts a new impulse sequence. Keeping the old seat
+	// edge would interpret the first neutral command as a weapon selection.
+	if ( !gameLocal.isMultiplayer ) {
+		for ( int i = 0; i < GetNumPositions( ); ++i ) {
+			rvVehiclePosition *seat	  = GetPosition( i );
+			const idActor	  *driver = seat->GetDriver( );
+			if ( driver && driver->IsType( idPlayer::Type ) ) {
+				seat->mOldInputFlags &= ~UCF_IMPULSE_SEQUENCE;
+				seat->mOldInputCmd.flags &= ~UCF_IMPULSE_SEQUENCE;
+				seat->mInputCmd.flags &= ~UCF_IMPULSE_SEQUENCE;
+			}
+		}
+	}
 }
 
 #include "../jk3/vehicle/Ordnance.inl"
