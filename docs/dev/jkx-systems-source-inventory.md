@@ -1456,3 +1456,7 @@ Runner graphs now dispatch linked sparks, blood sparks, shaft arcs and traced Ac
 ### XL426 Arena options and Academy views
 
 Academy MP CG_Missile emits shotFX at the visible projectile alongside the model. VehicleShotFlightJK3MP checks the local instance and PVS and deduplicates replay by frame. Eight available effects serve eleven weapon definitions. Preserve the 50 ms default and width alias during native conversion. No MP wire or save layout changes. The pinned Academy SP release has no equivalent iShotFX call. Later OpenJK SP scales trails over 75 ms. Check fresh vehicle exports, mine, walker missile and volley playback during replay. Missing bomb and ion media remain asset dependencies.
+
+### XL427 Player Setup and shared effects
+
+Academy PM_Friction shares dry drag, knockback exclusion and additive water drag across modes. Campaign hover samples retain 1, 14 and 28 units on a 32-unit chassis, the 100 ms spawn window and airborne coefficient 0.1. Compare NPC_Begin and NPC_ParseParms. Check deep water and ledge recovery against PM_WaterMove before closing SP. CG_OffsetThirdPersonView carries the final lateral offset once into the next damped frame. Check repeated same-tick aim and the next frame under joystick strafe.

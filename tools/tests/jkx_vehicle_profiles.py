@@ -137,6 +137,29 @@ def check(data, report):
 
 def check_feedback(game):
     actors = checked_declarations((game / "def/jk3_vehicle_actors.def").read_text())
+    engines = set(re.findall(r'"fx_veh(?:Exhaust|Turbo)" "effects/jk3/ships/(\w+)"', actors))
+    # CG_VehicleEffects only requests relative pulses on fighters. Speeder
+    # turbo is a world-space effect and must not follow the exhaust port.
+    expected = {
+        "shuttle_exhaust": (2, 0), "tiebomber_exhaust": (3, 0), "tiebomber_exhaust_turbo": (3, 1),
+        "tiefighter_exhaust": (2, 2), "tiefighter_exhaust_turbo": (3, 3),
+        "xwing_exhaust": (2, 2), "xwing_exhaust_turbo": (2, 2),
+    }
+    if engines != set(expected) | {"jet"}:
+        raise ValueError(sorted(engines))
+    for engine, (total, even) in expected.items():
+        graph = (game / f"effects/jk3/ships/{engine}.fx").read_text()
+        if (graph.count("ravenAcademyCount ravenBolt locked ") != total
+                or graph.count("ravenEvenBurst ") != even or graph.count("ravenBurst ") != total - even):
+            raise ValueError(f"Incorrect exhaust attachment or delay distribution for {engine}")
+        if engine.startswith("tiefighter_") and graph.count("sprite { duration 0.05,0.05 ") != total - 1:
+            raise ValueError(f"Missing default TIE particle lifetime for {engine}")
+        if engine.startswith("xwing_"):
+            count = 45 if engine.endswith("_turbo") else 30
+            if f"duration 0.5,0.5 ravenAcademyCount ravenBolt locked count {count},{count}" not in graph:
+                raise ValueError(f"Incorrect X-wing thrust interval or count for {engine}")
+    if "ravenBolt" in (game / "effects/jk3/ships/jet.fx").read_text():
+        raise ValueError("Speeder jet should detach")
     shots = checked_declarations((game / "def/jk3_vehicle_data.def").read_text())
     missile = "models/jk3/weapons2/merr_sonn/projectile.lwo"
     if shots.count(f'"model" "{missile}"') != 2 or not (game / missile).is_file():

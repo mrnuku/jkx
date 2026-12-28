@@ -127,6 +127,7 @@ private:
 	struct seatCamera_t {
 		idVec3 target;
 		idVec3 eye;
+		idVec3 lateral = vec3_origin;
 		int	   rider = 0;
 		int	   time	 = -1;
 		float  yaw	 = 0.0f;
@@ -168,7 +169,7 @@ private:
 	bool HoverSupport( float hoverHeight, float &lift, idVec3 *normal = NULL, int *waterContact = NULL,
 					   int *waterLevel = NULL );
 	void SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, bool sliding );
-	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity, int waterLevel = 0 );
+	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity, int waterLevel );
 	float resultSpeed = -1.0f;
 	bool JumpToEnemyVeh( idActor &driver, int side );
 	void Event_Transfer( idEntity *rider, idEntity *pilot, int side );
@@ -207,7 +208,7 @@ private:
 	bool UpdateAnimalRiderJK3SP( rvVehiclePosition &seat );
 	void ProcessAnimalJK3SP( const rvVehiclePosition &seat );
 	void ProcessSpeederCommands( const rvVehiclePosition &seat, const idVec3 &normal, bool flying, float lift,
-								 float timeModifier, float prevSpeed );
+								 float timeModifier, float prevSpeed, int waterLevel );
 	bool ArenaGroundMount( ) const;
 	void ProcessGroundJK3MP( const rvVehiclePosition &seat );
 	bool StrafeRam( int rightMove, bool flying );

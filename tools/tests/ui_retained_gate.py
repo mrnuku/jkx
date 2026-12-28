@@ -568,7 +568,7 @@ static std::vector<std::string> precached, reloaded;
 struct idDeclEntityDef { idDict dict; };
 enum { DECL_ENTITYDEF = 1, DECL_MATERIAL };
 struct DeclManager {
-    idDeclEntityDef outcast, academy, outcastRules, academyRules, outcastOptions, academyOptions;
+    idDeclEntityDef outcast, academy, outcastRules, academyRules, outcastOptions, academyOptions, outcastPlayer;
     bool quickArt = true;
     const idDeclEntityDef* FindType(int type, const char* name, bool, bool) {
         if (type == DECL_MATERIAL && !std::strcmp(name, "jk3/controls/levelshots/yavin1b")) return &academy;
@@ -576,6 +576,7 @@ struct DeclManager {
             !std::strcmp(name, "jk2/controls/menu_buttonback") || !std::strcmp(name, "jk2/controls/menu_blendbox"))) return &outcast;
         if (type == DECL_MATERIAL && quickArt && (!std::strcmp(name, "jk3/controls/menu_box_ingame") ||
             !std::strcmp(name, "jk3/controls/menu_buttonback") || !std::strcmp(name, "jk3/controls/menu_blendbox"))) return &academy;
+        if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/player_setup")) return &outcastPlayer;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/controls_mp")) return &outcastOptions;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk3/hud/controls_mp")) return &academyOptions;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/controls_sp")) return &outcast;
@@ -1624,6 +1625,13 @@ int main() {
         cvarSystemObject.SetCVarInteger("cg_crosshairIdentifyTarget",0);
         cvarSystemObject.SetCVarInteger("cg_footsteps",0);
         choose(0);
+        cvarSystemObject.SetCVarInteger("net_clientDownload",2);
+        choose(0);
+        CHECK(page->state["jk.choice62"]=="1" && cvarSystemObject.GetCVarInteger("net_clientDownload")==2);
+        choose(62);
+        CHECK(cvarSystemObject.GetCVarInteger("net_clientDownload")==0);
+        choose(-62);
+        CHECK(cvarSystemObject.GetCVarInteger("net_clientDownload")==1);
         CHECK(page->state["jk.choice59"]=="0" && cvarSystemObject.GetCVarInteger("g_simpleItems")==4);
         for (const std::pair<const int,std::string>& entry : std::map<int,std::string>{{44,"cg_drawCrosshair"},{45,"cg_drawCrosshairNames"},
              {50,"ui_disableWeaponSway"},{56,"cg_forceModel"},{57,"cg_deferPlayers"},{58,"cg_teamChatsOnly"},
@@ -1637,6 +1645,46 @@ int main() {
         choose(-55);
         CHECK(cvarSystemObject.GetCVarInteger("cg_footsteps")== (title==3 ? 3 : 0));
         CHECK(cvarSystemObject.GetCVarInteger("cg_crosshairIdentifyTarget")==0);
+        auto profile = [&](int row) {
+            page->state["jk.playerAction"]=std::to_string(row);
+            s.HandleRetainedSessionRequest(page,"jkPlayer");
+        };
+        auto& heads=declManagerObject.outcastPlayer.dict;
+        heads.Set("headcount","6");
+        for (int i=0;i<5;++i) {
+            heads.Set(va("head%d",i),("model"+std::to_string(i)+"/default").c_str());
+            heads.Set(va("head%d_icon",i),("portrait"+std::to_string(i)).c_str());
+        }
+        heads.Set("head5","model4/red");
+        heads.Set("head5_icon","red4");
+        cvarSystemObject.SetCVarString("model","model0/default");
+        cvarSystemObject.SetCVarInteger("color1",0);
+        profile(-1);
+        CHECK(cvarSystemObject.GetCVarInteger("color1")==0);
+        profile(0);
+        CHECK(page->state["jk.player"]==(title==2?"1":"0"));
+        if (title==2) {
+            CHECK(page->state["jk.head0"]=="q4-decl/portrait0");
+            profile(-1);
+            CHECK(cvarSystemObject.GetCVarInteger("color1")==5);
+            profile(1);
+            CHECK(cvarSystemObject.GetCVarInteger("color1")==0);
+            profile(3); profile(3);
+            CHECK(page->state["jk.firstHead"]=="1");
+            profile(7);
+            CHECK(cvarSystemObject.strings["model"]=="model4/default");
+            profile(2);
+            CHECK(cvarSystemObject.strings["team_model"]=="model4/red" && page->state["jk.head1"].empty());
+            profile(6);
+            CHECK(cvarSystemObject.strings["model"]=="model4/red");
+            page->state["jk.playerName"]="^3Katarn";
+            profile(8);
+            page->state["jk.playerName"]=std::string(24,'a');
+            profile(8);
+            CHECK(page->state["jk.playerName"]=="^3Katarn");
+            choose(0);
+            CHECK(page->state["jk.player"]=="0");
+        }
         choose(49); choose(53);
         CHECK(cvarSystemObject.GetCVarInteger("g_dismemberment")==3 && cvarSystemObject.GetCVarInteger("g_subtitles")==2);
         page->SetStateBool("jk.arena",false);
@@ -7443,12 +7491,16 @@ def main() -> int:
 
     setup = {node["id"]: node for node in page_nodes(settings_document["root"])}
     for title, x, y, w, h in ((2, 305, 171, 300, 20), (3, 260, 188, 340, 14)):
-        for slot, row in enumerate((44, 45, 56, 57, 58, 59, 60, 50)):
+        for slot, row in enumerate((44, 45, 56, 57, 58, 59, 60, 50, 62)):
             props = setup[f"jk{title}-setup-arena-options-{row}"]["properties"]
             assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y + slot*h, w, h)]
         for row in (46, 47, 48, 49, 53):
             assert f"jk{title}-setup-arena-options-{row}" not in setup
         assert setup[f"jk{title}-warning-arena-discard"]["properties"]["top"]["value"] == 386 * 1.5
+    assert "jk3-setup-player" not in setup
+    for part, x, y in (("name", 335, 191), ("saber", 335, 231), ("team", 335, 291), ("head3", 511, 312)):
+        props = setup["jk2-setup-profile-page-" + part]["properties"]
+        assert [props[key]["value"] for key in ("left", "top")] == [x * 1.5, y * 1.5]
     # The second arena tab switches from Rules to Profile in Academy.
     for nodes, panel in ((setup, "setup"), ({node["id"]: node for node in page_nodes(controls_document["root"])}, "bindings-arena")):
         for title, route, absent, x, y in ((2, "rules", "profile", 245, 115), (3, "profile", "rules", 170, 126)):
@@ -7468,7 +7520,7 @@ def main() -> int:
     assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
         {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
-         'jkVideo':'jkVideo','jkApply':'jkApply','jkApplyYes':'jkApplyYes','jkApplyNo':'jkApplyNo','jkKeep':'jkKeep','jkDiscard':'jkDiscard','jkDriver':'jkDriver','jkDriverEscape':'jkDriverEscape','jkDriverDone':'jkDriverDone','jkOptions': 'jkOptions', 'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
+         'jkVideo':'jkVideo','jkApply':'jkApply','jkApplyYes':'jkApplyYes','jkApplyNo':'jkApplyNo','jkKeep':'jkKeep','jkDiscard':'jkDiscard','jkDriver':'jkDriver','jkDriverEscape':'jkDriverEscape','jkDriverDone':'jkDriverDone','jkOptions': 'jkOptions', 'jkPlayer': 'jkPlayer', 'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
     for verb in ('jkGamma', 'jkFilter'):
         assert settings_document['actions'][verb]['arguments']['command'] == verb
     for verb in ('audioVolume', 'audioMusic', 'audioDialogue'):
@@ -7863,6 +7915,7 @@ def main() -> int:
               (ROOT / 'src/framework/CampaignOptions.h').read_text(encoding="utf-8").replace("#pragma once", ""),
               function_body(menu, 'static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row ) {'),
               function_body(menu, 'static void Session_CampaignDriver('),
+              function_body(menu, 'static bool Session_OutcastProfile( idUserInterface *gui, int action ) {'),
               function_body(menu, 'static void Session_CampaignOptions('),
               (ROOT / 'src/framework/ArenaDraft.h').read_text(encoding="utf-8").replace("#pragma once", ""),
               (ROOT / 'src/framework/ArenaRules.inl').read_text(encoding="utf-8"),

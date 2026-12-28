@@ -315,8 +315,12 @@ bool entityView_t::Numbers( int entity, const char *key, float *out, int count, 
 	if ( !found ) {
 		return Entity( entity ) != NULL;
 	}
+	return FieldNumbers( *value, out, count );
+}
+
+bool entityView_t::FieldNumbers( const entityString_t &field, float *out, int count ) const {
 	char text[ 256 ];
-	if ( !CopyString( *value, text, sizeof( text ) ) ) {
+	if ( !out || count < 1 || count > 3 || !CopyString( field, text, sizeof( text ) ) ) {
 		return false;
 	}
 	char *cursor = text;

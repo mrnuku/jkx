@@ -257,7 +257,7 @@ static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &s
 							vehicleImages, sizeof( vehicleImages ) / sizeof( vehicleImages[ 0 ] ), true, NULL, false,
 							false, NULL, "jk3", "jk3/ships", !token.Icmp( "OrientedParticle" ), true, false,
 							flight ? spriteRotation_t::ACADEMY_MP : spriteRotation_t::NATIVE, false, muzzle,
-							flight ) ) {
+							flight ? vehicleParticle_t::SHOT : vehicleParticle_t::NONE ) ) {
 				common->Warning( "jkxQ3Convert: invalid shot particle %s:%d", path.c_str( ), lex.GetLineNum( ) );
 				return false;
 			}

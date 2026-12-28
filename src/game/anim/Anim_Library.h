@@ -80,6 +80,22 @@ constexpr bool OutcastFrameSoundEnabled( bool outcast, bool multiplayer, bool fi
 	return outcast && !multiplayer && !firstPerson;
 }
 
+// CG_PlayerAnimSounds stops at the first matching sound even if its
+// probability roll fails. Torso and legs are sampled independently.
+struct outcastFrameSounds_t {
+	bool upper = false;
+	bool lower = false;
+
+	bool Match( bool torso, int key, int sample, bool recover ) {
+		bool &matched = torso ? upper : lower;
+		if ( matched || ( !recover && key != sample ) ) {
+			return false;
+		}
+		matched = true;
+		return true;
+	}
+};
+
 // A model can add frame commands to a library clip without replacing
 // its timing. Raven freezes -1 clips and loops clips marked zero.
 inline bool BindLibraryTiming( int numAnims, const char *path, const char *libraryPath, int loopFrames ) {

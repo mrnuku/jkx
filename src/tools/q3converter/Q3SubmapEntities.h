@@ -223,6 +223,25 @@ inline int InlineModel( const char *value, int length, int firstModel, int child
 	return firstModel + ( model - 1 );
 }
 
+// G_ParseField writes the entity in source order. The scalar angle field
+// replaces the entire angle vector, including any earlier pitch and roll.
+inline bool Placement( const entityView_t &view, int index, float pos[ 3 ], float angles[ 3 ], bool &vectorAngles ) {
+	const entityString_t *origin   = view.LastField( index, "origin" );
+	const entityString_t *rotation = view.LastField( index, "angles", "angle" );
+	vectorAngles				   = rotation && rotation == view.LastField( index, "angles" );
+	if ( origin && !view.FieldNumbers( *origin, pos, 3 ) ) {
+		return false;
+	}
+	if ( !rotation ) {
+		return true;
+	}
+	if ( vectorAngles ) {
+		return view.FieldNumbers( *rotation, angles, 3 );
+	}
+	angles[ 0 ] = angles[ 2 ] = 0;
+	return view.FieldNumbers( *rotation, angles + 1, 1 );
+}
+
 template<class output_t>
 inline bool Transform( const entityView_t &child, int index, const float offset[ 3 ], float yaw, bool arena,
 					   output_t &out ) {
@@ -230,14 +249,21 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 	float angles[ 3 ]  = { };
 	bool  found		   = false;
 	bool  vectorAngles = false;
-	if ( !child.Vector( index, "origin", pos, found ) || !child.Vector( index, "angles", angles, vectorAngles ) ||
-		 ( !vectorAngles && !child.Scalar( index, "angle", angles[ 1 ], found ) ) ) {
+	if ( !Placement( child, index, pos, angles, vectorAngles ) ) {
 		return false;
 	}
 	// Campaign G_SpawnSubBSPGEntityFromSpawnVars adds both offsets directly.
 	// OpenJK MP rotates the child first and rounds the resulting spawn fields
 	// to whole units for the VM's string parser.
-	if ( arena ) {
+	// MP AddSpawnField adjusts only the first matching spawn variable
+	// before G_ParseField. A later assignment bypasses the adjustment.
+	const bool			  adjustPos = !arena || child.LastField( index, "origin" ) == child.Find( index, "origin" );
+	const entityString_t *adjusted	= child.Find( index, "angles" );
+	if ( !adjusted ) {
+		adjusted = child.Find( index, "angle" );
+	}
+	const bool adjustYaw = !arena || child.LastField( index, "angles", "angle" ) == adjusted;
+	if ( arena && adjustPos ) {
 		const float	 rotation = yaw * 0.017453292519943295769236907684886f;
 		const double c		  = cos( double( rotation ) );
 		const double s		  = sin( double( rotation ) );
@@ -246,12 +272,12 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 		pos[ 1 ]			  = float( x * s + pos[ 1 ] * c );
 	}
 	for ( int i = 0; i < 3; ++i ) {
-		pos[ i ] += offset[ i ];
+		pos[ i ] += adjustPos ? offset[ i ] : 0.0f;
 		if ( !bspView_t::FloatIsFinite( pos[ i ] ) ) {
 			return false;
 		}
 	}
-	angles[ 1 ] += yaw;
+	angles[ 1 ] += adjustYaw ? yaw : 0.0f;
 	const entityString_t *type = child.Find( index, "classname" );
 	if ( !arena && type && child.Equal( *type, "misc_bsp" ) ) {
 		// SP_misc_bsp reads a nonzero scalar angle again after G_SpawnSubBSP
@@ -267,19 +293,21 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 	if ( !bspView_t::FloatIsFinite( angles[ 1 ] ) ) {
 		return false;
 	}
-	if ( arena ) {
+	if ( arena && adjustYaw ) {
 		angles[ 1 ] = float( fmod( angles[ 1 ], 360.0 ) );
 	}
 	char		text[ 160 ];
-	const char *format = arena ? "%.0f %.0f %.0f" : "%.9g %.9g %.9g";
-	idStr::snPrintf( text, sizeof( text ), format, pos[ 0 ], pos[ 1 ], pos[ 2 ] );
+	const char *rounded = "%.0f %.0f %.0f";
+	const char *exact	= "%.9g %.9g %.9g";
+	idStr::snPrintf( text, sizeof( text ), arena && adjustPos ? rounded : exact, pos[ 0 ], pos[ 1 ], pos[ 2 ] );
 	if ( !Field( out, "origin", text ) ) {
 		return false;
 	}
 	if ( vectorAngles ) {
-		idStr::snPrintf( text, sizeof( text ), format, angles[ 0 ], angles[ 1 ], angles[ 2 ] );
+		idStr::snPrintf( text, sizeof( text ), arena && adjustYaw ? rounded : exact, angles[ 0 ], angles[ 1 ],
+						 angles[ 2 ] );
 	} else {
-		idStr::snPrintf( text, sizeof( text ), arena ? "%.0f" : "%.9g", angles[ 1 ] );
+		idStr::snPrintf( text, sizeof( text ), arena && adjustYaw ? "%.0f" : "%.9g", angles[ 1 ] );
 	}
 	if ( !Field( out, vectorAngles ? "angles" : "angle", text ) ) {
 		return false;
@@ -291,7 +319,7 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 			return false;
 		}
 		direction[ 1 ] = float( fmod( direction[ 1 ] + yaw, 360.0 ) );
-		idStr::snPrintf( text, sizeof( text ), format, direction[ 0 ], direction[ 1 ], direction[ 2 ] );
+		idStr::snPrintf( text, sizeof( text ), rounded, direction[ 0 ], direction[ 1 ], direction[ 2 ] );
 		return Field( out, "direction", text );
 	}
 	return true;

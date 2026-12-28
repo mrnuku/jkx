@@ -1,6 +1,19 @@
 #pragma once
 
 namespace jkx {
+// Both Academy PM_Friction paths keep water drag during knockback.
+// Only the campaign replaces the profile coefficient in free fall.
+constexpr float SpeederFrictionJK3( bool arena, bool flying, float length, float profile, float seconds, int waterLevel,
+									bool knockback ) {
+	if ( length < 1 ) {
+		return 0;
+	}
+	const float friction = !arena && flying ? 0.1f : profile;
+	const float drop =
+		( knockback ? 0.0f : ( length < 100 ? 100 : length ) * friction * seconds ) + length * waterLevel * seconds;
+	return drop >= length ? 0.0f : ( length - drop ) / length;
+}
+
 constexpr float WaterLiftJK3( float buoyancy, float height, float hover, float depth ) {
 	const float target = buoyancy * ( height * 0.5f ) - hover * 0.5f;
 	return buoyancy > 0 && depth > target ? depth - target : 0.0f;

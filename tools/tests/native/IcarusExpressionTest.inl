@@ -123,6 +123,41 @@ static void TestIcarusMapBehaviorSources( const unsigned char *reader, int lengt
 	Check( NextBehaviorProgram( sources, path, work ) && !strcmp( path, "scripts/scenes/unrelated.ibi" ) &&
 			   NextBehaviorProgram( sources, path, work ) && !*path && sources.getters.Num( ) == 5,
 		   "Transitive callback lookup repeated a cycle, folded register case or missed a prior root" );
+
+	// Target strings may originate outside the script graph. A delayed
+	// callback consumes the receiver's current target at SET time.
+	const char text[] =
+		"{ classname worldspawn }\n"
+		"{ classname target_scriptrunner target Scenes/Late targetname Scenes/Arrival target2 Scenes/Extra }\n";
+	idList<unsigned char>	bytes = EntityFixture( text, sizeof( text ) );
+	bspView_t				bsp;
+	entityView_t			entities;
+	icarusBehaviorSources_t external = { };
+	testFile_t				externalFile;
+	end = 8;
+	copy( "SET_DELAYEDSCRIPT", TK_STRING, "set_target" );
+	copy( "SET_USESCRIPT", TK_STRING, "nameRegister" );
+	copy( "nameRegister", TK_STRING, "SET_TARGETNAME" );
+	if ( mode != 2 ) {
+		copy( "SET_USESCRIPT", TK_STRING, "SET_TARGET2" );
+	}
+	work = 100000;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) &&
+			   CollectBehaviorParameters( entities, external.values, work ) &&
+			   view.Open( copies, end, bspSettings_t( ), mode != 0 ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/external", "external", &externalFile, result, failure, work,
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+										  &programs, &external ),
+		   "Target-fed delayed callback rejected" );
+	externalFile.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( externalFile.bytes.Ptr( ) ),
+				   "owner.jkxSetScriptField( \"SET_DELAYEDSCRIPT\", \"GET:set_target\" )" ) &&
+			   NextBehaviorProgram( external, path, work ) && !strcmp( path, "scripts/scenes/late.ibi" ) &&
+			   ( mode == 2 ||
+				 ( NextBehaviorProgram( external, path, work ) && !strcmp( path, "scripts/scenes/extra.ibi" ) ) ) &&
+			   NextBehaviorProgram( external, path, work ) && !strcmp( path, "scripts/scenes/arrival.ibi" ) &&
+			   NextBehaviorProgram( external, path, work ) && !*path,
+		   "External callback lookup lost a target edge or followed an unreadable target" );
 }
 
 static void TestBehaviorParameters( ) {

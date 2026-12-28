@@ -127,7 +127,8 @@ static bool VehicleExplosionImages( assetSet_t &assets ) {
 // Reuse the pulse parser so CG_BoltedEffects and the loop scheduler own
 // the clock. A persistent emitter would outlive the vehicle after detonation.
 static bool VehiclePulse( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &actor, const char *key,
-						  const char *binding, const char *expected ) {
+						  const char *binding, const char *expected,
+						  vehicleParticle_t vehicle = vehicleParticle_t::NONE ) {
 	const idStr effect = key ? fields.GetString( key ) : expected;
 	if ( effect.IsEmpty( ) || effect.Icmp( expected ) ) {
 		return true;
@@ -154,7 +155,7 @@ static bool VehiclePulse( assetSet_t &assets, const idDict &fields, idDict &seen
 			if ( ( !tail && token.Icmp( "Particle" ) ) ||
 				 !Particle( lex, binding, count++, output, 0, tail, vehicleImages,
 							sizeof( vehicleImages ) / sizeof( vehicleImages[ 0 ] ), true, NULL, false, false, NULL,
-							NULL, NULL, false, true, electricity ) ) {
+							NULL, NULL, false, true, electricity, spriteRotation_t::NATIVE, false, false, vehicle ) ) {
 				common->Warning( "jkxQ3Convert: unsupported vehicle pulse %s line %d", path.c_str( ),
 								 lex.GetLineNum( ) );
 				return false;
@@ -177,8 +178,10 @@ static bool VehicleFlightEffects( assetSet_t &assets, const idDict &fields, idDi
 	const char *const engines[] = { "ships/shuttle_exhaust", "ships/tiebomber_exhaust", "ships/tiefighter_exhaust",
 									"ships/xwing_exhaust" };
 	for ( const char *engine : engines ) {
-		if ( !VehiclePulse( assets, fields, seen, actor, "exhaustFX", "vehExhaust", engine ) ||
-			 !VehiclePulse( assets, fields, seen, actor, "turboFX", "vehTurbo", va( "%s_turbo", engine ) ) ) {
+		if ( !VehiclePulse( assets, fields, seen, actor, "exhaustFX", "vehExhaust", engine,
+							vehicleParticle_t::FIGHTER_EXHAUST ) ||
+			 !VehiclePulse( assets, fields, seen, actor, "turboFX", "vehTurbo", va( "%s_turbo", engine ),
+							vehicleParticle_t::FIGHTER_EXHAUST ) ) {
 			return false;
 		}
 	}

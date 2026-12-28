@@ -17,17 +17,6 @@ constexpr bool WaterJumpLandJK3MP( float z, float dot, float normal, float slope
 	return normal >= slope && ( z <= 0 || dot <= 10 );
 }
 
-// PM_Friction adds water drag independently of the profile contribution.
-// The sub-unit early return zeros lateral drift but allows sinking.
-constexpr float SpeederFrictionJK3MP( float length, float profile, float seconds, int waterLevel, bool knockback ) {
-	if ( length < 1 ) {
-		return 0;
-	}
-	const float drop =
-		( knockback ? 0.0f : ( length < 100 ? 100 : length ) * profile * seconds ) + length * waterLevel * seconds;
-	return drop >= length ? 0.0f : ( length - drop ) / length;
-}
-
 constexpr float SpeederSwimLimitJK3MP( float wish, float speed ) {
 	return wish > speed * 0.5f ? speed * 0.5f : wish;
 }

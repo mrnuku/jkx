@@ -10287,6 +10287,7 @@ static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row )
 	gui->SetStateString( "jk.vSize", va( "%d x %d", width, height ) );
 	gui->SetStateBool( "jk.dirty", row != 1 && draft.Changed( original ) );
 	gui->SetStateBool( "jk.video", true );
+	gui->SetStateBool( "jk.player", false );
 	gui->SetStateBool( "jk.mix", false );
 	gui->SetStateBool( "jk.options", false );
 	gui->SetStateBool( "jk.video2", false );
@@ -11454,6 +11455,8 @@ static bool Session_WeaponOrderRequest( idUserInterface *gui, const char *reques
 }
 #endif
 
+static bool Session_OutcastProfile( idUserInterface *gui, int action );
+
 void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui, const char *request ) {
 #ifndef ID_DEDICATED
 	if ( retainedMpPageDest != 0 || retainedSubpageFrom != NULL || guiMainMenu == NULL ) {
@@ -11567,6 +11570,11 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 				if ( retainedPagePending ) {
 					retainedPagePending->SetStateBool( "jk.arena", true );
 					retainedPagePending->SetStateInt( "jk.setup", academy ? 3 : 2 );
+					// Outcast opens at Player. Academy moved Profile to the top bar.
+					if ( !academy && Session_OutcastProfile( retainedPagePending, 0 ) ) {
+						retainedPagePending->SetStateBool( "jk.video", false );
+						retainedPagePending->SetStateBool( "jk.player", true );
+					}
 				}
 			}
 			return;
@@ -12009,6 +12017,99 @@ static void Session_CampaignDriver( idUserInterface *gui ) {
 	}
 }
 
+// Outcast PC setup.menu shares FEEDER_Q3HEADS with the in-game editor.
+// Rows are relative to the selected skin. Only converted names can enter userinfo.
+static bool Session_OutcastProfile( idUserInterface *gui, int action ) {
+	const idDeclEntityDef *decl = static_cast<const idDeclEntityDef *>(
+		declManager->FindType( DECL_ENTITYDEF, "jk2/hud/player_setup", false, true ) );
+	if ( !decl ) {
+		return false;
+	}
+	const idDict &page	  = decl->dict;
+	const int	  count	  = page.GetInt( "headcount" );
+	const idStr	  model	  = cvarSystem->GetCVarString( "model" );
+	const char	 *skins[] = { "default", "red", "blue" };
+	int			  skin	  = 0;
+	const int	  slash	  = model.Find( '/' );
+	const idStr	  family  = slash < 0 ? model : model.Left( slash );
+	if ( slash >= 0 ) {
+		for ( int i = 1; i < 3; ++i ) {
+			if ( !idStr::Icmp( model.c_str( ) + slash + 1, skins[ i ] ) ) {
+				skin = i;
+			}
+		}
+	}
+	const bool changeSkin = action == 2 || action == -2;
+	if ( changeSkin ) {
+		skin = ( skin + ( action < 0 ? 2 : 1 ) ) % 3;
+	}
+	int			selected = -1;
+	idList<int> heads;
+	for ( int i = 0; i < count; ++i ) {
+		const idStr head  = page.GetString( va( "head%d", i ) );
+		const int	split = head.Find( '/' );
+		if ( split <= 0 || idStr::Icmp( head.c_str( ) + split + 1, skins[ skin ] ) ) {
+			continue;
+		}
+		if ( !idStr::Icmp( head.Left( split ), family ) ) {
+			selected = heads.Num( );
+		}
+		heads.Append( i );
+	}
+	if ( !heads.Num( ) ) {
+		return false;
+	}
+	if ( selected < 0 ) {
+		selected = cvarSystem->GetCVarInteger( "ui_selectedModelIndex" );
+		if ( selected < 0 || selected >= heads.Num( ) ) {
+			selected = 0;
+		}
+	}
+	const int last	= Max( 0, heads.Num( ) - 4 );
+	int		  first = !action || changeSkin ? selected : gui->State( ).GetInt( "jk.firstHead" );
+	if ( action == 3 || action == -3 ) {
+		first += action / 3;
+	}
+	first = Min( last, Max( 0, first ) );
+	if ( action >= 4 && action <= 7 ) {
+		selected = first + action - 4;
+		if ( selected >= heads.Num( ) ) {
+			return false;
+		}
+	}
+	if ( changeSkin || ( action >= 4 && action <= 7 ) ) {
+		const idStr head = page.GetString( va( "head%d", heads[ selected ] ) );
+		cvarSystem->SetCVarString( "model", head );
+		cvarSystem->SetCVarString( "team_model", head );
+		cvarSystem->SetCVarInteger( "ui_selectedModelIndex", selected );
+	}
+	if ( action == 8 ) {
+		const idStr name = gui->State( ).GetString( "jk.playerName" );
+		if ( !name.IsEmpty( ) && name.Length( ) <= RETAINED_MP_NAME_BYTES ) {
+			cvarSystem->SetCVarString( "ui_name", name );
+			cvarSystem->SetCVarString( "gui_ui_name", name );
+		}
+	}
+	int saber = cvarSystem->GetCVarInteger( "color1" );
+	if ( action == 1 || action == -1 ) {
+		saber += action;
+		saber = saber > 5 ? 0 : saber < 0 ? 5 : saber;
+		cvarSystem->SetCVarInteger( "color1", saber );
+	}
+	gui->SetStateString( "jk.playerName", cvarSystem->GetCVarString( "ui_name" ) );
+	gui->SetStateInt( "jk.skin", skin );
+	gui->SetStateInt( "jk.firstHead", first );
+	gui->SetStateInt( "jk.thumb", 347 * 3 / 2 + ( last ? 288 * first / last : 0 ) );
+	gui->SetStateInt( "jk.selectedHead", selected - first );
+	gui->SetStateString( "jk.blade", va( "q4-decl/%s", page.GetString( va( "saber%d", saber ) ) ) );
+	for ( int i = 0; i < 4; ++i ) {
+		const idStr field = va( "jk.head%d", i );
+		const char *icon  = first + i < heads.Num( ) ? page.GetString( va( "head%d_icon", heads[ first + i ] ) ) : "";
+		gui->SetStateString( field, *icon ? va( "q4-decl/%s", icon ) : "" );
+	}
+	return true;
+}
+
 // Resolve the displayed value from the converted multi list. Raven's
 // Item_Multi_FindCvarByValue steps from entry zero for an unknown cvar.
 // Opening the menu alone must never replace a custom value.
@@ -12030,7 +12131,7 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 		gui->SetStateInt( "jk.gamma", int( cvarSystem->GetCVarFloat( "r_gamma" ) * 100.0f + 0.5f ) );
 		gui->SetStateInt( "jk.filter", cvarSystem->GetCVarInteger( "image_anisotropy" ) );
 	}
-	for ( int row = more ? 37 : 44; row <= ( more ? 41 : arena ? 60 : 55 ); ++row ) {
+	for ( int row = more ? 37 : 44; row <= ( more ? 41 : arena ? 62 : 55 ); ++row ) {
 		const bool	change = request == row || request == -row;
 		const idStr field  = va( "jk.choice%d", row );
 		if ( row == 51 ) {
@@ -12072,7 +12173,17 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 			gui->SetStateInt( field, current );
 			continue;
 		}
-		if ( arena && row == 38 ) {
+		// Both setup.menu files expose a binary cl_allowDownload. Keep the
+		// native Always setting on open. Enabling here requests a prompt.
+		if ( arena && row == 62 ) {
+			const bool enabled = cvarSystem->GetCVarInteger( "net_clientDownload" ) != 0;
+			if ( change ) {
+				cvarSystem->SetCVarInteger( "net_clientDownload", enabled ? 0 : 1 );
+			}
+			gui->SetStateInt( field, change ? !enabled : enabled );
+			continue;
+		}
+		if ( arena && ( row == 38 || row == 61 ) ) {
 			continue;
 		}
 		const char *option =
@@ -12210,10 +12321,10 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 																		: "sound/jk3/interface/button1" );
 				}
 				gui->SetStateBool( "jk.confirm", true );
-			} else if ( !idStr::Icmp( request, "jkMixer" ) || !idStr::Icmp( request, "jkOptions" ) ||
-						!idStr::Icmp( request, "settingsControls" ) || !idStr::Icmp( request, "settingsDisplay" ) ||
-						!idStr::Icmp( request, "settingsGame" ) || !idStr::Icmp( request, "settingsBack" ) ||
-						!idStr::Icmp( request, "settingsDefaults" ) ) {
+			} else if ( !idStr::Icmp( request, "jkPlayer" ) || !idStr::Icmp( request, "jkMixer" ) ||
+						!idStr::Icmp( request, "jkOptions" ) || !idStr::Icmp( request, "settingsControls" ) ||
+						!idStr::Icmp( request, "settingsDisplay" ) || !idStr::Icmp( request, "settingsGame" ) ||
+						!idStr::Icmp( request, "settingsBack" ) || !idStr::Icmp( request, "settingsDefaults" ) ) {
 				gui->SetStateString( "jk.tail", request );
 				gui->SetStateBool( "jk.defer", true );
 			}
@@ -12264,6 +12375,24 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 				return;
 			}
 		}
+		if ( !idStr::Icmp( request, "jkPlayer" ) ) {
+			const int action = gui->State( ).GetInt( "jk.playerAction" );
+			if ( setupTitle != 2 || !gui->State( ).GetBool( "jk.arena" ) ||
+				 ( action && !gui->State( ).GetBool( "jk.player" ) ) || action < -3 || action > 8 ||
+				 !Session_OutcastProfile( gui, action ) ) {
+				return;
+			}
+			gui->SetStateBool( "jk.options", false );
+			gui->SetStateBool( "jk.video", false );
+			gui->SetStateBool( "jk.video2", false );
+			gui->SetStateBool( "jk.mix", false );
+			gui->SetStateBool( "jk.player", true );
+			if ( menuSoundWorld && action != 8 ) {
+				menuSoundWorld->PlayShaderDirectly( "sound/jk2/interface/button1" );
+			}
+			gui->StateChanged( common->GetPresentationTime( ) );
+			return;
+		}
 		if ( !idStr::Icmp( request, "jkOptions" ) ) {
 			const int row = gui->State( ).GetInt( "jk.option" );
 			const bool more = row == 35 || ( row && gui->State( ).GetBool( "jk.video2" ) );
@@ -12274,6 +12403,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			}
 			gui->SetStateBool( "jk.mix", false );
 			gui->SetStateBool( "jk.video", false );
+			gui->SetStateBool( "jk.player", false );
 			gui->SetStateBool( "jk.options", !more );
 			gui->SetStateBool( "jk.video2", more );
 			Session_CampaignOptions( gui, setupTitle == 3, row );
@@ -12286,6 +12416,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			return;
 		}
 		if ( !idStr::Icmp( request, "jkMixer" ) ) {
+			gui->SetStateBool( "jk.player", false );
 			gui->SetStateBool( "jk.video2", false );
 			gui->SetStateBool( "jk.options", false );
 			gui->SetStateBool( "jk.video", false );

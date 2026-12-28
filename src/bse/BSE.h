@@ -145,7 +145,7 @@ public:
 	void					Init(rvBSE* effect, const rvDeclEffect* decl, int segmentTemplateHandle, float time);
 	void					InitParticles(rvBSE* effect);
 	void					RefreshParticles(rvBSE* effect, rvSegmentTemplate* st);
-	bool Check( rvBSE *effect, float time, float presentationTime );
+	bool Check( rvBSE *effect, float time, float presentationTime, bool ownerAdvanced );
 	void					Handle(rvBSE* effect, float time);
 	void					UpdateGenericParticles(rvBSE* effect, rvSegmentTemplate* st, float time);
 	void					UpdateSimpleParticles(float time);

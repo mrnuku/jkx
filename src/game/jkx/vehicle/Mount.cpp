@@ -95,6 +95,10 @@ void jkxMount::Spawn( ) {
 		spawnArgs.SetInt( "vehiclePilotCheck", gameLocal.time );
 		fl.neverDormant = true;
 	}
+	if ( variant == jkx::gameVariant_t::JK3SP && ( Fighter( ) || spawnArgs.GetFloat( "veh_hoverHeight" ) > 0 ) ) {
+		// NPC_Begin holds dry friction off even on a hull immune to knockback.
+		spawnArgs.SetInt( "vehKnockbackUntil", gameLocal.time + 100 );
+	}
 	if ( Fighter( ) ) {
 		fl.noknockback	 = true;
 		viewAngles.pitch = 0;
@@ -102,10 +106,6 @@ void jkxMount::Spawn( ) {
 		viewAxis		 = viewAngles.ToMat3( );
 		if ( arena ) {
 			jkx::ApplyFighterHullJK3MP( *this, physicsObj, viewAngles );
-		} else {
-			// NPC_Begin sets the campaign vehicle's movement timer even
-			// though ordinary damage cannot knock the hull back.
-			spawnArgs.SetInt( "vehKnockbackUntil", gameLocal.time + 100 );
 		}
 	} else if ( arena ) {
 		jkx::ApplyGroundHullJK3MP( *this, physicsObj );
@@ -750,6 +750,9 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 			cameraDamp		 = jkx::ChaseDamping( true, setting, angles.pitch, jkx::ChaseStiffness( turn, elapsed ) );
 		}
 		jkx::ChasePoint( history->target, focus, targetDamp, interval );
+		if ( jkx::SeatCarryLateralJK3( elapsed, cameraDamp ) ) {
+			history->eye += history->lateral;
+		}
 		jkx::ChasePoint( history->eye, eye, cameraDamp, interval );
 		focus = history->target;
 		eye	  = history->eye;
@@ -768,10 +771,14 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	}
 	if ( arena && !freeFlight ) {
 		axis = SeatFocusAxisJK3MP( target, origin, axis[ 0 ] );
-		origin += axis[ 1 ] * lateral;
 	} else if ( history ) {
 		const idVec3 ray = target - origin;
 		axis			 = ( ray.LengthSqr( ) < 1.0f ? axis[ 0 ] : ray ).ToAngles( ).ToMat3( );
+	}
+	if ( history ) {
+		history->lateral = axis[ 1 ] * lateral;
+		origin += history->lateral;
+	} else if ( arena && !freeFlight ) {
 		origin += axis[ 1 ] * lateral;
 	}
 }
@@ -1389,8 +1396,10 @@ void jkxMount::RunPrePhysics( ) {
 		spawnArgs.FindKey( "boardingVelocity" ) && gameLocal.time < spawnArgs.GetInt( "boardingUntil" );
 	if ( ( abandoned || transfer ) && !IsFrozen( ) && IsMovementEnabled( ) && !vfl.scripted ) {
 		float	   lift	  = 0;
-		const bool flying = !HoverSupport( spawnArgs.GetFloat( "veh_hoverHeight" ), lift );
-		MoveSpeeder( flying, lift, spawnArgs.GetVector( abandoned ? "outOfControlVelocity" : "boardingVelocity" ) );
+		int		   waterLevel = -1;
+		const bool flying	  = !HoverSupport( spawnArgs.GetFloat( "veh_hoverHeight" ), lift, NULL, NULL, &waterLevel );
+		MoveSpeeder( flying, lift, spawnArgs.GetVector( abandoned ? "outOfControlVelocity" : "boardingVelocity" ),
+					 waterLevel );
 		const bool spinning = abandoned && spawnArgs.GetBool( "vehSpinning" );
 		if ( spinning ) {
 			// PMove applies a fixed roll step while steering is disabled.
@@ -1669,6 +1678,18 @@ bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal, int
 	} else {
 		water =
 			gameLocal.Contents( this, bottom + idVec3( 0, 0, 1 ), NULL, mat3_identity, MASK_WATER, this ) & MASK_WATER;
+		if ( waterLevel ) {
+			// NPC_ParseParms centers only fighters. A speeder's Raven origin
+			// sits 24 above its foot plane, and standheight is relative to it.
+			const float standHeight = bounds[ 1 ].z - bounds[ 0 ].z - 24;
+			*waterLevel				= jkx::FighterWaterLevelJK3( false, standHeight, [ & ]( int offset ) {
+				if ( offset == -23 ) {
+					return water != 0;
+				}
+				const idVec3 point = bottom + idVec3( 0, 0, 24 + offset );
+				return ( gameLocal.Contents( this, point, NULL, mat3_identity, MASK_WATER, this ) & MASK_WATER ) != 0;
+			} );
+		}
 	}
 	if ( waterContact ) {
 		*waterContact = water ? 2 : 0;
@@ -1753,17 +1774,12 @@ void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity,
 	}
 	velocity.z += lift;
 	const float magnitude = velocity.Length( );
-	if ( arena ) {
-		if ( magnitude < 1 ) {
-			velocity.x = velocity.y = 0;
-		} else {
-			velocity *= jkx::SpeederFrictionJK3MP( magnitude, spawnArgs.GetFloat( "veh_friction" ), seconds, waterLevel,
-												   gameLocal.time < spawnArgs.GetInt( "vehKnockbackUntil" ) );
-		}
-	} else if ( magnitude > 0.0f ) {
-		const float friction = flying ? 0.1f : spawnArgs.GetFloat( "veh_friction" );
-		const float drop	 = Max( magnitude, 100.0f ) * friction * seconds;
-		velocity *= Max( 0.0f, magnitude - drop ) / magnitude;
+	if ( magnitude < 1 ) {
+		// Allow sinking even when lateral drift stops.
+		velocity.x = velocity.y = 0;
+	} else {
+		velocity *= jkx::SpeederFrictionJK3( arena, flying, magnitude, spawnArgs.GetFloat( "veh_friction" ), seconds,
+											 waterLevel, gameLocal.time < spawnArgs.GetInt( "vehKnockbackUntil" ) );
 	}
 	const bool braking = !arena && spawnArgs.GetBool( "slideBraking" );
 	if ( braking ) {
@@ -1861,7 +1877,8 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	const bool		 speeder	  = hoverHeight > 0.0f;
 	float			 lift		  = 0.0f;
 	idVec3			 normal		  = vec3_origin;
-	const bool		 flying		  = speeder && !HoverSupport( hoverHeight, lift, &normal );
+	int				 waterLevel	  = -1;
+	const bool		 flying		  = speeder && !HoverSupport( hoverHeight, lift, &normal, NULL, &waterLevel );
 	const float prevSpeed = speed;
 	if ( ( cmd.buttons & BUTTON_ZOOM ) &&
 		 jkx::VehicleTurboReadyJK3( gameLocal.time, turboTime, spawnArgs.GetInt( "veh_turboRecharge" ), duration,
@@ -1886,7 +1903,7 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		speed	  = turboSpeed;
 	}
 	if ( speeder ) {
-		ProcessSpeederCommands( seat, normal, flying, lift, timeModifier, prevSpeed );
+		ProcessSpeederCommands( seat, normal, flying, lift, timeModifier, prevSpeed, waterLevel );
 	} else {
 		// Swoop_cin has no hover pads. Leave collision and gravity with the ground controller.
 		speed = jkx::VehicleSpeedJK3( speed, cmd.forwardmove, spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier,

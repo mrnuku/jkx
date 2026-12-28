@@ -298,8 +298,6 @@ void rvBSE::LoopLooping(float time)
 bool rvBSE::Service(renderEffect_t* parms, float ownerTime, float presentationTime, bool spawn, bool& forcePush)
 {
 	renderEffect_s* v5; // ebp
-	int v7; // edi
-	int v8; // ebx
 	int v9; // edi
 	char v10; // bl
 	int v11; // ebp
@@ -316,19 +314,10 @@ bool rvBSE::Service(renderEffect_t* parms, float ownerTime, float presentationTi
 	mPresentationMsec = now;
 	UpdateFromOwner(parms, ownerTime, 0);
 	UpdateAttenuation();
-	if (spawn)
-	{
-		v7 = 0;
-		if (this->mSegments.Num() > 0)
-		{
-			v8 = 0;
-			do
-			{
-				mSegments[ v8 ].Check( this, ownerTime, presentationTime );
-				++v7;
-				++v8;
-			} while (v7 < this->mSegments.Num());
-		}
+	// Deliver scheduled Raven calls before a loop reset or effect expiry
+	// can discard them. Native emitters still require a fresh owner frame.
+	for ( int i = 0; i < mSegments.Num( ); ++i ) {
+		mSegments[ i ].Check( this, ownerTime, presentationTime, spawn );
 	}
 	if ((this->mFlags & 8) == 0 && parms->loop)
 	{

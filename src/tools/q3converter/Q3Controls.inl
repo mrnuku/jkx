@@ -1406,6 +1406,12 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_DEMOS" : "MENUS2_DEMOS" );
 	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_PLAY_DEMO" : "MENUS2_PLAY_DEMO" );
 	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_BEGIN_PLAYING_THE_DEMO" : "MENUS2_BEGIN_PLAYING_THE_DEMO" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_ALLOW_DOWNLOADS" : "MENUS3_ALLOW_DOWNLOADS" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_ALLOW_DOWNLOADS_INFO" : "MENUS3_ALLOW_DOWNLOADS_INFO" );
+	if ( !academy ) {
+		labels[ CONTROL_PLAY ].Append( "MENUS0_PLAYER2" );
+		labels[ CONTROL_PLAY ].Append( "MENUS2_CONFIGURE_PLAYER_SETTINGS" );
+	}
 	if ( academy ) {
 		labels[ CONTROL_SOLO ].Append( "MENUS_SOLO_GAME" );
 		labels[ CONTROL_SOLO ].Append( "MENUS_MAP_LISTING" );

@@ -1003,6 +1003,9 @@ static bool FrameCommandIsPresentation( int type ) {
 	}
 }
 
+static idCVar cg_reliableAnimSounds( "cg_reliableAnimSounds", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+									 "Recover skipped Outcast campaign animation sounds within a clip" );
+
 void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameCommandOwner_t owner ) const {
 	int index;
 	int end;
@@ -1010,6 +1013,7 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 	int numframes;
 	const bool replica = gameLocal.isClient && ent != NULL && ent->IsType( idAI::GetClassType() ) &&
 		static_cast< idAI * >( ent )->IsNetworkReplica();
+	jkx::outcastFrameSounds_t outcastSounds;
 	const bool academyActor = ent && ent->GetGameTitle( ) == jkx::GAME_JK3 && ent->IsType( idActor::Type );
 	const bool academyNPC	= academyActor && ent->IsType( idAI::Type );
 	const bool ravenActor	= academyActor || ( ent && !gameLocal.isMultiplayer &&
@@ -1137,7 +1141,8 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 						const renderView_t *view = ent == gameLocal.GetLocalPlayer( ) ? ent->GetRenderView( ) : NULL;
 						if ( !jkx::OutcastFrameSoundEnabled( ent->GetGameTitle( ) == jkx::GAME_JK2,
 															 gameLocal.isMultiplayer,
-															 view && view->viewID == ent->entityNumber + 1 ) ) {
+															 view && view->viewID == ent->entityNumber + 1 ) ||
+							 !outcastSounds.Match( upperSound, frame, to, cg_reliableAnimSounds.GetInteger( ) != 0 ) ) {
 							break;
 						}
 						if ( !idStr::Icmpn( shader, "jk2/anim/30/", 12 ) &&

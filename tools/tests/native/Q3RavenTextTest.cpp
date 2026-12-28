@@ -983,6 +983,13 @@ void TestRavenClip( ) {
 		jkx::OutcastFrameSoundEnabled( true, false, false ) && !jkx::OutcastFrameSoundEnabled( false, false, false ) &&
 			!jkx::OutcastFrameSoundEnabled( true, true, false ) && !jkx::OutcastFrameSoundEnabled( true, false, true ),
 		"Outcast campaign model sounds leaked to another title, mode or first-person body" );
+	jkx::outcastFrameSounds_t skipped;
+	Check( skipped.Match( true, 6, 8, true ) && !skipped.Match( true, 8, 8, true ) &&
+			   skipped.Match( false, 8, 8, true ) && !skipped.Match( false, 8, 8, true ),
+		   "Outcast should reserve only the first matching sound on each body channel before rolling probability" );
+	jkx::outcastFrameSounds_t exact;
+	Check( !exact.Match( true, 6, 8, false ) && exact.Match( true, 8, 8, false ),
+		   "Disabling Outcast missed sound recovery consumed the exact frame" );
 	const idStr pain		= "snd_jk3frame_0_pain75";
 	const idStr death		= "snd_jk3frame_30_death";
 	const idStr nativeSound = "snd_pain";

@@ -475,6 +475,7 @@ bool SessionMenuCommand(const std::string& command) {
 													"settingsDisplay",
 													"settingsAudio",
 													"settingsDefaults",
+													"jkPlayer",
 													"jkMixer",
 													"jkOptions",
 													"jkVideo",

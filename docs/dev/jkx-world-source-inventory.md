@@ -5479,3 +5479,9 @@ Academy MP arena staging published 11,924 files after preserving multipart skins
 ### XL426 Arena options and Academy views
 
 Academy SP_worldspawn passes fogstart and radarrange before client spawns. Radar already consumes the override. RangedFogIndex selects only the last global volume for a linear ramp. SingleView keeps the arena override during zoom and uses distanceCull as the endpoint. Campaign zoom takes precedence over linFogStart and a restored fixed start ends at opaque depth. Compare codemp/cgame/cg_view.c 2619 and rd-vanilla/tr_shade.cpp 1574 with code/cgame/cg_view.cpp 2118 and code/rd-vanilla/tr_shade.cpp 1814. Native fog texture coordinates, portal rejection and volumetric exclusion follow the active ramp. Q3VolumeTest covers signed start, texel endpoints and zoom clamping. This resolves the MP source decision. Regenerate affected maps and compare global and local fog on Vulkan before visual signoff.
+
+### XL427 Player Setup and shared effects
+
+Academy SP_misc_bsp and MP HandleEntityAdjustment parse repeated keys differently. Child transforms now retain final parsed origin and angle order and the original scalar override. The geometry owner MergeSubmapGeometry still folds child world brushes into permanent collision. Conditional branches need coordinated dmap, AAS and InhibitEntitySpawn support. Check nested skill and team filters with two children, target aliases and crossing routes. No surveyed retail child uses this path.
+
+CFxScheduler::CreateEffect samples a world one-shot at birth (Outcast SP 1533, Academy SP 1880 and Academy MP 1656). Raven pulses use a native deferred-release emitter. Loops stay bound and recorded sounds stay owned by demo playback. rvBSE::Service checks due Raven stages between owner snapshots. Check emitter removal, portal playback and a delayed child before expiry. Absolute attenuation and explicit per-entity channel replacement remain separate.

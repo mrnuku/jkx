@@ -192,6 +192,14 @@ static_assert( openq4::bse::QuadVisible( 0, 256, true, 256 ) );
 static_assert( openq4::bse::QuadVisible( 0, 0, true, 0 ) );
 
 static_assert( openq4::bse::RavenInRange( 10000000, 0 ) );
+static_assert( openq4::bse::SoundPlacement( true, false, false ) == openq4::bse::soundPlacement_t::AtBirth );
+static_assert( openq4::bse::SoundPlacement( true, false, true ) == openq4::bse::soundPlacement_t::Recorded );
+static_assert( openq4::bse::SoundPlacement( true, true, false ) == openq4::bse::soundPlacement_t::Bound );
+static_assert( openq4::bse::SoundPlacement( false, false, false ) == openq4::bse::soundPlacement_t::Bound );
+static_assert( openq4::bse::ServiceBetweenSnapshots( true, false, 1.25f, 1.25f ) );
+static_assert( !openq4::bse::ServiceBetweenSnapshots( true, false, 1.0f, 1.25f ) );
+static_assert( !openq4::bse::ServiceBetweenSnapshots( true, true, 1.5f, 1.25f ) );
+static_assert( !openq4::bse::ServiceBetweenSnapshots( false, false, 1.5f, 1.25f ) );
 static_assert( openq4::bse::RavenPortalSound( true, -1 ) );
 static_assert( !openq4::bse::RavenPortalSound( false, -1 ) );
 static_assert( !openq4::bse::RavenPortalSound( true, 0 ) );

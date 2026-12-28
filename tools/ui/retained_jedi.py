@@ -1191,7 +1191,6 @@ def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
     toggle = (9, 10) if ja else (4, 5)
     if arena:
         # The PC multiplayer menu replaces the campaign combat options.
-        # Reserve Allow Downloads for the separate Q4 download policy.
         options = [
             (44, 188 if ja else 171, 23 if ja else 18, toggle),
             (45, 202 if ja else 191, 25 if ja else 20, toggle),
@@ -1201,6 +1200,7 @@ def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
             (59, 258 if ja else 271, 65 if ja else 55, toggle),
             (60, 272 if ja else 291, 67 if ja else 57, toggle),
             (50, 286 if ja else 311, 45 if ja else 37, toggle[::-1]),
+            (62, 300 if ja else 331, 0, toggle),
         ]
         if ja:
             options.append((55, 314, 41, (9, 38, 39, 40)))
@@ -1230,7 +1230,7 @@ def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
     nodes = []
     for row, y, offset, choices in options:
         name = f"{panel}-{row}"
-        key = base + offset
+        key = (91211227 if ja else 90071227) if row == 62 else base + offset
         text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, height + 4),
                        idle, 16 if ja else 17, "right")
         field = f"jk.choice{row}"
@@ -1555,6 +1555,92 @@ def _setup_highlights(doc, page, ja, art, rect):
     page["children"][:0] = strips
 
 
+def _outcast_player(doc, prefix, caption, rect, detail):
+    """JK2MP setup.menu player group, including its four-wide horizontal feeder."""
+    from retained_create_server import text_row
+    live = _and(_s("jk.arena"), _and(_s("jk.player"), _not(_s("jk.reset"))))
+    name = prefix + "profile-page"
+    nodes = []
+    white = [1, 1, 1, 1]
+    doc.session("jkPlayer", "jkPlayer")
+    for field in ("playerName", "blade", "head0", "head1", "head2", "head3"):
+        doc.state["jk." + field] = {"type": "string", "initial": ""}
+    for field in ("firstHead", "thumb", "selectedHead", "skin", "playerAction"):
+        doc.state["jk." + field] = {"type": "number", "initial": 0}
+
+    def event(ident, action):
+        doc.events[ident] = [{"op": "setState", "values": {"jk.playerAction": action}},
+                             {"op": "action", "action": "jkPlayer"}]
+        return ident
+
+    event("jk-setup-player", 0)
+    field = text_row(doc, name + "-name", "#str_90068001", 390, 82, "jk.playerName",
+                     event("jk-name-apply", 8), 23, 30, color_escapes=True)
+    field["properties"].update(rect(335, 191, 260, 20))
+    field["control"]["detail"] = detail(field["id"], 90068002)
+    # Keep the retained editor's composition, caret and selection parts.
+    # Raven paints the name over the Setup background without a field box.
+    for child in field["children"]:
+        if child["id"].endswith(("-plate", "-wash", "-focus")):
+            child["properties"]["display"] = keyword("none")
+        if child["id"].endswith("-viewport"):
+            for part in child["children"]:
+                if part["id"].endswith("-field"):
+                    part["properties"]["display"] = keyword("none")
+                elif part["id"].endswith("-text"):
+                    part["properties"].update(typeface("profont", 17, 24, white))
+    nodes.append(field)
+
+    def image(ident, path, box):
+        doc.bind(ident + ".source", ident, "image", _sel(live, path, ""))
+        return picture(ident, "", {**box, "pointer-events": keyword("none")}, fit="fill")
+
+    def choice(suffix, action, key, hint, box, children):
+        ident = name + "-" + suffix
+        if abs(action) <= 2:
+            event("onRightClick::" + ident, -action)
+        border = {"border-width": length(1.5), "border-color": colour([0, 0, 0, 0]),
+                  "box-sizing": keyword("border-box")}
+        states = doc.states(ident, {
+            state: [(ident, "border-color", colour([.7, 0, 0, 1] if hot else [0, 0, 0, 0]))]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        nodes.append(group(ident, {**box, **border}, children, control={
+            "role": "button", "label": "#str_" + str(key), "detail": detail(ident, hint),
+            "event": event(ident, action), "states": states}))
+
+    choice("saber", 1, 90068007, 90068008, rect(335, 231, 245, 20), [
+        caption(name + "-saber-caption", 90068007, rect(0, 0, 132, 20), white, 17, "left"),
+        image(name + "-blade", _s("jk.blade"), rect(132, 0, 106, 16))])
+    colors = [caption(name + "-team-label", 90068004, rect(0, -5, 120, 20), white, 17, "left")]
+    for index, key in enumerate((234004, 981139, 981140)):
+        ident = name + "-team-" + str(index)
+        colors.append(caption(ident, key, {**rect(120, -5, 116, 20), "display": keyword("none")}, white, 17, "left"))
+        doc.bind(ident + ".visible", ident, "display", _sel(_eq(_s("jk.skin"), index), "block", "none"))
+    choice("team", 2, 90068004, 90068005, rect(335, 291, 240, 20), colors)
+    for slot in range(4):
+        ident = name + "-head" + str(slot)
+        active = ident + "-selected"
+        frame = group(active, {**FULL, "border-width": length(2), "border-color": colour(white),
+                               "box-sizing": keyword("border-box"), "display": keyword("none"),
+                               "pointer-events": keyword("none")}, [])
+        doc.bind(active + ".show", active, "display", _sel(_eq(_s("jk.selectedHead"), slot), "block", "none"))
+        source = _s("jk.head" + str(slot))
+        choice("head" + str(slot), 4 + slot, 90068003, 90068006,
+               {**rect(331 + 60 * slot, 312, 60, 60), "display": keyword("none")},
+               [image(ident + "-icon", source, FULL), frame])
+        doc.bind(ident + ".show", ident, "display", _sel(_eq(source, ""), "none", "block"))
+    base = "q4-decl/jk2/player_setup/scrollbar"
+    nodes.append(image(name + "-track", base, rect(347, 374, 208, 16)))
+    nodes.append(image(name + "-thumb", base + "_thumb", rect(347, 374, 16, 16)))
+    doc.bind(name + ".scroll", name + "-thumb", "left", _s("jk.thumb"))
+    for direction, x, step in (("left", 331, -3), ("right", 555, 3)):
+        choice(direction, step, 90068003, 90068006, rect(x, 374, 16, 16),
+               [image(name + "-arrow-" + direction, base + "_arrow_" + direction, FULL)])
+    doc.bind(name + ".visible", name, "display", _sel(live, "block", "none"))
+    return group(name, {**FULL, "display": keyword("none")}, nodes)
+
+
 def setup_pages(doc, stock_nodes):
     """The two setup.menu frames share the retained settings transactions."""
     _logo_state(doc)
@@ -1577,6 +1663,7 @@ def setup_pages(doc, stock_nodes):
     doc.events["jk-setup-game"] = [{"op": "setState", "values": {"jk.option": 0}},
                                    {"op": "action", "action": "jkOptions"}]
     doc.session("jkEax", "jkEax")
+    doc.state["jk.player"] = {"type": "boolean", "initial": False}
     doc.state["jk.reset"] = {"type": "boolean", "initial": False}
     stock = _eq(_s("jk.setup"), 0)
     doc.bind("jk.native.visible", "jk-native", "display", _sel(stock, "block", "none"))
@@ -1671,7 +1758,7 @@ def setup_pages(doc, stock_nodes):
             if side:
                 # setup.menu sets the selected label white independently of mouseEnter's glow.
                 page = {"video": "video", "more": "video2", "audio": "mix",
-                        "game": "options", "defaults": "reset"}[route]
+                        "game": "options", "defaults": "reset", "player": "player"}[route]
                 selected = _s("jk." + page)
                 if route != "defaults":
                     selected = _and(selected, _not(_s("jk.reset")))
@@ -1704,6 +1791,11 @@ def setup_pages(doc, stock_nodes):
         if ja:
             button("back", 91210100, 91210101, (59, 444, 130, 24))
         button("exit", bar + 8, bar + 9, (255 if ja else 115, 444, 130, 24))
+        if not ja:
+            button("player", 90071229, 90071230, (120, 173, 170, 30), side=True)
+            nodes[-1]["properties"]["display"] = keyword("none")
+            doc.bind(prefix + "player.scope", prefix + "player", "display", _sel(_s("jk.arena"), "block", "none"))
+            nodes.append(_outcast_player(doc, prefix, caption, rect, description))
         # Reserve the original Mods slot until the game can load JK mods.
         for i, route, action in ((0, "video", None), (1, "more", None), (2, "audio", "jkMixer"),
                                  (3, "game", None), (5, "defaults", None)):
@@ -1711,6 +1803,10 @@ def setup_pages(doc, stock_nodes):
             button(route, (91210183 if ja else 90070180) if i == 3 else key, key + 1,
                    (80, 185 + 24 * i, 170, 24) if ja else (120, 173 + 30 * i, 170, 30),
                    side=True, action=action, event="jk-reset-show" if i == 5 else None)
+            if not ja:
+                # The Outcast arena inserts Player before Video.
+                doc.bind(prefix + route + ".slot", prefix + route, "top",
+                         _sel(_s("jk.arena"), (203 + 30 * i) * 1.5, (173 + 30 * i) * 1.5))
         # Keep the engine's accessibility and device-specific game options available.
         button("native", 200065, 200084, (456, 444, 155, 24), action="settingsGame")
         if ja:
@@ -1735,6 +1831,10 @@ def setup_pages(doc, stock_nodes):
             line = caption(prefix + "reset" + str(i), key, box, white if ja or not i else [.96, .933, .40, 1])
             line["properties"]["white-space"] = keyword("normal")
             reset.append(line)
+        if ja:
+            for prop, mp, sp in (("left", 260, 257), ("top", 185, 182), ("width", 342, 343), ("height", 227, 228)):
+                doc.bind(prefix + "red." + prop, prefix + "red", prop, _sel(_s("jk.arena"), mp * 1.5, sp * 1.5))
+            doc.bind(prefix + "reset2.slot", prefix + "reset2", "top", _sel(_s("jk.arena"), 480, 429))
         button("no", bar + 105, 91210180 if ja else 90070186, (297, 364, 120, 24) if ja else (305, 386, 120, 32),
                event="jk-reset-hide", confirm=True)
         button("yes", bar + 107, 91210181 if ja else 90070185, (443, 364, 120, 24) if ja else (467, 386, 120, 32),
@@ -1749,6 +1849,9 @@ def setup_pages(doc, stock_nodes):
         doc.bind(prefix + "visible", prefix + "frame", "display", _sel(visible, "block", "none"))
         pages.append(frame)
         focus = [{"op": "focus", "control": prefix + "video"}]
+        if not ja:
+            focus.append({"op": "if", "condition": _s("jk.player"),
+                          "then": [{"op": "focus", "control": prefix + "player"}]})
         for section in ("controls", "display", "game", "audio"):
             control = prefix + section
             if section == "display":

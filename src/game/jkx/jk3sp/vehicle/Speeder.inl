@@ -169,7 +169,7 @@ static void MatrixJumpJK3SP( jkxMount &ride, idPlayer &player ) {
 }
 
 void jkxMount::ProcessSpeederCommands( const rvVehiclePosition &seat, const idVec3 &normal, bool flying, float lift,
-									   float timeModifier, float prevSpeed ) {
+									   float timeModifier, float prevSpeed, int waterLevel ) {
 	const usercmd_t &cmd	   = seat.mInputCmd;
 	const bool		 pilot	   = !seat.GetDriver( )->IsType( idPlayer::Type );
 	const bool		 wasFlying = spawnArgs.GetBool( "speederWasFlying" );
@@ -245,7 +245,7 @@ void jkxMount::ProcessSpeederCommands( const rvVehiclePosition &seat, const idVe
 	const idVec3 wish = sliding ? physicsObj.GetLinearVelocity( )
 						: ram	? spawnArgs.GetVector( "ramVelocity" )
 								: direction.ToForward( ) * speed;
-	MoveSpeeder( flying, lift, wish );
+	MoveSpeeder( flying, lift, wish, waterLevel );
 }
 
 void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char *damageDefName, float scale,

@@ -723,7 +723,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			}
 			program = entry->GetValue( );
 			binding = spawnArgs.GetString( ScriptBehaviorKey( *this, value + 4 ) );
-		} else if ( !ReadScriptTextOperand( *this, value + 4, program ) ) {
+		} else if ( !TargetOperand( *this, value + 4, program ) ) {
 			gameLocal.Warning( "ICARUS behavior GET failed for '%s'", value + 4 );
 			idThread::ReturnInt( 1 );
 			return;

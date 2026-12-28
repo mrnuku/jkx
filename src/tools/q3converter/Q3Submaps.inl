@@ -81,9 +81,9 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 		float origin[ 3 ] = { };
 		float angles[ 3 ] = { };
 		float angle		  = 0;
-		bool  found;
+		bool  found, vectorAngles;
 		if ( !parent.CopyAssetPath( i, "bspmodel", model, sizeof( model ) ) || !model[ 0 ] ||
-			 !parent.Vector( i, "origin", origin, found ) || !parent.Vector( i, "angles", angles, found ) ||
+			 !submap::Placement( parent, i, origin, angles, vectorAngles ) ||
 			 !parent.Scalar( i, "angle", angle, found ) ||
 			 !RunnerText( parent, i, "teamfilter", team, sizeof( team ) ) ) {
 			common->Warning( "jkxQ3Convert: malformed misc_bsp entity %d", i );

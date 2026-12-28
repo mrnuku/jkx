@@ -376,7 +376,14 @@ void rvSegment::InitParticles(rvBSE* effect) {
 	mActiveCount = 0;
 }
 
-bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
+bool rvSegment::Check( rvBSE *effect, float time, float presentationTime, bool ownerAdvanced ) {
+	rvSegmentTemplate *st = GetSegmentTemplate( );
+	const bool raven = st && ( st->GetRavenBurst( ) || ( st->mSegType == SEG_SHAKE && st->mCameraShake.z > 0 ) ||
+							   ( st->mSegType == SEG_LIGHT && st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK ) ) );
+	if ( !ownerAdvanced &&
+		 !openq4::bse::ServiceBetweenSnapshots( raven, GetExpired( ), presentationTime, mSegStartTime ) ) {
+		return false;
+	}
 	// Every service moves the clock on, even before the segment starts, so emitters
 	// keep their spawn phase through a delayed start and across loop resets.
 	const float lastTime = mLastTime;
@@ -387,9 +394,7 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 	}
 	// InitLight publishes a render light immediately. Raven checks both
 	// admission and removal on the presentation clock, even across snapshots.
-	rvSegmentTemplate *st = ( rvSegmentTemplate * )mEffectDecl->GetSegmentTemplate( mSegmentTemplateHandle );
-	if ( st && ( st->GetRavenBurst( ) || ( st->mSegType == SEG_SHAKE && st->mCameraShake.z > 0 ) ||
-				 ( st->mSegType == SEG_LIGHT && st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK ) ) ) ) {
+	if ( raven ) {
 		time = presentationTime;
 	}
 	// Reserve the batch at dispatch, including stages whose minimum delay
@@ -481,12 +486,13 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 		return true;
 	case SEG_SOUND: {
 		idSoundEmitter* emitter = effect->GetReferenceSound();
-		if (emitter && st->mSoundShader) {
+		const openq4::bse::soundPlacement_t placement =
+			openq4::bse::SoundPlacement( st->GetRavenBurst( ), st->GetSoundLooping( ), session && session->readDemo );
+		if ( emitter && st->mSoundShader && placement != openq4::bse::soundPlacement_t::Recorded ) {
 			// The emitter takes the segment's volume and pitch before the sound
 			// starts, so the channel picks them up.
 			mSoundVolume = st->GetSoundVolume();
 			mFreqShift = st->GetFreqShift();
-			effect->UpdateSoundEmitter(st, this);
 
 			// Random diversity so multi-sample shaders (bullet impacts,
 			// ricochets) don't always play their first entry.  A looping sound
@@ -506,6 +512,24 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 									  : 0;
 			// Retail's four-argument start: effect sounds slow down with the effect
 			// in slow motion, like every other world sound.
+			if ( placement == openq4::bse::soundPlacement_t::AtBirth ) {
+				// CFxScheduler::CreateEffect plays a world sound at the origin
+				// sampled when due. Following the bolt afterwards would drag
+				// the sound along and removing the FX would cut off its tail.
+				const int		handle = soundSystem->AllocSoundEmitter( SOUNDWORLD_GAME );
+				idSoundEmitter *pulse  = handle > 0 ? soundSystem->EmitterForIndex( SOUNDWORLD_GAME, handle ) : NULL;
+				if ( pulse ) {
+					soundShaderParms_t parms = { };
+					parms.volume			 = mSoundVolume;
+					parms.frequencyShift	 = mFreqShift;
+					pulse->UpdateEmitter( effect->GetCurrentOrigin( ), vec3_zero, 0, &parms );
+					pulse->StartSound( st->mSoundShader, SCHANNEL_ANY, rvRandom::flrand( 0.0f, 1.0f ), localFlag );
+					pulse->Free( false );
+				}
+				SetExpired( true );
+				return true;
+			}
+			effect->UpdateSoundEmitter( st, this );
 			if (!st->GetSoundLooping()) {
 				emitter->StartSound(st->mSoundShader, channel, rvRandom::flrand(0.0f, 1.0f), localFlag);
 			}
@@ -903,7 +927,9 @@ void rvSegment::Handle(rvBSE* effect, float time) {
 		}
 		break;
 	case SEG_SOUND:
-		effect->UpdateSoundEmitter(st, this);
+		if ( !st->GetRavenBurst( ) || st->GetSoundLooping( ) ) {
+			effect->UpdateSoundEmitter( st, this );
+		}
 		break;
 	case SEG_LIGHT:
 		if (st->GetEnabled()) {

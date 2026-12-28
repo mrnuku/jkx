@@ -4184,7 +4184,7 @@ static const char *ActivationGetter( const icarusView_t &script, const icarusIns
 			return name;
 		}
 	}
-	return BehaviorRead( name, arena ) || SourceParameterSlot( name ) || RegisterName( name ) ? name : NULL;
+	return ScriptOperand( name, TK_STRING, arena );
 }
 
 static bool ActivationOperand( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
@@ -6931,6 +6931,19 @@ static bool LoadLinkedProgram( runLink_t &link, const char *path, bool deferred,
 	return true;
 }
 
+// Q3_GetString reads the current targetname of referenced actors. It
+// does not return the spelling that originally selected the actor.
+static const char *BehaviorValueSource( const char *name, bool arena ) {
+	if ( !name || BehaviorRead( name, arena ) || !ScriptOperand( name, TK_STRING, arena ) ) {
+		return NULL;
+	}
+	if ( !arena && ( AsciiEqual( name, "set_capture" ) || AsciiEqual( name, "set_enemy" ) ||
+					 AsciiEqual( name, "set_watchtarget" ) || AsciiEqual( name, "set_look_target" ) ) ) {
+		return "SET_TARGETNAME";
+	}
+	return name;
+}
+
 static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int index, int depth ) {
 	// ParseRun inherits the caller's receiver. Check each newly loaded program
 	// before resolving its children so a RUN cannot introduce SP-only events.
@@ -6982,14 +6995,17 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			 ReadTypedGet( script, instruction, TK_STRING, instruction.memberCount ) ) {
 			// GetSet evaluates the property name before its data. Either
 			// operand can arrive through a separately registered runner.
-			const char	  *field	= ReadTypedGet( script, instruction, TK_STRING, instruction.memberCount );
+			const char *field = BehaviorValueSource(
+				ReadTypedGet( script, instruction, TK_STRING, instruction.memberCount ), link.arenaUse );
 			const bool	   indirect = instruction.memberCount == 6;
 			icarusMember_t literal;
 			const char	  *value = indirect ? ReadTypedGet( script, instruction, TK_STRING, 6, 3 )
 								   : script.ReadMember( instruction, 3, literal ) ? literal.Text( )
 																				  : NULL;
-			if ( ( SourceParameterSlot( field ) || RegisterName( field ) ) && value && *value &&
-				 ( !indirect || SourceParameterSlot( value ) || RegisterName( value ) ) ) {
+			if ( indirect ) {
+				value = BehaviorValueSource( value, link.arenaUse );
+			}
+			if ( field && value && *value ) {
 				icarusBehaviorDestination_t &entry = link.behaviors.destinations.Alloc( );
 				entry.assignment				   = { field, value, indirect };
 				entry.arena						   = link.arenaUse;
@@ -6998,13 +7014,16 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			link.behaviors.loopGetters.Append( loop );
 		} else if ( const char *getter = ActivationGetter( script, instruction, link.arenaUse, false ) ) {
 			// Copying another behavior uses its existing binding directly.
-			if ( !BehaviorRead( getter, link.arenaUse ) ) {
-				link.behaviors.getters.Append( getter );
+			if ( const char *source = BehaviorValueSource( getter, link.arenaUse ) ) {
+				link.behaviors.getters.Append( source );
 			}
-		} else if ( const char *source = RegisterOperand( script, instruction, TK_STRING, link.arenaUse ) ) {
-			if ( SourceParameterSlot( source ) || RegisterName( source ) ) {
-				icarusMember_t field;
-				script.ReadMember( instruction, 0, field );
+		} else if ( instruction.opcode == ID_SET && instruction.memberCount == 4 ) {
+			const char *source =
+				BehaviorValueSource( ReadTypedGet( script, instruction, TK_STRING, 4, 1 ), link.arenaUse );
+			icarusMember_t field;
+			if ( source && script.ReadMember( instruction, 0, field ) && field.Text( ) &&
+				 ( SourceParameterSlot( field.Text( ) ) || RegisterName( field.Text( ) ) ||
+				   TargetRead( field.Text( ), link.arenaUse ) ) ) {
 				icarusBehaviorValue_t &entry = link.behaviors.values.Alloc( );
 				entry.name					 = field.Text( );
 				entry.value					 = source;
@@ -7013,8 +7032,9 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		} else if ( instruction.opcode == ID_SET && instruction.memberCount == 2 ) {
 			icarusMember_t field;
 			icarusMember_t literal;
-			if ( script.ReadMember( instruction, 0, field ) &&
-				 ( SourceParameterSlot( field.Text( ) ) || RegisterName( field.Text( ) ) ) &&
+			if ( script.ReadMember( instruction, 0, field ) && field.Text( ) &&
+				 ( SourceParameterSlot( field.Text( ) ) || RegisterName( field.Text( ) ) ||
+				   TargetRead( field.Text( ), link.arenaUse ) ) &&
 				 script.ReadMember( instruction, 1, literal ) && ScriptText( literal.Text( ) ) && *literal.Text( ) ) {
 				icarusBehaviorValue_t &entry = link.behaviors.values.Alloc( );
 				entry.name					 = field.Text( );
@@ -7257,28 +7277,35 @@ bool CollectBehaviorParameters( const entityView_t &entities, idList<icarusBehav
 	// Match WriteScriptParms' sparse source_parm fields, including its
 	// first-key lookup. Both campaigns and Academy MP use MAX_QPATH bytes
 	// in Q3_SetParm, reserving the last byte for the terminator.
-	const uint64_t scans = ( uint64_t( entities.PairCount( ) ) + entities.Count( ) ) * 16;
+	// A GET may also read a BSP target before any script assigns it. The
+	// spawned NPC inherits NPC_target while the spawner retains target.
+	static const char *const targets[][ 2 ] = {
+		{ "target", "SET_TARGET" },	  { "NPC_target", "SET_TARGET" },	  { "targetname", "SET_TARGETNAME" },
+		{ "target2", "SET_TARGET2" }, { "target3", "SET_REMOVE_TARGET" }, { "paintarget", "SET_PAINTARGET" } };
+	const int	   slots = 16 + sizeof( targets ) / sizeof( targets[ 0 ] );
+	const uint64_t scans = ( uint64_t( entities.PairCount( ) ) + entities.Count( ) ) * slots;
 	if ( scans > work ) {
 		return false;
 	}
 	work -= scans;
-	for ( int slot = 1; slot <= 16; ++slot ) {
+	for ( int slot = 1; slot <= slots; ++slot ) {
 		char field[ 16 ];
 		idStr::snPrintf( field, sizeof( field ), "SET_PARM%d", slot );
+		const char *key = slot <= 16 ? field + 4 : targets[ slot - 17 ][ 0 ];
 		for ( int i = 0; i < entities.Count( ); ++i ) {
-			const entityString_t *parm = entities.Find( i, field + 4 );
-			if ( !parm || !parm->length ) {
+			const entityString_t *parm = entities.Find( i, key );
+			if ( !parm || !parm->length || ( slot > 16 && parm->length >= 512 ) ) {
 				continue;
 			}
 			const char *text   = entities.StringData( *parm );
-			const int	length = parm->length < 63 ? parm->length : 63;
+			const int	length = slot <= 16 && parm->length > 63 ? 63 : parm->length;
 			if ( !text || uint64_t( length ) > work ) {
 				return false;
 			}
 			work -= length;
 			icarusBehaviorValue_t entry;
-			entry.name = field;
-			char value[ 64 ];
+			entry.name = slot <= 16 ? field : targets[ slot - 17 ][ 1 ];
+			char value[ 512 ];
 			memcpy( value, text, length );
 			value[ length ] = '\0';
 			entry.value		= value;
@@ -7296,7 +7323,7 @@ static bool FindScriptDestination( const icarusBehaviorSources_t &sources, const
 	idList<idStr> names;
 	names.Append( dest.assignment.name );
 	for ( int i = 0; i < names.Num( ); ++i ) {
-		const bool parm = SourceParameterSlot( names[ i ] ) != 0;
+		const bool parm = !idStr::Icmpn( names[ i ], "set_", 4 );
 		for ( int j = 0; j < sources.values.Num( ); ++j ) {
 			if ( !work ) {
 				return false;
@@ -7396,14 +7423,14 @@ static bool NextScriptSource( icarusBehaviorSources_t &sources, const idList<ica
 		}
 		int		   &position = sources.positions[ sources.getter ];
 		const idStr getter	 = sources.getters[ sources.getter ];
-		const bool	parm	 = SourceParameterSlot( getter ) != 0;
+		const bool	parm	 = !idStr::Icmpn( getter, "set_", 4 );
 		while ( position < sources.scanned ) {
 			if ( !work ) {
 				return false;
 			}
 			--work;
 			const icarusBehaviorValue_t &entry = values[ position++ ];
-			// Parameter fields use the case-insensitive set table. Declared
+			// Built-in fields use the case-insensitive set table. Declared
 			// script variables retain their original spelling.
 			if ( parm ? idStr::Icmp( entry.name, getter ) != 0 : strcmp( entry.name, getter ) != 0 ) {
 				continue;
@@ -7411,7 +7438,7 @@ static bool NextScriptSource( icarusBehaviorSources_t &sources, const idList<ica
 			if ( entry.indirect ) {
 				// Follow only copies reachable from a behavior assignment. A
 				// cycle of registers is legal and does not recurse like RUN.
-				const bool parameter = SourceParameterSlot( entry.value ) != 0;
+				const bool parameter = !idStr::Icmpn( entry.value, "set_", 4 );
 				bool	   known	 = false;
 				for ( int i = 0; i < sources.getters.Num( ); ++i ) {
 					if ( !work ) {

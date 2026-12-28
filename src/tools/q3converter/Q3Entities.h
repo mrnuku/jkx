@@ -68,6 +68,7 @@ public:
 	const entityString_t *Find( int entity, const char *key ) const;
 	// G_ParseField writes the destination member once per pair, in source order.
 	const entityString_t *LastField( int entity, const char *key, const char *alias = NULL ) const;
+	bool FieldNumbers( const entityString_t &field, float *out, int count ) const;
 	bool Vector( int entity, const char *key, float out[ 3 ], bool &found ) const;
 	bool Scalar( int entity, const char *key, float &out, bool &found ) const;
 

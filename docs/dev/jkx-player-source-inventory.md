@@ -2628,3 +2628,9 @@ Both campaigns select the controlled humanoid's weapon and backward gait before 
 ### XL425 Controls and actor effects
 
 Academy SP and MP select DEADFLOP positioning from the sampled pose with respective face-up thresholds above 0.1 and zero. Native AF retains the current fall sample. Check newly exported modelDefs and late-join poses. Live-player broadsword simulation remains separate. SP preserves model overlay SOUNDCHAN alongside SOUND at the same sample per NPC_stats.cpp. Check trooper armor clanks and companion clips on fresh assets. The alternate BOTH_CIN_13 FIRE library still needs its cast.
+
+### XL427 Player Setup and shared effects
+
+Outcast CG_PlayerAnimSounds reserves the first matching cue per body pass before the probability draw. cg_reliableAnimSounds defaults to 1 and exact-only mode skips recovered cues. Academy CG_PlayerAnimEvents and both arena paths retain their existing handling. Check a skipped frame with two eligible cues. Missing shadowtrooper death and stormtrooper bodyfall samples still need voice asset review.
+
+Academy PM_Friction shares dry drag, knockback exclusion and additive water drag across modes. Campaign hover samples retain 1, 14 and 28 units on a 32-unit chassis, the 100 ms spawn window and airborne coefficient 0.1. Compare NPC_Begin and NPC_ParseParms. Check deep water and ledge recovery against PM_WaterMove before closing SP. CG_OffsetThirdPersonView carries the final lateral offset once into the next damped frame. Check repeated same-tick aim and the next frame under joystick strafe.

@@ -39,6 +39,12 @@ constexpr bool RavenInRange( float distanceSquared, float range, bool campaignOn
 	return distanceSquared <= limit;
 }
 
+// A snapshot can cover several presentation frames. A due primitive
+// needs one delivery on the first frame that reaches its own clock.
+constexpr bool ServiceBetweenSnapshots( bool raven, bool expired, float presentation, float start ) {
+	return raven && !expired && presentation >= start;
+}
+
 // CFxScheduler queues even zero-delay particles for bolts and portal views.
 constexpr bool ScheduleRavenBirth( int delay, float start, bool bolt, int viewID ) {
 	return delay > 0 || start >= 0.001f || bolt || viewID == -1;
@@ -48,6 +54,21 @@ constexpr bool ScheduleRavenBirth( int delay, float start, bool bolt, int viewID
 // first-person surfaces have a positive view ID and remain positional.
 constexpr bool RavenPortalSound( bool ravenPulse, int viewID ) {
 	return ravenPulse && viewID == -1;
+}
+
+enum class soundPlacement_t {
+	Bound,
+	AtBirth,
+	Recorded
+};
+
+// Raven world FX use ENTITYNUM_NONE. Only explicitly converted one-shots
+// detach. The sound world replays its own emitter commands during a demo.
+constexpr soundPlacement_t SoundPlacement( bool pulse, bool looping, bool readingDemo ) {
+	if ( !pulse || looping ) {
+		return soundPlacement_t::Bound;
+	}
+	return readingDemo ? soundPlacement_t::Recorded : soundPlacement_t::AtBirth;
 }
 
 constexpr bool RavenSpriteVisible( float forward, float distanceSquared, float nearSquared ) {

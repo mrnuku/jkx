@@ -1,6 +1,7 @@
 #include "../../../src/game/jkx/jk3sp/vehicle/Effects.h"
 #include "../../../src/game/jkx/jk3mp/vehicle/Effects.h"
 #include "../../../src/game/jkx/jk3mp/vehicle/Ground.h"
+#include "../../../src/game/jkx/vehicle/Hover.h"
 #include "../../../src/game/jkx/jk3/vehicle/Fighter.h"
 #include "../../../src/renderer/EnvironmentTexGen.h"
 
@@ -25,9 +26,16 @@ static_assert( jkx::FighterWaterLevelJK3( true, 0, []( int z ) {
 static_assert( jkx::FighterWaterLevelJK3( true, 0, []( int z ) {
 				   return z + 24 <= 60;
 			   } ) == 3 );
-static_assert( jkx::SpeederFrictionJK3MP( 50, 1, 0.125f, 0, false ) == 0.75f );
-static_assert( jkx::SpeederFrictionJK3MP( 50, 1, 0.125f, 1, false ) == 0.625f );
-static_assert( jkx::SpeederFrictionJK3MP( 50, 1, 0.125f, 2, true ) == 0.75f );
+static_assert( jkx::SpeederFrictionJK3( true, false, 50, 1, 0.125f, 0, false ) == 0.75f );
+static_assert( jkx::SpeederFrictionJK3( true, true, 50, 1, 0.125f, 1, false ) == 0.625f );
+static_assert( jkx::SpeederFrictionJK3( true, true, 50, 1, 0.125f, 2, true ) == 0.75f );
+static_assert( jkx::SpeederFrictionJK3( false, true, 50, 1, 0.125f, 0, false ) == 0.975f );
+static_assert( jkx::SpeederFrictionJK3( false, false, 50, 1, 0.125f, 1, false ) == 0.625f );
+static_assert( jkx::SpeederFrictionJK3( false, false, 50, 1, 0.125f, 2, true ) == 0.75f );
+// Campaign swoop height 32, origin at 24. Immersion probes are at 1, 14 and 28.
+static_assert( jkx::FighterWaterLevelJK3( false, 8, []( int z ) {
+				   return z == -23 || z == -10;
+			   } ) == 2 );
 static_assert( jkx::SpeederSwimLimitJK3MP( 60, 200 ) == 60 && jkx::SpeederSwimLimitJK3MP( 60, 80 ) == 40 );
 static_assert( jkx::WaterJumpLedgeJK3MP( 2, false, []( int z ) {
 	return z == 4;
