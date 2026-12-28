@@ -37,7 +37,7 @@ static void DuelResetWinsLosses( ) {
 }
 }
 
-void rvDuelGameState::AdjustTournamentScoresJK3( ) {
+void rvDuelGameState::AdjustTournamentScores( ) {
 	if ( PowerDuel( ) ) {
 		if ( !PowerDuelOver( ) ) {
 			// RemovePowerDuelLosers falls back to sortedClients[0] only when
@@ -97,8 +97,8 @@ void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const int  first   = academy ? players[ 0 ]->health + players[ 0 ]->inventory.armor : 0;
 	const int  second  = academy ? players[ 1 ]->health + players[ 1 ]->inventory.armor : 0;
-	roundLoser = jkx::DuelLoserJK3MP( contenders[ 0 ], contenders[ 1 ], gameLocal.mpGame.GetScore( players[ 0 ] ),
-									  gameLocal.mpGame.GetScore( players[ 1 ] ), first, second, forfeitingContender );
+	roundLoser = jkx::DuelLoserMP( contenders[ 0 ], contenders[ 1 ], gameLocal.mpGame.GetScore( players[ 0 ] ),
+								   gameLocal.mpGame.GetScore( players[ 1 ] ), first, second, forfeitingContender );
 	if ( roundLoser < 0 ) {
 		return;
 	}

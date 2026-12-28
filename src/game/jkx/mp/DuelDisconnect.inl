@@ -3,7 +3,7 @@
 #include "DuelResult.h"
 
 namespace jkx {
-static void DuelDisconnectJK3MP( rvDuelGameState &duel, int leaving ) {
+static void DuelDisconnectMP( rvDuelGameState &duel, int leaving ) {
 	const mpGameState_t phase = duel.GetMPGameState( );
 	if ( ( phase != GAMEON && phase != SUDDENDEATH ) || !duel.IsContender( leaving ) ) {
 		return;

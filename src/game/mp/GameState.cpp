@@ -1120,7 +1120,7 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 					// Power Duel settled in PlayerDeath. Only a timed round
 					// without a decisive elimination still needs turnover.
 					if ( !rvDuelGameState::PowerDuel( ) || !duel->PowerDuelOver( ) ) {
-						duel->AdjustTournamentScoresJK3( );
+						duel->AdjustTournamentScores( );
 					}
 				}
 				gameLocal.mpGame.OnMatchEnded();

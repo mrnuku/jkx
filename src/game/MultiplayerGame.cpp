@@ -30619,7 +30619,7 @@ void idMultiplayerGame::DisconnectClient( int clientNum ) {
 		if ( gameLocal.isServer && gameLocal.gameType == GAME_DUEL && gameState && ArenaIntermissionMP( ) &&
 			 !rvDuelGameState::PowerDuel( ) ) {
 			// Compare scores before ServerSpectate takes the departing slot out of the round.
-			jkx::DuelDisconnectJK3MP( *static_cast<rvDuelGameState *>( gameState ), clientNum );
+			jkx::DuelDisconnectMP( *static_cast<rvDuelGameState *>( gameState ), clientNum );
 		}
 		// only kill non-spectators
 		if( !((idPlayer*)gameLocal.entities[ clientNum ])->spectating ) {

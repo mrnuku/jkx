@@ -181,7 +181,7 @@ struct GameLocal {
     template<class... T> void Warning(const char *, T...) {}
 } gameLocal;
 static int powerScores;
-void rvDuelGameState::AdjustTournamentScoresJK3() { CHECK(PowerDuelOver()); ++powerScores; }
+void rvDuelGameState::AdjustTournamentScores() { CHECK(PowerDuelOver()); ++powerScores; }
 bool idMultiplayerGame::ArenaIntermissionMP() const {
     return !managed && (gameLocal.variant == jkx::gameVariant_t::JK2MP || gameLocal.variant == jkx::gameVariant_t::JK3MP);
 }

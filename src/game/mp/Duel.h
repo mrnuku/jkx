@@ -52,7 +52,8 @@ public:
 	static int SeatCount( ) {
 		return PowerDuel( ) ? 3 : 2;
 	}
-	void AdjustTournamentScoresJK3( );
+
+	void AdjustTournamentScores( );
 	void PublishWinnerMP( const idPlayer *winner );
 	idPlayer *ReviewWinnerMP( ) const;
 	int PublishedHealthJK3MP( const idPlayer &actor ) const;

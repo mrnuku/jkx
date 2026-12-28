@@ -724,7 +724,7 @@ void rvDuelGameState::PlayerDeath( idPlayer *dead, idPlayer *killer ) {
 			// Award the actual living players before a role change, departure
 			// or slot reuse. The review delay cannot reopen the result.
 			powerDuelEnded = true;
-			AdjustTournamentScoresJK3( );
+			AdjustTournamentScores( );
 		}
 		return;
 	}

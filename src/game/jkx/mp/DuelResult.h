@@ -10,8 +10,8 @@ constexpr bool DuelWinLimitReached( int wins, int limit ) {
 
 // AdjustTournamentScores and RemoveDuelDrawLoser both retain the first ranked
 // contestant when even health plus armor is tied. SortRanks starts in slot order.
-constexpr int DuelLoserJK3MP( int first, int second, int firstScore, int secondScore, int firstVitality,
-							  int secondVitality, int forfeit ) {
+constexpr int DuelLoserMP( int first, int second, int firstScore, int secondScore, int firstVitality,
+						   int secondVitality, int forfeit ) {
 	if ( first < 0 || second < 0 || first == second ) {
 		return -1;
 	}
@@ -36,6 +36,6 @@ constexpr bool DuelDisconnectWinMP( gameVariant_t variant, int leaving, int rema
 	}
 	return variant == gameVariant_t::JK3MP ||
 		   ( variant == gameVariant_t::JK2MP &&
-			 DuelLoserJK3MP( leaving, remaining, leavingScore, remainingScore, 0, 0, -1 ) == leaving );
+			 DuelLoserMP( leaving, remaining, leavingScore, remainingScore, 0, 0, -1 ) == leaving );
 }
 }
