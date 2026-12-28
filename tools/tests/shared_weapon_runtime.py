@@ -465,7 +465,7 @@ def main() -> None:
     settings = {
         "r_mode": "-1", "r_windowWidth": "1920", "r_windowHeight": "1080",
         "r_borderless": "0", "r_borderlessDefaultMigrated": "1", "r_screen": "0",
-        "r_hiddenWindow": "0", "r_screenFraction": "100", "developer": "1",
+        "r_hiddenWindow": "0", "r_screenFraction": "100", "developer": "1", "d_weapon": "2",
         "com_showFPS": "1", "com_showLightCount": "1",
         "com_skipLoadingContinue": "1", "com_loadingContinueAutoAdvance": "1",
     }

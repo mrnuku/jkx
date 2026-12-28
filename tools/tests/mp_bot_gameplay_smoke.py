@@ -61,7 +61,7 @@ def main() -> int:
         "r_swapInterval": "0", "com_maxfps": "60",
         "fs_basepath": str(args.basepath.resolve()), "fs_savepath": str(save), "fs_devpath": str(save),
         "fs_game": "baseoq4", "com_gameMode": "MP", "logFile": "2", "logFileName": "logs/openq4.log",
-        "developer": "1", "ui_retained": "1", "ui_autoJoin": "1", "ui_spectate": "Play", "ui_name": "BotAuditObserver",
+        "developer": "1", "d_assets": "2", "ui_retained": "1", "ui_autoJoin": "1", "ui_spectate": "Play", "ui_name": "BotAuditObserver",
         "net_serverDedicated": "0", "net_LANServer": "1",
         "net_allowCheats": "1", "sv_cheats": "1",
         "net_port": str(args.port), "si_pure": "0", "si_gameType": args.gametype,

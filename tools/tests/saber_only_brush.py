@@ -107,7 +107,7 @@ def main():
     swing = run("swing", ["+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920",
                           "+set", "r_windowHeight", "1080", "+set", "com_skipLoadingContinue", "1",
-                          "+exec", "configs/" + cfg.name], args.visible)
+                          "+set", "d_ai", "2", "+set", "d_weapon", "2", "+exec", "configs/" + cfg.name], args.visible)
     swing, thrown = swing.split("THROW_AT_BRUSH", 1)
     expected = f"owner=player1 target={name} damage=20 health=-10 before=10"
     assert "JKX_PLAYER_SABER_THROW" in thrown and expected in thrown

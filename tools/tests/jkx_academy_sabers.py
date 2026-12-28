@@ -9,7 +9,7 @@ from convert_yavin import sound_samples
 def check_outcast(q4):
     name = "outcast-saber-config"
     cfg = PROFILE / "jkx/configs/outcast_sabers.cfg"
-    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1",
+    commands = ["developer 1", "d_weapon 3", "com_showFPS 1", "com_showLightCount 1",
                 "com_skipLoadingContinue 1", "devmap jk2/pit", "notarget", "give all",
                 "testWeaponScope weapon_saber", "waitMsec 2000", "saber dual_1", "saberAttackCycle",
                 "waitMsec 900", "quit"]
@@ -128,7 +128,7 @@ def check_wrists(q4):
             raise RuntimeError("Run saber_cut_markers.py --academy --publish-wrists first")
     definition = PROFILE / "jkx/def/wrist_fixture.def"
     cfg = PROFILE / "jkx/configs/wrist_fixture.cfg"
-    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+    commands = ["developer 1", "d_weapon 3", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "g_char_model jedi_hf", "g_char_skin_head head_a1", "g_char_skin_torso torso_a1",
                 "g_char_skin_legs lower_a1", "devmap jk3/yavin1b", "waitMsec 9500", "notarget", "give all",
                 "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1500", "g_showPresentationPose 1",
@@ -225,7 +225,7 @@ void provokeCounter() {
     other.setKey("saber_active","1");
 }
 """
-    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1",
+    commands = ["developer 1", "d_weapon 3", "com_showFPS 1", "com_showLightCount 1",
                 "com_skipLoadingContinue 1", "d_saberBattleLog 1", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
                 "give all", "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1800",
                 "saber single_2 single_3", "saberColor 1 green", "saberColor 2 purple", "waitMsec 1400",

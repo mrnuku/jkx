@@ -26,7 +26,7 @@ def run(q4):
     label = "academy-equipment"
     unit = PROFILE / "jkx/configs/academy_equipment.script"
     cfg = unit.with_suffix(".cfg")
-    commands = ["developer 1", "cg_hudStyle classic", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+    commands = ["developer 1", "d_ai 2", "cg_hudStyle classic", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "devmap jk3/yavin1b", "waitMsec 10000", "notarget", "give inventory",
                 "testMission call prepareEquipment configs/" + unit.name, "wait 10"]
     # First press opens binoculars. Academy's invuse skips bacta, but the

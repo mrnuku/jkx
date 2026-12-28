@@ -4149,7 +4149,9 @@ void presentAlternateTarget() {
                       20 if reload_hilt else args.battle_limit, observation):
         log = native_run(root / ".install/jkx.exe", root / ".install", args.q4.resolve(),
                      profile, root / ".tmp/jkx/runtime-cache", label,
-                     ["+set", "g_skill", str(args.skill), "+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "com_skipLoadingContinue", "1",
+                     ["+set", "g_skill", str(args.skill), "+set", "developer", "1",
+                      "+set", "d_animation", "3", "+set", "d_ai", "2", "+set", "d_weapon", "2",
+                      "+set", "d_saberBattleLog", "1", "+set", "com_skipLoadingContinue", "1",
                       "+set", "com_loadingContinueAutoAdvance", "1", "+set", "r_mode", "-1",
                       "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                       "+exec", f"configs/{cfg.name}"], 150 + (args.battle_limit * 3 if args.battle else 0), visible=True)

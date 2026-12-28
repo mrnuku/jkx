@@ -76,7 +76,7 @@ def main():
             commands += ["screenshot screenshots/saber_return_room.png", "wait 5"]
     cfg = scratch / "configs" / (name + ".cfg")
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
-    trace = run("play", ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
+    trace = run("play", ["+set", "developer", "1", "+set", "d_weapon", "2", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                          "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                          "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], True)
     first_impacts = []

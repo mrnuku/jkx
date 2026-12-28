@@ -348,7 +348,7 @@ def common_sets(cfg: RunConfig, log_name: str, width: int, height: int, fullscre
                 basepath: str, extra: Iterable[tuple[str, str]] = ()) -> list[str]:
     sets: list[tuple[str, str]] = [
         ("win_allowMultipleInstances", "1"),
-        ("logFile", "2"), ("logFileName", f"logs/{log_name}"), ("developer", "1"),
+        ("logFile", "2"), ("logFileName", f"logs/{log_name}"), ("developer", "1"), ("d_assets", "2"),
         ("com_timestampPrints", "2"),
         ("com_skipLoadingContinue", "1"), ("com_loadingContinueAutoAdvance", "1"),
         ("g_autoSkipCinematics", "1"), ("com_skipLogoVideos", "1"), ("g_autoScreenshot", "0"),

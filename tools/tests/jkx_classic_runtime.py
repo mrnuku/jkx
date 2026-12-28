@@ -124,7 +124,9 @@ def main():
         commands.extend([f"devmap {title}/{stem}", "waitMsec 9500" if title == "jk3" else "waitMsec 3200",
                          "notarget", "god", "waitMsec 600", "testMission player1", *settings])
         if args.gauges:
-            commands.extend(["loadhud", "where info_player", "undying", "undying", "wait 4"])
+            # Only trace the synchronous HUD declaration reload, not the whole map.
+            commands.extend(["d_assets 3", "loadhud", "d_assets 0",
+                             "where info_player", "undying", "undying", "wait 4"])
         if args.saber_menu:
             if stem != "yavin1b":
                 parser.error("--saber-menu requires yavin1b")

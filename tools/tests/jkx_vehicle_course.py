@@ -31,6 +31,7 @@ def run_course(q4, label, commands):
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         args = ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
                 "+set", "r_borderlessDefaultMigrated", "1", "+set", "r_borderless", "0",
+                "+set", "d_ai", "2", "+set", "d_animation", "2", "+set", "d_physics", "3", "+set", "d_weapon", "2",
                 "+exec", "configs/" + cfg.name]
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, args, 120, visible=True,

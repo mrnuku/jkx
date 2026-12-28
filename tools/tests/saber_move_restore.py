@@ -276,7 +276,8 @@ void rankOneDefense() {
             native_run(root / ".install/jkx.exe", root / ".install", args.q4.resolve(), profile,
                        root / ".tmp/jkx/runtime-cache", label, ["+set", "com_fixedTic", "1", "+set", "developer", "1", "+set", "d_saberBattleLog", "1",
                        "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                       "+set", "com_skipLoadingContinue", "1", "+exec", "configs/"+cfg.name], 150, visible=True)
+                       "+set", "com_skipLoadingContinue", "1", "+set", "d_ai", "2", "+set", "d_weapon", "2",
+                       "+exec", "configs/"+cfg.name], 150, visible=True)
     finally:
         script.unlink()
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")

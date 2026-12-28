@@ -627,7 +627,7 @@ def live_voice_frames(q4):
     for speaker in ("jaden_fmle", "kyle"):
         check_frame_voice(RUNTIME / "jkx", speaker)
     label = "character-voice-frames"
-    commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+    commands = ["developer 1", "d_animation 3", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
                 "set g_char_model jedi_tf", "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1",
                 "set g_char_skin_legs lower_a1", "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget",
                 "pm_thirdPerson 1",
@@ -719,11 +719,11 @@ def live_gestures(q4, outcast=False):
     """Use console requests and real movement input. Inspect the live animator and campaign holds."""
     label = "character-outcast-gestures" if outcast else "character-gestures"
     if outcast:
-        commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+        commands = ["developer 1", "d_animation 2", "d_weapon 2", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
                     "devmap jk2/pit2", "waitMsec 2000", "god", "notarget", "pm_thirdPerson 1",
                     "testWeaponScope weapon_saber", "waitMsec 1800", "openq4_testInput 0"]
     else:
-        commands = ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+        commands = ["developer 1", "d_animation 2", "d_weapon 2", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
                     "set g_char_model jedi_tf", "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1",
                     "set g_char_skin_legs lower_a1", "g_fighting_style 2", "g_saber single_1", "g_saber2 none",
                     "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget", "give all", "pm_thirdPerson 1",
@@ -926,7 +926,7 @@ def main():
     cases = list(inventory())
     if not args.q4:
         return
-    commands = ["com_skipLoadingContinue 1", "developer 1", "devmap jk3/yavin1b", "waitMsec 9500",
+    commands = ["com_skipLoadingContinue 1", "developer 1", "d_animation 2", "devmap jk3/yavin1b", "waitMsec 9500",
                 "god", "notarget", "pm_thirdPerson 1", "testMission player1"]
     commands += ["playerModel jedi_rm head_c1 torso_g1 lower_e1", "playerTint 100 180 230",
                  "echo CHECK_CHOICE_BEGIN", "playerModel list", "playerModel next species", "playerModel", "playerTint",
@@ -942,7 +942,7 @@ def main():
                  "loadGame character_swap", "wait 60", "echo CHECK_RESTORED",
                  "testMission player1", "playerModel", "playerTint", "echo CHARACTERS_DONE", "quit"]
     if args.cinematics:
-        commands = ["developer 1", "com_skipLoadingContinue 1", "com_skipModVideos 1"]
+        commands = ["developer 1", "d_animation 2", "com_skipLoadingContinue 1", "com_skipModVideos 1"]
         for model, (head, torso, legs) in cases:
             commands += [f"set g_char_model {model}", f"set g_char_skin_head {head}",
                          f"set g_char_skin_torso {torso}", f"set g_char_skin_legs {legs}",

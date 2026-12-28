@@ -17,7 +17,7 @@ def run(q4):
     model = ('spawn thrown_model title jk3 model models/jk2/items/battery.lwo '
              'mins "-4 -4 -4" maxs "4 4 4" nodrop 1 angle 90')
     commands = [
-        "developer 1", "timescale 1", "g_knockback 1000", "com_skipLoadingContinue 1",
+        "developer 1", "d_physics 2", "timescale 1", "g_knockback 1000", "com_skipLoadingContinue 1",
         "com_loadingContinueAutoAdvance 1", "com_showFPS 1", "com_showLightCount 1",
         "devmap jk2/pit", "waitMsec 1200", "god", "notarget", "remove tavion", "wait 6",
         f'{aim} name first origin "900 -1220 80"', f'{aim} name second origin "1000 -1220 80"',

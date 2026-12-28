@@ -2140,6 +2140,7 @@ void killShadow() {
                              (["+set", "com_fixedTic", "1"] if fixed_tic else []) +
                              ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                               "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                              "+set", "d_ai", "2", "+set", "d_animation", "3", "+set", "d_weapon", "3",
                               "+exec", f"configs/{label}.cfg"], 180, visible=True)
     finally:
         script.unlink()

@@ -345,7 +345,7 @@ def check_catch_attack(root, profile, q4, native_run):
                root / ".tmp/jkx/runtime-cache", label,
                ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
+                "+set", "com_skipLoadingContinue", "1", "+set", "d_weapon", "2", "+exec", "configs/" + cfg.name], 120, visible=True)
     trace = (game / "logs" / (label + ".log")).read_text(errors="replace")
     caught = re.search(r"^SABER_HILT_SOUND t=(\d+) owner=player1 sample=sound/jk2/weapons/saber/saber_catch.wav ", trace, re.M)
     assert caught and "JKX_PLAYER_SABER_THROW" in trace[:caught.start()], "No player throw and catch"
@@ -426,7 +426,8 @@ def check_brush_throw(root, profile, q4, native_run):
                root / ".tmp/jkx/runtime-cache", label,
                ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
+                "+set", "com_skipLoadingContinue", "1", "+set", "d_weapon", "2", "+set", "d_ai", "2",
+                "+exec", "configs/" + cfg.name], 120, visible=True)
     trace = (game / "logs" / (label + ".log")).read_text(errors="replace")
     first_throw = trace.split("PLAYER_BRUSH_DONE", 1)[0]
     held, flight = first_throw.split("JKX_PLAYER_SABER_THROW rank=3", 1)
@@ -538,7 +539,7 @@ void coverCenter() {
                    root / ".tmp/jkx/runtime-cache", label,
                    ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                     "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                    "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120, visible=True)
+                    "+set", "com_skipLoadingContinue", "1", "+set", "d_ai", "2", "+exec", "configs/" + cfg.name], 120, visible=True)
     finally:
         override.unlink()
     trace = (game / f"logs/{label}.log").read_text(errors="replace")
@@ -682,7 +683,8 @@ void checkPair() {
                    root / ".tmp/jkx/runtime-cache", label,
                    ["+set", "developer", "1", "+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1",
                     "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                    "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 120)
+                    "+set", "com_skipLoadingContinue", "1", "+set", "d_ai", "2", "+set", "d_icarus", "2",
+                    "+exec", "configs/" + cfg.name], 120)
     finally:
         script.unlink()
     trace = (game / f"logs/{label}.log").read_text(errors="replace")
@@ -1466,7 +1468,7 @@ void interceptReturn() {
     settings = {
         "r_mode": "-1", "r_windowWidth": "1920", "r_windowHeight": "1080",
         "r_borderless": "0", "r_borderlessDefaultMigrated": "1", "r_screen": "0",
-        "r_screenFraction": "100", "developer": "1",
+        "r_screenFraction": "100", "developer": "1", "d_ai": "2", "d_weapon": "2",
         "in_mouse": "0", "in_joystick": "0",
         "com_skipLoadingContinue": "1", "com_loadingContinueAutoAdvance": "1",
     }

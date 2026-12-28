@@ -565,7 +565,7 @@ def main():
     roster = roster_commands(args)
     # The server-info fixture shares this isolated profile and archives
     # weapon/Force masks. Start each arena with retail FFA availability.
-    options = dict(g_weaponDisable=0, g_forcePowerDisable=0, g_forceBasedTeams=0, g_maxForceRank=6,
+    options = dict(d_ai=2, g_weaponDisable=0, g_forcePowerDisable=0, g_forceBasedTeams=0, g_maxForceRank=6,
                    net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
                    bot_enable=1, bot_minPlayers=0 if roster else args.bots, bot_chat=1, bot_debug=3 if args.command_use else 1,
                    g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
@@ -631,6 +631,7 @@ def main():
             shots.write_text('waitMsec 6000\nopenq4_reportMPState\nscreenshot "screenshots/ffa-observe.png"\n'
                              'waitMsec 500\nscreenshot "screenshots/ffa-followup.png"\n')
             client, capture = launch(args, "client1", dict(
+                d_assets=0 if args.academy else 3,  # Outcast checks the observer's deployable material load.
                 net_port=28991, ui_name="observer", ui_autoJoin=int(not duel),
                 ui_spectate="Spectate" if duel else "Play", com_showFPS=1, com_showLightCount=1,
                 net_forceLatency=args.latency, net_forceJitter=15 if args.latency else 0,

@@ -42,7 +42,7 @@ void kcAngle() {
 
 def commands(case, unit):
     level = "kejim_base" if case == "base" else "kejim_post"
-    yield from ["developer 1", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
+    yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
                 "devmap jk2/" + level, "waitMsec 16000", "notarget", "god"]
     if case == "jan":
         yield from ["trigger q3_runner_338", "waitMsec 300", "testMission call kcPose " + unit,

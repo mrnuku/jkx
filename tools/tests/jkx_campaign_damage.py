@@ -13,7 +13,7 @@ def run(q4, title):
     academy = title == "jk3"
     label = "campaign_damage_" + title
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
-    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
+    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "d_physics 3", "com_skipLoadingContinue 1",
                 "set handicap 100", "g_useDynamicProtection 0", "g_debugDamage 1",
                 "devmap jk3/yavin1b" if academy else "devmap jk2/pit",
                 "waitMsec 9500" if academy else "waitMsec 1500", "notarget"]

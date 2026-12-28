@@ -114,7 +114,8 @@ def inspect(*actors):
 
 
 def commands(mode):
-    cmd = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
+    cmd = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "d_ai 2", "d_animation 2", "d_force 2", "d_weapon 2",
+           "com_skipLoadingContinue 1",
            "com_skipModVideos 1", "s_logSpeech 1"]
     if mode == "ceremony":
         return cmd + ["ai_debugActions *", "devmap jk3/academy1", "waitMsec 136000",

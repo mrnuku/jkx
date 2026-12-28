@@ -259,7 +259,7 @@ def run(args, title, stamp):
 
         def launch(role, settings, command):
             logname = f"logs/{tag}.log"
-            settings.update(logFileName=logname, r_renderApi="vulkan", developer=1, com_showFPS=0,
+            settings.update(logFileName=logname, r_renderApi="vulkan", developer=1, d_assets=2, com_showFPS=0,
                             net_forceLatency=0, net_forceJitter=0, net_forceDrop=0,
                             net_serverClientTimeout=240, net_clientServerTimeout=240)
             logs[role] = profiles[role] / logname

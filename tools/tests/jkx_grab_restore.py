@@ -29,7 +29,7 @@ void sampleGrapple() {
 
 
 def commands(script, label):
-    result = ["developer 1", "g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1",
+    result = ["developer 1", "d_weapon 2", "g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1",
               "com_skipLoadingContinue 1", "com_skipModVideos 1", "d_saberBattleLog 1",
               "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
               'spawn academy_kyle_boss name boss team 0 origin "304 -4797 470" angle 270 neverDormant 1',

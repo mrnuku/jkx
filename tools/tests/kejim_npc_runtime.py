@@ -1698,6 +1698,7 @@ void startRaisedJump() {
                          ["+set", "com_showFPS", "1", "+set", "com_showLightCount", "1",
                           "+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+                          "+set", "d_ai", "3", "+set", "d_weapon", "2",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180,
                          visible=True, render_api=os.environ.get("JKX_TEST_RENDER_API", "vulkan" if args.escort else "gl"))
     if args.escort_protection:

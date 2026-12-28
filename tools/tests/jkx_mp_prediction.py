@@ -704,7 +704,7 @@ def launch(args, role, options, commands):
                         r_useLightGrid=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
     if getattr(args, "appearance_swap", False) and (role == "server" or not args.academy_spawn):
         # Record actual gait contacts on the replacement body alongside its clock.
-        settings["developer"] = 1
+        settings.update(developer=1, d_animation=3)
     if getattr(args, "world_movers", False):
         settings.update(developer=1, com_showFPS=1, com_showLightCount=1)
     if args.hud_arena:
@@ -715,8 +715,12 @@ def launch(args, role, options, commands):
                         com_showFPS=1, com_showLightCount=1, con_notifyTime=0)
     if (args.deploy or args.packs or getattr(args, "death_packs", False) or args.empty or args.charge_guard
             or getattr(args, "academy_stores", False)):
-        settings["developer"] = 1
+        settings.update(developer=1, d_weapon=2)
         settings["g_debugWeapon"] = 1
+    if getattr(args, "academy_hilts", False):
+        settings["d_weapon"] = 3
+    if getattr(args, "lightning", False):
+        settings.update(d_assets=2, d_weapon=2)
     if args.kick and role != "server":
         settings.update(s_noSound=0, s_showStartSound=1)
     settings.update(options)

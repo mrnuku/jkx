@@ -23,7 +23,7 @@ def run(q4, title):
         if not path.resolve().is_relative_to(game) or path.exists() or path.is_symlink():
             raise FileExistsError(path)
     commands = [
-        "developer 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+        "developer 1", "d_force 2", "d_weapon 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
         "com_showFPS 1", "com_showLightCount 1",
         "devmap jk3/yavin1b" if academy else "devmap jk2/kejim_post",
         "waitMsec 16000" if academy else "waitMsec 7000", "god", "notarget",

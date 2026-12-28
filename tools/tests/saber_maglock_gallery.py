@@ -297,7 +297,8 @@ def main():
                          strike, "waitMsec 2500", "testMission " + lock,
                          "openq4_testInput 1300 forward 127", "waitMsec 1700", "getviewpos"])
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
-    run("play", ["+set", "developer", "1", "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
+    run("play", ["+set", "developer", "1", "+set", "d_ai", "2", "+set", "d_saberBattleLog", "1",
+                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                  "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name])
     trace = (scratch / "logs/maglock_gallery-play.log").read_text(errors="replace")
     check_standing_cuts(trace, pitches)

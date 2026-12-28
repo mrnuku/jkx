@@ -781,7 +781,7 @@ def check_sight(job, path, server, rank):
 
 
 def run(args):
-    settings = dict(r_renderApi="vulkan", developer=1, com_showFPS=1, com_showLightCount=1,
+    settings = dict(r_renderApi="vulkan", developer=1, d_icarus=2, d_weapon=2, com_showFPS=1, com_showLightCount=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240)
     with ExitStack() as cleanup:
         overlay(cleanup, args.scenario)

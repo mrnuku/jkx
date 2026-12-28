@@ -84,7 +84,7 @@ def verify_interrupt(log):
 def run(q4, skill, group):
     label = f"academy-infantry-{group}-{skill}"
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
-    commands = ["developer 1", f"g_skill {skill}", "ai_debugActions *", "g_debugWeapon 1",
+    commands = ["developer 1", "d_ai 3", "d_weapon 2", f"g_skill {skill}", "ai_debugActions *", "g_debugWeapon 1",
                 "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "devmap jk3/yavin1b", "waitMsec 10000", "god", "notarget",
                 'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1',

@@ -551,7 +551,7 @@ void watchFinisher() {
                        ["+set", "g_dismemberment", "0" if args.hide_limb else "3", "+set", "g_skill", "0" if args.lock_push else "1", "+set", "com_fixedTic", "1", "+set", "developer", "1",
                         "+set", "d_saberBattleLog", "1", "+set", "r_mode", "-1",
                         "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                        "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name],
+                        "+set", "com_skipLoadingContinue", "1", "+set", "d_ai", "2", "+exec", "configs/" + cfg.name],
                        240 if args.grounded_follow or args.scan_finishers else 120, visible=True)
     finally:
         script.unlink()

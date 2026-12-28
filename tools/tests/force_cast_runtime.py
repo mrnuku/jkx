@@ -143,7 +143,7 @@ def controlled_taunts(q4):
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     label = "force-controlled-taunts"
     cfg = profile / "jkx/configs" / (label + ".cfg")
-    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+    commands = ["developer 1", "d_animation 2", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "com_loadingContinueAutoAdvance 1", "devmap jk2/pit", "waitMsec 1600", "remove tavion",
                 "notarget", "god", "give all", "pm_thirdPerson 1", "ai_debugActions *",
                 "setForceMindTrick 4", "setviewpos 940 -1092 78 0 180 0"]

@@ -88,7 +88,8 @@ def main():
     cfg = unit.with_suffix(".cfg")
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
-    commands = ["developer 1; com_showFPS 1; com_showLightCount 1", "com_skipLoadingContinue 1", "devmap jk3/yavin1b", "waitMsec 3200",
+    commands = ["developer 1; d_ai 2; d_animation 3; d_weapon 2; d_physics 3; com_showFPS 1; com_showLightCount 1",
+                "com_skipLoadingContinue 1", "devmap jk3/yavin1b", "waitMsec 3200",
                 "testMission " + ACTOR, "testMission call inspectCompanion configs/check_rosh.script",
                 "wait 15", "saveGame rosh_check", "wait 30", "loadGame rosh_check", "waitMsec 2000",
                 "testMission " + ACTOR, "testMission call inspectCompanion", "wait 15"]

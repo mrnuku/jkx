@@ -35,7 +35,7 @@ def run(q4):
     # A fixture-only cue exercises single playback without requiring an unconverted rail map's sound bank.
     cues = " ".join(f"snd_woosh{i} jk3/steps/stone_run" for i in (7, 8, 9, 24, 25))
     commands = [
-        "developer 1", "r_weatherScale 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+        "developer 1", "d_world 2", "r_weatherScale 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
         "com_showFPS 1", "com_showLightCount 1", f"devmap jk2/{label}", "waitMsec 1200", "god", "notarget",
         "remove tavion", "wait 6", "setviewpos 820 -1220 80 0",
         f"{mover} name bridge source_target main source_spawnflags 1",

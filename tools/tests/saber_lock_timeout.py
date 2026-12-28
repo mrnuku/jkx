@@ -93,7 +93,7 @@ def main():
                root / ".tmp/jkx/runtime-cache", label,
                ["+set", "com_fixedTic", "1", "+set", "d_saberBattleLog", "1", "+set", "g_skill", "0",
                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + cfg.name], 180, visible=True)
+                "+set", "com_skipLoadingContinue", "1", "+set", "d_ai", "2", "+exec", "configs/" + cfg.name], 180, visible=True)
     text = (profile / f"jkx/logs/{label}.log").read_text(errors="replace")
     assert text.count("TEST_SABER_LOCK entered=1") == 3
     starts = re.findall(r"^SABER_LOCK time=(\d+) actors=first,second .*?frame=(\d+)", text, re.M)

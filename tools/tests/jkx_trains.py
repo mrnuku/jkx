@@ -14,7 +14,7 @@ def run(q4, fighter_binding=None):
     label = f"campaign_trains_{uuid.uuid4().hex[:8]}"
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     cfg.parent.mkdir(parents=True, exist_ok=True)
-    commands = ["developer 1", "timescale 1", "com_skipLoadingContinue 1",
+    commands = ["developer 1", "d_world 3", "timescale 1", "com_skipLoadingContinue 1",
                 "com_loadingContinueAutoAdvance 1", "com_showFPS 1", "com_showLightCount 1",
                 "devmap jk2/pit", "waitMsec 1200", "god", "notarget", "remove tavion", "wait 6"]
     cases = (("jk2", -1220, 0), ("jk3", -1140, 1))

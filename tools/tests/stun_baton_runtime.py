@@ -61,7 +61,7 @@ def main():
     log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile,
                      ROOT / ".tmp/jkx/runtime-cache", label,
                      ["+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
-                      "+set", "com_skipLoadingContinue", "1", "+exec", "configs/" + config.name], 120, visible=True)
+                      "+set", "com_skipLoadingContinue", "1", "+set", "d_weapon", "2", "+exec", "configs/" + config.name], 120, visible=True)
     def read(marker, pattern):
         part = re.split(r"(?m)^" + marker + r" *$", log, maxsplit=1)
         match = re.search(pattern, part[1]) if len(part) == 2 else None

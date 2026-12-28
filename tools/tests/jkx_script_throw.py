@@ -90,7 +90,7 @@ def run(q4):
         if not path.resolve().is_relative_to(game) or path.exists() or path.is_symlink():
             raise FileExistsError(path)
     commands = [
-        "developer 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+        "developer 1", "d_force 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
         "com_showFPS 1", "com_showLightCount 1", "timescale 1",
         "devmap jk3/yavin1b", "waitMsec 16000", "god", "notarget",
         'spawn func_static name floor_probe angle 0 origin "294 -4843 900" '

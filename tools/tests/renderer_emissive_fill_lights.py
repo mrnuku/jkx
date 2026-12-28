@@ -166,6 +166,7 @@ def run_client(
         "r_emissiveFillLights": 0,
         "r_rendererGpuTimers": 1,
         "sv_cheats": 1,
+        "d_assets": 2,
         "s_constantAmplitude": 1,
         "s_noSound": 1,
     }

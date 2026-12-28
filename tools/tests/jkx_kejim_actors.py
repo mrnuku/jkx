@@ -17,7 +17,7 @@ def commands() -> list[str]:
     # Reuse the shuttle and radar-side lanes from kejim_npc_runtime.py.
     # Keep the probe's silent approach ahead of the mouse damage events.
     return [
-        "developer 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+        "developer 1", "d_weapon 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
         "timescale 1", "g_skill 1", f"ai_debugActions {GUARD}", "devmap jk2/kejim_post",
         "god", "waitMsec 1500", f"testMission {GUARD}",
         # As in the shuttle pain and lost-enemy fixtures, isolate the guard

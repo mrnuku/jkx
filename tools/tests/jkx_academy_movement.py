@@ -52,7 +52,7 @@ def check_water(segment, muted):
 def run(q4, selected):
     label = "academy-movement"
     game = PROFILE / "jkx"
-    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
+    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "d_animation 3", "d_physics 2", "com_skipLoadingContinue 1",
                 "g_fighting_style 2", "g_saber single_1", "g_saber2 none",
                 "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget", "pm_thirdPerson 1",
                 'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1']

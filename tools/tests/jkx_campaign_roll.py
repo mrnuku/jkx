@@ -14,7 +14,7 @@ def run(q4, title):
     label = "roll_" + title
     x, y, z = (294, -4843, 900) if academy else (800, -1220, -30)
     game = PROFILE / "jkx"
-    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
+    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "d_animation 2", "com_skipLoadingContinue 1",
                 "g_showFrameCmds 1"]
     if academy:
         commands += ["devmap jk3/yavin1b", "waitMsec 9500",

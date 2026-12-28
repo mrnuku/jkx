@@ -33,7 +33,7 @@ def observe(stage):
 
 
 def steps():
-    return ['waitMsec 1500', 'saveGame Zeta', 'waitMsec 1100', 'saveGame Alpha', 'waitMsec 1100',
+    return ['d_assets 2', 'waitMsec 1500', 'saveGame Zeta', 'waitMsec 1100', 'saveGame Alpha', 'waitMsec 1100',
             'saveGame Bravo', 'waitMsec 1100', 'screenshot "screenshots/gameplay.tga"',
             'openq4_assertMenuActivation 10000', 'waitMsec 1500', *activate('nav_loadgame'), 'waitMsec 1000',
             *activate('browser-manual'), *activate('row-1'), 'openq4_retainedGui event onSecondary', 'waitMsec 400',
@@ -115,7 +115,7 @@ def main():
     checks['saved-files'] = all((saves / (name + '.save')).is_file() for name in ('Alpha', 'Bravo', 'Zeta', 'Middle_name'))
     # Existing dynamic save-preview material precache notices are recorded
     # separately; actual retained GUI/runtime warnings still fail the run.
-    result['preview_precache_warnings'] = [line for line in result['retained_warnings'] if re.search(
+    result['preview_precache_warnings'] = [line for line in log.splitlines() if re.search(
         r'Loading non pre-cached material decl _retained/(?:savegames/|gfx/guis/loadscreens/generic$)', line)]
     checks.update(completed=result['complete'] and result['returncode'] == 0 and not result['errors'],
                   renderer=active_renderer(log) == args.renderer, captures=len(result['screenshots']) == 8,

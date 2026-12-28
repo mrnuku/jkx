@@ -83,7 +83,8 @@ def run(q4):
     label = "academy-npc-fire"
     unit = PROFILE / "jkx/configs" / "academy_npc_fire.script"
     cfg = unit.with_suffix(".cfg")
-    commands = ["developer 1", "g_skill 1", "g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+    commands = ["developer 1", "d_animation 3", "d_weapon 2", "g_skill 1", "g_debugWeapon 1",
+                "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "devmap jk3/yavin1b", "waitMsec 10000", "god", "notarget", "echo BEGIN_SPECIALIST",
                 "testMission call specialistFire configs/" + unit.name, "waitMsec 4500",
                 # The final rifle attack equips Rosh. Forced primary fire would

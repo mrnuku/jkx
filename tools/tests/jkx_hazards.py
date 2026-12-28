@@ -14,7 +14,7 @@ def run(q4):
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     cfg.parent.mkdir(parents=True, exist_ok=True)
     commands = [
-        "developer 1", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+        "developer 1", "d_world 2", "d_weapon 2", "timescale 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
         "com_showFPS 1", "com_showLightCount 1", "devmap jk2/pit", "waitMsec 1200", "god", "notarget",
         "remove tavion", "wait 6", "setviewpos 700 -1220 80 0",
     ]
