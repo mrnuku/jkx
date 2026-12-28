@@ -14,6 +14,7 @@
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3ArenaNPC.h"
 #include "src/tools/q3converter/Q3GestureSound.h"
+#include "src/tools/q3converter/Q3AnimationFire.h"
 #include "src/game/jkx/jk3sp/ai/StudentColor.h"
 #include "N18DroidTest.inl"
 
@@ -65,6 +66,22 @@ static void Check( bool condition, const char *message ) {
 
 #include "MissileTrailTest.inl"
 #include "SaberWristTest.inl"
+
+static void TestCinematicFire( ) {
+	// _humanoid_t1_sour/animation.cfg, BOTH_CIN_13, 387 frames at 20 fps.
+	Check( AnimationCueFrame( 387, 189 ) == 190 && AnimationCueFrame( 387, 220 ) == 221 &&
+			   AnimationCueFrame( 387, 240 ) == 241 &&
+			   !idStr::Icmp( AnimationFireEvent( false, 0, 0 ), "jkxAnimFirePrimary" ),
+		   "Cinematic fire preserves each guaranteed lower primary cue on its own frame" );
+	Check( AnimationCueFrame( -387, 189 ) == 198 && AnimationCueFrame( -387, 386 ) == 1 &&
+			   !AnimationCueFrame( -387, 387 ) && !AnimationCueFrame( 387, 387 ) && !AnimationCueFrame( 387, -1 ) &&
+			   !AnimationCueFrame( 0, 0 ),
+		   "Cinematic fire rejects out-of-range offsets and reverses the source clip" );
+	Check( !idStr::Icmp( AnimationFireEvent( false, 1, 100 ), "jkxAnimFireAlternate" ) &&
+			   !AnimationFireEvent( true, 0, 0 ) && !AnimationFireEvent( false, 1, 50 ) &&
+			   !AnimationFireEvent( false, 2, 0 ),
+		   "Unconditional lower cues cannot silently replace probabilistic or upper events" );
+}
 
 static void TestMissingGestureBanks( ) {
 	const char *hand	  = "BOTH_RIGHTHANDCHOPPEDOFF";
@@ -12336,6 +12353,7 @@ int main( int argc, char **argv ) {
 	DroidProfileXL( );
 	Check( MouseXL( ), "Campaign mouse route and pain" );
 	TestMissingGestureBanks( );
+	TestCinematicFire( );
 	TestArenaInfantry( );
 	TestGridSun( );
 	TestSourceGrid( );

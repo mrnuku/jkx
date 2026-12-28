@@ -1000,6 +1000,24 @@ void TestRavenClip( ) {
 			   !jkx::AnimationCueFrame( 12, 3, 13, false ) && !jkx::AnimationCueFrame( 3, 2, 4, true ) &&
 			   jkx::AnimationCueFrame( -1, 10, 0, false ),
 		   "Imported frame cues recover within three frames and only on the outgoing tail of a loop" );
+	// _humanoid_t1_sour BOTH_CIN_13 uses LOWEREVENTS, even for
+	// weapon flashes. Advance both synchronized copies and hold each key.
+	const int fireKeys[]		= { 189, 220, 240 };
+	int		  pulses			= 0;
+	int		  previousFireFrame = 188;
+	for ( int current : { 189, 189, 217, 221, 239, 240, 240 } ) {
+		for ( bool torso : { false, true } ) {
+			const jkx::frameCommandOwner_t owner = jkx::FrameCommandOwner( torso, true, torso, !torso );
+			for ( int key : fireKeys ) {
+				if ( previousFireFrame < key && key <= current && owner.Accepts( false, true ) &&
+					 jkx::AnimationCueFrame( previousFireFrame, current, key, false ) ) {
+					++pulses;
+				}
+			}
+		}
+		previousFireFrame = current;
+	}
+	Check( pulses == 3, "Academy cinematic muzzle cues fire once per authored lower-body frame" );
 	Check( jkx::CreatureEffectAxis( false, true, true, false ) == 2 &&
 			   jkx::CreatureEffectAxis( true, true, true, false ) == 1 &&
 			   jkx::CreatureEffectAxis( true, false, true, false ) == -1 &&

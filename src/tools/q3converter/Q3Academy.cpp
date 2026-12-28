@@ -13,6 +13,7 @@
 #include "Q3Arena.h"
 #include "Q3ArenaNPC.h"
 #include "Q3GestureSound.h"
+#include "Q3AnimationFire.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
 #include "Q3Entities.h"
@@ -2230,18 +2231,19 @@ bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const
 }
 
 struct animationSound_t {
-	idStr clip;
-	idStr sample;
-	idStr shader;
-	int	  offset;
-	int	  first;
-	int	  last;
-	bool  upper;
-	bool  channelEvent;
-	bool  voice;
-	bool  weaponChannel;
-	bool  distant;
-	bool  globalVoice;
+	const char *fireEvent = NULL;
+	idStr		clip;
+	idStr		sample;
+	idStr		shader;
+	int			offset;
+	int			first;
+	int			last;
+	bool		upper;
+	bool		channelEvent;
+	bool		voice;
+	bool		weaponChannel;
+	bool		distant;
+	bool		globalVoice;
 };
 
 struct creatureEffects_t {
@@ -2252,7 +2254,7 @@ struct creatureEffects_t {
 
 static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds,
 								 bool outcast = false, bool arena = false, creatureEffects_t *effects = NULL,
-								 bool *includeHumanoid = NULL ) {
+								 bool *includeHumanoid = NULL, bool cinematic = false ) {
 	idList<byte> events;
 	if ( !Source( assets, path, events ) ) {
 		return false;
@@ -2284,6 +2286,20 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 			}
 		} else if ( clip == "UPPEREVENTS" || clip == "LOWEREVENTS" ) {
 			upper = clip == "UPPEREVENTS";
+			continue;
+		}
+		if ( cinematic && lex.CheckTokenString( "AEV_FIRE" ) ) {
+			animationSound_t cue  = { };
+			cue.clip			  = clip;
+			cue.offset			  = lex.ParseInt( );
+			const int alternate	  = lex.ParseInt( );
+			const int probability = lex.ParseInt( );
+			cue.fireEvent		  = AnimationFireEvent( upper, alternate, probability );
+			if ( !cue.fireEvent || cue.offset < 0 || lex.HadError( ) ) {
+				common->Warning( "jkxQ3Convert: unsupported cinematic fire in %s: %s", path, line.c_str( ) );
+				return false;
+			}
+			sounds.Append( cue );
 			continue;
 		}
 		if ( effects && lex.CheckTokenString( "AEV_EFFECT" ) ) {
@@ -2597,7 +2613,7 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 	if ( scene && scene->settings.GetBool( "events" ) &&
 		 output.Find( "\"models/jk3/" + prefix + "both_cin_", false, modelStart ) >= 0 ) {
 		const idStr directory = idStr( "models/players/" ) + scene->settings.GetString( "bank" ) + "/";
-		if ( !ReadAnimationSounds( assets, directory + "animevents.cfg", sounds ) ||
+		if ( !ReadAnimationSounds( assets, directory + "animevents.cfg", sounds, false, false, NULL, NULL, true ) ||
 			 !Source( assets, directory + "animation.cfg", configuration ) ) {
 			return false;
 		}
@@ -2642,12 +2658,17 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 			}
 			samples = cinema.GetInt( cue.clip );
 		}
-		if ( cue.offset < 0 || cue.offset >= idMath::Abs( samples ) ) {
-			common->Warning( "jkxQ3Convert: invalid %s sound frame %d (%d samples)", cue.clip.c_str( ), cue.offset,
+		const int frame = AnimationCueFrame( samples, cue.offset );
+		if ( !frame ) {
+			common->Warning( "jkxQ3Convert: invalid %s event frame %d (%d samples)", cue.clip.c_str( ), cue.offset,
 							 samples );
 			return false;
 		}
-		const int frame = samples < 0 ? -samples - cue.offset : cue.offset + 1;
+		if ( cue.fireEvent ) {
+			commands.Set( cue.clip,
+						  idStr( commands.GetString( cue.clip ) ) + va( "frame %d event %s\n", frame, cue.fireEvent ) );
+			continue;
+		}
 		const char *command = cue.weaponChannel ? "sound_upper_weapon" : cue.upper ? "sound_upper" : "sound_lower";
 		commands.Set( cue.clip, idStr( commands.GetString( cue.clip ) ) +
 									va( "frame %d %s %s\n", frame, command, cue.shader.c_str( ) ) );

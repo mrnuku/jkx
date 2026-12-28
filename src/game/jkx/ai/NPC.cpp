@@ -2751,6 +2751,8 @@ const idEventDef		AI_HoldUpperAnim( "jkxHoldUpperAnim", NULL, 'd' );
 const idEventDef		AI_PlayUpperAnim( "jkxPlayUpperAnim", "s", 'd' );
 const idEventDef		AI_PlayLowerAnim( "jkxPlayLowerAnim", "s", 'd' );
 static const idEventDef AI_ScepterBeam( "jkxScepterBeam" );
+extern const idEventDef AI_AnimFirePrimary( "jkxAnimFirePrimary" );
+extern const idEventDef AI_AnimFireAlternate( "jkxAnimFireAlternate" );
 const idEventDef		AI_PlayBodyAnim( "playBodyAnim", "s", 'd' );
 const idEventDef		AI_LookTarget( "jkxLookTarget", "s", 'd' );
 const idEventDef		AI_SetNamedEnemy( "setNamedEnemy", "s", 'd' );
@@ -2784,6 +2786,8 @@ EVENT( AI_CaptureGoal, jkxNPC::Event_CaptureGoal )
 EVENT( AI_WatchTarget, jkxNPC::Event_WatchTarget )
 EVENT( AI_SetNamedLeader, jkxNPC::Event_SetNamedLeader )
 EVENT( AI_ScepterBeam, jkxNPC::Event_ScepterBeam )
+EVENT( AI_AnimFirePrimary, jkxNPC::Event_AnimFirePrimary )
+EVENT( AI_AnimFireAlternate, jkxNPC::Event_AnimFireAlternate )
 EVENT( AI_PlayBodyAnim, jkxNPC::Event_PlayBodyAnim )
 EVENT( AI_PlayUpperAnim, jkxNPC::Event_PlayUpperAnim )
 EVENT( AI_PlayLowerAnim, jkxNPC::Event_PlayLowerAnim )

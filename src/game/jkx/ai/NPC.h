@@ -737,6 +737,9 @@ private:
 	void Event_WatchTarget( const char *target );
 	void Event_SetNamedLeader( const char *target );
 	void Event_ScepterBeam( );
+	void Event_AnimFirePrimary( );
+	void Event_AnimFireAlternate( );
+	void AnimationMuzzleJK3SP( bool alternate );
 	void Event_PlayBodyAnim( const char *clip );
 	void Event_PlayUpperAnim( const char *clip );
 	void Event_PlayLowerAnim( const char *clip );

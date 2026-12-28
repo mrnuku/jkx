@@ -412,6 +412,45 @@ void jkxNPC::SetAlternateFire( bool enabled ) {
 static const char *const staffMoves[] = { "", "BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2", "BOTH_TUSKENATTACK3",
 										  "BOTH_TUSKENLUNGE1" };
 
+void jkxNPC::Event_AnimFirePrimary( ) {
+	AnimationMuzzleJK3SP( false );
+}
+
+void jkxNPC::Event_AnimFireAlternate( ) {
+	AnimationMuzzleJK3SP( true );
+}
+
+// AEV_FIRE goes through CG_FireWeapon and CG_Player. Only the effect at
+// the held weapon is requested. Fired would also interrupt charge and play
+// the weapon's attack sound, and WeaponThink would consume a round.
+void jkxNPC::AnimationMuzzleJK3SP( bool alternate ) {
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 || IsHidden( ) ||
+		 g_perfTest_weaponNoFX.GetBool( ) ||
+		 ( IsInVehicle( ) && vehicleController.GetVehicle( )->IsType( jkxEmplaced::Type ) ) ) {
+		return;
+	}
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	if ( weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) {
+		const char *pose = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+		for ( const char *move : staffMoves ) {
+			if ( *move && !idStr::Icmp( pose, move ) ) {
+				return;
+			}
+		}
+	}
+	const idDict *definition = weapon == jkx::weapon_t::WP_NONE ? NULL : jkxWeaponFire::Definition( weapon );
+	if ( !definition ) {
+		return;
+	}
+	const char *effect = jkx::AnimationFlashJK3SP( alternate, definition->GetString( "fx_muzzleflash" ),
+												   definition->GetString( "fx_altmuzzleflash" ) );
+	idVec3		origin;
+	idMat3		axis;
+	if ( effect[ 0 ] && GetAttachedMuzzle( jkxWeaponFire::AttackName( weapon ), origin, axis ) ) {
+		gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, effect, false ), origin, axis );
+	}
+}
+
 bool jkxNPC::StartStaffAttack( const char *attackName, bool lunge ) {
 	if ( health <= 0 || spawnArgs.GetBool( "weapon_none" ) || spawnArgs.FindKey( "staff_move" ) ) {
 		return false;

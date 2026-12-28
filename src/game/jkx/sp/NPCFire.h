@@ -3,6 +3,12 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// CG_Player consumes a single flash, retaining the primary effect if the
+// alternate has no override. An empty effect has no separate sound cue.
+constexpr const char *AnimationFlashJK3SP( bool alternate, const char *primary, const char *secondary ) {
+	return alternate && secondary[ 0 ] ? secondary : primary;
+}
+
 // Q3_SetAim uses atoi and ignores values outside the 1..5 scale.
 constexpr int ScriptAimSP( float value ) {
 	return value >= 1.0f && value < 6.0f ? int( value ) : 0;

@@ -6604,6 +6604,14 @@ Academy SP grounded humanoids sample minor radius 16 LOS alerts every 50 ms for 
 
 Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215 retained model checks, the focused Classic layout assertions, combat policy, saber sweep, BSE math, BSP, Raven text and native Academy environment curve and waterfall fixtures. The broader UI gate stops on the existing connect.rui allowlist omission before the setup checks. Live playback and impaired replay remain pending.
 
+## XC10 cinematic fire
+
+Academy SP `npc.animation-events.sp.owner1` follows Raven d71d53e8 and OpenJK 260c59c2 from `CG_PlayerAnimEventDo` through the primary or alternate weapon event to `CG_FireWeapon` and the player muzzle effect. A zero chance field means guaranteed delivery. The sole retail bank using this operation is `_humanoid_t1_sour`. Its lower `BOTH_CIN_13` offsets 189, 220 and 240 become frames 190, 221 and 241. The native importer checks that the model binds the scene clip. Unsupported conditional or upper rows fail explicitly.
+
+Synchronized torso playback cannot double the lower command. The Academy campaign NPC resolves the equipped muzzle at delivery and uses the primary effect if no alternate is defined. This preserves charge, ammunition and combat ownership. Outcast and arena banks never opt in. Native fixtures cover frame mapping, hold and channel suppression and effect selection.
+
+The scene remains blocked. Academy cast conversion must bind the armed `npc_fakeChewbaccaIntro` actor and intro script before live verification of three flashes without shots. The separate missing hand-loss sounds have no replacement.
+
 ## XC5 gait and events
 
 Raven 85f58467 and d71d53e8 select the SP gait in PM_SetAnimFinal. Academy scales supported forward loops. JKX keeps campaign rate and blend decisions with UpdateGait and native floor placement. Neither a changed scale nor a stalled frame starts a new contact. JK2MP has no corresponding arena NPC gait. In Academy MP, CG_SetLerpFrameAnimation keeps the cycle across rate changes without a flip. The old effective start rounded phase divided by rate. ApplyNetworkAnimations now retains the original start, signed phase offset and rate for looping NPC legs and torso. Restart on a new start or after stale teardown. Q4 owns interpolation, blending and joint evaluation. Compare JKX_NPC_CONTACT ankle height, support and phase on both peers at XC11. The source change alone cannot establish boot clearance.

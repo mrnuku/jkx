@@ -1003,6 +1003,9 @@ static bool FrameCommandIsPresentation( int type ) {
 	}
 }
 
+extern const idEventDef AI_AnimFirePrimary;
+extern const idEventDef AI_AnimFireAlternate;
+
 static idCVar cg_reliableAnimSounds( "cg_reliableAnimSounds", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 									 "Recover skipped Outcast campaign animation sounds within a clip" );
 
@@ -1046,7 +1049,12 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 			// animations, including gameplay events and AI footstep callbacks.
 			const bool hiddenActor = ent && ent->IsHidden( ) && ( !gameLocal.isMultiplayer || academyNPC ) &&
 									 ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( idActor::Type );
-			const bool lower = command.type == FC_SOUND_LOWER || command.type == FC_JKX_EFFECT_LOWER;
+			// The Academy cinematic bank authors AEV_FIRE in LOWEREVENTS.
+			// A synchronized torso copy must not deliver the same flash.
+			const bool fire	 = command.type == FC_EVENTFUNCTION && command.string &&
+							   ( !command.string->Icmp( AI_AnimFirePrimary.GetName( ) ) ||
+								 !command.string->Icmp( AI_AnimFireAlternate.GetName( ) ) );
+			const bool lower = command.type == FC_SOUND_LOWER || command.type == FC_JKX_EFFECT_LOWER || fire;
 			if ( !owner.Accepts( upperSound || upperEffect, lower, step, hiddenActor ) ) {
 				continue;
 			}

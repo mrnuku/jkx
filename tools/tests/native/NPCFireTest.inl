@@ -1,5 +1,10 @@
 #include "src/game/jkx/sp/NPCFire.h"
 
+static_assert( jkx::AnimationFlashJK3SP( false, "primary", "alternate" )[ 0 ] == 'p' );
+static_assert( jkx::AnimationFlashJK3SP( true, "primary", "alternate" )[ 0 ] == 'a' );
+static_assert( jkx::AnimationFlashJK3SP( true, "primary", "" )[ 0 ] == 'p' );
+static_assert( !jkx::AnimationFlashJK3SP( false, "", "alternate" )[ 0 ] );
+
 static_assert( jkx::NavGoalFireSP( true, false, false, false, true ) );
 static_assert( jkx::NavGoalFireSP( true, false, false, true, false ) );
 static_assert( !jkx::NavGoalFireSP( true, false, false, false, false ) );
