@@ -1392,3 +1392,7 @@ Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215
 ### CL4 levitation
 
 [Shared ascent](jkx-player-source-inventory.md#cl4-shared-ascent) covers velocity and authored heights in all four variants. Resource drain and jump release stay with the campaign and prediction owners. No change to charged launches or Force allocation.
+
+### CL9 arena Grip and hilt eligibility
+
+The Academy arena owner now evaluates absorption before saber-special rejection and drains held Grip before action. The shared caster still supplies the same eligibility fields and command clock. Keep the deadline inclusive for absorption, strict for the debit, and preserve Outcast conversion during the action (ff0ab7e518).

@@ -4,6 +4,18 @@
 #include "../weapon/SaberMoveData.h"
 
 namespace jkx {
+// Academy borrows FP_PULL's unused debounce for the sustained cost.
+// The debit precedes DoGripAction and stops the hold on the last point.
+constexpr bool DrainGripJK3MP( int now, int &deadline, int &energy ) {
+	if ( deadline < now ) {
+		deadline = now + 100;
+		if ( energy > 0 ) {
+			--energy;
+		}
+	}
+	return energy > 0;
+}
+
 // BG_SaberInSpecial is a move test, independent of the current animation.
 constexpr bool SaberInSpecialJK3MP( saberMoveName_t move ) {
 	return ( move >= LS_A_BACKSTAB && move <= LS_A_FLIP_SLASH ) ||

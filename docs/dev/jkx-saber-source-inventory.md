@@ -5414,3 +5414,7 @@ Only Outcast calls SaberJumpAttack inside SelectSaberSpecialMP. The cut conversi
 ### CL8 Academy hilt and strike ownership
 
 EquippedSaber resolves the campaign player or the arena mp_sabers binding. KataJK3 chooses the fallback after the separate gesture and equipment gates. Compare d71d53e8 bg_pmove.cpp at 12279 and bg_saber.c at 3003. SaberMovePowerJK3 shares the base and matching special windows from bg_panimate.cpp at 514 and w_saber.c at 2859. Retain the distinct flip, dual spin startup, spin strength, roll, defense and default powers. See 90c80d4030, 6d6627bc1f and d6db5d2e4d.
+
+### CL9 arena hilt separation
+
+Academy owns partial ignition checks, the Force restriction on holstered hilts, flight sounds, smashing, deflection and knock-out. The shared SpinningHiltMP remains reachable from both games through PresentReturnPulse and the active flight presentation. Preserve the Outcast hand-distance branch and Academy returnDamage decision. The disarmed entity remains authoritative (01e4f26721).

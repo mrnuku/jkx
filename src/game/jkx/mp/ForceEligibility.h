@@ -10,12 +10,6 @@ constexpr int EffectiveForceRankMP( int power, int baseLevel, int side, bool enl
 	return enlightened && ( !forcePowerSide[ power ] || forcePowerSide[ power ] == side ) ? 3 : baseLevel;
 }
 
-// PM_Weapon resets saberHolstered on switching away from a saber.
-// WP_ForcePowerUsable checks that field, not the current weapon slot.
-constexpr bool RestrictHiltJK3MP( bool equipped, bool lit, bool partial ) {
-	return !equipped || ( lit && !partial );
-}
-
 struct forceUseMP_t {
 	bool academy;
 	bool suppressed;
@@ -62,13 +56,6 @@ struct forceUseMP_t {
 			   ( power != forceLoadout_t::Push && power != forceLoadout_t::Pull && power != forceLoadout_t::Telepathy &&
 				 power != forceLoadout_t::Grip && power != forceLoadout_t::Lightning &&
 				 power != forceLoadout_t::Drain );
-	}
-
-	// Academy rejects Grip outright before the saber-special check and
-	// before paying for the cast. Outcast converts it in DoGripAction.
-	constexpr bool GripAbsorbed( int power, bool ysalamiri, int absorbUntil, int now ) const {
-		return academy && power == forceLoadout_t::Grip && !ysalamiri && CanUseFPNow( power ) && absorbUntil > 0 &&
-			   absorbUntil >= now;
 	}
 
 	// ForcePowerUsableOn is consulted again while holding Grip. The

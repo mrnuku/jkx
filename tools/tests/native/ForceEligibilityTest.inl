@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/mp/ForceEligibility.h"
+#include "src/game/jkx/jk3mp/ForceEligibility.h"
 
 namespace {
 constexpr bool ForceEligibilityMP( bool academy ) {
