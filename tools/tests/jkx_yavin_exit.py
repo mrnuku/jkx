@@ -8,6 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
+from convert_kejim_campaign import compiled_geometry_crc
 from convert_yavin import PROFILE, RUNTIME, map_dependencies, native_run, scene_entities
 
 
@@ -67,6 +68,8 @@ def check_bindings(maps):
 
 
 def check_ceremony(maps):
+    if len({compiled_geometry_crc(maps / f"academy1.{ext}") for ext in ("proc", "cm", "aas32")}) != 1:
+        raise ValueError("Academy ceremony navigation and geometry differ")
     script = (maps / "academy1.script").read_text(encoding="ascii")
     functions = Counter(re.findall(r"^void (\w+)\( entity owner \)", script, re.M))
     rows = map_dependencies("academy1", maps, scene_entities("academy1", maps))
@@ -91,6 +94,11 @@ def check_ceremony(maps):
     if bound != {"start": 1, "spawn": 21, "runner": 2} or functions["icarus_skip_runner_45"] != 1:
         raise ValueError(f"Incomplete ceremony entry points {bound}")
     game = maps.parents[1]
+    definitions = (game / "def/jk3_academy1_cast.def").read_text(encoding="utf-8")
+    profiles = Counter(re.findall(r"^entityDef\s+(\w+)", definitions, re.M))
+    actors = re.findall(r'^"def_spawn_actor" "([^"]+)"', (maps / "academy1.map").read_text(encoding="utf-8"), re.M)
+    if len(actors) != bound["spawn"] or any(profiles[name] != 1 for name in actors):
+        raise ValueError(f"Unresolved Academy ceremony cast: {Counter(actors)}")
     captions = (game / "lipsync/jk3_academy1_captions.lipsync").read_text(encoding="ascii")
     cues = re.findall(r'lipSync sound/jk3/academy1_cue_(\d+)\s*\{\s*text "(#str_\d+)"', captions)
     if sorted(int(i) for i, _ in cues) != list(range(15)) or len({key for _, key in cues}) != 15:
@@ -212,6 +220,9 @@ def verify(mode, log):
         raise RuntimeError("Missing Yavin encounter dependencies")
     if mode not in ("puzzle", "crossing"):
         log, transition, ceremony = log.partition("Map: jk3/academy1")
+        intro = ceremony.partition("Map: jk3/yavin2")[0]
+        if re.search(r"cannot spawn 'cin_academy1_|JKX_SOURCE_AFFECT_EMPTY|JKX_CAMERA_\w+_INVALID", intro):
+            raise RuntimeError("Missing Academy ceremony actor or camera binding")
         if not transition or not any(marker in ceremony for marker in (
             "configured compiled map 'jk3/yavin2'", "Map: jk3/yavin2"
         )):
@@ -340,10 +351,14 @@ void pull() {
 """, encoding="ascii")
         cfg.write_text("\n".join(commands(args.mode)), encoding="ascii")
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+        command = ["+exec", "configs/" + cfg.name]
+        if args.mode == "ceremony":
+            command = ["+set", "in_mouse", "0", "+set", "in_joystick", "0", "+set", "r_screen", "1",
+                       "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720", *command]
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         780, cinematics=args.mode != "pull", visible=True,
-                         render_api="vulkan" if args.delay_landing or args.mode in ("patrol", "pull", "puzzle") else "gl")
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command,
+                         780, cinematics=args.mode != "pull", visible=args.mode != "ceremony",
+                         render_api="vulkan" if args.delay_landing or args.mode in ("patrol", "pull", "puzzle", "ceremony") else "gl")
         print(PROFILE / f"jkx/logs/{label}.log")
         verify(args.mode, log)
         if args.delay_landing:

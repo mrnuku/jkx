@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from convert_kejim_campaign import (bake_scene_grid, collect_campaign_batch, export_movement_media,
+from convert_kejim_campaign import (bake_scene_grid, collect_campaign_batch, compiled_geometry_crc, export_movement_media,
                                     native_run, require_file)
 from jkx_sources import retail_archives
 from loose_map import digest as loose_digest, guard as guard_loose_map, review
@@ -1128,7 +1128,43 @@ def publish_duelists(base, run, *, gaits_only=False):
     print("Academy duelist skins", len(jobs), "published files", len(keys))
 
 
-def publish_followup_cast(base, run, ceremony=False, portraits=False):
+def ceremony_dependencies(base, run):
+    """Complete a loose survey export without replacing geometry or editor work."""
+    installed = RUNTIME / "jkx"
+    game = PROFILE / "jkx"
+    scene = Path("maps/jk3/academy1")
+    for suffix in (".map", ".script", ".proc", ".cm"):
+        key = scene.with_suffix(suffix)
+        require_file(installed / key)
+        if (game / key).exists():
+            raise FileExistsError(f"Conversion profile shadows the staged scene: {key}")
+    crc = compiled_geometry_crc(installed / scene.with_suffix(".proc"))
+    if compiled_geometry_crc(installed / scene.with_suffix(".cm")) != crc:
+        raise ValueError("Academy1 collision and geometry differ")
+    navigation = installed / scene.with_suffix(".aas32")
+    build_navigation = not navigation.exists()
+    if navigation.resolve() != navigation:
+        raise FileExistsError(navigation)
+    if build_navigation:
+        run("academy1-navigation", ["+runAAS", "-type", "aas32", "-playerFlood", "jk3/academy1"])
+    if compiled_geometry_crc(navigation) != crc:
+        raise ValueError("Academy1 navigation and geometry differ")
+    receipt = ROOT / ".tmp/jkx/academy1-published.json"
+    previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
+    if build_navigation:
+        previous[navigation.relative_to(installed).as_posix()] = sha256(navigation.read_bytes()).hexdigest()
+    keys = campaign_assets(base, run, "captions", "academy1")
+    for key in keys:
+        target = installed / key
+        if target.resolve() != target or (target.exists() and
+                sha256(target.read_bytes()).hexdigest() != previous.get(key) and
+                target.read_bytes() != (game / key).read_bytes()):
+            raise FileExistsError(target)
+    promote_scene(game, installed, keys, previous, receipt)
+    publish_followup_cast(base, run, ceremony=True, missing_only=True)
+
+
+def publish_followup_cast(base, run, ceremony=False, portraits=False, missing_only=False):
     task = "ceremony" if ceremony else "followup"
     prefix = "academy1" if ceremony else "y1b"
     game = PROFILE / "jkx"
@@ -1138,9 +1174,20 @@ def publish_followup_cast(base, run, ceremony=False, portraits=False):
         task, prefix = "portraits", "portrait"
         receipt = receipt.with_name("portraits-cast.json")
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
-    for key, digest in previous.items():
-        if sha256((installed / key).read_bytes()).hexdigest() != digest:
+    # A loose scene refresh can remove cast assets while retaining the receipt.
+    # Only verified files already on disk can satisfy a skeletal job.
+    complete = "def/jk3_academy1_cast.def" in previous
+    for key, digest in list(previous.items()):
+        target = installed / key
+        if target.resolve() != target or not target.is_relative_to(installed) or ".." in Path(key).parts:
+            raise ValueError(f"Invalid cast asset {key}")
+        if not target.exists():
+            del previous[key]
+            complete = False
+        elif sha256(target.read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed cast asset {key}")
+    if ceremony and missing_only and complete:
+        return
     plan, = campaign_assets(base, run, task + "-plan")
     commands = []
     expected = []
@@ -1615,7 +1662,7 @@ def main():
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
     args = parser.parse_args()
-    if args.map == "academy1" and args.step not in ("refresh", "refresh-script", "scene", "compile", "grid", "restore-grid", "ceremony-cast", "inventory", "publish"):
+    if args.map == "academy1" and args.step not in ("refresh", "refresh-script", "scene", "compile", "grid", "restore-grid", "ceremony-cast", "dependencies", "inventory", "publish"):
         parser.error("unsupported academy1 operation")
     base = args.academy.resolve(strict=True)
     if args.step == "thermal" and args.title != "jk2":
@@ -1630,10 +1677,11 @@ def main():
     def run(label, command):
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=args.step != "footsteps",
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800,
+                         visible=args.step not in ("footsteps", "ceremony-cast", "dependencies"),
                          cinematics=args.step in ("grid", "restore-grid"),
                          render_api="vulkan" if args.step in (
-                             "footsteps",
+                             "footsteps", "ceremony-cast", "dependencies",
                              "duelists", "duelist-profiles", "capture-bindings", "player-bindings",
                              "character-refresh", "sabers", "refresh-script", "hit-feedback", "body-effects",
                          ) or label in (
@@ -1884,6 +1932,9 @@ def main():
             publish_campaign(base, run, "presentation", "jk3-presentation.json")
         return
     if args.step == "dependencies":
+        if args.map == "academy1":
+            ceremony_dependencies(base, run)
+            return
         if args.map != "yavin1":
             parser.error("Only yavin1 has a publication receipt")
         publish_dependencies()
@@ -2090,6 +2141,9 @@ def main():
             require_file(PROFILE / "jkx" / key)
             promote_scene(PROFILE / "jkx", RUNTIME / "jkx", [key], previous, receipt)
             return
+        if stem == "academy1":
+            # The intro waits on signals from its cast before each camera cut.
+            publish_followup_cast(base, run, ceremony=True, missing_only=True)
         run(f"{stem}-scene", CONVERT + ["scene", str(src), "0", stem, str(base), *SCENE_OPTIONS])
         require_file(maps / f"{stem}.map")
         require_file(maps / f"{stem}.script")

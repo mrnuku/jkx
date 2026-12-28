@@ -732,7 +732,9 @@ The Academy-only sequence uses player start 75 → t397 → runner 45. Runner 24
 
 On 2026-12-15 the staged [exit fixture](../../tools/tests/jkx_yavin_exit.py) verified the Yavin1b outro skip, actual Academy map load, retained Jaden configuration and authored intro skip. The combined checkpoint run used controlled positions and damage to exercise the switch (frame 0 to 4), door (120 units), troopers and cultist. All 22 outro shots ran in order. The normal transition then played all fifteen ceremony speech cues in sequence and reached all eight actor goals. Both routes requested jk3/yavin2. The opening intro skip also entered Yavin1b. The campaign audit resolved both ceremony runners and the fixture checked 60 translated cue entries. That destination is not staged, so its activation and subsequent progression remain unverified. These checks cover script execution, not visual or audio fidelity.
 
-With Yavin actors, common assets and duelists staged, use tools/build/convert_yavin.py with --map academy1 --bounces 1 and the installed --academy and --q4 paths. Run ceremony-cast, scene, compile, grid and publish in order. Use the exit fixture's bindings, ceremony, skip and chain modes for repeat checks.
+With Yavin actors, common assets and duelists staged, use `tools/build/convert_yavin.py` with `--map academy1 --bounces 1` and the installed `--academy` and `--q4` paths. Run `scene`, `compile`, `grid` and `publish` in order. Scene export checks the ceremony cast and rebuilds missing dependencies. Use `ceremony-cast` for an explicit cast refresh.
+
+For an existing loose Academy1 survey export, run `--map academy1 dependencies` to supply the cast, captions and missing humanoid navigation without rebuilding geometry or lighting. The opening camera waits for Luke's first speech task to signal the next cut. A valid runner alone cannot advance it. Use the exit fixture's bindings, ceremony, skip and chain modes for repeat checks.
 
 #### Animated response speakers · 2026-12-15
 
