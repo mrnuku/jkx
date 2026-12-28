@@ -1510,6 +1510,20 @@ int main() {
         s.HandleRetainedSessionRequest(page,"jkMixer");
         s.HandleRetainedSessionRequest(page,"settingsBack");
         CHECK(page->state["jk.defer"]=="0" && page->state["jk.video"]=="1" && page->state["jk.dirty"]=="0");
+        CHECK(page->state["jk.tail"].empty());
+        page->SetStateBool("jk.arena", true);
+        video(21);
+        s.HandleRetainedSessionRequest(page,"jkMixer");
+        CHECK(page->state["jk.defer"]=="1" && page->state["jk.tail"]=="jkMixer");
+        applyAudio.sounds.clear();
+        s.menuSoundWorld=&applyAudio;
+        s.HandleRetainedSessionRequest(page,"settingsBack");
+        CHECK(page->state["jk.defer"]=="0" && page->state["jk.mix"]=="1" && page->state["jk.tail"].empty());
+        const auto button = title==3 ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
+        CHECK(applyAudio.sounds.size()>=2 && applyAudio.sounds[0]==button && applyAudio.sounds[1]==button);
+        s.menuSoundWorld=nullptr;
+        page->SetStateBool("jk.arena", false);
+        video(0);
         video(21);
         Session_CampaignVideo(page, title==3, 1);
         CHECK(cvarSystemObject.strings["r_mode"]==oldMode && page->state["jk.dirty"]=="0");
@@ -1618,6 +1632,19 @@ int main() {
         page->SetStateInt("jk.deviceTitle",title);
         s.HandleRetainedSessionRequest(page,"controlsBack");
         CHECK(s.guiActive==page && page->named.back()=="jkReturnDevices" && page->state["jk.bindTitle"]==std::to_string(title));
+        page->SetStateInt("jk.bindGroup", 0);
+        s.UpdateRetainedSettingsPage();
+        commonObject.time += 1;
+        s.UpdateRetainedSettingsPage();
+        CHECK(page->State().GetInt("jk.fadeStep") == (title == 3 ? 1 : 0));
+        for (int step=0; step<12; ++step) {
+            commonObject.time += 100;
+            s.UpdateRetainedSettingsPage();
+        }
+        CHECK(page->State().GetInt("jk.fadeStep") == (title == 3 ? 10 : 0));
+        page->SetStateInt("jk.bindGroup", 3);
+        s.UpdateRetainedSettingsPage();
+        CHECK(page->State().GetInt("jk.fadeStep") == (title == 3 ? 1 : 0));
         page->state["jk.route"]=route;
         s.retainedControlsCapture=3;
         s.HandleRetainedSessionRequest(page,"campaignMenu");
@@ -2142,6 +2169,17 @@ int main() {
         auto* controls = s.guiRetainedControls;
         CHECK(s.guiActive == controls && controls && controls->State().GetBool("jk.arena"));
         CHECK(controls->State().GetInt("jk.bindTitle") == (academy ? 3 : 2) && controls->named.back() == "jkBindings");
+        s.UpdateRetainedSettingsPage();
+        CHECK(controls->State().GetInt("jk.fadeStep") == 0);
+        controls->SetStateString("jk.route", "rules");
+        s.HandleRetainedSessionRequest(controls, "campaignMenu");
+        if (academy) {
+            CHECK(s.guiActive == controls);
+        } else {
+            CHECK(s.guiActive == page && state["play.page"] == "0" && state["play.heading"] == "Unlimited");
+            panel("controls");
+            CHECK(s.guiActive == controls);
+        }
         controls->SetStateString("jk.route", "play");
         s.HandleRetainedSessionRequest(controls, "campaignMenu");
         CHECK(s.guiActive == page && page->State().GetBool("play.academy") == academy);
@@ -7372,6 +7410,12 @@ def main() -> int:
             yield from page_nodes(child)
 
     setup = {node["id"]: node for node in page_nodes(settings_document["root"])}
+    # The second arena tab switches from Rules to Profile in Academy.
+    for nodes, panel in ((setup, "setup"), ({node["id"]: node for node in page_nodes(controls_document["root"])}, "bindings-arena")):
+        for title, route, absent, x, y in ((2, "rules", "profile", 245, 115), (3, "profile", "rules", 170, 126)):
+            assert f"jk{title}-{panel}-{absent}" not in nodes
+            props = nodes[f"jk{title}-{panel}-{route}"]["properties"]
+            assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y, 130, 24)]
     for suffix, x, y, w, h in (
         ("2-setup-background", 300, 171, 300, 250), ("3-setup-background", 260, 185, 340, 225),
         ("2-setup-video1-19-strip", 305, 211, 300, 20), ("3-setup-video1-19-strip", 260, 218, 340, 14),

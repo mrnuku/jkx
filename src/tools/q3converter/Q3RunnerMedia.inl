@@ -1,4 +1,5 @@
 #include "Q3RunnerDeath.inl"
+#include "Q3RunnerLinked.inl"
 
 // Both campaign AT-ST side cannons use a single graph for flesh and walls.
 // The light, report and burn mark have independent cull ranges. In particular
@@ -388,6 +389,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		TRACE_BEAM,
 		ELECTRICITY,
 		ARC,
+		SPARK_CALLS,
+		BOLT,
+		FLASH_ARC,
 		BEAM_TRAIL,
 		DOME,
 		TRACTOR,
@@ -452,7 +456,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/water_mist", PARTICLES, true, true, true },
 												{ "env/coolant", PARTICLES, true, false, true },
 												{ "env/green_shot_spray", SHOT_SPRAY, true, false, true },
-												{ "env/red_shot_spray", SHOT_SPRAY, true, false, true },
+												{ "env/red_shot_spray", SHOT_SPRAY, true, true, true },
 												{ "env/electricity", ELECTRICITY, true, true },
 												{ "smoke", SMOKE, true, false, true },
 												{ "volumetric/droid_smoke", SMOKE, false, true, true },
@@ -494,7 +498,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/kejim_bolts", ARC, true, false, true },
 												{ "env/small_electricity", ARC, true, true, true },
 												{ "env/small_electricity2", ARC, false, true, true },
-												{ "env/beam", BEAM_TRAIL, true, false, true },
+												{ "env/beam", BEAM_TRAIL, true, true, true },
 												{ "env/tie_death", MOVING_MODEL, true, false, true },
 												{ "env/rockfall_noshake", MOVING_MODEL, false, true, true },
 												{ "small_chunks", CHUNK_BURST, true, false, true },
@@ -540,7 +544,18 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "volumetric/black_smoke2", EXPLOSION, false, true, true },
 												{ "explosions/wall_break", EXPLOSION, false, true, true },
 												{ "explosions/hugeexplosion3", PROBE_EXPLOSION, false, true, true },
-												{ "chunks/chain", EXPLOSION, false, true, true } };
+												{ "chunks/chain", EXPLOSION, false, true, true },
+												{ "spark_explosion", SPARK_CALLS, true, false, true },
+												{ "saber/blood_sparks", SPARK_CALLS, true, false, true },
+												{ "env/shaft_core", FLASH_ARC, true, false, true },
+												{ "force/lightning", FLASH_ARC, false, true, true },
+												{ "env/veryelectric", ARC, false, true, true },
+												{ "env/tractor_beam", ARC, false, true, true },
+												{ "env/lbolt1", BOLT, false, true, true },
+												{ "env/hevil_bolt", BOLT, false, true, true },
+												{ "env/tasbolt", BOLT, false, true, true },
+												{ "env/tasbolt1", BOLT, false, true, true },
+												{ "env/fire_wall", EXPLOSION, true, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -633,6 +648,15 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 					break;
 				case ARC:
 					ok = ExportRunnerArcs( assets, root, entry.path, work, output, owned );
+					break;
+				case SPARK_CALLS:
+					ok = ExportRunnerSparkCalls( assets, root, entry.path, work, output, owned );
+					break;
+				case BOLT:
+					ok = ExportRunnerBolt( assets, root, entry.path, work, output, owned );
+					break;
+				case FLASH_ARC:
+					ok = ExportRunnerFlashArc( assets, root, entry.path, work, output, owned );
 					break;
 				case BEAM_TRAIL:
 					ok = ExportRunnerBeamTrail( assets, root, entry.path, work, output, owned );

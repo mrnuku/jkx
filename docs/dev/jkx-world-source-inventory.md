@@ -5469,3 +5469,9 @@ Native runner export covers 12 additional graphs at four Outcast and 37 Academy 
 ### XL424 Arena controls and NPC playback
 
 Both SP FxScheduler implementations evaluate absolute velocity independently of absolute acceleration, including radial bursts. Preserve BSE defaults outside Raven emitters. Fourteen additional graph names cover five Outcast and eleven Academy placements. Waterspray starts its steam child on fourth-stage contact. Check Korriban wall dust and PNG chains, t1_surprise single contact and yavin_final light after conversion. Bolt endpoints and nested spark_explosion remain partial.
+
+### XL425 Controls and actor effects
+
+Runner graphs now dispatch linked sparks, blood sparks, shaft arcs and traced Academy bolt endpoints. Preserve child count and delay in native conversion and BSE. Dispatch inventory covers 1,184 of 1,184 Academy and 558 of 559 Outcast placements including specialized Kejim handlers. The asset owner must locate explode1 for yavin_courtyard. Check visible endpoint clipping and nested playback in both campaigns. Dispatch counts alone cannot verify rendering.
+
+Academy MP arena staging published 11,924 files after preserving multipart skins and budgeting for the full standalone cast. Four specialist checks passed including all twelve multipart student models. Native conversion accounted for 594,834,607 output bytes. The two-client Vulkan infantry fixture passed on Pit MP contact with staged DLL SHA-256 304F68FB8A46326D49469AAFF14CABC5930516FBA7B3995F278B4D393590B443. The server recorded seven stormtrooper E-11 shots at 2299 to 2300 units per second and damage 10, 25 commander repeater shots and seven officer flechette shots. Both observers including the late joiner received BOTH_ATTACK3 on channel 1 for all three. This qualifies the arena infantry profile. Test scoped and cancelled guided attacks and individual remote sound counts separately.

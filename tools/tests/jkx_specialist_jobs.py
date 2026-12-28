@@ -10,6 +10,59 @@ from stage_academy_specialists import DEST, local_outputs, SHARED, TASKS
 
 
 class SpecialistJobs(unittest.TestCase):
+    def test_specialist_media(self):
+        for scene, declaration, _ in TASKS.values():
+            pattern = local_outputs(scene, declaration)
+            self.assertTrue(pattern.fullmatch(f"effects/jk3/{scene}_quake_smaller.fx"))
+            self.assertEqual(bool(pattern.fullmatch("sound/jk3/arena_npc_shadowtrooper_cloak.wav")), scene == "arena")
+            self.assertFalse(pattern.fullmatch("sound/jk3/jk3_arena_npc_shadowtrooper_custom.wav"))
+
+    def test_optional_ignition(self):
+        from stage_academy_specialists import validate_export
+        sample = "WARNING: ^1jkxQ3Convert: boba_fett has no Academy ignition sample sound/effects/combustfire.mp3"
+        complete = "\njkxQ3Convert: exported arena cast\n"
+        inactive = "WARNING: ^1jkxQ3Convert: inactive arena cue models/players/rancor/animevents.cfg BOTH_RUN2 17\n"
+        validate_export("arena", "exported arena cast", inactive + sample + complete, "test")
+        for log in (sample, sample + ".other" + complete, sample + complete + "WARNING: jkxQ3Convert: failed"):
+            with self.assertRaises(RuntimeError):
+                validate_export("arena", "exported arena cast", log, "test")
+
+    def test_partial_loose_install(self):
+        from tempfile import TemporaryDirectory
+        from stage_academy_specialists import installed_assets, digest, WORK
+        scene, decl, _ = TASKS["arena-actors"]
+        pattern = local_outputs(scene, decl)
+        shared = "textures/jkx/test.jpg"
+        with TemporaryDirectory(dir=WORK) as tmp:
+            root = Path(tmp).resolve()
+            image = root / shared
+            image.parent.mkdir(parents=True)
+            image.write_bytes(b"original")
+            receipt = {decl: "missing", shared: digest(image)}
+            self.assertEqual(installed_assets(root, receipt, pattern), {shared: receipt[shared]})
+            with self.assertRaises(ValueError):
+                installed_assets(root, {"saves/unknown.save": "missing"}, pattern)
+            image.write_bytes(b"edited")
+            with self.assertRaises(ValueError):
+                installed_assets(root, receipt, pattern)
+            self.assertEqual(image.read_bytes(), b"edited")
+
+    def test_arena_multipart_students(self):
+        declarations = DEST / TASKS["arena-actors"][1]
+        if not declarations.is_file():
+            self.skipTest("Academy arena cast is not staged")
+        # jedi_random.npc pairs two distinct head|torso|lower combinations per rig.
+        cast = declarations.read_text()
+        for rig in ("hf", "hm", "kdm", "rm", "tf", "zf"):
+            with self.subTest(rig=rig):
+                for variant in (1, 2):
+                    role = f"jedi_{rig}{variant}"
+                    name = f"jk3_arena_npc_{role}"
+                    actor = re.search(rf"entityDef\s+{name}\s*\{{([^}}]+)", cast)
+                    self.assertIsNotNone(actor)
+                    self.assertIn(f'"model" "{name}_model"', actor[1])
+                    self.assertTrue((DEST / f"models/jk3/arena_npc_{role}.md5mesh").is_file())
+
     def test_arena_recovery_clips(self):
         declarations = DEST / TASKS["arena-actors"][1]
         if not declarations.is_file():

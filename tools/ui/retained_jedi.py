@@ -875,6 +875,10 @@ def campaign_bindings(doc, root):
         "then": [{"op": "focus", "control": "jk3-bindings-devices"}],
         "else": [{"op": "focus", "control": "jk2-bindings-devices"}]}]
     doc.state["jk.bindTitle"] = {"type": "number", "initial": 0}
+    doc.state["jk.bindAlpha"] = {"type": "number", "initial": 0}
+    doc.state["jk.fadeGroup"] = {"type": "number", "initial": -1}
+    doc.state["jk.fadeStep"] = {"type": "number", "initial": 0}
+    doc.state["jk.fadeNext"] = {"type": "number", "initial": 0}
     doc.state["jk.bindGroup"] = {"type": "number", "initial": 0}
     title = _s("jk.bindTitle")
     stock = _eq(title, 0)
@@ -941,7 +945,16 @@ def campaign_bindings(doc, root):
         doc.bind(ident + ".hint", hint["id"], "display", _sel(active, "block", "none"))
         layers.append(hint)
         if strip:
-            light = picture(ident + "-strip", "", {**FULL, "pointer-events": keyword("none")}, fit="fill")
+            # Item_TextColor advances foreColor before applying focusColor.
+            # Only Academy's campaign page resets group alpha on selection.
+            if ja and not mp:
+                for child in node["children"]:
+                    if "text" in child["properties"]:
+                        child["properties"]["opacity"] = number(1)
+                        doc.bind(child["id"] + ".fade", child["id"], "opacity",
+                                 _sel(active, 1, _s("jk.bindAlpha")))
+            strip_box = rect(0, 0, 340, 20) if ja and not mp else FULL
+            light = picture(ident + "-strip", "", {**strip_box, "pointer-events": keyword("none")}, fit="fill")
             doc.bind(ident + ".strip", light["id"], "image",
                      _sel(_and(visible, active), f"q4-decl/jk{game}/controls/menu_blendbox", ""))
             node["children"].insert(0, light)
@@ -1031,12 +1044,39 @@ def campaign_bindings(doc, root):
             tab = prefix + str(section)
             top = 185 + 24 * pos if ja else 173 + 30 * pos
             tint = [1, .682, 0, 1] if ja else [.65, .65, 1, 1]
-            caption = text(tab + "-label", f"#str_{base + heading}", rect(0, 0, 170, 24), tint, "right", 21)
+            # Academy SP moves a single oversized glow. The MP page uses
+            # individual glows extending ten units past their hit regions.
+            wide = ja and not mp and section == 0
+            left = (60 if wide else 80) if ja else 120
+            width = 200 if wide else 170
+            label_box = rect(0, 2 if ja else 5, width - (10 if wide or (ja and mp) else 0), 24)
+            caption = text(tab + "-label", f"#str_{base + heading}", label_box, tint, "right", 21)
             first_control = f"jk-bind-{15 * section}-{game}{suffix}" if lines and section != 6 else f"{prefix}input-{9 if section == 6 else 0}"
-            entry = button(tab, rect(80 if ja else 120, top, 170, 24 if ja else 30), [caption], [
+            entry = button(tab, rect(left, top, width, 24 if ja else 30), [caption], [
                 {"op": "setState", "values": {"jk.bindGroup": section}}, *change(0),
                 {"op": "focus", "control": first_control}])
-            layers.append(describe(entry, base + (201 if mp and section in (3, 5) else heading + 1), False))
+            detail = base + (201 if mp and section in (3, 5) else heading + 1)
+            glow_box = (rect(0, 0, 180, 24) if mp else rect(40 - left, -1, 220, 26)) if ja else FULL
+            glow = picture(tab + "-glow", "", {**glow_box, "pointer-events": keyword("none")}, fit="fill")
+            doc.bind(tab + ".glow", glow["id"], "image",
+                     _sel(visible, f"q4-decl/jk{game}/controls/menu_blendbox2", ""))
+            entry["children"].insert(0, glow)
+            # The two Force tabs share a description but have separate focus.
+            selected = _eq(_s("jk.bindGroup"), section)
+            white = text(tab + "-selected", f"#str_{base + heading}", label_box, [1, 1, 1, 1], "right", 21)
+            for child, active in ((caption, False), (white, True)):
+                child["properties"]["display"] = keyword("none")
+                doc.bind(child["id"] + ".visible", child["id"], "display",
+                         _sel(selected, "block" if active else "none", "none" if active else "block"))
+            entry["children"].append(white)
+            glow["properties"]["opacity"] = number(0)
+            entry["control"]["states"] = doc.states(tab + "-selection", {
+                state: [(glow["id"], "opacity", number(1 if focused else 0)),
+                        (caption["id"], "color", colour([1, 1, 1, 1] if focused else tint))]
+                for state, focused in (("default", False), ("hover", True), ("focus", True),
+                                       ("pressed", True), ("disabled", False))
+            })
+            layers.append(describe(entry, detail, False))
             rows = []
             if mp and section == 7:
                 positions = (188, 216, 244, 258, 300, 328, 356, 370) if ja else (191, 211, 231, 251, 311, 331, 351, 371)
@@ -1087,6 +1127,8 @@ def campaign_bindings(doc, root):
                    ("settings", bank + 6, x[3], y), ("exit", bank + 8, 255 if ja else 115, 444)]
             if ja:
                 top.append(("profile", 91211309, x[1], y))
+            else:
+                top.append(("rules", bank + 2, x[1], y))
         elif ja:
             top.append(("back", 91210100, 59, 444))
         for route, key, left, line in top:
@@ -1501,7 +1543,7 @@ def setup_pages(doc, stock_nodes):
                                   {"op": "action", "action": "settingsDefaults"}]
     doc.events["onDeactivate"].append({"op": "call", "event": "jk-reset-hide"})
     doc.state["jk.arena"] = {"type": "boolean", "initial": False}
-    for route in ("new", "load", "controls", "exit", "back"):
+    for route in ("new", "load", "controls", "exit", "back", "rules"):
         doc.events["jk-setup-" + route] = [{"op": "setState", "values": {"jk.route": route}},
                                            {"op": "action", "action": "back"}]
     doc.state["jk.driver"] = {"type": "boolean", "initial": False}
@@ -1603,10 +1645,12 @@ def setup_pages(doc, stock_nodes):
         y = 126 if ja else 115
         bank = 91211200 if ja else 90071200
         for route, key, slot, arena in (("new", start, 0, False), ("load", bar + 2, 1, False),
-                                        ("play", bank, 0, True), ("profile", 91211309, 1, True)):
-            if not ja and route == "profile":
+                                        ("play", bank, 0, True), ("profile", 91211309, 1, True),
+                                        ("rules", bank + 2, 1, True)):
+            if (not ja and route == "profile") or (ja and route == "rules"):
                 continue
-            button(route, key, key + 1, (x[slot], y, 130, 24), event="jk-setup-" + ("load" if slot else "new"))
+            destination = {"play": "new", "profile": "load"}.get(route, route)
+            button(route, key, key + 1, (x[slot], y, 130, 24), event="jk-setup-" + destination)
             nodes[-1]["properties"]["display"] = keyword("none")
             doc.bind(prefix + route + ".scope", nodes[-1]["id"], "display",
                      _sel(_s("jk.arena"), "block" if arena else "none", "none" if arena else "block"))

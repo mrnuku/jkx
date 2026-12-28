@@ -2654,10 +2654,27 @@ bool idActor::StartAuthoredDeathRagdoll( int animation, int frame ) {
 		return false;
 	}
 
+	// Choose the settling base that faces the same way as the pelvis, so
+	// the arms do not reach across the body. Keep the actual fall pose
+	// on the animator for StartFromCurrentPose.
+	const char *reference	   = clip->FullName( );
+	int			referenceFrame = frame;
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( figure, "jk3_humanoid" ) ) {
+		idVec3 origin;
+		idMat3 axis;
+		animator.CreateFrame( gameLocal.time, true );
+		if ( GetJointWorldTransform( animator.GetJointHandle( "pelvis" ), gameLocal.time, origin, axis ) ) {
+			const char *base = jkx::RagAnimForPositioningJK3( -axis[ 2 ].z, false );
+			if ( animator.GetAnim( base ) ) {
+				reference	   = base;
+				referenceFrame = 0;
+			}
+		}
+	}
 	// These keys are serialized with the entity, so native AF restore can reconstruct
 	// its declaration from the same reference without another save format field.
-	spawnArgs.Set( "af_reference_anim", clip->FullName( ) );
-	spawnArgs.SetInt( "af_reference_frame", frame );
+	spawnArgs.Set( "af_reference_anim", reference );
+	spawnArgs.SetInt( "af_reference_frame", referenceFrame );
 	af.SetAnimator( &animator );
 	if ( !af.Load( this, figure, true ) ) {
 		spawnArgs.Delete( "af_reference_anim" );

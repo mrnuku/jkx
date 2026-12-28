@@ -2624,3 +2624,7 @@ Academy MP PM_Weapon selects BOTH_ATTACK4 for a scoped disruptor shot before the
 ### XL424 Arena controls and NPC playback
 
 Both campaigns select the controlled humanoid's weapon and backward gait before applying the existing travel conversion. ControlCommand bypasses normal AI animation travel. PM_SetAnimFinal in Academy cuts the blend on reverse clips including BOTH_WALKBACK_STAFF. Match rate when a looping torso rejoins the same leg phase without changing attack channels. Still measure 64 ms contact and the previous 3.70 unit transient boot dip with jkx_npc_stride.py.
+
+### XL425 Controls and actor effects
+
+Academy SP and MP select DEADFLOP positioning from the sampled pose with respective face-up thresholds above 0.1 and zero. Native AF retains the current fall sample. Check newly exported modelDefs and late-join poses. Live-player broadsword simulation remains separate. SP preserves model overlay SOUNDCHAN alongside SOUND at the same sample per NPC_stats.cpp. Check trooper armor clanks and companion clips on fresh assets. The alternate BOTH_CIN_13 FIRE library still needs its cast.

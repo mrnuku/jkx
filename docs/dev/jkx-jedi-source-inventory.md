@@ -1878,3 +1878,7 @@ Outcast NPCs.cfg selects jedi1 for Jedi and JediTrainer, jedi2 for Jedi2. Export
 ### XL422 Controls and contact effects
 
 Academy MP PM_Weapon selects BOTH_ATTACK4 for a scoped disruptor shot before the usual weapon animation. Boba_FireDecide shares the torso request with ordinary infantry and grenadiers only on actual firing. A cancelled guided attempt still has no discharge. Refresh the humanoid library before checking scoped shots, a cancelled hard guided attempt and two-client infantry WEAPON_CUE and E11_LAUNCH at 2300 plus or minus 2 with damage 10. Keep profile credit pending that existing gate.
+
+### XL425 Controls and actor effects
+
+Runner graphs now dispatch linked sparks, blood sparks, shaft arcs and traced Academy bolt endpoints. Preserve child count and delay in native conversion and BSE. Dispatch inventory covers 1,184 of 1,184 Academy and 558 of 559 Outcast placements including specialized Kejim handlers. The asset owner must locate explode1 for yavin_courtyard. Check visible endpoint clipping and nested playback in both campaigns. Dispatch counts alone cannot verify rendering.

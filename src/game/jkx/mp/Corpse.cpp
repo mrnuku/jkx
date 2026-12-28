@@ -420,7 +420,18 @@ void jkxCorpse::PresentFigureJK3MP( ) {
 		}
 		spawnArgs.Set( "death_af", "jk3_humanoid" );
 		spawnArgs.Set( "death_af_base_joint", "pelvis" );
-		spawnArgs.Set( "af_reference_anim", "BOTH_STAND1" );
+		// CG_RagAnimForPositioning picks a settling base from the current
+		// pelvis. Keep the frozen fall sample below as the initial pose.
+		const char *reference = "BOTH_STAND1";
+		idVec3		origin;
+		idMat3		axis;
+		if ( GetJointWorldTransform( animator.GetJointHandle( "pelvis" ), gameLocal.time, origin, axis ) ) {
+			const char *base = jkx::RagAnimForPositioningJK3( -axis[ 2 ].z, true );
+			if ( animator.GetAnim( base ) ) {
+				reference = base;
+			}
+		}
+		spawnArgs.Set( "af_reference_anim", reference );
 		spawnArgs.SetInt( "af_reference_frame", 0 );
 		figure.SetAnimator( &animator );
 		if ( !figure.Load( this, "jk3_humanoid" ) ) {

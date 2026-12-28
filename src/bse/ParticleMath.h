@@ -142,8 +142,14 @@ constexpr float RavenRange( float low, float high, float ( *draw )( float, float
 }
 
 constexpr bool RavenPulse( float low, float high, float ( *draw )( float, float ), bool academyArena = false ) {
-	// Each sound or child pulse has count in [0,1], outside the scalable range.
+	// Each sound or single child pulse has count in [0,1], outside the scalable range.
 	return RavenScheduledCount( RavenRange( low, high, draw ), low, high, academyArena, 1.0f ) != 0;
+}
+
+// Keep a relative gap so advancing a prewarmed segment moves both births.
+// Zero is a second birth due in the same frame, not an expired child.
+constexpr float RavenChildGap( float first, float second ) {
+	return second < first ? first - second : second - first;
 }
 
 // CFxScheduler assigns GetVal to an integer before comparing with the

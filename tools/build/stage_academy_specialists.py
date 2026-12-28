@@ -51,6 +51,7 @@ def local_outputs(scene, declaration):
     static = r"arena_npc_(?:mouse|remote_sp|remote|seeker)"
     return re.compile("|".join((
         re.escape(declaration),
+        rf"effects/jk3/{scene}_quake_smaller\.fx",
         r"(?:models/jk3/campaign_mark_ammo_(?:blaster|powercell|metallic_bolts)\.lwo"
         r"|materials/jk3/campaign_mark_ammo_(?:blaster|powercell|metallic_bolts)_md3_\d+\.mtr"
         r"|textures/jk3/campaign_mark_ammo_(?:blaster|powercell|metallic_bolts)_md3_\d+/image_\d+\.(?:jpg|tga|png|dds)"
@@ -202,6 +203,32 @@ def shared_samples(declarations):
             yield key
 
 
+def installed_assets(root, receipt, pattern):
+    """A fresh loose installation can omit previously exported cast files."""
+    installed = {}
+    for key, expected in receipt.items():
+        path = checked(root, key)
+        if not (pattern.fullmatch(key) or SHARED.fullmatch(key)):
+            raise ValueError(f"Unowned specialist asset {key}")
+        if not path.exists() and not path.is_symlink():
+            continue
+        if not path.is_file() or digest(path) != expected:
+            raise ValueError(f"Modified specialist asset {key}")
+        installed[key] = expected
+    return installed
+
+
+def validate_export(scene, success, log, label):
+    # The converter checks the active banks. Academy requests one
+    # Outcast-only ignition cue and deliberately leaves it unbound.
+    optional = r" inactive arena cue | arena skin absent: | arena voice absent: "
+    if scene == "arena":
+        optional += r"| boba_fett has no Academy ignition sample sound/effects/combustfire\.mp3(?=\r?$)"
+    failure = rf"(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:(?!{optional})"
+    if f"jkxQ3Convert: {success}" not in log or re.search(failure, log, re.M):
+        raise RuntimeError(f"Inspect {PROFILE}/jkx/logs/{label}.log")
+
+
 def stage(args):
     scene, declaration, success = TASKS[args.task]
     pattern = local_outputs(scene, declaration)
@@ -216,9 +243,7 @@ def stage(args):
         previous = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
     if receipt.exists() and declaration not in previous:
         raise ValueError(f"Incomplete receipt {receipt}")
-    for key, expected in previous.items():
-        if not (pattern.fullmatch(key) or SHARED.fullmatch(key)) or digest(checked(DEST, key)) != expected:
-            raise ValueError(f"Unowned or modified specialist asset {key}")
+    installed = installed_assets(DEST, previous, pattern)
     if (DEST / declaration).exists() and declaration not in previous:
         raise FileExistsError(f"Unowned {declaration}. Use --adopt-legacy only for the original four-role arena cast.")
     if not SOURCE.is_dir() or SOURCE.resolve() != SOURCE or DEST.resolve() != DEST:
@@ -235,7 +260,7 @@ def stage(args):
     try:
         # fs_cdpath includes .install. Only verified scene-local files may
         # be taken out of the search path while the native exporter runs.
-        for key in previous:
+        for key in installed:
             if pattern.fullmatch(key):
                 move(DEST / key, backup / "installed" / key)
                 saved.append(key)
@@ -247,9 +272,7 @@ def stage(args):
         # reports these explicitly and still validates the active bank.
         # Missing legacy Reborn skins use the campaign material mapping. Some legacy
         # Jedi profiles name an absent voice bank and emit no voice bindings.
-        failure = r"(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:(?! inactive arena cue | arena skin absent: | arena voice absent: )"
-        if f"jkxQ3Convert: {success}" not in log or re.search(failure, log):
-            raise RuntimeError(f"Inspect {PROFILE}/jkx/logs/{label}.log")
+        validate_export(scene, success, log, label)
         keys = {path.relative_to(SOURCE).as_posix() for path in scratch_files(scene, pattern)
                 if path.parent != SOURCE / "source/jk3"}
         if declaration not in keys or any(key.endswith(".pending") for key in keys):
@@ -293,7 +316,7 @@ def stage(args):
         keys.update(shared_samples([declaration, *banks]))
         keys.update(shared_images(SOURCE, DEST, keys))
         keys.update(bank_files(keys))
-        assets = {key: value for key, value in previous.items() if SHARED.fullmatch(key)}
+        assets = {key: value for key, value in installed.items() if SHARED.fullmatch(key)}
         for key in keys:
             if checked(DEST, key).exists():
                 raise FileExistsError(f"Unowned specialist output {key}")

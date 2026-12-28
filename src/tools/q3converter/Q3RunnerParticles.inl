@@ -174,10 +174,13 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 }
 
 static void RunnerLine( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool trace,
-						const idStr *alternates, bool multiplayer, bool endpoints = false ) {
+						const idStr *alternates, bool multiplayer, bool endpoints = false, const char *child = NULL ) {
 	RunnerBurst( fx, stage, "line", i );
 	if ( endpoints ) {
 		fx += stage.traceEnd ? "ravenTraceEnd " : "ravenEndpoint ";
+		if ( child && RunnerTraceChild( stage.traceEnd, stage.traceImpact ) ) {
+			fx += va( "effect \"%s\" ", child );
+		}
 	}
 	fx += "locked\n";
 	if ( stage.electricity ) {
@@ -289,7 +292,7 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 
 static bool ExportRunnerArcs( assetSet_t &assets, const idStr &root, const char *path, uint64_t &work, uint64_t &output,
 							  idList<idStr> &owned ) {
-	runnerStage_t stages[ 3 ];
+	runnerStage_t stages[ 9 ];
 	int			  count;
 	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, false, false, true, false,
 						   false, false, false, true ) ) {

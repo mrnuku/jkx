@@ -186,6 +186,7 @@ protected:
 
 	float					mSegStartTime;					// Start time of segment
 	float					mSegEndTime;
+	float					mRavenChildGap = -1.0f;
 
 	idVec2					mSecondsPerParticle;			// How quickly the particles are spawned in an emitter
 	idVec2					mCount;							// The count of particles from a spawner
@@ -305,6 +306,10 @@ public:
 
 	bool GetRavenTraceEnd( void ) const {
 		return ( mFlags & STFLAG_RAVEN_TRACE_END ) != 0;
+	}
+
+	const rvDeclEffect *GetTraceChild( ) const {
+		return GetRavenTraceEnd( ) && mNumEffects == 1 ? mEffects[ 0 ] : NULL;
 	}
 
 	void SpawnRavenOffset( const idMat3 &axis, idVec3 &position, idVec3 &velocity, idVec3 &acceleration,

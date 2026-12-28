@@ -328,10 +328,17 @@ bool rvSegmentTemplate::Finish(rvDeclEffect* effect)
 													 mParticleTemplate.mType != PTYPE_ELECTRICITY ) ) ) {
 		return false;
 	}
-	if ( ( mSegType == SEG_SOUND || mSegType == SEG_EFFECT ) && GetRavenBurst( ) &&
-		 ( ( mSegType == SEG_SOUND ? !mSoundShader || GetSoundLooping( ) : mNumEffects != 1 || !mEffects[ 0 ] ) ||
-		   !( mCount.x >= 0 && mCount.x <= 1 && mCount.y >= 0 && mCount.y <= 1 ) ) ) {
+	if ( GetRavenTraceEnd( ) && mNumEffects && !GetTraceChild( ) ) {
 		return false;
+	}
+	if ( ( mSegType == SEG_SOUND || mSegType == SEG_EFFECT ) && GetRavenBurst( ) ) {
+		const int maximum = mSegType == SEG_SOUND ? 1 : 2;
+		if ( !( mCount.x >= 0 && mCount.x <= maximum && mCount.y >= 0 && mCount.y <= maximum ) ||
+			 ( mSegType == SEG_SOUND ? !mSoundShader || GetSoundLooping( )
+									 : mNumEffects < 1 || mNumEffects > 2 || !mEffects[ 0 ] ||
+										   ( mNumEffects == 2 && !mEffects[ 1 ] ) ) ) {
+			return false;
+		}
 	}
 	rvParticleTemplate* v3; // edi
 	int v5; // ecx

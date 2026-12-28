@@ -1515,3 +1515,7 @@ Outcast G_PilotXWing uses the shipped models/map_objects/ships/x_wing.md3. Its p
 ### XL421 Classic bindings and script operands
 
 Academy SP keeps 300 ms boarding and immediate pilot throws. Academy MP follows G_UpdateClientAnims and CG_SetLerpFrameAnimation for body blending while preserving boarding start ticks. OnSameTeam compares the firing hull with the actual target, including Siege NPCs. Reject cross-instance guidance and keep friendly-fire shove eligibility separate. Check differing pilot and hull teams, late joins, dismounts and passenger poses. RMG collision, YT-1300 attachments and the missing bomb launch and muzzle media remain separate.
+
+### XL425 Controls and actor effects
+
+Academy CG_Missile draws the AT-ST rocket model alongside flight FX. Both projectile scales reference the existing arsenal model. Check orientation and trail together. The asset owner still needs ships/bomb_launch and ships/bomb effects, absent in the surveyed archives. The missing YT-1300 rig prevents a passenger and turret check. Test hidden seats and delayed promotion on a complete rig. Terrain impact exemption still needs a generated terrain contact.

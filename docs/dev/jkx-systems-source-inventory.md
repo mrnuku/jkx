@@ -1448,3 +1448,7 @@ Of 68 tracked names, 62 have declarations and table entries. Collision owners st
 ### XL424 Arena controls and NPC playback
 
 Both campaigns select the controlled humanoid's weapon and backward gait before applying the existing travel conversion. ControlCommand bypasses normal AI animation travel. PM_SetAnimFinal in Academy cuts the blend on reverse clips including BOTH_WALKBACK_STAFF. Match rate when a looping torso rejoins the same leg phase without changing attack channels. Still measure 64 ms contact and the previous 3.70 unit transient boot dip with jkx_npc_stride.py.
+
+### XL425 Controls and actor effects
+
+Runner graphs now dispatch linked sparks, blood sparks, shaft arcs and traced Academy bolt endpoints. Preserve child count and delay in native conversion and BSE. Dispatch inventory covers 1,184 of 1,184 Academy and 558 of 559 Outcast placements including specialized Kejim handlers. The asset owner must locate explode1 for yavin_courtyard. Check visible endpoint clipping and nested playback in both campaigns. Dispatch counts alone cannot verify rendering.

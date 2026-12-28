@@ -81,6 +81,15 @@ def check(data, report):
         for prefix, scale in (("mount_", 1), ("mount_player_", 20)):
             name = prefix + key
             shot = shots[name]
+            if key == "atst_rocket":
+                if (fields.get("veh_model") != "models/weapons2/merr_sonn/projectile.md3"
+                        or shot.get("model") != "models/jk3/weapons2/merr_sonn/projectile.lwo"):
+                    raise ValueError(f"Missing Academy walker missile model on {name}")
+            elif "model" in shot or "veh_model" in fields:
+                raise ValueError(f"Unexpected vehicle projectile model on {name}")
+            if fields.get("veh_shotFX") in {"ships/bomb", "ships/ion_blastershot"}:
+                if f"missing-shot-effect {fields['veh_shotFX']}\n" not in report:
+                    raise ValueError(f"Missing flight effect not diagnosed on {name}")
             unavailable = {"ships/ion_muzzleflash", "ships/ion_blasterimpact",
                            "ships/bomb_launch", "ships/yt_turbomuzzleflash"}
             for slot in ("muzzle", "impact"):
@@ -132,6 +141,9 @@ def check(data, report):
 def check_feedback(game):
     actors = checked_declarations((game / "def/jk3_vehicle_actors.def").read_text())
     shots = checked_declarations((game / "def/jk3_vehicle_data.def").read_text())
+    missile = "models/jk3/weapons2/merr_sonn/projectile.lwo"
+    if shots.count(f'"model" "{missile}"') != 2 or not (game / missile).is_file():
+        raise ValueError("Both walker missile scales require the Academy arsenal projectile")
     effects = set(re.findall(r'"fx_vehicle_(?:muzzle|impact)" "([^"]+)"', shots))
     if len(effects) != 17:
         raise ValueError(sorted(effects))

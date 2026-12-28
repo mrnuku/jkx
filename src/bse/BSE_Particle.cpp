@@ -682,6 +682,14 @@ void rvLineParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthT
 			rvBSEManagerLocal::AddPerfCounter( PERF_NUM_TRACES );
 			game->Translation( trace, start, end, NULL, CONTENTS_SOLID | CONTENTS_PROJECTILECLIP );
 			span = effect->GetCurrentAxisTransposed( ) * ( trace.endpos - start );
+			// FxScheduler dispatches traceImpactFx at the resolved endpoint,
+			// even on an unobstructed trace. This is separate from bouncing.
+			const rvDeclEffect *child = st->GetTraceChild( );
+			if ( child && effect->GetInConnectedArea( ) ) {
+				const idMat3 axis =
+					trace.c.normal.LengthSqr( ) > 0 ? trace.c.normal.ToMat3( ) : effect->GetCurrentAxis( );
+				game->PlayEffect( child, trace.endpos, axis, false, vec3_origin, false, false, EC_IGNORE, vec4_one );
+			}
 		}
 		for ( int i = 0; i < 3; ++i ) {
 			initLength[ i ] = destLength[ i ] = span[ i ];

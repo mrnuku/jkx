@@ -139,6 +139,7 @@ rvSegment& rvSegment::operator=(const rvSegment& other) {
 	mEffectDecl = other.mEffectDecl;
 	mSegStartTime = other.mSegStartTime;
 	mSegEndTime = other.mSegEndTime;
+	mRavenChildGap		   = other.mRavenChildGap;
 	mSecondsPerParticle = other.mSecondsPerParticle;
 	mCount = other.mCount;
 	mParticleCount = other.mParticleCount;
@@ -197,6 +198,7 @@ void rvSegment::GetSecondsPerParticle(rvBSE* effect, rvSegmentTemplate* st, rvPa
 
 void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	SetExpired(false);
+	mRavenChildGap = -1.0f;
 	// Test once at dispatch, before any delayed births. Crossing into range
 	// cannot bring back a primitive skipped by this invocation.
 	if ( st->mRavenCullRange && game ) {
@@ -228,12 +230,23 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		// CFxScheduler admits the sound or child before selecting its delay.
 		// Each primitive inside an admitted child then rolls its own count.
 		mSegStartTime = mSegEndTime = time;
-		if ( !openq4::bse::RavenPulse( st->mCount.x, st->mCount.y, rvRandom::flrand, AcademyArenaCount( st ) ) ) {
+		const int births =
+			openq4::bse::RavenScheduledCount( openq4::bse::RavenRange( st->mCount.x, st->mCount.y, rvRandom::flrand ),
+											  st->mCount.x, st->mCount.y, AcademyArenaCount( st ), 1.0f );
+		if ( !births ) {
 			SetExpired( true );
 			return;
 		}
 		mSegStartTime =
 			time + openq4::bse::RavenSoundDelay( st->mLocalStartTime.x, st->mLocalStartTime.y, rvRandom::flrand );
+		if ( births == 2 ) {
+			// spark_explosion rolls one count, then a separate delay for each
+			// smoke call. The second sample can be due before the first.
+			const float second =
+				time + openq4::bse::RavenSoundDelay( st->mLocalStartTime.x, st->mLocalStartTime.y, rvRandom::flrand );
+			mRavenChildGap = openq4::bse::RavenChildGap( mSegStartTime, second );
+			mSegStartTime  = Min( second, mSegStartTime );
+		}
 	} else if ( st->GetRavenBurst( ) ) {
 		mSegStartTime =
 			time + openq4::bse::RavenRange( st->mLocalStartTime.x, st->mLocalStartTime.y, rvRandom::flrand );
@@ -244,6 +257,9 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 							   ? openq4::bse::RavenRange( st->mLocalDuration.x, st->mLocalDuration.y, rvRandom::flrand )
 							   : rvRandom::flrand( st->mLocalDuration.x, st->mLocalDuration.y );
 	mSegEndTime			 = duration + mSegStartTime;
+	if ( mRavenChildGap >= 0 ) {
+		mSegEndTime += mRavenChildGap;
+	}
 	if (!st->GetIgnoreDuration() || (!effect->GetLooping() && !st->GetSoundLooping())) {
 		effect->SetDuration(mSegEndTime - time);
 	}
@@ -452,8 +468,16 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime ) {
 		return true;
 	}
 	case SEG_EFFECT:
-		PlayEffect(effect, st, 0.0f);
-		SetExpired(true);
+		PlayEffect( effect, st, 0.0f );
+		if ( mRavenChildGap >= 0 ) {
+			mSegStartTime += mRavenChildGap;
+			mRavenChildGap = -1.0f;
+			if ( time < mSegStartTime ) {
+				return false;
+			}
+			PlayEffect( effect, st, 0.0f );
+		}
+		SetExpired( true );
 		return true;
 	case SEG_SOUND: {
 		idSoundEmitter* emitter = effect->GetReferenceSound();

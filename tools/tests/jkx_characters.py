@@ -167,17 +167,20 @@ def check_animation_sounds(body, role, bank):
     assert len(lunge) == 1 and lunge[0].splitlines()[:2] == ["frame 6 leftfoot", "frame 10 rightfoot"], role
     assert "BOTH_TUSKENLUNGE1" not in cues and "sound_" not in lunge[0], role
     assert generic.count("upper") == 19 + int(reborn), (role, generic.count("upper"))
-    assert generic.count("lower") == 63 + (12 if trooper else 0), (role, generic.count("lower"))
-    impact = "chars/stormtrooper/bodyfall_trooper" if trooper else "player/bodyfall_human"
-    assert cues["death"] == cues["BOTH_DEATH1"] == [(14, "lower", impact)], role
+    assert generic.count("lower") == 63 + (42 if trooper else 0), (role, generic.count("lower"))
+    bodyfall = "player/bodyfall_human"
+    impact = "chars/stormtrooper/bodyfall_trooper"
+    first = [(14, "lower", bodyfall)]
+    if trooper:
+        first.append((14, "lower", impact))
+    assert cues["death"] == cues["BOTH_DEATH1"] == first, role
     if trooper:
         clank = "chars/stormtrooper/clank1"
         deaths = [event for i in range(1, 26) for event in cues[f"BOTH_DEATH{i}"]]
-        assert len(deaths) == 41 and sum(shader == impact for _, _, shader in deaths) == 29
-        # idAnim groups commands by frame. The replacement bodyfall retains
-        # its base slot in the declaration, ahead of the four added clanks.
+        assert len(deaths) == 70 and sum(shader == impact for _, _, shader in deaths) == 29
+        # idAnim groups commands by frame. Both impacts play in authored order.
         assert sorted(cues["BOTH_DEATH13"], key=lambda event: event[0]) == [
-            (13, "lower", clank), (18, "lower", clank), (34, "lower", impact),
+            (13, "lower", clank), (18, "lower", clank), (34, "lower", bodyfall), (34, "lower", impact),
             (50, "lower", clank), (51, "lower", clank)]
     if reborn:
         assert [event for event in cues["BOTH_GESTURE1"] if event[2].startswith("chars/")] == [
@@ -482,6 +485,8 @@ def inventory():
                 }, role
             if role in {"rosh_penin_model", "academy_reborn_model"}:
                 check_steps(body, role)
+                for pose in ("BOTH_DEADFLOP1", "BOTH_DEADFLOP2"):
+                    assert body.count(f"anim {pose} ") == 1, (role, pose)
                 assert '"terrain_foot_placement" "1"' in text and '"ik_numLegs" "2"' in text, role
             if role in {"rosh_penin_model", "academy_reborn_model", "y1b_trooper_model", "duelist_reborn_new_model",
                         "duelist_tusken_model", "duelist_tuskensniper_model", "duelist_noghri_model"} or path.name == "jk3_intro.def":

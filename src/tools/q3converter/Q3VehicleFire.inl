@@ -293,6 +293,25 @@ static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &s
 
 static bool VehicleFireMedia( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &cue,
 							  idStr &audit, idStr &profiles, bool publish ) {
+	// CG_Missile keeps drawing an authored model alongside the shot FX.
+	// The arsenal owns the one MD3 used by the retail vehicle weapons.
+	const char *model = fields.GetString( "model" );
+	if ( *model ) {
+		assetReference_t source;
+		if ( idStr::Icmp( model, "models/weapons2/merr_sonn/projectile.md3" ) || !assets.Find( model, source ) ) {
+			common->Warning( "jkxQ3Convert: unresolved vehicle projectile model %s", model );
+			return false;
+		}
+		cue += "\"model\" \"models/jk3/weapons2/merr_sonn/projectile.lwo\"\n";
+	}
+	idStr shot = fields.GetString( "shotFX" );
+	if ( !shot.IsEmpty( ) ) {
+		shot.ToLower( );
+		assetReference_t source;
+		if ( !assets.Find( "effects/" + shot + ".efx", source ) ) {
+			audit += "missing-shot-effect " + shot + "\n";
+		}
+	}
 	const char *const keys[] = { "muzzleFX", "impactFX" };
 	for ( int i = 0; i < 2; ++i ) {
 		idStr effect = fields.GetString( keys[ i ] );

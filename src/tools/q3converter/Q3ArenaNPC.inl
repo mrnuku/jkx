@@ -957,8 +957,12 @@ static void ExportArenaCast( const char *base ) {
 	assetSet_t	  assets;
 	idList<idStr> owned;
 	idStr		  decl;
-	uint64_t	  work	 = 512u * 1024u * 1024u;
-	uint64_t	  output = 512u * 1024u * 1024u;
+	// The full standalone cast includes every multipart student, unlike
+	// a map export. Allow for their cut meshes and decoded voice banks
+	// without increasing any individual file or map conversion limit.
+	const uint64_t castLimit = ( 512ull + 16ull * arenaStudentCount ) * 1024ull * 1024ull;
+	uint64_t	   work		 = castLimit;
+	uint64_t	   output	 = castLimit;
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
@@ -971,7 +975,8 @@ static void ExportArenaCast( const char *base ) {
 			continue;
 		}
 		if ( !ExportArenaNPC( base, "arena", role, assets, decl, work, output, owned, false, &cache ) ) {
-			common->Warning( "jkxQ3Convert: arena profile failed: %s", role );
+			common->Warning( "jkxQ3Convert: arena profile failed: %s (%u work bytes and %u output bytes remaining)",
+							 role, unsigned( work ), unsigned( output ) );
 			success = false;
 			break;
 		}
@@ -980,6 +985,8 @@ static void ExportArenaCast( const char *base ) {
 		 PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_arena_npcs.def", decl.c_str( ), decl.Length( ),
 							output, owned ) ) {
 		common->Printf( "jkxQ3Convert: exported arena cast\n" );
+		common->Printf( "jkxQ3Convert: arena cast used %u work bytes and %u output bytes\n",
+						unsigned( castLimit - work ), unsigned( castLimit - output ) );
 		return;
 	}
 	for ( int i = 0; i < owned.Num( ); ++i ) {

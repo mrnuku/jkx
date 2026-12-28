@@ -1486,6 +1486,7 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 	const idStr gait	  = scene ? scene->settings.GetString( "gait" ) : "";
 	const bool	family	  = actor.Find( "jedi_" ) == 0;
 	const bool	companion = !cinematic && actor == "rosh_penin";
+	const char *const settling[] = { "BOTH_DEADFLOP1", "BOTH_DEADFLOP2" };
 	const idStr mesh	  = "models/jk3/" + actor + ".md5mesh";
 	idDict		library;
 	idDict		frames;
@@ -1610,6 +1611,9 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		if ( library.FindKey( "BOTH_RELEASED" ) &&
 			 ( !BindClip( out, "BOTH_RELEASED", library.GetString( "BOTH_RELEASED" ) ) ||
 			   !BindWampaVictim( out, library ) ) ) {
+			return false;
+		}
+		if ( !BindJediPoses( out, modelStart, library, settling ) ) {
 			return false;
 		}
 		out += "}\n";
@@ -1908,6 +1912,11 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		 !BindJediReactions( out, modelStart, library, actor == "academy_reborn" || duelist ) ) {
 		return false;
 	}
+	// Arena appearances inherit Jaden. Append the two settling bases last
+	// so saved and replicated animation numbers remain unchanged.
+	if ( !BindJediPoses( out, modelStart, library, settling ) ) {
+		return false;
+	}
 	out += "}\n";
 	if ( family ) {
 		return true;
@@ -2186,6 +2195,7 @@ struct animationSound_t {
 	int	  first;
 	int	  last;
 	bool  upper;
+	bool  channelEvent;
 	bool  voice;
 	bool  weaponChannel;
 	bool  distant;
@@ -2249,6 +2259,7 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 			continue;
 		}
 		animationSound_t cue;
+		cue.channelEvent = channel;
 		cue.upper  = upper;
 		cue.clip   = clip;
 		cue.offset = lex.ParseInt( );
@@ -2463,6 +2474,7 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 }
 
 static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animationSound_t> &sounds ) {
+	const int				 firstModelSound = sounds.Num( );
 	idList<animationSound_t> overlay;
 	const idStr				 path = va( "models/players/%s/animevents.cfg", model );
 	if ( !ReadAnimationSounds( assets, path, overlay ) ) {
@@ -2493,12 +2505,14 @@ static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animat
 		if ( cue.sample == "sound/chars/tusken/misc/anger%d.wav" && cue.first == 1 && cue.last == 3 ) {
 			cue.shader = "jk3/npc/tusken/anger";
 		}
-		// Both fixed SOUND and CHAN_AUTO SOUNDCHAN map to a single native
-		// channel cue. Resolve the specific body impact before emitting it.
-		int slot = 0;
+		// CG_CheckAnimFrameForEventType replaces only events of the same
+		// type and model. The armor impact accompanies the skeleton's
+		// bodyfall even though both play on CHAN_AUTO.
+		int slot = firstModelSound;
 		for ( ; slot < sounds.Num( ); ++slot ) {
 			const animationSound_t &base = sounds[ slot ];
-			if ( base.upper == cue.upper && base.offset == cue.offset && !base.clip.Icmp( cue.clip ) ) {
+			if ( base.upper == cue.upper && base.channelEvent == cue.channelEvent && base.offset == cue.offset &&
+				 !base.clip.Icmp( cue.clip ) ) {
 				break;
 			}
 		}

@@ -3,6 +3,12 @@
 #include "Q3Entities.h"
 
 namespace q3converter {
+// TraceImpactFx without org2fromTrace does not dispatch a child. The
+// reverse line of Academy's paired bolts uses exactly that combination.
+constexpr bool RunnerTraceChild( bool traceEnd, bool traceImpact ) {
+	return traceEnd && traceImpact;
+}
+
 constexpr const char *RunnerMotionDomain( bool absoluteVelocity, bool absoluteAccel ) {
 	if ( absoluteVelocity ) {
 		return absoluteAccel ? "ravenWorldMotion " : "ravenWorldVelocity ";

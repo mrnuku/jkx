@@ -3382,6 +3382,8 @@ bool idSessionLocal::OpenRetainedControls() {
 	retainedControlsCapture = -1;
 	retainedControlsCaptured = -1;
 	guiRetainedControls->SetStateBool( "jk.arena", false );
+	guiRetainedControls->SetStateInt( "jk.fadeGroup", -1 );
+	guiRetainedControls->SetStateFloat( "jk.bindAlpha", 0.0f );
 	guiRetainedControls->SetStateInt( "jk.bindTitle", 0 );
 	guiRetainedControls->SetStateInt( "jk.deviceTitle", 0 );
 	PublishRetainedControls( guiRetainedControls );
@@ -9699,7 +9701,8 @@ void idSessionLocal::OpenClassicArenaPage( const idStr &route ) {
 	}
 	if ( route == "profile" ) {
 		HandleRetainedMultiplayerPageRequest( guiActive, "multiplayerSetup" );
-	} else if ( route == "play" || route == "settings" || route == "controls" || route == "exit" ) {
+	} else if ( route == "play" || route == "settings" || route == "controls" || route == "exit" ||
+				( route == "rules" && !guiActive->State( ).GetBool( "play.academy" ) ) ) {
 		guiActive->SetStateString( "play.command", route.c_str( ) );
 		HandleRetainedMultiplayerPageRequest( guiActive, "multiplayerPanel" );
 	}
@@ -9793,8 +9796,9 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 			if ( ( title == 2 || title == 3 ) && ( back || !idStr::Icmp( request, "campaignMenu" ) ) ) {
 				const idStr route = back ? "back" : gui->State( ).GetString( "jk.route" );
 				if ( gui->State( ).GetBool( "jk.arena" ) ) {
-					if ( retainedControlsCapture < 0 && ( back || route == "play" || route == "settings" ||
-														  route == "exit" || ( title == 3 && route == "profile" ) ) ) {
+					if ( retainedControlsCapture < 0 &&
+						 ( back || route == "play" || route == "settings" || route == "exit" ||
+						   ( title == 3 && route == "profile" ) || ( title == 2 && route == "rules" ) ) ) {
 						ReturnRetainedControls( );
 						OpenClassicArenaPage( route );
 					}
@@ -12149,21 +12153,27 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			// Script_Defer resumes only the action tail. Clear the guard before
 			// replay so the original section can open exactly once.
 			const idStr tail = gui->State( ).GetString( "jk.tail" );
+			gui->SetStateString( "jk.tail", "" );
+			// Both arena vid_warning menus run the deferred action on
+			// Escape as well as No. Campaign Escape reopens Setup instead.
+			const bool arena  = gui->State( ).GetBool( "jk.arena" );
+			const bool resume = discard || ( arena && escape );
 			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
-													: apply			? "sound/jk3/interface/button1"
-																	: "sound/jk3/interface/esc" );
-				if ( setupTitle == 2 ) {
-					menuSoundWorld->PlayShaderDirectly( "sound/jk2/interface/button1" );
+				const char *button = setupTitle == 2 ? "sound/jk2/interface/button1" : "sound/jk3/interface/button1";
+				menuSoundWorld->PlayShaderDirectly( setupTitle == 3 && !arena && !apply ? "sound/jk3/interface/esc"
+																						: button );
+				// The separate onClose sound is absent only in Academy SP.
+				if ( setupTitle == 2 || arena ) {
+					menuSoundWorld->PlayShaderDirectly( button );
 				}
 			}
-			if ( !discard ) {
+			if ( !resume ) {
 				gui->SetStateString( "jk.route", "" );
 			}
 			gui->SetStateBool( "jk.defer", false );
 			Session_CampaignVideo( gui, setupTitle == 3, apply ? 1 : 0 );
 			gui->StateChanged( common->GetPresentationTime( ) );
-			if ( !escape ) {
+			if ( apply || ( resume && !tail.IsEmpty( ) ) ) {
 				HandleRetainedSettingsPageRequest( gui, apply ? "settingsBack" : tail.c_str( ) );
 			}
 			return;
@@ -12407,6 +12417,22 @@ taking the screen first abandons it.
 */
 void idSessionLocal::UpdateRetainedSettingsPage() {
 #ifndef ID_DEDICATED
+	// Academy controls.menu resets the hidden groups, not the current
+	// one. Raven Fade advances one step per paint even after a long stall.
+	if ( guiActive && guiActive == guiRetainedControls && guiActive->State( ).GetInt( "jk.bindTitle" ) == 3 &&
+		 !guiActive->State( ).GetBool( "jk.arena" ) ) {
+		const int  group   = guiActive->State( ).GetInt( "jk.bindGroup" );
+		const bool changed = guiActive->State( ).GetInt( "jk.fadeGroup" ) != group;
+		const int  step	   = changed ? 0 : guiActive->State( ).GetInt( "jk.fadeStep" );
+		const int  now	   = common->GetPresentationTime( );
+		if ( step < 10 && ( changed || now > guiActive->State( ).GetInt( "jk.fadeNext" ) ) ) {
+			guiActive->SetStateInt( "jk.fadeGroup", group );
+			guiActive->SetStateInt( "jk.fadeNext", now + 1 );
+			guiActive->SetStateInt( "jk.fadeStep", step + 1 );
+			guiActive->SetStateFloat( "jk.bindAlpha", ( step + 1 ) * 0.1f );
+			guiActive->StateChanged( now );
+		}
+	}
 	if ( retainedSettingsDest == 0 ) {
 		return;
 	}

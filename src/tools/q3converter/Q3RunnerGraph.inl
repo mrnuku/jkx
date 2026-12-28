@@ -24,6 +24,7 @@ struct runnerStage_t {
 	bool  sound				= false;
 	bool  electricity		= false;
 	bool  traceEnd			= false;
+	bool  traceImpact		 = false;
 	bool  traceOffset		 = false;
 	bool  grow				= false;
 	bool  taper				= false;
@@ -252,6 +253,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				stage.absoluteVelocity |= !flag.Icmp( "absoluteVel" );
 				stage.absoluteAccel |= !flag.Icmp( "absoluteAccel" );
 				stage.traceEnd |= stage.line && !flag.Icmp( "org2fromTrace" );
+				stage.traceImpact |= stage.line && !flag.Icmp( "traceImpactFx" );
 				stage.evenDistribution |= !flag.Icmp( "evenDistribution" );
 				if ( shape ) {
 					shape->sphere |= !flag.Icmp( "orgOnSphere" );
@@ -465,14 +467,16 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.electricity =
 			( drain || !idStr::Icmp( member, "effects/env/electricity.efx" ) ) && !type.Icmp( "electricity" );
 		stage.light = !type.Icmp( "light" );
-		stage.sound = !type.Icmp( "sound" );
-		stage.tail	= debris && !type.Icmp( "tail" );
-		stage.model = debris && !type.Icmp( "emitter" );
+		stage.sound		   = !type.Icmp( "sound" );
+		stage.tail		   = debris && !type.Icmp( "tail" );
+		stage.model		   = debris && !type.Icmp( "emitter" );
 		stage.pointEmitter = stage.model && ( !idStr::Icmp( member, "effects/env/beam.efx" ) ||
 											  !idStr::Icmp( member, "effects/env/beam_cairn.efx" ) ||
 											  !idStr::Icmp( member, "effects/env/beam_cairn2.efx" ) ||
 											  !idStr::Icmp( member, "effects/env/yavin_force.efx" ) );
-		stage.play		   = !type.Icmp( "fxrunner" ) && !idStr::Icmp( member, "effects/env/beam_lights.efx" );
+		stage.play		   = !type.Icmp( "fxrunner" ) && ( !idStr::Icmp( member, "effects/env/beam_lights.efx" ) ||
+														   !idStr::Icmp( member, "effects/spark_explosion.efx" ) ||
+														   !idStr::Icmp( member, "effects/saber/blood_sparks.efx" ) );
 		stage.shake = debris && !type.Icmp( "cameraShake" );
 		stage.line	= directed && !type.Icmp( "line" );
 		bossShape_t shape;

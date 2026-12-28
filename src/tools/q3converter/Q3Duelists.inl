@@ -28,6 +28,25 @@ static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t>
 			duelistScale_t scale;
 			idVec3		   axes = vec3_origin;
 			while ( lex.ReadToken( &token ) && token != "}" ) {
+				// NPC_stats reads the complete customSkin value. Even with
+				// LEXFL_ONLYSTRINGS, ReadName stops at the first '|' in
+				// Academy's head|torso|lower combinations.
+				if ( !token.Icmp( "customSkin" ) ) {
+					idStr skin;
+					lex.ReadRestOfLine( skin );
+					const int comment = skin.Find( "//" );
+					if ( comment >= 0 ) {
+						skin.CapLength( comment );
+					}
+					skin.StripTrailingWhitespace( );
+					skin.Strip( '"' );
+					if ( skin.IsEmpty( ) || skin.Find( ' ' ) >= 0 || skin.Find( ".." ) >= 0 ) {
+						return false;
+					}
+					skin.ToLower( );
+					profile.Set( token, skin );
+					continue;
+				}
 				idToken value;
 				if ( !lex.ReadTokenOnLine( &value ) || value == "}" ) {
 					return false;

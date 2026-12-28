@@ -29,3 +29,7 @@ static_assert( jkx::FirstBodyTraceJK3MP( 100, 701, 600 ) == 0 );
 static_assert( !jkx::RagDollImmediateJK3( 1, true, 400 ) );
 static_assert( jkx::RagDollImmediateJK3( 1, true, 401 ) );
 static_assert( jkx::RagDollImmediateJK3( 2, false, 0 ) );
+static_assert( !jkx::RagFaceUpJK3( 0.0f, true ) && jkx::RagFaceUpJK3( 0.01f, true ) );
+static_assert( !jkx::RagFaceUpJK3( 0.1f, false ) && jkx::RagFaceUpJK3( 0.11f, false ) );
+static_assert( jkx::RagAnimForPositioningJK3( -1.0f, false )[ 13 ] == '1' );
+static_assert( jkx::RagAnimForPositioningJK3( 1.0f, true )[ 13 ] == '2' );

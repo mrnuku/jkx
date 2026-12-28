@@ -285,6 +285,10 @@ static_assert( openq4::bse::RavenScheduledCount( 7, 2, 8, true, 0 ) == 1 );
 static_assert( openq4::bse::RavenScheduledCount( 7, 0, 8, true, 0 ) == 0 );
 static_assert( openq4::bse::RavenScheduledCount( 7, 2, 8, false, 0 ) == 7 );
 static_assert( !openq4::bse::RavenPulse( .5f, .5f, nullptr ) && openq4::bse::RavenPulse( .5f, .5f, nullptr, true ) );
+static_assert( openq4::bse::RavenScheduledCount( 1.49f, 1, 2, false, 1 ) == 1 );
+static_assert( openq4::bse::RavenScheduledCount( 1.5f, 1, 2, false, 1 ) == 2 );
+static_assert( openq4::bse::RavenChildGap( 70, 10 ) == 60 && openq4::bse::RavenChildGap( 10, 70 ) == 60 );
+static_assert( openq4::bse::RavenChildGap( 30, 30 ) == 0 );
 
 // Outcast env/beam travels 3 units per millisecond. Its invisible emitter
 // samples at 8 ms intervals, emitting the first light after crossing 100.
