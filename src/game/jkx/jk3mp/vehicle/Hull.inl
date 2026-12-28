@@ -19,6 +19,19 @@ static void ApplyGroundHullJK3MP( const jkxMount &mount, idPhysics_Monster &phys
 	physics.LinkClip( );
 }
 
+// NPC_ParseParms centers the fighter using the NPC's height before Pmove
+// sizes it from the .veh dimensions. Keep the original world bounds intact
+// if the first rotated box is denied. Spawn already added clip clearance.
+static void CenterFighterHullJK3MP( idPhysics_Monster &physics ) {
+	const idBounds bounds = physics.GetBounds( );
+	const float	   shift  = MountOriginOffset( true, bounds[ 0 ].z, bounds[ 1 ].z ) - fighterCenterJK3MP;
+	if ( shift != 0.0f ) {
+		const idVec3 lift( 0, 0, shift );
+		physics.GetClipModel( )->LoadModel( idTraceModel( bounds.Translate( -lift ) ), NULL, true );
+		physics.SetOrigin( physics.GetOrigin( ) + lift );
+	}
+}
+
 void ApplyFighterHullJK3MP( jkxMount &mount, idPhysics_Monster &physics, const idAngles &angles, bool replica ) {
 	const idDict &args	 = mount.spawnArgs;
 	const char	 *type	 = args.GetString( "veh_type" );

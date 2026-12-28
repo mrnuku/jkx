@@ -14975,6 +14975,18 @@ static bool SamplePelvisJK3SP( idPlayer &player, const idAnimBlend &torso, float
 }
 
 void idPlayer::AdjustBodyAngles( void ) {
+	if ( IsInVehicle( ) && RiderMountJK3( ) ) {
+		// The mounted clip owns these joints. Drop the on-foot movement
+		// twist even when the rider came from a save or a remote snapshot.
+		legsYaw					   = 0.0f;
+		oldViewYaw				   = viewAngles.yaw;
+		const char *const joints[] = { "origin", "lower_lumbar", "upper_lumbar", "thoracic", "cervical", "cranium" };
+		const int		  count	   = gameLocal.isMultiplayer ? 6 : 4;
+		for ( int i = 0; i < count; ++i ) {
+			animator.ClearJoint( animator.GetJointHandle( joints[ i ] ) );
+		}
+		return;
+	}
 	const bool multiplayerBody = gameLocal.isMultiplayer && IsType( jkxMultiplayerPlayer::Type );
 	if ( ( IsJK2ForceWorld( ) || multiplayerBody ) && spawnArgs.GetBool( "player_body" ) ) {
 		const int	direction = spawnArgs.GetInt( "movementDir" );
@@ -16926,6 +16938,9 @@ void idPlayer::Think( void ) {
 		UpdateLocation();
 		
 		if ( !fl.hidden ) {
+			if ( RiderMountJK3( ) ) {
+				AdjustBodyAngles( );
+			}
 			UpdateAnimation();
 			UpdateMultiplayerVisibilityEffects( NULL );
 			Present();
@@ -23704,6 +23719,9 @@ void idPlayer::LocalClientPredictionThink( void ) {
 		UpdateLocation();
 
 		if ( !fl.hidden ) {
+			if ( mount && RiderMountJK3( ) ) {
+				AdjustBodyAngles( );
+			}
 			UpdateAnimation();
 			UpdateMultiplayerVisibilityEffects( NULL );
 			Present();
@@ -24361,6 +24379,9 @@ bool idPlayer::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 	}
 
 	if ( vehicleController.IsDriving() ) {
+		if ( RiderTransformJK3( origin, axis ) ) {
+			return true;
+		}
 		vehicleController.GetDriverPosition( origin, axis );
 		origin.Zero();
 		return true;

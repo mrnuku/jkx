@@ -1051,6 +1051,26 @@ def pilot(q4, skill, mounted_clips):
         raise RuntimeError("Pilot failed acquisition, boarding or pursuit")
 
 
+def check_rider_turn(log, name):
+    samples = re.findall(
+        rf"^riderPose \d+ {re.escape(name)} yaw=(\S+) delta=(\S+) seatError=(\S+)", log, re.M)
+    turns = [(float(delta), float(error)) for yaw, delta, error in samples if 10 <= float(yaw) <= 95]
+    if len(turns) < 3 or any(abs(delta) > 0.1 or error > 0.1 for delta, error in turns):
+        raise RuntimeError(f"Rider left the animated seat or turned against the mount: {samples}")
+
+
+def rider_turn(q4, family):
+    profile, _ = FAMILIES[family]
+    if not profile.startswith("swoop") and profile not in ("tauntaun", "wildtauntaun"):
+        raise ValueError("Choose a visible animal or speeder rider")
+    commands = ["developer 1", "com_skipLoadingContinue 1", "devmap jk3/vehicle_course",
+                "waitMsec 1200", "setviewpos -2700 -768 72 0 0 0",
+                f'spawn jk3_vehicle_{profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1',
+                "waitMsec 450", "testVehicle ride enter", "waitMsec 2250",
+                "openq4_testInput 1200 yaw 75", "waitMsec 1500", "testVehicle ride exit", "waitMsec 450", "quit"]
+    check_rider_turn(run_course(q4, "vehicle-turn-" + family, commands), "ride")
+
+
 def run(q4, family, restore, destroy, hud, fire, turbo=False):
     profile, radius = FAMILIES[family]
     label = "vehicle-course-" + family
@@ -1286,6 +1306,7 @@ if __name__ == "__main__":
     parser.add_argument("--reticle", action="store_true")
     parser.add_argument("--saber", action="store_true")
     parser.add_argument("--rider-blaster", action="store_true")
+    parser.add_argument("--rider-turn", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
     parser.add_argument("--transfer", choices=("left", "right", "away", "brake", "confused"))
     parser.add_argument("--ram", choices=("left", "right"))
@@ -1300,7 +1321,9 @@ if __name__ == "__main__":
     parser.add_argument("--loss", action="store_true")
     parser.add_argument("--pair", action="store_true")
     args = parser.parse_args()
-    if args.components:
+    if args.rider_turn:
+        rider_turn(args.q4, args.family)
+    elif args.components:
         components(args.q4, args.components, args.restore)
     elif args.interrupt_boarding:
         interrupt_boarding(args.q4, args.family, args.restore)

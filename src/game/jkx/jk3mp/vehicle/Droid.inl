@@ -60,7 +60,7 @@ bool jkxMount::DroidPoseJK3MP( bool render, idVec3 &origin, idAngles &angles ) {
 		return false;
 	}
 	const idMat3 axis  = render ? renderEntity.axis : idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
-	origin			   = ( render ? renderEntity.origin : physicsObj.GetOrigin( ) ) + points[ 2 ] * axis;
+	origin			   = ( render ? renderEntity.origin : VehicleOrigin( ) ) + points[ 2 ] * axis;
 	const idVec3 right = -axes[ 1 ] * axis;
 	angles			   = right.ToAngles( );
 	if ( render ) {

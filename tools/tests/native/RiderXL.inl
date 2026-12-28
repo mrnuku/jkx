@@ -9,8 +9,18 @@
 #include "src/game/jkx/jk3mp/vehicle/Hull.h"
 #include "src/game/jkx/jk3/vehicle/Volley.h"
 #include "src/game/jkx/gamesys/View.h"
+#include "src/game/jkx/vehicle/MountOrigin.h"
 
 namespace {
+// The same ground reference applies to swoops, tauntauns and both AT-ST
+// families. Fighter NPCs start at the foot plane and bank about the center.
+static_assert( jkx::MountOriginOffset( false, 0, 32 ) == 24 );
+static_assert( jkx::MountOriginOffset( false, 0, 64 ) == 24 );
+static_assert( jkx::MountOriginOffset( false, 0, 272 ) == 24 );
+static_assert( jkx::MountOriginOffset( true, 0, 128 ) == 64 );
+static_assert( jkx::MountOriginOffset( true, 0, 300 ) == 150 );
+static_assert( jkx::MountOriginOffset( true, -40, 88 ) == jkx::fighterCenterJK3MP );
+static_assert( jkx::MountOriginOffset( true, -137.5f, 185.5f ) == jkx::fighterCenterJK3MP );
 // New hits replace the recorded craft. A self hit can inherit a live
 // recording, then falls back to the current pilot's own pusher.
 static_assert( jkx::CrewCreditJK3MP( false, 2000, 1000 ) == jkx::crewCreditJK3MP_t::HIT );

@@ -404,6 +404,8 @@ protected:
 // RAVEN BEGIN
 // bdube: vehicles
 	rvVehicleController		vehicleController;
+	const rvVehicle *RiderMountJK3( ) const;
+	bool RiderTransformJK3( idVec3 &origin, idMat3 &axis ) const;
 	bool					hiddenByMountMP = false;
 	// bdube: flashlights
 	renderLight_t			flashlight;

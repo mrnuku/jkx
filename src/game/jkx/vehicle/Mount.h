@@ -14,6 +14,8 @@ public:
 	CLASS_PROTOTYPE( jkxMount );
 	~jkxMount( ) override;
 	void Spawn( );
+	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
+	idVec3 VehicleOrigin( ) const;
 	void PilotKilledJK3SP( idActor &pilot );
 	bool Fighter( ) const;
 	bool UnrestrainedPitchRollJK3MP( ) const;
@@ -190,6 +192,7 @@ private:
 	void UpdateWeapons( const rvVehiclePosition &seat );
 	int weaponTimeMP = 0;
 	void FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo );
+	bool UpdateDriverOffset( rvVehiclePosition &seat );
 	void AttachRiders( );
 	static int RiderBlendJK3MP( idAnimator &body, const char *pose );
 	void RunPrePhysics( ) override;

@@ -1475,6 +1475,38 @@ void idActor::CheckBlink( void ) {
 	blink_time = gameLocal.time + blink_min + gameLocal.random.RandomFloat() * ( blink_max - blink_min );
 }
 
+const rvVehicle *idActor::RiderMountJK3( ) const {
+	const rvVehicle *mount = vehicleController.GetVehicle( );
+	if ( !mount || mount != GetBindMaster( ) || !mount->IsType( jkxMount::Type ) ||
+		 mount->GetGameTitle( ) != jkx::GAME_JK3 || vehicleController.GetPosition( ) != 0 ||
+		 !mount->GetNumPositions( ) ) {
+		return NULL;
+	}
+	const rvVehiclePosition *seat = mount->GetPosition( 0 );
+	if ( !seat->fl.bindDriver || !seat->fl.driverVisible || seat->GetDriver( ) != this ) {
+		return NULL;
+	}
+	const char *type = mount->spawnArgs.GetString( "veh_type" );
+	return !idStr::Icmp( type, "VH_ANIMAL" ) || !idStr::Icmp( type, "VH_SPEEDER" ) ? mount : NULL;
+}
+
+bool idActor::RiderTransformJK3( idVec3 &origin, idMat3 &axis ) const {
+	const rvVehicle *mount = RiderMountJK3( );
+	if ( !mount ) {
+		return false;
+	}
+	// CG_PlayerAngles takes the vehicle orientation for exposed riders.
+	// Arena CG_Player copies only yaw. Cancel the driver's physics axis
+	// because UpdateModelTransform multiplies it back in.
+	const idMat3 &hull	 = mount->GetAxis( );
+	const idMat3  facing = gameLocal.isMultiplayer ? idAngles( 0, hull[ 0 ].ToYaw( ), 0 ).ToMat3( ) : hull;
+	axis				 = facing * GetPhysics( )->GetAxis( ).Transpose( );
+	// Bound physics already placed the rider at the driver tag. Only the
+	// model's world-space origin lift remains, even on a bank or a slope.
+	origin = modelOffset * facing.Transpose( );
+	return true;
+}
+
 /*
 ================
 idActor::GetPhysicsToVisualTransform
@@ -1488,6 +1520,9 @@ bool idActor::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 // RAVEN BEGIN
 // bdube: position player in seat (nmckenzie: copy and paste from the player version of this call)
 	if ( vehicleController.IsDriving ( ) ) {
+		if ( RiderTransformJK3( origin, axis ) ) {
+			return true;
+		}
 		vehicleController.GetDriverPosition ( origin, axis );
 		return true;
 	}

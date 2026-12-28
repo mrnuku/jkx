@@ -5,10 +5,7 @@
 #include "../../weapon/SaberBlade.h"
 
 static idVec3 VehicleShotOriginJK3( const jkxMount &ride ) {
-	// WriteCampaignVehicles translates Raven's actor origin to Q4's foot plane.
-	idVec3 origin = ride.GetPhysics( )->GetOrigin( );
-	origin.z	  = jkx::VehicleOriginHeightJK3( origin.z );
-	return origin;
+	return ride.VehicleOrigin( );
 }
 
 void jkxMount::RechargeWeapons( ) {

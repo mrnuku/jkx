@@ -127,7 +127,7 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 				if ( !TagPoint( va( "exhaust%d", i ), port ) ) {
 					break;
 				}
-				PlayEffect( "fx_turboStart", physicsObj.GetOrigin( ) + port * axis, axis, false, vec3_origin, true );
+				PlayEffect( "fx_turboStart", VehicleOrigin( ) + port * axis, axis, false, vec3_origin, true );
 			}
 		}
 	}

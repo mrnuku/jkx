@@ -2,6 +2,7 @@
 #include "../../Game_local.h"
 #include "../../mp/match/MatchDeadline.h"
 #include "Mount.h"
+#include "MountOrigin.h"
 #include "../sp/camera/Interface.h"
 #include "Camera.h"
 #include "../jk3/vehicle/Camera.h"
@@ -67,6 +68,24 @@ void jkxMount::Event_VehicleSpawnScript( ) {
 	}
 }
 
+// The converted map and native monster physics use feet, while the GLA
+// skeleton, its bolt positions and weapon traces retain Raven's origin.
+idVec3 jkxMount::VehicleOrigin( ) const {
+	const idPhysics &body	= *GetPhysics( );
+	const idBounds	&bounds = body.GetBounds( );
+	return body.GetOrigin( ) + idVec3( 0, 0, jkx::MountOriginOffset( Fighter( ), bounds[ 0 ].z, bounds[ 1 ].z ) );
+}
+
+bool jkxMount::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
+	rvVehicleAnimated::GetPhysicsToVisualTransform( origin, axis );
+	if ( GetPhysics( ) == &physicsObj && physicsObj.GetClipModel( ) ) {
+		// UpdateModelTransform rotates its local offset. The reference
+		// plane is world Z, even for a pitched animal or banked fighter.
+		origin += ( VehicleOrigin( ) - physicsObj.GetOrigin( ) ) * ( axis * physicsObj.GetAxis( ) ).Transpose( );
+	}
+	return true;
+}
+
 bool jkxMount::ConfiguredWalker( ) const {
 	return !spawnArgs.GetBool( "legacy_walker" ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_WALKER" );
 }
@@ -113,6 +132,7 @@ void jkxMount::Spawn( ) {
 		viewAngles.roll	 = 0;
 		viewAxis		 = viewAngles.ToMat3( );
 		if ( arena ) {
+			jkx::CenterFighterHullJK3MP( physicsObj );
 			jkx::ApplyFighterHullJK3MP( *this, physicsObj, viewAngles );
 		}
 	} else if ( arena ) {
@@ -435,6 +455,9 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 			gameLocal.Printf( "boarding %d %s missing=%s driver=%s\n", gameLocal.time, GetName( ), pose,
 							  driver->GetName( ) );
 		}
+		// Drive publishes the controller before the first seat input arrives.
+		// Do not inherit the previous rider's last pose during that interval.
+		UpdateDriverOffset( *GetPosition( 0 ) );
 	}
 	if ( added >= 0 && spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s driver %s\n", gameLocal.time, GetName( ), driver->GetName( ) );
@@ -586,7 +609,7 @@ bool jkxMount::GetNominalShotRay( idVec3 &start, idVec3 &direction ) {
 		if ( spawnArgs.GetInt( va( "armDamage%d", index ) ) > 40 || !TagPoint( va( "muzzle%d", index ), offset ) ) {
 			return false;
 		}
-		start	  = physicsObj.GetOrigin( ) + offset * viewAxis;
+		start	  = VehicleOrigin( ) + offset * viewAxis;
 		direction = seat->mInputAngles.ToForward( );
 	} else if ( seat->fl.driverVisible ) {
 		start	  = seat->GetDriver( )->GetEyePosition( );
@@ -1197,18 +1220,21 @@ static void RiderBlasterPose( idPlayer &player, const idMat3 &axis, bool animal,
 	}
 }
 
+bool jkxMount::UpdateDriverOffset( rvVehiclePosition &seat ) {
+	idVec3 point;
+	if ( !seat.fl.driverVisible || seat.mDriverJoint == INVALID_JOINT || !TagPoint( "driver", point ) ) {
+		return false;
+	}
+	// Both rider and mount use native foot origins. Their 24-unit lifts
+	// cancel for the driver tag, unlike a world-space muzzle or exhaust.
+	seat.mDriverOffset = point;
+	return true;
+}
+
 void jkxMount::AttachRiders( ) {
 	rvVehiclePosition *seat	  = GetPosition( 0 );
 	idActor			  *driver = seat->GetDriver( );
-	if ( !driver || !seat->fl.driverVisible || seat->mDriverJoint == INVALID_JOINT ) {
-		return;
-	}
-	idVec3 point;
-	if ( !TagPoint( "driver", point ) ) {
-		return;
-	}
-	seat->mDriverOffset = point;
-	if ( gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
+	if ( !driver || !UpdateDriverOffset( *seat ) || gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
 		return;
 	}
 	const bool	animal	= !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
@@ -1370,6 +1396,19 @@ void jkxMount::AttachRiders( ) {
 
 void jkxMount::RunPostPhysics( ) {
 	rvVehicleAnimated::RunPostPhysics( );
+	if ( spawnArgs.GetBool( "trace_vehicle" ) && GetNumPositions( ) &&
+		 gameLocal.time / 250 != ( gameLocal.time - gameLocal.GetMSec( ) ) / 250 ) {
+		const rvVehiclePosition *seat = GetPosition( 0 );
+		if ( seat->fl.driverVisible && seat->GetDriver( ) && gameLocal.time >= spawnArgs.GetInt( "boardingUntil" ) ) {
+			// Compare both transforms after the bind team has moved.
+			const renderEntity_t &body	= *seat->GetDriver( )->GetRenderEntity( );
+			const idVec3		  local = ( body.origin - renderEntity.origin ) * renderEntity.axis.Transpose( );
+			gameLocal.Printf( "riderPose %d %s yaw=%.1f delta=%.1f seatError=%.2f\n", gameLocal.time, GetName( ),
+							  renderEntity.axis[ 0 ].ToYaw( ),
+							  idMath::AngleDelta( body.axis[ 0 ].ToYaw( ), renderEntity.axis[ 0 ].ToYaw( ) ),
+							  ( local - seat->mDriverOffset ).Length( ) );
+		}
+	}
 	if ( gameLocal.isMultiplayer ) {
 		FinishHoverJK3MP( );
 	} else {
@@ -1448,6 +1487,11 @@ void jkxMount::RunPrePhysics( ) {
 		}
 	}
 	if ( !seat->IsOccupied( ) || !seat->fl.inputValid || IsFrozen( ) || !IsMovementEnabled( ) || vfl.scripted ) {
+		// The driver tag follows the posed mount even when ICARUS owns
+		// movement. Leave the rider's animation under script control.
+		if ( seat->IsOccupied( ) ) {
+			UpdateDriverOffset( *seat );
+		}
 		if ( Fighter( ) ) {
 			seat->mInputCmd.upmove = 0;
 		}
@@ -1473,6 +1517,9 @@ void jkxMount::RunPrePhysics( ) {
 	}
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && health > 0 && !IsLocked( ) &&
 		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) && UpdateAnimalRiderJK3SP( *seat ) ) {
+		if ( seat->IsOccupied( ) ) {
+			UpdateDriverOffset( *seat );
+		}
 		return;
 	}
 	// Academy walkers release on Use. Only visible riders can jump off here.
@@ -1628,9 +1675,7 @@ static void VehicleImpactEffectJK3( jkxMount &ride, const idVec3 &direction ) {
 	if ( !*ride.spawnArgs.GetString( "fx_impact" ) || direction == vec3_zero ) {
 		return;
 	}
-	idVec3 origin = ride.GetPhysics( )->GetOrigin( );
-	origin.z	  = jkx::VehicleOriginHeightJK3( origin.z );
-	gameLocal.PlayEffect( ride.spawnArgs, "fx_impact", origin, direction.ToMat3( ), false, vec3_origin,
+	gameLocal.PlayEffect( ride.spawnArgs, "fx_impact", ride.VehicleOrigin( ), direction.ToMat3( ), false, vec3_origin,
 						  gameLocal.isMultiplayer );
 }
 
@@ -2376,7 +2421,7 @@ bool jkxMount::VehicleMuzzle( const idDict &definition, int index, idVec3 &muzzl
 	const idMat3 axis = gameLocal.isMultiplayer && ( ArenaGroundMount( ) || ConfiguredWalker( ) )
 							? idAngles( 0, viewAngles.yaw, 0 ).ToMat3( )
 							: viewAxis;
-	muzzle			  = physicsObj.GetOrigin( ) + offset * axis;
+	muzzle			  = VehicleOrigin( ) + offset * axis;
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
 		trace_t		   trace;
 		const idBounds bounds( definition.GetVector( "mins" ), definition.GetVector( "maxs" ) );
