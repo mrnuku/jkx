@@ -16,6 +16,23 @@ The LLVM Release stage passed `python tools/jkx/ui_baseline.py --phase separated
 
 The Release client and dedicated builds passed, as did the combat policy and Raven text fixtures, 90 retained model-scene assertions and all 60 staged path checks. The new session fixture exercises style selection, title changes, cleared page state, disconnect fallback, capture reset and save metadata reset. These checks do not exercise a live password retry or actual OS focus return. U6 must include the extracted handlers in its harness and U7 must exercise those interactions in game.
 
+## U5 retained capabilities
+
+The generic widgets accept optional document features. Keep the following changes independently reviewable for openQ4. Submit each with its isolated fixtures if upstream wants it.
+
+| Candidate | Stock default and opt-in | Focused evidence |
+|---|---|---|
+| Dynamic slider limits | Authored maximum unless a maximum expression is present. Painting and gestures now agree. | Value schema and runtime cover tick rounding, stale proposals, capture cancellation and unaffected siblings. |
+| Scroll controls | Proportional grip and viewport paging. Enable end buttons, fixed grips and row snapping independently. | Scrollbar interaction covers a clipped last page, dragging and reversal. |
+| Paint-stepped motion | Ordinary tracks sample time once. Only opted-in tracks advance per painted frame. Preparing a layout cannot advance one. | Behavior covers same-clock samples, pause and restore. Presentation runtime checks resource ownership. |
+| Silent movies | Static images keep the normal image path. RoQ sources acquire host leases. | Simultaneous documents, replacement and close release only their own leases. |
+| Model customization | Stock render window by default. Tint and rotation are generic inputs. A named preview accepts one root and an optional bounded integer selection. | Model fixtures reject malformed providers, attachments and out-of-range campaign choices before publishing the state. |
+| Pointer events | Right-click and first-click timing only operate on documents with matching events. | Classic model fixtures exercise navigation and secondary clicks. |
+
+Keep `src/ui/jkx/` local to JKX. The preview adapter accepts two identifiers and never dispatches document text as a command. The two regenerated hilt documents differ from intake only by their selectors. The engine allowlists match v0.16.0 exactly (265 commands and 164 value commands). JKX adds 43 and four respectively with no overlap, plus its own budget and pickup policies. The U6 gate must inspect the JKX sets only for JKX content.
+
+The Release client and dedicated builds passed. The staged game DLL matched the linked module. Checked all 31 generated documents, 60 package paths, 216 model scene checks, 192 scrollbar checks, 224 value schema checks and 38,593 value runtime checks. Behavior and presentation runtime passed. Seven affected translation units had no clangd errors. These checks cover source and fixtures. U7 owns visual and input checks in game.
+
 ## Entry points and state at intake
 
 - `ui_retained` selects the retained engine interface. The JKX Classic choice is a separate `cg_hudStyle` decision. Retain both the legacy path with retained UI off and the Stock path with retained UI on. A JKX document can include a Stock layer even when its file comes from the mod. Never select a title solely from the document path.
