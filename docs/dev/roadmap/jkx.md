@@ -2550,6 +2550,17 @@ XC3–XC9 partition the original 100 outcomes exactly once. Reopened outcomes ch
 
 Work one responsibility family through its outstanding findings. Aim for one to three related milestones per turn, with independent shared, SP and MP assignments where useful. Report findings closed, outcomes newly implemented, reopened dependencies and remaining checks. A partial outcome earns no extra headline credit as its findings close. Finish it only after every applicable decision has evidence. A new review must close a finding, identify a concrete discrepancy or establish a reproducible dependency.
 
+#### Deferred blocker review
+
+Revisit the [58 blocked outcomes at XC10](../jkx-sourcemap-qualification.md#xc10-dependency-and-ownership-audit) in a later campaign. Keep the 117 inactive paths separate. Group the current records by the dependency that would unlock them, retaining each variant, owner and regression check.
+
+- Check which missing assets can be resolved when both retail games are installed. Verify rigs, attachment points, effects and sounds against their consumers. Preserve independent installations.
+- Assess native renderer support for per-view player fading, fog range, selective glow and the Academy automap.
+- Trace missing gameplay and script callers, including Outcast MP walker transformation, Academy terrain, fighter damage bounds, server settings and cinematic firing.
+- Keep unavailable retail content blocked where neither title supplies a compatible asset. Record what evidence would reopen it.
+
+This note schedules no implementation and changes no sourcemap status.
+
 #### Automatic blocker invalidation
 
 Use the [schema 6 held outcome checks](../jkx-sourcemap-qualification.md#held-outcome-checks) at each grouped handoff. External service edits refresh on the next JKX adapter connection.
