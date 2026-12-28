@@ -5418,3 +5418,7 @@ EquippedSaber resolves the campaign player or the arena mp_sabers binding. KataJ
 ### CL9 arena hilt separation
 
 Academy owns partial ignition checks, the Force restriction on holstered hilts, flight sounds, smashing, deflection and knock-out. The shared SpinningHiltMP remains reachable from both games through PresentReturnPulse and the active flight presentation. Preserve the Outcast hand-distance branch and Academy returnDamage decision. The disarmed entity remains authoritative (01e4f26721).
+
+### CL9 NPC blade ownership
+
+Campaign mirror openings and arena attack intent now have independent Academy owners. Target lookup stays shared between multiplayer titles. Both Academy modes consume the hilt animation and taunt tables. The player gesture and animation dispatchers retain their Outcast fallback.

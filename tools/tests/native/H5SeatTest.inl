@@ -1,5 +1,8 @@
 // Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/vehicle/Camera.h"
+#include "../../../src/game/jkx/jk3/vehicle/Camera.h"
+#include "../../../src/game/jkx/jk3mp/vehicle/Camera.h"
+#include "../../../src/game/jkx/jk3sp/vehicle/Camera.h"
 
 static_assert( jkx::SeatHeight( -1, true ) == 300 && jkx::SeatHeight( 0, true ) == 200 );
 static_assert( jkx::SeatHeight( 35, true ) == 0 && jkx::SeatHeight( 35, false ) == -170 );

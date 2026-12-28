@@ -1,65 +1,6 @@
 // Copyright (C) 2026 JKX
-#include "../jk3/weapon/SaberNPC.h"
-#include "../jk3mp/SaberAttack.h"
-
-// PM_CanBackstab and PM_CheckEnemyPresence deliberately use the first
-// player-solid obstruction. A teammate also counts in predicted movement.
-bool jkxSaberMoveController::SaberTargetMP( idActor &actor, const idVec3 &direction, bool mirror, bool academy ) {
-	const idVec3 origin = jkx::OutcastActorOrigin( actor );
-	const idVec3 extent = mirror ? idVec3( 12, 12, 12 ) : idVec3( 15, 15, 8 );
-	trace_t		 hit;
-	gameLocal.TraceBounds( &actor, hit, origin, origin + direction * ( mirror ? 100.0f : 128.0f ),
-						   idBounds( -extent, extent ), MASK_PLAYERSOLID, &actor );
-	if ( hit.fraction >= 1.0f || hit.c.entityNum < 0 || hit.c.entityNum >= ENTITYNUM_WORLD ) {
-		return false;
-	}
-	idEntity *target = gameLocal.entities[ hit.c.entityNum ];
-	return target && ( target->IsType( idPlayer::Type ) || ( academy && target->IsType( idAI::Type ) ) );
-}
-
-saberMoveName_t jkxSaberMoveController::DualAttackNPCJK3SP( idActor &actor, saberMoveName_t move, int rank,
-															bool controlled ) {
-	// In SP the dual branch in PM_SetSaberMove starts at LS_S_TL2BR,
-	// so the ordinary strike and back-attack cases inside it are unreachable.
-	if ( !NPCMirrorOpeningJK3SP( move ) || !actor.IsType( jkxNPC::Type ) ) {
-		return move;
-	}
-	if ( !controlled &&
-		 rank < jk2::RANK_LT_COMM + jk2::RandomInteger( gameLocal.random, jk2::RANK_CAPTAIN + 3 - jk2::RANK_LT_COMM ) &&
-		 !ForceClass( actor, "alora" ) ) {
-		return move;
-	}
-	const bool			  across = move != LS_S_T2B;
-	const saberMoveName_t mirror = across ? LS_DUAL_LR : LS_DUAL_FB;
-	if ( HiltBlocksAttackJK3( actor, mirror ) ) {
-		return move;
-	}
-	const idVec3 origin = OutcastActorOrigin( actor );
-	idEntity	*nearby[ MAX_GENTITIES ];
-	const int count = gameLocal.EntitiesTouchingBounds( &actor, idBounds( origin ).Expand( 150.0f ), MASK_ALL, nearby,
-														MAX_GENTITIES );
-	bool	  positive = false;
-	bool	  negative = false;
-	for ( int i = 0; i < count; ++i ) {
-		if ( !static_cast<jkxNPC &>( actor ).ValidOpponentSP( nearby[ i ] ) ) {
-			continue;
-		}
-		const idVec3 target	   = nearby[ i ]->IsType( idActor::Type )
-									 ? OutcastActorOrigin( *static_cast<idActor *>( nearby[ i ] ) )
-									 : nearby[ i ]->GetPhysics( )->GetOrigin( );
-		idVec3		 direction = target - origin;
-		if ( direction.Normalize( ) > 150.0f ) {
-			continue;
-		}
-		const float dot = direction * actor.viewAxis[ across ? 1 : 0 ];
-		positive |= dot >= 0.75f;
-		negative |= dot <= -0.75f;
-		if ( positive && negative ) {
-			return mirror;
-		}
-	}
-	return move;
-}
+#include "SaberNPC.h"
+#include "SaberAttack.h"
 
 static saberMoveName_t NPCMirrorCutJK3MP( idActor &actor, int style, saberMoveName_t move ) {
 	if ( style != 6 ) {
@@ -120,7 +61,7 @@ bool jkxSaberMoveController::AttackNPCJK3MP( idActor &actor, saberMoveName_t mov
 			return false;
 		}
 	}
-	const npcSaberPose_t bind		= { actor };
+	const npcSaberPose_t bind = { actor };
 	const bool			 stationary =
 		actor.GetPhysics( )->HasGroundContacts( ) && actor.GetPhysics( )->GetLinearVelocity( ).LengthSqr( ) < 1.0f;
 	if ( !Play( actor, move, style, stationary, false, Phase( move ) == PHASE_RECOIL ? BLADE_CONTACT : ADVANCE, 0.0f,
@@ -138,7 +79,7 @@ void jkxSaberMoveController::UpdateNPCJK3MP( idActor &actor, int style ) {
 	}
 	const int  holstered = actor.spawnArgs.GetInt( "saberHolstered" );
 	const bool flight	 = actor.spawnArgs.GetBool( "saberInFlight" );
-	const bool active = actor.health > 0 && !actor.IsHidden( ) && actor.spawnArgs.GetBool( "saber_active" );
+	const bool active	 = actor.health > 0 && !actor.IsHidden( ) && actor.spawnArgs.GetBool( "saber_active" );
 	if ( Paired( ) || actor.spawnArgs.FindKey( "saberLockRelease" ) ) {
 		if ( UpdateSaberLock( actor, !active || flight || holstered > 1 ) ) {
 			return;

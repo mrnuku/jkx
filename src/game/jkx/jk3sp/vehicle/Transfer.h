@@ -2,6 +2,12 @@
 #pragma once
 
 namespace jkx {
+// AnimalNPC::AnimateVehicle and SpeederNPC::AnimateRiders use the
+// ordinary transition unless the new pilot is throwing the old one.
+constexpr int BoardingBlendJK3SP( int transfer ) {
+	return transfer ? 0 : 300;
+}
+
 // G_CanJumpToEnemyVeh rechecks side input and elevation even while the
 // previous alignment is good. Reversing strafe does not reverse the throw.
 constexpr int SavedJumpSideJK3( int now, int until, float dot, int side, float height ) {

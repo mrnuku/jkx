@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../gamesys/Taunt.h"
+#include "../jk3/gamesys/Taunt.h"
 #include "ForcePowers.h"
 
 namespace jkx {

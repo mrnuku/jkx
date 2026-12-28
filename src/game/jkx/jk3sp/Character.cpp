@@ -6,6 +6,7 @@
 #include "Character.h"
 #include "CharacterChoice.h"
 #include "../jk3/Creation.h"
+#include "../jk3/gamesys/Taunt.h"
 #include "weapon/SaberMenu.h"
 #include "../../anim/Anim_Library.h"
 #include "../gamesys/Character.h"

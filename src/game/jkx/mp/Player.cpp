@@ -78,7 +78,7 @@
 #include "vehicle/ArenaEmplaced.h"
 #include "../jk3mp/ActionCamera.h"
 #include "../vehicle/Mount.h"
-#include "../vehicle/Boarding.h"
+#include "../jk3mp/vehicle/Boarding.h"
 #include "../jk3mp/vehicle/RiderWeapon.h"
 #include "../jk3mp/RiderPose.h"
 #include "vehicle/EmplacedPolicy.h"

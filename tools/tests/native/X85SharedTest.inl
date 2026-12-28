@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/combat/BoltPolicy.h"
+#include "src/game/jkx/jk3/combat/BoltPolicy.h"
 
 static_assert( jkx::MAX_BOLT_ENTITIES == 128 );
 static_assert( jkx::BeastRadiusJK3( false, false, false ) == 88 );

@@ -1,5 +1,7 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/ai/Capture.h"
+#include "../../../src/game/jkx/jk3/ai/Capture.h"
+#include "../../../src/game/jkx/jk3sp/ai/Capture.h"
+#include "../../../src/game/jkx/jk3mp/ai/Capture.h"
 
 // Campaign frees a swallowed NPC. Arena retains it hidden for the
 // existing body-removal path, and neither ruleset frees a player.

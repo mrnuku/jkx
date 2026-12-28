@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/vehicle/WalkerPose.h"
+#include "../../../src/game/jkx/sp/vehicle/WalkerPose.h"
 #include "../../../src/game/jkx/jk3mp/ai/Specialist.h"
 #include "../../../src/game/jkx/ai/MarkPolicy.h"
 

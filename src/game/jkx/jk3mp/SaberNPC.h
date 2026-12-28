@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../weapon/SaberMoveData.h"
+#include "../weapon/SaberMoveData.h"
 
 namespace jkx {
 // PM_WeaponLightsaber consumes the start before another AI button press can
@@ -29,10 +29,6 @@ constexpr bool NPCHeldBladeJK3MP( int index, int holstered, bool inFlight, bool 
 	// With one hilt the partial state retracts extra blades. With two
 	// hilts it switches off the entire second saber instead.
 	return !holstered || index == 0 || ( dual && index < 8 );
-}
-
-constexpr bool NPCMirrorOpeningJK3SP( saberMoveName_t move ) {
-	return move == LS_S_L2R || move == LS_S_R2L || move == LS_S_T2B;
 }
 
 constexpr bool NPCSaberAcceptJK3MP( saberMoveName_t current, saberMoveName_t requested, bool recoil,

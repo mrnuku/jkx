@@ -49,6 +49,13 @@ constexpr bool WalkerBankReadySP( weaponSwitch_t &change, bool &active, bool sel
 	return change.Ready( now ) && idle && now >= nextShot;
 }
 
+constexpr int ATSTMuzzle( float horizontalSquared, bool blaster, bool charger, bool alternate ) {
+	if ( horizontalSquared <= 640.0f * 640.0f ) {
+		return 1;
+	}
+	return charger && ( alternate || !blaster ) ? 4 : blaster ? 3 : 0;
+}
+
 constexpr int WalkerBarrelSP( bool side, bool alternate ) {
 	return ( side ? 3 : 1 ) + ( alternate ? 1 : 0 );
 }

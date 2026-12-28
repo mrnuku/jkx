@@ -803,7 +803,7 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/Sniper.inl"
 #include "../jk3mp/ai/Grenadier.inl"
 #include "../jk3mp/ai/Replica.inl"
-#include "../jk3/weapon/SaberNPC.h"
+#include "../jk3mp/SaberNPC.h"
 #include "../jk3mp/ai/JediHilt.inl"
 #include "../jk3mp/ai/JediFlightDamage.inl"
 #include "../jk3mp/ai/Creature.inl"

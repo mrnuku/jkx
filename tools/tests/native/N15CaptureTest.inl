@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/ai/Capture.h"
+#include "../../../src/game/jkx/jk3/ai/Capture.h"
 
 static_assert( !jkx::MonsterJointValidJK3( -1, false ) );
 static_assert( jkx::MonsterJointValidJK3( 511, true ) && !jkx::MonsterJointValidJK3( 512, true ) );

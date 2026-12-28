@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/vehicle/Boarding.h"
+#include "../../../src/game/jkx/jk3mp/vehicle/Boarding.h"
+#include "../../../src/game/jkx/jk3sp/vehicle/Transfer.h"
 
 static_assert( jkx::PilotPitchJK3MP( true, 20, -35 ) == -20 && jkx::PilotPitchJK3MP( true, 20, 19 ) == 19 );
 static_assert( jkx::PilotPitchJK3MP( true, 45, 70 ) == 45 && jkx::PilotPitchJK3MP( false, 45, 70 ) == 70 );

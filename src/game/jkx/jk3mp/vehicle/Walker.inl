@@ -1,7 +1,19 @@
 // Copyright (C) 2026 JKX
 #include "Walker.h"
 #include "../../jk3/vehicle/Movement.h"
-#include "../../vehicle/WalkerPose.h"
+#include "../../jk3/vehicle/WalkerPose.h"
+
+namespace jkx {
+idMat3 WalkerPoseJK3( idAnimator &animator, const idAngles &angles ) {
+	// Academy MP uses the same thoracic post-rotation in server bolt
+	// queries and client drawing. Keep yaw and bank on the legs alone.
+	const jointHandle_t chest = animator.GetJointHandle( "thoracic" );
+	if ( chest != INVALID_JOINT ) {
+		animator.SetJointAxis( chest, JOINTMOD_LOCAL, idAngles( angles.pitch, 0, 0 ).ToMat3( ) );
+	}
+	return idAngles( 0, angles.yaw, angles.roll ).ToMat3( );
+}
+} // namespace jkx
 
 void jkxMount::ProcessWalkerJK3MP( const rvVehiclePosition &seat ) {
 	const float seconds		 = MS2SEC( gameLocal.GetMSec( ) );

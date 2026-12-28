@@ -5,7 +5,7 @@
 #include "../jk3sp/WindPose.h"
 #include "../entity/Weather.h"
 #include "../weapon/SaberBlade.h"
-#include "../weapon/HiltAnimation.h"
+#include "../jk3/weapon/HiltAnimation.h"
 #include "../movement/Gait.h"
 #include "../movement/Slope.h"
 #include "../script/AnimationState.h"

@@ -756,6 +756,8 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "D6ForceTest.inl"
 #include "src/game/jkx/vehicle/Boarding.h"
+#include "src/game/jkx/jk3mp/vehicle/Boarding.h"
+#include "src/game/jkx/sp/vehicle/WalkerDriver.h"
 #include "src/game/mp/match/MatchDeadline.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/combat/ScriptDamage.h"
@@ -784,7 +786,7 @@ static_assert( jkx::ScriptDesiredPitch( -80, 45, 50 ) == -44 );
 static_assert( jkx::ScriptDesiredPitch( 80, 45, 50 ) == 49 );
 static_assert( jkx::ScriptDesiredPitch( -1, 0, 0 ) == -1 );
 #include "src/game/jkx/sp/script/AnimationHold.h"
-#include "src/game/jkx/gamesys/Taunt.h"
+#include "src/game/jkx/jk3/gamesys/Taunt.h"
 
 constexpr jkx::animationHold_t holdBoth	 = jkx::animationHold_t{ 0, 0 }.Set( 100, -1, true, true );
 constexpr jkx::animationHold_t holdLower = holdBoth.Set( 200, 125, false, true );

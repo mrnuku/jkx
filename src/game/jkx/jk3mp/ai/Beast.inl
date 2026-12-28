@@ -6,7 +6,7 @@
 #include "../../jk3/ai/BeastPolicy.h"
 #include "../../jk3/ai/Beast.h"
 #include "Throw.h"
-#include "../../combat/BoltRange.h"
+#include "../../jk3/combat/BoltRange.h"
 
 namespace jkx {
 

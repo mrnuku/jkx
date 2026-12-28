@@ -6697,3 +6697,7 @@ Both SP inventories and Academy arena NPCs call the same Seeker visibility, acqu
 ### CL9 campaign actors
 
 The campaign guards on Galak, the ceiling turret, Gonk and the mouse spawner place their implementations under sp/ai. The mouse itself and Mark damage still have arena consumers. Keep the Galak shield cleanup and the campaign actor together (71103c5c1c and 52555624e2).
+
+### CL9 capture and bolt ownership
+
+Both Academy modes share victim eligibility, release and contact policy. Campaign Wampa poses and arena Rancor replication have distinct consumers. The Galak Mech path still samples the same joints, so joint lookup, generic box queries and destructor cleanup remain shared.

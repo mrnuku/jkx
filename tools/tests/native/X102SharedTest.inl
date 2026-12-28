@@ -1,6 +1,8 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3/vehicle/Volley.h"
 #include "src/game/jkx/vehicle/Camera.h"
+#include "src/game/jkx/jk3/vehicle/Camera.h"
+#include "src/game/jkx/jk3mp/vehicle/Camera.h"
 
 // The walker sight height is relative to Raven's origin, not Q4's foot plane.
 static_assert( jkx::VehicleOriginHeightJK3( 24 ) + jkx::SightHeightJK3MP( true, 272 ) == 296 );

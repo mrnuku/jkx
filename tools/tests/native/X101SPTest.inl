@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/vehicle/EmplacedControl.h"
-#include "../../../src/game/jkx/vehicle/Boarding.h"
+#include "../../../src/game/jkx/jk3/vehicle/Boarding.h"
 #include "../../../src/game/jkx/jk3sp/vehicle/Transfer.h"
 
 static_assert( jkx::EmplacedLookPercent( false, false, true, 0 ) == 25 );

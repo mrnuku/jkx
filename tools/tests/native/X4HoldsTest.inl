@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/ai/Capture.h"
+#include "../../../src/game/jkx/jk3sp/ai/Capture.h"
 #include "../../../src/game/jkx/sp/script/AnimationHold.h"
 
 static_assert( jkx::WampaHoldEndJK3SP( 200, 250, true, false ) == 300 );

@@ -5235,7 +5235,9 @@ static void ResolveWallImpactJK3( const heldBlade_t &blade, const contactPass_t 
 	SaberSplashJK3( *actor, blade.index, pass.wallPoint );
 }
 
-#include "SaberNPC.inl"
+#include "../mp/SaberTarget.inl"
+#include "../jk3sp/weapon/SaberNPC.inl"
+#include "../jk3mp/SaberNPC.inl"
 
 void jkxSaberMoveController::ResolveContacts( ) {
 	if ( gameLocal.isClient ) {

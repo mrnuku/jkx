@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/vehicle/WalkerPose.h"
+#include "src/game/jkx/jk3/vehicle/WalkerPose.h"
 #include "src/game/jkx/jk3sp/vehicle/Walker.h"
 
 static_assert( jkx::WalkerStrideJK3( 0, 350, false, false ) == jkx::walkerGait_t::OPEN );
