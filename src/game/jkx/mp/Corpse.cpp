@@ -4,6 +4,7 @@
 #include "../sp/Ragdoll.h"
 #include "BodyQueue.h"
 #include "Corpse.h"
+#include "Player.h"
 #include "../entity/Disintegration.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxCorpse )
@@ -553,7 +554,13 @@ void jkxCorpse::PresentFigureJK3MP( ) {
 	}
 	if ( !figure.IsActive( ) ) {
 		const bool airborne = !body.OnGround( );
-		if ( !jkx::RagDollImmediateJK3( mode, airborne, body.GetLinearVelocity( ).Length( ) ) &&
+		// Check after the snapshot has applied both entities in either order.
+		// Copy only the local admission, never an AF or authoritative hull.
+		const idEntity *owner = ownerSlot >= 0 && ownerSlot < MAX_CLIENTS ? gameLocal.entities[ ownerSlot ] : NULL;
+		const bool		ownerRagging = owner && owner->IsType( jkxMultiplayerPlayer::Type ) &&
+									   static_cast<const jkxMultiplayerPlayer *>( owner )->BodyOwnerRaggingJK3MP(
+										   GetInstance( ), model, pose, timestamp );
+		if ( !ownerRagging && !jkx::RagDollImmediateJK3( mode, airborne, body.GetLinearVelocity( ).Length( ) ) &&
 			 !BodyContactJK3MP( *this, start ) ) {
 			return;
 		}
@@ -572,8 +579,8 @@ void jkxCorpse::PresentFigureJK3MP( ) {
 		animator.CreateFrame( gameLocal.time, true );
 		figureOffset = StartVisualFigureJK3MP( *this, figure, airborne );
 		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-			gameLocal.Printf( "JKX_CORPSE_AF slot=%d seq=%d pose=%d mode=%d airborne=%d\n", ownerSlot, sequence, pose,
-							  mode, int( airborne ) );
+			gameLocal.Printf( "JKX_CORPSE_AF slot=%d seq=%d pose=%d mode=%d airborne=%d inherited=%d\n", ownerSlot,
+							  sequence, pose, mode, int( airborne ), int( ownerRagging ) );
 		}
 	}
 	idPhysics_AF *physics = figure.GetPhysics( );

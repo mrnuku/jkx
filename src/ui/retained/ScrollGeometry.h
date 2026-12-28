@@ -9,6 +9,7 @@ namespace openq4::ui {
 struct ScrollMetrics {
     double viewport = 0, content = 0, offset = 0;
     double track = 0, minimumThumb = 36;
+	bool   fixedThumb = false;
 };
 struct ScrollGeometry {
     double viewport = 0, range = 0, offset = 0;

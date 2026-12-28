@@ -1418,7 +1418,7 @@ private:
 			else if ( role == "scrollbar" )
 				Fields( control, p,
 						{ "role", "label", "enabled", "states", "navigation", "viewport", "orientation", "lineStep",
-						  "minimumThumb", "lineButtons", "parts", "extensions" } );
+						  "minimumThumb", "lineButtons", "fixedThumb", "stepByRow", "parts", "extensions" } );
 			else
 				Require( false, control[ "role" ], p + "/role",
 						 "Supported roles are button, toggle, slider, choice, number, text and scrollbar" );
@@ -1476,6 +1476,16 @@ private:
 					Require( control[ "lineButtons" ].isBool( ), control[ "lineButtons" ], p + "/lineButtons",
 							 "Expected a boolean" );
 					spec.lineButtons = control[ "lineButtons" ].asBool( );
+				}
+				if ( control.isMember( "fixedThumb" ) ) {
+					Require( control[ "fixedThumb" ].isBool( ), control[ "fixedThumb" ], p + "/fixedThumb",
+							 "Expected a boolean" );
+					spec.fixedThumb = control[ "fixedThumb" ].asBool( );
+				}
+				if ( control.isMember( "stepByRow" ) ) {
+					Require( control[ "stepByRow" ].isBool( ), control[ "stepByRow" ], p + "/stepByRow",
+							 "Expected a boolean" );
+					spec.stepByRow = control[ "stepByRow" ].asBool( );
 				}
 				if ( control.isMember( "lineStep" ) )
 					spec.lineStep = Numeric( control[ "lineStep" ], p + "/lineStep", 1, 4096 );

@@ -1,6 +1,18 @@
 #include "src/game/jkx/mp/BodyQueue.h"
 
 namespace {
+constexpr jkx::bodyOwnerRag_t outgoing{ 513, 7, 2, 46, 3, 1200, 2016 };
+static_assert( outgoing.Matches( 513, 8, false, 2, 46, 3, 2000 ) );
+static_assert( outgoing.Matches( 513, 7, true, 2, 46, 3, 2016 ) );
+static_assert( !outgoing.Matches( 513, 7, false, 2, 46, 3, 2000 ) );
+static_assert( !outgoing.Matches( 513, 9, false, 2, 46, 3, 2000 ) );
+static_assert( !outgoing.Matches( 1025, 8, false, 2, 46, 3, 2000 ) );
+static_assert( !outgoing.Matches( 513, 8, false, 1, 46, 3, 2000 ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 47, 3, 2000 ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 4, 2000 ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 3, 1199 ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 3, 2017 ) );
+
 constexpr bool BodyDamageTiming( ) {
 	int health = -40;
 	if ( jkx::BodyDie( health, true, 1999 ) || health != -39 || jkx::BodyDie( health, true, 2000 ) ) {

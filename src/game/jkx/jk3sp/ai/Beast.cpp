@@ -949,10 +949,14 @@ stateResult_t jkxBeast::State_Beast( const stateParms_t &parms ) {
 		// PM_Footsteps selects gait from runSpeed. The Rancor only walks.
 		const bool	running = Wampa( ) && move.fl.idealRunning;
 		const bool	fast	= spawnArgs.GetInt( "run_speed" ) == 300;
-		const char *gait	= running					 ? ( fast ? "BOTH_RUN1" : "BOTH_RUN2" )
-							  : Wampa( ) && health <= 50 ? "BOTH_WALK2"
-														 : "BOTH_WALK1";
-		const int	anim	= animator.GetAnim( move.fl.moving ? gait : "idle" );
+		const char *gait	= jkx::RancorGaitJK3SP( move.fl.moving, spawnArgs.GetInt( "beastBackStep" ) > now );
+		if ( Wampa( ) ) {
+			gait = !move.fl.moving ? "idle"
+				   : running	   ? ( fast ? "BOTH_RUN1" : "BOTH_RUN2" )
+				   : health <= 50  ? "BOTH_WALK2"
+								   : "BOTH_WALK1";
+		}
+		const int anim = animator.GetAnim( gait );
 		if ( move.fl.moving && running ) {
 			const int prior = animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( );
 			if ( prior && prior == animator.GetAnim( fast ? "BOTH_RUN2" : "BOTH_RUN1" ) ) {

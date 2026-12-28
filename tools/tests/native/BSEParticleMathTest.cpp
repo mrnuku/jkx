@@ -210,6 +210,15 @@ int main() {
 	CHECK( openq4::bse::RavenRange( 2, 4, []( float low, float high ) {
 			   return ( low + high ) * .5f;
 		   } ) == 3 );
+	// FX_AddLight and CameraShake receive integer lifetimes, even though
+	// GetVal interpolates the authored endpoints in floating point.
+	CHECK( openq4::bse::RavenClockSeconds( .029f, .029f, nullptr ) == 29 * .001f );
+	CHECK( openq4::bse::RavenClockSeconds( .500f, .800f, []( float low, float high ) {
+			   return low == 500 && high == 800 ? high - .25f : -1.0f;
+		   } ) == 799 * .001f );
+	CHECK( openq4::bse::RavenClockSeconds( .400f, .401f, []( float low, float high ) {
+			   return ( low + high ) * .5f;
+		   } ) == 400 * .001f );
 	CHECK( openq4::bse::RavenSoundDelay( .029f, .029f, nullptr ) == 29 * .001f );
 	CHECK( openq4::bse::RavenSoundDelay( 0, .020f, []( float, float high ) {
 			   return high - .25f;

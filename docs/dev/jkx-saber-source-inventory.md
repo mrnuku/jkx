@@ -5379,3 +5379,9 @@ Release build and staged DLL match (FF014470FF66). Passed 201 retained model che
 Academy MP WP_SaberPositionUpdate uses sv_fps for held blade lead. Use the sum of absolute velocity components with a normalized direction and a 70-unit cap. Share the projected samples across authoritative and replay paths while keeping visual hilts and thrown sabers independent. Trace against solids before advancing the proxy. The synchronized setting does not set Q4 tick duration. Check a wall, a moving duel and reconciliation at different rates.
 
 Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks, arena frame audit, saber sweep, combat policy, native BSP, Raven text and BSE math fixtures passed. The wider retained session gate stops at its existing connect.rui allowlist. Live matches and visual comparison remain pending.
+
+### XL440 Classic list controls and actor feedback
+
+Changes in the shared MP player entry points only record or consume presentation history. The saber decisions retain their existing owners, save fields and wire layout. See [the command and body checks](jkx-presentation-source-inventory.md#xl440-classic-list-controls-and-actor-feedback).
+
+Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.

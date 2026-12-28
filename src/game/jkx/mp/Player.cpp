@@ -85,7 +85,6 @@
 #include "../jk3mp/Dispenser.h"
 #include "../jk3mp/ai/ArenaTurret.h"
 #include "../jk3mp/vehicle/EWeb.h"
-#include "BodyQueue.h"
 #include "Corpse.h"
 #include "DamageContact.h"
 #include "DuelSession.h"
@@ -870,6 +869,26 @@ static bool PrimaryHeldMP( const idPlayer &actor ) {
 	return gameLocal.usercmds && ( gameLocal.usercmds[ slot ].buttons & BUTTON_ATTACK ) != 0;
 }
 
+jkx::bodyOwnerRag_t jkxMultiplayerPlayer::OutgoingRagJK3MP( ) const {
+	if ( !visualDeath || !visualDeath->Active( ) || visualDeath->life != predicted.life ||
+		 predicted.life != deathPose.life || !deathPose.consumed || !pfl.dead || health > 0 || spectating ||
+		 fl.networkStale || IsHidden( ) || !animator.ModelDef( ) || disintegratedLife == predicted.life ) {
+		return { };
+	}
+	return { gameLocal.GetSpawnId( this ),
+			 predicted.life,
+			 GetInstance( ),
+			 animator.ModelDef( )->Index( ),
+			 deathPose.number,
+			 deathPose.time,
+			 gameLocal.time };
+}
+
+bool jkxMultiplayerPlayer::BodyOwnerRaggingJK3MP( int instance, int model, int pose, int copy ) const {
+	return !fl.networkStale && instance == GetInstance( ) &&
+		   outgoingRag.Matches( gameLocal.GetSpawnId( this ), predicted.life, spectating, instance, model, pose, copy );
+}
+
 void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
 	if ( !gameLocal.isServer || noCorpse || !pfl.dead || spectating || health > 0 ) {
 		return;
@@ -877,6 +896,7 @@ void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
 	// Copy the outgoing life before the player's model, limbs and
 	// animation state are restored for respawn or spectating.
 	noCorpse			= true;
+	outgoingRag					= OutgoingRagJK3MP( );
 	const bool selected = predicted.life == deathPose.life && deathPose.consumed;
 	const int  limb		= predicted.life == limbEvent.life && limbEvent.consumed ? int( limbEvent.region ) : 0;
 	const int		   pose		= selected ? deathPose.number : 1;
@@ -1061,7 +1081,6 @@ static void ClearSoundTrackersMP( jkxMultiplayerPlayer &player ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
-	ClearVisualDeathJK3MP( );
 	if ( gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
 		 spawnArgs.GetInt( "iModelScale" ) ) {
 		SetScriptScaleJK3MP( 0 );
@@ -1096,6 +1115,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	gunHidWeapon = false;
 	emplacedTime = 0;
 	MaintainBodyQueue( );
+	ClearVisualDeathJK3MP( );
 	noCorpse									 = false;
 	renderEntity.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 	useDelay = 0;
@@ -2696,6 +2716,9 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 }
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
+	// The SDK may restore a new model before we read the JKX life marker.
+	const jkx::bodyOwnerRag_t outgoing		= OutgoingRagJK3MP( );
+	const bool				  wasSpectating = spectating;
 	triggerPrediction		 = { };
 	const bool previousMaster = isJediMaster;
 	const int previousHealth = health;
@@ -2724,6 +2747,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	predicted.Read( msg );
 	const bool newLife	   = life != predicted.life;
+	if ( newLife || ( !wasSpectating && spectating ) ) {
+		outgoingRag = outgoing;
+	}
 	const bool viewChanged = spectator != previousView;
 	// Only confirmed ownership edges produce a cue. Rejoining, changing
 	// spectator target and replaying commands must not replay the stinger.
@@ -2873,6 +2899,18 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	gestureSnapshotTime		= snapshotTime;
 	gestureReceivedTime		= gameLocal.realClientTime;
 	processedCommandTime   = msg.ReadLong( );
+	if ( !newLife && !viewChanged && IsLocalClient( ) && gameLocal.isClient && health > 0 && !spectating && !pfl.dead &&
+		 !noclip && !gameLocal.inCinematic && GetInfluenceLevel( ) != INFLUENCE_LEVEL2 && !msg.IsReadOverflowed( ) &&
+		 GetPhysics( ) == GetPlayerPhysics( ) ) {
+		const rollGait_t &ack	 = rollGaits[ gameLocal.framenum % 256 ];
+		const bool		  jumped = static_cast<idPhysics_Player *>( GetPlayerPhysics( ) )->HasJumped( );
+		if ( jkx::SnapshotJumpMP( jumped, OwnsCommandMP( ack, gameLocal.framenum ), ack.commandTime,
+								  processedCommandTime, snapshotTime, gameLocal.time ) ) {
+			// Share prediction's life/time gate so an echo or older correction
+			// cannot interrupt a newer jump voice.
+			JumpCueMP( ack.commandTime );
+		}
+	}
 	const bool resetRecoil	= life != predicted.life || health <= 0 || spectating || !IsLocalClient( );
 	viewRecoil.Reconcile( processedCommandTime, resetRecoil, predicted.rejected.attack );
 	if ( resetRecoil || concussionCommand <= snapshotTime ) {
@@ -5120,6 +5158,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		gait.forceSelection = -1;
 		gait.arena			= GetInstance( );
 		gait.frame			= gameLocal.framenum;
+		gait.commandTime	= cmd.gameTime;
 		gait.life		 = predicted.life;
 		gait.slopeStop	 = false;
 		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
@@ -5749,6 +5788,7 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 }
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
+	outgoingRag = { };
 	ClearVisualDeathJK3MP( );
 	ClearSoundTrackersMP( *this );
 	actionCameraTime = -1;

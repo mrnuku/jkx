@@ -1914,6 +1914,31 @@ def join_ip_modal(doc: Document) -> dict:
     return modal
 
 
+def classic_scrollbar(doc, name, viewport, label_key, active, academy, bounds, step=24):
+    """Item_ListBox_Paint in retained coordinates. Keep capture, repeat and focus on one native control."""
+    def image(part, leaf, props, additive=False):
+        ident = name + "-" + part
+        if additive:
+            props["image-blend"] = keyword("additive")
+        node = picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill")
+        source = _sel(academy, "q4-decl/jk3/controls/" + leaf, "q4-decl/jk2/controls/" + leaf)
+        doc.bind(ident + ".image", ident, "image", _sel(active, source, ""))
+        return node
+
+    thumb = group(name + "-thumb", {**absolute(0, 0, 24, 24), "opacity": number(1)},
+                  [image("grip", "scrollbar_thumb", dict(FULL), True)])
+    track_node = group(name + "-track", absolute(left=0, top=24, bottom=24, width=24),
+                       [image("rail", "scrollbar", dict(FULL), True), thumb])
+    states = doc.states(name, {state: [(thumb["id"], "opacity", number(.5 if state == "disabled" else 1))]
+                                for state in ("default", "hover", "focus", "pressed", "disabled")})
+    return group(name, bounds, [
+        image("up", "scrollbar_arrow_up_a", absolute(0, 0, 24, 24)), track_node,
+        image("down", "scrollbar_arrow_dwn_a", absolute(left=0, bottom=0, width=24, height=24))],
+        control={"role": "scrollbar", "label": label_key, "viewport": viewport, "lineStep": step,
+                 "lineButtons": True, "minimumThumb": 24, "fixedThumb": True, "stepByRow": True,
+                 "parts": {"track": track_node["id"], "thumb": thumb["id"]}, "states": states})
+
+
 def _classic_browser(doc: Document, visible: dict) -> dict:
     """Retail joinserver.menu coordinates in the 640 by 480 menu space."""
     academy = _s("join.info.academy")
@@ -2039,9 +2064,8 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
         doc.bind(ident + ".mark", ident, "background-color", [_sel(academy, 1, 0), 1, _sel(academy, 1, 0), _sel(chosen, .25, 0)])
     nodes.append(group("arena-servers", {**geometry("arena-servers", (10, 128, 604, 225), (10, 112, 604, 264)),
                  "overflow": keyword("auto"), "background-color": colour([.25, .25, .8, .25])}, rows))
-    sb = objectives_scrollbar(doc, "arena-scroll", "arena-servers", OLIVE, ORANGE, 0, 0, 100, line_step=30, key="#str_200187")
-    sb["properties"] = geometry("arena-scroll", (614, 128, 16, 225), (614, 112, 16, 264))
-    nodes.append(sb)
+    nodes.append(classic_scrollbar(doc, "arena-scroll", "arena-servers", "#str_200187", visible, academy,
+                                  geometry("arena-scroll", (614, 129, 16, 223), (614, 113, 16, 262)), 30))
     nodes.append(text("arena-status", _sel(_ne(_s("join.notice"), ""), _s("join.notice"), _s("join.status")),
                       geometry("arena-status", (10, 360, 285, 25), (10, 376, 285, 20)), 15, align="left"))
     button("arena-prev", "#str_231131", "serversNewer", (300, 360, 90, 22), (300, 376, 90, 20),
@@ -2292,8 +2316,10 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
     box = group("info-list", {**absolute(left=15, top=40.5, width=510, height=420),
                 "box-sizing": keyword("border-box"), "border-width": length(1.5), "border-color": colour([.5, .5, .5, 1]),
                 "background-color": colour([0, 0, 0, .5]), "overflow": keyword("auto")}, rows)
+    info_scroll = classic_scrollbar(doc, "info-scroll", "info-list", "#str_200036", _s("join.info.open"),
+                                    academy, absolute(499.5, 42, 24, 417))
     panel = group("info-panel", {**absolute(top=90, width=540, height=540), "left": length(50, "%"),
-                  "margin-left": length(-270)}, [frame, blue, artwork("info-band", "menu_blendbox", band), heading, box,
+                  "margin-left": length(-270)}, [frame, blue, artwork("info-band", "menu_blendbox", band), heading, box, info_scroll,
                   button("info-refresh", "#str_200028", absolute(left=15, top=465, width=255, height=45)),
                   button("info-done", "#str_232772", absolute(left=270, top=465, width=255, height=45), True),
                   hint(2), hint(4)])
@@ -2473,6 +2499,8 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
         if ident == "lookup-details":
             props["background-color"] = colour([0, 0, 0, 1])
         children.append(group(ident, props, entries))
+        children.append(classic_scrollbar(doc, ident + "-scroll", ident, KEY_SEARCH_HINT, _s("join.lookup.open"),
+                                          academy, absolute(499.5, y + 1.5, 24, height - 3)))
     for i, (action, slot, help_slot) in enumerate((("Search", 20, 21), ("Done", 3, 24), ("Join", 22, 23))):
         ident = "lookup-" + action.lower()
         node = button(ident, KEY_SEARCH_HINT, absolute(left=i*180, top=465, width=180, height=45), lookup=slot)

@@ -1525,7 +1525,7 @@ void jkxNPC::EndControl( ) {
 }
 
 static void SetCampaignGaitRate( jkxNPC &actor, idAnimator &rig, const idPhysics_Monster &physics, bool academy,
-								 bool walking, bool crouched );
+								 bool walking, bool crouched, int channel = ANIMCHANNEL_LEGS );
 
 void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool timed ) {
 	move.current_yaw	   = angles.yaw;
@@ -2506,9 +2506,25 @@ void jkxNPC::UpdateGait( idVec3 &delta ) {
 	}
 	const bool academy = AcademyBehavior( );
 	const bool jedi	   = IsType( jkxJedi::Type );
+	const idAnimBlend *body	   = animator.CurrentAnim( ANIMCHANNEL_ALL );
+	if ( academy && body->AnimNum( ) ) {
+		// PM_SetAnimFinal also calibrates rigs without a separate lumbar
+		// channel. Their travel is supplied by the beast or mine command,
+		// independently of the animated origin and foot-event clock.
+		if ( health > 0 && move.fl.allowAnimMove && !aifl.scripted && !CinematicOwnsBehavior( ) &&
+			 ( move.fl.moving || spawnArgs.GetInt( "beastBackStep" ) > gameLocal.time ) && body->GetCycleCount( ) < 0 &&
+			 body->Anim( ) && body->Anim( )->TotalMovementDelta( ) == vec3_zero &&
+			 ( jkx::ForceClass( *this, "rancor" ) || jkx::ForceClass( *this, "minemonster" ) ) ) {
+			const char *clip	= body->AnimFullName( );
+			const bool	walking = jkx::WalkingAnim( clip, jkx::gameVariant_t::JK3SP );
+			if ( walking || jkx::RunningAnim( clip, jkx::gameVariant_t::JK3SP ) ) {
+				SetCampaignGaitRate( *this, animator, physicsObj, true, walking, false, ANIMCHANNEL_ALL );
+			}
+		}
+		return;
+	}
 	if ( ( !academy && ( !jedi || gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ) ) ||
-		 !move.fl.allowAnimMove || !move.fl.moving || health <= 0 ||
-		 animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ||
+		 !move.fl.allowAnimMove || !move.fl.moving || health <= 0 || body->AnimNum( ) ||
 		 animator.GetJointHandle( "lower_lumbar" ) == INVALID_JOINT ) {
 		return;
 	}
@@ -2540,8 +2556,8 @@ void jkxNPC::UpdateGait( idVec3 &delta ) {
 }
 
 static void SetCampaignGaitRate( jkxNPC &actor, idAnimator &rig, const idPhysics_Monster &physics, bool academy,
-								 bool walking, bool crouched ) {
-	idAnimBlend	 *legs		   = rig.CurrentAnim( ANIMCHANNEL_LEGS );
+								 bool walking, bool crouched, int channel ) {
+	idAnimBlend	 *legs		   = rig.CurrentAnim( channel );
 	const idAnim *gait		   = legs->Anim( );
 	const float	  timeScaleMod = jkx::GetTimeScaleMod( actor );
 	float		  rate		   = gait->GetPlaybackRate( ) * rig.PlaybackRateScale( ) * timeScaleMod;
@@ -2566,7 +2582,8 @@ static void SetCampaignGaitRate( jkxNPC &actor, idAnimator &rig, const idPhysics
 		rate					= jkx::GaitRateJK3SP( baseSpeed, timeScaleMod, resultSpeed, moveSpeedOfAnim );
 	}
 	idAnimBlend *torso = rig.CurrentAnim( ANIMCHANNEL_TORSO );
-	if ( jkx::SharesGaitRate( torso->AnimNum( ) == legs->AnimNum( ), torso->GetEndTime( ) < 0,
+	if ( channel == ANIMCHANNEL_LEGS &&
+		 jkx::SharesGaitRate( torso->AnimNum( ) == legs->AnimNum( ), torso->GetEndTime( ) < 0,
 							  torso->GetStartTime( ) == legs->GetStartTime( ),
 							  torso->AnimTime( gameLocal.time ) == legs->AnimTime( gameLocal.time ) ) ) {
 		torso->SetPlaybackRate( gameLocal.time, rate );

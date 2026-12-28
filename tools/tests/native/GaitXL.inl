@@ -37,6 +37,12 @@ static_assert( jkx::GaitRateJK3SP( 1.0f, 1.0f, 0.0f, 150.0f ) == 0.01f );
 static_assert( jkx::GaitRateJK3SP( 1.0f, 1.0f, 300.0f, 150.0f ) == 1.5f );
 static_assert( jkx::GaitRateJK3SP( 1.0f, 2.0f, 300.0f, 150.0f ) == 3.0f );
 static_assert( jkx::GaitRateJK3SP( 0.5f, 2.0f, 75.0f, 150.0f ) == 1.0f );
+// The Rancor's full-body walk is calibrated for 173 units/s. The
+// Mine Monster's 30 Hz run reaches the Ghoul2 cap at normal speed.
+static_assert( jkx::GaitRateJK3SP( 1.0f, 1.0f, 86.5f, jkx::GaitSpeedOfAnimJK3SP( false, false, true, true, 0 ) ) ==
+			   0.5f );
+static_assert( jkx::GaitRateJK3SP( 1.5f, 1.0f, 210, jkx::GaitSpeedOfAnimJK3SP( false, false, false, false, 0 ) ) ==
+			   1.0f );
 // A stalled crouch or retreat enters idle, where the pose stops supplying
 // root travel. A fresh idle or unrelated attack cannot start a gait.
 static_assert( jkx::GaitStallPoseJK3SP( true, false, true, false, false, false, false ) );

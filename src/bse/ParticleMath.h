@@ -173,13 +173,18 @@ constexpr float RavenChildGap( float first, float second ) {
 	return second < first ? first - second : second - first;
 }
 
-// CFxScheduler assigns GetVal to an integer before comparing with the
-// current millisecond. Recover the authored endpoints before drawing so a
-// fixed delay never consumes a ranged sound's random draw.
-inline float RavenSoundDelay( float low, float high, float ( *draw )( float, float ) ) {
+// CFxScheduler passes GetVal to integer killTime and CameraShake time
+// parameters. Convert the authored endpoints back to milliseconds *before*
+// sampling. A fixed lifetime consumes no random draw.
+inline float RavenClockSeconds( float low, float high, float ( *draw )( float, float ) ) {
 	const float first = std::round( low * 1000.0f );
 	const float last  = std::round( high * 1000.0f );
 	return std::trunc( RavenRange( first, last, draw ) ) * 0.001f;
+}
+
+// The same truncation applies when queuing a delayed sound or child.
+inline float RavenSoundDelay( float low, float high, float ( *draw )( float, float ) ) {
+	return RavenClockSeconds( low, high, draw );
 }
 
 constexpr int RavenDelayMsec( int span, int index, int count, bool even, float random ) {

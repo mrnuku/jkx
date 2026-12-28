@@ -52,5 +52,11 @@ static constexpr bool X4TakeoffsMP( ) {
 }
 
 static_assert( X4TakeoffsMP( ) );
+static_assert( jkx::SnapshotJumpMP( true, true, 500, 500, 500, 500 ) );
+static_assert( !jkx::SnapshotJumpMP( false, true, 500, 500, 500, 500 ) );
+static_assert( !jkx::SnapshotJumpMP( true, false, 500, 500, 500, 500 ) );
+static_assert( !jkx::SnapshotJumpMP( true, true, 484, 500, 500, 500 ) );
+static_assert( !jkx::SnapshotJumpMP( true, true, 484, 484, 500, 500 ) );
+static_assert( !jkx::SnapshotJumpMP( true, true, 484, 484, 484, 500 ) );
 static_assert( jkx::SaberObjectForce( jkx::gameVariant_t::JK2MP, 425, 1, false, 1 ) == 8.5f );
 static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 425, 1, false, 1 ) == 8 );

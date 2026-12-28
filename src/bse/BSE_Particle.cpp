@@ -523,7 +523,10 @@ void rvParticle::FinishSpawn(rvBSE* effect, rvSegment* segment, float birthTime,
 		SetHasOffset(true);
 	}
 
-	const float duration = idMath::ClampFloat(BSE_TIME_EPSILON, BSE_MAX_DURATION, pt->GetDuration());
+	const float life	 = pt->GetFlag( PTFLAG_RAVEN_CLOCK )
+							   ? openq4::bse::RavenClockSeconds( pt->mDuration.x, pt->mDuration.y, rvRandom::flrand )
+							   : pt->GetDuration( );
+	const float duration = idMath::ClampFloat( BSE_TIME_EPSILON, BSE_MAX_DURATION, life );
 	mEndTime = mStartTime + duration;
 	mOneOverDuration = 1.0f / duration;
 

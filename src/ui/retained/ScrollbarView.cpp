@@ -65,8 +65,25 @@ struct ScrollbarView::Impl {
         const double content=e.spec.vertical?e.viewport->GetScrollHeight():e.viewport->GetScrollWidth();
         const auto overflow=e.spec.vertical?e.viewport->GetComputedValues().overflow_y():e.viewport->GetComputedValues().overflow_x();
         Rml::Array<Rml::Vector2f,4> quad{};
-        const bool measured=MeasureScroll({client,content,Offset(e),trackExtent,minimum},value.geometry);
-        value.available=measured && std::isfinite(frameExtent) && frameExtent>=0 && frameExtent<=trackExtent && e.owner->IsVisible(true) && e.viewport->IsVisible(true) && e.track->IsVisible(true) && e.thumb->IsVisible(true) &&
+		if ( e.spec.stepByRow && content > client ) {
+			// Uniform feeders can change their element height without rebuilding
+			// the document. Box coordinates already include the display ratio.
+			for ( int i = 0; i < e.viewport->GetNumChildren( ); ++i ) {
+				Rml::Element *row = e.viewport->GetChild( i );
+				if ( !row->IsVisible( ) ) {
+					continue;
+				}
+				const Rml::Vector2f extent = row->GetBox( ).GetSize( Rml::BoxArea::Margin );
+				const double		pitch  = e.spec.vertical ? extent.y : extent.x;
+				if ( std::isfinite( pitch ) && pitch > 0 ) {
+					value.lineStep = pitch;
+					break;
+				}
+			}
+		}
+		const bool measured =
+			MeasureScroll( { client, content, Offset( e ), trackExtent, minimum, e.spec.fixedThumb }, value.geometry );
+		value.available=measured && std::isfinite(frameExtent) && frameExtent>=0 && frameExtent<=trackExtent && e.owner->IsVisible(true) && e.viewport->IsVisible(true) && e.track->IsVisible(true) && e.thumb->IsVisible(true) &&
             overflow!=Rml::Style::Overflow::Visible && overflow!=Rml::Style::Overflow::Hidden &&
             e.viewport->GetComputedValues().pointer_events()!=Rml::Style::PointerEvents::None &&
             Rml::ElementUtilities::GetBorderBoxQuad(quad,e.track);

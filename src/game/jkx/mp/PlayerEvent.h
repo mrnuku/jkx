@@ -8,6 +8,13 @@ constexpr bool JumpVoiceMP( bool academy, bool enabled, bool received, bool loca
 	return ( !academy || enabled ) && !( received && local );
 }
 
+// PMF_JUMPED covers a single physics tick. Only a fresh, non-duplicated
+// command can positively identify a missed local takeoff. An absent flag
+// says nothing about a skipped tick or an independent saber hop.
+constexpr bool SnapshotJumpMP( bool jumped, bool sameCommand, int command, int processed, int snapshot, int now ) {
+	return jumped && sameCommand && command >= 0 && command == processed && processed == snapshot && snapshot == now;
+}
+
 // Native player events carry server time and life rather than a global
 // player-state sequence. Compare each independent stream: e.g. a fall
 // must not recapture its camera origin on a duplicate, while a changed

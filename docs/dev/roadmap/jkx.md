@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL440.** [Classic list controls and actor feedback](../jkx-presentation-source-inventory.md#xl440-classic-list-controls-and-actor-feedback). Grouped menu, action, config, orders, pose, death, fx-clock and fx-sample. Check feeder input across all four variants, Academy creature feet, copied bodies, jump cues and delayed lights.
+
 **XL439.** [Server dialogs and combat timing](../jkx-presentation-source-inventory.md#xl439-server-dialogs-and-combat-timing). Grouped menu, action, config, orders, pose, fx-clock, fx-sample and ambient. Check Classic browser and host dialogs, Academy MP contact and gait at different rates, and Kejim effects together.
 
 **XL438.** [Paint clock and world effects](../jkx-presentation-source-inventory.md#xl438-paint-clock-and-world-effects). Grouped menu, action, orders, pose, script, fx-clock, fx-sample, ambient and world work. Check Academy menu reversals and NPC poses alongside runner timing, stop orders and submap target resolution.
@@ -2676,9 +2678,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 97af8e37ff6a968b612bf186f3b3868009e3894df42a5a8328d3715f646bb84e -->
+<!-- XL schedule 0769a4bb19f1b6fc6b6368310e96e35ba087b35075fc5afae8448eeec9b0128d -->
 
-XL0 found 101 actionable outcomes in 12 batches, 67 blocked and 117 inactive. The placement review covers 10,013 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
+XL0 found 101 actionable outcomes in 12 batches, 67 blocked and 117 inactive. The placement review covers 10,016 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|

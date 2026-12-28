@@ -2,7 +2,7 @@
 
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
                                     number, picture, track, typeface)
-from retained_join_game import _and, _eq, _not, _s, _sel
+from retained_join_game import _and, _eq, _not, _s, _sel, classic_scrollbar
 
 
 def _emblem(doc, ident, visible, box):
@@ -847,27 +847,8 @@ def load_browser(doc, rows, chosen, root):
         doc.bind("jk-list." + prop, "jk-list", prop, _sel(ja, a * 1.5, b * 1.5))
     # The original menu dedicates the ends to line arrows. Keep native
     # wheel, page, capture and keyboard handling on the same scrollbar.
-    def scroll_art(name, leaf, props, additive=False):
-        if additive:
-            props["image-blend"] = keyword("additive")
-        node = picture(name, "", {**props, "pointer-events": keyword("none")}, fit="fill")
-        doc.bind(name + ".image", name, "image", _sel(active, _sel(ja, "q4-decl/jk3/controls/" + leaf,
-                                                                    "q4-decl/jk2/controls/" + leaf), ""))
-        return node
-
-    thumb = group("jk-scroll-thumb", {**absolute(0, 0, 24, 24), "opacity": number(1)},
-                  [scroll_art("jk-grip", "scrollbar_thumb", {**absolute(0, 0, 24, 24)}, True)])
-    track_node = group("jk-scroll-track", absolute(0, 24, 24, 294),
-                       [scroll_art("jk-rail", "scrollbar", dict(FULL), True), thumb])
-    doc.bind("jk-scroll-track.height", "jk-scroll-track", "height", _sel(ja, 234, 294))
-    states = doc.states("jk-scroll", {state: [("jk-scroll-thumb", "opacity", number(.5 if state == "disabled" else 1))]
-                                     for state in ("default", "hover", "focus", "pressed", "disabled")})
-    parts.append(group("jk-scroll", absolute(619.5, 286.5, 24, 342), [
-        scroll_art("jk-up", "scrollbar_arrow_up_a", absolute(0, 0, 24, 24)), track_node,
-        scroll_art("jk-down", "scrollbar_arrow_dwn_a", absolute(left=0, bottom=0, width=24, height=24))],
-        control={"role": "scrollbar", "label": "#str_200001", "viewport": "jk-list", "lineStep": 24,
-                 "lineButtons": True, "minimumThumb": 24, "parts": {"track": "jk-scroll-track", "thumb": "jk-scroll-thumb"},
-                 "states": states}))
+    parts.append(classic_scrollbar(doc, "jk-scroll", "jk-list", "#str_200001", active, ja,
+                                   absolute(619.5, 286.5, 24, 342)))
     for prop, a, b in (("left", 383, 413), ("top", 201, 191), ("height", 188, 228)):
         doc.bind("jk-scroll." + prop, "jk-scroll", prop, _sel(ja, a * 1.5, b * 1.5))
     for action, key, x, condition in (
@@ -1805,7 +1786,7 @@ def _classic_mods(doc, prefix, ja, caption, rect):
         key = f"mods.row{i}.name"
         doc.state[key] = {"type": "string", "initial": ""}
         doc.state[f"mods.row{i}.version"] = {"type": "string", "initial": ""}
-        mark = group(row + "-mark", {**FULL, "background-color": colour([0, .35, .7, .55]),
+        mark = group(row + "-mark", {**FULL, "background-color": colour([.5, .5, .5, .5]),
                                      "pointer-events": keyword("none"), "display": keyword("none")}, [])
         doc.bind(row + ".mark", mark["id"], "display", _sel(_eq(_s("mods.selected"), i), "block", "none"))
         cells = [mark]
@@ -1813,6 +1794,8 @@ def _classic_mods(doc, prefix, ja, caption, rect):
                             (True, [1, .682, 0, 1] if ja else [1, 1, 1, 1])):
             cell = caption(row + ("-mp" if arena else "-sp"), 230030, rect(4, 0, w - 20, 16), tint, 17, "left")
             cell["properties"]["display"] = keyword("none")
+            if ja and arena:
+                cell["properties"].update(rect(6, -2, w - 24, 16))
             doc.bind(cell["id"] + ".text", cell["id"], "text", _s(key))
             doc.bind(cell["id"] + ".scope", cell["id"], "display",
                      _sel(_s("jk.arena"), "block" if arena else "none", "none" if arena else "block"))
@@ -1825,16 +1808,19 @@ def _classic_mods(doc, prefix, ja, caption, rect):
             state: [(row, "background-color", colour([1, 1, 1, .2 if hot else 0]))]
             for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
         })
-        rows.append(group(row, {"position": keyword("relative"), "height": length(24), "width": length(1.5 * (w - 16)),
+        rows.append(group(row, {"position": keyword("relative"), "height": length(24), "width": length(1.5 * (w - 18)),
                                 "display": keyword("none"), "background-color": colour([1, 1, 1, 0]),
                                 "flex-shrink": number(0)}, cells,
                           control={"role": "button", "event": row, "label": "#str_230030", "states": states}))
-    column = group(panel + "-rows", {"position": keyword("relative"), "display": keyword("flex"),
-                                     "flex-direction": keyword("column")}, rows)
-    doc.bind(panel + ".show", panel, "display", _sel(_and(_s("jk.mods"), _not(_s("jk.reset"))), "block", "none"))
-    return group(panel, {**rect(x, y, w, h), "display": keyword("none"), "overflow": keyword("auto"),
-                         "border-width": length(1.5), "border-color": colour([.5, .5, .5, 1]),
-                         "background-color": colour([0, 0, .5, .25])}, [column])
+    shown = _and(_s("jk.mods"), _not(_s("jk.reset")))
+    doc.bind(panel + ".show", panel, "display", _sel(shown, "block", "none"))
+    column = group(panel + "-rows", {**rect(0, 0, w - 18, h - 2), "overflow": keyword("auto")}, rows)
+    scroll = classic_scrollbar(doc, panel + "-scroll", column["id"], "#str_230030",
+                               _and(shown, _eq(_s("jk.setup"), 3 if ja else 2)), _eq(_s("jk.setup"), 3),
+                               rect(w - 18, 0, 16, h - 2))
+    return group(panel, {**rect(x, y, w, h), "display": keyword("none"), "box-sizing": keyword("border-box"),
+                         "border-width": length(1.5), "border-color": colour([.5, .5, .5, .5]),
+                         "background-color": colour([0, 0, .5, .25])}, [column, scroll])
 
 
 def setup_pages(doc, stock_nodes):

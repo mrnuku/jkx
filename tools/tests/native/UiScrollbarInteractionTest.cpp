@@ -64,12 +64,76 @@ struct Fixture {
 		input.Input( key, false );
 	}
 };
-static void Layout(){Fixture f;CHECK(f.input.State("bar")==ControlState::Default);CHECK(f.input.Widget("bar")->scroll->geometry.range==900);auto before=f.input.Widget("bar")->scroll;
- for(int fault=0;fault<9;++fault){auto bad=f.read;switch(fault){case 0:bad.geometryToken=0;break;case 1:bad.dpRatio=0;break;case 2:bad.lineStep=0;break;case 3:bad.geometry.offset=901;break;case 4:bad.geometry.travel=-1;break;case 5:bad.geometry.usable=false;break;case 6:bad.geometry.thumb=201;break;case 7:bad.geometry.track=std::numeric_limits<double>::infinity();break;case 8:bad.geometry.position=201;break;}CHECK(!f.input.SetScrollReadbacks({{"bar",bad}},f.error));CHECK(f.input.Widget("bar")->scroll->geometryToken==before->geometryToken);}
- auto mutated=f.read;mutated.available=false;CHECK(!f.input.SetScrollReadbacks({{"bar",mutated}},f.error));CHECK(f.input.Widget("bar")->scroll->available);++f.read.geometryToken;CHECK(f.input.SetScrollReadbacks({{"bar",f.read}},f.error));mutated=f.read;--mutated.geometryToken;CHECK(!f.input.SetScrollReadbacks({{"bar",mutated}},f.error));
- CHECK(!f.input.SetReadbacks({{"bar",{0.,false,{}}}},f.error));CHECK(!f.input.SetScrollReadbacks({},f.error));CHECK(!f.input.SetScrollReadbacks({{"other",f.read}},f.error));
- CHECK(MeasureScroll({100,100,0,200,36},f.read.geometry));++f.read.geometryToken;CHECK(f.input.SetScrollReadbacks({{"bar",f.read}},f.error));CHECK(!f.input.Focus("bar"));CHECK(f.input.State("bar")==ControlState::Disabled);CHECK(f.input.ScrollPulse("bar",ScrollStep::End)==false);
- CHECK(MeasureScroll({100,1000,0,20,36},f.read.geometry));++f.read.geometryToken;CHECK(f.input.SetScrollReadbacks({{"bar",f.read}},f.error));CHECK(!f.read.geometry.usable&&f.read.geometry.range==900);CHECK(!f.input.Focus("bar"));
+
+static void Layout( ) {
+	ScrollGeometry grip;
+	CHECK( MeasureScroll( { 176, 192, 8, 142, 16, true }, grip ) );
+	CHECK( grip.usable && grip.thumb == 16 && grip.position == 63 );
+	CHECK( MeasureScroll( { 176, 176, 0, 142, 16, true }, grip ) );
+	CHECK( !grip.usable && grip.thumb == 16 && grip.position == 0 );
+	CHECK( MeasureScroll( { 176, 192, 16, 12, 16, true }, grip ) );
+	CHECK( !grip.usable && grip.thumb == 12 && grip.travel == 0 );
+	Fixture f;
+	CHECK( f.input.State( "bar" ) == ControlState::Default );
+	CHECK( f.input.Widget( "bar" )->scroll->geometry.range == 900 );
+	auto before = f.input.Widget( "bar" )->scroll;
+	for ( int fault = 0; fault < 9; ++fault ) {
+		auto bad = f.read;
+		switch ( fault ) {
+			case 0:
+				bad.geometryToken = 0;
+				break;
+			case 1:
+				bad.dpRatio = 0;
+				break;
+			case 2:
+				bad.lineStep = 0;
+				break;
+			case 3:
+				bad.geometry.offset = 901;
+				break;
+			case 4:
+				bad.geometry.travel = -1;
+				break;
+			case 5:
+				bad.geometry.usable = false;
+				break;
+			case 6:
+				bad.geometry.thumb = 201;
+				break;
+			case 7:
+				bad.geometry.track = std::numeric_limits<double>::infinity( );
+				break;
+			case 8:
+				bad.geometry.position = 201;
+				break;
+		}
+		CHECK( !f.input.SetScrollReadbacks( { { "bar", bad } }, f.error ) );
+		CHECK( f.input.Widget( "bar" )->scroll->geometryToken == before->geometryToken );
+	}
+	auto mutated	  = f.read;
+	mutated.available = false;
+	CHECK( !f.input.SetScrollReadbacks( { { "bar", mutated } }, f.error ) );
+	CHECK( f.input.Widget( "bar" )->scroll->available );
+	++f.read.geometryToken;
+	CHECK( f.input.SetScrollReadbacks( { { "bar", f.read } }, f.error ) );
+	mutated = f.read;
+	--mutated.geometryToken;
+	CHECK( !f.input.SetScrollReadbacks( { { "bar", mutated } }, f.error ) );
+	CHECK( !f.input.SetReadbacks( { { "bar", { 0., false, { } } } }, f.error ) );
+	CHECK( !f.input.SetScrollReadbacks( { }, f.error ) );
+	CHECK( !f.input.SetScrollReadbacks( { { "other", f.read } }, f.error ) );
+	CHECK( MeasureScroll( { 100, 100, 0, 200, 36 }, f.read.geometry ) );
+	++f.read.geometryToken;
+	CHECK( f.input.SetScrollReadbacks( { { "bar", f.read } }, f.error ) );
+	CHECK( !f.input.Focus( "bar" ) );
+	CHECK( f.input.State( "bar" ) == ControlState::Disabled );
+	CHECK( f.input.ScrollPulse( "bar", ScrollStep::End ) == false );
+	CHECK( MeasureScroll( { 100, 1000, 0, 20, 36 }, f.read.geometry ) );
+	++f.read.geometryToken;
+	CHECK( f.input.SetScrollReadbacks( { { "bar", f.read } }, f.error ) );
+	CHECK( !f.read.geometry.usable && f.read.geometry.range == 900 );
+	CHECK( !f.input.Focus( "bar" ) );
 }
 
 static void EndCaps( ) {

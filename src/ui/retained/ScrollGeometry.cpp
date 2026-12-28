@@ -24,8 +24,10 @@ bool MeasureScroll(const ScrollMetrics& m, ScrollGeometry& out) noexcept {
     // Divide before multiplying: finite layout inputs need not have a finite
     // product. The fraction is bounded even for very large content extents.
     const double ratio = m.content > 0 ? std::min(1.0,m.viewport/m.content) : 1;
-    g.thumb = std::clamp(m.track*ratio,std::min(m.minimumThumb,m.track),m.track);
-    g.travel = m.track-g.thumb;
+	// Item_ListBox_ThumbPosition reserves a fixed grip even for short lists.
+	const double minimum = std::min( m.minimumThumb, m.track );
+	g.thumb				 = m.fixedThumb ? minimum : std::clamp( m.track * ratio, minimum, m.track );
+	g.travel = m.track-g.thumb;
     g.position = g.range > 0 ? (g.offset/g.range)*g.travel : 0;
     g.usable = g.viewport > 0 && g.range > 0 && g.thumb > 0 && g.travel > 0;
     out = g;

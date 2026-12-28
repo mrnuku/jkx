@@ -1220,3 +1220,11 @@ Academy MP WP_SaberPositionUpdate uses sv_fps for held blade lead. Use the sum o
 Academy MP CG_PlayerAnimation applies Force Speed to leg cycles and Rage to leg and torso cycles. ThinkJK3MP now retimes saber NPCs' live in-place loops, excluding locked and mounted actors. AI snapshots transmit an effective start through the existing start and rate fields to preserve phase, with integer millisecond quantization. No change to root travel or SP. Check late PVS entry, speed transitions, 64 ms contact and boot clearance. Phase alone does not establish a planted foot.
 
 Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks, arena frame audit, saber sweep, combat policy, native BSP, Raven text and BSE math fixtures passed. The wider retained session gate stops at its existing connect.rui allowlist. Live matches and visual comparison remain pending.
+
+### XL440 Classic list controls and actor feedback
+
+Both arena variants keep original command time with the predicted gait. A fresh PMF_JUMPED on the exact acknowledged tick can recover a missed local jump cue through JumpCueMP. No inference from absent or skipped flags. Test stale, duplicate, respawn and spectator boundaries. Negative correction and independent saber hops remain open.
+
+Academy MP CG_BodyQueueCopy samples local ragdoll state at respawn. Capture the outgoing presentation before replacing the player. Require a matching spawn, life, arena, model, pose and copy time between death and transition. A skipped life or stale owner retains ordinary contact checks. No new snapshot fields. Check both snapshot orders and loss of visibility.
+
+Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.

@@ -2,6 +2,7 @@
 #include "../gamesys/Taunt.h"
 #include "../gamesys/ShieldShell.h"
 #include "BoltPrediction.h"
+#include "BodyQueue.h"
 #include "ArenaSpecial.h"
 #include "ArenaView.h"
 #include "RelicPolicy.h"
@@ -211,6 +212,7 @@ public:
 	}
 	bool ForceUserInfoChangedMP( idDict &info );
 	void MaintainBodyQueue( );
+	bool BodyOwnerRaggingJK3MP( int instance, int model, int pose, int copy ) const;
 	void ClearSiegeClass( );
 	jkxSiegeItem *HoldingObjectiveJK3MP( ) const;
 	void SetObjectiveJK3MP( jkxSiegeItem *item );
@@ -829,6 +831,7 @@ private:
 
 	// Replay uses the original pre-duck gait, never a later presentation frame.
 	struct rollGait_t {
+		int					 commandTime	= -1;
 		int					 launchTime		= -1;
 		int					 launchCost		= 0;
 		idVec3				 launchVelocity = vec3_origin;
@@ -1035,6 +1038,8 @@ private:
 	int DeathAnimation( int pose ) const;
 	void PresentDeathPose( );
 	void ClearVisualDeathJK3MP( );
+	jkx::bodyOwnerRag_t OutgoingRagJK3MP( ) const;
+	jkx::bodyOwnerRag_t outgoingRag;
 	jkxVisualDeath *visualDeath = NULL;
 	void SentryExplosion( int spawnId, const idVec3 &origin );
 	int										   lastSentryExplosion = -1;

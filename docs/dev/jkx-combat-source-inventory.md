@@ -983,3 +983,9 @@ Release build, 198 UI model checks, 163 interaction checks and focused native fi
 Academy MP can start a separate visual rig for a dead player and a copied listen-server body. Contact, velocity and pose selection share the body helpers. Visual AF never replaces the authoritative hull, transfers collision impulses or registers contacts. Stale, hidden, respawned and removed actors drop the visual pose. Verify both solvers and remote life changes. The ownerRagging handoff still needs outgoing-life correlation across snapshots.
 
 Release build and staged DLL match (FF014470FF66). Passed 201 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.
+
+### XL440 Classic list controls and actor feedback
+
+Academy MP CG_BodyQueueCopy samples local ragdoll state at respawn. Capture the outgoing presentation before replacing the player. Require a matching spawn, life, arena, model, pose and copy time between death and transition. A skipped life or stale owner retains ordinary contact checks. No new snapshot fields. Check both snapshot orders and loss of visibility.
+
+Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.

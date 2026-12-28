@@ -5,6 +5,12 @@ class idActor;
 namespace jkx {
 void CaptiveScreamJK3SP( idActor &victim );
 
+// Rancor_Attack backs out of a grab that would overshoot. That command
+// can arrive without a navigation goal. PM_Footsteps never requests a run.
+constexpr const char *RancorGaitJK3SP( bool moving, bool backStep ) {
+	return backStep ? "BOTH_WALKBACK1" : moving ? "BOTH_WALK1" : "idle";
+}
+
 // Rancor_Attack and Wampa_Attack check TIMER_Exists before their
 // closing TIMER_Done2. An expired attack consumes this selection tick.
 template<class Args> constexpr bool BeastAttackReadyJK3SP( Args &args, int now ) {

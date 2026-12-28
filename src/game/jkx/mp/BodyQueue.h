@@ -46,6 +46,26 @@ constexpr bool VisualFigureJK3MP( bool academy, bool newFrame, bool viewer, bool
 	return academy && newFrame && viewer && sameInstance && !stale;
 }
 
+// CG_BodyQueueCopy samples the local owner's ragdoll at respawn. A body
+// snapshot identifies its slot and copy time, but can arrive before or
+// after the owner snapshot. Only an observed outgoing life can qualify.
+struct bodyOwnerRag_t {
+	int spawn	   = 0;
+	int life	   = 0;
+	int instance   = 0;
+	int model	   = -1;
+	int pose	   = 0;
+	int death	   = 0;
+	int transition = 0;
+
+	constexpr bool Matches( int currentSpawn, int currentLife, bool spectator, int bodyInstance, int bodyModel,
+							int bodyPose, int copy ) const {
+		return life > 0 && currentLife > 0 && spawn == currentSpawn &&
+			   ( currentLife - 1 == life || ( spectator && currentLife == life ) ) && instance == bodyInstance &&
+			   model == bodyModel && pose == bodyPose && death <= copy && copy <= transition;
+	}
+};
+
 struct bodyState_t {
 	bool remove;
 	bool fade;

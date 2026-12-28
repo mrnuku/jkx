@@ -1,6 +1,11 @@
 #include "src/game/jkx/jk3sp/ai/BeastContact.h"
 #include <string_view>
 
+static_assert( std::string_view( jkx::RancorGaitJK3SP( false, false ) ) == "idle" );
+static_assert( std::string_view( jkx::RancorGaitJK3SP( true, false ) ) == "BOTH_WALK1" );
+static_assert( std::string_view( jkx::RancorGaitJK3SP( false, true ) ) == "BOTH_WALKBACK1" );
+static_assert( std::string_view( jkx::RancorGaitJK3SP( true, true ) ) == "BOTH_WALKBACK1" );
+
 struct beastPainArgs_t {
 	bool scripted;
 

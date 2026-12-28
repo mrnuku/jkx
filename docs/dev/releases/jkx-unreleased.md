@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Classic lists now use Jedi-style arrows and scroll grips. Academy Rancors step back during close grabs, and multiplayer can recover missed jump sounds and preserve a fallen player’s ragdoll on respawn.
 - Classic multiplayer restores Find Player result text and highlights, and keeps host dialogs open on outside clicks. Refresh Classic controls for the translated summary. Academy multiplayer also adjusts NPC stride timing under Force powers and accounts for movement in held saber contacts.
 - Academy’s Classic menus now show each step of the difficulty, character zoom and saber panel transitions even on slower frames. Reconvert Kejim Post for updated fuel jets and smoke.
 - Academy’s Classic saber setup restores the campaign style frame and multiplayer hilt scrollbars, movement and selection sounds. Multiplayer deaths can use a separate visual ragdoll on listen hosts and remote clients.

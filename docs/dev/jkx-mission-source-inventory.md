@@ -4370,3 +4370,9 @@ Outcast Post chamber beam, seven generator lightning and ten explosion placement
 The linked RUN and actor callbacks share guarded event declarations after a successful append. Independent skip programs retain their guards. The staged Vulkan worker exported Kejim Post and Base with 179 and 182 script runners respectively, zero deferred runners, and scripts of 574,526 and 364,806 bytes under the unchanged 2 MiB limit. Post contains one beam, four electricity, three huge lightning and ten explosion placements from those groups. The isolated export reported unavailable patrol voice 30st3047, Base usable brush 252 and omitted laser traps 1653, 1654, 207, 211, 245, 642, 643, 1030, 1039, 1040. Recheck those dependencies with complete media before qualifying gameplay. The Find Player source check passed separately.
 
 Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks, arena frame audit, saber sweep, combat policy, native BSP, Raven text and BSE math fixtures passed. The wider retained session gate stops at its existing connect.rui allowlist. Live matches and visual comparison remain pending.
+
+### XL440 Classic list controls and actor feedback
+
+Changes in the shared MP player entry points only record or consume presentation history. The mission decisions retain their existing owners, save fields and wire layout. See [the command and body checks](jkx-presentation-source-inventory.md#xl440-classic-list-controls-and-actor-feedback).
+
+Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.

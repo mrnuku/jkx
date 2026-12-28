@@ -12,6 +12,10 @@ public:
 	}
 
 	void Present( idPlayer &actor, int start );
+
+	bool Active( ) const {
+		return figure.IsActive( );
+	}
 	const int life;
 
 private:

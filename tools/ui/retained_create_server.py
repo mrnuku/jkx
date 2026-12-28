@@ -2924,7 +2924,7 @@ def _cycle_modals(doc: Document, vr_cond: dict) -> tuple[list, list]:
 def _classic_host(doc: Document, visible: dict) -> dict:
     """Retail createserver.menu coordinates in the 640 by 480 menu space."""
     from build_retained_screens import picture
-    from retained_join_game import _and, _eq, _not, _or, _s, _sel
+    from retained_join_game import _and, _eq, _not, _or, _s, _sel, classic_scrollbar
 
     solo = _s("create.solo")
     rules = _s("create.soloRules")
@@ -3137,6 +3137,10 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         doc.bind(ident+".active", ident, "background-color", [.3,.3,.85,_sel(selected,.55,0)])
     maps = group("host-maps", {**geometry("host-maps", (6,205,192,211), (2,244,200,178), (35,125,194,250)),
                  "overflow": keyword("auto"), "display": keyword("block")}, rows)
+    map_bar = classic_scrollbar(doc, "host-scroll", "host-maps", PLACEHOLDER, visible, academy,
+                                geometry("host-scroll", (181,206,16,209), (185,245,16,176), (212,126,16,248)))
+    map_bar["properties"]["display"] = keyword("block")
+    doc.bind("host-scroll.show", "host-scroll", "display", _sel(_and(solo, rules), "none", "block"))
     doc.bind("host-maps.show", "host-maps", "display", _sel(_and(solo, rules), "none", "block"))
     doc.events["hostStart"] = [{"op":"action", "action":"createStart"}]
     for i, (name, event) in enumerate((("back","onBack"), ("advanced","advancedShow"), ("begin","hostStart"))):
@@ -3219,7 +3223,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
     quick = group("solo-settings", {**FULL, "display": keyword("none")}, nodes)
     doc.bind("solo-settings.show", "solo-settings", "display", _sel(solo, "block", "none"))
     panel = group("host-panel", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                  "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, [*shared, host, quick, preview, maps])
+                  "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, [*shared, host, quick, preview, maps, map_bar])
     return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [panel])
 
 

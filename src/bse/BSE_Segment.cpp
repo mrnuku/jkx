@@ -226,7 +226,12 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 			return;
 		}
 	}
-	if ( ( st->mSegType == SEG_SOUND || st->mSegType == SEG_EFFECT ) && st->GetRavenBurst( ) ) {
+	const bool ravenShake = st->mSegType == SEG_SHAKE && st->mCameraShake.z > 0;
+	const bool ravenLight = st->mSegType == SEG_LIGHT && st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK );
+	if ( ravenShake || ravenLight ) {
+		mSegStartTime =
+			time + openq4::bse::RavenClockSeconds( st->mLocalStartTime.x, st->mLocalStartTime.y, rvRandom::flrand );
+	} else if ( ( st->mSegType == SEG_SOUND || st->mSegType == SEG_EFFECT ) && st->GetRavenBurst( ) ) {
 		// CFxScheduler admits the sound or child before selecting its delay.
 		// Each primitive inside an admitted child then rolls its own count.
 		mSegStartTime = mSegEndTime = time;
@@ -253,10 +258,15 @@ void rvSegment::InitTime(rvBSE* effect, rvSegmentTemplate* st, float time) {
 	} else {
 		mSegStartTime = rvRandom::flrand( st->mLocalStartTime.x, st->mLocalStartTime.y ) + time;
 	}
-	const float duration = st->GetRavenBurst( )
-							   ? openq4::bse::RavenRange( st->mLocalDuration.x, st->mLocalDuration.y, rvRandom::flrand )
-							   : rvRandom::flrand( st->mLocalDuration.x, st->mLocalDuration.y );
-	mSegEndTime			 = duration + mSegStartTime;
+	float duration;
+	if ( ravenShake ) {
+		duration = openq4::bse::RavenClockSeconds( st->mLocalDuration.x, st->mLocalDuration.y, rvRandom::flrand );
+	} else if ( st->GetRavenBurst( ) || ravenLight ) {
+		duration = openq4::bse::RavenRange( st->mLocalDuration.x, st->mLocalDuration.y, rvRandom::flrand );
+	} else {
+		duration = rvRandom::flrand( st->mLocalDuration.x, st->mLocalDuration.y );
+	}
+	mSegEndTime = duration + mSegStartTime;
 	if ( mRavenChildGap >= 0 ) {
 		mSegEndTime += mRavenChildGap;
 	}
@@ -595,7 +605,9 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime, bool o
 		SetExpired(true);
 		return true;
 	case SEG_LIGHT:
-		InitLight(effect, st, mSegStartTime);
+		// CFxScheduler only compensates moving primitives for late delivery.
+		// FX_AddLight starts a full lifetime on the frame that creates it.
+		InitLight( effect, st, raven ? time : mSegStartTime );
 		SetExpired(true);
 		return true;
 	default:

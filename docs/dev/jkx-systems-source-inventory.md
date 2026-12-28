@@ -1472,3 +1472,9 @@ Release compiled and the staged DLL matched the linked module. Native UI, combat
 Academy MP WP_SaberPositionUpdate uses sv_fps for held blade lead. Use the sum of absolute velocity components with a normalized direction and a 70-unit cap. Share the projected samples across authoritative and replay paths while keeping visual hilts and thrown sabers independent. Trace against solids before advancing the proxy. The synchronized setting does not set Q4 tick duration. Check a wall, a moving duel and reconciliation at different rates. Five Academy settings still lack their gameplay consumers among the reviewed server notices. Check Ghoul2 tracing and LOD, duel slowdown and RMG independently.
 
 Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks, arena frame audit, saber sweep, combat policy, native BSP, Raven text and BSE math fixtures passed. The wider retained session gate stops at its existing connect.rui allowlist. Live matches and visual comparison remain pending.
+
+### XL440 Classic list controls and actor feedback
+
+Academy SP Rancor_Attack can back out of a close grab without a navigation goal. Select BOTH_WALKBACK1 for that request and retain walking on approach. SetCampaignGaitRate now reaches autonomous full-body in-place Rancor and Mine Monster loops. Keep scripted clips, Wampas, Howlers and root movement distinct. Check foot events 2 and 18 forward and 2 backward, audible cues and planted feet over 64 ms.
+
+Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.

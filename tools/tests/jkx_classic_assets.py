@@ -172,7 +172,45 @@ def check_driver_popup(layout, title, mode, fields):
             raise ValueError(f"{title}{mode} wrong cue on {key}")
 
 
+def check_classic_lists():
+    screens = {
+        "settings": {"jk2-setup-packages-rows", "jk3-setup-packages-rows"},
+        "loadgame": {"jk-list"},
+        "createserver": {"host-maps"},
+        "joingame": {"arena-servers", "info-list", "lookup-list", "lookup-details"},
+    }
+    for screen, expected in screens.items():
+        data = (ROOT / f"content/baseoq4/pak0/guis/menu/{screen}.rui").read_bytes()
+        page = json.loads(data[data.index(b"{"):])
+        bindings = {binding["id"]: binding["value"] for binding in page["bindings"]}
+        stack = [page["root"]]
+        nodes = {}
+        while stack:
+            node = stack.pop()
+            nodes[node["id"]] = node
+            stack.extend(node.get("children", []))
+        found = set()
+        for name, node in nodes.items():
+            control = node.get("control", {})
+            if not control.get("fixedThumb"):
+                continue
+            viewport = control["viewport"]
+            if viewport in found or nodes[viewport]["properties"]["overflow"]["value"] != "auto":
+                raise ValueError(f"{name} needs an independent scroll viewport")
+            found.add(viewport)
+            if not control["lineButtons"] or not control["stepByRow"] or control["minimumThumb"] != 24:
+                raise ValueError(f"{name} lost its feeder step or fixed grip")
+            for part, leaf in (("up", "scrollbar_arrow_up_a"), ("down", "scrollbar_arrow_dwn_a"),
+                               ("rail", "scrollbar"), ("grip", "scrollbar_thumb")):
+                art = bindings[f"{name}-{part}.image"]["args"][1]["args"]
+                if art[1:] != [f"q4-decl/jk{title}/controls/{leaf}" for title in (3, 2)]:
+                    raise ValueError(f"Incorrect title art on {name}-{part}")
+        if found != expected:
+            raise ValueError(f"Unexpected Classic list bindings on {screen}: {found ^ expected}")
+
+
 def check_arena_frames():
+    check_classic_lists()
     data = (ROOT / "content/baseoq4/pak0/guis/menu/createserver.rui").read_bytes()
     page = json.loads(data[data.index(b"{"):])
     values = {binding["id"]: binding["value"] for binding in page["bindings"]}
