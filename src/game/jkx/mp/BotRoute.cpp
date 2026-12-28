@@ -6,30 +6,30 @@
 #include "../../bots/Bot.h"
 #include "../../bots/BotObjective.h"
 #include "../../mp/GameState.h"
-#include "../mp/ai/BotFlag.h"
-#include "../mp/ai/BotObjectiveGoal.h"
-#include "../mp/ai/BotObjectiveBinding.h"
-#include "../mp/ai/BotOrders.h"
-#include "../mp/ai/BotEngagement.h"
+#include "ai/BotFlag.h"
+#include "ai/BotObjectiveGoal.h"
+#include "ai/BotObjectiveBinding.h"
+#include "ai/BotOrders.h"
+#include "ai/BotEngagement.h"
 #include "ai/BotCombat.h"
-#include "../mp/ai/BotPriority.h"
-#include "../mp/ArenaSpecial.h"
-#include "../mp/ArenaRelic.h"
-#include "../mp/ai/BotCamp.h"
+#include "ai/BotPriority.h"
+#include "ArenaSpecial.h"
+#include "ArenaRelic.h"
+#include "ai/BotCamp.h"
 #include "BotRoute.h"
 #include "PortableShield.h"
 #include "../ai/PortableSentry.h"
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/ThermalProjectile.h"
-#include "../mp/Player.h"
-#include "../mp/Pickup.h"
-#include "../mp/ai/Bot.h"
-#include "../mp/ai/BotGoal.h"
+#include "Player.h"
+#include "Pickup.h"
+#include "ai/Bot.h"
+#include "ai/BotGoal.h"
 #include "ai/BotTactics.h"
 #include "ai/BotPersonality.h"
-#include "../mp/ai/Jump.h"
-#include "../mp/ai/BotTravel.h"
-#include "../mp/ai/RouteJump.h"
+#include "ai/Jump.h"
+#include "ai/BotTravel.h"
+#include "ai/RouteJump.h"
 
 namespace {
 idCVar bot_camp( "bot_camp", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
@@ -159,7 +159,7 @@ int NearestVisible( idEntity *self, const idVec3 &origin, float bestDist, bool i
 	return bestIndex;
 }
 
-#include "../mp/ai/BotObjectiveBinding.inl"
+#include "ai/BotObjectiveBinding.inl"
 
 // ai_wpnav.c CalculateWeightGoals. Item origins are authored trBase positions,
 // independent of the model's resting height and idle animation.
@@ -1596,39 +1596,4 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 	return true;
 }
 
-// A pair of WAITFORFUNC points over opposite stops explicitly requests
-// riding this mover. The ordinary door damage key applies on blockage.
-bool jkxBotRoute::IsRouteLift( const idEntity &mover ) {
-	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !mover.IsType( idMover_Binary::Type ) ||
-		 mover.spawnArgs.GetBool( "crusher" ) ) {
-		return false;
-	}
-	const idBounds &body = mover.GetPhysics( )->GetAbsBounds( );
-	idBounds		swept;
-	if ( !static_cast<const idMover_Binary &>( mover ).GetTranslationBounds( body, swept ) ) {
-		return false;
-	}
-	const float top	   = swept[ 1 ].z;
-	const float bottom = swept[ 0 ].z + ( body[ 1 ].z - body[ 0 ].z );
-	if ( top - bottom < 64 ) {
-		return false;
-	}
-	bool lower = false;
-	bool upper = false;
-	for ( int i = 0; i < trail.Num( ); ++i ) {
-		const waypoint_t &point = trail[ i ];
-		if ( !( point.flags & jkx::WPFLAG_WAITFORFUNC ) ||
-			 !body.ContainsPoint( idVec3( point.origin.x, point.origin.y, body[ 1 ].z ) ) ) {
-			continue;
-		}
-		lower = lower || jkx::WaypointOverStop( point.origin.z, bottom );
-		upper = upper || jkx::WaypointOverStop( point.origin.z, top );
-		if ( lower && upper ) {
-			if ( bot_debug.GetInteger( ) ) {
-				gameLocal.Printf( "JKX_BOT_LIFT mover=%s bottom=%.2f top=%.2f\n", mover.GetName( ), bottom, top );
-			}
-			return true;
-		}
-	}
-	return false;
-}
+#include "../jk3mp/BotRoute.inl"

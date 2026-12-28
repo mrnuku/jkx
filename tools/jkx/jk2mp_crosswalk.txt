@@ -142,7 +142,7 @@ G_G2ClientSpineAngles U - Compare MP pitch distribution across joints.
 G_G2PlayerAngles U - Check authoritative blade orientation separately from visual body pose.
 SaberAttacking P t.SaberTraceDamage Swing and idle damage windows exist. Exact attack classification open.
 WP_SabersCheckLock2 P c.BeginSaberLock Paired poses and native alignment. Complete orientation matrix open.
-WP_SabersCheckLock P t.SaberLockMode Direct and body lock decisions exist. Check all eligibility and alignment exits.
+WP_SabersCheckLock P duel.SaberLockMode Direct and body lock decisions exist. Check all eligibility and alignment exits.
 CheckSaberDamage P c.ResolveContacts Held and idle damage, wound cooldowns, clashes and recoil. Speculative client reactions can precede correction.
 CheckThrownSaberDamaged P m.CheckThrownSaberDamage Server contact and guard tested. Review non-player targets.
 saberCheckRadiusDamage P m.CheckThrownSaberDamage Outbound and returning hits on moving clients. Multi-target order open.

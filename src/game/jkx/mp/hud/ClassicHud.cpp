@@ -28,7 +28,7 @@
 #include "../../ai/NPC.h"
 #include "../../ai/PortableSentry.h"
 #include "../../entity/FloorStation.h"
-#include "../../jk2mp/PortableShield.h"
+#include "../PortableShield.h"
 #include "../../jk3mp/Siege.h"
 #include "../ForceMenu.h"
 #include "ForceMenu.inl"

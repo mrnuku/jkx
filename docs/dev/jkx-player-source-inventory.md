@@ -94,7 +94,7 @@ PM_CheckJump selects a flip once at normal-height crossing. BeginMove records th
 
 [`ForceJumpVelocity`](../../src/game/jkx/mp/Jump.h "ForceJumpVelocity") selects MP ascent speed from held input, upward speed, height above takeoff, Force rank and available power. Q4 integrates the resulting vertical speed.
 
-[JK2MP ascent](../../src/game/jkx/jk2mp/Movement.h) is integrated through the network player. See [runtime checks](jkx-mp-sourcemap.md).
+[JK2MP ascent](../../src/game/jkx/mp/Movement.h) is integrated through the network player. See [runtime checks](jkx-mp-sourcemap.md).
 
 ## JK2MP ascent replay
 
@@ -2712,3 +2712,7 @@ Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215
 ### CL4 shared ascent
 
 PM_CheckJump in Outcast 85f5846 SP/MP (758/849) and Academy d71d53e8 SP/MP (1363/1996) agrees on the powered portion. [ForceAscentSpeed](../../src/game/jkx/common/movement/Ascent.h "ForceAscentSpeed") uses one height and strength table with the original operation order. History 2bec083148 and ac92948539 separates SP frame-end cap and coast from held MP prediction. At 64 units without energy the rank-one campaign ascent ends while MP can coast at 225. Preserve Academy foot correction, wall eligibility, NPC control, release and drain clocks at their callers. CL4 compared 10,752 powered samples in sixteenth-unit steps across ranks 1–3. The combat policy fixture checks depletion, release and cap boundaries. Check live takeoff, landing and replay at CL11.
+
+### CL7 movement and replay
+
+Both arena players use the same rejected-input state, impulse edge, ascent drain and directional jump selection (ac92948539 and 3c3ff8c649). Keep Academy's zero-height adjustment in the shared calculation. Only Outcast records a wall-flip contact. [KickFlipContact](../../src/game/jkx/jk2mp/KickFlip.h "KickFlipContact") and the resulting damage and knockdown rules stay with its producer. The four-variant veto fixture also rejects both campaigns. No player field or snapshot bit changed.

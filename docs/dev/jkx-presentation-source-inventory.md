@@ -540,7 +540,7 @@ CG_DrawSiegeTimer uses the match deadline. CG_DrawSiegeDeathTimer uses the local
 
 After the MP firing changes, two FFA2 clients at 100 ms latency, 10 ms jitter and 1% loss each sampled 16 pickup types without a joint warning. Both completed a saber cut and rendered three pistol projectiles. Each pair of primary shots fired 50 simulation frames apart. The largest observed player baseline was 3171 of 4096 bits. Outcast FFA Raven separately sampled 15 pickup types with three bot pickups. That observer sample had no shots.
 
-Both retail MP versions select a simple icon or a world model in CG_Item. SP does not run the MP item style rebuild. In Q4, CommonRun clears renderEntity when the simple-item setting changes, including during connection. The native spawn-argument parser restores the mesh but has no pickup animator. The [pose owner](../../src/game/jkx/jk2mp/ArenaPickup.cpp "jkxArenaPickup::RestoreItemPose") reuses its animator on restoration and binds it on first entry from sprite mode. This leaves the separate pickup trigger and spin unchanged.
+Both retail MP versions select a simple icon or a world model in CG_Item. SP does not run the MP item style rebuild. In Q4, CommonRun clears renderEntity when the simple-item setting changes, including during connection. The native spawn-argument parser restores the mesh but has no pickup animator. The [pose owner](../../src/game/jkx/mp/ArenaPickup.cpp "jkxArenaPickup::RestoreItemPose") reuses its animator on restoration and binds it on first entry from sprite mode. This leaves the separate pickup trigger and spin unchanged.
 
 On FFA2 the initial client emitted 25 missing-joint warnings across four weapon meshes. After rebinding there were zero, with pose samples for all four and normal jump and movement completion. This checks model binding only.
 
@@ -6076,8 +6076,8 @@ Additional variants reviewed against `2909bd671`
 
 [Draw the portable shield surface](#scope-presentation-shield-surface)
 
-- **JK2MP** · partial · `presentation.shield-surface.mp.owner1` · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::BuildField`. ApplyImpulseCommand deploys the shield. CreateShield and ReadFromSnapshot build the oriented field from traced bounds using an Outcast material. Team tint needs comparison. See 174c3f398.
-- **JK3MP** · partial · `presentation.shield-surface.mp.owner2` · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::BuildField`. PickupArenaItem grants item_shield, ApplyImpulseCommand accepts impulse 53 and CreateShield or ReadFromSnapshot builds the native field using jk2mp/portable_shield. The Academy Classic selector omits this item and the retail line effect differs.
+- **JK2MP** · partial · `presentation.shield-surface.mp.owner1` · `src/game/jkx/mp/PortableShield.cpp:jkxPortableShield::BuildField`. ApplyImpulseCommand deploys the shield. CreateShield and ReadFromSnapshot build the oriented field from traced bounds using an Outcast material. Team tint needs comparison. See 174c3f398.
+- **JK3MP** · partial · `presentation.shield-surface.mp.owner2` · `src/game/jkx/mp/PortableShield.cpp:jkxPortableShield::BuildField`. PickupArenaItem grants item_shield, ApplyImpulseCommand accepts impulse 53 and CreateShield or ReadFromSnapshot builds the native field using jk2mp/portable_shield. The Academy Classic selector omits this item and the retail line effect differs.
 
 ### Implementation presentation-siege-class
 

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotCamp.h"
-#include "src/game/jkx/jk2mp/ai/BotTactics.h"
+#include "src/game/jkx/mp/ai/BotTactics.h"
 
 static_assert( jkx::BotCTFGuardDuty( true, jkx::ctfState_t::defender ) );
 static_assert( !jkx::BotCTFGuardDuty( false, jkx::ctfState_t::defender ) );

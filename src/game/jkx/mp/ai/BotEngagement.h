@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 #include "../Holdable.h"
-#include "../../jk2mp/ai/BotTactics.h"
+#include "BotTactics.h"
 
 namespace jkx {
 // Both ai_main.c versions try items in inventory order. A running bot

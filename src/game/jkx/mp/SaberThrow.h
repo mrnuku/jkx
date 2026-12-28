@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../mp/SaberFlight.h"
+#include "SaberFlight.h"
 
 namespace jkx {
 // Raven JK2MP PM_WeaponLightsaber, saberFirstThrown and saberBackToOwner.

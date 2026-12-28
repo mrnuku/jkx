@@ -4943,7 +4943,7 @@ CL1 traced `jkxNPC::Respond` to `ResponseCue` in `common/ai/UseResponse.h` (daba
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP** · partial · `npc.visibility.mp.owner1` · `src/game/jkx/jk2mp/ai/BotCombat.cpp:jkxBotCombat::ScanForEnemies`. The bot tick calls ScanForEnemies for a distance and view or hearing check, with Mind Trick filtering. Native visible aim points differ from the single OrgVisible segment.
+- **JK2MP** · partial · `npc.visibility.mp.owner1` · `src/game/jkx/mp/ai/BotCombat.cpp:jkxBotCombat::ScanForEnemies`. The bot tick calls ScanForEnemies for a distance and view or hearing check, with Mind Trick filtering. Native visible aim points differ from the single OrgVisible segment.
 
 ### Implementation npc-walker-component-pain
 

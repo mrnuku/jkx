@@ -5,7 +5,7 @@
 #include "jkx/ai/NPC.h"
 #include "jkx/ai/Replica.h"
 #include "jkx/ai/PortableSentry.h"
-#include "jkx/jk2mp/PortableShield.h"
+#include "jkx/mp/PortableShield.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/hud/Lagometer.h"
 #include "jkx/mp/ScoreFeedback.h"

@@ -3,6 +3,8 @@
 #include "../weapon/SaberMoveData.h"
 
 namespace jkx {
+constexpr float saberLungeSpeed = 150.0f;
+
 // Both PM_SaberLungeAttackMove and the two forward leap attacks post
 // EV_JUMP immediately. Academy staff and backflip takeoffs are delayed
 // until PmoveSingle finds support during the animation.

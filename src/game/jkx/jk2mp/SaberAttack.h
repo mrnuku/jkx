@@ -4,8 +4,6 @@
 #include "../mp/CommandRandom.h"
 
 namespace jkx {
-constexpr float saberLungeSpeed = 150.0f;
-
 // PM_CheckJump converts an active basic cut on takeoff. The separate
 // PM_SaberAttackForMovement path can begin a flip during normal ascent.
 constexpr bool SaberJumpAttack( int style, saberMoveName_t move, int elapsed, bool jumped, int forward, int right,

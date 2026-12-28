@@ -82,10 +82,10 @@ def owner(path):
         return "mission"
     if path.startswith("src/game/jkx/mp/Player."):
         return "network"
-    if path == "src/game/jkx/jk2mp/Movement.h":
+    if path in ("src/game/jkx/mp/Movement.h", "src/game/jkx/jk2mp/KickFlip.h"):
         return "player"
     name = Path(path).stem.lower()
-    if ("/jk2mp/ai/Bot" in path or "/mp/ai/Bot" in path or "/botlib/" in path or "/bots/" in path or name in {"botroute", "q3arena"}
+    if ("/mp/ai/Bot" in path or "/botlib/" in path or "/bots/" in path or name in {"botroute", "q3arena"}
             or name in {"ai_wpnav", "ai_util"} or name.startswith(("ai_main", "ai_dmq3", "ai_team", "g_bot"))):
         return "bots"
     if name in {"g_vehicles", "bg_vehicleload", "speedernpc", "walkernpc", "animalnpc", "ai_atst", "q3vehicles"}:

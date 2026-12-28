@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../jk2mp/SaberThrow.h"
+#include "SaberThrow.h"
 #include "../../mp/match/MatchDeadline.h"
 
 namespace jkx {

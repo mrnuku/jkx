@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../jk2mp/ai/BotTactics.h"
+#include "BotTactics.h"
 #include "../Enhancement.h"
 #include "../HeldForce.h"
 

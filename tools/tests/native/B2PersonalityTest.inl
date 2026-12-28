@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/jk2mp/ai/BotPersonalityPolicy.h"
+#include "src/game/jkx/mp/ai/BotPersonalityPolicy.h"
 
 static_assert( !jkx::BotProtects( -1, true ) && !jkx::BotProtects( 1, false ) );
 static_assert( jkx::BotProtects( 1, true ) && jkx::BotProtects( 2, false ) );

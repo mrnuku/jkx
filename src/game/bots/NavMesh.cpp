@@ -10,7 +10,7 @@
 
 #include "../Game_local.h"
 #include "../mp/ClassicRules.h"
-#include "../jkx/jk2mp/BotRoute.h"
+#include "../jkx/mp/BotRoute.h"
 #include "../jkx/entity/Hazard.h"
 #include "NavMesh.h"
 

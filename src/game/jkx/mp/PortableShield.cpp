@@ -3,9 +3,9 @@
 #include "../../Game_local.h"
 #include "../../mp/match/MatchDeadline.h"
 #include "PortableShield.h"
-#include "../mp/ShieldHit.h"
-#include "../mp/Holdable.h"
-#include "../mp/Deployable.h"
+#include "ShieldHit.h"
+#include "Holdable.h"
+#include "Deployable.h"
 #include "../jk3mp/Siege.h"
 
 CLASS_DECLARATION( idEntity, jkxPortableShield )

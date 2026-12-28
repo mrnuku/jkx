@@ -15,7 +15,7 @@
 #include "src/tools/q3converter/Q3NPCProfile.h"
 #include "src/tools/q3converter/Q3Arena.h"
 #include "src/tools/q3converter/Q3BotPersonality.h"
-#include "src/game/jkx/jk2mp/ai/BotPersonality.h"
+#include "src/game/jkx/mp/ai/BotPersonality.h"
 #include "src/tools/q3converter/Q3Loading.h"
 #include "src/framework/SessionLoading.h"
 #include "src/framework/jkx/MenuState.h"

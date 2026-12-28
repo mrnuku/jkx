@@ -5,6 +5,16 @@
 
 namespace jkx {
 
+constexpr bool SaberLockDistance( float distanceSquared ) {
+	return distanceSquared >= 64 && distanceSquared <= 6400;
+}
+
+// The SP broken-guard and knockaway finishers drop a loose hilt.
+// JK2MP keeps the saber equipped, even on a broken parry.
+constexpr bool CanDropHeldSaber( bool multiplayer ) {
+	return !multiplayer;
+}
+
 // Outcast SP WP_SabersCheckLock2 and PM_SaberLockWinAnim/LoseAnim.
 enum saberLockPose_t {
 	LOCK_NONE,

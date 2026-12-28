@@ -372,7 +372,7 @@ static_assert( jkx::StrideSP( jkx::gameVariant_t::JK2SP, false, false, true, fal
 static_assert( !jkx::StrideCueSP( jkx::footfall_t::RUN, false, false, false ) );
 static_assert( !jkx::StrideCueSP( jkx::footfall_t::RUN, true, false, true ) );
 static_assert( jkx::StrideCueSP( jkx::footfall_t::LADDER, true, true, false )[ 0 ] == 'm' );
-#include "src/game/jkx/jk2mp/ai/BotTactics.h"
+#include "src/game/jkx/mp/ai/BotTactics.h"
 #include "src/game/jkx/sp/ai/Companion.h"
 #include "src/game/jkx/sp/ai/Fall.h"
 
@@ -1357,7 +1357,8 @@ static_assert( jkx::FaceActive( -300, 300 ) && !jkx::FaceActive( -300, 301 ) && 
 static_assert( jkx::BlinkFraction( true, false, 40 ) == 0.5f && jkx::BlinkFraction( true, true, 26 ) == 1.0f );
 static_assert( jkx::BlinkFraction( false, true, 0 ) == 1.0f && jkx::BlinkFraction( false, true, 80 ) == 0.0f );
 
-#include "src/game/jkx/jk2mp/Movement.h"
+#include "src/game/jkx/jk2mp/KickFlip.h"
+#include "src/game/jkx/mp/Movement.h"
 #include "src/game/jkx/mp/ZeroGravity.h"
 
 static_assert( jkx::PushOffCommandMP( false, false, 9, false, false ) == jkx::pushOffMP_t::Reject );
@@ -2103,6 +2104,7 @@ static_assert( jkx::ManualBladeOffJK3( 0, 1, false, true ) );
 static_assert( !jkx::ManualBladeOffJK3( 1, 1, false, true ) );
 static_assert( jkx::ManualBladeOffJK3( 7, 7, true, false ) );
 #include "src/game/jkx/mp/SaberVisibility.h"
+#include "src/game/jkx/mp/PrivateDuel.h"
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/force/Lightning.h"
@@ -2613,7 +2615,7 @@ static_assert( jkx::SaberBounceReturn( jkx::SABER_BR ) == jkx::LS_R_TL2BR );
 static_assert( jkx::SaberBounceReturn( jkx::SABER_BL ) == jkx::LS_R_TR2BL );
 static_assert( !jkx::CanDropHeldSaber( true ) );
 static_assert( jkx::CanDropHeldSaber( false ) );
-#include "src/game/jkx/jk2mp/SaberThrow.h"
+#include "src/game/jkx/mp/SaberThrow.h"
 #include "src/game/jkx/mp/SaberFacing.h"
 
 #include <cstdio>

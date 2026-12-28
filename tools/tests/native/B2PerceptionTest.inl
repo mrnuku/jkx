@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/jk2mp/ai/BotCombat.h"
+#include "src/game/jkx/mp/ai/BotCombat.h"
 
 static_assert( !jkx::BotReactionReadyMP( 200, 200, 10200 ) );
 static_assert( jkx::BotReactionReadyMP( 201, 200, 8202 ) );

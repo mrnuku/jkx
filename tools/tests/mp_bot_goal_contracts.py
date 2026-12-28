@@ -33,7 +33,7 @@ def reject(haystack: str, needle: str, context: str) -> None:
 
 
 def check_arena_commands(source: str) -> None:
-    route = read("src/game/jkx/jk2mp/BotRoute.cpp")
+    route = read("src/game/jkx/mp/BotRoute.cpp")
 
     def body(text: str, method: str) -> str:
         code = function_body(text, f"void {method}(", method)

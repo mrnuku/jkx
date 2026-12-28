@@ -8,6 +8,11 @@ constexpr int	DUEL_COUNTDOWN_MS = 2000;
 constexpr int	DUEL_CHALLENGE_MS = 5000;
 constexpr int	DUEL_COOLDOWN_MS  = 10000;
 
+// Both arenas, WP_SabersCheckLock. A normal free-for-all has no paired contests.
+constexpr bool SaberLockMode( bool tournament, bool mutualDuel ) {
+	return tournament || mutualDuel;
+}
+
 // Cmd_Kill_f in Outcast tournament always protects an active contest.
 // Academy adds the server switch for Duel and Power Duel.
 constexpr bool AllowDuelSuicideMP( bool academy, bool allow, bool live, int playing ) {

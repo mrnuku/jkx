@@ -1,9 +1,9 @@
 // Copyright (C) 2026 JKX
 #include "../../Game_local.h"
-#include "../mp/Player.h"
-#include "../mp/Pickup.h"
+#include "Player.h"
+#include "Pickup.h"
 #include "ArenaPickup.h"
-#include "../mp/Enlightenment.h"
+#include "Enlightenment.h"
 
 CLASS_DECLARATION( idItem, jkxArenaPickup )
 END_CLASS

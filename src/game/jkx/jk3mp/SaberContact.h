@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../jk2mp/SaberContact.h"
+#include "../mp/SaberContact.h"
 #include "Arm.h"
 #include "SaberAttack.h"
 

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../jk2mp/SaberContact.h"
+#include "SaberContact.h"
 #include "../jk2mp/SaberAttack.h"
 
 namespace jkx {

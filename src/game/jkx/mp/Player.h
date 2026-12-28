@@ -46,7 +46,7 @@
 #include "../jk2mp/SaberContact.h"
 #include "../jk3mp/SaberContact.h"
 #include "../jk2mp/Scope.h"
-#include "../jk2mp/Movement.h"
+#include "Movement.h"
 
 // Owner command state. No handles, entity pointers or presentation clocks.
 namespace jkx {

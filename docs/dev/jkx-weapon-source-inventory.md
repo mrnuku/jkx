@@ -526,7 +526,7 @@ Outcast MP selection passes through the weapon profile, [multiplayer overrides](
 | WP_DisruptorAltFire and WP_DEMP2_AltFire | Scoped release enters native hitscan. DEMP2 translates elapsed time into charge and power before dispatching its expanding shell. Penetration and radius coverage remain partial. |
 | WP_FireStunBaton | The MP reference sweeps eight units with six-unit half-extents. The shared strike sweeps 25 with five-unit half-extents. Hits near the boundary can differ. |
 | WP_PlaceLaserTrap | Active same-owner mines are retired in spawn order above ten. The earlier mounting test did not exercise this limit. |
-| SeekerDroneUpdate | The [personal seeker](../../src/game/jkx/jk2mp/SeekerDrone.cpp "jkxSeekerDrone::Think") follows the owner for a 30-second lifetime and stops firing in the last five seconds. The [historical record](jkx-mp-sourcemap.md#ffa-seeker-deployment) supersedes the missing classification. |
+| SeekerDroneUpdate | The [personal seeker](../../src/game/jkx/mp/SeekerDrone.cpp "jkxSeekerDrone::Think") follows the owner for a 30-second lifetime and stops firing in the last five seconds. The [historical record](jkx-mp-sourcemap.md#ffa-seeker-deployment) supersedes the missing classification. |
 
 [GetAttackMuzzle](../../src/game/Weapon.cpp "rvWeapon::GetAttackMuzzle") resolves the launch point. The supported bolt branch corrects obstruction before native launch. Engine collision resolves travel impacts independently of campaign and multiplayer overrides. The [shared presenter](jkx-presentation-source-inventory.md#academy-multiplayer-bolt-layers) serves both MP titles. Outcast observer charge levels still require a dedicated check.
 
@@ -1918,7 +1918,7 @@ Additional variants reviewed against `2909bd671`
 [Admit pickup contact and dispatch the grant](#scope-weapon-pickup-touch)
 
 - **JK2SP, JK3SP** · implemented · `weapon.pickup-touch.sp.owner1` · See [pickup contact and admission](#a1-pickup-contact-and-admission) for placement, actor eligibility and the unreachable client prediction path.
-- **JK2MP, JK3MP** · partial · `weapon.pickup-touch.mp.owner2` · `src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::GiveToPlayer`. See [pickup contact and admission](#a1-pickup-contact-and-admission) for server contact, eligibility and prediction dependencies.
+- **JK2MP, JK3MP** · partial · `weapon.pickup-touch.mp.owner2` · `src/game/jkx/mp/ArenaPickup.cpp:jkxArenaPickup::GiveToPlayer`. See [pickup contact and admission](#a1-pickup-contact-and-admission) for server contact, eligibility and prediction dependencies.
 
 ### Implementation weapon-powerup-expiry
 
@@ -1955,13 +1955,13 @@ Additional variants reviewed against `2909bd671`
 
 [Resolve portable barrier damage and expiry](#scope-weapon-shield-life)
 
-- **JK2MP, JK3MP** · partial · `weapon.shield-life.mp.owner1` · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Think`. Server Think spends ten health per visible second or one per hidden retry, then Killed disables collision and schedules removal. Shield pain behavior remains unverified.
+- **JK2MP, JK3MP** · partial · `weapon.shield-life.mp.owner1` · `src/game/jkx/mp/PortableShield.cpp:jkxPortableShield::Think`. Server Think spends ten health per visible second or one per hidden retry, then Killed disables collision and schedules removal. Shield pain behavior remains unverified.
 
 ### Implementation weapon-shield-solidity
 
 [Change shield solidity for passage](#scope-weapon-shield-solidity)
 
-- **JK2MP, JK3MP** · partial · `weapon.shield-solidity.mp.owner1` · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Think`. Server Think drops solidity on owner overlap, then retries a body trace every 200 ms before restoration. Other actor passage rules remain unverified.
+- **JK2MP, JK3MP** · partial · `weapon.shield-solidity.mp.owner1` · `src/game/jkx/mp/PortableShield.cpp:jkxPortableShield::Think`. Server Think drops solidity on owner overlap, then retries a body trace every 200 ms before restoration. Other actor passage rules remain unverified.
 
 ### Implementation weapon-slot-eligibility
 
@@ -2030,7 +2030,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review weapon-portable-shield
 
-- **JK2MP, JK3MP** · Place a portable shield and resolve unsuccessful use · partial · `src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Place` · `weapon.portable-shield.mp.review1`. ApplyImpulseCommand spends a held shield only if Place succeeds after the 64-unit forward and 4096-unit down traces. Failed placement keeps the item. Start-solid and failure feedback differences remain to check. [Prior evidence](#scope-weapon-portable-shield)
+- **JK2MP, JK3MP** · Place a portable shield and resolve unsuccessful use · partial · `src/game/jkx/mp/PortableShield.cpp:jkxPortableShield::Place` · `weapon.portable-shield.mp.review1`. ApplyImpulseCommand spends a held shield only if Place succeeds after the 64-unit forward and 4096-unit down traces. Failed placement keeps the item. Start-solid and failure feedback differences remain to check. [Prior evidence](#scope-weapon-portable-shield)
 
 ### Review weapon-ricochet-fx
 
@@ -2353,9 +2353,9 @@ Release and combat policy fixture passed, including disabled prediction, both dr
 
 ### A2 shield clearance and seeker deadlines
 
-Raven JK2MP 85f5846 and JK3MP d71d53e distinguish PM_ItemUsable and G_ItemUsable from PlaceShield. Both arena commands now [check clearance](../../src/game/jkx/mp/Player.cpp "ShieldUsableMP") with an eight-unit half-width before spending the item. Looking up shortens the 64-unit horizontal reach. A fraction of exactly 0.9 fails. [Placement](../../src/game/jkx/jk2mp/PortableShield.cpp "jkxPortableShield::Place") repeats with four units. Native contents checks supply start-solid information. An unobstructed 4096-unit drop is legal. Failure after admission does not refund the shield.
+Raven JK2MP 85f5846 and JK3MP d71d53e distinguish PM_ItemUsable and G_ItemUsable from PlaceShield. Both arena commands now [check clearance](../../src/game/jkx/mp/Player.cpp "ShieldUsableMP") with an eight-unit half-width before spending the item. Looking up shortens the 64-unit horizontal reach. A fraction of exactly 0.9 fails. [Placement](../../src/game/jkx/mp/PortableShield.cpp "jkxPortableShield::Place") repeats with four units. Native contents checks supply start-solid information. An unobstructed 4096-unit drop is legal. Failure after admission does not refund the shield.
 
-In both w_force.c implementations the seeker survives the exact 30-second deadline. [Orbit and fire](../../src/game/jkx/jk2mp/SeekerDrone.cpp "jkxSeekerDrone::Think") now agree with the owner and bots. The last shot needs a passed firing deadline and at least five seconds left. Release and ArenaItemsTest boundary assertions passed. A9 still needs live placement, inventory and remote expiry checks. A7 owns moving support, replicated inventory and warning feedback. Selected-item holds, private duel restrictions and failure events remain partial.
+In both w_force.c implementations the seeker survives the exact 30-second deadline. [Orbit and fire](../../src/game/jkx/mp/SeekerDrone.cpp "jkxSeekerDrone::Think") now agree with the owner and bots. The last shot needs a passed firing deadline and at least five seconds left. Release and ArenaItemsTest boundary assertions passed. A9 still needs live placement, inventory and remote expiry checks. A7 owns moving support, replicated inventory and warning feedback. Selected-item holds, private duel restrictions and failure events remain partial.
 
 ### A2 trigger interruption and release
 
@@ -2561,7 +2561,7 @@ This review supersedes the earlier missing and partial assessments for the equip
 - Academy [jetpack](../../src/game/jkx/jk3mp/Jetpack.h) activation checks possession, fuel of at least five, debounce, grip and falling. Active thrust, coast and recharge use independent deadlines. Depletion, death and DEMP cut thrust. Check held jump, fuel exhaustion and reacquisition through native movement and [directional poses](jkx-player-source-inventory.md#a7-jetpack-pose-and-supply-audio).
 - Academy routes direct and selected cloak requests separately, including the selected-use fuel and debounce gate. DEMP and lightning force reveal. Native cloak skin supports the fallback appearance and Sight. Refraction and dual-pass transitions remain presentation differences. Large medpacks restore up to 50, ordinary Academy packs 25. E-Web class grants feed placement and retrieval. Dispenser command events alone give no supplies. [TryUse](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::TryUse") checks standing use, independent supply clocks and the ammunition toss fallback. Check timed pickup removal and loop interruption.
 - Both arenas align the first timed pickup to the second and extend subsequent grants. Power eligibility and expiry are separate from F-series Force suppression and restoration. Regenerate arena item declarations for additional dropped powerup models. No arena geometry changes.
-- [Shield](../../src/game/jkx/jk2mp/PortableShield.cpp) creation, passage and decay use side, owner and occupant traces. Normal strength and visible decay are 250 and 10, Academy Siege 2000 and 80. Check 400 ms pain, 200 ms retries and hidden cost of one. Remote reconstruction may round odd extents down one unit. Server collision decides passage.
+- [Shield](../../src/game/jkx/mp/PortableShield.cpp) creation, passage and decay use side, owner and occupant traces. Normal strength and visible decay are 250 and 10, Academy Siege 2000 and 80. Check 400 ms pain, 200 ms retries and hidden cost of one. Remote reconstruction may round odd extents down one unit. Server collision decides passage.
 - Both arenas track personal seeker targets ahead of shot deadlines, warn on timeout and discharge on death. The optional Academy Siege NPC setting still requires an MP NPC spawn and control path. Check d_siegeSeekerNPC separately. [Placed sentries](../../src/game/jkx/ai/PortableSentry.cpp "jkxPortableSentry::ThinkMP") track opponents through visibility and turn checks, then expire on ammunition, time or trapped support. Remote seeker aim and sentry overlap are reconstructed locally. Check against server damage and placement during A9.
 
 Release compiled. The native combat-policy executable passed the campaign inventory, deployable, timed grant, fuel and Siege equipment fixtures. Staged game SHA-256 49AC6CCD77B8F257718264C30EEA5312E2101B1187BB1F0FD40015AD18F57DD4 matches the linked module. Live A9 checks remain pending.
@@ -3040,3 +3040,7 @@ Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215
 Outcast 85f5846 SP/MP (bg_pmove 5509/5596 and 2751/2783) and Academy d71d53e8 SP/MP (8921/9004 and 5626/5660) use 200 ms drop and 250 ms raise phases. Keep command timing with the player. [WeaponRaiseStep](../../src/game/jkx/weapon/WeaponPose.h "WeaponRaiseStep") checks interruption before choosing the command deadline or SDK animation. [WeaponLowerStep](../../src/game/jkx/weapon/WeaponPose.h "WeaponLowerStep") gives a slot reversal priority even before putaway. The SDK raise flag waits for holster. Preserve the three registered owners, Baton loop, Bryar charge cancellation, shot reset and original blend arguments. Saber has its own transition path. See 5969d85667 and b85cb84998.
 
 [ChargeUpdate](../../src/game/jkx/weapon/TriggerPolicy.h "ChargeUpdate") ignores a missing local hold and acknowledgements older than its start. It accepts a correction or requests the existing weapon-specific cancel hook. Both MP command clocks use server time. JKX reconciles local holds while Raven restores player state before replay. Both campaigns can explicitly cancel a hold, including X-wing entry and scoped movement. Leave remote presentation separate. Compare 3e46ae7434, 2346e14bce and 25215f25d2. The combat policy fixture covers drop reversal, animation and command phases, stale acknowledgement and cancellation. Check live switch audio, disarm and boarding at CL11.
+
+### CL7 arena pickup and deployment
+
+Both multiplayer titles use jkxArenaPickup, the portable shield and the orbiting seeker. Preserve title-specific item lookup, restrictions and the server authority check before deployment. Compare ItemUse_Seeker in g_items.c at 85f5846 and d71d53e8 with e30eaa4cad and 00f5a9db24. The 30-second orbit and first 1.5-second fire delay stay shared. [SpawnSeekerJK3MP](../../src/game/jkx/jk3mp/SeekerDrone.inl "SpawnSeekerJK3MP") remains the optional Siege NPC replacement. Keep its cvar registration order, projection and floor check. Neither campaign uses these arena items.

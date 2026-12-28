@@ -1,8 +1,8 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../../mp/Charge.h"
-#include "../../mp/ForcePowers.h"
-#include "../../mp/RocketLock.h"
+#include "../Charge.h"
+#include "../ForcePowers.h"
+#include "../RocketLock.h"
 
 // Raven ai_main.c. Weapon numbers here are JKX inventory slots.
 namespace jkx {

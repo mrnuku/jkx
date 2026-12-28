@@ -150,16 +150,16 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 
 | File | Primary role | Reverse IDs | Evidence and follow-up |
 |---|---|---|---|
-| [jk2mp/ArenaPickup.h](../../src/game/jkx/jk2mp/ArenaPickup.h) | declaration | — | jkxArenaPickup Spawn/Pickup and snapshot hooks. ArenaPickup.cpp registers the idItem subclass. Check both arena users before any JK2-only placement. |
-| [jk2mp/BotRoute.h](../../src/game/jkx/jk2mp/BotRoute.h) | declaration | — | jkxBotRoute traversal and camp API used by Bot.cpp and NavMesh.cpp. BotRoute.cpp:171-192 explicitly selects by title. |
-| [jk2mp/PortableShield.h](../../src/game/jkx/jk2mp/PortableShield.h) | declaration | bots.progress | jkxPortableShield placement, field replay, geometry and owner accessor. PortableShield.cpp registers entity, Game_network.cpp replays state. |
-| [jk2mp/SaberThrow.h](../../src/game/jkx/jk2mp/SaberThrow.h) | decision | saber.catch, saber.flight-steering, saber.throw | saberThrow_t Launch/ShouldReturn governs costs, hold and return. mp/FlightState.h inherits it, mp/Player.cpp:4019 and jk3mp/ai/JediHilt.inl:317 execute it. Strong shared-MP lead. |
+| [jk2mp/ArenaPickup.h](../../src/game/jkx/mp/ArenaPickup.h) | declaration | — | jkxArenaPickup Spawn/Pickup and snapshot hooks. ArenaPickup.cpp registers the idItem subclass. Check both arena users before any JK2-only placement. |
+| [jk2mp/BotRoute.h](../../src/game/jkx/mp/BotRoute.h) | declaration | — | jkxBotRoute traversal and camp API used by Bot.cpp and NavMesh.cpp. BotRoute.cpp:171-192 explicitly selects by title. |
+| [jk2mp/PortableShield.h](../../src/game/jkx/mp/PortableShield.h) | declaration | bots.progress | jkxPortableShield placement, field replay, geometry and owner accessor. PortableShield.cpp registers entity, Game_network.cpp replays state. |
+| [jk2mp/SaberThrow.h](../../src/game/jkx/mp/SaberThrow.h) | decision | saber.catch, saber.flight-steering, saber.throw | saberThrow_t Launch/ShouldReturn governs costs, hold and return. mp/FlightState.h inherits it, mp/Player.cpp:4019 and jk3mp/ai/JediHilt.inl:317 execute it. Strong shared-MP lead. |
 | [jk2mp/Scope.h](../../src/game/jkx/jk2mp/Scope.h) | decision | weapon.disruptor | disruptorScope_t::Update tracks held zoom, lock and movement cancellation. mp/Player.cpp:3206 drives this from the disruptor. Check both title settings. |
-| [jk2mp/SeekerDrone.h](../../src/game/jkx/jk2mp/SeekerDrone.h) | declaration | — | jkxSeekerDrone deployment and event API. SeekerDrone.cpp registers entity and Player.cpp calls deployment. Separate optional Siege actor branch. |
-| [jk2mp/ai/BotCombat.h](../../src/game/jkx/jk2mp/ai/BotCombat.h) | decision | — | BotReactionReadyMP, BotAcquiresMP, BotRetainsTrickedMP and BotMasterOpponentMP gate targeting in Bot.cpp, BotRoute.cpp and BotCombat.cpp. mp/ai/Bot.cpp:26-34,481 enables both rosters and enters ScanForEnemies. |
-| [jk2mp/ai/BotFirePolicy.h](../../src/game/jkx/jk2mp/ai/BotFirePolicy.h) | decision | — | BotWeaponSelectableMP, BotCombatHalfAngleMP and BotThermalFireMP select shots and ranges in BotCombat.cpp. Bot.cpp uses BotWeaponSlotMP too. |
-| [jk2mp/ai/BotPersonality.h](../../src/game/jkx/jk2mp/ai/BotPersonality.h) | decision | bots.aim | jkxBotPersonality::Handicap assigns 50/70/90 for skill under four in BotPersonality.cpp:39. AimDivisor also inline. BotPersonality.cpp:25-39 selects defaults for both games. |
-| [jk2mp/ai/BotPersonalityPolicy.h](../../src/game/jkx/jk2mp/ai/BotPersonalityPolicy.h) | decision | — | BotProtects, BotMourns and BotClaimsKill govern personality reactions. BotPersonality.cpp also consumes BotChatLine and BotTyping. |
+| [jk2mp/SeekerDrone.h](../../src/game/jkx/mp/SeekerDrone.h) | declaration | — | jkxSeekerDrone deployment and event API. SeekerDrone.cpp registers entity and Player.cpp calls deployment. Separate optional Siege actor branch. |
+| [jk2mp/ai/BotCombat.h](../../src/game/jkx/mp/ai/BotCombat.h) | decision | — | BotReactionReadyMP, BotAcquiresMP, BotRetainsTrickedMP and BotMasterOpponentMP gate targeting in Bot.cpp, BotRoute.cpp and BotCombat.cpp. mp/ai/Bot.cpp:26-34,481 enables both rosters and enters ScanForEnemies. |
+| [jk2mp/ai/BotFirePolicy.h](../../src/game/jkx/mp/ai/BotFirePolicy.h) | decision | — | BotWeaponSelectableMP, BotCombatHalfAngleMP and BotThermalFireMP select shots and ranges in BotCombat.cpp. Bot.cpp uses BotWeaponSlotMP too. |
+| [jk2mp/ai/BotPersonality.h](../../src/game/jkx/mp/ai/BotPersonality.h) | decision | bots.aim | jkxBotPersonality::Handicap assigns 50/70/90 for skill under four in BotPersonality.cpp:39. AimDivisor also inline. BotPersonality.cpp:25-39 selects defaults for both games. |
+| [jk2mp/ai/BotPersonalityPolicy.h](../../src/game/jkx/mp/ai/BotPersonalityPolicy.h) | decision | — | BotProtects, BotMourns and BotClaimsKill govern personality reactions. BotPersonality.cpp also consumes BotChatLine and BotTyping. |
 
 ## jk2sp
 

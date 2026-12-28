@@ -281,7 +281,7 @@ Raven CODE-mp/game/w_saber.c WP_SabersCheckLock requires a tournament or recipro
 
 ## JK2MP flight and thrown defense
 
-Raven PM_WeaponLightsaber, saberFirstThrown and saberBackToOwner map to [saberThrow_t](../../src/game/jkx/jk2mp/SaberThrow.h) and [RunSaberThrow](../../src/game/jkx/mp/Player.cpp). The launch costs 20 Force. The hilt uses the animated hand, command aim and native world traces. The server owns player contact, a 500 ms wound deadline and the 30-point damage request. BlockThrownSaber maps the thrown branch of WP_SaberCanBlock and WP_SaberBlockNonRandom to the held controller. MP parries use the 150 ms SABER_BLOCK_DUR. [Loopback evidence and open cases](jkx-mp-sourcemap.md) cover authoritative guard choice and the matching defender torso clip. QueueNetworkGuard and PresentNetworkGuard handle an expired pose without replaying the server contact. Academy requires separate saber configuration and per-blade activation rules.
+Raven PM_WeaponLightsaber, saberFirstThrown and saberBackToOwner map to [saberThrow_t](../../src/game/jkx/mp/SaberThrow.h) and [RunSaberThrow](../../src/game/jkx/mp/Player.cpp). The launch costs 20 Force. The hilt uses the animated hand, command aim and native world traces. The server owns player contact, a 500 ms wound deadline and the 30-point damage request. BlockThrownSaber maps the thrown branch of WP_SaberCanBlock and WP_SaberBlockNonRandom to the held controller. MP parries use the 150 ms SABER_BLOCK_DUR. [Loopback evidence and open cases](jkx-mp-sourcemap.md) cover authoritative guard choice and the matching defender torso clip. QueueNetworkGuard and PresentNetworkGuard handle an expired pose without replaying the server contact. Academy requires separate saber configuration and per-blade activation rules.
 
 ## JK2MP style cycling
 
@@ -3398,7 +3398,7 @@ Discovery evidence in [equipment utility discovery](jkx-weapon-source-inventory.
 
 ## Reverse discovery of MP steering and Siege contact
 
-[SteeringSpeed](../../src/game/jkx/jk2mp/SaberThrow.h "SteeringSpeed") receives time and attack input for both titles. Compare Academy saberBackToOwner at 256, 128 and 64 units. The shared return path lacks the approach reductions. [SaberBodyDamageJK3MP](../../src/game/jkx/jk3mp/SaberContact.h "SaberBodyDamageJK3MP") reduces ordinary attacks on saber users without a mode parameter. Check identical nonspecial cuts in FFA and Siege against the Siege exception in CheckSaberDamage. These findings require behavioral qualification.
+[SteeringSpeed](../../src/game/jkx/mp/SaberThrow.h "SteeringSpeed") receives time and attack input for both titles. Compare Academy saberBackToOwner at 256, 128 and 64 units. The shared return path lacks the approach reductions. [SaberBodyDamageJK3MP](../../src/game/jkx/jk3mp/SaberContact.h "SaberBodyDamageJK3MP") reduces ordinary attacks on saber users without a mode parameter. Check identical nonspecial cuts in FFA and Siege against the Siege exception in CheckSaberDamage. These findings require behavioral qualification.
 
 ## JKX reverse scope
 
@@ -5404,3 +5404,9 @@ Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215
 The old twelve-ray sweep, synthetic quadrant helpers and aggregate attack window had only test callers. Check the consecutive-frame hilt gate in SubmitBlade and the arc increment and world, guard and endpoint exits in SampleMovingBlade. The hilt can advance at most 64 units per frame. Tip movement alone does not break history. Outcast flip power uses the playing clip and excludes the initial and final 300 ms. Other specials keep power while their pose plays.
 
 M022 now follows ResolveGuardSP through AttackAgainstGuard and CanKnockAwaySP. Keep the original conditional draw in the caller. Academy MP recognizes the forward gesture before rejecting insufficient energy so the local warning can still flash. Fixtures cover the predicates and supplied roll values. Live feedback and random stream timing remain separate checks.
+
+### CL7 contact and flight ownership
+
+The shared controller checks lock distance for all four variants at entry. Only arena maintenance repeats this test for expiry. Holders may drop a hilt on campaign finishers. Both arena player paths require tournament or mutual duel for locks after Power Duel rejection. Keep the Academy NPC waiver separate (b0e0bdd2b8). Shared trace replay, recoil, return quadrants and launch speed no longer depend on Outcast damage policy. Both arenas use the thrown saber lifecycle (01e4f26721). Academy return velocity and timing remain distinct.
+
+Only Outcast calls SaberJumpAttack inside SelectSaberSpecialMP. The cut conversion in 85f5846 bg_pmove.c lines 1224 and 1241 is commented out in Academy d71d53e8 lines 2583 and 2601. Academy requires a fresh attack. Preserve separate guards even where both games ultimately launch a cut (5f6d58beaf and 62a302064c).

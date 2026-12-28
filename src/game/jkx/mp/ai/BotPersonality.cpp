@@ -5,7 +5,7 @@
 #include "BotPersonality.h"
 #include "BotTactics.h"
 #include "BotPersonalityPolicy.h"
-#include "../../mp/ai/Bot.h"
+#include "Bot.h"
 
 // Attachments and pending dialogue outlive a respawn, but never a client slot reuse.
 static idCVar bot_attachments( "bot_attachments", "1", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,
