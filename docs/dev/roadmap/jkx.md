@@ -2662,9 +2662,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule e8f240b7b395280a184c245712692497da9641b19b27775bebe22b4c0fb74c66 -->
+<!-- XL schedule 8d0e8fa2914533ea379937b71a08789ec125fda5532637bb2477fd39744f0e3e -->
 
-XL0 found 109 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,974 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 402 mixed and 34 irregular files.
+XL0 found 108 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,981 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 402 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2676,10 +2676,10 @@ XL0 found 109 actionable outcomes in 13 batches, 63 blocked and 117 inactive. Th
 | XL6 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
 | XL7 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 0 | 0 | 2 | 16 | 4 |
 | XL8 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
-| XL9 | death | Damage feedback and corpse poses | pose | 1 | 0 | 2 | 1 | 0 | 17 | 45 |
-| XL10 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
+| XL9 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
+| XL10 | death | Damage feedback and corpse poses | pose | 0 | 0 | 2 | 1 | 0 | 17 | 45 |
 | XL11 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 3 | 5 | 9 | 0 |
-| XL12 | mounted-fire | Seat aiming, firing and impact feedback | — | 0 | 0 | 1 | 2 | 5 | 17 | 0 |
+| XL12 | mounted-fire | Seat aiming, firing and impact feedback | — | 0 | 0 | 1 | 2 | 5 | 18 | 0 |
 | XL13 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
 
 Held-only groups equip (1), preview (1), join (1), match (1), siege (2), actor (1), duel (3), droid (12), capture (3), mech (6), mount (5), view (4), volumes (3).
@@ -2695,7 +2695,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | player | 11 | 20 | 9 |
 | weapon | 6 | 32 | 9 |
 | saber | 15 | 25 | 4 |
-| world | 14 | 45 | 4 |
+| world | 14 | 44 | 4 |
 | npc | 12 | 35 | 1 |
 | vehicle | 9 | 6 | 0 |
 | combat | 6 | 7 | 0 |
