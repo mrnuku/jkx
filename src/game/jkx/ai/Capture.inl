@@ -31,18 +31,3 @@ bool MonsterJointJK3( idActor &holder, const char *joint, idVec3 &origin, idMat3
 }
 
 } // namespace jkx
-
-#include "../jk3mp/ai/Capture.inl"
-#include "../jk3sp/ai/Capture.inl"
-#include "../jk3/ai/Capture.inl"
-
-jkxNPC::~jkxNPC( ) {
-	shieldShell.Clear( );
-	bubbleShell.Free( );
-	if ( spawnArgs.FindKey( "monsterVictim" ) ) {
-		ReleaseVictimJK3( false );
-	}
-	if ( spawnArgs.FindKey( "monsterHolder" ) ) {
-		jkx::ForgetCaptureJK3( *this );
-	}
-}

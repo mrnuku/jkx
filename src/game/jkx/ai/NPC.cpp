@@ -818,6 +818,21 @@ int jkxNPC::PreferredChaseArc( const idVec3 &origin, const idVec3 &landing, idEn
 #include "../jk3mp/ai/JediForce.inl"
 #include "../jk3mp/ai/JediPower.inl"
 #include "Capture.inl"
+#include "../jk3mp/ai/Capture.inl"
+#include "../jk3sp/ai/Capture.inl"
+#include "../jk3/ai/Capture.inl"
+
+jkxNPC::~jkxNPC( ) {
+	shieldShell.Clear( );
+	bubbleShell.Free( );
+	if ( spawnArgs.FindKey( "monsterVictim" ) ) {
+		ReleaseVictimJK3( false );
+	}
+	if ( spawnArgs.FindKey( "monsterHolder" ) ) {
+		jkx::ForgetCaptureJK3( *this );
+	}
+}
+
 #include "Facing.inl"
 
 void jkxNPC::Spawn( ) {

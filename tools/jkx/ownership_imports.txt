@@ -12,9 +12,6 @@ narrower ai/AlertEvents.cpp -> jk3mp/ai/Perception.h
 narrower ai/AlertEvents.cpp -> sp/DamagePolicy.h
 narrower ai/AlertEvents.cpp -> sp/Inventory.h
 narrower ai/Attack.h -> jk3sp/ai/Infantry.h
-narrower ai/Capture.inl -> jk3/ai/Capture.inl
-narrower ai/Capture.inl -> jk3mp/ai/Capture.inl
-narrower ai/Capture.inl -> jk3sp/ai/Capture.inl
 narrower ai/Facing.inl -> mp/Animation.h
 narrower ai/ImperialProbe.cpp -> sp/ai/Remote.inl
 narrower ai/Jedi.cpp -> jk3/ai/JediRage.h
@@ -72,11 +69,13 @@ narrower ai/Jedi.cpp -> sp/weapon/SaberTarget.inl
 narrower ai/JediTactics.h -> sp/weapon/SaberInput.h
 narrower ai/Locomotion.inl -> jk3mp/ai/Steering.h
 narrower ai/Mark.cpp -> mp/DamageContact.h
+narrower ai/NPC.cpp -> jk3/ai/Capture.inl
 narrower ai/NPC.cpp -> jk3mp/SaberNPC.h
 narrower ai/NPC.cpp -> jk3mp/ai/Airborne.inl
 narrower ai/NPC.cpp -> jk3mp/ai/Beast.inl
 narrower ai/NPC.cpp -> jk3mp/ai/Behavior.inl
 narrower ai/NPC.cpp -> jk3mp/ai/BobaFett.inl
+narrower ai/NPC.cpp -> jk3mp/ai/Capture.inl
 narrower ai/NPC.cpp -> jk3mp/ai/Creature.inl
 narrower ai/NPC.cpp -> jk3mp/ai/Gait.h
 narrower ai/NPC.cpp -> jk3mp/ai/Grenadier.inl
@@ -113,6 +112,7 @@ narrower ai/NPC.cpp -> jk3sp/Movement.h
 narrower ai/NPC.cpp -> jk3sp/WindPose.h
 narrower ai/NPC.cpp -> jk3sp/ai/AssassinShield.inl
 narrower ai/NPC.cpp -> jk3sp/ai/Beast.h
+narrower ai/NPC.cpp -> jk3sp/ai/Capture.inl
 narrower ai/NPC.cpp -> jk3sp/ai/Navigation.inl
 narrower ai/NPC.cpp -> jk3sp/ai/Spawn.h
 narrower ai/NPC.cpp -> jk3sp/ai/Specialist.h

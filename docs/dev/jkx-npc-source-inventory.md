@@ -6700,4 +6700,4 @@ The campaign guards on Galak, the ceiling turret, Gonk and the mouse spawner pla
 
 ### CL9 capture and bolt ownership
 
-Both Academy modes share victim eligibility, release and contact policy. Campaign Wampa poses and arena Rancor replication have distinct consumers. The Galak Mech path still samples the same joints, so joint lookup, generic box queries and destructor cleanup remain shared.
+Both Academy modes share victim eligibility, release and contact policy. Campaign Wampa poses and arena Rancor replication have distinct consumers. The Galak Mech path still samples the same joints, so joint lookup, generic box queries and destructor cleanup remain shared. The NPC translation unit includes each capture fragment directly in the original order, then defines the destructor. This preserves declaration visibility and gives resolverator the actual class context for all four victim methods.
