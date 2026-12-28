@@ -411,6 +411,14 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC6 script and death handoffs
+
+[Script registration and actor orders](jkx-mission-source-inventory.md#xc6-script-and-death-handoffs) and [death handoffs](jkx-presentation-source-inventory.md#xc6-script-and-death-handoffs) require matching engine and game module builds (API 74). Academy MP peers must also agree on the two added corpse identity longs. No migration. Keep the same mounted IBI dependencies for restore.
+
+The Release combat policy, Raven text and RBSP fixtures passed. Linked and staged JKX game DLL SHA-256 matched (`ec7981b8f5b4b77110ec667098a3d1c04734e73ec88692445c744353edcf8c52`). Run `python tools/tests/jkx_late_behavior.py <q4-root> <variant>` separately for jk2sp, jk3sp and jk3mp. Muted Vulkan sessions on Pit and Yavin1b restored dynamically linked scripts after save/load. The Academy listen server used the contact arena. Each rejected the missing program, reused the normalized binding and fired the NPC delay, use callback and RUN child once in order. JK2MP has no comparable script path.
+
+At XC11 check locked legs during turns, mounted ammunition and saber replacements on both actor types. Compare clear, contacting and later unsupported bodies, interruption and held poses in Academy SP. Test corpse and player arrival in either order across respawn and reconnect, and hidden rider weapons on remote Academy clients. Check both campaigns' empty, piloted and autonomous walkers with death targets that change occupancy. Restore the missing Academy droid explosion graph through native conversion before checking its visible bursts.
+
 ## XC5 gait and events
 
 [Grounding and missing samples](jkx-npc-source-inventory.md#xc5-gait-and-events) and [crossed cues and accepted launches](jkx-presentation-source-inventory.md#xc5-gait-and-events) cover 13 findings. Ten outcomes have source implementations. The Academy SP animation-event outcome remains blocked on the t1_sour Chewie cast and fire receiver. No live verification credit.

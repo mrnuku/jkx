@@ -2523,7 +2523,7 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 
 ### Completion campaign
 
-**XC0–XC5 reviewed · XC6 next.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. The live queue has 82 open decisions in 67 partial and two missing outcomes across 25 responsibilities (16 JK2SP, 13 JK2MP, 19 JK3SP and 21 JK3MP). Another 61 remain blocked and 117 inactive.
+**XC0–XC6 reviewed · XC7 next.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. The live queue has 69 open decisions in 59 partial and two missing outcomes across 21 responsibilities (14 JK2SP, 13 JK2MP, 15 JK3SP and 19 JK3MP). Another 58 remain blocked and 117 inactive.
 
 **Historical intake.** At [XL442](https://github.com/mrnuku/jkx-sourcemap-db/tree/f2656c83c45a2c8abde256dbe096a482ea0eebe6), the four variant audits contain 3,717 implemented, 99 partial, one missing, 67 blocked and 117 inactive outcomes. The 100 actionable outcomes span 29 responsibilities. Of the 67 blocked outcomes across 54 responsibilities, 8 are JK2SP, 7 JK2MP, 17 JK3SP and 35 JK3MP. These are unweighted counts. The GitHub table measures weighted implementation and the [dashboard](../jkx-sourcemap.md) reports verification separately.
 
@@ -2535,7 +2535,7 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 | XC3 | 13 | [Ten implemented, three held](../jkx-sourcemap-qualification.md#xc3-settings-and-client-state). Finish client configuration, UI settings, cvar registration and server change handling. Check defaults, pending changes, replication, reconnect and resets before consuming state in menus. |
 | XC4 | 16 | [Implemented, live checks pending](../jkx-sourcemap-qualification.md#xc4-effects). Close continuous effects and delayed scheduling first, then emission and sound. Verify attachment lifetime, timing, random sampling, collision and teardown through shared BSE execution. Preserve existing visual enhancements. |
 | XC5 | 11 | [Ten implemented, one held](../jkx-sourcemap-qualification.md#xc5-gait-and-events). Academy SP needs the t1_sour cast and weapon cue receiver. XC11 checks grounded contact, remote playback, interruption and replay correction. |
-| XC6 | 6 | Finish ICARUS property dispatch, client ragdoll and NPC death effects. Verify script ownership, interrupted tasks, save/load, terminal events and corpse handoff. |
+| XC6 | 6 | [Script and death handoffs](../jkx-sourcemap-qualification.md#xc6-script-and-death-handoffs). Late callbacks exercised in both campaigns and Academy MP. XC11 checks seat orders, pose, corpse handoff and terminal effects. |
 | XC7 | 6 plus reopened work | Resolve Academy submaps before ambient world effects. Check conditional hulls, routes, moving emitters and acoustic origins. Include recovered vehicle, specialist NPC and bot work after their dependencies pass. |
 | XC8 | 28 | Complete display input, focus, conditions, groups, layout, lifecycle and paint. Inventory retail menus, controls, authored rectangles, art, conditions and entry points for all four variants. Compare each with its RmlUi path and record outstanding findings. |
 | XC9 | 20 | Finish menu actions, overrides, script state, sounds and transitions against the XC8 inventory. Test confirmation, cancellation, delayed actions, Back, focus return and interrupted transitions. |
