@@ -1867,7 +1867,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Resolve item definitions by class or tag](#scope-weapon-item-definitions)
 
 - **JK2SP** · implemented · `weapon.item-definitions.sp.owner1` · `src/tools/q3converter/Q3ArsenalPickups.h:JK2ArsenalPickup@2`. [Campaign and arena items](#a0-campaign-and-arena-items) covers the typed runtime lookup and campaign quantities.
-- **JK2MP, JK3MP** · implemented · `weapon.item-definitions.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ArenaItemSlot`. [Typed arena lookup](#a0-arena-item-identities) resolves class, item index, category, tag and quantity in both games.
+- **JK2MP, JK3MP** · implemented · `weapon.item-definitions.mp.owner2` · [FindItemMP and FindItemByTagMP](#cl3-arena-lookup-consumers). [Typed arena lookup](#a0-arena-item-identities) resolves class, item index, category, tag and quantity in both games.
 - **JK3SP** · implemented · `weapon.item-definitions.sp.owner3` · `src/tools/q3converter/Q3Academy.cpp:ArsenalTable`. [Campaign and arena items](#a0-campaign-and-arena-items) covers the typed runtime lookup and campaign quantities.
 
 ### Implementation weapon-item-precache

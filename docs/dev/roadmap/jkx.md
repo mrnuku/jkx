@@ -2092,7 +2092,7 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Gameplay cleanup campaign
 
-**CL0–CL2 reviewed under JKX-R05. CL3 fixture retargeting next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
+**CL0–CL3 reviewed under JKX-R05. CL4 common decision comparison next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
 
 #### Cleanup baseline
 
@@ -2122,7 +2122,11 @@ Carry the leads with the owning batch. CL4 checks common weapon charge reconcili
 
 #### Cleanup milestones
 
-The [CL2 liveness review](../jkx-cleanup-review.md#cl2-liveness) covers both orphan methods, eleven test-only helpers and all 28 spawn keys. Retain the 24 keys with diagnostic, script, dynamic or retail state roles and the four redundant yet script-visible writes. CL3 covers the methods and fixtures, including an additional false-success exit in the combat test.
+The [CL2 liveness review](../jkx-cleanup-review.md#cl2-liveness) covers both orphan methods, eleven test-only helpers and all 28 spawn keys. Retain the 24 keys with diagnostic, script, dynamic or retail state roles and the four redundant yet script-visible writes. CL3 retargeted the fixtures before removing the two methods and eleven helpers. The combat fixture now fails on an incorrect enemy rating instead of returning success.
+
+CL3 built the Release game module and passed the saber sweep and combat policy fixtures both before and after pruning. Fresh resolver diagnostics found no errors in six checked translation units. The include baseline held. The focused review checks blade submission, moving sweeps, saber power and both typed arena item lookups against the retained XC11 evidence. These structural changes earn no new gameplay credit. Keep staged live regression checks for CL11.
+
+CL4 starts with the CL0 duplicate groups and CL1 charge reconciliation lead. Recheck each caller against the post-CL3 tree before extracting shared decisions.
 
 | Stage | Requires | Work and exit check |
 |---|---|---|
@@ -2804,51 +2808,34 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 493e380777030c1da6109aaf829c22c1ed36e5b7d4f6326d911caaf3ff12ea79 -->
+<!-- XL schedule ec4f7f66cc710a7d5fa61fd5c43e1da155e3361b84bfa40990f7f2b49d5acdc4 -->
 
-XL0 found 110 actionable outcomes in 17 batches, 57 blocked and 117 inactive. The placement review covers 10,026 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
+XL0 found 0 actionable outcomes in 0 batches, 58 blocked and 117 inactive. The placement review covers 10,063 active JKX targets, including 509 scope conflicts. File reviews include 121 candidates, 404 mixed and 33 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| XL1 | fx-clock | Effect clocks, scheduling and teardown | — | 2 | 2 | 2 | 2 | 0 | 4 | 0 |
-| XL2 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 24 | 6 |
-| XL3 | action | Menu action routing and delayed scripts | menu | 5 | 5 | 5 | 5 | 0 | 7 | 8 |
-| XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 9 | 3 |
-| XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 3 | 0 |
-| XL6 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 0 | 0 | 1 | 18 | 4 |
-| XL7 | siege | Objective state, damage and class feedback | — | 0 | 0 | 0 | 1 | 1 | 4 | 9 |
-| XL8 | volumes | Collision and trigger prerequisites | — | 0 | 0 | 0 | 1 | 2 | 2 | 4 |
-| XL9 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
-| XL10 | actor | Scripted actor placement and damage guards | script | 0 | 0 | 0 | 1 | 0 | 3 | 0 |
-| XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 10 | 0 |
-| XL12 | duel | Loadout, NPC fire and Jedi specials | actor | 1 | 0 | 1 | 1 | 0 | 7 | 0 |
-| XL13 | orders | Movement orders, danger and pursuit | actor | 1 | 0 | 1 | 1 | 0 | 13 | 1 |
-| XL14 | death | Damage feedback and corpse poses | pose | 0 | 0 | 2 | 1 | 0 | 16 | 37 |
-| XL15 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 1 | 3 | 7 | 0 |
-| XL16 | world | Scene submission, submaps and weather | — | 0 | 0 | 1 | 2 | 5 | 13 | 0 |
-| XL17 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 45 |
 
-Held-only groups equip (1), preview (1), join (1), match (1), droid (12), capture (3), mech (6), mounted-fire (8), view (4).
+Held-only groups equip (1), pose (4), config (3), preview (1), join (1), match (1), siege (1), droid (12), capture (3), mech (6), mount (3), mounted-fire (8), flight (1), world (5), ambient (2), view (4), volumes (2).
 
 Residual file reviews have no active implementation batch. Start with the most conflicts and check shared consumers before any move. Review includes candidates and files with conflicts. Controls are other mixed or irregular files.
 
 | Primary area | Review | Controls | Conflicts |
 |---|---:|---:|---:|
+| mission | 13 | 16 | 227 |
 | bots | 4 | 4 | 99 |
-| presentation | 21 | 46 | 24 |
-| mission | 6 | 8 | 19 |
-| modes | 4 | 12 | 16 |
-| player | 10 | 20 | 9 |
-| weapon | 6 | 34 | 9 |
-| saber | 15 | 23 | 4 |
-| npc | 11 | 33 | 1 |
-| world | 13 | 47 | 0 |
-| vehicle | 9 | 6 | 0 |
-| combat | 6 | 7 | 0 |
-| jedi | 5 | 19 | 0 |
-| force | 4 | 25 | 0 |
+| presentation | 36 | 83 | 72 |
+| world | 20 | 67 | 51 |
+| modes | 6 | 16 | 20 |
+| npc | 17 | 52 | 16 |
+| player | 11 | 27 | 9 |
+| weapon | 6 | 38 | 9 |
+| saber | 15 | 26 | 4 |
+| systems | 4 | 2 | 2 |
+| vehicle | 11 | 12 | 0 |
+| combat | 6 | 8 | 0 |
+| jedi | 5 | 20 | 0 |
+| force | 4 | 26 | 0 |
 | network | 2 | 1 | 0 |
-| systems | 0 | 1 | 0 |
 
 <!-- JKX XL end -->
 
