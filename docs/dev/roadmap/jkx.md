@@ -2090,9 +2090,52 @@ L0 has the DB10 storage handoff for 6,597 placements across 3,305 mappings. The 
 
 Use one coherent dependency group per batch. Trace all four paths with Git history and warm clangd-rslvr before extraction. Preserve existing behavior and stable IDs, update evidence and rebind affected targets in each stage. Follow [batched qualification](../jkx-sourcemap-qualification.md) including save, prediction and replication checks. Record blockers with an owner and next check. Changes in placement alone earn no implementation credit.
 
+### Gameplay cleanup campaign
+
+**CL0–CL11 planned under JKX-R05.** Start at CL0 after the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point). Keep the [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs visible. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
+
+#### Cleanup baseline
+
+At JKX `cb3a3c446a` and schema 6 `ce03115c53`, 1,149 of 1,504 tracked files under `src/game/jkx/` had mapped targets. **355 files need classification.** Of 13,878 target reviews, 3,807 were external. Grouping the JKX targets by resolved range and taking the union of participating variants gave the following intake.
+
+| Placement | Ranges | Required disposition |
+|---|---:|---|
+| Exact | 3,439 | Regression controls. Check individual decisions when editing a mixed range. |
+| Broader folder | 2,140 | Narrow exclusive policy where practical. Explain retained shared execution, mixed files and irregular combinations. |
+| Outside folder scope | 233 | Trace 509 crossing reviews in 47 files. Move, split, correct stale evidence or justify each exception. |
+
+Count original ranges separately from their replacements. Track new files and findings as deltas. A move, a split or a deleted binding cannot by itself close an item. Recompute from the pinned register and current Git tree without relying on local audit exports or old line numbers.
+
+The audit found 10,020 named definitions. Rebuild duplicate leads from comment-free bodies of at least 30 tokens, matching fragments of at least 80 tokens and identifier-normalized bodies of at least 40 tokens. Record changes in parser coverage or sampling separately. These thresholds guide discovery only.
+
+Start fixture review with `TraceSaberSweep`, `SpecialDamageWindow`, `ForwardSpecialMP` and `InfantryScoutJK3MP`. Check the `chargeMeUp` random draw and `legacy_crystal_scale` event before removing writes. Preserve formatted reads such as `enemyLaggedPos%d` and fixture keys such as `turret_shots` and `saber_rendered`.
+
+#### Cleanup milestones
+
+| Stage | Requires | Work and exit check |
+|---|---|---|
+| CL0 | Audit baseline | Reproduce the file difference and placement counts from tracked paths and schema 6 descriptors. Key findings by path, symbol, block and target where available. Record drift, prior checks and owners. Capture the include baseline with `python tools/jkx/ownership_includes.py --check`. |
+| CL1 | CL0 | Review all 355 files in shared, SP and MP groups. Trace definitions, headers, inline includes, native hooks and generated registrations. Classify decisions, supporting code, declarations, exclusions and unresolved dependencies. Bind missing decisions or open explicit discovery records. Recheck mixed mapped files before moving them. |
+| CL2 | CL1 | Audit liveness before moving code. Trace the two unused MP methods, eleven test-only helpers and 28 literal spawn-key leads through Git history, resolver references, events, scripts, content, fixtures and dynamic keys. Give each a retain, retarget, remove or blocked verdict with evidence. |
+| CL3 | CL2 | Retarget obsolete sweep, damage-window, forward-special and infantry-scout fixtures to active production paths first. Then prune proven orphans including `HasForcePowersJK3MP` and `ArenaItemSlot` if still unused. Preserve random draws, diagnostics and observable script state. Confirm retained tests exercise live decisions. |
+| CL4 | CL3 | Compare the four exact body pairs, 15 repeated fragments and six renamed-body leads against retail decisions and current callers. Extract verified common weapon raise/lower timing and Force ascent math. Preserve weapon hooks, charge cancellation, jump coasting, prediction caps and title-specific wall checks. Compare fixed input traces before and after extraction. |
+| CL5 | CL4 | Correct cross-mode ownership first. Review ICARUS AffectEvents, PropertyEvents and VariableEvents (69 crossing ranges), effect runners (12) and mounted damage. Keep both campaign callers and Academy MP server authority intact. Verify JK2MP rejection, event order and damage restoration. |
+| CL6 | CL5 | Consolidate shared SP line-of-sight through breakable glass, Interrogator and Sentry flight, and both campaigns’ mouse camera. Preserve caller-specific target samples, native flight fallback and possession exit. Check zero through four panes, hover and scripted takeover. |
+| CL7 | CL5 | Consolidate MP route traversal (32 crossings), portable shields (16), bot personality, seeker and movement helpers. Separate Academy mover, CTF and Force exceptions. Verify both arena callers, replay, roster and equipment restrictions. CL6 and CL7 can proceed independently after CL5. |
+| CL8 | CL6, CL7 | Review JK2 and JK3 cross-mode owners before variant leaves. Share verified Academy beast throw vectors, kata mapping and saber menu dispatch. Preserve divergent damage windows and input gates. Review suppression math and preview lighting by actual callers. Keep JKX RmlUi generation separate from stock UI. |
+| CL9 | CL8 | Place remaining title and mode exceptions, including Academy SP bomb behavior and Academy MP grip and hilt policy. Review all residual crossings and broad placements by related decision group. Retain justified mixed owners. Check includes, cycles, dispatch and native registrations after moves. |
+| CL10 | CL9 | Reconcile the original file, range, clone and liveness queues against current bindings and newly discovered callers. Resolve stale or orphaned targets, rerun affected dependency checks and refresh the dashboard. Account for each retained exception and every new delta. |
+| CL11 | CL10 | Run campaign-close validation and grouped Vulkan regressions in the matching staged runtime. Compare both campaigns and arenas for affected behavior, save continuation and prediction. Report retained differences, regressions, blocked checks and runtime evidence separately from cleanup counts. |
+
+#### Cleanup acceptance
+
+- At each handoff report reviewed versus remaining original files, crossing ranges, broad placements, duplicate groups and liveness leads separately. Retain the old-to-new binding trail and give each unresolved item a dependency, owner and next observable check.
+- Require evidence for each disposition. A clean include graph cannot prove ownership. A test-only helper may be a valid reference implementation. A literal key may have a formatted reader or a runtime fixture consumer.
+- Follow [batched qualification](../jkx-sourcemap-qualification.md). Keep generated queues local and durable findings in the register and owning crosswalks. Complete cleanup when every intake item and delta has a verified disposition or explicit blocker, with no unexplained loss of coverage or new unreviewed crossings. Preserve failed checks as open findings.
+
 ### Common-first campaigns
 
-After [L0–L7](#ownership-migration), follow [U0–U7](#ui-separation-campaign) and [XC0–XC11](#completion-campaign). Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+Start [CL0–CL11](#gameplay-cleanup-campaign) from the [XC11 stopping point](#completion-campaign). Preserve the [ownership migration](#ownership-migration) and [UI separation](#ui-separation-campaign) boundaries. Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
 
 Within each campaign, follow this order where applicable.
 
