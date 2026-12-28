@@ -306,8 +306,12 @@ def main() -> None:
         "join-drops-motion": (rule.replace("run.xrel += next.xrel;", ""), program),
         "join-keeps-first-position": (rule.replace("run.x = next.x;", ""), program),
         "join-accepts-nonfinite": (rule.replace("!MouseMotionReportFinite( run ) || !MouseMotionReportFinite( next )", "false"), program),
-        "guard-ignores-cycle": (rule, program.replace("&& s_controllerAxesCycle == s_sdlPollCycle", "")),
-        "guard-ignores-device": (rule, program.replace("s_controllerAxesDevice == device &&", "")),
+        # Preserve reads of both globals when removing each comparison.
+        # Clang 23 rejects write-only globals before the mutants can run.
+        "guard-ignores-cycle": (rule, program.replace("&& s_controllerAxesCycle == s_sdlPollCycle",
+                                                       "&& ( (void)s_controllerAxesCycle, true )")),
+        "guard-ignores-device": (rule, program.replace("s_controllerAxesDevice == device &&",
+                                                        "( (void)s_controllerAxesDevice, true ) &&")),
     }
     results = {"scope": "production SDL3 coalescing functions against a model SDL 3.4 queue; no engine, window or input",
                "files": {path.relative_to(ROOT).as_posix(): digest(path) for path in (BACKEND, RULE, Path(__file__))},
