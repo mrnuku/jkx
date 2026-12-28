@@ -164,10 +164,19 @@ struct idMultiplayerGame {
         ++rotationCalls; retiredSlot = loser; return rotationAllowed;
     }
 };
+enum { CVAR_GAME = 1, CVAR_INTEGER = 2, CVAR_NETWORKSYNC = 4, CVAR_ROM = 8 };
+struct idCVar {
+    int value = 0;
+    idCVar(const char *, const char *, int, const char *) {}
+    void SetInteger(int n) { value = n; }
+    int GetInteger() const { return value; }
+};
+static int Max(int a, int b) { return std::max(a, b); }
 struct GameLocal {
+    int GetSpawnId(const idPlayer *player) const { return player->entityNumber + 1; }
     int time = 1000;
     idPlayer *GetClientByNum(int slot) { return static_cast<idPlayer *>(entities[slot]); }
-    struct { bool power = false; bool GetBool(const char *) const { return power; } } serverInfo;
+    struct { bool power = false; int GetInt(const char *) const { return 0; } bool GetBool(const char *) const { return power; } } serverInfo;
     jkx::gameVariant_t variant = jkx::gameVariant_t::NONE;
     jkx::gameVariant_t GameVariant() const { return variant; }
     idMultiplayerGame mpGame;
