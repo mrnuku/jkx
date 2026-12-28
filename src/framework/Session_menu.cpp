@@ -9667,6 +9667,15 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 	if ( !idStr::Icmpn( request, "loadSelect", 10 ) ) {
 		int index = -1;
 		if ( Session_RetainedSaveOperand( request, "loadSelect", retainedSaveGeneration, count, index ) ) {
+			if ( title == 3 ) {
+				if ( !Session_ClassicSlotCurrent( retainedLoadSlots[ index ], classicMenu.slotStamps ) ) {
+					PublishRetainedLoadPage( gui, -1, "#str_231102" );
+					return;
+				}
+				if ( menuSoundWorld ) {
+					menuSoundWorld->PlayShaderDirectly( "jk3/hud_select" );
+				}
+			}
 			retainedLoadSelected = index;
 			PublishRetainedLoadSave( gui, NULL );
 		}

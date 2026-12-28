@@ -37,7 +37,7 @@ public:
 	static void FontLine( const char *text, float x, float y, const idVec4 &color );
 	static float MenuLabelWidth( const char *text, int face );
 	static void MenuLabel( const char *text, float x, float y, float width, const idVec4 &color, int face, float scale,
-						   float height );
+						   float height, int align = 0 );
 	static void CenterMenuLine( const char *text, float y, float width, float height, const idVec4 &color, int face,
 								float scale, bool caption = false );
 	static void Proportional( const char *text, float x, float y, float width, const idVec4 &color, float scale = 1.f,

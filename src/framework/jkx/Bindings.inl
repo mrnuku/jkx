@@ -41,6 +41,13 @@ void idSessionLocal::PublishClassicBindings( idUserInterface *gui ) {
 	const int			   title = gui->State( ).GetInt( "jk.bindTitle" );
 	const bool			   arena = gui->State( ).GetBool( "jk.arena" );
 	const idDeclEntityDef *page	 = Session_CampaignControls( title, arena );
+	// Both campaign controls.menu pages paint UI_KEYBINDSTATUS separately.
+	// Keep the assigned keys visible until capture actually changes them.
+	const bool pending = page && !arena && retainedControlsCapture >= RETAINED_CONTROLS_ROWS;
+	gui->SetStateBool( "jk.bindPending", pending );
+	gui->SetStateString( "jk.bindStatus",
+						 pending ? common->GetLanguageDict( )->GetString( page->dict.GetString( "status_text" ) )
+								 : "" );
 	if ( page ) {
 		gui->SetStateInt( "jk.changeInput", 0 );
 		game->HandleMainMenuCommands( "jkControlOptions", gui );
@@ -61,7 +68,7 @@ void idSessionLocal::PublishClassicBindings( idUserInterface *gui ) {
 			const char *command = jkx::ControlCommand( slot );
 			const idStr field	= va( "jk.keys%d", index );
 			const char *keys	= !command ? ""
-								  : retainedControlsCapture == RETAINED_CONTROLS_ROWS + slot
+								  : arena && retainedControlsCapture == RETAINED_CONTROLS_ROWS + slot
 									  ? common->GetLanguageDict( )->GetString( "#str_07000" )
 									  : idKeyInput::KeysFromBindingForMenu( command );
 			gui->SetStateString( field.c_str( ), keys );

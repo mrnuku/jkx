@@ -849,7 +849,11 @@ struct idRandom { int RandomInt(int n) { CHECK(n==6); return 5; } };
 struct CampaignSoundWorld {
     std::vector<std::string> sounds;
     void PlayShaderDirectly(const char* shader) { sounds.push_back(shader); }
+    void PlayShaderDirectly(const char* shader, int channel) { CHECK(channel==2); sounds.push_back(shader); }
 };
+using idSoundWorld = CampaignSoundWorld;
+#include "src/framework/jkx/CampaignMusic.inl"
+
 #include "src/framework/jkx/MenuState.h"
 struct backgroundDownload_t;
 enum msgBoxType_t : int;
@@ -1492,6 +1496,10 @@ int main() {
         CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
         CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0") && commonObject.quits==before);
         CHECK(!s.guiActive->named.empty() && s.guiActive->named.back()==(request=="loadBack"?"jkShow":request=="loadNewGame"?"jkRankShow":"jkQuitShow"));
+        if (request=="loadNewGame") {
+            CHECK(cvarSystemObject.GetCVarInteger("g_skill")==1 && cvarSystemObject.GetCVarInteger("handicap")==100 &&
+                  cvarSystemObject.GetCVarInteger("cg_crosshairForceHint")==1);
+        }
     }
     for (int title : {2,3}) for (const std::string route : {"back","new","exit","load","controls"}) {
         auto s = Session(true);
@@ -1850,6 +1858,7 @@ int main() {
     }
     for (int title : {2,3}) {  // A Classic feeder pages without selecting a different save.
         auto s = Session(true);
+        CampaignSoundWorld audio; s.menuSoundWorld=&audio;
         describedShot.clear();
         for (int i=0; i<66; ++i) {
             std::string slot="campaign"+std::to_string(i);
@@ -1862,7 +1871,11 @@ int main() {
         s.PublishRetainedLoadPage(page,-1,nullptr);
         CHECK(page->state["load.count"]=="66");
         page->state["load.pick"]="2";
+        s.HandleRetainedLoadRequest(page,"loadSelect 2 0");
+        CHECK(audio.sounds.empty() && s.retainedLoadSelected==-1);
         s.HandleRetainedLoadRequest(page,SaveRequest(s,page,"loadSelect").c_str());
+        CHECK(audio.sounds.size()==(title==3 ? 1u : 0u));
+        if (title==3) CHECK(audio.sounds.back()=="jk3/hud_select");
         const auto context=page->state["load.context"], shot=page->state["load.shot"];
         const auto request=SaveRequest(s,page,"loadSave");
         CHECK(!context.empty() && page->state["load.selected"]=="2");
@@ -1871,6 +1884,14 @@ int main() {
             CHECK(page->state["load.first"]==(older ? "64" : "0") && page->state["load.selected"]=="2" &&
                   page->state["load.context"]==context && page->state["load.shot"]==shot &&
                   SaveRequest(s,page,"loadSave")==request);
+        }
+        s.HandleRetainedLoadRequest(page,request.c_str());
+        CHECK(audio.sounds.size()==(title==3 ? 2u : 1u));
+        CHECK(audio.sounds.back()==(title==3 ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1"));
+        if (title==3) {
+            classicMaps.erase(s.retainedLoadSlots[2]);
+            s.HandleRetainedLoadRequest(page,SaveRequest(s,page,"loadSelect").c_str());
+            CHECK(audio.sounds.size()==2 && s.retainedLoadSelected==-1);
         }
         classicMaps.clear();
     }
@@ -3997,16 +4018,62 @@ int main() {
         cvarSystemObject.strings["cg_hudStyle"]="classic";
         fileSystemObject.textFiles["maps/jk3/yavin1.proc"]="proc";
         s.HandleRetainedSessionRequest(page,"campaigns");
+        {
+            CampaignSoundWorld music;
+            bool playing = false;
+            const auto prior = page->state;
+            page->state["jk.open"]="1";
+            Session_CampaignMusic(&music,page,false,playing);
+            CHECK(music.sounds.empty());
+            page->state["jk.academy"]="0";
+            Session_CampaignMusic(&music,page,false,playing);
+            Session_CampaignMusic(&music,page,false,playing);
+            CHECK(playing && music.sounds.size()==1 && music.sounds.back()=="jkx/jk2/music/main");
+            page->state["jk.open"]="0";
+            page->state["jk.load"]="2";
+            Session_CampaignMusic(&music,page,false,playing);
+            CHECK(playing && music.sounds.size()==1);
+            page->state["jk.load"]="0";
+            page->state["jk.open"]="1";
+            page->state["jk.academy"]="1";
+            Session_CampaignMusic(&music,page,false,playing);
+            CHECK(!playing && music.sounds.size()==2 && music.sounds.back()=="main_menu");
+            page->state["jk.academy"]="0";
+            Session_CampaignMusic(&music,page,false,playing);
+            Session_CampaignMusic(&music,page,true,playing);
+            CHECK(!playing && music.sounds.size()==4 && music.sounds.back().empty());
+            page->state=prior;
+        }
         CHECK(page->named.back()=="jkShow" && page->state["jk.academy"]=="1" && page->state["jk.rank"]=="1");
         s.HandleRetainedSessionRequest(page,"campaignNew");
         CHECK(s.started.empty());
         page->state["jk.open"]="1";
-        page->state["jk.rank"]="3";
         CampaignSoundWorld audio; s.menuSoundWorld=&audio;
         page->state["jk.route"]="quit"; s.HandleRetainedSessionRequest(page,"campaignMenu");
         CHECK(s.guiActive==page && audio.sounds.empty());
+        page->state["jk.route"]="firstRank"; s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(cvarSystemObject.GetCVarInteger("g_skill")==1 && cvarSystemObject.GetCVarInteger("handicap")==100 &&
+              cvarSystemObject.GetCVarInteger("cg_crosshairForceHint")==1 && audio.sounds.size()==1 &&
+              audio.sounds.back()=="sound/jk3/interface/transition");
+        page->SetStateInt("jk.titleStep",0);
+        page->SetStateBool("jk.open",false); Session_CampaignPaint(page,8);
+        page->SetStateBool("jk.open",true); page->SetStateBool("jk.academy",false); Session_CampaignPaint(page,12);
+        CHECK(page->State().GetInt("jk.titleStep")==0);
+        page->SetStateBool("jk.academy",true);
+        for (int step=1;step<=10;++step) {
+            Session_CampaignPaint(page,step*16);
+            Session_CampaignPaint(page,step*16);
+            CHECK(page->State().GetInt("jk.titleStep")==step);
+        }
+        page->state["jk.rank"]="3";
         page->state["jk.route"]="rank"; s.HandleRetainedSessionRequest(page,"campaignMenu");
-        CHECK(audio.sounds.size()==1 && audio.sounds.back()=="sound/jk3/interface/button1" && s.started.empty());
+        CHECK(audio.sounds.size()==2 && audio.sounds.back()=="sound/jk3/interface/button1" && s.started.empty());
+        CHECK(cvarSystemObject.GetCVarInteger("g_skill")==3 && cvarSystemObject.GetCVarInteger("handicap")==50 &&
+              cvarSystemObject.GetCVarInteger("cg_crosshairForceHint")==0);
+        page->state["jk.stage"]="1";
+        page->state["jk.route"]="back"; s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(page->named.back()=="jkReturnRank" && cvarSystemObject.GetCVarInteger("g_skill")==1 &&
+              cvarSystemObject.GetCVarInteger("handicap")==100 && cvarSystemObject.GetCVarInteger("cg_crosshairForceHint")==1);
         page->state["jk.stage"]="1";
         page->state["jk.action"]="part"; page->state["jk.tab"]="2";
         s.HandleRetainedSessionRequest(page,"campaignNew");
@@ -4027,6 +4094,17 @@ int main() {
         fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
         s.HandleRetainedSessionRequest(page,"campaigns");
         CHECK(page->state["jk.both"]=="1" && page->state["jk.academy"]=="0");
+        page->state["jk.rank"]="3"; page->state["jk.route"]="rank";
+        s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(cvarSystemObject.GetCVarInteger("g_skill")==3 && cvarSystemObject.GetCVarInteger("handicap")==50 &&
+              cvarSystemObject.GetCVarInteger("cg_crosshairForceHint")==0);
+        const auto rankSounds=audio.sounds.size();
+        page->state["jk.route"]="home"; s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(audio.sounds.size()==rankSounds+1 && audio.sounds.back()=="saber_off" && s.guiActive==page);
+        page->state["jk.rank"]="1"; page->state["jk.route"]="rank";
+        s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(cvarSystemObject.GetCVarInteger("g_skill")==1 && cvarSystemObject.GetCVarInteger("handicap")==100 &&
+              cvarSystemObject.GetCVarInteger("cg_crosshairForceHint")==1);
         s.HandleRetainedSessionRequest(page,"campaignNew");
         CHECK(s.started.back()=="jk2/kejim_post" && cvarSystemObject.GetCVarInteger("handicap")==100);
         // Escape in the embedded campaign root returns to its host exactly once.
@@ -7412,6 +7490,22 @@ def check_jkx_documents(adapter, menu):
         for child in root.get("children", []):
             yield from page_nodes(child)
 
+    controls = {node["id"]: node for node in page_nodes(controls_document["root"])}
+    bindings = {binding["id"]: binding["value"] for binding in controls_document["bindings"]}
+    publish = function_body(routes["Bindings.inl"], "void idSessionLocal::PublishClassicBindings(")
+    assert 'GetString( "status_text" )' in publish and 'page && !arena && retainedControlsCapture' in publish
+    for title, axes in ((2, (7, 8)), (3, (4, 5))):
+        prefix = f"jk{title}-bindings-"
+        props = controls[prefix + "status"]["properties"]
+        assert props["left"]["value"] + props["width"]["value"] / 2 == 375 * 1.5
+        assert props["top"]["value"] == 425 * 1.5 and props["color"]["value"] == [1, 1, 0, 1]
+        assert bindings[prefix + "status.message"] == {"state": "jk.bindStatus"}
+        assert bindings[prefix + "status.show"]["args"] == [{"state": "jk.bindPending"}, "block", "none"]
+        assert bindings[f"jk-bind-0-{title}.keys"] == {"state": "jk.keys0"}
+        assert bindings[f"jk-bind-0-{title}.hint"]["args"][0]["args"][1] == {
+            "op": "!", "args": [{"state": "jk.bindPending"}]}
+        for axis in axes:
+            assert bindings[prefix + f"input-{axis}.enabled"] == {"state": f"jk.available{axis}"}
     setup = {node["id"]: node for node in page_nodes(settings_document["root"])}
     for title, x, y, w, h in ((2, 305, 171, 300, 20), (3, 260, 188, 340, 14)):
         for slot, row in enumerate((44, 45, 56, 57, 58, 59, 60, 50, 62)):
@@ -8219,7 +8313,7 @@ def check_session_handlers(menu: str, session: str, tips_table: str, *, auxiliar
         'bool idSessionLocal::RetainedPauseIsStrogg(', 'void idSessionLocal::RetainedHomeFrameEvent(',
         'static bool Session_IsPlayerMod(', 'static void Session_CampaignGameDirs(', 'static bool Session_CampaignNeedsReload(',
         'static void Session_SelectModForCampaign(',
-        'static const char *Session_LoadFailureText(', 'CampaignRoutes.inl', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
+        'static const char *Session_LoadFailureText(', 'CampaignPaint.inl', 'CampaignRoutes.inl', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
         'void idSessionLocal::BeginRetainedSubpage(', 'void idSessionLocal::UpdateRetainedSubpage(',
         'void idSessionLocal::PresentRetainedSubpage(',
         'bool idSessionLocal::RetainedSubpageEvent(', 'void idSessionLocal::MoveBlockedMenuPointer(',

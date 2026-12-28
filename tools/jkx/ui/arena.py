@@ -1090,6 +1090,10 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
            (250, 47, 200, 24), (250, 44, 180, 18), 20)
     doc.state["join.arenaMode"] = {"type": "number", "initial": 0}
     doc.state["join.arenaAcademy"] = {"type": "boolean", "initial": False}
+    # UI_NetSource_HandleKey and UI_NetFilter_HandleKey reverse on mouse 2.
+    # Route through the same tab actions so the browser keeps its modal guards.
+    doc.events["onRightClick::arena-source"] = [{"op": "call", "event": "onTabPrevious"}]
+    doc.events["onRightClick::arena-mod"] = [{"op": "action", "action": "joinModPrevious"}]
     doc.events["onRightClick::arena-mode"] = [{"op": "action", "action": "joinGameTypePrevious"}]
     button("arena-mode", caption(2), "joinGameTypeNext", (250, 72, 200, 24), (250, 62, 180, 18), 21,
            suffix=_sel(_eq(_s("join.gameType"), 0), FILTER_ALL_TYPES, _s("join.gameTypeName")))

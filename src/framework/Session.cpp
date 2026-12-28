@@ -11739,6 +11739,11 @@ void idSessionLocal::PacifierUpdate() {
 	idAsyncNetwork::server.PacifierUpdate();
 }
 
+#ifndef ID_DEDICATED
+#include "jkx/CampaignMusic.inl"
+#include "jkx/CampaignPaint.inl"
+#endif
+
 /*
 ===============
 idSessionLocal::Draw
@@ -11757,6 +11762,10 @@ void idSessionLocal::Draw() {
 	Session_RestoreLoadingBackground();
 	static const int fallbackMenuDelayMs = 3000;
 	const int presentationTime = common->GetPresentationTime();
+#ifndef ID_DEDICATED
+	Session_CampaignMusic( menuSoundWorld, guiActive == guiMsg ? guiMsgRestore : guiActive,
+						   mapSpawned || insideExecuteMapChange, classicMenu.campaignMusicActive );
+#endif
 	if ( guiDemoMenu != NULL && ( IsDemoPlaybackActive() || guiActive == guiDemoMenu ) ) {
 		UpdateDemoMenuGui();
 	}
@@ -11874,6 +11883,9 @@ void idSessionLocal::Draw() {
 			UI_RunTimeEvents( guiActive, presentationTime );
 			guiRetainedMultiplayer->Redraw( presentationTime );
 		} else {
+#ifndef ID_DEDICATED
+			Session_CampaignPaint( guiActive, presentationTime );
+#endif
 			guiActive->Redraw( presentationTime );
 		}
 

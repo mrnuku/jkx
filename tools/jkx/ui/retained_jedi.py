@@ -37,10 +37,13 @@ def new_game(doc):
     doc.state["jk.home"] = {"type": "boolean", "initial": False}
     _logo_state(doc)
     doc.state["jk.preview"] = {"type": "boolean", "initial": False}
+    doc.state["jk.titleStep"] = {"type": "number", "initial": 10}
+    doc.state["jk.titleNext"] = {"type": "number", "initial": 0}
     doc.events["jkPreviewDone"] = [{"op": "setState", "values": {"jk.preview": False}}]
-    doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.route": "rank", "jk.rank": 1}},
+    doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.route": "rank", "jk.rank": 1, "jk.titleStep": 10}},
                                 {"op": "if", "condition": _and(_s("jk.home"), _s("jk.academy")),
-                                 "then": [{"op": "setState", "values": {"jk.preview": True, "jk.rank": 1, "jk.route": "firstRank"}},
+                                 "then": [{"op": "setState", "values": {"jk.preview": True, "jk.titleStep": 0,
+                                                                        "jk.titleNext": 0, "jk.route": "firstRank"}},
                                           {"op": "playTimeline", "timeline": "jkFirstGame"},
                                           {"op": "playTimeline", "timeline": "jkCloseVideo"}], "else": []},
                                 {"op": "setState", "values": {"jk.home": False, "jk.leaving": False}},
@@ -62,6 +65,7 @@ def new_game(doc):
                            ("jkOutcast", {"jk.academy": False}), ("jkAcademy", {"jk.academy": True})):
         doc.events[event] = [{"op": "setState", "values": changes}]
     for event in ("jkHide", "jk-home", "jkOutcast", "jkRankShow", "jkQuitShow"):
+        doc.events[event].append({"op": "setState", "values": {"jk.titleStep": 10}})
         doc.events[event].extend([{"op": "cancelTimeline", "timeline": name, "policy": "base"}
                                   for name in ("jkFirstGame", "jkCloseVideo")])
         doc.events[event].extend(doc.events["jkPreviewDone"])
@@ -362,9 +366,9 @@ def _first_game(doc):
         tracks.extend(move("new-" + route, (x, y), (goal, 126)))
     for i, (start, end) in enumerate(zip((526, 578, 629, 680), (196, 243, 289, 335))):
         tracks.extend(move("rank" + str(i), (225, start), (225, end), 375))
-    # newgame_title fades by one tenth per paint using main.menu's 1 ms clock.
+    # newgame_title and difficulty_background share the native paint clock.
     for node in ("jk3-menu_blendbox", "jk3-heading"):
-        tracks.append(_steps(node, "opacity", [(0, number(0)), (10, number(1))], 10, fixed=True))
+        doc.bind(node + ".fade", node, "opacity", {"op": "*", "args": [_s("jk.titleStep"), .1]})
     doc.timelines.add("jkFirstGame", 500, tracks)
 
 
@@ -383,7 +387,7 @@ def _creation(doc, rect, image, navigation, *, arena=False):
     route = "multiplayerPanel" if arena else "campaignNew"
     dispatch = {"play.command": "profile"} if arena else {}
     if not arena:
-        doc.events["jkReturnRank"] = [{"op": "setState", "values": {"jk.stage": 0}}]
+        doc.events["jkReturnRank"] = [{"op": "setState", "values": {"jk.stage": 0, "jk.rank": 1, "jk.titleStep": 10}}]
     doc.events["jkSaberEscape"] = [{"op": "setState", "values": {**dispatch, "jk.action": "escape"}},
                                    {"op": "action", "action": route}]
     tint = [_s(f"jk.tint{i}") for i in range(3)]
@@ -1047,6 +1051,8 @@ def campaign_bindings(doc, root):
 
     _logo_state(doc)
     doc.state["jk.bindHint"] = {"type": "number", "initial": -1}
+    doc.state["jk.bindPending"] = {"type": "boolean", "initial": False}
+    doc.state["jk.bindStatus"] = {"type": "string", "initial": ""}
     doc.detail = {"state": "jk.bindHint", "none": -1}
     doc.state["jk.inputStep"] = {"type": "number", "initial": 0}
     doc.session("jkControlItem", "jkControlItem")
@@ -1064,6 +1070,8 @@ def campaign_bindings(doc, root):
         ident = node["id"]
         node["control"]["detail"] = key
         active = _eq(_s("jk.bindHint"), key)
+        if not mp:
+            active = _and(active, _not(_s("jk.bindPending")))
         hint = text(ident + "-hint", f"#str_{base + 201}" if mp and ident.startswith("jk-bind-") else f"#str_{key}", rect(10, 416, 620, 22) if ja else rect(125, 415, 500, 22),
                     [1, .682, 0, .8] if ja else [.235, .882, .847, 1], size=18 if ja else 15)
         if mp and ident.startswith("jk-bind-"):
@@ -1283,6 +1291,15 @@ def campaign_bindings(doc, root):
                                 {"op": "action", "action": "back" if route == "back" else "campaignMenu"}]
             layers.append(describe(group(name, box, [glow, caption], control={
                 "role": "button", "label": f"#str_{key}", "states": states, "event": name}), key + 1, False))
+
+        if not mp:
+            # controls.menu ownerdraw 250, centred at (375, 425) in both titles.
+            name = prefix + "status"
+            status = text(name, "#str_07000", rect(110, 425, 530, pitch), [1, 1, 0, 1], size=20 if ja else 16)
+            status["properties"]["display"] = keyword("none")
+            doc.bind(name + ".message", name, "text", _s("jk.bindStatus"))
+            doc.bind(name + ".show", name, "display", _sel(_s("jk.bindPending"), "block", "none"))
+            layers.append(status)
 
         # Keep access to native device calibration outside Raven's tabs.
         name = f"jk{game}-bindings-devices{suffix}"

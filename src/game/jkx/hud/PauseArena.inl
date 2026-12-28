@@ -36,7 +36,8 @@ static bool PauseArenaAvailable( int row ) {
 		case 0:
 			return true;
 		case 1:
-			return !PauseSiege( ) && controls.page->GetInt( "join_count" ) == ( controls.academy ? 8 : 6 );
+			return JoinAvailableMP( controls.academy, gameLocal.mpGame.IsArenaCampaignMatch( ), PauseSiege( ),
+									controls.page->GetInt( "join_count" ) );
 		case 3: { // Player
 			if ( PauseSiege( ) ) {
 				return false;

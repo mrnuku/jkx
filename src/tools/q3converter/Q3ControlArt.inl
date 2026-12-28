@@ -150,9 +150,24 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 	return PublishGeneratedFile( "materials/" + title + "/controls.mtr", materials.c_str( ), materials.Length( ) );
 }
 
+// main.menu invokes the Cairn Bay explore track, independently of
+// which campaign maps the player installed.
+static bool ExportMainMusicJK2( assetSet_t &assets ) {
+	assetReference_t sample;
+	idStr			 wave;
+	idStrList		 owned;
+	if ( !assets.Find( "music/cairn_bay/impbasee_explore.mp3", sample ) ||
+		 !PublishRetailSound( true, assets, sample, wave, owned, 16u * 1024u * 1024u, NULL, NULL ) ) {
+		return false;
+	}
+	const idStr shader = "jkx/jk2/music/main\n{\nglobal\nno_occlusion\nsoundClass 3\nlooping\n" + wave + "\n}\n";
+	return WriteAsset( "sound/jk2_menu_music.sndshd", shader.c_str( ), shader.Length( ) );
+}
+
 static bool ExportControlPage( assetSet_t &assets, const idStr &title ) {
 	idStr materials;
-	if ( !ExportControls( assets, title, materials ) || !ControlArt( assets, title, materials ) ) {
+	if ( ( title == "jk2" && !ExportMainMusicJK2( assets ) ) || !ExportControls( assets, title, materials ) ||
+		 !ControlArt( assets, title, materials ) ) {
 		common->Warning( "jkxQ3Convert: incomplete %s Classic controls", title.c_str( ) );
 		return false;
 	}

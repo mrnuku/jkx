@@ -1,6 +1,46 @@
 #include "src/game/jkx/jk3mp/SaberMenu.h"
 
 namespace {
+constexpr bool SaberPopupReversalH23( ) {
+	jkx::saberTransition_t popup( true );
+	popup.Select( true, 1 );
+	// Each action starts at the last painted screen rect, including the
+	// popup's one-unit border. Equal time never consumes another step.
+	for ( int i = 0; i < 5; ++i ) {
+		const int	now	  = 100 + 21 * i;
+		const float y	  = popup.PrimaryY( now );
+		const float x	  = popup.hilt.other;
+		const float error = y - ( 21.f - 41.f * ( i + 1 ) / 5.f );
+		if ( error < -.0001f || error > .0001f || popup.PrimaryY( now + 20 ) != y || popup.hilt.other != x ) {
+			return false;
+		}
+	}
+	popup.Select( true, 0 );
+	const float singleStart = popup.PrimaryY( 204 );
+	if ( singleStart < 20.9999f || singleStart > 21.0001f ) {
+		return false;
+	}
+	for ( int i = 0; i < 10; ++i ) {
+		const float error = popup.PrimaryY( 205 + 21 * i ) - ( 21.f - 21.f * ( i + 1 ) / 10.f );
+		if ( error < -.0001f || error > .0001f ) {
+			return false;
+		}
+	}
+	// Reverse a partly completed move. A late paint steps just once and
+	// does not start the three full-screen companion transitions.
+	popup.Select( true, 1 );
+	const float mid = popup.PrimaryY( 900 );
+	if ( mid < 28.7999f || mid > 28.8001f ) {
+		return false;
+	}
+	popup.Select( true, 0 );
+	const float start = mid + 41;
+	return popup.PrimaryY( 920 ) == start && popup.PrimaryY( 921 ) == start - start / 10 && !popup.middle.active &&
+		   !popup.bottom.active && !popup.style.active;
+}
+
+static_assert( SaberPopupReversalH23( ) );
+
 constexpr jkx::saberListMP_t singleListH23 = { 98, 120, 10, 9, 0 };
 constexpr jkx::saberListMP_t secondListH23 = { 162, 55, 10, 0, 7 };
 constexpr jkx::saberListMP_t staffListH23  = { 98, 120, 5, 2, 0 };

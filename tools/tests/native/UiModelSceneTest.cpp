@@ -345,6 +345,16 @@ static void ClassicRuntime( const char *path ) {
 								 error, .1 ) &&
 				   runtime.Frame( view, .1 ),
 			   "Outcast browser presents selected server" );
+		for ( int i = 0; i < 3; ++i ) {
+			const char *const previous[] = { "joinSourceFavorites", "joinSourceInternet", "joinSourceLan" };
+			Check( runtime.SetState( { { "join.source", static_cast<double>( i ) } }, error, .11 ) &&
+					   runtime.RunEvent( "onRightClick::arena-source", .11, effects, error ) &&
+					   effects.actions.size( ) == 1 && effects.actions.front( ).action == previous[ i ],
+				   "Source wraps backwards without connecting" );
+		}
+		Check( runtime.RunEvent( "onRightClick::arena-mod", .115, effects, error ) && effects.actions.size( ) == 1 &&
+				   effects.actions.front( ).action == "joinModPrevious",
+			   "Right click requests previous mod" );
 		const bool shown = runtime.RunEvent( "joinInfoShow", .12, effects, error );
 		Check( shown, shown ? "Outcast requests server information" : error.c_str( ) );
 		Check( runtime.Frame( view, .12 ), "Outcast server information renders" );

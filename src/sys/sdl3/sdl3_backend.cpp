@@ -223,6 +223,12 @@ static std::uint64_t s_controllerAxisEvents = 0;
 static std::uint64_t s_controllerAxisSamples = 0;
 
 static idCVar in_joystick("in_joystick", "1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "enable joystick/gamepad input");
+static idCVar in_joystickLegacy( "in_joystickLegacy", "0", CVAR_SYSTEM | CVAR_ROM | CVAR_NOCHEAT | CVAR_BOOL,
+								 "active controller is a raw joystick without an SDL gamepad mapping" );
+static idCVar joy_xbutton( "joy_xbutton", "-1", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER,
+						   "JKX horizontal movement stick sends left/right keys (-1: only raw joysticks)", -1, 1 );
+static idCVar joy_ybutton( "joy_ybutton", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL,
+						   "JKX vertical movement stick sends up/down keys" );
 static idCVar in_grabKeyboard("in_grabKeyboard", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "grab the keyboard while gameplay is active so system shortcuts like Alt+Tab or Super do not interrupt play");
 extern idCVar in_namePressed;
 // The active controller's face layout (section 13.5), from the label SDL
@@ -2602,7 +2608,27 @@ static void SDL3_ClearJoystickAxisStateUnlocked(void) {
 	s_controllerAxesDevice = 0;
 }
 
+static void SDL3_PostControllerKeyEvent( int key, bool down, int eventTime );
+static int s_moveDirectionKeys[ 2 ] = { };
+
+static void SDL3_MoveDirectionKey( int axis, int key, int eventTime ) {
+	int &held = s_moveDirectionKeys[ axis ];
+	if ( held == key ) {
+		return;
+	}
+	if ( held ) {
+		SDL3_PostControllerKeyEvent( held, false, eventTime );
+	}
+	held = key;
+	if ( held ) {
+		SDL3_PostControllerKeyEvent( held, true, eventTime );
+	}
+}
+
 static void SDL3_ClearJoystickState(void) {
+	const int time = Sys_Milliseconds( );
+	SDL3_MoveDirectionKey( 0, 0, time );
+	SDL3_MoveDirectionKey( 1, 0, time );
 	Sys_EnterCriticalSection(CRITICAL_SECTION_ONE);
 	SDL3_ClearJoystickAxisStateUnlocked();
 	Sys_LeaveCriticalSection(CRITICAL_SECTION_ONE);
@@ -2611,6 +2637,7 @@ static void SDL3_ClearJoystickState(void) {
 
 static void SDL3_ClearControllerTrackingStateUnlocked(void) {
 	SDL3_ClearJoystickAxisStateUnlocked();
+	memset( s_moveDirectionKeys, 0, sizeof( s_moveDirectionKeys ) );
 	memset(s_gamepadButtonsDown, 0, sizeof(s_gamepadButtonsDown));
 	s_gamepadLeftTriggerDown = false;
 	s_gamepadRightTriggerDown = false;
@@ -2663,6 +2690,44 @@ static void SDL3_UpdateTriggerButtons(int leftTrigger, int rightTrigger, int eve
 	}
 }
 
+// Raven's IN_JoyMove compares each signed raw axis against the threshold
+// before inversion. Never feed an axis to both a cursor key and analog motion.
+static constexpr int SDL3_JediDirection( Sint16 raw, float threshold, int negative, int positive ) {
+	const float value = raw / 32768.0f;
+	return value < -threshold ? negative : value > threshold ? positive : 0;
+}
+
+static_assert( SDL3_JediDirection( -16384, 0.5f, K_LEFTARROW, K_RIGHTARROW ) == 0 );
+static_assert( SDL3_JediDirection( -16385, 0.5f, K_LEFTARROW, K_RIGHTARROW ) == K_LEFTARROW );
+static_assert( SDL3_JediDirection( 16385, 0.5f, K_UPARROW, K_DOWNARROW ) == K_DOWNARROW );
+
+static void SDL3_JediMovement( int axisX, int axisY, int &moveX, int &moveY, int eventTime ) {
+	const bool digitalX = joy_xbutton.GetInteger( ) < 0 ? s_sdlJoystick != NULL : joy_xbutton.GetBool( );
+	const bool digitalY = joy_ybutton.GetBool( );
+	if ( !digitalX && !digitalY && !s_moveDirectionKeys[ 0 ] && !s_moveDirectionKeys[ 1 ] ) {
+		return;
+	}
+	const bool jedi =
+		fileSystem && fileSystem->IsInitialized( ) && !idStr::Icmp( fileSystem->GetActiveGameDir( ), "jkx" );
+	const float threshold  = SDL3_StickDeadZone( in_joystickMoveDeadZone );
+	int			horizontal = 0;
+	int			vertical   = 0;
+	if ( jedi && digitalX ) {
+		const Sint16 raw = s_sdlGamepad ? SDL_GetGamepadAxis( s_sdlGamepad, static_cast<SDL_GamepadAxis>( axisX ) )
+										: SDL3_GetJoystickAxisOrZero( axisX );
+		horizontal		 = SDL3_JediDirection( raw, threshold, K_LEFTARROW, K_RIGHTARROW );
+		moveX			 = 0;
+	}
+	if ( jedi && digitalY ) {
+		const Sint16 raw = s_sdlGamepad ? SDL_GetGamepadAxis( s_sdlGamepad, static_cast<SDL_GamepadAxis>( axisY ) )
+										: SDL3_GetJoystickAxisOrZero( axisY );
+		vertical		 = SDL3_JediDirection( raw, threshold, K_UPARROW, K_DOWNARROW );
+		moveY			 = 0;
+	}
+	SDL3_MoveDirectionKey( 0, horizontal, eventTime );
+	SDL3_MoveDirectionKey( 1, vertical, eventTime );
+}
+
 static void SDL3_UpdateGamepadAxes(int eventTime) {
 	if (!s_sdlGamepad) {
 		SDL3_ClearJoystickState();
@@ -2702,6 +2767,7 @@ static void SDL3_UpdateGamepadAxes(int eventTime) {
 
 	const int leftTrigger = SDL3_NormalizeTriggerAxis(SDL_GetGamepadAxis(s_sdlGamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
 	const int rightTrigger = SDL3_NormalizeTriggerAxis(SDL_GetGamepadAxis(s_sdlGamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+	SDL3_JediMovement( moveAxisX, moveAxisY, moveX, moveY, eventTime );
 
 	Sys_EnterCriticalSection(CRITICAL_SECTION_ONE);
 	s_joystickAxisState[AXIS_SIDE] = lookX;
@@ -2783,6 +2849,7 @@ static void SDL3_UpdateJoystickAxes(void) {
 	} else if (upAxisNegative >= 0) {
 		up = -SDL3_NormalizeSignedAxis(SDL3_GetJoystickAxisOrZero(upAxisNegative), loneAxis);
 	}
+	SDL3_JediMovement( moveAxisX, moveAxisY, moveX, moveY, Sys_Milliseconds( ) );
 
 	Sys_EnterCriticalSection(CRITICAL_SECTION_ONE);
 	s_joystickAxisState[AXIS_SIDE] = lookX;
@@ -3038,6 +3105,7 @@ static void SDL3_DeactivateController(int eventTime) {
 	s_sdlGamepadId = 0;
 	s_sdlJoystick = NULL;
 	s_sdlJoystickId = 0;
+	in_joystickLegacy.SetBool( false );
 	s_gamepadGyroEnabled = false;
 	s_gamepadAccelEnabled = false;
 	s_gamepadGyroLastTimestamp = 0;
@@ -4150,6 +4218,7 @@ axes, rumble, gyro, touchpad and battery are its from here.
 */
 static void SDL3_ActivateController(SDL_JoystickID id, int eventTime) {
 	sdlController_t *controller = SDL3_FindController(id);
+	in_joystickLegacy.SetBool( controller && !controller->pad );
 	if (controller == NULL) {
 		in_gamepadFamily.SetString("none");
 		return;
@@ -7438,12 +7507,13 @@ bool Sys_SDL_PumpEvents(void) {
 		in_touchpadSensitivity.ClearModified();
 		in_touchscreen.ClearModified();
 	}
-	if (SDL3_UpdateStickResponseSettings() || in_joystickTriggerThreshold.IsModified() ||
-			in_joystickMoveCurve.IsModified() || in_joystickInvertLook.IsModified() ||
-			in_joystickSouthpaw.IsModified() || in_joystickUseDedicatedLookAxes.IsModified() ||
-			in_joystickMoveAxisX.IsModified() || in_joystickMoveAxisY.IsModified() ||
-			in_joystickLookAxisX.IsModified() || in_joystickLookAxisY.IsModified() ||
-			in_joystickUpAxis.IsModified() || in_joystickUpAxisNegative.IsModified()) {
+	if ( SDL3_UpdateStickResponseSettings( ) || joy_xbutton.IsModified( ) || joy_ybutton.IsModified( ) ||
+		 in_joystickTriggerThreshold.IsModified( ) || in_joystickMoveCurve.IsModified( ) ||
+		 in_joystickInvertLook.IsModified( ) || in_joystickSouthpaw.IsModified( ) ||
+		 in_joystickUseDedicatedLookAxes.IsModified( ) || in_joystickMoveAxisX.IsModified( ) ||
+		 in_joystickMoveAxisY.IsModified( ) || in_joystickLookAxisX.IsModified( ) ||
+		 in_joystickLookAxisY.IsModified( ) || in_joystickUpAxis.IsModified( ) ||
+		 in_joystickUpAxisNegative.IsModified( ) ) {
 		const int eventTime = Sys_Milliseconds();
 		if (s_sdlGamepad) {
 			SDL3_UpdateGamepadAxes(eventTime);
@@ -7451,6 +7521,8 @@ bool Sys_SDL_PumpEvents(void) {
 			SDL3_UpdateJoystickAxes();
 		}
 		in_joystickTriggerThreshold.ClearModified();
+		joy_xbutton.ClearModified( );
+		joy_ybutton.ClearModified( );
 		in_joystickMoveCurve.ClearModified();
 		in_joystickInvertLook.ClearModified();
 		in_joystickSouthpaw.ClearModified();

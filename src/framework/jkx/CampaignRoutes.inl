@@ -16,6 +16,17 @@ void idSessionLocal::OpenClassicArenaPage( const idStr &route ) {
 #endif
 }
 
+#ifndef ID_DEDICATED
+static void Session_CampaignRank( int rank ) {
+	// Both newgame menus apply settings on open and on each selection.
+	// Save the menu rank. CampaignSkill maps Master to Knight AI while
+	// the lower handicap distinguishes the fourth choice.
+	cvarSystem->SetCVarInteger( "g_skill", rank );
+	cvarSystem->SetCVarInteger( "handicap", rank == 3 ? 50 : 100 );
+	cvarSystem->SetCVarInteger( "cg_crosshairForceHint", rank < 2 );
+}
+#endif
+
 // The PC menus close the entire stack before opening a sibling. Re-enter
 // the selected campaign explicitly when both titles are installed.
 void idSessionLocal::OpenClassicCampaignPage( int title, const idStr &route ) {
@@ -37,6 +48,9 @@ void idSessionLocal::OpenClassicCampaignPage( int title, const idStr &route ) {
 	guiActive->SetStateBool( "jk.academy", title == 3 );
 	guiActive->StateChanged( common->GetPresentationTime( ) );
 	if ( route == "new" || route == "exit" ) {
+		if ( route == "new" ) {
+			Session_CampaignRank( 1 );
+		}
 		guiActive->HandleNamedEvent( route == "new" ? "jkRankShow" : "jkQuitShow" );
 	} else if ( route == "load" || route == "controls" || route == "settings" ) {
 		guiActive->HandleNamedEvent( route == "load"	   ? "jk-loadGame"
@@ -164,9 +178,14 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 																	 : button );
 			}
 			if ( selectRank ) {
+				Session_CampaignRank( rank );
 				return true;
 			}
 			if ( back ) {
+				if ( stage ) {
+					// character.menu opens newgame.menu again on Escape.
+					Session_CampaignRank( 1 );
+				}
 				gui->HandleNamedEvent( stage ? "jkReturnRank" : "jkHide" );
 				return true;
 			}
@@ -238,11 +257,7 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 				return true;
 			}
 		}
-		// newgame.menu and newgame_first.menu share Knight AI for Master.
-		// CampaignSkill maps the fourth selection to Knight at simulation time.
-		cvarSystem->SetCVarInteger( "g_skill", rank );
-		cvarSystem->SetCVarInteger( "handicap", rank == 3 ? 50 : 100 );
-		cvarSystem->SetCVarInteger( "cg_crosshairForceHint", rank < 2 );
+		Session_CampaignRank( rank );
 		gui->HandleNamedEvent( "jkHide" );
 		StartNewGame( jaden ? "jk3/yavin1" : "jk2/kejim_post" );
 		return true;

@@ -1,7 +1,6 @@
 // Included inside namespace jkx in Controls.inl. Only expose settings
-// with an active native input or gameplay consumer. joy_xbutton and
-// joy_ybutton treated individual axes as buttons, and use_ff selected
-// FeelIt effects. Neither operation is a controller rumble toggle.
+// with an active native input or gameplay consumer. use_ff selected
+// FeelIt effects, not controller rumble.
 static idCVar *ControlOptionCvar( const char *retail ) {
 	struct controlOption_t {
 		const char *item;
@@ -13,6 +12,7 @@ static idCVar *ControlOptionCvar( const char *retail ) {
 		{ "cl_freelook", "in_freeLook" }, { "ui_mousePitch", "m_pitch" },
 		{ "m_filter", "m_smooth" },		  { "sensitivity", "sensitivity" },
 		{ "in_joystick", "in_joystick" }, { "joy_threshold", "in_joystickDeadZone" },
+		{ "joy_xbutton", "joy_xbutton" }, { "joy_ybutton", "joy_ybutton" },
 	};
 
 	for ( const controlOption_t &option : options ) {
@@ -37,6 +37,9 @@ static float ControlOptionValue( const char *retail ) {
 	}
 	if ( MenuEqual( retail, "m_filter" ) ) {
 		return option->GetInteger( ) > 1 ? 1.0f : 0.0f;
+	}
+	if ( MenuEqual( retail, "joy_xbutton" ) && option->GetInteger( ) < 0 ) {
+		return cvarSystem->GetCVarBool( "in_joystickLegacy" ) ? 1.0f : 0.0f;
 	}
 	if ( MenuEqual( retail, "joy_threshold" ) ) {
 		const idCVar *move = cvarSystem->Find( "in_joystickMoveDeadZone" );

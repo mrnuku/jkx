@@ -14,6 +14,12 @@ enum class pausePopup_t {
 
 int JoinModeMP( );
 
+// ingame.menu disables Join for UI_StartSkirmish. The offline arena
+// campaign owns its roster, independent of how many clients are present.
+constexpr bool JoinAvailableMP( bool academy, bool campaign, bool siege, int count ) {
+	return !campaign && !siege && count == ( academy ? 8 : 6 );
+}
+
 // Converted menu data can select a native request, never add console text.
 constexpr const char *JoinRequestMP( const char *action, bool academy ) {
 	const char *requests[] = { "team free", "team red", "team blue", "team s" };

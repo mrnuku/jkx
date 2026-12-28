@@ -272,9 +272,9 @@ float jkxClassicMatchHud::MenuLabelWidth( const char *text, int face ) {
 }
 
 void jkxClassicMatchHud::MenuLabel( const char *text, float x, float y, float width, const idVec4 &color, int face,
-									float scale, float height ) {
+									float scale, float height, int align ) {
 	if ( renderSystem && uiManager ) {
-		SetupTextMP( text, x, y, width, color, face, scale, 0, y, y + height, false );
+		SetupTextMP( text, x, y, width, color, face, scale, align, y, y + height, false );
 	}
 }
 

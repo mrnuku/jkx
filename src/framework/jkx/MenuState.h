@@ -7,6 +7,7 @@ namespace jkx {
 // Session-local only. Slot timestamps and input ownership must never survive
 // a session reset, even when a covering modal consumed the final release.
 struct menuState_t {
+	bool				  campaignMusicActive = false;
 	int					  button  = 0;
 	openq4::menuCapture_t capture = openq4::MENU_CAPTURE_NONE;
 	idStr				  preview;
@@ -15,6 +16,7 @@ struct menuState_t {
 	idStr				  suggestion;
 
 	void Clear( ) {
+		campaignMusicActive = false;
 		button	= 0;
 		capture = openq4::MENU_CAPTURE_NONE;
 		preview.Clear( );

@@ -2,6 +2,10 @@
 
 constexpr bool CheckBotPickerMP( ) {
 	using menu = jkx::botMenu_t;
+	static_assert( menu::RowTop( 0 ) == 45 && menu::RowTop( 2 ) == 105 && menu::RowTop( 3 ) == 135 );
+	static_assert( menu::LabelEnd( false ) == 168 && menu::ValueLeft( false, true ) == 176 );
+	static_assert( menu::LabelEnd( true ) == 188 && menu::ValueLeft( true, true ) == 196 );
+	static_assert( menu::ValueLeft( false, false ) == 168 && menu::ValueLeft( true, false ) == 188 );
 	menu draft;
 	if ( menu::Hit( 225, 75, true ) != -1 || menu::Hit( 126, 136, false ) != -1 ) {
 		return false;

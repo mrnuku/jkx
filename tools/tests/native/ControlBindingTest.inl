@@ -45,6 +45,11 @@ constexpr bool CheckArenaPopups( ) {
 }
 
 static_assert( CheckArenaPopups( ) );
+static_assert( jkx::JoinAvailableMP( false, false, false, 6 ) && jkx::JoinAvailableMP( true, false, false, 8 ) );
+static_assert( !jkx::JoinAvailableMP( false, true, false, 6 ) && !jkx::JoinAvailableMP( true, true, false, 8 ) );
+static_assert( !jkx::JoinAvailableMP( true, false, true, 8 ) && !jkx::JoinAvailableMP( true, false, false, 6 ) );
+static_assert( jkx::MenuEqual( jkx::JoinRequestMP( "duelteam single", true ), "duelteam single" ) );
+static_assert( jkx::MenuEqual( jkx::JoinRequestMP( "duelteam double", true ), "duelteam double" ) );
 static_assert( jkx::JoinRequestMP( "team blue", false ) && jkx::JoinRequestMP( "team free", true ) );
 static_assert( jkx::JoinRequestMP( "team s", false ) && jkx::JoinRequestMP( "team red", true ) );
 static_assert( !jkx::JoinRequestMP( "duelteam single", false ) && jkx::JoinRequestMP( "duelteam double", true ) );

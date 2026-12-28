@@ -165,27 +165,29 @@ static void DrawBotMenuMP( ) {
 	const idVec4 pulse = colorWhite * jkx::MenuFocusPulse( gameLocal.realClientTime );
 	const idVec4 gold( 1, .682f, 0, 1 );
 	const idVec4 muted( .5f, .5f, .5f, 1 );
-	const int	 x = academy ? 188 : 168;
+	const int	 x = jkx::botMenu_t::LabelEnd( academy );
 	for ( int i = 0; i < 3; ++i ) {
-		const idVec4 &color = i == 1 && !gameLocal.IsTeamGame( ) ? muted
-							  : i == voiceSelection				 ? pulse
-							  : !academy						 ? colorWhite
-																 : gold;
-		const int	  y		= 60 + 30 * i;
-		const char	 *value =
+		const idVec4 &color	  = i == 1 && !gameLocal.IsTeamGame( ) ? muted
+								: i == voiceSelection			   ? pulse
+								: !academy						   ? colorWhite
+																   : gold;
+		const int	  y		  = jkx::botMenu_t::RowTop( i );
+		const char	 *caption = common->GetLocalizedString( va( "#str_%d", 981210 + i ) );
+		const int	  left	  = jkx::botMenu_t::ValueLeft( academy, *caption != 0 );
+		jkxClassicMatchHud::MenuLabel( caption, x, y, x - 108, color, 2, .9f, 30, 2 );
+		const char *value =
 			i == 0 ? roster->GetString( va( "bot%d", botChoice.name ) )
 			: i == 1
 				? common->GetLocalizedString( botChoice.blue ? "#str_981140" : "#str_981139" )
 				: common->GetLocalizedString( va( "#str_%d", ( academy ? 91205138 : 90000565 ) + botChoice.skill ) );
-		jkxClassicMatchHud::Text( common->GetLocalizedString( va( "#str_%d", 981210 + i ) ), x, y, x - 108, color, 1.2f,
-								  true );
-		jkxClassicMatchHud::Text( value, x + 8, y, 336 - x, color, 1.2f, false, true );
+		jkxClassicMatchHud::MenuLabel( value, left, y, 344 - left, color, 2, .9f, 30 );
 	}
-	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_981213" ), academy ? 206 : 226, 152, 160,
-							  voiceSelection == 3 ? pulse
-							  : academy			  ? gold
-												  : idVec4( .65f, .65f, 1, 1 ),
-							  1.3f );
+	jkxClassicMatchHud::MenuLabel( common->GetLocalizedString( "#str_981213" ), academy ? 206 : 226,
+								   jkx::botMenu_t::RowTop( 3 ) + 2, academy ? 160 : 200,
+								   voiceSelection == 3 ? pulse
+								   : academy		   ? gold
+													   : idVec4( .65f, .65f, 1, 1 ),
+								   2, academy ? 1.f : .9f, 28, 1 );
 	if ( voicePointer ) {
 		renderSystem->SetColor( colorWhite );
 		jkx::DrawMenuCursor( academy, true, voiceMouseX, voiceMouseY );

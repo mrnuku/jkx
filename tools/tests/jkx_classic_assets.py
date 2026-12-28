@@ -304,6 +304,14 @@ def check_arena_frames():
 
 
 def check_controls(game):
+    score = (game / "sound/jk2_menu_music.sndshd").read_text().split()
+    explore = "sound/jk2/music/cairn_bay/impbasee_explore.wav"
+    if score != ["jkx/jk2/music/main", "{", "global", "no_occlusion", "soundClass", "3", "looping", explore, "}"]:
+        raise ValueError("Unexpected Classic Outcast main menu score")
+    with (game / explore).open("rb") as stream:
+        header = stream.read(12)
+        if header[:4] != b"RIFF" or header[8:] != b"WAVE" or not stream.read(1):
+            raise ValueError("Outcast menu music requires the converted Cairn Bay sample")
     check_arena_frames()
     if "jk3/controls/unknownmap_mp" not in (game / "materials/jk3/controls.mtr").read_text():
         raise ValueError("Missing Academy multiplayer connection background")
