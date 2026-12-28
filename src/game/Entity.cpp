@@ -15,6 +15,7 @@
 #include "jkx/jk3mp/entity/PropScale.h"
 #include "jkx/mp/entity/EffectRunner.h"
 #include "jkx/entity/BrushModel.h"
+#include "jkx/entity/MoverEffects.h"
 #include "jkx/sp/script/FramePolicy.h"
 #include "jkx/sp/DeathDrops.h"
 #include "jkx/sp/WeaponStats.h"
@@ -2191,6 +2192,61 @@ bool idEntity::IsHidden( void ) const {
 	return fl.hidden;
 }
 
+bool jkx::BrushWithdrawn( const idEntity &owner ) {
+	if ( !owner.IsHidden( ) ) {
+		return false;
+	}
+	const char *type = owner.spawnArgs.GetString( "source_classname" );
+	return !idStr::Icmp( type, "func_wall" ) || !idStr::Icmp( type, "func_usable" );
+}
+
+static bool ImportedBrush( const idEntity &owner ) {
+	return gameLocal.gameTitle != jkx::TITLE_UNSET && owner.spawnArgs.FindKey( "q3_sound_midpoint" );
+}
+
+// Each Raven entity has one loopSound. Keep the reliable script channel
+// on the wire, but play it on the mover's existing local channel so a new
+// sound replaces the previous one without touching start and stop cues.
+static int BrushLoopChannel( const idEntity &owner ) {
+	if ( !*owner.spawnArgs.GetString( "snd_move" ) ) {
+		return scriptLoopChannel;
+	}
+	return owner.IsType( idMover::Type ) ? SND_CHANNEL_BODY : SND_CHANNEL_BODY2;
+}
+
+static bool BrushLoopVisible( const idEntity &owner ) {
+	return jkx::BrushLoopVisible( !gameLocal.isMultiplayer && owner.GetGameTitle( ) == jkx::GAME_JK3, owner.IsHidden( ),
+								  jkx::BrushWithdrawn( owner ) );
+}
+
+static void RefreshBrushEffects( idEntity &owner, bool stale ) {
+	if ( !ImportedBrush( owner ) ) {
+		return;
+	}
+	for ( idEntity *part = owner.GetNextTeamEntity( ); part; part = part->GetNextTeamEntity( ) ) {
+		if ( part->GetBindMaster( ) == &owner && part->spawnArgs.GetBool( "q3_mover_light" ) ) {
+			if ( stale || jkx::BrushWithdrawn( owner ) ) {
+				part->FreeLightDef( );
+			} else {
+				part->BecomeActive( TH_UPDATEVISUALS );
+			}
+		}
+	}
+	const char *loop = owner.spawnArgs.GetString( "q3_loop_shader" );
+	if ( !*loop ) {
+		return;
+	}
+	const int		channel = BrushLoopChannel( owner );
+	idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, owner.GetSoundEmitter( ) );
+	if ( stale || !BrushLoopVisible( owner ) ) {
+		if ( emitter ) {
+			emitter->StopSound( channel );
+		}
+	} else if ( !emitter || !emitter->CurrentlyPlaying( channel ) ) {
+		owner.StartSoundShader( declManager->FindSound( loop ), scriptLoopChannel, SSF_LOOPING, false, NULL );
+	}
+}
+
 /*
 ================
 idEntity::Hide
@@ -2201,6 +2257,7 @@ void idEntity::Hide( void ) {
 		fl.hidden = true;
 		FreeModelDef();
 		UpdateVisuals();
+		RefreshBrushEffects( *this, fl.networkStale );
 	}
 }
 
@@ -2213,6 +2270,7 @@ void idEntity::Show( void ) {
 	if ( IsHidden() ) {
 		fl.hidden = false;
 		UpdateVisuals();
+		RefreshBrushEffects( *this, fl.networkStale );
 	}
 }
 
@@ -3319,6 +3377,17 @@ bool idEntity::StartSoundShader( const idSoundShader *shader, const s_channelTyp
 		}
 	}
 
+	const bool brushLoop =
+		( channel == scriptLoopChannel || channel == SND_CHANNEL_BODY || channel == SND_CHANNEL_BODY2 ) &&
+		ImportedBrush( *this ) &&
+		( channel == scriptLoopChannel || ( channel == BrushLoopChannel( *this ) &&
+											!idStr::Icmp( shader->GetName( ), spawnArgs.GetString( "snd_move" ) ) ) );
+	if ( brushLoop && channel != scriptLoopChannel ) {
+		// Native motion replaced an ICARUS order. Late joiners must not
+		// replay the displaced shader on top of the current mover state.
+		spawnArgs.Delete( "scriptLoopSound" );
+	}
+
 	// in MP, don't play sounds from other instances
 	if ( gameLocal.isMultiplayer && gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() != instance ) {
 		return false;
@@ -3327,6 +3396,22 @@ bool idEntity::StartSoundShader( const idSoundShader *shader, const s_channelTyp
 	// rjohnson: don't play sounds on a dedicated server!
 	if ( gameLocal.isMultiplayer && !gameLocal.isClient && !gameLocal.isListenServer ) {
 		return false;
+	}
+
+	const int localChannel = brushLoop ? BrushLoopChannel( *this ) : channel;
+	if ( brushLoop ) {
+		const bool same = !idStr::Icmp( shader->GetName( ), spawnArgs.GetString( "q3_loop_shader" ) );
+		spawnArgs.Set( "q3_loop_shader", shader->GetName( ) );
+		if ( !BrushLoopVisible( *this ) ) {
+			return true;
+		}
+		if ( same ) {
+			idSoundEmitter *current = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
+			if ( current && current->CurrentlyPlaying( localChannel ) ) {
+				return true;
+			}
+		}
+		soundShaderFlags |= SSF_LOOPING;
 	}
 
 	// set a random value for diversity unless one was parsed from the entity
@@ -3362,7 +3447,7 @@ bool idEntity::StartSoundShader( const idSoundShader *shader, const s_channelTyp
 		if ( channel == scriptGlobalChannel && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 			soundShaderFlags |= SSF_GLOBAL;
 		}
-		len = emitter->StartSound( shader, channel, diversity, soundShaderFlags );
+		len = emitter->StartSound( shader, localChannel, diversity, soundShaderFlags );
 		if ( channel == SND_CHANNEL_VOICE && len > 0 && spawnArgs.FindKey( "voiceTaskUntil" ) ) {
 			// A non-script line replacing this channel releases the old join too.
 			spawnArgs.Delete( "voiceTaskUntil" );
@@ -3389,6 +3474,15 @@ void idEntity::StopSound( const s_channelType channel, bool broadcast ) {
 		return;
 	}
 
+	int localChannel = channel;
+	if ( ImportedBrush( *this ) &&
+		 ( channel == SND_CHANNEL_ANY || channel == scriptLoopChannel || channel == BrushLoopChannel( *this ) ) ) {
+		spawnArgs.Delete( "q3_loop_shader" );
+		spawnArgs.Delete( "scriptLoopSound" );
+		if ( channel == scriptLoopChannel ) {
+			localChannel = BrushLoopChannel( *this );
+		}
+	}
 	if ( ( channel == SND_CHANNEL_VOICE || channel == SND_CHANNEL_ANY ) && spawnArgs.FindKey( "voiceTaskUntil" ) ) {
 		spawnArgs.Delete( "voiceTaskUntil" );
 	}
@@ -3415,7 +3509,7 @@ void idEntity::StopSound( const s_channelType channel, bool broadcast ) {
 // RAVEN BEGIN
 	idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );
 	if ( emitter ) {
-		emitter->StopSound( channel );
+		emitter->StopSound( localChannel );
 	}
 // RAVEN END
 }
@@ -3451,7 +3545,9 @@ void idEntity::UpdateSound( void ) {
 		}
 
 // RAVEN BEGIN
-		refSound.velocity = GetPhysics()->GetLinearVelocity();
+		// All four CG_EntityEffects paths submit brush loops with vec3_origin
+		// velocity. Translation updates the midpoint without adding Doppler.
+		refSound.velocity = ImportedBrush( *this ) ? vec3_origin : GetPhysics( )->GetLinearVelocity( );
 		emitter->UpdateEmitter( refSound.origin, refSound.velocity, refSound.listenerId, &refSound.parms );
 // RAVEN END
 	}
@@ -8027,6 +8123,10 @@ idEntity::ClientStale
 ================
 */
 bool idEntity::ClientStale( void ) {
+	RefreshBrushEffects( *this, true );
+	if ( gameLocal.gameTitle != jkx::TITLE_UNSET && spawnArgs.GetBool( "q3_mover_light" ) ) {
+		FreeLightDef( );
+	}
 	if ( IsType( idActor::Type ) ) {
 		static_cast<idActor *>( this )->ClearActorContact( );
 	}
@@ -8042,6 +8142,10 @@ idEntity::ClientUnstale
 ================
 */
 void idEntity::ClientUnstale( void ) {
+	RefreshBrushEffects( *this, false );
+	if ( gameLocal.gameTitle != jkx::TITLE_UNSET && spawnArgs.GetBool( "q3_mover_light" ) ) {
+		BecomeActive( TH_UPDATEVISUALS );
+	}
 }
 
 /*
@@ -8135,6 +8239,7 @@ Gets called when the local player joins the same instance as this entity
 void idEntity::InstanceJoin( void ) {
 	assert( gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() == instance );
 
+	RefreshBrushEffects( *this, fl.networkStale );
 	BecomeActive( TH_UPDATEVISUALS );
 	Present();
 }
@@ -8147,6 +8252,7 @@ Gets called when the local player leaves the same instance as this entity
 */
 void idEntity::InstanceLeave( void ) {
 	assert( gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() != instance );
+	RefreshBrushEffects( *this, true );
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		// StopSound already rejects the instance the listener just left.
 		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, refSound.referenceSoundHandle );

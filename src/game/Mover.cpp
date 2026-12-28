@@ -4183,8 +4183,13 @@ idMover_Binary::UpdateMoverSound
 void idMover_Binary::UpdateMoverSound( moverState_t state ) {
 	if ( moveMaster == this ) {
 		if ( spawnArgs.GetString( "snd_move" )[ 0 ] != '\0' ) {
-			StopSound( SND_CHANNEL_BODY2, false );
-			if ( state == MOVER_1TO2 || state == MOVER_2TO1 ) {
+			// A reversing Raven mover keeps the same BMS_MID loop. Its
+			// start cue is independent and can still play on each reversal.
+			const bool moving = state == MOVER_1TO2 || state == MOVER_2TO1;
+			if ( !moving || gameLocal.gameTitle == jkx::TITLE_UNSET || !spawnArgs.FindKey( "q3_sound_midpoint" ) ) {
+				StopSound( SND_CHANNEL_BODY2, false );
+			}
+			if ( moving ) {
 				StartSound( "snd_move", SND_CHANNEL_BODY2, SSF_LOOPING, false, NULL );
 			}
 		}

@@ -1,5 +1,9 @@
 # Outcast and JKX client presentation
 
+## XC4 continuous effects
+
+The four g_mover writers pack constantLight at spawn. CG_EntityEffects refreshes the packed light and loop at the transformed brush origin. JKX binds the converted light and updates the native light handle. Missing, stale or withdrawn owners retire it. The sound midpoint moves with the brush with zero Doppler velocity. A script order and a moving door replace the same local loop. Reversing with the same sample leaves it playing. Only Academy SP gates a loop on EF_NODRAW alone. Academy arena BMS_START remains a cue, BMS_MID a loop. The mover tests cover visibility predicates. Late join, replacement during travel and restoration after a portal crossing need XC11.
+
 ## XC3 settings and client state
 
 UI_GetVideoSetup and UI_UpdateVideoSetup use a temporary copy. Classic front-end and in-game Apply now write the dimension pair read by R_GetInitialWindowSize. Windowed edits leave the inactive fullscreen mode alone. A fullscreen toggle retains custom sizes. Undoing all pending changes suppresses the restart. The four-case policy fixture checks discard, filtering, 960 versus 1024 mode choice and a 4K toggle. XC11 still needs a driver-info visit, confirmation, cancellation and renderer restart in each variant.

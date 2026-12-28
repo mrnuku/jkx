@@ -109,7 +109,7 @@ void idEntity::Event_LoopSound( const char *sample ) {
 		return;
 	}
 	const bool arena   = gameLocal.isMultiplayer;
-	const int  channel = arena ? scriptLoopChannel : SND_CHANNEL_AMBIENT;
+	const int  channel = arena || ImportedBrush( *this ) ? scriptLoopChannel : SND_CHANNEL_AMBIENT;
 	if ( !*sample || !idStr::Icmp( sample, "NULL" ) || !idStr::Icmp( sample, "NONE" ) ) {
 		StopSound( channel, arena );
 		spawnArgs.Delete( "scriptLoopSound" );

@@ -3,6 +3,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/entity/MoverEffects.h"
 #include "mp/match/MatchDeadline.h"
 
 /*
@@ -908,6 +909,16 @@ idLight::PresentLightDefChange
 ================
 */
 void idLight::PresentLightDefChange( void ) {
+	if ( gameLocal.gameTitle != jkx::TITLE_UNSET && spawnArgs.GetBool( "q3_mover_light" ) ) {
+		// Generated lights have no independent lifetime. A skill-filtered
+		// brush may never have spawned, and a stale bind can outlive its PVS.
+		const idEntity *owner = GetBindMaster( );
+		if ( !jkx::BrushLightVisible( owner != NULL, fl.networkStale || ( owner && owner->fl.networkStale ),
+									  owner && jkx::BrushWithdrawn( *owner ), currentLevel ) ) {
+			FreeLightDef( );
+			return;
+		}
+	}
 	// let the renderer apply it to the world
 	if ( ( lightDefHandle != -1 ) ) {
 		gameRenderWorld->UpdateLightDef( lightDefHandle, &renderLight );
