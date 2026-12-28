@@ -1659,3 +1659,9 @@ Outcast and Academy MP use one per-life and command takeoff admission including 
 ### XL423 Classic navigation and actor fields
 
 Academy MP CheckExitRules diagnoses time, both team limits, duel wins and ordinary kills once at the queued end. Capture and active Power Duel elimination are silent. Raven d_powerDuelPrint initializes modificationCount. OpenJK tracks changes publicly. Preserve the release behavior. Check tied and final frames. Registration and server change handling remain partial.
+
+### XL431 Academy Mods and arena feedback
+
+Academy MP CG_General smooths fallers and physical Siege items at half scaled time between snapshots. Snap on movers and large discontinuities, suppress an unresolved or mind-tricked carrier and seed a first-person drop at the carrier. Q4 retains authoritative bounds. Test slow motion, platform support, late owner arrival and concealment. Detached limb smoke still needs its bolt.
+
+Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E37EF28A69CE55A34AE8F77E69C5. Native combat policy, RBSP, Raven text, BSE, 163 interaction checks and 169 scene checks passed. Source evidence only for gameplay until grouped Vulkan qualification.

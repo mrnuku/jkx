@@ -5359,3 +5359,9 @@ SET resolves its destination before sampling RANDOM, tag transforms or mixed vec
 ### XL429 Academy Profile and flight
 
 Classic Academy MP now follows player.menu, player2.menu and saber.menu in RmlUi. Session routes Profile to game-owned team skin filtering, portrait paging and the six-family editor. Confirm publishes the selected character, then the saber menu validates hilt and color selections. Academy shares part editing and hilt labels with SP, not campaign state. Outcast keeps its own Play layout. Check real input, preview framing, userinfo and return from Setup in both titles.
+
+### XL431 Academy Mods and arena feedback
+
+Outcast and Academy MP use PM_SetSaberMove attack entry and CG_EntityEvent contact sounds. Skip unchanged moves and Academy individual kicks, preserve kick combinations, custom banks and SP choices. Restore eight swings, nine blocks and title-specific hits. Check detached ANY sounds against following weapon audio and remote event prediction. Other effect channels, RMG ranges and fixed trBase offsets remain separate.
+
+Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E37EF28A69CE55A34AE8F77E69C5. Native combat policy, RBSP, Raven text, BSE, 163 interaction checks and 169 scene checks passed. Source evidence only for gameplay until grouped Vulkan qualification.

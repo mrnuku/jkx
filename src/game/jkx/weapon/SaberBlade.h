@@ -426,9 +426,19 @@ inline void UpdateFlightSound( idActor &owner, const idVec3 &position, int rank,
 	}
 }
 
+// The multiplayer client's standard CHAN_WEAPON and CHAN_AUTO events
+// spatialize against SOUND_FULLVOLUME and the same 1250-unit falloff.
+inline soundShaderParms_t SaberSoundRangeMP( bool academy ) {
+	soundShaderParms_t parms = { };
+	parms.minDistance		 = academy ? 256.0f : 80.0f;
+	parms.maxDistance		 = parms.minDistance + 1250.0f;
+	return parms;
+}
+
 // The hilt's render model has no sound emitter of its own.
-inline void PlayHiltSound( const idActor &owner, const idVec3 &position, const char *sample ) {
-	const int duration = SoundAtSpot( position, declManager->FindSound( sample ) );
+inline void PlayHiltSound( const idActor &owner, const idVec3 &position, const char *sample,
+						   const soundShaderParms_t *parameters = NULL ) {
+	const int duration = SoundAtSpot( position, declManager->FindSound( sample ), SND_CHANNEL_ANY, parameters );
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		gameLocal.Printf( "SABER_HILT_SOUND t=%d owner=%s sample=%s origin=%s duration=%d\n", gameLocal.time,
 						  owner.GetName( ), sample, position.ToString( 2 ), duration );

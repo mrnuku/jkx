@@ -398,7 +398,8 @@ void ControlsCommand( const idCmdArgs &args ) {
 		return;
 	}
 	// Tab leaves a focused list. The arrow key scrolls its contents.
-	if ( MenuEqual( op, "tab" ) && !controls.storage.page && controls.popup != pausePopup_t::CALL_VOTE ) {
+	if ( MenuEqual( op, "tab" ) && !controls.storage.page && controls.setup.focus != SetupModsList &&
+		 controls.popup != pausePopup_t::CALL_VOTE ) {
 		op = "down";
 	}
 	if ( controls.storage.page && StorageCommand( args ) ) {

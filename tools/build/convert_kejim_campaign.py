@@ -230,6 +230,7 @@ OUTCAST_GAMEPLAY_SOUNDS = [f"sound/jk2/{cue}.wav" for cue in (
     "chars/kyle/misc/jump1",
     *(f"weapons/saber/saberhum{i}" for i in range(2, 6)),
     *(f"weapons/saber/saberhup{i}" for i in range(2, 10)),
+    *(f"weapons/saber/saberblock{i}" for i in range(2, 10)),
     *(f"weapons/saber/{name}" for name in
       ("enemy_saber_on", "enemy_saber_off", "bounce1", "bounce2", "bounce3", "saber_catch")),
     *(f"weapons/blaster/reflect{i}" for i in range(1, 4)),

@@ -14,6 +14,12 @@ constexpr int SaberHitTierMP( bool academy, bool person, bool thrown, bool mover
 	return !academy ? 1 : amount < 5 ? 3 : amount < 20 ? 2 : 1;
 }
 
+// CG_EntityEvent uses a single Outcast impact sample even on scenery.
+// Academy lets its non-person effect supply the sound on tier zero.
+constexpr int SaberContactSamplesMP( bool academy, int tier ) {
+	return tier == -1 ? 9 : !academy ? 1 : tier ? 3 : 0;
+}
+
 constexpr int SaberHitBurstsMP( bool academy, int tier ) {
 	return academy && tier == 16 ? 6 : academy && tier == 1 ? 3 : 1;
 }

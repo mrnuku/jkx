@@ -174,7 +174,7 @@ def check_saber_assets(game):
     bank = game / "sound/jk3_sabers.sndshd"
     bindings = re.findall(r"^(sound/jk3/sab_\w+)\n\{\n(sound/jk3/[\w./-]+\.wav)\n\}$", bank.read_text(), re.M)
     shaders = dict(bindings)
-    assert len(shaders) == len(bindings) == 29, bank
+    assert len(shaders) == len(bindings) == 32, bank
     assert list(shaders.values()) == list(sound_samples(bank)), bank
     for sample in shaders.values():
         assert not sample.startswith("sound/jk3/sab_") and (game / sample).is_file(), sample

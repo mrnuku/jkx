@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Academy Classic now lists installed engine mods under pause → Setup → Mods. Refresh Academy controls to add the page.
+- Multiplayer saber attacks and clashes use more of the original sounds. Refresh saber audio for both titles.
+- Academy multiplayer smooths dropped objectives and uses the collision point for vehicle impact damage.
 - Classic multiplayer now opens on the Outcast or Academy title screen. Back from Play returns to the title.
 - Academy NPCs use their own animation sounds and crouching poses. Regenerate arena actors to pick up the new cues.
 - Kejim explosions now use the original effect timing and sound combinations. Regenerate the effects to see the changes.

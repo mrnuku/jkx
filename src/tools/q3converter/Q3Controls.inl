@@ -31,6 +31,7 @@ enum controlsBank_t {
 	CONTROL_HOST,
 	CONTROL_PLAY,
 	CONTROL_SOLO,
+	CONTROL_MODS,
 	CONTROL_BANKS
 };
 
@@ -552,7 +553,10 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 		if ( slot.IsEmpty( ) ) {
 			return true;
 		}
-		bank = section == CONTROL_SETUP && SetupRow( item ) >= 35 ? CONTROL_OPTIONS : section;
+		bank = section;
+		if ( section == CONTROL_SETUP && SetupRow( item ) >= 35 ) {
+			bank = SetupRow( item ) >= 63 ? CONTROL_MODS : CONTROL_OPTIONS;
+		}
 	} else if ( !name.Icmp( "playerconfigtitle" ) || !name.Icmp( "control_title" ) ) {
 		slot = "heading";
 	} else if ( !name.Icmp( "backbutton" ) ) {
@@ -641,8 +645,8 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	for ( const char *key : layout ) {
 		page.Set( slot + "_" + key, item.GetString( key, "0" ) );
 	}
-	if ( slot == "driver_info" || slot == "status" || slot == "save2" || slot == "save3" || slot == "load2" ||
-		 slot == "load3" ) {
+	if ( slot == "setup64" || slot == "driver_info" || slot == "status" || slot == "save2" || slot == "save3" ||
+		 slot == "load2" || slot == "load3" ) {
 		return true;
 	}
 	for ( int i = 0; i < 2; ++i ) {
@@ -1432,7 +1436,7 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {
-		if ( ( bank == CONTROL_RULES_MOVES || bank == CONTROL_SOLO ) && !academy ) {
+		if ( ( bank == CONTROL_MODS || bank == CONTROL_RULES_MOVES || bank == CONTROL_SOLO ) && !academy ) {
 			continue;
 		}
 		if ( !ControlsLabels( assets, title, labels[ bank ], bank, tables ) ) {

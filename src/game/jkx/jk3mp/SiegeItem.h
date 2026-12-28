@@ -36,6 +36,8 @@ private:
 	idEntityPtr<idPlayer> carrier;
 	idVec3				  home;
 	idVec3				  velocity;
+	idVec3				  smoothed		= vec3_origin;
+	int					  smoothTime	= -1;
 	float				  gravityStep	= 0;
 	int					  snapshotOwner = 0;
 	int					  returnAt		= 0;
@@ -54,6 +56,7 @@ private:
 	void ReturnHome( );
 	void Finish( const char *key );
 	void MoveItem( );
+	void PresentItem( );
 	bool DropClear( const idVec3 &pos );
 	void Fire( const char *key );
 };

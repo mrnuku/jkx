@@ -121,6 +121,8 @@ bool jkxFaller::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 		ragdoll.GetPhysicsToVisualTransform( origin, axis );
 		axis *= ragdoll.GetPhysics( )->GetAxis( );
 		origin += ( smoothed - hull.GetOrigin( ) ) * axis.Transpose( );
+	} else if ( presented ) {
+		origin += ( smoothed - hull.GetOrigin( ) ) * hull.GetAxis( ).Transpose( );
 	}
 	return true;
 }
@@ -155,7 +157,9 @@ void jkxFaller::PresentFaller( ) {
 		}
 	}
 	const idVec3 delta = hull.GetOrigin( ) - smoothed;
-	smoothed += jkx::SmoothFaller( onEntity, delta.LengthSqr( ) ) ? delta * 0.5f : delta;
+	const float	 timeScale = cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( );
+	const float	 blend	   = jkx::GeneralModelBlendJK3MP( onEntity, delta.LengthSqr( ), timeScale );
+	smoothed			   = blend == 1.0f ? hull.GetOrigin( ) : smoothed + delta * blend;
 	if ( ragdoll.IsActive( ) ) {
 		idPhysics_AF *figure = ragdoll.GetPhysics( );
 		// The separate server box is solid. It must not be a contact

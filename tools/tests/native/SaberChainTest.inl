@@ -1,5 +1,13 @@
 #include "src/game/jkx/mp/SaberChain.h"
 
+static_assert( jkx::SaberSwingEventMP( false, jkx::LS_READY, jkx::LS_A_T2B, false ) );
+static_assert( !jkx::SaberSwingEventMP( false, jkx::LS_READY, jkx::LS_S_T2B, false ) );
+static_assert( !jkx::SaberSwingEventMP( true, jkx::LS_READY, jkx::LS_KICK_L, true ) );
+static_assert( !jkx::SaberSwingEventMP( true, jkx::LS_READY, jkx::LS_KICK_F_AIR, true ) );
+static_assert( jkx::SaberSwingEventMP( true, jkx::LS_READY, jkx::LS_KICK_BF, false ) );
+static_assert( !jkx::SaberSwingEventMP( true, jkx::LS_KICK_BF, jkx::LS_KICK_BF, true ) );
+static_assert( jkx::SaberSwingEventMP( false, jkx::LS_READY, jkx::LS_S_T2B, true ) );
+
 static_assert( jkx::StrongChainMomentum( 2, 215 ) && !jkx::StrongChainMomentum( 2, 180 ) );
 static_assert( jkx::SaberChainAngle( jkx::SABER_BR, jkx::SABER_L ) == 215 );
 static_assert( jkx::AttackChainCountMP( 16, jkx::LS_A_T2B, true ) == 16 );

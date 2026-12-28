@@ -32,7 +32,7 @@ static int PauseHit( );
 static void ActivatePause( int row );
 
 static bool OpenSetup( ) {
-	if ( controls.page->GetInt( "setup_count" ) != SetupRows ) {
+	if ( controls.page->GetInt( "setup_count" ) < SetupRows ) {
 		return false;
 	}
 	static const char *const art[] = { "menu_boxred", "eax", "greyscale" };
@@ -127,7 +127,9 @@ static void DriverInput( const char *op ) {
 static void BackSetup( ) {
 	setupPage_t &s	  = controls.setup;
 	controls.dragging = false;
-	s			 = { };
+	s				  = { };
+	controls.modNames.Clear( );
+	controls.modFolders.Clear( );
 	controls.row = controls.multiplayer ? 5 : 3;
 }
 
@@ -149,7 +151,8 @@ bool SetupEaxVisible( ) {
 }
 
 bool SetupVisible( int row ) {
-	return controls.setup.Visible( row, controls.academy, controls.multiplayer ) &&
+	return row < controls.page->GetInt( "setup_count" ) &&
+		   controls.setup.Visible( row, controls.academy, controls.multiplayer ) &&
 		   SetupCondition( va( "setup%d", row ), true );
 }
 
@@ -164,6 +167,9 @@ bool SetupEnabled( int row ) {
 	if ( row >= 6 && row <= 10 ) {
 		float gain = 0;
 		return ReadSetupSound( row, gain );
+	}
+	if ( row >= SetupModsTab ) {
+		return row != SetupModsLoad || s.modCount > 0;
 	}
 	if ( row == 41 || row == 62 || row == 51 || row == 52 || row == 54 ) {
 		return true;
@@ -337,12 +343,62 @@ static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 	s.video.preset = 4;
 }
 
+static void LoadSetupMods( ) {
+	setupPage_t &s = controls.setup;
+	controls.modNames.Clear( );
+	controls.modFolders.Clear( );
+	idModList *mods = fileSystem->ListMods( );
+	for ( int i = 0; i < mods->GetNumMods( ); ++i ) {
+		const char *label = mods->GetDisplayName( i );
+		controls.modNames.Append( *label ? label : mods->GetMod( i ) );
+		controls.modFolders.Append( mods->GetMod( i ) );
+	}
+	fileSystem->FreeModList( mods );
+	s.modCount	  = controls.modNames.Num( );
+	s.modFirst	  = 0;
+	s.modSelected = s.modCount ? 0 : -1;
+	s.page		  = SetupModsPage;
+	s.focus		  = SetupModsTab;
+}
+
+static void RunSetupMod( ) {
+	const int index = controls.setup.modSelected;
+	if ( index < 0 || index >= controls.modFolders.Num( ) ) {
+		return;
+	}
+	// Never dispatch a directory supplied by the UI or a stale feeder index.
+	const idStr folder = controls.modFolders[ index ];
+	idModList  *mods   = fileSystem->ListMods( );
+	bool		found  = false;
+	for ( int i = 0; i < mods->GetNumMods( ); ++i ) {
+		if ( !folder.Cmp( mods->GetMod( i ) ) ) {
+			found = true;
+			break;
+		}
+	}
+	fileSystem->FreeModList( mods );
+	if ( !found ) {
+		LoadSetupMods( );
+		return;
+	}
+	BackSetup( );
+	cvarSystem->SetCVarString( "fs_game", folder.c_str( ) );
+	if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game_base" ), "q4xbase" ) ) {
+		cvarSystem->SetCVarString( "fs_game_base", "" );
+	}
+	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "reloadEngine menu\n" );
+}
+
 static void ContinueSetup( setupTail_t tail ) {
 	setupPage_t &s = controls.setup;
 	if ( tail.afterCue ) {
 		SetupActionCue( tail.row );
 	}
 	if ( tail.route == setupRoute_t::TAB ) {
+		if ( tail.row == SetupModsTab ) {
+			LoadSetupMods( );
+			return;
+		}
 		s.page	= tail.row + 1;
 		s.focus = controls.page->GetInt( va( "setup%d_focus", tail.row ), va( "%d", tail.row == 4 ? 16 : tail.row ) );
 	} else if ( tail.route != setupRoute_t::NONE ) {
@@ -420,6 +476,28 @@ static void WarningInput( const char *op ) {
 	}
 }
 
+static void ModListPointer( bool drag ) {
+	setupPage_t &s	  = controls.setup;
+	const idVec4 rect = controls.page->GetVec4( "setup64_rect" );
+	const float	 y	  = controls.y - rect.y - 1;
+	if ( drag ) {
+		s.ScrollMods( idMath::Ftoi( ( y - 24 ) * s.LastModStart( ) / ( rect.w - 50 ) + 0.5f ) );
+	} else if ( controls.x < rect.x + rect.z - 17 ) {
+		if ( y >= 0 ) {
+			s.SelectMod( idMath::Ftoi( y / 16 ) );
+		}
+	} else if ( y < 16 || y >= rect.w - 18 ) {
+		s.ScrollMods( s.modFirst + ( y < 16 ? -1 : 1 ) );
+	} else {
+		const float thumb = 16 + ( rect.w - 50 ) * s.modFirst / ( s.LastModStart( ) ? s.LastModStart( ) : 1 );
+		if ( y < thumb || y >= thumb + 16 ) {
+			s.ScrollMods( s.modFirst + ( y < thumb ? -SetupModLines : SetupModLines ) );
+		} else {
+			controls.dragging = true;
+		}
+	}
+}
+
 static bool SetupInput( const char *op ) {
 	if ( controls.setup.page == 7 ) {
 		WarningInput( op );
@@ -447,6 +525,10 @@ static bool SetupInput( const char *op ) {
 		return true;
 	}
 	if ( move && controls.dragging ) {
+		if ( s.focus == SetupModsList ) {
+			ModListPointer( true );
+			return true;
+		}
 		ChangeSetup( s.focus, 0, true );
 		return true;
 	}
@@ -457,7 +539,7 @@ static bool SetupInput( const char *op ) {
 		controls.pointer = true;
 		controls.row	 = -1;
 		s.focus			 = -1;
-		for ( int i = 0; i < SetupRows; ++i ) {
+		for ( int i = 0; i < SetupFocusRows; ++i ) {
 			if ( !SetupEnabled( i ) ) {
 				continue;
 			}
@@ -502,16 +584,25 @@ static bool SetupInput( const char *op ) {
 		}
 	}
 	const bool up = MenuEqual( op, "up" ) || wheelUp;
-	if ( up || MenuEqual( op, "down" ) || MenuEqual( op, "wheeldown" ) ) {
+	if ( s.focus == SetupModsList &&
+		 ( up || wheelDown || MenuEqual( op, "down" ) || MenuEqual( op, "pageup" ) || MenuEqual( op, "pagedown" ) ) ) {
+		const int step = MenuEqual( op, "pageup" )	   ? -SetupModLines
+						 : MenuEqual( op, "pagedown" ) ? SetupModLines
+						 : up						   ? -1
+													   : 1;
+		s.ScrollMods( s.modFirst + step );
+		return true;
+	}
+	if ( up || MenuEqual( op, "tab" ) || MenuEqual( op, "down" ) || MenuEqual( op, "wheeldown" ) ) {
 		controls.row	 = -1;
 		controls.pointer = false;
-		int order[ SetupRows ];
-		for ( int i = 0; i < SetupRows; ++i ) {
+		int order[ SetupFocusRows ];
+		for ( int i = 0; i < SetupFocusRows; ++i ) {
 			order[ i ] = SetupEnabled( i )
 							 ? controls.page->FindKeyIndex( i == 34 ? "setup_back_group" : va( "setup%d_group", i ) )
 							 : -1;
 		}
-		const int next = SetupFocusStep( order, SetupRows, s.focus, up ? -1 : 1 );
+		const int next = SetupFocusStep( order, SetupFocusRows, s.focus, up ? -1 : 1 );
 		ControlFocusCue( s.focus, next );
 		s.focus = next;
 		return true;
@@ -522,13 +613,27 @@ static bool SetupInput( const char *op ) {
 	}
 	const bool previous = MenuEqual( op, "previous" );
 	if ( previous || MenuEqual( op, "next" ) ) {
+		if ( row >= SetupModsTab ) {
+			return true;
+		}
 		ChangeSetup( row, previous ? -1 : 1, false );
 		return true;
 	}
 	if ( !click && !MenuEqual( op, "enter" ) ) {
 		return true;
 	}
-	if ( row < 5 || row == 34 ) {
+	if ( row == SetupModsList ) {
+		if ( click ) {
+			ModListPointer( false );
+		}
+		return true;
+	}
+	if ( row == SetupModsLoad ) {
+		SetupActionCue( row );
+		RunSetupMod( );
+		return true;
+	}
+	if ( row < 5 || row == 34 || row == SetupModsTab ) {
 		RequestSetup( row == 34 ? setupRoute_t::BACK : setupRoute_t::TAB, row,
 					  row == 34 ? "setup_back" : va( "setup%d", row ) );
 		return true;

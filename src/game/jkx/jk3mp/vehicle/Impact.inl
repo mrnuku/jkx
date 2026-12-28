@@ -54,9 +54,8 @@ static bool ShipProbeJK3MP( jkxMount &mount, const idVec3 &start, const idVec3 &
 								  mount.GetPhysics( )->GetClipMask( ), &mount );
 }
 
-static jkx::shipRegionMP_t FlyVehicleImpactDirJK3MP( jkxMount &mount, const trace_t &collision, const idMat3 &axis,
-													 float yaw ) {
-	const idVec3 origin = collision.endpos + idVec3( 0, 0, jkx::fighterCenterJK3MP );
+static jkx::shipRegionMP_t FlyVehicleImpactDirJK3MP( jkxMount &mount, const idVec3 &origin, const idVec3 &normal,
+													 const idMat3 &axis, float yaw ) {
 	if ( !ShipProbeJK3MP( mount, origin, axis[ 0 ] ) ) {
 		const int	 removed = mount.spawnArgs.GetInt( "vehRemovedSurfaces" );
 		const idVec3 left	 = axis[ 1 ] * 128.0f;
@@ -67,7 +66,7 @@ static jkx::shipRegionMP_t FlyVehicleImpactDirJK3MP( jkxMount &mount, const trac
 			return jkx::SHIP_LEFT;
 		}
 	}
-	return jkx::ImpactPlaneJK3MP( idMath::AngleDelta( collision.c.normal.ToYaw( ), yaw ) );
+	return jkx::ImpactPlaneJK3MP( idMath::AngleDelta( normal.ToYaw( ), yaw ) );
 }
 
 static idEntity *ShipCrashKillerJK3MP( const jkxMount &mount ) {
@@ -215,12 +214,18 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 		spawnArgs.SetInt( "vehLastImpactDmg", impact.magnitude );
 		Damage( gameLocal.world, gameLocal.world, vec3_zero, "damage_impact", impact.selfDamage, INVALID_JOINT );
 	}
+	// PM_SlideMove sets ps.origin to this impact before continuing the slide.
+	// The native callback may already be at the final position, on the foot plane.
+	idVec3 contact = collision.endpos;
+	contact.z	   = jkx::VehicleOriginHeightJK3( contact.z );
 	if ( fighter && spawnArgs.GetBool( "veh_surfDestruction" ) ) {
-		const jkx::shipRegionMP_t first = FlyVehicleImpactDirJK3MP( *this, collision, viewAxis, viewAngles.yaw );
+		const jkx::shipRegionMP_t first =
+			FlyVehicleImpactDirJK3MP( *this, contact, collision.c.normal, viewAxis, viewAngles.yaw );
 		DamageRegionJK3MP( first, impact.magnitude * 7, rotor, true );
 		// Taking off one wing can expose another obstruction. At most two
 		// sections can be hit, even when both sets of wings come off.
-		const jkx::shipRegionMP_t second = FlyVehicleImpactDirJK3MP( *this, collision, viewAxis, viewAngles.yaw );
+		const jkx::shipRegionMP_t second =
+			FlyVehicleImpactDirJK3MP( *this, contact, collision.c.normal, viewAxis, viewAngles.yaw );
 		if ( second != first ) {
 			DamageRegionJK3MP( second, impact.magnitude * 7, rotor, true );
 		}
@@ -231,7 +236,7 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 			StrikeRiderTargetJK3MP( *this, *static_cast<idActor *>( hit ), attacker, approachVelocity );
 		}
 		jkx::DamageAtContactMP( *hit, attacker, attacker, vec3_zero, "academy_melee_damage", impact.targetDamage,
-								INVALID_JOINT, physicsObj.GetOrigin( ) );
+								INVALID_JOINT, contact );
 	}
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "impactMP %d %s target=%d speed=%.1f damage=%d health=%d\n", gameLocal.time, GetName( ),

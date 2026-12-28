@@ -10,4 +10,10 @@ constexpr bool FallerImpact( float velocityZ, int now, int debounce ) {
 constexpr bool SmoothFaller( bool onEntity, float distanceSquared ) {
 	return !onEntity && distanceSquared <= 18000.0f;
 }
+
+// CG_General smooths EF_CLIENTSMOOTH objects only against world support
+// or in flight. A platform already has its own moving reference frame.
+constexpr float GeneralModelBlendJK3MP( bool onEntity, float distanceSquared, float timeScale ) {
+	return SmoothFaller( onEntity, distanceSquared ) ? 0.5f * timeScale : 1.0f;
+}
 } // namespace jkx

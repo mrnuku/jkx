@@ -501,7 +501,10 @@ def check_controls(game):
             for key in ("outofboundsclick", "setup_outofboundsclick"):
                 if (fields.get(key) == "1") != (mode == "mp"):
                     raise ValueError(f"{title}{mode} {key}")
-            if int(fields["setup_count"]) != 63 or "setup30_text2" not in fields:
+            if title + mode == "jk3sp" and (fields["setup64_feeder"] != "9" or not fields["setup63_defer"]
+                                         or not fields["setup65_text"]):
+                raise ValueError("Incomplete Academy in-game Mods page")
+            if int(fields["setup_count"]) != (66 if title + mode == "jk3sp" else 63) or "setup30_text2" not in fields:
                 raise ValueError(f"Incomplete {title}{mode} Setup confirmation")
             for row, command in ((6, "s_volume"), (7, "s_musicvolume"), (19, "ui_r_mode"),
                                  (23, "ui_r_picmip"), (25, "ui_r_texturemode")):

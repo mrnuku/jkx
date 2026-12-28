@@ -300,6 +300,29 @@ static constexpr bool CheckSetupPages( ) {
 
 static_assert( CheckSetupPages( ) );
 
+static constexpr bool CheckModList( ) {
+	jkx::setupPage_t s = { };
+	s.page			   = 1;
+	if ( s.Visible( jkx::SetupModsTab, false, false ) || s.Visible( jkx::SetupModsTab, true, true ) ||
+		 !s.Visible( jkx::SetupModsTab, true, false ) || s.Visible( jkx::SetupModsLoad, true, false ) ) {
+		return false;
+	}
+	s.page	   = jkx::SetupModsPage;
+	s.modCount = 14;
+	s.SelectMod( 3 );
+	s.ScrollMods( 20 );
+	if ( s.modFirst != 4 || s.modSelected != 3 ) {
+		return false;
+	}
+	s.SelectMod( 9 );
+	s.SelectMod( 10 );
+	s.ScrollMods( -5 );
+	return s.modSelected == 13 && s.modFirst == 0 && s.Visible( jkx::SetupModsLoad, true, false ) &&
+		   !s.Visible( 6, true, false );
+}
+
+static_assert( CheckModList( ) );
+
 static constexpr bool CheckSetupDeferred( ) {
 	jkx::setupPage_t s = { };
 	s.page			   = 1;

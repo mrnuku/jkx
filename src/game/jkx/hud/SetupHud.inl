@@ -5,6 +5,11 @@ static void BindSetup( const jkx::controls_t &state ) {
 		doc.SetStateBool( "driverHover", state.pointer && state.setup.driverFocus );
 	}
 	doc.SetStateFloat( "setup", state.setup.page );
+	if ( state.setup.page == jkx::SetupModsPage ) {
+		const jkx::setupPage_t &s = state.setup;
+		doc.SetStateFloat( "modRow", s.modSelected - s.modFirst );
+		doc.SetStateFloat( "modThumb", 213.0f + 126.0f * s.modFirst / ( s.LastModStart( ) ? s.LastModStart( ) : 1 ) );
+	}
 	const int focus = state.setup.focus;
 	doc.SetStateFloat( "setupFocus", focus == 61 ? 50 : focus == 62 ? 51 : focus );
 	// The PC menus use show highlightN on mouseEnter. These are separate
@@ -133,11 +138,22 @@ static void DrawVideoWarning( const jkx::controls_t &state, int time ) {
 
 static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 	const idDict &page = *state.page;
-	for ( int row = 0; row < jkx::SetupRows; ++row ) {
+	for ( int row = 0; row < jkx::SetupFocusRows; ++row ) {
 		if ( !jkx::SetupVisible( row ) ) {
 			continue;
 		}
 		const idStr slot = row == 34 ? "setup_back" : va( "setup%d", row );
+		if ( row == jkx::SetupModsList ) {
+			const idVec4 list = page.GetVec4( slot + "_rect" );
+			for ( int line = 0; line < jkx::SetupModLines && state.setup.modFirst + line < state.modNames.Num( );
+				  ++line ) {
+				const float top = list.y + 2 + line * 16;
+				SetupTextMP( state.modNames[ state.setup.modFirst + line ].c_str( ), list.x + 3, top, 280,
+							 page.GetVec4( slot + "_forecolor" ), page.GetInt( slot + "_font" ),
+							 page.GetFloat( slot + "_textscale" ), 0, top, top + 16, false );
+			}
+			continue;
+		}
 		const char *text = page.GetString( slot + "_text" );
 		if ( !*text ) {
 			continue;
@@ -166,7 +182,8 @@ static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 							 page.GetVec4( "setup_desccolor", "1 1 1 1" ), 2, page.GetFloat( "setup_descscale" ),
 							 page.GetInt( "setup_descalignment" ), top, top + 24, false );
 			}
-		} else if ( row == state.setup.page - 1 ) {
+		} else if ( ( row < 5 && row == state.setup.page - 1 ) ||
+					( row == jkx::SetupModsTab && state.setup.page == jkx::SetupModsPage ) ) {
 			color = colorWhite;
 		}
 		const float width = multi && offset > 0 ? offset : rect.z > 0 ? rect.z : 500;

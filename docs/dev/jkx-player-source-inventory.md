@@ -2646,3 +2646,9 @@ Controlled SP flight now separates timed Academy possession from script and Outc
 ### XL430 Multiplayer titles and NPC cues
 
 Academy arena NPCs resolve animation sound events by model folder. Stormtroopers inherit the skeleton bank by include. Cultists, Reborn and Tuskens use standalone banks with the existing locomotion slots preserved. The NPC path has no player corpse queue. Missing Outcast shadowtrooper death samples and Academy hand-loss impacts still need source assets and a clip playback check.
+
+### XL431 Academy Mods and arena feedback
+
+PM_SetSpecialMoveValues dispatch in Academy SP now covers the active fighter, hover, flying NPC and timed possession paths reviewed in XL429. Verify possession expiry and release. Outcast G_PilotXWing still needs side gun, gravity and camera handoff by the vehicle owner.
+
+Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E37EF28A69CE55A34AE8F77E69C5. Native combat policy, RBSP, Raven text, BSE, 163 interaction checks and 169 scene checks passed. Source evidence only for gameplay until grouped Vulkan qualification.

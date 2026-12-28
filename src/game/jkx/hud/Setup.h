@@ -3,6 +3,12 @@
 
 namespace jkx {
 constexpr int		  SetupRows			 = 63;
+constexpr int		  SetupModsTab		 = SetupRows;
+constexpr int		  SetupModsList		 = SetupModsTab + 1;
+constexpr int		  SetupModsLoad		 = SetupModsList + 1;
+constexpr int		  SetupFocusRows	 = SetupModsLoad + 1;
+constexpr int		  SetupModLines		 = 10;
+constexpr int		  SetupModsPage		 = 8;
 // Menu_SetNextCursorItem follows itemDef order. The stable row numbers
 // describe actions, independent of where a title puts them on the page.
 constexpr int SetupFocusStep( const int *order, int count, int current, int direction ) {
@@ -67,6 +73,25 @@ struct setupPage_t {
 		return resume ? tail : setupTail_t{ };
 	}
 
+	int modFirst;
+	int modSelected;
+	int modCount;
+
+	constexpr int LastModStart( ) const {
+		return modCount > SetupModLines ? modCount - SetupModLines : 0;
+	}
+
+	// Raven's notselectable feeder scrolls without changing the clicked mod.
+	constexpr void ScrollMods( int index ) {
+		modFirst = index < 0 ? 0 : index > LastModStart( ) ? LastModStart( ) : index;
+	}
+
+	constexpr void SelectMod( int line ) {
+		if ( line >= 0 && line < SetupModLines && modFirst + line < modCount ) {
+			modSelected = modFirst + line;
+		}
+	}
+
 	bool driver;
 	bool driverFocus;
 
@@ -87,6 +112,10 @@ struct setupPage_t {
 	constexpr bool Visible( int row, bool academy, bool multiplayer ) const {
 		if ( row < 0 || !page || page == 7 ) {
 			return false;
+		}
+		if ( row >= SetupModsTab ) {
+			return academy && !multiplayer &&
+				   ( row == SetupModsTab || ( page == SetupModsPage && row < SetupFocusRows ) );
 		}
 		if ( row <= 5 ) {
 			return true;

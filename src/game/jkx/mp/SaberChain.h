@@ -3,12 +3,26 @@
 #include "SaberGuard.h"
 
 namespace jkx {
+constexpr bool SaberMoveAttackMP( saberMoveName_t move, bool academy ) {
+	return ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) ||
+		   ( academy && move >= LS_JUMPATTACK_CART_LEFT && move < LS_MOVE_MAX );
+}
+
+// PM_SetSaberMove suppresses EV_SABER_ATTACK for individual Academy kicks.
+// Kick combinations still get the swing event.
+constexpr bool SaberSwingEventMP( bool academy, saberMoveName_t current, saberMoveName_t move, bool special ) {
+	if ( current == move || ( academy && ( ( move >= LS_KICK_F && move <= LS_KICK_L ) ||
+										   ( move >= LS_KICK_F_AIR && move <= LS_KICK_L_AIR ) ) ) ) {
+		return false;
+	}
+	return SaberMoveAttackMP( move, academy ) || special;
+}
+
 constexpr int AttackChainCountMP( int count, saberMoveName_t move, bool academy ) {
 	if ( move == LS_READY || ( academy && ( move == LS_A_FLIP_STAB || move == LS_A_FLIP_SLASH ) ) ) {
 		return 0;
 	}
-	if ( ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) ||
-		 ( academy && move >= LS_JUMPATTACK_CART_LEFT && move < LS_MOVE_MAX ) ) {
+	if ( SaberMoveAttackMP( move, academy ) ) {
 		++count;
 	}
 	return count > 16 ? 16 : count;

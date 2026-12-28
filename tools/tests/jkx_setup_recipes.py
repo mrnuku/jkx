@@ -207,7 +207,7 @@ def check_bank_audio(archive, members, title):
             raise ValueError(f"Unresolved sample in {path}")
         if bank == "jk3_sabers":
             names = re.findall(r"(?m)^sound/jk3/(sab_\w+)$", text)
-            if len(set(names)) != 29 or len(waves) != 29 or any(w.startswith("sound/jk3/sab_") for w in waves):
+            if len(set(names)) != 32 or len(waves) != 32 or any(w.startswith("sound/jk3/sab_") for w in waves):
                 raise ValueError("Academy hilt shaders must reference retail samples")
         if bank.endswith("_beam"):
             for wave in waves:

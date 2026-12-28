@@ -3,6 +3,7 @@
 #include "../mp/Player.h"
 #include "../weapon/SaberBlade.h"
 #include "BrushDamage.h"
+#include "FallerMotion.h"
 #include "SiegeItem.h"
 #include "SiegeItemPolicy.h"
 
@@ -310,8 +311,7 @@ void jkxSiegeItem::Think( ) {
 			}
 		}
 	}
-	UpdateVisuals( );
-	Present( );
+	PresentItem( );
 }
 
 void jkxSiegeItem::ThinkMatchPaused( int deltaMsec ) {
@@ -328,9 +328,70 @@ void jkxSiegeItem::ThinkMatchPaused( int deltaMsec ) {
 	}
 }
 
+void jkxSiegeItem::PresentItem( ) {
+	if ( IsHidden( ) || !( gameLocal.isClient || gameLocal.isListenServer ) ) {
+		smoothTime = -1;
+		UpdateVisuals( );
+		Present( );
+		return;
+	}
+	const int	 now	= gameLocal.isClient ? gameLocal.realClientTime : gameLocal.time;
+	const idVec3 point	= GetPhysics( )->GetOrigin( );
+	const bool	 smooth = spawnArgs.GetBool( "usephysics", "1" );
+	if ( carrier.GetSpawnId( ) || ( gameLocal.isClient && snapshotOwner ) ) {
+		// CG_General tests the carrier's trick bits before touching the bolt.
+		// Do not expose a carried objective at its box while the owner loads.
+		const idPlayer *player = carrier.GetEntity( );
+		if ( !player || !player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			smoothTime = -1;
+			FreeModelDef( );
+			return;
+		}
+		const jkxMultiplayerPlayer	 &owner	 = *static_cast<const jkxMultiplayerPlayer *>( player );
+		idPlayer					 *viewer = gameLocal.GetLocalPlayer( );
+		const jkx::predictionState_t &state	 = owner.ForceGlowStateMP( );
+		if ( viewer && viewer != player && jkx::TrickActiveMP( state.trickUntil, owner.ForceGlowTimeMP( ) ) &&
+			 ( state.trickTargets & jkx::MindTrickBit( viewer->entityNumber ) ) ) {
+			smoothTime = -1;
+			FreeModelDef( );
+			return;
+		}
+		UpdateVisuals( );
+		// First-person carriers see the HUD icon instead of the hand bolt.
+		// CG_RenderTimeEntBolt seeds their next drop at the carrier origin.
+		const bool firstPerson = viewer == player && viewer->GetRenderView( ) &&
+								 viewer->GetRenderView( )->viewID == renderEntity.suppressSurfaceInViewID;
+		smoothed			   = firstPerson ? jkx::OutcastActorOrigin( *player ) : renderEntity.origin;
+		smoothTime			   = smooth ? now : -1;
+	} else {
+		if ( !smooth || smoothTime < 0 || now < smoothTime ) {
+			smoothed = point;
+		} else if ( now != smoothTime && smoothed != point ) {
+			// Siege snapshots contain the authoritative position but no ground
+			// entity. Use the same short support probe as MoveItem for the visual.
+			trace_t support;
+			gameLocal.TraceBounds( this, support, point, point - idVec3( 0, 0, 0.1f ), GetPhysics( )->GetBounds( ),
+								   GetPhysics( )->GetClipMask( ), this );
+			const bool	 onEntity  = support.fraction < 1.0f && support.c.entityNum < ENTITYNUM_WORLD;
+			const idVec3 delta	   = point - smoothed;
+			const float	 timeScale = cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( );
+			const float	 blend	   = jkx::GeneralModelBlendJK3MP( onEntity, delta.LengthSqr( ), timeScale );
+			smoothed			   = blend == 1.0f ? point : smoothed + delta * blend;
+		}
+		smoothTime = smooth ? now : -1;
+		UpdateVisuals( );
+	}
+	Present( );
+}
+
 bool jkxSiegeItem::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 	idPlayer *player					 = carrier.GetEntity( );
 	renderEntity.suppressSurfaceInViewID = player ? player->entityNumber + 1 : 0;
+	if ( !player && smoothTime >= 0 ) {
+		axis   = mat3_identity;
+		origin = ( smoothed - GetPhysics( )->GetOrigin( ) ) * GetPhysics( )->GetAxis( ).Transpose( );
+		return true;
+	}
 	if ( !player || !player->GetAnimator( ) ) {
 		return false;
 	}
@@ -384,6 +445,5 @@ void jkxSiegeItem::ClientPredictionThink( ) {
 		carrier.SetSpawnId( snapshotOwner );
 	}
 	SetContents( );
-	UpdateVisuals( );
-	Present( );
+	PresentItem( );
 }

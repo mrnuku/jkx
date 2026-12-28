@@ -9622,3 +9622,15 @@ Both multiplayer titles now enter their own main.menu through the retained home 
 The native converter now reads Kejim huge_explosion, explosion1 and ion_cannon_explosion through the runner stage interpreter, retaining 9, 6 and 9 stages. The shared ion path carries arena mode into attenuation. Check the first 60 random, 35 evenly spaced and 5 short-delay births, animated sheets, burn marks, shake, light and overlapping audio. Explicit MP trap channel routing and custom effects remain separate.
 
 Academy arena NPCs resolve animation sound events by model folder. Stormtroopers inherit the skeleton bank by include. Cultists, Reborn and Tuskens use standalone banks with the existing locomotion slots preserved. The NPC path has no player corpse queue. Missing Outcast shadowtrooper death samples and Academy hand-loss impacts still need source assets and a clip playback check.
+
+### XL431 Academy Mods and arena feedback
+
+The PC setup menus use VideoSetup deferral. No active campaign item calls Script_Delay. Both front ends resume the deferred tail on No. Outcast pause names the front warning. Academy pause instead reloads Video 1 on No and does not run the tail. Academy's Mods tab now takes that same warning path before enumerating native mod folders. The RmlUi list keeps scroll and selection independent. Verify dirty-video clicks, scrolling past a selected mod, a removed folder and engine reload in Vulkan.
+
+The native Academy export retained 63 existing actions, added a tab, feeder 9 and Load, and preserved the original four language banks with four additions each. Tab leaves the list while arrows scroll. The game uses Q4's installed mods and directory revalidation. This does not load a Raven game DLL. Custom scripts using timed delay outside the shipped menus remain outside this check.
+
+Academy MP CG_General smooths fallers and physical Siege items at half scaled time between snapshots. Snap on movers and large discontinuities, suppress an unresolved or mind-tricked carrier and seed a first-person drop at the carrier. Q4 retains authoritative bounds. Test slow motion, platform support, late owner arrival and concealment. Detached limb smoke still needs its bolt.
+
+Outcast and Academy MP use PM_SetSaberMove attack entry and CG_EntityEvent contact sounds. Skip unchanged moves and Academy individual kicks, preserve kick combinations, custom banks and SP choices. Restore eight swings, nine blocks and title-specific hits. Check detached ANY sounds against following weapon audio and remote event prediction. Other effect channels, RMG ranges and fixed trBase offsets remain separate.
+
+Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E37EF28A69CE55A34AE8F77E69C5. Native combat policy, RBSP, Raven text, BSE, 163 interaction checks and 169 scene checks passed. Source evidence only for gameplay until grouped Vulkan qualification.

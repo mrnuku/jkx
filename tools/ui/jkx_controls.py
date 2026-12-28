@@ -322,6 +322,8 @@ def controls_document() -> dict:
                                   190 if ja else 175, 20 if ja else 25, additive=True,
                                   show=AND(hot, op("==", storage, 2)) if i == 2 else hot))
         if ja:
+            layers.append(picture(name + "-mods-tab", "menu_blendbox2", 80, 281, 180, 24,
+                                  additive=True, show=op("==", setup_focus, 63)))
             layers.append(picture(name + "-back", "menu_buttonback", 59, 444, 130, 24, additive=True,
                                   show=op("==", storage_focus, 8)))
         section(name + "-browser", AND(visible, NOT(storage_confirm)), layers)
@@ -432,6 +434,14 @@ def controls_document() -> dict:
             layers.append(picture(name + "-back", "menu_buttonback", 59, 444, 130, 24, additive=True,
                                   show=AND(NOT(warning), op("==", setup_focus, 34))))
         section(name, visible, layers)
+
+        if variant == "jk3sp":
+            border = (.5, .5, .5, .5)
+            mods = listbox(name + "-mods", 270, 196, 320, 176, border, op("==", setup_focus, 64),
+                           border, S(doc.number("modRow")), S(doc.number("modThumb")), campaign=True)
+            mods.append(picture(name + "-mods-run", "menu_buttonback", 260, 384, 340, 14,
+                                additive=True, show=op("==", setup_focus, 65)))
+            section(name + "-mods-page", AND(visible, op("==", setup, 8)), mods)
 
         video = op("==", setup, 1)
         sound = op("==", setup, 3)

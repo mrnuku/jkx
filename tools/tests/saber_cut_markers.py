@@ -133,10 +133,16 @@ def main():
         declarations = re.findall(r"^sound/jk3/(sab_\w+)\n\{\n(sound/jk3/[\w./-]+\.wav)\n\}$",
                                   shaders.read_text(encoding="ascii"), re.M)
         names = {name for name, _ in declarations}
-        assert len(names) == len(declarations) == 29
+        assert len(names) == len(declarations) == 32
         for _, wave in declarations:
             assert ".." not in wave and not wave.startswith("sound/jk3/sab_")
-            assert (archive / wave).is_file() or (batch.parent / wave).is_file(), wave
+            # PublishRetailSound reuses existing loose samples on the game search path.
+            sources = (archive / wave, batch.parent / wave, runtime / "jkx" / wave)
+            sample = next((path for path in sources if path.is_file()), None)
+            assert sample is not None, wave
+            with sample.open("rb") as stream:
+                header = stream.read(12)
+            assert header[:4] == b"RIFF" and header[8:] == b"WAVE", wave
         assert set(re.findall(r'"sound/jk3/(sab_\w+)\.wav"', catalog)) <= set(names)
         if args.publish_saber_sounds:
             if (runtime / "jkx/def/jk3_sabers.def").read_text(encoding="ascii") != catalog:

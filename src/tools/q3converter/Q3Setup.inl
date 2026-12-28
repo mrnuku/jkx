@@ -75,6 +75,17 @@ static int SetupRow( const idDict &item ) {
 	if ( !name.Icmp( "text" ) && item.GetInt( "hidecvar" ) == 1 ) {
 		return 62;
 	}
+	if ( !name.Icmp( "modsmenubutton" ) ) {
+		return 63;
+	}
+	if ( !idStr::Icmp( item.GetString( "group" ), "mods" ) ) {
+		if ( !name.Icmp( "serverinfo" ) ) {
+			return 64;
+		}
+		if ( !name.Icmp( "loadmod" ) ) {
+			return 65;
+		}
+	}
 	for ( int i = 0; i < 63; ++i ) {
 		if ( names[ i ] && !name.Icmp( names[ i ] ) ) {
 			return i;
@@ -303,7 +314,13 @@ static bool SetupComplete( const idStr &title, const char *source, idDict &page,
 			return false;
 		}
 	}
-	page.SetInt( "setup_count", 63 );
+	if ( academy && !multiplayer &&
+		 ( !page.FindKey( "setup63_defer" ) || page.GetInt( "setup64_feeder" ) != 9 ||
+		   !page.FindKey( "setup65_text" ) ) ) {
+		common->Warning( "jkxQ3Convert: incomplete Mods page in %s", source );
+		return false;
+	}
+	page.SetInt( "setup_count", academy && !multiplayer ? 66 : 63 );
 	return page.FindKey( "setup_panel" ) && page.FindKey( "setup_eax" ) && page.FindKey( "setup_defaults" ) &&
 		   page.FindKey( "setup_restart" ) && ( !multiplayer || page.FindKey( "setup_background" ) );
 }

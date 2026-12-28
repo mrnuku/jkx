@@ -53,6 +53,8 @@ struct controls_t {
 	setupPage_t	  setup;
 	storagePage_t storage;
 	listCapture_t proposalCapture;
+	idList<idStr> modNames;
+	idList<idStr> modFolders;
 	idList<idStr> proposalMaps;
 	idList<idStr> proposalMapNames;
 	idList<idStr> proposalPlayerNames;

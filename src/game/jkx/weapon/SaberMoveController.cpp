@@ -272,21 +272,39 @@ bool jkxSaberMoveController::MayStart( idActor &actor, saberMoveName_t move, eve
 
 void jkxSaberMoveController::PlaySwingSound( idActor &actor, saberMoveName_t move, int style ) const {
 	const bool academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
-	const bool windup = style == 3 && move >= LS_S_TL2BR && move <= LS_S_T2B;
+	const bool windup  = style == 3 && move >= LS_S_TL2BR && move <= LS_S_T2B;
 	const bool attack  = ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) ||
 						 ( academy && !gameLocal.isMultiplayer && jkx::AcademyAttack( move ) );
-	if ( !windup && ( move == current || !attack ) ) {
-		return;
+	int cue;
+	if ( gameLocal.isMultiplayer ) {
+		const char *torso = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( );
+		if ( !SaberSwingEventMP( academy, current, move,
+								 SpecialAttackForVariant( torso, GameVariant( actor.GetGameTitle( ), true ) ) ) ) {
+			return;
+		}
+		// CG_EntityEvent samples the same eight swings for every arena stance.
+		cue = 1 + jk2::RandomInteger( gameLocal.random, 8 );
+	} else {
+		if ( !windup && ( move == current || !attack ) ) {
+			return;
+		}
+		const int first = jkx::SaberSwingBank( academy, style, !windup && move <= LS_A_T2B );
+		cue				= first + jk2::RandomInteger( gameLocal.random, 3 );
 	}
-	const int	first  = jkx::SaberSwingBank( academy, style, !windup && move <= LS_A_T2B );
-	const int	cue	   = first + jk2::RandomInteger( gameLocal.random, 3 );
 	const char *sample = academy ? jkx::ProfileSwingJK3( actor, false ) : NULL;
 	if ( !sample ) {
 		sample =
 			va( academy ? "sound/jk3/weapons/saber/saberhup%d.wav" : "sound/jk2/weapons/saber/saberhup%d.wav", cue );
 	}
-	int			duration = 0;
-	actor.StartSoundShader( declManager->FindSound( sample ), SND_CHANNEL_WEAPON, 0, false, &duration );
+	int duration = 0;
+	if ( actor.StartSoundShader( declManager->FindSound( sample ), SND_CHANNEL_WEAPON, 0, false, &duration ) &&
+		 gameLocal.isMultiplayer ) {
+		idSoundEmitter *emitter = soundSystem->EmitterForIndex( SOUNDWORLD_GAME, actor.GetSoundEmitter( ) );
+		if ( emitter ) {
+			const soundShaderParms_t parms = SaberSoundRangeMP( academy );
+			emitter->ModifySound( SND_CHANNEL_WEAPON, &parms );
+		}
+	}
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_SWING_SOUND actor=%s move=%d style=%d cue=%d duration=%d\n", actor.GetName( ),
 						  int( move ), style, cue, duration );

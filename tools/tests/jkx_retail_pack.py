@@ -745,7 +745,7 @@ def check_audio_owners(files, owners, title):
         banks.update(footsteps=8, jk2_animation=49, jk2_mp_splash=4, jk2_victory=1, jk2_movement=40)
     else:
         banks.update(jk3_movement=84, jk3_arena=25, jk3_beam=6, jk3_feedback=2, jk3_targeting=4,
-                     jk3_boba_dust=5, jk3_concussion_flight=1, jk3_saber_menu=3, jk3_sabers=29)
+                     jk3_boba_dust=5, jk3_concussion_flight=1, jk3_saber_menu=3, jk3_sabers=32)
         banks["jk3/boss"] = 4
     # Several retail members decode to identical PCM. A hash-only lookup
     # can still select the wrong source and break an independent install.
@@ -754,7 +754,8 @@ def check_audio_owners(files, owners, title):
         f"{title}_arena": {"interface/talk": "player/talk"},
     }
     if title == "jk3":
-        bindings["jk3_sabers"] = {"sab_audio_3": "null", "sab_block1": "weapons/saber/saberblock1"}
+        bindings["jk3_sabers"] = {"sab_audio_3": "null", "sab_block1": "weapons/saber/saberblock1",
+                                   **{f"sab_hit{i}": f"weapons/saber/saberhit{i}" for i in range(1, 4)}}
         bindings["jk3_boba_dust"] = {f"boba_boot{i}": f"player/footsteps/boot{i}" for i in range(1, 5)}
         bindings["jk3_targeting"].update({"vehicle/tick": "vehicles/weapons/common/tick",
                                           "vehicle/lock": "vehicles/weapons/common/lock"})
@@ -802,7 +803,7 @@ def check_audio_owners(files, owners, title):
     obsolete = (f"sound/jkx/{title}/music/",)
     from convert_kejim_campaign import OUTCAST_GAMEPLAY_SOUNDS, PLAYER_SABER_SOUNDS
     samples = set(OUTCAST_GAMEPLAY_SOUNDS + PLAYER_SABER_SOUNDS)
-    if len(samples) != 45:
+    if len(samples) != 53:
         raise ValueError("Incomplete gameplay and player saber sample set")
     for path in samples:
         sample = path.replace("sound/jk2/", f"sound/{title}/", 1)

@@ -2,9 +2,15 @@
 #include "src/game/jkx/jk3sp/vehicle/Animal.h"
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 #include "src/game/jkx/vehicle/Camera.h"
+#include "src/game/jkx/vehicle/Hull.h"
+#include "src/game/jkx/vehicle/Volley.h"
 #include "src/game/jkx/gamesys/View.h"
 
 namespace {
+// A slide hit is raised from the foot plane exactly once. Fighter wing
+// probes and direct damage must agree even at fractional ledge heights.
+static_assert( jkx::VehicleOriginHeightJK3( 0 ) == jkx::fighterCenterJK3MP );
+static_assert( jkx::VehicleOriginHeightJK3( -42.75f ) == -18.75f );
 constexpr jkx::controlledFlightSP_t scriptFlight = jkx::ControlledFlightSP( true, false, false );
 constexpr jkx::controlledFlightSP_t timedFlight	 = jkx::ControlledFlightSP( true, true, false );
 constexpr jkx::controlledFlightSP_t jetFlight	 = jkx::ControlledFlightSP( true, true, true );

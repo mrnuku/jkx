@@ -1541,3 +1541,9 @@ The JK3MP vehicle converter needs the absent models/players/YT-1300/model.glm fo
 ### XL429 Academy Profile and flight
 
 Vehicle review only. The mounted media owner needs the missing YT-1300 rig and ships/bomb_launch, ships/bomb and ships/yt_turbomuzzleflash effects to check simultaneous muzzle slots and rejected barrels. The Academy arena terrain exemption needs generated terrain collision to distinguish fighter and speeder impacts from static geometry.
+
+### XL431 Academy Mods and arena feedback
+
+Academy MP PM_SlideMove supplies its first slide endpoint to PM_VehicleImpact. Both wing probes and direct damage now use the same raised collision contact. Check pilot transfer before a delayed fall and generated terrain versus brush impacts. RMG terrain production and delayed hull attribution remain open.
+
+Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E37EF28A69CE55A34AE8F77E69C5. Native combat policy, RBSP, Raven text, BSE, 163 interaction checks and 169 scene checks passed. Source evidence only for gameplay until grouped Vulkan qualification.

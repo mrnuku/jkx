@@ -21,6 +21,30 @@ static void ImpactParticlesMP( idActor &owner, const idVec3 &point, const idVec3
 	}
 }
 
+static void SaberContactSoundMP( idActor &owner, const idVec3 &point, int tier, int seed ) {
+	const bool academy = owner.GetGameTitle( ) == jkx::GAME_JK3;
+	const int  count   = jkx::SaberContactSamplesMP( academy, tier );
+	if ( !count ) {
+		return;
+	}
+	const bool			 block = tier == -1;
+	const idSoundShader *custom =
+		academy ? jkx::SaberProfileSound( owner, 0, block ? "blockSound" : "hitSound" ) : NULL;
+	const char *sample = custom ? custom->GetName( ) : NULL;
+	if ( !sample ) {
+		idRandom  random( seed ^ owner.entityNumber );
+		const int cue = 1 + random.RandomInt( count );
+		if ( block ) {
+			sample = va( academy ? "sound/jk3/sab_block%d" : "sound/jk2/weapons/saber/saberblock%d.wav", cue );
+		} else {
+			sample = academy ? va( "sound/jk3/sab_hit%d", cue ) : "sound/jk2/weapons/saber/saberhit.wav";
+		}
+	}
+	// The trap plays at the contact position on CHAN_AUTO.
+	const soundShaderParms_t parameters = jkx::SaberSoundRangeMP( academy );
+	jkx::PlayHiltSound( owner, point, sample, &parameters );
+}
+
 void jkx::PresentSaberClashMP( idActor &owner, const idVec3 &point, const idVec3 &normal, int now ) {
 	const idDict *primary = SaberMediaProfile( owner, 0 );
 	if ( !primary || !primary->GetBool( "noClashFlare" ) ) {
@@ -32,12 +56,7 @@ void jkx::PresentSaberClashMP( idActor &owner, const idVec3 &point, const idVec3
 			gameLocal.PlayEffect( fx, point, normal.ToMat3( ), false, vec3_origin, false, false, EC_IMPACT );
 		}
 	}
-	const idSoundShader *custom = SaberProfileSound( owner, 0, "blockSound" );
-	if ( !custom && owner.GetGameTitle( ) == GAME_JK3 ) {
-		idRandom random( now ^ owner.entityNumber );
-		custom = declManager->FindSound( va( "sound/jk3/sab_block%d.wav", 1 + random.RandomInt( 9 ) ), false );
-	}
-	PlayHiltSound( owner, point, custom ? custom->GetName( ) : "saber_block" );
+	SaberContactSoundMP( owner, point, -1, now );
 }
 
 void jkxMultiplayerPlayer::PlaySaberFeedbackMP( const saberFeedback_t &hit ) {
@@ -79,10 +98,8 @@ void jkxMultiplayerPlayer::PlaySaberFeedbackMP( const saberFeedback_t &hit ) {
 			saberFleshHit	 = hit.tier != 0;
 		}
 	}
-	if ( !clash && ( hit.tier || !academy ) ) {
-		const idSoundShader *custom = jkx::SaberProfileSound( *this, 0, "hitSound" );
-		const char			*sound	= academy ? "saberhit" : "sound/jk2/weapons/saber/saberhit.wav";
-		jkx::PlayHiltSound( *this, hit.point, custom ? custom->GetName( ) : sound );
+	if ( !clash ) {
+		SaberContactSoundMP( *this, hit.point, hit.tier, hit.time ^ hit.sequence );
 	}
 }
 

@@ -18,6 +18,11 @@ static bool SaberPresentationMedia( assetSet_t &assets, idStr &shaders ) {
 			return false;
 		}
 	}
+	for ( int i = 1; i <= 3; ++i ) {
+		if ( !BindSaberSound( assets, shaders, va( "sound/weapons/saber/saberhit%d.mp3", i ), va( "sab_hit%d", i ) ) ) {
+			return false;
+		}
+	}
 	for ( int i = 1; i <= 4; ++i ) {
 		if ( !BindSaberSound( assets, shaders, va( "sound/weapons/sword/swing%d.mp3", i ),
 							  va( "sab_sword_swing%d", i ) ) ) {
