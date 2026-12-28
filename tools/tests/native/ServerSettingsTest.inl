@@ -18,3 +18,17 @@ constexpr bool ServerSettingNoticesMP( ) {
 }
 
 static_assert( ServerSettingNoticesMP( ) );
+
+static_assert( jkx::TransientRuleMP( jkx::transientRuleMP_t::INACTIVITY, true ) );
+static_assert( jkx::TransientRuleMP( jkx::transientRuleMP_t::INACTIVITY, false ) );
+static_assert( jkx::TransientRuleMP( jkx::transientRuleMP_t::DISMEMBER, true ) );
+static_assert( !jkx::TransientRuleMP( jkx::transientRuleMP_t::DISMEMBER, false ) );
+static_assert( jkx::TransientRuleMP( jkx::transientRuleMP_t::FRIENDLY_OBJECTIVES, true ) );
+static_assert( !jkx::TransientRuleMP( jkx::transientRuleMP_t::FRIENDLY_OBJECTIVES, false ) );
+static_assert( jkx::RestoreArenaPreferenceMP( false, true, true ) );
+static_assert( !jkx::RestoreArenaPreferenceMP( true, true, true ) );
+static_assert( !jkx::RestoreArenaPreferenceMP( false, false, false ) );
+static_assert( !jkx::RestoreArenaPreferenceMP( false, true, false ) );
+static_assert( jkx::ResumeArenaSettingMP( true, 7, 7 ) );
+static_assert( !jkx::ResumeArenaSettingMP( false, 7, 7 ) );
+static_assert( !jkx::ResumeArenaSettingMP( true, 7, 8 ) );

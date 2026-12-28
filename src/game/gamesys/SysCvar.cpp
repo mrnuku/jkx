@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "../Game_local.h"
+#include "../jkx/mp/ServerSettings.h"
 #include "../jkx/sp/CampaignCvars.h"
 #include "../../sys/AutoVersion.h"
 
@@ -1182,6 +1183,7 @@ cvar system again here, exactly as a fresh load's registration would.
 ================
 */
 void idModeCVar::ApplyModuleMode( bool multiplayer ) {
+	jkx::RestoreArenaPreferencesMP( );
 	if ( !multiplayer ) {
 		jkx::RestoreSaberPreferencesSP( );
 	}

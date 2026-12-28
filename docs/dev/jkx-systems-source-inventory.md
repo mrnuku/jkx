@@ -1,5 +1,23 @@
 # Outcast and JKX game lifecycle and timers
 
+## XC3 settings and client state
+
+Pinned 85f5846 and d71d53e8 G_InitCvars register the five saber controls as archived in Outcast and cheats in Academy. OpenJK changed some flags and the realistic combat name. BeginCampaignCvars now protects the inactive archive during cvar_restart. An Outcast edit, including a return to a default value, no longer replaces an Academy session value. First entry from Outcast uses Academy defaults. Both campaigns archive skill and only Academy protects it from cvar_restart. Both retail newgame.menu files select 1 on entry. The shared Q4 g_skill declaration still resets to 1 instead of the raw g_spskill registration default 0. Keep native explicit menu, console and save choices intact. The direct reset difference is separate from the archive and protection policy.
+
+Arena registration was compared with the tracked rows in both G_RegisterCvars tables. A direct-name check found 29 of 34 Outcast and 56 of 69 Academy tracked declarations. Renamed server settings and missing consumers require independent review. The four Academy trace cvars use saberTraceCheat (server info plus server cheat). The changed rules use transient g_inactivity in both games and transient g_dismember in Outcast. Outcast g_ff_objectives retains NORESET without Academy's cheat requirement. The stored inactive preferences cannot override an explicit startup value. Map-latched changes still use the published dictionary.
+
+Academy G_UpdateCvars has five notices without equivalent JKX consumers. Keep the existing public allowlist. Check one final notice per changed value after registration, no startup notice and no Outcast notice when these dependencies land.
+
+| Setting | Required consumer and check |
+|---|---|
+| d_perPlayerGhoul2 | Server model collision. Compare the shared Kyle rig and per-player rigs on the same trace. |
+| d_projectileGhoul2Collision | Missile sweeps against posed surfaces. LocateBlasterImpact classifies an existing hit and cannot reject it before impact. |
+| g_g2TraceLod | Select collision geometry for shots, saber, kicks and grabs. Compare a limb hit across detail levels. |
+| g_slowmoDuelEnd | g_combat and G_RunFrame need a synchronized match clock for the duel finish ramp and respawn guard. Game_local keeps MP ticks fixed. |
+| RMG | SP_terrain must register generated terrain and feed waypoint reach checks. The release uses a larger radius. OpenJK's SP_terrain just frees the entity. |
+
+XC11 retains the isolated campaign settings fixture, explicit defaults, save restore, pending map edits, arena reconnect and cvar_restart.
+
 ## XC1 closure checks
 
 The pinned Academy registration table contains 70 textual matches for the change flag pattern. Exclude the debug server G2 switch and the short Power Duel initializer. Comparing the remaining 68 with ServerSettings.inl leaves five names to review individually. Check d_perPlayerGhoul2, d_projectileGhoul2Collision, g_g2TraceLod, g_slowmoDuelEnd and RMG against their consumers before adding notices. Preserve the Outcast notice order. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
