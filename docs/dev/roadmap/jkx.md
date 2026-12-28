@@ -2092,7 +2092,7 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Gameplay cleanup campaign
 
-**CL0–CL8 reviewed under JKX-R05. CL9 variant exceptions next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
+**CL0–CL9 reviewed under JKX-R05. CL10 reconciliation next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
 
 #### Cleanup baseline
 
@@ -2143,6 +2143,8 @@ Release linked. Combat policy and saber sweep fixtures passed, including zero th
 Release linked. Combat policy, saber sweep, Raven text and bot goal contracts passed. Fifteen warm translation-unit checks found no errors. Of 3,161 imports, 642 require review under the ownership policy. All 36 changed dependency reviews retained their verdicts. CL11 still owns live replay, CTF orders and lifts, equipment deployment, joining-client state and specialist sight. CL8 reviews the remaining title-spanning decisions.
 
 [CL8 cross-mode title decisions](../jkx-cleanup-review.md#cl8-cross-mode-title-decisions) moved seven Academy files and split nine new owners. Of 5,844 JKX ranges, 3,553 match exactly, 2,255 have broader placement and 36 cross scope (86 targets in 19 files, down from 49 ranges). Direct bindings cover 1,172 of 1,524 files. The 352 without direct bindings remain separate from the original intake. CL9 starts with those 36 crossings before broader placements.
+
+[CL9 variant placement](../jkx-cleanup-review.md#cl9-variant-placement) cleared all 86 crossing targets across 36 ranges. The 5,845 current JKX ranges comprise 3,855 exact and 1,990 broader placements. Direct bindings cover 1,196 of 1,561 files. CL10 reconciles the 365 current files without direct bindings against the original 355, including new split files and retained mixed owners. Source review and fixtures passed. CL11 retains grouped gameplay qualification.
 
 The focused review checked 56 symbols across 83 mappings and retained all 23 affected dependency verdicts. Release linked, 17 warm translation units had no errors and the saber sweep, combat policy and Raven text fixtures passed. The include audit records 645 review pairs among 3,176 imports. The timing comparison against ffadf884e9 found no saber power differences. CL11 retains live qualification.
 
@@ -2826,9 +2828,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 1d4225404d8be7dd9752d256bb71087558d6377c4296df6fdca211396fe54855 -->
+<!-- XL schedule f5e4f87b18d326be2a451fb8476f05dde81b474501f30fef822734af301440ba -->
 
-XL0 found 0 actionable outcomes in 0 batches, 58 blocked and 117 inactive. The placement review covers 10,141 active JKX targets, including 86 scope conflicts. File reviews include 115 candidates, 403 mixed and 35 irregular files.
+XL0 found 0 actionable outcomes in 0 batches, 58 blocked and 117 inactive. The placement review covers 10,141 active JKX targets, including 0 scope conflicts. File reviews include 55 candidates, 394 mixed and 39 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2839,21 +2841,21 @@ Residual file reviews have no active implementation batch. Start with the most c
 
 | Primary area | Review | Controls | Conflicts |
 |---|---:|---:|---:|
-| presentation | 30 | 88 | 22 |
-| mission | 7 | 23 | 22 |
-| modes | 6 | 16 | 20 |
-| npc | 16 | 54 | 15 |
-| world | 17 | 71 | 4 |
-| systems | 3 | 2 | 2 |
-| weapon | 4 | 39 | 1 |
-| saber | 12 | 28 | 0 |
-| vehicle | 11 | 12 | 0 |
-| player | 10 | 27 | 0 |
-| combat | 6 | 8 | 0 |
-| jedi | 5 | 20 | 0 |
-| force | 4 | 26 | 0 |
-| network | 2 | 1 | 0 |
+| npc | 9 | 58 | 0 |
+| presentation | 8 | 94 | 0 |
+| saber | 8 | 28 | 0 |
+| world | 6 | 73 | 0 |
+| player | 5 | 26 | 0 |
+| combat | 4 | 8 | 0 |
+| jedi | 4 | 18 | 0 |
+| mission | 4 | 26 | 0 |
+| force | 2 | 25 | 0 |
+| vehicle | 2 | 10 | 0 |
+| weapon | 2 | 40 | 0 |
+| network | 1 | 1 | 0 |
 | bots | 0 | 5 | 0 |
+| modes | 0 | 19 | 0 |
+| systems | 0 | 2 | 0 |
 
 <!-- JKX XL end -->
 

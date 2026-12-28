@@ -571,3 +571,30 @@ The [specialist review](jkx-npc-source-inventory.md#cl8-cross-mode-specialist-de
 The [strike review](jkx-saber-source-inventory.md#cl8-academy-hilt-and-strike-ownership) compared SaberPowerJK3 and SaberPowerJK3MP against ffadf884e9 using every move from zero to LS_MOVE_MAX exclusive, styles 0 through 7 and both clocks at each cutoff and adjacent millisecond, plus 0, 1 and 2000 ms. All results agreed across 60 by 60 time pairs. Retain the separate [corpse handoff rules](jkx-combat-source-inventory.md#cl8-academy-corpse-pose).
 
 The [menu review](jkx-presentation-source-inventory.md#cl8-academy-menu-dispatch-and-model-lighting) removes the arena draft selector from campaign evidence. The shared transition remains bound. Nine files added beyond the seven moves cover suppression, two model light files, ragdoll, beast direction, equipped hilt, command dispatch, move power and campaign character drawing. The include baseline retires two imports and records four guarded edges for the campaign viewport, hilt lookup, arena ragdoll and saber command. Keep the existing shared player setup host under review in CL9. CL11 checks campaign and arena confirmation, cancellation, preview lighting, hilt restoration, throws, Mark II interruptions, cover fire and corpse playback in the staged runtime.
+
+## CL9 variant placement
+
+Baseline e5656d78ee had 36 crossing ranges across 19 files and 2,255 broader ranges. Review the physical owner against all live consumers. The [runner](jkx-mission-source-inventory.md#cl9-arena-script-dispatch), [door](jkx-world-source-inventory.md#cl9-door-trigger-ownership), [HUD](jkx-presentation-source-inventory.md#cl9-hud-consumers), [rocket](jkx-weapon-source-inventory.md#cl9-rocket-indicator-and-filter), [trajectory](jkx-systems-source-inventory.md#cl9-trajectory-sampling) and [NPC](jkx-npc-source-inventory.md#cl9-shared-npc-execution) reviews explain wider callers. Shared script fields and activation can serve Siege without admitting campaign world scripts. Both campaigns report route updates, while only Academy owns [route decay](jkx-npc-source-inventory.md#cl9-route-updates).
+
+The [bomb](jkx-world-source-inventory.md#cl9-academy-bomber), [replica](jkx-network-source-inventory.md#cl9-academy-npc-replication), [Grip](jkx-force-source-inventory.md#cl9-arena-grip-and-hilt-eligibility) and [arena](jkx-modes-source-inventory.md#cl9-shared-arena-entry-points) changes separate title policy from shared entry points. Both multiplayer titles consume spinning hilt state through WeaponSaber. Both Academy modes consume the beast grab class and roll command through campaign AI and Player, arena Beast and Knockdown. Galak Mech reaches the same monster joint sampling as Academy. Keep the two [NPC blade chains](jkx-saber-source-inventory.md#cl9-npc-blade-ownership), [capture phases](jkx-npc-source-inventory.md#cl9-capture-and-bolt-ownership) and [vehicle gates](jkx-vehicle-source-inventory.md#cl9-vehicle-policy-boundaries) separate where their consumers differ.
+
+Of the broader ranges, 802 span 216 files whose combined callers fill the current owner. Another 733 span 112 files with irregular combinations such as campaign actors plus Academy arena replicas. Keep their common actor and mount dispatch. The crossing review also covers 67 broader ranges in eight files. The remaining 653 ranges gave 157 files with a narrower combined scope. The table counts those original files once. The relocated column includes files split entirely among new owners. Partial means a shared host remains after extraction.
+
+| Caller group | Files | Ranges | Relocated | Partial | Retained |
+|---|---:|---:|---:|---:|---:|
+| SP | 52 | 367 | 29 | 0 | 23 |
+| MP | 10 | 26 | 4 | 0 | 6 |
+| JK3 | 47 | 156 | 35 | 7 | 5 |
+| JK2SP | 4 | 11 | 4 | 0 | 0 |
+| JK3SP | 19 | 34 | 8 | 1 | 10 |
+| JK2MP | 2 | 6 | 1 | 0 | 1 |
+| JK3MP | 23 | 53 | 10 | 0 | 13 |
+| Total | 157 | 653 | 91 | 8 | 58 |
+
+Keep Jedi.cpp with the shared actor bridge. Its 134 narrower ranges coexist with AreAllies in SaberMoveController, NPC_Saber attachment work and the WeaponSaber deflection path (6715f93d34, 40d29e49ed). GroundDroid also backs multiplayer MouseDroid. Mark contact and sound alerts include Academy arena callers. Shared script association, damage, movement, animation and weapon interfaces still expose both campaign and arena operations. SP reaction, allegiance, ragdoll and statistics retain both titles' branches.
+
+In the reverse direction, hazard, station, shooter, slope and limb helpers retain campaign users. WeaponTripMine also backs DetPack (b1e1739403). Both arenas still use the common hilt, setup, jump and impulse contracts. Wrist sampling also feeds limb smoke (219847be2a). Preserve shared impact and damage execution, including the legacy walker. These checks cover file placement only. They confer no additional gameplay credit.
+
+Schema 6 revision 664 (c940381) retains prior reviews. Targeted resolver queries covered 458 definitions and 375 mappings. The two static dependencies of RunSaberThrow and one of SpinningHiltMP moved to HiltFlight.inl without signature or guard changes. Keep responsibility exclusions separate from extra callers found through WeaponSaber and Galak Mech. All 129 affected dependency reviews retained their verdicts. The placement report now has zero crossing targets and no unresolved locations. Separating the route dispatcher from Academy decay added one distinct range.
+
+Incremental Release linked. Fresh LLVM 23.1.7 diagnostics found no errors in 21 translation units. The include audit covers 3,233 imports and 706 reviewed pairs (111 added and 50 retired). Saber sweep, combat policy, Raven text, RBSP and multiplayer ranking fixtures passed. The ranking harness supplies the Duel feed services introduced in a27d7a8551. Its synthetic spawn IDs cover slot identity only. CL11 still needs both campaign and arena runs for scripted activation, NPC attachments and capture, flight, vehicle handoff, Classic HUD and Duel feedback, including reconnect and slot reuse.
