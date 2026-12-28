@@ -323,7 +323,7 @@ private:
 // RAVEN END
 
 
-#include "jkx/jk2sp/camera/MouseCamera.h"
+#include "jkx/sp/camera/MouseCamera.h"
 #include "jkx/sp/camera/SecurityViewCamera.h"
 
 #endif /* !__GAME_CAMERA_H__ */

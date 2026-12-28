@@ -165,7 +165,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 
 | File | Primary role | Reverse IDs | Evidence and follow-up |
 |---|---|---|---|
-| [jk2sp/camera/MouseCamera.h](../../src/game/jkx/jk2sp/camera/MouseCamera.h) | declaration | mission.remote-view | jkxMouseCamera accessors expose viewEntity and returnAngles to sp/camera/PlayerViewControl.inl. both campaign titles use this class, move declaration with implementation. History 94aef0f9ed. |
+| [jk2sp/camera/MouseCamera.h](../../src/game/jkx/sp/camera/MouseCamera.h) | declaration | mission.remote-view | jkxMouseCamera accessors expose viewEntity and returnAngles to sp/camera/PlayerViewControl.inl. both campaign titles use this class, move declaration with implementation. History 94aef0f9ed. |
 | [jk2sp/hud/Strip.inl](../../src/game/jkx/jk2sp/hud/Strip.inl) | decision | — | DrawStripJK2SP selects visible force or inventory strip only if the Classic menu key exists. hud/ClassicHud.cpp:230. History c26e68e9f1. |
 
 ## jk3mp

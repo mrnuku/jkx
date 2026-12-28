@@ -1,11 +1,11 @@
 // Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
 #include "MouseCamera.h"
-#include "../../sp/camera/TimeView.h"
+#include "TimeView.h"
 #include "../../ai/MouseDroid.h"
 #include "../../ai/GroundDroid.h"
 #include "../../ai/Jedi.h"
-#include "../../sp/force/Jump.h"
+#include "../force/Jump.h"
 
 
 CLASS_DECLARATION( idCamera, jkxMouseCamera )

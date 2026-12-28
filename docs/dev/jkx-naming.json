@@ -6,8 +6,8 @@
       "new": "jkxMouseCamera",
       "source": "src/game/Camera.h",
       "base": "idCamera",
-      "header": "src/game/jkx/jk2sp/camera/MouseCamera.h",
-      "implementation": "src/game/jkx/jk2sp/camera/MouseCamera.cpp"
+      "header": "src/game/jkx/sp/camera/MouseCamera.h",
+      "implementation": "src/game/jkx/sp/camera/MouseCamera.cpp"
     },
     "idJKXSecurityCamera": {
       "new": "jkxSecurityViewCamera",

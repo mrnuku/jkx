@@ -78,7 +78,7 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 #include "../jkx/ai/Jedi.h"
 #include "../jkx/ai/Waypoints.h"
 #include "../jkx/entity/TeleportPolicy.h"
-#include "../jkx/jk2sp/camera/MouseCamera.h"
+#include "../jkx/sp/camera/MouseCamera.h"
 #include "../jkx/weapon/WeaponSaber.h"
 #include "../jkx/ai/PortableSentry.h"
 #include "../jkx/sp/ai/Seeker.h"
