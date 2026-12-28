@@ -411,6 +411,45 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC10 dependency and ownership audit
+
+From XC0 through b78f44398 the four-way review rechecked 175 held outcomes against their callers, data and recorded checks. The review retained 58 blockers and 117 inactive paths. Revision 621 has zero pending reviews, open findings or unassigned actionable outcomes. Warm clangd refreshed eight affected mappings. Reconciliation reused the XC9 baseline elsewhere and resolved all 13,871 targets across 3,346 mappings.
+
+| Variant | Blocked | Inactive |
+|---|---:|---:|
+| JK2SP | 5 | 27 |
+| JK2MP | 7 | 18 |
+| JK3SP | 16 | 36 |
+| JK3MP | 30 | 36 |
+
+The review covered 48 presentation outcomes, 64 other arena outcomes and 63 other campaign outcomes. For example, the SP adhesive weapon callers already select ET_GENERAL before sticking. The mover teleport calls remain disabled. Academy weather and turret paths still lack the referenced haze image and turret rig. Compiled submaps do not activate random terrain generation.
+
+[Academy cinematic fire](jkx-npc-source-inventory.md#xc10-cinematic-fire) was partially actionable. The original lower event bank exists. Its importer and campaign receiver now deliver a visual cue independently of NPC attack logic. A live test still needs the scene cast, armed attachment and script. The dispatch changes do not activate attack hold or flee voice. No held outcome gained implementation credit.
+
+### Placement review
+
+Run `python tools/jkx/sourcemap.py --discover-xl`. In `.tmp/sourcemap/xl.json` each file conflict identifies the responsibility owner, block, target number, actual participants and narrowest containing scope. Scope is a potential host for that decision. Preserve narrower guards, especially when three variants need a common host. Count by decision owner here. The XL file summary groups by dominant area instead.
+
+| Decision owner | Targets | Check before moving |
+|---|---:|---|
+| Mission | 211 | Replay SP actor, property and variable events with Academy arena script callers |
+| Bots | 96 | Check both arena command paths through route and combat decisions |
+| Presentation | 70 | Compare arena drawing, campaign preview, font and effect gates |
+| World | 59 | Check doors, activation, scripted occupancy and effect dispatch by mode |
+| Modes | 22 | Retain team, duel and disconnect guards |
+| Weapon | 19 | Check shield, seeker, pickup and concussion users |
+| NPC | 18 | Trace waypoint, combat point, seeker and walker consumers |
+| Player | 6 | Check Force jump and flip pose dispatch |
+| Saber | 4 | Check equipped hilt and arena contact dispatch |
+| Force | 2 | Check bot jump charging and movement reserve |
+| Systems | 2 | Recheck object trajectory sampling across modes |
+
+These 509 references span 47 files. Ten files changed during the campaign, including the SP script handlers, Academy equipment and ragdoll helpers, arena effect dispatch, player drawing and text. Their shared callers still require independent runtime gates. Neither physical placement nor a proposed move changes an outcome.
+
+### Qualification boundary
+
+Release build and staging passed. The linked and staged JKX game DLL matched SHA-256 `cd150eb197977b75a93c2dcd8bee44668c7cab55877bb5ad98edcbae271b5bc1`. Combat policy, native RBSP and Raven text fixtures passed, including effect selection, offset conversion and synchronized channel holds. Seven XL planning tests passed. XC11 owns full validation and live Vulkan regressions.
+
 ## XC9 menu execution
 
 [Actions, owner draw, script state, cues and transitions](jkx-presentation-source-inventory.md#xc9-menu-execution) cover 24 findings in 20 variant outcomes. Source review includes existing Join dispatch, saber motion, Outcast footer timing, rank-return sound and datapad timing. Those checks did not require a replacement implementation.

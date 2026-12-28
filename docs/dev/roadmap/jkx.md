@@ -2523,7 +2523,7 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 
 ### Completion campaign
 
-**XC0–XC9 reviewed · XC10 next.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. All 140 registered decision checks have source resolutions. XC10 must recheck the 58 blocked and 117 inactive outcomes and audit newly reachable paths. XC11 gameplay verification remains separate.
+**XC0–XC10 reviewed · XC11 next.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. All 140 registered decision checks have source resolutions. The [XC10 audit](../jkx-sourcemap-qualification.md#xc10-dependency-and-ownership-audit) renewed 58 blocked and 117 inactive outcomes and routed 509 placement conflicts. Academy cinematic fire has a receiver but still needs the scene cast. XC11 gameplay verification remains separate.
 
 **Historical intake.** At [XL442](https://github.com/mrnuku/jkx-sourcemap-db/tree/f2656c83c45a2c8abde256dbe096a482ea0eebe6), the four variant audits contain 3,717 implemented, 99 partial, one missing, 67 blocked and 117 inactive outcomes. The 100 actionable outcomes span 29 responsibilities. Of the 67 blocked outcomes across 54 responsibilities, 8 are JK2SP, 7 JK2MP, 17 JK3SP and 35 JK3MP. These are unweighted counts. The GitHub table measures weighted implementation and the [dashboard](../jkx-sourcemap.md) reports verification separately.
 
