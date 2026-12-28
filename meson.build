@@ -2354,28 +2354,7 @@ if build_engine or get_option('build_native_tests')
       files('tools/tests/native/UiModelSceneTest.cpp'),
       include_directories: root_include_dir,
       dependencies: [openq4_retained_dep, jsoncpp_project.get_variable('jsoncpp_dep')], install: false)
-    test('openq4-ui-model-scene', openq4_ui_model_scene_test, timeout: 30,
-      args: files(
-        'content/baseoq4/pak0/guis/menu/settings.rui',
-        'content/baseoq4/pak0/guis/menu/settings/system.rui',
-        'content/baseoq4/pak0/guis/menu/createserver.rui',
-        'content/jkx/guis/hud/arena_network.rui',
-        'content/jkx/guis/hud/arena_popup.rui',
-        'content/jkx/guis/hud/classic_briefing.rui',
-        'content/jkx/guis/hud/classic_controls.rui',
-        'content/jkx/guis/hud/classic_cursor.rui',
-        'content/jkx/guis/hud/classic_objectives.rui',
-        'content/jkx/guis/hud/classic_siege.rui',
-        'content/jkx/guis/hud/force_allocation.rui',
-        'content/jkx/guis/hud/mission_failed.rui',
-        'content/jkx/guis/hud/mission_loadout.rui',
-        'content/jkx/guis/hud/mission_select.rui',
-        'content/jkx/guis/hud/player_setup.rui',
-        'content/jkx/guis/hud/remastered_objectives.rui',
-        'content/jkx/guis/hud/remastered_objectives_strogg.rui',
-        'content/jkx/guis/hud/saber_campaign.rui',
-        'content/jkx/guis/hud/saber_setup.rui',
-      ))
+    test('openq4-ui-model-scene', openq4_ui_model_scene_test, timeout: 30)
     openq4_ui_player_setup_request_test = executable('openq4-ui-player-setup-request-test',
       files('tools/tests/native/UiPlayerSetupRequestTest.cpp'),
       include_directories: root_include_dir,
@@ -4673,7 +4652,7 @@ if get_option('build_jkx_mod')
         jkx_stage_content += [get_variable(renderer)]
       endif
     endforeach
-    run_target('jkx-stage', command: [
+    run_target('jkx-stage', depends: [direct_run], command: [
       py, jkx_stage, install_root_dir, windows_client, windows_server,
       files(application_icon), jkx_stage_content,
     ])

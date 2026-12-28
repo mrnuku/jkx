@@ -11,6 +11,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import convert_kejim_campaign as campaign
+from build_jkx_pack import verify_documents, verify_project_pack
 from jkx_runtime import WINDOWS_CLIENT, WINDOWS_ICON, module_filename
 from jkx_version import archive_name
 from openq4_pak import OPENQ4_CONTENT_PACKS
@@ -41,6 +42,11 @@ SYSTEM_DLLS = frozenset("""
 def runtime_members(runtime, on_demand):
     """Verify direct and transitive PE imports without loading any of the binaries."""
     names = [*FILES]
+    verify_project_pack(runtime / "jkx/jkx.pk4", ROOT / "content/jkx")
+    for member in names:
+        if member.startswith("baseoq4/") and member.endswith(".pk4"):
+            with ZipFile(runtime / member) as pack:
+                verify_documents(pack, ROOT / "content/baseoq4" / Path(member).stem)
     if on_demand:
         names.append(VULKAN)
     if INFERENCE in _read_pe_import_names(runtime / WINDOWS_CLIENT):

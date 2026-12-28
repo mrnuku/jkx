@@ -30,7 +30,9 @@ class StageTest(unittest.TestCase):
             config.write_text('[{"name":"build_jkx_mod","value":true}]', encoding="utf-8")
             excluded = stage_jkx_entry_points(root, build, dest)
             copy_matches(build, dest, ROOT_RUNTIME_PATTERNS, excluded)
-            self.assertEqual({p.name for p in dest.iterdir()}, {"jkx.exe", "jkx-ded.exe", "jkx.ico"})
+            rules = {p.relative_to(ROOT / "content") for p in (ROOT / "content/jkx/maprules").rglob("*.rules")}
+            expected = rules | {Path("jkx.exe"), Path("jkx-ded.exe"), Path("jkx.ico")}
+            self.assertEqual({p.relative_to(dest) for p in dest.rglob("*") if p.is_file()}, expected)
 
     def test_stage_matching_engine_content(self):
         with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as work:

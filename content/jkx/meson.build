@@ -227,11 +227,15 @@ foreach language : languages
   endif
 endforeach
 install_subdir('maprules', install_dir: install_dir)
+ui_documents = []
 pack_inputs = []
 pack_members = []
 foreach entry : runtime_data
   relative = entry[0] == '' ? entry[1] : entry[0] / entry[1]
   pack_inputs += files(relative)
+  if relative.endswith('.rui')
+    ui_documents += files(relative)
+  endif
   pack_members += ['--member', relative]
 endforeach
 pack = custom_target(
@@ -271,6 +275,13 @@ direct_run = custom_target(
 alias_target('jkx-mod', direct_run)
 
 if not meson.is_cross_build()
+  if is_variable('openq4_ui_model_scene_test')
+    test('jkx-ui-model-scene', openq4_ui_model_scene_test,
+      args: ui_documents, suite: 'jkx', timeout: 90)
+  endif
+  test('jkx-ui-pack', py,
+    args: [files('../../tools/tests/jkx_ui_pack.py'), '--build-dir', meson.project_build_root(), '--rebuild'],
+    depends: [direct_run], suite: 'jkx', timeout: 90)
   test('jkx-version', py, args: files('../../tools/tests/jkx_version_test.py'), suite: 'jkx')
   test('jkx-windows-stage', py, args: files('../../tools/tests/jkx_windows_stage.py'), suite: 'jkx')
   test('jkx-incremental-staging', py, args: files('../../tools/tests/stage_runtime.py'), suite: 'jkx')
