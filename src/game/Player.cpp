@@ -14898,6 +14898,15 @@ void idPlayer::AdjustBodyAngles( void ) {
 			special								= moves.Paired( ) || jkx::SaberInSpecialJK3MP( moves.Current( ) );
 		}
 		const jointHandle_t root	 = animator.GetJointHandle( "origin" );
+		if ( academySP && spawnArgs.GetBool( "script_no_angles" ) ) {
+			// CG_G2PlayerAngles seeds the next turn from the current view yaw.
+			oldViewYaw = viewAngles.yaw;
+			legsYaw	   = 0.0f;
+			if ( root != INVALID_JOINT ) {
+				animator.ClearJoint( root );
+			}
+			return;
+		}
 		idVec3				velocity = physicsObj.GetLinearVelocity( );
 		velocity.z					 = 0.0f;
 		const bool	orientToMovement = health > 0 && physicsObj.HasGroundContacts( ) && velocity.LengthSqr( ) > 0.0f &&

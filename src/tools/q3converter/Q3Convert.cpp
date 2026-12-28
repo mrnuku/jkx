@@ -4801,8 +4801,6 @@ void campaignReader_t::ClassifyEffects( ) {
 			walkwayExplosion = POST_HALL_EXPLOSIONS[ 1 ];
 		} else if ( scene.entities.Equal( *fx, "env/ion_cannon_explosion" ) ) {
 			walkwayExplosion = POST_HALL_EXPLOSIONS[ 2 ];
-		} else if ( scene.entities.Equal( *fx, "tripmine/explosion" ) ) {
-			walkwayExplosion = "effects/jk2/thermal_explosion.fx";
 		}
 	}
 	fuelSmoke		  = fx && scene.entities.Equal( *fx, "black_smoke2" );

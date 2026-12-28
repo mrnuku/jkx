@@ -613,24 +613,43 @@ static void ConnectionProgress( idUserInterface *gui, const netadr_t &address, c
 	gui->StateChanged( common->GetPresentationTime( ) );
 }
 
+static int ConnectionTitle( const idServerScan &servers, const netadr_t &address, const char *&map ) {
+	const char *selected = cvarSystem->GetCVarString( "si_map" );
+	int			title	 = !idStr::Icmpn( selected, "jk3/", 4 ) ? 3 : !idStr::Icmpn( selected, "jk2/", 4 ) ? 2 : 0;
+	for ( int i = 0; i < servers.Num( ); ++i ) {
+		if ( AsyncClient_SameEndpoint( address, servers[ i ].adr ) &&
+			 !idStr::Icmp( servers[ i ].serverInfo.GetString( "fs_game" ), "jkx" ) ) {
+			title = servers[ i ].academyMap ? 3 : 2;
+			map	  = servers[ i ].serverInfo.GetString( "si_map" );
+			break;
+		}
+	}
+	return title;
+}
+
+int idAsyncClient::GetPackageProgress( const backgroundDownload_t *download, idStr &name, idStr &map,
+									   idStr &endpoint ) const {
+	if ( download != &backgroundDownload || !dlList.Num( ) ) {
+		return 0;
+	}
+	const char *level = NULL;
+	const int	title = ConnectionTitle( serverList, serverAddress, level );
+	name			  = dlList[ 0 ].filename;
+	map				  = level ? level : "";
+	endpoint		  = Sys_NetAdrToString( serverAddress );
+	return title;
+}
+
 static idUserInterface *ConnectionMenu( const idServerScan &servers, const netadr_t &address ) {
 #ifndef ID_DEDICATED
 	if ( cvarSystem->GetCVarBool( "ui_retained" ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
 		 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-		const char *map		 = NULL;
-		const char *selected = cvarSystem->GetCVarString( "si_map" );
-		int			title	 = !idStr::Icmpn( selected, "jk3/", 4 ) ? 3 : !idStr::Icmpn( selected, "jk2/", 4 ) ? 2 : 0;
-		for ( int i = 0; i < servers.Num( ); ++i ) {
-			if ( AsyncClient_SameEndpoint( address, servers[ i ].adr ) &&
-				 !idStr::Icmp( servers[ i ].serverInfo.GetString( "fs_game" ), "jkx" ) ) {
-				title = servers[ i ].academyMap ? 3 : 2;
-				map	  = servers[ i ].serverInfo.GetString( "si_map" );
-				break;
-			}
-		}
+		const char *map	  = NULL;
+		const int	title = ConnectionTitle( servers, address, map );
 		if ( title ) {
 			idUserInterface *gui = sessLocal.FindRetainedGui( "guis/menu/connect.rui", true, false );
 			if ( gui ) {
+				gui->SetStateBool( "connect.transfer", false );
 				gui->SetStateInt( "jk.bindTitle", title );
 				ConnectionProgress( gui, address, CS_CHALLENGING, map, true );
 				return gui;

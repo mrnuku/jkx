@@ -702,6 +702,9 @@ void TestCampaignMessage( ) {
 			   !Session_AcademyOpening( "jk2/yavin1", false, false ),
 		   "Academy opening card lifetime" );
 	Check( Session_ReadableSize( 1024 ) == "1024 B" && Session_ReadableSize( 1610612736 ) == "1.50 GB" &&
+			   Session_TransferSeconds( 4096, 0, 4096 ) == -1 && Session_TransferSeconds( 4096, 8192, 0 ) == -1 &&
+			   Session_TransferSeconds( 4096, 8192, 4096 ) == 1 && Session_TransferSeconds( 4096, 512, 1 ) == 0 &&
+			   Session_TransferSeconds( 1073741824, 2147483647, 1 ) == 1073741312 &&
 			   Session_TransferProgress( 4095, 8192, 1000 ) == "3 KB / 8 KB" &&
 			   Session_TransferProgress( 4096, 8192, 999 ) == "4 KB / 8 KB" &&
 			   Session_TransferProgress( 4096, 8192, 1000 ) == "4 KB / 8 KB (4 KB/s - 00:00:01)" &&

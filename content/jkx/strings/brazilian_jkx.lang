@@ -121,4 +121,13 @@
 	"#str_989945"	"Jedi Academy"
 	"#str_981998"	"Seu ping está abaixo do mínimo do servidor."
 	"#str_981999"	"Seu ping excede o máximo do servidor."
+	"#str_989950"	"Baixando:"
+	"#str_989951"	"Tempo restante estimado:"
+	"#str_989952"	"Taxa de transferência:"
+	"#str_989953"	"de"
+	"#str_989954"	"copiados"
+	"#str_989955"	"s"
+	"#str_989956"	"Calculando…"
+	"#str_989957"	"h"
+	"#str_989958"	"min"
 }

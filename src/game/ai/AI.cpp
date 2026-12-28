@@ -4393,6 +4393,11 @@ idAI::UpdateAnimationControllers
 ================
 */
 bool idAI::UpdateAnimationControllers( void ) {
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type ) &&
+		 spawnArgs.GetBool( "script_no_angles" ) ) {
+		// Academy bypasses procedural aim and gaze, not terrain placement or AF.
+		return idActor::UpdateAnimationControllers( );
+	}
 	UpdateAimSpine( );
 	idVec3		left;
 	idVec3 		dir;

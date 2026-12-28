@@ -121,4 +121,13 @@
 	"#str_989945"	"Jedi Academy"
 	"#str_981998"	"A pinged alacsonyabb a szerveren megengedett minimumnál."
 	"#str_981999"	"A pinged meghaladja a szerveren megengedett maximumot."
+	"#str_989950"	"Letöltés:"
+	"#str_989951"	"Becsült hátralévő idő:"
+	"#str_989952"	"Átviteli sebesség:"
+	"#str_989953"	"/"
+	"#str_989954"	"átmásolva"
+	"#str_989955"	"mp"
+	"#str_989956"	"Becslés…"
+	"#str_989957"	"óra"
+	"#str_989958"	"perc"
 }

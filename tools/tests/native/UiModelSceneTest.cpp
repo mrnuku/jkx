@@ -696,6 +696,19 @@ static void ClassicRuntime( const char *path ) {
 					   runtime.Frame( view, now ) && runtime.RunEvent( "onBack", now + .1, effects, error ) &&
 					   effects.actions.size( ) == 1 && effects.actions.front( ).action == "connectAbort",
 				   "Classic connection uses the session abort callback" );
+			effects.actions.clear( );
+			Check( runtime.SetState( { { "connect.transfer", true },
+									   { "transfer.file", std::string( "pak.pk4 (50%)" ) },
+									   { "transfer.bytes", std::string( "4 KB" ) },
+									   { "transfer.eta", std::string( "1 s" ) },
+									   { "transfer.rate", std::string( "4 KB/s" ) } },
+									 error, now + .2 ) &&
+					   runtime.Frame( view, now + .2 ) && runtime.RunEvent( "onBack", now + .3, effects, error ) &&
+					   effects.actions.size( ) == 1 && effects.actions.front( ).action == "connectAbort",
+				   "Classic download accepts transfer rows and cancellation" );
+			Check( runtime.SetState( { { "connect.transfer", false } }, error, now + .4 ) &&
+					   runtime.Frame( view, now + .4 ),
+				   "reconnecting clears the download overlay" );
 		}
 	}
 	if ( std::string( path ).ends_with( "msgbox.rui" ) && std::string( path ).find( "touch" ) == std::string::npos ) {

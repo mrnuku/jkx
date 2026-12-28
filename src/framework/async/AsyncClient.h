@@ -112,6 +112,7 @@ public:
 	// connection must deliver a fresh packet within net_resumeProbe ms.
 	void				ApplicationResumed( int suspendedMs );
 	int					GetLocalClientNum( void ) const;
+	int GetPackageProgress( const backgroundDownload_t *download, idStr &name, idStr &map, idStr &endpoint ) const;
 	const netadr_t&		GetServerAddress( void ) const { return serverAddress; }
 	int					GetPrediction( void ) const;
 	int					GetTimeSinceLastPacket( void ) const;

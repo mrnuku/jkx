@@ -121,4 +121,13 @@
 	"#str_989945"	"Jedi Academy"
 	"#str_981998"	"Il tuo ping è inferiore al minimo consentito dal server."
 	"#str_981999"	"Il tuo ping supera il massimo consentito dal server."
+	"#str_989950"	"Download:"
+	"#str_989951"	"Tempo residuo stimato:"
+	"#str_989952"	"Velocità di trasferimento:"
+	"#str_989953"	"di"
+	"#str_989954"	"copiati"
+	"#str_989955"	"s"
+	"#str_989956"	"Calcolo…"
+	"#str_989957"	"h"
+	"#str_989958"	"min"
 }

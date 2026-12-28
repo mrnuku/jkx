@@ -1,5 +1,17 @@
 #include "src/game/jkx/mp/vehicle/EmplacedPolicy.h"
 
+// The fuse starts at 3000 ms but the red pass ramps over 3200 ms.
+static_assert( jkx::EmplacedWarningRedMP( 4000, 1000, 0 ) == 4 );
+static_assert( jkx::EmplacedWarningRedMP( 4000, 2400, -1 ) == 22 );
+static_assert( jkx::EmplacedWarningRedMP( 4000, 2400, 1 ) == 53 );
+static_assert( jkx::EmplacedWarningRedMP( 4000, 3999, 1 ) == 107 );
+static_assert( jkx::EmplacedWarningRedMP( 4000, 4000, 1 ) == 0 );
+static_assert( jkx::EmplacedWarningRedMP( -1, 4001, 1 ) == 0 );
+static_assert( jkx::EmplacedBarrelDeltaJK2MP( -123 ) == -90 );
+static_assert( jkx::EmplacedBarrelDeltaJK2MP( 85 ) == 85 );
+static_assert( jkx::EmplacedBarrelDeltaJK2MP( 95 ) == 90 );
+static_assert( jkx::EmplacedBarrelDeltaJK2MP( 180 ) == -90 );
+
 static_assert( jkx::EmplacedReachMP( true, 1000, 1000, false, false, false, 42, 64 ) );
 static_assert( !jkx::EmplacedUseMP( true, 1000, 1000, false, false, false, 42, 64, -1, 0 ) );
 static_assert( !jkx::EmplacedReachMP( true, 1000, 1000, false, false, false, 42, 65 ) );

@@ -2417,6 +2417,7 @@ void idAI::UpdateAimSpine( ) {
 						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY3" ) ||
 						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY4" ) );
 	const bool active = jk2 && health > 0 && !aifl.dead && !gameLocal.inCinematic && !cinematic &&
+						!( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetBool( "script_no_angles" ) ) &&
 						!spawnArgs.GetBool( "weapon_none" ) && ( firing || ready );
 	if ( !active && !applied ) {
 		return;

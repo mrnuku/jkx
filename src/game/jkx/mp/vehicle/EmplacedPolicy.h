@@ -16,6 +16,15 @@ constexpr bool EmplacedBlastDueMP( int warningUntil, int now ) {
 	return warningUntil > 0 && warningUntil < now;
 }
 
+// CG_General packs the warning into a byte before additive blending.
+constexpr int EmplacedWarningRedMP( int deadline, int now, float wave ) {
+	if ( deadline <= now ) {
+		return 0;
+	}
+	const float strength = ( 1.0f - ( deadline - now ) / 3200.0f ) * 0.3f;
+	return int( ( wave * strength * 0.4f + strength ) * 255.0f );
+}
+
 constexpr int EmplacedHealthMP( bool canRespawn ) {
 	return canRespawn ? 320 : 800;
 }
@@ -54,6 +63,12 @@ constexpr bool MountedCommandMP( bool reciprocal, bool noclip, bool inputLocked 
 
 constexpr float EmplacedPitchMP( float pitch ) {
 	return pitch > 40.0f ? 40.0f : pitch;
+}
+
+// Outcast CG_General clips even a remote barrel to the operator's
+// forward half-plane. Equal paths around the circle turn negative.
+constexpr float EmplacedBarrelDeltaJK2MP( float delta ) {
+	return delta == 180.0f || delta < -90.0f ? -90.0f : delta > 90.0f ? 90.0f : delta;
 }
 
 constexpr float EmplacedYawMP( bool academy, float delta, float constraint ) {

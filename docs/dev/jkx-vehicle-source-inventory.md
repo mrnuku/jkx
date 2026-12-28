@@ -1559,3 +1559,11 @@ Release compiled and the staged DLL matched the linked module. Native UI, combat
 Academy MP keeps a homing target through rejected volleys and unrelated shots. Linked launchers share it through the last launch before consuming it. Gauge selection follows the lock bank without extending the wire payload. Other vehicle effects still require independent checks.
 
 Release build and staged DLL digests agree. Passed 178 retained scene checks and 163 interaction checks, native RBSP, gait, seat aiming, combat policy, saber sweep, Raven text and BSE math. Pending live checks cover connection failover and cancellation, control release at low ceilings, Base tube timing and linked missiles under packet delay.
+
+### XL435 Downloads and actor presentation
+
+Academy mounted effects are blocked on absent source media. All four Academy archives supply the YT-1300 vehicle definition and its radar image but lack its GLM and the referenced ships/bomb_launch, ships/bomb and ships/yt_turbomuzzleflash effects. Owner is vehicle media conversion. Check simultaneous muzzle slots and rejected launches in both modes with genuine media.
+
+Academy MP PM_VehicleImpact needs the ET_TERRAIN spawnflag 1 producer from RMG. Ordinary static brushes cannot distinguish that case. Owner is native terrain collision import. Check identical hull impacts against flagged terrain and static brushes for speeder and fighter before closure.
+
+Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 interaction checks, packaged UI validation, all 15 language tables, Raven text, RBSP, combat policy, BSE math and saber sweep. Pending grouped Vulkan checks for Classic package transfers, scripted gaze release during dialogue and reload, turret expiry after PVS re-entry and all three Post runner activations.

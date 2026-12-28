@@ -1,12 +1,16 @@
 // The droid and Wedge bursts pick one of two additive image sequences at
 // birth. The original one-shot shaders run the rocket sequence at different
 // speeds, then both passes terminate in black.
-static bool RunnerExplosionSheets( flybyMedia_t &media, int rocketRate, idStr &sheets, bool rocketFirst = false ) {
-	sheets = va( "ravenSheets 7 %d %d\n", rocketFirst ? rocketRate : 7, rocketFirst ? 7 : rocketRate );
-	for ( int i = 0; i < 14; ++i ) {
+static bool RunnerExplosionSheets( flybyMedia_t &media, int rocketRate, idStr &sheets, bool rocketFirst = false,
+								   bool rocketOnly = false ) {
+	// tripMine/explosion names only rocket_explosion. The two shader
+	// passes sample adjacent images of a single one-shot animation.
+	sheets = rocketOnly ? va( "ravenSheet 7 %d\n", rocketRate )
+						: va( "ravenSheets 7 %d %d\n", rocketFirst ? rocketRate : 7, rocketFirst ? 7 : rocketRate );
+	for ( int i = 0; i < ( rocketOnly ? 7 : 14 ); ++i ) {
 		const idStr suffix = va( "_frame%d", i );
 		const idStr member =
-			va( "gfx/exp/%s_%d.jpg", RunnerRocketSheet( i, rocketFirst ) ? "rocket" : "exp1", i % 7 + 1 );
+			va( "gfx/exp/%s_%d.jpg", RunnerRocketSheet( i, rocketFirst || rocketOnly ) ? "rocket" : "exp1", i % 7 + 1 );
 		if ( !media.Image( suffix, member ) ) {
 			return false;
 		}
@@ -500,6 +504,47 @@ static bool IonExplosionEffect( assetSet_t &assets, const idStr &root, idStr &so
 	return true;
 }
 
+static bool ExportRunnerMine( flybyMedia_t &media, const char *path, bool multiplayer ) {
+	runnerStage_t stages[ 9 ];
+	int			  count;
+	if ( !ReadRunnerGraph( media.assets, idStr( "effects/" ) + path + ".efx", stages, count, media.work, true, false,
+						   true, false, false, true ) ||
+		 count != 9 ) {
+		return false;
+	}
+	idDict images;
+	idStr &fx = media.effects;
+	fx		  = "effect effects/" + media.root + "\n{\nsize 2048\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.line || stage.model ||
+			 !RunnerMineStage( i, stage.light, stage.shake, stage.sound, stage.tail, stage.physics, stage.decal,
+							   stage.shaderTime ) ) {
+			return false;
+		}
+		if ( stage.shaderTime ) {
+			idStr sheet;
+			if ( stage.refCount != 1 || stage.refs[ 0 ].Icmp( "gfx/exp/rocket_explosion" ) ||
+				 !RunnerExplosionSheets( media, 6, sheet, true, true ) ) {
+				return false;
+			}
+			RunnerParticle( fx, stage, i, media.root + "_frame0", multiplayer, NULL, false, sheet );
+		} else if ( stage.decal ) {
+			if ( !RunnerBurnMark( media, stage ) ) {
+				return false;
+			}
+		} else if ( stage.sound ) {
+			if ( !RunnerExplosionSound( media, stage, i, multiplayer ) ) {
+				return false;
+			}
+		} else if ( !RunnerExplosionParticle( media, stage, i, images, multiplayer, "" ) ) {
+			return false;
+		}
+	}
+	fx += "}\n";
+	return media.Publish( true );
+}
+
 static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const idStr &root, const char *path, bool ion,
 								   bool multiplayer, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
@@ -511,6 +556,9 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 								  output, owned ) &&
 			   PublishSceneMedia( RunnerSoundBank( root ), media.sounds.c_str( ), media.sounds.Length( ), output,
 								  owned );
+	}
+	if ( !idStr::Icmp( path, "tripmine/explosion" ) ) {
+		return ExportRunnerMine( media, path, multiplayer );
 	}
 	// Standalone fx_runners have no fighter break sound or falling bomb.
 	if ( !idStr::Icmp( path, "explosions/fighter_explosion2" ) ) {

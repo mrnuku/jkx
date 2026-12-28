@@ -30,6 +30,8 @@ enum class immediateSet_t {
 	Unsupported,
 	ActorValue,
 	ActorOrder,
+	Face,
+	NoAngles,
 	Scale,
 	FullName,
 	Clean,
@@ -149,9 +151,24 @@ inline bool ScriptRequiresBoolean( const char *field, bool academy ) {
 		   !idStr::Icmp( field, "SET_IGNOREALERTS" ) || !idStr::Icmp( field, "SET_IGNOREENEMIES" );
 }
 
+// Q3_Face in both Raven campaigns. Extra named expressions in later
+// OpenJK builds are not present in the released ICARUS tables.
+inline bool ScriptFaceOrder( const char *field ) {
+	return !idStr::Icmp( field, "SET_FACEEYESCLOSED" ) || !idStr::Icmp( field, "SET_FACEEYESOPENED" ) ||
+		   !idStr::Icmp( field, "SET_FACEAUX" ) || !idStr::Icmp( field, "SET_FACEBLINK" ) ||
+		   !idStr::Icmp( field, "SET_FACEBLINKFROWN" ) || !idStr::Icmp( field, "SET_FACEFROWN" ) ||
+		   !idStr::Icmp( field, "SET_FACENORMAL" );
+}
+
 inline immediateSet_t ImmediateScriptField( const char *field, bool academy, bool arena ) {
 	if ( !field ) {
 		return immediateSet_t::Unsupported;
+	}
+	if ( !arena && ScriptFaceOrder( field ) ) {
+		return immediateSet_t::Face;
+	}
+	if ( academy && !arena && !idStr::Icmp( field, "SET_NO_ANGLES" ) ) {
+		return immediateSet_t::NoAngles;
 	}
 	if ( ScriptPropHand( field ) >= 0 ) {
 		return arena ? immediateSet_t::ServerWarning : immediateSet_t::HandProp;

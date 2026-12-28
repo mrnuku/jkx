@@ -223,6 +223,26 @@ def connection_document() -> dict:
                 **typeface("profont", 24, 33, ink), "text-align": keyword("center"),
                 "white-space": keyword("pre-wrap"), "overflow": keyword("hidden")}))
             doc.bind(name + ".text", name, "text", _s(key))
+    doc.state["connect.transfer"] = {"type": "boolean", "initial": False}
+    # UI_DisplayDownloadInfo offsets are relative to the PC yStart of 130.
+    # Only Academy shades the already painted connection artwork.
+    shade = group("transfer-shade", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, .5])}, [])
+    doc.bind("transfer.shade", "transfer-shade", "display",
+             _sel(_eq(_s("jk.bindTitle"), 3), "block", "none"))
+    transfer = [shade]
+    for slot, y, caption in (("heading", 242, "#str_989950"), ("file", 266, ""),
+                             ("bytes", 290, ""), ("remaining", 322, "#str_989951"),
+                             ("eta", 346, ""), ("speed", 378, "#str_989952"), ("rate", 402, "")):
+        name = "transfer-" + slot
+        transfer.append(label(name, caption or PLACEHOLDER, {
+            **absolute(12, y * U, CANVAS_W - 24, 35), **typeface("profont", 24, 33, [1]*4),
+            "text-align": keyword("center"), "white-space": keyword("nowrap"), "overflow": keyword("hidden")}))
+        if not caption:
+            key = "transfer." + slot
+            doc.state[key] = {"type": "string", "initial": ""}
+            doc.bind(name + ".text", name, "text", _s(key))
+    layers.append(group("transfer", {**FULL, "display": keyword("none")}, transfer))
+    doc.bind("transfer.open", "transfer", "display", _sel(_s("connect.transfer"), "block", "none"))
     page = group("connect-page", {**absolute(top=0, width=CANVAS_W, height=720),
                  "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2)}, layers)
     return fit_narrow(doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1]),

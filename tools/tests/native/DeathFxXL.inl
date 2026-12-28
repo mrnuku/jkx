@@ -157,6 +157,12 @@ constexpr bool RepeatedBounceXL( ) {
 static_assert( RepeatedBounceXL( ) );
 }
 
+static_assert( openq4::bse::RavenSheetMaterials( 7, openq4::bse::RAVEN_SINGLE_ADDITIVE ) == 7 );
+static_assert( openq4::bse::RavenSheetMaterials( 8, 0 ) == 8 );
+static_assert( openq4::bse::RavenSheetMaterials( 7, 6 ) == 14 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 7, 6, 1.0f ).first == 6 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 7, 6, 1.0f ).next == -1 );
+static_assert( openq4::bse::SampleRavenSheet( 0, 7, 6, 1.3f ).first == -1 );
 static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, 0.5f ).first == 3 );
 static_assert( openq4::bse::SampleRavenSheet( 0, 7, 7, 0.5f ).weight == 128 );
 static_assert( openq4::bse::SampleRavenSheet( 1, 7, 9, 0.5f ).next == 12 );

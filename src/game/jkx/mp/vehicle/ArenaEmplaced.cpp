@@ -46,6 +46,7 @@ void jkxArenaEmplaced::Spawn( ) {
 }
 
 jkxArenaEmplaced::~jkxArenaEmplaced( ) {
+	ClearWarningMP( );
 	Release( );
 }
 
@@ -349,8 +350,59 @@ void jkxArenaEmplaced::UpdateDamage( ) {
 void jkxArenaEmplaced::AimBarrel( ) {
 	if ( barrel != INVALID_JOINT ) {
 		idAngles relative = aim;
+		const jkxMultiplayerPlayer *player	 = occupant.GetEntity( );
+		if ( GetGameTitle( ) == jkx::GAME_JK2 && player && OccupiedBy( *player ) ) {
+			// FireEmplaced still uses the command yaw. Only the displayed
+			// barrel and its flash bolt use this separate turn limit.
+			const float yaw = ( GetPhysics( )->GetOrigin( ) - player->GetPhysics( )->GetOrigin( ) ).ToYaw( );
+			relative.yaw	= yaw + jkx::EmplacedBarrelDeltaJK2MP( idMath::AngleDelta( aim.yaw, yaw ) );
+		}
 		relative.yaw -= baseAngles.yaw;
 		GetAnimator( )->SetJointAxis( barrel, JOINTMOD_WORLD, relative.ToMat3( ) );
+	}
+}
+
+void jkxArenaEmplaced::ClearWarningMP( ) {
+	if ( warningModel >= 0 ) {
+		gameRenderWorld->FreeEntityDef( warningModel );
+		warningModel = -1;
+	}
+}
+
+void jkxArenaEmplaced::FreeModelDef( ) {
+	ClearWarningMP( );
+	idAnimatedEntity::FreeModelDef( );
+}
+
+void jkxArenaEmplaced::PresentWarningMP( ) {
+	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	if ( warningUntil <= gameLocal.time || modelDefHandle < 0 || !viewer || viewer->GetInstance( ) != GetInstance( ) ||
+		 IsHidden( ) || fl.networkStale ) {
+		ClearWarningMP( );
+		return;
+	}
+	if ( !gameLocal.isNewFrame || ( !gameLocal.isLastPredictFrame && warningModel >= 0 ) ) {
+		return;
+	}
+	// Both mp.shader files use a culled, additive solidwhite pass for
+	// turretflashdie. Keep the underlying chair skin and its lighting intact.
+	const char *material = GetGameTitle( ) == jkx::GAME_JK3 ? "jk3/items/solidWhite_cull" : "jk2/items/solidWhite_cull";
+	renderEntity_t warning = renderEntity;
+	warning.customShader   = declManager->FindMaterial( material, false );
+	if ( !warning.customShader ) {
+		ClearWarningMP( );
+		return;
+	}
+	warning.noShadow = true;
+	warning.shaderParms[ SHADERPARM_RED ] =
+		jkx::EmplacedWarningRedMP( warningUntil, gameLocal.time, idMath::Sin( gameLocal.time * 0.04f ) ) / 255.0f;
+	warning.shaderParms[ SHADERPARM_GREEN ] = 0;
+	warning.shaderParms[ SHADERPARM_BLUE ]	= 0;
+	warning.shaderParms[ SHADERPARM_ALPHA ] = 100.0f / 255.0f;
+	if ( warningModel < 0 ) {
+		warningModel = gameRenderWorld->AddEntityDef( &warning );
+	} else {
+		gameRenderWorld->UpdateEntityDef( warningModel, &warning );
 	}
 }
 
@@ -358,15 +410,10 @@ void jkxArenaEmplaced::UpdateAppearance( ) {
 	AimBarrel( );
 	const char *damaged		  = spawnArgs.GetString( "mtr_damaged" );
 	renderEntity.customShader = warningUntil == -1 && *damaged ? declManager->FindMaterial( damaged ) : NULL;
-	if ( warningUntil > gameLocal.time ) {
-		const float pulse = ( 1 - ( warningUntil - gameLocal.time ) / 3200.0f ) * 0.3f;
-		SetColor( 1.0f + ( idMath::Sin( gameLocal.time * 0.04f ) * 0.4f + 1.0f ) * pulse, 1.0f, 1.0f );
-	} else {
-		SetColor( 1.0f, 1.0f, 1.0f );
-	}
 	UpdateVisuals( );
 	UpdateAnimation( );
 	Present( );
+	PresentWarningMP( );
 }
 
 void jkxArenaEmplaced::Think( ) {
@@ -388,6 +435,7 @@ void jkxArenaEmplaced::WriteToSnapshot( idBitMsgDelta &msg ) const {
 }
 
 bool jkxArenaEmplaced::ClientStale( ) {
+	ClearWarningMP( );
 	Release( );
 	return idAnimatedEntity::ClientStale( );
 }

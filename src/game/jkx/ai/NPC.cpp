@@ -3630,7 +3630,8 @@ void jkxNPC::DroidLookSP( jointHandle_t skull ) {
 void jkxNPC::UpdateFace( ) {
 	const bool dead = aifl.dead || health <= 0;
 	UpdateHeadAnimation( dead );
-	if ( gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET || IsHidden( ) ) {
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET || IsHidden( ) ||
+		 ( AcademyBehavior( ) && spawnArgs.GetBool( "script_no_angles" ) ) ) {
 		return;
 	}
 	// A speaking humanoid retains its ordinary gaze. Do not write to the

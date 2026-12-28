@@ -5527,3 +5527,11 @@ Outcast Base now sends twelve STARTOFF tubes and two aimed ONESHOT blueSparks th
 Academy SP cloud disk and tube rendering depends on gfx/world/bhaze. All four source archives lack that image and none of the 57 surveyed BSPs spawn fx_cloudlayer. Owner is the native weather importer. Supply the actual image and check both shape flags in ExportCloudLayer before closing this rule.
 
 Release build and staged DLL digests agree. Passed 178 retained scene checks and 163 interaction checks, native RBSP, gait, seat aiming, combat policy, saber sweep, Raven text and BSE math. Pending live checks cover connection failover and cancellation, control release at low ceilings, Base tube timing and linked missiles under packet delay.
+
+### XL435 Downloads and actor presentation
+
+Outcast Post now imports all nine stages of tripmine/explosion instead of playing a thermal explosion. Read the actual sound, stagger eight smoke particles, ramp the light, choose clouds, throw tails and physics sparks, project the burn and run two independent six-Hz additive sheets. Scope is campaign runners. Keep the weapon graph and other emitters independent. The three ONESHOT sites are generator_explosion2, generator_explosion3 and walkway_explosion1. Of 67 distinct Outcast runner paths the only absent graph is yavin_courtyard explode1. All 79 Academy paths have registered names. Registration alone does not establish playback.
+
+CG_General submits the exploding emplacement a second time with additive solid white and red entity modulation in both arenas. jkxArenaEmplaced owns and clears the second handle on expiry, stale transition and removal. Outcast limits the barrel pose to 90 degrees with a negative tie at 180. Shot direction remains independent. CG_Mover owns arbitrary secondary brush models. Recheck corpse-specific overlays separately.
+
+Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 interaction checks, packaged UI validation, all 15 language tables, Raven text, RBSP, combat policy, BSE math and saber sweep. Pending grouped Vulkan checks for Classic package transfers, scripted gaze release during dialogue and reload, turret expiry after PVS re-entry and all three Post runner activations.

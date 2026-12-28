@@ -202,6 +202,15 @@ template<typename Draw> constexpr int ParticleMaterialIndex( int choices, Draw d
 	return choices > 1 ? draw( 0, choices - 1 ) : 0;
 }
 
+// A second positive rate gives particles a choice of two additive
+// sequences. Zero selects the single alpha sequence which holds its last
+// frame. The single additive sequence still fades to black.
+constexpr int RAVEN_SINGLE_ADDITIVE = -1;
+
+constexpr int RavenSheetMaterials( int frames, int secondRate ) {
+	return frames * ( secondRate > 0 ? 2 : 1 );
+}
+
 // Two adjacent oneshotanimmap stages use complementary sawtooth waves.
 // The last frame blends to black, never back to the first image.
 struct RavenSheetSample {

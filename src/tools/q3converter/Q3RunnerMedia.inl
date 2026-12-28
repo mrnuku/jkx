@@ -591,7 +591,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/fire_wall", EXPLOSION, true, false, true },
 												{ "kejim/tube1", TUBE, true, false, true },
 												{ "kejim/tube2", TUBE, true, false, true },
-												{ "kejim/tube3", TUBE, true, false, true } };
+												{ "kejim/tube3", TUBE, true, false, true },
+												{ "tripmine/explosion", EXPLOSION, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {

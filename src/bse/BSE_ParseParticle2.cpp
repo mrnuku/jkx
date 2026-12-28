@@ -1360,8 +1360,9 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 					++mMaterialChoices;
 				}
 			}
-			if ( ( mSheetFrames && ( mMaterialChoices != ( mSheetRates[ 1 ] ? 2 : 1 ) * mSheetFrames ||
-									 GetTrailType( ) != TRAIL_NONE ) ) ||
+			if ( ( mSheetFrames &&
+				   ( mMaterialChoices != openq4::bse::RavenSheetMaterials( mSheetFrames, mSheetRates[ 1 ] ) ||
+					 GetTrailType( ) != TRAIL_NONE ) ) ||
 				 ( mMaterialChoices > 1 && ( !mMaterial || GetTrailType( ) == TRAIL_MOTION ) ) ||
 				 ( mRavenCylinder.x && mRavenEmitter ) ) {
 				return false;
@@ -1435,15 +1436,18 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if (debrisDef && game) {
 				game->CacheDictionaryMedia(&debrisDef->dict);
 			}
-		} else if ( mType == PTYPE_SPRITE && ( !token.Icmp( "ravenSheets" ) || !token.Icmp( "ravenAlphaSheet" ) ) ) {
+		} else if ( mType == PTYPE_SPRITE && ( !token.Icmp( "ravenSheets" ) || !token.Icmp( "ravenAlphaSheet" ) ||
+											   !token.Icmp( "ravenSheet" ) ) ) {
 			if ( mSheetFrames || mMaterialChoices != 1 ) {
 				return false;
 			}
-			mSheetFrames	 = src->ParseInt( );
-			mSheetRates[ 0 ] = src->ParseInt( );
-			const bool alpha = !token.Icmp( "ravenAlphaSheet" );
-			mSheetRates[ 1 ] = alpha ? 0 : src->ParseInt( );
-			if ( mSheetFrames < 2 || mSheetFrames > 8 || mSheetRates[ 0 ] < 1 || ( !alpha && mSheetRates[ 1 ] < 1 ) ) {
+			mSheetFrames	  = src->ParseInt( );
+			mSheetRates[ 0 ]  = src->ParseInt( );
+			const bool alpha  = !token.Icmp( "ravenAlphaSheet" );
+			const bool single = !token.Icmp( "ravenSheet" );
+			mSheetRates[ 1 ]  = alpha ? 0 : single ? openq4::bse::RAVEN_SINGLE_ADDITIVE : src->ParseInt( );
+			if ( mSheetFrames < 2 || mSheetFrames > 8 || mSheetRates[ 0 ] < 1 ||
+				 ( !alpha && !single && mSheetRates[ 1 ] < 1 ) ) {
 				return false;
 			}
 		} else if ( !token.Icmp( "ravenImpactProbe" ) || !token.Icmp( "ravenImpactProbeSolid" ) ||
@@ -1458,7 +1462,9 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 		} else if ( ( mType == PTYPE_SPRITE || mType == PTYPE_LINE || mType == PTYPE_ORIENTED ||
 					  mType == PTYPE_DECAL ) &&
 					!token.Icmp( "ravenMaterial" ) ) {
-			if ( mMaterialChoices >= ( mSheetFrames ? 2 * mSheetFrames : 4 ) || !src->ReadToken( &token ) ) {
+			if ( mMaterialChoices >=
+					 ( mSheetFrames ? openq4::bse::RavenSheetMaterials( mSheetFrames, mSheetRates[ 1 ] ) : 4 ) ||
+				 !src->ReadToken( &token ) ) {
 				return false;
 			}
 			mAlternates[ mMaterialChoices - 1 ] = declManager->FindMaterial( token );

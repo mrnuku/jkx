@@ -68,6 +68,23 @@ inline idStr Session_ReadableSize( int size ) {
 	return size > 1024 ? va( "%d KB", size / 1024 ) : va( "%d B", size );
 }
 
+// UI_DisplayDownloadInfo waits for a 4 KiB sample and a whole second.
+inline int Session_TransferRate( int now, int elapsed ) {
+	const int seconds = elapsed / 1000;
+	return now >= 4096 && seconds > 0 ? now / seconds : 0;
+}
+
+inline int Session_TransferSeconds( int now, int total, int rate ) {
+	if ( total <= 0 || rate <= 0 ) {
+		return -1;
+	}
+	// Raven computes the consumed fraction in KiB to avoid overflow. Widen
+	// the product and keep the original truncation at both divisions.
+	const int duration = total / rate;
+	const int unit	   = total >= 1024 ? 1024 : 1;
+	return duration - int( ( int64( Min( now, total ) / unit ) * duration ) / ( total / unit ) );
+}
+
 inline idStr Session_TransferProgress( int now, int total, int elapsed ) {
 	idStr line = Session_ReadableSize( now );
 	if ( total > 0 ) {
@@ -76,9 +93,8 @@ inline idStr Session_TransferProgress( int now, int total, int elapsed ) {
 	}
 	// Both UI_DisplayDownloadInfo paths wait for a 4 KiB sample and a
 	// whole second. Widen the products instead of overflowing on big PK4s.
-	const int seconds = elapsed / 1000;
-	if ( now >= 4096 && seconds > 0 && now / seconds > 0 ) {
-		const int rate = now / seconds;
+	const int rate = Session_TransferRate( now, elapsed );
+	if ( rate > 0 ) {
 		line += " (";
 		line += Session_ReadableSize( rate );
 		line += "/s";

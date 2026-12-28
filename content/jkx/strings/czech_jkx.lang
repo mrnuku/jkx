@@ -121,4 +121,13 @@
 	"#str_989945"	"Jedi Academy"
 	"#str_981998"	"Váš ping je nižší než minimum serveru."
 	"#str_981999"	"Váš ping překračuje maximum serveru."
+	"#str_989950"	"Stahování:"
+	"#str_989951"	"Odhad zbývajícího času:"
+	"#str_989952"	"Rychlost přenosu:"
+	"#str_989953"	"z"
+	"#str_989954"	"zkopírováno"
+	"#str_989955"	"s"
+	"#str_989956"	"Výpočet…"
+	"#str_989957"	"h"
+	"#str_989958"	"min"
 }

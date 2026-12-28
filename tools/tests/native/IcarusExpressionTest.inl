@@ -1099,6 +1099,9 @@ static void TestIcarusLiveActorOperands( ) {
 			assign( "SET_SAFE_REMOVE", TK_STRING, "SET_PARM2" );
 			assign( "SET_BOBA_JET_PACK", TK_STRING, "jets" );
 			assign( "SET_FIRE_WEAPON_NO_ANIM", TK_STRING, "flag" );
+			AddTaskProperty( bytes, end, "SET_NO_ANGLES", "TRUE" );
+			AddTaskProperty( bytes, end, "SET_NO_ANGLES", "default" );
+			assign( "SET_NO_ANGLES", TK_STRING, "SET_PARM2" );
 		} else if ( arena ) {
 			AddTaskProperty( bytes, end, "SET_OBJECTIVE_SHOW", "LIGHTSIDE_OBJ" );
 		}
@@ -1128,6 +1131,9 @@ static void TestIcarusLiveActorOperands( ) {
 			assign( "SET_NO_COMBAT_TALK", TK_STRING, "flag" );
 			assign( "SET_NO_ALERT_TALK", TK_STRING, "flag" );
 			assign( "SET_USE_SUBTITLES", TK_STRING, "flag" );
+			assign( "SET_FACEBLINKFROWN", TK_FLOAT, "duration" );
+			assign( "SET_FACEEYESOPENED", TK_STRING, "SET_PARM1" );
+			AddTaskProperty( bytes, end, "SET_FACEAUX", "0.5" );
 			assign( "SET_INVINCIBLE", TK_STRING, "flag" );
 			assign( "SET_CLEAN_DAMAGING_ENTS", TK_FLOAT, "SET_COUNT" );
 		}
@@ -1223,6 +1229,10 @@ static void TestIcarusLiveActorOperands( ) {
 					   strstr( script, "\"VALUE:S:SET_NO_ALERT_TALK\", \"flag\"" ) &&
 					   strstr( script, "\"VALUE:S:SET_USE_SUBTITLES\", \"flag\"" ),
 				   "Campaign order consumed its script flag before execution" );
+			Check( strstr( script, "\"VALUE:F:SET_FACEBLINKFROWN\", \"duration\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_FACEEYESOPENED\", \"SET_PARM1\"" ) &&
+					   strstr( script, "owner.jkxSetActor( \"SET_FACEAUX\", 0.5 )" ),
+				   "Campaign facial expression dropped a hold or lost the live actor operand" );
 		}
 		if ( mode == 1 ) {
 			Check( strstr( script, "owner.jkxSetActor( \"SET_SAFE_REMOVE\", 1 )" ) &&
@@ -1231,6 +1241,10 @@ static void TestIcarusLiveActorOperands( ) {
 					   strstr( script, "\"VALUE:S:SET_BOBA_JET_PACK\", \"jets\"" ) &&
 					   strstr( script, "\"VALUE:S:SET_FIRE_WEAPON_NO_ANIM\", \"flag\"" ),
 				   "Academy actor flag lost literal or computed dispatch" );
+			Check( strstr( script, "\"VALUE:L:SET_NO_ANGLES\", \"true\"" ) &&
+					   strstr( script, "\"VALUE:L:SET_NO_ANGLES\", \"false\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_NO_ANGLES\", \"SET_PARM2\"" ),
+				   "Academy NO_ANGLES dropped the pose override, release or computed flag" );
 		}
 		Check( strstr( script, "\"VALUE:F:SET_FORCE_PUSH_LEVEL\", \"rank\"" ) &&
 				   strstr( script, "\"VALUE:S:SET_NO_ACROBATICS\", \"flag\"" ) &&

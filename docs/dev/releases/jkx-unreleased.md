@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer shows download speed and time remaining on the original connection screens. Exploding emplacements flash red in both games.
+- Both campaigns honor timed facial expressions from scripts. Academy can suspend character gaze for scripted poses.
+- Reconvert Kejim Post to see the original tripmine explosions on the walkway and generators.
 - Classic multiplayer shows each game’s connection screen and request count. Refresh Classic controls for both titles.
 - Directly controlled campaign characters respond to partial movement input. Academy vehicles keep missile locks when a volley fails to launch.
 - Reconvert Kejim Base to use authored tube effects and spark bursts.

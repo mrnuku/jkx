@@ -121,4 +121,13 @@
 	"#str_989945"	"Jedi Academy"
 	"#str_981998"	"Ping değeriniz sunucunun alt sınırının altında."
 	"#str_981999"	"Ping değeriniz sunucunun üst sınırını aşıyor."
+	"#str_989950"	"İndiriliyor:"
+	"#str_989951"	"Tahmini kalan süre:"
+	"#str_989952"	"Aktarım hızı:"
+	"#str_989953"	"/"
+	"#str_989954"	"kopyalandı"
+	"#str_989955"	"sn"
+	"#str_989956"	"Hesaplanıyor…"
+	"#str_989957"	"sa"
+	"#str_989958"	"dk"
 }

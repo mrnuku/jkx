@@ -11,6 +11,7 @@ public:
 	void Spawn( );
 	~jkxArenaEmplaced( ) override;
 	void Think( ) override;
+	void FreeModelDef( ) override;
 	void ClientPredictionThink( ) override;
 	bool ClientStale( ) override;
 	void ResolveUser( );
@@ -44,6 +45,8 @@ private:
 	void UpdateUser( );
 	void UpdateDamage( );
 	void UpdateAppearance( );
+	void ClearWarningMP( );
+	void PresentWarningMP( );
 	void Fire( jkxMultiplayerPlayer &player );
 	idEntityPtr<jkxMultiplayerPlayer> occupant;
 	int								  ownerLife	   = 0;
@@ -51,6 +54,7 @@ private:
 	int								  nextThink	   = 0;
 	int								  nextShot	   = 0;
 	int								  warningUntil = 0;
+	int								  warningModel = -1;
 	int								  smokeUntil   = 0;
 	int								  nextSmoke	   = 0;
 	int								  respawnTime  = 0;

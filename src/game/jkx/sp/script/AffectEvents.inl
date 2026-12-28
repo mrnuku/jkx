@@ -273,6 +273,25 @@ static int ComputedActorOrder( idEntity &owner, const char *field, const char *v
 			   : jkx::COMPUTED_SET_COMPLETE;
 }
 
+// CG_G2PlayerAngles flattens the procedural spine and head before
+// evaluating gaze or aim. Keep animation channels, eye blinks and IK.
+static void SetNoAnglesJK3SP( idEntity &owner, bool enabled ) {
+	owner.spawnArgs.SetBool( "script_no_angles", enabled );
+	idAnimator *body = owner.IsType( idActor::Type ) ? owner.GetAnimator( ) : NULL;
+	if ( !enabled || !body ) {
+		return;
+	}
+	const char *const joints[] = { "cranium", "cervical", "thoracic", "upper_lumbar", "lower_lumbar" };
+	for ( const char *name : joints ) {
+		const jointHandle_t joint = body->GetJointHandle( name );
+		if ( joint != INVALID_JOINT ) {
+			body->SetJointAxis( joint, JOINTMOD_NONE, mat3_identity );
+		}
+	}
+	owner.spawnArgs.Delete( "headBobActive" );
+	owner.spawnArgs.Delete( "weapon_spine_applied" );
+}
+
 void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
@@ -367,6 +386,14 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			}
 			float argument = enabled ? 1.0f : 0.0f;
 			switch ( immediate ) {
+				case jkx::immediateSet_t::NoAngles:
+					SetNoAnglesJK3SP( *this, enabled );
+					idThread::ReturnInt( 1 );
+					return;
+				case jkx::immediateSet_t::Face:
+					// Hold times are seconds, including fractional GETs.
+					argument = float( atof( value ) );
+					break;
 				case jkx::immediateSet_t::HandProp: {
 					const char *prop = jkx::ScriptHandProp( field, value, academy );
 					if ( !prop || !ProcessEvent( &EV_Actor_CinematicHandProp, jkx::ScriptPropHand( field ), prop ) ) {

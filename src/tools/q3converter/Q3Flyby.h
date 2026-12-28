@@ -36,6 +36,13 @@ constexpr bool RunnerBlastStage( bool smallBlast, bool ion, int index, bool ligh
 		   decal == ( !smallBlast && index == 7 );
 }
 
+constexpr bool RunnerMineStage( int index, bool light, bool shake, bool sound, bool tail, bool physics, bool decal,
+								bool shaderTime ) {
+	return index >= 0 && index < 9 && light == ( index == 1 ) && shake == ( index == 2 ) && sound == ( index == 3 ) &&
+		   tail == ( index == 5 ) && physics == ( index == 2 || index == 6 ) && decal == ( index == 7 ) &&
+		   shaderTime == ( index == 8 );
+}
+
 // A sheet occupies seven images. Both explosion graphs select the
 // first declared material at slot zero, but ships reverse Wedge's order.
 constexpr bool RunnerRocketSheet( int slot, bool rocketFirst ) {

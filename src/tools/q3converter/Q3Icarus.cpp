@@ -1268,6 +1268,18 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		return false;
 	}
 	float	   value;
+	if ( !arena && script.AcademySource( ) && AsciiEqual( field, "set_no_angles" ) ) {
+		// Q3_Set compares the resolved text with "true". All other
+		// operands (including numeric 1) release the angle lock.
+		const bool enabled = operand.Text( ) && AsciiEqual( operand.Text( ), "true" );
+		if ( !operand.Text( ) && !( operand.type == TK_FLOAT && operand.length == 4 ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !owner.jkxSetScriptField( \"VALUE:L:SET_NO_ANGLES\", \"%s\" ) ) { return%s; }\n",
+						 enabled ? "true" : "false", taskBody ? " 0" : "" );
+		return true;
+	}
 	if ( script.AcademySource( ) && AsciiEqual( field, "set_damageentity" ) && operand.type == TK_FLOAT &&
 		 operand.length == 4 ) {
 		const uint32_t bits = ReadU32( operand.data );
@@ -1437,10 +1449,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetActor( \"%s\", %d ) ) { return%s; }\n%s", field,
 						 duration, taskBody ? " 0" : "", AnimationHoldWait( field, taskBody && duration > 0 ) );
 		return true;
-	} else if ( AsciiEqual( field, "set_faceeyesclosed" ) || AsciiEqual( field, "set_faceeyesopened" ) ||
-				AsciiEqual( field, "set_faceaux" ) || AsciiEqual( field, "set_faceblink" ) ||
-				AsciiEqual( field, "set_faceblinkfrown" ) || AsciiEqual( field, "set_facefrown" ) ||
-				AsciiEqual( field, "set_facenormal" ) ) {
+	} else if ( jkx::ScriptFaceOrder( field ) ) {
 		// Retail eye requests carry numeric zero, NULL or DEFAULT. Q3_Face
 		// interprets timed operands as seconds, including fractional holds.
 		if ( operand.type == TK_FLOAT && operand.length == 4 ) {
