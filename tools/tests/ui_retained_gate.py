@@ -1110,6 +1110,7 @@ public:
     bool StartCampaignChapter(int chapter) { chapterStarts.push_back(chapter); return chapter >= 0; }
     void UpdateRetainedHome(); bool RetainedHomeInputBlocked() const; void RetainedHomeFrameEvent();
     void HandleRetainedSessionRequest(idUserInterface*, const char*);
+    void OpenClassicCampaignPage(int, const idStr&);
     void OpenCampaignSelector(bool, bool = false, bool = false);
     std::vector<std::string> selected; int menus = 0;
     int starts = 0;
@@ -1465,7 +1466,7 @@ int main() {
         CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0") && commonObject.quits==before);
         CHECK(!s.guiActive->named.empty() && s.guiActive->named.back()==(request=="loadBack"?"jkShow":request=="loadNewGame"?"jkRankShow":"jkQuitShow"));
     }
-    for (int title : {2,3}) for (const std::string route : {"back","new","exit","load"}) {
+    for (int title : {2,3}) for (const std::string route : {"back","new","exit","load","controls"}) {
         auto s = Session(true);
         s.PreloadRetainedScreens(); s.UpdateRetainedHome();
         s.HandleRetainedSessionRequest(s.guiRetainedHome,"settings");
@@ -1598,12 +1599,39 @@ int main() {
         s.HandleRetainedSessionRequest(page,"settingsBack");
         CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
         CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0") && page->state["jk.setup"]=="0");
-        CHECK(s.guiActive->named.back()==(route=="back"?"jkShow":route=="new"?"jkRankShow":route=="load"?"jk-loadGame":"jkQuitShow"));
+        CHECK(s.guiActive->named.back()==(route=="back"?"jkShow":route=="new"?"jkRankShow":route=="load"?"jk-loadGame":route=="controls"?"jk-controls":"jkQuitShow"));
     }
     fileSystemObject.textFiles.erase("maps/jk2/kejim_post.proc");
     fileSystemObject.textFiles.erase("maps/jk3/yavin1.proc");
     cvarSystemObject.strings.erase("fs_game");
     cvarSystemObject.strings.erase("cg_hudStyle");
+    for (int title : {2,3}) for (const std::string route : {"back","new","load","settings","exit"}) {
+        auto s = Session(true);
+        s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        cvarSystemObject.strings["fs_game"]="jkx";
+        cvarSystemObject.strings["cg_hudStyle"]="classic";
+        fileSystemObject.textFiles[title == 2 ? "maps/jk2/kejim_post.proc" : "maps/jk3/yavin1.proc"]="proc";
+        s.OpenRetainedControlsRoute();
+        auto* page=s.guiRetainedControls;
+        CHECK(s.guiActive==page && page);
+        page->SetStateInt("jk.deviceTitle",title);
+        s.HandleRetainedSessionRequest(page,"controlsBack");
+        CHECK(s.guiActive==page && page->named.back()=="jkReturnDevices" && page->state["jk.bindTitle"]==std::to_string(title));
+        page->state["jk.route"]=route;
+        s.retainedControlsCapture=3;
+        s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(s.guiActive==page);
+        s.retainedControlsCapture=-1;
+        s.HandleRetainedSessionRequest(page,route=="back"?"controlsBack":"campaignMenu");
+        CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
+        CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0"));
+        CHECK(s.guiActive->named.back()==(route=="new"?"jkRankShow":route=="load"?"jk-loadGame":
+              route=="settings"?"jk-settings":route=="exit"?"jkQuitShow":"jkShow"));
+        fileSystemObject.textFiles.erase("maps/jk2/kejim_post.proc");
+        fileSystemObject.textFiles.erase("maps/jk3/yavin1.proc");
+        cvarSystemObject.strings.erase("fs_game");
+        cvarSystemObject.strings.erase("cg_hudStyle");
+    }
     {   // Classic ReadSaveDirectory filters by authored title and isolates loadAuto.
         auto s = Session(true); s.saves={"quick","older","checkpoint","checkpoint2","manual","corrupt"};
         describedShot.clear();
@@ -7285,7 +7313,7 @@ def main() -> int:
     assert controls_publish.index('gui->SetKeyBindingNames();') < controls_publish.index('retainedControlsCapture >= 0') < controls_publish.index('gui->StateChanged(')
     assert {name: action['arguments']['command'] for name, action in controls_document['actions'].items()
             if action['operation'] != 'settings.player.set'} == \
-        {'jkControlItem': 'jkControlItem', 'jkSensitivity': 'jkSensitivity', 'jkDeadZone': 'jkDeadZone',
+        {'campaignMenu': 'campaignMenu', 'jkControlItem': 'jkControlItem', 'jkSensitivity': 'jkSensitivity', 'jkDeadZone': 'jkDeadZone',
          'controlsBind': 'controlsBind', 'controlsClear': 'controlsClear', 'controlsTouchLayout': 'controlsTouchLayout',
          # PAD-06 and PAD-04: each reset restores one device, and the gyro's hold-still calibration
          'controlsResetController': 'controlsResetController', 'controlsResetKeyboard': 'controlsResetKeyboard',
@@ -7757,7 +7785,7 @@ def main() -> int:
         'bool idSessionLocal::RetainedPauseIsStrogg(', 'void idSessionLocal::RetainedHomeFrameEvent(',
         'static bool Session_IsPlayerMod(', 'static void Session_CampaignGameDirs(', 'static bool Session_CampaignNeedsReload(',
         'static void Session_SelectModForCampaign(',
-        'static const char *Session_LoadFailureText(', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
+        'static const char *Session_LoadFailureText(', 'void idSessionLocal::OpenClassicCampaignPage(', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
         'void idSessionLocal::BeginRetainedSubpage(', 'void idSessionLocal::UpdateRetainedSubpage(',
         'void idSessionLocal::PresentRetainedSubpage(',
         'bool idSessionLocal::RetainedSubpageEvent(', 'void idSessionLocal::MoveBlockedMenuPointer(',

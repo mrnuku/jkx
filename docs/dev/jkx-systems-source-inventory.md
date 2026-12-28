@@ -1438,3 +1438,9 @@ Outcast Artus meteor runners trace a point with an attached rock model. Launch t
 ### XL422 Controls and contact effects
 
 RunnerImpact and ExportRunnerSplash bind contact children through native BSE rather than emitting on a timer. The two SP CParticle::UpdateOrigin paths retain trace normals and no-impact exclusion. Eight graphs cover 27 Outcast and six Academy placements, including thrusters, slime, water, airborne tails and a no-impact variant. Steam belongs only to the first shower. Reconvert and check wake, bounce, splash sound, timer expiry and SURF_NOIMPACT. No matching arena placements found.
+
+### XL423 Classic navigation and actor fields
+
+Academy MP CheckExitRules diagnoses time, both team limits, duel wins and ordinary kills once at the queued end. Capture and active Power Duel elimination are silent. Raven d_powerDuelPrint initializes modificationCount. OpenJK tracks changes publicly. Preserve the release behavior. Check tied and final frames. Registration and server change handling remain partial.
+
+Of 68 tracked names, 62 have declarations and table entries. Collision owners still need individual Ghoul2 proxies and posed projectile and trace LOD checks. Match timing needs slow motion end recovery. Saber contact needs sv_fps extrapolation and cap checks. Terrain needs RMG route visibility checks.

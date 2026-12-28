@@ -514,7 +514,19 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/water_spout_noimp", EXPLOSION, true, false, true },
 												{ "env/water_drops", SPLASH, false, true, true },
 												{ "doom/drip", SPLASH, true, false, true },
-												{ "env/water_drops_steam", SPLASH, false, true, true } };
+												{ "env/water_drops_steam", SPLASH, false, true, true },
+												{ "env/beam_cairn", BEAM_TRAIL, true, false, true },
+												{ "env/beam_cairn2", BEAM_TRAIL, true, false, true },
+												{ "spark_light", SPARK, true, false, true },
+												{ "ships/ship_explosion2", EXPLOSION, false, true, true },
+												{ "explosions/fighter_explosion2", EXPLOSION, false, true, true },
+												{ "ships/tiebomber_explosion2", EXPLOSION, false, true, true },
+												{ "env/flame_jet", EXPLOSION, false, true, true },
+												{ "env/lava_flow2", EXPLOSION, false, true, true },
+												{ "env/lavacool", EXPLOSION, false, true, true },
+												{ "env/sand_dive", EXPLOSION, false, true, true },
+												{ "volumetric/t3_rift_steam1", EXPLOSION, false, true, true },
+												{ "cinematics/takeoff", EXPLOSION, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -609,7 +621,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 					ok = ExportRunnerArcs( assets, root, entry.path, work, output, owned );
 					break;
 				case BEAM_TRAIL:
-					ok = ExportRunnerBeamTrail( assets, root, work, output, owned );
+					ok = ExportRunnerBeamTrail( assets, root, entry.path, work, output, owned );
 					break;
 				case TRACE_BEAM:
 					ok = ExportRunnerBeam( assets, root, work, output, owned );

@@ -467,7 +467,9 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.sound = !type.Icmp( "sound" );
 		stage.tail	= debris && !type.Icmp( "tail" );
 		stage.model = debris && !type.Icmp( "emitter" );
-		stage.pointEmitter = stage.model && !idStr::Icmp( member, "effects/env/beam.efx" );
+		stage.pointEmitter = stage.model && ( !idStr::Icmp( member, "effects/env/beam.efx" ) ||
+											  !idStr::Icmp( member, "effects/env/beam_cairn.efx" ) ||
+											  !idStr::Icmp( member, "effects/env/beam_cairn2.efx" ) );
 		stage.play		   = !type.Icmp( "fxrunner" ) && !idStr::Icmp( member, "effects/env/beam_lights.efx" );
 		stage.shake = debris && !type.Icmp( "cameraShake" );
 		stage.line	= directed && !type.Icmp( "line" );

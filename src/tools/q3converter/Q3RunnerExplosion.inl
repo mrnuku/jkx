@@ -5,7 +5,8 @@ static bool RunnerExplosionSheets( flybyMedia_t &media, int rocketRate, idStr &s
 	sheets = va( "ravenSheets 7 %d %d\n", rocketFirst ? rocketRate : 7, rocketFirst ? 7 : rocketRate );
 	for ( int i = 0; i < 14; ++i ) {
 		const idStr suffix = va( "_frame%d", i );
-		const idStr member = va( "gfx/exp/%s_%d.jpg", ( i < 7 ) == rocketFirst ? "rocket" : "exp1", i % 7 + 1 );
+		const idStr member =
+			va( "gfx/exp/%s_%d.jpg", RunnerRocketSheet( i, rocketFirst ) ? "rocket" : "exp1", i % 7 + 1 );
 		if ( !media.Image( suffix, member ) ) {
 			return false;
 		}
@@ -144,6 +145,12 @@ static bool RunnerExplosionParticle( flybyMedia_t &media, const runnerStage_t &s
 				member = "gfx/effects/rorange_shot.tga";
 			} else if ( !ref.Icmp( "wake" ) ) {
 				member = "gfx/misc/splash.jpg";
+			} else if ( !ref.Icmp( "gfx/misc/fxflare" ) ) {
+				member = "gfx/misc/flare.jpg";
+			} else if ( !ref.Icmp( "gfx/effects/wcloud.tga" ) ) {
+				// takeoff spells the extension explicitly. R_LoadImage retries
+				// the extensionless name using the other image loaders.
+				member = media.assets.Find( ref, source ) ? ref : idStr( "gfx/effects/wcloud.jpg" );
 			} else if ( !ref.Icmpn( "gfx/", 4 ) ) {
 				member = ref + ( stage.alpha || !media.assets.Find( ref + ".jpg", source ) ? ".tga" : ".jpg" );
 			}
@@ -243,7 +250,7 @@ static bool ExportRunnerSplash( assetSet_t &assets, const idStr &root, const cha
 
 // The same twelve primitives ship at different paths. Preserve the authored
 // counts and delays per primitive, and choose each spark or chunk at birth.
-static bool FlybyExplosion( flybyMedia_t &media, const char *base, bool breakSound ) {
+static bool FighterExplosion( flybyMedia_t &media, const char *base, bool breakSound, const char *suffix ) {
 	const char *member =
 		outputNamespace.academy ? "effects/explosions/fighter_explosion2.efx" : "effects/fighter_explosion2.efx";
 	runnerStage_t stages[ 12 ];
@@ -253,7 +260,7 @@ static bool FlybyExplosion( flybyMedia_t &media, const char *base, bool breakSou
 		return false;
 	}
 	idDict images;
-	media.effects = "effect effects/" + media.root + "_break\n{\nsize 1600\n";
+	media.effects = "effect effects/" + media.root + suffix + "\n{\nsize 1600\n";
 	for ( int i = 0; i < count; ++i ) {
 		const runnerStage_t &stage = stages[ i ];
 		if ( stage.sound != ( i == 3 ) || stage.tail != ( i == 4 || i == 5 ) || stage.model != ( i == 7 ) ||
@@ -280,6 +287,10 @@ static bool FlybyExplosion( flybyMedia_t &media, const char *base, bool breakSou
 	}
 	media.effects += "}\n";
 	return true;
+}
+
+static bool FlybyExplosion( flybyMedia_t &media, const char *base, bool breakSound ) {
+	return FighterExplosion( media, base, breakSound, "_break" );
 }
 
 static bool ExportMovingRunner( const char *base, assetSet_t &assets, const idStr &root, const char *path,
@@ -354,16 +365,14 @@ static bool ExportMovingRunner( const char *base, assetSet_t &assets, const idSt
 	return media.Publish( true );
 }
 
+static bool BomberExplosion( flybyMedia_t &media, const char *suffix );
+
 static bool BomberEffects( flybyMedia_t &media, int &repeatDelay ) {
 	runnerStage_t falling[ 2 ];
-	runnerStage_t stages[ 7 ];
 	int			  count;
 	if ( !ReadRunnerGraph( media.assets, "effects/ships/tiebomber_bomb_falling.efx", falling, count, media.work, false,
 						   false, false, false, false, false, false, false, &repeatDelay ) ||
-		 count != 2 || !repeatDelay || !media.Image( "_sun", "gfx/misc/sun.jpg" ) ||
-		 !ReadRunnerGraph( media.assets, "effects/ships/tiebomber_explosion2.efx", stages, count, media.work, true,
-						   false, false, false, true, false, true ) ||
-		 count != 7 ) {
+		 count != 2 || !repeatDelay || !media.Image( "_sun", "gfx/misc/sun.jpg" ) ) {
 		return false;
 	}
 	const idStr &root = media.root;
@@ -380,8 +389,20 @@ static bool BomberEffects( flybyMedia_t &media, int &repeatDelay ) {
 		RunnerParticle( fx, stage, i, root + "_sun", false );
 	}
 	fx += "}\n";
+	return BomberExplosion( media, "_bomb" );
+}
+
+static bool BomberExplosion( flybyMedia_t &media, const char *suffix ) {
+	runnerStage_t stages[ 7 ];
+	int			  count;
+	if ( !ReadRunnerGraph( media.assets, "effects/ships/tiebomber_explosion2.efx", stages, count, media.work, true,
+						   false, false, false, true, false, true ) ||
+		 count != 7 ) {
+		return false;
+	}
+	idStr &fx = media.effects;
 	idDict images;
-	fx += "effect effects/" + root + "_bomb\n{\nsize 720\n";
+	fx += "effect effects/" + media.root + suffix + "\n{\nsize 720\n";
 	for ( int i = 0; i < count; ++i ) {
 		const runnerStage_t &stage = stages[ i ];
 		if ( stage.oriented != ( i == 2 ) || stage.shake != ( i == 5 ) || stage.sound != ( i == 6 ) || stage.model ||
@@ -411,17 +432,27 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 			   PublishSceneMedia( RunnerSoundBank( root ), media.sounds.c_str( ), media.sounds.Length( ), output,
 								  owned );
 	}
+	// Standalone fx_runners have no fighter break sound or falling bomb.
+	if ( !idStr::Icmp( path, "explosions/fighter_explosion2" ) ) {
+		return FighterExplosion( media, base, false, "" ) && media.Publish( true );
+	}
+	if ( !idStr::Icmp( path, "ships/tiebomber_explosion2" ) ) {
+		return BomberExplosion( media, "" ) && media.Publish( true );
+	}
 	// Both releases author the same explosion2 stages. Directed sparks
 	// use the same particle, tail and sound fields plus an initial line.
-	const bool	  wedge		= !idStr::Icmp( path, "explosions/wedge_explosion1" );
+	const bool	  ship		= !idStr::Icmp( path, "ships/ship_explosion2" );
+	const bool	  wedge		= ship || !idStr::Icmp( path, "explosions/wedge_explosion1" );
+	const bool	  takeoff	= !idStr::Icmp( path, "cinematics/takeoff" );
 	const bool	  hugeJK2	= !idStr::Icmp( path, "env/huge_explosion" );
 	const bool	  hugeJK3	= !idStr::Icmp( path, "explosions/hugeexplosion1" );
 	const bool	  smokeWall = !idStr::Icmp( path, "env/smoke_wall" );
 	runnerStage_t stages[ 14 ];
 	int			  count;
 	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, true, false, true, wedge,
-						   false, hugeJK2 || hugeJK3, hugeJK2 || smokeWall ) ||
+						   takeoff, hugeJK2 || hugeJK3, hugeJK2 || smokeWall ) ||
 		 ( wedge	 ? count != 14
+		   : takeoff ? count != 9
 		   : hugeJK2 ? count != 9
 		   : hugeJK3 ? count != 10
 					 : count > 8 ) ) {
@@ -432,8 +463,11 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 	idStr  sheets;
 	fx = "effect effects/" + root + ( wedge || hugeJK2 || hugeJK3 ? "\n{\nsize 2048\n" : "\n{\nsize 512\n" );
 	for ( int i = 0; i < count; ++i ) {
-		const runnerStage_t &stage = stages[ i ];
-		if ( stage.electricity || stage.model != ( wedge && i == 5 ) ||
+		runnerStage_t &stage = stages[ i ];
+		if ( stage.absoluteVelocity && !stage.absoluteAccel && RunnerWorldVelocity( false, stage.acceleration ) ) {
+			stage.absoluteAccel = true;
+		}
+		if ( stage.electricity || stage.oriented != takeoff || stage.model != ( wedge && i == 5 ) ||
 			 stage.decal != ( ( hugeJK2 && i == 7 ) || ( hugeJK3 && i == 9 ) ) ||
 			 stage.ring != ( wedge && ( i == 11 || i == 12 ) ) ) {
 			return false;
@@ -451,10 +485,11 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 			continue;
 		}
 		if ( ( wedge && i == 8 ) || ( hugeJK2 && ( i == 0 || i == 8 ) ) ) {
+			const bool rocketFirst = ship || hugeJK2;
 			if ( !stage.shaderTime || stage.refCount != 2 ||
-				 stage.refs[ hugeJK2 ? 1 : 0 ].Icmp( "gfx/exp/explosion1" ) ||
-				 stage.refs[ hugeJK2 ? 0 : 1 ].Icmp( "gfx/exp/rocket_explosion" ) ||
-				 ( sheets.IsEmpty( ) && !RunnerExplosionSheets( media, 6, sheets, hugeJK2 ) ) ) {
+				 stage.refs[ rocketFirst ? 1 : 0 ].Icmp( "gfx/exp/explosion1" ) ||
+				 stage.refs[ rocketFirst ? 0 : 1 ].Icmp( "gfx/exp/rocket_explosion" ) ||
+				 ( sheets.IsEmpty( ) && !RunnerExplosionSheets( media, 6, sheets, rocketFirst ) ) ) {
 				return false;
 			}
 			RunnerParticle( fx, stage, i, root + "_frame0", multiplayer, NULL, false, sheets );

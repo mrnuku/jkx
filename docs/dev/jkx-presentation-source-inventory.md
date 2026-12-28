@@ -9546,3 +9546,9 @@ Both multiplayer CG_CheckPlayerstateEvents paths compare indexed events. JKX Jum
 RunnerImpact and ExportRunnerSplash bind contact children through native BSE rather than emitting on a timer. The two SP CParticle::UpdateOrigin paths retain trace normals and no-impact exclusion. Eight graphs cover 27 Outcast and six Academy placements, including thrusters, slime, water, airborne tails and a no-impact variant. Steam belongs only to the first shower. Reconvert and check wake, bounce, splash sound, timer expiry and SURF_NOIMPACT. No matching arena placements found.
 
 Academy MP PM_Weapon selects BOTH_ATTACK4 for a scoped disruptor shot before the usual weapon animation. Boba_FireDecide shares the torso request with ordinary infantry and grenadiers only on actual firing. A cancelled guided attempt still has no discharge. Refresh the humanoid library before checking scoped shots, a cancelled hard guided attempt and two-client infantry WEAPON_CUE and E11_LAUNCH at 2300 plus or minus 2 with damage 10. Keep profile credit pending that existing gate.
+
+### XL423 Classic navigation and actor fields
+
+Classic controls.menu uses separate Outcast and Academy RmlUi toolbars. Match each game's button spacing, localized captions, active Controls strip and Academy Back. Keep the selected campaign through New, Load, Setup, device calibration and Escape. Session owns capture and pending video settings. Check highlight timing and return paths in both campaigns. MP pages remain separate.
+
+Native runner export covers 12 additional graphs at four Outcast and 37 Academy placements. Preserve Cairn beam variants, swamp sparks, ship, fighter and bomber sheets, flame jets, lava, sand dives, Rift steam and takeoff. Standalone suffixes omit explicit fighter break sounds and falling bombs. Check tail lifetimes and duplicate bomber audio after conversion. Waterspray child handling remains partial.

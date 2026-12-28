@@ -1033,6 +1033,29 @@ static void TestIcarusLiveActorOperands( ) {
 		assign( "SET_XVELOCITY", TK_FLOAT, "SET_PARM2" );
 		assign( "SET_ZVELOCITY", TK_FLOAT, "impulse" );
 		assign( "SET_ARMOR", TK_FLOAT, "SET_HEALTH" );
+		assign( "SET_NOTARGET", TK_STRING, "alias" );
+		assign( "SET_NO_KNOCKBACK", TK_STRING, "SET_PARM2" );
+		assign( "SET_SABERACTIVE", TK_STRING, "SET_PARM3" );
+		assign( "SET_PLAYER_USABLE", TK_STRING, "SET_PARM4" );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+		end = AddCameraFixtureText( bytes, end, "SET_SCALE" );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 0 );
+		end = AddIcarusLoopFixtureNumber( bytes, end, 1 );
+		end = AddIcarusLoopFixtureNumber( bytes, end, 2 );
+		if ( mode != 1 ) {
+			assign( "SET_FULLNAME", TK_STRING, "alias" );
+		} else {
+			assign( "SET_DAMAGEENTITY", TK_FLOAT, "SET_PARM3" );
+			assign( "SET_RENDER_CULL_RADIUS", TK_FLOAT, "radius" );
+			assign( "SET_NO_PVS_CULL", TK_STRING, "SET_PARM2" );
+		}
+		if ( !arena ) {
+			assign( "SET_WEAPON", TK_STRING, "loadout" );
+			assign( "SET_ITEM", TK_STRING, "gear" );
+			assign( "SET_IGNOREPAIN", TK_STRING, "flag" );
+			assign( "SET_INVINCIBLE", TK_STRING, "flag" );
+			assign( "SET_CLEAN_DAMAGING_ENTS", TK_FLOAT, "SET_COUNT" );
+		}
 		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
 		end = AddCameraFixtureText( bytes, end, "SET_YVELOCITY" );
 		end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 0 );
@@ -1116,6 +1139,25 @@ static void TestIcarusLiveActorOperands( ) {
 				   strstr( script, "owner.jkxSetScriptField( \"GET:SET_ARMOR\", \"SET_HEALTH\" )" ) &&
 				   strstr( script, "owner.jkxSetScriptActorValue( \"SET_YVELOCITY\", -1.5 + sys.random( 4 ) )" ),
 			   "Velocity or stat GET lost its receiver or signed random range" );
+		Check( strstr( script, "\"VALUE:S:SET_NOTARGET\", \"alias\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_NO_KNOCKBACK\", \"SET_PARM2\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_SABERACTIVE\", \"SET_PARM3\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_PLAYER_USABLE\", \"SET_PARM4\"" ) &&
+				   strstr( script, "\"VALUE:R:SET_SCALE\", \"RANDOM:1 2\"" ),
+			   "Synchronous actor SET lost its live flag, scale or source type" );
+		Check( mode != 1 ? strstr( script, "\"VALUE:S:SET_FULLNAME\", \"alias\"" ) != NULL
+						 : strstr( script, "\"VALUE:F:SET_DAMAGEENTITY\", \"SET_PARM3\"" ) &&
+							   strstr( script, "\"VALUE:F:SET_RENDER_CULL_RADIUS\", \"radius\"" ) &&
+							   strstr( script, "\"VALUE:S:SET_NO_PVS_CULL\", \"SET_PARM2\"" ),
+			   "Actor expression crossed the FULLNAME or Academy-only setter boundary" );
+		if ( !arena ) {
+			Check( strstr( script, "\"VALUE:S:SET_WEAPON\", \"loadout\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_ITEM\", \"gear\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_IGNOREPAIN\", \"flag\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_INVINCIBLE\", \"flag\"" ) &&
+					   strstr( script, "\"VALUE:F:SET_CLEAN_DAMAGING_ENTS\", \"SET_COUNT\"" ),
+				   "Campaign inventory, damage guard or cleanup expression fell through" );
+		}
 		if ( !arena ) {
 			Check( strstr( script, "\"GET:SET_COUNT\", \"SET_PARM2\"" ) &&
 					   strstr( script, "\"GET:SET_WAIT\", \"SET_COUNT\"" ) &&

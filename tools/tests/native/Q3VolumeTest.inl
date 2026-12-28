@@ -13,6 +13,8 @@ static_assert( RavenSilentDistance( RunnerFullVolume( true, true, false ) ) == 1
 static_assert( RunnerTraceCube( { -32, -32, -32, -32, -32, -32 }, { 32, 32, 32, 32, 32, 32 } ) );
 static_assert( !RunnerTraceCube( { -32, -32, -32, -32, -32, -16 }, { 32, 32, 32, 32, 32, 32 } ) );
 static_assert( !RunnerTraceCube( { }, { } ) );
+static_assert( RunnerRocketSheet( 0, true ) && RunnerRocketSheet( 6, true ) && !RunnerRocketSheet( 7, true ) );
+static_assert( !RunnerRocketSheet( 6, false ) && RunnerRocketSheet( 7, false ) && RunnerRocketSheet( 13, false ) );
 static_assert( RunnerDripShape( false, 0, false, false, false, true ) );
 static_assert( RunnerDripShape( false, 1, true, false, false, false ) );
 static_assert( RunnerDripShape( false, 2, false, false, true, false ) );

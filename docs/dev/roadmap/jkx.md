@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL423.** [Classic navigation and actor fields](../jkx-presentation-source-inventory.md#xl423-classic-navigation-and-actor-fields). Grouped both campaign toolbars, computed script fields, 12 additional effect graphs and Academy arena exit diagnostics. Release passed 1,862 retained checks, 160 scene checks, interaction, combat, particle, BSP and Raven text fixtures. Staged DLL matches linked output. Pending Vulkan checks include return routes, actor fields, effect lifetimes and final round messages.
+
 **XL422.** [Controls and contact effects](../jkx-presentation-source-inventory.md#xl422-controls-and-contact-effects). Grouped both campaign device and preference panels, delayed loop selection, eight contact graphs and Academy arena infantry poses. Checked 21 option labels, hints and vertical positions against converted definitions. Release retained gate, scene (160 checks), interaction, combat, particle, BSP and Raven text fixtures passed. Pending Vulkan checks include sliders, delayed loop replacement, tail contacts and remote infantry. Network event history still limits rejected jump correction.
 
 **XL421.** [Classic bindings and script operands](../jkx-presentation-source-inventory.md#xl421-classic-bindings-and-script-operands). Grouped both campaign binding layouts, computed ICARUS operands, impact graphs, vehicle team checks and rider blends. All 54 Outcast and 51 Academy binding labels and vertical positions matched converted data. Release retained gate, scene (160 checks), interaction, combat, particle, BSP and Raven text fixtures passed. Pending Vulkan checks include binding capture and device handoff, delayed actor orders, hit-only children, team impacts and remote boarding.
@@ -2642,18 +2644,18 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule ab0caa24ffe0f6a7becad05379d861314e89992984e212d7b5ee8a44a893dcbe -->
+<!-- XL schedule a3d8a3866c7b90eb8797324151fdb291f9768667c978960435bc56841522bd89 -->
 
-XL0 found 123 actionable outcomes in 15 batches, 59 blocked and 117 inactive. The placement review covers 9,921 active JKX targets, including 497 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
+XL0 found 123 actionable outcomes in 15 batches, 59 blocked and 117 inactive. The placement review covers 9,924 active JKX targets, including 499 scope conflicts. File reviews include 124 candidates, 397 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | XL1 | fx-clock | Effect clocks, scheduling and teardown | — | 2 | 2 | 2 | 2 | 0 | 4 | 0 |
 | XL2 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 23 | 6 |
 | XL3 | action | Menu action routing and delayed scripts | menu | 6 | 6 | 6 | 6 | 0 | 7 | 8 |
-| XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 7 | 0 |
+| XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 8 | 3 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 1 | 0 |
-| XL6 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 11 | 205 |
+| XL6 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 12 | 207 |
 | XL7 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
 | XL8 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 0 | 2 | 13 | 2 |
 | XL9 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
@@ -2672,8 +2674,8 @@ Residual file reviews have no active implementation batch. Start with the most c
 |---|---:|---:|---:|
 | bots | 4 | 4 | 99 |
 | presentation | 20 | 46 | 24 |
-| modes | 6 | 14 | 20 |
 | mission | 7 | 8 | 19 |
+| modes | 5 | 14 | 17 |
 | player | 11 | 20 | 9 |
 | weapon | 6 | 31 | 9 |
 | saber | 15 | 25 | 4 |

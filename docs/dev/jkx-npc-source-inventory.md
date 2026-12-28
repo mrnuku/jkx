@@ -6505,3 +6505,7 @@ Academy MP only. NPC_AI_Stormtrooper and Boba_FireDecide preload weaponTime. PM_
 ### XL422 Controls and contact effects
 
 Academy MP PM_Weapon selects BOTH_ATTACK4 for a scoped disruptor shot before the usual weapon animation. Boba_FireDecide shares the torso request with ordinary infantry and grenadiers only on actual firing. A cancelled guided attempt still has no discharge. Refresh the humanoid library before checking scoped shots, a cancelled hard guided attempt and two-client infantry WEAPON_CUE and E11_LAUNCH at 2300 plus or minus 2 with damage 10. Keep profile credit pending that existing gate.
+
+### XL423 Classic navigation and actor fields
+
+Q3_Set shares immediate field classification across GET, RANDOM and computed names. Preserve explicit true and false branches for targeting, pain and enemy flags, truth tests for knockback, saber and damage guards, and separate SP inventory and cleanup. FULLNAME applies to Outcast SP and Academy MP. Academy SP retains damage, PVS and radius setters. Check delayed operands and unsupported arena orders. JK2MP has no equivalent VM. Camera, objective and Force order operands and external callback discovery remain partial.

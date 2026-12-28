@@ -4286,3 +4286,7 @@ SET resolves its destination before sampling RANDOM, tag transforms or mixed vec
 ### XL422 Controls and contact effects
 
 Q3_SetLoopSound accepts script operands from both campaigns and Academy MP. Trace authored parm and register copies across callbacks before binding a loop through the native campaign audio path. Select the resolved receiver at execution. NULL and NONE stop playback. An unknown sample keeps the previous loop. JK2MP lacks this VM. Check a delayed assignment, a late parm writer, an unknown name and a clear after script conversion. The media linker cannot discover names supplied solely by external callbacks.
+
+### XL423 Classic navigation and actor fields
+
+Q3_Set shares immediate field classification across GET, RANDOM and computed names. Preserve explicit true and false branches for targeting, pain and enemy flags, truth tests for knockback, saber and damage guards, and separate SP inventory and cleanup. FULLNAME applies to Outcast SP and Academy MP. Academy SP retains damage, PVS and radius setters. Check delayed operands and unsupported arena orders. JK2MP has no equivalent VM. Camera, objective and Force order operands and external callback discovery remain partial.

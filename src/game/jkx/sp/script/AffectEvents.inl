@@ -1,6 +1,7 @@
 #include "../../script/Behavior.h"
 #include "../../jk3mp/ai/NPCSpawner.h"
 #include "CinematicSpawner.h"
+#include "Equipment.h"
 #include "LocationPolicy.h"
 #include "../../script/Association.h"
 
@@ -276,7 +277,8 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	}
 	idStr destination, resolved;
 	const char *copiedSlot = NULL;
-	if ( !idStr::Icmpn( field, "FIELD:", 6 ) ) {
+	const bool	fixed	   = !idStr::Icmpn( field, "VALUE:", 6 );
+	if ( fixed || !idStr::Icmpn( field, "FIELD:", 6 ) ) {
 		// Raven evaluates the destination first. Take copies before either
 		// dictionary is modified, including self-assignment of a parm.
 		const char mode = field[ 6 ];
@@ -284,11 +286,19 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		if ( !TargetOperand( *this, field + 8, destination ) ) {
+		if ( fixed ) {
+			destination = field + 8;
+		} else if ( !TargetOperand( *this, field + 8, destination ) ) {
 			idThread::ReturnInt( 1 );
 			return;
 		}
 		field = destination.c_str( );
+		const bool				  academy	= GetGameTitle( ) == jkx::GAME_JK3;
+		const jkx::immediateSet_t immediate = jkx::ImmediateScriptField( field, academy, gameLocal.isMultiplayer );
+		if ( fixed && immediate == jkx::immediateSet_t::Unsupported ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
 		// Defer the value GET itself to the typed worker call. The VM keeps
 		// the result in a local argument across polls and placement retries.
 		if ( strchr( "VPXOASL", mode ) && !idStr::Icmp( field, "SET_TELEPORT_DEST" ) ) {
@@ -344,6 +354,65 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			Event_SetScriptParm( jkx::ScriptParameterSlot( field + 8 ), value );
 			return;
 		}
+		const bool enabled = !idStr::Icmp( value, "true" );
+		if ( immediate != jkx::immediateSet_t::Unsupported ) {
+			// Some Q3_Set cases test "true" and "false" independently.
+			// In particular a numeric operand must not clear NOTARGET.
+			if ( !enabled && jkx::ScriptRequiresBoolean( field ) && idStr::Icmp( value, "false" ) ) {
+				idThread::ReturnInt( 1 );
+				return;
+			}
+			float argument = enabled ? 1.0f : 0.0f;
+			switch ( immediate ) {
+				case jkx::immediateSet_t::ActorValue:
+					Event_SetScriptActorValue( field, argument );
+					return;
+				case jkx::immediateSet_t::Scale:
+					if ( gameLocal.isMultiplayer ) {
+						Event_SetScriptActorValue( field, float( atof( value ) ) );
+					} else {
+						Event_CrystalProperty( 0, float( atof( value ) ) );
+					}
+					return;
+				case jkx::immediateSet_t::FullName:
+					Event_SetScriptFullName( value );
+					idThread::ReturnInt( 1 );
+					return;
+				case jkx::immediateSet_t::Clean:
+					Event_CleanDamagingEnts( );
+					idThread::ReturnInt( 1 );
+					return;
+				case jkx::immediateSet_t::Damage:
+					Event_DamageEntity( float( atoi( value ) ) );
+					idThread::ReturnInt( 1 );
+					return;
+				case jkx::immediateSet_t::CullRadius:
+					argument = float( atof( value ) );
+					break;
+				case jkx::immediateSet_t::Weapon:
+				case jkx::immediateSet_t::Item: {
+					const bool weaponOrder = immediate == jkx::immediateSet_t::Weapon;
+					const int  selection =
+						weaponOrder ? jkx::ScriptWeaponOrderSP( value, academy ) : jkx::ScriptItemOrderSP( value );
+					if ( selection < ( weaponOrder ? -1 : 0 ) ) {
+						gameLocal.Warning( "JKX_ICARUS_UNKNOWN %s '%s'", field, value );
+						idThread::ReturnInt( 1 );
+						return;
+					}
+					argument = float( selection );
+					break;
+				}
+				case jkx::immediateSet_t::ActorOrder:
+					break;
+				default:
+					idThread::ReturnInt( 0 );
+					return;
+			}
+			if ( !ProcessEvent( &AI_SetActor, field, argument ) ) {
+				idThread::ReturnInt( 0 );
+			}
+			return;
+		}
 		const int order = ComputedActorOrder( *this, field, value );
 		if ( order >= 0 ) {
 			idThread::ReturnInt( order );
@@ -388,7 +457,6 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			idThread::ReturnInt( 1 );
 			return;
 		}
-		const bool enabled = !idStr::Icmp( value, "true" );
 		const bool primary = !idStr::Icmp( field, "SET_BEHAVIOR_STATE" );
 		if ( primary || ( gameLocal.isMultiplayer && ( !idStr::Icmp( field, "SET_TEMP_BSTATE" ) ||
 													   !idStr::Icmp( field, "SET_DEFAULT_BSTATE" ) ) ) ) {

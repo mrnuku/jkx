@@ -3382,6 +3382,7 @@ bool idSessionLocal::OpenRetainedControls() {
 	retainedControlsCapture = -1;
 	retainedControlsCaptured = -1;
 	guiRetainedControls->SetStateInt( "jk.bindTitle", 0 );
+	guiRetainedControls->SetStateInt( "jk.deviceTitle", 0 );
 	PublishRetainedControls( guiRetainedControls );
 	SetGUI( guiRetainedControls, NULL );
 	return guiActive == guiRetainedControls;
@@ -9667,6 +9668,37 @@ void idSessionLocal::ShowSaveRestoreFailure( const char *saveName ) {
 #endif
 }
 
+// The PC menus close the entire stack before opening a sibling. Re-enter
+// the selected campaign explicitly when both titles are installed.
+void idSessionLocal::OpenClassicCampaignPage( int title, const idStr &route ) {
+#ifndef ID_DEDICATED
+	if ( mapSpawned || !guiMainMenu || guiActive != guiMainMenu || ( title != 2 && title != 3 ) ||
+		 idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ||
+		 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
+		return;
+	}
+	OpenCampaignSelector( false );
+	if ( !guiActive || idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
+		return;
+	}
+	HandleRetainedSessionRequest( guiActive, "campaigns" );
+	if ( !guiActive || idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ||
+		 fileSystem->ReadFile( title == 3 ? "maps/jk3/yavin1.proc" : "maps/jk2/kejim_post.proc", NULL ) <= 0 ) {
+		return;
+	}
+	guiActive->SetStateBool( "jk.academy", title == 3 );
+	guiActive->StateChanged( common->GetPresentationTime( ) );
+	if ( route == "new" || route == "exit" ) {
+		guiActive->HandleNamedEvent( route == "new" ? "jkRankShow" : "jkQuitShow" );
+	} else if ( route == "load" || route == "controls" || route == "settings" ) {
+		guiActive->HandleNamedEvent( route == "load"	   ? "jk-loadGame"
+									 : route == "settings" ? "jk-settings"
+														   : "jk-controls" );
+		PumpApplicationActions( guiActive );
+	}
+#endif
+}
+
 void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const char *request ) {
 #ifndef ID_DEDICATED
 	// The on-screen keyboard's keys (PAD-05).
@@ -9710,6 +9742,33 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 	}
 	if ( request != NULL && gui != NULL && gui == guiRetainedControls ) {
 		if ( gui == guiActive ) {
+			const int  title	   = gui->State( ).GetInt( "jk.bindTitle" );
+			const int  deviceTitle = gui->State( ).GetInt( "jk.deviceTitle" );
+			const bool back		   = !idStr::Icmp( request, "controlsBack" );
+			if ( back && !title && ( deviceTitle == 2 || deviceTitle == 3 ) && retainedControlsCapture < 0 ) {
+				gui->SetStateInt( "jk.deviceTitle", 0 );
+				gui->SetStateInt( "jk.bindTitle", deviceTitle );
+				PublishRetainedControls( gui );
+				gui->HandleNamedEvent( "jkReturnDevices" );
+				return;
+			}
+			if ( ( title == 2 || title == 3 ) && ( back || !idStr::Icmp( request, "campaignMenu" ) ) ) {
+				const idStr route = back ? "back" : gui->State( ).GetString( "jk.route" );
+				if ( retainedControlsCapture >= 0 ||
+					 ( !back && route != "new" && route != "load" && route != "settings" && route != "exit" ) ) {
+					return;
+				}
+				// Academy's Controls exit button has no play command.
+				if ( menuSoundWorld && ( back || route == "new" || ( route == "exit" && title == 2 ) ) ) {
+					menuSoundWorld->PlayShaderDirectly( route == "exit" ? "saber_off"
+														: title == 2	? "sound/jk2/interface/button1"
+														: back			? "sound/jk3/interface/esc"
+																		: "sound/jk3/interface/button1" );
+				}
+				ReturnRetainedControls( );
+				OpenClassicCampaignPage( title, route );
+				return;
+			}
 			HandleRetainedControlsRequest( gui, request );
 		}
 		return;
@@ -10743,20 +10802,7 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 		ReturnRetainedPage( );
 		if ( guiRetainedHome && guiActive == guiMainMenu ) {
 			if ( back || start || route == "exit" ) {
-				// loadgame.menu closes its whole stack before opening a sibling.
-				// Restore the chosen title even with both campaigns installed.
-				OpenCampaignSelector( false );
-				if ( guiActive && !idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
-					HandleRetainedSessionRequest( guiActive, "campaigns" );
-					if ( guiActive && fileSystem->ReadFile(
-										  academy ? "maps/jk3/yavin1.proc" : "maps/jk2/kejim_post.proc", NULL ) > 0 ) {
-						guiActive->SetStateBool( "jk.academy", academy );
-						guiActive->StateChanged( common->GetPresentationTime( ) );
-						if ( !back ) {
-							guiActive->HandleNamedEvent( start ? "jkRankShow" : "jkQuitShow" );
-						}
-					}
-				}
+				OpenClassicCampaignPage( title, back ? "back" : start ? "new" : "exit" );
 			} else if ( route == "controls" ) {
 				OpenRetainedControlsRoute( );
 				if ( guiActive && guiActive == guiRetainedControls ) {
@@ -12207,7 +12253,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			// retained page.
 			const int title = gui->State( ).GetInt( "jk.setup" );
 			const idStr route = gui->State( ).GetString( "jk.route" );
-			if ( menuSoundWorld && ( title == 2 || title == 3 ) && route != "load" ) {
+			if ( menuSoundWorld && ( title == 2 || title == 3 ) && route != "load" && route != "controls" ) {
 				const bool	academy = title == 3;
 				const char *off		= academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
 				const char *button	= academy ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
@@ -12217,22 +12263,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			}
 			gui->SetStateInt( "jk.setup", 0 );
 			ReturnRetainedPage();
-			if ( ( title == 2 || title == 3 ) && guiActive == guiMainMenu ) {
-				OpenCampaignSelector( false );
-				if ( guiActive && !idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
-					HandleRetainedSessionRequest( guiActive, "campaigns" );
-					if ( guiActive && !idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
-						guiActive->SetStateBool( "jk.academy", title == 3 );
-						guiActive->StateChanged( common->GetPresentationTime( ) );
-						if ( route == "new" || route == "exit" ) {
-							guiActive->HandleNamedEvent( route == "new" ? "jkRankShow" : "jkQuitShow" );
-						} else if ( route == "load" ) {
-							guiActive->HandleNamedEvent( "jk-loadGame" );
-							PumpApplicationActions( guiActive );
-						}
-					}
-				}
-			}
+			OpenClassicCampaignPage( title, route );
 			return;
 		}
 		// After the stock settings screen the legacy menu goes home as that

@@ -4,6 +4,12 @@
 #include "Q3Roff.h"
 
 namespace q3converter {
+// A sheet occupies seven images. Both explosion graphs select the
+// first declared material at slot zero, but ships reverse Wedge's order.
+constexpr bool RunnerRocketSheet( int slot, bool rocketFirst ) {
+	return slot >= 0 && slot < 14 && ( slot < 7 ) == rocketFirst;
+}
+
 constexpr bool RunnerDripShape( bool steam, int index, bool sound, bool tail, bool oriented, bool physics ) {
 	return index >= 0 && index < ( steam ? 2 : 3 ) && sound == ( !steam && index == 1 ) &&
 		   tail == ( steam && index == 1 ) && oriented == ( index == 2 ) && physics == ( !steam && index == 0 );

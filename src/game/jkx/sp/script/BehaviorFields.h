@@ -21,6 +21,86 @@ enum computedSetResult_t {
 // jkxGetTextVar also resolves string-typed SET operands on the receiver.
 inline constexpr int SCRIPT_TEXT_OPERAND = 3;
 
+// Synchronous SETs whose value can arrive through a GET or RANDOM.
+// Q3_Set compares text even for flags. Some cases require an explicit
+// "false" before clearing a flag, while others clear on any non-"true".
+enum class immediateSet_t {
+	Unsupported,
+	ActorValue,
+	ActorOrder,
+	Scale,
+	FullName,
+	Clean,
+	Damage,
+	CullRadius,
+	Weapon,
+	Item
+};
+
+inline bool ScriptRequiresBoolean( const char *field ) {
+	return !idStr::Icmp( field, "SET_NOTARGET" ) || !idStr::Icmp( field, "SET_DONTFIRE" ) ||
+		   !idStr::Icmp( field, "SET_LOCKED_ENEMY" ) || !idStr::Icmp( field, "SET_IGNOREPAIN" ) ||
+		   !idStr::Icmp( field, "SET_IGNOREALERTS" ) || !idStr::Icmp( field, "SET_IGNOREENEMIES" );
+}
+
+inline immediateSet_t ImmediateScriptField( const char *field, bool academy, bool arena ) {
+	if ( !field ) {
+		return immediateSet_t::Unsupported;
+	}
+	if ( !idStr::Icmp( field, "SET_SCALE" ) ) {
+		return immediateSet_t::Scale;
+	}
+	if ( ( !academy || arena ) && !idStr::Icmp( field, "SET_FULLNAME" ) ) {
+		return immediateSet_t::FullName;
+	}
+	if ( !idStr::Icmp( field, "SET_NO_KNOCKBACK" ) || !idStr::Icmp( field, "SET_NOTARGET" ) ||
+		 ( arena && !idStr::Icmp( field, "SET_SABERACTIVE" ) ) ) {
+		return immediateSet_t::ActorValue;
+	}
+	if ( !idStr::Icmp( field, "SET_PLAYER_USABLE" ) ) {
+		return immediateSet_t::ActorOrder;
+	}
+	if ( arena ) {
+		return immediateSet_t::Unsupported;
+	}
+	if ( !idStr::Icmp( field, "SET_CLEAN_DAMAGING_ENTS" ) ) {
+		return immediateSet_t::Clean;
+	}
+	if ( !idStr::Icmp( field, "SET_WEAPON" ) ) {
+		return immediateSet_t::Weapon;
+	}
+	if ( !idStr::Icmp( field, "SET_ITEM" ) ) {
+		return immediateSet_t::Item;
+	}
+	if ( academy && !idStr::Icmp( field, "SET_DAMAGEENTITY" ) ) {
+		return immediateSet_t::Damage;
+	}
+	if ( academy && !idStr::Icmp( field, "SET_RENDER_CULL_RADIUS" ) ) {
+		return immediateSet_t::CullRadius;
+	}
+	if ( academy && !idStr::Icmp( field, "SET_NO_PVS_CULL" ) ) {
+		return immediateSet_t::ActorOrder;
+	}
+	const char *const guards[] = {
+		"SET_INVINCIBLE",		"SET_NO_IMPACT_DAMAGE",		  "SET_SHIELDS", "SET_DISMEMBERABLE", "SET_VAMPIRE",
+		"SET_FORCE_INVINCIBLE", "SET_DMG_BY_HEAVY_WEAP_ONLY", "SET_SHIELDED" };
+	for ( const char *guard : guards ) {
+		if ( !idStr::Icmp( field, guard ) ) {
+			return immediateSet_t::ActorValue;
+		}
+	}
+	const char *const flags[] = { "SET_RUNNING",	   "SET_WALKING",	"SET_NOAVOID",		 "SET_CROUCHED",
+								  "SET_SABERACTIVE",   "SET_MORELIGHT", "SET_CHASE_ENEMIES", "SET_LOOK_FOR_ENEMIES",
+								  "SET_NO_RESPONSE",   "SET_NO_GROUPS", "SET_ALT_FIRE",		 "SET_DONT_FLEE",
+								  "SET_USE_CP_NEAREST" };
+	for ( const char *flag : flags ) {
+		if ( !idStr::Icmp( field, flag ) ) {
+			return immediateSet_t::ActorOrder;
+		}
+	}
+	return ScriptRequiresBoolean( field ) ? immediateSet_t::ActorOrder : immediateSet_t::Unsupported;
+}
+
 // Q3_SetBehaviorSet stores the authored path. Keep it alongside the
 // validated native callback so later GETs never expose a Q4 function name.
 // USE and DELAYED have receiver-specific bindings and are handled separately.

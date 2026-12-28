@@ -4,6 +4,11 @@
 #include "../mp/Player.h"
 
 namespace jkx {
+// The Academy release initializes modificationCount, not trackChange,
+// in this short table row. Only OpenJK broadcasts changes to this switch.
+static idCVar d_powerDuelPrint( "d_powerDuelPrint", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
+								"Print Academy arena win condition diagnostics on the server" );
+
 static idCVar duel_fraglimit( "duel_fraglimit", "10",
 							  CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESET,
 							  "Duel wins before changing maps (zero disables the limit)", 0, MP_PLAYER_MAXWINS );

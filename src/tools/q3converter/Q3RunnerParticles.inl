@@ -335,13 +335,13 @@ static bool ExportRunnerArcs( assetSet_t &assets, const idStr &root, const char 
 	return !shader.IsEmpty( ) && media.Publish( true );
 }
 
-static bool ExportRunnerBeamTrail( assetSet_t &assets, const idStr &root, uint64_t &work, uint64_t &output,
-								   idList<idStr> &owned ) {
+static bool ExportRunnerBeamTrail( assetSet_t &assets, const idStr &root, const char *path, uint64_t &work,
+								   uint64_t &output, idList<idStr> &owned ) {
 	runnerStage_t beam[ 3 ], lights[ 2 ], bolts[ 2 ];
 	int			  count;
-	if ( !ReadRunnerGraph( assets, "effects/env/beam.efx", beam, count, work, true, false, true ) || count != 3 ||
-		 !beam[ 2 ].pointEmitter || beam[ 2 ].refCount || !beam[ 2 ].physics || !beam[ 2 ].expensivePhysics ||
-		 !beam[ 2 ].impactKills || beam[ 2 ].emitFx.Icmp( "env/beam_lights" ) ||
+	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", beam, count, work, true, false, true ) ||
+		 count != 3 || !beam[ 2 ].pointEmitter || beam[ 2 ].refCount || !beam[ 2 ].physics ||
+		 !beam[ 2 ].expensivePhysics || !beam[ 2 ].impactKills || beam[ 2 ].emitFx.Icmp( "env/beam_lights" ) ||
 		 !ReadRunnerGraph( assets, "effects/env/beam_lights.efx", lights, count, work ) || count != 2 ||
 		 !lights[ 0 ].light || !lights[ 1 ].play || lights[ 1 ].refCount != 1 ||
 		 lights[ 1 ].refs[ 0 ].Icmp( "env/beam_bolts" ) ||

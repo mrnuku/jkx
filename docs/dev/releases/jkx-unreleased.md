@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Classic Controls keeps your selected game when you return from Setup or load a save. Fresh conversions restore more reactor beams, ship explosions and environmental effects.
 - Classic campaign controls now include Mouse/Joystick and Other, with descriptions, sensitivity and stick dead zone sliders, and weapon switching preferences.
 - Fresh conversion restores water and slime splashes, thruster impacts and scripted background loops. Academy multiplayer infantry use the scoped disruptor firing pose.
 - Campaign key bindings now follow each game’s original sections in Classic. Mouse and controller settings remain available on the device page.

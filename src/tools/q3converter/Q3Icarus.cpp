@@ -1160,10 +1160,7 @@ static bool ServerCombatOrder( const char *field ) {
 }
 
 static bool CampaignDamageGuard( const char *field ) {
-	return AsciiEqual( field, "set_invincible" ) || AsciiEqual( field, "set_no_impact_damage" ) ||
-		   AsciiEqual( field, "set_shields" ) || AsciiEqual( field, "set_dismemberable" ) ||
-		   AsciiEqual( field, "set_vampire" ) || AsciiEqual( field, "set_force_invincible" ) ||
-		   AsciiEqual( field, "set_dmg_by_heavy_weap_only" ) || AsciiEqual( field, "set_shielded" );
+	return jkx::ImmediateScriptField( field, false, false ) == jkx::immediateSet_t::ActorValue;
 }
 
 static bool SpeechField( const char *field ) {
@@ -3227,30 +3224,34 @@ struct computedOperand_t {
 // GetSet accepts GET in the name position too. Pass source names separately
 // from literals so "GET:..." in an authored value cannot turn into a lookup.
 static bool FormatComputedField( const icarusView_t &script, const icarusInstruction_t &instruction,
-								 char ( &line )[ 384 ], bool taskBody, bool arena, computedOperand_t *worker = NULL ) {
+								 char ( &line )[ 384 ], bool taskBody, bool arena, computedOperand_t *worker = NULL,
+								 const char *fixed = NULL ) {
 	if ( instruction.opcode != ID_SET || instruction.flags ||
 		 ( instruction.memberCount != 4 && instruction.memberCount != 6 &&
 		   ( instruction.memberCount < 7 || instruction.memberCount > 13 || !( instruction.memberCount & 1 ) ) ) ) {
 		return false;
 	}
-	const char *name =
-		ScriptOperand( ReadTypedGet( script, instruction, TK_STRING, instruction.memberCount ), TK_STRING, arena );
+	const char *name  = fixed ? fixed
+							  : ScriptOperand( ReadTypedGet( script, instruction, TK_STRING, instruction.memberCount ),
+											   TK_STRING, arena );
+	const int	first = fixed ? 1 : 3;
+	const int	count = instruction.memberCount;
 	icarusMember_t operand;
-	if ( !name || !script.ReadMember( instruction, 3, operand ) ) {
+	if ( !name || !script.ReadMember( instruction, first, operand ) ) {
 		return false;
 	}
 	const char *value = operand.Text( );
 	const char *mode  = "L";
 	char		number[ 224 ];
 	char		args[ 3 ][ 72 ];
-	if ( instruction.memberCount == 6 && operand.type == ID_RANDOM ) {
-		if ( !SpatialComponents( script, instruction, arena, args, 3, 1 ) ) {
+	if ( count == first + 3 && operand.type == ID_RANDOM ) {
+		if ( !SpatialComponents( script, instruction, arena, args, first, 1 ) ) {
 			return false;
 		}
 		mode  = "R";
 		value = args[ 0 ];
-	} else if ( instruction.memberCount == 6 && operand.type == ID_TAG ) {
-		value = SpatialTag( script, instruction, 3, mode );
+	} else if ( count == first + 3 && operand.type == ID_TAG ) {
+		value = SpatialTag( script, instruction, first, mode );
 	} else if ( instruction.memberCount > 7 ) {
 		if ( operand.type != TK_VECTOR || operand.length != 4 ||
 			 ReadU32( operand.data ) != EncodedIdentifier( TK_VECTOR ) ||
@@ -3261,12 +3262,12 @@ static bool FormatComputedField( const icarusView_t &script, const icarusInstruc
 		idStr::snPrintf( number, sizeof( number ), "%s|%s|%s", args[ 0 ], args[ 1 ], args[ 2 ] );
 		mode  = "X";
 		value = number;
-	} else if ( instruction.memberCount == 6 ) {
+	} else if ( count == first + 3 ) {
 		value					  = NULL;
 		const int		  types[] = { TK_FLOAT, TK_STRING, TK_VECTOR };
 		const char *const modes[] = { "F", "S", "V" };
 		for ( int i = 0; i < 3; ++i ) {
-			value = ScriptOperand( ReadTypedGet( script, instruction, types[ i ], 6, 3 ), types[ i ], arena );
+			value = ScriptOperand( ReadTypedGet( script, instruction, types[ i ], count, first ), types[ i ], arena );
 			if ( value ) {
 				mode = modes[ i ];
 				break;
@@ -3305,6 +3306,12 @@ static bool FormatComputedField( const icarusView_t &script, const icarusInstruc
 	}
 	if ( !ScriptText( value ) ) {
 		return false;
+	}
+	if ( fixed ) {
+		const int length = idStr::snPrintf(
+			line, sizeof( line ), "\tif ( !owner.jkxSetScriptField( \"VALUE:%s:%s\", \"%s\" ) ) { return%s; }\n", mode,
+			name, value, taskBody ? " 0" : "" );
+		return length > 0 && length < int( sizeof( line ) );
 	}
 	if ( worker ) {
 		worker->mode = *mode;
@@ -3370,6 +3377,9 @@ static bool FormatActorExpression( const icarusView_t &script, const icarusInstr
 								   char ( &line )[ 384 ], bool taskBody, bool arena ) {
 	if ( !field || op.memberCount != 4 || op.opcode != ID_SET || op.flags ) {
 		return false;
+	}
+	if ( jkx::ImmediateScriptField( field, script.AcademySource( ), arena ) != jkx::immediateSet_t::Unsupported ) {
+		return FormatComputedField( script, op, line, taskBody, arena, NULL, field );
 	}
 	const char *source = NULL;
 	if ( ActorNumberField( field ) || ( !arena && ActivationNumber( field ) ) ) {
@@ -6509,7 +6519,8 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			const char *play = NULL;
 			supported		 = AnimationParameter( script, op, play ) != 0;
 		} else if ( op.opcode == ID_SET && op.memberCount == 4 && script.ReadMember( op, 0, first ) && first.Text( ) &&
-					( ActorNumberField( first.Text( ) ) || AsciiEqual( first.Text( ), "set_origin" ) ||
+					( jkx::ImmediateScriptField( first.Text( ), true, true ) != jkx::immediateSet_t::Unsupported ||
+					  ActorNumberField( first.Text( ) ) || AsciiEqual( first.Text( ), "set_origin" ) ||
 					  AsciiEqual( first.Text( ), "set_angles" ) || AsciiEqual( first.Text( ), "set_copy_origin" ) ) ) {
 			char line[ 384 ];
 			supported = FormatActorExpression( script, op, first.Text( ), line, false, true );

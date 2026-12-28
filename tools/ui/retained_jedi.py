@@ -866,6 +866,12 @@ def _campaign_layers(academy):
 
 def campaign_bindings(doc, root):
     """PC controls.menu uses section-local rows. Keep the gaps between action families."""
+    doc.state["jk.deviceTitle"] = {"type": "number", "initial": 0}
+    doc.state["jk.route"] = {"type": "string", "initial": ""}
+    doc.session("campaignMenu", "campaignMenu")
+    doc.events["jkReturnDevices"] = [{"op": "if", "condition": _eq(_s("jk.bindTitle"), 3),
+        "then": [{"op": "focus", "control": "jk3-bindings-devices"}],
+        "else": [{"op": "focus", "control": "jk2-bindings-devices"}]}]
     doc.state["jk.bindTitle"] = {"type": "number", "initial": 0}
     doc.state["jk.bindGroup"] = {"type": "number", "initial": 0}
     title = _s("jk.bindTitle")
@@ -989,7 +995,9 @@ def campaign_bindings(doc, root):
                      (1, 102, 128, (0, 1, 2, 4, 6, 7, 8, 9, 11)), (0, 3, 5, range(10)),
                      (4, 202, 228, (1, 2, 3, 4, 5, 7, 8, 9)), (5, 204, 244, (1, 3, 4, 5, 6))])
         if not ja:
-            layers.append(_emblem(doc, prefix + "logo", visible, rect(-123, 48, 400, 400)))
+            layers.insert(4, _emblem(doc, prefix + "logo", visible, rect(-123, 48, 400, 400)))
+            for layer, intensity in ((layers[3], .5), (layers[5], .25)):
+                layer["properties"]["image-color"] = colour([intensity, intensity, intensity, 1])
         sections.extend([(7, 300, 0, ()), (6, 204 if ja else 206, 246, (3,) if ja else ())])
         for pos, (section, heading, first, lines) in enumerate(sections):
             tab = prefix + str(section)
@@ -1023,13 +1031,45 @@ def campaign_bindings(doc, root):
             panel = tab + "-panel"
             layers.append(group(panel, {**FULL, "display": keyword("none")}, rows))
             doc.bind(panel + ".show", panel, "display", _sel(_eq(_s("jk.bindGroup"), section), "block", "none"))
-        for action, key, x, steps in (
-                ("back", "#str_91209000" if ja else "#str_230045", 59 if ja else 115, [{"op": "action", "action": "back"}]),
-                ("devices", "#str_200083", 410, [{"op": "setState", "values": {"jk.bindTitle": 0}},
-                                                        *doc.events["tab_mouse"], {"op": "focus", "control": "tab-mouse"}])):
-            name = prefix + action
-            layers.append(button(name, rect(x, 444, 210, 26), [
-                text(name + "-label", key, rect(0, 0, 210, 25), idle, size=21)], steps))
+        # The toolbar is independent of the lower binding groups. The
+        # active Controls item is decorative, including in Outcast.
+        x = (7, 170, 340, 502) if ja else (115, 245, 375, 505)
+        y = 126 if ja else 115
+        bar = 91209400 if ja else 90069400
+        start = 91210900 if ja else 90070900
+        top = [("new", start, x[0], y), ("load", bar + 2, x[1], y),
+               ("controls", bar + 4, x[2], y), ("settings", bar + 6, x[3], y),
+               ("exit", bar + 8, 255 if ja else 115, 444)]
+        if ja:
+            top.append(("back", 91210100, 59, 444))
+        for route, key, left, line in top:
+            name = prefix + route
+            current = route == "controls"
+            glow = picture(name + "-glow", "", {**FULL, "opacity": number(1 if current else 0),
+                                                "pointer-events": keyword("none")}, fit="fill")
+            doc.bind(name + ".glow", glow["id"], "image", _sel(visible, f"q4-decl/jk{game}/controls/menu_buttonback", ""))
+            caption = text(name + "-label", f"#str_{key}", rect(0, (24 - pitch) / 2, 130, pitch),
+                           [1, 1, 1, 1] if current else tint, size=20)
+            box = rect(left, line, 130, 24)
+            if current:
+                layers.append(group(name, box, [glow, caption]))
+                continue
+            states = doc.states(name, {
+                state: [(glow["id"], "opacity", number(1 if active else 0)),
+                        (caption["id"], "color", colour([1, 1, 1, 1] if active else tint))]
+                for state, active in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+            })
+            doc.events[name] = [{"op": "setState", "values": {"jk.route": route}},
+                                {"op": "action", "action": "back" if route == "back" else "campaignMenu"}]
+            layers.append(describe(group(name, box, [glow, caption], control={
+                "role": "button", "label": f"#str_{key}", "states": states, "event": name}), key + 1, False))
+
+        # Keep access to native device calibration outside Raven's tabs.
+        name = prefix + "devices"
+        layers.append(button(name, rect(410, 444, 210, 26), [
+            text(name + "-label", "#str_200083", rect(0, 0, 210, 25), idle, size=21)], [
+                {"op": "setState", "values": {"jk.deviceTitle": game, "jk.bindTitle": 0}},
+                *doc.events["tab_mouse"], {"op": "focus", "control": "tab-mouse"}]))
         frame = prefix + "page"
         root["children"].append(group(frame, {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
             "margin-left": length(-480), "overflow": keyword("hidden"), "display": keyword("none")}, layers))
@@ -1413,7 +1453,7 @@ def setup_pages(doc, stock_nodes):
     doc.events["jk-reset-yes"] = [{"op": "call", "event": "jk-reset-hide"},
                                   {"op": "action", "action": "settingsDefaults"}]
     doc.events["onDeactivate"].append({"op": "call", "event": "jk-reset-hide"})
-    for route in ("new", "load", "exit", "back"):
+    for route in ("new", "load", "controls", "exit", "back"):
         doc.events["jk-setup-" + route] = [{"op": "setState", "values": {"jk.route": route}},
                                            {"op": "action", "action": "back"}]
     doc.state["jk.driver"] = {"type": "boolean", "initial": False}
@@ -1515,7 +1555,7 @@ def setup_pages(doc, stock_nodes):
         y = 126 if ja else 115
         button("new", start, start + 1, (x[0], y, 130, 24))
         button("load", bar + 2, bar + 3, (x[1], y, 130, 24))
-        button("controls", bar + 4, bar + 5, (x[2], y, 130, 24), action="settingsControls")
+        button("controls", bar + 4, bar + 5, (x[2], y, 130, 24))
         nodes.extend([art(prefix + "current", "menu_buttonback", rect(x[3], y, 130, 24)),
                       caption(prefix + "setup", bar + 6, rect(x[3], y + 4, 130, 16), white)])
         if ja:

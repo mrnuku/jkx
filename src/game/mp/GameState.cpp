@@ -1501,8 +1501,11 @@ bool rvGameState::CheckExitRulesMP( ) {
 						   tied ) ) {
 		return true;
 	}
+	using jkx::exitReasonJK3MP_t;
+	exitReasonJK3MP_t reason = exitReasonJK3MP_t::Other;
 	if ( gameLocal.mpGame.TimeLimitHit( ) ) {
 		gameLocal.mpGame.PrintMessageEvent( -1, MSG_TIMELIMIT );
+		reason = exitReasonJK3MP_t::Time;
 	} else if ( powerDuel ) {
 		if ( !static_cast<rvDuelGameState *>( this )->PowerDuelOver( ) ) {
 			return true;
@@ -1519,9 +1522,12 @@ bool rvGameState::CheckExitRulesMP( ) {
 			if ( score < limit ) {
 				return true;
 			}
+			reason = exitReasonJK3MP_t::Kills;
 			if ( gameLocal.IsTeamGame( ) ) {
 				const int team = gameLocal.mpGame.GetScoreForTeam( TEAM_MARINE ) >= limit ? TEAM_MARINE : TEAM_STROGG;
 				gameLocal.mpGame.PrintMessageEvent( -1, ctf ? MSG_CAPTURELIMIT : MSG_FRAGLIMIT, team );
+				reason = ctf ? exitReasonJK3MP_t::Other
+							 : ( team == TEAM_MARINE ? exitReasonJK3MP_t::Red : exitReasonJK3MP_t::Blue );
 			} else if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || gameLocal.gameType != GAME_DUEL ||
 						limit > 1 ) {
 				idPlayer *leader = gameLocal.mpGame.FragLeader( );
@@ -1529,7 +1535,14 @@ bool rvGameState::CheckExitRulesMP( ) {
 					gameLocal.mpGame.PrintMessageEvent( -1, MSG_FRAGLIMIT, leader->entityNumber );
 				}
 			}
+		} else {
+			reason = exitReasonJK3MP_t::DuelWins;
 		}
+	}
+	const char *message =
+		jkx::ExitDiagnosticJK3MP( gameLocal.GameVariant( ), jkx::d_powerDuelPrint.GetInteger( ) != 0, reason );
+	if ( message ) {
+		common->Printf( "POWERDUEL WIN CONDITION: %s\n", message );
 	}
 	fragLimitTimeout = jkx::IntermissionQueuedMP( gameLocal.time );
 	return true;
