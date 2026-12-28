@@ -50,7 +50,7 @@ enum class immediateSet_t {
 	HandProp,
 	Vehicle,
 	SecurityKey,
-	Offhand,
+	SaberHilt,
 	Music,
 	ServerWarning
 };
@@ -230,8 +230,8 @@ inline immediateSet_t ImmediateScriptField( const char *field, bool academy, boo
 		if ( !idStr::Icmp( field, "SET_SECURITY_KEY" ) ) {
 			return immediateSet_t::SecurityKey;
 		}
-		if ( !idStr::Icmp( field, "SET_SABER2" ) ) {
-			return immediateSet_t::Offhand;
+		if ( !idStr::Icmp( field, "SET_SABER1" ) || !idStr::Icmp( field, "SET_SABER2" ) ) {
+			return immediateSet_t::SaberHilt;
 		}
 	}
 	if ( !idStr::Icmp( field, "SET_SCALE" ) ) {

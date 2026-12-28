@@ -132,6 +132,42 @@ void jkxNPC::RemoveScriptOffhandJK3( ) {
 	}
 }
 
+void jkxNPC::RefreshScriptSaberJK3( int slot, bool remove ) {
+	if ( remove && slot == 2 ) {
+		RemoveScriptOffhandJK3( );
+		return;
+	}
+	const bool jedi = IsType( jkxJedi::Type );
+	if ( remove ) {
+		RemoveScriptOffhandJK3( );
+		spawnArgs.SetBool( "saber_equipped", false );
+		spawnArgs.SetBool( "saber_active", false );
+		spawnArgs.SetInt( "sab_maxChain", 0 );
+		spawnArgs.SetBool( "sithSword", false );
+		spawnArgs.Delete( "saber_tint" );
+	} else {
+		SetNPCBladeTint( spawnArgs );
+		const int style = NPCProfileStyleJK3(
+			spawnArgs, spawnArgs.GetInt( "saberAnimLevel", spawnArgs.GetString( "saber_style", "1" ) ) );
+		spawnArgs.SetInt( "saber_style", style );
+		spawnArgs.SetBool( "saber_equipped", true );
+		spawnArgs.SetBool( "saber_active", true );
+	}
+	// This is an equipment change, not Pickup_Weapon. Never grant ammo or
+	// replace the scripted NPC's weapon selection or behavior.
+	if ( jedi ) {
+		static_cast<jkxJedi *>( this )->RefreshPickupHilts( false );
+	} else {
+		ClearPickupHilts( );
+		if ( !remove ) {
+			idAnimatedEntity *weapon = CreateSaberHilts( );
+			if ( weapon ) {
+				spawnArgs.SetInt( "pickupHilt", gameLocal.GetSpawnId( weapon ) );
+			}
+		}
+	}
+}
+
 static bool SelectNPCHiltJK3( idDict &args, const idDict &item, bool had ) {
 	const char	 *type		 = item.GetString( "saberType" );
 	const bool	  player	 = !idStr::Icmp( type, "player" );

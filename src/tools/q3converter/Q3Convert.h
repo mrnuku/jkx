@@ -17,6 +17,8 @@ bool RunJobs( const char *path, const char *retail, campaignOutput_t *output );
 #ifdef JKX_SETUP
 bool InstallTitle( const char *title, const char *base, const char *destination );
 #endif
+bool TranslateBehavior( const char *path, const char *stem, bool academy, bool arena, bool declarations,
+						void ( *emit )( void *, const char *, int ), void *context );
 void Convert_f( const idCmdArgs &args );
 }
 #endif

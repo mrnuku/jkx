@@ -136,8 +136,8 @@ static bool ReadScriptTextOperand( const idEntity &owner, const char *name, idSt
 }
 
 // The script may supply a retail path, never a native function name. Only
-// public callbacks emitted with this map can enter the receiver's namespace.
-static const char *FindBehaviorProgram( const idStr &program ) {
+// the converter may publish the public entry point for a new program.
+static idStr FindBehaviorProgram( const idStr &program ) {
 	if ( program.IsEmpty( ) || !program.Icmp( "NULL" ) || !program.Icmp( "NONE" ) || !program.Icmp( "DEFAULT" ) ) {
 		return "";
 	}
@@ -152,11 +152,30 @@ static const char *FindBehaviorProgram( const idStr &program ) {
 		key += ".ibi";
 	}
 	const char *function = gameLocal.world->spawnArgs.GetString( key );
-	if ( !*function ) {
-		// A missing program must not leave the old callback armed.
-		gameLocal.Warning( "ICARUS behavior '%s' was not linked for this map", program.c_str( ) );
+	if ( *function ) {
+		return function;
 	}
-	return function;
+	const bool academy = gameLocal.world->GetGameTitle( ) == jkx::GAME_JK3;
+	if ( !gameLocal.isClient &&
+		 ( academy || ( !gameLocal.isMultiplayer && gameLocal.world->GetGameTitle( ) == jkx::GAME_JK2 ) ) ) {
+		idStr file = academy ? "scripts/jk3/" : "scripts/jk2/";
+		file += key.c_str( ) + strlen( "scriptBinding_scripts/" );
+		file.ToLower( );
+		idProgram &scripts = gameLocal.program;
+		int		   index   = 0;
+		while ( index < scripts.NumFilenames( ) && file.IcmpPath( scripts.GetFilename( index ) ) ) {
+			++index;
+		}
+		if ( index < scripts.NumFilenames( ) || scripts.CompileFile( file, false ) ) {
+			const idStr name = va( "%sicarus_late_%d", academy ? "jk3::" : "", index );
+			if ( scripts.FindFunction( name ) ) {
+				return name;
+			}
+		}
+	}
+	// A missing program must not leave the old callback armed.
+	gameLocal.Warning( "ICARUS behavior '%s' was not linked for this map", program.c_str( ) );
+	return "";
 }
 
 static const char *ScriptBehaviorKey( const idEntity &owner, const char *field ) {
@@ -449,16 +468,12 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 					Event_SecurityKey( value );
 					idThread::ReturnInt( 1 );
 					return;
-				case jkx::immediateSet_t::Offhand:
-					// WP_SetSaber removes the second saber only for these two
-					// names. A replacement has to install its own .sab profile.
-					if ( idStr::Icmp( value, "none" ) && idStr::Icmp( value, "remove" ) ) {
-						gameLocal.Warning( "JKX_ICARUS_UNSUPPORTED %s '%s'", field, value );
-						idThread::ReturnInt( 0 );
-						return;
-					}
-					argument = 0;
-					break;
+				case jkx::immediateSet_t::SaberHilt:
+					// WP_SetSaber ignores a receiver without client state.
+					idThread::ReturnInt(
+						!IsType( idActor::Type ) ||
+						jkx::SetScriptSaberJK3( static_cast<idActor &>( *this ), field[ 9 ] - '0', value ) );
+					return;
 				case jkx::immediateSet_t::Music: {
 					// Q3_SetMusicState leaves the previous request intact for
 					// a value outside DMSTable.
@@ -820,7 +835,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		if ( copiedSlot ) {
 			binding = spawnArgs.GetString( copiedSlot );
 		} else {
-			binding = !program.Icmpn( "bs_", 3 ) ? program.c_str( ) : FindBehaviorProgram( program );
+			binding = !program.Icmpn( "bs_", 3 ) ? program : FindBehaviorProgram( program );
 		}
 		value = binding.c_str( );
 	} else if ( computed ) {
@@ -837,7 +852,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			idThread::ReturnInt( 1 );
 			return;
 		} else {
-			binding = !program.Icmpn( "bs_", 3 ) ? program.c_str( ) : FindBehaviorProgram( program );
+			binding = !program.Icmpn( "bs_", 3 ) ? program : FindBehaviorProgram( program );
 		}
 		value = binding.c_str( );
 	}

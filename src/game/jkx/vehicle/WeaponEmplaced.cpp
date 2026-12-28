@@ -57,16 +57,22 @@ static int EmplacedShootThink( idDict &weapon, const rvVehicle &gun, const idAct
 }
 
 void jkxWeaponEmplaced::RunPostPhysics( ) {
-	if ( !IsActive( ) || !position->IsOccupied( ) ||
-		 ( position->mInputCmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) == 0 || gameLocal.time < nextFireTime ) {
+	if ( !IsActive( ) || !position->IsOccupied( ) ) {
 		return;
 	}
 	idActor	  *driver = position->GetDriver( );
-	const bool npc	  = driver && !driver->IsType( idPlayer::Type );
-	// A target_give can modify the driver's shared reserve while mounted.
-	if ( driver && !gameLocal.isMultiplayer && driver->spawnArgs.FindKey( "ammo_emplaced" ) ) {
-		currentAmmo = driver->spawnArgs.GetInt( "ammo_emplaced" );
+	// SET_WEAPON and target_give write the same driver reserve. The seat
+	// HUD needs the new count even during a cooldown or with no trigger.
+	if ( driver && !gameLocal.isMultiplayer ) {
+		int reserve;
+		if ( driver->spawnArgs.GetInt( "ammo_emplaced", "0", reserve ) ) {
+			currentAmmo = reserve;
+		}
 	}
+	if ( ( position->mInputCmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) == 0 || gameLocal.time < nextFireTime ) {
+		return;
+	}
+	const bool npc = driver && !driver->IsType( idPlayer::Type );
 	if ( npc ) {
 		currentAmmo = jkx::EmplacedReserve( parent->GetGameTitle( ) == jkx::GAME_JK3, currentAmmo );
 	}

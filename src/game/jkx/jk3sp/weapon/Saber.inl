@@ -5,6 +5,7 @@
 
 static const char *PlayerRearAttack( idPlayer &player, int style, bool crouch );
 #include "../../sp/script/ScriptAnimation.h"
+#include "../../sp/script/Equipment.h"
 #include "../../ai/NPC.h"
 
 // Academy SP equipment. The player owns the saved selection independently of weapon switches.
@@ -155,6 +156,67 @@ int SaberStyleJK3( const idPlayer &actor ) {
 	const int	  pending	= args.GetInt( "sab_singleStyle" );
 	const int	  requested = StyleBitSP( pending ) ? pending : InitialSingleStyleJK3( 0, SaberStylesKnown( args ) );
 	return SelectStyleSP( PlayerHiltStyles( actor ), requested, args.GetInt( "sab_style" ) );
+}
+
+bool SetScriptSaberJK3( idActor &actor, int slot, const char *name ) {
+	const bool player = actor.IsType( idPlayer::Type );
+	if ( gameLocal.isMultiplayer || actor.GetGameTitle( ) != GAME_JK3 || ( slot != 1 && slot != 2 ) ||
+		 ( !player && !actor.IsType( jkxNPC::Type ) ) ) {
+		return false;
+	}
+	const bool	  clear = !idStr::Icmp( name, "none" ) || !idStr::Icmp( name, "remove" );
+	const idDict *def	= clear ? NULL : SaberDefinition( name );
+	if ( !clear && !ValidHilt( def ) ) {
+		gameLocal.Warning( "ICARUS: missing Academy saber '%s' on %s", name, actor.GetName( ) );
+		return false;
+	}
+	idDict &args = actor.spawnArgs;
+	if ( player ) {
+		InitSabers( static_cast<idPlayer &>( actor ) );
+	}
+	// WP_SetSaber teaches the requested style even if a two-handed
+	// replacement must then be removed from the left hand.
+	if ( def ) {
+		const char *known = player ? "sab_stylesKnown" : "saberStylesKnown";
+		args.SetInt( known, args.GetInt( known ) | HiltStylesLearnedJK3( def ) );
+	}
+	const bool remove  = clear || ( slot == 2 && def->GetBool( "twoHanded" ) );
+	const bool primary = slot == 1;
+	jkxSaberMoveController::InvalidateHeldPose( actor, primary, !primary || remove );
+	const char *key = player ? primary ? "sab_primary" : "sab_secondary" : primary ? "saber" : "saber2";
+	if ( !remove || player ) {
+		args.Set( key, remove ? "" : name );
+	} else {
+		args.Delete( key );
+	}
+	for ( int i = 1; i <= 8; ++i ) {
+		args.Delete( va( "sab_color%d_%d", slot, i ) );
+		args.Delete( va( "sab_finish%d_%d", slot, i ) );
+	}
+	if ( !remove ) {
+		const idDict defaults;
+		PickupSaberColorsJK3( args, defaults, def, slot );
+	}
+	if ( !player ) {
+		static_cast<jkxNPC &>( actor ).RefreshScriptSaberJK3( slot, remove );
+		return true;
+	}
+	idPlayer &owner = static_cast<idPlayer &>( actor );
+	args.SetInt( primary ? "sab_mask1" : "sab_mask2", remove ? 0 : ( 1 << def->GetInt( "numBlades", "1" ) ) - 1 );
+	if ( primary ) {
+		args.SetInt( "sab_maxChain", remove ? 0 : def->GetInt( "maxChain" ) );
+		args.SetBool( "sab_removed", remove );
+	}
+	if ( remove ) {
+		jkxWeaponSaber::RemoveScriptOffhandJK3( owner );
+	} else {
+		if ( owner.weapon && owner.weapon->IsType( jkxWeaponSaber::Type ) ) {
+			static_cast<jkxWeaponSaber *>( owner.weapon )->SetSaberActive( true );
+		}
+		args.SetBool( "saber_active", true );
+		args.SetInt( "sab_style", SaberStyleJK3( owner ) );
+	}
+	return true;
 }
 
 static bool TryingKataAttackJK3( const idPlayer &actor ) {

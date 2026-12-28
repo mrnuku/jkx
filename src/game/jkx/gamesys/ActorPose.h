@@ -15,6 +15,21 @@ constexpr float BodyRateMP( bool torso, bool rage, float legRate ) {
 	return rage && legRate != 1.0f ? 1.3f : legRate;
 }
 
+// Q3_SetLockAngle samples AUTO once on the receiver. OFF releases the
+// override even when the previous absolute yaw happened to be zero.
+struct legYawLockSP_t {
+	bool  locked;
+	float yaw;
+
+	constexpr float Offset( float viewYaw ) const {
+		return yaw - viewYaw;
+	}
+};
+
+constexpr legYawLockSP_t ScriptLegYawSP( bool off, bool automatic, float requested, float viewYaw ) {
+	return { !off, automatic ? viewYaw : requested };
+}
+
 // CG_PlayerLegsYawFromMovement turns back to forward faster than it
 // follows a stride. A nearly straight retreat uses the return rate.
 constexpr float LegTurnSP( float previous, float movement, bool moving, bool backwards, float speedScale ) {

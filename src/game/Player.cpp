@@ -13734,6 +13734,7 @@ bool idPlayer::EnterVehicle( idEntity* vehicle ) {
 		vrVehicleYawValid = false;
 		vrVehicleSeatPending = false;
 		const rvVehicle *entered = vehicleController.GetVehicle();
+		const bool		 emplaced = entered && entered->IsType( jkxEmplaced::Type );
 		const bool		 mount	 = entered && entered->IsType( jkxMount::Type );
 		const bool		 walker	 = mount && entered->spawnArgs.GetBool( "legacy_walker" );
 		const bool		 fighter = mount && static_cast<const jkxMount *>( entered )->Fighter( );
@@ -13745,17 +13746,19 @@ bool idPlayer::EnterVehicle( idEntity* vehicle ) {
 			// The native seat hides the existing character and supplies both
 			// guns. Neither gun needs an on-foot inventory bit or model swap.
 			spawnArgs.SetInt( "ammo_emplaced", jkxWeaponFire::AmmoMaximumSP( *entered, "ammo_emplaced", 999 ) );
+			spawnArgs.Delete( "balance_ammo_emplaced" );
 			spawnArgs.SetInt( "useTime", 250 );
+		}
+		// RunEmplacedWeapon restores the weapon held at use, not a pending
+		// portable selection. Keep the hidden weapon as that return slot.
+		const bool seatWeapon =
+			emplaced || walker || fighter || ( mount && entered->spawnArgs.FindKey( "riderWeapon" ) );
+		if ( seatWeapon ) {
 			spawnArgs.SetBool( "disruptor_zoom", false );
 			zoomed = false;
 			ResetWeaponSwitch( );
 		}
-		if ( fighter || ( mount && entered->spawnArgs.FindKey( "riderWeapon" ) ) ) {
-			spawnArgs.SetBool( "disruptor_zoom", false );
-			zoomed = false;
-			ResetWeaponSwitch( );
-		}
-		if ( weapon && mount && ( walker || fighter || entered->spawnArgs.FindKey( "riderWeapon" ) ) ) {
+		if ( weapon && seatWeapon ) {
 			// Boarding cancels a held on-foot charge. It must not release
 			// on dismount after the weapon has been hidden for several seconds.
 			StopFiring( );
@@ -14967,9 +14970,17 @@ void idPlayer::AdjustBodyAngles( void ) {
 				// Raven retains absolute leg yaw between samples. The native
 				// joint holds a relative offset, so subtract the view turn first.
 				const float prior = idMath::AngleNormalize180( legsYaw + oldViewYaw - viewAngles.yaw );
-				legsYaw	   = academySP && legsSpin ? 0.0f
-												   : jkx::LegTurnSP( prior, movementYaw, orientToMovement, !legsForward,
-																	 jkx::ForceMovementRate( *this ) );
+				// CG_PlayerAngles locks the legs in world space, independently
+				// of the view. Apply that offset before compensating the spine.
+				jkx::legYawLockSP_t lock;
+				lock.locked = spawnArgs.GetFloat( "lock_yaw", "0", lock.yaw );
+				if ( lock.locked ) {
+					legsYaw = idMath::AngleNormalize180( lock.Offset( viewAngles.yaw ) );
+				} else {
+					legsYaw = academySP && legsSpin ? 0.0f
+													: jkx::LegTurnSP( prior, movementYaw, orientToMovement,
+																	  !legsForward, jkx::ForceMovementRate( *this ) );
+				}
 				oldViewYaw = viewAngles.yaw;
 			} else if ( gameLocal.isNewFrame ) {
 				const float maxStep =

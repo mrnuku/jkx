@@ -162,6 +162,9 @@ bool jkx::GrantSeatWeaponSP( idActor &actor, int order ) {
 	// checks the player's lock. NPC reserves are assigned 999 directly.
 	actor.spawnArgs.SetInt( "ammo_emplaced",
 							player ? jkxWeaponFire::AmmoMaximumSP( actor, "ammo_emplaced", 999 ) : 999 );
+	// This is an assignment, not Add_Ammo. A previous negative pickup
+	// must not reappear after the last of the granted rounds is fired.
+	actor.spawnArgs.Delete( "balance_ammo_emplaced" );
 	const bool locked = player && actor.spawnArgs.GetBool( "lock_player_weapons" );
 	rvVehicle *ride	  = actor.GetVehicleController( ).GetVehicle( );
 	const bool driver = ride && ride->IsType( jkxMount::Type ) && ride->spawnArgs.GetBool( "legacy_walker" ) &&

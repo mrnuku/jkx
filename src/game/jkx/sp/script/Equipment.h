@@ -6,6 +6,7 @@ class idActor;
 
 namespace jkx {
 void ScriptWeaponChangeSP( idActor &actor );
+bool SetScriptSaberJK3( idActor &actor, int slot, const char *name );
 
 // Both WPTable lists include these three guns. They share AMMO_EMPLACED
 // but have no portable weapon slot. Keep 1-3 and 100+ for existing scripts.

@@ -48,6 +48,7 @@ public:
 	int ShotSpacingSP( ) const;
 	bool HasOffhandPistolJK3( ) const;
 	void MountPistolsJK3( );
+	void RefreshScriptSaberJK3( int slot, bool remove );
 	static void CheckVictoryScript( idEntity *attacker, idActor &victim );
 	int ScriptGaitFlags( ) const;
 

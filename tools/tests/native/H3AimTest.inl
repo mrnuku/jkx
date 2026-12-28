@@ -13,6 +13,10 @@ static_assert( jkx::BodyRateMP( false, true, 1.7f ) == 1.3f );
 static_assert( jkx::BodyRateMP( false, true, 1.0f ) == 1.0f );
 static_assert( jkx::BodyRateMP( false, false, 1.7f ) == 1.7f );
 
+static_assert( jkx::ScriptLegYawSP( false, true, 0, 37 ).Offset( 90 ) == -53 );
+static_assert( jkx::ScriptLegYawSP( false, false, 12, 90 ).Offset( 90 ) == -78 );
+static_assert( jkx::ScriptLegYawSP( false, false, 0, 90 ).locked );
+static_assert( !jkx::ScriptLegYawSP( true, false, 0, 90 ).locked );
 static_assert( jkx::LegTurnSP( 0, 150, true, true, 1 ) == -5 );
 static_assert( jkx::LegTurnSP( -20, 151, true, true, 1 ) == -10 );
 static_assert( jkx::LegTurnSP( 30, 0, false, false, 2 ) == 10 );

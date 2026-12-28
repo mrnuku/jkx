@@ -35,7 +35,30 @@ static void TestAcademyForceThrow( ) {
 		Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "forceThrow", &rejected, result ),
 			   "Academy actor command admitted to Outcast scripts" );
 	}
-	const char *const invalidFields[] = { "SET_FORCE_GRIP", "SET_FORCE_LIGHTNING", "SET_AGGRESSION", "SET_SABER2" };
+	// kor2/midboss_ls_2 assigns the Sith sword to a single receiver.
+	// Keep both numbered assignments as literal names in the VM.
+	for ( const char *field : { "SET_SABER1", "SET_SABER2" } ) {
+		const char	 *name		   = !strcmp( field, "SET_SABER1" ) ? "sith_sword" : "single_1";
+		unsigned char bytes[ 192 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, ravenIcarus::ID_SET, 2 );
+		offset					   = AddCameraFixtureText( bytes, offset, field );
+		offset					   = AddCameraFixtureText( bytes, offset, name );
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "hilt", &output, result ),
+			   field );
+		output.bytes.Append( 0 );
+		char expected[ 96 ];
+		idStr::snPrintf( expected, sizeof( expected ), "jkxSetScriptField( \"VALUE:L:%s\", \"%s\" )", field, name );
+		Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ), expected ) != NULL, field );
+		Check( !ArenaUseScript( view, result ), "campaign hilt in arena" );
+		testFile_t rejected;
+		Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "hilt", &rejected, result ),
+			   "campaign hilt in Outcast" );
+	}
+	const char *const invalidFields[] = { "SET_FORCE_GRIP", "SET_FORCE_LIGHTNING", "SET_AGGRESSION", "SET_SABER1",
+										  "SET_SABER2" };
 	for ( const char *field : invalidFields ) {
 		unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 		int offset = AddIcarusLoopFixtureBlock( bytes, 8, ravenIcarus::ID_SET, 2 );

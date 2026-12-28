@@ -76,7 +76,19 @@ bool idPlayer::SetScriptActorValue( const char *field, float value ) {
 		return false;
 	}
 	const int amount = int( value );
-	if ( !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" ) ) {
+	const bool unlock	 = !idStr::Icmp( field, "SET_LOCKYAW_OFF" );
+	const bool automatic = !idStr::Icmp( field, "SET_LOCKYAW_AUTO" );
+	if ( !gameLocal.isMultiplayer && ( unlock || automatic || !idStr::Icmp( field, "SET_LOCKYAW" ) ) ) {
+		if ( ( ( unlock || automatic ) && value != 0.0f ) || value < -360000.0f || value > 360000.0f ) {
+			return false;
+		}
+		const jkx::legYawLockSP_t lock = jkx::ScriptLegYawSP( unlock, automatic, value, viewAngles.yaw );
+		if ( lock.locked ) {
+			spawnArgs.SetFloat( "lock_yaw", idMath::AngleNormalize180( lock.yaw ) );
+		} else {
+			spawnArgs.Delete( "lock_yaw" );
+		}
+	} else if ( !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" ) ) {
 		if ( !gameLocal.isMultiplayer ) {
 			const char *key = !idStr::Icmp( field, "SET_FORWARDMOVE" ) ? "forced_forwardmove" : "forced_rightmove";
 			spawnArgs.SetInt( key, jkx::ScriptCommandByte( amount ) );

@@ -2360,6 +2360,42 @@ const function_t *idProgram::CompileFunction( const char *functionName, const ch
 	return FindFunction( functionName );
 }
 
+static void AppendBehaviorSource( void *context, const char *text, int length ) {
+	static_cast<idStr *>( context )->Append( text, length );
+}
+
+// idProgram saves filenames in compilation order. Rebuild the same private
+// stem on restore, even when two callbacks have identically named children.
+static bool CompileBehaviorFile( idProgram &program, const char *path, bool academy, bool fatal ) {
+	if ( !translateBehavior || gameLocal.isClient ) {
+		return false;
+	}
+	const idStr stem = va( "late_%d", program.NumFilenames( ) );
+	idStr		source;
+	// Each idCompiler starts a new preprocessor. Only reuse helper groups
+	// which have already been compiled by this map or a previous callback.
+	static const char *const helpers[][ 2 ] = { { "jkxIcarusWaitLocation", "JKX_NATIVE_MATCH_LOCATION" },
+												{ "jkxIcarusWaitFacing", "JKX_NATIVE_ACTOR_SET_EVENT" },
+												{ "jkxIcarusTeleport", "JKX_NATIVE_TELEPORT" },
+												{ "jkxIcarusSetAngles", "JKX_NATIVE_TAGGED_ORIGIN" },
+												{ "jkxIcarusRetryPlacement", "JKX_TASK_PLACEMENT" },
+												{ "jkxIcarusArenaFacing", "JKX_ARENA_FACING" },
+												{ "jkxIcarusStartLocation", "JKX_LOCATION_WORKER" },
+												{ "setActorCaptureGoal", "JKX_NATIVE_CAPTURE_GOAL" },
+												{ "jkxIcarusMusicState", "JKX_NATIVE_MUSIC_STATE" },
+												{ "jkxIcarusJoinNavGoal", "JKX_NATIVE_NAVGOAL_EVENT" } };
+	for ( const char *const( &group )[ 2 ] : helpers ) {
+		if ( program.FindFunction( group[ 0 ] ) ) {
+			source += va( "#define %s\n", group[ 1 ] );
+		}
+	}
+	if ( !translateBehavior( path + 12, stem, academy, gameLocal.IsMultiplayerMode( ),
+							 program.FindFunction( "jkxIcarusJoinGroup" ) != NULL, AppendBehaviorSource, &source ) ) {
+		return false;
+	}
+	return program.CompileText( path, source, false, fatal );
+}
+
 /*
 ================
 idProgram::CompileFile
@@ -2368,6 +2404,20 @@ idProgram::CompileFile
 #include "../awakening/MissionScripts.inl"
 
 bool idProgram::CompileFile( const char *filename, bool fatal ) {
+	if ( idStr::CheckExtension( filename, ".ibi" ) ) {
+		idStr path = filename;
+		path.BackSlashesToSlashes( );
+		const bool academy = !path.Icmpn( "scripts/jk3/", 12 );
+		if ( !academy && path.Icmpn( "scripts/jk2/", 12 ) ) {
+			return false;
+		}
+		for ( int i = 0; i < fileList.Num( ); ++i ) {
+			if ( !path.IcmpPath( fileList[ i ] ) ) {
+				return true;
+			}
+		}
+		return CompileBehaviorFile( *this, path, academy, fatal );
+	}
 	char *src;
 	bool result;
 	idStr missionSource;
@@ -2549,7 +2599,9 @@ bool idProgram::Restore( idRestoreGame *savefile ) {
 	}
 	for ( i = 0; i < num; i++ ) {
 		savefile->ReadString( scriptname );
-		CompileFile( scriptname );
+		if ( !CompileFile( scriptname ) ) {
+			return false;
+		}
 	}
 
 	savefile->ReadString( filename );	// cnicholson: Added unrestored var

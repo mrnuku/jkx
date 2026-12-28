@@ -1420,12 +1420,19 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		  AsciiEqual( field, "set_force_sight_level" ) );
 	const bool saberRank = AsciiEqual( field, "set_saber_throw" ) || AsciiEqual( field, "set_saber_defense" );
 	const bool fakePush	 = AsciiEqual( field, "set_force_push_fake" );
-	if ( script.AcademySource( ) && !arena && AsciiEqual( field, "set_saber2" ) ) {
-		// WP_SetSaber routes these two names to WP_RemoveSaber. A named
-		// replacement requires a hilt definition and cannot use this order.
+	if ( script.AcademySource( ) && !arena &&
+		 ( AsciiEqual( field, "set_saber1" ) || AsciiEqual( field, "set_saber2" ) ) ) {
 		const char *text = operand.Text( );
-		if ( !text || ( !AsciiEqual( text, "none" ) && !AsciiEqual( text, "remove" ) ) ) {
+		if ( !FloatVariableName( text ) ) {
 			return false;
+		}
+		// Keep the existing removal command. Names, including a primary
+		// removal, use the same receiver as a computed Q3_Set operand.
+		if ( !AsciiEqual( field, "set_saber2" ) || ( !AsciiEqual( text, "none" ) && !AsciiEqual( text, "remove" ) ) ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( !owner.jkxSetScriptField( \"VALUE:L:%s\", \"%s\" ) ) { return%s; }\n", field, text,
+							 taskBody ? " 0" : "" );
+			return true;
 		}
 		value = 0;
 	} else if ( script.AcademySource( ) && !arena &&

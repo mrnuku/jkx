@@ -1,6 +1,8 @@
 #include "src/game/jkx/sp/NPCFire.h"
 #include "src/game/jkx/jk3sp/ai/Infantry.h"
 #include "src/game/jkx/sp/script/Equipment.h"
+#include "src/game/jkx/sp/vehicle/WalkerDriver.h"
+#include "src/game/jkx/sp/vehicle/EmplacedPolicy.h"
 
 static_assert( jkx::ScriptAimSP( 0.99f ) == 0 && jkx::ScriptAimSP( 1 ) == 1 );
 static_assert( jkx::ScriptAimSP( 5.99f ) == 5 && jkx::ScriptAimSP( 6 ) == 0 );
@@ -35,6 +37,37 @@ constexpr bool ScriptSeatOrdersSP( bool academy ) {
 }
 
 static_assert( ScriptSeatOrdersSP( false ) && ScriptSeatOrdersSP( true ) );
+
+constexpr bool ScriptSeatHandoffSP( bool academy ) {
+	const int side	  = jkx::ScriptWeaponOrderSP( "WP_ATST_SIDE", academy );
+	const int main	  = jkx::ScriptWeaponOrderSP( "WP_ATST_MAIN", academy );
+	const int gun	  = jkx::ScriptWeaponOrderSP( "WP_EMPLACED_GUN", academy );
+	const int blaster = jkx::ScriptWeaponOrderSP( "WP_BLASTER", academy );
+	// A grant before boarding supplies the shared reserve. Ordinary grants
+	// on the chair retain its weapon even if the driver boarded empty-handed.
+	if ( jkx::EmplacedAmmo( 250, 12, 250 ) != 250 || jkx::ScriptWalkerRequestSP( gun, true, false ) ||
+		 jkx::ScriptWeaponSP( blaster ) != jkx::weapon_t::WP_BLASTER ||
+		 jkx::ScriptSelectionSP( false, true, false, false ) != jkx::scriptSelection_t::Seat ||
+		 jkx::ScriptSelectionSP( true, true, false, true ) != jkx::scriptSelection_t::Locked ) {
+		return false;
+	}
+	jkx::weaponSwitch_t change;
+	bool				active	 = false;
+	const bool			selected = jkx::ScriptWalkerRequestSP( side, true, false );
+	// The driver keeps the existing shot deadline. A locked main order
+	// during the drop cannot redirect the selected side bank.
+	return selected && !jkx::WalkerBankReadySP( change, active, selected, 99, 100, academy ) &&
+		   change.phase == jkx::weaponSwitchPhase_t::Ready &&
+		   !jkx::WalkerBankReadySP( change, active, selected, 100, 100, academy ) && !active &&
+		   !jkx::ScriptWalkerRequestSP( main, true, true ) &&
+		   !jkx::WalkerBankReadySP( change, active, selected, 300, 100, academy ) && active &&
+		   !jkx::WalkerBankReadySP( change, active, selected, 550, 100, academy ) &&
+		   jkx::WalkerBankReadySP( change, active, selected, 551, 100, academy ) &&
+		   jkx::WalkerBarrelSP( active, false ) == 3 && !jkx::WalkerAmmoAvailableSP( 0, 1 ) &&
+		   jkx::WalkerExitSP( academy, true, false ) == jkx::walkerExit_t::Select;
+}
+
+static_assert( ScriptSeatHandoffSP( false ) && ScriptSeatHandoffSP( true ) );
 static_assert( jkx::BobaAlternateCommandJK3( jkx::weapon_t::WP_BLASTER, true ) );
 static_assert( jkx::BobaAlternateCommandJK3( jkx::weapon_t::WP_DISRUPTOR, true ) );
 static_assert( !jkx::BobaAlternateCommandJK3( jkx::weapon_t::WP_ROCKET_LAUNCHER, false ) );
