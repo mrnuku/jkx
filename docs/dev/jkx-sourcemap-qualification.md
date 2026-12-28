@@ -1805,3 +1805,20 @@ baseline for unaffected mappings. All 12,087 stored targets resolved in that
 combined check. A separate token check covered 673 distinct ranges in changed
 files, accounting for raw string line endings. This was not a new whole-tree
 clangd scan. Fourteen translation units returned no diagnostic errors.
+
+## CL11 cleanup qualification
+
+The gameplay source is CL10 at b4d1201117 with schema 6 revision 665 (0d5d78a). The Windows x64 Release build used LLVM 23.1.7 and the jkx-stage target. SHA-256 matched the linked files for the client (5b20d3ca2978), dedicated server (a8a0b93b32fd), Vulkan renderer (8c359ee723b2) and game module (5c5782df226a1d26a25597dc6f5f5d8b2166a3812ed49933b3973e8f75669cb5). Runs used .install, muted isolated charge-light and prediction profiles, and no stock maps. An obsolete copy of automation.cfg lacked the copyright line and was set aside before the helper regenerated it. The two refused starts produced no gameplay evidence.
+
+Saber sweep, combat policy, Raven text and BSP executables passed. Python contracts passed for match ranking, bot goals, ownership includes, blockers, cleanup, physical ownership, sharing, reverse discovery and XL. These checks cover source and decision contracts separately from runtime behavior.
+
+| Exercise | Observed result | Boundary |
+|---|---|---|
+| Late binding and gait | Pit with Luke and Yavin1b with Rosh both saved and reloaded after binding. Both logged BOUND, REUSED, DELAYED, USE and CHILD once in order. | Combined jkx_late_behavior and jkx_player_gait inputs. Yavin used a test floor. These samples do not requalify remote foot clearance. |
+| Movement | Pit run 250, walk 126 and attacking run 212 units/s. Academy single, dual and staff runs reached 250 with BOTH_RUN2, BOTH_RUN_DUAL and BOTH_RUN_STAFF. Dual attack retained running legs at 211.9-212.0 with a separate torso attack. | Forward input only. |
+| jkx_script_seats.py --chair | Both campaigns completed lock, turn and unlock. Outcast fired three shots, transferred and released the seat with reserve 996. Academy completed hilt selection and clearance. | Scripted equipment and control handoff. |
+| jkx_npc_use.py | Both actor titles in Pit gave one voice reply, suppressed the duplicate and accepted a scripted use after cooldown. | Mixed actor dispatch on an Outcast map. |
+| jkx_jump_voice.py | FFA Raven and FFA2 replayed 88 and 87 jumping frames respectively at 80 ms latency, 10 ms jitter and 2% loss. Both vetoed the first request, accepted three distinct launches in one life and respected the sound setting. | Logged voice events on a muted client. |
+| jkx_initial_event_contract.py | Production writers passed independent byte checks for 46-byte enhancement and 19-byte drain, ordering, expiration, listen-local suppression and targeted versus broadcast delivery. | Synthetic corpse and seat payloads and an isolated event sink. Outer admission and network visibility require actual peers. |
+| jkx_academy_beasts.py | The Wampa grabbed both targets on Yavin1b. Rival health fell from 500 to 415. The player was released with health 100. | Controlled grab and drop, without a campaign encounter script. |
+| jkx_mp_prediction.py --contact | Two Outcast peers saw a server health sequence of 100, 40 and 35 with replicated minimum 35. Largest player baseline was 3,214 of 4,096 bits. | Pit test arena, authoritative saber hits. |

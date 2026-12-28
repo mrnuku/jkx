@@ -1262,3 +1262,7 @@ Both arenas use [BeginInitialEventMP](../../src/game/jkx/mp/InitialEvent.h "Begi
 ### CL9 Academy NPC replication
 
 NPC replica event and pose policy belongs to Academy arenas. The NPC translation unit still implements the SDK callbacks with their native base calls. Snapshot cycle offsets retain the existing Academy actor and channel predicates. Preserve payload size, field ordering, re-entry and stale cleanup (d6197583c4 and a8acd6c306).
+
+### CL11 baseline envelope and jump replay
+
+[Initial event contract](../../tools/tests/jkx_initial_event_contract.py) exercises the real write operations and replay branches with a recording sink. Join and transfer retain enhancement before drain. The [live runs](jkx-sourcemap-qualification.md#cl11-cleanup-qualification) separately establish jump rejection, replay and sound gating in both arenas. The synthetic body and seat buffers only establish envelope and recipient handling.

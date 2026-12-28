@@ -4432,3 +4432,7 @@ Both campaign g_active.cpp files restore view control through G_ClearViewEntity 
 ### CL9 arena script dispatch
 
 TargetScriptAuthority and ScriptReceiver admit both campaigns and authoritative Academy arena orders. The runner, field checks and target name lookup now follow those consumers. Preserve the arena sender, campaign named-enemy search and Academy SP pilot choice. The arena world runner fires once after 100 ms in d71d53e8 g_spawn.c, with the sender assigned in g_target.c. See c6c43d5d91 and 6364fae13e.
+
+### CL11 campaign callback replay
+
+Both titles resumed a pending script after save and reload in the [cleanup runs](jkx-sourcemap-qualification.md#cl11-cleanup-qualification). Late linking, reuse, delay, use and nested execution produced the same ordered markers on Pit and Yavin1b. The seat checks independently exercised locking, turning and control release.

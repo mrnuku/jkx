@@ -6701,3 +6701,7 @@ The campaign guards on Galak, the ceiling turret, Gonk and the mouse spawner pla
 ### CL9 capture and bolt ownership
 
 Both Academy modes share victim eligibility, release and contact policy. Campaign Wampa poses and arena Rancor replication have distinct consumers. The Galak Mech path still samples the same joints, so joint lookup, generic box queries and destructor cleanup remain shared. The NPC translation unit includes each capture fragment directly in the original order, then defines the destructor. This preserves declaration visibility and gives resolverator the actual class context for all four victim methods.
+
+### CL11 interaction checks
+
+The [staged runs](jkx-sourcemap-qualification.md#cl11-cleanup-qualification) exercised both actor titles in Pit and a Wampa in Yavin1b. The use cooldown blocked duplicate responses and allowed the subsequent scripted callback. Capture and release worked on both a player and an NPC. This leaves the Mark II interruption and pane-count sight boundaries to their own checks.
