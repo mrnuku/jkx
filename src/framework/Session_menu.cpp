@@ -11519,6 +11519,46 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 			return;
 		}
 		gui->SetStateInt( "play.demoUntil", 0 );
+		if ( command == "profile" && ( !academy || leaving ) ) {
+			return;
+		}
+		if ( academy && !leaving && ( command == "profile" || page == 7 ) ) {
+			const bool	edit   = command == "profile";
+			const int	stage  = gui->State( ).GetInt( "jk.stage" );
+			const idStr action = edit ? gui->State( ).GetString( "jk.action" ) : "leave";
+			if ( !game || ( page != 7 && action != "roster" ) ) {
+				return;
+			}
+			if ( page == 7 && !stage && ( !edit || action == "name" || action == "custom" || action == "next" ) ) {
+				// player.menu publishes the edited name on close, independently
+				// of a later cancellation in the character editor.
+				const idStr name = gui->State( ).GetString( "jk.playerName" );
+				if ( !name.IsEmpty( ) && name.Length( ) <= RETAINED_MP_NAME_BYTES ) {
+					cvarSystem->SetCVarString( "ui_name", name );
+					cvarSystem->SetCVarString( "gui_ui_name", name );
+				}
+			}
+			if ( action == "roster" ) {
+				gui->SetStateString( "jk.playerName", cvarSystem->GetCVarString( "ui_name" ) );
+				gui->SetStateString( "play.body", "" );
+				gui->SetStateInt( "play.deadline", 0 );
+			}
+			if ( !edit && stage == 2 ) {
+				gui->SetStateString( "jk.action", "leave" );
+				game->HandleMainMenuCommands( "jkArenaProfile", gui );
+			}
+			if ( edit ) {
+				game->HandleMainMenuCommands( "jkArenaProfile", gui );
+				if ( menuSoundWorld && action != "scrollHeads" && action != "name" ) {
+					menuSoundWorld->PlayShaderDirectly(
+						( action == "left" || action == "right" )	 ? "jk3/saber_menu/choose_hilt"
+						: ( action == "blade" || action == "other" ) ? "jk3/saber_menu/choose_blade"
+																	 : "sound/jk3/interface/button1" );
+				}
+				gui->StateChanged( common->GetPresentationTime( ) );
+				return;
+			}
+		}
 		if ( menuSoundWorld ) {
 			menuSoundWorld->PlayShaderDirectly( command == "exit"
 													? ( academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off" )
@@ -11595,7 +11635,14 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 		gui->StateChanged( common->GetPresentationTime( ) );
 		return;
 	}
-	if ( !idStr::Icmp(request,"multiplayerSetup") && OpenRetainedPlayerSetup(gui) ) {
+	if ( !idStr::Icmp( request, "multiplayerSetup" ) && gui->State( ).GetBool( "play.classic" ) &&
+		 gui->State( ).GetBool( "play.academy" ) && !gui->State( ).GetBool( "play.extended" ) ) {
+		gui->SetStateString( "play.command", "profile" );
+		gui->SetStateString( "jk.action", "roster" );
+		HandleRetainedMultiplayerPageRequest( gui, "multiplayerPanel" );
+		return;
+	}
+	if ( !idStr::Icmp( request, "multiplayerSetup" ) && OpenRetainedPlayerSetup( gui ) ) {
 		return;
 	}
 	if ( !idStr::Icmp( request, "multiplayerPreferences" ) && RetainedMpPreferencesAvailable() ) {

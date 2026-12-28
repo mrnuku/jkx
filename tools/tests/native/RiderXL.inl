@@ -1,7 +1,25 @@
+#include "src/game/jkx/ai/Flight.h"
 #include "src/game/jkx/jk3sp/vehicle/Animal.h"
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 #include "src/game/jkx/vehicle/Camera.h"
 #include "src/game/jkx/gamesys/View.h"
+
+namespace {
+constexpr jkx::controlledFlightSP_t scriptFlight = jkx::ControlledFlightSP( true, false, false );
+constexpr jkx::controlledFlightSP_t timedFlight	 = jkx::ControlledFlightSP( true, true, false );
+constexpr jkx::controlledFlightSP_t jetFlight	 = jkx::ControlledFlightSP( true, true, true );
+static_assert( scriptFlight == jkx::ControlledFlightSP( false, true, false ) );
+static_assert( scriptFlight == jkx::ControlledFlightSP( true, false, true ) );
+static_assert( jkx::FlightUpSP( scriptFlight, 96, 3 ) == 0 );
+static_assert( jkx::FlightUpSP( timedFlight, 96, 3 ) == 144 );
+static_assert( jkx::FlightUpSP( jetFlight, -96, 3 ) == -96 );
+static_assert( jkx::FlightDragSP( jetFlight, 2, .125f ) == .625f );
+static_assert( jkx::FlightDragSP( scriptFlight, 2, .125f ) == .75f );
+static_assert( jkx::FlightDragSP( timedFlight, 0, .125f ) == 1 );
+static_assert( jkx::FlightAccelerationSP( jetFlight, 0, 100, .125f ) == 100 );
+static_assert( jkx::FlightAccelerationSP( timedFlight, 0, 100, .125f ) == 12.5f );
+static_assert( jkx::FlightAccelerationSP( scriptFlight, 110, 100, .125f ) == 0 );
+}
 
 static_assert( jkx::WaterJumpLedgeJK3SP( 2, false, 1, 0, []( int h ) {
 	return h == 24;

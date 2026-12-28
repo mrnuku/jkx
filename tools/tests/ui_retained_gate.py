@@ -2267,6 +2267,26 @@ int main() {
             rules.Set("page5_5_1_desc", "#str_91210910");
         }
         Session_PublishMultiplayerSummaries(page, &s);
+        if (academy) {
+            vars["ui_name"]="Existing";
+            gameObject.publish = [](idUserInterface* gui) { gui->SetStateInt("play.page",7); };
+            s.HandleRetainedSessionRequest(page,"multiplayerSetup");
+            CHECK(gameObject.commands.back()=="jkArenaProfile" && state["jk.action"]=="roster");
+            CHECK(state["jk.playerName"]=="Existing" && !page->State().GetBool("setup.open"));
+            state["jk.playerName"]="Arena";
+            state["jk.action"]="custom";
+            panel("profile");
+            CHECK(vars["ui_name"]=="Arena" && vars["gui_ui_name"]=="Arena");
+            page->SetStateInt("jk.stage",2);
+            gameObject.publish=nullptr;
+            panel("play");
+            CHECK(state["jk.action"]=="leave" && state["play.page"]=="-1");
+            page->SetStateInt("jk.stage",0);
+        } else {
+            const auto prior = gameObject.commands.size();
+            panel("profile");
+            CHECK(gameObject.commands.size()==prior);
+        }
         panel("controls");
         auto* controls = s.guiRetainedControls;
         CHECK(s.guiActive == controls && controls && controls->State().GetBool("jk.arena"));

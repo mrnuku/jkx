@@ -40,8 +40,59 @@ enum class immediateSet_t {
 	Objective,
 	ForceRank,
 	Camera,
+	HandProp,
+	Vehicle,
+	SecurityKey,
+	Offhand,
+	Music,
 	ServerWarning
 };
+
+// Q3_AddLHandModel and Q3_AddRHandModel receive a GLM path, even when
+// the script obtained it indirectly. Never interpret it as a native def.
+inline int ScriptPropHand( const char *field ) {
+	if ( !idStr::Icmp( field, "SET_ADDLHANDBOLT_MODEL" ) || !idStr::Icmp( field, "SET_REMOVELHANDBOLT_MODEL" ) ) {
+		return 0;
+	}
+	return !idStr::Icmp( field, "SET_ADDRHANDBOLT_MODEL" ) || !idStr::Icmp( field, "SET_REMOVERHANDBOLT_MODEL" ) ? 1
+																												 : -1;
+}
+
+inline const char *ScriptHandProp( const char *field, const char *model, bool academy ) {
+	if ( !idStr::Icmpn( field, "SET_REMOVE", 10 ) ) {
+		return "none";
+	}
+	if ( !idStr::Icmp( model, "models/map_objects/cinematics/comlink.glm" ) ) {
+		return "comlink";
+	}
+
+	static const struct scriptProp_t {
+		bool		academy;
+		const char *model;
+		const char *name;
+	} props[] = { { true, "models/items/datapad.glm", "datapad" },
+				  { true, "models/weapons2/sith_scepter/sith_scepter_w.glm", "scepter" },
+				  { true, "models/weapons2/sith_scepter/sith_scepter_only.glm", "scepter_only" },
+				  { false, "models/map_objects/nar_shaddar/beerglass.glm", "beerglass" },
+				  { false, "models/map_objects/cinematics/crystal.glm", "crystal" } };
+
+	for ( const scriptProp_t &prop : props ) {
+		if ( academy == prop.academy && !idStr::Icmp( model, prop.model ) ) {
+			return prop.name;
+		}
+	}
+	return NULL;
+}
+
+inline const char *ScriptMusicState( const char *value ) {
+	const char *const states[] = { "DM_AUTO", "DM_EXPLORE", "DM_ACTION", "DM_SILENCE", "DM_BOSS", "DM_DEATH" };
+	for ( const char *state : states ) {
+		if ( value && !idStr::Icmp( value, state ) ) {
+			return state;
+		}
+	}
+	return NULL;
+}
 
 // Q3_SetStatusText writes a STAT_* index that both clients subsequently
 // read through missionFailedTable. Keep the ordinal pairing on both paths.
@@ -92,6 +143,26 @@ inline bool ScriptRequiresBoolean( const char *field ) {
 inline immediateSet_t ImmediateScriptField( const char *field, bool academy, bool arena ) {
 	if ( !field ) {
 		return immediateSet_t::Unsupported;
+	}
+	if ( ScriptPropHand( field ) >= 0 ) {
+		return arena ? immediateSet_t::ServerWarning : immediateSet_t::HandProp;
+	}
+	if ( !idStr::Icmp( field, "SET_MUSIC_STATE" ) ) {
+		return arena ? immediateSet_t::ServerWarning : immediateSet_t::Music;
+	}
+	if ( arena && ( !idStr::Icmp( field, "SET_ITEM" ) || !idStr::Icmp( field, "SET_WEAPON" ) ) ) {
+		return immediateSet_t::ServerWarning;
+	}
+	if ( academy && !arena ) {
+		if ( !idStr::Icmp( field, "SET_VEHICLE" ) ) {
+			return immediateSet_t::Vehicle;
+		}
+		if ( !idStr::Icmp( field, "SET_SECURITY_KEY" ) ) {
+			return immediateSet_t::SecurityKey;
+		}
+		if ( !idStr::Icmp( field, "SET_SABER2" ) ) {
+			return immediateSet_t::Offhand;
+		}
 	}
 	if ( !idStr::Icmp( field, "SET_SCALE" ) ) {
 		return immediateSet_t::Scale;

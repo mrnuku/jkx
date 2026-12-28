@@ -5355,3 +5355,7 @@ Outcast and Academy MP use one per-life and command takeoff admission including 
 ### XL421 Classic bindings and script operands
 
 SET resolves its destination before sampling RANDOM, tag transforms or mixed vector components in instruction order. Both campaigns and Academy MP accept string GET and TAG teleport operands. Academy SP uses the existing guarded saber origin event. No Outcast MP script dispatch or save changes. Check delayed workers and destination ownership live. Dynamic sound names still require media dependency resolution.
+
+### XL429 Academy Profile and flight
+
+Classic Academy MP now follows player.menu, player2.menu and saber.menu in RmlUi. Session routes Profile to game-owned team skin filtering, portrait paging and the six-family editor. Confirm publishes the selected character, then the saber menu validates hilt and color selections. Academy shares part editing and hilt labels with SP, not campaign state. Outcast keeps its own Play layout. Check real input, preview framing, userinfo and return from Setup in both titles.

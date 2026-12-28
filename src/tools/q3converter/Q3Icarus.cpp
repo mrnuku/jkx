@@ -2757,40 +2757,17 @@ static bool FormatCinematicHandProp( const icarusView_t &script, const icarusIns
 	if ( !field || instruction.memberCount != 2 ) {
 		return false;
 	}
-	const bool left = AsciiEqual( field, "set_addlhandbolt_model" ) || AsciiEqual( field, "set_removelhandbolt_model" );
-	const bool remove =
-		AsciiEqual( field, "set_removelhandbolt_model" ) || AsciiEqual( field, "set_removerhandbolt_model" );
-	if ( !left && !remove && !AsciiEqual( field, "set_addrhandbolt_model" ) ) {
-		return false;
-	}
+	const int	   hand = jkx::ScriptPropHand( field );
 	icarusMember_t operand;
-	if ( !script.ReadMember( instruction, 1, operand ) || !operand.Text( ) ) {
+	if ( hand < 0 || !script.ReadMember( instruction, 1, operand ) || !operand.Text( ) ) {
 		return false;
 	}
-	const char *prop = "none";
-	if ( !remove ) {
-		if ( script.AcademySource( ) && AsciiEqual( operand.Text( ), "models/items/datapad.glm" ) ) {
-			prop = "datapad";
-		} else if ( script.AcademySource( ) &&
-					AsciiEqual( operand.Text( ), "models/weapons2/sith_scepter/sith_scepter_w.glm" ) ) {
-			prop = "scepter";
-		} else if ( script.AcademySource( ) &&
-					AsciiEqual( operand.Text( ), "models/weapons2/sith_scepter/sith_scepter_only.glm" ) ) {
-			prop = "scepter_only";
-		} else if ( !script.AcademySource( ) &&
-					AsciiEqual( operand.Text( ), "models/map_objects/nar_shaddar/beerglass.glm" ) ) {
-			prop = "beerglass";
-		} else if ( AsciiEqual( operand.Text( ), "models/map_objects/cinematics/comlink.glm" ) ) {
-			prop = "comlink";
-		} else if ( !script.AcademySource( ) &&
-					AsciiEqual( operand.Text( ), "models/map_objects/cinematics/crystal.glm" ) ) {
-			prop = "crystal";
-		} else {
-			return false;
-		}
+	const char *prop = jkx::ScriptHandProp( field, operand.Text( ), script.AcademySource( ) );
+	if ( !prop ) {
+		return false;
 	}
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCinematicHandProp( %d, \"%s\" ) ) { return%s; }\n",
-					 left ? 0 : 1, prop, taskBody ? " 0" : "" );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCinematicHandProp( %d, \"%s\" ) ) { return%s; }\n", hand,
+					 prop, taskBody ? " 0" : "" );
 	return true;
 }
 
@@ -3009,28 +2986,13 @@ static int ReadMoveTagParameter( const icarusView_t &script, const icarusInstruc
 	return SourceParameterSlot( parameter.Text( ) );
 }
 
-static const char *MusicStatePolicy( const char *value ) {
-	if ( value == NULL ) {
-		return NULL;
-	}
-	const char *const policies[][ 2 ] = { { "dm_auto", "DM_AUTO" },		{ "dm_explore", "DM_EXPLORE" },
-										  { "dm_action", "DM_ACTION" }, { "dm_silence", "DM_SILENCE" },
-										  { "dm_boss", "DM_BOSS" },		{ "dm_death", "DM_DEATH" } };
-	for ( const char *const( &policy )[ 2 ] : policies ) {
-		if ( AsciiEqual( value, policy[ 0 ] ) ) {
-			return policy[ 1 ];
-		}
-	}
-	return NULL;
-}
-
 static bool FormatMusicStateSet( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool							taskBody ) {
 	icarusMember_t value;
 	if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 1, value ) ) {
 		return false;
 	}
-	const char *policy = MusicStatePolicy( value.Text( ) );
+	const char *policy = jkx::ScriptMusicState( value.Text( ) );
 	if ( policy == NULL ) {
 		return false;
 	}
@@ -3546,7 +3508,7 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 		return true;
 	}
 	if ( args[ 2 ].Text( ) != NULL && AsciiEqual( args[ 2 ].Text( ), "set_music_state" ) ) {
-		const char *policy = MusicStatePolicy( args[ 4 ].Text( ) );
+		const char *policy = jkx::ScriptMusicState( args[ 4 ].Text( ) );
 		if ( args[ 0 ].type != ID_GET || args[ 0 ].length != 4 ||
 			 ReadU32( args[ 0 ].data ) != EncodedIdentifier( ID_GET ) || args[ 1 ].type != TK_FLOAT ||
 			 args[ 1 ].length != 4 || ReadU32( args[ 1 ].data ) != EncodedIdentifier( TK_STRING ) ||
@@ -5556,7 +5518,17 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				} else if ( !FormatParameterNavGoal( script, instruction, line, taskBody ) ) {
 					return false;
 				}
-			} else if ( !arena && fieldName != NULL && AsciiEqual( fieldName, "set_music_state" ) ) {
+			} else if ( !arena && script.AcademySource( ) && instruction.memberCount == 2 && fieldName &&
+						AsciiEqual( fieldName, "set_vehicle" ) ) {
+				// Q3_Set forwards the target to Use. It never forces a mount.
+				icarusMember_t target;
+				if ( !script.ReadMember( instruction, 1, target ) || !ScriptText( target.Text( ) ) ) {
+					return false;
+				}
+				idStr::snPrintf( line, sizeof( line ), "\towner.useNamedTarget( \"%s\", \"SET_VEHICLE\" );\n",
+								 target.Text( ) );
+			} else if ( !arena && instruction.memberCount == 2 && fieldName &&
+						AsciiEqual( fieldName, "set_music_state" ) ) {
 				if ( !FormatMusicStateSet( script, instruction, line, taskBody ) ) {
 					return false;
 				}

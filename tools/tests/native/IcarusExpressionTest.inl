@@ -1080,7 +1080,16 @@ static void TestIcarusLiveActorOperands( ) {
 		assign( "SET_CAMERA_GROUP", TK_STRING, "group" );
 		assign( "SET_CAMERA_GROUP_TAG", TK_STRING, "SET_PARM3" );
 		assign( "SET_CAMERA_GROUP_Z_OFS", TK_FLOAT, "offset" );
+		assign( "SET_MUSIC_STATE", TK_STRING, "request" );
+		assign( "SET_ADDLHANDBOLT_MODEL", TK_STRING, "prop" );
+		assign( "SET_REMOVERHANDBOLT_MODEL", TK_STRING, "SET_PARM3" );
+		assign( "SET_WEAPON", TK_STRING, "loadout" );
+		assign( "SET_ITEM", TK_STRING, "gear" );
 		if ( mode == 1 ) {
+			assign( "SET_SECURITY_KEY", TK_STRING, "message" );
+			assign( "SET_SABER2", TK_STRING, "offhand" );
+			assign( "SET_VEHICLE", TK_STRING, "SET_TARGET" );
+			AddTaskProperty( bytes, end, "SET_VEHICLE", "ride" );
 			assign( "SET_OBJECTIVE_SUCCEEDED_NO_UPDATE", TK_STRING, "objective" );
 			assign( "SET_FORCE_PUSH_FAKE", TK_STRING, "flag" );
 			assign( "SET_FORCE_GRIP", TK_STRING, "flag" );
@@ -1106,8 +1115,6 @@ static void TestIcarusLiveActorOperands( ) {
 			assign( "SET_NO_PVS_CULL", TK_STRING, "SET_PARM2" );
 		}
 		if ( !arena ) {
-			assign( "SET_WEAPON", TK_STRING, "loadout" );
-			assign( "SET_ITEM", TK_STRING, "gear" );
 			assign( "SET_IGNOREPAIN", TK_STRING, "flag" );
 			assign( "SET_INVINCIBLE", TK_STRING, "flag" );
 			assign( "SET_CLEAN_DAMAGING_ENTS", TK_FLOAT, "SET_COUNT" );
@@ -1204,6 +1211,17 @@ static void TestIcarusLiveActorOperands( ) {
 				   strstr( script, "\"VALUE:S:SET_CAMERA_GROUP_TAG\", \"SET_PARM3\"" ) &&
 				   strstr( script, "\"VALUE:F:SET_CAMERA_GROUP_Z_OFS\", \"offset\"" ),
 			   "Late camera group, tag or vertical offset lost its typed operand" );
+		Check( strstr( script, "\"VALUE:S:SET_MUSIC_STATE\", \"request\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_ADDLHANDBOLT_MODEL\", \"prop\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_REMOVERHANDBOLT_MODEL\", \"SET_PARM3\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_WEAPON\", \"loadout\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_ITEM\", \"gear\"" ),
+			   "Late music, hand prop or inventory command discarded its string operand" );
+		Check( mode != 1 || ( strstr( script, "\"VALUE:S:SET_SECURITY_KEY\", \"message\"" ) &&
+							  strstr( script, "\"VALUE:S:SET_SABER2\", \"offhand\"" ) &&
+							  strstr( script, "\"VALUE:S:SET_VEHICLE\", \"SET_TARGET\"" ) &&
+							  strstr( script, "owner.useNamedTarget( \"ride\", \"SET_VEHICLE\" )" ) ),
+			   "Academy campaign lost a live key, offhand order or USE-based vehicle request" );
 		Check( mode != 1 || ( strstr( script, "\"VALUE:S:SET_OBJECTIVE_SUCCEEDED_NO_UPDATE\", \"objective\"" ) &&
 							  strstr( script, "\"VALUE:S:SET_FORCE_PUSH_FAKE\", \"flag\"" ) &&
 							  strstr( script, "\"VALUE:S:SET_FORCE_GRIP\", \"flag\"" ) &&
@@ -1224,9 +1242,7 @@ static void TestIcarusLiveActorOperands( ) {
 							   strstr( script, "\"VALUE:S:SET_NO_PVS_CULL\", \"SET_PARM2\"" ),
 			   "Actor expression crossed the FULLNAME or Academy-only setter boundary" );
 		if ( !arena ) {
-			Check( strstr( script, "\"VALUE:S:SET_WEAPON\", \"loadout\"" ) &&
-					   strstr( script, "\"VALUE:S:SET_ITEM\", \"gear\"" ) &&
-					   strstr( script, "\"VALUE:S:SET_IGNOREPAIN\", \"flag\"" ) &&
+			Check( strstr( script, "\"VALUE:S:SET_IGNOREPAIN\", \"flag\"" ) &&
 					   strstr( script, "\"VALUE:S:SET_INVINCIBLE\", \"flag\"" ) &&
 					   strstr( script, "\"VALUE:F:SET_CLEAN_DAMAGING_ENTS\", \"SET_COUNT\"" ),
 				   "Campaign inventory, damage guard or cleanup expression fell through" );

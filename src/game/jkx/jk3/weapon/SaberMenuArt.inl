@@ -1,4 +1,5 @@
-#include "../../jk3mp/SaberHilts.h"
+#include "HiltLabel.h"
+using jkx::HiltLabel;
 
 namespace {
 const char *SaberLabel( int index ) {
@@ -9,18 +10,6 @@ void SaberArt( const char *name, float x, float y, float width, float height ) {
 	renderSystem->SetColor( colorWhite );
 	renderSystem->DrawStretchPic( x, y, width, height, 0, 0, 1, 1,
 								  declManager->FindMaterial( va( "jk3/saber_menu/%s", name ) ) );
-}
-
-const char *HiltLabel( const char *name ) {
-	// The catalog has nine single and five staff labels. Kyle has a
-	// literal proper name in the profile, outside the two feeders.
-	for ( int i = 2; i < 16; ++i ) {
-		if ( !idStr::Icmp( name, jkx::hiltNames[ i ] ) ) {
-			return SaberLabel( 10 + i - 2 );
-		}
-	}
-	const idDict *profile = gameLocal.FindEntityDefDict( va( "jk3_saber_%s", name ), false );
-	return profile ? profile->GetString( "name" ) : SaberLabel( 24 );
 }
 
 // Menu_UpdatePosition adds the menu border before Item_SetScreenCoords

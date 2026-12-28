@@ -252,6 +252,24 @@ void jkxWeaponPresentation::PresentHand( idPlayer &actor, idAnimator &hand, bool
 	}
 }
 
+static void PlayMuzzleSoundSP( const idSoundShader *sound, const idVec3 &origin ) {
+	if ( !sound || !gameLocal.isNewFrame ) {
+		return;
+	}
+	idSoundWorld   *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
+	idSoundEmitter *pulse = world ? world->AllocSoundEmitter( ) : NULL;
+	if ( pulse ) {
+		// CFxScheduler::CreateEffect plays CHAN_AUTO at the selected
+		// muzzle. A follow-up shot must not drag or interrupt this one.
+		soundShaderParms_t parms = { };
+		parms.minDistance		 = 256.0f;
+		parms.maxDistance		 = 1506.0f;
+		pulse->UpdateEmitter( origin, 0, &parms );
+		pulse->StartSound( sound, SND_CHANNEL_ANY, gameLocal.random.RandomFloat( ) );
+		pulse->Free( false );
+	}
+}
+
 void jkxWeaponPresentation::Fired( idActor &actor, const idDict &definition, bool alternate, const idVec3 &origin,
 								   const idMat3 &axis, int viewID ) {
 	if ( gameLocal.isNewFrame && gameLocal.isMultiplayer && actor.GetGameTitle( ) == jkx::GAME_JK2 &&
@@ -276,7 +294,12 @@ void jkxWeaponPresentation::Fired( idActor &actor, const idDict &definition, boo
 		sound = definition.GetString( "snd_fire" );
 	}
 	if ( sound[ 0 ] != '\0' ) {
-		actor.StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_WEAPON, 0, arenaNPC, NULL );
+		const idSoundShader *shader = declManager->FindSound( sound, false );
+		if ( jkx::WorldMuzzleSound( gameLocal.isMultiplayer, actor.IsType( idAI::Type ) ) ) {
+			PlayMuzzleSoundSP( shader, origin );
+		} else {
+			actor.StartSoundShader( shader, SND_CHANNEL_WEAPON, 0, arenaNPC, NULL );
+		}
 	}
 	const char *effect = definition.GetString( alternate ? "fx_altmuzzleflash" : "fx_muzzleflash" );
 	if ( effect[ 0 ] == '\0' ) {

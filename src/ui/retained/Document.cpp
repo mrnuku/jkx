@@ -1309,9 +1309,13 @@ private:
 	ModelSceneSpec ReadModelScene(const Json::Value& value, const std::string& path) {
 		Require(++modelCount<=32,value,path,"A document supports at most 32 model scenes");
 		Fields( value, path,
-				{ "parts", "lights", "origin", "rotation", "rotationSpeed", "campaignBlade", "camera", "tint", "fov",
-				  "outline", "outlineWidth", "rimlight", "brightSkin", "extensions" } );
+				{ "parts", "lights", "origin", "rotation", "rotationSpeed", "campaignBlade", "arenaLoadout", "camera",
+				  "tint", "fov", "outline", "outlineWidth", "rimlight", "brightSkin", "extensions" } );
 		ModelSceneSpec result;
+		if ( value.isMember( "arenaLoadout" ) ) {
+			Require( value[ "arenaLoadout" ].isBool( ), value, path, "Expected boolean arenaLoadout" );
+			result.arenaLoadout = value[ "arenaLoadout" ].asBool( );
+		}
 		const auto& parts=value["parts"];
 		Require(parts.isArray() && !parts.empty() && parts.size()<=3,parts,path+"/parts","A model scene needs one root and at most two attachments");
 		for (Json::ArrayIndex i=0;i<parts.size();++i) {

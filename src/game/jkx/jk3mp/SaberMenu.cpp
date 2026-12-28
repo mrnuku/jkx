@@ -1,5 +1,10 @@
 #include "../../Game_local.h"
 #include "SaberMenu.h"
+#include "Profile.h"
+#include "../jk3/Creation.h"
+#include "../jk3/weapon/HiltLabel.h"
+#include "../mp/PlayerSetup.h"
+#include "../weapon/SaberPreview.h"
 #include "SaberHilts.h"
 #include "../mp/SaberLoadout.h"
 #include "../weapon/SaberMoveController.h"
@@ -263,3 +268,5 @@ bool saberMenu_t::Apply( ) {
 	return true;
 }
 } // namespace jkx
+
+#include "Profile.inl"

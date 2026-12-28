@@ -176,7 +176,7 @@ public:
 	void Charm( idPlayer &caster, int duration );
 	void BeginControl( );
 	void EndControl( );
-	void ControlCommand( const idAngles &angles, const usercmd_t &cmd );
+	void ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool timed );
 	bool ActivateMindTrick( );
 	void Confuse( idPlayer &caster );
 	void ResistMindTrick( );

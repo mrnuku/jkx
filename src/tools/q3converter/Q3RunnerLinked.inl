@@ -1,3 +1,8 @@
+static idStr RunnerSparkBinding( const runnerStage_t &call, bool academy ) {
+	return va( "effect \"call\" { ravenBurst %scount %g,%g start %g,%g ", academy ? "ravenAcademyCount " : "",
+			   call.count[ 0 ], call.count[ 1 ], call.delay[ 0 ] * .001f, call.delay[ 1 ] * .001f );
+}
+
 // FxRunner starts the selected graph, not its individual sprites. In
 // particular each smoke call samples a fresh count and a fresh delay.
 static bool ExportRunnerSparkCalls( assetSet_t &assets, const idStr &root, const char *path, uint64_t &work,
@@ -10,7 +15,8 @@ static bool ExportRunnerSparkCalls( assetSet_t &assets, const idStr &root, const
 		return false;
 	}
 	const runnerStage_t &call = stages[ flesh ? 2 : 3 ];
-	if ( !call.play || call.refCount != ( flesh ? 1 : 2 ) || call.count[ 0 ] != 1 || call.count[ 1 ] != call.refCount ||
+	if ( !call.play || call.refCount != ( flesh ? 1 : 2 ) ||
+		 !RunnerSparkCount( call.count[ 0 ], call.count[ 1 ], call.refCount ) ||
 		 call.refs[ 0 ].Icmp( flesh ? "blaster/flesh_impact" : "black_smoke" ) ||
 		 ( !flesh && call.refs[ 1 ].Icmp( "smoke" ) ) ) {
 		return false;
@@ -18,8 +24,7 @@ static bool ExportRunnerSparkCalls( assetSet_t &assets, const idStr &root, const
 	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
 	idDict		 images;
 	const idStr	 name = "effects/" + root;
-	idStr binding	  = va( "effect \"call\" { ravenBurst count %g,%g start %g,%g ", call.count[ 0 ], call.count[ 1 ],
-							call.delay[ 0 ] * .001f, call.delay[ 1 ] * .001f );
+	idStr		 binding = RunnerSparkBinding( call, outputNamespace.academy );
 	for ( int i = 0; i < call.refCount; ++i ) {
 		runnerStage_t particles[ 2 ];
 		int			  children;

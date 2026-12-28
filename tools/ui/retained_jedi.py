@@ -350,7 +350,7 @@ def _first_game(doc):
     doc.timelines.add("jkFirstGame", 500, tracks)
 
 
-def _creation(doc, rect, image, navigation):
+def _creation(doc, rect, image, navigation, *, arena=False):
     """ui/character.menu and ui/saber.menu before a player exists."""
     for name in ("family", "tab", "first", "hilt", "blade", "option", *[f"chosen{i}" for i in range(4)]):
         doc.state["jk." + name] = {"type": "number", "initial": 0}
@@ -362,9 +362,12 @@ def _creation(doc, rect, image, navigation):
     doc.state["jk.scrollable"] = {"type": "boolean", "initial": False}
     doc.state["jk.thumb"] = {"type": "number", "initial": 47}
     doc.state["jk.ready"] = {"type": "boolean", "initial": False}
-    doc.events["jkReturnRank"] = [{"op": "setState", "values": {"jk.stage": 0}}]
-    doc.events["jkSaberEscape"] = [{"op": "setState", "values": {"jk.action": "escape"}},
-                                   {"op": "action", "action": "campaignNew"}]
+    route = "multiplayerPanel" if arena else "campaignNew"
+    dispatch = {"play.command": "profile"} if arena else {}
+    if not arena:
+        doc.events["jkReturnRank"] = [{"op": "setState", "values": {"jk.stage": 0}}]
+    doc.events["jkSaberEscape"] = [{"op": "setState", "values": {**dispatch, "jk.action": "escape"}},
+                                   {"op": "action", "action": route}]
     tint = [_s(f"jk.tint{i}") for i in range(3)]
     gold = [1, .682, 0, 1]
     blue = [.549, .854, 1, 1]
@@ -379,19 +382,19 @@ def _creation(doc, rect, image, navigation):
 
     def button(name, key, box, action, option=0, *, field=None, icon=None, selected=None):
         if action:
-            doc.events[name] = [{"op": "setState", "values": {"jk.action": action, "jk.option": option}},
-                                {"op": "action", "action": "campaignNew"}]
+            doc.events[name] = [{"op": "setState", "values": {**dispatch, "jk.action": action, "jk.option": option}},
+                                {"op": "action", "action": route}]
         if action in ("species", "hilt"):
             doc.events["onRightClick::" + name] = [
-                {"op": "setState", "values": {"jk.action": action, "jk.option": -1}},
-                {"op": "action", "action": "campaignNew"}]
+                {"op": "setState", "values": {**dispatch, "jk.action": action, "jk.option": -1}},
+                {"op": "action", "action": route}]
         content = []
         props = rect(*box)
         if icon is not None:
             inset = rect(1, 1, box[2] - 2, box[3] - 2) if action in ("part", "tint") else FULL
             art = picture(name + "-icon", "", {**inset, "pointer-events": keyword("none")}, fit="fill")
             art["properties"]["opacity"] = number(1)
-            if action == "blade":
+            if action in ("blade", "other"):
                 art["properties"]["image-color"] = colour([.75, .75, .75, 1])
             doc.bind(name + ".image", art["id"], "image", icon)
             if action == "part":
@@ -426,14 +429,14 @@ def _creation(doc, rect, image, navigation):
         changes = {}
         for state in ("default", "hover", "focus", "pressed", "disabled"):
             hot = state in ("hover", "focus", "pressed")
-            if action == "blade":
+            if action in ("blade", "other"):
                 changes[state] = [(art["id"], "image-color", colour(white if hot else [.75, .75, .75, 1])),
                                   (name + "-rim", "border-color", colour([.66, .66, 1, 1] if hot else [.33, .33, .5, 1]))]
             elif icon is None:
                 changes[state] = [(name + "-glow", "opacity", number(1 if hot else 0))]
             else:
                 changes[state] = [(art["id"], "opacity", number(.5 if state == "disabled" else 1))]
-        if action == "blade":
+        if action in ("blade", "other"):
             content.append(group(name + "-rim", {**FULL, "pointer-events": keyword("none"),
                                  "border-color": colour([.33, .33, .5, 1]),
                                  "border-width": length(1.5), "box-sizing": keyword("border-box")}, []))
@@ -441,14 +444,15 @@ def _creation(doc, rect, image, navigation):
             content.insert(0, picture(name + "-glow", "q4-decl/jk3/controls/menu_buttonback",
                                       {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill"))
         states = doc.states(name, changes)
-        subject = {"species": 7, "tint": 8, "tab": 9 + option, "part": 14, "scroll": 14,
+        subject = {"type": 15 + option, "other": 18, "species": 7, "tint": 8, "tab": 9 + option, "part": 14, "scroll": 14,
                    None: 12, "next": 13, "hilt": 7, "blade": 8, "back": 9, "begin": 10}[action]
         return group(name, props, content, control={"role": "button", "label": key, "states": states,
                                                            "detail": subject,
                                                            "event": name if action else "jk-back"})
 
     def page(name, stage, art, children, focus, back):
-        show = _and(_s("jk.open"), _and(_s("jk.academy"), _eq(_s("jk.stage"), stage)))
+        opened = _eq(_s("play.page"), 7) if arena else _and(_s("jk.open"), _s("jk.academy"))
+        show = _and(opened, _eq(_s("jk.stage"), stage))
         directory = "hud/player/" if stage == 1 else "saber_menu/"
         nodes = [image(f"{name}-art{i}", "q4-decl/jk3/" + directory + material, rect(*box), show)
                  for i, (material, *box) in enumerate(art)]
@@ -489,7 +493,7 @@ def _creation(doc, rect, image, navigation):
                                       for axis, a, b in zip(("left", "width", "height"), (355, 300, 340), target)])
     for i in range(3):
         doc.events[f"jaden-tab{i}"].append({"op": "playTimeline", "timeline": "jkBody" if i else "jkHead"})
-    for event in ("jkReturnRank", "jkHide"):
+    for event in (("jk-back", "play.multiplayerSetup") if arena else ("jkReturnRank", "jkHide")):
         doc.events[event].append({"op": "playTimeline", "timeline": "jkBody"})
     doc.events["onDeactivate"].append({"op": "playTimeline", "timeline": "jkBody"})
     current = _sel(_eq(_s("jk.tab"), 0), _s("jk.chosen0"),
@@ -509,7 +513,7 @@ def _creation(doc, rect, image, navigation):
     character.append(group("jaden-scroll", {**FULL, "display": keyword("none")}, scroll))
     doc.bind("jaden-scroll.visible", "jaden-scroll", "display", _sel(_s("jk.scrollable"), "block", "none"))
     character.extend([button("jaden-back", "#str_91208051", (59, 444, 130, 24), None),
-                      button("jaden-next", "#str_91208072", (455, 444, 130, 24), "next")])
+                      button("jaden-next", "#str_91208028" if arena else "#str_91208072", (455, 444, 130, 24), "next")])
     creation = page("jaden", 1, [("main_centerblue", 156, 154, 320, 240), ("menu_side_text", 0, 0, 160, 480),
                                 ("menu_side_text_right", 480, 0, 160, 480), ("charmenu", 0, 0, 640, 480),
                                 *boxes, ("menu_blendbox", 100, 54, 440, 16), ("charmenu_bottom", 320, 360, 320, 120)],
@@ -518,6 +522,69 @@ def _creation(doc, rect, image, navigation):
                                                               "pointer-events": keyword("none")},
             "scene": {"parts": [{"model": _s("jk.hiltModel")}], "campaignBlade": _s("jk.blade"),
                       "camera": [-32, 0, 0], "lights": lights, "fov": 50}}
+    if arena:
+        # player2.menu keeps the same model crop and body tabs. saber.menu
+        # adds two independent hilt lists, a second palette and red blades.
+        hilt["properties"].update(rect(12, 210, 615, 205))
+        del hilt["scene"]["campaignBlade"]
+        hilt["scene"]["arenaLoadout"] = True
+        doc.state["jk.category"] = {"type": "number", "initial": 2}
+        dual = _eq(_s("jk.category"), 4)
+        saber = [hilt, text("weapon-title", "#str_91200500", (100, 50, 440, 16)),
+                 text("weapon-type", "#str_91200501", (32, 96, 160, 24)),
+                 button("weapon-apply", "#str_91208028", (455, 444, 130, 24), "begin")]
+        for i, category in enumerate((2, 4, 5)):
+            control = button(f"weapon-mode{i}", f"#str_{91200502+i}", (32, 132+i*20, 160, 16), "type", i)
+            node = control["children"][-1]
+            node["properties"]["text-align"] = keyword("left")
+            doc.bind(node["id"]+".color", node["id"], "color",
+                     [_sel(_eq(_s("jk.category"), category), 1, n) for n in (.65, .65, 1, 1)])
+            saber.append(control)
+        for hand in (1, 2):
+            name = f"weapon-hand{hand}"
+            selected = f"jk.selected{hand}"
+            doc.state[selected] = {"type": "number", "initial": -1}
+            nodes = [text(name+"-title", f"#str_{91200504+hand}", (240, 80 if hand == 1 else 150, 160, 16), blue, 16),
+                     text(name+"-color", f"#str_{91200506+hand}", (446, 96 if hand == 1 else 152, 165, 16), blue, 17)]
+            entries = []
+            for i in range(10):
+                tag = name+f"-row{i}"
+                token = f"jk.hilt{hand}_{i}"
+                doc.state[token] = {"type": "string", "initial": ""}
+                label_node = text(tag+"-text", "#str_91200505", (2, 0, 140, 16), [.615, .615, .956, 1], 17)
+                doc.bind(tag+".name", label_node["id"], "text", _s(token))
+                doc.bind(tag+".live", tag, "display", _sel(_eq(_s(token), ""), "none", "block"))
+                doc.bind(tag+".selected", tag, "background-color", [.5, .5, .5, _sel(_eq(_s(selected), i), .5, 0)])
+                doc.events[tag] = [{"op": "setState", "values": {**dispatch, "jk.action": "right" if hand == 1 else "left",
+                                                                  "jk.option": i}}, {"op": "action", "action": route}]
+                states = doc.states(tag, {mode: [(label_node["id"], "color", colour(white if hot else [.615,.615,.956,1]))]
+                                          for mode, hot in (("default", False), ("hover", True), ("focus", True),
+                                                            ("pressed", True), ("disabled", False))})
+                entries.append(group(tag, {"position": keyword("relative"), "height": length(24), "width": length(210),
+                                           "display": keyword("none"), "flex-shrink": number(0),
+                                           "background-color": colour([0,0,0,0])}, [label_node],
+                                     control={"role":"button", "label":"#str_91200505", "states": states,
+                                              "event":tag, "detail":6+hand}))
+            column = group(name+"-rows", {"position": keyword("relative"), "display": keyword("flex"),
+                                         "flex-direction": keyword("column")}, entries)
+            nodes.append(group(name+"-hilts", {**rect(240, 95 if hand == 1 else 165, 160, 54),
+                                               "overflow": keyword("auto")}, [column]))
+            if hand == 1:
+                doc.bind(name+".height", name+"-hilts", "height", _sel(dual, 81, 180))
+            for i, color in enumerate(("blue", "green", "orange", "purple", "yellow", "red")):
+                nodes.append(button(name+"-"+color, "#str_91200507", (446+i*27, 124 if hand == 1 else 170, 24, 24),
+                                    "blade" if hand == 1 else "other", i, icon="q4-decl/jk3/saber_menu/saber_icon_"+color))
+            section = group(name, dict(FULL), nodes)
+            if hand == 2:
+                section["properties"]["display"] = keyword("none")
+                doc.bind(name+".dual", name, "display", _sel(dual, "block", "none"))
+            saber.append(section)
+        art = [("sabermenu_back", 0, 0, 640, 480), ("sabermenu_box", 4, 66, 219, 165)]
+        for x in (212, 418):
+            art.extend([("sabermenu_box_top", x, 66, 219, 60), ("sabermenu_box_bottom", x, 126, 219, 60)])
+        return [creation, page("weapon", 2, [*art, *boxes, ("menu_blendbox", 100, 48, 440, 20)], saber,
+                               "weapon-mode0", "jkSaberEscape")]
+
     saber = [hilt, text("weapon-title", "#str_91200500", (100, 50, 440, 16)),
              text("weapon-type", "#str_91200501", (32, 96, 160, 24)),
              text("weapon-standard", "#str_91200502", (32, 132, 160, 16), white),

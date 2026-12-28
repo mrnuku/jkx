@@ -132,9 +132,11 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
                         for path in (game / folder / title / "deployables").rglob("*") if path.is_file())
         if missing := required - set(keys):
             raise ValueError(f"Missing {title} deployable assets: {sorted(missing)}")
-        # Retire only the receipt-verified cube faces superseded by the retail 2D stage.
+        # Retire only receipt-verified cube faces and the old smoke count
+        # wrappers. The effect now schedules its smoke children directly.
         retired = {f"textures/{title}/deployables/sightbubble_{face}.tga"
                    for face in ("px", "nx", "py", "ny", "pz", "nz")}
+        retired.update(f"effects/{title}/deployables/{wrapper}.fx" for wrapper in ("single", "double"))
         if not previous.keys() - retired <= set(keys):
             raise ValueError(f"Missing earlier {title} deployable assets")
         for key in keys:

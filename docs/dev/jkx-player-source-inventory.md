@@ -2638,3 +2638,7 @@ Academy PM_Friction shares dry drag, knockback exclusion and additive water drag
 ### XL428 Classic Setup and arena callbacks
 
 Academy campaign PM_WaterMove and PM_CheckWaterJump now sample a forward ledge, apply depth-dependent launch and swim acceleration, and recover on descent or support. Both variants share the half-speed limit, landing test and native step. Campaign expiry uses the saved spawn arguments. MP retains its own probes and correction. Check a deep-water turn, shallow rejection, recoil expiry, a mid-jump restore and a corrected MP command.
+
+### XL429 Academy Profile and flight
+
+Controlled SP flight now separates timed Academy possession from script and Outcast camera steering. Native physics still owns collision. Check pitch, water drag, gravity and release. Outcast X-wing control needs a vehicle owner for side guns, gravity and camera restoration.

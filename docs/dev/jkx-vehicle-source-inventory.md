@@ -1537,3 +1537,7 @@ Academy campaign PM_WaterMove and PM_CheckWaterJump now sample a forward ledge, 
 Academy AttachRiders, RiderAttack and the per-mode blend and weapon decisions cover visible pilots. SP excludes the guarded passenger boarding code. MP PM_VehicleWeaponAnimate skips passengers, walkers and fighters. Do not invent BOTH_VT_IDLE_S on a rig without it. Check hidden seats, lean and timed promotion.
 
 The JK3MP vehicle converter needs the absent models/players/YT-1300/model.glm for the two authored passenger turret tags. Validate passenger seat changes and CG_CheckPassengerTurretView on a complete rig separately from the available chase and emplaced views.
+
+### XL429 Academy Profile and flight
+
+Vehicle review only. The mounted media owner needs the missing YT-1300 rig and ships/bomb_launch, ships/bomb and ships/yt_turbomuzzleflash effects to check simultaneous muzzle slots and rejected barrels. The Academy arena terrain exemption needs generated terrain collision to distinguish fighter and speeder impacts from static geometry.

@@ -9606,3 +9606,11 @@ FxScheduler world-origin Sound stages retain independent burst, delay and cull d
 The JK3MP vehicle converter needs the absent models/players/YT-1300/model.glm for the two authored passenger turret tags. Validate passenger seat changes and CG_CheckPassengerTurretView on a complete rig separately from the available chase and emplaced views.
 
 Compare the authored Setup actions with JO ui_shared.c Script_Defer and Script_RunDeferred, Academy codemp/ui/ui_shared.c 1635 and 1662 and code/ui/ui_shared.cpp 2463 and 2511. Multiplayer deferred routing is covered for the shipped actions. Campaign per-item Script_Delay remains separate. Menu input, focus and replay audio have no new live qualification.
+
+### XL429 Academy Profile and flight
+
+Classic Academy MP now follows player.menu, player2.menu and saber.menu in RmlUi. Session routes Profile to game-owned team skin filtering, portrait paging and the six-family editor. Confirm publishes the selected character, then the saber menu validates hilt and color selections. Academy shares part editing and hilt labels with SP, not campaign state. Outcast keeps its own Play layout. Check real input, preview framing, userinfo and return from Setup in both titles.
+
+For SP muzzle sound, Raven cg_players sends NPC shots to the accepted world muzzle and owner shots to the weapon channel. MP deployable sparks sample line counts and alternatives once per emission and schedule smoke independently. Check overlapping fire and delayed smoke after expiry. Arbitrary custom effects and explicit arena channels remain partial.
+
+Vehicle review only. The mounted media owner needs the missing YT-1300 rig and ships/bomb_launch, ships/bomb and ships/yt_turbomuzzleflash effects to check simultaneous muzzle slots and rejected barrels. The Academy arena terrain exemption needs generated terrain collision to distinguish fighter and speeder impacts from static geometry.

@@ -34,7 +34,9 @@ static bool MovementEffect( assetSet_t &assets, const idStr &title, const char *
 				 !lex.ExpectTokenString( "[" ) ) {
 				return false;
 			}
-			sounds += shader + "\n{\nminDistance 40\nmaxDistance 600\n";
+			// Outcast MP has no movement impact EFX. Academy uses the
+			// same normal attenuation for the campaign and arena.
+			sounds += shader + "\n{\n" + RavenSoundRange( title == "jk3", false );
 			while ( lex.ReadToken( &token ) && token != "]" ) {
 				if ( token.Find( "sound/player/" ) != 0 || !MovementSample( assets, token, sounds ) ) {
 					return false;
@@ -45,7 +47,7 @@ static bool MovementEffect( assetSet_t &assets, const idStr &title, const char *
 				return false;
 			}
 			sounds += "}\n";
-			output += "sound \"impact\" { soundShader \"" + shader + "\" }\n";
+			output += "sound \"impact\" { ravenBurst soundShader \"" + shader + "\" }\n";
 		} else {
 			const bool tail = !token.Icmp( "Tail" );
 			const bool line = !token.Icmp( "Line" );

@@ -25,6 +25,7 @@
 #include "jkx/mp/Communications.h"
 #include "jkx/jk3sp/weapon/SaberMenu.h"
 #include "jkx/jk3sp/Character.h"
+#include "jkx/jk3mp/Profile.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
 #include "jkx/sp/CampaignCvars.h"
@@ -7733,6 +7734,13 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 			gui->SetStateFloat( "jk.logoY", origin.y );
 			gui->SetStateFloat( "jk.logoZ", origin.z );
 		}
+	} else if ( gui && !idStr::Icmp( menuCommand, "jkArenaProfile" ) ) {
+		// The front end can open Play before the first multiplayer map.
+		if ( gui->State( ).GetBool( "play.classic" ) && gui->State( ).GetBool( "play.academy" ) ) {
+			jkx::ArenaProfileJK3MP( *gui );
+		}
+	} else if ( gui && !idStr::Icmp( menuCommand, "jkArenaPreview" ) ) {
+		gui->SetStateBool( "rendered", jkx::ArenaPreviewJK3MP( gui->GetStateInt( "time" ) ) );
 	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCreation" ) ) {
 		jkx::CampaignCreationJK3( *gui );
 	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCreationPreview" ) ) {

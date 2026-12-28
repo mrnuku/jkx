@@ -33,7 +33,8 @@ bool ValidModelScene(const ModelScene& scene, std::string& error) {
 		 ( scene.rotationSpeed != 0 && ( scene.rotationSpeed < 1 || scene.rotationSpeed > 60000 ) ) ||
 		 !std::isfinite( scene.campaignBlade ) || scene.campaignBlade < -1 || scene.campaignBlade > 4 ||
 		 std::floor( scene.campaignBlade ) != scene.campaignBlade ||
-		 ( scene.campaignBlade >= 0 && scene.parts.size( ) != 1 ) ) {
+		 ( scene.arenaLoadout && scene.campaignBlade >= 0 ) ||
+		 ( ( scene.arenaLoadout || scene.campaignBlade >= 0 ) && scene.parts.size( ) != 1 ) ) {
 		error = "Invalid model rotation interval or campaign blade selection";
 		return false;
 	}
@@ -63,13 +64,19 @@ std::uint64_t NewModelSceneLease() noexcept {
 
 bool ResolveModelScene(const ModelSceneSpec& spec, const StateValues& state, ModelScene& out, std::string& error) {
     ModelScene candidate;
-    const auto number = [&](const Expression& expression, double& value) {
-        StateValue evaluated;
-        if (!EvaluateStateExpression(expression,state,evaluated,error)) return false;
-        if (!std::holds_alternative<double>(evaluated)) { error = "A model numeric expression changed type"; return false; }
-        value = std::get<double>(evaluated); return true;
-    };
-    const auto text = [&](const Expression& expression, std::string& value) {
+	candidate.arenaLoadout = spec.arenaLoadout;
+	const auto number	   = [ & ]( const Expression &expression, double &value ) {
+		StateValue evaluated;
+        if (!EvaluateStateExpression(expression,state,evaluated,error))
+			return false;
+        if (!std::holds_alternative<double>(evaluated)) {
+			error = "A model numeric expression changed type";
+			return false;
+		}
+        value = std::get<double>(evaluated);
+		return true;
+	};
+	const auto text = [&](const Expression& expression, std::string& value) {
         StateValue evaluated;
         if (!EvaluateStateExpression(expression,state,evaluated,error)) return false;
         if (!std::holds_alternative<std::string>(evaluated)) { error = "A model asset expression changed type"; return false; }

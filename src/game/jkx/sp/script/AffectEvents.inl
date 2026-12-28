@@ -6,6 +6,8 @@
 #include "LocationPolicy.h"
 #include "../../script/Association.h"
 
+extern const idEventDef EV_Actor_CinematicHandProp;
+
 static bool HasScriptBehavior( const idDict &args ) {
 	// ICARUS_ValidEnt also promotes spawners carrying only BSET_SPAWN.
 	if ( gameLocal.isMultiplayer && *args.GetString( "spawnscript" ) ) {
@@ -365,6 +367,49 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			}
 			float argument = enabled ? 1.0f : 0.0f;
 			switch ( immediate ) {
+				case jkx::immediateSet_t::HandProp: {
+					const char *prop = jkx::ScriptHandProp( field, value, academy );
+					if ( !prop || !ProcessEvent( &EV_Actor_CinematicHandProp, jkx::ScriptPropHand( field ), prop ) ) {
+						gameLocal.Warning( "JKX_ICARUS_UNKNOWN %s '%s'", field, value );
+						idThread::ReturnInt( 0 );
+					}
+					return;
+				}
+				case jkx::immediateSet_t::Vehicle:
+					// Academy uses the same USE path as a script command.
+					// Boarding eligibility and a possible AT-ST exit still apply.
+					Event_UseNamedTarget( value, field );
+					idThread::ReturnInt( 1 );
+					return;
+				case jkx::immediateSet_t::SecurityKey:
+					Event_SecurityKey( value );
+					idThread::ReturnInt( 1 );
+					return;
+				case jkx::immediateSet_t::Offhand:
+					// WP_SetSaber removes the second saber only for these two
+					// names. A replacement has to install its own .sab profile.
+					if ( idStr::Icmp( value, "none" ) && idStr::Icmp( value, "remove" ) ) {
+						gameLocal.Warning( "JKX_ICARUS_UNSUPPORTED %s '%s'", field, value );
+						idThread::ReturnInt( 0 );
+						return;
+					}
+					argument = 0;
+					break;
+				case jkx::immediateSet_t::Music: {
+					// Q3_SetMusicState leaves the previous request intact for
+					// a value outside DMSTable.
+					if ( const char *state = jkx::ScriptMusicState( value ) ) {
+						idEntity *score = gameLocal.FindEntity( "music_controller" );
+						if ( !score ) {
+							gameLocal.Warning( "JKX_MUSIC_CONTROLLER_MISSING" );
+							idThread::ReturnInt( 0 );
+							return;
+						}
+						score->spawnArgs.Set( "music_request", state );
+					}
+					idThread::ReturnInt( 1 );
+					return;
+				}
 				case jkx::immediateSet_t::ServerWarning:
 					// The shipped Academy server stubs complete the command.
 					gameLocal.Warning( "JKX_ICARUS_SERVER_UNSUPPORTED %s", field );

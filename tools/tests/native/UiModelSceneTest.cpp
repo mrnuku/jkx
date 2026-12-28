@@ -563,6 +563,29 @@ static void ClassicRuntime( const char *path ) {
 				   at( "play-demo-play", 300, 398 ) && !runtime.CanActivateControl( "play-demo-play", .37 ) &&
 				   !runtime.CanActivateControl( "play-recording0", .37 ),
 			   "Outcast empty demos keep the frame and disable playback" );
+		Check( runtime.SetState( { { "play.academy", true },
+								   { "play.page", 7.0 },
+								   { "jk.head0", std::string( "q4-decl/jk3/portraits/alora/default" ) } },
+								 error, .38 ) &&
+				   runtime.Frame( view, .38 ) && at( "roster-cell0", 31, 225 ) && at( "roster-custom", 480, 280 ) &&
+				   at( "play-apply-profile", 455, 444 ),
+			   "Academy Profile exposes portraits, customization and apply" );
+		Check( runtime.SetState( { { "jk.stage", 1.0 },
+								   { "jk.body", std::string( "jedi_tf_model" ) },
+								   { "jk.skin", std::string( "jk3/jedi_tf/head_a1_torso_a1_lower_a1" ) } },
+								 error, .385 ) &&
+				   runtime.Frame( view, .385 ) && at( "jaden-species", 176, 92 ) &&
+				   !runtime.CanActivateControl( "roster-custom", .385 ),
+			   "Academy customization takes focus from the roster" );
+		Check( runtime.SetState(
+				   { { "jk.stage", 2.0 }, { "jk.hiltModel", std::string( "single_1" ) }, { "jk.category", 4.0 } },
+				   error, .39 ) &&
+				   runtime.Frame( view, .39 ) && at( "weapon-mode0", 32, 132 ) && at( "weapon-hand2-blue", 446, 170 ),
+			   "Dual saber setup owns both blade palettes" );
+		Check( runtime.SetState( { { "jk.category", 5.0 } }, error, .395 ) && runtime.Frame( view, .395 ) &&
+				   !runtime.CanActivateControl( "weapon-hand2-blue", .395 ) && at( "weapon-apply", 455, 444 ),
+			   "Staff selection retires the second hilt" );
+		Check( runtime.SetState( { { "jk.stage", 0.0 } }, error, .399 ), "Return from saber setup" );
 		Check( runtime.SetState( { { "play.academy", true }, { "play.page", -1.0 }, { "play.leaving", true } }, error,
 								 .4 ) &&
 				   runtime.Frame( view, .4 ) && at( "play-stay", 59, 444 ) &&

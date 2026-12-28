@@ -389,7 +389,7 @@ const idEventDef AI_HasEnemies( "hasEnemies", NULL, 'd' );
 const idEventDef AI_NextEnemy( "nextEnemy", "E", 'e' );
 const idEventDef AI_ClosestEnemyToPoint( "closestEnemyToPoint", "v", 'e' );
 const idEventDef AI_GetHead( "getHead", NULL, 'e' );
-static const idEventDef EV_Actor_CinematicHandProp( "jkxCinematicHandProp", "ds", 'd' );
+extern const idEventDef EV_Actor_CinematicHandProp( "jkxCinematicHandProp", "ds", 'd' );
 
 
 // RAVEN BEGIN

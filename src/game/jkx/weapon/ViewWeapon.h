@@ -2,6 +2,12 @@
 #include "WeaponIdentity.h"
 
 namespace jkx {
+// CG_Player hands SP NPC muzzle effects a world point. The player
+// uses the client-ID overload, which replaces CHAN_WEAPON instead.
+constexpr bool WorldMuzzleSound( bool multiplayer, bool npc ) {
+	return !multiplayer && npc;
+}
+
 struct weaponMotion_t {
 	float pitch;
 	float yaw;

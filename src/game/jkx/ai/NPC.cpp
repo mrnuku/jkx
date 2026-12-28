@@ -1512,7 +1512,7 @@ void jkxNPC::EndControl( ) {
 static void SetCampaignGaitRate( jkxNPC &actor, idAnimator &rig, const idPhysics_Monster &physics, bool academy,
 								 bool walking, bool crouched );
 
-void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
+void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool timed ) {
 	move.current_yaw	   = angles.yaw;
 	viewAxis			   = idAngles( 0, angles.yaw, 0 ).ToMat3( );
 	const idVec3 direction = viewAxis[ 0 ] * cmd.forwardmove - viewAxis[ 1 ] * cmd.rightmove;
@@ -1522,7 +1522,57 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	delta.Truncate( 1.0f );
 	const idVec3 command =
 		HasForcedMoveSP( ) ? DirectCommandSP( cmd.forwardmove, cmd.rightmove, speed, !running ) : delta * speed;
-	physicsObj.SetDelta( command * MS2SEC( gameLocal.msec ) );
+	const bool flying = move.moveType == MOVETYPE_FLY;
+	if ( flying ) {
+		// In both campaigns NPC_Begin sets custom zero gravity on flying
+		// droids. UseFlyMove keeps the native gravity vector for orientation.
+		const char					   *kind = spawnArgs.GetString( "npc_class" );
+		const bool						jet = !idStr::Icmp( kind, "bobafett" ) || !idStr::Icmp( kind, "rockettrooper" );
+		const jkx::controlledFlightSP_t mode	 = jkx::ControlledFlightSP( AcademyBehavior( ), timed, jet );
+		const float						seconds	 = MS2SEC( gameLocal.msec );
+		idVec3							velocity = physicsObj.GetLinearVelocity( );
+		if ( velocity.LengthSqr( ) < 1 ) {
+			velocity.x = velocity.y = 0;
+		} else {
+			idVec3		point	 = physicsObj.GetOrigin( );
+			const float bottom	 = point.z + physicsObj.GetBounds( )[ 0 ].z;
+			const int	height	 = int( GetEyePosition( ).z - bottom );
+			const int	sample[] = { 1, height / 2, height };
+			int			water	 = 0;
+			for ( int offset : sample ) {
+				point.z = bottom + offset;
+				if ( !( gameLocal.Contents( this, point, NULL, mat3_identity, MASK_WATER, this ) & MASK_WATER ) ) {
+					break;
+				}
+				++water;
+			}
+			velocity *= jkx::FlightDragSP( mode, water, seconds );
+		}
+		const int forward =
+			jkx::NpcCommandAxisSP( AcademyBehavior( ), cmd.forwardmove, spawnArgs.GetInt( "forced_forwardmove" ) );
+		const int right =
+			jkx::NpcCommandAxisSP( AcademyBehavior( ), cmd.rightmove, spawnArgs.GetInt( "forced_rightmove" ) );
+		const int peak = Max( idMath::Abs( cmd.upmove ), Max( idMath::Abs( forward ), idMath::Abs( right ) ) );
+		if ( peak && speed > 0 ) {
+			// PM_FlyMove includes upmove in command normalization even when
+			// the pilot can only climb by pitching the view.
+			const float scale =
+				speed * peak / ( 127.0f * idMath::Sqrt( forward * forward + right * right + cmd.upmove * cmd.upmove ) );
+			const idMat3 axis = angles.ToMat3( );
+			idVec3		 wish = ( axis[ 0 ] * forward - axis[ 1 ] * right ) * scale;
+			if ( mode == jkx::controlledFlightSP_t::LOW_GRAVITY ) {
+				wish *= 0.5f;
+			}
+			wish.z += jkx::FlightUpSP( mode, cmd.upmove, scale );
+			const float length = wish.Normalize( );
+			velocity += wish * jkx::FlightAccelerationSP( mode, velocity * wish, length, seconds );
+		}
+		physicsObj.UseFlyMove( true );
+		physicsObj.SetDelta( vec3_origin );
+		physicsObj.SetLinearVelocity( velocity );
+	} else {
+		physicsObj.SetDelta( command * MS2SEC( gameLocal.msec ) );
+	}
 	const bool	moving	 = command.LengthSqr( ) != 0;
 	const bool	humanoid = moving && animator.GetJointHandle( "lower_lumbar" ) != INVALID_JOINT;
 	const char *clip	 = !moving ? "idle" : ( running ? "run" : "walk" );
@@ -1551,7 +1601,8 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	// droid camera consumes jump to return to the player. Keep one launch
 	// per press and let the native monster physics resolve the flight.
 	const bool	 jump	 = jkx::JumpHeldSP( cmd.upmove, false );
-	const bool	 allowed = !paused && !held && !gameLocal.inCinematic && !jk2::InKnockdown( legs, gameLocal.time ) &&
+	const bool	 allowed = !flying && !paused && !held && !gameLocal.inCinematic &&
+						   !jk2::InKnockdown( legs, gameLocal.time ) &&
 						   !jkx::CantJumpSP( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ) ) &&
 						   physicsObj.GetGravity( ).LengthSqr( ) > 0.0f;
 	const idVec3 up		 = -physicsObj.GetGravityNormal( );

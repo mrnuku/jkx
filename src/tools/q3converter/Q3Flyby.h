@@ -4,6 +4,12 @@
 #include "Q3Roff.h"
 
 namespace q3converter {
+// A flesh burst calls one graph. The directed spark explosion calls
+// one or two smoke graphs and independently selects each child.
+constexpr bool RunnerSparkCount( float low, float high, int children ) {
+	return low == 1 && high == children && ( children == 1 || children == 2 );
+}
+
 // A sheet occupies seven images. Both explosion graphs select the
 // first declared material at slot zero, but ships reverse Wedge's order.
 constexpr bool RunnerRocketSheet( int slot, bool rocketFirst ) {

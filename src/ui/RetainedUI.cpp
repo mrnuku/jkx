@@ -526,7 +526,7 @@ public:
 		const int time=int(std::fmod((std::max)(0.0,seconds),86400.0)*1000.0);
 		if (model.window && time<model.time) model.window.reset();
 		if (!model.gui) model.gui=std::make_unique<idUserInterfaceLocal>(false);
-		const bool saber = scene.campaignBlade >= 0;
+		const bool saber = scene.arenaLoadout || scene.campaignBlade >= 0;
 		if ( saber ) {
 			if ( !game ) {
 				error = "Campaign preview unavailable";
@@ -552,7 +552,8 @@ public:
 		renderSystem->CropRenderSize(width,height,false,true);
 		renderSystem->ClearRenderTarget(true,true,1,0,0,0,0);
 		if ( saber ) {
-			game->HandleMainMenuCommands( "jkCreationPreview", model.gui.get( ) );
+			game->HandleMainMenuCommands( scene.arenaLoadout ? "jkArenaPreview" : "jkCreationPreview",
+										  model.gui.get( ) );
 		} else {
 			model.window->DrawModelScene( time, float( scene.fov ), width, height );
 		}
@@ -588,7 +589,8 @@ public:
 		if (!gameEdit || !renderSystem) return;
 		for (unsigned i=0;i<ModelCapacity;++i) {
 			auto& model=modelScenes[i];
-			if ( !model.owner || model.scene.parts.empty( ) || model.scene.campaignBlade >= 0 )
+			if ( !model.owner || model.scene.parts.empty( ) || model.scene.arenaLoadout ||
+				 model.scene.campaignBlade >= 0 )
 				continue;
 			model.material=declManager->FindMaterial(va("_retainedModel/%u",i+1));
 			model.resolveMaterial=declManager->FindMaterial(va("_retainedModelResolve/%u",i+1));

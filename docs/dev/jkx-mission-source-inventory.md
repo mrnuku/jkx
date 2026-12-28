@@ -4310,3 +4310,9 @@ LinkIcarusRun follows GET operands through target fields and delayed callbacks i
 Academy MP g_spawn and ICARUS_PrecacheEnt register all 15 NPC callback slots. Preserve authored names independently of compiled targets. Match g_ICARUScb.c for LOSTENEMY reads and MINDTRICK writes. JK2MP lacks that VM. SP already links the campaign slots. Arbitrary new callbacks supplied after map compilation require the native converter and idProgram owners to resolve transitive dependencies while preserving save function order. Check by supplying a late IBI, assigning USE and DELAYED and saving before invocation.
 
 Compare Academy d71d53e g_ICARUScb.c 1720, 4376 and 5187 and GameInterface.cpp ICARUS_PrecacheEnt. The converter emits initial links, the arena spawner forwards names and functions, and gameplay updates eligible bindings. This does not add missing AI event producers.
+
+### XL429 Academy Profile and flight
+
+Shared SP ICARUS resolves computed hand props and music through the same tables as literals. Academy SP uses ordinary activation for VEHICLE, evaluates security keys on the actor and removes a second saber through equipment dispatch. Academy arena evaluates unsupported operands before completing. Outcast MP has no corresponding VM. Named saber swaps still require an atomic equipment and animation rebind, checked by saving mid-attack across a dual to staff change.
+
+Controlled SP flight now separates timed Academy possession from script and Outcast camera steering. Native physics still owns collision. Check pitch, water drag, gravity and release. Outcast X-wing control needs a vehicle owner for side guns, gravity and camera restoration.

@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Academy Classic multiplayer Profile now offers the portrait grid, custom character parts, team skins and single, dual or staff saber choices.
 - Classic Setup now lists installed engine mods and warns before leaving edited Video settings for Mods or Defaults. Refresh Classic control labels after upgrading. Original JK game binaries remain incompatible.
 - Academy speeders can swim and jump out at a clear ledge in deep water.
 - Outcast multiplayer Setup opens on Player with name, saber color, team skin and portrait selection. Both arena menus let you disable server downloads or request a prompt. Refresh Classic control labels after upgrading.

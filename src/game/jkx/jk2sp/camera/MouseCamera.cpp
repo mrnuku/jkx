@@ -107,7 +107,8 @@ void jkxMouseCamera::UpdateCommand( const usercmd_t &command ) {
 	mouseAngles.pitch = idMath::ClampFloat( -75.0f, 75.0f, mouseAngles.pitch );
 	mouseAngles.yaw	  = idMath::AngleNormalize180( mouseAngles.yaw );
 	if ( spawnArgs.FindKey( "controlledTime" ) || !target->IsType( jkxGroundDroid::Type ) ) {
-		static_cast<jkxNPC *>( target )->ControlCommand( mouseAngles, command );
+		static_cast<jkxNPC *>( target )->ControlCommand( mouseAngles, command,
+														 spawnArgs.GetInt( "controlledTime" ) > gameLocal.time );
 		return;
 	}
 	static_cast<jkxGroundDroid *>( target )->SetRemoteCommand( mouseAngles.yaw, float( command.forwardmove ) / 127.0f,

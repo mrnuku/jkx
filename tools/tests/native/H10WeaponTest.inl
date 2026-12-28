@@ -1,5 +1,8 @@
 #include "../../../src/game/jkx/weapon/ViewWeapon.h"
 
+static_assert( jkx::WorldMuzzleSound( false, true ) && !jkx::WorldMuzzleSound( false, false ) );
+static_assert( !jkx::WorldMuzzleSound( true, true ) && !jkx::WorldMuzzleSound( true, false ) );
+
 constexpr jkx::weaponMotion_t evenStep = jkx::CalculateWeaponMotion( false, false, 200, 1, 0, 150, -16 );
 constexpr jkx::weaponMotion_t oddStep  = jkx::CalculateWeaponMotion( false, true, 200, 1, 0, 300, -16 );
 static_assert( evenStep.pitch == 1.5f && oddStep.pitch == evenStep.pitch );

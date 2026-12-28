@@ -307,7 +307,7 @@ bool jkxSaberPreview::DrawCreation( const char *model, int color, int time ) {
 bool jkxSaberPreview::RenderLoadout( const idVec4 &rect, int category, const char *primary, const char *secondary,
 									 const char *rightColor, const char *leftColor, float yaw, float primaryY,
 									 float primaryX, bool retained ) {
-	const bool mp	= gameLocal.isMultiplayer;
+	const bool mp	= !retained && gameLocal.isMultiplayer;
 	const bool dual = category == 4;
 	if ( ( category != 2 && !dual && category != 5 ) || rect.z <= 0 || rect.w <= 0 || !primary || !rightColor ||
 		 ( dual && ( !secondary || !leftColor ) ) ) {

@@ -1,7 +1,7 @@
 """Classic multiplayer.menu, rules.menu and quit.menu in the retained front end."""
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
                                     number, picture, typeface)
-from retained_jedi import _emblem, _logo_state
+from retained_jedi import _emblem, _logo_state, _creation
 from retained_join_game import _and, _eq, _ne, _not, _or, _s, _sel
 from retained_saves import PLACEHOLDER
 
@@ -23,6 +23,7 @@ def classic_play(doc, stock, returns):
     visible = _and(classic, _not(_s("setup.open")))
     leaving = _s("play.leaving")
     page = _s("play.page")
+    profile = _eq(page, 7)
     playing = _eq(page, -1)
     moves = _eq(page, 5)
     demos = _eq(page, 6)
@@ -52,7 +53,7 @@ def classic_play(doc, stock, returns):
         return rect(*jo)
 
     def put(node, when):
-        node["properties"]["display"] = keyword("none")
+        node["properties"] = {**node["properties"], "display": keyword("none")}
         name = node["id"]
         doc.bind(name+".show", name, "display", _sel(when, "block", "none"))
         panels.append(node)
@@ -117,6 +118,8 @@ def classic_play(doc, stock, returns):
     doc.events["playBack"] = [{"op": "if", "condition": playing, "then": doc.events["play.back"],
                                "else": [{"op": "if", "condition": _or(_eq(page, 0), demos), "then": request("play"),
                                          "else": request("rules")}]}]
+    doc.events["playBack"] = [{"op":"if", "condition":profile, "then":request("play"),
+                               "else":doc.events["playBack"]}]
     doc.events["onBack"] = [{"op": "if", "condition": _and(_s("play.classic"), _not(_s("setup.open"))),
         "then": [{"op": "if", "condition": _s("play.extended"),
                   "then": [{"op": "setState", "values": {"play.extended": False}}, {"op": "focus", "control": "play-view"}],
@@ -129,7 +132,7 @@ def classic_play(doc, stock, returns):
     button("rules", caption(2), click("rules"), (245,115,130,24), (225,331,190,36),
            _and(menu, _or(outcast, playing)), caption(3))
     put(ink("play-heading", _sel(playing, caption(10), _sel(demos, caption(36), _s("play.heading"))),
-            geometry("play-heading", (150,145,450,16), (100,164,440,16)), 18), menu)
+            geometry("play-heading", (150,145,450,16), (100,164,440,16)), 18), _and(menu, _not(profile)))
     button("solo", caption(24), click("solo"), (225,191,190,36), (225,191,190,36), _and(academy, playing), caption(32))
     for i, (tag, action) in enumerate((("join", "multiplayerJoin"), ("create", "multiplayerCreate"), ("demos", "multiplayerDemos"))):
         button(tag, caption(11+i*2), click("demos") if tag == "demos" else "play."+action, (275,210+60*i,200,30), (225,226+35*i,190,36),
@@ -248,7 +251,100 @@ def classic_play(doc, stock, returns):
             doc.state[name+axis] = {"type": "number", "initial": 0}
             doc.bind(ident+"."+prop, ident, prop, {"op":"*", "args":[1.5, _s(name+axis)]})
         doc.bind(ident+".art", ident, "image", _sel(visible, _s(name), ""))
-        put(icon, _and(_not(playing), _not(demos)))
+        put(icon, _and(_not(profile), _and(_not(playing), _not(demos))))
+
+    # ui/jamp/player.menu occupies the Academy frame between its tab bars.
+    from retained_create_server import text_row
+
+    def profile_event(action, option=0):
+        name = f"roster-{action}-{option+1}"
+        doc.events[name] = [{"op":"setState", "values":{"jk.action":action, "jk.option":option}},
+                            *request("profile")]
+        return name
+
+    def profile_image(name, source, props, show):
+        doc.bind(name+".source", name, "image", _sel(_and(visible, show), source, ""))
+        return picture(name, "", {**props, "pointer-events":keyword("none")}, fit="fill")
+
+    doc.state["jk.playerName"] = {"type":"string", "initial":""}
+    doc.state["jk.teamText"] = {"type":"string", "initial":""}
+    for item in ("stage", "headMark", "teamSkin", "row", "rowMax"):
+        doc.state["jk."+item] = {"type":"number", "initial":0}
+    roster = _and(profile, _and(_eq(_s("jk.stage"), 0), _not(leaving)))
+    field = text_row(doc, "roster-name", "#str_91208001", 450, 94, "jk.playerName",
+                     profile_event("name"), 23, 42, color_escapes=True)
+    field["properties"].update(rect(15, 163, 300, 28))
+    for child in field["children"]:
+        if child["id"].endswith(("-plate", "-wash", "-focus")):
+            child["properties"] = {**child["properties"], "display": keyword("none")}
+        if child["id"].endswith("-viewport"):
+            for part in child["children"]:
+                if part["id"].endswith("-field"):
+                    part["properties"] = {**part["properties"], "display": keyword("none")}
+                elif part["id"].endswith("-text"):
+                    part["properties"].update(typeface("profont", 18, 24, [.615,.615,.956,1]))
+    put(field, roster)
+    for name, key, box in (("model",91208003,(190,181,260,20)), ("custom",91208007,(425,247,200,26)),
+                           ("skin",91208004,(50,204,120,20))):
+        put(label("roster-"+name+"-title","#str_"+str(key),{**rect(*box),**typeface("profont",19,25,
+                  [.615,.615,.956,1] if name=="skin" else [.549,.854,1,1]),"pointer-events":keyword("none"),
+                  "text-align":keyword("left" if name=="skin" else "center")}), roster)
+    button("skin", _s("jk.teamText"), profile_event("skin",1), (165,204,160,20), (165,204,160,20), roster,
+           "#str_91208005", 17, align="left")
+    doc.events["onRightClick::play-skin"] = doc.events[profile_event("skin",-1)]
+    put(group("roster-frame",{**rect(30,224,404,194), "background-color":colour([0,0,0,1]),
+              "border-color":colour([.5,.5,.5,1]), "border-width":length(1.5),
+              "box-sizing":keyword("border-box"),"pointer-events":keyword("none")},[]),roster)
+
+    def tile(name, box, source, key, command, condition, selected=None):
+        art = profile_image(name+"-image", source, FULL, condition)
+        art["properties"]["opacity"] = number(1)
+        contents = [art]
+        if selected is not None:
+            contents.append(group(name+"-selected", {**FULL, "display":keyword("none"),
+                                  "border-width":length(3),"border-color":colour([1,.682,0,1]),
+                                  "pointer-events":keyword("none"),"box-sizing":keyword("border-box")},[]))
+            doc.bind(name+".mark",name+"-selected","display",_sel(selected,"block","none"))
+        states = doc.states(name, {mode:[(name, "border-color", colour([1,0,0,1] if hot else [0,0,0,0])),
+                                        (art["id"], "opacity", number(1 if hot or name!="roster-custom" else .5))]
+                                 for mode,hot in (("default",False),("disabled",False),("hover",True),
+                                                  ("focus",True),("pressed",True))})
+        put(group(name, {**rect(*box), "border-width":length(1.5), "border-color":colour([0,0,0,0]),
+                         "box-sizing":keyword("border-box")},contents,
+                  control={"role":"button","label":key,"event":command,"states":states,
+                           "detail":100+len(hints)}),condition)
+        hints.append(key)
+
+    for i in range(18):
+        key = f"jk.head{i}"
+        doc.state[key] = {"type":"string","initial":""}
+        tile(f"roster-cell{i}", (31+64*(i%6),225+64*(i//6),64,64),_s(key),"#str_91208006",
+             profile_event("head",i),_and(roster,_ne(_s(key),"")),_eq(_s("jk.headMark"),i))
+    tile("roster-custom",(480,280,96,96),"q4-decl/jk3/hud/player/custom_mp_default","#str_91208008",
+         profile_event("custom"),roster)
+    for delta, pos, direction in ((-1,225,"up"),(1,401,"down")):
+        tile("roster-"+direction,(417,pos,16,16),"q4-decl/jk3/controls/scrollbar_arrow_"+("up_a" if delta < 0 else "dwn_a"),
+             "#str_91208006",profile_event("scrollHeads",delta),roster)
+    for name, leaf, y, height in (("rail","scrollbar",241,160),("thumb","scrollbar_thumb",241,16)):
+        put(profile_image("roster-"+name, "q4-decl/jk3/controls/"+leaf,rect(417,y,16,height),roster),roster)
+    doc.bind("roster-thumb.top","roster-thumb","top",_s("jk.thumbY"))
+    doc.state["jk.thumbY"]={"type":"number","initial":361.5}
+    button("apply-profile","#str_91208028",profile_event("next"),(455,444,130,24),(455,444,130,24),roster,"#str_91208010")
+
+    def editor_tabs(game, prefix, show):
+        controls = []
+        for tag, idx, left, event in (("play",0,7,click("play")),("profile",33,170,"play.multiplayerSetup"),
+                                      ("controls",4,340,click("controls")),("setup",6,502,click("settings")),
+                                      ("exit",8,255,click("exit"))):
+            if prefix == "jaden" and tag == "exit":
+                continue
+            box = (left,444 if tag=="exit" else 6,130,24)
+            button(prefix+"-"+tag,caption(idx),event,box,box,show,caption(idx+1))
+            controls.append(panels.pop())
+        return controls
+
+    doc.events["jk-back"] = list(doc.events[profile_event("roster")])
+    panels.extend(_creation(doc, rect, profile_image, editor_tabs, arena=True))
 
     quit_nodes = []
     for tag, idx, jo, ja in (("stay", 19, (245,444,130,24), (59,444,130,24)),

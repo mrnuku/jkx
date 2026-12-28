@@ -24,21 +24,6 @@ static bool ExportSeekerSmoke( flybyMedia_t &media ) {
 			return false;
 		}
 	}
-	// The FxRunner rolls once for the count, then independently selects
-	// the material and delay for each child. Native SEG_EFFECT chooses
-	// one of its effect references per invocation.
-	for ( int count = 1; count <= 2; ++count ) {
-		const idStr name = root + ( count == 1 ? "single" : "double" );
-		idStr		fx	 = "effect " + name + "\n{\nsize 128\n";
-		for ( int i = 0; i < count; ++i ) {
-			fx += va( "effect \"puff%d\" { start 0,0.1 effect \"%ssmoke\" effect \"%sblack_smoke\" }\n", i,
-					  root.c_str( ), root.c_str( ) );
-		}
-		fx += "}\n";
-		if ( !PublishSceneMedia( name + ".fx", fx.c_str( ), fx.Length( ), media.output, media.owned ) ) {
-			return false;
-		}
-	}
 	return true;
 }
 
@@ -339,25 +324,33 @@ static bool ExportMasterMedia( flybyMedia_t &media ) {
 static bool ExportDeployables( flybyMedia_t &media ) {
 	const bool				 academy = outputNamespace.academy;
 	const char				*member	 = academy ? "effects/sparks/spark_explosion.efx" : "effects/spark_explosion.efx";
-	static const char *const refs[]	 = { "gfx/misc/spark",
-										 "gfx/misc/spark2",
-										 "gfx/misc/spark",
-										 "gfx/misc/steam",
-										 "black_smoke",
-										 "smoke",
-										 "sound/effects/explode10.wav" };
-	if ( !media.Effect( member, refs, sizeof( refs ) / sizeof( refs[ 0 ] ) ) ||
+	runnerStage_t			 stages[ 5 ];
+	int						 count;
+	if ( !ReadRunnerGraph( media.assets, member, stages, count, media.work, true, false, true ) || count != 5 ||
+		 !stages[ 0 ].line || !stages[ 1 ].tail || !stages[ 3 ].play || !stages[ 4 ].sound ||
+		 stages[ 0 ].refCount != 2 || stages[ 0 ].refs[ 0 ].Icmp( "gfx/misc/spark" ) ||
+		 stages[ 0 ].refs[ 1 ].Icmp( "gfx/misc/spark2" ) || stages[ 1 ].refCount != 1 ||
+		 stages[ 1 ].refs[ 0 ].Icmp( "gfx/misc/spark" ) || stages[ 2 ].refCount != 1 ||
+		 stages[ 2 ].refs[ 0 ].Icmp( "gfx/misc/steam" ) ) {
+		return false;
+	}
+	const runnerStage_t &call  = stages[ 3 ];
+	const runnerStage_t &sound = stages[ 4 ];
+	if ( call.refCount != 2 || call.refs[ 0 ].Icmp( "black_smoke" ) || call.refs[ 1 ].Icmp( "smoke" ) ||
+		 !RunnerSparkCount( call.count[ 0 ], call.count[ 1 ], call.refCount ) || sound.refCount != 1 ||
+		 sound.refs[ 0 ].Icmp( "sound/effects/explode10.wav" ) ||
+		 !RunnerAudio( media.assets, media.root + "/expire", sound.refs, sound.refCount, true, sound.lessAttenuation,
+					   media.sounds, media.work, media.output, media.owned ) ||
 		 !media.Audio( "/attach", "sound/weapons/detpack/stick.mp3" ) ||
 		 !media.Audio( "/seeker", "sound/chars/seeker/misc/hiss.wav" ) ||
 		 !media.Audio( "/medpac", "sound/items/use_bacta.wav" ) ||
 		 !media.Audio( "/loop", "sound/movers/doors/forcefield_lp.wav", true ) ||
 		 !media.Audio( "/on", "sound/movers/doors/forcefield_on.mp3" ) ||
 		 !media.Audio( "/off", "sound/movers/doors/forcefield_off.mp3" ) ||
-		 !media.Audio( "/damage", "sound/effects/bumpfield.mp3" ) || !media.Audio( "/expire", refs[ 6 ] ) ||
-		 !media.Image( "/spark", "gfx/misc/spark.jpg" ) || !media.Image( "/spark2", "gfx/misc/spark2.jpg" ) ||
-		 !media.Image( "/steam", "gfx/misc/steam.jpg" ) || !ExportSeekerSmoke( media ) ||
-		 !ExportShieldMaterials( media ) || !ExportCarriedFlags( media ) || !ExportOrbitModels( media ) ||
-		 !ExportMasterMedia( media ) ) {
+		 !media.Audio( "/damage", "sound/effects/bumpfield.mp3" ) || !media.Image( "/spark", "gfx/misc/spark.jpg" ) ||
+		 !media.Image( "/spark2", "gfx/misc/spark2.jpg" ) || !media.Image( "/steam", "gfx/misc/steam.jpg" ) ||
+		 !ExportSeekerSmoke( media ) || !ExportShieldMaterials( media ) || !ExportCarriedFlags( media ) ||
+		 !ExportOrbitModels( media ) || !ExportMasterMedia( media ) ) {
 		return false;
 	}
 	if ( academy && ( !ExportCloakCube( media ) || !media.Audio( "/jeton", "sound/chars/boba/jeton.wav" ) ||
@@ -368,26 +361,25 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 	}
 	const idStr &root = media.root;
 	idStr		&fx	  = media.effects;
-	fx = "effect effects/" + root + "\n{\nsize 640\nsound \"burst\" { soundShader \"sound/" + root + "/expire\" }\n";
-	// Like FlybyExplosion, split the line count across the two spark materials.
-	for ( int i = 0; i < 2; ++i ) {
-		fx += va( "spawner \"lines%d\" { count 2,5\nline { duration 0.1,0.2 blend add material \"%s/spark%s\"\n"
-				  "start { size { line 0.2,0.5 } length { box 12,-10,-10,18,10,10 } fade { box 0.25,1 } }\n"
-				  "motion { fade { envelope linear } } end { fade { point 0 } }\n}\n}\n",
-				  i, root.c_str( ), i ? "2" : "" );
+	fx				  = "effect effects/" + root + "\n{\nsize 640\n";
+	// Keep the smoke child declarations independent. The scheduler samples
+	// the count once, then a delay and a child for each actual invocation.
+	idDict images;
+	images.Set( "gfx/misc/spark", root + "/spark" );
+	images.Set( "gfx/misc/spark2", root + "/spark2" );
+	images.Set( "gfx/misc/steam", root + "/steam" );
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !RunnerExplosionParticle( media, stages[ i ], i, images, true, "" ) ) {
+			return false;
+		}
 	}
-	fx += "spawner \"tails\" { count 8,21\nline { trailingLine ravenTail duration 0.7,1.1 blend add gravity "
-		  "0.4375,0.5625 "
-		  "material \"" +
-		  root +
-		  "/spark\"\nstart { velocity { box 120,-80,-80,250,80,80 } size { line 0.3,0.4 } length { line 4,0,0,10,0,0 } "
-		  "}\n"
-		  "motion { length { envelope linear } } end { length { line 0.1,0,0,1,0,0 } }\n}\n}\n";
-	fx += "spawner \"steam\" { count 4,7\nsprite { duration 0.9,1 blend add gravity -0.03,-0.015 material \"" + root +
-		  "/steam\"\nstart { velocity { box 8,-12,-12,16,12,12 } size { line 4,4,12,12 } fade { box 0.2,0.4 } }\n"
-		  "motion { size { envelope linear } fade { envelope linear } } end { size { line 12,12,24,24 } fade { point 0 "
-		  "} }\n}\n}\n";
-	fx += "effect \"smoke\" { effect \"effects/" + root + "/single\" effect \"effects/" + root + "/double\" }\n}\n";
+	fx += RunnerSparkBinding( call, academy );
+	for ( int i = 0; i < call.refCount; ++i ) {
+		fx += "effect \"effects/" + root + "/" + call.refs[ i ] + "\" ";
+	}
+	fx += "}\n";
+	RunnerSound( fx, sound, root + "/expire" );
+	fx += "}\n";
 	return media.Publish( true );
 }
 
