@@ -148,7 +148,7 @@ struct bossShape_t {
 
 static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain, bool sprite,
 							 bossShape_t *shape = NULL, idStr *primitiveName = NULL, bool repeatSounds = false,
-							 const char *impactChild = NULL ) {
+							 const char *impactChild = NULL, bool simple = false ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -249,6 +249,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 		} else if ( ( sprite || stage.tail || stage.light || stage.model ) && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
+				if ( simple && flag.Icmp( "rgbComponentInterpolation" ) &&
+					 ( !sprite || ( flag.Icmp( "absoluteVel" ) && flag.Icmp( "absoluteAccel" ) &&
+									flag.Icmp( "evenDistribution" ) && flag.Icmp( "cheapOrgCalc" ) ) ) ) {
+					return false;
+				}
+				stage.cheapOrigin |= simple && !flag.Icmp( "cheapOrgCalc" );
 				stage.pairedTint |= !flag.Icmp( "rgbComponentInterpolation" );
 				stage.absoluteVelocity |= !flag.Icmp( "absoluteVel" );
 				stage.absoluteAccel |= !flag.Icmp( "absoluteAccel" );
@@ -266,6 +272,9 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 		} else if ( stage.sound && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
+				if ( simple && flag.Icmp( "lessAttenuation" ) && flag.Icmp( "evenDistribution" ) ) {
+					return false;
+				}
 				stage.lessAttenuation |= !flag.Icmp( "lessAttenuation" );
 				stage.evenDistribution |= !flag.Icmp( "evenDistribution" );
 			}
@@ -299,6 +308,9 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 						return false;
 					}
 					continue;
+				}
+				if ( simple && ( !sprite || flag.Icmp( "useAlpha" ) ) ) {
+					return false;
 				}
 				stage.alpha |= !flag.Icmp( "useAlpha" );
 				stage.shaderTime |= !flag.Icmp( "setShaderTime" );
@@ -408,7 +420,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 	return false;
 }
 
-template<int capacity>
+template<int capacity, bool simple = false>
 static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
 							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false,
 							 bool rings = false, bool oriented = false, bool decals = false, bool repeatSounds = false,
@@ -451,6 +463,9 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		if ( count >= capacity ) {
 			return false;
 		}
+		if ( simple && type.Icmp( "particle" ) && type.Icmp( "sound" ) && type.Icmp( "light" ) ) {
+			return false;
+		}
 		runnerStage_t stage;
 		// FxTemplate's omitted lifetime is a one-frame pulse in Outcast.
 		// Academy raised the default to 50 ms. An explicit life replaces both.
@@ -490,7 +505,7 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.play && !stage.shake && !stage.tail &&
 			   !stage.electricity && !sprite && !stage.decal ) ||
 			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL, NULL, repeatSounds,
-							   count == impactIndex ? impactChild : NULL ) ) {
+							   count == impactIndex ? impactChild : NULL, simple ) ) {
 			return false;
 		}
 		stages[ count++ ] = stage;

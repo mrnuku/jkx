@@ -495,6 +495,107 @@ static bool RunnerSmokeImage( assetSet_t &assets, const runnerStage_t &stage, id
 	return true;
 }
 
+static bool PublishRunnerParticles( flybyMedia_t &media, const runnerStage_t *stages, int count, int choices,
+									bool multiplayer ) {
+	const idStr &root = media.root;
+	// Sound belongs to a pulse. Sprite shaders belong to individual births.
+	idStr &fx = media.effects;
+	for ( int k = 0; k < choices; ++k ) {
+		fx += "effect effects/" + root;
+		if ( k ) {
+			fx += va( "_%d", k );
+		}
+		fx += "\n{\nsize 256\n";
+		int choice = k;
+		for ( int i = 0; i < count; ++i ) {
+			const runnerStage_t &stage = stages[ i ];
+			idStr				 paths[ 4 ];
+			const char			*alternatives[ 3 ] = { };
+			for ( int j = 0; j < Max( 1, stage.refCount ); ++j ) {
+				paths[ j ] = root + va( "_s%d_%d", i, j );
+				if ( j ) {
+					alternatives[ j - 1 ] = paths[ j ].c_str( );
+				}
+			}
+			const int sounds = stage.sound ? stage.refCount : 1;
+			RunnerParticle( fx, stage, i, paths[ choice % sounds ], multiplayer, alternatives );
+			choice /= sounds;
+		}
+		fx += "}\n";
+	}
+	if ( media.materials.IsEmpty( ) ) {
+		// Light and sound graphs have no material declaration.
+		return ( media.sounds.IsEmpty( ) || PublishSceneMedia( RunnerSoundBank( root ), media.sounds.c_str( ),
+															   media.sounds.Length( ), media.output, media.owned ) ) &&
+			   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), media.output, media.owned );
+	}
+	return media.Publish( true );
+}
+
+// SP_fx_runner and the arena equivalent register fxFile by name. A map-local
+// graph made of independent pulses needs no authored graph-specific adapter.
+// Resolve every dependency before publishing anything: optional unsupported
+// effects may retain their target and damage behavior without visual media.
+static bool ExportSimpleRunner( assetSet_t &assets, const idStr &root, const char *member, bool multiplayer,
+								uint64_t &work, uint64_t &output, idList<idStr> &owned, int &choices ) {
+	choices = 0;
+	runnerStage_t stages[ 6 ];
+	int			  count;
+	if ( !ReadRunnerGraph<6, true>( assets, member, stages, count, work ) ) {
+		return true;
+	}
+	int variants = 1;
+	for ( int i = 0; i < count; ++i ) {
+		runnerStage_t &stage = stages[ i ];
+		if ( stage.light && ( stage.count[ 0 ] != 1 || stage.count[ 1 ] != 1 ) ) {
+			return true;
+		}
+		if ( stage.sound ) {
+			variants *= stage.refCount;
+			if ( variants > 18 ) {
+				return true;
+			}
+		}
+		for ( int j = 0; j < stage.refCount; ++j ) {
+			assetReference_t source;
+			idStr			&ref = stage.refs[ j ];
+			if ( stage.sound ) {
+				if ( !ResolveIcarusSound( assets, ref, source ) ) {
+					return true;
+				}
+			} else {
+				if ( !assets.Image( ref, source ) ) {
+					idStr image;
+					if ( !RunnerSmokeImage( assets, stage, image, work, j ) || !assets.Find( image, source ) ) {
+						return true;
+					}
+				}
+				if ( source.builtin ||
+					 ( !idStr::CheckExtension( source.name, ".jpg" ) && !idStr::CheckExtension( source.name, ".tga" ) &&
+					   !idStr::CheckExtension( source.name, ".png" ) ) ) {
+					return true;
+				}
+				ref = source.name;
+			}
+		}
+	}
+	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		for ( int j = 0; j < stage.refCount; ++j ) {
+			const idStr	 suffix = va( "_s%d_%d", i, j );
+			const idStr &ref	= stage.refs[ j ];
+			if ( stage.sound ? !RunnerAudio( assets, root + suffix, &ref, 1, multiplayer, stage.lessAttenuation,
+											 media.sounds, work, output, owned )
+							 : !media.Image( suffix, ref, stage.alpha ) ) {
+				return false;
+			}
+		}
+	}
+	choices = variants;
+	return PublishRunnerParticles( media, stages, count, choices, multiplayer );
+}
+
 static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const char *member, int &choices,
 								   uint64_t &work, uint64_t &output, idList<idStr> &owned, bool smoke,
 								   bool multiplayer ) {
@@ -549,30 +650,5 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 			}
 		}
 	}
-	// Sound belongs to a pulse. Sprite shaders belong to individual births.
-	idStr &fx = media.effects;
-	for ( int k = 0; k < choices; ++k ) {
-		fx += "effect effects/" + root;
-		if ( k ) {
-			fx += va( "_%d", k );
-		}
-		fx += "\n{\nsize 256\n";
-		int choice = k;
-		for ( int i = 0; i < count; ++i ) {
-			const runnerStage_t &stage = stages[ i ];
-			idStr				 paths[ 4 ];
-			const char			*alternatives[ 3 ] = { };
-			for ( int j = 0; j < Max( 1, stage.refCount ); ++j ) {
-				paths[ j ] = root + va( "_s%d_%d", i, j );
-				if ( j ) {
-					alternatives[ j - 1 ] = paths[ j ].c_str( );
-				}
-			}
-			const int sounds = stage.sound ? stage.refCount : 1;
-			RunnerParticle( fx, stage, i, paths[ choice % sounds ], multiplayer, alternatives );
-			choice /= sounds;
-		}
-		fx += "}\n";
-	}
-	return media.Publish( true );
+	return PublishRunnerParticles( media, stages, count, choices, multiplayer );
 }

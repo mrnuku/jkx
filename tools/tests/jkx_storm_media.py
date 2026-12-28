@@ -7,12 +7,30 @@ from struct import pack
 import sys
 import tempfile
 import time
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
-def storm_scene(outcast=False):
+def runner_fixture(directory, base, title):
+    """Expose the actual sources read-only alongside an explicitly opted-in fixture."""
+    source = directory / title
+    source.mkdir()
+    for pk3 in base.iterdir():
+        if pk3.name.lower() in {"assets0.pk3", "assets1.pk3", "assets2.pk3", "assets3.pk3", "assets5.pk3"}:
+            (source / pk3.name).hardlink_to(pk3)
+    listed = "large_steam" if title == "jk2" else "env/spout"
+    sprite = b"particle {\ncount 2\ndelay 250 500\nlife 750\nshader gfx/fixture/star\n}\n"
+    with ZipFile(source / "runner.pk3", "w") as archive:
+        archive.writestr(f"effects/{listed}.efx", sprite)
+        archive.writestr("effects/fixture/star.efx", sprite)
+        archive.writestr("effects/fixture/invalid.efx", sprite + b"unsupported {\n}\n")
+        archive.writestr("gfx/fixture/star.tga", pack("<BBB9xHHBB", 0, 0, 2, 1, 1, 24, 0) + b"\xff" * 3)
+    return source, listed
+
+
+def storm_scene(outcast=False, listed=None):
     """Minimal RBSP with a caulk floor, three retail runners and optional Academy rain."""
     lumps = [b""] * 18
     lumps[0] = (b'{ "classname" "worldspawn" "message" "Test" }\n'
@@ -25,6 +43,11 @@ def storm_scene(outcast=False):
         lumps[0] = (lumps[0].split(b'{ "classname" "fx_rain"')[0]
                     .replace(b'env/small_fire', b'black_smoke')
                     .replace(b'chunks/dustFall', b'bespin/dust') + b"\0")
+    if listed:
+        runners = (listed, "fixture/star", "effects/FIXTURE/star.efx", "fixture/invalid", "fixture/missing")
+        lumps[0] = lumps[0][:-1] + b"".join(
+            f'{{ "classname" "fx_runner" "fxFile" "{name}" "origin" "{i} 32 64" }}\n'.encode()
+            for i, name in enumerate(runners)) + b"\0"
     lumps[1] = pack("<64sii", b"textures/common/caulk", 128, 1)
     planes = [(1, 0, 0, 256), (-1, 0, 0, 256), (0, 1, 0, 256),
               (0, -1, 0, 256), (0, 0, 1, 0), (0, 0, -1, 16)]
@@ -50,10 +73,11 @@ def main():
     with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as directory:
         bsp = Path(directory) / "storm.bsp"
         def convert(title, base):
-            bsp.write_bytes(storm_scene(outcast=title == "jk2"))
+            base, listed = runner_fixture(Path(directory), base.resolve(strict=True), title)
+            bsp.write_bytes(storm_scene(outcast=title == "jk2", listed=listed))
             command = ["+set", "r_screen", "1", "+set", "win_xpos", "7680", "+set", "win_ypos", "80",
                        "+set", "com_showFPS", "1", "+set", "r_showLightCount", "1",
-                       "+jkxQ3Convert", "--title", title, "--namespace", title, "scene", str(bsp),
+                       "+jkxQ3Convert", "--title", title, "--mod", "runner.pk3", "--namespace", title, "scene", str(bsp),
                        "0", stem, str(base.resolve(strict=True)), "trim-lights", "8", "64",
                        "surface-lights", "group-points"]
             if title == "jk2":
@@ -63,7 +87,18 @@ def main():
                        ROOT / ".tmp/jkx/runtime-cache", stem + "_" + title, command, 180,
                        visible=True, render_api="vulkan")
 
-            graphs = (PROFILE / f"jkx/effects/{title}").glob(f"{stem}_runner_*.fx")
+            graphs = list((PROFILE / f"jkx/effects/{title}").glob(f"{stem}_runner_*.fx"))
+            dynamic, = [fx for fx in graphs if "_runner_efx" in fx.stem]
+            reference, = [fx for fx in graphs if fx != dynamic and "start 0.25,0.25 count 2,2" in fx.read_text()]
+            assert dynamic.read_text().replace(dynamic.stem, reference.stem) == reference.read_text()
+            scene = (PROFILE / f"jkx/maps/{title}/{stem}.map").read_text()
+            assert scene.count(f'"effects/{title}/{dynamic.stem}"') == 2, dynamic
+            for ext, folder in (("mtr", "materials"), ("tga", "textures")):
+                suffix = "_s0_0" if folder == "textures" else ""
+                path = PROFILE / f"jkx/{folder}/{title}/{dynamic.stem}{suffix}.{ext}"
+                old = path.with_name(path.name.replace(dynamic.stem, reference.stem))
+                assert path.read_bytes().replace(dynamic.stem.encode(), reference.stem.encode()) == old.read_bytes()
+
             bolt, = [fx for fx in map(Path.read_text, graphs) if "electricity {" in fx]
             assert "ravenStep 16 " in bolt and "jitterSize 3,7,7" in bolt, bolt
 
@@ -71,13 +106,12 @@ def main():
         if args.outcast_base:
             convert("jk2", args.outcast_base)
             graphs = [p.read_text() for p in (PROFILE / "jkx/effects/jk2").glob(f"{stem}_runner_*.fx")]
-            # BSE emitter counts are particles per second over the 120 ms window.
+            # Raven bursts distribute the authored count over the delay window.
             smoke, = [g for g in graphs if "fade { box 0.6,0.6 }" in g and "blend add" not in g]
             dust, = [g for g in graphs if "ravenSizeCurve 0 0 0" in g]
-            emitter = re.search(r"count ([\d.]+),([\d.]+) duration 0\.12,0\.12", smoke)
+            emitter = "ravenBurst start 0,0 count 4,5 duration 0.12,0.12" in smoke
             wave = re.search(r"ravenAlphaCurve 8 3\.5 ([\d.]+)", dust)
-            if not emitter or not all(isclose(float(rate) * .12, count, rel_tol=1e-5)
-                                      for rate, count in zip(emitter.groups(), (4, 5), strict=True)):
+            if not emitter:
                 raise AssertionError(smoke)
             if not wave or not isclose(float(wave[1]), 3.8, rel_tol=1e-6):
                 raise AssertionError(dust)
@@ -89,17 +123,18 @@ def main():
     for stage, (name, count), curve in zip(stages, expected, curves, strict=True):
         if curve not in stage.splitlines():
             raise AssertionError((curve, stage))
-        if not stage.startswith(f'{name}" {{ count {count}\n'):
+        flags = "ravenBurst start 0,0 " if name.startswith("sparks") else ""
+        if not stage.startswith(f'{name}" {{ {flags}count {count}' + (" ravenAcademyCount " if flags else "\n")):
             raise AssertionError(stage)
         impacts = int(name.startswith("sparks"))
-        if stage.count("impact {") != impacts or stage.count("impact { bounce 0.2 }") != impacts:
+        if stage.count("impact {") != impacts or stage.count("impact { bounce 0.2,0.2 }") != impacts:
             raise AssertionError(stage)
     # Check the imported declarations rather than depending on catalog indices.
     rates = set()
     signatures = set()
     for graph in path.parent.glob(f"{stem}_runner_*.fx"):
         text = graph.read_text()
-        if "electricity {" in text:
+        if "electricity {" in text or "start 0.25,0.25 count 2,2" in text:
             continue
         lines = text.splitlines()
         for sprite in text.split("sprite {")[1:]:

@@ -596,6 +596,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "tripmine/explosion", EXPLOSION, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
+	idDict				 simpleIndices;
+	idList<int>			 simpleChoices;
 	// The large and ion blasts use the same animated sheets and projected mark.
 	// Keep one material bank per map, with a separate graph for each runner type.
 	const idStr	 runnerRoot = idStr( outputNamespace.assets ) + "/" + stem + "_runner";
@@ -625,22 +627,42 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 				break;
 			}
 		}
-		if ( index == total ) {
-			common->Warning( "jkxQ3Convert: %s runner %d has %s fxFile '%s'", stem, i,
-							 *file ? "unsupported" : "missing", file );
-			if ( campaign.requiredEffects.FindIndex( i ) >= 0 ) {
-				return false;
-			}
-			continue;
-		}
-		const entry_t &entry   = graphs[ index ];
+		const entry_t  simple  = { NULL, PARTICLES, true, true };
+		const entry_t &entry   = index == total ? simple : graphs[ index ];
 		idStr		   root	   = runnerRoot + va( "_%d", index );
-		if ( entry.graph == CAMPAIGN_EFFECT ) {
+		int			   choices = 0;
+		if ( index == total ) {
+			char member[ 512 ];
+			if ( !path.IsEmpty( ) && archiveView_t::Normalize( "effects/" + path + ".efx", member ) ) {
+				int slot = simpleIndices.GetInt( member, "-1" );
+				if ( slot < 0 ) {
+					slot = simpleChoices.Append( 0 );
+					simpleIndices.SetInt( member, slot );
+					root = runnerRoot + va( "_efx%d", slot );
+					if ( !ExportSimpleRunner( assets, root, member, multiplayer, work, output, owned,
+											  simpleChoices[ slot ] ) ) {
+						return false;
+					}
+				}
+				root	= runnerRoot + va( "_efx%d", slot );
+				choices = simpleChoices[ slot ];
+			}
+			if ( !choices ) {
+				common->Warning( "jkxQ3Convert: %s runner %d has %s fxFile '%s'", stem, i,
+								 *file ? "unsupported" : "missing", file );
+				if ( campaign.requiredEffects.FindIndex( i ) >= 0 ) {
+					return false;
+				}
+				continue;
+			}
+		} else if ( entry.graph == CAMPAIGN_EFFECT ) {
 			// ExportAcademyCampaign and the Outcast medium explosion
 			// already provide these effect declarations.
 			root = idStr( outputNamespace.assets ) + "/" + ( entry.path + 4 );
 		}
-		int			  &choices = published[ index ];
+		if ( index < total ) {
+			choices = published[ index ];
+		}
 		if ( !choices ) {
 			choices = 1;
 			bool ok = false;
@@ -742,6 +764,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												output, owned );
 					break;
 			}
+			published[ index ] = choices;
 			if ( !ok ) {
 				common->Warning( "jkxQ3Convert: %s runner %d failed to convert '%s'", stem, i, file );
 				return false;

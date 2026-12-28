@@ -1,5 +1,9 @@
 # Outcast and JKX world interactions
 
+## XC2 shared prerequisites
+
+Both Raven releases register the authored fxFile in SP_fx_runner. After the established special cases, the converter now resolves unlisted particle, light and sound stages from the effective archive and reuses duplicate references. Required unsupported effects still fail. The two-title native storm fixture compares mapped and unlisted particle output, materials, textures and instance references. It also checks the burst count and paired bounce values used since XL430. Complex child graphs, portal scheduling and delayed playback still require XC4.
+
 ## XC1 closure checks
 
 The Academy child hull and navigation decisions depend on skill in SP and active mode in MP. A supported runner still needs a separate graph check with an unlisted valid path. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
