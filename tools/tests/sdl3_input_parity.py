@@ -388,7 +388,7 @@ def validate_controller_contract() -> None:
     require(gyro_move, "GetZoomLookSensitivityScale()", "PAD-04: zoom scales gyro aim")
     for token in ("sensitivity.GetFloat()", "m_yaw", "m_pitch", "NormalizeMouseDeltasForCpi", "CalculateMouseSensitivity", "mouseDx"):
         reject(gyro_move, token, "PAD-04: no mouse setting touches gyro aim")
-    require(usercmd, '{ "_gyro",\t\t\tUB_GYRO },', "PAD-04 _gyro binding")
+    require(' '.join(usercmd.split()), '{ "_gyro", UB_GYRO },', "PAD-04 _gyro binding")
 
     for token in (
         "SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN",
