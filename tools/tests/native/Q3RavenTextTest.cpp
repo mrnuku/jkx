@@ -17,6 +17,8 @@
 #include "src/game/jkx/jk2mp/ai/BotPersonality.h"
 #include "src/tools/q3converter/Q3Loading.h"
 #include "src/framework/SessionLoading.h"
+#include "src/framework/jkx/MenuState.h"
+#include "src/framework/jkx/Notice.h"
 #include "src/tools/q3converter/Q3Score.h"
 #include "src/tools/q3converter/Q3HudMenu.h"
 #include "src/tools/q3converter/Q3DuelistScale.h"
@@ -1088,6 +1090,30 @@ void TestRavenClip( ) {
 
 } // namespace
 
+static void TestMenuSession( ) {
+	idDict page;
+	page.SetInt( "jk.load", 3 );
+	Check( jkx::ClassicNoticeTitle( "jkx", "classic", &page, "jk2/pit" ) == 3, "modal follows page before map" );
+	page.SetInt( "jk.load", 0 );
+	page.SetBool( "join.info.academy", false );
+	Check( jkx::ClassicNoticeTitle( "jkx", "classic", &page, "jk3/yavin1" ) == 2, "switch to Outcast server" );
+	Check( !jkx::ClassicNoticeTitle( "jkx", "stock", &page, "jk3/yavin1" ), "stock modal" );
+	Check( !jkx::ClassicNoticeTitle( "baseoq4", "classic", &page, "jk2/pit" ), "unmodified game modal" );
+	Check( jkx::ClassicNoticeTitle( "jkx", "classic", NULL, "jk3/yavin1" ) == 3, "closed page falls back to map" );
+	Check( !jkx::ClassicNoticeTitle( "jkx", "classic", NULL, "" ), "disconnect without a map" );
+	jkx::menuState_t state;
+	state.button	 = 1;
+	state.capture	 = openq4::MENU_CAPTURE_FORCE;
+	state.preview	 = "image";
+	state.checkpoint = "auto";
+	state.slotStamps.Set( "slot", "stamp" );
+	state.suggestion = "name";
+	state.Clear( );
+	Check( !state.button && state.capture == openq4::MENU_CAPTURE_NONE && state.preview.IsEmpty( ) &&
+			   state.checkpoint.IsEmpty( ) && !state.slotStamps.GetNumKeyVals( ) && state.suggestion.IsEmpty( ),
+		   "session restart releases pointer and save state" );
+}
+
 int main( int argc, char **argv ) {
 	Check( AcceptWeaponField( "fireTime", "10000", false ) && !AcceptWeaponField( "altRange", "10001", true ),
 		   "fire and range limits" );
@@ -1108,6 +1134,7 @@ int main( int argc, char **argv ) {
 		   "--score <jk2 dms.dat> <jk3 dms.dat> or --siege-profiles path.scl ... path.team ... path.siege ..." );
 	TestSetupScripts( );
 	TestMenuLayout( );
+	TestMenuSession( );
 	TestBotGroups( );
 	TestRavenLists( );
 	TestScoreProfiles( );

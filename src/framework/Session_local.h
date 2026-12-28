@@ -29,7 +29,7 @@ If you have questions concerning this license or the applicable additional terms
 #ifndef __SESSIONLOCAL_H__
 #define __SESSIONLOCAL_H__
 #include "NativeInputPublications.h"
-#include "MenuCapture.h"
+#include "jkx/MenuState.h"
 #include "MovieTransport.h"
 #include "PresentationPacing.h"
 #include "LoadingFramePacer.h"
@@ -318,8 +318,7 @@ public:
 	virtual void		ExitMenu();
 	virtual void		GuiFrameEvents();
 	virtual void		SetGUI( idUserInterface *gui, HandleGuiCommand_t handle );
-	void OpenClassicArenaPage( const idStr &route );
-	void OpenClassicCampaignPage( int title, const idStr &route );
+#include "jkx/MenuMethods.inl"
 	void OpenCampaignSelector( bool campaigns, bool fromArena = false, bool fromChapters = false );
 	// A campaign entered: its game started, its levels (chapters), or else its
 	// difficulty page, after any engine reload into its game directory.
@@ -789,7 +788,6 @@ public:
 	bool				startupLoadingHandoff;
 
 	bool				loadingSaveGame;	// currently loading map from a SaveGame
-	idStr				loadingPreviewPath;
 	idFile *			savegameFile;		// this is the savegame file to load from
 	int					savegameVersion;
 
@@ -828,8 +826,6 @@ public:
 	// com_frameTime + demoTimeOffset > currentDemoRenderView.
 
 	// TODO: make this private (after sync networking removal and idnet tweaks)
-	int					  classicPointerButton = 0;
-	openq4::menuCapture_t classicPointerOwner = openq4::MENU_CAPTURE_NONE;
 	idUserInterface *	guiActive;
 	HandleGuiCommand_t	guiHandle;
 
@@ -887,8 +883,6 @@ public:
 	int					retainedPageAt;
 	bool				retainedPageReturn;
 	idStrList			retainedLoadSlots;
-	idStr				retainedLoadCheckpoint;
-	idDict				retainedClassicStamps;
 	idList<ID_TIME_T>	retainedLoadTimes;
 	idStrList			retainedLoadNames;
 	idStrList			retainedLoadLocations;
@@ -899,7 +893,6 @@ public:
 	// above, and the save its overwrite dialog asks about.
 	idUserInterface *	guiRetainedSave;
 	idStr				retainedSaveTarget;
-	idStr				retainedSaveSuggestion;
 	// The Restart Level page (NULL until it first loads).
 	idUserInterface *	guiRetainedRestart;
 	// The Strogg pause's Load Game, Save Game and Restart Level pages, the

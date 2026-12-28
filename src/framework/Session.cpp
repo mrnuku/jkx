@@ -4388,7 +4388,7 @@ idSessionLocal::Clear
 ===============
 */
 void idSessionLocal::Clear() {
-	classicPointerOwner = openq4::MENU_CAPTURE_NONE;
+	classicMenu.Clear( );
 
 	insideUpdateScreen = false;
 	insidePacifierUpdate = false;
@@ -7888,28 +7888,7 @@ void idSessionLocal::PublishRetainedLoadingServer( const idDict &serverInfo ) {
 	ClearRetainedLoadingRoster();
 }
 
-// The outgoing game's identity is still available before InitGame clears
-// the connection. Pure servers already display a cancellable wait box.
-bool idSessionLocal::NotifyArenaMapChange( bool inGame, bool deferred, int current, int incoming, bool pureWait ) {
-	if ( !mapSpawned || IsDedicatedServer( ) ) {
-		return false;
-	}
-	idDict		  mapDecl;
-	const idDict &info = mapSpawnData.serverInfo;
-	if ( !Session_GetMapDeclDict( info.GetString( "si_map" ), info.GetString( "si_entityFilter" ), mapDecl ) ||
-		 !Session_ArenaMapChange( mapDecl.GetString( "title" ), inGame, deferred, current, incoming ) ) {
-		return false;
-	}
-	if ( !pureWait && !insideUpdateScreen && !insideExecuteMapChange && guiMsg && guiActive != guiMsg ) {
-		MessageBox( MSG_INFO, common->GetLanguageDict( )->GetString( "#str_104318" ),
-					common->GetLanguageDict( )->GetString( "#str_104317" ) );
-		if ( guiActive == guiMsg ) {
-			UpdateScreen( true );
-			StopBox( );
-		}
-	}
-	return true;
-}
+#include "jkx/Loading.inl"
 
 #include "MissionSummary.inl"
 #include "ClassicLoading.inl"
@@ -7949,13 +7928,7 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 		if ( !levelName[ 0 ] ) {
 			levelName = mapDef->GetString( "name", spawnMapPath );
 		}
-		if ( mapDef->GetBool( "jkx_campaign_message" ) ) {
-			// CG_DrawInformation quotes the world message. The converter
-			// resolves @ references in the source title's language packages.
-			const char *language = cvarSystem->GetCVarString( "sys_lang" );
-			const char *message	 = mapDef->GetString( va( "loading_name_%s", language ), levelName );
-			loadingLevelName	 = Session_CampaignLoadingName( message );
-		} else {
+		if ( !Session_ClassicLevelName( mapDef, levelName, loadingLevelName ) ) {
 			loadingLevelName = common->GetLanguageDict( )->GetString( levelName );
 		}
 		loadingObjectives = common->GetLanguageDict()->GetString( mapDef->GetString( "objectives", "" ) );
@@ -7988,9 +7961,8 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	}
 
 	idStr expandedLoadingBackground;
-	const bool usePreview = mapDef && Session_UseSavePreview( mapDef->GetString( "jkx_campaign_title" ),
-															  isMultiplayerLoad, loadingSaveGame && savegameFile );
-	if ( ( usePreview && Session_PrepareSavePreview( loadingPreviewPath, expandedLoadingBackground ) ) ||
+	const bool usePreview = Session_ClassicPreview( mapDef, isMultiplayerLoad, loadingSaveGame && savegameFile );
+	if ( ( usePreview && Session_PrepareSavePreview( classicMenu.preview, expandedLoadingBackground ) ) ||
 		 Session_PrepareExpandedLoadingBackground( loadingBackground, expandedLoadingBackground ) ) {
 		loadingBackground = expandedLoadingBackground;
 		loadingBackgroundCanvasFill = true;
@@ -8020,21 +7992,7 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	const bool retainedLoading = guiLoading != legacyLoading;
 
 	if ( guiLoading ) {
-		const char *arena  = isMultiplayerLoad && mapDef ? mapDef->GetString( "title" ) : "";
-		const bool opening = Session_AcademyOpening( spawnMapPath, isMultiplayerLoad, loadingSaveGame && savegameFile );
-		const bool	campaign =
-			!isMultiplayerLoad &&
-			( opening || ( mapDef && !idStr::Icmp( mapDef->GetString( "jkx_campaign_title" ), "jk3" ) ) ||
-			  !idStr::Icmpn( spawnMapPath, "jk3/", 4 ) );
-		guiLoading->SetStateBool( "classic_campaign", campaign );
-		guiLoading->SetStateString( "classic_map", stripped );
-		guiLoading->SetStateBool( "classic_siege", isMultiplayerLoad && mapDef && mapDef->GetBool( "siege" ) );
-		guiLoading->SetStateString( "classic_load", campaign ? "jk3"
-													: ( !idStr::Icmp( arena, "jk2" ) || !idStr::Icmp( arena, "jk3" ) )
-														? arena
-														: "" );
-		guiLoading->SetStateBool( "classic_opening", opening );
-		guiLoading->SetStateBool( "classic_continue", false );
+		PublishClassicLoading( mapDef, spawnMapPath, stripped, isMultiplayerLoad );
 		guiLoading->SetStateFloat( "map_loading", 0.0f );
 		guiLoading->SetStateString( "loading_bkgnd", loadingBackground.c_str() );
 		guiLoading->SetStateInt( "loading_bkgnd_canvasfill", loadingBackgroundCanvasFill ? 1 : 0 );
@@ -10755,7 +10713,7 @@ bool idSessionLocal::LoadGame( const char *saveName ) {
 	openq4::NativeInputBeforeSessionChange();
 	loadingSaveGame = true;
 	savegameFile = loadGameFile;
-	loadingPreviewPath = previewPath;
+	classicMenu.preview = previewPath;
 	loadGameFile = NULL;
 
 	common->DPrintf( "loading a v%d savegame\n", savegameVersion );
@@ -11117,64 +11075,11 @@ bool Session_IsLoadingOrInitScreen( void ) {
 	return sessLocal.IsLoadingOrInitScreen();
 }
 
-#include "ControlInput.inl"
-
-// Academy's Item_TextField_Paste feeds the same characters as typing.
-// Decode the platform clipboard like SDL text input. Never pass clipboard
-// text to the command parser or synthesize another Ctrl-V from its contents.
-static void Session_PasteArenaName( ) {
-	char *text = Sys_GetClipboardData( );
-	if ( !text ) {
-		return;
-	}
-	int length = 0;
-	while ( length < 2047 && text[ length ] ) {
-		++length;
-	}
-	for ( int i = 0; i < length; ) {
-		unsigned int codePoint = 0;
-		const int	 bytes	   = LangDict_DecodeUtf8( text + i, length - i, codePoint );
-		if ( bytes <= 0 ) {
-			++i;
-			continue;
-		}
-		i += bytes;
-		if ( codePoint >= 32 && codePoint <= 255 && codePoint != 127 ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceMenu paste %u", codePoint ) );
-		}
-	}
-	Mem_Free( text );
-}
+#include "jkx/Input.inl"
 
 bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
     if (!NativeInput_SessionCurrent()) return false;
-	// Release the original scrollbar before a covering console or GUI takes
-	// input. Focus loss can clear key state without delivering a mouse-up.
-	if ( classicPointerOwner != openq4::MENU_CAPTURE_NONE ) {
-		const bool click = event->evType == SE_KEY && event->evValue == classicPointerButton;
-		const bool pressed =
-			event->evType == SE_KEY && event->evValue2 && event->evValue >= K_MOUSE1 && event->evValue <= K_MOUSE3;
-		const bool held = click ? event->evValue2 != 0 : idKeyInput::IsDown( classicPointerButton );
-		const bool covered =
-			!mapSpawned || movieCount || guiActive || guiTest || console->Active( ) || RetainedUI_IsOpen( );
-		if ( openq4::EndPointerCapture( classicPointerOwner, held, covered, pressed ) ) {
-			const bool voice	= classicPointerOwner == openq4::MENU_CAPTURE_VOICE;
-			classicPointerOwner = openq4::MENU_CAPTURE_NONE;
-			if ( mapSpawned && cvarSystem->GetCVarBool( voice ? "ui_voiceMenu" : "ui_forceMenu" ) ) {
-				cmdSystem->BufferCommandText( CMD_EXEC_NOW, voice ? "voiceMenuInput release" : "forceMenu release" );
-				if ( !NativeInput_SessionCurrent( ) ) {
-					return true;
-				}
-			}
-		}
-	}
-	if ( movieCount != 0 ) {
-		const unsigned int elapsed = static_cast<unsigned int>( eventLoop->Milliseconds( ) ) - movieStart;
-		if ( event->evType == SE_KEY && event->evValue2 == 1 && elapsed >= 1200 &&
-			 ( event->evValue == K_ESCAPE || event->evValue == K_SPACE || event->evValue == K_MOUSE1 ||
-			   event->evValue == K_JOY1 ) ) {
-			StopMovie( "skip", true );
-		}
+	if ( HandleClassicCapture( event ) ) {
 		return true;
 	}
 	if ( event->evType == SE_RETAINED_UI ) return RetainedUI_ProcessEvent( event );
@@ -11261,138 +11166,8 @@ bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
 		return true;
 	}
 
-	if ( cvarSystem->GetCVarBool( "ui_voiceMenu" ) ) {
-		if ( event->evType == SE_MOUSE ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW,
-										  va( "voiceMenuInput move %d %d", event->evValue, event->evValue2 ) );
-			return true;
-		}
-		if ( event->evType == SE_KEY && event->evValue2 == 1 ) {
-			if ( event->evValue >= K_MOUSE1 && event->evValue <= K_MOUSE3 ) {
-				classicPointerButton = event->evValue;
-				classicPointerOwner = openq4::MENU_CAPTURE_VOICE;
-			}
-			cmdSystem->BufferCommandText(
-				CMD_EXEC_NOW, va( "voiceMenuInput key %d %d", event->evValue, idKeyInput::IsDown( K_CTRL ) ? 1 : 0 ) );
-			return true;
-		}
-	}
-	// The draft inhibits usercmd. Campaign pages still need the native
-	// attack and mouse bindings for their pointer and the datapad toggle.
-	const bool draft = cvarSystem->GetCVarBool( "ui_forceMenu" );
-	const int  nameEdit = draft ? cvarSystem->GetCVarInteger( "ui_playerNameEdit" ) : 0;
-	if ( nameEdit ) {
-		if ( event->evType == SE_CHAR ) {
-			if ( event->evValue == 22 && nameEdit == 2 ) {
-				Session_PasteArenaName( );
-			} else {
-				cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceMenu char %d", event->evValue ) );
-			}
-			return true;
-		}
-		if ( event->evType == SE_KEY && event->evValue2 == 1 ) {
-			switch ( event->evValue ) {
-				case K_BACKSPACE:
-					return true; // SE_CHAR supplies Ctrl-H once.
-				case K_PGUP:
-				case K_PGDN:
-				case K_KP_PGUP:
-				case K_KP_PGDN:
-					return true; // Keep paging out of the active name field.
-				case K_DEL:
-				case K_KP_DEL:
-					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu delete" );
-					return true;
-				case K_INS:
-				case K_KP_INS:
-					cmdSystem->BufferCommandText( CMD_EXEC_NOW, "forceMenu insert" );
-					return true;
-			}
-		}
-	}
-	if ( draft && event->evType == SE_MOUSE ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "forceMenu move %d %d", event->evValue, event->evValue2 ) );
+	if ( HandleClassicInput( event ) ) {
 		return true;
-	}
-	if ( event->evType == SE_KEY && event->evValue2 == 1 &&
-		 ( draft || cvarSystem->GetCVarBool( "ui_campaignMenu" ) ) ) {
-		const char *command = NULL;
-		switch ( event->evValue ) {
-			case K_UPARROW:
-			case K_KP_UPARROW:
-			case K_JOY9:
-				command = "up";
-				break;
-			case K_TAB:
-				command = "tab";
-				break;
-			case K_MWHEELUP:
-				command = "wheelup";
-				break;
-			case K_MWHEELDOWN:
-				command = "wheeldown";
-				break;
-			case K_PGUP:
-			case K_KP_PGUP:
-				command = "pgup";
-				break;
-			case K_PGDN:
-			case K_KP_PGDN:
-				command = "pgdn";
-				break;
-			case K_HOME:
-			case K_KP_HOME:
-				command = "home";
-				break;
-			case K_END:
-			case K_KP_END:
-				command = "end";
-				break;
-			case K_DOWNARROW:
-			case K_KP_DOWNARROW:
-			case K_JOY10:
-				command = "down";
-				break;
-			case K_LEFTARROW:
-			case K_KP_LEFTARROW:
-			case K_JOY12:
-				command = "left";
-				break;
-			case K_RIGHTARROW:
-			case K_KP_RIGHTARROW:
-			case K_JOY11:
-				command = "right";
-				break;
-			case K_ENTER:
-			case K_KP_ENTER:
-			case K_JOY3:
-				command = "enter";
-				break;
-			case K_BACKSPACE:
-				command = draft ? "backspace" : NULL;
-				break;
-			case K_MOUSE1:
-				if ( draft ) {
-					classicPointerButton = K_MOUSE1;
-					classicPointerOwner = openq4::MENU_CAPTURE_FORCE;
-				}
-				command = draft ? "click" : NULL;
-				break;
-			case K_MOUSE2:
-				command = draft ? "secondary" : NULL;
-				break;
-			case K_JOY4:
-				command = "cancel";
-				break;
-		}
-		if ( command ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "%s %s %d", draft ? "forceMenu" : "campaignMenuKey",
-															command, idKeyInput::IsDown( K_CTRL ) ? 1 : 0 ) );
-			return true;
-		}
-		if ( draft ) {
-			return true;
-		}
 	}
 
 	// in game, exec bindings for all key downs
@@ -12487,10 +12262,7 @@ void idSessionLocal::Frame() {
 
 	//------------ single player game tics --------------
 
-	// The Classic pause document is painted by the game. Keep drawing
-	// and polling its cursor while dropping elapsed single-player tics.
-	const bool pauseClassic =
-		mapSpawned && !idAsyncNetwork::IsActive( ) && cvarSystem->GetCVarInteger( "ui_classicControls" ) != 0;
+	const bool pauseClassic = Session_ClassicPause( mapSpawned );
 	if ( !mapSpawned || IsGUIActive( ) || pauseClassic ) {
 		if ( !com_asyncInput.GetBool() ) {
 			// early exit, won't do RunGameTic .. but still need to update mouse position for GUIs
@@ -12899,14 +12671,7 @@ void idSessionLocal::Init() {
 
 	common->Printf( "-------- Initializing Session --------\n" );
 
-	cmdSystem->AddCommand( "classicHost", Session_ClassicHost, CMD_FL_SYSTEM, "open native menu from Classic pause" );
-#ifndef ID_DEDICATED
-	extern void Session_ClassicSlots( const idCmdArgs &args );
-	cmdSystem->AddCommand( "classicSlots", Session_ClassicSlots, CMD_FL_SYSTEM, "access Classic campaign save slots" );
-#endif
-	cmdSystem->AddCommand( "classicStorage", Session_CampaignStorage, CMD_FL_SYSTEM,
-						   "open retained save or load page" );
-	cmdSystem->AddCommand( "classicKeyNames", Session_ControlNames, CMD_FL_SYSTEM, "refresh Classic action bindings" );
+	Session_RegisterClassicCommands( );
 	cmdSystem->AddCommand( "writePrecache", Sess_WritePrecache_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "writes precache commands" );
 
 	VideoCapture_Init();

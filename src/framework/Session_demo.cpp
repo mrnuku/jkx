@@ -1109,7 +1109,7 @@ void idSessionLocal::ScanDemoLibrary() {
 	Session_ScanDemoEntries( demoLibrary );
 }
 
-static void DemoCollectDirectory( demoScan_t &paths, int depth, bool nested ) {
+static void DemoCollectFiles( demoScan_t &paths ) {
 	DemoCollectExtension( paths, ".mvd" );
 	DemoCollectExtension( paths, ".demo" );
 	DemoCollectExtension( paths, ".cdemo" );
@@ -1117,39 +1117,15 @@ static void DemoCollectDirectory( demoScan_t &paths, int depth, bool nested ) {
 	DemoCollectExtension( paths, ".ndmo85" );
 	DemoCollectExtension( paths, ".part" );
 	DemoCollectExtension( paths, ".ucmd" );
-
-	if ( !nested || !jkx::ScanDemoChildren( depth, paths.folders, paths.files.Num( ) ) ) {
-		return;
-	}
-	const idStr parent	 = paths.directory;
-	idFileList *children = fileSystem->ListFiles( parent, "/", true, false );
-	if ( !children ) {
-		return;
-	}
-	for ( int i = 0; i < children->GetNumFiles( ); ++i ) {
-		if ( !jkx::ScanDemoChildren( depth, paths.folders, paths.files.Num( ) ) ) {
-			break;
-		}
-		const char *leaf = children->GetFile( i );
-		if ( !idGameDirPolicy::IsPortableSegment( leaf ) ) {
-			continue;
-		}
-		paths.directory = parent + "/" + leaf;
-		if ( paths.directory.Length( ) >= MAX_OSPATH || !DemoPathIsSafe( paths.directory ) ) {
-			continue;
-		}
-		++paths.folders;
-		DemoCollectDirectory( paths, depth + 1, true );
-	}
-	fileSystem->FreeFileList( children );
-	paths.directory = parent;
 }
 
+#include "jkx/Demo.inl"
+
 static void Session_ScanDemoEntries( idList<demoLibraryEntry_t> &entries ) {
-	// The shared front end has no loaded map title. Retain the root-first
-	// Outcast scan, then include Academy subfolders for the JKX package.
 	demoScan_t scan;
-	DemoCollectDirectory( scan, 0, !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) );
+	if ( !Session_CollectDemoTree( scan ) ) {
+		DemoCollectFiles( scan );
+	}
 	const idStrList &paths = scan.files;
 	entries.Clear( );
 	for ( int i = 0; i < paths.Num(); i++ ) {

@@ -1537,6 +1537,8 @@ static bool MapDeclSupports( const idDict *dict, const char *gameType ) {
 	return compact.Length() != idStr::Length( gameType ) && dict->GetBool( compact );
 }
 
+#include "jkx/MapChoice.inl"
+
 /*
 =================
 MapSupportsStartServerGameType
@@ -1547,14 +1549,8 @@ static bool MapSupportsStartServerGameType( const idDict *dict, const char *game
 		return false;
 	}
 
-	if ( dict->FindKey( "arenaOrder" ) ) {
-		// The Raven frontend counts Team FFA with FFA. In particular,
-		// Duel must not inherit the engine's full deathmatch list.
-		if ( !idStr::Icmp( gameType, "Team DM" ) ) {
-			return MapDeclSupports( dict, "DM" ) ||
-				   ( MapDeclSupports( dict, "Siege" ) && MapDeclSupports( dict, "Team DM" ) );
-		}
-		return MapDeclSupports( dict, gameType );
+	if ( Session_ArenaMap( *dict ) ) {
+		return Session_ArenaSupports( dict, gameType );
 	}
 
 	// Match the multiplayer vote/admin behavior so DM and Team DM can use any standard MP map type.
@@ -1594,9 +1590,8 @@ static bool MapSupportsAnyMPGameType( const idDict *dict ) {
 		return false;
 	}
 
-	return ( dict->FindKey( "arenaOrder" ) && dict->GetBool( "Duel" ) ) || dict->GetBool( "DM" ) ||
-		   dict->GetBool( "Team DM" ) || dict->GetBool( "CTF" ) || dict->GetBool( "Tourney" ) ||
-		   dict->GetBool( "Arena CTF" ) || dict->GetBool( "DeadZone" );
+	return Session_DuelMap( *dict ) || dict->GetBool( "DM" ) || dict->GetBool( "Team DM" ) || dict->GetBool( "CTF" ) ||
+		   dict->GetBool( "Tourney" ) || dict->GetBool( "Arena CTF" ) || dict->GetBool( "DeadZone" );
 }
 
 /*
@@ -2304,17 +2299,12 @@ g_crosshairCustom is set. The picker walks the mtr_crosshair keys of the
 multiplayer UI player def in file order, as the retail session menu did.
 ==============
 */
-static const char *MainMenuCrosshairPrefix( const idDict &dict ) {
-	return dict.FindKey( "crosshair_0" ) ? "crosshair_" : "mtr_crosshair";
-}
+#include "jkx/Preferences.inl"
 
 static const idDict *MainMenuCrosshairDict( void ) {
-	if ( !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-		const idDeclEntityDef *choices = static_cast<const idDeclEntityDef *>(
-			declManager->FindType( DECL_ENTITYDEF, "jk2_crosshairs", false, true ) );
-		if ( choices && choices->dict.FindKey( "crosshair_0" ) ) {
-			return &choices->dict;
-		}
+	const idDict *choices = Session_ClassicCrosshairs( );
+	if ( choices ) {
+		return choices;
 	}
 	// Resolved without caching, as retail did, so parsing the def never
 	// precaches player media on the menu path. player_marine_mp lists the same
@@ -2655,9 +2645,7 @@ bool idSessionLocal::OpenSystemSettings() {
 	guiSystemParent = guiActive;
 	guiSystemParentHandle = guiHandle;
 	guiSystem = child;
-	const int campaign	  = guiActive == guiRetainedSettingsPage ? guiActive->State( ).GetInt( "jk.setup" ) : 0;
-	child->SetStateInt( "jk.setup", campaign );
-	child->SetStateBool( "jk.more", campaign && guiActive->State( ).GetBool( "jk.more" ) );
+	Session_SetupDisplay( child, guiActive == guiRetainedSettingsPage ? guiActive : NULL );
 	child->SetStateBool( "vrProfile.active", VRConfigProfile_IsActive() );
 	systemGuiTransition = true;
 	SetGUI( child, NULL );
@@ -2802,7 +2790,7 @@ void idSessionLocal::ReturnRetainedAudio() {
 		return;
 	}
 	if ( guiRetainedSettingsPage != NULL && retainedAudioParent == guiRetainedSettingsPage ) {
-		if ( guiRetainedSettingsPage->State( ).GetBool( "jk.mix" ) ) {
+		if ( Session_ClassicMixer( guiRetainedSettingsPage ) ) {
 			PublishRetainedAudio( guiRetainedSettingsPage );
 		}
 		BeginRetainedSubpage( guiRetainedAudio, false, RETAINED_SUBPAGE_SETTINGS_AUDIO );
@@ -3381,11 +3369,7 @@ bool idSessionLocal::OpenRetainedControls() {
 	retainedControlsParentHandle = guiHandle;
 	retainedControlsCapture = -1;
 	retainedControlsCaptured = -1;
-	guiRetainedControls->SetStateBool( "jk.arena", false );
-	guiRetainedControls->SetStateInt( "jk.fadeGroup", -1 );
-	guiRetainedControls->SetStateFloat( "jk.bindAlpha", 0.0f );
-	guiRetainedControls->SetStateInt( "jk.bindTitle", 0 );
-	guiRetainedControls->SetStateInt( "jk.deviceTitle", 0 );
+	Session_ResetBindings( guiRetainedControls );
 	PublishRetainedControls( guiRetainedControls );
 	SetGUI( guiRetainedControls, NULL );
 	return guiActive == guiRetainedControls;
@@ -3456,44 +3440,7 @@ void idSessionLocal::ReturnRetainedControls() {
 }
 
 #ifndef ID_DEDICATED
-// controls.menu orders the same commands differently in the two campaigns.
-// Keep the visual index out of the key table. Only bind known native actions.
-static const int campaignControlRows = 6 * 15 + 12;
-
-static idStr Session_ControlRowKey( bool arena, int index ) {
-	static const char *const groups[] = { "row", "attack", "weapon", "force", "inventory", "quick", "other" };
-	// Both MP menus replace Quick with the second alignment page.
-	return va( "%s%d", arena && index / 15 == 5 ? "forceAlt" : groups[ index / 15 ], index % 15 );
-}
-
-static int Session_CampaignControlSlot( const idDeclEntityDef *page, int index, bool arena ) {
-	if ( !page || index < 0 || index >= campaignControlRows ) {
-		return -1;
-	}
-	const char *command = page->dict.GetString( Session_ControlRowKey( arena, index ) + "_command" );
-	for ( int i = 0; i < jkx::ControlSlots; ++i ) {
-		if ( !idStr::Icmp( command, jkx::ControlRetail( i ) ) && jkx::ControlCommand( i ) ) {
-			return i;
-		}
-	}
-	return -1;
-}
-
-static const idDeclEntityDef *Session_CampaignControls( int title, bool arena ) {
-	if ( title != 2 && title != 3 ) {
-		return NULL;
-	}
-	return static_cast<const idDeclEntityDef *>(
-		declManager->FindType( DECL_ENTITYDEF, va( "jk%d/hud/controls_%s", title, arena ? "mp" : "sp" ), false ) );
-}
-
-static const char *Session_ControlsBinding( int row ) {
-	if ( row < 0 ) {
-		return NULL;
-	}
-	return row < RETAINED_CONTROLS_ROWS ? RETAINED_CONTROLS_BINDINGS[ row ]
-										: jkx::ControlCommand( row - RETAINED_CONTROLS_ROWS );
-}
+#include "jkx/Bindings.inl"
 #endif
 
 /*
@@ -3510,35 +3457,7 @@ void idSessionLocal::PublishRetainedControls( idUserInterface *gui ) {
 		return;
 	}
 	gui->SetKeyBindingNames();
-	const int			   title = gui->State( ).GetInt( "jk.bindTitle" );
-	const bool			   arena = gui->State( ).GetBool( "jk.arena" );
-	const idDeclEntityDef *page	 = Session_CampaignControls( title, arena );
-	if ( page ) {
-		gui->SetStateInt( "jk.changeInput", 0 );
-		game->HandleMainMenuCommands( "jkControlOptions", gui );
-		if ( title == 2 ) {
-			game->HandleMainMenuCommands( "jkCampaign", gui );
-		}
-		for ( int index = 0; index < campaignControlRows; ++index ) {
-			const int slot = Session_CampaignControlSlot( page, index, arena );
-			if ( arena ) {
-				const idStr row	  = Session_ControlRowKey( true, index );
-				const char *label = page->dict.GetString( row + "_text" );
-				const char *hint  = page->dict.GetString( row + "_desc" );
-				gui->SetStateString( va( "jk.label%d", index ),
-									 *label ? common->GetLanguageDict( )->GetString( label ) : "" );
-				gui->SetStateString( va( "jk.hint%d", index ),
-									 *hint ? common->GetLanguageDict( )->GetString( hint ) : "" );
-			}
-			const char *command = jkx::ControlCommand( slot );
-			const idStr field	= va( "jk.keys%d", index );
-			const char *keys	= !command ? ""
-								  : retainedControlsCapture == RETAINED_CONTROLS_ROWS + slot
-									  ? common->GetLanguageDict( )->GetString( "#str_07000" )
-									  : idKeyInput::KeysFromBindingForMenu( command );
-			gui->SetStateString( field.c_str( ), keys );
-		}
-	}
+	PublishClassicBindings( gui );
 	if ( retainedControlsCapture >= 0 && retainedControlsCapture < RETAINED_CONTROLS_ROWS ) {
 		gui->SetStateString( va( "controls.%d.keys", retainedControlsCapture ),
 			common->GetLanguageDict()->GetString( "#str_07000" ) );
@@ -3566,19 +3485,9 @@ return from setup.
 // The CONTROLS page's focused binding row, or -1 when another control has focus.
 static int Session_RetainedControlsRow( idUserInterface *gui ) {
 	const std::string focus = UI_RetainedFocusedControl( gui );
-	const int		  title = gui->State( ).GetInt( "jk.bindTitle" );
-	if ( title ) {
-		static const char key[] = "jk-bind-";
-		if ( focus.compare( 0, sizeof( key ) - 1, key ) != 0 ) {
-			return -1;
-		}
-		const int index = atoi( focus.c_str( ) + sizeof( key ) - 1 );
-		const bool arena = gui->State( ).GetBool( "jk.arena" );
-		if ( focus != va( "%s%d-%d%s", key, index, title, arena ? "mp" : "" ) ) {
-			return -1;
-		}
-		const int slot = Session_CampaignControlSlot( Session_CampaignControls( title, arena ), index, arena );
-		return slot < 0 ? -1 : RETAINED_CONTROLS_ROWS + slot;
+	int				  classicRow;
+	if ( Session_ClassicBindingRow( gui, focus, classicRow ) ) {
+		return classicRow;
 	}
 	static const char prefix[] = "controls_bind_";
 	if ( focus.compare( 0, sizeof( prefix ) - 1, prefix ) != 0 ) {
@@ -3591,46 +3500,10 @@ static int Session_RetainedControlsRow( idUserInterface *gui ) {
 
 void idSessionLocal::HandleRetainedControlsRequest( idUserInterface *gui, const char *request ) {
 #ifndef ID_DEDICATED
-	const int			   title = gui->State( ).GetInt( "jk.bindTitle" );
-	const bool			   arena = gui->State( ).GetBool( "jk.arena" );
-	const idDeclEntityDef *page	 = Session_CampaignControls( title, arena );
-	if ( page && retainedControlsCapture < 0 ) {
-		const char *const sliders[] = { "jkSensitivity", "jkDeadZone" };
-		int				  slider	= 0;
-		int				  value		= 0;
-		const bool		  drag		= Session_RetainedValueRequest( request, sliders, 2, slider, value );
-		if ( drag || !idStr::Icmp( request, "jkControlItem" ) ) {
-			const int tab	 = gui->State( ).GetInt( "jk.bindGroup" );
-			const int change = drag ? ( slider				   ? ( arena ? 6 : 7 )
-										: title == 3 && !arena ? 3
-															   : 2 )
-									: gui->State( ).GetInt( "jk.inputStep" );
-			if ( change < -11 || change > 11 ) {
-				return;
-			}
-			const int option = idMath::Abs( change ) - 1;
-			if ( change ) {
-				if ( tab != ( option < 9 ? 7 : 6 ) || !gui->State( ).GetBool( va( "jk.available%d", option ) ) ) {
-					return;
-				}
-				gui->SetStateInt( "jk.changeInput", change );
-				gui->SetStateInt( "jk.inputValue", drag ? value : -1 );
-				game->HandleMainMenuCommands( "jkControlOptions", gui );
-				gui->SetStateInt( "jk.changeInput", 0 );
-				gui->StateChanged( common->GetPresentationTime( ) );
-			}
-			if ( menuSoundWorld && !drag ) {
-				menuSoundWorld->PlayShaderDirectly( !change && title == 3 ? "jk3/hud_select"
-													: title == 2		  ? "sound/jk2/interface/button1"
-																		  : "sound/jk3/interface/button1" );
-			}
-			return;
-		}
+	if ( HandleClassicControls( gui, request ) ) {
+		return;
 	}
 	if ( !idStr::Icmp( request, "controlsBack" ) ) {
-		if ( page && menuSoundWorld ) {
-			menuSoundWorld->PlayShaderDirectly( page->dict.GetString( "controls_onesc" ) );
-		}
 		ReturnRetainedControls();
 		return;
 	}
@@ -3741,13 +3614,7 @@ bool idSessionLocal::RetainedControlsKey( const sysEvent_t *event ) {
 	}
 	retainedControlsCapture = -1;
 	retainedControlsCaptured = key;
-	const int title			 = guiRetainedControls->State( ).GetInt( "jk.bindTitle" );
-	if ( title && menuSoundWorld ) {
-		menuSoundWorld->PlayShaderDirectly( title == 2 ? "sound/jk2/interface/button1"
-													   : "sound/jk3/interface/button1" );
-	} else {
-		HandleMainMenuCommands( "play main_menu_selection" );
-	}
+	PlayBindingSelection( );
 	PublishRetainedControls( guiRetainedControls );
 	return true;
 #endif
@@ -3777,10 +3644,7 @@ bool idSessionLocal::ReturnSystemSettings() {
 		// One level up to the SETTINGS page, onto DISPLAY: the page leaves
 		// and the SETTINGS page takes over (PresentRetainedSubpage).
 		idUserInterface *child = guiSystem;
-		const int		 campaign = parent->State( ).GetInt( "jk.setup" );
-		if ( campaign == 2 || campaign == 3 ) {
-			Session_CampaignVideo( parent, campaign == 3, 0 );
-		}
+		Session_ReturnDisplay( parent );
 		BeginRetainedSubpage( child, false, RETAINED_SUBPAGE_SETTINGS_SYSTEM );
 		return guiSystem == NULL || retainedSubpageFrom == child;
 	}
@@ -4267,71 +4131,7 @@ static sessionMenuSaveSlot_t Session_MenuSaveSlotState( const char *saveName ) {
 	return SESSION_SAVE_SLOT_TAKEN;
 }
 
-static constexpr int Session_SaveOrdinal( const char *suffix ) {
-	return suffix[ 0 ] >= '0' && suffix[ 0 ] <= '9' && suffix[ 1 ] >= '0' && suffix[ 1 ] <= '9' && suffix[ 2 ] == '.'
-			   ? 10 * ( suffix[ 0 ] - '0' ) + ( suffix[ 1 ] - '0' )
-			   : -1;
-}
-
-static_assert( Session_SaveOrdinal( "00.save" ) == 0 && Session_SaveOrdinal( "99.save.prev" ) == 99 );
-static_assert( Session_SaveOrdinal( "1.save" ) == -1 && Session_SaveOrdinal( "001.save" ) == -1 );
-
-static idStr Session_NextCampaignSlot( const char *prefix, const idStrList &files ) {
-	bool	  used[ 100 ] = { };
-	const int length	  = static_cast<int>( strlen( prefix ) );
-	for ( int i = 0; i < files.Num( ); ++i ) {
-		const char *name = files[ i ].c_str( );
-		if ( !idStr::Icmpn( name, prefix, length ) ) {
-			const int index = Session_SaveOrdinal( name + length );
-			if ( index >= 0 ) {
-				used[ index ] = true;
-			}
-		}
-	}
-	for ( int i = 0; i < 100; ++i ) {
-		if ( !used[ i ] ) {
-			return va( "%s%02d", prefix, i );
-		}
-	}
-	return "";
-}
-
-// Raven's CreateNextSaveName supplies the first unused number. Keep the
-// native editable field and overwrite prompt, including when all 100 exist.
-static idStr Session_CampaignSaveSuggestion( const char *map ) {
-	idStr path = map;
-	path.BackSlashesToSlashes( );
-	path.StripFileExtension( );
-	if ( !path.Icmpn( "maps/", 5 ) ) {
-		path = path.Mid( 5, path.Length( ) - 5 );
-	}
-	if ( path.IsEmpty( ) ) {
-		return "";
-	}
-	const idDeclEntityDef *def =
-		static_cast<const idDeclEntityDef *>( declManager->FindType( DECL_MAPDEF, path, false ) );
-	const char *title = def ? def->dict.GetString( "jkx_campaign_title" ) : "";
-	// Older conversions have no loading declaration. Read the live world,
-	// never the player's override or a guessed title from the map path.
-	if ( gameEdit && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
-		const idDict *world = gameEdit->EntityGetSpawnArgs( gameEdit->FindEntity( "world" ) );
-		if ( world && !idStr::Icmp( world->GetString( "classname" ), "worldspawn" ) ) {
-			title = world->GetString( "title", title );
-		}
-	}
-	const char *prefix = !idStr::Icmp( title, "jk2" ) ? "jkii" : !idStr::Icmp( title, "jk3" ) ? "jedi_" : NULL;
-	if ( !prefix ) {
-		return "";
-	}
-	// The displayed list omits damaged files and other campaigns. Also
-	// reserve any interrupted write's sidecars and recovery copies.
-	const char *gameDir		= cvarSystem->GetCVarString( "fs_game" );
-	idFileList *files		= fileSystem->ListFiles( "savegames", ".save|.jpg|.tga|.txt|.prev|.tmp", false, false,
-													 *gameDir ? gameDir : NULL );
-	const idStr suggested	= Session_NextCampaignSlot( prefix, files->GetList( ) );
-	fileSystem->FreeFileList( files );
-	return suggested;
-}
+#include "jkx/CampaignSlots.inl"
 
 /*
 ===============
@@ -4414,12 +4214,7 @@ void idSessionLocal::SetSaveGameGuiVars( void ) {
 
 	GetSaveGameList( fileList, fileTimes );
 
-	if ( mapSpawned && !IsMultiplayer( ) ) {
-		const idStr suggested = Session_CampaignSaveSuggestion( mapSpawnData.serverInfo.GetString( "si_map" ) );
-		if ( !suggested.IsEmpty( ) ) {
-			guiActive->SetStateString( "saveGameName", suggested );
-		}
-	}
+	SuggestCampaignSaveName( );
 	loadGameList.SetNum( fileList.Num() );
 	for ( i = 0; i < fileList.Num(); i++ ) {
 		loadGameList[i] = fileList[fileTimes[i].index];
@@ -4916,29 +4711,7 @@ static bool Session_BanListRow( const char *row, idStr &name, idStr &guid ) {
 	return true;
 }
 
-// Academy asks for the password before connecting from a selected row.
-// The modal runs GUI frames, so pin the endpoint and check it again before
-// changing credentials. The normal server challenge still handles bad passes.
-static bool Session_ConfirmServerJoin( const idStr &selected, bool entered = false ) {
-	idServerScan &servers = idAsyncNetwork::client.serverList;
-	bool		  needsPassword;
-	if ( !servers.CheckJoinAddress( selected, needsPassword ) ) {
-		return false;
-	}
-	if ( !needsPassword || entered ) {
-		return true;
-	}
-	const idStr endpoint = selected;
-	const char *password =
-		session->MessageBox( MSG_PROMPT, common->GetLanguageDict( )->GetString( "#str_104321" ),
-							 common->GetLanguageDict( )->GetString( "#str_200045" ), true, "passprompt_ok" );
-	if ( !password || !*password || selected.Icmp( endpoint ) || !servers.CheckJoinAddress( endpoint, needsPassword ) ||
-		 !needsPassword ) {
-		return false;
-	}
-	cvarSystem->SetCVarString( "password", password );
-	return true;
-}
+#include "jkx/CampaignJoin.inl"
 
 // The stock browser's GET NEW LIST (UpdateServers) or REFRESH LIST
 // (RefreshServers) on a source: a new list asks the LAN, or the master
@@ -5438,7 +5211,7 @@ void idSessionLocal::HandleMainMenuCommands( const char *menuCommand ) {
 			}
 
 			// If the requested gametype has no explicit flags in current content, keep the list usable.
-			if ( numMapsAdded == 0 && idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+			if ( numMapsAdded == 0 && Session_AllowMapFallback( ) ) {
 				for ( i = 0; i < num; i++ ) {
 					dict = fileSystem->GetMapDecl( i );
 					if ( !MapSupportsAnyMPGameType( dict ) ) {
@@ -5908,491 +5681,7 @@ void idSessionLocal::HandleMainMenuCommands( const char *menuCommand ) {
 	}
 }
 
-static const char *ArenaSlotName( int slot ) {
-	return va( slot & 1 ? "ui_blueteam%d" : "ui_redteam%d", ( slot + 1 ) / 2 );
-}
-
-static const idDict *ArenaBotRoster( bool academy ) {
-	const idDeclEntityDef *roster = static_cast<const idDeclEntityDef *>(
-		declManager->FindType( DECL_ENTITYDEF, academy ? "jk3mp_roster" : "jk2mp_roster", false, true ) );
-	return roster ? &roster->dict : NULL;
-}
-
-// Use the selected arena's title even before a game module has a world.
-// A signed one-based slot carries only direction and row, never a cvar name.
-static void CheckServerNameJK3( ) {
-	idStr host	  = cvarSystem->GetCVarString( "si_name" );
-	bool  changed = false;
-	for ( int i = 0; i < host.Length( ); ++i ) {
-		if ( host[ i ] == '\\' || host[ i ] == ';' || host[ i ] == '"' ) {
-			host[ i ] = '.';
-			changed	  = true;
-		}
-	}
-	if ( changed ) {
-		cvarSystem->SetCVarString( "si_name", host );
-	}
-}
-
-static void PublishHostMode( idUserInterface *gui, bool academy, jkx::hostMode_t mode ) {
-	gui->SetStateInt( "create.host.mode", static_cast<int>( mode ) );
-	const idStr token = va( "#str_%d", jkx::HostModeLabel( academy, mode ) );
-	const idStr label = common->GetLanguageDict( )->GetString( token );
-	if ( !label.IsEmpty( ) && label != token ) {
-		gui->SetStateString( "create.host.modeLabel", label );
-	}
-}
-
-static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
-	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
-		return;
-	}
-	gui->SetStateString( "create.host.modeLabel", "" );
-	gui->SetStateBool( "create.draft", false );
-	gui->SetStateBool( "create.draft.numeric", false );
-	gui->SetStateBool( "create.draft.duelChoice", false );
-	gui->SetStateBool( "create.draft.quick", false );
-	gui->SetStateBool( "create.draft.advanced", false );
-	gui->SetStateBool( "create.draft.duel", false );
-	gui->SetStateBool( "create.draft.siege", false );
-	gui->SetStateBool( "create.draft.switchAvailable", false );
-	const char *fieldsMP[] = { "challenge", "alignment",  "holocrons", "balance",		"rotation",	 "mastery",
-							   "disable",	"dualpowers", "friendly",  "saberonly",		"saberlock", "jointeam",
-							   "allowvote", "dedicated",  "password",  "pure",			"download",	 "minping",
-							   "maxping",	"maxrate",	  "reconnect", "friendlysaber", "dowarmup",	 "warmuptime" };
-	for ( const char *name : fieldsMP ) {
-		gui->SetStateBool( va( "create.draft.%sAvailable", name ), false );
-	}
-	const idStr map = cvarSystem->GetCVarString( "si_map" );
-	for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
-		const idDict *decl = fileSystem->GetMapDecl( i );
-		if ( !decl || map.Icmp( decl->GetString( "path" ) ) || !decl->FindKey( "arenaOrder" ) ) {
-			continue;
-		}
-		const bool	  academy = !idStr::Icmp( decl->GetString( "title" ), "jk3" );
-		const bool	  siege	  = academy && decl->GetBool( "Siege" );
-		const bool	  humans  = siege || !cvarSystem->GetCVarBool( "bot_enable" );
-		const idDict *roster  = humans ? NULL : ArenaBotRoster( academy );
-		const int	  count	  = roster ? roster->GetInt( "count" ) : 0;
-		const int	  limit	  = cvarSystem->GetCVarInteger( "si_maxPlayers" );
-		gui->SetStateBool( "create.draft", true );
-		gui->SetStateString( "create.draft.art", academy ? "q4-decl/jk3/hud/player/menu_blendbox"
-														 : "q4-decl/jk2/hud/player/menu_blendbox" );
-		gui->SetStateBool( "create.draft.academy", academy );
-		// createserver.menu uses numeric fields. The bot minimum is a fill
-		// target, independent of the minimum human count needed for warmup.
-		const char *fields[]		= { "maxplayers", "timelimit", "fraglimit", "capturelimit", "bots" };
-		const char *outcastLabels[] = { "#str_90069612", "#str_90069613", "#str_90069614", "#str_90069615",
-										"#str_90069617" };
-		const char *academyLabels[] = { "#str_91209613", "#str_91209614", "#str_91209615", "#str_91209616",
-										"#str_91209618" };
-		bool		numeric			= !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
-		for ( int index = 0; numeric && index < 5; ++index ) {
-			const char *key	 = academy ? academyLabels[ index ] : outcastLabels[ index ];
-			const idStr text = common->GetLanguageDict( )->GetString( key );
-			numeric			 = !text.IsEmpty( ) && text != key;
-			gui->SetStateString( va( "create.draft.%sLabel", fields[ index ] ), text );
-		}
-		gui->SetStateBool( "create.draft.numeric", numeric );
-		if ( numeric ) {
-			const int bank = academy ? 91211100 : 90071100;
-			for ( int i = 0; i < ( academy ? 13 : 11 ); ++i ) {
-				const idStr token = va( "#str_%d", bank + i );
-				const idStr value = common->GetLanguageDict( )->GetString( token );
-				gui->SetStateString( va( "create.host.label%d", i ), value == token ? "" : value.c_str( ) );
-			}
-		}
-		// In both createserver menus a duel counts wins. The one frag
-		// that ends each round is set by StartMenuServer, independently.
-		const char *profile = cvarSystem->GetCVarString( "g_matchProfile" );
-		if ( numeric && ( !*profile || !idStr::Icmp( profile, "casual" ) ) ) {
-			// ui_netGameType is the retail list index. Academy's Advanced
-			// page shows the challenge switch in Team FFA too, even though
-			// Cmd_EngageDuel_f refuses challenges during team games.
-			const idStr mode	   = cvarSystem->GetCVarString( "si_gameType" );
-			const bool	ffa		   = !siege && !mode.Icmp( "DM" ) && decl->GetBool( "DM" );
-			const bool	team	   = !siege && !mode.Icmp( "Team DM" ) && decl->GetBool( "DM" );
-			const bool	capture	   = !siege && !mode.Icmp( "CTF" ) && decl->GetBool( "CTF" );
-			const bool	duel	   = !siege && !mode.Icmp( "Duel" ) && decl->GetBool( "Duel" );
-			const bool	force	   = ( ffa && !cvarSystem->GetCVarInteger( "si_jkRules" ) ) || team || capture || duel;
-			const int	rules	   = cvarSystem->GetCVarInteger( "si_jkRules" );
-			const bool	holocrons  = !academy && ffa && rules == 1;
-			// Advanced has no dependency on the optional bot roster. A partial
-			// menu import leaves the existing inline host controls in place.
-			const bool arena   = ffa || team || capture || duel || siege;
-			const bool outcast = !academy && arena;
-			bool	   advanced =
-				arena &&
-				declManager->FindType( DECL_MATERIAL, va( "%s/controls/menu_buttonback", academy ? "jk3" : "jk2" ),
-									   false, true ) &&
-				declManager->FindType( DECL_MATERIAL, va( "%s/controls/menu_blendbox", academy ? "jk3" : "jk2" ), false,
-									   true ) &&
-				( academy || declManager->FindType( DECL_MATERIAL, "jk2/controls/menu_box_ingame", false, true ) );
-			for ( int n = 0; advanced && n < ( academy ? 8 : 5 ); ++n ) {
-				const idStr token = va( "#str_%d", ( academy ? 91210932 : 90070929 ) + n );
-				const idStr text  = common->GetLanguageDict( )->GetString( token );
-				advanced		  = !text.IsEmpty( ) && text != token;
-				gui->SetStateString( va( "create.draft.advanced%d", n ), text );
-			}
-			gui->SetStateBool( "create.draft.advanced", advanced );
-			const bool	visible[] = { ( ffa && !rules ) || holocrons || ( academy && team ),
-									  team || capture,
-									  holocrons,
-									  team || capture || siege,
-									  ffa || team || capture || duel || siege,
-									  force,
-									  force && ( gui->State( ).GetBool( "create.solo" ) || !( academy && duel ) ),
-									  academy && duel,
-									  ( advanced || !academy ) &&
-										  ( team || capture || siege ||
-											( duel && cvarSystem->GetCVarBool( "si_powerDuel" ) ) ||
-											( !academy && ffa && rules == 2 ) ),
-									  ( advanced && academy && !siege ) ||
-										  ( !academy && ( team || capture || duel || ( ffa && rules != 2 ) ) ),
-									  advanced,
-									  advanced,
-									  advanced || outcast,
-									  advanced || outcast,
-									  advanced || outcast,
-									  advanced,
-									  advanced,
-									  advanced,
-									  advanced,
-									  advanced,
-									  advanced && academy, // Outcast's reconnect row is authored invisible.
-									  advanced && outcast,
-									  outcast,
-									  outcast && cvarSystem->GetCVarBool( "si_warmup" ) };
-			const char *options[] = { "g_privateDuel",
-									  "g_forceBasedTeams",
-									  "g_maxHolocronCarry",
-									  "g_teamForceBalance",
-									  "g_autoMapCycle",
-									  "g_maxForceRank",
-									  "g_forcePowerDisable",
-									  "g_forcePowerDisable",
-									  "si_teamDamage",
-									  duel ? "g_duelWeaponDisable" : "g_weaponDisable",
-									  "g_saberLocking",
-									  "g_teamAutoJoin",
-									  "g_allowVote",
-									  "net_serverMenuDedicated",
-									  NULL,
-									  "si_pure",
-									  NULL,
-									  "sv_minPing",
-									  "sv_maxPing",
-									  NULL,
-									  "sv_reconnectlimit",
-									  "g_friendlySaber",
-									  "si_warmup",
-									  "si_countDown" };
-			static_assert( sizeof( visible ) / sizeof( visible[ 0 ] ) == sizeof( fieldsMP ) / sizeof( fieldsMP[ 0 ] ) );
-			static_assert( sizeof( fieldsMP ) == sizeof( options ) );
-			for ( int row = 0; row < int( sizeof( fieldsMP ) / sizeof( fieldsMP[ 0 ] ) ); ++row ) {
-				if ( !visible[ row ] ) {
-					continue;
-				}
-				// The front-end language banks follow each title's authored page
-				// order. Zero marks an absent control, never a fallback label.
-				static const int jo[] = { 908, 910, 912, 915, 917, 919, 921, 0,	  923, 925, 934, 936,
-										  927, 938, 940, 942, 944, 946, 948, 950, 0,   952, 954, 956 };
-				static const int ja[] = { 917, 919, 0,	 921, 923, 925, 927, 929, 940, 942, 944, 946,
-										  948, 950, 952, 954, 956, 958, 960, 962, 964, 0,	0,	 0 };
-				static_assert( sizeof( ja ) == sizeof( jo ) &&
-							   sizeof( ja ) / sizeof( ja[ 0 ] ) == sizeof( visible ) / sizeof( visible[ 0 ] ) );
-				const int	first	= academy ? 91210000 + ja[ row ] : 90070000 + jo[ row ];
-				const idStr caption = va( "#str_%d", first );
-				const idStr help	= va( "#str_%d", first + 1 );
-				const idStr label	= common->GetLanguageDict( )->GetString( caption );
-				const idStr hint	= common->GetLanguageDict( )->GetString( help );
-				if ( label.IsEmpty( ) || label == caption || hint.IsEmpty( ) || hint == help ) {
-					continue;
-				}
-				const char *key	 = options[ row ];
-				const int	slot = 21 + row;
-				idStr		value;
-				if ( row == 17 || row == 18 || row == 20 ) {
-					const idStr state	= va( "create.draft.%s", fieldsMP[ row ] );
-					const int	minimum = row == 20 ? 2 : 0;
-					if ( change == slot ) {
-						const int request = gui->State( ).GetInt( state, "-1" );
-						if ( request >= minimum && request <= 9999 ) {
-							cvarSystem->SetCVarInteger( key, request );
-						}
-					}
-					gui->SetStateInt( state, cvarSystem->GetCVarInteger( key ) );
-				} else if ( row == 23 ) {
-					// Outcast hides the countdown field while warmup is off.
-					// Keep the native match rule's 4..3600 second limits.
-					if ( change == slot ) {
-						const int seconds = gui->State( ).GetInt( "create.draft.seconds" );
-						if ( seconds >= 4 && seconds <= 3600 ) {
-							cvarSystem->SetCVarInteger( key, seconds, CVAR_ARCHIVE );
-						}
-					}
-					gui->SetStateInt( "create.draft.seconds", cvarSystem->GetCVarInteger( key ) );
-				} else if ( row == 19 ) {
-					if ( change == slot ) {
-						const int rate = gui->State( ).GetInt( "create.draft.rate", "-1" );
-						if ( rate > 0 && rate <= 999999 ) {
-							// A manual maximum must survive the preset calculation at launch.
-							cvarSystem->SetCVarInteger( "gui_configServerRate", 0 );
-							cvarSystem->SetCVarInteger( "net_serverMaxClientRate", rate );
-						}
-					}
-					gui->SetStateInt( "create.draft.rate", cvarSystem->GetCVarInteger( "net_serverMaxClientRate" ) );
-				} else if ( !key ) {
-					// Password and rate use native fields. Do not copy credentials
-					// into a display string or synthesize missing network settings.
-					value = "";
-				} else if ( row == 9 ) {
-					// uiScript weaponDisable fills every bit except WP_SABER.
-					bool enabled = *cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarInteger( key ) != 0 : duel;
-					if ( change == slot ) {
-						enabled			  = !enabled;
-						const int weapons = ( 1 << ( academy ? 19 : 16 ) ) - 1;
-						const int saber	  = 1 << ( academy ? 3 : 2 );
-						cvarSystem->SetCVarInteger( key, enabled ? weapons & ~saber : 0, CVAR_ARCHIVE );
-					}
-					value = common->GetLanguageDict( )->GetString( enabled ? "#str_42501" : "#str_42502" );
-				} else if ( row == 12 ) {
-					// AllowVoteMP also checks Q4's master switch. Keep a custom
-					// OpenJK ballot mask across an off/on cycle.
-					const int mask	  = *cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarInteger( key ) : -1;
-					bool	  enabled = mask && cvarSystem->GetCVarBool( "si_allowVoting" );
-					if ( change == slot ) {
-						enabled = !enabled;
-						if ( enabled && !mask ) {
-							cvarSystem->SetCVarInteger( key, -1, CVAR_ARCHIVE );
-						}
-						cvarSystem->SetCVarBool( "si_allowVoting", enabled, CVAR_ARCHIVE );
-					}
-					value = common->GetLanguageDict( )->GetString( enabled ? "#str_42501" : "#str_42502" );
-				} else if ( row == 2 ) {
-					const idStr unlimited = common->GetLanguageDict( )->GetString( "#str_90070914" );
-					if ( unlimited.IsEmpty( ) || unlimited == "#str_90070914" ) {
-						continue;
-					}
-					int count = *cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarInteger( key ) : 3;
-					if ( change == slot || change == -slot ) {
-						if ( count < 0 || count > 5 ) {
-							count = 0;
-						}
-						count = ( count + ( change < 0 ? 5 : 1 ) ) % 6;
-						cvarSystem->SetCVarInteger( key, count );
-					}
-					value = count ? va( "%d", count ) : unlimited.c_str( );
-				} else if ( row == 5 ) {
-					int rank = *cvarSystem->GetCVarString( key )
-								   ? idMath::ClampInt( 0, 7, cvarSystem->GetCVarInteger( key ) )
-								   : 6;
-					if ( change == slot || change == -slot ) {
-						rank = jkx::CycleArenaMastery( rank, change < 0 );
-					}
-					const idStr mastery = va( "#str_%d", ( academy ? 91205154 : 90000581 ) + rank );
-					value				= common->GetLanguageDict( )->GetString( mastery );
-					if ( value.IsEmpty( ) || value == mastery ) {
-						continue;
-					}
-					if ( change == slot || change == -slot ) {
-						cvarSystem->SetCVarInteger( key, rank, CVAR_ARCHIVE );
-					}
-				} else if ( row == 6 || row == 7 ) {
-					const bool choices = row == 7;
-					const int  mask	   = cvarSystem->GetCVarInteger( key );
-					int		   choice  = choices ? jkx::ArenaForceChoice( mask ) : int( mask != 0 );
-					const bool edit	   = change == slot || change == -slot;
-					if ( edit ) {
-						choice = choices ? ( choice + ( change < 0 ? 2 : 1 ) ) % 3 : !choice;
-					}
-					// The ordinary switch asks "Disable Force". The Duel
-					// multi asks the opposite question and adds Limited.
-					const bool	yes	   = choices ? !choice : choice != 0;
-					const char *answer = choice == 2 ? "#str_91210931" : yes ? "#str_42501" : "#str_42502";
-					value			   = common->GetLanguageDict( )->GetString( answer );
-					if ( choice == 2 && ( value.IsEmpty( ) || value == answer ) ) {
-						continue;
-					}
-					if ( edit ) {
-						cvarSystem->SetCVarInteger( key, jkx::ArenaForceMask( academy, duel, choice ), CVAR_ARCHIVE );
-					}
-				} else {
-					bool enabled =
-						*cvarSystem->GetCVarString( key ) ? cvarSystem->GetCVarBool( key ) : ( row == 0 || row == 10 );
-					if ( change == slot ) {
-						enabled = !enabled;
-						cvarSystem->SetCVarBool( key, enabled, CVAR_ARCHIVE );
-					}
-					value = common->GetLanguageDict( )->GetString( enabled ? "#str_42501" : "#str_42502" );
-				}
-				gui->SetStateBool( va( "create.draft.%sAvailable", fieldsMP[ row ] ), true );
-				gui->SetStateString( va( "create.draft.%sLabel", fieldsMP[ row ] ), label );
-				gui->SetStateString( va( "create.draft.%sValue", fieldsMP[ row ] ), value );
-				gui->SetStateString( va( "create.draft.%sHint", fieldsMP[ row ] ), hint );
-			}
-		}
-		if ( !siege && ( !*profile || !idStr::Icmp( profile, "casual" ) ) &&
-			 !idStr::Icmp( cvarSystem->GetCVarString( "si_gameType" ), "Duel" ) && decl->GetBool( "Duel" ) ) {
-			const char *key	  = academy ? "#str_91209617" : "#str_90069616";
-			const idStr label = common->GetLanguageDict( )->GetString( key );
-			if ( !label.IsEmpty( ) && label != key ) {
-				int wins = *cvarSystem->GetCVarString( "duel_fraglimit" )
-							   ? cvarSystem->GetCVarInteger( "duel_fraglimit" )
-							   : 10;
-				if ( change == 18 ) {
-					const int request = gui->State( ).GetInt( "create.draft.wins", "-1" );
-					if ( request >= 0 && request <= 100 ) { // MP_PLAYER_MAXWINS
-						wins = request;
-						cvarSystem->SetCVarInteger( "duel_fraglimit", wins, CVAR_ARCHIVE );
-					}
-				}
-				gui->SetStateBool( "create.draft.duel", true );
-				// G_GetMapTypeBits grants both modes to every Academy Duel arena.
-				// Keep Q4's game type and let the existing server rule select teams.
-				if ( academy && numeric ) {
-					const idStr single = common->GetLanguageDict( )->GetString( "#str_91209606" );
-					const idStr power  = common->GetLanguageDict( )->GetString( "#str_91209607" );
-					const idStr prompt = common->GetLanguageDict( )->GetString( "#str_91209612" );
-					if ( !single.IsEmpty( ) && single != "#str_91209606" && !power.IsEmpty( ) &&
-						 power != "#str_91209607" && !prompt.IsEmpty( ) && prompt != "#str_91209612" ) {
-						bool paired = cvarSystem->GetCVarBool( "si_powerDuel" );
-						if ( change == 20 ) {
-							paired = !paired;
-							cvarSystem->SetCVarBool( "si_powerDuel", paired );
-							// UI_ClampMaxPlayers reserves a place for each combatant.
-							const int minimum = paired ? 3 : 2;
-							if ( limit < minimum ) {
-								cvarSystem->SetCVarInteger( "si_maxPlayers", minimum, CVAR_ARCHIVE );
-							}
-						}
-						gui->SetStateBool( "create.draft.duelChoice", true );
-						gui->SetStateString( "create.draft.duelPrompt", prompt );
-						gui->SetStateString( "create.draft.duelMode", paired ? power.c_str( ) : single.c_str( ) );
-					}
-				}
-				gui->SetStateString( "create.draft.winLabel", label );
-				gui->SetStateInt( "create.draft.wins", idMath::ClampInt( 0, 100, wins ) );
-			}
-		}
-		if ( numeric ) {
-			const idStr		type = cvarSystem->GetCVarString( "si_gameType" );
-			jkx::hostMode_t mode = jkx::hostMode_t::Free;
-			if ( siege ) {
-				mode = jkx::hostMode_t::Siege;
-			} else if ( !type.Icmp( "Team DM" ) ) {
-				mode = jkx::hostMode_t::Team;
-			} else if ( !type.Icmp( "Duel" ) ) {
-				mode = academy && cvarSystem->GetCVarBool( "si_powerDuel" ) ? jkx::hostMode_t::PowerDuel
-																			: jkx::hostMode_t::Duel;
-			} else if ( !type.Icmp( "CTF" ) ) {
-				mode = !academy && decl->GetBool( "CTY" ) && cvarSystem->GetCVarBool( "si_jkCTY" )
-						   ? jkx::hostMode_t::Ysalamiri
-						   : jkx::hostMode_t::Capture;
-			} else if ( !academy && !type.Icmp( "DM" ) ) {
-				const int rules = cvarSystem->GetCVarInteger( "si_jkRules" );
-				mode			= rules == 1   ? jkx::hostMode_t::Holocron
-								  : rules == 2 ? jkx::hostMode_t::Master
-											   : jkx::hostMode_t::Free;
-			}
-			PublishHostMode( gui, academy, mode );
-		}
-		if ( siege ) {
-			gui->SetStateBool( "create.draft.siege", true );
-			const idStr label = common->GetLanguageDict( )->GetString( "#str_91210915" );
-			const idStr hint  = common->GetLanguageDict( )->GetString( "#str_91210916" );
-			if ( !label.IsEmpty( ) && label != "#str_91210915" && !hint.IsEmpty( ) && hint != "#str_91210916" ) {
-				bool swap = !*cvarSystem->GetCVarString( "g_siegeTeamSwitch" ) ||
-							cvarSystem->GetCVarBool( "g_siegeTeamSwitch" );
-				if ( change == 19 ) {
-					swap = !swap;
-					cvarSystem->SetCVarBool( "g_siegeTeamSwitch", swap, CVAR_ARCHIVE );
-				}
-				gui->SetStateBool( "create.draft.switchAvailable", true );
-				gui->SetStateString( "create.draft.switchLabel", label );
-				gui->SetStateString( "create.draft.switchValue",
-									 common->GetLanguageDict( )->GetString( swap ? "#str_42501" : "#str_42502" ) );
-				gui->SetStateString( "create.draft.switchHint", hint );
-			}
-		}
-		// Academy's quickgame2 opens quickbots on the same ui_blueteamN
-		// and ui_redteamN values. An incomplete import retains the inline list.
-		if ( academy && count > 0 && limit > 0 &&
-			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_box_ingame", false, true ) &&
-			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_buttonback", false, true ) &&
-			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_blendbox", false, true ) ) {
-			const idStr title = common->GetLanguageDict( )->GetString( "#str_91210909" );
-			const idStr open  = common->GetLanguageDict( )->GetString( "#str_91210910" );
-			if ( !title.IsEmpty( ) && !open.IsEmpty( ) && title != "#str_91210909" && open != "#str_91210910" ) {
-				gui->SetStateString( "create.draft.quickTitle", title );
-				gui->SetStateString( "create.draft.quickOpen", open );
-				// Keep optional Academy help out of the stock document's string table.
-				const char *hints[] = { "#str_91210911", "#str_91210912", "#str_91208052" };
-				for ( int n = 0; n < 3; ++n ) {
-					const char *text = common->GetLanguageDict( )->GetString( hints[ n ] );
-					gui->SetStateString( va( "create.draft.quickHint%d", n ),
-										 idStr::Cmp( text, hints[ n ] ) ? text : "" );
-				}
-				gui->SetStateBool( "create.draft.quick", true );
-			}
-		}
-		// Both arena UIs archive g_spSkill and default to level two. Before
-		// game registration, an absent preference is distinct from a bad
-		// saved value. Never change the native bot_skill on menu entry.
-		const bool difficulty = !siege;
-		int		   skill = *cvarSystem->GetCVarString( "g_spSkill" ) ? cvarSystem->GetCVarInteger( "g_spSkill" ) : 2;
-		if ( difficulty && ( change == 17 || change == -17 ) ) {
-			const long long step = static_cast<long long>( skill ) + ( change > 0 ? 1 : -1 );
-			skill				 = step < 1 ? 5 : step > 5 ? 1 : static_cast<int>( step );
-			cvarSystem->SetCVarInteger( "g_spSkill", skill, CVAR_ARCHIVE );
-		} else if ( skill < 1 || skill > 5 ) {
-			// UI_DrawSkill displays the first level for an invalid value.
-			skill = 1;
-		}
-		gui->SetStateBool( "create.draft.skill", difficulty );
-		const char *level =
-			common->GetLanguageDict( )->GetString( va( "#str_%d", ( academy ? 91205138 : 90000565 ) + skill - 1 ) );
-		idStr difficultyText = common->GetLanguageDict( )->GetString( "#str_981212" );
-		difficultyText += "  ";
-		difficultyText += level;
-		gui->SetStateString( "create.draft.level", difficultyText );
-		for ( int slot = 1; slot <= 16; ++slot ) {
-			const bool	enabled = slot <= limit && count > 0;
-			const idStr key		= ArenaSlotName( slot );
-			int			value	= cvarSystem->GetCVarInteger( key );
-			if ( enabled && ( change == slot || change == -slot ) ) {
-				value = jkx::CycleArenaSlot( value, count, change < 0 );
-				cvarSystem->SetCVarInteger( key, value, CVAR_ARCHIVE );
-			}
-			const int	index = jkx::ArenaBotIndex( value, count );
-			const char *label = common->GetLanguageDict( )->GetString( slot > limit ? "#str_989927" : "#str_989926" );
-			if ( enabled && index >= 0 ) {
-				label = roster->GetString( va( "bot%d", index ), label );
-			}
-			// UI_DrawTeamMember dims the ownerdraw only. The numbered menu label stays bright.
-			idStr caption = label;
-			gui->SetStateString( va( "create.draft%d.number", slot ), va( "%d.", slot ) );
-			caption.RemoveColors( );
-			gui->SetStateString( va( "create.draft%d", slot ), caption );
-			gui->SetStateBool( va( "create.draft%d.enabled", slot ), enabled );
-		}
-		return;
-	}
-	// A partial installation may have no arena for a mode. Keep the
-	// selector alive without advertising the previous map or its roster.
-	const jkx::hostMode_t filter = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "create.host.filter" ) );
-	if ( filter != jkx::hostMode_t::Automatic && map.IsEmpty( ) && !gui->State( ).GetBool( "create.extended" ) &&
-		 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-		gui->SetStateBool( "create.draft.numeric", true );
-		PublishHostMode( gui, !gui->State( ).GetBool( "create.host.outcast" ), filter );
-		gui->SetStateBool( "create.draft.skill", false );
-		gui->SetStateString( "create.draft.level", "" );
-		for ( int slot = 1; slot <= 16; ++slot ) {
-			gui->SetStateBool( va( "create.draft%d.enabled", slot ), false );
-			gui->SetStateString( va( "create.draft%d", slot ), "" );
-		}
-	}
-}
+#include "jkx/Host.inl"
 
 /*
 ==============
@@ -6405,32 +5694,8 @@ game type and limits are in their CVars already.
 ==============
 */
 bool idSessionLocal::StartMenuServer() {
-	const idStr map		= cvarSystem->GetCVarString( "si_map" );
-	bool		arena	= false;
-	bool		academy = false;
-	bool		siege	   = false;
-	int			draftLimit = 0;
-	if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
-		if ( map.IsEmpty( ) ) {
-			return false;
-		}
-		for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
-			const idDict *decl = fileSystem->GetMapDecl( i );
-			if ( !decl || map.Icmp( decl->GetString( "path" ) ) || !decl->FindKey( "arenaOrder" ) ) {
-				continue;
-			}
-			if ( !MapSupportsStartServerGameType( decl, cvarSystem->GetCVarString( "si_gameType" ) ) ) {
-				common->Warning( "Create Server: unsupported arena mode on %s", map.c_str( ) );
-				return false;
-			}
-			arena	= true;
-			academy = !idStr::Icmp( decl->GetString( "title" ), "jk3" );
-			siege	= academy && decl->GetBool( "Siege" );
-			break;
-		}
-	}
-	const bool solo = guiActive && guiActive == guiRetainedCreate && guiActive->State( ).GetBool( "create.solo" );
-	if ( solo && ( !arena || !academy || siege ) ) {
+	arenaLaunch_t launch;
+	if ( !launch.Prepare( guiActive, guiRetainedCreate ) ) {
 		return false;
 	}
 	// Create Server binds Server Type and Dedicated to CVars, which retail
@@ -6439,7 +5704,7 @@ bool idSessionLocal::StartMenuServer() {
 	cvarSystem->SetCVarBool( "net_LANServer", cvarSystem->GetCVarBool( "net_menulanserver" ) );
 	// Dedicated turns this client into a dedicated server in SpawnServer:
 	// the window closes and the system console runs the server.
-	const int dedicated = !solo && cvarSystem->GetCVarBool( "net_serverMenuDedicated" ) ? 1 : 0;
+	const int dedicated = !launch.solo && cvarSystem->GetCVarBool( "net_serverMenuDedicated" ) ? 1 : 0;
 	if ( gui_configServerRate.GetInteger() > 0 ) {
 		// guess the best rate for upstream, number of internet clients
 		if ( gui_configServerRate.GetInteger() == 5 || cvarSystem->GetCVarBool( "net_LANServer" ) ) {
@@ -6492,7 +5757,7 @@ bool idSessionLocal::StartMenuServer() {
 		gui_configServerRate.GetInteger(),
 		cvarSystem->GetCVarInteger( "net_serverMaxClientRate" ) );
 
-	if ( !solo && !dedicated && !cvarSystem->GetCVarBool( "net_LANServer" ) && listenWarningLimit < 16 &&
+	if ( !launch.solo && !dedicated && !cvarSystem->GetCVarBool( "net_LANServer" ) && listenWarningLimit < 16 &&
 		 cvarSystem->GetCVarInteger( "si_maxPlayers" ) > listenWarningLimit ) {
 		// "Dedicated server mode is recommended for internet servers with more than 4 players. Continue in listen mode?"
 		if ( !MessageBox( MSG_YESNO, va( common->GetLanguageDict()->GetString( "#str_100625" ), listenWarningLimit ), common->GetLanguageDict()->GetString ( "#str_100626" ), true, "yes" )[ 0 ] ) {
@@ -6506,34 +5771,7 @@ bool idSessionLocal::StartMenuServer() {
 		cvarSystem->SetCVarInteger( "net_serverDedicated", 0 );
 	}
 
-	if ( arena ) {
-		const bool duel	 = !idStr::Icmp( cvarSystem->GetCVarString( "si_gameType" ), "Duel" );
-		int		   limit = cvarSystem->GetCVarInteger( "si_maxPlayers" );
-		if ( duel ) {
-			cvarSystem->SetCVarInteger( "si_fragLimit", 1 );
-			if ( academy ) {
-				cvarSystem->SetCVarInteger( "si_timeLimit", 0 );
-				const int minimum = cvarSystem->GetCVarBool( "si_powerDuel" ) ? 3 : 2;
-				if ( limit < minimum ) {
-					limit = minimum;
-				}
-			}
-		}
-		if ( academy ) {
-			CheckServerNameJK3( );
-		}
-		// Both games make room for the host if every slot names a bot.
-		int bots = 0;
-		const idDict *roster = !siege && cvarSystem->GetCVarBool( "bot_enable" ) ? ArenaBotRoster( academy ) : NULL;
-		const int	  count	 = roster ? roster->GetInt( "count" ) : 0;
-		draftLimit			 = count > 0 ? limit : 0;
-		for ( int slot = 1; slot <= limit && slot <= 16; ++slot ) {
-			if ( jkx::ArenaBotIndex( cvarSystem->GetCVarInteger( ArenaSlotName( slot ) ), count ) >= 0 ) {
-				++bots;
-			}
-		}
-		cvarSystem->SetCVarInteger( "si_maxPlayers", bots == limit && limit < 16 && !dedicated ? limit + 1 : limit );
-	}
+	launch.ApplyLimits( dedicated );
 
 	// Close the menu to black as a single-player start does, and go to the
 	// start-up view at once. That start fades the live menu in
@@ -6554,19 +5792,7 @@ bool idSessionLocal::StartMenuServer() {
 
 	ExitMenu();
 	// may trigger a reloadEngine - APPEND
-	if ( arena ) {
-		idCmdArgs launch;
-		launch.AppendArg( "SpawnServer" );
-		launch.AppendArg( map );
-		if ( draftLimit ) {
-			launch.AppendArg( "quickBots" );
-			launch.AppendArg( va( "%d", draftLimit ) );
-		}
-		if ( solo ) {
-			launch.AppendArg( "solo" );
-		}
-		cmdSystem->BufferCommandArgs( CMD_EXEC_APPEND, launch );
-	} else {
+	if ( !launch.Queue( ) ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "SpawnServer\n" );
 	}
 	return true;
@@ -7285,16 +6511,7 @@ static void Session_StartupLogoEvent( idUserInterface *menu, const sysEvent_t *e
 	}
 }
 
-static void MenuFunctionKey( int key ) {
-	// OpenJK Menu_HandleKey lets developer F12 choose the encoder. Only
-	// redirect the default screenshot binding, after the menu declines it.
-	if ( key == K_F12 && com_developer.GetBool( ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
-		 idKeyInput::KeyIsBoundTo( key, "screenshot" ) ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "screenshot_ui\n" );
-		return;
-	}
-	idKeyInput::ExecKeyBinding( key );
-}
+#include "jkx/CampaignMessages.inl"
 
 void idSessionLocal::MenuEvent( const sysEvent_t *event ) {
     if (!NativeInput_SessionCurrent()) return;
@@ -7565,36 +6782,6 @@ bool idSessionLocal::BoxDialogSanityCheck( void ) {
 	return true;
 }
 
-// Only single-action notices have a counterpart in Raven's error.menu.
-// Preserve the current page identity when the selected server differs from si_map.
-static int ClassicNoticeTitle( const idUserInterface *page, const char *map ) {
-	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ||
-		 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-		return 0;
-	}
-	if ( page ) {
-		const idDict &data = page->State( );
-		for ( const char *key : { "jk.load", "jk.bindTitle", "jk.deviceTitle" } ) {
-			const int value = data.GetInt( key );
-			if ( value == 2 || value == 3 ) {
-				return value;
-			}
-		}
-		for ( const char *key : { "join.info.academy", "create.draft.academy", "play.academy", "jk.academy" } ) {
-			if ( data.FindKey( key ) ) {
-				return data.GetBool( key ) ? 3 : 2;
-			}
-		}
-	}
-	if ( !idStr::Icmpn( map, "jk3/", 4 ) ) {
-		return 3;
-	}
-	if ( !idStr::Icmpn( map, "jk2/", 4 ) ) {
-		return 2;
-	}
-	return 0;
-}
-
 /*
 =================
 idSessionLocal::MessageBox
@@ -7608,20 +6795,7 @@ const char* idSessionLocal::MessageBox( msgBoxType_t type, const char *message, 
 		return NULL;
 	}
 	SelectMessageBox( true );
-	if ( guiMsg && guiMsg == guiMsgRetained ) {
-		const char *map =
-			mapSpawned ? mapSpawnData.serverInfo.GetString( "si_map" ) : cvarSystem->GetCVarString( "si_map" );
-		// Only a rejected connection password reopens the JK password menu.
-		const bool retry   = type == MSG_PROMPT && fire_yes && !idStr::Cmp( fire_yes, "passprompt_ok" ) &&
-							 !idStr::Icmp( guiMsg->Name( ), RETAINED_MSGBOX_GUI );
-		const int  classic = type == MSG_OK || retry ? ClassicNoticeTitle( guiActive, map ) : 0;
-		const int  variant = type == MSG_OK ? classic : 0;
-		guiMsg->SetStateInt( "jk.retry", retry ? classic : 0 );
-		guiMsg->SetStateInt( "jk.notice", variant );
-		if ( variant && ( !title || !*title ) ) {
-			title = common->GetLanguageDict( )->GetString( variant == 3 ? "#str_91211500" : "#str_90071500" );
-		}
-	}
+	PrepareClassicNotice( type, fire_yes, title );
 
 	guiMsg->SetStateString( "title", title ? title : "" );
 	guiMsg->SetStateString( "message", message ? message : "" );
@@ -7700,17 +6874,9 @@ const char* idSessionLocal::MessageBox( msgBoxType_t type, const char *message, 
 		while ( msgRunning ) {
 			common->GUIFrame( true, network );
 		}
-		if ( type == MSG_PROMPT && guiMsg == guiMsgRetained && guiMsg->State( ).GetInt( "jk.retry" ) ) {
-			if ( msgRetIndex >= 0 && menuSoundWorld && guiMsg->State( ).GetInt( "jk.retry" ) == 3 ) {
-				menuSoundWorld->PlayShaderDirectly( guiMsg->State( ).GetBool( "jk.escaped" )
-														? "sound/jk3/interface/esc"
-														: "sound/jk3/interface/button1" );
-			}
-			if ( msgRetIndex == 0 ) {
-				guiMsg->State( ).GetString( "jk.secret", "", msgFireBack[ 0 ] );
-			}
-			guiMsg->SetStateString( "jk.secret", "" );
-			return msgRetIndex == 0 ? msgFireBack[ 0 ].c_str( ) : NULL;
+		const char *answer = NULL;
+		if ( FinishClassicPassword( type, answer ) ) {
+			return answer;
 		}
 		if ( msgRetIndex < 0 ) {
 			// MSG_WAIT and other StopBox calls
@@ -7802,47 +6968,7 @@ void idSessionLocal::RunTimedMessageBoxPacingTest( int durationMsec, bool networ
 	PrintFramePacingSnapshot( snapshotReason );
 }
 
-static void Session_PaintTransfer( idUserInterface *gui, const char *name, int now, int total, int elapsed ) {
-	const idLangDict *lang = common->GetLanguageDict( );
-	const int		  rate = Session_TransferRate( now, elapsed );
-	const int		  left = Session_TransferSeconds( now, total, rate );
-	idStr			  file = name;
-	if ( total > 0 ) {
-		file += va( " (%d%%)", int( int64( Min( now, total ) ) * 100 / total ) );
-	}
-	idStr copied = "(";
-	copied += Session_ReadableSize( now );
-	if ( total > 0 ) {
-		copied += " ";
-		copied += lang->GetString( "#str_989953" );
-		copied += " ";
-		copied += Session_ReadableSize( total );
-	}
-	copied += " ";
-	copied += lang->GetString( "#str_989954" );
-	copied += ")";
-	idStr time = lang->GetString( "#str_989956" );
-	if ( left > 3600 ) {
-		time = va( "%d %s %d %s", left / 3600, lang->GetString( "#str_989957" ), left / 60 % 60,
-				   lang->GetString( "#str_989958" ) );
-	} else if ( left > 60 ) {
-		time = va( "%d %s %d %s", left / 60, lang->GetString( "#str_989958" ), left % 60,
-				   lang->GetString( "#str_989955" ) );
-	} else if ( left >= 0 ) {
-		time = va( "%d %s", left, lang->GetString( "#str_989955" ) );
-	}
-	idStr bandwidth;
-	if ( rate ) {
-		bandwidth = Session_ReadableSize( rate );
-		bandwidth += "/";
-		bandwidth += lang->GetString( "#str_989955" );
-	}
-	gui->SetStateString( "transfer.file", file );
-	gui->SetStateString( "transfer.bytes", copied );
-	gui->SetStateString( "transfer.eta", time );
-	gui->SetStateString( "transfer.rate", bandwidth );
-	gui->StateChanged( common->GetPresentationTime( ) );
-}
+#include "jkx/CampaignTransfers.inl"
 
 /*
 =================
@@ -7864,42 +6990,10 @@ void idSessionLocal::DownloadProgressBox( backgroundDownload_t *bgl, const char 
 		}
 		return;
 	}
-	// HandleDownloads supplies an open package file. The updater streams
-	// independently and keeps the original progress presentation.
-	const bool classic = bgl && bgl->f && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
-						 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
+	const bool classic = Session_ClassicTransfer( bgl );
 	SelectMessageBox( false );
 	idStr package;
-	bool  transfer = false;
-#ifndef ID_DEDICATED
-	if ( classic && Session_RetainedScreensEnabled( ) ) {
-		idStr	  level;
-		idStr	  endpoint;
-		const int game = idAsyncNetwork::client.GetPackageProgress( bgl, package, level, endpoint );
-		if ( game ) {
-			idUserInterface *page = FindRetainedGui( "guis/menu/connect.rui", true, false );
-			if ( page && page != guiActive ) {
-				guiMsg	 = page;
-				transfer = true;
-				guiMsg->SetStateBool( "connect.transfer", true );
-				guiMsg->SetStateInt( "jk.bindTitle", game );
-				guiMsg->SetStateString( "connect.phase", "" );
-				guiMsg->SetStateString( "status", "" );
-				const int base	 = game == 3 ? 91211500 : 90071500;
-				idStr	  server = common->GetLanguageDict( )->GetString( va( "#str_%d", base + 2 ) );
-				server.Replace( "%s", endpoint );
-				guiMsg->SetStateString( "connect.endpoint", server );
-				idStr caption;
-				if ( !level.IsEmpty( ) ) {
-					caption = common->GetLanguageDict( )->GetString( va( "#str_%d", base + 6 ) );
-					caption.Replace( "%s", level );
-				}
-				guiMsg->SetStateString( "connect.map", caption );
-				Session_PaintTransfer( guiMsg, package, 0, bgl->url.expectedSize, 0 );
-			}
-		}
-	}
-#endif
+	const bool transfer = BeginClassicTransfer( bgl, classic, package );
 
 	guiMsg->SetStateString( "visible_msgbox", "1" );
 	guiMsg->SetStateString( "visible_waitbox", "0" );
@@ -7927,10 +7021,8 @@ void idSessionLocal::DownloadProgressBox( backgroundDownload_t *bgl, const char 
 				openq4::NativeInputBeforeSessionChange();
 				guiActive = guiMsgRestore;
 				guiMsgRestore = NULL;
-				if ( transfer ) {
-					guiMsg->SetStateBool( "connect.transfer", false );
-					SelectMessageBox( false );
-				}
+				if ( transfer )
+					EndClassicTransfer( );
 				return;
 			} else if ( bgl->url.dltotal != dltotal || bgl->url.dlnow != dlnow ) {
 				dltotal = bgl->url.dltotal;
@@ -8727,48 +7819,11 @@ static void Session_PublishCampaignSummaries( idUserInterface *page, idSessionLo
 
 #include "ArenaRules.inl"
 
+#include "jkx/CampaignPlay.inl"
+
 // Multiplayer's summaries: CREATE SERVER over the map it would host.
 static void Session_PublishMultiplayerSummaries( idUserInterface *page, idSessionLocal *session ) {
-	const bool jk = !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
-					!idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
-	page->SetStateBool( "play.classic", false );
-	if ( jk ) {
-		const bool academy	= !idStr::Icmpn( cvarSystem->GetCVarString( "si_map" ), "jk3/", 4 );
-		const int  bank		= academy ? 91211200 : 90071200;
-		bool	   complete = true;
-		for ( int i = 0; i < ( academy ? 36 : 24 ); ++i ) {
-			const idStr token = va( "#str_%d", i < 24 ? bank + i : 91211300 + i - 24 );
-			const idStr value = common->GetLanguageDict( )->GetString( token );
-			if ( value.IsEmpty( ) || value == token ) {
-				complete = false;
-				break;
-			}
-			page->SetStateString( va( "play.label%d", i ), value.c_str( ) );
-		}
-		// Keep the Solo bank stable for existing imports.
-		for ( int i = 0; i < 3; ++i ) {
-			const idStr token = va( "#str_%d", bank + 24 + i );
-			const idStr label = common->GetLanguageDict( )->GetString( token );
-			page->SetStateString( va( "play.label%d", 36 + i ), label == token ? "" : label.c_str( ) );
-		}
-		page->SetStateBool( "play.classic", complete );
-		page->SetStateBool( "play.academy", academy );
-		page->SetStateInt( "play.page", -1 );
-		if ( !academy ) {
-			const idDeclEntityDef *controls = static_cast<const idDeclEntityDef *>(
-				declManager->FindType( DECL_ENTITYDEF, "jk2/hud/controls_sp", false, true ) );
-			if ( controls ) {
-				page->SetStateString( "jk.logo", controls->dict.GetString( "logo_model" ) );
-				float xyz[ 3 ] = { };
-				if ( sscanf( controls->dict.GetString( "logo_origin" ), "%f %f %f", &xyz[ 0 ], &xyz[ 1 ], &xyz[ 2 ] ) ==
-					 3 ) {
-					for ( int i = 0; i < 3; ++i ) {
-						page->SetStateFloat( va( "jk.logo%c", "XYZ"[ i ] ), xyz[ i ] );
-					}
-				}
-			}
-		}
-	}
+	Session_PublishClassicPlay( page );
 	const char *map = cvarSystem->GetCVarString( "si_map" );
 	Session_PublishSummaryShot( session, page, "summary.create.shot", map[0] != '\0' ? session->RetainedPauseShot( map ) : idStr(), map );
 }
@@ -9829,54 +8884,7 @@ void idSessionLocal::ShowSaveRestoreFailure( const char *saveName ) {
 #endif
 }
 
-// A sibling of the Classic Play page must never re-enter a campaign,
-// even when both titles and both single-player campaigns are installed.
-void idSessionLocal::OpenClassicArenaPage( const idStr &route ) {
-#ifndef ID_DEDICATED
-	if ( mapSpawned || !OpenRetainedMultiplayerPage( ) || !guiActive ||
-		 !guiActive->State( ).GetBool( "play.classic" ) ) {
-		return;
-	}
-	if ( route == "profile" ) {
-		HandleRetainedMultiplayerPageRequest( guiActive, "multiplayerSetup" );
-	} else if ( route == "play" || route == "settings" || route == "controls" || route == "exit" ||
-				( route == "rules" && !guiActive->State( ).GetBool( "play.academy" ) ) ) {
-		guiActive->SetStateString( "play.command", route.c_str( ) );
-		HandleRetainedMultiplayerPageRequest( guiActive, "multiplayerPanel" );
-	}
-#endif
-}
-
-// The PC menus close the entire stack before opening a sibling. Re-enter
-// the selected campaign explicitly when both titles are installed.
-void idSessionLocal::OpenClassicCampaignPage( int title, const idStr &route ) {
-#ifndef ID_DEDICATED
-	if ( mapSpawned || !guiMainMenu || guiActive != guiMainMenu || ( title != 2 && title != 3 ) ||
-		 idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ||
-		 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-		return;
-	}
-	OpenCampaignSelector( false );
-	if ( !guiActive || idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
-		return;
-	}
-	HandleRetainedSessionRequest( guiActive, "campaigns" );
-	if ( !guiActive || idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ||
-		 fileSystem->ReadFile( title == 3 ? "maps/jk3/yavin1.proc" : "maps/jk2/kejim_post.proc", NULL ) <= 0 ) {
-		return;
-	}
-	guiActive->SetStateBool( "jk.academy", title == 3 );
-	guiActive->StateChanged( common->GetPresentationTime( ) );
-	if ( route == "new" || route == "exit" ) {
-		guiActive->HandleNamedEvent( route == "new" ? "jkRankShow" : "jkQuitShow" );
-	} else if ( route == "load" || route == "controls" || route == "settings" ) {
-		guiActive->HandleNamedEvent( route == "load"	   ? "jk-loadGame"
-									 : route == "settings" ? "jk-settings"
-														   : "jk-controls" );
-		PumpApplicationActions( guiActive );
-	}
-#endif
-}
+#include "jkx/CampaignRoutes.inl"
 
 void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const char *request ) {
 #ifndef ID_DEDICATED
@@ -9890,12 +8898,7 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 		Session_PresetCheckRequest( gui, request );
 		return;
 	}
-	if ( request && !idStr::Icmp( request, "connectAbort" ) ) {
-		if ( gui && gui == guiActive && gui == guiMsg && gui->State( ).GetBool( "connect.transfer" ) ) {
-			HandleMsgCommands( "stop" );
-		} else if ( gui && gui == guiActive && guiHandle && !idStr::Icmp( gui->Name( ), "guis/menu/connect.rui" ) ) {
-			( *guiHandle )( "abort" );
-		}
+	if ( HandleClassicAbort( gui, request ) ) {
 		return;
 	}
 	// The retained message box's buttons answer as the stock box's commands.
@@ -9929,40 +8932,7 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 	}
 	if ( request != NULL && gui != NULL && gui == guiRetainedControls ) {
 		if ( gui == guiActive ) {
-			const int  title	   = gui->State( ).GetInt( "jk.bindTitle" );
-			const int  deviceTitle = gui->State( ).GetInt( "jk.deviceTitle" );
-			const bool back		   = !idStr::Icmp( request, "controlsBack" );
-			if ( back && !title && ( deviceTitle == 2 || deviceTitle == 3 ) && retainedControlsCapture < 0 ) {
-				gui->SetStateInt( "jk.deviceTitle", 0 );
-				gui->SetStateInt( "jk.bindTitle", deviceTitle );
-				PublishRetainedControls( gui );
-				gui->HandleNamedEvent( "jkReturnDevices" );
-				return;
-			}
-			if ( ( title == 2 || title == 3 ) && ( back || !idStr::Icmp( request, "campaignMenu" ) ) ) {
-				const idStr route = back ? "back" : gui->State( ).GetString( "jk.route" );
-				if ( gui->State( ).GetBool( "jk.arena" ) ) {
-					if ( retainedControlsCapture < 0 &&
-						 ( back || route == "play" || route == "settings" || route == "exit" ||
-						   ( title == 3 && route == "profile" ) || ( title == 2 && route == "rules" ) ) ) {
-						ReturnRetainedControls( );
-						OpenClassicArenaPage( route );
-					}
-					return;
-				}
-				if ( retainedControlsCapture >= 0 ||
-					 ( !back && route != "new" && route != "load" && route != "settings" && route != "exit" ) ) {
-					return;
-				}
-				// Academy's Controls exit button has no play command.
-				if ( menuSoundWorld && ( back || route == "new" || ( route == "exit" && title == 2 ) ) ) {
-					menuSoundWorld->PlayShaderDirectly( route == "exit" ? "saber_off"
-														: title == 2	? "sound/jk2/interface/button1"
-														: back			? "sound/jk3/interface/esc"
-																		: "sound/jk3/interface/button1" );
-				}
-				ReturnRetainedControls( );
-				OpenClassicCampaignPage( title, route );
+			if ( HandleClassicControlsRoute( gui, request ) ) {
 				return;
 			}
 			HandleRetainedControlsRequest( gui, request );
@@ -10096,162 +9066,7 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
          ( !idStr::Icmp( gui->Name(), RETAINED_SINGLEPLAYER_GUI ) || !idStr::Icmp( gui->Name(), RETAINED_CAMPAIGNS_GUI ) ) ) {
         // A change of level in progress takes no further request.
         if ( retainedSubpageFrom != NULL ) return;
-		const bool campaign = !idStr::Icmp( request, "campaigns" );
-		const bool newGame	= !idStr::Icmp( request, "campaignNew" );
-		const bool menu		= !idStr::Icmp( request, "campaignMenu" );
-		if ( ( campaign || newGame || menu ) && !idStr::Icmp( gui->Name( ), RETAINED_SINGLEPLAYER_GUI ) &&
-			 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
-			 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-			const bool outcast = fileSystem->ReadFile( "maps/jk2/kejim_post.proc", NULL ) > 0;
-			const bool academy = fileSystem->ReadFile( "maps/jk3/yavin1.proc", NULL ) > 0;
-			if ( campaign ) {
-				if ( outcast || academy ) {
-					if ( outcast ) {
-						game->HandleMainMenuCommands( "jkCampaign", gui );
-					}
-					gui->SetStateBool( "jk.both", outcast && academy );
-					gui->SetStateBool( "jk.academy", !outcast );
-					gui->SetStateInt( "jk.rank", 1 );
-					gui->SetStateInt( "jk.stage", 0 );
-					gui->StateChanged( common->GetPresentationTime( ) );
-					gui->HandleNamedEvent( "jkShow" );
-				}
-				return;
-			}
-			const bool jaden = gui->State( ).GetBool( "jk.academy" );
-			const int  rank	 = gui->State( ).GetInt( "jk.rank", "-1" );
-			if ( !gui->State( ).GetBool( "jk.open" ) || rank < 0 || rank > 3 || !( jaden ? academy : outcast ) ) {
-				return;
-			}
-			const int stage = gui->State( ).GetInt( "jk.stage" );
-			const bool leaving = gui->State( ).GetBool( "jk.leaving" );
-			if ( stage < 0 || stage > 2 || ( !jaden && stage ) || ( leaving && stage ) ||
-				 ( !menu && ( leaving || gui->State( ).GetBool( "jk.home" ) ) ) ) {
-				return;
-			}
-			if ( menu ) {
-				const idStr route	   = gui->State( ).GetString( "jk.route" );
-				const bool	leave	   = route == "exit";
-				if ( !stage && !leaving && route == "home" ) {
-					if ( menuSoundWorld ) {
-						menuSoundWorld->PlayShaderDirectly( jaden ? "sound/jk3/interface/esc" : "saber_off" );
-					}
-					return;
-				}
-				const bool	back	   = ( stage == 1 && route == "back" ) || ( !stage && route == "cancel" );
-				const bool	first	   = !stage && jaden && route == "firstRank";
-				const bool	selectRank = first || ( !stage && route == "rank" );
-				if ( leaving && ( route == "stay" || route == "confirmExit" ) ) {
-					if ( menuSoundWorld ) {
-						menuSoundWorld->PlayShaderDirectly( !jaden			  ? "sound/jk2/interface/button1"
-															: route == "stay" ? "sound/jk3/interface/esc"
-																			  : "sound/jk3/interface/button1" );
-					}
-					if ( route == "stay" ) {
-						gui->HandleNamedEvent( "jkQuitHide" );
-					} else {
-						ExitMenu( );
-						common->Quit( );
-					}
-					return;
-				}
-				if ( !back && !leave && !selectRank && route != "loadGame" && route != "settings" &&
-					 route != "controls" ) {
-					return;
-				}
-				if ( menuSoundWorld ) {
-					const char *off	   = jaden ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
-					const char *button = jaden ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
-					// newgame_first.menu has its own opening cue. A direct return
-					// from a sibling page goes to the stationary difficulty row.
-					menuSoundWorld->PlayShaderDirectly( first			 ? "sound/jk3/interface/transition"
-														: leave			 ? off
-														: back && !jaden ? off
-														: back			 ? "sound/jk3/interface/esc"
-																		 : button );
-				}
-				if ( selectRank ) {
-					return;
-				}
-				if ( back ) {
-					gui->HandleNamedEvent( stage ? "jkReturnRank" : "jkHide" );
-					return;
-				}
-				// saber.menu commits the saber draft before leaving for any sibling page.
-				if ( stage == 2 ) {
-					gui->SetStateString( "jk.action", "escape" );
-					game->HandleMainMenuCommands( "jkCreation", gui );
-				}
-				if ( leave ) {
-					gui->HandleNamedEvent( "jkQuitShow" );
-					return;
-				}
-				gui->HandleNamedEvent( "jkHide" );
-				ReturnRetainedSinglePlayerHome( );
-				if ( guiRetainedHome && guiActive == guiMainMenu ) {
-					if ( route == "controls" ) {
-						OpenRetainedControlsRoute( );
-						if ( guiActive && guiActive == guiRetainedControls ) {
-							guiActive->SetStateInt( "jk.bindTitle", jaden ? 3 : 2 );
-							PublishRetainedControls( guiActive );
-							guiActive->HandleNamedEvent( "jkBindings" );
-						}
-					} else {
-						HandleRetainedSessionRequest( guiRetainedHome, route.c_str( ) );
-						if ( route == "settings" && retainedPagePending &&
-							 retainedPagePending == guiRetainedSettingsPage ) {
-							retainedPagePending->SetStateInt( "jk.setup", jaden ? 3 : 2 );
-							if ( !jaden ) {
-								game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
-							}
-						} else if ( route == "loadGame" && retainedPagePending &&
-									IsRetainedLoadPage( retainedPagePending ) ) {
-							if ( !jaden ) {
-								game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
-							}
-							retainedPagePending->SetStateInt( "jk.load", jaden ? 3 : 2 );
-							PublishRetainedLoadPage( retainedPagePending, -1, NULL );
-						}
-					}
-				}
-				return;
-			}
-			if ( jaden ) {
-				if ( menuSoundWorld ) {
-					const idStr action = gui->State( ).GetString( "jk.action" );
-					const char *sound  = "sound/jk3/interface/button1";
-					if ( stage == 1 && action == "part" ) {
-						// character.menu deliberately uses the head cue for lower skins too.
-						sound = gui->State( ).GetInt( "jk.tab" ) == 1 ? "sound/jk3/interface/choose_torso"
-																	  : "sound/jk3/interface/choose_head";
-					} else if ( stage == 1 && action == "tint" ) {
-						sound = "sound/jk3/interface/choose_color";
-					} else if ( stage == 1 && action == "scroll" ) {
-						sound = NULL;
-					} else if ( stage == 2 ) {
-						sound = action == "hilt"	? "jk3/saber_menu/choose_hilt"
-								: action == "blade" ? "jk3/saber_menu/choose_blade"
-								: action == "begin" ? NULL
-													: "sound/jk3/interface/esc";
-					}
-					if ( sound ) {
-						menuSoundWorld->PlayShaderDirectly( sound );
-					}
-				}
-				gui->SetStateBool( "jk.ready", false );
-				game->HandleMainMenuCommands( "jkCreation", gui );
-				if ( !gui->State( ).GetBool( "jk.ready" ) ) {
-					gui->StateChanged( common->GetPresentationTime( ) );
-					return;
-				}
-			}
-			// newgame.menu and newgame_first.menu share Knight AI for Master.
-			// CampaignSkill maps the fourth selection to Knight at simulation time.
-			cvarSystem->SetCVarInteger( "g_skill", rank );
-			cvarSystem->SetCVarInteger( "handicap", rank == 3 ? 50 : 100 );
-			cvarSystem->SetCVarInteger( "cg_crosshairForceHint", rank < 2 );
-			gui->HandleNamedEvent( "jkHide" );
-			StartNewGame( jaden ? "jk3/yavin1" : "jk2/kejim_post" );
+		if ( HandleClassicCampaignRequest( gui, request ) ) {
 			return;
 		}
 		if ( !idStr::Icmp( request, "campaigns" ) )
@@ -10369,80 +9184,6 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 #endif
 }
 
-#ifndef ID_DEDICATED
-static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row ) {
-	const int				width	 = renderSystem->GetScreenWidth( );
-	const int				height	 = renderSystem->GetScreenHeight( );
-	const char			   *filter	 = cvarSystem->GetCVarString( "image_filter" );
-	const jkx::videoDraft_t original = { 4,
-										 jkx::SetupMode( width, height ),
-										 cvarSystem->GetCVarBool( "r_fullscreen" ),
-										 cvarSystem->GetCVarInteger( "image_picmip" ),
-										 !idStr::Icmp( filter, "GL_LINEAR_MIPMAP_LINEAR" )	  ? 0
-										 : !idStr::Icmp( filter, "GL_LINEAR_MIPMAP_NEAREST" ) ? 1
-																							  : -1,
-										 width,
-										 height };
-	jkx::videoDraft_t		draft	 = original;
-	if ( row ) {
-		draft.preset	 = gui->State( ).GetInt( "jk.vPreset" );
-		draft.mode		 = gui->State( ).GetInt( "jk.vMode" );
-		draft.fullscreen = gui->State( ).GetInt( "jk.vFull" );
-		draft.picmip	 = gui->State( ).GetInt( "jk.vDetail" );
-		draft.filter	 = gui->State( ).GetInt( "jk.vFilter" );
-	}
-	if ( row == 1 ) {
-		draft.Apply( original, cvarSystem );
-		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "vid_restart\n" );
-	} else if ( row ) {
-		const int direction = academy && row < 0 ? -1 : 1;
-		switch ( row < 0 ? -row : row ) {
-			case 17:
-				draft.Preset( ( draft.preset + direction + 5 ) % 5 );
-				break;
-			case 19:
-				draft.mode = jkx::NextVideoMode( draft.mode, academy, direction );
-				break;
-			case 21:
-				draft.fullscreen = !draft.fullscreen;
-				break;
-			case 23:
-				draft.picmip = draft.picmip < 0 || draft.picmip > 3 ? 3 : ( draft.picmip - direction + 4 ) % 4;
-				break;
-			case 25:
-				draft.filter = draft.filter <= 0 ? 1 : 0;
-				break;
-			case 27:
-				if ( academy ) {
-					cvarSystem->SetCVarBool( "r_swapInterval", !cvarSystem->GetCVarInteger( "r_swapInterval" ) );
-				}
-				break;
-			default:
-				return;
-		}
-		if ( row != 17 && row != -17 && row != 27 && row != -27 ) {
-			draft.preset = 4;
-		}
-	}
-	gui->SetStateInt( "jk.vPreset", draft.preset );
-	gui->SetStateInt( "jk.vMode", draft.mode );
-	gui->SetStateInt( "jk.vFull", draft.fullscreen );
-	gui->SetStateInt( "jk.vDetail", draft.picmip );
-	gui->SetStateInt( "jk.vFilter", draft.filter );
-	gui->SetStateInt( "jk.vSync", cvarSystem->GetCVarInteger( "r_swapInterval" ) != 0 );
-	gui->SetStateString( "jk.vSize", va( "%d x %d", width, height ) );
-	gui->SetStateBool( "jk.dirty",
-					   row != 0 && row != 1 && ( ( row != 27 && row != -27 ) || gui->State( ).GetBool( "jk.dirty" ) ) );
-	gui->SetStateBool( "jk.mods", false );
-	gui->SetStateBool( "jk.video", true );
-	gui->SetStateBool( "jk.player", false );
-	gui->SetStateBool( "jk.mix", false );
-	gui->SetStateBool( "jk.options", false );
-	gui->SetStateBool( "jk.video2", false );
-}
-
-#endif
-
 /*
 ===============
 idSessionLocal::BeginRetainedPage
@@ -10526,24 +9267,10 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		page->SetStateBool( "from_setup", false );
 		page->SetStateBool( "from_preferences", false );
 		Session_PublishMultiplayerSummaries( page, this );
-		if ( page->State( ).GetBool( "play.classic" ) ) {
-			// A fresh launch enters main.menu. Sibling pages and server
-			// browsers return directly to multiplayer.menu instead.
-			page->SetStateInt( "play.page", -2 );
-			page->SetStateBool( "play.extended", false );
-			page->SetStateBool( "play.leaving", false );
-			page->SetStateInt( "jk.stage", 0 );
-		}
+		Session_ResetClassicPlay( page );
 		page->StateChanged( common->GetPresentationTime() );
 	} else if ( settings ) {
-		page->SetStateBool( "jk.arena", false );
-		page->SetStateInt( "jk.setup", 0 );
-		page->SetStateString( "jk.route", "" );
-		page->SetStateBool( "jk.more", false );
-		page->SetStateBool( "jk.driver", false );
-		page->SetStateBool( "jk.defer", false );
-		page->SetStateBool( "jk.confirm", false );
-		Session_CampaignVideo( page, false, 0 );
+		Session_ResetCampaignSetup( page );
 		// From the home the page starts on CONTROLS.
 		retainedSettingsDest = 0;
 		for ( int i = 0; i < RETAINED_SETTINGS_SECTION_COUNT; i++ ) {
@@ -10552,7 +9279,7 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		page->StateChanged( common->GetPresentationTime() );
 	} else {
 		// The same document serves the stock browser and both campaign menus.
-		page->SetStateInt( "jk.load", 0 );
+		Session_ResetLoadTitle( page );
 		PublishRetainedLoadPage( page, 0, NULL );
 	}
 	retainedHandoffUntil = common->GetPresentationTime() + RETAINED_PAGE_HANDOFF_MSEC;
@@ -10689,6 +9416,8 @@ void idSessionLocal::DrawRetainedPageHome( int presentationTime ) {
 #endif
 }
 
+#include "jkx/CampaignStorage.inl"
+
 /*
 ===============
 idSessionLocal::PublishRetainedLoadPage
@@ -10703,12 +9432,12 @@ selection.
 // location ascending/descending. Equal keys use the slot name in either direction.
 void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 #ifndef ID_DEDICATED
-	const int  title   = gui == guiRetainedLoad ? gui->State( ).GetInt( "jk.load" ) : 0;
-	const bool classic = title == 2 || title == 3;
+	const int  title   = gui == guiRetainedLoad ? Session_LoadTitle( gui ) : 0;
+	const bool classic = Session_CampaignBrowser( title );
 	const int  sort	   = classic ? 0 : idMath::ClampInt( 0, 5, gui->State( ).GetInt( "browser.sort" ) );
 	const int  filter  = classic ? 0 : idMath::ClampInt( 0, 2, gui->State( ).GetInt( "browser.filter" ) );
-	retainedLoadCheckpoint.Clear( );
-	retainedClassicStamps.Clear( );
+	classicMenu.checkpoint.Clear( );
+	classicMenu.slotStamps.Clear( );
 	idDict			   titles;
 	idStrList files;
 	idList<fileTIME_T> times;
@@ -10726,25 +9455,8 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 		entry_t entry;
 		entry.slot = files[ times[i].index ];
 		entry.stamp = times[i].timeStamp;
-		if ( classic ) {
-			// ReadSaveDirectory ignores invalid headers. Both campaigns use
-			// the same profile here, so qualify each map once per scan.
-			idStr map;
-			if ( !Session_MenuReadSaveGameHeader( entry.slot, NULL, &map ) ) {
-				continue;
-			}
-			map = Session_ClassicMapKey( map );
-			if ( !titles.FindKey( map ) ) {
-				titles.Set( map, Session_ClassicMapTitle( map ) );
-			}
-			if ( idStr::Icmp( titles.GetString( map ), title == 3 ? "jk3" : "jk2" ) ) {
-				continue;
-			}
-			const idStr token = Session_ClassicSlotStamp( entry.slot, entry.stamp );
-			if ( token.IsEmpty( ) ) {
-				continue;
-			}
-			retainedClassicStamps.Set( entry.slot, token );
+		if ( classic && !AcceptCampaignSlot( entry.slot, entry.stamp, title, titles ) ) {
+			continue;
 		}
 		sessionMenuSaveDescription_t description;
 		const bool described = Session_MenuReadSaveDescription( entry.slot, description );
@@ -10769,16 +9481,8 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 	// Q4 rotates checkpoints and also keeps a level-start autosave.
 	int resume = -1;
 	for ( const entry_t &entry : entries ) {
-		// Only loadAuto may use the newest checkpoint. Keep it outside
-		// the selectable and deletable list, even for an empty browser.
-		if ( classic && entry.automatic ) {
-			if ( retainedLoadCheckpoint.IsEmpty( ) ) {
-				retainedLoadCheckpoint = entry.slot;
-			}
+		if ( TrackCampaignCheckpoint( classic, entry.automatic, entry.slot, entry.stamp, resume ) ) {
 			continue;
-		}
-		if ( entry.automatic && ( resume < 0 || entry.stamp > retainedLoadTimes[ resume ] ) ) {
-			resume = retainedLoadSlots.Num( );
 		}
 		retainedLoadSlots.Append( entry.slot );
 		retainedLoadTimes.Append( entry.stamp );
@@ -10792,7 +9496,7 @@ void idSessionLocal::BuildRetainedSaveList( idUserInterface *gui, int select ) {
 	gui->SetStateInt( "browser.generation", retainedSaveGeneration );
 	gui->SetStateString( "browser.context", va( "%d", retainedSaveGeneration ) );
 	if ( gui == guiRetainedLoad ) {
-		gui->SetStateInt( "jk.resume", retainedLoadCheckpoint.IsEmpty( ) ? resume : count );
+		Session_PublishResume( gui, classicMenu.checkpoint, resume, count );
 	}
 	gui->SetStateInt( "browser.total", classic ? count : times.Num( ) );
 	gui->SetStateInt( "browser.sort", sort );
@@ -10815,8 +9519,7 @@ bool idSessionLocal::RefreshRetainedSaveList( idUserInterface *gui, const char *
 	const std::string focus = UI_RetainedFocusedControl( gui );
 	idStr focused;
 	for ( int row = 0; row < RETAINED_LOAD_ROWS; ++row ) {
-		if ( focus == va( gui->State( ).GetInt( "jk.load" ) ? "jk-slot-%d" : "row-%d", row ) &&
-			 retainedLoadFirst + row < retainedLoadSlots.Num( ) ) {
+		if ( focus == Session_SlotFocus( gui, row ) && retainedLoadFirst + row < retainedLoadSlots.Num( ) ) {
 			focused = retainedLoadSlots[ retainedLoadFirst + row ];
 			break;
 		}
@@ -10835,11 +9538,7 @@ bool idSessionLocal::RefreshRetainedSaveList( idUserInterface *gui, const char *
 	if ( IsRetainedSavePage( gui ) ) PublishRetainedSaveSelection( gui, false );
 	else PublishRetainedLoadSave( gui, NULL );
 	if ( !focused.IsEmpty() ) {
-		const bool classic = gui->State( ).GetInt( "jk.load" ) != 0;
-		gui->HandleNamedEvent( focusIndex >= 0
-								   ? va( classic ? "jkFocus%d" : "browserFocus%d", focusIndex - retainedLoadFirst )
-							   : classic ? "jkFocusBack"
-										 : "browserFocusRefresh" );
+		RestoreCampaignSlotFocus( gui, focusIndex );
 	}
 	return true;
 #else
@@ -10891,20 +9590,7 @@ void idSessionLocal::PublishRetainedLoadRows( idUserInterface *gui ) {
 			location = retainedLoadLocations[ index ];
 		}
 		const idStr context = index < retainedLoadSlots.Num() ? va( "%d:%s", retainedSaveGeneration, retainedLoadSlots[ index ].c_str() ) : "";
-		// FEEDER_SAVEGAMES uses the save comment and local timestamp.
-		// Keep the location available to the native browser and its sort.
-		if ( !IsRetainedSavePage( gui ) && gui->State( ).GetInt( "jk.load" ) ) {
-			idStr date;
-			idStr time;
-			if ( index < retainedLoadTimes.Num( ) ) {
-				Session_RetainedSaveStamp( retainedLoadTimes[ index ], date, time );
-				if ( !time.IsEmpty( ) ) {
-					date += " ";
-					date += time;
-				}
-			}
-			gui->SetStateString( va( "jk.stamp%d", row ), date.c_str( ) );
-		}
+		PublishCampaignSlotStamp( gui, row, index );
 		gui->SetStateString( va( "%s.row%d.context", list, row ), context.c_str() );
 		gui->SetStateString( va( "%s.row%d.name", list, row ), name.c_str() );
 		gui->SetStateString( va( "%s.row%d.location", list, row ), location.c_str() );
@@ -10925,45 +9611,22 @@ void idSessionLocal::PublishRetainedLoadRows( idUserInterface *gui ) {
 void idSessionLocal::PublishRetainedLoadSave( idUserInterface *gui, const char *error ) {
 #ifndef ID_DEDICATED
 	idStr shot = RETAINED_LOAD_GENERIC_SHOT, date, time, context, skill, played;
-	const int title = gui->State( ).GetInt( "jk.load" );
+	const int title = Session_LoadTitle( gui );
 	idStr	  map;
 	if ( retainedLoadSelected >= 0 && retainedLoadSelected < retainedLoadSlots.Num() ) {
 		const idStr &slot = retainedLoadSlots[ retainedLoadSelected ];
 		context = va( "%d:%s", retainedSaveGeneration, slot.c_str() );
 		sessionMenuSaveDescription_t description;
 		const bool described = Session_MenuReadSaveDescription( slot, description );
-		if ( title == 2 || title == 3 ) {
-			// UI_ALLMAPS_SELECTION uses a levelshot. Only Outcast prefers
-			// the image captured when the player saved.
-			shot = title == 2 ? Session_RetainedSaveShot( slot, description, described, "" ) : idStr( );
-			if ( Session_MenuReadSaveGameHeader( slot, NULL, &map ) ) {
-				map = Session_ClassicMapKey( map );
-				map.StripPath( );
-				map.ToLower( );
-			}
-			if ( shot.IsEmpty( ) ) {
-				const char *gameDir	 = title == 3 ? "jk3" : "jk2";
-				const idStr material = va( "%s/controls/levelshots/%s", gameDir, map.c_str( ) );
-				if ( !map.IsEmpty( ) && declManager->FindType( DECL_MATERIAL, material, false, false ) ) {
-					shot = "q4-decl/" + material;
-				} else {
-					shot = va( "q4-decl/%s/controls/unknownmap", gameDir );
-				}
-			}
+		if ( Session_CampaignBrowser( title ) ) {
+			shot = Session_CampaignShot( title, slot, description, described, map );
 		} else {
 			shot = Session_RetainedSaveShot( slot, description, described, RETAINED_LOAD_GENERIC_SHOT );
 		}
 		Session_RetainedSaveStamp( retainedLoadTimes[ retainedLoadSelected ], date, time );
 		Session_RetainedSaveDetails( slot, skill, played );
 	}
-	if ( title == 2 || title == 3 ) {
-		gui->SetStateString( "jk.map", map.c_str( ) );
-	}
-	if ( title == 2 ) {
-		gui->SetStateString( "jk.comment", retainedLoadSelected >= 0 && retainedLoadSelected < retainedLoadNames.Num( )
-											   ? retainedLoadNames[ retainedLoadSelected ].c_str( )
-											   : "" );
-	}
+	PublishCampaignSlotDetails( gui, title, map );
 	gui->SetStateInt( "load.selected", retainedLoadSelected );
 	gui->SetStateString( "load.context", context.c_str() );
 	gui->SetStateString( "load.shot", shot.c_str() );
@@ -10989,47 +9652,10 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 #ifndef ID_DEDICATED
 	if ( RefreshRetainedSaveList( gui, request ) ) return;
 	const int count = retainedLoadSlots.Num();
-	const int  title = gui->State( ).GetInt( "jk.load" );
-	const bool back	 = !idStr::Icmp( request, "loadBack" );
-	const bool start = !idStr::Icmp( request, "loadNewGame" );
-	if ( ( back || start || !idStr::Icmp( request, "campaignMenu" ) ) && !mapSpawned && ( title == 2 || title == 3 ) &&
-		 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
-		 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-		const idStr route = gui->State( ).GetString( "jk.route" );
-		const bool	academy = title == 3;
-		if ( !back && !start && route != "exit" && route != "controls" && route != "settings" ) {
-			return;
-		}
-		if ( menuSoundWorld ) {
-			const char *off	   = academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
-			const char *button = academy ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
-			menuSoundWorld->PlayShaderDirectly( back && academy						 ? "sound/jk3/interface/esc"
-												: !back && !start && route == "exit" ? off
-																					 : button );
-		}
-		ReturnRetainedPage( );
-		if ( guiRetainedHome && guiActive == guiMainMenu ) {
-			if ( back || start || route == "exit" ) {
-				OpenClassicCampaignPage( title, back ? "back" : start ? "new" : "exit" );
-			} else if ( route == "controls" ) {
-				OpenRetainedControlsRoute( );
-				if ( guiActive && guiActive == guiRetainedControls ) {
-					guiActive->SetStateInt( "jk.bindTitle", title );
-					PublishRetainedControls( guiActive );
-					guiActive->HandleNamedEvent( "jkBindings" );
-				}
-			} else {
-				HandleRetainedSessionRequest( guiRetainedHome, "settings" );
-				if ( retainedPagePending && retainedPagePending == guiRetainedSettingsPage ) {
-					retainedPagePending->SetStateInt( "jk.setup", title );
-					if ( title == 2 ) {
-						game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
-					}
-				}
-			}
-		}
+	if ( HandleClassicLoadRoute( gui, request ) ) {
 		return;
 	}
+	const int title = Session_LoadTitle( gui );
 	if ( !idStr::Icmp( request, "loadBack" ) ) {
 		ReturnRetainedPage();
 		return;
@@ -11063,21 +9689,14 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 	}
 	if ( !idStr::Icmpn( request, "loadSave", 8 ) ) {
 		int target = -1;
-		const bool classic = title == 2 || title == 3;
-		const int  limit   = count + ( classic && !retainedLoadCheckpoint.IsEmpty( ) ? 1 : 0 );
+		const bool classic = Session_CampaignBrowser( title );
+		const int  limit   = count + ( classic && !classicMenu.checkpoint.IsEmpty( ) ? 1 : 0 );
 		if ( !Session_RetainedSaveOperand( request, "loadSave", retainedSaveGeneration, limit, target ) ) {
 			return;
 		}
-		const idStr slot = target == count ? retainedLoadCheckpoint : retainedLoadSlots[ target ];
-		if ( classic ) {
-			if ( !Session_ClassicSlotCurrent( slot, retainedClassicStamps ) ) {
-				PublishRetainedLoadPage( gui, -1, "#str_231102" );
-				return;
-			}
-			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( title == 3 ? "sound/jk3/interface/button1"
-															   : "sound/jk2/interface/button1" );
-			}
+		const idStr slot = target == count ? classicMenu.checkpoint : retainedLoadSlots[ target ];
+		if ( classic && !AcceptCampaignLoad( gui, title, slot ) ) {
+			return;
 		}
 		if ( target < count ) {
 			retainedLoadSelected = target;
@@ -11097,7 +9716,7 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 		// selected; one that is still there stays selected and says so.
 		const idStr slot = retainedLoadSlots[ retainedLoadSelected ];
 		const int at = retainedLoadSelected;
-		if ( ( title == 2 || title == 3 ) && !Session_ClassicSlotCurrent( slot, retainedClassicStamps ) ) {
+		if ( Session_CampaignBrowser( title ) && !Session_ClassicSlotCurrent( slot, classicMenu.slotStamps ) ) {
 			PublishRetainedLoadPage( gui, -1, "#str_231105" );
 			return;
 		}
@@ -11132,13 +9751,7 @@ void idSessionLocal::PublishRetainedSavePage( idUserInterface *gui, int select )
 #ifndef ID_DEDICATED
 	gui->SetStateBool( "save.canOpenFolder", UserStorage_CanOpenFileManager() );
 	BuildRetainedSaveList( gui, select );
-	retainedSaveSuggestion.Clear( );
-	if ( select < 0 && mapSpawned && !IsMultiplayer( ) ) {
-		retainedSaveSuggestion = Session_CampaignSaveSuggestion( mapSpawnData.serverInfo.GetString( "si_map" ) );
-		if ( !retainedSaveSuggestion.IsEmpty( ) ) {
-			gui->SetStateString( "save.name", retainedSaveSuggestion.c_str( ) );
-		}
-	}
+	SuggestRetainedCampaignSlot( gui, select );
 	PublishRetainedLoadRows( gui );
 	PublishRetainedSaveSelection( gui, false );
 #endif
@@ -11156,7 +9769,7 @@ void idSessionLocal::PublishRetainedSaveSelection( idUserInterface *gui, bool na
 		sessionMenuSaveDescription_t description;
 		idStr saveName = Session_MenuReadSaveDescription( slot, description ) ? description.saveName : slot;
 		saveName.RemoveColors();
-		retainedSaveSuggestion.Clear( );
+		classicMenu.suggestion.Clear( );
 		gui->SetStateString( "save.name", saveName.c_str() );
 	}
 	gui->StateChanged( common->GetPresentationTime() );
@@ -11202,14 +9815,7 @@ bool idSessionLocal::RetainedSaveGame( idUserInterface *gui, const char *name ) 
 	BuildRetainedSaveList( gui, -1 );
 	retainedLoadSelected = retainedLoadSlots.FindIndex( slot );
 	retainedLoadFirst = retainedLoadSelected >= 0 ? retainedLoadSelected / RETAINED_LOAD_ROWS * RETAINED_LOAD_ROWS : 0;
-	// Raven picks a free number on each Save. The retained page stays open,
-	// so advance its generated name only after the save actually appeared.
-	if ( retainedLoadSelected >= 0 && !retainedSaveSuggestion.IsEmpty( ) && !retainedSaveSuggestion.Cmp( name ) ) {
-		retainedSaveSuggestion = Session_CampaignSaveSuggestion( mapSpawnData.serverInfo.GetString( "si_map" ) );
-		gui->SetStateString( "save.name", retainedSaveSuggestion.c_str( ) );
-	} else {
-		retainedSaveSuggestion.Clear( );
-	}
+	AdvanceRetainedCampaignSlot( gui, name );
 	PublishRetainedLoadRows( gui );
 	PublishRetainedSaveSelection( gui, false );
 	return true;
@@ -11611,7 +10217,10 @@ static bool Session_WeaponOrderRequest( idUserInterface *gui, const char *reques
 }
 #endif
 
-static bool Session_OutcastProfile( idUserInterface *gui, int action );
+#ifndef ID_DEDICATED
+#include "jkx/Settings.inl"
+#include "jkx/SettingsArena.inl"
+#endif
 
 void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui, const char *request ) {
 #ifndef ID_DEDICATED
@@ -11629,175 +10238,7 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 		}
 		return;
 	}
-	if ( !idStr::Icmp( request, "multiplayerPanel" ) ) {
-		if ( !gui->State( ).GetBool( "play.classic" ) || gui->State( ).GetBool( "setup.open" ) ) {
-			return;
-		}
-		const bool	academy = gui->State( ).GetBool( "play.academy" );
-		const idStr command = gui->State( ).GetString( "play.command" );
-		const bool	leaving = gui->State( ).GetBool( "play.leaving" );
-		const int	page	= gui->State( ).GetInt( "play.page" );
-		const bool	demoRow = command == "recording";
-		if ( demoRow || command == "playRecording" || command == "newer" || command == "older" ) {
-			if ( leaving || page != 6 ) {
-				return;
-			}
-			const int now	= common->GetPresentationTime( );
-			const int until = gui->State( ).GetInt( "play.demoUntil" );
-			gui->SetStateInt( "play.demoUntil", 0 );
-			if ( demoRow ) {
-				const int row = gui->State( ).GetInt( "play.pick", "-1" );
-				if ( row < 0 || row >= RETAINED_DEMO_ROWS || retainedDemoFirst + row >= retainedDemoRows.Num( ) ) {
-					return;
-				}
-				// Both ListBox_HandleKey paths use 300 ms. A page change or
-				// the first click on another recording starts a fresh pair.
-				const bool again = now < until && retainedDemoSelected == retainedDemoFirst + row;
-				gui->SetStateInt( "demos.pick", row );
-				HandleRetainedDemosRequest( gui, "demosSelect" );
-				if ( !again ) {
-					gui->SetStateInt( "play.demoUntil", now + 300 );
-					return;
-				}
-			} else if ( command != "playRecording" ) {
-				HandleRetainedDemosRequest( gui, command == "newer" ? "demosNewer" : "demosOlder" );
-				return;
-			}
-			if ( gui->State( ).GetBool( "demos.canPlay" ) ) {
-				if ( menuSoundWorld ) {
-					menuSoundWorld->PlayShaderDirectly( academy ? "sound/jk3/interface/button1"
-																: "sound/jk2/interface/button1" );
-				}
-				HandleRetainedDemosRequest( gui, "demosPlay" );
-			}
-			return;
-		}
-		gui->SetStateInt( "play.demoUntil", 0 );
-		if ( command == "profile" && ( !academy || leaving ) ) {
-			return;
-		}
-		if ( academy && !leaving && ( command == "profile" || page == 7 ) ) {
-			const bool	edit   = command == "profile";
-			const int	stage  = gui->State( ).GetInt( "jk.stage" );
-			const idStr action = edit ? gui->State( ).GetString( "jk.action" ) : "leave";
-			if ( !game || ( page != 7 && action != "roster" ) ) {
-				return;
-			}
-			if ( page == 7 && !stage && ( !edit || action == "name" || action == "custom" || action == "next" ) ) {
-				// player.menu publishes the edited name on close, independently
-				// of a later cancellation in the character editor.
-				const idStr name = gui->State( ).GetString( "jk.playerName" );
-				if ( !name.IsEmpty( ) && name.Length( ) <= RETAINED_MP_NAME_BYTES ) {
-					cvarSystem->SetCVarString( "ui_name", name );
-					cvarSystem->SetCVarString( "gui_ui_name", name );
-				}
-			}
-			if ( action == "roster" ) {
-				gui->SetStateString( "jk.playerName", cvarSystem->GetCVarString( "ui_name" ) );
-				gui->SetStateString( "play.body", "" );
-				gui->SetStateInt( "play.deadline", 0 );
-			}
-			if ( !edit && stage == 2 ) {
-				gui->SetStateString( "jk.action", "leave" );
-				game->HandleMainMenuCommands( "jkArenaProfile", gui );
-			}
-			if ( edit ) {
-				game->HandleMainMenuCommands( "jkArenaProfile", gui );
-				if ( menuSoundWorld && action != "scrollHeads" && action != "name" ) {
-					menuSoundWorld->PlayShaderDirectly(
-						action == "type"							 ? "jk3/saber_menu/choose_saber"
-						: action == "escape"						 ? "sound/jk3/interface/menuroam"
-						: ( action == "left" || action == "right" )	 ? "jk3/saber_menu/choose_hilt"
-						: ( action == "blade" || action == "other" ) ? "jk3/saber_menu/choose_blade"
-																	 : "sound/jk3/interface/button1" );
-				}
-				gui->StateChanged( common->GetPresentationTime( ) );
-				return;
-			}
-		}
-		if ( menuSoundWorld ) {
-			menuSoundWorld->PlayShaderDirectly( command == "exit"
-													? ( academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off" )
-												: academy ? "sound/jk3/interface/button1"
-														  : "sound/jk2/interface/button1" );
-		}
-		if ( command == "confirm" ) {
-			if ( leaving ) {
-				ExitMenu( );
-				common->Quit( );
-			}
-			return;
-		}
-		gui->SetStateBool( "play.leaving", command == "exit" );
-		if ( command == "demos" && !leaving ) {
-			if ( !*gui->State( ).GetString( "play.label36" ) || !*gui->State( ).GetString( "play.label37" ) ) {
-				HandleRetainedMultiplayerPageRequest( gui, "multiplayerDemos" );
-				return;
-			}
-			gui->SetStateInt( "play.page", 6 );
-			retainedDemoFilter = 0;
-			retainedDemoSearch.Clear( );
-			PublishRetainedDemosPage( gui, NULL, 0, NULL );
-		} else if ( command == "rules" ) {
-			Session_ArenaRules( gui, academy, 0, -1 );
-		} else if ( command == "select" && page >= 0 && page <= 5 ) {
-			const int row = gui->State( ).GetInt( "play.pick" );
-			if ( !page && row >= 0 && row < ( academy ? 5 : 4 ) ) {
-				Session_ArenaRules( gui, academy, row + 1, -1 );
-			} else if ( page > 0 ) {
-				Session_ArenaRules( gui, academy, page, row );
-			}
-		} else if ( command == "solo" && academy ) {
-			if ( RetainedCreateServerPage( ) ) {
-				guiRetainedCreate->SetStateBool( "create.solo", true );
-				BeginRetainedSubpage( gui, true, RETAINED_SUBPAGE_CREATE_SERVER );
-			}
-			return;
-		} else if ( command == "controls" || command == "settings" ) {
-			ReturnRetainedPage( );
-			if ( command == "controls" ) {
-				OpenRetainedControlsRoute( true );
-				if ( guiActive && guiActive == guiRetainedControls ) {
-					guiActive->SetStateBool( "jk.arena", true );
-					guiActive->SetStateInt( "jk.bindTitle", academy ? 3 : 2 );
-					PublishRetainedControls( guiActive );
-					guiActive->HandleNamedEvent( "jkBindings" );
-				}
-			} else if ( guiRetainedHome ) {
-				HandleRetainedSessionRequest( guiRetainedHome, "settings" );
-				if ( retainedPagePending ) {
-					retainedPagePending->SetStateBool( "jk.arena", true );
-					retainedPagePending->SetStateInt( "jk.setup", academy ? 3 : 2 );
-					// Outcast opens at Player. Academy moved Profile to the top bar.
-					if ( !academy && Session_OutcastProfile( retainedPagePending, 0 ) ) {
-						retainedPagePending->SetStateBool( "jk.video", false );
-						retainedPagePending->SetStateBool( "jk.player", true );
-					}
-				}
-			}
-			return;
-		} else if ( command == "title" || ( page == -2 && ( command == "exit" || command == "stay" ) ) ) {
-			gui->SetStateInt( "play.page", -2 );
-		} else {
-			gui->SetStateInt( "play.page", -1 );
-		}
-		if ( academy && gui->State( ).GetInt( "play.page" ) == 5 ) {
-			const char *cue = Session_ArenaDemo( gui, false );
-			if ( menuSoundWorld && cue ) {
-				menuSoundWorld->PlayShaderDirectly( cue );
-			}
-		} else {
-			gui->SetStateInt( "play.deadline", 0 );
-			gui->SetStateString( "play.body", "" );
-		}
-		gui->StateChanged( common->GetPresentationTime( ) );
-		return;
-	}
-	if ( !idStr::Icmp( request, "multiplayerSetup" ) && gui->State( ).GetBool( "play.classic" ) &&
-		 gui->State( ).GetBool( "play.academy" ) && !gui->State( ).GetBool( "play.extended" ) ) {
-		gui->SetStateString( "play.command", "profile" );
-		gui->SetStateString( "jk.action", "roster" );
-		HandleRetainedMultiplayerPageRequest( gui, "multiplayerPanel" );
+	if ( HandleClassicMultiplayerRequest( gui, request ) ) {
 		return;
 	}
 	if ( !idStr::Icmp( request, "multiplayerSetup" ) && OpenRetainedPlayerSetup( gui ) ) {
@@ -11808,7 +10249,7 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 		return;
 	}
 	if ( !idStr::Icmp( request, "multiplayerCreate" ) && RetainedCreateServerPage() != NULL ) {
-		guiRetainedCreate->SetStateBool( "create.solo", false );
+		Session_ResetArenaSolo( guiRetainedCreate );
 		BeginRetainedSubpage( gui, true, RETAINED_SUBPAGE_CREATE_SERVER );
 		return;
 	}
@@ -12197,237 +10638,6 @@ bool idSessionLocal::OpenRetainedSettingsPage( const char *section ) {
 #endif
 }
 
-// UI_DrawGLInfo has four header lines in single-player. Backend-specific
-// device names remain useful on Vulkan, but GL extensions do not.
-static void Session_CampaignDriver( idUserInterface *gui ) {
-	const glconfig_t &config  = renderSystem->GetGLConfig( );
-	const bool		  gl	  = config.glVersion > 0;
-	const char		 *vendor  = config.vendor_string ? config.vendor_string : "";
-	const char		 *version = config.version_string ? config.version_string : "";
-	const char		 *device  = config.renderer_string ? config.renderer_string : "";
-	gui->SetStateString( "jk.driver0", gl ? va( "GL_VENDOR: %s", vendor ) : vendor );
-	gui->SetStateString( "jk.driver1", va( "%s%s: %s", gl ? "GL_VERSION: " : "", version, device ) );
-	gui->SetStateString( "jk.driver2", gl ? "GL_PIXELFORMAT:" : "" );
-	idStr format;
-	if ( gl ) {
-		format = common->GetLocalizedString( "#str_989925" );
-		format.Replace( "{c}", va( "%d", config.colorBits ) );
-		format.Replace( "{d}", va( "%d", config.depthBits ) );
-		format.Replace( "{s}", va( "%d", config.stencilBits ) );
-	}
-	gui->SetStateString( "jk.driver3", format.c_str( ) );
-	const char *at = gl ? config.extensions_string : NULL;
-	for ( int i = 0; i < jkx::DriverRows( false, 280 ); ++i ) {
-		char extension[ 256 ];
-		jkx::NextDriverExtension( at, extension, sizeof( extension ) );
-		gui->SetStateString( va( "jk.driver%d", i + 4 ), extension );
-	}
-}
-
-// Outcast PC setup.menu shares FEEDER_Q3HEADS with the in-game editor.
-// Rows are relative to the selected skin. Only converted names can enter userinfo.
-static bool Session_OutcastProfile( idUserInterface *gui, int action ) {
-	const idDeclEntityDef *decl = static_cast<const idDeclEntityDef *>(
-		declManager->FindType( DECL_ENTITYDEF, "jk2/hud/player_setup", false, true ) );
-	if ( !decl ) {
-		return false;
-	}
-	const idDict &page	  = decl->dict;
-	const int	  count	  = page.GetInt( "headcount" );
-	const idStr	  model	  = cvarSystem->GetCVarString( "model" );
-	const char	 *skins[] = { "default", "red", "blue" };
-	int			  skin	  = 0;
-	const int	  slash	  = model.Find( '/' );
-	const idStr	  family  = slash < 0 ? model : model.Left( slash );
-	if ( slash >= 0 ) {
-		for ( int i = 1; i < 3; ++i ) {
-			if ( !idStr::Icmp( model.c_str( ) + slash + 1, skins[ i ] ) ) {
-				skin = i;
-			}
-		}
-	}
-	const bool changeSkin = action == 2 || action == -2;
-	if ( changeSkin ) {
-		skin = ( skin + ( action < 0 ? 2 : 1 ) ) % 3;
-	}
-	int			selected = -1;
-	idList<int> heads;
-	for ( int i = 0; i < count; ++i ) {
-		const idStr head  = page.GetString( va( "head%d", i ) );
-		const int	split = head.Find( '/' );
-		if ( split <= 0 || idStr::Icmp( head.c_str( ) + split + 1, skins[ skin ] ) ) {
-			continue;
-		}
-		if ( !idStr::Icmp( head.Left( split ), family ) ) {
-			selected = heads.Num( );
-		}
-		heads.Append( i );
-	}
-	if ( !heads.Num( ) ) {
-		return false;
-	}
-	if ( selected < 0 ) {
-		selected = cvarSystem->GetCVarInteger( "ui_selectedModelIndex" );
-		if ( selected < 0 || selected >= heads.Num( ) ) {
-			selected = 0;
-		}
-	}
-	const int last	= Max( 0, heads.Num( ) - 4 );
-	int		  first = !action || changeSkin ? selected : gui->State( ).GetInt( "jk.firstHead" );
-	if ( action == 3 || action == -3 ) {
-		first += action / 3;
-	}
-	first = Min( last, Max( 0, first ) );
-	if ( action >= 4 && action <= 7 ) {
-		selected = first + action - 4;
-		if ( selected >= heads.Num( ) ) {
-			return false;
-		}
-	}
-	if ( changeSkin || ( action >= 4 && action <= 7 ) ) {
-		const idStr head = page.GetString( va( "head%d", heads[ selected ] ) );
-		cvarSystem->SetCVarString( "model", head );
-		cvarSystem->SetCVarString( "team_model", head );
-		cvarSystem->SetCVarInteger( "ui_selectedModelIndex", selected );
-	}
-	if ( action == 8 ) {
-		const idStr name = gui->State( ).GetString( "jk.playerName" );
-		if ( !name.IsEmpty( ) && name.Length( ) <= RETAINED_MP_NAME_BYTES ) {
-			cvarSystem->SetCVarString( "ui_name", name );
-			cvarSystem->SetCVarString( "gui_ui_name", name );
-		}
-	}
-	int saber = cvarSystem->GetCVarInteger( "color1" );
-	if ( action == 1 || action == -1 ) {
-		saber += action;
-		saber = saber > 5 ? 0 : saber < 0 ? 5 : saber;
-		cvarSystem->SetCVarInteger( "color1", saber );
-	}
-	gui->SetStateString( "jk.playerName", cvarSystem->GetCVarString( "ui_name" ) );
-	gui->SetStateInt( "jk.skin", skin );
-	gui->SetStateInt( "jk.firstHead", first );
-	gui->SetStateInt( "jk.thumb", 347 * 3 / 2 + ( last ? 288 * first / last : 0 ) );
-	gui->SetStateInt( "jk.selectedHead", selected - first );
-	gui->SetStateString( "jk.blade", va( "q4-decl/%s", page.GetString( va( "saber%d", saber ) ) ) );
-	for ( int i = 0; i < 4; ++i ) {
-		const idStr field = va( "jk.head%d", i );
-		const char *icon  = first + i < heads.Num( ) ? page.GetString( va( "head%d_icon", heads[ first + i ] ) ) : "";
-		gui->SetStateString( field, *icon ? va( "q4-decl/%s", icon ) : "" );
-	}
-	return true;
-}
-
-// Resolve the displayed value from the converted multi list. Raven's
-// Item_Multi_FindCvarByValue steps from entry zero for an unknown cvar.
-// Opening the menu alone must never replace a custom value.
-static void Session_CampaignOptions( idUserInterface *gui, bool academy, int request ) {
-	const bool			   more	 = gui->State( ).GetBool( "jk.video2" );
-	const bool			   arena = gui->State( ).GetBool( "jk.arena" );
-	const char			  *bank	 = arena ? ( academy ? "jk3/hud/controls_mp" : "jk2/hud/controls_mp" )
-										 : ( academy ? "jk3/hud/controls_sp" : "jk2/hud/controls_sp" );
-	const idDeclEntityDef *decl =
-		static_cast<const idDeclEntityDef *>( declManager->FindType( DECL_ENTITYDEF, bank, false, true ) );
-	if ( !decl ) {
-		return;
-	}
-	const idDict &page	   = decl->dict;
-	const bool	  censored = cvarSystem->GetCVarBool( "ui_iscensored" );
-	const int	  delta	   = academy && request < 0 ? -1 : 1;
-	gui->SetStateBool( "jk.censored", censored );
-	if ( more ) {
-		gui->SetStateInt( "jk.gamma", int( cvarSystem->GetCVarFloat( "r_gamma" ) * 100.0f + 0.5f ) );
-		gui->SetStateInt( "jk.filter", cvarSystem->GetCVarInteger( "image_anisotropy" ) );
-	}
-	for ( int row = more ? 37 : 44; row <= ( more ? 43 : arena ? 62 : 55 ); ++row ) {
-		const bool	change = request == row || request == -row;
-		const idStr field  = va( "jk.choice%d", row );
-		if ( row == 51 ) {
-			const char *language = cvarSystem->GetCVarString( "sys_lang" );
-			int			current	 = 0;
-			for ( int i = 0; i < jkx::SetupLanguageCount; ++i ) {
-				if ( !idStr::Icmp( language, jkx::setupLanguages[ i ] ) ) {
-					current = i;
-					break;
-				}
-			}
-			if ( change ) {
-				if ( !academy && cvarSystem->GetCVarBool( "ui_hidelang" ) ) {
-					current = current == 0 ? jkx::SetupLanguageCount - 1 : 0;
-				} else {
-					current = ( current + delta + jkx::SetupLanguageCount ) % jkx::SetupLanguageCount;
-				}
-				cvarSystem->SetCVarString( "sys_lang", jkx::setupLanguages[ current ] );
-				cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "reloadLanguage\n" );
-			}
-			gui->SetStateInt( field, current );
-			continue;
-		}
-		if ( row == 52 ) {
-			const bool demo = cvarSystem->GetCVarInteger( "com_demo" ) == 1;
-			gui->SetStateBool( "jk.hideVoice", demo );
-			const char *bank	= cvarSystem->GetCVarString( "s_language" );
-			int			current = 0;
-			for ( int i = 0; i < jkx::VoiceLanguageCount; ++i ) {
-				if ( !idStr::Icmp( bank, jkx::voiceLanguages[ i ] ) ) {
-					current = i;
-					break;
-				}
-			}
-			if ( change && !demo ) {
-				current = ( current + delta + jkx::VoiceLanguageCount ) % jkx::VoiceLanguageCount;
-				cvarSystem->SetCVarString( "s_language", jkx::voiceLanguages[ current ] );
-			}
-			gui->SetStateInt( field, current );
-			continue;
-		}
-		// Both setup.menu files expose a binary cl_allowDownload. Keep the
-		// native Always setting on open. Enabling here requests a prompt.
-		if ( arena && row == 62 ) {
-			const bool enabled = cvarSystem->GetCVarInteger( "net_clientDownload" ) != 0;
-			if ( change ) {
-				cvarSystem->SetCVarInteger( "net_clientDownload", enabled ? 0 : 1 );
-			}
-			gui->SetStateInt( field, change ? !enabled : enabled );
-			continue;
-		}
-		// Only ingame_setup.menu retires Academy flares. The front
-		// end still exposes that control under the video2 group.
-		if ( arena && ( row == 38 || row == 61 ) ) {
-			continue;
-		}
-		const char *option =
-			arena && !more ? jkx::ArenaOptionName( row, academy ) : jkx::CampaignOptionName( row, academy, censored );
-		if ( !option ) {
-			continue;
-		}
-		const int raw	  = cvarSystem->GetCVarInteger( option );
-		const int current = arena && !more ? jkx::ArenaOptionValue( row, raw ) : jkx::CampaignOptionValue( row, raw );
-		// Outcast puts Sync in Video 2 on the front end, outside the in-game list.
-		const int count = row == 41 ? 2 : page.GetInt( va( "setup%d_count", row ) );
-		if ( count < 1 || count > 7 ) {
-			gui->SetStateInt( field, -1 );
-			continue;
-		}
-		int index = -1;
-		for ( int i = 0; i < count; ++i ) {
-			if ( ( row == 41 ? i : page.GetInt( va( "setup%d_choice%d_value", row, i ) ) ) == current ) {
-				index = i;
-				break;
-			}
-		}
-		if ( change ) {
-			const int	next  = ( Max( index, 0 ) + delta + count ) % count;
-			const idStr key	  = va( "setup%d_choice%d_value", row, next );
-			const int	value = row == 41 ? next : page.GetInt( key );
-			if ( ( row == 41 || page.FindKey( key ) ) && jkx::CampaignOptionAllowed( row, value ) ) {
-				cvarSystem->SetCVarInteger( option, row == 40 ? value + 1 : value );
-				index = next;
-			}
-		}
-		gui->SetStateInt( field, index );
-	}
-}
-
 /*
 ===============
 idSessionLocal::HandleRetainedSettingsPageRequest
@@ -12447,310 +10657,15 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	if ( retainedSettingsDest != 0 || retainedSubpageFrom != NULL || guiMainMenu == NULL ) {
 		return;
 	}
-	const int setupTitle = gui->State( ).GetInt( "jk.setup" );
-	if ( setupTitle == 2 || setupTitle == 3 ) {
-		const bool	arenaSetup	 = gui->State( ).GetBool( "jk.arena" );
-		const char *buttonSound	 = setupTitle == 2 ? "sound/jk2/interface/button1" : "sound/jk3/interface/button1";
-		const char *sectionSound = setupTitle == 3 && !arenaSetup ? "jk3/hud_select" : buttonSound;
-		const bool	resumed		 = gui->State( ).GetBool( "jk.resume" );
-		if ( gui->State( ).GetBool( "jk.reset" ) ) {
-			const bool yes	  = !idStr::Icmp( request, "settingsDefaults" );
-			const bool cancel = !idStr::Icmp( request, "jkDefaultsNo" ) || !idStr::Icmp( request, "settingsBack" );
-			if ( !yes && !cancel ) {
-				return;
-			}
-			gui->SetStateBool( "jk.reset", false );
-			gui->SetStateString( "jk.route", "" );
-			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( setupTitle == 3 && !arenaSetup && !yes ? "sound/jk3/interface/esc"
-																						   : buttonSound );
-			}
-			if ( yes ) {
-				HandleMainMenuCommands( "exec cvar_restart ; resetdefaults ; exec s_restart" );
-			}
-			HandleRetainedSettingsPageRequest( gui, "settingsBack" );
-			return;
-		}
-		if ( !idStr::Icmp( request, "settingsDefaults" ) ) {
-			return;
-		}
-		if ( gui->State( ).GetBool( "jk.confirm" ) ) {
-			const bool yes = !idStr::Icmp( request, "jkApplyYes" );
-			const bool no  = !idStr::Icmp( request, "jkApplyNo" ) || !idStr::Icmp( request, "settingsBack" );
-			if ( !yes && !no ) {
-				return;
-			}
-			gui->SetStateBool( "jk.confirm", false );
-			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( yes || arenaSetup || setupTitle == 2 ? buttonSound
-																						 : "sound/jk3/interface/esc" );
-			}
-			if ( yes ) {
-				Session_CampaignVideo( gui, setupTitle == 3, 1 );
-				gui->SetStateString( "jk.route", "" );
-			}
-			gui->StateChanged( common->GetPresentationTime( ) );
-			if ( yes ) {
-				HandleRetainedSettingsPageRequest( gui, "settingsBack" );
-			}
-			return;
-		}
-		if ( gui->State( ).GetBool( "jk.defer" ) ) {
-			const bool apply   = !idStr::Icmp( request, "jkKeep" );
-			const bool discard = !idStr::Icmp( request, "jkDiscard" );
-			const bool escape  = !idStr::Icmp( request, "settingsBack" );
-			if ( !apply && !discard && !escape ) {
-				return;
-			}
-			// Script_Defer resumes only the action tail. Clear the guard before
-			// replay so the original section can open exactly once.
-			const idStr tail = gui->State( ).GetString( "jk.tail" );
-			gui->SetStateString( "jk.tail", "" );
-			// Both arena vid_warning menus run the deferred action on
-			// Escape as well as No. Campaign Escape reopens Setup instead.
-			const bool arena  = gui->State( ).GetBool( "jk.arena" );
-			const bool resume = discard || ( arena && escape );
-			if ( menuSoundWorld ) {
-				const char *button = setupTitle == 2 ? "sound/jk2/interface/button1" : "sound/jk3/interface/button1";
-				menuSoundWorld->PlayShaderDirectly( setupTitle == 3 && !arena && !apply ? "sound/jk3/interface/esc"
-																						: button );
-				// The separate onClose sound is absent only in Academy SP.
-				if ( setupTitle == 2 || arena ) {
-					menuSoundWorld->PlayShaderDirectly( button );
-				}
-			}
-			if ( !resume ) {
-				gui->SetStateString( "jk.route", "" );
-			}
-			gui->SetStateBool( "jk.defer", false );
-			Session_CampaignVideo( gui, setupTitle == 3, apply ? 1 : 0 );
-			gui->StateChanged( common->GetPresentationTime( ) );
-			if ( apply || ( resume && !tail.IsEmpty( ) ) ) {
-				gui->SetStateBool( "jk.resume", resume );
-				HandleRetainedSettingsPageRequest( gui, apply ? "settingsBack" : tail.c_str( ) );
-				gui->SetStateBool( "jk.resume", false );
-			}
-			return;
-		}
-		if ( !idStr::Icmp( request, "jkVideo" ) ) {
-			const int row = gui->State( ).GetInt( "jk.videoRow" );
-			if ( row && ( !gui->State( ).GetBool( "jk.video" ) || row == 1 || row < -27 || row > 27 ||
-						  gui->State( ).GetInt( "jk.optionTitle" ) != setupTitle ) ) {
-				return;
-			}
-			if ( menuSoundWorld && !resumed ) {
-				menuSoundWorld->PlayShaderDirectly( row ? buttonSound : sectionSound );
-			}
-			if ( !row && gui->State( ).GetBool( "jk.video" ) && gui->State( ).GetBool( "jk.dirty" ) ) {
-				gui->SetStateString( "jk.tail", request );
-				gui->SetStateBool( "jk.defer", true );
-			} else {
-				Session_CampaignVideo( gui, setupTitle == 3, row );
-			}
-			gui->StateChanged( common->GetPresentationTime( ) );
-			return;
-		}
-		if ( gui->State( ).GetBool( "jk.video" ) && gui->State( ).GetBool( "jk.dirty" ) ) {
-			if ( !idStr::Icmp( request, "jkApply" ) ) {
-				if ( menuSoundWorld ) {
-					menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
-																		: "sound/jk3/interface/button1" );
-				}
-				gui->SetStateBool( "jk.confirm", true );
-			} else if ( !idStr::Icmp( request, "jkPlayer" ) || !idStr::Icmp( request, "jkMixer" ) ||
-						!idStr::Icmp( request, "jkOptions" ) || !idStr::Icmp( request, "settingsControls" ) ||
-						!idStr::Icmp( request, "settingsDisplay" ) || !idStr::Icmp( request, "settingsGame" ) ||
-						!idStr::Icmp( request, "settingsBack" ) || !idStr::Icmp( request, "jkMods" ) ||
-						!idStr::Icmp( request, "jkDefaultsPage" ) ) {
-				if ( menuSoundWorld &&
-					 ( !idStr::Icmp( request, "jkMods" ) || !idStr::Icmp( request, "jkDefaultsPage" ) ||
-					   !idStr::Icmp( request, "jkPlayer" ) || !idStr::Icmp( request, "jkMixer" ) ||
-					   ( !idStr::Icmp( request, "jkOptions" ) &&
-						 ( arenaSetup || gui->State( ).GetInt( "jk.option" ) == 35 ) ) ) ) {
-					menuSoundWorld->PlayShaderDirectly( sectionSound );
-				}
-				gui->SetStateString( "jk.tail", request );
-				gui->SetStateBool( "jk.defer", true );
-			}
-			gui->StateChanged( common->GetPresentationTime( ) );
-			return;
-		}
-		if ( gui->State( ).GetBool( "jk.driver" ) ) {
-			const bool escape = !idStr::Icmp( request, "jkDriverEscape" ) || !idStr::Icmp( request, "settingsBack" );
-			if ( escape || !idStr::Icmp( request, "jkDriverDone" ) ) {
-				gui->SetStateBool( "jk.driver", false );
-				if ( menuSoundWorld ) {
-					if ( escape ) {
-						menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
-																			: "sound/jk3/interface/esc" );
-					}
-					if ( setupTitle == 2 ) {
-						menuSoundWorld->PlayShaderDirectly( "sound/jk2/interface/button1" );
-					}
-				}
-				gui->StateChanged( common->GetPresentationTime( ) );
-			}
-			return;
-		}
-		if ( !idStr::Icmp( request, "jkDefaultsPage" ) || !idStr::Icmp( request, "jkMods" ) ) {
-			if ( menuSoundWorld && !resumed ) {
-				menuSoundWorld->PlayShaderDirectly( sectionSound );
-			}
-			if ( !idStr::Icmp( request, "jkDefaultsPage" ) ) {
-				gui->SetStateBool( "jk.reset", true );
-				gui->StateChanged( common->GetPresentationTime( ) );
-				return;
-			}
-			gui->SetStateBool( "jk.mix", false );
-			gui->SetStateBool( "jk.options", false );
-			gui->SetStateBool( "jk.video", false );
-			gui->SetStateBool( "jk.video2", false );
-			gui->SetStateBool( "jk.player", false );
-			gui->SetStateBool( "jk.mods", true );
-			PublishRetainedMods( gui );
-			return;
-		}
-		if ( gui->State( ).GetBool( "jk.mods" ) ) {
-			if ( !idStr::Icmp( request, "jkModPick" ) ) {
-				SelectRetainedMod( gui, gui->State( ).GetInt( "mods.pick", "-1" ) );
-				return;
-			}
-			if ( !idStr::Icmp( request, "jkModLoad" ) ) {
-				if ( retainedModSelected >= 0 && retainedModSelected < modsList.Num( ) ) {
-					gui->SetStateBool( "jk.mods", false );
-					Session_SelectModForCampaign( modsList[ retainedModSelected ].directory.c_str( ) );
-					cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "reloadEngine menu\n" );
-				}
-				return;
-			}
-		}
-		if ( gui->State( ).GetBool( "jk.video2" ) ) {
-			if ( !idStr::Icmp( request, "jkDriver" ) ) {
-				Session_CampaignDriver( gui );
-				gui->SetStateBool( "jk.driver", true );
-				if ( menuSoundWorld ) {
-					menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
-																		: "sound/jk3/interface/button1" );
-				}
-				gui->StateChanged( common->GetPresentationTime( ) );
-				return;
-			}
-			const char *const verbs[] = { "jkGamma", "jkFilter" };
-			int				  field	  = -1;
-			int				  value	  = 0;
-			if ( Session_RetainedValueRequest( request, verbs, 2, field, value ) ) {
-				if ( field == 0 && value >= 50 && value <= 300 ) {
-					cvarSystem->SetCVarFloat( "r_gamma", value * 0.01f );
-				} else if ( field == 1 && setupTitle == 3 && value >= 1 && value <= 16 ) {
-					cvarSystem->SetCVarInteger( "image_anisotropy", value );
-				} else {
-					return;
-				}
-				Session_CampaignOptions( gui, setupTitle == 3, 0 );
-				gui->StateChanged( common->GetPresentationTime( ) );
-				return;
-			}
-		}
-		if ( !idStr::Icmp( request, "jkPlayer" ) ) {
-			const int action = gui->State( ).GetInt( "jk.playerAction" );
-			if ( setupTitle != 2 || !gui->State( ).GetBool( "jk.arena" ) ||
-				 ( action && !gui->State( ).GetBool( "jk.player" ) ) || action < -3 || action > 8 ||
-				 !Session_OutcastProfile( gui, action ) ) {
-				return;
-			}
-			gui->SetStateBool( "jk.options", false );
-			gui->SetStateBool( "jk.mods", false );
-			gui->SetStateBool( "jk.video", false );
-			gui->SetStateBool( "jk.video2", false );
-			gui->SetStateBool( "jk.mix", false );
-			gui->SetStateBool( "jk.player", true );
-			if ( menuSoundWorld && !resumed && action != 8 ) {
-				menuSoundWorld->PlayShaderDirectly( "sound/jk2/interface/button1" );
-			}
-			gui->StateChanged( common->GetPresentationTime( ) );
-			return;
-		}
-		if ( !idStr::Icmp( request, "jkOptions" ) ) {
-			const int row = gui->State( ).GetInt( "jk.option" );
-			const bool more = row == 35 || ( row && gui->State( ).GetBool( "jk.video2" ) );
-			if ( row && row != 35 &&
-				 ( ( !more && !gui->State( ).GetBool( "jk.options" ) ) ||
-				   gui->State( ).GetInt( "jk.optionTitle" ) != setupTitle ) ) {
-				return;
-			}
-			gui->SetStateBool( "jk.mix", false );
-			gui->SetStateBool( "jk.mods", false );
-			gui->SetStateBool( "jk.video", false );
-			gui->SetStateBool( "jk.player", false );
-			gui->SetStateBool( "jk.options", !more );
-			gui->SetStateBool( "jk.video2", more );
-			Session_CampaignOptions( gui, setupTitle == 3, row );
-			if ( menuSoundWorld && ( !resumed || ( !arenaSetup && row == 0 ) ) ) {
-				menuSoundWorld->PlayShaderDirectly( row && row != 35 ? buttonSound : sectionSound );
-			}
-			gui->StateChanged( common->GetPresentationTime( ) );
-			return;
-		}
-		if ( !idStr::Icmp( request, "jkMixer" ) ) {
-			gui->SetStateBool( "jk.player", false );
-			gui->SetStateBool( "jk.video2", false );
-			gui->SetStateBool( "jk.options", false );
-			gui->SetStateBool( "jk.mods", false );
-			gui->SetStateBool( "jk.video", false );
-			gui->SetStateBool( "jk.mix", true );
-			PublishRetainedAudio( gui );
-			if ( menuSoundWorld && !resumed ) {
-				menuSoundWorld->PlayShaderDirectly( sectionSound );
-			}
-			return;
-		}
-		if ( gui->State( ).GetBool( "jk.mix" ) ) {
-			if ( !idStr::Icmp( request, "jkEax" ) ) {
-				HandleRetainedAudioRequest( gui,
-											cvarSystem->GetCVarBool( "s_useEAXReverb" ) ? "audioEax 0" : "audioEax 1" );
-				return;
-			}
-			int field = -1;
-			int value = 0;
-			// Raven's three sliders stop at unity. Keep higher native master
-			// gain intact until the player actually moves that slider.
-			if ( Session_RetainedValueRequest( request, RETAINED_AUDIO_VERBS, 3, field, value ) ) {
-				if ( value >= 0 && value <= 100 ) {
-					HandleRetainedAudioRequest( gui, request );
-				}
-				return;
-			}
-		}
+	if ( HandleClassicSettingsRequest( gui, request ) ) {
+		return;
 	}
 	if ( !idStr::Icmp( request, "settingsBack" ) ) {
-		gui->SetStateBool( "jk.mods", false );
-		gui->SetStateBool( "jk.video2", false );
-		gui->SetStateBool( "jk.mix", false );
-		gui->SetStateBool( "jk.options", false );
 		if ( MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::curr", 0 ) &&
 				MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::active", 0 ) ) {
 			// The legacy menu never left home: the home comes back as from any
 			// retained page.
-			const int title = gui->State( ).GetInt( "jk.setup" );
-			const idStr route = gui->State( ).GetString( "jk.route" );
-			if ( gui->State( ).GetBool( "jk.arena" ) ) {
-				gui->SetStateBool( "jk.arena", false );
-				gui->SetStateInt( "jk.setup", 0 );
-				ReturnRetainedPage( );
-				OpenClassicArenaPage( route == "new" ? idStr( "play" ) : route == "load" ? idStr( "profile" ) : route );
-				return;
-			}
-			if ( menuSoundWorld && ( title == 2 || title == 3 ) && route != "load" && route != "controls" ) {
-				const bool	academy = title == 3;
-				const char *off		= academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off";
-				const char *button	= academy ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1";
-				menuSoundWorld->PlayShaderDirectly( route == "exit"				? off
-													: academy && route != "new" ? "sound/jk3/interface/esc"
-																				: button );
-			}
-			gui->SetStateInt( "jk.setup", 0 );
-			ReturnRetainedPage();
-			OpenClassicCampaignPage( title, route );
+			ReturnClassicSettingsPage( gui );
 			return;
 		}
 		// After the stock settings screen the legacy menu goes home as that
@@ -12766,9 +10681,6 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		return;
 	}
 	if ( !idStr::Icmp( request, "settingsDefaults" ) ) {
-		gui->SetStateBool( "jk.video2", false );
-		gui->SetStateBool( "jk.mix", false );
-		gui->SetStateBool( "jk.options", false );
 		// The stock dialog's YES: every setting and binding to its default,
 		// and the sound system restarted.
 		HandleMainMenuCommands( "exec cvar_restart ; resetdefaults ; exec s_restart" );
@@ -12783,17 +10695,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	if ( chosen == NULL ) {
 		return;
 	}
-	const int campaign = gui->State( ).GetInt( "jk.setup" );
-	gui->SetStateBool( "jk.video2", false );
-	gui->SetStateBool( "jk.options", false );
-	if ( chosen->dest != 36 ) {
-		gui->SetStateBool( "jk.mix", false );
-	}
-	if ( menuSoundWorld && ( campaign == 2 || campaign == 3 ) ) {
-		menuSoundWorld->PlayShaderDirectly( campaign == 2		? "sound/jk2/interface/button1"
-											: chosen->dest == 4 ? "sound/jk3/interface/button1"
-																: "jk3/hud_select" );
-	}
+	BeginClassicSettingsSection( gui, chosen->dest );
 	// The section the page returns onto.
 	for ( int i = 0; i < RETAINED_SETTINGS_SECTION_COUNT; i++ ) {
 		gui->SetStateBool( va( "from_%s", RETAINED_SETTINGS_SECTIONS[ i ].section ), &RETAINED_SETTINGS_SECTIONS[ i ] == chosen );
@@ -12833,21 +10735,8 @@ taking the screen first abandons it.
 */
 void idSessionLocal::UpdateRetainedSettingsPage() {
 #ifndef ID_DEDICATED
-	// Academy controls.menu resets the hidden groups, not the current
-	// one. Raven Fade advances one step per paint even after a long stall.
-	if ( guiActive && guiActive == guiRetainedControls && guiActive->State( ).GetInt( "jk.bindTitle" ) == 3 &&
-		 !guiActive->State( ).GetBool( "jk.arena" ) ) {
-		const int  group   = guiActive->State( ).GetInt( "jk.bindGroup" );
-		const bool changed = guiActive->State( ).GetInt( "jk.fadeGroup" ) != group;
-		const int  step	   = changed ? 0 : guiActive->State( ).GetInt( "jk.fadeStep" );
-		const int  now	   = common->GetPresentationTime( );
-		if ( step < 10 && ( changed || now > guiActive->State( ).GetInt( "jk.fadeNext" ) ) ) {
-			guiActive->SetStateInt( "jk.fadeGroup", group );
-			guiActive->SetStateInt( "jk.fadeNext", now + 1 );
-			guiActive->SetStateInt( "jk.fadeStep", step + 1 );
-			guiActive->SetStateFloat( "jk.bindAlpha", ( step + 1 ) * 0.1f );
-			guiActive->StateChanged( now );
-		}
+	if ( guiActive && guiActive == guiRetainedControls ) {
+		Session_ClassicControlsFade( guiActive );
 	}
 	if ( retainedSettingsDest == 0 ) {
 		return;
@@ -12892,17 +10781,7 @@ Anything else taking the screen first abandons it.
 */
 void idSessionLocal::UpdateRetainedMultiplayerPage() {
 #ifndef ID_DEDICATED
-	if ( guiRetainedMpPage && guiActive == guiRetainedMpPage && guiActive->State( ).GetInt( "play.page" ) == 5 &&
-		 guiActive->State( ).GetBool( "play.academy" ) && guiActive->State( ).GetBool( "play.classic" ) ) {
-		const int deadline = guiActive->State( ).GetInt( "play.deadline" );
-		if ( deadline && common->GetPresentationTime( ) > deadline ) {
-			const char *cue = Session_ArenaDemo( guiActive, true );
-			if ( menuSoundWorld && cue ) {
-				menuSoundWorld->PlayShaderDirectly( cue );
-			}
-			guiActive->StateChanged( common->GetPresentationTime( ) );
-		}
-	}
+	UpdateClassicArenaDemo( );
 	if ( guiRetainedMpPage && guiActive == guiRetainedMpPage && guiRetainedMpPage->State().GetBool("setup.open") ) {
 		if ( UI_RetainedViewFailed(guiRetainedMpPage) || !PublishRetainedPlayerSetup(guiRetainedMpPage) ) {
 			// A native preview that cannot present hands this exact edit flow
@@ -13364,6 +11243,8 @@ static idStr Session_RetainedCreateText( idUserInterface *gui, const char *state
 	}
 	return text;
 }
+
+#include "jkx/ArenaHost.inl"
 #endif
 
 /*
@@ -13419,19 +11300,10 @@ void idSessionLocal::OpenRetainedCreateServer() {
 	PrecacheRetainedLevelshots( true );
 	retainedCreateMapSearch.Clear();
 	retainedCreateMapAllModes = false;
-	page->SetStateInt( "create.host.filter", 0 );
-	if ( page->State( ).GetBool( "create.solo" ) ) {
-		for ( int i = 0; i < 8; ++i ) {
-			page->SetStateString( va( "create.soloLabel%d", i ),
-								  common->GetLanguageDict( )->GetString( va( "#str_%d", 91211300 + i ) ) );
-		}
-	}
+	Session_InitArenaHost( page );
 	LoadRetainedCreateCycle();
 	PublishRetainedCreateServer( page );
-	if ( page->State( ).GetBool( "create.draft.numeric" ) && page->State( ).GetBool( "create.draft.academy" ) ) {
-		CheckServerNameJK3( );
-		page->SetStateString( "create.name", cvarSystem->GetCVarString( "si_name" ) );
-	}
+	Session_CheckArenaName( page );
 	PublishRetainedCreateMaps( page, true );
 	PublishRetainedCreateCycle( page );
 	SetGUI( page, NULL );
@@ -13583,58 +11455,19 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 #ifndef ID_DEDICATED
 	if ( rescan ) {
 		const char *gametype = RETAINED_CREATE_GAMETYPES[ Session_RetainedCreateGameType() ];
-		if ( gui->State( ).GetBool( "create.extended" ) ||
-			 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-			gui->SetStateInt( "create.host.filter", 0 );
-		}
+		Session_CheckArenaFilter( gui );
 		const int count = fileSystem->GetNumMaps();
 		idList<int> allMaps;
-		const bool fallback = retainedCreateMapAllModes || idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" );
+		const bool	fallback = Session_ArenaMapFallback( retainedCreateMapAllModes );
 		for ( int pass = retainedCreateMapAllModes ? 1 : 0; pass < ( fallback ? 2 : 1 ) && allMaps.Num( ) == 0;
 			  ++pass ) {
 			for ( int i = 0; i < count; ++i ) {
 				const idDict *dict = fileSystem->GetMapDecl( i );
-				if ( gui->State( ).GetBool( "create.solo" ) &&
-					 ( !dict || !dict->FindKey( "arenaOrder" ) || dict->GetBool( "Siege" ) ||
-					   idStr::Icmp( dict->GetString( "title" ), "jk3" ) ) ) {
+				if ( !Session_AllowArenaMap( gui, dict, pass ) ) {
 					continue;
 				}
-				const jkx::hostMode_t filter =
-					static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "create.host.filter" ) );
-				if ( pass == 0 && filter != jkx::hostMode_t::Automatic &&
-					 !gui->State( ).GetBool( "create.extended" ) ) {
-					// UI_MapCountByGameType uses FFA maps for Team, Holocron and Master.
-					// Both Duel choices share Academy's Duel map set.
-					const char *title = gui->State( ).GetBool( "create.host.outcast" ) ? "jk2" : "jk3";
-					if ( !dict || !dict->FindKey( "arenaOrder" ) || idStr::Icmp( title, dict->GetString( "title" ) ) ||
-						 dict->GetBool( "Siege" ) != ( filter == jkx::hostMode_t::Siege ) ||
-						 ( filter == jkx::hostMode_t::Ysalamiri && !dict->GetBool( "CTY" ) ) ) {
-						continue;
-					}
-				}
 				if ( pass == 0 ? MapSupportsStartServerGameType( dict, gametype ) : MapSupportsAnyMPGameType( dict ) ) {
-					// UI_LoadArenas preserves file order through the type filter.
-					// Declarations may load in PK4 order. Only reorder the seats
-					// belonging to this title, leaving other games in place.
-					int seat = allMaps.Num( );
-					allMaps.Append( i );
-					if ( !dict->FindKey( "arenaOrder" ) ) {
-						continue;
-					}
-					const int	order = dict->GetInt( "arenaOrder" );
-					const idStr title = dict->GetString( "title" );
-					for ( int j = seat - 1; j >= 0; --j ) {
-						const idDict *other = fileSystem->GetMapDecl( allMaps[ j ] );
-						if ( !other->FindKey( "arenaOrder" ) || title.Icmp( other->GetString( "title" ) ) ) {
-							continue;
-						}
-						if ( other->GetInt( "arenaOrder" ) <= order ) {
-							break;
-						}
-						allMaps[ seat ] = allMaps[ j ];
-						seat			= j;
-					}
-					allMaps[ seat ] = i;
+					Session_AppendArenaMap( allMaps, i, dict );
 				}
 			}
 		}
@@ -13673,9 +11506,7 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 		idStr	  name, shortPath, rowShot, cycleBadge, arenaTitle;
 		if ( index < retainedCreateMaps.Num() ) {
 			const idDict *dict = fileSystem->GetMapDecl( retainedCreateMaps[ index ] );
-			if ( dict->FindKey( "arenaOrder" ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
-				arenaTitle = dict->GetString( "title" );
-			}
+			arenaTitle		   = Session_ArenaMapTitle( dict );
 			const char *path = dict->GetString( "path" );
 			const char *key = dict->GetString( "name" );
 			name = common->GetLanguageDict()->GetString( key[0] != '\0' ? key : path );
@@ -13742,22 +11573,7 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 	gui->SetStateString( "create.selected_name", selectedName.c_str() );
 	gui->SetStateString( "create.selected_path", selectedPath.c_str() );
 	gui->SetStateString( "create.shot", shot.c_str() );
-	// UI_STARTMAPCINEMATIC keeps the levelshot underneath the silent loop.
-	// Only the selected local arena supplies a media path, never a server string.
-	idStr movie;
-	if ( preview && preview->FindKey( "arenaOrder" ) ) {
-		const char *title	= preview->GetString( "title" );
-		const char *path	= preview->GetString( "path" );
-		const bool	academy = !idStr::Cmp( title, "jk3" );
-		if ( ( academy || !idStr::Cmp( title, "jk2" ) ) && !idStr::Cmpn( path, title, 3 ) && path[ 3 ] == '/' &&
-			 path[ 4 ] && strspn( path + 4, "abcdefghijklmnopqrstuvwxyz0123456789_-" ) == strlen( path + 4 ) ) {
-			const char *candidate = va( "video/%s/%s%s.roq", title, academy ? "mp/" : "", path + 4 );
-			if ( fileSystem->ReadFile( candidate, NULL ) > 0 ) {
-				movie = candidate;
-			}
-		}
-	}
-	gui->SetStateString( "create.movie", movie.c_str( ) );
+	Session_PublishArenaMovie( gui, preview );
 	PublishArenaSlots( gui );
 	Session_PublishCreateLimits( gui, Session_RetainedCreateGameType( ) );
 	gui->StateChanged( common->GetPresentationTime() );
@@ -14660,9 +12476,7 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	if ( retainedSubpageFrom != NULL ) {
 		return;
 	}
-	if ( !idStr::Icmp( request, "createSoloExit" ) && gui->State( ).GetBool( "create.solo" ) && guiRetainedMpPage ) {
-		guiRetainedMpPage->SetStateBool( "play.leaving", true );
-		BeginRetainedSubpage( gui, false, RETAINED_SUBPAGE_CREATE_SERVER );
+	if ( Session_ArenaSoloExit( *this, gui, request ) ) {
 		return;
 	}
 	if ( !idStr::Icmp( request, "createBack" ) ) {
@@ -14727,43 +12541,8 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 		}
 		return;
 	}
-	if ( !idStr::Icmp( request, "createQuickEscape" ) ) {
-		if ( menuSoundWorld && gui->State( ).GetBool( "create.draft" ) &&
-			 gui->State( ).GetBool( "create.draft.academy" ) ) {
-			menuSoundWorld->PlayShaderDirectly( "sound/jk3/interface/esc" );
-		}
-		return;
-	}
-	const bool arenaButton = !idStr::Icmp( request, "createArenaButton" );
-	const int  hostStep	   = !idStr::Icmp( request, "createDraft" ) && gui->State( ).GetBool( "create.draft.numeric" )
-								 ? gui->State( ).GetInt( "create.slot" )
-								 : 0;
-	const bool cycleMode   = hostStep == 45 || hostStep == -45;
-	if ( arenaButton || ( !cycleMode && !idStr::Icmp( request, "createDraft" ) ) ) {
-		if ( menuSoundWorld && gui->State( ).GetBool( "create.draft" ) ) {
-			menuSoundWorld->PlayShaderDirectly( gui->State( ).GetBool( "create.draft.academy" )
-													? "sound/jk3/interface/button1"
-													: "sound/jk2/interface/button1" );
-		}
-		if ( arenaButton ) {
-			return;
-		}
-		const int slot = gui->State( ).GetInt( "create.slot" );
-		if ( ( slot >= 17 && slot <= 36 ) || ( slot >= 38 && slot <= 44 ) || slot == -17 || slot == -23 ||
-			 slot == -26 || slot == -28 ) {
-			PublishArenaSlots( gui, slot );
-			if ( slot == 35 && gui->State( ).GetBool( "create.draft.passwordAvailable" ) ) {
-				// Both Raven host menus cap their game password at eight. Stock keeps its own limit.
-				const idStr password = Session_RetainedCreateText( gui, "create.password", 8 );
-				cvarSystem->SetCVarString( "g_password", password.c_str( ),
-										   Session_RetainedCreateArchiveFlags( "g_password" ) );
-				cvarSystem->SetCVarBool( "si_usePass", !password.IsEmpty( ) );
-			}
-			PublishRetainedCreateServer( gui );
-		} else if ( slot && slot >= -16 && slot <= 16 ) {
-			PublishArenaSlots( gui, slot );
-			gui->StateChanged( common->GetPresentationTime( ) );
-		}
+	int modeStep = 0;
+	if ( Session_ArenaDraftRequest( *this, gui, request, modeStep ) ) {
 		return;
 	}
 	if ( !idStr::Icmp( request, "createMap" ) ) {
@@ -14832,80 +12611,21 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	for ( int i = 0; i < RETAINED_CREATE_TEXT_COUNT; ++i ) {
 		const retainedCreateText_t &field = RETAINED_CREATE_TEXTS[i];
 		if ( !idStr::Icmp( request, field.verb ) ) {
-			const bool	host = !idStr::Icmp( field.cvar, "si_name" ) &&
-							   gui->State( ).GetBool( "create.draft.numeric" ) &&
-							   !gui->State( ).GetBool( "create.extended" );
-			const idStr text = Session_RetainedCreateText( gui, field.state, host ? 32 : field.limit );
-			cvarSystem->SetCVarString( field.cvar, text.c_str(), Session_RetainedCreateArchiveFlags( field.cvar ) );
-			if ( host && gui->State( ).GetBool( "create.draft.academy" ) ) {
-				CheckServerNameJK3( );
-			}
+			Session_SetArenaHostText( gui, field );
 			PublishRetainedCreateServer( gui );
 			return;
 		}
 	}
 	static const char *const gametypeVerb[] = { "createGameType" };
 	int field = -1, value = 0;
-	if ( cycleMode || Session_RetainedValueRequest( request, gametypeVerb, 1, field, value ) ) {
-		if ( cycleMode ) {
-			const bool			  academy = gui->State( ).GetBool( "create.draft.academy" );
-			const jkx::hostMode_t current = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "create.host.mode" ) );
-			const jkx::hostMode_t next =
-				jkx::NextHostMode( current, academy, gui->State( ).GetBool( "create.solo" ), hostStep < 0 );
-			value = jkx::HostGameType( next );
-			gui->SetStateInt( "create.host.filter", static_cast<int>( next ) );
-			gui->SetStateBool( "create.host.outcast", !academy );
-			cvarSystem->SetCVarInteger( "si_jkRules", next == jkx::hostMode_t::Master	  ? 2
-													  : next == jkx::hostMode_t::Holocron ? 1
-																						  : 0 );
-			cvarSystem->SetCVarBool( "si_jkCTY", next == jkx::hostMode_t::Ysalamiri );
-			cvarSystem->SetCVarBool( "si_powerDuel", next == jkx::hostMode_t::PowerDuel );
-			if ( value == 6 ) {
-				const int minimum = next == jkx::hostMode_t::PowerDuel ? 3 : 2;
-				if ( cvarSystem->GetCVarInteger( "si_maxPlayers" ) < minimum ) {
-					cvarSystem->SetCVarInteger( "si_maxPlayers", minimum, CVAR_ARCHIVE );
-				}
-			}
-			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( academy ? "sound/jk3/interface/button1"
-															: "sound/jk2/interface/button1" );
-			}
-			// Reset FEEDER_ALLMAPS even when two choices share a Q4 type.
-			retainedCreateMapAllModes = false;
-			retainedCreateMapSearch.Clear( );
-			cvarSystem->SetCVarString( "si_map", "", CVAR_ARCHIVE );
-		} else {
-			gui->SetStateInt( "create.host.filter", 0 );
-		}
+	if ( modeStep || Session_RetainedValueRequest( request, gametypeVerb, 1, field, value ) ) {
+		Session_StepArenaMode( *this, gui, modeStep, value );
 		if ( value < 0 || value >= RETAINED_CREATE_GAMETYPE_COUNT ) {
 			common->Warning( "retained UI: Create Server asked for game type %d", value );
 			return;
 		}
-		// Both Raven UI_NetGameType_HandleKey implementations reset FEEDER_ALLMAPS
-		// to row zero. Keep that row in the chosen title when both are installed.
-		// An explicit search or All Modes view keeps its own selection.
-		if ( !cycleMode && value != Session_RetainedCreateGameType( ) && !retainedCreateMapAllModes &&
-			 retainedCreateMapSearch.IsEmpty( ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
-			 retainedCreateMapSelected >= 0 && retainedCreateMapSelected < retainedCreateMaps.Num( ) ) {
-			const idDict *selected = fileSystem->GetMapDecl( retainedCreateMaps[ retainedCreateMapSelected ] );
-			if ( selected && selected->FindKey( "arenaOrder" ) ) {
-				const idStr title = selected->GetString( "title" );
-				idStr		first;
-				int			order = 0;
-				const int	count = fileSystem->GetNumMaps( );
-				for ( int i = 0; i < count; ++i ) {
-					const idDict *map = fileSystem->GetMapDecl( i );
-					if ( map && map->FindKey( "arenaOrder" ) && !title.Icmp( map->GetString( "title" ) ) &&
-						 ( first.IsEmpty( ) || map->GetInt( "arenaOrder" ) < order ) &&
-						 MapSupportsStartServerGameType( map, RETAINED_CREATE_GAMETYPES[ value ] ) ) {
-						first = map->GetString( "path" );
-						order = map->GetInt( "arenaOrder" );
-					}
-				}
-				if ( !first.IsEmpty( ) ) {
-					cvarSystem->SetCVarString( "si_map", first.c_str( ), CVAR_ARCHIVE );
-				}
-			}
+		if ( !modeStep ) {
+			Session_ResetArenaMap( *this, value );
 		}
 		cvarSystem->SetCVarString( "si_gameType", RETAINED_CREATE_GAMETYPES[ value ], CVAR_ARCHIVE );
 		cvarSystem->SetCVarString( "gui_createServerGameType", RETAINED_CREATE_GAMETYPES[ value ], CVAR_ARCHIVE );
@@ -15080,58 +12800,9 @@ static idStr Session_JoinModBadge( const networkServer_t *server ) {
 }
 #endif
 
-static jkx::hostMode_t ArenaServerMode( const networkServer_t &server ) {
-	const idDict &info = server.serverInfo;
-	if ( idStr::Icmp( info.GetString( "fs_game" ), "jkx" ) ) {
-		return jkx::hostMode_t::Automatic;
-	}
-	const idStr type = info.GetString( "si_gameType" );
-	if ( !type.Icmp( "DM" ) ) {
-		const int rules = info.GetBool( "si_managedMatch" ) || info.GetInt( "si_arenaCampaign" ) > 0
-							  ? 0
-							  : info.GetInt( "si_jkRules" );
-		return rules == 1 ? jkx::hostMode_t::Holocron : rules == 2 ? jkx::hostMode_t::Master : jkx::hostMode_t::Free;
-	}
-	if ( !type.Icmp( "Duel" ) ) {
-		return server.academyMap && !info.GetBool( "si_managedMatch" ) && info.GetBool( "si_powerDuel" )
-				   ? jkx::hostMode_t::PowerDuel
-				   : jkx::hostMode_t::Duel;
-	}
-	if ( !type.Icmp( "Team DM" ) || !type.Icmp( "CTF" ) ) {
-		const idStr path = info.GetString( "si_map" );
-		for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
-			const idDict *map = fileSystem->GetMapDecl( i );
-			if ( map && !path.Icmp( map->GetString( "path" ) ) && map->FindKey( "arenaOrder" ) ) {
-				if ( !type.Icmp( "Team DM" ) ) {
-					return server.academyMap && map->GetBool( "Siege" ) ? jkx::hostMode_t::Siege
-																		: jkx::hostMode_t::Team;
-				}
-				return !server.academyMap && info.GetBool( "si_jkCTY" ) && map->GetBool( "CTY" ) &&
-							   !info.GetBool( "si_managedMatch" ) && info.GetInt( "si_arenaCampaign" ) <= 0
-						   ? jkx::hostMode_t::Ysalamiri
-						   : jkx::hostMode_t::Capture;
-			}
-		}
-	}
-	return jkx::hostMode_t::Automatic;
-}
-
-static jkx::hostMode_t VisibleArenaServers( idUserInterface *gui, idServerScan &servers, idList<int> &visible ) {
-	servers.VisibleServers( visible );
-	const jkx::hostMode_t mode = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "join.arenaMode" ) );
-	if ( mode == jkx::hostMode_t::Automatic || idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ||
-		 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-		return jkx::hostMode_t::Automatic;
-	}
-	int count = 0;
-	for ( int i = 0; i < visible.Num( ); ++i ) {
-		if ( ArenaServerMode( servers[ visible[ i ] ] ) == mode ) {
-			visible[ count++ ] = visible[ i ];
-		}
-	}
-	visible.SetNum( count );
-	return mode;
-}
+#ifndef ID_DEDICATED
+#include "jkx/ArenaBrowser.inl"
+#endif
 
 void idSessionLocal::PublishRetainedJoinGame( idUserInterface *gui ) {
 #ifndef ID_DEDICATED
@@ -15255,15 +12926,7 @@ void idSessionLocal::PublishRetainedJoinGame( idUserInterface *gui ) {
 	gui->SetStateBool( "join.filterFull", servers.IsFilterSet( idServerScan::BROWSER_FILTER_FULL ) );
 	gui->SetStateBool( "join.filterEmpty", servers.IsFilterSet( idServerScan::BROWSER_FILTER_EMPTY ) );
 	gui->SetStateBool( "join.filterPassword", servers.IsFilterSet( idServerScan::BROWSER_FILTER_PASSWORD ) );
-	gui->SetStateBool( "join.hasFilters", servers.HasActiveFilters( ) || arenaMode != jkx::hostMode_t::Automatic );
-	gui->SetStateInt( "join.gameType", servers.GetGameTypeFilter() );
-	gui->SetStateString( "join.gameTypeName", idServerScan::GameTypeFilterName( servers.GetGameTypeFilter() ) );
-	if ( arenaMode != jkx::hostMode_t::Automatic ) {
-		const bool academy = gui->State( ).GetBool( "join.arenaAcademy" );
-		gui->SetStateInt( "join.gameType", static_cast<int>( arenaMode ) );
-		gui->SetStateString( "join.gameTypeName", common->GetLanguageDict( )->GetString(
-													  va( "#str_%d", jkx::HostModeLabel( academy, arenaMode ) ) ) );
-	}
+	Session_PublishArenaMode( gui, servers, arenaMode );
 	// The notice can name a server, whose text is read as a player's.
 	gui->SetStateFloat( "join.progress", servers.GetLoadProgress() );
 	gui->SetStateString( "join.notice", Session_RetainedPlayerText( servers.GetLoadNotice(), 160, 1 ).c_str() );
@@ -16235,94 +13898,7 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 	}
 	idStr address;
 	idStrList players, settings;
-	const bool classic = !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
-						 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
-	idStrList  roster;
-	const bool described =
-		servers.GetServerDetails( index, address, players, settings, classic && locked ? &roster : NULL );
-	const bool arena =
-		described && classic && locked && !idStr::Icmp( servers[ index ].serverInfo.GetString( "fs_game" ), "jkx" );
-	if ( gui->State( ).GetBool( "join.info.open" ) &&
-		 ( !arena || address.Icmp( gui->State( ).GetString( "join.detail.address" ) ) ) ) {
-		gui->HandleNamedEvent( "joinInfoHide" );
-	}
-	if ( !arena || address.Icmp( gui->State( ).GetString( "join.detail.address" ) ) ) {
-		if ( gui->State( ).GetBool( "join.password.open" ) || *gui->State( ).GetString( "join.password" ) ) {
-			gui->HandleNamedEvent( "joinPasswordClear" );
-		}
-	}
-	gui->SetStateBool( "join.info.available", arena );
-	const bool academy =
-		arena ? servers[ index ].academyMap : !idStr::Icmpn( cvarSystem->GetCVarString( "si_map" ), "jk3/", 4 );
-	gui->SetStateBool( "join.classic", classic );
-	gui->SetStateBool( "join.info.academy", classic && academy );
-	if ( classic && academy ) {
-		const idStr label = common->GetLanguageDict( )->GetString( "#str_91211208" );
-		gui->SetStateString( "join.exit", label == "#str_91211208" ? "" : label.c_str( ) );
-	}
-	if ( !classic && gui->State( ).GetBool( "join.lookup.open" ) ) {
-		gui->HandleNamedEvent( "joinLookupHide" );
-	}
-	if ( !classic && gui->State( ).GetBool( "join.newFavorite.open" ) ) {
-		gui->HandleNamedEvent( "joinFavoriteDismiss" );
-	}
-	if ( classic ) {
-		// joinserver.menu has its own string bank. A common address
-		// can appear on either title's server page after a refresh.
-		const int bank = academy ? 91211000 : 90071000;
-		for ( int i = 0; i < 38; ++i ) {
-			const idStr token = va( "#str_%d", bank + i );
-			const idStr value = common->GetLanguageDict( )->GetString( token );
-			gui->SetStateString( va( "join.browser.label%d", i ), value == token ? "" : value.c_str( ) );
-		}
-		const int	rate   = cvarSystem->GetCVarInteger( "net_clientMaxRate" );
-		const int	preset = rate == 4000 ? 6 : rate == 5000 ? 7 : rate == 25000 ? 8 : -1;
-		const idStr value =
-			preset < 0 ? va( "%d", rate ) : gui->State( ).GetString( va( "join.browser.label%d", preset ) );
-		gui->SetStateString( "join.browser.rate", value.c_str( ) );
-		const int	first	   = academy ? 91210966 : 90070958;
-		const char *fallback[] = { "#str_200260",
-								   "#str_200028",
-								   "",
-								   "#str_232772",
-								   "",
-								   "#str_233850",
-								   "#str_233850",
-								   "",
-								   "#str_42926",
-								   "",
-								   "#str_234260",
-								   "#str_234260",
-								   "#str_200025",
-								   "",
-								   "#str_200292",
-								   "#str_200293",
-								   "#str_200190",
-								   "#str_234261",
-								   "#str_200242",
-								   "",
-								   "#str_234261",
-								   "",
-								   "#str_200190",
-								   "" };
-		for ( int i = 0; i < 24; ++i ) {
-			// Both password menus reuse the Advanced Server Done label.
-			const int	label = i == 8 ? ( academy ? 91210934 : 90070931 ) : first + ( i > 8 ? i - 1 : i );
-			const idStr token = va( "#str_%d", label );
-			const idStr text  = common->GetLanguageDict( )->GetString( token );
-			gui->SetStateString( va( "join.info.label%d", i ),
-								 text.IsEmpty( ) || text == token
-									 ? ( *fallback[ i ] ? common->GetLanguageDict( )->GetString( fallback[ i ] ) : "" )
-									 : text.c_str( ) );
-		}
-		for ( int i = 0; i + 2 < roster.Num( ); i += 3 ) {
-			gui->SetStateString( va( "join.info.number%d", i / 3 ), va( "%d", i / 3 ) );
-			gui->SetStateString( va( "join.info.score%d", i / 3 ), roster[ i ].c_str( ) );
-			gui->SetStateString( va( "join.info.ping%d", i / 3 ), roster[ i + 1 ].c_str( ) );
-			gui->SetStateString( va( "join.info.name%d", i / 3 ),
-								 Session_RetainedColoredText( roster[ i + 2 ].c_str( ), 64, 1 ).c_str( ) );
-		}
-	}
+	const bool described  = Session_ArenaDetails( gui, servers, index, locked, address, players, settings );
 	retainedJoinDetailRow = hoverRow;
 	gui->SetStateInt( "join.detail.row", described ? subjectRow : -1 );
 	gui->SetStateBool( "join.detail.valid", described );
@@ -16387,6 +13963,10 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 #endif
 }
 
+#ifndef ID_DEDICATED
+#include "jkx/ArenaJoin.inl"
+#endif
+
 /*
 ===============
 idSessionLocal::HandleRetainedJoinGameRequest
@@ -16415,144 +13995,7 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		return;
 	}
 	idServerScan &servers = idAsyncNetwork::client.serverList;
-	if ( !idStr::Icmp( request, "joinExit" ) && guiRetainedMpPage && gui->State( ).GetBool( "join.classic" ) &&
-		 gui->State( ).GetBool( "join.info.academy" ) ) {
-		guiRetainedMpPage->SetStateBool( "play.leaving", true );
-		BeginRetainedSubpage( gui, false, RETAINED_SUBPAGE_JOIN_GAME );
-		return;
-	}
-	if ( !idStr::Icmp( request, "joinDataRate" ) ) {
-		if ( gui->State( ).GetBool( "join.classic" ) ) {
-			// Both retail menus expose the same three byte rates. Keep the
-			// native rate intact until the player explicitly chooses one.
-			const int rate = cvarSystem->GetCVarInteger( "net_clientMaxRate" );
-			cvarSystem->SetCVarInteger( "net_clientMaxRate", rate == 4000 ? 5000 : rate == 5000 ? 25000 : 4000 );
-			PublishRetainedJoinGame( gui );
-		}
-		return;
-	}
-	const bool	  openLookup	= !idStr::Icmp( request, "joinLookupOpen" );
-	const bool	  search		= !idStr::Icmp( request, "joinLookupSearch" );
-	const bool	  selectResult	= !idStr::Icmp( request, "joinLookupPick" );
-	const bool	  connectResult = !idStr::Icmp( request, "joinLookupJoin" );
-	const bool	  lookupEscape	= !idStr::Icmp( request, "joinLookupEscape" );
-	if ( openLookup || search || selectResult || connectResult || lookupEscape ||
-		 !idStr::Icmp( request, "joinLookupDone" ) ) {
-		if ( !gui->State( ).GetBool( "join.classic" ) || gui->State( ).GetBool( "join.lookup.open" ) == openLookup ) {
-			return;
-		}
-		const bool academy = gui->State( ).GetBool( "join.info.academy" );
-		const bool done	   = !openLookup && !search && !selectResult && !connectResult;
-		if ( menuSoundWorld && !selectResult && ( academy || openLookup || connectResult ) ) {
-			menuSoundWorld->PlayShaderDirectly( !academy	   ? "sound/jk2/interface/button1"
-												: lookupEscape ? "sound/jk3/interface/esc"
-															   : "sound/jk3/interface/button1" );
-		}
-		if ( done ) {
-			gui->HandleNamedEvent( "joinLookupHide" );
-			return;
-		}
-		// UI_BuildFindPlayerList searches stripped player names only. Keep the
-		// submitted text independent of both edits and the browser's wider filter.
-		const bool rebuild = openLookup || search;
-		idStr	   needle  = Session_RetainedCreateText( gui, rebuild ? "join.lookup.query" : "join.lookup.term", 15 );
-		needle.RemoveColors( );
-		const int	row	  = gui->State( ).GetInt( selectResult ? "join.lookup.pick" : "join.lookup.selected", "-1" );
-		const int	limit = 14;
-		const idStr wanted =
-			!rebuild && row >= 0 && row < limit ? gui->State( ).GetString( va( "join.lookup.addr%d", row ) ) : "";
-		int			count	 = 0;
-		int			selected = -1;
-		idStr		target;
-		idList<int> visible;
-		VisibleArenaServers( gui, servers, visible );
-		for ( int i = 0; needle.Length( ) && i < visible.Num( ) && count < limit; ++i ) {
-			const int			   index  = visible[ i ];
-			const networkServer_t &server = servers[ index ];
-			if ( idStr::Icmp( server.serverInfo.GetString( "fs_game" ), "jkx" ) ) {
-				continue;
-			}
-			idStr	  address;
-			idStrList players, settings, roster;
-			if ( !servers.GetServerDetails( index, address, players, settings, &roster ) ) {
-				continue;
-			}
-			bool match = false;
-			for ( int j = 2; !match && j < roster.Num( ); j += 3 ) {
-				idStr name = roster[ j ];
-				name.RemoveColors( );
-				for ( int offset = 0; offset + needle.Length( ) <= name.Length( ); ++offset ) {
-					if ( !idStr::Icmpn( name.c_str( ) + offset, needle.c_str( ), needle.Length( ) ) ) {
-						match = true;
-						break;
-					}
-				}
-			}
-			if ( !match ) {
-				continue;
-			}
-			const idStr name = Session_RetainedColoredText( server.serverInfo.GetString( "si_name" ), 96, 1 );
-			gui->SetStateString( va( "join.lookup.addr%d", count ), address.c_str( ) );
-			gui->SetStateString( va( "join.lookup.name%d", count ), name.Length( ) ? name.c_str( ) : address.c_str( ) );
-			if ( rebuild ? count == 0 : !wanted.Icmp( address.c_str( ) ) ) {
-				selected = count;
-				target	 = address;
-				servers.RequestServerDetails( index );
-				gui->SetStateString( "join.lookup.address", target.c_str( ) );
-				gui->SetStateString(
-					"join.lookup.map",
-					Session_RetainedPlayerText( server.serverInfo.GetString( "si_mapName" ), 64, 1 ).c_str( ) );
-				gui->SetStateInt( "join.lookup.players", roster.Num( ) / 3 );
-				for ( int j = 0; j + 2 < roster.Num( ) && j < 96; j += 3 ) {
-					gui->SetStateString( va( "join.lookup.score%d", j / 3 ), roster[ j ].c_str( ) );
-					gui->SetStateString( va( "join.lookup.ping%d", j / 3 ), roster[ j + 1 ].c_str( ) );
-					gui->SetStateString( va( "join.lookup.player%d", j / 3 ),
-										 Session_RetainedColoredText( roster[ j + 2 ].c_str( ), 64, 1 ).c_str( ) );
-				}
-			}
-			++count;
-		}
-		// UI_BuildFindPlayerList counts servers once even if several players match.
-		// Consume the package placeholders in order. Never interpret a localized
-		// string (including Outcast Spanish's %es) or a player name as printf.
-		const char *token	= academy ? "#str_91210989" : "#str_90070981";
-		const idStr pattern = common->GetLanguageDict( )->GetString( token );
-		idStr		summary;
-		bool		suffix = true;
-		if ( !pattern.IsEmpty( ) && pattern != token ) {
-			for ( int i = 0; i < pattern.Length( ); ++i ) {
-				if ( pattern[ i ] == '%' && pattern[ i + 1 ] == 'd' ) {
-					summary += va( "%d", count );
-					++i;
-				} else if ( pattern[ i ] == '%' && suffix && !idStr::Cmpn( pattern.c_str( ) + i, "%es", 3 ) ) {
-					summary += count == 1 ? "" : "es";
-					suffix = false;
-					i += 2;
-				} else if ( pattern[ i ] == '%' && pattern[ i + 1 ] == 's' ) {
-					summary += suffix ? ( count == 1 ? "" : "s" ) : needle.c_str( );
-					suffix = false;
-					++i;
-				} else {
-					summary += pattern[ i ];
-				}
-			}
-		} else {
-			summary = va( "%d", count );
-		}
-		gui->SetStateString( "join.lookup.summary", needle.IsEmpty( ) ? "" : summary.c_str( ) );
-		gui->SetStateString( "join.lookup.term", needle.c_str( ) );
-		gui->SetStateInt( "join.lookup.count", count );
-		gui->SetStateInt( "join.lookup.selected", selected );
-		if ( openLookup ) {
-			gui->HandleNamedEvent( "joinLookupShow" );
-		}
-		gui->StateChanged( common->GetPresentationTime( ) );
-		if ( connectResult && selected >= 0 ) {
-			retainedJoinAddress = target;
-			gui->HandleNamedEvent( "joinLookupHide" );
-			PublishRetainedJoinGame( gui );
-			HandleRetainedJoinGameRequest( gui, "joinServer" );
-		}
+	if ( Session_ArenaBrowserRequest( *this, gui, request ) || Session_ArenaLookup( *this, gui, servers, request ) ) {
 		return;
 	}
 	if ( !idStr::Icmp( request, "joinBack" ) ) {
@@ -16566,62 +14009,7 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	const bool pick			   = !idStr::Icmp( request, "joinPick" );
 	const bool favoriteRequest = !idStr::Icmp( request, "joinFavorite" );
 	int		   chosen		   = -1;
-	const bool create		   = !idStr::Icmp( request, "joinNewFavorite" );
-	const bool save			   = !idStr::Icmp( request, "joinSaveFavorite" );
-	if ( create || save || !idStr::Icmp( request, "joinCancelFavorite" ) ) {
-		if ( !gui->State( ).GetBool( "join.classic" ) || gui->State( ).GetBool( "join.newFavorite.open" ) == create ) {
-			return;
-		}
-		const bool academy = gui->State( ).GetBool( "join.info.academy" );
-		if ( menuSoundWorld && ( academy || create || save ) ) {
-			menuSoundWorld->PlayShaderDirectly( !academy		 ? "sound/jk2/interface/button1"
-												: create || save ? "sound/jk3/interface/button1"
-																 : "sound/jk3/interface/esc" );
-		}
-		if ( create ) {
-			gui->HandleNamedEvent( "joinFavoriteShow" );
-			return;
-		}
-		if ( save ) {
-			const idStr address = Session_RetainedCreateText( gui, "join.newFavorite.address", 48 );
-			if ( address.Length( ) && !servers.AddFavoriteAddress( address.c_str( ) ) ) {
-				gui->SetStateString( "join.newFavorite.error",
-									 va( common->GetLanguageDict( )->GetString( "#str_06734" ), address.c_str( ) ) );
-				gui->StateChanged( common->GetPresentationTime( ) );
-				return;
-			}
-			gui->HandleNamedEvent( "joinFavoriteDismiss" );
-			if ( address.Length( ) && servers.IsFavoritesOnly( ) ) {
-				HandleRetainedJoinGameRequest( gui, "joinNewList" );
-			} else {
-				PublishRetainedJoinGame( gui );
-			}
-		} else {
-			gui->HandleNamedEvent( "joinFavoriteDismiss" );
-		}
-		return;
-	}
-	const bool cancel = !idStr::Icmp( request, "joinPasswordCancel" );
-	if ( cancel || !idStr::Icmp( request, "joinPasswordDone" ) ) {
-		if ( gui->State( ).GetBool( "join.password.open" ) ) {
-			if ( menuSoundWorld && gui->State( ).GetBool( "join.info.academy" ) ) {
-				menuSoundWorld->PlayShaderDirectly( cancel ? "sound/jk3/interface/esc"
-														   : "sound/jk3/interface/button1" );
-			}
-			gui->HandleNamedEvent( cancel ? "joinPasswordClear" : "joinPasswordHide" );
-		}
-		return;
-	}
-	const bool escape = !idStr::Icmp( request, "joinInfoEscape" );
-	if ( escape || !idStr::Icmp( request, "joinInfoDone" ) ) {
-		if ( gui->State( ).GetBool( "join.info.open" ) ) {
-			// Outcast has no escape cue and the PC archives omit misc/nomenu.
-			if ( menuSoundWorld && gui->State( ).GetBool( "join.info.academy" ) ) {
-				menuSoundWorld->PlayShaderDirectly( escape ? "sound/jk3/interface/esc"
-														   : "sound/jk3/interface/button1" );
-			}
-			gui->HandleNamedEvent( "joinInfoHide" );
-		}
+	if ( Session_ArenaDialog( *this, gui, servers, request ) ) {
 		return;
 	}
 	const bool status		   = !idStr::Icmp( request, "joinInfo" );
@@ -16649,32 +14037,7 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 			PublishRetainedJoinGame( gui );
 			return;
 		}
-		if ( password ) {
-			PublishRetainedJoinGame( gui );
-			if ( gui->State( ).GetBool( "join.info.available" ) && !gui->State( ).GetBool( "join.info.open" ) ) {
-				if ( menuSoundWorld ) {
-					menuSoundWorld->PlayShaderDirectly( gui->State( ).GetBool( "join.info.academy" )
-															? "sound/jk3/interface/button1"
-															: "sound/jk2/interface/button1" );
-				}
-				gui->HandleNamedEvent( "joinPasswordShow" );
-			}
-			return;
-		}
-		if ( status ) {
-			servers.RequestServerDetails( chosen );
-			PublishRetainedJoinGame( gui );
-			if ( gui->State( ).GetBool( "join.info.available" ) ) {
-				const bool opening = !gui->State( ).GetBool( "join.info.open" );
-				const bool academy = gui->State( ).GetBool( "join.info.academy" );
-				if ( menuSoundWorld && ( opening || academy ) ) {
-					menuSoundWorld->PlayShaderDirectly( academy ? "sound/jk3/interface/button1"
-																: "sound/jk2/interface/button1" );
-				}
-				if ( opening ) {
-					gui->HandleNamedEvent( "joinInfoShow" );
-				}
-			}
+		if ( Session_ArenaServerInfo( *this, gui, servers, chosen, password, status ) ) {
 			return;
 		}
 		if ( pick ) {
@@ -16685,20 +14048,9 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		}
 	}
 	if ( join ) {
-		const netadr_t endpoint = servers[ chosen ].adr;
-		const bool	   entered	= gui->State( ).GetBool( "join.info.available" ) &&
-								  !gui->State( ).GetBool( "join.password.open" ) &&
-								  *gui->State( ).GetString( "join.password" ) &&
-								  !retainedJoinAddress.Icmp( gui->State( ).GetString( "join.detail.address" ) ) &&
-								  servers[ chosen ].serverInfo.GetBool( "si_usePass" ) &&
-								  !idStr::Icmp( servers[ chosen ].serverInfo.GetString( "fs_game" ), "jkx" );
-		if ( !Session_ConfirmServerJoin( retainedJoinAddress, entered ) ) {
+		if ( !Session_ConfirmArenaJoin( gui, servers, chosen, retainedJoinAddress ) ) {
 			return;
 		}
-		if ( entered ) {
-			idAsyncNetwork::client.QueueJoinPassword( endpoint, gui->State( ).GetString( "join.password" ) );
-		}
-		gui->HandleNamedEvent( "joinPasswordClear" );
 		// SPECTATE joins the chosen server watching (the prompt bar's list
 		// pattern), and JOIN plays, whichever the last join chose.
 		cvarSystem->SetCVarString( "ui_spectate", spectate ? "Spectate" : "Play" );
@@ -16759,38 +14111,14 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	// The empty list's CLEAR FILTERS (section 13.13): every filter the row,
 	// the mod and the search set, at once.
 	if ( !idStr::Icmp( request, "joinClearFilters" ) ) {
-		gui->SetStateInt( "join.arenaMode", 0 );
+		Session_ResetArenaFilter( gui );
 		servers.ClearFilters();
 		PublishRetainedJoinGame( gui );
 		return;
 	}
 	if ( !idStr::Icmp( request, "joinGameTypePrevious" ) || !idStr::Icmp( request, "joinGameTypeNext" ) ) {
 		const bool previous = !idStr::Icmp( request, "joinGameTypePrevious" );
-		if ( gui->State( ).GetBool( "join.classic" ) && !gui->State( ).GetBool( "join.extended" ) &&
-			 *gui->State( ).GetString( "join.browser.label0" ) ) {
-			// Both joingametypes lists prepend All to their host choices.
-			// Preserve the title while filtering, even if the selected row disappears.
-			const jkx::hostMode_t current = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "join.arenaMode" ) );
-			const bool academy = gui->State( ).GetBool( current == jkx::hostMode_t::Automatic ? "join.info.academy"
-																							  : "join.arenaAcademy" );
-			const jkx::hostMode_t last = academy ? jkx::hostMode_t::Capture : jkx::hostMode_t::Ysalamiri;
-			jkx::hostMode_t		  next = jkx::NextHostMode( current, academy, false, previous );
-			if ( current == jkx::hostMode_t::Automatic ) {
-				next = previous ? last : jkx::hostMode_t::Free;
-			} else if ( current == ( previous ? jkx::hostMode_t::Free : last ) ) {
-				next = jkx::hostMode_t::Automatic;
-			}
-			if ( servers.GetGameTypeFilter( ) ) {
-				cvarSystem->SetCVarInteger( "gui_filter_gameType", 0 );
-				servers.ApplyFilter( );
-			}
-			gui->SetStateBool( "join.arenaAcademy", academy );
-			gui->SetStateInt( "join.arenaMode", static_cast<int>( next ) );
-			retainedJoinFirst = 0;
-		} else {
-			gui->SetStateInt( "join.arenaMode", 0 );
-			servers.StepGameTypeFilter( previous ? -1 : 1 );
-		}
+		Session_StepArenaFilter( *this, gui, servers, previous );
 		PublishRetainedJoinGame( gui );
 		return;
 	}
