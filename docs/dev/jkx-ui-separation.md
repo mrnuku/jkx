@@ -12,6 +12,10 @@ The comparison pins openQ4 v0.16.0 (`a7de59782`) and JKX `127276944`. These are 
 
 The LLVM Release stage passed `python tools/jkx/ui_baseline.py --phase separated --stage .install` (60 path checks) and all 208 retained model-scene assertions with the JKX documents and two upstream Awakening settings pages. The staged game module matched the linked module. Recheck the stock gate and split its JKX consumers in U6. Player-facing checks remain for U7.
 
+**U4** moves the session-specific decisions to `src/framework/jkx/`. The session owns one `menuState_t` and keeps the SDK interface and the order of native events. Classic handlers return whether they consumed a request. Unhandled requests continue through the existing Q4 path. Input release runs before modal dispatch, while text input runs after higher-priority consumers. The host prepares a launch before native checks and queues it only after those checks. Demo folder scanning is limited to JKX. The title shown in a notice comes from the current page before the map, including a selected server in the other title.
+
+The Release client and dedicated builds passed, as did the combat policy and Raven text fixtures, 90 retained model-scene assertions and all 60 staged path checks. The new session fixture exercises style selection, title changes, cleared page state, disconnect fallback, capture reset and save metadata reset. These checks do not exercise a live password retry or actual OS focus return. U6 must include the extracted handlers in its harness and U7 must exercise those interactions in game.
+
 ## Entry points and state at intake
 
 - `ui_retained` selects the retained engine interface. The JKX Classic choice is a separate `cg_hudStyle` decision. Retain both the legacy path with retained UI off and the Stock path with retained UI on. A JKX document can include a Stock layer even when its file comes from the mod. Never select a title solely from the document path.
