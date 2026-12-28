@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Original bounded sampler for Raven RBSP v1 lighting grids.
 #ifndef __Q3_CONVERTER_SOURCE_GRID_H__
 #define __Q3_CONVERTER_SOURCE_GRID_H__

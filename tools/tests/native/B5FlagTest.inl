@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotFlag.h"
 
 static constexpr bool CheckFlagSquadOrders( ) {

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Execute a translated retail Kejim script against native SDK fixture entities."""
 
 import argparse

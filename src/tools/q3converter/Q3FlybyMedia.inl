@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Tie fighters and bombers share fighter_explosion2. The Academy release
 // moved it into explosions/ without changing the stages. Keep the EFX
 // crash sound distinct from the explicit TIEexplode death sample.

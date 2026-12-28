@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Corpse.h"
 #include "Capture.h"
 #include "../entity/ItemMotion.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Shared by the in-tree single-player and multiplayer game modules.
 #pragma once
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ChargedJump.h"
 #include "src/game/jkx/mp/ai/Jump.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/MusicTarget.h"
 #include "src/game/jkx/sp/script/ScorePolicy.h"
 #include "src/game/jkx/common/gamesys/MusicTokens.h"

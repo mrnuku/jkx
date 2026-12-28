@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both rules screens select a description by "show" target, not declaration
 // order. A target can own a scroll field and multiple pictures (Academy bacta).
 static bool RulesItemsMP( assetSet_t &assets, const idStr &source, const idStr &title, idList<idDict> &items,

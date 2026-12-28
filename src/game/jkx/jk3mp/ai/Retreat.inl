@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // NPC_ST_InvestigateEvent searches around the stimulus only when the
 // standing bounds cannot expand there. NPC_SetMoveGoal alone does not
 // claim the point as a squad reservation.

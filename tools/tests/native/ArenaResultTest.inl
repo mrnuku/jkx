@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ArenaResult.h"
 
 static_assert( jkx::WaitOnTieMP( false, true, false, 2, true ) );

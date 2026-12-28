@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Arena.h"
 #include "Q3TargetPrint.h"
 #include "Q3RavenGroup.h"

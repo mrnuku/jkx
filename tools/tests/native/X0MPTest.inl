@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/hud/Pickup.h"
 #include "src/game/jkx/jk3mp/hud/Inventory.h"
 

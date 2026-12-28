@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/ai/Airborne.h"
 
 static_assert( !jkx::IsProbeOrder( "bs_follow_leader" ) );

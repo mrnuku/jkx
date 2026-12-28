@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #ifndef __GAME_WEAPON_SABER_OFFENSE_H__
 #define __GAME_WEAPON_SABER_OFFENSE_H__
 

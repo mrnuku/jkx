@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Minimal standalone runtime surface for the actual idList template and BSP TU.
 // Engine builds instead supply the normal native precompiled/common header.
 #include <assert.h>

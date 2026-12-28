@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SetupOptions.inl"
 
 static void SetupCue( const char *key ) {

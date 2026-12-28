@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check native Yavin1b AAS area references after a full dmap."""
 import argparse
 from collections import deque

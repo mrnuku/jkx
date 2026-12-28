@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 
 static_assert( jkx::ProbeHealth( 203, 0, 0 ) == 203 && jkx::ProbeHealth( 203, 0, 2 ) == 303 );

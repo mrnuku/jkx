@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "TimeView.h"
 #include "../ActorScale.h"

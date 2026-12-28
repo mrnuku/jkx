@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise both baton attacks and the Outcast melee binding in a fresh Kejim Post."""
 import argparse
 from pathlib import Path

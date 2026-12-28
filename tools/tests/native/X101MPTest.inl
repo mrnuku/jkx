@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/vehicle/Boarding.h"
 
 static_assert( jkx::PilotPitchJK3MP( true, 20, -35 ) == -20 && jkx::PilotPitchJK3MP( true, 20, 19 ) == 19 );

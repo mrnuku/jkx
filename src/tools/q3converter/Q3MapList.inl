@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included inside q3converter. Release packaging reads the same initializer.
 static const mapEntry_t mapList[] = {
 #include "Q3MapList.inc"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/ExplosionTrail.h"
 
 static_assert( jkx::ExplosionTrail( jkx::gameVariant_t::JK2SP, true ) );

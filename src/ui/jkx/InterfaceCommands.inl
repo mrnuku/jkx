@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool JKXMenuActive( ) {
 	return cvarSystem && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" );
 }

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise a real matched lock in Pit, including rewind and partner removal."""
 import argparse
 import math

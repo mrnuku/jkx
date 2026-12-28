@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "JediPower.h"
 #include "../../combat/HitLocation.h"
 #include "../ForceRegen.h"

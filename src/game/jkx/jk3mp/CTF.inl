@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by Game_local.cpp. The active side chooses a retail pool before Q4 places the player.
 #include "SiegeClass.h"
 #include "../mp/ArenaStart.h"

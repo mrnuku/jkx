@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Boss bursts use the same timed Raven envelopes as world runners.
 // Each title owns its media. Arena and campaign controls never share loops.
 static bool BossMaterial( assetSet_t &assets, const idStr &root, const idStr &shader, bool alpha, idDict &seen,

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void RulePanelMP( const jkx::controls_t &state, const char *key, const idVec4 &rect ) {
 	state.document->SetStateFloat( va( "%sX", key ), rect.x );
 	state.document->SetStateFloat( va( "%sY", key ), rect.y );

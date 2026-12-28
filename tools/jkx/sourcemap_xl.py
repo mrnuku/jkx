@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Plan XL from the register's reviewed decisions. No resolution, edits or inferred credit."""
 from collections import Counter, defaultdict
 from graphlib import TopologicalSorter

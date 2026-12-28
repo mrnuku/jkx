@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise campaign distance and view gates in the two-area SP test map."""
 import argparse
 from pathlib import Path

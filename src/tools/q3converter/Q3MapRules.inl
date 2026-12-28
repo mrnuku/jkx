@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The installer checks the same inputs before mounting generated packs.
 bool mapRule_t::Error( const char *reason ) const {
 	common->Warning( "%s:%d rule '%s': %s", file.c_str( ), line, name.c_str( ), reason );

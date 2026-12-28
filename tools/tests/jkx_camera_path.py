@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise the Academy camera event ABI and saved game-time cue cursor on Yavin1b."""
 import argparse
 from pathlib import Path

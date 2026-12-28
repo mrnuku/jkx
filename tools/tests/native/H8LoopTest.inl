@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/EffectLoop.h"
 
 // Named jet nozzles repeat every 50 ms, the wrist flame every 300.

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // Verify one content archive before mounting it. Paths are absolute OS

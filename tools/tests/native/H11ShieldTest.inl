@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ShieldHit.h"
 
 static_assert( jkx::ShieldDurationMP( 0 ) == 0 );

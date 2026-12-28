@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static_assert( !jkx::TryGripSP( true, 999, 1000 ) && jkx::TryGripSP( true, 1000, 1000 ) );
 static_assert( !jkx::TryGripSP( false, 1001, 1000 ) );
 static_assert( jkx::GripWeaponTimeSP( 1.0f ) == 1000 && jkx::GripWeaponTimeSP( 0.25f ) == 250 );

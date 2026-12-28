@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/ai/UseResponse.h"
 
 static_assert( jkx::NPCUseResponse( true, true, true, true, false ) == jkx::useResponse_t::Ignore );

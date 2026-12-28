@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/hud/Layers.h"
 
 static_assert( jkx::Hide2D( true, 0 ) );

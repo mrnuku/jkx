@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Shared multiplayer spawn allocation and rank keys.
 static idCVar forcePowersMP( "forcepowers", jkx::defaultForcePowers, CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO,
 							 "Multiplayer rank, alignment and power levels" );

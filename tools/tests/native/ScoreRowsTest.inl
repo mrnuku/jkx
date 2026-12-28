@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ScoreRows.h"
 
 static_assert( !jkx::RequestScoreRowsMP( true, false, 2100, 100 ) );

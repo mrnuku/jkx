@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by Q3Convert.cpp after the primary SP actor and mover importers.
 static bool CollectKeyMedia( assetSet_t &assets, campaignSoundContext_t &sounds, mapScriptRunner_t &runner,
 							 const char *member, const char *cue ) {

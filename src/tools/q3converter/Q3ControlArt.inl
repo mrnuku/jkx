@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // ui/ingamecontrols.menu and the arena popup share the frames but
 // select different art in each title. Bind the actual shader image.
 static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials ) {

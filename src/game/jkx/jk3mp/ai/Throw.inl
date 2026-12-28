@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Throw.h"
 #include "../Knockdown.h"
 #include "../../ai/Locomotion.h"

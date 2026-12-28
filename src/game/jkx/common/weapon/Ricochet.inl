@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../weapon/Ricochet.h"
 #include "../../weapon/Blaster.h"
 #include "../../weapon/ThermalProjectile.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/tools/q3converter/Q3SubmapEntities.h"
 #include "src/tools/q3converter/Q3SubmapGeometry.h"
 

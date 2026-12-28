@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise imported BSE birth choices through the staged JKX module."""
 from pathlib import Path
 import argparse

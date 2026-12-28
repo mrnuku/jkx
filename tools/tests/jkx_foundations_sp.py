@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Foundations SP smoke using only the staged runtime and existing test profiles."""
 import argparse
 import os

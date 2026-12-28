@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Run from the checkout with the same parser dependencies as gameplay_inventory.py."""
 
 from pathlib import Path

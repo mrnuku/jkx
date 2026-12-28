@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../combat/BoltRange.h"
 #include "../../entity/Glass.h"
 #include "../../entity/Maglock.h"

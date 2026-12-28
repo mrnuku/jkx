@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool RunnerAudio( assetSet_t &assets, const idStr &name, const idStr *members, int count, bool multiplayer,
 						 bool less, idStr &sounds, uint64_t &work, uint64_t &output, idList<idStr> &owned,
 						 bool loop = false );

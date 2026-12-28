@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy g_svcmds.cpp. Keep both ends in saved entity state and validate
 // spawn generations so a replacement NPC never inherits a released hand.
 namespace jkx {

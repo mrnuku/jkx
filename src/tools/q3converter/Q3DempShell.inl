@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both releases ship the same single-surface sphere and plasma image. Keep the
 // shell independent of the DEMP2 projectile sprite and its shorter impact flash.
 static bool ExportDempShell( assetSet_t &assets ) {

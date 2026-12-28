@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/SeekerPolicy.h"
 
 static_assert( jkx::SeekerScansActor( false, true, false ) );

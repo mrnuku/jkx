@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool LoadCameraFixture( const char *path, idList<unsigned char> &bytes, int maximumBytes, void *context ) {
 	if ( strcmp( path, "scripts/scenes/end.rof" ) ) {
 		return false;

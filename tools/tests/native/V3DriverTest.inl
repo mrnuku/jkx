@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/vehicle/WalkerDriver.h"
 
 static_assert( jkx::WalkerExitSP( false, true, false ) == jkx::walkerExit_t::Select );

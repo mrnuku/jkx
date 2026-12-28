@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void idTrigger_Hurt::HurtTouchSP( idEntity &other ) {
 	const int	flags  = spawnArgs.GetInt( "spawnflags" );
 	const bool	player = other.IsType( idPlayer::Type );

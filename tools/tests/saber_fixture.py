@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Write isolated saber fixture assets around a converted retail hilt."""
 from __future__ import annotations
 

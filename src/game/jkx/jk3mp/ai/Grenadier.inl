@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Grenadier.h"
 #include "../../ai/Marksman.h"
 

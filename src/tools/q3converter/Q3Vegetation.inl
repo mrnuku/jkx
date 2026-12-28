@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven vertical surface sprites, placed once on the original RBSP triangles.
 // World cells are independent of brush reconstruction, collision and lighting.
 struct spriteLayer_t {

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise Academy actor override, Sight and restoration in the two-area saber_return_portal fixture."""
 from jkx_academy_force import PROFILE, ROOT, RUNTIME, Path, argparse, native_run, re
 

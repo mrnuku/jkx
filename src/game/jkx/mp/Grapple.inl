@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // PM_Weapon calls TryGrapple on the server only. A compact, life-tagged
 // event lets both clients display the server's chosen continuation without
 // allocating space in every player snapshot or trusting a client clip name.

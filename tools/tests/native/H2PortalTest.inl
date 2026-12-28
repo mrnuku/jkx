@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/entity/PortalPolicy.h"
 
 // The orient point is a client-side Academy MP marker. The campaign sky

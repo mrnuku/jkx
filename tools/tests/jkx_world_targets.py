@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise authored target routing through ordinary server-side use events on Pit."""
 import argparse
 from pathlib import Path

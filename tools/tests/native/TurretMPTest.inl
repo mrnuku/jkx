@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/TurretMPPolicy.h"
 
 static_assert( jkx::TurretAimHeightMP( 64.0f ) == 44.0f );

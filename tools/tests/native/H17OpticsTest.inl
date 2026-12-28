@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/gamesys/Optics.h"
 #include "src/game/jkx/mp/ForceLoadout.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, uint64_t &output, idList<idStr> &owned );
 
 static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Proc.h"
 #include <float.h>
 #include <string.h>

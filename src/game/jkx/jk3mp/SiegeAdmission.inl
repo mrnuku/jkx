@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SiegeClass.h"
 #include "../jk3/weapon/SaberEquipment.h"
 

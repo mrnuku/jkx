@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void DroidProfileXL( ) {
 	static const char	  source[] = R"map({ classname worldspawn }
 { classname NPC_Droid_Protocol NPC_type probe spawnflags 1 }

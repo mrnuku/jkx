@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Measure existing JKX overlap maps through external PresentMon captures."""
 
 import argparse

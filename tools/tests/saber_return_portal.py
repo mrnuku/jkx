@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Measure the Outcast returning-hilt bounce budget across a native visportal."""
 
 import argparse

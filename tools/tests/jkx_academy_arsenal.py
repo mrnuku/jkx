@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check native campaign declarations after convert_yavin.py arsenal."""
 import argparse
 from pathlib import Path

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """V10 Academy SP fighter course. Run exclusively on the charge-light test profile."""
 import argparse
 import os

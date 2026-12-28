@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Exercise bounded JPEG loading/upload and malformed-image recovery in one hidden engine session."""
 from __future__ import annotations
 

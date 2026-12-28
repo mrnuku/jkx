@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/DeathDrops.h"
 
 static_assert( !jkx::ReturnFlagOnDeath( jkx::gameVariant_t::JK2SP, true, true, true ) );

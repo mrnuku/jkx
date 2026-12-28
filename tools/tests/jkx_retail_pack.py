@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify native retail media or full campaign packages in both installation and removal orders."""
 
 import argparse

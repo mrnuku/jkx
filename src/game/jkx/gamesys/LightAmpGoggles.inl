@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../ai/SightGrid.h"
 #include "../weapon/WeaponSaber.h"
 

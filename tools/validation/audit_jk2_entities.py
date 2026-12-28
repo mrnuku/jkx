@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Inventory installed JK2 BSP entities and cross-reference current JKX export evidence."""
 import argparse
 import csv

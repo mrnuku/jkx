@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 // PM_InKnockDownOnGround counts the entire knockdown and the first
 // half second of recovery, unlike the shorter window used by impacts.

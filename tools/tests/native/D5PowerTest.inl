@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/PowerDuel.h"
 
 static_assert( jkx::PowerDuelEntryJK3MP( jkx::duelTeam_t::LONE, false, 0 ) );

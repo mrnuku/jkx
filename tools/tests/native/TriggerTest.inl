@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/weapon/TriggerPolicy.h"
 
 static_assert( jkx::BowcasterButton( true, true ) == jkx::chargeButton_t::PRIMARY );

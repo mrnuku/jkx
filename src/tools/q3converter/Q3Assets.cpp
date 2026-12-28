@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Assets.h"
 
 namespace q3converter {

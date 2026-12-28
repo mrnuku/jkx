@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/IonCannonPolicy.h"
 
 static_assert( jkx::IonCannonWait( 0 ) == 1500 && jkx::IonCannonWait( -10 ) == 500 );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SiegeClock.h"
 
 static bool DrawSiegeClockJK3MP( const idPlayer &viewer, float top ) {

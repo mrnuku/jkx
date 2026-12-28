@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Offline historical arsenal dependency and native phase-publication checks."""
 import importlib.util
 from pathlib import Path

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "BotOrders.h"
 
 // g_saga.c associates Imperial/Team1 with the first objective group.

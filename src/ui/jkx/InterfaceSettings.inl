@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 const PlayerSetting *JKXPlayerSetting( const std::string &cvar ) {
 	if ( cvar != "jkx_enhancementBudget" || !JKXMenuActive( ) ) {
 		return nullptr;

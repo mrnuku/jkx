@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool RefreshFileSlotAvailable( const idStr &path ) {
 	return fileSystem->ReadFile( path, NULL ) < 0 && fileSystem->ReadFile( path + ".pending", NULL ) < 0;
 }

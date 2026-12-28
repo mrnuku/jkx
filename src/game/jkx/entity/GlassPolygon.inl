@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "GlassPolygon.h"
 
 static idCVar fx_nearCull( "fx_nearCull", "16", CVAR_GAME | CVAR_ARCHIVE | CVAR_FLOAT,

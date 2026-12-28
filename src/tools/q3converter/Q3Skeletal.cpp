@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Skeletal.h"
 #include "Q3Md3.h"
 #include "../../idlib/Endian.h"

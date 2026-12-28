@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Handler versions describe product semantics, independent of the client
 // build. Bump only the affected rows when an exporter changes its output.
 enum class productFamily_t {

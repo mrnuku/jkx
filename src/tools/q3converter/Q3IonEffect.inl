@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // RegisterDeclFolderWrapper skips subdirectories for sound shaders.
 // Keep the shader identities and retail sample paths unchanged.
 static idStr RunnerSoundBank( idStr root ) {

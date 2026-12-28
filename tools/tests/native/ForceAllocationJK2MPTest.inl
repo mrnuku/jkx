@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both MP releases charge the same cumulative mastery costs.
 static_assert( sizeof( jkx::defaultMaxForceRankMP ) == 2 && jkx::defaultMaxForceRankMP[ 0 ] == '6' &&
 			   jkx::forceMasteryPoints[ 6 ] == 75 );

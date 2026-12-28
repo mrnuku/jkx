@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Run the native BSP reader on effective retail maps, one bounded scratch file at a time."""
 
 from __future__ import annotations

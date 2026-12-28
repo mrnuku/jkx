@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Volley.h"
 #include "../weapon/WeaponRocket.h"
 #include "../weapon/BoltProjectile.h"

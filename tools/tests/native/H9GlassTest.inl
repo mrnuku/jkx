@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/GlassPolygon.h"
 
 static_assert( jkx::GlassGrid( 99, 99, false ).rows == 5 );

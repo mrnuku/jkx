@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Behavior.h"
 
 namespace jkx {

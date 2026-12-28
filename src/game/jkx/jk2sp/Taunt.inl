@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../common/gamesys/Animation.h"
 
 void idPlayer::SetTauntAnimJK2( bool victory ) {

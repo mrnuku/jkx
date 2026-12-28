@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ServerSettings.h"
 #include "src/game/jkx/mp/RelicPolicy.h"
 

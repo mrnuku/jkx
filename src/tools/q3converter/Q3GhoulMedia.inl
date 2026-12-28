@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ReadGhoulAsset( assetSet_t &assets, const char *path, idList<byte> &bytes, uint64_t &work ) {
 	assetReference_t source;
 	if ( !assets.Find( path, source ) || !assets.Read( source, bytes, 64u * 1024u * 1024u ) ||

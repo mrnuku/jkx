@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/entity/ItemMotion.h"
 #include "../../../src/game/jkx/entity/LimbMotion.h"
 #include "../../../src/game/jkx/mp/LimbTrajectory.h"

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify SP turret targets, wreck retention and removal after repeated lethal damage."""
 import argparse
 from pathlib import Path

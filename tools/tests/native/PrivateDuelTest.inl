@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/PrivateDuel.h"
 
 static_assert( jkx::DUEL_RANGE == 256.0f && jkx::DUEL_CHALLENGE_MS == 5000 && jkx::DUEL_COUNTDOWN_MS == 2000 &&

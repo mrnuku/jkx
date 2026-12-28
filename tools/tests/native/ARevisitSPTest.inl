@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/vehicle/EmplacedPolicy.h"
 #include "src/game/jkx/weapon/ArsenalPickupPolicy.h"
 

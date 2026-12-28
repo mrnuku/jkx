@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/idlib/precompiled.h"
 #include "src/game/jkx/sp/force/ThrowPose.h"
 #include "src/game/jkx/sp/script/ForceOrders.h"

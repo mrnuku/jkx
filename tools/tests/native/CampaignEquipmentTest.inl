@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both campaign commands reject dead players and leave overheal intact.
 static_assert( jkx::BactaHealthSP( 0, 100 ) == 0 );
 static_assert( jkx::BactaHealthSP( 1, 100 ) == 26 );

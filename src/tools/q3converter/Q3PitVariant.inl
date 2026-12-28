@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 struct ruleEntity_t {
 	idDict		fields;
 	idList<int> values;

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // A deferred GAMEINIT finishes the initial connection. Only the next

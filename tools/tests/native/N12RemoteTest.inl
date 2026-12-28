@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 
 static_assert( jkx::RemoteHeight( 20, 2, true ) == 20 && jkx::RemoteHeight( 20, 3, true ) == 25 );

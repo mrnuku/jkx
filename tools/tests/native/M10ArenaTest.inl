@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ScriptSound.h"
 
 static_assert( jkx::ScriptSoundJK3MP( true, false, false, true, 1 ) == jkx::scriptSoundJK3MP_t::VOICE );

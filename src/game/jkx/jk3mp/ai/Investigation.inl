@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Investigation.h"
 #include "Group.h"
 #include "../../movement/HullClearance.inl"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/weapon/ThermalRoll.h"
 
 static_assert( !jkx::ThermalRollSP( 0.7f, 39.0f ) );

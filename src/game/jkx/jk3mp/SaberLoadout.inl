@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../mp/SaberLoadout.h"
 #include "../mp/Character.h"
 #include "SaberStyle.h"

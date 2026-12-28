@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/RouteJump.h"
 
 static_assert( jkx::BotChargeAvailableMP( 0, 124.0f ) );

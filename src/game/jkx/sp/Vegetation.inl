@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Visual impulses only. Sample the post-physics pose and leave collision untouched.
 namespace jkx {
 static void SubmitVegetationMovement( idEntity *first ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/weapon/RollStab.h"
 #include "src/game/jkx/mp/Animation.h"
 #include "src/game/jkx/jk3mp/SaberContact.h"

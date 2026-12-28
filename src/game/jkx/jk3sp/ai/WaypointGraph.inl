@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "WaypointPolicy.h"
 #include "../../ai/RoutePolicy.h"
 

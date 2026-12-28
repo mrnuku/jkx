@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool DispatchEquipmentCommand( const idCmdArgs &args ) {
 	if ( args.Argc( ) >= 2 && idStr::Icmp( args.Argv( 1 ), "grid-sample" ) == 0 ) {
 		if ( args.Argc( ) != 8 && ( args.Argc( ) != 9 || idStr::Icmp( args.Argv( 8 ), "neighbors" ) != 0 ) ) {

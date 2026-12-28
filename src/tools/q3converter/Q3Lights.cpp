@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Lights.h"
 #include "Q3SourceGrid.h"
 #include "Q3TriangleTrace.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool DispatchActorCommand( const idCmdArgs &args ) {
 	if ( ( args.Argc( ) == 4 || args.Argc( ) == 5 ) && !idStr::Icmp( args.Argv( 1 ), "script-clips" ) ) {
 		assetSet_t assets;

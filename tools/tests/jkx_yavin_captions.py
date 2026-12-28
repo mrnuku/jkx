@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Yavin caption tables and staged shader links without playing videos."""
 import argparse
 import json

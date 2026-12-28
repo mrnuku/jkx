@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ArenaChat.h"
 
 static_assert( !jkx::ArenaChatRecipientMP( jkx::gameVariant_t::JK2MP, true, false, true, false ) );

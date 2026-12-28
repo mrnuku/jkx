@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/gamesys/CommandSubject.h"
 
 static_assert( jkx::CommandSlotMP( "3PO", 4 ) == 3 );

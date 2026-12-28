@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Register the movement subset independently of individual campaign maps.
 static bool MovementSample( assetSet_t &assets, const idStr &source, idStr &sounds ) {
 	idStr sample;

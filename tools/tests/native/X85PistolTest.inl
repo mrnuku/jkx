@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/Attack.h"
 
 static_assert( jkx::SecondPistolJK3( true, jk2::RANK_LT_COMM, false, true ) );

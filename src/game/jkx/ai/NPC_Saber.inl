@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../sp/NPCInventory.h"
 #include "../jk3/weapon/SaberEquipment.h"
 #include "../weapon/SaberPickup.h"

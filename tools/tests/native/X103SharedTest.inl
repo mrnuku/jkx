@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/vehicle/Impact.h"
 #include "src/game/jkx/jk3mp/vehicle/Impact.h"
 

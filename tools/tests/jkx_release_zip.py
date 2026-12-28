@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Audit an on-demand Windows player ZIP in place, without installing or launching it."""
 import argparse
 import hashlib

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 
 const idDict *SaberMediaProfile( const idActor &owner, int index ) {

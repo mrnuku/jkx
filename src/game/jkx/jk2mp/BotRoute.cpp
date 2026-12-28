@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Jedi Outcast MP ai_main.c and ai_wpnav.c (Raven Software).
 #include "../../../idlib/precompiled.h" // IWYU pragma: keep
 #pragma hdrstop

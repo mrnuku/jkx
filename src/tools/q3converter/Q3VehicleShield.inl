@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy gfx/misc/personalshield and shields_blue differ only in the
 // destination factor and entity alpha on the second texture stage.
 static bool ExportVehicleShield( assetSet_t &assets ) {

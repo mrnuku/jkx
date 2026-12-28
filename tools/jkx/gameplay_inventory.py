@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Index gameplay source and validate reviewed definition links.
 
 Run from repository root with tree-sitter 0.27 and tree-sitter-cpp 0.23, tree-sitter-c 0.24.

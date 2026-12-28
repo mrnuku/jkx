@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // A dropped hilt can outlive the equipped weapon and the wielder's combat state.

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ShooterFlags( const entityView_t &entities, int i, int &flags ) {
 	bool  found;
 	float value = 0;

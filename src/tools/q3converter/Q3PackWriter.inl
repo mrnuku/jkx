@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // One append-only PK4. The caller owns the output and any independent reader
 // used between members. No uncompressed or compressed payload is retained.
 class packWriter_t {

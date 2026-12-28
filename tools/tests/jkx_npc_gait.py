@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Kejim Post arrival and replacement of a running order, sampled every 32 ms."""
 import argparse
 from pathlib import Path

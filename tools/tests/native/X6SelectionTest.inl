@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/ai/ActorState.h"
 
 // Server state is a signed integer. Only the low ten bits reach the

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Bounded ownership queries for the native dmap PROC area tree.
 #ifndef __Q3_CONVERTER_PROC_H__
 #define __Q3_CONVERTER_PROC_H__

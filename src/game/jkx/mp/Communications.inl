@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Communications.h"
 #include "hud/ClassicHud.h"
 #include "../../../framework/KeyInput.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/hud/Summary.h"
 
 static_assert( jkx::TeamSummaryMP( true, true, false ) );

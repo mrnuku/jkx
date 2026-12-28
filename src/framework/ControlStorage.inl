@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included beside the session's retained save readers. Slot identities
 // and descriptions cross the DLL boundary as arguments, never command text.
 extern idStr classicSlotLabel;

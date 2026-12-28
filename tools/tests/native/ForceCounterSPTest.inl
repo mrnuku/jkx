@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/ai/ForceCounter.h"
 
 static_assert( jkx::LockStopsThrowSP( false, false, 3, 1 ) );

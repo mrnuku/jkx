@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
 #include "ArenaTurretHead.h"
 #include "ArenaTurret.h"

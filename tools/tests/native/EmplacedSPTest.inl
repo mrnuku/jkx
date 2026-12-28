@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/vehicle/EmplacedPolicy.h"
 
 static_assert( !jkx::EmplacedUseReady( 1700, 1200 ) && jkx::EmplacedUseReady( 1701, 1200 ) );

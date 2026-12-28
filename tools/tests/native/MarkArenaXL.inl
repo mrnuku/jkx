@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/ai/Mark.h"
 
 static_assert( jkx::MarkBrokenJK3MP( false, 3, false ) );

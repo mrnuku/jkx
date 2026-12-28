@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "G0SubtitleTest.inl"
 #include "G0SplitTest.inl"
 #include "G0SaberLockTest.inl"

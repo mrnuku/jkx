@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included alongside the controller's contact-pass and reaction types.
 static bool ActiveGuardHiltSP( const idActor &actor, bool secondary ) {
 	if ( !actor.spawnArgs.GetBool( "saber_active", "1" ) ) {

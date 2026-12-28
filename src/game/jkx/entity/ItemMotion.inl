@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ItemMotion.h"
 #include "ObjectMotion.h"
 #include "../mp/ObjectTrajectory.h"

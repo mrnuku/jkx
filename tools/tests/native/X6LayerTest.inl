@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/hud/Match.h"
 
 static_assert( jkx::FadeColorMP( 0, 1000, 1 ) == 0.f );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/WeaponShooterPolicy.h"
 
 static_assert( jkx::ArenaShooter( jkx::gameVariant_t::JK2MP, true, false ) );

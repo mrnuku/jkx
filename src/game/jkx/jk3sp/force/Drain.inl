@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy SP wp_saber.cpp. Keep the victim by spawn identity across saves.
 static bool Drainable( idActor &caster, idEntity *target ) {
 	return target && target != &caster && target->IsType( idActor::Type ) && target->health > 0 &&

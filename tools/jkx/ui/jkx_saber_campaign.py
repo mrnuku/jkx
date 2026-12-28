@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Academy saber creation and combat style panels beneath the native preview and text."""
 from __future__ import annotations
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/WaypointRanks.h"
 
 constexpr bool CheckOutcastRanks( ) {

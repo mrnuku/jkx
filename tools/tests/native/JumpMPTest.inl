@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Jump.h"
 
 static_assert( jkx::JumpAscentMP( false, 0, false, true ) );

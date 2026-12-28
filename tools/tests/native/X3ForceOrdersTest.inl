@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void TestForceOrders( ) {
 	Check( jkx::FaceDownThrowSP( "BOTH_KNOCKDOWN3", "", 0 ) && !jkx::FaceDownThrowSP( "BOTH_KNOCKDOWN1", "", 900 ),
 		   "front knockdown throw guard" );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool WritePanelTurrets( mapWriter_t &out, const mapSettings_t &settings ) {
 	if ( !settings.entities || settings.multiplayerArena ||
 		 !( settings.jk2Campaign || settings.academyScene || settings.jk2TavionDuel ) ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "BotTraps.h"
 #include "../../weapon/DeployedCharge.h"
 #include "../../weapon/SaberBlade.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy MP g_turret_G2 binds turb_impact to the missile, independent of
 // the firing mount. Keep the one-shot frame clock local to each BSE burst.
 static bool ExportTurboImpact( assetSet_t &assets, const idStr &root, idStr &materials, idStr &sounds, uint64_t &work,

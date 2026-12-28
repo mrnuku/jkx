@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Sound sets belong to the ambient mixer. Direct speakers own individual
 // samples even when their first playback starts as a continuous loop.
 static bool ExportSpeakerNoise( const entityView_t &entities, int i, assetSet_t &assets, bool mp, const idStr &root,

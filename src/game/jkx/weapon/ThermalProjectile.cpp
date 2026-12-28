@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "ThermalProjectile.h"
 #include "ThermalCylinder.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void GunKey( mapWriter_t &out, const mapSettings_t &settings, const char *key, const char *prefix,
 					const char *stem, const char *suffix ) {
 	EquipmentKey( out, settings, key, prefix, stem, suffix,

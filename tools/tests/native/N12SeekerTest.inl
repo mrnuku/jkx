@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/SeekerPolicy.h"
 
 static_assert( jkx::SeekerCandidate( false, false, 1024.0f * 1024.0f, jkx::SEEKER_BEST_DISTANCE ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/MarkPolicy.h"
 
 static_assert( !jkx::MarkOrder( false, "bs_cinematic" ) && !jkx::MarkOrder( true, "bs_advance_fight" ) );

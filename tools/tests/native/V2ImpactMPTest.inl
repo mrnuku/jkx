@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/vehicle/Impact.h"
 
 // Swoop MP has mass 200 and toughness 80. The landing test is strict

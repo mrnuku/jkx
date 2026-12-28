@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Test mixed campaign target activation without changing staged map assets."""
 import argparse
 from pathlib import Path

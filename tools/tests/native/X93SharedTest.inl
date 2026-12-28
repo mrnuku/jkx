@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/GalakPolicy.h"
 
 static_assert( jk2::GalakAimChange( true, true, false, true ) == 2 );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Preserve the authored convex volumes. INSIDE and OUTSIDE are renderer
 // contents, so adding them to the player collision hull would change movement.
 static bool WriteWeatherMarkers( mapWriter_t &out, const bspView_t &bsp, const bspModel_t &model,

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build Academy MP scenes with the native converter in the existing isolated profile."""
 import argparse
 from hashlib import sha256

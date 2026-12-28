@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../mp/ai/BotPriority.h"
 
 // Academy StandardBotAI makes this opt-in. Otherwise a human can keep a

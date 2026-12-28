@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Sample Outcast follower decisions and rendered projectile releases."""
 import argparse
 import math

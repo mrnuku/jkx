@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Offline Raven ROFF v2 reader for bounded, annotated native mover clips.
 #ifndef __Q3_CONVERTER_ROFF_H__
 #define __Q3_CONVERTER_ROFF_H__

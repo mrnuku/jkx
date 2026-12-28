@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compile and bake an existing editable JK2 arena without reimporting its source."""
 import argparse
 from pathlib import Path

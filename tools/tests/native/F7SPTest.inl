@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/force/Telepathy.h"
 
 static_assert( jkx::MindTrickDurationSP( false, 1 ) == 5000 && jkx::MindTrickDurationSP( false, 3 ) == 15000 );

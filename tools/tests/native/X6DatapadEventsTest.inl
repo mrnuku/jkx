@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/hud/DatapadEvents.h"
 #include "../../../src/game/jkx/sp/hud/MenuStack.h"
 #include "../../../src/game/jkx/sp/hud/MenuFocus.h"

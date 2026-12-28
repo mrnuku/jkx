@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/entity/BrushPolicy.h"
 
 static_assert( jkx::BreakableBrushHealth( 0, 0 ) == 10 );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/SaberAudio.h"
 
 static_assert( jkx::SaberSwingBank( false, 4, true ) == 7 );

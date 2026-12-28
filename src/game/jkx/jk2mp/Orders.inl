@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static idCVar cg_currentSelectedPlayer( "cg_currentSelectedPlayer", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 										"Index in the Outcast team overlay" );
 static idCVar cg_selectedPlayer( "cg_selectedPlayer", "0", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,

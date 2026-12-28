@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Flight clips are attached to the AFFECT receiver, not the ship model.
 // Outcast can send a single ship down either of two distinct routes.
 static bool ExportFlightTracks( const entityView_t &entities, const char *scene, assetSet_t &assets, uint64_t &work,

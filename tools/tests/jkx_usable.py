@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise authored brush collision and target transitions on the Pit floor."""
 import argparse
 from pathlib import Path

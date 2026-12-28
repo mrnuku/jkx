@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
 #include "../../ai/AlertEvents.h"
 #include "BreakableModel.h"

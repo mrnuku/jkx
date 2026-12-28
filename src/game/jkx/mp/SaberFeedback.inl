@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Presentation-only equivalents of EV_SABER_HIT, EV_SABER_BLOCK and
 // CG_SaberCompWork. Contact authority stays with the original weapon pass.
 static idCVar cg_saberClientVisualCompensation( "cg_saberClientVisualCompensation", "1", CVAR_GAME | CVAR_BOOL,

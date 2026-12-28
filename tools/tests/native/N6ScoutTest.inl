@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ai/Scout.h"
 
 static_assert( jkx::ScoutReachedSP( true, true, false, false, 40000 ) );

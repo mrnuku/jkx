@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/SentryClock.h"
 #include "../../../src/game/jkx/mp/Deployable.h"
 #include "../../../src/game/jkx/mp/Holdable.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/vehicle/Ground.h"
 
 // Swoop and tauntaun use four times the authored turn rate before scaling.

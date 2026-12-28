@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/Twins.h"
 
 static_assert( jkx::RoshWaitJK3( 1, 200, true, false ) );

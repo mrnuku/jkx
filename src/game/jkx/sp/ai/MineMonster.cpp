@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both campaign AI_MineMonster implementations use the same timed bites.
 // Patrol in Outcast consumes one additional draw while standing still.
 #include "../../../Game_local.h"

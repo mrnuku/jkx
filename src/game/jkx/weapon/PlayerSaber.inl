@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 bool idPlayer::TrySaberGuard( const idVec3 &incoming, idVec3 &outgoing ) {
 	if ( jkx::AcademyForce( *this ) && ( spawnArgs.GetInt( "saberDefenseDebounce" ) > gameLocal.time ||
 										 jkx::ActiveRank( *this, jkx::campaignPower_t::Drain ) ||

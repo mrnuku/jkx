@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Package the explicit project-owned JKX content list as a native PK4."""
 
 from __future__ import annotations

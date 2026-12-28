@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Protect editable loose maps while publishing native converter output."""
 from hashlib import file_digest
 from pathlib import Path

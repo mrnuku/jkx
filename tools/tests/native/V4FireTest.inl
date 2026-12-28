@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/vehicle/WalkerDriver.h"
 
 static_assert( jkx::WalkerBarrelSP( false, false ) == 1 && jkx::WalkerBarrelSP( false, true ) == 2 );

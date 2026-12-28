@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both MP releases register these same graphs. Academy's drainwide_new
 // is a separate, unregistered asset. Keep the two effects in separate files
 // because native effect lookup resolves the declaration by its file name.

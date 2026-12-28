@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Animal.h"
 
 static void VehicleShiftSound( jkxMount &ride );

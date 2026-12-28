@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void Session_CampaignPaint( idUserInterface *gui, int now ) {
 	if ( !gui->State( ).GetBool( "jk.open" ) || !gui->State( ).GetBool( "jk.academy" ) ||
 		 gui->State( ).GetBool( "jk.home" ) || gui->State( ).GetBool( "jk.leaving" ) ||

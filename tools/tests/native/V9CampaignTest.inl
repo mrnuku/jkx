@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/vehicle/FighterDeath.h"
 
 // The same hull can reach its deadline either still responsive or spiralling.

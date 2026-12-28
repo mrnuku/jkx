@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ArenaStart.h"
 
 static_assert( jkx::InitialStartMP( true, false, false, false, false ) );

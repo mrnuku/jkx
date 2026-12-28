@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by Q3Convert.cpp after the archive and arena readers.
 static bool ParseSubmap( entityView_t &view, const bspView_t &bsp, const bspSettings_t &limits, uint64_t held,
 						 uint64_t &work ) {

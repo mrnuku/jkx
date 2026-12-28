@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../ai/Jedi.h"
 #include "../../ai/PortableSentry.h"
 #include "../../weapon/DeployedCharge.h"

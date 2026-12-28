@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise Yavin1b retail runner links and controlled mission checkpoints."""
 import argparse
 from collections import Counter

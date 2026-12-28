@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both Academy modes register these banks under their own generated actor names.
 { "interrogator", "interrogator_hover", "torture_droid_lp.wav", true },
 	{ "interrogator", "interrogator_inject", "torture_droid_inject.mp3", false },

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Run isolated native loopback sessions on Pit fixtures and staged Academy arenas."""
 import argparse
 import math

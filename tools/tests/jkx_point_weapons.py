@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise Academy point weapons on an isolated Yavin1b session without editing the map."""
 import argparse
 from pathlib import Path

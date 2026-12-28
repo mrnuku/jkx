@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../mp/PosedTrace.h"
 #include "../mp/ArenaChat.h"
 #include "../vehicle/Volley.h"

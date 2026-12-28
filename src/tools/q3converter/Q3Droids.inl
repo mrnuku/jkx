@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both mechanical fighters use their own animation libraries. The saber
 // droid has a wrist socket and no humanoid hand or lower lumbar joint.
 static bool MechanicalActors( assetSet_t &assets, const idList<assetReference_t> &sources, bool plan, idStr &out ) {

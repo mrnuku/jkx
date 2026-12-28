@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../../mp/match/MatchDeadline.h"
 #include "../jk3mp/Siege.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/HowlerPolicy.h"
 
 static_assert( jkx::HowlerNoticesPlayer( 65535 ) && !jkx::HowlerNoticesPlayer( 65536 ) );

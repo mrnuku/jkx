@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check Classic camera and HUD transitions on Vulkan or replay three saved capture logs."""
 import argparse
 import os

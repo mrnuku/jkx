@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 #if defined( JKX_NCNN )

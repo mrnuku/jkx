@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven's mechanical actors mount weapons and damage effects on real GLM tags.
 // Keep the tag transform relative to the converted joint, including its roll.
 static bool ReadDroidRig( assetSet_t &assets, const idStr &model, const idStr &rig, idList<byte> &bytes,

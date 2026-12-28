@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Immutable Raven shader records: raw tokens, source lines and stage ownership.
 #ifndef __Q3_CONVERTER_SHADER_H__
 #define __Q3_CONVERTER_SHADER_H__

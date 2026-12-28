@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/BodyQueue.h"
 
 static_assert( jkx::BodyPoseStartMP( 2000, 1, 21, 1000 ) == 1950 );

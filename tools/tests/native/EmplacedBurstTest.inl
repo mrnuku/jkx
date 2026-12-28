@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/vehicle/EmplacedBurst.h"
 
 static_assert( jkx::EmplacedReserve( false, 9 ) == 109 && jkx::EmplacedReserve( false, 10 ) == 10 );

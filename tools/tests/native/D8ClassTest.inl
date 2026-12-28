@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/SiegeLoadout.h"
 
 // A bad live class request cannot invoke the first-class spawn fallback.

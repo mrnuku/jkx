@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ReadVerifiedStaticOccluderMap( const idStr &inputBase, const bspSettings_t &limits, idMapFile &nativeMap ) {
 	idStr alternate = inputBase;
 	alternate.SetFileExtension( MD5R_PROC_FILE_EXT );

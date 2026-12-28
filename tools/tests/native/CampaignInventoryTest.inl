@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/HealthPickup.h"
 
 static_assert( jkx::HealthPickupAmount( 50, 100, 20, 7 ) == 7 );

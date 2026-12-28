@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/hud/MenuStack.h"
 
 static_assert( jkx::DatapadToggleSP( "_impulse19" ) );

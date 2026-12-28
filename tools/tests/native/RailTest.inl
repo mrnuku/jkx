@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "StormTest.inl"
 #include "src/game/jkx/entity/OutsidePolicy.h"
 

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compare recorded saber contact vertices to both native MD5 skinning paths."""
 
 import argparse

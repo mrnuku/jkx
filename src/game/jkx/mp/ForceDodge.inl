@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ForceDodge.h"
 #include "../combat/HitLocation.h"
 

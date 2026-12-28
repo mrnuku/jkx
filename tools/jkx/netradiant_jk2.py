@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Install and launch an isolated NetRadiant-custom editor for retail Jedi Outcast SP."""
 
 import argparse

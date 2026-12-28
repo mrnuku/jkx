@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotSquad.h"
 
 static_assert( jkx::BotLeaderEligibleMP( true, true, false ) );

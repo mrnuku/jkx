@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/WeaponStats.h"
 
 static_assert( jkx::WeaponDamageScoreSP( 2147483647, 2147483647, 2147483647 ) == 429496730 );

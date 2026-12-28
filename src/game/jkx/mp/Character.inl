@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // ClientUserinfoChanged and SetupGameGhoul2Model. Network userinfo
 // names a retail model, never a declaration or file supplied by the client.
 #include "../gamesys/Character.h"

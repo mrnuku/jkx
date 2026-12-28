@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ForceMenu.h"
 
 // The initial offer is distinct from correcting an invalid build.

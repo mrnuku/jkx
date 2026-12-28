@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "G0RespawnTest.inl"
 #include "ServerSettingsTest.inl"
 #include "G0WarmupTest.inl"

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check campaign weapon drops, including NPC thermal windup and player charge."""
 import argparse
 import math

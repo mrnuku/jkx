@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/script/Equipment.h"
 
 static_assert( jkx::ScriptSelectionSP( true, false, false, true ) == jkx::scriptSelection_t::Locked );

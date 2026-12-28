@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/tools/q3converter/Q3Bsp.h"
 #include "src/tools/q3converter/Q3Wave.h"
 #include "src/tools/q3converter/Q3TargetPrint.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "AcidRain.h"
 #include "../../entity/Weather.h"
 #include "../../gamesys/Timer.h"

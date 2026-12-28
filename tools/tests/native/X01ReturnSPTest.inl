@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/DeathDrops.h"
 #include "src/game/jkx/weapon/SaberPickup.h"
 

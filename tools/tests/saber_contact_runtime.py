@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Capture player and NPC saber flesh contacts in the existing Pit test profile."""
 
 from pathlib import Path

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Account for retail definitions independently of scored gameplay outcomes."""
 from collections import Counter, defaultdict
 from pathlib import Path

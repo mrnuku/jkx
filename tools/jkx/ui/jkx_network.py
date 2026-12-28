@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Outcast and Academy network indicators on the 640 by 480 arena canvas."""
 
 import build_retained_screens as ui

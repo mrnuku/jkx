@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify campaign brush damage tags on the actual JKX projectile declarations."""
 from pathlib import Path
 import re

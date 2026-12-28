@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise Kejim Post's installed actors, security codes and monitor films offline."""
 
 import argparse

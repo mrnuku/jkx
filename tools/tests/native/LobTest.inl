@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/weapon/Lob.h"
 
 static_assert( jkx::LOB_ATTEMPTS == 7 );

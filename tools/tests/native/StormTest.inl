@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/entity/Storm.h"
 #include "src/game/jkx/jk3sp/entity/AcidRain.h"
 #include "src/game/jkx/jk3sp/entity/Breath.h"

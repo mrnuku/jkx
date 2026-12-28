@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/RelicPolicy.h"
 static_assert( jkx::RelicReturnTimeMP( -1, 200 ) == 20200 );
 static_assert( jkx::RelicReturnTimeMP( 0, 200 ) == 30200 );

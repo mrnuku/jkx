@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify successive commands in one isolated native JKX converter worker."""
 import argparse
 from io import BytesIO

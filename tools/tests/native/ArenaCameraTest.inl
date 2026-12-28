@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ArenaCamera.h"
 
 constexpr bool CheckIntermissionInputMP( bool tracked ) {

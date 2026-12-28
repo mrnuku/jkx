@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify campaign hazard transitions and one-shot callbacks in a mixed-title Pit session."""
 import argparse
 from pathlib import Path

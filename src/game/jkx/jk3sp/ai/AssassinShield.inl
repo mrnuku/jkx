@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void PresentAssassinShieldJK3( jkxNPC &owner, jkx::shieldShell_t &bubble ) {
 	const int			  handle = owner.GetModelDefHandle( );
 	const renderEntity_t *body	 = handle >= 0 ? gameRenderWorld->GetRenderEntity( handle ) : NULL;

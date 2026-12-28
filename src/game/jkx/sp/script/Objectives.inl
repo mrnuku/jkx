@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ObjectiveState.h"
 #include "../hud/Notice.h"
 #include "../../jk3sp/script/Prisoner.h"

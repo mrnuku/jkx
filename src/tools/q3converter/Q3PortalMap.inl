@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The last configstring wins. Only Academy MP also parses the client-side
 // orientation marker, which may occur before or after the portal itself.
 static bool WriteSkyPortal( mapWriter_t &out, const mapSettings_t &settings, bool &onlyFogHere ) {

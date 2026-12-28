@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ReadSourcePixels( assetSet_t &assets, const assetReference_t &reference, uint64_t available,
 							  idList<unsigned char> &encoded, idList<byte> &pixels, int &width, int &height,
 							  uint64_t &work, uint64_t &peak, uint64_t &imageWork,

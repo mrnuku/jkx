@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """XC finding IDs, actionability and binding checks."""
 import copy
 from pathlib import Path

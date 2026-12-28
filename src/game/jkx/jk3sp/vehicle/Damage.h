@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #ifndef __JKX_JK3SP_VEHICLE_DAMAGE_H__
 #define __JKX_JK3SP_VEHICLE_DAMAGE_H__
 

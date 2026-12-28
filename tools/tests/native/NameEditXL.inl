@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/NameField.h"
 
 constexpr bool NameEditXL( bool academy ) {

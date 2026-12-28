@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/entity/PropScale.h"
 
 static_assert( jkx::PropScaleJK3MP( 150, false, false, 0 ) == 1.5f );

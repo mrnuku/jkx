@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Flag.h"
 
 // Outcast awards the scorer too, with a single assist even after both plays.

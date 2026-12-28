@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included beside the template command in SysCmds.cpp.
 #include "ForceMenu.h"
 #include "../jk3sp/Character.h"

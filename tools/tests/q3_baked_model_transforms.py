@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise native brush-world model recovery against a Raven-compiled transform room.
 
 First compile data/baked_model_transforms.map with sof2map -bsp. 'scaled' creates

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Time native JKX scene export from extracted BSPs without publishing or baking maps."""
 import argparse
 import hashlib

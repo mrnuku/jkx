@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Drive the seven Outcast cut directions with player usercmds and reload a held cut."""
 import argparse
 from contextlib import contextmanager, nullcontext

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../ai/AlertEvents.h"
 #include "../entity/Glass.h"
 #include "../jk3sp/entity/ModelThrow.h"

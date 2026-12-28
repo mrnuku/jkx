@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static_assert( jkx::ThrowableMissileSP( false, false, false, false, true ) );
 static_assert( !jkx::ThrowableMissileSP( true, false, false, false, true ) );
 static_assert( jkx::ThrowableMissileSP( true, true, false, false, true ) );

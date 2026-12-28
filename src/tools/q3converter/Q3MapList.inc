@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // ID, retail BSP or parent ID, modes, recipe, lighting, release status, derived.
 // The on-demand catalog consumes these three ordered recipes. Pit is also in standalone setup.
 { "jk2/pit", "maps/pit.bsp", "sp", "pit", "retail", "playable", false },

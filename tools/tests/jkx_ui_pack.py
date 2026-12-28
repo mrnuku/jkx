@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify packaged JKX pages and stock fallback without launching or extracting a runtime."""
 import argparse
 import hashlib

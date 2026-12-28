@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy ui/saber.menu and ui/jamp/ingame_saber.menu share hilt and color controls.
 // The multiplayer menu_box_ingame shader uses menu_box_dark, not its editor image.
 static bool ExportSaberMenu( assetSet_t &assets ) {

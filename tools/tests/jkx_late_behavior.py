@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise native late IBI linking, child execution and saved compilation order."""
 import argparse
 from contextlib import ExitStack

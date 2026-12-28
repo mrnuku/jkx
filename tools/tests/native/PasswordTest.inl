@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/Password.h"
 
 static_assert( !jkx::PasswordRequiredMP( "" ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk2mp/ai/BotCombat.h"
 
 static_assert( !jkx::BotReactionReadyMP( 200, 200, 10200 ) );

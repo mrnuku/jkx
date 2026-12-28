@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/entity/TargetPolicy.h"
 #include "../../../src/game/jkx/script/Association.h"
 

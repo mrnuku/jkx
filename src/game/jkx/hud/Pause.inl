@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The PC campaign sets focus to Resume on open. The arena only
 // overlays the strip, leaving play and the network clock running.
 static int PauseItem( int column ) {

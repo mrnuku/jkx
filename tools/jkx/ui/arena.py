@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compose JKX multiplayer pages around the pristine retained Q4 documents."""
 from __future__ import annotations
 

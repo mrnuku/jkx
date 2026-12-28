@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../OutcastRandom.h"
 #include "../jk3mp/Siege.h"
 #include "DeathDrops.h"

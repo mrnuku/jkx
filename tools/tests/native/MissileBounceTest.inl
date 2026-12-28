@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/common/weapon/MissileBounce.h"
 
 static_assert( jkx::ShrapnelBounces( false, 0 ) == 2 && jkx::ShrapnelBounces( false, 1 ) == 3 );

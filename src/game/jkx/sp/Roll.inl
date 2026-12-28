@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../jk3sp/weapon/SaberCombat.h"
 
 // Bounds-only movers can carry CONTENTS_BODY. Include those doors in the

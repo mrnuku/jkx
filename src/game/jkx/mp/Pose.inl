@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // WP_SaberStartMissileBlockCheck collects an enemy to watch in the same
 // box as incoming missiles. Skipping missile defence does not skip gaze.
 idActor *jkxMultiplayerPlayer::FindLookTargetJK3( ) {

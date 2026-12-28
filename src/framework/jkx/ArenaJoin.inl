@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool Session_ArenaBrowserRequest( idSessionLocal &session, idUserInterface *gui, const char *request ) {
 	if ( !idStr::Icmp( request, "joinExit" ) && session.guiRetainedMpPage && gui->State( ).GetBool( "join.classic" ) &&
 		 gui->State( ).GetBool( "join.info.academy" ) ) {

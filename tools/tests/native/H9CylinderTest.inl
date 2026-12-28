@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/ThermalCylinder.h"
 
 static_assert( jkx::ThermalRadius( 1, 110, 40, 0 ) == 1 );

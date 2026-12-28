@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Academy arena dependencies without publishing a scene."""
 import json
 from hashlib import sha256

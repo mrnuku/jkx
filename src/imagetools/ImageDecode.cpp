@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ImageTools.h"
 #include "JpegMemoryBudget.h"
 #include "../idlib/containers/List.h"

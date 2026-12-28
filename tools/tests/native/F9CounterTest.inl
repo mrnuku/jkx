@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/force/Counter.h"
 
 // Height zero is the release's inactive forceJumpZStart sentinel.

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
 #include "../../Projectile.h"
@@ -7,8 +8,6 @@
 #include "DroidDeath.h"
 #include "../weapon/SaberBlade.h"
 #include "../OutcastRandom.h"
-
-// Copyright (C) 2026 DarkMatter Productions
 
 // Raven/OpenJK AI_ImperialProbe.cpp and NPC_spawn.cpp at 260c59c2907187af555a676fe0cc798893bf7757.
 // Source behavior attribution: Raven Software, Activision and OpenJK contributors.

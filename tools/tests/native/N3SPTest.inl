@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/ai/NavigationJump.h"
 
 static_assert( jkx::JumpCheckMaxJK3( true ) == 3000 && jkx::JumpCheckMaxJK3( false ) == 2000 );

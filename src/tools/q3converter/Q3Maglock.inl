@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // BindMaglock verified the retail explosion graph. Boom uses the existing
 // snd_break channel, so this effect contains visual stages only.
 static bool ExportMaglockExplosion( flybyMedia_t &media ) {

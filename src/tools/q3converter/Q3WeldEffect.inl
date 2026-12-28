@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Outcast blueWeldSparks. Tail and particle sources have separate geometry,
 // restitution and lifetimes. BSE accepts one bounce coefficient per template,
 // so use each authored range's midpoint. The flare distributes ten particles

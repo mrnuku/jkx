@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/hud/SiegeMenu.h"
 #include <string_view>
 static_assert( std::string_view( jkx::SiegeObjectiveImageJK3MP( false, false ) ) == "icon" );

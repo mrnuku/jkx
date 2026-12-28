@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // This event slot carries Outcast Seeing or Academy's EF_BODYPUSH
 // deadline. Only Academy already sends Seeing in the ordinary snapshot.
 // Never overwrite that newer snapshot with an older presentation event.

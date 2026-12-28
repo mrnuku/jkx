@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void Session_InitArenaHost( idUserInterface *page ) {
 	page->SetStateInt( "create.host.filter", 0 );
 	if ( page->State( ).GetBool( "create.solo" ) ) {

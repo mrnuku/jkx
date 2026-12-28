@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/force/ThrowActor.h"
 
 // Both campaigns require 15 to start. Debit only after collecting receivers.

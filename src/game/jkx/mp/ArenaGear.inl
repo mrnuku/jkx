@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ArenaGear.h"
 #include "HolocronGlow.h"
 #include "../weapon/SaberWrist.h"

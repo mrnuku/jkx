@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Run directly to check dependency review isolation without a running service."""
 import json
 from pathlib import Path

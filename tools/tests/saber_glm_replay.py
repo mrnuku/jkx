@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Replay installed Outcast GLM contact geometry using a recorded JKX skeleton pose."""
 
 import argparse

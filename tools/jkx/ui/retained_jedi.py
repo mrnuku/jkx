@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Classic campaign selection on the retained Single Player page."""
 
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,

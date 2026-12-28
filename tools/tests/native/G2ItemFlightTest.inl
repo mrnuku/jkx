@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ItemFlight.h"
 
 // Launch vertically at 600 under gravity 800. At 500 ms the native body

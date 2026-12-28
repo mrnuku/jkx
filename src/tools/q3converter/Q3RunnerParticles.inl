@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void RunnerVector( idStr &fx, const char *key, const float *v, const char *domain = "box" ) {
 	fx += va( "%s { %s %g,%g,%g,%g,%g,%g } ", key, domain, v[ 0 ], v[ 1 ], v[ 2 ], v[ 3 ], v[ 4 ], v[ 5 ] );
 }

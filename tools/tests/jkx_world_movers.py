@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Probe both SP mover dispatches on Pit and provide MP loopback pose checks."""
 
 import argparse

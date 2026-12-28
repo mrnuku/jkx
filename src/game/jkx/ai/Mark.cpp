@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Campaign AI_Mark1 and AI_Mark2 share weapon sockets, pursuit and
 // component damage. The second model trades the rocket arm for a shield stance.
 #include "../../Game_local.h"

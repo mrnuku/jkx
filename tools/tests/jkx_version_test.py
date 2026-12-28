@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check JKX release identity without creating release tags in the checkout."""
 
 import json

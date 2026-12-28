@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise stationary mount command ownership in both Vulkan loopbacks."""
 
 import argparse

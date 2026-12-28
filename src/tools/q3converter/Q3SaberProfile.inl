@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both Academy versions of WP_SaberSetDefaults share the blade,
 // hilt and sound defaults. Explicit colors from player settings take
 // precedence later, when the equipment is bound.

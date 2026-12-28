@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Material.h"
 #include "../../idlib/math/Math.h" // IWYU pragma: keep (Random.h prerequisite)
 #include "../../idlib/math/Random.h"

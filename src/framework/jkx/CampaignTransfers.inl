@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void Session_PaintTransfer( idUserInterface *gui, const char *name, int now, int total, int elapsed ) {
 	const idLangDict *lang = common->GetLanguageDict( );
 	const int		  rate = Session_TransferRate( now, elapsed );

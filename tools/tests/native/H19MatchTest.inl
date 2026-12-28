@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/hud/Match.h"
 
 static_assert( jkx::BoardHeightMP( 12 ) == 25 && jkx::BoardCapacityMP( 12 ) == 12 );

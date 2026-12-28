@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/SiegeRound.h"
 
 static_assert( jkx::SiegeTimedSideJK3MP( 0, 0 ) == 0 );

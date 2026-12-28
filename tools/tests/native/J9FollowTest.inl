@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Jedi.h"
 
 static_assert( jkx::JediFollowStepJK3MP( 100, 49, 49, true ) == jkx::jediFollowStep_t::Back );

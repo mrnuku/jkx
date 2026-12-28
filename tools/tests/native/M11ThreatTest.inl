@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/script/ScoreThreat.h"
 
 static_assert( jkx::MusicBattleSP( false, false, true, true, false, false, true ) );

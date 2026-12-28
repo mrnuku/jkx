@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../ai/Capture.h"
 #include "../jk3mp/ai/Throw.h"
 #include "../entity/Glass.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The native entity envelope already carries the actor spawn ID and time.
 // Transmit the life and instance too, since neither requires a new actor.
 static void WriteDrainStateMP( idBitMsg &msg, const jkx::drainSampleMP_t &sample ) {

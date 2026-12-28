@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/SaberFlightContact.h"
 
 static_assert( jkx::BlockedDisarmSideSP( jkx::LS_K1_TR ) == 1 );

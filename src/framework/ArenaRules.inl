@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // codemp/ui/ui_main.c datapadMoveData. The MP feeder skips long jump,
 // pull attacks and the SP-only staff kicks. Indices must match RulesMovesMP.
 struct arenaMove_t {

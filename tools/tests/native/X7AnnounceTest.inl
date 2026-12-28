@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Announcements.h"
 
 static_assert( jkx::FlagClipMP( 39, true ) == 47 && jkx::FlagClipMP( 40, true ) == 48 );

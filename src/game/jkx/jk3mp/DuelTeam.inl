@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by mp/Player.cpp. Requests name only a role, never another player.
 #include "../mp/ArenaTeam.h"
 

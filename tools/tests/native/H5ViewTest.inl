@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/gamesys/View.h"
 
 static_assert( jkx::FallTiltSP( 0, 0, false ) == 0 );

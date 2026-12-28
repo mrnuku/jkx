@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/bse/ParticleMath.h"
 
 static_assert( !openq4::bse::RavenExpired( 4.0f, 4.0f ) && openq4::bse::RavenExpired( 4.001f, 4.0f ) );

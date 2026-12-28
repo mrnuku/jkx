@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/NPCSpawn.h"
 
 // SP_NPC_spawner chooses its use callback once. Automatic spawns always

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ai/JediSpawn.h"
 
 static_assert( jkx::JediHealthSP( 87, 500, 2, true, true ) == 87 );

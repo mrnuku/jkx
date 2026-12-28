@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CPU vegetation snapshots. The immutable model owns the topology, as for liquid surfaces.
 #include "TemporalPresentation.h"
 #include "RendererMetrics.h"

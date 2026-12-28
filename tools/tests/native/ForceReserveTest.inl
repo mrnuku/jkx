@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/force/Reserve.h"
 
 static_assert( jkx::ForceMaximumJK3( 0 ) == 100 );

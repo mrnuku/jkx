@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compare native Academy imports against an existing staged campaign without publishing."""
 import argparse
 from contextlib import ExitStack

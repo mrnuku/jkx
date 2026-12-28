@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Retail JNV5 layout from Outcast CNavigator::Save and CNode::Save.
 #ifndef Q3_CONVERTER_WAYPOINTS_H
 #define Q3_CONVERTER_WAYPOINTS_H

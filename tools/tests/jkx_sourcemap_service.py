@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise the JKX service adapter without a checkout, daemon or durable edits."""
 from copy import deepcopy
 import os

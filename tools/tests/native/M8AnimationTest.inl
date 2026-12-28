@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ScriptAnimation.h"
 
 static_assert( jkx::ScriptDurationJK3MP( 1700, true, false, true, false ) == 1000 );

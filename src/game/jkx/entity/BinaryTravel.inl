@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven g_mover's binary decisions feed the native Q4 parametric team.
 // JK2 multiplayer calls G_UseTargets when it arrives, all other variants
 // distinguish all four edges of the movement.

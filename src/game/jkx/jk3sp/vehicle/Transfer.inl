@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Transfer.h"
 
 // G_CanJumpToEnemyVeh considers the rider's current enemy. The enemy's

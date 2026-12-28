@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Shader.h"
 #include <math.h>
 #include <float.h>

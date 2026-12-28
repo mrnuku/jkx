@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ArenaSpecial.h"
 
 static_assert( jkx::SpecialRulesMP( jkx::gameVariant_t::JK2MP, true, false, false, 1 ) == jkx::HOLOCRON_DM );

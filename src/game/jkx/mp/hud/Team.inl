@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Team.h"
 
 // Raven's columns count visible characters. Preserve colour sequences and

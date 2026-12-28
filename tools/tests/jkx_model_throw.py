@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Academy target4 launch and repeated activation in a mixed-title Pit session."""
 import argparse
 from pathlib import Path

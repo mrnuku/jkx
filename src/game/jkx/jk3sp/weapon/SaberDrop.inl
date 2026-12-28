@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // OpenJK's optional dropped-item exchange is separate from WP_SaberDrop.
 // A flying or disarmed saber still belongs to the actor that can recall it.
 namespace jkx {

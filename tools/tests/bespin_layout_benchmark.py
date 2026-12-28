@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Compile and measure one opt-in Bespin layout against an existing frozen grid.
 
 The JSON fixture pins source_map_sha256, grid_sha256 (.lightgrid and

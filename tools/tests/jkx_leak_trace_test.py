@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Analytic cases for the read-only dmap pointfile inspector."""
 from io import StringIO
 import math

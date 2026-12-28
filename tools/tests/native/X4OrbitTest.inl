@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/Orbit.h"
 
 static_assert( jkx::OrbitPowerMP( 0, 0 ) == -1 );

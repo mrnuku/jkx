@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "../../vehicle/VehicleAnimated.h"
 #include "../jk3mp/vehicle/GaugeState.h"

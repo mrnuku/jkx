@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/camera/Interface.h"
 
 static_assert( jkx::CenterDurationSP( false, 1.5f ) == 1500 );

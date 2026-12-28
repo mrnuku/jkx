@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/ai/AttackRoll.h"
 
 static_assert( jkx::RollClearanceJK3( true, false, false ) );

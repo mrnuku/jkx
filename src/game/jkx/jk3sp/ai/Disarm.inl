@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Disarm.h"
 
 static bool ForcedKylePull( const idActor &caster, bool pull ) {

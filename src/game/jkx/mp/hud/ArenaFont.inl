@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../../idlib/LangDict.h"
 #include "../../hud/Text.h"
 #include "../../hud/EditPaint.h"

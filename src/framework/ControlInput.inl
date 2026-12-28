@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ControlCapture.h"
 #include "../sys/KeyEventMetadata.h"
 

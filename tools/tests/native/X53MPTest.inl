@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Beast.h"
 #include "src/game/jkx/jk3mp/ai/Perception.h"
 #include "src/game/jkx/mp/BodyQueue.h"

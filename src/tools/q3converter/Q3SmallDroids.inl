@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven's mouse and remote_sp use a single lower.md3 pose. The remote
 // playerModel in the same NPC file is the seeker, not the practice droid.
 static bool SmallDroidModel( assetSet_t &assets, const char *role, const char *skin, idStr &materials, idStr &path,

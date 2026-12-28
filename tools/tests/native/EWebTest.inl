@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/vehicle/EWebPolicy.h"
 
 static_assert( jkx::EWebUseReady( 100, 100, false, false, false ) );

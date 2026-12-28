@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/hud/CampaignClock.h"
 
 static_assert( jkx::campaignClock_t( 999 ).seconds == 0 );

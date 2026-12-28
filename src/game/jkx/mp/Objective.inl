@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Objective.h"
 #include "../jk3mp/SiegeRound.inl"
 

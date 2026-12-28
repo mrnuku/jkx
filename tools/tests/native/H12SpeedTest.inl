@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/SpeedTrail.h"
 
 static_assert( jkx::SpeedFadeSP( -1 ) == 0 && jkx::SpeedFadeSP( 0 ) == 1 );

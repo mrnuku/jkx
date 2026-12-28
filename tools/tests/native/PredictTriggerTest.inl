@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/PredictTrigger.h"
 
 static_assert( jkx::PredictTriggerMP( true, 1, false, true, false ).push );

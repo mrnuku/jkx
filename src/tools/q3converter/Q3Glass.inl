@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // RE_GetBModelVerts ranks the first four points of each planar face by
 // the sum of squared triangle areas. The viewer picks between the two
 // largest faces at the instant of the break, not during conversion.

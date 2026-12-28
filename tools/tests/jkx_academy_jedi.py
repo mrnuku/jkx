@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify the native Academy combat roster in the shared staged runtime."""
 from pathlib import Path
 import re

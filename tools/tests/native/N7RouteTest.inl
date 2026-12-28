@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/ai/Route.h"
 
 static_assert( jkx::MayUseLastWaypointJK3( 3, 3, 8, 8, false ) );

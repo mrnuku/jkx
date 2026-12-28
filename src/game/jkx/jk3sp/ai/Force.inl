@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../sp/force/Heal.h"
 #include "../../sp/weapon/Trigger.h"
 #include "JediRecovery.h"

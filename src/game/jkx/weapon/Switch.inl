@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The player outlives the weapon being put away. Keep the two PM_Weapon
 // phases here so changing the requested slot never restarts the drop.
 bool idPlayer::WeaponDropping( ) const {

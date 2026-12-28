@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ActorContact.h"
 
 static idCVar cg_shadows( "cg_shadows", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,

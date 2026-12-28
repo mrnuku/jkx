@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compare Outcast and Academy Mine Monster pain and bite clocks in one SP world."""
 import argparse
 from contextlib import ExitStack

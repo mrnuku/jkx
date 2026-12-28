@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void idEntity::Event_ArenaPrint( const char *text ) {
 	if ( !gameLocal.isMultiplayer || !ScriptReceiver( *this ) ) {
 		return;

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Academy's grab command, reciprocal handles and save ownership in both SP titles."""
 import argparse
 from pathlib import Path

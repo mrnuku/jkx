@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ai/Marksman.h"
 
 static_assert( jkx::SpecialistDelayScale( true, 5 ) == 1 );

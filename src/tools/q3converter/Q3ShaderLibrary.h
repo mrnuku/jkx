@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Owned, bounded shader records over an explicitly ordered retail archive set.
 #ifndef __Q3_CONVERTER_SHADER_LIBRARY_H__
 #define __Q3_CONVERTER_SHADER_LIBRARY_H__

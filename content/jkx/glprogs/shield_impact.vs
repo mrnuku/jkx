@@ -1,4 +1,5 @@
 #version 120
+// Copyright (C) 2026 JKX
 varying vec3 modelPosition;
 varying vec3 eyeNormal;
 varying vec3 eyePosition;

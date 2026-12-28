@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Generate the four-variant dashboard from the source index and reviewed outcomes."""
 import argparse
 import sys

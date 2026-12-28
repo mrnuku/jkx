@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void TestNPCProfile( ) {
 	using namespace q3converter;
 	Check( !idStr::Cmp( OutcastInfantryProfile( false, 0, "STOfficer" ), "storm_pair" ) &&

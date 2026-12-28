@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/weapon/ThermalCylinder.h"
 
 static_assert( jkx::ImpactDelayJK3( 0, 2, 0, 700 ) == 0 );

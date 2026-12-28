@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../sp/ShieldImpact.h"
 
 void idPlayerView::AddShieldHit( const idVec3 &worldPoint, int joint ) {

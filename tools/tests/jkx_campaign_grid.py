@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check campaign bake isolation without touching an installed map."""
 from pathlib import Path
 import sys

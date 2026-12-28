@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/bse/CameraShake.h"
 #include "src/game/jkx/gamesys/ViewFeedback.h"
 

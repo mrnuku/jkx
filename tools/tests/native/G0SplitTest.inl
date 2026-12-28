@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/SplitAnimation.h"
 
 static_assert( jkx::MatchSplitSP( true, false, false, true, true, false, true ) );

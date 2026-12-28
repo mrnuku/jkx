@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/UserInfo.h"
 
 static bool CheckR0Admission( ) {

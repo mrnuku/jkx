@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Squad.h"
 #include "src/game/jkx/sp/ai/CombatPoint.h"
 

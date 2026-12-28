@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../jk3mp/LevelChange.inl"
 #include "WorldTarget.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Character.h"
 #include "src/game/jkx/jk3mp/hud/SiegeMenu.h"
 #include "src/game/jkx/mp/SaberLoadout.h"

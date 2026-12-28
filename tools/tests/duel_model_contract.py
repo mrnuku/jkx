@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify live JKX animation lookup and named body surfaces in a Pit duel trace."""
 
 import argparse

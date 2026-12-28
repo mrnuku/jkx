@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Plan completion work from stored reviews. Never update status or infer equivalence."""
 from collections import Counter, defaultdict
 from itertools import combinations

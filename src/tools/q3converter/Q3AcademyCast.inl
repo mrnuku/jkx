@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // SP_NPC_Jedi uses RANDOM before MASTER before TRAINER. The unflagged
 // spawner chooses Jedi or Jedi2 at runtime. Keep that choice on the spawner.
 static const char *AcademyCastRole( const entityView_t &entities, const entityString_t &type, int bits, bool library ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/RoutePolicy.h"
 
 static_assert( jkx::WithinNodeRadius( 99, -17, 10 ) );

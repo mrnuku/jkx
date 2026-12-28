@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Arena material identities survive conversion even when the map uses multiple declarations per shader.
 #ifndef __Q3_CONVERTER_REMAP_H__
 #define __Q3_CONVERTER_REMAP_H__

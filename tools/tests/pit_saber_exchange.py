@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Trace Pit encounters in JKX, with optional Outcast reference runs and explicit clip capture."""
 
 import argparse

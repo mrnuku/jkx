@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void jkxMultiplayerPlayer::PresentDrainMP( ) {
 	if ( !gameLocal.isNewFrame || drainFrame == gameLocal.framenum || !gameLocal.GetLocalPlayer( ) || health <= 0 ||
 		 spectating || IsHidden( ) || predicted.drainPass <= 3 || predicted.drainPass > 6 ||

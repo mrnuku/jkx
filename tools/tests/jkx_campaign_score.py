@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify SP score owners, penalties and per-map save restoration on Pit and Yavin1b."""
 import argparse
 from pathlib import Path

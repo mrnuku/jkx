@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/StaticVisibility.h"
 
 static_assert( jkx::StaticRangeSquaredJK3SP( 0 ) == 8192.0f * 8192.0f );

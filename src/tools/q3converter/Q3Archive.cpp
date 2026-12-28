@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Archive.h"
 #include "../../framework/Unzip.h"
 #include "../../framework/GameDirPolicy.h"

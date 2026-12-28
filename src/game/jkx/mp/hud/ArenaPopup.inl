@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static idUserInterface *popupDocument;
 
 static void DrawArenaPopupMP( bool bot, bool highlight ) {

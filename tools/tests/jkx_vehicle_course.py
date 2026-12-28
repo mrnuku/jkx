@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise native Use and driver handoff on the isolated Academy course."""
 import argparse
 from contextlib import ExitStack

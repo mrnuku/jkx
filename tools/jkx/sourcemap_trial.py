@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Local schema 6 migration and side-by-side JKX qualification. Does not publish."""
 import argparse
 from collections import Counter

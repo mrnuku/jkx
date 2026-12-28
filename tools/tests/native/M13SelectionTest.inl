@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/script/Loadout.h"
 
 static_assert( jkx::LoadoutWeaponJK3( 1, 4 ) && !jkx::LoadoutWeaponJK3( 6, 3 ) );

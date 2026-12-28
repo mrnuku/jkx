@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Outcast supplies the actual Mine Monster rig. Academy retains the AI but
 // does not ship this model. Never substitute a humanoid animation library.
 static bool BuildMineMonster( const char *base, assetSet_t &assets, idStr &out, idStr &sounds, idList<idStr> &owned ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/WelderPolicy.h"
 
 static_assert( jkx::WelderAvailable( jkx::gameVariant_t::JK2SP ) );

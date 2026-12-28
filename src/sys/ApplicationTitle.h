@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 #include "openq4_build_id_generated.h"

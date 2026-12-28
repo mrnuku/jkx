@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/framework/MenuCapture.h"
 
 static_assert( openq4::MenuOwnsPress( openq4::MENU_CAPTURE_FORCE, false, true ) );

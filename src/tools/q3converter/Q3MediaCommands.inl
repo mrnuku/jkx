@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool DispatchMediaCommand( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "roq" ) == 0 ) {
 		ExportRoq( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );

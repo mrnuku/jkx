@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ForceDodge.h"
 
 static_assert( jkx::DodgeWeaponBusyMP( 100, 101, 0, 0 ) );

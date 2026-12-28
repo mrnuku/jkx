@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Recovery.h"
 #include "src/game/jkx/mp/ItemTouch.h"
 #include "src/game/jkx/mp/Pickup.h"

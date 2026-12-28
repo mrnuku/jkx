@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 #include "../jk3mp/NetHealth.h"

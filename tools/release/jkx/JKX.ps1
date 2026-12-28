@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 [CmdletBinding()]
 param([switch]$Setup, [string]$Quake4, [string]$Outcast,
       [ValidateSet('menu','kejim_post','pit','pit2')][string]$Map='menu',

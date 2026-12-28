@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // A cached player mesh may predate the chest binding. Derive the marker
 // from the original rig, independently of skin and bot roster selection.
 static bool GearAsset( flybyMedia_t &media, const char *path, idList<byte> &bytes ) {

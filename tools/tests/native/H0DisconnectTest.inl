@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/hud/Disconnect.h"
 
 static_assert( !jkx::DisconnectWarningMP( 356, 100, 256, false ) );

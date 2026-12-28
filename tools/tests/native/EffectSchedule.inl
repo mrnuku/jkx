@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/bse/EffectSchedule.h"
 
 namespace effectScheduleTest {

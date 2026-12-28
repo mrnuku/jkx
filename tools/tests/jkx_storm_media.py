@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check native storm and sprite conversion against installed retail effects."""
 import argparse
 from contextlib import ExitStack

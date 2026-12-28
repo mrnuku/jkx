@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Validate and project XC decisions. Finding closure does not change outcome scores."""
 from collections import Counter, defaultdict
 import re

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Convert the retail Galak Mech bundle and publish its owned assets to .install."""
 import argparse
 from hashlib import sha256

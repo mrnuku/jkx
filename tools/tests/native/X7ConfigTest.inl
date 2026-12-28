@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/CharacterChoice.h"
 
 static_assert( jkx::VoiceUpdateJK3SP( false, false, true ) == jkx::voiceUpdateJK3SP_t::NONE );

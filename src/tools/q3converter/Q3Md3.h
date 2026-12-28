@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Static MD3 v15 layout follows Raven qfiles.h. No upstream code is imported.
 #ifndef __Q3_CONVERTER_MD3_H__
 #define __Q3_CONVERTER_MD3_H__

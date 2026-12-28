@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise Outcast player jump inputs on the staged Pit map and print measured transitions."""
 import argparse
 from pathlib import Path

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Airborne.h"
 #include "../../ai/ProbeCombat.h"
 

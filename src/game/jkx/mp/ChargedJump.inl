@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ChargedJump.h"
 
 // METROID_JUMP leaves only an explicitly selected Levitation on BUTTON_FORCEPOWER.

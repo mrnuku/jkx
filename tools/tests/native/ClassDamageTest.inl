@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ClassDamage.h"
 
 static_assert( jkx::ArmorPickupAmount( 95, 100, 25 ) == 5 );

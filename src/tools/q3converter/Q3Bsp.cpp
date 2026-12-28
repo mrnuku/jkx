@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Original bounded Raven RBSP reader. See Q3Bsp.h for layout provenance.
 #include "Q3Bsp.h"
 #include "../../idlib/Endian.h"

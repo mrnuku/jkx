@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Run named or automatically populated bots on staged Raven and Academy trails."""
 import argparse
 from collections import Counter

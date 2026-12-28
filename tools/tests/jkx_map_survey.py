@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Survey retail Outcast or Academy BSPs with native scene export and dmap. Never bake or launch a map."""
 import argparse
 import json

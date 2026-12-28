@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ArenaTeam.h"
 
 static_assert( jkx::PickBlueMP( 2, 1, 0, 99 ) );

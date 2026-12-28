@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/vehicle/GaugeState.h"
 static_assert( jkx::ReplayHullReticleJK3MP( 0, true, 0 ) );
 static_assert( jkx::ReplayHullReticleJK3MP( 1, false, 2 ) );

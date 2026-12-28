@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check JKX evidence translation without a retail checkout or a rewritten Git history."""
 from pathlib import Path
 import sys

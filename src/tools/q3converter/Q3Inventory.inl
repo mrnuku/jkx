@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included in the converter namespace after OpenSources. Audit the same
 // ordered archive set and lookup rule used by actual import jobs.
 static bool WriteInventory( idFile &file, const assetSet_t &assets, const idList<idStr> &names,

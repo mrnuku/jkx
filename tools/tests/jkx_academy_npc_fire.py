@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check Academy specialist dispatch with a scripted humanoid in the staged Yavin1b."""
 import argparse
 from pathlib import Path

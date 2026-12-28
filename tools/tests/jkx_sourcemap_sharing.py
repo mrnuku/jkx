@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Independent implementation sharing, including alias and runtime dispatch boundaries."""
 from copy import deepcopy
 from pathlib import Path

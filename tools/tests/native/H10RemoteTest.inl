@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/RepeaterOrb.h"
 
 static_assert( !jkx::RepeaterCaptureJK3MP( false, true, 30 ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Equipment.h"
 #include "ScriptAnimation.h"
 #include "../ItemData.h"

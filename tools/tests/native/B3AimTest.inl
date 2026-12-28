@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotAim.h"
 
 static_assert( jkx::BotLeadUnits( 1000, 0.5f, 200 ) == 108 );

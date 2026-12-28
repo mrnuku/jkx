@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "BotAim.h"
 
 // Both retail arena games use this same deliberately approximate lead.

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Run the native JKX PK3 inventory in isolated workers and validate its reports."""
 import argparse
 from collections import Counter

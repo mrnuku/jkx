@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Publish a converted Pit duelist and its animation library into the existing JKX runtime."""
 
 import argparse

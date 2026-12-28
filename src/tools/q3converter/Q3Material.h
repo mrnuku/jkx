@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Native lit-material planning and declaration output from retained Raven records.
 #ifndef __Q3_CONVERTER_MATERIAL_H__
 #define __Q3_CONVERTER_MATERIAL_H__

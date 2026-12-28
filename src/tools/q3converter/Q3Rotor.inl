@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool RotorCue( idList<mapVolumeCue_t> &cues, int i, const char *key, const idStr &name ) {
 	mapVolumeCue_t cue = { };
 	if ( cues.Num( ) >= 16384 || name.Length( ) >= int( sizeof( cue.shader ) ) ) {

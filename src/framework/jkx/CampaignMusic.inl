@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Outcast main.menu executes music once on open. The retained page can
 // change titles in place, so follow the active campaign across sibling pages.
 static void Session_CampaignMusic( idSoundWorld *world, idUserInterface *page, bool inGame, bool &active ) {

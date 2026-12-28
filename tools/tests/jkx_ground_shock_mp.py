@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Fire a real DEMP2 bolt and charged shell at Academy ground mounts."""
 
 import argparse

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ScriptSound.h"
 
 static_assert( jkx::LocalScriptSoundJK3MP( int( jkx::ScriptSoundJK3MP( true, false, false, true, 1 ) ), 2, 2, 2 ) );

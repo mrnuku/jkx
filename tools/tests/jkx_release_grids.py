@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Prepare matching release lighting through the staged native map worker."""
 
 import argparse

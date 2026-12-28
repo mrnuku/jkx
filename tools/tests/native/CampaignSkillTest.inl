@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/UserInfo.h"
 
 static_assert( jkx::CampaignSkill( 0 ) == 0 && jkx::CampaignMenuHandicap( 0 ) == 100 );

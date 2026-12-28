@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Restore the scene *before* common assets are merged. A fitted, folded or
 // discarded member cannot stand in for its original input. In that case run
 // the scene again and let the normal publication transaction verify it.

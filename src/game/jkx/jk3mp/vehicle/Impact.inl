@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Impact.h"
 #include "Fighter.h"
 #include "../../jk3/vehicle/Fighter.h"

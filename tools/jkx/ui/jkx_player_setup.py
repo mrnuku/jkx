@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Outcast and Academy multiplayer setup artwork beneath the JK bitmap text and pointer."""
 from __future__ import annotations
 

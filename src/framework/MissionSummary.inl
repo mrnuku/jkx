@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The old map has already shut down when the loading GUI is presented.
 // Consume the outgoing summary once, never ask the incoming player for it.
 static void TransferMissionSummaryJK2( idDict &info, idUserInterface *gui ) {

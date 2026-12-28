@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Refresh naming-only references in owned converted content without rebaking.
 
 Geometry, light values, image/audio payloads and grids are preserved. Writes

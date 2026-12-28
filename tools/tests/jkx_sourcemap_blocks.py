@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Evidence and dependency safety tests independent of the live service."""
 from copy import deepcopy
 import json

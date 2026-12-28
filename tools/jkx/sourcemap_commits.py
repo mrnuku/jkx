@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Resolve historical JKX evidence in the parent repository after register extraction."""
 import argparse
 from functools import cache

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/hud/Vehicle.h"
 #include "src/game/jkx/jk3mp/hud/Gauges.h"
 

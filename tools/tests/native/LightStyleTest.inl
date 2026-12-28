@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/LightStylePolicy.h"
 
 static_assert( jkx::LightSwitchEligible( jkx::gameVariant_t::JK2SP, true, false ) );

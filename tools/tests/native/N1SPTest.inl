@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/Gaze.h"
 #include "src/game/jkx/sp/ai/Perception.h"
 #include "src/game/jkx/ai/StormtrooperTactics.h"

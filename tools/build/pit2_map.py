@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the Pit2 variant with the same native map rules as the installer."""
 import argparse
 from contextlib import contextmanager

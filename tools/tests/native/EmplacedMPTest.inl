@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/vehicle/EmplacedPolicy.h"
 
 // The fuse starts at 3000 ms but the red pass ramps over 3200 ms.

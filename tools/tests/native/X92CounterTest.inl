@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/force/Counter.h"
 
 static_assert( jkx::BlockedPushSoundSP( false, false, true, 1, 2999, 3000 ) );

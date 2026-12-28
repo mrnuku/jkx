@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise SP swept trigger contacts, delayed target2 and saved rearm on Pit and Yavin1b."""
 import argparse
 from pathlib import Path

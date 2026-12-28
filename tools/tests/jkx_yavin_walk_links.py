@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check the two sloping floors by Yavin1b's first fallen tree in compiled AAS32."""
 
 import argparse

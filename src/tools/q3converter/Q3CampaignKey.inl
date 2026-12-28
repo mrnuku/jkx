@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by Q3Map.cpp. These are native item and actor fields, not display names.
 static void WriteSupplyGate( mapWriter_t &out, const mapScriptRunner_t &runner ) {
 	out.Text( "\"supply_inventory_name\" \"#str_981114\"\n" );

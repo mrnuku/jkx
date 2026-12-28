@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/weapon/SpecialContactPolicy.h"
 
 // G_CanBeEnemy isolates a private duel before consulting friendly fire.

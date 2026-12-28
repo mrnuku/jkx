@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/ai/BoltPolicy.h"
 #include "src/game/jkx/combat/BoltPolicy.h"
 #include "src/game/jkx/weapon/SpecialContactPolicy.h"

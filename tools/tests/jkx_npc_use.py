@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Trace use-key replies, speech deadlines and script activation on the Pit floor."""
 import argparse
 from pathlib import Path

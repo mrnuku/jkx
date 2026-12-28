@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #ifndef __GAME_JK2_COMBAT_POLICY_H__
 #define __GAME_JK2_COMBAT_POLICY_H__
 

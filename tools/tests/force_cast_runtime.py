@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Outcast Heal and Telepathy or both campaigns' Lightning and recovery."""
 import argparse
 from pathlib import Path

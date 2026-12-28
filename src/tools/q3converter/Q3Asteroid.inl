@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // OpenJK codemp/game/g_trigger.c registers this brush only in Academy MP.
 // The field samples r.mins/maxs directly, not the linked entity's abs bounds.
 static bool WriteAsteroidField( const bspView_t &bsp, mapWriter_t &out, const entityView_t &entities, int i ) {

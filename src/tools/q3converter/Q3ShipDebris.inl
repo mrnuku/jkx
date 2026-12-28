@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CG_CreateSurfaceDebris uses an independent model emitter for each
 // authored lost-part graph. The effect handle may select several MD3s.
 static bool ShipPartMesh( assetSet_t &assets, const idStr &member, idDict &seen, idStr &model, idStr &material ) {

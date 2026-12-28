@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Offline inventory only. Keep the unexpanded ownerdraw names and script
 // entry points for review, including definitions outside the startup lists.
 static bool InventoryMenu( const char *path, const char *text, int length, idFile_Memory &report ) {

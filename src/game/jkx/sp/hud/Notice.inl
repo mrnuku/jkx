@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Notice.h"
 
 // OpenJK added left alignment as an Outcast option. The default retains

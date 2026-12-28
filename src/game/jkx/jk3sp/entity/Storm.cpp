@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
 #include "../../entity/Lightning.h"
 #include "../../entity/WeatherPolicy.h"

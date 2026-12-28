@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify fitted Kejim projectors and their installed XY mask bindings."""
 
 from collections import Counter

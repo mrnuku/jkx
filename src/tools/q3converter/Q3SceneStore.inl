@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Scene exporters open several seekable outputs at once, then promote them
 // in dependency order. Keep the final spelling and a byte range per path.
 // Closed files share one append-only spool until sorted PK4 publication.

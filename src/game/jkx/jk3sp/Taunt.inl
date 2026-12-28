@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "weapon/SaberCombat.h"
 
 void idPlayer::SetTauntAnimJK3( jkx::taunt_t taunt ) {

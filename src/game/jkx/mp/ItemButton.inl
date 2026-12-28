@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // PM_Weapon reads the selected tag separately from GENCMD_USE_*.
 // The HUD can cycle independently of the server between pickups.
 bool jkxMultiplayerPlayer::HasHoldableMP( int tag ) const {

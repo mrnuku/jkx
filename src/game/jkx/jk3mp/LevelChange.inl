@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../framework/GameDirPolicy.h"
 #include "../../mp/MapDatabaseHost.h"
 

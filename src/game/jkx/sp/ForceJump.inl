@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Outcast SP bg_pmove.cpp (PM_CheckJump, PM_GetLandingAnim) and bg_pangles.cpp
 // (PM_AdjustAngleForWallRun), Raven Software. Q4 integrates the resulting velocity.
 #include "../common/gamesys/Animation.h"

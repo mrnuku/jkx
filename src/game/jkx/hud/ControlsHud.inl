@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Controls.h"
 #include "MenuPaint.h"
 #include "SetupHud.inl"

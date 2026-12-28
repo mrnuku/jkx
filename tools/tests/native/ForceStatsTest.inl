@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/force/Stats.h"
 
 static_assert( jkx::CountsForceUseSP( jkx::GAME_JK2, true, false ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/SquadTactics.h"
 
 static_assert( !jk2::OfficerLoss( true, jk2::RANK_CREWMAN ) );

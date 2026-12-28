@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify installed Academy character declarations and opt-in live family swaps."""
 import argparse
 from collections import Counter

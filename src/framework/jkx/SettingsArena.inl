@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 bool idSessionLocal::HandleClassicMultiplayerRequest( idUserInterface *gui, const char *request ) {
 	if ( !idStr::Icmp( request, "multiplayerPanel" ) ) {
 		if ( !gui->State( ).GetBool( "play.classic" ) || gui->State( ).GetBool( "setup.open" ) ) {

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check native saber cut markers and Academy hand and wrist sockets."""
 
 import argparse

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "CharacterPreview.h"
 
 static void CharacterListPaintJK3MP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu, const idStr &item,

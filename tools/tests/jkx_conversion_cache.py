@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify staged native conversion identities and source-free cache replay."""
 
 import argparse

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "../vehicle/Mount.h"
 #include "../entity/Glass.h"

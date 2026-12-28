@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "DeathDrops.h"
 #include "DamagePolicy.h"
 #include "weapon/ThermalDrop.h"

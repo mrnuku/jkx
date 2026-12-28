@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../common/gamesys/WorldSound.h"
 
 // Raven g_vehicles.cpp and SpeederNPC.cpp share one shift deadline for acceleration and rams.

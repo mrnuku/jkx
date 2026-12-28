@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ExportLightCone( assetSet_t &assets, bool item, uint64_t &work, uint64_t &output, idList<idStr> &owned );
 
 // CG_General points env/light_cone along tag_flash's first basis vector.

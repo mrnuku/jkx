@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../force/ThrowImpulse.h"
 #include "../../sp/force/ThrowActor.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included next to the controller's contact pass and native ray tracer.
 static idCVar g_saberInterpolate( "g_saberInterpolate", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_NETWORKSYNC,
 								  "Retry a missed Outcast saber attack from the blade back toward its hilt" );

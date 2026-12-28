@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/DuelReview.h"
 #include "../../../src/game/jkx/jk3mp/DuelResult.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/Investigation.h"
 
 static_assert( !jkx::HostileDanger( jkx::alertLevel_t::DISCOVERED, false, false, false ) );

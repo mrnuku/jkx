@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/entity/Burn.h"
 
 static_assert( !jkx::BurnExpired( false, 1999 ) && jkx::BurnExpired( false, 2000 ) );

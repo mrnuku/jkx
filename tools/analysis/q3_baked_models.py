@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Identify baked world MD3s in a Raven BSP. Read-only inspection; requires NumPy."""
 import argparse
 from collections import defaultdict

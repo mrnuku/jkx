@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ReadSceneFogParameters( const shaderLibrary_t &library, const char *name, uint64_t &remainingWork,
 									float color[ 3 ], float &depth ) {
 	const libraryDefinition_t *definition = library.Definition( library.Find( name ) );

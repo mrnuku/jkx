@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Original bounded geometry conversion, rebuilt from the complete JKX reference.
 #ifndef __Q3_CONVERTER_GEOMETRY_H__
 #define __Q3_CONVERTER_GEOMETRY_H__

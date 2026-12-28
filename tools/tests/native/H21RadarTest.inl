@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/hud/Radar.h"
 
 // Ordinary teammates drop off the disc beyond 80%. Moving vehicles and

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/NPCFire.h"
 #include "src/game/jkx/jk3sp/ai/Infantry.h"
 #include "src/game/jkx/sp/script/Equipment.h"

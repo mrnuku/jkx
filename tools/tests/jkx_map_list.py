@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check the native map whitelist against both release packaging paths."""
 
 from pathlib import Path

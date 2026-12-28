@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Exercise the JKX launcher without starting a game or using retail files."""
 
 import hashlib

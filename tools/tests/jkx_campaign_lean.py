@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Probe SP Use/strafe, a physical switch and Academy dodge holds in the staged game."""
 import argparse
 from pathlib import Path

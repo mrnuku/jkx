@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
 #include "../../../anim/Anim_Library.h"
 #include "Moves.h"

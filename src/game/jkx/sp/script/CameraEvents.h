@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // Literal and computed ICARUS camera orders share the active script thread.

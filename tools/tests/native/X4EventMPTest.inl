@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Use.h"
 #include "src/game/jkx/mp/ClientSound.h"
 #include "src/game/jkx/common/entity/ObjectTrajectory.h"

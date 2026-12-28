@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/renderer/SurfaceVisibility.h"
 

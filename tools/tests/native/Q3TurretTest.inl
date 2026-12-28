@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool TurretField( const char *entity, const char *field ) {
 	const char *end	  = entity ? strstr( entity, "\n}" ) : NULL;
 	const char *match = end ? strstr( entity, field ) : NULL;

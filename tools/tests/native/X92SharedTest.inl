@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/force/Jump.h"
 #include "src/game/jkx/mp/MovementSpeed.h"
 #include "src/game/jkx/mp/Jump.h"

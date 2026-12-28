@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The menu uses repeated names in mutually exclusive visibility groups.
 // Preserve file order and keep the original spelling beside each unique key.
 static bool PlayerSetupLabelsMP( assetSet_t &assets, const idStr &title, const idStrList &labels ) {

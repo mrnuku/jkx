@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/entity/FlybyAttackPolicy.h"
 
 static_assert( jkx::FlybyAttackEnabled( jkx::gameVariant_t::JK2SP, false ) );

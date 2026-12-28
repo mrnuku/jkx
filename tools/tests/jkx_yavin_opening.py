@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Run the authored Academy opening through the mission transition in the staged client."""
 import argparse
 from pathlib import Path

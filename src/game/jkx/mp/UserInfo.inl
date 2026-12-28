@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "UserInfo.h"
 #include "ForceLoadout.h"
 #include "../jk3mp/ClientInfoLog.h"

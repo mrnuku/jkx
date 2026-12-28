@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check campaign key identity, duplicate grants and battery overflow in a mixed-title Pit session."""
 import argparse
 from pathlib import Path

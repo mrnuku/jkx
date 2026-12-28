@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Export and compile the installed Jedi Outcast BSP inventory without loading a map."""
 from __future__ import annotations
 

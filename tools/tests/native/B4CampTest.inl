@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotCamp.h"
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
 

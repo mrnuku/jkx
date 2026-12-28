@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/MapShooterPolicy.h"
 
 static_assert( jkx::SHOOTER_LINK_DELAY_MP == 500 );

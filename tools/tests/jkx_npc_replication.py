@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Academy NPC authority and animation clocks on two staged Vulkan clients."""
 
 import argparse

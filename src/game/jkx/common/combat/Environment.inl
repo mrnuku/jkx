@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 static void DrowningSound( idPlayer &player, int damage ) {
 	const bool academy = player.GetGameTitle( ) == GAME_JK3;

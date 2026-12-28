@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/hud/SiegeMenu.h"
 
 static_assert( jkx::SiegeScrollClickJK3MP( 611, 358, 390 ).delta == 0 );

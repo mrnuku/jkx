@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 constexpr int WPFLAG_IMPERIALOBJ = jkx::BotAttackFlagMP( 1 );
 constexpr int WPFLAG_REBELOBJ	 = jkx::BotAttackFlagMP( 2 );
 

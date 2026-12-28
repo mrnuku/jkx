@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ItemFeedback.h"
 
 void jkx::PlayOpticsCueSP( idPlayer &player, bool enable ) {

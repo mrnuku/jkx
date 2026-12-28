@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Dialogue.h"
 #include "../weapon/SaberBlade.h"
 

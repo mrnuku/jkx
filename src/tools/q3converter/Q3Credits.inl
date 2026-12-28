@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CG_Credits_Init. Both archives provide one English roll, including the
 // Academy language packs which explicitly reference the English copy.
 static idStr CreditName( idStr name ) {

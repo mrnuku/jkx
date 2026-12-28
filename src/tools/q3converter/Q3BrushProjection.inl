@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Classic Q3 texgen discards one world axis. Its vertices can be snapped off
 // the mathematical brush plane, so fit in those original coordinates first.
 struct axialBrushVertex_t {

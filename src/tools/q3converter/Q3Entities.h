@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Bounded immutable index of Raven entity-lump records. Strings borrow BSP bytes.
 #ifndef __Q3_CONVERTER_ENTITIES_H__
 #define __Q3_CONVERTER_ENTITIES_H__

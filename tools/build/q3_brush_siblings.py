@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Qualify Q3 brush siblings against dmap's world triangles before trimming the residual LWO."""
 from collections import defaultdict
 from pathlib import Path

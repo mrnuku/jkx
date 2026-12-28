@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool DispatchWalkIKCommand( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "refresh-walk-ik" ) ) {
 		const idStr stem = args.Argv( 2 );

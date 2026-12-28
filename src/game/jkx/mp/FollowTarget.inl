@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // A retained slot may already have lost its old entity during map change.
 // Keep the spawn ID latched by the spectator, never sample a replacement.
 int idPlayer::RetainedFollowTargetMP( ) const {

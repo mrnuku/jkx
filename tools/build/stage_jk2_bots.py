@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Publish the native Outcast or Academy MP bot roster into the existing JKX stage."""
 import argparse
 import shutil

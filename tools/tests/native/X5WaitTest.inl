@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/script/Wait.h"
 
 static_assert( !jkx::IcarusElapsed( 500, 0.0f, 500 ) );

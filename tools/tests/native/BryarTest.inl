@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/Bryar.h"
 
 static_assert( jkx::BryarPistol( jkx::weapon_t::WP_BRYAR_PISTOL ) );

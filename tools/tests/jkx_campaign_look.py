@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise campaign gaze independently of weapon targeting on Pit and Yavin1b."""
 import argparse
 from pathlib import Path

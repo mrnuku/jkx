@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Academy rail scheduling, lane timing and ICARUS center locks in Pit."""
 import argparse
 from contextlib import ExitStack

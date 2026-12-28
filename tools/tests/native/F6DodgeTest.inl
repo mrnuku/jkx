@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ForceDodge.h"
 
 static_assert( jkx::DodgeAnimMP( jkx::HL_NONE ) == 0 && jkx::DodgeAnimMP( jkx::HL_LEG_RT ) == 0 );

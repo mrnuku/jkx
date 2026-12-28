@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Outcast and Academy share the two death_smoke stages and the scrolling
 // burn texture. Publish the shared material once for all four clients.
 static bool Disintegration( assetSet_t &assets ) {

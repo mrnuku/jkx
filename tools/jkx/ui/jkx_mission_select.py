@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Academy mission selection, briefing, loadout and results on the centered 640 by 480 menu canvas."""
 from __future__ import annotations
 

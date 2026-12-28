@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/SnapshotOwner.h"
 
 static_assert( jkx::SiegeOwnerJK3MP( 0, 1 ) == 0 );

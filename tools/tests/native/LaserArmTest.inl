@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/LaserArmPolicy.h"
 
 static_assert( jkx::LaserArmStep( 0.0f ) == 3.0f );

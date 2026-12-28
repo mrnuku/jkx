@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Disk and CPU addressing for legacy XZ/Y and linear probe atlases.
 #pragma once
 

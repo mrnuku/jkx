@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Outcast effect stages retain their material names. Resolve map inputs from the retail archive.
 static const char probeExplosionMaterial[] =
 	R"mtr(// Outcast gfx/exp/explosion1_a blends between successive images at 3 Hz.

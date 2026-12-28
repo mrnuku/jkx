@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy vehicle weapon graphs are shared by both damage scales and by
 // linked banks. Resolve media once, but emit the binding on every projectile.
 static bool VehicleFireSound( assetSet_t &assets, idLexer &lex, const idStr &effect, idDict &seen, idStr &sounds,

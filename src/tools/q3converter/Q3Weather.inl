@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Keep source order: Raven allocates weather configstrings while spawning.
 // Academy also parses zones on the client after the server frees the entity.
 static const char *WeatherClass( const entityView_t &entities, int i, const mapSettings_t &settings ) {

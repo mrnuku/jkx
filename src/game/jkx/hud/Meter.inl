@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "Meter.h"
 #include "../jk3mp/Siege.h"

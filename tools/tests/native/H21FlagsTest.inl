@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/hud/Flags.h"
 
 static_assert( jkx::FlagStatusMP( false, true, false, true ).x == 2 );

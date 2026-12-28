@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Start with dedicated JKX functions. Keep discovery independent of gameplay scoring."""
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both arena games use g_bot.c. The native converter owns bots.txt and JKB parsing.
 #include "../../../Game_local.h"
 #include "../../../bots/Bot.h"

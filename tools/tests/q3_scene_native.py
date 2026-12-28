@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Qualify native material-bound scene export and dmap with original fixtures.
 
 Requires a matching staged JKX rebuild runtime. Does not stage binaries, touch

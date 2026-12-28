@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check native timing receipts and the BSP benchmark command boundaries."""
 import json
 from pathlib import Path

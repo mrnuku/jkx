@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SaberTrace.h"
 #include "../../jk3sp/Movement.h"
 #include "../../jk3sp/force/SaberPose.h"

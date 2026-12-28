@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/Replica.h"
 
 static_assert( jkx::EnteredReplicaJK3MP( 17, 17, -1, false ) );

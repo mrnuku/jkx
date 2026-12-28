@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ExportHudImageBounded( assetSet_t &assets, idStrList &owned, const idStr &source, idStr &path,
 								   const char *folder, uint64_t byteLimit ) {
 	return BindRetailArt( assets, owned, source, path, byteLimit, folder );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/ai/Jedi.h"
 
 static_assert( jkx::JediJumpGoalJK3MP( false, false, false, false, 0 ) );

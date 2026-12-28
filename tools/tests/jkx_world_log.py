@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Read a delimited console sample without matching echoed commands."""
 import re
 

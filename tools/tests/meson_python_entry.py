@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Exercise portable build dispatch without configuring or modifying real builds."""
 
 import importlib.util

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both campaigns share the Classic overlay and session key routing.
 // The tier menus, rewards and failure actions remain Academy decisions.
 static bool CampaignDatapad( const idPlayer &player ) {

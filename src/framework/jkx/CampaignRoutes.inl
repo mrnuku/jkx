@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // A sibling of the Classic Play page must never re-enter a campaign,
 // even when both titles and both single-player campaigns are installed.
 void idSessionLocal::OpenClassicArenaPage( const idStr &route ) {

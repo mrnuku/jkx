@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/vehicle/EmplacedPolicy.h"
 
 static_assert( int( 150 * jkx::EmplacedDamageScale( true ) ) == 15 );

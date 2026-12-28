@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/script/Motion.h"
 
 static_assert( jkx::ScriptTravelTime( 0.0f ) == 1 && jkx::ScriptTravelTime( 0.351f ) == 351 );

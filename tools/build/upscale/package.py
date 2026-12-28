@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the offline JKX ncnn archive from locally supplied PBRify files."""
 
 import argparse

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/combat/Ledge.h"
 
 static_assert( jkx::LedgeFallLevel( 1.0f, 256.0f ) == 2 );

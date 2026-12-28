@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "Speech.h"
 #include "../gamesys/Face.h"

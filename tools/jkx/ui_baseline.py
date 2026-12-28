@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compare U-campaign UI outputs with the reviewed pre-separation Git trees.
 
 Run explicitly in a development checkout with both revisions available.

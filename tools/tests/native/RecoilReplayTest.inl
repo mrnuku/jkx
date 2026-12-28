@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/Recoil.h"
 
 constexpr bool ReplayViewKickJK3MP( ) {

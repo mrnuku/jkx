@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/Locomotion.h"
 
 // Outcast overrides each axis independently. Clearing the byte restores the

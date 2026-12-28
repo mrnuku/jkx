@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3SourceGrid.h"
 #include "Q3Entities.h"
 #include <float.h>

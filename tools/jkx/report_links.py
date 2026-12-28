@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Source links shared by the tracked reviews and their local expanded editions."""
 import re
 from pathlib import Path

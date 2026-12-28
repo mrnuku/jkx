@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise Academy Wampa attacks or Rancor combat and mutant breath on Yavin1b."""
 import argparse
 from pathlib import Path

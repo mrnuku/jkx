@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy ui_main.cpp: datapadMoveTitleData and datapadMoveData, then
 // ui/datapadmoves.menu. The same move can have a different help string in
 // another stance. Preserve unique references in first-use order.

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise an authored Outcast shuttle guard, a probe and a mouse in one Kejim Post session."""
 
 import argparse

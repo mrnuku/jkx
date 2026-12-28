@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/vehicle/Hull.h"
 
 // An unbanked 200 x 100 x 80 hull centered on Raven's original origin.

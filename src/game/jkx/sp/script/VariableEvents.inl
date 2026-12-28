@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../entity/TargetActions.h"
 #include "../LookEnemy.h"
 #include "TargetName.h"

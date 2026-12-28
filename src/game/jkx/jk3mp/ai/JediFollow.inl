@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // NPC_BSJedi_FollowLeader tries a jump before the ordinary follow
 // decision. Do not let ground steering replace a jump still in progress.
 void jkxNPC::JediFollowJK3MP( ) {

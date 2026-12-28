@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """V7 Academy MP Lambda passenger promotion on the isolated contact fixture."""
 
 import argparse

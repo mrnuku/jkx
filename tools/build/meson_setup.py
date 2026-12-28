@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Portable Meson entry point for the JKX rebuild (Python 3.11+, no PowerShell)."""
 
 from __future__ import annotations

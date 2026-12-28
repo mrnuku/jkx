@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included in namespace jkx by Controls.inl. The local menu supplies
 // choices only. CallVote_f and the server still validate every request.
 static bool ProposalAvailable( ) {

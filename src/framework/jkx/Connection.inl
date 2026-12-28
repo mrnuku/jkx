@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Keep the masked menu value out of command history and process-wide CVars.
 // The deferred connect tears down the old session before it takes ownership.
 void idAsyncClient::QueueJoinPassword( const netadr_t &address, const char *value ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The droid and Wedge bursts pick one of two additive image sequences at
 // birth. The original one-shot shaders run the rocket sequence at different
 // speeds, then both passes terminate in black.

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ActorScale.h"
 
 // Zero is Raven's untouched axis. Native feet-space includes the root

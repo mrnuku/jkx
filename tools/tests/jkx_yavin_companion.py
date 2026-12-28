@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise the actual Academy companion spawner, script state and restoration in the staged map."""
 import argparse
 from math import isclose

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/DroidPain.h"
 
 static_assert( jkx::DroidPain( true, false, 1, 2, true, true ) == jkx::droidPain_t::Spin );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ArenaVoteTargets.h"
 #include "../gamesys/CommandSubject.h"
 #include "Rotation.h"

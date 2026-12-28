@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // These are rendering presets, not measured properties of the original art.

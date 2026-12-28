@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 {
 	using variant = jkx::gameVariant_t;
 	static_assert( jkx::CampaignSpeedScale( 0, 0 ) == 1.0f );

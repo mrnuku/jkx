@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Travel from Pit2 to a named start appended to Pit in the isolated SP profile."""
 import argparse
 import filecmp

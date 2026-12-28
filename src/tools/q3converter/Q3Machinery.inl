@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ExportMachineryRig( const char *base, const idStr &stem, bool ion, float scale, idStr &def, uint64_t &work,
 								uint64_t &output, idList<idStr> &owned ) {
 	const char *mesh	 = ion ? "models/map_objects/imp_mine/ion_cannon.glm" : "models/map_objects/cairn/welder.glm";

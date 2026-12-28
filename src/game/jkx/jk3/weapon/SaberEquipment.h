@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "../../weapon/SaberProfile.h"
 #include "../../weapon/HiltAttack.h"

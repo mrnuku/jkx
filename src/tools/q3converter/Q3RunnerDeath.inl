@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The probe's timeout and independent Artus debris share the small
 // smoke graph. Each moving piece owns its own distance sampler.
 static bool RunnerSmokeTrail( flybyMedia_t &media, const runnerStage_t &stage, const idStr &smoke, bool arena ) {

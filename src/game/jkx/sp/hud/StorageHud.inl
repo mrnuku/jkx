@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void BindStorage( const jkx::controls_t &controls ) {
 	const jkx::storagePage_t &state = controls.storage;
 	idUserInterface			 &doc	= *controls.document;

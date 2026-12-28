@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../weapon/ThermalCylinder.h"
 #include "../weapon/ThermalShockwave.h"
 

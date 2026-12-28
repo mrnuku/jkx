@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The three disruptor impacts have identical cylinder blocks in the
 // two games. The thermal bundle already owns gfx/misc/shockwave.
 static bool DisruptorCylinder( idLexer &lex, idStr &output, int index ) {

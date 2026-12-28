@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Radar.h"
 #include "../../../Projectile.h"
 #include "../../gamesys/Projection.h"

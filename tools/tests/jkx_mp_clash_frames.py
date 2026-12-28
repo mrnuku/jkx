@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify the JK2MP single-flare rule without running a match."""
 import unittest
 

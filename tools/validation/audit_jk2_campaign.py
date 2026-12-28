@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Inventory the retail Outcast campaign without launching either game."""
 
 import argparse

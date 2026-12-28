@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ArenaChat.h"
 
 static_assert( jkx::ArenaChatMP( jkx::gameVariant_t::JK2MP ) && jkx::ArenaChatMP( jkx::gameVariant_t::JK3MP ) );

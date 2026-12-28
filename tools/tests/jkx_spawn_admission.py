@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise campaign spawner admission through native events on Pit."""
 import argparse
 from pathlib import Path

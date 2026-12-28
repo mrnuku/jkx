@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check Pit's duelist spawn health at each Outcast difficulty in one staged run."""
 
 import argparse

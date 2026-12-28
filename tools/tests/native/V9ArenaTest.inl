@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/vehicle/Fighter.h"
 
 static_assert( jkx::FighterDisabledJK3MP( true, false, false, 0 ) );

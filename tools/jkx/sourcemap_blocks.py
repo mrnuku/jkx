@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Versioned JKX source block identities. Candidate indexes are never evidence."""
 from __future__ import annotations
 

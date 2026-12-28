@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../weapon/SaberPickup.h"
 #include "../../weapon/SaberWrist.h"
 #include "../../mp/DeadSaber.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // Raven's Outcast AI_Stormtrooper.cpp, NPC_CheckEnemyStealth and NPC_BSST_Attack.

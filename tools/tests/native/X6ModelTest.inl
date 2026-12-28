@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/hud/Model.h"
 
 static_assert( jkx::HudModelLightMP( false ) == 182.f / 255.f );

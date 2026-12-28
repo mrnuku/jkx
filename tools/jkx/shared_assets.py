@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the portable JKX source identity table from ordered retail archives."""
 import argparse
 import sys

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // OpenJK's developer menu uses JPEG, TGA, PNG in that order. The normal

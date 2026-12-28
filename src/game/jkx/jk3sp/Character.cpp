@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Jedi Academy SP g_client.cpp G_InitPlayerFromCvars and ui_main.cpp UI_SetSexandSoundForModel.
 #include "../../../idlib/precompiled.h"
 #pragma hdrstop

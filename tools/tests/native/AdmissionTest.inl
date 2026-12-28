@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/Admission.h"
 
 static_assert( !jkx::TooManyConnectionsJK3MP( 3, 3 ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/weapon/SaberActivation.h"
 
 static_assert( jkx::StaffCycleJK3SP( 0, 7, 7, false ) == 1 );

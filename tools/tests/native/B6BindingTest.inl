@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ai/BotObjectiveBinding.h"
 
 static_assert( jkx::BotAttackFlagMP( 1 ) == 0x100000 );

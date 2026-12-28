@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/RocketLock.h"
 
 static_assert( jkx::rocketLock_t::Size( 0, 0 ) == 38 );

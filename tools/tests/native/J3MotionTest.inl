@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/JediMotionPolicy.h"
 
 static_assert( jkx::JediOpeningPossible( jkx::jediOpening_t::Flip, 400, true, 1 ) );

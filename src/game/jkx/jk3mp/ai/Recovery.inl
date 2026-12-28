@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Recovery.h"
 #include "../../mp/ItemTouch.h"
 #include "../../mp/Pickup.h"

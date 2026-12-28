@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Lean.h"
 #include "../common/gamesys/Animation.h"
 #include "../gamesys/PlayerAnimation.h"

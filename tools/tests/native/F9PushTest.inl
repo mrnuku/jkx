@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/PushPolicy.h"
 
 static_assert( jkx::PushFlightJK3MP( jkx::pushReceiver_t::JumpPad, true, false ) );

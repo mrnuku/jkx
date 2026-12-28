@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/SaberFeedback.h"
 #include "src/game/jkx/mp/PrivateDuel.h"
 

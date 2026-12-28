@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/hud/Flags.h"
 
 // Following the other team inverts both indicator meanings. The

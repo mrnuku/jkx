@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/entity/TargetPolicy.h"
 
 static_assert( jkx::DelayWait( false, 0, 3 ) == 3 );

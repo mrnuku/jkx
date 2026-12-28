@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/hud/Chat.h"
 
 static_assert( jkx::AcceptChatMP( false, false ) && jkx::AcceptChatMP( true, true ) );

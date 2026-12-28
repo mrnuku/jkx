@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the NetRadiant model import library with the MD5 section-reader correction."""
 
 import argparse

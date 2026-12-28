@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void ExportIcarusSound( const char *base, const char *member, const char *stem ) {
 	// Animation jobs can reuse the canonical media path, never an arbitrary
 	// destination directory supplied by a job or console argument.

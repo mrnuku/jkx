@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Select original Kejim corridor render triangles and collision without reprojecting UVs."""
 import re
 import struct

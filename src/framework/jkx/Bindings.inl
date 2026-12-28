@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // controls.menu orders the same commands differently in the two campaigns.
 // Keep the visual index out of the key table. Only bind known native actions.
 static const int campaignControlRows = 6 * 15 + 12;

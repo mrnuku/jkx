@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Compare native PK3 shader reads with Python ZIP/SHA-256, without extracting assets."""
 from __future__ import annotations
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Troop.h"
 #include "../../ai/CeilingTurret.h"
 #include "../../ai/PortableSentry.h"

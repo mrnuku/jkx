@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // A shader lump includes compiler bevels and collision-only brush sides.
 // Only rendered surfaces request image stages from the material exporter.
 static bool NeedsSceneMaterial( const bspSurface_t &surface, const bspShader_t &shader ) {

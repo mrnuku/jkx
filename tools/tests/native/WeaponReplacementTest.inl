@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CG_OutOfAmmoChange searches campaign and arena inventories in different orders.
 static constexpr bool CheckReplacements( bool academy ) {
 	using namespace jkx;

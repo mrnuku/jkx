@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify SP checkpoint Use callbacks run before native capture on both campaigns."""
 import argparse
 from pathlib import Path

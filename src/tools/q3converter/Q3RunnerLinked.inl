@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static idStr RunnerSparkBinding( const runnerStage_t &call, bool academy ) {
 	return va( "effect \"call\" { ravenBurst %scount %g,%g start %g,%g ", academy ? "ravenAcademyCount " : "",
 			   call.count[ 0 ], call.count[ 1 ], call.delay[ 0 ] * .001f, call.delay[ 1 ] * .001f );

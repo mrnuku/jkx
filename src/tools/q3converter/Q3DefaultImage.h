@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy BSP renderer behavior for an unresolved implicit shader.
 #pragma once
 #include "Q3Material.h"

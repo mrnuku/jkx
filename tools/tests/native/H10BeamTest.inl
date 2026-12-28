@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/Disruptor.h"
 
 static_assert( jkx::ConcussionRings( 0 ) == 0 );

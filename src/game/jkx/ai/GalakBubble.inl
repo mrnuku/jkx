@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 jkxGalakMech::~jkxGalakMech( ) {
 	StopLaser( );
 	ClearShield( );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Animation.h"
 #include "src/game/jkx/mp/BodyQueue.h"
 #include "src/game/jkx/mp/Pain.h"

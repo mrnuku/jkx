@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check the staged NetRadiant importer against the two converted Kejim turret meshes."""
 
 import ctypes as c

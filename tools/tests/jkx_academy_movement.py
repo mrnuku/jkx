@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Probe JK3SP movement with real commands and temporary collision fixtures on Yavin1b."""
 import argparse
 from pathlib import Path

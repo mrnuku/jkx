@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/client/EffectLifetime.h"
 #include "../../../src/game/jkx/entity/MoverEffects.h"
 

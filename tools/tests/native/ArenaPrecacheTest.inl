@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ArenaPrecache.h"
 
 constexpr bool ArenaPrecacheMP( ) {

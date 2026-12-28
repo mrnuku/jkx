@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Protect custom staged bot definitions during a native roster refresh."""
 from pathlib import Path
 from hashlib import sha256

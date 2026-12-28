@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void ProcAreaInfo( const idCmdArgs &args ) {
 	const char				*crcArg = args.Argv( 3 );
 	char					*end;

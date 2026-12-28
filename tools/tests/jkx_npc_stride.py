@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Measure forward NPC gait periods from ankle motion in the staged Kejim lane."""
 import argparse
 from contextlib import ExitStack

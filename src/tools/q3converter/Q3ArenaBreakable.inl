@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ArenaBrushInt( const entityView_t &entities, int i, const char *key, int &value ) {
 	float scalar = 0;
 	bool found;

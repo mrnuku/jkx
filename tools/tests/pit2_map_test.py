@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify the Pit2 entity recipe against the installed converted Pit."""
 import re
 import sys

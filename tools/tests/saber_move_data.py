@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compare the SDK move table with Outcast SP and resolve its clips on staged duelists."""
 import argparse
 from pathlib import Path

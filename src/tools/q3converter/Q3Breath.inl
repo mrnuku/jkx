@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static const char campaignBreathRoot[] = "jk3/misc";
 
 static const char *BreathSuffix( bool bubbles, bool campaign ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ItemFlight.h"
 
 // A halfway collision in a 30 ms frame starts a new limb segment 25 ms

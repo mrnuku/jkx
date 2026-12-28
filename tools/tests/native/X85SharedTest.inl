@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/combat/BoltPolicy.h"
 
 static_assert( jkx::MAX_BOLT_ENTITIES == 128 );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CG_RoffNotetrackCallback allows a cut and a lens command on one frame.
 struct cameraNote_t {
 	bool  cut		  = false;

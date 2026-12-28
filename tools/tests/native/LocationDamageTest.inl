@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/DamagePolicy.h"
 
 static_assert( jkx::RegionDamage( 7, 1 ) == 2 );

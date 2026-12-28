@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify standalone Outcast X-wing flight on a fresh Pit without loading an escort map."""
 import argparse
 from contextlib import ExitStack

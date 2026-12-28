@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Bake and reload an all-live compiled Kejim scene in a disposable JKX test profile."""
 
 import argparse

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Proc.h"
 #include "../../idlib/Lexer.h"
 #include "../../renderer/RenderWorld.h"

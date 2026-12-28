@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/hud/MenuFocus.h"
 
 static_assert( jkx::SaberFocusJK3( 124, 456, 0, 0, true ) == 7 );

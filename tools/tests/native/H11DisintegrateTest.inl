@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/entity/Burn.h"
 
 static_assert( jkx::BurnIntensity( jkx::BurnDistance( 1000, 2024 ) ) == -1 );

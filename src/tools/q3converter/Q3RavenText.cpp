@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Skeletal.h"
 #include "Q3RavenGroup.h"
 #include "../../idlib/Lexer.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Authored Raven light records. No fitting, visibility or renderer dependency.
 #ifndef __Q3_CONVERTER_LIGHTS_H__
 #define __Q3_CONVERTER_LIGHTS_H__

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #ifndef ID_DEDICATED
 
 bool idSessionLocal::AcceptCampaignSlot( const idStr &slot, ID_TIME_T stamp, int title, idDict &titles ) {

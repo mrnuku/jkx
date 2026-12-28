@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Squad.h"
 #include "Group.h"
 #include "Infantry.h"

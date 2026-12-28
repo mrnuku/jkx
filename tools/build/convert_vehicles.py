@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Stage native Academy vehicle declarations and skin batches without touching campaign maps."""
 import argparse
 from hashlib import sha256

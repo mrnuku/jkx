@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Offline checks for retail layer selection and developer extraction precedence."""
 
 from pathlib import Path

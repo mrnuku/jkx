@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "Sentry.h"
@@ -6,9 +7,6 @@
 #include "../weapon/SaberBlade.h"
 #include "../../mp/match/MatchDeadline.h"
 #include "ImperialProbe.h"
-
-// Copyright (C) 2026 DarkMatter Productions
-
 
 CLASS_DECLARATION( jkxNPC, jkxSentry )
 EVENT( EV_Activate, jkxSentry::Event_UseSentry )

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // A job key identifies one logical product. A format owner can emit several
 // physical files for it (e.g. geometry, declaration and skin for one mesh).
 enum conversionTier_t {

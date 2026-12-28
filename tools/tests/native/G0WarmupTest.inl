@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk2mp/Warmup.h"
 
 static_assert( jkx::WarmupJK2MP( GAME_DM, true, 20 ) );

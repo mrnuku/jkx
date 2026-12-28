@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise dashboard scoring without requiring local retail trees."""
 from collections import Counter
 from copy import deepcopy

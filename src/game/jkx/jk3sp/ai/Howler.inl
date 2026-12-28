@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "BoltPolicy.h"
 #include "../../ai/AlertEvents.h"
 #include "../../sp/ai/NavigationJump.h"

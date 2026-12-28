@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Validate the native campaign audit in the existing isolated JKX profile."""
 import argparse
 from collections import Counter

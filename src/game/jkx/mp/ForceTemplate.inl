@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ForceMenu.h"
 
 static jkx::forceMenu_t *EditingForceMP( );

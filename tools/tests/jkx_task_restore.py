@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise campaign joins, nested INSERT, removal and pending actor events across a save."""
 import argparse
 from pathlib import Path

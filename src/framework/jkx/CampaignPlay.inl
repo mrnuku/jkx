@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void Session_PublishClassicPlay( idUserInterface *page ) {
 	const bool jk = !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
 					!idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );

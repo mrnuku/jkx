@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 constexpr bool RocketPullMaskTest( ) {
 	jkx::enhancementSampleMP_t caster = { };
 	caster.life						  = 1;

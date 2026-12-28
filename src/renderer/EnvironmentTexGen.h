@@ -1,4 +1,4 @@
-// Copyright (C) 2026 DarkMatter Productions. GPL-3.0-or-later.
+// Copyright (C) 2026 JKX. GPL-3.0-or-later.
 #pragma once
 
 // Raven's renderer samples a 1024-entry table with both endpoints.

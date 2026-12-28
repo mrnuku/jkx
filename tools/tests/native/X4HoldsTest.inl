@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/Capture.h"
 #include "../../../src/game/jkx/sp/script/AnimationHold.h"
 

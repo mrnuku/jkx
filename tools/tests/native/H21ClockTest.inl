@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/hud/SiegeClock.h"
 
 static_assert( jkx::SiegeClockSecondsJK3MP( 9050, 60000, true, 0, -1 ) == 9 );

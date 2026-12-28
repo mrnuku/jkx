@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../ai/JediTactics.h"
 #include "BobaDust.inl"
 #include "../../common/gamesys/WorldSound.h"

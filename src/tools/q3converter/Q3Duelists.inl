@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void ResolveRebornSkin( assetSet_t &assets, const idStr &model, idStr &skin ) {
 	// G_SetG2PlayerModel leaves the GLM materials active when skin registration fails.
 	// Academy's legacy Reborn GLM embeds the same forc_* materials as model_default.

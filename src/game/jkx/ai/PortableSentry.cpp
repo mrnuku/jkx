@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "PortableSentry.h"
 #include "../../ai/AI_Manager.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/Arm.h"
 #include "src/game/jkx/mp/Pose.h"
 

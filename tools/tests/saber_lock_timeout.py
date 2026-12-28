@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Qualify Jedi lock timeout, pressure, release and the winner's follow-up in Pit."""
 import argparse
 import math

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify the Academy RBSP UV seam, compiled materials and cinematic equipment."""
 import argparse
 import re

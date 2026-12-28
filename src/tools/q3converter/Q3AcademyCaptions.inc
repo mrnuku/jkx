@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Stable Yavin localization slots in #str_91100000 order.
 YAVIN_CAPTION( "yavin1", "01PIL001" )
 YAVIN_CAPTION( "yavin1", "01ROP001" )

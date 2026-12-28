@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included inside namespace jkx in Controls.inl. Raven's s_volume is
 // effects gain. Quake 4's identically named control is the master.
 static idCVar *SetupSoundCVar( int row ) {

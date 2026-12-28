@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both MP games send the activation offset in the shader state, not the
 // time a client connects or receives it. Only the map entity number and
 // original server time need to cross the wire; the map owns the names.

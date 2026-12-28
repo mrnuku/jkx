@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool WriteFlyby( mapWriter_t &out, const mapSettings_t &settings, int i, flybyKind_t kind ) {
 	const entityView_t &entities	= *settings.entities;
 	float				origin[ 3 ] = { };

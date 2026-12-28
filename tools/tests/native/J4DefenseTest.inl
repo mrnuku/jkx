@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ai/JediDefense.h"
 
 static_assert( jkx::JediBusyBypassSP( false, true ) && !jkx::JediBusyBypassSP( true, true ) );

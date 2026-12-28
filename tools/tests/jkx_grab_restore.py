@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Resume both Academy Kyle grapples across save/load with active saber controllers."""
 import argparse
 from pathlib import Path

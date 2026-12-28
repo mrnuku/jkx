@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // TestIcarusMissionFailure: the inherited status ordinals use the same
 // localized reason as explicit failures, but must not end the mission.
 {

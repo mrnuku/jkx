@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify campaign score startup on the staged native sound world, with output muted."""
 import argparse
 from pathlib import Path

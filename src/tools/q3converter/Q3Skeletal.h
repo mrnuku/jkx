@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #ifndef __Q3_CONVERTER_SKELETAL_H__
 #define __Q3_CONVERTER_SKELETAL_H__
 

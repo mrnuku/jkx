@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../weapon/JK2CombatPolicy.h"
 #include "JediTactics.h"
 #include "../gamesys/Taunt.h"

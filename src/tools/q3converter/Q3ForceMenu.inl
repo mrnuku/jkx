@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The first 18 references follow the MP power indices. Outcast splits
 // these labels across strip packages, while Academy uses one menu table.
 static bool ExportForceLabels( assetSet_t &assets, bool academy, idStrList &owned, bool campaign = false ) {

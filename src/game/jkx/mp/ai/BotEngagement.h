@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "../Holdable.h"
 #include "../../jk2mp/ai/BotTactics.h"

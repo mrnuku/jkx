@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy uses the same modal input owner as the arena Force editor.
 // The two drafts are mutually exclusive. Escape and map shutdown discard both.
 #include "SaberMenu.h"

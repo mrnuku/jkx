@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool SourceAngles( const entityView_t &entities, int i, float *angles ) {
 	bool found;
 	return entities.Vector( i, "angles", angles, found ) &&

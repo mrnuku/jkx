@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../sp/camera/MatrixFocus.h"
 #include "Transfer.h"
 

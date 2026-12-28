@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 struct outputNamespace_t {
 	bool		academy		= false;
 	bool		stageRoster = false;

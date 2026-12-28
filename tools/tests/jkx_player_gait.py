@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Measure SP player gaits and saber speed from staged testMission samples."""
 import argparse
 from pathlib import Path

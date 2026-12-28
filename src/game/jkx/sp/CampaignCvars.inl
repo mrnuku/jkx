@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "CampaignCvars.h"
 #include "../jk3sp/script/Prisoner.h"
 

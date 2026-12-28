@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Sample current Pit model poses through the staged JKX contact query."""
 
 import argparse

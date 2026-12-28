@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise the Classic campaign failure gates on the staged Vulkan client."""
 
 import argparse

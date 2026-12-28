@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Reference compiler profile fixtures. No retail sources or compilers required."""
 from pathlib import Path
 import sys

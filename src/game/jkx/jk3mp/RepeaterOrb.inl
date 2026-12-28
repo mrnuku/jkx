@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Refraction.h"
 
 static idCVar cg_repeaterOrb( "cg_repeaterOrb", "0", CVAR_GAME | CVAR_BOOL | CVAR_NOCHEAT,

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
 								const mapScriptRunner_t &runner, const char *role );
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // JK2MP has ordinary target routing, but no matching inactive flag.
 static bool SupportsInactiveFlag( const idEntity &entity ) {
 	const jkx::gameVariant_t variant = jkx::GameVariant( entity.GetGameTitle( ), gameLocal.isMultiplayer );

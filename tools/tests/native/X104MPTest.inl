@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/vehicle/Hyperspace.h"
 static_assert( jkx::ForcedHeadingJK3MP( 100, 0, 100, true ) == jkx::forcedHeadingMP_t::None );
 static_assert( jkx::ForcedHeadingJK3MP( 100, 0, 101, true ) == jkx::forcedHeadingMP_t::Boundary );

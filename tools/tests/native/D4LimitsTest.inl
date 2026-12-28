@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ArenaVoteLimits.h"
 
 // OpenJK's order is also the numeric server command ABI. Toggling twice

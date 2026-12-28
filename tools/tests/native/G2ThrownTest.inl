@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/entity/ObjectImpact.h"
 
 // A rebound a quarter of the way through the last tick has 75 ms left

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Review held outcomes independently from implementation scores and sharing."""
 from collections import defaultdict
 import hashlib

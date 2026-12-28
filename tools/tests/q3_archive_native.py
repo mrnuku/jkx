@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Exercise the production PK3 adapter and engine unzip code with generated ZIPs."""
 from __future__ import annotations
 

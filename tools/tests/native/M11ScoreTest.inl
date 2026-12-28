@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/script/ScoreTiming.h"
 
 // An isolated exit is legal on either side of its authored time. The

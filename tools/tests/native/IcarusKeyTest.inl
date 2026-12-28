@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void TestIcarusSecurityKey( ) {
 	unsigned char	  bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int				  offset	   = 8;

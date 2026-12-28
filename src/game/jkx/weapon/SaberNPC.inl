@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SaberNPC.h"
 #include "../jk3mp/SaberAttack.h"
 

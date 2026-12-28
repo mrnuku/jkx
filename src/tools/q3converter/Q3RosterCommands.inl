@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3MenuAudit.inl"
 
 static bool DispatchRosterCommand( const idCmdArgs &args ) {

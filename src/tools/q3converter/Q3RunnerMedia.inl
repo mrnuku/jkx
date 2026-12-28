@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3RunnerDeath.inl"
 #include "Q3RunnerLinked.inl"
 

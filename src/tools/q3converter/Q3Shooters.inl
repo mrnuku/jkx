@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool WriteWorldUseCallback( mapWriter_t &out, const mapSettings_t &settings, int i ) {
 	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
 		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];

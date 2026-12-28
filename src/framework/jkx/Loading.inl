@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The outgoing game's identity is still available before InitGame clears
 // the connection. Pure servers already display a cancellable wait box.
 bool idSessionLocal::NotifyArenaMapChange( bool inGame, bool deferred, int current, int incoming, bool pureWait ) {

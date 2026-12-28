@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Publish the JKX Windows entry points from Meson's linked executables."""
 
 import argparse

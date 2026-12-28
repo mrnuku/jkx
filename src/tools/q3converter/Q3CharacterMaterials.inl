@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy's customSkin references three ordinary Raven skins relative to
 // the actor directory. Preserve the retail head, torso, lower ordering.
 static bool ReadSkeletalSkin( assetSet_t &assets, const char *member, idList<ravenSkinEntry_t> &skin ) {

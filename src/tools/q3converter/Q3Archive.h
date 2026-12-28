@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Scoped retail PK3 access, using the engine's existing unzip implementation.
 #ifndef __Q3_CONVERTER_ARCHIVE_H__
 #define __Q3_CONVERTER_ARCHIVE_H__

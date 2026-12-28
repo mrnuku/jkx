@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both retail archives contain the same env/targ_beam_impact.
 static const char targetFlares[] = R"fx(
 spawner "dot" { count 1,1

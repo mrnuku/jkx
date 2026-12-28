@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the pinned Windows NetRadiant editor and its model-loading modules with DWARF."""
 
 import argparse

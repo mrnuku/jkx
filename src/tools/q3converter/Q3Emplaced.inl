@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static idStr GunStem( const char *scene, bool web ) {
 	return scene ? idStr( scene ) + ( web ? "_eweb" : "_emplaced" ) : idStr( CampaignGun( web ) );
 }

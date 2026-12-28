@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 
 
 // Campaign item records retain the original gfx/hud icon name. Give them

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void ConvertMaterial( const idCmdArgs &args ) {
 	if ( !idGameDirPolicy::IsPortableSegment( args.Argv( 5 ) ) ) {
 		common->Warning( "jkxQ3Convert: material output stem must be one portable filename segment" );

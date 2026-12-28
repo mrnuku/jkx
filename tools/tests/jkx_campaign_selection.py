@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise Academy campaign exits and menu input on the staged Yavin1b."""
 import argparse
 import json

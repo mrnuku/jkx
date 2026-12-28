@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Outcast gait commands in staged SP and MP model declarations."""
 
 import argparse

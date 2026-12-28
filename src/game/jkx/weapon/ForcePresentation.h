@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "../../ai/AI_Manager.h"
 #include "../force/Powers.h"

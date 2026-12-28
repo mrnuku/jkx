@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/gamesys/Target.h"
 
 static_assert( jkx::CrosshairIndex( false, 1 ) == 1 && jkx::CrosshairIndex( false, 10 ) == 0 );

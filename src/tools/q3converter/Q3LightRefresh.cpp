@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Map.h"
 #include "Q3Lights.h"
 #include "../../idlib/Lexer.h"

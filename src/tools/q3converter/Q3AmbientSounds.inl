@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // AS_PlayAmbientSet uses a single name table, even when a trigger picks
 // a localSet or bmodelSet. The listener is the source, so no local radius
 // or moving object attenuation applies to these sound shaders.

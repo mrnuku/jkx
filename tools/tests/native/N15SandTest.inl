@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/SandPolicy.h"
 static_assert( jkx::SandScore( 2500, 40000 ) == -37500 );
 static_assert( jkx::SandScore( 40000, 40000 ) == 0 );

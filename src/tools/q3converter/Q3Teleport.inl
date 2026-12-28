@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both MP clients use mp/spawn for arrival and departure, including ordinary
 // respawns on maps with no teleport brush. Each line traces its own endpoint.
 static bool TeleportCue( idList<mapVolumeCue_t> &cues, const char *key, const idStr &name ) {

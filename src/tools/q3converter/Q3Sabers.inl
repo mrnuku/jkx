@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3SaberProfile.inl"
 
 // Match idSoundShader::SetDefaultText under the extensionless decl key.

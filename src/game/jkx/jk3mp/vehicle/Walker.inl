@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Walker.h"
 #include "../../vehicle/Movement.h"
 #include "../../vehicle/WalkerPose.h"

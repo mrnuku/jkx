@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Replay both campaign platforms and airborne pickups across one Pit save."""
 
 import argparse

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/movement/HullClearance.h"
 
 static_assert( jkx::CheckSpawnFloor( true, false, 0 ) );

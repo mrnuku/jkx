@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // The legacy wristcomm supplies objective events and the non-retained

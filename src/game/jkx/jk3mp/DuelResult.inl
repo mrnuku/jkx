@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Duel results settle at review, except for Academy's immediate Power Duel death awards.
 #include "DuelResult.h"
 #include "../mp/ArenaTeam.h"

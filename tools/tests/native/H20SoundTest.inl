@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Announcements.h"
 
 static constexpr bool CheckLocalWarningsMP( ) {

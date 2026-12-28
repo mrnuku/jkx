@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/imagetools/ImageTools.h"
 #include "src/idlib/containers/List.h"
 

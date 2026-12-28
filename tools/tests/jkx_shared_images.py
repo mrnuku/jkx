@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise both retail image resolvers against the same staged installation."""
 import argparse
 from hashlib import sha256

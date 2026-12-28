@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The controller snapshots both poses before either player's guard changes.
 static int GuardStrengthJK3MP( const heldBlade_t &blade, bool attack ) {
 	const jkxMultiplayerPlayer &player = *static_cast<jkxMultiplayerPlayer *>( blade.actor.GetEntity( ) );

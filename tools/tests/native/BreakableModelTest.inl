@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/entity/BreakablePolicy.h"
 
 static_assert( jkx::ModelUse( 32, false ) == jkx::modelUse_t::BREAK );

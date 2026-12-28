@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compare a fresh loose-input dmap with setup's retained packed-input compilation."""
 
 import argparse

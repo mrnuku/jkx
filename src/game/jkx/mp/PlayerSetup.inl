@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included beside the Force and saber editor commands.
 #include "SetupLayout.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Disruptor.h"
 #include "DisruptorSmoke.h"
 #include "ThermalShockwave.h"

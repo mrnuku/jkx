@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/script/FramePolicy.h"
 
 static_assert( jkx::FastModelFrameSP( 99, 15 ) == 0 && jkx::FastModelFrameSP( 100, 15 ) == 1 );

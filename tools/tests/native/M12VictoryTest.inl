@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/Victory.h"
 
 static_assert( jkx::VictoryOwner( false, false, false ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/force/Persistence.h"
 
 static_assert( jkx::RestoreForceHoldSP( true, false, false, 1, true ) );

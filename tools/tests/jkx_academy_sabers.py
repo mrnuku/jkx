@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise Academy saber configuration in the existing Yavin profile."""
 from time import time_ns
 

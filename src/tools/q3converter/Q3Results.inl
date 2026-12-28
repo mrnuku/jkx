@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both games use the in-game package. Academy names the player's
 // death separately because Kyle can also die as a mission companion.
 static bool ExportResults( assetSet_t &assets ) {

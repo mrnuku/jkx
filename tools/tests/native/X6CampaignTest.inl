@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/hud/Overlay.h"
 
 static_assert( jkx::CampaignConnectSP( true, true, false ) );

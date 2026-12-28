@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Windows application staging without launching or copying a runtime."""
 
 from pathlib import Path

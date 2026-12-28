@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/WeaponHand.h"
 
 static_assert( !jkx::WeaponHandActiveMP( jkx::handExtend_t::None, 500, 300, false, false ) );

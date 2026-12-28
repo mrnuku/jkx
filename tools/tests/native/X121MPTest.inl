@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/MissileFlight.h"
 
 constexpr bool FlechetteRestX121MP( jkx::gameVariant_t variant ) {

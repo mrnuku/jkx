@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/gamesys/ActorPose.h"
 
 // Only Outcast observers wait for a cycling animation to wrap.

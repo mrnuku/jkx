@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/MarkState.h"
 
 constexpr bool MarkFallRestore( ) {

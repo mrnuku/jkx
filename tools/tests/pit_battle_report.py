@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Summarize completed Pit spectator traces on a common one-second clock."""
 
 from collections import Counter

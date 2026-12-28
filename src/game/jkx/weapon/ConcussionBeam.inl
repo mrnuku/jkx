@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 // Use the original muzzle throughout the penetration loop. The SP shot
 // and MP impact each describe a single path regardless of actor count.

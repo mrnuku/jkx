@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SiegeMenu.h"
 #include "../../../../idlib/LangDict.h"
 #include "../Siege.h"

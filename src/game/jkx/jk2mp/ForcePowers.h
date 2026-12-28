@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "../mp/ForcePowers.h"
 #include "../mp/DeathDrops.h"

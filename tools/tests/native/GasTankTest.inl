@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/entity/Hazards.h"
 
 static_assert( jkx::GasJetDelay( true, 0 ) == 6000 && jkx::GasJetDelay( true, 1 ) == 18000 );

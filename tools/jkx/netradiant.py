@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Install the portable NetRadiant-custom release or launch its JKX game profile."""
 
 import argparse

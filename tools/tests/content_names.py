@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Naming refresh checks: native LWO metadata, ownership and immutable inputs."""
 from pathlib import Path
 import os

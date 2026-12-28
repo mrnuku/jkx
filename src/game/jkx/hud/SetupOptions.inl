@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included inside namespace jkx by Setup.inl. A page may omit a control
 // entirely even when the game DLL also serves a title that implements it.
 static idCVar *SetupOptionCVar( int row ) {

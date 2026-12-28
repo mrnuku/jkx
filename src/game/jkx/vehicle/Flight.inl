@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static idCVar bg_fighterAltControl( "bg_fighterAltControl", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
 									"Enable Academy arena alternate fighter controls" );
 static idCVar cg_scaleVehicleSensitivity( "cg_scaleVehicleSensitivity", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE,

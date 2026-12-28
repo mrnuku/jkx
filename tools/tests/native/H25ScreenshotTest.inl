@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/renderer/ScreenshotFormat.h"
 
 constexpr bool CheckCampaignShotPixel( ) {

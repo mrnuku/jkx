@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/hud/Menu.h"
 #include "src/game/jkx/hud/Vehicle.h"
 

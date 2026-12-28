@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Loader-facing JKX module names, checked against the Meson target at configure time."""
 
 import sys

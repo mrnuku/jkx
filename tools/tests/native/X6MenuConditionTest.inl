@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/hud/MenuCondition.h"
 
 static_assert( jkx::MenuValue( "t1_rail; \"T1_SOUR\"\tt1_surprise", "t1_sour" ) );

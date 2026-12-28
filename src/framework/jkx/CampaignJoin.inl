@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy asks for the password before connecting from a selected row.
 // The modal runs GUI frames, so pin the endpoint and check it again before
 // changing credentials. The normal server challenge still handles bad passes.

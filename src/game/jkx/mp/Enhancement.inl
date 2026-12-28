@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The four timed powers share forceAllowDeactivateTime with Speed and
 // Mind Trick. Seeing has its own independent loop and may coexist with
 // any of the other three powers.

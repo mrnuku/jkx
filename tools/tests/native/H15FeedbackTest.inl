@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/gamesys/DamageView.h"
 #include "src/game/jkx/mp/hud/Health.h"
 #include "src/game/jkx/jk3mp/SaberAttack.h"

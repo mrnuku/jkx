@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Trace Academy Grip into empty, enclosed and exposed seats, then restore the ejected pilot."""
 import argparse
 from pathlib import Path

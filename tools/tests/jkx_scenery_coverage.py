@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check deferred model reachability in the installed campaign outputs."""
 
 import json

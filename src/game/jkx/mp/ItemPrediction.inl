@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Called after the native player and item snapshots have both been read.
 // A ready item may have no delta at all on rejection. Retire our local
 // hide explicitly, without writing the authoritative item or trigger bits.

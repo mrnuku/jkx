@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 const char *rulesMP_t::ViewPrefix( ) const {
 	return section == 5 ? "page5_" : va( "page%d_%d_", section, selected );
 }

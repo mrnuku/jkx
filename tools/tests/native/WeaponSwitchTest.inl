@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/Switch.h"
 
 static_assert( !jkx::WeaponChangeReady( 999, 1000, false ) );

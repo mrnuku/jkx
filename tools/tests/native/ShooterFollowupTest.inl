@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/WeaponShooterPolicy.h"
 #include "src/game/jkx/sp/weapon/Melee.h"
 #include "src/game/jkx/weapon/Strike.h"

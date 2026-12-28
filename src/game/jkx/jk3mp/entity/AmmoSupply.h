@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // SpecialItemThink owns this pickup. Ordinary arena items have different

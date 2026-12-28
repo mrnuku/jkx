@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/vehicle/Damage.h"
 
 static_assert( jkx::PilotDeathSpeedJK3SP( 500, 1000, 0 ) < 0 );

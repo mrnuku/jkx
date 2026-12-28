@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Spotlight.h"
 
 static bool SpotlightEnemyJK3( jkxNPC &observer, idEntity *entity ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Charge.h"
 
 // Six cells pay the release. A held weapon needs another three to

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static const char *ArenaSlotName( int slot ) {
 	return va( slot & 1 ? "ui_blueteam%d" : "ui_redteam%d", ( slot + 1 ) / 2 );
 }

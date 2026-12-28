@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Completion planning fixtures. No live register or clangd service required."""
 import json
 from pathlib import Path

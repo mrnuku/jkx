@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ScriptPlayback.h"
 
 // One life and two (animation, start, end) tuples. Like native AI snapshots,

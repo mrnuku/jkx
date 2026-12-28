@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Enhancement.h"
 #include "src/game/jkx/mp/ForcePowers.h"
 #include "src/game/jkx/mp/Seeing.h"

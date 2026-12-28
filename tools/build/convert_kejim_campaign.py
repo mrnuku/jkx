@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Convert Kejim into an isolated profile or refresh its stable staged runtime."""
 
 from __future__ import annotations

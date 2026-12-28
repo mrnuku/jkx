@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven JK2MP and JK3MP ai_main.c, ScanForEnemies and BotSelectIdealWeapon.
 #include "../../../Game_local.h"
 #include "../../weapon/SaberBlade.h"

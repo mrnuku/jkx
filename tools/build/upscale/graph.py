@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Lower the pinned PBRify checkpoints directly into FP32 ncnn graphs."""
 
 from collections import Counter

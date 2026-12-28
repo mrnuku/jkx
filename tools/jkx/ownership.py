@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Decision ownership is independent of retail similarity and parity scores."""
 
 from collections import Counter, defaultdict

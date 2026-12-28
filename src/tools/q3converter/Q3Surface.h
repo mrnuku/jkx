@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Original mapping of serialized Raven surface metadata to native Q4 feedback.
 // Source names/IDs: pinned OpenJK code/game/surfaceflags.h; not Q3 numeric flags.
 #ifndef __Q3_CONVERTER_SURFACE_H__

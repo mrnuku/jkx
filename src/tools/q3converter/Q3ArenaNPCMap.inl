@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
 	if ( !settings.academyScene || !settings.multiplayerArena || !settings.entities ) {
 		return true;

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool DispatchWorldCommand( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-humanoid-af" ) == 0 ) {
 		ExportJK2HumanoidAF( args.Argv( 2 ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void TestAcademyForceThrow( ) {
 	struct throwCase_t {
 		const char *field;

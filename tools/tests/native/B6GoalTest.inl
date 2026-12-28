@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotObjectiveGoal.h"
 
 static_assert( jkx::BotObjectivePointMP( 0x110000, 0x100000, true ) );

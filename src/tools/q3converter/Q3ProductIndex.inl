@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The converter fixture publishes into an isolated product directory.
 // Keep ownership keys separate from checksums of the actual ZIP bytes.
 struct productIndex_t {

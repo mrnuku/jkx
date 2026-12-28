@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Shared by the map writer and asset exporter. The MP name misc_turret
 // identifies a two-part Hoth gun, not the SP Ghoul2 ceiling cannon.
 enum mapTurret_t {

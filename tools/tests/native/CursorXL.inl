@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/hud/MenuCursor.h"
 static_assert( jkx::CursorExtent( false, false ) == 48 );
 static_assert( jkx::CursorExtent( false, true ) == 48 );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Teleporter.h"
 #include "TargetActions.h"
 #include "../ai/NPC.h"

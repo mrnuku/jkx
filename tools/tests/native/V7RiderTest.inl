@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/vehicle/RiderWeapon.h"
 
 static_assert( jkx::RiderWeaponDeadlineJK3SP( 100, 400, 16, false ) == 384 );

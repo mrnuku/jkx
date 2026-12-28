@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void TestEmplacedGuns( ) {
 	const char source[] =
 		"{ classname worldspawn }\n"

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify deterministic native JKX package export and safe incremental publication."""
 
 import argparse

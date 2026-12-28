@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Refresh generated arena declarations without changing compiled scenes."""
 
 import argparse

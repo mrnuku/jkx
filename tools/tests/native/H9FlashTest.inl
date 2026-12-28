@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/common/gamesys/EffectFlash.h"
 
 constexpr bool FlashDispatchXL( ) {

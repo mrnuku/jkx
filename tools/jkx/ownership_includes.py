@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Audit literal JKX includes in all preprocessor branches, independent of build mode."""
 from __future__ import annotations
 

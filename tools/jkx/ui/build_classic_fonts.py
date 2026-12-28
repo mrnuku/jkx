@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Rebuild checked-in JKX language faces. Requires fonttools 4.59.2 only for regeneration."""
 from hashlib import sha256
 from pathlib import Path

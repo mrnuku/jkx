@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static const char *CampaignMachine( const entityView_t &entities, const entityString_t &type, bool academy ) {
 	if ( academy && entities.Equal( type, "misc_camera" ) ) {
 		return "security_camera";

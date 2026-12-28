@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Scoreboards use the resolved skin icon, including team recolours. Modular
 // Academy players keep one body declaration and select the portrait by head.
 static bool ExportPortraits( assetSet_t &assets ) {

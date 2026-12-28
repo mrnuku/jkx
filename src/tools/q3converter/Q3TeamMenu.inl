@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // UI_SiegeInit resolves the theme before indexing portraits. Keep archive
 // order out of the identity and reuse images across teams and maps.
 static bool ArenaImageMP( assetSet_t &assets, idDict &images, idStr &materials, const idStr &name,

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/tools/q3converter/Q3Rotor.h"
 
 static_assert( q3converter::MoverModelAttachment( true, false, false, false ) );

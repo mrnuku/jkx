@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static int AddWaveReceiver( unsigned char *bytes, int offset, const char *name ) {
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_AFFECT, 2 );
 	offset = AddCameraFixtureText( bytes, offset, name );

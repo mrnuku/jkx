@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build and audit JKX reference compilation databases. No retail files are modified."""
 import argparse
 from collections import Counter

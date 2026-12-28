@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ArenaSpecial.h"
 #include "Player.h"
 

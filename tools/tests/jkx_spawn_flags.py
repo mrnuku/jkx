@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check SP actor flag defaults and script override lifetime on one mixed-title map."""
 import argparse
 from pathlib import Path

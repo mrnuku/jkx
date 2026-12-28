@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 struct bakedRun_t {
 	int mesh;
 	int first;

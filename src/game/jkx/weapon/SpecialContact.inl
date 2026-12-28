@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../force/ThrowImpulse.h"
 
 // Raven G_KickTrace and G_GrabSomeMofos use the current pose, independently

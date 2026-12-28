@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven packs every beneficiary into one transient EV_TEAM_POWER at
 // the caster. The PVS is the caster's, even for sounds on remote allies.
 void jkxMultiplayerPlayer::SendTeamPowerMP( bool heal, unsigned int recipients, bool absorb ) {

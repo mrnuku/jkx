@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Isolated Academy X-wing Use, lift and snapshot recovery on the JKX contact fixture."""
 
 import argparse

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // Ordinals are saved. Append new states without renumbering existing ones.

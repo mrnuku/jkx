@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void BindCallVoteMP( const jkx::controls_t &state ) {
 	const bool visible = state.popup == jkx::pausePopup_t::CALL_VOTE;
 	state.document->SetStateBool( "callVote", visible );

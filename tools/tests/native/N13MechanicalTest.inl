@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/Mechanical.h"
 static_assert( !jkx::BubbleShieldReady( 100, false ) );
 static_assert( jkx::BubbleShieldReady( 101, false ) );

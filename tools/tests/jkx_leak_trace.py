@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Locate nearby worldspawn brush faces along a dmap pointfile without editing either file.
 
 Use the matching native scene export, before editor reordering. Segment 0 starts

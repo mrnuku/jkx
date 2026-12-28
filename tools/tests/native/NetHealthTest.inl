@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/NetHealth.h"
 
 static_assert( jkx::HackingWidthJK3MP( 2000, 1000, 1000 ) == 50 );

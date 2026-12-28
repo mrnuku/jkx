@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 
 // NPC_AimWiggle and NPC_UpdateFiringAngles share a deadline. Offsets

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../idlib/precompiled.h"
 #ifdef JKX_SETUP
 #include "Q3Convert.h"

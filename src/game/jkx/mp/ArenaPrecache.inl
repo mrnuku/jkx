@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ArenaPrecache.h"
 #include "hud/Pickup.h"
 #include "Charge.h"

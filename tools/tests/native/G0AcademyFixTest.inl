@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/physics/StepSlide.h"
 #include "src/game/jkx/weapon/SaberDamageCap.h"
 

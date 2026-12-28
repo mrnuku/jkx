@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise converted Kejim mission callbacks in an existing isolated SP profile."""
 import argparse
 from pathlib import Path

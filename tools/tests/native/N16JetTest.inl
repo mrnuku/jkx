@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/RocketTrooper.h"
 
 static_assert( jkx::JetDeadlineJK3( false, 1500, 0 ) == -1 );

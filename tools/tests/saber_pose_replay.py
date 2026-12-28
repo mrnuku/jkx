@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Replay Outcast's radius-trace triangle acceptance on logged, posed MD5 meshes."""
 
 import math

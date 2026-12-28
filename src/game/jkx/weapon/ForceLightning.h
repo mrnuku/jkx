@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "../force/Lightning.h"
 #include "../force/Counter.h"

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Trace four independent door edges and named use of a locked team in both campaigns."""
 import argparse
 from pathlib import Path

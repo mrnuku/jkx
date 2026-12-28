@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/camera/Motion.h"
 
 static_assert( jkx::CameraPanDelta( 180, 0 ) == -180 && jkx::CameraPanDelta( -180, 0 ) == 180 );

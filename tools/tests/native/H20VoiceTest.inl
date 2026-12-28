@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Communications.h"
 
 static_assert( jkx::NextOrderJK2MP( 4, false, false ) == 7 );

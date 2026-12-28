@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/weapon/SaberFlight.h"
 
 static_assert( !jkx::RecallFlyingSaberSP( 2, 1000, false, false, false ) );

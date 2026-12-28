@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify offline SP gameplay and actual map ownership in a retained setup test profile."""
 
 import argparse

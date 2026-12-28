@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Validate the native Academy vehicle batch without loading a campaign map."""
 import argparse
 from pathlib import Path

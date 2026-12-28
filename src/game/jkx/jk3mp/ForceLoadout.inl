@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 bool jkxMultiplayerPlayer::HasForcePowersJK3MP( ) const {
 	for ( const char *key : forceKeysMP ) {
 		if ( spawnArgs.GetInt( key ) > 0 ) {

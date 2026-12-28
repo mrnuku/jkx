@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Infantry.h"
 #include "../../mp/vehicle/ArenaEmplaced.h"
 #include "Sniper.h"

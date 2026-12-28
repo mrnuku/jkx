@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3TriangleTrace.h"
 #include "RavenFlags.h"
 #include <float.h>

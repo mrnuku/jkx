@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Keep the retail holdable tags separate from SP inventory indices and usercmd impulses.
 struct academyHoldable_t {
 	int	 tag;

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/JediAttack.h"
 #include "src/game/jkx/jk3mp/ai/JediDefense.h"
 #include "src/game/jkx/jk3mp/ai/JediPower.h"

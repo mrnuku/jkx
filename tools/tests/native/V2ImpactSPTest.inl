@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/vehicle/Impact.h"
 
 // A ram may register before an ordinary collision can hurt either party.

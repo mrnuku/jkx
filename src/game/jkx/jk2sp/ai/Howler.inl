@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven's first Howler has one delayed bite. The attack and contact
 // deadlines are separate so a long clip never applies damage twice.
 void jkxHowler::AttackJK2( ) {

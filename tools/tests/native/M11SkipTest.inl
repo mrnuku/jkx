@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/camera/Skip.h"
 
 static_assert( jkx::CameraUseSP( true, false, false, false ) );

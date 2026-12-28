@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../mp/ForceDefense.h"
 
 int jkxNPC::JediDefendDamageJK3MP( int damage, const idEntity &attacker, const idEntity &inflictor ) {

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the offline JKX source map from pinned Raven mirrors and dashboard evidence."""
 import argparse
 from collections import Counter, defaultdict

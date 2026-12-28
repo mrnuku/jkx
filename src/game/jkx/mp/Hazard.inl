@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../entity/Hazard.h"
 #include "HazardVoice.h"
 #include "../../mp/match/MatchDeadline.h"

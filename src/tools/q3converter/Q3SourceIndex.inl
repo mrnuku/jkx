@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The startup probe runs before the virtual filesystem is available.
 // Use the same disk enumeration for probing, map extraction and conversion.
 static const char *RetailArchive( bool academy, int slot ) {

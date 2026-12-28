@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Failure gates for native JKX module packaging; no real modules are modified."""
 
 import argparse

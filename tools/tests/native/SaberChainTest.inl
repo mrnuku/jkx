@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/SaberChain.h"
 
 static_assert( jkx::SaberSwingEventMP( false, jkx::LS_READY, jkx::LS_A_T2B, false ) );

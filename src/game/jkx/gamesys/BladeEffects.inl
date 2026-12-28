@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CG_PlayerAnimEventDo uses the first weapon bolt, not the damage
 // sweep. The display gesture is also legal outside an active attack.
 static bool BladeEffectBolt( idActor &actor, idVec3 &base, idMat3 &axis ) {

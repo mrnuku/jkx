@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Stage the native JKX direct-run module and runtime data incrementally."""
 
 from __future__ import annotations

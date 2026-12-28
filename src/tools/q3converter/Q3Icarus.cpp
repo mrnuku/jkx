@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Original offline reader for Raven ICARUS 1.57 compiled blocks. See JKX-R05.
 #include "Q3Icarus.h"
 #include "Q3Entities.h"

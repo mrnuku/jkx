@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/force/Lifecycle.h"
 
 static_assert( jkx::ForceAvailableSP( 20, 20 ) && !jkx::ForceAvailableSP( 19, 20 ) );

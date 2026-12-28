@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Original native reader; Raven RBSP v1 layout reference: OpenJK qfiles.h at
 // 260c59c2907187af555a676fe0cc798893bf7757. No upstream implementation imported.
 #ifndef __Q3_CONVERTER_BSP_H__

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3SourceGridWrite.h"
 #include "../../framework/File.h"
 #include "../../idlib/math/Math.h"

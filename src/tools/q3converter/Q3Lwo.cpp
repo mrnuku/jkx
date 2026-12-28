@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Lwo.h"
 #include "RavenFlags.h"
 #include "../../framework/GameDirPolicy.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/Speech.h"
 
 static_assert( jkx::SpeechVolumeSP( true, 0 ) == -1 );

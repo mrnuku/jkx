@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/WeatherPolicy.h"
 #include "src/game/jkx/jk3mp/entity/ShakePolicy.h"
 

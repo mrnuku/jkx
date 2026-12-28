@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Directory policy for the JKX ownership campaign."""
 from collections import Counter
 

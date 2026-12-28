@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SplitAnimation.h"
 
 static idCVar g_synchSplitAnims( "g_synchSplitAnims", "1", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,

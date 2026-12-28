@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Infantry.h"
 
 static_assert( jkx::InfantryWeaponJK3MP( jkx::weapon_t::WP_DISRUPTOR ) );

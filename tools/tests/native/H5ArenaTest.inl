@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ActionCamera.h"
 
 static_assert( !jkx::ActionSampleJK3MP( 0, -1 ) );

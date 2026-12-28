@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Academy multiplayer saber popup with original animated materials beneath native models and labels."""
 from __future__ import annotations
 

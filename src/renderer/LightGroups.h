@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #ifndef __LIGHT_GROUPS_H__
 #define __LIGHT_GROUPS_H__
 

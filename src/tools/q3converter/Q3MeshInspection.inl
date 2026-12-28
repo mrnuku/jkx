@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void ExportInspectionMesh( const bspView_t &bsp, int index, const char *stem, const lwoSettings_t &settings ) {
 	const idStr path	   = idStr( "reports/" ) + outputNamespace.maps + "/" + stem;
 	const idStr obj		   = path + ".obj";

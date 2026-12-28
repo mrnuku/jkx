@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Discover syntax candidates across all registered variants, without review credit."""
 from collections import Counter, defaultdict
 import hashlib

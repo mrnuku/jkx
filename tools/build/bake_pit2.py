@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Bake the edited map, generating it from Pit only when absent."""
 
 from pit2_map import ensure

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../weapon/SaberWristFrame.h"
 
 // NPC_Begin accepts an explicit model2 in preference to the .veh droidNPC.

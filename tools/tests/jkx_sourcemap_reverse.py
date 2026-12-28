@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Reverse discovery must not infer ownership or change the scored register."""
 from copy import deepcopy
 from pathlib import Path

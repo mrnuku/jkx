@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/PushPolicy.h"
 
 static_assert( jkx::PushAim( jkx::GAME_JK2, true, true, 20 ) == jkx::pushAim_t::Arc );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 bool jkxJedi::DecideKickJK3( idEntity &opponent, bool multi ) {
 	const int		   now	= gameLocal.time;
 	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );

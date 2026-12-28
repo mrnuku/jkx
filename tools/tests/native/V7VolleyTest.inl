@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/vehicle/Volley.h"
 
 constexpr bool CheckVehicleFireClock( ) {

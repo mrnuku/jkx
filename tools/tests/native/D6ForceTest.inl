@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/SpecialForce.h"
 #include "src/game/jkx/jk2mp/ForceRegen.h"
 #include "src/game/jkx/jk3mp/ForceRegen.h"

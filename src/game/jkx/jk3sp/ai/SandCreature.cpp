@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
 #include "SandCreature.h"
 #include "SandPolicy.h"

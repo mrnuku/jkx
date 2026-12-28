@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // A compiled world includes its own hulls, inline numbers, aliases and routes.

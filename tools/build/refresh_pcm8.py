@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Refresh only known unexpanded JKX WAV exports with the staged native converter."""
 
 import argparse

@@ -1,2 +1,3 @@
+// Copyright (C) 2026 JKX
 #define JKX_DEDICATED_RESOURCE
 #include "openQ4Version.rc"

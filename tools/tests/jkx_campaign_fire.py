@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Probe shared player firing and native ammo consumption in both campaigns."""
 import argparse
 from pathlib import Path

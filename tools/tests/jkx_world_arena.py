@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify MP world authority, late join and round reset on isolated Pit fixtures."""
 
 import argparse

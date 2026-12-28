@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 bool ReadAcademyTargetPrint( assetSet_t &assets, arena_t &arena ) {
 	static_assert( sizeof( languages ) / sizeof( languages[ 0 ] ) == sizeof( arena.notices ) / sizeof( arena.notices[ 0 ] ) );
 	int index = 0;

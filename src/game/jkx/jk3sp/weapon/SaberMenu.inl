@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // ui/saber.menu edits a draft. Keep campaign style rewards out of the arena userinfo path.
 #include "SaberMenu.h"
 #include "SaberReward.h"

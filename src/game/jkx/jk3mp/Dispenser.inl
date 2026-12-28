@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by the multiplayer player. All inventory changes are authoritative.
 namespace jkx {
 bool TryHealJK3MP( idPlayer &actor, idEntity &target, int maxHealth, idEntity *linked ) {

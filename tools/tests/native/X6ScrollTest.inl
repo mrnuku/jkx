@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/camera/Interface.h"
 
 static_assert( jkx::ScrollLineHeightSP( 20 ) == 30 );

@@ -1,4 +1,5 @@
 #version 450
+// Copyright (C) 2026 JKX
 #extension GL_GOOGLE_include_directive : require
 
 layout(binding = 0) uniform sampler2D cloudImage;

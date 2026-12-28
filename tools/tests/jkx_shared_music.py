@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise crawl publication without shipping or decoding retail music."""
 from hashlib import sha256
 import json

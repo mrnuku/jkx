@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/vehicle/EmplacedPolicy.h"
 
 // Mounted users have a snapshot owner and a life, but no pilot movement state.

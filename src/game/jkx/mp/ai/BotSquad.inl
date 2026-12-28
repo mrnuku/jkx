@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "BotSquad.h"
 
 static bool BotSquadMemberMP( const idPlayer &self, const idPlayer *other ) {

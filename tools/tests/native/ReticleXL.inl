@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/gamesys/Target.h"
 #include "src/game/jkx/mp/Deployable.h"
 

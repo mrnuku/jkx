@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven moved the orientation alias from fxTarget to target in Academy.
 // Keep the original target strings too: the server resolves a moving marker
 // at link time. The BSP origin covers point markers removed after spawning.

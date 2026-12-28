@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../script/Behavior.h"
 #include "../../jk3mp/ai/NPCSpawner.h"
 #include "CinematicSpawner.h"

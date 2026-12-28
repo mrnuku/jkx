@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ShieldHit.h"
 #include "../common/entity/PortalAim.h"
 

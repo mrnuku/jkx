@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Knockback.h"
 #include "KnockbackPolicy.h"
 #include "../weapon/SaberImpact.h"

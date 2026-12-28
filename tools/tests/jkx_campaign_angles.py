@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compile native Academy translation and check actor angle dispatch on Pit without a preloaded campaign script."""
 import argparse
 from pathlib import Path

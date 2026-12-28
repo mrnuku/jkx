@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/hud/Result.h"
 
 static_assert( !jkx::ShowResultSP( 1000, 1000, true, false, false, false ) );

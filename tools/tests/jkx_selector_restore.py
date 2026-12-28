@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify campaign Force and inventory selections without changing MP userinfo on reload."""
 import argparse
 from pathlib import Path

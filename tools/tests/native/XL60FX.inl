@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/bse/ParticleMath.h"
 
 // A 2 ms particle lives at both endpoints. Native BSE's retirement

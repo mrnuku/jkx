@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Remote.h"
 
 // Raven Software, AI_Remote.cpp (both campaigns). Keep the scripted

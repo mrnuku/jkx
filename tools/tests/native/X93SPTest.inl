@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ai/JediSpawn.h"
 #include "../../../src/game/jkx/jk3sp/ai/EffectLoop.h"
 #include "../../../src/game/jkx/jk3sp/ai/Tavion.h"

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify campaign train departures, delayed legs and terminal positions without modifying Pit."""
 import argparse
 from pathlib import Path

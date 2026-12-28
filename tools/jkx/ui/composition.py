@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Extend a freshly built upstream page with JKX controls."""
 from build_retained_screens import Document
 

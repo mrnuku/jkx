@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/Troop.h"
 static_assert( jkx::TroopJoinJK3( false, 1, 6, 999 * 999, 1000000 ) );
 static_assert( !jkx::TroopJoinJK3( false, 1, 6, 1000000, 1000001 ) );

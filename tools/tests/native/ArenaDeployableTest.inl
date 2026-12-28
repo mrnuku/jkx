@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static_assert( jkx::ShieldHealthMP( false ) == 250 && jkx::ShieldHealthMP( true ) == 2000 );
 static_assert( jkx::ShieldDrainMP( false, true ) == 10 && jkx::ShieldDrainMP( true, true ) == 80 );
 static_assert( jkx::ShieldDrainMP( false, false ) == 1 && jkx::ShieldDrainMP( true, false ) == 1 );

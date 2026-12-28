@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "AddressFilter.h"
 #include "../../mp/Moderation.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // Native static snapshot layout. A receiver may keep its visual orientation

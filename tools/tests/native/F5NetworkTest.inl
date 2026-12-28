@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/DrainNetwork.h"
 
 constexpr bool DrainCorrectionMP( ) {

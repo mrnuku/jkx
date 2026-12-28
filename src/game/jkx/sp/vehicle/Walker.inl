@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "WalkerOrder.h"
 #include "../../script/MoveTask.h"
 #include "../../../ai/AI_Manager.h"

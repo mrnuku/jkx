@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void jkxMultiplayerPlayer::ApplyCloakJK3MP( bool active, bool sound ) {
 	if ( GetGameTitle( ) != jkx::GAME_JK3 || predicted.cloak.active == active ) {
 		return;

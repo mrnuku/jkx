@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Keep scene-dependent declarations, attachments and geometry together.
 // A derived map inherits its parent's outputs and owns only its map text.
 static bool SceneCommand( sceneStore_t &store, const mapEntry_t &map, const char *base ) {

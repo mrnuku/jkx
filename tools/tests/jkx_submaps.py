@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compile a sealed Academy corridor with one skill- or team-only wall."""
 import argparse
 from pathlib import Path

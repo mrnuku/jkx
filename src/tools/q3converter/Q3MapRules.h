@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // Included inside q3converter. Rules describe conversion choices only.

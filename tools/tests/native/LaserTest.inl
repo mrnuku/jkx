@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/common/entity/LaserPolicy.h"
 #include "src/renderer/BeamGeometry.h"
 

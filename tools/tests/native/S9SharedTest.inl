@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/SaberVisual.h"
 
 static_assert( jkx::SaberTrailLife( false, false, 200, 0, false, false, false ) == 40 );

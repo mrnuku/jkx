@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Check the actual JKX native module and query its SDK exports in a child process."""
 
 from __future__ import annotations

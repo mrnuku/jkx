@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify campaign placement reuse against independent, scene-owned converter output."""
 
 import hashlib

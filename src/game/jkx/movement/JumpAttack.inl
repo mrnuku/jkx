@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "JumpAttack.h"
 #include "../weapon/WeaponSaber.h"
 

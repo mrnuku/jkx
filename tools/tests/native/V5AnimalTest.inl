@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/vehicle/Animal.h"
 
 static_assert( jkx::AnimalStrideJK3( -5, 500, false, false, false ) == jkx::animalGait_t::IDLE );

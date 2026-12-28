@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool WriteStation( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	const int i = runner.sourceEntity;
 	if ( !settings.entities || !settings.entities->Entity( i ) ) {

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compare native JK2 and JK3 menu inventories with JKX retained document owners.
 
 Run with jk2-menus.tsv and jk3-menus.tsv from jkxQ3Convert. No retail data

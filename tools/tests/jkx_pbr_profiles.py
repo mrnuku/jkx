@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Vulkan visual comparison of native JK2/JK3 shader profiles in an isolated JKX room."""
 import argparse
 from pathlib import Path

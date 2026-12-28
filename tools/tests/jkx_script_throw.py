@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify Academy NPC scripted fake, cancelled and live Force throws on Yavin."""
 import argparse
 from pathlib import Path

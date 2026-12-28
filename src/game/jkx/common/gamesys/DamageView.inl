@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void idPlayerView::DamageFeedback( int amount, int health, int type, int yaw, int pitch, int hitTime ) {
 	damageKickStart = gameLocal.time;
 	damageBlobStart = hitTime;

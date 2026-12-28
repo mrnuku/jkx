@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // SiegeItemRespawnEffect uses independent casts at both ends of a return.
 // Unlike the ordinary Force drain bolts, these bolts never trace a target.
 static void SiegeBolt( idStr &fx, const runnerStage_t &stage, int i, const idStr &material ) {

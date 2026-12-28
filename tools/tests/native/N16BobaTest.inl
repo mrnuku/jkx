@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/Infantry.h"
 
 static_assert( jkx::BOBA_FLAME_MS == 3000 );

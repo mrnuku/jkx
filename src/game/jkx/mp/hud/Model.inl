@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../hud/Layers.h"
 #include "Model.h"
 #include "../ArenaGear.h"

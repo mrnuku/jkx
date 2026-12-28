@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Grenadier.h"
 
 static_assert( jkx::SpecialistReachedJK3MP( true, false, false, 10001 ) );

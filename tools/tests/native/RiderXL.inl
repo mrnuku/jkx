@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/Flight.h"
 #include "src/game/jkx/jk2sp/vehicle/XWing.h"
 #include "src/game/jkx/jk3mp/vehicle/Impact.h"

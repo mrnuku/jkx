@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/JediSpecial.h"
 
 static_assert( jkx::JediIncomingBladeJK3MP( 199, 0.501f ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "../../force/Powers.h"
 #include "ThrowRequest.h"

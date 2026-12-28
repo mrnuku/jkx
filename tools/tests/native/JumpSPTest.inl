@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/force/Jump.h"
 
 static_assert( !jkx::JumpDrainDueSP( false, 127, 1000, 0 ) );

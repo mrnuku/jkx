@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included after the MP waist-height WallTrace. These decisions use
 // predicted jump identity and command time rather than animator playback.
 bool jkxMultiplayerPlayer::StuckToWall( ) const {

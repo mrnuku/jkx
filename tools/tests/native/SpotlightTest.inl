@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/SpotlightPolicy.h"
 
 static_assert( jkx::SPOTLIGHT_RANGE == 2048.0f );

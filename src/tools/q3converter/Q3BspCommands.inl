@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void ConvertBspCommand( const idCmdArgs &args ) {
 	const bool inspectionMesh =
 		args.Argc( ) == 6 && !idStr::Icmp( args.Argv( 1 ), "model" ) && !idStr::Icmp( args.Argv( 5 ), "--bsp-mesh" );

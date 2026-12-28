@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/vehicle/Hover.h"
 static_assert( jkx::HoverLiftJK3( false, 0.3f ) == 0.0f );
 static_assert( jkx::HoverLiftJK3( true, 0.25f ) == 0.875f );

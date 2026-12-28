@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/DroidPose.h"
 #include "src/game/jkx/ai/DroidPain.h"
 #include "src/game/jkx/ai/Replica.h"

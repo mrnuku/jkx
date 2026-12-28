@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both orders submit a server shot. The behavior owns selection and
 // facing, while the existing infantry weapon path owns timing and effects.
 void jkxNPC::OrderFireJK3MP( idActor &target, const idVec3 &muzzle, const idVec3 &aim ) {

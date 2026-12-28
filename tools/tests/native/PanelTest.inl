@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/camera/PanelPolicy.h"
 
 static_assert( !jkx::PanelExit( false, 200, 200, true, true, true ) );

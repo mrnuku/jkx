@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by Setup.cpp before the filesystem mounts converter output.
 idCVar verifyMembers( "jkx_verify", "0", CVAR_SYSTEM | CVAR_INIT | CVAR_BOOL,
 					  "Rehash installed JKX packages and check the CRC of each member" );

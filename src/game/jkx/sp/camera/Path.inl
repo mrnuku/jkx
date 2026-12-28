@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The camera's saved dictionary owns the sampled track and next cue.
 // No script thread needs to stay alive while a path is playing.
 void idCameraView::ClearPath( ) {

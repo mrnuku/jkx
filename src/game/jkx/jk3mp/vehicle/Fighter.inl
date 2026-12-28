@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Fighter.h"
 #include "Ground.h"
 

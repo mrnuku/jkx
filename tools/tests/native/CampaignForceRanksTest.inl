@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/script/ForceRanks.h"
 #include "src/game/jkx/sp/UserInfo.h"
 

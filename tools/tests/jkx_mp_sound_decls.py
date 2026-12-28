@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify staged arena sound declarations and their native sample bindings."""
 
 import argparse

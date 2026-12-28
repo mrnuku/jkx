@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/weapon/Ricochet.h"
 
 constexpr bool CheckCampaignRicochet( jkx::gameVariant_t variant, jkx::ricochet_t bowWall ) {

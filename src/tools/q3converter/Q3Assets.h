@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Explicitly ordered source archives. No source game is mounted in the engine.
 #ifndef __Q3_CONVERTER_ASSETS_H__
 #define __Q3_CONVERTER_ASSETS_H__

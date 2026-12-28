@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/TeamForce.h"
 
 static_assert( jkx::TeamPowerDeadline( false, 100 ) == 0 && jkx::TeamPowerDeadline( true, 100 ) == 2100 );

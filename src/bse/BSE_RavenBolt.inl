@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CElectricity supplies one frame seed, one growth endpoint and one side
 // vector. A fork shares all three and consumes the parent's remaining budget.
 struct ravenBolt_t {

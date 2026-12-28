@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // All writers and recovery take the same permanent OS lease. The journal
 // claims only absent pending names until every staged digest is verified.
 // A sealed journal records both generations before the first rename.

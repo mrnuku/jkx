@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../force/Rage.h"
 
 int jkxMultiplayerPlayer::RageFireTimeMP( int delay ) const {

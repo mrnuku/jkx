@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/MissileFlight.h"
 
 static_assert( jkx::RestingGrenadeMP( true, false, true, true ) );

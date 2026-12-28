@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Outcast CRainSystem derives alpha from the red channel, retaining the
 // original RGB. A makeAlpha stage would lose the color gradient.
 static bool ExportRainOutcast( assetSet_t &assets, const idStr &name, idStr &materials, uint64_t &work,

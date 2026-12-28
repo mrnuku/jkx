@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SaberOffense.h"
 #include "SaberPresentation.h"
 #include "SaberMoveController.h"

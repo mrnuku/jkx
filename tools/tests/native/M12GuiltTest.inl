@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/script/Guilt.h"
 #include "../../../src/game/jkx/sp/Inventory.h"
 

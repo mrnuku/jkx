@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Effects.h"
 #include "../../weapon/ThermalShockwave.h"
 #include "ShipPart.inl"

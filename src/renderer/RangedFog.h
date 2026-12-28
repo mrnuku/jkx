@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // A ranged fog material opts in to a linear ramp. Both globals are per view,

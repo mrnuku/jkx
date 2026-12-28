@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SaberHilt.h"
 #include "HiltStyles.inl"
 #include "SaberActivation.h"

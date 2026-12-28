@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Sound declarations are not scanned recursively. Keep the shader names
 // scene-specific, but publish the bank beside the other declarations so
 // the server can transmit an explicit declaration index.

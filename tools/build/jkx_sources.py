@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Select the retail inputs for developer tools that read members before conversion."""
 
 from pathlib import Path

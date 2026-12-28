@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ArenaTeam.h"
 
 static_assert( jkx::PromoteLeaderMP( jkx::gameVariant_t::JK2MP, false, false, true ) );

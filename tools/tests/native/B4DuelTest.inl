@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotSaber.h"
 
 // Both releases keep backing until the deadline, even outside the initial

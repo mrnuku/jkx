@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/JediDirection.h"
 #include "../../../src/game/jkx/sp/ai/JediWall.h"
 

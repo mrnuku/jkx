@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Pain.h"
 #include "../movement/Crouch.h"
 #include "PainPose.h"

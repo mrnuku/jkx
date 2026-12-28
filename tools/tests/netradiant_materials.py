@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check JKX editor previews independently of a running NetRadiant instance."""
 
 from pathlib import Path

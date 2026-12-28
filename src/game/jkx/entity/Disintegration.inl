@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Disintegration.h"
 
 jkxDisintegration::jkxDisintegration( int time, const idVec3 &hit, int event )

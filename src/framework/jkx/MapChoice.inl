@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool Session_ArenaMap( const idDict &dict ) {
 	return dict.FindKey( "arenaOrder" ) != NULL;
 }

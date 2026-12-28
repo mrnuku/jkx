@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CalculateRanks excludes bots. In Academy, Duel and Power Duel count
 // spectators too. Outcast keeps challengers outside the electorate.
 static bool ArenaVoterMP( idPlayer *player ) {

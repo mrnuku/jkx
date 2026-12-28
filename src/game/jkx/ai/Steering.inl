@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Steering.h"
 
 static idModeCVar d_altRoutes( "d_altRoutes", "1", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT, "0",

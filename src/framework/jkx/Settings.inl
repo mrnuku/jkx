@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // UI_DrawGLInfo has four header lines in single-player. Backend-specific
 // device names remain useful on Vulkan, but GL extensions do not.
 static void Session_CampaignDriver( idUserInterface *gui ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included inside jkxSetup. Optional lighting stays outside the mounted game.
 namespace {
 bool GridDigestMatches( const byte *digest, const idStr &expected ) {

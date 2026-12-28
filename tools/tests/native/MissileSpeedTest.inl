@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/weapon/MissileSpeed.h"
 
 static_assert( jkx::MissileSpeedJK3SP( jkx::weapon_t::WP_BLASTER_PISTOL, false ) == 1800 );

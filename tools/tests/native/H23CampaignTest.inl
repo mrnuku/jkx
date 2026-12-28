@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/hud/MenuFocus.h"
 
 // Tab changes the focused button, not the chosen hilt or colour.

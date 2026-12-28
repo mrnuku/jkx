@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Save a campaign Grip before its first damage tick, then compare both branches."""
 import argparse
 from pathlib import Path

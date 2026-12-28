@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify catalog exports in isolated profiles without compiling any maps."""
 
 import argparse

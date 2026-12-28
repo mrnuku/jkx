@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/ai/Route.h"
 
 static_assert( jkx::DirectRouteJK3( 109, -49, false, false, false ) == jkx::directRoute_t::DIRECT );

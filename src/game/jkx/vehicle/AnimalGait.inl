@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "AnimalGait.h"
 
 void jkx::AnimalGaitJK3( idAnimator &animator, float speed, float maximum, bool walking, bool turbo ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Called after the scene shader pass so old names can identify every emitted
 // declaration, including differing vertex and brush material bindings.
 static bool ExportArenaRemaps( const bspView_t &bsp, const char *stem, assetSet_t &assets,

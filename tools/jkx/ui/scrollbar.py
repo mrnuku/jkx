@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 from build_retained_screens import FULL, absolute, group, keyword, number, picture
 from retained_join_game import _sel
 

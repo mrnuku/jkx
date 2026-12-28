@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ReadHudSource( assetSet_t &assets, const char *path, idList<byte> &bytes ) {
 	assetReference_t ref;
 	if ( !assets.Find( path, ref ) || !assets.Read( ref, bytes, 1024u * 1024u ) || !bytes.Num( ) ) {

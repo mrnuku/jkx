@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 // CG_Obituary distinguishes the projectile or power that landed the hit
 // from the weapon an attacker happens to hold on the death frame.

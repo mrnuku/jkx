@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/common/combat/Environment.h"
 
 constexpr bool CheckDrowning( jkx::gameVariant_t variant ) {

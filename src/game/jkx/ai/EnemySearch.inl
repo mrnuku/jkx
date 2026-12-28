@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ValidSearchEnemySP( jkxNPC &observer, idEntity *target, bool academy ) {
 	if ( !target || target == &observer || target->health <= 0 || target->fl.notarget || target->IsHidden( ) ) {
 		return false;

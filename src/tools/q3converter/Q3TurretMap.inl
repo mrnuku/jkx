@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3TurretKind.inl"
 
 static void EquipmentKey( mapWriter_t &out, const mapSettings_t &settings, const char *key, const char *prefix,

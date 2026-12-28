@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
 #include "../../mp/hud/ClassicHud.h"
 #include "../../mp/hud/HudState.h"

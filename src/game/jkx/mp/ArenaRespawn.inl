@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ArenaRespawn.h"
 #include "Pickup.h"
 #include "../jk3mp/Siege.h"

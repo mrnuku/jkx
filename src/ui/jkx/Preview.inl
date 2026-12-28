@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Preview.h"
 
 static bool PrepareCustomPreview( const openq4::ui::ModelScene &scene, idUserInterface &gui, int time,

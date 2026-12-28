@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 const jk2ForceBinding_t &jkx::ForceBinding( int power ) {
 	using fp = forceLoadout_t;
 	if ( power == fp::Heal ) {

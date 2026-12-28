@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CPU-only v8 export primitives for imported Raven ambient light.
 #ifndef __Q3_CONVERTER_SOURCE_GRID_WRITE_H__
 #define __Q3_CONVERTER_SOURCE_GRID_WRITE_H__

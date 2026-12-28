@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise retained document precedence and cache identity without loading a map."""
 import argparse
 from pathlib import Path

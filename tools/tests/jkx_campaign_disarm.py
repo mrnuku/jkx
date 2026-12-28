@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Use ordinary Force Pull input against a living rifle carrier in both campaigns."""
 import argparse
 from pathlib import Path

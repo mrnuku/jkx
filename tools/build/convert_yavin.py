@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Convert Academy mission scenes in the existing JKX development profile."""
 import argparse
 import collections

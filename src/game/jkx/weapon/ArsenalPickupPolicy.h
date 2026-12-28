@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // JK2 pickup policies preserved from historical Arsenal.cpp/Arsenal.h at
 // 1b7f5a605. The native SDK owns item touch, presentation and persistence.
 #ifndef __GAME_ARSENAL_PICKUP_POLICY_H__

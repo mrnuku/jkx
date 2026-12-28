@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void DrawClassicLoadBar( idUserInterface &gui, const char *title, bool opening ) {
 	// CG_LoadBar uses nine 40-unit ticks. Its left cap faces backwards.
 	const float		  y		= opening ? 443.f : 448.f;

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Generate and verify a fixed-camera JKX per-light diagnostic."""
 
 import argparse

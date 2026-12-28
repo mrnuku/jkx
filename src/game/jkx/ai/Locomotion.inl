@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Locomotion.h"
 #include "../jk3mp/ai/Steering.h"
 

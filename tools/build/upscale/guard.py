@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Bound private commit for this Windows x64 process and child exporters."""
 
 import ctypes as c

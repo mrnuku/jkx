@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/ai/Mechanical.h"
 #include "src/game/jkx/sp/force/ThrowActor.h"
 #include "src/game/jkx/force/ThrowImpulse.h"

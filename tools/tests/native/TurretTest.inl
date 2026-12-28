@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/TurretPolicy.h"
 
 static_assert( jkx::TurretPitch( true, 12 ) == -12 && jkx::TurretPitch( false, 12 ) == 12 );

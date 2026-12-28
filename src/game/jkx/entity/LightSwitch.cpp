@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../weapon/SaberBlade.h"
 #include "../common/entity/LightStyle.h"

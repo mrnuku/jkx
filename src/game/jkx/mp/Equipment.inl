@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ArenaGear.h"
 // The existing player snapshot has no holdable extension bits. Send changes
 // through the same reliable entity channel as arm injuries and button holds.

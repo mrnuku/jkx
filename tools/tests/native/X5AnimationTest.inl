@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/ScriptAnimation.h"
 #include "../../../src/game/jkx/jk3mp/ai/ActorState.h"
 #include "../../../src/game/jkx/jk3mp/script/ScriptClips.h"

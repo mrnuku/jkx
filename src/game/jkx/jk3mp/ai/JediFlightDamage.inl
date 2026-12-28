@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../mp/ThrownContact.h"
 
 void jkxNPC::JediFlightDamageJK3MP( int direct, float distance ) {

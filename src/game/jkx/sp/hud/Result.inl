@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Result.h"
 #include "../../hud/MenuCursor.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/TriggerPolicy.h"
 
 static_assert( jkx::VISIBLE_CHECK_MSEC == 200 );

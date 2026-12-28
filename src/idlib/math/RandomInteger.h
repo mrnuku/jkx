@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // Raven irand, shared by Quake 4 and Outcast. The bound is exclusive.

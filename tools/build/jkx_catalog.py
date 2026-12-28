@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Emit the native setup map catalog, with one digest per ordered recipe."""
 
 import argparse

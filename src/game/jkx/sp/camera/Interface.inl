@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Interface.h"
 #include "../../common/hud/CenterText.h"
 #include "../../mp/hud/ClassicHud.h"

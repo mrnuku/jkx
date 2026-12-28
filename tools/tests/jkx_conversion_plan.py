@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise the staged native planner. Only inspect the emitted job graph."""
 import argparse
 from collections import Counter

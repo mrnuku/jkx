@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Validate and stage native Academy HUD outputs without rewriting assets."""
 from hashlib import sha256
 import json

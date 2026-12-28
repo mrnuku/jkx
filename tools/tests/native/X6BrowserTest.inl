@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/framework/SessionBrowser.h"
 
 static_assert( jkx::ScanDemoChildren( 0, 0, 0 ) );

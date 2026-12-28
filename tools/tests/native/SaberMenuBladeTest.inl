@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The standalone sweep fixture uses the canonical declaration spellings.
 struct idStr {
 	static int Icmp( const char *a, const char *b ) {

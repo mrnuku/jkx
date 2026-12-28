@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by MultiplayerGame.cpp. The player destructor also runs during map teardown.
 #include "DuelResult.h"
 

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify native Classic HUD outputs and the installed Academy menu bindings."""
 import argparse
 import json

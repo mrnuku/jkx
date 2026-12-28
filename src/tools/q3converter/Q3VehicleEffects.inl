@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Media referenced by Academy vehicle destruction and boost effects.
 // The one-shot sequences use the Academy shader frame rates.
 static const image_t vehicleImages[] = { { "gfx/effects/blasterfrontflash", "gfx/effects/blasterfrontflash.jpg" },

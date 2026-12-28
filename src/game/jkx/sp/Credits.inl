@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Credits.h"
 #include "script/ObjectiveState.h"
 

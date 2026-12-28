@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../mp/ShieldHit.h"
 
 void jkxMount::ShieldHitJK3MP( int absorbed ) {

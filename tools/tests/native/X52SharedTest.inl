@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/MineMonsterPolicy.h"
 
 // N14MineTest covers all four bite rolls and the wake and bite boundaries.

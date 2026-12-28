@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Probe shared SP roll admission through native input, dynamic obstacles and live enemies."""
 import argparse
 from pathlib import Path

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/script/Campaign.h"
 
 static_assert( jkx::CampaignVoiceFirstJK3SP( 0 ) && jkx::CampaignVoiceFirstJK3SP( 1 ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool DispatchPresentationCommand( const idCmdArgs &args ) {
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "bolt-effects" ) ) {
 		assetSet_t assets;

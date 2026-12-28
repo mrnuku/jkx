@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Facing.h"
 #include "JediTactics.h"
 #include "../weapon/ForceSpeed.h"

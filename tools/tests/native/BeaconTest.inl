@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/entity/BeaconPolicy.h"
 
 static_assert( jkx::BeaconSpawnCount( "deploy" ) == 0 && jkx::BeaconSpawnCount( "" ) == 1 );

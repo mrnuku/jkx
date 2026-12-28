@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/weapon/ThermalRoll.h"
 
 // Halfway through a one-second arc the same launch gains 50 units when

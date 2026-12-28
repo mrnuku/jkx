@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Throw.h"
 
 static_assert( jkx::PushMissileMP( false, true, false ) );

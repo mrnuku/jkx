@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Native engine tool command, independent of campaign state.
 #include "Q3Convert.h"
 #include "../setup/MapCache.h"

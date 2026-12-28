@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/camera/TimeView.h"
 static_assert( !jkx::EvasionShotSP( 5, true ) && !jkx::EvasionShotSP( 6, false ) && jkx::EvasionShotSP( 6, true ) );
 static_assert( !jkx::ProbeMatrixJumpJK3SP( 5000, 0, 31, 0 ) );

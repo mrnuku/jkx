@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify installed cube maps and compare them to independent per-material exports."""
 
 from contextlib import ExitStack

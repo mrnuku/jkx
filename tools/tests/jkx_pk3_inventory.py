@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise the PK3 inventory report contract without a game install or retail files."""
 from pathlib import Path
 import sys

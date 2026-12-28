@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Skip Kejim Post via its ICARUS callback, then cross the retail exit to Kejim Base."""
 import argparse
 import math

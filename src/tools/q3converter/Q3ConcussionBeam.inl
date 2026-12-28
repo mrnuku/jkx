@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3BeamLine.inl"
 
 // FX_ConcAltShot always pairs a blue line with a shorter violet core.

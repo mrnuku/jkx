@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both campaigns and Academy MP pass the field width in pixels.
 // Outcast MP instead caps the characters after paintOffset.
 static void SetupEditField( const char *value, int cursorPos, bool editing, bool overstrike, int paintOffset,

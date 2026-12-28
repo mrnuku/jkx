@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/common/entity/PortalAim.h"
 #include "src/game/jkx/entity/PortalPolicy.h"
 

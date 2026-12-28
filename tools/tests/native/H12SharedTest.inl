@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/ActorFeedback.h"
 
 static_assert( jkx::InvincibleTintJK2SP( 0 ) == 1 && jkx::InvincibleTintJK2SP( 0.5f ) == 0.75f );

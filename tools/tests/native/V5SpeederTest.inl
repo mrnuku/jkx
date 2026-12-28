@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 
 static_assert( !jkx::SpeederLookJK3SP( false, 1, false ) && !jkx::SpeederLookJK3SP( true, 0, true ) );

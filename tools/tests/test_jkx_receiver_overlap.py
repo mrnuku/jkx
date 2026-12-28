@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Focused offline fixtures for JKX native receiver overlap."""
 
 import tempfile

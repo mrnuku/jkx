@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/ai/CombatPoint.h"
 
 static_assert( jkx::AvailableCombatPointSP( 7, 42, 0, 0, false, false ) );

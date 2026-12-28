@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../jk3sp/weapon/Combat.h"
 #include "../jk3sp/force/SaberPose.h"

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """JKX register adapter for the schema 6 service and legacy file fixtures."""
 import hashlib
 import json

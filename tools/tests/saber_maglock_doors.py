@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check authored Outcast maglock placement against solid BSP door brushes."""
 
 import argparse

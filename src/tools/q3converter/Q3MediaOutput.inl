@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void ExportRoq( const char *base, const char *member, const char *stem ) {
 	assetSet_t		 assets;
 	assetReference_t reference;

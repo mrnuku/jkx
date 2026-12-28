@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by Player.cpp after both titles' loadout helpers.
 void jkxMultiplayerPlayer::ApplySpecialForceMP( ) {
 	const bool holocron	 = jkx::HolocronMP( );

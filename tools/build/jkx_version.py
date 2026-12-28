@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Generate the JKX mod manifest independently of the openQ4 engine version."""
 
 import argparse

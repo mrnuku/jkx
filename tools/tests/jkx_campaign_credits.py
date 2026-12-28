@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Run a campaign credit roll through the staged renderer and verify its exit."""
 import argparse
 from pathlib import Path

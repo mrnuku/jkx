@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Native compiler-input export. Source brush planes remain in world coordinates.
 #ifndef __Q3_CONVERTER_MAP_H__
 #define __Q3_CONVERTER_MAP_H__

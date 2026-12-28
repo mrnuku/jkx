@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/Dispenser.h"
 
 static_assert( jkx::WalkerSupplyGainJK3MP( 0, 800 ) == 0 );

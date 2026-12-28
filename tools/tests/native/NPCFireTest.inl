@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/NPCFire.h"
 
 static_assert( jkx::AnimationFlashJK3SP( false, "primary", "alternate" )[ 0 ] == 'p' );

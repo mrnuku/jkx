@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/hud/Text.h"
 
 static_assert( jkx::SelectorTextTop( false, 1 ) == 456 );

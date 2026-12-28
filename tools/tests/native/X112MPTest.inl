@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ArenaView.h"
 
 static_assert( jkx::BobSpeedMP( 271 ) == 270 && jkx::BobSpeedMP( 220 ) == 220 );

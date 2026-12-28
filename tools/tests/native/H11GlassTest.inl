@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/GlassPolygon.h"
 #include "src/game/jkx/ai/DroidDeath.h"
 

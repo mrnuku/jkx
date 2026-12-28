@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/Dialogue.h"
 
 static_assert( jkx::NextVoiceToken( 0 ) == 1 && jkx::NextVoiceToken( 1000000 ) == 1 );

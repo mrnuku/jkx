@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/SaberLoadout.h"
 
 static_assert( jkx::SaberColorMP( 5, false, 0, false ) == 5 );

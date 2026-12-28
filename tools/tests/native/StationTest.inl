@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/StationPolicy.h"
 
 // A held use at the exact SP packet deadline replaces the pending stop

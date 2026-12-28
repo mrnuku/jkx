@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Regression checks for the Academy native command budget and actor receipts."""
 from pathlib import Path
 import re

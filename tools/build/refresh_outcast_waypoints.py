@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Refresh the authored NPC waypoint graphs for selected staged Outcast maps."""
 import argparse
 from pathlib import Path

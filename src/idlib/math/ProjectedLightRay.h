@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CPU ray through a converter-authored projector plane in source-space axes.
 #pragma once
 

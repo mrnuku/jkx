@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/force/Channels.h"
 
 static_assert( jkx::lightningStartCostSP + jkx::LightningPulseCostSP( false ) == 2 );

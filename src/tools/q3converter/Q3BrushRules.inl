@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Operate on the exact Version 3 stream. Round-tripping through idMapFile
 // would lose provenance comments and reformat untouched texture projections.
 namespace brushRules {

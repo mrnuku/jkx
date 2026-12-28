@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/vehicle/WalkerOrder.h"
 
 static_assert( jkx::WalkerSightRangeSP( false, 500 ) == 1024 );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #ifndef __IDLIB_ENDIAN_H__
 #define __IDLIB_ENDIAN_H__
 

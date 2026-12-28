@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both g_spawn tables bind BSET slots independently. Preserve the authored
 // owner even when several slots (or actors) point at the same program.
 static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities, int index, mapScriptRunner_t &actor,

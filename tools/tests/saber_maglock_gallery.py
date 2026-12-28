@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Extract Outcast's retail saber-lock doors into one playable two-sided test hall."""
 
 import argparse

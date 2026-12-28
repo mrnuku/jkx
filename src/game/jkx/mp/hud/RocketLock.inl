@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../gamesys/Projection.h"
 #include "../../vehicle/Volley.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/script/Motion.h"
 #include "src/game/jkx/script/Association.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"

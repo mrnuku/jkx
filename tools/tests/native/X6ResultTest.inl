@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/hud/Result.h"
 
 static_assert( jkx::failureHeadingJK2.y == 230 && jkx::failureHeadingJK2.scale == 1.2f &&

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool PublishBespinLightLayout( const char *inputStem, const char *outputStem, const char *hash,
 									  const retainedLightSet_t &lights, const bespinLightLayout_t &layout,
 									  const bspSettings_t &limits ) {

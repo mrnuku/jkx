@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check shared image ownership during native campaign publication."""
 from hashlib import sha256
 from pathlib import Path

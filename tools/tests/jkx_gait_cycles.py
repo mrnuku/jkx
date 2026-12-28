@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check joint continuity across SP gait loops at a fixed 16 ms tick."""
 import argparse
 import math

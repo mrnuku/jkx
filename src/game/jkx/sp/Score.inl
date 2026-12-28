@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 
 static bool ScoreClient( const idEntity *entity ) {

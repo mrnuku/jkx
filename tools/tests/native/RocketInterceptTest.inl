@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/RocketIntercept.h"
 
 static_assert( jkx::RocketBodyTraceMP( jkx::gameVariant_t::JK2MP, true, false ) );

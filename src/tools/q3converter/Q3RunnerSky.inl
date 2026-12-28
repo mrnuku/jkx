@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The two Korriban shields are open, scrolling cylinders. BSE model
 // particles draw a single surface, so give each taper and scroll direction
 // its own native surface. As in RB_SurfaceCylinder, size2 is at the origin

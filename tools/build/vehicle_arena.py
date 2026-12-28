@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the same editable driver course for each SP title in the isolated profile."""
 import argparse
 from math import hypot

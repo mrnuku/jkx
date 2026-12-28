@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../jk3/vehicle/Fighter.h"
 
 // FighterNPC.c runs after orientation. Unlike arena fighters the campaign

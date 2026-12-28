@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void MenuFunctionKey( int key ) {
 	// OpenJK Menu_HandleKey lets developer F12 choose the encoder. Only
 	// redirect the default screenshot binding, after the menu declines it.

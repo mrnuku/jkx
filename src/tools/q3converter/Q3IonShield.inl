@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // gfx/misc/ion_shield uses entity color for the impact envelope. Keep both
 // counter-rotating layers on the animated surface with a shared image.
 static bool ExportIonShield( assetSet_t &assets, const idStr &root, idStr &def, uint64_t &work, uint64_t &output,

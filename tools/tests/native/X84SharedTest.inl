@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/SquadTactics.h"
 #include "src/game/jkx/jk3mp/ai/Infantry.h"
 #include "src/game/jkx/jk3mp/ai/Reaction.h"

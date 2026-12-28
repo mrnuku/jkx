@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "NPCSpawn.h"
 #include "Recovery.h"
 #include "../Siege.h"

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the standalone Windows JKX player ZIP from the staged Release runtime."""
 import argparse
 import hashlib

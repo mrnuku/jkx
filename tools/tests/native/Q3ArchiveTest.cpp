@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/tools/q3converter/Q3Archive.h"
 #include "src/tools/q3converter/Q3Shader.h"
 #include "src/tools/q3converter/Q3Material.h"

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/EnemySearch.h"
 
 static_assert( !jkx::HiddenFromSearchSP( 0, 100, false, 1 ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/Respawn.h"
 
 static_assert( jkx::RespawnDelayMP( true ) == 1000 && jkx::RespawnDelayMP( false ) == 1700 );

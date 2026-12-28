@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/Motor.h"
 static_assert( jkx::MovingLoop( true, true, false, false ) );
 static_assert( !jkx::MovingLoop( true, false, false, true ) );

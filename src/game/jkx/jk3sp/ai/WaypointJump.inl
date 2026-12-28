@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../sp/ai/NavigationJump.h"
 
 // NPC_spawn supplies SCF_NAV_CAN_JUMP independently of the current

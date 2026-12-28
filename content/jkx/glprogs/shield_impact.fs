@@ -1,4 +1,5 @@
 #version 120
+// Copyright (C) 2026 JKX
 uniform vec4 hitA;
 uniform vec4 hitB;
 varying vec3 modelPosition;

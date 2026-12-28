@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // suppressSurfaceInViewID normally matches a positive camera ID. A main

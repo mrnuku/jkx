@@ -1,11 +1,9 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "Gonk.h"
 #include "DroidDeath.h"
 #include "../sp/Inventory.h"
 #include "../weapon/SaberBlade.h"
-
-// Copyright (C) 2026 DarkMatter Productions
-
 
 CLASS_DECLARATION( jkxGroundDroid, jkxGonk )
 EVENT( EV_Activate, jkxGonk::Event_Use )

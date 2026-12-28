@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void ProposalFrameMP( ) {
 	const int tab = controls.callTab;
 	if ( tab == 3 && gameLocal.realClientTime > controls.proposalRefresh && ProposalAvailable( ) ) {

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Measure the posed boot skin at each tarsal over two authored Kejim stair treads."""
 import argparse
 from pathlib import Path

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/MissileTrail.h"
 #include "../../../src/tools/q3converter/Q3MissileCallback.h"
 

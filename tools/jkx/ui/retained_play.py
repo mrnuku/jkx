@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Classic multiplayer.menu, rules.menu and quit.menu in the retained front end."""
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
                                     number, picture, typeface)

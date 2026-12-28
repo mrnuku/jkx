@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Use the staged Vulkan client without taking focus or capturing input."""
 
 import os

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Death.h"
 #include "../movement/Crouch.h"
 #include "../common/gamesys/Animation.h"

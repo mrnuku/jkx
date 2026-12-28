@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void BindSetup( const jkx::controls_t &state ) {
 	idUserInterface &doc = *state.document;
 	doc.SetStateBool( "driver", state.setup.driver );

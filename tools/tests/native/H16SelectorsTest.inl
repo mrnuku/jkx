@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/hud/Selector.h"
 #include "src/game/jkx/sp/WeaponSelection.h"
 #include "src/game/jkx/sp/Inventory.h"

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify the Classic rank-one Sight lens across a Yavin save and reload."""
 import argparse
 import re

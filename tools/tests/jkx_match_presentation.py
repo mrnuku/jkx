@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Staged H26 arena HUD qualification. No map overlays or generated assets."""
 import argparse
 from contextlib import ExitStack

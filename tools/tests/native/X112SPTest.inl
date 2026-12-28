@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/camera/TimeView.h"
 
 static_assert( jkx::SpeedViewSP( 0, 10000, 2000 ).fov == 0.0f );

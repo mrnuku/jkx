@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/CommandPolicy.h"
 
 static_assert( !jkx::CommandExpiredMP( 4375, 16, 70 ) );

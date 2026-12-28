@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Refresh the gameplay walk-IK declarations from staged assets using the native converter."""
 import argparse
 import os

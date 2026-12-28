@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 
 static bool VehicleFlightCueJK3MP( const idProjectile &shot ) {

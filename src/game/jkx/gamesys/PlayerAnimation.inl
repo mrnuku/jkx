@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "PlayerAnimation.h"
 #include "ActorPose.h"
 #include "../jk3mp/LegacyFixes.h"

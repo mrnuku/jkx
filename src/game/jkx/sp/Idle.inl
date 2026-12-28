@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "LookEnemy.h"
 #include "../OutcastRandom.h"
 #include "../gamesys/Idle.h"

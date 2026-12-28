@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Run with the same tree-sitter environment as gameplay_inventory.py."""
 from pathlib import Path
 import sys

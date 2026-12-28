@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/ai/Troop.h"
 
 static_assert( jkx::TroopTurretJK3( false, 0, 1 ) );

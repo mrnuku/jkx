@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../weapon/WeaponSaber.h"
 #include "../jk3/weapon/SaberEquipment.h"

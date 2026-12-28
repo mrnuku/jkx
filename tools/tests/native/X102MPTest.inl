@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/ai/TurretMPPolicy.h"
 #include "../../../src/game/jkx/mp/vehicle/EmplacedPolicy.h"
 

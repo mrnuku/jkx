@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by MultiplayerGame.cpp. Every route, including the listen host,
 // resolves the sender, recipient and optional location on the server.
 #include "ArenaChat.h"

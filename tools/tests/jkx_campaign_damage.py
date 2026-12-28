@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise armor, regional damage and Academy arm injuries on the four staged variants."""
 import argparse
 from pathlib import Path

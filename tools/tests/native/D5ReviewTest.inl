@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/DuelReview.h"
 static_assert( !jkx::DuelRotationDue( 0, 10000 ) );
 static_assert( !jkx::DuelRotationDue( 3000, 3000 ) );

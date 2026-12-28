@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Native LWO2 serialization, using the engine's existing model format.
 #ifndef __Q3_CONVERTER_LWO_H__
 #define __Q3_CONVERTER_LWO_H__

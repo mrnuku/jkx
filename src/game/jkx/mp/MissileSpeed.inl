@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The projectile snapshot carries a unit vector and the time and origin
 // of the new leg. Non-synchronized projectiles otherwise fly at the
 // definition's speed, even after an owner has boosted their own shot.

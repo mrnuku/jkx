@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check NPC target_give ownership, hilt selection and callback lifetime across a save."""
 import argparse
 from pathlib import Path

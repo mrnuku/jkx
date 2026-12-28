@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/weapon/SaberHilt.h"
 
 static_assert( jkx::TryOffhandSP( true, false ) && !jkx::TryOffhandSP( false, false ) );

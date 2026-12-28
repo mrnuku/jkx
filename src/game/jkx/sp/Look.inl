@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by WeaponSaber.cpp alongside the campaign's enemy selector.
 #include "../weapon/ArsenalPickupPolicy.h"
 #include "Speech.inl"

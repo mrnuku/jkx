@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by the Classic pause controller. Keep save handles opaque
 // across the DLL boundary and let the session validate them again.
 static void StorageEditing( bool active ) {

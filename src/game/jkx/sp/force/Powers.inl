@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Eligibility.h"
 #include "Heal.h"
 #include "Persistence.h"

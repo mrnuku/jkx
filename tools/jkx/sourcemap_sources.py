@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Shared OpenJK SP sources with gameplay decisions outside codeJK2."""
 
 # Keep unrelated mixer and device functions outside the gameplay denominator.

@@ -1,5 +1,4 @@
-// Copyright (C) 2026 DarkMatter Productions
-
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
 #include "../../Projectile.h"

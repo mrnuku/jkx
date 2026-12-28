@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Siege.h"
 #include "SiegeClass.h"
 #include "SnapshotOwner.h"

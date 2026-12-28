@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/weapon/SaberLength.h"
 
 static_assert( jkx::BladeLengthJK2MP( true, 0 ) == 1.0f && jkx::BladeLengthJK2MP( true, 200 ) == 11.0f );

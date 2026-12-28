@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/entity/LimbMotion.h"
 
 static_assert( jkx::LimbThinkSP( jkx::gameVariant_t::JK3SP, true, false, 0 ) == jkx::limbThink_t::Captured );

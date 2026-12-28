@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify SP handicap, live cap changes and save restoration on both campaigns."""
 import argparse
 from pathlib import Path

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Dmap reads a disposable scene in an isolated profile. Capture the ordinary
 // exporter transactions in one spool, then close each loose output once.
 // The installer and standalone scene command retain their durable commits.

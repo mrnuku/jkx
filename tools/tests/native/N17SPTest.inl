@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/Specialist.h"
 
 static_assert( jkx::ControlledTurretJK3( false, 0, true, true ) );

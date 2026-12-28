@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The arena's optional stationary FX_AddPoly callers share the glass
 // visibility test. Batch by material rather than spending a client entity
 // for every clipped triangle of a minute-long saber trail.

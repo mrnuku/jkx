@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Implementation scope is a decision review, independent of retail correspondence and scoring."""
 from collections import Counter, defaultdict
 

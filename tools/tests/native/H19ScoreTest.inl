@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ScoreFeedback.h"
 
 static_assert( jkx::PlumHeightMP( 20, 0 ) == 0 && jkx::PlumHeightMP( 21, 0 ) == 21 );

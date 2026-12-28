@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/weapon/ThermalDrop.h"
 
 static_assert( jkx::PrimedThermalSP( jkx::weapon_t::WP_THERMAL, 10, 10 ) );

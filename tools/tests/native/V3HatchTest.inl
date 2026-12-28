@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/vehicle/Hatch.h"
 
 static_assert( jkx::WalkerHealthSP( 0, 200, 0 ) == 200 );

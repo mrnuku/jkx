@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/weapon/SaberTrace.h"
 
 static_assert( jkx::SaberTraceIntervalSP( false, 0.25f ) == 50 );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // AI_SandCreature and its animation events share the spray. Share the campaign
 // creature bundle's output budget and rollback list for all sidecars.
 static bool ExportSandEffects( assetSet_t &assets, uint64_t &output, idList<idStr> &owned ) {

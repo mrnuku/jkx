@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/ai/JediPursuit.h"
 
 static_assert( !jkx::JediRecheckSP( 20, 20, true, false, false ) );

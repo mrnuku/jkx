@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/weapon/Trigger.h"
 
 static_assert( !jkx::DrainBlocksTriggerSP( false, 100, 101, 101, true ) );

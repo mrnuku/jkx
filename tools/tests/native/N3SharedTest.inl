@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/Locomotion.h"
 
 static_assert( !jkx::CombatMove( false, false, 1, 1 ) );

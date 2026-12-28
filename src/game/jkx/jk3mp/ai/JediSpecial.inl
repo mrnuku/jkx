@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void jkxNPC::JediPainJK3MP( idEntity *attacker ) {
 	const bool saber  = attacker && jkxWeaponFire::Equipped( *attacker ) == jkx::weapon_t::WP_SABER;
 	const bool desann = jkx::ForceClass( *this, "desann" );

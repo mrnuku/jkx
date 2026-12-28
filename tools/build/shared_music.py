@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Validate the title-specific sample declared by native crawl exports."""
 import wave
 

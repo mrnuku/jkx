@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Refresh Outcast Classic artwork through the native HUD exporter."""
 import argparse
 from hashlib import sha256

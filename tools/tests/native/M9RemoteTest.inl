@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/camera/SecurityPolicy.h"
 
 // A grounded droid reserves jump for exit in either campaign. Manual block

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Keep the published IDs stable. The first five keys are menu captions;
 // the rest belong to the campaign inventory, Force and weapon tables.
 bool ReadClassicLabels( assetSet_t &assets, const char *language, idStr &definition, idStr &output ) {

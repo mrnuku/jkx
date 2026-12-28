@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void jkxMultiplayerPlayer::ResetSiegeStatsJK3MP( ) {
 	nextSiegeStats		= 0;
 	siegeSnapshotWeapon = -1;

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Fingerprint format v1 uses little-endian 32-bit integers and byte-counted
 // strings. No native object representation, timestamps or job indices enter
 // the cache key. Change the domain tag if the field layout changes.

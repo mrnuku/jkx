@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // Derived from the current world's immutable spawn arguments. The cell cache

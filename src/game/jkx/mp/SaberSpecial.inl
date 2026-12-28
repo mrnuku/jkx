@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // PM_GroundDistance measures the current player hull, not the eye or a ray.
 float jkxMultiplayerPlayer::GroundDistanceMP( ) const {
 	const idPhysics &physics = *GetPhysics( );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The Academy menu owns the order and labels. Keep its subset of the
 // voice bank (notably four spotting buttons) separate from the server list.
 static bool VoiceMenuJK3MP( assetSet_t &assets, idStr &defs, idStr &materials ) {

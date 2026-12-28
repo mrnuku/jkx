@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotPriority.h"
 static_assert( jkx::BotPushProjectileMP( true, false, 256 * 256, 3 ) );
 static_assert( !jkx::BotPushProjectileMP( true, false, 256 * 256, 2 ) );

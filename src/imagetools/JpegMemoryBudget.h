@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Internal bridge for the bundled JPEG allocator. Ordinary image loads keep
 // their existing allocation behavior; managed memory decodes enforce a budget.
 #ifndef __IMAGETOOLS_JPEG_MEMORY_BUDGET_H__

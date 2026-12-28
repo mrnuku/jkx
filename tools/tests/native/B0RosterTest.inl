@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotFrame.h"
 #include "src/game/jkx/mp/ai/BotAim.h"
 #include "src/game/jkx/mp/ai/BotPriority.h"

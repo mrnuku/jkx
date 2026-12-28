@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Summarize every staged JKX dmap pointfile without running dmap or changing the maps."""
 import argparse
 import json

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Autonomous Academy specialist attacks against a stationary actor in Yavin1b."""
 import argparse
 import math

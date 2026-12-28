@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/script/Motion.h"
 
 // SP protects both key types and running sequences. JK3MP protects every

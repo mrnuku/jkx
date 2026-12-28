@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void AppendBeamLine( idStr &effects, const char *root, const char *layer, float duration, int width,
 							const char *tint ) {
 	effects += va( "spawner \"%s\" { count 1,1 locked\n"

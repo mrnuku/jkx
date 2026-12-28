@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "SaberStance.h"
 #include "../jk3/weapon/SaberEquipment.h"

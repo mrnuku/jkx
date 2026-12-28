@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both campaigns use the same items.dat meshes, with one difference in
 // medpac bounds. Keep scene-specific declarations, but use the same
 // identity-pose MD3 as loose pickups of that item.

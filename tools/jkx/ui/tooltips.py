@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Map Classic controls to the stock tooltip card without modifying the stock table."""
 from retained_tooltips import (
     CARD, ENTER, LEAVE, SHARED_SUFFIXES, STATE, TOOLTIPS as STOCK, VALUE_ROLES,

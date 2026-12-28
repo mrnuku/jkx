@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Coverage gates for dmap-verified Q3 brush siblings."""
 from pathlib import Path
 import struct

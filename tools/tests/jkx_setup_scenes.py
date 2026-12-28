@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check indexed setup scene inputs against the staged Pit and Yavin reference outputs."""
 
 import argparse

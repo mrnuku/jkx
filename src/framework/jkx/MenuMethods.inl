@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // JKX session hooks. Keep the public idSession interface unchanged.
 jkx::menuState_t classicMenu;
 bool HandleClassicCapture( const sysEvent_t *event );

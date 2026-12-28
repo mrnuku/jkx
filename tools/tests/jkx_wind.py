@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Matched Vulkan vegetation runs. Use baseline before staging wind, then paired."""
 import argparse
 from collections import Counter

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/TurretLaunch.h"
 
 static_assert( jkx::TurretLaunchMP( true, false ).snapOrigin );

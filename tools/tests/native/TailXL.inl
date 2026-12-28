@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/bse/ParticleMath.h"
 
 static_assert( [] {

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compare staged JKX hit-marker bindings with the authored Ghoul2 tag origins."""
 import argparse
 import math

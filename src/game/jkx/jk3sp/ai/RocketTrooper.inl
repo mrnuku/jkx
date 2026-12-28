@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../weapon/SaberOffense.h"
 #include "RocketTrooper.h"
 #include "../../ai/JetPack.h"

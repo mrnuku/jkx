@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ai/BotFrame.h"
 
 static_assert( jkx::BotCommandFrameMP( jkx::gameVariant_t::JK2MP, true ) );

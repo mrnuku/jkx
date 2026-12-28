@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool LinkMapLoops( assetSet_t &assets, const char *scene, campaignRunners_t &campaign, uint64_t &work ) {
 	idList<idStr> samples;
 	if ( !CollectIcarusLoops( campaign.behaviorSources, samples, work ) ) {

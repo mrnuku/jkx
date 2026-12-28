@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Compile production BSP tree splitting against narrow crossing face fixtures."""
 import argparse
 import os

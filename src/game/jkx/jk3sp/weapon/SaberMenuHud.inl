@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SaberMenu.h"
 #include "../../weapon/SaberPreview.h"
 #include "../../hud/MenuCursor.h"

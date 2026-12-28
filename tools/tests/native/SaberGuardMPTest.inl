@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/SaberGuard.h"
 #include "src/game/jkx/mp/SaberFacing.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // G_Dismember enables one authored cap on the detached subtree and one on the remaining body.
 struct limbMeshes_t {
 	const char *root;

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void TestShooters( ) {
 	const char source[]			= "{ classname worldspawn }\n"
 								  "{ classname shooter_plasma targetname pulse usescript on_press spawnflags 256 }\n"

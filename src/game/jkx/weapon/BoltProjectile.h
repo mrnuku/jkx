@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Projectile.h"
 #pragma once
 #include "../combat/HitRegion.h"

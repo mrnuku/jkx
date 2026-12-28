@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Historical JK2 arsenal source classes from 1b7f5a605, not a generic Q3 item claim.
 #ifndef __Q3_CONVERTER_ARSENAL_PICKUPS_H__
 #define __Q3_CONVERTER_ARSENAL_PICKUPS_H__

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Signed Raven pickup counts must not collide with Q4's infinite sentinel.
 static_assert( jkx::PickupBalance( 3, 0, -4, jkx::AmmoAfterPickupSP( 3, 10, -4, false ) ) == -1 );
 static_assert( jkx::PickupBalance( 0, -1, -3, 0 ) == -4 );

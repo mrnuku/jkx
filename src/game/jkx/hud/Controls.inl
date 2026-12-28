@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Controls.h"
 #include "MenuCursor.h"
 #include "../../../idlib/LangDict.h"

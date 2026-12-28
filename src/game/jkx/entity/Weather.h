@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Camera-facing effects are world-owned and transient. Restored maps use
 // their saved worldspawn bindings and create fresh render definitions.
 #ifndef __GAME_JKX_WEATHER_H__

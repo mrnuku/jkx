@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #if defined( JKX_NCNN )
 #include "Schedule.h"
 #include "Upscale.h"

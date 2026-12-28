@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/renderer/RangedFog.h"
 #include "src/tools/q3converter/Q3Rotor.h"
 #include "src/tools/q3converter/Q3Flyby.h"

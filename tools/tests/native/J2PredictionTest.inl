@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/JediPredictionPolicy.h"
 
 static_assert( jkx::JediEnemyLead( 0.0f ) == 0.0f );

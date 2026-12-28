@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven AI_Seeker.cpp and NPC_AI_Seeker.c, with OpenJK fixes.
 // The arena's optional spawned NPC shares this behavior with campaign
 // Seekers. The player-state holdable and Boba Fett have separate owners.

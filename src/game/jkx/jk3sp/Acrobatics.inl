@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included inside jkx by the shared campaign jump owner. Raven Academy bg_pmove.cpp.
 static bool LaunchJK3( idPlayer &player, idPhysics_Player &physics, const char *clip, const idVec3 &velocity,
 					   int cost ) {

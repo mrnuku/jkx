@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/JediAttack.h"
 
 static_assert( jkx::JediCounterClassJK3MP( true, false, false, jk2::RANK_CIVILIAN ) );

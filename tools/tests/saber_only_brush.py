@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Run the native converter and saber-only brush damage check in the staged JKX runtime."""
 import argparse
 from pathlib import Path

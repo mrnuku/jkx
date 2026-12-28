@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by the campaign saber owner inside namespace jkx.
 static bool FocusSchemeJK3SP( ) {
 	return cvarSystem->GetCVarBool( "g_saberNewControlScheme" );

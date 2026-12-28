@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 class jkxFaller : public idAnimatedEntity {

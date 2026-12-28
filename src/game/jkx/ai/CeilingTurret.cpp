@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
@@ -10,9 +11,6 @@
 #include "../entity/ObjectDeath.h"
 #include "NPC.h"
 #include "AlertEvents.h"
-
-// Copyright (C) 2026 DarkMatter Productions
-
 
 static constexpr int CEILING_TURRET_SHOT_MASK = MASK_SHOT_BOUNDINGBOX | CONTENTS_PROJECTILECLIP;
 

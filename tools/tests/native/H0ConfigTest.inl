@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/PlayerDefinition.h"
 #include "src/game/jkx/mp/PlayerEvent.h"
 #include "src/game/jkx/mp/SaberInput.h"

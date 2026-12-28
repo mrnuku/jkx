@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/hud/PowerIcons.h"
 
 static_assert( jkx::CampaignRecoveryIcon( 99, 100, false ) );

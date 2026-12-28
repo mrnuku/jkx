@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/weapon/Melee.h"
 
 static_assert( jkx::MeleeReachSP( true ) == 32 && jkx::MeleeReachSP( false ) == 64 );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/entity/Hazard.h"
 #include "../../../src/game/jkx/entity/LightningPolicy.h"
 #include "../../../src/game/jkx/mp/HazardVoice.h"

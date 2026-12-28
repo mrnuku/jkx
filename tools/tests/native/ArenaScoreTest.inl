@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ArenaScore.h"
 
 static_assert( jkx::DuelDeathCreditMP( 2, 2, 7 ) == 7 );

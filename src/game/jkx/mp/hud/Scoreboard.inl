@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../jk3mp/SiegeClass.h"
 #include "../ScoreFeedback.h"
 

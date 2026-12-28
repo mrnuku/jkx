@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 
 static bool BrushCallbackSupported( const icarusView_t &script, const mapScriptRunner_t &runner ) {
 	// A campaign brush owns ordinary entity events, not mover trajectories.

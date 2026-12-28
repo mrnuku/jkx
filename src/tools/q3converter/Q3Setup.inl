@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The PC setup menus share control names, but group membership, available
 // values, confirmation text and even the row order vary by title and mode.
 static int SetupRow( const idDict &item ) {

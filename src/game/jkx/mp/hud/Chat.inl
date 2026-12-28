@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Chat.h"
 
 static idCVar cg_teamChatHeight( "cg_teamChatHeight", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,

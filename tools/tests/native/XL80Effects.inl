@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/bse/ParticleMath.h"
 #include "src/game/client/EffectLifetime.h"
 #include "src/bse/CameraShake.h"

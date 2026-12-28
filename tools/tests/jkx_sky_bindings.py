@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify that installed Academy scenes share exactly the loose Yavin camera cube."""
 
 import hashlib

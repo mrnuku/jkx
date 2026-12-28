@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/SiegeItemPolicy.h"
 
 static_assert( jkx::SiegePickup( 1, false, false, 1, 2, true ) );

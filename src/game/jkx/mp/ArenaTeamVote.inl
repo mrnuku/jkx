@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included after ArenaTeam.inl. A team ballot is independent of the
 // server-wide vote and may be in progress on both sides at once.
 #include "ArenaVoteLimits.h"

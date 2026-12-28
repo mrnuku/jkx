@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Diagnostic-only CPU counterpart of lightgrid_indirect.fs.
 #pragma once
 

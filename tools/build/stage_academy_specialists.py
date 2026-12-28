@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Publish the native Academy arena cast or campaign beasts without rebaking maps."""
 
 import argparse

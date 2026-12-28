@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Serialized JK2/JK3 names; these are Raven flags, not Q3's numeric layout.
 #ifndef __Q3_CONVERTER_RAVEN_FLAGS_H__
 #define __Q3_CONVERTER_RAVEN_FLAGS_H__

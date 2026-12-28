@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Classic pause, exit and binding panels beneath the native labels, values and cursor."""
 from __future__ import annotations
 

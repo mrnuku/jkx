@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SiegeMenu.h"
 #include "../../hud/MenuPaint.h"
 #include "../../hud/MenuCursor.h"

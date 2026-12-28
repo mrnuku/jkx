@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void jkxClassicHud::DrawStripJK2SP( idPlayer &player ) {
 	const jkx::selector_t strip( 0, player.classicSelector.itemEndTime, player.classicSelector.forceEndTime );
 	if ( !strip.Visible( gameLocal.time ) ) {

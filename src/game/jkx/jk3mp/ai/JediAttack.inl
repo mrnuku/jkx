@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../mp/SaberInput.h"
 #include "../../jk3/weapon/SaberEquipment.h"
 

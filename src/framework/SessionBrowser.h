@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // OpenJK's Academy UI allows eight directory levels below demos. Bound

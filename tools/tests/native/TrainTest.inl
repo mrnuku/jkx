@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/TrainPolicy.h"
 
 static_assert( jkx::TrainFighter( jkx::gameVariant_t::JK2SP, 2048 ) );

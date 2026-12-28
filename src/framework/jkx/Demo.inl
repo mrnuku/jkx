@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void DemoCollectDirectory( demoScan_t &paths, int depth ) {
 	DemoCollectFiles( paths );
 

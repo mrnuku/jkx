@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Offline checks for the Kejim converter's shared asset cache."""
 
 from contextlib import redirect_stdout

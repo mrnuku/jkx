@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check Academy activation inside an actual paired saber contest."""
 from jkx_academy_force import PROFILE, ROOT, RUNTIME, Path, argparse, native_run, re
 

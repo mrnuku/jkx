@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/MindTrick.h"
 
 static_assert( !jkx::TrickActiveMP( 0, 0 ) );

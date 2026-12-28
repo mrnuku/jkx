@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/SiegeWave.h"
 
 static_assert( jkx::SiegeWaveDelayJK3MP( 20 ) == 20000 );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included as native GLSL by Vulkan and a string literal by the GL backends.
 SKY_CLOUD_GLSL(
 // Raven's R_InitSkyTexCoords intersects each cube grid ray with a

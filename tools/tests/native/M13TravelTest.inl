@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/script/Travel.h"
 
 static_assert( jkx::CampaignTravel( false, false, false, false, 0 ) == jkx::travelAction_t::Blocked );

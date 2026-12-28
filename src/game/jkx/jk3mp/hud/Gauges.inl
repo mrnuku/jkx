@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../hud/Vehicle.h"
 #include "DamageHud.inl"
 

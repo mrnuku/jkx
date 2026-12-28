@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise the staged native sound exporter with short Raven-style waveform fixtures."""
 
 import argparse

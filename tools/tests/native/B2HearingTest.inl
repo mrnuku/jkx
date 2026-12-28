@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ai/BotHearing.h"
 #include "../../../src/game/jkx/mp/Animation.h"
 

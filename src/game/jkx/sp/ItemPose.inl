@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "ItemPose.h"
 
 static idCVar cg_simpleItems( "cg_simpleItems", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,

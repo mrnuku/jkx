@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise opposite-side and same-jamb movement at the Kejim generator doorway."""
 import argparse
 from pathlib import Path

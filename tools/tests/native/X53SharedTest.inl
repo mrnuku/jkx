@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/Capture.h"
 
 // Campaign frees a swallowed NPC. Arena retains it hidden for the

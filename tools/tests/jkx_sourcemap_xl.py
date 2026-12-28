@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Deterministic planning checks without a compiler or live database."""
 from copy import deepcopy
 from graphlib import CycleError

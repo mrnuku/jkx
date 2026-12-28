@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool TestJobGraph( ) {
 	idList<int> ordered;
 	jobGraph_t	graph;

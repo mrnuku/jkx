@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../sp/script/ForceOrders.h"
 #include "../jk3sp/force/HeldPowerRequest.h"
 #include "../sp/script/ScriptAnimation.h"

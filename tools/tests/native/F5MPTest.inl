@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/HeldForce.h"
 
 static_assert( jkx::GripReserveMP( 1 ) == 30 && jkx::GripReserveMP( 2 ) == 30 && jkx::GripReserveMP( 3 ) == 60 );

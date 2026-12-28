@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/entity/FlybyPolicy.h"
 
 static_assert( jkx::FlybyMode( jkx::GAME_JK2, false, false ) == jkx::flyby_t::FIGHTER );

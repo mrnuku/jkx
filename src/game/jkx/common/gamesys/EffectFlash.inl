@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "EffectFlash.h"
 
 static float EffectFlashScale( const idVec3 &point, const renderView_t &view ) {

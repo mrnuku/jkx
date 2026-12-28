@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/weapon/Disarm.h"
 
 static_assert( jkx::DisarmedWeaponsSP( 7, 0, jkx::weapon_t::WP_BRYAR_PISTOL ) == 6 );

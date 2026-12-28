@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../mp/Player.h"
 #include "../mp/DuelContact.h"
 

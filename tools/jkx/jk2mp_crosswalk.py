@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the JK2MP semantic crosswalk from reviewed rules and the gameplay source index."""
 import argparse
 import csv

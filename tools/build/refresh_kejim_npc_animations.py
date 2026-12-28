@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Refresh authored animation libraries in an existing Kejim conversion."""
 
 import argparse

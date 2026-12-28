@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotTravel.h"
 
 static_assert( jkx::BotFallbackMP( true, true ) == jkx::botFallback_t::fire );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included inside namespace jkx in Controls.inl. Only expose settings
 // with an active native input or gameplay consumer. use_ff selected
 // FeelIt effects, not controller rumble.

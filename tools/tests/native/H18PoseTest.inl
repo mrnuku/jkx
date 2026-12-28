@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/ItemPose.h"
 
 static_assert( jkx::HolocronYawSP( 512 ) == 90 && jkx::HolocronYawSP( 2048 ) == 0 );

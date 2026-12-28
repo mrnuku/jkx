@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "CenterPrint.h"
 #include "../../gamesys/ViewOverlay.h"
 

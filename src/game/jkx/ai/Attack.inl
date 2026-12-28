@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 void jkxNPC::RecordShotSP( jkx::weapon_t weapon, bool alternate ) {
 	const bool academy = AcademyBehavior( );
 	const int  skill   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );

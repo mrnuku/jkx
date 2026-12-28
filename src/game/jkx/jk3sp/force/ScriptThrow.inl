@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../sp/force/Eligibility.h"
 
 // Raven's fake push still makes a living target brace. Hazard troopers

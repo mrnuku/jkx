@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Two clients take, observe and drop real JKX Holocrons on the Pit contact platform."""
 
 import argparse

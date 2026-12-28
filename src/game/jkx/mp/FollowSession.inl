@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // G_WriteSessionData stores spectator state and the target index. Native
 // clients can return in a different order. Remember both ends of the old
 // view so a new occupant of the same slot never inherits disclosure.

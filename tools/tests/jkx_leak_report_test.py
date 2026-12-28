@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise pointfile reporting against synthetic native scenes."""
 import json
 from pathlib import Path

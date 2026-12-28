@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/Snapshot.h"
 
 static_assert( jkx::ActorHistoryResetSP( jkx::gameVariant_t::JK2SP, true, true ) == jkx::historyResetSP_t::PoseAndView );

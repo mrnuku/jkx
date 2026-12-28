@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/SpeakerPolicy.h"
 
 static_assert( jkx::NPCVoiceBankJK3( false, true, false ) );

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // G_StandingAnim accepts STAND4 but it has no idle variation. Conversely
 // STAND5 has a variation but cannot reach the selection switch in MP.
 static const char *IdlePoseClipJK3MP( int number ) {

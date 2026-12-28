@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static constexpr int Session_SaveOrdinal( const char *suffix ) {
 	return suffix[ 0 ] >= '0' && suffix[ 0 ] <= '9' && suffix[ 1 ] >= '0' && suffix[ 1 ] <= '9' && suffix[ 2 ] == '.'
 			   ? 10 * ( suffix[ 0 ] - '0' ) + ( suffix[ 1 ] - '0' )

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Staged, muted single-process JKX title test. Uses only the dedicated automation profile."""
 import argparse
 import math

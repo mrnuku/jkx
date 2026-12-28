@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Standalone runtime services; the codec and idList implementation are real.
 #include <assert.h>
 #include <stddef.h>

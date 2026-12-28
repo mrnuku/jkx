@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Qualify native light-grid bake exclusion in three original sealed rooms."""
 
 import argparse

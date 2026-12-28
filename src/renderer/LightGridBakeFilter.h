@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Capture-local handle admission shared by the renderer and its fixtures.
 #pragma once
 

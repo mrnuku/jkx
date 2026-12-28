@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/hud/Radar.h"
 #include "../../../src/game/jkx/jk3mp/hud/Gauges.h"
 #include "../../../src/game/jkx/jk3mp/hud/SiegeClock.h"

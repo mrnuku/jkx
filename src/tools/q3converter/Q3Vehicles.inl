@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven bg_vehicleLoad.cpp looks up the first matching block, independently of its filename.
 static bool VehicleFields( idLexer &lex, idDict &fields ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {

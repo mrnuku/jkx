@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Sniper.h"
 
 #include "src/game/jkx/ai/Marksman.h"

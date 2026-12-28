@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Breath.h"
 #include "../../gamesys/Face.h"
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool ExportRunnerBeam( assetSet_t &assets, const idStr &root, uint64_t &work, uint64_t &output,
 							  idList<idStr> &owned ) {
 	const bool	  academy = outputNamespace.academy;

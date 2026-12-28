@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Hyperspace.h"
 #include "FlightBoundary.h"
 #include "../../../mp/match/MatchDeadline.h"

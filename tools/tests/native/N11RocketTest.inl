@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/RocketTrooper.h"
 
 static_assert( jkx::RocketDampedJK3( 999, 1000, 0 ) && jkx::RocketDampedJK3( 999, 0, 1000 ) );

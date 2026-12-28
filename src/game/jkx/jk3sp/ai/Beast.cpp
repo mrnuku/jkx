@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy SP AI_Rancor and AI_Wampa. All deadlines use the saved actor
 // timer dictionary. Contact uses the animated attachment, not the AI goal.
 #include "../../../Game_local.h"

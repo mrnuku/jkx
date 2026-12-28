@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 # Link the complete canonical SDK implementation into an independent native
 # game module. Runtime game/title selection belongs in src/game; no JKX
 # preprocessor variant or forwarding DLL is involved.

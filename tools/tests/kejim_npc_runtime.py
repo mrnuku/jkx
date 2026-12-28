@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise the shared NPC script events on the campaign's Jan in Kejim Post."""
 
 import argparse

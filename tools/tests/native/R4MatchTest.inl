@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ScoreRows.h"
 
 // Both finalists now watch the review from spectator cameras. Keep team

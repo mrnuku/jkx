@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotGoal.h"
 #include "src/game/jkx/mp/Pickup.h"
 

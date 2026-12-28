@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check MP jump voice decisions under prediction, denial and delayed snapshots."""
 
 import argparse

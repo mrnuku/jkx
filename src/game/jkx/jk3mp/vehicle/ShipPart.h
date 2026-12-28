@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 
 // A detached emitter belongs to the viewer. Its source may vanish long

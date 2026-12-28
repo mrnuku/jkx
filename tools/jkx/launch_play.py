@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Launch a staged game with separate interactive saves and local converted content."""
 
 import argparse

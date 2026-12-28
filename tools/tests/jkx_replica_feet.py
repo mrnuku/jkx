@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify published boot clearance in two JK3MP Jedi replica logs, late joiner last."""
 
 import argparse

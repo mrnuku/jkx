@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy campaign imports. Keep generated files out of the mounted asset paths
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"

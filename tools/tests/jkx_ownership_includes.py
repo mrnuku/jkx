@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify ownership dependency rules and the current JKX include boundary."""
 from pathlib import Path
 import sys

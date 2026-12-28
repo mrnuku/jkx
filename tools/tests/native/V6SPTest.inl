@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3/vehicle/Fighter.h"
 
 static_assert( jkx::FighterGroundJK3( 0.99f, 0.8f ) );

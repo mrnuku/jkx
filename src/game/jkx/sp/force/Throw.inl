@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../force/Door.h"
 #include "../../ai/NPC.h"
 #include "Gesture.h"

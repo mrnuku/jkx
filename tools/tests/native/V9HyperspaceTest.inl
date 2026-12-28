@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/vehicle/Hyperspace.h"
 
 static_assert( !jkx::InHyperspaceJK3MP( 42, 0 ) );

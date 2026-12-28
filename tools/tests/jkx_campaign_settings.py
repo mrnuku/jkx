@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check campaign gravity protection and saber preferences in the staged SP runtime."""
 import argparse
 from contextlib import ExitStack

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/ViewWeapon.h"
 
 static_assert( jkx::WorldMuzzleSound( false, true ) && !jkx::WorldMuzzleSound( false, false ) );

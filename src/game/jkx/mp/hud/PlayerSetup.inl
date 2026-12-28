@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../hud/MenuPaint.h"
 #include "../SetupLayout.h"
 #include "SetupText.h"

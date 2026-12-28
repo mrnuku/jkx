@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 {
 	using action = jkx::drainActionMP_t;
 	static_assert( jkx::DrainActionMP( 1, true, false, 500, 24, 0, 0, 500 ) == action::Idle );

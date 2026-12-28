@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "EmplacedControl.h"
 
 bool jkxEmplaced::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const {

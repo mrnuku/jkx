@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Outcast joinserver.menu has seven slot-three footer highlights. With
 // zero appearanceIncrement, Menu_Paint advances once per distinct time,
 // including while all highlights are hidden. The labels stay clickable.

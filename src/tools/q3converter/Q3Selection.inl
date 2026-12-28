@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy SP ui/ingamemissionselect{1,2,3}, ingameforceselect and ingamewpnselect.
 // Keep typed destinations and conditions, never executable menu text. Campaign.cpp owns commands and progression.
 struct selectionMedia_t {

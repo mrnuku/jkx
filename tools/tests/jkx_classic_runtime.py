@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Exercise the staged Classic HUD through native input in the isolated JKX profile."""
 import argparse
 from contextlib import contextmanager

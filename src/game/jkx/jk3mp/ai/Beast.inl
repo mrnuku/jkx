@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Beast.h"
 #include "../../entity/SeveredLimb.h"
 #include "../../combat/HitRegion.h"

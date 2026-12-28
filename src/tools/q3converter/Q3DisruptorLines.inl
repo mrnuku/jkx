@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3BeamLine.inl"
 
 static bool ExportDisruptorLines( assetSet_t &assets ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/Objective.h"
 
 static_assert( jkx::NoticeActivatorMP( jkx::ObjectiveNoticeMP( 16, -1 ) ) == -1 );

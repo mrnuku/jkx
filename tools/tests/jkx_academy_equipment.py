@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check Academy inventory commands in the staged Yavin1b."""
 import argparse
 from pathlib import Path

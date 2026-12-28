@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../ControlInput.inl"
 
 // Academy's Item_TextField_Paste feeds the same characters as typing.

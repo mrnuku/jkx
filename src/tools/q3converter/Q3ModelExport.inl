@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static bool SameModelFile( const char *first, const char *second ) {
 	idFileLocal left( fileSystem->OpenFileRead( first ) );
 	idFileLocal right( fileSystem->OpenFileRead( second ) );

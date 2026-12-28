@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 static const char *const campaignColors[] = { "blue", "green", "orange", "purple", "yellow" };
 

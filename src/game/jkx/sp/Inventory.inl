@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by Player.cpp. The same inv_* dictionaries drive inventory, saves and the datapad.
 #include "Commands.h"
 #include "Inventory.h"

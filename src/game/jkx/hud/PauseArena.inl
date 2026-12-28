@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included in namespace jkx after the Classic controls and loadout owners.
 static bool PauseSiege( ) {
 	return gameLocal.isMultiplayer && SiegeJK3MP( );

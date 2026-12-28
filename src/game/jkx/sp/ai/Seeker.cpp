@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both campaigns use g_cmds.cpp PickSeekerSpawnPoint and AI_Seeker.cpp.
 #include "../../../Game_local.h"
 #include "../../../Projectile.h"

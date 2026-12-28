@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/WeaponMedia.h"
 
 static constexpr bool CampaignPickupMedia( bool academy ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/RiderPose.h"
 
 // Obstruction lasts 200 ms beyond the last failed fit, or until ejection.

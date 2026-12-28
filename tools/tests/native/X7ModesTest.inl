@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/ArenaStart.h"
 #include "../../../src/game/jkx/mp/ArenaScore.h"
 #include "../../../src/game/jkx/mp/ArenaSpecial.h"

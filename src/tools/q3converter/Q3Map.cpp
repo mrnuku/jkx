@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3Map.h"
 #include "../../game/jkx/sp/script/BehaviorFields.h"
 #include "Q3ArenaNPC.h"

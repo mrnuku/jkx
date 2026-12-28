@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Build the JKX HUD overlays and extend the stock objectives and subtitle layouts."""
 from __future__ import annotations
 

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk2mp/SaberThrow.h"
 #include "src/game/jkx/mp/SaberActivation.h"
 

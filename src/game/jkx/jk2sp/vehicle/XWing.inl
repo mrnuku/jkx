@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "XWing.h"
 #include "../../sp/vehicle/WalkerShot.h"
 

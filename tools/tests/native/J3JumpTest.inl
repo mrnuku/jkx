@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/JediJumpPolicy.h"
 
 static_assert( jkx::JediJumpSegmentMask( 3, 4, 10, 11 ) == 7 );

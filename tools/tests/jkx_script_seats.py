@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Test campaign scripted weapon grants, yaw locks, Academy hilts and Outcast chair transfer."""
 import argparse
 from contextlib import ExitStack

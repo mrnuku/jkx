@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Q3SourceIndex.inl"
 
 static bool OpenSources( const char *base, assetSet_t &assets,

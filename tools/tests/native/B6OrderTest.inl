@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotOrders.h"
 
 static_assert( jkx::BotAttackFlagMP( 1 ) == 0x100000 && jkx::BotAttackFlagMP( 2 ) == 0x80000 );

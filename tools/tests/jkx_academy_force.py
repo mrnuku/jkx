@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Stage-independent script probes for Academy campaign Force input."""
 import argparse
 from pathlib import Path

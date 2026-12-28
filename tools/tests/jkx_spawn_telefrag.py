@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Verify campaign KillBox at the last available Pit and Yavin1b start."""
 import argparse
 from pathlib import Path

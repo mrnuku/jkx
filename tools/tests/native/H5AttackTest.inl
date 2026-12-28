@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/camera/AttackView.h"
 
 // G_CamPullBackForLegsAnim forms a triangle. At the same instant an

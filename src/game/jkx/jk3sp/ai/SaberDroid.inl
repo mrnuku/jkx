@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Mechanical.h"
 
 void jkxJedi::SaberDroidPatrolJK3( ) {

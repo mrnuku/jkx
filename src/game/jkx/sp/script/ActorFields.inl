@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Invincibility.h"
 #include "../../ai/NPC.h"
 #include "Orders.h"

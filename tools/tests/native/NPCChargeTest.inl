@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static_assert( !jkx::NPCChargeSound( false ) && jkx::NPCChargeSound( true ) );
 static_assert( jkx::NPCChargeValid( true, true, -1, -1, false ) );
 static_assert( !jkx::NPCChargeValid( true, false, 1, 1, true ) );

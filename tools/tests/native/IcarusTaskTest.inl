@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void TestIcarusBehaviorAndRoffTasks( ) {
 	using namespace ravenIcarus;
 	for ( int mode = 0; mode < 3; ++mode ) {

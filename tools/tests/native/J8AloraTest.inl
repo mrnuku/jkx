@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/ai/Alora.h"
 
 static_assert( jkx::AloraApproachJK3( true, true, 1, -31, false, false, 6401 ) );

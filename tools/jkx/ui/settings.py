@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """JKX extensions to the desktop and touch settings pages."""
 
 from build_retained_screens import fit_narrow, length, walk_nodes

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static const char *MainMenuCrosshairPrefix( const idDict &dict ) {
 	return dict.FindKey( "crosshair_0" ) ? "crosshair_" : "mtr_crosshair";
 }

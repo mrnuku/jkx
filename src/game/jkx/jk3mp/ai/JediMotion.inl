@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../ai/JediMotion.h"
 
 void jkxNPC::JediCheckEnemyMovementJK3MP( idEntity &target, float distance ) {

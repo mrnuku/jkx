@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/vehicle/EmplacedPolicy.h"
 
 static_assert( jkx::MountedCommandMP( true, false, false ) );

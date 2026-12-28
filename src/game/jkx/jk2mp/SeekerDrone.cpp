@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Raven JK2MP and JK3MP, g_items.c ItemUse_Seeker and w_force.c SeekerDroneUpdate.
 #include "../../Game_local.h"
 #include "../../Projectile.h"

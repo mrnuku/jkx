@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "SaberGuard.h"
 
 namespace jkx {

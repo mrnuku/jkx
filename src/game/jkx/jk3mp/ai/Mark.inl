@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Mark.h"
 #include "../../ai/DroidDeath.h"
 #include "../../ai/MarkCombat.h"

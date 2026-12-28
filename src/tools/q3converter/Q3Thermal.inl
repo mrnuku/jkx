@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both games ship two open cylinders, each with a separate life and two
 // blended radius envelopes. Reject other graphs instead of losing stages.
 static bool ThermalNumber( idLexer &lexer, const char *key, float &value ) {

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/script/Variable.h"
 
 static constexpr bool X5VariableKeys( ) {

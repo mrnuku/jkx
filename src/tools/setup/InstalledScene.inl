@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The catalog describes retail export. A compiled scene instead consumes
 // mounted products, including the parent scene's assets for a derived map.
 static const Recipe *SceneDependencies( const q3converter::mapEntry_t &map ) {

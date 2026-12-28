@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/PosedTrace.h"
 
 static_assert( jkx::ReticleContactJK3MP( false, false, true ) == jkx::reticleContact_t::Hull );

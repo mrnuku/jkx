@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Native conversion of the 256 western glyphs and the footer of dfontdat_t.
 // Never send fontdat structures to the game or depend on host packing.
 static int ArenaFontShort( const byte *bytes ) {

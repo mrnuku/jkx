@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by Game_local.cpp. OpenJK also recognizes explicit team deathmatch starts.
 namespace jkx {
 static const char *ArenaStartsJK3MP( idPlayer *player ) {

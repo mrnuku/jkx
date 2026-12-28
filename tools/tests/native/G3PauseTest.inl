@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 {
 	jkx::damageFeedbackMP_t feedback;
 	jkx::painEventMP_t		voice;

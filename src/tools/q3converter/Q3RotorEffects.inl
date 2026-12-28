@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CG_MiscModelExplosion selects these graphs by material and size. An
 // explicit playfx names a single graph instead of using that decision.
 static const char *const rotorEffects[] = { "glassbreak", "metalexplode", "sparkexplode", "grateexplode",

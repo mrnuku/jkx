@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // A format owner finishes its seekable member before the archive stream
 // advances. Keep the spool local to this job, never to the entire package.
 struct productMember_t {

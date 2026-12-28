@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // CG_DistortionOrb uses testboom's authored UVs with a screen capture in
 // place of its ordinary texture. Bake the half-size, inverted Z basis here.
 static bool ExportRepeaterOrb( assetSet_t &assets ) {

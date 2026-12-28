@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Exercise shared player/NPC weapon paths in the native JK2 Pit runtime."""
 
 from __future__ import annotations

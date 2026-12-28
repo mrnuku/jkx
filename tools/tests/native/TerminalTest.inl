@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/weapon/Terminal.h"
 
 static_assert( jkx::DempShellDuration( jkx::gameVariant_t::NONE ) == 0 );

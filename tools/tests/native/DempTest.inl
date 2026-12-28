@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/weapon/Demp.h"
 
 static_assert( jkx::DempTapMP( 699 ) && !jkx::DempTapMP( 700 ) );

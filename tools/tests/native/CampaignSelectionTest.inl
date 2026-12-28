@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/sp/WeaponSelection.h"
 
 static_assert( jkx::CycleRiderWeaponJK3( 0, true ) == 1 && jkx::CycleRiderWeaponJK3( 1, true ) == 3 );

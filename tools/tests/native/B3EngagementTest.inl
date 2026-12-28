@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/ai/BotEngagement.h"
 static_assert( jkx::BotHoldableMP( false, 51, true, false, true, true, true, true, true ) == jkx::useSeekerImpulse );
 static_assert( jkx::BotHoldableMP( true, 75, true, true, false, false, false, false, false ) == jkx::useBactaImpulse );

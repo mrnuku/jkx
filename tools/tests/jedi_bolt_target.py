@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Check a Jedi's reflected bolt against two grounded opponents in the staged Pit."""
 import argparse
 from pathlib import Path

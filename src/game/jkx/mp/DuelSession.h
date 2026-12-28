@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #pragma once
 #include "SaberStyle.h"
 #include "../jk3mp/PowerDuel.h"

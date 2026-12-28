@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Interrupt the native Yavin standing-student loop while its first WAIT is suspended."""
 import argparse
 from pathlib import Path

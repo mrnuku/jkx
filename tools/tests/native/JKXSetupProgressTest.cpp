@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Exercise the real setup window, software renderer and SDL event filter. Only
 // the engine services normally supplied by precompiled.h are stand-ins.

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/vehicle/RiderWeapon.h"
 #include "src/game/jkx/mp/WeaponHand.h"
 #include "src/game/jkx/sp/WeaponSelection.h"

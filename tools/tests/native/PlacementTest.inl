@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/entity/Placement.h"
 
 static_assert( jkx::ScriptPlacement( jkx::gameVariant_t::JK2SP, false ) );

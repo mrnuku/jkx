@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Inference.h"
 
 #include <memory>

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Footstep.h"
 
 // Keep the virtual call so idAI still executes its authored footstep callback.

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // This record describes compatibility only. A matching key permits reuse
 // only after the package writer verifies the physical artifact as well.
 static constexpr int MAX_CACHE_BYTES = 64 * 1024 * 1024;

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Physical placement recommendations must respect independent block reviews."""
 import json
 from pathlib import Path

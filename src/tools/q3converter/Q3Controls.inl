@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // The SP page and arena popup reuse item names within each binding group.
 // Preserve itemDef order, including Academy's weapon 13 ahead of weapon 9.
 static int ControlsLabelBase( const idStr &title ) {

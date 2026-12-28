@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ClientInfoLog.h"
 
 static_assert( jkx::LogClientInfoJK3MP( jkx::gameVariant_t::JK3MP, false, true ) );

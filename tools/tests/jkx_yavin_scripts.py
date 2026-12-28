@@ -1,3 +1,4 @@
+# Copyright (C) 2026 JKX
 """Compile retail Academy programs together and exercise the real movie session in isolation."""
 import argparse
 from pathlib import Path

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/mp/TurretAim.h"
 
 static_assert( jkx::CreepToPositionMP( 180, 0 ) == 90 );

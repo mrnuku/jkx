@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included by MultiplayerGame.cpp. Raven's team assignment operates on the
 // authoritative session, including clients waiting to spawn on a chosen side.
 static idCVar g_teamAutoJoin( "g_teamAutoJoin", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,

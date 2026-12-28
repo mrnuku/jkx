@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Group resolved product keys without depending on graph traversal order.
 // The graph owns both strings throughout this sort.
 struct ownerProduct_t {

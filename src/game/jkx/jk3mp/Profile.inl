@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Academy player.menu, player2.menu and saber.menu, before a local player exists.
 namespace jkx {
 namespace {

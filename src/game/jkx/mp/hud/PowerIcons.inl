@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../hud/PowerIcons.h"
 #include "../../hud/ForceSelector.h"
 

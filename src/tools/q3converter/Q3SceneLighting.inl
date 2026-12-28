@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Projector fitting needs the area portals from the exact version of the
 // map being traced. These two temporary PROCs stay in the export overlay.
 // Only the final scene will get collision and AAS on the player's machine.

@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Both MP clients use the same directed spark graph. Academy moved
 // the parent and its smoke references into separate effect directories.
 static bool ExportSeekerSmoke( flybyMedia_t &media ) {

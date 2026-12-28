@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "DisruptorImpact.h"
 
 CLASS_DECLARATION( jkxThermalShockwave, jkxDisruptorImpact )

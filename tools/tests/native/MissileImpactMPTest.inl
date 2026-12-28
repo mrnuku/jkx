@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/MissileImpact.h"
 
 static_assert( jkx::MissileGuardMP( false, false, 3 ) == jkx::missileGuardMP_t::Miss );

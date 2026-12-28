@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/JediAmbush.h"
 #include "../../../src/game/jkx/jk3sp/ai/JediTactics.h"
 #include "../../../src/game/jkx/sp/ai/JediCone.h"

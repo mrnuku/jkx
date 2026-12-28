@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 namespace jkx {
 
 // Both arena games allow the host to change gravity and knockback.

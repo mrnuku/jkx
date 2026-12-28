@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "Result.h"
 #include "../ItemData.h"
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 JKX
 """Exercise incremental JKX staging without building or launching the game."""
 
 from pathlib import Path

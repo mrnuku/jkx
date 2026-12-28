@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Jedi.h"
 #include "src/game/jkx/ai/JediDirection.h"
 

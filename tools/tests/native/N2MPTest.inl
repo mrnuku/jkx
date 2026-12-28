@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/Steering.h"
 #include "src/game/jkx/jk3mp/ai/Steering.h"
 static_assert( jkx::DoorTriggerAllowsJK3MP( false, false, 1 ) );

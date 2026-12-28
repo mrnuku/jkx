@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // System-memory backend for the bundled Independent JPEG Group codec.
 // Preserves jmemnobs semantics, adding per-decoder accounting for memory tools.
 #define JPEG_INTERNALS

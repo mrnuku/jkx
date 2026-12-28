@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Particle, light and sound subset used by the stock fire, steam and
 // falling-dust runners. A pair of vectors retains the authored component
 // order, including reversed ranges such as the dust's downward gravity.

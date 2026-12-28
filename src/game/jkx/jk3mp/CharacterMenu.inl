@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Included with the arena menu input owner in SysCmds.cpp.
 #include "CharacterMenu.h"
 #include "../mp/SetupLayout.h"

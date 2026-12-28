@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 static void TestIcarusSequence( ) {
 	using namespace ravenIcarus;
 	unsigned char		bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };

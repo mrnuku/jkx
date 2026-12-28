@@ -1,3 +1,4 @@
+// Copyright (C) 2026 JKX
 // Jedi_AdjustSaberAnimLevel checks known styles even for named Cultists.
 // The preferred style is the fallback when the new style is unknown.
 static_assert( jkx::JediSaberStyleJK3( 3, 1, 8, 0 ) == 3 );
