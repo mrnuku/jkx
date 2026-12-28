@@ -1,5 +1,11 @@
 # Outcast and JKX client presentation
 
+## U7 retained datapad
+
+The upstream HUD treats a mod-owned wristcomm as a complete legacy replacement. Moving the six widened objective fields into JKX exposed that rule. The game still advanced through the correct pages, but the stock objective panel covered the Classic artwork on both campaigns. [JKXRetainedDatapad](../../src/ui/jkx/Datapad.h "JKXRetainedDatapad") opts into the paired JKX RmlUi document when mounted. Legacy-only overrides, other mods, the Strogg wristcomm and the disabled retained path keep their existing behavior.
+
+The staged Vulkan run reproduced the wrong panel on Pit and Yavin1b (`classiccheck1798453125841119900`). After the fix, `classiccheck1798453401701044300` loaded the retained document, exercised page cycling and the Academy Moves categories, and captured both Hungarian mission pages. `u7live1798453711046105200` restored two new isolated saves and opened both native storage browsers. This covers the storage handoff, not title-filtered front-end deletion. The native asset checks cover 15 languages, 789 keys, 55 retail Force labels in four languages, the HUD and datapad geometry, and the localized Siege definitions. Use `stage_jk2_bots.py --force-labels-only` for either title to avoid exporting the entire bot roster for a string refresh.
+
 ## U6 package and session checks
 
 The [package fixture](../../tools/tests/jkx_ui_pack.py) checks content by VFS path. The [retained gate](../../tools/tests/ui_retained_gate.py) validates the separate command sets and exercises connection and abort handlers. [Staged results](jkx-ui-separation.md#u6-package-verification) cover menu layout and actions for both games and connection progress for MP. Register checkpoint 561 adds evidence to ten variant records. No gameplay scores or source bindings changed.
