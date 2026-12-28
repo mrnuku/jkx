@@ -441,3 +441,57 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [weapon/WeaponRocket.h](../../src/game/jkx/weapon/WeaponRocket.h) | decision | presentation.rocket-lock | LockTarget and LockTime validate candidate RocketLock.inl:72, BotLockTimeMP uses elapsed deadline BotCombat.cpp:212. |
 | [weapon/WeaponThermal.h](../../src/game/jkx/weapon/WeaponThermal.h) | support | weapon.thermal | ChargeAlternate getter BotCombat.cpp:208 Bot.cpp:418 |
 | [weapon/WeaponTripMine.h](../../src/game/jkx/weapon/WeaponTripMine.h) | declaration | — | jkxWeaponTripMine contract. Native registration in WeaponTripMine.cpp:11 |
+
+## CL2 liveness
+
+CL2 checked two uncalled methods and eleven helpers referenced only by fixtures. The counts apply to the CL0 tree. Git history, declaration-excluding warm resolver references and checks of registrations, scripts, generated content and tests informed each verdict. Keep historical reviews in schema 6 and route tests through live consumers before deletion.
+
+| Symbol | Verdict | Evidence and replacement |
+|---|---|---|
+| `HasForcePowersJK3MP` | Remove | H15 `d6db5d2e4d` removed the last caller. The Academy arena HUD always draws the viewed Force reserve. |
+| `ArenaItemSlot` | Remove and rebind | `7cc99575c2` switched bot goals to `FindItemMP`. Both games use the typed definition for item predictions and pickup eligibility. |
+| `FindItemForPowerupMP`, `ItemIndexByTagMP` | Retarget | Only arena item and bot goal fixtures use these adapters. Exercise `FindItemByTagMP` directly for both tables, including the first matching team item and absent types. Do not infer a runtime powerup fallback from a fixture. |
+| `TraceSaberSweep` | Retarget | `bb5b7b5a86` replaced the generic twelve-ray sampler. Check consecutive frames, valid history and hilt translation at submission, then arc subdivision and termination at world or guard contact. |
+| `SaberQuadrantName`, `SaberStrikeEnd` | Retarget | The sweep fixture still tests string labels and opposite directions. Check authored start and end quadrants through production move data instead. |
+| `SpecialDamageWindow` | Retarget | `9fd2a07ac0` removed the player caller. The playing clip drives Outcast power. Check both flip boundaries and non-flip specials. |
+| `CanDeflectCut`, `KnockAwayParry` | Retarget | S6 `0a6d3205f8` made `ResolveGuardSP` responsible for attack eligibility and the conditional defense draw. Check `AttackAgainstGuard` and `CanKnockAwaySP` including style five and both titles. |
+| `ForwardSpecialMP` | Retarget | H15 separated gesture selection from the subsequent power rejection and local flash. Check gesture and energy separately. The actual flash still needs a local player. |
+| `InfantryScoutJK3MP` | Retarget | `8a0fd2c28f` moved the order to squad state. Check last clear shot, arrival and transfer. Keep script and chase gates at the squad caller. |
+
+The combat fixture also returned success on a failed Jedi aggression check in `main`. Correct its exit status before trusting subsequent checks.
+
+## Spawn keys and vehicle dispatch
+
+The 35 literal writes cover 28 distinct keys. Paths are relative to `src/game/jkx/` unless otherwise indicated. Test names are under `tools/tests/`. The checks below describe follow-up work.
+
+The review covered case-insensitive key uses in gameplay, converter emitters, tracked content and tests, including inline Python scripts, formatted reads and prefix searches. No additional literal reader surfaced in staged loose JKX script, map, definition, GUI or config files. Generic script access (`src/game/Entity.cpp:364–370,7362–7432`), save dictionaries (:1038,1181) and `listSpawnArgs` (`src/game/gamesys/SysCmds.cpp:219–230`) expose these keys. That establishes observability but does not prove a gameplay consumer. External mods and arbitrary console scripts are outside this audit.
+
+| Key | Verdict | Owner, evidence and next check |
+|---|---|---|
+| `turret_enabled` | retain | `ai/CeilingTurret.cpp:197` exposes the switch. `kejim_npc_runtime.py:1828` checks both receivers and `jkx_object_destruction.py:50` reads activation flags. Check off/on transitions. |
+| `turret_shots` | retain | `ai/CeilingTurret.cpp:513` publishes the saved counter after successful fire. `kejim_npc_runtime.py:1807` parses the count. Check firing and restore. |
+| `turret_last_muzzle`, `turret_last_direction` | retain | `ai/CeilingTurret.cpp:514–515` gives the last actual shot ray alongside the counter (5b239f0d8b). Diagnostic only. `TURRET_SHOT` logs direction but omits muzzle. Check successful shots via `listSpawnArgs` against projectile launch. |
+| `uncloaking` | retain | `ai/Jedi.cpp:870` writes a 2 s deadline. `duelist_spawn_runtime.py:2077,3147,3171` reads and matches SHADOW_STATE. Check cloak break. |
+| `sentry_phase` | retain | `ai/Sentry.cpp:96,148` publishes diagnostic phase. State machine reads the saved member (:62,72,250–269), projectile reflection reads `sentry_shielded`. Check exposed/shielded dumps on activation and reload. |
+| `sentry_shots` | retain | `ai/Sentry.cpp:129` increments `++totalShots` on successful launch inside the write. Save/restore :65,75. Keep the counter, save layout and diagnostic. Check failure vs success after reload. |
+| `enemyLaggedPos0` | retain | Live dynamic read in `ai/Stormtrooper.cpp:1425–1429`. `enemyLaggedPos%d` shifts slot zero when i=1 and samples it for zero lag. `jk3mp/ai/Sniper.inl:155,171` independently indexes the same family. Check target change and subsequent movement. |
+| `crosshair_visible` | retain | `gamesys/Crosshair.inl:32,165–167,542` explicitly promises player debug state through `cg_crosshairDebug`. False before early exits, true for projection. Check hidden vs visible. |
+| `crosshair_hit`, `crosshair_screen`, `crosshair_ray`, `crosshair_direction`, `crosshair_color` | retain | `gamesys/Crosshair.inl:543–547` publishes gated ray, endpoint, screen coordinates and RGB. Check debug-enabled player dump. `jkx_vehicle_course.py:288,298` uses the adjacent riderAim log, not these keys. The crosshair prefix scan at :52 reads a material definition, not the player. |
+| `npc_holdable` | retain | `jk3mp/ai/Recovery.inl:130–136` mirrors OpenJK `codemp/game/g_items.c:2132–2136` Pickup_Holdable selected item index. Separate `npc_holdables` inventory bitmask uses tag and prevents duplicate pickup. Verify both on a pickup with index different from tag. No selected-item use proven. |
+| `vehShieldTenths` | retain for compatibility | `jk3mp/vehicle/Seat.cpp:665–667` redundant derived snapshot cache (62ce3bd078). `jk3mp/hud/DamageHud.inl:24–28` recomputes ShieldTenthsJK3 from vehShields and capacity for enemies only. Remove only the cache write after verifying self continuous and enemy quantized HUD on a snapshot and demo seek. Preserve serialized ship data, helper and source charge. |
+| `navgoal_tag_radius`, `navgoal_use_radius` | retain for compatibility | `movement/HullClearance.inl:97–101` redundant derived marker keys (f82e24ce9a). `ai/NPC.cpp:6271–6294` NavGoalOverlapsAt recomputes radius and guards by actor variant, width and authored radius. Do not consume the cache instead, particularly for narrow Academy goals. Verify `native/NavigationMarkerTest.inl:16–18`, JK2/JK3 width 4 vs 16 and live moving targets. Keep source angles, radius, raised origin and waypoint admission. |
+| `chargeMeUp` | retain | `sp/force/Eligibility.h:57` mirrors the Rosh twin timer (451de65e22). OpenJK `code/game/AI_Jedi.cpp:7090` writes it, :7419–7428 comments out the only consumer. No passive power grant. Preserve the successful LOS-only RNG draw and early return. Check blocked vs clear LOS and next RNG value. |
+| `legacy_crystal_scale` | retain | `sp/script/PropertyEvents.inl:607–625` stores the legacy integer scale separately from modelScale (befc7ea44f). `src/game/Entity.cpp:132,318` registers the event. `src/tools/q3converter/Q3Icarus.cpp:1325,2826` and `sp/script/AffectEvents.inl:546` invoke it. No renderer reader expected. Check `native/Q3BspTest.cpp:10137–10139` and `native/IcarusTaskTest.inl:1402`, integer state and property 1 visibility independently. |
+| `music_threat` | retain | `sp/script/Score.cpp:621–625` publishes diagnostic threat with state and audibility. Gameplay owns the threat member. Check an encounter and override via controller dump, distinguish audible cues from hostile state. |
+| `music_audible` | retain | `sp/script/Score.cpp:625` consumed by generated score probe in `jkx_yavin_score.py:17`. Verify muted override and resumed playback. |
+| `emplaced_last_barrel`, `emplaced_last_muzzle` | retain | `vehicle/WeaponEmplaced.cpp:146–152` publishes last shot on gun. Driver `emplaced_barrel` holds next joint index, not last barrel. `jkx_script_seats.py:84` reads adjacent shot count only. Check last successful muzzle and alternate barrel with gun dump. |
+| `saber_rendered` | retain | `weapon/WeaponSaber.cpp:946,2927,3467,3532,3561` reports presentation. `duelist_spawn_runtime.py:1803,2492` reads and asserts GUILT_STATE blade visibility. Verify death and resumed presentation. |
+| `throw_blocked_since` | retain for compatibility | `weapon/WeaponSaber.cpp:1495` initializes only zero on launch. History 28023321c2, no update or reader. Preserve launch timestamp, drain deadline, flight state and bounces. Check throw/recall, collision and restore in `saber_contact_runtime.py`. Do not purge old saved keys. |
+| `saber_length` | retain | `weapon/WeaponSaber.cpp:3468,3504–3507` exposes zero or measured base-to-tip length before display adjustment. No direct fixture reader. Check dump against measured endpoints on clipping and retraction, preserve debug observability. |
+| `saber_base` | retain | `weapon/WeaponSaber.cpp:3504` consumed by `saber_contact_runtime.py:160,258` and `duelist_spawn_runtime.py:1831`. Adjacent `saber_tip` also used by the latter and WeaponSaber.cpp:3268. Check contact spawn and measured sweep. |
+
+The four redundant writes remain observable through generic script queries, saved dictionaries and diagnostic dumps. Retain them under the cleanup compatibility policy. No ordinary gameplay read was found for these four keys.
+
+| Test-only helper | Verdict | Owner, evidence and next check |
+|---|---|---|
+| `VehicleVariant` | retarget | `vehicle/Boarding.h:84`, introduced 4a05409d47. Warm jkx clangd 23.1.7 references and textual search find only `native/JK2CombatPolicyTest.cpp:989–991`. Runtime `src/game/Entity.cpp:1463` computes EffectiveTitle, then `vehicle/Mount.cpp:86–88` uses GameVariant with world and legacy guards. Retarget the three assertions to the active composition GameVariant(EffectiveTitle(...), multiplayer) and preserve the unset-world cases at :1619–1629. Check actual mount eligibility separately. Then remove only the wrapper, without changing production dispatch. |

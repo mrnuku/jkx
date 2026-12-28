@@ -2092,7 +2092,7 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Gameplay cleanup campaign
 
-**CL0 and CL1 intake complete under JKX-R05. CL2 liveness review next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
+**CL0–CL2 reviewed under JKX-R05. CL3 fixture retargeting next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
 
 #### Cleanup baseline
 
@@ -2121,6 +2121,8 @@ The [file review](../jkx-cleanup-review.md) accounts for 355/355 paths. Shared, 
 Carry the leads with the owning batch. CL4 checks common weapon charge reconciliation. CL5 checks the campaign breakable interface used by Siege. CL6 checks the camera and dialogue consumers. CL7 checks inherited MP saber flight and route contracts. CL8 checks the Academy concussion weapon across modes. CL9 checks the remaining paths against original and current callers. Track all 233 crossings and 2,140 broader placements separately until disposition. No gameplay outcomes changed at intake.
 
 #### Cleanup milestones
+
+The [CL2 liveness review](../jkx-cleanup-review.md#cl2-liveness) covers both orphan methods, eleven test-only helpers and all 28 spawn keys. Retain the 24 keys with diagnostic, script, dynamic or retail state roles and the four redundant yet script-visible writes. CL3 covers the methods and fixtures, including an additional false-success exit in the combat test.
 
 | Stage | Requires | Work and exit check |
 |---|---|---|
