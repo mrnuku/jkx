@@ -8,16 +8,31 @@ from jkx_yavin_scripts import MOVIES
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
-def check_transport_timing(log):
+def opening_speech(log):
+    # Identify a shared Jaden performance by its authored cue in this scene.
+    dialogue = {}
+    if "shader=sound/jk3/chars/jaden_fmle/" in log:
+        script = (RUNTIME / "jkx/maps/jk3/yavin1.script").read_text()
+        for cue, ref in re.findall(r"^// ICARUS sample sound/jk3/yavin1_cue_(\d+) (01jak\d+)", script, re.I | re.M):
+            dialogue[f"sound/jk3/chars/jaden_fmle/{ref.lower()}"] = cue
     # The speech clock includes loading time. Sample the preceding game tick
     # instead, allowing for the focus logger's quarter-second interval.
     tick = None
-    starts = {}
     for line in log.splitlines():
         if match := re.match(r"CIN_DOF t=(\d+)", line):
             tick = int(match[1])
-        if match := re.match(r"SOUND_SPEECH .*?shader=sound/jk3/yavin1_cue_(\d+)(?:_fmle)? ", line):
-            starts.setdefault(int(match[1]), tick)
+        if match := re.match(r"SOUND_SPEECH .*?shader=(\S+) ", line):
+            primary = re.fullmatch(r"sound/jk3/yavin1_cue_(\d+)", match[1])
+            cue = primary[1] if primary else dialogue.get(match[1])
+            if cue:
+                transcript = re.search(r" transcript=(\S+)", line)
+                yield cue, tick, transcript[1] if transcript else None
+
+
+def check_transport_timing(log):
+    starts = {}
+    for cue, tick, _ in opening_speech(log):
+        starts.setdefault(int(cue), tick)
     for cue, target in ((22, 2000), (10, 10500), (18, 26250)):
         if starts.get(cue) is None or abs(starts[cue] - target) > 1000:
             raise RuntimeError(f"Unexpected transport start time for cue {cue}: {starts.get(cue)} ms")
@@ -147,7 +162,7 @@ def main():
             for role in ("jedi_rm_model", cinematic):
                 assert f"Academy character {role} jk3/jedi_rm/head_c1_torso_g1_lower_e1 voice=jaden_male" in scene, role
     if args.inspect:
-        speech = re.findall(r"^SOUND_SPEECH .*?shader=sound/jk3/yavin1_cue_(\d+)(?:_fmle)? .*?transcript=(\S+)", log, re.M)
+        speech = [(cue, result) for cue, _, result in opening_speech(log) if result]
         faces = set(re.findall(r"^JKX_FACE (\S+) [1-4] ", log, re.M))
         print("Voice cues", speech, "Mouth activity", sorted(faces))
         if args.mode == "dialogue":

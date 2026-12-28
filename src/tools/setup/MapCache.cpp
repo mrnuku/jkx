@@ -888,7 +888,8 @@ bool CheckRecipeOutputs( const Recipe &recipe, q3converter::campaignOutput_t &ou
 
 // The catalog authors the order. Setup shares a prefix only if it supplies
 // every other scene's reusable requirements, then runs the per-BSP rows.
-// Voice cue indices and foliage names depend on the complete scene set.
+// Only foliage names depend on the complete scene set. Movie and voice
+// declarations belong to the shared retail assets even for a single scene.
 bool CampaignTask( const idStrList &row, const char *task ) {
 	return row.Num( ) >= 7 && row[ 0 ] == "command" && row[ 1 ] == "jkxQ3Convert" && row[ 2 ] == "--title" &&
 		   row[ 3 ] == "jk3" && row[ 4 ] == "campaign-assets" && row[ 5 ] == "@retail@" && row[ 6 ] == task;
@@ -912,7 +913,6 @@ struct exportRecipe_t {
 		bool		scene	   = false;
 		bool		captions   = false;
 		bool		voice	   = false;
-		bool		jobs	   = false;
 		bool		vegetation = false;
 		for ( int i = 0; i < source.commands.Num( ); ++i ) {
 			const idStrList &row = source.commands[ i ];
@@ -921,17 +921,32 @@ struct exportRecipe_t {
 				break;
 			}
 			if ( row[ 0 ] == "jobs" ) {
-				if ( first < 0 ) {
-					continue;
-				}
-				if ( !voice || jobs || row[ 1 ] != "jobs/voice.txt" ) {
+				if ( first >= 0 ) {
 					return false;
 				}
-				jobs = true;
 				continue;
 			}
 			if ( row[ 0 ] != "command" || row[ 1 ] != "jkxQ3Convert" ) {
 				return false;
+			}
+			if ( CampaignTask( row, "movies" ) ) {
+				if ( !academy || first >= 0 || movies || row.Num( ) != 7 ) {
+					return false;
+				}
+				movies = true;
+				continue;
+			}
+			if ( CampaignTask( row, "voice" ) ) {
+				if ( !academy || first >= 0 || row.Num( ) != 8 || row[ 7 ].IsEmpty( ) ||
+					 i + 1 >= source.commands.Num( ) ) {
+					return false;
+				}
+				const idStrList &jobs = source.commands[ i + 1 ];
+				if ( jobs.Num( ) != 2 || jobs[ 0 ] != "jobs" || jobs[ 1 ] != "jobs/voice.txt" ) {
+					return false;
+				}
+				voice = true;
+				continue;
 			}
 			if ( first < 0 ) {
 				if ( row.FindIndex( "@bsp@" ) < 0 ) {
@@ -939,29 +954,12 @@ struct exportRecipe_t {
 				}
 				first = i;
 			}
-			if ( CampaignTask( row, "movies" ) || CampaignTask( row, "voice" ) || CampaignTask( row, "vegetation" ) ) {
-				if ( !captions || row[ row.Num( ) - 1 ] != stem ) {
+			if ( CampaignTask( row, "vegetation" ) ) {
+				if ( !captions || vegetation || row.Num( ) != 8 || row[ 7 ] != stem ) {
 					return false;
 				}
-				if ( pending < 0 ) {
-					pending = i;
-				}
-				if ( CampaignTask( row, "movies" ) ) {
-					if ( !academy || movies || row.Num( ) != 8 ) {
-						return false;
-					}
-					movies = true;
-				} else if ( CampaignTask( row, "voice" ) ) {
-					if ( voice || row.Num( ) != 9 || row[ 7 ].IsEmpty( ) ) {
-						return false;
-					}
-					voice = true;
-				} else {
-					if ( vegetation || row.Num( ) != 8 ) {
-						return false;
-					}
-					vegetation = true;
-				}
+				pending	   = i;
+				vegetation = true;
 				continue;
 			}
 			if ( captions ) {
@@ -1001,7 +999,7 @@ struct exportRecipe_t {
 			return false;
 		}
 		if ( academy ) {
-			return movies && captions && voice && jobs && vegetation && Requires( ".script" ) && Requires( ".foliage" );
+			return movies && captions && voice && vegetation && Requires( ".script" ) && Requires( ".foliage" );
 		}
 		pending = restart;
 		return ( &source != &outcastSetup || ( Requires( ".script" ) && restart + 1 == source.commands.Num( ) ) );
@@ -1039,9 +1037,8 @@ struct exportRecipe_t {
 		for ( int i = begin; i < end; ++i ) {
 			const int  index = part.commands.Append( recipe->commands[ i ] );
 			idStrList &row	 = part.commands[ index ];
-			if ( i >= pending && ( CampaignTask( row, "movies" ) || CampaignTask( row, "voice" ) ||
-								   CampaignTask( row, "vegetation" ) ) ) {
-				// Omit the scene qualifier to consume every script and foliage set.
+			if ( i >= pending && CampaignTask( row, "vegetation" ) ) {
+				// Omit the scene qualifier to consume every foliage set.
 				row.SetNum( row.Num( ) - 1 );
 			}
 		}

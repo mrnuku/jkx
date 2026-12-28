@@ -420,9 +420,11 @@ def academy(stem):
     recipe.campaign("footsteps")
     recipe.emit("jobs", "jobs/voice.txt")
     academy_interface(recipe)
-    for speaker in ("rosh", "jaden_male"):
+    for speaker in ("rosh", "jaden_male", "jaden_fmle"):
         recipe.campaign("voice", speaker)
         recipe.emit("jobs", "jobs/voice.txt")
+    recipe.campaign("movies")
+    recipe.require("def/jk3_opening_movies.def", "materials/jk3/opening.mtr", "sound/jk3_opening.sndshd")
     academy_cast(recipe, stem)
     # Validate the same cast samples during export and offline map entry.
     for family in ("jedi_tf", "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_zf"):
@@ -448,12 +450,7 @@ def academy(stem):
         "brush-world",
     )
     recipe.campaign("captions", stem)
-    recipe.campaign("movies", stem)
-    recipe.require("def/jk3_opening_movies.def", "materials/jk3/opening.mtr", "sound/jk3_opening.sndshd")
     recipe.require(f"lipsync/jk3_{stem}_captions.lipsync")
-    # Dialogue cue numbers and foliage model names are assigned by scene export.
-    recipe.campaign("voice", "jaden_fmle", stem)
-    recipe.emit("jobs", "jobs/voice.txt")
     recipe.require(
         "def/jk3_jaden_fmle_voice.def",
         "sound/jk3_jaden_fmle.sndshd",

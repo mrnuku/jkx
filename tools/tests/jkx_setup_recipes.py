@@ -17,6 +17,7 @@ from zipfile import ZipFile
 
 from jkx_setup_scenes import CLIENT, ROOT, RUNTIME, SCRATCH, native_run, resolved_root, scene_files, sha256_file
 from jkx_light_bindings import check_masks
+from jkx_yavin_captions import check_jaden_bank
 import jkx_catalog
 
 
@@ -69,7 +70,7 @@ def check_scene_audio(archive, members, name):
     prefix = f"sound/{title}/{stem}_cue_"
     if any(key.startswith(prefix) and key.endswith(".wav") for key in members):
         raise ValueError(f"Unexpected numbered scene sample in {name}")
-    declared = set()
+    declared = {}
     for path in archive.namelist():
         if path.endswith(".sndshd") and path.startswith((f"sound/{title}_{stem}_", f"sound/{title}/{stem}_")):
             waves = re.findall(r'(?im)^\s*(?:leadin\s+)?"?(sound/[^"\s]+\.wav)"?\s*$',
@@ -87,13 +88,18 @@ def check_scene_audio(archive, members, name):
         if (body.split()[:2] != [cue, "{"] or len(samples) != 1 or samples[0] not in members
                 or samples[0].startswith(prefix)):
             raise ValueError(f"Missing retail sample for {path}")
-        declared.add(cue)
+        declared[cue] = samples[0]
     for suffix in ("map", "script"):
         key = f"maps/{name}.{suffix}"
         if key in archive.namelist():
-            references = set(re.findall(rf'"({prefix}\d+)"', archive.read(key).decode("latin-1")))
-            if references - declared:
-                raise ValueError(f"Unresolved scene cues in {key}: {sorted(references - declared)}")
+            text = archive.read(key).decode("latin-1")
+            references = set(re.findall(rf'"({prefix}\d+)"', text))
+            if missing := references - declared.keys():
+                raise ValueError(f"Unresolved scene cues in {key}: {sorted(missing)}")
+            if title == "jk3" and suffix == "script":
+                for cue, ref in re.findall(r"^// ICARUS sample (\S+) (01jak\d+)", text, re.I | re.M):
+                    if declared.get(cue) != f"sound/jk3/chars/jaden_male/{ref.lower()}.wav":
+                        raise ValueError(f"Incorrect original Jaden sample for {cue}")
 
 
 def check_outcast_voices(archive, members):
@@ -327,6 +333,11 @@ def export(name, base, q4, logs):
                 check_outcast_voices(archive, members)
             if title == "jk3":
                 check_academy_samples(archive, members, followup=stem == "yavin1b")
+                check_movies({key: archive.read(key).decode("utf-8") for key in MOVIES}, members)
+                if stem in SCENES:
+                    keys = VOICE | {f"maps/{name}.script", f"lipsync/jk3_{stem}_captions.lipsync"}
+                    check_dialogue({key: archive.read(key).decode("utf-8") for key in keys},
+                                   dict.fromkeys(members, pack.name), sample_pack=pack.name, scenes=(stem,))
                 script = archive.read(f"maps/{name}.script")
                 if stem == "yavin1":
                     scene = archive.read(f"maps/{name}.map")
@@ -352,6 +363,21 @@ WIND = "models/vegetation.wind"
 SPRITES = "materials/jk3/surface_sprites.mtr"
 
 
+def check_movies(text, members):
+    retail = {"jk0101_sw", "openinglogos", *(f"ja{i:02d}" for i in range(1, 13))}
+    declared = re.findall(r"^entityDef video_jk3_(\w+)$", text["def/jk3_opening_movies.def"], re.M)
+    if sorted(declared) != sorted(retail):
+        raise ValueError(f"Incomplete or duplicated Academy movie declarations: {declared}")
+    materials = text["materials/jk3/opening.mtr"]
+    sounds = text["sound/jk3_opening.sndshd"]
+    for name in declared:
+        path = f"video/jk3/{name}.roq"
+        crawl = name == "jk0101_sw"
+        line = f"videoMap {'hold ' if crawl else ''}{path}"
+        if path not in members or materials.splitlines().count(line) != 1 or sounds.splitlines().count(path) != int(not crawl):
+            raise ValueError(f"Incorrect Academy movie material or sound binding for {name}")
+
+
 def check_sprite_images(material, owners, *, installed):
     prefix = "textures/jk3/vegetation/"
     loose = {path[:-4] for path in owners if path.startswith(prefix) and path.endswith(".tga")}
@@ -373,6 +399,7 @@ def check_sprite_images(material, owners, *, installed):
 
 
 def check_unions(text, owners, *, installed=False):
+    check_movies(text, owners)
     check_dialogue(text, owners, installed=installed)
     profiles = re.findall(r'^"([^"]+)" (?:treePart|tree|fern|grass)\b', text[WIND], re.M)
     if len(set(profiles)) != len(profiles) or not set(profiles) <= owners.keys():
@@ -387,26 +414,27 @@ def check_unions(text, owners, *, installed=False):
             raise ValueError(f"Incomplete foliage for {stem}")
 
 
-def check_dialogue(text, owners, *, installed):
-    bindings = text["def/jk3_jaden_fmle_voice.def"]
+def check_dialogue(text, owners, *, installed=False, sample_pack=BASE, scenes=SCENES):
+    voice = text["def/jk3_jaden_fmle_voice.def"]
     sounds = text["sound/jk3_jaden_fmle.sndshd"]
     lips = text["lipsync/jk3_jaden_fmle.lipsync"]
-    for stem in SCENES:
+    bindings = check_jaden_bank(voice, sounds, lips)
+    for shader in bindings.values():
+        sample = shader + ".wav"
+        owner = owners.get(sample, "")
+        correct_owner = owner.startswith("assets_jk32") if installed else owner == sample_pack
+        if not correct_owner:
+            raise ValueError(f"Missing or misplaced female dialogue sample {sample}")
+    for stem in scenes:
         captions = text[f"lipsync/jk3_{stem}_captions.lipsync"]
         script = text[f"maps/jk3/{stem}.script"]
         cues = re.findall(r"^// ICARUS sample (sound/jk3/\w+) (01jak\d+)", script, re.I | re.M)
         if not cues:
             raise ValueError(f"Missing dialogue in {stem}")
         for cue, ref in cues:
-            alternate = cue + "_fmle"
-            sample = f"sound/jk3/chars/jaden_fmle/{ref.lower()}.wav"
-            owner = owners.get(sample, "")
-            correct_owner = owner.startswith("assets_jk32") if installed else owner == BASE
-            if bindings.count(f'"{cue}" "{alternate}"') != 1 or not correct_owner:
+            alternate = bindings.get(f"sound/jk3/chars/jaden_male/{ref.lower()}.wav")
+            if not alternate:
                 raise ValueError(f"Missing female dialogue binding for {cue}")
-            blocks = re.findall(rf"^{re.escape(alternate)}\s*\{{([^}}]+)\}}", sounds, re.M)
-            if len(blocks) != 1 or sample not in blocks[0].split():
-                raise ValueError(f"Incorrect female sample for {cue}")
             original = re.findall(rf'lipSync {re.escape(cue)}\s*\{{\s*text "(#str_\d+)"', captions)
             translated = re.findall(rf'lipSync {re.escape(alternate)}\s*\{{\s*text "(#str_\d+)"', lips)
             if len(original) != 1 or original != translated:
@@ -433,15 +461,14 @@ def combined(base, q4, logs, exports):
     first, second = (exports[f"jk3/{stem}"] for stem in SCENES)
     common = first.keys() & second.keys()
     conflicts = {key for key in common if first[key] != second[key]}
-    if conflicts != MOVIES | VOICE | {WIND, SPRITES}:
+    if not (VOICE | MOVIES) <= common or conflicts != {WIND, SPRITES}:
         raise ValueError(f"Unexpected reference conflicts: {sorted(conflicts)}")
-    # The followup already includes all opening movies plus JA03.
     expected = first | second
     map_packs = {f"maps_jk3_{stem}.pk4": f"jk3/{stem}" for stem in SCENES}
     packs = sorted([BASE, *map_packs])
     base_prefixes = ("video/", "models/jk3/vegetation/", "textures/jk3/vegetation/")
-    merged = conflicts - MOVIES
-    wanted = VOICE | {WIND, SPRITES}
+    merged = conflicts
+    wanted = VOICE | MOVIES | {WIND, SPRITES}
     for stem in SCENES:
         wanted.update((f"maps/jk3/{stem}.script", f"maps/jk3/{stem}.foliage", f"lipsync/jk3_{stem}_captions.lipsync"))
     owners, text = {}, {}

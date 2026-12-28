@@ -1309,8 +1309,7 @@ def publish_character_voice(base, run, speaker="rosh"):
             if (not path.is_relative_to(RUNTIME / "jkx") or path.resolve() != path
                     or sha256(path.read_bytes()).hexdigest() != digest):
                 raise ValueError(f"Changed voice asset {key}")
-        # ICARUS numbers samples in traversal order. Rebuild the alternate
-        # declarations from both current scripts even when every old file exists.
+        # Rebuild the archive-wide Jaden pairs even when every old file exists.
         # Older step banks can lack surface groups or the animation sound bank.
         # Actor voice declarations also carry the current animation cue bindings.
         # Regenerate the declarations and convert only previously absent samples.
@@ -1370,12 +1369,11 @@ def publish_movies(base, run):
         path = game / key
         if not path.is_relative_to(game) or path.resolve() != path or loose_digest(path) != digest:
             raise FileExistsError(path)
-    # The converter selects movies from linked scripts. Reuse an unchanged
-    # export without copying every RoQ into the scratch profile again.
+    # A map script change cannot alter the PK3 movie inventory.
     marker = receipt.with_suffix(".inputs.json")
     if marker.resolve() != marker:
         raise ValueError(marker)
-    inputs = {path.name: loose_digest(path) for path in (game / "maps/jk3").glob("*.script")}
+    inputs = {}
     for path in [*base.glob("*.pk3"), RUNTIME / "jkx.exe", RUNTIME / "jkx"]:
         if path.is_file():
             stat = path.stat()

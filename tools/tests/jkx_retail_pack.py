@@ -26,6 +26,7 @@ from jkx_scene_bindings import check_scene_bindings, compare_scene_bindings, loo
 from jkx_light_bindings import MATERIALS as LIGHT_MATERIALS, check_masks, compare_masks
 from jkx_reflection_bindings import check_reflections, compare_reflections
 from jkx_sky_bindings import check_sky, compare_sky
+from jkx_yavin_captions import JADEN_PAIRS
 from jkx_setup_recipes import (
     MOVIES, SCENES, SPRITES, VOICE, WIND, binding_record, check_academy_samples, check_bacta_samples, check_dialogue,
     check_contact_audio, check_rule_receipt, check_scene_audio, check_sprite_images, check_unions, staged_catalog,
@@ -744,7 +745,7 @@ def check_audio_owners(files, owners, title):
     with ZipFile(files[f"assets_{title}3.pk4"]) as archive:
         check_contact_audio(archive, owners, title, installed=True)
     banks = {"jedi_voices": 199, "npc_voices": 350} if title == "jk2" else {
-        "jk3_jaden_fmle": 34, "jk3_jaden_male": 25, "jk3_rosh": 53, "jk3_rosh_boss": 52,
+        "jk3_jaden_fmle": 25 + JADEN_PAIRS, "jk3_jaden_male": 25, "jk3_rosh": 53, "jk3_rosh_boss": 52,
         "jk3_credits": 2, "jk3_classic": 3, "jk3_clash": 3,
         "jk3_moves": 10, "jk3_anim": 71, "jk3_steps": 44,
     }
@@ -1254,13 +1255,14 @@ def compare_exports(root, packs, outcast, academy):
                 raise ValueError(f"Incomplete Outcast reference for {stem}")
     if academy:
         first, second = [json.loads((academy / f"{stem}.json").read_text(encoding="utf-8")) for stem in SCENES]
-        merged = VOICE | {WIND, SPRITES}
-        if {k for k in first.keys() & second.keys() if first[k] != second[k]} != merged | MOVIES:
+        merged = {WIND, SPRITES}
+        common = first.keys() & second.keys()
+        if not VOICE <= common or {k for k in common if first[k] != second[k]} != merged | MOVIES:
             raise ValueError("Unexpected Academy reference conflicts")
         for key, digest in (first | second).items():
             if expected.setdefault(key, digest) != digest:
                 raise ValueError(f"Different cross-title references for {key}")
-        wanted.update(merged)
+        wanted.update(merged | VOICE)
         for stem in SCENES:
             wanted.update((f"maps/jk3/{stem}.script", f"maps/jk3/{stem}.foliage", f"lipsync/jk3_{stem}_captions.lipsync"))
     owners, text = {}, {}

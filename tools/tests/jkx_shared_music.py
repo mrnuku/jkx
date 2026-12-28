@@ -75,6 +75,9 @@ class Publication(unittest.TestCase):
         with patch.object(yavin, "campaign_assets", return_value=keys) as export:
             yavin.publish_movies(self.root, self.run)
             music.validate_crawl(self.game, "jk3")
+            scripts = self.game / "maps/jk3"
+            scripts.mkdir(parents=True, exist_ok=True)
+            (scripts / "new_scene.script").write_text("sys.jkxVideoPlay( \"jk3_ja05\" );")
             yavin.publish_movies(self.root, self.run)
             export.assert_called_once_with(self.root, self.run, "movies")
             self.run.assert_not_called()

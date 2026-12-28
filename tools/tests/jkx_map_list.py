@@ -36,7 +36,10 @@ class MapListTest(unittest.TestCase):
                 if name.startswith("jk3/"):
                     self.assertNotIn('"icarus-translate"', body)
                     self.assertNotIn('"link-scene"', body)
-                    self.assertLess(body.index('"scene"'), body.index('"movies"'))
+                    self.assertLess(body.index('"movies"'), body.index('"scene"'))
+                    self.assertEqual(len(re.findall(r'"movies"$', body, re.M)), 1)
+                    for speaker in ("rosh", "jaden_male", "jaden_fmle"):
+                        self.assertIn(f'"voice" "{speaker}"\n    jobs "jobs/voice.txt"', body[:body.index('"scene"')])
                     self.assertNotIn('"roq"', body)
                     for cue in ("button1", "esc"):
                         self.assertIn(f"sound/jk3/interface/{cue}.wav", required)

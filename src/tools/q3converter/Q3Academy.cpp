@@ -1414,27 +1414,6 @@ static bool SceneInputs( const idStr &selected, idStrList &stems ) {
 	return stems.Num( ) > 0;
 }
 
-// A campaign export runs after its scenes have been translated. A loose
-// installation may contain only a subset of the catalog.
-static bool SceneScripts( const idStr &selected, idStrList &stems ) {
-	if ( !SceneInputs( selected, stems ) ) {
-		return false;
-	}
-	for ( int i = stems.Num( ) - 1; i >= 0; --i ) {
-		const idStr path	  = "maps/jk3/" + stems[ i ] + ".script";
-		idFile	   *generated = NULL;
-		if ( idFileOverlayScope::ReadGenerated( path, generated ) ) {
-			if ( !generated ) {
-				stems.RemoveIndex( i );
-			}
-			idFileLocal file( generated );
-		} else if ( fileSystem->ReadFile( path, NULL ) < 0 ) {
-			stems.RemoveIndex( i );
-		}
-	}
-	return stems.Num( ) > 0;
-}
-
 // BOTH_CIN identifiers are reused across independent animation banks. Carry
 // the selected group through skin conversion, pose binding and event lookup.
 struct castLibrary_t {
@@ -3574,7 +3553,7 @@ static bool AnimationVoice( assetSet_t &assets, const idStr &speaker, const idDi
 	return true;
 }
 
-bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
+bool Voice( assetSet_t &assets, const idStr &speaker ) {
 	idList<assetReference_t> files;
 	if ( !assets.List( "sound/chars/" + speaker + "/misc", ".mp3", files ) ) {
 		return false;
@@ -3647,70 +3626,49 @@ bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 		return false;
 	}
 	if ( speaker == "jaden_fmle" ) {
-		idStr		captionsOut;
-		idStrList	dialogue;
-		idStrList	maps;
-		if ( !SceneScripts( scene, maps ) ) {
+		// Academy Q3_Interface substitutes the Jaden directory in a retail
+		// sound path. Index the archive pairs once, independently of maps.
+		idStr					 captionsOut;
+		idList<assetReference_t> dialogue;
+		if ( !assets.List( "sound/chars/jaden_fmle", ".mp3", dialogue ) ) {
 			return false;
 		}
-		for ( int i = 0; i < maps.Num( ); ++i ) {
-			const idStr &stem = maps[ i ];
-			idStr		 script;
-			if ( !ReadGenerated( idStr( "maps/jk3/" ) + stem + ".script", script ) ) {
+		definition += "\"dialogue_source\" \"sound/jk3/chars/jaden_male/\"\n";
+		idDict captionIds;
+		int	   slot = 91100000;
+		for ( const caption_t &caption : captions ) {
+			captionIds.SetInt( caption.ref, slot++ );
+		}
+		for ( const captionRange_t &range : captionRanges ) {
+			idDict strings;
+			if ( !StringTable( assets, "english", range.table, strings ) ) {
 				return false;
 			}
-			const char *cursor = script.c_str( );
-			idStr		line;
-			while ( NextLine( cursor, line ) ) {
-				if ( line.Find( "// ICARUS sample sound/jk3/" ) != 0 ) {
-					continue;
-				}
-				const int split = line.Find( ' ', 17 );
-				if ( split <= 17 ) {
-					return false;
-				}
-				const idStr cue = line.Mid( 17, split - 17 );
-				if ( cue.Find( "sound/jk3/" + stem + "_cue_" ) != 0 ) {
-					return false;
-				}
-				idStr		ref = line.Mid( split + 1, line.Length( ) - split - 1 );
-				ref.ToLower( );
-				// Use the original voice channel, not the filename prefix. Other
-				// speakers can share a scene and a localized caption table.
-				idStr original;
-				idStr leaf = cue;
-				leaf.StripPath( );
-				if ( !ReadGenerated( "sound/jk3_" + leaf + ".sndshd", original ) ) {
-					return false;
-				}
-				const idStr male = "sound/jk3/chars/jaden_male/" + ref + ".wav";
-				if ( original.Find( male ) < 0 ) {
-					continue;
-				}
-				const idStr		 source = "sound/chars/" + speaker + "/" + ref + ".mp3";
-				assetReference_t entry;
-				if ( !assets.Find( source, entry ) ) {
-					common->Warning( "Missing character dialogue %s", source.c_str( ) );
-					return false;
-				}
-				const idStr sample = VoiceSampleStem( source );
-				if ( dialogue.FindIndex( ref ) < 0 ) {
-					jobs += "sound " + source + " " + sample + "\n";
-					dialogue.Append( ref );
-				}
-				const idStr alternate = cue + "_fmle";
-				original.Replace( male, "sound/jk3/" + sample + ".wav" );
-				original.Replace( cue, alternate );
-				shaders += original + "\n";
-				definition += "\"" + cue + "\" \"" + alternate + "\"\n";
-				int slot = 91100000;
-				for ( const caption_t &caption : captions ) {
-					if ( !ref.Icmp( caption.ref ) ) {
-						captionsOut += va( "lipSync %s\n{\ntext \"#str_%d\"\n}\n", alternate.c_str( ), slot );
-						break;
-					}
-					++slot;
-				}
+			for ( int i = 0; i < strings.GetNumKeyVals( ); ++i ) {
+				captionIds.SetInt( strings.GetKeyVal( i )->GetKey( ), range.first + i );
+			}
+		}
+		for ( int i = 0; i < dialogue.Num( ); ++i ) {
+			idStr source = dialogue[ i ].name;
+			source.ToLower( );
+			idStr male = source;
+			male.Replace( "/jaden_fmle/", "/jaden_male/" );
+			assetReference_t counterpart;
+			if ( !assets.Find( male, counterpart ) ) {
+				continue;
+			}
+			const idStr sample	  = VoiceSampleStem( source );
+			const idStr alternate = "sound/jk3/" + sample;
+			jobs += "sound " + source + " " + sample + "\n";
+			definition += "\"sound/jk3/" + VoiceSampleStem( male ) + ".wav\" \"" + alternate + "\"\n";
+			// StartScriptSound supplies the global flag or ordinary voice
+			// range at playback. The other voice channel is attenuated.
+			shaders += alternate + "\n{\nminDistance 345.6\nmaxDistance 595.6\n" + alternate + ".wav\n}\n";
+			idStr ref = sample;
+			ref.StripPath( );
+			const int id = captionIds.GetInt( ref );
+			if ( id ) {
+				captionsOut += va( "lipSync %s\n{\ntext \"#str_%d\"\n}\n", alternate.c_str( ), id );
 			}
 		}
 		if ( !WriteText( "lipsync/jk3_jaden_fmle.lipsync", captionsOut ) ) {
@@ -3721,7 +3679,7 @@ bool Voice( assetSet_t &assets, const idStr &speaker, const idStr &scene ) {
 		   WriteText( "sound/jk3_" + speaker + ".sndshd", shaders ) && WriteText( "jobs/voice.txt", jobs );
 }
 
-bool Movies( assetSet_t &assets, const idStr &scene ) {
+bool Movies( assetSet_t &assets ) {
 	idStrList owned;
 	idStr	  binding;
 	if ( !BindCrawlAudio( assets, true, binding, owned ) ) {
@@ -3730,42 +3688,20 @@ bool Movies( assetSet_t &assets, const idStr &scene ) {
 	idStr		materials;
 	idStr		definitions;
 	idStr		sounds	= "jk3/crawl_music\n{\nglobal\n" + binding + "\n}\n";
-	idStrList	maps;
-	if ( !SceneScripts( scene, maps ) ) {
+	// Movie bindings are shared by all campaign scenes. Use the same
+	// winning PK3 entries as the video exporter, including the opening logos.
+	idList<assetReference_t> movies;
+	if ( !assets.List( "video", ".roq", movies ) || !movies.Num( ) || movies.Num( ) > 128 ) {
 		return false;
 	}
-	idStrList names;
-	// Follow the linked PLAY commands, including nested RUN programs.
-	const idStr marker = "sys.jkxVideoPlay( \"jk3_";
-	for ( int i = 0; i < maps.Num( ); ++i ) {
-		idStr script;
-		if ( !ReadGenerated( "maps/jk3/" + maps[ i ] + ".script", script ) ) {
+	for ( int i = 0; i < movies.Num( ); ++i ) {
+		const idStr source = movies[ i ].name;
+		idStr		stem;
+		source.ExtractFileBase( stem );
+		if ( !idGameDirPolicy::IsPortableSegment( stem ) || source != "video/" + stem + ".roq" ) {
 			return false;
 		}
-		const char *cursor = script.c_str( );
-		idStr		line;
-		while ( NextLine( cursor, line ) ) {
-			const int call = line.Find( marker );
-			if ( call < 0 ) {
-				continue;
-			}
-			const int first = call + marker.Length( );
-			const int end	= line.Find( '"', first );
-			if ( end <= first ) {
-				return false;
-			}
-			const idStr name = line.Mid( first, end - first );
-			if ( !idGameDirPolicy::IsPortableSegment( name ) || names.AddUnique( name ) >= 128 ) {
-				return false;
-			}
-		}
-	}
-	names.Sort( );
-	if ( !names.Num( ) ) {
-		return false;
-	}
-	for ( int i = 0; i < names.Num( ); ++i ) {
-		const char *name  = names[ i ];
+		const char *name  = stem.c_str( );
 		const bool	crawl = !idStr::Cmp( name, "jk0101_sw" );
 		int		   duration;
 		if ( !CampaignMovieDuration( assets, name, crawl, duration, true ) ) {
@@ -4658,18 +4594,15 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	if ( task == "equipment" ) {
 		return args.Argc( ) == 4 && BactaSounds( assets );
 	}
-	if ( task == "vegetation" || task == "movies" || task == "voice" ) {
-		const int	sceneArg = task == "voice" ? 5 : 4;
-		const idStr scene	 = args.Argv( sceneArg );
-		idStrList	inputs;
-		if ( args.Argc( ) > sceneArg + 1 || ( !scene.IsEmpty( ) && !SceneInputs( scene, inputs ) ) ) {
-			return false;
-		}
-		if ( task == "voice" ) {
-			const idStr speaker = args.Argc( ) == 4 ? "rosh" : args.Argv( 4 );
-			return idGameDirPolicy::IsPortableSegment( speaker ) && Voice( assets, speaker, scene );
-		}
-		return task == "vegetation" ? ExportVegetation( assets, scene ) : Movies( assets, scene );
+	if ( task == "movies" ) {
+		return args.Argc( ) == 4 && Movies( assets );
+	}
+	if ( task == "voice" ) {
+		const idStr speaker = args.Argc( ) == 4 ? "rosh" : args.Argv( 4 );
+		return args.Argc( ) <= 5 && idGameDirPolicy::IsPortableSegment( speaker ) && Voice( assets, speaker );
+	}
+	if ( task == "vegetation" ) {
+		return args.Argc( ) <= 5 && ExportVegetation( assets, args.Argv( 4 ) );
 	}
 	if ( task == "disintegration" ) {
 		return args.Argc( ) == 4 && Disintegration( assets );

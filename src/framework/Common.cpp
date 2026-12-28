@@ -9589,6 +9589,7 @@ void idCommonLocal::InitGame( void ) {
 	}
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "set ui_subtitles 1\n" );
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "set ui_subtitleUntranscribed 0\n" );
 		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "set com_skipLoadingContinue 1\n" );
 	}
 #if ( defined( __ANDROID__ ) || ( defined( __APPLE__ ) && TARGET_OS_IPHONE ) ) && defined( USE_SDL3 )

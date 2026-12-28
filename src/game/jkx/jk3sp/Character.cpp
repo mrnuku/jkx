@@ -270,7 +270,24 @@ const char *CharacterSound( const idEntity &actor, const char *name ) {
 	}
 	const idDict *voice =
 		gameLocal.FindEntityDefDict( va( "voice_%s", speaker->spawnArgs.GetString( "voice_profile" ) ), false );
-	return voice ? voice->GetString( name, name ) : name;
+	const char *source = voice ? voice->GetString( "dialogue_source" ) : "";
+	if ( !*source ) {
+		return name;
+	}
+	// Q3_Interface substitutes the recording path. ICARUS cue numbers are
+	// local to a script and can change when an unrelated runner is linked.
+	const idSoundShader *cue = declManager->FindSound( name, false );
+	if ( !cue || cue->GetNumSounds( ) != 1 ) {
+		return name;
+	}
+	idStr sample = cue->GetSound( 0 );
+	sample.BackSlashesToSlashes( );
+	if ( sample.Icmpn( source, idStr::Length( source ) ) ) {
+		return name;
+	}
+	// The sound cache indexes samples without their file extension.
+	sample.SetFileExtension( ".wav" );
+	return voice->GetString( sample, name );
 }
 
 void InitPlayerFromCvars( idEntity &actor ) {

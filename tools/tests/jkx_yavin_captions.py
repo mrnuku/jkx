@@ -4,14 +4,44 @@ import argparse
 import json
 from pathlib import Path
 import re
-import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools/build"))
 slots = (ROOT / "src/tools/q3converter/Q3AcademyCaptions.inc").read_text()
 CAPTION_KEYS = {ref: f"#str_{91100000 + i}" for i, ref in enumerate(
     re.findall(r'YAVIN_CAPTION\( "\w+", "(\w+)" \)', slots))}
+
+
+# Retail has 204 paired dialogue samples outside misc/. 01jak006 has
+# a caption but no paired recording. Four other lines recur in both maps.
+JADEN_PAIRS = 204
+
+
+def check_jaden_bank(voice, shaders, lips):
+    source = "sound/jk3/chars/jaden_male/"
+    if voice.count(f'"dialogue_source" "{source}"') != 1:
+        raise ValueError("Missing original Jaden sample prefix")
+    pairs = re.findall(r'"(sound/jk3/[^"]+)" "([^"]+)"', voice)
+    blocks = re.findall(r"^(sound/jk3/\S+)\s*\{([^}]+)\}", shaders, re.M)
+    bindings, sounds = dict(pairs), dict(blocks)
+    if not (len(pairs) == len(bindings) == len(blocks) == len(sounds) == JADEN_PAIRS):
+        raise ValueError("Incomplete or duplicated Jaden voice bank")
+    for primary, alternate in pairs:
+        ref = primary.removeprefix(source).removesuffix(".wav")
+        if (primary != f"{source}{ref}.wav" or "/" in ref or
+                alternate != f"sound/jk3/chars/jaden_fmle/{ref}" or
+                re.findall(r"sound/\S+\.wav", sounds.get(alternate, "")) != [alternate + ".wav"]):
+            raise ValueError(f"Incorrect Jaden sample binding for {primary}")
+    captions = re.findall(r'lipSync (\S+)\s*\{\s*text "(#str_\d+)"\s*\}', lips)
+    translated = dict(captions)
+    if len(captions) != len(translated) or not translated.keys() <= sounds.keys():
+        raise ValueError("Duplicate or unknown Jaden caption shader")
+    for ref, key in CAPTION_KEYS.items():
+        if ref.startswith("01JAK") and ref != "01JAK006":
+            shader = bindings.get(f"{source}{ref.lower()}.wav")
+            if translated.get(shader) != key:
+                raise ValueError(f"Missing Jaden caption for {ref}")
+    return bindings
 
 
 def check():
@@ -38,25 +68,26 @@ def check():
             assert json.loads(value).strip() not in ("", "#same"), (language, key)
     print("15 languages x 62 references")
     if args.staged:
-        female = {}
+        voice = (game / "def/jk3_jaden_fmle_voice.def").read_text()
         shaders = (game / "sound/jk3_jaden_fmle.sndshd").read_text()
+        lips = (game / "lipsync/jk3_jaden_fmle.lipsync").read_text()
+        female = check_jaden_bank(voice, shaders, lips)
+        for shader in female.values():
+            assert (game / f"{shader}.wav").is_file(), shader
         for stem in ("yavin1", "yavin1b"):
             script = (game / f"maps/jk3/{stem}.script").read_text()
             markers = re.findall(r"^// ICARUS sample (\S+) (\S+)$", script, re.M)
             for cue, ref in markers:
                 if ref.lower().startswith("01jak"):
-                    alternate = cue + "_fmle"
-                    sample = f"sound/jk3/chars/jaden_fmle/{ref.lower()}.wav"
-                    match = re.search(rf"^{re.escape(alternate)}\s*\{{([^}}]*)\}}", shaders, re.M)
-                    assert match and sample in match[1].split() and (game / sample).is_file(), cue
-                    female[cue] = alternate
+                    sample = f"sound/jk3/chars/jaden_male/{ref.lower()}.wav"
+                    declaration = (game / f"sound/jk3_{Path(cue).name}.sndshd").read_text()
+                    assert declaration.split()[:2] == [cue, "{"] and sample in declaration.split(), cue
+                    assert sample in female and (game / sample).is_file(), cue
             wanted = {k: CAPTION_KEYS[v.upper()] for k, v in markers if v.upper() in CAPTION_KEYS}
             decls = (game / f"lipsync/jk3_{stem}_captions.lipsync").read_text()
             pairs = re.findall(r'lipSync (\S+)\s*\{\s*text "(\S+)"\s*\}', decls)
             assert wanted and len(wanted) == len(pairs) and wanted == dict(pairs), stem
             print(stem, len(pairs), "bindings,", len(set(wanted.values())), "unique captions")
-        voice = (game / "def/jk3_jaden_fmle_voice.def").read_text()
-        assert female and dict(re.findall(r'"(sound/jk3/[^"]+)" "([^"]+)"', voice)) == female
         print(len(female), "female Jaden dialogue bindings")
 
 
