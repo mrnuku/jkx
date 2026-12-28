@@ -2596,8 +2596,10 @@ static bool SnapshotClassMatchesSlot( int slot, int defNumber, const idEntity *o
 	if ( occupant && occupant->entityDefNumber == defNumber && gameLocal.spawnIds[ slot ] == spawnId ) {
 		return occupant->IsType( idPlayer::GetClassType() ) == playerSlot;
 	}
-	const idDeclEntityDef *def = static_cast<const idDeclEntityDef *>(
-		declManager->DeclByIndex( DECL_ENTITYDEF, defNumber, false ) );
+	// A dynamically spawned entity can be the client's first use of this
+	// definition. Resolve inherited spawnclass before testing the slot.
+	const idDeclEntityDef *def =
+		static_cast<const idDeclEntityDef *>( declManager->DeclByIndex( DECL_ENTITYDEF, defNumber, true ) );
 	if ( !def || def->GetType() != DECL_ENTITYDEF ) return false;
 	const idTypeInfo *type = idClass::GetClass( def->dict.GetString( "spawnclass" ) );
 	return type && type->IsType( idPlayer::GetClassType() ) == playerSlot;

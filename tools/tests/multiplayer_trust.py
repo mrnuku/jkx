@@ -98,7 +98,8 @@ SUPPORT = r"""
 #define ID_DEDICATED 1
 #define ID_TYPEINFO 1
 #define ID_ALLOW_CHEATS 0
-enum { CVAR_ARCHIVE=1, CVAR_PRIVATE=2, CVAR_CASE_SENSITIVE=4, CVAR_CHEAT=8, CVAR_INIT=16, CVAR_ROM=32 };
+enum { CVAR_ARCHIVE=1, CVAR_PRIVATE=2, CVAR_CASE_SENSITIVE=4, CVAR_CHEAT=8, CVAR_INIT=16, CVAR_ROM=32,
+       CVAR_BOOL=64, CVAR_INTEGER=128, CVAR_FLOAT=256 };
 struct idStr : std::string {
     using std::string::string;
     using std::string::operator=;
@@ -132,6 +133,8 @@ struct idInternalCVar {
     idStr nameString="choice", valueString="local", resetString="default", localValue;
     const char *value = valueString.c_str();
     int flags = CVAR_ARCHIVE;
+    const char *const *valueStrings = nullptr;
+    int modificationCount = 0;
     bool remoteOverride = false;
     int GetFlags() const { return flags; }
     const char *GetName() const { return nameString.c_str(); }
@@ -232,7 +235,13 @@ struct idDeclEntityDef {
 };
 struct Decls {
     idDeclEntityDef defs[3]={{{"actor"}},{{"player"}},{{"unknown"}}};
-    const idDeclEntityDef *DeclByIndex(int,int n,bool) { return n>=0 && n<3 ? &defs[n] : nullptr; }
+    idDeclEntityDef unparsed{{""}};
+    bool parsed[3]={};
+    const idDeclEntityDef *DeclByIndex(int,int n,bool forceParse) {
+        if (n<0 || n>=3) return nullptr;
+        if (forceParse) parsed[n]=true;
+        return parsed[n] ? &defs[n] : &unparsed;
+    }
 } decls, *declManager=&decls;
 namespace idClass {
     const idTypeInfo *GetClass(const char *s) {
@@ -296,11 +305,13 @@ void checkMessages() {
 
 void checkEntities() {
     idEntity player{{1},1}, actor{{0},0};
+    assert(!SnapshotClassMatchesSlot(0,0,&actor,1));
+    assert(!decls.parsed[0]);
     assert(SnapshotClassMatchesSlot(0,1,nullptr,1));
     assert(SnapshotClassMatchesSlot(2,0,nullptr,1));
+    assert(decls.parsed[0] && decls.parsed[1]);
     assert(!SnapshotClassMatchesSlot(0,0,nullptr,1));
     assert(!SnapshotClassMatchesSlot(2,1,nullptr,1));
-    assert(!SnapshotClassMatchesSlot(0,0,&actor,1));
     assert(!SnapshotClassMatchesSlot(2,2,nullptr,1));
     assert(!SnapshotClassMatchesSlot(0,3,nullptr,1));
     assert(SnapshotClassMatchesSlot(0,1,&actor,2));
