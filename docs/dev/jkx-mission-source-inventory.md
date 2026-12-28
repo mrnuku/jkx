@@ -4352,3 +4352,11 @@ Both campaigns dispatch sixteen computed NPC orders through the same receiving a
 Academy MP can start a separate visual rig for a dead player and a copied listen-server body. Contact, velocity and pose selection share the body helpers. Visual AF never replaces the authoritative hull, transfers collision impulses or registers contacts. Stale, hidden, respawned and removed actors drop the visual pose. Verify both solvers and remote life changes. The ownerRagging handoff still needs outgoing-life correlation across snapshots.
 
 Release build and staged DLL match (FF014470FF66). Passed 201 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.
+
+### XL438 Paint clock and world effects
+
+Grounded Academy SP forward, reverse and crouched walks retain steering through a held BOTH_CROUCH1 and retry after clearance. The native NPC frame dispatcher avoids repeating frame zero across ticks at a stalled clock. Recheck the next cycle, boot contact and sound availability separately. Correction to XL437 follows idAI::DirectionalTurnToward in AI_Move.cpp, which already consumes face_move_direction.
+
+Outcast SP Kejim Post fuel jets and smoke now use ExportRunnerMedia, ExportRunnerParticles and WriteEffectRunner. Shared jkxEffectRunner follows g_fx splash cadence, loop and jitter. Q3_RemoveEnt cancels pending ticks before delayed removal. Keep queued legacy rvEffect events readable. Check 600 ms jet births, smoke world velocity, sound sets and removal between ticks. Explosion and beam receivers remain separate. Raven 85f5846 code/game/Q3_Interface.cpp and Academy d71d53e SP and MP Q3_RemoveEnt replace the previous think before the 100 ms free.
+
+Release build and staged DLL match (AB43E5D5D461). Passed 215 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.

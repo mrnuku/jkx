@@ -16,10 +16,6 @@ static bool DispatchEquipmentCommand( const idCmdArgs &args ) {
 		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, command );
 		return true;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-smoke" ) == 0 ) {
-		ExportJK2PostFuelSmoke( args.Argv( 2 ) );
-		return true;
-	}
 	if ( args.Argc( ) == 4 && !idStr::Icmp( args.Argv( 1 ), "jk2-player-thermal" ) &&
 		 !idStr::Icmp( args.Argv( 3 ), "--definition-only" ) ) {
 		assetSet_t assets;

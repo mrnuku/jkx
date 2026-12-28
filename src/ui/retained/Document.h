@@ -364,6 +364,10 @@ struct Keyframe {
 struct Track {
 	std::string node, property;
 	std::vector<Keyframe> keys;
+	// Optional single-pass tracks advance only when painted. A fixed start
+	// implements transition, a sampled start implements transition2.
+	unsigned paintSteps = 0;
+	bool	 fixedStart = false;
 };
 struct Timeline {
 	std::string id;

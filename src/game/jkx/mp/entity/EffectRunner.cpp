@@ -112,6 +112,15 @@ void jkxEffectRunner::Schedule( int deadline ) {
 	}
 }
 
+void jkxEffectRunner::Retire( ) {
+	// Q3_RemoveEnt replaces the runner's think with G_FreeEntity. A pending
+	// pulse must not damage anyone during the 100 ms before the entity is freed.
+	CancelEvents( &EV_EffectLink );
+	CancelEvents( &EV_EffectPortalify );
+	Schedule( -1 );
+	linked = false;
+}
+
 void jkxEffectRunner::Event_Link( ) {
 	const jkx::gameVariant_t		variant	 = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer );
 	const jkx::effectRunnerPolicy_t policy	 = jkx::EffectRunnerPolicy( variant );

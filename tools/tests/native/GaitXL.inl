@@ -37,6 +37,13 @@ static_assert( jkx::GaitRateJK3SP( 1.0f, 1.0f, 0.0f, 150.0f ) == 0.01f );
 static_assert( jkx::GaitRateJK3SP( 1.0f, 1.0f, 300.0f, 150.0f ) == 1.5f );
 static_assert( jkx::GaitRateJK3SP( 1.0f, 2.0f, 300.0f, 150.0f ) == 3.0f );
 static_assert( jkx::GaitRateJK3SP( 0.5f, 2.0f, 75.0f, 150.0f ) == 1.0f );
+// A stalled crouch or retreat enters idle, where the pose stops supplying
+// root travel. A fresh idle or unrelated attack cannot start a gait.
+static_assert( jkx::GaitStallPoseJK3SP( true, false, true, false, false, false, false ) );
+static_assert( jkx::GaitStallPoseJK3SP( true, false, false, true, false, false, false ) );
+static_assert( jkx::GaitStallPoseJK3SP( false, false, false, false, true, false, true ) );
+static_assert( !jkx::GaitStallPoseJK3SP( false, false, false, false, false, false, true ) );
+static_assert( !jkx::GaitStallPoseJK3SP( true, false, false, false, true, false, false ) );
 static_assert( jkx::GaitStallStartJK3SP( 500, -1, 0 ) == 500 );
 static_assert( jkx::GaitStallStartJK3SP( 1501, 500, 5.0f ) == 500 );
 static_assert( jkx::GaitStallStartJK3SP( 1501, 500, 5.01f ) == -1 );

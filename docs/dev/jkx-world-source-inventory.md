@@ -5553,3 +5553,11 @@ Six Kejim Post large steam and five Base coolant and pressurized steam emitters 
 Academy MP can start a separate visual rig for a dead player and a copied listen-server body. Contact, velocity and pose selection share the body helpers. Visual AF never replaces the authoritative hull, transfers collision impulses or registers contacts. Stale, hidden, respawned and removed actors drop the visual pose. Verify both solvers and remote life changes. The ownerRagging handoff still needs outgoing-life correlation across snapshots.
 
 Release build and staged DLL match (FF014470FF66). Passed 201 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.
+
+### XL438 Paint clock and world effects
+
+Academy MP G_ParseField consumes the last repeated target or targetname, but only the first alias receives the submap prefix, including novalue. Preserve raw enemy and team values. Conditional child collision remains open for MergeSubmapGeometry, dmap, AAS and InhibitEntitySpawn. Check two skill-filtered hulls with a route across their boundary.
+
+Outcast SP Kejim Post fuel jets and smoke now use ExportRunnerMedia, ExportRunnerParticles and WriteEffectRunner. Shared jkxEffectRunner follows g_fx splash cadence, loop and jitter. Q3_RemoveEnt cancels pending ticks before delayed removal. Keep queued legacy rvEffect events readable. Check 600 ms jet births, smoke world velocity, sound sets and removal between ticks. Explosion and beam receivers remain separate. Kejim Post runners 1552, 1554, 1696, 1698, 1829 and 1831 use flags 5. Smoke 948 and 1556 use flags 1. Compare both SP g_fx.cpp implementations.
+
+Release build and staged DLL match (AB43E5D5D461). Passed 215 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.

@@ -315,12 +315,6 @@ struct mapScriptRunner_t {
 	bool				 shotSwitch;
 	float				 shotSwitchBounds[ 2 ][ 3 ];
 	char				 walkwayExplosion[ 96 ];
-	int					 fuelPulseDelay;
-	int					 fuelPulseJitter;
-	bool				 fuelPulseLarge;
-	bool				 fuelSmoke;
-	char				 fuelPulseLoop[ 128 ];
-	float				 aimedEffectAxis[ 9 ];
 	bool  scriptedMover;
 	bool				 walkwayRoffBreak;
 	bool				 noDrawBreakable;

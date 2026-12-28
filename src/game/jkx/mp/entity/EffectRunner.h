@@ -4,6 +4,7 @@ class jkxEffectRunner : public idEntity {
 public:
 	CLASS_PROTOTYPE( jkxEffectRunner );
 	void Spawn( );
+	void Retire( );
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 

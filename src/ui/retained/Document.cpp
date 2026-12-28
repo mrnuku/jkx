@@ -2043,7 +2043,7 @@ private:
 		for (Json::ArrayIndex i = 0; i < tracks.size(); ++i) {
 			const auto& entry = tracks[i];
 			const auto p = path+"/tracks/"+std::to_string(i);
-			Fields(entry,p,{"node","property","keys","extensions"});
+			Fields( entry, p, { "node", "property", "keys", "paintSteps", "fixedStart", "extensions" } );
 			Track track;
 			track.node = Id(entry["node"],p+"/node");
 			track.property = Id(entry["property"],p+"/property");
@@ -2085,7 +2085,22 @@ private:
 				}
 				track.keys.push_back(std::move(frame));
 			}
-			if (!leaves) { timeline.tracks.push_back(std::move(track)); continue; }
+			if ( entry.isMember( "paintSteps" ) ) {
+				const Json::Value &steps = entry[ "paintSteps" ];
+				Require( steps.isUInt( ) && steps.asUInt( ) > 0 && steps.asUInt( ) <= track.keys.back( ).atMs &&
+							 timeline.iterations == 1,
+						 steps, p + "/paintSteps", "Expected one pass with at least one millisecond per step" );
+				track.paintSteps = steps.asUInt( );
+			}
+			if ( entry.isMember( "fixedStart" ) ) {
+				Require( track.paintSteps && entry[ "fixedStart" ].isBool( ), entry[ "fixedStart" ], p + "/fixedStart",
+						 "Expected a boolean on a stepped track" );
+				track.fixedStart = entry[ "fixedStart" ].asBool( );
+			}
+			if ( !leaves ) {
+				timeline.tracks.push_back( std::move( track ) );
+				continue;
+			}
 			for (const auto& property : *leaves) {
 				Track resolved = track;
 				resolved.property = property;

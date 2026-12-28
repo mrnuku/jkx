@@ -175,17 +175,18 @@ def check_effect_images(files, owners, title):
                   "chunks": 34, "mark_parts": 17, "remote": 1}
         stages.update({"base_crystal_break": 2, "base_tripmine": 3, "kejim_post_runner_1": 1,
                        "core_beam": 1, "force_lightning": 1, "generator_sparks": 1,
-                       "kejim_post_gas": 4, "kejim_post_glass_shard": 3, "post_fuel_jet": 3,
-                       "post_fuel_smoke": 3, "post_hall_explosions": 19,
+                       "kejim_post_gas": 4, "kejim_post_glass_shard": 3, "kejim_post_runner_25": 3,
+                       "kejim_post_runner_26": 3, "kejim_post_runner_64": 3, "post_hall_explosions": 19,
                        "post_hall_trail": 3, "target_beam": 1})
-        if any(re.search(r"/kejim_post_runner_(?:17|25|26|35)[_.]", key) for key in owners):
+        if any(re.search(r"/kejim_post_runner_(?:17|35)[_.]", key) for key in owners):
             raise ValueError("Script-owned Kejim effects acquired duplicate generic runner media")
         ordered = {
             "kejim_post_runner_1": ["gfx/misc/steam.jpg"],
             "core_beam": ["gfx/misc/whiteline2.jpg"],
             "base_tripmine": ["gfx/misc/whiteline2.jpg"] * 2 + ["gfx/exp/rocket_2.jpg"],
-            "post_fuel_jet": [f"gfx/effects/fire{i}.jpg" for i in (2, 3, 4)],
-            "post_fuel_smoke": ["gfx/effects/alpha_smoke.tga", "gfx/effects/alpha_smoke2.tga",
+            "kejim_post_runner_25": [f"gfx/effects/fire{i}.jpg" for i in (2, 3, 4)],
+            "kejim_post_runner_26": [f"gfx/effects/fire{i}.jpg" for i in (2, 3, 4)],
+            "kejim_post_runner_64": ["gfx/effects/alpha_smoke.tga", "gfx/effects/alpha_smoke2.tga",
                                 "gfx/effects/black_smoke2.tga"],
             "post_hall_trail": ["gfx/misc/exp02_2.jpg", "gfx/misc/exp02_3.jpg", "gfx/misc/steam.jpg"],
             "crosshairs": [f"gfx/2d/crosshair{i}.tga" for i in "abcdefghi"],
@@ -193,6 +194,16 @@ def check_effect_images(files, owners, title):
             "jk2_crawl": [f"menu/video/tc_{lang}.tga" for lang in
                           ("engl", "francais", "deutsch", "espanol", "taiwanese")],
         }
+        # Flame jets distribute births evenly. Smoke samples a count per burst and uses world velocity.
+        for index, schedule in ((25, b"ravenEvenBurst start 0,0 count 100,100 duration 0.6,0.6"),
+                                (26, b"ravenEvenBurst start 0,0 count 85,85 duration 0.6,0.6"),
+                                (64, b"ravenBurst start 0,0 count 1,3 duration 0.2,0.2")):
+            key = f"effects/jk2/kejim_post_runner_{index}.fx"
+            with ZipFile(files[owners[key]]) as archive:
+                graph = archive.read(key)
+            if (schedule not in graph or graph.count(b"ravenMaterial ") != 2 or b"ravenPairedTint" not in graph
+                    or (b"ravenWorldVelocity" in graph) != (index == 64)):
+                raise ValueError(f"Lost authored fuel particle scheduling, shaders or motion in {key}")
         # The two large blasts share one pair of seven-frame sequences.
         # The small blast has no sound or mark but still shakes and lights.
         for leaf, sounds, sheets, count in (("huge", 2, 2, 60), ("small", 0, 0, 5), ("ion", 2, 2, 35)):

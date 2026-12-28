@@ -201,11 +201,18 @@ template<class output_t> inline bool Field( output_t &out, const char *key, cons
 	return Pair( out, key, int( strlen( key ) ), value, int( strlen( value ) ) );
 }
 
-inline bool Alias( const entityView_t &child, const entityString_t &key ) {
+inline unsigned Alias( const entityView_t &child, const entityString_t &key ) {
 	// HandleEntityAdjustment does not prefix secondary targets, team or script names.
-	return child.Equal( key, "targetname" ) || child.Equal( key, "target" ) || child.Equal( key, "killtarget" ) ||
-		   child.Equal( key, "brushparent" ) || child.Equal( key, "brushchild" ) || child.Equal( key, "enemy" ) ||
-		   child.Equal( key, "ICARUSname" );
+	static const char *const names[] = { "targetname", "target", "killtarget", "brushparent",
+										 "brushchild", "enemy",	 "ICARUSname" };
+	unsigned				 bit	 = 1;
+	for ( const char *name : names ) {
+		if ( child.Equal( key, name ) ) {
+			return bit;
+		}
+		bit <<= 1;
+	}
+	return 0;
 }
 
 inline int InlineModel( const char *value, int length, int firstModel, int childModels ) {
@@ -355,6 +362,12 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 		if ( !submap::Text( output, "{\n", 2 ) ) {
 			return false;
 		}
+		// In MP AddSpawnField adjusts only the first matching variable.
+		// G_ParseField then writes target and targetname in source order.
+		// Keep their final assignment for first-match native target readers.
+		const entityString_t *target	  = arena ? child.LastField( i, "target" ) : NULL;
+		const entityString_t *name		  = arena ? child.LastField( i, "targetname" ) : NULL;
+		unsigned			  seenAliases = 0;
 		for ( int j = 0; j < record.pairCount; ++j ) {
 			const entityPair_t	 &pair = *child.Pair( i, j );
 			const entityString_t &key  = pair.key;
@@ -367,6 +380,13 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 				 ( arena && ( child.Equal( key, "direction" ) || child.Equal( key, "BSPInstanceID" ) ) ) ) {
 				continue;
 			}
+			const unsigned alias	   = arena ? submap::Alias( child, key ) : 0;
+			const bool	   prefixAlias = alias && !( seenAliases & alias );
+			seenAliases |= alias;
+			if ( alias && ( ( child.Equal( key, "target" ) && target != &pair.value ) ||
+							( child.Equal( key, "targetname" ) && name != &pair.value ) ) ) {
+				continue;
+			}
 			const char *value  = child.StringData( pair.value );
 			int			length = pair.value.length;
 			char		adjusted[ 64 ]; // Raven MAX_QPATH includes the instance prefix and terminator.
@@ -377,7 +397,7 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 				}
 				length = idStr::snPrintf( adjusted, sizeof( adjusted ), "*%d", model );
 				value  = adjusted;
-			} else if ( arena && submap::Alias( child, key ) && !child.Equal( pair.value, "novalue" ) ) {
+			} else if ( prefixAlias && !child.Equal( pair.value, "novalue" ) ) {
 				const int prefixBytes = int( strlen( prefix ) );
 				const int remaining	  = int( sizeof( adjusted ) ) - 1 - prefixBytes;
 				if ( length > remaining ) {

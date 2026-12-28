@@ -6569,3 +6569,9 @@ Release build, 198 UI model checks, 163 interaction checks and focused native fi
 Both campaigns dispatch sixteen computed NPC orders through the same receiving actor as literals. Resolve lean and LOCKYAW AUTO at execution and preserve integer versus scalar parsing on GET, parameter and random values. Academy MP consumes unsupported orders as server warnings. Verify moving recipients, task replay and corner pursuit. Player yaw lock and the face-move chase consumer remain separate.
 
 Release build and staged DLL match (FF014470FF66). Passed 201 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.
+
+### XL438 Paint clock and world effects
+
+Grounded Academy SP forward, reverse and crouched walks retain steering through a held BOTH_CROUCH1 and retry after clearance. The native NPC frame dispatcher avoids repeating frame zero across ticks at a stalled clock. Recheck the next cycle, boot contact and sound availability separately. Correction to XL437 follows idAI::DirectionalTurnToward in AI_Move.cpp, which already consumes face_move_direction.
+
+Release build and staged DLL match (AB43E5D5D461). Passed 215 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.

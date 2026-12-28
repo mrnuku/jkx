@@ -30,7 +30,6 @@ def/jan_armed.def def/jan_crouch.def def/jan_lift.def def/kyle_presentation.def
 def/light_amp_goggles.def def/player_bryar.def def/post_booth.def def/probe_model.def def/rack_items.def
 def/security_cameras.def def/sentry_model.def def/shield_pickups.def def/shuttle_guards.def
 effects/jk2/bryar_altflash.fx effects/jk2/bryar_flash.fx effects/jk2/bryar_impact.fx
-effects/jk2/post_fuel_jet.fx effects/jk2/post_fuel_jet_large.fx effects/jk2/post_fuel_smoke.fx
 effects/jk2/post_generator_trail.fx effects/jk2/post_hall_huge.fx effects/jk2/post_hall_ion.fx
 effects/jk2/post_hall_small.fx effects/jk2/post_hall_trail.fx
 effects/jk2/thermal_explosion.fx materials/jk2/core_beam.mtr materials/jk2/player_bryar.mtr

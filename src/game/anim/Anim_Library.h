@@ -9,6 +9,7 @@ struct frameCommandOwner_t {
 	bool upper;
 	bool lower;
 	bool footstep;
+	bool sampledStart = false;
 
 	constexpr bool Accepts( bool upperSound, bool lowerSound, bool step = false, bool hiddenActor = false ) const {
 		if ( hiddenActor && ( upperSound || lowerSound ) ) {
@@ -17,6 +18,13 @@ struct frameCommandOwner_t {
 		return upperSound ? upper : lowerSound ? lower : step ? footstep : ordinary;
 	}
 };
+
+// At low gait rates several ticks can truncate to the same zero millisecond.
+// CGG2_AnimEvents samples a changed frame only. A real loop through zero is
+// still a new sample and must not be confused with the start of a clip.
+constexpr bool RepeatedNpcStart( int previous, int start, int previousAnimTime ) {
+	return previous > start && previousAnimTime == 0;
+}
 
 // Among JK actors, both Academy clients sample LOWEREVENTS for NPCs too.
 // Outcast SP retains its native animation command ownership.

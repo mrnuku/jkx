@@ -160,7 +160,8 @@ static void TestSubmaps( ) {
 	const idList<unsigned char> repeatedFields = SubmapBytes(
 		"{ classname worldspawn } "
 		"{ classname func_static model *1 origin \"1 2 3\" origin \"4.25 6 8\" angles \"4 30 9\" angle 25.5 } "
-		"{ classname target_relay angle 17 angles \"5 15 7\" }",
+		"{ classname target_relay angle 17 angles \"5 15 7\" target local TARGET outside "
+		"targetname novalue targetname red_flag enemy local enemy outside }",
 		true );
 	for ( bool arena : { false, true } ) {
 		submapTextFixture_t fields;
@@ -177,6 +178,12 @@ static void TestSubmaps( ) {
 				   SubmapValue( parsed, 0, "angle", arena ? "25.5" : "115.5" ) && !parsed.Find( 0, "angles" ) &&
 				   SubmapVector( parsed, 1, "angles", 5, 105, 7 ),
 			   "campaign offsets follow final field parsing while arena adjusts the first field before parsing" );
+		const entityString_t *enemy = parsed.LastField( 1, "enemy" );
+		Check( SubmapValue( parsed, 1, "target", arena ? "outside" : "local" ) &&
+				   SubmapValue( parsed, 1, "targetname", arena ? "red_flag" : "novalue" ) &&
+				   SubmapValue( parsed, 1, "enemy", arena ? "1-local" : "local" ) && enemy &&
+				   parsed.Equal( *enemy, "outside" ),
+			   "arena prefixes first aliases only and resolves final parsed target fields" );
 	}
 	const idList<unsigned char> sequence = SubmapBytes(
 		"{ classname worldspawn } { classname misc_bsp bspmodel excluded spawnflags 1792 } "

@@ -2670,3 +2670,9 @@ Release build and staged DLL digests agree. Passed 178 retained scene checks and
 Both campaign ICARUS paths now accept computed Q3_Face holds in seconds including fractional GETs. Academy SP SET_NO_ANGLES clears five procedural joints and blocks fresh head, spine and leg offsets while preserving expression channels, IK and AF. No change to MP dispatch. SET_SKIN and runtime skin dependency discovery remain open.
 
 Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 interaction checks, packaged UI validation, all 15 language tables, Raven text, RBSP, combat policy, BSE math and saber sweep. Pending grouped Vulkan checks for Classic package transfers, scripted gaze release during dialogue and reload, turret expiry after PVS re-entry and all three Post runner activations.
+
+### XL438 Paint clock and world effects
+
+Grounded Academy SP forward, reverse and crouched walks retain steering through a held BOTH_CROUCH1 and retry after clearance. The native NPC frame dispatcher avoids repeating frame zero across ticks at a stalled clock. Recheck the next cycle, boot contact and sound availability separately. Correction to XL437 follows idAI::DirectionalTurnToward in AI_Move.cpp, which already consumes face_move_direction.
+
+Release build and staged DLL match (AB43E5D5D461). Passed 215 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.

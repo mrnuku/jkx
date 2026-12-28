@@ -229,12 +229,16 @@ def new_game(doc):
         nodes = [image(title + "-" + name, prefix + name, rect(x, y, w, h), show)
                  for name, x, y, w, h in layers]
         if ja:
+            nodes[-1]["properties"]["opacity"] = number(1)
             _first_game(doc)
         if not ja:
             nodes.insert(2, _emblem(doc, "jk2-rank-emblem", show, rect(-122, 49, 398, 398)))
         nodes.append(label(title + "-heading", "#str_91210907" if ja else "#str_90070907",
                            {**rect(*layers[-1][1:]), **typeface("profont", 18, 24, [.549, .854, 1, 1] if ja else [1, 1, 1, 1]),
                             "text-align": keyword("center")}))
+
+        if ja:
+            nodes[-1]["properties"]["opacity"] = number(1)
 
         def button(name, key, box, event, rank=None, visible=show):
             ident = title + "-" + name
@@ -322,13 +326,18 @@ def new_game(doc):
     return group("jk-campaign", {**FULL, "display": keyword("none")}, panels)
 
 
+def _steps(node, prop, keys, count, *, fixed=False):
+    return {**track(node, prop, keys), "paintSteps": count, "fixedStart": fixed}
+
+
 def _first_game(doc):
     # newgame_first.menu uses separate step intervals for the preview,
     # difficulty rows and frame halves. Returning from a sibling uses newgame.menu.
     def move(name, start, end, ms=500):
-        # The retained runtime retargets the first key from the current pose.
-        # Seed the authored start on the first millisecond for repeat opens.
-        return [track("jk3-" + name, axis, [(0, length(a*1.5)), (1, length(a*1.5)), (ms, length(b*1.5))])
+        # transition takes an explicit start on every open. Only transition2
+        # (character and saber pages) inherits a partially painted rectangle.
+        return [_steps("jk3-" + name, axis, [(0, length(a*1.5)), (ms, length(b*1.5))],
+                       15 if name == "videologo" else 25, fixed=True)
                 for axis, a, b in zip(("left", "top", "width", "height"), start, end) if a != b]
 
     center = (321, 273, 0, 0)
@@ -351,6 +360,9 @@ def _first_game(doc):
         tracks.extend(move("new-" + route, (x, y), (goal, 126)))
     for i, (start, end) in enumerate(zip((526, 578, 629, 680), (196, 243, 289, 335))):
         tracks.extend(move("rank" + str(i), (225, start), (225, end), 375))
+    # newgame_title fades by one tenth per paint using main.menu's 1 ms clock.
+    for node in ("jk3-menu_blendbox", "jk3-heading"):
+        tracks.append(_steps(node, "opacity", [(0, number(0)), (10, number(1))], 10, fixed=True))
     doc.timelines.add("jkFirstGame", 500, tracks)
 
 
@@ -493,7 +505,7 @@ def _creation(doc, rect, image, navigation, *, arena=False):
     # character.menu transition2 starts at the current interpolated rectangle,
     # so a second click during a zoom reverses it without a jump.
     for name, target in (("jkHead", (52, 900, 1000)), ("jkBody", (355, 300, 340))):
-        doc.timelines.add(name, 500, [track("jaden-body", axis, [(0, length(a*1.5)), (500, length(b*1.5))])
+        doc.timelines.add(name, 500, [_steps("jaden-body", axis, [(0, length(a*1.5)), (500, length(b*1.5))], 25)
                                       for axis, a, b in zip(("left", "width", "height"), (355, 300, 340), target)])
     for i in range(3):
         doc.events[f"jaden-tab{i}"].append({"op": "playTimeline", "timeline": "jkBody" if i else "jkHead"})
@@ -616,8 +628,8 @@ def _creation(doc, rect, image, navigation, *, arena=False):
                     ("sabermenu_box_bottom", 418, 170, 219, 60)])
         for timeline, height in (("jkBladeNarrow", 0), ("jkBladeWide", 44)):
             doc.timelines.add(timeline, 100, [
-                track("weapon-art3", "height", [(0, length(66)), (100, length(height * 1.5))]),
-                track("weapon-art4", "top", [(0, length(255)), (100, length((126 + height) * 1.5))])])
+                _steps("weapon-art3", "height", [(0, length(66)), (100, length(height * 1.5))], 5),
+                _steps("weapon-art4", "top", [(0, length(255)), (100, length((126 + height) * 1.5))], 5)])
         for event in ("weapon-apply", "jkSaberEscape", "play.multiplayerSetup", "onDeactivate"):
             doc.events[event].extend({"op": "cancelTimeline", "timeline": name, "policy": "base"}
                                      for name in ("jkBladeNarrow", "jkBladeWide"))

@@ -129,8 +129,6 @@ PHASES = {
         ("jk2-base-ceiling-turret", "def/base_ceiling_turret.def"),
         ("fixed-beam-assets", "materials/jk2/target_beam.mtr"),
         ("jk2-post-core-beam", "materials/jk2/core_beam.mtr"),
-        ("jk2-post-fuel-smoke", "effects/jk2/post_fuel_smoke.fx"),
-        ("jk2-post-fuel-jets", "effects/jk2/post_fuel_jet.fx"),
         ("jk2-post-hall-trail", "effects/jk2/post_hall_trail.fx"),
         ("jk2-bacta", "def/bacta.def"),
         ("jk2-shield-pickups", "def/shield_pickups.def"),
@@ -160,7 +158,6 @@ ADDITIONAL_OUTPUTS = {
     "jk2-player-detpack": "models/jk2/detpack_deployed.lwo",
     "jk2-arsenal-pickups": "models/jk2/items/rockets.lwo",
     "jk2-post-generator": "effects/jk2/generator_sparks.fx",
-    "jk2-post-fuel-jets": "effects/jk2/post_fuel_jet_large.fx",
     "jk2-base-cutter-machine": "models/jk2/base_cutter_machine.lwo",
     "jk2-base-cinematic-crystal": "models/jk2/base_cinematic_crystal.lwo",
 }

@@ -1050,6 +1050,9 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 			if ( !owner.Accepts( upperSound || upperEffect, lower, step, hiddenActor ) ) {
 				continue;
 			}
+			if ( owner.sampledStart && frame == 0 && ( upperSound || upperEffect || lower || step ) ) {
+				continue;
+			}
 			// Only imported presentation cues have Raven's missed-frame
 			// window. Never drop gameplay callbacks or native Q4 commands.
 			if ( ravenActor && ( upperSound || upperEffect || lower || ( step && academyActor ) ) &&
@@ -2231,6 +2234,10 @@ void idAnimBlend::CallFrameCommands( idEntity *ent, int fromtime, int totime, jk
 	md5anim->ConvertTimeToFrame( toFrameTime, cycle, frame2 );
 
 	if ( fromFrameTime <= 0 ) {
+		// Keep Q4's first-frame dispatch for ordinary gameplay commands.
+		// An imported NPC gait can still be on that frame after a rate change.
+		owner.sampledStart = jkx::RepeatedNpcStart( fromtime, starttime, fromFrameTime ) && anim->IsLibraryAnim( ) &&
+							 ent->GetGameTitle( ) != jkx::TITLE_UNSET && ent->IsType( idAI::Type );
 		// make sure first frame is called
 		anim->CallFrameCommands( ent, -1, frame2.frame1, owner );
 	} else {

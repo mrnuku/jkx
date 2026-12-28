@@ -5793,54 +5793,6 @@ static bool WriteBeamTrain( mapWriter_t &out, const mapScriptRunner_t &runner ) 
 	return true;
 }
 
-static bool WriteFuelPulse( mapWriter_t &out, mapReport_t &report, const mapScriptRunner_t &runner, bool fuelLoop ) {
-	const bool defaultCadence = runner.fuelPulseDelay == 200 && runner.fuelPulseJitter == 0;
-	const bool authoredJitter = ( runner.fuelPulseDelay == 2500 && runner.fuelPulseJitter == 750 ) ||
-								( runner.fuelPulseDelay == 3100 && runner.fuelPulseJitter == 500 );
-	if ( runner.targetName[ 0 ] == '\0' || ( !defaultCadence && !authoredJitter ) ||
-		 fuelLoop != ( defaultCadence && !runner.fuelSmoke ) ||
-		 ( runner.fuelPulseLarge && ( !defaultCadence || runner.fuelSmoke ) ) ||
-		 ( runner.fuelSmoke && ( !defaultCadence || strcmp( runner.targetName, "fuel_smoke" ) != 0 ||
-								 ( runner.sourceEntity != 948 && runner.sourceEntity != 1556 ) ) ) ) {
-		report.error = MAP_BAD_INPUT;
-		return false;
-	}
-	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_fuel_pulse_" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"q3_source_entity\" \"" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"source_targetname\" \"" );
-	out.Text( runner.targetName );
-	out.Text( "\"\n\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
-	if ( runner.fuelSmoke ) {
-		out.Text( "effects/jk2/post_fuel_smoke" );
-		out.Text( "\"\n\"fuel_visual_only\" \"1" );
-	} else {
-		out.Text( runner.fuelPulseLarge ? "effects/jk2/post_fuel_jet_large" : "effects/jk2/post_fuel_jet" );
-	}
-	if ( fuelLoop ) {
-		out.Text( "\"\n\"snd_fuel_loop\" \"" );
-		out.Text( runner.fuelPulseLoop );
-	}
-	out.Text( "\"\n\"fuel_pulse\" \"1\"\n\"fuel_delay\" \"" );
-	out.Integer( runner.fuelPulseDelay );
-	out.Text( "\"\n\"fuel_jitter\" \"" );
-	out.Integer( runner.fuelPulseJitter );
-	out.Text( "\"\n" );
-	out.VectorKey( "origin", runner.origin );
-	out.Text( "\"rotation\" \"" );
-	for ( int i = 0; i < 9; ++i ) {
-		if ( i != 0 ) {
-			out.Text( " " );
-		}
-		out.Scalar( runner.aimedEffectAxis[ i ] );
-	}
-	if ( !out.Text( "\"\n}\n" ) ) {
-		return false;
-	}
-	return true;
-}
-
 static bool WriteWalkwayExplosion( mapWriter_t &out, const mapScriptRunner_t &runner ) {
 	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_hall_explosion_" );
 	out.Integer( runner.sourceEntity );
@@ -6191,11 +6143,6 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	}
 	if ( runner.beamTrainCount != 0 ) {
 		return WriteBeamTrain( out, runner );
-	}
-	const bool fuelLoop = runner.fuelPulseLoop[ 0 ] != '\0';
-	if ( runner.fuelPulseDelay != 0 || runner.fuelPulseJitter != 0 || runner.fuelPulseLarge || fuelLoop ||
-		 runner.fuelSmoke ) {
-		return WriteFuelPulse( out, report, runner, fuelLoop );
 	}
 	if ( runner.walkwayExplosion[ 0 ] != '\0' ) {
 		return WriteWalkwayExplosion( out, runner );

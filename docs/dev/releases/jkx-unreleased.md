@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Academy’s Classic menus now show each step of the difficulty, character zoom and saber panel transitions even on slower frames. Reconvert Kejim Post for updated fuel jets and smoke.
 - Academy’s Classic saber setup restores the campaign style frame and multiplayer hilt scrollbars, movement and selection sounds. Multiplayer deaths can use a separate visual ragdoll on listen hosts and remote clients.
 - Both campaigns now resolve scripted NPC orders at execution time. Reconvert Kejim Post and Base to use authored steam timing and aiming.
 - Classic Academy video settings follow the original campaign and multiplayer layouts. Light Flares can be switched independently of bloom in the campaign.

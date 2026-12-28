@@ -5073,7 +5073,7 @@ bool Runtime::Layout(const Viewport& viewport,double seconds) {
 	const auto presentationStart=impl->Stats().Now();
 	impl->ReadStateSources();
 	const auto sourcesEnd=impl->Stats().Now();
-	impl->motion.Advance(impl->time);
+	impl->motion.Advance( impl->time, true );
 	std::string completionFocus;
 	if (impl->RunCompletions(impl->state,impl->motion,impl->time,impl->completionWrites,&completionFocus)) impl->ApplyControlBindings();
 	if (!completionFocus.empty()) impl->pendingFocus = std::move(completionFocus);

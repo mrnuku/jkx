@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL438.** [Paint clock and world effects](../jkx-presentation-source-inventory.md#xl438-paint-clock-and-world-effects). Grouped menu, action, orders, pose, script, fx-clock, fx-sample, ambient and world work. Check Academy menu reversals and NPC poses alongside runner timing, stop orders and submap target resolution.
+
 **XL437.** [Saber setup and actor effects](../jkx-presentation-source-inventory.md#xl437-saber-setup-and-actor-effects). Grouped menu, action, config, script, death, fx-clock, fx-sample and ambient. Verify saber motion, live NPC operands, AF handoff and Kejim emitters together.
 
 **XL436.** [Classic video and character surfaces](../jkx-presentation-source-inventory.md#xl436-classic-video-and-character-surfaces). Grouped menu, action, config, script, pose, world, death, fx-clock, fx-sample and ambient. Check flare visibility, Tavion skins, corpse shells and Siege destruction after asset refresh.

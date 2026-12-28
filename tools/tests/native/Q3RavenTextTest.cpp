@@ -936,6 +936,10 @@ void TestRavenClip( ) {
 	};
 
 	sample_t sample;
+	Check( !jkx::RepeatedNpcStart( 99, 100, 0 ) && !jkx::RepeatedNpcStart( 100, 100, 0 ) &&
+			   jkx::RepeatedNpcStart( 116, 100, 0 ) && !jkx::RepeatedNpcStart( 200, 100, 1 ) &&
+			   !jkx::RepeatedNpcStart( 1100, 100, 1000 ),
+		   "A slow NPC replayed its opening cue or lost the next legitimate gait cycle" );
 	Check( jkx::AnimationCueFrame( 1, 10, 4, false ) && jkx::AnimationCueFrame( 1, 10, 7, false ) &&
 			   !jkx::AnimationCueFrame( 1, 10, 5, false ) && !jkx::AnimationCueFrame( 1, 10, 6, false ) &&
 			   jkx::AnimationCueFrame( 12, 3, 15, true ) && !jkx::AnimationCueFrame( 12, 3, 16, true ) &&

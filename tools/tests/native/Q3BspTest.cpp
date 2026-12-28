@@ -3614,108 +3614,64 @@ static void TestCoolantSteam( ) {
 }
 
 static void TestPostFuelPulseWriter( ) {
-	fixture_t					fixture;
+	fixture_t  fixture;
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname fx_runner origin \"1 0 0\" fxFile black_smoke2 targetname fuel_smoke target jet spawnflags 1 }\n"
+		"{ classname fx_runner origin \"2 0 0\" fxFile env/mini_flamejet2 targetname fuel_smoke target jet "
+		"spawnflags 5 soundSet flamejet_lp }\n"
+		"{ classname fx_runner origin \"3 0 0\" fxFile env/mini_flamejet2 targetname fuel_pipe_fx target jet "
+		"spawnflags 5 delay 2500 random 750 }\n"
+		"{ classname fx_runner origin \"4 0 0\" fxFile env/mini_flamejet2 targetname fuel_pipe_fx target jet "
+		"spawnflags 5 delay 3100 random 500 }\n"
+		"{ classname fx_runner origin \"5 0 0\" fxFile env/mini_flamejet targetname broken_pipes_fx target jet "
+		"spawnflags 5 soundSet flamejet_lp }\n"
+		"{ classname info_notnull origin \"0 1 0\" targetname jet }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
 	const idList<unsigned char> bytes = fixture.Build( );
 	bspView_t					bsp;
-	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "Post fuel writer fixture rejected" );
-
-	struct source_t {
-		int			entity;
-		const char *alias;
-		int			delay;
-		int			jitter;
-		bool		large;
-	};
-
-	const source_t sources[] = {
-		{ 1552, "fuel_smoke2", 200, 0, false },		{ 1554, "fuel_smoke", 200, 0, false },
-		{ 1696, "fuel_pipe_fx", 2500, 750, false }, { 1698, "fuel_pipe_fx", 3100, 500, false },
-		{ 1829, "broken_pipes_fx", 200, 0, true },	{ 1831, "broken_pipes_fx", 200, 0, true },
-	};
-	mapScriptRunner_t fuel = { };
-	mapSettings_t	  settings;
-	settings.jk2Campaign	   = true;
-	settings.scriptRunners	   = &fuel;
-	settings.scriptRunnerCount = 1;
+	entityView_t				entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "Post fuel fixture rejected" );
+	idList<mapVolumeCue_t> cues;
+	const mapVolumeCue_t   bindings[] = {
+		{ 1, "fx_runner", "effects/fixture/smoke" }, { 2, "fx_runner", "effects/fixture/jet" },
+		{ 3, "fx_runner", "effects/fixture/jet" },	 { 4, "fx_runner", "effects/fixture/jet" },
+		{ 5, "fx_runner", "effects/fixture/large" }, { 2, "snd_mid", "sound/fixture/loop" },
+		{ 5, "snd_mid", "sound/fixture/loop" } };
+	for ( const mapVolumeCue_t &cue : bindings ) {
+		cues.Append( cue );
+	}
+	mapSettings_t settings;
+	settings.jk2Campaign = true;
+	settings.entities	 = &entities;
+	settings.volumeCues	 = &cues;
+	testFile_t	output;
 	mapReport_t report;
-	for ( int i = 0; i < static_cast<int>( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
-		const source_t &source	= sources[ i ];
-		fuel.sourceEntity		= source.entity;
-		fuel.fuelPulseDelay		= source.delay;
-		fuel.fuelPulseJitter	= source.jitter;
-		fuel.fuelPulseLarge		= source.large;
-		fuel.fuelPulseLoop[ 0 ] = '\0';
-		if ( source.jitter == 0 ) {
-			memcpy( fuel.fuelPulseLoop, "sound/jk2/flame_loop", sizeof( "sound/jk2/flame_loop" ) );
+	Check( WriteMap( bsp, 0, output, settings, report ), "Post fuel runner export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	for ( int i = 1; i <= 5; ++i ) {
+		char key[ 128 ];
+		snprintf( key, sizeof( key ), "\"classname\" \"fx_runner\"\n\"name\" \"q3_fx_%d\"", i );
+		const char *runner = strstr( map, key );
+		snprintf( key, sizeof( key ), "\"fx_runner\" \"%s\"", bindings[ i - 1 ].shader );
+		Check( SwitchKey( runner, key ) && SwitchKey( runner, "\"aim_origin\" \"0 1 0\"" ) &&
+				   SwitchKey( runner, i == 1 ? "\"spawnflags\" \"1\"" : "\"spawnflags\" \"5\"" ) &&
+				   !SwitchKey( runner, "\"fuel_pulse\"" ),
+			   "Post fuel must use the aimed shared runner with damage only for the jets" );
+		const bool loop = i == 2 || i == 5;
+		Check( SwitchKey( runner, "\"soundSet\" \"flamejet_lp\"" ) == loop &&
+				   SwitchKey( runner, "\"snd_mid\" \"sound/fixture/loop\"" ) == loop,
+			   "fuel loop escaped its authored emitters" );
+		if ( i == 3 || i == 4 ) {
+			Check( SwitchKey( runner, i == 3 ? "\"delay\" \"2500\"" : "\"delay\" \"3100\"" ) &&
+					   SwitchKey( runner, i == 3 ? "\"random\" \"750\"" : "\"random\" \"500\"" ),
+				   "fuel pipe lost authored pulse interval or jitter" );
+		} else {
+			Check( !SwitchKey( runner, "\"delay\"" ) && !SwitchKey( runner, "\"random\"" ),
+				   "fuel runner overrode the shared campaign cadence" );
 		}
-		memcpy( fuel.targetName, source.alias, strlen( source.alias ) + 1 );
-		fuel.aimedEffectAxis[ 0 ] = 1;
-		fuel.aimedEffectAxis[ 4 ] = 1;
-		fuel.aimedEffectAxis[ 8 ] = 1;
-		testFile_t output;
-		Check( WriteMap( bsp, 0, output, settings, report ), "Post fuel pulse output failed" );
-		output.bytes.Append( 0 );
-		const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-		char		identity[ 192 ];
-		idStr::snPrintf( identity, sizeof( identity ),
-						 "\"classname\" \"func_fx\"\n\"name\" \"q3_fuel_pulse_%d\"\n\"q3_source_entity\" \"%d\"\n"
-						 "\"source_targetname\" \"%s\"\n",
-						 source.entity, source.entity, source.alias );
-		char cadence[ 128 ];
-		idStr::snPrintf( cadence, sizeof( cadence ),
-						 "\"fuel_pulse\" \"1\"\n\"fuel_delay\" \"%d\"\n\"fuel_jitter\" \"%d\"\n", source.delay,
-						 source.jitter );
-		const char *effect =
-			source.large ? "\"fx\" \"effects/jk2/post_fuel_jet_large\"" : "\"fx\" \"effects/jk2/post_fuel_jet\"";
-		const bool positionalLoop = strstr( text, "\"snd_fuel_loop\" \"sound/jk2/flame_loop\"" ) != NULL;
-		Check( strstr( text, identity ) != NULL && strstr( text, cadence ) != NULL && strstr( text, effect ) != NULL &&
-				   positionalLoop == ( source.jitter == 0 ) &&
-				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
-				   strstr( text, "\"rotation\" \"1 0 0 0 1 0 0 0 1\"" ) != NULL,
-			   "Post fuel pulse lost source identity, cadence, profile, start state or positional loop" );
 	}
-
-	fuel.fuelPulseDelay = 201;
-	testFile_t invalidCadence;
-	Check( !WriteMap( bsp, 0, invalidCadence, settings, report ) && report.error == MAP_BAD_INPUT,
-		   "fuel writer accepted an unsupported cadence" );
-	fuel.fuelPulseDelay		= 200;
-	fuel.fuelPulseLoop[ 0 ] = '\0';
-	testFile_t missingLoop;
-	Check( !WriteMap( bsp, 0, missingLoop, settings, report ) && report.error == MAP_BAD_INPUT,
-		   "default cadence fuel writer accepted a missing retail loop" );
-	fuel.fuelPulseDelay	 = 2500;
-	fuel.fuelPulseJitter = 750;
-	testFile_t invalidProfile;
-	Check( !WriteMap( bsp, 0, invalidProfile, settings, report ) && report.error == MAP_BAD_INPUT,
-		   "fuel writer accepted a large effect on the jittered cadence" );
-
-	fuel.fuelPulseDelay	 = 200;
-	fuel.fuelPulseJitter = 0;
-	fuel.fuelPulseLarge	 = false;
-	fuel.fuelSmoke		 = true;
-	memcpy( fuel.targetName, "fuel_smoke", sizeof( "fuel_smoke" ) );
-	const int smokeSources[] = { 948, 1556 };
-	for ( int source : smokeSources ) {
-		fuel.sourceEntity = source;
-		testFile_t smoke;
-		Check( WriteMap( bsp, 0, smoke, settings, report ), "Post fuel smoke output failed" );
-		smoke.bytes.Append( 0 );
-		const char *text = reinterpret_cast<const char *>( smoke.bytes.Ptr( ) );
-		char		identity[ 96 ];
-		snprintf( identity, sizeof( identity ), "\"q3_source_entity\" \"%d\"\n\"source_targetname\" \"fuel_smoke\"",
-				  source );
-		Check( strstr( text, identity ) != NULL &&
-				   strstr( text, "\"start_on\" \"0\"\n\"loop\" \"0\"\n\"noclipmodel\" \"1\"" ) != NULL &&
-				   strstr( text, "\"fx\" \"effects/jk2/post_fuel_smoke\"\n\"fuel_visual_only\" \"1\"" ) != NULL &&
-				   strstr( text, "\"fuel_delay\" \"200\"\n\"fuel_jitter\" \"0\"" ) != NULL &&
-				   strstr( text, "\"snd_fuel_loop\"" ) == NULL,
-			   "Post fuel smoke lost silent visual-only cadence or receiver identity" );
-	}
-	fuel.sourceEntity = 1554;
-	testFile_t invalidSmoke;
-	Check( !WriteMap( bsp, 0, invalidSmoke, settings, report ) && report.error == MAP_BAD_INPUT,
-		   "fuel writer accepted a damaging jet identity as visual-only smoke" );
 }
 
 static void TestFixedTargetBeam( ) {

@@ -124,18 +124,27 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	// PmoveSingle suppresses a stalled stride after movement. Keep submitting
 	// steering even when Legs_Idle no longer supplies a translating clip.
 	bool idleStride = false;
+	bool crouchStride  = false;
+	bool retreatStride = false;
 	if ( campaign ) {
 		const char *clip	 = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 		const bool	wasIdle	 = spawnArgs.GetBool( "gaitStalled" );
 		const bool	idle	 = !idStr::Cmpn( clip, "idle", 4 ) || !idStr::Cmpn( clip, "BOTH_STAND", 10 );
+		// PM_Footsteps also drops the movement pose while crouched or
+		// backing up. Its crouch idle is a held frame, not a walk cycle.
+		const bool duckIdle = move.fl.crouching && !idStr::Cmp( clip, jkx::CrouchClipJK3( false, false, false ) );
+		crouchStride  = move.fl.crouching &&
+						( !idStr::Cmp( clip, "BOTH_CROUCH1WALK" ) || !idStr::Cmp( clip, "BOTH_CROUCH1WALKBACK" ) );
+		retreatStride = move.idealDirection == MOVEDIR_BACKWARD && jkx::BackwardSaberGaitJK3SP( clip );
 		const bool	forward	 = move.moveCommand == MOVE_TO_ENEMY || move.moveCommand == MOVE_TO_ENTITY ||
 							   move.moveCommand == MOVE_TO_POSITION || move.moveCommand == MOVE_TO_POSITION_DIRECT;
-		const bool	eligible = forward && move.fl.moving && move.moveType == MOVETYPE_ANIM && health > 0 &&
-							   !aifl.action && !aifl.scripted && !marchHeld && CanMove( ) &&
-							   !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) &&
-							   ( ( move.fl.allowAnimMove && ForwardGaitAlias( clip ) ) || ( wasIdle && idle ) );
+		const bool eligible = forward && move.fl.moving && move.moveType == MOVETYPE_ANIM && health > 0 &&
+							  !aifl.action && !aifl.scripted && !marchHeld && CanMove( ) &&
+							  !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) &&
+							  jkx::GaitStallPoseJK3SP( move.fl.allowAnimMove, ForwardGaitAlias( clip ) != NULL,
+													   retreatStride, crouchStride, wasIdle, idle, duckIdle );
 		UpdateGaitStallJK3SP( spawnArgs, physicsObj, eligible );
-		idleStride = eligible && wasIdle && idle;
+		idleStride = eligible && wasIdle && ( idle || duckIdle );
 	}
 	if ( health <= 0 || ( !move.fl.allowAnimMove && !idleStride ) || !move.fl.moving ||
 		 move.moveType != MOVETYPE_ANIM ||
@@ -164,10 +173,8 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 		// Academy's native crouch cycles are in-place. Keep steering
 		// independent of their displacement-calibrated playback rate.
-		const bool crouchStride =
-			campaign && move.fl.crouching &&
-			( !idStr::Cmp( legs, "BOTH_CROUCH1WALK" ) || !idStr::Cmp( legs, "BOTH_CROUCH1WALKBACK" ) );
-		if ( !mineGait && !idleStride && !crouchStride && delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
+		if ( !mineGait && !idleStride && !crouchStride && !( retreatStride && !aifl.action && !aifl.scripted ) &&
+			 delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
 			// NPC_BSCinematic can watch someone other than the goal. The
 			// backwards gait plays in place while the command drives travel.
 			if ( !aifl.scripted || !CinematicOrder( ) || !spawnArgs.GetInt( "watch_target_id" ) ||

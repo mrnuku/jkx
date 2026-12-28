@@ -3819,73 +3819,6 @@ static bool ReadCampaignBeamTrain( const campaignEntity_t &input, mapScriptRunne
 	return true;
 }
 
-static bool ReadCampaignEffectAim( const campaignEntity_t &input, mapScriptRunner_t &runner ) {
-	float  aim[ 3 ];
-	idVec3 direction;
-	if ( !input.hasRunnerOrigin || !ReadSourceEffectAim( input.entities, input.sourceTargets, input.index, input.work,
-														 runner.origin, aim, direction ) ) {
-		common->Warning( "jkxQ3Convert: missing effect target on entity %d", input.index );
-		return false;
-	}
-	const idMat3 axis = direction.ToAngles( ).ToMat3( );
-	memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
-	return true;
-}
-
-static bool ReadCampaignFuelSmoke( const campaignEntity_t &input, mapScriptRunner_t &runner, int &fuelEffectCount ) {
-	if ( input.flags != 1 || input.entities.Entity( input.index )->pairCount != 6 ) {
-		common->Warning( "jkxQ3Convert: invalid Post fuel smoke %d", input.index );
-		return false;
-	}
-	const char *effect = "effects/jk2/post_fuel_smoke";
-	if ( fileSystem->ReadFile( va( "%s.fx", effect ), NULL ) <= 0 ||
-		 declManager->FindType( DECL_EFFECT, effect, false ) == NULL ) {
-		common->Warning( "jkxQ3Convert: deferred Post fuel smoke %d (run jk2-post-fuel-smoke)", input.index );
-		if ( input.baseExitStem != NULL ) {
-			return false;
-		}
-		return true;
-	}
-	runner.fuelPulseDelay = 200;
-	runner.fuelSmoke	  = true;
-	input.runners.entries.Append( runner );
-	++fuelEffectCount;
-	return true;
-}
-
-static bool ReadCampaignFuelPulse( const campaignEntity_t &input, mapScriptRunner_t &runner, bool largeJet,
-								   int &fuelEffectCount ) {
-	bool	   found;
-	const bool hasSoundSet = input.entities.Find( input.index, "soundSet" ) != NULL;
-	float	   jitter	   = 0;
-	if ( input.flags != 5 || !input.entities.Scalar( input.index, "random", jitter, found ) || jitter < 0 ||
-		 jitter > 60000 || jitter != float( int( jitter ) ) || runner.delay != float( int( runner.delay ) ) ||
-		 ( hasSoundSet && !MatchesSourceField( input.entities, input.index, "soundSet", "flamejet_lp" ) ) ) {
-		common->Warning( "jkxQ3Convert: invalid Post walkway fuel jet %d", input.index );
-		return false;
-	}
-	const char *effect = largeJet ? "effects/jk2/post_fuel_jet_large" : "effects/jk2/post_fuel_jet";
-	if ( fileSystem->ReadFile( va( "%s.fx", effect ), NULL ) <= 0 ||
-		 declManager->FindType( DECL_EFFECT, effect, false ) == NULL ) {
-		common->Warning( "jkxQ3Convert: deferred Post fuel jet %d (run jk2-post-fuel-jets)", input.index );
-		return true;
-	}
-	if ( hasSoundSet ) {
-		campaignSoundContext_t audio = { input.assets, input.sceneStem, input.runners.sounds };
-		if ( !CollectCampaignAudio( audio, "sound/effects/flamejet_lp.wav", ICARUS_SOUND_DEFAULT, false,
-									runner.fuelPulseLoop, true ) ) {
-			common->Warning( "jkxQ3Convert: cannot export Post fuel jet %d loop", input.index );
-			return false;
-		}
-	}
-	runner.fuelPulseDelay  = runner.delay > 0 ? int( runner.delay ) : 200;
-	runner.fuelPulseJitter = int( jitter );
-	runner.fuelPulseLarge  = largeJet;
-	input.runners.entries.Append( runner );
-	++fuelEffectCount;
-	return true;
-}
-
 static bool ReadCampaignWalkwayExplosion( const campaignEntity_t &input, mapScriptRunner_t &runner,
 										  const char *walkwayExplosion, int &usableCount ) {
 	const char *effectFile = walkwayExplosion;
@@ -4293,7 +4226,6 @@ struct campaignImport_t {
 	int						   podDoorCount			= 0;
 	int						   mouseSpawnerCount	= 0;
 	int						   fixedBeamCount		= 0;
-	int						   fuelEffectCount		= 0;
 	int						   beamTrainCount		= 0;
 	int						   movingBeamCount		= 0;
 	int						   janCount				= 0;
@@ -4529,9 +4461,6 @@ struct campaignReader_t {
 	bool				  coreBeam			= false;
 	bool				  refTag			= false;
 	const char			 *walkwayExplosion	= NULL;
-	bool				  fuelSmoke			= false;
-	bool				  largeJet			= false;
-	bool				  fuelPulse			= false;
 	bool				  cameraTrackCorner = false;
 	bool				  cockpitSpeaker	= false;
 	bool				  playMusic			= false;
@@ -4731,9 +4660,6 @@ void campaignReader_t::ClassifyEffects( ) {
 			walkwayExplosion = POST_HALL_EXPLOSIONS[ 2 ];
 		}
 	}
-	fuelSmoke		  = fx && scene.entities.Equal( *fx, "black_smoke2" );
-	largeJet		  = fx && scene.entities.Equal( *fx, "env/mini_flamejet" );
-	fuelPulse		  = largeJet || ( fx && scene.entities.Equal( *fx, "env/mini_flamejet2" ) );
 	cameraTrackCorner = classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "path_corner" ) &&
 						( ( index == 1655 && scene.entities.Equal( *pointName, "fyyar_pan_track1" ) ) ||
 						  ( index == 1657 && scene.entities.Equal( *pointName, "fyyar_pan_track2" ) ) );
@@ -4860,9 +4786,9 @@ campaignStep_t campaignReader_t::Admit( ) {
 		 !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !cinematicAudio &&
 		 !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail && !wall && !smallShield &&
 		 !largeShield && !bacta && !goggles && !floorStation && !gravityModel && !placedModel && !radarDish && !cargo &&
-		 !ammoRack && !gunRack && !securityCamera && !fuelPulse && !fuelSmoke && walkwayExplosion == NULL &&
-		 !beamTrain && !mouseSpawner && !gonk && !outcastDroid && !creature && !scriptedMover && !dangerBlock &&
-		 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+		 !ammoRack && !gunRack && !securityCamera && walkwayExplosion == NULL && !beamTrain && !mouseSpawner && !gonk &&
+		 !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+		 !crystalPod && navGoalSize == 0 &&
 		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
@@ -4903,8 +4829,7 @@ campaignStep_t campaignReader_t::ReadFields( ) {
 		 !scene.entities.Scalar( index, "delay", runner.delay, found ) ||
 		 !scene.entities.Scalar( index, "wait", runner.wait, found ) || count < ( floorStation ? 0 : -1 ) ||
 		 count > ( floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 || count != float( int( count ) ) ||
-		 flags != float( int( flags ) ) || runner.delay < 0 ||
-		 runner.delay > ( electricalBeam || fuelPulse ? 60000 : 600 ) ||
+		 flags != float( int( flags ) ) || runner.delay < 0 || runner.delay > ( electricalBeam ? 60000 : 600 ) ||
 		 runner.wait < ( relay || trigger || door || npcSource ? -600 : 0 ) || runner.wait > 600 ) {
 		common->Warning( "jkxQ3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
 						 index );
@@ -5218,23 +5143,6 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 campaignStep_t campaignReader_t::ReadEffects( const campaignEntity_t &input ) {
 	if ( beamTrain ) {
 		if ( !ReadCampaignBeamTrain( input, runner, scene.beamTrainCount ) ) {
-			return STEP_ERROR;
-		}
-		return STEP_DONE;
-	}
-	if ( fuelSmoke || fuelPulse ) {
-		if ( !ReadCampaignEffectAim( input, runner ) ) {
-			return STEP_ERROR;
-		}
-	}
-	if ( fuelSmoke ) {
-		if ( !ReadCampaignFuelSmoke( input, runner, scene.fuelEffectCount ) ) {
-			return STEP_ERROR;
-		}
-		return STEP_DONE;
-	}
-	if ( fuelPulse ) {
-		if ( !ReadCampaignFuelPulse( input, runner, largeJet, scene.fuelEffectCount ) ) {
 			return STEP_ERROR;
 		}
 		return STEP_DONE;
@@ -6364,8 +6272,8 @@ void campaignImport_t::Report( ) const {
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - combatPointCount -
 						janCount - cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
 						baseAmbushGuardCount - sentryCount - squadCount - baseSecurityCount - fixedBeamCount -
-						mouseSpawnerCount - beamTrainCount - movingBeamCount - fuelEffectCount - shieldPickupCount -
-						bactaPickupCount - floorStationCount - securityCount - loosePickupCount,
+						mouseSpawnerCount - beamTrainCount - movingBeamCount - shieldPickupCount - bactaPickupCount -
+						floorStationCount - securityCount - loosePickupCount,
 					deferred );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -6388,7 +6296,6 @@ void campaignImport_t::Report( ) const {
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 shield pickups\n", shieldPickupCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 loose battery and blaster ammo pickups\n", loosePickupCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 squad actors\n", squadCount );
-	common->Printf( "jkxQ3Convert: prepared %d native fuel effects\n", fuelEffectCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 }
 
@@ -12884,170 +12791,6 @@ static void ExportJK2CrystalBreak( const char *base ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "jkxQ3Convert: JK2 crystal break effect export failed" );
-}
-
-static void ExportJK2PostFuelJets( const char *base ) {
-	const idStr material	= "materials/jk2/post_fuel_jet.mtr";
-	const idStr effect		= "effects/jk2/post_fuel_jet.fx";
-	const idStr largeEffect = "effects/jk2/post_fuel_jet_large.fx";
-	const idStr outputs[]	= { "textures/jk2/post_fire2.jpg",
-								"textures/jk2/post_fire3.jpg",
-								"textures/jk2/post_fire4.jpg",
-								material,
-								effect,
-								largeEffect };
-	for ( int i = 0; i < 6; ++i ) {
-		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
-			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
-			common->Warning( "jkxQ3Convert: fuel jet bundle output already exists" );
-			return;
-		}
-	}
-	assetSet_t assets;
-	if ( !OpenSources( base, assets ) ) {
-		return;
-	}
-	idStr materialText;
-	idStr effectText[ 2 ] = {
-		"effect effects/jk2/post_fuel_jet\n{\nsize 96\n",
-		"effect effects/jk2/post_fuel_jet_large\n{\nsize 128\n",
-	};
-	idStrList owned;
-	int written = 0;
-	for ( ; written < 3; ++written ) {
-		const int			  frame = written + 2;
-		assetReference_t	  source;
-		idList<unsigned char> bytes;
-		idStr				  image = outputs[ written ];
-		if ( !assets.Find( va( "gfx/effects/fire%d.jpg", frame ), source ) ||
-			 !assets.Read( source, bytes, 1024u * 1024u ) || !PublishOwnedImage( source, bytes, image, "", owned ) ) {
-			break;
-		}
-		materialText += va( "jkx/fuel/fire%d\n{\ntranslucent\nnoShadows\ntwoSided\n"
-							"{\nblend add\nmap %s\nclamp\nvertexColor\n}\n}\n",
-							frame, image.c_str( ) );
-		for ( int profile = 0; profile < 2; ++profile ) {
-			const bool	large	= profile == 1;
-			const int	count	= large ? ( written == 0 ? 34 : 33 ) : ( written == 0 ? 29 : 28 );
-			const char *life	= large ? "0.4,0.4" : "0.1,0.15";
-			const char *endSize = large ? "8,8,20,20" : "6,6,10,10";
-			effectText[ profile ] +=
-				va( "emitter \"jet%d\" { duration 0.6,0.6 count %d,%d\n"
-					"sprite { duration %s blend add material \"jkx/fuel/fire%d\"\n"
-					"start { position { box -1,-1,-1,1,1,1 } velocity { box 120,-10,-10,190,10,10 } "
-					"size { box 2,2,3,3 } tint { line 0,0,0.7333,0.1255,0.1255,1 } fade { point 1 } }\n"
-					"motion { size { envelope linear } tint { envelope linear } fade { envelope linear } }\n"
-					"end { size { box %s } tint { line 1,1,1,0.9569,0.702,0.4667 } fade { point 0 } }\n"
-					"}\n}\n",
-					frame, count, count, life, frame, endSize );
-		}
-	}
-	if ( written == 3 && PublishGeneratedFile( material, materialText.c_str( ), materialText.Length( ) ) ) {
-		++written;
-		for ( int profile = 0; profile < 2; ++profile ) {
-			effectText[ profile ] += "}\n";
-			if ( !PublishGeneratedFile( outputs[ written ], effectText[ profile ].c_str( ),
-										effectText[ profile ].Length( ) ) ) {
-				break;
-			}
-			++written;
-		}
-	}
-	if ( written == 6 && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
-		 DeclManager_RegisterFile( effect, DECL_EFFECT ) && DeclManager_RegisterFile( largeEffect, DECL_EFFECT ) &&
-		 declManager->FindType( DECL_EFFECT, "effects/jk2/post_fuel_jet", false ) != NULL &&
-		 declManager->FindType( DECL_EFFECT, "effects/jk2/post_fuel_jet_large", false ) != NULL ) {
-		common->Printf( "jkxQ3Convert: exported native small and large Post fuel jet effects\n" );
-		return;
-	}
-	for ( int i = 0; i < owned.Num( ); ++i ) {
-		fileSystem->RemoveFileChecked( owned[ i ] );
-	}
-	for ( int i = 3; i < written; ++i ) {
-		fileSystem->RemoveFileChecked( outputs[ i ] );
-	}
-	common->Warning( "jkxQ3Convert: cannot publish Post fuel jet bundle" );
-}
-
-static void ExportJK2PostFuelSmoke( const char *base ) {
-	const idStr				 material  = "materials/jk2/post_fuel_smoke.mtr";
-	const idStr				 effect	   = "effects/jk2/post_fuel_smoke.fx";
-	const idStr				 outputs[] = { "textures/jk2/post_fuel_smoke_1.tga", "textures/jk2/post_fuel_smoke_2.tga",
-										   "textures/jk2/post_fuel_smoke_3.tga", material, effect };
-	static const char *const sourceImages[] = { "gfx/effects/alpha_smoke.tga", "gfx/effects/alpha_smoke2.tga",
-												"gfx/effects/black_smoke2.tga" };
-	constexpr int			 imageCount		= 3;
-	constexpr int			 outputCount	= imageCount + 2;
-	for ( int i = 0; i < outputCount; ++i ) {
-		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
-			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
-			common->Warning( "jkxQ3Convert: Post fuel smoke bundle output already exists" );
-			return;
-		}
-	}
-	assetSet_t			  assets;
-	idList<byte>		  images[ imageCount ];
-	idStr				  bindings[ imageCount ];
-	bool				  borrowed[ imageCount ];
-	if ( !OpenSources( base, assets ) ) {
-		common->Warning( "jkxQ3Convert: cannot open retail Post fuel smoke sources" );
-		return;
-	}
-	for ( int i = 0; i < imageCount; ++i ) {
-		assetReference_t source;
-		if ( !assets.Find( sourceImages[ i ], source ) || !assets.Read( source, images[ i ], 1024u * 1024u ) ) {
-			common->Warning( "jkxQ3Convert: missing retail Post fuel smoke image '%s'", sourceImages[ i ] );
-			return;
-		}
-		bindings[ i ] = outputs[ i ];
-		borrowed[ i ] = ReuseRetailImage( source, images[ i ], bindings[ i ] );
-	}
-	idStr materialText;
-	idStr effectText = "effect effects/jk2/post_fuel_smoke\n{\nsize 512\n";
-	for ( int i = 0; i < imageCount; ++i ) {
-		const idStr name = va( "jkx/post/fuel_smoke_%d", i + 1 );
-		materialText += va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
-							"{\nblend blend\nmap %s\nclamp\nvertexColor\n}\n}\n",
-							name.c_str( ), bindings[ i ].c_str( ) );
-		// Both source aim vectors are (4,-28,-4). Approximate world-up drift in that local basis.
-		// Separate emitters use each source texture. Lower alpha offsets three fixed sprites per pulse.
-		effectText += va( "emitter \"smoke_%d\" { duration 0.2,0.2 count 1,1\n"
-						  "sprite { duration 5,6.5 material \"%s\"\n"
-						  "start { position { box 0,-32,-32,8,32,32 } velocity { box -19,-12,40,5,12,64 } "
-						  "acceleration { box -4,-2,10,0,2,18 } rotate { box 0,1 } "
-						  "size { box 2,2,3,3 } fade { point 0.67 } "
-						  "tint { box 0.1529,0.1529,0.1529,0.4667,0.4706,0.3804 } }\n"
-						  "motion { size { envelope linear } fade { envelope linear } tint { envelope linear } }\n"
-						  "end { size { box 80,80,90,90 } fade { point 0 } "
-						  "tint { box 0.8549,0.8902,0.9137,1,1,1 } }\n}\n}\n",
-						  i + 1, name.c_str( ) );
-	}
-	effectText += "}\n";
-	const void *data[]	  = { images[ 0 ].Ptr( ), images[ 1 ].Ptr( ), images[ 2 ].Ptr( ), materialText.c_str( ),
-							  effectText.c_str( ) };
-	const int	lengths[] = { images[ 0 ].Num( ), images[ 1 ].Num( ), images[ 2 ].Num( ), materialText.Length( ),
-							  effectText.Length( ) };
-	int			written	  = 0;
-	for ( ; written < outputCount; ++written ) {
-		if ( written < imageCount && borrowed[ written ] ) {
-			continue;
-		}
-		if ( !PublishGeneratedFile( outputs[ written ], data[ written ], lengths[ written ] ) ) {
-			break;
-		}
-	}
-	if ( written == outputCount && DeclManager_RegisterFile( material, DECL_MATERIAL ) &&
-		 DeclManager_RegisterFile( effect, DECL_EFFECT ) &&
-		 declManager->FindType( DECL_EFFECT, "effects/jk2/post_fuel_smoke", false ) != NULL ) {
-		common->Printf( "jkxQ3Convert: exported native Post fuel smoke effect\n" );
-		return;
-	}
-	for ( int i = 0; i < written; ++i ) {
-		if ( i >= imageCount || !borrowed[ i ] ) {
-			fileSystem->RemoveFileChecked( outputs[ i ] );
-		}
-	}
-	common->Warning( "jkxQ3Convert: cannot publish Post fuel smoke bundle" );
 }
 
 static void ExportJK2PostGeneratorTrail( const char *base ) {

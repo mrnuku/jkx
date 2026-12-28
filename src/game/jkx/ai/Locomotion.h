@@ -30,6 +30,11 @@ constexpr bool SharesGaitRate( bool sameAnim, bool loop, bool sameStart, bool sa
 
 // Academy PmoveSingle clears the animation command only after a full
 // second without meaningful travel. The actual movement has already run.
+constexpr bool GaitStallPoseJK3SP( bool animMove, bool forward, bool backward, bool duckWalk, bool stalled, bool idle,
+								   bool duckIdle ) {
+	return ( animMove && ( forward || backward || duckWalk ) ) || ( stalled && ( idle || duckIdle ) );
+}
+
 constexpr int GaitStallStartJK3SP( int now, int previous, float resultSpeed ) {
 	return resultSpeed > 5.0f ? -1 : previous < 0 ? now : previous;
 }

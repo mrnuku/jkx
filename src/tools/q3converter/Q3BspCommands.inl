@@ -269,8 +269,6 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-floor-stations <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-tripmine <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-post-hall-trail <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-post-fuel-smoke <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-post-fuel-jets <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-jan-crouch <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-jan-lift <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-jan-gameplay <retail base directory>\n" );

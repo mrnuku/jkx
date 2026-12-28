@@ -99,9 +99,11 @@ Value Motion::Sample(const Track& track, double milliseconds) {
 	}
 	return track.keys.back().value;
 }
-void Motion::Advance(double seconds) {
+
+void Motion::Advance( double seconds, bool paint ) {
 	if (std::isfinite(seconds)) clock = std::max(clock,seconds);
-	if (sampled && sampledClock == clock) return;
+	if ( !paint && sampled && sampledClock == clock )
+		return;
 	sampled = true; sampledClock = clock;
 	bool anyActive = false;
 	for (const auto& [key,item] : playing) if (!item.paused) { anyActive = true; break; }
@@ -111,8 +113,20 @@ void Motion::Advance(double seconds) {
 	for (auto it = playing.begin(); it != playing.end();) {
 		auto& item = it->second;
 		if (item.paused) { ++it; continue; }
-		const double elapsedMs = std::max(0.0,(clock-item.start)*1000);
-		const bool done = item.iterations != 0 && elapsedMs >= item.durationMs*item.iterations;
+		double elapsedMs = std::max( 0.0, ( clock - item.start ) * 1000 );
+		bool   done		 = item.iterations != 0 && elapsedMs >= item.durationMs * item.iterations;
+		if ( item.track.paintSteps && !item.reduced ) {
+			// Raven Item_Paint takes exactly one step after nextTime, even
+			// on a slow frame. Input, snapshot and layout queries do not tick it.
+			if ( !paint || clock <= item.nextPaint ) {
+				++it;
+				continue;
+			}
+			const double interval = item.track.keys.back( ).atMs / item.track.paintSteps;
+			item.nextPaint		  = clock + interval / 1000;
+			elapsedMs			  = ++item.painted * interval;
+			done				  = item.painted == item.track.paintSteps;
+		}
 		if (elapsedMs >= item.durationMs) item.track.keys.front().value = item.repeatStart;
 		const Value next = Sample(item.track,done ? item.durationMs : (item.durationMs > 0.0 ? std::fmod(elapsedMs,item.durationMs) : 0.0));
 		const Value& prev = Values().at(it->first);
@@ -146,7 +160,13 @@ bool Motion::Play(const std::string& id, double seconds) {
 		Playing item{id,track,track.keys.front().value,clock,timeline.durationMs,0,timeline.iterations,false,timeline.essential};
 		// Retarget from the value sampled at this exact clock, not the previous
 		// frame or the authored beginning. The newest play owns this property.
-		item.track.keys.front().value = Values().at(key);
+		if ( !track.fixedStart ) {
+			item.track.keys.front( ).value							   = Values( ).at( key );
+			const std::map<PropertyKey, Playing>::const_iterator prior = playing.find( key );
+			if ( track.paintSteps && prior != playing.end( ) ) {
+				item.nextPaint = prior->second.nextPaint;
+			}
+		}
 		if (reducedMotion && !item.essential) {
 			item.iterations = 1;
 			if (track.property != "opacity") {
@@ -174,7 +194,14 @@ void Motion::Pause(const std::string& id, double seconds) {
 }
 void Motion::Resume(const std::string& id, double seconds) {
 	Advance(seconds);
-	for (auto& [key,item] : playing) if (item.owner == id && item.paused) { item.start += clock-item.pauseAt; item.paused = false; }
+	for ( auto &[ key, item ] : playing )
+		if ( item.owner == id && item.paused ) {
+			item.start += clock - item.pauseAt;
+			if ( item.nextPaint > 0 ) {
+				item.nextPaint += clock - item.pauseAt;
+			}
+			item.paused = false;
+		}
 }
 void Motion::Cancel(const std::string& id, CancelPolicy policy, double seconds) {
 	Advance(seconds);
@@ -244,6 +271,13 @@ MotionSnapshot Motion::Capture(double seconds) const {
 	}
 	for (const auto& [key,item] : candidate.playing) {
 		double elapsed = std::max(0.0,((item.paused ? item.pauseAt : candidate.clock)-item.start)*1000);
+		// Retain the completed step and the remaining wait in the existing
+		// elapsed-time field. An overdue paint never catches up multiple steps.
+		if ( item.track.paintSteps && !item.reduced ) {
+			const double interval = item.track.keys.back( ).atMs / item.track.paintSteps;
+			const double wait	  = 1000 * ( item.nextPaint - ( item.paused ? item.pauseAt : candidate.clock ) );
+			elapsed				  = interval * item.painted + std::clamp( interval - wait, 0.0, interval - 0.0001 );
+		}
 		// An unbounded repeat only needs its phase and whether retargeting's
 		// first iteration has ended. Avoid accumulating years of elapsed time.
 		if (!item.iterations && item.durationMs > 0.0 && elapsed >= item.durationMs) elapsed = item.durationMs+std::fmod(elapsed,item.durationMs);
@@ -303,6 +337,14 @@ bool Motion::Restore(const MotionSnapshot& snapshot, double seconds, std::string
 		if (saved.elapsedMs >= saved.durationMs*(iterations ? iterations : 2.0)) return reject("Restored timeline progress exceeds active playback");
 		Playing item{saved.owner,*track,track->keys.front().value,seconds-saved.elapsedMs/1000,saved.durationMs,seconds,iterations,saved.paused,authored.essential,saved.reduced};
 		item.track.keys.front().value = saved.from;
+		if ( track->paintSteps && !saved.reduced ) {
+			const double interval = track->keys.back( ).atMs / track->paintSteps;
+			if ( saved.elapsedMs >= track->keys.back( ).atMs ) {
+				return reject( "Restored progress exceeds stepped playback" );
+			}
+			item.painted   = static_cast<unsigned>( saved.elapsedMs / interval );
+			item.nextPaint = seconds + ( interval * ( item.painted + 1 ) - saved.elapsedMs ) / 1000;
+		}
 		if (saved.reduced) item.track.keys = {{0,saved.from,{}},{saved.durationMs,track->keys.back().value,{}}};
 		candidate.playing.emplace(key,std::move(item));
 	}

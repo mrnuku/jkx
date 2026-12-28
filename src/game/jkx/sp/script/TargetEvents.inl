@@ -66,6 +66,10 @@ void idEntity::Event_RemoveNamedTarget( const char *target, const char *source )
 		if ( obstacle != NULL ) {
 			obstacle->SetState( false );
 		}
+		if ( entity->IsType( jkxEffectRunner::Type ) ) {
+			static_cast<jkxEffectRunner *>( entity )->Retire( );
+		}
+		// Old saves still contain func_fx entities with queued fuel pulse events.
 		rvEffect *fuel = ( entity->IsType( rvEffect::Type ) ? static_cast<rvEffect *>( entity ) : NULL );
 		if ( fuel != NULL && fuel->spawnArgs.GetBool( "fuel_pulse" ) ) {
 			fuel->RetireFuelPulses( );

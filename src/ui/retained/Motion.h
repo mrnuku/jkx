@@ -91,7 +91,7 @@ public:
 	// once: the model outlives this motion and its copies.
 	void Reset(std::shared_ptr<const DocumentModel> model);
 	bool Play(const std::string& id, double seconds);
-	void Advance(double seconds);
+	void Advance( double seconds, bool paint = false );
 	void Pause(const std::string& id, double seconds);
 	void Resume(const std::string& id, double seconds);
 	void Cancel(const std::string& id, CancelPolicy policy, double seconds);
@@ -147,6 +147,8 @@ private:
 		double start = 0, durationMs = 0, pauseAt = 0;
 		unsigned iterations = 1;
 		bool paused = false, essential = false, reduced = false;
+		unsigned	painted	  = 0;
+		double		nextPaint = 0;
 	};
 	static Value Sample(const Track& track, double milliseconds);
 	// The document's timelines and authored values are fixed after Reset and
