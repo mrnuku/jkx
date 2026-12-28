@@ -2682,9 +2682,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 684ae677c51ad64931351dcb552415feb3f4b15e39757b111db9b56d02ecccf2 -->
+<!-- XL schedule 5f8b34fe184a55de60578530b3019b882edb7dc661c4b3b29c5be60175641c7b -->
 
-XL0 found 100 actionable outcomes in 11 batches, 67 blocked and 117 inactive. The placement review covers 10,020 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
+XL0 found 100 actionable outcomes in 11 batches, 67 blocked and 117 inactive. The placement review covers 10,023 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2694,7 +2694,7 @@ XL0 found 100 actionable outcomes in 11 batches, 67 blocked and 117 inactive. Th
 | XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 9 | 3 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 3 | 0 |
 | XL6 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
-| XL7 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 10 | 2 |
+| XL7 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 11 | 2 |
 | XL8 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
 | XL9 | death | Damage feedback and corpse poses | pose | 0 | 0 | 2 | 1 | 0 | 19 | 45 |
 | XL10 | world | Scene submission, submaps and weather | — | 0 | 0 | 1 | 1 | 6 | 13 | 0 |
@@ -2710,7 +2710,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | presentation | 21 | 49 | 24 |
 | mission | 7 | 10 | 19 |
 | modes | 5 | 14 | 17 |
-| player | 11 | 21 | 9 |
+| player | 10 | 21 | 9 |
 | weapon | 6 | 36 | 9 |
 | saber | 15 | 23 | 4 |
 | world | 14 | 54 | 4 |
