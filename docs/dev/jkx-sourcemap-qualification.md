@@ -415,6 +415,8 @@ directions. The two cross-mode title folders were empty.
 
 Run `python tools/jkx/sourcemap.py --check-findings` against the pinned service. The generated `.tmp/sourcemap/findings.json` indexes each decision by `responsibility/variant/outcome/slug`. The ID survives reordering and evidence updates. Use the existing block ID to resolve the mapped target and the variant-specific retail source. A missing consumer with no positive binding must name the entry point to inspect instead. Never attach an unrelated block to make a review pass.
 
+The initial register contains 31 JK2SP, 26 JK2MP, 37 JK3SP and 46 JK3MP decisions. The optional `prerequisite` key indexes 72 decisions across nine shared dependencies. These groups identify consumers, not implementation credit.
+
 Each variant stores a `findings` dictionary keyed by outcome. Each item records a stable slug, milestone, primary owner, source symbol, target block, gap, dependency, deterministic test and live scenario. Several variants may exercise the same implementation. Keep the affected paths independently addressable. Some findings request qualification or scope review of existing code. Confirm the discrepancy before changing behavior.
 
 Use the schema 6 adapter and preserve existing slugs. Close one item by adding a `resolution` with `revision`, `result` and `evidence`. If work becomes blocked, record the dependency review before retiring its actionable finding. Keep the actual implementation and gameplay verification fields independent. Resolve the last open item and reconcile the outcome in the same edit. The completion check rejects both uncovered actionable outcomes and outstanding findings on completed or held outcomes.

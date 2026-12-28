@@ -1,5 +1,5 @@
 """Validate and project XC decisions. Finding closure does not change outcome scores."""
-from collections import Counter
+from collections import Counter, defaultdict
 import re
 
 import sourcemap_blockers as blockers
@@ -21,6 +21,7 @@ def preserve(before, after):
 def collect(rows):
     entries = {}
     counts = Counter()
+    prerequisites = defaultdict(list)
     for row in rows:
         links = {b["id"]: b for b in row.get("blockMap", [])}
         for variant, record in row["variants"].items():
@@ -60,10 +61,13 @@ def collect(rows):
                     else:
                         pending += 1
                         counts[item["milestone"]] += 1
+                        if "prerequisite" in item:
+                            prerequisites[item["prerequisite"]].append(identity)
                     entries[identity] = dict(item, status=state)
                 if (state in ACTIVE) != bool(pending):
                     raise ValueError(f"Outcome and outstanding decisions disagree for {key}")
-    return dict(open=sum(counts.values()), milestones=dict(sorted(counts.items())), findings=entries)
+    return dict(open=sum(counts.values()), milestones=dict(sorted(counts.items())),
+                prerequisites={key: sorted(ids) for key, ids in prerequisites.items()}, findings=entries)
 
 
 def publish(rows):

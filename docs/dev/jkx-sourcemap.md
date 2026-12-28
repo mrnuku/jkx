@@ -8,6 +8,8 @@ Focused refresh of 7 mappings and 0 repeated targets. Other block results use th
 
 Pending blocker review: **0** across 57 blocked and 117 inactive outcomes. Run `--check-blockers` for changed dependencies in `.tmp/sourcemap/blockers.json`.
 
+XC has **140 open decisions** across 110 outcomes. Run `--check-findings` to refresh `.tmp/sourcemap/findings.json`. [Closure rules](jkx-sourcemap-qualification.md#xc1-decision-register).
+
 ## Milestone
 
 Pending means the responsibility register is incomplete. Only approved scope unlocks milestone percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.

@@ -1,5 +1,9 @@
 # Outcast and JKX non-Jedi NPC function and variable crosswalk
 
+## XC1 closure checks
+
+Track gait phase and ankle contact independently from sound. A remote start timestamp cannot prove a planted foot. Keep the operator eligibility test independent from the ordinary infantry duel gate. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
+
 ## XC0 dependency review
 
 Academy arena infantry uses duel admission. Emplaced control rejects an NPC operator. The missing Mark and Galak Mech chassis remain independent media dependencies. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).

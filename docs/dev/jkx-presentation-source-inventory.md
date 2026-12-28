@@ -1,5 +1,9 @@
 # Outcast and JKX client presentation
 
+## XC1 closure checks
+
+Both PauseArenaAction paths currently share rows 1 and 3. Retail ingame_join.menu sends team requests independently of Player setup, with extra Power Duel roles in Academy. Keep the Force draft unchanged. The retained Join popup has 20 linked checks including focus and lifecycle. Review the inactive cgame team catcher separately. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
+
 ## XC0 dependency review
 
 Reopened Academy MP hacking progress and shader cvar lookup as missing consumers. Both MP source maps now include UI_LoadMovies as a catalogue input. The playback block has no implementation binding for this list operation. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).

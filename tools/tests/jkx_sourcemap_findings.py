@@ -18,8 +18,10 @@ class TestFindings(unittest.TestCase):
         self.row = dict(id="presentation.hack-progress", variants=dict(jk3mp=self.record), blockMap=[link])
 
     def test_identity(self):
+        self.item["prerequisite"] = "arena-replication"
         result = findings.collect([self.row])
         self.assertIn("presentation.hack-progress/jk3mp/rule/deadline", result["findings"])
+        self.assertEqual(result["prerequisites"]["arena-replication"], list(result["findings"]))
         self.assertEqual(result["milestones"], {"XC8": 1})
         previous = copy.deepcopy(self.row)
         self.item["slug"] = "clock"

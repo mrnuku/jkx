@@ -1,5 +1,9 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## XC1 closure checks
+
+Both campaign grants need separate checks for walker and emplaced identities. Late USE and DELAYED callbacks share the saved program ordering prerequisite. Keep remote solidity retry separate from visibility. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
+
 ## XC0 dependency review
 
 Reopened both campaign weapon grants and Academy MP remote solidity. Runtime registration of arbitrary late IBI files still depends on stable saved program order. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).

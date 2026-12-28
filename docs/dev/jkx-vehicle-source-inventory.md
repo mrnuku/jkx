@@ -1,5 +1,9 @@
 # Vehicles and mounted control
 
+## XC1 closure checks
+
+The Academy SP EjectAll review separates the current and previous pilot from an attached droid. The pinned function does not establish a general passenger sweep. Confirm the unarmed Academy arena walker scope independently of weapon grants. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
+
 ## XC0 dependency review
 
 Reopened Outcast X-wing control, Academy SP passenger ejection and Academy MP unarmed walker orders. These paths now have consumers. Verify each separately from their mounted attacks. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).

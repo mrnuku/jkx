@@ -2523,14 +2523,14 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 
 ### Completion campaign
 
-**XC0 complete · XC1 next.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. The live queue has 107 partial and three missing outcomes across 38 responsibilities (26 JK2SP, 21 JK2MP, 29 JK3SP and 34 JK3MP). Another 57 remain blocked and 117 inactive.
+**XC0–XC1 complete · XC2 next.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. The live queue has 107 partial and three missing outcomes across 38 responsibilities (26 JK2SP, 21 JK2MP, 29 JK3SP and 34 JK3MP). Another 57 remain blocked and 117 inactive.
 
 **Historical intake.** At [XL442](https://github.com/mrnuku/jkx-sourcemap-db/tree/f2656c83c45a2c8abde256dbe096a482ea0eebe6), the four variant audits contain 3,717 implemented, 99 partial, one missing, 67 blocked and 117 inactive outcomes. The 100 actionable outcomes span 29 responsibilities. Of the 67 blocked outcomes across 54 responsibilities, 8 are JK2SP, 7 JK2MP, 17 JK3SP and 35 JK3MP. These are unweighted counts. The GitHub table measures weighted implementation and the [dashboard](../jkx-sourcemap.md) reports verification separately.
 
 | Step | Intake | Work and exit check |
 |---|---:|---|
 | XC0 | 67 blocked, 117 inactive | Complete. Recheck every dependency and caller, including held-only groups. Compare pinned Raven, OpenJK, current JKX, native Q4 and effective archive inventories. Classify stale evidence, newly actionable work, internal or renderer prerequisites, missing media, unreachable paths and external dependencies. Confirm inactivity independently. Deliver [automatic blocker invalidation](#automatic-blocker-invalidation) and refresh the queue. |
-| XC1 | 110 actionable after XC0 | Give each outstanding decision a stable finding under its existing responsibility, variant and outcome. Record source and target blocks, discrepancy, dependency, owner, deterministic test and live scenario. Recount after XC0. Each finding has one primary owner and a reproducible closure condition. |
+| XC1 | 110 actionable after XC0 | Complete. [Decision register](../jkx-sourcemap-qualification.md#xc1-decision-register) covers all 110. Give each outstanding decision a stable finding under its existing responsibility, variant and outcome. Record source and target blocks, discrepancy, dependency, owner, deterministic test and live scenario. Recount after XC0. Each finding has one primary owner and a reproducible closure condition. |
 | XC2 | Recompute | Implement shared prerequisites in dependency order, starting with those unlocking several consumers. Check renderer interfaces, vehicle state, collision, replication, importer capabilities and media availability. Send released findings to their owning milestones and retest dependents. |
 | XC3 | 13 | Finish client configuration, UI settings, cvar registration and server change handling. Check defaults, pending changes, replication, reconnect and resets before consuming state in menus. |
 | XC4 | 16 | Close continuous effects and delayed scheduling first, then emission and sound. Verify attachment lifetime, timing, random sampling, collision and teardown through shared BSE execution. Preserve existing visual enhancements. |
@@ -2541,6 +2541,10 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 | XC9 | 20 | Finish menu actions, overrides, script state, sounds and transitions against the XC8 inventory. Test confirmation, cancellation, delayed actions, Back, focus return and interrupted transitions. |
 | XC10 | Recompute | Repeat the dependency and exclusion audit. Reopen stale decisions, review residual ownership conflicts and newly reachable callers, and resolve or route every finding to its owner. No unassigned actionable work or pending blocker reviews may pass this gate. |
 | XC11 | All affected variants | Run the complete sourcemap and fixture checks and grouped Vulkan gameplay regressions in the matching staged runtime. Record build identity, map, inputs, outcome, verification and remaining release risks separately. Return failures to their owners before assessing release readiness. |
+
+XC1 registered 140 decision checks, including scope and qualification questions. They divide across XC3 (21), XC4 (21), XC5 (13), XC6 (15), XC7 (12), XC8 (34) and XC9 (24). The original intake column counts outcomes. Each finding belongs to one milestone even when a shared prerequisite affects several.
+
+For XC2, use the prerequisite index in `.tmp/sourcemap/findings.json`. Check shared graph admission before emission or sound, pose phase before cue timing, and mounted operator identity before weapon grants. Resolve arena snapshots before remote visibility and hacking feedback. Separate static submap hulls from runtime selection and late script registration from precompiled bindings. Keep the Join and save feeder contracts together for the RmlUi work after settings. Route work to the owning milestone as soon as its prerequisite is available.
 
 XC3–XC9 partition the original 100 outcomes exactly once. Reopened outcomes change the live totals. Keep the [XL queue](#xl-implementation-and-ownership) for discovery, dependencies and placement evidence. Use the XC milestones to select work. Verify retail decisions before sharing execution. Preserve the existing common-first order and both SP and MP regression controls.
 

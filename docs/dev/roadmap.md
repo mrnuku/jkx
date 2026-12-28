@@ -489,7 +489,7 @@ and a packed source-grid writer remain open.
   Windows Release selected the JKX DLL and reached player spawn on both Kejim
   structural scenes. Normal gameplay and mod-content packaging remain open.
   See [mod evidence](jkx-mod-separation.md).
-- [ ] **JKX-R05 - P1, incremental port rebuild.** [L0–L7](roadmap/jkx.md#ownership-migration) and [XL0](roadmap/jkx.md#xl-implementation-and-ownership) complete. [U0–U7 UI separation](jkx-ui-separation.md#u7-live-qualification) complete. [XC0 blocker review](jkx-sourcemap-qualification.md#xc0-review) complete. Next [XC1–XC11 completion](roadmap/jkx.md#completion-campaign) starting with the 110 actionable outcomes. Retain the 60% review per variant. [Q0–Q9](roadmap/jkx.md#q9-release-qualification) passed the Windows SP gate.
+- [ ] **JKX-R05 - P1, incremental port rebuild.** [L0–L7](roadmap/jkx.md#ownership-migration) and [XL0](roadmap/jkx.md#xl-implementation-and-ownership) complete. [U0–U7 UI separation](jkx-ui-separation.md#u7-live-qualification) complete. [XC0 blocker review](jkx-sourcemap-qualification.md#xc0-review) and [XC1 decision register](jkx-sourcemap-qualification.md#xc1-decision-register) complete. Next [XC2–XC11 completion](roadmap/jkx.md#completion-campaign) starting with shared prerequisites. Retain the 60% review per variant. [Q0–Q9](roadmap/jkx.md#q9-release-qualification) passed the Windows SP gate.
   Naming/class-layout follow-up completed: `docs/dev/jkx-naming.json` records
   the 39 class extractions/renames and retail-first runtime mappings. Kejim
   Post/Pit Release checks passed with existing numerical lighting and grids.

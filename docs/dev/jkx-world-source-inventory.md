@@ -1,5 +1,9 @@
 # Outcast and JKX world interactions
 
+## XC1 closure checks
+
+The Academy child hull and navigation decisions depend on skill in SP and active mode in MP. A supported runner still needs a separate graph check with an unlisted valid path. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
+
 ## XC0 dependency review
 
 Academy MP door passability now has callers in both failed-edge tracking and steering. Recheck master activation and secondary trigger constraints. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).

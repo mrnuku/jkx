@@ -1,5 +1,9 @@
 # Outcast and JKX game lifecycle and timers
 
+## XC1 closure checks
+
+The pinned Academy registration table contains 70 textual matches for the change flag pattern. Exclude the debug server G2 switch and the short Power Duel initializer. Comparing the remaining 68 with ServerSettings.inl leaves five names to review individually. Check d_perPlayerGhoul2, d_projectileGhoul2Collision, g_g2TraceLod, g_slowmoDuelEnd and RMG against their consumers before adding notices. Preserve the Outcast notice order. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
+
 ## L7 upstream boundaries
 
 The 0.16 merge (8bef00b4c) checks the free entity index before reading
