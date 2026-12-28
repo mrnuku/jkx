@@ -2372,6 +2372,20 @@ void jkxNPC::Think( ) {
 				}
 			}
 			ClearMoveGoalSP( );
+		} else if ( submitted && AcademyBehavior( ) && move.moveCommand == MOVE_TO_ENTITY &&
+					move.moveType == MOVETYPE_ANIM && goal.spawnArgs.GetInt( "navgoal_half_width" ) == 16 &&
+					( move.moveDest - physicsObj.GetOrigin( ) ).ToVec2( ).LengthSqr( ) <= Square( 16.0f ) &&
+					!NavGoalOverlapsAt( physicsObj, goal, move.moveDest ) ) {
+			// AAS can push a tag away from the wall far enough to miss a narrow
+			// SET_WIDTH hull. Finish on foot only where STEER::Reached can succeed.
+			idVec3 landing;
+			if ( DirectNavGoalDestination( goal, landing ) && NavGoalOverlapsAt( physicsObj, goal, landing ) ) {
+				const idVec3 lastOrigin = move.lastMoveOrigin;
+				const int	 lastTime	= move.lastMoveTime;
+				StartMove( MOVE_TO_POSITION_DIRECT, landing, 0, &goal, NULL, move.range );
+				move.lastMoveOrigin = lastOrigin;
+				move.lastMoveTime	= lastTime;
+			}
 		}
 	}
 	if ( ForcedMarch( ) ) {
