@@ -676,8 +676,7 @@ bool jkx::SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents 
 
 static bool CanPlaceScriptOwner( idEntity &owner ) {
 	return gameLocal.world && owner.GetPhysics( ) &&
-		   jkx::ScriptPlacement( jkx::GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer ),
-								 gameLocal.isClient );
+		   jkx::ScriptOwnerPlacement( gameLocal.GameVariant( ), owner.GetGameTitle( ), gameLocal.isClient );
 }
 
 static bool ScriptVectorComponent( idEntity &owner, const char *source, float &value ) {

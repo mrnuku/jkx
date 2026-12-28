@@ -1,12 +1,19 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../GameVariant.h"
+#include "TargetActions.h"
 
 namespace jkx {
 constexpr bool ScriptPlacement( gameVariant_t variant, bool client ) {
 	return !client &&
 		   ( variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP || variant == gameVariant_t::JK3MP );
+}
+
+// An actor override can restrict arena scripts, never grant them to a map.
+// Campaigns allow both playable titles on the same map.
+constexpr bool ScriptOwnerPlacement( gameVariant_t world, gameTitle_t owner, bool client ) {
+	const bool multiplayer = world == gameVariant_t::JK2MP || world == gameVariant_t::JK3MP;
+	return TargetScriptAuthority( world, client ) && ScriptPlacement( GameVariant( owner, multiplayer ), client );
 }
 
 // Live players retain script-owned contents across movement commands.

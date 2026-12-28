@@ -4420,3 +4420,7 @@ In Pit, Luke took 31 rounds on entry, refilled and fired three shots, leaving 99
 ### CL5 shared event dispatch
 
 The five common/script includes in Entity.cpp retain their original order. VariableEvents supplies ScriptReceiver and includes ActorFields before TargetEvents, PropertyEvents and AffectEvents. Incoming arena script sound also depends on that receiver. JK2SP and JK3SP retain campaign variable storage and JK3MP server scripts retain per-instance keys. The shared owner does not grant JK2MP ICARUS authority. Keep animation, inventory, camera and AI decisions with the branches that select them. See c6c43d5d91, 6364fae13e and the registration table in Entity.cpp. Check target activation, retries and task restore at CL11.
+
+### CL5 placement authority
+
+History 7258e5d0a5 used only the receiver title for teleport and solidity commands. An actor override on a JK2MP map could therefore enter the JK3MP placement path. [ScriptOwnerPlacement](../../src/game/jkx/entity/Placement.h "ScriptOwnerPlacement") also requires world script authority. An actor can restrict arena access but cannot grant it. Both campaigns allow mixed actors. Keep client presentation and named target activation separate. PlacementTest covers both cross-title campaigns, both cross-title arenas, Academy server and client, missing map and unset actor. Exercise retry and non-solid event ordering with the script seats fixture at CL11.
