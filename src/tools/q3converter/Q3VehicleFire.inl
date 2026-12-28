@@ -104,7 +104,7 @@ static bool VehicleStageFields( idLexer &lex, idDict &fields ) {
 	return token == "}" && prefix.IsEmpty( ) && !lex.HadError( );
 }
 
-static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output, bool muzzle = false ) {
+static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output, bool muzzle = false, bool flight = false ) {
 	idDict fields;
 	if ( !VehicleStageFields( lex, fields ) ) {
 		return false;
@@ -131,6 +131,10 @@ static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output, bool muzz
 	// the light. The AT-ST side muzzle samples one radius for all axes.
 	range_t size[ 2 ];
 	range_t rgb[ 2 ];
+	range_t origin;
+	if ( flight && !origin.Read( fields, "origin", 6 ) ) {
+		return false;
+	}
 	idStr	motion;
 	if ( !size[ 0 ].Read( fields, "size.start", 2, 1 ) || !size[ 1 ].Read( fields, "size.end", 2, 1 ) ||
 		 !rgb[ 0 ].Read( fields, "rgb.start", 6, 1 ) || !rgb[ 1 ].Read( fields, "rgb.end", 6, 1 ) ||
@@ -151,6 +155,9 @@ static bool VehicleFireFlash( idLexer &lex, bool shake, idStr &output, bool muzz
 		char endpoint[ 384 ];
 		WriteLightEndpoint( endpoint, float( size[ i ].v[ 0 ] ), float( size[ i ].v[ 1 ] ), tint );
 		output += i ? "motion { size { envelope linear } tint { envelope linear } }\nend { " : "start { ";
+		if ( !i && flight ) {
+			output += "position { box " + origin.Format( ) + " } ";
+		}
 		output += endpoint;
 		output += "}\n";
 	}
@@ -220,8 +227,8 @@ static bool VehicleShotSmoke( assetSet_t &assets, idLexer &lex, idDict &seen, id
 }
 
 static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &seen, idStr &sounds, idStr &output,
-							  idStr &audit, bool publish, int &index, idStr &profile, int &rings,
-							  bool muzzle = false ) {
+							  idStr &audit, bool publish, int &index, idStr &profile, int &rings, bool muzzle = false,
+							  bool flight = false ) {
 	const idStr	 path = "effects/" + effect + ".efx";
 	idList<byte> bytes;
 	if ( !Source( assets, path, bytes ) ) {
@@ -239,7 +246,7 @@ static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &s
 				return false;
 			}
 		} else if ( !token.Icmp( "Light" ) || !token.Icmp( "CameraShake" ) ) {
-			if ( !VehicleFireFlash( lex, !token.Icmp( "CameraShake" ), output, muzzle ) ) {
+			if ( !VehicleFireFlash( lex, !token.Icmp( "CameraShake" ), output, muzzle, flight ) ) {
 				common->Warning( "jkxQ3Convert: invalid %s in %s:%d", token.c_str( ), path.c_str( ),
 								 lex.GetLineNum( ) );
 				return false;
@@ -249,7 +256,8 @@ static bool VehicleFireGraph( assetSet_t &assets, const idStr &effect, idDict &s
 			if ( !Particle( lex, "shot", index++, output, 0, !token.Icmp( "Line" ) || !token.Icmp( "Tail" ),
 							vehicleImages, sizeof( vehicleImages ) / sizeof( vehicleImages[ 0 ] ), true, NULL, false,
 							false, NULL, "jk3", "jk3/ships", !token.Icmp( "OrientedParticle" ), true, false,
-							spriteRotation_t::NATIVE, false, muzzle ) ) {
+							flight ? spriteRotation_t::ACADEMY_MP : spriteRotation_t::NATIVE, false, muzzle,
+							flight ) ) {
 				common->Warning( "jkxQ3Convert: invalid shot particle %s:%d", path.c_str( ), lex.GetLineNum( ) );
 				return false;
 			}
@@ -304,16 +312,9 @@ static bool VehicleFireMedia( assetSet_t &assets, const idDict &fields, idDict &
 		}
 		cue += "\"model\" \"models/jk3/weapons2/merr_sonn/projectile.lwo\"\n";
 	}
-	idStr shot = fields.GetString( "shotFX" );
-	if ( !shot.IsEmpty( ) ) {
-		shot.ToLower( );
-		assetReference_t source;
-		if ( !assets.Find( "effects/" + shot + ".efx", source ) ) {
-			audit += "missing-shot-effect " + shot + "\n";
-		}
-	}
-	const char *const keys[] = { "muzzleFX", "impactFX" };
-	for ( int i = 0; i < 2; ++i ) {
+	const char *const keys[]  = { "muzzleFX", "impactFX", "shotFX" };
+	const char *const slots[] = { "muzzle", "impact", "flight" };
+	for ( int i = 0; i < 3; ++i ) {
 		idStr effect = fields.GetString( keys[ i ] );
 		if ( effect.IsEmpty( ) ) {
 			continue;
@@ -325,14 +326,14 @@ static bool VehicleFireMedia( assetSet_t &assets, const idDict &fields, idDict &
 			continue;
 		}
 		const idStr name = "effects/jk3/" + effect;
-		cue += va( "\"fx_vehicle_%s\" \"%s\"\n", i ? "impact" : "muzzle", name.c_str( ) );
+		cue += va( "\"fx_vehicle_%s\" \"%s\"\n", slots[ i ], name.c_str( ) );
 		if ( !seen.FindKey( name ) ) {
 			idStr output = "effect " + name + "\n{\n";
 			int	  index	 = 0;
 			idStr profile;
 			int	  rings = 0;
-			if ( !VehicleFireGraph( assets, effect, seen, sounds, output, audit, publish, index, profile, rings,
-									i == 0 ) ||
+			if ( !VehicleFireGraph( assets, effect, seen, sounds, output, audit, publish, index, profile, rings, i == 0,
+									i == 2 ) ||
 				 !index || ( publish && !WriteText( name + ".fx", output + "}\n" ) ) ) {
 				common->Warning( "jkxQ3Convert: invalid shot effect %s", effect.c_str( ) );
 				return false;

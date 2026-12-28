@@ -230,6 +230,15 @@ third will still be projection based
 */
 const int	FOG_SIZE = 128;
 
+static void R_RangedFogImage( idImage *image ) {
+	byte ramp[ 256 ][ 4 ];
+	for ( int i = 0; i < 256; ++i ) {
+		ramp[ i ][ 0 ] = ramp[ i ][ 1 ] = ramp[ i ][ 2 ] = 255;
+		ramp[ i ][ 3 ]									 = byte( i );
+	}
+	image->GenerateImage( ( byte * )ramp, 256, 1, TF_LINEAR, TR_CLAMP, TD_LOOKUP_TABLE_RGBA );
+}
+
 void R_FogImage( idImage *image ) {
 	int		x,y;
 	byte	data[FOG_SIZE][FOG_SIZE][4];
@@ -650,6 +659,7 @@ void idImageManager::CreateIntrinsicImages() {
 	alphaRampImage = ImageFromFunction("_alphaRamp", R_RampImage);
 	alphaNotchImage = ImageFromFunction("_alphaNotch", R_AlphaNotchImage);
 	fogImage = ImageFromFunction("_fog", R_FogImage);
+	ImageFromFunction( "_rangedFog", R_RangedFogImage );
 	fogEnterImage = ImageFromFunction("_fogEnter", R_FogEnterImage);
 	normalCubeMapImage = ImageFromFunction("_normalCubeMap", makeNormalizeVectorCubeMap);
 	noFalloffImage = ImageFromFunction("_noFalloff", R_CreateNoFalloffImage);

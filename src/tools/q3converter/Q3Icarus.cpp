@@ -43,13 +43,9 @@ static bool AsciiEqual( const char *text, const char *lowercase ) {
 // The two clients interpret statusTextIndex through missionFailedTable,
 // even when Q3_SetStatusText assigned an older STAT_* ordinal.
 const char *CampaignFailureKey( int index ) {
-	static const char *const names[] = { "MISSIONFAILED_JAN",		   "MISSIONFAILED_LUKE",
-										 "MISSIONFAILED_LANDO",		   "MISSIONFAILED_R5D2",
-										 "MISSIONFAILED_WARDEN",	   "MISSIONFAILED_PRISONERS",
-										 "MISSIONFAILED_EMPLACEDGUNS", "MISSIONFAILED_LADYLUCK",
-										 "MISSIONFAILED_KYLECAPTURE",  "MISSIONFAILED_TOOMANYALLIESDIED" };
-	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == OUTCAST_FAILURE_COUNT );
-	return index >= 0 && index < OUTCAST_FAILURE_COUNT ? names[ index ] : NULL;
+	static_assert( sizeof( jkx::campaignFailureNames ) / sizeof( jkx::campaignFailureNames[ 0 ] ) ==
+				   OUTCAST_FAILURE_COUNT );
+	return index >= 0 && index < OUTCAST_FAILURE_COUNT ? jkx::campaignFailureNames[ index ] : NULL;
 }
 
 // Academy SP game/objectives.h. Keep the existing Yavin language keys stable.
@@ -1241,16 +1237,16 @@ static bool ServerCinematicStub( const char *field ) {
 }
 
 static bool ServerActorField( const char *field ) {
-	return ( field &&
-			 ( ServerCinematicStub( field ) || SpeechField( field ) || DisplayField( field ) ||
-			   AsciiEqual( field, "set_interface" ) || AsciiEqual( field, "set_timescale" ) ||
-			   AsciiEqual( field, "set_icarus_freeze" ) || AsciiEqual( field, "set_icarus_unfreeze" ) ||
-			   AsciiEqual( field, "set_player_locked" ) || AsciiEqual( field, "set_lock_player_weapons" ) ||
-			   ServerMovementStub( field ) || AsciiEqual( field, "set_viewtarget" ) || ServerCombatOrder( field ) ||
-			   ServerEquipmentOrder( field ) || AsciiEqual( field, "set_morelight" ) ||
-			   AsciiEqual( field, "set_adjust_area_portals" ) || AsciiEqual( field, "set_startframe" ) ||
-			   AsciiEqual( field, "set_endframe" ) || AsciiEqual( field, "set_animframe" ) ||
-			   AsciiEqual( field, "set_loop_anim" ) || AnimationHoldField( field ) ) ) ||
+	return ( field && ( ServerCinematicStub( field ) || SpeechField( field ) || DisplayField( field ) ||
+						jkx::ScriptObjectiveAction( field, false ) >= 0 || AsciiEqual( field, "set_interface" ) ||
+						AsciiEqual( field, "set_timescale" ) || AsciiEqual( field, "set_icarus_freeze" ) ||
+						AsciiEqual( field, "set_icarus_unfreeze" ) || AsciiEqual( field, "set_player_locked" ) ||
+						AsciiEqual( field, "set_lock_player_weapons" ) || ServerMovementStub( field ) ||
+						AsciiEqual( field, "set_viewtarget" ) || ServerCombatOrder( field ) ||
+						ServerEquipmentOrder( field ) || AsciiEqual( field, "set_morelight" ) ||
+						AsciiEqual( field, "set_adjust_area_portals" ) || AsciiEqual( field, "set_startframe" ) ||
+						AsciiEqual( field, "set_endframe" ) || AsciiEqual( field, "set_animframe" ) ||
+						AsciiEqual( field, "set_loop_anim" ) || AnimationHoldField( field ) ) ) ||
 		   ActorScalar( field ) ||
 		   ( field && ( AsciiEqual( field, "set_copy_origin" ) || AsciiEqual( field, "set_fullname" ) ||
 						AsciiEqual( field, "set_player_team" ) || AsciiEqual( field, "set_enemy_team" ) ||
@@ -2676,16 +2672,7 @@ static bool FormatNamedTarget( const icarusView_t &script, const icarusInstructi
 }
 
 static const char *MissionStatusKey( const char *name ) {
-	static const char *const statuses[] = { "STAT_INSUBORDINATION",	  "STAT_YOUCAUSEDDEATHOFTEAMMATE",
-											"STAT_DIDNTPROTECTTECH",  "STAT_DIDNTPROTECT7OF9",
-											"STAT_NOTSTEALTHYENOUGH", "STAT_STEALTHTACTICSNECESSARY",
-											"STAT_WATCHYOURSTEP",	  "STAT_JUDGEMENTMUCHDESIRED" };
-	for ( int i = 0; i < int( sizeof( statuses ) / sizeof( statuses[ 0 ] ) ); ++i ) {
-		if ( !idStr::Icmp( name, statuses[ i ] ) ) {
-			return CampaignFailureKey( i );
-		}
-	}
-	return NULL;
+	return jkx::ScriptStatusText( name );
 }
 
 static bool FormatObjective( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
@@ -2697,20 +2684,17 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 		idStr::snPrintf( line, sizeof( line ), "\tsys.setcvar( \"cg_endcredits\", \"1\" );\n" );
 		return true;
 	}
-	if ( AsciiEqual( field, "set_objective_clearall" ) ) {
+	const int action = jkx::ScriptObjectiveAction( field, script.AcademySource( ) );
+	if ( action < 0 ) {
+		return false;
+	}
+	if ( action == jkx::OBJECTIVE_CLEAR_ALL ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxObjective( \"\", 4 ) ) { return%s; }\n",
 						 taskBody ? " 0" : "" );
 		return true;
 	}
-	const bool hide = AsciiEqual( field, "set_objective_hide" );
-	const bool show = AsciiEqual( field, "set_objective_show" );
-	const bool fail = AsciiEqual( field, "set_missionfailed" );
-	const bool status = AsciiEqual( field, "set_missionstatustext" );
-	const bool failed = AsciiEqual( field, "set_objective_failed" );
-	const bool silent = script.AcademySource( ) && AsciiEqual( field, "set_objective_succeeded_no_update" );
-	if ( !hide && !show && !fail && !status && !failed && !silent && !AsciiEqual( field, "set_objective_succeeded" ) ) {
-		return false;
-	}
+	const bool	   fail	  = action == jkx::OBJECTIVE_MISSION_FAILED;
+	const bool	   status = action == jkx::OBJECTIVE_STATUS_TEXT;
 	icarusMember_t objective;
 	if ( !script.ReadMember( instruction, 1, objective ) || !ScriptText( objective.Text( ) ) ||
 		 objective.Text( )[ 0 ] == '\0' ) {
@@ -2735,7 +2719,6 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 			return false;
 		}
 	}
-	const int action = status ? 7 : fail ? 3 : failed ? 5 : silent ? 6 : hide ? 0 : show ? 1 : 2;
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxObjective( \"%s\", %d ) ) { return%s; }\n", id, action,
 					 taskBody ? " 0" : "" );
 	return true;

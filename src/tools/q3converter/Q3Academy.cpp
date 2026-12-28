@@ -217,8 +217,8 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			   bool burst = false, idStr *tables = NULL, bool boltedBeam = false, bool animationPulse = false,
 			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL,
 			   bool oriented = false, bool shortFields = false, bool electricity = false,
-			   spriteRotation_t spriteRotation = spriteRotation_t::NATIVE, bool boltPulse = false,
-			   bool muzzle = false ) {
+			   spriteRotation_t spriteRotation = spriteRotation_t::NATIVE, bool boltPulse = false, bool muzzle = false,
+			   bool flight = false ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -247,11 +247,11 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				shaders.Append( i );
 			}
 		} else if ( !token.Icmp( "size" ) || !token.Icmp( "alpha" ) || !token.Icmp( "rgb" ) ||
-					!token.Icmp( "length" ) ) {
+					!token.Icmp( "length" ) || ( flight && !token.Icmp( "width" ) ) ) {
 			if ( !prefix.IsEmpty( ) || !lex.ExpectTokenString( "{" ) ) {
 				return false;
 			}
-			prefix = token + ".";
+			prefix = flight && !token.Icmp( "width" ) ? idStr( "size." ) : token + ".";
 		} else {
 			idStr value;
 			lex.ReadRestOfLine( value );
@@ -284,7 +284,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	range_t gravity;
 	range_t rotation;
 	if ( token != "}" || !prefix.IsEmpty( ) || !shaders.Num( ) ||
-		 !life.Read( fields, "life", 2, boltedBeam ? 50 : 1000 ) || !count.Read( fields, "count", 2, 1 ) ||
+		 !life.Read( fields, "life", 2, boltedBeam || flight ? 50 : 1000 ) || !count.Read( fields, "count", 2, 1 ) ||
 		 !size.Read( fields, "size.start", 2, 1 ) || !end.Read( fields, "size.end" ) ||
 		 !fade.Read( fields, "alpha.start", 2, 1 ) || !finalFade.Read( fields, "alpha.end" ) ||
 		 !tint.Read( fields, "rgb.start", 6, 1 ) || !origin.Read( fields, "origin", 6 ) ||
@@ -537,20 +537,25 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			return false;
 		}
 		motion += "ravenAcademyProbe impact { bounce " + bounce.Format( ) + " }\n";
+	}
+	if ( flame || flight ) {
+		if ( shaders.Num( ) > 4 || ( flight && !materialRoot ) ) {
+			return false;
+		}
 		for ( int i = 1; i < shaders.Num( ); ++i ) {
 			idStr choice = media[ shaders[ i ] ].shader;
 			choice.StripPath( );
-			motion += "ravenMaterial \"jk3/env/" + choice + "\"\n";
+			motion += va( "ravenMaterial \"%s/%s\"\n", flight ? materialRoot : "jk3/env", choice.c_str( ) );
 		}
 	}
-	const int groups = flame ? 1 : shaders.Num( );
+	const int groups = flame || flight ? 1 : shaders.Num( );
 	for ( int part = 0; part < copies * groups; ++part ) {
 		const int	   i		= part % shaders.Num( );
 		const image_t &image	= media[ shaders[ i ] ];
 		idStr		   material = image.shader;
 		material.StripPath( );
 		const double duration = interval ? interval * 0.001 : 0.2;
-		if ( quadBurst || flame ) {
+		if ( quadBurst || flame || flight ) {
 			const bool	 even  = spawnFlags.Find( "evenDistribution", false ) >= 0;
 			const double start = even ? 0 : delay.v[ 0 ] * 0.001;
 			const double span  = ( delay.v[ 1 ] - delay.v[ 0 ] ) * 0.001;

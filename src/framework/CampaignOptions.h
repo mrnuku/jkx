@@ -183,6 +183,38 @@ constexpr const char *CampaignOptionName( int row, bool academy, bool censored )
 	}
 }
 
+// The front end has no active map. Use the same options as the arena
+// pause menu without deriving multiplayer from the previous session.
+constexpr const char *ArenaOptionName( int row, bool academy ) {
+	switch ( row ) {
+		case 45:
+			return "cg_drawCrosshairNames";
+		case 56:
+			return "cg_forceModel";
+		case 57:
+			return "cg_deferPlayers";
+		case 58:
+			return "cg_teamChatsOnly";
+		case 59:
+			// Only style 1 requests Raven's item icons. Other Q4 styles
+			// retain their appearance until the player changes this row.
+			return "g_simpleItems";
+		case 60:
+			return "cg_drawTeamOverlay";
+		case 44:
+		case 50:
+		case 55:
+		case 61:
+			return CampaignOptionName( row, academy, false );
+		default:
+			return nullptr;
+	}
+}
+
+constexpr int ArenaOptionValue( int row, int current ) {
+	return row == 59 ? int( current == 1 ) : row == 55 ? current : int( current != 0 );
+}
+
 constexpr int CampaignOptionValue( int row, int current ) {
 	switch ( row ) {
 		case 40:

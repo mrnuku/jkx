@@ -35,6 +35,7 @@
 #include "jkx/common/weapon/TerminalWall.inl"
 #include "jkx/mp/MissileImpact.inl"
 #include "jkx/jk3mp/MissileShield.inl"
+#include "jkx/jk3mp/vehicle/ShotFlight.inl"
 #include "spawner.h"
 
 // Render Raven-style axial bolt layers on the native projectile trajectory.
@@ -945,6 +946,10 @@ void idProjectile::Think( void ) {
 	}
 
 	Present();
+
+	if ( state == LAUNCHED && gameLocal.isNewFrame && jkx::VehicleFlightCueJK3MP( *this ) ) {
+		jkx::VehicleShotFlightJK3MP( *this, renderEntity.origin, vehicleFlightFrame );
+	}
 
 	// add the light
  	if ( renderLight.lightRadius.x > 0.0f && g_projectileLights.GetBool() ) {
@@ -2833,7 +2838,8 @@ idProjectile::ClientPredictionThink
 */
 void idProjectile::ClientPredictionThink( void ) {
 	// JKX bolts submit independent beam and sprite handles from Present().
-	if ( !renderEntity.hModel && clientEntities.IsListEmpty( ) && !IsType( jkxBoltProjectile::Type ) ) {
+	if ( !renderEntity.hModel && clientEntities.IsListEmpty( ) && !IsType( jkxBoltProjectile::Type ) &&
+		 !jkx::VehicleFlightCueJK3MP( *this ) ) {
 		return;
 	}
 	// Prediction may replay the same authoritative snapshot while reconciling a

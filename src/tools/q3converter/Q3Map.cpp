@@ -6312,6 +6312,19 @@ static bool WriteBehaviorPrograms( mapWriter_t &out, const idDict &programs, boo
 	return true;
 }
 
+// R_LoadFogs selects the last global entry. Earlier global entries and
+// local brush volumes keep the original fog material even during zoom.
+static int RangedFogIndex( const mapSettings_t &settings ) {
+	if ( settings.academyScene ) {
+		for ( int i = settings.fogCount - 1; i >= 0; --i ) {
+			if ( settings.fogs[ i ].global ) {
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
 static bool WriteMapWorldspawn( const bspView_t &bsp, const bspModel_t &model, int modelIndex, mapWriter_t &out,
 								const mapSettings_t &settings, mapReport_t &report ) {
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
@@ -6376,16 +6389,17 @@ static bool WriteMapWorldspawn( const bspView_t &bsp, const bspModel_t &model, i
 				out.Text( "\"\n" );
 			}
 		}
-		// R_LoadFogs retains the last global volume. Local brush fog must
-		// keep its own color while fx_rain alternates the global one.
+		// Campaign rain alternates only the global volume's color.
 		if ( settings.academyScene && !settings.multiplayerArena ) {
-			for ( int i = settings.fogCount - 1; i >= 0; --i ) {
-				if ( settings.fogs[ i ].global ) {
-					out.Text( "\"global_fog\" \"q3_fog_" );
-					out.Integer( settings.fogs[ i ].sourceFog );
-					out.Text( "\"\n" );
-					break;
-				}
+			if ( !WriteTargetString( out, *settings.entities, 0, "linFogStart", "linFogStart" ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			const int index = RangedFogIndex( settings );
+			if ( index >= 0 ) {
+				out.Text( "\"global_fog\" \"q3_fog_" );
+				out.Integer( settings.fogs[ index ].sourceFog );
+				out.Text( "\"\n" );
 			}
 		}
 		if ( ( settings.multiplayerArena && !WriteSpectatorStart( out, *settings.entities ) ) ||
@@ -6772,6 +6786,7 @@ static bool WriteMapScenery( const bspView_t &bsp, const bspModel_t &model, int 
 		report.error = MAP_BAD_INPUT;
 		return false;
 	}
+	const int rangedFog = RangedFogIndex( settings );
 	for ( int i = 0; i < settings.fogCount; ++i ) {
 		if ( !Poll( settings, report ) ) {
 			return false;
@@ -6784,7 +6799,8 @@ static bool WriteMapScenery( const bspView_t &bsp, const bspModel_t &model, int 
 		}
 		out.Text( "\"\n\"texture\" \"" );
 		out.Text( settings.materialPrefix );
-		out.Text( "/fog\"\n\"noshadows\" \"1\"\n\"shaderParm3\" \"" );
+		out.Text( i == rangedFog ? "/ranged_fog" : "/fog" );
+		out.Text( "\"\n\"noshadows\" \"1\"\n\"shaderParm3\" \"" );
 		out.Scalar( fog.depth );
 		const char	*keys[ 4 ]	 = { "origin", "light_radius", "light_rotation", "_color" };
 		const float *values[ 4 ] = { fog.origin, fog.radius, fog.rotation, fog.color };
@@ -7425,6 +7441,11 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 	if ( settings.fogCount > 0 ) {
 		out.Text( settings.materialPrefix );
 		out.Text( "/fog\n{\nfogLight\nnoShadows\nlightFalloffImage _noFalloff\n{\nmap _white\ncolored\n}\n}\n" );
+		if ( RangedFogIndex( settings ) >= 0 ) {
+			out.Text( settings.materialPrefix );
+			out.Text( "/ranged_fog\n{\nfogLight\nnoShadows\nlightFalloffImage _noFalloff\n{\nmap "
+					  "_rangedFog\ncolored\n}\n}\n" );
+		}
 	}
 	for ( int profile = 0; profile < SURFACE_PROFILE_COUNT; ++profile ) {
 		if ( !profiles[ profile ] ) {

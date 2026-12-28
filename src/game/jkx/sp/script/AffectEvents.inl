@@ -1,6 +1,7 @@
 #include "../../script/Behavior.h"
 #include "../../jk3mp/ai/NPCSpawner.h"
 #include "CinematicSpawner.h"
+#include "CameraEvents.h"
 #include "Equipment.h"
 #include "LocationPolicy.h"
 #include "../../script/Association.h"
@@ -364,6 +365,52 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			}
 			float argument = enabled ? 1.0f : 0.0f;
 			switch ( immediate ) {
+				case jkx::immediateSet_t::ServerWarning:
+					// The shipped Academy server stubs complete the command.
+					gameLocal.Warning( "JKX_ICARUS_SERVER_UNSUPPORTED %s", field );
+					idThread::ReturnInt( 1 );
+					return;
+				case jkx::immediateSet_t::Camera: {
+					// Group membership belongs to the receiver. The tag and
+					// vertical offset instead affect the current follow camera.
+					idThread *thread = idThread::CurrentThread( );
+					bool	  called = false;
+					if ( thread ) {
+						if ( !idStr::Icmp( field, "SET_CAMERA_GROUP" ) ) {
+							called = thread->ProcessEvent( &EV_Thread_CameraGroup, this, value );
+						} else if ( !idStr::Icmp( field, "SET_CAMERA_GROUP_TAG" ) ) {
+							called = thread->ProcessEvent( &EV_Thread_CameraFollowTag, value );
+						} else {
+							called = thread->ProcessEvent( &EV_Thread_CameraFollowOffset, float( atof( value ) ) );
+						}
+					}
+					if ( !called ) {
+						idThread::ReturnInt( 0 );
+					}
+					return;
+				}
+				case jkx::immediateSet_t::Objective: {
+					const int	action = jkx::ScriptObjectiveAction( field, academy );
+					const char *id	   = action == jkx::OBJECTIVE_STATUS_TEXT ? jkx::ScriptStatusText( value )
+										 : action == jkx::OBJECTIVE_CLEAR_ALL ? ""
+																			  : value;
+					if ( !id ) {
+						gameLocal.Warning( "JKX_ICARUS_UNKNOWN %s '%s'", field, value );
+						idThread::ReturnInt( 1 );
+						return;
+					}
+					Event_Objective( id, action );
+					return;
+				}
+				case jkx::immediateSet_t::ForceRank:
+					argument = float( atoi( value ) );
+					if ( !jkx::ForceRankSP( field, argument, academy, false ) ) {
+						// Invalid ranks leave the old level and known bit intact.
+						gameLocal.Warning( "JKX_ICARUS_UNKNOWN %s '%s'", field, value );
+						idThread::ReturnInt( 1 );
+						return;
+					}
+					break;
 				case jkx::immediateSet_t::ActorValue:
 					Event_SetScriptActorValue( field, argument );
 					return;
@@ -403,6 +450,9 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 					break;
 				}
 				case jkx::immediateSet_t::ActorOrder:
+					if ( !idStr::Icmp( field, "SET_FORCE_PUSH_FAKE" ) ) {
+						argument = 1.0f;
+					}
 					break;
 				default:
 					idThread::ReturnInt( 0 );

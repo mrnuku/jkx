@@ -2,6 +2,7 @@
 //
 
 #include "tr_local.h"
+#include "FogLookup.h"
 #include "ClassicFogBlendDomain.h"
 
 #include <cmath>
@@ -1288,12 +1289,14 @@ static bool PrepareFogLight( const classicFogBlendDomainView_t &view,
 	stage.alphaTestEnabled = false;
 	stage.alphaTestCompareOperation = RENDERER_COMPARE_ALWAYS;
 	const shaderStage_t &sourceStage = *viewLight.lightShader->GetStage( 0 );
-	if ( !EvaluateStageColor( sourceStage, viewLight.shaderRegisters,
-			registerCount, stage.color, error, 0 )
-			|| !AddTexture( globalImages->fogImage,
-				stage.fogTextureResourceId, error, 0 )
-			|| !AddTexture( globalImages->fogEnterImage,
-				stage.fogEnterTextureResourceId, error, 0 ) ) {
+	if ( !EvaluateStageColor( sourceStage, viewLight.shaderRegisters, registerCount, stage.color, error, 0 ) ) {
+		error.lightOrdinal = light.sourceOrdinal;
+		return false;
+	}
+	const openq4::fogRamp_t ramp = R_FogRamp( sourceStage, view.viewDef->renderView, stage.color[ 3 ] );
+	if ( !AddTexture( ramp.Active( ) ? sourceStage.texture.image : globalImages->fogImage, stage.fogTextureResourceId,
+					  error, 0 ) ||
+		 !AddTexture( globalImages->fogEnterImage, stage.fogEnterTextureResourceId, error, 0 ) ) {
 		error.lightOrdinal = light.sourceOrdinal;
 		return false;
 	}
@@ -1306,6 +1309,9 @@ static bool PrepareFogLight( const classicFogBlendDomainView_t &view,
 	light.fogDensity = stage.color[ 3 ];
 	light.fogDistanceScale = light.fogDensity <= 1.0f
 		? -0.5f / DEFAULT_FOG_DISTANCE : -0.5f / light.fogDensity;
+	if ( ramp.Active( ) ) {
+		light.fogDistanceScale = ramp.Scale( );
+	}
 	if ( !FloatIsFinite( light.fogDistanceScale ) ) {
 		SetError( error, CLASSIC_FOG_BLEND_FAILURE_NONFINITE_VALUE,
 			3, -1, -1, light.sourceOrdinal, -1, 0 );
@@ -1320,6 +1326,9 @@ static bool PrepareFogLight( const classicFogBlendDomainView_t &view,
 		light.fogDistanceScale * worldModelView[ 10 ];
 	light.fogGlobalTexgen[ 0 ][ 0 ][ 3 ] =
 		light.fogDistanceScale * worldModelView[ 14 ];
+	if ( ramp.Active( ) ) {
+		light.fogGlobalTexgen[ 0 ][ 0 ][ 3 ] += ramp.Bias( );
+	}
 	light.fogGlobalTexgen[ 0 ][ 1 ][ 0 ] =
 		light.fogDistanceScale * worldModelView[ 0 ];
 	light.fogGlobalTexgen[ 0 ][ 1 ][ 1 ] =

@@ -27,6 +27,7 @@
 #pragma hdrstop
 
 #include "../tr_local.h"
+#include "../FogLookup.h"
 #include "gles_d3_local.h"
 #include "gles_program.h"
 
@@ -252,13 +253,19 @@ static void GLESD3_FogPass( const drawSurf_t *drawSurfs, const drawSurf_t *drawS
 	fogColor[2] = regs[ stage->color.registers[2] ];
 	fogColor[3] = 1.0f;
 
-	const float a = GLESD3_FogDistanceScale( regs[ stage->color.registers[3] ] );
+	const openq4::fogRamp_t ramp =
+		R_FogRamp( *stage, backEnd.viewDef->renderView, regs[ stage->color.registers[ 3 ] ] );
+	idImage	   *fogLookup = ramp.Active( ) ? stage->texture.image : globalImages->fogImage;
+	const float a = ramp.Active( ) ? ramp.Scale( ) : GLESD3_FogDistanceScale( regs[ stage->color.registers[ 3 ] ] );
 
 	// tex0 S: eye depth, off the view-space Z row of the world modelview
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][0] = a * backEnd.viewDef->worldSpace.modelViewMatrix[2];
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][1] = a * backEnd.viewDef->worldSpace.modelViewMatrix[6];
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][2] = a * backEnd.viewDef->worldSpace.modelViewMatrix[10];
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][3] = a * backEnd.viewDef->worldSpace.modelViewMatrix[14];
+	if ( ramp.Active( ) ) {
+		fogTexGenPlanes[ FOG_DISTANCE_PLANE_S ][ 3 ] += ramp.Bias( );
+	}
 
 	// tex1 T: the fade plane -- always the "top" plane on unrotated lights --
 	// scaled so one texel spans about 1000 units
@@ -280,7 +287,7 @@ static void GLESD3_FogPass( const drawSurf_t *drawSurfs, const drawSurf_t *drawS
 	glUniform4fv( gles_fogProgram->uColor, 1, fogColor );
 
 	GL_SelectTexture( GLESD3_TMU_FOG );
-	globalImages->fogImage->Bind();
+	fogLookup->Bind( );
 	GL_SelectTexture( GLESD3_TMU_FOG_ENTER );
 	globalImages->fogEnterImage->Bind();
 	GL_SelectTexture( 0 );

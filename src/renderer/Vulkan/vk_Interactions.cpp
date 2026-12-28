@@ -59,6 +59,7 @@
 #pragma hdrstop
 
 #include "../tr_local.h"
+#include "../FogLookup.h"
 #include "../BlueNoiseCore.h"
 #include "../Model_local.h"
 #include "../CelShading.h"
@@ -7746,7 +7747,10 @@ static void VK_FogPass( const drawSurf_t *drawSurfs, const drawSurf_t *drawSurfs
 	interPass.fogColor[3] = 1.0f;
 
 	// calculate the falloff planes
-	const float a = VK_FogDistanceScale( regs[ stage->color.registers[3] ] );
+	const openq4::fogRamp_t ramp =
+		R_FogRamp( *stage, backEnd.viewDef->renderView, regs[ stage->color.registers[ 3 ] ] );
+	idImage	   *fogLookup = ramp.Active( ) ? stage->texture.image : globalImages->fogImage;
+	const float a		  = ramp.Active( ) ? ramp.Scale( ) : VK_FogDistanceScale( regs[ stage->color.registers[ 3 ] ] );
 
 	// tex0 S: eye depth off the view-space Z row (T is the constant 0.5
 	// row in-shader; the GL FOG_DISTANCE_PLANE_T is computed but always
@@ -7755,6 +7759,9 @@ static void VK_FogPass( const drawSurf_t *drawSurfs, const drawSurf_t *drawSurfs
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][1] = a * backEnd.viewDef->worldSpace.modelViewMatrix[6];
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][2] = a * backEnd.viewDef->worldSpace.modelViewMatrix[10];
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][3] = a * backEnd.viewDef->worldSpace.modelViewMatrix[14];
+	if ( ramp.Active( ) ) {
+		fogTexGenPlanes[ FOG_DISTANCE_PLANE_S ][ 3 ] += ramp.Bias( );
+	}
 
 	// tex1 T: the fade plane, scaled so one texel ~ 1000 units
 	fogTexGenPlanes[FOG_ENTER_PLANE_T][0] = 0.001f * vLight->fogPlane[0];
@@ -7773,7 +7780,7 @@ static void VK_FogPass( const drawSurf_t *drawSurfs, const drawSurf_t *drawSurfs
 
 	// texture 0 = _fog, texture 1 = _fogEnter
 	VkDescriptorSet sets[ 2 ];
-	sets[ 0 ] = VK_Exec_ImageDescriptor( globalImages->fogImage->GetDeviceHandle(), true );
+	sets[ 0 ] = VK_Exec_ImageDescriptor( fogLookup->GetDeviceHandle( ), true );
 	sets[ 1 ] = VK_Exec_ImageDescriptor( globalImages->fogEnterImage->GetDeviceHandle(), true );
 	if ( sets[ 0 ] == VK_NULL_HANDLE || sets[ 1 ] == VK_NULL_HANDLE ) {
 		return;

@@ -41,6 +41,7 @@ public :
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void ReplayRadarJK3MP( int clientNum ) const;
 	int radarVehicleJK3MP = 0;
+	int vehicleFlightFrame = -1; // local presentation only
 	int radarTargetJK3MP  = 0;
 
 	bool OnRadarJK3MP( ) const {

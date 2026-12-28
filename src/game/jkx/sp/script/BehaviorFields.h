@@ -1,4 +1,6 @@
 #pragma once
+#include "ForceRanks.h"
+#include "ObjectiveState.h"
 
 namespace jkx {
 // A computed SET names its channel only after both GETs on the receiver.
@@ -34,8 +36,52 @@ enum class immediateSet_t {
 	Damage,
 	CullRadius,
 	Weapon,
-	Item
+	Item,
+	Objective,
+	ForceRank,
+	Camera,
+	ServerWarning
 };
+
+// Q3_SetStatusText writes a STAT_* index that both clients subsequently
+// read through missionFailedTable. Keep the ordinal pairing on both paths.
+inline constexpr const char *campaignFailureNames[] = {
+	"MISSIONFAILED_JAN",		  "MISSIONFAILED_LUKE",
+	"MISSIONFAILED_LANDO",		  "MISSIONFAILED_R5D2",
+	"MISSIONFAILED_WARDEN",		  "MISSIONFAILED_PRISONERS",
+	"MISSIONFAILED_EMPLACEDGUNS", "MISSIONFAILED_LADYLUCK",
+	"MISSIONFAILED_KYLECAPTURE",  "MISSIONFAILED_TOOMANYALLIESDIED" };
+
+inline const char *ScriptStatusText( const char *name ) {
+	static const char *const statuses[] = { "STAT_INSUBORDINATION",	  "STAT_YOUCAUSEDDEATHOFTEAMMATE",
+											"STAT_DIDNTPROTECTTECH",  "STAT_DIDNTPROTECT7OF9",
+											"STAT_NOTSTEALTHYENOUGH", "STAT_STEALTHTACTICSNECESSARY",
+											"STAT_WATCHYOURSTEP",	  "STAT_JUDGEMENTMUCHDESIRED" };
+	for ( int i = 0; i < int( sizeof( statuses ) / sizeof( statuses[ 0 ] ) ); ++i ) {
+		if ( !idStr::Icmp( name, statuses[ i ] ) ) {
+			return campaignFailureNames[ i ];
+		}
+	}
+	return NULL;
+}
+
+inline int ScriptObjectiveAction( const char *field, bool academy ) {
+	static const char *const fields[] = { "SET_OBJECTIVE_HIDE",
+										  "SET_OBJECTIVE_SHOW",
+										  "SET_OBJECTIVE_SUCCEEDED",
+										  "SET_MISSIONFAILED",
+										  "SET_OBJECTIVE_CLEARALL",
+										  "SET_OBJECTIVE_FAILED",
+										  "SET_OBJECTIVE_SUCCEEDED_NO_UPDATE",
+										  "SET_MISSIONSTATUSTEXT" };
+	static_assert( sizeof( fields ) / sizeof( fields[ 0 ] ) == OBJECTIVE_STATUS_TEXT + 1 );
+	for ( int i = 0; i <= OBJECTIVE_STATUS_TEXT; ++i ) {
+		if ( ( academy || i != OBJECTIVE_SUCCEED_SILENT ) && !idStr::Icmp( field, fields[ i ] ) ) {
+			return i;
+		}
+	}
+	return -1;
+}
 
 inline bool ScriptRequiresBoolean( const char *field ) {
 	return !idStr::Icmp( field, "SET_NOTARGET" ) || !idStr::Icmp( field, "SET_DONTFIRE" ) ||
@@ -60,8 +106,27 @@ inline immediateSet_t ImmediateScriptField( const char *field, bool academy, boo
 	if ( !idStr::Icmp( field, "SET_PLAYER_USABLE" ) ) {
 		return immediateSet_t::ActorOrder;
 	}
+	if ( ScriptObjectiveAction( field, academy && !arena ) >= 0 ) {
+		return arena ? immediateSet_t::ServerWarning : immediateSet_t::Objective;
+	}
+	if ( !idStr::Icmp( field, "SET_CAMERA_GROUP" ) || !idStr::Icmp( field, "SET_CAMERA_GROUP_TAG" ) ||
+		 !idStr::Icmp( field, "SET_CAMERA_GROUP_Z_OFS" ) ) {
+		return arena ? immediateSet_t::ServerWarning : immediateSet_t::Camera;
+	}
+	if ( ForceRankSP( field, 0, academy && !arena, false ) ) {
+		return arena ? immediateSet_t::ServerWarning : immediateSet_t::ForceRank;
+	}
+	if ( !idStr::Icmp( field, "SET_NO_FORCE" ) || !idStr::Icmp( field, "SET_NO_ACROBATICS" ) ||
+		 !idStr::Icmp( field, "SET_NO_MINDTRICK" ) ) {
+		return arena ? immediateSet_t::ServerWarning : immediateSet_t::ActorOrder;
+	}
 	if ( arena ) {
 		return immediateSet_t::Unsupported;
+	}
+	if ( academy && ( !idStr::Icmp( field, "SET_FORCE_PUSH" ) || !idStr::Icmp( field, "SET_FORCE_PULL" ) ||
+					  !idStr::Icmp( field, "SET_FORCE_PUSH_FAKE" ) || !idStr::Icmp( field, "SET_FORCE_GRIP" ) ||
+					  !idStr::Icmp( field, "SET_FORCE_LIGHTNING" ) ) ) {
+		return immediateSet_t::ActorOrder;
 	}
 	if ( !idStr::Icmp( field, "SET_CLEAN_DAMAGING_ENTS" ) ) {
 		return immediateSet_t::Clean;

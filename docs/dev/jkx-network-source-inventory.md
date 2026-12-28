@@ -1184,3 +1184,7 @@ Academy SP keeps 300 ms boarding and immediate pilot throws. Academy MP follows 
 ### XL422 Controls and contact effects
 
 Both multiplayer CG_CheckPlayerstateEvents paths compare indexed events. JKX JumpCueMP uses a remote EVENT_JUMP without command identity. A cumulative acknowledgement and an absent unreliable event cannot distinguish rejection from packet loss. Networking owns per-command acceptance history. Preserve immediate voice and check an impaired rejected jump followed by a newer accepted jump before reconciling corrections. No protocol change in this group.
+
+### XL426 Arena options and Academy views
+
+Academy SP_worldspawn passes fogstart and radarrange before client spawns. Radar already consumes the override. RangedFogIndex selects only the last global volume for a linear ramp. SingleView keeps the arena override during zoom and uses distanceCull as the endpoint. Campaign zoom takes precedence over linFogStart and a restored fixed start ends at opaque depth. Compare codemp/cgame/cg_view.c 2619 and rd-vanilla/tr_shade.cpp 1574 with code/cgame/cg_view.cpp 2118 and code/rd-vanilla/tr_shade.cpp 1814. Native fog texture coordinates, portal rejection and volumetric exclusion follow the active ramp. Q3VolumeTest covers signed start, texel endpoints and zoom clamping. This resolves the MP source decision. Regenerate affected maps and compare global and local fog on Vulkan before visual signoff.

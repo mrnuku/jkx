@@ -1,6 +1,12 @@
 // Media referenced by Academy vehicle destruction and boost effects.
 // The one-shot sequences use the Academy shader frame rates.
 static const image_t vehicleImages[] = { { "gfx/effects/blasterfrontflash", "gfx/effects/blasterfrontflash.jpg" },
+										 { "gfx/effects/blaster_blob", "gfx/effects/blaster_blob.tga" },
+										 { "gfx/effects/blaster_blob_gs", "gfx/effects/blaster_blob_gs.tga" },
+										 { "gfx/effects/flare1", "gfx/effects/flare1.jpg" },
+										 { "gfx/effects/eplosion_wave", "gfx/effects/eplosion_wave.jpg" },
+										 { "gfx/misc/spark4", "gfx/misc/spark4.jpg" },
+										 { "gfx/misc/mine", "gfx/misc/mine.jpg" },
 										 { "gfx/effects/blastersideflash", "gfx/effects/blastersideflash.jpg" },
 										 { "gfx/effects/bryarfrontflash", "gfx/effects/bryarfrontflash.jpg" },
 										 { "gfx/effects/bryarsideflash", "gfx/effects/bryarsideflash.jpg" },
@@ -83,7 +89,14 @@ static bool VehicleExplosionImages( assetSet_t &assets ) {
 			materials += source.Find( ".tga" ) >= 0 && name != "burst" && name != "caustic1" && name != "gcircle"
 							 ? "blend blend\n"
 							 : "blend add\n";
-			materials += "map " + path + "\nclamp\nvertexColor\n}\n";
+			materials += "map " + path + "\nclamp\n";
+			if ( name == "flare1" ) {
+				materials += "rotate time * -0.011111111\n"; // tcMod rotate 4 degrees per second
+			}
+			if ( name != "mine" ) {
+				materials += "vertexColor\n";
+			}
+			materials += "}\n";
 		}
 		materials += "}\n";
 	}

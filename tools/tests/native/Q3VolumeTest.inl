@@ -1,7 +1,19 @@
+#include "src/renderer/RangedFog.h"
 #include "src/tools/q3converter/Q3Rotor.h"
 #include "src/tools/q3converter/Q3Flyby.h"
 #include "src/tools/q3converter/Q3RunnerCurve.h"
 #include "src/tools/q3converter/Q3RunnerRotation.h"
+
+static_assert( !openq4::FogRamp( 800, 0, 6000 ).Active( ) );
+static_assert( openq4::FogRamp( 800, -350, 6000 ).start == 350 );
+static_assert( openq4::FogRamp( 800, -350, 6000 ).end == 6000 );
+static_assert( openq4::FogRamp( 800, -850, 0 ).start == 799 && openq4::FogRamp( 800, -850, 0 ).end == 800 );
+static_assert( openq4::FogRamp( 800, 256, 2000 ).start == 800 );
+static_assert( openq4::FogRamp( 800, 1400, 2000 ).start == 600 );
+static_assert( openq4::FogRamp( 800, 2400, 2000 ).start == 16 );
+constexpr openq4::fogRamp_t zoomFog = openq4::FogRamp( 256, 256, 512 );
+static_assert( 0.5f + zoomFog.Bias( ) - 256 * zoomFog.Scale( ) == 0.5f / 256 );
+static_assert( 0.5f + zoomFog.Bias( ) - 512 * zoomFog.Scale( ) == 255.5f / 256 );
 
 static_assert( RunnerFullVolume( false, false, true ) == 2048 && RunnerFullVolume( true, false, true ) == 1280 );
 static_assert( RunnerFullVolume( false, true, true ) == 80 && RunnerFullVolume( true, true, true ) == 256 );
@@ -213,6 +225,11 @@ static void TestWeather( const char *map, int first, bool academy, bool mp ) {
 		   "global sound set dispatch" );
 	Check( SwitchKey( map, "\"distanceCull\" \"1025.75\"" ) == academy,
 		   "distanceCull crossed titles or lost its fractional MP value" );
+	Check( SwitchKey( strstr( map, "\"name\" \"q3_fog_2\"" ), "/ranged_fog\"" ) == academy &&
+			   !SwitchKey( strstr( map, "\"name\" \"q3_fog_1\"" ), "/ranged_fog\"" ) &&
+			   !SwitchKey( strstr( map, "\"name\" \"q3_fog_3\"" ), "/ranged_fog\"" ) &&
+			   SwitchKey( map, "\"linFogStart\" \"175.5\"" ) == ( academy && !mp ),
+		   "only the final global Academy volume may receive ranged fog" );
 	Check( SwitchKey( map, "\"fogstart\" \"348.25\"" ) == ( academy && mp ) &&
 			   SwitchKey( map, "\"radarrange\" \"4100.5\"" ) == ( academy && mp ),
 		   "Academy client world settings lost precision or crossed variants" );
@@ -832,7 +849,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 	TestSiegeHealing( fixture );
 	TestAsteroidField( fixture );
 	const char source[] =
-		"{ classname worldspawn music music/test.mp3 distancecull 1025.75 fogstart 348.25 radarrange 4100.5 "
+		"{ classname worldspawn music music/test.mp3 distancecull 1025.75 fogstart 348.25 linFogStart 175.5 radarrange "
+		"4100.5 "
 		"breath 3 clearstats 0 ls_12r az ls_12g za "
 		"ls_12b mm ls_0r az "
 		"ls_32r za }\n"

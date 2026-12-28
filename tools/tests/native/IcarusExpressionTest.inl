@@ -1021,7 +1021,7 @@ static void TestIcarusLiveActorOperands( ) {
 	using namespace ravenIcarus;
 	for ( int mode = 0; mode < 3; ++mode ) {
 		const bool	  arena			= mode == 2;
-		unsigned char bytes[ 4096 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		unsigned char bytes[ 8192 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 		int			  end			= 8;
 		auto		  assign		= [ & ]( const char *field, int type, const char *source ) {
 			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
@@ -1032,6 +1032,21 @@ static void TestIcarusLiveActorOperands( ) {
 		};
 		assign( "SET_XVELOCITY", TK_FLOAT, "SET_PARM2" );
 		assign( "SET_ZVELOCITY", TK_FLOAT, "impulse" );
+		assign( "SET_FORCE_PUSH_LEVEL", TK_FLOAT, "rank" );
+		assign( "SET_NO_ACROBATICS", TK_STRING, "flag" );
+		assign( "SET_OBJECTIVE_SHOW", TK_STRING, "objective" );
+		assign( "SET_MISSIONSTATUSTEXT", TK_STRING, "SET_PARM2" );
+		assign( "SET_CAMERA_GROUP", TK_STRING, "group" );
+		assign( "SET_CAMERA_GROUP_TAG", TK_STRING, "SET_PARM3" );
+		assign( "SET_CAMERA_GROUP_Z_OFS", TK_FLOAT, "offset" );
+		if ( mode == 1 ) {
+			assign( "SET_OBJECTIVE_SUCCEEDED_NO_UPDATE", TK_STRING, "objective" );
+			assign( "SET_FORCE_PUSH_FAKE", TK_STRING, "flag" );
+			assign( "SET_FORCE_GRIP", TK_STRING, "flag" );
+			assign( "SET_FORCE_RAGE_LEVEL", TK_FLOAT, "rank" );
+		} else if ( arena ) {
+			AddTaskProperty( bytes, end, "SET_OBJECTIVE_SHOW", "LIGHTSIDE_OBJ" );
+		}
 		assign( "SET_ARMOR", TK_FLOAT, "SET_HEALTH" );
 		assign( "SET_NOTARGET", TK_STRING, "alias" );
 		assign( "SET_NO_KNOCKBACK", TK_STRING, "SET_PARM2" );
@@ -1139,6 +1154,23 @@ static void TestIcarusLiveActorOperands( ) {
 				   strstr( script, "owner.jkxSetScriptField( \"GET:SET_ARMOR\", \"SET_HEALTH\" )" ) &&
 				   strstr( script, "owner.jkxSetScriptActorValue( \"SET_YVELOCITY\", -1.5 + sys.random( 4 ) )" ),
 			   "Velocity or stat GET lost its receiver or signed random range" );
+		Check( strstr( script, "\"VALUE:F:SET_FORCE_PUSH_LEVEL\", \"rank\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_NO_ACROBATICS\", \"flag\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_OBJECTIVE_SHOW\", \"objective\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_MISSIONSTATUSTEXT\", \"SET_PARM2\"" ),
+			   "Late objective, status or Force operand lost its typed receiver" );
+		Check( strstr( script, "\"VALUE:S:SET_CAMERA_GROUP\", \"group\"" ) &&
+				   strstr( script, "\"VALUE:S:SET_CAMERA_GROUP_TAG\", \"SET_PARM3\"" ) &&
+				   strstr( script, "\"VALUE:F:SET_CAMERA_GROUP_Z_OFS\", \"offset\"" ),
+			   "Late camera group, tag or vertical offset lost its typed operand" );
+		Check( mode != 1 || ( strstr( script, "\"VALUE:S:SET_OBJECTIVE_SUCCEEDED_NO_UPDATE\", \"objective\"" ) &&
+							  strstr( script, "\"VALUE:S:SET_FORCE_PUSH_FAKE\", \"flag\"" ) &&
+							  strstr( script, "\"VALUE:S:SET_FORCE_GRIP\", \"flag\"" ) &&
+							  strstr( script, "\"VALUE:F:SET_FORCE_RAGE_LEVEL\", \"rank\"" ) ),
+			   "Academy campaign lost the silent, held, fake or additional rank order" );
+		Check( !arena || ( strstr( script, "JKX_ICARUS_SERVER_UNSUPPORTED SET_OBJECTIVE_SHOW" ) &&
+						   !strstr( script, "owner.jkxObjective(" ) ),
+			   "Arena objective reached the local campaign" );
 		Check( strstr( script, "\"VALUE:S:SET_NOTARGET\", \"alias\"" ) &&
 				   strstr( script, "\"VALUE:S:SET_NO_KNOCKBACK\", \"SET_PARM2\"" ) &&
 				   strstr( script, "\"VALUE:S:SET_SABERACTIVE\", \"SET_PARM3\"" ) &&

@@ -2970,3 +2970,7 @@ Academy MP PM_Weapon scales discharge intervals for Rage and recovery. Preserve 
 ### XL425 Controls and actor effects
 
 Academy MP arena staging published 11,924 files after preserving multipart skins and budgeting for the full standalone cast. Four specialist checks passed including all twelve multipart student models. Native conversion accounted for 594,834,607 output bytes. The two-client Vulkan infantry fixture passed on Pit MP contact with staged DLL SHA-256 304F68FB8A46326D49469AAFF14CABC5930516FBA7B3995F278B4D393590B443. The server recorded seven stormtrooper E-11 shots at 2299 to 2300 units per second and damage 10, 25 commander repeater shots and seven officer flechette shots. Both observers including the late joiner received BOTH_ATTACK3 on channel 1 for all three. This qualifies the arena infantry profile. Test scoped and cancelled guided attacks and individual remote sound counts separately.
+
+### XL426 Arena options and Academy views
+
+Academy MP CG_Missile emits shotFX at the visible projectile alongside the model. VehicleShotFlightJK3MP checks the local instance and PVS and deduplicates replay by frame. Eight available effects serve eleven weapon definitions. Preserve the 50 ms default and width alias during native conversion. No MP wire or save layout changes. The pinned Academy SP release has no equivalent iShotFX call. Later OpenJK SP scales trails over 75 ms. Check fresh vehicle exports, mine, walker missile and volley playback during replay. Missing bomb and ion media remain asset dependencies.

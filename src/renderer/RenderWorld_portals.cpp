@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "FogLookup.h"
 #include "SurfaceVisibility.h"
 #include "LightGroups.h"
 #include "../sound/sound.h"
@@ -167,6 +168,12 @@ bool idRenderWorldLocal::PortalIsFoggedOut( const portal_t *p ) {
 	}
 
 
+	// Avoid culling at the old opaque depth when zoom moves the opaque
+	// endpoint. This traversal uses depth alone, without texture bias.
+	const openq4::fogRamp_t ramp = R_FogRamp( *stage, tr.viewDef->renderView, alpha );
+	if ( ramp.Active( ) ) {
+		alpha = ramp.end;
+	}
 	// if they left the default value on, set a fog distance of 500
 	float	a;
 

@@ -10,6 +10,7 @@
 #include "jkx/weapon/SaberClash.h"
 #include "jkx/entity/Weather.h"
 #include "jkx/entity/PortalPolicy.h"
+#include "../renderer/RangedFog.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/hud/MenuCursor.h"
@@ -901,12 +902,27 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 				mainView = *view;
 			}
 			bool sight = false;
+			bool zoom  = false;
 			if ( !gameLocal.isMultiplayer ) {
+				zoom  = player->IsZoomed( ) || player->spawnArgs.GetBool( "binoculars_active" ) ||
+						player->spawnArgs.GetBool( "goggles_active" );
 				sight = jkx::ActiveRank( *player, jkx::campaignPower_t::Sight ) > 0;
 			} else if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
 				const jkxMultiplayerPlayer &viewer = static_cast<const jkxMultiplayerPlayer &>( *player );
+				zoom = viewer.ScopeActive( ) || viewer.ForceGlowStateMP( ).usingBinoculars;
 				const int					until  = viewer.ForceGlowStateMP( ).seeingUntil;
 				sight							   = until && until >= viewer.ForceGlowTimeMP( );
+			}
+			// CG_DrawActiveFrame preserves the arena designer override during
+			// zoom. The campaign restores linFogStart only when leaving zoom.
+			if ( gameLocal.world ) {
+				const idDict &args	= gameLocal.world->spawnArgs;
+				const bool	  arena = gameLocal.isMultiplayer;
+				const float	  start = args.GetFloat( arena ? "fogstart" : "linFogStart" );
+				const float	  range = zoom && ( !arena || !start ) ? view->fov_x * 64.0f : -start;
+				mainView.shaderParms[ openq4::FOG_RANGE_PARM ] = range;
+				mainView.shaderParms[ openq4::FOG_END_PARM ] =
+					!arena && range < 0.0f ? 0.0f : args.GetFloat( "distanceCull", arena ? "6000" : "12000" );
 			}
 			mainView.shaderParms[ 6 ] = sight ? 1.0f : 0.0f;
 			sceneView				  = &mainView;
@@ -914,6 +930,8 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 		if ( gameLocal.isMultiplayer ) {
 			if ( portalSky ) {
 				renderView_t portalSkyView = *view;
+				portalSkyView.shaderParms[ openq4::FOG_RANGE_PARM ] = sceneView->shaderParms[ openq4::FOG_RANGE_PARM ];
+				portalSkyView.shaderParms[ openq4::FOG_END_PARM ]	= sceneView->shaderParms[ openq4::FOG_END_PARM ];
 				portalSky->GetViewParms( &portalSkyView );
 				gameRenderWorld->RenderScene( &portalSkyView, ( renderFlags & ( ~RF_PRIMARY_VIEW ) ) | RF_DEFER_COMMAND_SUBMIT | RF_PORTAL_SKY );
 			}

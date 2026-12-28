@@ -32,6 +32,7 @@ If you have questions concerning this license or the applicable additional terms
 #include <functional>
 
 #include "tr_local.h"
+#include "FogLookup.h"
 #include "LightGridPortal.h"
 #include "GaussianBlurCore.h"
 #include "VolumetricLighting.h"
@@ -14750,7 +14751,9 @@ static void RB_FogPass( const drawSurf_t *drawSurfs,  const drawSurf_t *drawSurf
 	glColor3fv( backEnd.lightColor );
 
 	// calculate the falloff planes
-	const float a = RB_FogDistanceScale( backEnd.lightColor[3] );
+	const openq4::fogRamp_t ramp	  = R_FogRamp( *stage, backEnd.viewDef->renderView, backEnd.lightColor[ 3 ] );
+	idImage				   *fogLookup = ramp.Active( ) ? stage->texture.image : globalImages->fogImage;
+	const float				a		  = ramp.Active( ) ? ramp.Scale( ) : RB_FogDistanceScale( backEnd.lightColor[ 3 ] );
 
 	GL_State( GLS_DEPTHMASK | GLS_SRCBLEND_SRC_ALPHA | GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_DEPTHFUNC_EQUAL );
 
@@ -14766,7 +14769,7 @@ static void RB_FogPass( const drawSurf_t *drawSurfs,  const drawSurf_t *drawSurf
 	// texture 0 is the falloff image
 	GL_SelectTexture( 0 );
 	GL_TexEnv( GL_MODULATE );
-	globalImages->fogImage->Bind();
+	fogLookup->Bind( );
 	//GL_Bind( tr.whiteImage );
 	glDisableClientState( GL_TEXTURE_COORD_ARRAY );
 	// Fog uses the light's current color; stale per-vertex color arrays can
@@ -14782,6 +14785,9 @@ static void RB_FogPass( const drawSurf_t *drawSurfs,  const drawSurf_t *drawSurf
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][1] = a * backEnd.viewDef->worldSpace.modelViewMatrix[6];
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][2] = a * backEnd.viewDef->worldSpace.modelViewMatrix[10];
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_S][3] = a * backEnd.viewDef->worldSpace.modelViewMatrix[14];
+	if ( ramp.Active( ) ) {
+		fogTexGenPlanes[ FOG_DISTANCE_PLANE_S ][ 3 ] += ramp.Bias( );
+	}
 
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_T][0] = a * backEnd.viewDef->worldSpace.modelViewMatrix[0];
 	fogTexGenPlanes[FOG_DISTANCE_PLANE_T][1] = a * backEnd.viewDef->worldSpace.modelViewMatrix[4];

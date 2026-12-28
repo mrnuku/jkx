@@ -1519,3 +1519,7 @@ Academy SP keeps 300 ms boarding and immediate pilot throws. Academy MP follows 
 ### XL425 Controls and actor effects
 
 Academy CG_Missile draws the AT-ST rocket model alongside flight FX. Both projectile scales reference the existing arsenal model. Check orientation and trail together. The asset owner still needs ships/bomb_launch and ships/bomb effects, absent in the surveyed archives. The missing YT-1300 rig prevents a passenger and turret check. Test hidden seats and delayed promotion on a complete rig. Terrain impact exemption still needs a generated terrain contact.
+
+### XL426 Arena options and Academy views
+
+Academy MP CG_Missile emits shotFX at the visible projectile alongside the model. VehicleShotFlightJK3MP checks the local instance and PVS and deduplicates replay by frame. Eight available effects serve eleven weapon definitions. Preserve the 50 ms default and width alias during native conversion. No MP wire or save layout changes. The pinned Academy SP release has no equivalent iShotFX call. Later OpenJK SP scales trails over 75 ms. Check fresh vehicle exports, mine, walker missile and volley playback during replay. Missing bomb and ion media remain asset dependencies.

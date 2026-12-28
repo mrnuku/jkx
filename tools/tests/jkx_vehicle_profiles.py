@@ -87,13 +87,10 @@ def check(data, report):
                     raise ValueError(f"Missing Academy walker missile model on {name}")
             elif "model" in shot or "veh_model" in fields:
                 raise ValueError(f"Unexpected vehicle projectile model on {name}")
-            if fields.get("veh_shotFX") in {"ships/bomb", "ships/ion_blastershot"}:
-                if f"missing-shot-effect {fields['veh_shotFX']}\n" not in report:
-                    raise ValueError(f"Missing flight effect not diagnosed on {name}")
-            unavailable = {"ships/ion_muzzleflash", "ships/ion_blasterimpact",
+            unavailable = {"ships/bomb", "ships/ion_blastershot", "ships/ion_muzzleflash", "ships/ion_blasterimpact",
                            "ships/bomb_launch", "ships/yt_turbomuzzleflash"}
-            for slot in ("muzzle", "impact"):
-                media = fields[f"veh_{slot}FX"]
+            for slot in ("muzzle", "impact", "flight"):
+                media = fields["veh_shotFX" if slot == "flight" else f"veh_{slot}FX"]
                 binding = shot.get(f"fx_vehicle_{slot}")
                 if media in unavailable:
                     if binding or f"missing-shot-effect {media}" not in report:
@@ -147,6 +144,10 @@ def check_feedback(game):
     effects = set(re.findall(r'"fx_vehicle_(?:muzzle|impact)" "([^"]+)"', shots))
     if len(effects) != 17:
         raise ValueError(sorted(effects))
+    flight = set(re.findall(r'"fx_vehicle_flight" "([^"]+)"', shots))
+    if len(flight) != 8:
+        raise ValueError(sorted(flight))
+    effects.update(flight)
     bank = (game / "sound/jk3_mount_shots.sndshd").read_text()
     materials = (game / "materials/jk3/vehicle_explosion.mtr").read_text()
     for name in sorted(effects):
@@ -156,7 +157,15 @@ def check_feedback(game):
         for shader in re.findall(r'soundShader "([^"]+)"', graph):
             if f"{shader}\n{{" not in bank:
                 raise ValueError((name, shader))
-        for material in re.findall(r'material "(jk3/ships/[^"]+)"', graph):
+        if name in flight and "ravenAcademyCount" not in graph:
+            raise ValueError(f"Missing detached Academy shot burst in {name}")
+        if name.endswith("/swoop_blastershot") and (
+                "line { duration 0.05,0.05" not in graph or "size { box 1.4,1.6 }" not in graph):
+            raise ValueError("Swoop flight must retain authored width and the default 50 ms lifetime")
+        if name.endswith("/side_alt_shot") and (
+                graph.count("ravenMaterial ") != 2 or "position { box -20,0,0,-20,0,0 }" not in graph):
+            raise ValueError("Missing AT-ST missile flame variants or light offset")
+        for material in re.findall(r'(?:material|ravenMaterial) "(jk3/ships/[^"]+)"', graph):
             if f"{material}\n{{" not in materials:
                 raise ValueError((name, material))
     socket = re.search(r"entityDef jk3_vehicle_x-wing \{([^}]*)\}", actors)

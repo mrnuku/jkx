@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL426.** [Arena options and Academy views](../jkx-presentation-source-inventory.md#xl426-arena-options-and-academy-views). Both Classic arena menus use multiplayer settings and warning layouts. Academy global fog respects view range. Computed campaign orders and visible vehicle projectile effects use native execution. The retained gate passed 2,153 checks and the native BSP and script fixtures passed. Regenerated content and visual comparisons remain pending.
+
 **XL425.** [Controls and actor effects](../jkx-presentation-source-inventory.md#xl425-controls-and-actor-effects). Classic RmlUi restores title and mode specific tab highlights, group fades and video warning actions. Linked effects, Academy corpse positioning, multipart skins, trooper cues and mounted rocket media share this review. The retained gate passed 1,943 checks. The two-client Vulkan infantry and late join fixture passed. Classic menu visuals still need live comparison.
 
 **XL424.** [Arena controls and NPC playback](../jkx-presentation-source-inventory.md#xl424-arena-controls-and-npc-playback). Both Classic multiplayer controls pages use the converted MP banks and original tab order. Includes 59 Outcast and 63 Academy binding rows, campaign gait playback, arena infantry discharge timing and 14 additional effect graphs. The retained gate passed 1,868 checks. Keep Vulkan menu comparisons, NPC boot contact and two-client infantry checks pending.
@@ -2648,9 +2650,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 73676c01801eb7fa5bc71955de2b2a14a9d5d12ff8aed2779e218ae72c28c208 -->
+<!-- XL schedule 454cd4a8fd77647b61a81dce7307251d9fbdd3f0d098c3ee11b86bde3744f96e -->
 
-XL0 found 122 actionable outcomes in 14 batches, 59 blocked and 117 inactive. The placement review covers 9,931 active JKX targets, including 501 scope conflicts. File reviews include 123 candidates, 398 mixed and 35 irregular files.
+XL0 found 121 actionable outcomes in 14 batches, 59 blocked and 117 inactive. The placement review covers 9,935 active JKX targets, including 501 scope conflicts. File reviews include 123 candidates, 398 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2665,7 +2667,7 @@ XL0 found 122 actionable outcomes in 14 batches, 59 blocked and 117 inactive. Th
 | XL9 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL10 | death | Damage feedback and corpse poses | pose | 1 | 0 | 2 | 1 | 0 | 17 | 45 |
 | XL11 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 2 | 4 | 7 | 0 |
-| XL12 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 4 | 5 | 9 | 0 |
+| XL12 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 3 | 5 | 9 | 0 |
 | XL13 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
 | XL14 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 0 | 1 | 2 | 5 | 15 | 0 |
 

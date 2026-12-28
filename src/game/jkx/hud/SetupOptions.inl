@@ -3,8 +3,9 @@
 static idCVar *SetupOptionCVar( int row ) {
 	const bool arena   = gameLocal.isMultiplayer;
 	const bool academy = gameLocal.gameTitle == GAME_JK3;
-	if ( !arena && row >= 44 ) {
-		const char *name = CampaignOptionName( row, academy, cvarSystem->GetCVarBool( "ui_iscensored" ) );
+	if ( row >= 44 ) {
+		const char *name = arena ? ArenaOptionName( row, academy )
+								 : CampaignOptionName( row, academy, cvarSystem->GetCVarBool( "ui_iscensored" ) );
 		return name ? cvarSystem->Find( name ) : nullptr;
 	}
 	switch ( row ) {
@@ -23,27 +24,6 @@ static idCVar *SetupOptionCVar( int row ) {
 			// Raven selects authored glow stages and flare surfaces. A
 			// scene-wide bloom threshold cannot represent either switch.
 			return nullptr;
-		case 44:
-			return cvarSystem->Find( "cg_drawCrosshair" );
-		case 45:
-			return cvarSystem->Find( "cg_drawCrosshairNames" );
-		case 61:
-		case 50:
-			return cvarSystem->Find( "ui_disableWeaponSway" );
-		case 55:
-			return academy ? cvarSystem->Find( "cg_footsteps" ) : nullptr;
-		case 56:
-			return arena ? cvarSystem->Find( "cg_forceModel" ) : nullptr;
-		case 57:
-			return arena ? cvarSystem->Find( "cg_deferPlayers" ) : nullptr;
-		case 58:
-			return arena ? cvarSystem->Find( "cg_teamChatsOnly" ) : nullptr;
-		case 59:
-			// cg_simpleItems belongs to campaign pickups. The multiplayer
-			// item renderer's icon style is g_simpleItems 1.
-			return arena ? cvarSystem->Find( "g_simpleItems" ) : nullptr;
-		case 60:
-			return arena ? cvarSystem->Find( "cg_drawTeamOverlay" ) : nullptr;
 		default:
 			return nullptr;
 	}
@@ -55,8 +35,8 @@ bool ReadSetupOption( int row, float &value ) {
 		return false;
 	}
 	const int current = option->GetInteger( );
-	if ( !gameLocal.isMultiplayer && row >= 44 ) {
-		value = CampaignOptionValue( row, current );
+	if ( row >= 44 ) {
+		value = gameLocal.isMultiplayer ? ArenaOptionValue( row, current ) : CampaignOptionValue( row, current );
 		return true;
 	}
 	switch ( row ) {
@@ -71,11 +51,7 @@ bool ReadSetupOption( int row, float &value ) {
 			break;
 		}
 		case 38:
-		case 55:
 			value = current;
-			break;
-		case 59:
-			value = current == 1 ? 1.0f : 0.0f;
 			break;
 		default:
 			value = current != 0 ? 1.0f : 0.0f;

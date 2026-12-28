@@ -568,7 +568,7 @@ static std::vector<std::string> precached, reloaded;
 struct idDeclEntityDef { idDict dict; };
 enum { DECL_ENTITYDEF = 1, DECL_MATERIAL };
 struct DeclManager {
-    idDeclEntityDef outcast, academy, outcastRules, academyRules;
+    idDeclEntityDef outcast, academy, outcastRules, academyRules, outcastOptions, academyOptions;
     bool quickArt = true;
     const idDeclEntityDef* FindType(int type, const char* name, bool, bool) {
         if (type == DECL_MATERIAL && !std::strcmp(name, "jk3/controls/levelshots/yavin1b")) return &academy;
@@ -576,6 +576,8 @@ struct DeclManager {
             !std::strcmp(name, "jk2/controls/menu_buttonback") || !std::strcmp(name, "jk2/controls/menu_blendbox"))) return &outcast;
         if (type == DECL_MATERIAL && quickArt && (!std::strcmp(name, "jk3/controls/menu_box_ingame") ||
             !std::strcmp(name, "jk3/controls/menu_buttonback") || !std::strcmp(name, "jk3/controls/menu_blendbox"))) return &academy;
+        if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/controls_mp")) return &outcastOptions;
+        if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk3/hud/controls_mp")) return &academyOptions;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/controls_sp")) return &outcast;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk3/hud/controls_sp")) return &academy;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/rules")) return &outcastRules;
@@ -1610,6 +1612,36 @@ int main() {
         cvarSystemObject.SetCVarInteger("com_demo",0);
         choose(-52); CHECK(cvarSystemObject.strings["s_language"]==(title==3?"espanol":"francais"));
         CHECK(page->state["jk.choice52"]==(title==3?"3":"1") && cvarSystemObject.strings["sys_lang"]=="hungarian");
+        page->SetStateBool("jk.arena",true);
+        idDict& arenaOptions=(title==2 ? declManagerObject.outcastOptions : declManagerObject.academyOptions).dict;
+        for (int id : {44,45,50,55,56,57,58,59,60}) {
+            const int count=id==55 ? 4 : 2;
+            arenaOptions.Set(va("setup%d_count", id),std::to_string(count).c_str());
+            for(int i=0;i<count;++i)
+                arenaOptions.Set(va("setup%d_choice%d_value",id,i),std::to_string(i).c_str());
+        }
+        cvarSystemObject.SetCVarInteger("g_simpleItems",4);
+        cvarSystemObject.SetCVarInteger("cg_crosshairIdentifyTarget",0);
+        cvarSystemObject.SetCVarInteger("cg_footsteps",0);
+        choose(0);
+        CHECK(page->state["jk.choice59"]=="0" && cvarSystemObject.GetCVarInteger("g_simpleItems")==4);
+        for (const std::pair<const int,std::string>& entry : std::map<int,std::string>{{44,"cg_drawCrosshair"},{45,"cg_drawCrosshairNames"},
+             {50,"ui_disableWeaponSway"},{56,"cg_forceModel"},{57,"cg_deferPlayers"},{58,"cg_teamChatsOnly"},
+             {59,"g_simpleItems"},{60,"cg_drawTeamOverlay"}}) {
+            cvarSystemObject.SetCVarInteger(entry.second.c_str(),0);
+            choose(entry.first);
+            CHECK(cvarSystemObject.GetCVarInteger(entry.second.c_str())==1);
+            choose(-entry.first);
+            CHECK(cvarSystemObject.GetCVarInteger(entry.second.c_str())==0);
+        }
+        choose(-55);
+        CHECK(cvarSystemObject.GetCVarInteger("cg_footsteps")== (title==3 ? 3 : 0));
+        CHECK(cvarSystemObject.GetCVarInteger("cg_crosshairIdentifyTarget")==0);
+        choose(49); choose(53);
+        CHECK(cvarSystemObject.GetCVarInteger("g_dismemberment")==3 && cvarSystemObject.GetCVarInteger("g_subtitles")==2);
+        page->SetStateBool("jk.arena",false);
+        choose(56);
+        CHECK(cvarSystemObject.GetCVarInteger("cg_forceModel")==0);
         page->state["jk.route"]=route;
         s.HandleRetainedSessionRequest(page,"settingsBack");
         CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
@@ -7410,6 +7442,13 @@ def main() -> int:
             yield from page_nodes(child)
 
     setup = {node["id"]: node for node in page_nodes(settings_document["root"])}
+    for title, x, y, w, h in ((2, 305, 171, 300, 20), (3, 260, 188, 340, 14)):
+        for slot, row in enumerate((44, 45, 56, 57, 58, 59, 60, 50)):
+            props = setup[f"jk{title}-setup-arena-options-{row}"]["properties"]
+            assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y + slot*h, w, h)]
+        for row in (46, 47, 48, 49, 53):
+            assert f"jk{title}-setup-arena-options-{row}" not in setup
+        assert setup[f"jk{title}-warning-arena-discard"]["properties"]["top"]["value"] == 386 * 1.5
     # The second arena tab switches from Rules to Profile in Academy.
     for nodes, panel in ((setup, "setup"), ({node["id"]: node for node in page_nodes(controls_document["root"])}, "bindings-arena")):
         for title, route, absent, x, y in ((2, "rules", "profile", 245, 115), (3, "profile", "rules", 170, 126)):

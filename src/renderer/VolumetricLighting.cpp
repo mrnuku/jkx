@@ -4,6 +4,7 @@
 // records and status. See VolumetricLighting.h.
 
 #include "tr_local.h"
+#include "FogLookup.h"
 #include "VolumetricLighting.h"
 #include "ShadowMapProjected.h"
 #include "ShadowMapClassification.h"
@@ -449,6 +450,11 @@ int R_Volumetric_CollectFogVolumes( const viewDef_t *view, const volumetricViewS
 			continue;
 		}
 		float distance = regs[ stage->color.registers[3] ];
+		// The exponential medium has no start plane. A ranged volume is
+		// already applied by the linear pass and must leave near space clear.
+		if ( R_FogRamp( *stage, view->renderView, distance ).Active( ) ) {
+			continue;
+		}
 		if ( !std::isfinite( distance ) || distance <= 1.0f ) {
 			distance = DEFAULT_FOG_DISTANCE;
 		}

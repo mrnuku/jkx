@@ -791,10 +791,14 @@ def video_warning(doc, live, can_apply, setup=False):
         doc.state[hint_state] = {"type": "number", "initial": -1}
         doc.detail = {"state": hint_state, "none": -1}
     pages = []
-    for title in (2, 3):
+    for title, arena in ((2, False), (3, False), (2, True), (3, True)):
+        if arena and not setup:
+            continue
         ja = title == 3
-        name = f"jk{title}-warning"
+        name = f"jk{title}-warning" + ("-arena" if arena else "")
         visible = _and(live, _eq(_s("jk.setup"), title))
+        if setup:
+            visible = _and(visible, _s("jk.arena") if arena else _not(_s("jk.arena")))
         white = [1, 1, 1, 1]
         yellow = [.96, .933, .40, 1]
 
@@ -812,12 +816,24 @@ def video_warning(doc, live, can_apply, setup=False):
             return label(name + str(index), key(index), {**box, **typeface("profont", size, 24, ink),
                          "text-align": keyword("center"), "pointer-events": keyword("none"), "overflow": keyword("hidden")})
 
-        strip = rect(120, 130, 400, 20) if ja else rect(211, 150, 220, 20)
-        nodes = [art(name + "-box", "menu_boxred", rect(100, 120, 440, 300) if ja else rect(101, 121, 440, 320)),
+        # The MP warnings are overlays on the 640x480 parent. Outcast's
+        # campaign frame has an extra one-unit inset.
+        inset = int(not ja and not arena)
+        gold = [.79, .64, .22, 1]
+        if ja:
+            box = rect(100, 100, 440, 320) if arena else rect(100, 120, 440, 300)
+            strip = rect(120, 129 if arena else 130, 400, 20)
+            first, second = (230, 250) if arena else (240, 260)
+        else:
+            box = rect(100 + inset, 120 + inset, 440, 320)
+            strip = rect(210 + inset, 149 + inset, 220, 20)
+            first, second = 230 + inset, 300 + inset
+        body = (gold if arena else white) if ja else [1, 1, 0, 1]
+        nodes = [art(name + "-box", "menu_boxred", box),
                  art(name + "-strip", "menu_blendbox", strip),
-                 text(0, strip, [.549, .854, 1, 1] if ja else white, 16),
-                 text(1, rect(115, 240 if ja else 231, 410, 20 if ja else 60), white if ja else yellow),
-                 text(2, rect(115, 260 if ja else 301, 410, 60), white if ja else yellow)]
+                 text(0, strip, [.549, .854, 1, 1] if ja and not arena else white, 16),
+                 text(1, rect(115, first, 410, 20 if ja else 60), body),
+                 text(2, rect(115, second, 410, 60), body)]
         for index, event in ((3, "discard"), (5, "applyExit")):
             button = name + "-" + event
             ink = [.79, .64, .22, 1] if ja else yellow
@@ -831,14 +847,14 @@ def video_warning(doc, live, can_apply, setup=False):
             enabled = can_apply if index == 5 else live
             doc.bind(button + ".enabled", button, "enabled", enabled)
             doc.bind(button + ".opacity", button, "opacity", _sel(enabled, 1, .35))
-            hint = text(index + 1, rect(10, 360 if ja else 450, 620, 20),
-                        [1, .682, 0, .8] if ja else yellow, 16)
+            hint = text(index + 1, rect(10, (434 if arena else 360) if ja else 450, 620, 20),
+                        ([.79, .64, .22, .7] if arena else [1, .682, 0, .8]) if ja else yellow, 16)
             doc.bind(button + ".hint", hint["id"], "display",
                      _sel(_eq(_s(hint_state), index), "block", "none"))
             hint["properties"]["display"] = keyword("none")
             nodes.append(hint)
             x = 180 if index == 3 else 340
-            nodes.append(group(button, {**rect(x if ja else x + 1, 380 if ja else 387, 120, 24 if ja else 32),
+            nodes.append(group(button, {**rect(x + inset, 380 if ja and not arena else 386 + inset, 120, 24 if ja else 32),
                                         "opacity": number(1)},
                                [glow, caption], control={"role": "button", "label": key(index), "event": ("jk-" + event if setup else event),
                                                          "detail": index, "states": states}))
@@ -1165,31 +1181,52 @@ def campaign_bindings(doc, root):
         doc.bind(frame + ".show", frame, "display", _sel(visible, "block", "none"))
 
 
-def _game_panel(doc, prefix, ja, caption, rect, detail):
+def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
     """The PC setup.menu options group. Numeric row IDs match the native page."""
-    panel = prefix + "options"
+    panel = prefix + ("arena-options" if arena else "options")
     base = 91210200 if ja else 90070200
     x, w, edge, height = (260, 340, 174, 14) if ja else (305, 300, 165, 20)
     idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
     hot = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
     toggle = (9, 10) if ja else (4, 5)
-    options = [
-        (44, 188 if ja else 171, 23 if ja else 18, toggle),
-        (45, 202 if ja else 191, 25 if ja else 20, toggle),
-        (46, 216 if ja else 211, 34 if ja else 29, range(27, 34) if ja else range(22, 29)),
-    ]
-    if not ja:
-        options.append((47, 231, 31, toggle))
-    options.append((48, 244 if ja else 251, 36 if ja else 33, toggle))
-    if ja:
-        options.append((55, 258, 41, (9, 38, 39, 40)))
-    options.extend([
-        (49, 272 if ja else 291, 43 if ja else 35, toggle),
-        (50, 286 if ja else 311, 45 if ja else 37, toggle[::-1]),
-        (51, 314 if ja else 351, 47 if ja else 39, range(15)),
-        (52, 328 if ja else 371, 50 if ja else 41, (100, 49, 101, 102) if ja else (103, 104, 105, 106)),
-        (53, 342 if ja else 391, 53 if ja else 45, (4, 52) if ja else (43, 44)),
-    ])
+    if arena:
+        # The PC multiplayer menu replaces the campaign combat options.
+        # Reserve Allow Downloads for the separate Q4 download policy.
+        options = [
+            (44, 188 if ja else 171, 23 if ja else 18, toggle),
+            (45, 202 if ja else 191, 25 if ja else 20, toggle),
+            (56, 216 if ja else 211, 57 if ja else 47, toggle),
+            (57, 230 if ja else 231, 59 if ja else 49, toggle),
+            (58, 244 if ja else 251, 63 if ja else 53, (61, 62) if ja else (51, 52)),
+            (59, 258 if ja else 271, 65 if ja else 55, toggle),
+            (60, 272 if ja else 291, 67 if ja else 57, toggle),
+            (50, 286 if ja else 311, 45 if ja else 37, toggle[::-1]),
+        ]
+        if ja:
+            options.append((55, 314, 41, (9, 38, 39, 40)))
+        options.extend([
+            (51, 328 if ja else 371, 47 if ja else 39, range(15)),
+            (52, 342 if ja else 351, 50 if ja else 41, (100, 49, 101, 102) if ja else (103, 104, 105, 106)),
+        ])
+        options.sort(key=lambda entry: entry[1])
+    else:
+        options = [
+            (44, 188 if ja else 171, 23 if ja else 18, toggle),
+            (45, 202 if ja else 191, 25 if ja else 20, toggle),
+            (46, 216 if ja else 211, 34 if ja else 29, range(27, 34) if ja else range(22, 29)),
+        ]
+        if not ja:
+            options.append((47, 231, 31, toggle))
+        options.append((48, 244 if ja else 251, 36 if ja else 33, toggle))
+        if ja:
+            options.append((55, 258, 41, (9, 38, 39, 40)))
+        options.extend([
+            (49, 272 if ja else 291, 43 if ja else 35, toggle),
+            (50, 286 if ja else 311, 45 if ja else 37, toggle[::-1]),
+            (51, 314 if ja else 351, 47 if ja else 39, range(15)),
+            (52, 328 if ja else 371, 50 if ja else 41, (100, 49, 101, 102) if ja else (103, 104, 105, 106)),
+            (53, 342 if ja else 391, 53 if ja else 45, (4, 52) if ja else (43, 44)),
+        ])
     nodes = []
     for row, y, offset, choices in options:
         name = f"{panel}-{row}"
@@ -1219,7 +1256,9 @@ def _game_panel(doc, prefix, ja, caption, rect, detail):
         nodes.append(group(name, props, children, control={
             "role": "button", "label": "#str_" + str(key), "detail": detail(name, key + 1),
             "states": states, "event": name}))
-    doc.bind(panel + ".show", panel, "display", _sel(_and(_s("jk.options"), _not(_s("jk.reset"))), "block", "none"))
+    visible = _and(_s("jk.options"), _not(_s("jk.reset")))
+    scope = _s("jk.arena") if arena else _not(_s("jk.arena"))
+    doc.bind(panel + ".show", panel, "display", _sel(_and(visible, scope), "block", "none"))
     return group(panel, {**FULL, "display": keyword("none")}, nodes)
 
 
@@ -1480,7 +1519,12 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
             control.update(role="slider", action="jk" + setting.title(), value=_s("jk." + setting),
                            minimum=low, maximum=high, step=1, decimals=0, orientation="horizontal",
                            parts={part: name + "-" + part for part in ("track", "thumb", "fill", "value")})
-        nodes.append(group(name, rect(x, y, w, height), children, control=control))
+        box = rect(x, y, w, height)
+        if row == 38:
+            # Both arena menus omit the campaign character shadow switch.
+            box["display"] = keyword("none")
+            doc.bind(name + ".show", name, "display", _sel(_s("jk.arena"), "none", "block"))
+        nodes.append(group(name, box, children, control=control))
     doc.bind(panel + ".show", panel, "display", _sel(_and(_s("jk.video2"), _not(_s("jk.reset"))), "block", "none"))
     return group(panel, {**FULL, "display": keyword("none")}, nodes)
 
@@ -1681,9 +1725,10 @@ def setup_pages(doc, stock_nodes):
         second["children"].append(opener)
         video, confirm = _video_panel(doc, prefix, ja, art, caption, rect, description)
         game = _game_panel(doc, prefix, ja, caption, rect, description)
+        arena_game = _game_panel(doc, prefix, ja, caption, rect, description, arena=True)
         sound = _sound_panel(doc, prefix, ja, art, caption, rect, description)
-        nodes.extend([video, confirm, second, game, sound])
-        for page in (video, second, game, sound):
+        nodes.extend([video, confirm, second, game, arena_game, sound])
+        for page in (video, second, game, arena_game, sound):
             _setup_highlights(doc, page, ja, art, rect)
         for i, key in enumerate((91210177, 91210179, 91210178) if ja else (90070176, 90070184, 90070183)):
             box = rect(260, (202, 230, 286)[i], 340, 56) if ja else rect(305, (191, 231, 291)[i], 300, 56)

@@ -12013,8 +12013,12 @@ static void Session_CampaignDriver( idUserInterface *gui ) {
 // Item_Multi_FindCvarByValue steps from entry zero for an unknown cvar.
 // Opening the menu alone must never replace a custom value.
 static void Session_CampaignOptions( idUserInterface *gui, bool academy, int request ) {
-	const idDeclEntityDef *decl = static_cast<const idDeclEntityDef *>(
-		declManager->FindType( DECL_ENTITYDEF, academy ? "jk3/hud/controls_sp" : "jk2/hud/controls_sp", false, true ) );
+	const bool			   more	 = gui->State( ).GetBool( "jk.video2" );
+	const bool			   arena = gui->State( ).GetBool( "jk.arena" );
+	const char			  *bank	 = arena ? ( academy ? "jk3/hud/controls_mp" : "jk2/hud/controls_mp" )
+										 : ( academy ? "jk3/hud/controls_sp" : "jk2/hud/controls_sp" );
+	const idDeclEntityDef *decl =
+		static_cast<const idDeclEntityDef *>( declManager->FindType( DECL_ENTITYDEF, bank, false, true ) );
 	if ( !decl ) {
 		return;
 	}
@@ -12022,12 +12026,11 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 	const bool	  censored = cvarSystem->GetCVarBool( "ui_iscensored" );
 	const int	  delta	   = academy && request < 0 ? -1 : 1;
 	gui->SetStateBool( "jk.censored", censored );
-	const bool more = gui->State( ).GetBool( "jk.video2" );
 	if ( more ) {
 		gui->SetStateInt( "jk.gamma", int( cvarSystem->GetCVarFloat( "r_gamma" ) * 100.0f + 0.5f ) );
 		gui->SetStateInt( "jk.filter", cvarSystem->GetCVarInteger( "image_anisotropy" ) );
 	}
-	for ( int row = more ? 37 : 44; row <= ( more ? 41 : 55 ); ++row ) {
+	for ( int row = more ? 37 : 44; row <= ( more ? 41 : arena ? 60 : 55 ); ++row ) {
 		const bool	change = request == row || request == -row;
 		const idStr field  = va( "jk.choice%d", row );
 		if ( row == 51 ) {
@@ -12069,11 +12072,16 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 			gui->SetStateInt( field, current );
 			continue;
 		}
-		const char *option = jkx::CampaignOptionName( row, academy, censored );
+		if ( arena && row == 38 ) {
+			continue;
+		}
+		const char *option =
+			arena && !more ? jkx::ArenaOptionName( row, academy ) : jkx::CampaignOptionName( row, academy, censored );
 		if ( !option ) {
 			continue;
 		}
-		const int current = jkx::CampaignOptionValue( row, cvarSystem->GetCVarInteger( option ) );
+		const int raw	  = cvarSystem->GetCVarInteger( option );
+		const int current = arena && !more ? jkx::ArenaOptionValue( row, raw ) : jkx::CampaignOptionValue( row, raw );
 		// Outcast puts Sync in Video 2 on the front end, outside the in-game list.
 		const int count = row == 41 ? 2 : page.GetInt( va( "setup%d_count", row ) );
 		if ( count < 1 || count > 7 ) {

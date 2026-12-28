@@ -6,6 +6,7 @@
 #include "../../framework/MovieTransport.h"
 #include "../jkx/script/Expression.h"
 #include "../jkx/script/Wait.h"
+#include "../jkx/sp/script/CameraEvents.h"
 #include "../jkx/entity/TargetActions.h"
 #include "../jkx/jk3mp/script/ScriptRestart.h"
 #include "../gamesys/ScriptedDepthOfField.h"
@@ -75,14 +76,14 @@ static const idEventDef EV_Thread_FindTag( "jkxFindTag", "s", 'e' );
 static const idEventDef EV_Thread_CameraRoll( "jkxCameraRoll", "ff", 'd' );
 static const idEventDef EV_Thread_CameraPanDirection( "jkxCameraPanDirection", "vvf", 'd' );
 static const idEventDef EV_Thread_CameraPanTagDirection( "jkxCameraPanTagDirection", "svf", 'd' );
-static const idEventDef EV_Thread_CameraFollowTag( "jkxCameraFollowTag", "s", 'd' );
+const idEventDef		EV_Thread_CameraFollowTag( "jkxCameraFollowTag", "s", 'd' );
 static const idEventDef EV_Thread_CameraPan( "jkxCameraPan", "sf", 'd' );
 static const idEventDef EV_Thread_CameraZoom( "jkxCameraZoom", "ff", 'd' );
 static const idEventDef EV_Thread_CameraSample( "jkxCameraSample", "vvddvdd", 'd' );
 static const idEventDef EV_Thread_CameraShake( "jkxCameraShake", "ff", 'd' );
-static const idEventDef EV_Thread_CameraGroup( "jkxCameraGroup", "Es", 'd' );
+const idEventDef		EV_Thread_CameraGroup( "jkxCameraGroup", "Es", 'd' );
 static const idEventDef EV_Thread_CameraFollow( "jkxCameraFollow", "sff", 'd' );
-static const idEventDef EV_Thread_CameraFollowOffset( "jkxCameraFollowOffset", "f", 'd' );
+const idEventDef		EV_Thread_CameraFollowOffset( "jkxCameraFollowOffset", "f", 'd' );
 static const idEventDef EV_Thread_CameraDistance( "jkxCameraDistance", "ff", 'd' );
 static const idEventDef EV_Thread_CameraTrack( "jkxCameraTrack", "sff", 'd' );
 const idEventDef EV_Thread_FirstPerson( "firstPerson", NULL );
