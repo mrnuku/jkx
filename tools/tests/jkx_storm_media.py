@@ -1,5 +1,6 @@
 """Check native storm and sprite conversion against installed retail effects."""
 import argparse
+from contextlib import ExitStack
 from math import isclose
 import re
 from pathlib import Path
@@ -11,6 +12,76 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
+
+WINDOW = ["+set", "in_mouse", "0", "+set", "r_screen", "1", "+set", "r_mode", "-1",
+          "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
+          "+set", "win_xpos", "3920", "+set", "win_ypos", "80",
+          "+set", "com_showFPS", "1", "+set", "com_showLightCount", "1"]
+CAMPAIGNS = {"jk2": "jk2/kejim_post", "jk3": "jk3/yavin1b"}
+
+
+def verify_pulses(log, graphs):
+    """Only count root dispatches. A pulse does not prove child timing or audibility."""
+    markers = ["start", "repeat", "stopped", "resumed", "end"]
+    chunks = re.split(r"^STORM_PROBE_(\w+)\s*$", log, flags=re.MULTILINE)
+    if chunks[1::2] != markers:
+        raise AssertionError(f"Missing or reordered storm checkpoints: {chunks[1::2]}")
+    for graph in graphs:
+        counts = []
+        for marker, chunk in zip(markers[:-1], chunks[2:-1:2], strict=True):
+            entry = re.search(r"(\d+) plays \(\d+ loops\): '" + re.escape(graph) + "'", chunk)
+            if not entry:
+                raise AssertionError(f"No dispatch counter for {graph} at {marker}")
+            counts.append(int(entry[1]))
+        if not 0 < counts[0] < counts[1] == counts[2] < counts[3]:
+            raise AssertionError(f"Unexpected start/repeat/stop/resume for {graph}: {counts}")
+        print("Verified campaign root dispatch", graph, counts)
+
+
+def play(q4, title, stem, roots):
+    """Exercise all four converted graphs together in one hidden, muted SP session."""
+    label = f"{stem}_{title}_play"
+    commands = ["developer 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+                "devmap " + CAMPAIGNS[title], "waitMsec 13500", "notarget", "god"]
+    graphs = []
+    for i, (source, path) in enumerate(roots.items()):
+        graph = f"effects/{title}/{path.stem}"
+        graphs.append(graph)
+        commands.append(f"spawn fx_runner name storm_probe{i} source_targetname storm_probe{i} "
+                        f"fxFile fixture/{source} fx_runner {graph} delay 200")
+    for marker in ("start", "repeat", "stopped", "resumed"):
+        if marker == "resumed":
+            commands.extend(f"trigger storm_probe{i}" for i in range(len(graphs)))
+        commands.append("waitMsec 2000")
+        # Stop synchronously before taking the baseline. A frame between bseLog
+        # and trigger could otherwise allow an already due pulse to execute.
+        if marker == "repeat":
+            commands.extend(f"trigger storm_probe{i}" for i in range(len(graphs)))
+            commands.append("wait 3")
+        commands += ["echo STORM_PROBE_" + marker, "bseLog", "wait 3"]
+    commands += ["echo STORM_PROBE_end", "quit"]
+    cfg = PROFILE / "jkx/configs" / f"{label}.cfg"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    with ExitStack() as cleanup:
+        with cfg.open("x", encoding="ascii") as stream:
+            cleanup.callback(cfg.unlink)
+            stream.write("\n".join(commands) + "\n")
+        native_run(RUNTIME / "jkx.exe", RUNTIME, q4, PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                   WINDOW + ["+exec", "configs/" + cfg.name], 210, visible=False, render_api="vulkan",
+                   script_quits=True)
+    # native_run combines two copies of console output. Read only the engine log.
+    verify_pulses((PROFILE / "jkx/logs" / f"{label}.log").read_text(errors="replace"), graphs)
+
+
+def clean_graphs(stem, title):
+    """Remove only this run's generated declarations and media. Preserve logs and reports."""
+    game = PROFILE / "jkx"
+    for folder in ("maps", "materials", "textures", "effects", "sound", "def"):
+        directory, prefix = ((game / folder, f"{title}_{stem}") if folder in ("sound", "def")
+                             else (game / folder / title, stem))
+        for path in directory.glob(prefix + "[._]*"):
+            if path.is_file():
+                path.unlink()
 
 
 def runner_fixture(directory, base, title, arena=False):
@@ -90,24 +161,47 @@ def main():
     parser.add_argument("--q4", required=True, type=Path)
     parser.add_argument("--academy-base", required=True, type=Path)
     parser.add_argument("--outcast-base", type=Path)
-    parser.add_argument("--arena", action="store_true", help="Exercise multiplayer runner dispatch instead of campaign weather")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--arena", action="store_true", help="Check multiplayer media instead of campaign weather")
+    modes.add_argument("--play", action="store_true",
+                       help="Check both conversions and exercise campaign runner start, stop and resume")
     args = parser.parse_args()
+    if not __debug__:
+        parser.error("Conversion checks require Python assertions")
+    args.q4 = args.q4.resolve(strict=True)
+    if not args.play:
+        check_media(args, args.arena)
+        return
+    with ExitStack() as cleanup:
+        for title in CAMPAIGNS:
+            if title == "jk2" and not args.outcast_base:
+                continue
+            for suffix in (".map", ".cm", ".proc"):
+                (RUNTIME / "jkx/maps" / (CAMPAIGNS[title] + suffix)).resolve(strict=True)
+        stem, roots = check_media(args, False, cleanup)
+        check_media(args, True, cleanup)
+        for title, graphs in roots.items():
+            play(args.q4, title, stem, graphs)
+
+
+def check_media(args, arena, cleanup=None):
     stem = f"storm_{time.time_ns()}"
+    roots = {}
     with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as directory:
         bsp = Path(directory) / "storm.bsp"
         def convert(title, base):
-            base, listed = runner_fixture(Path(directory), base.resolve(strict=True), title, args.arena)
-            bsp.write_bytes(storm_scene(outcast=title == "jk2", listed=listed, arena=args.arena))
-            command = ["+set", "r_screen", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
-                       "+set", "r_windowHeight", "720", "+set", "win_xpos", "3920", "+set", "win_ypos", "80",
-                       "+set", "com_showFPS", "1", "+set", "r_showLightCount", "1",
-                       "+jkxQ3Convert", "--title", title, "--mod", "runner.pk3", "--namespace", title, "scene", str(bsp),
-                       "0", stem, str(base.resolve(strict=True)), "trim-lights", "8", "64",
-                       "surface-lights", "group-points"]
-            if title == "jk2" and not args.arena:
+            base, listed = runner_fixture(Path(directory), base.resolve(strict=True), title, arena)
+            bsp.write_bytes(storm_scene(outcast=title == "jk2", listed=listed, arena=arena))
+            if cleanup is not None:
+                cleanup.callback(clean_graphs, stem, title)
+            command = WINDOW + ["+jkxQ3Convert", "--title", title, "--mod", "runner.pk3",
+                                "--namespace", title, "scene", str(bsp),
+                                "0", stem, str(base.resolve(strict=True)), "trim-lights", "8", "64",
+                                "surface-lights", "group-points"]
+            if title == "jk2" and not arena:
                 command.append("jk2-runners")
             command.append("brush-world")
-            native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True), PROFILE,
+            native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4, PROFILE,
                        ROOT / ".tmp/jkx/runtime-cache", stem + "_" + title, command, 180,
                        visible=False, render_api="vulkan")
 
@@ -126,7 +220,7 @@ def main():
             assert pulse.read_text().count("effect effects/") == 1
             assert f'count 1,1 start 0.25,0.5 soundShader "{shader}"' in pulse.read_text()
             bank = (PROFILE / f"jkx/sound/{title}_{pulse.stem}.sndshd").read_text().splitlines()
-            full = (80 if title == "jk2" else 256) if args.arena else (2048 if title == "jk2" else 1280)
+            full = (80 if title == "jk2" else 256) if arena else (2048 if title == "jk2" else 1280)
             assert bank == [shader, "{", f"minDistance {full}", f"maxDistance {full + 1250}",
                             f"sound/{title}/weapons/saber/saberspin1.wav",
                             f"sound/{title}/weapons/saber/saberspin2.wav", "}"], bank
@@ -154,16 +248,17 @@ def main():
                 old = path.with_name(path.name.replace(dynamic.stem, reference.stem))
                 assert path.read_bytes().replace(dynamic.stem.encode(), reference.stem.encode()) == old.read_bytes()
 
-            if args.arena:
+            if arena:
                 print("Verified arena runner media", title)
                 return
+            roots[title] = dict(star=dynamic, sound=pulse, trail=parent, call=call)
             bolt, = [fx for fx in map(Path.read_text, graphs) if "electricity {" in fx]
             assert "ravenStep 16 " in bolt and "jitterSize 3,7,7" in bolt, bolt
 
         convert("jk3", args.academy_base)
         if args.outcast_base:
             convert("jk2", args.outcast_base)
-        if args.arena:
+        if arena:
             return
         if args.outcast_base:
             graphs = [p.read_text() for p in (PROFILE / "jkx/effects/jk2").glob(f"{stem}_runner_*.fx")]
@@ -218,6 +313,7 @@ def main():
         raise AssertionError((path, signatures))
     print("Verified dust and fire rotation and curves", rates, signatures)
     print(f"Verified burst, steam and both bouncing spark stages in {path}")
+    return stem, roots
 
 
 if __name__ == "__main__":

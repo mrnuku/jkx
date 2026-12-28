@@ -5621,3 +5621,9 @@ All four SP_fx_runner paths register by name (85f58467 and d71d53e8). FxSchedule
 Academy MP checks an unnamed door master's embedded trigger before allowing passage. A missing trigger leaves master policy intact. A disabled or locked trigger denies the route.
 
 See [batch checks](jkx-sourcemap-qualification.md#xc7-conditional-worlds-and-operators).
+
+## XC11 effect runner playback
+
+Use `tools/tests/jkx_storm_media.py --play` with Q4 and both retail base paths. Native campaign and arena imports passed for both titles. The playback pass reused the campaign exports in Kejim Post and Yavin1b. Star, sound, trail and nested call each registered 7, 16, 16 and 26 root plays. The middle two readings span two seconds after the stop command. Sampling before issuing the stop previously counted one legitimate intervening pulse. Resuming the same runners added ten plays each.
+
+The counters establish root delivery and suspension. They cannot establish listener changes, exact child births, spark trajectories, orientation or sky portal rendering. The arena check covers conversion only.

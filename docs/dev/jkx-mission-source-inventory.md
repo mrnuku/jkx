@@ -4410,3 +4410,9 @@ The engine passes generated text through game API 74. CompileBehaviorFile derive
 Q3_SetLockAngle samples AUTO once and OFF clears the leg override. CG_PlayerAngles uses this for segmented legs. JKX applies it to the Q4 lower body independently of view yaw. Both campaigns use XC2 seat orders for WP_EMPLACED_GUN and both AT-ST weapons. A grant now clears old ammunition debt, entering an emplacement cancels pending portable selection and charge, and the seat reflects idle reserve before the next trigger. NPC turret ownership is unchanged.
 
 Academy WP_SetSaber handles both slots. Literal and computed names now resolve on players and NPCs, including kor2/midboss_ls_2's sith_sword. Validate before mutating, learn styles before rejecting a two-handed secondary and refresh the selected hilt and pose. Unknown custom hilts remain rejected. Academy MP keeps its own equipment orders. XC2 b8ce9c425 already transmitted accepted hull and visibility separately. Replacement and mounted weapon models must also remain hidden between snapshots.
+
+## XC11 scripted equipment and seats
+
+Run `tools/tests/jkx_script_seats.py <Q4> --chair` with the converted Kejim gun available. In Pit and Yavin1b, both player and NPC received emplaced, walker main and side orders. Each reset the reserve to 999 and cleared refill debt. The stored yaw normalized 227 to -133 and cleared on OFF. This checks script state. Turning the legs visually and switching while driving a walker remain separate.
+
+In Pit, Luke took 31 rounds on entry, refilled and fired three shots, leaving 996. The player then occupied the gun at 17600 ms and exited by 18272. Both the script and the native vehicle reports confirmed the handoff. In Yavin1b the player and Rosh accepted single_2 and single_3, then dropped only the offhand on the two-handed dual_1 request. The fixture accepts saved logs via `--replay` with `--mode` and the original chair option.
