@@ -130,4 +130,8 @@
 	"#str_989956"	"Calculando…"
 	"#str_989957"	"h"
 	"#str_989958"	"min"
+	"#str_234253"	"Uso da GPU"
+	"#str_234254"	"Jogo;Equilibrado;Máximo"
+	"#str_234255"	"Limita o uso da GPU para melhorar texturas. Jogo prioriza a taxa de quadros. Máximo processa texturas mais rápido."
+	"#str_981175"	"luzes: %d"
 }

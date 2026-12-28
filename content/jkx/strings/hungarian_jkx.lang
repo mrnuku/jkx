@@ -130,4 +130,8 @@
 	"#str_989956"	"Becslés…"
 	"#str_989957"	"óra"
 	"#str_989958"	"perc"
+	"#str_234253"	"GPU-keret"
+	"#str_234254"	"Játék;Kiegyensúlyozott;Maximum"
+	"#str_234255"	"Korlátozza a textúrajavítás GPU-használatát. A Játék a képkockasebességet részesíti előnyben. A Maximum gyorsítja a textúrák feldolgozását."
+	"#str_981175"	"fények: %d"
 }

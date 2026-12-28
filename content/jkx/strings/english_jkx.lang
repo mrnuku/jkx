@@ -127,4 +127,8 @@
 	"#str_989956"	"Estimating…"
 	"#str_989957"	"hr"
 	"#str_989958"	"min"
+	"#str_234253"	"GPU Budget"
+	"#str_234254"	"Gameplay;Balanced;Maximum"
+	"#str_234255"	"Limits GPU use for texture enhancement. Gameplay favors frame rate. Maximum processes textures faster."
+	"#str_981175"	"lights: %d"
 }

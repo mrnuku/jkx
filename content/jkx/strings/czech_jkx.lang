@@ -130,4 +130,8 @@
 	"#str_989956"	"Výpočet…"
 	"#str_989957"	"h"
 	"#str_989958"	"min"
+	"#str_234253"	"Využití GPU"
+	"#str_234254"	"Hra;Vyvážené;Maximální"
+	"#str_234255"	"Omezuje využití GPU pro vylepšování textur. Hra upřednostní snímkovou frekvenci. Maximální zpracuje textury rychleji."
+	"#str_981175"	"světla: %d"
 }

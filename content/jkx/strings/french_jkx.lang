@@ -116,4 +116,8 @@
 	"#str_989956"	"Estimation…"
 	"#str_989957"	"h"
 	"#str_989958"	"min"
+	"#str_234253"	"Budget GPU"
+	"#str_234254"	"Jeu;Équilibré;Maximum"
+	"#str_234255"	"Limite les ressources GPU utilisées pour améliorer les textures. Jeu privilégie la fluidité. Maximum accélère le traitement des textures."
+	"#str_981175"	"lumières : %d"
 }

@@ -130,4 +130,8 @@
 	"#str_989956"	"Obliczanie…"
 	"#str_989957"	"godz."
 	"#str_989958"	"min"
+	"#str_234253"	"Użycie GPU"
+	"#str_234254"	"Gra;Zrównoważone;Maksymalne"
+	"#str_234255"	"Ogranicza użycie GPU do poprawy tekstur. Gra daje priorytet płynności. Maksymalne przyspiesza przetwarzanie tekstur."
+	"#str_981175"	"światła: %d"
 }

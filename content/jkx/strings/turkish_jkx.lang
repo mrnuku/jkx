@@ -130,4 +130,8 @@
 	"#str_989956"	"Hesaplanıyor…"
 	"#str_989957"	"sa"
 	"#str_989958"	"dk"
+	"#str_234253"	"GPU Bütçesi"
+	"#str_234254"	"Oyun;Dengeli;Maksimum"
+	"#str_234255"	"Doku iyileştirmede GPU kullanımını sınırlar. Oyun kare hızına öncelik verir. Maksimum dokuları daha hızlı işler."
+	"#str_981175"	"ışıklar: %d"
 }

@@ -130,4 +130,8 @@
 	"#str_989956"	"Calcolo…"
 	"#str_989957"	"h"
 	"#str_989958"	"min"
+	"#str_234253"	"Uso GPU"
+	"#str_234254"	"Gioco;Bilanciato;Massimo"
+	"#str_234255"	"Limita l’uso della GPU per migliorare le texture. Gioco privilegia la fluidità. Massimo accelera l’elaborazione delle texture."
+	"#str_981175"	"luci: %d"
 }

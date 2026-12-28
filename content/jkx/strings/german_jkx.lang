@@ -116,4 +116,8 @@
 	"#str_989956"	"Berechnung…"
 	"#str_989957"	"Std."
 	"#str_989958"	"Min."
+	"#str_234253"	"GPU-Budget"
+	"#str_234254"	"Spiel;Ausgewogen;Maximum"
+	"#str_234255"	"Begrenzt die GPU-Nutzung für Texturverbesserungen. Spiel bevorzugt die Bildrate. Maximum beschleunigt die Texturverarbeitung."
+	"#str_981175"	"Lichter: %d"
 }

@@ -47,7 +47,7 @@ def main():
         path = (MOD if pack == "jkx" else BASE / pack) / name
         expected = None if absent else git("show", f"{revision}:{source.as_posix()}")
         current = (ROOT / path).read_bytes() if (ROOT / path).is_file() else None
-        if current != expected and (current is None or expected is None or
+        if current != expected and (args.phase == "separated" or current is None or expected is None or
                                     current.replace(b"\r\n", b"\n") != expected.replace(b"\r\n", b"\n")):
             errors.append(f"{path} differs from {revision[:9]} {source}" if not absent else f"unexpected {path}")
         if args.stage:
