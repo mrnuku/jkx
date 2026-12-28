@@ -5,7 +5,7 @@
 #include "../sp/camera/Interface.h"
 #include "Boarding.h"
 #include "WeaponEmplaced.h"
-#include "../sp/entity/BreakableModel.h"
+#include "../common/entity/BreakableCallbacks.h"
 #include "../sp/vehicle/EmplacedPolicy.h"
 
 static const idEventDef EV_EmplacedBlow( "<emplacedBlow>", NULL );

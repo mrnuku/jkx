@@ -3,6 +3,36 @@
 #include "../mp/Damage.h"
 #include "../jk3mp/vehicle/Damage.h"
 
+void jkxMount::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+					   float damageScale, int location ) {
+	if ( gameLocal.isClient ) {
+		return;
+	}
+	// Both arena DEMP2 attacks pass the same damage type. Shock precedes
+	// CheckArmor so the initiating hit already bypasses the vehicle shield.
+	// The pulse uses its owner as inflictor, the direct hit uses the missile.
+	if ( gameLocal.isMultiplayer && fl.takedamage && !idStr::Icmp( damageDefName, "demp2_damage" ) ) {
+		DempShockJK3MP( inflictor == attacker );
+	}
+	const int  before		 = health;
+	const int  shields		 = spawnArgs.GetInt( "vehShields" );
+	const bool previousSaber = walkerSaberHit;
+	walkerSaberHit =
+		gameLocal.isMultiplayer && ConfiguredWalker( ) && !idStr::Icmpn( damageDefName, "damage_saber_", 13 );
+	rvVehicleAnimated::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	walkerSaberHit = previousSaber;
+	if ( gameLocal.isMultiplayer && attacker && attacker != this &&
+		 ( before > health || shields > spawnArgs.GetInt( "vehShields" ) ) ) {
+		// Remember the last attacker even when only the shields took damage.
+		spawnArgs.SetInt( "vehOtherKiller", gameLocal.GetSpawnId( attacker ) );
+		spawnArgs.SetInt( "vehOtherKillerTime", gameLocal.time + 25000 );
+	}
+	if ( !spawnArgs.GetBool( "legacy_walker" ) || health <= 0 || before <= health || location < 0 ) {
+		return;
+	}
+	DamageWalkerArmsSP( before, location );
+}
+
 void jkxMount::SetDempDeadlineJK3MP( const char *phase, int before, int until ) {
 	if ( before != until ) {
 		spawnArgs.SetInt( "electrifyTime", until );

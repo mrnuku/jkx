@@ -38,7 +38,7 @@
 #include "../jk3sp/vehicle/Walker.h"
 #include "../jk3sp/vehicle/Front.h"
 #include "../sp/Roll.h"
-#include "../sp/entity/BreakableModel.h"
+#include "../common/entity/BreakableCallbacks.h"
 #include "../entity/SeveredLimb.h"
 
 static const idEventDef EV_MountTransfer( "<mountTransfer>", "eed" );

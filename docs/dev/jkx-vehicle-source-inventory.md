@@ -212,7 +212,7 @@ Native checks cover 299 and 300 ms and speed 400 versus 401. On the course a 96 
 
 ### Legacy walker component state
 
-[Damage](../../src/game/jkx/sp/vehicle/Walker.inl "jkxMount::Damage") attributes joint damage to the actual weighted mesh. Both converted rigs bind head_concussion_charger to r_gun and head_light_blaster_cann to l_gun. Above 40 per side the native saved surface mask hides that mesh only. The retail [driver gate](../../references/OpenJK/code/game/g_weapon.cpp#L1239) checks the charger for primary and light blaster for alternate. [NPC selection](../../references/OpenJK/code/game/AI_Atst.cpp#L235) checks blaster for primary and charger for alternate. Both SP titles have this distinction.
+[DamageWalkerArmsSP](../../src/game/jkx/sp/vehicle/Walker.inl "jkxMount::DamageWalkerArmsSP") attributes joint damage to the actual weighted mesh. Both converted rigs bind head_concussion_charger to r_gun and head_light_blaster_cann to l_gun. Above 40 per side the native saved surface mask hides that mesh only. The retail [driver gate](../../references/OpenJK/code/game/g_weapon.cpp#L1239) checks the charger for primary and light blaster for alternate. [NPC selection](../../references/OpenJK/code/game/AI_Atst.cpp#L235) checks blaster for primary and charger for alternate. Both SP titles have this distinction.
 
 The --components jk2 and jk3 runs with --restore fired muzzle 3 at 40 damage, suppressed mesh bit 0x80 at 41, reloaded, rejected 3 and fired 4. After the other side took 41 damage the mask became 0x90 and only muzzle 1 fired. These tests use joint-directed native damage. They verify the render mask and firing gates, not projectile joint attribution or debris effects. The normal medium Academy autonomous encounter still switched from side to main.
 
@@ -1601,3 +1601,7 @@ See [batch checks](jkx-sourcemap-qualification.md#xc7-conditional-worlds-and-ope
 The Academy SP course exercised the displaced pilot path from 6aca8ba1b with `jkx_vehicle_course.py --transfer left --restore`. The staged Vulkan game DLL matched the linked module (`47c78fd7f82c4d97bf617bf7b2e2bfa17297cec7c15882d02a6637f85d3b80ef`). The fixture follows each actor's model declaration because the saboteur sniper shares a rig with the saboteur. All five pilot profiles resolved both throw and death clips and the same 54 joints as the articulated figure.
 
 Boarding began at 5,504 ms with a 6,904 ms deadline. After loading the mid-transfer save, the displaced pilot took one terminal hit at 6,912 ms and held frame 40 of BOTH_DEATHBACKWARD1 without starting a ragdoll. The rider traveled 2,191.8 units before impact at 10,512 ms. This checks left transfer and recovery on the same build. It does not qualify right transfer or remote replication.
+
+### CL5 mounted damage
+
+[Damage](../../src/game/jkx/vehicle/Damage.inl "jkxMount::Damage") rejects clients. The MP DEMP shock precedes shield checks. Save the previous saber flag, call native animated vehicle damage once and restore the flag before recording the attacker. Shield-only loss still qualifies. Only live damaged legacy walkers update joint totals and hide each surface when damage crosses 40. Check separate arm hits at 40 and 41, save restoration and MP attribution at CL11. See d4d789f88b, 84d42cc386 and 62ce3bd078.

@@ -4,7 +4,7 @@
 #include "BrushPolicy.h"
 #include "ai/NPCSpawn.h"
 #include "../entity/BrushPain.h"
-#include "../sp/entity/BreakableModel.h"
+#include "../common/entity/BreakableCallbacks.h"
 #include "../mp/vehicle/ArenaEmplaced.h"
 #include "Siege.h"
 #include "../common/entity/BrushChunk.h"

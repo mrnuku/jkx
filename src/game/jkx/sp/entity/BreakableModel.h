@@ -3,9 +3,6 @@
 
 namespace jkx {
 bool BreakableAttacker( const idEntity &model, const idEntity *attacker );
-void BreakableBehavior( idEntity &model, const char *key );
-void BreakablePainBehavior( idEntity &model );
-void BreakableTarget( idEntity &model, const char *key, idEntity *activator );
 void BreakableAlerts( idEntity *attacker, const idVec3 &origin, bool splash );
 bool SetModelUseScript( idEntity &model, float selection );
 void UseModel( idEntity &model, idEntity *activator );

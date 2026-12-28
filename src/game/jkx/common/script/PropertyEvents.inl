@@ -14,13 +14,8 @@
 #include "../../jk3mp/ai/ActorState.h"
 #include "../../mp/Player.h"
 
-static bool CanSetUseProperty( const idEntity &receiver ) {
-	return gameLocal.world && jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) &&
-		   ( !gameLocal.isMultiplayer || receiver.GetGameTitle( ) == jkx::GAME_JK3 );
-}
-
 void idEntity::Event_GetCount( ) {
-	if ( !CanSetUseProperty( *this ) ) {
+	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnFloat( 0.0f );
 		return;
 	}
@@ -95,7 +90,7 @@ void idEntity::Event_SetActorUnsupported( const char *field, float value ) {
 		}
 	}
 	// Q3_SetPlayerUsable applies to arbitrary receivers, including useable brushes.
-	if ( !idStr::Icmp( field, "SET_PLAYER_USABLE" ) && ( value == 0 || value == 1 ) && CanSetUseProperty( *this ) ) {
+	if ( !idStr::Icmp( field, "SET_PLAYER_USABLE" ) && ( value == 0 || value == 1 ) && ScriptReceiver( *this ) ) {
 		fl.usable = value != 0;
 		idThread::ReturnInt( 1 );
 		return;
@@ -627,7 +622,7 @@ void idEntity::Event_CrystalProperty( int property, float value ) {
 // Both campaigns and Academy MP clear contents on hide. Revealing
 // leaves solidity to SET_SOLID. Avoid idAI::Hide cancelling a movement task.
 void idEntity::Event_SetScriptInvisible( float invisible ) {
-	if ( !CanSetUseProperty( *this ) || !GetPhysics( ) || ( invisible != 0 && invisible != 1 ) ) {
+	if ( !ScriptReceiver( *this ) || !GetPhysics( ) || ( invisible != 0 && invisible != 1 ) ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
@@ -858,7 +853,7 @@ void idEntity::Event_MakeNonSolid( ) {
 }
 
 void idEntity::Event_SetBrushVisible( float value ) {
-	if ( !CanSetUseProperty( *this ) || ( value != 0 && value != 1 ) ) {
+	if ( !ScriptReceiver( *this ) || ( value != 0 && value != 1 ) ) {
 		gameLocal.Warning( "JKX_BRUSH_VISIBILITY_INVALID on '%s' (value %g)", GetName( ), value );
 		idThread::ReturnInt( 0 );
 		return;

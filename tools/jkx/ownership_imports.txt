@@ -1,6 +1,5 @@
 disjoint jk2mp/PortableShield.cpp -> jk3mp/Siege.h
 disjoint jk2mp/SeekerDrone.cpp -> jk3mp/Siege.h
-disjoint jk3mp/BrushDamage.h -> sp/entity/BreakableModel.h
 disjoint jk3mp/SaberContact.h -> jk2mp/SaberContact.h
 disjoint jk3mp/ai/Gait.h -> sp/MovementSpeed.h
 disjoint jk3mp/ai/Squad.h -> sp/ai/Scout.h
@@ -463,7 +462,6 @@ narrower vehicle/Damage.h -> mp/Armor.h
 narrower vehicle/Damage.inl -> jk3mp/vehicle/Damage.h
 narrower vehicle/Damage.inl -> mp/Damage.h
 narrower vehicle/Emplaced.cpp -> sp/camera/Interface.h
-narrower vehicle/Emplaced.cpp -> sp/entity/BreakableModel.h
 narrower vehicle/Emplaced.cpp -> sp/vehicle/EmplacedPolicy.h
 narrower vehicle/Mount.cpp -> jk3/vehicle/Fighter.h
 narrower vehicle/Mount.cpp -> jk3mp/Disintegration.h
@@ -490,7 +488,6 @@ narrower vehicle/Mount.cpp -> sp/WeaponSelection.h
 narrower vehicle/Mount.cpp -> sp/camera/Interface.h
 narrower vehicle/Mount.cpp -> sp/camera/MatrixFocus.h
 narrower vehicle/Mount.cpp -> sp/camera/TimeView.h
-narrower vehicle/Mount.cpp -> sp/entity/BreakableModel.h
 narrower vehicle/Mount.cpp -> sp/vehicle/Hatch.h
 narrower vehicle/Mount.cpp -> sp/vehicle/Walker.inl
 narrower vehicle/Mount.cpp -> sp/vehicle/WalkerDriver.h

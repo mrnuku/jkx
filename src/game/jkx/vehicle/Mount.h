@@ -223,6 +223,7 @@ private:
 	bool ArenaGroundMount( ) const;
 	void ProcessGroundJK3MP( const rvVehiclePosition &seat );
 	bool StrafeRam( int rightMove, bool flying );
+	void DamageWalkerArmsSP( int before, int location );
 	void UpdateDriverATST( idActor &driver, int buttons, const idVec3 &aim );
 	bool FireATST( idEntity *owner, int index, const idVec3 &aim );
 	bool LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,

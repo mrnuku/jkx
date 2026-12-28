@@ -4129,7 +4129,7 @@ Release compilation and existing combat policy, saber sweep and BSP fixtures pas
 
 Q3_SetBehaviorSet in Outcast 85f5846 and Academy d71d53e replaces the next behavior on the receiving entity. The original and OpenJK g_breakable.cpp pain handlers call the pain target before the behavior. Model death runs the death behavior only when the damaged model survives. Outcast MP has no corresponding prop. OpenJK d86457e3 introduced the Academy MP hull without campaign callbacks.
 
-[SetModelUseScript](../../src/game/jkx/sp/entity/BreakableModel.cpp "SetModelUseScript") handles clears for both campaign titles on ordinary models, thrown models and brushes. The two existing Outcast selectors require a resolved program. [BreakablePainBehavior](../../src/game/jkx/sp/entity/BreakableModel.cpp "BreakablePainBehavior") honors an explicitly cleared pain binding. Entity spawn arguments already persist across saves. The separate converter step must still supply authored callbacks.
+[SetModelUseScript](../../src/game/jkx/sp/entity/BreakableModel.cpp "SetModelUseScript") handles clears for both campaign titles on ordinary models, thrown models and brushes. The two existing Outcast selectors require a resolved program. [BreakablePainBehavior](../../src/game/jkx/common/entity/BreakableCallbacks.cpp "BreakablePainBehavior") honors an explicitly cleared pain binding. Entity spawn arguments already persist across saves. The separate converter step must still supply authored callbacks.
 
 Release compilation passed. At W9 run tools/tests/saber_contact_runtime.py with --prop-callbacks. The isolated Pit probe uses both actor titles and checks pain, use, then wreck death without repeated use or pain after reload.
 
@@ -5631,3 +5631,7 @@ The counters establish root delivery and suspension. They cannot establish liste
 ### CL4 thrown object contacts
 
 All four g_active DoImpact paths use the incoming direction for a brush with no origin. See JK2 SP/MP lines 636/245 and JK3 SP/MP lines 1076/299. [ObjectContactInWater](../../src/game/jkx/common/entity/ObjectContact.h "ObjectContactInWater") preserves this fallback, native actor origin conversion, target normalization and the contents query at the top of the bounds. SP still gates the query by magnitude and world contact and handles fragile brushes, pull attribution and self damage. MP uses the normalized speed for mine, limb, loose saber and thermal contact and retains its own damage and knockback. Resolver references and history 2e2a063d2b and 6b086825b7 support the split. Check brush and actor impacts above and below water at CL11.
+
+### CL5 shared breakable callbacks
+
+[BreakablePainBehavior](../../src/game/jkx/common/entity/BreakableCallbacks.cpp "BreakablePainBehavior") honors an explicitly cleared pain binding. [BreakableBehavior](../../src/game/jkx/common/entity/BreakableCallbacks.cpp "BreakableBehavior") resolves the function on the receiving model. Campaign brushes and models, mounts, emplacements and Academy Siege retain their original target and activator choices, debounce and removal checks. The Siege caller gates execution to Academy authority. Keep target delivery ahead of use callbacks. Check cleared callbacks, nonactor hits and save continuation at CL11. See 30cc663d06, 5047c164c1 and 121445e0df.

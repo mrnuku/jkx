@@ -1,6 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../../Projectile.h"
+#include "../common/entity/BreakableCallbacks.h"
 #include "../jk3mp/BrushDamage.h"
 #include "../script/Association.h"
 #include "../script/Motion.h"

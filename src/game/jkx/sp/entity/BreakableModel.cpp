@@ -3,6 +3,7 @@
 #include "../../ai/AlertEvents.h"
 #include "BreakableModel.h"
 #include "BreakablePolicy.h"
+#include "../../common/entity/BreakableCallbacks.h"
 #include "../../common/entity/BrushChunk.h"
 
 static const idEventDef EV_BarrelExplode( "<barrelExplode>", NULL );
@@ -31,23 +32,6 @@ bool BreakableAttacker( const idEntity &model, const idEntity *attacker ) {
 	const char *name = model.spawnArgs.GetString( "NPC_targetname" );
 	return model.GetGameTitle( ) != GAME_JK3 || !*name ||
 		   ( attacker && !idStr::Icmp( name, attacker->spawnArgs.GetString( "source_targetname" ) ) );
-}
-
-void BreakableBehavior( idEntity &model, const char *key ) {
-	const char *callback = model.spawnArgs.GetString( key );
-	if ( *callback ) {
-		const function_t *function = FindTargetScript( callback, model );
-		if ( function ) {
-			RunTargetScript( function, &model, callback, model );
-		}
-	}
-}
-
-void BreakableTarget( idEntity &model, const char *key, idEntity *activator ) {
-	const char *target = model.spawnArgs.GetString( key );
-	if ( *target ) {
-		model.ActivateNamedTargets( target, model.GetName( ), activator );
-	}
 }
 
 bool SetModelUseScript( idEntity &model, float selection ) {
@@ -106,13 +90,6 @@ void UseModel( idEntity &model, idEntity *activator ) {
 	} else if ( use == modelUse_t::BREAK ) {
 		ModelDie( model, source.GetEntity( ) );
 	}
-}
-
-void BreakablePainBehavior( idEntity &model ) {
-	// SET_PAINSCRIPT NULL writes an explicit empty callback even on a
-	// non-actor. Do not recover the original map binding after a clear.
-	const char *key = model.spawnArgs.FindKey( "actor_pain_function" ) ? "actor_pain_function" : "pain_function";
-	BreakableBehavior( model, key );
 }
 
 bool ModelPain( idEntity &model ) {

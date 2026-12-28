@@ -4,6 +4,7 @@
 #include "BreakableBrush.h"
 #include "BreakableModel.h"
 #include "BrushPolicy.h"
+#include "../../common/entity/BreakableCallbacks.h"
 #include "../../common/entity/BrushChunk.h"
 
 static const idEventDef EV_BreakableBrushDie( "<breakableBrushDie>", "E" );
