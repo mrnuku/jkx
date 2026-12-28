@@ -85,7 +85,7 @@ def verify_impairment(sample, captures):
         raise RuntimeError("Expected visible latency bars and at least one full-height red gap")
 
 
-def verify(name, data, host, arena, folder, captures):
+def verify(name, data, host, arena, folder, captures, *, unbaked=False):
     if "Vulkan: created swapchain 1280x720" not in data:
         raise RuntimeError("Missing Vulkan 720p swapchain")
     # First draw and reconnect must use the declarations registered at
@@ -96,8 +96,14 @@ def verify(name, data, host, arena, folder, captures):
                       r"jk3/classic/(?:small_shield|t_(?:zero|one|two|three|four|five|six|seven|eight|nine)))\b", data)
     if late:
         raise RuntimeError(f"Late Classic HUD registration {sorted(set(late))}")
-    if data.count(f"Map: {arena}\n") < 2 or f"LightGrid setup for maps/{arena} used packed data" not in data:
-        raise RuntimeError("Expected initial and reconnect map loads with packed lighting")
+    if data.count(f"Map: {arena}\n") < 2:
+        raise RuntimeError("Expected initial and reconnect map loads")
+    packed = f"LightGrid setup for maps/{arena} used packed data" in data
+    if unbaked:
+        if packed or data.count('"r_useLightGrid" is:"0"') < 2:
+            raise RuntimeError("Expected unbaked UI captures on both loads")
+    elif not packed:
+        raise RuntimeError("Expected packed lighting")
     if host.count("client 2 connected.") != 2 or "client 2 disconnected." not in host:
         raise RuntimeError("Server did not observe a disconnect and a second admission")
     records = re.findall(r"MP_LOCAL client=(\d+) .*? spectator=(\d+) fake=0 spectating=(\d+)", data)
@@ -225,7 +231,7 @@ def run(args, title, stamp):
     folder = ROOT / ".tmp/h26mp" / tag
     folder.mkdir(parents=True)
     print("Evidence:", folder, flush=True)
-    for suffix in (".map", ".proc", ".lightgridpack"):
+    for suffix in (".map", ".proc", ".cm" if args.unbaked else ".lightgridpack"):
         if not (net.RUNTIME / "jkx/maps" / arena).with_suffix(suffix).is_file():
             raise FileNotFoundError(f"{arena}{suffix}")
     profiles = {role: net.OUT / role / "jkx" for role in ROLES}
@@ -276,6 +282,7 @@ def run(args, title, stamp):
             "set bot_minPlayers 0", "set bot_enable 0", "set g_mapRotation 0", "set g_mapPick 0",
             "set g_mapQueue 0", f"set si_mapCycle {arena}", f"spawnServer {arena}"])
         rejoined = cfg("client3", "rejoined", [
+            "r_useLightGrid",
             "waitMsec 1500", "forceMenu commit", "team free", "waitMsec 5000", "forceMenu commit", "waitMsec 900", REPORT, shot("rejoined"), "wait 6", "echo H26_DONE"])
         # The board dismissal is asynchronous. Resume the capture sequence only
         # once the local HUD has actually drawn again.
@@ -303,11 +310,13 @@ def run(args, title, stamp):
         if args.player_setup:
             # Hit Apply, then the title's Configure Force button. Reset to the
             # virtual origin before each move so previous hover cannot leak in.
-            setup = ["echo X6_SETUP_BEGIN", "forceMenu move -640 -480", "forceMenu move 240 424",
+            # Apply is centered. Preserve the setup scrollbar destination
+            # when moving from the Force page's new button position.
+            setup = ["echo X6_SETUP_BEGIN", "forceMenu move -640 -480", "forceMenu move 320 424",
                      "forceMenu click", "waitMsec 850", shot("setup"), "wait 6",
                      # Scroll by one arrow without selecting a new model, then edit
                      # at both ends of the draft and publish through the Force page.
-                     "forceMenu move 265 -210" if title == "jk2" else "forceMenu move 196 -123",
+                     "forceMenu move 185 -210" if title == "jk2" else "forceMenu move 116 -123",
                      "forceMenu click", "forceMenu release", "forceMenu move -640 -480",
                      "forceMenu move 220 90" if title == "jk2" else "forceMenu move 80 66",
                      "forceMenu click", "forceMenu release",
@@ -318,6 +327,7 @@ def run(args, title, stamp):
                      f"forceMenu move {410 if title == 'jk2' else 330} 364", "forceMenu click",
                      "waitMsec 600", "echo X6_SETUP_END"]
         observer = cfg("client3", "sample", [
+            "r_useLightGrid",
             "waitMsec 1500", "team free", "waitMsec 5500", "forceMenu open", "waitMsec 1600", shot("menu"),
             "wait 6", *setup, *presets, "forceMenu commit", *(["ui_name"] if setup else []), *enable, "waitMsec 3800", "echo H26_BEGIN", REPORT, "say H26",
             "waitMsec 2200", shot("hud"), *measure,
@@ -348,7 +358,7 @@ def run(args, title, stamp):
                     "waitMsec 1500", "team free", "waitMsec 4200", "forceMenu commit", REPORT, "echo H26_PEER_READY"])
                 settings = dict(net_port=28991 + slot, ui_name=f"H26_{slot}", ui_retained=1,
                                 ui_spectate="Play", ui_ready="Ready", cg_hudStyle="classic", cg_draw2D=1,
-                                ui_hudScale=1, con_notifyTime=0, r_useLightGrid=1, sys_lang="english",
+                                ui_hudScale=1, con_notifyTime=0, r_useLightGrid=int(not args.unbaked), sys_lang="english",
                                 win_xpos=args.x + 120 * slot, win_ypos=60 + 65 * slot,
                                 g_autoExecAfterMapLoad=startup, g_autoExecAfterMapLoadDelayMs=500)
                 if args.force_presets:
@@ -366,7 +376,7 @@ def run(args, title, stamp):
                 data = logs[role].read_text(errors="replace")
                 if f"Map: {arena}\n" not in data or not re.search(rf"MP_LOCAL client={slot} .*? spectating=0", data):
                     raise RuntimeError(f"Expected {role} in play on {arena}")
-            verify(tag, data, logs["server"].read_text(errors="replace"), arena, folder, captures)
+            verify(tag, data, logs["server"].read_text(errors="replace"), arena, folder, captures, unbaked=args.unbaked)
         finally:
             for process in reversed(list(jobs.values())):
                 if process.poll() is None:
@@ -385,6 +395,7 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--title", choices=(*ARENAS, "both"), default="both")
+    parser.add_argument("--unbaked", action="store_true", help="Qualify UI with light grids disabled on development maps")
     parser.add_argument("--team-ballot", action="store_true", help="Capture a private Team DM ballot and chat")
     parser.add_argument("--player-setup", action="store_true", help="Exercise Apply and return to Force via the player page")
     parser.add_argument("--impaired", action="store_true",
