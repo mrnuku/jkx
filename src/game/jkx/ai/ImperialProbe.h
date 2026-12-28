@@ -3,12 +3,6 @@
 
 #include "NPC.h"
 
-namespace jkx {
-bool DroidFlightOrderSP( const idDict &args );
-float StrafeDroid( idActor &actor, const idVec3 &left, idVec3 &velocity, const char *deadline, float lateral = 256.0f,
-				   float lift = 32.0f );
-}
-
 class jkxImperialProbe : public jkxNPC {
 public:
 	CLASS_PROTOTYPE( jkxImperialProbe );

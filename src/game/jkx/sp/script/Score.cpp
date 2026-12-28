@@ -2,6 +2,7 @@
 #include "../../../Game_local.h"
 #include "Score.h"
 #include "ScoreTiming.h"
+#include "../ai/Sight.h"
 #include "../../common/gamesys/MusicTokens.h"
 #include "../../entity/CinematicMusic.h"
 #include "../../entity/MusicTarget.h"
@@ -332,22 +333,7 @@ bool jkxScore::PlayLoop( const char *cue, int duration, int offset, scoreState_t
 }
 
 static bool MusicSightSP( const idPlayer &player, idEntity &target, const idVec3 &spot ) {
-	// G_ClearLOS permits three breakable glass obstructions.
-	idVec3			start  = player.GetEyePosition( );
-	const idEntity *ignore = &player;
-	for ( int pane = 0; pane <= 3; ++pane ) {
-		trace_t trace;
-		gameLocal.TracePoint( &player, trace, start, spot, MASK_OPAQUE, ignore );
-		if ( trace.fraction == 1 || gameLocal.GetTraceEntity( trace ) == &target ) {
-			return true;
-		}
-		ignore = gameLocal.GetTraceEntity( trace );
-		if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
-			break;
-		}
-		start = trace.endpos;
-	}
-	return false;
+	return jkx::ClearSightSegmentSP( player, player.GetEyePosition( ), spot, target );
 }
 
 bool jkxScore::HostileThreat( const idPlayer &player ) const {

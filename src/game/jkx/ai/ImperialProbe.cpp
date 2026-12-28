@@ -1,8 +1,8 @@
 // Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../gamesys/Timer.h"
-#include "../../Projectile.h"
 #include "ImperialProbe.h"
+#include "FlyingDroid.inl"
 #include "Motor.inl"
 #include "ProbeCombat.h"
 #include "DroidDeath.h"
@@ -155,22 +155,6 @@ void jkxImperialProbe::SetFlightClip( const char *clip ) {
 		animator->CycleAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
 		spawnArgs.Set( "probe_clip", clip );
 	}
-}
-
-static bool LaunchDroidBolt( idActor &owner, const char *projectile, const idVec3 &muzzle, const idVec3 &direction ) {
-	const idDict *definition = gameLocal.FindEntityDefDict( projectile, false );
-	idEntity	 *entity	 = NULL;
-	if ( definition == NULL || !gameLocal.SpawnEntityDef( *definition, &entity ) || entity == NULL ||
-		 !entity->IsType( idProjectile::Type ) ) {
-		if ( entity != NULL ) {
-			entity->PostEventMS( &EV_Remove, 0 );
-		}
-		return false;
-	}
-	idProjectile *bolt = static_cast<idProjectile *>( entity );
-	bolt->Create( &owner, muzzle, direction );
-	bolt->Launch( muzzle, direction, vec3_origin );
-	return true;
 }
 
 bool jkx::ProbeFire( idActor &actor, idActor &target, int skill, bool remote ) {

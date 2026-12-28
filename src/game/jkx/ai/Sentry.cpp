@@ -1,12 +1,10 @@
 // Copyright (C) 2026 JKX
 #include "../../Game_local.h"
-#include "../../Projectile.h"
 #include "Sentry.h"
 #include "FlyingDroid.inl"
 #include "Motor.inl"
 #include "../weapon/SaberBlade.h"
 #include "../../mp/match/MatchDeadline.h"
-#include "ImperialProbe.h"
 
 CLASS_DECLARATION( jkxNPC, jkxSentry )
 EVENT( EV_Activate, jkxSentry::Event_UseSentry )
@@ -109,19 +107,10 @@ bool jkxSentry::Fire( ) {
 	// Sentry_Fire uses the current facing, including aim error during a turn.
 	const idVec3  direction = viewAxis[ 0 ];
 	const idStr	  key		= va( "def_sentry_bolt_%d", skill );
-	const idDict *definition =
-		gameLocal.FindEntityDefDict( spawnArgs.GetString( key, va( "sentry_bolt_%d", skill ) ), false );
-	idEntity *entity = NULL;
-	if ( definition == NULL || !gameLocal.SpawnEntityDef( *definition, &entity ) || entity == NULL ||
-		 !entity->IsType( idProjectile::Type ) ) {
-		if ( entity != NULL ) {
-			entity->PostEventMS( &EV_Remove, 0 );
-		}
+	const char	 *projectile = spawnArgs.GetString( key, va( "sentry_bolt_%d", skill ) );
+	if ( !jkx::LaunchDroidBolt( *this, projectile, position, direction ) ) {
 		return false;
 	}
-	idProjectile *bolt = static_cast<idProjectile *>( entity );
-	bolt->Create( this, position, direction );
-	bolt->Launch( position, direction, vec3_origin );
 	if ( *spawnArgs.GetString( "fx_probe_muzzle" ) ) {
 		gameLocal.PlayEffect( spawnArgs, "fx_probe_muzzle", position, direction.ToMat3( ), false, vec3_origin,
 							  gameLocal.isMultiplayer );
@@ -170,19 +159,7 @@ void jkxSentry::Hunt( idActor &target, bool visible ) {
 }
 
 void jkxSentry::AdjustFlySpeed( idVec3 &velocity ) {
-	if ( gameLocal.isMultiplayer || health <= 0 || aifl.scripted || !jkx::DroidFlightOrderSP( spawnArgs ) ||
-		 ForcedMarch( ) || move.moveCommand == MOVE_SLIDE_TO_POSITION ) {
-		idAI::AdjustFlySpeed( velocity );
-		return;
-	}
-	if ( move.fl.moving && move.goalEntity ) {
-		idAI::AdjustFlySpeed( velocity );
-		velocity.z =
-			jkx::FlightStepHeight( physicsObj.GetLinearVelocity( ).z, move.seekPos.z - physicsObj.GetOrigin( ).z );
-	} else {
-		// The decision tick already applied friction and hover. Keep that command until the next one.
-		velocity = physicsObj.GetLinearVelocity( );
-	}
+	AdjustDroidFlight( velocity );
 }
 
 void jkxSentry::ThinkNPC( ) {

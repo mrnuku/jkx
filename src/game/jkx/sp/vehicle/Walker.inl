@@ -3,6 +3,7 @@
 #include "../../script/MoveTask.h"
 #include "../../../ai/AI_Manager.h"
 #include "../ai/Perception.h"
+#include "../ai/Sight.h"
 #include "../../ai/AlertEvents.h"
 #include "../../ai/Jedi.h"
 #include "../../ai/SightGrid.h"
@@ -219,19 +220,8 @@ static bool WalkerOpponentSP( jkxMount &walker, idActor *actor, bool academy ) {
 static bool WalkerClearSightSP( jkxMount &walker, idActor &target, const idVec3 &eye ) {
 	const idVec3 spots[] = { jkx::OutcastActorOrigin( target ), jk2::ActorHeadSpot( target ) };
 	for ( const idVec3 &spot : spots ) {
-		idVec3	  start	 = eye;
-		idEntity *ignore = &walker;
-		for ( int pane = 0; pane <= 3; ++pane ) {
-			trace_t trace;
-			gameLocal.TracePoint( &walker, trace, start, spot, MASK_OPAQUE, ignore );
-			if ( trace.fraction == 1 || gameLocal.GetTraceEntity( trace ) == &target ) {
-				return true;
-			}
-			ignore = gameLocal.GetTraceEntity( trace );
-			if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
-				break;
-			}
-			start = trace.endpos;
+		if ( jkx::ClearSightSegmentSP( walker, eye, spot, target ) ) {
+			return true;
 		}
 	}
 	return false;

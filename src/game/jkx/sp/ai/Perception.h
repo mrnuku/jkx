@@ -3,6 +3,11 @@
 
 namespace jkx {
 
+// Raven counts retraces, not the initial ray. The fourth ray must reach its destination.
+constexpr bool RetraceSightSP( int panes, bool glass ) {
+	return glass && panes < 3;
+}
+
 // An interest point directly above or below the player would wrench the head.
 // Both campaign clients compare the mean horizontal offset to the height.
 constexpr bool LocalInterestSP( float absX, float absY, float absZ, float bestSquared ) {

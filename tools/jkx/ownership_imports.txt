@@ -149,6 +149,7 @@ narrower ai/NPC.cpp -> sp/ai/Patrol.h
 narrower ai/NPC.cpp -> sp/ai/Perception.h
 narrower ai/NPC.cpp -> sp/ai/Reaction.h
 narrower ai/NPC.cpp -> sp/ai/Route.inl
+narrower ai/NPC.cpp -> sp/ai/Sight.h
 narrower ai/NPC.cpp -> sp/ai/UseResponse.h
 narrower ai/NPC.cpp -> sp/force/Jump.h
 narrower ai/NPC.cpp -> sp/force/PullDisarm.h

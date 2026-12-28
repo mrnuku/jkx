@@ -3,6 +3,23 @@
 #include "src/game/jkx/sp/ai/Perception.h"
 #include "src/game/jkx/ai/StormtrooperTactics.h"
 
+// A negative result means the destination was hidden behind an obstruction.
+static constexpr int SightRayCountSP( int panes, bool wall ) {
+	for ( int hit = 0; hit < panes; ++hit ) {
+		if ( !jkx::RetraceSightSP( hit, true ) ) {
+			return -1;
+		}
+	}
+	return wall && !jkx::RetraceSightSP( panes, false ) ? -1 : panes + 1;
+}
+
+static_assert( SightRayCountSP( 0, false ) == 1 );
+static_assert( SightRayCountSP( 1, false ) == 2 );
+static_assert( SightRayCountSP( 2, false ) == 3 );
+static_assert( SightRayCountSP( 3, false ) == 4 );
+static_assert( SightRayCountSP( 4, false ) == -1 );
+static_assert( SightRayCountSP( 0, true ) == -1 && SightRayCountSP( 2, true ) == -1 );
+
 static_assert( !jkx::LocalInterestSP( 20, 20, 21, 100000 ) && jkx::LocalInterestSP( 20, 20, 20, 100000 ) );
 static_assert( jkx::LocalInterestSP( 96, 0, 60, 100000 ) && !jkx::LocalInterestSP( 256, 0, 0, 100000 ) );
 static_assert( !jkx::LocalInterestSP( 3, 4, 0, 25 ) );

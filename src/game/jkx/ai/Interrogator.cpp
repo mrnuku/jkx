@@ -4,7 +4,6 @@
 #include "DroidDeath.h"
 #include "../weapon/SaberBlade.h"
 #include "FlyingDroid.inl"
-#include "ImperialProbe.h"
 #include "Motor.inl"
 
 // Raven/OpenJK AI_Interrogator.cpp and NPC_spawn.cpp at 260c59c2907187af555a676fe0cc798893bf7757.
@@ -127,19 +126,7 @@ void jkxInterrogator::Hunt( const idVec3 &origin, idEntity &target, const idVec3
 }
 
 void jkxInterrogator::AdjustFlySpeed( idVec3 &velocity ) {
-	if ( gameLocal.isMultiplayer || health <= 0 || aifl.scripted || !jkx::DroidFlightOrderSP( spawnArgs ) ||
-		 ForcedMarch( ) || move.moveCommand == MOVE_SLIDE_TO_POSITION ) {
-		idAI::AdjustFlySpeed( velocity );
-		return;
-	}
-	if ( move.fl.moving && move.goalEntity ) {
-		idAI::AdjustFlySpeed( velocity );
-		velocity.z =
-			jkx::FlightStepHeight( physicsObj.GetLinearVelocity( ).z, move.seekPos.z - physicsObj.GetOrigin( ).z );
-	} else {
-		// The decision tick already applied friction and hover. Keep that command until the next one.
-		velocity = physicsObj.GetLinearVelocity( );
-	}
+	AdjustDroidFlight( velocity );
 }
 
 void jkxInterrogator::ThinkNPC( ) {

@@ -1,12 +1,33 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
+#include "../../Projectile.h"
 #include "ProbeFlight.h"
 #include "FlyingDroid.h"
 #include "../gamesys/Timer.h"
 #include "../OutcastRandom.h"
 
 namespace jkx {
+bool DroidFlightOrderSP( const idDict &args );
+float StrafeDroid( idActor &actor, const idVec3 &left, idVec3 &velocity, const char *deadline, float lateral = 256.0f,
+				   float lift = 32.0f );
+
+inline bool LaunchDroidBolt( idActor &owner, const char *projectile, const idVec3 &muzzle, const idVec3 &direction ) {
+	const idDict *definition = gameLocal.FindEntityDefDict( projectile, false );
+	idEntity	 *entity	 = NULL;
+	if ( definition == NULL || !gameLocal.SpawnEntityDef( *definition, &entity ) || entity == NULL ||
+		 !entity->IsType( idProjectile::Type ) ) {
+		if ( entity != NULL ) {
+			entity->PostEventMS( &EV_Remove, 0 );
+		}
+		return false;
+	}
+	idProjectile *bolt = static_cast<idProjectile *>( entity );
+	bolt->Create( &owner, muzzle, direction );
+	bolt->Launch( muzzle, direction, vec3_origin );
+	return true;
+}
+
 inline int FlyingSkill( ) {
 	return gameLocal.isMultiplayer ? cvarSystem->GetCVarInteger( "g_npcspskill" )
 								   : idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
@@ -42,3 +63,19 @@ inline bool FlyingRoute( jkxNPC &actor, idEntity &target, idVec3 &direction ) {
 	return routed;
 }
 } // namespace jkx
+
+inline void jkxNPC::AdjustDroidFlight( idVec3 &velocity ) {
+	if ( gameLocal.isMultiplayer || health <= 0 || aifl.scripted || !jkx::DroidFlightOrderSP( spawnArgs ) ||
+		 ForcedMarch( ) || move.moveCommand == MOVE_SLIDE_TO_POSITION ) {
+		idAI::AdjustFlySpeed( velocity );
+		return;
+	}
+	if ( move.fl.moving && move.goalEntity ) {
+		idAI::AdjustFlySpeed( velocity );
+		velocity.z =
+			jkx::FlightStepHeight( physicsObj.GetLinearVelocity( ).z, move.seekPos.z - physicsObj.GetOrigin( ).z );
+	} else {
+		// The decision tick already applied friction and hover. Keep that command until the next one.
+		velocity = physicsObj.GetLinearVelocity( );
+	}
+}

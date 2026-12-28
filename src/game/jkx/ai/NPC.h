@@ -354,6 +354,7 @@ protected:
 	int jediClashPeer = ENTITYNUM_NONE;
 	void PresentClashJK3MP( const idVec3 &point, int time );
 	void ActorLookJK3MP( );
+	void AdjustDroidFlight( idVec3 &velocity );
 	void DroidHeadOffJK3MP( );
 	void HideDroidHead( );
 	void MoveDroidEye( );

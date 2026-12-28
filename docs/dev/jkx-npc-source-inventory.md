@@ -6661,3 +6661,13 @@ CG_PlayerAnimSounds and CG_PlayerAnimEventDo require a registered sound. The fou
 In d71d53e8 NPC_behavior.c, NPC_BSEmplaced suppresses ordinary fire into a saber duel without testing ignition. Forced fire and pain have separate precedence. Academy MP activation now binds an eligible NPC to the authoritative gun. ThinkJK3MP dispatches the occupied weapon before ordinary class behavior. The NPC requests a shot through the existing barrel, cooldown and projectile owner. Release clears the operator and enforces the remount delay. This adds no Outcast or SP operator rule and does not enable excluded droid classes or Galak behavior.
 
 See [batch checks](jkx-sourcemap-qualification.md#xc7-conditional-worlds-and-operators).
+
+### CL6 sight through glass
+
+Both SP G_ClearLOS implementations (NPC_senses.cpp in Outcast 85f5846 and Academy d71d53e8) allow three retraces. [ClearSightSegmentSP](../../src/game/jkx/sp/ai/Sight.h "ClearSightSegmentSP") starts at the caller's eye, ignores the observer and then ignores just the last glass pane from its contact point. A clear ray or the intended target succeeds. An opaque obstruction or a fourth pane stops the trace. Keep the score, walker and NPC sample order and FOV policies separate. See d9ab94b09a, 67e96e97bd and 72ce1f7569. The arena perception path has its own sample and replacement rules.
+
+### CL6 droid flight and fire
+
+Interrogator and Sentry retain their native overrides. [AdjustDroidFlight](../../src/game/jkx/ai/FlyingDroid.inl "jkxNPC::AdjustDroidFlight") delegates to idAI for MP, death, scripted movement, incompatible orders, forced march and slides. A moving goal keeps native horizontal steering and replaces vertical speed. Without that goal the existing hover command survives. Probe steering differs. Compare e30eaa4cad and both campaigns' AI_Interrogator and AI_Sentry.
+
+[LaunchDroidBolt](../../src/game/jkx/ai/FlyingDroid.inl "LaunchDroidBolt") now performs definition lookup, spawn validation, removal of an invalid entity and native creation and launch for Probe, Remote and Sentry. Preserve aim, skill selection, attack deadlines and post-launch sound and muzzle effects at each caller. Compare Outcast 85f5846 and Academy d71d53e8 Probe and Sentry fire, including Academy arena behavior, and JKX 43039e060a and 78989f5011. JK2MP has no equivalent autonomous NPC branch.

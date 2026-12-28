@@ -19,6 +19,7 @@
 #include "../sp/NPCInventory.h"
 #include "../sp/Look.h"
 #include "../sp/ai/Perception.h"
+#include "../sp/ai/Sight.h"
 #include "../entity/HealthPickup.h"
 #include "../sp/weapon/ArsenalPickup.h"
 #include "../sp/ItemData.h"
@@ -4348,21 +4349,7 @@ static float HorizontalSightSP( const idDict &args ) {
 // G_ClearLOS can pass through three panes. CTroop scans a single
 // position, while the ordinary entity test tries both chest and head.
 bool jkxNPC::SightLineSP( const idVec3 &eyes, const idVec3 &point, const idEntity &target ) {
-	idEntity *ignore = this;
-	idVec3	  start	 = eyes;
-	for ( int pane = 0; pane <= 3; ++pane ) {
-		trace_t trace;
-		gameLocal.TracePoint( this, trace, start, point, MASK_OPAQUE, ignore );
-		if ( trace.fraction == 1.0f || gameLocal.GetTraceEntity( trace ) == &target ) {
-			return true;
-		}
-		ignore = gameLocal.GetTraceEntity( trace );
-		if ( !ignore || !ignore->spawnArgs.GetBool( "breakable_glass" ) ) {
-			break;
-		}
-		start = trace.endpos;
-	}
-	return false;
+	return jkx::ClearSightSegmentSP( *this, eyes, point, target );
 }
 
 bool jkxNPC::TargetVisibleSP( idActor &target, bool useFov ) {
