@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "../mp/DamageContact.h"
-#include "../vehicle/Emplaced.h"
+#include "../sp/vehicle/Emplaced.h"
 #include "Laser.h"
 #include "../common/entity/LaserPolicy.h"
 #include "MapShooterPolicy.h"

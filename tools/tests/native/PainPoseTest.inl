@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/combat/PainPose.h"
+#include "../../../src/game/jkx/sp/combat/PainPose.h"
 
 namespace {
 struct painDraw_t {

@@ -8,7 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
-#include "jkx/combat/ScriptDamage.h"
+#include "jkx/sp/combat/ScriptDamage.h"
 #include "jkx/entity/Push.h"
 #include "jkx/entity/Placement.h"
 #include "jkx/entity/Teleporter.h"
@@ -106,8 +106,8 @@
 #include "jkx/weapon/SaberSweep.h"
 #include "jkx/weapon/ForcePresentation.h"
 #include "jkx/weapon/ForceSpeed.h"
-#include "jkx/weapon/ForceGrip.h"
-#include "jkx/weapon/ForceLightning.h"
+#include "jkx/sp/weapon/ForceGrip.h"
+#include "jkx/sp/weapon/ForceLightning.h"
 #include "awakening/ContentRepairs.h"
 #include "gamesys/HudPrimitives.h"
 #include "VRWristDisplay.h"
@@ -121,7 +121,7 @@
 #include "jkx/mp/ClientSound.inl"
 #include "jkx/ai/GroundDroid.h"
 #include "jkx/ai/ImperialProbe.h"
-#include "jkx/ai/GalakMech.h"
+#include "jkx/sp/ai/GalakMech.h"
 #include "jkx/OutcastRandom.h"
 #include "jkx/common/combat/Environment.h"
 #include "ai/AI_Manager.h"
@@ -281,7 +281,7 @@ static int GetForcePowerRegenDebounceTime( const idDict &args ) {
 static const char *const JK2_FORCE_ASSETS = "force_assets";
 
 #include "jkx/entity/SeveredLimb.h"
-#include "jkx/gamesys/ForceThrowLoose.inl"
+#include "jkx/sp/gamesys/ForceThrowLoose.inl"
 
 #include "jkx/sp/force/Powers.inl"
 #include "jkx/sp/force/Throw.inl"
@@ -4886,7 +4886,7 @@ void idPlayer::GiveFixedLoadout( const char *weaponDef ) {
 }
 
 #include "jkx/sp/WeaponStats.inl"
-#include "jkx/sp/hud/Summary.inl"
+#include "jkx/jk2sp/hud/Summary.inl"
 
 /*
 ===============
@@ -14878,7 +14878,7 @@ void idPlayer::AdjustSpeed( int campaignLimit ) {
 idPlayer::AdjustBodyAngles
 ==============
 */
-#include "jkx/gamesys/ShieldContact.h"
+#include "jkx/sp/gamesys/ShieldContact.h"
 #include "jkx/sp/ShieldImpact.h"
 #include "jkx/gamesys/PlayerAnimation.inl"
 

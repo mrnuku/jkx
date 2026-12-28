@@ -2,7 +2,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "WeaponMelee.h"
-#include "../ai/GalakMech.h"
+#include "../sp/ai/GalakMech.h"
 #include "../ai/ImperialProbe.h"
 #include "../ai/Interrogator.h"
 #include "../ai/Sentry.h"

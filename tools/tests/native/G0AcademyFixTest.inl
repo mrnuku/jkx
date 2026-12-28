@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "src/game/physics/StepSlide.h"
-#include "src/game/jkx/weapon/SaberDamageCap.h"
+#include "src/game/jkx/jk3sp/weapon/SaberDamageCap.h"
 
 static_assert( jkx::AcceptStepJK3( false, 0.1f, 0.9f, 0.7f ) );
 static_assert( jkx::AcceptStepJK3( true, 0.7f, 0.9f, 0.7f ) );

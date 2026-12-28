@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/entity/TargetBeam.h"
+#include "src/game/jkx/sp/entity/TargetBeam.h"
 
 static_assert( jkx::TargetBeamIdentifier( "env/targ_beam" ) );
 static_assert( jkx::TargetBeamIdentifier( "reactor/blue-2" ) );

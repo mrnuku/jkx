@@ -6,7 +6,7 @@
 #include "../ai/ActorFeedback.h"
 #include "DeployedCharge.h"
 #include "ThermalProjectile.h"
-#include "TripMine.h"
+#include "../sp/weapon/TripMine.h"
 
 namespace jkx {
 

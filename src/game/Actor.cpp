@@ -16,7 +16,7 @@
 #include "jkx/gamesys/Idle.h"
 #include "jkx/sp/script/Invincibility.h"
 #include "jkx/sp/script/ScriptAnimation.h"
-#include "jkx/combat/ScriptDamage.h"
+#include "jkx/sp/combat/ScriptDamage.h"
 #include "jkx/sp/TeamDamage.h"
 #include "jkx/sp/Damage.h"
 #include "jkx/mp/Armor.h"

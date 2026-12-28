@@ -11,7 +11,7 @@ AI.cpp
 
 #include "../Game_local.h"
 #include "../jkx/weapon/SaberSweep.h"
-#include "../jkx/weapon/ForceGrip.h"
+#include "../jkx/sp/weapon/ForceGrip.h"
 #include "../jkx/ai/Jedi.h"
 #include "../jkx/jk3mp/ai/Perception.h"
 #include "../jkx/ai/Corpse.h"

@@ -18,7 +18,7 @@ static_assert( jkx::JediOpeningStep( jkx::jediOpening_t::Wall, 33 ) );
 static_assert( !jkx::JediOpeningStep( jkx::jediOpening_t::Backstab, 64 ) );
 static_assert( jkx::JediOpeningStep( jkx::jediOpening_t::Backstab, 65 ) );
 
-#include "../../../src/game/jkx/sp/ai/JediLanding.h"
+#include "../../../src/game/jkx/jk3sp/ai/JediLanding.h"
 
 constexpr bool CheckJediLandingDraws( ) {
 	struct landingDraw_t {

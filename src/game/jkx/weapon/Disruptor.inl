@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "Disruptor.h"
-#include "../ai/GalakMech.h"
+#include "../sp/ai/GalakMech.h"
 #include "../entity/Glass.h"
 #include "../entity/Maglock.h"
 #include "../entity/Usable.h"

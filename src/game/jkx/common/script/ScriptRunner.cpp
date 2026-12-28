@@ -2,7 +2,7 @@
 #include "../../../Game_local.h"
 #include "../../../../framework/GameDirPolicy.h"
 #include "../../../Projectile.h"
-#include "../../vehicle/Emplaced.h"
+#include "../../sp/vehicle/Emplaced.h"
 #include "ScriptRunner.h"
 #include "../../sp/script/TargetName.h"
 #include "../../entity/TargetActions.h"

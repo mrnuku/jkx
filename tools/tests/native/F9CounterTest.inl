@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/force/Counter.h"
+#include "src/game/jkx/sp/force/Counter.h"
 
 // Height zero is the release's inactive forceJumpZStart sentinel.
 static_assert( jkx::GripJumpingSP( true, -80.0f, false, 0.0f ) );

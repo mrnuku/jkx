@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/ai/GalakShield.h"
+#include "src/game/jkx/sp/ai/GalakShield.h"
 #include "src/game/jkx/sp/camera/TimeView.h"
 
 static_assert( jk2::GalakBands( 0 ) == 0 && jk2::GalakBands( 49 ) == 0 && jk2::GalakBands( 50 ) == 1 );

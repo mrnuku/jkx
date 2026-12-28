@@ -6,7 +6,7 @@
 #include "../common/weapon/Muzzle.h"
 #include "Terminal.h"
 #include "Demp.h"
-#include "MissileTrail.h"
+#include "../sp/weapon/MissileTrail.h"
 #include "../movement/Trajectory.h"
 #include "../sp/WeaponData.h"
 #include "HitLocation.h"

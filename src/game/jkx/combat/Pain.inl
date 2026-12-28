@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "Pain.h"
 #include "../movement/Crouch.h"
-#include "PainPose.h"
+#include "../sp/combat/PainPose.h"
 #include "HitLocation.h"
 #include "../weapon/Blaster.h"
 #include "../common/gamesys/Animation.h"

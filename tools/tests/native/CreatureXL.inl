@@ -46,7 +46,7 @@ static_assert( !jkx::ReplaceSwallowedJK3SP( false, true, true ) );
 static_assert( !jkx::ReplaceSwallowedJK3SP( false, false, false ) );
 static_assert( !jkx::ReplaceSwallowedJK3SP( true, true, false ) );
 
-#include "src/game/jkx/ai/GalakPolicy.h"
+#include "src/game/jkx/sp/ai/GalakPolicy.h"
 
 static_assert( jk2::GalakCut( true, 0 ) == jk2::galakCut_t::EMBEDDED );
 static_assert( jk2::GalakCut( true, 1 ) == jk2::galakCut_t::EMBEDDED );

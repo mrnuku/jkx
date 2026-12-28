@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/ai/GalakPolicy.h"
+#include "../../../src/game/jkx/sp/ai/GalakPolicy.h"
 #include "../../../src/game/jkx/ai/Suppression.h"
 
 static_assert( jk2::GalakSmack( false, 6399, 0.31f ) );

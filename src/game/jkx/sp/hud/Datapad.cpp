@@ -4,7 +4,7 @@
 #include "../../hud/MenuPaint.h"
 #include "Datapad.h"
 #include "DatapadEvents.h"
-#include "Moves.h"
+#include "../../jk3sp/hud/Moves.h"
 #include "MenuFocus.h"
 #include "MenuStack.h"
 #include "../Inventory.h"

@@ -12,7 +12,7 @@
 #include "Projectile.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/ThermalCylinder.h"
-#include "jkx/entity/IonCannon.h"
+#include "jkx/sp/entity/IonCannon.h"
 #include "jkx/entity/Push.h"
 #include "jkx/mp/Player.h"
 #include "jkx/ai/NPC.h"

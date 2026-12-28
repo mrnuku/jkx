@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/weapon/SpecialContactPolicy.h"
+#include "src/game/jkx/jk3/weapon/SpecialContactPolicy.h"
 
 namespace jkx {
 static_assert( KickWindowsJK3( kickPose_t::HILT, 249, 250, false, true, true ) == 0 );

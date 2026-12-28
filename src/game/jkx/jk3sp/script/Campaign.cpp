@@ -9,7 +9,7 @@
 #include "../../sp/hud/Result.h"
 #include "../../sp/hud/MenuFocus.h"
 #include "../../sp/hud/MenuStack.h"
-#include "../../sp/hud/MenuScroll.h"
+#include "../hud/MenuScroll.h"
 #include "../../sp/hud/MenuSound.h"
 #include "Campaign.h"
 #include "../../hud/MenuCursor.h"

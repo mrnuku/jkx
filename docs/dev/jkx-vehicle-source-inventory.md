@@ -50,7 +50,7 @@ The SP parser misses conditional movement bodies for [walker](../../references/O
 
 ## Seat ownership
 
-[CanBoardDriverSeat](../../src/game/jkx/vehicle/Boarding.h) preserves the stationary gun's live driver, enabled vehicle and seat-zero checks. [AddDriver](../../src/game/jkx/vehicle/Emplaced.cpp "jkxEmplaced::AddDriver") retains the local-player restriction and seat attachment. Native Q4 rejects flipped vehicles and arbitrates occupancy. The mixed-title fixture resolves the vehicle override independently of the driver. This extraction confers no mobile boarding credit.
+[CanBoardDriverSeat](../../src/game/jkx/vehicle/Boarding.h) preserves the stationary gun's live driver, enabled vehicle and seat-zero checks. [AddDriver](../../src/game/jkx/sp/vehicle/Emplaced.cpp "jkxEmplaced::AddDriver") retains the local-player restriction and seat attachment. Native Q4 rejects flipped vehicles and arbitrates occupancy. The mixed-title fixture resolves the vehicle override independently of the driver. This extraction confers no mobile boarding credit.
 
 ## Native profile batch
 

@@ -8,7 +8,7 @@ Invisible entities that affect other entities or the world when activated.
 #pragma hdrstop
 
 #include "Game_local.h"
-#include "jkx/entity/HallTrailPulse.h"
+#include "jkx/sp/entity/HallTrailPulse.h"
 #include "jkx/entity/TargetActions.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/sp/CampaignCvars.h"

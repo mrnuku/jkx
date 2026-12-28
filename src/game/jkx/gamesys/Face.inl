@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "Face.h"
-#include "../vehicle/Emplaced.h"
+#include "../sp/vehicle/Emplaced.h"
 
 namespace jkx {
 static int FaceSeed( const idDict &args, int entityNumber ) {

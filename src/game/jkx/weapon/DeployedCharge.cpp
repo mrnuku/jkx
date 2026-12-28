@@ -22,7 +22,7 @@
 #include "../ai/NPC.h"
 #include "../sp/weapon/StickyImpact.h"
 #include "../sp/force/ThrowObject.h"
-#include "../entity/IonCannon.h"
+#include "../sp/entity/IonCannon.h"
 #include "../entity/ObjectDeath.h"
 
 static constexpr float TRIPWIRE_EMITTER_OFFSET = 6.6f;

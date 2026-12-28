@@ -5,7 +5,7 @@
 #include "../renderer/SurfaceVisibility.h"
 #include "jkx/gamesys/Footstep.h"
 #include "jkx/common/gamesys/WorldSound.h"
-#include "jkx/combat/ScriptDamage.h"
+#include "jkx/sp/combat/ScriptDamage.h"
 #include "jkx/entity/Teleporter.h"
 #include "jkx/entity/PresentationPose.h"
 #include "jkx/sp/ActorScale.h"
@@ -26,7 +26,7 @@
 #include "jkx/jk3mp/ScriptSound.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/weapon/SaberMoveController.h"
-#include "jkx/vehicle/Emplaced.h"
+#include "jkx/sp/vehicle/Emplaced.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/sp/Dialogue.inl"
 

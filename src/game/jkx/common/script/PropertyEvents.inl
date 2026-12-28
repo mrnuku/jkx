@@ -9,7 +9,7 @@
 #include "../../entity/TargetActions.h"
 #include "../../entity/Train.h"
 #include "../../entity/Usable.h"
-#include "../../entity/IonCannon.h"
+#include "../../sp/entity/IonCannon.h"
 #include "../../sp/entity/BreakableBrush.h"
 #include "../../jk3mp/ai/ActorState.h"
 #include "../../mp/Player.h"

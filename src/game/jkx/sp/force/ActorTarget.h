@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../ai/GalakMech.h"
+#include "../ai/GalakMech.h"
 #include "../../ai/GroundDroid.h"
 #include "../../ai/ImperialProbe.h"
 #include "../../ai/Interrogator.h"

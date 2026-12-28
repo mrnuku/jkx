@@ -1,8 +1,8 @@
 // Copyright (C) 2026 JKX
 #include "Troop.h"
-#include "../../ai/CeilingTurret.h"
+#include "../../sp/ai/CeilingTurret.h"
 #include "../../ai/PortableSentry.h"
-#include "../../vehicle/Emplaced.h"
+#include "../../sp/vehicle/Emplaced.h"
 
 bool jkxStormtrooper::ForceThrowReceiver( ) const {
 	return BobaReceiver( ) ||

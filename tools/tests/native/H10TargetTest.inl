@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/entity/TargetBeam.h"
+#include "src/game/jkx/sp/entity/TargetBeam.h"
 #include "src/game/jkx/jk3sp/ai/Twins.h"
 
 static_assert( jkx::KothosHandJK3( false, false )[ 0 ] == 'r' );

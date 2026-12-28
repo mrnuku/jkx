@@ -2,7 +2,7 @@
 #include "../../../Game_local.h"
 #include "SaberPreview.h"
 #include "../../jk3sp/weapon/SaberMenu.h"
-#include "../../sp/hud/Moves.h"
+#include "../../jk3sp/hud/Moves.h"
 #include "../../weapon/SaberMoveController.h"
 #include "SaberEquipment.h"
 #include "../../weapon/SaberBlade.h"

@@ -32,7 +32,7 @@
 #include "../sp/weapon/Trigger.h"
 #include "../sp/weapon/MissileImpact.inl"
 #include "BoltProjectile.h"
-#include "SaberMissile.inl"
+#include "../sp/weapon/SaberMissile.inl"
 #include "../gamesys/Timer.h"
 #include "../combat/Pain.h"
 #include "WeaponIdentity.h"

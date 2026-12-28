@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/weapon/SpecialContactPolicy.h"
+#include "src/game/jkx/jk3/weapon/SpecialContactPolicy.h"
 
 // G_CanBeEnemy isolates a private duel before consulting friendly fire.
 static_assert( jkx::GrappleEnemyMP( true, false, true, true, false ) );

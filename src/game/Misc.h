@@ -1017,9 +1017,9 @@ public:
 private:
 };
 
-#include "jkx/entity/MovingBeamTarget.h"
-#include "jkx/entity/FixedBeam.h"
-#include "jkx/ai/MouseSpawner.h"
-#include "jkx/weapon/TripMine.h"
+#include "jkx/sp/entity/MovingBeamTarget.h"
+#include "jkx/sp/entity/FixedBeam.h"
+#include "jkx/sp/ai/MouseSpawner.h"
+#include "jkx/sp/weapon/TripMine.h"
 
 #endif /* !__GAME_MISC_H__ */

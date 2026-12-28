@@ -758,7 +758,7 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/mp/match/MatchDeadline.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
-#include "src/game/jkx/combat/ScriptDamage.h"
+#include "src/game/jkx/sp/combat/ScriptDamage.h"
 static_assert( jkx::ScriptWeaponDamageSP( true, true, false, false, false ) );
 static_assert( !jkx::ScriptWeaponDamageSP( false, true, false, false, true ) );
 static_assert( jkx::ScriptWeaponDamageSP( false, true, false, true, false ) );
@@ -1643,7 +1643,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "DisarmTest.inl"
 #include "PullDisarmMPTest.inl"
 #include "NPCFireTest.inl"
-#include "../../../src/game/jkx/ai/GalakShield.h"
+#include "../../../src/game/jkx/sp/ai/GalakShield.h"
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 #include "../../../src/game/jkx/ai/JediTactics.h"
 #include "../../../src/game/jkx/gamesys/Timer.h"

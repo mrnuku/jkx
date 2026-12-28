@@ -9,16 +9,16 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | File | Primary role | Reverse IDs | Evidence and follow-up |
 |---|---|---|---|
 | [ai/AlertEvents.h](../../src/game/jkx/ai/AlertEvents.h) | declaration | — | AddAlertEvent Player.cpp:12244 Weapon.cpp:4300 |
-| [ai/CeilingTurret.h](../../src/game/jkx/ai/CeilingTurret.h) | support | world.ceiling-turret | jkxCeilingTurret contract. Native registration in CeilingTurret.cpp:18, accessors CurrentEnemy, AttackDebounceTime, ProtectedTeam |
+| [ai/CeilingTurret.h](../../src/game/jkx/sp/ai/CeilingTurret.h) | support | world.ceiling-turret | jkxCeilingTurret contract. Native registration in CeilingTurret.cpp:18, accessors CurrentEnemy, AttackDebounceTime, ProtectedTeam |
 | [ai/DroidDeath.h](../../src/game/jkx/ai/DroidDeath.h) | decision | — | DroidDeathOffset uses source actor origin, separate mouse and heavy offsets. See Gonk.cpp:33, GroundDroid.cpp:37. |
 | [ai/EnemyContact.h](../../src/game/jkx/ai/EnemyContact.h) | decision | — | AcceptEnemy checks confusion and charm, AngerVoice separates arena push behavior. See EnemyContact.inl:7. |
 | [ai/EnemySearch.h](../../src/game/jkx/ai/EnemySearch.h) | decision | — | HiddenFromSearchSP evaluates range and target-relative direction. See NPC.cpp:3831. |
 | [ai/Facing.h](../../src/game/jkx/ai/Facing.h) | decision | — | FacingExactSP tests incoming pitch and yaw before decay, FastAimJK3SP specializes. See Facing.inl:80. |
 | [ai/FollowerAim.inl](../../src/game/jkx/ai/FollowerAim.inl) | decision | — | FollowerAimPoint shares a deadline with TurnFollowerAim. See NPC_Weapon.cpp:122, JediFollow.inl:205. |
 | [ai/FullName.h](../../src/game/jkx/ai/FullName.h) | decision | — | InitSpawnerFullName supplies Humanoid Lifeform, CopySpawnerFullName preserves profile precedence. See NPCSpawner.cpp:22, CinematicSpawner.cpp:27. |
-| [ai/GalakMech.h](../../src/game/jkx/ai/GalakMech.h) | declaration | — | jkxGalakMech contract. Native registration in GalakMech.cpp:15 |
+| [ai/GalakMech.h](../../src/game/jkx/sp/ai/GalakMech.h) | declaration | — | jkxGalakMech contract. Native registration in GalakMech.cpp:15 |
 | [ai/Gaze.h](../../src/game/jkx/ai/Gaze.h) | decision | — | ReleaseLook expires strictly after deadline and distinguishes actors. See NPC.cpp:362. |
-| [ai/Gonk.h](../../src/game/jkx/ai/Gonk.h) | declaration | — | jkxGonk contract. Native registration in Gonk.cpp:8 |
+| [ai/Gonk.h](../../src/game/jkx/sp/ai/Gonk.h) | declaration | — | jkxGonk contract. Native registration in Gonk.cpp:8 |
 | [ai/GroundDroid.h](../../src/game/jkx/ai/GroundDroid.h) | declaration | — | jkxGroundDroid contract. Native registration in GroundDroid.cpp:12 |
 | [ai/ImperialProbe.h](../../src/game/jkx/ai/ImperialProbe.h) | declaration | — | jkxImperialProbe contract. Native registration in ImperialProbe.cpp:16 |
 | [ai/Interrogator.h](../../src/game/jkx/ai/Interrogator.h) | declaration | — | jkxInterrogator contract. Native registration in Interrogator.cpp:14 |
@@ -29,7 +29,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [ai/Ladder.h](../../src/game/jkx/ai/Ladder.h) | decision | — | LadderCommand permits vertical control, arena requires water content. See AI_Move.cpp:56. |
 | [ai/Mark.h](../../src/game/jkx/ai/Mark.h) | declaration | — | jkxMark contract. Native registration in Mark.cpp:15 |
 | [ai/MouseDroid.h](../../src/game/jkx/ai/MouseDroid.h) | declaration | — | jkxMouseDroid contract. Native registration in MouseDroid.cpp:10 |
-| [ai/MouseSpawner.h](../../src/game/jkx/ai/MouseSpawner.h) | declaration | — | jkxMouseSpawner contract. Native registration in MouseSpawner.cpp:8 |
+| [ai/MouseSpawner.h](../../src/game/jkx/sp/ai/MouseSpawner.h) | declaration | — | jkxMouseSpawner contract. Native registration in MouseSpawner.cpp:8 |
 | [ai/NPC.h](../../src/game/jkx/ai/NPC.h) | decision | — | jkxNPC::ContactFall gates living unmounted actors before BeginFall SpecialContact.inl:93. |
 | [ai/NPCPain.h](../../src/game/jkx/ai/NPCPain.h) | decision | npc.pain | NPCPainChance uses post-hit health and halves the Desann chance. See GroundDroid.cpp:56, ImperialProbe.cpp:79. |
 | [ai/PortableSentry.h](../../src/game/jkx/ai/PortableSentry.h) | support | npc.portable-target | jkxPortableSentry contract. Native registration in PortableSentry.cpp:19, accessors DeploymentSideMP, CurrentEnemy, AttackDebounceTime, Ammo, Owner |
@@ -72,17 +72,17 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [entity/CinematicMusic.h](../../src/game/jkx/entity/CinematicMusic.h) | declaration | — | jkxCinematicMusic contract. Native registration in CinematicMusic.cpp:8 |
 | [entity/CloudLayer.h](../../src/game/jkx/entity/CloudLayer.h) | decision | — | Radius applies disk or tube profile and Height reverses bend for tube. See Weather.cpp:289. |
 | [entity/Disintegration.h](../../src/game/jkx/entity/Disintegration.h) | declaration | — | jkxDisintegration Disintegration.inl:2 Corpse.cpp:9 |
-| [entity/FixedBeam.h](../../src/game/jkx/entity/FixedBeam.h) | declaration | — | jkxFixedBeam contract. Native registration in FixedBeam.cpp:10 |
+| [entity/FixedBeam.h](../../src/game/jkx/sp/entity/FixedBeam.h) | declaration | — | jkxFixedBeam contract. Native registration in FixedBeam.cpp:10 |
 | [entity/FloorStation.h](../../src/game/jkx/entity/FloorStation.h) | decision | — | DisplaysReserve requires publishReserve and reserveKnown ClassicHud.cpp:224. |
 | [entity/Glass.h](../../src/game/jkx/entity/Glass.h) | declaration | — | jkxGlass contract. Native registration in Glass.cpp:9 |
 | [entity/GlassPolicy.h](../../src/game/jkx/entity/GlassPolicy.h) | decision | — | GlassHealth preserves explicit health under INVINCIBLE. See Glass.cpp:15. |
 | [entity/GlassPolygon.h](../../src/game/jkx/entity/GlassPolygon.h) | decision | — | SaberFragmentJK3MP filters arena shards and CubeCornerJK3MP orders faces, separate common grid math. See ArenaPolygon.inl:275. |
-| [entity/HallTrail.h](../../src/game/jkx/entity/HallTrail.h) | declaration | — | jkxHallTrail contract. Native registration in HallTrail.cpp:8 |
-| [entity/HallTrailPulse.h](../../src/game/jkx/entity/HallTrailPulse.h) | declaration | — | jkxHallTrailPulse contract. Native registration in HallTrailPulse.cpp:7 |
-| [entity/IonCannon.h](../../src/game/jkx/entity/IonCannon.h) | declaration | — | jkxIonCannon contract. Native registration in IonCannon.cpp:10 |
+| [entity/HallTrail.h](../../src/game/jkx/sp/entity/HallTrail.h) | declaration | — | jkxHallTrail contract. Native registration in HallTrail.cpp:8 |
+| [entity/HallTrailPulse.h](../../src/game/jkx/sp/entity/HallTrailPulse.h) | declaration | — | jkxHallTrailPulse contract. Native registration in HallTrailPulse.cpp:7 |
+| [entity/IonCannon.h](../../src/game/jkx/sp/entity/IonCannon.h) | declaration | — | jkxIonCannon contract. Native registration in IonCannon.cpp:10 |
 | [entity/IonCannonPolicy.h](../../src/game/jkx/entity/IonCannonPolicy.h) | decision | — | IonCannonWait defaults to 1500 and clamps low values at 500. See IonCannon.cpp:97. |
 | [entity/Laser.h](../../src/game/jkx/entity/Laser.h) | declaration | — | jkxLaser contract. Native registration in Laser.cpp:13 |
-| [entity/LaserArm.h](../../src/game/jkx/entity/LaserArm.h) | declaration | — | jkxLaserArm contract. Native registration in LaserArm.cpp:10 |
+| [entity/LaserArm.h](../../src/game/jkx/sp/entity/LaserArm.h) | declaration | — | jkxLaserArm contract. Native registration in LaserArm.cpp:10 |
 | [entity/LaserArmPolicy.h](../../src/game/jkx/entity/LaserArmPolicy.h) | decision | — | LaserArmStep scales authored speed and LaserHeadPitch wraps the angle. See LaserArm.cpp:108. |
 | [entity/LightSwitch.h](../../src/game/jkx/entity/LightSwitch.h) | declaration | — | jkxLightSwitch contract. Native registration in LightSwitch.cpp:12 |
 | [entity/LocalSoundSet.h](../../src/game/jkx/entity/LocalSoundSet.h) | decision | — | PlayLocalSet redraws wait threshold even outside radius, uses half-radius attenuation. See AmbientSetPolicy.h:23, Speaker.cpp:211. |
@@ -91,7 +91,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [entity/MoverEffects.h](../../src/game/jkx/entity/MoverEffects.h) | decision | — | BrushLoopVisible distinguishes Academy SP hidden loops, BrushLightVisible tracks owner loss (2958a9f2e9). See Entity.cpp:2217. |
 | [entity/MoverPolicy.h](../../src/game/jkx/entity/MoverPolicy.h) | decision | — | PlatReady and HoldPlatform preserve Outcast arena delay and health rules. See BinaryMover.cpp:81. |
 | [entity/MoverUse.h](../../src/game/jkx/entity/MoverUse.h) | decision | — | InitMoverUse disables dormancy, skips flag binding in JK2MP. See BinaryMover.cpp:29, PeriodicMover.cpp:28. |
-| [entity/MovingBeamTarget.h](../../src/game/jkx/entity/MovingBeamTarget.h) | declaration | — | jkxMovingBeamTarget contract. Native registration in MovingBeamTarget.cpp:9 |
+| [entity/MovingBeamTarget.h](../../src/game/jkx/sp/entity/MovingBeamTarget.h) | declaration | — | jkxMovingBeamTarget contract. Native registration in MovingBeamTarget.cpp:9 |
 | [entity/Outside.h](../../src/game/jkx/entity/Outside.h) | declaration | — | jkxOutside WorldSpawn.h:5 Outside.cpp:3 |
 | [entity/OutsidePolicy.h](../../src/game/jkx/entity/OutsidePolicy.h) | decision | — | WeatherOutside changes default after cloud grid initialization. See Outside.cpp:93. |
 | [entity/PeriodicMover.h](../../src/game/jkx/entity/PeriodicMover.h) | support | — | AsteroidMaximumJK3MP getter Game_network.cpp:1778 |
@@ -100,7 +100,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [entity/PresentationPose.h](../../src/game/jkx/entity/PresentationPose.h) | decision | — | ActorRadius selects walker and vehicle bounds, SamePoseBinding compares attachment identity. See Entity.cpp:1527. |
 | [entity/Push.h](../../src/game/jkx/entity/Push.h) | declaration | — | jkxPush contract. Native registration in Push.cpp:14 |
 | [entity/Speaker.h](../../src/game/jkx/entity/Speaker.h) | declaration | — | jkxSpeaker contract. Native registration in Speaker.cpp:8 |
-| [entity/Spotlight.h](../../src/game/jkx/entity/Spotlight.h) | declaration | — | jkxSpotlight contract. Native registration in Spotlight.cpp:11 |
+| [entity/Spotlight.h](../../src/game/jkx/sp/entity/Spotlight.h) | declaration | — | jkxSpotlight contract. Native registration in Spotlight.cpp:11 |
 | [entity/SpotlightPolicy.h](../../src/game/jkx/entity/SpotlightPolicy.h) | decision | — | SpotlightDetects checks distance from solid ray impact. See Spotlight.cpp:143. |
 | [entity/Teleporter.h](../../src/game/jkx/entity/Teleporter.h) | declaration | — | jkxTeleporter contract. Native registration in Teleporter.cpp:11 |
 | [entity/ToggleFloor.cpp](../../src/game/jkx/entity/ToggleFloor.cpp) | decision | world.tree-passage | jkxToggleFloor::SetBlocked adds/removes AAS obstacle on Hide/Show, recreated on restore, released on destruction. Git afb5eb1bf0, Q3Map.cpp:5528 emits toggle_floor, content/jkx/def/script_runner.def:401 registers class. Warm resolver confirmed five paths. |
@@ -109,7 +109,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [entity/Usable.h](../../src/game/jkx/entity/Usable.h) | declaration | — | jkxUsable contract. Native registration in Usable.cpp:8 |
 | [entity/WeaponShooter.h](../../src/game/jkx/entity/WeaponShooter.h) | declaration | — | jkxWeaponShooter contract. Native registration in WeaponShooter.cpp:17 |
 | [entity/Weather.h](../../src/game/jkx/entity/Weather.h) | declaration | — | jkxWeather PlayerView.cpp:11 Weather.cpp:5 |
-| [entity/Welder.h](../../src/game/jkx/entity/Welder.h) | declaration | — | jkxWelder contract. Native registration in Welder.cpp:8 |
+| [entity/Welder.h](../../src/game/jkx/sp/entity/Welder.h) | declaration | — | jkxWelder contract. Native registration in Welder.cpp:8 |
 | [entity/WelderPolicy.h](../../src/game/jkx/entity/WelderPolicy.h) | decision | — | WelderAvailable restricts to campaigns, WelderDelay separates spawn and use. See Welder.cpp:14. |
 | [entity/WorldTarget.h](../../src/game/jkx/entity/WorldTarget.h) | declaration | — | jkxWorldTarget contract. Native registration in WorldTarget.cpp:12 |
 
@@ -377,7 +377,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [sp/force/Stats.h](../../src/game/jkx/sp/force/Stats.h) | decision | — | CountsForceUseSP excludes nonlocal actors and JK2 movement jumps at Powers.inl:11, reached by gamesys/PlayerForce.inl:292,326. History 4245b704f5. |
 | [sp/force/ThrowObject.h](../../src/game/jkx/sp/force/ThrowObject.h) | decision | — | MissileThrowSP and ThrowableMissileSP choose reflect, accelerate, toss and title gates in gamesys/ForceThrowLoose.inl:147,164. Separate AimObjectJK3. History 8dbcb22de9. |
 | [sp/hud/Datapad.h](../../src/game/jkx/sp/hud/Datapad.h) | declaration | — | datapadLayout_t and jkxDatapad menu input API used in Player.cpp:16565 and CampaignInput.inl:159. History 3f33396add. |
-| [sp/hud/Moves.h](../../src/game/jkx/sp/hud/Moves.h) | declaration | — | movePreview_t and MoveCategoryAvailable declarations used in Datapad.cpp:217 and DatapadJK3.cpp:54. History 649b0c149f. |
+| [sp/hud/Moves.h](../../src/game/jkx/jk3sp/hud/Moves.h) | declaration | — | movePreview_t and MoveCategoryAvailable declarations used in Datapad.cpp:217 and DatapadJK3.cpp:54. History 649b0c149f. |
 | [sp/hud/Notice.h](../../src/game/jkx/sp/hud/Notice.h) | decision | — | ObjectiveNoticeSP, ObjectiveNoticeY and MessageLitJK2SP choose notification state, position and blink timing in Objectives.inl:183, Notice.inl:31 and ClassicHudJK2.cpp:330. History b760f1d608. |
 | [sp/hud/Vehicle.h](../../src/game/jkx/sp/hud/Vehicle.h) | decision | — | EmplacedMaximumSP, VehicleFlashSP and VehicleArmorSP choose gauge source and flash timing in sp/hud/Vehicle.inl:10,33,44. History d6db5d2e4d. |
 | [sp/script/CameraEvents.h](../../src/game/jkx/sp/script/CameraEvents.h) | declaration | — | EV_Thread_CameraGroup and follow event externs registered in script/Script_Thread.cpp:84,231 and consumed by AffectEvents.inl. History 5210ebdd0f. |
@@ -395,10 +395,10 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 
 | File | Primary role | Reverse IDs | Evidence and follow-up |
 |---|---|---|---|
-| [vehicle/Emplaced.h](../../src/game/jkx/vehicle/Emplaced.h) | declaration | — | jkxEmplaced contract. Native registration in Emplaced.cpp:15 |
+| [vehicle/Emplaced.h](../../src/game/jkx/sp/vehicle/Emplaced.h) | declaration | — | jkxEmplaced contract. Native registration in Emplaced.cpp:15 |
 | [vehicle/Mount.h](../../src/game/jkx/vehicle/Mount.h) | support | vehicle.speeder | VehicleGaugesJK3MP and ShieldDeadlineJK3MP getters Gauges.inl:102 DamageHud.inl:20 |
 | [vehicle/Spawner.h](../../src/game/jkx/jk3/vehicle/Spawner.h) | declaration | — | jkxVehicleSpawner contract. Native registration in Spawner.cpp:10 |
-| [vehicle/WeaponEmplaced.h](../../src/game/jkx/vehicle/WeaponEmplaced.h) | declaration | — | jkxWeaponEmplaced contract. Native registration in WeaponEmplaced.cpp:12 |
+| [vehicle/WeaponEmplaced.h](../../src/game/jkx/sp/vehicle/WeaponEmplaced.h) | declaration | — | jkxWeaponEmplaced contract. Native registration in WeaponEmplaced.cpp:12 |
 
 ## weapon
 
@@ -427,7 +427,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [weapon/SpecialContact.h](../../src/game/jkx/weapon/SpecialContact.h) | declaration | — | ContactThrowSP and UpdateSpecialContactJK3 SaberImpact.inl:10 Player.cpp:6382 |
 | [weapon/ThermalProjectile.h](../../src/game/jkx/weapon/ThermalProjectile.h) | declaration | — | jkxThermalProjectile contract. Native registration in ThermalProjectile.cpp:21 |
 | [weapon/ThermalShockwave.h](../../src/game/jkx/weapon/ThermalShockwave.h) | support | — | ShiftRingStart used DisruptorSmoke.inl:58 |
-| [weapon/TripMine.h](../../src/game/jkx/weapon/TripMine.h) | declaration | — | jkxTripMine contract. Native registration in TripMine.cpp:7 |
+| [weapon/TripMine.h](../../src/game/jkx/sp/weapon/TripMine.h) | declaration | — | jkxTripMine contract. Native registration in TripMine.cpp:7 |
 | [weapon/TurretBolt.h](../../src/game/jkx/weapon/TurretBolt.h) | declaration | — | jkxTurretBolt contract. Native registration in TurretBolt.cpp:7 |
 | [weapon/Weapon.h](../../src/game/jkx/weapon/Weapon.h) | decision | network.command-replay, network.snapshot, weapon.trigger | jkxWeapon::ReplicatesShot slots 8..11 mp/Player.cpp:2719. ReconcileCharge gate same as WeaponBryar.h:14, distinct CancelTrigger. |
 | [weapon/WeaponBaton.h](../../src/game/jkx/weapon/WeaponBaton.h) | declaration | — | jkxWeaponBaton contract. Native registration in WeaponBaton.cpp:9 |

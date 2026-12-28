@@ -34,15 +34,15 @@
       "new": "jkxMovingBeamTarget",
       "source": "src/game/Misc.h",
       "base": "idEntity",
-      "header": "src/game/jkx/entity/MovingBeamTarget.h",
-      "implementation": "src/game/jkx/entity/MovingBeamTarget.cpp"
+      "header": "src/game/jkx/sp/entity/MovingBeamTarget.h",
+      "implementation": "src/game/jkx/sp/entity/MovingBeamTarget.cpp"
     },
     "idJKXFixedBeam": {
       "new": "jkxFixedBeam",
       "source": "src/game/Misc.h",
       "base": "idBeam",
-      "header": "src/game/jkx/entity/FixedBeam.h",
-      "implementation": "src/game/jkx/entity/FixedBeam.cpp"
+      "header": "src/game/jkx/sp/entity/FixedBeam.h",
+      "implementation": "src/game/jkx/sp/entity/FixedBeam.cpp"
     },
     "idJKXMouseDroid": {
       "new": "jkxMouseDroid",
@@ -55,15 +55,15 @@
       "new": "jkxMouseSpawner",
       "source": "src/game/Misc.h",
       "base": "idEntity",
-      "header": "src/game/jkx/ai/MouseSpawner.h",
-      "implementation": "src/game/jkx/ai/MouseSpawner.cpp"
+      "header": "src/game/jkx/sp/ai/MouseSpawner.h",
+      "implementation": "src/game/jkx/sp/ai/MouseSpawner.cpp"
     },
     "idJKXTripMine": {
       "new": "jkxTripMine",
       "source": "src/game/Misc.h",
       "base": "idEntity",
-      "header": "src/game/jkx/weapon/TripMine.h",
-      "implementation": "src/game/jkx/weapon/TripMine.cpp"
+      "header": "src/game/jkx/sp/weapon/TripMine.h",
+      "implementation": "src/game/jkx/sp/weapon/TripMine.cpp"
     },
     "idJKXBoltProjectile": {
       "new": "jkxBoltProjectile",
@@ -97,15 +97,15 @@
       "new": "jkxHallTrailPulse",
       "source": "src/game/Target.cpp",
       "base": "idEntity",
-      "header": "src/game/jkx/entity/HallTrailPulse.h",
-      "implementation": "src/game/jkx/entity/HallTrailPulse.cpp"
+      "header": "src/game/jkx/sp/entity/HallTrailPulse.h",
+      "implementation": "src/game/jkx/sp/entity/HallTrailPulse.cpp"
     },
     "idTarget_JKXHallTrail": {
       "new": "jkxHallTrail",
       "source": "src/game/Target.cpp",
       "base": "idTarget",
-      "header": "src/game/jkx/entity/HallTrail.h",
-      "implementation": "src/game/jkx/entity/HallTrail.cpp"
+      "header": "src/game/jkx/sp/entity/HallTrail.h",
+      "implementation": "src/game/jkx/sp/entity/HallTrail.cpp"
     },
     "idTarget_JKXCinematicSpawner": {
       "new": "jkxCinematicSpawner",
@@ -132,15 +132,15 @@
       "new": "jkxCeilingTurret",
       "source": "src/game/ai/JKXCeilingTurret.cpp",
       "base": "idAnimatedEntity",
-      "header": "src/game/jkx/ai/CeilingTurret.h",
-      "implementation": "src/game/jkx/ai/CeilingTurret.cpp"
+      "header": "src/game/jkx/sp/ai/CeilingTurret.h",
+      "implementation": "src/game/jkx/sp/ai/CeilingTurret.cpp"
     },
     "idJKXGonk": {
       "new": "jkxGonk",
       "source": "src/game/ai/JKXGonk.cpp",
       "base": "idAI",
-      "header": "src/game/jkx/ai/Gonk.h",
-      "implementation": "src/game/jkx/ai/Gonk.cpp"
+      "header": "src/game/jkx/sp/ai/Gonk.h",
+      "implementation": "src/game/jkx/sp/ai/Gonk.cpp"
     },
     "idJKXInterrogator": {
       "new": "jkxInterrogator",
@@ -174,15 +174,15 @@
       "new": "jkxWeaponEmplaced",
       "source": "src/game/vehicle/VehicleStatic.cpp",
       "base": "rvVehicleWeapon",
-      "header": "src/game/jkx/vehicle/WeaponEmplaced.h",
-      "implementation": "src/game/jkx/vehicle/WeaponEmplaced.cpp"
+      "header": "src/game/jkx/sp/vehicle/WeaponEmplaced.h",
+      "implementation": "src/game/jkx/sp/vehicle/WeaponEmplaced.cpp"
     },
     "rvJKXEmplaced": {
       "new": "jkxEmplaced",
       "source": "src/game/vehicle/VehicleStatic.h",
       "base": "rvVehicleStatic",
-      "header": "src/game/jkx/vehicle/Emplaced.h",
-      "implementation": "src/game/jkx/vehicle/Emplaced.cpp"
+      "header": "src/game/jkx/sp/vehicle/Emplaced.h",
+      "implementation": "src/game/jkx/sp/vehicle/Emplaced.cpp"
     },
     "rvWeaponJKXBaton": {
       "new": "jkxWeaponBaton",

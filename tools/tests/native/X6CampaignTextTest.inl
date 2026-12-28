@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/sp/hud/MenuScroll.h"
+#include "../../../src/game/jkx/jk3sp/hud/MenuScroll.h"
 
 namespace {
 constexpr jkx::menuScroll_t briefingScroll{ 9, 114, 18 };

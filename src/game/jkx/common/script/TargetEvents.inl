@@ -3,7 +3,7 @@
 #include "../../ai/PortableSentry.h"
 #include "../../weapon/DeployedCharge.h"
 #include "../../weapon/ThermalProjectile.h"
-#include "../../weapon/TripMine.h"
+#include "../../sp/weapon/TripMine.h"
 #include "TargetName.h"
 #include "../../sp/ai/Seeker.h"
 

@@ -10,7 +10,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../ai/Jedi.h"
 #include "../combat/HitLocation.h"
-#include "../combat/ScriptDamage.h"
+#include "../sp/combat/ScriptDamage.h"
 #include "../mp/Player.h"
 #include "../mp/ClientLimb.h"
 #include "../mp/ObjectContact.h"

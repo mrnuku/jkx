@@ -8,7 +8,7 @@
 #include "../entity/WeaponShooterPolicy.h"
 #include "../sp/weapon/RocketLock.h"
 #include "../hud/ClassicHud.h"
-#include "../ai/CeilingTurret.h"
+#include "../sp/ai/CeilingTurret.h"
 #include "../ai/NPC.h"
 #include "../vehicle/Mount.h"
 #include "../mp/Player.h"

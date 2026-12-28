@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3sp/ai/BeastContact.h"
-#include "src/game/jkx/ai/GalakPolicy.h"
+#include "src/game/jkx/sp/ai/GalakPolicy.h"
 #include <string_view>
 
 // A secondary contact is consumed on interruption. Re-evaluating the current

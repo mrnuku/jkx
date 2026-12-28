@@ -6172,7 +6172,7 @@ Additional variants reviewed against `2909bd671`
 
 [Override authored beam effect endpoints](#scope-presentation-target-beam)
 
-- **JK2SP** · partial · `presentation.target-beam.sp.owner1` · `src/game/jkx/entity/FixedBeam.cpp:jkxFixedBeam::Think`. The fixed_beam converter records a target alias or position. Think traces to the active endpoint, updates SetBeamTarget and can override the native electrical effect endpoint. Only supported beam profiles are imported.
+- **JK2SP** · partial · `presentation.target-beam.sp.owner1` · `src/game/jkx/sp/entity/FixedBeam.cpp:jkxFixedBeam::Think`. The fixed_beam converter records a target alias or position. Think traces to the active endpoint, updates SetBeamTarget and can override the native electrical effect endpoint. Only supported beam profiles are imported.
 - **JK3SP** · missing. Academy uses ReadAcademyScenery instead of PrepareCampaignRunners. The former accepts fx_runner but omits fx_target_beam, and jkxFixedBeam::Event_Toggle is explicitly Outcast-only.
 
 ### Implementation presentation-target-command
@@ -6466,7 +6466,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review presentation-gun-camera
 
-- **JK2SP** · Position the locked gun camera · partial · `src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::AddDriver` · `presentation.gun-camera.sp.review1`. AddDriver binds the player to the emplaced seat and initializes aim. Native camera offsets follow that mount. Verify the conditional lift and backoff against both gun poses. [Prior evidence](#scope-presentation-gun-camera)
+- **JK2SP** · Position the locked gun camera · partial · `src/game/jkx/sp/vehicle/Emplaced.cpp:jkxEmplaced::AddDriver` · `presentation.gun-camera.sp.review1`. AddDriver binds the player to the emplaced seat and initializes aim. Native camera offsets follow that mount. Verify the conditional lift and backoff against both gun poses. [Prior evidence](#scope-presentation-gun-camera)
 - **JK3SP** · Position the locked gun camera · missing. jkxEmplaced::Spawn removes the gun outside Outcast SP. Ground mount cameras do not implement the Academy locked weapon view or bounceCount exclusion. [Prior evidence](#scope-presentation-gun-camera)
 
 ### Review presentation-landing-fx
@@ -7618,7 +7618,7 @@ The JK3SP hilt-choice outcome stays partial. UI_ResetSaberCvars belongs to the n
   offset and triple distance for half a second and release over the next half.
   Check target removal and rider transitions with the on-foot and seated cameras.
 - Galak. The Outcast AI_GalakMech and CG_AddRefEntityWithPowerups path places
-  the continuous shield on antenna_effect. [PresentShield](../../src/game/jkx/ai/GalakBubble.inl "jkxGalakMech::PresentShield")
+  the continuous shield on antenna_effect. [PresentShield](../../src/game/jkx/sp/ai/GalakBubble.inl "jkxGalakMech::PresentShield")
   sweeps Raven's cubic profile in a transient native model. A one-second build
   and UV ripple accompany the two iridescent stages. Use the high-detail mesh
   instead of variable lathe LOD. Retain separate 43dff63c1 impact feedback.
@@ -9919,3 +9919,7 @@ Cmd_SaberMenu_f hands campaign rewards to CampaignSaberCommand and the arena edi
 ### CL9 HUD consumers
 
 ControlsHud and both Classic HUD paths use the same proportional drawing, label metrics and rocket wedges across all four variants. The Academy vehicle indicator remains an arena decision. PlayerView and character setup also use the arena tint and setup painters in Academy SP. The arena name field stays with its editing session. See 71e28842ed, 88490c9e19, 04f3efec81 and d3528dcae2. Retain all original material, viewport, font and RmlUi behavior.
+
+### CL9 campaign pages
+
+Datapad retains both title dispatches. Kyle's pages and the Outcast summary belong to jk2sp. Jaden's pages, scrolling and Moves demonstrations belong to jk3sp. Academy character preview remains available in both modes. Keep the RmlUi generator, authored layouts and preview lifetime intact.

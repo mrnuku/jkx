@@ -8,7 +8,7 @@
 #include "../../entity/MusicTarget.h"
 #include "../../ai/AlertEvents.h"
 #include "../../../ai/AI_Manager.h"
-#include "../../ai/CeilingTurret.h"
+#include "../ai/CeilingTurret.h"
 #include "../../ai/PortableSentry.h"
 #include "../../ai/Jedi.h"
 #include "../../weapon/WeaponFire.h"

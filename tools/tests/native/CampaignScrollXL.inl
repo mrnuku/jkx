@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/sp/hud/MenuScroll.h"
+#include "../../../src/game/jkx/jk3sp/hud/MenuScroll.h"
 
 namespace {
 using campaignRange_t = jkx::menuScroll_t;
