@@ -628,6 +628,9 @@ def launch(args, role, options, commands):
     if role == "server":
         # The dedicated process has no renderer. Keep room for mode-specific rules.
         settings = {k: v for k, v in settings.items() if not k.startswith("r_")}
+        # WinMain reads this window flag even without a renderer. Hide the
+        # console before startup so moving it later cannot steal input focus.
+        settings.update(r_hiddenWindow=1, win_viewlog=0)
         # A previous admission test may have archived its server password.
         settings.setdefault("g_password", "none")
         if getattr(args, "private_duel", False):
@@ -655,6 +658,7 @@ def position_server_console(server, x):
     user.FindWindowExW.argtypes = [wt.HWND, wt.HWND, wt.LPCWSTR, wt.LPCWSTR]
     user.FindWindowExW.restype = wt.HWND
     user.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+    user.IsWindowVisible.argtypes = [wt.HWND]
     user.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
     user.SetWindowPos.argtypes = [wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int,
                                   ctypes.c_int, ctypes.c_int, wt.UINT]
@@ -666,6 +670,8 @@ def position_server_console(server, x):
             user.GetWindowThreadProcessId(window, ctypes.byref(pid))
             if pid.value != server.pid:
                 continue
+            if not user.IsWindowVisible(window):
+                return
             # Keep the console below the two 720p clients without taking focus.
             no_size_order_activate = 0x0001 | 0x0004 | 0x0010
             if not user.SetWindowPos(window, None, x, 845, 0, 0, no_size_order_activate):

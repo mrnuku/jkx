@@ -90,13 +90,11 @@ def run(args, arena):
         output.write(actions())
     jobs = []
     try:
-        # net.launch omits renderer options for dedicated servers. WinMain
-        # also reads r_hiddenWindow to suppress the dedicated console.
         server, authority = net.launch(args, "server", dict(
             net_port=28990, net_serverDedicated=1, net_serverClientTimeout=240, si_pure=0,
             si_warmup=1, si_minPlayers=3, bot_minPlayers=0, si_mapCycle=arena, g_mapRotation=0,
             g_maxForceRank=7, g_forcePowerDisable=0, si_spectators=1, si_maxPlayers=4, developer=1,
-            d_rejectFirstInput=1, win_viewlog=0), ["+set", "r_hiddenWindow", "1", "+spawnServer", arena])
+            d_rejectFirstInput=1), ["+spawnServer", arena])
         jobs.append((server, authority, "server"))
         net.wait(server, authority, "Server spawned on port 28990", timeout=420)
         client, log = net.launch(args, "client1", dict(
