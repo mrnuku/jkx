@@ -1,6 +1,18 @@
 #pragma once
 
 namespace jkx {
+// Academy PM_SetAnimFinal drops the blend when it swaps a reversed
+// clip's endpoints. A negative source frameLerp survives MD5 conversion.
+constexpr int CampaignGaitBlend( bool academy, bool reverse, int requested ) {
+	return requested <= 0 || ( academy && reverse ) ? 0 : 100;
+}
+
+// An independently resumed torso can match the current leg frame with
+// a different start time. Do not copy the gait rate onto a held pose.
+constexpr bool SharesGaitRate( bool sameAnim, bool loop, bool sameStart, bool samePhase ) {
+	return sameAnim && loop && ( sameStart || samePhase );
+}
+
 // Academy PmoveSingle clears the animation command only after a full
 // second without meaningful travel. The actual movement has already run.
 constexpr int GaitStallStartJK3SP( int now, int previous, float resultSpeed ) {

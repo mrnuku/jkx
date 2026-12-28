@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Multiplayer Controls now uses the original Outcast and Academy layouts, with separate Force tabs and shortcuts for team chat. Academy NPC weapon flashes and firing sounds now reach remote players.
 - Classic Controls keeps your selected game when you return from Setup or load a save. Fresh conversions restore more reactor beams, ship explosions and environmental effects.
 - Classic campaign controls now include Mouse/Joystick and Other, with descriptions, sensitivity and stick dead zone sliders, and weapon switching preferences.
 - Fresh conversion restores water and slime splashes, thruster impacts and scripted background loops. Academy multiplayer infantry use the scoped disruptor firing pose.

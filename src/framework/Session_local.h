@@ -318,6 +318,7 @@ public:
 	virtual void		ExitMenu();
 	virtual void		GuiFrameEvents();
 	virtual void		SetGUI( idUserInterface *gui, HandleGuiCommand_t handle );
+	void OpenClassicArenaPage( const idStr &route );
 	void OpenClassicCampaignPage( int title, const idStr &route );
 	void OpenCampaignSelector( bool campaigns, bool fromArena = false, bool fromChapters = false );
 	// A campaign entered: its game started, its levels (chapters), or else its

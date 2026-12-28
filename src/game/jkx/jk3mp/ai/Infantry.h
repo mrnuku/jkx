@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../force/Rage.h"
+#include "../../mp/Enhancement.h"
 #include "../../mp/SaberLoadout.h"
 #include "../../weapon/WeaponIdentity.h"
 
@@ -44,6 +46,13 @@ constexpr bool InfantryGuideJK3MP( weapon_t weapon, bool moving, int skill ) {
 // NPC pmove drops the tap. This attempt cannot launch an unlocked rocket.
 constexpr int GuidedAttemptDelayJK3MP( bool fett, int roll ) {
 	return ( fett ? 500 : 1000 ) + roll;
+}
+
+// PM_Weapon scales only the interval added by the discharge. Charge
+// attempts, AI burst spacing and the grenade windup are separate timers.
+constexpr int InfantryWeaponUntilJK3MP( int now, int interval, const enhancementMP_t &powers ) {
+	const bool active = powers.rageUntil > 0 && powers.rageUntil >= now;
+	return now + RageFireTime( interval, active, powers.rageRecovery > now );
 }
 
 // PM_Weapon selects the zoomed disruptor pose before WeaponAttackAnim.

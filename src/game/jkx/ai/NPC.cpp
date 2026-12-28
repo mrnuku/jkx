@@ -1509,6 +1509,9 @@ void jkxNPC::EndControl( ) {
 	UpdateVisuals( );
 }
 
+static void SetCampaignGaitRate( jkxNPC &actor, idAnimator &rig, const idPhysics_Monster &physics, bool academy,
+								 bool walking, bool crouched );
+
 void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	move.current_yaw	   = angles.yaw;
 	viewAxis			   = idAngles( 0, angles.yaw, 0 ).ToMat3( );
@@ -1520,8 +1523,25 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	const idVec3 command =
 		HasForcedMoveSP( ) ? DirectCommandSP( cmd.forwardmove, cmd.rightmove, speed, !running ) : delta * speed;
 	physicsObj.SetDelta( command * MS2SEC( gameLocal.msec ) );
-	const char		  *clip	  = command.LengthSqr( ) == 0 ? "idle" : ( running ? "run" : "walk" );
-	const int	anim = animator.GetAnim( clip );
+	const bool	moving	 = command.LengthSqr( ) != 0;
+	const bool	humanoid = moving && animator.GetJointHandle( "lower_lumbar" ) != INVALID_JOINT;
+	const char *clip	 = !moving ? "idle" : ( running ? "run" : "walk" );
+	if ( humanoid ) {
+		// Direct control bypasses State_Legs_Move. PM_Footsteps still
+		// chooses backward and lit-saber clips from the effective command.
+		const int forward =
+			jkx::NpcCommandAxisSP( AcademyBehavior( ), cmd.forwardmove, spawnArgs.GetInt( "forced_forwardmove" ) );
+		if ( forward < 0 ) {
+			const char *back = running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
+			if ( animator.GetAnim( back ) ) {
+				clip = back;
+			}
+		}
+		if ( IsType( jkxJedi::Type ) ) {
+			clip = static_cast<jkxJedi *>( this )->SaberGait( clip );
+		}
+	}
+	const int		   anim	  = animator.GetAnim( clip );
 	const bool	held = spawnArgs.FindKey( "controlledTaunt" ) && GetGameTitle( ) == jkx::GAME_JK2;
 	const bool		   paused = WeaponPausedSP( );
 	const idAnimBlend &legs	  = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
@@ -1568,9 +1588,15 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd ) {
 	if ( jump != spawnArgs.GetBool( "controlledJumpHeld" ) ) {
 		spawnArgs.SetBool( "controlledJumpHeld", jump );
 	}
-	if ( !paused && !throwing && !held && anim && legs.AnimNum( ) != anim ) {
-		animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 100 );
-		jkx::AlignSplitSP( *this, animator, ANIMCHANNEL_LEGS );
+	if ( !paused && !throwing && !held && anim ) {
+		if ( legs.AnimNum( ) != anim ) {
+			const int blend = GaitBlendTime( ANIMCHANNEL_LEGS, animator.GetAnim( anim ), 100 );
+			animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
+			jkx::AlignSplitSP( *this, animator, ANIMCHANNEL_LEGS );
+		}
+		if ( humanoid && legs.AnimNum( ) == anim && !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ) {
+			SetCampaignGaitRate( *this, animator, physicsObj, AcademyBehavior( ), !running, false );
+		}
 	}
 	if ( IsType( jkxJedi::Type ) ) {
 		static_cast<jkxJedi *>( this )->ControlledSaber( cmd );
@@ -2336,17 +2362,19 @@ int jkxNPC::GaitBlendTime( int channel, const idAnim *next, int requested ) {
 	}
 	const char *from	 = animator.CurrentAnim( channel )->AnimFullName( );
 	const char *to		 = next->FullName( );
+	const bool	reverse	 = !gameLocal.isMultiplayer && AcademyBehavior( ) && next->IsAuthoredReverse( ) &&
+						   jkx::BackwardSaberGaitJK3SP( to );
 	const bool	leaving	 = ForwardGaitAlias( from ) != NULL;
 	const bool	entering = ForwardGaitAlias( to ) != NULL;
 	const bool	fromIdle = !idStr::Cmp( from, "idle" ) || !idStr::Cmpn( from, "BOTH_STAND", 10 );
 	const bool	toIdle	 = !idStr::Cmp( to, "idle" ) || !idStr::Cmpn( to, "BOTH_STAND", 10 );
 	// Both SP PM_SetAnim defaults are in milliseconds. Preserve explicit
 	// cuts and combat, cinematic and pain transitions.
-	if ( ( entering && ( fromIdle || leaving ) ) || ( leaving && toIdle ) ) {
+	if ( reverse || ( entering && ( fromIdle || leaving ) ) || ( leaving && toIdle ) ) {
 		if ( gameLocal.isMultiplayer ) {
 			return jkx::BodyBlendMP( from, to, true, gameLocal.isServer, cvarSystem->GetCVarBool( "cg_animBlend" ) );
 		}
-		return 100;
+		return jkx::CampaignGaitBlend( AcademyBehavior( ), next->IsAuthoredReverse( ), requested );
 	}
 	return requested;
 }
@@ -2401,8 +2429,15 @@ void jkxNPC::UpdateGait( idVec3 &delta ) {
 		return;
 	}
 
-	const float timeScaleMod = jkx::GetTimeScaleMod( *this );
-	float		rate		 = gait->GetPlaybackRate( ) * animator.PlaybackRateScale( ) * timeScaleMod;
+	SetCampaignGaitRate( *this, animator, physicsObj, academy, walking, crouched );
+}
+
+static void SetCampaignGaitRate( jkxNPC &actor, idAnimator &rig, const idPhysics_Monster &physics, bool academy,
+								 bool walking, bool crouched ) {
+	idAnimBlend	 *legs		   = rig.CurrentAnim( ANIMCHANNEL_LEGS );
+	const idAnim *gait		   = legs->Anim( );
+	const float	  timeScaleMod = jkx::GetTimeScaleMod( actor );
+	float		  rate		   = gait->GetPlaybackRate( ) * rig.PlaybackRateScale( ) * timeScaleMod;
 	// PM_SetAnimFinal excludes negative frameLerp. The converter already
 	// reversed the frames, so the MD5 rate alone loses this distinction.
 	if ( academy && g_noFootSlide.GetInteger( ) && !gait->IsAuthoredReverse( ) ) {
@@ -2410,26 +2445,28 @@ void jkxNPC::UpdateGait( idVec3 &delta ) {
 		static const char *const excluded[] = { "howler",	"wampa", "gonk", "mouse", "probe",
 												"protocol", "r2d2",	 "r5d2", "seeker" };
 		for ( const char *kind : excluded ) {
-			if ( jkx::ForceClass( *this, kind ) ) {
+			if ( jkx::ForceClass( actor, kind ) ) {
 				return;
 			}
 		}
-		const int	style			= jedi ? static_cast<jkxJedi *>( this )->LocomotionStyle( ) : 0;
-		const float moveSpeedOfAnim = jkx::GaitSpeedOfAnimJK3SP( crouched, jkx::ForceClass( *this, "hazard_trooper" ),
-																 jkx::ForceClass( *this, "rancor" ), walking, style );
+		const int	style = actor.IsType( jkxJedi::Type ) ? static_cast<jkxJedi &>( actor ).LocomotionStyle( ) : 0;
+		const float moveSpeedOfAnim = jkx::GaitSpeedOfAnimJK3SP( crouched, jkx::ForceClass( actor, "hazard_trooper" ),
+																 jkx::ForceClass( actor, "rancor" ), walking, style );
 		// PmoveSingle measures actual displacement. Sample the last completed
 		// Q4 physics step here, before submitting the next movement request.
-		const float resultSpeed = !physicsObj.IsAtRest( ) && gameLocal.msec > 0
-									  ? ( physicsObj.GetMoveDelta( ).Length( ) / gameLocal.msec ) * 1000.0f
+		const float resultSpeed = !physics.IsAtRest( ) && gameLocal.msec > 0
+									  ? ( physics.GetMoveDelta( ).Length( ) / gameLocal.msec ) * 1000.0f
 									  : 0.0f;
 		const float baseSpeed	= gait->MD5Anim( 0 )->FrameRate( ) / 20.0f;
 		rate					= jkx::GaitRateJK3SP( baseSpeed, timeScaleMod, resultSpeed, moveSpeedOfAnim );
 	}
-	legs->SetPlaybackRate( gameLocal.time, rate );
-	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
-	if ( torso->AnimNum( ) == legs->AnimNum( ) && torso->GetStartTime( ) == legs->GetStartTime( ) ) {
+	idAnimBlend *torso = rig.CurrentAnim( ANIMCHANNEL_TORSO );
+	if ( jkx::SharesGaitRate( torso->AnimNum( ) == legs->AnimNum( ), torso->GetEndTime( ) < 0,
+							  torso->GetStartTime( ) == legs->GetStartTime( ),
+							  torso->AnimTime( gameLocal.time ) == legs->AnimTime( gameLocal.time ) ) ) {
 		torso->SetPlaybackRate( gameLocal.time, rate );
 	}
+	legs->SetPlaybackRate( gameLocal.time, rate );
 }
 
 // In Academy losing the leader ends the follow order. Outcast keeps

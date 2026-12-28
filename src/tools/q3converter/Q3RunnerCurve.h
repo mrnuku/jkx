@@ -3,6 +3,20 @@
 #include "Q3Entities.h"
 
 namespace q3converter {
+constexpr const char *RunnerMotionDomain( bool absoluteVelocity, bool absoluteAccel ) {
+	if ( absoluteVelocity ) {
+		return absoluteAccel ? "ravenWorldMotion " : "ravenWorldVelocity ";
+	}
+	return absoluteAccel ? "ravenWorldAccel " : "";
+}
+
+// waterspray has three mist stages followed by three tails. Only
+// the initial pour spawns steam, independently of the two residual tails.
+constexpr bool RunnerWaterSprayStage( int index, bool tail, bool physics, bool impactKills ) {
+	return index >= 0 && index < 6 && tail == ( index >= 3 ) && physics == ( index == 3 ) &&
+		   impactKills == ( index == 3 );
+}
+
 // CLight has a single radius. Keep both samples spherical and leave
 // brightness at white when only an alpha curve was authored.
 inline void WriteLightEndpoint( char ( &output )[ 384 ], float minimum, float maximum, const float *tint ) {

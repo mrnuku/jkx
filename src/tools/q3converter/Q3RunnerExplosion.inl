@@ -137,7 +137,8 @@ static bool RunnerExplosionParticle( flybyMedia_t &media, const runnerStage_t &s
 			// steam_jet's snowpuff2 is additive despite its TGA source.
 			assetReference_t source;
 			idStr			 member;
-			if ( !ref.Icmp( "effects/fire" ) || !ref.Icmp( "gfx/misc/black_smoke" ) ) {
+			if ( !ref.Icmp( "effects/fire" ) || !ref.Icmp( "gfx/misc/black_smoke" ) ||
+				 !ref.Icmp( "gfx/misc/black_smoke2" ) ) {
 				if ( !RunnerSmokeImage( media.assets, stage, member, media.work, j ) ) {
 					return false;
 				}
@@ -145,6 +146,10 @@ static bool RunnerExplosionParticle( flybyMedia_t &media, const runnerStage_t &s
 				member = "gfx/effects/rorange_shot.tga";
 			} else if ( !ref.Icmp( "wake" ) ) {
 				member = "gfx/misc/splash.jpg";
+			} else if ( !ref.Icmp( "sun2" ) ) {
+				member = "gfx/misc/sun.jpg";
+			} else if ( !ref.Icmp( "gfx/chunks/chain1" ) || !ref.Icmp( "gfx/chunks/chain2" ) ) {
+				member = ref + ".png";
 			} else if ( !ref.Icmp( "gfx/misc/fxflare" ) ) {
 				member = "gfx/misc/flare.jpg";
 			} else if ( !ref.Icmp( "gfx/effects/wcloud.tga" ) ) {
@@ -184,26 +189,30 @@ static bool RunnerExplosionParticle( flybyMedia_t &media, const runnerStage_t &s
 
 static bool ExportRunnerSplash( assetSet_t &assets, const idStr &root, const char *path, uint64_t &work,
 								uint64_t &output, idList<idStr> &owned ) {
-	const bool	  thrust = !idStr::Icmp( path, "env/thruster" );
-	const bool	  slime	 = !idStr::Icmp( path, "env/slime_pour" );
-	const bool	  drip	 = !idStr::Icmp( path, "doom/drip" );
-	const bool	  steam	 = !idStr::Icmp( path, "env/water_drops_steam" );
-	const bool	  tail	 = drip || steam;
-	const char	 *child	 = drip		? "doom/dripsplash"
-						   : steam	? "env/water_steam2"
-						   : thrust ? "env/thruster_spray"
-						   : slime	? "env/slime_splash"
-									: "env/water_splash";
-	runnerStage_t source[ 2 ], splash[ 4 ];
+	const bool	  thrust  = !idStr::Icmp( path, "env/thruster" );
+	const bool	  slime	  = !idStr::Icmp( path, "env/slime_pour" );
+	const bool	  drip	  = !idStr::Icmp( path, "doom/drip" );
+	const bool	  spray	  = !idStr::Icmp( path, "env/waterspray" );
+	const bool	  steam	  = spray || !idStr::Icmp( path, "env/water_drops_steam" );
+	const int	  impact  = spray ? 3 : 0;
+	const int	  parents = spray ? 6 : drip || steam ? 2 : 1;
+	const bool	  tail	  = drip || steam;
+	const char	 *child	  = drip	 ? "doom/dripsplash"
+							: spray	 ? "env/water_steam3"
+							: steam	 ? "env/water_steam2"
+							: thrust ? "env/thruster_spray"
+							: slime	 ? "env/slime_splash"
+									 : "env/water_splash";
+	runnerStage_t source[ 6 ], splash[ 4 ];
 	int			  count;
 	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", source, count, work, true, false, true, false,
-						   false, false, false, false, NULL, child ) ||
-		 count != ( tail ? 2 : 1 ) || source[ 0 ].tail != tail || !source[ 0 ].physics || !source[ 0 ].impactKills ||
-		 source[ 0 ].line || source[ 0 ].model ||
-		 ( tail &&
+						   false, false, false, false, NULL, child, impact ) ||
+		 count != parents || source[ impact ].tail != tail || !source[ impact ].physics ||
+		 !source[ impact ].impactKills || source[ impact ].line || source[ impact ].model ||
+		 ( tail && !spray &&
 		   ( source[ 1 ].tail != steam || source[ 1 ].physics != steam || source[ 1 ].impactKills != steam ) ) ||
-		 !ReadRunnerGraph( assets, "effects/" + source[ 0 ].impactFx + ".efx", splash, count, work, tail, false, true,
-						   false, true ) ||
+		 !ReadRunnerGraph( assets, "effects/" + source[ impact ].impactFx + ".efx", splash, count, work, tail, false,
+						   true, false, true ) ||
 		 count != ( drip	 ? 3
 					: steam	 ? 2
 					: thrust ? 1
@@ -240,9 +249,13 @@ static bool ExportRunnerSplash( assetSet_t &assets, const idStr &root, const cha
 	media.effects += "}\neffect " + name + "\n{\nsize 2048\n";
 	// Only the first tail owns the callback. Academy's second shower
 	// still dies on contact but creates no additional steam.
-	if ( !RunnerExplosionParticle( media, source[ 0 ], 0, images, false, "", hit.c_str( ) ) ||
-		 ( tail && !RunnerExplosionParticle( media, source[ 1 ], 1, images, false, "" ) ) ) {
-		return false;
+	for ( int i = 0; i < parents; ++i ) {
+		const runnerStage_t &stage = source[ i ];
+		if ( stage.light || stage.line || stage.model || stage.sound || stage.shake ||
+			 ( spray && !RunnerWaterSprayStage( i, stage.tail, stage.physics, stage.impactKills ) ) ||
+			 !RunnerExplosionParticle( media, stage, i, images, false, "", i == impact ? hit.c_str( ) : NULL ) ) {
+			return false;
+		}
 	}
 	media.effects += "}\n";
 	return media.Publish( true );
@@ -450,7 +463,8 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 	runnerStage_t stages[ 14 ];
 	int			  count;
 	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, true, false, true, wedge,
-						   takeoff, hugeJK2 || hugeJK3, hugeJK2 || smokeWall ) ||
+						   takeoff, hugeJK2 || hugeJK3,
+						   hugeJK2 || smokeWall || !idStr::Icmp( path, "cinematics/hugesparks" ) ) ||
 		 ( wedge	 ? count != 14
 		   : takeoff ? count != 9
 		   : hugeJK2 ? count != 9
@@ -619,14 +633,14 @@ static bool ExportRunnerMeteor( const char *base, assetSet_t &assets, const idSt
 
 // Both Academy DeathFX paths request the same one-shot. Its repeatDelay
 // applies only to looping runners. The sound belongs to the graph.
-static bool ExportAcademyProbeExplosion( const char *base, assetSet_t &assets, const idStr &root, bool multiplayer,
-										 uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+static bool ExportRunnerProbeBlast( const char *base, assetSet_t &assets, const idStr &root, const char *member,
+									bool multiplayer, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
 	runnerStage_t stages[ 12 ];
 	int			  count;
 	idStr		  frames;
-	if ( !ReadRunnerGraph( assets, "effects/explosions/probeexplosion1.efx", stages, count, work, true, false, true ) ||
-		 count != 12 || !RunnerAlphaSheet( media, frames ) ) {
+	if ( !ReadRunnerGraph( assets, member, stages, count, work, true, false, true ) || count != 12 ||
+		 !RunnerAlphaSheet( media, frames ) ) {
 		return false;
 	}
 	idDict materials;
@@ -692,6 +706,12 @@ static bool ExportAcademyProbeExplosion( const char *base, assetSet_t &assets, c
 	}
 	fx += "}\n";
 	return media.Publish( true );
+}
+
+static bool ExportAcademyProbeExplosion( const char *base, assetSet_t &assets, const idStr &root, bool multiplayer,
+										 uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	return ExportRunnerProbeBlast( base, assets, root, "effects/explosions/probeexplosion1.efx", multiplayer, work,
+								   output, owned );
 }
 
 // Both droidexplosion1 graphs select between two additive one-shot

@@ -3381,6 +3381,7 @@ bool idSessionLocal::OpenRetainedControls() {
 	retainedControlsParentHandle = guiHandle;
 	retainedControlsCapture = -1;
 	retainedControlsCaptured = -1;
+	guiRetainedControls->SetStateBool( "jk.arena", false );
 	guiRetainedControls->SetStateInt( "jk.bindTitle", 0 );
 	guiRetainedControls->SetStateInt( "jk.deviceTitle", 0 );
 	PublishRetainedControls( guiRetainedControls );
@@ -3455,14 +3456,19 @@ void idSessionLocal::ReturnRetainedControls() {
 #ifndef ID_DEDICATED
 // controls.menu orders the same commands differently in the two campaigns.
 // Keep the visual index out of the key table. Only bind known native actions.
-static const int campaignControlRows = 6 * 15 + 1;
+static const int campaignControlRows = 6 * 15 + 12;
 
-static int Session_CampaignControlSlot( const idDeclEntityDef *page, int index ) {
+static idStr Session_ControlRowKey( bool arena, int index ) {
 	static const char *const groups[] = { "row", "attack", "weapon", "force", "inventory", "quick", "other" };
+	// Both MP menus replace Quick with the second alignment page.
+	return va( "%s%d", arena && index / 15 == 5 ? "forceAlt" : groups[ index / 15 ], index % 15 );
+}
+
+static int Session_CampaignControlSlot( const idDeclEntityDef *page, int index, bool arena ) {
 	if ( !page || index < 0 || index >= campaignControlRows ) {
 		return -1;
 	}
-	const char *command = page->dict.GetString( va( "%s%d_command", groups[ index / 15 ], index % 15 ) );
+	const char *command = page->dict.GetString( Session_ControlRowKey( arena, index ) + "_command" );
 	for ( int i = 0; i < jkx::ControlSlots; ++i ) {
 		if ( !idStr::Icmp( command, jkx::ControlRetail( i ) ) && jkx::ControlCommand( i ) ) {
 			return i;
@@ -3471,12 +3477,12 @@ static int Session_CampaignControlSlot( const idDeclEntityDef *page, int index )
 	return -1;
 }
 
-static const idDeclEntityDef *Session_CampaignControls( int title ) {
+static const idDeclEntityDef *Session_CampaignControls( int title, bool arena ) {
 	if ( title != 2 && title != 3 ) {
 		return NULL;
 	}
 	return static_cast<const idDeclEntityDef *>(
-		declManager->FindType( DECL_ENTITYDEF, va( "jk%d/hud/controls_sp", title ), false ) );
+		declManager->FindType( DECL_ENTITYDEF, va( "jk%d/hud/controls_%s", title, arena ? "mp" : "sp" ), false ) );
 }
 
 static const char *Session_ControlsBinding( int row ) {
@@ -3503,7 +3509,8 @@ void idSessionLocal::PublishRetainedControls( idUserInterface *gui ) {
 	}
 	gui->SetKeyBindingNames();
 	const int			   title = gui->State( ).GetInt( "jk.bindTitle" );
-	const idDeclEntityDef *page	 = Session_CampaignControls( title );
+	const bool			   arena = gui->State( ).GetBool( "jk.arena" );
+	const idDeclEntityDef *page	 = Session_CampaignControls( title, arena );
 	if ( page ) {
 		gui->SetStateInt( "jk.changeInput", 0 );
 		game->HandleMainMenuCommands( "jkControlOptions", gui );
@@ -3511,7 +3518,16 @@ void idSessionLocal::PublishRetainedControls( idUserInterface *gui ) {
 			game->HandleMainMenuCommands( "jkCampaign", gui );
 		}
 		for ( int index = 0; index < campaignControlRows; ++index ) {
-			const int	slot	= Session_CampaignControlSlot( page, index );
+			const int slot = Session_CampaignControlSlot( page, index, arena );
+			if ( arena ) {
+				const idStr row	  = Session_ControlRowKey( true, index );
+				const char *label = page->dict.GetString( row + "_text" );
+				const char *hint  = page->dict.GetString( row + "_desc" );
+				gui->SetStateString( va( "jk.label%d", index ),
+									 *label ? common->GetLanguageDict( )->GetString( label ) : "" );
+				gui->SetStateString( va( "jk.hint%d", index ),
+									 *hint ? common->GetLanguageDict( )->GetString( hint ) : "" );
+			}
 			const char *command = jkx::ControlCommand( slot );
 			const idStr field	= va( "jk.keys%d", index );
 			const char *keys	= !command ? ""
@@ -3555,10 +3571,11 @@ static int Session_RetainedControlsRow( idUserInterface *gui ) {
 			return -1;
 		}
 		const int index = atoi( focus.c_str( ) + sizeof( key ) - 1 );
-		if ( focus != va( "%s%d-%d", key, index, title ) ) {
+		const bool arena = gui->State( ).GetBool( "jk.arena" );
+		if ( focus != va( "%s%d-%d%s", key, index, title, arena ? "mp" : "" ) ) {
 			return -1;
 		}
-		const int slot = Session_CampaignControlSlot( Session_CampaignControls( title ), index );
+		const int slot = Session_CampaignControlSlot( Session_CampaignControls( title, arena ), index, arena );
 		return slot < 0 ? -1 : RETAINED_CONTROLS_ROWS + slot;
 	}
 	static const char prefix[] = "controls_bind_";
@@ -3573,7 +3590,8 @@ static int Session_RetainedControlsRow( idUserInterface *gui ) {
 void idSessionLocal::HandleRetainedControlsRequest( idUserInterface *gui, const char *request ) {
 #ifndef ID_DEDICATED
 	const int			   title = gui->State( ).GetInt( "jk.bindTitle" );
-	const idDeclEntityDef *page	 = Session_CampaignControls( title );
+	const bool			   arena = gui->State( ).GetBool( "jk.arena" );
+	const idDeclEntityDef *page	 = Session_CampaignControls( title, arena );
 	if ( page && retainedControlsCapture < 0 ) {
 		const char *const sliders[] = { "jkSensitivity", "jkDeadZone" };
 		int				  slider	= 0;
@@ -3581,7 +3599,10 @@ void idSessionLocal::HandleRetainedControlsRequest( idUserInterface *gui, const 
 		const bool		  drag		= Session_RetainedValueRequest( request, sliders, 2, slider, value );
 		if ( drag || !idStr::Icmp( request, "jkControlItem" ) ) {
 			const int tab	 = gui->State( ).GetInt( "jk.bindGroup" );
-			const int change = drag ? ( slider ? 7 : title == 3 ? 3 : 2 ) : gui->State( ).GetInt( "jk.inputStep" );
+			const int change = drag ? ( slider				   ? ( arena ? 6 : 7 )
+										: title == 3 && !arena ? 3
+															   : 2 )
+									: gui->State( ).GetInt( "jk.inputStep" );
 			if ( change < -11 || change > 11 ) {
 				return;
 			}
@@ -9668,6 +9689,23 @@ void idSessionLocal::ShowSaveRestoreFailure( const char *saveName ) {
 #endif
 }
 
+// A sibling of the Classic Play page must never re-enter a campaign,
+// even when both titles and both single-player campaigns are installed.
+void idSessionLocal::OpenClassicArenaPage( const idStr &route ) {
+#ifndef ID_DEDICATED
+	if ( mapSpawned || !OpenRetainedMultiplayerPage( ) || !guiActive ||
+		 !guiActive->State( ).GetBool( "play.classic" ) ) {
+		return;
+	}
+	if ( route == "profile" ) {
+		HandleRetainedMultiplayerPageRequest( guiActive, "multiplayerSetup" );
+	} else if ( route == "play" || route == "settings" || route == "controls" || route == "exit" ) {
+		guiActive->SetStateString( "play.command", route.c_str( ) );
+		HandleRetainedMultiplayerPageRequest( guiActive, "multiplayerPanel" );
+	}
+#endif
+}
+
 // The PC menus close the entire stack before opening a sibling. Re-enter
 // the selected campaign explicitly when both titles are installed.
 void idSessionLocal::OpenClassicCampaignPage( int title, const idStr &route ) {
@@ -9754,6 +9792,14 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 			}
 			if ( ( title == 2 || title == 3 ) && ( back || !idStr::Icmp( request, "campaignMenu" ) ) ) {
 				const idStr route = back ? "back" : gui->State( ).GetString( "jk.route" );
+				if ( gui->State( ).GetBool( "jk.arena" ) ) {
+					if ( retainedControlsCapture < 0 && ( back || route == "play" || route == "settings" ||
+														  route == "exit" || ( title == 3 && route == "profile" ) ) ) {
+						ReturnRetainedControls( );
+						OpenClassicArenaPage( route );
+					}
+					return;
+				}
 				if ( retainedControlsCapture >= 0 ||
 					 ( !back && route != "new" && route != "load" && route != "settings" && route != "exit" ) ) {
 					return;
@@ -10329,6 +10375,7 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		Session_PublishMultiplayerSummaries( page, this );
 		page->StateChanged( common->GetPresentationTime() );
 	} else if ( settings ) {
+		page->SetStateBool( "jk.arena", false );
 		page->SetStateInt( "jk.setup", 0 );
 		page->SetStateString( "jk.route", "" );
 		page->SetStateBool( "jk.more", false );
@@ -11505,9 +11552,16 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 			ReturnRetainedPage( );
 			if ( command == "controls" ) {
 				OpenRetainedControlsRoute( true );
+				if ( guiActive && guiActive == guiRetainedControls ) {
+					guiActive->SetStateBool( "jk.arena", true );
+					guiActive->SetStateInt( "jk.bindTitle", academy ? 3 : 2 );
+					PublishRetainedControls( guiActive );
+					guiActive->HandleNamedEvent( "jkBindings" );
+				}
 			} else if ( guiRetainedHome ) {
 				HandleRetainedSessionRequest( guiRetainedHome, "settings" );
 				if ( retainedPagePending ) {
+					retainedPagePending->SetStateBool( "jk.arena", true );
 					retainedPagePending->SetStateInt( "jk.setup", academy ? 3 : 2 );
 				}
 			}
@@ -12253,6 +12307,13 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			// retained page.
 			const int title = gui->State( ).GetInt( "jk.setup" );
 			const idStr route = gui->State( ).GetString( "jk.route" );
+			if ( gui->State( ).GetBool( "jk.arena" ) ) {
+				gui->SetStateBool( "jk.arena", false );
+				gui->SetStateInt( "jk.setup", 0 );
+				ReturnRetainedPage( );
+				OpenClassicArenaPage( route == "new" ? idStr( "play" ) : route == "load" ? idStr( "profile" ) : route );
+				return;
+			}
 			if ( menuSoundWorld && ( title == 2 || title == 3 ) && route != "load" && route != "controls" ) {
 				const bool	academy = title == 3;
 				const char *off		= academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off";

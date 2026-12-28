@@ -502,8 +502,15 @@ void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, 
 	if ( mFlags & STFLAG_RAVEN_WORLD_OFFSET ) {
 		position = axis.Transpose( ) * position;
 	}
-	if ( mFlags & STFLAG_RAVEN_WORLD_MOTION ) {
-		velocity	 = axis.Transpose( ) * velocity;
+	// FxScheduler evaluates absoluteVel and absoluteAccel independently
+	// after selecting the spawn axis. Keep the two samples independent
+	// even when a cylinder or sphere replaces that axis.
+	const bool worldVelocity = ( mFlags & ( STFLAG_RAVEN_WORLD_MOTION | STFLAG_RAVEN_WORLD_VELOCITY ) ) != 0;
+	const bool worldAccel	 = ( mFlags & ( STFLAG_RAVEN_WORLD_MOTION | STFLAG_RAVEN_WORLD_ACCEL ) ) != 0;
+	if ( worldVelocity ) {
+		velocity = axis.Transpose( ) * velocity;
+	}
+	if ( worldAccel ) {
 		acceleration = axis.Transpose( ) * acceleration;
 	}
 	if ( mFlags & STFLAG_RAVEN_CYLINDER ) {
@@ -525,8 +532,12 @@ void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, 
 				const idVec3 right = up.Cross( forward );
 				const idMat3 radial( forward, right, forward.Cross( right ) );
 				normal		 = axis.Transpose( ) * forward;
-				velocity	 = axis.Transpose( ) * ( radial * velocity );
-				acceleration = axis.Transpose( ) * ( radial * acceleration );
+				if ( !worldVelocity ) {
+					velocity = axis.Transpose( ) * ( radial * velocity );
+				}
+				if ( !worldAccel ) {
+					acceleration = axis.Transpose( ) * ( radial * acceleration );
+				}
 			}
 		}
 		return;
@@ -548,9 +559,13 @@ void rvSegmentTemplate::SpawnRavenOffset( const idMat3 &axis, idVec3 &position, 
 		right -= offset * ( right * offset );
 		right.Normalize( );
 		const idMat3 radial( offset, right, right.Cross( offset ) );
-		normal		 = axis.Transpose( ) * offset;
-		velocity	 = axis.Transpose( ) * ( radial * velocity );
-		acceleration = axis.Transpose( ) * ( radial * acceleration );
+		normal = axis.Transpose( ) * offset;
+		if ( !worldVelocity ) {
+			velocity = axis.Transpose( ) * ( radial * velocity );
+		}
+		if ( !worldAccel ) {
+			acceleration = axis.Transpose( ) * ( radial * acceleration );
+		}
 	}
 }
 
@@ -694,6 +709,11 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 				return false;
 			}
 			mFlags |= !token.Icmp( "ravenBolt" ) ? STFLAG_RAVEN_BOLT : STFLAG_RAVEN_WORLD_MOTION;
+		} else if ( !token.Icmp( "ravenWorldVelocity" ) || !token.Icmp( "ravenWorldAccel" ) ) {
+			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER ) {
+				return false;
+			}
+			mFlags |= !token.Icmp( "ravenWorldVelocity" ) ? STFLAG_RAVEN_WORLD_VELOCITY : STFLAG_RAVEN_WORLD_ACCEL;
 		} else if ( !token.Icmp( "ravenWorldOffset" ) ) {
 			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER ) {
 				return false;

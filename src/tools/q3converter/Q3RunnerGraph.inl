@@ -410,7 +410,8 @@ template<int capacity>
 static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
 							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false,
 							 bool rings = false, bool oriented = false, bool decals = false, bool repeatSounds = false,
-							 bool endpoints = false, int *repeatDelay = NULL, const char *impactChild = NULL ) {
+							 bool endpoints = false, int *repeatDelay = NULL, const char *impactChild = NULL,
+							 int impactIndex = 0 ) {
 	num = 0;
 	if ( repeatDelay ) {
 		*repeatDelay = 0;
@@ -469,7 +470,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.model = debris && !type.Icmp( "emitter" );
 		stage.pointEmitter = stage.model && ( !idStr::Icmp( member, "effects/env/beam.efx" ) ||
 											  !idStr::Icmp( member, "effects/env/beam_cairn.efx" ) ||
-											  !idStr::Icmp( member, "effects/env/beam_cairn2.efx" ) );
+											  !idStr::Icmp( member, "effects/env/beam_cairn2.efx" ) ||
+											  !idStr::Icmp( member, "effects/env/yavin_force.efx" ) );
 		stage.play		   = !type.Icmp( "fxrunner" ) && !idStr::Icmp( member, "effects/env/beam_lights.efx" );
 		stage.shake = debris && !type.Icmp( "cameraShake" );
 		stage.line	= directed && !type.Icmp( "line" );
@@ -481,12 +483,12 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.play && !stage.shake && !stage.tail &&
 			   !stage.electricity && !sprite && !stage.decal ) ||
 			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL, NULL, repeatSounds,
-							   count == 0 ? impactChild : NULL ) ) {
+							   count == impactIndex ? impactChild : NULL ) ) {
 			return false;
 		}
 		stages[ count++ ] = stage;
 	}
-	if ( lex.HadError( ) || !count ) {
+	if ( lex.HadError( ) || !count || ( impactChild && ( impactIndex < 0 || impactIndex >= count ) ) ) {
 		return false;
 	}
 	num = count;

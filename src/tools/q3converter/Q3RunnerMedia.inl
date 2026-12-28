@@ -526,7 +526,21 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/lavacool", EXPLOSION, false, true, true },
 												{ "env/sand_dive", EXPLOSION, false, true, true },
 												{ "volumetric/t3_rift_steam1", EXPLOSION, false, true, true },
-												{ "cinematics/takeoff", EXPLOSION, false, true, true } };
+												{ "cinematics/takeoff", EXPLOSION, false, true, true },
+												{ "env/yavin_force", BEAM_TRAIL, true, false, true },
+												{ "env/mine_ore", EXPLOSION, true, false, true },
+												{ "mouseexplosion1", EXPLOSION, true, false, true },
+												{ "cinematics/hugesparks", EXPLOSION, true, false, true },
+												{ "kejim/radiation", EXPLOSION, true, false, true },
+												{ "env/waterspray", SPLASH, false, true, true },
+												{ "world/waterfall3", EXPLOSION, false, true, true },
+												{ "env/tgas_4emit", EXPLOSION, false, true, true },
+												{ "misc/possession", EXPLOSION, false, true, true },
+												{ "ships/wedge_bomb", EXPLOSION, false, true, true },
+												{ "volumetric/black_smoke2", EXPLOSION, false, true, true },
+												{ "explosions/wall_break", EXPLOSION, false, true, true },
+												{ "explosions/hugeexplosion3", PROBE_EXPLOSION, false, true, true },
+												{ "chunks/chain", EXPLOSION, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -637,7 +651,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 					ok = ExportDroidExplosion( assets, root, entry.path, multiplayer, work, output, owned );
 					break;
 				case PROBE_EXPLOSION:
-					ok = ExportAcademyProbeExplosion( base, assets, root, multiplayer, work, output, owned );
+					ok = ExportRunnerProbeBlast( base, assets, root, idStr( "effects/" ) + entry.path + ".efx",
+												 multiplayer, work, output, owned );
 					break;
 				case SPARK:
 				case EXPLOSION:

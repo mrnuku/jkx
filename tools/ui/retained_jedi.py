@@ -866,6 +866,8 @@ def _campaign_layers(academy):
 
 def campaign_bindings(doc, root):
     """PC controls.menu uses section-local rows. Keep the gaps between action families."""
+    arena = _s("jk.arena")
+    doc.state["jk.arena"] = {"type": "boolean", "initial": False}
     doc.state["jk.deviceTitle"] = {"type": "number", "initial": 0}
     doc.state["jk.route"] = {"type": "string", "initial": ""}
     doc.session("campaignMenu", "campaignMenu")
@@ -884,6 +886,14 @@ def campaign_bindings(doc, root):
     doc.events["jkBindings"] = [{"op": "if", "condition": _eq(title, 3),
         "then": [{"op": "setState", "values": {"jk.bindGroup": 0}}, {"op": "focus", "control": "jk-bind-0-3"}],
         "else": [{"op": "setState", "values": {"jk.bindGroup": 2}}, {"op": "focus", "control": "jk-bind-30-2"}]}]
+
+    for event in ("jkBindings", "jkReturnDevices"):
+        campaign = doc.events[event]
+        def arena_ids(value):
+            if isinstance(value, dict):
+                return {k: (v + "mp" if k == "control" else arena_ids(v)) for k, v in value.items()}
+            return [arena_ids(v) for v in value] if isinstance(value, list) else value
+        doc.events[event] = [{"op": "if", "condition": arena, "then": arena_ids(campaign), "else": campaign}]
 
     def rect(x, y, w, h):
         return absolute(left=x * 1.5, top=y * 1.5, width=w * 1.5, height=h * 1.5)
@@ -921,8 +931,12 @@ def campaign_bindings(doc, root):
         ident = node["id"]
         node["control"]["detail"] = key
         active = _eq(_s("jk.bindHint"), key)
-        hint = text(ident + "-hint", f"#str_{key}", rect(10, 416, 620, 22) if ja else rect(125, 415, 500, 22),
+        hint = text(ident + "-hint", f"#str_{base + 201}" if mp and ident.startswith("jk-bind-") else f"#str_{key}", rect(10, 416, 620, 22) if ja else rect(125, 415, 500, 22),
                     [1, .682, 0, .8] if ja else [.235, .882, .847, 1], size=18 if ja else 15)
+        if mp and ident.startswith("jk-bind-"):
+            field = "jk.hint" + ident.split("-")[2]
+            doc.state[field] = {"type": "string", "initial": ""}
+            doc.bind(ident + ".description", hint["id"], "text", _s(field))
         hint["properties"]["display"] = keyword("none")
         doc.bind(ident + ".hint", hint["id"], "display", _sel(active, "block", "none"))
         layers.append(hint)
@@ -933,7 +947,7 @@ def campaign_bindings(doc, root):
             node["children"].insert(0, light)
         return node
 
-    def preference(i, y, offset):
+    def preference(i, y, offset, description=None):
         name = f"{prefix}input-{i}"
         field = f"jk.input{i}"
         edge = 174 if ja else 151
@@ -941,7 +955,8 @@ def campaign_bindings(doc, root):
         box = rect(260 if ja else 305, y, 340 if ja else 300, pitch)
         caption = text(name + "-label", f"#str_{key}", rect(0, 0, edge, pitch), idle, "right", 16)
         parts = [caption]
-        slider = i in (6, 2 if ja else 1)
+        threshold = 5 if mp else 6
+        slider = i in (threshold, 2 if ja and not mp else 1)
         if not slider:
             choices = ((320, 321, 322) if ja else (322, 323, 324)) if i == 10 else ((326, 325) if ja else (328, 327))
             for index, value in enumerate(choices):
@@ -966,17 +981,18 @@ def campaign_bindings(doc, root):
             node["children"].append(group(name + "-track", rect(edge + 2, 0, 140, 16), [rail, fill, thumb]))
             node["children"].append(text(name + "-value", f"#str_{key}", {**rect(0, 0, 1, 1), "display": keyword("none")}, idle))
             del doc.events[name], node["control"]["event"]
-            node["control"].update(role="slider", action="jkDeadZone" if i == 6 else "jkSensitivity", value=_s(field),
-                                   minimum=5 if i == 6 else 2, maximum=75 if i == 6 else 30, step=1,
+            node["control"].update(role="slider", action="jkDeadZone" if i == threshold else "jkSensitivity", value=_s(field),
+                                   minimum=5 if i == threshold else 2, maximum=75 if i == threshold else 30, step=1,
                                    decimals=0, orientation="horizontal",
                                    parts={part: name + "-" + part for part in ("track", "thumb", "fill", "value")})
-        return describe(node, key + 1)
+        return describe(node, base + description if description else key + 1)
 
-    for game in (2, 3):
+    for game, mp in ((2, False), (3, False), (2, True), (3, True)):
+        suffix = "mp" if mp else ""
         ja = game == 3
-        visible = _eq(title, game)
+        visible = _and(_eq(title, game), arena if mp else _not(arena))
         base = 91209000 if ja else 90069000
-        prefix = f"jk{game}-bindings-"
+        prefix = f"jk{game}-bindings-" + ("arena-" if mp else "")
         idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
         hot = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
         pitch = 14 if ja else 20
@@ -999,18 +1015,35 @@ def campaign_bindings(doc, root):
             for layer, intensity in ((layers[3], .5), (layers[5], .25)):
                 layer["properties"]["image-color"] = colour([intensity, intensity, intensity, 1])
         sections.extend([(7, 300, 0, ()), (6, 204 if ja else 206, 246, (3,) if ja else ())])
+        if mp:
+            # The second Force page occupies the campaign Quick slot.
+            # Both front ends leave gaps around use, chat and alignments.
+            sections = ([(0, 5, 7, (*range(8), 11, 12)), (1, 100, 104, (0, 1, 2, 4, 5, 6, 7, 9, 10, 11, 12)),
+                         (2, 102, 120, range(13)), (3, 248, 206, (0, 1, 2, 3, 8, 9, 10)),
+                         (5, 249, 220, (*range(5), 6, 7, 8, 9, 10)), (7, 300, 0, ()),
+                         (6, 204, 261, (*range(3, 10), 11, 12, 13, 14, 15))]
+                        if ja else
+                        [(2, 100, 104, range(12)), (3, 254, 208, (1, 2, 3, 4, 8, 9, 10)),
+                         (5, 255, 258, range(1, 11)), (1, 102, 128, (1, 2, 3, 5, 6, 7, 8, 10)),
+                         (0, 3, 5, range(1, 11)), (4, 202, 273, (1, 2, 3, 4, 6, 7, 8)),
+                         (7, 300, 0, ()), (6, 206, 278, (4, 5, 7, 8, 10))])
         for pos, (section, heading, first, lines) in enumerate(sections):
             tab = prefix + str(section)
             top = 185 + 24 * pos if ja else 173 + 30 * pos
             tint = [1, .682, 0, 1] if ja else [.65, .65, 1, 1]
             caption = text(tab + "-label", f"#str_{base + heading}", rect(0, 0, 170, 24), tint, "right", 21)
-            first_control = f"jk-bind-{15 * section}-{game}" if lines and section != 6 else f"{prefix}input-{9 if section == 6 else 0}"
+            first_control = f"jk-bind-{15 * section}-{game}{suffix}" if lines and section != 6 else f"{prefix}input-{9 if section == 6 else 0}"
             entry = button(tab, rect(80 if ja else 120, top, 170, 24 if ja else 30), [caption], [
                 {"op": "setState", "values": {"jk.bindGroup": section}}, *change(0),
                 {"op": "focus", "control": first_control}])
-            layers.append(describe(entry, base + heading + 1, False))
+            layers.append(describe(entry, base + (201 if mp and section in (3, 5) else heading + 1), False))
             rows = []
-            if section == 7:
+            if mp and section == 7:
+                positions = (188, 216, 244, 258, 300, 328, 356, 370) if ja else (191, 211, 231, 251, 311, 331, 351, 371)
+                labels = (327, 306, 329, 304, 308, 314, 310, 312) if ja else (302, 304, 329, 308, 312, 314, 316, 318)
+                for i, (y, key) in enumerate(zip(positions, labels)):
+                    rows.append(preference(i, y, key, (303 if ja else 307) if i == 2 else None))
+            elif section == 7:
                 positions = (202, 216, 230, 258, 272, 286, 300, 328) if ja else (191, 211, 231, 251, 271, 311, 331, 351, 371)
                 rows.extend(preference(i, y, 302 + 2 * i) for i, y in enumerate(positions))
             elif section == 6:
@@ -1018,16 +1051,24 @@ def campaign_bindings(doc, root):
                 rows.append(preference(10, 202 if ja else 211, 323 if ja else 325))
             for row, line in enumerate(lines):
                 index = 15 * section + row
-                name = f"jk-bind-{index}-{game}"
+                name = f"jk-bind-{index}-{game}{suffix}"
                 width = 174 if ja else 151
-                key = f"#str_{base + first + row * 2}"
+                key = f"#str_{base + (heading if mp else first + row * 2)}"
                 caption = text(name + "-label", key, rect(0, 0, width, pitch), idle, "right", 16)
+                if mp:
+                    # Reuse the converter's localized MP labels. The row
+                    # sequence differs from the string bank in both games.
+                    doc.state[f"jk.label{index}"] = {"type": "string", "initial": ""}
+                    doc.bind(name + ".label", caption["id"], "text", _s(f"jk.label{index}"))
                 keys = text(name + "-keys", key, rect(width + 6, 0, width - 8, pitch), idle, "left", 16)
                 field = f"jk.keys{index}"
                 doc.state[field] = {"type": "string", "initial": ""}
                 doc.bind(name + ".keys", keys["id"], "text", _s(field))
-                box = rect(260 if ja else 305, (188 if ja else 171) + pitch * line, 340 if ja else 300, pitch)
-                rows.append(describe(button(name, box, [caption, keys], [{"op": "action", "action": "controlsBind"}]), base + first + row * 2 + 1))
+                y = (188 if ja else 171) + pitch * line
+                if mp and ja and ((section == 5 and row == 9) or (section == 6 and row >= 9)):
+                    y += 2
+                box = rect(260 if ja else 305, y, 340 if ja else 300, pitch)
+                rows.append(describe(button(name, box, [caption, keys], [{"op": "action", "action": "controlsBind"}]), (10000 + index if mp else base + first + row * 2 + 1)))
             panel = tab + "-panel"
             layers.append(group(panel, {**FULL, "display": keyword("none")}, rows))
             doc.bind(panel + ".show", panel, "display", _sel(_eq(_s("jk.bindGroup"), section), "block", "none"))
@@ -1040,7 +1081,13 @@ def campaign_bindings(doc, root):
         top = [("new", start, x[0], y), ("load", bar + 2, x[1], y),
                ("controls", bar + 4, x[2], y), ("settings", bar + 6, x[3], y),
                ("exit", bar + 8, 255 if ja else 115, 444)]
-        if ja:
+        if mp:
+            bank = 91211200 if ja else 90071200
+            top = [("play", bank, x[0], y), ("controls", bank + 4, x[2], y),
+                   ("settings", bank + 6, x[3], y), ("exit", bank + 8, 255 if ja else 115, 444)]
+            if ja:
+                top.append(("profile", 91211309, x[1], y))
+        elif ja:
             top.append(("back", 91210100, 59, 444))
         for route, key, left, line in top:
             name = prefix + route
@@ -1065,7 +1112,7 @@ def campaign_bindings(doc, root):
                 "role": "button", "label": f"#str_{key}", "states": states, "event": name}), key + 1, False))
 
         # Keep access to native device calibration outside Raven's tabs.
-        name = prefix + "devices"
+        name = f"jk{game}-bindings-devices{suffix}"
         layers.append(button(name, rect(410, 444, 210, 26), [
             text(name + "-label", "#str_200083", rect(0, 0, 210, 25), idle, size=21)], [
                 {"op": "setState", "values": {"jk.deviceTitle": game, "jk.bindTitle": 0}},
@@ -1453,6 +1500,7 @@ def setup_pages(doc, stock_nodes):
     doc.events["jk-reset-yes"] = [{"op": "call", "event": "jk-reset-hide"},
                                   {"op": "action", "action": "settingsDefaults"}]
     doc.events["onDeactivate"].append({"op": "call", "event": "jk-reset-hide"})
+    doc.state["jk.arena"] = {"type": "boolean", "initial": False}
     for route in ("new", "load", "controls", "exit", "back"):
         doc.events["jk-setup-" + route] = [{"op": "setState", "values": {"jk.route": route}},
                                            {"op": "action", "action": "back"}]
@@ -1553,8 +1601,15 @@ def setup_pages(doc, stock_nodes):
 
         x = (7, 170, 340, 502) if ja else (115, 245, 375, 505)
         y = 126 if ja else 115
-        button("new", start, start + 1, (x[0], y, 130, 24))
-        button("load", bar + 2, bar + 3, (x[1], y, 130, 24))
+        bank = 91211200 if ja else 90071200
+        for route, key, slot, arena in (("new", start, 0, False), ("load", bar + 2, 1, False),
+                                        ("play", bank, 0, True), ("profile", 91211309, 1, True)):
+            if not ja and route == "profile":
+                continue
+            button(route, key, key + 1, (x[slot], y, 130, 24), event="jk-setup-" + ("load" if slot else "new"))
+            nodes[-1]["properties"]["display"] = keyword("none")
+            doc.bind(prefix + route + ".scope", nodes[-1]["id"], "display",
+                     _sel(_s("jk.arena"), "block" if arena else "none", "none" if arena else "block"))
         button("controls", bar + 4, bar + 5, (x[2], y, 130, 24))
         nodes.extend([art(prefix + "current", "menu_buttonback", rect(x[3], y, 130, 24)),
                       caption(prefix + "setup", bar + 6, rect(x[3], y + 4, 130, 16), white)])

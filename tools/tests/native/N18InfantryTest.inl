@@ -2,6 +2,20 @@
 #include "src/game/jkx/jk3mp/ai/ActorState.h"
 
 namespace {
+constexpr bool InfantryRageIntervalsJK3MP( ) {
+	jkx::enhancementMP_t state;
+	if ( jkx::InfantryWeaponUntilJK3MP( 0, 400, state ) != 400 ) {
+		return false;
+	}
+	state.rageUntil	   = 100;
+	state.rageRecovery = 200;
+	return jkx::InfantryWeaponUntilJK3MP( 100, 401, state ) == 400 &&
+		   jkx::InfantryWeaponUntilJK3MP( 101, 401, state ) == 702 &&
+		   jkx::InfantryWeaponUntilJK3MP( 200, 401, state ) == 601;
+}
+
+static_assert( InfantryRageIntervalsJK3MP( ) );
+
 
 static_assert( jkx::InfantryRequestJK3MP( true, true, 100, 100, false ) == jkx::infantryRequest_t::Attack );
 static_assert( jkx::InfantryRequestJK3MP( false, true, 100, 100, false ) == jkx::infantryRequest_t::None );

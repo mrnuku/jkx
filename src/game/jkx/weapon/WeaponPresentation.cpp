@@ -267,12 +267,16 @@ void jkxWeaponPresentation::Fired( idActor &actor, const idDict &definition, boo
 		}
 	}
 	ClearChargePresentation( );
+	// Arena replicas consume the torso clip but do not execute the
+	// NPC's fire command. Send sound in its instance and flash in PVS.
+	const bool arenaNPC =
+		gameLocal.isServer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && actor.IsType( idAI::Type );
 	const char *sound = definition.GetString( alternate ? "snd_alt_fire" : "snd_fire" );
 	if ( sound[ 0 ] == '\0' ) {
 		sound = definition.GetString( "snd_fire" );
 	}
 	if ( sound[ 0 ] != '\0' ) {
-		actor.StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_WEAPON, 0, false, NULL );
+		actor.StartSoundShader( declManager->FindSound( sound, false ), SND_CHANNEL_WEAPON, 0, arenaNPC, NULL );
 	}
 	const char *effect = definition.GetString( alternate ? "fx_altmuzzleflash" : "fx_muzzleflash" );
 	if ( effect[ 0 ] == '\0' ) {
@@ -287,7 +291,8 @@ void jkxWeaponPresentation::Fired( idActor &actor, const idDict &definition, boo
 		return;
 	}
 	if ( effect[ 0 ] != '\0' ) {
-		gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, effect, false ), origin, axis );
+		gameLocal.PlayEffect( declManager->FindType( DECL_EFFECT, effect, false ), origin, axis, false, vec3_origin,
+							  arenaNPC );
 	}
 	const float radius = definition.GetFloat( "flashRadius", "0" );
 	if ( radius <= 0.0f || !g_muzzleFlash.GetBool( ) ) {

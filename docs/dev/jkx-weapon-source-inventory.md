@@ -2962,3 +2962,7 @@ Both SP g_combat DeathFX branches emit the CLASS_ATST pair at plus and minus 20 
 ### XL422 Controls and contact effects
 
 Academy MP PM_Weapon selects BOTH_ATTACK4 for a scoped disruptor shot before the usual weapon animation. Boba_FireDecide shares the torso request with ordinary infantry and grenadiers only on actual firing. A cancelled guided attempt still has no discharge. Refresh the humanoid library before checking scoped shots, a cancelled hard guided attempt and two-client infantry WEAPON_CUE and E11_LAUNCH at 2300 plus or minus 2 with damage 10. Keep profile credit pending that existing gate.
+
+### XL424 Arena controls and NPC playback
+
+Academy MP PM_Weapon scales discharge intervals for Rage and recovery. Preserve guided attempts, grenade windup and burst spacing. A baton swing sounds even on a miss. CG_FireWeapon corresponds to server sound and PVS muzzle events on NPC fire, without replica discharge. Check two clients for one remote cue per shot and E11_LAUNCH at 2300 plus or minus 2 with damage 10, scoped pose, baton miss and no shot on a cancelled guided attempt. Profile credit waits for jkx_npc_replication.py.

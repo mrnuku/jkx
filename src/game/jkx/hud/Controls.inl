@@ -26,7 +26,8 @@ void CampaignControlOptions( idUserInterface &gui ) {
 		return;
 	}
 	const bool	  academy = title == 3;
-	const idDict *page = gameLocal.FindEntityDefDict( academy ? "jk3/hud/controls_sp" : "jk2/hud/controls_sp", false );
+	const bool	  arena	  = gui.GetStateInt( "jk.arena" ) != 0;
+	const idDict *page = gameLocal.FindEntityDefDict( va( "jk%d/hud/controls_%s", title, arena ? "mp" : "sp" ), false );
 	if ( !page ) {
 		return;
 	}

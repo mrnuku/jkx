@@ -1110,6 +1110,7 @@ public:
     bool StartCampaignChapter(int chapter) { chapterStarts.push_back(chapter); return chapter >= 0; }
     void UpdateRetainedHome(); bool RetainedHomeInputBlocked() const; void RetainedHomeFrameEvent();
     void HandleRetainedSessionRequest(idUserInterface*, const char*);
+    void OpenClassicArenaPage(const idStr&);
     void OpenClassicCampaignPage(int, const idStr&);
     void OpenCampaignSelector(bool, bool = false, bool = false);
     std::vector<std::string> selected; int menus = 0;
@@ -2137,6 +2138,13 @@ int main() {
             rules.Set("page5_5_1_desc", "#str_91210910");
         }
         Session_PublishMultiplayerSummaries(page, &s);
+        panel("controls");
+        auto* controls = s.guiRetainedControls;
+        CHECK(s.guiActive == controls && controls && controls->State().GetBool("jk.arena"));
+        CHECK(controls->State().GetInt("jk.bindTitle") == (academy ? 3 : 2) && controls->named.back() == "jkBindings");
+        controls->SetStateString("jk.route", "play");
+        s.HandleRetainedSessionRequest(controls, "campaignMenu");
+        CHECK(s.guiActive == page && page->State().GetBool("play.academy") == academy);
         CHECK(state["play.classic"] == "1" && page->State().GetBool("play.academy") == academy &&
               state["play.page"] == "-1" && state["play.label23"] == (academy ? "Academy Play" : "Outcast Play"));
         if (academy) CHECK(state["play.label35"] == "Academy Solo");
@@ -7308,7 +7316,12 @@ def main() -> int:
         assert {k for k in events if k.startswith('jk-bind-') and k.endswith(f'-{title}')} == keys
         assert all(events[key] == [{'op': 'action', 'action': 'controlsBind'}] for key in keys)
     for branch, first in (('then', 'jk-bind-0-3'), ('else', 'jk-bind-30-2')):
-        assert controls_document['events']['jkBindings'][0][branch][-1]['control'] == first
+        for mode, suffix in (('then', 'mp'), ('else', '')):
+            assert controls_document['events']['jkBindings'][0][mode][0][branch][-1]['control'] == first + suffix
+    for title, counts in ((2, (10, 8, 12, 7, 7, 10, 5)), (3, (10, 11, 13, 7, 0, 10, 12))):
+        keys = {f'jk-bind-{15 * tab + i}-{title}mp' for tab, count in enumerate(counts) for i in range(count)}
+        assert {k for k in events if k.startswith('jk-bind-') and k.endswith(f'-{title}mp')} == keys
+        assert all(events[key] == [{'op': 'action', 'action': 'controlsBind'}] for key in keys)
     controls_publish = function_body(menu, 'void idSessionLocal::PublishRetainedControls(')
     assert controls_publish.index('gui->SetKeyBindingNames();') < controls_publish.index('retainedControlsCapture >= 0') < controls_publish.index('gui->StateChanged(')
     assert {name: action['arguments']['command'] for name, action in controls_document['actions'].items()
@@ -7785,7 +7798,7 @@ def main() -> int:
         'bool idSessionLocal::RetainedPauseIsStrogg(', 'void idSessionLocal::RetainedHomeFrameEvent(',
         'static bool Session_IsPlayerMod(', 'static void Session_CampaignGameDirs(', 'static bool Session_CampaignNeedsReload(',
         'static void Session_SelectModForCampaign(',
-        'static const char *Session_LoadFailureText(', 'void idSessionLocal::OpenClassicCampaignPage(', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
+        'static const char *Session_LoadFailureText(', 'void idSessionLocal::OpenClassicArenaPage(', 'void idSessionLocal::OpenClassicCampaignPage(', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
         'void idSessionLocal::BeginRetainedSubpage(', 'void idSessionLocal::UpdateRetainedSubpage(',
         'void idSessionLocal::PresentRetainedSubpage(',
         'bool idSessionLocal::RetainedSubpageEvent(', 'void idSessionLocal::MoveBlockedMenuPointer(',

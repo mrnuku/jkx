@@ -365,5 +365,5 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		return;
 	}
 	weaponPresentation.Fired( *this, *definition, alternate, muzzle, direction.ToMat3( ) );
-	spawnArgs.SetInt( "bobaWeaponUntil", now + profile.fireTime );
+	spawnArgs.SetInt( "bobaWeaponUntil", jkx::InfantryWeaponUntilJK3MP( now, profile.fireTime, jediEnhancementJK3MP ) );
 }

@@ -163,9 +163,7 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 	} else if ( stage.bolted ) {
 		fx += "ravenBolt ";
 	}
-	if ( stage.absoluteVelocity && stage.absoluteAccel ) {
-		fx += "ravenWorldMotion ";
-	}
+	fx += RunnerMotionDomain( stage.absoluteVelocity, stage.absoluteAccel );
 	if ( stage.sphere ) {
 		fx += va( "%s ( %g %g %g %g ) ", stage.radial ? "ravenRadial" : "ravenSphere", stage.radius[ 0 ],
 				  stage.radius[ 1 ], stage.height[ 0 ], stage.height[ 1 ] );
@@ -339,16 +337,21 @@ static bool ExportRunnerBeamTrail( assetSet_t &assets, const idStr &root, const 
 								   uint64_t &output, idList<idStr> &owned ) {
 	runnerStage_t beam[ 3 ], lights[ 2 ], bolts[ 2 ];
 	int			  count;
+	const bool	  arcsEnabled = idStr::Icmp( path, "env/yavin_force" ) != 0;
+	const char	 *lightGraph  = arcsEnabled ? "env/beam_lights" : "env/force_lights";
 	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", beam, count, work, true, false, true ) ||
 		 count != 3 || !beam[ 2 ].pointEmitter || beam[ 2 ].refCount || !beam[ 2 ].physics ||
-		 !beam[ 2 ].expensivePhysics || !beam[ 2 ].impactKills || beam[ 2 ].emitFx.Icmp( "env/beam_lights" ) ||
-		 !ReadRunnerGraph( assets, "effects/env/beam_lights.efx", lights, count, work ) || count != 2 ||
-		 !lights[ 0 ].light || !lights[ 1 ].play || lights[ 1 ].refCount != 1 ||
-		 lights[ 1 ].refs[ 0 ].Icmp( "env/beam_bolts" ) ||
-		 !RunnerSoundPulse( lights[ 1 ].count[ 0 ], lights[ 1 ].count[ 1 ] ) ||
-		 !ReadRunnerGraph( assets, "effects/env/beam_bolts.efx", bolts, count, work, false, false, true, false, false,
-						   false, false, true ) ||
-		 count != 2 ) {
+		 !beam[ 2 ].expensivePhysics || !beam[ 2 ].impactKills || beam[ 2 ].emitFx.Icmp( lightGraph ) ||
+		 !ReadRunnerGraph( assets, "effects/" + beam[ 2 ].emitFx + ".efx", lights, count, work ) ||
+		 count != ( arcsEnabled ? 2 : 1 ) || !lights[ 0 ].light ) {
+		return false;
+	}
+	if ( arcsEnabled &&
+		 ( !lights[ 1 ].play || lights[ 1 ].refCount != 1 || lights[ 1 ].refs[ 0 ].Icmp( "env/beam_bolts" ) ||
+		   !RunnerSoundPulse( lights[ 1 ].count[ 0 ], lights[ 1 ].count[ 1 ] ) ||
+		   !ReadRunnerGraph( assets, "effects/env/beam_bolts.efx", bolts, count, work, false, false, true, false, false,
+							 false, false, true ) ||
+		   count != 2 ) ) {
 		return false;
 	}
 	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
@@ -363,21 +366,27 @@ static bool ExportRunnerBeamTrail( assetSet_t &assets, const idStr &root, const 
 	idStr arcs			 = "effect " + name + "_bolts\n{\nsize 131072\n";
 	for ( int i = 0; i < 2; ++i ) {
 		if ( !beam[ i ].line || !beam[ i ].traceEnd || beam[ i ].refCount != 1 ||
-			 beam[ i ].refs[ 0 ].Icmp( "gfx/misc/whiteLine2" ) || !bolts[ i ].electricity || !bolts[ i ].traceEnd ||
-			 !bolts[ i ].traceOffset || bolts[ i ].refCount != 1 || bolts[ i ].refs[ 0 ].Icmp( beam[ i ].refs[ 0 ] ) ) {
+			 beam[ i ].refs[ 0 ].Icmp( "gfx/misc/whiteLine2" ) ||
+			 ( arcsEnabled && ( !bolts[ i ].electricity || !bolts[ i ].traceEnd || !bolts[ i ].traceOffset ||
+								bolts[ i ].refCount != 1 || bolts[ i ].refs[ 0 ].Icmp( beam[ i ].refs[ 0 ] ) ) ) ) {
 			return false;
 		}
 		RunnerLine( fx, beam[ i ], i, material, false, NULL, false, true );
-		RunnerLine( arcs, bolts[ i ], i, material, false, NULL, false, true );
+		if ( arcsEnabled ) {
+			RunnerLine( arcs, bolts[ i ], i, material, false, NULL, false, true );
+		}
 	}
 	arcs += "}\n";
 	// FxRunner's admission is shared by the two bolts. The light is
 	// unconditional, including when the optional child rolls zero.
-	const runnerStage_t &pulse = lights[ 1 ];
-	idStr				 trail = "effect " + name + "_lights\n{\nsize 300\n";
+	idStr trail = "effect " + name + "_lights\n{\nsize 300\n";
 	RunnerParticle( trail, lights[ 0 ], 0, material, false );
-	trail += va( "effect \"bolts\" { ravenBurst count %g,%g start %g,%g effect \"%s_bolts\" }\n}\n", pulse.count[ 0 ],
-				 pulse.count[ 1 ], pulse.delay[ 0 ] * 0.001f, pulse.delay[ 1 ] * 0.001f, name.c_str( ) );
+	if ( arcsEnabled ) {
+		const runnerStage_t &pulse = lights[ 1 ];
+		trail += va( "effect \"bolts\" { ravenBurst count %g,%g start %g,%g effect \"%s_bolts\" }\n", pulse.count[ 0 ],
+					 pulse.count[ 1 ], pulse.delay[ 0 ] * 0.001f, pulse.delay[ 1 ] * 0.001f, name.c_str( ) );
+	}
+	trail += "}\n";
 	const runnerStage_t &emitter = beam[ 2 ];
 	RunnerBurst( fx, emitter, "trail", 2 );
 	fx += va( "model { duration %g,%g ravenPointEmitter %g,%g %g,%g \"%s_lights\"\n", emitter.life[ 0 ] * 0.001f,
@@ -388,7 +397,7 @@ static bool ExportRunnerBeamTrail( assetSet_t &assets, const idStr &root, const 
 	fx += "start { ";
 	RunnerVector( fx, "velocity", emitter.velocity );
 	fx += "} } }\n}\n";
-	return PublishSceneMedia( name + "_bolts.fx", arcs.c_str( ), arcs.Length( ), output, owned ) &&
+	return ( !arcsEnabled || PublishSceneMedia( name + "_bolts.fx", arcs.c_str( ), arcs.Length( ), output, owned ) ) &&
 		   PublishSceneMedia( name + "_lights.fx", trail.c_str( ), trail.Length( ), output, owned ) &&
 		   media.Publish( true );
 }

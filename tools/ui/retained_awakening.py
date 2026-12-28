@@ -980,6 +980,10 @@ def awaken_frame(doc: dict, carves: dict | None = None) -> None:
             base = copy.deepcopy(child["properties"].get("transform") or transform())
             children[index] = awakening_band("band", top, top_ops if top else bottom_ops,
                                              [f for f in fullers if f[0] == ("top" if top else "bottom")], base, carves)
+            # Replacing the frame artwork must preserve the display value
+            # used by Classic visibility bindings on the controls page.
+            if "display" in child["properties"]:
+                children[index]["properties"]["display"] = child["properties"]["display"]
     light_index = next(i for i, c in enumerate(children) if c["id"] == "field-light")
     children.insert(light_index, haze())
     grid = find(root, "field-grid")

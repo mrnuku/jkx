@@ -37,8 +37,11 @@ static bool BindSceneImage( assetSet_t &assets, const idStr &member, idStr &path
 static bool PanelImage( assetSet_t &assets, const idStr &root, const char *suffix, const char *member,
 						const char *blend, const char *color, idStr &materials, uint64_t &work, uint64_t &output,
 						idList<idStr> &owned ) {
-	const idStr material = root + suffix;
-	idStr		path	 = "textures/" + material + ( idStr::CheckExtension( member, ".tga" ) ? ".tga" : ".jpg" );
+	const idStr material  = root + suffix;
+	const char *extension = idStr::CheckExtension( member, ".tga" )	  ? ".tga"
+							: idStr::CheckExtension( member, ".png" ) ? ".png"
+																	  : ".jpg";
+	idStr		path	  = "textures/" + material + extension;
 	if ( !BindSceneImage( assets, member, path, work, output, owned ) ) {
 		return false;
 	}

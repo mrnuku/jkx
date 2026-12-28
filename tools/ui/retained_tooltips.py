@@ -563,7 +563,7 @@ def with_tooltips(result: dict, *, touch: bool = False) -> dict:
             field = ident.split("-", 1)[1]
             owner = ("arena-" if field in ("wins", "warmuptime", "password") else "create-") + field
         # Classic input sliders publish retail descText in the footer.
-        if ident.startswith(("jk2-bindings-input-", "jk3-bindings-input-")) and control.get("detail") and result.get("detail"):
+        if ident.startswith(("jk2-bindings-input-", "jk3-bindings-input-", "jk2-bindings-arena-input-", "jk3-bindings-arena-input-")) and control.get("detail") and result.get("detail"):
             continue
         if owner in TOOLTIPS and ident not in in_modal:
             control["tooltip"] = TOOLTIPS[owner]

@@ -497,7 +497,7 @@ void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guid
 		const int clip = animator.GetAnim( punch == 2 ? "BOTH_MELEE2" : "BOTH_MELEE1" );
 		if ( clip ) {
 			animator.PlayAnim( ANIMCHANNEL_TORSO, clip, now, 0 );
-			spawnArgs.SetInt( "weaponUntil", now + 400 );
+			spawnArgs.SetInt( "weaponUntil", jkx::InfantryWeaponUntilJK3MP( now, 400, jediEnhancementJK3MP ) );
 			jkxWeaponMelee::PunchJK3MP( *this, eyes, viewAxis, punch );
 		}
 		return;
@@ -527,7 +527,7 @@ void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guid
 		fired |= jkx::ShootJK3MP( *this, *definition, weapon, alternate, profile, start, shot );
 	}
 	if ( fired ) {
-		spawnArgs.SetInt( "weaponUntil", now + profile.fireTime );
+		spawnArgs.SetInt( "weaponUntil", jkx::InfantryWeaponUntilJK3MP( now, profile.fireTime, jediEnhancementJK3MP ) );
 		weaponPresentation.Fired( *this, *definition, alternate, muzzle, direction.ToMat3( ) );
 	}
 }
@@ -571,8 +571,14 @@ bool jkxNPC::FireGrenadierJK3MP( idEntity *target ) {
 		ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, aim );
 	} else {
 		jkx::InfantryAttackPoseJK3MP( animator, weapon, alternate );
+		// CG_FireWeapon plays the baton swing even on a miss. The
+		// contact effect and impact sound belong to the victim.
+		if ( const idDict *definition = jkxWeaponFire::Definition( weapon ) ) {
+			weaponPresentation.Fired( *this, *definition, alternate, muzzle, viewAxis );
+		}
 		jkxWeaponFire::FireStunBatonMP( *this, eyes, viewAxis, viewAxis[ 0 ] );
-		spawnArgs.SetInt( "weaponUntil", now + jkxWeaponFire::Profile( *this, weapon, alternate ).fireTime );
+		const int interval = jkxWeaponFire::Profile( *this, weapon, alternate ).fireTime;
+		spawnArgs.SetInt( "weaponUntil", jkx::InfantryWeaponUntilJK3MP( now, interval, jediEnhancementJK3MP ) );
 	}
 	return true;
 }

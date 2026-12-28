@@ -1,5 +1,15 @@
 #include "src/game/jkx/ai/Locomotion.h"
 
+static_assert( jkx::CampaignGaitBlend( false, true, 64 ) == 100 );
+static_assert( jkx::CampaignGaitBlend( true, false, 64 ) == 100 );
+static_assert( jkx::CampaignGaitBlend( true, true, 64 ) == 0 );
+static_assert( jkx::CampaignGaitBlend( true, false, 0 ) == 0 );
+static_assert( jkx::SharesGaitRate( true, true, true, false ) );
+static_assert( jkx::SharesGaitRate( true, true, false, true ) );
+static_assert( !jkx::SharesGaitRate( true, false, true, true ) );
+static_assert( !jkx::SharesGaitRate( false, true, true, true ) );
+static_assert( !jkx::SharesGaitRate( true, true, false, false ) );
+
 static_assert( jkx::GaitSpeedOfAnimJK3SP( true, true, false, false, 0 ) == 75.0f );
 static_assert( jkx::GaitSpeedOfAnimJK3SP( false, true, false, false, 0 ) == 50.0f );
 static_assert( jkx::GaitSpeedOfAnimJK3SP( false, false, true, false, 0 ) == 173.0f );

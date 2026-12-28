@@ -1444,3 +1444,7 @@ RunnerImpact and ExportRunnerSplash bind contact children through native BSE rat
 Academy MP CheckExitRules diagnoses time, both team limits, duel wins and ordinary kills once at the queued end. Capture and active Power Duel elimination are silent. Raven d_powerDuelPrint initializes modificationCount. OpenJK tracks changes publicly. Preserve the release behavior. Check tied and final frames. Registration and server change handling remain partial.
 
 Of 68 tracked names, 62 have declarations and table entries. Collision owners still need individual Ghoul2 proxies and posed projectile and trace LOD checks. Match timing needs slow motion end recovery. Saber contact needs sv_fps extrapolation and cap checks. Terrain needs RMG route visibility checks.
+
+### XL424 Arena controls and NPC playback
+
+Both campaigns select the controlled humanoid's weapon and backward gait before applying the existing travel conversion. ControlCommand bypasses normal AI animation travel. PM_SetAnimFinal in Academy cuts the blend on reverse clips including BOTH_WALKBACK_STAFF. Match rate when a looping torso rejoins the same leg phase without changing attack channels. Still measure 64 ms contact and the previous 3.70 unit transient boot dip with jkx_npc_stride.py.
