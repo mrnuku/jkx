@@ -19,6 +19,17 @@ constexpr bool FreezeVehicleLockJK3MP( bool missed, bool frozen, bool refreshed 
 	return !refreshed && ( missed || frozen );
 }
 
+// FireVehicleWeapon leaves a lock intact through a rejected volley or a
+// shot from the other, unguided bank. Linked missiles share one lock.
+constexpr bool ConsumeVehicleLockJK3MP( bool homing, int launched ) {
+	return homing && launched != 0;
+}
+
+// CG_DrawRocketLocking selects the secondary clock only while charging alt.
+constexpr int VehicleLockBankJK3MP( int target, int charging ) {
+	return target == -1 ? 0 : charging == 2 ? 2 : 1;
+}
+
 constexpr float VehicleOriginHeightJK3( float feet ) {
 	return feet + 24.0f;
 }

@@ -148,6 +148,14 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 	}
 	materials +=
 		title + "/controls/unknownmap\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + fallback + "\ncolored\n}\n}\n";
+	if ( title == "jk3" ) {
+		idStr backdrop;
+		if ( !BindRetailArt( assets, owned, "menu/art/unknownmap_mp.jpg", backdrop, 4u * 1024u * 1024u ) ) {
+			return false;
+		}
+		materials += title + "/controls/unknownmap_mp\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + backdrop +
+					 "\ncolored\n}\n}\n";
+	}
 	return PublishGeneratedFile( "materials/" + title + "/controls.mtr", materials.c_str( ), materials.Length( ) );
 }
 

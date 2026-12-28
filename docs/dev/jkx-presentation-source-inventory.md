@@ -9660,3 +9660,13 @@ CG_General samples each cap before recentering a detached piece. Both MP clients
 Shared SP computed NPC orders reach AI_SetActor for firing, forced march, greetings, chatter and subtitles. Academy adds fire without animation, safe removal and Boba jet effects. NPC_BSRemove checks player visibility through later orders. Jet audio and paired loops stay separate from flight and fuel. Academy pose and skin overrides remain open.
 
 Release DLL matched the staged module. Passed 175 retained scene checks, 163 interaction checks, native RBSP and ICARUS fixtures, combat policy, saber sweep, Raven text and BSE math. Staged both banks and checked nine contact graphs, 22 declarations and 240 weighted triangles on 15 rigs. Pending Vulkan checks include password retries and cancellation, cuts during late joins, custom hilt contacts, safe removal across orders and scripted jets.
+
+### XL434 Connection and campaign effects
+
+Classic multiplayer restores the two connect.menu frames and UI_DrawConnectScreen rows at y130, 178, 210 and 306 in RmlUi. The selected server supplies the map and title. Native challenge and connect sends drive the request count, failover resets it and Escape reaches the active abort callback. Stock, unknown servers, pure waits and download progress retain native handling. The Academy master MOTD has no equivalent source here. Compared both MP connect.menu definitions and UI_DrawConnectScreen with connection failover b49f7328a and password handling 44e1d65a4. Both banks added six labels in each of four languages.
+
+Outcast Base now sends twelve STARTOFF tubes and two aimed ONESHOT blueSparks through the shared campaign fx_runner path. The native importer reads the authored 8/9/9 stages, including wave widths, independent rotation, randomized alpha and origin2. The burst shares explosion emission. Check 400 ms linking, immediate activation and 200 ms repeat overlap in play. The Post tripmine alias and the missing courtyard explode1 graph remain separate.
+
+Academy MP keeps a homing target through rejected volleys and unrelated shots. Linked launchers share it through the last launch before consuming it. Gauge selection follows the lock bank without extending the wire payload. Other vehicle effects still require independent checks.
+
+Release build and staged DLL digests agree. Passed 178 retained scene checks and 163 interaction checks, native RBSP, gait, seat aiming, combat policy, saber sweep, Raven text and BSE math. Pending live checks cover connection failover and cancellation, control release at low ceilings, Base tube timing and linked missiles under packet delay.

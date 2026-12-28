@@ -3819,21 +3819,6 @@ static bool ReadCampaignBeamTrain( const campaignEntity_t &input, mapScriptRunne
 	return true;
 }
 
-static void ReadCampaignTubeStage( const campaignEntity_t &input, mapScriptRunner_t &runner, int tubeStage,
-								   int &tubeEffectCount ) {
-	const entityString_t *effect = input.entities.Find( input.index, "fxFile" );
-	if ( effect == NULL || !input.entities.Equal( *effect, va( "kejim/tube%d", tubeStage ) ) || input.flags != 1 ||
-		 input.entities.Entity( input.index )->pairCount != 5 || input.entities.Find( input.index, "origin" ) == NULL ||
-		 fileSystem->ReadFile( va( "effects/jk2/base_tube%d.fx", tubeStage ), NULL ) <= 0 ) {
-		common->Warning( "jkxQ3Convert: deferred tube effect %d (unsupported settings or missing tube bundle)",
-						 input.index );
-		return;
-	}
-	runner.tubeEffectStage = tubeStage;
-	input.runners.entries.Append( runner );
-	++tubeEffectCount;
-}
-
 static bool ReadCampaignEffectAim( const campaignEntity_t &input, mapScriptRunner_t &runner ) {
 	float  aim[ 3 ];
 	idVec3 direction;
@@ -3847,7 +3832,7 @@ static bool ReadCampaignEffectAim( const campaignEntity_t &input, mapScriptRunne
 	return true;
 }
 
-static bool ReadCampaignFuelSmoke( const campaignEntity_t &input, mapScriptRunner_t &runner, int &tubeEffectCount ) {
+static bool ReadCampaignFuelSmoke( const campaignEntity_t &input, mapScriptRunner_t &runner, int &fuelEffectCount ) {
 	if ( input.flags != 1 || input.entities.Entity( input.index )->pairCount != 6 ) {
 		common->Warning( "jkxQ3Convert: invalid Post fuel smoke %d", input.index );
 		return false;
@@ -3864,12 +3849,12 @@ static bool ReadCampaignFuelSmoke( const campaignEntity_t &input, mapScriptRunne
 	runner.fuelPulseDelay = 200;
 	runner.fuelSmoke	  = true;
 	input.runners.entries.Append( runner );
-	++tubeEffectCount;
+	++fuelEffectCount;
 	return true;
 }
 
 static bool ReadCampaignFuelPulse( const campaignEntity_t &input, mapScriptRunner_t &runner, bool largeJet,
-								   int &tubeEffectCount ) {
+								   int &fuelEffectCount ) {
 	bool	   found;
 	const bool hasSoundSet = input.entities.Find( input.index, "soundSet" ) != NULL;
 	float	   jitter	   = 0;
@@ -3897,7 +3882,7 @@ static bool ReadCampaignFuelPulse( const campaignEntity_t &input, mapScriptRunne
 	runner.fuelPulseJitter = int( jitter );
 	runner.fuelPulseLarge  = largeJet;
 	input.runners.entries.Append( runner );
-	++tubeEffectCount;
+	++fuelEffectCount;
 	return true;
 }
 
@@ -3945,22 +3930,17 @@ static bool ReadCampaignWalkwayExplosion( const campaignEntity_t &input, mapScri
 	return true;
 }
 
-static bool ReadCampaignCoolantSteam( const campaignEntity_t &input, mapScriptRunner_t &runner, bool tubeBurst,
-									  int &tubeEffectCount, int &coolantSteamCount ) {
+static bool ReadCampaignCoolantSteam( const campaignEntity_t &input, mapScriptRunner_t &runner,
+									  int &coolantSteamCount ) {
 	bool				  found;
 	const entityString_t *effect = input.entities.Find( input.index, "fxFile" );
-	const bool			  jet	 = effect != NULL && input.entities.Equal( *effect, "pressurized_steam" );
+	const bool			  jet	 = effect && input.entities.Equal( *effect, "pressurized_steam" );
+	const char			 *bundle = jet ? "effects/jk2/base_pressurized_steam.fx" : "effects/jk2/base_coolant.fx";
 	char				  target[ 64 ];
-	const bool	validEffect = effect != NULL && ( tubeBurst ? input.entities.Equal( *effect, "blueSparks" )
-															: jet || input.entities.Equal( *effect, "env/coolant" ) );
-	const char *bundle = tubeBurst ? "effects/jk2/base_tube_burst.fx"
-								   : ( jet ? "effects/jk2/base_pressurized_steam.fx" : "effects/jk2/base_coolant.fx" );
-	if ( !validEffect || input.flags != ( tubeBurst ? 2 : ( jet ? 0 : 1 ) ) ||
+	if ( !effect || ( !jet && !input.entities.Equal( *effect, "env/coolant" ) ) || input.flags != ( jet ? 0 : 1 ) ||
 		 input.entities.Entity( input.index )->pairCount != ( jet ? 5 : 6 ) ||
 		 !RunnerText( input.entities, input.index, "target", target, sizeof( target ) ) || target[ 0 ] == '\0' ||
-		 ( tubeBurst && input.entities.Find( input.index, "origin" ) == NULL ) ||
-		 fileSystem->ReadFile( bundle, NULL ) <= 0 ||
-		 ( tubeBurst && declManager->FindType( DECL_EFFECT, "effects/jk2/base_tube_burst", false ) == NULL ) ) {
+		 fileSystem->ReadFile( bundle, NULL ) <= 0 ) {
 		common->Warning( "jkxQ3Convert: deferred aimed effect %d (unsupported settings or missing bundle)",
 						 input.index );
 		return true;
@@ -3983,7 +3963,7 @@ static bool ReadCampaignCoolantSteam( const campaignEntity_t &input, mapScriptRu
 	}
 	float				  aim[ 3 ];
 	const entityString_t *targetClass = input.entities.Find( targetIndex, "classname" );
-	if ( targetClass == NULL || !input.entities.Equal( *targetClass, tubeBurst ? "target_position" : "info_notnull" ) ||
+	if ( targetClass == NULL || !input.entities.Equal( *targetClass, "info_notnull" ) ||
 		 !input.entities.Vector( targetIndex, "origin", aim, found ) || !found ) {
 		common->Warning( "jkxQ3Convert: invalid aimed effect %d target '%s'", input.index, target );
 		return false;
@@ -3995,14 +3975,9 @@ static bool ReadCampaignCoolantSteam( const campaignEntity_t &input, mapScriptRu
 	}
 	const idMat3 axis = direction.ToAngles( ).ToMat3( );
 	memcpy( runner.aimedEffectAxis, axis.ToFloatPtr( ), sizeof( runner.aimedEffectAxis ) );
-	runner.tubeBurst = tubeBurst;
-	if ( tubeBurst ) {
-		++tubeEffectCount;
-	} else {
-		runner.coolantSteam		   = jet ? 2 : 1;
-		runner.coolantSteamStartOn = input.flags == 0;
-		++coolantSteamCount;
-	}
+	runner.coolantSteam		   = jet ? 2 : 1;
+	runner.coolantSteamStartOn = input.flags == 0;
+	++coolantSteamCount;
 	input.runners.entries.Append( runner );
 	return true;
 }
@@ -4386,7 +4361,7 @@ struct campaignImport_t {
 	int						   podDoorCount			= 0;
 	int						   mouseSpawnerCount	= 0;
 	int						   fixedBeamCount		= 0;
-	int						   tubeEffectCount		= 0;
+	int						   fuelEffectCount		= 0;
 	int						   coolantSteamCount	= 0;
 	int						   hallSteamCount		= 0;
 	int						   beamTrainCount		= 0;
@@ -4623,9 +4598,7 @@ struct campaignReader_t {
 	bool				  walkwayTrail		= false;
 	bool				  coreBeam			= false;
 	bool				  refTag			= false;
-	int					  tubeStage			= 0;
 	const char			 *walkwayExplosion	= NULL;
-	bool				  tubeBurst			= false;
 	bool				  fuelSmoke			= false;
 	bool				  largeJet			= false;
 	bool				  fuelPulse			= false;
@@ -4816,15 +4789,6 @@ void campaignReader_t::ClassifyEffects( ) {
 	coreBeam  = index == 76 && classname != NULL && pointName != NULL &&
 				scene.entities.Equal( *classname, "fx_runner" ) && scene.entities.Equal( *pointName, "info_beam_one" );
 	refTag	  = classname != NULL && scene.entities.Equal( *classname, "ref_tag" );
-	tubeStage = 0;
-	if ( classname != NULL && scene.entities.Equal( *classname, "fx_runner" ) && pointName != NULL ) {
-		for ( int stage = 1; stage <= 3; ++stage ) {
-			if ( scene.entities.Equal( *pointName, va( "tube_level%d", stage ) ) ) {
-				tubeStage = stage;
-				break;
-			}
-		}
-	}
 	const entityString_t *fx =
 		scene.firstWalkwayPost && pointName && classname && scene.entities.Equal( *classname, "fx_runner" )
 			? scene.entities.Find( index, "fxFile" )
@@ -4841,8 +4805,6 @@ void campaignReader_t::ClassifyEffects( ) {
 			walkwayExplosion = "effects/jk2/thermal_explosion.fx";
 		}
 	}
-	tubeBurst		  = classname != NULL && scene.entities.Equal( *classname, "fx_runner" ) && pointName != NULL &&
-						scene.entities.Equal( *pointName, "tubes_explode" );
 	fuelSmoke		  = fx && scene.entities.Equal( *fx, "black_smoke2" );
 	largeJet		  = fx && scene.entities.Equal( *fx, "env/mini_flamejet" );
 	fuelPulse		  = largeJet || ( fx && scene.entities.Equal( *fx, "env/mini_flamejet2" ) );
@@ -4976,9 +4938,8 @@ campaignStep_t campaignReader_t::Admit( ) {
 		 !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail && !wall && !smallShield &&
 		 !largeShield && !bacta && !goggles && !floorStation && !gravityModel && !placedModel && !radarDish && !cargo &&
 		 !ammoRack && !gunRack && !securityCamera && !coolantSteam && !hallSteam && !fuelPulse && !fuelSmoke &&
-		 !tubeBurst && walkwayExplosion == NULL && tubeStage == 0 && !beamTrain && !mouseSpawner && !gonk &&
-		 !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-		 !crystalPod && navGoalSize == 0 &&
+		 walkwayExplosion == NULL && !beamTrain && !mouseSpawner && !gonk && !outcastDroid && !creature &&
+		 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
@@ -5338,23 +5299,19 @@ campaignStep_t campaignReader_t::ReadEffects( const campaignEntity_t &input ) {
 		}
 		return STEP_DONE;
 	}
-	if ( tubeStage != 0 ) {
-		ReadCampaignTubeStage( input, runner, tubeStage, scene.tubeEffectCount );
-		return STEP_DONE;
-	}
 	if ( fuelSmoke || fuelPulse || hallSteam ) {
 		if ( !ReadCampaignEffectAim( input, runner ) ) {
 			return STEP_ERROR;
 		}
 	}
 	if ( fuelSmoke ) {
-		if ( !ReadCampaignFuelSmoke( input, runner, scene.tubeEffectCount ) ) {
+		if ( !ReadCampaignFuelSmoke( input, runner, scene.fuelEffectCount ) ) {
 			return STEP_ERROR;
 		}
 		return STEP_DONE;
 	}
 	if ( fuelPulse ) {
-		if ( !ReadCampaignFuelPulse( input, runner, largeJet, scene.tubeEffectCount ) ) {
+		if ( !ReadCampaignFuelPulse( input, runner, largeJet, scene.fuelEffectCount ) ) {
 			return STEP_ERROR;
 		}
 		return STEP_DONE;
@@ -5371,8 +5328,8 @@ campaignStep_t campaignReader_t::ReadEffects( const campaignEntity_t &input ) {
 		}
 		return STEP_DONE;
 	}
-	if ( coolantSteam || tubeBurst ) {
-		if ( !ReadCampaignCoolantSteam( input, runner, tubeBurst, scene.tubeEffectCount, scene.coolantSteamCount ) ) {
+	if ( coolantSteam ) {
+		if ( !ReadCampaignCoolantSteam( input, runner, scene.coolantSteamCount ) ) {
 			return STEP_ERROR;
 		}
 		return STEP_DONE;
@@ -6497,7 +6454,7 @@ void campaignImport_t::Report( ) const {
 						janCount - cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
 						baseAmbushGuardCount - sentryCount - squadCount - baseSecurityCount - fixedBeamCount -
 						mouseSpawnerCount - beamTrainCount - movingBeamCount - coolantSteamCount - hallSteamCount -
-						tubeEffectCount - shieldPickupCount - bactaPickupCount - floorStationCount - securityCount -
+						fuelEffectCount - shieldPickupCount - bactaPickupCount - floorStationCount - securityCount -
 						loosePickupCount,
 					deferred );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
@@ -6521,7 +6478,7 @@ void campaignImport_t::Report( ) const {
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 shield pickups\n", shieldPickupCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 loose battery and blaster ammo pickups\n", loosePickupCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 squad actors\n", squadCount );
-	common->Printf( "jkxQ3Convert: prepared %d native JK2 Base tube effects\n", tubeEffectCount );
+	common->Printf( "jkxQ3Convert: prepared %d native fuel effects\n", fuelEffectCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 coolant steam emitters\n", coolantSteamCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 hall steam emitters\n", hallSteamCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
@@ -13019,113 +12976,6 @@ static void ExportJK2CrystalBreak( const char *base ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "jkxQ3Convert: JK2 crystal break effect export failed" );
-}
-
-static void ExportJK2BaseTubeEffects( const char *base ) {
-	const idStr image		= "textures/jk2/base_tube_flare.jpg";
-	const idStr material	= "materials/jk2/base_tubes.mtr";
-	const idStr outputs[]	= { image,
-								material,
-								"effects/jk2/base_tube1.fx",
-								"effects/jk2/base_tube2.fx",
-								"effects/jk2/base_tube3.fx",
-								"effects/jk2/base_tube_burst.fx" };
-	const int	outputCount = sizeof( outputs ) / sizeof( outputs[ 0 ] );
-	for ( int i = 0; i < outputCount; ++i ) {
-		if ( fileSystem->ReadFile( outputs[ i ], NULL ) >= 0 ||
-			 fileSystem->ReadFile( outputs[ i ] + ".pending", NULL ) >= 0 ) {
-			common->Warning( "jkxQ3Convert: tube effect bundle output already exists" );
-			return;
-		}
-	}
-	assetSet_t			  assets;
-	assetReference_t	  source;
-	idList<unsigned char> bytes;
-	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/effects/whiteflare.jpg", source ) ||
-		 !assets.Read( source, bytes, 1024u * 1024u ) ) {
-		common->Warning( "jkxQ3Convert: missing retail tube flare image" );
-		return;
-	}
-	idStr		binding		 = image;
-	const int	firstOutput	 = ReuseRetailImage( source, bytes, binding ) ? 1 : 0;
-	const idStr materialText = "jkx/tubes/flare\n{\ntranslucent\nnoShadows\ntwoSided\n"
-							   "{\nblend add\nmap " +
-							   binding + "\nclamp\nvertexColor\n}\n}\n";
-	// Retain the authored line extents and four offsets. Native linear envelopes
-	// approximate Raven's wave animation.
-	const int starts[]			= { 0, -8, -18 };
-	const int lengths[]			= { 50, 66, 86 };
-	const int offsets[ 4 ][ 2 ] = { { 8, 0 }, { -8, 0 }, { 0, -8 }, { 0, 8 } };
-	idStr	  effectTexts[ 3 ];
-	for ( int i = 0; i < 3; ++i ) {
-		idStr	   &effectText = effectTexts[ i ];
-		const char *tint = i == 0 ? "1,1,1" : "0.35,0.8,1";
-		effectText += va( "effect effects/jk2/base_tube%d\n{\nsize 128\n", i + 1 );
-		for ( int j = 0; j < 4; ++j ) {
-			const int y = offsets[ j ][ 0 ];
-			const int z = offsets[ j ][ 1 ];
-			effectText += va( "spawner \"line%d\" { count 1,1\n"
-							  "line { duration 0.5,0.5 blend add material \"jkx/tubes/flare\"\n"
-							  "start { position { point %d,%d,%d } length { point %d,0,0 } size { point %d }"
-							  " tint { point %s } fade { point 0.8 } }\n"
-							  "motion { fade { envelope linear } } end { fade { point 0.25 } }\n}\n}\n",
-							  j, starts[ i ], y, z, lengths[ i ], i + 2, tint );
-			const int center = starts[ i ] + lengths[ i ] / 2;
-			effectText +=
-				va( "spawner \"flare%d\" { count 1,1\n"
-					"sprite { duration 0.5,0.5 blend add material \"jkx/tubes/flare\"\n"
-					"start { position { point %d,%d,%d } size { point %d,%d } tint { point %s } fade { point 0.8 } }\n"
-					"motion { fade { envelope linear } } end { fade { point 0.25 } }\n}\n}\n",
-					j, center, y, z, 6 + i * 4, 6 + i * 4, tint );
-		}
-		effectText += "}\n";
-	}
-	static const char burstText[] =
-		"effect effects/jk2/base_tube_burst\n{\nsize 448\n"
-		"spawner \"trails\" { count 30,30\n"
-		"line { duration 1,1.5 blend add material \"jkx/tubes/flare\" gravity 0.19,0.57\n"
-		"start { velocity { box 180,-80,-80,350,80,80 } length { box 9,0,0,14,0,0 }"
-		" size { box 0.5,1 } tint { point 0.5,0.65,1 } fade { point 0.8 } }\n"
-		"motion { size { envelope linear } length { envelope linear } fade { envelope linear } }\n"
-		"end { length { point 1,0,0 } size { point 0.2 } fade { point 0 } }\n}\n}\n"
-		"spawner \"flare\" { count 6,6\n"
-		"sprite { duration 0.15,0.3 blend add material \"jkx/tubes/flare\"\n"
-		"start { velocity { box 40,-35,-35,100,35,35 } size { box 4,4,8,8 }"
-		" tint { point 0.35,0.8,1 } fade { point 0.8 } }\n"
-		"motion { fade { envelope linear } } end { fade { point 0 } }\n}\n}\n}\n";
-	const void *data[]	= { bytes.Ptr( ),
-							materialText.c_str( ),
-							effectTexts[ 0 ].c_str( ),
-							effectTexts[ 1 ].c_str( ),
-							effectTexts[ 2 ].c_str( ),
-							burstText };
-	const int	sizes[] = { bytes.Num( ),
-							materialText.Length( ),
-							effectTexts[ 0 ].Length( ),
-							effectTexts[ 1 ].Length( ),
-							effectTexts[ 2 ].Length( ),
-							sizeof( burstText ) - 1 };
-	int			written = firstOutput;
-	while ( written < outputCount && PublishGeneratedFile( outputs[ written ], data[ written ], sizes[ written ] ) ) {
-		++written;
-	}
-	bool valid = written == outputCount && DeclManager_RegisterFile( material, DECL_MATERIAL );
-	for ( int i = 2; valid && i < outputCount; ++i ) {
-		idStr name = outputs[ i ];
-		name.StripFileExtension( );
-		const idDecl *decl = DeclManager_RegisterFile( outputs[ i ], DECL_EFFECT )
-								 ? declManager->FindType( DECL_EFFECT, name, false )
-								 : NULL;
-		valid = decl != NULL && decl->GetState( ) != DS_DEFAULTED;
-	}
-	if ( !valid ) {
-		for ( int i = firstOutput; i < written; ++i ) {
-			fileSystem->RemoveFileChecked( outputs[ i ] );
-		}
-		common->Warning( "jkxQ3Convert: cannot publish native tube effect bundle" );
-		return;
-	}
-	common->Printf( "jkxQ3Convert: exported three native JK2 Base tube stages and spark burst\n" );
 }
 
 static void ExportJK2PostFuelJets( const char *base ) {

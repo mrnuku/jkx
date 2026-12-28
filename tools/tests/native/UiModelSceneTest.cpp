@@ -679,6 +679,25 @@ static void ClassicRuntime( const char *path ) {
 				   effects.actions.front( ).action == "createSoloExit",
 			   "Only second Solo Next requests a local start and Exit routes to confirmation" );
 	}
+	if ( std::string( path ).ends_with( "connect.rui" ) ) {
+		Viewport view;
+		view.width	= 1280;
+		view.height = 720;
+		Runtime::EventEffects effects;
+		std::string			  error;
+		for ( int title = 2; title <= 3; ++title ) {
+			const double now = title;
+			Check( runtime.SetState( { { "jk.bindTitle", double( title ) },
+									   { "connect.map", std::string( "MP" ) },
+									   { "connect.endpoint", std::string( "localhost" ) },
+									   { "connect.phase", std::string( "Challenge" ) },
+									   { "status", std::string( "Retry" ) } },
+									 error, now ) &&
+					   runtime.Frame( view, now ) && runtime.RunEvent( "onBack", now + .1, effects, error ) &&
+					   effects.actions.size( ) == 1 && effects.actions.front( ).action == "connectAbort",
+				   "Classic connection uses the session abort callback" );
+		}
+	}
 	if ( std::string( path ).ends_with( "msgbox.rui" ) && std::string( path ).find( "touch" ) == std::string::npos ) {
 		Viewport view;
 		view.width	= 1280;

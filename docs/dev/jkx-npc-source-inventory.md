@@ -6545,3 +6545,9 @@ The staged Vulkan converter published 5,005 arena actor files. SpecialistJobs pa
 Shared SP computed NPC orders reach AI_SetActor for firing, forced march, greetings, chatter and subtitles. Academy adds fire without animation, safe removal and Boba jet effects. NPC_BSRemove checks player visibility through later orders. Jet audio and paired loops stay separate from flight and fuel. Academy pose and skin overrides remain open.
 
 Release DLL matched the staged module. Passed 175 retained scene checks, 163 interaction checks, native RBSP and ICARUS fixtures, combat policy, saber sweep, Raven text and BSE math. Staged both banks and checked nine contact graphs, 22 declarations and 240 weighted triangles on 15 rigs. Pending Vulkan checks include password retries and cancellation, cuts during late joins, custom hilt contacts, safe removal across orders and scripted jets.
+
+### XL434 Connection and campaign effects
+
+Both campaigns scale direct NPC input by the largest command axis. Grounded backwards running slows only in Outcast. Grounded humanoids retry standing under clearance and hand back the crouch hull on release. Academy keeps crouched idle and suppresses stalled strides after one second while physics continues. Airborne momentum and pilot ownership stay separate. Ankle drift and remote pose measurements remain open. Compared Outcast bg_pmove.cpp at 85f5846 and Academy bg_pmove.cpp at d71d53e. Check ankle contacts with jkx_npc_stride.py.
+
+Release build and staged DLL digests agree. Passed 178 retained scene checks and 163 interaction checks, native RBSP, gait, seat aiming, combat policy, saber sweep, Raven text and BSE math. Pending live checks cover connection failover and cancellation, control release at low ceilings, Base tube timing and linked missiles under packet delay.

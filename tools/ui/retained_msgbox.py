@@ -200,6 +200,35 @@ def _retry(doc, academy):
     return root
 
 
+def connection_document() -> dict:
+    """UI_DrawConnectScreen paints the opaque miniFrame before the status rows."""
+    doc = Document("jkx.connect")
+    doc.state["jk.bindTitle"] = {"type": "number", "initial": 0}
+    doc.session("connectAbort", "connectAbort")
+    doc.events["onBack"] = [{"op": "action", "action": "connectAbort"}]
+    layers = [picture("connect-frame", "", {**FULL, "pointer-events": keyword("none")}, fit="fill")]
+    doc.bind("connect.frame", "connect-frame", "image", _sel(_eq(_s("jk.bindTitle"), 3),
+             "q4-decl/jk3/controls/unknownmap_mp", "q4-decl/jk2/controls/unknownmap"))
+    # Q4 has no global master MOTD in this handshake. Do not substitute
+    # a cached server's greeting. Keep the PC layout in the 640 by 480 frame.
+    for slot, y in (("map", 130), ("endpoint", 178), ("phase", 210), ("status", 306)):
+        key = "connect." + slot if slot != "status" else slot
+        doc.state[key] = {"type": "string", "initial": ""}
+        for shadow in ([True, False] if slot in ("endpoint", "phase") else [False]):
+            name = "connect-" + slot + ("-shadow" if shadow else "")
+            offset = 2 * U if shadow else 0
+            ink = [0, 0, 0, 1] if shadow else [1, 1, 1, 1]
+            layers.append(label(name, PLACEHOLDER, {
+                **absolute(12 + offset, y * U + offset, CANVAS_W - 24, 156 if slot == "status" else 44),
+                **typeface("profont", 24, 33, ink), "text-align": keyword("center"),
+                "white-space": keyword("pre-wrap"), "overflow": keyword("hidden")}))
+            doc.bind(name + ".text", name, "text", _s(key))
+    page = group("connect-page", {**absolute(top=0, width=CANVAS_W, height=720),
+                 "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2)}, layers)
+    return fit_narrow(doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1]),
+                       "font-family": font("marine"), "font-size": length(16), "color": colour([1]*4)}, [page])))
+
+
 def message_box_document() -> dict:
     doc = Document("openq4.msgbox")
     for name in ("title", "message", "left", "right", "mid", "str_entry"):

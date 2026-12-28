@@ -414,7 +414,7 @@ void jkxMount::SendGaugesJK3MP( int clientNum ) {
 				 pilotLife,
 				 state.lock,
 				 spawnArgs.GetInt( "rocketLockTime" ),
-				 spawnArgs.GetInt( "chargingBank" ),
+				 jkx::VehicleLockBankJK3MP( state.lock, spawnArgs.GetInt( "chargingBank" ) ),
 				 spawnArgs.GetBool( "rocketLockFrozen" ) };
 	}
 	if ( clientNum >= 0 ? lock.MatchesGauges( state ) : lock.Changed( pilotLock ) ) {
@@ -479,7 +479,8 @@ bool jkxMount::DisplayLockJK3MP( int &bank, int &start, bool &frozen ) const {
 		return false;
 	}
 	if ( gameLocal.isServer ) {
-		bank   = spawnArgs.GetInt( "chargingBank" );
+		bank =
+			jkx::VehicleLockBankJK3MP( spawnArgs.GetInt( "rocketTarget", "-1" ), spawnArgs.GetInt( "chargingBank" ) );
 		start  = spawnArgs.GetInt( "rocketLockTime" );
 		frozen = spawnArgs.GetBool( "rocketLockFrozen" );
 		return bank == 1 || bank == 2;

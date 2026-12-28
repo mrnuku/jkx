@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer shows each game’s connection screen and request count. Refresh Classic controls for both titles.
+- Directly controlled campaign characters respond to partial movement input. Academy vehicles keep missile locks when a volley fails to launch.
+- Reconvert Kejim Base to use authored tube effects and spark bursts.
 - Classic server password retries now use the Outcast and Academy dialogs. Academy adds its original Cancel button.
 - Multiplayer saber contacts now use the original sparks, smoke and impact sounds. Refresh both titles’ deployable effects and character markers.
 - Campaign actors respond to more scripted orders, including Academy’s safe removal and Boba Fett’s jet effects.

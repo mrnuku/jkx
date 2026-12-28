@@ -8,6 +8,14 @@ static_assert( jkx::DuckWishSpeed( 300, 300, true, true ) == 150 );
 static_assert( jkx::DuckWishSpeed( 60, 300, true, true ) == 60 );
 static_assert( jkx::DuckWishSpeed( 300, 300, false, true ) == 300 );
 static_assert( jkx::DuckWishSpeed( 300, 300, true, false ) == 300 );
+static_assert( jkx::NpcCommandScaleSP( 127, 0, 0 ) == 0 );
+// Partial 30/40 input is a 40-unit command, not 50 units diagonally.
+static_assert( jkx::NpcCommandScaleSP( 127, 40, 50 ) * 50 == 40 );
+static_assert( jkx::NpcCommandScaleSP( 254, 127, 127 ) == 2 );
+static_assert( jkx::ControlledSpeedSP( false, 300, true, false, true ) == 225 );
+static_assert( jkx::ControlledSpeedSP( true, 300, true, false, true ) == 300 );
+static_assert( jkx::ControlledSpeedSP( false, 300, true, true, true ) == 300 );
+static_assert( jkx::ControlledSpeedSP( false, 300, true, false, false ) == 300 );
 
 static_assert( jkx::CampaignGaitBlend( false, true, 64 ) == 100 );
 static_assert( jkx::CampaignGaitBlend( true, false, 64 ) == 100 );

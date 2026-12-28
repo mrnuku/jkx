@@ -378,6 +378,38 @@ static bool ExportRunnerPool( assetSet_t &assets, const idStr &root, const char 
 		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
+static bool ExportRunnerTube( assetSet_t &assets, const idStr &root, const char *path, uint64_t &work, uint64_t &output,
+							  idList<idStr> &owned ) {
+	runnerStage_t stages[ 9 ];
+	int			  count;
+	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, false, false, true ) ||
+		 !count ) {
+		return false;
+	}
+	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
+	if ( !media.Image( "_flare", "gfx/effects/whiteflare.jpg" ) ) {
+		return false;
+	}
+	const idStr material = root + "_flare";
+	media.effects		 = "effect effects/" + root + "\n{\nsize 128\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( !RunnerTubeStage( count, i, stage.line ) || stage.sound || stage.light || stage.refCount != 1 ||
+			 stage.refs[ 0 ].Icmp( "gfx/effects/whiteFlare" ) ) {
+			return false;
+		}
+		if ( stage.line ) {
+			// Raven's origin2 is local to the emitter, not to the start
+			// point. Preserve both offsets through the runner's UP axis.
+			RunnerLine( media.effects, stage, i, material, false, NULL, false, true );
+		} else {
+			RunnerParticle( media.effects, stage, i, material, false );
+		}
+	}
+	media.effects += "}\n";
+	return media.Publish( true );
+}
+
 // Catalog only the graphs referenced by fx_runner entities. An
 // unsupported declaration can still own targets or deal radius damage.
 static bool ExportRunnerMedia( const char *base, const entityView_t &entities, assetSet_t &assets, const char *stem,
@@ -411,6 +443,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		MOVING_MODEL,
 		CHUNK_BURST,
 		METEOR,
+		TUBE,
 		SPLASH
 	};
 
@@ -555,7 +588,10 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/hevil_bolt", BOLT, false, true, true },
 												{ "env/tasbolt", BOLT, false, true, true },
 												{ "env/tasbolt1", BOLT, false, true, true },
-												{ "env/fire_wall", EXPLOSION, true, false, true } };
+												{ "env/fire_wall", EXPLOSION, true, false, true },
+												{ "kejim/tube1", TUBE, true, false, true },
+												{ "kejim/tube2", TUBE, true, false, true },
+												{ "kejim/tube3", TUBE, true, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -601,6 +637,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			switch ( entry.graph ) {
 				case SPLASH:
 					ok = ExportRunnerSplash( assets, root, entry.path, work, output, owned );
+					break;
+				case TUBE:
+					ok = ExportRunnerTube( assets, root, entry.path, work, output, owned );
 					break;
 				case METEOR:
 					ok = ExportRunnerMeteor( base, assets, root, entry.path, work, output, owned );

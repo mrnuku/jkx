@@ -100,6 +100,24 @@ bool jkxNPC::UpdateMoveIntent( idVec3 &delta ) {
 	return false;
 }
 
+static float ResultSpeedSP( const idPhysics_Monster &physics ) {
+	return !physics.IsAtRest( ) && gameLocal.msec > 0 ? ( physics.GetMoveDelta( ).Length( ) / gameLocal.msec ) * 1000.0f
+													  : 0.0f;
+}
+
+static bool UpdateGaitStallJK3SP( idDict &args, const idPhysics_Monster &physics, bool eligible ) {
+	const int  previous = args.GetInt( "gaitStallStart", "-1" );
+	const int  since   = eligible ? jkx::GaitStallStartJK3SP( gameLocal.time, previous, ResultSpeedSP( physics ) ) : -1;
+	const bool stalled = jkx::GaitStalledJK3SP( gameLocal.time, since, physics.OnGround( ) );
+	if ( since != previous ) {
+		args.SetInt( "gaitStallStart", since );
+	}
+	if ( stalled != args.GetBool( "gaitStalled" ) ) {
+		args.SetBool( "gaitStalled", stalled );
+	}
+	return stalled;
+}
+
 bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	const bool arena = gameLocal.isMultiplayer;
 	const bool campaign = !arena && GetGameTitle( ) == jkx::GAME_JK3;
@@ -107,8 +125,6 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	// steering even when Legs_Idle no longer supplies a translating clip.
 	bool idleStride = false;
 	if ( campaign ) {
-		const int	now		 = gameLocal.time;
-		const int	previous = spawnArgs.GetInt( "gaitStallStart", "-1" );
 		const char *clip	 = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 		const bool	wasIdle	 = spawnArgs.GetBool( "gaitStalled" );
 		const bool	idle	 = !idStr::Cmpn( clip, "idle", 4 ) || !idStr::Cmpn( clip, "BOTH_STAND", 10 );
@@ -118,17 +134,7 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 							   !aifl.action && !aifl.scripted && !marchHeld && CanMove( ) &&
 							   !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) &&
 							   ( ( move.fl.allowAnimMove && ForwardGaitAlias( clip ) ) || ( wasIdle && idle ) );
-		const float speed	 = eligible && !physicsObj.IsAtRest( ) && gameLocal.msec > 0
-								   ? ( physicsObj.GetMoveDelta( ).Length( ) / gameLocal.msec ) * 1000.0f
-								   : 0.0f;
-		const int	since	 = eligible ? jkx::GaitStallStartJK3SP( now, previous, speed ) : -1;
-		const bool	stalled	 = jkx::GaitStalledJK3SP( now, since, physicsObj.OnGround( ) );
-		if ( since != previous ) {
-			spawnArgs.SetInt( "gaitStallStart", since );
-		}
-		if ( stalled != wasIdle ) {
-			spawnArgs.SetBool( "gaitStalled", stalled );
-		}
+		UpdateGaitStallJK3SP( spawnArgs, physicsObj, eligible );
 		idleStride = eligible && wasIdle && idle;
 	}
 	if ( health <= 0 || ( !move.fl.allowAnimMove && !idleStride ) || !move.fl.moving ||

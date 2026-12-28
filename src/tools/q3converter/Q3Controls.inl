@@ -1435,6 +1435,10 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		labels[ CONTROL_SOLO ].Append( "MENUS_BACKTOMAIN" );
 	}
 	labels[ CONTROL_NOTICE ].Append( academy ? "MENUS_ERROR" : "MENUS1_ERROR" );
+	for ( const char *entry : { "STARTING_UP", "CONNECTING_TO", "AWAITING_CONNECTION", "AWAITING_CHALLENGE",
+								"AWAITING_GAMESTATE", "LOADING_MAPNAME" } ) {
+		labels[ CONTROL_NOTICE ].Append( idStr( academy ? "MENUS_" : "MENUS3_" ) + entry );
+	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {

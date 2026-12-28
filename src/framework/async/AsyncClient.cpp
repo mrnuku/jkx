@@ -562,6 +562,87 @@ void idAsyncClient::QueueJoinPassword( const netadr_t &address, const char *valu
 	idStr::Copynz( queuedPassword, value, sizeof( queuedPassword ) );
 }
 
+// UI_DrawConnectScreen paints the challenge and connect phases in the
+// opposite naming convention to Q4. Count requests, never rendered frames.
+static void ConnectionProgress( idUserInterface *gui, const netadr_t &address, clientState_t state, const char *map,
+								bool newEndpoint ) {
+	if ( !gui ) {
+		return;
+	}
+	if ( idStr::Icmp( gui->Name( ), "guis/menu/connect.rui" ) ) {
+		if ( newEndpoint ) {
+			gui->SetStateString(
+				"status", va( common->GetLanguageDict( )->GetString( "#str_06749" ), Sys_NetAdrToString( address ) ) );
+		}
+		return;
+	}
+	const bool local = address.type == NA_LOOPBACK;
+	if ( newEndpoint || state == CS_CONNECTED ) {
+		gui->SetStateString( "status", "" );
+	}
+	if ( newEndpoint ) {
+		gui->SetStateInt( "connect.requests", 0 );
+	}
+	if ( map && *map ) {
+		if ( !idStr::Icmpn( map, "jk3/", 4 ) || !idStr::Icmpn( map, "jk2/", 4 ) ) {
+			gui->SetStateInt( "jk.bindTitle", map[ 2 ] == '3' ? 3 : 2 );
+		}
+	}
+	const int first	   = gui->State( ).GetInt( "jk.bindTitle" ) == 3 ? 91211501 : 90071501;
+	idStr	  endpoint = common->GetLanguageDict( )->GetString( va( "#str_%d", first + ( local ? 0 : 1 ) ) );
+	endpoint.Replace( "%s", Sys_NetAdrToString( address ) );
+	gui->SetStateString( "connect.endpoint", endpoint );
+	if ( newEndpoint || state == CS_CONNECTED ) {
+		idStr caption;
+		if ( map && *map ) {
+			caption = common->GetLanguageDict( )->GetString( va( "#str_%d", first + 5 ) );
+			caption.Replace( "%s", map );
+		}
+		gui->SetStateString( "connect.map", caption );
+	}
+	idStr phase;
+	if ( !local ) {
+		const int request =
+			gui->State( ).GetInt( "connect.requests" ) + ( !newEndpoint && state != CS_CONNECTED ? 1 : 0 );
+		gui->SetStateInt( "connect.requests", request );
+		const int offset = state == CS_CHALLENGING ? 2 : state == CS_CONNECTING ? 3 : 4;
+		phase			 = common->GetLanguageDict( )->GetString( va( "#str_%d", first + offset ) );
+		phase.Replace( "%i", va( "%d", request ) );
+	}
+	gui->SetStateString( "connect.phase", phase );
+	gui->StateChanged( common->GetPresentationTime( ) );
+}
+
+static idUserInterface *ConnectionMenu( const idServerScan &servers, const netadr_t &address ) {
+#ifndef ID_DEDICATED
+	if ( cvarSystem->GetCVarBool( "ui_retained" ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+		 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
+		const char *map		 = NULL;
+		const char *selected = cvarSystem->GetCVarString( "si_map" );
+		int			title	 = !idStr::Icmpn( selected, "jk3/", 4 ) ? 3 : !idStr::Icmpn( selected, "jk2/", 4 ) ? 2 : 0;
+		for ( int i = 0; i < servers.Num( ); ++i ) {
+			if ( AsyncClient_SameEndpoint( address, servers[ i ].adr ) &&
+				 !idStr::Icmp( servers[ i ].serverInfo.GetString( "fs_game" ), "jkx" ) ) {
+				title = servers[ i ].academyMap ? 3 : 2;
+				map	  = servers[ i ].serverInfo.GetString( "si_map" );
+				break;
+			}
+		}
+		if ( title ) {
+			idUserInterface *gui = sessLocal.FindRetainedGui( "guis/menu/connect.rui", true, false );
+			if ( gui ) {
+				gui->SetStateInt( "jk.bindTitle", title );
+				ConnectionProgress( gui, address, CS_CHALLENGING, map, true );
+				return gui;
+			}
+		}
+	}
+#endif
+	idUserInterface *gui = uiManager->FindGui( "guis/netmenu.gui", true, false, true );
+	ConnectionProgress( gui, address, CS_CHALLENGING, NULL, true );
+	return gui;
+}
+
 /*
 ==================
 idAsyncClient::ConnectToServer
@@ -627,8 +708,7 @@ void idAsyncClient::ConnectToServer( const netadr_t adr ) {
 
 	active = true;
 
-	guiNetMenu = uiManager->FindGui( "guis/netmenu.gui", true, false, true );
-	guiNetMenu->SetStateString( "status", va( common->GetLanguageDict()->GetString( "#str_06749" ), Sys_NetAdrToString( adr ) ) );
+	guiNetMenu = ConnectionMenu( serverList, adr );
 	session->SetGUI( guiNetMenu, HandleGuiCommand );
 }
 
@@ -2351,6 +2431,8 @@ void idAsyncClient::ProcessConnectResponseMessage( const netadr_t from, const id
 	clientNum = serverClientNum;
 	ForgetJoinPassword();
 	clientState = CS_CONNECTED;
+	ConnectionProgress( guiNetMenu, from, clientState,
+						serverGameInitId == GAME_INIT_ID_INVALID ? NULL : serverSI.GetString( "si_map" ), false );
 	// openQ4: this is the server's answer, so the time-out counts from it. Left at
 	// -9999 until the first channel packet, CheckTimeout never ran for a server
 	// that went silent after this reply, and the client waited on it for good.
@@ -3089,9 +3171,7 @@ void idAsyncClient::SetupConnection( void ) {
 				Sys_NetAdrToString( serverAddress ), idNetworkEndpoint::CONNECT_CHALLENGES_PER_CANDIDATE,
 				Sys_NetAdrToString( connectCandidates[ failover.index ] ), failover.index + 1, failover.count );
 			serverAddress = connectCandidates[ failover.index ];
-			if ( guiNetMenu != NULL ) {
-				guiNetMenu->SetStateString( "status", va( common->GetLanguageDict()->GetString( "#str_06749" ), Sys_NetAdrToString( serverAddress ) ) );
-			}
+			ConnectionProgress( guiNetMenu, serverAddress, clientState, NULL, true );
 			connectInfoRequests = 0;
 			connectProtocolKnown = false;
 			connectChallengeDeferred = false;
@@ -3117,6 +3197,7 @@ void idAsyncClient::SetupConnection( void ) {
 		msg.WriteString( "challenge" );
 		msg.WriteLong( clientId );
 		clientPort.SendPacket( serverAddress, msg.GetData(), msg.GetSize() );
+		ConnectionProgress( guiNetMenu, serverAddress, clientState, NULL, false );
 	} else if ( clientState == CS_CONNECTING ) {
 		common->DPrintf( "sending authenticated connect request to %s\n", Sys_NetAdrToString( serverAddress ) );
 		msg.Init( msgBuf, sizeof( msgBuf ) );
@@ -3154,6 +3235,7 @@ void idAsyncClient::SetupConnection( void ) {
 		msg.WriteLong( idOutOfBandReply::CAPABILITY_TAG );
 		msg.WriteLong( idOutOfBandReply::ConnectCapabilities( cvarSystem->GetCVarInteger( "si_snapshotRevision" ) ) );
 		clientPort.SendPacket( serverAddress, msg.GetData(), msg.GetSize() );
+		ConnectionProgress( guiNetMenu, serverAddress, clientState, NULL, false );
 		idCrypto::SecureZero( msgBuf, sizeof( msgBuf ) );
 		
 		if ( idAsyncNetwork::LANServer.GetBool() ) {

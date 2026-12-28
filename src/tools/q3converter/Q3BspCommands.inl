@@ -268,7 +268,6 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-rack-items <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-floor-stations <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-tripmine <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-base-tube-effects <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-coolant-steam <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-post-hall-steam <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-post-hall-trail <retail base directory>\n" );

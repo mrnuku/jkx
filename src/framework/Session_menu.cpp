@@ -9808,6 +9808,12 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 		Session_PresetCheckRequest( gui, request );
 		return;
 	}
+	if ( request && !idStr::Icmp( request, "connectAbort" ) ) {
+		if ( gui && gui == guiActive && guiHandle && !idStr::Icmp( gui->Name( ), "guis/menu/connect.rui" ) ) {
+			( *guiHandle )( "abort" );
+		}
+		return;
+	}
 	// The retained message box's buttons answer as the stock box's commands.
 	if ( request != NULL && gui != NULL && gui == guiMsgRetained ) {
 		if ( gui == guiActive && gui == guiMsg ) {

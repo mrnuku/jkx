@@ -266,6 +266,12 @@ def check_arena_frames():
 
 def check_controls(game):
     check_arena_frames()
+    connect = "guis/menu/connect.rui"
+    with zipfile.ZipFile(game.parent / "baseoq4/pak0.pk4") as package:
+        if package.read(connect) != (ROOT / "content/baseoq4/pak0" / connect).read_bytes():
+            raise ValueError("Stale Classic connection screen")
+    if "jk3/controls/unknownmap_mp" not in (game / "materials/jk3/controls.mtr").read_text():
+        raise ValueError("Missing Academy multiplayer connection background")
     document = "guis/hud/classic_controls.rui"
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
@@ -701,6 +707,7 @@ def check_controls(game):
                     raise ValueError(f"Check {title}{mode} movement row {i}")
         keys = set(re.findall(r"#str_[0-9]+", source))
         front = 91210900 if title == "jk3" else 90070900
+        keys.update(f"#str_{front+600+i}" for i in range(7))
         keys.update(f"#str_{front+i}" for i in range(15 if title == "jk3" else 8))
         for language in ("english", "french", "german", "spanish"):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")

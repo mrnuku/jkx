@@ -4,6 +4,12 @@
 #include "Q3Roff.h"
 
 namespace q3converter {
+// Each tube has four lines with one flare apiece. The later charge
+// levels add an independently rotating flare at the center.
+constexpr bool RunnerTubeStage( int count, int index, bool line ) {
+	return ( count == 8 || count == 9 ) && index >= 0 && index < count && line == ( index < 8 && !( index & 1 ) );
+}
+
 // A flesh burst calls one graph. The directed spark explosion calls
 // one or two smoke graphs and independently selects each child.
 constexpr bool RunnerSparkCount( float low, float high, int children ) {

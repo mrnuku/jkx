@@ -5519,3 +5519,11 @@ CG_General samples each cap before recentering a detached piece. Both MP clients
 Shared SP computed NPC orders reach AI_SetActor for firing, forced march, greetings, chatter and subtitles. Academy adds fire without animation, safe removal and Boba jet effects. NPC_BSRemove checks player visibility through later orders. Jet audio and paired loops stay separate from flight and fuel. Academy pose and skin overrides remain open.
 
 Release DLL matched the staged module. Passed 175 retained scene checks, 163 interaction checks, native RBSP and ICARUS fixtures, combat policy, saber sweep, Raven text and BSE math. Staged both banks and checked nine contact graphs, 22 declarations and 240 weighted triangles on 15 rigs. Pending Vulkan checks include password retries and cancellation, cuts during late joins, custom hilt contacts, safe removal across orders and scripted jets.
+
+### XL434 Connection and campaign effects
+
+Outcast Base now sends twelve STARTOFF tubes and two aimed ONESHOT blueSparks through the shared campaign fx_runner path. The native importer reads the authored 8/9/9 stages, including wave widths, independent rotation, randomized alpha and origin2. The burst shares explosion emission. Check 400 ms linking, immediate activation and 200 ms repeat overlap in play. The Post tripmine alias and the missing courtyard explode1 graph remain separate. Compared SP_fx_runner, fx_runner_link, fx_runner_use and fx_runner_think in both SP g_fx.cpp files.
+
+Academy SP cloud disk and tube rendering depends on gfx/world/bhaze. All four source archives lack that image and none of the 57 surveyed BSPs spawn fx_cloudlayer. Owner is the native weather importer. Supply the actual image and check both shape flags in ExportCloudLayer before closing this rule.
+
+Release build and staged DLL digests agree. Passed 178 retained scene checks and 163 interaction checks, native RBSP, gait, seat aiming, combat policy, saber sweep, Raven text and BSE math. Pending live checks cover connection failover and cancellation, control release at low ceilings, Base tube timing and linked missiles under packet delay.

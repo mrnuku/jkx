@@ -430,6 +430,7 @@ bool SessionMenuCommand(const std::string& command) {
 													"joinGameTypePrevious",
 													"joinGameTypeNext",
 													"joinClearFilters",
+													"connectAbort",
 													"msgLeft",
 													"msgRight",
 													"msgMid",

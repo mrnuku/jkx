@@ -2179,12 +2179,10 @@ void jkxMount::UpdateWeapons( const rvVehiclePosition &seat ) {
 		const bool pilotGun = !pilot->IsType( jkxMultiplayerPlayer::Type ) ||
 							  static_cast<jkxMultiplayerPlayer *>( pilot )->SpeederGunJK3MP( );
 		if ( !jkx::CheapWeaponFireJK3MP( weaponTimeMP, slot, speeder, pilotGun ) ) {
-			spawnArgs.Delete( "rocketTarget" );
 			return;
 		}
 	}
 	FireVehicleWeapon( seat, slot, weapon, ammo );
-	spawnArgs.Delete( "rocketTarget" );
 }
 
 void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo ) {
@@ -2259,6 +2257,7 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 	const jkx::muzzleTrace_t trace = arena ? jkx::muzzleTrace_t::FromOrigin : jkx::muzzleTrace_t::AtMuzzleHeight;
 	const idBounds bounds = arena ? idBounds( definition->GetVector( "mins" ), definition->GetVector( "maxs" ) )
 								  : idBounds( vec3_origin ).Expand( jkx::MuzzleRadius( trace ) );
+	int						 launched = 0;
 	for ( int i = 0; i < 12; ++i ) {
 		if ( volley.wait & ( 1 << i ) ) {
 			spawnArgs.SetInt( va( "gunReady%d", i + 1 ), gameLocal.time + volley.delay );
@@ -2270,6 +2269,7 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 		if ( !LaunchVehicleShot( pilot, *definition, i + 1, launch, directions[ i ] ) ) {
 			continue;
 		}
+		++launched;
 		// The flash uses the original barrel even when aim or a wall
 		// changed the projectile. Only the arena bolts it to the vehicle.
 		if ( *definition->GetString( "fx_vehicle_muzzle" ) ) {
@@ -2286,6 +2286,12 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 			gameLocal.Printf( "vehicleShot %d %s %s muzzle=%d ammo=%d origin=%s\n", gameLocal.time, GetName( ),
 							  name.c_str( ), i + 1, ammo, launch.ToString( 1 ) );
 		}
+	}
+	if ( arena && jkx::ConsumeVehicleLockJK3MP( info->GetFloat( "veh_homing" ) > 0, launched ) ) {
+		spawnArgs.Delete( "rocketTarget" );
+		spawnArgs.Delete( "rocketLockTime" );
+		spawnArgs.Delete( "rocketTargetTime" );
+		spawnArgs.Delete( "rocketLockFrozen" );
 	}
 	if ( arena && ( volley.fire & ( volley.fire - 1 ) ) == 0 ) {
 		spawnArgs.SetInt( next, volley.wait );

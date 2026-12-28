@@ -68,6 +68,18 @@ constexpr float ScriptCommandSpeed( float speed, bool backward, bool walking, bo
 	return backward && !walking && grounded ? speed * 0.75f : speed;
 }
 
+// Both campaign PM_CmdScale paths preserve the largest axis rather than
+// the vector length, even below full stick deflection.
+constexpr float NpcCommandScaleSP( float speed, int peak, float total ) {
+	return peak ? speed * peak / ( 127.0f * total ) : 0.0f;
+}
+
+// Only Outcast runs ClientThink's grounded reverse penalty on a direct
+// NPC command. Academy's equivalent is inside autonomous STEER::DeActivate.
+constexpr float ControlledSpeedSP( bool academy, float speed, bool backward, bool walking, bool grounded ) {
+	return academy ? speed : ScriptCommandSpeed( speed, backward, walking, grounded );
+}
+
 // In Academy USENEWNAVSYSTEM excludes NPCs from ClientAlterSpeed.
 // Q3_GetFloat can still read a stored forced byte on those actors.
 constexpr int NpcCommandAxisSP( bool academy, int command, int forced ) {

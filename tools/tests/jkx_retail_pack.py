@@ -174,7 +174,7 @@ def check_effect_images(files, owners, title):
         stages = {"beam": 5, "crosshairs": 9, "disruptor_lines": 2, "force_drain": 2, "jk2_crawl": 5,
                   "chunks": 34, "mark_parts": 17, "remote": 1}
         stages.update({"base_coolant_steam": 1, "base_crystal_break": 2, "base_tripmine": 3,
-                       "base_tubes": 1, "core_beam": 1, "force_lightning": 1, "generator_sparks": 1,
+                       "core_beam": 1, "force_lightning": 1, "generator_sparks": 1,
                        "kejim_post_gas": 4, "kejim_post_glass_shard": 3, "post_fuel_jet": 3,
                        "post_fuel_smoke": 3, "post_hall_explosions": 19, "post_hall_steam": 1,
                        "post_hall_trail": 3, "target_beam": 1})

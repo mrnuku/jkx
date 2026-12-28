@@ -2658,3 +2658,9 @@ Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E3
 Academy MP player_die and slide impacts retain the hull on delayed falls across seat changes, credit the immediate ram pilot and resolve recent pushers on eligible world or self deaths. Crew explosion attribution includes the deadline and pauses with the match. ET_TERRAIN remains unsupported.
 
 Release compiled and the staged DLL matched the linked module. Native UI, combat policy and effect fixtures passed. Checked both Classic controls exports, 228 bindings, eight language tables and Academy melee declarations and graphs in the staged runtime. The broader sound check still needs the separate deployable bank. Pending grouped Vulkan checks cover acknowledgement, droid deaths, melee contact, falling poses and driver changes during delayed deaths.
+
+### XL434 Connection and campaign effects
+
+Both campaigns scale direct NPC input by the largest command axis. Grounded backwards running slows only in Outcast. Grounded humanoids retry standing under clearance and hand back the crouch hull on release. Academy keeps crouched idle and suppresses stalled strides after one second while physics continues. Airborne momentum and pilot ownership stay separate. Ankle drift and remote pose measurements remain open.
+
+Release build and staged DLL digests agree. Passed 178 retained scene checks and 163 interaction checks, native RBSP, gait, seat aiming, combat policy, saber sweep, Raven text and BSE math. Pending live checks cover connection failover and cancellation, control release at low ceilings, Base tube timing and linked missiles under packet delay.

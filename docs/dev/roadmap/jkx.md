@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL434.** [Connection and campaign effects](../jkx-presentation-source-inventory.md#xl434-connection-and-campaign-effects). Grouped menu, action, config, orders, fx-clock, fx-sample, ambient and mounted-fire. Check both connection frames, partial NPC input, Base runner activation and linked vehicle launches. Academy cloud shapes need the missing source image.
+
 **XL433.** [Retry dialogs and contact effects](../jkx-presentation-source-inventory.md#xl433-retry-dialogs-and-contact-effects). Grouped menu, action, config, script, fx-clock, fx-sample and world. Restored Classic password challenges, outside clicks, computed SP orders, safe removal, jet cues, MP saber graphs and cut smoke. Check rejected connections, orders and late-join impacts together.
 
 **XL432.** [Classic notices and impact feedback](../jkx-presentation-source-inventory.md#xl432-classic-notices-and-impact-feedback). Grouped menu, action, config, fx-clock, fx-sample, ambient, death and mounted-fire. Ported Classic warning frames and Academy melee graphs, aligned arena falling figures and delayed impact credit, and reviewed Outcast droid deaths. Check dismissal, contact, falling and seat changes together in Vulkan.

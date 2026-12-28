@@ -140,7 +140,6 @@ PHASES = {
         ("jk2-floor-stations", "def/floor_stations.def"),
         ("jk2-security-cameras", "def/security_cameras.def"),
         ("jk2-base-tripmine", "def/base_tripmine.def"),
-        ("jk2-base-tube-effects", "materials/jk2/base_tubes.mtr"),
         ("jk2-base-coolant-steam", "materials/jk2/base_coolant_steam.mtr"),
         ("jk2-base-crystal", "models/jk2/base_cutter_crystal.lwo"),
         ("jk2-base-generator", "models/jk2/base_generator.lwo"),

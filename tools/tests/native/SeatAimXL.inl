@@ -14,3 +14,11 @@ static_assert( jkx::DropVehicleLockJK3MP( jkx::rocketLock_t::BreakLockJK3MP( tru
 static_assert( jkx::rocketLock_t::VehicleWedges( 600, 1200 ) == 8 );
 static_assert( !jkx::VehicleLockReadyJK3( 600, 1200 ) );
 static_assert( jkx::VehicleLockReadyJK3( 750, 1200 ) );
+// A cooling bank and an unrelated primary shot preserve the target on release.
+static_assert( !jkx::ConsumeVehicleLockJK3MP( true, 0 ) );
+static_assert( !jkx::ConsumeVehicleLockJK3MP( false, 1 ) );
+static_assert( jkx::ConsumeVehicleLockJK3MP( true, 2 ) );
+static_assert( jkx::VehicleLockBankJK3MP( -1, 2 ) == 0 );
+static_assert( jkx::VehicleLockBankJK3MP( 42, 2 ) == 2 );
+static_assert( jkx::VehicleLockBankJK3MP( 42, 0 ) == 1 );
+static_assert( jkx::VehicleLockBankJK3MP( 42, 1 ) == 1 );

@@ -5793,24 +5793,6 @@ static bool WriteBeamTrain( mapWriter_t &out, const mapScriptRunner_t &runner ) 
 	return true;
 }
 
-static bool WriteTubeStage( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_tube_effect_" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"q3_source_entity\" \"" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"source_targetname\" \"" );
-	out.Text( runner.targetName );
-	out.Text( "\"\n\"loop\" \"1\"\n\"start_on\" \"0\"\n\"noclipmodel\" \"1\"\n\"fx\" "
-			  "\"effects/jk2/base_tube" );
-	out.Integer( runner.tubeEffectStage );
-	out.Text( "\"\n" );
-	out.VectorKey( "origin", runner.origin );
-	if ( !out.Text( "}\n" ) ) {
-		return false;
-	}
-	return true;
-}
-
 static bool WriteFuelPulse( mapWriter_t &out, mapReport_t &report, const mapScriptRunner_t &runner, bool fuelLoop ) {
 	const bool defaultCadence = runner.fuelPulseDelay == 200 && runner.fuelPulseJitter == 0;
 	const bool authoredJitter = ( runner.fuelPulseDelay == 2500 && runner.fuelPulseJitter == 750 ) ||
@@ -5878,17 +5860,15 @@ static bool WriteWalkwayExplosion( mapWriter_t &out, const mapScriptRunner_t &ru
 
 static bool WriteSteamJet( mapWriter_t &out, const mapScriptRunner_t &runner ) {
 	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"" );
-	out.Text( runner.tubeBurst ? "q3_tube_burst_" : ( runner.hallSteam ? "q3_hall_steam_" : "q3_coolant_steam_" ) );
+	out.Text( runner.hallSteam ? "q3_hall_steam_" : "q3_coolant_steam_" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"source_targetname\" \"" );
 	out.Text( runner.targetName );
-	out.Text( runner.tubeBurst ? "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1" : "\"\n\"loop\" \"1" );
+	out.Text( "\"\n\"loop\" \"1" );
 	out.Text( "\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
-	if ( runner.tubeBurst ) {
-		out.Text( "effects/jk2/base_tube_burst" );
-	} else if ( runner.hallSteam ) {
+	if ( runner.hallSteam ) {
 		out.Text( "effects/jk2/post_hall_steam" );
 	} else {
 		out.Text( runner.coolantSteam == 1 ? "effects/jk2/base_coolant" : "effects/jk2/base_pressurized_steam" );
@@ -6242,9 +6222,6 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	if ( runner.beamTrainCount != 0 ) {
 		return WriteBeamTrain( out, runner );
 	}
-	if ( runner.tubeEffectStage != 0 ) {
-		return WriteTubeStage( out, runner );
-	}
 	const bool fuelLoop = runner.fuelPulseLoop[ 0 ] != '\0';
 	if ( runner.fuelPulseDelay != 0 || runner.fuelPulseJitter != 0 || runner.fuelPulseLarge || fuelLoop ||
 		 runner.fuelSmoke ) {
@@ -6253,7 +6230,7 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	if ( runner.walkwayExplosion[ 0 ] != '\0' ) {
 		return WriteWalkwayExplosion( out, runner );
 	}
-	if ( runner.coolantSteam != 0 || runner.tubeBurst || runner.hallSteam ) {
+	if ( runner.coolantSteam != 0 || runner.hallSteam ) {
 		return WriteSteamJet( out, runner );
 	}
 	if ( runner.walkwayTrail ) {

@@ -1499,6 +1499,13 @@ void jkxNPC::BeginControl( ) {
 
 void jkxNPC::EndControl( ) {
 	CancelWeaponCharge( );
+	if ( spawnArgs.GetBool( "controlledCrouch" ) ) {
+		spawnArgs.Delete( "controlledCrouch" );
+		SetCombatPointCrouch( spawnArgs.GetBool( "script_crouched" ) );
+	}
+	if ( AcademyBehavior( ) ) {
+		UpdateGaitStallJK3SP( spawnArgs, physicsObj, false );
+	}
 	if ( IsType( jkxJedi::Type ) ) {
 		static_cast<jkxJedi *>( this )->ClearControlledTaunt( );
 	}
@@ -1523,14 +1530,49 @@ static void SetCampaignGaitRate( jkxNPC &actor, idAnimator &rig, const idPhysics
 void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool timed ) {
 	move.current_yaw	   = angles.yaw;
 	viewAxis			   = idAngles( 0, angles.yaw, 0 ).ToMat3( );
-	const idVec3 direction = viewAxis[ 0 ] * cmd.forwardmove - viewAxis[ 1 ] * cmd.rightmove;
+	const bool	 academy   = AcademyBehavior( );
+	const bool	 flying	   = move.moveType == MOVETYPE_FLY;
+	const bool	 grounded  = !flying && physicsObj.OnGround( );
+	const int	 forward = jkx::NpcCommandAxisSP( academy, cmd.forwardmove, spawnArgs.GetInt( "forced_forwardmove" ) );
+	const int	 right	 = jkx::NpcCommandAxisSP( academy, cmd.rightmove, spawnArgs.GetInt( "forced_rightmove" ) );
+	const int	 peak	 = Max( idMath::Abs( cmd.upmove ), Max( idMath::Abs( forward ), idMath::Abs( right ) ) );
+	const float	 total	 = idMath::Sqrt( forward * forward + right * right + cmd.upmove * cmd.upmove );
 	const bool	 running   = ( cmd.buttons & BUTTON_RUN ) != 0;
 	const float	 speed	   = jkx::GaitSpeed( spawnArgs, running );
-	idVec3		 delta = direction / 127.0f;
-	delta.Truncate( 1.0f );
-	const idVec3 command =
-		HasForcedMoveSP( ) ? DirectCommandSP( cmd.forwardmove, cmd.rightmove, speed, !running ) : delta * speed;
-	const bool flying = move.moveType == MOVETYPE_FLY;
+	const bool	 humanoid  = animator.GetJointHandle( "lower_lumbar" ) != INVALID_JOINT;
+	const bool	 knockdown = jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time );
+	if ( grounded && humanoid && !knockdown ) {
+		// ClientThink transfers upmove as well. Leave an existing AI crouch
+		// alone and let the native hull check postpone a blocked stand.
+		if ( cmd.upmove < 0 && !move.fl.crouching && CrouchClip( false ) && CrouchClip( true, forward < 0 ) ) {
+			spawnArgs.SetBool( "controlledCrouch", true );
+			SetCombatPointCrouch( true );
+		} else if ( cmd.upmove >= 0 && spawnArgs.GetBool( "controlledCrouch" ) ) {
+			SetCombatPointCrouch( spawnArgs.GetBool( "script_crouched" ) );
+			if ( !spawnArgs.GetBool( "crouch_pending_stand" ) ) {
+				spawnArgs.Delete( "controlledCrouch" );
+			}
+		}
+	}
+	const bool	 crouched  = grounded && move.fl.crouching && !knockdown;
+	const float	 baseSpeed = jkx::ControlledSpeedSP( academy, speed, forward < 0, !running, grounded );
+	const float	 scale	   = jkx::NpcCommandScaleSP( baseSpeed, peak, total );
+	const idVec3 direction = viewAxis[ 0 ] * forward - viewAxis[ 1 ] * right;
+	idVec3		 command   = direction * scale;
+	// PM_AirMove discards PM_CmdScale's result. Keep the existing native
+	// jump impulse independent of upmove, including its launch frame.
+	if ( !flying && ( !grounded || jkx::JumpHeldSP( cmd.upmove, false ) ) ) {
+		if ( HasForcedMoveSP( ) ) {
+			command = DirectCommandSP( forward, right, speed, !running );
+		} else {
+			command = direction / 127.0f;
+			command.Truncate( 1.0f );
+			command *= speed;
+		}
+	}
+	if ( crouched ) {
+		command.Truncate( baseSpeed * 0.5f );
+	}
 	if ( flying ) {
 		// In both campaigns NPC_Begin sets custom zero gravity on flying
 		// droids. UseFlyMove keeps the native gravity vector for orientation.
@@ -1556,16 +1598,9 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool 
 			}
 			velocity *= jkx::FlightDragSP( mode, water, seconds );
 		}
-		const int forward =
-			jkx::NpcCommandAxisSP( AcademyBehavior( ), cmd.forwardmove, spawnArgs.GetInt( "forced_forwardmove" ) );
-		const int right =
-			jkx::NpcCommandAxisSP( AcademyBehavior( ), cmd.rightmove, spawnArgs.GetInt( "forced_rightmove" ) );
-		const int peak = Max( idMath::Abs( cmd.upmove ), Max( idMath::Abs( forward ), idMath::Abs( right ) ) );
 		if ( peak && speed > 0 ) {
 			// PM_FlyMove includes upmove in command normalization even when
 			// the pilot can only climb by pitching the view.
-			const float scale =
-				speed * peak / ( 127.0f * idMath::Sqrt( forward * forward + right * right + cmd.upmove * cmd.upmove ) );
 			const idMat3 axis = angles.ToMat3( );
 			idVec3		 wish = ( axis[ 0 ] * forward - axis[ 1 ] * right ) * scale;
 			if ( mode == jkx::controlledFlightSP_t::LOW_GRAVITY ) {
@@ -1581,14 +1616,17 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool 
 	} else {
 		physicsObj.SetDelta( command * MS2SEC( gameLocal.msec ) );
 	}
-	const bool	moving	 = command.LengthSqr( ) != 0;
-	const bool	humanoid = moving && animator.GetJointHandle( "lower_lumbar" ) != INVALID_JOINT;
+	// PmoveSingle clears only the animation command after a stall. Keep
+	// submitting motion so a moving obstruction can release the actor.
+	const bool	stalled	 = academy && UpdateGaitStallJK3SP( spawnArgs, physicsObj, !flying && humanoid );
+	const bool	moving	 = !stalled && command.LengthSqr( ) != 0;
 	const char *clip	 = !moving ? "idle" : ( running ? "run" : "walk" );
-	if ( humanoid ) {
+	const char *duckClip = humanoid && crouched ? CrouchClip( moving, forward < 0 ) : NULL;
+	if ( duckClip ) {
+		clip = duckClip;
+	} else if ( humanoid && moving ) {
 		// Direct control bypasses State_Legs_Move. PM_Footsteps still
 		// chooses backward and lit-saber clips from the effective command.
-		const int forward =
-			jkx::NpcCommandAxisSP( AcademyBehavior( ), cmd.forwardmove, spawnArgs.GetInt( "forced_forwardmove" ) );
 		if ( forward < 0 ) {
 			const char *back = running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
 			if ( animator.GetAnim( back ) ) {
@@ -1609,8 +1647,7 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool 
 	// droid camera consumes jump to return to the player. Keep one launch
 	// per press and let the native monster physics resolve the flight.
 	const bool	 jump	 = jkx::JumpHeldSP( cmd.upmove, false );
-	const bool	 allowed = !flying && !paused && !held && !gameLocal.inCinematic &&
-						   !jk2::InKnockdown( legs, gameLocal.time ) &&
+	const bool	 allowed = !flying && !paused && !held && !gameLocal.inCinematic && !knockdown && !crouched &&
 						   !jkx::CantJumpSP( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ) ) &&
 						   physicsObj.GetGravity( ).LengthSqr( ) > 0.0f;
 	const idVec3 up		 = -physicsObj.GetGravityNormal( );
@@ -1650,11 +1687,15 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool 
 	if ( !paused && !throwing && !held && anim ) {
 		if ( legs.AnimNum( ) != anim ) {
 			const int blend = GaitBlendTime( ANIMCHANNEL_LEGS, animator.GetAnim( anim ), 100 );
-			animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
+			if ( academy && duckClip && !moving ) {
+				animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
+			} else {
+				animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
+			}
 			jkx::AlignSplitSP( *this, animator, ANIMCHANNEL_LEGS );
 		}
-		if ( humanoid && legs.AnimNum( ) == anim && !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ) {
-			SetCampaignGaitRate( *this, animator, physicsObj, AcademyBehavior( ), !running, false );
+		if ( moving && humanoid && legs.AnimNum( ) == anim && !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ) {
+			SetCampaignGaitRate( *this, animator, physicsObj, academy, !running, duckClip != NULL );
 		}
 	}
 	if ( IsType( jkxJedi::Type ) ) {
@@ -2520,9 +2561,7 @@ static void SetCampaignGaitRate( jkxNPC &actor, idAnimator &rig, const idPhysics
 																 jkx::ForceClass( actor, "rancor" ), walking, style );
 		// PmoveSingle measures actual displacement. Sample the last completed
 		// Q4 physics step here, before submitting the next movement request.
-		const float resultSpeed = !physics.IsAtRest( ) && gameLocal.msec > 0
-									  ? ( physics.GetMoveDelta( ).Length( ) / gameLocal.msec ) * 1000.0f
-									  : 0.0f;
+		const float resultSpeed = ResultSpeedSP( physics );
 		const float baseSpeed	= gait->MD5Anim( 0 )->FrameRate( ) / 20.0f;
 		rate					= jkx::GaitRateJK3SP( baseSpeed, timeScaleMod, resultSpeed, moveSpeedOfAnim );
 	}

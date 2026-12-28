@@ -314,11 +314,9 @@ struct mapScriptRunner_t {
 	int				 fixedBeamRandom;
 	bool				 shotSwitch;
 	float				 shotSwitchBounds[ 2 ][ 3 ];
-	int					 tubeEffectStage;
 	int					 coolantSteam;
 	bool				 coolantSteamStartOn;
 	bool				 hallSteam;
-	bool				 tubeBurst;
 	char				 walkwayExplosion[ 96 ];
 	int					 fuelPulseDelay;
 	int					 fuelPulseJitter;

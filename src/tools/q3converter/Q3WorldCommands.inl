@@ -101,10 +101,6 @@ static bool DispatchWorldCommand( const idCmdArgs &args ) {
 		ExportJK2BaseCeilingTurret( args.Argv( 2 ), args.Argc( ) == 4 );
 		return true;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-base-tube-effects" ) == 0 ) {
-		ExportJK2BaseTubeEffects( args.Argv( 2 ) );
-		return true;
-	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-fuel-jets" ) == 0 ) {
 		ExportJK2PostFuelJets( args.Argv( 2 ) );
 		return true;
