@@ -46,6 +46,20 @@ constexpr int GuidedAttemptDelayJK3MP( bool fett, int roll ) {
 	return ( fett ? 500 : 1000 ) + roll;
 }
 
+// PM_Weapon selects the zoomed disruptor pose before WeaponAttackAnim.
+// The arena's alternate disruptor hitscan is the scoped shot. Other
+// long guns, including Fett's launcher, keep the same attack on ALT.
+constexpr const char *InfantryAttackClipJK3MP( weapon_t weapon, bool alternate ) {
+	if ( weapon == weapon_t::WP_DISRUPTOR && alternate ) {
+		return "BOTH_ATTACK4";
+	}
+	if ( weapon == weapon_t::WP_THERMAL ) {
+		return "BOTH_THERMAL_THROW";
+	}
+	return weapon == weapon_t::WP_BLASTER_PISTOL || weapon == weapon_t::WP_BRYAR_PISTOL ? "BOTH_ATTACK2"
+																						: "BOTH_ATTACK3";
+}
+
 constexpr int RocketRecoveryJK3MP( bool fett, bool clear, int roll ) {
 	return clear ? ( fett ? 500 : 3000 ) + roll : 0;
 }

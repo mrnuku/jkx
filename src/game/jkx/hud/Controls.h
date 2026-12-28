@@ -139,6 +139,7 @@ bool SetupVisible( int row );
 bool SetupEnabled( int row );
 bool ReadSetupSound( int row, float &value );
 bool SetSetupSound( int row, float value );
+void CampaignControlOptions( idUserInterface &gui );
 bool ReadControlOption( const char *command, float &value );
 void CloseControls( );
 void DrawControls( );

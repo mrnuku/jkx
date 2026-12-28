@@ -6277,8 +6277,8 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 }
 
 static bool WriteBehaviorPrograms( mapWriter_t &out, const idDict &programs, bool academy ) {
-	// Literal callbacks are linked directly. Only computed behavior names
-	// need the map's retail path to compiled entry point lookup at runtime.
+	// Literal callbacks and loops are linked directly. Computed names can
+	// only select an exported entry from their own path namespace.
 	if ( !programs.FindKey( "__dynamic" ) ) {
 		return true;
 	}
@@ -6292,10 +6292,16 @@ static bool WriteBehaviorPrograms( mapWriter_t &out, const idDict &programs, boo
 			continue;
 		}
 		char canonical[ 512 ];
-		if ( !CanonicalIcarusPath( path, canonical ) || strcmp( path, canonical ) || strlen( function ) <= length ||
-			 memcmp( function, prefix, length ) || strlen( function + length ) > 80 ||
-			 function[ length + strspn( function + length,
-										"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" ) ] ) {
+		if ( !idStr::Icmpn( path, "sound/", 6 ) ) {
+			if ( !SafePath( path ) || !SafePath( function ) || strlen( path ) >= 128 || strlen( function ) >= 128 ||
+				 idStr::Icmpn( function, academy ? "sound/jk3/" : "sound/jk2/", 10 ) ) {
+				return false;
+			}
+		} else if ( !CanonicalIcarusPath( path, canonical ) || strcmp( path, canonical ) ||
+					strlen( function ) <= length || memcmp( function, prefix, length ) ||
+					strlen( function + length ) > 80 ||
+					function[ length + strspn( function + length,
+											   "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_" ) ] ) {
 			return false;
 		}
 		if ( !out.Text( "\"scriptBinding_" ) || !out.Text( path ) || !out.Text( "\" \"" ) || !out.Text( function ) ||

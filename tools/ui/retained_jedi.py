@@ -896,6 +896,76 @@ def campaign_bindings(doc, root):
         return group(name, box, children, control={"role": "button", "label": children[0]["properties"]["text"]["value"],
                                                   "states": states, "event": name})
 
+    _logo_state(doc)
+    doc.state["jk.bindHint"] = {"type": "number", "initial": -1}
+    doc.detail = {"state": "jk.bindHint", "none": -1}
+    doc.state["jk.inputStep"] = {"type": "number", "initial": 0}
+    doc.session("jkControlItem", "jkControlItem")
+    for verb in ("jkSensitivity", "jkDeadZone"):
+        doc.actions[verb] = {"operation": "session.menuValue", "input": "number",
+                             "arguments": {"command": verb, "value": {"input": "value"}}}
+    for i in range(11):
+        doc.state[f"jk.input{i}"] = {"type": "number", "initial": 0}
+        doc.state[f"jk.available{i}"] = {"type": "boolean", "initial": False}
+
+    def change(step):
+        return [{"op": "setState", "values": {"jk.inputStep": step}}, {"op": "action", "action": "jkControlItem"}]
+
+    def describe(node, key, strip=True):
+        ident = node["id"]
+        node["control"]["detail"] = key
+        active = _eq(_s("jk.bindHint"), key)
+        hint = text(ident + "-hint", f"#str_{key}", rect(10, 416, 620, 22) if ja else rect(125, 415, 500, 22),
+                    [1, .682, 0, .8] if ja else [.235, .882, .847, 1], size=18 if ja else 15)
+        hint["properties"]["display"] = keyword("none")
+        doc.bind(ident + ".hint", hint["id"], "display", _sel(active, "block", "none"))
+        layers.append(hint)
+        if strip:
+            light = picture(ident + "-strip", "", {**FULL, "pointer-events": keyword("none")}, fit="fill")
+            doc.bind(ident + ".strip", light["id"], "image",
+                     _sel(_and(visible, active), f"q4-decl/jk{game}/controls/menu_blendbox", ""))
+            node["children"].insert(0, light)
+        return node
+
+    def preference(i, y, offset):
+        name = f"{prefix}input-{i}"
+        field = f"jk.input{i}"
+        edge = 174 if ja else 151
+        key = base + offset
+        box = rect(260 if ja else 305, y, 340 if ja else 300, pitch)
+        caption = text(name + "-label", f"#str_{key}", rect(0, 0, edge, pitch), idle, "right", 16)
+        parts = [caption]
+        slider = i in (6, 2 if ja else 1)
+        if not slider:
+            choices = ((320, 321, 322) if ja else (322, 323, 324)) if i == 10 else ((326, 325) if ja else (328, 327))
+            for index, value in enumerate(choices):
+                child = text(f"{name}-choice{index}", f"#str_{base + value}",
+                             rect(edge + 6, 0, 140, pitch), idle, "left", 16)
+                child["properties"]["display"] = keyword("none")
+                parts.append(child)
+                doc.bind(child["id"] + ".show", child["id"], "display",
+                         _sel(_eq(_s(field), index), "block", "none"))
+            doc.events["onRightClick::" + name] = change(-i - 1)
+        node = button(name, box, parts, change(i + 1))
+        doc.bind(name + ".enabled", name, "enabled", _s(f"jk.available{i}"))
+        if slider:
+            def art(suffix, leaf, props):
+                ident = name + suffix
+                doc.bind(ident + ".image", ident, "image", _sel(visible, f"q4-decl/jk{game}/controls/{leaf}", ""))
+                return picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill")
+
+            rail = art("-rail", "slider", rect(6, 0, 128, 16))
+            thumb = group(name + "-thumb", rect(0, 0, 12, 16), [art("-knob", "sliderthumb", FULL)])
+            fill = group(name + "-fill", rect(0, 0, 0, 16))
+            node["children"].append(group(name + "-track", rect(edge + 2, 0, 140, 16), [rail, fill, thumb]))
+            node["children"].append(text(name + "-value", f"#str_{key}", {**rect(0, 0, 1, 1), "display": keyword("none")}, idle))
+            del doc.events[name], node["control"]["event"]
+            node["control"].update(role="slider", action="jkDeadZone" if i == 6 else "jkSensitivity", value=_s(field),
+                                   minimum=5 if i == 6 else 2, maximum=75 if i == 6 else 30, step=1,
+                                   decimals=0, orientation="horizontal",
+                                   parts={part: name + "-" + part for part in ("track", "thumb", "fill", "value")})
+        return describe(node, key + 1)
+
     for game in (2, 3):
         ja = game == 3
         visible = _eq(title, game)
@@ -918,14 +988,26 @@ def campaign_bindings(doc, root):
                     [(2, 100, 104, range(12)), (3, 200, 208, (*range(7), 8, 9, 10)),
                      (1, 102, 128, (0, 1, 2, 4, 6, 7, 8, 9, 11)), (0, 3, 5, range(10)),
                      (4, 202, 228, (1, 2, 3, 4, 5, 7, 8, 9)), (5, 204, 244, (1, 3, 4, 5, 6))])
+        if not ja:
+            layers.append(_emblem(doc, prefix + "logo", visible, rect(-123, 48, 400, 400)))
+        sections.extend([(7, 300, 0, ()), (6, 204 if ja else 206, 246, (3,) if ja else ())])
         for pos, (section, heading, first, lines) in enumerate(sections):
             tab = prefix + str(section)
             top = 185 + 24 * pos if ja else 173 + 30 * pos
-            caption = text(tab + "-label", f"#str_{base + heading}", rect(0, 0, 170, 24), idle, "right", 21)
-            layers.append(button(tab, rect(80 if ja else 120, top, 170, 24), [caption], [
-                {"op": "setState", "values": {"jk.bindGroup": section}},
-                {"op": "focus", "control": f"jk-bind-{15 * section}-{game}"}]))
+            tint = [1, .682, 0, 1] if ja else [.65, .65, 1, 1]
+            caption = text(tab + "-label", f"#str_{base + heading}", rect(0, 0, 170, 24), tint, "right", 21)
+            first_control = f"jk-bind-{15 * section}-{game}" if lines and section != 6 else f"{prefix}input-{9 if section == 6 else 0}"
+            entry = button(tab, rect(80 if ja else 120, top, 170, 24 if ja else 30), [caption], [
+                {"op": "setState", "values": {"jk.bindGroup": section}}, *change(0),
+                {"op": "focus", "control": first_control}])
+            layers.append(describe(entry, base + heading + 1, False))
             rows = []
+            if section == 7:
+                positions = (202, 216, 230, 258, 272, 286, 300, 328) if ja else (191, 211, 231, 251, 271, 311, 331, 351, 371)
+                rows.extend(preference(i, y, 302 + 2 * i) for i, y in enumerate(positions))
+            elif section == 6:
+                rows.append(preference(9, 188 if ja else 191, 318 if ja else 320))
+                rows.append(preference(10, 202 if ja else 211, 323 if ja else 325))
             for row, line in enumerate(lines):
                 index = 15 * section + row
                 name = f"jk-bind-{index}-{game}"
@@ -937,13 +1019,13 @@ def campaign_bindings(doc, root):
                 doc.state[field] = {"type": "string", "initial": ""}
                 doc.bind(name + ".keys", keys["id"], "text", _s(field))
                 box = rect(260 if ja else 305, (188 if ja else 171) + pitch * line, 340 if ja else 300, pitch)
-                rows.append(button(name, box, [caption, keys], [{"op": "action", "action": "controlsBind"}]))
+                rows.append(describe(button(name, box, [caption, keys], [{"op": "action", "action": "controlsBind"}]), base + first + row * 2 + 1))
             panel = tab + "-panel"
             layers.append(group(panel, {**FULL, "display": keyword("none")}, rows))
             doc.bind(panel + ".show", panel, "display", _sel(_eq(_s("jk.bindGroup"), section), "block", "none"))
         for action, key, x, steps in (
                 ("back", "#str_91209000" if ja else "#str_230045", 59 if ja else 115, [{"op": "action", "action": "back"}]),
-                ("devices", f"#str_{base + 300}", 410, [{"op": "setState", "values": {"jk.bindTitle": 0}},
+                ("devices", "#str_200083", 410, [{"op": "setState", "values": {"jk.bindTitle": 0}},
                                                         *doc.events["tab_mouse"], {"op": "focus", "control": "tab-mouse"}])):
             name = prefix + action
             layers.append(button(name, rect(x, 444, 210, 26), [

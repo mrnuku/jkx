@@ -2616,3 +2616,7 @@ Academy MP only. OpenJK enables CLASS_ATST pursuit that Raven left disabled. Nat
 Outcast and Academy MP use one per-life and command takeoff admission including Academy saber hops. Preserve immediate prediction, suppress local echoes and let each Academy listener choose cg_jumpSounds. Native EVENT_JUMP carries the spawn ID but no command time. Network prediction must distinguish loss from authoritative rejection before cancelling speculative voice. Check an impaired replay with a newer accepted jump.
 
 Outcast G_PilotXWing uses the shipped models/map_objects/ships/x_wing.md3. Its player-owned WP_ATST_SIDE handoff, zero-gravity state and exit restoration remain actionable under player flight. Academy's YT-1300.veh names a missing models/players/YT-1300/model.glm. The vehicle converter must resolve that rig before checking turret tags. Raven d71d53e8 SP_terrain configures RMG inputs while OpenJK codemp/game/g_misc.c frees the entity. Validate the original generated terrain contact separately from supported static map collision.
+
+### XL422 Controls and contact effects
+
+Academy MP PM_Weapon selects BOTH_ATTACK4 for a scoped disruptor shot before the usual weapon animation. Boba_FireDecide shares the torso request with ordinary infantry and grenadiers only on actual firing. A cancelled guided attempt still has no discharge. Refresh the humanoid library before checking scoped shots, a cancelled hard guided attempt and two-client infantry WEAPON_CUE and E11_LAUNCH at 2300 plus or minus 2 with damage 10. Keep profile credit pending that existing gate.

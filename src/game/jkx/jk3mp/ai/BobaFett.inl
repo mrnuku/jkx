@@ -360,6 +360,7 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		angles.yaw += jk2::RandomFloat( gameLocal.random, -profile.spread, profile.spread );
 		direction = angles.ToForward( );
 	}
+	jkx::InfantryAttackPoseJK3MP( animator, weapon, alternate );
 	if ( !jkx::ShootJK3MP( *this, *definition, weapon, alternate, profile, muzzle, direction ) ) {
 		return;
 	}

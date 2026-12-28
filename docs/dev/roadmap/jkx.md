@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL422.** [Controls and contact effects](../jkx-presentation-source-inventory.md#xl422-controls-and-contact-effects). Grouped both campaign device and preference panels, delayed loop selection, eight contact graphs and Academy arena infantry poses. Checked 21 option labels, hints and vertical positions against converted definitions. Release retained gate, scene (160 checks), interaction, combat, particle, BSP and Raven text fixtures passed. Pending Vulkan checks include sliders, delayed loop replacement, tail contacts and remote infantry. Network event history still limits rejected jump correction.
+
 **XL421.** [Classic bindings and script operands](../jkx-presentation-source-inventory.md#xl421-classic-bindings-and-script-operands). Grouped both campaign binding layouts, computed ICARUS operands, impact graphs, vehicle team checks and rider blends. All 54 Outcast and 51 Academy binding labels and vertical positions matched converted data. Release retained gate, scene (160 checks), interaction, combat, particle, BSP and Raven text fixtures passed. Pending Vulkan checks include binding capture and device handoff, delayed actor orders, hit-only children, team impacts and remote boarding.
 
 **XL420.** [Multiplayer modes and event dispatch](../jkx-presentation-source-inventory.md#xl420-multiplayer-modes-and-event-dispatch). Restored the shipped host and Join mode lists in Classic RmlUi, empty-map navigation, name limits and Solo selection. Grouped computed ICARUS workers, five campaign effect graphs, walker destruction, arena rocket timing and remote jump cues. Release retained gate (1,714 checks), scene (159 checks), interaction, combat, particle, BSP and Raven text fixtures passed. Live Vulkan checks pending after effect refresh, including remote infantry, rejected jump and delayed script orders.
@@ -2640,9 +2642,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule f4a325c000924bca9507cf373da8668dffc2c6a6cdfa5d0a229d0e1f8cb362ee -->
+<!-- XL schedule ab0caa24ffe0f6a7becad05379d861314e89992984e212d7b5ee8a44a893dcbe -->
 
-XL0 found 123 actionable outcomes in 15 batches, 59 blocked and 117 inactive. The placement review covers 9,918 active JKX targets, including 497 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
+XL0 found 123 actionable outcomes in 15 batches, 59 blocked and 117 inactive. The placement review covers 9,921 active JKX targets, including 497 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|

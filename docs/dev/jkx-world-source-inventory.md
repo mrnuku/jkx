@@ -5453,3 +5453,9 @@ Both campaigns and Academy MP share typed computed SET selection. Navigation, fa
 ### XL421 Classic bindings and script operands
 
 Outcast Artus meteor runners trace a point with an attached rock model. Launch trails, delayed shake, burn, two alpha clouds and independently attenuated impact voices follow the collision. Share alpha frame slots with the Academy probe. Restore Artus medium explosions, Yavin Final wall smoke and both campaigns’ lava spurts. Both archived lava samples contain silent PCM. Reconvert and check hit-only children and launch sounds live. Slime and thruster spray still need sprite impact children.
+
+### XL422 Controls and contact effects
+
+RunnerImpact and ExportRunnerSplash bind contact children through native BSE rather than emitting on a timer. The two SP CParticle::UpdateOrigin paths retain trace normals and no-impact exclusion. Eight graphs cover 27 Outcast and six Academy placements, including thrusters, slime, water, airborne tails and a no-impact variant. Steam belongs only to the first shower. Reconvert and check wake, bounce, splash sound, timer expiry and SURF_NOIMPACT. No matching arena placements found.
+
+Q3_SetLoopSound accepts script operands from both campaigns and Academy MP. Trace authored parm and register copies across callbacks before binding a loop through the native campaign audio path. Select the resolved receiver at execution. NULL and NONE stop playback. An unknown sample keeps the previous loop. JK2MP lacks this VM. Check a delayed assignment, a late parm writer, an unknown name and a clear after script conversion. The media linker cannot discover names supplied solely by external callbacks.

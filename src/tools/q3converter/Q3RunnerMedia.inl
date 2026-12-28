@@ -406,7 +406,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		DROID_EXPLOSION,
 		MOVING_MODEL,
 		CHUNK_BURST,
-		METEOR
+		METEOR,
+		SPLASH
 	};
 
 	struct entry_t {
@@ -505,7 +506,15 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/meteor_big", METEOR, true, false, true },
 												{ "env/lava_splurt", EXPLOSION, true, true, true },
 												{ "env/med_explode", CAMPAIGN_EFFECT, true, false, true },
-												{ "env/smoke_wall", EXPLOSION, true, false, true } };
+												{ "env/smoke_wall", EXPLOSION, true, false, true },
+												{ "env/slime_pour", SPLASH, true, false, true },
+												{ "env/thruster", SPLASH, true, false, true },
+												{ "env/water_spout", SPLASH, true, false, true },
+												{ "env/water_spout2", SPLASH, true, false, true },
+												{ "env/water_spout_noimp", EXPLOSION, true, false, true },
+												{ "env/water_drops", SPLASH, false, true, true },
+												{ "doom/drip", SPLASH, true, false, true },
+												{ "env/water_drops_steam", SPLASH, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -549,6 +558,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case SPLASH:
+					ok = ExportRunnerSplash( assets, root, entry.path, work, output, owned );
+					break;
 				case METEOR:
 					ok = ExportRunnerMeteor( base, assets, root, entry.path, work, output, owned );
 					break;

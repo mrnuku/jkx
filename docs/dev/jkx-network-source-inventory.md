@@ -1180,3 +1180,7 @@ Outcast and Academy MP use one per-life and command takeoff admission including 
 ### XL421 Classic bindings and script operands
 
 Academy SP keeps 300 ms boarding and immediate pilot throws. Academy MP follows G_UpdateClientAnims and CG_SetLerpFrameAnimation for body blending while preserving boarding start ticks. OnSameTeam compares the firing hull with the actual target, including Siege NPCs. Reject cross-instance guidance and keep friendly-fire shove eligibility separate. Check differing pilot and hull teams, late joins, dismounts and passenger poses. RMG collision, YT-1300 attachments and the missing bomb launch and muzzle media remain separate.
+
+### XL422 Controls and contact effects
+
+Both multiplayer CG_CheckPlayerstateEvents paths compare indexed events. JKX JumpCueMP uses a remote EVENT_JUMP without command identity. A cumulative acknowledgement and an absent unreliable event cannot distinguish rejection from packet loss. Networking owns per-command acceptance history. Preserve immediate voice and check an impaired rejected jump followed by a newer accepted jump before reconciling corrections. No protocol change in this group.

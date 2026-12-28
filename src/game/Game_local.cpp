@@ -7722,6 +7722,8 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 			}
 		}
 		gui->SetStateInt( "level_image_count", images );
+	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkControlOptions" ) ) {
+		jkx::CampaignControlOptions( *gui );
 	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCampaign" ) ) {
 		const idDict *page = FindEntityDefDict( "jk2/hud/controls_sp", false );
 		gui->SetStateString( "jk.logo", page ? page->GetString( "logo_model" ) : "" );

@@ -860,6 +860,12 @@ static void TestIcarusComputedField( ) {
 	get( TK_STRING, "SET_PARM4" );
 	end = AddCameraFixtureText( bytes, end, "Scenes/Arrival" );
 	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+	end = AddCameraFixtureText( bytes, end, "SET_LOOPSOUND" );
+	get( TK_STRING, "SET_PARM5" );
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+	get( TK_STRING, "SET_PARM6" );
+	end = AddCameraFixtureText( bytes, end, "sound/door/idle.wav" );
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
 	get( TK_STRING, "field" );
 	end = AddIcarusLoopFixtureNumber( bytes, end, -5.25f );
 	end = AddIcarusRunFixtureText( bytes, end, ID_TASK, "update" );
@@ -989,6 +995,21 @@ static void TestIcarusComputedField( ) {
 		Check( NextBehaviorProgram( sources, path, work ) && !strcmp( path, "scripts/scenes/end.ibi" ) &&
 				   NextBehaviorProgram( sources, path, work ) && !*path,
 			   "Computed behavior destination did not resolve its string copy" );
+		sources.values.Append( { "set_parm5", "sample", true } );
+		sources.values.Append( { "sample", "SET_PARM5", true } );
+		sources.values.Append( { "sample", "NONE" } );
+		sources.values.Append( { "sample", "sound/door/start.mp3" } );
+		sources.values.Append( { "unused", "sound/unrelated.wav" } );
+		sources.values.Append( { "set_parm6", "SET_LOOPSOUND" } );
+		sources.values.Append( { "alias", "SET_LOOPSOUND" } );
+		sources.values.Append( { "source", "sound/door/end.wav" } );
+		idList<idStr> samples;
+		uint64_t	  exhausted = 0;
+		Check( strstr( script, "owner.jkxSetScriptField( \"GET:SET_LOOPSOUND\", \"SET_PARM5\" )" ) &&
+				   !CollectIcarusLoops( sources, samples, exhausted ) && CollectIcarusLoops( sources, samples, work ) &&
+				   samples.Num( ) == 3 && !strcmp( samples[ 0 ], "sound/door/idle.wav" ) &&
+				   !strcmp( samples[ 1 ], "sound/door/end.wav" ) && !strcmp( samples[ 2 ], "sound/door/start.mp3" ),
+			   "Late loop sound lookup lost a live getter, reused destination or bounded cycle" );
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 				   !WriteIcarusScriptWithRuns( view, "scenes/start", "invalid", &rejected, result, failure, work,
 											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),

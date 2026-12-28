@@ -4282,3 +4282,7 @@ Academy MP only. NPC_AI_Stormtrooper and Boba_FireDecide preload weaponTime. PM_
 ### XL421 Classic bindings and script operands
 
 SET resolves its destination before sampling RANDOM, tag transforms or mixed vector components in instruction order. Both campaigns and Academy MP accept string GET and TAG teleport operands. Academy SP uses the existing guarded saber origin event. No Outcast MP script dispatch or save changes. Check delayed workers and destination ownership live. Dynamic sound names still require media dependency resolution.
+
+### XL422 Controls and contact effects
+
+Q3_SetLoopSound accepts script operands from both campaigns and Academy MP. Trace authored parm and register copies across callbacks before binding a loop through the native campaign audio path. Select the resolved receiver at execution. NULL and NONE stop playback. An unknown sample keeps the previous loop. JK2MP lacks this VM. Check a delayed assignment, a late parm writer, an unknown name and a clear after script conversion. The media linker cannot discover names supplied solely by external callbacks.

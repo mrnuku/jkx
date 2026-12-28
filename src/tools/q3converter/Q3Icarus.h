@@ -192,6 +192,7 @@ struct icarusBehaviorDestination_t {
 // Values own their text because a linked script's input dies after conversion.
 struct icarusBehaviorSources_t {
 	idList<idStr>				  getters;
+	idList<idStr>						loopGetters;
 	idList<icarusBehaviorValue_t> values;
 	idList<icarusBehaviorDestination_t> destinations;
 	idList<int>					  positions;
@@ -199,13 +200,14 @@ struct icarusBehaviorSources_t {
 	int							  scanned = 0;
 
 	bool Dynamic( ) const {
-		return getters.Num( ) || destinations.Num( );
+		return getters.Num( ) || loopGetters.Num( ) || destinations.Num( );
 	}
 };
 
 class entityView_t;
 bool CollectBehaviorParameters( const entityView_t &entities, idList<icarusBehaviorValue_t> &values, uint64_t &work );
 bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 ], uint64_t &work );
+bool CollectIcarusLoops( const icarusBehaviorSources_t &sources, idList<idStr> &samples, uint64_t &work );
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound = NULL,

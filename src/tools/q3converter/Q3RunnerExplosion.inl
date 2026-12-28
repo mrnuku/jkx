@@ -121,7 +121,7 @@ static bool RunnerWedgeRing( flybyMedia_t &media, const runnerStage_t &stage, in
 }
 
 static bool RunnerExplosionParticle( flybyMedia_t &media, const runnerStage_t &stage, int i, idDict &images,
-									 bool multiplayer, const char *prefix ) {
+									 bool multiplayer, const char *prefix, const char *impact = NULL ) {
 	idStr	   &fx = media.effects;
 	idStr		material[ 4 ];
 	const char *alternates[ 3 ] = { };
@@ -142,10 +142,15 @@ static bool RunnerExplosionParticle( flybyMedia_t &media, const runnerStage_t &s
 				}
 			} else if ( !ref.Icmp( "gfx/effects/rorangeShot" ) ) {
 				member = "gfx/effects/rorange_shot.tga";
+			} else if ( !ref.Icmp( "wake" ) ) {
+				member = "gfx/misc/splash.jpg";
 			} else if ( !ref.Icmpn( "gfx/", 4 ) ) {
 				member = ref + ( stage.alpha || !media.assets.Find( ref + ".jpg", source ) ? ".tga" : ".jpg" );
 			}
-			if ( member.IsEmpty( ) || !media.Image( suffix, member, stage.alpha ) ) {
+			// gfx2.shader uses source alpha for the bubble image even in
+			// water_splash's mixed bubble and white flare particle.
+			if ( member.IsEmpty( ) ||
+				 !media.Image( suffix, member, stage.alpha || !ref.Icmp( "gfx/effects/bubble" ) ) ) {
 				return false;
 			}
 			material[ j ] = media.root + suffix;
@@ -159,11 +164,81 @@ static bool RunnerExplosionParticle( flybyMedia_t &media, const runnerStage_t &s
 		RunnerLine( fx, stage, i, material[ 0 ], false, material + 1, multiplayer );
 	} else if ( stage.tail || stage.shake ) {
 		// ParseElasticity accepts bounce/intensity without enabling physics.
-		RotorPrimitive( fx, stage, i, material[ 0 ], multiplayer, NULL, alternates );
+		idStr binding;
+		if ( impact ) {
+			RunnerImpact( binding, stage, impact );
+		}
+		RotorPrimitive( fx, stage, i, material[ 0 ], multiplayer, impact ? binding.c_str( ) : NULL, alternates );
 	} else {
-		RunnerParticle( fx, stage, i, material[ 0 ], multiplayer, alternates, stage.oriented );
+		RunnerParticle( fx, stage, i, material[ 0 ], multiplayer, alternates, stage.oriented, NULL, impact );
 	}
 	return true;
+}
+
+static bool ExportRunnerSplash( assetSet_t &assets, const idStr &root, const char *path, uint64_t &work,
+								uint64_t &output, idList<idStr> &owned ) {
+	const bool	  thrust = !idStr::Icmp( path, "env/thruster" );
+	const bool	  slime	 = !idStr::Icmp( path, "env/slime_pour" );
+	const bool	  drip	 = !idStr::Icmp( path, "doom/drip" );
+	const bool	  steam	 = !idStr::Icmp( path, "env/water_drops_steam" );
+	const bool	  tail	 = drip || steam;
+	const char	 *child	 = drip		? "doom/dripsplash"
+						   : steam	? "env/water_steam2"
+						   : thrust ? "env/thruster_spray"
+						   : slime	? "env/slime_splash"
+									: "env/water_splash";
+	runnerStage_t source[ 2 ], splash[ 4 ];
+	int			  count;
+	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", source, count, work, true, false, true, false,
+						   false, false, false, false, NULL, child ) ||
+		 count != ( tail ? 2 : 1 ) || source[ 0 ].tail != tail || !source[ 0 ].physics || !source[ 0 ].impactKills ||
+		 source[ 0 ].line || source[ 0 ].model ||
+		 ( tail &&
+		   ( source[ 1 ].tail != steam || source[ 1 ].physics != steam || source[ 1 ].impactKills != steam ) ) ||
+		 !ReadRunnerGraph( assets, "effects/" + source[ 0 ].impactFx + ".efx", splash, count, work, tail, false, true,
+						   false, true ) ||
+		 count != ( drip	 ? 3
+					: steam	 ? 2
+					: thrust ? 1
+					: slime	 ? 2
+							 : 4 ) ) {
+		return false;
+	}
+	// CParticle::UpdateOrigin plays the child on contact, before killing the
+	// parent. A timed death or a surface with SURF_NOIMPACT has no splash.
+	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
+	const idStr	 name  = "effects/" + root;
+	const idStr	 hit   = name + "_impact";
+	idDict		 images;
+	media.effects = "effect " + hit + "\n{\nsize 512\n";
+	for ( int i = 0; i < count; ++i ) {
+		runnerStage_t &stage = splash[ i ];
+		if ( stage.light || stage.line || stage.sphere || stage.model || stage.shake ||
+			 ( tail ? !RunnerDripShape( steam, i, stage.sound, stage.tail, stage.oriented, stage.physics )
+					: stage.sound || !RunnerSplashShape( count, i, stage.oriented, stage.cylinder, stage.radial ) ) ) {
+			return false;
+		}
+		if ( stage.absoluteVelocity && !stage.absoluteAccel ) {
+			// Steam rises along world Z, independent of the surface normal.
+			if ( !RunnerWorldVelocity( false, stage.acceleration ) ) {
+				return false;
+			}
+			stage.absoluteAccel = true;
+		}
+		if ( stage.sound ? !RunnerExplosionSound( media, stage, i, false )
+						 : !RunnerExplosionParticle( media, stage, i, images, false, "_impact" ) ) {
+			return false;
+		}
+	}
+	media.effects += "}\neffect " + name + "\n{\nsize 2048\n";
+	// Only the first tail owns the callback. Academy's second shower
+	// still dies on contact but creates no additional steam.
+	if ( !RunnerExplosionParticle( media, source[ 0 ], 0, images, false, "", hit.c_str( ) ) ||
+		 ( tail && !RunnerExplosionParticle( media, source[ 1 ], 1, images, false, "" ) ) ) {
+		return false;
+	}
+	media.effects += "}\n";
+	return media.Publish( true );
 }
 
 // The same twelve primitives ship at different paths. Preserve the authored

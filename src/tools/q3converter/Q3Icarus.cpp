@@ -2306,9 +2306,26 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 	return true;
 }
 
+static const char *LoopSoundGetter( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+	icarusMember_t field;
+	if ( instruction.opcode != ID_SET || instruction.flags || instruction.memberCount != 4 ||
+		 !script.ReadMember( instruction, 0, field ) || !field.Text( ) ||
+		 !AsciiEqual( field.Text( ), "set_loopsound" ) ) {
+		return NULL;
+	}
+	const char *source = ReadTypedGet( script, instruction, TK_STRING, 4, 1 );
+	return source && ( SourceParameterSlot( source ) || RegisterName( source ) ) ? source : NULL;
+}
+
 static bool FormatLoopSound( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							 char ( &line )[ 384 ], bool taskBody, icarusSound_t sound, void *context ) {
 	icarusMember_t sample;
+	if ( const char *source = LoopSoundGetter( script, instruction ) ) {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !owner.jkxSetScriptField( \"GET:SET_LOOPSOUND\", \"%s\" ) ) { return%s; }\n", source,
+						 taskBody ? " 0" : "" );
+		return true;
+	}
 	if ( field == NULL || !AsciiEqual( field, "set_loopsound" ) || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 1, sample ) || !ScriptText( sample.Text( ) ) ||
 		 sample.Text( )[ 0 ] == '\0' ) {
@@ -6485,7 +6502,7 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 		} else if ( op.opcode == ID_SET && script.ReadMember( op, 0, first ) && first.type == ID_GET ) {
 			char line[ 384 ];
 			supported = FormatComputedField( script, op, line, false, true );
-		} else if ( ActivationGetter( script, op, true, true ) ) {
+		} else if ( ActivationGetter( script, op, true, true ) || LoopSoundGetter( script, op ) ) {
 			supported = true;
 		} else if ( op.opcode == ID_SET && op.memberCount == 4 && script.ReadMember( op, 0, first ) && first.Text( ) &&
 					AnimationMethod( first.Text( ) ) ) {
@@ -6983,6 +7000,8 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 				entry.assignment				   = { field, value, indirect };
 				entry.arena						   = link.arenaUse;
 			}
+		} else if ( const char *loop = LoopSoundGetter( script, instruction ) ) {
+			link.behaviors.loopGetters.Append( loop );
 		} else if ( const char *getter = ActivationGetter( script, instruction, link.arenaUse, false ) ) {
 			// Copying another behavior uses its existing binding directly.
 			if ( !BehaviorRead( getter, link.arenaUse ) ) {
@@ -7278,17 +7297,13 @@ bool CollectBehaviorParameters( const entityView_t &entities, idList<icarusBehav
 // A computed SET can just as easily name a health or target field. Only
 // promote its string operand to a program candidate when a chain of
 // assignments reaches an actual behavior field. Visit each register once.
-static bool ResolveBehaviorDestination( icarusBehaviorSources_t &sources, icarusBehaviorDestination_t &dest,
-										uint64_t &work ) {
-	if ( dest.resolved || dest.checked == sources.values.Num( ) ) {
-		return true;
-	}
-	dest.checked = sources.values.Num( );
+static bool FindScriptDestination( const icarusBehaviorSources_t &sources, const icarusBehaviorDestination_t &dest,
+								   bool loop, idStr &field, uint64_t &work ) {
 	idList<idStr> names;
 	names.Append( dest.assignment.name );
 	for ( int i = 0; i < names.Num( ); ++i ) {
 		const bool parm = SourceParameterSlot( names[ i ] ) != 0;
-		for ( int j = 0; j < dest.checked; ++j ) {
+		for ( int j = 0; j < sources.values.Num( ); ++j ) {
 			if ( !work ) {
 				return false;
 			}
@@ -7311,32 +7326,53 @@ static bool ResolveBehaviorDestination( icarusBehaviorSources_t &sources, icarus
 				if ( k == names.Num( ) ) {
 					names.Append( source.value );
 				}
-			} else if ( DeferredField( source.value ) ||
-						( !dest.arena && jkx::CampaignBehaviorField( source.value ) ) ) {
-				// Reuse the ordinary getter cursor for both literals and
-				// register copies. RegisterName reserves the SET_ prefix.
-				dest.assignment.name = source.value;
-				int k				 = 0;
-				for ( ; k < sources.getters.Num( ); ++k ) {
-					if ( !work ) {
-						return false;
-					}
-					--work;
-					if ( !strcmp( source.value, sources.getters[ k ] ) ) {
-						break;
-					}
-				}
-				if ( k == sources.getters.Num( ) ) {
-					sources.getters.Append( source.value );
-				}
-				sources.values.Append( dest.assignment );
-				dest.resolved = true;
+			} else if ( loop ? AsciiEqual( source.value, "set_loopsound" )
+							 : DeferredField( source.value ) ||
+								   ( !dest.arena && jkx::CampaignBehaviorField( source.value ) ) ) {
+				field = source.value;
 				return true;
 			}
 		}
 	}
 	return true;
 }
+
+static bool ResolveBehaviorDestination( icarusBehaviorSources_t &sources, icarusBehaviorDestination_t &dest,
+										uint64_t &work ) {
+	if ( dest.resolved || dest.checked == sources.values.Num( ) ) {
+		return true;
+	}
+	dest.checked = sources.values.Num( );
+	// Preserve the original register: another callback can reuse the
+	// destination for a loop sound after this program has been linked.
+	icarusBehaviorValue_t assignment = dest.assignment;
+	assignment.name					 = "";
+	if ( !FindScriptDestination( sources, dest, false, assignment.name, work ) ) {
+		return false;
+	}
+	if ( !*assignment.name ) {
+		return true;
+	}
+	int k = 0;
+	for ( ; k < sources.getters.Num( ); ++k ) {
+		if ( !work ) {
+			return false;
+		}
+		--work;
+		if ( !strcmp( assignment.name, sources.getters[ k ] ) ) {
+			break;
+		}
+	}
+	if ( k == sources.getters.Num( ) ) {
+		sources.getters.Append( assignment.name );
+	}
+	sources.values.Append( assignment );
+	dest.resolved = true;
+	return true;
+}
+
+static bool NextScriptSource( icarusBehaviorSources_t &sources, const idList<icarusBehaviorValue_t> &values,
+							  char ( &path )[ 512 ], uint64_t &work, bool loop );
 
 bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 ], uint64_t &work ) {
 	path[ 0 ] = '\0';
@@ -7349,11 +7385,16 @@ bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 
 			return false;
 		}
 	}
+	return NextScriptSource( sources, sources.values, path, work, false );
+}
+
+static bool NextScriptSource( icarusBehaviorSources_t &sources, const idList<icarusBehaviorValue_t> &values,
+							  char ( &path )[ 512 ], uint64_t &work, bool loop ) {
 	// A newly linked program may introduce both new assignments and new
 	// getters. Resume earlier getters at the first unread value only.
-	if ( sources.scanned != sources.values.Num( ) ) {
+	if ( sources.scanned != values.Num( ) ) {
 		sources.getter	= 0;
-		sources.scanned = sources.values.Num( );
+		sources.scanned = values.Num( );
 	}
 	for ( ; sources.getter < sources.getters.Num( ); ++sources.getter ) {
 		if ( sources.getter == sources.positions.Num( ) ) {
@@ -7367,7 +7408,7 @@ bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 
 				return false;
 			}
 			--work;
-			const icarusBehaviorValue_t &entry = sources.values[ position++ ];
+			const icarusBehaviorValue_t &entry = values[ position++ ];
 			// Parameter fields use the case-insensitive set table. Declared
 			// script variables retain their original spelling.
 			if ( parm ? idStr::Icmp( entry.name, getter ) != 0 : strcmp( entry.name, getter ) != 0 ) {
@@ -7394,6 +7435,13 @@ bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 
 				}
 				continue;
 			}
+			if ( loop ) {
+				if ( !idStr::Icmpn( entry.value, "sound/", 6 ) && ScriptText( entry.value ) ) {
+					idStr::Copynz( path, entry.value, sizeof( path ) );
+					return true;
+				}
+				continue;
+			}
 			if ( !ClearHandler( entry.value ) && !BehaviorOrder( entry.value ) &&
 				 CanonicalIcarusPath( entry.value, path ) ) {
 				return true;
@@ -7401,6 +7449,44 @@ bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 
 		}
 	}
 	return true;
+}
+
+bool CollectIcarusLoops( const icarusBehaviorSources_t &sources, idList<idStr> &samples, uint64_t &work ) {
+	// Only after linking the final callback do we know all of the possible
+	// values. Keep traversal separate from the program cursor: a string
+	// consumed by a sound setter is not an implicit RUN dependency.
+	icarusBehaviorSources_t loops;
+	loops.getters.Append( sources.loopGetters );
+	for ( int i = 0; i < sources.destinations.Num( ); ++i ) {
+		const icarusBehaviorDestination_t &dest = sources.destinations[ i ];
+		idStr							   field;
+		if ( !work ) {
+			return false;
+		}
+		--work;
+		if ( !FindScriptDestination( sources, dest, true, field, work ) ) {
+			return false;
+		}
+		if ( *field ) {
+			if ( dest.assignment.indirect ) {
+				loops.getters.Append( dest.assignment.value );
+			} else if ( !idStr::Icmpn( dest.assignment.value, "sound/", 6 ) ) {
+				samples.Append( dest.assignment.value );
+			}
+		}
+	}
+	if ( !loops.getters.Num( ) ) {
+		return true;
+	}
+	char path[ 512 ] = { };
+	while ( NextScriptSource( loops, sources.values, path, work, true ) ) {
+		if ( !*path ) {
+			return true;
+		}
+		samples.Append( path );
+		path[ 0 ] = '\0';
+	}
+	return false;
 }
 
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
@@ -7446,6 +7532,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 	// An inlined task scope has no independent function to dispatch.
 	if ( sources ) {
 		sources->getters.Append( link.behaviors.getters );
+		sources->loopGetters.Append( link.behaviors.loopGetters );
 		sources->values.Append( link.behaviors.values );
 		sources->destinations.Append( link.behaviors.destinations );
 	}

@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Classic campaign controls now include Mouse/Joystick and Other, with descriptions, sensitivity and stick dead zone sliders, and weapon switching preferences.
+- Fresh conversion restores water and slime splashes, thruster impacts and scripted background loops. Academy multiplayer infantry use the scoped disruptor firing pose.
 - Campaign key bindings now follow each game’s original sections in Classic. Mouse and controller settings remain available on the device page.
 - Fresh conversion restores Artus meteors and impact effects, wall smoke and lava spurts. Academy vehicles now use their own team for homing and impact checks.
 - Classic Host and Join now offer the original multiplayer modes for each game. Academy Solo skips Siege. Opponents can hear Academy saber jumps and NPCs no longer launch a stray rocket during a guided attempt.

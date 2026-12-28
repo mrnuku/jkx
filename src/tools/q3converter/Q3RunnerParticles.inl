@@ -23,9 +23,9 @@ static void RunnerImpactRule( idStr &fx, const runnerStage_t &stage, bool multip
 	}
 }
 
-static void RunnerImpact( idStr &fx, const runnerStage_t &stage ) {
+static void RunnerImpact( idStr &fx, const runnerStage_t &stage, const char *impact = NULL ) {
 	if ( stage.physics && stage.impactKills ) {
-		fx += "impact { remove 1 } ";
+		fx += impact ? va( "impact { remove 1 effect \"%s\" } ", impact ) : "impact { remove 1 } ";
 	} else if ( stage.physics ) {
 		// Retain the range so each birth owns its restitution across bounces.
 		fx += va( "impact { bounce %g,%g } ", stage.bounce[ 0 ], stage.bounce[ 1 ] );
@@ -223,7 +223,8 @@ static void RunnerLine( idStr &fx, const runnerStage_t &stage, int i, const idSt
 }
 
 static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const idStr &material, bool multiplayer,
-							const char *const *alternatives = NULL, bool oriented = false, const char *sheets = NULL ) {
+							const char *const *alternatives = NULL, bool oriented = false, const char *sheets = NULL,
+							const char *impact = NULL ) {
 	if ( stage.sound ) {
 		RunnerSound( fx, stage, material );
 		return;
@@ -270,7 +271,7 @@ static void RunnerParticle( idStr &fx, const runnerStage_t &stage, int i, const 
 		fx += outputNamespace.academy ? "ravenRotationNear 4\n" : "ravenRotationNear 12\n";
 	}
 	RunnerImpactRule( fx, stage, multiplayer );
-	RunnerImpact( fx, stage );
+	RunnerImpact( fx, stage, impact );
 	fx += "start { ";
 	RunnerVector( fx, "position", stage.origin );
 	RunnerVector( fx, "velocity", stage.velocity );

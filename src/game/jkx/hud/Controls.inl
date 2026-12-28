@@ -18,6 +18,49 @@ bool ReadControlOption( const char *command, float &value ) {
 	return true;
 }
 
+// controls.menu and ingamecontrols.menu describe the same input operations.
+// Read the title's menu even at the front end, before a local player exists.
+void CampaignControlOptions( idUserInterface &gui ) {
+	const int title = gui.GetStateInt( "jk.bindTitle" );
+	if ( title != 2 && title != 3 ) {
+		return;
+	}
+	const bool	  academy = title == 3;
+	const idDict *page = gameLocal.FindEntityDefDict( academy ? "jk3/hud/controls_sp" : "jk2/hud/controls_sp", false );
+	if ( !page ) {
+		return;
+	}
+	const int choice   = gui.GetStateInt( "jk.changeInput" );
+	const int position = gui.GetStateInt( "jk.inputValue" );
+	for ( int i = 0; i < 11; ++i ) {
+		const idStr slot	  = i < 9 ? va( "joy%d", i ) : va( "prefs%d", i - 9 );
+		const char *command	  = page->GetString( slot + "_command" );
+		const char *type	  = page->GetString( slot + "_type" );
+		float		value	  = 0.0f;
+		const bool	available = ReadControlOption( command, value );
+		gui.SetStateBool( va( "jk.available%d", i ), available );
+		if ( !available ) {
+			continue;
+		}
+		if ( choice == i + 1 || choice == -i - 1 ) {
+			if ( MenuEqual( type, "slider" ) ) {
+				const float scale = MenuEqual( command, "joy_threshold" ) ? 100.0f : 1.0f;
+				if ( position >= page->GetFloat( slot + "_min" ) * scale &&
+					 position <= page->GetFloat( slot + "_max" ) * scale ) {
+					SetControlOption( command, position / scale );
+				}
+			} else if ( MenuEqual( type, "multi" ) ) {
+				SetControlOption( command, ControlChoice( int( value ), academy, choice < 0 ) );
+			} else if ( MenuEqual( type, "yesno" ) ) {
+				SetControlOption( command, value == 0.0f ? 1.0f : 0.0f );
+			}
+			value = ControlOptionValue( command );
+		}
+		const float units = MenuEqual( command, "joy_threshold" ) ? value * 100.0f : value;
+		gui.SetStateInt( va( "jk.input%d", i ), idMath::Ftoi( units + 0.5f ) );
+	}
+}
+
 void CloseControls( ) {
 	ReleaseMenuArt( );
 	if ( !controls.document ) {

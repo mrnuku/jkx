@@ -3454,10 +3454,10 @@ void idSessionLocal::ReturnRetainedControls() {
 #ifndef ID_DEDICATED
 // controls.menu orders the same commands differently in the two campaigns.
 // Keep the visual index out of the key table. Only bind known native actions.
-static const int campaignControlRows = 6 * 15;
+static const int campaignControlRows = 6 * 15 + 1;
 
 static int Session_CampaignControlSlot( const idDeclEntityDef *page, int index ) {
-	static const char *const groups[] = { "row", "attack", "weapon", "force", "inventory", "quick" };
+	static const char *const groups[] = { "row", "attack", "weapon", "force", "inventory", "quick", "other" };
 	if ( !page || index < 0 || index >= campaignControlRows ) {
 		return -1;
 	}
@@ -3504,6 +3504,11 @@ void idSessionLocal::PublishRetainedControls( idUserInterface *gui ) {
 	const int			   title = gui->State( ).GetInt( "jk.bindTitle" );
 	const idDeclEntityDef *page	 = Session_CampaignControls( title );
 	if ( page ) {
+		gui->SetStateInt( "jk.changeInput", 0 );
+		game->HandleMainMenuCommands( "jkControlOptions", gui );
+		if ( title == 2 ) {
+			game->HandleMainMenuCommands( "jkCampaign", gui );
+		}
 		for ( int index = 0; index < campaignControlRows; ++index ) {
 			const int	slot	= Session_CampaignControlSlot( page, index );
 			const char *command = jkx::ControlCommand( slot );
@@ -3566,7 +3571,42 @@ static int Session_RetainedControlsRow( idUserInterface *gui ) {
 
 void idSessionLocal::HandleRetainedControlsRequest( idUserInterface *gui, const char *request ) {
 #ifndef ID_DEDICATED
+	const int			   title = gui->State( ).GetInt( "jk.bindTitle" );
+	const idDeclEntityDef *page	 = Session_CampaignControls( title );
+	if ( page && retainedControlsCapture < 0 ) {
+		const char *const sliders[] = { "jkSensitivity", "jkDeadZone" };
+		int				  slider	= 0;
+		int				  value		= 0;
+		const bool		  drag		= Session_RetainedValueRequest( request, sliders, 2, slider, value );
+		if ( drag || !idStr::Icmp( request, "jkControlItem" ) ) {
+			const int tab	 = gui->State( ).GetInt( "jk.bindGroup" );
+			const int change = drag ? ( slider ? 7 : title == 3 ? 3 : 2 ) : gui->State( ).GetInt( "jk.inputStep" );
+			if ( change < -11 || change > 11 ) {
+				return;
+			}
+			const int option = idMath::Abs( change ) - 1;
+			if ( change ) {
+				if ( tab != ( option < 9 ? 7 : 6 ) || !gui->State( ).GetBool( va( "jk.available%d", option ) ) ) {
+					return;
+				}
+				gui->SetStateInt( "jk.changeInput", change );
+				gui->SetStateInt( "jk.inputValue", drag ? value : -1 );
+				game->HandleMainMenuCommands( "jkControlOptions", gui );
+				gui->SetStateInt( "jk.changeInput", 0 );
+				gui->StateChanged( common->GetPresentationTime( ) );
+			}
+			if ( menuSoundWorld && !drag ) {
+				menuSoundWorld->PlayShaderDirectly( !change && title == 3 ? "jk3/hud_select"
+													: title == 2		  ? "sound/jk2/interface/button1"
+																		  : "sound/jk3/interface/button1" );
+			}
+			return;
+		}
+	}
 	if ( !idStr::Icmp( request, "controlsBack" ) ) {
+		if ( page && menuSoundWorld ) {
+			menuSoundWorld->PlayShaderDirectly( page->dict.GetString( "controls_onesc" ) );
+		}
 		ReturnRetainedControls();
 		return;
 	}
@@ -3677,7 +3717,13 @@ bool idSessionLocal::RetainedControlsKey( const sysEvent_t *event ) {
 	}
 	retainedControlsCapture = -1;
 	retainedControlsCaptured = key;
-	HandleMainMenuCommands( "play main_menu_selection" );
+	const int title			 = guiRetainedControls->State( ).GetInt( "jk.bindTitle" );
+	if ( title && menuSoundWorld ) {
+		menuSoundWorld->PlayShaderDirectly( title == 2 ? "sound/jk2/interface/button1"
+													   : "sound/jk3/interface/button1" );
+	} else {
+		HandleMainMenuCommands( "play main_menu_selection" );
+	}
 	PublishRetainedControls( guiRetainedControls );
 	return true;
 #endif

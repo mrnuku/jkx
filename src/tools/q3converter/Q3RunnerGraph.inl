@@ -146,7 +146,8 @@ struct bossShape_t {
 };
 
 static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bool drain, bool sprite,
-							 bossShape_t *shape = NULL, idStr *primitiveName = NULL, bool repeatSounds = false ) {
+							 bossShape_t *shape = NULL, idStr *primitiveName = NULL, bool repeatSounds = false,
+							 const char *impactChild = NULL ) {
 	if ( !lex.ExpectTokenString( "{" ) ) {
 		return false;
 	}
@@ -154,10 +155,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 		stage.radius[ 0 ] = 10.0f;
 		stage.radius[ 1 ] = 10.0f;
 	}
+	bool	impactEnabled = false;
 	idToken key;
 	while ( lex.ReadToken( &key ) ) {
 		if ( key == "}" ) {
-			return ( !stage.sound || RunnerSoundPulse( stage.count[ 0 ], stage.count[ 1 ] ) ||
+			return ( !impactChild || ( impactEnabled && !stage.impactFx.Icmp( impactChild ) ) ) &&
+				   ( !stage.sound || RunnerSoundPulse( stage.count[ 0 ], stage.count[ 1 ] ) ||
 					 ( repeatSounds && RunnerSoundVoices( stage.count[ 0 ], stage.count[ 1 ] ) == 2 ) ) &&
 				   ( stage.light || stage.shake || stage.refCount > 0 ||
 					 ( stage.pointEmitter && stage.emits && !stage.emitFx.IsEmpty( ) ) ) &&
@@ -190,6 +193,11 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			}
 		} else if ( stage.model && ( !key.Icmp( "min" ) || !key.Icmp( "max" ) ) ) {
 			if ( !RunnerRange( lex, !key.Icmp( "min" ) ? stage.mins : stage.maxs, 3 ) ) {
+				return false;
+			}
+		} else if ( impactChild && ( sprite || stage.tail ) && !key.Icmp( "impactfx" ) ) {
+			int count;
+			if ( !stage.impactFx.IsEmpty( ) || !ReadRavenValues( lex, &stage.impactFx, 1, count ) || count != 1 ) {
 				return false;
 			}
 		} else if ( shape && stage.line && !key.Icmp( "impactfx" ) ) {
@@ -298,6 +306,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				stage.death |= stage.model && !flag.Icmp( "deathFx" );
 				stage.emits |= stage.model && !flag.Icmp( "emitFx" );
 				stage.impactKills |= debris && !flag.Icmp( "impactKills" );
+				impactEnabled |= !flag.Icmp( "impactFx" );
 			}
 		} else if ( debris && ( !key.Icmp( "bounce" ) ||
 								( ( stage.shake || stage.tail || sprite ) && !key.Icmp( "intensity" ) ) ) ) {
@@ -401,7 +410,7 @@ template<int capacity>
 static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
 							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false,
 							 bool rings = false, bool oriented = false, bool decals = false, bool repeatSounds = false,
-							 bool endpoints = false, int *repeatDelay = NULL ) {
+							 bool endpoints = false, int *repeatDelay = NULL, const char *impactChild = NULL ) {
 	num = 0;
 	if ( repeatDelay ) {
 		*repeatDelay = 0;
@@ -469,7 +478,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		const bool sprite = stage.line || stage.ring || stage.oriented || !type.Icmp( "particle" );
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.play && !stage.shake && !stage.tail &&
 			   !stage.electricity && !sprite && !stage.decal ) ||
-			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL, NULL, repeatSounds ) ) {
+			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL, NULL, repeatSounds,
+							   count == 0 ? impactChild : NULL ) ) {
 			return false;
 		}
 		stages[ count++ ] = stage;

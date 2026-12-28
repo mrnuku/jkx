@@ -10,6 +10,16 @@
 
 namespace jkx {
 
+static void InfantryAttackPoseJK3MP( idAnimator &body, weapon_t weapon, bool alternate ) {
+	const char *pose = InfantryAttackClipJK3MP( weapon, alternate );
+	const int	clip = body.GetAnim( pose );
+	if ( clip ) {
+		// BG_StartTorsoAnim toggles the flip bit even for a repeat shot.
+		// Leave the active lower-body stride and its start tick alone.
+		body.PlayAnim( ANIMCHANNEL_TORSO, clip, gameLocal.time, BodyBlendMP( "", pose, true, true, false ) );
+	}
+}
+
 static bool ShootJK3MP( jkxNPC &actor, const idDict &definition, weapon_t weapon, bool alternate,
 						const weaponFireProfile_t &profile, const idVec3 &muzzle, const idVec3 &direction ) {
 	const bool	  hitscan = weapon == weapon_t::WP_DISRUPTOR;
@@ -498,6 +508,7 @@ void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guid
 		return;
 	}
 	const jkx::weaponFireProfile_t profile = jkxWeaponFire::Profile( *this, weapon, alternate );
+	jkx::InfantryAttackPoseJK3MP( animator, weapon, alternate );
 	const bool					   grenade = jkx::InfantryGrenadeJK3MP( weapon, alternate );
 	const idVec3 start = grenade ? jkxBoltProjectile::TraceSetStart( *this, muzzle, weapon, true ) : muzzle;
 	bool						   fired   = false;
@@ -517,13 +528,6 @@ void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guid
 	}
 	if ( fired ) {
 		spawnArgs.SetInt( "weaponUntil", now + profile.fireTime );
-		const bool pistol = weapon == jkx::weapon_t::WP_BLASTER_PISTOL || weapon == jkx::weapon_t::WP_BRYAR_PISTOL;
-		const int  clip	  = animator.GetAnim( weapon == jkx::weapon_t::WP_THERMAL ? "BOTH_THERMAL_THROW"
-											  : pistol							  ? "BOTH_ATTACK2"
-																				  : "BOTH_ATTACK3" );
-		if ( clip ) {
-			animator.PlayAnim( ANIMCHANNEL_TORSO, clip, now, 0 );
-		}
 		weaponPresentation.Fired( *this, *definition, alternate, muzzle, direction.ToMat3( ) );
 	}
 }
@@ -566,12 +570,9 @@ bool jkxNPC::FireGrenadierJK3MP( idEntity *target ) {
 	if ( thermal ) {
 		ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, aim );
 	} else {
+		jkx::InfantryAttackPoseJK3MP( animator, weapon, alternate );
 		jkxWeaponFire::FireStunBatonMP( *this, eyes, viewAxis, viewAxis[ 0 ] );
 		spawnArgs.SetInt( "weaponUntil", now + jkxWeaponFire::Profile( *this, weapon, alternate ).fireTime );
-		const int clip = animator.GetAnim( "BOTH_ATTACK3" );
-		if ( clip ) {
-			animator.PlayAnim( ANIMCHANNEL_TORSO, clip, now, 0 );
-		}
 	}
 	return true;
 }

@@ -466,4 +466,5 @@ def controls_document(touch: bool = False) -> dict:
     if not touch:
         from retained_jedi import campaign_bindings
         campaign_bindings(doc, built["root"])
+        built["detail"] = doc.detail
     return built

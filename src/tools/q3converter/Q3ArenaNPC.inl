@@ -524,7 +524,8 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 									  "BOTH_WALL_RUN_LEFT_STOP",
 									  "BOTH_WALL_RUN_RIGHT_STOP",
 									  "BOTH_WALL_RUN_LEFT_FLIP",
-									  "BOTH_WALL_RUN_RIGHT_FLIP" };
+									  "BOTH_WALL_RUN_RIGHT_FLIP",
+									  "BOTH_ATTACK4" };
 		for ( const char *pose : poses ) {
 			const char *clip = clips.GetString( pose );
 			if ( !*clip || fileSystem->ReadFile( clip, NULL ) <= 0 ) {

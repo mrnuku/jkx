@@ -389,11 +389,6 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			return;
 		}
 		const bool enabled = !idStr::Icmp( value, "true" );
-		if ( !idStr::Icmp( field, "SET_LOOPSOUND" ) &&
-			 ( !idStr::Icmp( value, "NULL" ) || !idStr::Icmp( value, "NONE" ) ) ) {
-			Event_LoopSound( "" );
-			return;
-		}
 		const bool primary = !idStr::Icmp( field, "SET_BEHAVIOR_STATE" );
 		if ( primary || ( gameLocal.isMultiplayer && ( !idStr::Icmp( field, "SET_TEMP_BSTATE" ) ||
 													   !idStr::Icmp( field, "SET_DEFAULT_BSTATE" ) ) ) ) {
@@ -465,13 +460,40 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		// runs only when the corresponding trigger fires.
 		const bool callback = !idStr::Icmp( field, "SET_USESCRIPT" ) || !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ||
 							  ( !gameLocal.isMultiplayer && jkx::CampaignBehaviorField( field ) );
-		if ( !callback && !ScriptTargetKey( *this, field ) && idStr::Icmp( field, "SET_COUNT" ) &&
-			 idStr::Icmp( field, "SET_WAIT" ) && idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) &&
+		if ( !callback && !ScriptTargetKey( *this, field ) && idStr::Icmp( field, "SET_LOOPSOUND" ) &&
+			 idStr::Icmp( field, "SET_COUNT" ) && idStr::Icmp( field, "SET_WAIT" ) &&
+			 idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) &&
 			 ( gameLocal.isMultiplayer || idStr::Icmp( field, "SET_MISSIONSTATUSTIME" ) ) ) {
 			gameLocal.Warning( "JKX_ICARUS_UNSUPPORTED computed SET '%s'", field );
 			idThread::ReturnInt( 0 );
 			return;
 		}
+	}
+	if ( !idStr::Icmp( field, "GET:SET_LOOPSOUND" ) ) {
+		if ( !TargetOperand( *this, value, resolved ) ) {
+			idThread::ReturnInt( 1 );
+			return;
+		}
+		field = "SET_LOOPSOUND";
+		value = resolved.c_str( );
+	}
+	if ( !idStr::Icmp( field, "SET_LOOPSOUND" ) ) {
+		if ( !idStr::Icmp( value, "NULL" ) || !idStr::Icmp( value, "NONE" ) ) {
+			Event_LoopSound( "" );
+			return;
+		}
+		// Only the converter may resolve a retail path to a native shader.
+		// A failed lookup leaves both the previous loop and its channel intact.
+		const char *cue = gameLocal.world && !idStr::Icmpn( value, "sound/", 6 )
+							  ? gameLocal.world->spawnArgs.GetString( va( "scriptBinding_%s", value ) )
+							  : "";
+		if ( *cue ) {
+			Event_LoopSound( cue );
+		} else {
+			gameLocal.Warning( "JKX_LOOP_SOUND_INVALID '%s' on '%s'", value, GetName( ) );
+			idThread::ReturnInt( 1 );
+		}
+		return;
 	}
 	if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3MP &&
 		 ( !idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) || !idStr::Icmp( field, "SET_TEMP_BSTATE" ) ||

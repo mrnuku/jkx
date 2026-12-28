@@ -1434,3 +1434,7 @@ Outcast SP env/tie_death and Academy SP env/rockfall_noshake dispatch through th
 ### XL421 Classic bindings and script operands
 
 Outcast Artus meteor runners trace a point with an attached rock model. Launch trails, delayed shake, burn, two alpha clouds and independently attenuated impact voices follow the collision. Share alpha frame slots with the Academy probe. Restore Artus medium explosions, Yavin Final wall smoke and both campaigns’ lava spurts. Both archived lava samples contain silent PCM. Reconvert and check hit-only children and launch sounds live. Slime and thruster spray still need sprite impact children.
+
+### XL422 Controls and contact effects
+
+RunnerImpact and ExportRunnerSplash bind contact children through native BSE rather than emitting on a timer. The two SP CParticle::UpdateOrigin paths retain trace normals and no-impact exclusion. Eight graphs cover 27 Outcast and six Academy placements, including thrusters, slime, water, airborne tails and a no-impact variant. Steam belongs only to the first shower. Reconvert and check wake, bounce, splash sound, timer expiry and SURF_NOIMPACT. No matching arena placements found.

@@ -6862,7 +6862,7 @@ def check_retained_multiplayer(menu: str, session: str) -> None:
     assert 'vote' not in handoffs
     adapter = (ROOT / 'src/ui/UserInterfaceRetained.cpp').read_text(encoding='utf-8', errors='replace')
     # (The Create Server and Multiplayer Preferences pages' verbs have their own checks.)
-    value_verbs = {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if verb not in ('jkGamma', 'jkFilter') and not verb.startswith(('create', 'audio', 'game', 'controls', 'weaponOrder', 'mpPrefs', 'storage'))}
+    value_verbs = {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if verb not in ('jkGamma', 'jkFilter', 'jkSensitivity', 'jkDeadZone') and not verb.startswith(('create', 'audio', 'game', 'controls', 'weaponOrder', 'mpPrefs', 'storage'))}
     fields = re.findall(r'"(mpVote[A-Za-z]+)"', re.search(r'RETAINED_MP_VOTE_FIELDS\[\] = \{([^}]*)\};', menu).group(1))
     appearance = re.findall(r'"(mp[A-Za-z]+)"', re.search(r'RETAINED_MP_APPEARANCE_VALUES\[\] = \{([^}]*)\};', menu).group(1))
     choices = re.findall(r'"(mp[A-Za-z]+)"', re.search(r'RETAINED_MP_MATCH_CHOICES\[\] = \{([^}]*)\};', menu).group(1))
@@ -7274,7 +7274,7 @@ def main() -> int:
     assert [controls_document['state'][f'controls.{row}.keys']['keyBinding'] for row in range(52)] == session_bindings
     # Classic campaign binding tabs retain their original blank lines. The
     # inventory group belongs to Outcast. Academy adds five Force actions.
-    for title, counts in ((2, (10, 9, 12, 10, 8, 5)), (3, (10, 8, 13, 15, 0, 5))):
+    for title, counts in ((2, (10, 9, 12, 10, 8, 5)), (3, (10, 8, 13, 15, 0, 5, 1))):
         keys = {f'jk-bind-{15 * tab + i}-{title}' for tab, count in enumerate(counts) for i in range(count)}
         events = controls_document['events']
         assert {k for k in events if k.startswith('jk-bind-') and k.endswith(f'-{title}')} == keys
@@ -7285,7 +7285,8 @@ def main() -> int:
     assert controls_publish.index('gui->SetKeyBindingNames();') < controls_publish.index('retainedControlsCapture >= 0') < controls_publish.index('gui->StateChanged(')
     assert {name: action['arguments']['command'] for name, action in controls_document['actions'].items()
             if action['operation'] != 'settings.player.set'} == \
-        {'controlsBind': 'controlsBind', 'controlsClear': 'controlsClear', 'controlsTouchLayout': 'controlsTouchLayout',
+        {'jkControlItem': 'jkControlItem', 'jkSensitivity': 'jkSensitivity', 'jkDeadZone': 'jkDeadZone',
+         'controlsBind': 'controlsBind', 'controlsClear': 'controlsClear', 'controlsTouchLayout': 'controlsTouchLayout',
          # PAD-06 and PAD-04: each reset restores one device, and the gyro's hold-still calibration
          'controlsResetController': 'controlsResetController', 'controlsResetKeyboard': 'controlsResetKeyboard',
          'controlsCalibrateGyro': 'controlsCalibrateGyro',

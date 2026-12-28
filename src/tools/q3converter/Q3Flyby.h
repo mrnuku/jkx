@@ -4,6 +4,20 @@
 #include "Q3Roff.h"
 
 namespace q3converter {
+constexpr bool RunnerDripShape( bool steam, int index, bool sound, bool tail, bool oriented, bool physics ) {
+	return index >= 0 && index < ( steam ? 2 : 3 ) && sound == ( !steam && index == 1 ) &&
+		   tail == ( steam && index == 1 ) && oriented == ( index == 2 ) && physics == ( !steam && index == 0 );
+}
+
+// Thruster spray redirects velocity around its cylinder. The outer
+// water wake only offsets the origin and retains the impact normal.
+constexpr bool RunnerSplashShape( int count, int index, bool oriented, bool cylinder, bool radial ) {
+	if ( index < 0 || index >= count || ( count != 1 && count != 2 && count != 4 ) ) {
+		return false;
+	}
+	return oriented == ( index % 2 != 0 ) && cylinder == ( count == 1 || index == 3 ) && radial == ( count == 1 );
+}
+
 // shaders/explosions.shader holds exp1a_6 four times. Frame 7 switches
 // to rocketa_8, shared by the Academy probe and the Outcast meteor.
 constexpr int RunnerAlphaSheetSlot( int frame ) {

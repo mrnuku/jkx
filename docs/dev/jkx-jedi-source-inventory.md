@@ -1874,3 +1874,7 @@ Academy SP NPC_stats.cpp customRGBA now passes the species name through combat a
 ### XL419 Classic demos and actor dispatch
 
 Outcast NPCs.cfg selects jedi1 for Jedi and JediTrainer, jedi2 for Jedi2. ExportJK2Duelist and ExportJK2NpcVoices bind those voice profiles and 43 samples through the existing SP voice bank. Check converted random and trainer voices. Separate animation-event gaps remain. Missing Outcast shadowtrooper death and stormtrooper bodyfall samples require source assets. Academy t1_sour needs its cast and clip playback to check BOTH_CIN_13 primary shots at 189, 220 and 240.
+
+### XL422 Controls and contact effects
+
+Academy MP PM_Weapon selects BOTH_ATTACK4 for a scoped disruptor shot before the usual weapon animation. Boba_FireDecide shares the torso request with ordinary infantry and grenadiers only on actual firing. A cancelled guided attempt still has no discharge. Refresh the humanoid library before checking scoped shots, a cancelled hard guided attempt and two-client infantry WEAPON_CUE and E11_LAUNCH at 2300 plus or minus 2 with damage 10. Keep profile credit pending that existing gate.
