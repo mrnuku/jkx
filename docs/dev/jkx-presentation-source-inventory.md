@@ -9895,3 +9895,9 @@ The compiled Academy arena menu already included SiegeMenu.h through VoiceMenu.i
 Pointer hits and keyboard changes select a team action. Only a different valid action plays menuroam. Description scrolling, feed capture, labels and objective drawing remain inside the Academy menu. The shared thumb calculation in listCapture_t::Drag uses the 25-pixel end caps and clamps the first row. Storage.inl uses it in both campaigns, Rules.inl in both arenas and SiegeMenu.inl for Academy feeds. The list data, selection and repeat decisions stay with their respective callers. See e1b48b58e and fdd5374a6.
 
 The Release build staged module 4a424dfdd42b076d166229c0fb4d8a0238168b784ba8a86ba80d7f1ba85e3d87 matched the link output. Sixteen focused fixtures passed including the retained document, menu inventory, controls, ownership and native policy checks. This header change has no live menu credit.
+
+## XC11 arena jump voices
+
+Run `tools/tests/jkx_jump_voice.py --q4 <Q4> --x 3840`. Use a valid allocation and check that the Force menu is closed before taking the first sample. The initial over-budget profile opened allocation even on automatic join. Every up command stayed zero, so those attempts provided no rejection evidence.
+
+With 80 ms latency, 10 ms jitter and 2% simulated drop, each server rejected the initial press and accepted three further jumps in life 2. At FFA Raven the listener started once per acceptance (12656, 15408 and 20624 ms), including the disabled interval. At FFA2 only the enabled launches started (22576 and 30576 ms). The disabled event at 25360 did not replay on unmute. The traces contained 62 and 88 distinct jumping frames observed on initial prediction and replay. No voice started from the denied launch. These are logical cue starts with sound disabled. The test does not measure audibility or remote listener mixing.

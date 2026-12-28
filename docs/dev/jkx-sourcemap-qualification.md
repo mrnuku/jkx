@@ -446,6 +446,13 @@ The revision 621 scan above was retained as the comparison input. A fresh invent
 
 Standalone inline fragments can report incomplete types or omit calls from the enclosing translation unit. Review the actual definitions for the runner wedge, ship debris, player heads, predicted saber trace and retained UI. A changed resolver identity alone proves neither a changed signature nor deleted behavior. This review preserves the variant decisions separately from those observations. Final full validation and live qualification remain required.
 
+### XC11 grouped gameplay probes
+
+Release 928b7a3cc used the staged game module matching the linked SHA-256 `b719ed68aeed7cd08f6d640ae0b519de52c380006f059b495a85b31694895ad3`. All gameplay sessions used isolated profiles, muted 720p Vulkan and the existing JKX stage. Observations apply to this revision.
+
+- Both campaigns exercised [scripted equipment](jkx-mission-source-inventory.md#xc11-scripted-equipment-and-seats) and [runner playback](jkx-world-source-inventory.md#xc11-effect-runner-playback). The fixture used a converted Kejim gun in Pit and an Academy hilt pair on Yavin1b. Environmental playback ran on Kejim Post and Yavin1b.
+- Both multiplayer titles exercised [predicted jumps and snapshot events](jkx-presentation-source-inventory.md#xc11-arena-jump-voices) under network impairment. Academy also exercised [remote clip choice after late entry](jkx-npc-source-inventory.md#xc11-arena-gait-after-late-entry) with two clients.
+
 ### XC11 arena presentation
 
 The [Siege header build](jkx-presentation-source-inventory.md#xc11-siege-and-list-ownership) passed `tools/tests/jkx_match_presentation.py --title both --x 3840 --unbaked --player-setup --force-presets` with a dedicated server and three isolated, muted Vulkan clients at 1280×720. The linked and staged game module hashes matched. Local evidence is under `.tmp/h26mp/h26_{jk2,jk3}_1798470584974026500`.
