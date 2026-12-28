@@ -14,6 +14,11 @@ public:
 private:
 	jkx::limbFlight_t flight;
 	void RunExPhysJK3( idClip &clip );
+	void BindSmoke( idActor &actor, jointHandle_t pivot, const idVec3 &center, const idVec3 &point, bool initial );
+	const idDecl	   *smoke = NULL;
+	idVec3				smokeOffset;
+	idVec3				smokeDirection;
+	int					smokeTime = 0;
 	idBounds			bounds;
 	int					arena = -1;
 	idVec3				lastPosition;

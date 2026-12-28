@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL433.** [Retry dialogs and contact effects](../jkx-presentation-source-inventory.md#xl433-retry-dialogs-and-contact-effects). Grouped menu, action, config, script, fx-clock, fx-sample and world. Restored Classic password challenges, outside clicks, computed SP orders, safe removal, jet cues, MP saber graphs and cut smoke. Check rejected connections, orders and late-join impacts together.
+
 **XL432.** [Classic notices and impact feedback](../jkx-presentation-source-inventory.md#xl432-classic-notices-and-impact-feedback). Grouped menu, action, config, fx-clock, fx-sample, ambient, death and mounted-fire. Ported Classic warning frames and Academy melee graphs, aligned arena falling figures and delayed impact credit, and reviewed Outcast droid deaths. Check dismissal, contact, falling and seat changes together in Vulkan.
 
 **XL431.** [Academy Mods and arena feedback](../jkx-presentation-source-inventory.md#xl431-academy-mods-and-arena-feedback). Grouped menu, action, config, fx-sample, flight, world and mounted-fire. Imported the Academy pause Mods page and warning path, restored arena saber cues, smoothed dropped objectives and corrected the impact origin. Reviewed the Academy SP flight dispatch. Check video cancellation, list input, MP sound positioning, mover drops, possession and delayed ram deaths together in Vulkan.
@@ -2662,9 +2664,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 8d0e8fa2914533ea379937b71a08789ec125fda5532637bb2477fd39744f0e3e -->
+<!-- XL schedule 452735f56cd9efdcebb2c335fd48f8ee733f6a08e534aa1bcecbe6400c13b73a -->
 
-XL0 found 108 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,981 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 402 mixed and 34 irregular files.
+XL0 found 108 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,988 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 402 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2672,13 +2674,13 @@ XL0 found 108 actionable outcomes in 13 batches, 63 blocked and 117 inactive. Th
 | XL2 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 24 | 6 |
 | XL3 | action | Menu action routing and delayed scripts | menu | 5 | 5 | 5 | 5 | 0 | 7 | 8 |
 | XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 8 | 3 |
-| XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 2 | 0 |
+| XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 3 | 0 |
 | XL6 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
 | XL7 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 0 | 0 | 2 | 16 | 4 |
 | XL8 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL9 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
 | XL10 | death | Damage feedback and corpse poses | pose | 0 | 0 | 2 | 1 | 0 | 17 | 45 |
-| XL11 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 3 | 5 | 9 | 0 |
+| XL11 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 3 | 5 | 10 | 0 |
 | XL12 | mounted-fire | Seat aiming, firing and impact feedback | — | 0 | 0 | 1 | 2 | 5 | 18 | 0 |
 | XL13 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
 
@@ -2694,8 +2696,8 @@ Residual file reviews have no active implementation batch. Start with the most c
 | modes | 5 | 14 | 17 |
 | player | 11 | 20 | 9 |
 | weapon | 6 | 32 | 9 |
-| saber | 15 | 25 | 4 |
-| world | 14 | 44 | 4 |
+| saber | 15 | 24 | 4 |
+| world | 14 | 43 | 4 |
 | npc | 12 | 35 | 1 |
 | vehicle | 9 | 6 | 0 |
 | combat | 6 | 7 | 0 |

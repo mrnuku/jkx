@@ -2,6 +2,22 @@
 #include "src/game/jkx/mp/PrivateDuel.h"
 
 namespace {
+constexpr bool SaberContactName( const char *name, const char *expected ) {
+	while ( *name && *name == *expected ) {
+		++name;
+		++expected;
+	}
+	return *name == *expected;
+}
+
+static_assert( SaberContactName( jkx::SaberContactEffectMP( false, -1 ), "effects/jk2/saber/saber_block" ) );
+static_assert( SaberContactName( jkx::SaberContactEffectMP( true, -1 ), "effects/jk3/saber/saber_block" ) );
+static_assert( SaberContactName( jkx::SaberContactEffectMP( false, 0 ), "effects/jk2/saber/spark" ) );
+static_assert( SaberContactName( jkx::SaberContactEffectMP( false, 1 ), "effects/jk2/saber/blood_sparks" ) );
+static_assert( SaberContactName( jkx::SaberContactEffectMP( true, 0 ), "effects/jk3/saber/saber_cut" ) );
+static_assert( SaberContactName( jkx::SaberContactEffectMP( true, 1 ), "effects/jk3/saber/blood_sparks_mp" ) );
+static_assert( SaberContactName( jkx::SaberContactEffectMP( true, 2 ), "effects/jk3/saber/blood_sparks_50_mp" ) );
+static_assert( SaberContactName( jkx::SaberContactEffectMP( true, 3 ), "effects/jk3/saber/blood_sparks_25_mp" ) );
 static_assert( jkx::SaberHitTierMP( true, true, false, false, 4 ) == 3 );
 static_assert( jkx::SaberHitTierMP( true, true, false, false, 5 ) == 2 );
 static_assert( jkx::SaberHitTierMP( true, true, false, false, 19 ) == 2 );

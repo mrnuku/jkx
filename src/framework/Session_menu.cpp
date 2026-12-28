@@ -7611,7 +7611,12 @@ const char* idSessionLocal::MessageBox( msgBoxType_t type, const char *message, 
 	if ( guiMsg && guiMsg == guiMsgRetained ) {
 		const char *map =
 			mapSpawned ? mapSpawnData.serverInfo.GetString( "si_map" ) : cvarSystem->GetCVarString( "si_map" );
-		const int variant = type == MSG_OK ? ClassicNoticeTitle( guiActive, map ) : 0;
+		// Only a rejected connection password reopens the JK password menu.
+		const bool retry   = type == MSG_PROMPT && fire_yes && !idStr::Cmp( fire_yes, "passprompt_ok" ) &&
+							 !idStr::Icmp( guiMsg->Name( ), RETAINED_MSGBOX_GUI );
+		const int  classic = type == MSG_OK || retry ? ClassicNoticeTitle( guiActive, map ) : 0;
+		const int  variant = type == MSG_OK ? classic : 0;
+		guiMsg->SetStateInt( "jk.retry", retry ? classic : 0 );
 		guiMsg->SetStateInt( "jk.notice", variant );
 		if ( variant && ( !title || !*title ) ) {
 			title = common->GetLanguageDict( )->GetString( variant == 3 ? "#str_91211500" : "#str_90071500" );
@@ -7694,6 +7699,18 @@ const char* idSessionLocal::MessageBox( msgBoxType_t type, const char *message, 
 		msgIgnoreButtons = false;
 		while ( msgRunning ) {
 			common->GUIFrame( true, network );
+		}
+		if ( type == MSG_PROMPT && guiMsg == guiMsgRetained && guiMsg->State( ).GetInt( "jk.retry" ) ) {
+			if ( msgRetIndex >= 0 && menuSoundWorld && guiMsg->State( ).GetInt( "jk.retry" ) == 3 ) {
+				menuSoundWorld->PlayShaderDirectly( guiMsg->State( ).GetBool( "jk.escaped" )
+														? "sound/jk3/interface/esc"
+														: "sound/jk3/interface/button1" );
+			}
+			if ( msgRetIndex == 0 ) {
+				guiMsg->State( ).GetString( "jk.secret", "", msgFireBack[ 0 ] );
+			}
+			guiMsg->SetStateString( "jk.secret", "" );
+			return msgRetIndex == 0 ? msgFireBack[ 0 ].c_str( ) : NULL;
 		}
 		if ( msgRetIndex < 0 ) {
 			// MSG_WAIT and other StopBox calls

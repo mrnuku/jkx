@@ -8,8 +8,7 @@ static idCVar cg_ghoul2Marks( "cg_ghoul2Marks", "16", CVAR_GAME | CVAR_INTEGER, 
 static void ImpactParticlesMP( idActor &owner, const idVec3 &point, const idVec3 &normal, int tier, int bladeIndex ) {
 	const bool	  academy = owner.GetGameTitle( ) == jkx::GAME_JK3;
 	const int	  count	  = bladeIndex >= 0 ? 1 : jkx::SaberHitBurstsMP( academy, tier );
-	const idDecl *effect =
-		declManager->FindType( DECL_EFFECT, tier ? "effects/saber_flesh_smoke" : "effects/saber_entity_sparks", false );
+	const idDecl *effect  = declManager->FindType( DECL_EFFECT, jkx::SaberContactEffectMP( academy, tier ), false );
 	for ( int i = 0; i < count; ++i ) {
 		if ( academy && jkx::SaberProfileEffect( owner, Max( bladeIndex, 0 ),
 												 tier ? "hitPersonEffect" : "hitOtherEffect", point, normal ) ) {
@@ -51,7 +50,8 @@ void jkx::PresentSaberClashMP( idActor &owner, const idVec3 &point, const idVec3
 		jkx::BladeClashEffect( point );
 	}
 	if ( !jkx::SaberProfileEffect( owner, 0, "blockEffect", point, normal ) ) {
-		const idDecl *fx = declManager->FindType( DECL_EFFECT, "effects/saber_entity_sparks", false );
+		const bool	  academy = owner.GetGameTitle( ) == jkx::GAME_JK3;
+		const idDecl *fx	  = declManager->FindType( DECL_EFFECT, jkx::SaberContactEffectMP( academy, -1 ), false );
 		if ( fx ) {
 			gameLocal.PlayEffect( fx, point, normal.ToMat3( ), false, vec3_origin, false, false, EC_IMPACT );
 		}

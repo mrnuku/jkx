@@ -361,7 +361,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		if ( immediate != jkx::immediateSet_t::Unsupported ) {
 			// Some Q3_Set cases test "true" and "false" independently.
 			// In particular a numeric operand must not clear NOTARGET.
-			if ( !enabled && jkx::ScriptRequiresBoolean( field ) && idStr::Icmp( value, "false" ) ) {
+			if ( !enabled && jkx::ScriptRequiresBoolean( field, academy ) && idStr::Icmp( value, "false" ) ) {
 				idThread::ReturnInt( 1 );
 				return;
 			}

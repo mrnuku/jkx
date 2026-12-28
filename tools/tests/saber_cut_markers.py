@@ -17,7 +17,11 @@ def main():
                         help="Stage checked Academy marker declarations for the wrist playback fixture")
     parser.add_argument("--publish-saber-sounds", action="store_true",
                         help="Stage the native sound declarations after verifying all existing samples")
+    parser.add_argument("--caps-only", action="store_true", help="Verify cut effects without exporting the saber catalog")
+    parser.add_argument("--publish-caps", action="store_true", help="Stage only additive cap triangles on verified rigs")
     args = parser.parse_args()
+    if args.caps_only and args.publish_saber_sounds:
+        parser.error("--caps-only does not generate saber sounds")
     if args.publish_saber_sounds and not args.academy:
         parser.error("--publish-saber-sounds requires --academy")
     if args.publish_wrists and not args.academy:
@@ -38,11 +42,13 @@ def main():
         label = "saber-wrist-markers"
     tags = ("*hips_cap_r_leg", "*hips_cap_l_leg", "*hips_cap_torso", "*torso_cap_head",
             "*torso_cap_r_arm", "*torso_cap_l_arm", "*r_arm_cap_r_hand", "*l_arm_cap_l_hand")
+    caps = tuple(tag[1:] for tag in tags) + ("l_wrist", "r_wrist", "head_cap_torso", "torso_cap_hips",
+                                               "l_arm_cap_torso", "r_arm_cap_torso", "l_leg_cap_hips", "r_leg_cap_hips")
     commands = []
     for stem, actor in actors.items():
         commands.extend(("+jkxQ3Convert", "--title", title, "skeletal-markers", str(args.retail.resolve(strict=True)),
                          f"models/players/{actor}/model.glm", "models/players/_humanoid/_humanoid.gla", stem))
-    if args.academy:
+    if args.academy and not args.caps_only:
         batch = profile / "jkx/q3campaign"
         if batch.exists() and any(batch.iterdir()):
             raise FileExistsError(batch)
@@ -57,6 +63,18 @@ def main():
         fields = dict(re.findall(r'^"([^"]+)" "([^"]+)"$', markers, re.M))
         mesh = (runtime / f"jkx/models/{title}/{stem}.md5mesh").read_text(encoding="ascii")
         joints = set(re.findall(r'^\s*"([^"]+)"\s+-?\d+\s+\(', mesh, re.M))
+        # Each cut samples the animated triangle on both sides of the break.
+        present = [tag for tag in caps if "bolt_" + tag + "_0_0" in fields]
+        if actor in ("kyle", "jedi_hm"):
+            assert set(present) == set(caps), (stem, set(caps) - set(present))
+        for tag in present:
+            for vertex in range(3):
+                prefix = f"bolt_{tag}_{vertex}_"
+                keys = [prefix + str(i) for i in range(4) if prefix + str(i) in fields]
+                assert keys and all(fields[key] in joints for key in keys), (stem, tag)
+                weights = [float(fields[key + "_weight"]) for key in keys]
+                assert min(weights) > 0 and math.isclose(sum(weights), 1, abs_tol=1e-6)
+        print(f"{stem}: {len(present)} posed cap triangles")
         # Jaden's modular rig has only two rigid arm cut markers. Its weighted
         # wrist attachments are separate from these dismemberment surfaces.
         cuts = ("*torso_cap_r_arm", "*torso_cap_l_arm") if actor.startswith("jedi_") else tags
@@ -118,7 +136,7 @@ def main():
                 edges = sorted((math.dist(a, b), math.dist(b, c), math.dist(c, a)))
                 assert edges[0] + edges[1] > edges[2], (stem, side, points)
                 print(f"{stem}: {side} wrist triangle bound to {fields[key]}")
-    if args.academy:
+    if args.academy and not args.caps_only:
         # Archive this run's native output before inspecting it. The exporter
         # deliberately refuses to overwrite a previous batch.
         archive = root / ".tmp" / (label + "-" + str(batch.stat().st_mtime_ns))
@@ -163,7 +181,7 @@ def main():
         legacy = sorted(name for name, body in entries.items() if '"blade1_legacyFlash" "1"' in body)
         assert legacy == ["empty", "sith_sword"], legacy
         print(f"Legacy flash hilts {legacy}")
-    if args.publish_wrists:
+    if args.publish_wrists or args.publish_caps:
         # Only the native exporter writes declarations. Protect edited rigs
         # and permit the additive head-front marker from newer converters.
         updates = []
@@ -176,6 +194,13 @@ def main():
             if previous == generated:
                 continue
             additions = ((b'"bolt_l_hand_', b'"bolt_r_hand_'), (b'"bolt_',), (b'"bolt_', b'"breath_'))
+            if args.publish_caps:
+                prefixes = tuple(f'"bolt_{cap}_'.encode("ascii") for cap in caps)
+                old = set(previous)
+                if previous != [line for line in generated if line in old or not line.startswith(prefixes)]:
+                    raise RuntimeError(f"Unexpected cap change in {target}")
+                updates.append((source, target))
+                continue
             if not any(previous == [line for line in generated if not line.startswith(keys)] for keys in additions):
                 raise RuntimeError(f"Unexpected marker change in {target}")
             updates.append((source, target))

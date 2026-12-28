@@ -121,6 +121,85 @@ def _classic_notice(doc: Document, academy: bool) -> dict:
     return result
 
 
+def _outside(doc, name, x, y, w, h):
+    """Raven tests the menu rect, even where an item extends beyond its bottom."""
+    edges = []
+    for side, offset, delta, vertical in (("right", "left", x + w - 320, False),
+                                         ("left", "right", 320 - x, False),
+                                         ("bottom", "top", y + h - 240, True),
+                                         ("top", "bottom", 240 - y, True)):
+        ident = name + "-outside-" + side
+        bounds = absolute(left=0, right=0) if vertical else absolute(top=0, bottom=0)
+        bounds.update({side: length(0), offset: length(50, "%"), "margin-" + offset: length(delta * U),
+                       "opacity": number(1)})
+        states = doc.states(ident, {state: [(ident, "opacity", number(1))]
+                                   for state in ("default", "disabled", "hover", "focus", "pressed")})
+        edges.append(group(ident, bounds, control={"role": "button", "label": "#str_104340",
+                           "focusable": False, "event": "msgPickRight", "states": states}))
+    return edges
+
+
+def _retry(doc, academy):
+    """The bad-password challenge keeps the native connection attempt and return value."""
+    name = "jk3-retry" if academy else "jk2-retry"
+    title = "jk3" if academy else "jk2"
+    shown = _eq(_s("jk.retry"), 3 if academy else 2)
+    pieces = []
+
+    def art(suffix, image, props):
+        ident = name + "-" + suffix
+        pieces.append(picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill"))
+        doc.bind(ident + ".image", ident, "image", _sel(shown, "q4-decl/" + title + "/controls/" + image, ""))
+        return ident
+
+    if academy:
+        pieces.append(group(name + "-box", {**FULL, "background-color": colour([0, 0, .35, .9]),
+                            "border-color": colour([0, 0, .8, 1]), "border-width": length(U),
+                            "box-sizing": keyword("border-box")}))
+    else:
+        art("box", "menu_box_ingame", FULL)
+    band = absolute(15, 7.5, 330, 30)
+    art("strip", "menu_blendbox", band)
+    pieces.append(label(name + "-title", "#str_91210972" if academy else "#str_90070964",
+                        {**band, **typeface("profont", 19, 30, [.549, .854, 1, 1] if academy else [1]*4),
+                         "text-align": keyword("center")}))
+    ident = name + "-field"
+    field_states = doc.states(ident, {
+        state: [(ident, "background-color", colour([.25, .25, .25, .75 if hot else .5]))]
+        for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+    })
+    field = text_row(doc, ident, "#str_04321", 300, 24, "jk.secret", "msgEntered", 15, 45,
+                     allow_empty=True, masked=True, caption=False, feedback=field_states)
+    field["properties"].update({**absolute(30, 75, 300, 45), "background-color": colour([.25, .25, .25, .5])})
+    parts = field["control"]["parts"]
+    field["children"] = [node for node in field["children"] if node["id"] in (parts["viewport"], parts["validation"])]
+    viewport = next(node for node in field["children"] if node["id"] == parts["viewport"])
+    viewport["children"] = [node for node in viewport["children"] if node["id"] != ident + "-field"]
+    pieces.append(field)
+    if academy:
+        pieces.append(group(name + "-border", {**absolute(30, 75, 300, 45), "pointer-events": keyword("none"),
+                            "border-color": colour([.79, .64, .22, 1]), "border-width": length(U),
+                            "box-sizing": keyword("border-box")}))
+    buttons = [("done", 90, "#str_91210934", "msgPickLeft"), ("cancel", 125, "#str_104340", "msgPickRight")] if academy else [
+        ("done", 110, "#str_90070931", "msgPickLeft")]
+    for role, y, key, event in buttons:
+        button = name + "-" + role
+        bounds = absolute(30, y * U, 300, 45)
+        glow = art(role + "-glow", "menu_buttonback", absolute(-15, 3 * U, 360, 39) if academy else FULL)
+        pieces[-1]["properties"]["opacity"] = number(0)
+        states = doc.states(button, {state: [(glow, "opacity", number(1 if hot else 0))]
+                            for state, hot in (("default", False), ("hover", True), ("focus", True),
+                                               ("pressed", True), ("disabled", False))})
+        text = label(button + "-label", key, {**FULL, **typeface("profont", 19, 45, [1, .682, 0, 1] if academy else [1]*4),
+                     "pointer-events": keyword("none"), "text-align": keyword("center")})
+        pieces.append(group(button, bounds, [pieces.pop(), text], control={"role": "button", "event": event, "label": key, "states": states}))
+    panel = group(name + "-panel", {**absolute(top=length(50, "%"), left=length(50, "%"), width=360, height=270),
+                  "margin-left": length(-180), "margin-top": length(-135)}, pieces)
+    root = group(name, {**FULL, "display": keyword("none")}, [*_outside(doc, name, 200, 150, 240, 180), panel])
+    doc.bind(name + ".visible", name, "display", _sel(shown, "block", "none"))
+    return root
+
+
 def message_box_document() -> dict:
     doc = Document("openq4.msgbox")
     for name in ("title", "message", "left", "right", "mid", "str_entry"):
@@ -174,17 +253,28 @@ def message_box_document() -> dict:
     doc.events["msgShown"].append({"op": "call", "event": "msgFocus"})
     doc.events["onActivate"] = [{"op": "call", "event": "msgShow"}]
     doc.events["Prompt"] = [{"op": "setState", "values": {"str_entry": ""}}]
-    doc.events["onBack"] = [{"op": "call", "event": "msgPickRight"}]
+    doc.state["jk.escaped"] = {"type": "boolean", "initial": False}
+    doc.events["onBack"] = [{"op": "setState", "values": {"jk.escaped": True}},
+                            {"op": "call", "event": "msgPickRight"}]
     doc.state["jk.notice"] = {"type": "number", "initial": 0}
-    regular = _eq(_s("jk.notice"), 0)
+    doc.state["jk.retry"] = {"type": "number", "initial": 0}
+    doc.state["jk.secret"] = {"type": "string", "initial": ""}
+    doc.events["Prompt"][0]["values"].update({"jk.secret": "", "jk.escaped": False})
+    regular = {"op": "&&", "args": [_eq(_s("jk.notice"), 0), _eq(_s("jk.retry"), 0)]}
     standard = group("msg-regular", {**FULL, "display": keyword("block")}, [modal])
     doc.bind("msg-regular.open", "msg-regular", "display", _sel(regular, "block", "none"))
     stage = group("jk-notices", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"),
                                 "margin-left": length(-CANVAS_W / 2), "display": keyword("none")},
                   [_classic_notice(doc, False), _classic_notice(doc, True)])
-    doc.bind("jk-notices.open", "jk-notices", "display", _sel(regular, "none", "block"))
+    doc.bind("jk-notices.open", "jk-notices", "display", _sel(_eq(_s("jk.notice"), 0), "none", "block"))
     doc.events["onActivate"] = [{"op": "if", "condition": regular, "then": doc.events["onActivate"], "else": [
         {"op": "if", "condition": _eq(_s("jk.notice"), 3), "then": [{"op": "focus", "control": "jk3-notice-ok"}],
          "else": [{"op": "focus", "control": "jk2-notice-ok"}]}]}]
-    root = group("screen", {**FULL, "font-family": font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])}, [standard, stage])
+    for title in (2, 3):
+        doc.events["onActivate"] = [{"op": "if", "condition": _eq(_s("jk.retry"), title),
+            "then": [{"op": "focus", "control": f"jk{title}-retry-field"}], "else": doc.events["onActivate"]}]
+    outside = group("jk3-notice-edges", {**FULL, "display": keyword("none")},
+                    _outside(doc, "jk3-notice", 158, 80, 320, 320))
+    doc.bind("jk3-notice-edges.open", outside["id"], "display", _sel(_eq(_s("jk.notice"), 3), "block", "none"))
+    root = group("screen", {**FULL, "font-family": font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])}, [standard, stage, outside, _retry(doc, False), _retry(doc, True)])
     return fit_narrow(doc.build(root))

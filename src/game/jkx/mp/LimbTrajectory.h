@@ -5,6 +5,12 @@
 namespace jkx {
 constexpr int LIMB_THINK_MSEC = 100;
 
+// CG_General tests trDelta. Academy's LimbThink moves with epVelocity
+// instead and G_SetOrigin leaves its trajectory stationary.
+constexpr bool LimbSmokeMP( bool academy, bool moving, int deadline, int now ) {
+	return !academy && moving && deadline < now;
+}
+
 // CG_General creates a new model part only from its dead owner.
 // The queue may already contain that slot's next life.
 constexpr bool LimbOwnerJK2MP( bool spectator, bool dead, int health, int life, int cutLife, bool consumed ) {

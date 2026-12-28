@@ -796,6 +796,9 @@ void jkxStormtrooper::OnDeath( ) {
 	// has already installed MOVETYPE_DEAD, so use the pack's own state.
 	if ( AcademyBehavior( ) && spawnArgs.GetInt( "jetPackTime" ) ) {
 		FlyStopJK3( );
+	} else if ( AcademyBehavior( ) && spawnArgs.GetBool( "script_jet" ) ) {
+		StopJetLoopsJK3SP( spawnArgs );
+		StopSound( SND_CHANNEL_BODY, false );
 	}
 	jkxNPC::OnDeath( );
 }

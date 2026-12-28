@@ -454,18 +454,27 @@ static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skele
 		if ( !mesh.ReadSurface( i, surface ) ) {
 			return false;
 		}
-		if ( outputNamespace.academy ) {
-			const bool right = !idStr::Icmp( surface.name, "*r_hand_cap_r_arm" );
-			if ( right || !idStr::Icmp( surface.name, "*l_hand_cap_l_arm" ) ) {
-				if ( !AppendSaberBolt( mesh, skeleton, i, right ? "r_wrist" : "l_wrist", sight ) ) {
-					common->Warning( "jkxQ3Convert: unsupported optional wrist tag %s on %s", surface.name, stem );
-				}
-				continue;
+		const bool right = !idStr::Icmp( surface.name, "*r_hand_cap_r_arm" );
+		if ( right || !idStr::Icmp( surface.name, "*l_hand_cap_l_arm" ) ) {
+			if ( !AppendSaberBolt( mesh, skeleton, i, right ? "r_wrist" : "l_wrist", sight ) ) {
+				common->Warning( "jkxQ3Convert: unsupported optional wrist tag %s on %s", surface.name, stem );
+			}
+			continue;
+		}
+		// CG_General samples the full posed triangle on each side before
+		// recentering a loose limb. Hand caps use the wrist bolts above.
+		for ( const char *tag : { "*head_cap_torso", "*torso_cap_hips", "*l_arm_cap_torso", "*r_arm_cap_torso",
+								  "*l_leg_cap_hips", "*r_leg_cap_hips" } ) {
+			if ( !idStr::Icmp( tag, surface.name ) && !AppendSaberBolt( mesh, skeleton, i, tag + 1, sight ) ) {
+				common->Warning( "jkxQ3Convert: unsupported optional cap bolt %s on %s", tag, stem );
 			}
 		}
 		for ( const char *tag : cutTags ) {
 			if ( idStr::Icmp( tag, surface.name ) ) {
 				continue;
+			}
+			if ( !AppendSaberBolt( mesh, skeleton, i, tag + 1, sight ) ) {
+				common->Warning( "jkxQ3Convert: unsupported optional stub bolt %s on %s", tag, stem );
 			}
 			skeletalAttachment_t cap = { tag, idStr( ), vec3_origin, ang_zero };
 			if ( !ReadSkeletalAttachment( mesh, skeleton, cap ) ) {

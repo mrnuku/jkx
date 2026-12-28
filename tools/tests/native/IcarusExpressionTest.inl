@@ -1094,6 +1094,11 @@ static void TestIcarusLiveActorOperands( ) {
 			assign( "SET_FORCE_PUSH_FAKE", TK_STRING, "flag" );
 			assign( "SET_FORCE_GRIP", TK_STRING, "flag" );
 			assign( "SET_FORCE_RAGE_LEVEL", TK_FLOAT, "rank" );
+			AddTaskProperty( bytes, end, "SET_SAFE_REMOVE", "true" );
+			AddTaskProperty( bytes, end, "SET_BOBA_JET_PACK", "false" );
+			assign( "SET_SAFE_REMOVE", TK_STRING, "SET_PARM2" );
+			assign( "SET_BOBA_JET_PACK", TK_STRING, "jets" );
+			assign( "SET_FIRE_WEAPON_NO_ANIM", TK_STRING, "flag" );
 		} else if ( arena ) {
 			AddTaskProperty( bytes, end, "SET_OBJECTIVE_SHOW", "LIGHTSIDE_OBJ" );
 		}
@@ -1116,6 +1121,13 @@ static void TestIcarusLiveActorOperands( ) {
 		}
 		if ( !arena ) {
 			assign( "SET_IGNOREPAIN", TK_STRING, "flag" );
+			assign( "SET_FIRE_WEAPON", TK_STRING, "flag" );
+			assign( "SET_DONTSHOOT", TK_STRING, "SET_PARM2" );
+			assign( "SET_FORCED_MARCH", TK_STRING, "march" );
+			assign( "SET_GREET_ALLIES", TK_STRING, "flag" );
+			assign( "SET_NO_COMBAT_TALK", TK_STRING, "flag" );
+			assign( "SET_NO_ALERT_TALK", TK_STRING, "flag" );
+			assign( "SET_USE_SUBTITLES", TK_STRING, "flag" );
 			assign( "SET_INVINCIBLE", TK_STRING, "flag" );
 			assign( "SET_CLEAN_DAMAGING_ENTS", TK_FLOAT, "SET_COUNT" );
 		}
@@ -1202,6 +1214,24 @@ static void TestIcarusLiveActorOperands( ) {
 				   strstr( script, "owner.jkxSetScriptField( \"GET:SET_ARMOR\", \"SET_HEALTH\" )" ) &&
 				   strstr( script, "owner.jkxSetScriptActorValue( \"SET_YVELOCITY\", -1.5 + sys.random( 4 ) )" ),
 			   "Velocity or stat GET lost its receiver or signed random range" );
+		if ( !arena ) {
+			Check( strstr( script, "\"VALUE:S:SET_FIRE_WEAPON\", \"flag\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_DONTSHOOT\", \"SET_PARM2\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_FORCED_MARCH\", \"march\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_GREET_ALLIES\", \"flag\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_NO_COMBAT_TALK\", \"flag\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_NO_ALERT_TALK\", \"flag\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_USE_SUBTITLES\", \"flag\"" ),
+				   "Campaign order consumed its script flag before execution" );
+		}
+		if ( mode == 1 ) {
+			Check( strstr( script, "owner.jkxSetActor( \"SET_SAFE_REMOVE\", 1 )" ) &&
+					   strstr( script, "owner.jkxSetActor( \"SET_BOBA_JET_PACK\", 0 )" ) &&
+					   strstr( script, "\"VALUE:S:SET_SAFE_REMOVE\", \"SET_PARM2\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_BOBA_JET_PACK\", \"jets\"" ) &&
+					   strstr( script, "\"VALUE:S:SET_FIRE_WEAPON_NO_ANIM\", \"flag\"" ),
+				   "Academy actor flag lost literal or computed dispatch" );
+		}
 		Check( strstr( script, "\"VALUE:F:SET_FORCE_PUSH_LEVEL\", \"rank\"" ) &&
 				   strstr( script, "\"VALUE:S:SET_NO_ACROBATICS\", \"flag\"" ) &&
 				   strstr( script, "\"VALUE:S:SET_OBJECTIVE_SHOW\", \"objective\"" ) &&

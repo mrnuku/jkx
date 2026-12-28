@@ -1194,10 +1194,18 @@ bool jkxNPC::WaitingForOrder( ) const {
 		   !idStr::Icmp( state, "bs_noclip" ) || ( !idStr::Icmp( state, "bs_sleep" ) && UsesDefaultSleep( ) );
 }
 
+// Academy's SCF_SAFE_REMOVE borrows NPC_BSRemove's test without switching
+// behavior. A subsequent order must leave the actor's removal check alive.
+static bool CheckRemovalOrder( const jkxNPC &actor ) {
+	return !idStr::Icmp( actor.spawnArgs.GetString( "behavior" ), "bs_remove" ) ||
+		   ( !gameLocal.isMultiplayer && actor.GetGameTitle( ) == jkx::GAME_JK3 &&
+			 actor.spawnArgs.GetBool( "script_safe_remove" ) );
+}
+
 // NPC_BSRemove tests the player origin, even if a cinematic camera is active.
 // An event continues checking when the actor leaves the active PVS and sleeps.
 void jkxNPC::Event_CheckRemoval( ) {
-	if ( health <= 0 || idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_remove" ) ) {
+	if ( health <= 0 || !CheckRemovalOrder( *this ) ) {
 		return;
 	}
 	// Academy MP NPC_BSRemove deliberately probes g_entities[0], even on
@@ -5393,7 +5401,7 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 	spawnArgs.Delete( "sleepCheckTime" );
 	spawnArgs.Set( "behavior", behaviorOrders[ order ] );
 	CancelEvents( &AI_CheckRemoval );
-	if ( order == 4 ) {
+	if ( CheckRemovalOrder( *this ) ) {
 		PostEventMS( &AI_CheckRemoval, 0 );
 	}
 	if ( order == 1 || order == 2 ) {
@@ -6023,6 +6031,28 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			}
 		} else if ( AcademyBehavior( ) && idStr::Icmp( field, "SET_FIRE_WEAPON_NO_ANIM" ) == 0 ) {
 			spawnArgs.SetBool( "fire_weapon_no_anim", enabled );
+		} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_SAFE_REMOVE" ) ) {
+			spawnArgs.SetBool( "script_safe_remove", enabled );
+			if ( CheckRemovalOrder( *this ) && !EventIsPosted( &AI_CheckRemoval ) ) {
+				PostEventMS( &AI_CheckRemoval, 0 );
+			}
+		} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_BOBA_JET_PACK" ) ) {
+			// Q3_SetBobaJetPack only drives the paired jets and sound.
+			// Flight, gravity and recharge are still owned by JET_FlyStart.
+			if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
+				gameLocal.Warning( "SET_BOBA_JET_PACK: '%s' is not Boba Fett", GetName( ) );
+			} else {
+				spawnArgs.SetBool( "script_jet", enabled );
+				spawnArgs.Delete( "next_jet1" );
+				spawnArgs.Delete( "next_jet2" );
+				if ( enabled ) {
+					StartSound( "snd_takeoff", SND_CHANNEL_ITEM, 0, false, NULL );
+					StartSound( "snd_jet", SND_CHANNEL_BODY, 0, false, NULL );
+				} else {
+					StopSound( SND_CHANNEL_BODY, false );
+					StartSound( "snd_land", SND_CHANNEL_ITEM, 0, false, NULL );
+				}
+			}
 		} else if ( !idStr::Icmp( field, "SET_FACE_MOVEDIR" ) || !idStr::Icmp( field, "SET_FACE_MOVE_DIR" ) ) {
 			spawnArgs.SetBool( "face_move_direction", enabled );
 		} else if ( idStr::Icmp( field, "SET_USE_SUBTITLES" ) == 0 ) {

@@ -965,3 +965,9 @@ Academy SP and MP select DEADFLOP positioning from the sampled pose with respect
 Academy MP player_die and slide impacts retain the hull on delayed falls across seat changes, credit the immediate ram pilot and resolve recent pushers on eligible world or self deaths. Crew explosion attribution includes the deadline and pauses with the match. ET_TERRAIN remains unsupported.
 
 Release compiled and the staged DLL matched the linked module. Native UI, combat policy and effect fixtures passed. Checked both Classic controls exports, 228 bindings, eight language tables and Academy melee declarations and graphs in the staged runtime. The broader sound check still needs the separate deployable bank. Pending grouped Vulkan checks cover acknowledgement, droid deaths, melee contact, falling poses and driver changes during delayed deaths.
+
+### XL433 Retry dialogs and contact effects
+
+CG_General samples each cap before recentering a detached piece. Both MP clients use posed triangles and negative Y. Only moving Outcast pieces repeat after a strict 400 ms delay. Academy G_SetOrigin clears trDelta. Late Outcast observers skip initial puffs. Secondary general models remain separate.
+
+Release DLL matched the staged module. Passed 175 retained scene checks, 163 interaction checks, native RBSP and ICARUS fixtures, combat policy, saber sweep, Raven text and BSE math. Staged both banks and checked nine contact graphs, 22 declarations and 240 weighted triangles on 15 rigs. Pending Vulkan checks include password retries and cancellation, cuts during late joins, custom hilt contacts, safe removal across orders and scripted jets.

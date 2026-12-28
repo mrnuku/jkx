@@ -321,6 +321,111 @@ static bool ExportMasterMedia( flybyMedia_t &media ) {
 	return true;
 }
 
+static bool SaberRunnerMP( flybyMedia_t &media, const runnerStage_t &stage, const char *path ) {
+	const bool block = !idStr::Cmp( path, "saber/saber_block" );
+	const bool cut	 = !idStr::Cmp( path, "saber/saber_cut" );
+	if ( !SaberRunnerCount( stage.count[ 0 ], stage.count[ 1 ], stage.refCount, block, cut ) ) {
+		return false;
+	}
+	media.effects += RunnerSparkBinding( stage, outputNamespace.academy );
+	for ( int i = 0; i < stage.refCount; ++i ) {
+		// Academy moved the common smoke graphs into volumetric/. Reuse
+		// the same native child as spark_explosion, including its delay.
+		const char *leaf = cut && !i ? "black_smoke" : "smoke";
+		if ( block || cut ) {
+			const idStr source = idStr( outputNamespace.academy ? "volumetric/" : "" ) + leaf;
+			if ( stage.refs[ i ].Icmp( source ) ) {
+				return false;
+			}
+			media.effects += "effect \"effects/" + media.root + "/" + leaf + "\" ";
+		} else if ( !outputNamespace.academy && !stage.refs[ i ].Icmp( "blaster/flesh_impact" ) ) {
+			media.effects += "effect \"effects/jk2/blaster/flesh_impact\" ";
+		} else {
+			return false;
+		}
+	}
+	media.effects += "}\n";
+	return true;
+}
+
+static bool ExportSaberGraphMP( flybyMedia_t &media, const char *path, int expected, idDict &images ) {
+	runnerStage_t stages[ 5 ];
+	int			  count;
+	if ( !ReadRunnerGraph( media.assets, idStr( "effects/" ) + path + ".efx", stages, count, media.work, true, false,
+						   true ) ||
+		 count != expected ) {
+		return false;
+	}
+	const idStr name = outputNamespace.Assets( "effects" ) + path;
+	media.effects	 = "effect " + name + "\n{\nsize 512\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.play ) {
+			if ( !SaberRunnerMP( media, stage, path ) ) {
+				return false;
+			}
+		} else if ( stage.sound ) {
+			const idStr shader = idStr( outputNamespace.assets ) + "/" + path;
+			if ( !RunnerAudio( media.assets, shader, stage.refs, stage.refCount, true, stage.lessAttenuation,
+							   media.sounds, media.work, media.output, media.owned ) ) {
+				return false;
+			}
+			RunnerSound( media.effects, stage, shader );
+		} else {
+			for ( int j = 0; j < stage.refCount; ++j ) {
+				if ( !images.FindKey( stage.refs[ j ] ) ) {
+					return false;
+				}
+			}
+			if ( stage.model || stage.light || stage.shake ||
+				 !RunnerExplosionParticle( media, stage, i, images, true, "" ) ) {
+				return false;
+			}
+		}
+	}
+	media.effects += "}\n";
+	return PublishSceneMedia( name + ".fx", media.effects.c_str( ), media.effects.Length( ), media.output,
+							  media.owned );
+}
+
+static bool ExportSaberContactsMP( flybyMedia_t &media, idDict &images ) {
+	images.Set( "gfx/misc/black_smoke", media.root + "/black_smoke" );
+	if ( !ExportSaberGraphMP( media, "saber/saber_block", 4, images ) ) {
+		return false;
+	}
+	if ( !outputNamespace.academy ) {
+		if ( !media.Image( "/whiteglow", "gfx/effects/whiteglow.jpg" ) ) {
+			return false;
+		}
+		images.Set( "gfx/effects/whiteGlow", media.root + "/whiteglow" );
+		return ExportSaberGraphMP( media, "blaster/flesh_impact", 2, images ) &&
+			   ExportSaberGraphMP( media, "saber/blood_sparks", 3, images ) &&
+			   ExportSaberGraphMP( media, "saber/spark", 4, images );
+	}
+	// sabers.shader maps both glow stages to the second set of images.
+	const char *const glows[] = { "orange_glow", "yellow_glow" };
+	for ( const char *glow : glows ) {
+		const idStr shader = idStr( "gfx/effects/sabers/" ) + glow;
+		const idStr suffix = idStr( "/" ) + glow;
+		if ( !media.Image( suffix, shader + "2.jpg" ) ) {
+			return false;
+		}
+		images.Set( shader, media.root + suffix );
+	}
+	for ( int i = 1; i <= 2; ++i ) {
+		const idStr suffix = va( "/exp01_%d", i );
+		const idStr shader = "gfx/misc" + suffix;
+		if ( !media.Image( suffix, shader + ".jpg" ) ) {
+			return false;
+		}
+		images.Set( shader, media.root + suffix );
+	}
+	return ExportSaberGraphMP( media, "saber/saber_cut", 5, images ) &&
+		   ExportSaberGraphMP( media, "saber/blood_sparks_mp", 2, images ) &&
+		   ExportSaberGraphMP( media, "saber/blood_sparks_25_mp", 2, images ) &&
+		   ExportSaberGraphMP( media, "saber/blood_sparks_50_mp", 2, images );
+}
+
 static bool ExportDeployables( flybyMedia_t &media ) {
 	const bool				 academy = outputNamespace.academy;
 	const char				*member	 = academy ? "effects/sparks/spark_explosion.efx" : "effects/spark_explosion.efx";
@@ -361,13 +466,17 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 	}
 	const idStr &root = media.root;
 	idStr		&fx	  = media.effects;
-	fx				  = "effect effects/" + root + "\n{\nsize 640\n";
+
 	// Keep the smoke child declarations independent. The scheduler samples
 	// the count once, then a delay and a child for each actual invocation.
 	idDict images;
 	images.Set( "gfx/misc/spark", root + "/spark" );
 	images.Set( "gfx/misc/spark2", root + "/spark2" );
 	images.Set( "gfx/misc/steam", root + "/steam" );
+	if ( !ExportSaberContactsMP( media, images ) ) {
+		return false;
+	}
+	fx = "effect effects/" + root + "\n{\nsize 640\n";
 	for ( int i = 0; i < 3; ++i ) {
 		if ( !RunnerExplosionParticle( media, stages[ i ], i, images, true, "" ) ) {
 			return false;
@@ -380,6 +489,9 @@ static bool ExportDeployables( flybyMedia_t &media ) {
 	fx += "}\n";
 	RunnerSound( fx, sound, root + "/expire" );
 	fx += "}\n";
+	if ( !ExportLimbSmoke( media ) ) {
+		return false;
+	}
 	return media.Publish( true );
 }
 

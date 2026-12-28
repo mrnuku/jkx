@@ -14,6 +14,21 @@ constexpr int SaberHitTierMP( bool academy, bool person, bool thrown, bool mover
 	return !academy ? 1 : amount < 5 ? 3 : amount < 20 ? 2 : 1;
 }
 
+// CG_EntityEvent distinguishes the light and medium Academy hits from
+// the full blood spark effect. The 25 and 50 names describe effect size.
+constexpr const char *SaberContactEffectMP( bool academy, int tier ) {
+	if ( tier == -1 ) {
+		return academy ? "effects/jk3/saber/saber_block" : "effects/jk2/saber/saber_block";
+	}
+	if ( !academy ) {
+		return tier ? "effects/jk2/saber/blood_sparks" : "effects/jk2/saber/spark";
+	}
+	return !tier	   ? "effects/jk3/saber/saber_cut"
+		   : tier == 3 ? "effects/jk3/saber/blood_sparks_25_mp"
+		   : tier == 2 ? "effects/jk3/saber/blood_sparks_50_mp"
+					   : "effects/jk3/saber/blood_sparks_mp";
+}
+
 // CG_EntityEvent uses a single Outcast impact sample even on scenery.
 // Academy lets its non-person effect supply the sound on tier zero.
 constexpr int SaberContactSamplesMP( bool academy, int tier ) {

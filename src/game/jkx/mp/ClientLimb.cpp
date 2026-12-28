@@ -2,12 +2,58 @@
 #include "ClientLimb.h"
 #include "Player.h"
 #include "LimbTrajectory.h"
+#include "../weapon/SaberWrist.h"
 
 CLASS_DECLARATION( rvClientModel, jkxClientLimb )
 END_CLASS
 
 jkxClientLimb::~jkxClientLimb( ) {
 	FreeEntityDef( );
+}
+
+void jkxClientLimb::BindSmoke( idActor &actor, jointHandle_t pivot, const idVec3 &center, const idVec3 &point,
+							   bool initial ) {
+	struct cap_t {
+		const char *joint;
+		const char *piece;
+		const char *stub;
+	};
+
+	static const cap_t caps[] = {
+		{ "cranium", "head_cap_torso", "torso_cap_head" },	 { "thoracic", "torso_cap_hips", "hips_cap_torso" },
+		{ "lradius", "l_arm_cap_torso", "torso_cap_l_arm" }, { "rradius", "r_arm_cap_torso", "torso_cap_r_arm" },
+		{ "ltibia", "l_leg_cap_hips", "hips_cap_l_leg" },	 { "rtibia", "r_leg_cap_hips", "hips_cap_r_leg" },
+		{ "rhand", "r_wrist", "r_arm_cap_r_hand" },			 { "lhand", "l_wrist", "l_arm_cap_l_hand" } };
+	idAnimator			 &animator = *actor.GetAnimator( );
+	const renderEntity_t &owner	   = *actor.GetRenderEntity( );
+	const idDict		 *markers  = gameLocal.FindEntityDefDict( va( "hitMarkers/%s", owner.hModel->Name( ) ), false );
+	const char			 *name = academy ? "effects/jk3/deployables/limb_smoke" : "effects/jk2/deployables/limb_smoke";
+	const idDecl		 *effect = declManager->FindType( DECL_EFFECT, name, false );
+	if ( !markers || !effect ) {
+		return;
+	}
+	for ( const cap_t &cap : caps ) {
+		if ( animator.GetJointHandle( cap.joint ) != pivot ) {
+			continue;
+		}
+		// CG_General emits before SetNewOrigin. Only later puffs follow
+		// the recentered, spinning piece. Joining observers skip both bursts.
+		idVec3 offset;
+		idMat3 axis;
+		if ( jkx::SampleActorBolt( animator, gameLocal.time, markers, cap.piece, offset, axis, NULL, NULL, NULL ) ) {
+			smoke		   = effect;
+			smokeOffset	   = offset - center;
+			smokeDirection = -axis[ 1 ];
+			if ( !initial ) {
+				gameLocal.PlayEffect( effect, point + offset * owner.axis, ( smokeDirection * owner.axis ).ToMat3( ) );
+			}
+		}
+		if ( !initial &&
+			 jkx::SampleActorBolt( animator, gameLocal.time, markers, cap.stub, offset, axis, NULL, NULL, NULL ) ) {
+			gameLocal.PlayEffect( effect, owner.origin + offset * owner.axis, ( -axis[ 1 ] * owner.axis ).ToMat3( ) );
+		}
+		return;
+	}
 }
 
 bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, jointHandle_t pivot, const idVec3 &point,
@@ -54,6 +100,7 @@ bool jkxClientLimb::Launch( idActor &actor, idRenderModel &model, int mask, join
 	const float	   extent = academy ? 6.0f : 3.0f;
 	bounds				  = idBounds( idVec3( -extent, -extent, -3 ), idVec3( extent, extent, extent ) );
 	arena				  = actor.GetInstance( );
+	BindSmoke( actor, pivot, center, point, resume != NULL );
 	if ( !academy && resume ) {
 		flight		= *resume;
 		worldOrigin = flight.worldOrigin;
@@ -143,6 +190,11 @@ void jkxClientLimb::Think( ) {
 				PostEventMS( &EV_Remove, flight.expire - gameLocal.time );
 			}
 		}
+	}
+	if ( smoke && gameLocal.isNewFrame &&
+		 jkx::LimbSmokeMP( academy, worldVelocity != vec3_origin, smokeTime, gameLocal.time ) ) {
+		gameLocal.PlayEffect( smoke, worldOrigin + smokeOffset * worldAxis, ( smokeDirection * worldAxis ).ToMat3( ) );
+		smokeTime = gameLocal.time + 400;
 	}
 	Present( );
 }

@@ -477,6 +477,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.play	= !type.Icmp( "fxrunner" ) && ( !idStr::Icmp( member, "effects/env/beam_lights.efx" ) ||
 													!idStr::Icmp( member, "effects/sparks/spark_explosion.efx" ) ||
 													!idStr::Icmp( member, "effects/spark_explosion.efx" ) ||
+													!idStr::Icmp( member, "effects/saber/saber_block.efx" ) ||
+													!idStr::Icmp( member, "effects/saber/saber_cut.efx" ) ||
 													!idStr::Icmp( member, "effects/saber/blood_sparks.efx" ) );
 		stage.shake = debris && !type.Icmp( "cameraShake" );
 		stage.line	= directed && !type.Icmp( "line" );

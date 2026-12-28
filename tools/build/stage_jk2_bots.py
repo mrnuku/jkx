@@ -98,10 +98,25 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
     orbit = [f"models/{title}/deployables/{kind}{power}.md3"
              for kind in ("orbit", "pickup") for power in range(18)]
     gear = ["def/jk3mp_jetpack.def", "models/jk3/deployables/jetpack.md5mesh"] if title == "jk3" else []
-    cues = [f"sound/{title}/deployables/{cue}.wav" for cue in ("medpac", "seeker", "goodsmall", "badsmall")]
+    cues = [f"sound/{title}/deployables/{cue}.wav" for cue in ("goodsmall", "badsmall")]
     bubble = f"textures/{title}/deployables/chrome.jpg"
     required = {model, f"textures/{title}/deployables/boonshell.jpg", *flags, *orbit, *gear, *cues, bubble}
-    if required <= previous.keys():
+    contacts = ["saber/saber_block"]
+    if title == "jk3":
+        contacts.extend(["saber/saber_cut", "saber/blood_sparks_mp", "saber/blood_sparks_25_mp",
+                         "saber/blood_sparks_50_mp"])
+        samples = ["sound/jk3/weapons/explosions/cargoexplode.wav"]
+    else:
+        contacts.extend(["saber/spark", "saber/blood_sparks", "blaster/flesh_impact"])
+        samples = [f"sound/jk2/ambience/spark{i}.wav" for i in range(1, 7)]
+    # The declaration names are local, but samples retain their retail paths.
+    common = ("effects/explode10", "weapons/detpack/stick", "chars/seeker/misc/hiss", "items/use_bacta",
+              "movers/doors/forcefield_lp", "movers/doors/forcefield_on", "movers/doors/forcefield_off", "effects/bumpfield")
+    academy = ("chars/boba/jeton", "chars/boba/jethover", "chars/shadowtrooper/cloak", "chars/shadowtrooper/decloak")
+    samples.extend(f"sound/{title}/{name}.wav" for name in common + (academy if title == "jk3" else ()))
+    graphs = [f"effects/{title}/{name}.fx" for name in contacts]
+    required.update([*graphs, f"effects/{title}/deployables/limb_smoke.fx"])
+    if required <= previous.keys() and all((installed / key).is_file() for key in samples):
         return
     label = f"{title}-deployables"
     for path in (profile / f"{label}-process.log", game / f"logs/{label}.log"):
@@ -122,11 +137,14 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
             parked[dest] = saved
         log = native_run(runtime / "jkx.exe", runtime, q4, profile, cache, label,
                          ["+set", "s_noSound", "1", "+jkxQ3Convert", "--title", title, label, str(base)],
-                         180, visible=True, render_api="vulkan")
+                         180, visible=False, render_api="vulkan")
         if f"jkxQ3Convert: exported {title} deployables" not in log:
             raise RuntimeError(f"Check {label}.log for deployable conversion errors")
         keys = [f"materials/{title}/deployables.mtr", f"sound/{title}_deployables.sndshd",
-                f"effects/{title}/deployables.fx", model, *flags, *orbit, *gear]
+                f"effects/{title}/deployables.fx", model, *flags, *orbit, *gear, *graphs]
+        # Shared retail sounds may already be supplied by the campaign.
+        keys.extend(key for key in samples if (game / key).is_file())
+        required.update(key for key in samples if not (installed / key).is_file())
         for folder in ("sound", "textures", "effects"):
             keys.extend(path.relative_to(game).as_posix()
                         for path in (game / folder / title / "deployables").rglob("*") if path.is_file())

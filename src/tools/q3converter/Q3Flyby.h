@@ -10,6 +10,13 @@ constexpr bool RunnerSparkCount( float low, float high, int children ) {
 	return low == 1 && high == children && ( children == 1 || children == 2 );
 }
 
+// The number of FxRunner calls and the number of child choices are
+// independent. Saber blocks roll two calls to the same smoke graph,
+// whereas Academy's scenery hit chooses one of two smoke graphs.
+constexpr bool SaberRunnerCount( float low, float high, int children, bool block, bool cut ) {
+	return low == 1 && high == ( block ? 2 : 1 ) && children == ( cut ? 2 : 1 ) && !( block && cut );
+}
+
 // Ion and huge explosions both start and end on the same pair of
 // sequences. Ion drops the second glow and adds a separate sound.
 constexpr bool RunnerBlastStage( bool smallBlast, bool ion, int index, bool light, bool shake, bool sound,

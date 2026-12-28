@@ -134,8 +134,17 @@ inline int ScriptObjectiveAction( const char *field, bool academy ) {
 	return -1;
 }
 
-inline bool ScriptRequiresBoolean( const char *field ) {
+inline bool AcademyBooleanOrder( const char *field ) {
+	return !idStr::Icmp( field, "SET_FIRE_WEAPON_NO_ANIM" ) || !idStr::Icmp( field, "SET_SAFE_REMOVE" ) ||
+		   !idStr::Icmp( field, "SET_BOBA_JET_PACK" );
+}
+
+inline bool ScriptRequiresBoolean( const char *field, bool academy ) {
+	if ( academy && AcademyBooleanOrder( field ) ) {
+		return true;
+	}
 	return !idStr::Icmp( field, "SET_NOTARGET" ) || !idStr::Icmp( field, "SET_DONTFIRE" ) ||
+		   !idStr::Icmp( field, "SET_DONTSHOOT" ) || !idStr::Icmp( field, "SET_FIRE_WEAPON" ) ||
 		   !idStr::Icmp( field, "SET_LOCKED_ENEMY" ) || !idStr::Icmp( field, "SET_IGNOREPAIN" ) ||
 		   !idStr::Icmp( field, "SET_IGNOREALERTS" ) || !idStr::Icmp( field, "SET_IGNOREENEMIES" );
 }
@@ -225,16 +234,17 @@ inline immediateSet_t ImmediateScriptField( const char *field, bool academy, boo
 			return immediateSet_t::ActorValue;
 		}
 	}
-	const char *const flags[] = { "SET_RUNNING",	   "SET_WALKING",	"SET_NOAVOID",		 "SET_CROUCHED",
-								  "SET_SABERACTIVE",   "SET_MORELIGHT", "SET_CHASE_ENEMIES", "SET_LOOK_FOR_ENEMIES",
-								  "SET_NO_RESPONSE",   "SET_NO_GROUPS", "SET_ALT_FIRE",		 "SET_DONT_FLEE",
-								  "SET_USE_CP_NEAREST" };
+	const char *const flags[] = {
+		"SET_RUNNING",		 "SET_WALKING",		  "SET_NOAVOID",		  "SET_CROUCHED",	  "SET_SABERACTIVE",
+		"SET_MORELIGHT",	 "SET_CHASE_ENEMIES", "SET_LOOK_FOR_ENEMIES", "SET_NO_RESPONSE",  "SET_NO_GROUPS",
+		"SET_ALT_FIRE",		 "SET_DONT_FLEE",	  "SET_USE_CP_NEAREST",	  "SET_FORCED_MARCH", "SET_NO_COMBAT_TALK",
+		"SET_NO_ALERT_TALK", "SET_GREET_ALLIES",  "SET_USE_SUBTITLES" };
 	for ( const char *flag : flags ) {
 		if ( !idStr::Icmp( field, flag ) ) {
 			return immediateSet_t::ActorOrder;
 		}
 	}
-	return ScriptRequiresBoolean( field ) ? immediateSet_t::ActorOrder : immediateSet_t::Unsupported;
+	return ScriptRequiresBoolean( field, academy ) ? immediateSet_t::ActorOrder : immediateSet_t::Unsupported;
 }
 
 // Q3_SetBehaviorSet stores the authored path. Keep it alongside the

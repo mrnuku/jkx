@@ -85,6 +85,23 @@ static bool ExportJetpack( flybyMedia_t &media ) {
 	return PublishSceneMedia( "def/jk3mp_jetpack.def", defs.c_str( ), defs.Length( ), media.output, media.owned );
 }
 
+// CG_General uses this graph on both halves of a cut. ExportSeekerSmoke
+// already owns the same black-smoke shader and image in this title bank.
+static bool ExportLimbSmoke( flybyMedia_t &media ) {
+	runnerStage_t stages[ 6 ];
+	int			  count = 0;
+	if ( !ReadRunnerGraph( media.assets, "effects/blaster/smoke_bolton.efx", stages, count, media.work ) ||
+		 count != 1 || !stages[ 0 ].alpha || stages[ 0 ].refCount != 1 ||
+		 stages[ 0 ].refs[ 0 ].Icmp( "gfx/misc/black_smoke" ) ) {
+		return false;
+	}
+	const idStr name = "effects/" + media.root + "/limb_smoke";
+	idStr		fx	 = "effect " + name + "\n{\nsize 256\n";
+	RunnerParticle( fx, stages[ 0 ], 0, media.root + "/black_smoke", true );
+	fx += "}\n";
+	return PublishSceneMedia( name + ".fx", fx.c_str( ), fx.Length( ), media.output, media.owned );
+}
+
 static bool ExportArenaGear( flybyMedia_t &media ) {
 	const char *images[] = { "ysalshell", "boonshell", "enlightshell", "invulnshell" };
 	for ( const char *image : images ) {

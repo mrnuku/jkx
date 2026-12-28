@@ -148,6 +148,7 @@ static void JetEffect( jkxStormtrooper &actor, const char *tag, bool debug ) {
 }
 
 static void StopJetLoopsJK3SP( idDict &args ) {
+	args.Delete( "script_jet" );
 	args.Delete( "next_jet1" );
 	args.Delete( "next_jet2" );
 	args.Delete( "jumpJetUntil" );
@@ -192,8 +193,9 @@ static bool JetPulseJK3SP( jkxStormtrooper &actor, const char *tag, int stop, bo
 }
 
 static void UpdateJetLoopsJK3SP( jkxStormtrooper &actor, bool debug ) {
-	const int stop = actor.spawnArgs.GetInt( "jumpJetUntil" );
-	if ( stop || actor.spawnArgs.GetInt( "jetPackTime" ) ) {
+	const bool scripted = actor.spawnArgs.FindKey( "script_jet" ) != NULL;
+	const int  stop		= scripted ? 0 : actor.spawnArgs.GetInt( "jumpJetUntil" );
+	if ( scripted ? actor.spawnArgs.GetBool( "script_jet" ) : ( stop || actor.spawnArgs.GetInt( "jetPackTime" ) ) ) {
 		const bool left = JetPulseJK3SP( actor, "jet1", stop, debug );
 		const bool right = JetPulseJK3SP( actor, "jet2", stop, debug );
 		if ( stop && !left && !right ) {

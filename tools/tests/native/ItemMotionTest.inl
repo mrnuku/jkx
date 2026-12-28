@@ -87,6 +87,10 @@ static_assert( jkx::LimbBounceSP( true ) == 0.5f && jkx::LimbBounceSP( false ) =
 static_assert( !jkx::LimbStopsSP( 0.7f, 0 ) && !jkx::LimbStopsSP( 1, 40 ) && jkx::LimbStopsSP( 1, 39 ) );
 static_assert( jkx::LIMB_THINK_MSEC == 100 && jkx::EX_PHYS_STEP_MSEC == 50 );
 static_assert( jkx::LimbOwnerJK2MP( false, true, 0, 3, 3, true ) );
+static_assert( !jkx::LimbSmokeMP( false, true, 400, 400 ) );
+static_assert( jkx::LimbSmokeMP( false, true, 400, 401 ) );
+static_assert( !jkx::LimbSmokeMP( false, false, 400, 401 ) );
+static_assert( !jkx::LimbSmokeMP( true, true, 400, 401 ) );
 static_assert( !jkx::LimbOwnerJK2MP( false, true, -1, 4, 3, true ) );
 static_assert( !jkx::LimbOwnerJK2MP( false, false, 100, 3, 3, true ) );
 static_assert( !jkx::LimbOwnerJK2MP( true, true, -1, 3, 3, true ) );

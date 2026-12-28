@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic server password retries now use the Outcast and Academy dialogs. Academy adds its original Cancel button.
+- Multiplayer saber contacts now use the original sparks, smoke and impact sounds. Refresh both titles’ deployable effects and character markers.
+- Campaign actors respond to more scripted orders, including Academy’s safe removal and Boba Fett’s jet effects.
 - Classic notices use the original Outcast and Academy frames. Refresh controls for both titles to include the artwork and localized headers.
 - Academy kicks and punches use their own impact effects. Refresh Academy melee assets for the new sounds and smoke rings.
 - Academy multiplayer tracks credit for vehicle collisions through delayed falls and driver changes.

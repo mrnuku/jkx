@@ -701,9 +701,36 @@ static void ClassicRuntime( const char *path ) {
 					   effects.actions.front( ).action == "msgMid",
 				   "Classic notice owns one title and Escape acknowledges it" );
 		}
-		Check( runtime.SetState( { { "jk.notice", 0.0 } }, error, 4 ) &&
-				   runtime.RunEvent( "onActivate", 4, effects, error ) && runtime.Frame( view, 4.4 ) &&
-				   !runtime.CanActivateControl( "jk3-notice-ok", 4.4 ) && runtime.CanActivateControl( "msg_mid", 4.4 ),
+		for ( int title = 2; title <= 3; ++title ) {
+			const double now = 4 + title;
+			Check( runtime.SetState( { { "jk.notice", 0.0 },
+									   { "jk.retry", double( title ) },
+									   { "visible_mid", false },
+									   { "visible_entry", true },
+									   { "visible_right", true },
+									   { "jk.secret", std::string( "old" ) } },
+									 error, now ) &&
+					   runtime.RunEvent( "Prompt", now, effects, error ) && runtime.Frame( view, now ) &&
+					   std::get<std::string>( runtime.GetState( ).at( "jk.secret" ) ).empty( ) &&
+					   runtime.RunEvent( "onActivate", now, effects, error ) && runtime.Frame( view, now + .05 ) &&
+					   runtime.CanActivateControl( title == 2 ? "jk2-retry-done" : "jk3-retry-done", now + .05 ) &&
+					   runtime.CanActivateControl( "jk3-retry-cancel", now + .05 ) == ( title == 3 ) &&
+					   !runtime.CanActivateControl( "msg-entry", now + .05 ) &&
+					   runtime.RunEvent( "msgEntered", now + .1, effects, error ) && effects.actions.size( ) == 1 &&
+					   effects.actions.front( ).action == "msgLeft" &&
+					   runtime.RunEvent( "onBack", now + .2, effects, error ) && effects.actions.size( ) == 1 &&
+					   effects.actions.front( ).action == "msgRight" &&
+					   std::get<bool>( runtime.GetState( ).at( "jk.escaped" ) ),
+				   "Classic server retry clears stale input and routes acceptance and cancellation" );
+		}
+		Check( runtime.SetState( { { "jk.notice", 0.0 },
+								   { "jk.retry", 0.0 },
+								   { "visible_entry", false },
+								   { "visible_right", false },
+								   { "visible_mid", true } },
+								 error, 8 ) &&
+				   runtime.RunEvent( "onActivate", 8, effects, error ) && runtime.Frame( view, 8.4 ) &&
+				   !runtime.CanActivateControl( "jk3-notice-ok", 8.4 ) && runtime.CanActivateControl( "msg_mid", 8.4 ),
 			   "Returning to the engine dialog clears the Classic page" );
 	}
 	if ( !std::string( path ).ends_with( "classic_controls.rui" ) ) {

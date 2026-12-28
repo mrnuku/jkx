@@ -61,6 +61,9 @@ static_assert( RunnerTraceCube( { -1, -1, -1, -1, -1, -1 }, { 1, 1, 1, 1, 1, 1 }
 static_assert( RunnerWorldVelocity( false, { } ) );
 static_assert( !RunnerWorldVelocity( false, { 0, 0, 0, 0, 0, 1 } ) );
 static_assert( RunnerWorldVelocity( true, { -5, -5, -5, 5, 5, 5 } ) );
+static_assert( SaberRunnerCount( 1, 2, 1, true, false ) && SaberRunnerCount( 1, 1, 2, false, true ) );
+static_assert( SaberRunnerCount( 1, 1, 1, false, false ) && !SaberRunnerCount( 1, 1, 1, true, false ) );
+static_assert( !SaberRunnerCount( 1, 2, 2, false, true ) && !SaberRunnerCount( 1, 2, 1, false, false ) );
 static_assert( RunnerSparkCount( 1, 1, 1 ) && RunnerSparkCount( 1, 2, 2 ) );
 static_assert( !RunnerSparkCount( 0, 2, 2 ) && !RunnerSparkCount( 1, 2, 1 ) && !RunnerSparkCount( 1, 3, 3 ) );
 static_assert( RunnerSoundPulse( 0, .8f ) && RunnerSoundPulse( 1, 1 ) );
