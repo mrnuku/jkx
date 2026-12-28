@@ -2640,9 +2640,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule e71b8e5976329b114652e0b14ad15bb6c1e4eaadca84760bc4097bf1c3460580 -->
+<!-- XL schedule f4a325c000924bca9507cf373da8668dffc2c6a6cdfa5d0a229d0e1f8cb362ee -->
 
-XL0 found 123 actionable outcomes in 15 batches, 59 blocked and 117 inactive. The placement review covers 9,914 active JKX targets, including 496 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
+XL0 found 123 actionable outcomes in 15 batches, 59 blocked and 117 inactive. The placement review covers 9,918 active JKX targets, including 497 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2651,7 +2651,7 @@ XL0 found 123 actionable outcomes in 15 batches, 59 blocked and 117 inactive. Th
 | XL3 | action | Menu action routing and delayed scripts | menu | 6 | 6 | 6 | 6 | 0 | 7 | 8 |
 | XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 7 | 0 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 1 | 0 |
-| XL6 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 11 | 204 |
+| XL6 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 11 | 205 |
 | XL7 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
 | XL8 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 0 | 2 | 13 | 2 |
 | XL9 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
