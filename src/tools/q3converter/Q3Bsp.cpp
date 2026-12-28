@@ -500,6 +500,26 @@ bool bspView_t::ReadSurface( int index, bspSurface_t &out ) const {
 	return true;
 }
 
+bool bspView_t::ReadFlareOrigin( int index, float ( &origin )[ 3 ] ) const {
+	bspSurface_t surface;
+	if ( !ReadSurface( index, surface ) || surface.type != MST_FLARE ) {
+		return false;
+	}
+	// ParseFlare reuses lightmapOrigin and lightmapVecs[2]. RB_SurfaceFlare
+	// lifts the drawn sprite three units along this normal, without normalizing it.
+	const unsigned char *p = Record( LUMP_SURFACES, index );
+	for ( int i = 0; i < 3; ++i ) {
+		if ( !Finite( p + 92 + i * 4 ) || !Finite( p + 128 + i * 4 ) ) {
+			return false;
+		}
+		origin[ i ] = Scalar( p + 92 + i * 4 ) + 3.0f * Scalar( p + 128 + i * 4 );
+		if ( !FloatIsFinite( origin[ i ] ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 bool bspView_t::ReadShader( int index, bspShader_t &out ) const {
 	if ( !valid || !Range( index, 1, RecordCount( LUMP_SHADERS ) ) ) {
 		return false;

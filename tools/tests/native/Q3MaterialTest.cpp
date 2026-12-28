@@ -37,6 +37,31 @@ static bool Cancel( void * ) {
 	return true;
 }
 
+static void FlareMaterialFixture( ) {
+	static const char text[] =
+		"textures/test/flare\n{\nsurfaceparm nomarks\nsurfaceparm nonsolid\nsurfaceparm nonopaque\n"
+		"surfaceparm trans\nq3map_nolightmap\n{\nmap textures/test/flare_blue\n"
+		"blendFunc GL_ONE GL_ONE_MINUS_SRC_COLOR\nrgbGen wave sin 0.5 1 0.2 0.5\nalphaGen portal 50\n}\n}\n";
+	const char			*images[] = { "textures/test/flare_blue.tga" };
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	materialFile_t		 file;
+	Check( source.Open( reinterpret_cast<const unsigned char *>( text ), sizeof( text ) - 1 ) &&
+			   !PlanMaterial( source, 0, settings, plan, diagnostic ),
+		   "ordinary materials must reject unbound portal alpha" );
+	settings.surfaceFlare	   = true;
+	settings.entityShaderClock = true;
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.translucent && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].portalFadeDistance == 50 && plan.stages[ 0 ].rgbWave.kind == materialWave_t::SIN &&
+			   WriteMaterial( source, plan, "textures/test/flare", images, 1, file, settings, diagnostic ),
+		   "animated flare lost its pulse or portal radius" );
+	file.bytes.Append( 0 );
+	Check( !strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), "parm11" ),
+		   "flare radius stopped the shader clock" );
+}
+
 static void PortalMaterialFixture( ) {
 	static const char text[] =
 		"textures/test/window\n{\nportal\nq3map_nolightmap\n"
@@ -732,6 +757,7 @@ int MaterialFixtures( ) {
 	}
 	TestCompositeShaderExclusions( );
 	KejimDomeFixture( );
+	FlareMaterialFixture( );
 	PortalMaterialFixture( );
 	AcademyWaterFixture( );
 	ViewWeaponShadowFixture( );

@@ -6,6 +6,98 @@ static bool NeedsSceneMaterial( const bspSurface_t &surface, const bspShader_t &
 		   ( surface.type == MST_PATCH || surface.indexCount > 0 );
 }
 
+// RB_SurfaceFlare draws a billboard, not a triangle surface. Keep these out
+// of the collision and baked-light meshes even when a shader is shared.
+static bool ExportSceneFlares( const bspView_t &bsp, const bspModel_t &model, const char *stem, assetSet_t &assets,
+							   const shaderLibrary_t &library, uint64_t held, const bspSettings_t &limits,
+							   uint64_t &work, uint64_t &output, uint64_t &imageWork, idList<idStr> &owned,
+							   idStr &entities ) {
+	struct sceneFlare_t {
+		idStr material;
+		float radius = -1;
+	};
+
+	const int count = bsp.RecordCount( LUMP_SHADERS );
+	held += uint64_t( count ) * sizeof( sceneFlare_t );
+	if ( held + assets.MemoryBytes( ) >= limits.memoryLimit || uint64_t( count + model.surfaceCount ) > work ) {
+		return false;
+	}
+	work -= count + model.surfaceCount;
+	idList<sceneFlare_t> flares;
+	flares.SetNum( count );
+	for ( int i = 0; i < model.surfaceCount; ++i ) {
+		const int	 index = model.firstSurface + i;
+		bspSurface_t surface;
+		if ( !bsp.ReadSurface( index, surface ) ) {
+			return false;
+		}
+		if ( surface.type != MST_FLARE ) {
+			continue;
+		}
+		sceneFlare_t &flare = flares[ surface.shader ];
+		if ( flare.radius < 0 ) {
+			flare.radius = 0;
+			bspShader_t shader;
+			if ( !bsp.ReadShader( surface.shader, shader ) ) {
+				return false;
+			}
+			const libraryDefinition_t *definition = library.Definition( library.Find( shader.name ) );
+			const libraryFile_t		  *file		  = definition ? library.File( definition->file ) : NULL;
+			const shaderRecord_t	  *record	  = file ? file->view.Shader( definition->shader ) : NULL;
+			if ( !record || record->stageCount != 1 ) {
+				continue;
+			}
+			const shaderStage_t *stage = file->view.Stage( record->firstStage );
+			if ( uint64_t( stage->directiveCount ) > work ) {
+				return false;
+			}
+			work -= stage->directiveCount;
+			bool wave	= false;
+			bool portal = false;
+			for ( int j = 0; j < stage->directiveCount; ++j ) {
+				const shaderDirective_t *directive = file->view.Directive( stage->firstDirective + j );
+				const int				 key	   = directive->firstToken;
+				if ( directive->tokenCount >= 2 ) {
+					wave |= file->view.Equal( key, "rgbGen" ) && file->view.Equal( key + 1, "wave" );
+					portal |= file->view.Equal( key, "alphaGen" ) && file->view.Equal( key + 1, "portal" );
+				}
+			}
+			if ( !wave || !portal ) {
+				continue;
+			}
+			const idStr materialStem = idStr( stem ) + va( "_flare%d", surface.shader );
+			if ( !ExportMaterial( assets, file->view, file->bytes, definition->shader,
+								  held - file->view.MemoryBytes( ) - uint64_t( file->bytes.NumAllocated( ) ),
+								  materialStem, flare.material, owned, work, output, imageWork, NULL, &shader, false,
+								  NULL, false, false, false, false, false, false, false, NULL, NULL, false,
+								  &flare.radius ) ) {
+				return false;
+			}
+			held += flare.material.Allocated( );
+		}
+		if ( flare.radius <= 0 ) {
+			continue;
+		}
+		float origin[ 3 ];
+		if ( !bsp.ReadFlareOrigin( index, origin ) ) {
+			return false;
+		}
+		const idStr text = va( "{\n\"classname\" \"func_static\"\n\"name\" \"q3_flare_%d\"\n"
+							   "\"origin\" \"%.9g %.9g %.9g\"\n\"model\" \"_sprite\"\n\"shader\" \"%s\"\n"
+							   "\"shaderParm8\" \"%.9g\"\n\"shaderParm9\" \"%.9g\"\n"
+							   "\"shaderParm10\" \"512\"\n\"shaderParm11\" \"5\"\n"
+							   "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"noshadows\" \"1\"\n}\n",
+							   index, origin[ 0 ], origin[ 1 ], origin[ 2 ], flare.material.c_str( ), flare.radius * 2,
+							   flare.radius * 2 );
+		const uint64_t length = uint64_t( entities.Length( ) ) + text.Length( );
+		if ( length > output || held + assets.MemoryBytes( ) + length >= limits.memoryLimit ) {
+			return false;
+		}
+		entities += text;
+	}
+	return true;
+}
+
 // Published map text carries the spawner's role, while the cast definitions
 // own attachments. Refresh the role alone, leaving geometry and other keys intact.
 static bool ExportCastBindings( const char *stem, const campaignRunners_t &campaign ) {
@@ -839,6 +931,12 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				ExportBakedModels( bsp, model, retailBase, assets,
 								   baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 								   remainingWork, remainingOutput, owned, bakedEntities, names, stem, bakedSurfaces );
+			if ( success && modelIndex == 0 ) {
+				success = ExportSceneFlares(
+					bsp, model, stem, assets, library,
+					baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ), limits,
+					remainingWork, remainingOutput, remainingImageWork, owned, bakedEntities );
+			}
 		}
 		if ( success && emitRunners && sourceBsp != NULL ) {
 			success = ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned );

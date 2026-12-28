@@ -322,11 +322,18 @@ static void TestReferencesAndLighting( ) {
 	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 4, 0 );
 	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 16, 0 );
 	PutInt( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 24, 0 );
+	PutFloat( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 92, 1124 );
+	PutFloat( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 100, 957 );
+	PutFloat( fixture.lumps[ LUMP_SURFACES ].Ptr( ) + 136, -1 );
 	idList<unsigned char> flare = fixture.Build( );
 	bspView_t			  view;
 	Check( view.Open( flare.Ptr( ), flare.Num( ) ), "unused Raven flare fog field rejected" );
 	bspSurface_t surface;
 	Check( view.ReadSurface( 0, surface ) && surface.fog == 0 && surface.type == 4, "unused flare field was changed" );
+	float origin[ 3 ];
+	Check( view.ReadFlareOrigin( 0, origin ) && origin[ 0 ] == 1124 && origin[ 2 ] == 954 &&
+			   !view.ReadFlareOrigin( -1, origin ),
+		   "flare billboard must sit three units along its authored normal" );
 }
 
 static bool Cancel( void *context ) {

@@ -245,13 +245,14 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							bool actorFill = false, bool *opaqueOccluder = NULL, bool entityModeFrames = false,
 							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false, bool noSelfShadow = false,
 							bool vertexColorIsWhite = false, bool staticModel = false, bool customizable = false,
-							bool *terrainBlend = NULL, const float *brushVertexLight = NULL,
-							bool remotePortal = false ) {
+							bool *terrainBlend = NULL, const float *brushVertexLight = NULL, bool remotePortal = false,
+							float *flareRadius = NULL ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
 	materialSettings_t settings;
 	settings.academyWater				   = outputNamespace.academy;
+	settings.surfaceFlare				   = flareRadius != NULL;
 	settings.brushBlendWeights			   = terrainBlend != NULL;
 	settings.brushVertexLight			   = brushVertexLight;
 	settings.noSelfShadow				   = noSelfShadow;
@@ -278,6 +279,13 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 											   : PlanMaterial( source, shader, settings, plan, diagnostic );
 	if ( terrainBlend ) {
 		*terrainBlend = planned && plan.terrainBlend;
+	}
+	if ( flareRadius && planned ) {
+		if ( plan.stages.Num( ) != 1 || plan.stages[ 0 ].portalFadeDistance <= 0 || !plan.translucent ||
+			 plan.sourceSprite || plan.sourcePortal || plan.sourceWaveDeform ) {
+			return false;
+		}
+		*flareRadius = plan.stages[ 0 ].portalFadeDistance;
 	}
 	if ( !planned ) {
 		char operation[ 256 ] = { 0 };

@@ -167,6 +167,7 @@ public:
 	int RecordCount( lumpKind_t kind ) const;
 	bool ReadVertex( int index, bspVertex_t &out ) const;
 	bool ReadSurface( int index, bspSurface_t &out ) const;
+	bool ReadFlareOrigin( int index, float ( &origin )[ 3 ] ) const;
 	bool ReadShader( int index, bspShader_t &out ) const;
 	bool ReadPlane( int index, bspPlane_t &out ) const;
 	bool ReadModel( int index, bspModel_t &out ) const;

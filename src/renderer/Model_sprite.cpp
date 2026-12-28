@@ -60,6 +60,11 @@ bool idRenderModelSprite::IsLoaded() {
 	return true;
 }
 
+static bool IsDistanceFlare( const renderEntity_t *entity ) {
+	return entity->shaderParms[ 10 ] > 0.0f && entity->shaderParms[ 11 ] > 0.0f &&
+		   std::isfinite( entity->shaderParms[ 10 ] ) && std::isfinite( entity->shaderParms[ 11 ] );
+}
+
 /*
 ===============
 idRenderModelSprite::InstantiateDynamicModel
@@ -75,7 +80,8 @@ idRenderModel *	idRenderModelSprite::InstantiateDynamicModel( const struct rende
 		cachedModel = NULL;
 	}
 
-	if ( renderEntity == NULL || viewDef == NULL ) {
+	if ( renderEntity == NULL || viewDef == NULL ||
+		 ( IsDistanceFlare( renderEntity ) && !cvarSystem->GetCVarBool( "r_flares" ) ) ) {
 		delete cachedModel;
 		return NULL;
 	}
@@ -160,6 +166,18 @@ idRenderModel *	idRenderModelSprite::InstantiateDynamicModel( const struct rende
 	const float rawHeight = renderEntity->shaderParms[ SHADERPARM_SPRITE_HEIGHT ];
 	idVec3 right	= idVec3( 0.0f, std::isfinite( rawWidth ) ? rawWidth * 0.5f : 0.0f, 0.0f );
 	idVec3 up		= idVec3( 0.0f, 0.0f, std::isfinite( rawHeight ) ? rawHeight * 0.5f : 0.0f );
+	if ( IsDistanceFlare( renderEntity ) ) {
+		// Raven RB_SurfaceFlare holds the angular diameter until the portal
+		// range is reached. The last two parameters are full-size distance
+		// and minimum world radius. Ordinary sprites retain their local axes.
+		const renderView_t &view	 = viewDef->renderView;
+		const float			distance = ( view.vieworg - renderEntity->origin ).Length( );
+		const float			scale	 = Min( 1.0f, distance / renderEntity->shaderParms[ 10 ] );
+		const float			radius	 = Max( renderEntity->shaderParms[ 11 ], right.y * scale );
+		const idMat3		local	 = renderEntity->axis.Transpose( );
+		right						 = ( view.viewaxis[ 1 ] * local ) * ( viewDef->isMirror ? -radius : radius );
+		up							 = ( view.viewaxis[ 2 ] * local ) * radius;
+	}
 
 	tri->verts[ 0 ].xyz = up + right;
 	tri->verts[ 0 ].color[ 0 ] = red;
@@ -215,7 +233,8 @@ idBounds idRenderModelSprite::Bounds( const struct renderEntity_s *renderEntity 
 		const float rawH = renderEntity->shaderParms[ SHADERPARM_SPRITE_HEIGHT ];
 		const float halfW = std::isfinite( rawW ) ? idMath::Fabs( rawW ) * 0.5f : 0.0f;
 		const float halfH = std::isfinite( rawH ) ? idMath::Fabs( rawH ) * 0.5f : 0.0f;
-		b.ExpandSelf( Max( halfW, halfH ) );
+		b.ExpandSelf( IsDistanceFlare( renderEntity ) ? idMath::SQRT_TWO * Max( halfW, renderEntity->shaderParms[ 11 ] )
+													  : Max( halfW, halfH ) );
 	}
 	return b;
 }

@@ -656,7 +656,8 @@ public:
 	void Clock( ) {
 		// Raven's EF_DISABLE_SHADER_ANIM makes the current render time
 		// the entity's start time. Resume on the global clock when cleared.
-		Text( settings.entityShaderClock ? "( time * ( parm11 == 0 ) )" : "time" );
+		// BSP flares use parm11 for their minimum radius, never a stop flag.
+		Text( settings.entityShaderClock && !settings.surfaceFlare ? "( time * ( parm11 == 0 ) )" : "time" );
 	}
 
 	void WaveValue( materialWave_t::kind_t kind, const float values[ 4 ], const char *nativeName ) {
@@ -1466,7 +1467,12 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			}
 			continue;
 		}
-		if ( stage.portalFadeDistance > 0 ) {
+		// On a flare RB_SurfaceFlare also consumes alphaGen portal as the
+		// sprite radius. Only pass it through when alpha cannot affect RGB.
+		if ( stage.portalFadeDistance > 0 &&
+			 !( settings.surfaceFlare && record->stageCount == 1 && stage.sourceFactor == FACTOR_ONE &&
+				( stage.destinationFactor == FACTOR_ONE || stage.destinationFactor == FACTOR_ONE_MINUS_SRC_COLOR ) &&
+				stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.depthWrite ) ) {
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
 		}
 		if ( generator ) {
