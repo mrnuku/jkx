@@ -411,6 +411,18 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC7 conditional worlds and operators
+
+[World selection and effects](jkx-world-source-inventory.md#xc7-conditional-worlds-and-operators), [arena gun control](jkx-npc-source-inventory.md#xc7-conditional-worlds-and-operators) and [vehicle scope](jkx-vehicle-source-inventory.md#xc7-conditional-worlds-and-operators) cover twelve findings in eleven variant outcomes. The unarmed AT-ST and absent campaign droid producer were source scope decisions.
+
+Release staging and the combat policy, RBSP and Raven text fixtures passed. Linked and staged JKX module SHA-256 matched (`17159c6abcbe1f0c88dc59dc247011cb0e0efecfd1e2ea3679d98178f1085cda`). Focused Vulkan runs used the isolated charge-light profile.
+
+- `jkx_submaps.py` converted two synthetic Academy corridors. Easy and FFA yielded six brushes, no child runner and one usable cluster. Medium, hard and Team DM yielded seven brushes, the scoped runner, distinct collision and two usable clusters. Native dmap produced each sibling's proc, cm and aas32. No campaign map rebuild.
+- `jkx_storm_media.py` with both retail bases, first SP then `--arena`, checked graph output including listed and unlisted sprites, nested choices, missing children and cycles. This checks generated media, not audiovisual playback.
+- `jkx_xwing.py` loaded fresh Pit, resolved the same craft throughout, sampled a 24.45 degree bank and a 999 to 998 ammo debit with a shot deadline. Speed rose from 70 to 270, then 440, and settled at 800 for two samples before successful exit.
+
+At XC11 check skill and match changes, server and late-join wall sweeps, routing and child alias activation. Recheck repeated runner pulses and audio origin. Exercise scripted gun use, forced fire, saber-pair suppression, pain, dismount, remote barrel and trigger lock changes. Check idle and pursuit on the unarmed walker. Restore during a pilot throw and verify both occupants leave before blast damage.
+
 ## XC6 script and death handoffs
 
 [Script registration and actor orders](jkx-mission-source-inventory.md#xc6-script-and-death-handoffs) and [death handoffs](jkx-presentation-source-inventory.md#xc6-script-and-death-handoffs) require matching engine and game module builds (API 74). Academy MP peers must also agree on the two added corpse identity longs. No migration. Keep the same mounted IBI dependencies for restore.
