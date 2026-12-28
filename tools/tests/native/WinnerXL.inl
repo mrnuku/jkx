@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/mp/DuelReview.h"
-#include "../../../src/game/jkx/jk3mp/DuelResult.h"
+#include "../../../src/game/jkx/mp/DuelResult.h"
 
 // Equal scores keep the first ranked client unless Academy vitality breaks the tie.
 static_assert( jkx::DuelLoserJK3MP( 4, 1, 7, 7, 0, 0, -1 ) == 4 );

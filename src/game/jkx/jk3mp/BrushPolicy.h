@@ -35,10 +35,4 @@ template<class Matches> constexpr bool BrushMeleeJK3MP( Matches matches ) {
 constexpr bool HeavyBrushHitMP( bool heavy, bool directOnly, bool detonated ) {
 	return !heavy || !directOnly || !detonated;
 }
-
-constexpr bool BrushTeamProtected( bool protectedMode, bool friendlyFire, int protectedTeam, int attackingTeam,
-								   int operatorTeam = 0 ) {
-	return protectedMode && !friendlyFire && protectedTeam != 0 && protectedTeam == attackingTeam &&
-		   ( !operatorTeam || protectedTeam == operatorTeam );
-}
 }

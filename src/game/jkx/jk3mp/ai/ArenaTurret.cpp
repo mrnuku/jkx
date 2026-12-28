@@ -7,7 +7,7 @@
 #include "../../vehicle/Mount.h"
 #include "../../weapon/WeaponFire.h"
 #include "../../weapon/TurretBolt.h"
-#include "../BrushDamage.h"
+#include "../../mp/BrushDamage.h"
 #include "../Dispenser.h"
 #include "../../mp/SiegeBrush.h"
 #include "../../mp/TurretLaunch.h"

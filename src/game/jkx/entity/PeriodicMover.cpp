@@ -4,7 +4,7 @@
 #include "MoverPolicy.h"
 #include "MoverUse.h"
 #include "../script/Motion.h"
-#include "../jk3mp/BrushDamage.h"
+#include "../mp/BrushDamage.h"
 #include "../jk3mp/entity/AsteroidPolicy.h"
 #include "../mp/Breakable.h"
 #include "../mp/BrushExplosion.h"

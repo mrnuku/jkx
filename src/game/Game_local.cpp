@@ -50,7 +50,7 @@
 #include "jkx/mp/ArenaPhysics.inl"
 #include "jkx/mp/UserInfo.inl"
 #include "jkx/mp/ItemEligibility.h"
-#include "jkx/jk3mp/CTF.inl"
+#include "jkx/mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
 #include "jkx/mp/ArenaStart.inl"
 #include "jkx/jk3sp/script/Campaign.h"

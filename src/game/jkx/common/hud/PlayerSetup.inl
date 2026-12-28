@@ -45,8 +45,8 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		setup.document = NULL;
 		setup.layers   = 0;
 	}
-	int previous	   = Min( setup.layers, 64 );
-	setup.layers	   = 0;
+	int previous = Min( setup.layers, 64 );
+	setup.layers = 0;
 	idList<int>	   labels;
 	idList<idVec4> colors;
 	for ( int i = 0; i < count; ++i ) {
@@ -67,8 +67,8 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 				fore = page.GetVec4( key );
 			}
 		}
-		const idVec4 back	   = page.GetVec4( item + "_backcolor", "0 0 0 0" );
-		const idStr	 name	   = page.GetString( item + "_name" );
+		const idVec4 back = page.GetVec4( item + "_backcolor", "0 0 0 0" );
+		const idStr	 name = page.GetString( item + "_name" );
 		if ( !name.Icmp( "headlist" ) ) {
 			SetupHeadsPaintMP( setup, rect, menu, i == focus );
 			continue;
@@ -120,7 +120,7 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			const float width = 2 * Min( x - 4, SCREEN_WIDTH - x - 4 );
 			// Outcast puts help below the action row. Academy puts it in
 			// the strip between the lower panel and the row's first label.
-			const idVec4 box   = setup.Rect( "background_4" );
+			const idVec4 box		   = setup.Rect( "background_4" );
 			const bool	 beforeButtons = menu.academy && !setup.character.profile;
 			const float	 upper		   = beforeButtons ? box.y + box.w : y;
 			const float	 lower = beforeButtons

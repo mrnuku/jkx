@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/DuelResult.h"
+#include "../../../src/game/jkx/mp/DuelResult.h"
 
 constexpr bool ExitDiagnosticsJK3MP( ) {
 	using namespace jkx;

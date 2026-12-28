@@ -702,7 +702,7 @@ static_assert( CheckButtonHoldJK3MP( ) );
 
 #include "src/game/jkx/jk3mp/Pistol.h"
 #include "src/game/jkx/jk3mp/SaberContact.h"
-#include "src/game/jkx/jk3mp/DuelResult.h"
+#include "src/game/jkx/mp/DuelResult.h"
 #include "src/game/jkx/jk3mp/PowerDuel.h"
 #include "src/game/jkx/mp/Flag.h"
 #include "src/game/jkx/jk3mp/ai/BotPopulation.h"

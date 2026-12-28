@@ -4,7 +4,7 @@
 #include "../../../Projectile.h"
 #include "../Player.h"
 #include "../../ai/NPC.h"
-#include "../../jk3mp/BrushDamage.h"
+#include "../BrushDamage.h"
 #include "../../jk3mp/Dispenser.h"
 #include "ArenaEmplaced.h"
 #include "EmplacedPolicy.h"

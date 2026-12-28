@@ -81,7 +81,7 @@ static int ArenaLetterMP( const char *&text, const char *end ) {
 }
 
 static float ArenaAdvanceMP( const arenaFont_t &font, const char *text, idVec2 *ink = NULL ) {
-	const char *end	  = text + idStr::Length( text );
+	const char			 *end = text + idStr::Length( text );
 	jkx::classicTextRun_t run;
 	while ( text < end ) {
 		const int escape = idStr::ColorEscapeLength( text );
@@ -172,7 +172,7 @@ static bool PaintArenaTextMP( const char *text, float x, float y, float width, c
 	const float top	   = jkx::TextBaseline( y, font->baseline, font->point, scale, topAligned );
 	const char *end	   = text + idStr::Length( text );
 	for ( int shadow = dropShadow ? 1 : 0; shadow >= 0; --shadow ) {
-		const float offset = shadow * int( font->point * scale * 0.075f + 0.5f );
+		const float			  offset = shadow * int( font->point * scale * 0.075f + 0.5f );
 		jkx::classicTextRun_t run;
 		renderSystem->SetColor( shadow ? idVec4( .15f, .15f, .15f, color.w ) : color );
 		const char *cursor = text;
@@ -182,11 +182,11 @@ static bool PaintArenaTextMP( const char *text, float x, float y, float width, c
 				cursor += escape;
 				continue;
 			}
-			const int			letter = ArenaLetterMP( cursor, end );
+			const int letter = ArenaLetterMP( cursor, end );
 			if ( run.Break( letter, font->point ) ) {
 				continue;
 			}
-			const arenaGlyph_t &g	   = font->glyphs[ letter ];
+			const arenaGlyph_t &g = font->glyphs[ letter ];
 			if ( letter != ' ' && g.width && g.height ) {
 				const float pen = left + ( offset + run.pen * scale ) * aspect;
 				renderSystem->DrawStretchPic(

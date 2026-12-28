@@ -15,6 +15,7 @@
 #include "../jkx/jk3mp/Siege.h"
 #include "../jkx/jk3mp/SiegeSpawn.h"
 #include "../jkx/jk3mp/DuelResult.inl"
+#include "../jkx/mp/DuelResult.inl"
 
 static const int ARENA_CAMPAIGN_ENTRANCE_MIN_MSEC = 3000;
 

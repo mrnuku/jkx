@@ -3,7 +3,7 @@
 #include "../entity/ItemMotion.h"
 #include "../mp/Player.h"
 #include "../weapon/SaberBlade.h"
-#include "BrushDamage.h"
+#include "../mp/BrushDamage.h"
 #include "FallerMotion.h"
 #include "SiegeItem.h"
 #include "SiegeItemPolicy.h"

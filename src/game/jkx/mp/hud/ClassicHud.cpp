@@ -94,6 +94,7 @@ void jkxMultiplayerPlayer::DrawPickupMP( ) const {
 		renderSystem->SetColor( colorWhite );
 	}
 }
+
 #include "../../common/hud/ArenaFont.inl"
 
 static void SetupNameMP( const jkx::nameFieldMP_t &name, const char *label, float x, float y, float width, float bottom,

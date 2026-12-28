@@ -2275,7 +2275,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Consume counter activations before firing targets](#scope-world-counter)
 
 - **JK2SP, JK3SP** · partial · `world.counter.sp.owner1` · `src/game/jkx/sp/script/Relay.cpp:jkxRelay::Event_Activate`. Decrement before Event_UseGo, choose counter_target2 while positive and latch nextUse at the final use. The importer rejects bounceCount and does not establish reusable counter behavior.
-- **JK3MP** · partial · `world.counter.mp.owner2` · `src/game/jkx/jk3mp/SiegeTarget.cpp:jkxSiegeTarget::UseTargets`. Server activation rejects exhausted or reentrant counters and decrements before choosing target2 or the final target. This covers Siege counters only.
+- **JK3MP** · partial · `world.counter.mp.owner2` · `src/game/jkx/mp/SiegeTarget.inl:jkxSiegeTarget::UseTargets`. Server activation rejects exhausted or reentrant counters and decrements before choosing target2 or the final target. This covers Siege counters only.
 
 ### Implementation world-crystal-crate
 

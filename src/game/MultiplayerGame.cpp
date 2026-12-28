@@ -32,7 +32,7 @@
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/jk3mp/SiegeSpawn.h"
 #include "mp/Duel.h"
-#include "jkx/jk3mp/DuelDisconnect.inl"
+#include "jkx/mp/DuelDisconnect.inl"
 #include "jkx/jk3mp/DuelSettings.h"
 #include "mp/match/MatchControlLocalization.h"
 #include "mp/Presets.h"
