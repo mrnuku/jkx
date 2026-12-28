@@ -446,6 +446,12 @@ The revision 621 scan above was retained as the comparison input. A fresh invent
 
 Standalone inline fragments can report incomplete types or omit calls from the enclosing translation unit. Review the actual definitions for the runner wedge, ship debris, player heads, predicted saber trace and retained UI. A changed resolver identity alone proves neither a changed signature nor deleted behavior. This review preserves the variant decisions separately from those observations. Final full validation and live qualification remain required.
 
+### XC11 stopping point
+
+The campaign stopped at the user's request. Sixteen grouped deterministic and static checks passed before the final diagnostic change. The final Release build matched the staged DLL hash `b41344953b4e2b26a3b698fd4bd73eba004be9486b29813d91cebf2bdc6f48d8`. The two muted 720p Vulkan clients on the Academy Pit overlay reproduced [a negative boot gap](jkx-npc-source-inventory.md#xc11-replica-contact-diagnostics). The lock check timed out before authority entered a lock. No further live runs were requested.
+
+The repeat full scan was cancelled. The final incremental review refreshed five AI network targets, including the diagnostic edge, against the previously reconciled register. It used the earlier complete scan plus focused updates. The combined register has 13,878 resolved targets. A second independent full pass did not finish. Additional conditional world, hardware, scene and retained menu checks remain unverified. No release sign-off.
+
 ### XC11 grouped gameplay probes
 
 Release 928b7a3cc used the staged game module matching the linked SHA-256 `b719ed68aeed7cd08f6d640ae0b519de52c380006f059b495a85b31694895ad3`. All gameplay sessions used isolated profiles, muted 720p Vulkan and the existing JKX stage. Observations apply to this revision.

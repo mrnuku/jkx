@@ -16,6 +16,10 @@ On the same lane and Vulkan settings, ticks 56 through 131 now supply 605 valid 
 
 The JK3MP replica path from 7b9bf8ea7 applies network animations, advances the animator and publishes the pose. A diagnostic now traces both boots after presentation only for live visible Academy NPC replicas with prediction logging and the fixture contact flag. It reads the published joints and model intersections. No changes to command servicing, movement, collision response, snapshot payload, ownership or the ragdoll return. Keep server animation phase, replica ankle height and published skin clearance distinct.
 
+At 8214ddf4d, `jkx_npc_replication.py --scenario jedi-lock` released Luke and Alora only after both clients submitted both poses. The server accepted both orders. Both peers received contacts at 33296 and 36752 ms, presented at 33472 and 36912. No server lock started during the 60-second wait. The saber owner still needs a post-join lock with pressure, held frames and release on each client. Clashes cannot establish lock playback.
+
+**Failed clearance check.** `jkx_replica_feet.py` read the same two logs. On both clients Alora's right boot measured -3.05619 units at tick 48832 during BOTH_CROUCH1WALKBACK. Her left measured -0.69936 at 48784. Luke's left measured -0.212366 at 43792. The JK3MP animation owner should compare the published ankle rays, floor normals, pose easing and actual boot contact during the transition. Repeat the two-peer check and require supported skin hits without negative gaps. This does not invalidate the earlier campaign results.
+
 ### XC11 arena gait after late entry
 
 Run `tools/tests/jkx_npc_replication.py --scenario jedi --q4 <Q4>` with two muted Vulkan clients. The [first-use definition fix](jkx-network-source-inventory.md#xc11-first-use-entity-definitions) let both observers enter the Academy Pit overlay. The second joined at 19200 ms. The fixture checks the same spawn, clip, start, offset, rate and advancing phase with floor support on both sides. A malformed snapshot now stops the wait immediately.

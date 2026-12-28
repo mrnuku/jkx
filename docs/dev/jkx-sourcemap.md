@@ -220,7 +220,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 934 | 902.5 | 0 | 0 | 4.5 | 27 | 0 | 103.5 | 0 | 0 | 0 |
 | JK2MP | 644 | 619.33 | 0 | 0 | 7 | 17.67 | 0 | 88.83 | 0 | 0 | 0 |
 | JK3SP | 1166 | 1114.5 | 0 | 0 | 15.5 | 36 | 0 | 112.43 | 0 | 0 | 0 |
-| JK3MP | 1182 | 1115.83 | 0 | 0 | 30.5 | 35.67 | 0 | 88.5 | 0 | 0 | 0 |
+| JK3MP | 1182 | 1115.83 | 0 | 0 | 30.5 | 35.67 | 0 | 88.5 | 0 | 0.33 | 0 |
 
 ## Outcast SP outcome audit
 
