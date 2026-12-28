@@ -208,6 +208,12 @@ static bool WeatherKey( const char *map, int index, const char *suffix, const ch
 }
 
 static void TestWeather( const char *map, int first, bool academy, bool mp ) {
+	const char *normal = !academy && mp ? "minDistance 80\nmaxDistance 1330\n" : "minDistance 256\nmaxDistance 1506\n";
+	const char *less   = mp		   ? normal
+						 : academy ? "minDistance 1280\nmaxDistance 2530\n"
+								   : "minDistance 2048\nmaxDistance 3298\n";
+	Check( !strcmp( RavenSoundRange( academy, mp ), normal ) && !strcmp( RavenSoundRange( academy, mp, true ), less ),
+		   "world effect used voice attenuation or acquired looping" );
 	const char *sky = strstr( map, "\"classname\" \"sky_portal\"" );
 	Check( ( sky != NULL ) == academy && SwitchKey( sky, "\"origin\" \"4 9 2\"" ) == academy &&
 			   SwitchKey( sky, "\"sky_origin\" \"12 -5 16\"" ) == ( academy && mp ) &&

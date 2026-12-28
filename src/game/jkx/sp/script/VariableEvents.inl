@@ -249,7 +249,7 @@ static const char *ScriptBehaviorNameKey( const char *field ) {
 	if ( !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ) {
 		return "scriptName_SET_DELAYEDSCRIPT";
 	}
-	const jkx::campaignBehaviorField_t *slot = gameLocal.isMultiplayer ? NULL : jkx::CampaignBehaviorField( field );
+	const jkx::campaignBehaviorField_t *slot = jkx::CampaignBehaviorField( field );
 	return slot && slot->readable ? slot->original : NULL;
 }
 

@@ -1412,6 +1412,9 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		labels[ CONTROL_PLAY ].Append( "MENUS0_PLAYER2" );
 		labels[ CONTROL_PLAY ].Append( "MENUS2_CONFIGURE_PLAYER_SETTINGS" );
 	}
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_MODS" : "MENUS1_MODS" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_LOAD_MOD" : "MENUS1_LOAD_MOD" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_LOAD_CHOSEN_MOD" : "MENUS1_LOAD_CHOSEN_MOD" );
 	if ( academy ) {
 		labels[ CONTROL_SOLO ].Append( "MENUS_SOLO_GAME" );
 		labels[ CONTROL_SOLO ].Append( "MENUS_MAP_LISTING" );

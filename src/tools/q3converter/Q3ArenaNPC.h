@@ -542,8 +542,30 @@ constexpr arenaNPC_t ArenaStormTrooper( int flags, bool officer ) {
 	return ( effective & 15 ) ? arenaNPC_t{ StormProfile( effective ) } : arenaNPC_t{ "stormtrooper", "stormtrooper2" };
 }
 
-// codemp NPC_spawn.c selects NPC_type before entering the generic spawner.
-// Swamp troopers, Tuskens and Noghri preserve an explicit NPC_type.
+// ICARUS_PrecacheEnt interrogates every behavior in g_spawn's BSET
+// table. Keep the emitted function and the spawner's key in lockstep.
+struct arenaCallback_t {
+	const char *field;
+	const char *binding;
+	const char *role;
+};
+
+inline constexpr arenaCallback_t arenaCallbacks[] = { { "usescript", "actor_use_function", "npc_use" },
+													  { "delayscript", "delayed_function", "npc_delayed" },
+													  { "attackscript", "attack_function", "npc_attack" },
+													  { "victoryscript", "victory_function", "npc_victory" },
+													  { "painscript", "actor_pain_function", "npc_pain" },
+													  { "awakescript", "awakescript", "npc_awake" },
+													  { "fleescript", "fleescript", "npc_flee" },
+													  { "spawnscript", "spawnscript", "npc_spawn" },
+													  { "angerscript", "anger_function", "npc_anger" },
+													  { "blockedscript", "blocked_function", "npc_blocked" },
+													  { "deathscript", "death_function", "npc_death" },
+													  { "ffirescript", "ffire_function", "npc_ffire" },
+													  { "ffdeathscript", "ffdeath_function", "npc_ffdeath" },
+													  { "lostenemyscript", "lostenemyscript", "npc_lostenemy" },
+													  { "mindtrickscript", "mindtrick_function", "npc_mindtrick" } };
+
 // G_ActivateBehavior recognizes behavior orders before looking up an IBI.
 // Keep that decision on the spawned actor, after its hull has settled.
 inline bool ArenaNPCScript( const entityView_t &entities, int entity, char ( &path )[ 512 ],
@@ -562,6 +584,8 @@ inline bool ArenaNPCScript( const entityView_t &entities, int entity, char ( &pa
 	return true;
 }
 
+// codemp NPC_spawn.c selects NPC_type before entering the generic spawner.
+// Swamp troopers, Tuskens and Noghri preserve an explicit NPC_type.
 inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	const entityString_t *type = entities.Find( i, "classname" );
 	if ( !type ) {

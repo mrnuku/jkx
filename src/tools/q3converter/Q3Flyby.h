@@ -113,12 +113,16 @@ constexpr int RavenSilentDistance( int full ) {
 	return full + 1250;
 }
 
-inline idStr RavenLoopSound( bool academy, bool multiplayer, bool less = false ) {
+inline idStr RavenSoundRange( bool academy, bool multiplayer, bool less = false, bool loop = false ) {
 	const int full = RunnerFullVolume( academy, multiplayer, less );
 	char	  text[ 96 ];
-	idStr::snPrintf( text, sizeof( text ), "looping\nminDistance %d\nmaxDistance %d\n", full,
+	idStr::snPrintf( text, sizeof( text ), "%sminDistance %d\nmaxDistance %d\n", loop ? "looping\n" : "", full,
 					 RavenSilentDistance( full ) );
 	return text;
+}
+
+inline idStr RavenLoopSound( bool academy, bool multiplayer, bool less = false ) {
+	return RavenSoundRange( academy, multiplayer, less, true );
 }
 
 inline bool FighterTrain( const entityView_t &entities, int i ) {

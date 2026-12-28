@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Classic Setup now lists installed engine mods and warns before leaving edited Video settings for Mods or Defaults. Refresh Classic control labels after upgrading. Original JK game binaries remain incompatible.
+- Academy speeders can swim and jump out at a clear ledge in deep water.
 - Outcast multiplayer Setup opens on Player with name, saber color, team skin and portrait selection. Both arena menus let you disable server downloads or request a prompt. Refresh Classic control labels after upgrading.
 - Classic multiplayer Options now controls team chat, player models, pickup icons and team overlays without changing campaign options. Academy zoom adjusts global fog on freshly converted maps.
 - Classic Controls restores the original tab highlights and Academy campaign fades. Pressing Escape at a multiplayer video warning now continues your pending menu action.

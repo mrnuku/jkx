@@ -17,10 +17,6 @@ constexpr bool WaterJumpLandJK3MP( float z, float dot, float normal, float slope
 	return normal >= slope && ( z <= 0 || dot <= 10 );
 }
 
-constexpr float SpeederSwimLimitJK3MP( float wish, float speed ) {
-	return wish > speed * 0.5f ? speed * 0.5f : wish;
-}
-
 // All three MP ground families turn using the previous speed. Scale the
 // signed arc before applying the family's limit, including in reverse.
 constexpr float GroundYawStepJK3MP( float arc, float speed, float maximum, float limit, float timeModifier ) {

@@ -1358,7 +1358,11 @@ void jkxMount::AttachRiders( ) {
 
 void jkxMount::RunPostPhysics( ) {
 	rvVehicleAnimated::RunPostPhysics( );
-	FinishHoverJK3MP( );
+	if ( gameLocal.isMultiplayer ) {
+		FinishHoverJK3MP( );
+	} else {
+		FinishWaterJK3SP( );
+	}
 }
 
 void jkxMount::RunPrePhysics( ) {
@@ -1399,7 +1403,7 @@ void jkxMount::RunPrePhysics( ) {
 		int		   waterLevel = -1;
 		const bool flying	  = !HoverSupport( spawnArgs.GetFloat( "veh_hoverHeight" ), lift, NULL, NULL, &waterLevel );
 		MoveSpeeder( flying, lift, spawnArgs.GetVector( abandoned ? "outOfControlVelocity" : "boardingVelocity" ),
-					 waterLevel );
+					 waterLevel, viewAxis );
 		const bool spinning = abandoned && spawnArgs.GetBool( "vehSpinning" );
 		if ( spinning ) {
 			// PMove applies a fixed roll step while steering is disabled.
@@ -1701,11 +1705,14 @@ bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal, int
 			!arena && ( gameLocal.Contents( this, top, NULL, mat3_identity, water, this ) & water ) != 0;
 		// MP uses the discrete immersion level and stays in air movement.
 		// Campaign PM_HoverTrace instead uses depth and supports a partly dry hull.
-		float depth = height;
+		float depth = submerged ? height + 4 : height;
 		if ( arena ) {
 			depth = water;
 		} else if ( !submerged ) {
 			depth = gameLocal.LiquidBoundaryBetween( bottom + idVec3( 0, 0, 1 ), top, water, this ).z - bottom.z;
+		}
+		if ( !arena ) {
+			waterDepthSP = depth;
 		}
 		lift = jkx::WaterLiftJK3( buoyancy, height, hoverHeight, depth ) * timeModifier;
 		if ( normal ) {
@@ -1761,14 +1768,58 @@ static void TraceGroundCommandJK3MP( const jkxMount &ride, const rvVehiclePositi
 #include "../jk3mp/vehicle/Walker.inl"
 #include "../jk3mp/vehicle/Ground.inl"
 
-void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity, int waterLevel ) {
+bool jkxMount::LandedWaterJumpJK3( const idVec3 &velocity ) const {
+	trace_t		  trace;
+	const idVec3 &start = physicsObj.GetOrigin( );
+	gameLocal.TraceBounds( this, trace, start, start - idVec3( 0, 0, 0.25f ), physicsObj.GetBounds( ),
+						   physicsObj.GetClipMask( ), this );
+	// SP PM_GroundTrace excludes vehicles from the upwards kickoff check.
+	if ( !gameLocal.isMultiplayer ) {
+		return physicsObj.GetGravity( ).z < 0 && trace.fraction < 1 &&
+			   trace.c.normal.z >= spawnArgs.GetFloat( "veh_maxSlope" );
+	}
+	return trace.fraction < 1 && jkx::WaterJumpLandJK3MP( velocity.z, velocity * trace.c.normal, trace.c.normal.z,
+														  spawnArgs.GetFloat( "veh_maxSlope" ) );
+}
+
+void jkxMount::StepWaterJumpJK3( idVec3 velocity ) {
+	// PM_SlideMove uses midpoint velocity for displacement and restores
+	// its gravity-adjusted input under pm_time. PM_WaterJumpMove then
+	// subtracts gravity once more, before the next support trace.
+	const float fall  = physicsObj.GetGravity( ).z * MS2SEC( gameLocal.GetMSec( ) );
+	waterJumpVelocity = velocity;
+	waterJumpVelocity.z += 2 * fall;
+	velocity.z += 0.5f * fall;
+	approachVelocity = velocity;
+	physicsObj.UseFlyMove( true );
+	physicsObj.SetLinearVelocity( velocity );
+}
+
+void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity, int waterLevel,
+							const idMat3 &commandAxis ) {
 	const float seconds = MS2SEC( gameLocal.GetMSec( ) );
 	const bool	arena	 = gameLocal.isMultiplayer;
-	const bool	swimming = arena && waterLevel > 1;
+	const bool		 swimming = waterLevel > 1;
+	const usercmd_t *command  = NULL;
+	if ( swimming ) {
+		const rvVehiclePosition &seat = *GetPosition( 0 );
+		if ( seat.IsOccupied( ) && ( arena || ( !spawnArgs.FindKey( "outOfControlVelocity" ) &&
+												gameLocal.time >= spawnArgs.GetInt( "boardingUntil" ) ) ) ) {
+			command = &seat.mInputCmd;
+		}
+	}
+	if ( !arena ) {
+		wetStepSP	 = waterLevel > 0;
+		waterStartSP = physicsObj.GetOrigin( );
+		if ( ( swimming || spawnArgs.FindKey( "vehWaterJumpUntil" ) ) &&
+			 WaterJumpJK3SP( waterLevel, lift, command, commandAxis[ 0 ] ) ) {
+			return;
+		}
+	}
 	physicsObj.UseFlyMove( !flying || swimming );
 	// Q4 integrates the resulting velocity and resolves gravity and impacts.
 	idVec3 velocity = physicsObj.GetLinearVelocity( );
-	if ( !flying ) {
+	if ( !flying && !swimming ) {
 		// Q4 hoverpad damping projected onto this vertical support trace.
 		velocity.z *= Max( 0.0f, 1.0f - spawnArgs.GetFloat( "dampen", "10" ) * seconds );
 	}
@@ -1781,28 +1832,46 @@ void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity,
 		velocity *= jkx::SpeederFrictionJK3( arena, flying, magnitude, spawnArgs.GetFloat( "veh_friction" ), seconds,
 											 waterLevel, gameLocal.time < spawnArgs.GetInt( "vehKnockbackUntil" ) );
 	}
-	const bool braking = !arena && spawnArgs.GetBool( "slideBraking" );
+	const bool braking = !arena && !swimming && spawnArgs.GetBool( "slideBraking" );
 	if ( braking ) {
 		velocity *= 0.8f;
 	}
-	if ( !arena ) {
+	if ( !arena && !swimming ) {
 		velocity.z = Min( velocity.z, 1000.0f );
 	}
 	if ( swimming ) {
-		// PM_WaterMove uses PM_CmdScale (horizontal input only), then
-		// adds the vertical command and caps the result at pm_swimScale.
-		const rvVehiclePosition &seat	 = *GetPosition( 0 );
-		const float				 forward = seat.IsOccupied( ) ? seat.mInputCmd.forwardmove : 0;
-		const float				 right	 = seat.IsOccupied( ) ? seat.mInputCmd.rightmove : 0;
-		const float				 peak	 = Max( idMath::Fabs( forward ), idMath::Fabs( right ) );
-		idVec3					 direction( 0, 0, -60 );
+		// SP includes upmove in PM_CmdScale. MP adds it after scaling the horizontal axes.
+		const float		forward	 = command ? command->forwardmove : 0;
+		const float		right	 = command ? command->rightmove : 0;
+		const float		up		 = command ? command->upmove : 0;
+		const float		vertical = arena ? 0.0f : up;
+		const float		peak   = Max( idMath::Fabs( vertical ), Max( idMath::Fabs( forward ), idMath::Fabs( right ) ) );
+		const idBounds &bounds = physicsObj.GetBounds( );
+		const float		clearance = bounds[ 1 ].z - bounds[ 0 ].z - waterDepthSP;
+		idVec3			direction( 0, 0, -60 );
 		if ( peak && speed ) {
-			const float scale = speed * peak / ( 127.0f * idMath::Sqrt( forward * forward + right * right ) );
-			direction		  = ( viewAxis[ 0 ] * forward - viewAxis[ 1 ] * right ) * scale;
-			direction.z += seat.mInputCmd.upmove * scale;
+			const float scale =
+				speed * peak / ( 127.0f * idMath::Sqrt( forward * forward + right * right + vertical * vertical ) );
+			direction = ( commandAxis[ 0 ] * forward - commandAxis[ 1 ] * right ) * scale;
+			direction.z += up * scale;
+			if ( !arena ) {
+				direction.z = jkx::SwimVerticalJK3SP( clearance, direction.z );
+			}
 		}
-		const float wish = jkx::SpeederSwimLimitJK3MP( direction.Normalize( ), speed );
-		velocity += direction * jkx::HoverAccelerationJK3( true, velocity * direction, wish, 4.0f, seconds );
+		const float wish = jkx::SpeederSwimLimitJK3( direction.Normalize( ), speed );
+		velocity += direction * ( arena ? jkx::HoverAccelerationJK3( true, velocity * direction, wish, 4.0f, seconds )
+										: jkx::SwimAccelerationJK3SP( velocity * direction, wish, seconds ) );
+		if ( !arena && clearance > 0 ) {
+			trace_t ground;
+			gameLocal.TraceBounds( this, ground, waterStartSP, waterStartSP - idVec3( 0, 0, 0.25f ), bounds,
+								   physicsObj.GetClipMask( ), this );
+			if ( ground.fraction < 1 && velocity * ground.c.normal < 0 ) {
+				const float length = velocity.Length( );
+				velocity.ProjectOntoPlane( ground.c.normal, 1.001f );
+				velocity.Normalize( );
+				velocity *= length;
+			}
+		}
 	} else if ( arena || ( !flying && !braking ) ) {
 		idVec3		direction = wishVelocity;
 		const float wish	  = direction.Normalize( );

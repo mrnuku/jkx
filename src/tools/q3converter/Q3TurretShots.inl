@@ -6,8 +6,9 @@ static bool ExportTurboImpact( assetSet_t &assets, const idStr &root, idStr &mat
 	idList<idStr> audio;
 	if ( !PanelEffectMedia( assets, "effects/turret/turb_impact.efx", shaders, audio, work ) || shaders.Num( ) != 3 ||
 		 shaders[ 0 ].Icmp( "gfx/exp/wookie" ) || shaders[ 1 ].Icmp( shaders[ 0 ] ) ||
-		 shaders[ 2 ].Icmp( "gfx/effects/whiteglow" ) ||
-		 !PanelAudio( assets, root, "_impact", audio, sounds, work, output, owned ) ||
+		 shaders[ 2 ].Icmp( "gfx/effects/whiteglow" ) || audio.Num( ) == 0 ||
+		 !RunnerAudio( assets, root + "_impact", audio.Ptr( ), audio.Num( ), true, false, sounds, work, output,
+					   owned ) ||
 		 !PanelImage( assets, root, "_impact_glow", "gfx/effects/whiteglow.jpg", "add", "vertexColor", materials, work,
 					  output, owned ) ) {
 		return false;
@@ -39,7 +40,7 @@ static bool ExportTurboImpact( assetSet_t &assets, const idStr &root, idStr &mat
 		  "_impact_glow\"\nstart { size { point 240,240 } tint { point 0.2,0.5,0 } fade { point 1 } }\n"
 		  "motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n"
 		  "shake \"shock\" { duration 0.5,0.8 ravenShake ( 0 1 250 250 ) }\n"
-		  "sound \"impact\" { soundShader \"sound/" +
+		  "sound \"impact\" { ravenBurst soundShader \"sound/" +
 		  root + "_impact\" }\n}\n";
 	return PublishSceneMedia( "effects/" + root + "_impact.fx", fx.c_str( ), fx.Length( ), output, owned );
 }
@@ -73,7 +74,9 @@ static bool ExportTurretShot( assetSet_t &assets, const char *stem, bool multipl
 	}
 	shaders.Clear( );
 	if ( !PanelEffectMedia( assets, source + "_muzzle_flash.efx", shaders, audio, work ) || shaders.Num( ) != 2 ||
-		 !PanelAudio( assets, root, "_fire", audio, sounds, work, output, owned ) ||
+		 audio.Num( ) == 0 ||
+		 !RunnerAudio( assets, root + "_fire", audio.Ptr( ), audio.Num( ), multiplayer, false, sounds, work, output,
+					   owned ) ||
 		 !PanelImage( assets, root, "_side", shaders[ 0 ] + ".jpg", "add", "vertexColor", materials, work, output,
 					  owned ) ||
 		 !PanelImage( assets, root, "_front", shaders[ 1 ] + ".jpg", "add", "vertexColor", materials, work, output,
@@ -98,7 +101,7 @@ static bool ExportTurretShot( assetSet_t &assets, const char *stem, bool multipl
 			  "start { size { point %s } tint { point %s } } } }\n",
 			  turbo ? "120,120,120" : "75,75,75", turbo ? tint : "1,0.1,0.1" );
 	fx += "shake \"kick\" { duration 0.05,0.05 ravenShake ( 0.3 0.4 60 60 ) }\n";
-	fx += "sound \"shot\" { soundShader \"sound/" + root + "_fire\" }\n}\n";
+	fx += "sound \"shot\" { ravenBurst soundShader \"sound/" + root + "_fire\" }\n}\n";
 	idStr def;
 	if ( !multiplayer ) {
 		def = "entityDef " + name + "_projectile\n{\n\"inherit\" \"map_turret_turbo_projectile\"\n\"def_bolt\" \"" +

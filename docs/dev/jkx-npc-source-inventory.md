@@ -6525,3 +6525,9 @@ Academy MP arena staging published 11,924 files after preserving multipart skins
 ### XL427 Player Setup and shared effects
 
 Outcast CG_PlayerAnimSounds reserves the first matching cue per body pass before the probability draw. cg_reliableAnimSounds defaults to 1 and exact-only mode skips recovered cues. Academy CG_PlayerAnimEvents and both arena paths retain their existing handling. Check a skipped frame with two eligible cues. Missing shadowtrooper death and stormtrooper bodyfall samples still need voice asset review.
+
+### XL428 Classic Setup and arena callbacks
+
+Academy MP g_spawn and ICARUS_PrecacheEnt register all 15 NPC callback slots. Preserve authored names independently of compiled targets. Match g_ICARUScb.c for LOSTENEMY reads and MINDTRICK writes. JK2MP lacks that VM. SP already links the campaign slots. Arbitrary new callbacks supplied after map compilation require the native converter and idProgram owners to resolve transitive dependencies while preserving save function order. Check by supplying a late IBI, assigning USE and DELAYED and saving before invocation.
+
+FxScheduler world-origin Sound stages retain independent burst, delay and cull decisions on export. Sound ranges follow snd_dma, 256 to 1506 for SP and Academy arena and 80 to 1330 in Outcast arena. Check Galak, Scepter, target beam, weather fizz, panel flash, emplaced destruction and turbo. Outcast MP detpack honors its 1200 cull and autoLOD. Academy MP ignores that field. Explicit client CHAN_WEAPON and trap channel ownership remain open.

@@ -271,7 +271,8 @@ static bool ExportWeatherFizz( assetSet_t &assets, const idStr &root, idStr *nam
 			idStr sounds;
 			idStr path = root + "_fizz.sndshd";
 			path.Replace( "/", "_" );
-			if ( !PanelAudio( assets, root, "_fizz", samples, sounds, work, output, owned ) ||
+			if ( !RunnerAudio( assets, root + "_fizz", samples.Ptr( ), samples.Num( ), false, false, sounds, work,
+							   output, owned ) ||
 				 !PublishSceneMedia( "sound/" + path, sounds.c_str( ), sounds.Length( ), output, owned ) ) {
 				return false;
 			}
@@ -293,7 +294,7 @@ static bool ExportWeatherFizz( assetSet_t &assets, const idStr &root, idStr *nam
 		}
 		fx += "}\nmotion { size { envelope linear } fade { envelope linear } }\n"
 			  "end { size { line 3,3,5,5 } fade { point 0 } }\n}\n}\n"
-			  "sound \"fizz\" { soundShader \"sound/" +
+			  "sound \"fizz\" { ravenBurst soundShader \"sound/" +
 			  root + "_fizz\" }\n";
 		if ( blade && !outputNamespace.academy ) {
 			// Only Outcast's saber/fizz template contains a light.

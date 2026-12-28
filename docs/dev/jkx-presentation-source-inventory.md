@@ -9594,3 +9594,15 @@ CFxScheduler::CreateEffect samples a world one-shot at birth (Outcast SP 1533, A
 Academy PM_Friction shares dry drag, knockback exclusion and additive water drag across modes. Campaign hover samples retain 1, 14 and 28 units on a 32-unit chassis, the 100 ms spawn window and airborne coefficient 0.1. Compare NPC_Begin and NPC_ParseParms. Check deep water and ledge recovery against PM_WaterMove before closing SP. CG_OffsetThirdPersonView carries the final lateral offset once into the next damped frame. Check repeated same-tick aim and the next frame under joystick strafe.
 
 Academy MP CG_VehicleEffects locks the seven available exhaust graphs to the fighter. Native conversion respects even distribution, count and the 50 ms default life. Check turning TIE and X-wing turbo, entering visibility and throttle release after regenerating fighter assets. Passenger turret qualification still needs the missing YT-1300 rig.
+
+### XL428 Classic Setup and arena callbacks
+
+Classic Setup follows the two titles' setup.menu coordinates, list colors, selected row, Load action, four-line Defaults and arena restart dialog. The retained UI reads names from PublishRetainedMods and loads only an engine-selected row. This is native mod discovery, without JK binary compatibility. Refresh the three CONTROL_PLAY labels per game. Check long lists, translated descriptions and keyboard focus at both aspect ratios.
+
+UI_DeferMenuScript, Script_Defer and Script_RunDeferred retain one remaining action. Both arena setups now defer Video re-entry, Mods and Defaults on a latched edit, consume the pending route before dispatch and distinguish immediate sync from draft changes. The SP Escape path cancels. The arena resumes on Escape or No. Compare jk.tail and the in-game TakeDeferred path. Check replay sound order on navigation and restart.
+
+FxScheduler world-origin Sound stages retain independent burst, delay and cull decisions on export. Sound ranges follow snd_dma, 256 to 1506 for SP and Academy arena and 80 to 1330 in Outcast arena. Check Galak, Scepter, target beam, weather fizz, panel flash, emplaced destruction and turbo. Outcast MP detpack honors its 1200 cull and autoLOD. Academy MP ignores that field. Explicit client CHAN_WEAPON and trap channel ownership remain open.
+
+The JK3MP vehicle converter needs the absent models/players/YT-1300/model.glm for the two authored passenger turret tags. Validate passenger seat changes and CG_CheckPassengerTurretView on a complete rig separately from the available chase and emplaced views.
+
+Compare the authored Setup actions with JO ui_shared.c Script_Defer and Script_RunDeferred, Academy codemp/ui/ui_shared.c 1635 and 1662 and code/ui/ui_shared.cpp 2463 and 2511. Multiplayer deferred routing is covered for the shipped actions. Campaign per-item Script_Delay remains separate. Menu input, focus and replay audio have no new live qualification.

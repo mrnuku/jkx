@@ -10285,7 +10285,9 @@ static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row )
 	gui->SetStateInt( "jk.vFilter", draft.filter );
 	gui->SetStateInt( "jk.vSync", cvarSystem->GetCVarInteger( "r_swapInterval" ) != 0 );
 	gui->SetStateString( "jk.vSize", va( "%d x %d", width, height ) );
-	gui->SetStateBool( "jk.dirty", row != 1 && draft.Changed( original ) );
+	gui->SetStateBool( "jk.dirty",
+					   row != 0 && row != 1 && ( ( row != 27 && row != -27 ) || gui->State( ).GetBool( "jk.dirty" ) ) );
+	gui->SetStateBool( "jk.mods", false );
 	gui->SetStateBool( "jk.video", true );
 	gui->SetStateBool( "jk.player", false );
 	gui->SetStateBool( "jk.mix", false );
@@ -12240,6 +12242,31 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 	}
 	const int setupTitle = gui->State( ).GetInt( "jk.setup" );
 	if ( setupTitle == 2 || setupTitle == 3 ) {
+		const bool	arenaSetup	 = gui->State( ).GetBool( "jk.arena" );
+		const char *buttonSound	 = setupTitle == 2 ? "sound/jk2/interface/button1" : "sound/jk3/interface/button1";
+		const char *sectionSound = setupTitle == 3 && !arenaSetup ? "jk3/hud_select" : buttonSound;
+		const bool	resumed		 = gui->State( ).GetBool( "jk.resume" );
+		if ( gui->State( ).GetBool( "jk.reset" ) ) {
+			const bool yes	  = !idStr::Icmp( request, "settingsDefaults" );
+			const bool cancel = !idStr::Icmp( request, "jkDefaultsNo" ) || !idStr::Icmp( request, "settingsBack" );
+			if ( !yes && !cancel ) {
+				return;
+			}
+			gui->SetStateBool( "jk.reset", false );
+			gui->SetStateString( "jk.route", "" );
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( setupTitle == 3 && !arenaSetup && !yes ? "sound/jk3/interface/esc"
+																						   : buttonSound );
+			}
+			if ( yes ) {
+				HandleMainMenuCommands( "exec cvar_restart ; resetdefaults ; exec s_restart" );
+			}
+			HandleRetainedSettingsPageRequest( gui, "settingsBack" );
+			return;
+		}
+		if ( !idStr::Icmp( request, "settingsDefaults" ) ) {
+			return;
+		}
 		if ( gui->State( ).GetBool( "jk.confirm" ) ) {
 			const bool yes = !idStr::Icmp( request, "jkApplyYes" );
 			const bool no  = !idStr::Icmp( request, "jkApplyNo" ) || !idStr::Icmp( request, "settingsBack" );
@@ -12248,9 +12275,8 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			}
 			gui->SetStateBool( "jk.confirm", false );
 			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
-													: yes			? "sound/jk3/interface/button1"
-																	: "sound/jk3/interface/esc" );
+				menuSoundWorld->PlayShaderDirectly( yes || arenaSetup || setupTitle == 2 ? buttonSound
+																						 : "sound/jk3/interface/esc" );
 			}
 			if ( yes ) {
 				Session_CampaignVideo( gui, setupTitle == 3, 1 );
@@ -12293,7 +12319,9 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			Session_CampaignVideo( gui, setupTitle == 3, apply ? 1 : 0 );
 			gui->StateChanged( common->GetPresentationTime( ) );
 			if ( apply || ( resume && !tail.IsEmpty( ) ) ) {
+				gui->SetStateBool( "jk.resume", resume );
 				HandleRetainedSettingsPageRequest( gui, apply ? "settingsBack" : tail.c_str( ) );
+				gui->SetStateBool( "jk.resume", false );
 			}
 			return;
 		}
@@ -12303,13 +12331,14 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 						  gui->State( ).GetInt( "jk.optionTitle" ) != setupTitle ) ) {
 				return;
 			}
-			if ( row || !gui->State( ).GetBool( "jk.video" ) ) {
-				Session_CampaignVideo( gui, setupTitle == 3, row );
+			if ( menuSoundWorld && !resumed ) {
+				menuSoundWorld->PlayShaderDirectly( row ? buttonSound : sectionSound );
 			}
-			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
-													: row			? "sound/jk3/interface/button1"
-																	: "jk3/hud_select" );
+			if ( !row && gui->State( ).GetBool( "jk.video" ) && gui->State( ).GetBool( "jk.dirty" ) ) {
+				gui->SetStateString( "jk.tail", request );
+				gui->SetStateBool( "jk.defer", true );
+			} else {
+				Session_CampaignVideo( gui, setupTitle == 3, row );
 			}
 			gui->StateChanged( common->GetPresentationTime( ) );
 			return;
@@ -12324,7 +12353,15 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			} else if ( !idStr::Icmp( request, "jkPlayer" ) || !idStr::Icmp( request, "jkMixer" ) ||
 						!idStr::Icmp( request, "jkOptions" ) || !idStr::Icmp( request, "settingsControls" ) ||
 						!idStr::Icmp( request, "settingsDisplay" ) || !idStr::Icmp( request, "settingsGame" ) ||
-						!idStr::Icmp( request, "settingsBack" ) || !idStr::Icmp( request, "settingsDefaults" ) ) {
+						!idStr::Icmp( request, "settingsBack" ) || !idStr::Icmp( request, "jkMods" ) ||
+						!idStr::Icmp( request, "jkDefaultsPage" ) ) {
+				if ( menuSoundWorld &&
+					 ( !idStr::Icmp( request, "jkMods" ) || !idStr::Icmp( request, "jkDefaultsPage" ) ||
+					   !idStr::Icmp( request, "jkPlayer" ) || !idStr::Icmp( request, "jkMixer" ) ||
+					   ( !idStr::Icmp( request, "jkOptions" ) &&
+						 ( arenaSetup || gui->State( ).GetInt( "jk.option" ) == 35 ) ) ) ) {
+					menuSoundWorld->PlayShaderDirectly( sectionSound );
+				}
 				gui->SetStateString( "jk.tail", request );
 				gui->SetStateBool( "jk.defer", true );
 			}
@@ -12347,6 +12384,38 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 				gui->StateChanged( common->GetPresentationTime( ) );
 			}
 			return;
+		}
+		if ( !idStr::Icmp( request, "jkDefaultsPage" ) || !idStr::Icmp( request, "jkMods" ) ) {
+			if ( menuSoundWorld && !resumed ) {
+				menuSoundWorld->PlayShaderDirectly( sectionSound );
+			}
+			if ( !idStr::Icmp( request, "jkDefaultsPage" ) ) {
+				gui->SetStateBool( "jk.reset", true );
+				gui->StateChanged( common->GetPresentationTime( ) );
+				return;
+			}
+			gui->SetStateBool( "jk.mix", false );
+			gui->SetStateBool( "jk.options", false );
+			gui->SetStateBool( "jk.video", false );
+			gui->SetStateBool( "jk.video2", false );
+			gui->SetStateBool( "jk.player", false );
+			gui->SetStateBool( "jk.mods", true );
+			PublishRetainedMods( gui );
+			return;
+		}
+		if ( gui->State( ).GetBool( "jk.mods" ) ) {
+			if ( !idStr::Icmp( request, "jkModPick" ) ) {
+				SelectRetainedMod( gui, gui->State( ).GetInt( "mods.pick", "-1" ) );
+				return;
+			}
+			if ( !idStr::Icmp( request, "jkModLoad" ) ) {
+				if ( retainedModSelected >= 0 && retainedModSelected < modsList.Num( ) ) {
+					gui->SetStateBool( "jk.mods", false );
+					Session_SelectModForCampaign( modsList[ retainedModSelected ].directory.c_str( ) );
+					cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "reloadEngine menu\n" );
+				}
+				return;
+			}
 		}
 		if ( gui->State( ).GetBool( "jk.video2" ) ) {
 			if ( !idStr::Icmp( request, "jkDriver" ) ) {
@@ -12383,11 +12452,12 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 				return;
 			}
 			gui->SetStateBool( "jk.options", false );
+			gui->SetStateBool( "jk.mods", false );
 			gui->SetStateBool( "jk.video", false );
 			gui->SetStateBool( "jk.video2", false );
 			gui->SetStateBool( "jk.mix", false );
 			gui->SetStateBool( "jk.player", true );
-			if ( menuSoundWorld && action != 8 ) {
+			if ( menuSoundWorld && !resumed && action != 8 ) {
 				menuSoundWorld->PlayShaderDirectly( "sound/jk2/interface/button1" );
 			}
 			gui->StateChanged( common->GetPresentationTime( ) );
@@ -12402,15 +12472,14 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 				return;
 			}
 			gui->SetStateBool( "jk.mix", false );
+			gui->SetStateBool( "jk.mods", false );
 			gui->SetStateBool( "jk.video", false );
 			gui->SetStateBool( "jk.player", false );
 			gui->SetStateBool( "jk.options", !more );
 			gui->SetStateBool( "jk.video2", more );
 			Session_CampaignOptions( gui, setupTitle == 3, row );
-			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( setupTitle == 2	   ? "sound/jk2/interface/button1"
-													: row && row != 35 ? "sound/jk3/interface/button1"
-																	   : "jk3/hud_select" );
+			if ( menuSoundWorld && ( !resumed || ( !arenaSetup && row == 0 ) ) ) {
+				menuSoundWorld->PlayShaderDirectly( row && row != 35 ? buttonSound : sectionSound );
 			}
 			gui->StateChanged( common->GetPresentationTime( ) );
 			return;
@@ -12419,12 +12488,12 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 			gui->SetStateBool( "jk.player", false );
 			gui->SetStateBool( "jk.video2", false );
 			gui->SetStateBool( "jk.options", false );
+			gui->SetStateBool( "jk.mods", false );
 			gui->SetStateBool( "jk.video", false );
 			gui->SetStateBool( "jk.mix", true );
 			PublishRetainedAudio( gui );
-			if ( menuSoundWorld ) {
-				menuSoundWorld->PlayShaderDirectly( setupTitle == 2 ? "sound/jk2/interface/button1"
-																	: "jk3/hud_select" );
+			if ( menuSoundWorld && !resumed ) {
+				menuSoundWorld->PlayShaderDirectly( sectionSound );
 			}
 			return;
 		}
@@ -12447,6 +12516,7 @@ void idSessionLocal::HandleRetainedSettingsPageRequest( idUserInterface *gui, co
 		}
 	}
 	if ( !idStr::Icmp( request, "settingsBack" ) ) {
+		gui->SetStateBool( "jk.mods", false );
 		gui->SetStateBool( "jk.video2", false );
 		gui->SetStateBool( "jk.mix", false );
 		gui->SetStateBool( "jk.options", false );

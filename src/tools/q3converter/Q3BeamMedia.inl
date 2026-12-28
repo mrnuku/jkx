@@ -35,7 +35,7 @@ motion { fade { envelope linear } }
 end { fade { point 0 } }
 }
 }
-sound "spark_sound" { soundShader "@game_beam_spark" }
+sound "spark_sound" { ravenBurst soundShader "@game_beam_spark" }
 )fx";
 
 // EV_KOTHOS_BEAM draws two lines. force/kothos_beam is a distinct
@@ -240,6 +240,7 @@ static bool WriteBeamBundle( assetSet_t &assets, bool academy, idList<idStr> &ow
 		materials += "table jk3_beam_tail_fade { clamp { 0,0,0,0,0,0,0,0,0.333333,0.666667,1 } }\n";
 	}
 	idStr sounds = title + "_beam_spark\n{\n";
+	sounds += RavenSoundRange( academy, false );
 	for ( int i = 1; i <= 6; ++i ) {
 		idStr name;
 		if ( !assets.Find( va( "sound/ambience/spark%d.wav", i ), source ) ||

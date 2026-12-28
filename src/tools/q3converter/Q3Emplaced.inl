@@ -199,8 +199,8 @@ static bool EmplacedBolt( assetSet_t &assets, const idStr &root, const idStr &na
 // sprite sequences and sound here, independently of weapon damage.
 static bool EmplacedExplosion( assetSet_t &assets, const idStr &root, bool mp, idStr &sounds, idStr &materials,
 							   uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
-	const char *member = mp ? "sound/weapons/detpack/explode.wav" : "sound/weapons/explosions/debrisexplode.wav";
-	if ( !TurretSound( assets, root + "_explode", member, false, sounds, work, output, owned ) ) {
+	const idStr member = mp ? "sound/weapons/detpack/explode.wav" : "sound/weapons/explosions/debrisexplode.wav";
+	if ( !RunnerAudio( assets, root + "_explode", &member, 1, mp, false, sounds, work, output, owned ) ) {
 		return false;
 	}
 	idStr fx = "effect effects/" + root + "_explode\n{\nsize 512\n";
@@ -235,7 +235,13 @@ static bool EmplacedExplosion( assetSet_t &assets, const idStr &root, bool mp, i
 	fx += va( "light \"flash\" { light { duration %s material \"lights/defaultPointLight\"\n"
 			  "start { size { point %s } } } }\n",
 			  mp ? "0.25,0.25" : "0.15,0.15", mp ? "120,120,120" : "512,512,512" );
-	fx += "sound \"death\" { soundShader \"sound/" + root + "_explode\" }\n}\n";
+	fx += "sound \"death\" { ravenBurst ";
+	// Both arena detpack templates specify 1200, but only Outcast's
+	// FxTemplate reads cullrange. SP uses the uncapped emplaced cue.
+	if ( mp && !outputNamespace.academy ) {
+		fx += "ravenCullRange 1200 ";
+	}
+	fx += "soundShader \"sound/" + root + "_explode\" }\n}\n";
 	return PublishSceneMedia( "effects/" + root + "_explode.fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 

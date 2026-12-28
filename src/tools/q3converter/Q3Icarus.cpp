@@ -3091,8 +3091,8 @@ static bool DeferredField( const char *field ) {
 	return field && ( AsciiEqual( field, "set_usescript" ) || AsciiEqual( field, "set_delayedscript" ) );
 }
 
-static bool BehaviorRead( const char *field, bool arena ) {
-	const jkx::campaignBehaviorField_t *slot = arena ? NULL : jkx::CampaignBehaviorField( field );
+static bool BehaviorRead( const char *field ) {
+	const jkx::campaignBehaviorField_t *slot = jkx::CampaignBehaviorField( field );
 	return DeferredField( field ) || ( slot && slot->readable );
 }
 
@@ -3134,7 +3134,7 @@ static bool FormatTextCondition( const icarusView_t &script, const icarusInstruc
 		 ReadU32( args[ get + 1 ].data ) != EncodedIdentifier( type ) ||
 		 ( !( vector ? SpatialRead( name ) : RegisterName( name ) ) &&
 		   !( !vector && name &&
-			  ( BehaviorRead( name, arena ) || AsciiEqual( name, "set_enemy" ) || TargetRead( name, arena ) ||
+			  ( BehaviorRead( name ) || AsciiEqual( name, "set_enemy" ) || TargetRead( name, arena ) ||
 				( AsciiEqual( name, "set_fullname" ) && ( !script.AcademySource( ) || arena ) ) ) ) ) ||
 		 ( op.type != TK_EQUALS && op.type != TK_NOT ) || op.length != 4 || ReadU32( op.data ) != 0 ||
 		 args[ literal ].type != type ) {
@@ -3180,7 +3180,7 @@ static const char *ScriptOperand( const char *source, int type, bool arena ) {
 	if ( type == TK_VECTOR ) {
 		return SpatialRead( source ) ? source : NULL;
 	}
-	return RegisterName( source ) || SourceParameterSlot( source ) || BehaviorRead( source, arena ) ||
+	return RegisterName( source ) || SourceParameterSlot( source ) || BehaviorRead( source ) ||
 				   TargetRead( source, arena ) || ( !arena && AsciiEqual( source, "set_enemy" ) )
 			   ? source
 			   : NULL;
@@ -3418,7 +3418,7 @@ static bool FormatActorExpression( const icarusView_t &script, const icarusInstr
 		}
 	} else if ( AsciiEqual( field, "set_copy_origin" ) ) {
 		source = ReadTypedGet( script, op, TK_STRING, 4, 1 );
-		if ( !source || !( RegisterName( source ) || SourceParameterSlot( source ) || BehaviorRead( source, arena ) ||
+		if ( !source || !( RegisterName( source ) || SourceParameterSlot( source ) || BehaviorRead( source ) ||
 						   TargetRead( source, arena ) || ( !arena && AsciiEqual( source, "set_enemy" ) ) ) ) {
 			return false;
 		}
@@ -4168,7 +4168,7 @@ static const char *ActivationGetter( const icarusView_t &script, const icarusIns
 	icarusMember_t type;
 	icarusMember_t source;
 	if ( op.opcode != ID_SET || op.memberCount != 4 || op.flags || !script.ReadMember( op, 0, field ) ||
-		 ( !ActivationField( field.Text( ), arena ) && ( arena || !jkx::CampaignBehaviorField( field.Text( ) ) ) ) ||
+		 ( !ActivationField( field.Text( ), arena ) && !jkx::BehaviorSetter( field.Text( ), arena ) ) ||
 		 !script.ReadMember( op, 1, get ) || get.type != ID_GET || get.length != 4 ||
 		 ReadU32( get.data ) != EncodedIdentifier( ID_GET ) || !script.ReadMember( op, 2, type ) ||
 		 type.type != TK_FLOAT || type.length != 4 || ReadU32( type.data ) != EncodedIdentifier( TK_STRING ) ||
@@ -4211,9 +4211,9 @@ static bool ActivationOperand( const icarusView_t &script, const icarusInstructi
 
 // Q3_SetBehaviorSet changes a future handler. Only list slots consumed
 // by JKX. USE and DELAYED need the receiver-aware jkxSetScriptField path.
-static const char *ActorBehaviorSlot( const char *field ) {
+static const char *ActorBehaviorSlot( const char *field, bool arena = false ) {
 	const jkx::campaignBehaviorField_t *slot = jkx::CampaignBehaviorField( field );
-	return slot ? slot->binding : NULL;
+	return slot ? slot->Binding( arena ) : NULL;
 }
 
 static bool ClearHandler( const char *value ) {
@@ -5593,7 +5593,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					return false;
 				}
 			} else if ( ActivationField( fieldName, arena ) ||
-						( !arena && instruction.memberCount == 4 && ActorBehaviorSlot( fieldName ) ) ) {
+						( instruction.memberCount == 4 && jkx::BehaviorSetter( fieldName, arena ) ) ) {
 				char		value[ 128 ] = { };
 				const char *name		 = NULL;
 				const char *prefix		 = "";
@@ -5640,7 +5640,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					++result.instructions;
 					continue;
 				}
-			} else if ( const char *slot = ActorBehaviorSlot( fieldName ) ) {
+			} else if ( const char *slot = ActorBehaviorSlot( fieldName, arena ) ) {
 				icarusMember_t operand;
 				if ( instruction.memberCount != 2 || instruction.flags ||
 					 !script.ReadMember( instruction, 1, operand ) ) {
@@ -5662,14 +5662,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"%s\", \"%sicarus_%s\" );\n", slot,
 									 script.AcademySource( ) ? "jk3::" : "", ( *runs )[ target ].stem );
 				}
-				if ( !arena ) {
-					if ( !ScriptWrite( file, line, result ) ||
-						 !WriteBehaviorName( file, fieldName, AsciiEqual( value, "null" ) ? "" : value, result ) ) {
-						return false;
-					}
-					++result.instructions;
-					continue;
+				if ( !ScriptWrite( file, line, result ) ||
+					 !WriteBehaviorName( file, fieldName, AsciiEqual( value, "null" ) ? "" : value, result ) ) {
+					return false;
 				}
+				++result.instructions;
+				continue;
 			} else if ( !FormatActorExpression( script, instruction, fieldName, line, taskBody, arena ) &&
 						!FormatActorSet( script, instruction, fieldName, line, taskBody, arena ) &&
 						!FormatSecurityKey( script, instruction, fieldName, line ) &&
@@ -6528,8 +6526,7 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			if ( field && AsciiEqual( field, "set_z_offset" ) ) {
 				char line[ 384 ];
 				supported = FormatLiteralMoverZOffset( script, op, field, line, false );
-			} else if ( field &&
-						( AsciiEqual( field, "set_attackscript" ) || AsciiEqual( field, "set_victoryscript" ) ) ) {
+			} else if ( jkx::BehaviorSetter( field, true ) ) {
 				supported = script.ReadMember( op, 1, value ) &&
 							( BehaviorOrder( value.Text( ) ) || ActorCallbackKey( script, op ) != NULL ||
 							  ClearHandler( value.Text( ) ) );
@@ -6609,7 +6606,7 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 					icarusMember_t name;
 					supported =
 						n + 2 < op.memberCount && script.ReadMember( op, n + 2, name ) && name.Text( ) &&
-						( ComparisonName( name.Text( ), true ) || DeferredField( name.Text( ) ) ||
+						( ComparisonName( name.Text( ), true ) || BehaviorRead( name.Text( ) ) ||
 						  TargetRead( name.Text( ), true ) || SpatialRead( name.Text( ) ) ||
 						  AsciiEqual( name.Text( ), "set_anim_both" ) || AsciiEqual( name.Text( ), "set_fullname" ) ||
 						  AsciiEqual( name.Text( ), "set_enemy" ) );
@@ -6934,7 +6931,7 @@ static bool LoadLinkedProgram( runLink_t &link, const char *path, bool deferred,
 // Q3_GetString reads the current targetname of referenced actors. It
 // does not return the spelling that originally selected the actor.
 static const char *BehaviorValueSource( const char *name, bool arena ) {
-	if ( !name || BehaviorRead( name, arena ) || !ScriptOperand( name, TK_STRING, arena ) ) {
+	if ( !name || BehaviorRead( name ) || !ScriptOperand( name, TK_STRING, arena ) ) {
 		return NULL;
 	}
 	if ( !arena && ( AsciiEqual( name, "set_capture" ) || AsciiEqual( name, "set_enemy" ) ||
@@ -7348,8 +7345,7 @@ static bool FindScriptDestination( const icarusBehaviorSources_t &sources, const
 					names.Append( source.value );
 				}
 			} else if ( loop ? AsciiEqual( source.value, "set_loopsound" )
-							 : DeferredField( source.value ) ||
-								   ( !dest.arena && jkx::CampaignBehaviorField( source.value ) ) ) {
+							 : DeferredField( source.value ) || jkx::BehaviorSetter( source.value, dest.arena ) ) {
 				field = source.value;
 				return true;
 			}

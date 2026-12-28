@@ -1,3 +1,7 @@
+static bool RunnerAudio( assetSet_t &assets, const idStr &name, const idStr *members, int count, bool multiplayer,
+						 bool less, idStr &sounds, uint64_t &work, uint64_t &output, idList<idStr> &owned,
+						 bool loop = false );
+
 // The panel gun has two separate sound sources. panel_turret_shoot
 // plays ladygun_fire on the turret, then the muzzle effect plays its
 // own weapon sound at the flash. Retain the alternative samples as a
@@ -98,8 +102,10 @@ static bool PanelMuzzle( assetSet_t &assets, const idStr &root, idStr &sounds, i
 									  : "effects/emplaced/muzzle_flash.efx";
 	idList<idStr> shaders;
 	idList<idStr> samples;
-	if ( !PanelEffectMedia( assets, member, shaders, samples, work ) || shaders.Num( ) != 2 ||
-		 !PanelAudio( assets, root, gun ? "_fire" : "_muzzle", samples, sounds, work, output, owned ) ||
+	if ( !PanelEffectMedia( assets, member, shaders, samples, work ) || shaders.Num( ) != 2 || samples.Num( ) == 0 ||
+		 !( gun ? PanelAudio( assets, root, "_fire", samples, sounds, work, output, owned )
+				: RunnerAudio( assets, root + "_muzzle", samples.Ptr( ), samples.Num( ), false, false, sounds, work,
+							   output, owned ) ) ||
 		 !PanelImage( assets, root, "_side", shaders[ 0 ] + ".jpg", "add", "vertexColor", materials, work, output,
 					  owned ) ||
 		 !PanelImage( assets, root, "_front", shaders[ 1 ] + ".jpg", "add", "vertexColor", materials, work, output,
@@ -137,7 +143,7 @@ static bool PanelMuzzle( assetSet_t &assets, const idStr &root, idStr &sounds, i
 	}
 	// Mounted weapons play the firing cue on the weapon's sound channel.
 	if ( !gun ) {
-		fx += "sound \"shot\" { soundShader \"sound/" + root + "_muzzle\" }\n";
+		fx += "sound \"shot\" { ravenBurst soundShader \"sound/" + root + "_muzzle\" }\n";
 	}
 	fx += "}\n";
 	return PublishSceneMedia( "effects/" + effect + ".fx", fx.c_str( ), fx.Length( ), output, owned );

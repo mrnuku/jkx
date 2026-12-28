@@ -4304,3 +4304,9 @@ Academy SP_worldspawn passes fogstart and radarrange before client spawns. Radar
 ### XL427 Player Setup and shared effects
 
 LinkIcarusRun follows GET operands through target fields and delayed callbacks including the initial BSP value and intermediate script registers. Q3_GetString reads the referenced actor's current targetname. Secondary targets and the camera group remain campaign fields. Outcast MP lacks this VM. A callback introduced only by a user script after export needs a new program source at FindBehaviorProgram. Test by adding an external callback after linking.
+
+### XL428 Classic Setup and arena callbacks
+
+Academy MP g_spawn and ICARUS_PrecacheEnt register all 15 NPC callback slots. Preserve authored names independently of compiled targets. Match g_ICARUScb.c for LOSTENEMY reads and MINDTRICK writes. JK2MP lacks that VM. SP already links the campaign slots. Arbitrary new callbacks supplied after map compilation require the native converter and idProgram owners to resolve transitive dependencies while preserving save function order. Check by supplying a late IBI, assigning USE and DELAYED and saving before invocation.
+
+Compare Academy d71d53e g_ICARUScb.c 1720, 4376 and 5187 and GameInterface.cpp ICARUS_PrecacheEnt. The converter emits initial links, the arena spawner forwards names and functions, and gameplay updates eligible bindings. This does not add missing AI event producers.

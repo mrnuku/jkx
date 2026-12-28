@@ -1528,6 +1528,28 @@ int main() {
         page->SetStateBool("jk.arena", false);
         video(0);
         video(21);
+        video(21);
+        video(0);
+        CHECK(page->state["jk.defer"]=="1" && page->state["jk.tail"]=="jkVideo");
+        s.HandleRetainedSessionRequest(page,"jkDiscard");
+        CHECK(page->state["jk.dirty"]=="0" && page->state["jk.video"]=="1");
+        video(21);
+        s.HandleRetainedSessionRequest(page,"jkDefaultsPage");
+        CHECK(page->state["jk.defer"]=="1" && page->state["jk.reset"]!="1");
+        s.HandleRetainedSessionRequest(page,"jkDiscard");
+        CHECK(page->state["jk.reset"]=="1");
+        page->SetStateBool("jk.reset",false);
+        video(21);
+        s.HandleRetainedSessionRequest(page,"jkMods");
+        CHECK(page->state["jk.defer"]=="1" && page->state["jk.mods"]!="1");
+        s.HandleRetainedSessionRequest(page,"jkDiscard");
+        CHECK(page->state["jk.mods"]=="1" && page->state["jk.video"]=="0");
+        page->SetStateInt("mods.pick",999);
+        s.HandleRetainedSessionRequest(page,"jkModPick");
+        CHECK(page->state["mods.selected"]=="-1");
+        video(0);
+        CHECK(page->state["jk.mods"]=="0");
+        video(21);
         Session_CampaignVideo(page, title==3, 1);
         CHECK(cvarSystemObject.strings["r_mode"]==oldMode && page->state["jk.dirty"]=="0");
         page->state["jk.optionTitle"]="0";
@@ -7520,7 +7542,7 @@ def main() -> int:
     assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
         {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
-         'jkVideo':'jkVideo','jkApply':'jkApply','jkApplyYes':'jkApplyYes','jkApplyNo':'jkApplyNo','jkKeep':'jkKeep','jkDiscard':'jkDiscard','jkDriver':'jkDriver','jkDriverEscape':'jkDriverEscape','jkDriverDone':'jkDriverDone','jkOptions': 'jkOptions', 'jkPlayer': 'jkPlayer', 'jkMixer': 'jkMixer', 'jkEax': 'jkEax'}
+         'jkVideo':'jkVideo','jkApply':'jkApply','jkApplyYes':'jkApplyYes','jkApplyNo':'jkApplyNo','jkKeep':'jkKeep','jkDiscard':'jkDiscard','jkDriver':'jkDriver','jkDriverEscape':'jkDriverEscape','jkDriverDone':'jkDriverDone','jkOptions': 'jkOptions', 'jkPlayer': 'jkPlayer', 'jkMixer': 'jkMixer', 'jkMods':'jkMods','jkModPick':'jkModPick','jkModLoad':'jkModLoad','jkDefaultsPage':'jkDefaultsPage','jkDefaultsNo':'jkDefaultsNo', 'jkEax': 'jkEax'}
     for verb in ('jkGamma', 'jkFilter'):
         assert settings_document['actions'][verb]['arguments']['command'] == verb
     for verb in ('audioVolume', 'audioMusic', 'audioDialogue'):

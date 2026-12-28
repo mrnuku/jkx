@@ -36,7 +36,7 @@ static_assert( jkx::SpeederFrictionJK3( false, false, 50, 1, 0.125f, 2, true ) =
 static_assert( jkx::FighterWaterLevelJK3( false, 8, []( int z ) {
 				   return z == -23 || z == -10;
 			   } ) == 2 );
-static_assert( jkx::SpeederSwimLimitJK3MP( 60, 200 ) == 60 && jkx::SpeederSwimLimitJK3MP( 60, 80 ) == 40 );
+static_assert( jkx::SpeederSwimLimitJK3( 60, 200 ) == 60 && jkx::SpeederSwimLimitJK3( 60, 80 ) == 40 );
 static_assert( jkx::WaterJumpLedgeJK3MP( 2, false, []( int z ) {
 	return z == 4;
 } ) );

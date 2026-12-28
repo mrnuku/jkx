@@ -499,11 +499,9 @@ static bool WriteBehaviorNames( mapWriter_t &out, const mapSettings_t &settings,
 	if ( worldSpawn ) {
 		return WriteTargetString( out, source, 0, "spawnscript", "scriptName_SET_USESCRIPT", false );
 	}
-	if ( !settings.multiplayerArena ) {
-		for ( const jkx::campaignBehaviorField_t &slot : jkx::campaignBehaviorFields ) {
-			if ( slot.readable && !WriteTargetString( out, source, index, slot.SpawnKey( ), slot.original, false ) ) {
-				return false;
-			}
+	for ( const jkx::campaignBehaviorField_t &slot : jkx::campaignBehaviorFields ) {
+		if ( slot.readable && !WriteTargetString( out, source, index, slot.SpawnKey( ), slot.original, false ) ) {
+			return false;
 		}
 	}
 	return WriteTargetString( out, source, index, "usescript", "scriptName_SET_USESCRIPT", false ) &&

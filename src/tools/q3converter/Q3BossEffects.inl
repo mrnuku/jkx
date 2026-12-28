@@ -146,6 +146,7 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 			idStr cue = root + "_" + name + va( "_%d", i );
 			cue.Replace( "/", "_" );
 			sounds += cue + "\n{\n";
+			sounds += RavenSoundRange( outputNamespace.academy, false, stage.lessAttenuation );
 			for ( int j = 0; j < stage.refCount; ++j ) {
 				idStr member = stage.refs[ j ];
 				if ( !member.CheckExtension( ".wav" ) && !member.CheckExtension( ".mp3" ) ) {
@@ -162,9 +163,7 @@ static bool BossEffect( assetSet_t &assets, const idStr &root, const char *name,
 				sounds += file + "\n";
 			}
 			sounds += "}\n";
-			fx += va( "sound \"sound%d\" { ", i );
-			RunnerCull( fx, stage );
-			fx += va( "soundShader \"%s\" }\n", cue.c_str( ) );
+			RunnerSoundStage( fx, stage, cue );
 			continue;
 		}
 		if ( stage.shake ) {

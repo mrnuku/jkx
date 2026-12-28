@@ -1452,12 +1452,23 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
         red = art(panel + "-warning", "menu_boxred", rect(300, 171, 300, 250))
         red["properties"]["image-color"] = colour([1, 1, 1, .5])
         confirm.append(red)
+    else:
+        red = art(panel + "-warning", "menu_boxred", rect(260, 185, 342, 227))
+        red["properties"]["display"] = keyword("none")
+        doc.bind(panel + ".red", red["id"], "display", _sel(_s("jk.arena"), "block", "none"))
+        confirm.append(red)
     for i, index in enumerate((48, 73, 49) if ja else (71, 70, 49)):
         confirm.append(caption(panel + "-prompt" + str(i), base + index,
                                rect(305, (230, 248, 300)[i], 290, 20), [1, 1, 0, 1], 17))
+        if ja:
+            doc.bind(panel + ".prompt" + str(i), confirm[-1]["id"], "left", _sel(_s("jk.arena"), 435, 457.5))
     for suffix, action, index, left in (("-no", "jkApplyNo", 52, 305), ("-yes", "jkApplyYes", 50, 467)):
         confirm.append(command(suffix, action, base + index, (left, 386, 120, 32),
                                [1, .682, 0, 1] if ja else [.65, .65, 1, 1], 91210184 if ja and index == 50 else base + index + 1))
+        if ja:
+            doc.bind(panel + suffix + ".top", confirm[-1]["id"], "top", _sel(_s("jk.arena"), 576, 579))
+            if index == 52:
+                doc.bind(panel + suffix + ".left", confirm[-1]["id"], "left", _sel(_s("jk.arena"), 412.5, 457.5))
     doc.bind(panel + ".confirm", panel + "-confirm", "display", _sel(_s("jk.confirm"), "block", "none"))
     doc.bind(panel + ".show", panel, "display",
              _sel(_and(_s("jk.video"), _and(_not(_s("jk.reset")), _not(_s("jk.confirm")))), "block", "none"))
@@ -1641,6 +1652,51 @@ def _outcast_player(doc, prefix, caption, rect, detail):
     return group(name, {**FULL, "display": keyword("none")}, nodes)
 
 
+def _classic_mods(doc, prefix, ja, caption, rect):
+    from build_retained_screens import MOD_ROWS
+
+    # UI_FeederItemText shows the description only. Directory selection and
+    # compatibility remain with the engine's native mod list.
+    panel = prefix + "packages"
+    x, y, w, h = (270, 196, 320, 176) if ja else (302, 184, 300, 200)
+    rows = []
+    for i in range(MOD_ROWS):
+        row = panel + str(i)
+        key = f"mods.row{i}.name"
+        doc.state[key] = {"type": "string", "initial": ""}
+        doc.state[f"mods.row{i}.version"] = {"type": "string", "initial": ""}
+        mark = group(row + "-mark", {**FULL, "background-color": colour([0, .35, .7, .55]),
+                                     "pointer-events": keyword("none"), "display": keyword("none")}, [])
+        doc.bind(row + ".mark", mark["id"], "display", _sel(_eq(_s("mods.selected"), i), "block", "none"))
+        cells = [mark]
+        for arena, tint in ((False, [.79, .64, .22, 1] if ja else [.65, .65, 1, 1]),
+                            (True, [1, .682, 0, 1] if ja else [1, 1, 1, 1])):
+            cell = caption(row + ("-mp" if arena else "-sp"), 230030, rect(4, 0, w - 20, 16), tint, 17, "left")
+            cell["properties"]["display"] = keyword("none")
+            doc.bind(cell["id"] + ".text", cell["id"], "text", _s(key))
+            doc.bind(cell["id"] + ".scope", cell["id"], "display",
+                     _sel(_s("jk.arena"), "block" if arena else "none", "none" if arena else "block"))
+            cells.append(cell)
+        doc.events[row] = [{"op": "setState", "values": {"mods.pick": i}}, {"op": "action", "action": "jkModPick"}]
+        doc.bind(row + ".visible", row, "display", _sel(_eq(_s(key), ""), "none", "block"))
+        if not ja:
+            doc.bind(row + ".height", row, "height", _sel(_s("jk.arena"), 42, 24))
+        states = doc.states(row, {
+            state: [(row, "background-color", colour([1, 1, 1, .2 if hot else 0]))]
+            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        rows.append(group(row, {"position": keyword("relative"), "height": length(24), "width": length(1.5 * (w - 16)),
+                                "display": keyword("none"), "background-color": colour([1, 1, 1, 0]),
+                                "flex-shrink": number(0)}, cells,
+                          control={"role": "button", "event": row, "label": "#str_230030", "states": states}))
+    column = group(panel + "-rows", {"position": keyword("relative"), "display": keyword("flex"),
+                                     "flex-direction": keyword("column")}, rows)
+    doc.bind(panel + ".show", panel, "display", _sel(_and(_s("jk.mods"), _not(_s("jk.reset"))), "block", "none"))
+    return group(panel, {**rect(x, y, w, h), "display": keyword("none"), "overflow": keyword("auto"),
+                         "border-width": length(1.5), "border-color": colour([.5, .5, .5, 1]),
+                         "background-color": colour([0, 0, .5, .25])}, [column])
+
+
 def setup_pages(doc, stock_nodes):
     """The two setup.menu frames share the retained settings transactions."""
     _logo_state(doc)
@@ -1669,9 +1725,16 @@ def setup_pages(doc, stock_nodes):
     doc.bind("jk.native.visible", "jk-native", "display", _sel(stock, "block", "none"))
     pages = [group("jk-native", {**FULL, "display": keyword("block")}, stock_nodes)]
     doc.events["jk-reset-hide"] = [{"op": "setState", "values": {"jk.reset": False}}]
-    doc.events["jk-reset-show"] = [{"op": "setState", "values": {"jk.reset": True}}]
-    doc.events["jk-reset-yes"] = [{"op": "call", "event": "jk-reset-hide"},
-                                  {"op": "action", "action": "settingsDefaults"}]
+    for action in ("jkMods", "jkModPick", "jkModLoad", "jkDefaultsPage", "jkDefaultsNo"):
+        doc.session(action, action)
+    doc.state["jk.mods"] = {"type": "boolean", "initial": False}
+    doc.state["jk.resume"] = {"type": "boolean", "initial": False}
+    for field in ("count", "selected", "pick"):
+        doc.state["mods." + field] = {"type": "number", "initial": -1}
+    for field in ("author", "date", "engine", "directory"):
+        doc.state["mods." + field] = {"type": "string", "initial": ""}
+    doc.events["jk-reset-no"] = [{"op": "action", "action": "jkDefaultsNo"}]
+    doc.events["jk-reset-yes"] = [{"op": "action", "action": "settingsDefaults"}]
     doc.events["onDeactivate"].append({"op": "call", "event": "jk-reset-hide"})
     doc.state["jk.arena"] = {"type": "boolean", "initial": False}
     for route in ("new", "load", "controls", "exit", "back", "rules"):
@@ -1758,7 +1821,7 @@ def setup_pages(doc, stock_nodes):
             if side:
                 # setup.menu sets the selected label white independently of mouseEnter's glow.
                 page = {"video": "video", "more": "video2", "audio": "mix",
-                        "game": "options", "defaults": "reset", "player": "player"}[route]
+                        "game": "options", "defaults": "reset", "player": "player", "mods": "mods"}[route]
                 selected = _s("jk." + page)
                 if route != "defaults":
                     selected = _and(selected, _not(_s("jk.reset")))
@@ -1796,13 +1859,13 @@ def setup_pages(doc, stock_nodes):
             nodes[-1]["properties"]["display"] = keyword("none")
             doc.bind(prefix + "player.scope", prefix + "player", "display", _sel(_s("jk.arena"), "block", "none"))
             nodes.append(_outcast_player(doc, prefix, caption, rect, description))
-        # Reserve the original Mods slot until the game can load JK mods.
+        mods = 91211229 if ja else 90071231
         for i, route, action in ((0, "video", None), (1, "more", None), (2, "audio", "jkMixer"),
-                                 (3, "game", None), (5, "defaults", None)):
+                                 (3, "game", None), (4, "mods", "jkMods"), (5, "defaults", "jkDefaultsPage")):
             key = setup + (9 if i == 5 else i * 2 + 1)
-            button(route, (91210183 if ja else 90070180) if i == 3 else key, key + 1,
+            button(route, (91210183 if ja else 90070180) if i == 3 else mods if i == 4 else key, setup + 8 if i == 4 else key + 1,
                    (80, 185 + 24 * i, 170, 24) if ja else (120, 173 + 30 * i, 170, 30),
-                   side=True, action=action, event="jk-reset-show" if i == 5 else None)
+                   side=True, action=action)
             if not ja:
                 # The Outcast arena inserts Player before Video.
                 doc.bind(prefix + route + ".slot", prefix + route, "top",
@@ -1826,22 +1889,42 @@ def setup_pages(doc, stock_nodes):
         nodes.extend([video, confirm, second, game, arena_game, sound])
         for page in (video, second, game, arena_game, sound):
             _setup_highlights(doc, page, ja, art, rect)
-        for i, key in enumerate((91210177, 91210179, 91210178) if ja else (90070176, 90070184, 90070183)):
-            box = rect(260, (202, 230, 286)[i], 340, 56) if ja else rect(305, (191, 231, 291)[i], 300, 56)
-            line = caption(prefix + "reset" + str(i), key, box, white if ja or not i else [.96, .933, .40, 1])
-            line["properties"]["white-space"] = keyword("normal")
-            reset.append(line)
+        nodes.append(_classic_mods(doc, prefix, ja, caption, rect))
+        button("load-mod", mods + 1, mods + 2, (260, 384, 340, 24) if ja else (305, 391, 300, 20), action="jkModLoad")
+        nodes[-1]["properties"]["display"] = keyword("none")
+        doc.bind(prefix + "load-mod.visible", nodes[-1]["id"], "display",
+                 _sel(_and(_s("jk.mods"), _not(_s("jk.reset"))), "block", "none"))
         if ja:
-            for prop, mp, sp in (("left", 260, 257), ("top", 185, 182), ("width", 342, 343), ("height", 227, 228)):
-                doc.bind(prefix + "red." + prop, prefix + "red", prop, _sel(_s("jk.arena"), mp * 1.5, sp * 1.5))
-            doc.bind(prefix + "reset2.slot", prefix + "reset2", "top", _sel(_s("jk.arena"), 480, 429))
+            doc.bind(prefix + "load-mod.height", nodes[-1]["id"], "height", _sel(_s("jk.arena"), 21, 36))
+            reset[0]["properties"].update(rect(260, 185, 342, 227))
+            reset.append(group(prefix + "reset-sp", {**rect(257, 182, 343, 228), "background-color": colour([0, 0, .6, .5]),
+                                "border-width": length(4.5), "border-color": colour([1, 0, 0, 1]),
+                                "box-sizing": keyword("border-box"), "pointer-events": keyword("none")}, []))
+            for index, layer in enumerate(reset):
+                layer["properties"]["display"] = keyword("none")
+                doc.bind(layer["id"] + ".scope", layer["id"], "display",
+                         _sel(_s("jk.arena"), "none" if index else "block", "block" if index else "none"))
+        else:
+            reset[0]["properties"]["image-color"] = colour([1, 1, 1, .5])
+        for arena in ((False, True) if ja else (False,)):
+            keys = (91210177, 91210179, 91210178, 91210162) if ja else (90070176, 90070184, 90070183, 90070160)
+            slots = ((202, 230, 260, 320) if arena else (202, 230, 250, 286)) if ja else (191, 231, 251, 291)
+            for i, key in enumerate(keys):
+                box = rect(260, slots[i], 340, 20) if ja else rect(305, slots[i], 300, 20)
+                line = caption(prefix + ("reset-mp" if arena else "reset") + str(i), key, box,
+                               ink if arena else [1, 0, 0, 1] if ja else [1, 1, 0, 1], 17)
+                if ja:
+                    line["properties"]["display"] = keyword("none")
+                    doc.bind(line["id"] + ".scope", line["id"], "display",
+                             _sel(_s("jk.arena"), "block" if arena else "none", "none" if arena else "block"))
+                reset.append(line)
         button("no", bar + 105, 91210180 if ja else 90070186, (297, 364, 120, 24) if ja else (305, 386, 120, 32),
-               event="jk-reset-hide", confirm=True)
+               event="jk-reset-no", confirm=True)
         button("yes", bar + 107, 91210181 if ja else 90070185, (443, 364, 120, 24) if ja else (467, 386, 120, 32),
                event="jk-reset-yes", confirm=True)
         doc.bind(prefix + "reset.visible", prefix + "reset", "display", _sel(_s("jk.reset"), "block", "none"))
         nodes.append(group(prefix + "reset", {**FULL, "display": keyword("none")}, reset,
-                           modal={"initialFocus": prefix + "no", "back": "jk-reset-hide"}))
+                           modal={"initialFocus": prefix + "no", "back": "jk-reset-no"}))
         nodes.append(driver)
         frame = group(prefix + "frame", {**absolute(top=0, width=960, height=720), "display": keyword("none"),
                                          "left": length(50, "%"),

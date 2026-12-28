@@ -1,6 +1,33 @@
 #include "src/game/jkx/jk3sp/vehicle/Animal.h"
+#include "src/game/jkx/jk3sp/vehicle/Movement.h"
 #include "src/game/jkx/vehicle/Camera.h"
 #include "src/game/jkx/gamesys/View.h"
+
+static_assert( jkx::WaterJumpLedgeJK3SP( 2, false, 1, 0, []( int h ) {
+	return h == 24;
+} ) );
+static_assert( jkx::WaterJumpLedgeJK3SP( 2, false, -1, 1, []( int h ) {
+	return h != 40;
+} ) );
+static_assert( !jkx::WaterJumpLedgeJK3SP( 2, false, 1, 0, []( int ) {
+	return true;
+} ) );
+static_assert( !jkx::WaterJumpLedgeJK3SP( 2, false, 0, 0, []( int h ) {
+	return h == 24;
+} ) );
+static_assert( !jkx::WaterJumpLedgeJK3SP( 2, true, 1, 0, []( int h ) {
+	return h == 24;
+} ) );
+static_assert( !jkx::WaterJumpLedgeJK3SP( 3, false, 1, 0, []( int h ) {
+	return h == 24;
+} ) );
+static_assert( jkx::WaterJumpSpeedJK3SP( 14 ) == 330 && jkx::WaterJumpSpeedJK3SP( 26 ) == 354 );
+static_assert( jkx::SwimVerticalJK3SP( 12, 127 ) == 0 && jkx::SwimVerticalJK3SP( 12, 40 ) == -80 );
+static_assert( jkx::SwimVerticalJK3SP( 11, 127 ) == 30 && jkx::SwimVerticalJK3SP( 0, 40 ) == -20 );
+static_assert( jkx::SwimVerticalJK3SP( -1, 127 ) == 127 );
+static_assert( jkx::SwimAccelerationJK3SP( -30, 80, .125f ) == 40 );
+static_assert( jkx::SwimAccelerationJK3SP( 78, 80, .125f ) == 2 );
+static_assert( jkx::SwimAccelerationJK3SP( 81, 80, .125f ) == 0 );
 
 static_assert( jkx::ChaseRangeJK3( 80 ) == 90 && jkx::ChaseRangeJK3( 240 ) == 240 );
 static_assert( jkx::SeatDampingJK3MP( .3f, false ) == 1 && jkx::SeatDampingJK3MP( 0, false ) == 0 );

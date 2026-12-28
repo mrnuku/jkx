@@ -510,6 +510,9 @@ static void TestIcarusActorBehaviorNames( ) {
 		end = AddCameraFixtureText( bytes, end, "SET_PAINSCRIPT" );
 		end = AddCameraFixtureText( bytes, end, name );
 	}
+	end							   = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 2 );
+	end							   = AddCameraFixtureText( bytes, end, "SET_SPAWNSCRIPT" );
+	end							   = AddCameraFixtureText( bytes, end, "Scenes/End" );
 	const char *const pairs[][ 2 ] = { { "SET_PAINSCRIPT", "SET_PARM2" },
 									   { "SET_USESCRIPT", "SET_PAINSCRIPT" },
 									   { "SET_DEATHSCRIPT", "SET_USESCRIPT" },
@@ -531,7 +534,7 @@ static void TestIcarusActorBehaviorNames( ) {
 	end							  = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
 	unsigned char callback[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	const int	  length		  = AddIcarusRunFixtureText( callback, 8, ID_USE, "finished" );
-	for ( bool academy : { false, true } ) {
+	for ( int mode = 0; mode < 3; ++mode ) {
 		icarusView_t		view;
 		icarusTranslation_t result;
 		testFile_t			file;
@@ -539,15 +542,18 @@ static void TestIcarusActorBehaviorNames( ) {
 		uint64_t			work   = 100000;
 		icarusRunFixture_t	source = { callback, length, 0 };
 		idDict				programs;
-		Check( view.Open( bytes, end, bspSettings_t( ), academy ) &&
+		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
+				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "callbacks", &file, result, failure, work,
-											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, false, NULL,
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2, NULL,
 											  &programs ) &&
 				   source.loads == 1 && programs.FindKey( "__dynamic" ) && programs.FindKey( "scripts/scenes/end.ibi" ),
 			   "Actor BSET treated an order as an IBI or lost the dynamic handler" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-		Check( strstr( script, "owner.setKey( \"scriptName_SET_PAINSCRIPT\", \"Scenes/End\" )" ) &&
+		Check( strstr( script, mode == 2 ? "owner.setKey( \"spawnscript\", \"jk3::icarus_callbacks_run_1\" )"
+										 : "owner.setKey( \"spawn_function\", \"" ) &&
+				   strstr( script, "owner.setKey( \"scriptName_SET_PAINSCRIPT\", \"Scenes/End\" )" ) &&
 				   strstr( script, "owner.setKey( \"scriptName_SET_PAINSCRIPT\", \"\" )" ) &&
 				   strstr( script, "owner.jkxTestTextVar( \"SET_DEATHSCRIPT\", 1, \"Scenes/End\" )" ),
 			   "Actor BSET did not retain authored names independently of compiled callbacks" );

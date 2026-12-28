@@ -99,92 +99,21 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		if ( !WriteNPCBehaviorNames( out, settings, i ) ) {
 			return false;
 		}
-		const char *const callbacks[][ 3 ] = { { "usescript", "actor_use_function", "jk3::icarus_npc_use_" },
-											   { "delayscript", "delayed_function", "jk3::icarus_npc_delayed_" } };
-		for ( const char *const( &callback )[ 3 ] : callbacks ) {
-			if ( !ArenaNPCScript( entities, i, script, callback[ 0 ] ) ) {
+		for ( const arenaCallback_t &slot : arenaCallbacks ) {
+			if ( !ArenaNPCScript( entities, i, script, slot.field ) ) {
 				return false;
 			}
 			if ( script[ 0 ] ) {
 				out.Text( "\"" );
-				out.Text( callback[ 1 ] );
-				out.Text( "\" \"" );
-				out.Text( callback[ 2 ] );
+				out.Text( slot.binding );
+				out.Text( "\" \"jk3::icarus_" );
+				out.Text( slot.role );
+				out.Text( "_" );
 				out.Integer( i );
 				out.Text( "\"\n" );
-			} else if ( !WriteTargetString( out, entities, i, callback[ 0 ], callback[ 1 ] ) ) {
+			} else if ( !WriteTargetString( out, entities, i, slot.field, slot.binding ) ) {
 				return false;
 			}
-		}
-		if ( !ArenaNPCScript( entities, i, script, "attackscript" ) ) {
-			return false;
-		}
-		const bool attack = script[ 0 ] != 0;
-		if ( attack ) {
-			out.Text( "\"attack_function\" \"jk3::icarus_npc_attack_" );
-			out.Integer( i );
-			out.Text( "\"\n" );
-		}
-		if ( !attack && !WriteTargetString( out, entities, i, "attackscript", "attack_function" ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, script, "victoryscript" ) ) {
-			return false;
-		}
-		const bool victory = script[ 0 ] != 0;
-		if ( victory ) {
-			out.Text( "\"victory_function\" \"jk3::icarus_npc_victory_" );
-			out.Integer( i );
-			out.Text( "\"\n" );
-		}
-		if ( !victory && !WriteTargetString( out, entities, i, "victoryscript", "victory_function" ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, script, "painscript" ) ) {
-			return false;
-		}
-		const bool pain = script[ 0 ] != 0;
-		if ( pain ) {
-			out.Text( "\"actor_pain_function\" \"jk3::icarus_npc_pain_" );
-			out.Integer( i );
-			out.Text( "\"\n" );
-		}
-		if ( !pain && !WriteTargetString( out, entities, i, "painscript", "actor_pain_function" ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, script, "awakescript" ) ) {
-			return false;
-		}
-		const bool awake = script[ 0 ] != 0;
-		if ( awake ) {
-			out.Text( "\"awakescript\" \"jk3::icarus_npc_awake_" );
-			out.Integer( i );
-			out.Text( "\"\n" );
-		}
-		if ( !awake && !WriteTargetString( out, entities, i, "awakescript", "awakescript" ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, script, "fleescript" ) ) {
-			return false;
-		}
-		const bool flee = script[ 0 ] != 0;
-		if ( flee ) {
-			out.Text( "\"fleescript\" \"jk3::icarus_npc_flee_" );
-			out.Integer( i );
-			out.Text( "\"\n" );
-		}
-		if ( !flee && !WriteTargetString( out, entities, i, "fleescript", "fleescript" ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, script ) ) {
-			return false;
-		}
-		if ( script[ 0 ] ) {
-			out.Text( "\"spawnscript\" \"jk3::icarus_npc_spawn_" );
-			out.Integer( i );
-			out.Text( "\"\n" );
-		} else if ( !WriteTargetString( out, entities, i, "spawnscript", "spawnscript" ) ) {
-			return false;
 		}
 		// A later AFFECT can read parameters even when the child has no
 		// initial behavior. Keep sparse slots independent of callback imports.

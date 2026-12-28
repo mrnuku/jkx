@@ -1529,3 +1529,11 @@ Academy MP CG_Missile emits shotFX at the visible projectile alongside the model
 Academy PM_Friction shares dry drag, knockback exclusion and additive water drag across modes. Campaign hover samples retain 1, 14 and 28 units on a 32-unit chassis, the 100 ms spawn window and airborne coefficient 0.1. Compare NPC_Begin and NPC_ParseParms. Check deep water and ledge recovery against PM_WaterMove before closing SP. CG_OffsetThirdPersonView carries the final lateral offset once into the next damped frame. Check repeated same-tick aim and the next frame under joystick strafe.
 
 Academy MP CG_VehicleEffects locks the seven available exhaust graphs to the fighter. Native conversion respects even distribution, count and the 50 ms default life. Check turning TIE and X-wing turbo, entering visibility and throttle release after regenerating fighter assets. Passenger turret qualification still needs the missing YT-1300 rig.
+
+### XL428 Classic Setup and arena callbacks
+
+Academy campaign PM_WaterMove and PM_CheckWaterJump now sample a forward ledge, apply depth-dependent launch and swim acceleration, and recover on descent or support. Both variants share the half-speed limit, landing test and native step. Campaign expiry uses the saved spawn arguments. MP retains its own probes and correction. Check a deep-water turn, shallow rejection, recoil expiry, a mid-jump restore and a corrected MP command.
+
+Academy AttachRiders, RiderAttack and the per-mode blend and weapon decisions cover visible pilots. SP excludes the guarded passenger boarding code. MP PM_VehicleWeaponAnimate skips passengers, walkers and fighters. Do not invent BOTH_VT_IDLE_S on a rig without it. Check hidden seats, lean and timed promotion.
+
+The JK3MP vehicle converter needs the absent models/players/YT-1300/model.glm for the two authored passenger turret tags. Validate passenger seat changes and CG_CheckPassengerTurretView on a complete rig separately from the available chase and emplaced views.

@@ -7783,45 +7783,12 @@ static bool LinkArenaActorScripts( const academySceneContext_t &source ) {
 		char			  callback[ 512 ];
 		mapScriptRunner_t spawn = { };
 		spawn.sourceEntity		= i;
-		if ( !ArenaNPCScript( entities, i, callback, "usescript" ) ||
-			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
-								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_use" ) ) ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, callback, "delayscript" ) ||
-			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
-								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_delayed" ) ) ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, callback, "attackscript" ) ||
-			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
-								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_attack" ) ) ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, callback, "victoryscript" ) ||
-			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
-								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_victory" ) ) ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, callback, "painscript" ) ||
-			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
-								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_pain" ) ) ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, callback, "awakescript" ) ||
-			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
-								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_awake" ) ) ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, callback, "fleescript" ) ||
-			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
-								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_flee" ) ) ) ) {
-			return false;
-		}
-		if ( !ArenaNPCScript( entities, i, callback ) ||
-			 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
-								  !LinkCampaignRunner( context, campaign, scene, spawn, "npc_spawn" ) ) ) ) {
-			return false;
+		for ( const arenaCallback_t &slot : arenaCallbacks ) {
+			if ( !ArenaNPCScript( entities, i, callback, slot.field ) ||
+				 ( callback[ 0 ] && ( !CanonicalIcarusPath( callback, spawn.sourceScript ) ||
+									  !LinkCampaignRunner( context, campaign, scene, spawn, slot.role ) ) ) ) {
+				return false;
+			}
 		}
 	}
 	return true;

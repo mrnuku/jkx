@@ -2,6 +2,27 @@
 #include "../../vehicle/Movement.h"
 
 namespace jkx {
+// PM_CheckWaterJump measures both probes from the original -24 hull origin.
+template<class Probe> constexpr bool WaterJumpLedgeJK3SP( int level, bool timed, int forward, int up, Probe probe ) {
+	return level == 2 && !timed && ( forward > 0 || up > 0 ) && probe( 24 ) && !probe( 40 );
+}
+
+constexpr float WaterJumpSpeedJK3SP( float depth ) {
+	return 350 + 2 * ( depth - 24 );
+}
+
+constexpr float SwimVerticalJK3SP( float headClearance, float request ) {
+	if ( headClearance >= 12 ) {
+		return request > 120 ? 0 : request - 120;
+	}
+	return headClearance < 0 ? request : request > 90 ? 30 : request - 60;
+}
+
+constexpr float SwimAccelerationJK3SP( float current, float wish, float seconds ) {
+	const float step = 4 * seconds * wish;
+	return current >= wish ? 0 : step < wish - current ? step : wish - current;
+}
+
 // AI_Animal keeps ten leaders, with distinct joining and leaving radii.
 constexpr bool JoinAnimalPack( float distanceSquared ) {
 	return distanceSquared < 800.0f * 800.0f;

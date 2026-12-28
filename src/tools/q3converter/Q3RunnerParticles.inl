@@ -50,14 +50,19 @@ static void RunnerCull( idStr &fx, const runnerStage_t &stage ) {
 
 static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *prefix, int i );
 
-static void RunnerSound( idStr &fx, const runnerStage_t &stage, const idStr &shader, int voice = 0, int voices = 1 ) {
+static void RunnerSoundStage( idStr &fx, const runnerStage_t &stage, const idStr &shader, int voice = 0,
+							  int voices = 1 ) {
 	fx += outputNamespace.academy ? "sound \"pulse\" { ravenBurst ravenAcademyCount " : "sound \"pulse\" { ravenBurst ";
 	RunnerCull( fx, stage );
 	const runnerVoiceRange_t delay =
 		RunnerVoiceRange( stage.delay[ 0 ], stage.delay[ 1 ], stage.evenDistribution, voice, voices );
 	fx += va( "count %g,%g start %g,%g ", voices > 1 ? 1.0f : stage.count[ 0 ], voices > 1 ? 1.0f : stage.count[ 1 ],
 			  delay.low * 0.001f, delay.high * 0.001f );
-	fx += "soundShader \"sound/" + shader + "\" }\n";
+	fx += "soundShader \"" + shader + "\" }\n";
+}
+
+static void RunnerSound( idStr &fx, const runnerStage_t &stage, const idStr &shader, int voice = 0, int voices = 1 ) {
+	RunnerSoundStage( fx, stage, "sound/" + shader, voice, voices );
 }
 
 static bool ExportRunnerSpray( assetSet_t &assets, const idStr &root, const char *path, int &choices, uint64_t &work,

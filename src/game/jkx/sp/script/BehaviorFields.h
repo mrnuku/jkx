@@ -181,9 +181,13 @@ struct campaignBehaviorField_t {
 	const char *SpawnKey( ) const {
 		return original + sizeof( "scriptName_SET_" ) - 1;
 	}
+
+	const char *Binding( bool arena ) const {
+		return arena && !idStr::Icmp( Field( ), "SET_SPAWNSCRIPT" ) ? "spawnscript" : binding;
+	}
 };
 
-// Both SP Q3_GetString tables omit BSET_MINDTRICK even though SET accepts it.
+// Both campaigns and Academy MP omit BSET_MINDTRICK in Q3_GetString even though SET accepts it.
 inline constexpr campaignBehaviorField_t campaignBehaviorFields[] = {
 	{ "scriptName_SET_BLOCKEDSCRIPT", "blocked_function", true },
 	{ "scriptName_SET_FFDEATHSCRIPT", "ffdeath_function", true },
@@ -209,5 +213,11 @@ inline const campaignBehaviorField_t *CampaignBehaviorField( const char *field )
 		}
 	}
 	return nullptr;
+}
+
+// The server interrogates BSET_LOSTENEMY and exposes it to GET, but
+// Q3_Set does not dispatch that case to Q3_SetBehaviorSet.
+inline const campaignBehaviorField_t *BehaviorSetter( const char *field, bool arena ) {
+	return arena && field && !idStr::Icmp( field, "SET_LOSTENEMYSCRIPT" ) ? nullptr : CampaignBehaviorField( field );
 }
 } // namespace jkx

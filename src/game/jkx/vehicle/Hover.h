@@ -1,6 +1,10 @@
 #pragma once
 
 namespace jkx {
+constexpr float SpeederSwimLimitJK3( float wish, float speed ) {
+	return wish > speed * 0.5f ? speed * 0.5f : wish;
+}
+
 // Both Academy PM_Friction paths keep water drag during knockback.
 // Only the campaign replaces the profile coefficient in free fall.
 constexpr float SpeederFrictionJK3( bool arena, bool flying, float length, float profile, float seconds, int waterLevel,

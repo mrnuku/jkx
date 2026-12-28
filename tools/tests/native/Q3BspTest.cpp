@@ -883,7 +883,9 @@ static void TestArenaInfantry( ) {
 	const char			  text[] = R"map(
 { classname worldspawn }
 { classname info_player_deathmatch origin "0 0 24" }
-{ classname NPC_Stormtrooper NPC_type snowtrooper fullName "Guard One" spawnscript "scenes/start" parm16 tail origin "64 0 24" }
+{ classname NPC_Stormtrooper NPC_type snowtrooper fullName "Guard One" spawnscript "scenes/start" parm16 tail origin "64 0 24"
+  angerscript "scenes/anger" deathscript "scenes/end" blockedscript "scenes/blocked" mindtrickscript "scenes/mind"
+  ffirescript "scenes/ffire" ffdeathscript "scenes/ffdeath" lostenemyscript "scenes/lost" }
 { classname NPC_StormtrooperOfficer spawnscript bs_cinematic attackscript "scenes/shot" painscript "scenes/hit" awakescript "scenes/wake" fleescript bs_wait parm2 fire origin "128 0 24" }
 { classname NPC_StormtrooperOfficer spawnflags 14 origin "192 0 24" }
 { classname NPC_SwampTrooper spawnflags 1 origin "256 0 24" }
@@ -1001,6 +1003,17 @@ static void TestArenaInfantry( ) {
 			   strstr( out, "\"fleescript\" \"bs_wait\"" ) && strstr( out, "\"source_parm2\" \"fire\"" ) &&
 			   strstr( out, "\"spawnscript\" \"bs_cinematic\"" ),
 		   "Arena NPC lost its linked spawn handler or behavior order" );
+	Check( strstr( out, "\"anger_function\" \"jk3::icarus_npc_anger_2\"" ) &&
+			   strstr( out, "\"death_function\" \"jk3::icarus_npc_death_2\"" ) &&
+			   strstr( out, "\"blocked_function\" \"jk3::icarus_npc_blocked_2\"" ) &&
+			   strstr( out, "\"mindtrick_function\" \"jk3::icarus_npc_mindtrick_2\"" ) &&
+			   strstr( out, "\"ffire_function\" \"jk3::icarus_npc_ffire_2\"" ) &&
+			   strstr( out, "\"ffdeath_function\" \"jk3::icarus_npc_ffdeath_2\"" ) &&
+			   strstr( out, "\"lostenemyscript\" \"jk3::icarus_npc_lostenemy_2\"" ) &&
+			   strstr( out, "\"scriptName_SET_LOSTENEMYSCRIPT\" \"scenes/lost\"" ) &&
+			   strstr( out, "\"scriptName_SET_PAINSCRIPT\" \"scenes/hit\"" ) &&
+			   !strstr( out, "scriptName_SET_MINDTRICKSCRIPT" ),
+		   "Arena NPC precache dropped a behavior or exposed a write-only name" );
 	Check( strstr( out, "\"source_script_targetname\" \"guard_spawn\"" ) &&
 			   strstr( out, "\"npc_spawn_angles\" \"10 90 5\"" ) && strstr( out, "\"source_parm13\" \"late\"" ),
 		   "Arena NPC lost its explicit script alias, spawn angles or late-bound parameters" );

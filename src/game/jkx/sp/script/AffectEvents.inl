@@ -159,7 +159,7 @@ static const char *FindBehaviorProgram( const idStr &program ) {
 
 static const char *ScriptBehaviorKey( const idEntity &owner, const char *field ) {
 	if ( const jkx::campaignBehaviorField_t *slot = jkx::CampaignBehaviorField( field ) ) {
-		return slot->binding;
+		return slot->Binding( gameLocal.isMultiplayer );
 	}
 	if ( !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ) {
 		return "delayed_function";
@@ -577,7 +577,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		// A behavior assignment itself completes immediately. Its program
 		// runs only when the corresponding trigger fires.
 		const bool callback = !idStr::Icmp( field, "SET_USESCRIPT" ) || !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ||
-							  ( !gameLocal.isMultiplayer && jkx::CampaignBehaviorField( field ) );
+							  jkx::BehaviorSetter( field, gameLocal.isMultiplayer );
 		if ( !callback && !ScriptTargetKey( *this, field ) && idStr::Icmp( field, "SET_LOOPSOUND" ) &&
 			 idStr::Icmp( field, "SET_COUNT" ) && idStr::Icmp( field, "SET_WAIT" ) &&
 			 idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) &&
@@ -697,7 +697,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		value = resolved.c_str( );
 	}
 	const bool							renameTarget = !idStr::Icmp( field, "SET_TARGETNAME" );
-	const jkx::campaignBehaviorField_t *slot = gameLocal.isMultiplayer ? NULL : jkx::CampaignBehaviorField( field );
+	const jkx::campaignBehaviorField_t *slot		 = jkx::BehaviorSetter( field, gameLocal.isMultiplayer );
 	const bool	behavior = slot || !idStr::Icmp( field, "SET_USESCRIPT" ) || !idStr::Icmp( field, "SET_DELAYEDSCRIPT" );
 	const char *targetKey = ScriptTargetKey( *this, field );
 	idStr		program;

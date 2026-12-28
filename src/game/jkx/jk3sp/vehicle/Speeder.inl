@@ -242,10 +242,70 @@ void jkxMount::ProcessSpeederCommands( const rvVehiclePosition &seat, const idVe
 		MatrixJumpJK3SP( *this, *static_cast<idPlayer *>( seat.GetDriver( ) ) );
 	}
 	SetVehicleAngles( normal, flying, yaw, sliding );
-	const idVec3 wish = sliding ? physicsObj.GetLinearVelocity( )
-						: ram	? spawnArgs.GetVector( "ramVelocity" )
-								: direction.ToForward( ) * speed;
-	MoveSpeeder( flying, lift, wish, waterLevel );
+	const idMat3 commandAxis = direction.ToMat3( );
+	const idVec3 wish		 = sliding ? physicsObj.GetLinearVelocity( )
+							   : ram   ? spawnArgs.GetVector( "ramVelocity" )
+									   : commandAxis[ 0 ] * speed;
+	MoveSpeeder( flying, lift, wish, waterLevel, commandAxis );
+}
+
+bool jkxMount::WaterJumpJK3SP( int waterLevel, float lift, const usercmd_t *command, const idVec3 &forward ) {
+	const int now	   = gameLocal.time;
+	idVec3	  velocity = physicsObj.GetLinearVelocity( );
+	const int until	   = spawnArgs.GetInt( "vehWaterJumpUntil" );
+	if ( until > now && !LandedWaterJumpJK3( velocity ) ) {
+		velocity.z += lift;
+	} else {
+		if ( until ) {
+			spawnArgs.Delete( "vehWaterJumpUntil" );
+		}
+		const bool timed = now < spawnArgs.GetInt( "vehKnockbackUntil" );
+		if ( !command ||
+			 !jkx::WaterJumpLedgeJK3SP( waterLevel, timed, command->forwardmove, command->upmove, [ & ]( int height ) {
+				 idVec3 flat( forward.x, forward.y, 0 );
+				 flat.Normalize( );
+				 idVec3 point = physicsObj.GetOrigin( ) + flat * 30;
+				 point.z += physicsObj.GetBounds( )[ 0 ].z + 24 + height;
+				 const int mask = height == 24 ? CONTENTS_SOLID : MASK_PLAYERSOLID | MASK_WATER;
+				 return ( gameLocal.Contents( this, point, NULL, mat3_identity, mask, this ) & mask ) != 0;
+			 } ) ) {
+			return false;
+		}
+		velocity   = forward * 200;
+		velocity.z = jkx::WaterJumpSpeedJK3SP( waterDepthSP );
+		spawnArgs.SetInt( "vehWaterJumpUntil", now + 2000 );
+	}
+	steppedJumpSP = true;
+	StepWaterJumpJK3( velocity );
+	return true;
+}
+
+void jkxMount::FinishWaterJK3SP( ) {
+	if ( steppedJumpSP ) {
+		steppedJumpSP = false;
+		if ( health > 0 ) {
+			physicsObj.SetLinearVelocity( waterJumpVelocity );
+			if ( waterJumpVelocity.z < 0 || LandedWaterJumpJK3( waterJumpVelocity ) ) {
+				spawnArgs.Delete( "vehWaterJumpUntil" );
+			}
+		}
+	}
+	if ( !wetStepSP ) {
+		return;
+	}
+	wetStepSP = false;
+	// PMove rechecks hover only after displacement, using the original surface height.
+	const idVec3 &end	= physicsObj.GetOrigin( );
+	const float	  depth = waterDepthSP + waterStartSP.z - end.z;
+	if ( health > 0 && end != waterStartSP && depth >= 0 ) {
+		const idBounds &bounds	 = physicsObj.GetBounds( );
+		const float		height	 = bounds[ 1 ].z - bounds[ 0 ].z;
+		idVec3			velocity = physicsObj.GetLinearVelocity( );
+		velocity.z += jkx::WaterLiftJK3( spawnArgs.GetFloat( "veh_bouyancy" ), height,
+										 spawnArgs.GetFloat( "veh_hoverHeight" ), depth ) *
+					  MS2SEC( gameLocal.GetMSec( ) ) * 60;
+		physicsObj.SetLinearVelocity( velocity );
+	}
 }
 
 void jkxMount::SaberDamageJK3( idActor &attacker, const idVec3 &dir, const char *damageDefName, float scale,

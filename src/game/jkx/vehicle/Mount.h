@@ -169,7 +169,7 @@ private:
 	bool HoverSupport( float hoverHeight, float &lift, idVec3 *normal = NULL, int *waterContact = NULL,
 					   int *waterLevel = NULL );
 	void SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, bool sliding );
-	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity, int waterLevel );
+	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity, int waterLevel, const idMat3 &commandAxis );
 	float resultSpeed = -1.0f;
 	bool JumpToEnemyVeh( idActor &driver, int side );
 	void Event_Transfer( idEntity *rider, idEntity *pilot, int side );
@@ -192,7 +192,14 @@ private:
 	void RunPostPhysics( ) override;
 	void FinishHoverJK3MP( );
 	bool WaterJumpJK3MP( int waterLevel, float lift, const idVec3 &forward );
-	bool LandedWaterJumpJK3MP( const idVec3 &velocity ) const;
+	bool WaterJumpJK3SP( int waterLevel, float lift, const usercmd_t *command, const idVec3 &forward );
+	void FinishWaterJK3SP( );
+	bool   steppedJumpSP = false;
+	float  waterDepthSP	 = 0;
+	idVec3 waterStartSP	 = idVec3( 0, 0, 0 );
+	bool   wetStepSP	 = false;
+	void StepWaterJumpJK3( idVec3 velocity );
+	bool LandedWaterJumpJK3( const idVec3 &velocity ) const;
 	int	   waterJumpUntil		= 0;
 	int	   serverWaterJumpUntil = 0;
 	idVec3 waterJumpVelocity	= idVec3( 0, 0, 0 );
