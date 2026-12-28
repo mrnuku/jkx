@@ -343,13 +343,13 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [sp/Vegetation.inl](../../src/game/jkx/sp/Vegetation.inl) | decision | presentation.actor-wind, presentation.blast-wind | SubmitVegetationMovement and SubmitVegetationBlast filter living moving actors/vehicles and non-gas non-DEMP blasts in Game_local.cpp:6510,9911. JKX enhancement, not retail credit. History 7b15abedc9. |
 | [sp/WeaponStats.h](../../src/game/jkx/sp/WeaponStats.h) | decision | — | WeaponDamageScoreSP, WeaponUseTimeSP and KeepMissionStatsSP select damage rounding, time and Academy carryover in Actor.cpp:3900, WeaponStats.inl:122 and Player.cpp:5012. History f04c8c80c2. |
 | [sp/ai/AttackRoll.h](../../src/game/jkx/sp/ai/AttackRoll.h) | decision | — | RollClearanceJK3 and AttackRollChoicesJK3 handle bot clip and skill/rank for ai/Jedi.cpp:229,2977. audit migration to Academy with TryForwardRollJK3 and AttackRollJK3. History 827f1101d6. |
-| [sp/ai/CombatPoint.h](../../src/game/jkx/ai/CombatPoint.h) | decision | — | AvailableCombatPointSP and OwnsCombatPointSP validate claims in CombatPoint.inl:13,18. CanTransferPointSP is JK2SP-only for ai/Squad.cpp:553. History 0f0a705f7f. |
+| [sp/ai/CombatPoint.h](../../src/game/jkx/ai/CombatPoint.h) | decision | — | AvailableCombatPoint and OwnsCombatPoint validate claims. CanTransferPointJK2SP serves Outcast squad transfer. History 0f0a705f7f. |
 | [sp/ai/Follow.h](../../src/game/jkx/sp/ai/Follow.h) | decision | — | WaitForNavGoalSP and RetryJumpSP distinguish marker waits and Academy pending jumps in ai/NPC.cpp:6527,1472. History 5e2a185fd5. |
 | [sp/ai/Howler.h](../../src/game/jkx/sp/ai/Howler.h) | declaration | — | jkxHowler shared state declaration dispatches CombatJK2 and CombatJK3 via Howler.cpp and separate title inls. History 06af6b02c8. |
 | [sp/ai/MineMonster.h](../../src/game/jkx/sp/ai/MineMonster.h) | declaration | — | jkxMineMonster state, pain and attack declarations registered by MineMonster.cpp:13,16. History 4e773cc900. |
 | [sp/ai/NavigationJump.h](../../src/game/jkx/sp/ai/NavigationJump.h) | decision | — | JumpInRangeJK3 and jumpArcJK3_t select range and bounded probes for jk3sp/ai/Howler.inl:195 and WaypointJump.inl:150. Keep JumpLandedSP with shared ai/Jedi.cpp:8092. History b53d15ff63. |
 | [sp/ai/Patrol.h](../../src/game/jkx/sp/ai/Patrol.h) | decision | — | SleepInterval and SearchFiresSP determine hard saber polling and lost-node fire decisions in ai/NPC.cpp:3138,3380. History 52555624e2. |
-| [sp/ai/Perception.h](../../src/game/jkx/sp/ai/Perception.h) | decision | — | LocalInterestSP, ReconsiderPlayerSP and CloseNoticeSP gate proximity and target replacement in Look.inl:91, ai/EnemySearch.inl:39 and Walker.inl:272. History 2d0092eee7. |
+| [sp/ai/Perception.h](../../src/game/jkx/sp/ai/Perception.h) | decision | — | LocalInterestSP, ReconsiderPlayerSP and CloseNoticeSP gate proximity and target replacement in Look.inl, ai/NPC.cpp and Walker.inl. History 2d0092eee7. |
 | [sp/ai/Remote.h](../../src/game/jkx/sp/ai/Remote.h) | declaration | — | jkxRemote floating combat and death declarations registered in Remote.inl:6,9. History 78989f5011. |
 | [sp/ai/Route.h](../../src/game/jkx/sp/ai/Route.h) | decision | — | DirectRouteJK3, NeighborEdgeJK3 and AvoidSideJK3 choose direct path/probe, graph edges and steering in Route.inl:38,113,280. Check Academy-only guards before moving. History 5e2a185fd5. |
 | [sp/ai/Seeker.h](../../src/game/jkx/sp/ai/Seeker.h) | declaration | — | jkxSeeker owner and combat interface implemented in Seeker.cpp and called in gamesys/SysCmds.cpp:1409. History dae99c0da7. |
@@ -366,14 +366,14 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [sp/entity/BreakablePolicy.h](../../src/game/jkx/sp/entity/BreakablePolicy.h) | decision | — | ModelUse, KeepBrokenModel and ReplicatorHealth choose interaction, broken model retention and heal cap in BreakableModel.cpp:77,244 and Replicator.cpp:46. History a7f2742874. |
 | [sp/entity/Flyby.h](../../src/game/jkx/sp/entity/Flyby.h) | declaration | — | jkxFlyby fighter and bomber method declarations registered in Flyby.cpp:9,11. History b23d407b47. |
 | [sp/entity/FlybyAttack.h](../../src/game/jkx/sp/entity/FlybyAttack.h) | declaration | — | FlybyShot and FlybyBomb API called in Flyby.cpp:167,169,224. Bomb implementation is Academy-only. History 664c542dfe. |
-| [sp/entity/FlybyAttackPolicy.h](../../src/game/jkx/sp/entity/FlybyAttackPolicy.h) | decision | — | FlybyAttackEnabled chooses JK2 single vs JK3 paired shots in FlybyAttack.cpp:10. TieBombTouch and TieBombSettle belong to Academy bomb logic in TieBomb.cpp. History 9ee9f1dce3. |
+| [sp/entity/FlybyAttackPolicy.h](../../src/game/jkx/sp/entity/FlybyAttackPolicy.h) | decision | — | FlybyAttackEnabled chooses JK2 single vs JK3 paired shots in FlybyAttack.cpp:10. TieBombTouch and TieBombSettle now live in jk3sp/entity/TieBombPolicy.h. History 9ee9f1dce3. |
 | [sp/entity/GasTank.h](../../src/game/jkx/sp/entity/GasTank.h) | declaration | — | jkxGasTank activation, jet and destruction callback declarations registered by GasTank.cpp:8. History c60b5c3e68. |
 | [sp/entity/Hazards.h](../../src/game/jkx/sp/entity/Hazards.h) | decision | — | GasJetDelay, PlantedBombUseJK3 and ConcealedTripMine encode separate hazards in GasTank.cpp:19, PlantedBomb.cpp:39 and weapon/TripMine.cpp:77. History c60b5c3e68. |
 | [sp/entity/Rack.h](../../src/game/jkx/sp/entity/Rack.h) | declaration | — | jkxRack item spawn declarations registered in Rack.cpp:8. History ab67c0a005. |
 | [sp/entity/Replicator.h](../../src/game/jkx/sp/entity/Replicator.h) | declaration | — | jkxReplicator usage and finish-spawn callback declarations registered in Replicator.cpp:8. History a7f2742874. |
 | [sp/entity/Secret.h](../../src/game/jkx/sp/entity/Secret.h) | declaration | — | jkxSecret activation contract implemented and registered in Secret.cpp:6. History 64559f1c2d. |
 | [sp/entity/ThrownModel.h](../../src/game/jkx/sp/entity/ThrownModel.h) | declaration | — | jkxThrownModel collision, gravity and throw declarations used by Game_local.cpp:5762 and gamesys/ForceThrowLoose.inl:85. History 25f186b881. |
-| [sp/entity/TieBomb.h](../../src/game/jkx/jk3sp/entity/TieBomb.h) | declaration | — | jkxTieBomb launch and trail interface used by FlybyAttack.cpp:44–62 and gamesys/ForceThrowLoose.inl:107. Move with JK3SP-only bomb implementation. History 9ee9f1dce3. |
+| [sp/entity/TieBomb.h](../../src/game/jkx/jk3sp/entity/TieBomb.h) | declaration | — | jkxTieBomb launch and trail interface used by FlybyAttack.cpp:44–62 and gamesys/ForceThrowLoose.inl:107. Moved with the Academy campaign bomb in 9066e74bbb. History 9ee9f1dce3. |
 | [sp/force/Stats.h](../../src/game/jkx/sp/force/Stats.h) | decision | — | CountsForceUseSP excludes nonlocal actors and JK2 movement jumps at Powers.inl:11, reached by gamesys/PlayerForce.inl:292,326. History 4245b704f5. |
 | [sp/force/ThrowObject.h](../../src/game/jkx/sp/force/ThrowObject.h) | decision | — | MissileThrowSP and ThrowableMissileSP choose reflect, accelerate, toss and title gates in gamesys/ForceThrowLoose.inl:147,164. Separate AimObjectJK3. History 8dbcb22de9. |
 | [sp/hud/Datapad.h](../../src/game/jkx/sp/hud/Datapad.h) | declaration | — | datapadLayout_t and jkxDatapad menu input API used in Player.cpp:16565 and CampaignInput.inl:159. History 3f33396add. |
@@ -598,3 +598,41 @@ In the reverse direction, hazard, station, shooter, slope and limb helpers retai
 Schema 6 revision 664 (c940381) retains prior reviews. Targeted resolver queries covered 458 definitions and 375 mappings. The two static dependencies of RunSaberThrow and one of SpinningHiltMP moved to HiltFlight.inl without signature or guard changes. Keep responsibility exclusions separate from extra callers found through WeaponSaber and Galak Mech. All 129 affected dependency reviews retained their verdicts. The placement report now has zero crossing targets and no unresolved locations. Separating the route dispatcher from Academy decay added one distinct range.
 
 Incremental Release linked. Fresh LLVM 23.1.7 diagnostics found no errors in 21 translation units. The include audit covers 3,233 imports and 706 reviewed pairs (111 added and 50 retired). Saber sweep, combat policy, Raven text, RBSP and multiplayer ranking fixtures passed. The ranking harness supplies the Duel feed services introduced in a27d7a8551. Its synthetic spawn IDs cover slot identity only. CL11 still needs both campaign and arena runs for scripted activation, NPC attachments and capture, flight, vehicle handoff, Classic HUD and Duel feedback, including reconnect and slot reuse.
+
+## CL10 reconciliation
+
+The CL0 register at ce03115c53 and source at cb3a3c446a reproduce the original 355 file rows and 5,812 ranges. Run `python tools/jkx/cleanup_delta.py` with the warm schema 6 service, the original submodule commit available locally and a clean source tree. It restores the historical checkpoint in an isolated temporary workspace, verifies the original path ledger, and follows block IDs and definitions across moves. The local `.tmp/sourcemap/cleanup-delta.json` retains both sides. Inspect ambiguous or changed definitions against Git and the active caller before accepting a correspondence. Matching a name does not verify behavior.
+
+| Original queue | Exact now | Broader now | Crossing now |
+|---|---:|---:|---:|
+| Exact | 3,400 | 39 | 0 |
+| Broader | 301 | 1,839 | 0 |
+| Crossing | 131 | 102 | 0 |
+
+All 10,071 original JKX target records have a destination. The 39 exact ranges that became broader comprise 30 script decisions, eight character or HUD decisions and one breakable callback. The shared hosts expose additional callers while the narrower branches keep their guards. Two source ranges split across owners, the Academy menu selection and the campaign route update. Three destinations combine previous bindings, the menu transition, item tag lookup and item definition lookup. This gives 5,810 distinct destinations plus 56 additional ranges. The additions cover the shared operations and separated leaves recorded in CL4 through CL10. Warm block queries found one matching nested statement each in Think (2315), AttackRanged (991) and FireVehicleWeapon (2313) at 79b50ddaec.
+
+Of 355 CL1 paths, 351 remain without a direct mapping. The four newly bound paths are UseResponse (Respond), Perception (RetraceSightSP), EnhancementNetwork (WriteInitialEnhancementMP) and SaberThrow (SteeringSpeed). Keep those consumer checks with NPC responses, campaign visibility, initial arena events and steering deadlines respectively. Of 14 additional paths without a binding at CL9, three remain declaration-only. The shared Capture header declares joint access, BreakableCallbacks declares the shared event operations and Taunt defines the shared types. Retain all three with their consumers. The other eleven have these owners.
+
+| Path under src/game/jkx | Caller and independent check |
+|---|---|
+| mp/SaberTarget.inl | [Controller trace](jkx-saber-source-inventory.md#cl10-arena-target-trace) replaces three wrapper bindings. Both arenas also reach SpinningHiltMP through PresentNetworkFlight. |
+| jk2sp/ai/CombatPoint.h | Squad transfer checks CanTransferPointJK2SP. Keep Academy rejection in TransferMoveGoal. Exercise N6SPTest. |
+| jk3sp/entity/TieBombPolicy.h | Academy flyby attack, bomb tick, impact, settling and scheduled trail pulses. Check FlybyTest and FlybyAttackTest. |
+| jk3sp/vehicle/Camera.h | PullbackJK3SP follows turbo expiration and enemy tracking. Check H5SeatTest. |
+| sp/vehicle/WalkerPose.h | Both legacy walker rigs use travel yaw, target step, turn clip and leg step. Check H13WalkerTest. |
+| vehicle/Boarding.h | Mount and Emplaced share admission. Only nonlegacy Academy mounts enforce the reboard clock outside transfer. Check JK2CombatPolicyTest. |
+| vehicle/Camera.h | SeatHeight serves the two legacy SP cameras and Academy arena pitch and ordnance tracing. Keep ordinary configured campaign pitch separate. |
+| combat/BoltPolicy.h | HitMarkerPosition guards weighted markers for posed hit regions and Academy bolt ranges. Check zero, one, four and five weights in N5MPTest. |
+| common/hud/HudColor.h | TextColorEscape reaches HudColorMP from all four Classic painters. Check H14MPTest. |
+| jk3/ai/Capture.h | Both Academy modes validate joints and release clearance, Wampa poses and dead Rancor drops. Check N15CaptureTest. Galak Muzzle also reaches the shared bone and joint lookup in Outcast SP. |
+| jk3mp/ai/Capture.h | RancorReplicaHolderJK3MP rejects missing or stale victim bindings before the camera follows the holder. Check X53SharedTest. |
+
+Run `python tools/jkx/cleanup_clones.py` with the gameplay inventory parser dependencies. Every 80-token window is checked, including repeated seeds. The script reproduced 10,020 original definitions and 4 exact, 15 fragment and 6 renamed pairs. The current 10,025 definitions yield 2 exact, 5 fragment and 6 renamed pairs. The local report at `.tmp/sourcemap/cleanup-clones.json` lists individual symbols. These counts use the CL0 parser and differ from the full gameplay index.
+
+* Retain the distinct shader and roster eligibility checks. Weapon and Bryar raise still match, with two matching Baton fragments. Keep SDK state hooks and weapon playback local around the shared phase timing.
+* Keep campaign sensing and arena acquisition independent after the bounds query. Keep shadow and scorch projection limits separate. Vote and storage widgets share field reads but differ in focus and fallback.
+* Retain three Save and Restore pairs, FastAim and Duration, and the initial drain and enhancement writers. The writers share the delivery envelope but have different payloads. The additional renamed pair is ReconcileCharge. ChargeUpdate already owns acceptance and cancellation, while CancelTrigger and CancelCharge have different effects.
+
+All thirteen CL3 names including VehicleVariant are absent from production and native fixtures. The lexical sweep found zero single-mention leads under the original threshold and the same 35 literal writes across 28 reviewed keys. Retain the CL2 dynamic, diagnostic and script exceptions. No gameplay or runtime verification credit follows from these counts.
+
+Revision 665 (0d5d78a) reviewed 23 mappings with changes, including 36 added endpoints. Eight dependency checks kept their existing verdicts. Fresh diagnostics for Player and SaberMoveController, the Release build, saber sweep, combat policy and JK2MP crosswalk passed. CL11 still owns live replay, save continuation and presentation checks.
