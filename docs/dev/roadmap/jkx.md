@@ -2674,9 +2674,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule eea36d8ded5bf9132cf0c09a2f03e23d19c2af3fad85f5262a5158a6d7a7dbce -->
+<!-- XL schedule 6a62dc6598298bebed7ac10f1a13085b614df95cd4a0042fadffb614997f7844 -->
 
-XL0 found 102 actionable outcomes in 12 batches, 67 blocked and 117 inactive. The placement review covers 10,008 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
+XL0 found 101 actionable outcomes in 12 batches, 67 blocked and 117 inactive. The placement review covers 10,010 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2690,8 +2690,8 @@ XL0 found 102 actionable outcomes in 12 batches, 67 blocked and 117 inactive. Th
 | XL8 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL9 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
 | XL10 | death | Damage feedback and corpse poses | pose | 0 | 0 | 2 | 1 | 0 | 17 | 45 |
-| XL11 | world | Scene submission, submaps and weather | — | 0 | 0 | 1 | 2 | 6 | 13 | 0 |
-| XL12 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
+| XL11 | world | Scene submission, submaps and weather | — | 0 | 0 | 1 | 1 | 6 | 13 | 0 |
+| XL12 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 45 |
 
 Held-only groups equip (1), preview (1), join (1), match (1), siege (2), actor (1), duel (3), droid (12), capture (3), mech (6), mount (5), mounted-fire (8), view (4), volumes (3).
 
