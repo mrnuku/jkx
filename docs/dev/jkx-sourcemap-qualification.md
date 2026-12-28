@@ -429,6 +429,13 @@ Qualification is in progress. These checks cover current builds only. Save and n
 
 - [Academy vehicle transfer](jkx-vehicle-source-inventory.md#xc11-restored-swoop-transfer) passed on the staged Vulkan course. A save taken during left boarding resumed the paired throw and yielded one terminal pilot pose.
 - [Delayed arena peers](jkx-systems-source-inventory.md#xc11-late-arena-settings) passed on FFA Raven and FFA2 with the same module. The Academy arena script fixture also produced BOUND, REUSED, DELAYED, USE and CHILD in order via the server runner. This checks callback execution independently of remote playback.
+- On the same build, the Pit X-wing probe retained one attachment across five samples, accelerated from 120 to 800, banked and spent one shot (999 to 998) before exiting once. On Yavin1b, the scripted feint and cancellation produced zero horizontal displacement. Push and Pull moved the player by +22.386 and −46.933 units along X with distinct caster attribution.
+
+### Full register gate
+
+The complete resolver pass started on revision 621 before the restored gait fix. Of 13,871 targets, 6,012 were unchanged, 7,599 relocated, 241 modified, 14 extracted and five missing. Of the 260 direct exceptions, 220 changed dependency lists alone. Review the direct edges before evaluating propagated findings. These counts describe mapping drift, not gameplay regressions. The run also held the old IK inventory at line 567. The refreshed inventory resolves the function at line 629. The focused revision 631 report includes the gait changes but cannot certify the full register. Recheck the affected mappings and repeat the final gate on a stable tree.
+
+### Earlier grouped evidence
 
 - The Release build at gameplay revision b78f44398 matched the staged game DLL (`cd150eb197977b75a93c2dcd8bee44668c7cab55877bb5ad98edcbae271b5bc1`). Native combat, saber sweep, RBSP, Raven text, BSE particle math and ordering, UI scene, blocker, finding and XL fixtures passed. Rechecked ownership and SDL binding checks after fixture corrections. The retained UI gate reported 2,488 checks and SDL coalescing rejected all nine mutants. This gives no controller hardware credit.
 - Vulkan with isolated profiles exercised [campaign settings](jkx-systems-source-inventory.md#xc11-campaign-settings) across Kejim Post, Yavin1b, Pit, save/load and restart. Pit and Yavin1b delivered the bound, reused, delayed, use and child callbacks around reload. Three samples per player run showed 250 units/s for single, dual and staff with their corresponding leg clips. Outcast walk measured 126 and the tested Outcast and Academy attacks measured 212.
