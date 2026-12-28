@@ -246,7 +246,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false, bool noSelfShadow = false,
 							bool vertexColorIsWhite = false, bool staticModel = false, bool customizable = false,
 							bool *terrainBlend = NULL, const float *brushVertexLight = NULL, bool remotePortal = false,
-							float *flareRadius = NULL ) {
+							float *flareRadius = NULL, idDict *terrainImages = NULL ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
@@ -483,9 +483,24 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	idList<byte>		  mountedSkinPixels;
 	int					  mountedWidth	= 0;
 	int					  mountedHeight = 0;
+	// A terrain transition and its two neighbors sample the same winning
+	// PK3 images. Reuse the published paths so texture residency and any
+	// generated lighting maps are shared across the material boundary.
+	const bool shareTerrain = terrainImages && !rendererDefault && !layers && !materialVideo &&
+							  ( plan.terrainBlend || ( plan.stages.Num( ) == 1 && plan.stages[ 0 ].diffuse &&
+													   imageCount == 1 && !plan.stages[ 0 ].inverseAlphaEmission ) ) &&
+							  source.FindDirective( shader, -1, "q3map_tcgen" ) >= 0;
 	for ( int i = 0; i < images.Num( ) && success; ++i ) {
 		if ( images[ i ].builtin ) {
 			continue;
+		}
+		if ( shareTerrain ) {
+			const char *published = terrainImages->GetString( images[ i ].name );
+			if ( *published ) {
+				paths[ i ] = published;
+				outputs.RemoveIndex( created );
+				continue;
+			}
 		}
 		if ( rendererDefault ) {
 			academyDefaultPixels_t pixels;
@@ -706,6 +721,13 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	if ( plan.sourceFlare[ 0 ] != '\0' ) {
 		common->Printf( "jkxQ3Convert: %s records flare '%s'; native flare rendering is unimplemented\n",
 						nativeName.c_str( ), plan.sourceFlare );
+	}
+	if ( shareTerrain ) {
+		for ( int i = 0; i < images.Num( ); ++i ) {
+			if ( !images[ i ].builtin ) {
+				terrainImages->Set( images[ i ].name, paths[ i ] );
+			}
+		}
 	}
 	owned.Resize( owned.Num( ) + outputs.Num( ) );
 	for ( int i = 0; i < outputs.Num( ); ++i ) {

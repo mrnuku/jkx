@@ -11,11 +11,18 @@ namespace {
 // establish exposed metal. Never infer a finish from a generated output stem.
 static const char *GeneratedProfile( const shaderView_t &source, const materialPlan_t &plan ) {
 	if ( plan.translucent || plan.sourceSky || plan.sourceForcefield || plan.sourcePortal || plan.sourceSprite ||
-		 plan.stages.Num( ) != 1 || plan.stages[ 0 ].video || plan.stages[ 0 ].frameCount != 1 ||
-		 !plan.stages[ 0 ].diffuse || plan.sourceWaveDeform || plan.stages[ 0 ].tintMask ||
-		 plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].glow || plan.stages[ 0 ].modifierCount ||
-		 plan.stages[ 0 ].environment || plan.sourceFog ) {
+		 plan.stages.Num( ) != ( plan.terrainBlend ? 2 : 1 ) || plan.stages[ 0 ].video ||
+		 plan.stages[ 0 ].frameCount != 1 || !plan.stages[ 0 ].diffuse || plan.sourceWaveDeform ||
+		 plan.stages[ 0 ].tintMask || plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].glow ||
+		 plan.stages[ 0 ].modifierCount || plan.stages[ 0 ].environment || plan.sourceFog ) {
 		return NULL;
+	}
+	if ( plan.terrainBlend ) {
+		const materialStage_t &layer = plan.stages[ 1 ];
+		if ( !layer.diffuse || layer.video || layer.frameCount != 1 || layer.tintMask ||
+			 layer.alphaTest != MATERIAL_ALPHA_NONE || layer.glow || layer.modifierCount || layer.environment ) {
+			return NULL;
+		}
 	}
 	if ( plan.sourceMaterial > 0 ) {
 		// Indexed in RavenMaterialId order. Glass and water retain their authored response.
@@ -1942,7 +1949,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	}
 	// Editable brush faces have no BSP lighting samples. Let native lights
 	// illuminate the base texture once. Keep exact colors and terrain masks.
-	if ( settings.brushBlendWeights && plan.sourceNoLightmap && !plan.terrainBlend && kept > 0 ) {
+	// Projected single-layer terrain can omit q3map_nolightmap. Its vertex RGB
+	// is baked illumination too. Only the two-layer material consumes the mask.
+	if ( settings.brushBlendWeights && ( plan.sourceNoLightmap || ( projected && kept == 1 ) ) && !plan.terrainBlend &&
+		 kept > 0 ) {
 		materialStage_t &base = plan.stages[ 0 ];
 		if ( base.diffuse && base.blend == MATERIAL_OPAQUE && base.sourceVertexLighting &&
 			 base.alphaTest == MATERIAL_ALPHA_NONE && !base.depthWrite ) {
@@ -2020,6 +2030,19 @@ bool PlanImplicitMaterial( const char *image, const materialSettings_t &settings
 	plan.approximations = 1;
 	plan.valid			= true;
 	return true;
+}
+
+static void WriteNativeSpecular( materialWriter_t &out, const materialPlan_t &plan, const char *mask ) {
+	out.Text( "{\nblend specularmap\n" );
+	out.Text( mask );
+	out.Text( "map _white\n" );
+	const char *components[ 3 ] = { "red ", "green ", "blue " };
+	for ( int channel = 0; channel < 3; ++channel ) {
+		out.Text( components[ channel ] );
+		out.Scalar( plan.specularColor[ channel ] );
+		out.Text( "\n" );
+	}
+	out.Text( "}\n" );
 }
 
 static bool WriteMaterialDeclaration( const shaderView_t &source, const materialPlan_t &plan, const char *nativeName,
@@ -2418,15 +2441,9 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 	if ( texturedSpecular || ( UsesDetentionPanelMask( source, plan.sourceShader ) && !plan.nativeSpecular ) ) {
 		out.Text( "bumpmap _flat\n" );
 	}
-	if ( plan.nativeSpecular ) {
-		out.Text( "bumpmap _flat\n{\nblend specularmap\nmap _white\n" );
-		const char *components[ 3 ] = { "red ", "green ", "blue " };
-		for ( int channel = 0; channel < 3; ++channel ) {
-			out.Text( components[ channel ] );
-			out.Scalar( plan.specularColor[ channel ] );
-			out.Text( "\n" );
-		}
-		out.Text( "}\n" );
+	if ( plan.nativeSpecular && !plan.terrainBlend ) {
+		out.Text( "bumpmap _flat\n" );
+		WriteNativeSpecular( out, plan, "" );
 	}
 	imageOffset = cubeImages;
 	for ( int i = 0; i <= plan.stages.Num( ); ++i ) {
@@ -2468,6 +2485,12 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 			break;
 		}
 		const materialStage_t &stage = plan.stages[ i ];
+		// Native interactions share one vertex-color mode for diffuse and
+		// specular. A single unmasked highlight would also unmask the last
+		// diffuse stage, adding a whole second texture at the terrain edge.
+		if ( plan.terrainBlend ) {
+			out.Text( "bumpmap _flat\n" );
+		}
 		for ( int frame = 0; frame < stage.frameCount; ++frame ) {
 			if ( !Poll( source, settings, diagnostic, -1 ) ) {
 				return false;
@@ -2582,7 +2605,7 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 			if ( stage.clamp ) {
 				out.Text( "clamp\n" );
 			}
-			if ( stage.vertexColor && !settings.vertexColorIsWhite ) {
+			if ( stage.vertexColor && ( plan.terrainBlend || !settings.vertexColorIsWhite ) ) {
 				out.Text( "vertexColor\n" );
 			}
 			if ( stage.inverseVertexColor ) {
@@ -2708,6 +2731,9 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 				out.Text( resolvedImages[ imageOffset++ ] );
 			}
 			out.Text( invertCutout ? "\" )\n}\n" : "\"\n}\n" );
+		}
+		if ( plan.terrainBlend && plan.nativeSpecular ) {
+			WriteNativeSpecular( out, plan, stage.inverseVertexColor ? "inverseVertexColor\n" : "vertexColor\n" );
 		}
 	}
 

@@ -697,6 +697,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		exported.SetNum( library.Count( ) );
 		shaderView_t		  implicitSource;
 		idList<unsigned char> implicitBytes;
+		idDict				  terrainImages;
 		for ( int i = 0; i < exported.Num( ); ++i ) {
 			exported[ i ] = -1;
 		}
@@ -855,7 +856,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			const uint64_t		 selectedMemory =
 				file != NULL ? file->view.MemoryBytes( ) + uint64_t( file->bytes.NumAllocated( ) ) : 0;
 			const uint64_t		 other = baseHeld + exportTableBudget + PathMemory( owned ) + nameStorage + keyStorage +
-										 library.MemoryBytes( ) - selectedMemory;
+										 library.MemoryBytes( ) - selectedMemory + terrainImages.Allocated( );
 			const idStr			 materialStem = idStr( stem ) + va( "_m%d", i );
 			success							  = ExportMaterial(
 				assets, file != NULL ? file->view : implicitSource, file != NULL ? file->bytes : implicitBytes,
@@ -865,7 +866,8 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				vertexAlphaProof[ i ] == SCENE_ALPHA_OPAQUE || vertexAlphaProof[ i ] == SCENE_RGBA_WHITE,
 				boundWorldMirror, false, brushWorld && vertexAlphaProof[ i ] == SCENE_RGBA_WHITE, false, false,
 				brushWorld ? &terrainBlends[ i ] : NULL,
-				brushWorld && vertexLighting[ i ].count ? vertexLighting[ i ].rgb : NULL, portal.entity >= 0 );
+				brushWorld && vertexLighting[ i ].count ? vertexLighting[ i ].rgb : NULL, portal.entity >= 0, NULL,
+				brushWorld ? &terrainImages : NULL );
 			if ( success && portal.entity >= 0 ) {
 				for ( int portalIndex = 0; portalIndex < portals.Num( ); ++portalIndex ) {
 					const mapPortal_t &otherPortal = portals[ portalIndex ];
@@ -892,6 +894,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 								 file != NULL ? file->source.name : shader.name );
 			}
 		}
+		terrainImages.Clear( );
 		if ( success && isArena ) {
 			success =
 				ExportArenaRemaps( bsp, stem, assets, library, names, remaps,

@@ -1694,13 +1694,32 @@ int MaterialFixtures( ) {
 	Check( strstr( terrainText, "inverseVertexColor" ) && strstr( terrainText, "\nvertexColor\n" ),
 		   "terrain material lost blend weights" );
 	const unsigned char snowBlend[] =
-		"textures/test/snow {\nq3map_texturesize 512 512\nq3map_tcGen ivector ( 512 0 0 ) ( 0 512 0 )\n"
+		"textures/test/snow {\nq3map_material snow\nq3map_texturesize 512 512\nq3map_tcGen ivector ( 512 0 0 ) ( 0 512 "
+		"0 )\n"
 		"{ map a rgbGen vertex alphaGen vertex }\n"
 		"{ map b rgbGen vertex alphaGen vertex blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA }\n}";
 	Check( source.Open( snowBlend, sizeof( snowBlend ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   plan.terrainBlend && plan.stages.Num( ) == 2 && !plan.stages[ 0 ].vertexColor &&
 			   plan.stages[ 0 ].inverseVertexColor && plan.stages[ 1 ].vertexColor && plan.stages[ 1 ].diffuse,
 		   "Projected terrain without a lightmap lost complementary vertex weights" );
+	settings.vertexColorIsWhite = true;
+	materialFile_t snowLayers;
+	Check( WriteMaterial( source, plan, "textures/test/snow", images, 2, snowLayers, settings, diagnostic ),
+		   "projected snow material export failed" );
+	settings.vertexColorIsWhite = false;
+	snowLayers.bytes.Append( 0 );
+	const char *snowText  = reinterpret_cast<const char *>( snowLayers.bytes.Ptr( ) );
+	const char *lower	  = strstr( snowText, "bumpmap _flat\n{\nblend diffusemap\ninverseVertexColor\n" );
+	const char *lowerSpec = lower ? strstr( lower, "blend specularmap\ninverseVertexColor\n" ) : NULL;
+	const char *upper	  = lowerSpec ? strstr( lowerSpec, "bumpmap _flat\n{\nblend diffusemap\nvertexColor\n" ) : NULL;
+	Check( strstr( snowText, "pbrProfile soil\n" ) && upper && strstr( upper, "blend specularmap\nvertexColor\n" ),
+		   "snow interaction groups must weight diffuse and specular identically" );
+	const unsigned char singleSnow[] =
+		"textures/test/plain {\nq3map_texturesize 512 512\nq3map_tcGen ivector ( 512 0 0 ) ( 0 512 0 )\n"
+		"{ map a rgbGen vertex alphaGen vertex }\n}";
+	Check( source.Open( singleSnow, sizeof( singleSnow ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   !plan.terrainBlend && !plan.stages[ 0 ].vertexColor && !plan.stages[ 0 ].inverseVertexColor,
+		   "Single-layer terrain applied the neighboring blend mask to its diffuse lighting" );
 	const unsigned char litBrush[] =
 		"textures/stone {\nq3map_nolightmap\n{\nmap a.tga\nrgbGen vertex\n}\n}\n"
 		"textures/paint {\nq3map_nolightmap\n{\nmap a.tga\nrgbGen exactVertex\n}\n}\n"
