@@ -5827,6 +5827,15 @@ void idFileSystemLocal::TouchFile_f( const idCmdArgs &args ) {
 
 	f = fileSystemLocal.OpenFileRead( args.Argv( 1 ) );
 	if ( f ) {
+		if ( fs_debug.GetInteger( ) > 1 ) {
+			// Compare the opened stream with the metadata-only lookup used by
+			// generated caches. Both must resolve the same loose file or pak member.
+			ID_TIME_T stamp = FILE_NOT_FOUND_TIMESTAMP;
+			const int size	= fileSystemLocal.ReadFileContentStamp( args.Argv( 1 ), NULL, &stamp );
+			common->Printf( "touchFile source=%s size=%d stamp=%lld probeSize=%d probeStamp=%lld\n", f->GetFullPath( ),
+							f->Length( ), static_cast<long long>( f->ContentStamp( ) ), size,
+							static_cast<long long>( stamp ) );
+		}
 		fileSystemLocal.CloseFile( f );
 	}
 }
