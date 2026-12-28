@@ -61,7 +61,7 @@ constexpr bool BackwardGaitJK3MP( bool command, int forward, bool retreat, bool 
 constexpr const char *HumanoidGaitJK3MP( bool running, bool backward, bool crouched, bool fixed, bool saber, bool melee,
 										 int style, int holstered, bool speed ) {
 	if ( crouched ) {
-		return CrouchClipJK3( true, true, backward );
+		return HumanoidCrouchClip( true, true, backward );
 	}
 	// Partially holstered pairs use the single-blade cycle. Even a
 	// fully ignited pair runs backwards with RUNBACK2 in codemp.

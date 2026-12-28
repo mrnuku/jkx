@@ -1,5 +1,11 @@
 # Outcast and JKX non-Jedi NPC function and variable crosswalk
 
+## XC11 scripted crouch
+
+Both SP versions of `NPC_ApplyScriptFlags` request crouching during movement. `PM_Footsteps` selects crouch travel and holds a finite idle pose. JKX keeps Q4 hull checks, channel blending and animation execution. The scripted-leg guard from b88e983b5f also skipped reselecting a walking navigation actor when only its stance changed. The Kejim probe stayed upright for the entire crouch request in both campaigns. Outcast Luke additionally lacked a crouch alias even though his clip bank contained the original walks and held idle.
+
+Reselect idle or moving legs during a campaign NAVGOAL only when navigation owns them. Keep explicit actions and disabled channels intact. Outcast Jedi retain available aliases and can use their lumbar rig's library otherwise. Academy retains its existing clip selection including the arena idle. In-place campaign crouch walks now consume steering on both titles. Direct control holds the finite pose but cycles an authored idle alias. Academy arena gait keeps the same lookup under the shared name. Outcast arena has no such NPC consumer. This does not change player Force launch, creature pain arbitration, snapshots or save records.
+
 ## XC1 closure checks
 
 Track gait phase and ankle contact independently from sound. A remote start timestamp cannot prove a planted foot. Keep the operator eligibility test independent from the ordinary infantry duel gate. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).

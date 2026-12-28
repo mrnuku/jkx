@@ -134,17 +134,17 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	// PmoveSingle suppresses a stalled stride after movement. Keep submitting
 	// steering even when Legs_Idle no longer supplies a translating clip.
 	bool idleStride = false;
-	bool crouchStride  = false;
+	const char *clip	   = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	const bool	crouchStride =
+		!arena && move.fl.crouching &&
+		( !idStr::Cmp( clip, "BOTH_CROUCH1WALK" ) || !idStr::Cmp( clip, "BOTH_CROUCH1WALKBACK" ) );
 	bool retreatStride = false;
 	if ( campaign ) {
-		const char *clip	 = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 		const bool	wasIdle	 = spawnArgs.GetBool( "gaitStalled" );
 		const bool	idle	 = !idStr::Cmpn( clip, "idle", 4 ) || !idStr::Cmpn( clip, "BOTH_STAND", 10 );
 		// PM_Footsteps also drops the movement pose while crouched or
 		// backing up. Its crouch idle is a held frame, not a walk cycle.
-		const bool duckIdle = move.fl.crouching && !idStr::Cmp( clip, jkx::CrouchClipJK3( false, false, false ) );
-		crouchStride  = move.fl.crouching &&
-						( !idStr::Cmp( clip, "BOTH_CROUCH1WALK" ) || !idStr::Cmp( clip, "BOTH_CROUCH1WALKBACK" ) );
+		const bool duckIdle	 = move.fl.crouching && !idStr::Cmp( clip, jkx::HumanoidCrouchClip( false, false, false ) );
 		retreatStride = move.idealDirection == MOVEDIR_BACKWARD && jkx::BackwardSaberGaitJK3SP( clip );
 		const bool	forward	 = move.moveCommand == MOVE_TO_ENEMY || move.moveCommand == MOVE_TO_ENTITY ||
 							   move.moveCommand == MOVE_TO_POSITION || move.moveCommand == MOVE_TO_POSITION_DIRECT;
@@ -180,9 +180,7 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 			}
 			return false;
 		}
-		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-		// Academy's native crouch cycles are in-place. Keep steering
-		// independent of their displacement-calibrated playback rate.
+		// PM_WalkMove supplies travel for in-place crouch cycles in both campaigns.
 		if ( !mineGait && !idleStride && !crouchStride && !( retreatStride && !aifl.action && !aifl.scripted ) &&
 			 delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
 			// NPC_BSCinematic can watch someone other than the goal. The
@@ -191,8 +189,8 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 				 move.idealDirection != MOVEDIR_BACKWARD ) {
 				return false;
 			}
-			if ( idStr::Icmp( legs, "BOTH_WALKBACK1" ) && idStr::Icmp( legs, "BOTH_RUNBACK1" ) &&
-				 !( campaign && IsType( jkxJedi::Type ) && jkx::BackwardSaberGaitJK3SP( legs ) ) ) {
+			if ( idStr::Icmp( clip, "BOTH_WALKBACK1" ) && idStr::Icmp( clip, "BOTH_RUNBACK1" ) &&
+				 !( campaign && IsType( jkxJedi::Type ) && jkx::BackwardSaberGaitJK3SP( clip ) ) ) {
 				return false;
 			}
 		}

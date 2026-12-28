@@ -1811,7 +1811,13 @@ void idAI::SetCombatPointCrouch( bool enabled ) {
 	spawnArgs.Delete( "crouch_pending_stand" );
 	spawnArgs.SetBool( "crouched", enabled );
 	move.fl.crouching = enabled;
-	if ( !aifl.scripted && !aifl.action && !legsAnim.Disabled( ) ) {
+	// Both campaigns apply SCF_CROUCHED on the way to a NAVGOAL. Changing
+	// stance does not change run state for a walker, so reselect its legs
+	// here without interrupting an authored pose or the navigation task.
+	const bool navLegs = !gameLocal.isMultiplayer && IsType( jkxNPC::Type ) && spawnArgs.GetBool( "navgoal_combat" ) &&
+						 ( legsAnim.GetStateThread( ).CurrentStateIs( "Legs_MoveThink" ) ||
+						   legsAnim.GetStateThread( ).CurrentStateIs( "Legs_Idle" ) );
+	if ( ( !aifl.scripted || navLegs ) && !aifl.action && !legsAnim.Disabled( ) ) {
 		SetAnimState( ANIMCHANNEL_LEGS, move.fl.moving && CanMove( ) ? "Legs_Move" : "Legs_Idle", 4 );
 	}
 }

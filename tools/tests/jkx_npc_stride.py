@@ -8,6 +8,11 @@ import statistics
 from jkx_player_gait import PROFILE, ROOT, RUNTIME, native_run
 
 
+# Allow for the travel lost during 84 half-speed ticks, then sample the
+# return to idle. The crouch command and clearance windows stay fixed.
+CONTACT_TICKS = 255 + (132 - 48) // 2
+
+
 def trial(model, walk, lit, contacts=False):
     goal = "walkgoal" if walk else "rungoal"
     yield f"echo STRIDECASE_{model}_{goal}_{lit}"
@@ -19,7 +24,7 @@ def trial(model, walk, lit, contacts=False):
         yield f"""script '$probe.jkxSetActor("SET_{field}", {value})'"""
     yield "waitMsec 200"
     yield f"""script '$probe.jkxStartNavGoal("{goal}")'"""
-    for tick in range(255):
+    for tick in range(CONTACT_TICKS if contacts else 255):
         if contacts and tick in (48, 132):
             yield f"""script '$probe.jkxSetActor("SET_CROUCHED", {int(tick == 48)})'"""
         yield "wait 1"
@@ -111,10 +116,11 @@ def stance_windows(frames):
 def measure(log, clip, speed, period, contacts=False):
     if contacts:
         frames = log.split("gaitBlend actor=probe ")[1:]
-        assert len(frames) == 255, len(frames)
+        assert len(frames) == CONTACT_TICKS, len(frames)
         poses = [re.search(r"legs=(\S+)", frame)[1] for frame in frames]
         assert clip in poses[:48] and clip in poses[132:] and poses[-1] == "idle", poses
-        assert any("crouch" in pose.lower() for pose in poses[48:132]), poses
+        assert all(pose in ("BOTH_CROUCH1WALK", "crouch_walk") for pose in poses[56:132]), poses[48:132]
+        assert "JKX_CROUCH_ANIMATION_UNAVAILABLE" not in log
         print(log.splitlines()[0])
         stance_windows([(int(frame.split()[0].split("=")[1]), frame) for frame in frames])
         for side in (1, 2):
@@ -225,6 +231,7 @@ if __name__ == "__main__":
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", "gaitlane",
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                          "+set", "r_borderless", "0", "+set", "r_borderlessDefaultMigrated", "1",
                           "+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+exec", cfg], 480,
                          visible=True, render_api="vulkan")
     for case, segment in zip(cases, log.split("STRIDECASE_")[1:], strict=True):

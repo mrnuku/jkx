@@ -1,9 +1,16 @@
 #include "src/game/jkx/ai/Locomotion.h"
 
-static_assert( ArenaClipEquals( jkx::CrouchClipJK3( false, false, false ), "BOTH_CROUCH1" ) );
-static_assert( ArenaClipEquals( jkx::CrouchClipJK3( true, false, true ), "BOTH_CROUCH1IDLE" ) );
-static_assert( ArenaClipEquals( jkx::CrouchClipJK3( false, true, false ), "BOTH_CROUCH1WALK" ) );
-static_assert( ArenaClipEquals( jkx::CrouchClipJK3( true, true, true ), "BOTH_CROUCH1WALKBACK" ) );
+static_assert( jkx::UseCrouchLibrary( false, false, true, false ) );
+static_assert( !jkx::UseCrouchLibrary( false, false, true, true ) );
+static_assert( !jkx::UseCrouchLibrary( false, false, false, false ) );
+static_assert( !jkx::UseCrouchLibrary( false, true, true, false ) );
+static_assert( jkx::UseCrouchLibrary( true, false, true, false ) );
+static_assert( jkx::UseCrouchLibrary( true, true, false, true ) );
+static_assert( ArenaClipEquals( jkx::HumanoidCrouchClip( false, false, false ), "BOTH_CROUCH1" ) );
+static_assert( ArenaClipEquals( jkx::HumanoidCrouchClip( true, false, true ), "BOTH_CROUCH1IDLE" ) );
+static_assert( ArenaClipEquals( jkx::HumanoidCrouchClip( false, true, false ), "BOTH_CROUCH1WALK" ) );
+static_assert( ArenaClipEquals( jkx::HumanoidCrouchClip( false, true, true ), "BOTH_CROUCH1WALKBACK" ) );
+static_assert( ArenaClipEquals( jkx::HumanoidCrouchClip( true, true, true ), "BOTH_CROUCH1WALKBACK" ) );
 static_assert( jkx::DuckWishSpeed( 300, 300, true, true ) == 150 );
 static_assert( jkx::DuckWishSpeed( 60, 300, true, true ) == 60 );
 static_assert( jkx::DuckWishSpeed( 300, 300, false, true ) == 300 );

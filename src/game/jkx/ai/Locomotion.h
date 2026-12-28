@@ -12,9 +12,15 @@ constexpr bool QuietGaitTickJK3SP( int now, int elapsed ) {
 	return elapsed > 0 && ( now < elapsed || now / 50 != ( now - elapsed ) / 50 );
 }
 
-// PM_Footsteps holds the last crouch frame in the campaign. The arena
-// requests a distinct idle clip. Both use the same walking directions.
-constexpr const char *CrouchClipJK3( bool arena, bool moving, bool backward ) {
+// Outcast's original model declarations may already have a dedicated
+// crouch cycle. Use the duelist's shared library when the alias is absent.
+constexpr bool UseCrouchLibrary( bool academy, bool arena, bool jedi, bool alias ) {
+	return academy || ( !arena && jedi && !alias );
+}
+
+// PM_Footsteps holds the last crouch frame in both campaigns. Academy
+// arena requests a distinct idle clip. All use the same walking directions.
+constexpr const char *HumanoidCrouchClip( bool arena, bool moving, bool backward ) {
 	if ( moving ) {
 		return backward ? "BOTH_CROUCH1WALKBACK" : "BOTH_CROUCH1WALK";
 	}

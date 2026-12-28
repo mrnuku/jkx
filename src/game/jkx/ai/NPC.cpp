@@ -1687,7 +1687,7 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool 
 	if ( !paused && !throwing && !held && anim ) {
 		if ( legs.AnimNum( ) != anim ) {
 			const int blend = GaitBlendTime( ANIMCHANNEL_LEGS, animator.GetAnim( anim ), 100 );
-			if ( academy && duckClip && !moving ) {
+			if ( duckClip && !moving && idStr::Cmp( duckClip, "crouch_idle" ) ) {
 				animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
 			} else {
 				animator.CycleAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
@@ -2447,8 +2447,12 @@ bool jkxNPC::AcademyBehavior( ) const {
 
 const char *jkxNPC::CrouchClip( bool moving, bool backward ) {
 	const char *clip = moving ? ( backward ? "crouch_walk_backwards" : "crouch_walk" ) : "crouch_idle";
-	if ( GetGameTitle( ) == jkx::GAME_JK3 && animator.GetJointHandle( "lower_lumbar" ) != INVALID_JOINT ) {
-		clip = jkx::CrouchClipJK3( gameLocal.isMultiplayer, moving, backward );
+	const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
+	if ( ( academy || GetGameTitle( ) == jkx::GAME_JK2 ) &&
+		 animator.GetJointHandle( "lower_lumbar" ) != INVALID_JOINT &&
+		 jkx::UseCrouchLibrary( academy, gameLocal.isMultiplayer, IsType( jkxJedi::Type ),
+								!academy && HasAnim( ANIMCHANNEL_LEGS, clip ) ) ) {
+		clip = jkx::HumanoidCrouchClip( gameLocal.isMultiplayer, moving, backward );
 	}
 	return HasAnim( ANIMCHANNEL_LEGS, clip ) ? clip : NULL;
 }
