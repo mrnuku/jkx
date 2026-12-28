@@ -231,7 +231,7 @@ struct CVarSystem {
 // The sound system's devices, as the stock AUDIO page lists them.
 static idStr audioDeviceNames, audioDeviceValues;
 static void BuildMainMenuAudioDeviceChoices(idStr& names, idStr& values) { names = audioDeviceNames; values = audioDeviceValues; }
-typedef void* HandleGuiCommand_t;
+typedef const char* (*HandleGuiCommand_t)(const char*);
 // Retained documents are the .rui ones (UI_IsRetainedPath).
 static bool UI_IsRetainedPath(const char* path) {
     const std::string name = path ? path : "";
@@ -374,14 +374,14 @@ struct LanguageDict {
         if (!std::strcmp(key, "#str_90000582")) return "Outcast mastery 1";
         if (!std::strcmp(key, "#str_90000588")) return "Outcast mastery 7";
         if (!std::strcmp(key, "#str_91205161")) return "Academy mastery 7";
+        if (!std::strcmp(key, "#str_91210989")) return "%d server%s found with player %s";
+        if (!std::strcmp(key, "#str_90070981")) return "%d servidor%es con %s";
         if (!std::strncmp(key, "#str_900709", 11)) return "Outcast option";
         if (!std::strncmp(key, "#str_912109", 11)) return "Academy option";
         if (!std::strcmp(key, "#str_91209606")) return "Duel";
         if (!std::strcmp(key, "#str_91209607")) return "Power Duel";
         if (!std::strcmp(key, "#str_90069604")) return "Holocron FFA";
         if (!std::strcmp(key, "#str_90069605")) return "Jedi Master";
-        if (!std::strcmp(key, "#str_91210989")) return "%d server%s found with player %s";
-        if (!std::strcmp(key, "#str_90070981")) return "%d servidor%es con %s";
         if (!std::strcmp(key, "#str_90069610")) return "Capture the Ysalamiri";
         if (!std::strcmp(key, "#str_91209609")) return "Siege";
         if (!std::strcmp(key, "#str_91209617")) return "Academy Duel Limit";
@@ -849,8 +849,12 @@ struct CampaignSoundWorld {
     std::vector<std::string> sounds;
     void PlayShaderDirectly(const char* shader) { sounds.push_back(shader); }
 };
+#include "src/framework/jkx/MenuState.h"
+struct backgroundDownload_t;
+enum msgBoxType_t : int;
 class idSessionLocal {
 public:
+#include "src/framework/jkx/MenuMethods.inl"
     CampaignSoundWorld* menuSoundWorld = nullptr;
     idUserInterface *guiActive = nullptr, *guiMainMenu = nullptr, *guiTest = nullptr;
     idUserInterface *guiRetainedHome = nullptr, *guiRetainedTitle = nullptr, *guiRetainedPause = nullptr, *guiRetainedPauseStrogg = nullptr;
@@ -915,8 +919,6 @@ public:
     // The Load Game page.
     idUserInterface *guiRetainedLoad = nullptr, *retainedPageHome = nullptr, *retainedPagePending = nullptr;
     int retainedPageAt = 0; bool retainedPageReturn = false;
-    idStr retainedLoadCheckpoint;
-    idDict retainedClassicStamps;
     idStrList retainedLoadSlots, retainedLoadNames, retainedLoadLocations; int retainedSaveGeneration=0; idList<ID_TIME_T> retainedLoadTimes; int retainedLoadFirst = 0, retainedLoadSelected = -1;
     bool BeginRetainedPage(const char*); void UpdateRetainedPage(); void ReturnRetainedPage(); void ReturnRetainedSinglePlayerHome();
     void BuildRetainedSaveList(idUserInterface*, int); bool RefreshRetainedSaveList(idUserInterface*, const char*);
@@ -925,7 +927,7 @@ public:
     void PublishRetainedLoadSave(idUserInterface*, const char*); void HandleRetainedLoadRequest(idUserInterface*, const char*);
     // The Save Game page, which shares the list. SaveGame saves under a name,
     // the newest save, or refuses while saveRefuses is set.
-    idUserInterface* guiRetainedSave = nullptr; idStr retainedSaveTarget, retainedSaveSuggestion;
+    idUserInterface* guiRetainedSave = nullptr; idStr retainedSaveTarget;
     bool RetainedPageActive() const; void PublishRetainedSavePage(idUserInterface*, int); void PublishRetainedSaveSelection(idUserInterface*, bool);
     void HandleRetainedSaveRequest(idUserInterface*, const char*); bool RetainedSaveGame(idUserInterface*, const char*);
     std::vector<std::string> savedGames; bool saveRefuses = false, objectiveFailed = false;
@@ -1115,8 +1117,6 @@ public:
     bool StartCampaignChapter(int chapter) { chapterStarts.push_back(chapter); return chapter >= 0; }
     void UpdateRetainedHome(); bool RetainedHomeInputBlocked() const; void RetainedHomeFrameEvent();
     void HandleRetainedSessionRequest(idUserInterface*, const char*);
-    void OpenClassicArenaPage(const idStr&);
-    void OpenClassicCampaignPage(int, const idStr&);
     void OpenCampaignSelector(bool, bool = false, bool = false);
     std::vector<std::string> selected; int menus = 0;
     int starts = 0;
@@ -1162,6 +1162,11 @@ static struct {
 '''
 
 MAIN = r'''
+static std::vector<std::string> parentCommands;
+static const char* ParentCommand(const char* command) {
+    parentCommands.emplace_back(command);
+    return "";
+}
 static const char* const DOCUMENTS[] = {"guis/menu/title.rui", "guis/menu/pause.rui", "guis/menu/pause_strogg.rui", "guis/loading/loading.rui",
     "guis/menu/singleplayer.rui", "guis/menu/campaigns.rui", "guis/menu/settings/system.rui", "guis/menu/mp_escape.rui",
     "guis/menu/mp_welcome.rui", "guis/menu/campaign_skill.rui", "guis/menu/chapters.rui", "guis/menu/mp_summary.rui",
@@ -1265,6 +1270,21 @@ static void CheckSaveBrowser() {
 }
 
 int main() {
+    {   // A transfer dialog stops its download. The connection screen aborts via its own callback.
+        auto s = Session(true);
+        idUserInterface connection("guis/menu/connect.rui"), transfer("guis/msg.gui");
+        s.guiHandle = ParentCommand;
+        s.guiMsg = s.guiActive = &transfer;
+        transfer.SetStateBool("connect.transfer", true);
+        s.HandleRetainedSessionRequest(&connection, "connectAbort");
+        CHECK(parentCommands.empty() && s.messageCommand.empty());
+        s.HandleRetainedSessionRequest(&transfer, "connectAbort");
+        CHECK(parentCommands.empty() && s.messageCommand == "stop");
+        s.guiActive = &connection;
+        s.HandleRetainedSessionRequest(&connection, "connectAbort");
+        CHECK(parentCommands.size() == 1 && parentCommands.front() == "abort");
+        parentCommands.clear();
+    }
     CheckSaveBrowser();
     {   // Gate off: the stock interface presents everything and nothing retained loads.
         auto s = Session(false);
@@ -1785,7 +1805,7 @@ int main() {
         CHECK(page->state["load.shot"]=="q4-decl/jk3/controls/unknownmap");
         std::string gen=page->state["browser.generation"];
         s.HandleRetainedLoadRequest(page,("loadDelete 2 "+gen).c_str());
-        CHECK(s.saves.size()==6 && s.retainedLoadCheckpoint=="checkpoint");
+        CHECK(s.saves.size()==6 && s.classicMenu.checkpoint=="checkpoint");
         s.HandleRetainedLoadRequest(page,("loadSave 2 "+gen).c_str());
         CHECK(s.loadedGames.size()==1 && s.loadedGames.back()=="checkpoint");
         page->SetStateInt("jk.load",2); s.PublishRetainedLoadPage(page,0,nullptr);
@@ -4168,7 +4188,7 @@ int main() {
                  {"s_numberOfSpeakers", "6"}, {"s_openALHRTF", "2"}, {"s_retailUpsampling", "1"}, {"ui_subtitles", "1"}, {"ui_subtitleScale", "1.5"},
                  {"ui_subtitleBackground", "0.3"}, {"ui_subtitleSpeakers", "0"},
                  {"ui_subtitleUntranscribed", "1"}}) cvarSystemObject.strings[cvar] = value;
-        auto* settings = s.guiMainMenu; s.guiHandle = reinterpret_cast<HandleGuiCommand_t>(&audioDeviceNames);
+        auto* settings = s.guiMainMenu; s.guiHandle = ParentCommand;
         s.OpenRetainedAudioRoute();
         auto* page = s.guiActive;
         CHECK(page != settings && page == s.guiRetainedAudio && std::string(page->Name()) == "guis/menu/settings/audio.rui" &&
@@ -4204,7 +4224,7 @@ int main() {
         s.played.clear(); s.HandleRetainedSessionRequest(page, "audioVolume"); s.HandleRetainedSessionRequest(page, "audioVolume x");
         s.HandleRetainedSessionRequest(page, "audioLoudness 5"); CHECK(s.played.empty() && cvarSystemObject.strings["s_volume"] == "0.8");
         s.HandleRetainedSessionRequest(page, "audioBack");
-        CHECK(s.guiActive == settings && s.guiHandle == reinterpret_cast<HandleGuiCommand_t>(&audioDeviceNames) && s.retainedAudioParent == nullptr);
+        CHECK(s.guiActive == settings && s.guiHandle == ParentCommand && s.retainedAudioParent == nullptr);
         s.HandleRetainedSessionRequest(page, "audioVolume 10"); CHECK(cvarSystemObject.strings["s_volume"] == "0.8");
         // The page reopens on the screen's next press; one that stopped
         // drawing, or a document that is missing, opens the stock page, and
@@ -4229,7 +4249,7 @@ int main() {
         // handler that opened it; a page that stopped drawing or is missing
         // opens the stock page.
         auto s = Session(true); CHECK(s.RetainedGameAvailable());
-        auto* settings = s.guiMainMenu; s.guiHandle = reinterpret_cast<HandleGuiCommand_t>(&audioDeviceNames);
+        auto* settings = s.guiMainMenu; s.guiHandle = ParentCommand;
         s.OpenRetainedGameRoute();
         auto* page = s.guiActive;
         CHECK(page != settings && page == s.guiRetainedGame && std::string(page->Name()) == "guis/menu/settings/game.rui" &&
@@ -4239,7 +4259,7 @@ int main() {
         CHECK((s.gameRequests == std::vector<std::string>{"gameLanguage 2"}));
         s.HandleRetainedSessionRequest(settings, "gameLanguage 3"); CHECK(s.gameRequests.size() == 1);
         s.ReturnRetainedGame();
-        CHECK(s.guiActive == settings && s.guiHandle == reinterpret_cast<HandleGuiCommand_t>(&audioDeviceNames) && s.retainedGameParent == nullptr);
+        CHECK(s.guiActive == settings && s.guiHandle == ParentCommand && s.retainedGameParent == nullptr);
         s.HandleRetainedSessionRequest(page, "gameLanguage 4"); CHECK(s.gameRequests.size() == 1);
         s.OpenRetainedGameRoute(); CHECK(s.guiActive == page && s.gamePublishes.size() == 2); s.ReturnRetainedGame();
         page->failed = true; s.OpenRetainedGameRoute();
@@ -5228,12 +5248,7 @@ OPERATION_RESETS = {'settings.system.display': {'r_mode', 'r_displayRefresh'},
 
 def retained_system_document() -> dict:
     text = (ROOT / 'content/baseoq4/pak0/guis/menu/settings/system.rui').read_text(encoding='utf-8')
-    document = json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
-    for title, base in ((2, 90070800), (3, 91210800)):
-        for action in ("applyExit", "discard"):
-            assert f'jk{title}-warning-{action}' in text
-        assert all(f'#str_{base + i}' in text for i in range(7))
-    return document
+    return json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
 
 
 def control_settings(value) -> set[str]:
@@ -6715,10 +6730,10 @@ def check_create_server(menu: str) -> None:
          'createCycleStepScoreLimit', 'createCycleStepTimeLimit', 'createCycleStepMinPlayers',
          'createCycleStepMaxPlayers'} | {verb for verb, *_rest in rows}
     assert {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuCommand(') if verb.startswith('create')} == \
-        {'createBack', 'createSoloExit', 'createMap', 'createStart', 'createName', 'createMapCycle', 'createPassword', 'createRconPassword',
+        {'createBack', 'createMap', 'createStart', 'createName', 'createMapCycle', 'createPassword', 'createRconPassword',
          'createMapsNewer', 'createMapsOlder', 'createBanList', 'createBanPick', 'createBanRemove', 'createMotd',
          'createAdminPassword', 'createRefPassword', 'createRevert', 'createResetDefaults',
-         'createMapSearch', 'createMapSearchClear', 'createMapAllModes', 'createDraft', 'createArenaButton',
+         'createMapSearch', 'createMapSearchClear', 'createMapAllModes',
          'createCycleAddSelected', 'createCycleAddRow', 'createCycleSelect', 'createCycleMoveUp', 'createCycleMoveDown',
          'createCycleRemove', 'createCycleDuplicate', 'createCycleResetStep', 'createCycleShuffle', 'createCycleClear',
          'createCycleFillMode', 'createCycleSave', 'createCycleDeleteSaved'}
@@ -6759,10 +6774,7 @@ def check_create_server(menu: str) -> None:
         pending += node.get('children', [])
     policy = {ident: (control.get('masked', False), control.get('allowEmpty', False), control['maxBytes'])
               for ident, control in controls.items() if control['role'] == 'text'}
-    assert all(controls[f'host-slot{i}']['event'] == f'draft{i}Next' for i in range(1, 17))
-    assert policy == {'host-name': (False, False, 32), 'host-password': (True, True, 8),
-                      'create-name': (False, False, 25), 'create-mapcycle': (False, True, 200),
-                      'advanced-password': (True, True, 8), 'arena-password': (True, True, 8),
+    assert policy == {'create-name': (False, False, 25), 'create-mapcycle': (False, True, 200),
                       'create-password': (True, True, 16), 'create-rconpassword': (True, True, 16),
                       'create-map-search': (False, True, 31), 'cycle-save-name': (False, False, 40),
                       # the Create Server audit (30 November 2026)
@@ -6871,9 +6883,6 @@ def check_join_game(menu: str) -> None:
     assert re.search(r'RETAINED_JOIN_DETAIL_SETTINGS = (\d+);', text).group(1) == str(join.DETAIL_SETTINGS)
     page = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/joingame.rui').read_text(encoding='utf-8'), flags=re.M))
     assert page['detail'] == {'state': 'join.detail', 'none': -1}, page['detail']
-    assert {'info-done', 'info-refresh', 'info-frame', 'info-blue', 'info-player31', 'server-info'} <= nodes
-    assert {'joinInfo', 'joinInfoDone', 'joinInfoEscape'} <= set(commands) and 'joinInfoHide' in page['events']
-    assert {'info-desc2', 'info-desc4'} <= nodes
     rows = {}
     stack = [page['root']]
     while stack:
@@ -7071,7 +7080,7 @@ def check_retained_multiplayer(menu: str, session: str) -> None:
     assert 'vote' not in handoffs
     adapter = (ROOT / 'src/ui/UserInterfaceRetained.cpp').read_text(encoding='utf-8', errors='replace')
     # (The Create Server and Multiplayer Preferences pages' verbs have their own checks.)
-    value_verbs = {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if verb not in ('jkGamma', 'jkFilter', 'jkSensitivity', 'jkDeadZone') and not verb.startswith(('create', 'audio', 'game', 'controls', 'weaponOrder', 'mpPrefs', 'storage'))}
+    value_verbs = {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuValueCommand(') if not verb.startswith(('create', 'audio', 'game', 'controls', 'weaponOrder', 'mpPrefs', 'storage'))}
     fields = re.findall(r'"(mpVote[A-Za-z]+)"', re.search(r'RETAINED_MP_VOTE_FIELDS\[\] = \{([^}]*)\};', menu).group(1))
     appearance = re.findall(r'"(mp[A-Za-z]+)"', re.search(r'RETAINED_MP_APPEARANCE_VALUES\[\] = \{([^}]*)\};', menu).group(1))
     choices = re.findall(r'"(mp[A-Za-z]+)"', re.search(r'RETAINED_MP_MATCH_CHOICES\[\] = \{([^}]*)\};', menu).group(1))
@@ -7207,6 +7216,165 @@ def menu_document(name):
     return ROOT / f'content/baseoq4/{pak}/guis/menu/{name}.rui'
 
 
+def check_jkx_documents(adapter, menu):
+    """Check the mod layer independently. Its verbs must never extend stock contracts."""
+    sys.path.insert(0, str(ROOT / 'tools/ui'))
+    import retained_settings_page
+    page_sections = [(verb, ident) for ident, _key, verb in retained_settings_page.SECTIONS if verb]
+    src = ROOT / 'src/ui/jkx'
+    extra = (src / 'InterfaceCommands.inl').read_text(encoding='utf-8')
+    settings = (src / 'InterfaceSettings.inl').read_text(encoding='utf-8')
+    assert '"fs_game"' in extra and '"jkx"' in extra
+    allow = {}
+    for kind in ('SessionMenuCommand', 'SessionMenuValueCommand'):
+        stock = cpp_allowlist(adapter, f'bool {kind}(')
+        jk = cpp_allowlist(extra, f'bool JKX{kind}(')
+        assert not stock.intersection(jk) and jk
+        assert 'JKXMenuActive( ) &&' in function_body(extra, f'bool JKX{kind}(')
+        assert f'JKX{kind}(' in function_body(adapter, f'bool {kind}(')
+        allow[kind] = stock | jk
+    assert 'JKXMenuActive( )' in function_body(settings, 'const PlayerSetting *JKXPlayerSetting(')
+    player = set(player_setting_rules(adapter))
+    budget = re.search(r'cvar != "(\w+)"', settings).group(1)
+    assert budget == 'jkx_enhancementBudget' and budget not in player
+    player.add(budget)
+
+    root = ROOT / 'content/jkx/guis/menu'
+    documents = {}
+    for path in root.rglob('*.rui'):
+        name = path.relative_to(root).with_suffix('').as_posix()
+        text = path.read_text(encoding='utf-8')
+        doc = documents[name] = json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
+        for key, action in doc.get('actions', {}).items():
+            args = action.get('arguments', {})
+            op = action['operation']
+            if op in ('session.menu', 'session.menuValue'):
+                verbs = allow['SessionMenuCommand' if op == 'session.menu' else 'SessionMenuValueCommand']
+                assert args['command'] in verbs, (name, key, args)
+                if op == 'session.menuValue':
+                    assert args['value'] == {'input': 'value'}, (name, key)
+            elif op == 'settings.player.set':
+                assert args['cvar'] in player, (name, key, args)
+            elif op == 'ui.state.set':
+                assert args['value'] == {'input': 'value'} and args['event'] in doc['events'], (name, key)
+                if action['input'] == 'number':
+                    events = {'wins': 'arenaWins', 'seconds': 'arenaWarmuptime', 'minping': 'advancedMinping',
+                              'maxping': 'advancedMaxping', 'rate': 'advancedRate', 'reconnect': 'advancedReconnect'}
+                    assert name == 'createserver' and args['key'].startswith('create.draft.')
+                    assert events[args['key'].split('.')[-1]] == args['event']
+                else:
+                    assert action['input'] == 'string', (name, key)
+        if name == 'settings/system':
+            for title, base in ((2, 90070800), (3, 91210800)):
+                for action in ('applyExit', 'discard'):
+                    assert f'jk{title}-warning-{action}' in text
+                assert all(f'#str_{base + i}' in text for i in range(7))
+
+    framework = ROOT / 'src/framework/jkx'
+    routes = {p.name: p.read_text(encoding='utf-8') for p in framework.glob('*.inl')}
+    paths = {(name, path) for name, body in routes.items() for path in re.findall(r'"([^"]+\.rui)"', body)}
+    assert paths == {(name, 'guis/menu/connect.rui') for name in ('Connection.inl', 'CampaignTransfers.inl')}, paths
+    connect = documents['connect']
+    assert not menu_document('connect').exists()
+    assert connect['events']['onBack'] == [{'op': 'action', 'action': 'connectAbort'}]
+    assert connect['actions']['connectAbort'] == {'operation': 'session.menu', 'arguments': {'command': 'connectAbort'}}
+    for field in ('jk.bindTitle', 'connect.map', 'connect.phase', 'connect.endpoint', 'connect.transfer'):
+        assert field in connect['state']
+    network = function_body(routes['Connection.inl'], 'static idUserInterface *ConnectionMenu(')
+    transfer = routes['CampaignTransfers.inl']
+    assert '"ui_retained"' in network and '"guis/netmenu.gui"' in network
+    assert 'classic && Session_RetainedScreensEnabled(' in transfer
+    for route in (network, transfer):
+        assert all(f'"{key}"' in route for key in ('fs_game', 'jkx', 'cg_hudStyle', 'classic'))
+        assert 'FindRetainedGui( "guis/menu/connect.rui"' in route
+    assert 'HandleClassicAbort(' in function_body(menu, 'void idSessionLocal::HandleRetainedSessionRequest(')
+    assert '"connectAbort"' in function_body(transfer, 'bool idSessionLocal::HandleClassicAbort(')
+    audio_document = json.loads(re.sub(r'^\s*//.*$', '', menu_document('settings/audio').read_text(encoding='utf-8'), flags=re.M))
+    controls_document = documents['settings/controls']
+    settings_document = documents['settings']
+    # Classic campaign binding tabs retain their original blank lines. The
+    # inventory group belongs to Outcast. Academy adds five Force actions.
+    for title, counts in ((2, (10, 9, 12, 10, 8, 5)), (3, (10, 8, 13, 15, 0, 5, 1))):
+        keys = {f'jk-bind-{15 * tab + i}-{title}' for tab, count in enumerate(counts) for i in range(count)}
+        events = controls_document['events']
+        assert {k for k in events if k.startswith('jk-bind-') and k.endswith(f'-{title}')} == keys
+        assert all(events[key] == [{'op': 'action', 'action': 'controlsBind'}] for key in keys)
+    for branch, first in (('then', 'jk-bind-0-3'), ('else', 'jk-bind-30-2')):
+        for mode, suffix in (('then', 'mp'), ('else', '')):
+            assert controls_document['events']['jkBindings'][0][mode][0][branch][-1]['control'] == first + suffix
+    for title, counts in ((2, (10, 8, 12, 7, 7, 10, 5)), (3, (10, 11, 13, 7, 0, 10, 12))):
+        keys = {f'jk-bind-{15 * tab + i}-{title}mp' for tab, count in enumerate(counts) for i in range(count)}
+        assert {k for k in events if k.startswith('jk-bind-') and k.endswith(f'-{title}mp')} == keys
+        assert all(events[key] == [{'op': 'action', 'action': 'controlsBind'}] for key in keys)
+    assert {name: action['arguments']['command'] for name, action in controls_document['actions'].items()
+            if action['operation'] != 'settings.player.set'} == \
+        {'campaignMenu': 'campaignMenu', 'jkControlItem': 'jkControlItem', 'jkSensitivity': 'jkSensitivity', 'jkDeadZone': 'jkDeadZone',
+         'controlsBind': 'controlsBind', 'controlsClear': 'controlsClear', 'controlsTouchLayout': 'controlsTouchLayout',
+         # PAD-06 and PAD-04: each reset restores one device, and the gyro's hold-still calibration
+         'controlsResetController': 'controlsResetController', 'controlsResetKeyboard': 'controlsResetKeyboard',
+         'controlsCalibrateGyro': 'controlsCalibrateGyro',
+         # PAD-07: the CONTROLLER TEST panel's rumble test
+         'controlsRumbleTest': 'controlsRumbleTest', 'back': 'controlsBack'}
+    def page_nodes(root):
+        yield root
+        for child in root.get("children", []):
+            yield from page_nodes(child)
+
+    setup = {node["id"]: node for node in page_nodes(settings_document["root"])}
+    for title, x, y, w, h in ((2, 305, 171, 300, 20), (3, 260, 188, 340, 14)):
+        for slot, row in enumerate((44, 45, 56, 57, 58, 59, 60, 50, 62)):
+            props = setup[f"jk{title}-setup-arena-options-{row}"]["properties"]
+            assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y + slot*h, w, h)]
+        for row in (46, 47, 48, 49, 53):
+            assert f"jk{title}-setup-arena-options-{row}" not in setup
+        assert setup[f"jk{title}-warning-arena-discard"]["properties"]["top"]["value"] == 386 * 1.5
+    assert "jk3-setup-player" not in setup
+    for part, x, y in (("name", 335, 191), ("saber", 335, 231), ("team", 335, 291), ("head3", 511, 312)):
+        props = setup["jk2-setup-profile-page-" + part]["properties"]
+        assert [props[key]["value"] for key in ("left", "top")] == [x * 1.5, y * 1.5]
+    assert setup["jk2-setup-video2-40"]["control"]["role"] == "button"
+    assert setup["jk3-setup-video2-40"]["control"]["role"] == "slider"
+    for row, y in ((36, 274), (37, 302), (43, 330), (39, 344), (40, 358)):
+        strip = setup[f"jk3-setup-video2-{row}-strip-arena"]["properties"]
+        assert [strip[k]["value"] for k in ("top", "height")] == [1.5 * y, 21]
+        assert strip["pointer-events"]["value"] == "none"
+    # The second arena tab switches from Rules to Profile in Academy.
+    for nodes, panel in ((setup, "setup"), ({node["id"]: node for node in page_nodes(controls_document["root"])}, "bindings-arena")):
+        for title, route, absent, x, y in ((2, "rules", "profile", 245, 115), (3, "profile", "rules", 170, 126)):
+            assert f"jk{title}-{panel}-{absent}" not in nodes
+            props = nodes[f"jk{title}-{panel}-{route}"]["properties"]
+            assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y, 130, 24)]
+    for suffix, x, y, w, h in (
+        ("2-setup-background", 300, 171, 300, 250), ("3-setup-background", 260, 185, 340, 225),
+        ("2-setup-video1-19-strip", 305, 211, 300, 20), ("3-setup-video1-19-strip", 260, 218, 340, 14),
+        ("3-setup-video1-27-strip", 260, 328, 340, 20), ("3-setup-video2-36-strip", 260, 267, 340, 20),
+        ("3-setup-mix-music-strip", 260, 218, 340, 14), ("2-setup-options-53-strip", 305, 391, 300, 20),
+        ("3-setup-options-55-strip", 260, 260, 340, 14),
+    ):
+        props = setup["jk" + suffix]["properties"]
+        assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y, w, h)]
+        assert props["pointer-events"]["value"] == "none"
+    assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
+         if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
+        {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
+         'jkVideo':'jkVideo','jkApply':'jkApply','jkApplyYes':'jkApplyYes','jkApplyNo':'jkApplyNo','jkKeep':'jkKeep','jkDiscard':'jkDiscard','jkDriver':'jkDriver','jkDriverEscape':'jkDriverEscape','jkDriverDone':'jkDriverDone','jkOptions': 'jkOptions', 'jkPlayer': 'jkPlayer', 'jkMixer': 'jkMixer', 'jkMods':'jkMods','jkModPick':'jkModPick','jkModLoad':'jkModLoad','jkDefaultsPage':'jkDefaultsPage','jkDefaultsNo':'jkDefaultsNo', 'jkEax': 'jkEax'}
+    for verb in ('jkGamma', 'jkFilter'):
+        assert settings_document['actions'][verb]['arguments']['command'] == verb
+    for verb in ('audioVolume', 'audioMusic', 'audioDialogue'):
+        assert settings_document['actions'][verb] == audio_document['actions'][verb]
+
+    host = {node['id']: node['control'] for node in page_nodes(documents['createserver']['root']) if 'control' in node}
+    assert all(host[f'host-slot{i}']['event'] == f'draft{i}Next' for i in range(1, 17))
+    for key in ('host-password', 'advanced-password', 'arena-password'):
+        assert host[key]['masked'] and host[key]['maxBytes'] == 8 and host[key]['allowEmpty']
+    assert host['host-name']['maxBytes'] == 32 and not host['host-name'].get('allowEmpty', False)
+    join = documents['joingame']
+    nodes = {node['id'] for node in page_nodes(join['root'])}
+    assert {'info-done', 'info-refresh', 'info-frame', 'info-blue', 'info-player31', 'server-info',
+            'info-desc2', 'info-desc4'} <= nodes
+    assert {'joinInfo', 'joinInfoDone', 'joinInfoEscape'} <= set(join['actions']) and 'joinInfoHide' in join['events']
+
+
 def main() -> int:
     menu = (ROOT / 'src/framework/Session_menu.cpp').read_text(encoding='utf-8')
     session = (ROOT / 'src/framework/Session.cpp').read_text(encoding='utf-8')
@@ -7271,6 +7439,7 @@ def main() -> int:
                        # Phase 1 user storage: non-interactive gameplay capture confirmation toast
                        'guis/hud/capture_notice.rui'}
             assert path in allowed, f'{name} names an ungated retained document {path}'
+    check_jkx_documents(adapter, menu)
     # The message box presents the retained pop-up only behind the gate, found
     # through FindRetainedGui; the download progress keeps the stock box.
     select_box = function_body(menu, 'void idSessionLocal::SelectMessageBox(')
@@ -7481,26 +7650,11 @@ def main() -> int:
     session_bindings = re.findall(r'"([^"]+)"', re.search(r'RETAINED_CONTROLS_BINDINGS\[\] = \{([^}]*)\};', menu).group(1))
     assert list(retained_controls.BINDINGS) == stock_bindings == session_bindings and len(stock_bindings) == 52
     assert [controls_document['state'][f'controls.{row}.keys']['keyBinding'] for row in range(52)] == session_bindings
-    # Classic campaign binding tabs retain their original blank lines. The
-    # inventory group belongs to Outcast. Academy adds five Force actions.
-    for title, counts in ((2, (10, 9, 12, 10, 8, 5)), (3, (10, 8, 13, 15, 0, 5, 1))):
-        keys = {f'jk-bind-{15 * tab + i}-{title}' for tab, count in enumerate(counts) for i in range(count)}
-        events = controls_document['events']
-        assert {k for k in events if k.startswith('jk-bind-') and k.endswith(f'-{title}')} == keys
-        assert all(events[key] == [{'op': 'action', 'action': 'controlsBind'}] for key in keys)
-    for branch, first in (('then', 'jk-bind-0-3'), ('else', 'jk-bind-30-2')):
-        for mode, suffix in (('then', 'mp'), ('else', '')):
-            assert controls_document['events']['jkBindings'][0][mode][0][branch][-1]['control'] == first + suffix
-    for title, counts in ((2, (10, 8, 12, 7, 7, 10, 5)), (3, (10, 11, 13, 7, 0, 10, 12))):
-        keys = {f'jk-bind-{15 * tab + i}-{title}mp' for tab, count in enumerate(counts) for i in range(count)}
-        assert {k for k in events if k.startswith('jk-bind-') and k.endswith(f'-{title}mp')} == keys
-        assert all(events[key] == [{'op': 'action', 'action': 'controlsBind'}] for key in keys)
     controls_publish = function_body(menu, 'void idSessionLocal::PublishRetainedControls(')
     assert controls_publish.index('gui->SetKeyBindingNames();') < controls_publish.index('retainedControlsCapture >= 0') < controls_publish.index('gui->StateChanged(')
     assert {name: action['arguments']['command'] for name, action in controls_document['actions'].items()
             if action['operation'] != 'settings.player.set'} == \
-        {'campaignMenu': 'campaignMenu', 'jkControlItem': 'jkControlItem', 'jkSensitivity': 'jkSensitivity', 'jkDeadZone': 'jkDeadZone',
-         'controlsBind': 'controlsBind', 'controlsClear': 'controlsClear', 'controlsTouchLayout': 'controlsTouchLayout',
+        {'controlsBind': 'controlsBind', 'controlsClear': 'controlsClear', 'controlsTouchLayout': 'controlsTouchLayout',
          # PAD-06 and PAD-04: each reset restores one device, and the gyro's hold-still calibration
          'controlsResetController': 'controlsResetController', 'controlsResetKeyboard': 'controlsResetKeyboard',
          'controlsCalibrateGyro': 'controlsCalibrateGyro',
@@ -7539,53 +7693,9 @@ def main() -> int:
     assert [(verb, ident) for verb, ident, _dest in session_sections] == page_sections
     assert {ident: int(dest) for _verb, ident, dest in session_sections} == {'controls': 4, 'game': 21, 'display': 22, 'audio': 36}
     settings_document = json.loads(re.sub(r'^\s*//.*$', '', (ROOT / 'content/baseoq4/pak0/guis/menu/settings.rui').read_text(encoding='utf-8'), flags=re.M))
-    def page_nodes(root):
-        yield root
-        for child in root.get("children", []):
-            yield from page_nodes(child)
-
-    setup = {node["id"]: node for node in page_nodes(settings_document["root"])}
-    for title, x, y, w, h in ((2, 305, 171, 300, 20), (3, 260, 188, 340, 14)):
-        for slot, row in enumerate((44, 45, 56, 57, 58, 59, 60, 50, 62)):
-            props = setup[f"jk{title}-setup-arena-options-{row}"]["properties"]
-            assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y + slot*h, w, h)]
-        for row in (46, 47, 48, 49, 53):
-            assert f"jk{title}-setup-arena-options-{row}" not in setup
-        assert setup[f"jk{title}-warning-arena-discard"]["properties"]["top"]["value"] == 386 * 1.5
-    assert "jk3-setup-player" not in setup
-    for part, x, y in (("name", 335, 191), ("saber", 335, 231), ("team", 335, 291), ("head3", 511, 312)):
-        props = setup["jk2-setup-profile-page-" + part]["properties"]
-        assert [props[key]["value"] for key in ("left", "top")] == [x * 1.5, y * 1.5]
-    assert setup["jk2-setup-video2-40"]["control"]["role"] == "button"
-    assert setup["jk3-setup-video2-40"]["control"]["role"] == "slider"
-    for row, y in ((36, 274), (37, 302), (43, 330), (39, 344), (40, 358)):
-        strip = setup[f"jk3-setup-video2-{row}-strip-arena"]["properties"]
-        assert [strip[k]["value"] for k in ("top", "height")] == [1.5 * y, 21]
-        assert strip["pointer-events"]["value"] == "none"
-    # The second arena tab switches from Rules to Profile in Academy.
-    for nodes, panel in ((setup, "setup"), ({node["id"]: node for node in page_nodes(controls_document["root"])}, "bindings-arena")):
-        for title, route, absent, x, y in ((2, "rules", "profile", 245, 115), (3, "profile", "rules", 170, 126)):
-            assert f"jk{title}-{panel}-{absent}" not in nodes
-            props = nodes[f"jk{title}-{panel}-{route}"]["properties"]
-            assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y, 130, 24)]
-    for suffix, x, y, w, h in (
-        ("2-setup-background", 300, 171, 300, 250), ("3-setup-background", 260, 185, 340, 225),
-        ("2-setup-video1-19-strip", 305, 211, 300, 20), ("3-setup-video1-19-strip", 260, 218, 340, 14),
-        ("3-setup-video1-27-strip", 260, 328, 340, 20), ("3-setup-video2-36-strip", 260, 267, 340, 20),
-        ("3-setup-mix-music-strip", 260, 218, 340, 14), ("2-setup-options-53-strip", 305, 391, 300, 20),
-        ("3-setup-options-55-strip", 260, 260, 340, 14),
-    ):
-        props = setup["jk" + suffix]["properties"]
-        assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y, w, h)]
-        assert props["pointer-events"]["value"] == "none"
     assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
-        {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
-         'jkVideo':'jkVideo','jkApply':'jkApply','jkApplyYes':'jkApplyYes','jkApplyNo':'jkApplyNo','jkKeep':'jkKeep','jkDiscard':'jkDiscard','jkDriver':'jkDriver','jkDriverEscape':'jkDriverEscape','jkDriverDone':'jkDriverDone','jkOptions': 'jkOptions', 'jkPlayer': 'jkPlayer', 'jkMixer': 'jkMixer', 'jkMods':'jkMods','jkModPick':'jkModPick','jkModLoad':'jkModLoad','jkDefaultsPage':'jkDefaultsPage','jkDefaultsNo':'jkDefaultsNo', 'jkEax': 'jkEax'}
-    for verb in ('jkGamma', 'jkFilter'):
-        assert settings_document['actions'][verb]['arguments']['command'] == verb
-    for verb in ('audioVolume', 'audioMusic', 'audioDialogue'):
-        assert settings_document['actions'][verb] == audio_document['actions'][verb]
+        {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults'}
     for event in ('openSettingsPage', 'leaveSettingsPage', 'openSettingsHome'):
         assert f'onNamedEvent {event} {{' in stock_menu, event
     settings_out = stock_menu[stock_menu.index('windowDef anim_settingsOut'):]
@@ -7867,6 +7977,12 @@ def main() -> int:
     # The on-screen keyboard's keys while it types into the console, each mapped to a console key.
     console_keys = function_body(menu, 'void idSessionLocal::HandleConsoleKeyboardRequest(')
     handled |= set(re.findall(r'\{ "(osk[A-Za-z]*)", openq4::CON_OSK_[A-Z_]+ \}', console_keys))
+    # These two optional host dialogs have their request flags computed in
+    # the shared join handler. Their verbs are exclusive to the JKX page.
+    jkx_verbs = cpp_allowlist((ROOT / 'src/ui/jkx/InterfaceCommands.inl').read_text(encoding='utf-8'),
+                              'bool JKXSessionMenuCommand(')
+    assert handled & jkx_verbs == {'joinPasswordOpen', 'joinInfo'}
+    handled -= jkx_verbs
     assert allowlist == handled, f'allowlist {sorted(allowlist)} differs from session handlers {sorted(handled)}'
     for relative in ('content/baseoq4/pak0/guis/menu/title.rui', 'content/baseoq4/pak0/guis/menu/pause.rui',
                      'content/baseoq4/pak0/guis/menu/pause_strogg.rui', 'content/baseoq4/pak0/guis/loading/loading.rui',
@@ -7919,11 +8035,7 @@ def main() -> int:
             elif action['operation'] == 'ui.state.set':
                 # Enter commits to local state before the session validates the field.
                 args = action['arguments']
-                if args['key'] == 'create.draft.wins':
-                    assert relative.endswith('/createserver.rui') and action['input'] == 'number', relative
-                    assert args['event'] == 'arenaWins', relative
-                else:
-                    assert action['input'] == 'string', relative
+                assert action['input'] == 'string', relative
                 assert args['value'] == {'input': 'value'} and args['event'] in document['events'], relative
             elif action['operation'] == 'ui.numberDrafts.focus':
                 assert action['arguments'] == {}, relative
@@ -7955,7 +8067,19 @@ def main() -> int:
                         text = text.replace(f'"guis/hud/{name}"', '')
                 assert '.rui' not in text, f'{path} names a retained document'
 
-    # Behaviour: the production session code against counted doubles.
+    return check_session_handlers(menu, session, tips_table)
+
+
+def check_session_handlers(menu: str, session: str, tips_table: str, *, auxiliary: bool = True) -> int:
+    """Run the production session handlers against counted doubles."""
+    def handler(signature: str) -> str:
+        if signature.endswith('.inl'):
+            return f'#include "src/framework/jkx/{signature}"'
+        return function_body(menu, signature)
+
+    def fragment(name: str, signature: str) -> str:
+        return function_body((ROOT / 'src/framework/jkx' / name).read_text(encoding='utf-8'), signature)
+
     start = menu.index('static const char *const RETAINED_TITLE_GUI')
     tables = menu[start:menu.index('// Legacy pop-ups drawn over the home state', start)]
     gate_start = menu.index('static bool Session_RetainedScreensEnabled( void ) {')
@@ -7974,19 +8098,27 @@ def main() -> int:
     create_presets = menu[presets_start:menu.index("// A setting's value as the page offers it.", presets_start)]
     bodies = [gate_functions, tables, campaign_page, weapon_order,
               (ROOT / 'src/framework/CampaignOptions.h').read_text(encoding="utf-8").replace("#pragma once", ""),
-              function_body(menu, 'static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row ) {'),
-              function_body(menu, 'static void Session_CampaignDriver('),
-              function_body(menu, 'static bool Session_OutcastProfile( idUserInterface *gui, int action ) {'),
-              function_body(menu, 'static void Session_CampaignOptions('),
+              'static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row );',
+              fragment('CampaignTransfers.inl', 'bool idSessionLocal::HandleClassicAbort('),
+              fragment('CampaignSlots.inl', 'static constexpr int Session_SaveOrdinal('),
+              fragment('CampaignSlots.inl', 'static idStr Session_NextCampaignSlot('),
+              fragment('CampaignSlots.inl', 'static void Session_ResetLoadTitle('),
+              fragment('CampaignSlots.inl', 'static int Session_LoadTitle('),
+              fragment('CampaignSlots.inl', 'static bool Session_CampaignBrowser('),
+              fragment('CampaignSlots.inl', 'static const char *Session_SlotFocus('),
+              fragment('Preferences.inl', 'static void Session_SetupDisplay('),
+              fragment('Preferences.inl', 'static void Session_ReturnDisplay('),
+              fragment('Preferences.inl', 'static void Session_ResetBindings('),
+              fragment('Preferences.inl', 'static bool Session_ClassicMixer('),
               (ROOT / 'src/framework/ArenaDraft.h').read_text(encoding="utf-8").replace("#pragma once", ""),
               (ROOT / 'src/framework/ArenaRules.inl').read_text(encoding="utf-8"),
-              function_body(menu, 'static int Session_RetainedCreateGameType('), create_presets] + [function_body(menu, signature) for signature in (
+              function_body(menu, 'static int Session_RetainedCreateGameType('), create_presets] + [handler(signature) for signature in (
         'static bool Session_RetainedHomePopup(', 'static const char *Session_RetainedHomeMissingPage(',
         'static bool Session_RetainedMultiplayerRoutes(',
         'static void Session_RetainedSaveLabel(', 'static idStr Session_RetainedSaveShot(', 'static void Session_RetainedSaveStamp(',
         'static void Session_RetainedSaveDetails(', 'static void Session_PublishRetainedTitleState(',
         'static void Session_PublishSummaryShot(', 'static void Session_PublishSinglePlayerSummaries(',
-        'static void Session_PublishMultiplayerSummaries(', 'static void Session_PublishCampaignSummaries(', 'idUserInterface *idSessionLocal::FindRetainedGui(',
+        'CampaignPlay.inl', 'static void Session_PublishMultiplayerSummaries(', 'static void Session_PublishCampaignSummaries(', 'idUserInterface *idSessionLocal::FindRetainedGui(',
         'const char *idSessionLocal::RetainedFamilyPath(', 'void idSessionLocal::SyncRetainedSettingsFamily(',
         'bool idSessionLocal::RetainedSystemAvailable(', 'bool idSessionLocal::ReturnSystemSettings(', 'void idSessionLocal::OpenCampaignSelector(',
         'bool idSessionLocal::OpenRetainedCampaignSkill(', 'bool idSessionLocal::OpenRetainedCampaignChapters(', 'void idSessionLocal::BeginRetainedCampaignSkill(',
@@ -7995,13 +8127,13 @@ def main() -> int:
         'bool idSessionLocal::RetainedPauseIsStrogg(', 'void idSessionLocal::RetainedHomeFrameEvent(',
         'static bool Session_IsPlayerMod(', 'static void Session_CampaignGameDirs(', 'static bool Session_CampaignNeedsReload(',
         'static void Session_SelectModForCampaign(',
-        'static const char *Session_LoadFailureText(', 'void idSessionLocal::OpenClassicArenaPage(', 'void idSessionLocal::OpenClassicCampaignPage(', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
+        'static const char *Session_LoadFailureText(', 'CampaignRoutes.inl', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
         'void idSessionLocal::BeginRetainedSubpage(', 'void idSessionLocal::UpdateRetainedSubpage(',
         'void idSessionLocal::PresentRetainedSubpage(',
         'bool idSessionLocal::RetainedSubpageEvent(', 'void idSessionLocal::MoveBlockedMenuPointer(',
         'bool idSessionLocal::BeginRetainedPage(', 'void idSessionLocal::UpdateRetainedPage(', 'void idSessionLocal::ReturnRetainedPage(',
         'void idSessionLocal::ReturnRetainedSinglePlayerHome(',
-        'static constexpr int Session_SaveOrdinal(', 'static idStr Session_NextCampaignSlot(',
+        'CampaignStorage.inl',
         'static bool Session_RetainedSaveOperand(', 'void idSessionLocal::BuildRetainedSaveList(',
         'bool idSessionLocal::RefreshRetainedSaveList(', 'void idSessionLocal::PublishRetainedLoadPage(',
         'void idSessionLocal::PublishRetainedLoadRows(', 'void idSessionLocal::PublishRetainedLoadSave(',
@@ -8015,6 +8147,7 @@ def main() -> int:
         'void idSessionLocal::SelectRetainedMod(', 'void idSessionLocal::OpenRestartMenu(',
         'void idSessionLocal::PublishRetainedCredits(', 'idUserInterface *idSessionLocal::RetainedArenaPage(',
         'void idSessionLocal::HandleRetainedArenaRequest(', 'idUserInterface *idSessionLocal::RetainedMultiplayerPage(',
+        'Settings.inl', 'SettingsArena.inl',
         'bool idSessionLocal::OpenRetainedMultiplayerPage(', 'void idSessionLocal::HandleRetainedMultiplayerPageRequest(',
         'void idSessionLocal::UpdateRetainedMultiplayerPage(',
         'static int Session_RetainedCreateValue(', 'static void Session_SetRetainedCreateValue(',
@@ -8023,8 +8156,9 @@ def main() -> int:
         'static void Session_SyncRetainedHordeWaveBounds(',
         'static bool Session_ResetRetainedCreateSetting(', 'static void Session_ResetRetainedCreateDefaults(',
         'static bool Session_RetainedCreateSettingRequest(',
-        'idUserInterface *idSessionLocal::RetainedCreateServerPage(', 'static void CheckServerNameJK3(', 'void idSessionLocal::OpenRetainedCreateServer(',
-        'static const char *ArenaSlotName(', 'static const idDict *ArenaBotRoster(', 'static void PublishHostMode(', 'static void PublishArenaSlots(',
+        'idUserInterface *idSessionLocal::RetainedCreateServerPage(',
+        'Host.inl',
+        'ArenaHost.inl', 'void idSessionLocal::OpenRetainedCreateServer(',
         'static void Session_PublishCreateLimits(', 'void idSessionLocal::PublishRetainedCreateServer(',
         'void idSessionLocal::PublishRetainedCreateMaps(',
         'static bool Session_BanListRow(', 'void idSessionLocal::PublishRetainedCreateBans(',
@@ -8035,14 +8169,14 @@ def main() -> int:
         'void idSessionLocal::ScanRetainedCreateCyclePresets(', 'void idSessionLocal::LoadRetainedCreateCycle(',
         'bool idSessionLocal::SaveRetainedCreateCycle(', 'void idSessionLocal::PublishRetainedCreateCycle(',
         'void idSessionLocal::HandleRetainedCreateCycleRequest(',
-        'void idSessionLocal::HandleRetainedCreateServerRequest(', 'static bool Session_ConfirmServerJoin(', 'static void Session_ScanServers(',
+        'void idSessionLocal::HandleRetainedCreateServerRequest(', 'CampaignJoin.inl', 'static void Session_ScanServers(',
         'idUserInterface *idSessionLocal::RetainedJoinGamePage(', 'void idSessionLocal::OpenRetainedJoinGame(',
         'static int Session_NetworkQualityBars(', 'static const char *Session_JoinSortLabel(', 'static idStr Session_JoinModBadge(',
-        'static jkx::hostMode_t ArenaServerMode(', 'static jkx::hostMode_t VisibleArenaServers(', 'void idSessionLocal::PublishRetainedJoinGame(', 'void idSessionLocal::PublishRetainedJoinDetail(',
+        'ArenaBrowser.inl', 'void idSessionLocal::PublishRetainedJoinGame(', 'void idSessionLocal::PublishRetainedJoinDetail(',
         'void idSessionLocal::PushRetainedNotice(', 'void idSessionLocal::ResolveRetainedNotices(',
         'void idSessionLocal::UpdateRetainedNotices(', 'void idSessionLocal::HandleRetainedNoticeAction(',
         'void idSessionLocal::UpdateRetainedJoinGame(',
-        'void idSessionLocal::HandleRetainedJoinGameRequest(',
+        'ArenaJoin.inl', 'void idSessionLocal::HandleRetainedJoinGameRequest(',
         'static void Session_ChoiceListItems(', 'bool idSessionLocal::RetainedAudioAvailable(', 'bool idSessionLocal::OpenRetainedAudio(',
         'void idSessionLocal::OpenRetainedAudioRoute(', 'void idSessionLocal::ReturnRetainedAudio(',
         'void idSessionLocal::PublishRetainedAudio(', 'void idSessionLocal::HandleRetainedAudioRequest(',
@@ -8084,7 +8218,7 @@ def main() -> int:
         result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=60)
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
-        if result.returncode == 0:
+        if result.returncode == 0 and auxiliary:
             print(f'ui_retained gate: the Strogg faces resolve and {check_strogg_faces(compiler, Path(directory))} code points fold onto the rune face')
             check_server_card(compiler, Path(directory))
             check_loading_hold(compiler, Path(directory))

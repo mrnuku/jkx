@@ -180,7 +180,7 @@ def check_classic_lists():
         "joingame": {"arena-servers", "info-list", "lookup-list", "lookup-details"},
     }
     for screen, expected in screens.items():
-        data = (ROOT / f"content/baseoq4/pak0/guis/menu/{screen}.rui").read_bytes()
+        data = (ROOT / f"content/jkx/guis/menu/{screen}.rui").read_bytes()
         page = json.loads(data[data.index(b"{"):])
         bindings = {binding["id"]: binding["value"] for binding in page["bindings"]}
         stack = [page["root"]]
@@ -211,7 +211,7 @@ def check_classic_lists():
 
 def check_arena_frames():
     check_classic_lists()
-    data = (ROOT / "content/baseoq4/pak0/guis/menu/createserver.rui").read_bytes()
+    data = (ROOT / "content/jkx/guis/menu/createserver.rui").read_bytes()
     page = json.loads(data[data.index(b"{"):])
     values = {binding["id"]: binding["value"] for binding in page["bindings"]}
     stack = [page["root"]]
@@ -305,14 +305,14 @@ def check_arena_frames():
 
 def check_controls(game):
     check_arena_frames()
-    connect = "guis/menu/connect.rui"
-    with zipfile.ZipFile(game.parent / "baseoq4/pak0.pk4") as package:
-        if package.read(connect) != (ROOT / "content/baseoq4/pak0" / connect).read_bytes():
-            raise ValueError("Stale Classic connection screen")
     if "jk3/controls/unknownmap_mp" not in (game / "materials/jk3/controls.mtr").read_text():
         raise ValueError("Missing Academy multiplayer connection background")
     document = "guis/hud/classic_controls.rui"
     with zipfile.ZipFile(game / "jkx.pk4") as package:
+        for screen in ("connect", "settings", "loadgame", "createserver", "joingame"):
+            member = f"guis/menu/{screen}.rui"
+            if package.read(member) != (ROOT / "content/jkx" / member).read_bytes():
+                raise ValueError(f"Stale Classic menu {member}")
         if package.read(document) != (ROOT / "content/jkx" / document).read_bytes():
             raise ValueError("Stale Classic controls document")
         controls = json.loads(package.read(document)[package.read(document).index(b"{"):])
