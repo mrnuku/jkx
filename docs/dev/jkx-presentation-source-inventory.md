@@ -5057,7 +5057,7 @@ Additional variants reviewed against `2909bd671`
 
 [Evaluate particle color and size envelopes](#scope-presentation-effect-curves)
 
-- **JK2SP** · partial · `presentation.effect-curves.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PostHallExplosions`. Native conversion writes time-varying sprite size and fade for Kejim hall blasts. General RGB interpolation and waveform flags remain open.
+- **JK2SP** · partial · `presentation.effect-curves.sp.owner1` · `src/tools/q3converter/Q3RunnerExplosion.inl:RunnerBlast`. Native conversion writes time-varying sprite size and fade for Kejim hall blasts. General RGB interpolation and waveform flags remain open.
 - **JK3SP** · partial · `presentation.effect-curves.sp.owner2` · `src/tools/q3converter/Q3Academy.cpp:Particle`. Q3Academy Environment routes fire, mist, splash and attached effects through Particle. It emits start and end size and fade, wave tables and conditional tint envelopes (6c8e892d9). Arbitrary retail curve flags are not retained.
 
 Additional variants reviewed against `2909bd671`
@@ -5092,7 +5092,7 @@ Additional variants reviewed against `2909bd671`
 
 [Schedule delayed effect instances](#scope-presentation-effect-delay)
 
-- **JK2SP** · partial · `presentation.effect-delay.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ExportJK2PostHallExplosions`. Hall explosion export assigns spawner start ranges and counts to blast and smoke segments. No general Raven scheduler comparison.
+- **JK2SP** · partial · `presentation.effect-delay.sp.owner1` · `src/tools/q3converter/Q3RunnerExplosion.inl:RunnerBlast`. Hall explosion export assigns spawner start ranges and counts to blast and smoke segments. No general Raven scheduler comparison.
 - **JK3SP** · partial · `presentation.effect-delay.sp.owner2` · `src/tools/q3converter/Q3Academy.cpp:Particle`. Environment passes authored delays to spawner start for pulses. Attached effects use emitter intervals instead. Portal queues, delayed bolts and their cancellation are not covered by this subset.
 
 Additional variants reviewed against `2909bd671`
@@ -9718,3 +9718,15 @@ Outcast SP Kejim Post fuel jets and smoke now use ExportRunnerMedia, ExportRunne
 Grounded Academy SP forward, reverse and crouched walks retain steering through a held BOTH_CROUCH1 and retry after clearance. The native NPC frame dispatcher avoids repeating frame zero across ticks at a stalled clock. Recheck the next cycle, boot contact and sound availability separately. Correction to XL437 follows idAI::DirectionalTurnToward in AI_Move.cpp, which already consumes face_move_direction.
 
 Release build and staged DLL match (AB43E5D5D461). Passed 215 retained model checks, 163 input checks, saber sweep, combat policy, native RBSP, Raven text and BSE math fixtures. Live Vulkan qualification remains pending.
+
+### XL439 Server dialogs and combat timing
+
+The MP Find Player dialogs use the retail result sentence once per matching server. Outcast keeps it inside the results feeder. Academy uses the separate 390-unit strip and its own Search, Done and Join glow rectangles. Both use the narrow four-column lookup grid and opaque roster. Keep the larger Academy Server Info columns there only. Escape dispatches separately from Done. Both advanced host dialogs and Academy Quick Bots are popups, so they ignore outside clicks. Check localized zero and plural results, keyboard dismissal and mouse clicks on both sides of the border. Compared 85f5846 and d71d53e UI_BuildFindPlayerList, the OpenJK Menu_HandleKey popup guard, and the Classic browser in 5f987638f. This corrects the earlier Quick Bots outside-dismissal assumption. Native classic-controls export produced the new English, French, German and Spanish strings for each title. Parse the two suffix forms literally, including the Spanish Outcast %es. Older catalogs retain the numeric result until reconversion.
+
+Academy MP CG_PlayerAnimation applies Force Speed to leg cycles and Rage to leg and torso cycles. ThinkJK3MP now retimes saber NPCs' live in-place loops, excluding locked and mounted actors. AI snapshots transmit an effective start through the existing start and rate fields to preserve phase, with integer millisecond quantization. No change to root travel or SP. Check late PVS entry, speed transitions, 64 ms contact and boot clearance. Phase alone does not establish a planted foot.
+
+Outcast Post chamber beam, seven generator lightning and ten explosion placements plus eight Base mousebolts now use ExportRunnerMedia and WriteEffectRunner. RunnerBlast shares material and sound banks by map. Keep actual target beams and legacy save receivers distinct. Compare g_fx fx_runner_use and fx_runner_link in both campaigns. Check independent sound rolls, green endpoint offsets, triggered and repeated activations and spawner delays. Unavailable explode1.efx remains a media dependency.
+
+The linked RUN and actor callbacks share guarded event declarations after a successful append. Independent skip programs retain their guards. The staged Vulkan worker exported Kejim Post and Base with 179 and 182 script runners respectively, zero deferred runners, and scripts of 574,526 and 364,806 bytes under the unchanged 2 MiB limit. Post contains one beam, four electricity, three huge lightning and ten explosion placements from those groups. The isolated export reported unavailable patrol voice 30st3047, Base usable brush 252 and omitted laser traps 1653, 1654, 207, 211, 245, 642, 643, 1030, 1039, 1040. Recheck those dependencies with complete media before qualifying gameplay. The Find Player source check passed separately.
+
+Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks, arena frame audit, saber sweep, combat policy, native BSP, Raven text and BSE math fixtures passed. The wider retained session gate stops at its existing connect.rui allowlist. Live matches and visual comparison remain pending.

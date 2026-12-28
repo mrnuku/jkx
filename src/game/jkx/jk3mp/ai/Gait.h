@@ -2,11 +2,19 @@
 
 #include "../../ai/BeastTiming.h"
 #include "../../ai/Locomotion.h"
+#include "../../gamesys/ActorPose.h"
 #include "../../movement/Gait.h"
 #include "../../movement/Movement.h"
 #include "../../sp/MovementSpeed.h"
 
 namespace jkx {
+
+// CG_PlayerAnimation computes the two clocks independently for ET_NPC
+// too. Speed never boosts the torso, even when it copies the leg clip.
+inline float GaitRateJK3MP( const char *clip, bool torso, bool rage, bool speed ) {
+	const float legs = torso ? 1.0f : LegSpeedMP( clip, gameVariant_t::JK3MP, rage || speed );
+	return BodyRateMP( torso, rage, legs );
+}
 
 constexpr bool DirectFocusJK3MP( bool enemy, bool leader, bool goal ) {
 	// A follower's retry can target a temporary landing point. The

@@ -3317,21 +3317,6 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( hallTrailMap, "\"fx_trail_pulse\" \"effects/jk2/post_hall_trail\"" ) != NULL,
 		   "Post hall trail lost source alias, origin or independent aim point" );
 
-	mapScriptRunner_t hallExplosion = { };
-	hallExplosion.sourceEntity		= 1810;
-	memcpy( hallExplosion.targetName, "hall_floor2", sizeof( "hall_floor2" ) );
-	memcpy( hallExplosion.walkwayExplosion, "effects/jk2/post_hall_huge", sizeof( "effects/jk2/post_hall_huge" ) );
-	settings.scriptRunners = &hallExplosion;
-	testFile_t explosionOutput;
-	Check( WriteMap( bsp, 0, explosionOutput, settings, report ), "Post hall explosion export failed" );
-	explosionOutput.bytes.Append( 0 );
-	const char *explosionMap = reinterpret_cast<const char *>( explosionOutput.bytes.Ptr( ) );
-	Check( strstr( explosionMap, "\"name\" \"q3_hall_explosion_1810\"" ) != NULL &&
-			   strstr( explosionMap, "\"source_targetname\" \"hall_floor2\"\n\"loop\" \"0\"\n"
-									 "\"retriggerOneShot\" \"1\"" ) != NULL &&
-			   strstr( explosionMap, "\"start_on\" \"0\"" ) != NULL && strstr( explosionMap, "def_damage" ) == NULL,
-		   "Post hall explosion lost authored immediate repeat-use or introduced damage" );
-
 	mapScriptRunner_t hint = { };
 	hint.sourceEntity	   = 13;
 	hint.triggerModel	   = 1;
@@ -3703,31 +3688,65 @@ static void TestFixedTargetBeam( ) {
 			   strstr( map, "\"beam_random_ms\" \"300\"" ) != NULL &&
 			   strstr( map, "\"beam_endpoint\" \"-3880 -1788 40\"" ) != NULL,
 		   "fixed beam export lost its activation group, endpoint or authored timing" );
+}
 
-	beam.sourceEntity			= 76;
-	beam.coreBeam				= true;
-	beam.fixedBeamDamage		= 500; // Visual mode must never copy damage to either layer.
-	beam.origin[ 0 ]			= 4413;
-	beam.origin[ 1 ]			= 578;
-	beam.origin[ 2 ]			= -608;
-	beam.fixedBeamEndpoint[ 0 ] = 4413;
-	beam.fixedBeamEndpoint[ 1 ] = 578;
-	beam.fixedBeamEndpoint[ 2 ] = 130464;
-	memcpy( beam.targetName, "info_beam_one", sizeof( "info_beam_one" ) );
-	testFile_t core;
-	Check( WriteMap( bsp, 0, core, settings, report ), "core beam map export failed" );
-	core.bytes.Append( 0 );
-	const char *coreMap = reinterpret_cast<const char *>( core.bytes.Ptr( ) );
-	const char *inner	= strstr( coreMap, "\"name\" \"q3_core_beam_76\"\n\"q3_source_entity\" \"76\"" );
-	const char *outer	= strstr( coreMap, "\"name\" \"q3_core_beam_76_halo\"\n\"q3_source_parent_entity\" \"76\"" );
-	const char *policy		= "\"source_targetname\" \"info_beam_one\"\n\"beam_visual_trace\" \"1\"\n"
-							  "\"beam_damage\" \"0\"\n\"beam_wait_ms\" \"200\"";
-	const char *innerPolicy = inner != NULL ? strstr( inner, policy ) : NULL;
-	Check( inner != NULL && outer != NULL && innerPolicy != NULL && innerPolicy < outer &&
-			   strstr( outer, policy ) != NULL &&
-			   strstr( inner, "\"origin\" \"4413 578 -608\"\n\"beam_endpoint\" \"4413 578 130464\"" ) != NULL &&
-			   strstr( outer, "\"origin\" \"4413 578 -628\"\n\"beam_endpoint\" \"4413 578 130444\"" ) != NULL,
-		   "core beam lost its shared toggle, visual trace, 20-unit halo offset, or zero-damage policy" );
+static void TestCampaignRunnerBeams( ) {
+	fixture_t  fixture;
+	const char source[] =
+		"{ classname worldspawn }\n"
+		"{ classname fx_runner origin \"1 0 0\" fxFile env/beam targetname info_beam_one target aim spawnflags 1 }\n"
+		"{ classname fx_runner origin \"2 0 0\" fxFile env/electricity targetname generator_electricity "
+		"target aim delay 1750 random 300 }\n"
+		"{ classname fx_runner origin \"3 0 0\" fxFile env/huge_lightning targetname gen_fx "
+		"target aim delay 500 random 200 spawnflags 1 }\n"
+		"{ classname fx_runner origin \"4 0 0\" fxFile env/kejim_bolts targetname mousebolt target aim spawnflags 1 }\n"
+		"{ classname fx_runner origin \"5 0 0\" fxFile env/huge_explosion targetname hall_floor2 spawnflags 2 }\n"
+		"{ classname fx_runner origin \"6 0 0\" fxFile env/ion_cannon_explosion targetname generator_explosion1 "
+		"spawnflags 3 }\n"
+		"{ classname info_notnull origin \"0 1 0\" targetname aim }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	entityView_t				entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "beam runner fixture rejected" );
+	idList<mapVolumeCue_t> cues;
+	const mapVolumeCue_t   bindings[] = { { 1, "fx_runner", "effects/fixture/core" },
+										  { 2, "fx_runner", "effects/fixture/arc" },
+										  { 3, "fx_runner", "effects/fixture/wide" },
+										  { 4, "fx_runner", "effects/fixture/green" },
+										  { 5, "fx_runner", "effects/fixture/huge" },
+										  { 6, "fx_runner", "effects/fixture/ion" },
+										  { 2, "fx_trace", "1" } };
+	for ( const mapVolumeCue_t &cue : bindings ) {
+		cues.Append( cue );
+	}
+	mapSettings_t settings;
+	settings.jk2Campaign = true;
+	settings.entities	 = &entities;
+	settings.volumeCues	 = &cues;
+	testFile_t	output;
+	mapReport_t report;
+	Check( WriteMap( bsp, 0, output, settings, report ), "beam runner export failed" );
+	output.bytes.Append( 0 );
+	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	for ( int i = 1; i <= 6; ++i ) {
+		char key[ 128 ];
+		snprintf( key, sizeof( key ), "\"classname\" \"fx_runner\"\n\"name\" \"q3_fx_%d\"", i );
+		const char *runner = strstr( map, key );
+		snprintf( key, sizeof( key ), "\"fx_runner\" \"%s\"", bindings[ i - 1 ].shader );
+		Check( SwitchKey( runner, key ) && SwitchKey( runner, "\"aim_origin\" \"0 1 0\"" ) == ( i <= 4 ) &&
+				   SwitchKey( runner, "\"fx_trace\" \"1\"" ) == ( i == 2 ) && !SwitchKey( runner, "\"beam_damage\"" ) &&
+				   !SwitchKey( runner, "\"def_damage\"" ),
+			   "runner lost its graph, endpoint owner or visual-only policy" );
+		const int flags[] = { 1, 0, 1, 1, 2, 3 };
+		snprintf( key, sizeof( key ), "\"spawnflags\" \"%d\"", flags[ i - 1 ] );
+		Check( SwitchKey( runner, key ), "beam or explosion lost its STARTOFF or ONESHOT policy" );
+		if ( i == 2 || i == 3 ) {
+			Check( SwitchKey( runner, i == 2 ? "\"delay\" \"1750\"" : "\"delay\" \"500\"" ) &&
+					   SwitchKey( runner, i == 2 ? "\"random\" \"300\"" : "\"random\" \"200\"" ),
+				   "generator lost authored pulse interval or jitter" );
+		}
+	}
 }
 
 static void TestMovingTargetBeam( ) {
@@ -7941,6 +7960,9 @@ static void TestIcarusRunClosure( ) {
 		   "literal RUN closure did not link and deduplicate the canonical dependency" );
 	output.bytes.Append( 0 );
 	const char *script		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *events		  = strstr( script, "#ifndef JKX_NATIVE_TASK_GROUPS" );
+	Check( events && !strstr( events + 1, "#ifndef JKX_NATIVE_TASK_GROUPS" ),
+		   "RUN dependencies repeated map event declarations" );
 	const char *childFunction = strstr( script, "void icarus_start_run_1( entity owner )" );
 	const char *wait		  = strstr( script, "sys.jkxWaitMS( 2000.000000000 );" );
 	const char *before		  = strstr( script, "sys.println( \"before\" )" );
@@ -12260,6 +12282,7 @@ int main( int argc, char **argv ) {
 	TestPostFuelPulseWriter( );
 	TestMaglockWriter( );
 	TestFixedTargetBeam( );
+	TestCampaignRunnerBeams( );
 	TestCoolantSteam( );
 	TestShotSwitch( );
 	TestMovingTargetBeam( );

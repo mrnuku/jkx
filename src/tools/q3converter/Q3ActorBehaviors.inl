@@ -39,6 +39,7 @@ static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities
 	for ( int i = 0; i < int( sizeof( slots ) / sizeof( slots[ 0 ] ) ); ++i ) {
 		char callback[ 512 ];
 		if ( !RunnerText( entities, index, slots[ i ].field, callback, sizeof( callback ) ) ) {
+			common->Warning( "ICARUS actor %d cannot read %s", index, slots[ i ].field );
 			return false;
 		}
 		if ( !callback[ 0 ] || !idStr::Icmp( callback, "null" ) || !idStr::Icmp( callback, "none" ) ||
@@ -52,6 +53,7 @@ static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities
 		if ( !idStr::Icmpn( callback, "bs_", 3 ) ) {
 			if ( !idGameDirPolicy::IsPortableSegment( callback ) ||
 				 !actor.AddBehavior( !i ? "behavior" : key, callback ) ) {
+				common->Warning( "ICARUS actor %d invalid behavior %s '%s'", index, key, callback );
 				return false;
 			}
 			continue;
@@ -74,6 +76,8 @@ static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities
 		idStr		function = campaign.actorPrograms.GetString( identity );
 		if ( function.IsEmpty( ) ) {
 			if ( !LinkCampaignRunner( context, campaign, scene, link, slots[ i ].role ) ) {
+				common->Warning( "ICARUS actor %d failed to link %s at %d bytes", index, link.sourceScript,
+								 campaign.script.Length( ) );
 				return false;
 			}
 			function = va( "%sicarus_%s_%d", outputNamespace.academy ? "jk3::" : "", slots[ i ].role, index );
@@ -88,6 +92,8 @@ static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities
 			}
 		}
 		if ( !actor.AddBehavior( key, function.c_str( ) ) ) {
+			common->Warning( "ICARUS actor %d rejected %s '%s' (previous '%s')", index, key, function.c_str( ),
+							 actor.Behavior( key ) );
 			return false;
 		}
 	}

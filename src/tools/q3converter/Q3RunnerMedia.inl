@@ -413,7 +413,7 @@ static bool ExportRunnerTube( assetSet_t &assets, const idStr &root, const char 
 // Catalog only the graphs referenced by fx_runner entities. An
 // unsupported declaration can still own targets or deal radius damage.
 static bool ExportRunnerMedia( const char *base, const entityView_t &entities, assetSet_t &assets, const char *stem,
-							   bool multiplayer, const idList<mapScriptRunner_t> &runners, idList<mapVolumeCue_t> &cues,
+							   bool multiplayer, const campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues,
 							   uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	enum graph_t {
 		PARTICLES,
@@ -429,6 +429,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		TRACTOR,
 		SHIELD,
 		EXPLOSION,
+		BLAST,
 		SPARK,
 		ION,
 		ION_EXPLOSION,
@@ -513,14 +514,14 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/pool", POOL, true, false, true },
 												{ "env/pool2", POOL, true, false, true },
 												{ "explosions/wedge_explosion1", EXPLOSION, false, true, true },
-												{ "explosion1", EXPLOSION, true, false, true },
+												{ "explosion1", BLAST, true, false, true },
 												{ "explosions/explosion1", EXPLOSION, false, true, true },
 												{ "bluesparks", SPARK, true, false, true },
 												{ "sparks/bluesparks", SPARK, false, true, true },
 												{ "sparks/spark_nosnd", SPARK, false, true, true },
 												{ "volumetric/steam_jet", EXPLOSION, false, true, true },
 												{ "black_smoke2", PARTICLES, true, false, true },
-												{ "env/huge_explosion", EXPLOSION, true, false, true },
+												{ "env/huge_explosion", BLAST, true, false, true },
 												{ "explosions/hugeexplosion1", EXPLOSION, false, true, true },
 												{ "env/powerbolt", EXPLOSION, false, true, true },
 												{ "env/powerbolt_long", EXPLOSION, false, true, true },
@@ -595,10 +596,15 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "tripmine/explosion", EXPLOSION, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
+	// The large and ion blasts use the same animated sheets and projected mark.
+	// Keep one material bank per map, with a separate graph for each runner type.
+	const idStr	 runnerRoot = idStr( outputNamespace.assets ) + "/" + stem + "_runner";
+	flybyMedia_t blasts		= { assets, work, output, owned, runnerRoot, "", "", "" };
+	blastBank_t	 bank;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
 		if ( !type || !entities.Equal( *type, "fx_runner" ) ||
-			 ScriptOwnsRunner( multiplayer, runners.Ptr( ), runners.Num( ), i ) ) {
+			 ScriptOwnsRunner( multiplayer, campaign.entries.Ptr( ), campaign.entries.Num( ), i ) ) {
 			continue;
 		}
 		char file[ 512 ];
@@ -622,10 +628,13 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		if ( index == total ) {
 			common->Warning( "jkxQ3Convert: %s runner %d has %s fxFile '%s'", stem, i,
 							 *file ? "unsupported" : "missing", file );
+			if ( campaign.requiredEffects.FindIndex( i ) >= 0 ) {
+				return false;
+			}
 			continue;
 		}
 		const entry_t &entry   = graphs[ index ];
-		idStr		   root	   = idStr( outputNamespace.assets ) + "/" + stem + va( "_runner_%d", index );
+		idStr		   root	   = runnerRoot + va( "_%d", index );
 		if ( entry.graph == CAMPAIGN_EFFECT ) {
 			// ExportAcademyCampaign and the Outcast medium explosion
 			// already provide these effect declarations.
@@ -666,7 +675,15 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 				case CAMPAIGN_EFFECT:
 					ok = true;
 					break;
+				case BLAST:
 				case ION_EXPLOSION: {
+					if ( !outputNamespace.academy ) {
+						const idStr suffix = va( "_%d%s", index, entry.graph == ION_EXPLOSION ? "_explode" : "" );
+						ok = RunnerBlast( blasts, bank, entry.path, suffix, multiplayer ) &&
+							 PublishSceneMedia( "effects/" + runnerRoot + suffix + ".fx", blasts.effects.c_str( ),
+												blasts.effects.Length( ), output, owned );
+						break;
+					}
 					idStr materials;
 					idStr sounds;
 					ok = IonExplosionEffect( assets, root, sounds, materials, work, output, owned, multiplayer ) &&
@@ -746,5 +763,10 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			cues.Append( cue );
 		}
 	}
-	return true;
+	return blasts.effects.IsEmpty( ) ||
+		   ( PublishSceneMedia( "materials/" + runnerRoot + "_blasts.mtr", blasts.materials.c_str( ),
+								blasts.materials.Length( ), output, owned ) &&
+			 ( blasts.sounds.IsEmpty( ) ||
+			   PublishSceneMedia( RunnerSoundBank( runnerRoot + "_blasts" ), blasts.sounds.c_str( ),
+								  blasts.sounds.Length( ), output, owned ) ) );
 }

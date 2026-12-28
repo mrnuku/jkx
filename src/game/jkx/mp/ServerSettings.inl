@@ -58,6 +58,7 @@ static void UpdateServerSettings( gameTitle_t title, bool registering ) {
 										   { "g_logClientInfo", NULL, GAME_JK3 },
 										   { "g_saberDamageScale", NULL, GAME_JK3 },
 										   { "g_useWhileThrowing", NULL, GAME_JK3 },
+										   { "sv_fps", NULL, GAME_JK3 },
 										   { "g_forceRegenTime" },
 										   { "g_spawnInvulnerability" },
 										   { "g_forcePowerDisable" },

@@ -149,11 +149,11 @@ class ReleaseMapTests(unittest.TestCase):
         import jkx_catalog
 
         outputs = {path for phase in package.recipe()["phases"] for path in phase["outputs"]}
-        self.assertIn("materials/jk2/core_beam.mtr", outputs)
-        self.assertNotIn("textures/jk2/core_beam.jpg", outputs)
+        self.assertIn("materials/jk2/target_beam.mtr", outputs)
+        self.assertNotIn("textures/jk2/target_beam.jpg", outputs)
         recipe = jkx_catalog.standalone_post()
-        self.assertIn('require "materials/jk2/core_beam.mtr"', recipe)
-        self.assertNotIn("textures/jk2/core_beam.jpg", recipe)
+        self.assertIn('require "materials/jk2/target_beam.mtr"', recipe)
+        self.assertNotIn("textures/jk2/target_beam.jpg", recipe)
 
     def test_disintegration_sources(self):
         import jkx_catalog

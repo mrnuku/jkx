@@ -2205,7 +2205,9 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
         glow = (("left", 0, -15), ("width", 300, 360), ("top", 0, 4.5), ("height", 45, 39)) if entry else (
             ("left", 0, -15), ("width", 255, 300), ("height", 45, 42))
         if lookup:
-            glow = (("left", 0, -15), ("width", 180, 210), ("height", 45, 42))
+            # setitemrect on Search differs from Done and Join.
+            lead, span = (0, 225) if ident == "lookup-search" else (-30, 240)
+            glow = (("left", 0, lead), ("width", 180, span), ("top", 0, 3), ("height", 45, 39))
         for prop, jo, ja in glow:
             doc.bind(ident + ".glow." + prop, bg["id"], prop, _sel(academy, ja, jo))
         labels = []
@@ -2253,7 +2255,8 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
         for col, value in items:
             cid = f"{ident}-{col}"
             x = [2, 40, 90, 135, 320]
-            xa = [2, 50, 100, 150, 320]
+            # findplayer retains Outcast columns in both titles.
+            xa = x if ident.startswith("lookup-") else [2, 50, 100, 150, 320]
             end = 4 if len(items) == 1 else 3 if col == 0 and len(items) == 2 else col + 1
             cell = label(cid, value if isinstance(value, str) else PLACEHOLDER, {
                 **absolute(left=x[col]*1.5, top=0, width=(x[end]-x[col])*1.5, height=24),
@@ -2379,16 +2382,16 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
         doc.events[event] = [{"op": "setState", "values": {"join.newFavorite.open": active,
                               "join.newFavorite.error": "", "join.newFavorite.address": ""}}]
         # findplayer_popmenu uses its own feeder, separate from the live browser filter.
-    for suffix in ("Open", "Search", "Done", "Join", "Pick"):
+    for suffix in ("Open", "Search", "Done", "Join", "Pick", "Escape"):
         doc.session("joinLookup" + suffix, "joinLookup" + suffix)
     doc.state["join.lookup.open"] = {"type": "boolean", "initial": False}
-    for key in ("query", "term", "map", "address"):
+    for key in ("query", "term", "map", "address", "summary"):
         doc.state["join.lookup." + key] = {"type": "string", "initial": ""}
     for key in ("count", "selected", "players", "pick"):
         doc.state["join.lookup." + key] = {"type": "number", "initial": -1 if key in ("selected", "pick") else 0}
     for event, value in (("Show", True), ("Hide", False)):
         doc.events["joinLookup" + event] = [{"op": "setState", "values": {"join.lookup.open": value}}]
-    for event, action in (("Back", "Done"), ("Entered", "Search")):
+    for event, action in (("Back", "Escape"), ("Entered", "Search")):
         doc.events["joinLookup" + event] = [{"op": "action", "action": "joinLookup" + action}]
 
     field = text_row(doc, "lookup-entry", "#str_200242", 375, 24, "join.lookup.query", "joinLookupEntered",
@@ -2439,17 +2442,21 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
     summary = label("lookup-total", PLACEHOLDER, {
         "position": keyword("relative"), "display": keyword("block"), "height": length(24),
         **typeface("profont", 15, 24, [.55, .85, 1, 1]), "text-align": keyword("center")})
-    total = {"op": "numberText", "args": [_s("join.lookup.count")], "decimals": 0}
+    total = _s("join.lookup.summary")
     doc.bind("lookup-total.text", "lookup-total", "text", total)
     doc.bind("lookup-total.show", "lookup-total", "display",
-             _sel(_and(_not(academy), _ne(_s("join.lookup.term"), "")), "block", "none"))
+             _sel(_and(_not(academy), _ne(total, "")), "block", "none"))
     results.append(summary)
-    for ident, value, x, width in (("lookup-term", _s("join.lookup.term"), 80, 310),
-                                   ("lookup-count", total, 390, 70)):
-        children.append(label(ident, PLACEHOLDER, {**absolute(left=x, top=540, width=width, height=30), "display": keyword("none"),
-                        **typeface("profont", 16, 30, [.55, .85, 1, 1]), "text-align": keyword("center")}))
-        doc.bind(ident + ".text", ident, "text", value)
-        doc.bind(ident + ".show", ident, "display", _sel(_and(academy, _ne(_s("join.lookup.term"), "")), "block", "none"))
+    # Academy reserves serversFoundMsg below the list rather than adding
+    # a selectable row. Its 390-unit blue frame starts 15 units left of the grid.
+    strip = {**absolute(left=-15, top=540, width=585, height=45), "display": keyword("none")}
+    children.extend([
+        artwork("lookup-summary-band", "menu_blendbox", strip),
+        label("lookup-summary", PLACEHOLDER, {**strip, **typeface("profont", 16, 30, [.549, .854, 1, 1]),
+              "text-align": keyword("left"), "overflow": keyword("hidden"), "pointer-events": keyword("none")})])
+    doc.bind("lookup-summary.text", "lookup-summary", "text", total)
+    for ident in ("lookup-summary-band", "lookup-summary"):
+        doc.bind(ident + ".show", ident, "display", _sel(_and(academy, _ne(total, "")), "block", "none"))
     rows = []
     for key, title in (("address", "#str_231030"), ("map", "#str_200040")):
         row("lookup-" + key, [(0, title), (3, _s("join.lookup." + key))], valid)
@@ -2462,7 +2469,10 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
             values.append((col, _s(name)))
         row(f"lookup-roster{i}", values, _and(valid, {"op": ">", "args": [_s("join.lookup.players"), i]}))
     for ident, entries, y, height in (("lookup-list", results, 90, 135), ("lookup-details", rows, 240, 225)):
-        children.append(group(ident, {**box["properties"], **absolute(left=15, top=y, width=510, height=height)}, entries))
+        props = {**box["properties"], **absolute(left=15, top=y, width=510, height=height)}
+        if ident == "lookup-details":
+            props["background-color"] = colour([0, 0, 0, 1])
+        children.append(group(ident, props, entries))
     for i, (action, slot, help_slot) in enumerate((("Search", 20, 21), ("Done", 3, 24), ("Join", 22, 23))):
         ident = "lookup-" + action.lower()
         node = button(ident, KEY_SEARCH_HINT, absolute(left=i*180, top=465, width=180, height=45), lookup=slot)

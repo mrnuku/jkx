@@ -229,12 +229,10 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-base-generator <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-bridge-crate <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-crystal-break <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-post-hall-explosions <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-cutter-machine <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-cinematic-crystal <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert fixed-beam-assets <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-force-lightning <retail base directory>\n" );
-		common->Printf( "jkxQ3Convert jk2-post-core-beam <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-base-ceiling-turret <retail base directory> [--definition-only]\n" );
 		common->Printf( "jkxQ3Convert jk2-sentry-model <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-interrogator-media <retail base directory>\n" );

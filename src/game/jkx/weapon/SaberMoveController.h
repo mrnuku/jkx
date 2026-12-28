@@ -66,12 +66,13 @@ public:
 	static bool ReplayGuard( idActor &owner, int index, idActor &defender, int guardIndex, const idVec3 &base,
 							 const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip,
 							 const replayBlade_t &other, bool continuous, float &distance, float &fraction );
+	static bool LeadHeldBladeJK3MP( idActor &actor, idVec3 &base, idVec3 &tip );
 	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow,
 					  int bladeIndex, bool hitWall );
 	void ResetBladeSample( int bladeIndex );
 
 	int PrimaryBladeBase( idVec3 &base ) const {
-		base = histories[ 0 ].base;
+		base = primaryVisualBase;
 		return histories[ 0 ].time;
 	}
 
@@ -245,6 +246,7 @@ private:
 	};
 
 	bladeHistory_t histories[ 16 ];
+	idVec3		   primaryVisualBase = vec3_origin; // Camera sample, independent of arena combat extrapolation.
 	idClipModel	   flightGuard;
 	void UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending, int bladeIndex );
 	void SetSaberMove( jkx::saberMoveName_t newMove );

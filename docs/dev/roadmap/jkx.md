@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL439.** [Server dialogs and combat timing](../jkx-presentation-source-inventory.md#xl439-server-dialogs-and-combat-timing). Grouped menu, action, config, orders, pose, fx-clock, fx-sample and ambient. Check Classic browser and host dialogs, Academy MP contact and gait at different rates, and Kejim effects together.
+
 **XL438.** [Paint clock and world effects](../jkx-presentation-source-inventory.md#xl438-paint-clock-and-world-effects). Grouped menu, action, orders, pose, script, fx-clock, fx-sample, ambient and world work. Check Academy menu reversals and NPC poses alongside runner timing, stop orders and submap target resolution.
 
 **XL437.** [Saber setup and actor effects](../jkx-presentation-source-inventory.md#xl437-saber-setup-and-actor-effects). Grouped menu, action, config, script, death, fx-clock, fx-sample and ambient. Verify saber motion, live NPC operands, AF handoff and Kejim emitters together.
@@ -2674,16 +2676,16 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 6a62dc6598298bebed7ac10f1a13085b614df95cd4a0042fadffb614997f7844 -->
+<!-- XL schedule 97af8e37ff6a968b612bf186f3b3868009e3894df42a5a8328d3715f646bb84e -->
 
-XL0 found 101 actionable outcomes in 12 batches, 67 blocked and 117 inactive. The placement review covers 10,010 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
+XL0 found 101 actionable outcomes in 12 batches, 67 blocked and 117 inactive. The placement review covers 10,013 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | XL1 | fx-clock | Effect clocks, scheduling and teardown | — | 2 | 2 | 2 | 2 | 0 | 4 | 0 |
 | XL2 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 24 | 6 |
 | XL3 | action | Menu action routing and delayed scripts | menu | 5 | 5 | 5 | 5 | 0 | 7 | 8 |
-| XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 8 | 3 |
+| XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 9 | 3 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 3 | 0 |
 | XL6 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
 | XL7 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 0 | 0 | 2 | 16 | 4 |
@@ -2705,7 +2707,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | modes | 5 | 14 | 17 |
 | player | 11 | 20 | 9 |
 | weapon | 6 | 35 | 9 |
-| saber | 15 | 24 | 4 |
+| saber | 15 | 23 | 4 |
 | world | 14 | 49 | 4 |
 | npc | 12 | 35 | 1 |
 | vehicle | 10 | 8 | 0 |

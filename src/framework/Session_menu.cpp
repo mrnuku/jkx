@@ -14725,6 +14725,13 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 		}
 		return;
 	}
+	if ( !idStr::Icmp( request, "createQuickEscape" ) ) {
+		if ( menuSoundWorld && gui->State( ).GetBool( "create.draft" ) &&
+			 gui->State( ).GetBool( "create.draft.academy" ) ) {
+			menuSoundWorld->PlayShaderDirectly( "sound/jk3/interface/esc" );
+		}
+		return;
+	}
 	const bool arenaButton = !idStr::Icmp( request, "createArenaButton" );
 	const int  hostStep	   = !idStr::Icmp( request, "createDraft" ) && gui->State( ).GetBool( "create.draft.numeric" )
 								 ? gui->State( ).GetInt( "create.slot" )
@@ -16426,16 +16433,18 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	const bool	  search		= !idStr::Icmp( request, "joinLookupSearch" );
 	const bool	  selectResult	= !idStr::Icmp( request, "joinLookupPick" );
 	const bool	  connectResult = !idStr::Icmp( request, "joinLookupJoin" );
-	if ( openLookup || search || selectResult || connectResult || !idStr::Icmp( request, "joinLookupDone" ) ) {
+	const bool	  lookupEscape	= !idStr::Icmp( request, "joinLookupEscape" );
+	if ( openLookup || search || selectResult || connectResult || lookupEscape ||
+		 !idStr::Icmp( request, "joinLookupDone" ) ) {
 		if ( !gui->State( ).GetBool( "join.classic" ) || gui->State( ).GetBool( "join.lookup.open" ) == openLookup ) {
 			return;
 		}
 		const bool academy = gui->State( ).GetBool( "join.info.academy" );
 		const bool done	   = !openLookup && !search && !selectResult && !connectResult;
 		if ( menuSoundWorld && !selectResult && ( academy || openLookup || connectResult ) ) {
-			menuSoundWorld->PlayShaderDirectly( !academy ? "sound/jk2/interface/button1"
-												: done	 ? "sound/jk3/interface/esc"
-														 : "sound/jk3/interface/button1" );
+			menuSoundWorld->PlayShaderDirectly( !academy	   ? "sound/jk2/interface/button1"
+												: lookupEscape ? "sound/jk3/interface/esc"
+															   : "sound/jk3/interface/button1" );
 		}
 		if ( done ) {
 			gui->HandleNamedEvent( "joinLookupHide" );
@@ -16501,6 +16510,34 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 			}
 			++count;
 		}
+		// UI_BuildFindPlayerList counts servers once even if several players match.
+		// Consume the package placeholders in order. Never interpret a localized
+		// string (including Outcast Spanish's %es) or a player name as printf.
+		const char *token	= academy ? "#str_91210989" : "#str_90070981";
+		const idStr pattern = common->GetLanguageDict( )->GetString( token );
+		idStr		summary;
+		bool		suffix = true;
+		if ( !pattern.IsEmpty( ) && pattern != token ) {
+			for ( int i = 0; i < pattern.Length( ); ++i ) {
+				if ( pattern[ i ] == '%' && pattern[ i + 1 ] == 'd' ) {
+					summary += va( "%d", count );
+					++i;
+				} else if ( pattern[ i ] == '%' && suffix && !idStr::Cmpn( pattern.c_str( ) + i, "%es", 3 ) ) {
+					summary += count == 1 ? "" : "es";
+					suffix = false;
+					i += 2;
+				} else if ( pattern[ i ] == '%' && pattern[ i + 1 ] == 's' ) {
+					summary += suffix ? ( count == 1 ? "" : "s" ) : needle.c_str( );
+					suffix = false;
+					++i;
+				} else {
+					summary += pattern[ i ];
+				}
+			}
+		} else {
+			summary = va( "%d", count );
+		}
+		gui->SetStateString( "join.lookup.summary", needle.IsEmpty( ) ? "" : summary.c_str( ) );
 		gui->SetStateString( "join.lookup.term", needle.c_str( ) );
 		gui->SetStateInt( "join.lookup.count", count );
 		gui->SetStateInt( "join.lookup.selected", selected );

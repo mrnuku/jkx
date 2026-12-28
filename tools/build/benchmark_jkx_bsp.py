@@ -30,9 +30,10 @@ def/jan_armed.def def/jan_crouch.def def/jan_lift.def def/kyle_presentation.def
 def/light_amp_goggles.def def/player_bryar.def def/post_booth.def def/probe_model.def def/rack_items.def
 def/security_cameras.def def/sentry_model.def def/shield_pickups.def def/shuttle_guards.def
 effects/jk2/bryar_altflash.fx effects/jk2/bryar_flash.fx effects/jk2/bryar_impact.fx
-effects/jk2/post_generator_trail.fx effects/jk2/post_hall_huge.fx effects/jk2/post_hall_ion.fx
-effects/jk2/post_hall_small.fx effects/jk2/post_hall_trail.fx
-effects/jk2/thermal_explosion.fx materials/jk2/core_beam.mtr materials/jk2/player_bryar.mtr
+effects/jk2/post_generator_trail.fx
+effects/jk2/post_hall_trail.fx
+effects/jk2/thermal_explosion.fx materials/jk2/player_bryar.mtr
+materials/jk2/blaster_w_skin_0.mtr materials/jk2/heavy_repeater_w_skin_0.mtr materials/jk2/merr_sonn_w_skin_0.mtr
 materials/jk2/target_beam.mtr models/jk2/base_bridge_crate.lwo models/jk2/base_security_officer.md5mesh
 models/jk2/bryar_view.md5mesh models/jk2/bryar_view_fire.md5anim models/jk2/bryar_view_idle.md5anim
 models/jk2/bryar_view_putaway.md5anim models/jk2/bryar_view_raise.md5anim models/jk2/bryar_world.md5mesh
@@ -48,7 +49,6 @@ models/jk2/stormtrooper_crouch_idle.md5anim models/jk2/stormtrooper_crouch_walk.
 models/jk2/stormtrooper_ranged_attack.md5anim sound/floor_stations.sndshd sound/gonk.sndshd
 sound/jk2/weapons/bryar/alt_fire.wav sound/jk2/weapons/bryar/altcharge.wav sound/jk2/weapons/bryar/fire.wav
 sound/player_bryar.sndshd sound/security_cameras.sndshd
-textures/jk2/core_beam.jpg
 """.split()
 
 

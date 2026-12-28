@@ -84,10 +84,6 @@ static bool DispatchWorldCommand( const idCmdArgs &args ) {
 		ExportJK2BaseMouse( args.Argv( 2 ), args.Argc( ) == 4 );
 		return true;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-core-beam" ) == 0 ) {
-		ExportFixedBeamAsset( args.Argv( 2 ), true );
-		return true;
-	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-force-lightning" ) == 0 ) {
 		ExportForceLightningAsset( args.Argv( 2 ) );
 		return true;
@@ -171,14 +167,9 @@ static bool DispatchWorldCommand( const idCmdArgs &args ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/dish.md3", "post_radar_dish" );
 		return true;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-generator-sparks" ) == 0 ) {
-		ExportGeneratorSparks( args.Argv( 2 ) );
-		return true;
-	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-post-generator" ) == 0 ) {
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big.md3", "post_generator" );
 		ExportStaticMd3( args.Argv( 2 ), "models/map_objects/kejim/generator_big_d1.md3", "post_generator_wreck" );
-		ExportGeneratorSparks( args.Argv( 2 ) );
 		return true;
 	}
 	return false;

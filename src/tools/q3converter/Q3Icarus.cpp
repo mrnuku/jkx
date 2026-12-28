@@ -5943,49 +5943,8 @@ bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] ) {
 	return true;
 }
 
-static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *stem, idFile *file,
-									 icarusTranslation_t &result, icarusSound_t sound, void *context,
-									 const idList<runBinding_t> *runs, bool actorPatrol = false, int routeDraws = -1,
-									 const idList<flushBoundary_t> *boundaries = NULL, runBinding_t *binding = NULL ) {
-	result = icarusTranslation_t( );
-	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
-		return false;
-	}
-	for ( const char *at = stem; *at != '\0'; ++at ) {
-		if ( !( ( *at >= 'a' && *at <= 'z' ) || ( *at >= 'A' && *at <= 'Z' ) || ( *at >= '0' && *at <= '9' ) ||
-				*at == '_' ) ) {
-			return false;
-		}
-	}
-	scriptBlock_t blocks[ MAX_SCRIPT_BLOCKS ];
-	int			  count		 = 0;
-	int			  end		 = 0;
-	bool		  hasNavGoal = false;
-	const bool	  arena		 = runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse;
-	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol, arena ) ) {
-		return false;
-	}
-	for ( int i = 0; i < count; ++i ) {
-		scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode == ID_TASK ) {
-			block.channels = TaskChannels( script, block, blocks, count );
-			if ( block.channels < 0 ) {
-				result.offset = block.offset;
-				result.opcode = block.opcode;
-				return false;
-			}
-			// A nonzero hold replaces the previous animation task immediately.
-			// Track even a lone BOTH by its two assignments so a later WAIT
-			// cannot follow the replacement pose or freeze it again.
-			block.receiverGroup = block.channels && !MotionTaskChannel( script, block );
-		}
-	}
-	for ( int i = 0; i < count; ++i ) {
-		if ( blocks[ i ].opcode == ID_TASK && !ResolveTaskCalls( script, blocks, count, blocks[ i ], result, 0 ) ) {
-			return false;
-		}
-	}
-	char line[ 384 ];
+// These guarded events belong to the map script, not each RUN or actor callback.
+static bool WriteIcarusDeclarations( idFile *file, icarusTranslation_t &result ) {
 	if ( !ScriptWrite(
 			 file,
 			 "#ifndef JKX_NATIVE_TASK_GROUPS\n#define JKX_NATIVE_TASK_GROUPS\n"
@@ -6185,6 +6144,56 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 			 "scriptEvent float jkxMakeNonSolid();\n"
 			 "scriptEvent float jkxSetBrushVisible( float value );\n#endif\n",
 			 result ) ) {
+		return false;
+	}
+	return true;
+}
+
+static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *stem, idFile *file,
+									 icarusTranslation_t &result, icarusSound_t sound, void *context,
+									 const idList<runBinding_t> *runs, bool actorPatrol = false, int routeDraws = -1,
+									 const idList<flushBoundary_t> *boundaries = NULL, runBinding_t *binding = NULL,
+									 bool declarationsWritten = false ) {
+	result = icarusTranslation_t( );
+	if ( script.Error( ) != ICARUS_OK || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 80 ) {
+		return false;
+	}
+	for ( const char *at = stem; *at != '\0'; ++at ) {
+		if ( !( ( *at >= 'a' && *at <= 'z' ) || ( *at >= 'A' && *at <= 'Z' ) || ( *at >= '0' && *at <= '9' ) ||
+				*at == '_' ) ) {
+			return false;
+		}
+	}
+	scriptBlock_t blocks[ MAX_SCRIPT_BLOCKS ];
+	int			  count		 = 0;
+	int			  end		 = 0;
+	bool		  hasNavGoal = false;
+	const bool	  arena		 = runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse;
+	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol, arena ) ) {
+		return false;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		scriptBlock_t &block = blocks[ i ];
+		if ( block.opcode == ID_TASK ) {
+			block.channels = TaskChannels( script, block, blocks, count );
+			if ( block.channels < 0 ) {
+				result.offset = block.offset;
+				result.opcode = block.opcode;
+				return false;
+			}
+			// A nonzero hold replaces the previous animation task immediately.
+			// Track even a lone BOTH by its two assignments so a later WAIT
+			// cannot follow the replacement pose or freeze it again.
+			block.receiverGroup = block.channels && !MotionTaskChannel( script, block );
+		}
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( blocks[ i ].opcode == ID_TASK && !ResolveTaskCalls( script, blocks, count, blocks[ i ], result, 0 ) ) {
+			return false;
+		}
+	}
+	char line[ 384 ];
+	if ( !declarationsWritten && !WriteIcarusDeclarations( file, result ) ) {
 		return false;
 	}
 	for ( int i = 0; i < count; ++i ) {
@@ -7203,7 +7212,7 @@ static bool RouteTaskCommands( runLink_t &link, int index, idList<routedCommand_
 	return nesting == 0;
 }
 
-static bool EmitIcarusRun( runLink_t &link, int index ) {
+static bool EmitIcarusRun( runLink_t &link, int index, bool declarationsWritten ) {
 	const runSource_t  &source	= link.sources[ index ];
 	runBinding_t	   &binding = link.bindings[ index ];
 	// A file can be reached by both RUN and a deferred handler. Only the
@@ -7236,7 +7245,7 @@ static bool EmitIcarusRun( runLink_t &link, int index ) {
 	}
 	if ( !WriteIcarusLinkedScript( body, binding.stem, &link.output, link.result, link.sound, link.soundContext,
 								   &link.bindings, link.actorSpawn && index == 0, binding.routeDraws, &boundaries,
-								   &binding ) ) {
+								   &binding, declarationsWritten ) ) {
 		int cursor = icarusView_t::FIRST_INSTRUCTION;
 		for ( int i = 0; i < commands.Num( ); ++i ) {
 			const routedCommand_t &command = commands[ i ];
@@ -7499,7 +7508,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound, void *soundContext,
 								bool actorSpawn, bool modelCallbacks, bool arenaUse,
 								idList<icarusRoffRequest_t> *motions, idDict *behaviorPrograms,
-								icarusBehaviorSources_t *sources ) {
+								icarusBehaviorSources_t *sources, bool declarationsWritten ) {
 	result			  = icarusTranslation_t( );
 	failurePath[ 0 ]  = '\0';
 	runBinding_t root = { };
@@ -7524,7 +7533,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 	ResolveTaskScopes( link );
 	for ( int i = 0; i < link.emissionOrder.Num( ); ++i ) {
 		const int index = link.emissionOrder[ i ];
-		if ( !EmitIcarusRun( link, index ) ) {
+		if ( !EmitIcarusRun( link, index, declarationsWritten || link.output.bytes.Num( ) != 0 ) ) {
 			return false;
 		}
 	}

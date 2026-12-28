@@ -300,11 +300,6 @@ struct mapScriptRunner_t {
 	mapBeamTrainCorner_t beamTrainCorners[ MAX_KEJIM_BEAM_TRAIN_CORNERS ];
 	char				 movingBeamTarget[ 64 ];
 	bool			 fixedBeam;
-	bool				  electricalBeam;
-	bool				  electricalBeamWide;
-	bool				 coreBeam;
-	bool				  mouseBolt;
-	char				  mouseBoltSounds[ 3 ][ 128 ];
 	bool				 walkwayTrail;
 	const char			 *walkwayTrailEffect;
 	float				 walkwayTrailAim[ 3 ];
@@ -314,7 +309,6 @@ struct mapScriptRunner_t {
 	int				 fixedBeamRandom;
 	bool				 shotSwitch;
 	float				 shotSwitchBounds[ 2 ][ 3 ];
-	char				 walkwayExplosion[ 96 ];
 	bool  scriptedMover;
 	bool				 walkwayRoffBreak;
 	bool				 noDrawBreakable;

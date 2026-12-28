@@ -380,6 +380,8 @@ struct LanguageDict {
         if (!std::strcmp(key, "#str_91209607")) return "Power Duel";
         if (!std::strcmp(key, "#str_90069604")) return "Holocron FFA";
         if (!std::strcmp(key, "#str_90069605")) return "Jedi Master";
+        if (!std::strcmp(key, "#str_91210989")) return "%d server%s found with player %s";
+        if (!std::strcmp(key, "#str_90070981")) return "%d servidor%es con %s";
         if (!std::strcmp(key, "#str_90069610")) return "Capture the Ysalamiri";
         if (!std::strcmp(key, "#str_91209609")) return "Siege";
         if (!std::strcmp(key, "#str_91209617")) return "Academy Duel Limit";
@@ -3194,10 +3196,17 @@ int main() {
         join->state["join.lookup.query"]="ykYl";
         s.HandleRetainedSessionRequest(join, "joinLookupOpen");
         CHECK(!join->named.empty() && join->named.back()=="joinLookupShow" && join->state["join.lookup.count"]=="1" && join->state["join.lookup.players"]=="2");
+        CHECK(join->state["join.lookup.summary"]=="1 server found with player ykYl");
         join->state["join.lookup.open"]="1";
         scan.players.clear();
         s.HandleRetainedSessionRequest(join, "joinLookupJoin");
         CHECK(join->state["join.lookup.selected"]=="-1" && join->state["join.lookup.count"]=="0");
+        CHECK(join->state["join.lookup.summary"]=="0 servers found with player ykYl");
+        join->state["join.info.academy"]="0";
+        join->state["join.lookup.query"]="a%s";
+        s.HandleRetainedSessionRequest(join, "joinLookupSearch");
+        CHECK(join->state["join.lookup.summary"]=="0 servidores con a%s");
+        join->state["join.info.academy"]="1";
         s.HandleRetainedSessionRequest(join, "joinLookupDone");
         CHECK(join->named.back()=="joinLookupHide");
         join->state["join.lookup.open"]="0";

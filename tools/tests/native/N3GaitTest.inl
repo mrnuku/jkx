@@ -1,6 +1,25 @@
 #include "src/game/jkx/jk3mp/ai/Gait.h"
+#include "src/game/jkx/ai/Replica.h"
 
 namespace {
+
+// At 1700 ms a walk started at 0 gains Speed without losing its
+// planted foot. At 2700 ms it has advanced 3400 animation ms.
+static_assert( jkx::CycleOriginJK3MP( 0, -1190, 1.7f ) == 700 );
+static_assert( jkx::CycleOriginJK3MP( 0, 700, 1.0f ) == -700 );
+static_assert( jkx::CycleOriginJK3MP( 120, 0, 1.3f ) == 120 );
+// Standard MD5 loops wrap the same offset before it reaches the wire.
+// A 625 ms run clock now resumes 75 ms into the cycle.
+static_assert( jkx::CycleOriginJK3MP( 0, 700 % 625, 1.0f ) == -75 );
+
+bool CheckArenaGaitRate( ) {
+	return jkx::GaitRateJK3MP( "BOTH_WALKBACK_STAFF", false, false, true ) == 1.7f &&
+		   jkx::GaitRateJK3MP( "BOTH_RUN_DUAL", false, true, true ) == 1.3f &&
+		   jkx::GaitRateJK3MP( "BOTH_CROUCH1WALK", false, true, false ) == 1.0f &&
+		   jkx::GaitRateJK3MP( "BOTH_RUN1", true, false, true ) == 1.0f &&
+		   jkx::GaitRateJK3MP( "BOTH_STAND2", true, true, false ) == 1.7f &&
+		   jkx::GaitRateJK3MP( "BOTH_RUN1", false, false, false ) == 1.0f;
+}
 
 constexpr bool ArenaClipEquals( const char *actual, const char *expected ) {
 	while ( *actual && *actual == *expected ) {

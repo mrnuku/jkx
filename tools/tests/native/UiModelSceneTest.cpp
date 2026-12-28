@@ -333,11 +333,17 @@ static void ClassicRuntime( const char *path ) {
 				   runtime.RunEvent( "joinFavoriteShow", .5, effects, error ) && runtime.Frame( view, .5 ) &&
 				   runtime.RunEvent( "joinFavoriteEntered", .52, effects, error ) && effects.actions.size( ) == 1,
 			   "Outcast favorite entry submits once" );
-		Check( runtime.RunEvent( "joinFavoriteDismiss", .53, effects, error ) &&
+		Bounds summary;
+		Check( runtime.SetState( { { "join.lookup.summary", std::string( "1 server" ) } }, error, .53 ) &&
+				   runtime.RunEvent( "joinFavoriteDismiss", .53, effects, error ) &&
 				   runtime.RunEvent( "joinLookupShow", .54, effects, error ) && runtime.Frame( view, .54 ) &&
+				   runtime.GetBounds( "lookup-total", summary ) &&
+				   runtime.SetState( { { "join.info.academy", true } }, error, .545 ) && runtime.Frame( view, .545 ) &&
+				   runtime.GetBounds( "lookup-summary", summary ) && summary.width == 585 &&
 				   runtime.RunEvent( "lookupChoose0", .55, effects, error ) && effects.actions.size( ) == 1 &&
 				   runtime.RunEvent( "joinLookupBack", .56, effects, error ) && effects.actions.size( ) == 1 &&
-				   runtime.RunEvent( "joinLookupHide", .57, effects, error ),
+				   runtime.RunEvent( "joinLookupHide", .57, effects, error ) &&
+				   runtime.SetState( { { "join.info.academy", false } }, error, .58 ),
 			   "Find player selection and cancellation" );
 		Bounds first;
 		Bounds next;

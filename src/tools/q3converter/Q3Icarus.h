@@ -213,6 +213,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound = NULL,
 								void *soundContext = NULL, bool actorSpawn = false, bool modelCallbacks = false,
 								bool arenaUse = false, idList<icarusRoffRequest_t> *motions = NULL,
-								idDict *behaviorPrograms = NULL, icarusBehaviorSources_t *sources = NULL );
+								idDict *behaviorPrograms = NULL, icarusBehaviorSources_t *sources = NULL,
+								bool declarationsWritten = false );
 } // namespace q3converter
 #endif

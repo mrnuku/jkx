@@ -872,7 +872,10 @@ def arena_popup(doc: Document, *, advanced=False, outcast=False) -> dict:
     visible = {"op": "&&", "args": [{"state": flag}, {"state": "create.draft." + prefix}]}
     for action, opened in (("Show", True), ("Hide", False)):
         doc.events[name + action] = [{"op": "setState", "values": {flag: opened}}]
-    # The explicit Done button plays button1. Outside dismissal is silent.
+    if not advanced:
+        doc.session("createQuickEscape", "createQuickEscape")
+        doc.events["quickBotsBack"] = [{"op": "action", "action": "createQuickEscape"},
+                                       {"op": "call", "event": "quickBotsHide"}]
     doc.events[name + "Show"].append({"op": "action", "action": "createArenaButton"})
     doc.events[name + "Done"] = [{"op": "action", "action": "createArenaButton"},
                                 {"op": "call", "event": name + "Hide"}]
@@ -905,25 +908,16 @@ def arena_popup(doc: Document, *, advanced=False, outcast=False) -> dict:
 
     elements = (advanced_rules(doc, visible, box, ink, outcast) if advanced else quick_bots(doc, visible, box, ink))
     frame = group(panel + "-panel", absolute(0, 0, width*U, height*U), elements)
-    edges = []
     for axis, dim, center, span in (("left", "width", half, width/2), ("top", "height", 360, height/2)):
         edge = {"op": "-", "args": [center, scaled(span)]}
         if outcast and axis == "top":
             edge = {"op": "-", "args": [edge, scaled(10)]}
         doc.bind(prefix + "." + axis, frame["id"], axis, edge)
         doc.bind(prefix + "." + dim, frame["id"], dim, scaled(2*span))
-        # outOfBoundsClick dismisses only clicks beyond the frame, never
-        # unoccupied space inside it. Keep those strips out of keyboard focus.
-        for side in (("left", "right") if axis == "left" else ("top", "bottom")):
-            ident = prefix + "-outside-" + side
-            bounds = absolute(top=0, bottom=0, width=0) if dim == "width" else absolute(left=0, right=0, height=0)
-            states = doc.states(ident, {state: [(ident, "opacity", number(1))] for state in
-                                        ("default", "disabled", "hover", "focus", "pressed")})
-            edges.append(group(ident, {**bounds, side: length(0), "opacity": number(1)}, control={
-                "role": "button", "label": "#str_42926", "focusable": False, "event": name + "Hide", "states": states}))
-            extent = {"op": "+", "args": [edge, scaled(20)]} if outcast and side == "bottom" else edge
-            doc.bind(ident + ".extent", ident, dim, extent)
-    modal = group(panel, dict(FULL), [*edges, frame], modal={"initialFocus": prefix + "-done" if advanced else "quick-bot1", "back": name + "Hide"})
+    # Both MP menus set popup as well as outOfBoundsClick. Menu_HandleKey
+    # tests WINDOW_POPUP first, so an outside click cannot confirm or dismiss.
+    modal = group(panel, dict(FULL), [frame], modal={"initialFocus": prefix + "-done" if advanced else "quick-bot1",
+                                                    "back": "advancedDone" if advanced else "quickBotsBack"})
     show_when(doc, modal, visible)
     return modal
 

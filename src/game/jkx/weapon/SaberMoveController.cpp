@@ -77,6 +77,8 @@ static idCVar	 d_saberBoxTraceSize( "d_saberBoxTraceSize", "0", saberTraceCheat 
 									  "Extra Academy saber box half-width before surface trace scaling" );
 static idCVar	 g_saberBladeFaces( "g_saberBladeFaces", "1", CVAR_GAME | CVAR_SERVERINFO | CVAR_BOOL,
 									"Refine direct Academy multiplayer blade collisions against blade faces" );
+static idCVar	 sv_fps( "sv_fps", "20", CVAR_GAME | CVAR_FLOAT | CVAR_NETWORKSYNC,
+						 "Academy multiplayer held saber prediction frequency, independent of engine tick rate" );
 
 bool jkx::SaberPosedJK3MP( ) {
 	return gameLocal.serverInfo.GetBool( d_saberGhoul2Collision.GetName( ), "1" );
@@ -2557,7 +2559,27 @@ static void SaberRainFizz( const heldBlade_t &blade, const idActor &owner ) {
 	}
 }
 
-void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style,
+bool jkxSaberMoveController::LeadHeldBladeJK3MP( idActor &actor, idVec3 &base, idVec3 &tip ) {
+	idVec3		velocity = actor.GetPhysics( )->GetLinearVelocity( );
+	const float lead	 = SaberLeadJK3MP( velocity.x, velocity.y, velocity.z, sv_fps.GetFloat( ) );
+	if ( !lead || !velocity.Normalize( ) ) {
+		return false;
+	}
+	// Advance the combat proxy only. Keep the existing clipping of each
+	// visible blade and never project its hilt through a solid obstruction.
+	const idVec3 offset = velocity * lead;
+	trace_t		 wall;
+	gameLocal.TracePoint( &actor, wall, base, base + offset, MASK_SOLID, &actor );
+	if ( wall.fraction < 1.0f ) {
+		return false;
+	}
+	base += offset;
+	gameLocal.TracePoint( &actor, wall, base, tip + offset, MASK_SOLID, &actor );
+	tip = wall.endpos;
+	return wall.fraction < 1.0f && wall.c.entityNum == ENTITYNUM_WORLD;
+}
+
+void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &hand, const idVec3 &end, int style,
 										  bool attackWindow, int bladeIndex, bool hitWall ) {
 	if ( bladeIndex < 0 || bladeIndex >= 16 ) {
 		return;
@@ -2584,6 +2606,14 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		 ( gameLocal.isMultiplayer && !npc && !actor.IsType( jkxMultiplayerPlayer::Type ) ) || !gameLocal.isNewFrame ||
 		 history.frame == gameLocal.framenum ) {
 		return;
+	}
+	idVec3 base = hand;
+	idVec3 tip	= end;
+	if ( !bladeIndex ) {
+		primaryVisualBase = hand;
+	}
+	if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
+		hitWall = LeadHeldBladeJK3MP( actor, base, tip ) || hitWall;
 	}
 	// Rotation about the hand can move the tip by two blade lengths in one damage pass.
 	// Detect discontinuous translation at the hilt; rotating the blade is the sweep itself.

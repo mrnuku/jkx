@@ -34,6 +34,7 @@
 #include "AI.h"
 #include "AI_Manager.h"
 #include "../jkx/ai/NPC.h"
+#include "../jkx/ai/Replica.h"
 
 // snapshot layout (protocol 2.42 entity block for idAI, shared with HordeSnapshot.h)
 static const int AI_NET_FLAG_DEAD		= horde::AI_NET_FLAG_DEAD_BIT;
@@ -775,6 +776,12 @@ void idAI::ApplyHordeMarkerOverlay( void ) {
 	UpdateStatusOverlay();
 }
 
+static bool ArenaCycleJK3MP( const idAI &actor, int channel, const idAnim *clip ) {
+	return ( channel == ANIMCHANNEL_LEGS || channel == ANIMCHANNEL_TORSO ) && actor.IsType( jkxNPC::Type ) &&
+		   actor.GetGameTitle( ) == jkx::GAME_JK3 && clip && !clip->GetAnimFlags( ).random_cycle_start &&
+		   clip->TotalMovementDelta( ) == vec3_zero;
+}
+
 /*
 ================
 idAI::WriteToSnapshot
@@ -816,7 +823,11 @@ void idAI::WriteToSnapshot( idBitMsgDelta &msg ) const {
 			continue;
 		}
 		msg.WriteBits( blend->GetCycleCount() < 0 ? 1 : 0, 1 );
-		msg.WriteLong( blend->GetStartTime() );
+		int start = blend->GetStartTime( );
+		if ( blend->GetCycleCount( ) < 0 && ArenaCycleJK3MP( *this, aiNetAnimChannels[ i ], blend->Anim( ) ) ) {
+			start = jkx::CycleOriginJK3MP( start, blend->AnimTime( start ), blend->GetPlaybackRate( ) );
+		}
+		msg.WriteLong( start );
 		msg.WriteFloat( blend->GetPlaybackRate() );
 	}
 }
@@ -977,7 +988,11 @@ void idAI::ApplyNetworkAnimations( bool snap ) {
 			// the start time is on the server clock, which a client shares, so a
 			// late snapshot joins the animation where the server already is
 			const int start = Min( want.startTime, gameLocal.time );
-			const bool startedAnim = ( want.anim != have.anim || want.cycle != have.cycle || want.startTime != have.startTime );
+			const bool arenaCycle = want.cycle && ArenaCycleJK3MP( *this, channel, animator.GetAnim( want.anim ) );
+			const bool retimed	  = arenaCycle && want.rate != have.rate && want.anim == have.anim && have.cycle &&
+									animator.CurrentAnim( channel )->AnimNum( ) == want.anim;
+			const bool startedAnim =
+				!retimed && ( want.anim != have.anim || want.cycle != have.cycle || want.startTime != have.startTime );
 			if ( startedAnim ) {
 				if ( want.cycle ) {
 					const int fade = IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( this )->GaitBlendTime(
@@ -989,7 +1004,13 @@ void idAI::ApplyNetworkAnimations( bool snap ) {
 				}
 			}
 			idAnimBlend *current = animator.CurrentAnim( channel );
-			if ( current != NULL && current->GetPlaybackRate() != want.rate ) {
+			if ( current && arenaCycle ) {
+				// Don't cycle the same pose again when a Force power toggles.
+				// Install the rate at zero elapsed time so no client-local
+				// phase accumulates, even after a late join or a lost packet.
+				current->SetPlaybackRate( current->GetStartTime( ), want.rate );
+				current->SetStartTime( start );
+			} else if ( current != NULL && current->GetPlaybackRate( ) != want.rate ) {
 				current->SetPlaybackRate( startedAnim ? start : gameLocal.time, want.rate );
 			}
 		}

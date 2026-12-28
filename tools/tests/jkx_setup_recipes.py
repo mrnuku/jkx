@@ -622,9 +622,11 @@ def combined_outcast(base, q4, logs, pit, benchmark):
             impact = "sound/jk2/weapons/rocket/hit_wall.wav"
             if archive.getinfo(impact).file_size <= 256 * 1024:
                 raise ValueError("Kejim no longer exercises large decoded sample reuse")
-            for bank in ("sound/player_rocket.sndshd", "sound/post_hall_explosions.sndshd"):
-                if impact.encode() not in archive.read(bank):
-                    raise ValueError(f"{bank} does not share the rocket wall impact")
+            if impact.encode() not in archive.read("sound/player_rocket.sndshd"):
+                raise ValueError("Missing player rocket wall impact")
+            with ZipFile(root / "maps_jk2_kejim_post.pk4") as scene:
+                if impact.encode() not in scene.read("sound/jk2_kejim_post_runner_blasts.sndshd"):
+                    raise ValueError("Kejim blasts do not share the rocket wall impact")
             model = b"model bryar_world_model"
             if (model not in archive.read("def/player_bryar.def").splitlines()
                     or model in archive.read("def/default_imperial.def").splitlines()

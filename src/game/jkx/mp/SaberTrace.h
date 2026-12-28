@@ -2,6 +2,14 @@
 
 namespace jkx {
 
+// WP_SaberPositionUpdate normalizes velocity for direction, but adds the
+// magnitudes of all three components for speed. Limit boost-induced reach.
+constexpr float SaberLeadJK3MP( float x, float y, float z, float fps ) {
+	const float speed = ( x < 0 ? -x : x ) + ( y < 0 ? -y : y ) + ( z < 0 ? -z : z );
+	const float lead  = speed * ( 1.6f / ( fps >= 1 ? fps : 10.0f ) );
+	return lead > 70.0f ? 70.0f : lead;
+}
+
 // CheckSaberDamage computes the old points too, but both games actually trace
 // each short segment back to the current hilt. The first increment is one.
 constexpr int SaberReverseReachMP( int sample ) {

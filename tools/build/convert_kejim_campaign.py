@@ -128,7 +128,6 @@ PHASES = {
         ("jk2-turret-impact-images", "materials/jk2/ceiling_turret.mtr"),
         ("jk2-base-ceiling-turret", "def/base_ceiling_turret.def"),
         ("fixed-beam-assets", "materials/jk2/target_beam.mtr"),
-        ("jk2-post-core-beam", "materials/jk2/core_beam.mtr"),
         ("jk2-post-hall-trail", "effects/jk2/post_hall_trail.fx"),
         ("jk2-bacta", "def/bacta.def"),
         ("jk2-shield-pickups", "def/shield_pickups.def"),
@@ -141,7 +140,6 @@ PHASES = {
         ("jk2-base-generator", "models/jk2/base_generator.lwo"),
         ("jk2-base-bridge-crate", "models/jk2/base_bridge_crate.lwo"),
         ("jk2-base-crystal-break", "materials/jk2/base_crystal_break.mtr"),
-        ("jk2-post-hall-explosions", "effects/jk2/post_hall_ion.fx"),
         ("jk2-base-cutter-machine", "models/jk2/base_cutter_machine_used.lwo"),
         ("jk2-base-cinematic-crystal", "models/jk2/base_desk_crystal.lwo"),
     ),
@@ -157,7 +155,6 @@ ADDITIONAL_OUTPUTS = {
     "jk2-player-tripmine": "models/jk2/tripmine_deployed.lwo",
     "jk2-player-detpack": "models/jk2/detpack_deployed.lwo",
     "jk2-arsenal-pickups": "models/jk2/items/rockets.lwo",
-    "jk2-post-generator": "effects/jk2/generator_sparks.fx",
     "jk2-base-cutter-machine": "models/jk2/base_cutter_machine.lwo",
     "jk2-base-cinematic-crystal": "models/jk2/base_cinematic_crystal.lwo",
 }
@@ -908,8 +905,8 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
                     or f"q3_usable_clip_{source_id}" not in native_entities):
                 missing.append(f"examiner mover #{source_id}")
         if source_class == "fx_runner" and fields.get("targetname") == "mousebolt":
-            beam = native_entities.get(f"q3_fixed_beam_{source_id}", {})
-            if beam.get("mouse_bolt") != "1":
+            beam = native_entities.get(f"q3_fx_{source_id}", {})
+            if beam.get("classname") != "fx_runner" or not beam.get("fx_runner") or not beam.get("aim_origin"):
                 missing.append(f"mousebolt receiver #{source_id}")
     if missing:
         raise ValueError(f"Native scene omitted authored objects in {kind}: {', '.join(missing)}")

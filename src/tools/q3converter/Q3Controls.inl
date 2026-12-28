@@ -1322,6 +1322,7 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_SEARCH_DESC" : "MENUS3_SEARCH_DESC" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_JOIN_CAPS" : "MENUS3_JOIN_CAPS" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_JOIN_PLAYER_DESC" : "MENUS3_JOIN_PLAYER_DESC" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_SERVERS_FOUNDWITH" : "MENUS3_SERVERS_FOUNDWITH" );
 	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_JOIN_A_GAME_IN_PROGRESS" : "MENUS2_JOIN_A_GAME_IN_PROGRESS" );
 	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_GET_NEW_LIST" : "MENUS0_GET_NEW_LIST" );
 	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_GAME_TYPE" : "MENUS0_GAME_TYPE" );

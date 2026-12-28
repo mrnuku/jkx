@@ -4467,6 +4467,9 @@ static bool CheckPausedReboardJK3MP( ) {
 }
 
 int main( ) {
+	if ( !CheckArenaGaitRate( ) ) {
+		return 1;
+	}
 	if ( !CheckPausedReboardJK3MP( ) ) {
 		return 1;
 	}

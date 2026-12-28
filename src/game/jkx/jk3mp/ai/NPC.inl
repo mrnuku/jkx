@@ -1163,6 +1163,21 @@ void jkxNPC::UpdateFlightGuardJK3MP( ) {
 	}
 }
 
+static void UpdateGaitRateJK3MP( idAnimator &rig, const idDict &args ) {
+	const bool rage	 = args.GetBool( "force_rage" );
+	const bool speed = args.GetBool( "force_speed" );
+	for ( int channel : { ANIMCHANNEL_LEGS, ANIMCHANNEL_TORSO } ) {
+		const idAnimBlend *pose = rig.CurrentAnim( channel );
+		// One-shots already have an owner (e.g. a saber move or ICARUS
+		// hold). Never feed a presentation multiplier back into travel.
+		if ( !pose->Anim( ) || pose->GetCycleCount( ) >= 0 || pose->Anim( )->TotalMovementDelta( ) != vec3_zero ) {
+			continue;
+		}
+		const float rate = jkx::GaitRateJK3MP( pose->AnimFullName( ), channel == ANIMCHANNEL_TORSO, rage, speed );
+		jkx::SetBodyPlaybackRate( rig, channel, pose->AnimNum( ), rate );
+	}
+}
+
 void jkxNPC::ThinkJK3MP( ) {
 	if ( gameLocal.isClient || firstThinkJK3MP < 0 ) {
 		return;
@@ -1571,6 +1586,9 @@ void jkxNPC::ThinkJK3MP( ) {
 	if ( arenaSaberMoves.get( ) ) {
 		if ( !down && !dodging ) {
 			arenaSaberMoves->UpdateNPCJK3MP( *this, spawnArgs.GetInt( "saberAnimLevel" ) );
+		}
+		if ( health > 0 && !locked && !IsInVehicle( ) ) {
+			UpdateGaitRateJK3MP( animator, spawnArgs );
 		}
 		UpdateFlightGuardJK3MP( );
 		// NPC_ExecuteBState strips both buttons from last_ucmd unless

@@ -3,6 +3,11 @@
 namespace {
 using namespace jkx;
 
+static_assert( SaberLeadJK3MP( 0, 0, 0, 20 ) == 0 );
+static_assert( SaberLeadJK3MP( -150, 50, -50, 20 ) == 20 );
+static_assert( SaberLeadJK3MP( 150, -50, 50, 40 ) == 10 );
+static_assert( SaberLeadJK3MP( 250, 0, 0, 0 ) == 40 );
+static_assert( SaberLeadJK3MP( 500, -500, 300, 20 ) == 70 );
 static_assert( SaberReverseReachMP( 0 ) == 8 && SaberReverseReachMP( 1 ) == 9 );
 static_assert( SaberReverseReachMP( 2 ) == 17 && SaberReverseReachMP( 4 ) == 33 );
 static_assert( !SaberFirstJK3MP( 0, 1, true ) && !SaberFirstJK3MP( 2, 1, true ) );

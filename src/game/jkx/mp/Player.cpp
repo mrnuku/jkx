@@ -6026,6 +6026,10 @@ void jkxMultiplayerPlayer::SampleReplayBladesMP( ) {
 		if ( !( mask & ( 1 << i ) ) || !saber.ReadReplayBlade( modelOrigin, modelAxis, sample, i ) ) {
 			continue;
 		}
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			// ReadReplayBlade has already retained the previous projected ray.
+			jkxSaberMoveController::LeadHeldBladeJK3MP( *this, sample.base, sample.tip );
+		}
 		replayMask |= 1 << i;
 		if ( ( previous & ( 1 << i ) ) &&
 			 ( sample.base - sample.previousBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP ) ) {

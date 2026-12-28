@@ -779,6 +779,7 @@ struct campaignSoundContext_t {
 };
 
 struct campaignRunners_t {
+	bool						declarationsWritten = false;
 	skipRequests_t				skipRequests;
 	idStrList					skipReceivers;
 	idList<skipBinding_t>		installedSkips;
@@ -792,6 +793,7 @@ struct campaignRunners_t {
 	idList<flightClip_t>	   arenaRoffs;
 	idList<icarusRoffRequest_t> motions;
 	idList<int>				   vehicleCallbacks;
+	idList<int>					requiredEffects;
 	idList<mapScriptRunner_t>  entries;
 	idFile_Memory			  script;
 	idList<icarusSoundEntry_t> sounds;
@@ -1550,12 +1552,6 @@ static bool MatchesSourceField( const entityView_t &entities, int index, const c
 	return entities.Equal( *field, expected );
 }
 
-static const char *const POST_HALL_EXPLOSIONS[] = {
-	"effects/jk2/post_hall_huge.fx",
-	"effects/jk2/post_hall_small.fx",
-	"effects/jk2/post_hall_ion.fx",
-};
-
 // Follow the source graph for scripted destruction. A trail and its
 // timed damage, camera and geometry callbacks must survive as a unit.
 struct destructionLinks_t {
@@ -1597,7 +1593,7 @@ struct destructionLinks_t {
 		return true;
 	}
 
-	bool Check( const entityView_t &entities, const campaignRunners_t &runners, uint64_t &work ) {
+	bool Check( const entityView_t &entities, campaignRunners_t &runners, uint64_t &work ) {
 		idDict trails;
 		for ( int i = 0; i < entities.Count( ); ++i ) {
 			const uint64_t cost = uint64_t( entities.Entity( i )->pairCount ) * 2 + 1;
@@ -1688,6 +1684,15 @@ struct destructionLinks_t {
 					continue; // Hazard brushes are exported directly from the BSP.
 				}
 				const mapScriptRunner_t *entry = bySource[ i ] >= 0 ? &runners.entries[ bySource[ i ] ] : NULL;
+				// WriteEffectRunner exports these directly from the BSP. Keep script
+				// dependencies strict when the media pass resolves their EFX graphs.
+				if ( !entry && entities.Equal( *type, "fx_runner" ) && !idStr::Icmp( key, "targetname" ) ) {
+					const entityString_t *file = entities.Find( i, "fxFile" );
+					if ( file && file->length ) {
+						runners.requiredEffects.Append( i );
+						continue;
+					}
+				}
 				if ( !entry ||
 					 ( idStr::Icmp( entry->targetName, alias ) && idStr::Icmp( entry->scriptTargetName, alias ) ) ||
 					 ( entities.Equal( *type, "target_scriptrunner" ) && !*entry->sourceScript ) ||
@@ -2513,29 +2518,6 @@ static const staticItem_t stationModels[] = { { "models/items/a_shield_converter
 static const staticItem_t batteryModel	  = { "models/items/battery.md3" };
 static const staticItem_t energyModel	  = { "models/items/energy_cell.md3" };
 static const staticItem_t keyModel		  = { "models/items/key.md3" };
-
-// The fixed beam can refer to an installed PK3 image or its standalone
-// export. Check the stage the renderer will read before emitting the runner.
-static bool FixedBeamReady( const char *path ) {
-	idFileLocal file( fileSystem->OpenFileRead( path ) );
-	if ( !static_cast<idFile *>( file ) || file->Length( ) <= 0 || file->Length( ) > 4096 ) {
-		return false;
-	}
-	char	  text[ 4097 ];
-	const int length = file->Length( );
-	if ( file->Read( text, length ) != length ) {
-		return false;
-	}
-	text[ length ] = 0;
-	idLexer lexer( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
-	idToken image;
-	if ( !lexer.LoadMemory( text, length, path ) || !lexer.SkipUntilString( "map" ) || !lexer.ReadToken( &image ) ||
-		 idStr::Icmpn( image, "textures/", 9 ) ) {
-		return false;
-	}
-	idFileLocal input( fileSystem->OpenFileRead( image ) );
-	return static_cast<idFile *>( input ) && input->Length( ) > 0;
-}
 
 // A misspelled selector must never broaden the set of affected entities.
 static bool SceneFieldList( const mapRule_t &rule, const idDict &dict, const char *allowed ) {
@@ -3819,34 +3801,6 @@ static bool ReadCampaignBeamTrain( const campaignEntity_t &input, mapScriptRunne
 	return true;
 }
 
-static bool ReadCampaignWalkwayExplosion( const campaignEntity_t &input, mapScriptRunner_t &runner,
-										  const char *walkwayExplosion, int &usableCount ) {
-	const char *effectFile = walkwayExplosion;
-	idStr		effectDecl = effectFile;
-	effectDecl.StripFileExtension( );
-	if ( ( input.flags != 2 && input.flags != 3 ) || input.count != 1 || runner.wait != 0 || runner.delay != 0 ||
-		 input.callback[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-		 input.entities.Entity( input.index )->pairCount != 5 || !input.hasRunnerOrigin ) {
-		common->Warning( "jkxQ3Convert: invalid Post hall explosion %d", input.index );
-		return false;
-	}
-	// A setup worker can generate the effect after the initial declaration scan.
-	if ( fileSystem->ReadFile( effectFile, NULL ) <= 0 ||
-		 ( !declManager->FindType( DECL_EFFECT, effectDecl.c_str( ), false ) &&
-		   ( !DeclManager_RegisterFile( effectFile, DECL_EFFECT ) ||
-			 !declManager->FindType( DECL_EFFECT, effectDecl.c_str( ), false ) ) ) ) {
-		common->Warning( "jkxQ3Convert: missing Post hall explosion %d (run jk2-post-hall-explosions)", input.index );
-		if ( input.baseExitStem != NULL ) {
-			return false;
-		}
-		return true;
-	}
-	idStr::Copynz( runner.walkwayExplosion, effectDecl.c_str( ), sizeof( runner.walkwayExplosion ) );
-	input.runners.entries.Append( runner );
-	++usableCount;
-	return true;
-}
-
 static bool ReadCampaignWalkwayTrail( const campaignEntity_t &input, mapScriptRunner_t &runner, bool generatorTrail,
 									  int &usableCount ) {
 	idVec3 direction;
@@ -3873,88 +3827,6 @@ static bool ReadCampaignWalkwayTrail( const campaignEntity_t &input, mapScriptRu
 	input.runners.entries.Append( runner );
 	++usableCount;
 	common->Printf( "jkxQ3Convert: bound Post hall trail with visual=%d\n", int( runner.walkwayTrailEffect != NULL ) );
-	return true;
-}
-
-static bool ReadCampaignCoreBeam( const campaignEntity_t &input, mapScriptRunner_t &runner, int &fixedBeamCount ) {
-	const entityString_t *effect = input.entities.Find( input.index, "fxFile" );
-	float				  aim[ 3 ];
-	idVec3				  direction;
-	if ( input.flags != 1 || input.entities.Entity( input.index )->pairCount != 6 || !input.hasRunnerOrigin ||
-		 effect == NULL || !input.entities.Equal( *effect, "env/beam" ) ||
-		 !ReadSourceEffectAim( input.entities, input.sourceTargets, input.index, input.work, runner.origin, aim,
-							   direction ) ) {
-		common->Warning( "jkxQ3Convert: invalid Post chamber core effect %d", input.index );
-		return false;
-	}
-	if ( !FixedBeamReady( "materials/jk2/core_beam.mtr" ) ) {
-		common->Warning( "jkxQ3Convert: deferred Post chamber core effect (run jk2-post-core-beam)" );
-		return true;
-	}
-	// Raven FX_ORG2_FROM_TRACE traces along the authored direction for WORLD_SIZE.
-	const float FX_MAX_TRACE_DIST = 131072.0f;
-	runner.coreBeam				  = true;
-	runner.fixedBeam			  = true;
-	runner.fixedBeamWait		  = 200;
-	for ( int axis = 0; axis < 3; ++axis ) {
-		runner.fixedBeamEndpoint[ axis ] = runner.origin[ axis ] + direction[ axis ] * FX_MAX_TRACE_DIST;
-	}
-	input.runners.entries.Append( runner );
-	++fixedBeamCount;
-	return true;
-}
-
-static bool ReadCampaignMouseBolt( const campaignEntity_t &input, mapScriptRunner_t &runner, int &fixedBeamCount ) {
-	const entityString_t *effect   = input.entities.Find( input.index, "fxFile" );
-	constexpr int		  startOff = 1;
-	idVec3				  direction;
-	if ( input.flags != startOff || input.entities.Entity( input.index )->pairCount != 6 || !input.hasRunnerOrigin ||
-		 effect == NULL || !input.entities.Equal( *effect, "env/kejim_bolts" ) ||
-		 !ReadSourceEffectAim( input.entities, input.sourceTargets, input.index, input.work, runner.origin,
-							   runner.fixedBeamEndpoint, direction ) ||
-		 fileSystem->ReadFile( "materials/jk2/core_beam.mtr", NULL ) <= 0 ) {
-		common->Warning( "jkxQ3Convert: invalid Base mouse bolt entity %d or missing core beam asset", input.index );
-		return false;
-	}
-	campaignSoundContext_t sounds = { input.assets, input.sceneStem, input.runners.sounds };
-	for ( int i = 0; i < 3; ++i ) {
-		const char *sample = va( "sound/effects/green_lightning%d.mp3", i + 1 );
-		if ( !CollectCampaignAudio( sounds, sample, ICARUS_SOUND_ATTENUATED, false, runner.mouseBoltSounds[ i ] ) ) {
-			common->Warning( "jkxQ3Convert: missing Base mouse bolt cue '%s'", sample );
-			return false;
-		}
-	}
-	runner.fixedBeam	 = true;
-	runner.mouseBolt	 = true;
-	runner.fixedBeamWait = 200; // Raven SP_fx_runner default.
-	input.runners.entries.Append( runner );
-	++fixedBeamCount;
-	return true;
-}
-
-static bool ReadCampaignElectricalBeam( const campaignEntity_t &input, mapScriptRunner_t &runner,
-										int &fixedBeamCount ) {
-	bool				  found;
-	const entityString_t *effect = input.entities.Find( input.index, "fxFile" );
-	const bool			  wide	 = effect != NULL && input.entities.Equal( *effect, "env/huge_lightning" );
-	float				  random = 0.0f;
-	idVec3				  direction;
-	if ( !input.hasRunnerOrigin || ( input.flags != 0 && input.flags != 1 ) || effect == NULL ||
-		 ( !wide && !input.entities.Equal( *effect, "env/electricity" ) ) ||
-		 !input.entities.Scalar( input.index, "random", random, found ) || random < 0 || random > 10000 ||
-		 !ReadSourceEffectAim( input.entities, input.sourceTargets, input.index, input.work, runner.origin,
-							   runner.fixedBeamEndpoint, direction ) ) {
-		common->Warning( "jkxQ3Convert: invalid generator electrical effect %d", input.index );
-		return false;
-	}
-	runner.fixedBeam		  = true;
-	runner.electricalBeam	  = true;
-	runner.electricalBeamWide = wide;
-	runner.inactive			  = input.flags == 1;
-	runner.fixedBeamWait	  = runner.delay > 0 ? int( runner.delay ) : 200;
-	runner.fixedBeamRandom	  = int( random );
-	input.runners.entries.Append( runner );
-	++fixedBeamCount;
 	return true;
 }
 
@@ -4400,6 +4272,7 @@ campaignStep_t campaignImport_t::ReadDirect( int index, const entityString_t *cl
 // Classification and dispatch share only this entity's source fields.
 // A new reader per candidate keeps deferred or rejected state out of the next one.
 struct campaignReader_t {
+
 	static constexpr int doorStartOpen = 1;
 	static constexpr int doorCrusher   = 4;
 	static constexpr int doorToggle	   = 8;
@@ -4408,6 +4281,7 @@ struct campaignReader_t {
 	campaignImport_t	 &scene;
 	int					  index;
 	const entityString_t *classname;
+	bool				  linkedCallback = false;
 
 	mapScriptRunner_t runner		  = { };
 	float			  count			  = 0;
@@ -4454,13 +4328,9 @@ struct campaignReader_t {
 
 	const entityString_t *pointName			= NULL;
 	bool				  sourceBeam		= false;
-	bool				  electricalBeam	= false;
-	bool				  mouseBolt			= false;
 	bool				  generatorTrail	= false;
 	bool				  walkwayTrail		= false;
-	bool				  coreBeam			= false;
 	bool				  refTag			= false;
-	const char			 *walkwayExplosion	= NULL;
 	bool				  cameraTrackCorner = false;
 	bool				  cockpitSpeaker	= false;
 	bool				  playMusic			= false;
@@ -4632,34 +4502,13 @@ void campaignReader_t::ClassifyItems( ) {
 void campaignReader_t::ClassifyEffects( ) {
 	pointName  = scene.entities.Find( index, "targetname" );
 	sourceBeam = classname != NULL && scene.entities.Equal( *classname, "fx_target_beam" );
-	electricalBeam =
-		classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "fx_runner" ) &&
-		( scene.entities.Equal( *pointName, "generator_electricity" ) || scene.entities.Equal( *pointName, "gen_fx" ) );
-	mouseBolt = classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "fx_runner" ) &&
-				scene.entities.Equal( *pointName, "mousebolt" );
 	const entityString_t *trailEffectSource = scene.entities.Find( index, "fxFile" );
 	generatorTrail = trailEffectSource != NULL && scene.entities.Equal( *trailEffectSource, "env/exp_fire_trail_lg" );
 	walkwayTrail = classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "fx_explosion_trail" ) &&
 				   scene.firstWalkwayPost &&
 				   ( ( generatorTrail && scene.entities.Equal( *pointName, "fireball" ) ) ||
 					 ( trailEffectSource == NULL && scene.entities.Equal( *pointName, "hall_trail" ) ) );
-	coreBeam  = index == 76 && classname != NULL && pointName != NULL &&
-				scene.entities.Equal( *classname, "fx_runner" ) && scene.entities.Equal( *pointName, "info_beam_one" );
 	refTag	  = classname != NULL && scene.entities.Equal( *classname, "ref_tag" );
-	const entityString_t *fx =
-		scene.firstWalkwayPost && pointName && classname && scene.entities.Equal( *classname, "fx_runner" )
-			? scene.entities.Find( index, "fxFile" )
-			: NULL;
-	walkwayExplosion = NULL;
-	if ( fx ) {
-		if ( scene.entities.Equal( *fx, "env/huge_explosion" ) ) {
-			walkwayExplosion = POST_HALL_EXPLOSIONS[ 0 ];
-		} else if ( scene.entities.Equal( *fx, "explosion1" ) ) {
-			walkwayExplosion = POST_HALL_EXPLOSIONS[ 1 ];
-		} else if ( scene.entities.Equal( *fx, "env/ion_cannon_explosion" ) ) {
-			walkwayExplosion = POST_HALL_EXPLOSIONS[ 2 ];
-		}
-	}
 	cameraTrackCorner = classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "path_corner" ) &&
 						( ( index == 1655 && scene.entities.Equal( *pointName, "fyyar_pan_track1" ) ) ||
 						  ( index == 1657 && scene.entities.Equal( *pointName, "fyyar_pan_track2" ) ) );
@@ -4784,11 +4633,10 @@ campaignStep_t campaignReader_t::Admit( ) {
 		 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !sourceGlass && !location && !tripMine &&
 		 !baseAmbushGuard && !sentry && !interrogator && !triggeredSquad && !labMiner && !baseSecurityPanel &&
 		 !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !cinematicAudio &&
-		 !sourceBeam && !coreBeam && !mouseBolt && !electricalBeam && !walkwayTrail && !wall && !smallShield &&
-		 !largeShield && !bacta && !goggles && !floorStation && !gravityModel && !placedModel && !radarDish && !cargo &&
-		 !ammoRack && !gunRack && !securityCamera && walkwayExplosion == NULL && !beamTrain && !mouseSpawner && !gonk &&
-		 !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-		 !crystalPod && navGoalSize == 0 &&
+		 !sourceBeam && !walkwayTrail && !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
+		 !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera &&
+		 !beamTrain && !mouseSpawner && !gonk && !outcastDroid && !creature && !scriptedMover && !dangerBlock &&
+		 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
@@ -4829,7 +4677,7 @@ campaignStep_t campaignReader_t::ReadFields( ) {
 		 !scene.entities.Scalar( index, "delay", runner.delay, found ) ||
 		 !scene.entities.Scalar( index, "wait", runner.wait, found ) || count < ( floorStation ? 0 : -1 ) ||
 		 count > ( floorStation ? 1000000 : 65536 ) || flags < 0 || flags > 65535 || count != float( int( count ) ) ||
-		 flags != float( int( flags ) ) || runner.delay < 0 || runner.delay > ( electricalBeam ? 60000 : 600 ) ||
+		 flags != float( int( flags ) ) || runner.delay < 0 || runner.delay > 600 ||
 		 runner.wait < ( relay || trigger || door || npcSource ? -600 : 0 ) || runner.wait > 600 ) {
 		common->Warning( "jkxQ3Convert: deferred %s entity %d with invalid source fields", relay ? "relay" : "runner",
 						 index );
@@ -5147,32 +4995,8 @@ campaignStep_t campaignReader_t::ReadEffects( const campaignEntity_t &input ) {
 		}
 		return STEP_DONE;
 	}
-	if ( walkwayExplosion != NULL ) {
-		if ( !ReadCampaignWalkwayExplosion( input, runner, walkwayExplosion, scene.usableCount ) ) {
-			return STEP_ERROR;
-		}
-		return STEP_DONE;
-	}
 	if ( walkwayTrail ) {
 		if ( !ReadCampaignWalkwayTrail( input, runner, generatorTrail, scene.usableCount ) ) {
-			return STEP_ERROR;
-		}
-		return STEP_DONE;
-	}
-	if ( coreBeam ) {
-		if ( !ReadCampaignCoreBeam( input, runner, scene.fixedBeamCount ) ) {
-			return STEP_ERROR;
-		}
-		return STEP_DONE;
-	}
-	if ( mouseBolt ) {
-		if ( !ReadCampaignMouseBolt( input, runner, scene.fixedBeamCount ) ) {
-			return STEP_ERROR;
-		}
-		return STEP_DONE;
-	}
-	if ( electricalBeam ) {
-		if ( !ReadCampaignElectricalBeam( input, runner, scene.fixedBeamCount ) ) {
 			return STEP_ERROR;
 		}
 		return STEP_DONE;
@@ -5947,7 +5771,8 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 		translatedCallback = WriteIcarusScriptWithRuns(
 			script, path.c_str( ), stem, &scene.translated, result, failurePath, scene.work, LoadCampaignIcarusRun,
 			&runContext, CollectCampaignSound, &soundContext, false, false, false, &scene.runners.motions,
-			&scene.runners.behaviorPrograms, &scene.runners.behaviorSources );
+			&scene.runners.behaviorPrograms, &scene.runners.behaviorSources, scene.runners.declarationsWritten );
+		linkedCallback = translatedCallback;
 	}
 	if ( !translatedCallback ) {
 		scene.runners.sounds.SetNum( firstSound );
@@ -6000,6 +5825,9 @@ campaignStep_t campaignReader_t::AppendCallback( const idStr &path, const mapScr
 		 scene.runners.script.Write( scene.translated.GetDataPtr( ), length ) != length ||
 		 ( skipLength > 0 && scene.runners.script.Write( skipTranslated.GetDataPtr( ), skipLength ) != skipLength ) ) {
 		return STEP_ERROR;
+	}
+	if ( linkedCallback && length > 0 ) {
+		scene.runners.declarationsWritten = true;
 	}
 	if ( skip.cinematicSkip ) {
 		scene.runners.entries.Append( skip );
@@ -6163,6 +5991,7 @@ bool campaignImport_t::ReadEntities( ) {
 
 		const campaignStep_t direct = ReadDirect( index, classname );
 		if ( direct == STEP_ERROR ) {
+			common->Warning( "jkxQ3Convert: %s entity %d failed direct import", sceneStem, index );
 			return false;
 		}
 		if ( direct == STEP_DONE ) {
@@ -6171,6 +6000,7 @@ bool campaignImport_t::ReadEntities( ) {
 
 		campaignReader_t reader = { *this, index, classname };
 		if ( reader.Read( ) == STEP_ERROR ) {
+			common->Warning( "jkxQ3Convert: %s entity %d failed campaign import", sceneStem, index );
 			return false;
 		}
 	}
@@ -6261,10 +6091,17 @@ bool campaignImport_t::LinkBehaviors( ) {
 		mapScriptRunner_t &actor = runners.entries[ i ];
 		if ( ( actor.actorSpawnDef[ 0 ] || actor.actorKind != MAP_ACTOR_NONE || actor.mouseSpawner ) &&
 			 !BindActorBehaviors( assets, entities, actor.sourceEntity, actor, sceneStem, work, runners ) ) {
+			common->Warning( "jkxQ3Convert: %s actor %d (%s) cannot bind behaviors", sceneStem, actor.sourceEntity,
+							 actor.actorSpawnDef );
 			return false;
 		}
 	}
-	return LinkWorldSpawnScript( entities, assets, work, sceneStem, runners );
+	if ( !LinkWorldSpawnScript( entities, assets, work, sceneStem, runners ) ) {
+		common->Warning( "jkxQ3Convert: %s worldspawn script failed after %d runners", sceneStem,
+						 runners.entries.Num( ) );
+		return false;
+	}
+	return true;
 }
 
 void campaignImport_t::Report( ) const {
@@ -6700,7 +6537,8 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 			 script, runner.sourceScript, stem, &translated, result, failurePath, context.work, LoadCampaignIcarusRun,
 			 &context, CollectCampaignSound, &sound, !context.arenaUse && role && !idStr::Icmp( role, "spawn" ),
 			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse,
-			 !context.arenaUse ? &campaign.motions : NULL, &campaign.behaviorPrograms, &campaign.behaviorSources ) ) {
+			 !context.arenaUse ? &campaign.motions : NULL, &campaign.behaviorPrograms, &campaign.behaviorSources,
+			 campaign.declarationsWritten ) ) {
 		campaign.sounds.SetNum( firstSound );
 		campaign.motions.SetNum( firstMotion );
 		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
@@ -6711,6 +6549,9 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 	if ( length > RUNNER_SCRIPT_LIMIT - campaign.script.Length( ) ||
 		 campaign.script.Write( translated.GetDataPtr( ), length ) != length ) {
 		return false;
+	}
+	if ( length > 0 ) {
+		campaign.declarationsWritten = true;
 	}
 	// Keep the retail sample identity with the generated script. Cue numbers
 	// are local to this conversion and can change when a runner is added.
@@ -14872,65 +14713,15 @@ static void ExportForceLightningAsset( const char *base ) {
 	common->Printf( "jkxQ3Convert: exported native Force lightning using retail lightning3 texture\n" );
 }
 
-static void ExportGeneratorSparks( const char *base ) {
-	idStr		image = "textures/jk2/generator_sparks.jpg";
-	idStrList	owned;
-	const idStr material	 = "materials/jk2/generator_sparks.mtr";
-	const idStr effect		 = "effects/jk2/generator_sparks.fx";
-	const char	effectText[] = "effect effects/jk2/generator_sparks\n{\nsize 128\n"
-							   "spawner \"arc\" { count 1,1 locked electricity { duration 0.15,0.225 blend add "
-							   "fork 1 jitterRate 0.04 jitterSize 3,5,5 material \"jkx/generator/sparks\"\n"
-							   "start { size { point 5 } tint { point 1,1,1 } fade { point 1 } "
-							   "length { line 0,0,0,0,0,0 useEndOrigin } }\n"
-							   "motion { size { envelope linear } fade { envelope linear } }\n"
-							   "end { size { point 1 } fade { point 0 } } } } }\n";
-	const idStr paths[]		 = { image, material, effect };
-	for ( const idStr &path : paths ) {
-		if ( !RefreshFileSlotAvailable( path ) ) {
-			common->Warning( "jkxQ3Convert: generator sparks output already exists: %s", path.c_str( ) );
-			return;
-		}
-	}
-	assetSet_t			  assets;
-	assetReference_t	  source;
-	idList<unsigned char> bytes;
-	if ( !OpenSources( base, assets ) || !assets.Find( "gfx/misc/blueline.jpg", source ) ||
-		 !assets.Read( source, bytes, 1024u * 1024u ) ) {
-		common->Warning( "jkxQ3Convert: missing retail generator spark image" );
-		return;
-	}
-	if ( !PublishOwnedImage( source, bytes, image, "", owned ) ) {
-		common->Warning( "jkxQ3Convert: cannot export retail generator spark image" );
-		return;
-	}
-	const idStr materialText = "jkx/generator/sparks\n{\ntranslucent\nnoShadows\ntwoSided\n"
-							   "{ blend add map " +
-							   image + " colored }\n}\n";
-	uint64_t	output		 = materialText.Length( ) + sizeof( effectText ) - 1;
-	if ( PublishSceneMedia( material, materialText.c_str( ), materialText.Length( ), output, owned ) &&
-		 PublishSceneMedia( effect, effectText, sizeof( effectText ) - 1, output, owned ) &&
-		 DeclManager_RegisterFile( material, DECL_MATERIAL ) && DeclManager_RegisterFile( effect, DECL_EFFECT ) ) {
-		const idDecl *decl = declManager->FindType( DECL_EFFECT, "effects/jk2/generator_sparks", false );
-		if ( decl != NULL && decl->GetState( ) != DS_DEFAULTED ) {
-			common->Printf( "jkxQ3Convert: exported generator sparks using the retail blueLine texture\n" );
-			return;
-		}
-	}
-	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
-		fileSystem->RemoveFileChecked( owned[ i ] );
-	}
-	common->Warning( "jkxQ3Convert: could not export generator sparks" );
-}
-
 #include "Q3BossEffects.inl"
 #include "Q3BeamMedia.inl"
 
-static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
-	idStr		image = coreBeam ? "textures/jk2/core_beam.jpg" : "textures/jk2/target_beam.jpg";
+static void ExportFixedBeamAsset( const char *base ) {
+	idStr		image = "textures/jk2/target_beam.jpg";
 	idStrList	owned;
-	const idStr material	= coreBeam ? "materials/jk2/core_beam.mtr" : "materials/jk2/target_beam.mtr";
-	const char *shader		= coreBeam ? "jkx/target_beam/core" : "jkx/target_beam/red";
-	const char *retailImage = coreBeam ? "gfx/misc/whiteline2.jpg" : "gfx/effects/redline.jpg";
+	const idStr material	= "materials/jk2/target_beam.mtr";
+	const char *shader		= "jkx/target_beam/red";
+	const char *retailImage = "gfx/effects/redline.jpg";
 	if ( fileSystem->ReadFile( image, NULL ) >= 0 || fileSystem->ReadFile( image + ".pending", NULL ) >= 0 ||
 		 fileSystem->ReadFile( material, NULL ) >= 0 || fileSystem->ReadFile( material + ".pending", NULL ) >= 0 ) {
 		common->Warning( "jkxQ3Convert: fixed beam asset output already exists" );
@@ -14945,8 +14736,8 @@ static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 		return;
 	}
 	const idStr declaration = va( "%s\n{\ntranslucent\nnoShadows\ntwoSided\n"
-								  "{\nblend add\nmap %s\nclamp\n%s}\n}\n",
-								  shader, image.c_str( ), coreBeam ? "colored\n" : "" );
+								  "{\nblend add\nmap %s\nclamp\n}\n}\n",
+								  shader, image.c_str( ) );
 	if ( !PublishGeneratedFile( material, declaration.c_str( ), declaration.Length( ) ) ) {
 		if ( owned.Num( ) ) {
 			fileSystem->RemoveFileChecked( owned[ 0 ] );
@@ -14965,9 +14756,7 @@ static void ExportFixedBeamAsset( const char *base, bool coreBeam = false ) {
 		common->Warning( "jkxQ3Convert: native fixed beam material did not parse" );
 		return;
 	}
-	if ( coreBeam ) {
-		common->Printf( "jkxQ3Convert: exported core beam using retail whiteLine2 texture\n" );
-	} else if ( !ExportTargetBeamMedia( assets, false ) ) {
+	if ( !ExportTargetBeamMedia( assets, false ) ) {
 		fileSystem->RemoveFileChecked( material );
 		if ( owned.Num( ) ) {
 			fileSystem->RemoveFileChecked( owned[ 0 ] );
@@ -15177,49 +14966,6 @@ static void ExportJK2PlayerBryar( const char *base ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
 	common->Warning( "jkxQ3Convert: player Bryar asset bundle export failed" );
-}
-
-static void ExportJK2PostHallExplosions( const char *base ) {
-	static const char *const graphs[] = { "env/huge_explosion", "explosion1", "env/ion_cannon_explosion" };
-	static_assert( sizeof( graphs ) / sizeof( graphs[ 0 ] ) ==
-				   sizeof( POST_HALL_EXPLOSIONS ) / sizeof( POST_HALL_EXPLOSIONS[ 0 ] ) );
-	assetSet_t assets;
-	if ( !OpenSources( base, assets ) ) {
-		return;
-	}
-	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
-	uint64_t	  output = 8u * 1024u * 1024u;
-	idList<idStr> owned;
-	flybyMedia_t  media = { assets, work, output, owned, "jk2/post_hall", "", "", "" };
-	blastBank_t	  bank;
-	// The scripted runners bind these three declarations directly.
-	// Keep their identifiers, but use the same EFX stages as placed runners.
-	int emitted = 0;
-	for ( const char *path : POST_HALL_EXPLOSIONS ) {
-		idStr suffix = path;
-		suffix.StripFileExtension( );
-		if ( !suffix.StripLeadingOnce( "effects/" + media.root ) ||
-			 !RunnerBlast( media, bank, graphs[ emitted ], suffix, false ) ||
-			 !PublishSceneMedia( path, media.effects.c_str( ), media.effects.Length( ), output, owned ) ) {
-			break;
-		}
-		++emitted;
-	}
-	if ( emitted == int( sizeof( graphs ) / sizeof( graphs[ 0 ] ) ) &&
-		 PublishSceneMedia( "materials/jk2/post_hall_explosions.mtr", media.materials.c_str( ),
-							media.materials.Length( ), output, owned ) &&
-		 PublishSceneMedia( "sound/post_hall_explosions.sndshd", media.sounds.c_str( ), media.sounds.Length( ), output,
-							owned ) ) {
-		common->Printf( "jkxQ3Convert: exported Post hall explosion cues and authored EFX stages\n" );
-		return;
-	}
-	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
-		if ( !fileSystem->RemoveFileChecked( owned[ i ] ) ) {
-			common->Warning( "jkxQ3Convert: cannot remove failed Post hall explosion output '%s'",
-							 owned[ i ].c_str( ) );
-		}
-	}
-	common->Warning( "jkxQ3Convert: Post hall explosion bundle export failed" );
 }
 
 static const char *const e11EffectOutputs[] = {

@@ -164,25 +164,37 @@ def campaign_guns(title):
 def check_effect_images(files, owners, title):
     """Generated stages must consume the winning media pack directly."""
     if title == "jk2":
-        # A stale image-path preflight can silently drop both fixed beam runners.
+        # Runner #76 carries both traced lines and a moving emitter. Neither
+        # layer needs a separate scripted receiver or a second activation.
         scene = "maps/jk2/kejim_post.map"
         with ZipFile(files[owners[scene]]) as archive:
             post = archive.read(scene)
-        for suffix in ("", "_halo"):
-            if post.count(f'"name" "q3_core_beam_76{suffix}"'.encode()) != 1:
-                raise ValueError(f"Missing or duplicate chamber beam{suffix}")
+            beam = archive.read("effects/jk2/kejim_post_runner_76.fx")
+            if (post.count(b'"name" "q3_fx_76"') != 1 or b'"name" "q3_core_beam_' in post
+                    or beam.count(b"ravenTraceEnd") != 2 or b"ravenPointEmitter" not in beam
+                    or b"ravenTraceEnd" not in archive.read("effects/jk2/kejim_post_runner_76_bolts.fx")
+                    or b"_bolts" not in archive.read("effects/jk2/kejim_post_runner_76_lights.fx")):
+                raise ValueError("Chamber beam lost its shared toggle, lines, travelling light or arc graph")
+            for index in (35, 71):
+                graph = archive.read(f"effects/jk2/kejim_post_runner_{index}.fx")
+                if b"electricity {" not in graph or b"ravenStep 16" not in graph or b"branch" not in graph:
+                    raise ValueError(f"Missing authored generator arc #{index}")
+            audio = archive.read("sound/jk2_kejim_post_runner_blasts.sndshd")
+            if len(set(re.findall(rb"sound/[\w./-]+\.wav", audio))) != 2:
+                raise ValueError("Post blast bank lost one of its two original samples")
         stages = {"beam": 5, "crosshairs": 9, "disruptor_lines": 2, "force_drain": 2, "jk2_crawl": 5,
                   "chunks": 34, "mark_parts": 17, "remote": 1}
         stages.update({"base_crystal_break": 2, "base_tripmine": 3, "kejim_post_runner_1": 1,
-                       "core_beam": 1, "force_lightning": 1, "generator_sparks": 1,
+                       "kejim_post_runner_76": 1, "force_lightning": 1, "kejim_post_runner_35": 2,
+                       "kejim_post_runner_71": 1,
                        "kejim_post_gas": 4, "kejim_post_glass_shard": 3, "kejim_post_runner_25": 3,
-                       "kejim_post_runner_26": 3, "kejim_post_runner_64": 3, "post_hall_explosions": 19,
+                       "kejim_post_runner_26": 3, "kejim_post_runner_64": 3, "kejim_post_runner_blasts": 19,
                        "post_hall_trail": 3, "target_beam": 1})
-        if any(re.search(r"/kejim_post_runner_(?:17|35)[_.]", key) for key in owners):
-            raise ValueError("Script-owned Kejim effects acquired duplicate generic runner media")
         ordered = {
             "kejim_post_runner_1": ["gfx/misc/steam.jpg"],
-            "core_beam": ["gfx/misc/whiteline2.jpg"],
+            "kejim_post_runner_76": ["gfx/misc/whiteline2.jpg"],
+            "kejim_post_runner_35": ["gfx/misc/blueline.jpg", "gfx/misc/lightningflash.jpg"],
+            "kejim_post_runner_71": ["gfx/misc/blueline.jpg"],
             "base_tripmine": ["gfx/misc/whiteline2.jpg"] * 2 + ["gfx/exp/rocket_2.jpg"],
             "kejim_post_runner_25": [f"gfx/effects/fire{i}.jpg" for i in (2, 3, 4)],
             "kejim_post_runner_26": [f"gfx/effects/fire{i}.jpg" for i in (2, 3, 4)],
@@ -206,8 +218,8 @@ def check_effect_images(files, owners, title):
                 raise ValueError(f"Lost authored fuel particle scheduling, shaders or motion in {key}")
         # The two large blasts share one pair of seven-frame sequences.
         # The small blast has no sound or mark but still shakes and lights.
-        for leaf, sounds, sheets, count in (("huge", 2, 2, 60), ("small", 0, 0, 5), ("ion", 2, 2, 35)):
-            key = f"effects/jk2/post_hall_{leaf}.fx"
+        for leaf, sounds, sheets, count in (("65", 2, 2, 60), ("58", 0, 0, 5), ("17_explode", 2, 2, 35)):
+            key = f"effects/jk2/kejim_post_runner_{leaf}.fx"
             with ZipFile(files[owners[key]]) as archive:
                 graph = archive.read(key)
             if (graph.count(b"soundShader ") != sounds or graph.count(b"ravenSheets 7 6 7") != sheets
@@ -751,7 +763,7 @@ def check_audio_owners(files, owners, title):
                      interrogator=7, jk2_remote=1, jk2_sentry=9, mark_droids=10, mouse_actor=8, mouse_motor=1,
                      player_baton=2, player_bowcaster=6, player_bryar=3, player_demp2=6, player_detpack=5,
                      player_disruptor=8, player_flechette=6, player_repeater=5, player_rocket=6, player_thermal=8,
-                     player_tripmine=6, post_hall_explosions=2, probe=7, security_cameras=1, shuttle_guard=7)
+                     player_tripmine=6, probe=7, security_cameras=1, shuttle_guard=7)
         banks.update(force=29, jk2_arena=29, jk2_beam=6, jk2_feedback=5, jk2_targeting=2,
                      minemonster=20, turret_fire=2)
         banks.update(footsteps=8, jk2_animation=49, jk2_mp_splash=4, jk2_victory=1, jk2_movement=40)

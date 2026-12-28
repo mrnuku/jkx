@@ -184,7 +184,7 @@ def check_arena_frames():
         props[node["id"]] = node.get("properties", {})
         if "control" in node:
             controls[node["id"]] = node["control"]
-        if node["id"] == "quick-bots" and node["modal"] != {"initialFocus": "quick-bot1", "back": "quickBotsHide"}:
+        if node["id"] == "quick-bots" and node["modal"] != {"initialFocus": "quick-bot1", "back": "quickBotsBack"}:
             raise ValueError("Academy Quick Bots must dismiss on Escape")
         stack.extend(node.get("children", []))
     if page["detail"] != {"state": "quickBots.detail", "none": -1}:
@@ -210,10 +210,11 @@ def check_arena_frames():
                 raise ValueError(f"Incorrect Academy Quick Bots {target} {key}")
         if any(props[target + part]["top"]["value"] != -20 for part in ("-name", "-number")):
             raise ValueError("Quick Bots must offset both the number and the bot name by four units")
-    for edge in ("left", "right", "top", "bottom"):
-        outside = controls["quick-outside-" + edge]
-        if outside["focusable"] or outside["event"] != "quickBotsHide":
-            raise ValueError("Quick Bots must dismiss on clicks outside its frame without taking focus")
+    if any(key.startswith(("quick-outside-", "advanced-outside-", "outcast-outside-")) for key in controls):
+        raise ValueError("Retail host popups suppress outside-click dismissal")
+    if page["events"]["quickBotsBack"] != [{"op": "action", "action": "createQuickEscape"},
+                                            {"op": "call", "event": "quickBotsHide"}]:
+        raise ValueError("Quick Bots Escape must play the escape cue and close once")
     for dimension, expected in (("width", [210, 190]), ("height", [158, 141])):
         if values["arena-preview." + dimension]["args"][1]["args"][1:] != expected:
             raise ValueError(f"Incorrect retail preview {dimension}")

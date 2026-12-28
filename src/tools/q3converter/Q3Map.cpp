@@ -5793,23 +5793,6 @@ static bool WriteBeamTrain( mapWriter_t &out, const mapScriptRunner_t &runner ) 
 	return true;
 }
 
-static bool WriteWalkwayExplosion( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	out.Text( "{\n\"classname\" \"func_fx\"\n\"name\" \"q3_hall_explosion_" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"q3_source_entity\" \"" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"source_targetname\" \"" );
-	out.Text( runner.targetName );
-	out.Text( "\"\n\"loop\" \"0\"\n\"retriggerOneShot\" \"1\"\n\"noclipmodel\" \"1\"\n\"fx\" \"" );
-	out.Text( runner.walkwayExplosion );
-	out.Text( "\"\n\"start_on\" \"0\"\n\"rotation\" \"0 0 1 0 1 0 -1 0 0\"\n" );
-	out.VectorKey( "origin", runner.origin );
-	if ( !out.Text( "}\n" ) ) {
-		return false;
-	}
-	return true;
-}
-
 static bool WriteWalkwayTrail( mapWriter_t &out, const mapScriptRunner_t &runner ) {
 	out.Text( "{\n\"classname\" \"post_hall_trail\"\n\"name\" \"q3_hall_trail_" );
 	out.Integer( runner.sourceEntity );
@@ -5831,30 +5814,6 @@ static bool WriteWalkwayTrail( mapWriter_t &out, const mapScriptRunner_t &runner
 	return true;
 }
 
-static bool WriteCoreBeam( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	const float haloOrigin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 20 };
-	const float haloEnd[ 3 ]	= { runner.fixedBeamEndpoint[ 0 ], runner.fixedBeamEndpoint[ 1 ],
-									runner.fixedBeamEndpoint[ 2 ] - 20 };
-	for ( int layer = 0; layer < 2; ++layer ) {
-		out.Text( "{\n\"classname\" \"fixed_beam\"\n\"name\" \"q3_core_beam_" );
-		out.Integer( runner.sourceEntity );
-		out.Text( layer == 0 ? "\"\n\"q3_source_entity\" \"" : "_halo\"\n\"q3_source_parent_entity\" \"" );
-		out.Integer( runner.sourceEntity );
-		out.Text( "\"\n\"source_targetname\" \"" );
-		out.Text( runner.targetName );
-		out.Text( "\"\n\"beam_visual_trace\" \"1\"\n\"beam_damage\" \"0\"\n"
-				  "\"beam_wait_ms\" \"200\"\n\"shader\" \"jkx/target_beam/core\"\n" );
-		out.Text( layer == 0 ? "\"width\" \"8\"\n\"beam_min_width\" \"6\"\n\"_color\" \"0.65 1 0.95\"\n"
-							 : "\"width\" \"40\"\n\"beam_min_width\" \"36\"\n\"_color\" \"0 0.5 0.3\"\n" );
-		out.VectorKey( "origin", layer == 0 ? runner.origin : haloOrigin );
-		out.VectorKey( "beam_endpoint", layer == 0 ? runner.fixedBeamEndpoint : haloEnd );
-		if ( !out.Text( "}\n" ) ) {
-			return false;
-		}
-	}
-	return true;
-}
-
 static bool WriteFixedBeam( mapWriter_t &out, const mapScriptRunner_t &runner ) {
 	out.Text( "{\n\"classname\" \"fixed_beam\"\n\"name\" \"q3_fixed_beam_" );
 	out.Integer( runner.sourceEntity );
@@ -5869,29 +5828,6 @@ static bool WriteFixedBeam( mapWriter_t &out, const mapScriptRunner_t &runner ) 
 	out.Text( "\"\n\"beam_random_ms\" \"" );
 	out.Integer( runner.fixedBeamRandom );
 	out.Text( "\"\n" );
-	if ( runner.electricalBeam ) {
-		out.Text( "\"beam_electrical\" \"1\"\n\"shader\" \"jkx/target_beam/core\"\n"
-				  "\"_color\" \"0.32 0.55 1\"\n" );
-		out.Text( runner.electricalBeamWide ? "\"width\" \"25\"\n\"beam_duration_ms\" \"500\"\n"
-											: "\"width\" \"5\"\n\"beam_duration_ms\" \"175\"\n" );
-		if ( !runner.electricalBeamWide ) {
-			out.Text( "\"fx_electrical\" \"effects/jk2/generator_sparks\"\n" );
-		}
-		if ( !runner.inactive ) {
-			out.Text( "\"beam_start_on\" \"1\"\n" );
-		}
-	}
-	if ( runner.mouseBolt ) {
-		out.Text( "\"mouse_bolt\" \"1\"\n\"shader\" \"jkx/target_beam/core\"\n"
-				  "\"width\" \"4\"\n\"_color\" \"0 0.502 0\"\n" );
-		for ( int i = 0; i < 3; ++i ) {
-			out.Text( "\"snd_mouse_bolt_" );
-			out.Integer( i );
-			out.Text( "\" \"" );
-			out.Text( runner.mouseBoltSounds[ i ] );
-			out.Text( "\"\n" );
-		}
-	}
 	out.VectorKey( "origin", runner.origin );
 	if ( runner.movingBeamTarget[ 0 ] == '\0' ) {
 		out.VectorKey( "beam_endpoint", runner.fixedBeamEndpoint );
@@ -6144,14 +6080,8 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	if ( runner.beamTrainCount != 0 ) {
 		return WriteBeamTrain( out, runner );
 	}
-	if ( runner.walkwayExplosion[ 0 ] != '\0' ) {
-		return WriteWalkwayExplosion( out, runner );
-	}
 	if ( runner.walkwayTrail ) {
 		return WriteWalkwayTrail( out, runner );
-	}
-	if ( runner.coreBeam ) {
-		return WriteCoreBeam( out, runner );
 	}
 	if ( runner.fixedBeam ) {
 		return WriteFixedBeam( out, runner );
