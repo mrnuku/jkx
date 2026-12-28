@@ -2660,19 +2660,19 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 6bd458c35b3264820bcc20eb31fb78469772107cef214226a619f734c3ab2189 -->
+<!-- XL schedule e8f240b7b395280a184c245712692497da9641b19b27775bebe22b4c0fb74c66 -->
 
-XL0 found 112 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,966 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 401 mixed and 34 irregular files.
+XL0 found 109 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,974 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 402 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
 | XL1 | fx-clock | Effect clocks, scheduling and teardown | — | 2 | 2 | 2 | 2 | 0 | 4 | 0 |
-| XL2 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 23 | 6 |
-| XL3 | action | Menu action routing and delayed scripts | menu | 6 | 5 | 6 | 5 | 0 | 7 | 8 |
+| XL2 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 24 | 6 |
+| XL3 | action | Menu action routing and delayed scripts | menu | 5 | 5 | 5 | 5 | 0 | 7 | 8 |
 | XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 8 | 3 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 2 | 0 |
 | XL6 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
-| XL7 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 1 | 0 | 2 | 16 | 4 |
+| XL7 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 0 | 0 | 2 | 16 | 4 |
 | XL8 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL9 | death | Damage feedback and corpse poses | pose | 1 | 0 | 2 | 1 | 0 | 17 | 45 |
 | XL10 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
