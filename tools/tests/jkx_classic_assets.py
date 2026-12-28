@@ -755,6 +755,15 @@ def check_controls(game):
     print("Verified staged controls document, Rules readers, four driver dialogs, four video warnings, deferred actions and Setup cues, 33 pause actions, 42 exit rows, 58 arena popup rows, four campaign storage pages, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
+def check_arena_image(game, materials, name, retail):
+    """BindCampaignImage can use the installed PK3 image or a standalone export's local copy."""
+    stage = materials.split(f"{name}\n", 1)[1].split("}", 1)[0]
+    images = re.findall(r"^map (\S+)$", stage, re.M)
+    if (len(images) != 1 or images[0] not in {f"textures/{retail}.tga", f"textures/{name}.tga"}
+            or not (game / images[0]).stat().st_size):
+        raise ValueError(f"Missing or invalid image for {name}")
+
+
 def check_languages(game):
     """Resolve keys without the engine's English fallback and detect collisions."""
     content = Path(__file__).resolve().parents[2] / "content/jkx"
@@ -773,9 +782,9 @@ def check_languages(game):
     for item in ("ITEM_SEEKER", "INQUISITOR_DESC", "ITEM_SENTRY_GUN", "PORTABLE_SENTRY_DESC"):
         if f'"{item}"' not in datapad:
             raise ValueError(f"Missing Outcast inventory label {item}")
+    materials = (game / "materials/jk3/hud_text.mtr").read_text(encoding="utf8")
     for icon in ("mp_spec_symbol", "mp_autoteam_symbol"):
-        if not (game / f"textures/jk3/hud/{icon}.tga").is_file():
-            raise ValueError(f"Missing Siege control {icon}")
+        check_arena_image(game, materials, f"jk3/hud/{icon}", f"jk3/gfx/2d/{icon}")
     icons = (game / "materials/jk2/classic_icons.mtr").read_text(encoding="ascii")
     for slot, icon in enumerate(("bacta", "zoom", "sentrygun")):
         stage = re.search(rf"^jk2/classic/holdable{slot}\s+[^}}]*?map (\S+)", icons, re.M)
@@ -950,8 +959,8 @@ def check_text(batch, title):
             raise ValueError(f"{title}/{font} ignores the HUD text color")
         source = defs.split(f"entityDef {title}/hud/{font}\n", 1)[1].split("}", 1)[0]
         glyphs = dict(re.findall(r'"glyph(\d+)" "([^"]+)"', source))
-        if not (batch / f"textures/{title}/hud/{font}.tga").stat().st_size:
-            raise ValueError(f"Empty atlas {font}")
+        namespace = title if font == "arialnb" else "jkx"
+        check_arena_image(batch, materials, f"{title}/hud/{font}", f"{namespace}/fonts/{font}")
         for letter in range(32, 127):
             if len(glyphs[str(letter)].split()) != 9:
                 raise ValueError(f"Invalid metrics for {font} glyph {letter}")
@@ -1057,9 +1066,12 @@ def check_setup_art(batch, title, fields):
         images = re.findall(r"^map (\S+)$", match[1], re.M) if match else []
         if not images or any(not (batch / path).stat().st_size for path in images):
             raise ValueError(f"Missing player setup picture {name}")
-        if name.startswith(player + "saber_") and images != [
-                f"textures/{name}_{suffix}" for suffix in ("base.tga", "glow.jpg", "glow2.jpg")]:
-            raise ValueError(f"Incorrect saber layers for {name}")
+        if name.startswith(player + "saber_"):
+            source = "textures/jkx/menu/art/" + Path(name).name
+            retail = [source + suffix for suffix in (".tga", "_glow.jpg", "_glow2.jpg")]
+            local = [f"textures/{name}_{suffix}" for suffix in ("base.tga", "glow.jpg", "glow2.jpg")]
+            if len(images) != 3 or any(image not in (a, b) for image, a, b in zip(images, retail, local)):
+                raise ValueError(f"Incorrect saber layers for {name}")
 
 
 CUSTOM_SPECIES = ("jedi_hf", "jedi_hm", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf")
@@ -1461,7 +1473,19 @@ def check_media(game):
     check_saber_setup(game)
     check_moves(game)
     source = (game / "def/jk3_classic.def").read_text(encoding="utf8")
-    rects = re.findall(r'^"(?!color_)(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
+    geometry = re.findall(r'^"(?!color_)(\w+)" "(-?\d+ -?\d+ -?\d+ -?\d+)"$', source, re.M)
+    # Each datapad page hides its own tab. Only the Moves title has a glow outside the tab strip.
+    pad = {f"pad_moves_{item}" for item in ("move_titles_box", "move_titles_outline", "moveslist_title_box",
+                                          "character_box", "character")}
+    for page in range(4):
+        for tab in set(range(5)) - {page}:
+            pad.update((f"pad{page}_rect{tab}", f"pad{page}_glow{tab}"))
+        if page:
+            pad.update(f"pad{page}_rect{item}" for item in ((7, 8) if page == 2 else (5, 6)))
+    pad.add("pad2_glow7")
+    if sorted(key for key, _ in geometry if key.startswith("pad")) != sorted(pad):
+        raise ValueError("Check Academy datapad control, glow and Moves panel rectangles")
+    rects = [(key, rect) for key, rect in geometry if key not in pad]
     # Original dials, selectors, tauntaun, AT-ST, swoop and Siege timer.
     walker = {k: v for k, v in rects if k.startswith("atsthud_")}
     if walker != {"atsthud_background": "5 378 100 100", "atsthud_outer_frame": "5 378 100 100",
@@ -1561,9 +1585,9 @@ def check_media(game):
         for image in re.findall(r"^map (textures/\S+)", sheet, re.M):
             if not (game / image).is_file():
                 raise FileNotFoundError(image)
-        for digit in range(11):
-            if not (game / f"textures/{title}/hud/plum{digit}.tga").is_file():
-                raise ValueError(f"Missing {title} score glyph {digit}")
+        text = (game / f"materials/{title}/hud_text.mtr").read_text(encoding="utf8")
+        for digit, number in enumerate("zero one two three four five six seven eight nine minus".split()):
+            check_arena_image(game, text, f"{title}/hud/plum{digit}", f"jkx/gfx/2d/numbers/{number}")
         if not required.issubset(names) or len(names) != len(set(names)) or re.search(r"^map\s*$", targets, re.M):
             raise ValueError(f"Check {title} targeting shaders")
         sounds = (game / f"sound/{title}_targeting.sndshd").read_text()

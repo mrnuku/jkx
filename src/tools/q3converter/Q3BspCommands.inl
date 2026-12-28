@@ -254,6 +254,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-npc-footsteps <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-mp-splashes <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert --title <jk2|jk3> arena-text <retail base directory> [--installed-images]\n" );
+		common->Printf( "jkxQ3Convert --title jk2 jk2-force-labels-stage <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert --title jk3 jk3-force-labels-stage <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert --title <jk2|jk3> <jk2-deployables|jk3-deployables> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-anim-sounds <retail base directory>\njkxQ3Convert jk2-victory <retail base "

@@ -25,16 +25,18 @@ static bool DispatchRosterCommand( const idCmdArgs &args ) {
 		ExportArenaDeployables( args.Argv( 2 ) );
 		return true;
 	}
-	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk3-force-labels-stage" ) ) {
+	const bool academy = outputNamespace.academy;
+	if ( args.Argc( ) == 3 &&
+		 !idStr::Icmp( args.Argv( 1 ), academy ? "jk3-force-labels-stage" : "jk2-force-labels-stage" ) ) {
 		outputNamespaceScope_t scope( outputNamespace.assets );
 		outputNamespace.stageRoster = true;
 		assetSet_t assets;
 		idStrList  owned;
-		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportForceLabels( assets, true, owned ) ) {
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportForceLabels( assets, academy, owned ) ) {
 			common->Warning( "jkxQ3Convert: Force label export failed" );
 			return true;
 		}
-		common->Printf( "jkxQ3Convert: exported Academy Force labels\n" );
+		common->Printf( "jkxQ3Convert: exported %s Force labels\n", academy ? "Academy" : "Outcast" );
 		return true;
 	}
 	const bool stageRoster =

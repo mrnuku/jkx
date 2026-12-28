@@ -274,18 +274,19 @@ def force_label_upgrade(previous: bytes, generated: bytes) -> bool:
 
 
 def stage_force_labels(args, runtime, profile, cache):
-    label = "jk3-force-labels-stage"
+    label = f"{args.title}-force-labels-stage"
+    game_name = "Academy" if args.title == "jk3" else "Outcast"
     log = native_run(runtime / "jkx.exe", runtime, args.q4.resolve(), profile, cache, label,
                      ["+set", "s_noSound", "1", "+set", "win_xpos", str(args.x),
-                      "+jkxQ3Convert", "--title", "jk3", label, str(args.retail_base.resolve())],
+                      "+jkxQ3Convert", "--title", args.title, label, str(args.retail_base.resolve())],
                      180, visible=True, render_api="vulkan")
-    if "jkxQ3Convert: exported Academy Force labels" not in log:
+    if f"jkxQ3Convert: exported {game_name} Force labels" not in log:
         raise RuntimeError(f"Check {label}.log for Force label conversion errors")
 
     def candidate(relative):
         return profile / "jkx/bot-stage" / relative.relative_to("jkx")
 
-    tables = list(force_menu_tables("jk3", candidate))
+    tables = list(force_menu_tables(args.title, candidate))
     for relative in tables:
         dest = runtime / relative
         if dest.resolve() != dest:
@@ -293,7 +294,7 @@ def stage_force_labels(args, runtime, profile, cache):
         if dest.exists():
             old = dest.read_bytes()
             new = candidate(relative).read_bytes()
-            if old != new and not force_label_upgrade(old, new):
+            if old != new and not (args.title == "jk3" and force_label_upgrade(old, new)):
                 raise FileExistsError(dest)
     for relative in tables:
         (runtime / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -320,8 +321,8 @@ def main():
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     cache = ROOT / ".tmp/jkx/runtime-cache"
     if args.force_labels_only:
-        if not academy or args.text_only or args.deployables_only:
-            parser.error("--force-labels-only requires --title jk3 and no other export selection")
+        if args.text_only or args.deployables_only:
+            parser.error("--force-labels-only requires no other export selection")
         stage_force_labels(args, runtime, profile, cache)
         return
     if not args.deployables_only:
@@ -354,7 +355,7 @@ def main():
             if data.count(f'"{key}"') != count:
                 raise ValueError(f"Incomplete Academy {key} declarations")
     def generated(relative):
-        if academy and Path(relative).name.endswith("_jk3_force.lang"):
+        if Path(relative).name.endswith(f"_{title}_force.lang"):
             return candidate(relative)
         if Path(relative).suffix == ".sndshd" or (Path(relative).suffix == ".def"
                 and Path(relative).name.startswith(f"{title}mp_")):

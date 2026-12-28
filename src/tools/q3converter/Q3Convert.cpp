@@ -8762,7 +8762,8 @@ static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &o
 	// Keep these candidates outside the declaration search paths until the
 	// staging tool verifies the entire roster against the installed files.
 	if ( outputNamespace.stageRoster &&
-		 ( idStr::CheckExtension( path, ".sndshd" ) || path.Find( "_jk3_force.lang" ) >= 0 ||
+		 ( idStr::CheckExtension( path, ".sndshd" ) || path.Find( "_jk2_force.lang" ) >= 0 ||
+		   path.Find( "_jk3_force.lang" ) >= 0 ||
 		   ( idStr::CheckExtension( path, ".def" ) && path.Find( "_forcecfg." ) < 0 ) ) ) {
 		const idStr candidate = "bot-stage/" + path;
 		if ( !PublishGeneratedFile( candidate, text.c_str( ), text.Length( ) ) ) {
