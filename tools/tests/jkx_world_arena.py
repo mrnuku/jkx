@@ -61,9 +61,12 @@ def run(args, title, cleanup):
     settings = dict(net_serverClientTimeout=240, net_clientServerTimeout=240, developer=1,
                     r_renderApi="vulkan", com_showFPS=1, com_showLightCount=1)
     server, log = mp.launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
-                            si_pure=0, si_maxPlayers=4, si_warmup=0, si_timeLimit=0, bot_minPlayers=0,
+                            si_pure=0, si_maxPlayers=4, si_warmup=int(args.warmup), si_timeLimit=0, bot_minPlayers=0,
+                            si_minPlayers=3 if args.warmup else 2, si_warmupWeapons=0,
+                            # Let trigger_always fire before empty-server suspension.
+                            g_autoExecAfterMapLoad=gate.name, g_autoExecAfterMapLoadDelayMs=1000,
                             g_mapRotation=0, g_mapQueue=0, g_mapPick=0, si_mapCycle=arena),
-                            ["+spawnServer", arena, "+exec", gate.name])
+                            ["+spawnServer", arena])
     peers = []
     try:
         mp.position_server_console(server, args.x)
@@ -126,6 +129,8 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, default=3840)
     parser.add_argument("--title", choices=("jk2", "jk3", "both"), default="both")
+    parser.add_argument("--warmup", action="store_true",
+                        help="Measure the explicit restart separately from the additional GAMEON restart")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
                         charge_guard=False, kick=False)
     options = parser.parse_args()
