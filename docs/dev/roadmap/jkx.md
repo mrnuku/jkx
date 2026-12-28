@@ -2092,9 +2092,11 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Gameplay cleanup campaign
 
-**CL0–CL11 planned under JKX-R05.** Start at CL0 after the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point). Keep the [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs visible. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
+**CL0 complete under JKX-R05. CL1 file review next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
 
 #### Cleanup baseline
+
+CL0 reproduced the counts below with `python tools/jkx/sourcemap_cleanup.py --check-intake` against register revision 636. Omit the flag for subsequent deltas. The local `.tmp/sourcemap/cleanup.json` groups recorded targets by path, USR, kind and fingerprint and retains each block ID, target ordinal, symbol and original location. It measures registered sharing without refreshing fingerprints. Check every nested `checkLocation` group before treating shifted coordinates as the same statement. Warm clangd 23.1.7 confirmed one match each in `jkxNPC::Think` (2340), `AttackRanged` (991) and `jkxMount::FireVehicleWeapon` (2306) at the baseline. The include check passed with 3,137 imports and 632 review pairs.
 
 At JKX `cb3a3c446a` and schema 6 `ce03115c53`, 1,149 of 1,504 tracked files under `src/game/jkx/` had mapped targets. **355 files need classification.** Of 13,878 target reviews, 3,807 were external. Grouping the JKX targets by resolved range and taking the union of participating variants gave the following intake.
 
