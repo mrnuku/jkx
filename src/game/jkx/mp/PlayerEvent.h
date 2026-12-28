@@ -2,17 +2,58 @@
 
 namespace jkx {
 // CG_EntityEvent checks the listener's cg_jumpSounds in Academy only.
-// The native EVENT_JUMP carries a spawn id, but no movement command.
-// Local predictions already played the takeoff and must skip its echo.
-constexpr bool JumpVoiceMP( bool academy, bool enabled, bool received, bool local ) {
-	return ( !academy || enabled ) && !( received && local );
+constexpr bool JumpVoiceMP( bool academy, bool enabled ) {
+	return !academy || enabled;
 }
 
-// PMF_JUMPED covers a single physics tick. Only a fresh, non-duplicated
-// command can positively identify a missed local takeoff. An absent flag
-// says nothing about a skipped tick or an independent saber hop.
-constexpr bool SnapshotJumpMP( bool jumped, bool sameCommand, int command, int processed, int snapshot, int now ) {
-	return jumped && sameCommand && command >= 0 && command == processed && processed == snapshot && snapshot == now;
+struct jumpTakeoffMP_t {
+	int tick	= -1;
+	int command = -1;
+};
+
+// Both Raven player states retain MAX_PS_EVENTS == 2. Store the server
+// tick as well as the input stamp: a delayed saber hop can be accepted
+// on a server-synthesized command without a fresh button press.
+struct jumpHistoryMP_t {
+	jumpTakeoffMP_t events[ 2 ];
+
+	constexpr bool Accept( int tick, int command ) {
+		if ( tick <= events[ 1 ].tick || command < 0 || command <= events[ 1 ].command ) {
+			return false;
+		}
+		events[ 0 ] = events[ 1 ];
+		events[ 1 ] = { tick, command };
+		return true;
+	}
+};
+
+struct jumpListenerMP_t {
+	int life	 = 0;
+	int instance = -1;
+	int through	 = -1;
+};
+
+// CG_CheckPlayerstateEvents compares against the previous snapshot, not
+// the last predicted pose. Only server takeoffs can speak: consuming the
+// whole interval also retires rejected predictions and muted events.
+constexpr int SnapshotJumpMP( jumpListenerMP_t &listener, const jumpHistoryMP_t &history, int life, int instance,
+							  int snapshot, bool audible ) {
+	if ( life <= 0 || life < listener.life || snapshot < 0 ||
+		 ( life == listener.life && snapshot <= listener.through ) ) {
+		return 0;
+	}
+	int starts = 0;
+	if ( audible && life == listener.life && instance == listener.instance ) {
+		int previous = listener.through;
+		for ( const jumpTakeoffMP_t &event : history.events ) {
+			if ( event.tick > previous && event.tick <= snapshot && event.command >= 0 ) {
+				previous = event.tick;
+				++starts;
+			}
+		}
+	}
+	listener = { life, instance, snapshot };
+	return starts;
 }
 
 // Native player events carry server time and life rather than a global

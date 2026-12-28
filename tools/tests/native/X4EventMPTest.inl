@@ -59,23 +59,28 @@ static constexpr bool X4EventCorrectionMP( ) {
 }
 
 static_assert( X4EventCorrectionMP( ) );
-static_assert( jkx::JumpVoiceMP( false, false, false, true ) && jkx::JumpVoiceMP( false, false, true, false ) );
-static_assert( !jkx::JumpVoiceMP( false, false, true, true ) && !jkx::JumpVoiceMP( true, true, true, true ) );
-static_assert( !jkx::JumpVoiceMP( true, false, false, true ) && !jkx::JumpVoiceMP( true, false, true, false ) );
-static_assert( jkx::JumpVoiceMP( true, true, false, true ) && jkx::JumpVoiceMP( true, true, true, false ) );
+static_assert( jkx::JumpVoiceMP( false, false ) && jkx::JumpVoiceMP( false, true ) );
+static_assert( !jkx::JumpVoiceMP( true, false ) && jkx::JumpVoiceMP( true, true ) );
 
-static constexpr bool X4TakeoffsMP( ) {
-	jkx::playerEventMP_t event;
-	return event.Admit( 1, 1, 400, 0 ) && !event.Admit( 1, 1, 400, 0 ) && event.Admit( 1, 1, 900, 0 ) &&
-		   !event.Admit( 1, 1, 400, 0 ) && event.Admit( 2, 2, 400, 0 );
+static constexpr bool X4TakeoffsMP( bool academy ) {
+	jkx::jumpHistoryMP_t  history;
+	jkx::jumpListenerMP_t listener;
+	// Initial visibility consumes an old cue. A missed dual hop pair is
+	// independent of PMF_JUMPED and both ring slots replay exactly once.
+	return history.Accept( 384, 380 ) && jkx::SnapshotJumpMP( listener, history, 1, 0, 400, true ) == 0 &&
+		   history.Accept( 416, 412 ) && !history.Accept( 416, 412 ) && !history.Accept( 432, 412 ) &&
+		   history.Accept( 448, 444 ) && jkx::SnapshotJumpMP( listener, history, 1, 0, 464, true ) == 2 &&
+		   jkx::SnapshotJumpMP( listener, history, 1, 0, 480, true ) == 0 && history.Accept( 496, 492 ) &&
+		   jkx::SnapshotJumpMP( listener, history, 1, 0, 496, jkx::JumpVoiceMP( academy, false ) ) ==
+			   ( academy ? 0 : 1 ) &&
+		   jkx::SnapshotJumpMP( listener, history, 1, 0, 512, true ) == 0 && history.Accept( 528, 524 ) &&
+		   jkx::SnapshotJumpMP( listener, history, 1, 1, 528, true ) == 0 && history.Accept( 544, 540 ) &&
+		   jkx::SnapshotJumpMP( listener, history, 2, 1, 544, true ) == 0 && history.Accept( 560, 556 ) &&
+		   jkx::SnapshotJumpMP( listener, history, 2, 1, 560, false ) == 0 &&
+		   jkx::SnapshotJumpMP( listener, history, 2, 1, 576, true ) == 0 && history.Accept( 592, 588 ) &&
+		   jkx::SnapshotJumpMP( listener, history, 2, 1, 592, true ) == 1;
 }
 
-static_assert( X4TakeoffsMP( ) );
-static_assert( jkx::SnapshotJumpMP( true, true, 500, 500, 500, 500 ) );
-static_assert( !jkx::SnapshotJumpMP( false, true, 500, 500, 500, 500 ) );
-static_assert( !jkx::SnapshotJumpMP( true, false, 500, 500, 500, 500 ) );
-static_assert( !jkx::SnapshotJumpMP( true, true, 484, 500, 500, 500 ) );
-static_assert( !jkx::SnapshotJumpMP( true, true, 484, 484, 500, 500 ) );
-static_assert( !jkx::SnapshotJumpMP( true, true, 484, 484, 484, 500 ) );
+static_assert( X4TakeoffsMP( false ) && X4TakeoffsMP( true ) );
 static_assert( jkx::SaberObjectForce( jkx::gameVariant_t::JK2MP, 425, 1, false, 1 ) == 8.5f );
 static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 425, 1, false, 1 ) == 8 );

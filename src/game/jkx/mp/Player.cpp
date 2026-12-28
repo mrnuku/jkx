@@ -1208,6 +1208,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	// life in the same slot. Keep that identity across the reset of command state.
 	RestoreClientModelMP( *this );
 	const int nextLife		  = predicted.life + 1;
+	acceptedJumps			  = { };
+	jumpListener			  = { };
 	painEvent				  = { };
 	damageFeedback			  = { };
 	localHealthLoss			  = 0;
@@ -2282,35 +2284,21 @@ void jkxMultiplayerPlayer::SendPrivateDuelMP( ) const {
 #include "Pose.inl"
 
 void jkxMultiplayerPlayer::JumpCueMP( int commandTime ) {
-	if ( !gameLocal.isNewFrame || ( !gameLocal.isServer && !IsLocalClient( ) ) ||
-		 !jumpEvent.Admit( predicted.life, predicted.life, commandTime, 0 ) ) {
+	// Movement remains predicted. A voice cannot be taken back after a
+	// denied launch, so remote clients wait for the accepted command.
+	if ( !gameLocal.isServer || !gameLocal.isNewFrame || !acceptedJumps.Accept( gameLocal.time, commandTime ) ) {
 		return;
 	}
-	if ( jkx::JumpVoiceMP( GetGameTitle( ) == jkx::GAME_JK3, cg_jumpSounds.GetBool( ), false, IsLocalClient( ) ) ) {
-		StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_JUMP_ACCEPT slot=%d life=%d tick=%d command=%d\n", entityNumber, predicted.life,
+						  gameLocal.time, commandTime );
 	}
-	// Server audio settings must never suppress another listener's event.
-	// Keep the same payload and PVS as idPlayer::Move for saber hops too.
-	if ( gameLocal.isServer ) {
-		byte	 buffer[ 6 ];
-		idBitMsg msg;
-		msg.Init( buffer, sizeof( buffer ) );
-		msg.BeginWriting( );
-		msg.WriteByte( GAME_UNRELIABLE_MESSAGE_EVENT );
-		msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
-		msg.WriteByte( EVENT_JUMP );
-		gameLocal.SendUnreliableMessagePVS( msg, this, gameRenderWorld->PointInArea( GetPhysics( )->GetOrigin( ) ) );
+	if ( jkx::JumpVoiceMP( GetGameTitle( ) == jkx::GAME_JK3, cg_jumpSounds.GetBool( ) ) ) {
+		StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
 	}
 }
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
-	if ( event == EVENT_JUMP ) {
-		if ( gameLocal.isClient &&
-			 jkx::JumpVoiceMP( GetGameTitle( ) == jkx::GAME_JK3, cg_jumpSounds.GetBool( ), true, IsLocalClient( ) ) ) {
-			StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
-		}
-		return true;
-	}
 	if ( event == EVENT_SHIELD_HIT ) {
 		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 48 && msg.ReadLong( ) == predicted.life ) {
 			const int index = msg.ReadByte( );
@@ -2723,6 +2711,10 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 		msg.WriteBits( jkx::ScriptHullJK3MP( assigned, contents, CONTENTS_BODY, spawnArgs.GetBool( "script_hidden" ) ),
 					   3 );
 	}
+	for ( const jkx::jumpTakeoffMP_t &event : acceptedJumps.events ) {
+		msg.WriteLong( event.tick );
+		msg.WriteLong( event.command );
+	}
 }
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
@@ -2910,20 +2902,6 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	gestureSnapshotTime		= snapshotTime;
 	gestureReceivedTime		= gameLocal.realClientTime;
 	processedCommandTime   = msg.ReadLong( );
-	if ( !newLife && !viewChanged && IsLocalClient( ) && gameLocal.isClient && health > 0 && !spectating && !pfl.dead &&
-		 !noclip && !gameLocal.inCinematic && GetInfluenceLevel( ) != INFLUENCE_LEVEL2 && !msg.IsReadOverflowed( ) &&
-		 GetPhysics( ) == GetPlayerPhysics( ) ) {
-		const rollGait_t &ack	 = rollGaits[ gameLocal.framenum % 256 ];
-		const bool		  jumped = static_cast<idPhysics_Player *>( GetPlayerPhysics( ) )->HasJumped( ) ||
-								   jkx::JumpMoveVoiceMP( GetGameTitle( ) == jkx::GAME_JK3, predicted.jumpMove,
-														 predicted.jumpMoveTime, snapshotTime );
-		if ( jkx::SnapshotJumpMP( jumped, OwnsCommandMP( ack, gameLocal.framenum ), ack.commandTime,
-								  processedCommandTime, snapshotTime, gameLocal.time ) ) {
-			// Share prediction's life/time gate so an echo or older correction
-			// cannot interrupt a newer jump voice.
-			JumpCueMP( ack.commandTime );
-		}
-	}
 	const bool resetRecoil	= life != predicted.life || health <= 0 || spectating || !IsLocalClient( );
 	viewRecoil.Reconcile( processedCommandTime, resetRecoil, predicted.rejected.attack );
 	if ( resetRecoil || concussionCommand <= snapshotTime ) {
@@ -3056,6 +3034,26 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			}
 		} else {
 			spawnArgs.Delete( "script_contents" );
+		}
+	}
+	jkx::jumpHistoryMP_t history;
+	for ( jkx::jumpTakeoffMP_t &event : history.events ) {
+		event.tick	  = msg.ReadLong( );
+		event.command = msg.ReadLong( );
+	}
+	if ( gameLocal.isClient && !msg.IsReadOverflowed( ) ) {
+		const idPlayer *listener = gameLocal.GetLocalPlayer( );
+		const bool audible = listener && listener->GetInstance( ) == GetInstance( ) && !fl.networkStale && !newLife &&
+							 !viewChanged && health > 0 && !spectating && !pfl.dead &&
+							 jkx::JumpVoiceMP( GetGameTitle( ) == jkx::GAME_JK3, cg_jumpSounds.GetBool( ) );
+		const int  starts =
+			jkx::SnapshotJumpMP( jumpListener, history, predicted.life, GetInstance( ), snapshotTime, audible );
+		if ( starts && d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_JUMP_VOICE slot=%d life=%d snapshot=%d starts=%d\n", entityNumber, predicted.life,
+							  snapshotTime, starts );
+		}
+		for ( int i = 0; i < starts; ++i ) {
+			StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
 		}
 	}
 	if ( !IsLocalClient( ) && weapon ) {
