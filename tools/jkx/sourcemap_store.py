@@ -122,6 +122,11 @@ class _WatchedClient:
         blockers.publish(dict(identity=self.identity(revision), ids=self.ids), self.cache)
 
     def request(self, body):
+        if body["operation"] == "edit":
+            import sourcemap_findings as findings
+            edits = {item["id"]: item["row"] for item in body["changes"] if "row" in item}
+            for old in _rows(self.client, body["expected"], list(edits), False):
+                findings.preserve(old, edits[old["id"]])
         result = self.client.request(body)
         if body["operation"] in ("edit", "checkpoint"):
             self.ids = sorted(set(self.ids).union(change["id"] for change in body.get("changes", [])))

@@ -16,6 +16,7 @@ import sourcemap_commits as commits
 import sourcemap_sharing as sharing
 import sourcemap_store as store
 import sourcemap_blockers as blockers
+import sourcemap_findings as findings
 from sourcemap_sources import SHARED_SP
 import sourcemap_discovery as discovery
 import sourcemap_reverse as reverse
@@ -498,6 +499,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False,
                 "the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).", ""]
                if register.get("_blocks", {}).get("focused") else []),
              *([blockers.summary(register["_dependencies"]), ""] if "_dependencies" in register else []),
+             *([findings.summary(register["_findings"]), ""] if "_findings" in register else []),
              "## Milestone", "",
              "Pending means the responsibility register is incomplete. Only approved scope unlocks milestone "
              "percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.", "",
@@ -759,6 +761,7 @@ def main():
                       help="Publish and check the dashboard against one full live resolver pass")
     mode.add_argument("--checkpoint", action="store_true", help="Checkpoint the active schema 6 workspace")
     mode.add_argument("--check-blockers", action="store_true", help="Check held dependencies without a full resolver run")
+    mode.add_argument("--check-findings", action="store_true", help="Validate XC outcome coverage and publish the decision queue")
     mode.add_argument("--discover-blockers", action="store_true", help="Refresh held dependency queue")
     mode.add_argument("--check-links", action="store_true",
                       help="Validate registered function links and ranges without running live block reconciliation")
@@ -806,6 +809,10 @@ def main():
         import sourcemap_ownership
         sourcemap_ownership.snapshot()
         return
+    if args.check_findings:
+        rows = store.load(REGISTER, project=dashboard_row)["responsibilities"]
+        print(findings.summary(findings.publish(rows)))
+        return
     if args.xl:
         import sourcemap_xl
         sourcemap_xl.run(args.xl, REGISTER, DOC / "roadmap/jkx.md")
@@ -821,6 +828,7 @@ def main():
     # for changed responsibilities when the review is saved.
     register = store.load(REGISTER, project=None if review or args.migrate else dashboard_row, review=review)
     if args.write or args.check:
+        register["_findings"] = findings.publish(register["responsibilities"])
         register["_dependencies"] = blockers.publish(blockers.scan(register["responsibilities"]))
         if args.check:
             blockers.require_current(register["_dependencies"])

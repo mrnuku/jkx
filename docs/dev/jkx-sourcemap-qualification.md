@@ -411,6 +411,14 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC1 decision register
+
+Run `python tools/jkx/sourcemap.py --check-findings` against the pinned service. The generated `.tmp/sourcemap/findings.json` indexes each decision by `responsibility/variant/outcome/slug`. The ID survives reordering and evidence updates. Use the existing block ID to resolve the mapped target and the variant-specific retail source. A missing consumer with no positive binding must name the entry point to inspect instead. Never attach an unrelated block to make a review pass.
+
+Each variant stores a `findings` dictionary keyed by outcome. Each item records a stable slug, milestone, primary owner, source symbol, target block, gap, dependency, deterministic test and live scenario. Several variants may exercise the same implementation. Keep the affected paths independently addressable. Some findings request qualification or scope review of existing code. Confirm the discrepancy before changing behavior.
+
+Use the schema 6 adapter and preserve existing slugs. Close one item by adding a `resolution` with `revision`, `result` and `evidence`. If work becomes blocked, record the dependency review before retiring its actionable finding. Keep the actual implementation and gameplay verification fields independent. Resolve the last open item and reconcile the outcome in the same edit. The completion check rejects both uncovered actionable outcomes and outstanding findings on completed or held outcomes.
+
 ## XC0 review
 
 At `78f506869`, rechecked the four variants including groups with no active XL work. The intake of 67 blocked and 117 inactive outcomes yielded eight partial paths and two missing consumers. The [held checks](#held-outcome-checks) preserve each remaining reason, owner, input and replay condition in the register. A partial path still needs its consumer verified.

@@ -107,7 +107,7 @@ class HeldTests(unittest.TestCase):
             restarted = store._WatchedClient(service, 0)
             self.assertEqual(restarted.dependencies, client.dependencies)
             self.row["variants"]["jk3mp"]["status"]["rule"] = "missing"
-            restarted.request(dict(operation="edit", changes=[dict(id=self.row["id"], row=self.row)]))
+            restarted.request(dict(operation="edit", expected=0, changes=[dict(id=self.row["id"], row=self.row)]))
             self.assertEqual(len(restarted.dependencies["pending"]), 1)
             restarted.request(dict(operation="checkpoint"))
             service.data["new"] = dict(id="new", variants=dict(jk2sp=dict(status=dict(other="blocked"))))
