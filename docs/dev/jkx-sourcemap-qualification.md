@@ -411,6 +411,15 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC9 menu execution
+
+[Actions, owner draw, script state, cues and transitions](jkx-presentation-source-inventory.md#xc9-menu-execution) cover 24 findings in 20 variant outcomes. Source review includes existing Join dispatch, saber motion, Outcast footer timing, rank-return sound and datapad timing. Those checks did not require a replacement implementation.
+
+- LLVM Release build and staging passed. The linked and staged module SHA-256 matched (`eb92dc26e98124ea756a3c723fcfcf2a7e7fce96cd4bab859dda23bc3ebe8af3`). Fresh resolver diagnostics covered the session, menu, SDL platform, converter and native fixtures. The directly queried SDL include remained provisional and was excluded from accepted block fingerprints.
+- The retained gate passed 2,488 session checks plus the server cards, prompt and loading checks. The native scene test passed 188 checks on nine JKX documents, including secondary browser events. The combat policy and Raven text fixtures passed. The generator checked 32 documents. Staged Classic controls, popup rows, bindings and language tables passed.
+- Native Outcast arena-text conversion used the isolated demp2-release profile. Only the new score declaration differed. The staged check resolved its looping music-class binding to the existing converted Cairn Bay WAV.
+- XC11 must verify actual audio on title changes and loading, physical joystick and mapped controller input including focus loss, rank selection, browser activation, Join and Power Duel commands, localized bot text placement and interrupted saber transitions. The session checks drive mocked audio and commands. No new map-play evidence is claimed.
+
 ## XC8 retained menu inventory
 
 [Menu inventory and interaction decisions](jkx-presentation-source-inventory.md#xc8-retained-menu-inventory) cover 33 remaining findings across 28 partial and two missing outcomes. XC2 had already supplied the Academy hacking interval. Five dependency reviews were rechecked after edits to menu, crosshair and import paths. No save or snapshot change was needed.
