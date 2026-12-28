@@ -10537,6 +10537,24 @@ idCamera *idGameLocal::GetCamera( void ) const {
 	return camera;
 }
 
+// RunTargetScript names a thread after its target, even when the activator
+// owns the task. Actor threads also carry the owner's spawn ID before it.
+static int CinematicSkipParentSP( idThread &thread ) {
+	const idStr name  = thread.GetThreadName( );
+	int			start = name.Find( ':' ) + 1;
+	if ( !name.CmpPrefix( "jkx-actor:" ) || !name.CmpPrefix( "jkx-patrol:" ) ) {
+		start = name.Find( ':', start ) + 1;
+	} else if ( name.CmpPrefix( "jkx:" ) ) {
+		return -1;
+	}
+	const int end = name.Find( ':', start );
+	if ( !start || end <= start ) {
+		return -1;
+	}
+	const idEntity *source = gameLocal.FindEntity( name.Mid( start, end - start ) );
+	return source ? source->spawnArgs.GetInt( "q3_source_entity", "-1" ) : -1;
+}
+
 bool idGameLocal::SetCinematicSkipScript( const char *scriptName, idThread &thread ) {
 	if ( world == NULL || isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return false;
@@ -10557,17 +10575,31 @@ bool idGameLocal::SetCinematicSkipScript( const char *scriptName, idThread &thre
 		 ( !replace && cinematicScopeSerial == 0x7fffffff ) ) {
 		return false;
 	}
+	// Outcast can export a dedicated skip and an ordinary use of the same
+	// script. Academy can share one skip across several parents or reuse an
+	// authored runner. Resolve ties only after seeing the best available tier.
+	const int parent	= CinematicSkipParentSP( thread );
 	idEntity *runner = NULL;
+	int		  priority	= -1;
+	bool	  ambiguous = false;
 	for ( int i = 0; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = entities[ i ];
 		if ( entity != NULL && entity->IsType( jkxScriptRunner::Type ) &&
 			 idStr::Icmp( scriptName, entity->spawnArgs.GetString( "source_script" ) ) == 0 ) {
-			if ( runner != NULL ) {
-				Warning( "Ambiguous JKX cinematic skip script '%s'", scriptName );
-				return false;
+			const int owner = entity->spawnArgs.GetInt( "q3_source_parent_entity", "-1" );
+			const int rank	= owner < 0 ? 0 : owner == parent ? 2 : 1;
+			if ( rank > priority ) {
+				runner	  = entity;
+				priority  = rank;
+				ambiguous = false;
+			} else if ( rank == priority ) {
+				ambiguous = true;
 			}
-			runner = entity;
 		}
+	}
+	if ( ambiguous ) {
+		Warning( "Ambiguous JKX cinematic skip script '%s'", scriptName );
+		return false;
 	}
 	if ( runner == NULL || FindTargetScript( runner->spawnArgs.GetString( "function" ), *runner ) == NULL ) {
 		Warning( "Missing JKX cinematic skip script '%s'", scriptName );
