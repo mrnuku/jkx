@@ -65,7 +65,25 @@ def commands(name, label, capture, restore, grid):
     return rows + ["wait 10", "echo Q7_GAMEPLAY_DONE", "quit"], assets
 
 
+def check_campaign_spawn(log, name):
+    # The first sample precedes any weapon selection or save/load round trip.
+    # Pit2 deliberately overrides vanilla Pit's starting weapon and ranks.
+    if "Ambiguous JKX cinematic skip script" in log or "Missing JKX cinematic skip script" in log:
+        raise ValueError(f"Unresolved cinematic skip in {name}")
+    expected = {"jk2/pit": (0, 5, 2), "jk2/kejim_post": (0, 4097, 0), "jk3/yavin1b": (2, 4, 0)}
+    if name not in expected:
+        return
+    player = re.search(r"testMissionPlayer: name=player1 .*?weapon=(-?\d+) weapons=(\d+)", log)
+    jump = re.search(r"testMissionJump: rank=(\d+)", log)
+    if not player or not jump:
+        raise ValueError(f"Missing spawn sample in {name}")
+    actual = tuple(map(int, (*player.groups(), jump[1])))
+    if actual != expected[name]:
+        raise ValueError(f"{name} selected weapon, inventory and jump rank: {actual}, expected {expected[name]}")
+
+
 def check(log, name, assets, setup, generation):
+    check_campaign_spawn(log, name)
     if "Q7_GAMEPLAY_DONE" not in log or re.search(
             r"FATAL|ERROR:|JKX_BRUSH_FRAME_INVALID|Couldn't load sound|Couldn't load AAS|Unknown command", log):
         raise ValueError(f"Gameplay errors in {name}")
