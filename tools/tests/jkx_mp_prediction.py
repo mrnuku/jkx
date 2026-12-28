@@ -3485,8 +3485,12 @@ def arena_settings(args, jobs):
             if f"{name} cannot be changed in multiplayer." in text:
                 raise AssertionError(("Host setting unexpectedly protected", name))
         stages = re.split(r"^G0_(?:START|PUBLISHED|RESCANNED|RESTARTED|DONE)\s*$", text, flags=re.M)
-        for data, expected in zip(stages[1:-1], (initial, initial, initial, pending), strict=True):
-            for name, value in dict(expected, d_saberSPStyleDamage=1, g_allowNPC=1,
+        # SlideMove reads the Academy switch from gameLocal.serverInfo. The
+        # shared MP dictionary carries it on Outcast too, where it is inert.
+        # publishSI targets only the five restrictions, rescanSI picks up
+        # the step edit immediately, and only the restrictions await restart.
+        for data, expected, step in zip(stages[1:-1], (initial, initial, initial, pending), (1, 1, 0, 0), strict=True):
+            for name, value in dict(expected, g_stepSlideFix=step, d_saberSPStyleDamage=1, g_allowNPC=1,
                                     g_saberRealisticCombat=0, g_saberLockRandomNess=2).items():
                 if not re.search(rf"^{name} = {value}\s*$", data, re.M | re.I):
                     raise AssertionError((arena, name, value))
@@ -3495,7 +3499,7 @@ def arena_settings(args, jobs):
         probe = OUT / "client1/jkx/test_arena_peer.cfg"
         probe.parent.mkdir(parents=True, exist_ok=True)
         with probe.open("x", encoding="ascii") as output:
-            output.write("waitMsec 2500\necho G0_CLIENT\ng_mp_gravity\ng_knockback\ng_stepSlideFix\necho G0_SYNCED\n")
+            output.write("waitMsec 2500\necho G0_CLIENT\ng_mp_gravity\ng_knockback\necho G0_SYNCED\n")
         try:
             client, log = launch(args, "client1", dict(net_port=28991, ui_spectate="Play",
                                  net_allowCheats=0, sv_cheats=0, r_renderApi="vulkan",
@@ -3508,7 +3512,7 @@ def arena_settings(args, jobs):
                 if marker not in data:
                     raise AssertionError((arena, marker))
             peer = data.partition("G0_CLIENT")[2]
-            for name, value in (("g_mp_gravity", 640), ("g_knockback", 960), ("g_stepSlideFix", 0)):
+            for name, value in (("g_mp_gravity", 640), ("g_knockback", 960)):
                 if not re.search(rf'"{name}" is:"{value}(?:\.0+)?"', peer):
                     raise AssertionError((arena, name, peer[:300]))
         finally:
