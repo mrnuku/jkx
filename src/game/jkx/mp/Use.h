@@ -34,6 +34,18 @@ constexpr bool HackCompleteJK3MP( int until, int now ) {
 	return until < now;
 }
 
+// Both fields come from the same authoritative player state. Never
+// reconstruct the base duration from time remaining on first observation.
+struct hackIntervalJK3MP_t {
+	int until	 = 0;
+	int duration = 0;
+
+	constexpr bool Active( int now ) const {
+		return duration > 0 && duration == HackDurationJK3MP( duration ) && now >= 0 &&
+			   !HackCompleteJK3MP( until, now ) && until - now <= duration;
+	}
+};
+
 struct buttonHoldJK3MP_t {
 	int	 life	 = 0;
 	int	 until	 = 0;

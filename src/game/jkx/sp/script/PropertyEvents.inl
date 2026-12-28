@@ -633,6 +633,9 @@ void idEntity::Event_SetScriptInvisible( float invisible ) {
 	const int contents = GetPhysics( )->GetContents( );
 	if ( IsType( idPlayer::Type ) ) {
 		// Include the weapon's independently rendered world model.
+		if ( gameLocal.isMultiplayer ) {
+			spawnArgs.SetBool( "script_hidden", invisible != 0 );
+		}
 		if ( invisible ) {
 			Hide( );
 			spawnArgs.SetInt( "script_contents", 0 );

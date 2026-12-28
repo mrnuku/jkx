@@ -227,6 +227,9 @@ public:
 	void RecordPainMP( int damage, int armorSave, const char *damageDefName, const idVec3 &direction );
 	void DamageFeedbackMP( );
 	void UpdateAttackerMP( );
+	void WriteHackingJK3MP( idBitMsgDelta &msg ) const;
+	void ReadHackingJK3MP( const idBitMsgDelta &msg );
+	bool HackingIntervalJK3MP( int &until, int &duration ) const;
 	void QueueRateDelayMP( int sequence ) const;
 
 	int LastAttackerMP( int viewId ) const {
@@ -704,7 +707,7 @@ private:
 	int useDelay = 0;
 	idEntityPtr<idEntity> hackingTarget;
 	idAngles			  hackingAngles = ang_zero;
-	int					  hackingUntil	= 0;
+	jkx::hackIntervalJK3MP_t hacking;
 	void StopHackingJK3MP( );
 	void UpdateHackingJK3MP( bool use );
 	jkx::buttonHoldJK3MP_t buttonHold;

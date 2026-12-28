@@ -12,6 +12,25 @@ static constexpr bool X4HoldCorrectionMP( ) {
 }
 
 static_assert( X4HoldCorrectionMP( ) );
+
+static constexpr bool X4HackingIntervalJK3MP( ) {
+	jkx::hackIntervalJK3MP_t interval{ 61000, 60000 };
+	// A late follower receives the original interval. Only its end moves
+	// across a pause. Expiry and explicit cancellation each hide the bar.
+	if ( interval.Active( 999 ) || !interval.Active( 1000 ) || !interval.Active( 31000 ) ) {
+		return false;
+	}
+	interval.until += 500;
+	if ( !interval.Active( 31500 ) || !interval.Active( 61500 ) || interval.Active( 61501 ) ) {
+		return false;
+	}
+	interval = { };
+	return !interval.Active( 0 ) && !interval.Active( 31500 ) &&
+		   !jkx::hackIntervalJK3MP_t{ 61000, 60001 }.Active( 1000 ) &&
+		   !jkx::hackIntervalJK3MP_t{ 1000, 0 }.Active( 1000 );
+}
+
+static_assert( X4HackingIntervalJK3MP( ) );
 static_assert( jkx::HackDurationJK3MP( 60001 ) == 60000 );
 static_assert( jkx::HackDurationJK3MP( 1200 ) == 1200 );
 static_assert( !jkx::HackCompleteJK3MP( 1200, 1200 ) && jkx::HackCompleteJK3MP( 1200, 1201 ) );

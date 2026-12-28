@@ -1,5 +1,9 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## XC2 shared prerequisites
+
+Raven 85f58467 and d71d53e8 WPTable accept the emplacement and both AT-ST banks. Both campaign receivers refill the reserve before checking weapon locks. Only an unlocked legacy driver can request a bank change. Keep the active barrel, switch deadline and exit loadout with the vehicle. Check live orders before boarding, while locked, during a bank switch and after dismount. Academy MP Q3_SetInvisible clears contents but reveal only clears EF_NODRAW. The server still owns Q3_SetSolid retries. Three snapshot bits carry the two decisions separately. Test overlap, reveal, accepted retry, late join and instance transfer with two clients.
+
 ## XC1 closure checks
 
 Both campaign grants need separate checks for walker and emplaced identities. Late USE and DELAYED callbacks share the saved program ordering prerequisite. Keep remote solidity retry separate from visibility. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).

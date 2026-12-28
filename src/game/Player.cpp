@@ -2672,6 +2672,7 @@ void idPlayer::Init( void ) {
 
 	lastDmgTime				= 0;
 	spawnArgs.Delete( "script_contents" );
+	spawnArgs.Delete( "script_hidden" );
 	if ( jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::TITLE_UNSET ) {
 		spawnArgs.Delete( "stride_cycle" );
 	}
@@ -25003,6 +25004,11 @@ void idPlayer::WritePlayerStateToSnapshot( int lastSnapshotFrame, idBitMsgDelta 
 	for ( i = 0; i < POWERUP_MAX; i ++ ) {
 		msg.WriteLong( inventory.powerupEndTime[ i ] );
 	}
+	// SpectatorClientEndFrame copies both hacking clocks from the followed
+	// player. The private player state already has the same recipient set.
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<const jkxMultiplayerPlayer *>( this )->WriteHackingJK3MP( msg );
+	}
 }
 
 /*
@@ -25086,6 +25092,9 @@ void idPlayer::ReadPlayerStateFromSnapshot( const idBitMsgDelta &msg ) {
 	while ( i < POWERUP_MAX ) {
 		inventory.powerupEndTime[ i ] = 0;
 		i++;
+	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->ReadHackingJK3MP( msg );
 	}
 
 	if ( gameLocal.IsMultiplayer() ) {

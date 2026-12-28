@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## XC2 shared prerequisites
+
+Academy MP restores the server’s script hull before command replay. Noclip, death and spectators retain their own masks. Match pause extends the hacking deadline without changing the base duration. The native policy fixture checks authority, the separate reveal and collision values, and interruption timing. See [network checks](jkx-network-source-inventory.md#xc2-shared-prerequisites).
+
 ## L4 arena jump identity
 
 Both arenas serialize the same five-bit move. Keep the ordinal assertions,

@@ -23,6 +23,7 @@
 #include "../gamesys/Idle.h"
 #include "../movement/Gait.h"
 #include "../jk3mp/script/ScriptPlayback.h"
+#include "../entity/Placement.h"
 #include "../movement/Slope.h"
 #include "../movement/Impact.h"
 #include "../common/entity/ObjectTrajectory.h"
@@ -458,6 +459,7 @@ jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
 
 void jkxMultiplayerPlayer::Restart( ) {
 	// LocalMapRestart keeps the player slot but removes its map's deployments.
+	StopHackingJK3MP( );
 	delete shieldLines;
 	shieldLines = NULL;
 	idPlayer::Restart( );
@@ -2713,6 +2715,12 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	if ( held ) {
 		static_cast<jkxWeaponSaber *>( weapon )->WriteHeldMove( msg );
 	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		int		   contents;
+		const bool assigned = spawnArgs.GetInt( "script_contents", "0", contents );
+		msg.WriteBits( jkx::ScriptHullJK3MP( assigned, contents, CONTENTS_BODY, spawnArgs.GetBool( "script_hidden" ) ),
+					   3 );
+	}
 }
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
@@ -2748,6 +2756,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	predicted.Read( msg );
 	const bool newLife	   = life != predicted.life;
 	if ( newLife || ( !wasSpectating && spectating ) ) {
+		hacking		= { };
 		outgoingRag = outgoing;
 	}
 	const bool viewChanged = spectator != previousView;
@@ -3023,6 +3032,28 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 			gameLocal.Printf( "JKX_REMOTE slot=%d move=%d end=%d style=%d clip=%s\n", entityNumber,
 							  saber->HeldMoves( ).Current( ), saber->HeldMoves( ).EndTime( ), saber->MoveStyle( ),
 							  GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		}
+	}
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		const int  hull	  = msg.ReadBits( 3 );
+		const bool hidden = ( hull & 4 ) != 0;
+		if ( hidden && !IsHidden( ) ) {
+			Hide( );
+		} else if ( !hidden && spawnArgs.GetBool( "script_hidden" ) && !spectating && health > 0 ) {
+			Show( );
+		}
+		if ( hidden != spawnArgs.GetBool( "script_hidden" ) ) {
+			spawnArgs.SetBool( "script_hidden", hidden );
+		}
+		// Remote actors also need the accepted mask before local traces.
+		if ( hull & 3 ) {
+			const int contents = jkx::ScriptContentsJK3MP( hull, CONTENTS_BODY, CONTENTS_CORPSE );
+			spawnArgs.SetInt( "script_contents", contents );
+			if ( jkx::UseScriptContents( gameLocal.GameVariant( ), true, noclip, spectating, health ) ) {
+				GetPhysics( )->SetContents( contents );
+			}
+		} else {
+			spawnArgs.Delete( "script_contents" );
 		}
 	}
 	if ( !IsLocalClient( ) && weapon ) {
@@ -4316,9 +4347,37 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 	}
 }
 
+void jkxMultiplayerPlayer::WriteHackingJK3MP( idBitMsgDelta &msg ) const {
+	int until, duration;
+	HackingIntervalJK3MP( until, duration );
+	msg.WriteLong( until );
+	msg.WriteBits( duration, 16 );
+}
+
+void jkxMultiplayerPlayer::ReadHackingJK3MP( const idBitMsgDelta &msg ) {
+	hacking.until	 = msg.ReadLong( );
+	hacking.duration = msg.ReadBits( 16 );
+	if ( msg.IsReadOverflowed( ) ) {
+		hacking = { };
+	}
+}
+
+bool jkxMultiplayerPlayer::HackingIntervalJK3MP( int &until, int &duration ) const {
+	until = duration = 0;
+	if ( GetGameTitle( ) != jkx::GAME_JK3 || health <= 0 || spectating || !hacking.Active( gameLocal.time ) ) {
+		return false;
+	}
+	if ( gameLocal.isServer && ( !hackingTarget.GetEntity( ) || hackingTarget->GetInstance( ) != GetInstance( ) ) ) {
+		return false;
+	}
+	until	 = hacking.until;
+	duration = hacking.duration;
+	return true;
+}
+
 void jkxMultiplayerPlayer::StopHackingJK3MP( ) {
 	hackingTarget = NULL;
-	hackingUntil  = 0;
+	hacking		  = { };
 	spawnArgs.Delete( "isHacking" );
 }
 
@@ -4330,11 +4389,12 @@ bool jkxMultiplayerPlayer::UseTriggerJK3MP( idEntity &trigger, int duration ) {
 	if ( hackingTarget.GetEntity( ) != &trigger ) {
 		hackingTarget = &trigger;
 		hackingAngles = viewAngles;
-		hackingUntil  = gameLocal.time + jkx::HackDurationJK3MP( duration );
+		hacking.duration = jkx::HackDurationJK3MP( duration );
+		hacking.until	 = mpMatchAddMillisecondsClamped( gameLocal.time, hacking.duration );
 		spawnArgs.SetBool( "isHacking", true );
 		return false;
 	}
-	if ( !jkx::HackCompleteJK3MP( hackingUntil, gameLocal.time ) ) {
+	if ( !jkx::HackCompleteJK3MP( hacking.until, gameLocal.time ) ) {
 		return false;
 	}
 	StopHackingJK3MP( );

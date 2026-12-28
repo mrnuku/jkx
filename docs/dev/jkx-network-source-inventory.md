@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## XC2 shared prerequisites
+
+Academy MP adds three public player bits for accepted ICARUS hull and visibility. The owner and following spectator also receive the absolute hacking deadline and base duration in private player state. Use matching builds on all peers. Outcast keeps its packet layout. Check full snapshot capacity, replay through a delayed solid retry, cancellation, follow changes and pause before live signoff.
+
 ## Pending blade eligibility
 
 ReplaySaberWounds now records the evaluated trace damage in each local pending blade command on every reconstruction. The snapshot payload and authoritative wound rules are unchanged. Rebuilding the list before remote pose replay prevents applying an outdated attack window to a new snapshot.

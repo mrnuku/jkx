@@ -7,6 +7,34 @@ class idActor;
 namespace jkx {
 void ScriptWeaponChangeSP( idActor &actor );
 
+// Both WPTable lists include these three guns. They share AMMO_EMPLACED
+// but have no portable weapon slot. Keep 1-3 and 100+ for existing scripts.
+enum class scriptSeatWeapon_t {
+	Emplaced = 4,
+	Main,
+	Side
+};
+
+constexpr const char *ScriptSeatTagSP( int order ) {
+	switch ( order ) {
+		case int( scriptSeatWeapon_t::Emplaced ):
+			return "wp_emplaced_gun";
+		case int( scriptSeatWeapon_t::Main ):
+			return "wp_atst_main";
+		case int( scriptSeatWeapon_t::Side ):
+			return "wp_atst_side";
+		default:
+			return nullptr;
+	}
+}
+
+constexpr bool ScriptWalkerRequestSP( int order, bool driver, bool locked ) {
+	return driver && !locked &&
+		   ( order == int( scriptSeatWeapon_t::Main ) || order == int( scriptSeatWeapon_t::Side ) );
+}
+
+bool GrantSeatWeaponSP( idActor &actor, int order );
+
 enum class scriptSelection_t {
 	Locked,
 	Seat,
@@ -38,6 +66,11 @@ constexpr int ScriptWeaponOrderSP( const char *name, bool academy ) {
 	}
 	if ( NPCNameMatch( name, "null" ) || NPCNameMatch( name, "wp_none" ) ) {
 		return 0;
+	}
+	for ( int i = int( scriptSeatWeapon_t::Emplaced ); i <= int( scriptSeatWeapon_t::Side ); ++i ) {
+		if ( NPCNameMatch( name, ScriptSeatTagSP( i ) ) ) {
+			return i;
+		}
 	}
 	const weapon_t weapon = NPCWeaponForName( academy ? gameVariant_t::JK3SP : gameVariant_t::JK2SP, name );
 	switch ( weapon ) {

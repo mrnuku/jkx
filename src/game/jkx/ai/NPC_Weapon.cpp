@@ -225,6 +225,9 @@ void jkxNPC::ReplaceLoadoutSP( jkx::weapon_t weapon ) {
 }
 
 bool jkxNPC::SetScriptWeaponSP( int order ) {
+	if ( jkx::ScriptSeatTagSP( order ) ) {
+		return jkx::GrantSeatWeaponSP( *this, order );
+	}
 	using W		   = jkx::weapon_t;
 	const W weapon = jkx::ScriptWeaponSP( order );
 	if ( weapon == W::WP_NONE && order != 0 && order != -1 ) {

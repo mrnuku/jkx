@@ -152,7 +152,42 @@ bool idPlayer::SetScriptItemSP( int order ) {
 	return GiveInventoryItem( &item, false );
 }
 
+bool jkx::GrantSeatWeaponSP( idActor &actor, int order ) {
+	const char *tag = ScriptSeatTagSP( order );
+	if ( !tag || gameLocal.isMultiplayer ) {
+		return false;
+	}
+	idPlayer *player = actor.IsType( idPlayer::Type ) ? static_cast<idPlayer *>( &actor ) : NULL;
+	// Q3_SetWeapon / G_SetWeapon refill the receiver before CG_ChangeWeapon
+	// checks the player's lock. NPC reserves are assigned 999 directly.
+	actor.spawnArgs.SetInt( "ammo_emplaced",
+							player ? jkxWeaponFire::AmmoMaximumSP( actor, "ammo_emplaced", 999 ) : 999 );
+	const bool locked = player && actor.spawnArgs.GetBool( "lock_player_weapons" );
+	rvVehicle *ride	  = actor.GetVehicleController( ).GetVehicle( );
+	const bool driver = ride && ride->IsType( jkxMount::Type ) && ride->spawnArgs.GetBool( "legacy_walker" ) &&
+						ride->GetNumPositions( ) && ride->GetPosition( 0 )->GetDriver( ) == &actor;
+	if ( ScriptWalkerRequestSP( order, driver, locked ) ) {
+		// UpdateDriverATST samples the requested bank at drop completion.
+		// Never reset its active barrel, shot deadline or switch phase here.
+		ride->spawnArgs.SetBool( "sideGuns", order == int( scriptSeatWeapon_t::Side ) );
+	}
+	if ( player ) {
+		if ( locked ) {
+			LockedWeaponSpeechSP( *player, false );
+		}
+		const idDict *pickup = ItemRecordSP( GameVariant( actor.GetGameTitle( ), false ), "IT_WEAPON", tag );
+		if ( pickup ) {
+			ItemFeedbackSP( *player, *pickup );
+		}
+	}
+	ScriptWeaponChangeSP( actor );
+	return true;
+}
+
 bool idPlayer::SetScriptWeaponSP( int order ) {
+	if ( jkx::ScriptSeatTagSP( order ) ) {
+		return jkx::GrantSeatWeaponSP( *this, order );
+	}
 	rvVehicle *ride	 = GetVehicleController( ).GetVehicle( );
 	const bool rider = GetGameTitle( ) == jkx::GAME_JK3 && ride && ride->IsType( jkxMount::Type ) &&
 					   ride->spawnArgs.FindKey( "riderWeapon" );

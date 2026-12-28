@@ -1,5 +1,9 @@
 # Vehicles and mounted control
 
+## XC2 shared prerequisites
+
+Campaign grants now distinguish WP_ATST_MAIN and WP_ATST_SIDE through driver position zero. The normal bank transition still owns the switch. No on-foot mounted weapon slots are synthesized. This does not enable arena NPC operators. See [script orders](jkx-mission-source-inventory.md#xc2-shared-prerequisites).
+
 ## XC1 closure checks
 
 The Academy SP EjectAll review separates the current and previous pilot from an attached droid. The pinned function does not establish a general passenger sweep. Confirm the unarmed Academy arena walker scope independently of weapon grants. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).

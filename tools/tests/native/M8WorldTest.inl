@@ -4,7 +4,13 @@
 static_assert( jkx::UseScriptContents( jkx::gameVariant_t::JK2SP, false, false, false, 1 ) );
 static_assert( jkx::UseScriptContents( jkx::gameVariant_t::JK3SP, false, false, false, 100 ) );
 static_assert( jkx::UseScriptContents( jkx::gameVariant_t::JK3MP, false, false, false, 100 ) );
-static_assert( !jkx::UseScriptContents( jkx::gameVariant_t::JK3MP, true, false, false, 100 ) );
+static_assert( jkx::UseScriptContents( jkx::gameVariant_t::JK3MP, true, false, false, 100 ) );
+static_assert( !jkx::ScriptPlacement( jkx::gameVariant_t::JK3MP, true ) );
+static_assert( jkx::ScriptHullJK3MP( false, 0, 8, false ) == 0 );
+static_assert( jkx::ScriptHullJK3MP( true, 0, 8, false ) == 1 );
+static_assert( jkx::ScriptHullJK3MP( true, 0, 8, true ) == 5 );
+static_assert( jkx::ScriptContentsJK3MP( jkx::ScriptHullJK3MP( true, 8, 8, true ), 8, 16 ) == 8 );
+static_assert( jkx::ScriptContentsJK3MP( jkx::ScriptHullJK3MP( true, 16, 8, false ), 8, 16 ) == 16 );
 static_assert( !jkx::UseScriptContents( jkx::gameVariant_t::JK2MP, false, false, false, 100 ) );
 static_assert( !jkx::UseScriptContents( jkx::gameVariant_t::JK3MP, false, false, true, 100 ) );
 static_assert( !jkx::UseScriptContents( jkx::gameVariant_t::JK3SP, false, true, false, 100 ) );

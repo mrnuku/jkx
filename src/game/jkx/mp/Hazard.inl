@@ -43,7 +43,7 @@ void jkxMultiplayerPlayer::ThinkMatchPaused( int deltaMsec ) {
 		mpMatchShiftTimeOrigin( deathPose.time, deltaMsec );
 	}
 	mpMatchShiftOptionalDeadline( useDelay, deltaMsec );
-	mpMatchShiftOptionalDeadline( hackingUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( hacking.until, deltaMsec );
 	mpMatchShiftOptionalDeadline( buttonHold.until, deltaMsec );
 	mpMatchShiftOptionalDeadline( repairHold.until, deltaMsec );
 	if ( medLoop ) {

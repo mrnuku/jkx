@@ -1,5 +1,9 @@
 # Outcast and JKX client presentation
 
+## XC2 shared prerequisites
+
+Academy MP trigger progress now reaches the viewed player through the private snapshot clocks. Only the server starts or cancels an attempt. XC8 still owns CG_DrawHaqrBar. The hull and visibility fields are independent of those clocks. See [world effects](jkx-world-source-inventory.md#xc2-shared-prerequisites) for shared runner admission and outstanding playback checks.
+
 ## XC1 closure checks
 
 Both PauseArenaAction paths currently share rows 1 and 3. Retail ingame_join.menu sends team requests independently of Player setup, with extra Power Duel roles in Academy. Keep the Force draft unchanged. The retained Join popup has 20 linked checks including focus and lifecycle. Review the inactive cgame team catcher separately. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
