@@ -9848,3 +9848,16 @@ Academy SP CG_Player calls G_RagDoll (d71d53e8 and OpenJK). A completed leg time
 In Academy MP, CG_BodyQueueCopy and CG_RagDoll transfer a dying actor's pose. Match server owner spawn and life with model, instance, clip and timing before transferring locally sampled transforms to the corpse. Check both incoming orderings, falling back to independent ground and velocity admission on mismatch. The two snapshot longs do not transfer solver authority. Recheck a script-hidden player's world weapon even after rider changes. Neither Outcast path acquires Academy ragdoll policy.
 
 Both SP games use misc_atst_die on empty walkers and DeathFX on autonomous or piloted CLASS_ATST actors. Freeze seat occupancy, origin and actor axis before invoking death targets. vehDestroyed prevents a repeated terminal event. The native foot plane is 24 below Raven's origin, giving heights 9 and 204. Emit right then left at 20 units from the center for the pair. Academy assets1.pk3 contains the ten-stage explosions/droidexplosion1 graph. The staged mount declaration references its converted name but the staged graph was absent during review. Recheck after the Academy duelists export. See [qualification](jkx-sourcemap-qualification.md#xc6-script-and-death-handoffs).
+
+## XC8 retained menu inventory
+
+Run the native `jkxQ3Convert --title jk2 menu-audit <base>` and the same command with `jk3` against the corresponding retail base directories. Pass the two profile outputs `q3convert/jk2-menus.tsv` and `q3convert/jk3-menus.tsv` in order to `python tools/tests/jkx_menu_inventory.py`. The local `.tmp/sourcemap/menu-inventory.json` retains ordered fields, source lines, candidate documents and their actual layout, bindings and events. This is a lexical inventory before macro expansion. A document link does not establish reachability, visual equivalence or implementation credit.
+
+| Variant | Files | Candidate links | Menu definitions | Controls | Rectangles | Art | Conditions | Event fields |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| JK2SP | 22 | 16 | 28 | 763 | 791 | 352 | 837 | 1114 |
+| JK2MP | 35 | 33 | 35 | 1299 | 1334 | 654 | 1510 | 1674 |
+| JK3SP | 37 | 31 | 49 | 1521 | 1570 | 694 | 1824 | 1626 |
+| JK3MP | 49 | 47 | 49 | 1849 | 1810 | 866 | 2573 | 2266 |
+
+Preserve the three structural warnings. Outcast createserver has an extra closing brace and both ingame_orders files have an unmatched opening wrapper. The audit reached Advanced and Regroup respectively. The 16 files without standalone document assignments comprise Outcast credits in both modes, eight SP datapad pages, two SP HUDs, Academy loadscreen, both orders menus and Academy siege_msg. Check native owners and actual entry points before assigning new work. No stock document is overridden by this inventory.

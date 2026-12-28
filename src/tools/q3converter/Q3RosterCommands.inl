@@ -1,4 +1,12 @@
+#include "Q3MenuAudit.inl"
+
 static bool DispatchRosterCommand( const idCmdArgs &args ) {
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "menu-audit" ) ) {
+		if ( !AuditRetailMenus( args.Argv( 2 ) ) ) {
+			common->Warning( "jkxQ3Convert: retail menu inventory failed" );
+		}
+		return true;
+	}
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "classic-controls" ) ) {
 		assetSet_t assets;
 		if ( OpenSources( args.Argv( 2 ), assets ) ) {
