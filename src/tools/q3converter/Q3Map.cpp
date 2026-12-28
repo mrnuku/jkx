@@ -6818,7 +6818,8 @@ static bool WritePlayerStarts( mapWriter_t &out, const mapSettings_t &settings, 
 		out.Integer( start.sourceEntity );
 		out.Text( "\"\n\"q3_source_entity\" \"" );
 		out.Integer( start.sourceEntity );
-		if ( settings.academyScene && !settings.multiplayerArena ) {
+		// Standalone SP exports also have starts, even without a campaign script.
+		if ( !settings.multiplayerArena ) {
 			float flags = 0.0f;
 			bool  found;
 			if ( !settings.entities->Scalar( start.sourceEntity, "spawnflags", flags, found ) ||
@@ -6826,7 +6827,11 @@ static bool WritePlayerStarts( mapWriter_t &out, const mapSettings_t &settings, 
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
-			if ( found && ( static_cast<int>( flags ) & 1 ) ) {
+			if ( found ) {
+				out.Text( "\"\n\"q3_spawnflags\" \"" );
+				out.Integer( static_cast<int>( flags ) );
+			}
+			if ( settings.academyScene && found && ( static_cast<int>( flags ) & 1 ) ) {
 				out.Text( "\"\n\"keep_prev\" \"1" );
 			}
 		}
@@ -6897,6 +6902,9 @@ static bool WritePlayerStarts( mapWriter_t &out, const mapSettings_t &settings, 
 			out.Text( "\"q3_spawnflags\" \"" );
 			out.Integer( flags );
 			out.Text( "\"\n" );
+		} else if ( !WriteTargetString( out, *settings.entities, start.sourceEntity, "target2", "spawn_target2" ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
 		}
 		out.Text( "}\n" );
 		++report.playerStarts;

@@ -95,7 +95,8 @@ void idPlayerStart::Event_ActivateSpawnTargets( idEntity *activator ) {
 		}
 		return;
 	}
-	if ( target[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
+	const char *target2 = spawnArgs.GetString( "spawn_target2" );
+	if ( ( !target[ 0 ] && !target2[ 0 ] ) || gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		ActivateTargets( activator );
 		return;
@@ -104,7 +105,14 @@ void idPlayerStart::Event_ActivateSpawnTargets( idEntity *activator ) {
 		return;
 	}
 	spawnArgs.SetBool( "spawn_target_fired", true );
-	ActivateNamedTargets( target, GetName( ), activator );
+	// Both ClientSpawn implementations fire target2 independently after target.
+	const idStr second = target2;
+	if ( target[ 0 ] ) {
+		ActivateNamedTargets( target, GetName( ), activator );
+	}
+	if ( second.Length( ) ) {
+		ActivateNamedTargets( second, GetName( ), activator );
+	}
 }
 
 /*

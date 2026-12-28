@@ -19,6 +19,7 @@
 #include "jkx/gamesys/ClientFrame.h"
 #include "jkx/gamesys/DamageView.h"
 #include "jkx/sp/Inventory.h"
+#include "jkx/sp/SpawnLoadout.h"
 #include "jkx/sp/ItemFeedback.h"
 #include "jkx/common/weapon/PickupSelection.h"
 #include "jkx/mp/ItemDefinitions.h"
@@ -4434,8 +4435,14 @@ bool idPlayer::SelectSpawnPoint( idVec3 &origin, idAngles &angles ) {
 		return false;
 	}
 
-	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
-		spawnArgs.SetBool( "spawn_keep_prev", spot->spawnArgs.GetBool( "keep_prev" ) );
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		const int flags = spot->spawnArgs.GetInt( "q3_spawnflags" );
+		spawnArgs.SetBool( "spawn_keep_prev", ( flags & jkx::KEEP_PREV_SP ) || spot->spawnArgs.GetBool( "keep_prev" ) );
+		if ( spot->spawnArgs.FindKey( "q3_source_entity" ) ) {
+			spawnArgs.SetInt( "campaign_start_flags", flags );
+		} else {
+			spawnArgs.Delete( "campaign_start_flags" );
+		}
 	}
 
 	// set the player skin from the spawn location
@@ -4986,6 +4993,37 @@ void idPlayer::SavePersistantInfo( void ) {
 	}
 }
 
+static void InitCampaignLoadout( idPlayer &player, int flags ) {
+	idDict	  &args	   = player.spawnArgs;
+	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
+	// Explicit Outcast loadouts (including custom duel starts) own their
+	// equipment and ranks. The shared Kyle body only supplies weapon slots.
+	const idDict *definition = gameLocal.FindEntityDefDict( player.GetEntityDefName( ), false );
+	if ( !academy && definition && definition->FindKey( "weapon_bits" ) ) {
+		return;
+	}
+	const bool baton = ( flags & jkx::STUN_BATON_SP ) != 0;
+	// Do not let the inherited Bryar grant add a second weapon to Jaden
+	// or override a subsequent inventory transfer.
+	args.Set( "weapon", "" );
+	const int melee	 = baton ? 12 : player.GetWeaponIndex( "weapon_saber" );
+	const int pistol = player.GetWeaponIndex( "weapon_bryar" );
+	args.SetInt( "weapon_bits", ( 1 << melee ) | ( academy ? 0 : 1 << pistol ) );
+	args.SetInt( "current_weapon", academy ? melee : pistol );
+	if ( !academy ) {
+		// ClientSpawn fills the pools preceding AMMO_THERMAL, even for
+		// weapons Kyle has yet to find. Explosive holdables start empty.
+		args.SetInt( "ammo_blaster", jkxWeaponFire::AmmoMaximumSP( player, "ammo_blaster", 300 ) );
+		args.SetInt( "ammo_powercell", jkxWeaponFire::AmmoMaximumSP( player, "ammo_powercell", 300 ) );
+		args.SetInt( "ammo_metal_bolts", jkxWeaponFire::AmmoMaximumSP( player, "ammo_metal_bolts", 400 ) );
+		args.SetInt( "ammo_rocketlauncher", jkxWeaponFire::AmmoMaximumSP( player, "ammo_rocketlauncher", 10 ) );
+		args.SetInt( "ammo_emplaced", jkxWeaponFire::AmmoMaximumSP( player, "ammo_emplaced", 999 ) );
+	} else {
+		args.SetInt( "ammo_blaster", 0 );
+	}
+	jkx::InitForcePowersSP( args, academy, gameLocal.serverInfo.FindKey( "devmap" ) != NULL );
+}
+
 /*
 ===============
 idPlayer::RestorePersistantInfo
@@ -5007,6 +5045,12 @@ void idPlayer::RestorePersistantInfo( void ) {
 	// info may hold a later save's snapshot by then; a new game starts at zero.
 	const idDict &persistent = gameLocal.persistentPlayerInfo[entityNumber];
 	const idStr arrived = spawnArgs.GetString( "openq4_playSeconds" );
+	const bool	  campaignStart =
+		gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && spawnArgs.FindKey( "campaign_start_flags" ) != NULL;
+	const int startFlags = spawnArgs.GetInt( "campaign_start_flags" );
+	if ( campaignStart ) {
+		InitCampaignLoadout( *this, startFlags );
+	}
 	spawnArgs.Copy( persistent );
 	if ( !gameLocal.isMultiplayer && gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
 		 !jkx::KeepMissionStatsSP( gameLocal.CampaignTitle( ) == jkx::GAME_JK3,
@@ -5056,13 +5100,19 @@ void idPlayer::RestorePersistantInfo( void ) {
 						   spawnArgs.GetInt( "tier_storyinfo" ), inventory.weapons,
 						   spawnArgs.GetInt( "force_heal_level" ), spawnArgs.GetInt( "ammo_powercell" ) );
 	}
-	if ( IsJK2ForceWorld( ) && gameLocal.FindEntityDef( "weapon_baton", false ) != NULL ) {
+	if ( campaignStart && ( startFlags & jkx::NO_WEAPON_SP ) ) {
+		inventory.weapons = 0;
+		spawnArgs.SetInt( "weapon_bits", 0 );
+		spawnArgs.SetInt( "current_weapon", -1 );
+	} else if ( IsJK2ForceWorld( ) && gameLocal.FindEntityDef( "weapon_baton", false ) != NULL ) {
+		// A transition may carry the baton onto a start that would give a
+		// fresh player a saber. Bind the slot from the restored inventory.
+		const int  batonSlot = 12;
 		const int  saberSlot = GetWeaponIndex( "weapon_saber" );
 		const bool ownsSaber =
 			idStr::Icmp( spawnArgs.GetString( va( "def_weapon%d", saberSlot ) ), "weapon_saber" ) == 0 &&
 			( inventory.weapons & ( 1u << saberSlot ) );
-		if ( !ownsSaber ) {
-			const int batonSlot = 12;
+		if ( campaignStart ? ( inventory.weapons & ( 1u << batonSlot ) ) != 0 : !ownsSaber ) {
 			spawnArgs.Set( va( "def_weapon%d", batonSlot ), "weapon_baton" );
 			spawnArgs.SetBool( va( "weapon%d_cycle", batonSlot ), true );
 			spawnArgs.SetBool( va( "weapon%d_allowempty", batonSlot ), true );

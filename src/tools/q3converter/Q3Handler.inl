@@ -62,7 +62,7 @@ static const productHandler_t handlerVersions[] = { { "jpeg", 1, productFamily_t
 													{ "pit", 7, productFamily_t::SCENE },
 													{ "yavin1b", 14, productFamily_t::SCENE },
 													{ "yavin1", 13, productFamily_t::SCENE },
-													{ "standalone_post", 21, productFamily_t::SCENE },
+													{ "standalone_post", 22, productFamily_t::SCENE },
 													{ "standalone_pit2", 5, productFamily_t::SCENE },
 													{ "base", 10, productFamily_t::SCENE },
 													{ "academy1", 11, productFamily_t::SCENE },
