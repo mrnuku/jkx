@@ -25,7 +25,7 @@ OWNERS = {
     "hud": "jkx/mp/hud/ClassicHud.cpp", "playerhud": "jkx/jk2mp/hud/ClassicHud.cpp", "dial": "jkx/jk2/hud/ClassicHudJK2.cpp",
     "p": "physics/Physics_Player.cpp", "q": "Player.cpp",
     "m": "jkx/mp/Player.cpp", "v": "jkx/mp/Player.h",
-    "special": "jkx/mp/SaberSpecial.inl",
+    "special": "jkx/mp/SaberSpecial.inl", "rear": "jkx/mp/SaberTarget.inl",
     "rng": "jkx/mp/CommandRandom.h",
     "duel": "jkx/mp/PrivateDuel.h",
     "a": "jkx/jk2mp/SaberAttack.h", "t": "jkx/jk2mp/SaberContact.h",

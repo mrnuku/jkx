@@ -5673,10 +5673,6 @@ bool jkxMultiplayerPlayer::CanSaberJump( ) const {
 		   !spectating;
 }
 
-static bool SaberTargetMP( idPlayer &actor, const idVec3 &direction, bool mirror, bool academy ) {
-	return jkxSaberMoveController::SaberTargetMP( actor, direction, mirror, academy );
-}
-
 jkx::saberMoveName_t jkxMultiplayerPlayer::SaberAttackForMovementMP( int style, jkx::saberMoveName_t current,
 																	 jkx::saberMoveName_t requested ) {
 	const bool academy = GetGameTitle( ) == jkx::GAME_JK3;
@@ -5690,7 +5686,8 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberAttackForMovementMP( int style, 
 			requested = jkxSaberMoveController::AttackMoveForQuad(
 				jkx::SaberStrikeDirection( usercmd.forwardmove, usercmd.rightmove, jkx::SABER_R ) );
 			if ( rear && !special &&
-				 SaberTargetMP( *this, -idAngles( 0, viewAngles.yaw, 0 ).ToForward( ), false, academy ) ) {
+				 jkxSaberMoveController::SaberTargetMP( *this, -idAngles( 0, viewAngles.yaw, 0 ).ToForward( ), false,
+														academy ) ) {
 				requested = jkx::RearSaberAttack( style, IsCrouching( ) || usercmd.upmove < 0, true );
 			}
 		} else if ( current == jkx::LS_READY && academy ) {
@@ -5711,8 +5708,10 @@ jkx::saberMoveName_t jkxMultiplayerPlayer::SaberAttackForMovementMP( int style, 
 	}
 	const idMat3 axes	   = idAngles( 0, viewAngles.yaw, viewAngles.roll ).ToMat3( );
 	const idVec3 direction = mirror == jkx::LS_DUAL_LR ? -axes[ 1 ] : axes[ 0 ];
-	return SaberTargetMP( *this, direction, true, true ) && SaberTargetMP( *this, -direction, true, true ) ? mirror
-																										   : requested;
+	return jkxSaberMoveController::SaberTargetMP( *this, direction, true, true ) &&
+				   jkxSaberMoveController::SaberTargetMP( *this, -direction, true, true )
+			   ? mirror
+			   : requested;
 }
 
 jkx::saberMoveName_t jkxMultiplayerPlayer::CartwheelAttackJK3MP( int style ) {
