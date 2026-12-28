@@ -30,6 +30,8 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "RendererLog.h"
+#include <atomic>
 #include "EnvironmentTexGen.h"
 #include "SurfaceVisibility.h"
 #include "Model_local.h"
@@ -39,6 +41,34 @@ If you have questions concerning this license or the applicable additional terms
 #ifdef OPENQ4_RENDERER_VK_MODULE
 #include "Vulkan/vk_MaterialPrograms.h"
 #endif
+
+static idCVar r_shadowMapLog( "r_shadowMapLog", "0", CVAR_RENDERER | CVAR_INTEGER | CVAR_NOCHEAT,
+							  "shadow fallback logging (1 summary, 2 failures, 3 failures and recoveries)", 0, 3,
+							  idCmdSystem::ArgCompletion_Integer<0, 3> );
+
+static std::atomic<int> shadowFallbacks{ 0 };
+static std::atomic<int> shadowRecoveries{ 0 };
+
+static int ShadowLogLevel( ) {
+	return Max( r_shadowMapLog.GetInteger( ), com_developer.GetInteger( ) );
+}
+
+void R_LogShadowFallback( int lightIndex ) {
+	const int count = ++shadowFallbacks;
+	const int level = ShadowLogLevel( );
+	if ( level >= 2 || ( level == 1 && count == 1 ) ) {
+		common->Printf( "shadow map pass failed for lightDef %d; restoring stencil volume generation\n", lightIndex );
+	}
+}
+
+void R_ReportShadowFallbacks( ) {
+	const int failures	= shadowFallbacks.exchange( 0 );
+	const int recovered = shadowRecoveries.exchange( 0 );
+	if ( ( failures || recovered ) && ShadowLogLevel( ) > 0 ) {
+		common->Printf( "Shadow maps: %d stencil fallbacks, %d recoveries (r_shadowMapLog 3 for transitions)\n",
+						failures, recovered );
+	}
+}
 
 static ID_INLINE idSoundEmitter *R_GetShaderSoundEmitter( int soundEmitterHandle ) {
 	if ( soundEmitterHandle == 0 || soundSystem == NULL ) {
@@ -1076,8 +1106,11 @@ viewLight_t *R_SetLightDefViewLight( idRenderLightLocal *light ) {
 				&& ++light->shadowMapStencilFallbackCleanViews > holdViews ) {
 			light->shadowMapStencilFallbackSticky = false;
 			light->shadowMapStencilFallbackCleanViews = 0;
-			common->DPrintf( "shadow map light %d left the stencil fallback after %d views without a failure\n",
-				light->index, holdViews );
+			++shadowRecoveries;
+			if ( ShadowLogLevel( ) >= 3 ) {
+				common->Printf( "shadow map light %d left the stencil fallback after %d views without a failure\n",
+								light->index, holdViews );
+			}
 		}
 	}
 

@@ -62,6 +62,7 @@
 #pragma hdrstop
 
 #include "../tr_local.h"
+#include "../RendererLog.h"
 #include "../MaterialLightingHelpers.h"
 #include <atomic>
 #include <chrono>
@@ -594,7 +595,7 @@ void VK_ShadowMap_MarkStencilFallbackSticky( const viewLight_t *vLight ) {
 		return;
 	}
 	vLight->lightDef->shadowMapStencilFallbackSticky = true;
-	common->DPrintf( "shadow map pass failed for lightDef %d; restoring stencil volume generation\n", vLight->lightDef->index );
+	R_LogShadowFallback( vLight->lightDef->index );
 }
 
 static void VK_ShadowMap_RefreshLightValidity( vkShadowLightState_t &light ) {

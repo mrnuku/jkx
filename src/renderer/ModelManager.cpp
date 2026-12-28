@@ -30,12 +30,52 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "Model_local.h"
+#include "RendererLog.h"
+#include <mutex>
 #include "tr_local.h"	// just for R_FreeWorldInteractions and R_CreateWorldInteractions
 #include "AssetResidency.h"
 #include <algorithm>
 #include <typeinfo>
 #include "Model_wind.inl"
 
+
+// A broken pose can be submitted by several views and jobs every frame.
+static std::mutex missingJointLock;
+static idStrList  missingJointModels;
+static int		  missingJointRepeats;
+
+void R_LogMissingJoints( const char *modelType, const char *name ) {
+	bool first;
+	{
+		std::lock_guard<std::mutex> lock( missingJointLock );
+		first = missingJointModels.FindIndex( name ) < 0;
+		if ( first ) {
+			missingJointModels.Append( name );
+		} else {
+			++missingJointRepeats;
+		}
+	}
+	if ( first || com_developer.GetInteger( ) >= 3 || cvarSystem->GetCVarInteger( "d_assets" ) >= 3 ) {
+		common->Printf( "%s::InstantiateDynamicModel: NULL joints on renderEntity for '%s'\n", modelType, name );
+	}
+}
+
+static void ReportRendererLogs( ) {
+	R_ReportShadowFallbacks( );
+	int repeats;
+	int models;
+	{
+		std::lock_guard<std::mutex> lock( missingJointLock );
+		repeats = missingJointRepeats;
+		models	= missingJointModels.Num( );
+		missingJointModels.Clear( );
+		missingJointRepeats = 0;
+	}
+	if ( repeats ) {
+		common->Printf( "Missing joints: %d repeated reports across %d models (d_assets 3 for details)\n", repeats,
+						models );
+	}
+}
 
 class idRenderModelManagerLocal : public idRenderModelManager {
 public:
@@ -461,6 +501,7 @@ idRenderModelManagerLocal::Shutdown
 =================
 */
 void idRenderModelManagerLocal::Shutdown() {
+	ReportRendererLogs( );
 	windProfiles.Clear( );
 	windRoots.Clear( );
 	cmdSystem->RemoveCommand( "windReport" );
@@ -830,6 +871,7 @@ idRenderModelManagerLocal::BeginLevelLoad
 =================
 */
 void idRenderModelManagerLocal::BeginLevelLoad() {
+	ReportRendererLogs( );
 	insideLevelLoad = true;
 
 	// Models decoded from the generated cache must not outlive a pure lock

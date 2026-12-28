@@ -28,6 +28,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "tr_local.h"
 #include "Model_local.h"
+#include "RendererLog.h"
 #include "../idlib/LexerFactory.h"
 #include "../idlib/geometry/rvVertex.h"
 
@@ -6480,7 +6481,7 @@ idRenderModel *rvRenderModelMD5R::InstantiateDynamicModel( const renderEntity_s 
 	}
 
 	if ( ent == NULL || ent->joints == NULL ) {
-		common->Printf( "rvRenderModelMD5R::InstantiateDynamicModel: NULL joints on renderEntity for '%s'\n", Name() );
+		R_LogMissingJoints( "rvRenderModelMD5R", Name( ) );
 		delete cachedModel;
 		return NULL;
 	}

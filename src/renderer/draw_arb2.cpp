@@ -32,6 +32,7 @@ If you have questions concerning this license or the applicable additional terms
 #include <cstring>
 
 #include "tr_local.h"
+#include "RendererLog.h"
 #include "draw_pbr.h"
 #include "ARBColorZeroFloor.h"
 #include "ARBHeatHazeDepthReject.h"
@@ -3594,7 +3595,7 @@ static void RB_ShadowMapMarkStencilFallbackSticky( const viewLight_t *vLight ) {
 		return;
 	}
 	vLight->lightDef->shadowMapStencilFallbackSticky = true;
-	common->DPrintf( "shadow map pass failed for lightDef %d; restoring stencil volume generation\n", vLight->lightDef->index );
+	R_LogShadowFallback( vLight->lightDef->index );
 }
 
 static int RB_CountDrawSurfChain( const drawSurf_t *surf ) {

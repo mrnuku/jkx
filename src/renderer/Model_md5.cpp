@@ -31,6 +31,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "tr_local.h"
 #include "Model_local.h"
+#include "RendererLog.h"
 #include "Md5MeshRefinementCore.h"
 
 static const char *MD5_SnapshotName = "_MD5_Snapshot_";
@@ -2628,7 +2629,7 @@ idRenderModel *idRenderModelMD5::InstantiateDynamicModelInternal( const struct r
 	}
 
 	if ( ent == NULL || !ent->joints ) {
-		common->Printf( "idRenderModelMD5::InstantiateDynamicModel: NULL joints on renderEntity for '%s'\n", Name() );
+		R_LogMissingJoints( "idRenderModelMD5", Name( ) );
 		delete cachedModel;
 		return NULL;
 	} else if ( ent->numJoints != joints.Num() ) {

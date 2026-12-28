@@ -86,6 +86,7 @@ If you have questions concerning this license or the applicable additional terms
 	#endif
 #endif
 
+extern idCVar d_assets;
 int Com_GetNumStartupCommandLines( void );
 const idCmdArgs *Com_GetStartupCommandLine( int index );
 
@@ -2891,7 +2892,7 @@ const char *idFileSystemLocal::BuildOSPath( const char *base, const char *game, 
 	newPath.AppendPath( relativePath );
 	ReplaceSeparators( newPath );
 
-	if ( fs_caseSensitiveOS.GetBool() || com_developer.GetBool() ) {
+	if ( fs_caseSensitiveOS.GetBool( ) || com_developer.GetInteger( ) >= 2 || d_assets.GetInteger( ) >= 2 ) {
 		// extract the directory path and warn about non-portable casing
 		idStr testPath;
 
@@ -9121,7 +9122,9 @@ idFile *idFileSystemLocal::OpenFileWrite( const char *relativePath, const char *
 	// so just flush everything
 	ClearDirCache();
 
-	common->DPrintf( "writing to: %s\n", OSpath.c_str() );
+	if ( com_developer.GetInteger( ) >= 3 || d_assets.GetInteger( ) >= 3 ) {
+		common->Printf( "writing to: %s\n", OSpath.c_str( ) );
+	}
 	CreateOSPath( OSpath );
 
 	f = new idFile_Permanent();
@@ -9189,7 +9192,9 @@ idFile *idFileSystemLocal::OpenExplicitFileWrite( const char *OSPath ) {
 		common->Printf( "idFileSystem::OpenExplicitFileWrite: %s\n", OSPath );
 	}
 
-	common->DPrintf( "writing to: %s\n", OSPath );
+	if ( com_developer.GetInteger( ) >= 3 || d_assets.GetInteger( ) >= 3 ) {
+		common->Printf( "writing to: %s\n", OSPath );
+	}
 	CreateOSPath( OSPath );
 
 	f = new idFile_Permanent();

@@ -35,10 +35,24 @@ If you have questions concerning this license or the applicable additional terms
 // jmarshall end
 
 #include <algorithm>
+#include <atomic>
 #include <string>
 #include <vector>
 
 static void DeclManager_Fingerprint_f( const idCmdArgs &args );
+
+idCVar d_assets( "d_assets", "0", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT,
+				 "asset logging (1 level summary, 2 late declarations, 3 file reads and writes)", 0, 3,
+				 idCmdSystem::ArgCompletion_Integer<0, 3> );
+
+static std::atomic<int> lateDeclarations{ 0 };
+
+static void ReportLateDeclarations( ) {
+	const int count = lateDeclarations.exchange( 0 );
+	if ( count && ( com_developer.GetBool( ) || d_assets.GetBool( ) ) ) {
+		common->Printf( "Assets: %d declarations loaded outside level load (d_assets 2 for names)\n", count );
+	}
+}
 
 /*
 
@@ -1141,7 +1155,10 @@ int idDeclFile::LoadAndParse( bool unique ) {
 	bool		referencedThisLevel;
 
 	// load the text
-	common->DPrintf( "...loading '%s'%s%s\n", fileName.c_str(), layerGameDir.IsEmpty() ? "" : " from ", layerGameDir.c_str() );
+	if ( com_developer.GetInteger( ) >= 3 || d_assets.GetInteger( ) >= 3 ) {
+		common->Printf( "...loading '%s'%s%s\n", fileName.c_str( ), layerGameDir.IsEmpty( ) ? "" : " from ",
+						layerGameDir.c_str( ) );
+	}
 	length = ReadText( (void **)&buffer, &timestamp );
 	if ( length == -1 ) {
 		common->FatalError( "couldn't load %s", fileName.c_str() );
@@ -1597,7 +1614,10 @@ void idDeclFile::PreParseFromMemoryWorker( const char *buffer, int length, bool 
 }
 
 int idDeclFile::AdoptPreParsed( preParsedDeclFile_t &parsed ) {
-	common->DPrintf( "...loading '%s'%s%s\n", fileName.c_str(), layerGameDir.IsEmpty() ? "" : " from ", layerGameDir.c_str() );
+	if ( com_developer.GetInteger( ) >= 3 || d_assets.GetInteger( ) >= 3 ) {
+		common->Printf( "...loading '%s'%s%s\n", fileName.c_str( ), layerGameDir.IsEmpty( ) ? "" : " from ",
+						layerGameDir.c_str( ) );
+	}
 
 	idStr strippedName = fileName;
 	strippedName.StripFileExtension();
@@ -2073,6 +2093,7 @@ void idDeclManagerLocal::Shutdown( void ) {
 	idDeclLocal *decl;
 
 	FinishLoadingDecls();
+	ReportLateDeclarations( );
 	ShutdownGuides();
 
 	// free decls
@@ -2683,6 +2704,7 @@ idDeclManagerLocal::BeginLevelLoad
 ===================
 */
 void idDeclManagerLocal::BeginLevelLoad() {
+	ReportLateDeclarations( );
 	insideLevelLoad = true;
 
 	// clear all the referencedThisLevel flags and purge all the data
@@ -5235,7 +5257,12 @@ void idDeclLocal::ParseLocal( bool noCaching ) {
 		( name.Icmp("_retainedsolid") == 0 || name.Icmp("_retainedmultiply") == 0 || name.Icmp("_retainedPauseScene") == 0 || name.Icmp("_cinematicSkipScene") == 0 || name.Icmp("_cinematicSkipBlur") == 0 || name.Icmpn("_retained/_ttfatlas_",20) == 0 || name.Icmpn("_retained/_ttfatlasx_",21) == 0 || name.Icmpn("_retained/_ttfatlasr_",21) == 0 || name.Icmpn("_retainedLayer/",15) == 0 || name.Icmpn("_retainedMask/",14) == 0 || name.Icmpn("_retainedLinearMask/",20) == 0 || name.Icmpn("_retainedBlur/",14) == 0 || name.Icmpn("_retainedBlurMaskedQ/",21) == 0 || name.Icmpn("_retainedBlurMaskedH/",21) == 0 || name.Icmpn("_retainedAtlas/",15) == 0 || name.Icmpn("_retainedMultiplyAtlas/",23) == 0 || name.Icmpn("_retainedModel/",15) == 0 || name.Icmpn("_retainedModelResolve/",22) == 0 );
 	if ( common->IsInitialized() && !declManagerLocal.GetInsideLoad() && !declManagerLocal.IsRemounting() &&
 			!openQ4_IsAnyToolActive() && !generatedRetainedResource ) {
-		common->Warning( "Loading non pre-cached %s decl %s", declManagerLocal.GetDeclNameFromType( type ), name.c_str() );
+		// Lazy loads are valid. Parse errors and missing media still report independently.
+		++lateDeclarations;
+		if ( com_developer.GetInteger( ) >= 2 || d_assets.GetInteger( ) >= 2 ) {
+			common->Printf( "Loading non pre-cached %s decl %s\n", declManagerLocal.GetDeclNameFromType( type ),
+							name.c_str( ) );
+		}
 	}
 
 	self->Parse( parseText, parseTextLength, noCaching );
