@@ -245,6 +245,8 @@ public:
 	void StartFallingToDeath( );
 	void Event_FallingToDeath( );
 	void RememberPusher( idEntity *attacker );
+	idActor *RecentPusherMP( bool crew = false ) const;
+	idEntity *HazardKillerJK3MP( idEntity *attacker, const char *damageDefName ) const;
 	void ThinkMatchPaused( int deltaMsec ) override;
 	bool FallingToDeath( ) const;
 	float FallFade( ) const;
@@ -657,7 +659,7 @@ private:
 	void PresentCloakJK3MP( idPlayer &viewer, renderEntity_t *weaponRender, renderEntity_t *headRender );
 	const idDeclSkin	 *cloakSkin			 = NULL;
 	const idDeclSkin	 *cloakPrevious[ 3 ] = { };
-	idEntityPtr<idPlayer> otherKiller;
+	idEntityPtr<idActor>  otherKiller;
 	int					  otherKillerTime		  = 0;
 	int					  otherKillerDebounceTime = 0;
 	int					  fallLife				  = 0;

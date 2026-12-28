@@ -679,6 +679,33 @@ static void ClassicRuntime( const char *path ) {
 				   effects.actions.front( ).action == "createSoloExit",
 			   "Only second Solo Next requests a local start and Exit routes to confirmation" );
 	}
+	if ( std::string( path ).ends_with( "msgbox.rui" ) && std::string( path ).find( "touch" ) == std::string::npos ) {
+		Viewport view;
+		view.width	= 1280;
+		view.height = 720;
+		std::string			  error;
+		Runtime::EventEffects effects;
+		for ( int title = 2; title <= 3; ++title ) {
+			const double now = title;
+			Check( runtime.SetState( { { "jk.notice", double( title ) },
+									   { "visible_mid", true },
+									   { "title", std::string( "Test" ) },
+									   { "message", std::string( "Connection failed" ) } },
+									 error, now ) &&
+					   runtime.Frame( view, now ) && runtime.RunEvent( "onActivate", now, effects, error ) &&
+					   runtime.Frame( view, now + .05 ) &&
+					   runtime.CanActivateControl( title == 2 ? "jk2-notice-ok" : "jk3-notice-ok", now + .05 ) &&
+					   !runtime.CanActivateControl( title == 2 ? "jk3-notice-ok" : "jk2-notice-ok", now + .05 ) &&
+					   !runtime.CanActivateControl( "msg_mid", now + .05 ) &&
+					   runtime.RunEvent( "onBack", now + .1, effects, error ) && effects.actions.size( ) == 1 &&
+					   effects.actions.front( ).action == "msgMid",
+				   "Classic notice owns one title and Escape acknowledges it" );
+		}
+		Check( runtime.SetState( { { "jk.notice", 0.0 } }, error, 4 ) &&
+				   runtime.RunEvent( "onActivate", 4, effects, error ) && runtime.Frame( view, 4.4 ) &&
+				   !runtime.CanActivateControl( "jk3-notice-ok", 4.4 ) && runtime.CanActivateControl( "msg_mid", 4.4 ),
+			   "Returning to the engine dialog clears the Classic page" );
+	}
 	if ( !std::string( path ).ends_with( "classic_controls.rui" ) ) {
 		runtime.CloseDocument( );
 		return;

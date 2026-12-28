@@ -105,26 +105,23 @@ static bool FlybyAttackMedia( flybyMedia_t &media, const idStr &name, idStr &def
 
 static bool ExportMeleeImpacts( flybyMedia_t &media, bool punch ) {
 	idList<idStr> samples;
-	if ( !media.Image( "/steam", "gfx/misc/steam.jpg" ) ||
-		 !BuildObjectImpactEffects( media.assets, media.root, media.effects, media.materials, samples, media.work,
+	if ( !BuildObjectImpactEffects( media.assets, media.root, media.effects, media.materials, samples, media.work,
 									punch ) ) {
 		return false;
 	}
 	const idStr shader = "sound/" + media.root + ( punch ? "/punch" : "/kick" );
-	media.sounds += shader + "\n{\n";
+	media.sounds += shader + "\n{\n" + RavenSoundRange( true, false );
 	for ( int i = 0; i < samples.Num( ); ++i ) {
 		assetReference_t source;
-		const idStr		 path = punch ? outputNamespace.Assets( "sound" ) + va( "weapons/melee/punch%d.wav", i + 1 )
-									  : shader + va( "%d.wav", i + 1 );
+		idStr			 path;
 		if ( !ResolveIcarusSound( media.assets, samples[ i ], source ) ||
-			 !ExportResolvedSound( media.assets, source, path, 1024u * 1024u, &media.output, &media.work ) ) {
+			 !BindRetailSound( media.assets, source, path, media.owned, 1024u * 1024u, &media.output, &media.work ) ) {
 			return false;
 		}
-		media.owned.Append( path );
 		media.sounds += path + "\n";
 	}
 	media.sounds += "}\n";
-	return media.Publish( punch );
+	return true;
 }
 
 static bool ExportPunchImpacts( assetSet_t &assets ) {
@@ -132,7 +129,10 @@ static bool ExportPunchImpacts( assetSet_t &assets ) {
 	uint64_t	  output = 8u * 1024u * 1024u;
 	idList<idStr> owned;
 	flybyMedia_t  media = { assets, work, output, owned, idStr( outputNamespace.assets ) + "/melee", "", "", "" };
-	if ( !ExportMeleeImpacts( media, true ) ) {
+	// G_RunObject and saber kicks share the same two retail graphs.
+	// Keep them available on maps without any throwable scenery.
+	if ( !media.Image( "/steam", "gfx/misc/steam.jpg" ) || !ExportMeleeImpacts( media, true ) ||
+		 !ExportMeleeImpacts( media, false ) || !media.Publish( true ) ) {
 		for ( int i = 0; i < owned.Num( ); ++i ) {
 			fileSystem->RemoveFileChecked( owned[ i ] );
 		}
@@ -156,10 +156,11 @@ static bool ExportObjectImpacts( const char *scene, assetSet_t &assets, uint64_t
 		if ( hurt && !media.Audio( "/hurt", "sound/movers/objects/objecthurt.wav" ) ) {
 			return false;
 		}
-		return PublishSceneMedia( "sound/" + root + ".sndshd", media.sounds.c_str( ), media.sounds.Length( ), output,
-								  owned );
+	} else if ( !media.Audio( "/heavy", "sound/movers/objects/objecthitheavy.wav" ) ) {
+		return false;
 	}
-	return media.Audio( "/heavy", "sound/movers/objects/objecthitheavy.wav" ) && ExportMeleeImpacts( media, false );
+	return PublishSceneMedia( "sound/" + root + ".sndshd", media.sounds.c_str( ), media.sounds.Length( ), output,
+							  owned );
 }
 
 static bool ExportFlybyMedia( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,

@@ -23,6 +23,8 @@ def check_group(title, group, samples, publish):
         key = root + cue
         blocks = re.findall(rf"(?m)^{re.escape(key)}\s*\{{([^}}]*)\}}", text)
         expected = [sample_root + name + ".wav" for name in files]
+        if group == "melee":
+            expected[:0] = ["minDistance", "256", "maxDistance", "1506"]
         if cue == "loop":
             expected[:0] = ["looping", "noRandomStart"]
         if len(blocks) != 1 or blocks[0].split() != expected:
@@ -40,13 +42,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--publish", action="store_true",
                         help="Move receipt-verified native declarations to the sound directory")
+    parser.add_argument("--melee-only", action="store_true", help="Check Academy melee without the separate deployable banks")
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "tools/build"))
-    common = ("attach", "loop", "on", "off", "damage", "expire")
-    for title in ("jk2", "jk3"):
-        cues = common + (("jeton", "cloak", "decloak") if title == "jk3" else ())
-        check_group(title, "deployables", {name: [name] for name in cues}, args.publish)
-    check_group("jk3", "melee", {"punch": [f"punch{i}" for i in range(1, 5)]}, args.publish)
+    if not args.melee_only:
+        common = ("attach", "loop", "on", "off", "damage", "expire")
+        for title in ("jk2", "jk3"):
+            cues = common + (("jeton", "cloak", "decloak") if title == "jk3" else ())
+            check_group(title, "deployables", {name: [name] for name in cues}, args.publish)
+    check_group("jk3", "melee", {"punch": [f"punch{i}" for i in range(1, 5)],
+                                 "kick": [f"kick{i}" for i in range(1, 6)]}, args.publish)
+    impacts = (GAME / "effects/jk3/melee.fx").read_text(encoding="utf-8")
+    graphs = dict(re.findall(r"^effect effects/jk3/melee/(\w+)\s*\{(.*?)(?=^effect |\Z)", impacts, re.M | re.S))
+    assert set(graphs) == {"kick_impact", "kick_impact_silent", "punch_impact"}
+    for key in ("kick_impact", "kick_impact_silent"):
+        graph = graphs[key]
+        for radius in (3, 10, 15):
+            assert f"ravenCylinderRadial ( {radius} {radius} 0 0 )" in graph
+        assert "ravenEvenBurst start 0,0 duration 0.2,0.2 ravenAcademyCount count 8,8" in graph
+        assert ("soundShader" in graph) == (key == "kick_impact")
+        assert "ravenRotationDelta -10 10 0" in graph
+    assert "ravenRadial ( 3 3 3 3 )" in graphs["punch_impact"]
+    assert 'ravenBurst soundShader "sound/jk3/melee/punch"' in graphs["punch_impact"]
 
 
 if __name__ == "__main__":

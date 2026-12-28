@@ -6366,7 +6366,8 @@ static bool WriteMapWorldspawn( const bspView_t &bsp, const bspModel_t &model, i
 			}
 		}
 		if ( !settings.multiplayerArena && settings.objectImpactRoot && settings.objectImpactRoot[ 0 ] ) {
-			if ( !SafePath( settings.objectImpactRoot ) ) {
+			if ( !SafePath( settings.objectImpactRoot ) ||
+				 ( settings.academyScene && ( !settings.assetNamespace || !SafePath( settings.assetNamespace ) ) ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
@@ -6381,7 +6382,10 @@ static bool WriteMapWorldspawn( const bspView_t &bsp, const bspModel_t &model, i
 				out.Text( "\"" );
 				out.Text( keys[ i ][ 0 ] );
 				out.Text( i < 4 ? "\" \"sound/" : "\" \"effects/" );
-				out.Text( settings.objectImpactRoot );
+				out.Text( i < 4 ? settings.objectImpactRoot : settings.assetNamespace );
+				if ( i >= 4 ) {
+					out.Text( "/melee" );
+				}
 				out.Text( "/" );
 				out.Text( keys[ i ][ 1 ] );
 				out.Text( "\"\n" );

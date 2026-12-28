@@ -357,10 +357,12 @@ def inventory():
         assert 'generatedLine blend add material "jk3/env/spark"' in layers[layer]
     assert "gravity 350,450" in layers["tail"]
     assert "fade { envelope jk3_saber_clash_alpha }" in layers["radial"]
-    assert "start 0,0.12 count 1,1" in layers["smoke"] and "gravity -32,-12" in layers["smoke"]
+    assert "ravenBurst start 0,0 duration 0.12,0.12 ravenAcademyCount count 1,1" in layers["smoke"]
+    assert "gravity -32,-12" in layers["smoke"]
     assert "velocity { box 15,-12,-12,20,12,12 }" in layers["smoke"]
-    assert 'soundShader "jk3/saber/clash"' in layers["sound"]
+    assert 'ravenBurst soundShader "jk3/saber/clash"' in layers["sound"]
     clash_bank = (game / "sound/jk3_clash.sndshd").read_text()
+    assert "minDistance 256\nmaxDistance 1506" in clash_bank
     for i in range(1, 4):
         sample = f"sound/jk3/weapons/saber/saberhitwall{i}.wav"
         assert sample in clash_bank and (game / sample).stat().st_size > 44

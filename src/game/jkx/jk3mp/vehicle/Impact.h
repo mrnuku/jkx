@@ -2,6 +2,21 @@
 #include "Damage.h"
 
 namespace jkx {
+enum class crewCreditJK3MP_t {
+	HIT,
+	RECORDED,
+	PILOT_PUSHER
+};
+
+// G_Damage records a new hit before player_die. A self hit leaves the
+// previous entry intact. Only player_die includes the expiry tick.
+constexpr crewCreditJK3MP_t CrewCreditJK3MP( bool self, int deadline, int now ) {
+	if ( !self ) {
+		return crewCreditJK3MP_t::HIT;
+	}
+	return deadline > 0 && deadline >= now ? crewCreditJK3MP_t::RECORDED : crewCreditJK3MP_t::PILOT_PUSHER;
+}
+
 // OnSameTeam compares the vehicle's session team, not the driver's.
 // TEAM_FREE is never an alliance between two vehicle NPCs.
 constexpr bool AlliedHullJK3MP( bool teamGame, int hull, int target ) {

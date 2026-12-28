@@ -7565,6 +7565,36 @@ bool idSessionLocal::BoxDialogSanityCheck( void ) {
 	return true;
 }
 
+// Only single-action notices have a counterpart in Raven's error.menu.
+// Preserve the current page identity when the selected server differs from si_map.
+static int ClassicNoticeTitle( const idUserInterface *page, const char *map ) {
+	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ||
+		 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
+		return 0;
+	}
+	if ( page ) {
+		const idDict &data = page->State( );
+		for ( const char *key : { "jk.load", "jk.bindTitle", "jk.deviceTitle" } ) {
+			const int value = data.GetInt( key );
+			if ( value == 2 || value == 3 ) {
+				return value;
+			}
+		}
+		for ( const char *key : { "join.info.academy", "create.draft.academy", "play.academy", "jk.academy" } ) {
+			if ( data.FindKey( key ) ) {
+				return data.GetBool( key ) ? 3 : 2;
+			}
+		}
+	}
+	if ( !idStr::Icmpn( map, "jk3/", 4 ) ) {
+		return 3;
+	}
+	if ( !idStr::Icmpn( map, "jk2/", 4 ) ) {
+		return 2;
+	}
+	return 0;
+}
+
 /*
 =================
 idSessionLocal::MessageBox
@@ -7578,6 +7608,15 @@ const char* idSessionLocal::MessageBox( msgBoxType_t type, const char *message, 
 		return NULL;
 	}
 	SelectMessageBox( true );
+	if ( guiMsg && guiMsg == guiMsgRetained ) {
+		const char *map =
+			mapSpawned ? mapSpawnData.serverInfo.GetString( "si_map" ) : cvarSystem->GetCVarString( "si_map" );
+		const int variant = type == MSG_OK ? ClassicNoticeTitle( guiActive, map ) : 0;
+		guiMsg->SetStateInt( "jk.notice", variant );
+		if ( variant && ( !title || !*title ) ) {
+			title = common->GetLanguageDict( )->GetString( variant == 3 ? "#str_91211500" : "#str_90071500" );
+		}
+	}
 
 	guiMsg->SetStateString( "title", title ? title : "" );
 	guiMsg->SetStateString( "message", message ? message : "" );

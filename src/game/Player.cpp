@@ -18680,7 +18680,12 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 					}
 				}
 			}
-			Killed( inflictor, attacker, damage, dir, location );
+			idEntity *killer = attacker;
+			if ( oldHealth > 0 && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+				 IsType( jkxMultiplayerPlayer::Type ) ) {
+				killer = static_cast<jkxMultiplayerPlayer *>( this )->HazardKillerJK3MP( attacker, damageDefName );
+			}
+			Killed( inflictor, killer, damage, dir, location );
 			jkx::ApplyDeathReaction( *this, reaction );
 			if ( oldHealth > 0 && !spImpulse && !mpImpulse ) {
 				float pushScale = 1.0f;

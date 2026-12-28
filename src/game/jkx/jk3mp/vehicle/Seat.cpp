@@ -69,7 +69,8 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	}
 	// A paused drop must still occupy the fighter timing slot rather
 	// than exposing a strafe command before the drop has finished.
-	for ( const char *key : { "electrifyTime", "vehDropUntil", "impactDebounce", "vehKnockbackUntil" } ) {
+	for ( const char *key :
+		  { "electrifyTime", "vehDropUntil", "impactDebounce", "vehKnockbackUntil", "vehOtherKillerTime" } ) {
 		int deadline = spawnArgs.GetInt( key );
 		if ( deadline > 0 ) {
 			mpMatchShiftOptionalDeadline( deadline, deltaMsec );

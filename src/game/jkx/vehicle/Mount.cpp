@@ -2044,21 +2044,7 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 	const bool immediate = gameLocal.isServer && gameLocal.isMultiplayer &&
 						   jkx::ImmediateCrewDeathJK3MP( delay, spawnArgs.GetBool( "veh_hideRider" ), false );
 	if ( immediate || ( gameLocal.isServer && !delay && spawnArgs.FindKey( "vehicleDroid" ) ) ) {
-		// Native Damage records the current attacker after Killed returns.
-		credit = attacker && attacker != this && attacker->IsType( idActor::Type ) ? attacker
-																				   : ShipCrashKillerJK3MP( *this );
-		if ( credit == gameLocal.world ) {
-			credit = GetPosition( 0 )->GetDriver( );
-		}
-		if ( credit && credit->IsType( jkxMount::Type ) ) {
-			idActor *pilot = static_cast<jkxMount *>( credit )->GetPosition( 0 )->GetDriver( );
-			if ( pilot ) {
-				credit = pilot;
-			}
-		}
-		if ( !credit ) {
-			credit = this;
-		}
+		credit = ShipCrewKillerJK3MP( *this, attacker );
 	}
 	if ( gameLocal.isServer && spawnArgs.FindKey( "vehicleDroid" ) ) {
 		const bool destroy = jkx::ImmediateCrewDeathJK3MP( delay, false, true );

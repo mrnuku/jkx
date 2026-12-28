@@ -122,6 +122,23 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 						 "\ncolored\n}\n}\n";
 		}
 	}
+	if ( title == "jk2" ) {
+		// Outcast's error.menu builds the frame from repeated corner and edge strips.
+		const char *pieces[] = { "ingameleftcorner", "ingameleftcornerb", "ingamerightcorner", "ingamerightcornerb",
+								 "ingametop",		 "ingamebottom",	  "ingameleft",		   "ingameright",
+								 "leftbutton",		 "rightbutton",		  "framebutton",	   "button_back",
+								 "warning" };
+		for ( const char *piece : pieces ) {
+			idStr path;
+			if ( !BindRetailArt( assets, owned, idStr( "ui/assets/" ) + piece + ".tga", path, 4u * 1024u * 1024u ) ) {
+				return false;
+			}
+			materials += title + "/controls/" + piece + "\n{\nnoShadows\n{\nblend blend\n";
+			// ui.shader repeats the warning tile eight times on both axes.
+			materials += !idStr::Cmp( piece, "warning" ) ? "scale 8, 8\n" : "clamp\n";
+			materials += "map " + path + "\ncolored\n}\n}\n";
+		}
+	}
 	// UI_ALLMAPS_SELECTION falls back to the menu backdrop when a save
 	// lacks both a usable thumbnail and a levelshot for its map.
 	idStr fallback;

@@ -32,6 +32,7 @@ enum controlsBank_t {
 	CONTROL_PLAY,
 	CONTROL_SOLO,
 	CONTROL_MODS,
+	CONTROL_NOTICE,
 	CONTROL_BANKS
 };
 
@@ -1433,6 +1434,7 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 		labels[ CONTROL_SOLO ].Append( "MENUS_PROFILE_DESC" );
 		labels[ CONTROL_SOLO ].Append( "MENUS_BACKTOMAIN" );
 	}
+	labels[ CONTROL_NOTICE ].Append( academy ? "MENUS_ERROR" : "MENUS1_ERROR" );
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {

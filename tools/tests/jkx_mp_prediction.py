@@ -548,6 +548,8 @@ def launch(args, role, options, commands):
                     win_xpos=args.x + (540 if role in ('client2', 'client3') else 0),
                     win_ypos=290 if role in ('client3', 'client4') else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
+    if getattr(args, "fallers", False) and role.startswith("client"):
+        settings["broadsword"] = 1
     if getattr(args, "trick", None):
         settings.update(cg_hudStyle="classic", cg_draw2D=1, com_showFPS=1, com_showLightCount=1)
     if getattr(args, "limb_contact", False):

@@ -9634,3 +9634,17 @@ Academy MP CG_General smooths fallers and physical Siege items at half scaled ti
 Outcast and Academy MP use PM_SetSaberMove attack entry and CG_EntityEvent contact sounds. Skip unchanged moves and Academy individual kicks, preserve kick combinations, custom banks and SP choices. Restore eight swings, nine blocks and title-specific hits. Check detached ANY sounds against following weapon audio and remote event prediction. Other effect channels, RMG ranges and fixed trBase offsets remain separate.
 
 Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E37EF28A69CE55A34AE8F77E69C5. Native combat policy, RBSP, Raven text, BSE, 163 interaction checks and 169 scene checks passed. Source evidence only for gameplay until grouped Vulkan qualification.
+
+### XL432 Classic notices and impact feedback
+
+Classic MSG_OK now selects title-specific RmlUi frames, localized warning captions, focus and acknowledgement through the active page or map. Compared ui/error.menu, ui/jk2mp/error.menu and ui/jamp/error.menu at 158 80 320 320. Preserve specific engine messages and native callbacks. Academy outside-click dismissal and the absent sound/misc/nomenu.wav remain open.
+
+JK2SP DeathFX reviewed against the shared droid death dispatch for all 13 selections including Probe +50, Mouse -20 from origin, Gonk -5, Heavy -15 and the ordered Mark I offsets. Source credit only. Academy Mark I and II model and audio dependencies remain separate.
+
+Academy SP g_active, g_weapon and g_object consume shared kick, silent kick and punch graphs with canonical melee samples. Cylinder rings use radii 3, 10 and 15 and the last eight births span 0 to 175 ms. Both Academy modes retain nested blade smoke and the clash burst clock. Compare FxTemplate and FxScheduler. Other custom graphs and RMG attenuation remain open.
+
+Academy MP misc_faller respects broadsword, uses the copied-body pelvis reference and transfers twice trDelta in flight or zero on support. Compare CG_RagDoll and CG_RagAnimForPositioning. Native AF owns articulation. Live player and listen host bodies still need independent simulation checks.
+
+Academy MP player_die and slide impacts retain the hull on delayed falls across seat changes, credit the immediate ram pilot and resolve recent pushers on eligible world or self deaths. Crew explosion attribution includes the deadline and pauses with the match. ET_TERRAIN remains unsupported.
+
+Release compiled and the staged DLL matched the linked module. Native UI, combat policy and effect fixtures passed. Checked both Classic controls exports, 228 bindings, eight language tables and Academy melee declarations and graphs in the staged runtime. The broader sound check still needs the separate deployable bank. Pending grouped Vulkan checks cover acknowledgement, droid deaths, melee contact, falling poses and driver changes during delayed deaths.

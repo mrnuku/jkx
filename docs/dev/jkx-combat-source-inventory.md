@@ -959,3 +959,9 @@ Academy SP NPC_stats.cpp customRGBA now passes the species name through combat a
 ### XL425 Controls and actor effects
 
 Academy SP and MP select DEADFLOP positioning from the sampled pose with respective face-up thresholds above 0.1 and zero. Native AF retains the current fall sample. Check newly exported modelDefs and late-join poses. Live-player broadsword simulation remains separate. SP preserves model overlay SOUNDCHAN alongside SOUND at the same sample per NPC_stats.cpp. Check trooper armor clanks and companion clips on fresh assets. The alternate BOTH_CIN_13 FIRE library still needs its cast.
+
+### XL432 Classic notices and impact feedback
+
+Academy MP player_die and slide impacts retain the hull on delayed falls across seat changes, credit the immediate ram pilot and resolve recent pushers on eligible world or self deaths. Crew explosion attribution includes the deadline and pauses with the match. ET_TERRAIN remains unsupported.
+
+Release compiled and the staged DLL matched the linked module. Native UI, combat policy and effect fixtures passed. Checked both Classic controls exports, 228 bindings, eight language tables and Academy melee declarations and graphs in the staged runtime. The broader sound check still needs the separate deployable bank. Pending grouped Vulkan checks cover acknowledgement, droid deaths, melee contact, falling poses and driver changes during delayed deaths.

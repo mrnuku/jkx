@@ -27,4 +27,5 @@ private:
 	bool			 falling   = false;
 	bool			 onEntity  = false;
 	bool			 presented = false;
+	bool			 figureAttempted = false;
 };

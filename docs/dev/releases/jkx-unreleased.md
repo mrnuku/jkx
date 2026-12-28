@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic notices use the original Outcast and Academy frames. Refresh controls for both titles to include the artwork and localized headers.
+- Academy kicks and punches use their own impact effects. Refresh Academy melee assets for the new sounds and smoke rings.
+- Academy multiplayer tracks credit for vehicle collisions through delayed falls and driver changes.
 - Academy Classic now lists installed engine mods under pause → Setup → Mods. Refresh Academy controls to add the page.
 - Multiplayer saber attacks and clashes use more of the original sounds. Refresh saber audio for both titles.
 - Academy multiplayer smooths dropped objectives and uses the collision point for vehicle impact damage.

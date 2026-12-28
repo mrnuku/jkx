@@ -1694,7 +1694,8 @@ def main():
             promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         receipt = ROOT / ".tmp/jkx/jk3-punch.json"
         keys = ["textures/jk3/melee/steam.jpg", "effects/jk3/melee.fx", "sound/jk3_melee.sndshd",
-                "materials/jk3/melee.mtr", *(f"sound/jk3/weapons/melee/punch{i}.wav" for i in range(1, 5))]
+                "materials/jk3/melee.mtr", *(f"sound/jk3/weapons/melee/punch{i}.wav" for i in range(1, 5)),
+                *(f"sound/jk3/weapons/melee/kick{i}.wav" for i in range(1, 6))]
         if receipt.exists():
             previous = publish_arena_sound_file(RUNTIME / "jkx", receipt, "jk3", "melee")
             for key in keys:

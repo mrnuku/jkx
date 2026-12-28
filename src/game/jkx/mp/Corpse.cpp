@@ -395,6 +395,22 @@ bool jkxCorpse::BodyContactJK3MP( ) {
 	return false;
 }
 
+// CG_RagAnimForPositioning samples the current pelvis for both EF_RAG
+// objects and copied bodies. The settling base does not replace that pose.
+const char *jkx::RagReferenceJK3MP( idAnimatedEntity &actor, const char *fallback ) {
+	idAnimator		   &rig	   = *actor.GetAnimator( );
+	const jointHandle_t pelvis = rig.GetJointHandle( "pelvis" );
+	idVec3				origin;
+	idMat3				axis;
+	if ( pelvis != INVALID_JOINT && actor.GetJointWorldTransform( pelvis, gameLocal.time, origin, axis ) ) {
+		const char *base = jkx::RagAnimForPositioningJK3( -axis[ 2 ].z, true );
+		if ( rig.GetAnim( base ) ) {
+			return base;
+		}
+	}
+	return fallback;
+}
+
 void jkxCorpse::PresentFigureJK3MP( ) {
 	const int mode = cvarSystem->GetCVarInteger( "broadsword" );
 	if ( !mode || figureUnavailable || disintegrated || gameLocal.time - timestamp >= 30000 || IsHidden( ) ) {
@@ -420,18 +436,7 @@ void jkxCorpse::PresentFigureJK3MP( ) {
 		}
 		spawnArgs.Set( "death_af", "jk3_humanoid" );
 		spawnArgs.Set( "death_af_base_joint", "pelvis" );
-		// CG_RagAnimForPositioning picks a settling base from the current
-		// pelvis. Keep the frozen fall sample below as the initial pose.
-		const char *reference = "BOTH_STAND1";
-		idVec3		origin;
-		idMat3		axis;
-		if ( GetJointWorldTransform( animator.GetJointHandle( "pelvis" ), gameLocal.time, origin, axis ) ) {
-			const char *base = jkx::RagAnimForPositioningJK3( -axis[ 2 ].z, true );
-			if ( animator.GetAnim( base ) ) {
-				reference = base;
-			}
-		}
-		spawnArgs.Set( "af_reference_anim", reference );
+		spawnArgs.Set( "af_reference_anim", jkx::RagReferenceJK3MP( *this, "BOTH_STAND1" ) );
 		spawnArgs.SetInt( "af_reference_frame", 0 );
 		figure.SetAnimator( &animator );
 		if ( !figure.Load( this, "jk3_humanoid" ) ) {

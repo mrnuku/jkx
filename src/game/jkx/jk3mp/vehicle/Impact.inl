@@ -24,7 +24,7 @@ static bool FriendlyImpactJK3MP( const idDict &args, const idActor &target ) {
 
 // BG_KnockDownable and G_CanBeEnemy govern the shove independently of
 // damage. Repeated impacts add momentum without restarting the fall.
-static void StrikeRiderTargetJK3MP( jkxMount &mount, idActor &target, idEntity *attacker, const idVec3 &momentum ) {
+static void StrikeRiderTargetJK3MP( jkxMount &mount, idActor &target, const idVec3 &momentum ) {
 	jkxMultiplayerPlayer *player =
 		target.IsType( jkxMultiplayerPlayer::Type ) ? static_cast<jkxMultiplayerPlayer *>( &target ) : NULL;
 	const bool emplaced = player ? player->OperatingGun( ) : target.spawnArgs.GetInt( "emplacedIndex" ) != 0;
@@ -36,7 +36,9 @@ static void StrikeRiderTargetJK3MP( jkxMount &mount, idActor &target, idEntity *
 		if ( !player->KnockedDown( ) ) {
 			player->KnockDown( 1100 );
 		}
-		player->RememberPusher( attacker );
+		// PM_VehicleImpact credits the pilot for the direct melee hit,
+		// but stores the hull itself for a subsequent fall.
+		player->RememberPusher( &mount );
 	} else if ( target.IsType( jkxNPC::Type ) && target.spawnArgs.GetInt( "forceHandExtend" ) != 8 ) {
 		// NPCs retain codemp's HANDEXTEND_KNOCKDOWN value rather than the player enum.
 		static_cast<jkxNPC &>( target ).ApplyThrowJK3MP( 0, true );
@@ -69,9 +71,10 @@ static jkx::shipRegionMP_t FlyVehicleImpactDirJK3MP( jkxMount &mount, const idVe
 	return jkx::ImpactPlaneJK3MP( idMath::AngleDelta( normal.ToYaw( ), yaw ) );
 }
 
-static idEntity *ShipCrashKillerJK3MP( const jkxMount &mount ) {
+static idEntity *ShipCrashKillerJK3MP( const jkxMount &mount, bool crew = false ) {
 	idEntityPtr<idEntity> ref;
-	if ( mount.spawnArgs.GetInt( "vehOtherKillerTime" ) > gameLocal.time &&
+	const int			  deadline = mount.spawnArgs.GetInt( "vehOtherKillerTime" );
+	if ( ( deadline > gameLocal.time || ( crew && deadline > 0 && deadline == gameLocal.time ) ) &&
 		 ref.SetSpawnId( mount.spawnArgs.GetInt( "vehOtherKiller" ) ) ) {
 		idEntity *killer = ref.GetEntity( );
 		if ( killer && killer->IsType( idActor::Type ) && killer->GetInstance( ) == mount.GetInstance( ) ) {
@@ -79,6 +82,36 @@ static idEntity *ShipCrashKillerJK3MP( const jkxMount &mount ) {
 		}
 	}
 	return gameLocal.world;
+}
+
+// Unlike an ordinary falling death, the zero-delay crew path in
+// player_die resolves the attacking craft's pilot at destruction time.
+static idEntity *ShipCrewKillerJK3MP( jkxMount &mount, idEntity *attacker ) {
+	// Native Damage records the final hit only after Killed has returned.
+	const jkx::crewCreditJK3MP_t source =
+		jkx::CrewCreditJK3MP( attacker == &mount, mount.spawnArgs.GetInt( "vehOtherKillerTime" ), gameLocal.time );
+	if ( source == jkx::crewCreditJK3MP_t::PILOT_PUSHER ) {
+		idActor *pilot = mount.GetPosition( 0 )->GetDriver( );
+		if ( pilot && pilot->GetInstance( ) == mount.GetInstance( ) && pilot->IsType( jkxMultiplayerPlayer::Type ) ) {
+			if ( idActor *pusher = static_cast<jkxMultiplayerPlayer *>( pilot )->RecentPusherMP( true ) ) {
+				return pusher;
+			}
+		}
+		return &mount;
+	}
+	if ( source == jkx::crewCreditJK3MP_t::RECORDED ) {
+		attacker = ShipCrashKillerJK3MP( mount, true );
+	}
+	if ( !attacker || !attacker->IsType( idActor::Type ) || attacker->GetInstance( ) != mount.GetInstance( ) ) {
+		return &mount;
+	}
+	if ( attacker->IsType( jkxMount::Type ) ) {
+		idActor *pilot = static_cast<jkxMount *>( attacker )->GetPosition( 0 )->GetDriver( );
+		if ( pilot && pilot->GetInstance( ) == mount.GetInstance( ) ) {
+			return pilot;
+		}
+	}
+	return attacker;
 }
 
 // Native slide clipping has already run. Add Raven's extra push to the
@@ -233,7 +266,7 @@ bool jkxMount::CollideJK3MP( const trace_t &collision, const idVec3 & ) {
 	if ( hit->fl.takedamage ) {
 		idEntity *attacker = pilot ? static_cast<idEntity *>( pilot ) : this;
 		if ( actor ) {
-			StrikeRiderTargetJK3MP( *this, *static_cast<idActor *>( hit ), attacker, approachVelocity );
+			StrikeRiderTargetJK3MP( *this, *static_cast<idActor *>( hit ), approachVelocity );
 		}
 		jkx::DamageAtContactMP( *hit, attacker, attacker, vec3_zero, "academy_melee_damage", impact.targetDamage,
 								INVALID_JOINT, contact );

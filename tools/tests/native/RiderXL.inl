@@ -1,4 +1,5 @@
 #include "src/game/jkx/ai/Flight.h"
+#include "src/game/jkx/jk3mp/vehicle/Impact.h"
 #include "src/game/jkx/jk3sp/vehicle/Animal.h"
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 #include "src/game/jkx/vehicle/Camera.h"
@@ -7,6 +8,12 @@
 #include "src/game/jkx/gamesys/View.h"
 
 namespace {
+// New hits replace the recorded craft. A self hit can inherit a live
+// recording, then falls back to the current pilot's own pusher.
+static_assert( jkx::CrewCreditJK3MP( false, 2000, 1000 ) == jkx::crewCreditJK3MP_t::HIT );
+static_assert( jkx::CrewCreditJK3MP( true, 2000, 2000 ) == jkx::crewCreditJK3MP_t::RECORDED );
+static_assert( jkx::CrewCreditJK3MP( true, 2000, 2001 ) == jkx::crewCreditJK3MP_t::PILOT_PUSHER );
+static_assert( jkx::CrewCreditJK3MP( true, 0, 0 ) == jkx::crewCreditJK3MP_t::PILOT_PUSHER );
 // A slide hit is raised from the foot plane exactly once. Fighter wing
 // probes and direct damage must agree even at fractional ledge heights.
 static_assert( jkx::VehicleOriginHeightJK3( 0 ) == jkx::fighterCenterJK3MP );

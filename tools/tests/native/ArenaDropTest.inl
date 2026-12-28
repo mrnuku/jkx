@@ -9,6 +9,9 @@ static_assert( jkx::GeneralModelBlendJK3MP( false, 18000, 0.5f ) == 0.25f );
 static_assert( jkx::GeneralModelBlendJK3MP( false, 18001, 0.5f ) == 1.0f );
 static_assert( jkx::GeneralModelBlendJK3MP( true, 4, 0.5f ) == 1.0f );
 static_assert( jkx::GeneralModelBlendJK3MP( false, 4, 3.0f ) == 1.5f );
+static_assert( !jkx::StartFallerFigure( 0, false ) && jkx::StartFallerFigure( 1, false ) );
+static_assert( jkx::StartFallerFigure( 2, false ) && !jkx::StartFallerFigure( 2, true ) );
+static_assert( jkx::FallerFigureVelocityScale( false ) == 20.0f && jkx::FallerFigureVelocityScale( true ) == 0.0f );
 
 static_assert( jkx::TossCount( 1, 150, false ) == 100 );
 static_assert( jkx::TossCount( 1, 17, false ) == 17 );

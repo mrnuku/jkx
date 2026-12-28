@@ -24,6 +24,7 @@
   "soft_focus": {"type": "boolean", "initial": false, "cvar": "ui_retainedSoftFocus"},
   "view.text": {"type": "number", "initial": 1, "view": "text"},
   "motion_reduced": {"type": "boolean", "initial": false, "cvar": "ui_retainedReducedMotion"},
+  "jk.notice": {"type": "number", "initial": 0},
   "view.safeLeft": {"type": "number", "initial": 0, "view": "safeLeft"},
   "view.safeTop": {"type": "number", "initial": 0, "view": "safeTop"},
   "view.safeRight": {"type": "number", "initial": 0, "view": "safeRight"},
@@ -81,7 +82,21 @@
     ]
    }
   ],
-  "onActivate": [{"op": "call", "event": "msgShow"}],
+  "onActivate": [
+   {
+    "op": "if",
+    "condition": {"op": "==", "args": [{"state": "jk.notice"}, 0]},
+    "then": [{"op": "call", "event": "msgShow"}],
+    "else": [
+     {
+      "op": "if",
+      "condition": {"op": "==", "args": [{"state": "jk.notice"}, 3]},
+      "then": [{"op": "focus", "control": "jk3-notice-ok"}],
+      "else": [{"op": "focus", "control": "jk2-notice-ok"}]
+     }
+    ]
+   }
+  ],
   "Prompt": [{"op": "setState", "values": {"str_entry": ""}}],
   "onBack": [{"op": "call", "event": "msgPickRight"}]
  },
@@ -350,6 +365,242 @@
    "value": {"op": "select", "args": [{"state": "visible_mid"}, "block", "none"]}
   },
   {"id": "msg_mid-label.text", "node": "msg_mid-label", "property": "text", "value": {"state": "mid"}},
+  {
+   "id": "msg-regular.open",
+   "node": "msg-regular",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": "==", "args": [{"state": "jk.notice"}, 0]}, "block", "none"]}
+  },
+  {
+   "id": "jk2-notice-piece-1.image",
+   "node": "jk2-notice-piece-1",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/warning", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-4.image",
+   "node": "jk2-notice-piece-4",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingametop", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-5.image",
+   "node": "jk2-notice-piece-5",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingametop", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-6.image",
+   "node": "jk2-notice-piece-6",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingametop", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-7.image",
+   "node": "jk2-notice-piece-7",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingamebottom", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-8.image",
+   "node": "jk2-notice-piece-8",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingamebottom", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-9.image",
+   "node": "jk2-notice-piece-9",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingamebottom", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-10.image",
+   "node": "jk2-notice-piece-10",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingameleft", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-11.image",
+   "node": "jk2-notice-piece-11",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingameleft", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-12.image",
+   "node": "jk2-notice-piece-12",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingameleft", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-13.image",
+   "node": "jk2-notice-piece-13",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingameleftcorner", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-14.image",
+   "node": "jk2-notice-piece-14",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingameleftcornerb", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-15.image",
+   "node": "jk2-notice-piece-15",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingameright", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-16.image",
+   "node": "jk2-notice-piece-16",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingameright", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-17.image",
+   "node": "jk2-notice-piece-17",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingameright", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-18.image",
+   "node": "jk2-notice-piece-18",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingamerightcorner", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-19.image",
+   "node": "jk2-notice-piece-19",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/ingamerightcornerb", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-20.image",
+   "node": "jk2-notice-piece-20",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/button_back", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-21.image",
+   "node": "jk2-notice-piece-21",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/framebutton", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-22.image",
+   "node": "jk2-notice-piece-22",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/leftbutton", ""]
+   }
+  },
+  {
+   "id": "jk2-notice-piece-23.image",
+   "node": "jk2-notice-piece-23",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "q4-decl/jk2/controls/rightbutton", ""]
+   }
+  },
+  {"id": "jk2-notice-title.text", "node": "jk2-notice-title", "property": "text", "value": {"state": "title"}},
+  {
+   "id": "jk2-notice-message.text",
+   "node": "jk2-notice-message",
+   "property": "text",
+   "value": {"state": "message"}
+  },
+  {
+   "id": "jk2-notice.open",
+   "node": "jk2-notice",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": "==", "args": [{"state": "jk.notice"}, 2]}, "block", "none"]}
+  },
+  {
+   "id": "jk3-notice-piece-1.image",
+   "node": "jk3-notice-piece-1",
+   "property": "image",
+   "value": {
+    "op": "select",
+    "args": [{"op": "==", "args": [{"state": "jk.notice"}, 3]}, "q4-decl/jk3/controls/menu_buttonback", ""]
+   }
+  },
+  {"id": "jk3-notice-title.text", "node": "jk3-notice-title", "property": "text", "value": {"state": "title"}},
+  {
+   "id": "jk3-notice-message.text",
+   "node": "jk3-notice-message",
+   "property": "text",
+   "value": {"state": "message"}
+  },
+  {
+   "id": "jk3-notice.open",
+   "node": "jk3-notice",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": "==", "args": [{"state": "jk.notice"}, 3]}, "block", "none"]}
+  },
+  {
+   "id": "jk-notices.open",
+   "node": "jk-notices",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": "==", "args": [{"state": "jk.notice"}, 0]}, "none", "block"]}
+  },
   {
    "id": "safe.msg-softfocus.left",
    "node": "msg-softfocus",
@@ -1480,6 +1731,87 @@
     }
    ],
    "complete": "msgHidden"
+  },
+  {
+   "id": "jk2-notice-ok.default",
+   "durationMs": 300,
+   "tracks": [
+    {
+     "node": "jk2-notice-piece-20",
+     "property": "image-color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.37, 0.1, 0.1, 1]}},
+      {"atMs": 300, "value": {"type": "color", "value": [0.37, 0.1, 0.1, 1]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "jk2-notice-ok.hover",
+   "durationMs": 1,
+   "tracks": [
+    {
+     "node": "jk2-notice-piece-20",
+     "property": "image-color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.1, 0.37, 0.1, 1]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "color", "value": [0.1, 0.37, 0.1, 1]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "jk2-notice-ok.focus",
+   "durationMs": 80,
+   "tracks": [
+    {
+     "node": "jk2-notice-piece-20",
+     "property": "image-color",
+     "keys": [
+      {"atMs": 0, "value": {"type": "color", "value": [0.1, 0.37, 0.1, 1]}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "color", "value": [0.1, 0.37, 0.1, 1]}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "jk3-notice-ok.default",
+   "durationMs": 300,
+   "tracks": [
+    {
+     "node": "jk3-notice-piece-1",
+     "property": "opacity",
+     "keys": [{"atMs": 0, "value": {"type": "number", "value": 0}}, {"atMs": 300, "value": {"type": "number", "value": 0}}]
+    }
+   ]
+  },
+  {
+   "id": "jk3-notice-ok.hover",
+   "durationMs": 1,
+   "tracks": [
+    {
+     "node": "jk3-notice-piece-1",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 1, "value": {"type": "number", "value": 1}}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "jk3-notice-ok.focus",
+   "durationMs": 80,
+   "tracks": [
+    {
+     "node": "jk3-notice-piece-1",
+     "property": "opacity",
+     "keys": [
+      {"atMs": 0, "value": {"type": "number", "value": 1}, "easing": [0.16, 1, 0.3, 1]},
+      {"atMs": 80, "value": {"type": "number", "value": 1}}
+     ]
+    }
+   ]
   }
  ],
  "root": {
@@ -1497,7 +1829,7 @@
   },
   "children": [
    {
-    "id": "msg",
+    "id": "msg-regular",
     "type": "group",
     "properties": {
      "position": {"type": "keyword", "value": "absolute"},
@@ -1505,178 +1837,442 @@
      "top": {"type": "length", "value": 0, "unit": "dp"},
      "width": {"type": "length", "value": 100, "unit": "%"},
      "height": {"type": "length", "value": 100, "unit": "%"},
-     "display": {"type": "keyword", "value": "none"}
+     "display": {"type": "keyword", "value": "block"}
     },
     "children": [
      {
-      "id": "msg-softfocus",
+      "id": "msg",
       "type": "group",
       "properties": {
        "position": {"type": "keyword", "value": "absolute"},
        "left": {"type": "length", "value": 0, "unit": "dp"},
        "top": {"type": "length", "value": 0, "unit": "dp"},
-       "display": {"type": "keyword", "value": "none"},
-       "backdrop-blur": {"type": "length", "value": 0, "unit": "dp"},
-       "backdrop-saturate": {"type": "number", "value": 1},
-       "right": {"type": "length", "value": 0, "unit": "dp"},
-       "bottom": {"type": "length", "value": 0, "unit": "dp"}
-      }
-     },
-     {
-      "id": "msg-scrim",
-      "type": "group",
-      "properties": {
-       "position": {"type": "keyword", "value": "absolute"},
-       "left": {"type": "length", "value": 0, "unit": "dp"},
-       "top": {"type": "length", "value": 0, "unit": "dp"},
-       "display": {"type": "keyword", "value": "block"},
-       "background-color": {"type": "color", "value": [0, 0, 0, 0]},
-       "right": {"type": "length", "value": 0, "unit": "dp"},
-       "bottom": {"type": "length", "value": 0, "unit": "dp"}
-      }
-     },
-     {
-      "id": "msg-stage",
-      "type": "group",
-      "properties": {
-       "position": {"type": "keyword", "value": "absolute"},
-       "top": {"type": "length", "value": 50, "unit": "%"},
-       "width": {"type": "length", "value": 960.0, "unit": "dp"},
-       "height": {"type": "length", "value": 720, "unit": "dp"},
-       "left": {"type": "length", "value": 50, "unit": "%"},
-       "margin-left": {"type": "length", "value": -480.0, "unit": "dp"},
-       "margin-top": {"type": "length", "value": -360, "unit": "dp"}
+       "width": {"type": "length", "value": 100, "unit": "%"},
+       "height": {"type": "length", "value": 100, "unit": "%"},
+       "display": {"type": "keyword", "value": "none"}
       },
       "children": [
        {
-        "id": "msg-dialog",
+        "id": "msg-softfocus",
         "type": "group",
         "properties": {
          "position": {"type": "keyword", "value": "absolute"},
-         "left": {"type": "length", "value": 200.0, "unit": "dp"},
-         "top": {"type": "length", "value": 202.5, "unit": "dp"},
-         "width": {"type": "length", "value": 560.0, "unit": "dp"},
-         "height": {"type": "length", "value": 264.0, "unit": "dp"}
+         "left": {"type": "length", "value": 0, "unit": "dp"},
+         "top": {"type": "length", "value": 0, "unit": "dp"},
+         "display": {"type": "keyword", "value": "none"},
+         "backdrop-blur": {"type": "length", "value": 0, "unit": "dp"},
+         "backdrop-saturate": {"type": "number", "value": 1},
+         "right": {"type": "length", "value": 0, "unit": "dp"},
+         "bottom": {"type": "length", "value": 0, "unit": "dp"}
+        }
+       },
+       {
+        "id": "msg-scrim",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 0, "unit": "dp"},
+         "top": {"type": "length", "value": 0, "unit": "dp"},
+         "display": {"type": "keyword", "value": "block"},
+         "background-color": {"type": "color", "value": [0, 0, 0, 0]},
+         "right": {"type": "length", "value": 0, "unit": "dp"},
+         "bottom": {"type": "length", "value": 0, "unit": "dp"}
+        }
+       },
+       {
+        "id": "msg-stage",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "top": {"type": "length", "value": 50, "unit": "%"},
+         "width": {"type": "length", "value": 960.0, "unit": "dp"},
+         "height": {"type": "length", "value": 720, "unit": "dp"},
+         "left": {"type": "length", "value": 50, "unit": "%"},
+         "margin-left": {"type": "length", "value": -480.0, "unit": "dp"},
+         "margin-top": {"type": "length", "value": -360, "unit": "dp"}
         },
         "children": [
          {
-          "id": "msg-glow",
-          "type": "vector",
-          "properties": {
-           "position": {"type": "keyword", "value": "absolute"},
-           "left": {"type": "length", "value": 0, "unit": "dp"},
-           "top": {"type": "length", "value": -130.5, "unit": "dp"},
-           "width": {"type": "length", "value": 560.0, "unit": "dp"},
-           "height": {"type": "length", "value": 556.5, "unit": "dp"},
-           "opacity": {"type": "number", "value": 0},
-           "display": {"type": "keyword", "value": "block"}
-          },
-          "paths": [
-           {
-            "id": "column",
-            "commands": [
-             {"id": "p0", "op": "move", "points": [[0, 0]]},
-             {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-             {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-             {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
-             {"id": "close", "op": "close"}
-            ],
-            "fill": {
-             "type": "linear",
-             "from": [0, 0],
-             "to": [0, {"fraction": 1}],
-             "stops": [
-              {"at": 0, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}},
-              {"at": 0.28, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.5]}},
-              {"at": 0.41, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.9]}},
-              {"at": 0.58, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.9]}},
-              {"at": 0.72, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.5]}},
-              {"at": 1, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}}
-             ]
-            },
-            "blend": "additive"
-           }
-          ]
-         },
-         {
-          "id": "msg-glow-soft",
-          "type": "vector",
-          "properties": {
-           "position": {"type": "keyword", "value": "absolute"},
-           "left": {"type": "length", "value": -16.0, "unit": "dp"},
-           "top": {"type": "length", "value": -40.0, "unit": "dp"},
-           "width": {"type": "length", "value": 592.0, "unit": "dp"},
-           "height": {"type": "length", "value": 344.0, "unit": "dp"},
-           "opacity": {"type": "number", "value": 0},
-           "display": {"type": "keyword", "value": "none"}
-          },
-          "paths": [
-           {
-            "id": "column",
-            "commands": [
-             {"id": "p0", "op": "move", "points": [[0, 0]]},
-             {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-             {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-             {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
-             {"id": "close", "op": "close"}
-            ],
-            "fill": {
-             "type": "linear",
-             "from": [0, 0],
-             "to": [0, {"fraction": 1}],
-             "stops": [
-              {"at": 0, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}},
-              {"at": 0.1163, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.5]}},
-              {"at": 0.4002, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.9]}},
-              {"at": 0.6752, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.9]}},
-              {"at": 0.8837, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.5]}},
-              {"at": 1, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}}
-             ]
-            },
-            "blend": "additive"
-           }
-          ],
-          "mask": {
-           "paths": [
-            {
-             "id": "sides",
-             "commands": [
-              {"id": "p0", "op": "move", "points": [[0, 0]]},
-              {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-              {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-              {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
-              {"id": "close", "op": "close"}
-             ],
-             "fill": {
-              "type": "linear",
-              "from": [0, 0],
-              "to": [{"fraction": 1}, 0],
-              "stops": [
-               {"at": 0, "color": {"type": "color", "value": [1, 1, 1, 0]}},
-               {"at": 0.027, "color": {"type": "color", "value": [1, 1, 1, 1]}},
-               {"at": 0.973, "color": {"type": "color", "value": [1, 1, 1, 1]}},
-               {"at": 1, "color": {"type": "color", "value": [1, 1, 1, 0]}}
-              ]
-             }
-            }
-           ]
-          }
-         },
-         {
-          "id": "msg-energy",
+          "id": "msg-dialog",
           "type": "group",
           "properties": {
            "position": {"type": "keyword", "value": "absolute"},
-           "left": {"type": "length", "value": 0, "unit": "dp"},
-           "top": {"type": "length", "value": 0, "unit": "dp"},
-           "width": {"type": "length", "value": 100, "unit": "%"},
-           "height": {"type": "length", "value": 100, "unit": "%"},
-           "display": {"type": "keyword", "value": "none"},
-           "pointer-events": {"type": "keyword", "value": "none"}
+           "left": {"type": "length", "value": 200.0, "unit": "dp"},
+           "top": {"type": "length", "value": 202.5, "unit": "dp"},
+           "width": {"type": "length", "value": 560.0, "unit": "dp"},
+           "height": {"type": "length", "value": 264.0, "unit": "dp"}
           },
           "children": [
            {
-            "id": "msg-energy-halo",
+            "id": "msg-glow",
+            "type": "vector",
+            "properties": {
+             "position": {"type": "keyword", "value": "absolute"},
+             "left": {"type": "length", "value": 0, "unit": "dp"},
+             "top": {"type": "length", "value": -130.5, "unit": "dp"},
+             "width": {"type": "length", "value": 560.0, "unit": "dp"},
+             "height": {"type": "length", "value": 556.5, "unit": "dp"},
+             "opacity": {"type": "number", "value": 0},
+             "display": {"type": "keyword", "value": "block"}
+            },
+            "paths": [
+             {
+              "id": "column",
+              "commands": [
+               {"id": "p0", "op": "move", "points": [[0, 0]]},
+               {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+               {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+               {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+               {"id": "close", "op": "close"}
+              ],
+              "fill": {
+               "type": "linear",
+               "from": [0, 0],
+               "to": [0, {"fraction": 1}],
+               "stops": [
+                {"at": 0, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}},
+                {"at": 0.28, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.5]}},
+                {"at": 0.41, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.9]}},
+                {"at": 0.58, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.9]}},
+                {"at": 0.72, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.5]}},
+                {"at": 1, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}}
+               ]
+              },
+              "blend": "additive"
+             }
+            ]
+           },
+           {
+            "id": "msg-glow-soft",
+            "type": "vector",
+            "properties": {
+             "position": {"type": "keyword", "value": "absolute"},
+             "left": {"type": "length", "value": -16.0, "unit": "dp"},
+             "top": {"type": "length", "value": -40.0, "unit": "dp"},
+             "width": {"type": "length", "value": 592.0, "unit": "dp"},
+             "height": {"type": "length", "value": 344.0, "unit": "dp"},
+             "opacity": {"type": "number", "value": 0},
+             "display": {"type": "keyword", "value": "none"}
+            },
+            "paths": [
+             {
+              "id": "column",
+              "commands": [
+               {"id": "p0", "op": "move", "points": [[0, 0]]},
+               {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+               {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+               {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+               {"id": "close", "op": "close"}
+              ],
+              "fill": {
+               "type": "linear",
+               "from": [0, 0],
+               "to": [0, {"fraction": 1}],
+               "stops": [
+                {"at": 0, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}},
+                {"at": 0.1163, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.5]}},
+                {"at": 0.4002, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.9]}},
+                {"at": 0.6752, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.9]}},
+                {"at": 0.8837, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.5]}},
+                {"at": 1, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}}
+               ]
+              },
+              "blend": "additive"
+             }
+            ],
+            "mask": {
+             "paths": [
+              {
+               "id": "sides",
+               "commands": [
+                {"id": "p0", "op": "move", "points": [[0, 0]]},
+                {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+                {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+                {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+                {"id": "close", "op": "close"}
+               ],
+               "fill": {
+                "type": "linear",
+                "from": [0, 0],
+                "to": [{"fraction": 1}, 0],
+                "stops": [
+                 {"at": 0, "color": {"type": "color", "value": [1, 1, 1, 0]}},
+                 {"at": 0.027, "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                 {"at": 0.973, "color": {"type": "color", "value": [1, 1, 1, 1]}},
+                 {"at": 1, "color": {"type": "color", "value": [1, 1, 1, 0]}}
+                ]
+               }
+              }
+             ]
+            }
+           },
+           {
+            "id": "msg-energy",
+            "type": "group",
+            "properties": {
+             "position": {"type": "keyword", "value": "absolute"},
+             "left": {"type": "length", "value": 0, "unit": "dp"},
+             "top": {"type": "length", "value": 0, "unit": "dp"},
+             "width": {"type": "length", "value": 100, "unit": "%"},
+             "height": {"type": "length", "value": 100, "unit": "%"},
+             "display": {"type": "keyword", "value": "none"},
+             "pointer-events": {"type": "keyword", "value": "none"}
+            },
+            "children": [
+             {
+              "id": "msg-energy-halo",
+              "type": "vector",
+              "properties": {
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": 0, "unit": "dp"},
+               "top": {"type": "length", "value": 0, "unit": "dp"},
+               "width": {"type": "length", "value": 560.0, "unit": "dp"},
+               "height": {"type": "length", "value": 264.0, "unit": "dp"},
+               "opacity": {"type": "number", "value": 0.35}
+              },
+              "paths": [
+               {
+                "id": "halo",
+                "commands": [
+                 {"id": "p0", "op": "move", "points": [[7.656, 3.562]]},
+                 {"id": "p1", "op": "line", "points": [[15.312, 3.562]]},
+                 {"id": "p2", "op": "line", "points": [[32.312, 20.562]]},
+                 {"id": "p3", "op": "line", "points": [[407.375, 20.562]]},
+                 {"id": "p4", "op": "line", "points": [[424.375, 3.562]]},
+                 {"id": "p5", "op": "line", "points": [[539.344, 3.562]]},
+                 {"id": "p6", "op": "line", "points": [[552.344, 16.562]]},
+                 {"id": "p7", "op": "line", "points": [[552.344, 41.562]]},
+                 {"id": "p8", "op": "line", "points": [[556.344, 45.562]]},
+                 {"id": "p9", "op": "line", "points": [[556.344, 93.562]]},
+                 {"id": "p10", "op": "line", "points": [[552.344, 97.562]]},
+                 {"id": "p11", "op": "line", "points": [[552.344, 258.656]]},
+                 {"id": "p12", "op": "line", "points": [[494.344, 258.656]]},
+                 {"id": "p13", "op": "line", "points": [[488.344, 252.656]]},
+                 {"id": "p14", "op": "line", "points": [[412.344, 252.656]]},
+                 {"id": "p15", "op": "line", "points": [[406.344, 258.656]]},
+                 {"id": "p16", "op": "line", "points": [[45.656, 258.656]]},
+                 {"id": "p17", "op": "line", "points": [[7.656, 220.656]]},
+                 {"id": "close", "op": "close"}
+                ],
+                "stroke": {
+                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.9333, 0.949, 0.6353, 0.3]}},
+                 "widthDp": 9.0,
+                 "minimumPixels": 1,
+                 "join": "miter",
+                 "cap": "butt"
+                },
+                "blend": "additive"
+               }
+              ]
+             },
+             {
+              "id": "msg-energy-wave",
+              "type": "vector",
+              "properties": {
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": -16, "unit": "dp"},
+               "top": {"type": "length", "value": 0, "unit": "dp"},
+               "width": {"type": "length", "value": 592.0, "unit": "dp"},
+               "height": {"type": "length", "value": 46.0, "unit": "dp"},
+               "opacity": {"type": "number", "value": 0},
+               "transform": {"type": "transform", "unit": "dp", "value": [0, -46.0, 1, 1, 0]}
+              },
+              "paths": [
+               {
+                "id": "wave",
+                "commands": [
+                 {"id": "p0", "op": "move", "points": [[0, 0]]},
+                 {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+                 {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+                 {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+                 {"id": "close", "op": "close"}
+                ],
+                "fill": {
+                 "type": "linear",
+                 "from": [0, 0],
+                 "to": [0, {"fraction": 1}],
+                 "stops": [
+                  {"at": 0, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}},
+                  {"at": 0.6, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.7]}},
+                  {"at": 1, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}}
+                 ]
+                },
+                "blend": "additive"
+               }
+              ]
+             },
+             {
+              "id": "msg-energy-run",
+              "type": "group",
+              "properties": {
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": -41.555, "unit": "dp"},
+               "top": {"type": "length", "value": -189.555, "unit": "dp"},
+               "width": {"type": "length", "value": 643.11, "unit": "dp"},
+               "height": {"type": "length", "value": 643.11, "unit": "dp"},
+               "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
+              },
+              "children": [
+               {
+                "id": "msg-energy-line",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 0, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 643.11, "unit": "dp"},
+                 "height": {"type": "length", "value": 643.11, "unit": "dp"},
+                 "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
+                },
+                "paths": [
+                 {
+                  "id": "line",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[49.211, 193.117]]},
+                   {"id": "p1", "op": "line", "points": [[56.867, 193.117]]},
+                   {"id": "p2", "op": "line", "points": [[73.867, 210.117]]},
+                   {"id": "p3", "op": "line", "points": [[448.93, 210.117]]},
+                   {"id": "p4", "op": "line", "points": [[465.93, 193.117]]},
+                   {"id": "p5", "op": "line", "points": [[580.899, 193.117]]},
+                   {"id": "p6", "op": "line", "points": [[593.899, 206.117]]},
+                   {"id": "p7", "op": "line", "points": [[593.899, 231.117]]},
+                   {"id": "p8", "op": "line", "points": [[597.899, 235.117]]},
+                   {"id": "p9", "op": "line", "points": [[597.899, 283.117]]},
+                   {"id": "p10", "op": "line", "points": [[593.899, 287.117]]},
+                   {"id": "p11", "op": "line", "points": [[593.899, 448.211]]},
+                   {"id": "p12", "op": "line", "points": [[535.899, 448.211]]},
+                   {"id": "p13", "op": "line", "points": [[529.899, 442.211]]},
+                   {"id": "p14", "op": "line", "points": [[453.899, 442.211]]},
+                   {"id": "p15", "op": "line", "points": [[447.899, 448.211]]},
+                   {"id": "p16", "op": "line", "points": [[87.211, 448.211]]},
+                   {"id": "p17", "op": "line", "points": [[49.211, 410.211]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.9333, 0.949, 0.6353, 0.9]}},
+                   "widthDp": 9.0,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  },
+                  "blend": "additive"
+                 }
+                ]
+               }
+              ],
+              "mask": {
+               "paths": [
+                {
+                 "id": "first",
+                 "commands": [
+                  {"id": "p0", "op": "move", "points": [[321.555, 321.555]]},
+                  {"id": "p1", "op": "line", "points": [[121.209, 45.803]]},
+                  {"id": "p2", "op": "line", "points": [[216.227, -2.611]]},
+                  {"id": "p3", "op": "line", "points": [[321.555, -19.293]]},
+                  {"id": "close", "op": "close"}
+                 ],
+                 "fill": {
+                  "type": "linear",
+                  "from": [121.209, 45.803],
+                  "to": [321.555, -19.293],
+                  "stops": [
+                   {"at": 0, "color": {"type": "color", "value": [1, 1, 1, 0]}},
+                   {"at": 0.72, "color": {"type": "color", "value": [1, 1, 1, 0.5019607843137255]}},
+                   {"at": 1, "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "id": "msg-energy-run-second",
+              "type": "group",
+              "properties": {
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": -41.555, "unit": "dp"},
+               "top": {"type": "length", "value": -189.555, "unit": "dp"},
+               "width": {"type": "length", "value": 643.11, "unit": "dp"},
+               "height": {"type": "length", "value": 643.11, "unit": "dp"},
+               "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
+              },
+              "children": [
+               {
+                "id": "msg-energy-line-second",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 0, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 643.11, "unit": "dp"},
+                 "height": {"type": "length", "value": 643.11, "unit": "dp"},
+                 "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
+                },
+                "paths": [
+                 {
+                  "id": "line",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[49.211, 193.117]]},
+                   {"id": "p1", "op": "line", "points": [[56.867, 193.117]]},
+                   {"id": "p2", "op": "line", "points": [[73.867, 210.117]]},
+                   {"id": "p3", "op": "line", "points": [[448.93, 210.117]]},
+                   {"id": "p4", "op": "line", "points": [[465.93, 193.117]]},
+                   {"id": "p5", "op": "line", "points": [[580.899, 193.117]]},
+                   {"id": "p6", "op": "line", "points": [[593.899, 206.117]]},
+                   {"id": "p7", "op": "line", "points": [[593.899, 231.117]]},
+                   {"id": "p8", "op": "line", "points": [[597.899, 235.117]]},
+                   {"id": "p9", "op": "line", "points": [[597.899, 283.117]]},
+                   {"id": "p10", "op": "line", "points": [[593.899, 287.117]]},
+                   {"id": "p11", "op": "line", "points": [[593.899, 448.211]]},
+                   {"id": "p12", "op": "line", "points": [[535.899, 448.211]]},
+                   {"id": "p13", "op": "line", "points": [[529.899, 442.211]]},
+                   {"id": "p14", "op": "line", "points": [[453.899, 442.211]]},
+                   {"id": "p15", "op": "line", "points": [[447.899, 448.211]]},
+                   {"id": "p16", "op": "line", "points": [[87.211, 448.211]]},
+                   {"id": "p17", "op": "line", "points": [[49.211, 410.211]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.9333, 0.949, 0.6353, 0.9]}},
+                   "widthDp": 9.0,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  },
+                  "blend": "additive"
+                 }
+                ]
+               }
+              ],
+              "mask": {
+               "paths": [
+                {
+                 "id": "second",
+                 "commands": [
+                  {"id": "p0", "op": "move", "points": [[321.555, 321.555]]},
+                  {"id": "p1", "op": "line", "points": [[521.901, 597.307]]},
+                  {"id": "p2", "op": "line", "points": [[426.883, 645.721]]},
+                  {"id": "p3", "op": "line", "points": [[321.555, 662.403]]},
+                  {"id": "close", "op": "close"}
+                 ],
+                 "fill": {
+                  "type": "linear",
+                  "from": [521.901, 597.307],
+                  "to": [321.555, 662.403],
+                  "stops": [
+                   {"at": 0, "color": {"type": "color", "value": [1, 1, 1, 0]}},
+                   {"at": 0.72, "color": {"type": "color", "value": [1, 1, 1, 0.5019607843137255]}},
+                   {"at": 1, "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           },
+           {
+            "id": "msg-frame",
             "type": "vector",
             "properties": {
              "position": {"type": "keyword", "value": "absolute"},
@@ -1684,11 +2280,36 @@
              "top": {"type": "length", "value": 0, "unit": "dp"},
              "width": {"type": "length", "value": 560.0, "unit": "dp"},
              "height": {"type": "length", "value": 264.0, "unit": "dp"},
-             "opacity": {"type": "number", "value": 0.35}
+             "opacity": {"type": "number", "value": 0}
             },
             "paths": [
              {
-              "id": "halo",
+              "id": "frame",
+              "commands": [
+               {"id": "p0", "op": "move", "points": [[7.656, 3.562]]},
+               {"id": "p1", "op": "line", "points": [[15.312, 3.562]]},
+               {"id": "p2", "op": "line", "points": [[32.312, 20.562]]},
+               {"id": "p3", "op": "line", "points": [[407.375, 20.562]]},
+               {"id": "p4", "op": "line", "points": [[424.375, 3.562]]},
+               {"id": "p5", "op": "line", "points": [[539.344, 3.562]]},
+               {"id": "p6", "op": "line", "points": [[552.344, 16.562]]},
+               {"id": "p7", "op": "line", "points": [[552.344, 41.562]]},
+               {"id": "p8", "op": "line", "points": [[556.344, 45.562]]},
+               {"id": "p9", "op": "line", "points": [[556.344, 93.562]]},
+               {"id": "p10", "op": "line", "points": [[552.344, 97.562]]},
+               {"id": "p11", "op": "line", "points": [[552.344, 258.656]]},
+               {"id": "p12", "op": "line", "points": [[494.344, 258.656]]},
+               {"id": "p13", "op": "line", "points": [[488.344, 252.656]]},
+               {"id": "p14", "op": "line", "points": [[412.344, 252.656]]},
+               {"id": "p15", "op": "line", "points": [[406.344, 258.656]]},
+               {"id": "p16", "op": "line", "points": [[45.656, 258.656]]},
+               {"id": "p17", "op": "line", "points": [[7.656, 220.656]]},
+               {"id": "close", "op": "close"}
+              ],
+              "fill": {"type": "solid", "color": {"type": "color", "value": [0, 0, 0, 0.7]}}
+             },
+             {
+              "id": "rim",
               "commands": [
                {"id": "p0", "op": "move", "points": [[7.656, 3.562]]},
                {"id": "p1", "op": "line", "points": [[15.312, 3.562]]},
@@ -1711,705 +2332,324 @@
                {"id": "close", "op": "close"}
               ],
               "stroke": {
-               "paint": {"type": "solid", "color": {"type": "color", "value": [0.9333, 0.949, 0.6353, 0.3]}},
-               "widthDp": 9.0,
-               "minimumPixels": 1,
-               "join": "miter",
-               "cap": "butt"
-              },
-              "blend": "additive"
-             }
-            ]
-           },
-           {
-            "id": "msg-energy-wave",
-            "type": "vector",
-            "properties": {
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": -16, "unit": "dp"},
-             "top": {"type": "length", "value": 0, "unit": "dp"},
-             "width": {"type": "length", "value": 592.0, "unit": "dp"},
-             "height": {"type": "length", "value": 46.0, "unit": "dp"},
-             "opacity": {"type": "number", "value": 0},
-             "transform": {"type": "transform", "unit": "dp", "value": [0, -46.0, 1, 1, 0]}
-            },
-            "paths": [
-             {
-              "id": "wave",
-              "commands": [
-               {"id": "p0", "op": "move", "points": [[0, 0]]},
-               {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-               {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-               {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
-               {"id": "close", "op": "close"}
-              ],
-              "fill": {
-               "type": "linear",
-               "from": [0, 0],
-               "to": [0, {"fraction": 1}],
-               "stops": [
-                {"at": 0, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}},
-                {"at": 0.6, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0.7]}},
-                {"at": 1, "color": {"type": "color", "value": [0.2706, 0.3059, 0.1059, 0]}}
-               ]
-              },
-              "blend": "additive"
-             }
-            ]
-           },
-           {
-            "id": "msg-energy-run",
-            "type": "group",
-            "properties": {
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": -41.555, "unit": "dp"},
-             "top": {"type": "length", "value": -189.555, "unit": "dp"},
-             "width": {"type": "length", "value": 643.11, "unit": "dp"},
-             "height": {"type": "length", "value": 643.11, "unit": "dp"},
-             "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
-            },
-            "children": [
-             {
-              "id": "msg-energy-line",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 0, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 643.11, "unit": "dp"},
-               "height": {"type": "length", "value": 643.11, "unit": "dp"},
-               "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
-              },
-              "paths": [
-               {
-                "id": "line",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[49.211, 193.117]]},
-                 {"id": "p1", "op": "line", "points": [[56.867, 193.117]]},
-                 {"id": "p2", "op": "line", "points": [[73.867, 210.117]]},
-                 {"id": "p3", "op": "line", "points": [[448.93, 210.117]]},
-                 {"id": "p4", "op": "line", "points": [[465.93, 193.117]]},
-                 {"id": "p5", "op": "line", "points": [[580.899, 193.117]]},
-                 {"id": "p6", "op": "line", "points": [[593.899, 206.117]]},
-                 {"id": "p7", "op": "line", "points": [[593.899, 231.117]]},
-                 {"id": "p8", "op": "line", "points": [[597.899, 235.117]]},
-                 {"id": "p9", "op": "line", "points": [[597.899, 283.117]]},
-                 {"id": "p10", "op": "line", "points": [[593.899, 287.117]]},
-                 {"id": "p11", "op": "line", "points": [[593.899, 448.211]]},
-                 {"id": "p12", "op": "line", "points": [[535.899, 448.211]]},
-                 {"id": "p13", "op": "line", "points": [[529.899, 442.211]]},
-                 {"id": "p14", "op": "line", "points": [[453.899, 442.211]]},
-                 {"id": "p15", "op": "line", "points": [[447.899, 448.211]]},
-                 {"id": "p16", "op": "line", "points": [[87.211, 448.211]]},
-                 {"id": "p17", "op": "line", "points": [[49.211, 410.211]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.9333, 0.949, 0.6353, 0.9]}},
-                 "widthDp": 9.0,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                },
-                "blend": "additive"
-               }
-              ]
-             }
-            ],
-            "mask": {
-             "paths": [
-              {
-               "id": "first",
-               "commands": [
-                {"id": "p0", "op": "move", "points": [[321.555, 321.555]]},
-                {"id": "p1", "op": "line", "points": [[121.209, 45.803]]},
-                {"id": "p2", "op": "line", "points": [[216.227, -2.611]]},
-                {"id": "p3", "op": "line", "points": [[321.555, -19.293]]},
-                {"id": "close", "op": "close"}
-               ],
-               "fill": {
-                "type": "linear",
-                "from": [121.209, 45.803],
-                "to": [321.555, -19.293],
-                "stops": [
-                 {"at": 0, "color": {"type": "color", "value": [1, 1, 1, 0]}},
-                 {"at": 0.72, "color": {"type": "color", "value": [1, 1, 1, 0.5019607843137255]}},
-                 {"at": 1, "color": {"type": "color", "value": [1, 1, 1, 1]}}
-                ]
-               }
-              }
-             ]
-            }
-           },
-           {
-            "id": "msg-energy-run-second",
-            "type": "group",
-            "properties": {
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": -41.555, "unit": "dp"},
-             "top": {"type": "length", "value": -189.555, "unit": "dp"},
-             "width": {"type": "length", "value": 643.11, "unit": "dp"},
-             "height": {"type": "length", "value": 643.11, "unit": "dp"},
-             "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
-            },
-            "children": [
-             {
-              "id": "msg-energy-line-second",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 0, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 643.11, "unit": "dp"},
-               "height": {"type": "length", "value": 643.11, "unit": "dp"},
-               "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
-              },
-              "paths": [
-               {
-                "id": "line",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[49.211, 193.117]]},
-                 {"id": "p1", "op": "line", "points": [[56.867, 193.117]]},
-                 {"id": "p2", "op": "line", "points": [[73.867, 210.117]]},
-                 {"id": "p3", "op": "line", "points": [[448.93, 210.117]]},
-                 {"id": "p4", "op": "line", "points": [[465.93, 193.117]]},
-                 {"id": "p5", "op": "line", "points": [[580.899, 193.117]]},
-                 {"id": "p6", "op": "line", "points": [[593.899, 206.117]]},
-                 {"id": "p7", "op": "line", "points": [[593.899, 231.117]]},
-                 {"id": "p8", "op": "line", "points": [[597.899, 235.117]]},
-                 {"id": "p9", "op": "line", "points": [[597.899, 283.117]]},
-                 {"id": "p10", "op": "line", "points": [[593.899, 287.117]]},
-                 {"id": "p11", "op": "line", "points": [[593.899, 448.211]]},
-                 {"id": "p12", "op": "line", "points": [[535.899, 448.211]]},
-                 {"id": "p13", "op": "line", "points": [[529.899, 442.211]]},
-                 {"id": "p14", "op": "line", "points": [[453.899, 442.211]]},
-                 {"id": "p15", "op": "line", "points": [[447.899, 448.211]]},
-                 {"id": "p16", "op": "line", "points": [[87.211, 448.211]]},
-                 {"id": "p17", "op": "line", "points": [[49.211, 410.211]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.9333, 0.949, 0.6353, 0.9]}},
-                 "widthDp": 9.0,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                },
-                "blend": "additive"
-               }
-              ]
-             }
-            ],
-            "mask": {
-             "paths": [
-              {
-               "id": "second",
-               "commands": [
-                {"id": "p0", "op": "move", "points": [[321.555, 321.555]]},
-                {"id": "p1", "op": "line", "points": [[521.901, 597.307]]},
-                {"id": "p2", "op": "line", "points": [[426.883, 645.721]]},
-                {"id": "p3", "op": "line", "points": [[321.555, 662.403]]},
-                {"id": "close", "op": "close"}
-               ],
-               "fill": {
-                "type": "linear",
-                "from": [521.901, 597.307],
-                "to": [321.555, 662.403],
-                "stops": [
-                 {"at": 0, "color": {"type": "color", "value": [1, 1, 1, 0]}},
-                 {"at": 0.72, "color": {"type": "color", "value": [1, 1, 1, 0.5019607843137255]}},
-                 {"at": 1, "color": {"type": "color", "value": [1, 1, 1, 1]}}
-                ]
-               }
-              }
-             ]
-            }
-           }
-          ]
-         },
-         {
-          "id": "msg-frame",
-          "type": "vector",
-          "properties": {
-           "position": {"type": "keyword", "value": "absolute"},
-           "left": {"type": "length", "value": 0, "unit": "dp"},
-           "top": {"type": "length", "value": 0, "unit": "dp"},
-           "width": {"type": "length", "value": 560.0, "unit": "dp"},
-           "height": {"type": "length", "value": 264.0, "unit": "dp"},
-           "opacity": {"type": "number", "value": 0}
-          },
-          "paths": [
-           {
-            "id": "frame",
-            "commands": [
-             {"id": "p0", "op": "move", "points": [[7.656, 3.562]]},
-             {"id": "p1", "op": "line", "points": [[15.312, 3.562]]},
-             {"id": "p2", "op": "line", "points": [[32.312, 20.562]]},
-             {"id": "p3", "op": "line", "points": [[407.375, 20.562]]},
-             {"id": "p4", "op": "line", "points": [[424.375, 3.562]]},
-             {"id": "p5", "op": "line", "points": [[539.344, 3.562]]},
-             {"id": "p6", "op": "line", "points": [[552.344, 16.562]]},
-             {"id": "p7", "op": "line", "points": [[552.344, 41.562]]},
-             {"id": "p8", "op": "line", "points": [[556.344, 45.562]]},
-             {"id": "p9", "op": "line", "points": [[556.344, 93.562]]},
-             {"id": "p10", "op": "line", "points": [[552.344, 97.562]]},
-             {"id": "p11", "op": "line", "points": [[552.344, 258.656]]},
-             {"id": "p12", "op": "line", "points": [[494.344, 258.656]]},
-             {"id": "p13", "op": "line", "points": [[488.344, 252.656]]},
-             {"id": "p14", "op": "line", "points": [[412.344, 252.656]]},
-             {"id": "p15", "op": "line", "points": [[406.344, 258.656]]},
-             {"id": "p16", "op": "line", "points": [[45.656, 258.656]]},
-             {"id": "p17", "op": "line", "points": [[7.656, 220.656]]},
-             {"id": "close", "op": "close"}
-            ],
-            "fill": {"type": "solid", "color": {"type": "color", "value": [0, 0, 0, 0.7]}}
-           },
-           {
-            "id": "rim",
-            "commands": [
-             {"id": "p0", "op": "move", "points": [[7.656, 3.562]]},
-             {"id": "p1", "op": "line", "points": [[15.312, 3.562]]},
-             {"id": "p2", "op": "line", "points": [[32.312, 20.562]]},
-             {"id": "p3", "op": "line", "points": [[407.375, 20.562]]},
-             {"id": "p4", "op": "line", "points": [[424.375, 3.562]]},
-             {"id": "p5", "op": "line", "points": [[539.344, 3.562]]},
-             {"id": "p6", "op": "line", "points": [[552.344, 16.562]]},
-             {"id": "p7", "op": "line", "points": [[552.344, 41.562]]},
-             {"id": "p8", "op": "line", "points": [[556.344, 45.562]]},
-             {"id": "p9", "op": "line", "points": [[556.344, 93.562]]},
-             {"id": "p10", "op": "line", "points": [[552.344, 97.562]]},
-             {"id": "p11", "op": "line", "points": [[552.344, 258.656]]},
-             {"id": "p12", "op": "line", "points": [[494.344, 258.656]]},
-             {"id": "p13", "op": "line", "points": [[488.344, 252.656]]},
-             {"id": "p14", "op": "line", "points": [[412.344, 252.656]]},
-             {"id": "p15", "op": "line", "points": [[406.344, 258.656]]},
-             {"id": "p16", "op": "line", "points": [[45.656, 258.656]]},
-             {"id": "p17", "op": "line", "points": [[7.656, 220.656]]},
-             {"id": "close", "op": "close"}
-            ],
-            "stroke": {
-             "paint": {"type": "solid", "color": {"type": "color", "value": [0, 0, 0, 1]}},
-             "widthDp": 3.0,
-             "minimumPixels": 1,
-             "join": "miter",
-             "cap": "butt"
-            }
-           }
-          ],
-          "children": [
-           {
-            "id": "msg-tab",
-            "type": "vector",
-            "properties": {
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": 6.156, "unit": "dp"},
-             "top": {"type": "length", "value": 3.562, "unit": "dp"},
-             "width": {"type": "length", "value": 418.219, "unit": "dp"},
-             "height": {"type": "length", "value": 18.5, "unit": "dp"},
-             "pointer-events": {"type": "keyword", "value": "none"}
-            },
-            "paths": [
-             {
-              "id": "tab",
-              "commands": [
-               {"id": "p0", "op": "move", "points": [[0, 0]]},
-               {"id": "p1", "op": "line", "points": [[{"fraction": 1, "dp": -17.0}, 0]]},
-               {"id": "p2", "op": "line", "points": [[{"fraction": 1}, 17.0]]},
-               {"id": "p3", "op": "line", "points": [[{"fraction": 1}, 18.5]]},
-               {"id": "p4", "op": "line", "points": [[0, 18.5]]},
-               {"id": "close", "op": "close"}
-              ],
-              "fill": {"type": "solid", "color": {"type": "color", "value": [0, 0, 0, 1]}}
-             },
-             {
-              "id": "tab-rim",
-              "commands": [
-               {"id": "p0", "op": "move", "points": [[0, 0]]},
-               {"id": "p1", "op": "line", "points": [[{"fraction": 1, "dp": -17.0}, 0]]},
-               {"id": "p2", "op": "line", "points": [[{"fraction": 1}, 17.0]]}
-              ],
-              "stroke": {
                "paint": {"type": "solid", "color": {"type": "color", "value": [0, 0, 0, 1]}},
                "widthDp": 3.0,
                "minimumPixels": 1,
                "join": "miter",
                "cap": "butt"
               }
-             },
-             {
-              "id": "tab-mark",
-              "commands": [
-               {"id": "p0", "op": "move", "points": [[12.156, 6.25]]},
-               {"id": "p1", "op": "line", "points": [[18.156, 6.25]]},
-               {"id": "p2", "op": "line", "points": [[18.156, 12.25]]},
-               {"id": "close", "op": "close"}
-              ],
-              "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 0.9]}}
              }
-            ]
-           }
-          ]
-         },
-         {
-          "id": "msg-contents",
-          "type": "group",
-          "properties": {
-           "position": {"type": "keyword", "value": "absolute"},
-           "left": {"type": "length", "value": 0, "unit": "dp"},
-           "top": {"type": "length", "value": 0, "unit": "dp"},
-           "width": {"type": "length", "value": 100, "unit": "%"},
-           "height": {"type": "length", "value": 100, "unit": "%"},
-           "display": {"type": "keyword", "value": "none"}
-          },
-          "children": [
-           {
-            "id": "msg-title-outline",
-            "type": "group",
-            "properties": {
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": 29.312, "unit": "dp"},
-             "top": {"type": "length", "value": -4.0, "unit": "dp"},
-             "width": {"type": "length", "value": 381.062, "unit": "dp"},
-             "height": {"type": "length", "value": 30.0, "unit": "dp"},
-             "opacity": {"type": "number", "value": 0.85},
-             "pointer-events": {"type": "keyword", "value": "none"}
-            },
+            ],
             "children": [
              {
-              "id": "msg-title-outline-1",
-              "type": "text",
+              "id": "msg-tab",
+              "type": "vector",
               "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
                "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 2.0, "unit": "dp"},
-               "top": {"type": "length", "value": 3.0, "unit": "dp"},
-               "width": {"type": "length", "value": 375.062, "unit": "dp"},
-               "height": {"type": "length", "value": 24, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 24, "unit": "dp"},
-               "color": {"type": "color", "value": [0, 0, 0, 1]},
-               "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
-             },
-             {
-              "id": "msg-title-outline-2",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 4.0, "unit": "dp"},
-               "top": {"type": "length", "value": 3.0, "unit": "dp"},
-               "width": {"type": "length", "value": 375.062, "unit": "dp"},
-               "height": {"type": "length", "value": 24, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 24, "unit": "dp"},
-               "color": {"type": "color", "value": [0, 0, 0, 1]},
-               "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
-             },
-             {
-              "id": "msg-title-outline-3",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 3.0, "unit": "dp"},
-               "top": {"type": "length", "value": 2.0, "unit": "dp"},
-               "width": {"type": "length", "value": 375.062, "unit": "dp"},
-               "height": {"type": "length", "value": 24, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 24, "unit": "dp"},
-               "color": {"type": "color", "value": [0, 0, 0, 1]},
-               "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
-             },
-             {
-              "id": "msg-title-outline-4",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 3.0, "unit": "dp"},
-               "top": {"type": "length", "value": 4.0, "unit": "dp"},
-               "width": {"type": "length", "value": 375.062, "unit": "dp"},
-               "height": {"type": "length", "value": 24, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 24, "unit": "dp"},
-               "color": {"type": "color", "value": [0, 0, 0, 1]},
-               "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
-             },
-             {
-              "id": "msg-title-outline-5",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 2.293, "unit": "dp"},
-               "top": {"type": "length", "value": 2.293, "unit": "dp"},
-               "width": {"type": "length", "value": 375.062, "unit": "dp"},
-               "height": {"type": "length", "value": 24, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 24, "unit": "dp"},
-               "color": {"type": "color", "value": [0, 0, 0, 1]},
-               "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
-             },
-             {
-              "id": "msg-title-outline-6",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 3.707, "unit": "dp"},
-               "top": {"type": "length", "value": 2.293, "unit": "dp"},
-               "width": {"type": "length", "value": 375.062, "unit": "dp"},
-               "height": {"type": "length", "value": 24, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 24, "unit": "dp"},
-               "color": {"type": "color", "value": [0, 0, 0, 1]},
-               "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
-             },
-             {
-              "id": "msg-title-outline-7",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 2.293, "unit": "dp"},
-               "top": {"type": "length", "value": 3.707, "unit": "dp"},
-               "width": {"type": "length", "value": 375.062, "unit": "dp"},
-               "height": {"type": "length", "value": 24, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 24, "unit": "dp"},
-               "color": {"type": "color", "value": [0, 0, 0, 1]},
-               "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
-             },
-             {
-              "id": "msg-title-outline-8",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 3.707, "unit": "dp"},
-               "top": {"type": "length", "value": 3.707, "unit": "dp"},
-               "width": {"type": "length", "value": 375.062, "unit": "dp"},
-               "height": {"type": "length", "value": 24, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 24, "unit": "dp"},
-               "color": {"type": "color", "value": [0, 0, 0, 1]},
-               "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
-               "white-space": {"type": "keyword", "value": "nowrap"}
-              }
+               "left": {"type": "length", "value": 6.156, "unit": "dp"},
+               "top": {"type": "length", "value": 3.562, "unit": "dp"},
+               "width": {"type": "length", "value": 418.219, "unit": "dp"},
+               "height": {"type": "length", "value": 18.5, "unit": "dp"},
+               "pointer-events": {"type": "keyword", "value": "none"}
+              },
+              "paths": [
+               {
+                "id": "tab",
+                "commands": [
+                 {"id": "p0", "op": "move", "points": [[0, 0]]},
+                 {"id": "p1", "op": "line", "points": [[{"fraction": 1, "dp": -17.0}, 0]]},
+                 {"id": "p2", "op": "line", "points": [[{"fraction": 1}, 17.0]]},
+                 {"id": "p3", "op": "line", "points": [[{"fraction": 1}, 18.5]]},
+                 {"id": "p4", "op": "line", "points": [[0, 18.5]]},
+                 {"id": "close", "op": "close"}
+                ],
+                "fill": {"type": "solid", "color": {"type": "color", "value": [0, 0, 0, 1]}}
+               },
+               {
+                "id": "tab-rim",
+                "commands": [
+                 {"id": "p0", "op": "move", "points": [[0, 0]]},
+                 {"id": "p1", "op": "line", "points": [[{"fraction": 1, "dp": -17.0}, 0]]},
+                 {"id": "p2", "op": "line", "points": [[{"fraction": 1}, 17.0]]}
+                ],
+                "stroke": {
+                 "paint": {"type": "solid", "color": {"type": "color", "value": [0, 0, 0, 1]}},
+                 "widthDp": 3.0,
+                 "minimumPixels": 1,
+                 "join": "miter",
+                 "cap": "butt"
+                }
+               },
+               {
+                "id": "tab-mark",
+                "commands": [
+                 {"id": "p0", "op": "move", "points": [[12.156, 6.25]]},
+                 {"id": "p1", "op": "line", "points": [[18.156, 6.25]]},
+                 {"id": "p2", "op": "line", "points": [[18.156, 12.25]]},
+                 {"id": "close", "op": "close"}
+                ],
+                "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 0.9]}}
+               }
+              ]
              }
             ]
            },
            {
-            "id": "msg-title",
-            "type": "text",
-            "properties": {
-             "text": {"type": "text", "value": "#str_230030"},
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": 32.312, "unit": "dp"},
-             "top": {"type": "length", "value": -1.0, "unit": "dp"},
-             "width": {"type": "length", "value": 375.062, "unit": "dp"},
-             "height": {"type": "length", "value": 24, "unit": "dp"},
-             "font-family": {"type": "font", "value": "marine"},
-             "font-size": {"type": "length", "value": 20, "unit": "dp"},
-             "line-height": {"type": "length", "value": 24, "unit": "dp"},
-             "color": {"type": "color", "value": [1, 1, 1, 0.9]},
-             "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
-             "white-space": {"type": "keyword", "value": "nowrap"}
-            }
-           },
-           {
-            "id": "msg-body",
-            "type": "text",
-            "properties": {
-             "text": {"type": "text", "value": "#str_230030"},
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": 33.0, "unit": "dp"},
-             "top": {"type": "length", "value": 54.0, "unit": "dp"},
-             "width": {"type": "length", "value": 494.0, "unit": "dp"},
-             "height": {"type": "length", "value": 132.0, "unit": "dp"},
-             "font-family": {"type": "font", "value": "lowpixel"},
-             "font-size": {"type": "length", "value": 17, "unit": "dp"},
-             "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
-             "color": {"type": "color", "value": [1, 1, 1, 0.8]},
-             "white-space": {"type": "keyword", "value": "pre-wrap"},
-             "overflow": {"type": "keyword", "value": "hidden"}
-            }
-           },
-           {
-            "id": "msg-entry-rows",
+            "id": "msg-contents",
             "type": "group",
             "properties": {
              "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": 33.0, "unit": "dp"},
-             "top": {"type": "length", "value": 150.0, "unit": "dp"},
-             "width": {"type": "length", "value": 494.0, "unit": "dp"},
-             "height": {"type": "length", "value": 36.0, "unit": "dp"},
-             "display": {"type": "keyword", "value": "none"},
-             "flex-direction": {"type": "keyword", "value": "column"}
+             "left": {"type": "length", "value": 0, "unit": "dp"},
+             "top": {"type": "length", "value": 0, "unit": "dp"},
+             "width": {"type": "length", "value": 100, "unit": "%"},
+             "height": {"type": "length", "value": 100, "unit": "%"},
+             "display": {"type": "keyword", "value": "none"}
             },
             "children": [
              {
-              "id": "msg-entry",
+              "id": "msg-title-outline",
               "type": "group",
               "properties": {
-               "position": {"type": "keyword", "value": "relative"},
-               "display": {"type": "keyword", "value": "block"},
-               "width": {"type": "length", "value": 494.0, "unit": "dp"},
-               "height": {"type": "length", "value": 36.0, "unit": "dp"},
-               "opacity": {"type": "number", "value": 1},
-               "flex-shrink": {"type": "number", "value": 0}
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": 29.312, "unit": "dp"},
+               "top": {"type": "length", "value": -4.0, "unit": "dp"},
+               "width": {"type": "length", "value": 381.062, "unit": "dp"},
+               "height": {"type": "length", "value": 30.0, "unit": "dp"},
+               "opacity": {"type": "number", "value": 0.85},
+               "pointer-events": {"type": "keyword", "value": "none"}
               },
               "children": [
                {
-                "id": "msg-entry-plate",
-                "type": "vector",
+                "id": "msg-title-outline-1",
+                "type": "text",
                 "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
                  "position": {"type": "keyword", "value": "absolute"},
-                 "left": {"type": "length", "value": 0, "unit": "dp"},
-                 "top": {"type": "length", "value": 0, "unit": "dp"},
-                 "width": {"type": "length", "value": 100, "unit": "%"},
-                 "height": {"type": "length", "value": 100, "unit": "%"}
-                },
-                "paths": [
-                 {
-                  "id": "plate",
-                  "commands": [
-                   {"id": "p0", "op": "move", "points": [[6, 1]]},
-                   {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 1]]},
-                   {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1, "dp": -1}]]},
-                   {"id": "p3", "op": "line", "points": [[0, {"fraction": 1, "dp": -1}]]},
-                   {"id": "p4", "op": "line", "points": [[0, 7]]},
-                   {"id": "close", "op": "close"}
-                  ],
-                  "fill": {"type": "solid", "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.12]}},
-                  "stroke": {
-                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.32]}},
-                   "widthDp": 1,
-                   "minimumPixels": 1,
-                   "join": "miter",
-                   "cap": "butt"
-                  }
-                 }
-                ]
+                 "left": {"type": "length", "value": 2.0, "unit": "dp"},
+                 "top": {"type": "length", "value": 3.0, "unit": "dp"},
+                 "width": {"type": "length", "value": 375.062, "unit": "dp"},
+                 "height": {"type": "length", "value": 24, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 24, "unit": "dp"},
+                 "color": {"type": "color", "value": [0, 0, 0, 1]},
+                 "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
                },
                {
-                "id": "msg-entry-wash",
-                "type": "vector",
+                "id": "msg-title-outline-2",
+                "type": "text",
                 "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
                  "position": {"type": "keyword", "value": "absolute"},
-                 "left": {"type": "length", "value": 0, "unit": "dp"},
-                 "top": {"type": "length", "value": 0, "unit": "dp"},
-                 "width": {"type": "length", "value": 100, "unit": "%"},
-                 "height": {"type": "length", "value": 100, "unit": "%"},
-                 "opacity": {"type": "number", "value": 0}
-                },
-                "paths": [
-                 {
-                  "id": "wash",
-                  "commands": [
-                   {"id": "p0", "op": "move", "points": [[6, 1]]},
-                   {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 1]]},
-                   {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1, "dp": -1}]]},
-                   {"id": "p3", "op": "line", "points": [[0, {"fraction": 1, "dp": -1}]]},
-                   {"id": "p4", "op": "line", "points": [[0, 7]]},
-                   {"id": "close", "op": "close"}
-                  ],
-                  "fill": {
-                   "type": "linear",
-                   "from": [0, 0],
-                   "to": [{"fraction": 1}, 0],
-                   "stops": [
-                    {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.45]}},
-                    {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.1]}}
-                   ]
-                  }
-                 }
-                ]
+                 "left": {"type": "length", "value": 4.0, "unit": "dp"},
+                 "top": {"type": "length", "value": 3.0, "unit": "dp"},
+                 "width": {"type": "length", "value": 375.062, "unit": "dp"},
+                 "height": {"type": "length", "value": 24, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 24, "unit": "dp"},
+                 "color": {"type": "color", "value": [0, 0, 0, 1]},
+                 "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
                },
                {
-                "id": "msg-entry-focus",
-                "type": "vector",
+                "id": "msg-title-outline-3",
+                "type": "text",
                 "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
                  "position": {"type": "keyword", "value": "absolute"},
-                 "left": {"type": "length", "value": 0, "unit": "dp"},
-                 "top": {"type": "length", "value": 0, "unit": "dp"},
-                 "width": {"type": "length", "value": 4, "unit": "dp"},
-                 "height": {"type": "length", "value": 36.0, "unit": "dp"},
-                 "opacity": {"type": "number", "value": 0}
-                },
-                "paths": [
-                 {
-                  "id": "rail",
-                  "commands": [
-                   {"id": "p0", "op": "move", "points": [[0, 7]]},
-                   {"id": "p1", "op": "line", "points": [[6, 1]]},
-                   {"id": "p2", "op": "line", "points": [[6, 35.0]]},
-                   {"id": "p3", "op": "line", "points": [[0, 35.0]]},
-                   {"id": "close", "op": "close"}
-                  ],
-                  "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
-                 }
-                ]
+                 "left": {"type": "length", "value": 3.0, "unit": "dp"},
+                 "top": {"type": "length", "value": 2.0, "unit": "dp"},
+                 "width": {"type": "length", "value": 375.062, "unit": "dp"},
+                 "height": {"type": "length", "value": 24, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 24, "unit": "dp"},
+                 "color": {"type": "color", "value": [0, 0, 0, 1]},
+                 "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
                },
                {
-                "id": "msg-entry-viewport",
+                "id": "msg-title-outline-4",
+                "type": "text",
+                "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 3.0, "unit": "dp"},
+                 "top": {"type": "length", "value": 4.0, "unit": "dp"},
+                 "width": {"type": "length", "value": 375.062, "unit": "dp"},
+                 "height": {"type": "length", "value": 24, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 24, "unit": "dp"},
+                 "color": {"type": "color", "value": [0, 0, 0, 1]},
+                 "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
+               },
+               {
+                "id": "msg-title-outline-5",
+                "type": "text",
+                "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 2.293, "unit": "dp"},
+                 "top": {"type": "length", "value": 2.293, "unit": "dp"},
+                 "width": {"type": "length", "value": 375.062, "unit": "dp"},
+                 "height": {"type": "length", "value": 24, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 24, "unit": "dp"},
+                 "color": {"type": "color", "value": [0, 0, 0, 1]},
+                 "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
+               },
+               {
+                "id": "msg-title-outline-6",
+                "type": "text",
+                "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 3.707, "unit": "dp"},
+                 "top": {"type": "length", "value": 2.293, "unit": "dp"},
+                 "width": {"type": "length", "value": 375.062, "unit": "dp"},
+                 "height": {"type": "length", "value": 24, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 24, "unit": "dp"},
+                 "color": {"type": "color", "value": [0, 0, 0, 1]},
+                 "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
+               },
+               {
+                "id": "msg-title-outline-7",
+                "type": "text",
+                "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 2.293, "unit": "dp"},
+                 "top": {"type": "length", "value": 3.707, "unit": "dp"},
+                 "width": {"type": "length", "value": 375.062, "unit": "dp"},
+                 "height": {"type": "length", "value": 24, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 24, "unit": "dp"},
+                 "color": {"type": "color", "value": [0, 0, 0, 1]},
+                 "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
+               },
+               {
+                "id": "msg-title-outline-8",
+                "type": "text",
+                "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 3.707, "unit": "dp"},
+                 "top": {"type": "length", "value": 3.707, "unit": "dp"},
+                 "width": {"type": "length", "value": 375.062, "unit": "dp"},
+                 "height": {"type": "length", "value": 24, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 24, "unit": "dp"},
+                 "color": {"type": "color", "value": [0, 0, 0, 1]},
+                 "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
+                 "white-space": {"type": "keyword", "value": "nowrap"}
+                }
+               }
+              ]
+             },
+             {
+              "id": "msg-title",
+              "type": "text",
+              "properties": {
+               "text": {"type": "text", "value": "#str_230030"},
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": 32.312, "unit": "dp"},
+               "top": {"type": "length", "value": -1.0, "unit": "dp"},
+               "width": {"type": "length", "value": 375.062, "unit": "dp"},
+               "height": {"type": "length", "value": 24, "unit": "dp"},
+               "font-family": {"type": "font", "value": "marine"},
+               "font-size": {"type": "length", "value": 20, "unit": "dp"},
+               "line-height": {"type": "length", "value": 24, "unit": "dp"},
+               "color": {"type": "color", "value": [1, 1, 1, 0.9]},
+               "letter-spacing": {"type": "length", "value": -0.075, "unit": "em"},
+               "white-space": {"type": "keyword", "value": "nowrap"}
+              }
+             },
+             {
+              "id": "msg-body",
+              "type": "text",
+              "properties": {
+               "text": {"type": "text", "value": "#str_230030"},
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": 33.0, "unit": "dp"},
+               "top": {"type": "length", "value": 54.0, "unit": "dp"},
+               "width": {"type": "length", "value": 494.0, "unit": "dp"},
+               "height": {"type": "length", "value": 132.0, "unit": "dp"},
+               "font-family": {"type": "font", "value": "lowpixel"},
+               "font-size": {"type": "length", "value": 17, "unit": "dp"},
+               "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
+               "color": {"type": "color", "value": [1, 1, 1, 0.8]},
+               "white-space": {"type": "keyword", "value": "pre-wrap"},
+               "overflow": {"type": "keyword", "value": "hidden"}
+              }
+             },
+             {
+              "id": "msg-entry-rows",
+              "type": "group",
+              "properties": {
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": 33.0, "unit": "dp"},
+               "top": {"type": "length", "value": 150.0, "unit": "dp"},
+               "width": {"type": "length", "value": 494.0, "unit": "dp"},
+               "height": {"type": "length", "value": 36.0, "unit": "dp"},
+               "display": {"type": "keyword", "value": "none"},
+               "flex-direction": {"type": "keyword", "value": "column"}
+              },
+              "children": [
+               {
+                "id": "msg-entry",
                 "type": "group",
                 "properties": {
-                 "position": {"type": "keyword", "value": "absolute"},
-                 "left": {"type": "length", "value": 29, "unit": "dp"},
-                 "top": {"type": "length", "value": 7.0, "unit": "dp"},
-                 "width": {"type": "length", "value": 457.0, "unit": "dp"},
-                 "height": {"type": "length", "value": 22.0, "unit": "dp"},
+                 "position": {"type": "keyword", "value": "relative"},
                  "display": {"type": "keyword", "value": "block"},
-                 "overflow": {"type": "keyword", "value": "hidden"}
+                 "width": {"type": "length", "value": 494.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 36.0, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 1},
+                 "flex-shrink": {"type": "number", "value": 0}
                 },
                 "children": [
                  {
-                  "id": "msg-entry-field",
+                  "id": "msg-entry-plate",
                   "type": "vector",
                   "properties": {
                    "position": {"type": "keyword", "value": "absolute"},
                    "left": {"type": "length", "value": 0, "unit": "dp"},
                    "top": {"type": "length", "value": 0, "unit": "dp"},
                    "width": {"type": "length", "value": 100, "unit": "%"},
-                   "height": {"type": "length", "value": 100, "unit": "%"},
-                   "pointer-events": {"type": "keyword", "value": "none"}
+                   "height": {"type": "length", "value": 100, "unit": "%"}
                   },
                   "paths": [
                    {
-                    "id": "field",
+                    "id": "plate",
                     "commands": [
-                     {"id": "p0", "op": "move", "points": [[0, 0]]},
-                     {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-                     {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-                     {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+                     {"id": "p0", "op": "move", "points": [[6, 1]]},
+                     {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 1]]},
+                     {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1, "dp": -1}]]},
+                     {"id": "p3", "op": "line", "points": [[0, {"fraction": 1, "dp": -1}]]},
+                     {"id": "p4", "op": "line", "points": [[0, 7]]},
                      {"id": "close", "op": "close"}
                     ],
-                    "fill": {"type": "solid", "color": {"type": "color", "value": [0, 0, 0, 0.6]}},
+                    "fill": {"type": "solid", "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.12]}},
                     "stroke": {
-                     "paint": {"type": "solid", "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.45]}},
+                     "paint": {"type": "solid", "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.32]}},
                      "widthDp": 1,
                      "minimumPixels": 1,
                      "join": "miter",
@@ -2419,708 +2659,1392 @@
                   ]
                  },
                  {
-                  "id": "msg-entry-selection",
+                  "id": "msg-entry-wash",
                   "type": "vector",
                   "properties": {
                    "position": {"type": "keyword", "value": "absolute"},
                    "left": {"type": "length", "value": 0, "unit": "dp"},
                    "top": {"type": "length", "value": 0, "unit": "dp"},
-                   "width": {"type": "length", "value": 0, "unit": "dp"},
-                   "height": {"type": "length", "value": 22.0, "unit": "dp"},
-                   "display": {"type": "keyword", "value": "block"},
-                   "opacity": {"type": "number", "value": 1},
-                   "pointer-events": {"type": "keyword", "value": "none"}
+                   "width": {"type": "length", "value": 100, "unit": "%"},
+                   "height": {"type": "length", "value": 100, "unit": "%"},
+                   "opacity": {"type": "number", "value": 0}
                   },
                   "paths": [
                    {
-                    "id": "ink",
+                    "id": "wash",
                     "commands": [
-                     {"id": "p0", "op": "move", "points": [[0, 0]]},
-                     {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-                     {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-                     {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+                     {"id": "p0", "op": "move", "points": [[6, 1]]},
+                     {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 1]]},
+                     {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1, "dp": -1}]]},
+                     {"id": "p3", "op": "line", "points": [[0, {"fraction": 1, "dp": -1}]]},
+                     {"id": "p4", "op": "line", "points": [[0, 7]]},
                      {"id": "close", "op": "close"}
                     ],
-                    "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 0.4]}}
+                    "fill": {
+                     "type": "linear",
+                     "from": [0, 0],
+                     "to": [{"fraction": 1}, 0],
+                     "stops": [
+                      {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.45]}},
+                      {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.1]}}
+                     ]
+                    }
                    }
                   ]
                  },
                  {
-                  "id": "msg-entry-text",
-                  "type": "text",
-                  "properties": {
-                   "text": {"type": "text", "value": "#str_230030"},
-                   "position": {"type": "keyword", "value": "absolute"},
-                   "left": {"type": "length", "value": 6, "unit": "dp"},
-                   "top": {"type": "length", "value": 0, "unit": "dp"},
-                   "width": {"type": "length", "value": 4096, "unit": "dp"},
-                   "height": {"type": "length", "value": 22.0, "unit": "dp"},
-                   "font-family": {"type": "font", "value": "lowpixel"},
-                   "font-size": {"type": "length", "value": 15, "unit": "dp"},
-                   "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
-                   "color": {"type": "color", "value": [1.0, 0.7451, 0.1373, 1.0]},
-                   "white-space": {"type": "keyword", "value": "pre"},
-                   "text-align": {"type": "keyword", "value": "left"}
-                  }
-                 },
-                 {
-                  "id": "msg-entry-caret",
+                  "id": "msg-entry-focus",
                   "type": "vector",
                   "properties": {
                    "position": {"type": "keyword", "value": "absolute"},
                    "left": {"type": "length", "value": 0, "unit": "dp"},
                    "top": {"type": "length", "value": 0, "unit": "dp"},
-                   "width": {"type": "length", "value": 1, "unit": "dp"},
-                   "height": {"type": "length", "value": 22.0, "unit": "dp"},
-                   "display": {"type": "keyword", "value": "block"},
-                   "opacity": {"type": "number", "value": 1},
-                   "pointer-events": {"type": "keyword", "value": "none"}
+                   "width": {"type": "length", "value": 4, "unit": "dp"},
+                   "height": {"type": "length", "value": 36.0, "unit": "dp"},
+                   "opacity": {"type": "number", "value": 0}
                   },
                   "paths": [
                    {
-                    "id": "ink",
+                    "id": "rail",
                     "commands": [
-                     {"id": "p0", "op": "move", "points": [[0, 0]]},
-                     {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-                     {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-                     {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
-                     {"id": "close", "op": "close"}
-                    ],
-                    "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
-                   }
-                  ]
-                 },
-                 {
-                  "id": "msg-entry-composition",
-                  "type": "vector",
-                  "properties": {
-                   "position": {"type": "keyword", "value": "absolute"},
-                   "left": {"type": "length", "value": 0, "unit": "dp"},
-                   "top": {"type": "length", "value": 0, "unit": "dp"},
-                   "width": {"type": "length", "value": 0, "unit": "dp"},
-                   "height": {"type": "length", "value": 1, "unit": "dp"},
-                   "display": {"type": "keyword", "value": "block"},
-                   "opacity": {"type": "number", "value": 1},
-                   "pointer-events": {"type": "keyword", "value": "none"}
-                  },
-                  "paths": [
-                   {
-                    "id": "ink",
-                    "commands": [
-                     {"id": "p0", "op": "move", "points": [[0, 0]]},
-                     {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
-                     {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
-                     {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+                     {"id": "p0", "op": "move", "points": [[0, 7]]},
+                     {"id": "p1", "op": "line", "points": [[6, 1]]},
+                     {"id": "p2", "op": "line", "points": [[6, 35.0]]},
+                     {"id": "p3", "op": "line", "points": [[0, 35.0]]},
                      {"id": "close", "op": "close"}
                     ],
                     "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
                    }
                   ]
+                 },
+                 {
+                  "id": "msg-entry-viewport",
+                  "type": "group",
+                  "properties": {
+                   "position": {"type": "keyword", "value": "absolute"},
+                   "left": {"type": "length", "value": 29, "unit": "dp"},
+                   "top": {"type": "length", "value": 7.0, "unit": "dp"},
+                   "width": {"type": "length", "value": 457.0, "unit": "dp"},
+                   "height": {"type": "length", "value": 22.0, "unit": "dp"},
+                   "display": {"type": "keyword", "value": "block"},
+                   "overflow": {"type": "keyword", "value": "hidden"}
+                  },
+                  "children": [
+                   {
+                    "id": "msg-entry-field",
+                    "type": "vector",
+                    "properties": {
+                     "position": {"type": "keyword", "value": "absolute"},
+                     "left": {"type": "length", "value": 0, "unit": "dp"},
+                     "top": {"type": "length", "value": 0, "unit": "dp"},
+                     "width": {"type": "length", "value": 100, "unit": "%"},
+                     "height": {"type": "length", "value": 100, "unit": "%"},
+                     "pointer-events": {"type": "keyword", "value": "none"}
+                    },
+                    "paths": [
+                     {
+                      "id": "field",
+                      "commands": [
+                       {"id": "p0", "op": "move", "points": [[0, 0]]},
+                       {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+                       {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+                       {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+                       {"id": "close", "op": "close"}
+                      ],
+                      "fill": {"type": "solid", "color": {"type": "color", "value": [0, 0, 0, 0.6]}},
+                      "stroke": {
+                       "paint": {"type": "solid", "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.45]}},
+                       "widthDp": 1,
+                       "minimumPixels": 1,
+                       "join": "miter",
+                       "cap": "butt"
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "id": "msg-entry-selection",
+                    "type": "vector",
+                    "properties": {
+                     "position": {"type": "keyword", "value": "absolute"},
+                     "left": {"type": "length", "value": 0, "unit": "dp"},
+                     "top": {"type": "length", "value": 0, "unit": "dp"},
+                     "width": {"type": "length", "value": 0, "unit": "dp"},
+                     "height": {"type": "length", "value": 22.0, "unit": "dp"},
+                     "display": {"type": "keyword", "value": "block"},
+                     "opacity": {"type": "number", "value": 1},
+                     "pointer-events": {"type": "keyword", "value": "none"}
+                    },
+                    "paths": [
+                     {
+                      "id": "ink",
+                      "commands": [
+                       {"id": "p0", "op": "move", "points": [[0, 0]]},
+                       {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+                       {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+                       {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+                       {"id": "close", "op": "close"}
+                      ],
+                      "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 0.4]}}
+                     }
+                    ]
+                   },
+                   {
+                    "id": "msg-entry-text",
+                    "type": "text",
+                    "properties": {
+                     "text": {"type": "text", "value": "#str_230030"},
+                     "position": {"type": "keyword", "value": "absolute"},
+                     "left": {"type": "length", "value": 6, "unit": "dp"},
+                     "top": {"type": "length", "value": 0, "unit": "dp"},
+                     "width": {"type": "length", "value": 4096, "unit": "dp"},
+                     "height": {"type": "length", "value": 22.0, "unit": "dp"},
+                     "font-family": {"type": "font", "value": "lowpixel"},
+                     "font-size": {"type": "length", "value": 15, "unit": "dp"},
+                     "line-height": {"type": "length", "value": 22.0, "unit": "dp"},
+                     "color": {"type": "color", "value": [1.0, 0.7451, 0.1373, 1.0]},
+                     "white-space": {"type": "keyword", "value": "pre"},
+                     "text-align": {"type": "keyword", "value": "left"}
+                    }
+                   },
+                   {
+                    "id": "msg-entry-caret",
+                    "type": "vector",
+                    "properties": {
+                     "position": {"type": "keyword", "value": "absolute"},
+                     "left": {"type": "length", "value": 0, "unit": "dp"},
+                     "top": {"type": "length", "value": 0, "unit": "dp"},
+                     "width": {"type": "length", "value": 1, "unit": "dp"},
+                     "height": {"type": "length", "value": 22.0, "unit": "dp"},
+                     "display": {"type": "keyword", "value": "block"},
+                     "opacity": {"type": "number", "value": 1},
+                     "pointer-events": {"type": "keyword", "value": "none"}
+                    },
+                    "paths": [
+                     {
+                      "id": "ink",
+                      "commands": [
+                       {"id": "p0", "op": "move", "points": [[0, 0]]},
+                       {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+                       {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+                       {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+                       {"id": "close", "op": "close"}
+                      ],
+                      "fill": {"type": "solid", "color": {"type": "color", "value": [1, 1, 1, 1]}}
+                     }
+                    ]
+                   },
+                   {
+                    "id": "msg-entry-composition",
+                    "type": "vector",
+                    "properties": {
+                     "position": {"type": "keyword", "value": "absolute"},
+                     "left": {"type": "length", "value": 0, "unit": "dp"},
+                     "top": {"type": "length", "value": 0, "unit": "dp"},
+                     "width": {"type": "length", "value": 0, "unit": "dp"},
+                     "height": {"type": "length", "value": 1, "unit": "dp"},
+                     "display": {"type": "keyword", "value": "block"},
+                     "opacity": {"type": "number", "value": 1},
+                     "pointer-events": {"type": "keyword", "value": "none"}
+                    },
+                    "paths": [
+                     {
+                      "id": "ink",
+                      "commands": [
+                       {"id": "p0", "op": "move", "points": [[0, 0]]},
+                       {"id": "p1", "op": "line", "points": [[{"fraction": 1}, 0]]},
+                       {"id": "p2", "op": "line", "points": [[{"fraction": 1}, {"fraction": 1}]]},
+                       {"id": "p3", "op": "line", "points": [[0, {"fraction": 1}]]},
+                       {"id": "close", "op": "close"}
+                      ],
+                      "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "id": "msg-entry-validation",
+                  "type": "text",
+                  "properties": {
+                   "text": {"type": "text", "value": "#str_230030"},
+                   "position": {"type": "keyword", "value": "absolute"},
+                   "left": {"type": "length", "value": 21, "unit": "dp"},
+                   "top": {"type": "length", "value": 37.0, "unit": "dp"},
+                   "width": {"type": "length", "value": 461.0, "unit": "dp"},
+                   "height": {"type": "length", "value": 16, "unit": "dp"},
+                   "font-family": {"type": "font", "value": "lowpixel"},
+                   "font-size": {"type": "length", "value": 13, "unit": "dp"},
+                   "line-height": {"type": "length", "value": 16, "unit": "dp"},
+                   "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]},
+                   "white-space": {"type": "keyword", "value": "nowrap"},
+                   "overflow": {"type": "keyword", "value": "hidden"},
+                   "display": {"type": "keyword", "value": "none"}
+                  }
+                 }
+                ],
+                "control": {
+                 "role": "text",
+                 "label": "#str_04321",
+                 "action": "enter.msg-entry",
+                 "value": {"state": "str_entry"},
+                 "maxBytes": 63,
+                 "allowEmpty": true,
+                 "parts": {
+                  "viewport": "msg-entry-viewport",
+                  "text": "msg-entry-text",
+                  "selection": "msg-entry-selection",
+                  "caret": "msg-entry-caret",
+                  "composition": "msg-entry-composition",
+                  "validation": "msg-entry-validation"
+                 },
+                 "states": {
+                  "default": "msg-entry.default",
+                  "hover": "msg-entry.hover",
+                  "focus": "msg-entry.focus",
+                  "pressed": "msg-entry.focus",
+                  "disabled": "msg-entry.default"
+                 }
+                }
+               }
+              ]
+             },
+             {
+              "id": "msg_mid",
+              "type": "group",
+              "properties": {
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": 180.0, "unit": "dp"},
+               "top": {"type": "length", "value": 204.0, "unit": "dp"},
+               "width": {"type": "length", "value": 200.0, "unit": "dp"},
+               "height": {"type": "length", "value": 45, "unit": "dp"},
+               "display": {"type": "keyword", "value": "none"}
+              },
+              "children": [
+               {
+                "id": "msg_mid-plate",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 0, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 200.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 45, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0.4}
+                },
+                "paths": [
+                 {
+                  "id": "fill",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0, 5.0]]},
+                   {"id": "p1", "op": "line", "points": [[200.0, 5.0]]},
+                   {"id": "p2", "op": "line", "points": [[200.0, 40.0]]},
+                   {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
+                   {"id": "p4", "op": "line", "points": [[0, 20.0]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "fill": {
+                   "type": "linear",
+                   "from": [0, 0],
+                   "to": [200.0, 0],
+                   "stops": [
+                    {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
+                    {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
+                    {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
+                   ]
+                  }
+                 },
+                 {
+                  "id": "rail",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
+                   {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
+                   {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
+                   {"id": "p3", "op": "line", "points": [[200.0, 39.25]]}
+                  ],
+                  "stroke": {
+                   "paint": {
+                    "type": "linear",
+                    "from": [0, 0],
+                    "to": [200.0, 0],
+                    "stops": [
+                     {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
+                     {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
+                     {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
+                    ]
+                   },
+                   "widthDp": 1.5,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
                  }
                 ]
                },
                {
-                "id": "msg-entry-validation",
+                "id": "msg_mid-focus",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 0, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 200.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 45, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0}
+                },
+                "paths": [
+                 {
+                  "id": "inset",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
+                   {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
+                   {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
+                   {"id": "p3", "op": "line", "points": [[180.0, 36.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
+                   "widthDp": 1.2,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "msg_mid-marker",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 14, "unit": "dp"},
+                 "top": {"type": "length", "value": 14, "unit": "dp"},
+                 "width": {"type": "length", "value": 8, "unit": "dp"},
+                 "height": {"type": "length", "value": 8, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0.4}
+                },
+                "paths": [
+                 {
+                  "id": "mark",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0, 0]]},
+                   {"id": "p1", "op": "line", "points": [[8, 0]]},
+                   {"id": "p2", "op": "line", "points": [[8, 8]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [0.5647, 0.6039, 0.2863, 1.0]}}
+                 }
+                ]
+               },
+               {
+                "id": "msg_mid-marker-hot",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 14, "unit": "dp"},
+                 "top": {"type": "length", "value": 14, "unit": "dp"},
+                 "width": {"type": "length", "value": 8, "unit": "dp"},
+                 "height": {"type": "length", "value": 8, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0}
+                },
+                "paths": [
+                 {
+                  "id": "mark",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0, 0]]},
+                   {"id": "p1", "op": "line", "points": [[8, 0]]},
+                   {"id": "p2", "op": "line", "points": [[8, 8]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+                 }
+                ]
+               },
+               {
+                "id": "msg_mid-label",
                 "type": "text",
                 "properties": {
                  "text": {"type": "text", "value": "#str_230030"},
                  "position": {"type": "keyword", "value": "absolute"},
-                 "left": {"type": "length", "value": 21, "unit": "dp"},
-                 "top": {"type": "length", "value": 37.0, "unit": "dp"},
-                 "width": {"type": "length", "value": 461.0, "unit": "dp"},
-                 "height": {"type": "length", "value": 16, "unit": "dp"},
-                 "font-family": {"type": "font", "value": "lowpixel"},
-                 "font-size": {"type": "length", "value": 13, "unit": "dp"},
-                 "line-height": {"type": "length", "value": 16, "unit": "dp"},
-                 "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]},
+                 "left": {"type": "length", "value": 26, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 170.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 45, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 45, "unit": "dp"},
+                 "color": {"type": "color", "value": [1, 1, 1, 0.8]},
                  "white-space": {"type": "keyword", "value": "nowrap"},
-                 "overflow": {"type": "keyword", "value": "hidden"},
-                 "display": {"type": "keyword", "value": "none"}
+                 "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
                 }
                }
               ],
               "control": {
-               "role": "text",
-               "label": "#str_04321",
-               "action": "enter.msg-entry",
-               "value": {"state": "str_entry"},
-               "maxBytes": 63,
-               "allowEmpty": true,
-               "parts": {
-                "viewport": "msg-entry-viewport",
-                "text": "msg-entry-text",
-                "selection": "msg-entry-selection",
-                "caret": "msg-entry-caret",
-                "composition": "msg-entry-composition",
-                "validation": "msg-entry-validation"
-               },
+               "role": "button",
+               "label": "#str_230030",
                "states": {
-                "default": "msg-entry.default",
-                "hover": "msg-entry.hover",
-                "focus": "msg-entry.focus",
-                "pressed": "msg-entry.focus",
-                "disabled": "msg-entry.default"
+                "default": "msg_mid.default",
+                "hover": "msg_mid.hover",
+                "focus": "msg_mid.focus",
+                "pressed": "msg_mid.pressed",
+                "disabled": "msg_mid.disabled"
+               },
+               "event": "msgPickMid"
+              }
+             },
+             {
+              "id": "msg_yes",
+              "type": "group",
+              "properties": {
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": 30, "unit": "dp"},
+               "top": {"type": "length", "value": 204.0, "unit": "dp"},
+               "width": {"type": "length", "value": 200.0, "unit": "dp"},
+               "height": {"type": "length", "value": 45, "unit": "dp"},
+               "display": {"type": "keyword", "value": "none"}
+              },
+              "children": [
+               {
+                "id": "msg_yes-plate",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 0, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 200.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 45, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0.4}
+                },
+                "paths": [
+                 {
+                  "id": "fill",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0, 5.0]]},
+                   {"id": "p1", "op": "line", "points": [[200.0, 5.0]]},
+                   {"id": "p2", "op": "line", "points": [[200.0, 40.0]]},
+                   {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
+                   {"id": "p4", "op": "line", "points": [[0, 20.0]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "fill": {
+                   "type": "linear",
+                   "from": [0, 0],
+                   "to": [200.0, 0],
+                   "stops": [
+                    {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
+                    {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
+                    {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
+                   ]
+                  }
+                 },
+                 {
+                  "id": "rail",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
+                   {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
+                   {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
+                   {"id": "p3", "op": "line", "points": [[200.0, 39.25]]}
+                  ],
+                  "stroke": {
+                   "paint": {
+                    "type": "linear",
+                    "from": [0, 0],
+                    "to": [200.0, 0],
+                    "stops": [
+                     {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
+                     {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
+                     {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
+                    ]
+                   },
+                   "widthDp": 1.5,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "msg_yes-focus",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 0, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 200.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 45, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0}
+                },
+                "paths": [
+                 {
+                  "id": "inset",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
+                   {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
+                   {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
+                   {"id": "p3", "op": "line", "points": [[180.0, 36.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
+                   "widthDp": 1.2,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "msg_yes-marker",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 14, "unit": "dp"},
+                 "top": {"type": "length", "value": 14, "unit": "dp"},
+                 "width": {"type": "length", "value": 8, "unit": "dp"},
+                 "height": {"type": "length", "value": 8, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0.4}
+                },
+                "paths": [
+                 {
+                  "id": "mark",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0, 0]]},
+                   {"id": "p1", "op": "line", "points": [[8, 0]]},
+                   {"id": "p2", "op": "line", "points": [[8, 8]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [0.5647, 0.6039, 0.2863, 1.0]}}
+                 }
+                ]
+               },
+               {
+                "id": "msg_yes-marker-hot",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 14, "unit": "dp"},
+                 "top": {"type": "length", "value": 14, "unit": "dp"},
+                 "width": {"type": "length", "value": 8, "unit": "dp"},
+                 "height": {"type": "length", "value": 8, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0}
+                },
+                "paths": [
+                 {
+                  "id": "mark",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0, 0]]},
+                   {"id": "p1", "op": "line", "points": [[8, 0]]},
+                   {"id": "p2", "op": "line", "points": [[8, 8]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+                 }
+                ]
+               },
+               {
+                "id": "msg_yes-label",
+                "type": "text",
+                "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 26, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 170.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 45, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 45, "unit": "dp"},
+                 "color": {"type": "color", "value": [1, 1, 1, 0.8]},
+                 "white-space": {"type": "keyword", "value": "nowrap"},
+                 "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
+                }
                }
+              ],
+              "control": {
+               "role": "button",
+               "label": "#str_230030",
+               "states": {
+                "default": "msg_yes.default",
+                "hover": "msg_yes.hover",
+                "focus": "msg_yes.focus",
+                "pressed": "msg_yes.pressed",
+                "disabled": "msg_yes.disabled"
+               },
+               "event": "msgPickLeft",
+               "navigation": {"left": "msg_no"}
+              }
+             },
+             {
+              "id": "msg_no",
+              "type": "group",
+              "properties": {
+               "position": {"type": "keyword", "value": "absolute"},
+               "left": {"type": "length", "value": 327.0, "unit": "dp"},
+               "top": {"type": "length", "value": 204.0, "unit": "dp"},
+               "width": {"type": "length", "value": 200.0, "unit": "dp"},
+               "height": {"type": "length", "value": 45, "unit": "dp"},
+               "display": {"type": "keyword", "value": "none"}
+              },
+              "children": [
+               {
+                "id": "msg_no-plate",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 0, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 200.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 45, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0.4}
+                },
+                "paths": [
+                 {
+                  "id": "fill",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0, 5.0]]},
+                   {"id": "p1", "op": "line", "points": [[200.0, 5.0]]},
+                   {"id": "p2", "op": "line", "points": [[200.0, 40.0]]},
+                   {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
+                   {"id": "p4", "op": "line", "points": [[0, 20.0]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "fill": {
+                   "type": "linear",
+                   "from": [0, 0],
+                   "to": [200.0, 0],
+                   "stops": [
+                    {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
+                    {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
+                    {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
+                   ]
+                  }
+                 },
+                 {
+                  "id": "rail",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
+                   {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
+                   {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
+                   {"id": "p3", "op": "line", "points": [[200.0, 39.25]]}
+                  ],
+                  "stroke": {
+                   "paint": {
+                    "type": "linear",
+                    "from": [0, 0],
+                    "to": [200.0, 0],
+                    "stops": [
+                     {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
+                     {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
+                     {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
+                    ]
+                   },
+                   "widthDp": 1.5,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "msg_no-focus",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 0, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 200.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 45, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0}
+                },
+                "paths": [
+                 {
+                  "id": "inset",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
+                   {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
+                   {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
+                   {"id": "p3", "op": "line", "points": [[180.0, 36.5]]}
+                  ],
+                  "stroke": {
+                   "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
+                   "widthDp": 1.2,
+                   "minimumPixels": 1,
+                   "join": "miter",
+                   "cap": "butt"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "msg_no-marker",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 14, "unit": "dp"},
+                 "top": {"type": "length", "value": 14, "unit": "dp"},
+                 "width": {"type": "length", "value": 8, "unit": "dp"},
+                 "height": {"type": "length", "value": 8, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0.4}
+                },
+                "paths": [
+                 {
+                  "id": "mark",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0, 0]]},
+                   {"id": "p1", "op": "line", "points": [[8, 0]]},
+                   {"id": "p2", "op": "line", "points": [[8, 8]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [0.5647, 0.6039, 0.2863, 1.0]}}
+                 }
+                ]
+               },
+               {
+                "id": "msg_no-marker-hot",
+                "type": "vector",
+                "properties": {
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 14, "unit": "dp"},
+                 "top": {"type": "length", "value": 14, "unit": "dp"},
+                 "width": {"type": "length", "value": 8, "unit": "dp"},
+                 "height": {"type": "length", "value": 8, "unit": "dp"},
+                 "opacity": {"type": "number", "value": 0}
+                },
+                "paths": [
+                 {
+                  "id": "mark",
+                  "commands": [
+                   {"id": "p0", "op": "move", "points": [[0, 0]]},
+                   {"id": "p1", "op": "line", "points": [[8, 0]]},
+                   {"id": "p2", "op": "line", "points": [[8, 8]]},
+                   {"id": "close", "op": "close"}
+                  ],
+                  "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
+                 }
+                ]
+               },
+               {
+                "id": "msg_no-label",
+                "type": "text",
+                "properties": {
+                 "text": {"type": "text", "value": "#str_230030"},
+                 "position": {"type": "keyword", "value": "absolute"},
+                 "left": {"type": "length", "value": 26, "unit": "dp"},
+                 "top": {"type": "length", "value": 0, "unit": "dp"},
+                 "width": {"type": "length", "value": 170.0, "unit": "dp"},
+                 "height": {"type": "length", "value": 45, "unit": "dp"},
+                 "font-family": {"type": "font", "value": "marine"},
+                 "font-size": {"type": "length", "value": 20, "unit": "dp"},
+                 "line-height": {"type": "length", "value": 45, "unit": "dp"},
+                 "color": {"type": "color", "value": [1, 1, 1, 0.8]},
+                 "white-space": {"type": "keyword", "value": "nowrap"},
+                 "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
+                }
+               }
+              ],
+              "control": {
+               "role": "button",
+               "label": "#str_230030",
+               "states": {
+                "default": "msg_no.default",
+                "hover": "msg_no.hover",
+                "focus": "msg_no.focus",
+                "pressed": "msg_no.pressed",
+                "disabled": "msg_no.disabled"
+               },
+               "event": "msgPickRight",
+               "navigation": {"right": "msg_yes"}
               }
              }
             ]
-           },
-           {
-            "id": "msg_mid",
-            "type": "group",
-            "properties": {
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": 180.0, "unit": "dp"},
-             "top": {"type": "length", "value": 204.0, "unit": "dp"},
-             "width": {"type": "length", "value": 200.0, "unit": "dp"},
-             "height": {"type": "length", "value": 45, "unit": "dp"},
-             "display": {"type": "keyword", "value": "none"}
-            },
-            "children": [
-             {
-              "id": "msg_mid-plate",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 0, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 200.0, "unit": "dp"},
-               "height": {"type": "length", "value": 45, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0.4}
-              },
-              "paths": [
-               {
-                "id": "fill",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0, 5.0]]},
-                 {"id": "p1", "op": "line", "points": [[200.0, 5.0]]},
-                 {"id": "p2", "op": "line", "points": [[200.0, 40.0]]},
-                 {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
-                 {"id": "p4", "op": "line", "points": [[0, 20.0]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "fill": {
-                 "type": "linear",
-                 "from": [0, 0],
-                 "to": [200.0, 0],
-                 "stops": [
-                  {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
-                  {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
-                  {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
-                 ]
-                }
-               },
-               {
-                "id": "rail",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
-                 {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
-                 {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
-                 {"id": "p3", "op": "line", "points": [[200.0, 39.25]]}
-                ],
-                "stroke": {
-                 "paint": {
-                  "type": "linear",
-                  "from": [0, 0],
-                  "to": [200.0, 0],
-                  "stops": [
-                   {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
-                   {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
-                   {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
-                  ]
-                 },
-                 "widthDp": 1.5,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "msg_mid-focus",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 0, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 200.0, "unit": "dp"},
-               "height": {"type": "length", "value": 45, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0}
-              },
-              "paths": [
-               {
-                "id": "inset",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
-                 {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
-                 {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
-                 {"id": "p3", "op": "line", "points": [[180.0, 36.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
-                 "widthDp": 1.2,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "msg_mid-marker",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 14, "unit": "dp"},
-               "top": {"type": "length", "value": 14, "unit": "dp"},
-               "width": {"type": "length", "value": 8, "unit": "dp"},
-               "height": {"type": "length", "value": 8, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0.4}
-              },
-              "paths": [
-               {
-                "id": "mark",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0, 0]]},
-                 {"id": "p1", "op": "line", "points": [[8, 0]]},
-                 {"id": "p2", "op": "line", "points": [[8, 8]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [0.5647, 0.6039, 0.2863, 1.0]}}
-               }
-              ]
-             },
-             {
-              "id": "msg_mid-marker-hot",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 14, "unit": "dp"},
-               "top": {"type": "length", "value": 14, "unit": "dp"},
-               "width": {"type": "length", "value": 8, "unit": "dp"},
-               "height": {"type": "length", "value": 8, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0}
-              },
-              "paths": [
-               {
-                "id": "mark",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0, 0]]},
-                 {"id": "p1", "op": "line", "points": [[8, 0]]},
-                 {"id": "p2", "op": "line", "points": [[8, 8]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
-               }
-              ]
-             },
-             {
-              "id": "msg_mid-label",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 26, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 170.0, "unit": "dp"},
-               "height": {"type": "length", "value": 45, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 45, "unit": "dp"},
-               "color": {"type": "color", "value": [1, 1, 1, 0.8]},
-               "white-space": {"type": "keyword", "value": "nowrap"},
-               "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
-              }
-             }
-            ],
-            "control": {
-             "role": "button",
-             "label": "#str_230030",
-             "states": {
-              "default": "msg_mid.default",
-              "hover": "msg_mid.hover",
-              "focus": "msg_mid.focus",
-              "pressed": "msg_mid.pressed",
-              "disabled": "msg_mid.disabled"
-             },
-             "event": "msgPickMid"
-            }
-           },
-           {
-            "id": "msg_yes",
-            "type": "group",
-            "properties": {
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": 30, "unit": "dp"},
-             "top": {"type": "length", "value": 204.0, "unit": "dp"},
-             "width": {"type": "length", "value": 200.0, "unit": "dp"},
-             "height": {"type": "length", "value": 45, "unit": "dp"},
-             "display": {"type": "keyword", "value": "none"}
-            },
-            "children": [
-             {
-              "id": "msg_yes-plate",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 0, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 200.0, "unit": "dp"},
-               "height": {"type": "length", "value": 45, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0.4}
-              },
-              "paths": [
-               {
-                "id": "fill",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0, 5.0]]},
-                 {"id": "p1", "op": "line", "points": [[200.0, 5.0]]},
-                 {"id": "p2", "op": "line", "points": [[200.0, 40.0]]},
-                 {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
-                 {"id": "p4", "op": "line", "points": [[0, 20.0]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "fill": {
-                 "type": "linear",
-                 "from": [0, 0],
-                 "to": [200.0, 0],
-                 "stops": [
-                  {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
-                  {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
-                  {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
-                 ]
-                }
-               },
-               {
-                "id": "rail",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
-                 {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
-                 {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
-                 {"id": "p3", "op": "line", "points": [[200.0, 39.25]]}
-                ],
-                "stroke": {
-                 "paint": {
-                  "type": "linear",
-                  "from": [0, 0],
-                  "to": [200.0, 0],
-                  "stops": [
-                   {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
-                   {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
-                   {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
-                  ]
-                 },
-                 "widthDp": 1.5,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "msg_yes-focus",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 0, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 200.0, "unit": "dp"},
-               "height": {"type": "length", "value": 45, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0}
-              },
-              "paths": [
-               {
-                "id": "inset",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
-                 {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
-                 {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
-                 {"id": "p3", "op": "line", "points": [[180.0, 36.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
-                 "widthDp": 1.2,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "msg_yes-marker",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 14, "unit": "dp"},
-               "top": {"type": "length", "value": 14, "unit": "dp"},
-               "width": {"type": "length", "value": 8, "unit": "dp"},
-               "height": {"type": "length", "value": 8, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0.4}
-              },
-              "paths": [
-               {
-                "id": "mark",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0, 0]]},
-                 {"id": "p1", "op": "line", "points": [[8, 0]]},
-                 {"id": "p2", "op": "line", "points": [[8, 8]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [0.5647, 0.6039, 0.2863, 1.0]}}
-               }
-              ]
-             },
-             {
-              "id": "msg_yes-marker-hot",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 14, "unit": "dp"},
-               "top": {"type": "length", "value": 14, "unit": "dp"},
-               "width": {"type": "length", "value": 8, "unit": "dp"},
-               "height": {"type": "length", "value": 8, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0}
-              },
-              "paths": [
-               {
-                "id": "mark",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0, 0]]},
-                 {"id": "p1", "op": "line", "points": [[8, 0]]},
-                 {"id": "p2", "op": "line", "points": [[8, 8]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
-               }
-              ]
-             },
-             {
-              "id": "msg_yes-label",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 26, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 170.0, "unit": "dp"},
-               "height": {"type": "length", "value": 45, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 45, "unit": "dp"},
-               "color": {"type": "color", "value": [1, 1, 1, 0.8]},
-               "white-space": {"type": "keyword", "value": "nowrap"},
-               "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
-              }
-             }
-            ],
-            "control": {
-             "role": "button",
-             "label": "#str_230030",
-             "states": {
-              "default": "msg_yes.default",
-              "hover": "msg_yes.hover",
-              "focus": "msg_yes.focus",
-              "pressed": "msg_yes.pressed",
-              "disabled": "msg_yes.disabled"
-             },
-             "event": "msgPickLeft",
-             "navigation": {"left": "msg_no"}
-            }
-           },
-           {
-            "id": "msg_no",
-            "type": "group",
-            "properties": {
-             "position": {"type": "keyword", "value": "absolute"},
-             "left": {"type": "length", "value": 327.0, "unit": "dp"},
-             "top": {"type": "length", "value": 204.0, "unit": "dp"},
-             "width": {"type": "length", "value": 200.0, "unit": "dp"},
-             "height": {"type": "length", "value": 45, "unit": "dp"},
-             "display": {"type": "keyword", "value": "none"}
-            },
-            "children": [
-             {
-              "id": "msg_no-plate",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 0, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 200.0, "unit": "dp"},
-               "height": {"type": "length", "value": 45, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0.4}
-              },
-              "paths": [
-               {
-                "id": "fill",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0, 5.0]]},
-                 {"id": "p1", "op": "line", "points": [[200.0, 5.0]]},
-                 {"id": "p2", "op": "line", "points": [[200.0, 40.0]]},
-                 {"id": "p3", "op": "line", "points": [[20.0, 40.0]]},
-                 {"id": "p4", "op": "line", "points": [[0, 20.0]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "fill": {
-                 "type": "linear",
-                 "from": [0, 0],
-                 "to": [200.0, 0],
-                 "stops": [
-                  {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
-                  {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0.49]}},
-                  {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
-                 ]
-                }
-               },
-               {
-                "id": "rail",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0.75, 5.0]]},
-                 {"id": "p1", "op": "line", "points": [[0.75, 20.0]]},
-                 {"id": "p2", "op": "line", "points": [[20.0, 39.25]]},
-                 {"id": "p3", "op": "line", "points": [[200.0, 39.25]]}
-                ],
-                "stroke": {
-                 "paint": {
-                  "type": "linear",
-                  "from": [0, 0],
-                  "to": [200.0, 0],
-                  "stops": [
-                   {"at": 0, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
-                   {"at": 0.33, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 1.0]}},
-                   {"at": 1, "color": {"type": "color", "value": [0.5451, 0.5882, 0.2941, 0]}}
-                  ]
-                 },
-                 "widthDp": 1.5,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "msg_no-focus",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 0, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 200.0, "unit": "dp"},
-               "height": {"type": "length", "value": 45, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0}
-              },
-              "paths": [
-               {
-                "id": "inset",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[3.5, 8.0]]},
-                 {"id": "p1", "op": "line", "points": [[3.5, 21.5]]},
-                 {"id": "p2", "op": "line", "points": [[21.5, 36.5]]},
-                 {"id": "p3", "op": "line", "points": [[180.0, 36.5]]}
-                ],
-                "stroke": {
-                 "paint": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}},
-                 "widthDp": 1.2,
-                 "minimumPixels": 1,
-                 "join": "miter",
-                 "cap": "butt"
-                }
-               }
-              ]
-             },
-             {
-              "id": "msg_no-marker",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 14, "unit": "dp"},
-               "top": {"type": "length", "value": 14, "unit": "dp"},
-               "width": {"type": "length", "value": 8, "unit": "dp"},
-               "height": {"type": "length", "value": 8, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0.4}
-              },
-              "paths": [
-               {
-                "id": "mark",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0, 0]]},
-                 {"id": "p1", "op": "line", "points": [[8, 0]]},
-                 {"id": "p2", "op": "line", "points": [[8, 8]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [0.5647, 0.6039, 0.2863, 1.0]}}
-               }
-              ]
-             },
-             {
-              "id": "msg_no-marker-hot",
-              "type": "vector",
-              "properties": {
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 14, "unit": "dp"},
-               "top": {"type": "length", "value": 14, "unit": "dp"},
-               "width": {"type": "length", "value": 8, "unit": "dp"},
-               "height": {"type": "length", "value": 8, "unit": "dp"},
-               "opacity": {"type": "number", "value": 0}
-              },
-              "paths": [
-               {
-                "id": "mark",
-                "commands": [
-                 {"id": "p0", "op": "move", "points": [[0, 0]]},
-                 {"id": "p1", "op": "line", "points": [[8, 0]]},
-                 {"id": "p2", "op": "line", "points": [[8, 8]]},
-                 {"id": "close", "op": "close"}
-                ],
-                "fill": {"type": "solid", "color": {"type": "color", "value": [0.8902, 0.5373, 0.0, 1.0]}}
-               }
-              ]
-             },
-             {
-              "id": "msg_no-label",
-              "type": "text",
-              "properties": {
-               "text": {"type": "text", "value": "#str_230030"},
-               "position": {"type": "keyword", "value": "absolute"},
-               "left": {"type": "length", "value": 26, "unit": "dp"},
-               "top": {"type": "length", "value": 0, "unit": "dp"},
-               "width": {"type": "length", "value": 170.0, "unit": "dp"},
-               "height": {"type": "length", "value": 45, "unit": "dp"},
-               "font-family": {"type": "font", "value": "marine"},
-               "font-size": {"type": "length", "value": 20, "unit": "dp"},
-               "line-height": {"type": "length", "value": 45, "unit": "dp"},
-               "color": {"type": "color", "value": [1, 1, 1, 0.8]},
-               "white-space": {"type": "keyword", "value": "nowrap"},
-               "transform": {"type": "transform", "unit": "dp", "value": [0, 0, 1, 1, 0]}
-              }
-             }
-            ],
-            "control": {
-             "role": "button",
-             "label": "#str_230030",
-             "states": {
-              "default": "msg_no.default",
-              "hover": "msg_no.hover",
-              "focus": "msg_no.focus",
-              "pressed": "msg_no.pressed",
-              "disabled": "msg_no.disabled"
-             },
-             "event": "msgPickRight",
-             "navigation": {"right": "msg_yes"}
-            }
            }
           ]
          }
         ]
        }
+      ],
+      "modal": {"initialFocus": "msg_no", "back": "msgPickRight"}
+     }
+    ]
+   },
+   {
+    "id": "jk-notices",
+    "type": "group",
+    "properties": {
+     "position": {"type": "keyword", "value": "absolute"},
+     "top": {"type": "length", "value": 50, "unit": "%"},
+     "width": {"type": "length", "value": 960.0, "unit": "dp"},
+     "height": {"type": "length", "value": 720, "unit": "dp"},
+     "left": {"type": "length", "value": 50, "unit": "%"},
+     "margin-left": {"type": "length", "value": -480.0, "unit": "dp"},
+     "display": {"type": "keyword", "value": "none"},
+     "margin-top": {"type": "length", "value": -360, "unit": "dp"}
+    },
+    "children": [
+     {
+      "id": "jk2-notice",
+      "type": "group",
+      "properties": {
+       "position": {"type": "keyword", "value": "absolute"},
+       "left": {"type": "length", "value": 237.0, "unit": "dp"},
+       "top": {"type": "length", "value": 120.0, "unit": "dp"},
+       "width": {"type": "length", "value": 480.0, "unit": "dp"},
+       "height": {"type": "length", "value": 510.0, "unit": "dp"},
+       "display": {"type": "keyword", "value": "none"}
+      },
+      "children": [
+       {
+        "id": "jk2-notice-window",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 15.0, "unit": "dp"},
+         "top": {"type": "length", "value": 22.5, "unit": "dp"},
+         "width": {"type": "length", "value": 450.0, "unit": "dp"},
+         "height": {"type": "length", "value": 480.0, "unit": "dp"},
+         "background-color": {"type": "color", "value": [0.8, 0.66, 0.15, 1]},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-1",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 15.0, "unit": "dp"},
+         "top": {"type": "length", "value": 22.5, "unit": "dp"},
+         "width": {"type": "length", "value": 450.0, "unit": "dp"},
+         "height": {"type": "length", "value": 480.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-shade",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 15.0, "unit": "dp"},
+         "top": {"type": "length", "value": 22.5, "unit": "dp"},
+         "width": {"type": "length", "value": 450.0, "unit": "dp"},
+         "height": {"type": "length", "value": 15.0, "unit": "dp"},
+         "background-color": {"type": "color", "value": [0, 0, 0, 0.25]},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-inner",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 45.0, "unit": "dp"},
+         "top": {"type": "length", "value": 52.5, "unit": "dp"},
+         "width": {"type": "length", "value": 375.0, "unit": "dp"},
+         "height": {"type": "length", "value": 405.0, "unit": "dp"},
+         "background-color": {"type": "color", "value": [0.5, 0.41, 0.09, 1]},
+         "pointer-events": {"type": "keyword", "value": "none"},
+         "border-color": {"type": "color", "value": [0, 0, 0, 1]},
+         "border-width": {"type": "length", "value": 7.5, "unit": "dp"},
+         "box-sizing": {"type": "keyword", "value": "border-box"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-4",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 96.0, "unit": "dp"},
+         "top": {"type": "length", "value": 15.0, "unit": "dp"},
+         "width": {"type": "length", "value": 96.0, "unit": "dp"},
+         "height": {"type": "length", "value": 12.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-5",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 276.0, "unit": "dp"},
+         "top": {"type": "length", "value": 15.0, "unit": "dp"},
+         "width": {"type": "length", "value": 144.0, "unit": "dp"},
+         "height": {"type": "length", "value": 12.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-6",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 192.0, "unit": "dp"},
+         "top": {"type": "length", "value": 15.0, "unit": "dp"},
+         "width": {"type": "length", "value": 96.0, "unit": "dp"},
+         "height": {"type": "length", "value": 12.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-7",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 96.0, "unit": "dp"},
+         "top": {"type": "length", "value": 495.0, "unit": "dp"},
+         "width": {"type": "length", "value": 96.0, "unit": "dp"},
+         "height": {"type": "length", "value": 12.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-8",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 192.0, "unit": "dp"},
+         "top": {"type": "length", "value": 495.0, "unit": "dp"},
+         "width": {"type": "length", "value": 147.0, "unit": "dp"},
+         "height": {"type": "length", "value": 12.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-9",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 258.0, "unit": "dp"},
+         "top": {"type": "length", "value": 495.0, "unit": "dp"},
+         "width": {"type": "length", "value": 147.0, "unit": "dp"},
+         "height": {"type": "length", "value": 12.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-10",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 0.0, "unit": "dp"},
+         "top": {"type": "length", "value": 96.0, "unit": "dp"},
+         "width": {"type": "length", "value": 24.0, "unit": "dp"},
+         "height": {"type": "length", "value": 96.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-11",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 0.0, "unit": "dp"},
+         "top": {"type": "length", "value": 192.0, "unit": "dp"},
+         "width": {"type": "length", "value": 24.0, "unit": "dp"},
+         "height": {"type": "length", "value": 96.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-12",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 0.0, "unit": "dp"},
+         "top": {"type": "length", "value": 288.0, "unit": "dp"},
+         "width": {"type": "length", "value": 24.0, "unit": "dp"},
+         "height": {"type": "length", "value": 144.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-13",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 0.0, "unit": "dp"},
+         "top": {"type": "length", "value": 15.0, "unit": "dp"},
+         "width": {"type": "length", "value": 96.0, "unit": "dp"},
+         "height": {"type": "length", "value": 96.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-14",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 0.0, "unit": "dp"},
+         "top": {"type": "length", "value": 411.0, "unit": "dp"},
+         "width": {"type": "length", "value": 96.0, "unit": "dp"},
+         "height": {"type": "length", "value": 96.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-15",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 456.0, "unit": "dp"},
+         "top": {"type": "length", "value": 96.0, "unit": "dp"},
+         "width": {"type": "length", "value": 24.0, "unit": "dp"},
+         "height": {"type": "length", "value": 96.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-16",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 456.0, "unit": "dp"},
+         "top": {"type": "length", "value": 192.0, "unit": "dp"},
+         "width": {"type": "length", "value": 24.0, "unit": "dp"},
+         "height": {"type": "length", "value": 96.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-17",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 456.0, "unit": "dp"},
+         "top": {"type": "length", "value": 288.0, "unit": "dp"},
+         "width": {"type": "length", "value": 24.0, "unit": "dp"},
+         "height": {"type": "length", "value": 144.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-18",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 384.0, "unit": "dp"},
+         "top": {"type": "length", "value": 15.0, "unit": "dp"},
+         "width": {"type": "length", "value": 96.0, "unit": "dp"},
+         "height": {"type": "length", "value": 96.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-piece-19",
+        "type": "image",
+        "properties": {
+         "image": {"type": "image", "value": ""},
+         "image-fit": {"type": "keyword", "value": "fill"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 384.0, "unit": "dp"},
+         "top": {"type": "length", "value": 411.0, "unit": "dp"},
+         "width": {"type": "length", "value": 96.0, "unit": "dp"},
+         "height": {"type": "length", "value": 96.0, "unit": "dp"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-title",
+        "type": "text",
+        "properties": {
+         "text": {"type": "text", "value": "#str_230030"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 37.5, "unit": "dp"},
+         "top": {"type": "length", "value": 75.0, "unit": "dp"},
+         "width": {"type": "length", "value": 405.0, "unit": "dp"},
+         "height": {"type": "length", "value": 45.0, "unit": "dp"},
+         "font-family": {"type": "font", "value": "profont"},
+         "font-size": {"type": "length", "value": 18, "unit": "dp"},
+         "line-height": {"type": "length", "value": 22, "unit": "dp"},
+         "color": {"type": "color", "value": [1, 1, 1, 1]},
+         "white-space": {"type": "keyword", "value": "pre-wrap"},
+         "text-align": {"type": "keyword", "value": "center"},
+         "overflow": {"type": "keyword", "value": "hidden"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-message",
+        "type": "text",
+        "properties": {
+         "text": {"type": "text", "value": "#str_230030"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 90.0, "unit": "dp"},
+         "top": {"type": "length", "value": 120.0, "unit": "dp"},
+         "width": {"type": "length", "value": 300.0, "unit": "dp"},
+         "height": {"type": "length", "value": 315.0, "unit": "dp"},
+         "font-family": {"type": "font", "value": "profont"},
+         "font-size": {"type": "length", "value": 18, "unit": "dp"},
+         "line-height": {"type": "length", "value": 22, "unit": "dp"},
+         "color": {"type": "color", "value": [1, 1, 1, 1]},
+         "white-space": {"type": "keyword", "value": "pre-wrap"},
+         "text-align": {"type": "keyword", "value": "center"},
+         "overflow": {"type": "keyword", "value": "hidden"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk2-notice-ok",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 207.0, "unit": "dp"},
+         "top": {"type": "length", "value": 442.5, "unit": "dp"},
+         "width": {"type": "length", "value": 67.5, "unit": "dp"},
+         "height": {"type": "length", "value": 39.0, "unit": "dp"}
+        },
+        "children": [
+         {
+          "id": "jk2-notice-piece-20",
+          "type": "image",
+          "properties": {
+           "image": {"type": "image", "value": ""},
+           "image-fit": {"type": "keyword", "value": "fill"},
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 0.0, "unit": "dp"},
+           "top": {"type": "length", "value": 0.0, "unit": "dp"},
+           "width": {"type": "length", "value": 67.5, "unit": "dp"},
+           "height": {"type": "length", "value": 39.0, "unit": "dp"},
+           "pointer-events": {"type": "keyword", "value": "none"},
+           "image-color": {"type": "color", "value": [0.37, 0.1, 0.1, 1]}
+          }
+         },
+         {
+          "id": "jk2-notice-piece-21",
+          "type": "image",
+          "properties": {
+           "image": {"type": "image", "value": ""},
+           "image-fit": {"type": "keyword", "value": "fill"},
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 0.0, "unit": "dp"},
+           "top": {"type": "length", "value": 0.0, "unit": "dp"},
+           "width": {"type": "length", "value": 67.5, "unit": "dp"},
+           "height": {"type": "length", "value": 39.0, "unit": "dp"},
+           "pointer-events": {"type": "keyword", "value": "none"}
+          }
+         },
+         {
+          "id": "jk2-notice-piece-22",
+          "type": "image",
+          "properties": {
+           "image": {"type": "image", "value": ""},
+           "image-fit": {"type": "keyword", "value": "fill"},
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": -18.0, "unit": "dp"},
+           "top": {"type": "length", "value": 0.0, "unit": "dp"},
+           "width": {"type": "length", "value": 19.5, "unit": "dp"},
+           "height": {"type": "length", "value": 39.0, "unit": "dp"},
+           "pointer-events": {"type": "keyword", "value": "none"}
+          }
+         },
+         {
+          "id": "jk2-notice-piece-23",
+          "type": "image",
+          "properties": {
+           "image": {"type": "image", "value": ""},
+           "image-fit": {"type": "keyword", "value": "fill"},
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 66.0, "unit": "dp"},
+           "top": {"type": "length", "value": 0.0, "unit": "dp"},
+           "width": {"type": "length", "value": 19.5, "unit": "dp"},
+           "height": {"type": "length", "value": 39.0, "unit": "dp"},
+           "pointer-events": {"type": "keyword", "value": "none"}
+          }
+         },
+         {
+          "id": "jk2-notice-ok-text",
+          "type": "text",
+          "properties": {
+           "text": {"type": "text", "value": "#str_104339"},
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 0, "unit": "dp"},
+           "top": {"type": "length", "value": 0, "unit": "dp"},
+           "width": {"type": "length", "value": 100, "unit": "%"},
+           "height": {"type": "length", "value": 100, "unit": "%"},
+           "font-family": {"type": "font", "value": "profont"},
+           "font-size": {"type": "length", "value": 18, "unit": "dp"},
+           "line-height": {"type": "length", "value": 39.0, "unit": "dp"},
+           "color": {"type": "color", "value": [1, 1, 1, 1]},
+           "text-align": {"type": "keyword", "value": "center"},
+           "pointer-events": {"type": "keyword", "value": "none"}
+          }
+         }
+        ],
+        "control": {
+         "role": "button",
+         "label": "#str_104339",
+         "states": {
+          "default": "jk2-notice-ok.default",
+          "hover": "jk2-notice-ok.hover",
+          "focus": "jk2-notice-ok.focus",
+          "pressed": "jk2-notice-ok.focus",
+          "disabled": "jk2-notice-ok.default"
+         },
+         "event": "msgPickRight"
+        }
+       }
+      ]
+     },
+     {
+      "id": "jk3-notice",
+      "type": "group",
+      "properties": {
+       "position": {"type": "keyword", "value": "absolute"},
+       "left": {"type": "length", "value": 237.0, "unit": "dp"},
+       "top": {"type": "length", "value": 120.0, "unit": "dp"},
+       "width": {"type": "length", "value": 480.0, "unit": "dp"},
+       "height": {"type": "length", "value": 510.0, "unit": "dp"},
+       "display": {"type": "keyword", "value": "none"}
+      },
+      "children": [
+       {
+        "id": "jk3-notice-window",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 15.0, "unit": "dp"},
+         "top": {"type": "length", "value": 22.5, "unit": "dp"},
+         "width": {"type": "length", "value": 450.0, "unit": "dp"},
+         "height": {"type": "length", "value": 480.0, "unit": "dp"},
+         "background-color": {"type": "color", "value": [0.015, 0.015, 0.229, 1]},
+         "pointer-events": {"type": "keyword", "value": "none"},
+         "border-color": {"type": "color", "value": [0.988, 0.984, 0.121, 1]},
+         "border-width": {"type": "length", "value": 7.5, "unit": "dp"},
+         "box-sizing": {"type": "keyword", "value": "border-box"}
+        }
+       },
+       {
+        "id": "jk3-notice-title",
+        "type": "text",
+        "properties": {
+         "text": {"type": "text", "value": "#str_230030"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 37.5, "unit": "dp"},
+         "top": {"type": "length", "value": 75.0, "unit": "dp"},
+         "width": {"type": "length", "value": 405.0, "unit": "dp"},
+         "height": {"type": "length", "value": 45.0, "unit": "dp"},
+         "font-family": {"type": "font", "value": "profont"},
+         "font-size": {"type": "length", "value": 18, "unit": "dp"},
+         "line-height": {"type": "length", "value": 22, "unit": "dp"},
+         "color": {"type": "color", "value": [1, 1, 1, 1]},
+         "white-space": {"type": "keyword", "value": "pre-wrap"},
+         "text-align": {"type": "keyword", "value": "center"},
+         "overflow": {"type": "keyword", "value": "hidden"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk3-notice-message",
+        "type": "text",
+        "properties": {
+         "text": {"type": "text", "value": "#str_230030"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 90.0, "unit": "dp"},
+         "top": {"type": "length", "value": 120.0, "unit": "dp"},
+         "width": {"type": "length", "value": 300.0, "unit": "dp"},
+         "height": {"type": "length", "value": 315.0, "unit": "dp"},
+         "font-family": {"type": "font", "value": "profont"},
+         "font-size": {"type": "length", "value": 18, "unit": "dp"},
+         "line-height": {"type": "length", "value": 22, "unit": "dp"},
+         "color": {"type": "color", "value": [1, 1, 1, 1]},
+         "white-space": {"type": "keyword", "value": "pre-wrap"},
+         "text-align": {"type": "keyword", "value": "center"},
+         "overflow": {"type": "keyword", "value": "hidden"},
+         "pointer-events": {"type": "keyword", "value": "none"}
+        }
+       },
+       {
+        "id": "jk3-notice-ok",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 207.0, "unit": "dp"},
+         "top": {"type": "length", "value": 442.5, "unit": "dp"},
+         "width": {"type": "length", "value": 67.5, "unit": "dp"},
+         "height": {"type": "length", "value": 39.0, "unit": "dp"}
+        },
+        "children": [
+         {
+          "id": "jk3-notice-piece-1",
+          "type": "image",
+          "properties": {
+           "image": {"type": "image", "value": ""},
+           "image-fit": {"type": "keyword", "value": "fill"},
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": -30.0, "unit": "dp"},
+           "top": {"type": "length", "value": 0.0, "unit": "dp"},
+           "width": {"type": "length", "value": 127.5, "unit": "dp"},
+           "height": {"type": "length", "value": 39.0, "unit": "dp"},
+           "pointer-events": {"type": "keyword", "value": "none"},
+           "opacity": {"type": "number", "value": 0}
+          }
+         },
+         {
+          "id": "jk3-notice-ok-text",
+          "type": "text",
+          "properties": {
+           "text": {"type": "text", "value": "#str_91209817"},
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 0, "unit": "dp"},
+           "top": {"type": "length", "value": 0, "unit": "dp"},
+           "width": {"type": "length", "value": 100, "unit": "%"},
+           "height": {"type": "length", "value": 100, "unit": "%"},
+           "font-family": {"type": "font", "value": "profont"},
+           "font-size": {"type": "length", "value": 18, "unit": "dp"},
+           "line-height": {"type": "length", "value": 39.0, "unit": "dp"},
+           "color": {"type": "color", "value": [1, 0.682, 0, 1]},
+           "text-align": {"type": "keyword", "value": "center"},
+           "pointer-events": {"type": "keyword", "value": "none"}
+          }
+         }
+        ],
+        "control": {
+         "role": "button",
+         "label": "#str_91209817",
+         "states": {
+          "default": "jk3-notice-ok.default",
+          "hover": "jk3-notice-ok.hover",
+          "focus": "jk3-notice-ok.focus",
+          "pressed": "jk3-notice-ok.focus",
+          "disabled": "jk3-notice-ok.default"
+         },
+         "event": "msgPickRight"
+        }
+       }
       ]
      }
-    ],
-    "modal": {"initialFocus": "msg_no", "back": "msgPickRight"}
+    ]
    }
   ]
  }

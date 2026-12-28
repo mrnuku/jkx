@@ -5501,3 +5501,11 @@ For SP muzzle sound, Raven cg_players sends NPC shots to the accepted world muzz
 The native converter now reads Kejim huge_explosion, explosion1 and ion_cannon_explosion through the runner stage interpreter, retaining 9, 6 and 9 stages. The shared ion path carries arena mode into attenuation. Check the first 60 random, 35 evenly spaced and 5 short-delay births, animated sheets, burn marks, shake, light and overlapping audio. Explicit MP trap channel routing and custom effects remain separate.
 
 Academy arena NPCs resolve animation sound events by model folder. Stormtroopers inherit the skeleton bank by include. Cultists, Reborn and Tuskens use standalone banks with the existing locomotion slots preserved. The NPC path has no player corpse queue. Missing Outcast shadowtrooper death samples and Academy hand-loss impacts still need source assets and a clip playback check.
+
+### XL432 Classic notices and impact feedback
+
+Academy SP g_active, g_weapon and g_object consume shared kick, silent kick and punch graphs with canonical melee samples. Cylinder rings use radii 3, 10 and 15 and the last eight births span 0 to 175 ms. Both Academy modes retain nested blade smoke and the clash burst clock. Compare FxTemplate and FxScheduler. Other custom graphs and RMG attenuation remain open.
+
+Academy MP player_die and slide impacts retain the hull on delayed falls across seat changes, credit the immediate ram pilot and resolve recent pushers on eligible world or self deaths. Crew explosion attribution includes the deadline and pauses with the match. ET_TERRAIN remains unsupported.
+
+Release compiled and the staged DLL matched the linked module. Native UI, combat policy and effect fixtures passed. Checked both Classic controls exports, 228 bindings, eight language tables and Academy melee declarations and graphs in the staged runtime. The broader sound check still needs the separate deployable bank. Pending grouped Vulkan checks cover acknowledgement, droid deaths, melee contact, falling poses and driver changes during delayed deaths.

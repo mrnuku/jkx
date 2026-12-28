@@ -15,6 +15,12 @@ static_assert( openq4::EffectStartMsec( 234, true, false ) == 234 );
 static_assert( openq4::bse::ScheduleRavenBirth( 0, 0, true, 0 ) );
 static_assert( openq4::bse::ScheduleRavenBirth( 0, 0, false, -1 ) );
 static_assert( !openq4::bse::ScheduleRavenBirth( 0, 0, false, 0 ) );
+// Academy kick_impact shares the same final smoke burst with its silent
+// variant. Side rings sample the count range once before the burst starts.
+static_assert( openq4::bse::RavenDelayMsec( 200, 7, 8, true, 0 ) == 175 );
+static_assert( openq4::bse::RavenScheduledCount( 15.6f, 15, 16, false, 1 ) == 16 );
+static_assert( openq4::bse::RavenScheduledCount( 15.4f, 15, 16, false, 1 ) == 15 );
+static_assert( openq4::bse::RavenDelayMsec( 120, 0, 1, false, .75f ) == 90 );
 // One ignition distributes all three material choices over a single
 // 300 ms burst. Damage continues even after its last scheduled birth.
 static_assert( openq4::bse::RavenDelayMsec( 300, 0, 30, true, 0 ) == 0 );

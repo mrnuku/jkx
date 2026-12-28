@@ -1982,9 +1982,8 @@ void jkxMultiplayerPlayer::Killed( idEntity *inflictor, idEntity *attacker, int 
 	}
 	// player_die credits a recent pusher on a lethal fall. The impact
 	// itself remains world damage, without team or attacker modifiers.
-	if ( landingDamage && !wasDead && otherKillerTime > gameLocal.time ) {
-		idPlayer *pusher = otherKiller.GetEntity( );
-		if ( pusher && pusher->GetInstance( ) == GetInstance( ) ) {
+	if ( landingDamage && !wasDead ) {
+		if ( idActor *pusher = RecentPusherMP( ) ) {
 			attacker = pusher;
 		}
 	}

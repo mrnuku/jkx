@@ -999,6 +999,13 @@ def inspect_products(root, titles, install=False, *, mounted=False):
             check_scene_bindings(files, owners, title)
             check_ceiling_turret(files, owners, title)
         if "jk3" in titles:
+            bank = "sound/jk3_melee.sndshd"
+            with ZipFile(files[owners[bank]]) as archive:
+                sounds = archive.read(bank)
+            for i in range(1, 6):
+                path = f"sound/jk3/weapons/melee/kick{i}.wav"
+                if not owners.get(path, "").startswith("assets_jk32") or path.encode("ascii") not in sounds:
+                    raise ValueError(f"{bank} does not bind retail media {path}")
             for i in range(1, 5):
                 leaf = f"punch{i}.wav"
                 path = "sound/jk3/weapons/melee/" + leaf

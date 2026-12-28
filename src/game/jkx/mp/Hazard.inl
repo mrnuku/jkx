@@ -136,11 +136,38 @@ void jkxMultiplayerPlayer::SendHazard( int state ) {
 }
 
 void jkxMultiplayerPlayer::RememberPusher( idEntity *attacker ) {
-	if ( gameLocal.isServer && attacker && attacker != this && attacker->IsType( idPlayer::Type ) ) {
-		otherKiller				= static_cast<idPlayer *>( attacker );
+	if ( gameLocal.isServer && attacker && attacker != this && attacker->GetInstance( ) == GetInstance( ) &&
+		 ( attacker->IsType( idPlayer::Type ) ||
+		   ( GetGameTitle( ) == jkx::GAME_JK3 && attacker->IsType( jkxMount::Type ) ) ) ) {
+		otherKiller				= static_cast<idActor *>( attacker );
 		otherKillerTime			= gameLocal.time + 5000;
 		otherKillerDebounceTime = gameLocal.time + 100;
 	}
+}
+
+idActor *jkxMultiplayerPlayer::RecentPusherMP( bool crew ) const {
+	// ClientThink_real and ordinary falls require time left. The special
+	// zero-delay crew kill in player_die includes the last millisecond.
+	if ( otherKillerTime <= 0 || otherKillerTime < gameLocal.time || ( !crew && otherKillerTime == gameLocal.time ) ) {
+		return NULL;
+	}
+	idActor *pusher = otherKiller.GetEntity( );
+	return pusher && pusher->GetInstance( ) == GetInstance( ) ? pusher : NULL;
+}
+
+idEntity *jkxMultiplayerPlayer::HazardKillerJK3MP( idEntity *attacker, const char *damageDefName ) const {
+	// player_die also transfers MOD_TRIGGER_HURT and MOD_CRUSH. A live
+	// actor supplied by the trigger as its activator keeps the kill.
+	if ( attacker && attacker != this && attacker->IsType( idActor::Type ) ) {
+		return attacker;
+	}
+	if ( !idStr::Icmp( damageDefName, "damage_hazard_unprotected" ) ||
+		 !idStr::Icmp( damageDefName, "damage_mover_crush" ) ) {
+		if ( idActor *pusher = RecentPusherMP( ) ) {
+			return pusher;
+		}
+	}
+	return attacker;
 }
 
 bool jkxMultiplayerPlayer::FallingToDeath( ) const {
@@ -204,8 +231,8 @@ void jkxMultiplayerPlayer::Event_FallingToDeath( ) {
 		if ( d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_FALL slot=%d life=%d finish=%d\n", entityNumber, predicted.life, gameLocal.time );
 		}
-		idPlayer *killer = otherKiller.GetEntity( );
-		if ( !killer || otherKillerTime <= gameLocal.time || killer->GetInstance( ) != GetInstance( ) ) {
+		idActor *killer = RecentPusherMP( );
+		if ( !killer ) {
 			killer = this;
 		}
 		noCorpse = true;

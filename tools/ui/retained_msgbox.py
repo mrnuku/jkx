@@ -28,9 +28,10 @@ down, so it has no leave of its own.
 from __future__ import annotations
 
 from build_retained_screens import (CANVAS_W, FULL, U, Document, absolute, action_plate, colour, confirmation, fit_narrow, font, group,
-                                    keyword, label, length, number, typeface, walk_nodes)
+                                    keyword, label, length, number, picture, typeface, walk_nodes)
 from retained_create_server import text_row
 from retained_saves import PLACEHOLDER
+from retained_join_game import _eq, _s, _sel
 
 WIDTH = 560.0                        # dp
 HEIGHT_U, TOP_U = 176.0, 135.0       # u: 40 u taller than the stock modal about the same centre
@@ -40,6 +41,84 @@ BODY = (33.0, 54.0, 6)               # dp: the message's left and top, and its l
 BODY_LINE = 22.0
 ENTRY_TOP, ENTRY_ROW = 150.0, 36.0   # dp: a prompt's field under a short message
 ENTRY_BYTES = 63                     # a password or an address
+
+
+def _classic_notice(doc: Document, academy: bool) -> dict:
+    """PC ui/error.menu and its arena counterpart share a 320-unit popup."""
+    name = "jk3-notice" if academy else "jk2-notice"
+    visible = _eq(_s("jk.notice"), 3 if academy else 2)
+    title = "jk3" if academy else "jk2"
+    white = [1, 1, 1, 1]
+    layers = []
+
+    def rect(x, y, w, h):
+        return absolute(left=x * U, top=y * U, width=w * U, height=h * U)
+
+    def panel(key, box, fill, border=None):
+        props = {**rect(*box), "background-color": colour(fill), "pointer-events": keyword("none")}
+        if border:
+            props.update({"border-color": colour(border), "border-width": length(5 * U),
+                          "box-sizing": keyword("border-box")})
+        layers.append(group(name + "-" + key, props))
+
+    def tile(asset, box):
+        ident = name + "-piece-" + str(len(layers) + len(button_art))
+        node = picture(ident, "", {**rect(*box), "pointer-events": keyword("none")}, fit="fill")
+        doc.bind(ident + ".image", ident, "image", _sel(visible, f"q4-decl/{title}/controls/{asset}", ""))
+        layers.append(node)
+        return ident
+
+    button_art = []
+    if academy:
+        panel("window", (10, 15, 300, 320), [.015, .015, .229, 1], [.988, .984, .121, 1])
+        highlight = tile("menu_buttonback", (-20, 0, 85, 26))
+        layers[-1]["properties"]["opacity"] = number(0)
+        button_art.append(layers.pop())
+    else:
+        panel("window", (10, 15, 300, 320), [.8, .66, .15, 1])
+        tile("warning", (10, 15, 300, 320))
+        panel("shade", (10, 15, 300, 10), [0, 0, 0, .25])
+        panel("inner", (30, 35, 250, 270), [.5, .41, .09, 1], [0, 0, 0, 1])
+        # Preserve the asymmetric strip overlaps in the Outcast popup.
+        for edge, y, spans in (("top", 10, ((64, 64), (184, 96), (128, 64))),
+                               ("bottom", 330, ((64, 64), (128, 98), (172, 98)))):
+            for x, w in spans:
+                tile("ingame" + edge, (x, y, w, 8))
+        for side, x in (("left", 0), ("right", 256)):
+            for y, h in ((64, 64), (128, 64), (192, 96)):
+                tile("ingame" + side, (304 if x else 0, y, 16, h))
+            tile("ingame" + side + "corner", (x, 10, 64, 64))
+            tile("ingame" + side + "cornerb", (x, 274, 64, 64))
+        highlight = tile("button_back", (0, 0, 45, 26))
+        layers[-1]["properties"]["image-color"] = colour([.37, .1, .1, 1])
+        button_art.append(layers.pop())
+        for asset, x, width in (("framebutton", 138, 45), ("leftbutton", 126, 13), ("rightbutton", 182, 13)):
+            tile(asset, (x - 138, 0, width, 26))
+            button_art.append(layers.pop())
+
+    # Keep specific engine diagnostics, including localized connection failure titles.
+    for slot, y, width, height in (("title", 50, 270, 30), ("message", 80, 200, 210)):
+        ident = name + "-" + slot
+        layers.append(label(ident, PLACEHOLDER, {**rect(160 - width / 2, y, width, height),
+            **typeface("profont", 18, 22, white), "white-space": keyword("pre-wrap"),
+            "text-align": keyword("center"), "overflow": keyword("hidden"), "pointer-events": keyword("none")}))
+        doc.bind(ident + ".text", ident, "text", _s(slot))
+
+    ident = name + "-ok"
+    ink = [1, .682, 0, 1] if academy else white
+    caption = label(ident + "-text", "#str_91209817" if academy else "#str_104339",
+                    {**FULL, **typeface("profont", 18, 26 * U, ink), "text-align": keyword("center"),
+                     "pointer-events": keyword("none")})
+    states = doc.states(ident, {
+        state: [(highlight, "opacity", number(1 if hot else 0))] if academy else [
+            (highlight, "image-color", colour([.1, .37, .1, 1] if hot else [.37, .1, .1, 1]))]
+        for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+    })
+    layers.append(group(ident, rect(138, 295, 45, 26), [*button_art, caption], control={
+        "role": "button", "label": caption["properties"]["text"]["value"], "states": states, "event": "msgPickRight"}))
+    result = group(name, {**rect(158, 80, 320, 340), "display": keyword("none")}, layers)
+    doc.bind(name + ".open", name, "display", _sel(visible, "block", "none"))
+    return result
 
 
 def message_box_document() -> dict:
@@ -96,5 +175,16 @@ def message_box_document() -> dict:
     doc.events["onActivate"] = [{"op": "call", "event": "msgShow"}]
     doc.events["Prompt"] = [{"op": "setState", "values": {"str_entry": ""}}]
     doc.events["onBack"] = [{"op": "call", "event": "msgPickRight"}]
-    root = group("screen", {**FULL, "font-family": font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])}, [modal])
+    doc.state["jk.notice"] = {"type": "number", "initial": 0}
+    regular = _eq(_s("jk.notice"), 0)
+    standard = group("msg-regular", {**FULL, "display": keyword("block")}, [modal])
+    doc.bind("msg-regular.open", "msg-regular", "display", _sel(regular, "block", "none"))
+    stage = group("jk-notices", {**absolute(top=0, width=CANVAS_W, height=720), "left": length(50, "%"),
+                                "margin-left": length(-CANVAS_W / 2), "display": keyword("none")},
+                  [_classic_notice(doc, False), _classic_notice(doc, True)])
+    doc.bind("jk-notices.open", "jk-notices", "display", _sel(regular, "none", "block"))
+    doc.events["onActivate"] = [{"op": "if", "condition": regular, "then": doc.events["onActivate"], "else": [
+        {"op": "if", "condition": _eq(_s("jk.notice"), 3), "then": [{"op": "focus", "control": "jk3-notice-ok"}],
+         "else": [{"op": "focus", "control": "jk2-notice-ok"}]}]}]
+    root = group("screen", {**FULL, "font-family": font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])}, [standard, stage])
     return fit_narrow(doc.build(root))

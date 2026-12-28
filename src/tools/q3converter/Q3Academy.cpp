@@ -224,7 +224,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL,
 			   bool oriented = false, bool shortFields = false, bool electricity = false,
 			   spriteRotation_t spriteRotation = spriteRotation_t::NATIVE, bool boltPulse = false, bool muzzle = false,
-			   vehicleParticle_t vehicle = vehicleParticle_t::NONE ) {
+			   vehicleParticle_t vehicle = vehicleParticle_t::NONE, bool melee = false ) {
 	const bool	flight	= vehicle == vehicleParticle_t::SHOT;
 	const bool	exhaust = vehicle == vehicleParticle_t::FIGHTER_EXHAUST;
 	idToken		token;
@@ -451,11 +451,12 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	if ( tintCurve && spawnFlags.Find( "rgbComponentInterpolation", false ) >= 0 ) {
 		motion += "ravenPairedTint\n";
 	}
-	bool		cylinder   = false;
-	const bool	sphere	   = ( movement || oriented ) && spawnFlags.Find( "orgOnSphere" ) >= 0;
-	const bool	quadBurst  = oriented && pulse && !animationPulse && shaders.Num( ) == 1;
-	idStr		quadPlacement;
-	if ( quadBurst ) {
+	bool	   cylinder	   = false;
+	const bool sphere	   = ( movement || oriented ) && spawnFlags.Find( "orgOnSphere" ) >= 0;
+	const bool quadBurst   = oriented && pulse && !animationPulse && shaders.Num( ) == 1;
+	const bool radialBurst = quadBurst || melee;
+	idStr	   quadPlacement;
+	if ( radialBurst ) {
 		range_t cull;
 		if ( !cull.Read( fields, "cullrange" ) ) {
 			return false;
@@ -468,15 +469,19 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		if ( spawnFlags.Find( "cheapOrgCalc", false ) >= 0 ) {
 			quadPlacement += "ravenWorldOffset ";
 		}
-		if ( sphere ) {
-			// A waterfall wake with zero height must stay on the water plane.
+		const bool ring = spawnFlags.Find( "orgOnCylinder", false ) >= 0;
+		if ( sphere || ring ) {
+			// FxTemplate defaults both axes to ten. The second kick ring
+			// omits radius but explicitly sets height to zero.
 			range_t radius, height;
 			if ( !radius.Read( fields, "radius", 2, 10 ) || !height.Read( fields, "height", 2, 10 ) ) {
 				return false;
 			}
-			quadPlacement += va( "%s ( %g %g %g %g ) ",
-								 spawnFlags.Find( "axisFromSphere", false ) >= 0 ? "ravenRadial" : "ravenSphere",
-								 radius.v[ 0 ], radius.v[ 1 ], height.v[ 0 ], height.v[ 1 ] );
+			const bool	radial	  = spawnFlags.Find( "axisFromSphere", false ) >= 0;
+			const char *placement = sphere ? ( radial ? "ravenRadial" : "ravenSphere" )
+										   : ( radial ? "ravenCylinderRadial" : "ravenCylinderOrigin" );
+			quadPlacement +=
+				va( "%s ( %g %g %g %g ) ", placement, radius.v[ 0 ], radius.v[ 1 ], height.v[ 0 ], height.v[ 1 ] );
 		}
 	}
 	if ( movement || oriented ) {
@@ -495,7 +500,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				acceleration.v[ j ]		= up;
 			}
 		}
-		if ( sphere && !quadBurst ) {
+		if ( sphere && !radialBurst ) {
 			range_t radius;
 			if ( !radius.Read( fields, "radius" ) ) {
 				return false;
@@ -505,7 +510,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				origin.v[ i + 3 ] += radius.v[ 1 ];
 			}
 		}
-		if ( spawnFlags.Find( "orgOnCylinder" ) >= 0 ) {
+		if ( !radialBurst && spawnFlags.Find( "orgOnCylinder" ) >= 0 ) {
 			range_t radius;
 			range_t height;
 			if ( !radius.Read( fields, "radius" ) || !height.Read( fields, "height" ) ) {
@@ -564,7 +569,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		idStr		   material = image.shader;
 		material.StripPath( );
 		const double duration = interval ? interval * 0.001 : 0.2;
-		if ( quadBurst || flame || flight || exhaust ) {
+		if ( radialBurst || clash || flame || flight || exhaust ) {
 			const bool	 even  = spawnFlags.Find( "evenDistribution", false ) >= 0;
 			const double start = even ? 0 : delay.v[ 0 ] * 0.001;
 			const double span  = ( delay.v[ 1 ] - delay.v[ 0 ] ) * 0.001;
@@ -606,8 +611,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			if ( tail && !fields.FindKey( "origin2" ) ) {
 				output += " generatedLine";
 			}
-			if ( ( cylinder || ( sphere && !idStr::Cmp( name, "punch_impact" ) ) ) &&
-				 spawnFlags.Find( "axisFromSphere" ) >= 0 ) {
+			if ( cylinder && spawnFlags.Find( "axisFromSphere" ) >= 0 ) {
 				output += " generatedNormal";
 			}
 		}
@@ -633,7 +637,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 				  : burst	   ? "\"jk3/ships/"
 							   : "\"jk3/env/";
 		output += material + "\"\n" + motion + "start { position { ";
-		output += cylinder ? "cylinder " : sphere && !quadBurst ? "sphere " : "box ";
+		output += cylinder ? "cylinder " : sphere && !radialBurst ? "sphere " : "box ";
 		output += origin.Format( ) + " } velocity { box " + velocity.Format( );
 		output += " } acceleration { box " + acceleration.Format( );
 		if ( oriented ) {
@@ -758,9 +762,9 @@ static bool BladeClash( assetSet_t &assets, idStr &materials ) {
 	return WriteText( "def/jk3_blade_clash.def", declaration + "}\n" ) &&
 		   WriteText( "effects/jk3/saber/clash_sound.fx",
 					  "effect effects/jk3/saber/clash_sound\n{\n"
-					  "sound \"clash\" { soundShader \"jk3/saber/clash\" }\n}\n" ) &&
+					  "sound \"clash\" { ravenBurst soundShader \"jk3/saber/clash\" }\n}\n" ) &&
 		   WriteText( "sound/jk3_clash.sndshd",
-					  "jk3/saber/clash\n{\nminDistance 40\nmaxDistance 600\n" + samples + "}\n" );
+					  "jk3/saber/clash\n{\n" + RavenSoundRange( true, false ) + samples + "}\n" );
 }
 
 bool Environment( assetSet_t &assets ) {
@@ -4398,11 +4402,13 @@ bool BuildObjectImpactEffects( assetSet_t &assets, const idStr &root, idStr &eff
 					return false;
 				}
 				sound = true;
-				effects += va( "sound \"%s\" { soundShader \"sound/%s/%s\" }\n", cue, root.c_str( ), cue );
+				effects += va( "sound \"%s\" { ravenBurst soundShader \"sound/%s/%s\" }\n", cue, root.c_str( ), cue );
 			} else if ( token == "Particle" && particles < 4 ) {
-				// Only the last burst is spread evenly over its 200 ms delay.
-				if ( !Particle( lex, leaf, particles, effects, 0, false, &steam, 1, false, &materials, false,
-								particles == 3, NULL, root, root ) ) {
+				// The last kick burst owns one count and eight scheduled births.
+				// Let FxScheduler's even distribution run on the presentation clock.
+				if ( !Particle( lex, leaf, particles, effects, 0, false, &steam, 1, false, &materials, false, false,
+								NULL, "jk3", root, false, false, false, spriteRotation_t::ACADEMY_SP, false, false,
+								vehicleParticle_t::NONE, true ) ) {
 					return false;
 				}
 				++particles;

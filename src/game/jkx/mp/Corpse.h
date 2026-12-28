@@ -2,6 +2,10 @@
 
 class jkxDisintegration;
 
+namespace jkx {
+const char *RagReferenceJK3MP( idAnimatedEntity &actor, const char *fallback );
+}
+
 class jkxCorpse : public idAnimatedEntity {
 public:
 	CLASS_PROTOTYPE( jkxCorpse );

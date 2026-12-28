@@ -1547,3 +1547,9 @@ Vehicle review only. The mounted media owner needs the missing YT-1300 rig and s
 Academy MP PM_SlideMove supplies its first slide endpoint to PM_VehicleImpact. Both wing probes and direct damage now use the same raised collision contact. Check pilot transfer before a delayed fall and generated terrain versus brush impacts. RMG terrain production and delayed hull attribution remain open.
 
 Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E37EF28A69CE55A34AE8F77E69C5. Native combat policy, RBSP, Raven text, BSE, 163 interaction checks and 169 scene checks passed. Source evidence only for gameplay until grouped Vulkan qualification.
+
+### XL432 Classic notices and impact feedback
+
+Academy MP player_die and slide impacts retain the hull on delayed falls across seat changes, credit the immediate ram pilot and resolve recent pushers on eligible world or self deaths. Crew explosion attribution includes the deadline and pauses with the match. ET_TERRAIN remains unsupported.
+
+Release compiled and the staged DLL matched the linked module. Native UI, combat policy and effect fixtures passed. Checked both Classic controls exports, 228 bindings, eight language tables and Academy melee declarations and graphs in the staged runtime. The broader sound check still needs the separate deployable bank. Pending grouped Vulkan checks cover acknowledgement, droid deaths, melee contact, falling poses and driver changes during delayed deaths.

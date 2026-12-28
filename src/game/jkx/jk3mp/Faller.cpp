@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "../OutcastRandom.h"
+#include "../mp/Corpse.h"
 #include "Faller.h"
 #include "FallerMotion.h"
 #include "ExPhysics.h"
@@ -128,17 +129,34 @@ bool jkxFaller::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) {
 }
 
 void jkxFaller::PresentFaller( ) {
-	if ( !presented ) {
+	const bool initial = !presented;
+	if ( initial ) {
 		presented = true;
 		smoothed  = hull.GetOrigin( );
 		SetColor( tint[ 0 ] / 255.0f, tint[ 1 ] / 255.0f, tint[ 2 ] / 255.0f );
 		UpdateModelTransform( );
+		const frameBlend_t first = { 0, 0, 0, 1.0f, 0.0f };
+		animator.SetFrame( ANIMCHANNEL_ALL, animator.GetAnim( spawnArgs.GetString( "af_reference_anim" ) ), first );
+	}
+	const int  mode	 = cvarSystem->GetCVarInteger( "broadsword" );
+	const bool start = jkx::StartFallerFigure( mode, figureAttempted );
+	if ( start ) {
+		figureAttempted = true;
 		ragdoll.SetAnimator( &animator );
+		animator.CreateFrame( gameLocal.time, true );
+		if ( const char *base = jkx::RagReferenceJK3MP( *this, NULL ) ) {
+			spawnArgs.Set( "af_reference_anim", base );
+		}
 		if ( ragdoll.Load( this, spawnArgs.GetString( "death_af" ) ) ) {
 			// EF_RAG is a client pose. Keep the replicated hull in charge of
 			// gameplay collision even on a listen server.
-			const frameBlend_t first = { 0, 0, 0, 1.0f, 0.0f };
-			animator.SetFrame( ANIMCHANNEL_ALL, animator.GetAnim( spawnArgs.GetString( "af_reference_anim" ) ), first );
+			// The snapshot's onEntity bit excludes world support. Repeat
+			// G_RunExPhys's short trace once when seeding the visual figure.
+			trace_t		 support;
+			const idVec3 point	= hull.GetOrigin( );
+			const bool grounded = onEntity || gameLocal.TraceBounds( this, support, point, point - idVec3( 0, 0, 0.1f ),
+																	 hull.GetBounds( ), MASK_PLAYERSOLID, this );
+			const idVec3 launch = velocity * jkx::FallerFigureVelocityScale( grounded );
 			animator.CreateFrame( gameLocal.time, true );
 			ragdoll.SetupPose( this, gameLocal.time );
 			ragdoll.GetPhysics( )->UpdateClipModels( );
@@ -148,19 +166,19 @@ void jkxFaller::PresentFaller( ) {
 			figure->SetContents( 0 );
 			for ( int i = 0; i < figure->GetNumBodies( ); ++i ) {
 				figure->GetBody( i )->SetClipMask( CONTENTS_SOLID );
-				figure->SetLinearVelocity( velocity * 10.0f, i );
+				figure->SetLinearVelocity( launch, i );
 			}
 		}
-		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-			gameLocal.Printf( "JKX_FALLER visual=%d rag=%d tint=%d,%d,%d\n", entityNumber, ragdoll.IsActive( ),
-							  tint[ 0 ], tint[ 1 ], tint[ 2 ] );
-		}
+	}
+	if ( ( initial || start ) && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_FALLER visual=%d rag=%d tint=%d,%d,%d\n", entityNumber, ragdoll.IsActive( ), tint[ 0 ],
+						  tint[ 1 ], tint[ 2 ] );
 	}
 	const idVec3 delta = hull.GetOrigin( ) - smoothed;
 	const float	 timeScale = cvarSystem->GetCVarFloat( "timescale" ) * common->GetGameTimeScale( );
 	const float	 blend	   = jkx::GeneralModelBlendJK3MP( onEntity, delta.LengthSqr( ), timeScale );
 	smoothed			   = blend == 1.0f ? hull.GetOrigin( ) : smoothed + delta * blend;
-	if ( ragdoll.IsActive( ) ) {
+	if ( mode && ragdoll.IsActive( ) ) {
 		idPhysics_AF *figure = ragdoll.GetPhysics( );
 		// The separate server box is solid. It must not be a contact
 		// surface for this entity's own client-side ragdoll.
