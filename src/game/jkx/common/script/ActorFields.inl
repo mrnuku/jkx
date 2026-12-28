@@ -1,10 +1,10 @@
 // Copyright (C) 2026 JKX
-#include "Invincibility.h"
+#include "../../sp/script/Invincibility.h"
 #include "../../ai/NPC.h"
-#include "Orders.h"
-#include "ScriptAnimation.h"
-#include "ScriptRunner.h"
-#include "Relay.h"
+#include "../../sp/script/Orders.h"
+#include "../../sp/script/ScriptAnimation.h"
+#include "../../sp/script/ScriptRunner.h"
+#include "../../sp/script/Relay.h"
 
 static bool ScriptHasFullName( const idEntity &owner ) {
 	return ScriptReceiver( owner ) &&

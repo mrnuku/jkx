@@ -1,10 +1,10 @@
 // Copyright (C) 2026 JKX
 #include "../../script/Behavior.h"
 #include "../../jk3mp/ai/NPCSpawner.h"
-#include "CinematicSpawner.h"
-#include "CameraEvents.h"
-#include "Equipment.h"
-#include "LocationPolicy.h"
+#include "../../sp/script/CinematicSpawner.h"
+#include "../../sp/script/CameraEvents.h"
+#include "../../sp/script/Equipment.h"
+#include "../../sp/script/LocationPolicy.h"
 #include "../../script/Association.h"
 
 extern const idEventDef EV_Actor_CinematicHandProp;

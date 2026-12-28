@@ -73,7 +73,7 @@ Source comparison against OpenJK 260c59c2. Read each row from the retail decisio
 | ID | Outcast SP | JKX | State and execution |
 |---|---|---|---|
 | E01 | [`G_SpawnGEntityFromSpawnVars`](../../references/OpenJK/codeJK2/game/g_spawn.cpp#L915) | [`idGameLocal::SpawnEntityDef`](../../src/game/Game_local.cpp) | Retail classname dispatch becomes a converted entityDef and Q4 spawnclass. q3_source_entity is a source index, never a live entity slot. |
-| E02 | [`G_UseTargets`](../../references/OpenJK/codeJK2/game/g_utils.cpp#L590), [`Touch_Multi`](../../references/OpenJK/codeJK2/game/g_trigger.cpp#L164) | [`idEntity::ActivateNamedTargets`](../../src/game/jkx/sp/script/AffectEvents.inl "idEntity::ActivateNamedTargets"), [`idTrigger_Multi::Event_Touch`](../../src/game/Trigger.cpp "idTrigger_Multi::Event_Touch") | Preserve the activator and authored target names. Native touch filtering and named script use are separate entry points. |
+| E02 | [`G_UseTargets`](../../references/OpenJK/codeJK2/game/g_utils.cpp#L590), [`Touch_Multi`](../../references/OpenJK/codeJK2/game/g_trigger.cpp#L164) | [`idEntity::ActivateNamedTargets`](../../src/game/jkx/common/script/AffectEvents.inl "idEntity::ActivateNamedTargets"), [`idTrigger_Multi::Event_Touch`](../../src/game/Trigger.cpp "idTrigger_Multi::Event_Touch") | Preserve the activator and authored target names. Native touch filtering and named script use are separate entry points. |
 | E03 | [`Use_BinaryMover`](../../references/OpenJK/codeJK2/game/g_mover.cpp#L949), [`SP_func_door`](../../references/OpenJK/codeJK2/game/g_mover.cpp#L1424) | [`idMover_Binary::Use_BinaryMover`](../../src/game/Mover.cpp "idMover_Binary::Use_BinaryMover"), [`idDoor::Event_Activate`](../../src/game/Mover.cpp "idDoor::Event_Activate") | Mover state controls reversal and waiting. Native Q4 binding and collision own displacement. |
 | E04 | [`shield_power_converter_use`](../../references/OpenJK/codeJK2/game/g_misc.cpp#L1845), [`ammo_power_converter_use`](../../references/OpenJK/codeJK2/game/g_misc.cpp#L2031) | [`jkxFloorStation::Event_Use`](../../src/game/jkx/entity/FloorStation.cpp "jkxFloorStation::Event_Use"), [`jkxFloorStation::Event_Stop`](../../src/game/jkx/entity/FloorStation.cpp "jkxFloorStation::Event_Stop") | count maps to station_remaining. setTime maps to station_next_ms. A four-unit packet may refill three pools. Debounce and the loop stop event are independent. |
 | E05 | [`fx_explosion_trail_use`](../../references/OpenJK/codeJK2/game/g_fx.cpp#L382), [`fx_explosion_trail_think`](../../references/OpenJK/codeJK2/game/g_fx.cpp#L327) | [`jkxHallTrail::Event_Activate`](../../src/game/jkx/entity/HallTrail.cpp "jkxHallTrail::Event_Activate"), [`jkxHallTrailPulse::Event_Tick`](../../src/game/jkx/entity/HallTrailPulse.cpp "jkxHallTrailPulse::Event_Tick"), [`jkxHallTrailPulse::DamageAt`](../../src/game/jkx/entity/HallTrailPulse.cpp "jkxHallTrailPulse::DamageAt") | Activation creates a pulse. Its world position and direction advance separately from radius damage and effects. |
@@ -143,7 +143,7 @@ The [2026-12-15 checkpoint run](jkx-mission-source-inventory.md#yavin-checkpoint
 
 ### Academy campaign paths
 
-[Named activation](../../src/game/jkx/sp/script/AffectEvents.inl "idEntity::ActivateNamedTargets") keeps the activator in a generation-checked handle and resolves each receiver again after signaling. [Binary mover use](../../src/game/Mover.cpp "idMover_Binary::Use_BinaryMover") governs reversal and the wait at the upper stop. These are separate from conversion of authored door flags. The Yavin toggle door provides a concrete use case without qualifying every door configuration.
+[Named activation](../../src/game/jkx/common/script/AffectEvents.inl "idEntity::ActivateNamedTargets") keeps the activator in a generation-checked handle and resolves each receiver again after signaling. [Binary mover use](../../src/game/Mover.cpp "idMover_Binary::Use_BinaryMover") governs reversal and the wait at the upper stop. These are separate from conversion of authored door flags. The Yavin toggle door provides a concrete use case without qualifying every door configuration.
 
 ### Academy multiplayer lifts
 
@@ -2650,7 +2650,7 @@ Additional variants reviewed against `2909bd671`
 
 [Reject occupied scripted placement or solid restoration](#scope-world-script-occupancy)
 
-- **JK2SP, JK3SP** · partial · `world.script-occupancy.sp.owner1` · `src/game/jkx/sp/script/PropertyEvents.inl:TrySolid`. The script event tests CONTENTS_BODY overlaps, returns zero on obstruction and updates mask and contents only on success. Check relocation separately from delayed solid restoration.
+- **JK2SP, JK3SP** · partial · `world.script-occupancy.sp.owner1` · `src/game/jkx/common/script/PropertyEvents.inl:TrySolid`. The script event tests CONTENTS_BODY overlaps, returns zero on obstruction and updates mask and contents only on success. Check relocation separately from delayed solid restoration.
 - **JK3MP** · missing. TrySolid rejects worlds without a campaign title. The server Siege path does not route ICARUS MoveOwner and solidity requests through the campaign handler.
 
 ### Implementation world-secret
@@ -2889,7 +2889,7 @@ Additional variants reviewed against `2909bd671`
 
 [Set usable brush visibility from a script](#scope-world-usable-visibility)
 
-- **JK2SP, JK3SP** · partial · `world.usable-visibility.sp.owner1` · `src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushVisible`. Q3Icarus emits jkxSetBrushVisible. The property event changes display on shader-frame brushes and restores clipping for aim controls. Other usable brushes are rejected.
+- **JK2SP, JK3SP** · partial · `world.usable-visibility.sp.owner1` · `src/game/jkx/common/script/PropertyEvents.inl:idEntity::Event_SetBrushVisible`. Q3Icarus emits jkxSetBrushVisible. The property event changes display on shader-frame brushes and restores clipping for aim controls. Other usable brushes are rejected.
 - **JK3MP** · missing. Event_SetBrushVisible explicitly rejects multiplayer. Siege activation does not supply the ICARUS display setter.
 
 ### Implementation world-vacuum
@@ -3110,7 +3110,7 @@ Release compilation, the packed and deployed clock fixtures and fresh clangd dia
 
 W1 compares Outcast 85f5846 and Academy d71d53e SP TryUse, Q3_Interface.cpp and g_client.cpp with OpenJK 260c59c2. Both titles test a 64-unit eye trace and the current player-use gate. [CampaignUse](../../src/game/Player.cpp "idPlayer::CampaignUse") now shares that selection with lean. The use command owns activation even when Q4 retains a previous focus. Native seat boarding and coincident switches keep their existing adapters.
 
-[Script placement](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_TryTeleport") checks requested contents, including non-client solids. The generated script owns the 100 ms retry so cancellation ends the pending move. Visibility changes preserve collision except for the Outcast keypad adapter from 7636a7e78. NPC voice selection without a script and tag operands still need their respective NPC and script owners. The use trace stays partial.
+[Script placement](../../src/game/jkx/common/script/PropertyEvents.inl "idEntity::Event_TryTeleport") checks requested contents, including non-client solids. The generated script owns the 100 ms retry so cancellation ends the pending move. Visibility changes preserve collision except for the Outcast keypad adapter from 7636a7e78. NPC voice selection without a script and tag operands still need their respective NPC and script owners. The use trace stays partial.
 
 TestIcarusTeleport covers both campaign translators. At W9 run jkx_campaign_lean.py on both titles for blocked placement, invisible solidity, permission changes and five accepted pulses. Gameplay verification pending.
 
@@ -3526,7 +3526,7 @@ W8 marker batch evidence. The Release build and fresh clangd diagnostics passed.
 
 ### W8 scripted placement and route invalidation
 
-Raven 85f5846 and d71d53e8 and the corresponding OpenJK paths test requested contents at the proposed origin. [SpotWouldTelefrag2](../../src/game/jkx/sp/script/PropertyEvents.inl "jkx::SpotWouldTelefrag2") excludes the moving entity. The original shared checks in 931dac4b5 now admit authoritative Academy MP receivers. Both SP and Academy MP SolidifyOwner retry at 100 ms. [FormatBrushSet](../../src/tools/q3converter/Q3Icarus.cpp "FormatBrushSet") preserves the script thread as retry owner with that interval. Academy MP only updates the body clip mask on immediate success. JK2MP has no corresponding call. Ordinary MP touch teleports retain their separate occupancy rules.
+Raven 85f5846 and d71d53e8 and the corresponding OpenJK paths test requested contents at the proposed origin. [SpotWouldTelefrag2](../../src/game/jkx/common/script/PropertyEvents.inl "jkx::SpotWouldTelefrag2") excludes the moving entity. The original shared checks in 931dac4b5 now admit authoritative Academy MP receivers. Both SP and Academy MP SolidifyOwner retry at 100 ms. [FormatBrushSet](../../src/tools/q3converter/Q3Icarus.cpp "FormatBrushSet") preserves the script thread as retry owner with that interval. Academy MP only updates the body clip mask on immediate success. JK2MP has no corresponding call. Ordinary MP touch teleports retain their separate occupancy rules.
 
 In Academy SP G_SetOrigin resets waypoints and clears an existing route. [ClearPathAfterRelocation](../../src/game/jkx/jk3sp/ai/Navigation.inl "jkxNPC::ClearPathAfterRelocation") invalidates Q4 area and path caches, steering, obstacle and stall history without cancelling the assigned task. Script origin, accepted teleport, noclip release and Boba reentry call it. Failed placement leaves the route intact. Retail TeleportPlayer uses a different path. Outcast keeps its existing cache policy.
 

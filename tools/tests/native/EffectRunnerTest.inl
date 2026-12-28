@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/mp/entity/EffectPresentation.h"
+#include "src/game/jkx/common/entity/EffectPresentation.h"
 
 namespace {
 // A -> A keeps phase, A -> B replaces the channel, clearing or going

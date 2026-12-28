@@ -13,7 +13,7 @@
 #include "jkx/jk3mp/ai/ActorState.h"
 #include "jkx/jk3mp/ArenaModel.h"
 #include "jkx/jk3mp/entity/PropScale.h"
-#include "jkx/mp/entity/EffectRunner.h"
+#include "jkx/common/entity/EffectRunner.h"
 #include "jkx/entity/BrushModel.h"
 #include "jkx/entity/MoverEffects.h"
 #include "jkx/sp/script/FramePolicy.h"
@@ -6588,15 +6588,15 @@ void idEntity::Event_InterrogatorPoison( ) {
 	}
 }
 
-#include "jkx/sp/script/VariableEvents.inl"
+#include "jkx/common/script/VariableEvents.inl"
 
-#include "jkx/sp/script/TargetEvents.inl"
+#include "jkx/common/script/TargetEvents.inl"
 
-#include "jkx/sp/script/PropertyEvents.inl"
+#include "jkx/common/script/PropertyEvents.inl"
 #include "jkx/sp/camera/Interface.inl"
 
 #include "jkx/entity/Activation.inl"
-#include "jkx/sp/script/AffectEvents.inl"
+#include "jkx/common/script/AffectEvents.inl"
 #include "jkx/jk3mp/ScriptSound.inl"
 
 // RAVEN BEGIN

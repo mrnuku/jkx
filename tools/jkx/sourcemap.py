@@ -672,7 +672,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False,
                   "The browser lists up to three suggestions. Working references may differ from the pinned "
                   "releases. Check the original and OpenJK comparisons before accepting a correspondence.",
                   "- Run `--check-blocks` before and after refactoring. Inspect `--affected` or "
-                  "`--affected --location src/game/jkx/sp/script/AffectEvents.inl:32` for reverse lookup. "
+                  "`--affected --location src/game/jkx/common/script/AffectEvents.inl:32` for reverse lookup. "
                   "The local blocks.json contains direct callers, current ranges and causal paths. "
                   "Only resolved USRs between registered targets propagate automatically. Inspect indirect calls, "
                   "macro changes, unresolved locals and inactive branches separately.",

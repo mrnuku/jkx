@@ -4794,8 +4794,8 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2SP** · partial · `presentation.animated-prop.sp.owner1` · `src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame`. Converted staticFrameModel props expose shader_frames to jkxSetBrushFrame. Event_SetBrushFrame applies start, end and shader index but cannot infer Ghoul2 root animation from a rigid prop.
-- **JK3SP** · partial · `presentation.animated-prop.sp.owner1` · `src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame`. ReadAcademyScenery emits supported externally animated models with model_frames. The script event selects the MD3 frame and schedules 50 ms advances, without covering arbitrary Ghoul2 props.
+- **JK2SP** · partial · `presentation.animated-prop.sp.owner1` · `src/game/jkx/common/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame`. Converted staticFrameModel props expose shader_frames to jkxSetBrushFrame. Event_SetBrushFrame applies start, end and shader index but cannot infer Ghoul2 root animation from a rigid prop.
+- **JK3SP** · partial · `presentation.animated-prop.sp.owner1` · `src/game/jkx/common/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame`. ReadAcademyScenery emits supported externally animated models with model_frames. The script event selects the MD3 frame and schedules 50 ms advances, without covering arbitrary Ghoul2 props.
 
 ### Implementation presentation-animation-cues
 
@@ -9903,3 +9903,7 @@ The Release build staged module 4a424dfdd42b076d166229c0fb4d8a0238168b784ba8a86b
 Run `tools/tests/jkx_jump_voice.py --q4 <Q4> --x 3840`. Use a valid allocation and check that the Force menu is closed before taking the first sample. The initial over-budget profile opened allocation even on automatic join. Every up command stayed zero, so those attempts provided no rejection evidence.
 
 With 80 ms latency, 10 ms jitter and 2% simulated drop, each server rejected the initial press and accepted three further jumps in life 2. At FFA Raven the listener started once per acceptance (12656, 15408 and 20624 ms), including the disabled interval. At FFA2 only the enabled launches started (22576 and 30576 ms). The disabled event at 25360 did not replay on unmute. The traces contained 62 and 88 distinct jumping frames observed on initial prediction and replay. No voice started from the denied launch. These are logical cue starts with sound disabled. The test does not measure audibility or remote listener mixing.
+
+### CL5 effect runner coverage
+
+[Spawn](../../src/game/jkx/common/entity/EffectRunner.cpp "jkxEffectRunner::Spawn") and [EffectRunnerPolicy](../../src/game/jkx/common/entity/EffectPolicy.h "EffectRunnerPolicy") serve both campaigns and arenas. History 1dabb9e424 and 000e32c5e0 records the campaign extension. Keep Outcast MP link timing, campaign angle handling, portal setup, presentation RNG and network synchronization distinct. Moving all five files together preserves registration, event order and presentation ownership. Check linked and one-shot effects on both arena peers at CL11.

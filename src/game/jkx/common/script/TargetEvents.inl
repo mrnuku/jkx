@@ -4,9 +4,9 @@
 #include "../../weapon/DeployedCharge.h"
 #include "../../weapon/ThermalProjectile.h"
 #include "../../weapon/TripMine.h"
-#include "../LookEnemy.h"
-#include "TargetName.h"
-#include "../ai/Seeker.h"
+#include "../../sp/LookEnemy.h"
+#include "../../sp/script/TargetName.h"
+#include "../../sp/ai/Seeker.h"
 
 void idEntity::Event_UseNamedTarget( const char *target, const char *source ) {
 	if ( !ScriptReceiver( *this ) || !target || !*target ) {

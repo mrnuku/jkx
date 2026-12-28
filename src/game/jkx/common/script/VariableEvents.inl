@@ -1,8 +1,8 @@
 // Copyright (C) 2026 JKX
 #include "../../entity/TargetActions.h"
-#include "../LookEnemy.h"
-#include "TargetName.h"
-#include "BehaviorFields.h"
+#include "../../sp/LookEnemy.h"
+#include "../../sp/script/TargetName.h"
+#include "../../sp/script/BehaviorFields.h"
 #include "../../jk3sp/script/Prisoner.h"
 #include "../../script/Expression.h"
 #include "../../script/Parameter.h"

@@ -28,7 +28,7 @@
 #include "jkx/jk3mp/SnapshotCull.h"
 #include "jkx/jk3mp/Siege.h"
 #include "jkx/jk3mp/SiegeItem.h"
-#include "jkx/mp/entity/EffectRunner.h"
+#include "jkx/common/entity/EffectRunner.h"
 #include "jkx/mp/vehicle/ArenaEmplaced.h"
 #include "jkx/jk3mp/vehicle/EWeb.h"
 #include "jkx/weapon/SaberMoveController.h"

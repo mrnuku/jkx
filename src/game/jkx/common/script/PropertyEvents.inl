@@ -1,16 +1,16 @@
 // Copyright (C) 2026 JKX
-#include "Allegiance.h"
+#include "../../sp/script/Allegiance.h"
 #include "../../ai/NPC.h"
-#include "ForceOrders.h"
-#include "../Inventory.h"
-#include "../camera/Interface.h"
-#include "../Spawn.h"
+#include "../../sp/script/ForceOrders.h"
+#include "../../sp/Inventory.h"
+#include "../../sp/camera/Interface.h"
+#include "../../sp/Spawn.h"
 #include "../../entity/Placement.h"
 #include "../../entity/TargetActions.h"
 #include "../../entity/Train.h"
 #include "../../entity/Usable.h"
 #include "../../entity/IonCannon.h"
-#include "../entity/BreakableBrush.h"
+#include "../../sp/entity/BreakableBrush.h"
 #include "../../jk3mp/ai/ActorState.h"
 #include "../../mp/Player.h"
 
@@ -135,7 +135,7 @@ void idEntity::Event_LoopSound( const char *sample ) {
 	idThread::ReturnInt( 1 );
 }
 
-#include "../Inventory.h"
+#include "../../sp/Inventory.h"
 
 void idEntity::Event_SecurityKey( const char *message ) {
 	if ( gameLocal.CampaignTitle( ) != jkx::GAME_JK3 || !IsType( idActor::Type ) ) {
@@ -163,9 +163,9 @@ void idEntity::Event_Objective( const char *id, int action ) {
 	idThread::ReturnInt( 0 );
 }
 
-#include "Invincibility.h"
-#include "../Snapshot.h"
-#include "FramePolicy.h"
+#include "../../sp/script/Invincibility.h"
+#include "../../sp/Snapshot.h"
+#include "../../sp/script/FramePolicy.h"
 
 void idEntity::Event_FacingDone( ) {
 	// Only NPCs have an asynchronous desired turn.
