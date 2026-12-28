@@ -130,7 +130,8 @@ def scan(rows, inventory=None):
     return dict(counts=counts, reverse=dict(reverse), pending=dict(pending))
 
 
-def publish(result, destination=QUEUE):
+def publish(result, destination=None):
+    destination = destination or QUEUE
     destination.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.NamedTemporaryFile(dir=destination.parent, mode="w", encoding="utf8", delete=False) as out:
         json.dump(result, out, sort_keys=True, indent=2)

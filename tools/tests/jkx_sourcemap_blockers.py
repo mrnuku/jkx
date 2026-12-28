@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
@@ -66,6 +67,52 @@ class HeldTests(unittest.TestCase):
     def test_unreviewed(self):
         self.row["variants"]["jk2mp"].pop("dependencyReviews")
         self.assertEqual(list(self.scan()["pending"]), ["presentation.hack-progress/jk2mp/rule"])
+
+    def test_adapter_checkpoint_and_restart(self):
+        import sourcemap_store as store
+
+        class Service:
+            def __init__(self, row):
+                self.data = {row["id"]: row}
+                self.revision = 0
+
+            def request(self, body):
+                operation = body["operation"]
+                result = None
+                if operation == "list":
+                    result = list(self.data)
+                elif operation == "rows":
+                    result = [self.data[key] for key in body["ids"]]
+                elif operation == "edit":
+                    for change in body["changes"]:
+                        self.data[change["id"]] = change["row"]
+                    self.revision += 1
+                elif operation == "checkpoint":
+                    (store.ROOT / "schema6.json").write_text(str(self.revision), encoding="utf8")
+                else:
+                    raise AssertionError(operation)
+                return dict(revision=self.revision, result=result)
+
+        service = Service(self.row)
+        manifest = self.root / "schema6.json"
+        manifest.write_text("0", encoding="utf8")
+        with patch.object(store, "ROOT", self.root), patch.object(blockers, "QUEUE", self.root / "queue.json"), \
+                patch.object(blockers, "Inventory", return_value=self.inventory()) as inventory:
+            client = store._WatchedClient(service, 0)
+            blockers.require_current(client.dependencies)
+            self.path.write_text("UseTriggerJK3MP( duration );", encoding="utf8")
+            inventory.return_value.cache.clear()
+            client.request(dict(operation="checkpoint"))
+            self.assertEqual(len(client.dependencies["pending"]), 2)
+            restarted = store._WatchedClient(service, 0)
+            self.assertEqual(restarted.dependencies, client.dependencies)
+            self.row["variants"]["jk3mp"]["status"]["rule"] = "missing"
+            restarted.request(dict(operation="edit", changes=[dict(id=self.row["id"], row=self.row)]))
+            self.assertEqual(len(restarted.dependencies["pending"]), 1)
+            restarted.request(dict(operation="checkpoint"))
+            service.data["new"] = dict(id="new", variants=dict(jk2sp=dict(status=dict(other="blocked"))))
+            manifest.write_text("another pin", encoding="utf8")
+            self.assertIn("new/jk2sp/other", store._WatchedClient(service, 1).dependencies["pending"])
 
 
 if __name__ == "__main__":
