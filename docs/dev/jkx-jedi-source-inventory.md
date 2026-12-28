@@ -1892,3 +1892,9 @@ FxScheduler world-origin Sound stages retain independent burst, delay and cull d
 Grounded NPC travel applies the duck cap after command scaling. Both Academy modes resolve the equipped crouch walks. Campaign holds BOTH_CROUCH1, arena uses BOTH_CROUCH1IDLE. Q4 owns collision and leg playback. Outcast retains its existing bindings and Outcast MP has no corresponding NPC path. Check 64 ms contact, boot clearance, reverse travel and remote playback.
 
 Academy arena NPCs resolve animation sound events by model folder. Stormtroopers inherit the skeleton bank by include. Cultists, Reborn and Tuskens use standalone banks with the existing locomotion slots preserved. The NPC path has no player corpse queue. Missing Outcast shadowtrooper death samples and Academy hand-loss impacts still need source assets and a clip playback check.
+
+### XL436 Classic video and character surfaces
+
+Academy SP SET_SKIN resolves scripted names against generated surface remaps on the current rig. The duelist plan requests separate shader slots for affected models and emits default and possessed Tavion bindings from retail skins. Missing remaps keep the current actor, equipment and animation. Check kor2 transitions and reload after asset refresh.
+
+Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. The native Academy plan selected two Tavion exports. Isolated output stems each yielded 21 distinct shader slots. Installed meshes were preserved. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.

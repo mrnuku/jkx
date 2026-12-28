@@ -9684,3 +9684,15 @@ Outcast Post now imports all nine stages of tripmine/explosion instead of playin
 Academy mounted effects are blocked on absent source media. All four Academy archives supply the YT-1300 vehicle definition and its radar image but lack its GLM and the referenced ships/bomb_launch, ships/bomb and ships/yt_turbomuzzleflash effects. Owner is vehicle media conversion. Check simultaneous muzzle slots and rejected launches in both modes with genuine media.
 
 Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 interaction checks, packaged UI validation, all 15 language tables, Raven text, RBSP, combat policy, BSE math and saber sweep. Pending grouped Vulkan checks for Classic package transfers, scripted gaze release during dialogue and reload, turret expiry after PVS re-entry and all three Post runner activations.
+
+### XL436 Classic video and character surfaces
+
+Classic RmlUi Video 2 follows Academy setup.menu and jamp/setup.menu separately. Campaign Light Flares at 260 329 toggles r_flares on flare surfaces independently of light emission and HDR bloom. Arena uses its own ramp, marks, dynamic lighting, filtering and focus positions without campaign glow or flares. Restore the multiplayer sound emblem position and omit the Outcast campaign voice row in MP. Authored dynamic glow remains separate. Compared retail menus with the prior retained passes at 7b941b4d5 and 8cbedc03b.
+
+CG_General in CODE-mp and codemp submits the model and specialized state. CG_Mover owns arbitrary secondary brush models. Following XL433 smoke and XL435 warning overlays, Academy corpse shells now use the death-time Force side and shared disintegration frame. Both arenas retain the sequenced weapon event. Academy adds a separate sequenced side event even for unarmed bodies. Verify opaque skin fade, attachment alignment and PVS return.
+
+Academy SP SET_SKIN resolves scripted names against generated surface remaps on the current rig. The duelist plan requests separate shader slots for affected models and emits default and possessed Tavion bindings from retail skins. Missing remaps keep the current actor, equipment and animation. Check kor2 transitions and reload after asset refresh.
+
+Academy MP g_saga sends one Siege destruction cue. Its client effect graph chooses steam or steam2 independently at each of five console births over 150 ms. Preserve single-choice Korriban respawns. Probe head, impact and R5 timeout graphs use runner attenuation in all variants, including the shorter Outcast MP range. Other scheduler and ambient graphs remain under review.
+
+Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. The native Academy plan selected two Tavion exports. Isolated output stems each yielded 21 distinct shader slots. Installed meshes were preserved. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.

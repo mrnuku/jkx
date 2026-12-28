@@ -672,7 +672,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
 							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false, bool libraryOnly = false,
 							bool refreshMesh = false, bool markersOnly = false, bool contactTag = false,
-							bool portrait = false, float importScale = 1.0f, const char *enabledSurface = NULL ) {
+							bool portrait = false, float importScale = 1.0f, const char *enabledSurface = NULL,
+							bool separateSlots = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "jkxQ3Convert: invalid skeletal output stem" );
 		return;
@@ -856,10 +857,11 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 						   actorLibrary && anatomicalHumanoid &&
 						   idStr( meshMember ) == idStr( "models/players/" ) + stem + "/model.glm";
 	const bool bound =
-		character ? BindCharacterMaterials( assets, mesh, stem, held, nativeMaterials, materials, owned )
-				  : skinMember == NULL || BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials,
-																 materials, owned, actorFill, hiddenSurface,
-																 entityModeShader, refreshMesh, skin, enabledSurface );
+		character
+			? BindCharacterMaterials( assets, mesh, stem, held, nativeMaterials, materials, owned )
+			: skinMember == NULL || BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials,
+														   materials, owned, actorFill, hiddenSurface, entityModeShader,
+														   refreshMesh, skin, enabledSurface, separateSlots );
 	bool	   written = false;
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );

@@ -29,6 +29,22 @@ static bool ExportPowerBody( assetSet_t &assets ) {
 					 "\ncolored\nscroll time * 0.5, time\nscale " + ( i ? "-2, -3.5" : "3, 4.5" ) + "\n}\n}\n";
 	}
 	if ( academy ) {
+		idStr red;
+		if ( !ExportHudImage( assets, owned, "gfx/effects/sabers/red_glow2.jpg", red ) ) {
+			return false;
+		}
+		// Academy CG_General tints the pose first. RF_DISINTEGRATE2
+		// subsequently controls the same stages with per-vertex coverage.
+		for ( int i = 0; i < 2; ++i ) {
+			const idStr color = i ? "vertexColor" : "colored";
+			materials +=
+				prefix + ( i ? "shield_burn" : "shield_glow" ) +
+				"\n{\nnoShadows\ntranslucent\n{\nblend gl_dst_color, gl_one\nmap " + shield + "\n" + color +
+				"\ntexgen environmentTurb time * 200, 0.3, time * 0.6\n}\n{\nblend gl_dst_color, gl_one\nmap " +
+				shield + "\n" + color + "\nscale 2,3\nrotate time * 1.66666667\n}\n}\n";
+			materials += prefix + ( i ? "red_burn" : "red_glow" ) +
+						 "\n{\nnoShadows\ntwoSided\ntranslucent\n{\nblend add\nmap " + red + "\n" + color + "\n}\n}\n";
+		}
 		// Academy SP registers forceShell as gfx/misc/forceprotect too.
 		idStr glow;
 		idStr caustic;

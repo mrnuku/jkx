@@ -5535,3 +5535,11 @@ Outcast Post now imports all nine stages of tripmine/explosion instead of playin
 CG_General submits the exploding emplacement a second time with additive solid white and red entity modulation in both arenas. jkxArenaEmplaced owns and clears the second handle on expiry, stale transition and removal. Outcast limits the barrel pose to 90 degrees with a negative tie at 180. Shot direction remains independent. CG_Mover owns arbitrary secondary brush models. Recheck corpse-specific overlays separately.
 
 Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 interaction checks, packaged UI validation, all 15 language tables, Raven text, RBSP, combat policy, BSE math and saber sweep. Pending grouped Vulkan checks for Classic package transfers, scripted gaze release during dialogue and reload, turret expiry after PVS re-entry and all three Post runner activations.
+
+### XL436 Classic video and character surfaces
+
+Academy SP SET_SKIN resolves scripted names against generated surface remaps on the current rig. The duelist plan requests separate shader slots for affected models and emits default and possessed Tavion bindings from retail skins. Missing remaps keep the current actor, equipment and animation. Check kor2 transitions and reload after asset refresh.
+
+Academy MP g_saga sends one Siege destruction cue. Its client effect graph chooses steam or steam2 independently at each of five console births over 150 ms. Preserve single-choice Korriban respawns. Probe head, impact and R5 timeout graphs use runner attenuation in all variants, including the shorter Outcast MP range. Other scheduler and ambient graphs remain under review.
+
+Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. The native Academy plan selected two Tavion exports. Isolated output stems each yielded 21 distinct shader slots. Installed meshes were preserved. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.

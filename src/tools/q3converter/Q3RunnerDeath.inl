@@ -111,8 +111,12 @@ static bool ExportRunnerHead( const char *base, assetSet_t &assets, const idStr 
 		 !pieces[ 0 ].model || pieces[ 0 ].refCount != 2 || pieces[ 0 ].emitFx.Icmp( "emitter/small_smoke_trail" ) ||
 		 !pieces[ 1 ].sound || pieces[ 1 ].refCount != 1 || pieces[ 1 ].refs[ 0 ].Icmp( head[ 1 ].refs[ 0 ] ) ||
 		 !ReadRunnerGraph( assets, "effects/" + head[ 0 ].impactFx + ".efx", landing, count, work ) || count != 1 ||
-		 !landing[ 0 ].sound || landing[ 0 ].refCount != 1 || !media.Audio( "_boom", head[ 1 ].refs[ 0 ] ) ||
-		 !media.Audio( "_land", landing[ 0 ].refs[ 0 ] ) ) {
+		 !landing[ 0 ].sound || landing[ 0 ].refCount != 1 ||
+		 head[ 1 ].lessAttenuation != pieces[ 1 ].lessAttenuation ||
+		 !RunnerAudio( assets, root + "_boom", head[ 1 ].refs, 1, arena, head[ 1 ].lessAttenuation, media.sounds, work,
+					   output, owned ) ||
+		 !RunnerAudio( assets, root + "_land", landing[ 0 ].refs, 1, arena, landing[ 0 ].lessAttenuation, media.sounds,
+					   work, output, owned ) ) {
 		return false;
 	}
 	idStr land = "effect " + name + "_land\n{\n";

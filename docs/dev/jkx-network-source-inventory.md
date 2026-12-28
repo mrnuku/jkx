@@ -1200,3 +1200,9 @@ Release build and staged DLL digests agree. Passed 178 retained scene checks and
 Both multiplayer titles use UI_DisplayDownloadInfo rows in connect.rui for active package transfers. Shared server lookup chooses the frame. Only Academy shades it. Filename, per-file percent, copied bytes, rate and remaining time use native download samples and the original 4096-byte and whole-second gates. Escape cancels the transfer through the modal owner. The updater, Stock and unknown title keep the native progress box. No master MOTD is invented.
 
 Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 interaction checks, packaged UI validation, all 15 language tables, Raven text, RBSP, combat policy, BSE math and saber sweep. Pending grouped Vulkan checks for Classic package transfers, scripted gaze release during dialogue and reload, turret expiry after PVS re-entry and all three Post runner activations.
+
+### XL436 Classic video and character surfaces
+
+CG_General in CODE-mp and codemp submits the model and specialized state. CG_Mover owns arbitrary secondary brush models. Following XL433 smoke and XL435 warning overlays, Academy corpse shells now use the death-time Force side and shared disintegration frame. Both arenas retain the sequenced weapon event. Academy adds a separate sequenced side event even for unarmed bodies. Verify opaque skin fade, attachment alignment and PVS return.
+
+Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.

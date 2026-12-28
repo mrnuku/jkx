@@ -1079,7 +1079,9 @@ def publish_duelists(base, run, *, gaits_only=False):
         if not re.fullmatch(r"duelist_\w+", name):
             raise ValueError(name)
         mesh = f"models/jk3/{name}.md5mesh"
-        if mesh in previous:
+        # A previous mesh alone cannot prove that each scripted surface
+        # has its own material. Refresh the native input for skin remaps.
+        if mesh in previous and command[-1] != "actor-slots":
             continue
         if not (game / mesh).exists():
             try:

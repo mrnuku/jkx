@@ -1268,6 +1268,15 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		return false;
 	}
 	float	   value;
+	if ( !arena && script.AcademySource( ) && AsciiEqual( field, "set_skin" ) ) {
+		if ( !ScriptText( operand.Text( ) ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !owner.jkxSetScriptField( \"VALUE:L:SET_SKIN\", \"%s\" ) ) { return%s; }\n",
+						 operand.Text( ), taskBody ? " 0" : "" );
+		return true;
+	}
 	if ( !arena && script.AcademySource( ) && AsciiEqual( field, "set_no_angles" ) ) {
 		// Q3_Set compares the resolved text with "true". All other
 		// operands (including numeric 1) release the angle lock.

@@ -159,6 +159,8 @@ constexpr const char *CampaignOptionName( int row, bool academy, bool censored )
 			return academy ? nullptr : "image_anisotropy";
 		case 41:
 			return academy ? nullptr : "r_swapInterval";
+		case 43:
+			return academy ? "r_flares" : nullptr;
 		case 44:
 			return "cg_drawCrosshair";
 		case 45:

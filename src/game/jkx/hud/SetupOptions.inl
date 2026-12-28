@@ -20,10 +20,10 @@ static idCVar *SetupOptionCVar( int row ) {
 		case 40:
 			return cvarSystem->Find( "image_anisotropy" );
 		case 42:
-		case 43:
-			// Raven selects authored glow stages and flare surfaces. A
-			// scene-wide bloom threshold cannot represent either switch.
+			// Raven selects authored glow stages independently of HDR bloom.
 			return nullptr;
+		case 43:
+			return academy && !arena ? cvarSystem->Find( "r_flares" ) : nullptr;
 		default:
 			return nullptr;
 	}

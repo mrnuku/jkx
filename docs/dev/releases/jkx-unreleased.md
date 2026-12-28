@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Classic Academy video settings follow the original campaign and multiplayer layouts. Light Flares can be switched independently of bloom in the campaign.
+- Academy supports scripted Tavion skin changes, Force-side corpse effects and varied smoke on destructible Siege consoles. Refresh converted assets for the new effects.
 - Classic multiplayer shows download speed and time remaining on the original connection screens. Exploding emplacements flash red in both games.
 - Both campaigns honor timed facial expressions from scripts. Academy can suspend character gaze for scripted poses.
 - Reconvert Kejim Post to see the original tripmine explosions on the walkway and generators.

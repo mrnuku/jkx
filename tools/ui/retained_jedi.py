@@ -1378,6 +1378,9 @@ def _sound_panel(doc, prefix, ja, art, caption, rect, detail):
                                         {**rect(edge + 8, 0, 120, 18), "display": keyword("none")}, idle, 18, "left"))
                 doc.bind(value + ".show", value, "display", _sel(_eq(_s("audio.eax"), bool(on)), "block", "none"))
         box = rect(x, y, w, 14 if ja else 20)
+        if not ja and setting == "dialogue":
+            box["display"] = keyword("none")
+            doc.bind(name + ".show", name, "display", _sel(_s("jk.arena"), "none", "block"))
         if ja and setting == "quality":
             box["display"] = keyword("none")
             doc.bind(name + ".show", name, "display", _sel(_eq(_s("audio.backend"), 1), "none", "block"))
@@ -1396,6 +1399,9 @@ def _sound_panel(doc, prefix, ja, art, caption, rect, detail):
         doc.bind(device + ".show", device, "display", _sel(_eq(_s("audio.backend"), 1), "block", "none"))
     rows.append(art(panel + "-logo", "eax", rect(366, 316, 128, 64) if ja else rect(381, 331, 128, 64)))
     rows[-1]["properties"]["display"] = keyword("none")
+    if ja:
+        doc.bind(panel + ".logo-x", panel + "-logo", "left", _sel(_s("jk.arena"), 380*1.5, 366*1.5))
+        doc.bind(panel + ".logo-y", panel + "-logo", "top", _sel(_s("jk.arena"), 320*1.5, 316*1.5))
     doc.bind(panel + ".eax", panel + "-logo", "display", _sel(_eq(_s("audio.backend"), 1), "block", "none"))
     doc.bind(panel + ".show", panel, "display", _sel(_and(_s("jk.mix"), _not(_s("jk.reset"))), "block", "none"))
     return group(panel, {**FULL, "display": keyword("none")}, rows)
@@ -1564,11 +1570,16 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
                 (39, 343, 17, toggle), (40, 359, 19, None)] if ja else
                [(36, 251, 2, None), (38, 271, 8, (100, 101, 102)), (41, 291, -35, toggle),
                 (37, 311, 6, toggle), (39, 331, 10, toggle), (40, 351, 12, toggle)])
-    # Keep Academy's authored glow and flare slots. Neither means whole-scene bloom.
+    # jamp/setup.menu omits shadows, dynamic glow and light flares. Its
+    # remaining controls have their own hit rectangles and highlight strips.
+    arena_y = {36: 272, 37: 300, 39: 314, 40: 341}
     if ja:
-        for y, offset in ((315, 13), (329, 15)):
-            nodes.append(caption(panel + "-disabled" + str(offset), base + offset, rect(x, y, edge, 18),
-                                 [.35, .35, .48, 1], 16, "right"))
+        options.insert(3, (43, 329, 15, toggle))
+        doc.bind(panel + ".grey-x", panel + "-grey", "left", _sel(_s("jk.arena"), 280*1.5, 290*1.5))
+        glow = panel + "-disabled13"
+        nodes.append(caption(glow, base + 13, {**rect(x, 315, edge, 18), "display": keyword("none")},
+                             [.35, .35, .48, 1], 16, "right"))
+        doc.bind(glow + ".show", glow, "display", _sel(_s("jk.arena"), "none", "block"))
     for row, y, offset, choices in options:
         name = f"{panel}-{row}"
         key = base + offset
@@ -1602,8 +1613,9 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
                            minimum=low, maximum=high, step=1, decimals=0, orientation="horizontal",
                            parts={part: name + "-" + part for part in ("track", "thumb", "fill", "value")})
         box = rect(x, y, w, height)
-        if row == 38:
-            # Both arena menus omit the campaign character shadow switch.
+        if ja and row in arena_y:
+            doc.bind(name + ".top", name, "top", _sel(_s("jk.arena"), arena_y[row]*1.5, y*1.5))
+        if row in (38, 43):
             box["display"] = keyword("none")
             doc.bind(name + ".show", name, "display", _sel(_s("jk.arena"), "none", "block"))
         nodes.append(group(name, box, children, control=control))
@@ -1628,6 +1640,10 @@ def _setup_highlights(doc, page, ja, art, rect):
         box.update(left=prop["left"], width=prop["width"], top=length(prop["top"]["value"] + 1.5 * offset),
                    display=keyword("none"))
         strips.append(art(name, "menu_buttonback" if button else "menu_blendbox", box))
+        if ja and page["id"].endswith("video2"):
+            position = next((b["value"] for b in doc.bindings if b["id"] == row["id"] + ".top"), None)
+            if position is not None:
+                doc.bind(name + ".top", name, "top", position)
         selected = _eq(_s("summary.section"), detail)
         if "display" in prop:
             # A hidden conditional control must also retire its decoration.

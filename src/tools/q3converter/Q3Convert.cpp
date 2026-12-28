@@ -10970,7 +10970,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
 								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
 								   const char *entityModeShader, bool reuseMaterials, idList<ravenSkinEntry_t> &skin,
-								   const char *enabledSurface = NULL ) {
+								   const char *enabledSurface = NULL, bool separateSlots = false ) {
 	shaderLibrary_t library;
 	if ( strcmp( skinMember, "-" ) != 0 && !ReadSkeletalSkin( assets, skinMember, skin ) ) {
 		common->Warning( "jkxQ3Convert: invalid skeletal skin '%s'", skinMember );
@@ -11041,7 +11041,7 @@ static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, co
 		sourceNames[ i ] = authoredName;
 		// The two Marks share a texture across independently destructible surfaces.
 		// Native surface masks use material identity to address them.
-		int shared = ( !idStr::Icmp( stem, "mark1" ) || !idStr::Icmp( stem, "mark2" ) ) ? i : 0;
+		int shared = ( separateSlots || !idStr::Icmp( stem, "mark1" ) || !idStr::Icmp( stem, "mark2" ) ) ? i : 0;
 		while ( shared < i && sourceNames[ shared ].Icmp( authoredName ) != 0 ) {
 			++shared;
 		}

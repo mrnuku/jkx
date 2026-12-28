@@ -231,9 +231,8 @@ void jkxSiegeItem::Killed( idEntity *inflictor, idEntity *attacker, int damage, 
 	if ( !gameLocal.isClient && !finished ) {
 		fl.takedamage = false;
 		if ( *spawnArgs.GetString( "fx_death" ) ) {
-			const bool alternate = *spawnArgs.GetString( "fx_death_1" ) && gameLocal.random.RandomInt( 2 );
-			gameLocal.PlayEffect( spawnArgs, alternate ? "fx_death_1" : "fx_death", GetPhysics( )->GetOrigin( ),
-								  idVec3( 0, 0, 1 ).ToMat3( ), false, vec3_origin, true );
+			gameLocal.PlayEffect( spawnArgs, "fx_death", GetPhysics( )->GetOrigin( ), idVec3( 0, 0, 1 ).ToMat3( ),
+								  false, vec3_origin, true );
 		}
 		Finish( "source_target4" );
 	}

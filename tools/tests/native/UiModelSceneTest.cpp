@@ -271,6 +271,21 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.SetState( { { "jk.options", false }, { "jk.video2", true } }, error, .28 ) &&
 				   runtime.Frame( view, .28 ),
 			   "Outcast More Video retains section selection" );
+		Check(
+			runtime.SetState( { { "jk.setup", 3.0 }, { "jk.choice43", 1.0 }, { "jk.arena", false } }, error, .281 ) &&
+				runtime.Frame( view, .281 ) && runtime.FocusControl( "jk3-setup-video2-43", .282 ),
+			"Academy campaign exposes flare switch" );
+		Runtime::EventEffects flareInput;
+		Check( runtime.RunEvent( "onRightClick::jk3-setup-video2-43", .283, flareInput, error ) &&
+				   std::get<double>( runtime.GetState( ).at( "jk.option" ) ) == -43,
+			   "flare right click cycles backwards" );
+		Check( runtime.SetState( { { "jk.arena", true } }, error, .284 ) && runtime.Frame( view, .284 ) &&
+				   !runtime.FocusControl( "jk3-setup-video2-43", .285 ) &&
+				   runtime.FocusControl( "jk3-setup-video2-39", .286 ),
+			   "arena omits campaign flares and keeps wall marks" );
+		Check( runtime.SetState( { { "jk.arena", false }, { "jk.setup", 2.0 } }, error, .287 ) &&
+				   runtime.Frame( view, .287 ),
+			   "restore Outcast setup before reset" );
 		Check( runtime.SetState( { { "jk.reset", true } }, error, .29 ) && runtime.Frame( view, .29 ),
 			   "Defaults takes section selection over More Video" );
 		Check( runtime.SetState( { { "jk.setup", 0.0 }, { "jk.reset", false }, { "jk.video2", false } }, error, .3 ) &&

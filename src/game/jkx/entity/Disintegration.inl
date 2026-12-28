@@ -125,44 +125,14 @@ void jkxDisintegration::Draw( idAnimatedEntity &source, bool academy ) {
 								   ? static_cast<idActor &>( source ).viewAxis
 								   : body.axis;
 	const idVec3	  point = ( contact - body.origin ) * idAngles( 0, facing[ 0 ].ToYaw( ), 0 ).ToMat3( ).Transpose( );
-	const int		  elapsed = gameLocal.time - start;
-	const bool		  shell	  = jkx::BurnShell( gameLocal.isMultiplayer, academy );
-	const idMaterial *charred = declManager->FindMaterial( "jkx/disruptor/char", false );
-	const idMaterial *burn	  = shell ? declManager->FindMaterial( "jkx/disruptor/burn", false ) : NULL;
-	frame->InitEmpty( "_disintegration" );
-	for ( int i = 0; i < pose->NumBaseSurfaces( ); ++i ) {
-		const modelSurface_t &surface = *pose->Surface( i );
-		if ( !surface.geometry || !surface.geometry->verts || !surface.geometry->indexes || !surface.shader ||
-			 !surface.shader->IsDrawn( ) ) {
-			continue;
-		}
-		distances.SetNum( surface.geometry->numVerts );
-		for ( int j = 0; j < distances.Num( ); ++j ) {
-			distances[ j ] = jkx::BurnDistance( elapsed, ( surface.geometry->verts[ j ].xyz - point ).LengthSqr( ) );
-		}
-		AddSurface( surface, NULL, false );
-		if ( charred ) {
-			AddSurface( surface, charred, false );
-		}
-		if ( burn ) {
-			AddSurface( surface, burn, true );
-		}
-	}
-	if ( !frame->NumSurfaces( ) ) {
+	const bool		  shell	 = jkx::BurnShell( gameLocal.isMultiplayer, academy );
+	const idMaterial *burn	 = shell ? declManager->FindMaterial( "jkx/disruptor/burn", false ) : NULL;
+	if ( !BuildFrame( body, point, burn, false ) ) {
 		source.FreeModelDef( );
 		return;
 	}
-	body.hModel							 = frame;
-	body.callback						 = NULL;
-	body.callbackData					 = NULL;
-	body.joints							 = NULL;
-	body.numJoints						 = 0;
-	body.forceUpdate					 = true;
-	body.noShadow						 = true;
-	body.bounds							 = pose->Bounds( NULL ).Expand( 2 );
-	body.shaderParms[ SHADERPARM_ALPHA ] = 1;
 	gameRenderWorld->UpdateEntityDef( source.GetModelDefHandle( ), &body );
-
+	const int elapsed = gameLocal.time - start;
 	if ( shell && hasSmokeJoint && elapsed < 1000 && smokeFrame != gameLocal.framenum && viewer->GetRenderView( ) ) {
 		smokeFrame			= gameLocal.framenum;
 		const float	  scale = cvarSystem->GetCVarFloat( "timescale" );
@@ -178,6 +148,61 @@ void jkxDisintegration::Draw( idAnimatedEntity &source, bool academy ) {
 			}
 		}
 	}
+}
+
+bool jkxDisintegration::GlowFrame( renderEntity_t &body, const idMaterial *shader ) {
+	if ( !body.hModel || !body.joints || !shader || gameLocal.time < start ) {
+		return false;
+	}
+	if ( !pose ) {
+		pose = body.hModel->InstantiateDynamicModel( &body, NULL, NULL );
+		if ( !pose ) {
+			return false;
+		}
+		frame = renderModelManager->AllocModel( );
+	}
+	// CG_General sets oldorigin to the body origin, so the shell burns
+	// out from the model origin without a weapon hit or smoke emitter.
+	return BuildFrame( body, vec3_origin, shader, true );
+}
+
+bool jkxDisintegration::BuildFrame( renderEntity_t &body, const idVec3 &point, const idMaterial *burn, bool glowOnly ) {
+	const int		  elapsed = gameLocal.time - start;
+	const idMaterial *charred = glowOnly ? NULL : declManager->FindMaterial( "jkx/disruptor/char", false );
+	frame->InitEmpty( "_disintegration" );
+	for ( int i = 0; i < pose->NumBaseSurfaces( ); ++i ) {
+		const modelSurface_t &surface = *pose->Surface( i );
+		if ( !surface.geometry || !surface.geometry->verts || !surface.geometry->indexes || !surface.shader ||
+			 !surface.shader->IsDrawn( ) ) {
+			continue;
+		}
+		distances.SetNum( surface.geometry->numVerts );
+		for ( int j = 0; j < distances.Num( ); ++j ) {
+			distances[ j ] = jkx::BurnDistance( elapsed, ( surface.geometry->verts[ j ].xyz - point ).LengthSqr( ) );
+		}
+		if ( !glowOnly ) {
+			AddSurface( surface, NULL, false );
+		}
+		if ( charred ) {
+			AddSurface( surface, charred, false );
+		}
+		if ( burn ) {
+			AddSurface( surface, burn, true );
+		}
+	}
+	if ( !frame->NumSurfaces( ) ) {
+		return false;
+	}
+	body.hModel							 = frame;
+	body.callback						 = NULL;
+	body.callbackData					 = NULL;
+	body.joints							 = NULL;
+	body.numJoints						 = 0;
+	body.forceUpdate					 = true;
+	body.noShadow						 = true;
+	body.bounds							 = pose->Bounds( NULL ).Expand( 2 );
+	body.shaderParms[ SHADERPARM_ALPHA ] = 1;
+	return true;
 }
 
 void idActor::ClearDisintegration( ) {

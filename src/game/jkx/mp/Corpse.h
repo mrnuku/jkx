@@ -15,6 +15,7 @@ public:
 	void SendWeaponMP( int clientNum ) const;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	bool ClientStale( ) override;
+	void FreeModelDef( ) override;
 	static void CopyToBodyQue( idPlayer &actor, int pose, int time, int limb );
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
@@ -25,10 +26,22 @@ public:
 
 private:
 	enum {
-		EVENT_BODY_WEAPON = idAnimatedEntity::EVENT_MAXEVENTS
+		EVENT_BODY_WEAPON = idAnimatedEntity::EVENT_MAXEVENTS,
+		EVENT_BODY_SIDE
 	};
 
 	void ClearWeaponMP( );
+	void SendBodyEventMP( int clientNum, int event, const idBitMsg &msg ) const;
+	void ClearFadeJK3MP( );
+	void PresentFadeJK3MP( );
+	int				   sideSequence	  = 0;
+	bool			   lightSide	  = false;
+	int				   glowHandle	  = -1;
+	int				   electricHandle = -1;
+	int				   fadeFrame	  = -1;
+	bool			   burnSound	  = false;
+	int				   humUntil		  = 0;
+	jkxDisintegration *fadeShell	  = NULL;
 	void PresentWeaponMP( );
 	idAnimator weaponPose;
 	int		   weaponHandle	  = -1;

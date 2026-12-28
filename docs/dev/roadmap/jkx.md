@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL436.** [Classic video and character surfaces](../jkx-presentation-source-inventory.md#xl436-classic-video-and-character-surfaces). Grouped menu, action, config, script, pose, world, death, fx-clock, fx-sample and ambient. Check flare visibility, Tavion skins, corpse shells and Siege destruction after asset refresh.
+
 **XL435.** [Downloads and actor presentation](../jkx-presentation-source-inventory.md#xl435-downloads-and-actor-presentation). Grouped menu, action, config, script, pose, world, fx-clock, fx-sample and ambient. Check download cancellation, gaze release, emplacement warnings and Post explosions together. Rechecked mounted-fire dependencies against both Academy modes.
 
 **XL434.** [Connection and campaign effects](../jkx-presentation-source-inventory.md#xl434-connection-and-campaign-effects). Grouped menu, action, config, orders, fx-clock, fx-sample, ambient and mounted-fire. Check both connection frames, partial NPC input, Base runner activation and linked vehicle launches. Academy cloud shapes need the missing source image.
@@ -2668,9 +2670,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 6941ffc53eb66ed4416403f9d17de4d53931213e1aeebc130926e17bf16a6281 -->
+<!-- XL schedule eea36d8ded5bf9132cf0c09a2f03e23d19c2af3fad85f5262a5158a6d7a7dbce -->
 
-XL0 found 104 actionable outcomes in 12 batches, 67 blocked and 117 inactive. The placement review covers 9,998 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
+XL0 found 102 actionable outcomes in 12 batches, 67 blocked and 117 inactive. The placement review covers 10,001 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2684,7 +2686,7 @@ XL0 found 104 actionable outcomes in 12 batches, 67 blocked and 117 inactive. Th
 | XL8 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL9 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
 | XL10 | death | Damage feedback and corpse poses | pose | 0 | 0 | 2 | 1 | 0 | 17 | 45 |
-| XL11 | world | Scene submission, submaps and weather | — | 0 | 1 | 1 | 3 | 6 | 12 | 0 |
+| XL11 | world | Scene submission, submaps and weather | — | 0 | 0 | 1 | 2 | 6 | 13 | 0 |
 | XL12 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
 
 Held-only groups equip (1), preview (1), join (1), match (1), siege (2), actor (1), duel (3), droid (12), capture (3), mech (6), mount (5), mounted-fire (8), view (4), volumes (3).
@@ -2694,7 +2696,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | Primary area | Review | Controls | Conflicts |
 |---|---:|---:|---:|
 | bots | 4 | 4 | 99 |
-| presentation | 21 | 50 | 24 |
+| presentation | 21 | 49 | 24 |
 | mission | 7 | 10 | 19 |
 | modes | 5 | 14 | 17 |
 | player | 11 | 20 | 9 |

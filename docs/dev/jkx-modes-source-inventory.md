@@ -1665,3 +1665,9 @@ Academy MP CheckExitRules diagnoses time, both team limits, duel wins and ordina
 Academy MP CG_General smooths fallers and physical Siege items at half scaled time between snapshots. Snap on movers and large discontinuities, suppress an unresolved or mind-tricked carrier and seed a first-person drop at the carrier. Q4 retains authoritative bounds. Test slow motion, platform support, late owner arrival and concealment. Detached limb smoke still needs its bolt.
 
 Release build and staged game DLL SHA-256 C60029B3533E1A746B21B59F585F45E6FDD0E37EF28A69CE55A34AE8F77E69C5. Native combat policy, RBSP, Raven text, BSE, 163 interaction checks and 169 scene checks passed. Source evidence only for gameplay until grouped Vulkan qualification.
+
+### XL436 Classic video and character surfaces
+
+Academy MP g_saga sends one Siege destruction cue. Its client effect graph chooses steam or steam2 independently at each of five console births over 150 ms. Preserve single-choice Korriban respawns. Probe head, impact and R5 timeout graphs use runner attenuation in all variants, including the shorter Outcast MP range. Other scheduler and ambient graphs remain under review.
+
+Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.

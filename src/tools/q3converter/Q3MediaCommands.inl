@@ -31,7 +31,8 @@ static bool DispatchMediaCommand( const idCmdArgs &args ) {
 		const bool contactTag = args.Argc( ) == 8 && !idStr::Icmp( args.Argv( 7 ), "contact-tag" );
 		const bool portrait	  = args.Argc( ) == 8 && !idStr::Icmp( args.Argv( 7 ), "portrait" );
 		const bool actorFill  = args.Argc( ) == 8 && !contactTag;
-		if ( actorFill && !portrait && idStr::Icmp( args.Argv( 7 ), "actor-fill" ) != 0 ) {
+		const bool slots	  = actorFill && outputNamespace.academy && !idStr::Icmp( args.Argv( 7 ), "actor-slots" );
+		if ( actorFill && !portrait && !slots && idStr::Icmp( args.Argv( 7 ), "actor-fill" ) != 0 ) {
 			common->Warning( "jkxQ3Convert: expected actor-fill skeletal skin option" );
 			return true;
 		}
@@ -39,7 +40,7 @@ static bool DispatchMediaCommand( const idCmdArgs &args ) {
 						0.0f, actorFill, NULL, NULL, NULL, NULL, 1, false, NULL,
 						outputNamespace.academy &&
 							!idStr::Icmp( args.Argv( 4 ), "models/players/_humanoid/_humanoid.gla" ),
-						false, false, false, contactTag, portrait );
+						false, false, false, contactTag, portrait, 1.0f, NULL, slots );
 		return true;
 	}
 	if ( args.Argc( ) >= 7 && args.Argc( ) <= 9 && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {

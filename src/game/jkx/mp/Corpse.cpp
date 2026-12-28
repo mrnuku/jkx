@@ -39,10 +39,24 @@ void jkxCorpse::CaptureWeaponMP( idPlayer &actor, bool thrown ) {
 }
 
 void jkxCorpse::SendWeaponMP( int clientNum ) const {
-	if ( !gameLocal.isServer || !active || weaponModel < 0 || disintegrated || weaponSequence != sequence ) {
+	if ( !gameLocal.isServer || !active || disintegrated ) {
 		return;
 	}
-	static_assert( EVENT_BODY_WEAPON < 254 && MAX_EVENT_PARAM_SIZE >= 40 );
+	static_assert( EVENT_BODY_SIDE < 254 && MAX_EVENT_PARAM_SIZE >= 40 );
+	// ircg records the outgoing alignment even when there is no weapon
+	// attachment. A later respawn or Force loadout change cannot alter it.
+	if ( academy ) {
+		byte	 side[ 5 ];
+		idBitMsg alignment;
+		alignment.Init( side, sizeof( side ) );
+		alignment.BeginWriting( );
+		alignment.WriteLong( sequence );
+		alignment.WriteByte( lightSide );
+		SendBodyEventMP( clientNum, EVENT_BODY_SIDE, alignment );
+	}
+	if ( weaponModel < 0 || weaponSequence != sequence ) {
+		return;
+	}
 	byte	 buffer[ 40 ];
 	idBitMsg msg;
 	msg.Init( buffer, sizeof( buffer ) );
@@ -55,17 +69,21 @@ void jkxCorpse::SendWeaponMP( int clientNum ) const {
 		msg.WriteFloat( weaponOffset[ i ] );
 		msg.WriteFloat( weaponAngles[ i ] );
 	}
+	SendBodyEventMP( clientNum, EVENT_BODY_WEAPON, msg );
+}
+
+void jkxCorpse::SendBodyEventMP( int clientNum, int event, const idBitMsg &msg ) const {
 	if ( clientNum < 0 ) {
-		ServerSendInstanceEvent( EVENT_BODY_WEAPON, &msg, false, -1 );
+		ServerSendInstanceEvent( event, &msg, false, -1 );
 		return;
 	}
-	byte	 data[ 16 + sizeof( buffer ) ];
+	byte	 data[ 16 + MAX_EVENT_PARAM_SIZE ];
 	idBitMsg initial;
 	initial.Init( data, sizeof( data ) );
 	initial.BeginWriting( );
 	initial.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
 	initial.WriteLong( gameLocal.GetSpawnId( this ) );
-	initial.WriteByte( EVENT_BODY_WEAPON );
+	initial.WriteByte( event );
 	initial.WriteLong( gameLocal.time );
 	initial.WriteBits( msg.GetSize( ), idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
 	initial.WriteData( msg.GetData( ), msg.GetSize( ) );
@@ -73,6 +91,17 @@ void jkxCorpse::SendWeaponMP( int clientNum ) const {
 }
 
 bool jkxCorpse::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_BODY_SIDE ) {
+		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 40 ) {
+			const int incoming = msg.ReadLong( );
+			const int side	   = msg.ReadByte( );
+			if ( jkx::BodyWeaponEventMP( sequence, sideSequence, incoming ) && ( side == 0 || side == 1 ) ) {
+				sideSequence = incoming;
+				lightSide	 = side != 0;
+			}
+		}
+		return true;
+	}
 	if ( event != EVENT_BODY_WEAPON ) {
 		return idAnimatedEntity::ClientReceiveEvent( event, time, msg );
 	}
@@ -118,6 +147,7 @@ void jkxCorpse::ClearWeaponMP( ) {
 
 bool jkxCorpse::ClientStale( ) {
 	ClearWeaponMP( );
+	ClearFadeJK3MP( );
 	return idAnimatedEntity::ClientStale( );
 }
 
@@ -228,6 +258,8 @@ void jkxCorpse::CopyToBodyQue( idPlayer &actor, int pose, int time, int limb ) {
 	slot->pose	  = pose;
 	slot->start	  = time;
 	slot->academy = actor.GetGameTitle( ) == jkx::GAME_JK3;
+	slot->lightSide				 = actor.spawnArgs.GetInt( "force_side" ) == 1;
+	slot->sideSequence			 = slot->sequence;
 	slot->weaponModel			 = actor.spawnArgs.GetInt( "bodyWeaponModel", "-1" );
 	if ( slot->weaponModel >= 0 ) {
 		slot->weaponSequence = slot->sequence;
@@ -249,6 +281,9 @@ void jkxCorpse::CopyToBodyQue( idPlayer &actor, int pose, int time, int limb ) {
 
 void jkxCorpse::ApplyAppearance( ) {
 	ClearWeaponMP( );
+	ClearFadeJK3MP( );
+	burnSound = false;
+	humUntil  = 0;
 	if ( dissolve ) {
 		FreeModelDef( );
 		delete dissolve;
@@ -340,11 +375,23 @@ void jkxCorpse::BodySink( ) {
 		fl.takedamage		= false;
 		const int	began	= disintegrated ? disintegrated : timestamp + 30000;
 		const int	elapsed = Max( 0, gameLocal.time - began );
-		const float alpha	= disintegrated ? 1.0f - elapsed * 0.001f
-											: ( elapsed > 2540 ? 0.0f : ( 254 - int( elapsed * 0.08f ) ) / 255.0f );
+		if ( !disintegrated && renderEntity.hModel && renderEntity.shaderParms[ SHADERPARM_ALPHA ] == 1.0f ) {
+			// EV_BODYFADE suppresses the inside of the face before alpha
+			// exposes it. The GLM surface name is distinct from its material.
+			for ( int i = 0; i < 32; ++i ) {
+				const char *surface = renderEntity.hModel->GetHitSurfaceName( i );
+				if ( surface && !idStr::Icmp( surface, "head_eyes_mouth" ) ) {
+					renderEntity.suppressSurfaceMask |= 1u << i;
+				}
+			}
+		}
+		const float alpha = disintegrated ? 1.0f - elapsed * 0.001f : jkx::BodyAlphaJK3MP( elapsed ) / 255.0f;
 		SetShaderParm( SHADERPARM_ALPHA, alpha );
 		SetShaderParm( SHADERPARM_TIME_OF_DEATH, MS2SEC( began ) );
-		if ( alpha <= 0 ) {
+		if ( alpha <= 0 &&
+			 ( disintegrated ||
+			   ( elapsed >= 3400 && jkx::BurnDistance( elapsed - jkx::bodyBurnStartJK3MP,
+													   Square( renderEntity.bounds.GetRadius( ) ) ) < 0 ) ) ) {
 			Hide( );
 		}
 	} else if ( sink != state.sink ) {
@@ -476,6 +523,94 @@ void jkxCorpse::PresentFigureJK3MP( ) {
 	UpdateVisuals( );
 }
 
+static void BodyLayerJK3MP( int &handle, renderEntity_t *layer ) {
+	if ( !layer ) {
+		if ( handle >= 0 && gameRenderWorld ) {
+			gameRenderWorld->FreeEntityDef( handle );
+		}
+		handle = -1;
+	} else if ( handle < 0 ) {
+		handle = gameRenderWorld->AddEntityDef( layer );
+	} else {
+		gameRenderWorld->UpdateEntityDef( handle, layer );
+	}
+}
+
+void jkxCorpse::ClearFadeJK3MP( ) {
+	BodyLayerJK3MP( glowHandle, NULL );
+	BodyLayerJK3MP( electricHandle, NULL );
+	delete fadeShell;
+	fadeShell = NULL;
+}
+
+void jkxCorpse::FreeModelDef( ) {
+	ClearFadeJK3MP( );
+	idAnimatedEntity::FreeModelDef( );
+}
+
+void jkxCorpse::PresentFadeJK3MP( ) {
+	const int		began	= timestamp + 30000;
+	const int		elapsed = gameLocal.time - began;
+	const idPlayer *viewer	= gameLocal.GetLocalPlayer( );
+	if ( elapsed < 0 || !academy || disintegrated || sideSequence != sequence || IsHidden( ) || !viewer ||
+		 viewer->GetInstance( ) != GetInstance( ) || fl.networkStale || !renderEntity.hModel ) {
+		ClearFadeJK3MP( );
+		return;
+	}
+	if ( fadeFrame == gameLocal.framenum ) {
+		return;
+	}
+	fadeFrame				   = gameLocal.framenum;
+	const bool		  burning  = elapsed >= jkx::bodyBurnStartJK3MP;
+	const char		 *material = lightSide ? ( burning ? "jk3/body/shield_burn" : "jk3/body/shield_glow" )
+										   : ( burning ? "jk3/body/red_burn" : "jk3/body/red_glow" );
+	const idMaterial *shader   = declManager->FindMaterial( material, false );
+	renderEntity_t	  glow	   = renderEntity;
+	glow.noShadow			   = true;
+	glow.shaderParms[ SHADERPARM_TIME_OF_DEATH ] = 0;
+	if ( burning ) {
+		if ( !fadeShell ) {
+			fadeShell = new jkxDisintegration( began + jkx::bodyBurnStartJK3MP, vec3_origin );
+		}
+		BodyLayerJK3MP( glowHandle, fadeShell->GlowFrame( glow, shader ) ? &glow : NULL );
+	} else {
+		glow.customShader = shader;
+		for ( int i = 0; i < 4; ++i ) {
+			glow.shaderParms[ i ] = jkx::BodyTintJK3MP( elapsed ) / 255.0f;
+		}
+		BodyLayerJK3MP( glowHandle, shader ? &glow : NULL );
+	}
+	const char *cue = NULL;
+	if ( burning && !burnSound ) {
+		burnSound = true;
+		cue		  = lightSide ? "sound/jk3/weapons/force/see.wav" : "sound/jk3/weapons/force/lightning.wav";
+	} else if ( lightSide && elapsed < 2200 && gameLocal.time >= humUntil ) {
+		cue = "sound/jk3/weapons/saber/saberhum1.wav";
+	}
+	if ( cue ) {
+		int length = 0;
+		StartSoundShader( declManager->FindSound( cue, false ), SND_CHANNEL_ANY, 0, false, &length );
+		humUntil = gameLocal.time + length;
+	}
+	if ( jkx::BodyElectricJK3MP( elapsed, lightSide ) ) {
+		idRandom	   random( timestamp ^ entityNumber ^ gameLocal.framenum );
+		renderEntity_t arc							= renderEntity;
+		arc.noShadow								= true;
+		arc.shaderParms[ SHADERPARM_TIME_OF_DEATH ] = 0;
+		arc.shaderParms[ SHADERPARM_RED ] = arc.shaderParms[ SHADERPARM_ALPHA ] = 1;
+		arc.shaderParms[ SHADERPARM_GREEN ] = arc.shaderParms[ SHADERPARM_BLUE ] = 0;
+		arc.customShader =
+			declManager->FindMaterial( random.RandomInt( 2 ) ? "jk3/body/electric" : "jk3/body/electric2", false );
+		BodyLayerJK3MP( electricHandle, arc.customShader ? &arc : NULL );
+		if ( random.RandomFloat( ) > 0.9f ) {
+			StartSoundShader( declManager->FindSound( "sound/jk3/effects/energy_crackle.wav", false ), SND_CHANNEL_ANY,
+							  0, false, NULL );
+		}
+	} else {
+		BodyLayerJK3MP( electricHandle, NULL );
+	}
+}
+
 void jkxCorpse::Think( ) {
 	BodySink( );
 	if ( active ) {
@@ -484,9 +619,20 @@ void jkxCorpse::Think( ) {
 			PresentFigureJK3MP( );
 		}
 		UpdateAnimation( );
-		Present( );
+		const bool faded = academy && !disintegrated && renderEntity.shaderParms[ SHADERPARM_ALPHA ] <= 0;
+		if ( faded ) {
+			idAnimatedEntity::FreeModelDef( );
+			ClearWeaponMP( );
+		} else {
+			Present( );
+		}
 		if ( ( gameLocal.isClient || gameLocal.isListenServer ) && gameLocal.isNewFrame ) {
-			PresentWeaponMP( );
+			if ( !faded ) {
+				PresentWeaponMP( );
+			}
+			if ( academy ) {
+				PresentFadeJK3MP( );
+			}
 		}
 		if ( disintegrated && gameLocal.isNewFrame ) {
 			if ( !dissolve ) {

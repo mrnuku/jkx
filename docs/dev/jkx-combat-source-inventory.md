@@ -971,3 +971,9 @@ Release compiled and the staged DLL matched the linked module. Native UI, combat
 CG_General samples each cap before recentering a detached piece. Both MP clients use posed triangles and negative Y. Only moving Outcast pieces repeat after a strict 400 ms delay. Academy G_SetOrigin clears trDelta. Late Outcast observers skip initial puffs. Secondary general models remain separate.
 
 Release DLL matched the staged module. Passed 175 retained scene checks, 163 interaction checks, native RBSP and ICARUS fixtures, combat policy, saber sweep, Raven text and BSE math. Staged both banks and checked nine contact graphs, 22 declarations and 240 weighted triangles on 15 rigs. Pending Vulkan checks include password retries and cancellation, cuts during late joins, custom hilt contacts, safe removal across orders and scripted jets.
+
+### XL436 Classic video and character surfaces
+
+CG_General in CODE-mp and codemp submits the model and specialized state. CG_Mover owns arbitrary secondary brush models. Following XL433 smoke and XL435 warning overlays, Academy corpse shells now use the death-time Force side and shared disintegration frame. Both arenas retain the sequenced weapon event. Academy adds a separate sequenced side event even for unarmed bodies. Verify opaque skin fade, attachment alignment and PVS return.
+
+Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.

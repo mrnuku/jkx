@@ -12336,7 +12336,7 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 		gui->SetStateInt( "jk.gamma", int( cvarSystem->GetCVarFloat( "r_gamma" ) * 100.0f + 0.5f ) );
 		gui->SetStateInt( "jk.filter", cvarSystem->GetCVarInteger( "image_anisotropy" ) );
 	}
-	for ( int row = more ? 37 : 44; row <= ( more ? 41 : arena ? 62 : 55 ); ++row ) {
+	for ( int row = more ? 37 : 44; row <= ( more ? 43 : arena ? 62 : 55 ); ++row ) {
 		const bool	change = request == row || request == -row;
 		const idStr field  = va( "jk.choice%d", row );
 		if ( row == 51 ) {
@@ -12388,7 +12388,7 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 			gui->SetStateInt( field, change ? !enabled : enabled );
 			continue;
 		}
-		if ( arena && ( row == 38 || row == 61 ) ) {
+		if ( arena && ( row == 38 || row == 43 || row == 61 ) ) {
 			continue;
 		}
 		const char *option =

@@ -6557,3 +6557,9 @@ Release build and staged DLL digests agree. Passed 178 retained scene checks and
 Both campaign ICARUS paths now accept computed Q3_Face holds in seconds including fractional GETs. Academy SP SET_NO_ANGLES clears five procedural joints and blocks fresh head, spine and leg offsets while preserving expression channels, IK and AF. No change to MP dispatch. SET_SKIN and runtime skin dependency discovery remain open. Compare d71d53e Q3_Interface.cpp SET_NO_ANGLES with cg_players.cpp CG_G2PlayerAngles. The seven original face orders exclude later OpenJK extensions.
 
 Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 interaction checks, packaged UI validation, all 15 language tables, Raven text, RBSP, combat policy, BSE math and saber sweep. Pending grouped Vulkan checks for Classic package transfers, scripted gaze release during dialogue and reload, turret expiry after PVS re-entry and all three Post runner activations.
+
+### XL436 Classic video and character surfaces
+
+Academy SP SET_SKIN resolves scripted names against generated surface remaps on the current rig. The duelist plan requests separate shader slots for affected models and emits default and possessed Tavion bindings from retail skins. Missing remaps keep the current actor, equipment and animation. Check kor2 transitions and reload after asset refresh.
+
+Release build, 198 UI model checks, 163 interaction checks and focused native fixtures passed. The native Academy plan selected two Tavion exports. Isolated output stems each yielded 21 distinct shader slots. Installed meshes were preserved. Pending grouped Vulkan review of menu alignment, flares, scripted skin changes, corpse fade and Siege particle playback.

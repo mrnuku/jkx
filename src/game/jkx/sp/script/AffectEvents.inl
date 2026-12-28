@@ -386,6 +386,25 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			}
 			float argument = enabled ? 1.0f : 0.0f;
 			switch ( immediate ) {
+				case jkx::immediateSet_t::Skin: {
+					// Q3_Set changes the player model's surface bindings in place.
+					// Leave animations, attachments and the previous skin intact on failure.
+					idStr path = value;
+					path.BackSlashesToSlashes( );
+					path.ToLower( );
+					if ( IsType( idActor::Type ) && !idStr::Icmpn( path, "models/players/", 15 ) &&
+						 path.Find( ".." ) < 0 && idStr::CheckExtension( path, ".skin" ) ) {
+						path.StripFileExtension( );
+						const idDeclSkin *skin = declManager->FindSkin( "jk3/" + path, false );
+						if ( skin ) {
+							SetSkin( skin );
+						} else {
+							gameLocal.Warning( "Unregistered ICARUS skin '%s'", value );
+						}
+					}
+					idThread::ReturnInt( 1 );
+					return;
+				}
 				case jkx::immediateSet_t::NoAngles:
 					SetNoAnglesJK3SP( *this, enabled );
 					idThread::ReturnInt( 1 );

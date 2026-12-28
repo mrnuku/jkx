@@ -157,6 +157,10 @@ idCVar bse_cullPortalSky(
 	"1",
 	CVAR_RENDERER | CVAR_BOOL,
 	"if 1, portal-sky views cull BSE effects by frustum and portal area like any other view; 0 builds every effect for them");
+// RB_SurfaceFlare skips only flare geometry. Neither bloom nor the light
+// illuminating the fixture is part of this switch.
+static idCVar r_flares( "r_flares", "1", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_BOOL, "draw light flare surfaces" );
+
 static idCVar r_deformedFrameTempCache(
 	"r_deformedFrameTempCache",
 	"1",
@@ -3816,7 +3820,7 @@ static void R_AddAmbientDrawsurfs( viewEntity_t *vEntity ) {
 		if ( !shader ) {	
 			continue;
 		}
-		if ( !shader->IsDrawn() ) {
+		if ( !shader->IsDrawn( ) || ( shader->Deform( ) == DFRM_FLARE && !r_flares.GetBool( ) ) ) {
 			continue;
 		}
 

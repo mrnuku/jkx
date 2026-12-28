@@ -32,6 +32,7 @@ enum class immediateSet_t {
 	ActorOrder,
 	Face,
 	NoAngles,
+	Skin,
 	Scale,
 	FullName,
 	Clean,
@@ -169,6 +170,9 @@ inline immediateSet_t ImmediateScriptField( const char *field, bool academy, boo
 	}
 	if ( academy && !arena && !idStr::Icmp( field, "SET_NO_ANGLES" ) ) {
 		return immediateSet_t::NoAngles;
+	}
+	if ( academy && !arena && !idStr::Icmp( field, "SET_SKIN" ) ) {
+		return immediateSet_t::Skin;
 	}
 	if ( ScriptPropHand( field ) >= 0 ) {
 		return arena ? immediateSet_t::ServerWarning : immediateSet_t::HandProp;

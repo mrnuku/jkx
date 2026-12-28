@@ -451,6 +451,114 @@ static bool DuelistSounds( assetSet_t &assets, idStr &sounds ) {
 	return true;
 }
 
+// AFFECT may select a different owner at runtime. Collect the requested skins
+// independently of the current level and match the rig by its retail directory.
+static bool ScriptSkinRequests( assetSet_t &assets, idDict &requests, idDict &rigs ) {
+	idList<assetReference_t> scripts;
+	if ( !assets.List( "scripts", ".ibi", scripts, bspSettings_t( ), true ) ) {
+		return false;
+	}
+	int budget = 128 * 1024 * 1024;
+	for ( int i = 0; i < scripts.Num( ); ++i ) {
+		idList<byte> bytes;
+		icarusView_t view;
+		if ( !assets.Read( scripts[ i ], bytes, icarusView_t::MAX_BYTES ) || bytes.Num( ) > budget ||
+			 !view.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), true ) ) {
+			common->Warning( "jkxQ3Convert: invalid skin dependency script %s", scripts[ i ].name );
+			return false;
+		}
+		budget -= bytes.Num( );
+		icarusInstruction_t op;
+		int					offset = icarusView_t::FIRST_INSTRUCTION;
+		while ( view.ReadInstruction( offset, op ) ) {
+			offset = op.nextOffset;
+			icarusMember_t field, value;
+			if ( op.opcode != ravenIcarus::ID_SET || op.memberCount != 2 || !view.ReadMember( op, 0, field ) ||
+				 !field.Text( ) || idStr::Icmp( field.Text( ), "SET_SKIN" ) || !view.ReadMember( op, 1, value ) ||
+				 !value.Text( ) ) {
+				continue;
+			}
+			char path[ 512 ];
+			if ( !archiveView_t::Normalize( value.Text( ), path ) || idStr::Icmpn( path, "models/players/", 15 ) ||
+				 !idStr::CheckExtension( path, ".skin" ) ) {
+				common->Warning( "jkxQ3Convert: invalid script skin %s", value.Text( ) );
+				return false;
+			}
+			idStr key = path + 15;
+			key.StripFileExtension( );
+			const int slash = key.Find( '/' );
+			if ( slash <= 0 || !idGameDirPolicy::IsPortableSegment( key.Left( slash ) ) ||
+				 !idGameDirPolicy::IsPortableSegment( key.c_str( ) + slash + 1 ) ) {
+				return false;
+			}
+			requests.Set( key, key.Left( slash ) );
+			rigs.SetBool( key.Left( slash ), true );
+		}
+	}
+	return true;
+}
+
+static bool ActorSkinSlots( const idStr &mesh, idDict &slots ) {
+	idStr text;
+	if ( !ReadGenerated( "models/jk3/" + mesh + ".md5mesh", text ) ) {
+		return false;
+	}
+	idLexer md5( text.c_str( ), text.Length( ), mesh, lexerFlags );
+	while ( md5.SkipUntilString( "mesh" ) ) {
+		idToken surface, shader;
+		if ( !md5.ExpectTokenString( "{" ) || !md5.ExpectTokenString( "name" ) || !md5.ReadToken( &surface ) ||
+			 !md5.ExpectTokenString( "shader" ) || !md5.ReadToken( &shader ) ) {
+			return false;
+		}
+		slots.Set( surface, shader );
+	}
+	return slots.GetNumKeyVals( ) > 0;
+}
+
+static bool PublishScriptSkins( const idDict &requests, const idDict &models ) {
+	idStr declarations;
+	for ( int i = 0; i < requests.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = requests.GetKeyVal( i );
+		const char		 *mesh	= models.GetString( entry->GetKey( ) );
+		idDict			  target;
+		if ( !*mesh || !ActorSkinSlots( mesh, target ) ) {
+			common->Warning( "jkxQ3Convert: missing script skin models/players/%s.skin", entry->GetKey( ).c_str( ) );
+			return false;
+		}
+		const idStr prefix = entry->GetValue( ) + "/";
+		declarations += "skin jk3/models/players/" + entry->GetKey( ) + "\n{\n";
+		idDict remaps;
+		for ( int j = 0; j < models.GetNumKeyVals( ); ++j ) {
+			const idKeyValue *model = models.GetKeyVal( j );
+			if ( idStr::Icmpn( model->GetKey( ), prefix, prefix.Length( ) ) ) {
+				continue;
+			}
+			idDict source;
+			if ( !ActorSkinSlots( model->GetValue( ), source ) ) {
+				return false;
+			}
+			// Ghoul2 addresses surfaces by name. Native skins address the
+			// original material, even after an earlier scripted skin change.
+			for ( int k = 0; k < source.GetNumKeyVals( ); ++k ) {
+				const idKeyValue *slot	 = source.GetKeyVal( k );
+				const char		 *shader = target.GetString( slot->GetKey( ) );
+				if ( !*shader || idStr::Icmp( remaps.GetString( slot->GetValue( ), shader ), shader ) ) {
+					common->Warning( "jkxQ3Convert: incompatible scripted surface %s on %s", slot->GetKey( ).c_str( ),
+									 model->GetValue( ).c_str( ) );
+					return false;
+				}
+				remaps.Set( slot->GetValue( ), shader );
+			}
+		}
+		for ( int j = 0; j < remaps.GetNumKeyVals( ); ++j ) {
+			const idKeyValue *mapping = remaps.GetKeyVal( j );
+			declarations += "\t" + mapping->GetKey( ) + " " + mapping->GetValue( ) + "\n";
+		}
+		declarations += "}\n\n";
+	}
+	return declarations.IsEmpty( ) || WriteText( "skins/jk3/script_actors.skin", declarations );
+}
+
 static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	const bool				 plan	 = task == "duelists-plan";
 	const bool				 base	 = task == "academy_reborn";
@@ -554,6 +662,10 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	idDict	  bindingsBySpeed;
 	idStr	  out;
 	idStr	  droidSounds;
+	idDict	  skinRequests, scriptedRigs;
+	if ( !base && !ScriptSkinRequests( assets, skinRequests, scriptedRigs ) ) {
+		return false;
+	}
 	if ( !base && !DroidProfiles( assets, sources, plan, out, droidSounds ) ) {
 		return false;
 	}
@@ -645,8 +757,9 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			models.Set( key, mesh );
 			if ( plan ) {
 				out += va( "skeletal-skin models/players/%s/model.glm %s "
-						   "models/players/%s/%s.skin %s actor-fill\n",
-						   model.c_str( ), skeleton.c_str( ), model.c_str( ), skin.c_str( ), mesh.c_str( ) );
+						   "models/players/%s/%s.skin %s %s\n",
+						   model.c_str( ), skeleton.c_str( ), model.c_str( ), skin.c_str( ), mesh.c_str( ),
+						   scriptedRigs.FindKey( model ) ? "actor-slots" : "actor-fill" );
 			}
 		}
 		const char *eventModel = AnimationEventModel( role, model );
@@ -712,7 +825,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
-		if ( !ExportTargetBeamMedia( assets, true ) || !ExportBossEffects( assets, true, out ) ) {
+		if ( !PublishScriptSkins( skinRequests, models ) || !ExportTargetBeamMedia( assets, true ) ||
+			 !ExportBossEffects( assets, true, out ) ) {
 			return false;
 		}
 		// In SP_NPC_Jedi draw zero means Jedi2. ShadowTrooper uses the opposite order.

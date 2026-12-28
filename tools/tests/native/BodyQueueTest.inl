@@ -25,6 +25,12 @@ static_assert( !jkx::BodySink( true, 29999 ).fade );
 static_assert( jkx::BodySink( true, 30000 ).fade );
 static_assert( !jkx::BodySink( true, 47999 ).remove );
 static_assert( jkx::BodySink( true, 48000 ).remove );
+static_assert( jkx::BodyTintJK3MP( 0 ) == 1 && jkx::BodyAlphaJK3MP( 0 ) == 254 );
+static_assert( jkx::BodyTintJK3MP( 1250 ) == 100 && jkx::BodyAlphaJK3MP( 1250 ) == 154 );
+static_assert( jkx::bodyBurnStartJK3MP == 2513 && jkx::BodyTintJK3MP( 2512 ) == 200 );
+static_assert( jkx::BodyAlphaJK3MP( 2540 ) == 51 && jkx::BodyAlphaJK3MP( 2541 ) == 0 );
+static_assert( !jkx::BodyElectricJK3MP( 0, true ) && jkx::BodyElectricJK3MP( 3399, false ) );
+static_assert( !jkx::BodyElectricJK3MP( 3400, false ) );
 static_assert( !jkx::BodySink( false, 3000, 999 ).remove );
 static_assert( jkx::BodySink( true, 3000, 1000 ).remove );
 } // namespace

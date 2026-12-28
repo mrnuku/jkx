@@ -16,7 +16,32 @@ static void SiegeBolt( idStr &fx, const runnerStage_t &stage, int i, const idStr
 	fx += va( "end { size { line 1,1 } fade { line %g,%g } } } }\n", stage.fadeEnd[ 0 ], stage.fadeEnd[ 1 ] );
 }
 
-static bool SiegeEffect( flybyMedia_t &media, const idStr &member, int variation ) {
+static bool SiegeMaterial( flybyMedia_t &media, const runnerStage_t &stage, int index, idDict &published,
+						   idStr &name ) {
+	const idStr &shader = stage.refs[ index ];
+	idStr		 suffix = shader;
+	suffix.StripPath( );
+	suffix.ToLower( );
+	suffix = "_" + suffix;
+	name   = media.root + suffix;
+	if ( published.FindKey( shader ) ) {
+		return true;
+	}
+	const bool line	 = !shader.Icmp( "gfx/misc/rline" );
+	idStr	   image = shader + ( line || !shader.Icmp( "gfx/misc/dotfill_a" ) ? ".tga" : ".jpg" );
+	image.ToLower( );
+	if ( !PanelImage( media.assets, media.root, suffix, image,
+					  line			? "gl_one, gl_one_minus_src_alpha"
+					  : stage.alpha ? "blend"
+									: "add",
+					  "vertexColor", media.materials, media.work, media.output, media.owned ) ) {
+		return false;
+	}
+	published.SetBool( shader, true );
+	return true;
+}
+
+static bool SiegeEffect( flybyMedia_t &media, const idStr &member ) {
 	runnerStage_t stages[ 7 ];
 	int			  count;
 	if ( !ReadRunnerGraph( media.assets, member, stages, count, media.work, true, true ) ) {
@@ -38,38 +63,33 @@ static bool SiegeEffect( flybyMedia_t &media, const idStr &member, int variation
 			RunnerParticle( fx, stage, i, "", true );
 			continue;
 		}
-		const idStr &shader = stage.refs[ stage.refCount == 2 ? variation : 0 ];
 		if ( stage.sound ) {
-			if ( shader.Icmp( "sound/weapons/explosions/smalldebris.wav" ) || !media.Audio( "_sound", shader ) ) {
+			if ( stage.refCount != 1 || stage.refs[ 0 ].Icmp( "sound/weapons/explosions/smalldebris.wav" ) ||
+				 !RunnerAudio( media.assets, media.root + "_sound", stage.refs, stage.refCount, true,
+							   stage.lessAttenuation, media.sounds, media.work, media.output, media.owned ) ) {
 				return false;
 			}
-			RunnerParticle( fx, stage, i, media.root + "_sound", true );
+			RunnerSound( fx, stage, media.root + "_sound" );
 			continue;
 		}
-		idStr suffix = shader;
-		suffix.StripPath( );
-		suffix.ToLower( );
-		suffix = "_" + suffix;
-		if ( !published.FindKey( shader ) ) {
-			const bool line	 = !shader.Icmp( "gfx/misc/rline" );
-			idStr	   image = shader + ( line || !shader.Icmp( "gfx/misc/dotfill_a" ) ? ".tga" : ".jpg" );
-			image.ToLower( );
-			if ( !PanelImage( media.assets, media.root, suffix, image,
-							  line			? "gl_one, gl_one_minus_src_alpha"
-							  : stage.alpha ? "blend"
-											: "add",
-							  "vertexColor", media.materials, media.work, media.output, media.owned ) ) {
-				return false;
-			}
-			published.SetBool( shader, true );
+		idStr material;
+		if ( !SiegeMaterial( media, stage, 0, published, material ) ) {
+			return false;
 		}
 		if ( stage.electricity ) {
-			if ( stage.traceEnd || !stage.grow || !stage.taper || stage.origin2[ 0 ] <= 0 ) {
+			if ( stage.refCount != 1 || stage.traceEnd || !stage.grow || !stage.taper || stage.origin2[ 0 ] <= 0 ) {
 				return false;
 			}
-			SiegeBolt( fx, stage, i, media.root + suffix );
+			SiegeBolt( fx, stage, i, material );
 		} else {
-			RunnerParticle( fx, stage, i, media.root + suffix, true );
+			// CG creates each delayed console glow separately. Each birth
+			// picks its own steam shader without consuming server randomness.
+			idStr second;
+			if ( stage.refCount == 2 && !SiegeMaterial( media, stage, 1, published, second ) ) {
+				return false;
+			}
+			const char *alternates[] = { second.c_str( ) };
+			RunnerParticle( fx, stage, i, material, true, alternates );
 		}
 	}
 	fx += "}\n";
@@ -106,19 +126,16 @@ static bool ExportSiegeEffects( const entityView_t &entities, int i, const idStr
 		idStr leaf = graph;
 		leaf.StripPath( );
 		leaf.StripFileExtension( );
-		const int choices = death && graph == graphs[ 0 ] ? 2 : 1;
-		for ( int j = 0; j < choices; ++j ) {
-			const idStr name = root + "_" + leaf + ( j ? "_1" : "" );
-			if ( !published.FindKey( name ) ) {
-				flybyMedia_t media = { assets, work, output, owned, name, "", "", "" };
-				if ( !SiegeEffect( media, idStr( "effects/" ) + graph, j ) ) {
-					return false;
-				}
-				published.SetBool( name, true );
-			}
-			if ( !RotorCue( cues, i, death ? ( j ? "fx_death_1" : "fx_death" ) : "fx_respawn", "effects/" + name ) ) {
+		const idStr name = root + "_" + leaf;
+		if ( !published.FindKey( name ) ) {
+			flybyMedia_t media = { assets, work, output, owned, name, "", "", "" };
+			if ( !SiegeEffect( media, idStr( "effects/" ) + graph ) ) {
 				return false;
 			}
+			published.SetBool( name, true );
+		}
+		if ( !RotorCue( cues, i, death ? "fx_death" : "fx_respawn", "effects/" + name ) ) {
+			return false;
 		}
 	}
 	return true;

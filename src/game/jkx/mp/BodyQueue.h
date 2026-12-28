@@ -46,6 +46,21 @@ struct bodyState_t {
 	int	 sink;
 };
 
+// CG_General truncates the tint counter before testing > 200.
+constexpr int bodyBurnStartJK3MP = 2513;
+
+constexpr int BodyTintJK3MP( int elapsed ) {
+	return elapsed < 13 ? 1 : elapsed >= bodyBurnStartJK3MP ? 200 : elapsed * 8 / 100;
+}
+
+constexpr int BodyAlphaJK3MP( int elapsed ) {
+	return elapsed < 0 ? 255 : elapsed > 2540 ? 0 : 254 - elapsed * 8 / 100;
+}
+
+constexpr bool BodyElectricJK3MP( int elapsed, bool light ) {
+	return !light && elapsed >= 0 && elapsed < 3400;
+}
+
 constexpr bodyState_t BodySink( bool academy, int elapsed, int disintegrating = -1 ) {
 	if ( disintegrating >= 0 ) {
 		return { disintegrating >= 1000, true, 0 };

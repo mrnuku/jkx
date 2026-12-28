@@ -286,7 +286,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
 						"<first frame> <count> <fps>\n" );
 		common->Printf( "jkxQ3Convert skeletal-skin <retail base directory> <GLM member> <GLA member|*default> <skin "
-						"member|-> <output stem> [actor-fill|portrait|contact-tag]\n" );
+						"member|-> <output stem> [actor-fill|actor-slots|portrait|contact-tag]\n" );
 		common->Printf(
 			"jkxQ3Convert skeletal-markers <retail base directory> <GLM member> <GLA member> <actor stem>\n" );
 		common->Printf( "jkxQ3Convert skeletal-tags <retail base directory> <GLM member> <GLA member|*default>\n" );
