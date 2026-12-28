@@ -387,7 +387,9 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		}
 	}
 	outputNamespace.ruleStem[ 0 ] = 0;
-	if ( scene ) {
+	// A fitted output has a different name, but must use the source BSP's
+	// emission rules to replace the same projectors as the initial scene.
+	if ( scene || surfaceRefresh ) {
 		idStr path = sourceBsp;
 		path.BackSlashesToSlashes( );
 		idStr sourceName;
