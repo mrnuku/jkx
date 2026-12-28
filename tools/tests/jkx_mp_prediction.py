@@ -459,6 +459,68 @@ def check_coalesced_pain(server, victim, attacker, life, pending, tick, health):
             raise RuntimeError(f"Missing reliable pain for coalesced hit at {sent}")
 
 
+def skipped_saber_samples(server, victim, attacker, life, hits, damage_rows):
+    """Prove missed intermediate health only across a gap in first-pass movement."""
+    pattern = r"^JKX_MOVE client=0 life=(\d+) frame=(\d+) replay=(\d) .*?hp=(-?\d+)\b"
+    local = [tuple(map(int, row)) for row in re.findall(pattern, victim, re.M)]
+    authority = [tuple(map(int, row)) for row in re.findall(pattern, server, re.M) if int(row[0]) == int(life)]
+    vitals = re.findall(rf"^JKX_ARENA_VITALS slot=0 life={life} health=(\d+) max=(\d+) armor=25 decay=1000\b",
+                        server, re.M)
+    if not authority or len(vitals) != 1 or len(hits) != len(damage_rows):
+        return set()
+    initial, maximum = map(int, vitals[0])
+    spawn = authority[0][1]
+    if initial != authority[0][3]:
+        return set()
+    strikes = {tick // 16: (before, taken) for (tick, *_), (before, taken, _) in zip(hits, damage_rows)
+               if tick % 16 == 0}
+    if len(strikes) != len(hits) or list(strikes) != sorted(strikes):
+        return set()
+    pain = [tuple(map(int, row)) for row in re.findall(
+        rf"^JKX_PAIN_SENT slot=0 life={life} time=(\d+) health=(-?\d+)\b", server, re.M)]
+    observed = {hp for actor, _, _, hp in local if actor == int(life)}
+    skipped = set()
+    for (old_life, start, replay, old), (new_life, end, next_replay, new) in zip(local, local[1:]):
+        if (old_life != int(life) or new_life != old_life or replay or next_replay
+                or end <= start + 1 or not 0 < new < old):
+            continue
+        cuts = [frame for frame in strikes if start <= frame < end]
+        if len(cuts) < 2 or any(start < frame < end for actor, frame, _, _ in local if actor == old_life):
+            continue
+        # EndMove logs before damage. ElapsedPulses uses the spawn clock,
+        # so a one-point FFA bonus decay is independent of saber contact.
+        actual = [(frame, flag, hp) for _, frame, flag, hp in authority if start <= frame <= end]
+        if len(actual) != end - start + 1:
+            continue
+        hp = old
+        results = {}
+        for frame in range(start, end):
+            if actual[frame - start] != (frame, 0, hp):
+                break
+            if frame in strikes:
+                before, taken = strikes[frame]
+                if hp != before:
+                    break
+                hp -= taken
+                results[frame * 16] = hp
+            elapsed = (frame - spawn) * 16
+            if hp > maximum and elapsed // 1000 > max(0, elapsed - 16) // 1000:
+                hp -= 1
+        else:
+            if actual[-1] != (end, 0, new) or hp != new or results[cuts[-1] * 16] != new:
+                continue
+            missing = {tick for tick, hp in results.items() if hp not in observed}
+            if not missing:
+                continue
+            pending = [(t, hp) for t, hp in pain if start * 16 <= t < end * 16]
+            if any(results.get(t) != hp for t, hp in pending):
+                raise RuntimeError(f"Pain disagrees with authoritative saber damage {pending}")
+            for peer in (victim, attacker):
+                check_coalesced_pain(server, peer, attacker, life, pending, cuts[-1] * 16, new)
+            skipped.update(missing)
+    return skipped
+
+
 class AcademySaberTests(unittest.TestCase):
     def test_intermediate_health_between_replays(self):
         def move(frame, replay, hp):
@@ -479,6 +541,39 @@ class AcademySaberTests(unittest.TestCase):
                                                           move(1042, 0, 60) + move(1022, 1, 60)
                                                           + move(1058, 0, 60)))):
             self.assertFalse(between_saber_replays(authority, victim, *args))
+
+    def test_saber_first_pass_gap(self):
+        def move(frame, hp, replay=0):
+            return f"JKX_MOVE client=0 life=2 frame={frame} replay={replay} up=0 hp={hp}\n"
+        # A pulse at frame 163 precedes three hits, two ticks apart.
+        server = ("JKX_ARENA_VITALS slot=0 life=2 health=105 max=100 armor=25 decay=1000\n"
+                  + move(100, 105) + move(162, 105) + move(163, 105) + move(164, 104)
+                  + move(165, 100) + move(166, 100) + move(167, 97) + move(168, 97) + move(169, 95)
+                  + "JKX_PAIN_SENT slot=0 life=2 time=2624 health=100 direction=0\n")
+        pain = "JKX_PAIN slot=0 life=2 time=2640 health=100 band=100\n"
+        client = move(162, 105) + pain + move(169, 95)
+        hits = [(f * 16, 0, 0, 0) for f in (164, 166, 168)]
+        rows = [(104, 4, 0), (100, 3, 0), (97, 2, 0)]
+        self.assertEqual(skipped_saber_samples(server, client, pain, 2, hits, rows), {2624, 2656})
+        for authority, victim in ((server.replace(move(165, 100), ""), client),
+                                  (server.replace(move(167, 97), move(167, 98)), client),
+                                  (server.replace(move(168, 97), move(168, 97, 1)), client),
+                                  (server.replace(move(100, 105), move(101, 105)), client),
+                                  (server, client.replace("hp=105", "hp=106")),
+                                  (server, client.replace("hp=95", "hp=94")),
+                                  (server, client.replace("life=2 frame=169", "life=3 frame=169")),
+                                  (server, client.replace("replay=0", "replay=1", 1)),
+                                  (server, client.replace(move(169, 95), move(169, 95, 1))),
+                                  (server, client.replace(pain, move(165, 99) + pain)),
+                                  (server, client + move(165, 100, 1))):
+            with self.subTest(authority=authority, victim=victim):
+                self.assertFalse(skipped_saber_samples(authority, victim, pain, 2, hits, rows))
+        with self.assertRaises(RuntimeError):
+            skipped_saber_samples(server, client.replace(pain, ""), pain, 2, hits, rows)
+        with self.assertRaises(RuntimeError):
+            skipped_saber_samples(server, client, "", 2, hits, rows)
+        with self.assertRaises(RuntimeError):
+            skipped_saber_samples(server.replace("health=100 direction", "health=99 direction"), client, pain, 2, hits, rows)
 
     def test_pain_suppressed_only_on_matching_fatal_snapshot(self):
         death = "JKX_DEATH_POSE slot=0 life=2 pose=17 time=17024"
@@ -6761,12 +6856,15 @@ def run(args):
                 # then verify the resulting health on both machines rather than charging decay to the blade.
                 damage_rows = academy_saber_splits(data, hits, style)
                 transitions = [hp for i, hp in enumerate(observed) if not i or hp != observed[i - 1]]
+                skipped = skipped_saber_samples(data, remote, attacker, life, hits, damage_rows) if swept else set()
                 coalesced_from = None
                 pending_pain = []
                 for i, ((tick, _, _, _), (before, taken, _)) in enumerate(zip(hits, damage_rows)):
                     after = before - taken
                     if after not in health:
                         raise RuntimeError(f"Missing authoritative health {after}")
+                    if after not in observed and tick in skipped and coalesced_from is None:
+                        continue
                     # Adjacent hits can land in one snapshot. For a longer
                     # interval prove both hits fell between consecutive replays.
                     if (swept and after not in observed and i + 1 < len(hits)
