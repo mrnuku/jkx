@@ -214,7 +214,8 @@ public:
 	}
 	bool ForceUserInfoChangedMP( idDict &info );
 	void MaintainBodyQueue( );
-	bool BodyOwnerRaggingJK3MP( int instance, int model, int pose, int copy ) const;
+	bool BodyOwnerRaggingJK3MP( int instance, int model, int pose, int copy, int ownerSpawn, int ownerLife,
+								idList<idJointMat> &sample, const char *&reference ) const;
 	void ClearSiegeClass( );
 	jkxSiegeItem *HoldingObjectiveJK3MP( ) const;
 	void SetObjectiveJK3MP( jkxSiegeItem *item );
@@ -1047,7 +1048,9 @@ private:
 	void ClearVisualDeathJK3MP( );
 	jkx::bodyOwnerRag_t OutgoingRagJK3MP( ) const;
 	jkx::bodyOwnerRag_t outgoingRag;
-	jkxVisualDeath *visualDeath = NULL;
+	idList<idJointMat>	outgoingFigure;
+	idList<idJointMat>	pendingFigure;
+	jkxVisualDeath	   *visualDeath = NULL;
 	void SentryExplosion( int spawnId, const idVec3 &origin );
 	int										   lastSentryExplosion = -1;
 	int										   lastClashTime	   = -1;

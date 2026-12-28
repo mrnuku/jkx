@@ -21,6 +21,16 @@ struct walkerDeathSP_t {
 	int count;
 	int height;
 	int right;
+
+	// Q3Map subtracts 24 from currentOrigin to place the native hull.
+	// AngleVectors emits right first, opposite the mount's left axis.
+	constexpr int HeightFromFoot( ) const {
+		return 24 + height;
+	}
+
+	constexpr int LeftOffset( int index ) const {
+		return index == 0 ? -right : right;
+	}
 };
 
 constexpr walkerDeathSP_t WalkerDeathSP( bool autonomous, bool occupied ) {

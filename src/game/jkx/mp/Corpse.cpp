@@ -211,7 +211,7 @@ void jkxCorpse::Spawn( ) {
 	Hide( );
 }
 
-void jkxCorpse::CopyToBodyQue( idPlayer &actor, int pose, int time, int limb ) {
+void jkxCorpse::CopyToBodyQue( idPlayer &actor, int pose, int time, int limb, int life ) {
 	const idDeclModelDef *definition = actor.GetAnimator( )->ModelDef( );
 	if ( !definition || !gameLocal.isServer || !gameLocal.mpGame.GetGameState( ) ) {
 		return;
@@ -251,6 +251,8 @@ void jkxCorpse::CopyToBodyQue( idPlayer &actor, int pose, int time, int limb ) {
 	slot->timestamp				 = gameLocal.time;
 	slot->disintegrated			 = 0;
 	slot->ownerSlot				 = actor.entityNumber;
+	slot->ownerSpawn			 = gameLocal.GetSpawnId( &actor );
+	slot->ownerLife				 = life;
 	slot->model					 = definition->Index( );
 	slot->skin					 = actor.GetSkin( ) ? actor.GetSkin( )->Index( ) : -1;
 	slot->mask	  = actor.spawnArgs.FindKey( "limbOriginalMask" ) ? actor.spawnArgs.GetInt( "limbOriginalMask" )
@@ -461,7 +463,7 @@ const char *jkx::RagReferenceJK3MP( idAnimatedEntity &actor, const char *fallbac
 	return fallback;
 }
 
-static bool LoadVisualFigureJK3MP( idAnimatedEntity &actor, idAnimator &rig, idAF &figure ) {
+static bool LoadVisualFigureJK3MP( idAnimatedEntity &actor, idAnimator &rig, idAF &figure, const char *reference ) {
 	// Check the loaded rig first: idAF::AddBody treats a missing joint as fatal.
 	const idDeclAF *decl = static_cast<const idDeclAF *>( declManager->FindType( DECL_AF, "jk3_humanoid", false ) );
 	if ( !decl || decl->GetState( ) != DS_PARSED || !rig.GetAnim( "BOTH_STAND1" ) ) {
@@ -475,7 +477,7 @@ static bool LoadVisualFigureJK3MP( idAnimatedEntity &actor, idAnimator &rig, idA
 	idDict args;
 	args.Set( "death_af", "jk3_humanoid" );
 	args.Set( "death_af_base_joint", "pelvis" );
-	args.Set( "af_reference_anim", jkx::RagReferenceJK3MP( actor, "BOTH_STAND1" ) );
+	args.Set( "af_reference_anim", reference ? reference : jkx::RagReferenceJK3MP( actor, "BOTH_STAND1" ) );
 	args.SetInt( "af_reference_frame", 0 );
 	figure.SetAnimator( &rig );
 	if ( !figure.LoadVisual( &actor, "jk3_humanoid", args ) ) {
@@ -485,9 +487,30 @@ static bool LoadVisualFigureJK3MP( idAnimatedEntity &actor, idAnimator &rig, idA
 	return true;
 }
 
-static idVec3 StartVisualFigureJK3MP( idAnimatedEntity &actor, idAF &figure, bool airborne ) {
-	figure.SetupPose( &actor, gameLocal.time );
+void jkxVisualDeath::Capture( idList<idJointMat> &sample ) const {
+	// Duplicate only the current pose. Preserve the root offset from the
+	// player hull while allowing the copied body's origin to move.
+	const idPhysics_AF *physics = figure.GetPhysics( );
+	sample.SetNum( physics->GetNumBodies( ) );
+	const idVec3 base = physics->GetOrigin( ) - offset;
+	for ( int i = 0; i < sample.Num( ); ++i ) {
+		sample[ i ].SetTranslation( physics->GetOrigin( i ) - base );
+		sample[ i ].SetRotation( physics->GetAxis( i ) );
+	}
+}
+
+static idVec3 StartVisualFigureJK3MP( idAnimatedEntity &actor, idAF &figure, bool airborne,
+									  const idList<idJointMat> *sample = NULL ) {
 	idPhysics_AF *physics = figure.GetPhysics( );
+	if ( sample && sample->Num( ) == physics->GetNumBodies( ) ) {
+		for ( int i = 0; i < sample->Num( ); ++i ) {
+			idAFBody *bone = physics->GetBody( i );
+			bone->SetWorldOrigin( actor.GetPhysics( )->GetOrigin( ) + ( *sample )[ i ].ToVec3( ) );
+			bone->SetWorldAxis( ( *sample )[ i ].ToMat3( ) );
+		}
+	} else {
+		figure.SetupPose( &actor, gameLocal.time );
+	}
 	const idVec3  offset  = physics->GetOrigin( ) - actor.GetPhysics( )->GetOrigin( );
 	physics->UpdateClipModels( );
 	physics->SetContents( 0 );
@@ -513,7 +536,9 @@ void jkxVisualDeath::Present( idPlayer &actor, int start ) {
 		}
 		// Copy the actor's current sample via SetupPose. All subsequent
 		// simulation and joint changes belong to this draw-only animator.
-		if ( !rig.SetModel( source.ModelDef( )->GetName( ) ) || !LoadVisualFigureJK3MP( actor, rig, figure ) ) {
+		reference = jkx::RagReferenceJK3MP( actor, "BOTH_STAND1" );
+		if ( !rig.SetModel( source.ModelDef( )->GetName( ) ) ||
+			 !LoadVisualFigureJK3MP( actor, rig, figure, reference ) ) {
 			unavailable = true;
 			return;
 		}
@@ -555,16 +580,19 @@ void jkxCorpse::PresentFigureJK3MP( ) {
 	if ( !figure.IsActive( ) ) {
 		const bool airborne = !body.OnGround( );
 		// Check after the snapshot has applied both entities in either order.
-		// Copy only the local admission, never an AF or authoritative hull.
-		const idEntity *owner = ownerSlot >= 0 && ownerSlot < MAX_CLIENTS ? gameLocal.entities[ ownerSlot ] : NULL;
-		const bool		ownerRagging = owner && owner->IsType( jkxMultiplayerPlayer::Type ) &&
-									   static_cast<const jkxMultiplayerPlayer *>( owner )->BodyOwnerRaggingJK3MP(
-										   GetInstance( ), model, pose, timestamp );
+		// A matching visual sample belongs to this client, never to the server hull.
+		idList<idJointMat> inherited;
+		const char		  *reference = NULL;
+		const idEntity	  *owner = ownerSlot >= 0 && ownerSlot < MAX_CLIENTS ? gameLocal.entities[ ownerSlot ] : NULL;
+		const bool		   ownerRagging =
+			owner && owner->IsType( jkxMultiplayerPlayer::Type ) &&
+			static_cast<const jkxMultiplayerPlayer *>( owner )->BodyOwnerRaggingJK3MP(
+				GetInstance( ), model, pose, timestamp, ownerSpawn, ownerLife, inherited, reference );
 		if ( !ownerRagging && !jkx::RagDollImmediateJK3( mode, airborne, body.GetLinearVelocity( ).Length( ) ) &&
 			 !BodyContactJK3MP( *this, start ) ) {
 			return;
 		}
-		figureUnavailable = !LoadVisualFigureJK3MP( *this, animator, figure );
+		figureUnavailable = !LoadVisualFigureJK3MP( *this, animator, figure, reference );
 		if ( figureUnavailable ) {
 			return;
 		}
@@ -577,7 +605,7 @@ void jkxCorpse::PresentFigureJK3MP( ) {
 			animator.SetFrame( ANIMCHANNEL_ALL, anim, frame );
 		}
 		animator.CreateFrame( gameLocal.time, true );
-		figureOffset = StartVisualFigureJK3MP( *this, figure, airborne );
+		figureOffset = StartVisualFigureJK3MP( *this, figure, airborne, ownerRagging ? &inherited : NULL );
 		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 			gameLocal.Printf( "JKX_CORPSE_AF slot=%d seq=%d pose=%d mode=%d airborne=%d inherited=%d\n", ownerSlot,
 							  sequence, pose, mode, int( airborne ), int( ownerRagging ) );
@@ -735,6 +763,10 @@ void jkxCorpse::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	msg.WriteByte( pose );
 	msg.WriteByte( limb );
 	msg.WriteBits( academy, 1 );
+	if ( academy ) {
+		msg.WriteLong( ownerSpawn );
+		msg.WriteLong( ownerLife );
+	}
 	msg.WriteFloat( yaw );
 	for ( int i = 0; i < 3; i++ ) {
 		msg.WriteFloat( offset[ i ] );
@@ -765,6 +797,10 @@ void jkxCorpse::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	pose		  = msg.ReadByte( );
 	limb		  = msg.ReadByte( );
 	academy		  = msg.ReadBits( 1 ) != 0;
+	if ( academy ) {
+		ownerSpawn = msg.ReadLong( );
+		ownerLife  = msg.ReadLong( );
+	}
 	yaw			  = msg.ReadFloat( );
 	for ( int i = 0; i < 3; i++ ) {
 		offset[ i ] = msg.ReadFloat( );

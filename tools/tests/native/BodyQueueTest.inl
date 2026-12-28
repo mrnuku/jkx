@@ -2,16 +2,24 @@
 
 namespace {
 constexpr jkx::bodyOwnerRag_t outgoing{ 513, 7, 2, 46, 3, 1200, 2016 };
-static_assert( outgoing.Matches( 513, 8, false, 2, 46, 3, 2000 ) );
-static_assert( outgoing.Matches( 513, 7, true, 2, 46, 3, 2016 ) );
-static_assert( !outgoing.Matches( 513, 7, false, 2, 46, 3, 2000 ) );
-static_assert( !outgoing.Matches( 513, 9, false, 2, 46, 3, 2000 ) );
-static_assert( !outgoing.Matches( 1025, 8, false, 2, 46, 3, 2000 ) );
-static_assert( !outgoing.Matches( 513, 8, false, 1, 46, 3, 2000 ) );
-static_assert( !outgoing.Matches( 513, 8, false, 2, 47, 3, 2000 ) );
-static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 4, 2000 ) );
-static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 3, 1199 ) );
-static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 3, 2017 ) );
+static_assert( outgoing.Matches( 513, 8, false, 2, 46, 3, 2000, 513, 7, false ) );
+static_assert( outgoing.Matches( 513, 7, true, 2, 46, 3, 2016, 513, 7, false ) );
+static_assert( !outgoing.Matches( 513, 7, false, 2, 46, 3, 2000, 513, 7, false ) );
+static_assert( !outgoing.Matches( 513, 9, false, 2, 46, 3, 2000, 513, 7, false ) );
+static_assert( !outgoing.Matches( 1025, 8, false, 2, 46, 3, 2000, 513, 7, false ) );
+static_assert( !outgoing.Matches( 513, 8, false, 1, 46, 3, 2000, 513, 7, false ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 47, 3, 2000, 513, 7, false ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 4, 2000, 513, 7, false ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 3, 1199, 513, 7, false ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 3, 2017, 513, 7, false ) );
+
+// The same body can arrive first, while the verified dead owner is still
+// visible. A new life in the same slot must never substitute its pose.
+static_assert( outgoing.Matches( 513, 7, false, 2, 46, 3, 2000, 513, 7, true ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 3, 2000, 513, 7, true ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 3, 2000, 513, 6, false ) );
+static_assert( !outgoing.Matches( 513, 8, false, 2, 46, 3, 2000, 1025, 7, false ) );
+static_assert( !outgoing.Matches( 513, 7, false, 2, 46, 3, 2000, 513, 6, true ) );
 
 constexpr bool BodyDamageTiming( ) {
 	int health = -40;

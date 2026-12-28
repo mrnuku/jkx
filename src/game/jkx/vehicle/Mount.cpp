@@ -2021,6 +2021,13 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 		return;
 	}
 	spawnArgs.SetBool( "vehDestroyed", true );
+	// Sample the dying shell before a target can move it or eject its
+	// pilot. CLASS_ATST uses the actor's current angles, never the camera.
+	const bool				   walker = !gameLocal.isMultiplayer && spawnArgs.GetBool( "legacy_walker" );
+	const jkx::walkerDeathSP_t walkerBlast =
+		walker ? jkx::WalkerDeathSP( spawnArgs.GetBool( "autonomous" ), HasDrivers( ) ) : jkx::walkerDeathSP_t{ };
+	const idVec3 walkerFoot = physicsObj.GetOrigin( );
+	const idVec3 walkerLeft = viewAxis[ 1 ];
 	if ( !gameLocal.isMultiplayer && *spawnArgs.GetString( "vehicle_death_function" ) ) {
 		idEntityPtr<idEntity> owner( this );
 		jkx::BreakableBehavior( *this, "vehicle_death_function" );
@@ -2073,13 +2080,14 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s destroyed occupied=%d\n", gameLocal.time, GetName( ), HasDrivers( ) );
 	}
-	if ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "legacy_walker" ) ) {
-		const jkx::walkerDeathSP_t burst = jkx::WalkerDeathSP( spawnArgs.GetBool( "autonomous" ), HasDrivers( ) );
-		// Q3Map converts currentOrigin to the foot plane. Q4's second
-		// axis points left, so the first blast uses its negative.
-		const idVec3 center = physicsObj.GetOrigin( ) + idVec3( 0, 0, 24 + burst.height );
-		for ( int i = 0; i < burst.count; ++i ) {
-			const idVec3 point = center + viewAxis[ 1 ] * ( i ? burst.right : -burst.right );
+	if ( walker ) {
+		const idVec3 center = walkerFoot + idVec3( 0, 0, walkerBlast.HeightFromFoot( ) );
+		for ( int i = 0; i < walkerBlast.count; ++i ) {
+			const idVec3 point = center + walkerLeft * walkerBlast.LeftOffset( i );
+			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+				gameLocal.Printf( "walkerDeath %d %s burst=%d/%d origin=%s\n", gameLocal.time, GetName( ), i + 1,
+								  walkerBlast.count, point.ToString( 2 ) );
+			}
 			gameLocal.PlayEffect( spawnArgs, "fx_walker_death", point, idVec3( 0, 0, 1 ).ToMat3( ) );
 		}
 	} else if ( !gameLocal.isClient && spawnArgs.FindKey( "fx_vehicleExplosion" ) ) {

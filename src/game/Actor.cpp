@@ -2552,13 +2552,23 @@ static idModeCVar g_broadsword( "broadsword", "1", CVAR_GAME | CVAR_INTEGER | CV
 								CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT,
 								"Academy humanoid ragdolls: 0 off, 1 motion or contact, 2 immediate" );
 
+static const char *const ragBonesJK3[] = { "rhand", "lhand", "cranium", "rtalus", "ltalus" };
+
+static bool RagDollJointsJK3( const idAnimator &animator ) {
+	for ( const char *name : ragBonesJK3 ) {
+		if ( animator.GetJointHandle( name ) == INVALID_JOINT ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool RagDollContactJK3( idActor &actor ) {
 	// G_RagDoll always checks the hands, even before the death animation
 	// finishes. The hand traces run to the head rather than the origin.
-	static const char *const bones[] = { "rhand", "lhand", "cranium", "rtalus", "ltalus" };
-	idVec3					 points[ 5 ];
+	idVec3 points[ 5 ];
 	for ( int i = 0; i < 5; ++i ) {
-		const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( bones[ i ] );
+		const jointHandle_t joint = actor.GetAnimator( )->GetJointHandle( ragBonesJK3[ i ] );
 		idMat3				axis;
 		if ( joint == INVALID_JOINT || !actor.GetJointWorldTransform( joint, gameLocal.time, points[ i ], axis ) ) {
 			return false;
@@ -2602,26 +2612,31 @@ bool idActor::FinishAuthoredDeath( int deathAnim ) {
 		const bool	academy =
 			!gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( figure, "jk3_humanoid" );
 		const int  mode	 = g_broadsword.GetInteger( );
-		const bool allow =
+		const bool eligible =
 			jkx::AuthoredDeathFigure( academy, spawnArgs.GetBool( "authored_kill" ), supportedModel && figure[ 0 ],
 									  spawnArgs.GetBool( "remove_on_death" ) ) &&
 			( !academy || jkx::RagDollEligibleJK3( mode, spawnArgs.GetInt( "noRagTime" ), gameLocal.time,
 												   spawnArgs.GetBool( "disintegrated" ) ) );
-		idActor	  *holder = academy && allow ? jkx::DeathHolder( *this ) : NULL;
-		if ( playing ) {
-			if ( !academy || !allow ) {
-				return false;
-			}
+		idActor *holder	  = academy && eligible ? jkx::DeathHolder( *this ) : NULL;
+		bool	 admitted = false;
+		if ( academy && eligible ) {
 			idVec3	   velocity;
-			const bool airborne = spawnArgs.GetVector( "deathAirVelocity", "0 0 0", velocity );
-			if ( !jkx::RagDollImmediateJK3( mode, airborne, velocity.Length( ), holder != NULL ) &&
-				 !RagDollContactJK3( *this ) ) {
-				return false;
-			}
+			const bool airborne	 = spawnArgs.GetVector( "deathAirVelocity", "0 0 0", velocity );
+			const bool immediate = jkx::RagDollImmediateJK3( mode, airborne, velocity.Length( ), holder != NULL );
+			admitted			 = animator.GetJointHandle( "pelvis" ) != INVALID_JOINT &&
+								   ( immediate ? RagDollJointsJK3( animator ) : RagDollContactJK3( *this ) );
+		}
+		const jkx::deathHandoffSP_t action = jkx::DeathHandoffSP( playing, eligible, academy, admitted );
+		if ( action == jkx::deathHandoffSP_t::Wait ) {
+			return false;
+		}
+		const bool allow = action == jkx::deathHandoffSP_t::Start;
+		if ( !allow ) {
+			holder = NULL;
 		}
 		// Raven locks the current model_root frame for an early handoff.
 		// Outcast and unobstructed deaths retain JKX's exact final pose.
-		const int last		= clip->NumFrames( ) - 1;
+		const int		   last		 = clip->NumFrames( ) - 1;
 		const int reference = playing ? idMath::ClampInt( 0, last, fall->GetFrameNumber( gameLocal.time ) - 1 ) : last;
 		const frameBlend_t frame = { 0, reference, reference, 1.0f, 0.0f };
 		animator.SetFrame( ANIMCHANNEL_ALL, deathAnim, frame );
@@ -2702,16 +2717,16 @@ bool idActor::StartAuthoredDeathRagdoll( int animation, int frame ) {
 	if ( !StartRagdoll( ) ) {
 		return false;
 	}
-	idVec3 velocity;
-	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( figure, "jk3_humanoid" ) &&
-		 spawnArgs.GetVector( "deathAirVelocity", NULL, velocity ) ) {
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( figure, "jk3_humanoid" ) ) {
 		// Academy passes an airborne fraction to the ragdoll solver.
 		// Q4 requires the same translation on every body, not just the root.
-		if ( cvarSystem->GetCVarInteger( "broadsword" ) > 1 ) {
-			velocity.z += 32.0f;
+		idVec3	   velocity;
+		const bool airborne = spawnArgs.GetVector( "deathAirVelocity", "0 0 0", velocity );
+		for ( int i = 0; i < 3; ++i ) {
+			velocity[ i ] = jkx::RagDollVelocityJK3SP( airborne, velocity[ i ], i == 2, g_broadsword.GetInteger( ) );
 		}
 		for ( int i = 0; i < af.GetPhysics( )->GetNumBodies( ); ++i ) {
-			af.GetPhysics( )->SetLinearVelocity( velocity * 0.4f, i );
+			af.GetPhysics( )->SetLinearVelocity( velocity, i );
 		}
 	}
 	spawnArgs.SetInt( "death_af_start", gameLocal.time );

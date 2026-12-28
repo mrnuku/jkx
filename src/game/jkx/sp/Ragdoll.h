@@ -17,6 +17,27 @@ constexpr bool RagDollImmediateJK3( int broadsword, bool airborne, float speed, 
 	return held || broadsword > 1 || ( airborne && speed > 400.0f );
 }
 
+enum class deathHandoffSP_t {
+	Wait,
+	Hold,
+	Start
+};
+
+// G_RagDoll does not promote an unobstructed body merely because its
+// legs timer expired. Finish the AI death state even when retaining a pose.
+constexpr deathHandoffSP_t DeathHandoffSP( bool playing, bool eligible, bool academyHumanoid, bool admitted ) {
+	if ( eligible && ( academyHumanoid ? admitted : !playing ) ) {
+		return deathHandoffSP_t::Start;
+	}
+	return playing ? deathHandoffSP_t::Wait : deathHandoffSP_t::Hold;
+}
+
+// The immediate-mode push precedes the ground test. Raven clears the
+// solver input on ground even when that push changed the actor velocity.
+constexpr float RagDollVelocityJK3SP( bool airborne, float velocity, bool vertical, int broadsword ) {
+	return airborne ? ( velocity + ( vertical && broadsword > 1 ? 32.0f : 0.0f ) ) * 0.4f : 0.0f;
+}
+
 // G_RagAnimForPositioning gives a nearly vertical pelvis a small dead zone.
 // CG_RagAnimForPositioning switches at horizontal instead. Both sample -Z.
 constexpr bool RagFaceUpJK3( float pelvisNegativeZ, bool arena ) {

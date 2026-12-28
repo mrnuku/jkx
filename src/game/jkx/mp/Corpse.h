@@ -12,11 +12,14 @@ public:
 	}
 
 	void Present( idPlayer &actor, int start );
+	void Capture( idList<idJointMat> &sample ) const;
 
 	bool Active( ) const {
 		return figure.IsActive( );
 	}
-	const int life;
+
+	const int	life;
+	const char *reference = NULL;
 
 private:
 	idAnimator rig;
@@ -36,7 +39,7 @@ public:
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	bool ClientStale( ) override;
 	void FreeModelDef( ) override;
-	static void CopyToBodyQue( idPlayer &actor, int pose, int time, int limb );
+	static void CopyToBodyQue( idPlayer &actor, int pose, int time, int limb, int life );
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
@@ -86,10 +89,12 @@ private:
 	int				  model			= -1;
 	int				  skin			= -1;
 	int				  pose			= 0;
-	int				  start			= 0;
-	int				  limb			= 0;
-	int				  ownerSlot		= -1;
-	int				  mask			= 0;
+	int				   start		 = 0;
+	int				   limb			 = 0;
+	int				   ownerSlot	 = -1;
+	int				   ownerSpawn	 = 0;
+	int				   ownerLife	 = 0;
+	int				   mask			 = 0;
 	float			  yaw			= 0;
 	int				  sink			= 0;
 	idVec3			  offset		= vec3_origin;

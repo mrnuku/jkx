@@ -654,6 +654,15 @@ void jkxMultiplayerPlayer::ClearVisualDeathJK3MP( ) {
 }
 
 void jkxMultiplayerPlayer::Present( ) {
+	// A weapon replacement can show its separate world model between
+	// snapshots. EF_NODRAW still applies to the whole player on that frame.
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetBool( "script_hidden" ) ) {
+		if ( !IsHidden( ) ) {
+			Hide( );
+		} else if ( weapon && weapon->GetWorldModel( ) && !weapon->GetWorldModel( )->IsHidden( ) ) {
+			weapon->HideWorldModel( );
+		}
+	}
 	PresentForceRankMP( );
 	FlushSaberFeedbackMP( );
 	jkx::PresentSpeedLoop( *this, health > 0 && !spectating && !IsHidden( ) && ForceSpeedActive( gameLocal.time ) );
@@ -885,12 +894,31 @@ jkx::bodyOwnerRag_t jkxMultiplayerPlayer::OutgoingRagJK3MP( ) const {
 			 animator.ModelDef( )->Index( ),
 			 deathPose.number,
 			 deathPose.time,
-			 gameLocal.time };
+			 gameLocal.time,
+			 visualDeath->reference };
 }
 
-bool jkxMultiplayerPlayer::BodyOwnerRaggingJK3MP( int instance, int model, int pose, int copy ) const {
-	return !fl.networkStale && instance == GetInstance( ) &&
-		   outgoingRag.Matches( gameLocal.GetSpawnId( this ), predicted.life, spectating, instance, model, pose, copy );
+bool jkxMultiplayerPlayer::BodyOwnerRaggingJK3MP( int instance, int model, int pose, int copy, int ownerSpawn,
+												  int ownerLife, idList<idJointMat> &sample,
+												  const char *&reference ) const {
+	if ( fl.networkStale || instance != GetInstance( ) ) {
+		return false;
+	}
+	const int spawn = gameLocal.GetSpawnId( this );
+	if ( outgoingRag.Matches( spawn, predicted.life, spectating, instance, model, pose, copy, ownerSpawn, ownerLife,
+							  false ) ) {
+		reference = outgoingRag.reference;
+		sample	  = outgoingFigure;
+		return sample.Num( ) > 0;
+	}
+	// The body can become relevant before the owner's respawn arrives.
+	if ( !OutgoingRagJK3MP( ).Matches( spawn, predicted.life, spectating, instance, model, pose, copy, ownerSpawn,
+									   ownerLife, true ) ) {
+		return false;
+	}
+	reference = visualDeath->reference;
+	visualDeath->Capture( sample );
+	return sample.Num( ) > 0;
 }
 
 void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
@@ -899,9 +927,12 @@ void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
 	}
 	// Copy the outgoing life before the player's model, limbs and
 	// animation state are restored for respawn or spectating.
-	noCorpse			= true;
-	outgoingRag					= OutgoingRagJK3MP( );
-	const bool selected = predicted.life == deathPose.life && deathPose.consumed;
+	noCorpse	= true;
+	outgoingRag = OutgoingRagJK3MP( );
+	if ( outgoingRag.life ) {
+		visualDeath->Capture( outgoingFigure );
+	}
+	const bool		   selected = predicted.life == deathPose.life && deathPose.consumed;
 	const int  limb		= predicted.life == limbEvent.life && limbEvent.consumed ? int( limbEvent.region ) : 0;
 	const int		   pose		= selected ? deathPose.number : 1;
 	const int		   anim		= DeathAnimation( pose );
@@ -910,7 +941,7 @@ void jkxMultiplayerPlayer::MaintainBodyQueue( ) {
 	const int start =
 		anim ? jkx::BodyPoseStartMP( gameLocal.time, frame, animator.NumFrames( anim ), animator.AnimLength( anim ) )
 			 : gameLocal.time;
-	jkxCorpse::CopyToBodyQue( *this, pose, start, limb );
+	jkxCorpse::CopyToBodyQue( *this, pose, start, limb, predicted.life );
 }
 
 // Outcast has no rank snapshot. Keep the server-approved allocation in
@@ -2719,8 +2750,13 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 
 void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	// The SDK may restore a new model before we read the JKX life marker.
-	const jkx::bodyOwnerRag_t outgoing		= OutgoingRagJK3MP( );
-	const bool				  wasSpectating = spectating;
+	const jkx::bodyOwnerRag_t outgoing = OutgoingRagJK3MP( );
+	if ( outgoing.life ) {
+		// ReadFromSnapshot can destroy the old rig. Only commit the sample
+		// on transition, so a later death cannot change the prior copy.
+		visualDeath->Capture( pendingFigure );
+	}
+	const bool wasSpectating  = spectating;
 	triggerPrediction		 = { };
 	const bool previousMaster = isJediMaster;
 	const int previousHealth = health;
@@ -2748,10 +2784,13 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		isJediMaster = msg.ReadBits( 1 ) != 0;
 	}
 	predicted.Read( msg );
-	const bool newLife	   = life != predicted.life;
+	const bool newLife = life != predicted.life;
 	if ( newLife || ( !wasSpectating && spectating ) ) {
 		hacking		= { };
 		outgoingRag = outgoing;
+		if ( outgoing.life ) {
+			outgoingFigure.Swap( pendingFigure );
+		}
 	}
 	const bool viewChanged = spectator != previousView;
 	// Only confirmed ownership edges produce a cue. Rejoining, changing
@@ -4888,7 +4927,9 @@ bool jkxMultiplayerPlayer::RiderWeaponJK3MP( jkxMount &mount, bool animal, const
 	}
 	// FireWeapon keeps pilot pitch but offsets vehicle yaw for a broadside.
 	// Both fire modes use the current command even if the last pose persists.
-	weapon->ShowWorldModel( );
+	if ( !spawnArgs.GetBool( "script_hidden" ) ) {
+		weapon->ShowWorldModel( );
+	}
 	const idAngles aim( viewAngles.pitch, jkx::RiderYawJK3MP( mount.GetAxis( )[ 0 ].ToYaw( ), input.rightmove ), 0.0f );
 	const bool	   fired   = weapon->RiderBlasterJK3( aim.ToForward( ), attack, alternate );
 	idAnimator	  &rider   = *GetAnimator( );
@@ -5854,6 +5895,8 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 
 bool jkxMultiplayerPlayer::ClientStale( ) {
 	outgoingRag = { };
+	outgoingFigure.Clear( );
+	pendingFigure.Clear( );
 	ClearVisualDeathJK3MP( );
 	ClearSoundTrackersMP( *this );
 	actionCameraTime = -1;
