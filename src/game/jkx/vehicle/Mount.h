@@ -186,6 +186,7 @@ private:
 	int weaponTimeMP = 0;
 	void FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo );
 	void AttachRiders( );
+	static int RiderBlendJK3MP( idAnimator &body, const char *pose );
 	void RunPrePhysics( ) override;
 	void RunPostPhysics( ) override;
 	void FinishHoverJK3MP( );

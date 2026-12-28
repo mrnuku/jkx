@@ -846,7 +846,7 @@ static void TestIcarusRunTaskChannels( ) {
 
 static void TestIcarusComputedField( ) {
 	using namespace ravenIcarus;
-	unsigned char bytes[ 1024 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	unsigned char bytes[ 2048 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  end			= 8;
 	auto		  get			= [ & ]( int type, const char *name ) {
 		end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
@@ -874,6 +874,26 @@ static void TestIcarusComputedField( ) {
 	for ( float component : { 1.25f, -2.5f, 3.75f } ) {
 		end = AddIcarusLoopFixtureNumber( bytes, end, component );
 	}
+	for ( int selector : { TYPE_ORIGIN, TYPE_ANGLES } ) {
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 6 );
+		get( TK_STRING, "field" );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_TAG, float( ID_TAG ) );
+		end = AddCameraFixtureText( bytes, end, "landing" );
+		end = AddIcarusLoopFixtureNumber( bytes, end, float( selector ) );
+	}
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 6 );
+	get( TK_STRING, "field" );
+	end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 0 );
+	end = AddIcarusLoopFixtureNumber( bytes, end, -5 );
+	end = AddIcarusLoopFixtureNumber( bytes, end, 3.5f );
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 11 );
+	get( TK_STRING, "field" );
+	end = AddCameraFixtureTypedFloat( bytes, end, TK_VECTOR, float( TK_VECTOR ) );
+	get( TK_FLOAT, "SET_PARM2" );
+	end			   = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 0 );
+	end			   = AddIcarusLoopFixtureNumber( bytes, end, -2 );
+	end			   = AddIcarusLoopFixtureNumber( bytes, end, 8 );
+	end			   = AddIcarusLoopFixtureNumber( bytes, end, 6 );
 	end			   = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
 	end			   = AddIcarusRunFixtureText( bytes, end, ID_DO, "update" );
 	end			   = AddIcarusRunFixtureText( bytes, end, ID_USE, "bell" );
@@ -944,6 +964,16 @@ static void TestIcarusComputedField( ) {
 							   strstr( issued, "jkxIcarusStartLocation( owner, jkxLabel" ) &&
 							   strstr( used, "sys.waitForThread( owner.getFloatKey( \"script_location_fields_" ) ),
 			   "Computed placement or location lost its single operand sample or delayed worker join" );
+		Check( issued && strstr( issued, "\"FIELD:R:field\", \"RANDOM:-5 3.5\"" ) &&
+				   strstr( issued, "\"FIELD:O:field\", \"landing\"" ) &&
+				   strstr( issued, "\"FIELD:A:field\", \"landing\"" ) &&
+				   strstr( issued, "\"FIELD:X:field\", \"GET:SET_PARM2|RANDOM:-2 8|6\"" ) &&
+				   strstr( issued, "owner.jkxGetScriptVector( \"landing\", \"O\", \"\" )" ) &&
+				   strstr( issued, "owner.jkxGetScriptVector( \"landing\", \"A\", \"\" )" ) &&
+				   strstr( issued, "owner.jkxGetScriptVector( \"GET:SET_PARM2|RANDOM:-2 8|6\", \"X\", \"\" )" ) &&
+				   strstr( issued, "owner.jkxGetScriptVector( \"source\", \"S\", \"\" )" ) &&
+				   strstr( script, "owner.jkxGetScriptVector( \"GET:literal\", \"L\", \"\" )" ),
+			   "Computed random, tag, textual or mixed vector operand lost its dispatch mode" );
 		char path[ 512 ];
 		sources.values.Append( { "field", "alias", true } );
 		sources.values.Append( { "alias", "field", true } );
@@ -1019,6 +1049,12 @@ static void TestIcarusLiveActorOperands( ) {
 		assign( "SET_ORIGIN", TK_VECTOR, "SET_ORIGIN" );
 		assign( "SET_ANGLES", TK_VECTOR, "SET_ANGLES" );
 		assign( "SET_TELEPORT_DEST", TK_VECTOR, "destination" );
+		assign( "SET_TELEPORT_DEST", TK_STRING, "SET_PARM4" );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+		end = AddCameraFixtureText( bytes, end, "SET_TELEPORT_DEST" );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_TAG, float( ID_TAG ) );
+		end = AddCameraFixtureText( bytes, end, "arrival" );
+		end = AddIcarusLoopFixtureNumber( bytes, end, float( TYPE_ORIGIN ) );
 		for ( const char *field : { "SET_ORIGIN", "SET_ANGLES", "SET_TELEPORT_DEST" } ) {
 			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 9 );
 			end = AddCameraFixtureText( bytes, end, field );
@@ -1091,6 +1127,9 @@ static void TestIcarusLiveActorOperands( ) {
 				strstr( angles, mixed ) < teleport && strstr( teleport, mixed ) &&
 				strstr( script, "jkxIcarusTeleport( owner, owner.jkxGetScriptVector( \"destination\", \"\", \"\" )" ),
 			"Spatial SET lost a component or re-evaluated a destination during retries" );
+		Check( strstr( script, "jkxIcarusTeleport( owner, owner.jkxGetScriptVector( \"SET_PARM4\", \"S\", \"\" )" ) &&
+				   strstr( script, "jkxIcarusTeleport( owner, owner.jkxGetScriptVector( \"arrival\", \"O\", \"\" )" ),
+			   "Literal teleport destination lost its typed string or tag operand" );
 		if ( arena ) {
 			Check( strstr( script, "\"GET:SET_RIGHTMOVE\", \"SET_PARM2\"" ) &&
 					   strstr( script,

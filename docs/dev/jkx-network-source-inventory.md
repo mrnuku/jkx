@@ -1176,3 +1176,7 @@ Academy quickgame.menu selects the arena before quickgame2.menu rules and QuickB
 ### XL420 Multiplayer modes and event dispatch
 
 Outcast and Academy MP use one per-life and command takeoff admission including Academy saber hops. Preserve immediate prediction, suppress local echoes and let each Academy listener choose cg_jumpSounds. Native EVENT_JUMP carries the spawn ID but no command time. Network prediction must distinguish loss from authoritative rejection before cancelling speculative voice. Check an impaired replay with a newer accepted jump.
+
+### XL421 Classic bindings and script operands
+
+Academy SP keeps 300 ms boarding and immediate pilot throws. Academy MP follows G_UpdateClientAnims and CG_SetLerpFrameAnimation for body blending while preserving boarding start ticks. OnSameTeam compares the firing hull with the actual target, including Siege NPCs. Reject cross-instance guidance and keep friendly-fire shove eligibility separate. Check differing pilot and hull teams, late joins, dismounts and passenger poses. RMG collision, YT-1300 attachments and the missing bomb launch and muzzle media remain separate.

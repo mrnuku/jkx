@@ -408,10 +408,13 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 				boardingPose  = rightDot >= 0.5f ? 1 : rightDot <= -0.5f ? 2 : 3;
 				boardingStart = gameLocal.time;
 			}
-			rider->ClearAllAnims( gameLocal.time, 0 );
-			rider->PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
+			const int blend =
+				gameLocal.isMultiplayer ? RiderBlendJK3MP( *rider, pose ) : jkx::BoardingBlendJK3SP( transfer );
+			rider->ClearAllAnims( gameLocal.time, blend );
+			rider->PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, blend );
 			if ( animal ) {
-				animator.PlayAnim( ANIMCHANNEL_ALL, animalClip, gameLocal.time, 0 );
+				const int mountBlend = gameLocal.isMultiplayer ? RiderBlendJK3MP( animator, pose ) : blend;
+				animator.PlayAnim( ANIMCHANNEL_ALL, animalClip, gameLocal.time, mountBlend );
 			}
 			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 				gameLocal.Printf( "boarding %d %s %s until=%d\n", gameLocal.time, GetName( ), pose, until );
@@ -1331,7 +1334,7 @@ void jkxMount::AttachRiders( ) {
 	if ( clip && rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
 		const int blend =
 			gameLocal.isMultiplayer
-				? ( speed < 0 ? 600 : 0 )
+				? RiderBlendJK3MP( *rider, pose )
 				: jkx::RiderPoseBlendJK3SP( look != NULL, gameLocal.time < turboTime && ( !animal || speed > 0 ),
 											!animal && spawnArgs.GetBool( "vehFlying" ) );
 		rider->ClearAllAnims( gameLocal.time, blend );
@@ -2312,23 +2315,16 @@ bool jkxMount::LaunchVehicleShot( idEntity *owner, const idDict &definition, int
 		idEntityPtr<idEntity> ref;
 		ref.SetSpawnId( spawnArgs.GetInt( "rocketTarget" ) );
 		idEntity *locked = ref.GetEntity( );
-		if ( gameLocal.isMultiplayer && locked && locked->health > 0 && locked != owner &&
+		if ( arenaShot && locked && locked->health > 0 && locked != owner && locked->IsType( idActor::Type ) &&
+			 locked->GetInstance( ) == GetInstance( ) &&
 			 jkx::VehicleLockReadyJK3( gameLocal.time - spawnArgs.GetInt( "rocketLockTime" ),
-									   definition.GetInt( "veh_lockOnTime" ) ) ) {
-			idEntity *other = locked->IsType( jkxMount::Type )
-								  ? static_cast<jkxMount *>( locked )->GetPosition( 0 )->GetDriver( )
-								  : locked;
-			if ( !other || !other->IsType( idPlayer::Type ) || !owner->IsType( idPlayer::Type ) ||
-				 !jkxMultiplayerPlayer::OnSameTeam( *static_cast<idPlayer *>( owner ),
-													*static_cast<idPlayer *>( other ) ) ) {
-				guided->GuideTo( locked );
-				if ( arenaShot ) {
-					shot->radarVehicleJK3MP = gameLocal.GetSpawnId( this );
-					// The server only publishes otherEntityNum for a vehicle lock.
-					if ( locked->IsType( jkxMount::Type ) ) {
-						shot->radarTargetJK3MP = gameLocal.GetSpawnId( locked );
-					}
-				}
+									   definition.GetInt( "veh_lockOnTime" ) ) &&
+			 !HullTeammateJK3MP( spawnArgs, *static_cast<idActor *>( locked ) ) ) {
+			guided->GuideTo( locked );
+			shot->radarVehicleJK3MP = gameLocal.GetSpawnId( this );
+			// The server only publishes otherEntityNum for a vehicle lock.
+			if ( locked->IsType( jkxMount::Type ) ) {
+				shot->radarTargetJK3MP = gameLocal.GetSpawnId( locked );
 			}
 		}
 	}

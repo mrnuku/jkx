@@ -94,6 +94,12 @@ constexpr int BoardingDurationJK3( bool animal, int length ) {
 	return length * ( animal ? 7 : 4 ) / 10;
 }
 
+// AnimalNPC::AnimateVehicle and SpeederNPC::AnimateRiders use the
+// ordinary transition unless the new pilot is throwing the old one.
+constexpr int BoardingBlendJK3SP( int transfer ) {
+	return transfer ? 0 : 300;
+}
+
 constexpr int ATSTMuzzle( float horizontalSquared, bool blaster, bool charger, bool alternate ) {
 	if ( horizontalSquared <= 640.0f * 640.0f ) {
 		return 1;

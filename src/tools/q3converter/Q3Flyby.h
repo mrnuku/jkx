@@ -4,6 +4,12 @@
 #include "Q3Roff.h"
 
 namespace q3converter {
+// shaders/explosions.shader holds exp1a_6 four times. Frame 7 switches
+// to rocketa_8, shared by the Academy probe and the Outcast meteor.
+constexpr int RunnerAlphaSheetSlot( int frame ) {
+	return frame < 0 || frame > 7 ? -1 : frame < 3 ? frame : frame == 7 ? 4 : 3;
+}
+
 enum flybyKind_t {
 	FLYBY_NONE,
 	FLYBY_FIGHTER,

@@ -1,22 +1,25 @@
 #include "Impact.h"
 #include "Fighter.h"
 #include "../../jk3/vehicle/Fighter.h"
-#include "../ai/NPCSpawn.h"
+#include "../BrushDamage.h"
 #include "../ai/ThrowPolicy.h"
 #include "../../entity/PeriodicMover.h"
 #include "../../mp/DamageContact.h"
 #include "../../mp/DuelContact.h"
 
-// G_CanBeEnemy uses the vehicle's authored NPC team. rvVehicle::AddDriver
-// sets the Q4 vehicle team to the pilot's, even on a neutral speeder.
+// rvVehicle::AddDriver sets the Q4 vehicle team to the pilot's, even on
+// a neutral speeder. Both G_CanBeEnemy and WP_FireVehicleWeapon compare
+// the hull to the target, including an unattended craft or a Siege NPC.
+static bool HullTeammateJK3MP( const idDict &args, const idActor &target ) {
+	const int side = target.IsType( idPlayer::Type ) ? ( target.team == TEAM_MARINE	  ? 1
+														 : target.team == TEAM_STROGG ? 2
+																					  : 0 )
+													 : jkx::ActorSessionTeamJK3MP( target.spawnArgs );
+	return jkx::AlliedHullJK3MP( gameLocal.IsTeamGame( ), jkx::ActorSessionTeamJK3MP( args ), side );
+}
+
 static bool FriendlyImpactJK3MP( const idDict &args, const idActor &target ) {
-	if ( !gameLocal.IsTeamGame( ) || gameLocal.serverInfo.GetBool( "si_teamDamage" ) ) {
-		return false;
-	}
-	const int side = jkx::NPCTeamJK3MP(
-		*args.GetString( "npc_map_team" ) != 0, args.GetInt( "npc_map_team" ), args.GetInt( "teamowner" ),
-		args.GetInt( "teamuser", args.GetString( "alliedTeam", "0" ) ), args.GetInt( "teamnodmg" ) );
-	return ( side == 1 && target.team == TEAM_MARINE ) || ( side == 2 && target.team == TEAM_STROGG );
+	return !gameLocal.serverInfo.GetBool( "si_teamDamage" ) && HullTeammateJK3MP( args, target );
 }
 
 // BG_KnockDownable and G_CanBeEnemy govern the shove independently of

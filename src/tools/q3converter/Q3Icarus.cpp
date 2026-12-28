@@ -2426,9 +2426,8 @@ static bool SpatialRead( const char *name );
 static bool ComparisonName( const char *name, bool arena );
 
 static bool SpatialComponents( const icarusView_t &script, const icarusInstruction_t &instruction, bool arena,
-							   char ( &args )[ 3 ][ 72 ] ) {
-	int next = 2;
-	for ( int i = 0; i < 3; ++i ) {
+							   char ( &args )[ 3 ][ 72 ], int next = 2, int components = 3 ) {
+	for ( int i = 0; i < components; ++i ) {
 		icarusMember_t op;
 		if ( next >= instruction.memberCount || !script.ReadMember( instruction, next++, op ) || op.length != 4 ) {
 			return false;
@@ -2476,6 +2475,25 @@ static bool SpatialComponents( const icarusView_t &script, const icarusInstructi
 	return next == instruction.memberCount;
 }
 
+static const char *ScriptOperand( const char *source, int type, bool arena );
+
+static const char *SpatialTag( const icarusView_t &script, const icarusInstruction_t &instruction, int index,
+							   const char *&mode ) {
+	icarusMember_t op, tag, selector;
+	if ( instruction.memberCount != index + 3 || !script.ReadMember( instruction, index, op ) || op.type != ID_TAG ||
+		 op.length != 4 || ReadU32( op.data ) != EncodedIdentifier( ID_TAG ) ||
+		 !script.ReadMember( instruction, index + 1, tag ) || !ScriptText( tag.Text( ) ) || !*tag.Text( ) ||
+		 !script.ReadMember( instruction, index + 2, selector ) || selector.type != TK_FLOAT || selector.length != 4 ) {
+		return NULL;
+	}
+	const uint32_t type = ReadU32( selector.data );
+	if ( type != EncodedIdentifier( TYPE_ORIGIN ) && type != EncodedIdentifier( TYPE_ANGLES ) ) {
+		return NULL;
+	}
+	mode = type == EncodedIdentifier( TYPE_ORIGIN ) ? "O" : "A";
+	return tag.Text( );
+}
+
 static bool FormatSpatialSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							  char ( &line )[ 384 ], bool taskBody, const char *placement = NULL, bool arena = false ) {
 	icarusMember_t operand;
@@ -2486,13 +2504,27 @@ static bool FormatSpatialSet( const icarusView_t &script, const icarusInstructio
 		 !script.ReadMember( instruction, 1, operand ) ) {
 		return false;
 	}
-	if ( ( teleport && operand.type == ID_GET ) ||
+	if ( ( teleport && ( operand.type == ID_GET || operand.type == ID_TAG ) ) ||
 		 ( !saber && instruction.memberCount > 5 && operand.type == TK_VECTOR && operand.length == 4 &&
 		   ReadU32( operand.data ) == EncodedIdentifier( TK_VECTOR ) ) ) {
 		char args[ 3 ][ 72 ] = { };
-		if ( operand.type == ID_GET ) {
+		if ( operand.type == ID_TAG ) {
+			const char *mode = NULL;
+			const char *tag	 = SpatialTag( script, instruction, 1, mode );
+			if ( !tag || strlen( tag ) >= sizeof( args[ 0 ] ) ) {
+				return false;
+			}
+			idStr::Copynz( args[ 0 ], tag, sizeof( args[ 0 ] ) );
+			idStr::Copynz( args[ 1 ], mode, sizeof( args[ 1 ] ) );
+		} else if ( operand.type == ID_GET ) {
 			const char *source = ReadTypedGet( script, instruction, TK_VECTOR, 4, 1 );
-			if ( !SpatialRead( source ) || strlen( source ) > 64 ) {
+			if ( !source ) {
+				source = ScriptOperand( ReadTypedGet( script, instruction, TK_STRING, 4, 1 ), TK_STRING, arena );
+				idStr::Copynz( args[ 1 ], "S", sizeof( args[ 1 ] ) );
+			} else if ( !SpatialRead( source ) ) {
+				return false;
+			}
+			if ( !source || strlen( source ) > 64 ) {
 				return false;
 			}
 			idStr::Copynz( args[ 0 ], source, sizeof( args[ 0 ] ) );
@@ -3180,7 +3212,8 @@ struct computedOperand_t {
 static bool FormatComputedField( const icarusView_t &script, const icarusInstruction_t &instruction,
 								 char ( &line )[ 384 ], bool taskBody, bool arena, computedOperand_t *worker = NULL ) {
 	if ( instruction.opcode != ID_SET || instruction.flags ||
-		 ( instruction.memberCount != 4 && instruction.memberCount != 6 && instruction.memberCount != 7 ) ) {
+		 ( instruction.memberCount != 4 && instruction.memberCount != 6 &&
+		   ( instruction.memberCount < 7 || instruction.memberCount > 13 || !( instruction.memberCount & 1 ) ) ) ) {
 		return false;
 	}
 	const char *name =
@@ -3191,8 +3224,27 @@ static bool FormatComputedField( const icarusView_t &script, const icarusInstruc
 	}
 	const char *value = operand.Text( );
 	const char *mode  = "L";
-	char		number[ 64 ];
-	if ( instruction.memberCount == 6 ) {
+	char		number[ 224 ];
+	char		args[ 3 ][ 72 ];
+	if ( instruction.memberCount == 6 && operand.type == ID_RANDOM ) {
+		if ( !SpatialComponents( script, instruction, arena, args, 3, 1 ) ) {
+			return false;
+		}
+		mode  = "R";
+		value = args[ 0 ];
+	} else if ( instruction.memberCount == 6 && operand.type == ID_TAG ) {
+		value = SpatialTag( script, instruction, 3, mode );
+	} else if ( instruction.memberCount > 7 ) {
+		if ( operand.type != TK_VECTOR || operand.length != 4 ||
+			 ReadU32( operand.data ) != EncodedIdentifier( TK_VECTOR ) ||
+			 !SpatialComponents( script, instruction, arena, args, 4 ) || strchr( args[ 0 ], '|' ) ||
+			 strchr( args[ 1 ], '|' ) || strchr( args[ 2 ], '|' ) ) {
+			return false;
+		}
+		idStr::snPrintf( number, sizeof( number ), "%s|%s|%s", args[ 0 ], args[ 1 ], args[ 2 ] );
+		mode  = "X";
+		value = number;
+	} else if ( instruction.memberCount == 6 ) {
 		value					  = NULL;
 		const int		  types[] = { TK_FLOAT, TK_STRING, TK_VECTOR };
 		const char *const modes[] = { "F", "S", "V" };
@@ -4316,13 +4368,17 @@ static bool WriteComputedWorker( idFile *file, icarusTranslation_t &result, cons
 								 const computedOperand_t &arg ) {
 	char		line[ 512 ];
 	const char *failed = taskBody ? " 0" : "";
-	if ( arg.mode == 'V' || arg.mode == 'P' ) {
-		idStr::snPrintf(
-			line, sizeof( line ),
-			arg.mode == 'V'
-				? "\tif ( jkxField%d == %d ) {\n\tvector jkxDest%d = owner.jkxGetScriptVector( \"%s\", \"\", \"\" );\n"
-				: "\tif ( jkxField%d == %d ) {\n\tvector jkxDest%d = '%s';\n",
-			offset, int( jkx::COMPUTED_SET_TELEPORT ), offset, arg.value );
+	if ( strchr( "VPXOASL", arg.mode ) ) {
+		if ( arg.mode == 'P' ) {
+			idStr::snPrintf( line, sizeof( line ), "\tif ( jkxField%d == %d ) {\n\tvector jkxDest%d = '%s';\n", offset,
+							 int( jkx::COMPUTED_SET_TELEPORT ), offset, arg.value );
+		} else {
+			const char mode[] = { arg.mode == 'V' ? char( 0 ) : arg.mode, 0 };
+			idStr::snPrintf(
+				line, sizeof( line ),
+				"\tif ( jkxField%d == %d ) {\n\tvector jkxDest%d = owner.jkxGetScriptVector( \"%s\", \"%s\", \"\" );\n",
+				offset, int( jkx::COMPUTED_SET_TELEPORT ), offset, arg.value, mode );
+		}
 		if ( !ScriptWrite( file, line, result ) ) {
 			return false;
 		}
@@ -4335,7 +4391,11 @@ static bool WriteComputedWorker( idFile *file, icarusTranslation_t &result, cons
 			idStr::snPrintf( line, sizeof( line ),
 							 "\tif ( !jkxIcarusTeleport( owner, jkxDest%d ) ) { return%s; }\n\t}\n", offset, failed );
 		}
-	} else if ( !arena && ( arg.mode == 'L' || arg.mode == 'S' ) ) {
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+	}
+	if ( !arena && ( arg.mode == 'L' || arg.mode == 'S' ) ) {
 		if ( arg.mode == 'S' ) {
 			idStr::snPrintf( line, sizeof( line ),
 							 "\tif ( jkxField%d == %d ) {\n\tstring jkxLabel%d = owner.jkxGetTextVar( \"%s\", %d );\n",

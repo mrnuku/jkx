@@ -2,6 +2,12 @@
 #include "Damage.h"
 
 namespace jkx {
+// OnSameTeam compares the vehicle's session team, not the driver's.
+// TEAM_FREE is never an alliance between two vehicle NPCs.
+constexpr bool AlliedHullJK3MP( bool teamGame, int hull, int target ) {
+	return teamGame && hull != 0 && hull == target;
+}
+
 // G_Damage suppresses NPC pain for idle saber contact after armor.
 constexpr bool WalkerPainJK3MP( bool saber, int take ) {
 	return take > ( saber ? 1 : 0 );

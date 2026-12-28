@@ -13,6 +13,9 @@ static_assert( RavenSilentDistance( RunnerFullVolume( true, true, false ) ) == 1
 static_assert( RunnerTraceCube( { -32, -32, -32, -32, -32, -32 }, { 32, 32, 32, 32, 32, 32 } ) );
 static_assert( !RunnerTraceCube( { -32, -32, -32, -32, -32, -16 }, { 32, 32, 32, 32, 32, 32 } ) );
 static_assert( !RunnerTraceCube( { }, { } ) );
+static_assert( RunnerAlphaSheetSlot( 0 ) == 0 && RunnerAlphaSheetSlot( 2 ) == 2 );
+static_assert( RunnerAlphaSheetSlot( 3 ) == 3 && RunnerAlphaSheetSlot( 6 ) == 3 );
+static_assert( RunnerAlphaSheetSlot( 7 ) == 4 && RunnerAlphaSheetSlot( 8 ) == -1 );
 static_assert( RunnerTraceCube( { -1, -1, -1, -1, -1, -1 }, { 1, 1, 1, 1, 1, 1 } ) );
 static_assert( RunnerWorldVelocity( false, { } ) );
 static_assert( !RunnerWorldVelocity( false, { 0, 0, 0, 0, 0, 1 } ) );

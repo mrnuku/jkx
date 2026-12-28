@@ -1430,3 +1430,7 @@ Academy quickgame.menu selects the arena before quickgame2.menu rules and QuickB
 ### XL418 Move demonstrations and effects
 
 Outcast SP env/tie_death and Academy SP env/rockfall_noshake dispatch through the native runner graph. Model particles submit the TIE body and wing on one trail and collision clock, or choose individual rock geometry and material. Use the Raven trace end for impact children. Check Artus Topside, Doom Detention, Yavin Canyon and T3 Rift after re-export for sparks, impact, bounce and sound. No matching MP map consumers identified. General emitter coverage remains partial.
+
+### XL421 Classic bindings and script operands
+
+Outcast Artus meteor runners trace a point with an attached rock model. Launch trails, delayed shake, burn, two alpha clouds and independently attenuated impact voices follow the collision. Share alpha frame slots with the Academy probe. Restore Artus medium explosions, Yavin Final wall smoke and both campaigns’ lava spurts. Both archived lava samples contain silent PCM. Reconvert and check hit-only children and launch sounds live. Slime and thruster spray still need sprite impact children.

@@ -7,6 +7,8 @@ static_assert( jkx::PilotPitchJK3MP( true, 0, 60 ) == 60 && jkx::PilotPitchJK3MP
 static_assert( jkx::BoardingBusyJK3( 99, 100, false ) );
 static_assert( !jkx::BoardingBusyJK3( 100, 100, false ) );
 static_assert( jkx::BoardingBusyJK3( 101, 100, true ) );
+static_assert( jkx::BoardingBlendJK3SP( 0 ) == 300 );
+static_assert( !jkx::BoardingBlendJK3SP( -1 ) && !jkx::BoardingBlendJK3SP( 1 ) );
 static_assert( jkx::EjectSideJK3( jkx::ejectSide_t::Rear, 1 ) == jkx::ejectSide_t::Top );
 static_assert( jkx::EjectSideJK3( jkx::ejectSide_t::Rear, 2 ) == jkx::ejectSide_t::Left );
 static_assert( jkx::EjectRollJK3MP( 1, -1 ) == jkx::ejectSide_t::Left );

@@ -864,6 +864,96 @@ def _campaign_layers(academy):
     ]
 
 
+def campaign_bindings(doc, root):
+    """PC controls.menu uses section-local rows. Keep the gaps between action families."""
+    doc.state["jk.bindTitle"] = {"type": "number", "initial": 0}
+    doc.state["jk.bindGroup"] = {"type": "number", "initial": 0}
+    title = _s("jk.bindTitle")
+    stock = _eq(title, 0)
+    for node in root["children"]:
+        if node["id"] not in ("controllerTestModal", "tooltip"):
+            node["properties"].setdefault("display", keyword("block"))
+            doc.bind(node["id"] + ".classic", node["id"], "display",
+                     _sel(stock, node["properties"].get("display", {}).get("value", "block"), "none"))
+    doc.events["jkBindings"] = [{"op": "if", "condition": _eq(title, 3),
+        "then": [{"op": "setState", "values": {"jk.bindGroup": 0}}, {"op": "focus", "control": "jk-bind-0-3"}],
+        "else": [{"op": "setState", "values": {"jk.bindGroup": 2}}, {"op": "focus", "control": "jk-bind-30-2"}]}]
+
+    def rect(x, y, w, h):
+        return absolute(left=x * 1.5, top=y * 1.5, width=w * 1.5, height=h * 1.5)
+
+    def text(name, key, box, ink, align="center", size=18):
+        return label(name, key, {**box, **typeface("profont", size, 1.5 * pitch, ink),
+                     "pointer-events": keyword("none"), "text-align": keyword(align),
+                     "white-space": keyword("nowrap"), "overflow": keyword("hidden")})
+
+    def button(name, box, children, steps):
+        states = doc.states(name, {
+            state: [(child["id"], "color", colour(hot if active else idle)) for child in children]
+            for state, active in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
+        })
+        doc.events[name] = steps
+        return group(name, box, children, control={"role": "button", "label": children[0]["properties"]["text"]["value"],
+                                                  "states": states, "event": name})
+
+    for game in (2, 3):
+        ja = game == 3
+        visible = _eq(title, game)
+        base = 91209000 if ja else 90069000
+        prefix = f"jk{game}-bindings-"
+        idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
+        hot = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
+        pitch = 14 if ja else 20
+        layers = []
+        for leaf, x, y, w, h in _campaign_layers(ja):
+            name = prefix + leaf
+            layers.append(picture(name, "", {**rect(x, y, w, h), "pointer-events": keyword("none")}, fit="fill"))
+            doc.bind(name + ".image", name, "image", _sel(visible, f"q4-decl/jk{game}/controls/{leaf}", ""))
+        layers.append(text(prefix + "heading", f"#str_{base + (4 if ja else 2)}",
+                           rect(100 if ja else 150, 164 if ja else 143, 450, 21), [1, 1, 1, 1]))
+        # Group ID, tab label, first binding label, occupied lines.
+        sections = ([(0, 5, 7, (*range(8), 11, 12)), (1, 100, 104, (0, 1, 2, 4, 8, 9, 10, 11)),
+                     (2, 102, 120, range(13)), (3, 200, 206, range(15)), (5, 202, 236, (0, 2, 3, 4, 5))]
+                    if ja else
+                    [(2, 100, 104, range(12)), (3, 200, 208, (*range(7), 8, 9, 10)),
+                     (1, 102, 128, (0, 1, 2, 4, 6, 7, 8, 9, 11)), (0, 3, 5, range(10)),
+                     (4, 202, 228, (1, 2, 3, 4, 5, 7, 8, 9)), (5, 204, 244, (1, 3, 4, 5, 6))])
+        for pos, (section, heading, first, lines) in enumerate(sections):
+            tab = prefix + str(section)
+            top = 185 + 24 * pos if ja else 173 + 30 * pos
+            caption = text(tab + "-label", f"#str_{base + heading}", rect(0, 0, 170, 24), idle, "right", 21)
+            layers.append(button(tab, rect(80 if ja else 120, top, 170, 24), [caption], [
+                {"op": "setState", "values": {"jk.bindGroup": section}},
+                {"op": "focus", "control": f"jk-bind-{15 * section}-{game}"}]))
+            rows = []
+            for row, line in enumerate(lines):
+                index = 15 * section + row
+                name = f"jk-bind-{index}-{game}"
+                width = 174 if ja else 151
+                key = f"#str_{base + first + row * 2}"
+                caption = text(name + "-label", key, rect(0, 0, width, pitch), idle, "right", 16)
+                keys = text(name + "-keys", key, rect(width + 6, 0, width - 8, pitch), idle, "left", 16)
+                field = f"jk.keys{index}"
+                doc.state[field] = {"type": "string", "initial": ""}
+                doc.bind(name + ".keys", keys["id"], "text", _s(field))
+                box = rect(260 if ja else 305, (188 if ja else 171) + pitch * line, 340 if ja else 300, pitch)
+                rows.append(button(name, box, [caption, keys], [{"op": "action", "action": "controlsBind"}]))
+            panel = tab + "-panel"
+            layers.append(group(panel, {**FULL, "display": keyword("none")}, rows))
+            doc.bind(panel + ".show", panel, "display", _sel(_eq(_s("jk.bindGroup"), section), "block", "none"))
+        for action, key, x, steps in (
+                ("back", "#str_91209000" if ja else "#str_230045", 59 if ja else 115, [{"op": "action", "action": "back"}]),
+                ("devices", f"#str_{base + 300}", 410, [{"op": "setState", "values": {"jk.bindTitle": 0}},
+                                                        *doc.events["tab_mouse"], {"op": "focus", "control": "tab-mouse"}])):
+            name = prefix + action
+            layers.append(button(name, rect(x, 444, 210, 26), [
+                text(name + "-label", key, rect(0, 0, 210, 25), idle, size=21)], steps))
+        frame = prefix + "page"
+        root["children"].append(group(frame, {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+            "margin-left": length(-480), "overflow": keyword("hidden"), "display": keyword("none")}, layers))
+        doc.bind(frame + ".show", frame, "display", _sel(visible, "block", "none"))
+
+
 def _game_panel(doc, prefix, ja, caption, rect, detail):
     """The PC setup.menu options group. Numeric row IDs match the native page."""
     panel = prefix + "options"

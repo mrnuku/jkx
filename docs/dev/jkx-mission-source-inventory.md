@@ -4278,3 +4278,7 @@ Both campaigns and Academy MP resolve computed SET field and value once. Command
 Both campaigns and Academy MP share typed computed SET selection. Navigation, facing, upper, lower and body clips and holds dispatch through the existing receiver and join the assigned task. TELEPORT_DEST uses a script-local vector. SP LOCATION resolves a nonempty label once before polling. Academy arena location remains a warning. Outcast MP has no corresponding VM. Check delayed WAIT and interrupted orders. RANDOM and tag operands, string-vector coercion and dynamically named media still need dependency handling.
 
 Academy MP only. NPC_AI_Stormtrooper and Boba_FireDecide preload weaponTime. PM_Weapon returns before charging or locking, then NPC_ExecuteBState clears the unheld ALT request. Preserve the infantry 1000–2500 ms and Fett 500–1500 ms attempt without a phantom launch or cue. Retain recovery, lane cancellation and post-ATTACK life checks. Require the two-client infantry WEAPON_CUE and E11_LAUNCH check at 2300 ± 2 with damage 10, plus a hard guided attempt before profile credit.
+
+### XL421 Classic bindings and script operands
+
+SET resolves its destination before sampling RANDOM, tag transforms or mixed vector components in instruction order. Both campaigns and Academy MP accept string GET and TAG teleport operands. Academy SP uses the existing guarded saber origin event. No Outcast MP script dispatch or save changes. Check delayed workers and destination ownership live. Dynamic sound names still require media dependency resolution.

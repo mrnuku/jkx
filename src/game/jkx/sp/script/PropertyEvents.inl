@@ -698,6 +698,56 @@ static bool ScriptVectorComponent( idEntity &owner, const char *source, float &v
 	return end != source && !*end;
 }
 
+// A computed SET has to resolve its destination before sampling any of
+// the value expressions. Use the same sample for a direct write or a worker.
+static bool ComputedVectorOperand( idEntity &owner, char mode, const char *source, idVec3 &dest ) {
+	if ( mode == 'L' ) {
+		return ScriptVectorOperand( source, dest, false );
+	}
+	if ( mode == 'S' ) {
+		idStr text;
+		return ReadRegisterOperand( owner, source, SCRIPT_STRING, text ) && ScriptVectorOperand( text, dest, false );
+	}
+	if ( mode == 'O' || mode == 'A' ) {
+		idEntity *marker = idThread::FindTag( source, &owner );
+		if ( !marker || !marker->GetPhysics( ) ) {
+			return false;
+		}
+		if ( mode == 'O' ) {
+			dest = marker->GetPhysics( )->GetOrigin( );
+		} else {
+			const idAngles angles = marker->GetPhysics( )->GetAxis( ).ToAngles( );
+			dest.Set( angles.pitch, angles.yaw, angles.roll );
+		}
+	} else if ( mode == 'X' ) {
+		char text[ 128 ];
+		if ( strlen( source ) >= sizeof( text ) ) {
+			return false;
+		}
+		idStr::Copynz( text, source, sizeof( text ) );
+		char *component = text;
+		for ( int i = 0; i < 3; ++i ) {
+			char *next = strchr( component, '|' );
+			if ( ( next != NULL ) != ( i < 2 ) ) {
+				return false;
+			}
+			if ( next ) {
+				*next++ = '\0';
+			}
+			if ( !ScriptVectorComponent( owner, component, dest[ i ] ) ) {
+				return false;
+			}
+			component = next;
+		}
+	} else {
+		return false;
+	}
+	for ( int i = 0; i < 3; ++i ) {
+		dest[ i ] = ScriptSetNumber( dest[ i ] );
+	}
+	return true;
+}
+
 void idEntity::Event_GetScriptVector( const char *x, const char *y, const char *z ) {
 	// CTaskManager::Get consumes components left to right. A failed GET
 	// stops later random draws. Blocked teleports keep this first sample.
@@ -705,6 +755,8 @@ void idEntity::Event_GetScriptVector( const char *x, const char *y, const char *
 	bool   valid = ScriptReceiver( *this );
 	if ( valid && !*y && !*z ) {
 		valid = ReadSpatialOperand( *this, x, dest, false );
+	} else if ( valid && *y && !y[ 1 ] && !*z ) {
+		valid = ComputedVectorOperand( *this, y[ 0 ], x, dest );
 	} else if ( valid ) {
 		const char *axes[ 3 ] = { x, y, z };
 		for ( int i = 0; i < 3; ++i ) {

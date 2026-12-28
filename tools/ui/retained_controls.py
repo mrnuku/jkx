@@ -463,4 +463,7 @@ def controls_document(touch: bool = False) -> dict:
                 binding["value"] = {"op": "select", "args": [{"op": "&&", "args": [mouse_open, swap]},
                                                              TOUCH_TAB_LABEL, binding["value"]]}
                 break
+    if not touch:
+        from retained_jedi import campaign_bindings
+        campaign_bindings(doc, built["root"])
     return built

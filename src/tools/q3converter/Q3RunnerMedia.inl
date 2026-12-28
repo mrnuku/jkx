@@ -405,7 +405,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		POOL,
 		DROID_EXPLOSION,
 		MOVING_MODEL,
-		CHUNK_BURST
+		CHUNK_BURST,
+		METEOR
 	};
 
 	struct entry_t {
@@ -499,7 +500,12 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "smaller_chunks", CHUNK_BURST, true, false, true },
 												{ "chunks/rock_falling", CHUNK_BURST, false, true, true },
 												{ "doom/one_sec_light_pulse", EXPLOSION, true, false, true },
-												{ "env/quake_small", EXPLOSION, false, true, true } };
+												{ "env/quake_small", EXPLOSION, false, true, true },
+												{ "env/meteor", METEOR, true, false, true },
+												{ "env/meteor_big", METEOR, true, false, true },
+												{ "env/lava_splurt", EXPLOSION, true, true, true },
+												{ "env/med_explode", CAMPAIGN_EFFECT, true, false, true },
+												{ "env/smoke_wall", EXPLOSION, true, false, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -534,7 +540,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		const entry_t &entry   = graphs[ index ];
 		idStr		   root	   = idStr( outputNamespace.assets ) + "/" + stem + va( "_runner_%d", index );
 		if ( entry.graph == CAMPAIGN_EFFECT ) {
-			// ExportAcademyCampaign already owns these three declarations.
+			// ExportAcademyCampaign and the Outcast medium explosion
+			// already provide these effect declarations.
 			root = idStr( outputNamespace.assets ) + "/" + ( entry.path + 4 );
 		}
 		int			  &choices = published[ index ];
@@ -542,6 +549,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case METEOR:
+					ok = ExportRunnerMeteor( base, assets, root, entry.path, work, output, owned );
+					break;
 				case CHUNK_BURST:
 					ok = ExportRunnerChunks( base, assets, root, entry.path, work, output, owned );
 					break;

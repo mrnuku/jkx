@@ -1336,6 +1336,7 @@ bool rvParticleTemplate::ParseDeathDomains(rvDeclEffect* effect, idParser* src) 
 
 bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 	bool	allSurfaces = false;
+	bool	explicitModel = false;
 	idToken token;
 
 	if (!src->ExpectTokenString("{")) {
@@ -1396,6 +1397,7 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				return false;
 			}
 			mModel = renderModelManager->FindModel(token);
+			explicitModel = true;
 
 			if (mModel == NULL || mModel->NumSurfaces() <= 0) {
 				mModel = renderModelManager->FindModel("_default");
@@ -1575,9 +1577,11 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				return false;
 			}
 			if ( point ) {
-				// CEmitter::Draw emits its trail without FX_ATTACHED_MODEL.
-				// Leave the trace model absent for the matching point test.
-				mModel = NULL;
+				// FX_USE_BBOX and FX_ATTACHED_MODEL are independent. Beam trails
+				// have no mesh. A meteor still draws its rock with a point trace.
+				if ( !explicitModel ) {
+					mModel = NULL;
+				}
 			} else {
 				mTraceModelIndex = bse->AddTraceModel( new idTraceModel( idBounds( vec3_origin ).Expand( half ) ) );
 			}

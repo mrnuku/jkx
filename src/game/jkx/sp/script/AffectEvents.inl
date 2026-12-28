@@ -291,7 +291,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		field = destination.c_str( );
 		// Defer the value GET itself to the typed worker call. The VM keeps
 		// the result in a local argument across polls and placement retries.
-		if ( ( mode == 'V' || mode == 'P' ) && !idStr::Icmp( field, "SET_TELEPORT_DEST" ) ) {
+		if ( strchr( "VPXOASL", mode ) && !idStr::Icmp( field, "SET_TELEPORT_DEST" ) ) {
 			idThread::ReturnInt( jkx::COMPUTED_SET_TELEPORT );
 			return;
 		}
@@ -302,7 +302,23 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			idThread::ReturnInt( gameLocal.isMultiplayer ? jkx::COMPUTED_SET_COMPLETE : jkx::COMPUTED_SET_LOCATION );
 			return;
 		}
-		if ( mode != 'L' && mode != 'P' ) {
+		if ( mode == 'R' ) {
+			float number;
+			if ( idStr::Icmpn( value, "RANDOM:", 7 ) || !ScriptVectorComponent( *this, value, number ) ) {
+				idThread::ReturnInt( 1 );
+				return;
+			}
+			resolved = va( "%f", double( number ) );
+			value	 = resolved.c_str( );
+		} else if ( mode == 'X' || mode == 'O' || mode == 'A' ) {
+			idVec3 point;
+			if ( !ComputedVectorOperand( *this, mode, value, point ) ) {
+				idThread::ReturnInt( 1 );
+				return;
+			}
+			resolved = va( "%f %f %f", double( point.x ), double( point.y ), double( point.z ) );
+			value	 = resolved.c_str( );
+		} else if ( mode != 'L' && mode != 'P' ) {
 			const int type = mode == 'F'   ? SCRIPT_FLOAT
 							 : mode == 'S' ? SCRIPT_STRING
 							 : mode == 'V' ? SCRIPT_VECTOR
@@ -352,13 +368,19 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			return;
 		}
 		const bool origin = !idStr::Icmp( field, "SET_ORIGIN" );
-		if ( origin || !idStr::Icmp( field, "SET_ANGLES" ) ) {
+		const bool saber =
+			!gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( field, "SET_SABER_ORIGIN" );
+		if ( origin || saber || !idStr::Icmp( field, "SET_ANGLES" ) ) {
 			idVec3 vector;
 			if ( !ScriptVectorOperand( value, vector, false ) ) {
 				idThread::ReturnInt( 0 );
 				return;
 			}
-			if ( origin ) {
+			if ( saber ) {
+				if ( ScriptVectorInRange( vector, 131072.0f ) ) {
+					Event_SetSaberOrigin( vector );
+				}
+			} else if ( origin ) {
 				Event_SetScriptOrigin( vector );
 			} else {
 				Event_SetScriptAngles( vector );

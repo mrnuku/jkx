@@ -1,5 +1,6 @@
 #include "../../../Game_local.h"
 #include "../../../mp/match/MatchDeadline.h"
+#include "../../mp/Animation.h"
 #include "../../mp/Player.h"
 #include "../../entity/GlassPolygon.h"
 #include "../../vehicle/Boarding.h"
@@ -290,6 +291,14 @@ void jkxMount::CheckPilotMP( ) {
 	} else if ( !OwnsSeatMP( *driver ) ) {
 		driver->ProcessEvent( &AI_PostExitVehicle, true );
 	}
+}
+
+// BG_SetAnimFinal discards the movement request's blend. G_UpdateClientAnims
+// and CG_SetLerpFrameAnimation choose the transition independently.
+int jkxMount::RiderBlendJK3MP( idAnimator &body, const char *pose ) {
+	const char *from = body.CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( );
+	return jkx::BodyBlendMP( from ? from : "", pose, true, gameLocal.isServer,
+							 cvarSystem->GetCVarBool( "cg_animBlend" ) );
 }
 
 void jkxMount::RecordRiderStrikeJK3MP( const idAnimBlend &animation, int pose ) {
@@ -783,7 +792,9 @@ void jkxMount::ClientPredictionThink( ) {
 		const int	clip  = rider->GetAnim( pose );
 		if ( clip && ( rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ||
 					   rider->CurrentAnim( ANIMCHANNEL_ALL )->GetStartTime( ) != boardingStart ) ) {
-			rider->PlayAnim( ANIMCHANNEL_ALL, clip, boardingStart, 0 );
+			const int blend = RiderBlendJK3MP( *rider, pose );
+			rider->ClearAllAnims( boardingStart, blend );
+			rider->PlayAnim( ANIMCHANNEL_ALL, clip, boardingStart, blend );
 		}
 		// A late join sees the animal and pilot at the same point in
 		// the original mounting cycle, including across a pause.
@@ -791,7 +802,7 @@ void jkxMount::ClientPredictionThink( ) {
 			const int	 mountClip = animator.GetAnim( pose );
 			idAnimBlend *current   = animator.CurrentAnim( ANIMCHANNEL_ALL );
 			if ( mountClip && ( current->AnimNum( ) != mountClip || current->GetStartTime( ) != boardingStart ) ) {
-				animator.PlayAnim( ANIMCHANNEL_ALL, mountClip, boardingStart, 0 );
+				animator.PlayAnim( ANIMCHANNEL_ALL, mountClip, boardingStart, RiderBlendJK3MP( animator, pose ) );
 			}
 		}
 	}

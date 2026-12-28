@@ -35,6 +35,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "NativeInputDispatch.h"
 #include "ArenaDraft.h"
 #include "CampaignOptions.h"
+#include "ControlCapture.h"
 #ifndef ID_DEDICATED
 static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row );
 #endif
@@ -3380,6 +3381,7 @@ bool idSessionLocal::OpenRetainedControls() {
 	retainedControlsParentHandle = guiHandle;
 	retainedControlsCapture = -1;
 	retainedControlsCaptured = -1;
+	guiRetainedControls->SetStateInt( "jk.bindTitle", 0 );
 	PublishRetainedControls( guiRetainedControls );
 	SetGUI( guiRetainedControls, NULL );
 	return guiActive == guiRetainedControls;
@@ -3449,6 +3451,42 @@ void idSessionLocal::ReturnRetainedControls() {
 	SetGUI( parent, handler );
 }
 
+#ifndef ID_DEDICATED
+// controls.menu orders the same commands differently in the two campaigns.
+// Keep the visual index out of the key table. Only bind known native actions.
+static const int campaignControlRows = 6 * 15;
+
+static int Session_CampaignControlSlot( const idDeclEntityDef *page, int index ) {
+	static const char *const groups[] = { "row", "attack", "weapon", "force", "inventory", "quick" };
+	if ( !page || index < 0 || index >= campaignControlRows ) {
+		return -1;
+	}
+	const char *command = page->dict.GetString( va( "%s%d_command", groups[ index / 15 ], index % 15 ) );
+	for ( int i = 0; i < jkx::ControlSlots; ++i ) {
+		if ( !idStr::Icmp( command, jkx::ControlRetail( i ) ) && jkx::ControlCommand( i ) ) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+static const idDeclEntityDef *Session_CampaignControls( int title ) {
+	if ( title != 2 && title != 3 ) {
+		return NULL;
+	}
+	return static_cast<const idDeclEntityDef *>(
+		declManager->FindType( DECL_ENTITYDEF, va( "jk%d/hud/controls_sp", title ), false ) );
+}
+
+static const char *Session_ControlsBinding( int row ) {
+	if ( row < 0 ) {
+		return NULL;
+	}
+	return row < RETAINED_CONTROLS_ROWS ? RETAINED_CONTROLS_BINDINGS[ row ]
+										: jkx::ControlCommand( row - RETAINED_CONTROLS_ROWS );
+}
+#endif
+
 /*
 ===============
 idSessionLocal::PublishRetainedControls
@@ -3463,6 +3501,20 @@ void idSessionLocal::PublishRetainedControls( idUserInterface *gui ) {
 		return;
 	}
 	gui->SetKeyBindingNames();
+	const int			   title = gui->State( ).GetInt( "jk.bindTitle" );
+	const idDeclEntityDef *page	 = Session_CampaignControls( title );
+	if ( page ) {
+		for ( int index = 0; index < campaignControlRows; ++index ) {
+			const int	slot	= Session_CampaignControlSlot( page, index );
+			const char *command = jkx::ControlCommand( slot );
+			const idStr field	= va( "jk.keys%d", index );
+			const char *keys	= !command ? ""
+								  : retainedControlsCapture == RETAINED_CONTROLS_ROWS + slot
+									  ? common->GetLanguageDict( )->GetString( "#str_07000" )
+									  : idKeyInput::KeysFromBindingForMenu( command );
+			gui->SetStateString( field.c_str( ), keys );
+		}
+	}
 	if ( retainedControlsCapture >= 0 && retainedControlsCapture < RETAINED_CONTROLS_ROWS ) {
 		gui->SetStateString( va( "controls.%d.keys", retainedControlsCapture ),
 			common->GetLanguageDict()->GetString( "#str_07000" ) );
@@ -3490,6 +3542,19 @@ return from setup.
 // The CONTROLS page's focused binding row, or -1 when another control has focus.
 static int Session_RetainedControlsRow( idUserInterface *gui ) {
 	const std::string focus = UI_RetainedFocusedControl( gui );
+	const int		  title = gui->State( ).GetInt( "jk.bindTitle" );
+	if ( title ) {
+		static const char key[] = "jk-bind-";
+		if ( focus.compare( 0, sizeof( key ) - 1, key ) != 0 ) {
+			return -1;
+		}
+		const int index = atoi( focus.c_str( ) + sizeof( key ) - 1 );
+		if ( focus != va( "%s%d-%d", key, index, title ) ) {
+			return -1;
+		}
+		const int slot = Session_CampaignControlSlot( Session_CampaignControls( title ), index );
+		return slot < 0 ? -1 : RETAINED_CONTROLS_ROWS + slot;
+	}
 	static const char prefix[] = "controls_bind_";
 	if ( focus.compare( 0, sizeof( prefix ) - 1, prefix ) != 0 ) {
 		return -1;
@@ -3544,7 +3609,7 @@ void idSessionLocal::HandleRetainedControlsRequest( idUserInterface *gui, const 
 		retainedControlsCapture = row;
 		retainedControlsCaptured = -1;
 	} else {
-		idKeyInput::UnbindBinding( RETAINED_CONTROLS_BINDINGS[ row ] );
+		idKeyInput::UnbindBinding( Session_ControlsBinding( row ) );
 		if ( guiMainMenu != NULL ) {
 			guiMainMenu->SetKeyBindingNames();
 		}
@@ -3597,7 +3662,11 @@ bool idSessionLocal::RetainedControlsKey( const sysEvent_t *event ) {
 		return false;
 	}
 	const int key = event->evValue;
-	const char *binding = RETAINED_CONTROLS_BINDINGS[ retainedControlsCapture ];
+	const char *binding = Session_ControlsBinding( retainedControlsCapture );
+	if ( !binding ) {
+		retainedControlsCapture = -1;
+		return true;
+	}
 	if ( key == K_BACKSPACE || key == K_DEL ) {
 		idKeyInput::UnbindBinding( binding );
 	} else if ( key != K_ESCAPE && key != K_JOY7 && key != K_JOY8 ) {
@@ -9821,6 +9890,11 @@ void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const c
 				if ( guiRetainedHome && guiActive == guiMainMenu ) {
 					if ( route == "controls" ) {
 						OpenRetainedControlsRoute( );
+						if ( guiActive && guiActive == guiRetainedControls ) {
+							guiActive->SetStateInt( "jk.bindTitle", jaden ? 3 : 2 );
+							PublishRetainedControls( guiActive );
+							guiActive->HandleNamedEvent( "jkBindings" );
+						}
 					} else {
 						HandleRetainedSessionRequest( guiRetainedHome, route.c_str( ) );
 						if ( route == "settings" && retainedPagePending &&
@@ -10639,6 +10713,11 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 				}
 			} else if ( route == "controls" ) {
 				OpenRetainedControlsRoute( );
+				if ( guiActive && guiActive == guiRetainedControls ) {
+					guiActive->SetStateInt( "jk.bindTitle", title );
+					PublishRetainedControls( guiActive );
+					guiActive->HandleNamedEvent( "jkBindings" );
+				}
 			} else {
 				HandleRetainedSessionRequest( guiRetainedHome, "settings" );
 				if ( retainedPagePending && retainedPagePending == guiRetainedSettingsPage ) {

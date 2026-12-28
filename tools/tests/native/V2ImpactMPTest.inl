@@ -23,3 +23,9 @@ static_assert( jkx::SpeederImpactJK3MP( 800, 0, 800, 200, 80, false, false, fals
 static_assert( !jkx::SpeederImpactJK3MP( 800, 0, 800, 200, 80, true, false, false, false, 202, 201 ).selfDamage );
 static_assert( jkx::SpeederImpactJK3MP( 0, 0, 0, 200, 80, false, true, true, false, 1, 201 ).selfDamage == 1 );
 static_assert( !jkx::SpeederImpactJK3MP( 0, 0, 0, 200, 80, false, true, true, false, 1, 201 ).slow );
+// Mount team controls both guidance and teammate impact protection.
+static_assert( !jkx::AlliedHullJK3MP( false, 1, 1 ) );
+static_assert( !jkx::AlliedHullJK3MP( true, 0, 0 ) );
+static_assert( !jkx::AlliedHullJK3MP( true, 0, 1 ) );
+static_assert( !jkx::AlliedHullJK3MP( true, 2, 1 ) );
+static_assert( jkx::AlliedHullJK3MP( true, 1, 1 ) && jkx::AlliedHullJK3MP( true, 2, 2 ) );

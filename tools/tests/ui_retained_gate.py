@@ -7272,6 +7272,15 @@ def main() -> int:
     session_bindings = re.findall(r'"([^"]+)"', re.search(r'RETAINED_CONTROLS_BINDINGS\[\] = \{([^}]*)\};', menu).group(1))
     assert list(retained_controls.BINDINGS) == stock_bindings == session_bindings and len(stock_bindings) == 52
     assert [controls_document['state'][f'controls.{row}.keys']['keyBinding'] for row in range(52)] == session_bindings
+    # Classic campaign binding tabs retain their original blank lines. The
+    # inventory group belongs to Outcast. Academy adds five Force actions.
+    for title, counts in ((2, (10, 9, 12, 10, 8, 5)), (3, (10, 8, 13, 15, 0, 5))):
+        keys = {f'jk-bind-{15 * tab + i}-{title}' for tab, count in enumerate(counts) for i in range(count)}
+        events = controls_document['events']
+        assert {k for k in events if k.startswith('jk-bind-') and k.endswith(f'-{title}')} == keys
+        assert all(events[key] == [{'op': 'action', 'action': 'controlsBind'}] for key in keys)
+    for branch, first in (('then', 'jk-bind-0-3'), ('else', 'jk-bind-30-2')):
+        assert controls_document['events']['jkBindings'][0][branch][-1]['control'] == first
     controls_publish = function_body(menu, 'void idSessionLocal::PublishRetainedControls(')
     assert controls_publish.index('gui->SetKeyBindingNames();') < controls_publish.index('retainedControlsCapture >= 0') < controls_publish.index('gui->StateChanged(')
     assert {name: action['arguments']['command'] for name, action in controls_document['actions'].items()

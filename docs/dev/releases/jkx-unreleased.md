@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Campaign key bindings now follow each game’s original sections in Classic. Mouse and controller settings remain available on the device page.
+- Fresh conversion restores Artus meteors and impact effects, wall smoke and lava spurts. Academy vehicles now use their own team for homing and impact checks.
 - Classic Host and Join now offer the original multiplayer modes for each game. Academy Solo skips Siege. Opponents can hear Academy saber jumps and NPCs no longer launch a stray rocket during a guided attempt.
 - Fresh conversion restores campaign debris trails, falling rock impacts and AT-ST explosions.
 - Browse and play recordings from the Classic multiplayer menu in both games. View still opens the extended browser. Updated Outcast conversion also restores the Jedi and trainer voices.

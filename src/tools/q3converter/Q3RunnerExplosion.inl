@@ -135,11 +135,17 @@ static bool RunnerExplosionParticle( flybyMedia_t &media, const runnerStage_t &s
 			const idStr suffix = va( "%s_s%d_%d", prefix, i, j );
 			// steam_jet's snowpuff2 is additive despite its TGA source.
 			assetReference_t source;
-			const idStr		 member =
-				!ref.Icmp( "gfx/effects/rorangeShot" )
-					? idStr( "gfx/effects/rorange_shot.tga" )
-					: ref + ( stage.alpha || !media.assets.Find( ref + ".jpg", source ) ? ".tga" : ".jpg" );
-			if ( ref.Icmpn( "gfx/", 4 ) || !media.Image( suffix, member, stage.alpha ) ) {
+			idStr			 member;
+			if ( !ref.Icmp( "effects/fire" ) || !ref.Icmp( "gfx/misc/black_smoke" ) ) {
+				if ( !RunnerSmokeImage( media.assets, stage, member, media.work, j ) ) {
+					return false;
+				}
+			} else if ( !ref.Icmp( "gfx/effects/rorangeShot" ) ) {
+				member = "gfx/effects/rorange_shot.tga";
+			} else if ( !ref.Icmpn( "gfx/", 4 ) ) {
+				member = ref + ( stage.alpha || !media.assets.Find( ref + ".jpg", source ) ? ".tga" : ".jpg" );
+			}
+			if ( member.IsEmpty( ) || !media.Image( suffix, member, stage.alpha ) ) {
 				return false;
 			}
 			material[ j ] = media.root + suffix;
@@ -332,13 +338,14 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 	}
 	// Both releases author the same explosion2 stages. Directed sparks
 	// use the same particle, tail and sound fields plus an initial line.
-	const bool	  wedge = !idStr::Icmp( path, "explosions/wedge_explosion1" );
-	const bool	  hugeJK2 = !idStr::Icmp( path, "env/huge_explosion" );
-	const bool	  hugeJK3 = !idStr::Icmp( path, "explosions/hugeexplosion1" );
+	const bool	  wedge		= !idStr::Icmp( path, "explosions/wedge_explosion1" );
+	const bool	  hugeJK2	= !idStr::Icmp( path, "env/huge_explosion" );
+	const bool	  hugeJK3	= !idStr::Icmp( path, "explosions/hugeexplosion1" );
+	const bool	  smokeWall = !idStr::Icmp( path, "env/smoke_wall" );
 	runnerStage_t stages[ 14 ];
 	int			  count;
 	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, true, false, true, wedge,
-						   false, hugeJK2 || hugeJK3, hugeJK2 ) ||
+						   false, hugeJK2 || hugeJK3, hugeJK2 || smokeWall ) ||
 		 ( wedge	 ? count != 14
 		   : hugeJK2 ? count != 9
 		   : hugeJK3 ? count != 10
@@ -398,6 +405,108 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 	return media.Publish( true );
 }
 
+static bool RunnerAlphaSheet( flybyMedia_t &media, idStr &frames ) {
+	// shaders/explosions.shader uses two offset one-shot lists. Reuse
+	// exp1a_6 while it holds, then fade into the shared rocket frame.
+	frames = "ravenAlphaSheet 8 3\n";
+	for ( int i = 0; i < 8; ++i ) {
+		const idStr suffix = va( "_frame%d", RunnerAlphaSheetSlot( i ) );
+		if ( RunnerAlphaSheetSlot( i ) != RunnerAlphaSheetSlot( i - 1 ) ) {
+			const char *image = i == 7 ? "gfx/exp/rocketa_8.tga" : va( "gfx/exp/exp1a_%d.tga", i + 3 );
+			if ( !media.Image( suffix, image, true ) ) {
+				return false;
+			}
+		}
+		if ( i ) {
+			frames += "ravenMaterial \"" + media.root + suffix + "\"\n";
+		}
+	}
+	return true;
+}
+
+static bool RunnerMeteorImpact( flybyMedia_t &media ) {
+	runnerStage_t stages[ 6 ];
+	int			  count;
+	idStr		  frames;
+	if ( !ReadRunnerGraph( media.assets, "effects/env/meteor_explosion.efx", stages, count, media.work, true, false,
+						   true, false, false, true ) ||
+		 count != 6 || !stages[ 0 ].cylinder || !stages[ 1 ].shake || !stages[ 2 ].sound || !stages[ 3 ].sound ||
+		 !stages[ 4 ].decal || !RunnerAlphaSheet( media, frames ) ) {
+		return false;
+	}
+	idStr &fx = media.effects;
+	fx += "effect effects/" + media.root + "_impact\n{\nsize 1024\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( i == 0 || i == 5 ) {
+			if ( !stage.alpha || !stage.shaderTime || stage.refCount != 1 ||
+				 stage.refs[ 0 ].Icmp( "gfx/exp/explosion1_a" ) ) {
+				return false;
+			}
+			RunnerParticle( fx, stage, i, media.root + "_frame0", false, NULL, false, frames );
+		} else if ( stage.shake ) {
+			RotorPrimitive( fx, stage, i, "", false );
+		} else if ( stage.sound ) {
+			// Two separate CHAN_AUTO requests choose from the same three
+			// samples, with lessAttenuation set only on the first request.
+			if ( !RunnerExplosionSound( media, stage, i, false ) ) {
+				return false;
+			}
+		} else if ( !RunnerBurnMark( media, stage ) ) {
+			return false;
+		}
+	}
+	fx += "}\n";
+	return true;
+}
+
+static bool ExportRunnerMeteor( const char *base, assetSet_t &assets, const idStr &root, const char *path,
+								uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
+	runnerStage_t stages[ 4 ], trail[ 3 ];
+	int			  count;
+	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, true ) || count != 4 ||
+		 !stages[ 3 ].sound || !stages[ 3 ].lessAttenuation ) {
+		return false;
+	}
+	const runnerStage_t &body = stages[ 0 ];
+	if ( !body.model || !body.emits || !body.physics || !body.expensivePhysics || !body.impactKills || body.useBBox ||
+		 body.death || body.refCount != 1 || body.refs[ 0 ].Icmp( "models/chunks/rock/rock2_4.md3" ) ||
+		 body.impactFx.Icmp( "env/meteor_explosion" ) ||
+		 ( body.emitFx.Icmp( "env/meteor_trail" ) && body.emitFx.Icmp( "env/meteor_trail_big" ) ) ||
+		 !ReadRunnerGraph( assets, "effects/" + body.emitFx + ".efx", trail, count, work ) || count != 3 ||
+		 !ExportStaticMd3( base, body.refs[ 0 ], NULL, &owned, NULL, NULL, true ) || !RunnerMeteorImpact( media ) ) {
+		return false;
+	}
+	idDict		images;
+	const idStr name = "effects/" + root;
+	idStr	   &fx	 = media.effects;
+	fx += "effect " + name + "_trail\n{\nsize 256\n";
+	for ( int i = 0; i < count; ++i ) {
+		if ( !RunnerExplosionParticle( media, trail[ i ], i, images, false, "_trail" ) ) {
+			return false;
+		}
+	}
+	// FxScheduler supplies the signed local acceleration and CEmitter
+	// traces a point, even when the attached MD3 is eight times larger.
+	fx += "}\neffect " + name + "\n{\nsize 65536\n";
+	const idStr binding =
+		va( "ravenPointEmitter %g,%g %g,%g \"%s_trail\"\nimpact { remove 1 effect \"%s_impact\" }\n", body.density[ 0 ],
+			body.density[ 1 ], body.variance[ 0 ], body.variance[ 1 ], name.c_str( ), name.c_str( ) );
+	RotorPrimitive( fx, body, 0, body.refs[ 0 ], false, binding );
+	for ( int i = 1; i < 3; ++i ) {
+		if ( !RunnerExplosionParticle( media, stages[ i ], i, images, false, "" ) ) {
+			return false;
+		}
+	}
+	// Keep the launch cue distinct from both impact shaders.
+	if ( !RunnerExplosionSound( media, stages[ 3 ], 6, false ) ) {
+		return false;
+	}
+	fx += "}\n";
+	return media.Publish( true );
+}
+
 // Both Academy DeathFX paths request the same one-shot. Its repeatDelay
 // applies only to looping runners. The sound belongs to the graph.
 static bool ExportAcademyProbeExplosion( const char *base, assetSet_t &assets, const idStr &root, bool multiplayer,
@@ -405,24 +514,10 @@ static bool ExportAcademyProbeExplosion( const char *base, assetSet_t &assets, c
 	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
 	runnerStage_t stages[ 12 ];
 	int			  count;
+	idStr		  frames;
 	if ( !ReadRunnerGraph( assets, "effects/explosions/probeexplosion1.efx", stages, count, work, true, false, true ) ||
-		 count != 12 ) {
+		 count != 12 || !RunnerAlphaSheet( media, frames ) ) {
 		return false;
-	}
-	// shaders/explosions.shader uses two offset one-shot lists. Reuse
-	// exp1a_6 while it holds, then fade into the shared rocket frame.
-	idStr frames = "ravenAlphaSheet 8 3\n";
-	for ( int i = 0; i < 8; ++i ) {
-		const idStr suffix = va( "_frame%d", Min( i, 3 ) + ( i == 7 ? 1 : 0 ) );
-		if ( i < 4 || i == 7 ) {
-			const char *image = i == 7 ? "gfx/exp/rocketa_8.tga" : va( "gfx/exp/exp1a_%d.tga", i + 3 );
-			if ( !media.Image( suffix, image, true ) ) {
-				return false;
-			}
-		}
-		if ( i ) {
-			frames += "ravenMaterial \"" + root + suffix + "\"\n";
-		}
 	}
 	idDict materials;
 	idStr &fx = media.effects;
