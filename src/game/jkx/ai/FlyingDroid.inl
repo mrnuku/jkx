@@ -2,6 +2,7 @@
 #pragma once
 
 #include "../../Projectile.h"
+#include "NPC.h"
 #include "ProbeFlight.h"
 #include "FlyingDroid.h"
 #include "../gamesys/Timer.h"

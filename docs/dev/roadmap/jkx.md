@@ -2092,7 +2092,7 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Gameplay cleanup campaign
 
-**CL0–CL5 reviewed under JKX-R05. CL6 shared campaign decisions next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
+**CL0–CL6 reviewed under JKX-R05. CL7 multiplayer decisions next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
 
 #### Cleanup baseline
 
@@ -2133,6 +2133,10 @@ CL4 checked 31 mappings with fresh descriptors and retained the CL3 results else
 [CL5 cross-mode ownership](../jkx-cleanup-review.md#cl5-cross-mode-owners) refreshed 141 mappings. The 94 resolved crossings include 69 planned ICARUS ranges, eight adjacent script ranges, 12 effect runner ranges, four presentation ranges and mounted damage. Across 5,818 JKX ranges, 138 still cross scope (260 targets in 38 files), 2,244 have broader placement and 3,436 match exactly. Mixed dispatch moved to common with guarded leaves still under review. Of 1,509 files, 1,153 have direct targets. The 356 without direct targets include the new declaration-only BreakableCallbacks.h. Keep the 355 intake records separate from that delta.
 
 Release linked and the combat policy and RBSP fixtures passed, including mixed-title placement rejection. Seven fresh diagnostic runs found no errors. Structural comparison preserved event include order and native damage restoration. All 21 affected dependency reviews retained their verdicts. CL6 includes the shared flight and bolt checks. Keep CL7 event envelope and CL9 narrower import reviews, plus staged script, effect and vehicle scenarios for CL11.
+
+[CL6 campaign and shared NPC decisions](../jkx-cleanup-review.md#cl6-campaign-and-shared-npc-decisions) refreshed 28 mappings. Both campaigns now share the mouse camera and glass trace. Probe and Sentry share bolt creation. Interrogator and Sentry share the flight adjustment with native fallback. Academy MP shares dialogue selection and retains server delivery. Of 5,824 ranges, 3,444 match exactly, 2,246 have broader placement and 134 cross scope (255 targets in 37 files). Direct targets cover 1,156 of 1,510 files. The 354 remaining files without direct targets include declarations and support code. Preserve the original 355-file intake.
+
+Release linked. Combat policy and saber sweep fixtures passed, including zero through four glass panes and arena taunt selection. Ten translation units and the standalone flight include had no fresh diagnostic errors after adding its direct NPC dependency. The 48 affected dependency reviews retained their verdicts. CL11 still owns live hover, scripted takeover, view exit, sight and voice checks. CL7 takes the MP sight and event review.
 
 | Stage | Requires | Work and exit check |
 |---|---|---|
@@ -2814,9 +2818,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule f529343538a3be69aec8d5459b6a62583cc945cb086ba6bac5cbbdf834796528 -->
+<!-- XL schedule 67c0061c7481d62e6a600eda30573dee3a89e54c5ae7ced6ec3f653476a52268 -->
 
-XL0 found 0 actionable outcomes in 0 batches, 58 blocked and 117 inactive. The placement review covers 10,079 active JKX targets, including 260 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
+XL0 found 0 actionable outcomes in 0 batches, 58 blocked and 117 inactive. The placement review covers 10,097 active JKX targets, including 255 scope conflicts. File reviews include 120 candidates, 405 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2829,9 +2833,9 @@ Residual file reviews have no active implementation batch. Start with the most c
 |---|---:|---:|---:|
 | bots | 4 | 4 | 99 |
 | presentation | 36 | 83 | 72 |
-| mission | 8 | 21 | 27 |
+| mission | 7 | 23 | 22 |
 | modes | 6 | 16 | 20 |
-| npc | 16 | 52 | 15 |
+| npc | 16 | 53 | 15 |
 | weapon | 6 | 38 | 9 |
 | player | 11 | 27 | 8 |
 | world | 17 | 71 | 4 |
