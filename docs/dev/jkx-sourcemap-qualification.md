@@ -411,6 +411,21 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC2 shared prerequisites
+
+The XC1 index grouped 72 decisions. Three groups needed changes before their consumers could proceed. The native [runner importer](jkx-world-source-inventory.md#xc2-shared-prerequisites) now admits unlisted simple graphs, both campaigns recognize [seat grants](jkx-mission-source-inventory.md#xc2-shared-prerequisites), and [Academy snapshots](jkx-network-source-inventory.md#xc2-shared-prerequisites) carry accepted script state and private hacking clocks. Use matching Academy builds. No migration or save edits. Three decisions closed, including both halves of one Academy MP visibility outcome. Drawing the reticle remains separate.
+
+| Next owner | Dependency and remaining check |
+|---|---|
+| XC3 | Round-trip retained video state and glow through the existing settings adapter before wiring menus. |
+| XC4 | Check complex children, portal timing, emission and delayed sound on the new importer. XC7 retains world runner verification. |
+| XC5 | Sample crossed frames and stance contacts from the animator before cue arbitration. |
+| XC6 | Check late IBI registration against the compiled dependency list and exercise both mounted grants with locked and unlocked operators. |
+| XC7 | Recheck NPC emplacement eligibility separately from player ownership. Resolve mode and skill filters before exposing submap hulls. |
+| XC8–XC9 | Retain Join and save feeder coordinates and focus in JKX RmlUi before dispatching actions or sounds. Draw hack progress from the viewed player. |
+
+Release build and native policy fixture passed. The staged Vulkan storm fixture used isolated profiles with both retail archive sets. Matched listed and unlisted sprite declarations, materials and image data, duplicate references and unsupported input handling. The earlier smoke fixture assumed particles per second. XL430 and XL432 already use burst counts, paired bounce limits and Academy sampling flags. The staged game DLL matched the linked output (SHA-256 `e024f4d4173906b84f91392d3a83942f2877c8c1d5e0ea418dd8d2cc654083ca`). XC11 retains live mounted, overlap, spectator, packet capacity, reconnect and instance-transfer checks.
+
 ## XC1 decision register
 
 Run `python tools/jkx/sourcemap.py --check-findings` against the pinned service. The generated `.tmp/sourcemap/findings.json` indexes each decision by `responsibility/variant/outcome/slug`. The ID survives reordering and evidence updates. Use the existing block ID to resolve the mapped target and the variant-specific retail source. A missing consumer with no positive binding must name the entry point to inspect instead. Never attach an unrelated block to make a review pass.
