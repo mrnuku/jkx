@@ -17,9 +17,7 @@ static bool SpecialistWatchPointJK3MP( jkxNPC &self, idVec3 &point ) {
 }
 
 static bool SpecialistSightJK3MP( jkxNPC &self, idEntity &target, const idVec3 &from ) {
-	return ClearSightJK3MP( self, target, from, ArenaSenseOrigin( target ), 3 ) ||
-		   ( target.IsType( idActor::Type ) &&
-			 ClearSightJK3MP( self, target, from, jk2::ActorHeadSpot( static_cast<idActor &>( target ) ), 3 ) );
+	return ClearLOS3JK3MP( self, target, from, ArenaSenseOrigin( target ) );
 }
 
 } // namespace jkx

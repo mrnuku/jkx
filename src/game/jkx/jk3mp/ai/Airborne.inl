@@ -165,10 +165,7 @@ void jkxNPC::AirborneBehaviorJK3MP( bool remote ) {
 	}
 	const idVec3 eyes = jk2::ActorHeadSpot( *this );
 	const idVec3 spot = jkx::ArenaSenseOrigin( *target );
-	const bool	 visible =
-		jkx::ClearSightJK3MP( *this, *target, eyes, spot, 3 ) ||
-		( target->IsType( idActor::Type ) &&
-		  jkx::ClearSightJK3MP( *this, *target, eyes, jk2::ActorHeadSpot( *static_cast<idActor *>( target ) ), 3 ) );
+	const bool				 visible = jkx::ClearLOS3JK3MP( *this, *target, eyes, spot );
 	const int				 skill = g_npcspskill.GetInteger( );
 	const float				 ideal = remote ? jkx::RemoteIdealSquared( jk2::RandomFloat( gameLocal.random, 0, 1 ) ) : 0;
 	const jkx::probeRanged_t ranged = jkx::ProbeRanged( visible, spawnArgs.GetBool( "chaseEnemies", "1" ),

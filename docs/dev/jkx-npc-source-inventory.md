@@ -6675,3 +6675,7 @@ Interrogator and Sentry retain their native overrides. [AdjustDroidFlight](../..
 ### CL6 response ownership
 
 The selector from dabaff27bb now lives in `common/ai/UseResponse.h`. Both campaigns and Academy MP reach it, including the friendly mind trick in the Academy arena. JK2MP lacks that NPC path. Keep class, enemy, alert and arena inputs at the caller. The arena Jedi taunt fixture checks the key, variant and single random draw. The server owns direct chatter and debounced voice events in `jk3mp/ai/NPC.inl`. Preserve the existing all-client response handling when comparing the original slot-zero assumption in codemp NPC_reactions.c and the OpenJK correction. Campaign sound lookup stays separate.
+
+### CL7 Academy arena sight
+
+Compare G_ClearLOS3 and G_ClearLOS4 at d71d53e8 codemp/game/NPC_senses.c lines 777 and 797 and OpenJK lines 799 and 819. [ClearLOS3JK3MP](../../src/game/jkx/jk3mp/ai/Perception.inl "ClearLOS3JK3MP") preserves the caller's first point, then samples the head only for an obstructed actor, with up to three panes on each ray. Ten callers in airborne, beast, Boba, creature, infantry, Jedi, Mark and sniper paths retain their original facing, range and movement gates. Wampa single rays and replacement acquisition with a one-pane limit and leg probe remain distinct. See 6aca8ba1b8, f9cc70f133, 4e46339fcf and 8a728469f0. Neither campaign nor Outcast MP enters this Academy arena dispatch.

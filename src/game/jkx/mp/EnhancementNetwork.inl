@@ -1,4 +1,6 @@
 // Copyright (C) 2026 JKX
+#include "InitialEvent.h"
+
 // This event slot carries Outcast Seeing or Academy's EF_BODYPUSH
 // deadline. Only Academy already sends Seeing in the ordinary snapshot.
 // Never overwrite that newer snapshot with an older presentation event.
@@ -33,13 +35,7 @@ bool jkxMultiplayerPlayer::WriteInitialEnhancementMP( idBitMsg &msg ) const {
 	if ( !sample.Valid( ) ) {
 		return false;
 	}
-	msg.BeginWriting( );
-	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
-	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
-	msg.WriteByte( EVENT_ENHANCEMENT );
-	msg.WriteLong( sample.time );
-	msg.WriteBits( enhancementBytesMP, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
-	msg.WriteByteAlign( );
+	jkx::BeginInitialEventMP( msg, *this, EVENT_ENHANCEMENT, sample.time, enhancementBytesMP );
 	WriteEnhancementStateMP( msg, sample );
 	return true;
 }

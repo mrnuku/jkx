@@ -109,10 +109,7 @@ bool jkxNPC::CreatureBehaviorJK3MP( ) {
 	}
 	const idVec3 spot = jkx::ArenaSenseOrigin( *target );
 	const idVec3 eyes = jk2::ActorHeadSpot( *this );
-	const bool	 visible =
-		jkx::ClearSightJK3MP( *this, *target, eyes, spot, 3 ) ||
-		( target->IsType( idActor::Type ) &&
-		  jkx::ClearSightJK3MP( *this, *target, eyes, jk2::ActorHeadSpot( static_cast<idActor &>( *target ) ), 3 ) );
+	const bool	 visible = jkx::ClearLOS3JK3MP( *this, *target, eyes, spot );
 	if ( visible ) {
 		UpdateGoalJK3MP( );
 	}

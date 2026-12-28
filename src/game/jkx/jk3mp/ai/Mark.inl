@@ -202,11 +202,7 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 	const idVec3 eyes	  = jk2::ActorHeadSpot( *this );
 	const int	 distance = int( jkx::OutcastActorOrigin( *this ).Dist2XY( goal ) );
 	TurnToward( goal );
-	const bool clear =
-		FacingIdeal( ) && ( jkx::ClearSightJK3MP( *this, *target, eyes, goal, 3 ) ||
-							( target->IsType( idActor::Type ) &&
-							  jkx::ClearSightJK3MP( *this, *target, eyes,
-													jk2::ActorHeadSpot( static_cast<idActor &>( *target ) ), 3 ) ) );
+	const bool clear = FacingIdeal( ) && jkx::ClearLOS3JK3MP( *this, *target, eyes, goal );
 	const bool ready = jkx::TimerDone( spawnArgs, "attackDelay", now );
 	if ( !second ) {
 		const int  lost	  = spawnArgs.GetInt( "markLost" );

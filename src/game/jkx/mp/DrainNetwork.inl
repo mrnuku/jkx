@@ -1,4 +1,6 @@
 // Copyright (C) 2026 JKX
+#include "InitialEvent.h"
+
 // The native entity envelope already carries the actor spawn ID and time.
 // Transmit the life and instance too, since neither requires a new actor.
 static void WriteDrainStateMP( idBitMsg &msg, const jkx::drainSampleMP_t &sample ) {
@@ -28,13 +30,7 @@ bool jkxMultiplayerPlayer::WriteInitialDrainMP( idBitMsg &msg ) const {
 	if ( !sample.Valid( ) ) {
 		return false;
 	}
-	msg.BeginWriting( );
-	msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
-	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
-	msg.WriteByte( EVENT_DRAIN );
-	msg.WriteLong( sample.time );
-	msg.WriteBits( drainBytesMP, idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
-	msg.WriteByteAlign( );
+	jkx::BeginInitialEventMP( msg, *this, EVENT_DRAIN, sample.time, drainBytesMP );
 	WriteDrainStateMP( msg, sample );
 	return true;
 }

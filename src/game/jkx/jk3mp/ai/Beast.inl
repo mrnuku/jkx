@@ -472,10 +472,8 @@ void jkxNPC::BeastBehaviorJK3MP( bool rancor ) {
 	}
 	const idVec3 spot	 = jkx::ArenaSenseOrigin( *enemyActor );
 	const idVec3 eyes	 = rancor ? jk2::ActorHeadSpot( *this ) : origin;
-	const bool	 visible = jkx::ClearSightJK3MP( *this, *enemyActor, eyes, spot, 3 ) ||
-						   ( rancor && enemyActor->IsType( idActor::Type ) &&
-							 jkx::ClearSightJK3MP( *this, *enemyActor, eyes,
-												   jk2::ActorHeadSpot( static_cast<idActor &>( *enemyActor ) ), 3 ) );
+	const bool	 visible = rancor ? jkx::ClearLOS3JK3MP( *this, *enemyActor, eyes, spot )
+								  : jkx::ClearSightJK3MP( *this, *enemyActor, eyes, spot, 3 );
 	const bool waiting = spawnArgs.GetBool( "beastWaiting" );
 	if ( !visible ) {
 		if ( !rancor && !jk2::RandomInteger( gameLocal.random, 11 ) && BeastRoarJK3MP( false ) ) {

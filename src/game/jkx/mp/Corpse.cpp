@@ -6,6 +6,7 @@
 #include "BodyQueue.h"
 #include "Corpse.h"
 #include "Player.h"
+#include "InitialEvent.h"
 #include "../entity/Disintegration.h"
 
 CLASS_DECLARATION( idAnimatedEntity, jkxCorpse )
@@ -75,21 +76,7 @@ void jkxCorpse::SendWeaponMP( int clientNum ) const {
 }
 
 void jkxCorpse::SendBodyEventMP( int clientNum, int event, const idBitMsg &msg ) const {
-	if ( clientNum < 0 ) {
-		ServerSendInstanceEvent( event, &msg, false, -1 );
-		return;
-	}
-	byte	 data[ 16 + MAX_EVENT_PARAM_SIZE ];
-	idBitMsg initial;
-	initial.Init( data, sizeof( data ) );
-	initial.BeginWriting( );
-	initial.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
-	initial.WriteLong( gameLocal.GetSpawnId( this ) );
-	initial.WriteByte( event );
-	initial.WriteLong( gameLocal.time );
-	initial.WriteBits( msg.GetSize( ), idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
-	initial.WriteData( msg.GetData( ), msg.GetSize( ) );
-	networkSystem->ServerSendReliableMessage( clientNum, initial );
+	jkx::SendInstanceOrInitialMP( *this, clientNum, event, msg );
 }
 
 bool jkxCorpse::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {

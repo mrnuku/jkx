@@ -51,6 +51,14 @@ static bool ClearSightJK3MP( jkxNPC &self, idEntity &target, idVec3 start, const
 	}
 	return false;
 }
+
+// G_ClearLOS3 checks the chest first and samples the head only when blocked.
+// Callers may already have sampled the origin for range or facing.
+static bool ClearLOS3JK3MP( jkxNPC &self, idEntity &target, const idVec3 &start, const idVec3 &spot ) {
+	return ClearSightJK3MP( self, target, start, spot, 3 ) ||
+		   ( target.IsType( idActor::Type ) &&
+			 ClearSightJK3MP( self, target, start, jk2::ActorHeadSpot( static_cast<idActor &>( target ) ), 3 ) );
+}
 }
 
 bool jkxNPC::ValidEnemyJK3MP( idEntity &candidate, bool retaining ) const {

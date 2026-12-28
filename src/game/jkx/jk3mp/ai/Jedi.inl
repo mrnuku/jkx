@@ -134,9 +134,7 @@ bool jkxNPC::JediTryJumpJK3MP( idEntity *target, const idVec3 &spot ) {
 
 static bool JediSightJK3MP( jkxNPC &self, idEntity &target ) {
 	const idVec3 eyes = jk2::ActorHeadSpot( self );
-	return jkx::ClearSightJK3MP( self, target, eyes, jkx::ArenaSenseOrigin( target ), 3 ) ||
-		   ( target.IsType( idActor::Type ) &&
-			 jkx::ClearSightJK3MP( self, target, eyes, jk2::ActorHeadSpot( static_cast<idActor &>( target ) ), 3 ) );
+	return jkx::ClearLOS3JK3MP( self, target, eyes, jkx::ArenaSenseOrigin( target ) );
 }
 
 static void JediPursuitSpeechJK3MP( jkxNPC &self, idEntity &target, int reach, bool hunting ) {

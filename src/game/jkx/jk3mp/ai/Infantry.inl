@@ -107,8 +107,7 @@ bool jkxNPC::InfantryPatrolJK3MP( ) {
 		if ( !close && ( !jkx::InfantryVisibleJK3MP( distanceSq, range ) ||
 						 !jk2::ActorInFOV( *this, actor, viewAxis[ 0 ], spawnArgs.GetFloat( "hfov", "90" ),
 										   spawnArgs.GetFloat( "vfov", "60" ) ) ||
-						 !( jkx::ClearSightJK3MP( *this, actor, eyes, spot, 3 ) ||
-							jkx::ClearSightJK3MP( *this, actor, eyes, jk2::ActorHeadSpot( actor ), 3 ) ) ) ) {
+						 !jkx::ClearLOS3JK3MP( *this, actor, eyes, spot ) ) ) {
 			continue;
 		}
 		if ( SetEnemy( candidate ) ) {
@@ -245,10 +244,7 @@ bool jkxNPC::EmplacedBehaviorJK3MP( ) {
 	} else if ( target ) {
 		const idVec3 eyes = jk2::ActorHeadSpot( *this );
 		const idVec3 spot = jkx::ArenaSenseOrigin( *target );
-		if ( jkx::ClearSightJK3MP( *this, *target, eyes, spot, 3 ) ||
-			 ( target->IsType( idActor::Type ) &&
-			   jkx::ClearSightJK3MP( *this, *target, eyes, jk2::ActorHeadSpot( static_cast<idActor &>( *target ) ),
-									 3 ) ) ) {
+		if ( jkx::ClearLOS3JK3MP( *this, *target, eyes, spot ) ) {
 			const idVec3 muzzle = gun.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 46 );
 			trace_t		 trace;
 			jkx::ShotEntityJK3MP( *this, trace, muzzle, *target, jkx::weapon_t::WP_NONE );
@@ -429,10 +425,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	if ( !alternate && spawnArgs.GetBool( "alt_fire" ) ) {
 		spawnArgs.SetBool( "alt_fire", false );
 	}
-	const bool visible =
-		jkx::ClearSightJK3MP( *this, *target, eyes, spot, 3 ) ||
-		( target->IsType( idActor::Type ) &&
-		  jkx::ClearSightJK3MP( *this, *target, eyes, jk2::ActorHeadSpot( static_cast<idActor &>( *target ) ), 3 ) );
+	const bool	 visible = jkx::ClearLOS3JK3MP( *this, *target, eyes, spot );
 	const idVec3 muzzle = jkxWeaponFire::CalcMuzzlePointMP( weapon, true, eyes, viewAxis );
 	bool		 clear	= false;
 	bool		 ally	= false;

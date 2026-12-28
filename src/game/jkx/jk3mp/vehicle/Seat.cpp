@@ -3,6 +3,7 @@
 #include "../../../mp/match/MatchDeadline.h"
 #include "../../mp/Animation.h"
 #include "../../mp/Player.h"
+#include "../../mp/InitialEvent.h"
 #include "../../entity/GlassPolygon.h"
 #include "../../vehicle/Boarding.h"
 #include "../../vehicle/Damage.h"
@@ -458,21 +459,7 @@ void jkxMount::SendGaugesJK3MP( int clientNum ) {
 }
 
 void jkxMount::SendInstrumentJK3MP( int clientNum, int event, const idBitMsg &msg ) {
-	if ( clientNum < 0 ) {
-		ServerSendInstanceEvent( event, &msg, false, -1 );
-		return;
-	}
-	byte	 packet[ MAX_EVENT_PARAM_SIZE + 16 ];
-	idBitMsg initial;
-	initial.Init( packet, sizeof( packet ) );
-	initial.BeginWriting( );
-	initial.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
-	initial.WriteLong( gameLocal.GetSpawnId( this ) );
-	initial.WriteByte( event );
-	initial.WriteLong( gameLocal.time );
-	initial.WriteBits( msg.GetSize( ), idMath::BitsForInteger( MAX_EVENT_PARAM_SIZE ) );
-	initial.WriteData( msg.GetData( ), msg.GetSize( ) );
-	networkSystem->ServerSendReliableMessage( clientNum, initial );
+	jkx::SendInstanceOrInitialMP( *this, clientNum, event, msg );
 }
 
 bool jkxMount::DisplayLockJK3MP( int &bank, int &start, bool &frozen ) const {
