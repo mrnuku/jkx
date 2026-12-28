@@ -3209,21 +3209,26 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		gameLocal.Printf( "gaitBlend actor=%s time=%d legs=%s weight=%.3f torso=%s weight=%.3f\n", actor->GetName( ),
 						  gameLocal.time, legs->AnimFullName( ), legs->GetWeight( gameLocal.time ),
 						  torso->AnimFullName( ), torso->GetWeight( gameLocal.time ) );
+		// ModelTrace uses the last published pose. Do not advance the
+		// animator while finding the ray origin, particularly during blends.
+		const qhandle_t handle = actor->GetModelDefHandle( );
+		if ( handle < 0 ) {
+			return;
+		}
 		for ( int side = 1; side <= actor->spawnArgs.GetInt( "ik_numLegs" ); ++side ) {
-			const char *joint = actor->spawnArgs.GetString( va( "ik_foot%d", side ) );
-			idVec3		foot;
-			idMat3		axis;
-			if ( !actor->GetJointWorldTransform( animator->GetJointHandle( joint ), gameLocal.time, foot, axis ) ) {
+			const char			 *joint = actor->spawnArgs.GetString( va( "ik_foot%d", side ) );
+			const jointHandle_t	  index = animator->GetJointHandle( joint );
+			const renderEntity_t *pose	= gameRenderWorld->GetRenderEntity( handle );
+			if ( !pose || !pose->joints || index < 0 || index >= pose->numJoints ) {
 				continue;
 			}
+			const idVec3 foot = pose->origin + pose->joints[ index ].ToVec3( ) * pose->axis;
 			const idVec3 up = -actor->GetPhysics( )->GetGravityNormal( );
 			trace_t		 floor;
 			gameLocal.TracePoint( actor, floor, foot + 12.0f * up, foot - 48.0f * up, CONTENTS_SOLID | CONTENTS_IKCLIP,
 								  actor );
 			modelTrace_t boot;
-			const bool	 skin = actor->GetModelDefHandle( ) >= 0 &&
-								gameRenderWorld->ModelTrace( boot, actor->GetModelDefHandle( ), foot - 24.0f * up,
-															 foot + 6.0f * up, 0.0f );
+			const bool	 skin = gameRenderWorld->ModelTrace( boot, handle, foot - 24.0f * up, foot + 6.0f * up, 0.0f );
 			gameLocal.Printf(
 				"footPlacement actor=%s side=%d gait=%s full=%s foot=(%s) floor=%g support=%d skin=%d gap=%g\n",
 				actor->GetName( ), side, animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),

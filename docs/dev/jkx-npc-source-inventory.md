@@ -12,6 +12,16 @@ The crouch follow-up derives a boot support envelope from the skinned IK referen
 
 On the same lane and Vulkan settings, ticks 56 through 131 now supply 605 valid support and skin samples out of 608 possible. Three misses remain unscored. Minimum clearances in the same actor order were 0.058, 0.036, 0.034 and 0.043 units. The stance still lasted exactly 84 ticks. Outcast Luke's centered 64 ms travel medians over the full lane were 1.17 and 1.21 units. Full-lane low windows still include penetration down to -3.53 on Luke outside the tested crouch interval. Keep ordinary gait, transitions, reverse travel and remote playback separate from this result.
 
+### XC11 gait transitions after restore
+
+Run `python tools/tests/jkx_npc_stride.py <Q4> --contacts --restore` on Kejim Post. The fixture loads a named mission script. The former inline console fragments entered the program file list as `console` and failed reloading before IK initialization. The new fixture saves the live actor, removes it and requires a savegame map initialization before starting its navigation. No old saves or network versions are required.
+
+The first crouch-only fix released support at the stance change. Apply the same boot projection to enabled, supported legs during campaign ground gaits. The last blended frame of Outcast Luke's stop needed a 0.241-unit lift followed by no lift on the next tick. Clearing the override immediately left the preceding visual pose 0.223 units below ground. Supply the authored ankle target on release so presentation can interpolate between both ticks. Keep the pelvis target, player smoothing, arena paths and airborne pose ownership unchanged. The probe now traces from the published mesh joints rather than evaluating a different animation time.
+
+Vulkan at 1280x720 on the isolated Kejim lane, game DLL SHA-256 `47c78fd7f82c4d97bf617bf7b2e2bfa17297cec7c15882d02a6637f85d3b80ef`. All four reloads passed. Each actor crouched for 84 ticks and resumed the requested walk before returning to idle. All 2,376 boot rays over 297 ticks per actor hit supported geometry and skin, with minimum clearance 0.008 units. Median forward travel per foot over centered 64 ms windows ranged from -1.59 to 1.91 units. Clearance does not prove stationary foot planting or reverse movement.
+
+All 18 standard gait cases passed the 100 ms entry and stop blend checks, clip periods and speeds. The lane covered both Luke and Tavion rigs, Academy dual and staff Reborn, and Luke with playback scaling off in each campaign. All 9,180 rays hit supported skin with nonnegative clearance. Outcast's `ClientAlterSpeed` in `codeJK2/game/g_active.cpp` starts braking at 128 units. The earlier speed check averaged that zone into cruising speed despite b53d15ff63 implementing approach slowdown. Both Outcast runners measured 200 units/s before the boundary and 130.8 inside the sampled approach. Academy runners measured 200 units/s. Walks measured 55 units/s.
+
 ## XC1 closure checks
 
 Track gait phase and ankle contact independently from sound. A remote start timestamp cannot prove a planted foot. Keep the operator eligibility test independent from the ordinary infantry duel gate. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).

@@ -737,8 +737,8 @@ void idIK_Walk::Evaluate( void ) {
 	}
 
 	// adjust heights of the ankles
-	const bool duck		  = terrain && self->spawnArgs.GetBool( "crouched" );
-	bool	   penetrates = false;
+	bool penetrates				  = false;
+	bool supportAnkle[ MAX_LEGS ] = { };
 	smallestShift = idMath::INFINITY;
 	largestAnkleHeight = -idMath::INFINITY;
 	for ( i = 0; i < numLegs; i++ ) {
@@ -764,20 +764,19 @@ void idIK_Walk::Evaluate( void ) {
 			shift -= smoothing * step;
 		}
 
-		// The crouch cycle can pitch the toe through a level floor even
-		// when there is no step. Lift just that ankle, leaving the pelvis
-		// on its original terrain target and preserving the swing phase.
-		if ( duck && onGround && supported[ i ] && solePoints[ i ].Num( ) ) {
+		// A gait or stance blend can pitch the toe through a level floor
+		// even after the stance flag changes. Lift the ankle and leave the
+		// pelvis on its original terrain target throughout the swing.
+		if ( terrain && onGround && supported[ i ] && ( enabledLegs & ( 1 << i ) ) && solePoints[ i ].Num( ) ) {
 			const idVec3 up	   = normal * ( ankleAxis[ i ] * modelAxis ).Transpose( );
 			float		 depth = 0.0f;
 			for ( int v = 0; v < solePoints[ i ].Num( ); ++v ) {
 				depth = Max( depth, -( solePoints[ i ][ v ] * up ) );
 			}
 			const float lift = floorHeights[ i ] + depth - height;
-			if ( lift > shift ) {
-				shift	   = lift;
-				penetrates = true;
-			}
+			supportAnkle[ i ] = true;
+			penetrates		  = penetrates || lift > 0.0f;
+			shift			  = Max( shift, lift );
 		}
 
 		newHeight = height + shift;
@@ -849,6 +848,17 @@ void idIK_Walk::Evaluate( void ) {
 	}
 
 	if ( terrain && !penetrates && largestShift < 0.15f ) {
+		// Presentation samples the previous tic during a blend. Publish
+		// the unmodified endpoint so the last correction interpolates to
+		// the authored pose instead of disappearing one frame too soon.
+		for ( i = 0; i < numLegs; ++i ) {
+			if ( supportAnkle[ i ] ) {
+				animator->SetJointPos( ankleJoints[ i ], JOINTMOD_WORLD_OVERRIDE,
+									   ( jointOrigins[ i ] - modelOrigin ) * modelAxis.Transpose( ) );
+				animator->SetJointAxis( ankleJoints[ i ], JOINTMOD_WORLD_OVERRIDE, ankleAxis[ i ] );
+				ik_activate = true;
+			}
+		}
 		return;
 	}
 
@@ -890,6 +900,12 @@ void idIK_Walk::Evaluate( void ) {
 		animator->SetJointAxis( hipJoints[i], JOINTMOD_WORLD_OVERRIDE, hipAxis[i] );
 		animator->SetJointAxis( kneeJoints[i], JOINTMOD_WORLD_OVERRIDE, kneeAxis[i] );
 		animator->SetJointAxis( ankleJoints[i], JOINTMOD_WORLD_OVERRIDE, ankleAxis[i] );
+		// A blended pose can have a different shin length from the IK
+		// reference pose. Preserve the supported endpoint through the blend.
+		if ( supportAnkle[ i ] ) {
+			animator->SetJointPos( ankleJoints[ i ], JOINTMOD_WORLD_OVERRIDE,
+								   ( jointOrigins[ i ] - modelOrigin ) * modelAxis.Transpose( ) );
+		}
 	}
 
 	ik_activate = true;
@@ -920,6 +936,9 @@ void idIK_Walk::ClearPose( void ) {
 		animator->SetJointAxis( hipJoints[i], JOINTMOD_NONE, mat3_identity );
 		animator->SetJointAxis( kneeJoints[i], JOINTMOD_NONE, mat3_identity );
 		animator->SetJointAxis( ankleJoints[i], JOINTMOD_NONE, mat3_identity );
+		if ( solePoints[ i ].Num( ) ) {
+			animator->SetJointPos( ankleJoints[ i ], JOINTMOD_NONE, vec3_origin );
+		}
 	}
 
 	ik_activate = false;
