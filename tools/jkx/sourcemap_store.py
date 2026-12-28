@@ -122,6 +122,11 @@ class _WatchedClient:
         self.ids = sorted({key.split("/")[0] for key in keys})
         blockers.publish(dict(identity=self.identity(revision), ids=self.ids), self.cache)
 
+    def edit_metadata(self, key, value, *, expected, request_id, reason):
+        result = self.client.edit_metadata(key, value, expected=expected, request_id=request_id, reason=reason)
+        self.refresh(result["revision"])
+        return result
+
     def request(self, body):
         if body["operation"] == "edit":
             import sourcemap_findings as findings
@@ -129,7 +134,7 @@ class _WatchedClient:
             for old in _rows(self.client, body["expected"], list(edits), False):
                 findings.preserve(old, edits[old["id"]])
         result = self.client.request(body)
-        if body["operation"] in ("edit", "checkpoint"):
+        if body["operation"] in ("edit", "edit-metadata", "checkpoint"):
             self.ids = sorted(set(self.ids).union(change["id"] for change in body.get("changes", [])))
             self.refresh(result["revision"])
         return result

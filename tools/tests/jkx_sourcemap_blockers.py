@@ -73,6 +73,11 @@ class HeldTests(unittest.TestCase):
         import sourcemap_store as store
 
         class Service:
+            def edit_metadata(self, key, value, *, expected, request_id, reason):
+                self.metadata = (key, value, expected, request_id, reason)
+                self.revision += 1
+                return dict(revision=self.revision)
+
             def __init__(self, row):
                 self.data = {row["id"]: row}
                 self.revision = 0
@@ -113,7 +118,13 @@ class HeldTests(unittest.TestCase):
             restarted.request(dict(operation="checkpoint"))
             service.data["new"] = dict(id="new", variants=dict(jk2sp=dict(status=dict(other="blocked"))))
             manifest.write_text("another pin", encoding="utf8")
-            self.assertIn("new/jk2sp/other", store._WatchedClient(service, 1).dependencies["pending"])
+            watched = store._WatchedClient(service, 1)
+            self.assertIn("new/jk2sp/other", watched.dependencies["pending"])
+            with patch.object(watched, "refresh", wraps=watched.refresh) as refresh:
+                reply = watched.edit_metadata("reverseDiscovery", [], expected=1, request_id="cl1", reason="review")
+                self.assertEqual(service.metadata, ("reverseDiscovery", [], 1, "cl1", "review"))
+                refresh.assert_called_once_with(2)
+                self.assertEqual(reply["revision"], 2)
 
 
 if __name__ == "__main__":
