@@ -1,12 +1,9 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
+#include "../common/movement/Ascent.h"
+
 namespace jkx {
-static constexpr float jumpHeightsMP[] = { 32, 96, 192, 384 };
-
-// Raven JK2MP bg_pmove.c, PM_CheckJump. The caller integrates velocity with Q4 physics.
-constexpr float normalJumpVelocity = 225.0f;
-
 enum class jumpMove_t {
 	None,
 	FlipForward,

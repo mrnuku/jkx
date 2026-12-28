@@ -1654,7 +1654,7 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool 
 	const idVec3 up		 = -physicsObj.GetGravityNormal( );
 	const int	 rank	 = spawnArgs.GetInt( "force_jump_level" );
 	if ( jump && !spawnArgs.GetBool( "controlledJumpHeld" ) && allowed && physicsObj.HasGroundContacts( ) ) {
-		physicsObj.SetLinearVelocity( command + up * jkx::JK2_JUMP_VELOCITY );
+		physicsObj.SetLinearVelocity( command + up * jkx::normalJumpVelocity );
 		if ( rank > 0 ) {
 			spawnArgs.SetFloat( "controlledJumpStart", physicsObj.GetOrigin( ) * up );
 			spawnArgs.SetBool( "controlledJumpExtend", true );

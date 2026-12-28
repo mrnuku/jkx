@@ -1,4 +1,5 @@
 // Copyright (C) 2026 JKX
+#include "src/game/jkx/mp/Jump.h"
 #include "src/game/jkx/sp/force/Jump.h"
 
 static_assert( !jkx::JumpDrainDueSP( false, 127, 1000, 0 ) );
@@ -12,9 +13,22 @@ static_assert( jkx::ExtendAscentSP( 32, 32, 96, 0 ) );
 static_assert( !jkx::ExtendAscentSP( 33, 32, 96, 0 ) );
 static_assert( jkx::ExtendAscentSP( 33, 32, 96, 1 ) );
 static_assert( !jkx::ExtendAscentSP( 96, 32, 96, 100 ) );
-static_assert( jkx::JumpSpeedSP( 48, 96, 420, 225 ) == 246 );
-static_assert( jkx::JumpSpeedSP( 96, 192, 590, 225 ) == 254.5f );
-static_assert( jkx::JumpSpeedSP( 192, 384, 840, 225 ) == 267 );
+// Fixed PM_CheckJump samples from both campaign and prediction paths.
+// At rank one, the campaign stops depleted ascent at 64; MP still coasts.
+static_assert( jkx::ControlledAscentSP( 1, 100, 48, 260, 0.016f, true, 1 ) == 246 );
+static_assert( jkx::ControlledAscentSP( 2, 100, 96, 260, 0.016f, true, 1 ) == 254.5f );
+static_assert( jkx::ControlledAscentSP( 3, 100, 192, 260, 0.016f, true, 1 ) == 267 );
+static_assert( jkx::ControlledAscentSP( 1, 100, 64, 260, 0.016f, true, 0 ) == 0 );
+static_assert( [] {
+	bool active = false;
+	return jkx::ForceJumpVelocity( 1, 32, 260, true, 0, active ) == 253 && !active &&
+		   jkx::ForceJumpVelocity( 1, 48, 260, true, 1, active ) == 246 && active &&
+		   jkx::ForceJumpVelocity( 2, 96, 260, true, 1, active ) == 254.5f &&
+		   jkx::ForceJumpVelocity( 3, 192, 260, true, 1, active ) == 267 &&
+		   jkx::ForceJumpVelocity( 1, 64, 260, true, 0, active ) == 225 &&
+		   jkx::ForceJumpVelocity( 1, 96, 180, true, 1, active ) == 180 &&
+		   jkx::ForceJumpVelocity( 1, 48, 260, false, 1, active ) == 260 && active;
+}( ) );
 static_assert( jkx::JumpCoastSP( 33, 32, 96, 260, 225 ) == 225 );
 static_assert( jkx::JumpCoastSP( 63, 32, 96, 200, 225 ) == 200 );
 static_assert( jkx::JumpCoastSP( 64, 32, 96, 200, 225 ) == 0 );

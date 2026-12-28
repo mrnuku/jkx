@@ -135,7 +135,7 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 	const float	 ascent	  = velocity * up;
 	const float	 start	   = args.GetFloat( "jump_start_height" );
 	const float	 height	   = physics.GetOrigin( ) * up - start;
-	const float	 cap	  = JK2_JUMP_HEIGHTS[ rank ];
+	const float	 cap	   = forceJumpHeights[ rank ];
 	const bool	 airborne  = !physics.HasWalkableSupport( ) && ascent > 0;
 	const bool	 extending = args.GetBool( "jump_extend" );
 	const int	 deadline  = args.GetInt( "jump_drain_at" );
@@ -157,8 +157,8 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 			SpendForcePower( args, energy );
 			args.SetInt( "jump_drain_at", gameLocal.time + JK2_JUMP_DRAIN_INTERVAL );
 		}
-		if ( ExtendAscentSP( height, JK2_JUMP_HEIGHTS[ 0 ], cap, energy ) ) {
-			if ( height > JK2_JUMP_HEIGHTS[ 0 ] && gameLocal.isNewFrame ) {
+		if ( ExtendAscentSP( height, forceJumpHeights[ 0 ], cap, energy ) ) {
+			if ( height > forceJumpHeights[ 0 ] && gameLocal.isNewFrame ) {
 				if ( !active ) {
 					// Raven PM_CheckJump chooses the flip after clearing ordinary jump height.
 					// Read direction here so a player can steer after takeoff.
@@ -174,11 +174,11 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 					}
 				}
 			}
-			speed = JumpSpeedSP( height, cap, JK2_JUMP_STRENGTHS[ rank ], JK2_JUMP_VELOCITY );
+			speed = ForceAscentSpeed( rank, height );
 		} else {
 			// WP_ForcePowerAvailable always accepts levitation. A held,
 			// depleted jump still blocks recovery while rising.
-			speed = JumpCoastSP( height, JK2_JUMP_HEIGHTS[ 0 ], cap, ascent, JK2_JUMP_VELOCITY );
+			speed = JumpCoastSP( height, forceJumpHeights[ 0 ], cap, ascent, normalJumpVelocity );
 		}
 	} else if ( extending ) {
 		args.Delete( "jump_extend" );
@@ -279,7 +279,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		}
 		if ( input.forwardmove > 0 && ( state.Academy( ) || wall.c.normal.z == 0 ) ) {
 			next	   = rightSide ? "BOTH_WALL_RUN_RIGHT" : "BOTH_WALL_RUN_LEFT";
-			velocity.z = JK2_JUMP_STRENGTHS[ 2 ] / 2;
+			velocity.z = forceJumpStrengths[ 2 ] / 2;
 		} else if ( !input.forwardmove ) {
 			const trace_t across = JumpTrace( player, hull, from, -side * 128, CONTENTS_SOLID );
 			if ( JumpTrace( player, hull, across.endpos, idVec3( 0, 0, -384 ), CONTENTS_SOLID ).fraction >= 1 ) {
@@ -290,13 +290,13 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 				kickTarget = hit->entityNumber;
 			}
 			velocity   = -side * 150;
-			velocity.z = JK2_JUMP_STRENGTHS[ 2 ] / 2.25f;
+			velocity.z = forceJumpStrengths[ 2 ] / 2.25f;
 		}
 	} else if ( takeoff && input.forwardmove < 0 && !jkxWeaponSaber::RestrictsMovement( player, "no_flips" ) &&
 				!( input.buttons & BUTTON_ATTACK ) ) {
 		next	   = va( "BOTH_FLIP_BACK%d", 1 + gameLocal.random.RandomInt( 3 ) );
 		velocity   = -forward * 150;
-		velocity.z = JK2_JUMP_VELOCITY;
+		velocity.z = normalJumpVelocity;
 	} else if ( state.variant == gameVariant_t::JK2SP && !takeoff && input.forwardmove > 0 && rank > 1 &&
 				gameLocal.time - args.GetInt( "last_ground" ) <= 500 ) {
 		const char *legs = player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );

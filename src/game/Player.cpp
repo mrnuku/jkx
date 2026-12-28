@@ -12220,7 +12220,7 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 		const bool		 tracked   = spawnArgs.GetBool( "fall_tracking" );
 		const float		 drop	   = spawnArgs.GetFloat( "fall_departure" ) - physicsObj.GetOrigin( ) * -gravityNormal;
 		const int		 rank	   = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
-		const float		 allowance = Max( 128.0f, jkx::JK2_JUMP_HEIGHTS[ rank ] );
+		const float		 allowance = Max( 128.0f, jkx::forceJumpHeights[ rank ] );
 		const float		 speed	   = idMath::Fabs( oldVelocity * gravityNormal );
 		const bool		 crouched  = physicsObj.IsCrouching( );
 		jkx::landingSP_t landing =
@@ -15400,7 +15400,7 @@ void idPlayer::Move( void ) {
 		// Academy tests Rage recovery at the acrobatics branch, not in PM_ForceJumpingUp.
 		forceJumpRank				 = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const float gravityMagnitude = physicsObj.GetGravity( ).Length( );
-		jumpHeight = gravityMagnitude > 0.0f ? Square( jkx::JK2_JUMP_VELOCITY ) / ( 2.0f * gravityMagnitude ) : 0.0f;
+		jumpHeight = gravityMagnitude > 0.0f ? Square( jkx::normalJumpVelocity ) / ( 2.0f * gravityMagnitude ) : 0.0f;
 		jkx::ExtendForceJump( *this, physicsObj, forceJumpRank, forceJumpEnergy,
 							  !interrupted && !jumpBlocked && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
 								  influenceActive != INFLUENCE_LEVEL2,

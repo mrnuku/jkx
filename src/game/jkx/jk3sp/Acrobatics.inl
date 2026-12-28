@@ -162,7 +162,7 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 		}
 		if ( run ) {
 			idVec3 velocity = physics.GetLinearVelocity( );
-			velocity.z		= JK2_JUMP_STRENGTHS[ 2 ] / 2;
+			velocity.z		= forceJumpStrengths[ 2 ] / 2;
 			LaunchJK3( player, physics, "BOTH_FORCEWALLRUNFLIP_START", velocity, 10 );
 		} else {
 			const trace_t high = JumpTrace( player, hull, from + idVec3( 0, 0, 64 ), forward * 32, CONTENTS_SOLID );
@@ -170,7 +170,7 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 			if ( high.fraction > 0 && high.fraction < 1 &&
 				 JumpTrace( player, hull, back.endpos, idVec3( 0, 0, -384 ), CONTENTS_SOLID ).fraction < 1 ) {
 				LaunchJK3( player, physics, "BOTH_WALL_FLIP_BACK1",
-						   -forward * 150 + idVec3( 0, 0, JK2_JUMP_STRENGTHS[ 2 ] / 2.25f ), 10 );
+						   -forward * 150 + idVec3( 0, 0, forceJumpStrengths[ 2 ] / 2.25f ), 10 );
 			}
 		}
 		return true;

@@ -166,19 +166,4 @@ inline void DrainJump( int rank, float speed, int now, int &power, int &drainTim
 constexpr float ForceJumpZStartMP( bool academy, float feet ) {
 	return academy && feet == -24.0f ? feet - 0.1f : feet;
 }
-
-inline float ForceJumpVelocity( int rank, float height, float speed, bool held, int power, bool &levitating ) {
-	static const float strengths[] = { 0, 420, 590, 840 };
-	// Releasing jump clears PMF_JUMP_HELD before PM_ForceJumpingUp.
-	if ( !held || rank < 1 || rank > 3 || speed <= 0 || height < 0 ) {
-		return speed;
-	}
-	if ( height >= jumpHeightsMP[ rank ] || ( height > jumpHeightsMP[ 0 ] && !power ) ) {
-		return speed > normalJumpVelocity ? normalJumpVelocity : speed;
-	}
-	if ( height > jumpHeightsMP[ 0 ] ) {
-		levitating = true;
-	}
-	return normalJumpVelocity + ( jumpHeightsMP[ rank ] - height ) / jumpHeightsMP[ rank ] * strengths[ rank ] / 10;
-}
 }

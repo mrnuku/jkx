@@ -92,7 +92,7 @@ PM_CheckJump and PM_AdjustAngleForWallRun use a 15-unit half-width wall probe. T
 
 PM_CheckJump selects a flip once at normal-height crossing. BeginMove records the direction, command time and channel ownership, and remote players consume the snapshot through the existing body animator. Rank-two E-11 fixture --flips --clients 2 with 50 ms latency, 10 ms jitter and 2% loss showed left, right, forward and backward diagonal starts at 20336, 21792, 23104 and 24416 ms on all three endpoints. All 158 owner, 158 authority and 80 observer samples matched the requested leg and torso clips. Minimum energy 89 and apex Z 299.70 matched. The separate contact fixture ended at 74 health on server and victim. Weapon-busy and velocity-only selections still need live checks.
 
-[`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h "ForceJumpVelocity") selects launch and drain from the current height above takeoff, command time in milliseconds and Force rank. Q4 integrates the resulting vertical speed.
+[`ForceJumpVelocity`](../../src/game/jkx/mp/Jump.h "ForceJumpVelocity") selects MP ascent speed from held input, upward speed, height above takeoff, Force rank and available power. Q4 integrates the resulting vertical speed.
 
 [JK2MP ascent](../../src/game/jkx/jk2mp/Movement.h) is integrated through the network player. See [runtime checks](jkx-mp-sourcemap.md).
 
@@ -2708,3 +2708,7 @@ Academy SP grounded humanoids sample minor radius 16 LOS alerts every 50 ms for 
 Outcast and Academy MP LaunchSaberAttack route lunge, flip and leap through listener jump feedback. Academy adds aerial and wall launch decisions. Match jumpMoveTime to the accepted command for positive snapshot recovery. StartSpecial retains campaign playback. No wire additions. Check listener preferences, loss, replays and simultaneous attack cues. Rejected prediction and unmarked delayed hops need acceptance history.
 
 Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215 retained model checks, the focused Classic layout assertions, combat policy, saber sweep, BSE math, BSP, Raven text and native Academy environment curve and waterfall fixtures. The broader UI gate stops on the existing connect.rui allowlist omission before the setup checks. Live playback and impaired replay remain pending.
+
+### CL4 shared ascent
+
+PM_CheckJump in Outcast 85f5846 SP/MP (758/849) and Academy d71d53e8 SP/MP (1363/1996) agrees on the powered portion. [ForceAscentSpeed](../../src/game/jkx/common/movement/Ascent.h "ForceAscentSpeed") uses one height and strength table with the original operation order. History 2bec083148 and ac92948539 separates SP frame-end cap and coast from held MP prediction. At 64 units without energy the rank-one campaign ascent ends while MP can coast at 225. Preserve Academy foot correction, wall eligibility, NPC control, release and drain clocks at their callers. CL4 compared 10,752 powered samples in sixteenth-unit steps across ranks 1–3. The combat policy fixture checks depletion, release and cap boundaries. Check live takeoff, landing and replay at CL11.

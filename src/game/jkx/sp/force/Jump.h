@@ -1,13 +1,9 @@
 // Copyright (C) 2026 JKX
 #pragma once
 #include "../../ai/NPCLoadout.h"
+#include "../../common/movement/Ascent.h"
 
 namespace jkx {
-// Both campaign wp_saber.cpp tables apply to Kyle and possessed actors.
-constexpr float JK2_JUMP_VELOCITY	 = 225.0f;
-constexpr float JK2_JUMP_HEIGHTS[]	 = { 32.0f, 96.0f, 192.0f, 384.0f };
-constexpr float JK2_JUMP_STRENGTHS[] = { 0.0f, 420.0f, 590.0f, 840.0f };
-
 // PM_GentCantJump applies to a possessed NPC too, even when jump
 // is not being used to leave a scripted remote view.
 constexpr bool CantJumpSP( const char *role ) {
@@ -37,10 +33,6 @@ constexpr bool ExtendAscentSP( float height, float ordinary, float cap, int ener
 	return height < cap && ( height <= ordinary || energy > 0 );
 }
 
-constexpr float JumpSpeedSP( float height, float cap, float strength, float base ) {
-	return ( cap - height ) / cap * strength / 10.0f + base;
-}
-
 constexpr float JumpCoastSP( float height, float ordinary, float cap, float speed, float base ) {
 	// Without power keep normal jump momentum only with enough headroom.
 	return height > ordinary && height < cap - ordinary ? ( speed > base ? base : speed ) : 0.0f;
@@ -56,11 +48,11 @@ constexpr float ControlledAscentSP( int rank, float start, float height, float a
 	if ( rank < 1 || rank > 3 || ascent <= 0 ) {
 		return ascent;
 	}
-	const float cap = JK2_JUMP_HEIGHTS[ rank ];
+	const float cap = forceJumpHeights[ rank ];
 	if ( extend ) {
-		ascent = ExtendAscentSP( height, JK2_JUMP_HEIGHTS[ 0 ], cap, energy )
-					 ? JumpSpeedSP( height, cap, JK2_JUMP_STRENGTHS[ rank ], JK2_JUMP_VELOCITY )
-					 : JumpCoastSP( height, JK2_JUMP_HEIGHTS[ 0 ], cap, ascent, JK2_JUMP_VELOCITY );
+		ascent = ExtendAscentSP( height, forceJumpHeights[ 0 ], cap, energy )
+					 ? ForceAscentSpeed( rank, height )
+					 : JumpCoastSP( height, forceJumpHeights[ 0 ], cap, ascent, normalJumpVelocity );
 	}
 	return JumpAtCapSP( start, height, ascent, seconds, cap ) ? 0.0f : ascent;
 }

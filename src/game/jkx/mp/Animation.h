@@ -382,7 +382,7 @@ constexpr const char *AirLandClipMP( jumpMove_t move ) {
 }
 
 constexpr bool ExtendingJumpMP( int rank, float height, float speed, bool held, int power ) {
-	return rank >= 1 && rank <= 3 && height > jumpHeightsMP[ 0 ] && height < jumpHeightsMP[ rank ] && speed > 0 &&
+	return rank >= 1 && rank <= 3 && height > forceJumpHeights[ 0 ] && height < forceJumpHeights[ rank ] && speed > 0 &&
 		   held && power > 0;
 }
 

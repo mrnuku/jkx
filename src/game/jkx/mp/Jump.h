@@ -10,6 +10,20 @@ constexpr bool JumpAscentMP( bool active, float charge, bool blocked, bool usabl
 	return ( active || !charge ) && !blocked && usable;
 }
 
+constexpr float ForceJumpVelocity( int rank, float height, float speed, bool held, int power, bool &levitating ) {
+	// Releasing jump clears PMF_JUMP_HELD before PM_ForceJumpingUp.
+	if ( !held || rank < 1 || rank > 3 || speed <= 0 || height < 0 ) {
+		return speed;
+	}
+	if ( height >= forceJumpHeights[ rank ] || ( height > forceJumpHeights[ 0 ] && !power ) ) {
+		return speed > normalJumpVelocity ? normalJumpVelocity : speed;
+	}
+	if ( height > forceJumpHeights[ 0 ] ) {
+		levitating = true;
+	}
+	return ForceAscentSpeed( rank, height );
+}
+
 // PM_CrashLand sends the adjusted integer severity, not the physical
 // impact speed used for the landing effect. Compare integer player
 // origins after translating the native feet back into Raven space.
@@ -37,7 +51,7 @@ constexpr int JumpLandingMP( float delta, bool crouch, bool feet, bool waist, bo
 	if ( drop <= 0 ) {
 		return 8;
 	}
-	const int allowance = int( jumpHeightsMP[ rank >= 0 && rank <= 3 ? rank : 0 ] ) - drop;
+	const int allowance = int( forceJumpHeights[ rank >= 0 && rank <= 3 ? rank : 0 ] ) - drop;
 	const int reduced	= allowance > 0 ? int( severity - allowance * 0.3 ) : severity;
 	return reduced < 8 ? 8 : reduced;
 }
