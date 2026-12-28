@@ -94,6 +94,7 @@ def main():
     cfg = game / "configs" / (label + ".cfg")
     style = "stock" if args.stock else "classic"
     settings = {"cg_hudStyle": style, "cg_draw2D": "1", "g_showHud": "1",
+                "ui_retained": "1", "ui_hudLayout": "1",
                 "in_mouse": "0", "in_joystick": "0", "r_renderApi": "vulkan"}
     commands = ["com_skipLoadingContinue 1", "developer 1", "cg_hudStyle " + style, "ui_hudScale 1",
                 "cg_draw2D 1", "g_showHud 1", "cg_drawTimer 0", "pm_thirdPerson 0",
@@ -198,6 +199,7 @@ def main():
             native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                        PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                        ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                        "+set", "ui_retained", "1", "+set", "ui_hudLayout", "1",
                         "+set", "fs_screenshotPath", "savepath", "+set", "r_screenshotCopyClipboard", "0",
                         "+set", "sys_lang", args.language, "+exec", "configs/" + cfg.name],
                        420, visible=True, render_api="vulkan", script_quits=True)
@@ -209,6 +211,11 @@ def main():
             raise RuntimeError(label)
         if len(re.findall(r"^testMission: name=player1 ", log, re.M)) != len(maps):
             raise RuntimeError(f"{label}: missing player probe")
+        # A stock wristcomm can still accept every datapad command and produce
+        # screenshots while painting only Q4 objectives over the Classic pages.
+        if any(path.endswith("-mission.png") for path in captures):
+            if not re.search(r"^RETAINED_GUI_LOADED guis/hud/remastered_objectives\.rui$", log, re.M):
+                raise RuntimeError(f"{label}: missing retained datapad")
         if args.gauges:
             for name, section in zip(maps, re.split(r"^Map: \S+", log, flags=re.M)[1:], strict=True):
                 layout = "jk3_classic" if name.startswith("jk3/") else "jk2_hud_menu"

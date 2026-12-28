@@ -11,6 +11,7 @@
 extern idUserInterfaceManagerLocal uiManagerLocal;
 extern idCVar r_skipGuiShaders;
 #ifndef ID_DEDICATED
+#include "jkx/Datapad.h"
 #include "../framework/KeyInput.h"
 #if defined(__ANDROID__)
 #include "../sys/android/android_public.h"
@@ -437,7 +438,10 @@ struct idRemasteredHud::Impl {
 	// and scripts; the loaded model supplies the declared state types and the
 	// generator's join events and readbacks, so the source parses once.
 	bool Load(const char* source) {
-		if (idLegacyHudLayout::ModOwns(source)) { failed=true; return false; }
+		if ( idLegacyHudLayout::ModOwns( source ) && !JKXRetainedDatapad( source, document.c_str( ) ) ) {
+			failed = true;
+			return false;
+		}
 		if (fileSystem->ReadFile(document.c_str(),nullptr)<0) { Fail("the document is not installed"); return false; }
 		gui=uiManager->FindGui(document.c_str(),true,true);
 		if (!gui) { Fail("the document did not load"); return false; }
