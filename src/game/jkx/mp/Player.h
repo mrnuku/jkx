@@ -504,7 +504,6 @@ public:
 		return predicted.style.saberAnimLevel;
 	}
 
-	bool HasForcePowersJK3MP( ) const;
 	int SaberDrawStyle( ) const {
 		return predicted.style.DrawLevel( );
 	}
@@ -565,7 +564,6 @@ public:
 	int RetailArenaWeapon( int current, int number, bool clean ) const;
 	int WeaponReserve( int slot ) const;
 	int ForceAmmoMP( ) const;
-	static int ArenaItemSlot( const idStr &item, bool academy = false );
 
 	int DangerTimeMP( ) const {
 		return Max( dangerTime, lastWeaponFireTime );

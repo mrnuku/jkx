@@ -7,7 +7,6 @@
 
 namespace jkx {
 
-constexpr int	SABER_SWEEP_STEPS	 = 12;
 constexpr float SABER_MAX_POSE_STEP	 = 64.0f;
 constexpr int	SABER_MAX_SWING_MSEC = 2000;
 constexpr int	SABER_RECOVERY_MSEC	 = 80;
@@ -157,11 +156,6 @@ enum saberQuadrant_t {
 	SABER_B
 };
 
-inline const char *SaberQuadrantName( saberQuadrant_t quadrant ) {
-	static const char *const names[] = { "BR", "_R", "TR", "T_", "TL", "_L", "BL", "B_" };
-	return names[ quadrant ];
-}
-
 inline saberQuadrant_t SaberStrikeDirection( int forward, int right, saberQuadrant_t lastEnd ) {
 	if ( right > 0 ) {
 		return forward > 0 ? SABER_TL : ( forward < 0 ? SABER_BL : SABER_L );
@@ -173,10 +167,6 @@ inline saberQuadrant_t SaberStrikeDirection( int forward, int right, saberQuadra
 		return SABER_T;
 	}
 	return lastEnd == SABER_L ? SABER_L : SABER_R;
-}
-
-inline saberQuadrant_t SaberStrikeEnd( saberQuadrant_t start ) {
-	return static_cast<saberQuadrant_t>( ( int( start ) + 4 ) % 8 );
 }
 
 inline float SaberBladeLengthAt( float initial, bool extending, int elapsed, int fullTravelMsec,
@@ -220,23 +210,6 @@ constexpr float SaberArcIncrement( bool useArc, float cosine ) {
 
 constexpr bool SaberArcFinished( bool hitWorld, float guardFraction, float fraction ) {
 	return hitWorld || guardFraction < 1.0f || fraction == 1.0f;
-}
-
-// Sample the blade at intermediate poses. Each ray starts at its interpolated
-// root, so the caller can stop each ray against world collision independently.
-template<class Vector, class Trace>
-void TraceSaberSweep( const Vector &base, const Vector &tip, const Vector &oldBase, const Vector &oldTip, bool previous,
-					  Trace &trace ) {
-	const float maxStepSqr = SABER_MAX_POSE_STEP * SABER_MAX_POSE_STEP;
-	if ( previous && ( base - oldBase ).LengthSqr( ) <= maxStepSqr && ( tip - oldTip ).LengthSqr( ) <= maxStepSqr ) {
-		for ( int step = 1; step < SABER_SWEEP_STEPS; ++step ) {
-			const float fraction = float( step ) / float( SABER_SWEEP_STEPS );
-			if ( !trace( oldBase + ( base - oldBase ) * fraction, oldTip + ( tip - oldTip ) * fraction ) ) {
-				return;
-			}
-		}
-	}
-	trace( base, tip );
 }
 
 } // namespace jkx

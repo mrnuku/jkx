@@ -94,13 +94,6 @@ constexpr saberMoveName_t ForwardGestureMP( int style, bool secondary, bool grou
 	return LS_NONE;
 }
 
-constexpr saberMoveName_t ForwardSpecialMP( int style, bool secondary, bool grounded, bool crouched, bool specialJump,
-											float distance, float vertical, int power ) {
-	return power < saberAltAttackPowerFB
-			   ? LS_NONE
-			   : ForwardGestureMP( style, secondary, grounded, crouched, specialJump, distance, vertical );
-}
-
 constexpr bool BackflipMP( int style, int jumpRank, bool jump, bool recovering, float vertical, float distance ) {
 	return style == 7 && jumpRank > 1 && jump && !recovering && vertical >= 0 && distance <= 40.0f;
 }

@@ -354,15 +354,6 @@ inline bool AttackAgainstGuard( saberMoveName_t cut, int power, bool special, sa
 	return DefendingAtClash( guard ) && AttackingAtClash( cut, power, special, academy );
 }
 
-// WP_SaberDamageTrace resolves knockaway and deflection for the same attack against a defending blade.
-inline bool CanDeflectCut( saberMoveName_t cut, int power, bool special, saberMoveName_t guard ) {
-	return power < 3 && AttackAgainstGuard( cut, power, special, guard );
-}
-
-template<class Draw> inline bool KnockAwayParry( int style, int posePower, int defense, Draw draw ) {
-	return style != 5 && ( posePower > 2 || ( defense > 2 && draw( style + 1 ) != 0 ) );
-}
-
 template<class Draw> inline saberMoveName_t BrokenParryForParry( saberMoveName_t move, Draw draw ) {
 	switch ( move ) {
 		case LS_PARRY_UP:
@@ -441,14 +432,6 @@ inline Vector CutDisarmVelocity( saberQuadrant_t start, saberQuadrant_t end, con
 	static const int height[] = { -1, 0, 1, 2, 1, 0, -1, -2 };
 	return forward * 2.0f + right * float( side[ end ] - side[ start ] ) +
 		   up * float( height[ end ] - height[ start ] );
-}
-
-// PM_PowerLevelForSaberAnim limits the powered interval only for the two flip strikes.
-inline bool SpecialDamageWindow( saberMoveName_t move, int now, int start, int end ) {
-	if ( move == LS_A_FLIP_STAB || move == LS_A_FLIP_SLASH ) {
-		return FlipDamageWindow( now, start, end );
-	}
-	return move >= LS_A_BACKSTAB && move <= LS_A_JUMP_T__B_ && now >= start && now < end;
 }
 
 // Both SP versions of PM_TryRoll combine the logical move with the live animation channels.

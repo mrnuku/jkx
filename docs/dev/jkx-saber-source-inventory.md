@@ -365,7 +365,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | <a id="m019"></a>M019 | [`PM_SaberInTransitionAny`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L650) | [`SaberInTransitionAny`](../../src/game/jkx/weapon/SaberMoveData.h "SaberInTransitionAny") |
 | <a id="m020"></a>M020 | [`PM_SaberInBrokenParry`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L678) | [`SaberInBrokenParry`](../../src/game/jkx/weapon/SaberMoveData.h "SaberInBrokenParry") |
 | <a id="m021"></a>M021 | [`PM_BrokenParryForAttack`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L739), [`PM_BrokenParryForParry`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L774) | [`BrokenParryForParry`](../../src/game/jkx/weapon/SaberMoveData.h "BrokenParryForParry"), [ResolveContacts](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::ResolveContacts") |
-| <a id="m022"></a>M022 | [`PM_KnockawayForParry`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L810), [`WP_SaberKnockaway`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L1429) | [`KnockAwayParry`](../../src/game/jkx/weapon/SaberMoveData.h "KnockAwayParry") |
+| <a id="m022"></a>M022 | [`PM_KnockawayForParry`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L810), [`WP_SaberKnockaway`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L1429) | [`CanKnockAwaySP`](../../src/game/jkx/sp/weapon/SaberGuard.h "CanKnockAwaySP") |
 | <a id="m023"></a>M023 | [`PM_SaberBounceForAttack`](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L836) | [`SaberBounceForAttack`](../../src/game/jkx/weapon/SaberMoveData.h "SaberBounceForAttack") |
 
 ### Blade sampling, defense, damage and locks
@@ -2202,15 +2202,15 @@ Declaration, data table or other file-level reference.
 | — | [`AttackingAtClash`](../../src/game/jkx/weapon/SaberMoveData.h "AttackingAtClash") | Calls [`SaberInTransitionAny`](../../src/game/jkx/weapon/SaberMoveData.h "SaberInTransitionAny") |
 | — | [`DefendingAtClash`](../../src/game/jkx/weapon/SaberMoveData.h "DefendingAtClash") | — |
 | — | [`AttackAgainstGuard`](../../src/game/jkx/weapon/SaberMoveData.h "AttackAgainstGuard") | — |
-| — | [`CanDeflectCut`](../../src/game/jkx/weapon/SaberMoveData.h "CanDeflectCut") | — |
-| — | [`KnockAwayParry`](../../src/game/jkx/weapon/SaberMoveData.h "KnockAwayParry") | [M022](#m022) · Retained · component of paired rule |
+| — | [`ResolveGuardSP`](../../src/game/jkx/sp/weapon/SaberGuard.inl "ResolveGuardSP") | — |
+| — | [`CanKnockAwaySP`](../../src/game/jkx/sp/weapon/SaberGuard.h "CanKnockAwaySP") | [M022](#m022) · Retained · component of paired rule |
 | — | [`BrokenParryForParry`](../../src/game/jkx/weapon/SaberMoveData.h "BrokenParryForParry") | [M021](#m021) · Renamed from `BrokenParryForGuard` |
 | — | [`CanDisarmOnParry`](../../src/game/jkx/weapon/SaberMoveData.h "CanDisarmOnParry") | — |
 | — | [`BrokenGuardDisarm`](../../src/game/jkx/weapon/SaberMoveData.h "BrokenGuardDisarm") | — |
 | — | [`ParryKnockdown`](../../src/game/jkx/weapon/SaberMoveData.h "ParryKnockdown") | [M032](#m032) · Retained · component of paired rule |
 | — | [`KnockdownRecovery`](../../src/game/jkx/weapon/SaberMoveData.h "KnockdownRecovery") | [M128](#m128) · Retained · combined rules |
 | — | [`CutDisarmVelocity`](../../src/game/jkx/weapon/SaberMoveData.h "CutDisarmVelocity") | [M014](#m014) · Retained · geometry or physics |
-| — | [`SpecialDamageWindow`](../../src/game/jkx/weapon/SaberMoveData.h "SpecialDamageWindow") | — |
+| — | [`SpecialSaberPower`](../../src/game/jkx/weapon/SaberSweep.h "SpecialSaberPower") | — |
 
 ### [src/game/jkx/weapon/SaberOffense.h](../../src/game/jkx/weapon/SaberOffense.h)
 
@@ -2278,12 +2278,12 @@ Declaration, data table or other file-level reference.
 | — | [`SaberStyleIndex`](../../src/game/jkx/weapon/SaberSweep.h "SaberStyleIndex") | — |
 | — | [`SaberStyleDamageDef`](../../src/game/jkx/weapon/SaberSweep.h "SaberStyleDamageDef") | — |
 | — | [`SaberDamageScale`](../../src/game/jkx/weapon/SaberSweep.h "SaberDamageScale") | — |
-| — | [`SaberQuadrantName`](../../src/game/jkx/weapon/SaberSweep.h "SaberQuadrantName") | — |
+| — | [`SaberArcIncrement`](../../src/game/jkx/weapon/SaberSweep.h "SaberArcIncrement") | — |
 | — | [`SaberStrikeDirection`](../../src/game/jkx/weapon/SaberSweep.h "SaberStrikeDirection") | — |
-| — | [`SaberStrikeEnd`](../../src/game/jkx/weapon/SaberSweep.h "SaberStrikeEnd") | — |
+| — | [`SaberArcFinished`](../../src/game/jkx/weapon/SaberSweep.h "SaberArcFinished") | — |
 | — | [`SaberBladeLengthAt`](../../src/game/jkx/weapon/SaberSweep.h "SaberBladeLengthAt") | — |
 | — | [`FlipDamageWindow`](../../src/game/jkx/weapon/SaberSweep.h "FlipDamageWindow") | — |
-| — | [`TraceSaberSweep`](../../src/game/jkx/weapon/SaberSweep.h "TraceSaberSweep") | — |
+| — | [`HeldSweepContinuous`](../../src/game/jkx/weapon/SaberSweep.h "HeldSweepContinuous") | — |
 
 ### [src/game/jkx/weapon/WeaponFire.cpp](../../src/game/jkx/weapon/WeaponFire.cpp)
 
@@ -5397,3 +5397,10 @@ Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215
 Outcast and Academy MP LaunchSaberAttack route lunge, flip and leap through listener jump feedback. Academy adds aerial and wall launch decisions. Match jumpMoveTime to the accepted command for positive snapshot recovery. StartSpecial retains campaign playback. No wire additions. Check listener preferences, loss, replays and simultaneous attack cues. Rejected prediction and unmarked delayed hops need acceptance history. The saber rules and resource accounting retain their owners.
 
 Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215 retained model checks, the focused Classic layout assertions, combat policy, saber sweep, BSE math, BSP, Raven text and native Academy environment curve and waterfall fixtures. The broader UI gate stops on the existing connect.rui allowlist omission before the setup checks. Live playback and impaired replay remain pending.
+
+
+### CL3 active contact decisions
+
+The old twelve-ray sweep, synthetic quadrant helpers and aggregate attack window had only test callers. Check the consecutive-frame hilt gate in SubmitBlade and the arc increment and world, guard and endpoint exits in SampleMovingBlade. The hilt can advance at most 64 units per frame. Tip movement alone does not break history. Outcast flip power uses the playing clip and excludes the initial and final 300 ms. Other specials keep power while their pose plays.
+
+M022 now follows ResolveGuardSP through AttackAgainstGuard and CanKnockAwaySP. Keep the original conditional draw in the caller. Academy MP recognizes the forward gesture before rejecting insufficient energy so the local warning can still flash. Fixtures cover the predicates and supplied roll values. Live feedback and random stream timing remain separate checks.

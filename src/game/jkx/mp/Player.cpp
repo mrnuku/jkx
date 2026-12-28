@@ -8254,11 +8254,6 @@ void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 	}
 }
 
-int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item, bool academy ) {
-	const jkx::arenaItemDef_t *definition = jkx::FindItemMP( item, academy );
-	return definition ? definition->slot[ academy ] : -1;
-}
-
 static idCVar cg_predictItems( "cg_predictItems", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_USERINFO | CVAR_BOOL,
 							   "Predict local multiplayer item pickups" );
 

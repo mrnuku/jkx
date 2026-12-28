@@ -2221,6 +2221,10 @@ LastChargeTest.inl covers zero, partial, unlimited and non-unit costs. Verify sc
 
 The staged data audit found the active authored fields in all 86 Outcast and 98 Academy campaign rows. The two keys omit count and default to zero. Immersion-only force-feedback keys are skipped by OpenJK. Damage and splash parser overrides are later additions, absent from the pinned SP weapon tables. Table presence alone does not establish consumer coverage.
 
+### CL3 arena lookup consumers
+
+Both player pickup and bot goals consume the typed FindItemMP definition. The bot stopped calling ArenaItemSlot in 7cc99575c2. The old powerup fallback and tag-to-index convenience functions were fixture-only. Test the live FindItemByTagMP for explicit categories, missing tags and first-match cube placeholders in both tables. This review does not establish a generic runtime fallback between categories.
+
 ### A0 arena item identities
 
 The retail bg_itemlist comparison covered all 41 Outcast and 50 Academy entries, checking class, item index, type, tag and quantity. A missing class returns no slot. Zero is a valid pistol slot in both games. BG_FindItemForPowerup also accepts team items, both cube placeholders share tag zero and BG_GetItemIndexByTag returns the first match. Academy alone has the all-ammo tag −1. Items without a handheld equivalent retain their identity without acquiring a slot.

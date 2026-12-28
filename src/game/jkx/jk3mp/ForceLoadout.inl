@@ -1,13 +1,4 @@
 // Copyright (C) 2026 JKX
-bool jkxMultiplayerPlayer::HasForcePowersJK3MP( ) const {
-	for ( const char *key : forceKeysMP ) {
-		if ( spawnArgs.GetInt( key ) > 0 ) {
-			return true;
-		}
-	}
-	return false;
-}
-
 static void WriteForceLoadoutJK3( const idDict &args, idBitMsgDelta &msg, bool alignmentBit ) {
 	msg.WriteBits( alignmentBit, 1 );
 	for ( const char *key : forceKeysMP ) {

@@ -81,10 +81,6 @@ constexpr bool ReboardBlockedJK3( bool legacy, bool transfer, int now, int reboa
 	return !legacy && !transfer && now < reboardAfter;
 }
 
-constexpr gameVariant_t VehicleVariant( gameTitle_t mission, gameTitle_t vehicle, bool multiplayer ) {
-	return GameVariant( EffectiveTitle( mission, vehicle ), multiplayer );
-}
-
 // G_ValidateBoard uses the right vector. Q4 axis 1 points left.
 constexpr const char *BoardingAnimJK3( bool animal, float rightDot ) {
 	if ( rightDot >= 0.5f ) {

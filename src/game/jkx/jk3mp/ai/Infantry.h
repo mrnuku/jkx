@@ -232,10 +232,6 @@ constexpr bool InfantryClearJK3MP( bool enemy, bool hostile, bool damageable, bo
 	return enemy || hostile || ( damageable && ( glass || health < 40 ) );
 }
 
-constexpr bool InfantryScoutJK3MP( bool chase, bool scripted, bool clear, int sinceClear ) {
-	return chase && !scripted && !clear && sinceClear > 5000;
-}
-
 constexpr bool InfantryGrenadeJK3MP( weapon_t weapon, bool alternate ) {
 	// Both shots of the alternate volley are grenades. Neither uses the
 	// straight first pellet or the remaining primary pellets' scatter.

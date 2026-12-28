@@ -112,16 +112,6 @@ constexpr const arenaItemDef_t *FindItemByTagMP( arenaItemType_t type, int tag, 
 	return nullptr;
 }
 
-constexpr const arenaItemDef_t *FindItemForPowerupMP( int tag, bool academy ) {
-	const arenaItemDef_t *item = FindItemByTagMP( arenaItemType_t::POWERUP, tag, academy );
-	return item ? item : FindItemByTagMP( arenaItemType_t::TEAM, tag, academy );
-}
-
-constexpr int ItemIndexByTagMP( arenaItemType_t type, int tag, bool academy ) {
-	const arenaItemDef_t *item = FindItemByTagMP( type, tag, academy );
-	return item ? item->index[ academy ] : 0;
-}
-
 constexpr const arenaItemDef_t *FindWeaponForSlotMP( int slot, bool academy ) {
 	if ( slot >= 0 ) {
 		for ( const arenaItemDef_t &item : arenaItems ) {
