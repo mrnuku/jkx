@@ -8456,7 +8456,7 @@ appearance menu from 577ffa895 remains available independently.
 
 - Academy d71d53e and OpenJK 260c59c2 use UI_GetCharacterCvars,
   UI_UpdateCharacter, UI_ResetCharacterListBoxes and UI_UpdateCharacterCvars.
-  [OpenCharacterJK3](../../src/game/jkx/jk3mp/CharacterMenu.inl "OpenCharacterJK3")
+  [OpenCharacterJK3](../../src/game/jkx/jk3/CharacterMenu.inl "OpenCharacterJK3")
   opens a local draft. Species changes reset all four feeders. Apply
   publishes the composite model and RGB through the existing MP cvars.
   Back discards the draft. The containing menu retains 1dadfd95d's
@@ -8464,7 +8464,7 @@ appearance menu from 577ffa895 remains available independently.
 - The 22 imported controls reuse the retained RmlUi setup document.
   Both arena titles use the existing horizontal scrolling math, with
   Academy's 32 and 72 unit cells distinct from the main grid.
-  [DrawCharacterPreviewJK3MP](../../src/game/jkx/jk3mp/hud/CharacterPreview.cpp "jkx::DrawCharacterPreviewJK3MP")
+  [DrawCharacterPreviewJK3MP](../../src/game/jkx/jk3/hud/CharacterPreview.cpp "jkx::DrawCharacterPreviewJK3MP")
   follows Item_Model_Paint using the authored bounds, angle, FOV,
   rotation and inset. The separate render world uses native HUD
   lighting and an isolated BOTH_WALK1 animator. It never advances
@@ -9907,3 +9907,7 @@ With 80 ms latency, 10 ms jitter and 2% simulated drop, each server rejected the
 ### CL5 effect runner coverage
 
 [Spawn](../../src/game/jkx/common/entity/EffectRunner.cpp "jkxEffectRunner::Spawn") and [EffectRunnerPolicy](../../src/game/jkx/common/entity/EffectPolicy.h "EffectRunnerPolicy") serve both campaigns and arenas. History 1dabb9e424 and 000e32c5e0 records the campaign extension. Keep Outcast MP link timing, campaign angle handling, portal setup, presentation RNG and network synchronization distinct. Moving all five files together preserves registration, event order and presentation ownership. Check linked and one-shot effects on both arena peers at CL11.
+
+### CL8 Academy character editor
+
+The campaign opens the same species, part selection and preview used by the Academy arena. Confirmed through creation, player setup and profile callers from 95b0e5ce07, 6676a42f24 and fa52caf042. Both retain independent drafts. Campaign confirmation calls ChangePlayerModel before saber creation. Arena confirmation validates the composite name and skin before publishing userinfo. Keep both Outcast paths outside this editor.

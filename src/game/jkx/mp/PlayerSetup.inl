@@ -385,7 +385,7 @@ static bool EditSetupNameMP( const char *action, int key, bool move ) {
 	return true;
 }
 
-#include "../jk3mp/CharacterMenu.inl"
+#include "../jk3/CharacterMenu.inl"
 
 static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) {
 	using control	   = jkx::setupActionMP_t;

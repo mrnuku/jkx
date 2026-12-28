@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../jk3mp/CharacterMenu.h"
+#include "CharacterMenu.h"
 
 namespace jkx {
 inline void PublishCreation( idUserInterface &gui, const idDict &page, const characterMenuJK3MP_t &draft, int first ) {

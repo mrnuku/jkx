@@ -53,7 +53,7 @@ static void SetupPanelMP( const jkx::playerSetupMP_t &setup, float x, float y, f
 	SetupPictureMP( setup, "_white", idVec4( x, y, width, height ), color );
 }
 
-#include "../../jk3mp/hud/CharacterMenu.inl"
+#include "../../jk3/hud/CharacterMenu.inl"
 
 static void SetupScrollPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, const jkx::forceMenu_t &menu ) {
 	const bool				   academy = menu.academy;

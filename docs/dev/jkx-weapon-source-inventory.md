@@ -3044,3 +3044,7 @@ Outcast 85f5846 SP/MP (bg_pmove 5509/5596 and 2751/2783) and Academy d71d53e8 SP
 ### CL7 arena pickup and deployment
 
 Both multiplayer titles use jkxArenaPickup, the portable shield and the orbiting seeker. Preserve title-specific item lookup, restrictions and the server authority check before deployment. Compare ItemUse_Seeker in g_items.c at 85f5846 and d71d53e8 with e30eaa4cad and 00f5a9db24. The 30-second orbit and first 1.5-second fire delay stay shared. [SpawnSeekerJK3MP](../../src/game/jkx/jk3mp/SeekerDrone.inl "SpawnSeekerJK3MP") remains the optional Siege NPC replacement. Keep its cvar registration order, projection and floor check. Neither campaign uses these arena items.
+
+### CL8 Academy concussion trigger
+
+Both Academy variants enter [ProcessTrigger](../../src/game/jkx/jk3/weapon/WeaponConcussion.cpp "jkxWeaponConcussion::ProcessTrigger"). Preserve native weapon execution before the next-attack comparison. Multiplayer applies only alternate-fire recoil to the server or local owner. Campaign primary and alternate knockback keep their distinct durations. Neither Outcast variant passes the gate. The registration, model and event identity from 2c50088cc9 are unchanged.

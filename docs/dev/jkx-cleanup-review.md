@@ -212,7 +212,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [jk3mp/entity/AsteroidField.h](../../src/game/jkx/jk3mp/entity/AsteroidField.h) | declaration | — | jkxAsteroidField interface for AsteroidField.cpp. Scheduling and selection owned by implementation and AsteroidPolicy.h. |
 | [jk3mp/entity/AsteroidPolicy.h](../../src/game/jkx/jk3mp/entity/AsteroidPolicy.h) | decision | — | AsteroidNeeded, AsteroidInterval and CanPickAsteroid feed AsteroidField.cpp. PeriodicMover.cpp also uses AsteroidHealthJK3MP. |
 | [jk3mp/entity/ScreenShake.h](../../src/game/jkx/jk3mp/entity/ScreenShake.h) | declaration | — | jkxScreenShake target and receive interface implemented by ScreenShake.cpp. Beast.inl and NPC.inl send and receive the shake. |
-| [jk3mp/hud/CharacterPreview.h](../../src/game/jkx/jk3mp/hud/CharacterPreview.h) | declaration | — | DrawCharacterPreviewJK3MP and ClearCharacterPreviewJK3MP declarations. CharacterMenu.inl and ForceMenu.inl consume CharacterPreview.cpp. |
+| [jk3mp/hud/CharacterPreview.h](../../src/game/jkx/jk3/hud/CharacterPreview.h) | declaration | — | DrawCharacterPreviewJK3MP and ClearCharacterPreviewJK3MP declarations. CharacterMenu.inl and ForceMenu.inl consume CharacterPreview.cpp. |
 | [jk3mp/hud/Inventory.h](../../src/game/jkx/jk3mp/hud/Inventory.h) | decision | — | InventorySideJK3MP finds the next nonhidden item and rejects invalid lists. ClassicHudJK3.cpp consumes the side choices. |
 | [jk3mp/vehicle/EWeb.h](../../src/game/jkx/jk3mp/vehicle/EWeb.h) | declaration | — | jkxEWeb runtime and operator interface. EWeb.cpp registers the animated entity, Player.cpp and Game_network.cpp handle player/peer integration. |
 | [jk3mp/vehicle/FlightBoundary.h](../../src/game/jkx/jk3mp/vehicle/FlightBoundary.h) | declaration | — | jkxFlightBoundary trigger lifecycle and Refresh declarations. FlightBoundary.cpp supplies trigger behavior for Hyperspace.inl. |
@@ -249,7 +249,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 | [jk3sp/weapon/SaberMenu.h](../../src/game/jkx/jk3sp/weapon/SaberMenu.h) | declaration | — | campaignSaberMenu_t state and reward API consumed by Campaign.cpp:979 and Game_local.cpp:7058. History d396814cb9. |
 | [jk3sp/weapon/Selection.h](../../src/game/jkx/jk3sp/weapon/Selection.h) | decision | weapon.switch | CycleWeaponJK3 interposes concussion in retail weapon cycling at sp/WeaponSelection.h:65. WeaponNumberJK3 used separately for stats and fire. History 096e428aa8. |
 | [jk3sp/weapon/Special.h](../../src/game/jkx/jk3sp/weapon/Special.h) | decision | — | SpecialCostJK3SP, JumpForwardJK3SP, AirKickJK3SP and MultiKickJK3SP set costs, windows and move choices in Saber.inl:600, Special.inl:152 and Kick.inl. History 8441dbd94d. |
-| [jk3sp/weapon/WeaponConcussion.h](../../src/game/jkx/jk3sp/weapon/WeaponConcussion.h) | declaration | — | jkxWeaponConcussion registered in WeaponConcussion.cpp:7 and weapon/WeaponFire.cpp:59. ProcessTrigger explicitly handles JK3SP and JK3MP. Move with cross-mode owner. History 2c50088cc9. |
+| [jk3sp/weapon/WeaponConcussion.h](../../src/game/jkx/jk3/weapon/WeaponConcussion.h) | declaration | — | jkxWeaponConcussion registered in WeaponConcussion.cpp:7 and weapon/WeaponFire.cpp:59. ProcessTrigger explicitly handles JK3SP and JK3MP. Move with cross-mode owner. History 2c50088cc9. |
 
 ## mp
 

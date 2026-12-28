@@ -3,7 +3,7 @@
 #include "ForceMenu.h"
 #include "../jk3sp/Character.h"
 #include "SetupLayout.h"
-#include "../jk3mp/hud/CharacterPreview.h"
+#include "../jk3/hud/CharacterPreview.h"
 #include "hud/ClassicHud.h"
 #include "hud/CenterPrint.h"
 #include "ArenaSpecial.h"

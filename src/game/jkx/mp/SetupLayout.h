@@ -4,7 +4,7 @@
 #include "PlayerSetup.h"
 #include "../hud/MenuTransition.h"
 #include "NameField.h"
-#include "../jk3mp/CharacterMenu.h"
+#include "../jk3/CharacterMenu.h"
 
 class idUserInterface;
 

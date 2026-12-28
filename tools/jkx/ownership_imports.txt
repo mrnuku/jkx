@@ -2,7 +2,6 @@ disjoint jk3mp/ai/Gait.h -> sp/MovementSpeed.h
 disjoint jk3mp/ai/Squad.h -> sp/ai/Scout.h
 disjoint jk3mp/ai/Squad.inl -> sp/ai/CombatPoint.inl
 disjoint jk3sp/script/Campaign.cpp -> mp/ForceMenu.h
-disjoint jk3sp/weapon/WeaponConcussion.cpp -> mp/Player.h
 disjoint mp/Corpse.cpp -> sp/Ragdoll.h
 disjoint mp/ForceMenu.inl -> jk3sp/Character.h
 disjoint mp/ForceMenu.inl -> jk3sp/weapon/SaberMenu.inl
@@ -327,7 +326,6 @@ narrower hud/Pause.inl -> mp/hud/CallVote.inl
 narrower hud/Pause.inl -> sp/hud/Storage.inl
 narrower hud/PowerIcons.h -> mp/ForceLoadout.h
 narrower jk2/hud/ClassicHudJK2.cpp -> jk2sp/hud/Strip.inl
-narrower jk3/Creation.h -> jk3mp/CharacterMenu.h
 narrower jk3/weapon/HiltLabel.h -> jk3mp/SaberHilts.h
 narrower movement/Impact.inl -> sp/force/ThrowActor.h
 narrower mp/ArenaGear.inl -> jk3mp/Refraction.h
@@ -343,7 +341,6 @@ narrower mp/DeathDrops.inl -> jk3mp/ai/Recovery.h
 narrower mp/DuelSession.h -> jk3mp/PowerDuel.h
 narrower mp/ForceMenu.inl -> jk3mp/SaberMenu.inl
 narrower mp/ForceMenu.inl -> jk3mp/Siege.h
-narrower mp/ForceMenu.inl -> jk3mp/hud/CharacterPreview.h
 narrower mp/Objective.inl -> jk3mp/SiegeRound.inl
 narrower mp/Player.cpp -> jk2mp/ForcePowers.h
 narrower mp/Player.cpp -> jk2mp/ForceRegen.h
@@ -391,12 +388,10 @@ narrower mp/Player.h -> jk3mp/PowerDuel.h
 narrower mp/Player.h -> jk3mp/SaberContact.h
 narrower mp/Player.h -> jk3mp/ScriptAnimation.h
 narrower mp/Player.h -> jk3mp/SiegeStats.h
-narrower mp/PlayerSetup.inl -> jk3mp/CharacterMenu.inl
 narrower mp/PortableShield.cpp -> jk3mp/Siege.h
 narrower mp/SaberGuard.h -> jk2mp/SaberAttack.h
 narrower mp/SeekerDrone.cpp -> jk3mp/SeekerDrone.inl
 narrower mp/SeekerDrone.cpp -> jk3mp/Siege.h
-narrower mp/SetupLayout.h -> jk3mp/CharacterMenu.h
 narrower mp/SiegeBrush.cpp -> jk3mp/BrushDamage.h
 narrower mp/SiegeBrush.h -> jk3mp/NetHealth.h
 narrower mp/UserInfo.inl -> jk3mp/ClientInfoLog.h
@@ -414,7 +409,6 @@ narrower mp/hud/ClassicHud.cpp -> jk3mp/vehicle/EWeb.h
 narrower mp/hud/ClassicHud.cpp -> jk3mp/vehicle/EWebPolicy.h
 narrower mp/hud/ForceMenu.inl -> jk3mp/SaberMenuHud.inl
 narrower mp/hud/HudState.cpp -> jk3mp/Dispenser.h
-narrower mp/hud/PlayerSetup.inl -> jk3mp/hud/CharacterMenu.inl
 narrower mp/hud/Scoreboard.inl -> jk3mp/SiegeClass.h
 narrower mp/vehicle/ArenaEmplaced.cpp -> jk3mp/BrushDamage.h
 narrower mp/vehicle/ArenaEmplaced.cpp -> jk3mp/Dispenser.h
@@ -634,9 +628,16 @@ overlap jk2/hud/ClassicHudJK2.cpp -> mp/hud/ClassicHud.h
 overlap jk2/hud/ClassicHudJK2.cpp -> mp/hud/HudState.h
 overlap jk2/hud/ClassicHudJK2.cpp -> sp/camera/Interface.h
 overlap jk2/hud/ClassicHudJK2.cpp -> sp/hud/Notice.h
+overlap jk3/CharacterMenu.inl -> mp/SetupLayout.h
+overlap jk3/hud/CharacterPreview.cpp -> mp/hud/Model.h
+overlap jk3/weapon/WeaponConcussion.cpp -> mp/Player.h
 overlap mp/DeadSaber.cpp -> jk3/weapon/SaberEquipment.h
+overlap mp/ForceMenu.inl -> jk3/hud/CharacterPreview.h
 overlap mp/Player.cpp -> jk3/weapon/SaberEquipment.h
+overlap mp/PlayerSetup.inl -> jk3/CharacterMenu.inl
+overlap mp/SetupLayout.h -> jk3/CharacterMenu.h
 overlap mp/hud/ForceMenu.inl -> jk3/weapon/SaberMenuArt.inl
+overlap mp/hud/PlayerSetup.inl -> jk3/hud/CharacterMenu.inl
 overlap sp/DeathDrops.inl -> jk3/weapon/SaberEquipment.h
 overlap sp/camera/AttackView.inl -> jk3/weapon/SaberEquipment.h
 overlap sp/force/Eligibility.h -> jk3/weapon/SaberEquipment.h
