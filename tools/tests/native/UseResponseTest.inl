@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/sp/ai/UseResponse.h"
+#include "../../../src/game/jkx/common/ai/UseResponse.h"
 
 namespace {
 using reply_t = jkx::useResponse_t;
@@ -22,8 +22,8 @@ struct replyDraw_t {
 };
 
 constexpr bool Reply( jkx::responseClass_t speaker, bool academy, bool enemy, bool firstCop, replyDraw_t random,
-					  int expectedDraws, const char *key, int variant ) {
-	const jkx::responseCue_t result = jkx::ResponseCue( speaker, academy, enemy, firstCop, random );
+					  int expectedDraws, const char *key, int variant, bool alert = false, bool arena = false ) {
+	const jkx::responseCue_t result = jkx::ResponseCue( speaker, academy, enemy, firstCop, random, alert, arena );
 	if ( random.used != expectedDraws || result.variant != variant ) {
 		return false;
 	}
@@ -41,6 +41,7 @@ constexpr bool Reply( jkx::responseClass_t speaker, bool academy, bool enemy, bo
 }
 
 using speaker_t = jkx::responseClass_t;
+static_assert( Reply( jkx::responseClass_t::Jedi, true, false, false, { { 1 } }, 1, "snd_taunt", 2, true, true ) );
 static_assert( Reply( speaker_t::Jan, false, false, false, {}, 1, "snd_suspicious", 4 ) );
 static_assert( Reply( speaker_t::Jan, false, true, false, { { 1, 0, 4 } }, 3, "snd_cover", 5 ) );
 static_assert( Reply( speaker_t::Lando, true, false, false, { { 6, 5, 1, 1 } }, 4, "snd_jdetected", 2 ) );

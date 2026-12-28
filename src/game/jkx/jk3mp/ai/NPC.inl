@@ -23,6 +23,51 @@ static idCVar			g_npcspskill( "g_npcspskill", "0", CVAR_GAME | CVAR_INTEGER | CV
 									  "Academy multiplayer NPC difficulty", 0, 2 );
 static const idEventDef EV_NPCBeginJK3MP( "<npcBeginJK3MP>" );
 
+bool jkxNPC::AddVoiceEventJK3MP( const char *key, int variant, int debounce, bool response ) {
+	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 || !key || idStr::Icmpn( key, "snd_", 4 ) ) {
+		return false;
+	}
+	const char *cue	   = key + 4;
+	const bool	alert  = AlertVoice( cue );
+	const bool	combat = alert || !idStr::Icmp( cue, "anger" ) || !idStr::Icmp( cue, "victory" ) ||
+						 !idStr::Icmp( cue, "chase" ) || !idStr::Icmp( cue, "cover" ) ||
+						 !idStr::Icmp( cue, "detected" ) || !idStr::Icmp( cue, "lost" ) ||
+						 !idStr::Icmp( cue, "outflank" ) || !idStr::Icmp( cue, "escaping" );
+	const int	now	   = gameLocal.time;
+	if ( !jkx::AllowSpeech( health > 0 && !aifl.dead, spawnArgs.GetInt( "blockedSpeechDebounceTime" ) > now,
+							jkx::NPCSpeechPendingJK3MP( spawnArgs.GetInt( "voiceTaskToken" ),
+														spawnArgs.GetInt( "voiceTaskUntil" ), now ),
+							combat, alert, spawnArgs.GetBool( "no_combat_talk" ), spawnArgs.GetBool( "no_alert_talk" ),
+							response ) ) {
+		return false;
+	}
+	// G_SpeechEvent posts an event. Missing character samples do not
+	// cancel the server's debounce or let another line through early.
+	const bool duelAlias = !idStr::Icmp( cue, "anger" ) || !idStr::Icmp( cue, "victory" ) ||
+						   !idStr::Icmp( cue, "taunt" ) || !idStr::Icmp( cue, "deflect" ) ||
+						   !idStr::Icmp( cue, "gloat" );
+	const bool plain =
+		!idStr::Icmp( cue, "ffwarn" ) || !idStr::Icmp( cue, "ffturn" ) || !idStr::Icmp( cue, "pushfail" );
+	const idStr sample = plain ? key : va( "%s%d", key, variant );
+	if ( jkx::NPCVoiceBankJK3( gameLocal.gameType == GAME_DUEL, duelAlias, false ) && *spawnArgs.GetString( sample ) ) {
+		StartSound( sample, SND_CHANNEL_VOICE, SSF_IS_VO, true, NULL );
+	}
+	spawnArgs.SetInt( "blockedSpeechDebounceTime", now + jkx::SpeechDelay( debounce ) );
+	return true;
+}
+
+void jkxNPC::PlayResponseJK3MP( const char *soundKey, int variant ) {
+	if ( !idStr::Icmp( soundKey, "snd_chatter" ) ) {
+		// Droid chatter is a direct sound, not a debounced speech event.
+		const idStr key = va( "snd_chatter%d", variant );
+		if ( *spawnArgs.GetString( key ) ) {
+			StartSound( key, SND_CHANNEL_ANY, 0, true, NULL );
+		}
+	} else {
+		AddVoiceEventJK3MP( soundKey, variant, 3000, true );
+	}
+}
+
 jkxSaberMoveController &jkxNPC::ArenaSaberMoves( ) {
 	// Each controller owns sixteen blade histories and collision models.
 	// Only allocate those for arena actors that actually carry a saber.

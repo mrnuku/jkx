@@ -277,6 +277,7 @@ protected:
 	int	 saberDamageRegion = -1;
 	void ScriptThrowJK3( bool pull, bool fake );
 	void RestoreCharm( );
+	void PlayResponseJK3MP( const char *soundKey, int variant );
 	void Respond( idPlayer &user );
 	const idRenderModel *sightModel = NULL;
 	jointHandle_t		 sightJoint = INVALID_JOINT;

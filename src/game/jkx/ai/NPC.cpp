@@ -82,7 +82,7 @@
 #include "../jk3sp/vehicle/Movement.h"
 #include "../sp/ai/Companion.h"
 #include "../sp/ai/Follow.h"
-#include "../sp/ai/UseResponse.h"
+#include "../common/ai/UseResponse.h"
 #include "Reaction.h"
 #include "../sp/ai/Reaction.h"
 #include "CeilingTurret.h"
@@ -260,39 +260,6 @@ void jkxNPC::RespondToMindTrick( idPlayer &caster ) {
 	UseResponse( &caster, false );
 }
 
-bool jkxNPC::AddVoiceEventJK3MP( const char *key, int variant, int debounce, bool response ) {
-	if ( !gameLocal.isServer || GetGameTitle( ) != jkx::GAME_JK3 || !key || idStr::Icmpn( key, "snd_", 4 ) ) {
-		return false;
-	}
-	const char *cue	   = key + 4;
-	const bool	alert  = AlertVoice( cue );
-	const bool	combat = alert || !idStr::Icmp( cue, "anger" ) || !idStr::Icmp( cue, "victory" ) ||
-						 !idStr::Icmp( cue, "chase" ) || !idStr::Icmp( cue, "cover" ) ||
-						 !idStr::Icmp( cue, "detected" ) || !idStr::Icmp( cue, "lost" ) ||
-						 !idStr::Icmp( cue, "outflank" ) || !idStr::Icmp( cue, "escaping" );
-	const int	now	   = gameLocal.time;
-	if ( !jkx::AllowSpeech( health > 0 && !aifl.dead, spawnArgs.GetInt( "blockedSpeechDebounceTime" ) > now,
-							jkx::NPCSpeechPendingJK3MP( spawnArgs.GetInt( "voiceTaskToken" ),
-														spawnArgs.GetInt( "voiceTaskUntil" ), now ),
-							combat, alert, spawnArgs.GetBool( "no_combat_talk" ), spawnArgs.GetBool( "no_alert_talk" ),
-							response ) ) {
-		return false;
-	}
-	// G_SpeechEvent posts an event. Missing character samples do not
-	// cancel the server's debounce or let another line through early.
-	const bool duelAlias = !idStr::Icmp( cue, "anger" ) || !idStr::Icmp( cue, "victory" ) ||
-						   !idStr::Icmp( cue, "taunt" ) || !idStr::Icmp( cue, "deflect" ) ||
-						   !idStr::Icmp( cue, "gloat" );
-	const bool plain =
-		!idStr::Icmp( cue, "ffwarn" ) || !idStr::Icmp( cue, "ffturn" ) || !idStr::Icmp( cue, "pushfail" );
-	const idStr sample = plain ? key : va( "%s%d", key, variant );
-	if ( jkx::NPCVoiceBankJK3( gameLocal.gameType == GAME_DUEL, duelAlias, false ) && *spawnArgs.GetString( sample ) ) {
-		StartSound( sample, SND_CHANNEL_VOICE, SSF_IS_VO, true, NULL );
-	}
-	spawnArgs.SetInt( "blockedSpeechDebounceTime", now + jkx::SpeechDelay( debounce ) );
-	return true;
-}
-
 static jkx::responseClass_t ResponseClass( const jkxNPC &actor ) {
 	using speaker_t = jkx::responseClass_t;
 	if ( actor.IsType( jkxMouseDroid::Type ) ) {
@@ -401,15 +368,7 @@ void jkxNPC::Respond( idPlayer &user ) {
 		return;
 	}
 	if ( gameLocal.isMultiplayer ) {
-		if ( !idStr::Icmp( cue.key, "snd_chatter" ) ) {
-			// Droid chatter is a direct sound, not a debounced speech event.
-			const idStr key = va( "snd_chatter%d", cue.variant );
-			if ( *spawnArgs.GetString( key ) ) {
-				StartSound( key, SND_CHANNEL_ANY, 0, true, NULL );
-			}
-		} else {
-			AddVoiceEventJK3MP( cue.key, cue.variant, 3000, true );
-		}
+		PlayResponseJK3MP( cue.key, cue.variant );
 		return;
 	}
 	if ( !idStr::Icmp( cue.key, "snd_chatter" ) ) {

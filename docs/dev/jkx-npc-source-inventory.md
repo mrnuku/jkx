@@ -4925,7 +4925,7 @@ Additional variants reviewed against `2909bd671`
 
 ### Implementation npc-use-response
 
-CL1 traced `jkxNPC::Respond` to `ResponseCue` in `sp/ai/UseResponse.h` (dabaff27bb). Both campaigns and Academy MP use the speaker-specific random sequence. Academy campaign Jawa chatter excludes the arena. Arena droids play chatter directly while other replies use the server voice event. Preserve the override and debounce gates when moving this helper. The historical spawn finding below predates this path.
+CL1 traced `jkxNPC::Respond` to `ResponseCue` in `common/ai/UseResponse.h` (dabaff27bb). Both campaigns and Academy MP use the speaker-specific random sequence. Academy campaign Jawa chatter excludes the arena. Arena droids play chatter directly while other replies use the server voice event. Preserve the override and debounce gates when moving this helper. The historical spawn finding below predates this path.
 
 [Respond to direct player use](#scope-npc-use-response)
 
@@ -6671,3 +6671,7 @@ Both SP G_ClearLOS implementations (NPC_senses.cpp in Outcast 85f5846 and Academ
 Interrogator and Sentry retain their native overrides. [AdjustDroidFlight](../../src/game/jkx/ai/FlyingDroid.inl "jkxNPC::AdjustDroidFlight") delegates to idAI for MP, death, scripted movement, incompatible orders, forced march and slides. A moving goal keeps native horizontal steering and replaces vertical speed. Without that goal the existing hover command survives. Probe steering differs. Compare e30eaa4cad and both campaigns' AI_Interrogator and AI_Sentry.
 
 [LaunchDroidBolt](../../src/game/jkx/ai/FlyingDroid.inl "LaunchDroidBolt") now performs definition lookup, spawn validation, removal of an invalid entity and native creation and launch for Probe, Remote and Sentry. Preserve aim, skill selection, attack deadlines and post-launch sound and muzzle effects at each caller. Compare Outcast 85f5846 and Academy d71d53e8 Probe and Sentry fire, including Academy arena behavior, and JKX 43039e060a and 78989f5011. JK2MP has no equivalent autonomous NPC branch.
+
+### CL6 response ownership
+
+The selector from dabaff27bb now lives in `common/ai/UseResponse.h`. Both campaigns and Academy MP reach it, including the friendly mind trick in the Academy arena. JK2MP lacks that NPC path. Keep class, enemy, alert and arena inputs at the caller. The arena Jedi taunt fixture checks the key, variant and single random draw. The server owns direct chatter and debounced voice events in `jk3mp/ai/NPC.inl`. Preserve the existing all-client response handling when comparing the original slot-zero assumption in codemp NPC_reactions.c and the OpenJK correction. Campaign sound lookup stays separate.
