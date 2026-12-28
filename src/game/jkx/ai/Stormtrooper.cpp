@@ -783,7 +783,7 @@ bool jkxStormtrooper::CheckSurrender( ) {
 	return TrySurrender( );
 }
 
-#include "../sp/ai/CombatPoint.inl"
+#include "CombatPoint.inl"
 #include "../sp/ai/Scout.h"
 #include "Squad.h"
 #include "../jk3sp/ai/Troop.inl"

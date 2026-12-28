@@ -18,7 +18,7 @@ AI.cpp
 #include "../jkx/combat/Death.h"
 #include "../jkx/sp/Score.h"
 #include "../jkx/sp/Inventory.h"
-#include "../jkx/sp/ai/CombatPoint.inl"
+#include "../jkx/ai/CombatPoint.inl"
 
 #include "AI.h"
 #include "AI_Manager.h"

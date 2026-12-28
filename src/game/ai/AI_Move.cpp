@@ -25,7 +25,7 @@ further changes to the system possible.
 #include "../jkx/ai/Ladder.h"
 #include "../jkx/ai/PushCommand.inl"
 #include "../jkx/ai/Waypoints.h"
-#include "../jkx/sp/ai/CombatPoint.inl"
+#include "../jkx/ai/CombatPoint.inl"
 
 static bool UsesNPCNavigation( const idAI &actor ) {
 	if ( gameLocal.isClient || actor.move.moveType != MOVETYPE_ANIM || !actor.IsType( jkxNPC::Type ) ) {

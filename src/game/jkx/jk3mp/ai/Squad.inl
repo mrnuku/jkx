@@ -4,7 +4,7 @@
 #include "Infantry.h"
 #include "../../ai/AlertEvents.h"
 #include "../../ai/SquadTactics.h"
-#include "../../sp/ai/CombatPoint.inl"
+#include "../../ai/CombatPoint.inl"
 
 static idCVar d_asynchronousGroupAI( "d_asynchronousGroupAI", "0", CVAR_GAME | CVAR_CHEAT | CVAR_BOOL,
 									 "Run one Academy arena squad member's orders per turn" );

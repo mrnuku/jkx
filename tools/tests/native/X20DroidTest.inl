@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/ai/DroidPose.h"
 #include "src/game/jkx/ai/DroidPain.h"
-#include "src/game/jkx/ai/Replica.h"
+#include "src/game/jkx/jk3mp/ai/Replica.h"
 
 static_assert( jkx::DroidHeadYawSP( 150, -150, true ) == 75 );
 static_assert( jkx::DroidHeadYawSP( 150, -150, false ) == -150 );

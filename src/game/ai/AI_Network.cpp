@@ -34,7 +34,7 @@
 #include "AI.h"
 #include "AI_Manager.h"
 #include "../jkx/ai/NPC.h"
-#include "../jkx/ai/Replica.h"
+#include "../jkx/jk3mp/ai/Replica.h"
 
 // snapshot layout (protocol 2.42 entity block for idAI, shared with HordeSnapshot.h)
 static const int AI_NET_FLAG_DEAD		= horde::AI_NET_FLAG_DEAD_BIT;

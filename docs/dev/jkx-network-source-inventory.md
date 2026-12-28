@@ -1258,3 +1258,7 @@ The LLVM 23.1.7 multiplayer trust fixture passed with cold actor and player dict
 ### CL7 initial event delivery
 
 Both arenas use [BeginInitialEventMP](../../src/game/jkx/mp/InitialEvent.h "BeginInitialEventMP") for reliable events to a joining client. The event byte, 32-bit spawn ID, event ID, sample time and aligned size field retain the native read order. WriteLong uses 32 bits and WriteData already aligns. The enhancement baseline still precedes drain, including idle samples. Corpse and Academy seat updates retain the live instance broadcast and replay only to the joining viewer. No payload, event number, saved state or recipient changed. See Game_network.cpp, Entity.cpp and 4ab61ac6af, d89ac412b7, 17a2294ef8 and d89c0585ae. CL11 checks late entry with active and expired effects, bodies and occupied seats.
+
+### CL9 Academy NPC replication
+
+NPC replica event and pose policy belongs to Academy arenas. The NPC translation unit still implements the SDK callbacks with their native base calls. Snapshot cycle offsets retain the existing Academy actor and channel predicates. Preserve payload size, field ordering, re-entry and stale cleanup (d6197583c4 and a8acd6c306).

@@ -3,7 +3,7 @@
 
 #include "Game_local.h"
 #include "jkx/ai/NPC.h"
-#include "jkx/ai/Replica.h"
+#include "jkx/jk3mp/ai/Replica.h"
 #include "jkx/ai/PortableSentry.h"
 #include "jkx/mp/PortableShield.h"
 #include "jkx/mp/Player.h"

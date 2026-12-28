@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Squad.h"
-#include "src/game/jkx/sp/ai/CombatPoint.h"
+#include "src/game/jkx/ai/CombatPoint.h"
 
 static_assert( !jkx::ApproachEnemyJK3MP( 5000, true ) );
 static_assert( jkx::ApproachEnemyJK3MP( 5001, true ) );

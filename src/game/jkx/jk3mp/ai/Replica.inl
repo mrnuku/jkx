@@ -1,8 +1,8 @@
 // Copyright (C) 2026 JKX
 #include "Replica.h"
-#include "../jk3mp/ai/HiltState.h"
-#include "../mp/SaberFeedback.h"
-#include "../../mp/HordeSnapshot.h"
+#include "HiltState.h"
+#include "../../mp/SaberFeedback.h"
+#include "../../../mp/HordeSnapshot.h"
 
 void jkxNPC::SaberClash( const idVec3 &point, jkxNPC &other ) {
 	const int now = gameLocal.time;

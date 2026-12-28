@@ -10,13 +10,13 @@ inline bool CombatPointFree( const idAI &actor, const idEntity &point ) {
 	owner.SetSpawnId( point.spawnArgs.GetInt( "cp_occupant" ) );
 	const idEntity *holder = owner.GetEntity( );
 	return !holder ||
-		   AvailableCombatPointSP( gameLocal.GetSpawnId( &actor ), gameLocal.GetSpawnId( &point ), owner.GetSpawnId( ),
-								   holder->spawnArgs.GetInt( "cp_point" ), holder->health > 0, holder->IsHidden( ) );
+		   AvailableCombatPoint( gameLocal.GetSpawnId( &actor ), gameLocal.GetSpawnId( &point ), owner.GetSpawnId( ),
+								 holder->spawnArgs.GetInt( "cp_point" ), holder->health > 0, holder->IsHidden( ) );
 }
 
 inline bool OwnsCombatPoint( const idAI &actor, const idEntity &point ) {
-	return OwnsCombatPointSP( gameLocal.GetSpawnId( &actor ), gameLocal.GetSpawnId( &point ),
-							  point.spawnArgs.GetInt( "cp_occupant" ), actor.spawnArgs.GetInt( "cp_point" ) );
+	return OwnsCombatPoint( gameLocal.GetSpawnId( &actor ), gameLocal.GetSpawnId( &point ),
+							point.spawnArgs.GetInt( "cp_occupant" ), actor.spawnArgs.GetInt( "cp_point" ) );
 }
 
 inline bool ReserveCombatPoint( idAI &actor, idEntity &point, const idEntity *target ) {

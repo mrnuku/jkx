@@ -17,7 +17,8 @@
 #include "SquadTactics.h"
 #include "StormtrooperTactics.h"
 #include "../sp/ai/Companion.h"
-#include "../sp/ai/CombatPoint.inl"
+#include "CombatPoint.inl"
+#include "../jk2sp/ai/CombatPoint.h"
 #include "../weapon/WeaponFire.h"
 #include "../OutcastRandom.h"
 
@@ -550,8 +551,8 @@ bool jkxNPC::TransferMoveGoal( jk2::squad_t &group ) {
 	const bool collision =
 		physicsObj.GetMoveResult( ) == MM_BLOCKED && move.fl.moving && move.startTime < gameLocal.time;
 	idEntity *blocker = collision ? physicsObj.GetSlideMoveEntity( ) : move.obstacle.GetEntity( );
-	if ( !jkx::CanTransferPointSP( GetGameTitle( ), gameLocal.isMultiplayer, move.fl.blocked || collision,
-								   aifl.scripted || WaitingForOrder( ) ) ||
+	if ( !jkx::CanTransferPointJK2SP( GetGameTitle( ), gameLocal.isMultiplayer, move.fl.blocked || collision,
+									  aifl.scripted || WaitingForOrder( ) ) ||
 		 !blocker || blocker == this || !blocker->IsType( jkxNPC::Type ) ||
 		 group.members.FindIndex( gameLocal.GetSpawnId( blocker ) ) < 0 ) {
 		return false;

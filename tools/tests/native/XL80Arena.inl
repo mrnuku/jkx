@@ -10,7 +10,7 @@
 #include "../../../src/game/jkx/mp/hud/Lagometer.h"
 #include "../../../src/game/jkx/jk3mp/vehicle/GaugeState.h"
 #include "../../../src/game/jkx/mp/Rotation.h"
-#include "../../../src/game/jkx/ai/Replica.h"
+#include "../../../src/game/jkx/jk3mp/ai/Replica.h"
 
 static_assert( jkx::MissileAlarmJK3MP( true, 0, 1, 3001 ).delay == 1000 );
 static_assert( jkx::MissileAlarmJK3MP( true, 0, 1, 1980 ).sound == 2 );

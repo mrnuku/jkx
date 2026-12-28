@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/ai/Replica.h"
+#include "../../../src/game/jkx/jk3mp/ai/Replica.h"
 
 static_assert( jkx::EnteredReplicaJK3MP( 17, 17, -1, false ) );
 static_assert( jkx::EnteredReplicaJK3MP( 17, 17, 17, false ) );

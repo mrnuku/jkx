@@ -6689,3 +6689,7 @@ Galak and Academy arena suppression share the strict ten-second cutoff. Squad co
 ### CL9 route updates
 
 The active frame dispatcher initializes either campaign graph. Preserve the unconditional decay call and its 50 ms throttle from afc083969d. Only Academy populates the alert edges. The Academy graph retains the decay operation and the shared dispatcher retains the original bootstrap order.
+
+### CL9 shared NPC execution
+
+Both SP inventories and Academy arena NPCs call the same Seeker visibility, acquisition, strafe, height, projectile, route and orbit operations. Keep the campaign entity registration, counts, custom gravity and save fields in sp/ai. The arena excludes clients and other titles before SeekerThink. Squad and sniper callers also reserve combat points on the Academy server. Check instance ownership there and preserve the matching spawn IDs in both campaigns. Only Outcast SP transfers a blocked goal. See e30eaa4cad, 8a0fd2c28f and 0f0a705f7f.
