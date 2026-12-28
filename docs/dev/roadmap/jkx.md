@@ -2523,12 +2523,14 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 
 ### Completion campaign
 
-**XC0–XC11 · Planned after U7.** At [XL442](https://github.com/mrnuku/jkx-sourcemap-db/tree/f2656c83c45a2c8abde256dbe096a482ea0eebe6), the four variant audits contain 3,717 implemented, 99 partial, one missing, 67 blocked and 117 inactive outcomes. The 100 actionable outcomes span 29 responsibilities. Of the 67 blocked outcomes across 54 responsibilities, 8 are JK2SP, 7 JK2MP, 17 JK3SP and 35 JK3MP. These are unweighted counts. The GitHub table measures weighted implementation and the [dashboard](../jkx-sourcemap.md) reports verification separately.
+**XC0 complete · XC1 next.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. The live queue has 107 partial and three missing outcomes across 38 responsibilities (26 JK2SP, 21 JK2MP, 29 JK3SP and 34 JK3MP). Another 57 remain blocked and 117 inactive.
+
+**Historical intake.** At [XL442](https://github.com/mrnuku/jkx-sourcemap-db/tree/f2656c83c45a2c8abde256dbe096a482ea0eebe6), the four variant audits contain 3,717 implemented, 99 partial, one missing, 67 blocked and 117 inactive outcomes. The 100 actionable outcomes span 29 responsibilities. Of the 67 blocked outcomes across 54 responsibilities, 8 are JK2SP, 7 JK2MP, 17 JK3SP and 35 JK3MP. These are unweighted counts. The GitHub table measures weighted implementation and the [dashboard](../jkx-sourcemap.md) reports verification separately.
 
 | Step | Intake | Work and exit check |
 |---|---:|---|
-| XC0 | 67 blocked, 117 inactive | Recheck every dependency and caller, including held-only groups. Compare pinned Raven, OpenJK, current JKX, native Q4 and effective archive inventories. Classify stale evidence, newly actionable work, internal or renderer prerequisites, missing media, unreachable paths and external dependencies. Confirm inactivity independently. Deliver [automatic blocker invalidation](#automatic-blocker-invalidation) and refresh the queue. |
-| XC1 | 100 actionable at intake | Give each outstanding decision a stable finding under its existing responsibility, variant and outcome. Record source and target blocks, discrepancy, dependency, owner, deterministic test and live scenario. Recount after XC0. Each finding has one primary owner and a reproducible closure condition. |
+| XC0 | 67 blocked, 117 inactive | Complete. Recheck every dependency and caller, including held-only groups. Compare pinned Raven, OpenJK, current JKX, native Q4 and effective archive inventories. Classify stale evidence, newly actionable work, internal or renderer prerequisites, missing media, unreachable paths and external dependencies. Confirm inactivity independently. Deliver [automatic blocker invalidation](#automatic-blocker-invalidation) and refresh the queue. |
+| XC1 | 110 actionable after XC0 | Give each outstanding decision a stable finding under its existing responsibility, variant and outcome. Record source and target blocks, discrepancy, dependency, owner, deterministic test and live scenario. Recount after XC0. Each finding has one primary owner and a reproducible closure condition. |
 | XC2 | Recompute | Implement shared prerequisites in dependency order, starting with those unlocking several consumers. Check renderer interfaces, vehicle state, collision, replication, importer capabilities and media availability. Send released findings to their owning milestones and retest dependents. |
 | XC3 | 13 | Finish client configuration, UI settings, cvar registration and server change handling. Check defaults, pending changes, replication, reconnect and resets before consuming state in menus. |
 | XC4 | 16 | Close continuous effects and delayed scheduling first, then emission and sound. Verify attachment lifetime, timing, random sampling, collision and teardown through shared BSE execution. Preserve existing visual enhancements. |
@@ -2546,7 +2548,7 @@ Work one responsibility family through its outstanding findings. Aim for one to 
 
 #### Automatic blocker invalidation
 
-XC0 must add this capability to the schema 6 workspace and JKX tooling. Until the automatic checks pass, explicitly review affected blockers at each grouped handoff.
+Use the [schema 6 held outcome checks](../jkx-sourcemap-qualification.md#held-outcome-checks) at each grouped handoff. External service edits refresh on the next JKX adapter connection.
 
 1. Store stable dependency IDs and reviewed fingerprints for each blocked outcome. Include the dependent variant, owner, failing check, source/target or capability, last evidence and revision. Track absent assets by logical path and effective archive inventory, and missing callers by the relevant dispatch or registration site.
 2. Maintain a reverse dependency index. On edits, checkpoint, startup with a changed pin, or a changed source, asset or capability inventory, compare affected inputs with their reviewed versions. Queue affected outcomes once, including held-only groups. A missing fingerprint or removed binding also requires review. Preserve unaffected siblings, prior evidence and sharing reviews.
@@ -2732,9 +2734,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 5f8b34fe184a55de60578530b3019b882edb7dc661c4b3b29c5be60175641c7b -->
+<!-- XL schedule 493e380777030c1da6109aaf829c22c1ed36e5b7d4f6326d911caaf3ff12ea79 -->
 
-XL0 found 100 actionable outcomes in 11 batches, 67 blocked and 117 inactive. The placement review covers 10,023 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
+XL0 found 110 actionable outcomes in 17 batches, 57 blocked and 117 inactive. The placement review covers 10,026 active JKX targets, including 503 scope conflicts. File reviews include 121 candidates, 403 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2743,34 +2745,40 @@ XL0 found 100 actionable outcomes in 11 batches, 67 blocked and 117 inactive. Th
 | XL3 | action | Menu action routing and delayed scripts | menu | 5 | 5 | 5 | 5 | 0 | 7 | 8 |
 | XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 9 | 3 |
 | XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 3 | 0 |
-| XL6 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
-| XL7 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 11 | 2 |
-| XL8 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
-| XL9 | death | Damage feedback and corpse poses | pose | 0 | 0 | 2 | 1 | 0 | 19 | 45 |
-| XL10 | world | Scene submission, submaps and weather | — | 0 | 0 | 1 | 1 | 6 | 13 | 0 |
-| XL11 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 45 |
+| XL6 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 0 | 0 | 1 | 18 | 4 |
+| XL7 | siege | Objective state, damage and class feedback | — | 0 | 0 | 0 | 1 | 1 | 4 | 9 |
+| XL8 | volumes | Collision and trigger prerequisites | — | 0 | 0 | 0 | 1 | 2 | 2 | 4 |
+| XL9 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
+| XL10 | actor | Scripted actor placement and damage guards | script | 0 | 0 | 0 | 1 | 0 | 3 | 0 |
+| XL11 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 10 | 0 |
+| XL12 | duel | Loadout, NPC fire and Jedi specials | actor | 1 | 0 | 1 | 1 | 0 | 7 | 0 |
+| XL13 | orders | Movement orders, danger and pursuit | actor | 1 | 0 | 1 | 1 | 0 | 13 | 1 |
+| XL14 | death | Damage feedback and corpse poses | pose | 0 | 0 | 2 | 1 | 0 | 16 | 37 |
+| XL15 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 1 | 3 | 7 | 0 |
+| XL16 | world | Scene submission, submaps and weather | — | 0 | 0 | 1 | 2 | 5 | 13 | 0 |
+| XL17 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 45 |
 
-Held-only groups equip (1), preview (1), join (1), match (1), siege (2), actor (1), duel (3), droid (12), capture (3), mech (6), mount (5), mounted-fire (8), flight (2), view (4), volumes (3).
+Held-only groups equip (1), preview (1), join (1), match (1), droid (12), capture (3), mech (6), mounted-fire (8), view (4).
 
 Residual file reviews have no active implementation batch. Start with the most conflicts and check shared consumers before any move. Review includes candidates and files with conflicts. Controls are other mixed or irregular files.
 
 | Primary area | Review | Controls | Conflicts |
 |---|---:|---:|---:|
 | bots | 4 | 4 | 99 |
-| presentation | 21 | 49 | 24 |
-| mission | 7 | 10 | 19 |
-| modes | 5 | 14 | 17 |
-| player | 10 | 21 | 9 |
-| weapon | 6 | 36 | 9 |
+| presentation | 21 | 46 | 24 |
+| mission | 6 | 8 | 19 |
+| modes | 4 | 12 | 16 |
+| player | 10 | 20 | 9 |
+| weapon | 6 | 34 | 9 |
 | saber | 15 | 23 | 4 |
-| world | 14 | 54 | 4 |
-| systems | 1 | 2 | 2 |
-| npc | 12 | 35 | 1 |
-| vehicle | 11 | 11 | 0 |
+| npc | 11 | 33 | 1 |
+| world | 13 | 47 | 0 |
+| vehicle | 9 | 6 | 0 |
 | combat | 6 | 7 | 0 |
 | jedi | 5 | 19 | 0 |
 | force | 4 | 25 | 0 |
 | network | 2 | 1 | 0 |
+| systems | 0 | 1 | 0 |
 
 <!-- JKX XL end -->
 

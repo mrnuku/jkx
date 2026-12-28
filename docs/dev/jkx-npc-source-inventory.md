@@ -1,5 +1,9 @@
 # Outcast and JKX non-Jedi NPC function and variable crosswalk
 
+## XC0 dependency review
+
+Academy arena infantry uses duel admission. Emplaced control rejects an NPC operator. The missing Mark and Galak Mech chassis remain independent media dependencies. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).
+
 ## Scripted escort release
 
 See [SP callback ownership](jkx-mission-source-inventory.md#sp-callback-ownership)

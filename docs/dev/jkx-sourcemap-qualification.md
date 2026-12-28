@@ -411,6 +411,19 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC0 review
+
+At `78f506869`, rechecked the four variants including groups with no active XL work. The intake of 67 blocked and 117 inactive outcomes yielded eight partial paths and two missing consumers. The [held checks](#held-outcome-checks) preserve each remaining reason, owner, input and replay condition in the register. A partial path still needs its consumer verified.
+
+| Follow-up | Evidence and remaining check |
+|---|---|
+| XC2 → XC6 | Both SP script grant paths select ordinary weapons. Test mounted-only IDs before entry, during use and on release. Academy MP solidity retry works server-side. Check replicated visibility and hull state on late join and instance transfer. Late IBI registration remains dependent on stable saved function order. |
+| XC2 → XC7 | Outcast `fly_xwing` now reaches `XWingCommandJK2SP` through native FlyMove (`3e46ae743`). Compare takeoff, slide and thrust with PM_FlyVehicleMove. Academy campaign fighters exist but passenger and droid ejection need a saved multi-seat case. |
+| XC7 | Academy MP steering and failed edges consume `UnlockedDoorJK3MP` (`5e2a185fd`). Check inactive masters, door slaves and secondary triggers. Raven disables NPC AT-ST dispatch, OpenJK enables it without a gun grant. JKX `WalkerOrderJK3MP` (`cce8b05c9`) covers unarmed orders. Separate combat eligibility from locomotion. Infantry respects duels but the mounted gun still requires a player. Check an NPC operator and release. |
+| XC8 | Academy MP `usetime` reaches the authoritative trigger (`6b086825b`). View, use and bounds cancel the request. The client lacks the deadline and duration consumed by CG_DrawHaqrBar. Test release, pause, restart and remote expiry before crediting the bar. Siege already imports state-specific images, but the general star-prefixed cvar lookup and literal fallback still need a retained consumer. |
+
+No new gameplay execution or verification credit follows from these changes. Absent models remain title-local. In particular, OpenJK enabling Mark and Galak Mech dispatch does not supply Academy rigs. The fixed Outcast campaign has no authored character-selection page for the optional shared menu adapter.
+
 ## Held outcome checks
 
 Run `python tools/jkx/sourcemap.py --discover-blockers` for the reverse index and pending queue in `.tmp/sourcemap/blockers.json`. Set `JK2_BASE` and `JK3_BASE` to the retail base directories, or supply a local `.tmp/sourcemap/retail.json` object mapping `jk2` and `jk3` to those directories. An unavailable archive bank cannot confirm absence. The effective member identity includes the winning PK3, CRC and size. No retail data goes into the register.

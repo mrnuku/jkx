@@ -1,5 +1,9 @@
 # Outcast and JKX client presentation
 
+## XC0 dependency review
+
+Reopened Academy MP hacking progress and shader cvar lookup as missing consumers. Both MP source maps now include UI_LoadMovies as a catalogue input. The playback block has no implementation binding for this list operation. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).
+
 ## U7 match and menu qualification
 
 On both titles, the retained picture resolver rejected an extra additive blend on materials that already define their own blend. The result was a white scrollbar track. Commit `cd55b4853` removed the duplicate request on 28 controls across six generated menus. The retained gate now checks static and bound controls. The reruns `u7live1798454725479626800` and `u7live1798454752619443100` showed the original track and thumb artwork on Host and Join without texture-load errors. From `nav_multiplayer`, use `openq4_retainedGui focus` and menu accept down/up on `play-create`, `host-back`, `play-join` and `arena-back`. Back restored focus to the invoking control in both games.

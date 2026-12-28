@@ -1,5 +1,9 @@
 # Outcast and JKX world interactions
 
+## XC0 dependency review
+
+Academy MP door passability now has callers in both failed-edge tracking and steering. Recheck master activation and secondary trigger constraints. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).
+
 ## Campaign breakable collision
 
 Kejim Base source entity 252 is a one-health `func_breakable` on inline

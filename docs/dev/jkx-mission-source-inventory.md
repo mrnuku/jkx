@@ -1,5 +1,9 @@
 # Outcast and JKX mission scripting, cinematics and camera crosswalk
 
+## XC0 dependency review
+
+Reopened both campaign weapon grants and Academy MP remote solidity. Runtime registration of arbitrary late IBI files still depends on stable saved program order. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).
+
 ## Campaign dependency discovery
 
 Both SP games bind behavior slots to the receiving actor. Academy's

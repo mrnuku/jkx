@@ -1,5 +1,9 @@
 # Vehicles and mounted control
 
+## XC0 dependency review
+
+Reopened Outcast X-wing control, Academy SP passenger ejection and Academy MP unarmed walker orders. These paths now have consumers. Verify each separately from their mounted attacks. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).
+
 ## L2 Academy ownership
 
 The [fighter control predicates](../../src/game/jkx/jk3/vehicle/Fighter.h)
