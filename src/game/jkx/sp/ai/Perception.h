@@ -3,6 +3,12 @@
 
 namespace jkx {
 
+// A mounted gun advertises its operator's side as noDamageTeam.
+// NPC_Pain credits the operator even for friendly fire.
+constexpr bool ControlledTurretSP( bool validate, int gunHealth, bool notarget, bool sameSide ) {
+	return !validate || ( gunHealth > 0 && !notarget && !sameSide );
+}
+
 // Raven counts retraces, not the initial ray. The fourth ray must reach its destination.
 constexpr bool RetraceSightSP( int panes, bool glass ) {
 	return glass && panes < 3;

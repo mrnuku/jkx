@@ -2146,6 +2146,11 @@ void jkxNPC::Think( ) {
 		idAnimatedEntity::Think( );
 		return;
 	}
+	// Revalidate the gun after a dismount or a save made with an empty
+	// emplacement selected. Squad contacts can outlive the original sighting.
+	if ( enemy.ent && enemy.ent->IsType( jkxEmplaced::Type ) && !ControlledEnemySP( *this, enemy.ent, true ) ) {
+		ClearEnemy( );
+	}
 	if ( !gameLocal.isClient && health > 0 &&
 		 jkx::VictoryReady( spawnArgs.GetInt( "greetingDebounceTime" ), gameLocal.time ) ) {
 		spawnArgs.Delete( "greetingDebounceTime" );
@@ -3750,14 +3755,14 @@ bool jkxNPC::GetWatchPoint( idVec3 &point ) {
 // Both emplaced_gun_use and eweb_use transfer non-NPC enemy status
 // to the mount while occupied. Always resolve the live seat after a load.
 idEntity *ControlledEnemySP( const idActor &observer, idEntity *candidate, bool validate ) {
-	if ( gameLocal.isMultiplayer || observer.GetGameTitle( ) != jkx::GAME_JK3 || !candidate ||
+	if ( gameLocal.isMultiplayer || observer.GetGameTitle( ) == jkx::TITLE_UNSET || !candidate ||
 		 !candidate->IsType( jkxEmplaced::Type ) ) {
 		return candidate;
 	}
 	jkxEmplaced &gun	= *static_cast<jkxEmplaced *>( candidate );
 	idActor		*driver = gun.GetNumPositions( ) ? gun.GetPosition( 0 )->GetDriver( ) : NULL;
-	return driver && jkx::ControlledTurretJK3( validate, gun.health, gun.fl.notarget,
-											   ActorSideSP( observer ) == ActorSideSP( *driver ) )
+	return driver && jkx::ControlledTurretSP( validate, gun.health, gun.fl.notarget,
+											  ActorSideSP( observer ) == ActorSideSP( *driver ) )
 			   ? driver
 			   : NULL;
 }
@@ -4627,9 +4632,11 @@ bool jkxNPC::CheckPlayerTeamStealth( ) {
 	// A scripted actor still waiting for WakeUp is absent from the SDK list.
 	for ( int i = 0; i < gameLocal.num_entities; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
+		// Both NPC_CheckPlayerTeamStealth loops require a client. Q4's
+		// stationary gun inherits idActor, but only its operator is a client.
 		if ( !entity || entity == this || entity->health <= 0 || entity->fl.notarget || entity->IsHidden( ) ||
-			 !entity->IsType( idActor::Type ) || entity->GetInstance( ) != GetInstance( ) ||
-			 !IsAllowedTarget( entity ) ) {
+			 ( !gameLocal.isMultiplayer && entity->IsType( jkxEmplaced::Type ) ) || !entity->IsType( idActor::Type ) ||
+			 entity->GetInstance( ) != GetInstance( ) || !IsAllowedTarget( entity ) ) {
 			continue;
 		}
 		idActor &actor = *static_cast<idActor *>( entity );

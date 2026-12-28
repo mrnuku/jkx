@@ -1,11 +1,12 @@
 // Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3sp/ai/Specialist.h"
+#include "../../../src/game/jkx/sp/ai/Perception.h"
 
-static_assert( jkx::ControlledTurretJK3( false, 0, true, true ) );
-static_assert( !jkx::ControlledTurretJK3( true, 0, false, false ) );
-static_assert( !jkx::ControlledTurretJK3( true, 10, true, false ) );
-static_assert( !jkx::ControlledTurretJK3( true, 10, false, true ) );
-static_assert( jkx::ControlledTurretJK3( true, 10, false, false ) );
+static_assert( jkx::ControlledTurretSP( false, 0, true, true ) );
+static_assert( !jkx::ControlledTurretSP( true, 0, false, false ) );
+static_assert( !jkx::ControlledTurretSP( true, 10, true, false ) );
+static_assert( !jkx::ControlledTurretSP( true, 10, false, true ) );
+static_assert( jkx::ControlledTurretSP( true, 10, false, false ) );
 static_assert( jkx::CivilianRestartJK3( false, true, false, 300 * 300 ) );
 static_assert( jkx::CivilianRestartJK3( true, false, false, 300 * 300 ) );
 static_assert( !jkx::CivilianRestartJK3( true, true, false, 100 ) );

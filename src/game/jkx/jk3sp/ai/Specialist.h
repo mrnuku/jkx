@@ -23,12 +23,6 @@ constexpr bool PreTeamWeaponJK3( weapon_t weapon ) {
 		   weapon == weapon_t::WP_NOGHRI_STICK;
 }
 
-// A mounted gun advertises its operator's side as noDamageTeam.
-// NPC_Pain credits the operator even for friendly fire.
-constexpr bool ControlledTurretJK3( bool validate, int gunHealth, bool notarget, bool sameSide ) {
-	return !validate || ( gunHealth > 0 && !notarget && !sameSide );
-}
-
 constexpr bool CivilianRestartJK3( bool fleeing, bool goal, bool reached, float distanceSquared ) {
 	return !fleeing || !goal || ( reached && distanceSquared < 128 * 128 );
 }
