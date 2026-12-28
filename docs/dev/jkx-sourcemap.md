@@ -217,10 +217,10 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 934 | 902.5 | 0 | 0 | 4.5 | 27 | 0 | 100.5 | 0 | 0 | 0 |
-| JK2MP | 644 | 619.33 | 0 | 0 | 7 | 17.67 | 0 | 87.83 | 0 | 0 | 0 |
-| JK3SP | 1166 | 1114.5 | 0 | 0 | 15.5 | 36 | 0 | 110.43 | 0 | 0 | 0 |
-| JK3MP | 1182 | 1115.83 | 0 | 0 | 30.5 | 35.67 | 0 | 87.17 | 0 | 0 | 0 |
+| JK2SP | 934 | 902.5 | 0 | 0 | 4.5 | 27 | 0 | 103.5 | 0 | 0 | 0 |
+| JK2MP | 644 | 619.33 | 0 | 0 | 7 | 17.67 | 0 | 88.83 | 0 | 0 | 0 |
+| JK3SP | 1166 | 1114.5 | 0 | 0 | 15.5 | 36 | 0 | 112.43 | 0 | 0 | 0 |
+| JK3MP | 1182 | 1115.83 | 0 | 0 | 30.5 | 35.67 | 0 | 88.5 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -230,7 +230,7 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 58 | 0 | 0 | 0 | 1 | 0 | 9 | 0 |
 | Combat | 22 | 0 | 0 | 0 | 0 | 0 | 9 | 0 |
-| World | 119 | 0 | 0 | 0 | 5 | 0 | 20 | 0 |
+| World | 119 | 0 | 0 | 0 | 5 | 0 | 21 | 0 |
 | Presentation | 165 | 0 | 0 | 2 | 8 | 0 | 2 | 0 |
 | Systems | 27 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | Npc | 176 | 0 | 0 | 3 | 12 | 0 | 16 | 0 |
@@ -238,11 +238,11 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Saber | 76 | 0 | 0 | 0 | 0 | 0 | 16 | 0 |
 | Weapon | 66 | 0 | 0 | 0 | 1 | 0 | 9 | 0 |
 | Force | 26 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
-| Mission | 131 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| Mission | 131 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | Network | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 5 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
-| Total | 920 | 0 | 0 | 5 | 27 | 0 | 101 | 0 |
+| Total | 920 | 0 | 0 | 5 | 27 | 0 | 104 | 0 |
 
 ## Outcast MP outcome audit
 
@@ -253,7 +253,7 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Player | 53 | 0 | 0 | 0 | 3 | 0 | 10 | 0 |
 | Combat | 19 | 0 | 0 | 0 | 1 | 0 | 11 | 0 |
 | World | 70 | 0 | 0 | 2 | 0 | 0 | 3 | 0 |
-| Presentation | 184 | 0 | 0 | 4 | 10 | 0 | 3 | 0 |
+| Presentation | 184 | 0 | 0 | 4 | 10 | 0 | 4 | 0 |
 | Systems | 15 | 0 | 0 | 0 | 1 | 0 | 3 | 0 |
 | Npc | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Jedi | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -265,7 +265,7 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Modes | 42 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
 | Bots | 40 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | Vehicle | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
-| Total | 629 | 0 | 0 | 7 | 18 | 0 | 90 | 0 |
+| Total | 629 | 0 | 0 | 7 | 18 | 0 | 91 | 0 |
 
 ## Academy SP outcome audit
 
@@ -283,11 +283,11 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Saber | 124 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | Weapon | 77 | 0 | 0 | 0 | 1 | 0 | 10 | 0 |
 | Force | 32 | 0 | 0 | 0 | 0 | 0 | 7 | 0 |
-| Mission | 163 | 0 | 0 | 0 | 0 | 0 | 14 | 0 |
+| Mission | 163 | 0 | 0 | 0 | 0 | 0 | 16 | 0 |
 | Network | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 29 | 0 | 0 | 0 | 3 | 0 | 11 | 0 |
-| Total | 1150 | 0 | 0 | 16 | 36 | 0 | 116 | 0 |
+| Total | 1150 | 0 | 0 | 16 | 36 | 0 | 118 | 0 |
 
 ## Academy MP outcome audit
 
@@ -298,9 +298,9 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Player | 65 | 0 | 0 | 0 | 5 | 0 | 8 | 0 |
 | Combat | 23 | 0 | 0 | 0 | 0 | 0 | 13 | 0 |
 | World | 106 | 0 | 0 | 1 | 2 | 0 | 6 | 0 |
-| Presentation | 221 | 0 | 0 | 7 | 6 | 0 | 1 | 0 |
+| Presentation | 221 | 0 | 0 | 7 | 6 | 0 | 2 | 0 |
 | Systems | 18 | 0 | 0 | 1 | 1 | 0 | 2 | 0 |
-| Npc | 170 | 0 | 0 | 16 | 16 | 0 | 0 | 0 |
+| Npc | 170 | 0 | 0 | 16 | 16 | 0 | 1 | 0 |
 | Jedi | 45 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | Saber | 123 | 0 | 0 | 0 | 1 | 0 | 3 | 0 |
 | Weapon | 83 | 0 | 0 | 0 | 4 | 0 | 10 | 0 |
@@ -310,7 +310,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Modes | 66 | 0 | 0 | 0 | 0 | 0 | 9 | 0 |
 | Bots | 42 | 0 | 0 | 1 | 0 | 0 | 11 | 0 |
 | Vehicle | 26 | 0 | 0 | 4 | 0 | 0 | 5 | 0 |
-| Total | 1127 | 0 | 0 | 30 | 36 | 0 | 82 | 0 |
+| Total | 1127 | 0 | 0 | 30 | 36 | 0 | 84 | 0 |
 
 ## Decision ownership
 
@@ -429,7 +429,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,671 indexed symbols · 121,480 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-6279 unchanged | 7599 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+6277 unchanged | 7601 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
