@@ -7,7 +7,7 @@
 #include "../../../Projectile.h"
 #include "../../../vehicle/VehicleStatic.h"
 #include "CinematicSpawner.h"
-#include "BehaviorFields.h"
+#include "../../common/script/BehaviorFields.h"
 #include "../../GameTitle.h"
 #include "../../ai/NPC.h"
 #include "../../movement/HullClearance.inl"

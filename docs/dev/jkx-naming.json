@@ -125,8 +125,8 @@
       "new": "jkxScriptRunner",
       "source": "src/game/Target.h",
       "base": "idTarget",
-      "header": "src/game/jkx/sp/script/ScriptRunner.h",
-      "implementation": "src/game/jkx/sp/script/ScriptRunner.cpp"
+      "header": "src/game/jkx/common/script/ScriptRunner.h",
+      "implementation": "src/game/jkx/common/script/ScriptRunner.cpp"
     },
     "idJKXCeilingTurret": {
       "new": "jkxCeilingTurret",

@@ -6685,3 +6685,7 @@ Compare G_ClearLOS3 and G_ClearLOS4 at d71d53e8 codemp/game/NPC_senses.c lines 7
 The Academy Rancor and Wampa draw yaw before pitch in AI_Rancor, AI_Wampa and their NPC_AI counterparts. BeastThrowDirectionJK3 shares only that vector. Toss, Strike and BeastContactJK3MP retain victim checks, knockdown draws and damage. MarkSecondTransition shares the Mark II pose decision across both campaigns and Academy MP. Preserve the existing drop timer before playback, shield ordering and arena fire reassertion. Raven d71d53e8 disabled arena Mark II dispatch in NPC.c. The arena reachability follows OpenJK. See 2ef1a77c1d, 60f881deae, af3b353d50 and 4e46339fcf.
 
 Galak and Academy arena suppression share the strict ten-second cutoff. Squad cover fire shares only impact distances. Explosives double both clearances and an impact needs proximity to the last sighting only after five seconds. AI_GalakMech, AI_Stormtrooper, NPC_AI_Jedi and NPC_AI_Stormtrooper keep different tracing and group checks (466ab006b6, be83d10d18). Academy MP Fett currently uses personal sight age. The NPC specialist owner should compare a recent squad sighting with personal sight older than five seconds against NPC_AI_Jedi.c before changing that choice.
+
+### CL9 route updates
+
+The active frame dispatcher initializes either campaign graph. Preserve the unconditional decay call and its 50 ms throttle from afc083969d. Only Academy populates the alert edges. The Academy graph retains the decay operation and the shared dispatcher retains the original bootstrap order.

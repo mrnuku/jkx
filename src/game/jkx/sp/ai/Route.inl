@@ -11,6 +11,18 @@ void jkxNPC::ClearMoveGoalSP( ) {
 
 namespace jkx {
 
+void UpdateCampaignRoutes( ) {
+	if ( gameLocal.GameState( ) != GAMESTATE_ACTIVE ) {
+		return;
+	}
+	if ( gameLocal.gameTitle == GAME_JK2 ) {
+		jk2::InitWaypoints( );
+	} else if ( gameLocal.gameTitle == GAME_JK3 ) {
+		BuildWaypointsJK3( );
+	}
+	DecayRouteAlertsJK3( );
+}
+
 static bool InSafeRadiusJK3( const idVec3 &point, const wayNodeJK3_t &a, const wayNodeJK3_t &b, int edge ) {
 	const idVec3 relative = point - a.point;
 	if ( relative.LengthSqr( ) < Square( a.radius ) || ( point - b.point ).LengthSqr( ) < Square( b.radius ) ) {

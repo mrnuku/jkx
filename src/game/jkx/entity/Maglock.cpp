@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "Maglock.h"
-#include "../sp/Door.h"
+#include "../common/entity/Door.h"
 
 static const idEventDef EV_MaglockLink( "<maglockLink>" );
 

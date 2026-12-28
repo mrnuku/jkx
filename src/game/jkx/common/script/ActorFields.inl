@@ -3,7 +3,7 @@
 #include "../../ai/NPC.h"
 #include "../../sp/script/Orders.h"
 #include "../../sp/script/ScriptAnimation.h"
-#include "../../sp/script/ScriptRunner.h"
+#include "ScriptRunner.h"
 #include "../../sp/script/Relay.h"
 
 static bool ScriptHasFullName( const idEntity &owner ) {

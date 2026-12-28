@@ -709,7 +709,7 @@ private:
 
 #include "jkx/sp/script/CinematicSpawner.h"
 #include "jkx/sp/script/Relay.h"
-#include "jkx/sp/script/ScriptRunner.h"
+#include "jkx/common/script/ScriptRunner.h"
 
 bool TargetExcludedOnSkill( const idDict &args );
 

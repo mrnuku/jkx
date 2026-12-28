@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "ForceRanks.h"
-#include "ObjectiveState.h"
+#include "../../sp/script/ForceRanks.h"
+#include "../../sp/script/ObjectiveState.h"
 
 namespace jkx {
 // A computed SET names its channel only after both GETs on the receiver.

@@ -363,15 +363,7 @@ bool InSameRegionJK3( const idAI &actor, const idVec3 &target ) {
 		   ( start == goal || ( wayNodes[ start ].region && wayNodes[ start ].region == wayNodes[ goal ].region ) );
 }
 
-void UpdateCampaignRoutes( ) {
-	if ( gameLocal.GameState( ) != GAMESTATE_ACTIVE ) {
-		return;
-	}
-	if ( gameLocal.gameTitle == GAME_JK2 ) {
-		jk2::InitWaypoints( );
-	} else if ( gameLocal.gameTitle == GAME_JK3 ) {
-		BuildWaypointsJK3( );
-	}
+static void DecayRouteAlertsJK3( ) {
 	const int elapsed = gameLocal.time - lastDecay;
 	if ( elapsed < 50 ) {
 		return;

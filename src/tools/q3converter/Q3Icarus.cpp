@@ -3,7 +3,7 @@
 #include "Q3Icarus.h"
 #include "Q3Entities.h"
 #include "Q3Roff.h"
-#include "../../game/jkx/sp/script/BehaviorFields.h"
+#include "../../game/jkx/common/script/BehaviorFields.h"
 #include "../../game/jkx/sp/script/Equipment.h"
 #include "../../game/jkx/jk3sp/script/MissionFailure.h"
 #include "../../framework/GameDirPolicy.h"

@@ -5635,3 +5635,7 @@ All four g_active DoImpact paths use the incoming direction for a brush with no 
 ### CL5 shared breakable callbacks
 
 [BreakablePainBehavior](../../src/game/jkx/common/entity/BreakableCallbacks.cpp "BreakablePainBehavior") honors an explicitly cleared pain binding. [BreakableBehavior](../../src/game/jkx/common/entity/BreakableCallbacks.cpp "BreakableBehavior") resolves the function on the receiving model. Campaign brushes and models, mounts, emplacements and Academy Siege retain their original target and activator choices, debounce and removal checks. The Siege caller gates execution to Academy authority. Siege pain sends the actor target before the callback. Siege use runs the callback before activating a use-only target. Check cleared callbacks, nonactor hits and save continuation at CL11. See 30cc663d06, 5047c164c1 and 121445e0df.
+
+### CL9 door trigger ownership
+
+DoorTrigger looks up primary then secondary receivers in the same instance. Maglock links can find a disabled receiver in either campaign and Academy MP. Only the campaign passability test requires an active trigger. See 9cc4f92c25 and b3fe14737d.

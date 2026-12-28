@@ -4,7 +4,7 @@
 #include "../../../Projectile.h"
 #include "../../vehicle/Emplaced.h"
 #include "ScriptRunner.h"
-#include "TargetName.h"
+#include "../../sp/script/TargetName.h"
 #include "../../entity/TargetActions.h"
 #include "../../entity/TargetPolicy.h"
 
@@ -184,7 +184,7 @@ void jkxScriptRunner::Event_Run( idEntity *activator ) {
 		return;
 	}
 	spawnArgs.SetInt( "count", count );
-	const bool	world	  = spawnArgs.GetBool( "world_spawn" );
+	const bool	world = spawnArgs.GetBool( "world_spawn" );
 	const idStr name =
 		jkx::RunnerCallback( spawnArgs.GetBool( "script_use_override" ), useScriptSelection,
 							 spawnArgs.GetString( "function" ), spawnArgs.GetString( "alternate_use_script" ) );
