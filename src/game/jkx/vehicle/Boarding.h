@@ -2,6 +2,11 @@
 #include "../GameVariant.h"
 
 namespace jkx {
+// EjectAll compiles direct rider damage only in the arena game.
+constexpr bool KillEjectedRiderJK3( bool multiplayer, bool immediate, bool killRiderOnDeath ) {
+	return multiplayer && ( immediate || killRiderOnDeath );
+}
+
 // PM_VehicleViewAngles leaves a zero pair alone and skips an axis if
 // either bound is -1. A passenger does not inherit the pilot's limits.
 constexpr float PilotPitchJK3MP( bool pilot, float limit, float pitch ) {

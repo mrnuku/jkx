@@ -1,5 +1,9 @@
 #include "src/game/jkx/ai/Steering.h"
 #include "src/game/jkx/jk3mp/ai/Steering.h"
+static_assert( jkx::DoorTriggerAllowsJK3MP( false, false, 1 ) );
+static_assert( jkx::DoorTriggerAllowsJK3MP( true, true, 0 ) );
+static_assert( !jkx::DoorTriggerAllowsJK3MP( true, true, 1 ) );
+static_assert( !jkx::DoorTriggerAllowsJK3MP( true, false, 0 ) );
 
 namespace {
 static_assert( jkx::NPCSpeedJK3MP( true, false, 300, 90 ) == 390.0f );

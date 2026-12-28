@@ -1,6 +1,11 @@
 #pragma once
 
 namespace jkx {
+// G_FindDoorTrigger may find no owner. Only a present, inactive trigger vetoes passage.
+constexpr bool DoorTriggerAllowsJK3MP( bool present, bool enabled, int locks ) {
+	return !present || ( enabled && locks <= 0 );
+}
+
 constexpr float FlightProjectionJK3MP( float along, float lengthSquared ) {
 	return along <= 0 || lengthSquared <= 0 ? 0 : along >= lengthSquared ? 1 : along / lengthSquared;
 }

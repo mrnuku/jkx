@@ -1,4 +1,5 @@
 #include "Infantry.h"
+#include "../../mp/vehicle/ArenaEmplaced.h"
 #include "Sniper.h"
 #include "../../ai/Attack.h"
 #include "../../ai/FollowerAim.inl"
@@ -184,13 +185,15 @@ static void BlockedShotJK3MP( jkxNPC &actor, idEntity *hit ) {
 // NPC_combat's ShootThink consumes the command before NPC_CheckAttackScript
 // or ClientThink. Never retry a whole burst because FireWeapon failed to
 // spawn a projectile, or spend a burst count per pellet.
-static void ConsumeBurstJK3MP( idDict &args, infantryBurstMP_t burst ) {
+static void ConsumeBurstJK3MP( idDict &args, infantryBurstMP_t burst, bool emplaced = false ) {
 	const int remaining = args.GetInt( "burstCount" );
 	const int roll =
 		burst.maximum && !remaining ? jk2::RandomInteger( gameLocal.random, burst.maximum - burst.minimum + 1 ) : 0;
 	const arenaShotTiming_t timing = ArenaShotTimingJK3MP( burst, remaining, roll, gameLocal.time );
 	args.SetInt( "burstCount", timing.count );
-	args.SetInt( "shotTime", timing.shotTime );
+	args.SetInt( "shotTime", emplaced
+								 ? EmplacedShotTimeJK3MP( timing, burst, gameLocal.time, g_npcspskill.GetInteger( ) )
+								 : timing.shotTime );
 	args.SetInt( "attackDebounceTime", timing.attackDebounceTime );
 }
 
@@ -211,6 +214,80 @@ static void RecoverRocketJK3MP( idDict &args, bool fett, bool clear ) {
 }
 
 } // namespace jkx
+
+bool jkxNPC::EmplacedBehaviorJK3MP( ) {
+	idEntityPtr<idEntity> ref;
+	ref.SetSpawnId( spawnArgs.GetInt( "emplaced" ) );
+	idEntity *entity = ref.GetEntity( );
+	if ( !entity || !entity->IsType( jkxArenaEmplaced::Type ) ) {
+		spawnArgs.Delete( "emplaced" );
+		spawnArgs.Delete( "emplacedIndex" );
+		return false;
+	}
+	jkxArenaEmplaced &gun = *static_cast<jkxArenaEmplaced *>( entity );
+	const int		  now = gameLocal.time;
+	if ( move.fl.moving ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	const bool hurt	  = painTime > now;
+	const bool forced = spawnArgs.GetBool( "force_fire" );
+	idAngles   view	  = gun.CurrentAim( );
+	idEntity  *target = !hurt && CheckEnemyJK3MP( false ) ? GetEnemy( ) : NULL;
+	bool	   clear  = false;
+	if ( !hurt && !target ) {
+		if ( !jk2::RandomInteger( gameLocal.random, 31 ) ) {
+			view.yaw += jk2::RandomInteger( gameLocal.random, 181 ) - 90;
+		}
+		if ( !jk2::RandomInteger( gameLocal.random, 31 ) ) {
+			view.pitch = jk2::RandomInteger( gameLocal.random, 41 ) - 20;
+		}
+	} else if ( target ) {
+		const idVec3 eyes = jk2::ActorHeadSpot( *this );
+		const idVec3 spot = jkx::ArenaSenseOrigin( *target );
+		if ( jkx::ClearSightJK3MP( *this, *target, eyes, spot, 3 ) ||
+			 ( target->IsType( idActor::Type ) &&
+			   jkx::ClearSightJK3MP( *this, *target, eyes, jk2::ActorHeadSpot( static_cast<idActor &>( *target ) ),
+									 3 ) ) ) {
+			const idVec3 muzzle = gun.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 46 );
+			trace_t		 trace;
+			jkx::ShotEntityJK3MP( *this, trace, muzzle, *target, jkx::weapon_t::WP_NONE );
+			idEntity *hit = trace.fraction < 1 && trace.c.entityNum >= 0 && trace.c.entityNum < ENTITYNUM_WORLD
+								? gameLocal.entities[ trace.c.entityNum ]
+								: NULL;
+			// Raven permits a damageable obstruction (glass or another gun).
+			clear = hit == target || ( hit && hit->fl.takedamage );
+			if ( clear ) {
+				jkx::InfantryAimJK3MP( spawnArgs, 2, now, g_npcspskill.GetInteger( ) );
+				spawnArgs.SetVector( "enemyLastSeenLocation", spot );
+			}
+			view = ( spot - muzzle ).ToAngles( );
+		}
+	}
+	view = gun.Aim( view.Normalize180( ) );
+	if ( !hurt ) {
+		TurnToward( view.yaw );
+	}
+	idEntity  *opponent = target && target->IsType( idAI::Type ) ? static_cast<idAI *>( target )->GetEnemy( ) : NULL;
+	const bool duel		= opponent && jkx::DuelFireJK3MP( true, jkxWeaponFire::Equipped( *target ),
+														  jkxWeaponFire::Equipped( *opponent ) );
+	const bool attack	= now >= spawnArgs.GetInt( "shotTime" ) &&
+						  jkx::EmplacedAttackJK3MP( hurt, forced, clear, spawnArgs.GetBool( "dontFire" ), duel,
+													target && jkx::ProtectedTargetJK3MP( *this, *target ) );
+	if ( attack ) {
+		// Academy emplaced_gun_use swaps ps.weapon directly. It does not
+		// call NPC_ChangeWeapon or make the chair the NPC's parent.
+		const int skill = spawnArgs.GetInt( "burstSkill" );
+		jkx::ConsumeBurstJK3MP(
+			spawnArgs,
+			jkx::InfantryBurstJK3MP( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "burstAlternate" ), skill ),
+			true );
+		CheckAttackScript( );
+		if ( !ref.GetEntity( ) || health <= 0 ) {
+			return true;
+		}
+	}
+	return gun.CommandNPC( *this, view, attack );
+}
 
 bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );

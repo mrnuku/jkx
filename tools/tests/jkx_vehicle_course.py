@@ -1200,17 +1200,21 @@ def run(q4, family, restore, destroy, hud, fire, turbo=False):
             raise RuntimeError(f"Unstable flat-lane hover {cruise}")
     print(family, [line for line in log.splitlines() if "openq4_viewReport:" in line or "mount " in line][-6:])
     if destroy:
-        fatal = family == "walker"  # ATST_vehicle.veh explicitly sets killRiderOnDeath.
         events = re.findall(r"mount (\d+) ride destroyed occupied=(\d+)", log)
         releases = re.findall(r"mount (\d+) ride released force=(\d+)", log)
         if len(events) != 1 or events[0][1] != "0" or releases != [(events[0][0], "1")]:
             raise RuntimeError(f"Check forced ejection before destruction {releases} {events}")
+        # EjectAll leaves campaign pilots alive even when killRiderOnDeath is set.
+        ejected = re.findall(r"mountEject (\d+) ride health=(-?\d+) noRagTime=-1", log)
+        if len(ejected) != 1 or ejected[0][0] != events[0][0] or int(ejected[0][1]) <= 0:
+            raise RuntimeError(f"Check pilot before explosion {ejected} {events}")
         explosions = re.findall(r"Playing effect: effects/jk3/ships/(\w+) at ", log)
         expected = "ship_explosion2" if family in ("walker", "red", "cin") else "swoop_explosion"
         if explosions != ([] if animal else [expected]):
             raise RuntimeError(f"Incorrect destruction effect sequence {explosions}")
         final = log.split("openq4_viewReport:")[-1]
-        if ("weapon none" if fatal else "weapon weapon_saber") not in final:
+        # The walker still has a separate 1000-damage, 400-unit blast.
+        if ("weapon none" if family == "walker" else "weapon weapon_saber") not in final:
             raise RuntimeError(f"Unexpected rider outcome {events} {final[:160]}")
         # Animals die immediately. Campaign armor failure rolls one deadline
         # even across a reload, independently of the arena profile delay.

@@ -15,6 +15,8 @@ bool UnlockedDoorJK3MP( idEntity *obstacle ) {
 	const char *name = door.spawnArgs.GetString( "source_targetname" );
 	if ( !*name ) {
 		return !door.IsLocked( ) && !door.health && !door.spawnArgs.GetBool( "inactive" ) &&
+			   DoorTriggerAllowsJK3MP( door.HasDoorTrigger( ), door.DoorTriggerEnabled( ),
+									   door.spawnArgs.GetInt( "triggerLockCount" ) ) &&
 			   !door.spawnArgs.GetBool( "player_use_brush" ) && !door.spawnArgs.GetBool( "force_activate" );
 	}
 	// G_EntIsUnlockedDoor only recognizes an active trigger_multiple in

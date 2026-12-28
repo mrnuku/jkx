@@ -2,6 +2,7 @@
 #include "../../../Weapon.h"
 #include "../../../Projectile.h"
 #include "../Player.h"
+#include "../../ai/NPC.h"
 #include "../../jk3mp/BrushDamage.h"
 #include "../../jk3mp/Dispenser.h"
 #include "ArenaEmplaced.h"
@@ -66,15 +67,41 @@ bool jkxArenaEmplaced::OccupiedBy( const jkxMultiplayerPlayer &player ) const {
 		   player.GetInstance( ) == GetInstance( );
 }
 
-static idVec3 EmplacedPlayerOrigin( const jkxMultiplayerPlayer &player ) {
+static idVec3 EmplacedPlayerOrigin( const idActor &player ) {
 	idVec3 origin = player.GetPhysics( )->GetOrigin( );
 	origin.z += player.GetPhysics( )->GetBounds( )[ 0 ].z + 24;
 	return origin;
 }
 
 void jkxArenaEmplaced::Event_Use( idEntity *activator ) {
-	if ( !gameLocal.isServer || health <= 0 || occupant.GetEntity( ) || !activator ||
-		 !activator->IsType( jkxMultiplayerPlayer::Type ) || activator->GetInstance( ) != GetInstance( ) ) {
+	if ( !gameLocal.isServer || health <= 0 || occupant.GetEntity( ) || npc.GetEntity( ) || !activator ||
+		 activator->GetInstance( ) != GetInstance( ) ) {
+		return;
+	}
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && activator->IsType( jkxNPC::Type ) ) {
+		jkxNPC		&actor	  = *static_cast<jkxNPC *>( activator );
+		idVec3		 toGun	  = GetPhysics( )->GetOrigin( ) - EmplacedPlayerOrigin( actor );
+		const float	 z		  = -toGun.z;
+		const float	 distance = toGun.Normalize( );
+		const idVec3 forward  = baseAngles.ToForward( );
+		idVec3		 eyes;
+		idMat3		 axis;
+		actor.GetViewPos( eyes, axis );
+		if ( actor.health <= 0 || actor.IsHidden( ) || actor.IsInVehicle( ) || actor.spawnArgs.GetInt( "emplaced" ) ||
+			 !jkx::EmplacedUseMP( true, gameLocal.time, actor.spawnArgs.GetInt( "emplacedTime" ), false,
+								  actor.spawnArgs.GetInt( "forceHandExtend" ) != 0, actor.IsCrouching( ), z, distance,
+								  axis[ 0 ] * forward, toGun * forward ) ) {
+			return;
+		}
+		npc			 = &actor;
+		ownerSpawnId = npc.GetSpawnId( );
+		actor.spawnArgs.SetInt( "emplaced", gameLocal.GetSpawnId( this ) );
+		actor.spawnArgs.SetInt( "emplacedIndex", entityNumber );
+		nextShot = gameLocal.time;
+		aim		 = Aim( axis.ToAngles( ) );
+		return;
+	}
+	if ( !activator->IsType( jkxMultiplayerPlayer::Type ) ) {
 		return;
 	}
 	jkxMultiplayerPlayer &player = *static_cast<jkxMultiplayerPlayer *>( activator );
@@ -133,7 +160,14 @@ bool jkxArenaEmplaced::TryHeal( idPlayer &actor ) {
 }
 
 void jkxArenaEmplaced::Release( ) {
-	jkxMultiplayerPlayer *player = occupant.GetEntity( );
+	jkxNPC *actor = npc.GetEntity( );
+	if ( actor && actor->spawnArgs.GetInt( "emplaced" ) == gameLocal.GetSpawnId( this ) ) {
+		actor->spawnArgs.Delete( "emplaced" );
+		actor->spawnArgs.Delete( "emplacedIndex" );
+		actor->spawnArgs.SetInt( "emplacedTime", gameLocal.time + 1000 );
+	}
+	npc							   = NULL;
+	jkxMultiplayerPlayer *player   = occupant.GetEntity( );
 	const bool			  sameLife = player && ownerLife == player->predicted.life;
 	if ( player && player->emplaced.GetEntity( ) == this ) {
 		player->emplaced = NULL;
@@ -154,6 +188,14 @@ void jkxArenaEmplaced::Release( ) {
 }
 
 void jkxArenaEmplaced::UpdateUser( ) {
+	if ( jkxNPC *actor = npc.GetEntity( ) ) {
+		if ( actor->health <= 0 || health <= 0 || actor->IsHidden( ) || actor->GetInstance( ) != GetInstance( ) ||
+			 actor->spawnArgs.GetInt( "emplaced" ) != gameLocal.GetSpawnId( this ) ||
+			 ( GetPhysics( )->GetOrigin( ) - EmplacedPlayerOrigin( *actor ) ).LengthSqr( ) > 64 * 64 ) {
+			Release( );
+		}
+		return;
+	}
 	jkxMultiplayerPlayer *player = occupant.GetEntity( );
 	if ( !player || !OccupiedBy( *player ) || player->health <= 0 || player->spectating || player->noclip ||
 		 player->emplaced.GetEntity( ) != this || player->IsJediMasterMP( ) || health <= 0 ||
@@ -220,10 +262,26 @@ void jkxArenaEmplaced::Command( jkxMultiplayerPlayer &player, usercmd_t &cmd ) {
 		return;
 	}
 	nextShot = jkx::EmplacedNextShotMP( gameLocal.time, nextShot, gameLocal.GetMSec( ) );
-	Fire( player );
+	Fire( player, player.viewAngles );
 }
 
-void jkxArenaEmplaced::Fire( jkxMultiplayerPlayer &player ) {
+bool jkxArenaEmplaced::CommandNPC( jkxNPC &actor, const idAngles &view, bool attack ) {
+	if ( !gameLocal.isServer || npc.GetEntity( ) != &actor ) {
+		return false;
+	}
+	UpdateUser( );
+	if ( npc.GetEntity( ) != &actor ) {
+		return false;
+	}
+	aim = Aim( view );
+	if ( attack && nextShot <= gameLocal.time && !gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
+		nextShot = jkx::EmplacedNextShotMP( gameLocal.time, nextShot, gameLocal.GetMSec( ) );
+		Fire( actor, aim );
+	}
+	return true;
+}
+
+void jkxArenaEmplaced::Fire( idActor &actor, const idAngles &view ) {
 	const bool	academy = GetGameTitle( ) == jkx::GAME_JK3;
 	const char *def		= spawnArgs.GetString( academy ? "def_projectile_jk3" : "def_projectile" );
 	idDict		args;
@@ -238,7 +296,7 @@ void jkxArenaEmplaced::Fire( jkxMultiplayerPlayer &player ) {
 		return;
 	}
 	idVec3 right;
-	player.viewAngles.ToVectors( NULL, &right, NULL );
+	view.ToVectors( NULL, &right, NULL );
 	idVec3 muzzle = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 46 );
 	const int flash	 = jkx::EmplacedFlashMP( rightBarrel );
 	muzzle += right * jkx::EmplacedOffsetMP( rightBarrel );
@@ -247,9 +305,11 @@ void jkxArenaEmplaced::Fire( jkxMultiplayerPlayer &player ) {
 	// alt to primary before weapon dispatch, so neither adds alt spread.
 	const idVec3  dir  = aim.ToForward( );
 	idProjectile *bolt = static_cast<idProjectile *>( shot );
-	bolt->Create( this, muzzle, dir, NULL, &player );
+	bolt->Create( this, muzzle, dir, NULL, &actor );
 	bolt->Launch( muzzle, dir, vec3_origin, 0, 1.0f );
-	player.BreakSpawnProtection( );
+	if ( actor.IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer &>( actor ).BreakSpawnProtection( );
+	}
 	StartSound( "snd_fire", SND_CHANNEL_ANY, 0, true, NULL );
 	if ( academy ) {
 		StartRecoil( gameLocal.time );
@@ -258,7 +318,7 @@ void jkxArenaEmplaced::Fire( jkxMultiplayerPlayer &player ) {
 	MuzzleFlash( flash, muzzle, dir );
 	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_EMPLACED shot gun=%d slot=%d life=%d time=%d side=%d yaw=%.2f pitch=%.2f\n",
-						  entityNumber, player.entityNumber, ownerLife, gameLocal.time, int( rightBarrel ), aim.yaw,
+						  entityNumber, actor.entityNumber, ownerLife, gameLocal.time, int( rightBarrel ), aim.yaw,
 						  aim.pitch );
 	}
 }
@@ -443,6 +503,10 @@ bool jkxArenaEmplaced::ClientStale( ) {
 void jkxArenaEmplaced::ResolveUser( ) {
 	idEntityPtr<idEntity> ref;
 	idEntity			 *candidate = ownerSpawnId && ref.SetSpawnId( ownerSpawnId ) ? ref.GetEntity( ) : NULL;
+	if ( candidate && candidate->IsType( jkxNPC::Type ) && GetGameTitle( ) == jkx::GAME_JK3 ) {
+		// Only the server runs NPC commands. The client already has the capped barrel angles.
+		return;
+	}
 	if ( candidate && candidate->IsType( jkxMultiplayerPlayer::Type ) ) {
 		jkxMultiplayerPlayer *player = static_cast<jkxMultiplayerPlayer *>( candidate );
 		if ( !player->IsJediMasterMP( ) &&

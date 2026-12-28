@@ -122,6 +122,37 @@ void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
 	}
 }
 
+void jkxMount::ReleaseThrownPilotJK3SP( idActor &pilot, bool bound ) {
+	pilot.spawnArgs.Delete( "throwPilotUntil" );
+	pilot.spawnArgs.Delete( "throwPilotDriver" );
+	if ( bound ) {
+		pilot.Unbind( );
+	}
+	pilot.GetPhysics( )->SetContents( pilot.spawnArgs.GetInt( "throwPilotContents" ) );
+	pilot.spawnArgs.Delete( "throwPilotContents" );
+}
+
+void jkxMount::EjectOldPilotJK3SP( ) {
+	// EjectAll visits the old pilot after the current pilot, before radius
+	// damage. The temporary joint binding is saved with the throwee.
+	for ( idEntity *part = GetNextTeamEntity( ); part; part = part->GetNextTeamEntity( ) ) {
+		if ( part->GetBindMaster( ) != this || !part->IsType( jkxNPC::Type ) ||
+			 !part->spawnArgs.FindKey( "throwPilotUntil" ) ) {
+			continue;
+		}
+		idActor	  *pilot = static_cast<idActor *>( part );
+		idVec3	   origin;
+		idMat3	   axis;
+		const bool clear = FindRiderExitPoint( 0, origin, axis, pilot );
+		ReleaseThrownPilotJK3SP( *pilot, true );
+		if ( clear ) {
+			pilot->GetPhysics( )->SetOrigin( origin );
+			pilot->GetPhysics( )->SetAxis( axis );
+		}
+		return;
+	}
+}
+
 void jkxMount::AbandonSpeeder( idActor *rider, const idVec3 &velocity ) {
 	if ( HasDrivers( ) || health <= 0 || EventIsPosted( &EV_MountDeathUpdate ) ||
 		 idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {

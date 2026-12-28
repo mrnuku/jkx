@@ -74,6 +74,7 @@ public:
 	}
 	int AddDriver( int position, idActor *driver ) override;
 	bool FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const override;
+	static void ReleaseThrownPilotJK3SP( idActor &pilot, bool bound );
 	bool RemoveDriver( int position, bool force = false ) override;
 	void GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) override;
 	void Think( ) override;
@@ -83,6 +84,8 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
+	bool FindRiderExitPoint( int pos, idVec3 &origin, idMat3 &axis, const idActor *displaced ) const;
+	void EjectOldPilotJK3SP( );
 	enum {
 		EVENT_HULL_SHIELD = rvVehicleAnimated::EVENT_MAXEVENTS,
 		EVENT_HULL_DISINTEGRATE,

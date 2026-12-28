@@ -219,13 +219,17 @@ void jkxMount::SetWalkerHatch( bool open ) {
 }
 
 bool jkxMount::FindClearExitPoint( int pos, idVec3 &origin, idMat3 &axis ) const {
+	return FindRiderExitPoint( pos, origin, axis, NULL );
+}
+
+bool jkxMount::FindRiderExitPoint( int pos, idVec3 &origin, idMat3 &axis, const idActor *displaced ) const {
 	const bool	walker = ConfiguredWalker( );
 	const char *kind   = spawnArgs.GetString( "veh_type" );
 	const bool	exposed =
 		GetGameTitle( ) == jkx::GAME_JK3 && ( !idStr::Icmp( kind, "VH_SPEEDER" ) || !idStr::Icmp( kind, "VH_ANIMAL" ) );
 	if ( ( pos == 0 && ( walker || exposed ) ) || Fighter( ) ) {
 		const rvVehiclePosition *seat  = GetPosition( pos );
-		const idActor			*pilot = seat ? seat->GetDriver( ) : NULL;
+		const idActor			*pilot = displaced ? displaced : seat ? seat->GetDriver( ) : NULL;
 		if ( !pilot ) {
 			return false;
 		}
@@ -2062,18 +2066,36 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 	StopSound( SND_CHANNEL_BODY3, false );
 	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
 		// Destruction must finish the exit before rvVehicle::Killed visits the seat.
+		const bool campaign = !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3;
 		for ( int i = GetNumPositions( ) - 1; i >= 0; --i ) {
 			idActor *driver = GetPosition( i )->GetDriver( );
 			if ( !driver ) {
 				continue;
 			}
+			if ( campaign && i == 0 ) {
+				// DeathUpdate suppresses ragdoll on the current pilot only.
+				driver->spawnArgs.SetInt( "noRagTime", -1 );
+				spawnArgs.Delete( "boardingUntil" );
+				spawnArgs.Delete( "boardingVelocity" );
+			}
 			OnExit( );
 			driver->CancelEvents( &AI_PostExitVehicle );
 			driver->ProcessEvent( &AI_PostExitVehicle, true );
+			// Raven's EjectAll rider suicide is QAGAME-only. Campaign
+			// occupants remain exposed to the ordinary blast below.
 			// If forced exit failed, native destruction still owns that seat.
-			if ( !GetPosition( i )->IsOccupied( ) && ( immediate || spawnArgs.GetBool( "veh_killRiderOnDeath" ) ) ) {
+			if ( !GetPosition( i )->IsOccupied( ) &&
+				 jkx::KillEjectedRiderJK3( gameLocal.isMultiplayer, immediate,
+										   spawnArgs.GetBool( "veh_killRiderOnDeath" ) ) ) {
 				driver->StopSound( SND_CHANNEL_VOICE, false );
 				driver->Damage( credit, credit, vec3_origin, "damage_mount_suicide", 1.0f, INVALID_JOINT );
+			}
+			if ( campaign && i == 0 ) {
+				if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+					gameLocal.Printf( "mountEject %d %s health=%d noRagTime=%d\n", gameLocal.time, GetName( ),
+									  driver->health, driver->spawnArgs.GetInt( "noRagTime" ) );
+				}
+				EjectOldPilotJK3SP( );
 			}
 		}
 	}

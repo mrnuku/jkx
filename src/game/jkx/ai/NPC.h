@@ -499,6 +499,7 @@ protected:
 	void NavigationFireJK3MP( );
 	bool UpdateRetreatJK3MP( );
 	bool InfantryBehaviorJK3MP( );
+	bool EmplacedBehaviorJK3MP( );
 	void SniperBehaviorJK3MP( );
 	bool SpecialistPointJK3MP( idEntity &target );
 	void SpecialistPatrolJK3MP( bool sniper );

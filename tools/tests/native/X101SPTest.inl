@@ -1,4 +1,5 @@
 #include "../../../src/game/jkx/vehicle/EmplacedControl.h"
+#include "../../../src/game/jkx/vehicle/Boarding.h"
 #include "../../../src/game/jkx/jk3sp/vehicle/Transfer.h"
 
 static_assert( jkx::EmplacedLookPercent( false, false, true, 0 ) == 25 );
@@ -13,3 +14,7 @@ static_assert( jkx::EmplacedPitchSP( false, 20 ) == 20 );
 static_assert( jkx::TransferDriverJK3( 127, 127, true ) );
 static_assert( !jkx::TransferDriverJK3( 127, 126, true ) );
 static_assert( !jkx::TransferDriverJK3( 0, 0, false ) );
+static_assert( !jkx::KillEjectedRiderJK3( false, false, true ) );
+static_assert( jkx::KillEjectedRiderJK3( true, false, true ) );
+static_assert( jkx::KillEjectedRiderJK3( true, true, false ) );
+static_assert( !jkx::KillEjectedRiderJK3( true, false, false ) );

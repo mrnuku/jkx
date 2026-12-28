@@ -10,6 +10,16 @@ static_assert( jkx::InfantryLaneJK3MP( jkx::weapon_t::WP_BLASTER_PISTOL ) == 0 )
 static_assert( jkx::InfantryChestJK3MP( 40, false ) == 8 );
 static_assert( jkx::InfantryChestJK3MP( 40, true ) == 0 );
 static_assert( jkx::DuelFireJK3MP( true, jkx::weapon_t::WP_SABER, jkx::weapon_t::WP_SABER ) );
+static_assert( !jkx::EmplacedAttackJK3MP( true, true, true, false, false, false ) );
+static_assert( jkx::EmplacedAttackJK3MP( false, true, false, true, true, false ) );
+static_assert( !jkx::EmplacedAttackJK3MP( false, true, true, false, false, true ) );
+static_assert( !jkx::EmplacedAttackJK3MP( false, false, true, false, true, false ) );
+static_assert( !jkx::EmplacedAttackJK3MP( false, false, true, true, false, false ) );
+static_assert( jkx::EmplacedAttackJK3MP( false, false, true, false, false, false ) );
+static_assert( jkx::EmplacedShotTimeJK3MP( { 1, 100, 800 }, { 1, 1, 700 }, 100, 0 ) == 450 );
+static_assert( jkx::EmplacedShotTimeJK3MP( { 1, 100, 800 }, { 1, 1, 700 }, 100, 1 ) == 400 );
+static_assert( jkx::EmplacedShotTimeJK3MP( { 1, 100, 800 }, { 1, 1, 700 }, 100, 2 ) == 300 );
+static_assert( jkx::EmplacedShotTimeJK3MP( { 0, 800, 800 }, { 1, 1, 700 }, 100, 2 ) == 800 );
 static_assert( !jkx::DuelFireJK3MP( false, jkx::weapon_t::WP_SABER, jkx::weapon_t::WP_SABER ) );
 static_assert( !jkx::DuelFireJK3MP( true, jkx::weapon_t::WP_SABER, jkx::weapon_t::WP_BLASTER ) );
 static_assert( !jkx::SearchFiresJK3MP( true, false ) );

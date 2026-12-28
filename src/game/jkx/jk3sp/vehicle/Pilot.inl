@@ -558,18 +558,13 @@ bool jkxNPC::PilotThrown( ) {
 	// of the displaced pilot's combat target. Older saves have only the seat.
 	const int  boarder = spawnArgs.FindKey( "throwPilotDriver" ) ? spawnArgs.GetInt( "throwPilotDriver" ) : current;
 	const bool active  = jkx::TransferDriverJK3( boarder, current, driver != NULL ) && driver->health > 0 &&
-						 ride->health > 0 && health > 0 && !aifl.scripted && !gameLocal.inCinematic;
+						 !ride->spawnArgs.GetBool( "vehDestroyed" ) && health > 0 && !aifl.scripted &&
+						 !gameLocal.inCinematic;
 	if ( active && gameLocal.time < spawnArgs.GetInt( "throwPilotUntil" ) ) {
 		idAnimatedEntity::Think( );
 		return true;
 	}
-	spawnArgs.Delete( "throwPilotUntil" );
-	spawnArgs.Delete( "throwPilotDriver" );
-	if ( ride ) {
-		Unbind( );
-	}
-	GetPhysics( )->SetContents( spawnArgs.GetInt( "throwPilotContents" ) );
-	spawnArgs.Delete( "throwPilotContents" );
+	jkxMount::ReleaseThrownPilotJK3SP( *this, ride != NULL );
 	if ( !active ) {
 		return false;
 	}

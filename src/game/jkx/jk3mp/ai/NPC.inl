@@ -1408,10 +1408,14 @@ void jkxNPC::ThinkJK3MP( ) {
 			allied && UsesDefaultBehavior( ) &&
 			jkx::FollowDefaultJK3MP( GetLeader( ) != NULL, GetEnemy( ) != NULL, move.goalEntity.GetEntity( ) != NULL,
 									 move.goalEntity.GetEntity( ) == GetLeader( ), aifl.scripted );
-		if ( !aifl.scripted && !CinematicOrder( ) && role == jkx::specialistMP_t::Default &&
-			 jkx::JediDestroyerJK3MP( jkx::ForceClass( *this, "reborn" ),
-									  jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_MELEE,
-									  !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "cultist_destroyer" ) ) ) {
+		const bool emplaced =
+			!aifl.scripted && !CinematicOrder( ) && spawnArgs.GetInt( "emplaced" ) && EmplacedBehaviorJK3MP( );
+		if ( emplaced ) {
+			// The gun owns this command before class, equipment and team dispatch.
+		} else if ( !aifl.scripted && !CinematicOrder( ) && role == jkx::specialistMP_t::Default &&
+					jkx::JediDestroyerJK3MP(
+						jkx::ForceClass( *this, "reborn" ), jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_MELEE,
+						!idStr::Icmp( spawnArgs.GetString( "npc_type" ), "cultist_destroyer" ) ) ) {
 			JediDestroyerJK3MP( );
 		} else if ( !aifl.scripted && role == jkx::specialistMP_t::Seeker &&
 					jkx::IsProbeOrder( spawnArgs.GetString( "behavior" ) ) ) {
@@ -1512,9 +1516,9 @@ void jkxNPC::ThinkJK3MP( ) {
 		// NPC_RunBehavior calls NPC_CheckCharmed after the default team
 		// branch. Wampa, Jedi, forced march and enemy/neutral dispatch
 		// return earlier and must not gain a new expiry path.
-		const bool checkCharm = !classFirst && !ForcedMarch( ) && !CinematicOrder( ) &&
-								role == jkx::specialistMP_t::Default &&
-								jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player;
+		const bool checkCharm = emplaced || ( !classFirst && !ForcedMarch( ) && !CinematicOrder( ) &&
+											  role == jkx::specialistMP_t::Default &&
+											  jkx::ArenaNPCSide( *this ) == jkx::npcTeamMP_t::Player );
 		if ( jkx::CharmExpiredJK3MP( spawnArgs.GetInt( "charmUntil" ), gameLocal.time, checkCharm ) ) {
 			spawnArgs.Set( "npc_team", spawnArgs.GetString( "charmPreviousSide" ) );
 			spawnArgs.Set( "npc_enemy_team", spawnArgs.GetString( "charmPreviousEnemy" ) );

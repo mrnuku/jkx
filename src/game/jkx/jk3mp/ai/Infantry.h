@@ -185,6 +185,13 @@ constexpr arenaShotTiming_t ArenaShotTimingJK3MP( infantryBurstMP_t burst, int r
 	return { count, count ? now : now + burst.spacing, now + burst.spacing };
 }
 
+constexpr int EmplacedShotTimeJK3MP( arenaShotTiming_t timing, infantryBurstMP_t burst, int now, int skill ) {
+	return burst.maximum && timing.shotTime == now ? now + ( skill == 0	  ? 350
+															 : skill == 1 ? 300
+																		  : 200 )
+												   : timing.shotTime;
+}
+
 constexpr float InfantryChestJK3MP( float maximum, bool walker ) {
 	return walker ? 0.0f : maximum * 0.2f;
 }
@@ -200,6 +207,13 @@ constexpr int AdjustAimJK3MP( int previous, int change, int aim ) {
 
 constexpr bool DuelFireJK3MP( bool fighting, weapon_t target, weapon_t opponent ) {
 	return fighting && target == weapon_t::WP_SABER && opponent == weapon_t::WP_SABER;
+}
+
+// NPC_BSEmplaced issues SCF_FIRE_WEAPON before the line and duel checks.
+// The final NPC_ExecuteBState protection veto still applies to that command.
+constexpr bool EmplacedAttackJK3MP( bool hurt, bool forced, bool clear, bool dontFire, bool duel,
+									bool protectedTarget ) {
+	return !hurt && !protectedTarget && ( forced || ( clear && !dontFire && !duel ) );
 }
 
 constexpr bool SearchFiresJK3MP( bool temporary, bool invalidWaypoint ) {

@@ -3,6 +3,7 @@
 #include "EmplacedPolicy.h"
 
 class jkxMultiplayerPlayer;
+class jkxNPC;
 
 class jkxArenaEmplaced : public idAnimatedEntity {
 public:
@@ -31,6 +32,11 @@ public:
 	}
 	void Release( );
 	void Command( jkxMultiplayerPlayer &player, usercmd_t &cmd );
+	bool CommandNPC( jkxNPC &actor, const idAngles &view, bool attack );
+
+	idAngles CurrentAim( ) const {
+		return aim;
+	}
 	idAngles Aim( const idAngles &view ) const;
 
 private:
@@ -47,7 +53,8 @@ private:
 	void UpdateAppearance( );
 	void ClearWarningMP( );
 	void PresentWarningMP( );
-	void Fire( jkxMultiplayerPlayer &player );
+	void Fire( idActor &actor, const idAngles &view );
+	idEntityPtr<jkxNPC>				  npc;
 	idEntityPtr<jkxMultiplayerPlayer> occupant;
 	int								  ownerLife	   = 0;
 	int								  ownerSpawnId = 0;

@@ -1585,3 +1585,13 @@ Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 i
 Outcast SP fly_xwing selects FLY_VEHICLE through the player, separate from NPC FLY_NORMAL. PilotXWingJK2SP owns entry, side-gun reserve, a generation-checked visual ship and exit. MovePlayer selects FlyMove before normal locomotion with command throttle, steering, friction and gravity below cruise. Native SlideMove retains hull collision. Camera, bank and main versus rocket requests follow the same pilot. The command cannot select Academy or MP. Check toggle, obstruction, water, weapon charge, camera, death and mid-flight reload. No fighter HUD or general vehicle parity claim.
 
 Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.
+
+## XC7 conditional worlds and operators
+
+Academy SP g_vehicles.c EjectAll and DeathUpdate clear boarding and release the current pilot before the displaced pilot and radius damage. Preserve the throw binding through saves and use the displaced actor's own hull at release. The QAGAME forced kill is absent from the SP translation unit. Normal throw timing remains under Animate until death actually runs.
+
+The SP attachment finding assumed a live droid. In d71d53e8 and OpenJK the SP slot is cleared and serialized but no SP producer sets it. Only codemp/game/NPC_spawn.c creates the attached droid. SpawnDroidJK3MP retains that responsibility. The release Academy MP NPC.c also disables autonomous AT-ST dispatch. OpenJK enables pursuit without a gun grant. Keep idle, patrol, hunt and facing without inventing shots. Both Outcast paths retain their existing walker decisions.
+
+Outcast SP fly_xwing uses the staged x_wing.lwo and jk2_data_wp_atst_side without first running a flyby. This is a standalone cheat command, independent of the Academy fighter seat.
+
+See [batch checks](jkx-sourcemap-qualification.md#xc7-conditional-worlds-and-operators).
