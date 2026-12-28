@@ -62,6 +62,20 @@ private:
 	static bool				clientSessionSeen;	// a client or demo session ran in this load
 };
 extern idCVar	developer;
+extern idCVar	d_ai;
+extern idCVar	d_icarus;
+extern idCVar	d_animation;
+extern idCVar	d_weapon;
+extern idCVar	d_force;
+extern idCVar	d_physics;
+extern idCVar	d_world;
+
+namespace jkx {
+// A category can enable its own diagnostics without enabling developer privileges.
+inline bool LogEnabled( const idCVar &category, int level = 2 ) {
+	return Max( developer.GetInteger( ), category.GetInteger( ) ) >= level;
+}
+}
 
 extern idCVar	g_cinematic;
 extern idCVar	g_cinematicMaxSkipTime;

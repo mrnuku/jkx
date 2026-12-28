@@ -4186,7 +4186,9 @@ static void Session_DevMap_f( const idCmdArgs &args ) {
 		return;
 	}
 
-	cvarSystem->SetCVarBool( "developer", true );
+	if ( cvarSystem->GetCVarInteger( "developer" ) < 1 ) {
+		cvarSystem->SetCVarInteger( "developer", 1 );
+	}
 	sessLocal.StartNewGame( map, true, entityFilter.c_str() );
 }
 

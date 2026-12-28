@@ -332,7 +332,23 @@ idCVar hud_localClock(				"hud_localClock",			"0",			CVAR_GAME | CVAR_ARCHIVE | 
 // openQ4 END
 
 // change anytime vars
-idCVar developer(					"developer",				"0",			CVAR_GAME | CVAR_BOOL, "" );
+idCVar developer( "developer", "0", CVAR_GAME | CVAR_INTEGER,
+				  "developer mode and logging (0 off, 1 normal, 2 verbose, 3 trace)", 0, 3,
+				  idCmdSystem::ArgCompletion_Integer<0, 3> );
+idCVar d_ai( "d_ai", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "JKX AI logging level", 0, 3,
+			 idCmdSystem::ArgCompletion_Integer<0, 3> );
+idCVar d_icarus( "d_icarus", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "JKX ICARUS logging level", 0, 3,
+				 idCmdSystem::ArgCompletion_Integer<0, 3> );
+idCVar d_animation( "d_animation", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "JKX animation logging level", 0, 3,
+					idCmdSystem::ArgCompletion_Integer<0, 3> );
+idCVar d_weapon( "d_weapon", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "JKX weapon logging level", 0, 3,
+				 idCmdSystem::ArgCompletion_Integer<0, 3> );
+idCVar d_force( "d_force", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "JKX Force logging level", 0, 3,
+				idCmdSystem::ArgCompletion_Integer<0, 3> );
+idCVar d_physics( "d_physics", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "JKX physics logging level", 0, 3,
+				  idCmdSystem::ArgCompletion_Integer<0, 3> );
+idCVar d_world( "d_world", "0", CVAR_GAME | CVAR_INTEGER | CVAR_NOCHEAT, "JKX world logging level", 0, 3,
+				idCmdSystem::ArgCompletion_Integer<0, 3> );
 
 idCVar g_forceModel(				"g_forceModel",				"",			CVAR_GAME | CVAR_ARCHIVE, "Locally forces all players to this model in non-team gameplay modes.  See g_forceStroggModel, g_forceMarineModel.  listModels to list available models", idCmdSystem::ArgCompletion_ForceModel );
 idCVar g_forceStroggModel(			"g_forceStroggModel",		"",			CVAR_GAME | CVAR_ARCHIVE, "Locally forces Strogg team players to this model in team gameplay modes.  See g_forceModel.  listModels to list available models", idCmdSystem::ArgCompletion_ForceModelStrogg );

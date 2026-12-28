@@ -84,7 +84,9 @@ idCVar *					idCVar::staticVars = NULL;
 // state is shared. Definitions must match the engine's exactly (Common.cpp /
 // DeclManager.cpp).
 // Statically linked, the engine's own definitions are already in the binary.
-idCVar com_developer( "developer", "0", CVAR_BOOL|CVAR_SYSTEM|CVAR_NOCHEAT, "developer mode" );
+idCVar com_developer( "developer", "0", CVAR_INTEGER | CVAR_SYSTEM | CVAR_NOCHEAT,
+					  "developer mode and logging (0 off, 1 normal, 2 verbose, 3 trace)", 0, 3,
+					  idCmdSystem::ArgCompletion_Integer<0, 3> );
 idCVar com_purgeAll( "com_purgeAll", "0", CVAR_BOOL | CVAR_ARCHIVE | CVAR_SYSTEM, "purge everything between level loads" );
 idCVar com_makingBuild( "com_makingBuild", "0", CVAR_BOOL | CVAR_SYSTEM, "1 when making a build" );
 idCVar com_SingleDeclFile( "com_SingleDeclFile", "0", CVAR_SYSTEM | CVAR_BOOL, "load decls from a packed single .decls file instead of scanning loose decl folders" );
