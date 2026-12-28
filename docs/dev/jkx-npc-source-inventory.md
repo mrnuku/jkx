@@ -4925,6 +4925,8 @@ Additional variants reviewed against `2909bd671`
 
 ### Implementation npc-use-response
 
+CL1 traced `jkxNPC::Respond` to `ResponseCue` in `sp/ai/UseResponse.h` (dabaff27bb). Both campaigns and Academy MP use the speaker-specific random sequence. Academy campaign Jawa chatter excludes the arena. Arena droids play chatter directly while other replies use the server voice event. Preserve the override and debounce gates when moving this helper. The historical spawn finding below predates this path.
+
 [Respond to direct player use](#scope-npc-use-response)
 
 - **JK2SP, JK3SP** · partial · `npc.use-response.sp.owner1` · `src/game/ai/AI.cpp:idAI::Activate`. Actor activation dispatches actor_use_function and returns before ordinary activation. Default character responses outside scripted uses remain incomplete.

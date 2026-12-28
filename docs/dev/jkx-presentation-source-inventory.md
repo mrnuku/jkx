@@ -6261,6 +6261,8 @@ Additional variants reviewed against `2909bd671`
 
 [Indicate an available interaction](#scope-presentation-use-hint)
 
+CL1 traced the Academy campaign Classic use hint through `UseHintJK3SP` to `jkxSecurityViewCamera::HasNextCamera` (d3528dcae2). The query rejects a missing, self or wrong-class next target. It runs before the private-camera crosshair return. Keep query eligibility separate from whether the HUD ultimately draws the icon. Outcast shares the camera class.
+
 - **JK3SP** · partial · `presentation.use-hint.sp.owner1` · `src/game/Player.cpp:idPlayer::UpdateFocus`. A visible player_use_brush can win a flush world collision check. SetFocus issues showCrossUsable to the cursor. Exact Academy icon gates remain open.
 
 ### Implementation presentation-vehicle-brackets

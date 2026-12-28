@@ -114,14 +114,14 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 10,053 indexed functions under `src/game/jkx/`, 5,767 have an owner or block link. Reverse triage covers 1,631 functions, including 1,158 without those links. 3,128 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 10,053 indexed functions under `src/game/jkx/`, 5,767 have an owner or block link. Reverse triage covers 1,633 functions, including 1,160 without those links. 3,126 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 2525 | 570 | 341 | 93 | 0 | 195 | 0 |
+| JK2SP | 2525 | 571 | 341 | 93 | 0 | 196 | 0 |
 | JK2MP | 2070 | 254 | 118 | 15 | 0 | 80 | 0 |
-| JK3SP | 3206 | 754 | 357 | 91 | 0 | 229 | 0 |
-| JK3MP | 3554 | 300 | 127 | 19 | 0 | 96 | 0 |
+| JK3SP | 3206 | 756 | 357 | 91 | 0 | 231 | 0 |
+| JK3MP | 3554 | 301 | 127 | 19 | 0 | 97 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -136,18 +136,18 @@ Each independent JKX proposal has one retail scope decision per variant. A sourc
 | JK3SP | 74 | 7 | 0 | — |
 | JK3MP | 53 | 28 | 0 | — |
 
-Across titles, 1,044 functions supply JKX decisions, 464 support them, 112 involve mixed policy and 11 need further investigation. Pending entries without a known variant contribute only to the overall count. Linked functions can also have reverse findings.
+Across titles, 1,046 functions supply JKX decisions, 464 support them, 112 involve mixed policy and 11 need further investigation. Pending entries without a known variant contribute only to the overall count. Linked functions can also have reverse findings.
 
-JKX decisions touch 298 registered responsibilities and 0 proposals outside the scored register. Each row counts distinct JKX decision functions. Proposal names use the subsystem prefix in the first column.
+JKX decisions touch 300 registered responsibilities and 0 proposals outside the scored register. Each row counts distinct JKX decision functions. Proposal names use the subsystem prefix in the first column.
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP | Pending proposals |
 |---|---:|---:|---:|---:|---|
 | player | 21 | 17 | 36 | 18 | — |
 | combat | 15 | 0 | 15 | 0 | — |
 | world | 27 | 4 | 7 | 5 | — |
-| presentation | 24 | 17 | 26 | 16 | — |
+| presentation | 24 | 17 | 27 | 16 | — |
 | systems | 5 | 4 | 6 | 4 | — |
-| npc | 108 | 2 | 159 | 2 | — |
+| npc | 109 | 2 | 160 | 3 | — |
 | jedi | 66 | 0 | 85 | 0 | — |
 | saber | 150 | 52 | 172 | 61 | — |
 | weapon | 65 | 64 | 75 | 70 | — |

@@ -2092,7 +2092,7 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Gameplay cleanup campaign
 
-**CL0 complete under JKX-R05. CL1 file review next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
+**CL0 and CL1 intake complete under JKX-R05. CL2 liveness review next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
 
 #### Cleanup baseline
 
@@ -2111,6 +2111,14 @@ Count original ranges separately from their replacements. Track new files and fi
 The audit found 10,020 named definitions. Rebuild duplicate leads from comment-free bodies of at least 30 tokens, matching fragments of at least 80 tokens and identifier-normalized bodies of at least 40 tokens. Record changes in parser coverage or sampling separately. These thresholds guide discovery only.
 
 Start fixture review with `TraceSaberSweep`, `SpecialDamageWindow`, `ForwardSpecialMP` and `InfantryScoutJK3MP`. Check the `chargeMeUp` random draw and `legacy_crystal_scale` event before removing writes. Preserve formatted reads such as `enemyLaggedPos%d` and fixture keys such as `turret_shots` and `saber_rendered`.
+
+#### CL1 discovery handoff
+
+Schema 6 revision 637 adds `ResponseCue` and `HasNextCamera` to reverse discovery. Revision 638 preserves the 58 blocked and 117 inactive verdicts. The copyright pass reopened 165 consumer checks in 106 responsibilities. All 133 affected files matched the previously recorded hashes at `4d619c3fff` and differed only by copyright notices and adjacent blank lines. Consumer bindings were unchanged. The explicit dependency review left zero pending checks.
+
+The [file review](../jkx-cleanup-review.md) accounts for 355/355 paths. Shared, SP and MP reviewers traced 156, 91 and 108 files respectively. The primary roles are 198 decision leads, 141 declarations and 16 support files. After two verified reverse additions, 43 files have some reverse evidence. Of the 198 decision leads, 165 lack even a reverse anchor. These file-level discovery records still require decision-level comparison before placement or credit.
+
+Carry the leads with the owning batch. CL4 checks common weapon charge reconciliation. CL5 checks the campaign breakable interface used by Siege. CL6 checks the camera and dialogue consumers. CL7 checks inherited MP saber flight and route contracts. CL8 checks the Academy concussion weapon across modes. CL9 checks the remaining paths against original and current callers. Track all 233 crossings and 2,140 broader placements separately until disposition. No gameplay outcomes changed at intake.
 
 #### Cleanup milestones
 
