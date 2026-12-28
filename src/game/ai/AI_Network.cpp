@@ -69,7 +69,9 @@ static void TraceArenaPose( const idAI &actor, idAnimator &animator, const char 
 	static poseTrace_t samples[ MAX_GENTITIES ] = { };
 	poseTrace_t		  &sample					= samples[ actor.entityNumber ];
 	const int		   spawn					= gameLocal.GetSpawnId( &actor );
-	if ( !snap && spawn == sample.spawn && sample.time <= gameLocal.time && gameLocal.time - sample.time < 250 ) {
+	const bool		   contacts					= actor.spawnArgs.GetBool( "trace_foot_contacts" );
+	if ( !snap && spawn == sample.spawn && sample.time <= gameLocal.time &&
+		 gameLocal.time - sample.time < ( contacts ? 64 : 250 ) ) {
 		return;
 	}
 	sample.spawn		= spawn;
@@ -85,6 +87,27 @@ static void TraceArenaPose( const idAI &actor, idAnimator &animator, const char 
 						  role, actor.entityNumber, spawn, actor.GetName( ), actor.spawnArgs.GetString( "npc_type" ),
 						  actor.spawnArgs.GetString( "model" ), gameLocal.time, origin.x, origin.y, origin.z, yaw, i,
 						  blend->AnimFullName( ), blend->GetStartTime( ), blend->GetFrameNumber( gameLocal.time ) );
+		if ( !contacts || snap || aiNetAnimChannels[ i ] != ANIMCHANNEL_LEGS ) {
+			continue;
+		}
+		for ( int side = 0; side < 2; ++side ) {
+			const jointHandle_t joint = animator.GetJointHandle( side ? "rtalus" : "ltalus" );
+			idVec3				local;
+			idMat3				axis;
+			if ( joint == INVALID_JOINT || !animator.GetJointTransform( joint, gameLocal.time, local, axis ) ) {
+				continue;
+			}
+			const idVec3 foot = origin + local * idAngles( 0, yaw, 0 ).ToMat3( );
+			trace_t		 floor;
+			gameLocal.TracePoint( &actor, floor, foot + idVec3( 0, 0, 12 ), foot - idVec3( 0, 0, 48 ),
+								  CONTENTS_SOLID | CONTENTS_IKCLIP, &actor );
+			gameLocal.Printf( "JKX_NPC_CONTACT role=%s entity=%d spawn=%d time=%d anim=%s start=%d offset=%d rate=%.8f "
+							  "phase=%d side=%d ankle=%.3f,%.3f,%.3f support=%d floor=%.3f\n",
+							  role, actor.entityNumber, spawn, gameLocal.time, blend->AnimFullName( ),
+							  blend->GetStartTime( ), blend->GetCycleOffset( ), blend->GetPlaybackRate( ),
+							  blend->AnimTime( gameLocal.time ), side, foot.x, foot.y, foot.z, floor.fraction < 1.0f,
+							  floor.endpos.z );
+		}
 	}
 }
 
@@ -145,6 +168,7 @@ void idAI::InitNetworkState( void ) {
 	for ( int i = 0; i < NET_ANIM_CHANNELS; i++ ) {
 		netAnims[ i ].anim = 0;
 		netAnims[ i ].startTime = 0;
+		netAnims[ i ].cycleOffset = 0;
 		netAnims[ i ].rate = 1.0f;
 		netAnims[ i ].cycle = false;
 		appliedNetAnims[ i ] = netAnims[ i ];
@@ -776,6 +800,11 @@ void idAI::ApplyHordeMarkerOverlay( void ) {
 	UpdateStatusOverlay();
 }
 
+static bool NetworkCycleOffset( const idAI &actor, int channel, bool cycle ) {
+	return jkx::SendCycleOffsetJK3MP( actor.IsType( jkxNPC::Type ) && actor.GetGameTitle( ) == jkx::GAME_JK3,
+									  channel == ANIMCHANNEL_TORSO || channel == ANIMCHANNEL_LEGS, cycle );
+}
+
 static bool ArenaCycleJK3MP( const idAI &actor, int channel, const idAnim *clip ) {
 	return ( channel == ANIMCHANNEL_LEGS || channel == ANIMCHANNEL_TORSO ) && actor.IsType( jkxNPC::Type ) &&
 		   actor.GetGameTitle( ) == jkx::GAME_JK3 && clip && !clip->GetAnimFlags( ).random_cycle_start &&
@@ -823,12 +852,11 @@ void idAI::WriteToSnapshot( idBitMsgDelta &msg ) const {
 			continue;
 		}
 		msg.WriteBits( blend->GetCycleCount() < 0 ? 1 : 0, 1 );
-		int start = blend->GetStartTime( );
-		if ( blend->GetCycleCount( ) < 0 && ArenaCycleJK3MP( *this, aiNetAnimChannels[ i ], blend->Anim( ) ) ) {
-			start = jkx::CycleOriginJK3MP( start, blend->AnimTime( start ), blend->GetPlaybackRate( ) );
+		msg.WriteLong( blend->GetStartTime( ) );
+		msg.WriteFloat( blend->GetPlaybackRate( ) );
+		if ( NetworkCycleOffset( *this, aiNetAnimChannels[ i ], blend->GetCycleCount( ) < 0 ) ) {
+			msg.WriteLong( blend->GetCycleOffset( ) );
 		}
-		msg.WriteLong( start );
-		msg.WriteFloat( blend->GetPlaybackRate() );
 	}
 }
 
@@ -849,6 +877,7 @@ void idAI::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 
 	for ( int i = 0; i < NET_ANIM_CHANNELS; i++ ) {
 		netAnimState_t &state = netAnims[ i ];
+		state.cycleOffset	  = 0;
 		state.anim = msg.ReadBits( AI_NET_ANIM_BITS );
 		if ( state.anim == 0 ) {
 			state.cycle = false;
@@ -859,6 +888,9 @@ void idAI::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		state.cycle = msg.ReadBits( 1 ) != 0;
 		state.startTime = msg.ReadLong();
 		state.rate = msg.ReadFloat();
+		if ( NetworkCycleOffset( *this, aiNetAnimChannels[ i ], state.cycle ) ) {
+			state.cycleOffset = msg.ReadLong( );
+		}
 		if ( !( state.rate > 0.0f ) || state.rate > 16.0f ) {
 			state.rate = 1.0f;
 		}
@@ -989,10 +1021,10 @@ void idAI::ApplyNetworkAnimations( bool snap ) {
 			// late snapshot joins the animation where the server already is
 			const int start = Min( want.startTime, gameLocal.time );
 			const bool arenaCycle = want.cycle && ArenaCycleJK3MP( *this, channel, animator.GetAnim( want.anim ) );
-			const bool retimed	  = arenaCycle && want.rate != have.rate && want.anim == have.anim && have.cycle &&
-									animator.CurrentAnim( channel )->AnimNum( ) == want.anim;
 			const bool startedAnim =
-				!retimed && ( want.anim != have.anim || want.cycle != have.cycle || want.startTime != have.startTime );
+				arenaCycle ? !jkx::ResumeCycleJK3MP( want.anim, have.anim, animator.CurrentAnim( channel )->AnimNum( ),
+													 have.cycle, want.startTime, have.startTime )
+						   : want.anim != have.anim || want.cycle != have.cycle || want.startTime != have.startTime;
 			if ( startedAnim ) {
 				if ( want.cycle ) {
 					const int fade = IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( this )->GaitBlendTime(
@@ -1005,11 +1037,9 @@ void idAI::ApplyNetworkAnimations( bool snap ) {
 			}
 			idAnimBlend *current = animator.CurrentAnim( channel );
 			if ( current && arenaCycle ) {
-				// Don't cycle the same pose again when a Force power toggles.
-				// Install the rate at zero elapsed time so no client-local
-				// phase accumulates, even after a late join or a lost packet.
-				current->SetPlaybackRate( current->GetStartTime( ), want.rate );
-				current->SetStartTime( start );
+				// CG_SetLerpFrameAnimation preserves the stride on a speed change.
+				// Use the original server stamp even if it is ahead of this frame.
+				current->SetNetworkCycleTime( want.startTime, want.cycleOffset, want.rate );
 			} else if ( current != NULL && current->GetPlaybackRate( ) != want.rate ) {
 				current->SetPlaybackRate( startedAnim ? start : gameLocal.time, want.rate );
 			}

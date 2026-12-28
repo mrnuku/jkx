@@ -752,12 +752,14 @@ protected:
 
 	static const int		NET_ANIM_CHANNELS = 4;
 	struct netAnimState_t {
+		int					cycleOffset;
 		int					anim;
 		int					startTime;
 		float				rate;
 		bool				cycle;
 		bool				operator==( const netAnimState_t &other ) const {
-			return anim == other.anim && startTime == other.startTime && rate == other.rate && cycle == other.cycle;
+			return anim == other.anim && startTime == other.startTime && rate == other.rate && cycle == other.cycle &&
+				   cycleOffset == other.cycleOffset;
 		}
 		bool				operator!=( const netAnimState_t &other ) const { return !( *this == other ); }
 	};

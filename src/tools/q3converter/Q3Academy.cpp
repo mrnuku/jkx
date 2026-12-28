@@ -12,6 +12,7 @@
 #include "Q3Flyby.h"
 #include "Q3Arena.h"
 #include "Q3ArenaNPC.h"
+#include "Q3GestureSound.h"
 #include "Q3TargetPrint.h"
 #include "Q3Bsp.h"
 #include "Q3Entities.h"
@@ -2538,7 +2539,10 @@ static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animat
 		int	  n = cue.first;
 		for ( ; !cue.voice && n <= cue.last; ++n ) {
 			if ( !AnimationSample( assets, cue, n, source ) ) {
-				if ( !idStr::Icmp( model, "stormtrooper" ) && !cue.clip.Icmp( "BOTH_RIGHTHANDCHOPPEDOFF" ) ) {
+				idStr stem = cue.sample.Mid( 6, cue.sample.Length( ) - 6 );
+				stem.StripFileExtension( );
+				stem.Replace( "%d", "" );
+				if ( MissingGestureBank( false, model, cue.clip, cue.offset, stem, cue.first, cue.last ) ) {
 					common->Printf( "jkxQ3Convert: omitted optional %s %s event, missing %s sample %d\n", path.c_str( ),
 									cue.clip.c_str( ), cue.sample.c_str( ), n );
 					break;

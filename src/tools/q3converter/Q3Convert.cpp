@@ -58,6 +58,7 @@
 #include "Q3TargetPrint.h"
 #include "Q3HudMenu.h"
 #include "Q3ArenaNPC.h"
+#include "Q3GestureSound.h"
 #include "Q3NPCProfile.h"
 #include "Q3Loading.h"
 #include "Q3PickupText.h"
@@ -11234,8 +11235,9 @@ static void ExportJK2Cinematic3Actors( const char *base ) {
 // CG_ParseAnimationSounds resolves fixed model samples, including the character
 // directory in a death cue. Unlike Academy's * sounds these do not follow later
 // voice changes. Keep each variant range distinct even on a shared sample stem.
-static bool JK2AnimationSample( assetSet_t &assets, const char *actor, const idStr &sample, int first, int last,
-								int probability, idStr &shader, idDict *banks, idDict *sources ) {
+static bool JK2AnimationSample( assetSet_t &assets, const char *actor, const char *clip, int offset,
+								const idStr &sample, int first, int last, int probability, idStr &shader, idDict *banks,
+								idDict *sources ) {
 	char logical[ 512 ];
 	if ( !archiveView_t::Normalize( sample, logical ) || idStr::Cmpn( logical, "sound/", 6 ) ||
 		 ( !idStr::CheckExtension( logical, ".wav" ) && !idStr::CheckExtension( logical, ".mp3" ) ) ) {
@@ -11254,13 +11256,10 @@ static bool JK2AnimationSample( assetSet_t &assets, const char *actor, const idS
 		if ( !assets.Find( source, entry ) ) {
 			source.SetFileExtension( source.Right( 4 ) == ".wav" ? ".mp3" : ".wav" );
 			if ( !assets.Find( source, entry ) ) {
-				// Stormpilot, stormtrooper and swamptrooper all reference the
-				// same absent hand-loss bank. CG_PlayerAnimSounds skips it.
-				if ( ( stem == "chars/stormtrooper/bodyfall" && first == 1 && last == 2 ) ||
-					 ( !idStr::Icmp( actor, "shadowtrooper" ) && stem == "chars/shadowtrooper/misc/death" ) ) {
+				if ( MissingGestureBank( true, actor, clip, offset, stem, first, last ) ) {
 					if ( banks ) {
-						common->Printf( "jkxQ3Convert: omitted missing JK2 %s gesture bank %s (%d..%d)\n", actor,
-										stem.c_str( ), first, last );
+						common->Printf( "jkxQ3Convert: omitted missing JK2 %s gesture bank %s (%d..%d) at %s +%d\n",
+										actor, stem.c_str( ), first, last, clip, offset );
 					}
 					return true;
 				}
@@ -11376,7 +11375,8 @@ static bool ReadJK2AnimationSounds( const char *base, const char *actor, const c
 			command = va( "frame %d footstep\n", nativeFrame );
 		} else {
 			idStr shader;
-			if ( !JK2AnimationSample( assets, actor, sample, first, last, probability, shader, banks, sources ) ) {
+			if ( !JK2AnimationSample( assets, actor, token, int( frame ), sample, first, last, probability, shader,
+									  banks, sources ) ) {
 				return false;
 			}
 			if ( shader.IsEmpty( ) ) {
@@ -11448,7 +11448,7 @@ static void ExportJK2AnimationSounds( const char *base, bool victory ) {
 	if ( victory ) {
 		// G_Victory addresses Kyle's voice directly, outside animsounds.cfg.
 		idStr shader;
-		if ( !JK2AnimationSample( assets, "kyle", "sound/chars/kyle/misc/taunt1.wav", 0, 0, 0, shader, &banks,
+		if ( !JK2AnimationSample( assets, "kyle", "", 0, "sound/chars/kyle/misc/taunt1.wav", 0, 0, 0, shader, &banks,
 								  &sources ) ) {
 			return;
 		}

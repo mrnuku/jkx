@@ -13,6 +13,7 @@
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3ArenaNPC.h"
+#include "src/tools/q3converter/Q3GestureSound.h"
 #include "src/game/jkx/jk3sp/ai/StudentColor.h"
 #include "N18DroidTest.inl"
 
@@ -64,6 +65,29 @@ static void Check( bool condition, const char *message ) {
 
 #include "MissileTrailTest.inl"
 #include "SaberWristTest.inl"
+
+static void TestMissingGestureBanks( ) {
+	const char *hand	  = "BOTH_RIGHTHANDCHOPPEDOFF";
+	const char *fall	  = "chars/stormtrooper/bodyfall";
+	const char *death	  = "chars/shadowtrooper/misc/death";
+	const int	offsets[] = { 25, 64, 88, 100 };
+	for ( int offset : offsets ) {
+		Check( MissingGestureBank( true, "shadowtrooper", hand, offset, death, 1, 3 ) &&
+				   !MissingGestureBank( false, "shadowtrooper", hand, offset, death, 1, 3 ),
+			   "Shadowtrooper hand-loss exception escaped Outcast" );
+	}
+	for ( int outcast = 0; outcast <= 1; ++outcast ) {
+		Check( MissingGestureBank( outcast != 0, "stormtrooper", hand, 110, fall, 1, 2 ) &&
+				   !MissingGestureBank( outcast != 0, "stormtrooper", hand, 110, "chars/stormtrooper/bodyfall_trooper",
+										1, 4 ) &&
+				   !MissingGestureBank( outcast != 0, "stormtrooper", "BOTH_DEATH1", 110, fall, 1, 2 ),
+			   "Missing hand-loss samples must not suppress distinct death sounds" );
+	}
+	Check( MissingGestureBank( true, "stormpilot", hand, 110, fall, 1, 2 ) &&
+			   MissingGestureBank( true, "swamptrooper", hand, 110, fall, 1, 2 ) &&
+			   !MissingGestureBank( true, "shadowtrooper", hand, 110, death, 1, 3 ),
+		   "Wrong Outcast hand-loss actor or frame" );
+}
 
 static void PutInt( unsigned char *at, int value ) {
 	const uint32_t bits = uint32_t( value );
@@ -12311,6 +12335,7 @@ int main( int argc, char **argv ) {
 	TestDuelistSpawners( );
 	DroidProfileXL( );
 	Check( MouseXL( ), "Campaign mouse route and pain" );
+	TestMissingGestureBanks( );
 	TestArenaInfantry( );
 	TestGridSun( );
 	TestSourceGrid( );

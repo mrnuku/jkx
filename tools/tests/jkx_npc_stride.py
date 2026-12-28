@@ -8,7 +8,7 @@ import statistics
 from jkx_player_gait import PROFILE, ROOT, RUNTIME, native_run
 
 
-def trial(model, walk, lit):
+def trial(model, walk, lit, contacts=False):
     goal = "walkgoal" if walk else "rungoal"
     yield f"echo STRIDECASE_{model}_{goal}_{lit}"
     yield (f'spawn {model} name probe origin "1712 -1780 -62" angle 270 '
@@ -19,7 +19,9 @@ def trial(model, walk, lit):
         yield f"""script '$probe.jkxSetActor("SET_{field}", {value})'"""
     yield "waitMsec 200"
     yield f"""script '$probe.jkxStartNavGoal("{goal}")'"""
-    for _ in range(255):
+    for tick in range(255):
+        if contacts and tick in (48, 132):
+            yield f"""script '$probe.jkxSetActor("SET_CROUCHED", {int(tick == 48)})'"""
         yield "wait 1"
         yield "testMission probe"
         yield "testMission feet probe"
@@ -106,7 +108,20 @@ def stance_windows(frames):
               f"{len(gaps)} mesh samples, minimum clearance {clearance}")
 
 
-def measure(log, clip, speed, period):
+def measure(log, clip, speed, period, contacts=False):
+    if contacts:
+        frames = log.split("gaitBlend actor=probe ")[1:]
+        assert len(frames) == 255, len(frames)
+        poses = [re.search(r"legs=(\S+)", frame)[1] for frame in frames]
+        assert clip in poses[:48] and clip in poses[132:] and poses[-1] == "idle", poses
+        assert any("crouch" in pose.lower() for pose in poses[48:132]), poses
+        print(log.splitlines()[0])
+        stance_windows([(int(frame.split()[0].split("=")[1]), frame) for frame in frames])
+        for side in (1, 2):
+            gaps = [float(gap) for frame in frames[56:132:4] for gap in re.findall(
+                rf"footPlacement actor=probe side={side} .*?support=1 skin=1 gap=(\S+)", frame)]
+            assert gaps and min(gaps) >= 0, (side, gaps)
+        return
     blends = re.findall(r"gaitBlend actor=probe time=(\d+) legs=(\S+) weight=(\S+) torso=(\S+) weight=(\S+)", log)
     assert len(blends) == 255, len(blends)
     # Saber ignition can still own the initial idle blend. Check from the
@@ -155,6 +170,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("q4", type=Path, nargs="?")
     parser.add_argument("--replay", type=Path, help="measure a saved gaitlane.log without running the game")
+    parser.add_argument("--contacts", action="store_true", help="probe crouch entry, support and recovery")
     args = parser.parse_args()
     if not args.replay and not args.q4:
         parser.error("supply the game path or --replay LOG")
@@ -172,6 +188,8 @@ if __name__ == "__main__":
     # stride to the resulting speed. Turning that off must preserve travel.
     for model in ("luke", "academy_luke"):
         cases.append((model, False, False, "BOTH_RUN1", 200, 650))
+    if args.contacts:
+        cases = [case for case in cases if case[1] and case[0] in ("luke", "academy_luke", "academy_reborn_staff")]
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "g_autoSkipCinematics 1",
                 "devmap jk2/kejim_post", "waitMsec 6500", "notarget", "god", "remove q3_stormtrooper_349",
                 "remove q3_jan_347", "setviewpos 1560 -1850 30 0 310 0",
@@ -188,7 +206,7 @@ if __name__ == "__main__":
             model, walk, lit = case[:3]
             expected = f"{model}_{'walkgoal' if walk else 'rungoal'}_{lit}"
             assert segment.splitlines()[0].strip() == expected, expected
-            measure(segment, *case[3:])
+            measure(segment, *case[3:], contacts=args.contacts)
         raise SystemExit(0)
     with ExitStack() as stack:
         def config(name, lines):
@@ -200,7 +218,7 @@ if __name__ == "__main__":
         for i, case in enumerate(cases):
             if i == unscaled:
                 commands.append("g_noFootSlide 0")
-            commands.append("exec " + config(f"gaitcase{i}", trial(*case[:3])))
+            commands.append("exec " + config(f"gaitcase{i}", trial(*case[:3], contacts=args.contacts)))
         cfg = config("gaitlane", commands + ["reset g_noFootSlide", "quit"])
         (PROFILE / "gaitlane-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
@@ -210,4 +228,4 @@ if __name__ == "__main__":
                           "+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+exec", cfg], 480,
                          visible=True, render_api="vulkan")
     for case, segment in zip(cases, log.split("STRIDECASE_")[1:], strict=True):
-        measure(segment, *case[3:])
+        measure(segment, *case[3:], contacts=args.contacts)

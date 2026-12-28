@@ -3,14 +3,17 @@
 
 namespace {
 
-// At 1700 ms a walk started at 0 gains Speed without losing its
-// planted foot. At 2700 ms it has advanced 3400 animation ms.
-static_assert( jkx::CycleOriginJK3MP( 0, -1190, 1.7f ) == 700 );
-static_assert( jkx::CycleOriginJK3MP( 0, 700, 1.0f ) == -700 );
-static_assert( jkx::CycleOriginJK3MP( 120, 0, 1.3f ) == 120 );
-// Standard MD5 loops wrap the same offset before it reaches the wire.
-// A 625 ms run clock now resumes 75 ms into the cycle.
-static_assert( jkx::CycleOriginJK3MP( 0, 700 % 625, 1.0f ) == -75 );
+// Same animation and flip resume on a speed change. Joining PVS with
+// a missing leg clip and an intentional same-clip restart both reinstall.
+static_assert( jkx::SendCycleOffsetJK3MP( true, true, true ) );
+static_assert( !jkx::SendCycleOffsetJK3MP( false, true, true ) );
+static_assert( !jkx::SendCycleOffsetJK3MP( true, false, true ) );
+static_assert( !jkx::SendCycleOffsetJK3MP( true, true, false ) );
+static_assert( jkx::ResumeCycleJK3MP( 9, 9, 9, true, 100, 100 ) );
+static_assert( !jkx::ResumeCycleJK3MP( 9, 9, 0, true, 100, 100 ) );
+static_assert( !jkx::ResumeCycleJK3MP( 9, -1, 9, true, 100, 100 ) );
+static_assert( !jkx::ResumeCycleJK3MP( 9, 9, 9, true, 200, 100 ) );
+static_assert( !jkx::ResumeCycleJK3MP( 9, 9, 9, false, 100, 100 ) );
 
 bool CheckArenaGaitRate( ) {
 	return jkx::GaitRateJK3MP( "BOTH_WALKBACK_STAFF", false, false, true ) == 1.7f &&

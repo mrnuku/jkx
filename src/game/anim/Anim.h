@@ -602,7 +602,21 @@ public:
 	int							GetCycleCount( void ) const;
 	void						SetCycleCount( int count );
 	void						SetPlaybackRate( int currentTime, float newRate );
-	float						GetPlaybackRate( void ) const;
+	float GetPlaybackRate( void ) const;
+
+	int GetCycleOffset( ) const {
+		return timeOffset;
+	}
+
+	// A snapshot describes the original clock, not a local rate change.
+	// Retiming a loop must leave its current blend weights intact.
+	void SetNetworkCycleTime( int origin, int offset, float playbackRate ) {
+		starttime  = origin;
+		timeOffset = offset;
+		rate	   = playbackRate;
+		SetCycleCount( -1 );
+	}
+
 	void						SetStartTime( int startTime );
 	void						ShiftTime( int deltaMsec );
 	int							GetStartTime( void ) const;

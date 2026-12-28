@@ -209,7 +209,7 @@ def overlay(cleanup, scenario="default"):
             # Keep both combatants alive for the late peer without changing
             # their targeting, rank, attack timing or motion.
             angle = 0 if kind == "luke" else 180
-            facing = f'"angle" "{angle}"\n"npc_map_health" "20000"\n'
+            facing = f'"angle" "{angle}"\n"npc_map_health" "20000"\n"trace_foot_contacts" "1"\n'
         if scenario == "knockdown":
             # The Wampa's normal acquisition sees the nearest humanoid on the
             # pit floor. A wait order gives the victim no directional get-up

@@ -2,12 +2,16 @@
 
 namespace jkx {
 
-// The AI snapshot has a start time and a rate, but no phase offset.
-// AnimTime(start) gives the phase left by SetPlaybackRate, signed for
-// library loops and wrapped to one period for ordinary MD5 cycles.
-// Shift the transmitted origin, never the live pose.
-constexpr int CycleOriginJK3MP( int start, int phase, float rate ) {
-	return rate > 0.0f ? start - int( phase / rate ) : start;
+// A rate change can leave an offset which has no integral start time.
+// Preserve both pieces so a late observer agrees even at a frame boundary.
+// Layout depends only on the replicated class and channel, never on a
+// client's model library, visibility, or local animation selection.
+constexpr bool SendCycleOffsetJK3MP( bool academyNPC, bool bodyChannel, bool cycle ) {
+	return academyNPC && bodyChannel && cycle;
+}
+
+constexpr bool ResumeCycleJK3MP( int wanted, int previous, int playing, bool wasCycle, int start, int previousStart ) {
+	return wasCycle && wanted == previous && playing == wanted && start == previousStart;
 }
 
 // A slot may be recycled between acknowledged snapshots without leaving PVS.

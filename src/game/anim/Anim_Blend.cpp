@@ -1055,10 +1055,17 @@ void idAnim::CallFrameCommands( idEntity *ent, int from, int to, jkx::frameComma
 			}
 			// Only imported presentation cues have Raven's missed-frame
 			// window. Never drop gameplay callbacks or native Q4 commands.
-			if ( ravenActor && ( upperSound || upperEffect || lower || ( step && academyActor ) ) &&
-				 !jkx::AnimationCueFrame( from, to, frame, UsesAuthoredLoop( ) ) ) {
+			const int previous = owner.sampledStart ? 0 : from;
+			bool	  missed   = false;
+			if ( ravenActor && !academyActor && IsLibraryAnim( ) && command.type == FC_FOOTSTEP ) {
+				missed = !outcastSounds.Contact( previous, to, frame, UsesAuthoredLoop( ),
+												 cg_reliableAnimSounds.GetInteger( ) != 0 );
+			} else if ( ravenActor && ( upperSound || upperEffect || lower || ( step && academyActor ) ) ) {
+				missed = !jkx::AnimationCueFrame( previous, to, frame, UsesAuthoredLoop( ) );
+			}
+			if ( missed ) {
 				// idAI::FootStep also dispatches an independent server script.
-				if ( step && academyNPC && !replica ) {
+				if ( step && !replica && ent->IsType( idAI::Type ) ) {
 					idAI *actor = static_cast<idAI *>( ent );
 					actor->ExecScriptFunction( actor->funcs.footstep );
 				}

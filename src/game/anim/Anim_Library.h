@@ -102,6 +102,12 @@ struct outcastFrameSounds_t {
 		matched = true;
 		return true;
 	}
+
+	// JK2 animsounds.cfg boots are entries in the same lower sound list
+	// as clanks, even though conversion gives them a surface-aware command.
+	bool Contact( int from, int to, int key, bool looping, bool recover ) {
+		return AnimationCueFrame( from, to, key, looping ) && Match( false, key, to, recover );
+	}
 };
 
 // A model can add frame commands to a library clip without replacing

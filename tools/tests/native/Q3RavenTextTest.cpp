@@ -938,6 +938,51 @@ void TestRavenClip( ) {
 	};
 
 	sample_t sample;
+	// Drive the converted clip clock across two holds, a long catch-up and
+	// a loop. Cue IDs here are source offsets, not playback indices.
+	for ( bool reverseClip : { false, true } ) {
+		for ( bool outcast : { false, true } ) {
+			const int  times[]			= { 0, 0, 0, 100, 650, 750, 800, 816, 832, 900 };
+			const int  forward[]		= { 0, 2, 13, 15, 0, 2 };
+			const int  backward[]		= { 15, 13, 2, 0, 15, 13 };
+			const int *expected			= reverseClip ? backward : forward;
+			int		   cueByFrame[ 16 ] = { };
+			for ( int source : { 0, 2, 7, 13, 15 } ) {
+				cueByFrame[ reverseClip ? 15 - source : source ] = source + 1;
+			}
+			int count	  = 0;
+			int priorTime = -1;
+			for ( int elapsed : times ) {
+				jkx::SampleLibraryAnim( priorTime, 16, 20, 0, -1, sample );
+				const int previous = priorTime <= 0 ? -1 : sample.frame1;
+				jkx::SampleLibraryAnim( elapsed, 16, 20, 0, -1, sample );
+				const int				  current = sample.frame1;
+				jkx::outcastFrameSounds_t sounds;
+				for ( int key = previous; key != current; ) {
+					key = ( key + 1 ) % 16;
+					if ( key == 0 && jkx::RepeatedNpcStart( priorTime < 0 ? 0 : 1, 0, priorTime ) ) {
+						continue;
+					}
+					if ( !cueByFrame[ key ] ) {
+						continue;
+					}
+					if ( outcast ? sounds.Contact( previous, current, key, true, true )
+								 : jkx::AnimationCueFrame( previous, current, key, true ) ) {
+						Check( count < 6 && cueByFrame[ key ] - 1 == expected[ count ],
+							   "Crossed cue IDs must preserve the direction of the converted Raven range" );
+						++count;
+					}
+				}
+				priorTime = elapsed;
+			}
+			Check( count == 6, "Stall, reverse or wrap lost an authored cue or duplicated a held frame" );
+		}
+	}
+	jkx::outcastFrameSounds_t contacts;
+	Check( !contacts.Contact( 2, 13, 7, true, true ) && !contacts.Contact( 2, 13, 12, true, false ) &&
+			   contacts.Contact( 2, 13, 13, true, false ) && !contacts.Match( false, 13, 13, true ) &&
+			   contacts.Match( true, 13, 13, true ),
+		   "Outcast contacts obey reliable recovery and consume only the lower-body sound slot" );
 	Check( !jkx::RepeatedNpcStart( 99, 100, 0 ) && !jkx::RepeatedNpcStart( 100, 100, 0 ) &&
 			   jkx::RepeatedNpcStart( 116, 100, 0 ) && !jkx::RepeatedNpcStart( 200, 100, 1 ) &&
 			   !jkx::RepeatedNpcStart( 1100, 100, 1000 ),
