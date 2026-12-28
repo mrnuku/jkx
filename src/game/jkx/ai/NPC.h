@@ -234,6 +234,7 @@ public:
 	static bool CanPullWeapon( idActor &caster, idActor &receiver, int rank );
 	void ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, int rank );
 	int GaitBlendTime( int channel, const idAnim *next, int requested );
+	const char *CrouchClip( bool moving, bool backward = false );
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
 	bool ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull = true );
 	static idEntity *FindNavGoal( idEntity &owner, const char *goalName );

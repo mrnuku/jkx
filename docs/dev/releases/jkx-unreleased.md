@@ -2,6 +2,9 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer now opens on the Outcast or Academy title screen. Back from Play returns to the title.
+- Academy NPCs use their own animation sounds and crouching poses. Regenerate arena actors to pick up the new cues.
+- Kejim explosions now use the original effect timing and sound combinations. Regenerate the effects to see the changes.
 - Academy Classic multiplayer Profile now offers the portrait grid, custom character parts, team skins and single, dual or staff saber choices.
 - Classic Setup now lists installed engine mods and warns before leaving edited Video settings for Mods or Defaults. Refresh Classic control labels after upgrading. Original JK game binaries remain incompatible.
 - Academy speeders can swim and jump out at a clear ledge in deep water.

@@ -1886,3 +1886,9 @@ Runner graphs now dispatch linked sparks, blood sparks, shaft arcs and traced Ac
 ### XL428 Classic Setup and arena callbacks
 
 FxScheduler world-origin Sound stages retain independent burst, delay and cull decisions on export. Sound ranges follow snd_dma, 256 to 1506 for SP and Academy arena and 80 to 1330 in Outcast arena. Check Galak, Scepter, target beam, weather fizz, panel flash, emplaced destruction and turbo. Outcast MP detpack honors its 1200 cull and autoLOD. Academy MP ignores that field. Explicit client CHAN_WEAPON and trap channel ownership remain open.
+
+### XL430 Multiplayer titles and NPC cues
+
+Grounded NPC travel applies the duck cap after command scaling. Both Academy modes resolve the equipped crouch walks. Campaign holds BOTH_CROUCH1, arena uses BOTH_CROUCH1IDLE. Q4 owns collision and leg playback. Outcast retains its existing bindings and Outcast MP has no corresponding NPC path. Check 64 ms contact, boot clearance, reverse travel and remote playback.
+
+Academy arena NPCs resolve animation sound events by model folder. Stormtroopers inherit the skeleton bank by include. Cultists, Reborn and Tuskens use standalone banks with the existing locomotion slots preserved. The NPC path has no player corpse queue. Missing Outcast shadowtrooper death samples and Academy hand-loss impacts still need source assets and a clip playback check.

@@ -1,5 +1,14 @@
 #include "src/game/jkx/ai/Locomotion.h"
 
+static_assert( ArenaClipEquals( jkx::CrouchClipJK3( false, false, false ), "BOTH_CROUCH1" ) );
+static_assert( ArenaClipEquals( jkx::CrouchClipJK3( true, false, true ), "BOTH_CROUCH1IDLE" ) );
+static_assert( ArenaClipEquals( jkx::CrouchClipJK3( false, true, false ), "BOTH_CROUCH1WALK" ) );
+static_assert( ArenaClipEquals( jkx::CrouchClipJK3( true, true, true ), "BOTH_CROUCH1WALKBACK" ) );
+static_assert( jkx::DuckWishSpeed( 300, 300, true, true ) == 150 );
+static_assert( jkx::DuckWishSpeed( 60, 300, true, true ) == 60 );
+static_assert( jkx::DuckWishSpeed( 300, 300, false, true ) == 300 );
+static_assert( jkx::DuckWishSpeed( 300, 300, true, false ) == 300 );
+
 static_assert( jkx::CampaignGaitBlend( false, true, 64 ) == 100 );
 static_assert( jkx::CampaignGaitBlend( true, false, 64 ) == 100 );
 static_assert( jkx::CampaignGaitBlend( true, true, 64 ) == 0 );

@@ -393,7 +393,8 @@ void jkxNPC::JediGaitJK3MP( idVec3 &delta ) {
 		delta.Normalize( );
 		const int run =
 			jkx::RunSpeedJK3MP( spawnArgs.GetString( "npc_class" ), int( jkx::GaitSpeed( spawnArgs, true ) ) );
-		delta *= run * ( strength / 127.0f ) * MS2SEC( gameLocal.GetMSec( ) );
+		delta *= jkx::DuckWishSpeed( run * ( strength / 127.0f ), run, move.fl.crouching, physicsObj.OnGround( ) ) *
+				 MS2SEC( gameLocal.GetMSec( ) );
 	}
 }
 

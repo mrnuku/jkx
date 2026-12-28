@@ -2642,3 +2642,7 @@ Academy campaign PM_WaterMove and PM_CheckWaterJump now sample a forward ledge, 
 ### XL429 Academy Profile and flight
 
 Controlled SP flight now separates timed Academy possession from script and Outcast camera steering. Native physics still owns collision. Check pitch, water drag, gravity and release. Outcast X-wing control needs a vehicle owner for side guns, gravity and camera restoration.
+
+### XL430 Multiplayer titles and NPC cues
+
+Academy arena NPCs resolve animation sound events by model folder. Stormtroopers inherit the skeleton bank by include. Cultists, Reborn and Tuskens use standalone banks with the existing locomotion slots preserved. The NPC path has no player corpse queue. Missing Outcast shadowtrooper death samples and Academy hand-loss impacts still need source assets and a clip playback check.

@@ -1873,9 +1873,15 @@ bool idAI::EvaluateCombatPoint( idEntity &point, const idEntity &target, int &co
 	// Raven's authored marker lift and enemy-centered collection radius.
 	const idVec3 origin = point.GetPhysics( )->GetOrigin( ) + idVec3( 0.0f, 0.0f, 0.125f );
 	const bool	 duck	= ( point.spawnArgs.GetInt( "spawnflags" ) & 1 ) != 0;
-	if ( ( origin - target.GetPhysics( )->GetOrigin( ) ).LengthSqr( ) >= 512.0f * 512.0f ||
-		 ( duck && ( !HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) || !HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) ) ) {
+	if ( ( origin - target.GetPhysics( )->GetOrigin( ) ).LengthSqr( ) >= 512.0f * 512.0f ) {
 		return false;
+	}
+	if ( duck ) {
+		jkxNPC *npc = IsType( jkxNPC::Type ) ? static_cast<jkxNPC *>( this ) : NULL;
+		if ( npc ? !npc->CrouchClip( false ) || !npc->CrouchClip( true )
+				 : !HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) || !HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) {
+			return false;
+		}
 	}
 	idVec3 destination;
 	if ( !CombatPointDestination( point, destination ) ) {

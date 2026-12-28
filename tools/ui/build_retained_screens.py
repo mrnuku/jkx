@@ -5694,6 +5694,10 @@ def main() -> int:
     for name, out_path, doc_built, notices in touch_screens:
         documents[name] = with_notices(doc_built, touch=True) if notices else doc_built
         OUTPUTS[name] = out_path
+    # FULL is shared across documents. Hiding a local layer must never
+    # hide unrelated labels, images or whole pages generated before it.
+    if "display" in FULL:
+        raise ValueError("Shared FULL layout was given a display state")
     for document in documents.values():
         safe_frame(document)
         check_text_bindings(document)

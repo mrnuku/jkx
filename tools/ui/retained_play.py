@@ -1,7 +1,7 @@
 """Classic multiplayer.menu, rules.menu and quit.menu in the retained front end."""
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
                                     number, picture, typeface)
-from retained_jedi import _emblem, _logo_state, _creation
+from retained_jedi import ACADEMY_TITLE_ART, classic_name_field, _emblem, _logo_state, _creation
 from retained_join_game import _and, _eq, _ne, _not, _or, _s, _sel
 from retained_saves import PLACEHOLDER
 
@@ -24,10 +24,13 @@ def classic_play(doc, stock, returns):
     leaving = _s("play.leaving")
     page = _s("play.page")
     profile = _eq(page, 7)
+    title = _eq(page, -2)
+    landing = _and(title, _not(leaving))
+    ring = _and(academy, landing)
     playing = _eq(page, -1)
     moves = _eq(page, 5)
     demos = _eq(page, 6)
-    menu = _and(_not(leaving), _not(moves))
+    menu = _and(_not(ring), _and(_not(leaving), _not(moves)))
     panels = []
     hints = []
 
@@ -77,12 +80,21 @@ def classic_play(doc, stock, returns):
         panels.append(_emblem(doc, f"play-logo{i}", _and(visible, outcast), rect(*box)))
     for shader, box in (("menu2b", (-155, 50, 400, 400)), ("menu2br", (-95, 135, 400, 400)),
                         ("menu_line", (125, 136, 500, 4)), ("menu_blendbox", (150, 145, 450, 16))):
-        art(shader, shader, box, outcast, "jk2")
+        art(shader, shader, box, _and(outcast, _not(landing)) if shader == "menu_blendbox" else outcast, "jk2")
+
+    # The arena title uses the same movie and ring as campaign main.menu.
+    # Clearing the source releases the decoder when Play replaces this page.
+    movie = picture("arena-intro", "", {**rect(200, 144, 256, 256), "pointer-events": keyword("none")}, fit="fill")
+    doc.bind("arena-intro.movie", "arena-intro", "image", _sel(_and(visible, ring), "video/jk3/ja01.roq", ""))
+    put(movie, ring)
+    for shader, x, y, w, h in ACADEMY_TITLE_ART:
+        art("front-"+shader, shader, (x, y, w, h), ring, "jk3")
+    frame = _and(academy, _not(ring))
     for shader, box in (("main_centerblue", (156, 154, 320, 240)), ("menu_side_text", (0, 0, 160, 480)),
                         ("menu_side_text_right", (480, 0, 160, 480)), ("main_background", (0, 0, 640, 480)),
                         ("jediacademy", (107, 8, 428, 112)), ("menu_boxes_left", (0, 50, 320, 160)),
                         ("menu_boxes_right", (320, 50, 320, 160))):
-        art(shader, shader, box, _and(academy, _not(moves)) if shader in ("jediacademy", "menu_boxes_right") else academy, "jk3")
+        art(shader, shader, box, _and(frame, _not(moves)) if shader in ("jediacademy", "menu_boxes_right") else frame, "jk3")
     art("heading-glow", "menu_buttonback", (150, 162, 340, 20), _and(academy, playing), "jk3")
 
 
@@ -93,9 +105,9 @@ def classic_play(doc, stock, returns):
         doc.bind(name+".text", name, "text", value)
         return node
 
-    def button(tag, value, event, jo, ja, when, hint=None, size=18, selected=None, align="center"):
+    def button(tag, value, event, jo, ja, when, hint=None, size=18, selected=None, align="center", halo=None, echo=None):
         ident = "play-"+tag
-        glow = picture(ident+"-glow", "", {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
+        glow = picture(ident+"-glow", "", {**(halo or FULL), "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
         doc.bind(ident+".art", glow["id"], "image", _sel(_and(visible, when), _sel(academy,
                  "q4-decl/jk3/controls/menu_buttonback", "q4-decl/jk2/controls/menu_buttonback"), ""))
         prompt = ink(ident+"-ink", value, absolute(left=0, right=0, top=max(0, min(jo[3], ja[3])*.75-size/2-2),
@@ -104,26 +116,49 @@ def classic_play(doc, stock, returns):
         if selected:
             tint = [_sel(selected, 1, c) for c in tint]
         doc.bind(ident+".ink", prompt["id"], "color", tint)
-        states = doc.states(ident, {mode: [(glow["id"], "opacity", number(alpha))] for mode, alpha in
-                              (("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1))})
+        layers = [glow, prompt]
+        if echo:
+            # Academy deliberately kept the campaign New/Load captions
+            # underneath Play/Profile in ui/jamp/main.menu.
+            text, box = echo
+            shadow = ink(ident+"-echo", text, rect(*box), 14, (.02, 0, .33, 1))
+            shadow["properties"]["opacity"] = number(0)
+            layers.append(shadow)
+        styles = {}
+        for mode in ("default", "disabled", "hover", "focus", "pressed"):
+            opacity = number(0 if mode in ("default", "disabled") else 1)
+            styles[mode] = [(layer["id"], "opacity", opacity) for layer in layers if layer is not prompt]
+        states = doc.states(ident, styles)
         control = {"role": "button", "label": PLACEHOLDER, "states": states, "event": event}
         if hint:
             control["detail"] = 100+len(hints)
             hints.append(hint)
-        put(group(ident, geometry(ident, jo, ja), [glow, prompt], control=control), when)
+        put(group(ident, geometry(ident, jo, ja), layers, control=control), when)
 
     for action in ("multiplayerSetup", "multiplayerJoin", "multiplayerCreate", "multiplayerDemos", "back"):
         doc.events["play."+action] = [{"op": "action", "action": action}]
     doc.events["playView"] = [{"op": "setState", "values": {"play.extended": True}}, {"op": "focus", "control": "join"}]
-    doc.events["playBack"] = [{"op": "if", "condition": playing, "then": doc.events["play.back"],
+    doc.events["playBack"] = [{"op": "if", "condition": title, "then": doc.events["play.back"],
+                               "else": [{"op": "if", "condition": playing, "then": request("title"),
                                "else": [{"op": "if", "condition": _or(_eq(page, 0), demos), "then": request("play"),
-                                         "else": request("rules")}]}]
+                                         "else": request("rules")}]}]}]
     doc.events["playBack"] = [{"op":"if", "condition":profile, "then":request("play"),
                                "else":doc.events["playBack"]}]
     doc.events["onBack"] = [{"op": "if", "condition": _and(_s("play.classic"), _not(_s("setup.open"))),
         "then": [{"op": "if", "condition": _s("play.extended"),
                   "then": [{"op": "setState", "values": {"play.extended": False}}, {"op": "focus", "control": "play-view"}],
                   "else": [{"op": "call", "event": "playBack"}]}], "else": doc.events["onBack"]}]
+    put(label("arena-title", "#str_200002", {**rect(200, 120, 240, 24),
+              **typeface("profont", 21, 36, [.695, .760, .861, 1]), "text-align": keyword("center"),
+              "pointer-events": keyword("none")}), ring)
+    for tag, idx, action, box, dx, under, shadow in (
+        ("play", 0, click("play"), (36,212,130,24), -20, "#str_91210900", (0,-18,130,24)),
+        ("profile", 33, "play.multiplayerSetup", (36,310,130,24), -20, "#str_91209402", (0,-17,130,24)),
+        ("controls", 4, click("controls"), (441,212,160,24), -25, caption(4), (7,-18,146,24)),
+        ("setup", 6, click("settings"), (456,310,130,24), -40, caption(6), (0,-18,130,24)),
+    ):
+        button("front-"+tag, caption(idx), action, box, box, ring, caption(idx+1), 22,
+               halo=rect(dx,-2,210,32), echo=(under, shadow))
     button("home", caption(0), click("play"), (115,115,130,24), (7,126,130,24), menu, caption(1))
     button("profile", caption(33), "play.multiplayerSetup", (245,115,130,24), (170,126,130,24),
            _and(academy, menu), caption(34))
@@ -132,13 +167,13 @@ def classic_play(doc, stock, returns):
     button("rules", caption(2), click("rules"), (245,115,130,24), (225,331,190,36),
            _and(menu, _or(outcast, playing)), caption(3))
     put(ink("play-heading", _sel(playing, caption(10), _sel(demos, caption(36), _s("play.heading"))),
-            geometry("play-heading", (150,145,450,16), (100,164,440,16)), 18), _and(menu, _not(profile)))
+            geometry("play-heading", (150,145,450,16), (100,164,440,16)), 18), _and(menu, _and(_not(landing), _not(profile))))
     button("solo", caption(24), click("solo"), (225,191,190,36), (225,191,190,36), _and(academy, playing), caption(32))
     for i, (tag, action) in enumerate((("join", "multiplayerJoin"), ("create", "multiplayerCreate"), ("demos", "multiplayerDemos"))):
         button(tag, caption(11+i*2), click("demos") if tag == "demos" else "play."+action, (275,210+60*i,200,30), (225,226+35*i,190,36),
                playing, caption(12+i*2), 20)
     button("view", "#str_234133", "playView", (505,444,130,24), (454,444,130,24), playing)
-    button("back", caption(23), "playBack", (245,444,130,24), (59,444,130,24), _not(leaving))
+    button("back", caption(23), "playBack", (245,444,130,24), (59,444,130,24), _and(_not(title), _not(leaving)))
     button("exit", caption(8), click("exit"), (115,444,130,24), (255,444,130,24), _not(leaving), caption(9))
 
     # demo.menu borrows Play's frame, not the extended browser's table.
@@ -251,7 +286,7 @@ def classic_play(doc, stock, returns):
             doc.state[name+axis] = {"type": "number", "initial": 0}
             doc.bind(ident+"."+prop, ident, prop, {"op":"*", "args":[1.5, _s(name+axis)]})
         doc.bind(ident+".art", ident, "image", _sel(visible, _s(name), ""))
-        put(icon, _and(_not(profile), _and(_not(playing), _not(demos))))
+        put(icon, _and(_not(title), _and(_not(profile), _and(_not(playing), _not(demos)))))
 
     # ui/jamp/player.menu occupies the Academy frame between its tab bars.
     from retained_create_server import text_row
@@ -274,15 +309,7 @@ def classic_play(doc, stock, returns):
     field = text_row(doc, "roster-name", "#str_91208001", 450, 94, "jk.playerName",
                      profile_event("name"), 23, 42, color_escapes=True)
     field["properties"].update(rect(15, 163, 300, 28))
-    for child in field["children"]:
-        if child["id"].endswith(("-plate", "-wash", "-focus")):
-            child["properties"] = {**child["properties"], "display": keyword("none")}
-        if child["id"].endswith("-viewport"):
-            for part in child["children"]:
-                if part["id"].endswith("-field"):
-                    part["properties"] = {**part["properties"], "display": keyword("none")}
-                elif part["id"].endswith("-text"):
-                    part["properties"].update(typeface("profont", 18, 24, [.615,.615,.956,1]))
+    classic_name_field(field, 18, [.615, .615, .956, 1])
     put(field, roster)
     for name, key, box in (("model",91208003,(190,181,260,20)), ("custom",91208007,(425,247,200,26)),
                            ("skin",91208004,(50,204,120,20))):
@@ -359,7 +386,10 @@ def classic_play(doc, stock, returns):
         put(ink(name, hint, geometry(name, (126,418,506,22), (10,424,620,20)), 15, (.549,.854,1,1)),
             _eq(_s("summary.section"), 100+i))
 
-    home = [{"op": "focus", "control": "play-join"}]
+    home = [{"op": "if", "condition": title, "then": [
+        {"op": "if", "condition": academy, "then": [{"op":"focus", "control":"play-front-play"}],
+         "else": [{"op":"focus", "control":"play-home"}]}],
+         "else": [{"op":"focus", "control":"play-join"}]}]
     for ident in ("join", "create", "demos"):
         home.append({"op":"if", "condition":_s("from_"+ident), "then":[{"op":"focus", "control":"play-"+ident}]})
     doc.events["onActivate"] = doc.events["onActivate"][:2] + [

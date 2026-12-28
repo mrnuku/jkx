@@ -10,6 +10,19 @@ constexpr bool RunnerSparkCount( float low, float high, int children ) {
 	return low == 1 && high == children && ( children == 1 || children == 2 );
 }
 
+// Ion and huge explosions both start and end on the same pair of
+// sequences. Ion drops the second glow and adds a separate sound.
+constexpr bool RunnerBlastStage( bool smallBlast, bool ion, int index, bool light, bool shake, bool sound,
+								 bool decal ) {
+	if ( index < 0 || index >= ( smallBlast ? 6 : 9 ) || ( smallBlast && ion ) ) {
+		return false;
+	}
+	const int flash = smallBlast || ion ? 2 : 3;
+	return light == ( index == flash ) && shake == ( index == flash + 2 ) &&
+		   sound == ( !smallBlast && ( index == 6 || ( ion && index == 5 ) ) ) &&
+		   decal == ( !smallBlast && index == 7 );
+}
+
 // A sheet occupies seven images. Both explosion graphs select the
 // first declared material at slot zero, but ships reverse Wedge's order.
 constexpr bool RunnerRocketSheet( int slot, bool rocketFirst ) {

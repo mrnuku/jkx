@@ -629,7 +629,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 				case ION_EXPLOSION: {
 					idStr materials;
 					idStr sounds;
-					ok = IonExplosionEffect( assets, root, sounds, materials, work, output, owned ) &&
+					ok = IonExplosionEffect( assets, root, sounds, materials, work, output, owned, multiplayer ) &&
 						 PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ),
 											output, owned ) &&
 						 PublishSceneMedia( RunnerSoundBank( root ), sounds.c_str( ), sounds.Length( ), output, owned );

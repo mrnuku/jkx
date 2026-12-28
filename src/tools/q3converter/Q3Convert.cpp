@@ -15802,144 +15802,43 @@ static void ExportJK2PlayerBryar( const char *base ) {
 }
 
 static void ExportJK2PostHallExplosions( const char *base ) {
-	static const char *const sounds[]  = { "sound/weapons/rocket/hit_wall.wav",
-										   "sound/weapons/explosions/explosion_huge3.mp3" };
-	static const char *const images[]  = { "gfx/exp/rocket_3.jpg", "gfx/misc/exp01_2.jpg", "gfx/misc/steam2.jpg" };
-	static const char *const outputs[] = {
-		"textures/jk2/post_hall_rocket.jpg",
-		"textures/jk2/post_hall_glow.jpg",
-		"textures/jk2/post_hall_dust.jpg",
-		"sound/post_hall_explosions.sndshd",
-		"materials/jk2/post_hall_explosions.mtr",
-		POST_HALL_EXPLOSIONS[ 0 ],
-		POST_HALL_EXPLOSIONS[ 1 ],
-		POST_HALL_EXPLOSIONS[ 2 ],
-	};
-	for ( const char *path : outputs ) {
-		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
-			 fileSystem->ReadFile( idStr( path ) + ".pending", NULL ) >= 0 ) {
-			common->Warning( "jkxQ3Convert: Post hall explosion output already exists: '%s'", path );
-			return;
-		}
-	}
+	static const char *const graphs[] = { "env/huge_explosion", "explosion1", "env/ion_cannon_explosion" };
+	static_assert( sizeof( graphs ) / sizeof( graphs[ 0 ] ) ==
+				   sizeof( POST_HALL_EXPLOSIONS ) / sizeof( POST_HALL_EXPLOSIONS[ 0 ] ) );
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
-	uint64_t outputBudget = 2u * 1024u * 1024u;
-	uint64_t workBudget	  = bspSettings_t( ).maximumReferences;
-	idStrList owned;
-	idStr	  samples[ 2 ];
-	bool	  success = true;
-	for ( int i = 0; i < 2 && success; ++i ) {
-		assetReference_t reference;
-		success = ResolveIcarusSound( assets, sounds[ i ], reference ) &&
-				  BindRetailSound( assets, reference, samples[ i ], owned, 256u * 1024u, &outputBudget, &workBudget );
-	}
-	idStr bindings[ 3 ];
-	int written = 0;
-	if ( success ) {
-		for ( const char *source : images ) {
-			assetReference_t reference;
-			idList<byte>	 bytes;
-			bindings[ written ] = outputs[ written ];
-			if ( !assets.Find( source, reference ) || !assets.Read( reference, bytes, 128u * 1024u ) ||
-				 !PublishOwnedImage( reference, bytes, bindings[ written ], "", owned ) ) {
-				break;
-			}
-			++written;
+	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
+	uint64_t	  output = 8u * 1024u * 1024u;
+	idList<idStr> owned;
+	flybyMedia_t  media = { assets, work, output, owned, "jk2/post_hall", "", "", "" };
+	blastBank_t	  bank;
+	// The scripted runners bind these three declarations directly.
+	// Keep their identifiers, but use the same EFX stages as placed runners.
+	int emitted = 0;
+	for ( const char *path : POST_HALL_EXPLOSIONS ) {
+		idStr suffix = path;
+		suffix.StripFileExtension( );
+		if ( !suffix.StripLeadingOnce( "effects/" + media.root ) ||
+			 !RunnerBlast( media, bank, graphs[ emitted ], suffix, false ) ||
+			 !PublishSceneMedia( path, media.effects.c_str( ), media.effects.Length( ), output, owned ) ) {
+			break;
 		}
+		++emitted;
 	}
-	const idStr		  soundDecls = "post_hall_rocket\n{\nminDistance 345.6\nmaxDistance 595.6\n" + samples[ 0 ] +
-								   "\n}\n"
-								   "post_hall_ion_rocket\n{\nminDistance 691.2\nmaxDistance "
-								   "1191.2\n" +
-								   samples[ 0 ] +
-								   "\n}\n"
-								   "post_hall_huge3\n{\nminDistance 345.6\nmaxDistance 595.6\n" +
-								   samples[ 1 ] + "\n}\n";
-	const idStr		  materialDecls = "jkx/hall_explosion/rocket\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									  "{\nblend add\nmap " +
-									  bindings[ 0 ] +
-									  "\nclamp\nvertexColor\n}\n}\n"
-									  "jkx/hall_explosion/glow\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									  "{\nblend add\nmap " +
-									  bindings[ 1 ] +
-									  "\nclamp\nvertexColor\n}\n}\n"
-									  "jkx/hall_explosion/dust\n{\ntranslucent\nnoShadows\ntwoSided\n"
-									  "{\nblend add\nmap " +
-									  bindings[ 2 ] + "\nclamp\nvertexColor\n}\n}\n";
-	const char *const decls[]		= { soundDecls.c_str( ), materialDecls.c_str( ) };
-	if ( written == 3 ) {
-		for ( const char *decl : decls ) {
-			if ( !PublishGeneratedFile( outputs[ written ], decl, int( strlen( decl ) ) ) ) {
-				break;
-			}
-			++written;
-		}
-	}
-	if ( written == 5 ) {
-		// Raven's per-particle distribution, animated rocket material, decals and light are not reproduced by these sprites.
-		static const struct {
-			const char *name;
-			const char *blastMaterial;
-			const char *blastCount;
-			const char *blastStart;
-			const char *blastLife;
-			const char *blastSize;
-			const char *blastBounds;
-			const char *smokeCount;
-			const char *smokeStart;
-			const char *smokeLife;
-			const char *smokeSize;
-			const char *smokeBounds;
-			const char *cues;
-		} recipes[] = {
-			{ "huge", "rocket", "60,60", "0,1", "1.15,1.15", "128,128", "-60,-120,-120,180,120,120", "10,10", "0.3,0.3",
-			  "1.5,2.5", "100,100", "0,-100,-100,120,100,100",
-			  "sound \"rocket1\" { soundShader \"post_hall_rocket\" }\n"
-			  "sound \"rocket2\" { soundShader \"post_hall_rocket\" }\n" },
-			{ "small", "glow", "5,5", "0,0.15", "0.7,2", "36,36", "0,-20,-20,5,20,20", "6,6", "0.05,0.3", "1.5,3",
-			  "44,44", "0,-25,-25,20,25,25", "" },
-			{ "ion", "rocket", "35,35", "0,1.5", "1.15,1.15", "128,128", "-60,-120,-120,180,120,120", "8,8", "1.3,1.5",
-			  "1.8,2.5", "100,100", "0,-100,-100,120,100,100",
-			  "sound \"rocket\" { soundShader \"post_hall_ion_rocket\" }\n"
-			  "sound \"boom2\" { soundShader \"post_hall_huge3\" }\n" },
-		};
-
-		for ( int i = 0; i < 3; ++i ) {
-			idStr effect =
-				va( "effect effects/jk2/post_hall_%s\n{\nsize 256\n"
-					"spawner \"blast\"\n{\nstart %s\ncount %s\nsprite\n{\nduration %s\nblend add\n"
-					"material \"jkx/hall_explosion/%s\"\n"
-					"start { position { box %s } size { point %s } fade { point 0.8 } }\n"
-					"motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n"
-					"spawner \"smoke\"\n{\nstart %s\ncount %s\nsprite\n{\nduration %s\nblend add\n"
-					"material \"jkx/hall_explosion/dust\"\n"
-					"start { position { box %s } velocity { box 5,-12,-12,24,12,12 } size { point %s } fade { point "
-					"0.28 } }\n"
-					"motion { fade { envelope linear } }\nend { fade { point 0 } }\n}\n}\n%s}\n",
-					recipes[ i ].name, recipes[ i ].blastStart, recipes[ i ].blastCount, recipes[ i ].blastLife,
-					recipes[ i ].blastMaterial, recipes[ i ].blastBounds, recipes[ i ].blastSize,
-					recipes[ i ].smokeStart, recipes[ i ].smokeCount, recipes[ i ].smokeLife, recipes[ i ].smokeBounds,
-					recipes[ i ].smokeSize, recipes[ i ].cues );
-			if ( !PublishGeneratedFile( outputs[ written ], effect.c_str( ), effect.Length( ) ) ) {
-				break;
-			}
-			++written;
-		}
-	}
-	if ( written == int( sizeof( outputs ) / sizeof( outputs[ 0 ] ) ) ) {
-		common->Printf( "jkxQ3Convert: exported Post hall explosion cues and native sprite approximations\n" );
+	if ( emitted == int( sizeof( graphs ) / sizeof( graphs[ 0 ] ) ) &&
+		 PublishSceneMedia( "materials/jk2/post_hall_explosions.mtr", media.materials.c_str( ),
+							media.materials.Length( ), output, owned ) &&
+		 PublishSceneMedia( "sound/post_hall_explosions.sndshd", media.sounds.c_str( ), media.sounds.Length( ), output,
+							owned ) ) {
+		common->Printf( "jkxQ3Convert: exported Post hall explosion cues and authored EFX stages\n" );
 		return;
 	}
 	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
-		fileSystem->RemoveFileChecked( owned[ i ] );
-	}
-	while ( written > 3 ) {
-		--written;
-		if ( !fileSystem->RemoveFileChecked( outputs[ written ] ) ) {
-			common->Warning( "jkxQ3Convert: cannot remove failed Post hall explosion output '%s'", outputs[ written ] );
+		if ( !fileSystem->RemoveFileChecked( owned[ i ] ) ) {
+			common->Warning( "jkxQ3Convert: cannot remove failed Post hall explosion output '%s'",
+							 owned[ i ].c_str( ) );
 		}
 	}
 	common->Warning( "jkxQ3Convert: Post hall explosion bundle export failed" );

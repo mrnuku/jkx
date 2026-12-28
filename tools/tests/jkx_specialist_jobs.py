@@ -287,6 +287,30 @@ class SpecialistJobs(unittest.TestCase):
                         for material in re.findall(r'material "([^"]+/boss/[^"]+)"', graph):
                             self.assertIn(material + "\n{", materials)
 
+    def test_arena_model_events(self):
+        path = DEST / TASKS["arena-actors"][1]
+        if not path.is_file():
+            self.skipTest("Academy arena cast is not staged")
+        models = dict(re.findall(r"^model jk3_arena_npc_(\w+)_model \{(.*?)^\}", path.read_text(), re.M | re.S))
+        for role in ("stormtrooper", "stormtrooper2", "cultist", "cultist_saber", "reborn_new", "reborn_new2",
+                     "tusken", "luke"):
+            with self.subTest(role=role):
+                body = models[role]
+                poses = re.findall(r"^anim (\w+) ", body, re.M)
+                self.assertEqual(poses.count("BOTH_ATTACK4"), 1)
+                self.assertLess(poses.index("BOTH_DEATH1"), poses.index("BOTH_ATTACK4"))
+                if role.startswith("stormtrooper"):
+                    self.assertIn("frame 14 sound_lower jk3/anim/player/bodyfall_human\n"
+                                  "frame 14 sound_lower jk3/anim/chars/stormtrooper/bodyfall_trooper", body)
+                else:
+                    self.assertNotIn("chars/stormtrooper/bodyfall_trooper", body)
+                if role.startswith(("cultist", "reborn_new")):
+                    self.assertEqual(body.count("frame 38 sound_upper jk3/anim/chars/reborn1/misc/victory1\n"), 1)
+                    self.assertNotIn("sound_upper jk3/anim/weapons/saber/saberspinoff", body)
+                if role == "tusken":
+                    self.assertGreater(poses.index("BOTH_TUSKENTAUNT1"), poses.index("BOTH_ATTACK4"))
+                    self.assertIn("frame 7 sound_upper jk3/npc/tusken/anger", body)
+
     def test_arena_named_duelists(self):
         path = DEST / TASKS["arena-actors"][1]
         if not path.is_file():

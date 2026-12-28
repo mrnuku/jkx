@@ -529,7 +529,18 @@ static void ClassicRuntime( const char *path ) {
 			return runtime.GetBounds( id, box ) && box.width > 0 && box.height > 0 &&
 				   std::abs( box.x - ( 160.0f + 1.5f * x ) ) <= 0.5f && std::abs( box.y - 1.5f * y ) <= 0.5f;
 		};
-		Check( runtime.SetState( { { "play.classic", true }, { "play.academy", false } }, error, .1 ) &&
+		Check( runtime.SetState( { { "play.classic", true }, { "play.academy", false }, { "play.page", -2.0 } }, error,
+								 .04 ) &&
+				   runtime.Frame( view, .04 ) && at( "play-home", 115, 115 ) && at( "play-rules", 245, 115 ) &&
+				   !runtime.CanActivateControl( "play-join", .04 ),
+			   "Outcast arena title owns the twin saber navigation" );
+		Check( runtime.SetState( { { "play.academy", true } }, error, .06 ) && runtime.Frame( view, .06 ) &&
+				   at( "play-front-main_ring", 193, 145 ) && at( "arena-intro", 200, 144 ) &&
+				   at( "play-front-play", 36, 212 ) && at( "play-front-profile", 36, 310 ) &&
+				   at( "play-front-controls", 441, 212 ) && at( "play-front-setup", 456, 310 ) &&
+				   !runtime.CanActivateControl( "play-home", .06 ) && !runtime.CanActivateControl( "play-solo", .06 ),
+			   "Academy arena title keeps the video behind four side actions" );
+		Check( runtime.SetState( { { "play.page", -1.0 }, { "play.academy", false } }, error, .1 ) &&
 				   runtime.Frame( view, .1 ) && at( "play-join", 275, 210 ) && at( "play-create", 275, 270 ) &&
 				   !runtime.CanActivateControl( "play-solo", .1 ),
 			   "Outcast Play menu uses three centered actions" );

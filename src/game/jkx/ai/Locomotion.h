@@ -1,6 +1,21 @@
 #pragma once
 
 namespace jkx {
+// PM_Footsteps holds the last crouch frame in the campaign. The arena
+// requests a distinct idle clip. Both use the same walking directions.
+constexpr const char *CrouchClipJK3( bool arena, bool moving, bool backward ) {
+	if ( moving ) {
+		return backward ? "BOTH_CROUCH1WALKBACK" : "BOTH_CROUCH1WALK";
+	}
+	return arena ? "BOTH_CROUCH1IDLE" : "BOTH_CROUCH1";
+}
+
+// PM_WalkMove caps the wish speed after command scaling. A partial
+// stick deflection below the limit still requests its original speed.
+constexpr float DuckWishSpeed( float wish, float speed, bool crouched, bool grounded ) {
+	return crouched && grounded && wish > speed * 0.5f ? speed * 0.5f : wish;
+}
+
 // Academy PM_SetAnimFinal drops the blend when it swaps a reversed
 // clip's endpoints. A negative source frameLerp survives MD5 conversion.
 constexpr int CampaignGaitBlend( bool academy, bool reverse, int requested ) {

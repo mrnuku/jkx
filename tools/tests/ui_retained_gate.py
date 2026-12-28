@@ -2267,6 +2267,10 @@ int main() {
             rules.Set("page5_5_1_desc", "#str_91210910");
         }
         Session_PublishMultiplayerSummaries(page, &s);
+        panel("title"); CHECK(state["play.page"]=="-2");
+        panel("exit"); CHECK(page->State().GetBool("play.leaving"));
+        panel("stay"); CHECK(!page->State().GetBool("play.leaving") && state["play.page"]=="-2");
+        panel("play"); CHECK(state["play.page"]=="-1");
         if (academy) {
             vars["ui_name"]="Existing";
             gameObject.publish = [](idUserInterface* gui) { gui->SetStateInt("play.page",7); };

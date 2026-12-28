@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL430.** [Multiplayer titles and NPC cues](../jkx-presentation-source-inventory.md#xl430-multiplayer-titles-and-npc-cues). Grouped menu, action, config, orders, pose, fx-clock, fx-sample and ambient work. Restored the Classic MP title pages, isolated name editor decoration, applied grounded crouch limits, selected Academy NPC event banks and moved scripted blasts onto authored stages. Release, 2,341 retained checks, 163 interaction checks, 169 scene checks and native RBSP, gait, combat, Raven text and BSE fixtures passed. Staged game SHA-256 starts with 1D9C4F30CCA7. A fresh arena-actors export published 5,005 files. Model events for eight profiles, recovery clips and named duelists passed. Check direct navigation, NPC contact and overlapping effects in the grouped Vulkan run.
+
 **XL429.** [Academy Profile and flight](../jkx-presentation-source-inventory.md#xl429-academy-profile-and-flight). Grouped the menu, action, config, flight, script, fx-clock, fx-sample and ambient queues. Reviewed mounted-fire dependencies separately. The retained editor follows the retail profile, custom player and saber pages. Release and native RBSP, ICARUS, rider, combat, Raven text and BSE tests passed alongside 2,333 retained checks, 163 interaction checks and 167 model scene checks. Staged game SHA-256 starts with EA74B43F5A5F. Check real menu navigation, model framing, SP flight release, computed hand props, overlapping shots and arena smoke timing in the grouped Vulkan run.
 
 **XL428.** [Classic Setup and arena callbacks](../jkx-presentation-source-inventory.md#xl428-classic-setup-and-arena-callbacks). Grouped the RmlUi Mods list, Defaults and video restart layouts, deferred actions, [arena NPC callback registration](../jkx-mission-source-inventory.md#xl428-classic-setup-and-arena-callbacks), positional audio and [speeder water movement](../jkx-vehicle-source-inventory.md#xl428-classic-setup-and-arena-callbacks). Release, 2,328 retained checks, 163 interaction checks, 162 model scene checks and native RBSP, ICARUS, rider, combat, Raven text and BSE fixtures passed. Both native controls exports added three labels in each of four languages. Staged game SHA-256 starts with 5390D31DE9EE. Real menu input, water recovery, callback execution, positional playback and grouped Vulkan runs remain pending.
@@ -2656,9 +2658,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 7f89eae1c85b4ae9b8b6c478ff9392ed938e584c6d5807cda9d7c06ecd508e49 -->
+<!-- XL schedule 6bd458c35b3264820bcc20eb31fb78469772107cef214226a619f734c3ab2189 -->
 
-XL0 found 112 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,960 active JKX targets, including 501 scope conflicts. File reviews include 122 candidates, 400 mixed and 34 irregular files.
+XL0 found 112 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,966 active JKX targets, including 501 scope conflicts. File reviews include 121 candidates, 401 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|

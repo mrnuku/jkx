@@ -4316,3 +4316,7 @@ Compare Academy d71d53e g_ICARUScb.c 1720, 4376 and 5187 and GameInterface.cpp I
 Shared SP ICARUS resolves computed hand props and music through the same tables as literals. Academy SP uses ordinary activation for VEHICLE, evaluates security keys on the actor and removes a second saber through equipment dispatch. Academy arena evaluates unsupported operands before completing. Outcast MP has no corresponding VM. Named saber swaps still require an atomic equipment and animation rebind, checked by saving mid-attack across a dual to staff change.
 
 Controlled SP flight now separates timed Academy possession from script and Outcast camera steering. Native physics still owns collision. Check pitch, water drag, gravity and release. Outcast X-wing control needs a vehicle owner for side guns, gravity and camera restoration.
+
+### XL430 Multiplayer titles and NPC cues
+
+Grounded NPC travel applies the duck cap after command scaling. Both Academy modes resolve the equipped crouch walks. Campaign holds BOTH_CROUCH1, arena uses BOTH_CROUCH1IDLE. Q4 owns collision and leg playback. Outcast retains its existing bindings and Outcast MP has no corresponding NPC path. Check 64 ms contact, boot clearance, reverse travel and remote playback.

@@ -10380,6 +10380,14 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		page->SetStateBool( "from_setup", false );
 		page->SetStateBool( "from_preferences", false );
 		Session_PublishMultiplayerSummaries( page, this );
+		if ( page->State( ).GetBool( "play.classic" ) ) {
+			// A fresh launch enters main.menu. Sibling pages and server
+			// browsers return directly to multiplayer.menu instead.
+			page->SetStateInt( "play.page", -2 );
+			page->SetStateBool( "play.extended", false );
+			page->SetStateBool( "play.leaving", false );
+			page->SetStateInt( "jk.stage", 0 );
+		}
 		page->StateChanged( common->GetPresentationTime() );
 	} else if ( settings ) {
 		page->SetStateBool( "jk.arena", false );
@@ -11620,6 +11628,8 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 				}
 			}
 			return;
+		} else if ( command == "title" || ( page == -2 && ( command == "exit" || command == "stay" ) ) ) {
+			gui->SetStateInt( "play.page", -2 );
 		} else {
 			gui->SetStateInt( "play.page", -1 );
 		}

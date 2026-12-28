@@ -2311,8 +2311,7 @@ void jkxNPC::Think( ) {
 			if ( spawnArgs.GetBool( "script_walking" ) ) {
 				move.fl.noRun = !suspend && !move.fl.noWalk;
 			}
-			if ( spawnArgs.GetBool( "script_crouched" ) && HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) &&
-				 HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) {
+			if ( spawnArgs.GetBool( "script_crouched" ) && CrouchClip( false ) && CrouchClip( true ) ) {
 				SetCombatPointCrouch( !suspend );
 			}
 		}
@@ -2392,6 +2391,14 @@ bool jkxNPC::DoDormantTests( ) {
 
 bool jkxNPC::AcademyBehavior( ) const {
 	return jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
+}
+
+const char *jkxNPC::CrouchClip( bool moving, bool backward ) {
+	const char *clip = moving ? ( backward ? "crouch_walk_backwards" : "crouch_walk" ) : "crouch_idle";
+	if ( GetGameTitle( ) == jkx::GAME_JK3 && animator.GetJointHandle( "lower_lumbar" ) != INVALID_JOINT ) {
+		clip = jkx::CrouchClipJK3( gameLocal.isMultiplayer, moving, backward );
+	}
+	return HasAnim( ANIMCHANNEL_LEGS, clip ) ? clip : NULL;
 }
 
 const char *jkxNPC::ForwardGaitAlias( const char *clip ) {
@@ -5991,8 +5998,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			ForceTacticalUpdate( );
 		} else if ( idStr::Icmp( field, "SET_CROUCHED" ) == 0 ) {
 			spawnArgs.SetBool( "script_crouched", enabled );
-			if ( enabled &&
-				 ( !HasAnim( ANIMCHANNEL_LEGS, "crouch_idle" ) || !HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) ) {
+			if ( enabled && ( !CrouchClip( false ) || !CrouchClip( true ) ) ) {
 				gameLocal.Warning( "JKX_CROUCH_ANIMATION_UNAVAILABLE on '%s'", GetName( ) );
 				idThread::ReturnInt( 1 );
 				return;

@@ -1452,7 +1452,8 @@ static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool st
 							idStr *jobs = NULL, const char *companion = NULL, const idStrList *shared = NULL );
 
 static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
-						   int modelStart, const char *eventModel, const castLibrary_t *scene = NULL );
+						   int modelStart, const char *eventModel, const castLibrary_t *scene = NULL,
+						   const idStrList *arenaPoses = NULL );
 
 static bool BindSpeechPoses( idStr &out, const idDict &library ) {
 	const char *faces[] = { "FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD" };
@@ -2228,7 +2229,8 @@ struct creatureEffects_t {
 };
 
 static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<animationSound_t> &sounds,
-								 bool outcast = false, bool arena = false, creatureEffects_t *effects = NULL ) {
+								 bool outcast = false, bool arena = false, creatureEffects_t *effects = NULL,
+								 bool *includeHumanoid = NULL ) {
 	idList<byte> events;
 	if ( !Source( assets, path, events ) ) {
 		return false;
@@ -2240,6 +2242,13 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		idLexer lex( line.c_str( ), line.Length( ), path, lexerFlags );
 		idToken clip;
 		if ( !lex.ReadToken( &clip ) ) {
+			continue;
+		}
+		if ( includeHumanoid && !clip.Icmp( "include" ) ) {
+			if ( !lex.ExpectTokenString( "_humanoid" ) ) {
+				return false;
+			}
+			*includeHumanoid = true;
 			continue;
 		}
 		if ( outcast ) {
@@ -2492,11 +2501,12 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 	return true;
 }
 
-static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animationSound_t> &sounds ) {
+static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animationSound_t> &sounds,
+							bool *includeHumanoid = NULL ) {
 	const int				 firstModelSound = sounds.Num( );
 	idList<animationSound_t> overlay;
 	const idStr				 path = va( "models/players/%s/animevents.cfg", model );
-	if ( !ReadAnimationSounds( assets, path, overlay ) ) {
+	if ( !ReadAnimationSounds( assets, path, overlay, false, false, NULL, includeHumanoid ) ) {
 		return false;
 	}
 	for ( int i = 0; i < overlay.Num( ); ++i ) {
@@ -2545,12 +2555,15 @@ static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animat
 }
 
 static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const idStr &output, int modelStart,
-								 idDict &commands, const char *eventModel, const castLibrary_t *scene ) {
+								 idDict &commands, const char *eventModel, const castLibrary_t *scene,
+								 const idStrList *arenaPoses ) {
 	idList<animationSound_t> sounds;
 	if ( !ReadAnimationSounds( assets, "models/players/_humanoid/animevents.cfg", sounds ) ) {
 		return false;
 	}
-	if ( *eventModel && !AddModelSounds( assets, eventModel, sounds ) ) {
+	const int skeleton		  = sounds.Num( );
+	bool	  includeHumanoid = !arenaPoses || !*eventModel;
+	if ( *eventModel && !AddModelSounds( assets, eventModel, sounds, arenaPoses ? &includeHumanoid : NULL ) ) {
 		return false;
 	}
 	const int	 generic = sounds.Num( );
@@ -2565,8 +2578,27 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 		}
 	}
 	idDict cinema;
-	for ( int i = 0; i < sounds.Num( ); ++i ) {
+	for ( int i = 0; i <= sounds.Num( ); ++i ) {
+		// Keep the published arena pose order even for a standalone event bank.
+		// Its animation clips stay addressable without inheriting skeleton audio.
+		if ( arenaPoses && i == skeleton ) {
+			for ( int j = 0; j < arenaPoses->Num( ); ++j ) {
+				const idStr &pose = ( *arenaPoses )[ j ];
+				if ( !commands.FindKey( pose ) ) {
+					commands.Set( pose, "" );
+				}
+			}
+		}
+		if ( i == sounds.Num( ) ) {
+			break;
+		}
 		const animationSound_t &cue		= sounds[ i ];
+		if ( !includeHumanoid && i < skeleton ) {
+			if ( !commands.FindKey( cue.clip ) ) {
+				commands.Set( cue.clip, "" );
+			}
+			continue;
+		}
 		int						samples = frames.GetInt( cue.clip );
 		if ( i >= generic ) {
 			if ( output.Find( va( "\nanim %s \"models/jk3/%s%s.md5anim\"", cue.clip.c_str( ), prefix.c_str( ),
@@ -2604,7 +2636,8 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 // Academy's CG_PlayerFootsteps uses the authored side and impact strength, including
 // on acrobatics. The same model can expose BOTH_WALK1 and a root-motion walk alias.
 static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDict &library, idStr &output,
-						   int modelStart, const char *eventModel, const castLibrary_t *scene ) {
+						   int modelStart, const char *eventModel, const castLibrary_t *scene,
+						   const idStrList *arenaPoses ) {
 	if ( !frames.GetNumKeyVals( ) ) {
 		return true;
 	}
@@ -2682,7 +2715,7 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 	}
 	steps.Set( "walk", steps.GetString( "BOTH_WALK1" ) );
 	steps.Set( "run", steps.GetString( "BOTH_RUN1" ) );
-	if ( !BindAnimationSounds( assets, frames, output, modelStart, steps, eventModel, scene ) ) {
+	if ( !BindAnimationSounds( assets, frames, output, modelStart, steps, eventModel, scene, arenaPoses ) ) {
 		return false;
 	}
 	// Some of the Academy gestures carry no frame commands. Bind these
@@ -2718,6 +2751,9 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 				return false;
 			}
 			insert = output.Length( );
+		}
+		if ( entry->GetValue( ).IsEmpty( ) ) {
+			continue;
 		}
 		if ( insert < output.Length( ) && output[ insert ] == '{' ) {
 			output.Insert( entry->GetValue( ), insert + 2 );
@@ -4089,13 +4125,15 @@ bool BuildSandPulse( assetSet_t &assets, const char *name, idStr &output, idList
 	return index > 0 && !lex.HadError( );
 }
 
-bool BindArenaHumanoidEvents( assetSet_t &assets, const idStr &actor, idStr &output, int modelStart ) {
-	// CG_G2EvIndexForModel looks beside the GLA. MP NPCs with a humanoid
-	// skeleton get its events without the campaign's NPC_type overrides.
+bool BindArenaHumanoidEvents( assetSet_t &assets, const idStr &actor, idStr &output, int modelStart, const idStr &model,
+							  const idStrList &poses ) {
+	// ET_NPC uses CG_G2AnimEntModelLoad. Its event directory comes from
+	// the model even when the animations use the shared humanoid GLA.
+	const char *eventModel = AnimationEventModel( model.c_str( ), model );
 	idDict library;
 	idDict frames;
 	return ReadLibrary( actor, library, "models/jk3/", &frames ) && frames.GetNumKeyVals( ) > 0 &&
-		   HumanoidSteps( assets, frames, library, output, modelStart, "" );
+		   HumanoidSteps( assets, frames, library, output, modelStart, eventModel, NULL, &poses );
 }
 
 bool ReadArenaSounds( assetSet_t &assets, const idStr &model, const idStr &root, const idDict &counts,

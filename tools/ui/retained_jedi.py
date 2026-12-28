@@ -14,6 +14,16 @@ def _emblem(doc, ident, visible, box):
                       "origin": [_s("jk.logo" + axis) for axis in "XYZ"],
                       "rotation": [0, 90, 0], "rotationSpeed": 3, "fov": 45}}
 
+# Both retail main.menu documents layer the side windows above the video.
+ACADEMY_TITLE_ART = [
+    ("menu_side_text", 0, 0, 160, 480),
+    ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
+    ("main_ring", 193, 145, 256, 256), ("main_centerwindow", 156, 154, 320, 240),
+    ("main_leftwindow", 0, 150, 320, 240), ("main_rightwindow", 320, 150, 320, 240),
+    ("jediacademy", 107, 8, 428, 112),
+]
+
+
 def _logo_state(doc):
     doc.state["jk.logo"] = {"type": "string", "initial": ""}
     for axis in "XYZ":
@@ -178,13 +188,7 @@ def new_game(doc):
             panels.append(group("jk3-movie", {**FULL, "display": keyword("none"), "pointer-events": keyword("none"),
                                 "background-color": colour([0, 0, 0, 1])}, [scene]))
             doc.bind("jk3.backdrop", "jk3-movie", "display", _sel(selected, "block", "none"))
-        home = [
-            ("menu_side_text", 0, 0, 160, 480),
-            ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
-            ("main_ring", 193, 145, 256, 256), ("main_centerwindow", 156, 154, 320, 240),
-            ("main_leftwindow", 0, 150, 320, 240), ("main_rightwindow", 320, 150, 320, 240),
-            ("jediacademy", 107, 8, 428, 112),
-        ] if ja else [
+        home = ACADEMY_TITLE_ART if ja else [
             ("menu1", 0, 0, 640, 480), ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
             ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600), ("menu_line", 125, 136, 500, 4),
         ]
@@ -1633,6 +1637,20 @@ def _setup_highlights(doc, page, ja, art, rect):
     page["children"][:0] = strips
 
 
+def classic_name_field(field, size, tint):
+    # Keep the retained editor's composition, caret and selection parts.
+    # Raven paints the name over the Setup background without a field box.
+    for child in field["children"]:
+        if child["id"].endswith(("-plate", "-wash", "-focus")):
+            child["properties"] = {**child["properties"], "display": keyword("none")}
+        if child["id"].endswith("-viewport"):
+            for part in child["children"]:
+                if part["id"].endswith("-field"):
+                    part["properties"] = {**part["properties"], "display": keyword("none")}
+                elif part["id"].endswith("-text"):
+                    part["properties"] = {**part["properties"], **typeface("profont", size, 24, tint)}
+
+
 def _outcast_player(doc, prefix, caption, rect, detail):
     """JK2MP setup.menu player group, including its four-wide horizontal feeder."""
     from retained_create_server import text_row
@@ -1656,17 +1674,7 @@ def _outcast_player(doc, prefix, caption, rect, detail):
                      event("jk-name-apply", 8), 23, 30, color_escapes=True)
     field["properties"].update(rect(335, 191, 260, 20))
     field["control"]["detail"] = detail(field["id"], 90068002)
-    # Keep the retained editor's composition, caret and selection parts.
-    # Raven paints the name over the Setup background without a field box.
-    for child in field["children"]:
-        if child["id"].endswith(("-plate", "-wash", "-focus")):
-            child["properties"]["display"] = keyword("none")
-        if child["id"].endswith("-viewport"):
-            for part in child["children"]:
-                if part["id"].endswith("-field"):
-                    part["properties"]["display"] = keyword("none")
-                elif part["id"].endswith("-text"):
-                    part["properties"].update(typeface("profont", 17, 24, white))
+    classic_name_field(field, 17, white)
     nodes.append(field)
 
     def image(ident, path, box):

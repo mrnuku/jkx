@@ -155,16 +155,21 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 			}
 			return false;
 		}
-		if ( !mineGait && !idleStride && delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
+		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		// Academy's native crouch cycles are in-place. Keep steering
+		// independent of their displacement-calibrated playback rate.
+		const bool crouchStride =
+			campaign && move.fl.crouching &&
+			( !idStr::Cmp( legs, "BOTH_CROUCH1WALK" ) || !idStr::Cmp( legs, "BOTH_CROUCH1WALKBACK" ) );
+		if ( !mineGait && !idleStride && !crouchStride && delta.ToVec2( ).LengthSqr( ) <= VECTOR_EPSILON ) {
 			// NPC_BSCinematic can watch someone other than the goal. The
 			// backwards gait plays in place while the command drives travel.
 			if ( !aifl.scripted || !CinematicOrder( ) || !spawnArgs.GetInt( "watch_target_id" ) ||
 				 move.idealDirection != MOVEDIR_BACKWARD ) {
 				return false;
 			}
-			const char *clip = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
-			if ( idStr::Icmp( clip, "BOTH_WALKBACK1" ) && idStr::Icmp( clip, "BOTH_RUNBACK1" ) &&
-				 !( campaign && IsType( jkxJedi::Type ) && jkx::BackwardSaberGaitJK3SP( clip ) ) ) {
+			if ( idStr::Icmp( legs, "BOTH_WALKBACK1" ) && idStr::Icmp( legs, "BOTH_RUNBACK1" ) &&
+				 !( campaign && IsType( jkxJedi::Type ) && jkx::BackwardSaberGaitJK3SP( legs ) ) ) {
 				return false;
 			}
 		}
@@ -183,6 +188,8 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 	const bool	 rememberPath = mine || howler || beast;
 	const int	 run		  = arena ? jkx::RunSpeedJK3MP( kind, base ) : base;
 	const int	 requested	  = running ? run : walk;
+	const bool	 ducked = move.fl.crouching &&
+						  ( arena || !jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) );
 	const float	 distance	  = ( move.moveDest - origin ).Length( );
 	const idMat3 yaw		  = idAngles( 0, move.current_yaw, 0 ).ToMat3( );
 	idVec3		 velocity;
@@ -195,6 +202,10 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 		idVec3 heading = velocity;
 		if ( heading.Normalize( ) > 0 && jkx::MoveCommandByte( heading * yaw[ 0 ] ) < 0 ) {
 			velocity *= 0.75f;
+		}
+		// STEER::DeActivate writes the speed before PM_WalkMove caps it.
+		if ( ducked && physicsObj.OnGround( ) ) {
+			velocity *= 0.5f;
 		}
 	} else {
 		// NPC_MoveToGoal saves the route direction before turning or strafing.
@@ -215,9 +226,10 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 			if ( arena && current <= walk ) {
 				// MP limits the forward byte, then restores run speed. The
 				// combat moveDir path bypasses this byte in PM_WalkMove.
-				velocity = direction * ( run * ( Min( 64, speed ) / 127.0f ) );
+				const float wish = run * ( Min( 64, speed ) / 127.0f );
+				velocity		 = direction * jkx::DuckWishSpeed( wish, run, ducked, physicsObj.OnGround( ) );
 			} else {
-				velocity = direction * speed;
+				velocity = direction * jkx::DuckWishSpeed( speed, speed, ducked, physicsObj.OnGround( ) );
 			}
 		} else {
 			// Combat and slide moves retain their exact horizontal direction
@@ -232,7 +244,7 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 											   spawnArgs.GetInt( "forced_forwardmove" ) ) < 0 ) {
 				speed = int( speed * 0.75f );
 			}
-			velocity = direction * speed;
+			velocity = direction * jkx::DuckWishSpeed( speed, speed, ducked, physicsObj.OnGround( ) );
 		}
 	}
 	const float vertical = delta.z;

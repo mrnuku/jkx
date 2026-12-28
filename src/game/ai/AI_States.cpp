@@ -1779,6 +1779,16 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			const char* idleAnim;
 			move.fl.allowAnimMove = false;
 			idleAnim = GetIdleAnimName ( );
+			if ( move.fl.crouching && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type ) ) {
+				const char *pose = static_cast<jkxNPC *>( this )->CrouchClip( false );
+				if ( pose && idStr::Cmp( pose, "crouch_idle" ) ) {
+					// Both Academy clips are finite. PM_Footsteps holds the last
+					// sample and leaves the weapon or scripted upper body alone.
+					legsAnim.animBlendFrames = parms.blendFrames;
+					legsAnim.PlayAnim( GetAnim( ANIMCHANNEL_LEGS, pose ) );
+					return SRESULT_STAGE( STAGE_WAIT );
+				}
+			}
 			const bool jk2		  = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 			const int  holdUntil  = spawnArgs.GetInt( "anim_hold_until" );
 			if ( jk2 && ( holdUntil == -1 || holdUntil > gameLocal.time ) && spawnArgs.GetBool( "anim_hold_upper" ) ) {
@@ -1908,7 +1918,12 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 	move.fl.running = move.fl.idealRunning;
 	move.currentDirection = move.idealDirection;
 
-	if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) {
+	if ( move.fl.crouching && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type ) ) {
+		const char *pose = static_cast<jkxNPC *>( this )->CrouchClip( true, move.idealDirection == MOVEDIR_BACKWARD );
+		if ( pose ) {
+			animName = pose;
+		}
+	} else if ( move.fl.crouching && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk" ) ) {
 		animName = "crouch_walk";
 		if ( move.idealDirection == MOVEDIR_BACKWARD && HasAnim( ANIMCHANNEL_LEGS, "crouch_walk_backwards" ) ) {
 			animName = "crouch_walk_backwards";

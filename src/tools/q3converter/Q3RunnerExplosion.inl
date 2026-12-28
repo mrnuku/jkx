@@ -17,7 +17,7 @@ static bool RunnerExplosionSheets( flybyMedia_t &media, int rocketRate, idStr &s
 	return true;
 }
 
-static bool RunnerBurnMark( flybyMedia_t &media, const runnerStage_t &stage ) {
+static bool RunnerBurnMark( flybyMedia_t &media, const runnerStage_t &stage, bool bound = false ) {
 	if ( stage.refCount < 1 || stage.refCount > 2 ) {
 		return false;
 	}
@@ -33,7 +33,7 @@ static bool RunnerBurnMark( flybyMedia_t &media, const runnerStage_t &stage ) {
 		const char	*image	= !ref.Icmp( "gfx/damage/burnmark4" )	? "gfx/damage/burnmark3.tga"
 							  : !ref.Icmp( "gfx/damage/burnmark1" ) ? "gfx/damage/burnmark1.tga"
 																	: NULL;
-		if ( !image || !media.Image( suffix, image, true ) ) {
+		if ( !image || ( !bound && !media.Image( suffix, image, true ) ) ) {
 			return false;
 		}
 		fx += va( "%s \"%s%s\" ", j ? "ravenMaterial" : "material", media.root.c_str( ), suffix.c_str( ) );
@@ -44,7 +44,8 @@ static bool RunnerBurnMark( flybyMedia_t &media, const runnerStage_t &stage ) {
 	return true;
 }
 
-static bool RunnerExplosionSound( flybyMedia_t &media, const runnerStage_t &stage, int i, bool multiplayer ) {
+static bool RunnerExplosionSound( flybyMedia_t &media, const runnerStage_t &stage, int i, bool multiplayer,
+								  const char *prefix = "" ) {
 	const int voices = RunnerSoundVoices( stage.count[ 0 ], stage.count[ 1 ] );
 	if ( !voices ) {
 		return false;
@@ -52,7 +53,7 @@ static bool RunnerExplosionSound( flybyMedia_t &media, const runnerStage_t &stag
 	// Outcast's huge explosion plays two simultaneous CHAN_AUTO samples.
 	// Give each its own shader and channel without duplicating the audio.
 	for ( int j = 0; j < voices; ++j ) {
-		const idStr shader = media.root + va( "_cue%d%s", i, j ? "_second" : "" );
+		const idStr shader = media.root + prefix + va( "_cue%d%s", i, j ? "_second" : "" );
 		if ( !RunnerAudio( media.assets, shader, stage.refs, stage.refCount, multiplayer, stage.lessAttenuation,
 						   media.sounds, media.work, media.output, media.owned ) ) {
 			return false;
@@ -433,6 +434,72 @@ static bool BomberExplosion( flybyMedia_t &media, const char *suffix ) {
 	return true;
 }
 
+// The large blast and ion cannon share the same one-shot rocket sheets
+// and projected mark. Each graph still owns its particle and sound clocks.
+struct blastBank_t {
+	idDict images;
+	idStr  sheets;
+	bool   mark = false;
+};
+
+static bool RunnerBlast( flybyMedia_t &media, blastBank_t &bank, const char *path, const char *suffix,
+						 bool multiplayer ) {
+	const bool	  ion		 = !idStr::Icmp( path, "env/ion_cannon_explosion" );
+	const bool	  smallBlast = !idStr::Icmp( path, "explosion1" );
+	runnerStage_t stages[ 9 ];
+	int			  count;
+	if ( !ReadRunnerGraph( media.assets, idStr( "effects/" ) + path + ".efx", stages, count, media.work, true, false,
+						   true, false, false, !smallBlast, !smallBlast && !ion ) ||
+		 count != ( smallBlast ? 6 : 9 ) ) {
+		return false;
+	}
+	idStr &fx = media.effects;
+	fx		  = "effect effects/" + media.root + suffix + ( smallBlast ? "\n{\nsize 512\n" : "\n{\nsize 2048\n" );
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.tail || stage.line || stage.model ||
+			 !RunnerBlastStage( smallBlast, ion, i, stage.light, stage.shake, stage.sound, stage.decal ) ) {
+			return false;
+		}
+		if ( !smallBlast && ( i == 0 || i == 8 ) ) {
+			if ( !stage.shaderTime || stage.refCount != 2 || stage.refs[ 0 ].Icmp( "gfx/exp/rocket_explosion" ) ||
+				 stage.refs[ 1 ].Icmp( "gfx/exp/explosion1" ) ||
+				 ( bank.sheets.IsEmpty( ) && !RunnerExplosionSheets( media, 6, bank.sheets, true ) ) ) {
+				return false;
+			}
+			RunnerParticle( fx, stage, i, media.root + "_frame0", multiplayer, NULL, false, bank.sheets );
+		} else if ( stage.decal ) {
+			if ( stage.refCount != 1 || stage.refs[ 0 ].Icmp( "gfx/damage/burnmark4" ) ||
+				 !RunnerBurnMark( media, stage, bank.mark ) ) {
+				return false;
+			}
+			bank.mark = true;
+		} else if ( stage.sound ) {
+			if ( !RunnerExplosionSound( media, stage, i, multiplayer, suffix ) ) {
+				return false;
+			}
+		} else if ( !RunnerExplosionParticle( media, stage, i, bank.images, multiplayer, suffix ) ) {
+			return false;
+		}
+	}
+	fx += "}\n";
+	return true;
+}
+
+static bool IonExplosionEffect( assetSet_t &assets, const idStr &root, idStr &sounds, idStr &materials, uint64_t &work,
+								uint64_t &output, idList<idStr> &owned, bool multiplayer ) {
+	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
+	blastBank_t	 bank;
+	if ( !RunnerBlast( media, bank, "env/ion_cannon_explosion", "_explode", multiplayer ) ||
+		 !PublishSceneMedia( "effects/" + root + "_explode.fx", media.effects.c_str( ), media.effects.Length( ), output,
+							 owned ) ) {
+		return false;
+	}
+	sounds += media.sounds;
+	materials += media.materials;
+	return true;
+}
+
 static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const idStr &root, const char *path, bool ion,
 								   bool multiplayer, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
 	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
@@ -452,22 +519,23 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 	if ( !idStr::Icmp( path, "ships/tiebomber_explosion2" ) ) {
 		return BomberExplosion( media, "" ) && media.Publish( true );
 	}
+	if ( !idStr::Icmp( path, "env/huge_explosion" ) || !idStr::Icmp( path, "explosion1" ) ) {
+		blastBank_t bank;
+		return RunnerBlast( media, bank, path, "", multiplayer ) && media.Publish( true );
+	}
 	// Both releases author the same explosion2 stages. Directed sparks
 	// use the same particle, tail and sound fields plus an initial line.
 	const bool	  ship		= !idStr::Icmp( path, "ships/ship_explosion2" );
 	const bool	  wedge		= ship || !idStr::Icmp( path, "explosions/wedge_explosion1" );
 	const bool	  takeoff	= !idStr::Icmp( path, "cinematics/takeoff" );
-	const bool	  hugeJK2	= !idStr::Icmp( path, "env/huge_explosion" );
 	const bool	  hugeJK3	= !idStr::Icmp( path, "explosions/hugeexplosion1" );
 	const bool	  smokeWall = !idStr::Icmp( path, "env/smoke_wall" );
 	runnerStage_t stages[ 14 ];
 	int			  count;
 	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, true, false, true, wedge,
-						   takeoff, hugeJK2 || hugeJK3,
-						   hugeJK2 || smokeWall || !idStr::Icmp( path, "cinematics/hugesparks" ) ) ||
+						   takeoff, hugeJK3, smokeWall || !idStr::Icmp( path, "cinematics/hugesparks" ) ) ||
 		 ( wedge	 ? count != 14
 		   : takeoff ? count != 9
-		   : hugeJK2 ? count != 9
 		   : hugeJK3 ? count != 10
 					 : count > 8 ) ) {
 		return false;
@@ -475,15 +543,14 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 	idDict images;
 	idStr &fx = media.effects;
 	idStr  sheets;
-	fx = "effect effects/" + root + ( wedge || hugeJK2 || hugeJK3 ? "\n{\nsize 2048\n" : "\n{\nsize 512\n" );
+	fx = "effect effects/" + root + ( wedge || hugeJK3 ? "\n{\nsize 2048\n" : "\n{\nsize 512\n" );
 	for ( int i = 0; i < count; ++i ) {
 		runnerStage_t &stage = stages[ i ];
 		if ( stage.absoluteVelocity && !stage.absoluteAccel && RunnerWorldVelocity( false, stage.acceleration ) ) {
 			stage.absoluteAccel = true;
 		}
 		if ( stage.electricity || stage.oriented != takeoff || stage.model != ( wedge && i == 5 ) ||
-			 stage.decal != ( ( hugeJK2 && i == 7 ) || ( hugeJK3 && i == 9 ) ) ||
-			 stage.ring != ( wedge && ( i == 11 || i == 12 ) ) ) {
+			 stage.decal != ( hugeJK3 && i == 9 ) || stage.ring != ( wedge && ( i == 11 || i == 12 ) ) ) {
 			return false;
 		}
 		if ( stage.ring ) {
@@ -498,8 +565,8 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 			}
 			continue;
 		}
-		if ( ( wedge && i == 8 ) || ( hugeJK2 && ( i == 0 || i == 8 ) ) ) {
-			const bool rocketFirst = ship || hugeJK2;
+		if ( wedge && i == 8 ) {
+			const bool rocketFirst = ship;
 			if ( !stage.shaderTime || stage.refCount != 2 ||
 				 stage.refs[ rocketFirst ? 1 : 0 ].Icmp( "gfx/exp/explosion1" ) ||
 				 stage.refs[ rocketFirst ? 0 : 1 ].Icmp( "gfx/exp/rocket_explosion" ) ||

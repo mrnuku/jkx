@@ -176,7 +176,7 @@ def check_effect_images(files, owners, title):
         stages.update({"base_coolant_steam": 1, "base_crystal_break": 2, "base_tripmine": 3,
                        "base_tubes": 1, "core_beam": 1, "force_lightning": 1, "generator_sparks": 1,
                        "kejim_post_gas": 4, "kejim_post_glass_shard": 3, "post_fuel_jet": 3,
-                       "post_fuel_smoke": 3, "post_hall_explosions": 3, "post_hall_steam": 1,
+                       "post_fuel_smoke": 3, "post_hall_explosions": 19, "post_hall_steam": 1,
                        "post_hall_trail": 3, "target_beam": 1})
         if any(re.search(r"/kejim_post_runner_(?:1|17|25|26|35)[_.]", key) for key in owners):
             raise ValueError("Script-owned Kejim effects acquired duplicate generic runner media")
@@ -192,6 +192,17 @@ def check_effect_images(files, owners, title):
             "jk2_crawl": [f"menu/video/tc_{lang}.tga" for lang in
                           ("engl", "francais", "deutsch", "espanol", "taiwanese")],
         }
+        # The two large blasts share one pair of seven-frame sequences.
+        # The small blast has no sound or mark but still shakes and lights.
+        for leaf, sounds, sheets, count in (("huge", 2, 2, 60), ("small", 0, 0, 5), ("ion", 2, 2, 35)):
+            key = f"effects/jk2/post_hall_{leaf}.fx"
+            with ZipFile(files[owners[key]]) as archive:
+                graph = archive.read(key)
+            if (graph.count(b"soundShader ") != sounds or graph.count(b"ravenSheets 7 6 7") != sheets
+                    or graph.count(b"ravenShake ") != 1 or graph.count(b"ravenClock") != 1
+                    or graph.count(b'decal "mark"') != bool(sheets)
+                    or f"count {count},{count} ".encode() not in graph):
+                raise ValueError(f"Lost authored burst schedule or audio in {key}")
         # Authored pass order matters even when several stages share a texture.
         weapon_images = {
             "arsenal_pickups": ["hud/rockets.tga"],

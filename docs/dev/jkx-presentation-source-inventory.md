@@ -9614,3 +9614,11 @@ Classic Academy MP now follows player.menu, player2.menu and saber.menu in RmlUi
 For SP muzzle sound, Raven cg_players sends NPC shots to the accepted world muzzle and owner shots to the weapon channel. MP deployable sparks sample line counts and alternatives once per emission and schedule smoke independently. Check overlapping fire and delayed smoke after expiry. Arbitrary custom effects and explicit arena channels remain partial.
 
 Vehicle review only. The mounted media owner needs the missing YT-1300 rig and ships/bomb_launch, ships/bomb and ships/yt_turbomuzzleflash effects to check simultaneous muzzle slots and rejected barrels. The Academy arena terrain exemption needs generated terrain collision to distinguish fighter and speeder impacts from static geometry.
+
+### XL430 Multiplayer titles and NPC cues
+
+Both multiplayer titles now enter their own main.menu through the retained home handoff. Outcast keeps the twin saber art and top row. Academy opens the silent video inside the shared campaign ring and uses side buttons, hover captions and original glow rectangles. Play opens multiplayer.menu. Back restores the title, explicit subpage returns still target Play. Name field decoration stays local to the two editors. Check keyboard, mouse, menu audio and video release in both titles.
+
+The native converter now reads Kejim huge_explosion, explosion1 and ion_cannon_explosion through the runner stage interpreter, retaining 9, 6 and 9 stages. The shared ion path carries arena mode into attenuation. Check the first 60 random, 35 evenly spaced and 5 short-delay births, animated sheets, burn marks, shake, light and overlapping audio. Explicit MP trap channel routing and custom effects remain separate.
+
+Academy arena NPCs resolve animation sound events by model folder. Stormtroopers inherit the skeleton bank by include. Cultists, Reborn and Tuskens use standalone banks with the existing locomotion slots preserved. The NPC path has no player corpse queue. Missing Outcast shadowtrooper death samples and Academy hand-loss impacts still need source assets and a clip playback check.

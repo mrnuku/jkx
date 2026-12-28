@@ -5495,3 +5495,9 @@ FxScheduler world-origin Sound stages retain independent burst, delay and cull d
 ### XL429 Academy Profile and flight
 
 For SP muzzle sound, Raven cg_players sends NPC shots to the accepted world muzzle and owner shots to the weapon channel. MP deployable sparks sample line counts and alternatives once per emission and schedule smoke independently. Check overlapping fire and delayed smoke after expiry. Arbitrary custom effects and explicit arena channels remain partial.
+
+### XL430 Multiplayer titles and NPC cues
+
+The native converter now reads Kejim huge_explosion, explosion1 and ion_cannon_explosion through the runner stage interpreter, retaining 9, 6 and 9 stages. The shared ion path carries arena mode into attenuation. Check the first 60 random, 35 evenly spaced and 5 short-delay births, animated sheets, burn marks, shake, light and overlapping audio. Explicit MP trap channel routing and custom effects remain separate.
+
+Academy arena NPCs resolve animation sound events by model folder. Stormtroopers inherit the skeleton bank by include. Cultists, Reborn and Tuskens use standalone banks with the existing locomotion slots preserved. The NPC path has no player corpse queue. Missing Outcast shadowtrooper death samples and Academy hand-loss impacts still need source assets and a clip playback check.
