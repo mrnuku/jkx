@@ -1621,3 +1621,7 @@ In the Academy component test, the right gun survived 40 damage and broke at 41.
 [RunPrePhysics](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::RunPrePhysics") compares the seat sequence with the driver's command before the SDK advances its history (6e141c6296, e36c462af9). The SDK persists both seat commands and the prior flags. The input generator and idPlayer::Restore reset the player's sequence. The mismatch dispatched impulse zero as a fresh weapon selection.
 
 [Restore](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::Restore") clears only UCF_IMPULSE_SEQUENCE in those three fields for player-occupied campaign seats. Both SP titles share the correction. AI seats and multiplayer retain their existing handling. Save fields and network payloads are unchanged. Recheck both legacy rigs with jkx_vehicle_course.py --components, with and without --restore. Require muzzle order 3, 4, 1 and one new broken surface per arm.
+
+### CL11 restore results
+
+Both title runs passed with and without a save. The [staged checks](jkx-sourcemap-qualification.md#cl11-mounted-correction-and-repeat-checks) preserved the two arm thresholds and the expected 3, 4, 1 muzzle order. Academy --transfer left --restore also passed on both stages with a single displacement at 6912 ms and one impact at 10528 ms. Other passenger layouts remain outside this check.

@@ -5053,7 +5053,8 @@ def run(args):
                     "waitMsec 3000\necho PREDICT_START\n_impulse1\nwaitMsec 1800\n"
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
                     "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
-            if args.trick or args.charge or args.academy_pickup or (args.binoculars == "pickup" and not args.academy_contact):
+            if (args.trick or args.charge or args.academy_pickup or (args.contact and args.academy_contact)
+                    or (args.binoculars == "pickup" and not args.academy_contact)):
                 # The initial Force prompt owns attack/zoom and may hold the client as a spectator.
                 # Keep the assigned side in Team DM. Switching sides discards the first rifle grant.
                 join = "set ui_spectate Play" if args.academy_pickup else "team free"

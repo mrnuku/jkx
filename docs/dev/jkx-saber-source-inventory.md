@@ -5426,3 +5426,9 @@ Campaign mirror openings and arena attack intent now have independent Academy ow
 ### CL10 arena target trace
 
 Commit 1692aa07c6 moved the decision into the controller. After 403131d2ea the player wrapper only forwarded its four arguments. The player and NPC now call the controller directly. Both arenas keep the 128-unit rear obstruction test, Academy retains the paired 100-unit mirror tests, and Outcast's forward 200-unit trace remains separate. Check a teammate as first obstruction, an empty rear arc and an Academy NPC on each side.
+
+### CL11 two-client contact
+
+The [staged Outcast check](jkx-sourcemap-qualification.md#cl11-cleanup-qualification) reached 35 health. The first Academy capture skipped victim samples from frame 1390 to 1454 and from 1457 to 1592. Offline replay checked the uninterrupted server split history, same-life non-replay endpoints and both pain deliveries. Five Academy saber unit tests passed. No contact or health rule changed.
+
+Two subsequent Academy runs produced no hits with force_allocation.rui open. The contact script now confirms that screen before driving the attacker. The final Vulkan --contact --academy-contact run on 72e89535afe5 reached 24 on authority and victim. The initial two hits spent 14 and 6 shield before a 9 health / 5 shield split. Largest baseline measured 3,352 of 4,096 bits.
