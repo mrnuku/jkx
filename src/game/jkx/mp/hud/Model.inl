@@ -1,6 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "../../hud/Layers.h"
 #include "Model.h"
+#include "../../hud/ModelLight.inl"
 #include "../ArenaGear.h"
 
 static idCVar cg_drawIcons( "cg_drawIcons", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL, "Draw multiplayer HUD icons" );
@@ -26,27 +27,6 @@ void jkxClassicMatchHud::ClearModels( ) {
 	}
 }
 
-static bool AddHudLightMP( bool sun ) {
-	idDict args;
-	args.Set( "texture", sun ? "lights/jkx/hud_sun" : "lights/jkx/hud_ambient" );
-	args.SetBool( "noshadows", true );
-	args.SetBool( "nospecular", true );
-	if ( sun ) {
-		// Default tr_bsp sun direction. The native icon scene is separate
-		// from the map, so the sky material cannot change this direction.
-		args.SetBool( "parallel", true );
-		args.Set( "light_center", "0.45 0.3 0.9" );
-	}
-	renderLight_t light = { };
-	if ( !gameEdit->ParseSpawnArgsToRenderLight( &args, &light ) || !light.shader ) {
-		return false;
-	}
-	for ( int i = 0; i < 3; ++i ) {
-		light.shaderParms[ i ] = jkx::HudModelLightMP( sun );
-	}
-	return iconWorld->AddLightDef( &light ) >= 0;
-}
-
 // CG_Draw3DModel uses a separate scene. Both live callers request the
 // default skin. World visibility flags and callbacks do not belong here.
 static bool Draw3DModelMP( idRenderModel *model, idRenderModel *framing, float x, float y, float side, float yaw ) {
@@ -68,7 +48,7 @@ static bool Draw3DModelMP( idRenderModel *model, idRenderModel *framing, float x
 	if ( !iconWorld ) {
 		iconWorld = renderSystem->AllocRenderWorld( );
 		iconWorld->InitFromMap( NULL );
-		if ( !AddHudLightMP( false ) || !AddHudLightMP( true ) ) {
+		if ( !jkx::AddHudLight( *iconWorld, false ) || !jkx::AddHudLight( *iconWorld, true ) ) {
 			jkxClassicMatchHud::ClearModels( );
 			return false;
 		}
@@ -85,7 +65,7 @@ static bool Draw3DModelMP( idRenderModel *model, idRenderModel *framing, float x
 	}
 	// CG_DrawFlagModel fits half the height against tan(15 degrees).
 	const idVec3 center = bounds.GetCenter( );
-	view.vieworg.Set( -jkx::HudModelDistanceMP( bounds[ 1 ].z - bounds[ 0 ].z ), -center.y, center.z );
+	view.vieworg.Set( -jkx::HudModelDistance( bounds[ 1 ].z - bounds[ 0 ].z ), -center.y, center.z );
 	view.viewaxis.Identity( );
 	view.time		  = gameLocal.time;
 	view.fov_x		  = 30;

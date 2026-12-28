@@ -13,7 +13,7 @@ struct playerSetupMP_t {
 	mutable idUserInterface	   *document = NULL;
 	mutable int					layers	 = 0;
 	mutable setupAppearanceMP_t appearance;
-	characterMenuJK3MP_t		character;
+	characterMenuJK3_t			 character;
 	idStr						 characterButton;
 	mutable menuItemTransition_t characterRect;
 	nameFieldMP_t				name;

@@ -2,7 +2,7 @@
 #include "../../../Game_local.h"
 #include "CharacterPreview.h"
 #include "../../weapon/SaberPreview.h"
-#include "../../mp/hud/Model.h"
+#include "../../hud/ModelLight.inl"
 
 namespace {
 // UI_UpdateCharacter reads this preview-only choice from the SP UI.
@@ -22,29 +22,8 @@ struct characterPreview_t {
 
 characterPreview_t preview;
 
-// Item_Model_Paint uses RDF_NOWORLDMODEL. Match the arena icons' ambient
-// and directional lighting and keep the preview independent of the map.
-bool PreviewLight( bool sun ) {
-	idDict args;
-	args.Set( "texture", sun ? "lights/jkx/hud_sun" : "lights/jkx/hud_ambient" );
-	args.SetBool( "noshadows", true );
-	args.SetBool( "nospecular", true );
-	if ( sun ) {
-		args.SetBool( "parallel", true );
-		args.Set( "light_center", "0.45 0.3 0.9" );
-	}
-	renderLight_t light = { };
-	if ( !gameEdit->ParseSpawnArgsToRenderLight( &args, &light ) || !light.shader ) {
-		return false;
-	}
-	for ( int i = 0; i < 3; ++i ) {
-		light.shaderParms[ i ] = jkx::HudModelLightMP( sun );
-	}
-	return preview.world->AddLightDef( &light ) >= 0;
-}
-
 void PreviewFamily( const idStr &family, const char *animation, int now, const char *campaignClip ) {
-	jkx::ClearCharacterPreviewJK3MP( );
+	jkx::ClearCharacterPreviewJK3( );
 	preview.family	  = family;
 	preview.animation = animation;
 	preview.authored  = campaignClip ? campaignClip : "";
@@ -74,7 +53,7 @@ void PreviewFamily( const idStr &family, const char *animation, int now, const c
 	}
 	preview.world = renderSystem->AllocRenderWorld( );
 	preview.world->InitFromMap( NULL );
-	if ( !PreviewLight( false ) || !PreviewLight( true ) ) {
+	if ( !jkx::AddHudLight( *preview.world, false ) || !jkx::AddHudLight( *preview.world, true ) ) {
 		renderSystem->FreeRenderWorld( preview.world );
 		preview.world = NULL;
 		gameLocal.Warning( "Missing character preview lighting" );
@@ -82,7 +61,7 @@ void PreviewFamily( const idStr &family, const char *animation, int now, const c
 }
 }
 
-void jkx::ClearCharacterPreviewJK3MP( ) {
+void jkx::ClearCharacterPreviewJK3( ) {
 	if ( preview.world ) {
 		renderSystem->FreeRenderWorld( preview.world );
 	}
@@ -90,8 +69,8 @@ void jkx::ClearCharacterPreviewJK3MP( ) {
 	preview = characterPreview_t( );
 }
 
-void jkx::DrawCharacterPreviewJK3MP( const idDict &page, const idVec4 &rect, const idStr &family, const idStr &skinName,
-									 const idVec3 &tint ) {
+void jkx::DrawCharacterPreviewJK3( const idDict &page, const idVec4 &rect, const idStr &family, const idStr &skinName,
+								   const idVec3 &tint ) {
 	if ( family.IsEmpty( ) || skinName.IsEmpty( ) || rect.z <= 2 || rect.w <= 2 ) {
 		return;
 	}
@@ -116,7 +95,7 @@ void jkx::DrawCharacterPreviewJK3MP( const idDict &page, const idVec4 &rect, con
 	// original fixed distance factor, even when the menu specifies its FOV.
 	const idVec3 mins = page.GetVector( "character_model_g2mins", "-16 -16 -24" );
 	const idVec3 maxs = page.GetVector( "character_model_g2maxs", "16 16 32" );
-	actor.origin.Set( HudModelDistanceMP( maxs.z - mins.z ), .5f * ( mins.y + maxs.y ), -.5f * ( mins.z + maxs.z ) );
+	actor.origin.Set( HudModelDistance( maxs.z - mins.z ), .5f * ( mins.y + maxs.y ), -.5f * ( mins.z + maxs.z ) );
 	const int	rotation = page.GetInt( "character_model_rotation" );
 	const float yaw		 = PreviewYawJK3( page.GetFloat( "character_model_angle" ), now, rotation );
 	actor.axis			 = idAngles( 0, yaw, 0 ).ToMat3( );

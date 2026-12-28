@@ -35,12 +35,7 @@ static void OpenSaberEditorMP( const jkx::forceMenu_t *fromSetup = NULL ) {
 	usercmdGen->InhibitUsercmd( INHIBIT_FORCE_MENU, true );
 }
 
-static void Cmd_SaberMenu_f( const idCmdArgs &args ) {
-	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player && usercmdGen && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP ) {
-		CampaignSaberCommand( *player, args );
-		return;
-	}
+static void ArenaSaberCommand( const idCmdArgs &args ) {
 	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !LoadoutAvailableMP( ) ) {
 		if ( editingSabers ) {
 			jkx::CloseForceMenuMP( );

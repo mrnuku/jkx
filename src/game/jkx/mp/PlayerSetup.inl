@@ -395,7 +395,7 @@ static void PlayerSetupInputMP( const char *action, bool move, bool secondary ) 
 		return;
 	}
 	if ( playerSetup.character.profile ) {
-		CharacterInputJK3MP( action, move, secondary );
+		CharacterInputJK3( action, move, secondary );
 		return;
 	}
 	if ( !idStr::Icmp( action, "escape" ) ||

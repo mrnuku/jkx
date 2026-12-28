@@ -2,10 +2,10 @@ disjoint jk3mp/ai/Gait.h -> sp/MovementSpeed.h
 disjoint jk3mp/ai/Squad.h -> sp/ai/Scout.h
 disjoint jk3mp/ai/Squad.inl -> sp/ai/CombatPoint.inl
 disjoint jk3sp/script/Campaign.cpp -> mp/ForceMenu.h
-disjoint mp/Corpse.cpp -> sp/Ragdoll.h
 disjoint mp/ForceMenu.inl -> jk3sp/Character.h
 disjoint mp/ForceMenu.inl -> jk3sp/weapon/SaberMenu.inl
 disjoint mp/hud/ForceMenu.inl -> jk3sp/Character.h
+disjoint mp/hud/ForceMenu.inl -> jk3sp/hud/CharacterMenu.inl
 disjoint mp/hud/ForceMenu.inl -> jk3sp/weapon/SaberMenuHud.inl
 disjoint sp/ai/Seeker.cpp -> jk3mp/ai/Perception.h
 disjoint sp/camera/Display.inl -> mp/hud/ClassicHud.h
@@ -588,6 +588,7 @@ narrower weapon/WeaponRocket.cpp -> mp/Player.h
 narrower weapon/WeaponRocket.cpp -> mp/RocketLock.h
 narrower weapon/WeaponRocket.cpp -> sp/weapon/RocketLock.h
 narrower weapon/WeaponSaber.cpp -> jk2mp/SaberAttack.h
+narrower weapon/WeaponSaber.cpp -> jk3/weapon/EquippedSaber.inl
 narrower weapon/WeaponSaber.cpp -> jk3/weapon/SaberEquipment.h
 narrower weapon/WeaponSaber.cpp -> jk3mp/SaberAttack.h
 narrower weapon/WeaponSaber.cpp -> jk3sp/Grab.h
@@ -629,10 +630,11 @@ overlap jk2/hud/ClassicHudJK2.cpp -> mp/hud/HudState.h
 overlap jk2/hud/ClassicHudJK2.cpp -> sp/camera/Interface.h
 overlap jk2/hud/ClassicHudJK2.cpp -> sp/hud/Notice.h
 overlap jk3/CharacterMenu.inl -> mp/SetupLayout.h
-overlap jk3/hud/CharacterPreview.cpp -> mp/hud/Model.h
 overlap jk3/weapon/WeaponConcussion.cpp -> mp/Player.h
+overlap mp/Corpse.cpp -> jk3/Ragdoll.h
 overlap mp/DeadSaber.cpp -> jk3/weapon/SaberEquipment.h
 overlap mp/ForceMenu.inl -> jk3/hud/CharacterPreview.h
+overlap mp/ForceMenu.inl -> jk3/weapon/SaberMenu.inl
 overlap mp/Player.cpp -> jk3/weapon/SaberEquipment.h
 overlap mp/PlayerSetup.inl -> jk3/CharacterMenu.inl
 overlap mp/SetupLayout.h -> jk3/CharacterMenu.h

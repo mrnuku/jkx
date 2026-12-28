@@ -1,10 +1,10 @@
 // Copyright (C) 2026 JKX
 #include "CharacterPreview.h"
 
-static void CharacterListPaintJK3MP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu, const idStr &item,
-									 int list, bool focused ) {
+static void CharacterListPaintJK3( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu, const idStr &item,
+								   int list, bool focused ) {
 	const idVec4					 rect	= setup.Rect( item );
-	const jkx::characterMenuJK3MP_t &draft	= setup.character;
+	const jkx::characterMenuJK3_t	&draft	= setup.character;
 	const jkx::setupScrollMP_t		 scroll = setup.CharacterScroll( list );
 	const idVec4 border = focused ? colorRed : setup.page->GetVec4( item + "_bordercolor", ".5 .5 .5 1" );
 	const float	 height = setup.page->GetFloat( item + "_elementheight" );

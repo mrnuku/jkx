@@ -345,7 +345,7 @@ void characterSelection_t::SavePreferences( ) const {
 // The front end has no idPlayer. Keep the draft in the retained document,
 // separate from an active save, and resolve it against the same skin feeders
 // as UI_UpdateCharacter before publishing the new campaign cvars.
-static bool CreationSpecies( characterMenuJK3MP_t &draft, const idDict &page, int index, bool opening ) {
+static bool CreationSpecies( characterMenuJK3_t &draft, const idDict &page, int index, bool opening ) {
 	characterSelection_t current;
 	idStr				 parts;
 	if ( opening ) {
@@ -380,7 +380,7 @@ void CampaignCreationJK3( idUserInterface &gui ) {
 		// Academy Item_Multi_HandleKey walks backward on the secondary mouse button.
 		species = option < 0 ? ( species == 0 ? count - 1 : species - 1 ) : ( species + 1 ) % count;
 	}
-	characterMenuJK3MP_t draft;
+	characterMenuJK3_t draft;
 	if ( species < 0 || species >= count || !CreationSpecies( draft, *page, species, opening ) ) {
 		gameLocal.Warning( "Invalid Academy character family" );
 		return;

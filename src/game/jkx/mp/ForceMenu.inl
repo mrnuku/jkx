@@ -52,6 +52,7 @@ static void ArenaMenuSoundMP( const char *cue ) {
 
 #include "../jk3sp/weapon/SaberMenu.inl"
 #include "../jk3mp/SaberMenu.inl"
+#include "../jk3/weapon/SaberMenu.inl"
 
 const jkx::forceMenu_t *jkx::CurrentForceMenuMP( ) {
 	return ui_forceMenu.GetBool( ) ? &forceMenu : NULL;
@@ -76,7 +77,7 @@ static void ClosePlayerSetupMP( bool userClose ) {
 		// Both ingame_player pages run ui_SetName on close, before opening
 		// any other editor. Teardown and an explicit discard have no script.
 		if ( playerSetup.character.profile ) {
-			jkx::ClearCharacterPreviewJK3MP( );
+			jkx::ClearCharacterPreviewJK3( );
 		} else if ( playerSetup.name.PublishOnClose( userClose ) ) {
 			cvarSystem->SetCVarString( "ui_name", playerSetup.name.value );
 		}

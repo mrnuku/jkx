@@ -280,11 +280,11 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			jkx::menuItemTransition_t &motion = setup.characterRect;
 			motion.PaintRect( page.GetBool( "campaign" ) ? Sys_Milliseconds( ) : gameLocal.realClientTime );
 			const idVec4 rect( motion.value, motion.other, motion.width, motion.height );
-			jkx::DrawCharacterPreviewJK3MP( page, rect, setup.character.family, setup.character.Skin( ),
-											setup.character.color / 255.f );
+			jkx::DrawCharacterPreviewJK3( page, rect, setup.character.family, setup.character.Skin( ),
+										  setup.character.color / 255.f );
 		}
 		if ( setup.character.profile && setup.character.List( item ) >= 0 ) {
-			CharacterListPaintJK3MP( setup, menu, item, setup.character.List( item ), i == focus );
+			CharacterListPaintJK3( setup, menu, item, setup.character.List( item ), i == focus );
 			continue;
 		}
 		if ( !setup.document ) {

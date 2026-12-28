@@ -3,7 +3,7 @@
 #include "CharacterMenu.h"
 
 namespace jkx {
-inline void PublishCreation( idUserInterface &gui, const idDict &page, const characterMenuJK3MP_t &draft, int first ) {
+inline void PublishCreation( idUserInterface &gui, const idDict &page, const characterMenuJK3_t &draft, int first ) {
 	gui.SetStateInt( "jk.family", draft.species );
 	gui.SetStateInt( "jk.tab", draft.tab );
 	gui.SetStateInt( "jk.first", first );
@@ -33,7 +33,7 @@ inline void PublishCreation( idUserInterface &gui, const idDict &page, const cha
 
 // Both character menus have independent drafts. Only the displayed feeder
 // is scrolled. A species change discards indices from the old part lists.
-inline bool EditCreationJK3( const idDict &state, characterMenuJK3MP_t &draft, bool opening, bool cycle, int &first ) {
+inline bool EditCreationJK3( const idDict &state, characterMenuJK3_t &draft, bool opening, bool cycle, int &first ) {
 	const int	stage  = state.GetInt( "jk.stage" );
 	const idStr action = state.GetString( "jk.action" );
 	const int	option = state.GetInt( "jk.option" );

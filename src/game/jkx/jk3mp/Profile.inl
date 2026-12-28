@@ -115,7 +115,7 @@ bool ProfileParts( idUserInterface &gui, const idDict &page, const idStr &action
 	} else if ( cycle && species >= 0 && species < count ) {
 		species = ( species + ( pick < 0 ? count - 1 : 1 ) ) % count;
 	}
-	characterMenuJK3MP_t draft;
+	characterMenuJK3_t	 draft;
 	int					 first;
 	if ( species < 0 || species >= count || !draft.SelectSpecies( page, species, request ) ||
 		 !EditCreationJK3( state, draft, opening, cycle, first ) ) {

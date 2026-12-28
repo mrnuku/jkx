@@ -4,7 +4,7 @@
 namespace jkx {
 // ingame_player2 has a draft separate from userinfo. The three body
 // tabs share a rectangle but retain independent list positions.
-struct characterMenuJK3MP_t {
+struct characterMenuJK3_t {
 	const idDict *profile = NULL;
 	idStr		  family;
 	int			  species		= 0;
