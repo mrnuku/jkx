@@ -16,7 +16,8 @@ static bool ParseSubmap( entityView_t &view, const bspView_t &bsp, const bspSett
 }
 
 static bool ExpandSubmaps( const bspView_t &original, const unsigned char *originalBytes, const char *retailBase,
-						   const char *sourceBsp, bspView_t &bsp, idList<unsigned char> &expanded ) {
+						   const char *sourceBsp, bspView_t &bsp, idList<unsigned char> &expanded,
+						   submap::expansion_t &selection ) {
 	entityView_t parent;
 	bspSettings_t limits;
 	uint64_t	  work = limits.maximumReferences;
@@ -62,18 +63,12 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 						 last.offset + last.length );
 			text += "\n";
 		}
-		const submap::spawnFilter_t filter =
-			arena ? submap::ArenaFilter( parent, i, modes ) : submap::CampaignFilter( parent, i, true );
+		const submap::spawnFilter_t filter = selection.Select( parent, i, arena ? &modes : NULL );
 		if ( filter == submap::spawnFilter_t::SKIP ) {
 			continue;
 		}
 		if ( filter != submap::spawnFilter_t::KEEP ) {
-			if ( filter == submap::spawnFilter_t::INVALID ) {
-				common->Warning( "jkxQ3Convert: invalid misc_bsp %d spawn filter", i );
-			} else {
-				common->Warning( "jkxQ3Convert: misc_bsp %d requires %s-specific collision", i,
-								 arena ? "mode" : "skill" );
-			}
+			common->Warning( "jkxQ3Convert: invalid misc_bsp %d spawn filter", i );
 			return false;
 		}
 		char  model[ 256 ];
@@ -119,6 +114,14 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 			common->Warning( "jkxQ3Convert: missing or invalid misc_bsp %d child %s", i, path.c_str( ) );
 			return false;
 		}
+		if ( arena && selection.selected == submap::DEFAULT_WORLD ) {
+			// Even an unconditional hull can contain mode-specific children.
+			for ( int j = 1; j < entities.Count( ); ++j ) {
+				if ( selection.Select( entities, j, &modes ) == submap::spawnFilter_t::INVALID ) {
+					return false;
+				}
+			}
+		}
 		// Appending keeps original map entity numbers stable for campaign bindings.
 		// Budget cumulative copies as well as peak storage for repeated instances.
 		const uint64_t cost = ( uint64_t( bsp.FileBytes( ) ) + child.FileBytes( ) + 15 ) / 16 +
@@ -127,7 +130,7 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 		if ( cost > work ||
 			 !AppendSubmapEntities( entities, origin, yaw, arena, instance, team, bsp.RecordCount( LUMP_MODELS ), text,
 									child.RecordCount( LUMP_MODELS ), original.RecordCount( LUMP_MODELS ),
-									arena ? &modes : NULL ) ) {
+									arena ? &modes : NULL, selection.selected ) ) {
 			common->Warning( "jkxQ3Convert: invalid or over-budget submap entities in %s at %d", path.c_str( ), i );
 			return false;
 		}

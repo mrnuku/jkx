@@ -668,12 +668,36 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 				 !ReadSceneStaticOccluders( args.Argv( sceneEnd - 1 ), bytes, staticMap, staticMapBytes ) ) {
 				return;
 			}
-			ExportLitScene( bsp, bytes.Ptr( ), model, args.Argv( 4 ), args.Argv( 5 ), trimPoints ? &trim : NULL,
-							trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
-							areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
-							baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles, NULL, false, NULL,
-							sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL, playerDefinition,
-							skipProvisionalRamps, sourceBsp, captionsOnly, scriptOnly, brushWorld, castOnly );
+			int siblings = 0;
+			for ( int index = 0; index < submap::COUNT; ++index ) {
+				if ( index && !( siblings & ( 1 << index ) ) ) {
+					continue;
+				}
+				const submap::variant_t variant	   = submap::variant_t( index );
+				const idStr				output	   = idStr( args.Argv( 4 ) ) + submap::Suffix( variant );
+				int						additional = -1;
+				ExportLitScene( bsp, bytes.Ptr( ), model, output, args.Argv( 5 ), trimPoints ? &trim : NULL,
+								trimSpots ? &trim : NULL, emitSurfaces, groupPoints, emitRunners,
+								areaTrim ? args.Argv( optionArgc - 2 ) : NULL, projectorMapCRC, inlineWorld,
+								bakeOnlyPoints, baseExit ? args.Argv( triangleArgc - 1 ) : NULL, trimWorldTriangles,
+								NULL, false, NULL, sceneStaticModels ? &staticMap : NULL, staticMapBytes, NULL,
+								playerDefinition, skipProvisionalRamps, sourceBsp, captionsOnly, scriptOnly, brushWorld,
+								castOnly, variant, &additional );
+				if ( additional < 0 || scriptOnly || captionsOnly ) {
+					return;
+				}
+				siblings |= additional;
+			}
+			if ( siblings ) {
+				idFile_Memory manifest;
+				manifest.WriteInt( siblings );
+				uint64_t  budget = 4;
+				idStrList owned;
+				if ( !PublishSceneGraph( outputNamespace.Map( args.Argv( 4 ) ) + ".submaps", manifest, budget,
+										 owned ) ) {
+					common->Warning( "jkxQ3Convert: could not publish submap choices for %s", args.Argv( 4 ) );
+				}
+			}
 			return;
 		}
 		ExportMap( bsp, bytes.Ptr( ), model, args.Argv( 4 ), scene );

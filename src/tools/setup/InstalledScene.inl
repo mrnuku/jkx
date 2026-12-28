@@ -157,6 +157,24 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	idCrypto::SHA256Stream stream;
 	stream.Update( identity.c_str( ), identity.Length( ) );
 	stream.Update( digest, sizeof( digest ) );
+	const int variants = q3converter::submap::CompiledVariants( stem );
+	if ( variants && !InstalledInput( root, inputs, scene, stem + ".submaps", true ) ) {
+		return false;
+	}
+	for ( int i = 1; i < q3converter::submap::COUNT; ++i ) {
+		if ( variants & ( 1 << i ) ) {
+			const idStr sibling = stem + q3converter::submap::Suffix( q3converter::submap::variant_t( i ) );
+			if ( !InstalledInput( root, inputs, scene, sibling + ".map", true ) ||
+				 !GridMapDigest( sibling + ".map", digest ) ) {
+				return false;
+			}
+			stream.Update( sibling.c_str( ), sibling.Length( ) );
+			stream.Update( digest, sizeof( digest ) );
+			r.requirements.Append( sibling + ".proc" );
+			r.requirements.Append( sibling + ".cm" );
+			r.requirements.Append( sibling + ".aas32" );
+		}
+	}
 	stream.Final( digest );
 	for ( int i = 0; i < int( sizeof( digest ) ); ++i ) {
 		r.key += va( "%02x", digest[ i ] );

@@ -190,7 +190,10 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 							const idMapFile *staticOccluderMap = NULL, uint64_t staticMapBytes = 0,
 							const mapScriptRunner_t *refreshRamp = NULL, const char *playerDefinition = NULL,
 							bool skipProvisionalRamps = false, const char *sourceBsp = NULL, bool captionsOnly = false,
-							bool scriptOnly = false, bool brushWorld = false, bool castOnly = false ) {
+							bool scriptOnly = false, bool brushWorld = false, bool castOnly = false,
+							submap::variant_t variant = submap::DEFAULT_WORLD, int *siblings = NULL ) {
+	submap::expansion_t selection;
+	selection.selected = variant;
 	mapRules_t	sceneRules;
 	const idStr ruleKey = idStr( outputNamespace.academy ? "jk3/" : "jk2/" ) + outputNamespace.RuleStem( stem );
 	if ( modelIndex == 0 && !ReadSourceRules( ruleKey, sceneRules, originalBytes, original.FileBytes( ) ) ) {
@@ -212,7 +215,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 	idList<unsigned char> expanded;
 	bspView_t			  bsp = original;
 	if ( outputNamespace.academy && modelIndex == 0 &&
-		 !ExpandSubmaps( original, originalBytes, retailBase, sourceBsp, bsp, expanded ) ) {
+		 !ExpandSubmaps( original, originalBytes, retailBase, sourceBsp, bsp, expanded, selection ) ) {
 		common->Warning( "jkxQ3Convert: could not expand Academy submaps for %s", stem );
 		return;
 	}
@@ -1551,7 +1554,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		}
 	}
 	if ( success && isArena ) {
-		success = PublishMultiplayerArena( arena, stem, owned ) &&
+		success = ( variant != submap::DEFAULT_WORLD || PublishMultiplayerArena( arena, stem, owned ) ) &&
 				  ExportArenaItems( bsp, retailBase, stem, bakedEntities, owned );
 		bakedEntities += arena.entities;
 	} else if ( success && !loadingKeys.IsEmpty( ) ) {
@@ -1604,5 +1607,8 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		if ( boundSurfaceCount != 0 ) {
 			common->Printf( "jkxQ3Convert: emitted %d mover-bound surface projectors\n", boundSurfaceCount );
 		}
+	}
+	if ( siblings ) {
+		*siblings = selection.variants;
 	}
 }

@@ -5609,3 +5609,15 @@ Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215
 Academy SP environment export restores one fire burst of 14–18 births, each with its own shader and delay up to 200 ms. Smoke distributes 4–5 births over 200 ms. Mist uses world offset and one birth within 100 ms. Preserve world gravity, spin and paired colors. Compare PlayEffect and CreateEffect. Check repeat cadence against gameplay time and rotated emitters. No arena graph changes. See Academy FxScheduler.cpp, FX_CHEAP_ORG_CALC and mMediaHandles. The converter fixture used fresh isolated Vulkan output. Existing loose map assets were preserved.
 
 Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215 retained model checks, the focused Classic layout assertions, combat policy, saber sweep, BSE math, BSP, Raven text and native Academy environment curve and waterfall fixtures. The broader UI gate stops on the existing connect.rui allowlist omission before the setup checks. Live playback and impaired replay remain pending.
+
+## XC7 conditional worlds and operators
+
+Academy SP G_SpawnSubBSPGEntityFromSpawnVars (d71d53e8) uses the last spawnflags value. The arena instance registration is an OpenJK extension to the disabled release path. G_SpawnGEntityFromSpawnVars checks notteam, notfree and case-sensitive gametype before numbering included instances. Neither Outcast variant uses this expansion.
+
+ExpandSubmaps now selects a complete world before allocating each child number, inline range and alias. The first supported choice uses the public stem. Other choices on conditional scenes get private suffixes listed by a four-byte .submaps mask. Native dmap repeats its arguments for each physical world. InstalledScene includes sibling inputs and compiled requirements. Session selects from skill or the server match settings before render, collision, scripts and navigation load. No extra public arena declaration. MP nested submaps remain unsupported. The survey found no misc_bsp in the 57 shipped Academy maps.
+
+All four SP_fx_runner paths register by name (85f58467 and d71d53e8). FxScheduler selects a child handle at the caller's origin and axis. The converter follows playFx edges before publication, reuses child definitions and preserves delay, count and culling through native BSE effect segments. Budget limits are 32 nodes and 64 calls. Up to two choices and two births per call are supported. Cycles, missing graphs, unsupported offsets, custom axis flags and nested continuous emission cannot produce a partial child graph. Optional unsupported media can still leave the target and damage behavior active.
+
+Academy MP checks an unnamed door master's embedded trigger before allowing passage. A missing trigger leaves master policy intact. A disabled or locked trigger denies the route.
+
+See [batch checks](jkx-sourcemap-qualification.md#xc7-conditional-worlds-and-operators).

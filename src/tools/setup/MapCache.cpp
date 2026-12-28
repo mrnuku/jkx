@@ -1,4 +1,5 @@
 #include "../../idlib/precompiled.h"
+#include "../q3converter/Q3SubmapFiles.h"
 #include "MapCache.h"
 #ifdef JKX_SETUP
 #include "Setup.h"

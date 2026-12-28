@@ -250,6 +250,26 @@ static void TestSubmaps( ) {
 			   submap::ArenaFilter( nestedEntities, 5, flags ) == submap::spawnFilter_t::SKIP &&
 			   submap::ArenaFilter( nestedEntities, 6, mixed ) == submap::spawnFilter_t::KEEP,
 		   "MP submap eligibility, substring matching and mixed collision" );
+	submap::expansion_t split;
+	Check( split.Select( nestedEntities, 1, &mixed ) == submap::spawnFilter_t::KEEP && split.selected == submap::FREE &&
+			   split.variants == ( 1 << submap::TEAM ) &&
+			   split.Select( nestedEntities, 2, &mixed ) == submap::spawnFilter_t::SKIP,
+		   "FFA hull selection before child numbering" );
+	split.selected = submap::Arena( false, false, false, true, false, 0 );
+	Check( split.Select( nestedEntities, 1, &mixed ) == submap::spawnFilter_t::SKIP &&
+			   split.Select( nestedEntities, 2, &mixed ) == submap::spawnFilter_t::KEEP &&
+			   submap::ArenaFilter( nestedEntities, 4, duel, submap::Arena( false, true, true, false, false, 0 ) ) ==
+				   submap::spawnFilter_t::SKIP,
+		   "team and power duel hull selection" );
+	const idList<unsigned char> skills =
+		SubmapBytes( "{ classname worldspawn } { classname misc_bsp spawnflags 1024 spawnflags 256 }", true );
+	submap::expansion_t campaign;
+	Check( nested.Open( skills.Ptr( ), skills.Num( ) ) && nestedEntities.Open( nested ) &&
+			   campaign.Select( nestedEntities, 1, NULL ) == submap::spawnFilter_t::SKIP &&
+			   campaign.variants == ( ( 1 << submap::MEDIUM ) | ( 1 << submap::HARD ) ) &&
+			   submap::CampaignFilter( nestedEntities, 1, true, submap::Skill( 1 ) ) == submap::spawnFilter_t::KEEP &&
+			   submap::CampaignFilter( nestedEntities, 1, true, submap::Skill( 3 ) ) == submap::spawnFilter_t::KEEP,
+		   "campaign hull variants and final spawnflags" );
 	const idList<unsigned char> relicMap =
 		SubmapBytes( "{ classname worldspawn } { classname misc_bsp bspmodel excluded notfree 1 } "
 					 "{ classname target_relay gametype holocron targetname cube } "

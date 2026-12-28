@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "dmap.h"
+#include "../../q3converter/Q3SubmapFiles.h"
 
 dmapGlobals_t	dmapGlobals;
 
@@ -473,6 +474,28 @@ void Dmap_f( const idCmdArgs &args ) {
 	// like it is hung
 	common->SetRefreshOnPrint( true );
 	Dmap( args );
+	if ( args.Argc( ) > 1 ) {
+		idStr base = args.Argv( args.Argc( ) - 1 );
+		base.BackSlashesToSlashes( );
+		if ( !base.Icmpn( "jk3/", 4 ) ) {
+			base = idStr( "maps/" ) + base;
+		}
+		if ( !base.CheckExtension( ".reg" ) ) {
+			base.StripFileExtension( );
+			const int variants = q3converter::submap::CompiledVariants( base );
+			for ( int i = 1; i < q3converter::submap::COUNT; ++i ) {
+				if ( !( variants & ( 1 << i ) ) ) {
+					continue;
+				}
+				idCmdArgs sibling;
+				for ( int arg = 0; arg < args.Argc( ) - 1; ++arg ) {
+					sibling.AppendArg( args.Argv( arg ) );
+				}
+				sibling.AppendArg( base + q3converter::submap::Suffix( q3converter::submap::variant_t( i ) ) );
+				Dmap( sibling );
+			}
+		}
+	}
 	common->SetRefreshOnPrint( false );
 
 	common->PrintWarnings();

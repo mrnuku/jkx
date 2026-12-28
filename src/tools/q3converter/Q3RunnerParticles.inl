@@ -505,15 +505,28 @@ static bool RunnerPulseAudio( flybyMedia_t &media, const runnerStage_t &stage, i
 static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const idStr &path, bool arena,
 							const char *emitter, const char *const *alternatives );
 
+static idStr RunnerSparkBinding( const runnerStage_t &call, bool academy );
+
 static bool PublishRunnerParticles( flybyMedia_t &media, const runnerStage_t *stages, int count, bool multiplayer ) {
 	const idStr &root = media.root;
 	idStr		&fx	  = media.effects;
 	fx += "effect effects/" + root + "\n{\nsize 256\n";
 	for ( int i = 0; i < count; ++i ) {
 		const runnerStage_t &stage = stages[ i ];
+		if ( stage.play ) {
+			// Each due call selects a complete child, not a combination of
+			// that child's independently scheduled stages.
+			fx += RunnerSparkBinding( stage, outputNamespace.academy );
+			RunnerCull( fx, stage );
+			for ( int j = 0; j < stage.refCount; ++j ) {
+				fx += "effect \"effects/" + stage.refs[ j ] + "\" ";
+			}
+			fx += "}\n";
+			continue;
+		}
 		if ( stage.pointEmitter ) {
-			idStr binding = va( "ravenPointEmitter %g,%g %g,%g \"effects/%s_trail%d\"\n", stage.density[ 0 ],
-								stage.density[ 1 ], stage.variance[ 0 ], stage.variance[ 1 ], root.c_str( ), i );
+			idStr binding = va( "ravenPointEmitter %g,%g %g,%g \"effects/%s\"\n", stage.density[ 0 ],
+								stage.density[ 1 ], stage.variance[ 0 ], stage.variance[ 1 ], stage.emitFx.c_str( ) );
 			RunnerImpact( binding, stage );
 			RotorPrimitive( fx, stage, i, "", multiplayer, binding, NULL );
 			continue;
@@ -541,6 +554,9 @@ static bool PublishRunnerParticles( flybyMedia_t &media, const runnerStage_t *st
 struct simpleRunner_t {
 	runnerStage_t stages[ 6 ];
 	int			  count = 0;
+	idStr		  member;
+	idStr		  root;
+	int			  calls = 1;
 };
 
 static bool PrepareSimpleRunner( assetSet_t &assets, const char *member, uint64_t &work, simpleRunner_t &graph,
@@ -550,6 +566,19 @@ static bool PrepareSimpleRunner( assetSet_t &assets, const char *member, uint64_
 	}
 	for ( int i = 0; i < graph.count; ++i ) {
 		runnerStage_t &stage = graph.stages[ i ];
+		if ( stage.play ) {
+			// rvSegmentTemplate::Finish admits two independent calls and
+			// up to two alternative child effects per burst.
+			if ( stage.refCount > 2 || stage.count[ 0 ] > 2 || stage.count[ 1 ] > 2 ) {
+				return false;
+			}
+			for ( float offset : stage.origin ) {
+				if ( offset != 0.0f ) {
+					return false;
+				}
+			}
+			continue;
+		}
 		if ( stage.pointEmitter ) {
 			if ( !allowTrail || !stage.emits || stage.refCount || !stage.impactFx.IsEmpty( ) ||
 				 !stage.deathFx.IsEmpty( ) || stage.emitFx.IsEmpty( ) ) {
@@ -591,6 +620,9 @@ static bool PublishSimpleRunner( flybyMedia_t &media, const simpleRunner_t &grap
 	const int			 count	= graph.count;
 	for ( int i = 0; i < count; ++i ) {
 		const runnerStage_t &stage = stages[ i ];
+		if ( stage.play ) {
+			continue;
+		}
 		if ( stage.sound ) {
 			if ( !RunnerPulseAudio( media, stage, i, multiplayer ) ) {
 				return false;
@@ -607,47 +639,88 @@ static bool PublishSimpleRunner( flybyMedia_t &media, const simpleRunner_t &grap
 	return PublishRunnerParticles( media, stages, count, multiplayer );
 }
 
-// SP_fx_runner and the arena equivalent register fxFile by name. A map-local
-// graph made of independent pulses needs no authored graph-specific adapter.
-// Resolve every dependency before publishing anything: optional unsupported
-// effects may retain their target and damage behavior without visual media.
+// RegisterEffect resolves child references while reading the parent. Walk
+// the reachable files before publishing, keeping completed children in
+// dependency order. A cycle or unsupported child rejects the whole root.
+struct simpleRunnerGraph_t {
+	idList<simpleRunner_t> nodes;
+	const char			  *ancestors[ 6 ];
+
+	int Prepare( assetSet_t &assets, const char *member, const idStr &root, uint64_t &work, int depth ) {
+		if ( depth >= 6 ) {
+			return -1;
+		}
+		for ( int i = 0; i < depth; ++i ) {
+			if ( !idStr::Icmp( member, ancestors[ i ] ) ) {
+				return -1;
+			}
+		}
+		for ( int i = 0; i < nodes.Num( ); ++i ) {
+			if ( !nodes[ i ].member.Icmp( member ) ) {
+				return i;
+			}
+		}
+		ancestors[ depth ] = member;
+		simpleRunner_t graph;
+		if ( !PrepareSimpleRunner( assets, member, work, graph, depth == 0 ) ) {
+			return -1;
+		}
+		graph.root	 = root;
+		graph.member = member;
+		for ( int i = 0; i < graph.count; ++i ) {
+			runnerStage_t &stage = graph.stages[ i ];
+			if ( !stage.pointEmitter && !stage.play ) {
+				continue;
+			}
+			int		  cost		   = 0;
+			const int alternatives = stage.play ? stage.refCount : 1;
+			for ( int j = 0; j < alternatives; ++j ) {
+				idStr &ref	 = stage.play ? stage.refs[ j ] : stage.emitFx;
+				idStr  child = ref.Icmpn( "effects/", 8 ) ? "effects/" + ref : ref;
+				if ( !child.CheckExtension( ".efx" ) ) {
+					child += ".efx";
+				}
+				char path[ 512 ];
+				if ( !archiveView_t::Normalize( child, path ) ) {
+					return -1;
+				}
+				const idStr name  = root + ( stage.play ? va( "_call%d_%d", i, j ) : va( "_trail%d", i ) );
+				const int	index = Prepare( assets, path, name, work, depth + 1 );
+				if ( index < 0 ) {
+					return -1;
+				}
+				ref	 = nodes[ index ].root;
+				cost = Max( cost, nodes[ index ].calls );
+			}
+			// Bound simultaneous child bursts independently of file reuse.
+			// A choice picks one branch, but two calls can both pick it.
+			graph.calls += cost * ( stage.play && Max( stage.count[ 0 ], stage.count[ 1 ] ) > 1 ? 2 : 1 );
+			if ( graph.calls > 64 ) {
+				return -1;
+			}
+		}
+		return nodes.Num( ) < 32 ? nodes.Append( graph ) : -1;
+	}
+};
+
+// SP_fx_runner and the arena equivalent register fxFile by name. Optional
+// unsupported effects retain their target and damage behavior without media.
 static bool ExportSimpleRunner( assetSet_t &assets, const idStr &root, const char *member, bool multiplayer,
 								uint64_t &work, uint64_t &output, idList<idStr> &owned, int &choices ) {
 	choices = 0;
-	simpleRunner_t graph;
-	if ( !PrepareSimpleRunner( assets, member, work, graph, true ) ) {
+	simpleRunnerGraph_t graph;
+	if ( graph.Prepare( assets, member, root, work, 0 ) < 0 ) {
 		return true;
 	}
-	// A point emitter may reference an independent particle, sound or light
-	// graph. Do not follow recursive trails or publish a partial parent.
-	simpleRunner_t trails[ 6 ];
-	for ( int i = 0; i < graph.count; ++i ) {
-		const runnerStage_t &stage = graph.stages[ i ];
-		if ( !stage.pointEmitter ) {
-			continue;
-		}
-		idStr child = stage.emitFx;
-		if ( child.Icmpn( "effects/", 8 ) ) {
-			child = "effects/" + child;
-		}
-		if ( !child.CheckExtension( ".efx" ) ) {
-			child += ".efx";
-		}
-		if ( !PrepareSimpleRunner( assets, child, work, trails[ i ], false ) ) {
-			return true;
+	for ( int i = 0; i < graph.nodes.Num( ); ++i ) {
+		const simpleRunner_t &node	= graph.nodes[ i ];
+		flybyMedia_t		  media = { assets, work, output, owned, node.root, "", "", "" };
+		if ( !PublishSimpleRunner( media, node, multiplayer ) ) {
+			return false;
 		}
 	}
-	for ( int i = 0; i < graph.count; ++i ) {
-		if ( graph.stages[ i ].pointEmitter ) {
-			flybyMedia_t child = { assets, work, output, owned, root + va( "_trail%d", i ), "", "", "" };
-			if ( !PublishSimpleRunner( child, trails[ i ], multiplayer ) ) {
-				return false;
-			}
-		}
-	}
-	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
-	choices			   = 1;
-	return PublishSimpleRunner( media, graph, multiplayer );
+	choices = 1;
+	return true;
 }
 
 static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const char *member, int &choices,

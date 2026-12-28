@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Q3Entities.h"
+#include "Q3SubmapVariant.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,7 +94,8 @@ struct arenaModes_t {
 	bool jediMaster = false;
 };
 
-inline spawnFilter_t ArenaFilter( const entityView_t &entities, int index, const arenaModes_t &modes ) {
+inline spawnFilter_t ArenaFilter( const entityView_t &entities, int index, const arenaModes_t &modes,
+								  variant_t selected = DEFAULT_WORLD ) {
 	// G_SpawnGEntityFromSpawnVars checks team restrictions before G_CallSpawn.
 	// An excluded misc_bsp consumes neither an instance number nor a model.
 	const entityString_t *notTeam  = entities.Find( index, "notteam" );
@@ -128,7 +130,11 @@ inline spawnFilter_t ArenaFilter( const entityView_t &entities, int index, const
 								 { "siege", modes.siege, denyTeam },		   { "ctf", modes.ctf, denyTeam } };
 	bool		 keep		 = false;
 	bool		 skip		 = false;
-	for ( const mode_t &mode : supported ) {
+	for ( int i = 0; i < int( sizeof( supported ) / sizeof( supported[ 0 ] ) ); ++i ) {
+		if ( selected != DEFAULT_WORLD && selected != FREE + i ) {
+			continue;
+		}
+		const mode_t &mode = supported[ i ];
 		if ( !mode.enabled ) {
 			continue;
 		}
@@ -144,7 +150,8 @@ inline spawnFilter_t ArenaFilter( const entityView_t &entities, int index, const
 	return skip ? spawnFilter_t::MODE : spawnFilter_t::KEEP;
 }
 
-inline spawnFilter_t CampaignFilter( const entityView_t &entities, int index, bool instance ) {
+inline spawnFilter_t CampaignFilter( const entityView_t &entities, int index, bool instance,
+									 variant_t selected = DEFAULT_WORLD ) {
 	const entityString_t *notSingle = entities.Find( index, "notsingle" );
 	if ( notSingle ) {
 		char token[ 1024 ];
@@ -175,10 +182,42 @@ inline spawnFilter_t CampaignFilter( const entityView_t &entities, int index, bo
 		return spawnFilter_t::SKIP;
 	}
 	if ( instance && excluded ) {
+		if ( selected >= EASY && selected <= HARD ) {
+			return ( excluded & ( 256 << ( selected - EASY ) ) ) ? spawnFilter_t::SKIP : spawnFilter_t::KEEP;
+		}
 		return spawnFilter_t::SKILL;
 	}
 	return spawnFilter_t::KEEP;
 }
+
+struct expansion_t {
+	variant_t selected = DEFAULT_WORLD;
+	int		  variants = 0;
+
+	spawnFilter_t Select( const entityView_t &entities, int index, const arenaModes_t *modes ) {
+		if ( selected != DEFAULT_WORLD ) {
+			return modes ? ArenaFilter( entities, index, *modes, selected )
+						 : CampaignFilter( entities, index, true, selected );
+		}
+		const spawnFilter_t filter =
+			modes ? ArenaFilter( entities, index, *modes ) : CampaignFilter( entities, index, true );
+		if ( filter == spawnFilter_t::SKILL || filter == spawnFilter_t::MODE ) {
+			// Materialize each supported choice before dmap. Filtering after
+			// merge would leave the skipped child's planes in the world.
+			for ( int i = modes ? FREE : EASY; i < ( modes ? COUNT : FREE ); ++i ) {
+				if ( !modes || ArenaFilter( entities, index, *modes, variant_t( i ) ) != spawnFilter_t::INVALID ) {
+					if ( selected == DEFAULT_WORLD ) {
+						selected = variant_t( i );
+					} else {
+						variants |= 1 << i;
+					}
+				}
+			}
+			return selected == DEFAULT_WORLD ? spawnFilter_t::INVALID : Select( entities, index, modes );
+		}
+		return filter;
+	}
+};
 
 template<class output_t> inline bool Text( output_t &out, const char *data, int length ) {
 	if ( length < 0 || out.Length( ) > MAX_BYTES - length ) {
@@ -343,7 +382,8 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 template<class output_t>
 inline bool AppendSubmapEntities( const entityView_t &child, const float origin[ 3 ], float yaw, bool arena,
 								  int instance, const char *teamFilter, int firstModel, output_t &output,
-								  int childModels = 0, int rootModels = 0, const submap::arenaModes_t *modes = NULL ) {
+								  int childModels = 0, int rootModels = 0, const submap::arenaModes_t *modes = NULL,
+								  submap::variant_t selected = submap::DEFAULT_WORLD ) {
 	const entityString_t *world = child.Find( 0, "classname" );
 	if ( !world || !child.Equal( *world, "worldspawn" ) || !origin || !bspView_t::FloatIsFinite( yaw ) ||
 		 ( arena && instance <= 0 ) || firstModel < 1 || childModels < 0 || output.Length( ) > submap::MAX_BYTES ) {
@@ -356,14 +396,14 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 		const bool			  nested = type && child.Equal( *type, "misc_bsp" );
 		if ( !arena || modes ) {
 			const submap::spawnFilter_t filter =
-				arena ? submap::ArenaFilter( child, i, *modes ) : submap::CampaignFilter( child, i, nested );
+				arena ? submap::ArenaFilter( child, i, *modes, selected ) : submap::CampaignFilter( child, i, nested );
 			if ( filter == submap::spawnFilter_t::INVALID ) {
 				return false;
 			}
 			if ( filter == submap::spawnFilter_t::SKIP ) {
 				continue;
 			}
-			// ExpandSubmaps diagnoses skill-dependent geometry at the child's index.
+			// Nested SP instances select their own skill before registering their hulls.
 		}
 		if ( ( arena && nested ) || ( type && child.Equal( *type, "worldspawn" ) ) ) {
 			return false;

@@ -168,6 +168,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				   stage.count[ 0 ] >= 0 && stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 &&
 				   stage.count[ 1 ] <= 1024 && stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
 		}
+		// Native SEG_EFFECT inherits the parent transform. Do not silently
+		// drop offsets, axis generation or other unrepresented call options.
+		if ( simple && stage.play && key.Icmp( "name" ) && key.Icmp( "count" ) && key.Icmp( "delay" ) &&
+			 key.Icmp( "life" ) && key.Icmp( "playFx" ) && key.Icmp( "origin" ) && key.Icmp( "cullrange" ) ) {
+			return false;
+		}
 		if ( shape && !key.Icmp( "height" ) ) {
 			if ( !RunnerRange( lex, stage.height, 1 ) ) {
 				return false;
@@ -470,7 +476,7 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 			return false;
 		}
 		if ( simple && type.Icmp( "particle" ) && type.Icmp( "sound" ) && type.Icmp( "light" ) &&
-			 type.Icmp( "emitter" ) ) {
+			 type.Icmp( "emitter" ) && type.Icmp( "fxrunner" ) ) {
 			return false;
 		}
 		runnerStage_t stage;
@@ -496,7 +502,7 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 											  !idStr::Icmp( member, "effects/env/beam_cairn.efx" ) ||
 											  !idStr::Icmp( member, "effects/env/beam_cairn2.efx" ) ||
 											  !idStr::Icmp( member, "effects/env/yavin_force.efx" ) );
-		stage.play	= !type.Icmp( "fxrunner" ) && ( !idStr::Icmp( member, "effects/env/beam_lights.efx" ) ||
+		stage.play	= !type.Icmp( "fxrunner" ) && ( simple || !idStr::Icmp( member, "effects/env/beam_lights.efx" ) ||
 													!idStr::Icmp( member, "effects/sparks/spark_explosion.efx" ) ||
 													!idStr::Icmp( member, "effects/spark_explosion.efx" ) ||
 													!idStr::Icmp( member, "effects/saber/saber_block.efx" ) ||

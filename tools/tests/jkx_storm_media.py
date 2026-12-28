@@ -13,18 +13,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 
-def runner_fixture(directory, base, title):
+def runner_fixture(directory, base, title, arena=False):
     """Expose the actual sources read-only alongside an explicitly opted-in fixture."""
     source = directory / title
     source.mkdir()
     for pk3 in base.iterdir():
         if pk3.name.lower() in {"assets0.pk3", "assets1.pk3", "assets2.pk3", "assets3.pk3", "assets5.pk3"}:
             (source / pk3.name).hardlink_to(pk3)
-    listed = "large_steam" if title == "jk2" else "env/spout"
+    listed = "large_steam" if title == "jk2" else "env/small_fire_LOD"
     sprite = b"particle {\ncount 2\ndelay 250 500\nlife 750\nshader gfx/fixture/star\n}\n"
     emitter = (b"emitter {\nflags emitFx usePhysics expensivePhysics\nlife 1000\n"
                b"velocity 200 0 0\nbounce 0.6\ndensity 7 11\nvariance -1 2\nemitFx fixture/star\n}\n")
+    call = b"fxRunner {\ncount 1 2\ndelay 50 125\nplayFx [\nfixture/star\nfixture/nested\n]\n}\n"
     with ZipFile(source / "runner.pk3", "w") as archive:
+        if arena:
+            name = "mp/storm" if title == "jk3" else "storm"
+            archive.writestr("scripts/storm.arena", f'{{ map "{name}" longname "Storm" type "ffa" }}\n')
+            archive.writestr(f"maps/{name}.bsp", storm_scene(title == "jk2", listed, True))
         archive.writestr(f"effects/{listed}.efx", sprite)
         archive.writestr("effects/fixture/star.efx", sprite)
         archive.writestr("effects/fixture/sound.efx",
@@ -33,11 +38,16 @@ def runner_fixture(directory, base, title):
         archive.writestr("effects/fixture/trail.efx", emitter)
         archive.writestr("effects/fixture/cycle.efx", emitter.replace(b"fixture/star", b"fixture/cycle"))
         archive.writestr("effects/fixture/invalid.efx", sprite + b"unsupported {\n}\n")
+        archive.writestr("effects/fixture/call.efx", call)
+        archive.writestr("effects/fixture/nested.efx",
+                         b"fxRunner {\nplayFx effects/fixture/star.efx\n}\n")
+        archive.writestr("effects/fixture/loop.efx", call.replace(b"fixture/nested", b"fixture/loop"))
+        archive.writestr("effects/fixture/broken.efx", call.replace(b"fixture/nested", b"fixture/notfound"))
         archive.writestr("gfx/fixture/star.tga", pack("<BBB9xHHBB", 0, 0, 2, 1, 1, 24, 0) + b"\xff" * 3)
     return source, listed
 
 
-def storm_scene(outcast=False, listed=None):
+def storm_scene(outcast=False, listed=None, arena=False):
     """Minimal RBSP with a caulk floor, three retail runners and optional Academy rain."""
     lumps = [b""] * 18
     lumps[0] = (b'{ "classname" "worldspawn" "message" "Test" }\n'
@@ -50,10 +60,13 @@ def storm_scene(outcast=False, listed=None):
         lumps[0] = (lumps[0].split(b'{ "classname" "fx_rain"')[0]
                     .replace(b'env/small_fire', b'black_smoke')
                     .replace(b'chunks/dustFall', b'bespin/dust') + b"\0")
+    if arena:
+        lumps[0] = (lumps[0].split(b'{ "classname" "fx_runner"')[0]
+                    .replace(b'info_player_start', b'info_player_deathmatch') + b"\0")
     if listed:
         runners = (listed, "fixture/star", "effects/FIXTURE/star.efx", "fixture/invalid", "fixture/missing")
         runners += ("fixture/trail", "fixture/cycle")
-        runners += ("fixture/sound",)
+        runners += ("fixture/sound", "fixture/call", "fixture/loop", "fixture/broken")
         lumps[0] = lumps[0][:-1] + b"".join(
             f'{{ "classname" "fx_runner" "fxFile" "{name}" "origin" "{i} 32 64" }}\n'.encode()
             for i, name in enumerate(runners)) + b"\0"
@@ -77,20 +90,21 @@ def main():
     parser.add_argument("--q4", required=True, type=Path)
     parser.add_argument("--academy-base", required=True, type=Path)
     parser.add_argument("--outcast-base", type=Path)
+    parser.add_argument("--arena", action="store_true", help="Exercise multiplayer runner dispatch instead of campaign weather")
     args = parser.parse_args()
     stem = f"storm_{time.time_ns()}"
     with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as directory:
         bsp = Path(directory) / "storm.bsp"
         def convert(title, base):
-            base, listed = runner_fixture(Path(directory), base.resolve(strict=True), title)
-            bsp.write_bytes(storm_scene(outcast=title == "jk2", listed=listed))
+            base, listed = runner_fixture(Path(directory), base.resolve(strict=True), title, args.arena)
+            bsp.write_bytes(storm_scene(outcast=title == "jk2", listed=listed, arena=args.arena))
             command = ["+set", "r_screen", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
                        "+set", "r_windowHeight", "720", "+set", "win_xpos", "3920", "+set", "win_ypos", "80",
                        "+set", "com_showFPS", "1", "+set", "r_showLightCount", "1",
                        "+jkxQ3Convert", "--title", title, "--mod", "runner.pk3", "--namespace", title, "scene", str(bsp),
                        "0", stem, str(base.resolve(strict=True)), "trim-lights", "8", "64",
                        "surface-lights", "group-points"]
-            if title == "jk2":
+            if title == "jk2" and not args.arena:
                 command.append("jk2-runners")
             command.append("brush-world")
             native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True), PROFILE,
@@ -99,6 +113,7 @@ def main():
 
             graphs = list((PROFILE / f"jkx/effects/{title}").glob(f"{stem}_runner_*.fx"))
             dynamic, = [fx for fx in graphs if "_runner_efx" in fx.stem and "_trail0" not in fx.stem
+                        and "_call" not in fx.stem
                         and "sprite {" in fx.read_text()]
             reference, = [fx for fx in graphs if "_runner_efx" not in fx.stem
                           and "start 0.25,0.25 count 2,2" in fx.read_text()]
@@ -111,7 +126,7 @@ def main():
             assert pulse.read_text().count("effect effects/") == 1
             assert f'count 1,1 start 0.25,0.5 soundShader "{shader}"' in pulse.read_text()
             bank = (PROFILE / f"jkx/sound/{title}_{pulse.stem}.sndshd").read_text().splitlines()
-            full = 2048 if title == "jk2" else 1280
+            full = (80 if title == "jk2" else 256) if args.arena else (2048 if title == "jk2" else 1280)
             assert bank == [shader, "{", f"minDistance {full}", f"maxDistance {full + 1250}",
                             f"sound/{title}/weapons/saber/saberspin1.wav",
                             f"sound/{title}/weapons/saber/saberspin2.wav", "}"], bank
@@ -122,18 +137,35 @@ def main():
             assert child.read_text().replace(child.stem, reference.stem) == reference.read_text()
             assert scene.count(f'"effects/{title}/{parent.stem}"') == 1
             assert f'"effects/{title}/{child.stem}"' not in scene
+            # The direct and nested call share one compiled leaf. Neither
+            # rejected parent may publish even its otherwise valid first child.
+            call, = [fx for fx in graphs if 'effect "call"' in fx.read_text() and "_call" not in fx.stem]
+            leaf, nested = sorted((fx for fx in graphs if "_call" in fx.stem), key=lambda fx: fx.stem)
+            assert leaf.stem == call.stem + "_call0_0" and nested.stem == call.stem + "_call0_1"
+            assert leaf.read_text().replace(leaf.stem, reference.stem) == reference.read_text()
+            assert f'count 1,2 start 0.05,0.125 effect "effects/{title}/{leaf.stem}" ' \
+                   f'effect "effects/{title}/{nested.stem}"' in call.read_text()
+            assert f'count 1,1 start 0,0 effect "effects/{title}/{leaf.stem}"' in nested.read_text()
+            assert scene.count(f'"effects/{title}/{call.stem}"') == 1
+            assert all(f'"effects/{title}/{fx.stem}"' not in scene for fx in (leaf, nested))
             for ext, folder in (("mtr", "materials"), ("tga", "textures")):
                 suffix = "_s0_0" if folder == "textures" else ""
                 path = PROFILE / f"jkx/{folder}/{title}/{dynamic.stem}{suffix}.{ext}"
                 old = path.with_name(path.name.replace(dynamic.stem, reference.stem))
                 assert path.read_bytes().replace(dynamic.stem.encode(), reference.stem.encode()) == old.read_bytes()
 
+            if args.arena:
+                print("Verified arena runner media", title)
+                return
             bolt, = [fx for fx in map(Path.read_text, graphs) if "electricity {" in fx]
             assert "ravenStep 16 " in bolt and "jitterSize 3,7,7" in bolt, bolt
 
         convert("jk3", args.academy_base)
         if args.outcast_base:
             convert("jk2", args.outcast_base)
+        if args.arena:
+            return
+        if args.outcast_base:
             graphs = [p.read_text() for p in (PROFILE / "jkx/effects/jk2").glob(f"{stem}_runner_*.fx")]
             # Raven bursts distribute the authored count over the delay window.
             smoke, = [g for g in graphs if "fade { box 0.6,0.6 }" in g and "blend add" not in g]

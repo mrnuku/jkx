@@ -28,6 +28,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "../tools/setup/MapCache.h"
+#include "../tools/q3converter/Q3SubmapFiles.h"
 #include "../tools/upscale/Schedule.h"
 #include "NativeInputDispatch.h"
 #include "Session_local.h"
@@ -8781,6 +8782,25 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	idStr fullMapName = "maps/";
 	fullMapName += mapString;
 	fullMapName.StripFileExtension();
+	const int variants = q3converter::submap::CompiledVariants( fullMapName );
+	if ( variants ) {
+		const idDict				  &info	  = mapSpawnData.serverInfo;
+		q3converter::submap::variant_t choice = q3converter::submap::Skill( cvarSystem->GetCVarInteger( "g_skill" ) );
+		if ( IsMultiplayer( ) || idAsyncNetwork::server.IsActive( ) || idAsyncNetwork::client.IsActive( ) ) {
+			const char *mode = info.GetString( "si_gameType" );
+			idDict		map;
+			Session_GetMapDeclDict( mapString, filterString, map );
+			const int special = info.GetBool( "si_managedMatch" ) || info.GetInt( "si_arenaCampaign" ) > 0
+									? 0
+									: info.GetInt( "si_jkRules" );
+			choice = q3converter::submap::Arena( !idStr::Icmp( mode, "CTF" ), !idStr::Icmp( mode, "Duel" ),
+												 info.GetBool( "si_powerDuel" ), !idStr::Icmp( mode, "Team DM" ),
+												 map.GetBool( "Siege" ), special );
+		}
+		if ( variants & ( 1 << choice ) ) {
+			fullMapName += q3converter::submap::Suffix( choice );
+		}
+	}
 
 	// shut down the existing game if it is running
 	UnloadMap();
