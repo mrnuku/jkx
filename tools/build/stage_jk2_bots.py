@@ -308,9 +308,12 @@ def main():
     parser.add_argument("--retail-base", type=Path, required=True)
     parser.add_argument("--x", type=int, required=True)
     parser.add_argument("--title", choices=("jk2", "jk3"), default="jk2")
-    parser.add_argument("--deployables-only", action="store_true")
-    parser.add_argument("--text-only", action="store_true")
-    parser.add_argument("--force-labels-only", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--deployables-only", action="store_true")
+    selection.add_argument("--text-only", action="store_true")
+    selection.add_argument("--force-labels-only", action="store_true")
+    selection.add_argument("--roster-only", action="store_true",
+                           help="Stage native bot profiles and their dependencies without refreshing arena text or deployables")
     args = parser.parse_args()
     title = args.title
     academy = title == "jk3"
@@ -322,15 +325,14 @@ def main():
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     cache = ROOT / ".tmp/jkx/runtime-cache"
     if args.force_labels_only:
-        if args.text_only or args.deployables_only:
-            parser.error("--force-labels-only requires no other export selection")
         stage_force_labels(args, runtime, profile, cache)
         return
-    if not args.deployables_only:
+    if not args.deployables_only and not args.roster_only:
         publish_arena_text(title, args.retail_base.resolve(), args.q4.resolve(), runtime, profile, cache)
     if args.text_only:
         return
-    publish_deployables(title, args.retail_base.resolve(), args.q4.resolve(), runtime, profile, cache)
+    if not args.roster_only:
+        publish_deployables(title, args.retail_base.resolve(), args.q4.resolve(), runtime, profile, cache)
     if args.deployables_only:
         return
     output = Path(f"jkx/def/{title}mp_roster.def")
