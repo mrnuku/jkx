@@ -1749,6 +1749,21 @@ def test_pbr_blend_layer_contract() -> None:
         require(vk_inter, token, "Vulkan PBR blendLayer submission")
 
 
+def test_vulkan_baked_portal_receivers() -> None:
+    vk = ROOT / "src/renderer/Vulkan"
+    prepare = function_body(read(vk / "vk_SceneEffects.cpp"), "bool VK_LightGrid_PrepareModern(")
+    reject(prepare, "|| VK_LightGrid_PortalBlend(", "an open portal must not reject the local grid")
+    require(prepare, "VK_LightGrid_PrepareAtlas( view, blend.neighborLightGrid",
+            "portal receivers prepare the connected neighbor independently")
+    interactions = read(vk / "vk_Interactions.cpp")
+    require(interactions, "local.minimum[3] = -radius;", "local and neighbor weights are complementary")
+    require(interactions, "7, 1, &prepared.neighborGrid", "second draw reuses geometry and changes only the grid")
+    require(read(vk / "vk_GuiExecutor.cpp"), "sizeof( vkBakedGridBlock_t )",
+            "the grid descriptor includes the portal plane and bounds")
+    require(read(vk / "shaders/pbr_baked_pass.glsl"), "BakedPortalWeight(vLightProjectionTexCoord.xyw) * lighting",
+            "weight the entire additive contribution so reflections are counted once")
+
+
 def main() -> int:
     tests = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
     for test in tests:

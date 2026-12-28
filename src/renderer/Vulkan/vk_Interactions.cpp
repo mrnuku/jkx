@@ -131,8 +131,6 @@ static idCVar r_vkPBRBakedFailureAfter( "r_vkPBRBakedFailureAfter", "0", CVAR_RE
 #include "../RenderWorld_local.h"
 #include <unordered_map>
 bool VK_PostProcess_SSAOField( const viewDef_t *viewDef, idImage **image, bool *flip );
-bool VK_LightGrid_PrepareModern( const viewDef_t *view, const drawSurf_t *surf,
-    idImage *images[3], float params[7][4] );
 void VK_PBR_PrepareBakedView( const viewDef_t *view );
 bool VK_PBR_BakedViewReady( const viewDef_t *view );
 bool VK_PBR_RetargetBakedView( const viewDef_t *view );
@@ -2774,12 +2772,6 @@ bool VK_PBR_DepthCoverage( const drawSurf_t *surf ) {
 		&& VK_PBRDirectMaterial( surf, material );
 }
 
-struct vkPBRBakedInput_t {
-	idImage *images[3];
-	float params[7][4];
-	int failure;
-};
-
 // Initial classic admission is deliberately narrow: a single static diffuse
 // receiver with a flat normal and no ambient replacement or material trick.
 // Its encoded contribution joins the classic HDR attachment before decoding.
@@ -2815,6 +2807,8 @@ struct vkPBRPreparedDraw_t {
 	VkDescriptorSet sets[8];
 	int setCount;
 	uint32_t dynamicOffsets[3];
+	VkDescriptorSet neighborGrid;
+	uint32_t neighborOffset;
 	int dynamicCount;
 	int vertexOffset;
 	int indexOffset;
@@ -3043,11 +3037,25 @@ static bool VK_PBR_PrepareEnvironment( VkCommandBuffer cmd, const viewDef_t *vie
 	if ( baked != NULL ) {
 		prepared.bakedProbes = authored;
 		prepared.sets[7] = VK_Exec_BakedDescriptor( baked->images, probeSet );
-		const int gridOffset = VK_Exec_InteractionUniformAlloc( baked->params, sizeof( baked->params ) );
+		const int gridOffset = VK_Exec_InteractionUniformAlloc( &baked->local, sizeof( baked->local ) );
 		if ( prepared.sets[7] == VK_NULL_HANDLE || gridOffset < 0 ) { return VK_PBRPrepareFailed( "baked-resources" ); }
 		prepared.setCount = 8;
 		prepared.dynamicCount = 2;
 		prepared.dynamicOffsets[1] = uint32_t( gridOffset );
+		// Commit complementary weights only after both draws are viable.
+		const float radius = baked->neighbor.minimum[3];
+		if ( radius > 0.0f ) {
+			const VkDescriptorSet neighbor = VK_Exec_BakedDescriptor( baked->neighborImages, probeSet );
+			if ( neighbor != VK_NULL_HANDLE ) {
+				const int offset = VK_Exec_InteractionUniformAlloc( &baked->neighbor, sizeof( baked->neighbor ) );
+				vkBakedGridBlock_t local = baked->local;
+				local.minimum[3] = -radius;
+				if ( offset >= 0 && VK_Exec_UpdateInteractionUniform( gridOffset, &local, sizeof( local ) ) ) {
+					prepared.neighborGrid = neighbor;
+					prepared.neighborOffset = uint32_t( offset );
+				}
+			}
+		}
 	}
 	return true;
 }
@@ -3114,7 +3122,7 @@ void VK_PBR_PrepareBakedView( const viewDef_t *view ) {
 		++vkPBRBakedView.requested;
 		vkPBRBakedInput_t baked = {};
 		baked.failure = vkPBRBakedView.requested > r_vkPBRBakedFailureAfter.GetInteger() ? r_vkPBRBakedFailure.GetInteger() : 0;
-		ready = baked.failure != 1 && VK_LightGrid_PrepareModern( view, surf, baked.images, baked.params );
+		ready = baked.failure != 1 && VK_LightGrid_PrepareModern( view, surf, baked );
 		if ( !ready ) { vkPBRBakedView.reason = "grid-contract"; break; }
 		float mvp[16];
 		VK_BuildSurfMVP( view, surf, mvp );
@@ -3186,6 +3194,12 @@ static void VK_PBR_SubmitPrepared( VkCommandBuffer cmd, const vkPBRPreparedDraw_
 	vkCmdSetStencilTestEnable( cmd, VK_FALSE );
 	VK_Device_CountDrawIndexed( prepared.geo->numIndexes, prepared.geo->numVerts );
 	vkCmdDrawIndexed( cmd, VK_Device_DrawIndexCount( prepared.geo->numIndexes ), 1, 0, 0, 0 );
+	if ( prepared.neighborGrid != VK_NULL_HANDLE ) {
+		vkCmdBindDescriptorSets( cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, prepared.layout,
+			7, 1, &prepared.neighborGrid, 1, &prepared.neighborOffset );
+		VK_Device_CountDrawIndexed( prepared.geo->numIndexes, prepared.geo->numVerts );
+		vkCmdDrawIndexed( cmd, VK_Device_DrawIndexCount( prepared.geo->numIndexes ), 1, 0, 0, 0 );
+	}
 }
 
 bool VK_PBR_NativeOpaqueSurface( const drawSurf_t *surf ) {
@@ -3230,7 +3244,7 @@ static bool VK_PBR_DrawProductionBaked( VkCommandBuffer cmd, const viewDef_t *vi
 		vkPBRProductionGridFrame = backEnd.frameCount;
 	}
 	vkPBRBakedInput_t baked = {};
-	if ( !VK_LightGrid_PrepareModern( viewDef, surf, baked.images, baked.params ) ) {
+	if ( !VK_LightGrid_PrepareModern( viewDef, surf, baked ) ) {
 		return false;
 	}
 	vkPBRPreparedDraw_t prepared;

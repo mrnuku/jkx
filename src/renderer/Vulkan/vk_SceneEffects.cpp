@@ -603,21 +603,17 @@ bool VK_LightGrid_SurfaceRequestsBakedDiffuse( const viewDef_t *viewDef, const d
 		|| VK_LightGrid_HasActiveAlbedoStage( surf->material, surf->shaderRegisters );
 }
 
-// Match the bounded modern GL receiver contract. Portal blending and view
-// weapons need multiple grids/depth ranges and remain in the classic walker.
 void VK_LightGrid_PrepareModernView( const viewDef_t *view ) {
 	VK_LightGrid_UpdateResidency( view );
 	vkLightGridPreparedResidencyView = view;
 	vkLightGridPreparedResidencyFrame = backEnd.frameCount;
 }
 
-bool VK_LightGrid_PrepareModern( const viewDef_t *view, const drawSurf_t *surf,
+static bool VK_LightGrid_PrepareAtlas( const viewDef_t *view, const LightGrid *grid,
 		idImage *images[3], float params[7][4] ) {
-	const LightGrid *grid = NULL;
-	vkLightGridPortalBlend_t blend;
-	if ( view == NULL || view->renderWorld == NULL || r_lightGridDebug.GetInteger() != 0
-			|| !VK_LightGrid_SurfaceHasGrid( surf, grid ) || VK_LightGrid_PortalBlend( view, surf, blend )
-			|| !view->renderWorld->EnsureLightGridAreaImages( grid->area ) ) { return false; }
+	if ( !view->renderWorld->EnsureLightGridAreaImages( grid->area ) ) {
+		return false;
+	}
 	images[0] = grid->irradianceImage;
 	images[1] = grid->visibilityImage;
 	images[2] = grid->probeImage;
@@ -658,6 +654,30 @@ bool VK_LightGrid_PrepareModern( const viewDef_t *view, const drawSurf_t *surf,
 	params[5][0] = grid->relocationMaxDistance > 0.0f ? grid->relocationMaxDistance : 48.0f;
 	params[ 5 ][ 1 ] = static_cast<float>( grid->atlasLayout );
 	params[6][3] = idMath::ClampFloat( 0.0f, 16.0f, r_lightGridMaxContribution.GetFloat() );
+	return true;
+}
+
+bool VK_LightGrid_PrepareModern( const viewDef_t *view, const drawSurf_t *surf, vkPBRBakedInput_t &baked ) {
+	const LightGrid *grid = NULL;
+	if ( view == NULL || view->renderWorld == NULL || r_lightGridDebug.GetInteger() != 0
+			|| !VK_LightGrid_SurfaceHasGrid( surf, grid )
+			|| !VK_LightGrid_PrepareAtlas( view, grid, baked.images, baked.local.params ) ) {
+		return false;
+	}
+	// A portal intersects the receiver's bounds, often only a small part
+	// of a large floor. It must never disqualify the entire local grid.
+	vkLightGridPortalBlend_t blend;
+	if ( VK_LightGrid_PortalBlend( view, surf, blend )
+			&& VK_LightGrid_PrepareAtlas( view, blend.neighborLightGrid, baked.neighborImages, baked.neighbor.params ) ) {
+		for ( int i = 0; i < 4; ++i ) {
+			baked.local.plane[i] = baked.neighbor.plane[i] = blend.portalPlane[i];
+		}
+		for ( int i = 0; i < 3; ++i ) {
+			baked.local.minimum[i] = baked.neighbor.minimum[i] = blend.portalBounds[0][i];
+			baked.local.maximum[i] = baked.neighbor.maximum[i] = blend.portalBounds[1][i];
+		}
+		baked.neighbor.minimum[3] = blend.blendDistance;
+	}
 	return true;
 }
 

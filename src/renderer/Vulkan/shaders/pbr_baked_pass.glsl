@@ -74,7 +74,9 @@ layout(location = 1) out vec4 outPBRColor;
 
 void main() {
     PBRParallaxBegin(pc.d.x < 5.5);
-    outColor = vec4(pc.d.x > 5.5 ? EvaluateBakedClassic() : EvaluatePBREnvironment(), 0.0);
+    // Match GL by weighting the complete additive result, including reflections.
+    vec3 lighting = pc.d.x > 5.5 ? EvaluateBakedClassic() : EvaluatePBREnvironment();
+    outColor = vec4(BakedPortalWeight(vLightProjectionTexCoord.xyw) * lighting, 0.0);
 }
 
 #ifdef VK_HDR_DOMAIN_MRT

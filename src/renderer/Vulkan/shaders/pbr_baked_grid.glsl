@@ -4,7 +4,22 @@
 layout(set = 7, binding = 1) uniform sampler2D uBakedIrradiance;
 layout(set = 7, binding = 2) uniform sampler2D uBakedVisibility;
 layout(set = 7, binding = 3) uniform sampler2D uBakedRelocation;
-layout(set = 7, binding = 4, std140) uniform BakedGridBlock { vec4 uBakedGrid[7]; };
+layout(set = 7, binding = 4, std140) uniform BakedGridBlock {
+    vec4 uBakedGrid[7];
+    vec4 portalPlane;
+    vec4 portalMinimum;
+    vec4 portalMaximum;
+};
+
+float BakedPortalWeight(vec3 position) {
+    float radius = portalMinimum.w;
+    if (radius == 0.0) return 1.0;
+    float planeDist = abs(dot(vec4(position, 1.0), portalPlane));
+    vec3 nearest = clamp(position, portalMinimum.xyz, portalMaximum.xyz);
+    float neighbor = 0.5 * (1.0 - smoothstep(0.0, abs(radius), planeDist))
+        * (1.0 - smoothstep(0.0, abs(radius), length(position - nearest)));
+    return radius > 0.0 ? neighbor : 1.0 - neighbor;
+}
 vec3 ModernClassicSceneColor(vec3 color) {
     vec3 c = max(color, vec3(0.0));
     return mix(c / 12.92, pow((c + vec3(0.055)) / 1.055, vec3(2.4)), step(vec3(0.04045), c));

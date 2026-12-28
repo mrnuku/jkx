@@ -269,8 +269,22 @@ void				VK_Interactions_SetDrawInteraction( const shaderStage_t *surfaceStage,
 							const float *surfaceRegs, idImage **image, idVec4 matrix[ 2 ], float color[ 4 ] );
 
 // Complete native baked-lighting admission, before HDR framebuffer ownership.
-bool VK_LightGrid_PrepareModern( const viewDef_t *view, const drawSurf_t *surf,
-    idImage *images[3], float params[7][4] );
+// Mirrors BakedGridBlock in pbr_baked_grid.glsl. A signed radius of zero
+// gives the local grid full weight when the adjacent area is unavailable.
+struct vkBakedGridBlock_t {
+	float params[7][4];
+	float plane[4];
+	float minimum[4];
+	float maximum[4];
+};
+struct vkPBRBakedInput_t {
+	idImage *images[3];
+	vkBakedGridBlock_t local;
+	idImage *neighborImages[3];
+	vkBakedGridBlock_t neighbor;
+	int failure;
+};
+bool VK_LightGrid_PrepareModern( const viewDef_t *view, const drawSurf_t *surf, vkPBRBakedInput_t &baked );
 void VK_PBR_PrepareBakedView( const viewDef_t *view );
 bool VK_PBR_BakedViewReady( const viewDef_t *view );
 bool VK_PBR_RetargetBakedView( const viewDef_t *view );
