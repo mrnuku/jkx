@@ -1870,3 +1870,7 @@ Academy MP only. OpenJK codemp/game/NPC_spawn.c SP_NPC_Jedi extends the explicit
 ### XL418 Move demonstrations and effects
 
 Academy SP NPC_stats.cpp customRGBA now passes the species name through combat and scene definitions. The NPC rolls one of 48 authored RGB entries across six palettes at spawn. Existing SP_NPC_Jedi explicit choices, twelve random profiles and player-family rerolls stay with the spawner. Check regenerated students and Academy1 scene actors across save/load. MP random tint and independent hilt colors need synchronized appearance state.
+
+### XL419 Classic demos and actor dispatch
+
+Outcast NPCs.cfg selects jedi1 for Jedi and JediTrainer, jedi2 for Jedi2. ExportJK2Duelist and ExportJK2NpcVoices bind those voice profiles and 43 samples through the existing SP voice bank. Check converted random and trainer voices. Separate animation-event gaps remain. Missing Outcast shadowtrooper death and stormtrooper bodyfall samples require source assets. Academy t1_sour needs its cast and clip playback to check BOTH_CIN_13 primary shots at 189, 220 and 240.

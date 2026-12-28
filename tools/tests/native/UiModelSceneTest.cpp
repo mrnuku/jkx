@@ -549,7 +549,22 @@ static void ClassicRuntime( const char *path ) {
 				   runtime.Frame( view, .35 ) && at( "play-character-frame", 285, 38 ) &&
 				   at( "play-stance2", 25, 77 ) && !runtime.CanActivateControl( "play-rule2-0", .35 ),
 			   "Moves replaces the Force list with the Academy character and stance panels" );
-		Check( runtime.SetState( { { "play.page", -1.0 }, { "play.leaving", true } }, error, .4 ) &&
+		Check( runtime.SetState( { { "play.page", 6.0 },
+								   { "demos.count", 65.0 },
+								   { "demos.row0.name", std::string( "recording" ) },
+								   { "demos.canPlay", true } },
+								 error, .36 ) &&
+				   runtime.Frame( view, .36 ) && at( "play-recordings", 40, 183 ) && at( "play-demo-play", 245, 390 ) &&
+				   runtime.CanActivateControl( "play-older", .36 ) && !runtime.CanActivateControl( "play-newer", .36 ),
+			   "Academy demos use the original list, playback and native paging" );
+		Check( runtime.SetState( { { "play.academy", false }, { "demos.count", 0.0 }, { "demos.canPlay", false } },
+								 error, .37 ) &&
+				   runtime.Frame( view, .37 ) && at( "play-recordings", 190, 171 ) &&
+				   at( "play-demo-play", 300, 398 ) && !runtime.CanActivateControl( "play-demo-play", .37 ) &&
+				   !runtime.CanActivateControl( "play-recording0", .37 ),
+			   "Outcast empty demos keep the frame and disable playback" );
+		Check( runtime.SetState( { { "play.academy", true }, { "play.page", -1.0 }, { "play.leaving", true } }, error,
+								 .4 ) &&
 				   runtime.Frame( view, .4 ) && at( "play-stay", 59, 444 ) &&
 				   !runtime.CanActivateControl( "play-join", .4 ),
 			   "Exit isolates the confirmation from multiplayer commands" );

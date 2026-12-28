@@ -214,7 +214,11 @@ void jkxNPC::Event_BeginJK3MP( ) {
 	}
 	const bool rancor = !idStr::Icmp( kind, "rancor" );
 	const bool mark1  = !idStr::Icmp( kind, "mark1" );
-	fl.noknockback	  = rancor || mark1 || !idStr::Icmp( kind, "wampa" );
+	const bool walker = !idStr::Icmp( kind, "atst" );
+	fl.noknockback	  = rancor || mark1 || walker || !idStr::Icmp( kind, "wampa" );
+	if ( walker ) {
+		spawnArgs.SetBool( "sentry_shielded", true );
+	}
 	if ( jkx::IsMarkJK3MP( *this ) ) {
 		MarkSurfacesJK3MP( 0 );
 		spawnArgs.SetBool( "sentry_shielded", mark1 );
@@ -1071,7 +1075,9 @@ static specialistMP_t ArenaSpecialist( const jkxNPC &actor, bool forcedMarch ) {
 		role = specialistMP_t::Sentry;
 	} else if ( actor.IsType( jkxInterrogator::Type ) && IsProbeOrder( actor.spawnArgs.GetString( "behavior" ) ) ) {
 		role = specialistMP_t::Interrogator;
-	} else if ( !idStr::Icmp( kind, "atst" ) || !idStr::Icmp( kind, "galakmech" ) ) {
+	} else if ( !idStr::Icmp( kind, "atst" ) ) {
+		role = specialistMP_t::Walker;
+	} else if ( !idStr::Icmp( kind, "galakmech" ) ) {
 		role = specialistMP_t::Disabled;
 	}
 	const npcTeamMP_t side = ArenaNPCSide( actor );
@@ -1443,9 +1449,30 @@ void jkxNPC::ThinkJK3MP( ) {
 				jkx::DroidPatrolNoiseJK3MP( *this, false );
 			}
 		} else if ( !RunBehaviorJK3MP( waiting ) && role != jkx::specialistMP_t::Disabled ) {
-			if ( role == jkx::specialistMP_t::Mark &&
-				 jkx::MarkOrder( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark2" ),
-								 spawnArgs.GetString( "behavior" ) ) ) {
+			// OpenJK enables NPC_BehaviorSet_ATST for the same four orders
+			// as Mark2. NPC_WeaponsForTeam deliberately grants no guns.
+			if ( role == jkx::specialistMP_t::Walker && !aifl.scripted &&
+				 jkx::MarkOrder( true, spawnArgs.GetString( "behavior" ) ) ) {
+				const jkx::walkerOrderMP_t order =
+					jkx::WalkerOrderJK3MP( GetEnemy( ) != NULL, spawnArgs.GetBool( "look_for_enemies", "1" ),
+										   spawnArgs.GetBool( "chaseEnemies", "1" ) );
+				if ( order == jkx::walkerOrderMP_t::Idle || order == jkx::walkerOrderMP_t::Patrol ) {
+					if ( order == jkx::walkerOrderMP_t::Idle || !InfantryPatrolJK3MP( ) ) {
+						IdleJK3MP( );
+					}
+				} else if ( !CheckEnemyJK3MP( false ) ) {
+					ClearEnemy( );
+				} else {
+					TurnToward( jkx::ArenaSenseOrigin( *GetEnemy( ) ) );
+					if ( order == jkx::walkerOrderMP_t::Hunt ) {
+						MoveToEnemy( );
+					} else if ( move.moveCommand == MOVE_TO_ENEMY ) {
+						StopMove( MOVE_STATUS_DONE );
+					}
+				}
+			} else if ( role == jkx::specialistMP_t::Mark &&
+						jkx::MarkOrder( !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "mark2" ),
+										spawnArgs.GetString( "behavior" ) ) ) {
 				MarkBehaviorJK3MP( );
 			} else if ( role == jkx::specialistMP_t::Rancor || role == jkx::specialistMP_t::Wampa ) {
 				BeastBehaviorJK3MP( role == jkx::specialistMP_t::Rancor );

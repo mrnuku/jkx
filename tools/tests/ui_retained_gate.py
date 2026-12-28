@@ -2153,6 +2153,30 @@ int main() {
             panel("rules"); CHECK(state["play.type2"].empty() && state["play.body"].empty());
         }
         panel("confirm"); CHECK(!commonObject.quits && !s.exits);
+        panel("demos");
+        CHECK(state["play.page"]=="6" && state["demos.count"]=="0" && state["demos.canPlay"]=="0");
+        panel("playRecording"); CHECK(s.playedDemos.empty());
+        panel("play");
+        for (int i=0; i<65; ++i) {
+            demoLibraryEntry_t entry;
+            entry.path=std::string("demos/take")+std::to_string(i);
+            entry.displayName=entry.path; entry.type=DEMO_LIBRARY_RENDER;
+            entry.playable=i!=1; entry.capabilities=entry.playable ? DEMO_CAP_PLAY : 0;
+            s.demoFiles.push_back(entry);
+        }
+        panel("demos"); CHECK(state["demos.count"]=="65" && state["demos.selected"]=="0");
+        panel("recording",1); panel("recording",1); panel("playRecording");
+        CHECK(s.playedDemos.empty() && state["demos.canPlay"]=="0");
+        panel("recording",2); commonObject.time+=300; panel("recording",2);
+        CHECK(s.playedDemos.empty());
+        panel("older"); CHECK(state["demos.first"]=="64" && state["demos.selected"]=="64");
+        panel("recording",1); panel("recording",0); CHECK(s.playedDemos.empty());
+        s.playRefuses=true;
+        commonObject.time+=299; panel("recording",0);
+        CHECK(s.playedDemos.size()==1 && s.playedDemos.back()=="demos/take64" && !state["demos.error"].empty());
+        panel("newer"); panel("playRecording");
+        CHECK(s.playedDemos.size()==2 && s.playedDemos.back()=="demos/take63");
+        panel("play"); panel("playRecording"); CHECK(s.playedDemos.size()==2);
         panel("exit");
         CHECK(state["play.leaving"] == "1" && state["play.page"] == "-1" && !commonObject.quits &&
               audio.sounds.back() == (academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off"));

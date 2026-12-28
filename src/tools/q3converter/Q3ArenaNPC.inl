@@ -167,7 +167,7 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	const bool	astromech = model == "r5d2" || model == "r2d2";
 	const bool	flightRig = model == "interrogator" || model == "sentry";
 	const bool	humanoid  = !flightRig && !beast && !astromech && model != "probe" && model != "gonk" &&
-							model != "protocol" && model != "howler";
+							model != "protocol" && model != "howler" && model != "atst";
 	const idStr rig		 = humanoid ? "_humanoid" : mutant ? "rancor" : model == "r5d2" ? "r2d2" : model.c_str( );
 	const idStr mesh	 = "models/players/" + model + "/model.glm";
 	const idStr gla		 = "models/players/" + rig + "/" + rig + ".gla";
@@ -342,7 +342,7 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 			decl += va( "anim %s \"%s\"\n", turn, animation );
 		}
 	}
-	if ( humanoid || model == "howler" || campaign ) {
+	if ( humanoid || model == "howler" || model == "atst" || campaign ) {
 		// NPCSpawner converts the Q3 actor origin to a feet-based Q4 hull.
 		decl += "offset ( 0 0 24 )\n";
 	}

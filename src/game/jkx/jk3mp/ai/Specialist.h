@@ -20,8 +20,25 @@ enum class specialistMP_t {
 	Seeker,
 	Sentry,
 	Interrogator,
+	Walker,
 	Disabled
 };
+
+enum class walkerOrderMP_t {
+	Idle,
+	Patrol,
+	Face,
+	Hunt
+};
+
+// ATST_Attack hunts immediately on sight loss. With sight, ATST_Ranged
+// still hunts after the attack request, irrespective of the range test.
+constexpr walkerOrderMP_t WalkerOrderJK3MP( bool enemy, bool look, bool chase ) {
+	if ( !enemy ) {
+		return look ? walkerOrderMP_t::Patrol : walkerOrderMP_t::Idle;
+	}
+	return chase ? walkerOrderMP_t::Hunt : walkerOrderMP_t::Face;
+}
 
 // NPC_Think halves the behavior interval on hard for higher-ranking
 // saber users. Grounded Fett shares tactics but keeps normal timing.

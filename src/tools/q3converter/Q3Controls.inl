@@ -1403,6 +1403,9 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_YES" : "MENUS0_YES" );
 	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_JEDI_KNIGHT_II" : "MENUS1_JEDI_KNIGHT_II" );
 	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_BACK" : "MENUS0_BACK" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_DEMOS" : "MENUS2_DEMOS" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_PLAY_DEMO" : "MENUS2_PLAY_DEMO" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_BEGIN_PLAYING_THE_DEMO" : "MENUS2_BEGIN_PLAYING_THE_DEMO" );
 	if ( academy ) {
 		labels[ CONTROL_SOLO ].Append( "MENUS_SOLO_GAME" );
 		labels[ CONTROL_SOLO ].Append( "MENUS_MAP_LISTING" );

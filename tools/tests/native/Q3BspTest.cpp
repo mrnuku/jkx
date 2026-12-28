@@ -1757,6 +1757,8 @@ static void TestEntities( ) {
 		"spawnflags 1 dmg 25000 speed 512 delay 5 count -1 target used closetarget final }\n"
 		"{ classname misc_atst_drivable origin \"2 3 48\" }\n"
 		"{ classname NPC_Droid_ATST origin \"1 3 48\" }\n"
+		"{ classname NPC_spawner NPC_type atst origin \"2 3 48\" }\n"
+		"{ classname NPC_Droid_ATST spawnflags 1 origin \"3 3 48\" }\n"
 		"{ classname NPC_Vehicle origin \"5 6 80\" NPC_type tie-bomber2 dropTime 0.1255 }\n";
 	idList<unsigned char> arenaVehicleBytes = EntityFixture( arenaVehicles, sizeof( arenaVehicles ) );
 	bspView_t			  arenaVehicleBsp;
@@ -1767,6 +1769,8 @@ static void TestEntities( ) {
 	course.academyScene = true;
 	course.jk2Campaign	= false;
 	course.entities		= &arenaVehicleEntities;
+	course.assetNamespace	 = "jk3";
+	course.campaignModelStem = "fixture";
 	idList<mapVolumeCue_t> vehicleCues;
 	const mapVolumeCue_t   repair = { 2, "snd_healing", "jk3/test_repair" };
 	vehicleCues.Append( repair );
@@ -1777,6 +1781,10 @@ static void TestEntities( ) {
 		   "Academy server vehicle dispatch" );
 	arenaVehicleMap.bytes.Append( 0 );
 	const char *arenaSeats = reinterpret_cast<const char *>( arenaVehicleMap.bytes.Ptr( ) );
+	const char *walker		 = strstr( arenaSeats, "jk3_fixture_npc_atst_spawner" );
+	const char *secondWalker = walker ? strstr( walker + 1, "jk3_fixture_npc_atst_spawner" ) : NULL;
+	Check( secondWalker && !strstr( secondWalker + 1, "jk3_fixture_npc_atst_spawner" ),
+		   "Autonomous AT-ST aliases must not capture the vehicle profile" );
 	Check( strstr( arenaSeats, "\"def_vehicle\" \"jk3_vehicle_tie-bomber2\"" ) &&
 			   strstr( arenaSeats, "\"origin\" \"5 6 56\"" ) && strstr( arenaSeats, "\"vehicle_drop_time\" \"126\"" ),
 		   "Arena fighter variant or spawner origin" );

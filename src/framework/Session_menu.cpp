@@ -8410,6 +8410,12 @@ static void Session_PublishMultiplayerSummaries( idUserInterface *page, idSessio
 			}
 			page->SetStateString( va( "play.label%d", i ), value.c_str( ) );
 		}
+		// Keep the Solo bank stable for existing imports.
+		for ( int i = 0; i < 3; ++i ) {
+			const idStr token = va( "#str_%d", bank + 24 + i );
+			const idStr label = common->GetLanguageDict( )->GetString( token );
+			page->SetStateString( va( "play.label%d", 36 + i ), label == token ? "" : label.c_str( ) );
+		}
 		page->SetStateBool( "play.classic", complete );
 		page->SetStateBool( "play.academy", academy );
 		page->SetStateInt( "play.page", -1 );
@@ -11191,6 +11197,43 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 		const bool	academy = gui->State( ).GetBool( "play.academy" );
 		const idStr command = gui->State( ).GetString( "play.command" );
 		const bool	leaving = gui->State( ).GetBool( "play.leaving" );
+		const int	page	= gui->State( ).GetInt( "play.page" );
+		const bool	demoRow = command == "recording";
+		if ( demoRow || command == "playRecording" || command == "newer" || command == "older" ) {
+			if ( leaving || page != 6 ) {
+				return;
+			}
+			const int now	= common->GetPresentationTime( );
+			const int until = gui->State( ).GetInt( "play.demoUntil" );
+			gui->SetStateInt( "play.demoUntil", 0 );
+			if ( demoRow ) {
+				const int row = gui->State( ).GetInt( "play.pick", "-1" );
+				if ( row < 0 || row >= RETAINED_DEMO_ROWS || retainedDemoFirst + row >= retainedDemoRows.Num( ) ) {
+					return;
+				}
+				// Both ListBox_HandleKey paths use 300 ms. A page change or
+				// the first click on another recording starts a fresh pair.
+				const bool again = now < until && retainedDemoSelected == retainedDemoFirst + row;
+				gui->SetStateInt( "demos.pick", row );
+				HandleRetainedDemosRequest( gui, "demosSelect" );
+				if ( !again ) {
+					gui->SetStateInt( "play.demoUntil", now + 300 );
+					return;
+				}
+			} else if ( command != "playRecording" ) {
+				HandleRetainedDemosRequest( gui, command == "newer" ? "demosNewer" : "demosOlder" );
+				return;
+			}
+			if ( gui->State( ).GetBool( "demos.canPlay" ) ) {
+				if ( menuSoundWorld ) {
+					menuSoundWorld->PlayShaderDirectly( academy ? "sound/jk3/interface/button1"
+																: "sound/jk2/interface/button1" );
+				}
+				HandleRetainedDemosRequest( gui, "demosPlay" );
+			}
+			return;
+		}
+		gui->SetStateInt( "play.demoUntil", 0 );
 		if ( menuSoundWorld ) {
 			menuSoundWorld->PlayShaderDirectly( command == "exit"
 													? ( academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off" )
@@ -11205,10 +11248,18 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 			return;
 		}
 		gui->SetStateBool( "play.leaving", command == "exit" );
-		const int page = gui->State( ).GetInt( "play.page" );
-		if ( command == "rules" ) {
+		if ( command == "demos" && !leaving ) {
+			if ( !*gui->State( ).GetString( "play.label36" ) || !*gui->State( ).GetString( "play.label37" ) ) {
+				HandleRetainedMultiplayerPageRequest( gui, "multiplayerDemos" );
+				return;
+			}
+			gui->SetStateInt( "play.page", 6 );
+			retainedDemoFilter = 0;
+			retainedDemoSearch.Clear( );
+			PublishRetainedDemosPage( gui, NULL, 0, NULL );
+		} else if ( command == "rules" ) {
 			Session_ArenaRules( gui, academy, 0, -1 );
-		} else if ( command == "select" && page >= 0 ) {
+		} else if ( command == "select" && page >= 0 && page <= 5 ) {
 			const int row = gui->State( ).GetInt( "play.pick" );
 			if ( !page && row >= 0 && row < ( academy ? 5 : 4 ) ) {
 				Session_ArenaRules( gui, academy, row + 1, -1 );

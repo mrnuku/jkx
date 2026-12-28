@@ -2799,6 +2799,22 @@ static bool FormatCrystalProperty( const icarusView_t &script, const icarusInstr
 	return false;
 }
 
+static void FormatSolid( char ( &line )[ 384 ], int offset, bool taskBody, const char *placement ) {
+	if ( placement ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusPlace( owner, \"%s\", 1, '0 0 0' ) ) { return%s; }\n",
+						 placement, taskBody ? " 0" : "" );
+	} else {
+		// SolidifyOwner waits one Raven FRAMETIME on each blocked
+		// attempt. A Q4 script frame varies with the simulation tick.
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tfloat solid%d = owner.jkxTrySolid();\n"
+						 "\twhile ( solid%d == 0 ) { sys.wait( 0.1 ); if ( !owner ) { return%s; } solid%d = "
+						 "owner.jkxRetrySolid(); }\n"
+						 "\tif ( solid%d < 0 ) { return%s; }\n",
+						 offset, offset, taskBody ? " 0" : "", offset, offset, taskBody ? " 0" : "" );
+	}
+}
+
 static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
 							char ( &line )[ 384 ], bool taskBody, const char *placement = NULL ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
@@ -2822,20 +2838,8 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		} else if ( invisible ) {
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetInvisible( %d ) ) { return%s; }\n",
 							 enabled ? 1 : 0, taskBody ? " 0" : "" );
-		} else if ( enabled && placement ) {
-			idStr::snPrintf( line, sizeof( line ),
-							 "\tif ( !jkxIcarusPlace( owner, \"%s\", 1, '0 0 0' ) ) { return%s; }\n", placement,
-							 taskBody ? " 0" : "" );
 		} else if ( enabled ) {
-			// SolidifyOwner waits one Raven FRAMETIME on each blocked
-			// attempt. A Q4 script frame varies with the simulation tick.
-			idStr::snPrintf( line, sizeof( line ),
-							 "\tfloat solid%d = owner.jkxTrySolid();\n"
-							 "\twhile ( solid%d == 0 ) { sys.wait( 0.1 ); if ( !owner ) { return%s; } solid%d = "
-							 "owner.jkxRetrySolid(); }\n"
-							 "\tif ( solid%d < 0 ) { return%s; }\n",
-							 instruction.offset, instruction.offset, taskBody ? " 0" : "", instruction.offset,
-							 instruction.offset, taskBody ? " 0" : "" );
+			FormatSolid( line, instruction.offset, taskBody, placement );
 		} else {
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxMakeNonSolid() ) { return%s; }\n",
 							 taskBody ? " 0" : "" );
@@ -3214,10 +3218,68 @@ static bool FormatComputedField( const icarusView_t &script, const icarusInstruc
 	if ( !ScriptText( value ) ) {
 		return false;
 	}
-	const int length = idStr::snPrintf( line, sizeof( line ),
-										"\tif ( !owner.jkxSetScriptField( \"FIELD:%s:%s\", \"%s\" ) ) { return%s; }\n",
-										mode, name, value, taskBody ? " 0" : "" );
+	const int length =
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tfloat jkxField%d = owner.jkxSetScriptField( \"FIELD:%s:%s\", \"%s\" );\n"
+						 "\tif ( !jkxField%d ) { return%s; }\n",
+						 instruction.offset, mode, name, value, instruction.offset, taskBody ? " 0" : "" );
 	return length > 0 && length < int( sizeof( line ) );
+}
+
+static bool WriteAdvanceFightTask( int offset, const scriptBlock_t *group, const char *stem, idFile *file,
+								   icarusTranslation_t &result ) {
+	char line[ 384 ];
+	if ( group ) {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\towner.setKey( \"script_behavior_%s_%d\", owner.getKey( \"advanceFightSerial\" ) );\n", stem,
+						 group->offset );
+	} else {
+		idStr::snPrintf(
+			line, sizeof( line ),
+			"\tstring jkxAdvance%d = owner.getKey( \"advanceFightSerial\" );\n"
+			"\twhile ( !!owner && owner.getHealth() > 0 && owner.getFloatKey( \"advanceFightPending\" ) && "
+			"owner.getKey( \"advanceFightSerial\" ) == jkxAdvance%d ) { sys.waitFrame(); }\n",
+			offset, offset );
+	}
+	return ScriptWrite( file, line, result );
+}
+
+static bool WriteComputedAssignment( idFile *file, icarusTranslation_t &result, const scriptBlock_t *group,
+									 const char *stem, int offset, bool taskBody, bool arena ) {
+	char line[ 384 ];
+	if ( group ) {
+		// Record only the channel issued by this SET. An unrelated property
+		// or a failed GET must not replace an earlier pending assignment.
+		idStr::snPrintf(
+			line, sizeof( line ),
+			"\tif ( jkxField%d == %d ) { owner.setKey( \"script_frame_%s_%d\", owner.getKey( \"%s\" ) ); }\n", offset,
+			int( jkx::COMPUTED_SET_END_FRAME ), stem, group->offset, arena ? "anim_task_frame" : "anim_serial" );
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( jkxField%d == %d ) { owner.setKey( \"script_animframe_%s_%d\", \"1\" ); }\n", offset,
+						 int( jkx::COMPUTED_SET_ANIM_FRAME ), stem, group->offset );
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( jkxField%d == %d ) {\n", offset, int( jkx::COMPUTED_SET_SOLID ) );
+	if ( !ScriptWrite( file, line, result ) ) {
+		return false;
+	}
+	char placement[ 192 ];
+	if ( group ) {
+		idStr::snPrintf( placement, sizeof( placement ), "script_solid_%s_%d", stem, group->offset );
+	}
+	FormatSolid( line, offset, taskBody, group ? placement : NULL );
+	if ( !ScriptWrite( file, line, result ) ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\t}\n\tif ( jkxField%d == %d ) {\n", offset,
+					 int( jkx::COMPUTED_SET_ADVANCE ) );
+	return ScriptWrite( file, line, result ) && WriteAdvanceFightTask( offset, group, stem, file, result ) &&
+		   ScriptWrite( file, "\t}\n", result );
 }
 
 static bool FormatRegisterCopy( const icarusView_t &script, const icarusInstruction_t &instruction,
@@ -3794,8 +3856,8 @@ static int CommandTaskChannels( const icarusView_t &script, const icarusInstruct
 				return -1;
 			}
 			if ( !first.Text( ) ) {
-				// Computed fields are restricted to synchronous assignments.
-				return first.type == ID_GET ? 0 : -1;
+				// Reserve possible joins. Only a reached SET can claim one.
+				return first.type == ID_GET ? TASK_FRAME | TASK_ANIM_FRAME | TASK_SOLID | TASK_BEHAVIOR : -1;
 			}
 			const char *field = first.Text( );
 			if ( AsciiEqual( field, "set_navgoal" ) ) {
@@ -4291,20 +4353,7 @@ static bool WriteBehaviorTask( const icarusView_t &script, const icarusInstructi
 		 !script.ReadMember( op, 1, value ) || !value.Text( ) || !AsciiEqual( value.Text( ), "bs_advance_fight" ) ) {
 		return true;
 	}
-	char line[ 384 ];
-	if ( group ) {
-		idStr::snPrintf( line, sizeof( line ),
-						 "\towner.setKey( \"script_behavior_%s_%d\", owner.getKey( \"advanceFightSerial\" ) );\n", stem,
-						 group->offset );
-	} else {
-		idStr::snPrintf(
-			line, sizeof( line ),
-			"\tstring jkxAdvance%d = owner.getKey( \"advanceFightSerial\" );\n"
-			"\twhile ( !!owner && owner.getHealth() > 0 && owner.getFloatKey( \"advanceFightPending\" ) && "
-			"owner.getKey( \"advanceFightSerial\" ) == jkxAdvance%d ) { sys.waitFrame(); }\n",
-			op.offset, op.offset );
-	}
-	return ScriptWrite( file, line, result );
+	return WriteAdvanceFightTask( op.offset, group, stem, file, result );
 }
 
 static bool WriteRoffTask( const scriptBlock_t &task, const char *stem, bool reset, bool arena, bool taskBody,
@@ -5259,9 +5308,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				instruction.opcode == ID_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
 			const bool navGoal = fieldName != NULL && AsciiEqual( fieldName, "set_navgoal" );
 			if ( instruction.opcode == ID_SET && !fieldName ) {
-				if ( !FormatComputedField( script, instruction, line, taskBody, arena ) ) {
+				if ( !FormatComputedField( script, instruction, line, taskBody, arena ) ||
+					 !ScriptWrite( file, line, result ) ||
+					 !WriteComputedAssignment( file, result, group, stem, instruction.offset, taskBody, arena ) ) {
 					return false;
 				}
+				++result.instructions;
+				continue;
 			} else if ( root && script.AcademySource( ) && fieldName &&
 						AsciiEqual( fieldName, "set_collidable_roffs" ) ) {
 				icarusMember_t value;

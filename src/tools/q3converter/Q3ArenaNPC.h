@@ -102,7 +102,8 @@ inline constexpr const char *arenaRoles[] = { "rancor",
 											  "rebornacrobat",
 											  "rebornboss",
 											  "rebornfencer",
-											  "rebornforceuser" };
+											  "rebornforceuser",
+											  "atst" };
 
 // NPC_spawn.c overwrites NPC_type on these named spawners. Only the
 // generic spawner honors an explicit NPC_type. ALWAYSDIE does not pick a skin.
@@ -564,6 +565,17 @@ inline bool ArenaNPCScript( const entityView_t &entities, int entity, char ( &pa
 inline arenaNPC_t ArenaNPCRole( const entityView_t &entities, int i ) {
 	const entityString_t *type = entities.Find( i, "classname" );
 	if ( !type ) {
+		return { };
+	}
+	if ( entities.Equal( *type, "NPC_Droid_ATST" ) ) {
+		// SP_NPC_Droid_ATST selects atst_vehicle with bit one. Never
+		// substitute a walking enemy for the mount profile.
+		float flags = 0;
+		bool  found;
+		if ( entities.Scalar( i, "spawnflags", flags, found ) && flags >= 0 && flags <= 65535 &&
+			 !( int( flags ) & 1 ) ) {
+			return { "atst" };
+		}
 		return { };
 	}
 	if ( entities.Equal( *type, "NPC_Droid_Probe" ) ) {

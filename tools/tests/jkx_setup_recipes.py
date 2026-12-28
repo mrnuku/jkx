@@ -98,12 +98,22 @@ def check_scene_audio(archive, members, name):
 def check_outcast_voices(archive, members):
     if any(key.startswith("sound/jk2/npc_voice/") for key in members):
         raise ValueError("Unexpected duplicate Outcast voice namespace")
+    jedi_samples = set()
     for bank in ("npc_voices", "jedi_voices"):
         text = archive.read(f"sound/{bank}.sndshd").decode("ascii")
         samples = re.findall(r"^\s*(sound/\S+\.wav)\s*$", text, re.M)
         if not samples or any(key not in members or not re.fullmatch(r"sound/jk2/chars/[\w-]+/misc/[\w-]+\.wav", key)
                               for key in samples):
             raise ValueError(f"Invalid Outcast voice bindings in {bank}")
+        if bank == "jedi_voices":
+            jedi_samples.update(samples)
+    profiles = archive.read("def/jedi_voices.def").decode("ascii").splitlines()
+    for role, count in (("jedi1", 21), ("jedi2", 22)):
+        if profiles.count(f"entityDef voice_jk2_{role}") != 1 or f"entityDef voice_{role}" in profiles:
+            raise ValueError(f"Outcast Jedi voice namespace collision or missing profile for {role}")
+        waves = {key for key in jedi_samples if key.startswith(f"sound/jk2/chars/{role}/misc/")}
+        if len(waves) != count or f"sound/jk2/chars/{role}/misc/taunt2.wav" not in waves:
+            raise ValueError(f"Incomplete Outcast Jedi voice bindings for {role}")
 
 
 def check_bacta_samples(members, title):

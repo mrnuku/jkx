@@ -298,9 +298,81 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			idThread::ReturnInt( 1 );
 			return;
 		}
+		const bool enabled = !idStr::Icmp( value, "true" );
+		if ( !idStr::Icmp( field, "SET_LOOPSOUND" ) &&
+			 ( !idStr::Icmp( value, "NULL" ) || !idStr::Icmp( value, "NONE" ) ) ) {
+			Event_LoopSound( "" );
+			return;
+		}
+		const bool primary = !idStr::Icmp( field, "SET_BEHAVIOR_STATE" );
+		if ( primary || ( gameLocal.isMultiplayer && ( !idStr::Icmp( field, "SET_TEMP_BSTATE" ) ||
+													   !idStr::Icmp( field, "SET_DEFAULT_BSTATE" ) ) ) ) {
+			const int previous = spawnArgs.GetInt( "advanceFightSerial" );
+			if ( IsType( jkxNPC::Type ) ) {
+				jkxNPC *npc = static_cast<jkxNPC *>( this );
+				if ( gameLocal.isMultiplayer ) {
+					npc->SetOrderJK3MP( field, value );
+				} else {
+					npc->ActivateBehaviorOrderSP( value );
+				}
+			}
+			// A rejected order leaves the previous serial intact. Temporary
+			// and default states never assign TID_BSTATE to this command.
+			idThread::ReturnInt( primary && previous != spawnArgs.GetInt( "advanceFightSerial" )
+									 ? jkx::COMPUTED_SET_ADVANCE
+									 : jkx::COMPUTED_SET_COMPLETE );
+			return;
+		}
+		if ( !idStr::Icmp( field, "SET_SOLID" ) ) {
+			// The sequencer owns SolidifyOwner's retry thread and the
+			// group to join. Do not attempt placement twice on dispatch.
+			if ( enabled ) {
+				idThread::ReturnInt( jkx::COMPUTED_SET_SOLID );
+			} else {
+				Event_MakeNonSolid( );
+			}
+			return;
+		}
+		if ( !idStr::Icmp( field, "SET_INVISIBLE" ) ) {
+			Event_SetScriptInvisible( enabled );
+			return;
+		}
+		if ( !idStr::Icmp( field, "SET_FUNC_USABLE_VISIBLE" ) ) {
+			Event_SetBrushVisible( enabled );
+			return;
+		}
+		const int frame = !idStr::Icmp( field, "SET_ANIMFRAME" )	? 0
+						  : !idStr::Icmp( field, "SET_ENDFRAME" )	? 2
+						  : !idStr::Icmp( field, "SET_STARTFRAME" ) ? 3
+																	: -1;
+		if ( frame >= 0 ) {
+			if ( !gameLocal.isMultiplayer ) {
+				Event_SetBrushFrame( frame, float( atoi( value ) ) );
+				if ( !gameLocal.program.GetReturnedInteger( ) ) {
+					return;
+				}
+			} else if ( frame == 2 ) {
+				// Academy's server assigns TID_ANIM_BOTH even though the
+				// model playback callback is absent on that path.
+				Event_SetScriptActorValue( field, 0 );
+			}
+			idThread::ReturnInt( frame == 2	  ? jkx::COMPUTED_SET_END_FRAME
+								 : frame == 0 ? jkx::COMPUTED_SET_ANIM_FRAME
+											  : jkx::COMPUTED_SET_COMPLETE );
+			return;
+		}
+		if ( !gameLocal.isMultiplayer ) {
+			const int toggle = !idStr::Icmp( field, "SET_SHADER_ANIM" )			  ? 1
+							   : !idStr::Icmp( field, "SET_DISABLE_SHADER_ANIM" ) ? 4
+							   : !idStr::Icmp( field, "SET_LOOP_ANIM" )			  ? 5
+																				  : -1;
+			if ( toggle >= 0 ) {
+				Event_SetBrushFrame( toggle, enabled );
+				return;
+			}
+		}
 		// A behavior assignment itself completes immediately. Its program
-		// runs only when the corresponding trigger fires. Other deferred
-		// actions still require a statically selected task channel.
+		// runs only when the corresponding trigger fires.
 		const bool callback = !idStr::Icmp( field, "SET_USESCRIPT" ) || !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ||
 							  ( !gameLocal.isMultiplayer && jkx::CampaignBehaviorField( field ) );
 		if ( !callback && !ScriptTargetKey( *this, field ) && idStr::Icmp( field, "SET_COUNT" ) &&

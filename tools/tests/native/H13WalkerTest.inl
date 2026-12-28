@@ -1,4 +1,17 @@
 #include "../../../src/game/jkx/vehicle/WalkerPose.h"
+#include "../../../src/game/jkx/jk3mp/ai/Specialist.h"
+#include "../../../src/game/jkx/ai/MarkPolicy.h"
+
+static_assert( jkx::SpecialistJK3MP( jkx::specialistMP_t::Walker, jkx::weapon_t::WP_NONE, false, true, false ) ==
+			   jkx::specialistMP_t::Walker );
+static_assert( jkx::SpecialistJK3MP( jkx::specialistMP_t::Walker, jkx::weapon_t::WP_NONE, true, true, false ) ==
+			   jkx::specialistMP_t::Default );
+static_assert( jkx::MarkOrder( true, "bs_stand_and_shoot" ) && jkx::MarkOrder( true, "bs_hunt_and_kill" ) );
+static_assert( !jkx::MarkOrder( true, "bs_stand_guard" ) && !jkx::MarkOrder( true, "bs_cinematic" ) );
+static_assert( jkx::WalkerOrderJK3MP( false, false, true ) == jkx::walkerOrderMP_t::Idle );
+static_assert( jkx::WalkerOrderJK3MP( false, true, false ) == jkx::walkerOrderMP_t::Patrol );
+static_assert( jkx::WalkerOrderJK3MP( true, false, true ) == jkx::walkerOrderMP_t::Hunt );
+static_assert( jkx::WalkerOrderJK3MP( true, true, false ) == jkx::walkerOrderMP_t::Face );
 
 static_assert( jkx::WalkerTravelYawSP( 150, false ) == 60 );
 static_assert( jkx::WalkerTravelYawSP( -150, true ) == 60 );

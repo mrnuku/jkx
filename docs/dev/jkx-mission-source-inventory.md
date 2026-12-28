@@ -4268,3 +4268,7 @@ CTaskManager::Set and Q3_SetBehaviorSet allow computed destinations. LinkIcarusR
 ### XL417 Classic play and solo
 
 Academy MP only. OpenJK codemp/game/NPC_spawn.c SP_NPC_Jedi extends the explicit profile path with RANDOM before MASTER and TRAINER. Following 44e1d65a4 and b990cdfbf, the converter resolves the twelve modular profiles and jkxNPCSpawner draws once before retries. Check repeated activation and remote appearance. NPC_stats.c species tint and per-hand random saber color replication remain separate presentation work for the arena actor owner. Compare jedi_zf2 on a joining peer.
+
+### XL419 Classic demos and actor dispatch
+
+Both campaigns and Academy MP resolve computed SET field and value once. CommandTaskChannels and WriteComputedAssignment reserve only the reached worker. ENDFRAME owns both animation channels, ANIMFRAME leaves WAIT pending, blocked SOLID retries placement and advance-fight joins by serial. NONE and NULL clear loops. Shader toggles are SP only. Computed navigation, teleport, channel holds and nonempty sound assets need typed worker and dependency bindings. Outcast MP has no corresponding script VM.

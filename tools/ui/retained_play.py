@@ -14,7 +14,7 @@ def classic_play(doc, stock, returns):
         doc.state["play."+name] = {"type": "number", "initial": -1}
     for name in ("command", "heading", "desc", "icon0", "icon1"):
         doc.state["play."+name] = {"type": "string", "initial": ""}
-    for part, count in (("label", 36), ("row", 15), ("hint", 15), ("type", 6)):
+    for part, count in (("label", 39), ("row", 15), ("hint", 15), ("type", 6)):
         for i in range(count):
             doc.state[f"play.{part}{i}"] = {"type": "string", "initial": ""}
     doc.session("multiplayerPanel", "multiplayerPanel")
@@ -25,6 +25,7 @@ def classic_play(doc, stock, returns):
     page = _s("play.page")
     playing = _eq(page, -1)
     moves = _eq(page, 5)
+    demos = _eq(page, 6)
     menu = _and(_not(leaving), _not(moves))
     panels = []
     hints = []
@@ -114,7 +115,7 @@ def classic_play(doc, stock, returns):
         doc.events["play."+action] = [{"op": "action", "action": action}]
     doc.events["playView"] = [{"op": "setState", "values": {"play.extended": True}}, {"op": "focus", "control": "join"}]
     doc.events["playBack"] = [{"op": "if", "condition": playing, "then": doc.events["play.back"],
-                               "else": [{"op": "if", "condition": _eq(page, 0), "then": request("play"),
+                               "else": [{"op": "if", "condition": _or(_eq(page, 0), demos), "then": request("play"),
                                          "else": request("rules")}]}]
     doc.events["onBack"] = [{"op": "if", "condition": _and(_s("play.classic"), _not(_s("setup.open"))),
         "then": [{"op": "if", "condition": _s("play.extended"),
@@ -127,15 +128,63 @@ def classic_play(doc, stock, returns):
     button("settings", caption(6), click("settings"), (505,115,130,24), (502,126,130,24), menu, caption(7))
     button("rules", caption(2), click("rules"), (245,115,130,24), (225,331,190,36),
            _and(menu, _or(outcast, playing)), caption(3))
-    put(ink("play-heading", _sel(playing, caption(10), _s("play.heading")),
+    put(ink("play-heading", _sel(playing, caption(10), _sel(demos, caption(36), _s("play.heading"))),
             geometry("play-heading", (150,145,450,16), (100,164,440,16)), 18), menu)
     button("solo", caption(24), click("solo"), (225,191,190,36), (225,191,190,36), _and(academy, playing), caption(32))
     for i, (tag, action) in enumerate((("join", "multiplayerJoin"), ("create", "multiplayerCreate"), ("demos", "multiplayerDemos"))):
-        button(tag, caption(11+i*2), "play."+action, (275,210+60*i,200,30), (225,226+35*i,190,36),
+        button(tag, caption(11+i*2), click("demos") if tag == "demos" else "play."+action, (275,210+60*i,200,30), (225,226+35*i,190,36),
                playing, caption(12+i*2), 20)
     button("view", "#str_234133", "playView", (505,444,130,24), (454,444,130,24), playing)
     button("back", caption(23), "playBack", (245,444,130,24), (59,444,130,24), _not(leaving))
     button("exit", caption(8), click("exit"), (115,444,130,24), (255,444,130,24), _not(leaving), caption(9))
+
+    # demo.menu borrows Play's frame, not the extended browser's table.
+    # Native library pages hold 64 entries. The original 20-unit row pitch
+    # determines how many can be seen in each game's scrolling window.
+    doc.state["play.demoUntil"] = {"type": "number", "initial": 0}
+    for field in ("count", "first", "selected", "pick"):
+        doc.state["demos."+field] = {"type": "number", "initial": -1 if field in ("selected", "pick") else 0}
+    for field in ("error", "status"):
+        doc.state["demos."+field] = {"type": "string", "initial": ""}
+    doc.state["demos.canPlay"] = {"type": "boolean", "initial": False}
+    art("demo-box", "menu_box1", (190,171,370,220), _and(outcast, demos), "jk2")
+    art("demo-band", "menu_blendbox", (100,164,440,16), _and(academy, demos), "jk3")
+    rows = []
+    first = _s("demos.first")
+    count = _s("demos.count")
+    for i in range(64):
+        ident = f"play-recording{i}"
+        name = f"demos.row{i}.name"
+        doc.state[name] = {"type": "string", "initial": ""}
+        index = {"op": "+", "args": [first, i]}
+        selected = _eq(_s("demos.selected"), index)
+        prompt = ink(ident+"-text", _s(name), absolute(left=5, top=3, right=5, bottom=0), 17, align="left")
+        states = doc.states(ident, {mode: [(prompt["id"], "color", colour(list(tint)))] for mode, tint in (
+            ("default", (.8,.8,1,1)), ("disabled", (.5,.5,.5,1)), ("hover", (1,1,1,1)),
+            ("focus", (1,1,1,1)), ("pressed", (1,.682,0,1)))})
+        control = {"role": "button", "event": click("recording", i), "states": states, "label": PLACEHOLDER}
+        rows.append(group(ident, {"position": keyword("relative"), "width": length(100, "%"),
+                         "height": length(30), "display": keyword("block"),
+                         "background-color": colour([.3,.3,.85,0])}, [prompt], control=control))
+        doc.bind(ident+".show", ident, "display", _sel({"op": "<", "args": [index, count]}, "block", "none"))
+        doc.bind(ident+".selected", ident, "background-color", [.3,.3,.85,_sel(selected,.65,0)])
+    listing = group("play-recordings", {**geometry("play-recordings", (190,171,370,220), (40,183,560,200)),
+                    "background-color": colour([0,0,.6,.5]), "border-color": colour([0,0,.6,1]),
+                    "box-sizing": keyword("border-box"), "border-width": length(1.5), "overflow": keyword("auto")}, rows)
+    put(listing, demos)
+    put(ink("play-no-recordings", "#str_231114", geometry("play-no-recordings", (192,255,366,36), (42,253,556,36))),
+        _and(demos, _eq(count, 0)))
+    button("demo-play", caption(37), click("playRecording"), (300,398,150,30), (245,390,150,30), demos, caption(38), 20)
+    doc.bind("play-demo-play.canPlay", "play-demo-play", "enabled", _s("demos.canPlay"))
+    button("newer", "#str_231116", click("newer"), (155,398,140,30), (85,390,145,30),
+           _and(demos, {"op": ">", "args": [first, 0]}))
+    button("older", "#str_231117", click("older"), (455,398,140,30), (410,390,145,30),
+           _and(demos, {"op": "<", "args": [{"op": "+", "args": [first, 64]}, count]}))
+    doc.events["pagedOlder"] = [{"op": "focus", "control": "play-recording0"}]
+    doc.events["pagedNewer"] = [{"op": "focus", "control": "play-recording63"}]
+    put(ink("play-recording-error", _sel(_ne(_s("demos.error"), ""), _s("demos.error"), _s("demos.status")),
+            geometry("play-recording-error", (130,425,490,18), (20,423,600,18)), 15),
+        _and(demos, _or(_ne(_s("demos.error"), ""), _and(_not(_s("demos.canPlay")), _ne(count, 0)))))
 
     for field in ("body", "anim", "skin", "typesTitle", "movesTitle"):
         doc.state["play."+field] = {"type": "string", "initial": ""}
@@ -199,7 +248,7 @@ def classic_play(doc, stock, returns):
             doc.state[name+axis] = {"type": "number", "initial": 0}
             doc.bind(ident+"."+prop, ident, prop, {"op":"*", "args":[1.5, _s(name+axis)]})
         doc.bind(ident+".art", ident, "image", _sel(visible, _s(name), ""))
-        put(icon, _not(playing))
+        put(icon, _and(_not(playing), _not(demos)))
 
     quit_nodes = []
     for tag, idx, jo, ja in (("stay", 19, (245,444,130,24), (59,444,130,24)),

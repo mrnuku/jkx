@@ -10,7 +10,8 @@ inline bool MarkShieldJK3MP( const idEntity &target ) {
 		return false;
 	}
 	const char *kind = target.spawnArgs.GetString( "npc_class" );
-	return !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "mark2" ) || !idStr::Icmp( kind, "sentry" );
+	return !idStr::Icmp( kind, "mark1" ) || !idStr::Icmp( kind, "mark2" ) || !idStr::Icmp( kind, "sentry" ) ||
+		   !idStr::Icmp( kind, "atst" );
 }
 
 inline bool MissileBarrierJK3MP( const idEntity &target ) {

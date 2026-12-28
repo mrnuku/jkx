@@ -707,7 +707,7 @@ def check_audio_owners(files, owners, title):
     """Keep shader names independent of physical, title-qualified sample paths."""
     with ZipFile(files[f"assets_{title}3.pk4"]) as archive:
         check_contact_audio(archive, owners, title, installed=True)
-    banks = {"jedi_voices": 156, "npc_voices": 350} if title == "jk2" else {
+    banks = {"jedi_voices": 199, "npc_voices": 350} if title == "jk2" else {
         "jk3_jaden_fmle": 34, "jk3_jaden_male": 25, "jk3_rosh": 53, "jk3_rosh_boss": 52,
         "jk3_credits": 2, "jk3_classic": 3, "jk3_clash": 3,
         "jk3_moves": 10, "jk3_anim": 71, "jk3_steps": 44,

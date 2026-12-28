@@ -1,6 +1,18 @@
 #pragma once
 
 namespace jkx {
+// A computed SET names its channel only after both GETs on the receiver.
+// The VM consumes these results before it runs another command. Existing
+// synchronous setters keep their boolean return values.
+enum computedSetResult_t {
+	COMPUTED_SET_FAILED,
+	COMPUTED_SET_COMPLETE,
+	COMPUTED_SET_END_FRAME,
+	COMPUTED_SET_ANIM_FRAME,
+	COMPUTED_SET_SOLID,
+	COMPUTED_SET_ADVANCE
+};
+
 // Q3_SetBehaviorSet stores the authored path. Keep it alongside the
 // validated native callback so later GETs never expose a Q4 function name.
 // USE and DELAYED have receiver-specific bindings and are handled separately.

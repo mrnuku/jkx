@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Browse and play recordings from the Classic multiplayer menu in both games. View still opens the extended browser. Updated Outcast conversion also restores the Jedi and trainer voices.
 - Academy’s Classic multiplayer Rules menu demonstrates moves with your selected character. Updated asset conversion restores Academy student colors, shield ripples and moving debris effects.
 - Classic multiplayer brings back the original Play and Rules layouts and Academy’s offline Solo setup. Refresh Classic controls for the new labels.
 - Classic multiplayer now opens Create Server with the layout for your selected game. Refresh Classic controls for the new labels. View opens the extended settings.

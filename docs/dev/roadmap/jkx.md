@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL419.** [Classic demos and actor dispatch](../jkx-presentation-source-inventory.md#xl419-classic-demos-and-actor-dispatch). The Classic MP demo list, Outcast Jedi voices, Academy MP walker pursuit and computed ICARUS tasks passed source review. Release scene (159 checks), interaction, combat, particle, BSP, Raven text and retained UI fixtures passed. Both controls exports resolved three additional strings in four languages. Pending live checks include recording playback, regenerated actors and delayed script orders.
+
 **XL418.** [Move demonstrations and effects](../jkx-presentation-source-inventory.md#xl418-move-demonstrations-and-effects). Academy MP Moves, shield and chrome projection, SP student colors and moving model effect graphs. The retained UI gate and the Release scene, interaction, combat, particle, BSP and Raven text fixtures passed. Live model, effect and shield checks pending after asset refresh.
 
 **XL417.** [Classic play and Solo](../jkx-presentation-source-inventory.md#xl417-classic-play-and-solo). Retained multiplayer navigation, Rules, Academy Solo, arena Jedi selection, pilot feedback and bomber pulses. Native controls export verified in English, French, German and Spanish for both titles. Release module hash matched the staged DLL. The retained UI gate, network checks, 156 model scene checks, 163 interaction checks, particle math, BSP, combat and Raven text fixtures passed. Live UI, offline transport, remote visuals and effect playback pending.
@@ -2634,9 +2636,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 848d2337ffd92f1085dc549a95406cbfbd1d239828d4ad7295dfffb1a7b442b6 -->
+<!-- XL schedule 7783d4a416a6c5a17c8efc71f6c6e883b6012258c0b5a4d6ec618378256a074d -->
 
-XL0 found 127 actionable outcomes in 16 batches, 59 blocked and 117 inactive. The placement review covers 9,902 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
+XL0 found 125 actionable outcomes in 16 batches, 59 blocked and 117 inactive. The placement review covers 9,905 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2651,8 +2653,8 @@ XL0 found 127 actionable outcomes in 16 batches, 59 blocked and 117 inactive. Th
 | XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 0 | 2 | 13 | 2 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL11 | death | Damage feedback and corpse poses | pose | 1 | 0 | 2 | 1 | 0 | 17 | 43 |
-| XL12 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 0 | 1 | 3 | 6 | 0 |
-| XL13 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 7 | 0 |
+| XL12 | duel | Loadout, NPC fire and Jedi specials | — | 0 | 0 | 0 | 1 | 3 | 6 | 0 |
+| XL13 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 2 | 4 | 7 | 0 |
 | XL14 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 4 | 5 | 9 | 0 |
 | XL15 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
 | XL16 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 0 | 1 | 2 | 5 | 14 | 0 |

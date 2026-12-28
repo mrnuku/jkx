@@ -15198,11 +15198,24 @@ static bool ExportNpcVoiceCue( assetSet_t &assets, const char *profile, const np
 	return true;
 }
 
-// Reborn variants share their retail voice directory. Export one profile per distinct voice.
+static const char *OutcastVoiceProfile( const char *directory ) {
+	// Academy uses these same directory names for different actors. Qualify
+	// the profile and shader IDs, leaving the retail sample paths untouched.
+	if ( idStr::Icmp( directory, "jedi1" ) == 0 ) {
+		return "jk2_jedi1";
+	}
+	if ( idStr::Icmp( directory, "jedi2" ) == 0 ) {
+		return "jk2_jedi2";
+	}
+	return directory;
+}
+
+// Reborn variants share voice directories, as do Jedi and JediTrainer.
+// Export one profile per distinct voice from ext_data/npcs.cfg.
 static const char *const npcVoiceActors[]	 = { "stormtrooper", "stofficer", "stcommander", "imperial",
 												 "jan",			 "tavion",	  "luke" };
 static const char *const shadowVoiceActors[] = { "shadowtrooper", "shadowtrooper2" };
-static const char *const jediVoiceActors[]	 = { "desann", "reborn", "rebornfencer", "rebornboss" };
+static const char *const jediVoiceActors[]	 = { "desann", "reborn", "rebornfencer", "rebornboss", "jedi", "jedi2" };
 
 struct npcVoiceBundle_t {
 	const char		  *command;
@@ -15286,7 +15299,7 @@ static void ExportJK2NpcVoices( const char *base, const npcVoiceBundle_t &bundle
 			break;
 		}
 		if ( bundle.useRetailDirectory ) {
-			profile = directories[ NPC_VOICE_REGULAR ].c_str( );
+			profile = OutcastVoiceProfile( directories[ NPC_VOICE_REGULAR ].c_str( ) );
 		}
 		defs += va( "entityDef voice_%s\n{\n", profile );
 		const bool duelist =
@@ -17296,7 +17309,7 @@ static void ExportJK2Duelist( const char *base, const char *actor, bool definiti
 	}
 	NPCProfileFields( npc, definition, false );
 	definition += shadowtrooper ? "\"snd_footstep\" \"footstep_clank\"\n" : "\"snd_footstep\" \"footstep_boot\"\n";
-	definition += va( "\"voice_profile\" \"%s\"\n", npc.GetString( "snd", actor ) );
+	definition += va( "\"voice_profile\" \"%s\"\n", OutcastVoiceProfile( npc.GetString( "snd", actor ) ) );
 	AppendDismemberProbabilities( definition, npc );
 	const bool seniorRank = boss || idStr::Icmp( rank, "ltcomm" ) == 0 || idStr::Icmp( rank, "commander" ) == 0 ||
 							idStr::Icmp( rank, "captain" ) == 0;

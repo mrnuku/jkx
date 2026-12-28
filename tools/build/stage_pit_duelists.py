@@ -271,7 +271,7 @@ def stage_jedi_voices(root, retail, q4, refresh=False, bundle="jedi"):
                    ["+jkxQ3Convert", f"jk2-{bundle}-voices", str(retail.resolve(strict=True)), *(["refresh"] if refresh else [])], 120)
     samples = re.findall(r"^sound/jk2/chars/[\w]+/misc/[\w]+\.wav$", (export / sounds).read_text(), re.M)
     profiles = set(re.findall(r"^entityDef voice_(\w+)$", (export / definition).read_text(), re.M))
-    expected = ({"desann", "reborn1", "reborn2", "reborn3"} if bundle == "jedi" else
+    expected = ({"desann", "reborn1", "reborn2", "reborn3", "jk2_jedi1", "jk2_jedi2"} if bundle == "jedi" else
                 {"stormtrooper", "stofficer", "stcommander", "imperial", "jan", "tavion", "luke"})
     if profiles != expected or not samples:
         raise RuntimeError(f"Incomplete Jedi voice bundle: {sorted(profiles)}")
@@ -326,8 +326,8 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh-meshes", action="store_true", help="rebuild actor meshes with their existing skin materials")
     mode.add_argument("--refresh-definitions", action="store_true", help="re-read retail actor settings using existing converted skeletons")
-    mode.add_argument("--voices-only", action="store_true", help="publish the Desann and Reborn voice bundle only")
-    mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann and Reborn voice bundle in place")
+    mode.add_argument("--voices-only", action="store_true", help="publish the Desann, Reborn and Jedi voice bundle only")
+    mode.add_argument("--refresh-voices", action="store_true", help="reconvert the Desann, Reborn and Jedi voice bundle in place")
     mode.add_argument("--blade-audio-only", action="store_true", help="stage the retail player, item and Jedi blade sounds")
     mode.add_argument("--contact-audio", choices=("jk2", "jk3"), help="refresh native saber contact sounds only")
     mode.add_argument("--crystal-only", action="store_true", help="stage the Shadowtrooper death pickup")
@@ -398,9 +398,9 @@ if __name__ == "__main__":
               [(str(scratch / "jkx" / sample), sample.as_posix()) for sample in samples])
         if args.blade_audio_only:
             raise SystemExit(0)
-    needs_jedi_voices = any(actor == "desann" or actor.startswith("reborn") for actor in args.actors)
+    needs_jedi_voices = any(actor == "desann" or actor.startswith(("reborn", "jedi")) for actor in args.actors)
     if (args.voices_only or args.refresh_voices) and ((not needs_jedi_voices and not (args.refresh_voices and any(actor in ("luke", "tavion") for actor in args.actors))) or args.build_navigation):
-        parser.error("--voices-only requires a Desann or Reborn actor and excludes navigation")
+        parser.error("--voices-only requires a Desann, Reborn or Jedi actor and excludes navigation")
     if needs_jedi_voices and not args.refresh_meshes:
         stage_jedi_voices(root, args.retail, args.q4, args.refresh_voices)
     if args.voices_only or args.refresh_voices:

@@ -870,6 +870,8 @@ static void TestIcarusComputedField( ) {
 	}
 	end			   = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
 	end			   = AddIcarusRunFixtureText( bytes, end, ID_DO, "update" );
+	end			   = AddIcarusRunFixtureText( bytes, end, ID_USE, "bell" );
+	end			   = AddIcarusRunFixtureText( bytes, end, ID_WAIT, "update" );
 	const int good = end;
 	end			   = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
 	get( TK_FLOAT, "SET_PARM1" );
@@ -896,6 +898,20 @@ static void TestIcarusComputedField( ) {
 				   strstr( script, "\"FIELD:V:field\", \"source\"" ) &&
 				   strstr( script, "\"FIELD:F:field\", \"source\"" ),
 			   "Computed SET lost a source type or interpreted a literal as GET" );
+		const char *issued = strstr( script, "\"FIELD:S:field\", \"source\"" );
+		const char *used   = issued ? strstr( issued, "owner.useNamedTarget( \"bell\"" ) : NULL;
+		Check( issued && used && strstr( issued, "== 2 ) { owner.setKey( \"script_frame_fields_" ) &&
+				   strstr( issued, "== 3 ) { owner.setKey( \"script_animframe_fields_" ) &&
+				   strstr( issued, "== 4 ) {\n\tif ( !jkxIcarusPlace( owner, \"script_solid_fields_" ) &&
+				   strstr( issued, "== 5 ) {\n\towner.setKey( \"script_behavior_fields_" ) &&
+				   strstr( used, "owner.getFloatKey( \"advanceFightPending\" )" ) &&
+				   strstr( script, "owner.jkxRetrySolid()" ) &&
+				   strstr( used, "sys.waitForThread( owner.getFloatKey( \"script_solid_fields_" ) &&
+				   strstr( used, "owner.getKey( \"script_animframe_fields_" ) &&
+				   strstr( used, mode == 2
+									 ? "owner.getKey( \"anim_task_frame\" ) == owner.getKey( \"script_frame_fields_"
+									 : "owner.getKey( \"anim_serial\" ) == owner.getKey( \"script_frame_fields_" ),
+			   "Computed SET lost conditional frame or blocked solid ownership at delayed WAIT" );
 		char path[ 512 ];
 		sources.values.Append( { "field", "alias", true } );
 		sources.values.Append( { "alias", "field", true } );
