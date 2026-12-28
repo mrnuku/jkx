@@ -2,6 +2,7 @@
 #pragma once
 
 #include "BrushPolicy.h"
+#include "Siege.h"
 #include "ai/NPCSpawn.h"
 #include "../entity/BrushPain.h"
 #include "../common/entity/BreakableCallbacks.h"
