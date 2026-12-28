@@ -9673,15 +9673,17 @@ void idSessionLocal::HandleRetainedLoadRequest( idUserInterface *gui, const char
 		return;
 	}
 	if ( !idStr::Icmp( request, "loadNewer" ) || !idStr::Icmp( request, "loadOlder" ) ) {
-		// A page further: its first save going to older ones, its last coming
-		// back to newer ones, is selected and focused.
+		// Both campaign loadgamelist feeders are notselectable. Paging
+		// moves the viewport alone, leaving the preview and Load target intact.
 		const bool older = !idStr::Icmp( request, "loadOlder" );
 		const int first = retainedLoadFirst + ( older ? RETAINED_LOAD_ROWS : -RETAINED_LOAD_ROWS );
 		if ( first < 0 || first >= count ) {
 			return;
 		}
 		retainedLoadFirst = first;
-		retainedLoadSelected = older ? first : first + RETAINED_LOAD_ROWS - 1;
+		if ( !Session_CampaignBrowser( title ) ) {
+			retainedLoadSelected = older ? first : first + RETAINED_LOAD_ROWS - 1;
+		}
 		PublishRetainedLoadRows( gui );
 		PublishRetainedLoadSave( gui, NULL );
 		gui->HandleNamedEvent( older ? "pagedOlder" : "pagedNewer" );
@@ -12716,6 +12718,8 @@ void idSessionLocal::OpenRetainedJoinGame() {
 	idAsyncNetwork::client.serverList.GUIInit();
 	retainedJoinFirst = -1;
 	page->SetStateString( "join.clientip", Session_LocalAddressText().c_str() );
+	page->SetStateInt( "join.appearanceTime", 0 );
+	page->SetStateInt( "join.appearanceCount", 0 );
 	PublishRetainedJoinGame( page );
 	SetGUI( page, NULL );
 #endif
@@ -12974,6 +12978,7 @@ void idSessionLocal::UpdateRetainedJoinGame() {
 	if ( guiRetainedJoin == NULL || guiActive != guiRetainedJoin ) {
 		return;
 	}
+	Session_ArenaJoinAppearance( guiRetainedJoin, common->GetPresentationTime( ) );
 	// The list's view changed: the tiles' levelshots are published with the rows.
 	static int viewPublished = -1;
 	const bool viewChanged = ui_browserView.GetInteger() != viewPublished;

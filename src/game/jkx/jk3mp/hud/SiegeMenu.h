@@ -7,6 +7,10 @@
 #include "../../mp/hud/Rules.h"
 
 namespace jkx {
+constexpr const char *SiegeObjectiveImageJK3MP( bool done, bool highlighted ) {
+	return done ? "done" : highlighted ? "lit" : "icon";
+}
+
 // The primary slot does not renumber the seven secondary buttons.
 constexpr int BriefingHitJK3MP( int x, int y ) {
 	if ( x >= 175 && x < 475 && y >= 432 && y < 458 ) {

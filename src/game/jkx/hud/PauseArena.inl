@@ -3,6 +3,18 @@ static bool PauseSiege( ) {
 	return gameLocal.isMultiplayer && SiegeJK3MP( );
 }
 
+int JoinModeMP( ) {
+	return AboutGameTypeMP( gameLocal.gameType, controls.academy,
+							gameLocal.gameType == GAME_TDM && gameLocal.mpGame.ObjectiveRoundMP( ),
+							rvDuelGameState::PowerDuel( ), HolocronMP( ), JediMasterMP( ), CaptureYsalamiriMP( ) );
+}
+
+bool controls_t::JoinVisible( int row ) const {
+	return row >= 0 && row < page->GetInt( "join_count" ) &&
+		   SetupGateMP( true, JoinModeMP( ), page->GetInt( va( "join%d_showcvar", row ) ),
+						page->GetInt( va( "join%d_hidecvar", row ) ) );
+}
+
 static bool BallotAvailable( ) {
 	// Both ingame_vote pages offer Yes and No even when no vote is
 	// running. Let the server check the current ballot and electorate.
@@ -23,7 +35,8 @@ static bool PauseArenaAvailable( int row ) {
 	switch ( row ) {
 		case 0:
 			return true;
-		case 1:	  // Join
+		case 1:
+			return !PauseSiege( ) && controls.page->GetInt( "join_count" ) == ( controls.academy ? 8 : 6 );
 		case 3: { // Player
 			if ( PauseSiege( ) ) {
 				return false;
@@ -58,7 +71,6 @@ static void PauseArenaAction( int row ) {
 		return;
 	}
 	switch ( row ) {
-		case 1:
 		case 3: {
 			// Keep the initial join offer and ui_joined intact. The Player
 			// page owns explicit team choices and their server validation.
@@ -72,17 +84,6 @@ static void PauseArenaAction( int row ) {
 			if ( !OpenPlayerSetupMP( ) ) {
 				CloseForceMenuMP( );
 				return;
-			}
-			if ( row == 1 ) {
-				const int count = playerSetup.page->GetInt( "count" );
-				for ( int i = 0; i < count; ++i ) {
-					const idStr item = playerSetup.Key( i );
-					if ( SetupTeamMP( playerSetup.Action( item ) ) != teamRequestMP_t::COUNT &&
-						 playerSetup.Active( forceMenu, item ) ) {
-						playerSetup.focus = i;
-						break;
-					}
-				}
 			}
 			break;
 		}

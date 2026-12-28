@@ -522,10 +522,11 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		}
 	}
 	// CG_DrawCrosshair only sets crossEnt when the viewer-health tint is off.
-	if ( target && arena && !cg_crosshairHealth.GetBool( ) ) {
-		jkxClassicMatchHud::DrawHealthBar( *this, *target, screen, height );
-	}
 	if ( arena && !observing ) {
+		const float offset = target && !cg_crosshairHealth.GetBool( )
+								 ? jkxClassicMatchHud::DrawHealthBar( *this, *target, screen, height )
+								 : 0.f;
+		jkxClassicMatchHud::DrawHackingJK3MP( *arena, screen, height, offset );
 		jkxClassicMatchHud::DrawActionTimer( *arena );
 	}
 	renderSystem->SetColor( colorWhite );

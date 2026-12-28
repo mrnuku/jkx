@@ -18,20 +18,11 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 	static const char *const outcast[]		= { "menu_box_mp.jpg", "menu1.jpg",			  "menu2b.jpg", "menu2r.tga",
 												"menu3r.jpg",	   "menu3.jpg",			  "menu4.tga",	"menu_box1.jpg",
 												"menu_line.tga",   "scrollbar_thumb.tga", NULL };
-	static const char *const academy[]		= { "jediacademy.tga",
-												"main_background.tga",
-												"main_ring.tga",
-												"main_leftwindow.tga",
-												"main_rightwindow.tga",
-												"main_centerwindow.tga",
-												"main_centerblue.jpg",
-												"menu_boxes_left.tga",
-												"menu_boxes_right.tga",
-												"menu_side_text.tga",
-												"menu_side_text_right.tga",
-												"menu_side_text_b.jpg",
-												"scrollbar_thumb.jpg",
-												NULL };
+	static const char *const academy[] = { "jediacademy.tga",		 "main_background.tga", "main_ring.tga",
+										   "menu_rotate_ring_b.tga", "main_leftwindow.tga", "main_rightwindow.tga",
+										   "main_centerwindow.tga",	 "main_centerblue.jpg", "menu_boxes_left.tga",
+										   "menu_boxes_right.tga",	 "menu_side_text.tga",	"menu_side_text_right.tga",
+										   "menu_side_text_b.jpg",	 "scrollbar_thumb.jpg", NULL };
 	const char *const		*sets[]			= { commonImages, title == "jk3" ? academy : outcast, sliders };
 	idStrList				 owned;
 	for ( const char *const *set : sets ) {

@@ -23,11 +23,11 @@ struct botMenu_t {
 			return -2;
 		}
 		for ( int row = 0; row < 3; ++row ) {
-			if ( ( row != 1 || teams ) && MenuRect( x, y, 107, 44 + 30 * row, 236, 30 ) ) {
+			if ( ( row != 1 || teams ) && MenuRect( x, y, 108, 45 + 30 * row, 236, 30 ) ) {
 				return row;
 			}
 		}
-		return MenuRect( x, y, 125, 134, 200, 30 ) ? 3 : -1;
+		return MenuRect( x, y, 126, 135, 200, 30 ) ? 3 : -1;
 	}
 
 	static constexpr int Focus( int row, int direction, bool teams ) {

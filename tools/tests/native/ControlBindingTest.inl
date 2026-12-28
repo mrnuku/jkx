@@ -45,6 +45,10 @@ constexpr bool CheckArenaPopups( ) {
 }
 
 static_assert( CheckArenaPopups( ) );
+static_assert( jkx::JoinRequestMP( "team blue", false ) && jkx::JoinRequestMP( "team free", true ) );
+static_assert( jkx::JoinRequestMP( "team s", false ) && jkx::JoinRequestMP( "team red", true ) );
+static_assert( !jkx::JoinRequestMP( "duelteam single", false ) && jkx::JoinRequestMP( "duelteam double", true ) );
+static_assert( !jkx::JoinRequestMP( "team red;quit", true ) && !jkx::JoinRequestMP( "team", false ) );
 constexpr bool CheckClassicExit( ) {
 	using namespace jkx;
 	for ( int phase = 0; phase <= 4; ++phase ) {

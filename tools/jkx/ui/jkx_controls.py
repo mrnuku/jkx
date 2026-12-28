@@ -80,6 +80,8 @@ def controls_document() -> dict:
     setup_eax = S(doc.boolean("setupEax"))
     setup_focus = S(doc.number("setupFocus", -1))
     about = S(doc.boolean("about"))
+    join = S(doc.boolean("join"))
+    join_strip = S(doc.number("joinStrip", -1))
     vote = S(doc.boolean("vote"))
     vote_focus = S(doc.number("voteFocus", -1))
     call_vote = S(doc.boolean("callVote"))
@@ -357,6 +359,13 @@ def controls_document() -> dict:
             picture(name + "-box", "menu_box_ingame", 11, 41, width, 240),
             picture(name + "-host", "menu_blendbox", 21, 46, host_width, 20, additive=True),
         ])
+    # ingame_join has no menu border. The same four named strips are
+    # shared by the team, free-for-all and Power Duel action groups.
+    section("arena-join", AND(multiplayer, pause, join), [
+        picture("arena-join-box", "menu_box_ingame", 55, 40, 128, 128),
+        *(picture(f"arena-join-button{i+1}", "menu_buttonback", 57, 44 + 30*i, 124, 30,
+                  additive=True, show=op("==", join_strip, i)) for i in range(4)),
+    ])
     section("arena-vote", AND(multiplayer, pause, vote), [
         picture("arena-vote-box", "menu_box_ingame", 431, 41, 80, 68),
         picture("arena-vote-yes", "menu_buttonback", 433, 45, 76, 30, additive=True, show=op("==", vote_focus, 0)),
@@ -649,7 +658,7 @@ def siege_document(objectives=False, briefing=False) -> dict:
         blue = (.2, .3, .7, 1)
         gold = (.79, .64, .22, 1)
         layer("backdrop", 15, 40, 610, 425)
-        layer("mappic", 435, 82, 180, 348)
+        layer("mappic", 435, 82, 180, 348, visible="hasMap")
         layer("objectivetitle", 135, 45, 390, 28, source="blend")
         layer("primaryobj", 25, 82, 200, 24, blue)
         layer("secondaryobj", 25, 190, 200, 24, blue)
@@ -664,7 +673,7 @@ def siege_document(objectives=False, briefing=False) -> dict:
     if not objectives:
         layer("base", 0, 0, 640, 480, (.05, .07, .09, 1))
     layer("backdrop", 0, 0, 640, 480)
-    layer("mappic", 70, 46, 180, 320)
+    layer("mappic", 70, 46, 180, 320, visible="hasMap")
     title = (.05, .13, .25, 1)
     layer("objectivetitle", 7, 7, 308, 20, title)
     layer("obj_minidesc", 7, 378, 308, 20, title)

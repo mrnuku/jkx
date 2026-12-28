@@ -3016,7 +3016,18 @@ struct Runtime::Impl {
 		if (!node || !node->control || !node->control->detail) subject.clear();
 		if (subject != detailSubject || byPointer != detailByPointer) detailPlaced = false;
 		detailSubject = subject; detailByPointer = byPointer;
-		const double nextValue = subject.empty() ? spec.none : *node->control->detail;
+		double nextValue						 = subject.empty( ) ? spec.none : *node->control->detail;
+		if ( byPointer && pointerPresent && !spec.pointerRegion.empty( ) &&
+			 interaction.AllowsNode( spec.pointerRegion ) ) {
+			// Follow the real hit path so an overlapping dialog or a clipped
+			// child cannot light a region behind it.
+			for ( auto *hit = HitElement( ); hit && hit != document; hit = hit->GetParentNode( ) ) {
+				if ( hit->GetId( ) == spec.pointerRegion ) {
+					nextValue = spec.regionValue;
+					break;
+				}
+			}
+		}
 		const auto current = state.Variables().find(spec.state);
 		if (current != state.Variables().end()) {
 			if (const auto* existing = std::get_if<double>(&current->second); existing && *existing == nextValue) return false;
@@ -3283,6 +3294,16 @@ struct Runtime::Impl {
 			if (!nearest || (down ? row.top < nearest->top : row.top > nearest->top)) nearest = &row;
 		}
 		const Row* target = farthest ? farthest : nearest;
+		// A virtualized list can request the adjacent data window when
+		// navigation has reached the edge of its currently published rows.
+		if ( !target && canonical && gestureEvents.size( ) < 16 &&
+			 ( input == MenuInput::PageUp || input == MenuInput::PageDown ) ) {
+			const std::string edge = std::string( down ? "onPageDown::" : "onPageUp::" ) + list->GetId( );
+			if ( canonical->Model( ).events.contains( PresentationAliasKey( edge ) ) ) {
+				gestureEvents.push_back( edge );
+				return true;
+			}
+		}
 		return target && interaction.Focus(target->id);
 	}
 	// The detail area the right stick scrolls (section 13.5): the first

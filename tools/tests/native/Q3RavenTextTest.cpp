@@ -815,6 +815,12 @@ void TestArena( ) {
 			   scenario.sides[ 0 ].objectives[ 5 ].final == 1 && scenario.sides[ 0 ].roundTarget == "end" &&
 			   scenario.sides[ 1 ].theme == "B" && scenario.sides[ 1 ].objectives[ 0 ].final == 0,
 		   "Siege objective groups" );
+	Check( scenario.mapGraphic == "gfx/mplevels/siege1_hoth", "Siege default map image" );
+	const idStr custom = idStr( "mapgraphic \"gfx/mplevels/demo\" " ) + mission;
+	const idStr empty  = idStr( "mapgraphic \"\" " ) + mission;
+	Check( ReadSiege( custom.c_str( ), custom.Length( ), scenario ) && scenario.mapGraphic == "gfx/mplevels/demo" &&
+			   ReadSiege( empty.c_str( ), empty.Length( ), scenario ) && scenario.mapGraphic.IsEmpty( ),
+		   "Siege explicit empty map image clears the previous selection" );
 	Check( scenario.preroundState == 1 && scenario.roundBeginTarget == "droidhead" &&
 			   scenario.sides[ 0 ].objectives[ 0 ].message[ 0 ] == "#str_91150081" &&
 			   scenario.sides[ 0 ].objectives[ 0 ].sound[ 1 ] == "sound/chars/protocol/misc/siege6.mp3",

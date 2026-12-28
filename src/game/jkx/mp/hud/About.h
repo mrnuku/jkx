@@ -1,14 +1,32 @@
 #pragma once
 
 #include "../../../mp/GameTypeIds.h"
+#include "../../hud/MenuCondition.h"
 
 namespace jkx {
 enum class pausePopup_t {
 	CLOSED,
 	ABOUT,
+	JOIN,
 	VOTE,
 	CALL_VOTE
 };
+
+int JoinModeMP( );
+
+// Converted menu data can select a native request, never add console text.
+constexpr const char *JoinRequestMP( const char *action, bool academy ) {
+	const char *requests[] = { "team free", "team red", "team blue", "team s" };
+	for ( const char *request : requests ) {
+		if ( MenuEqual( action, request ) ) {
+			return request;
+		}
+	}
+	if ( academy && MenuEqual( action, "duelteam single" ) ) {
+		return "duelteam single";
+	}
+	return academy && MenuEqual( action, "duelteam double" ) ? "duelteam double" : nullptr;
+}
 
 // The PC cvarFloatList values are sparse. Siege and Saga ride the team
 // transport, but each has a different caption and score-limit mask.

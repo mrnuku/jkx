@@ -414,7 +414,7 @@ def check_controls(game):
             raise ValueError("Stale Classic arena popup")
         popup = json.loads(data[data.index(b"{"):])
         states = {b["id"]: b["value"] for b in popup["bindings"]}
-        for node, expected in zip(popup["root"]["children"], ((105, 40, 240, 128), (125, 134, 200, 30),
+        for node, expected in zip(popup["root"]["children"], ((106, 41, 240, 128), (126, 135, 200, 30),
                                                              (10, 100, 180, 260), (10, 105, 180, 26)), strict=True):
             props = node["properties"]
             key = node["id"]
@@ -521,7 +521,8 @@ def check_controls(game):
                 if fields.get(event) != shader:
                     raise ValueError(f"Unexpected {title}{mode} {event} cue")
             controls = {key[:-6]: value for key, value in fields.items()
-                        if key.endswith("_strip") and not key.startswith("setup")}
+                        if key.endswith("_strip") and not key.startswith("setup")
+                        and not re.fullmatch(r"join\d+_strip", key)}
             if len(controls) != {"jk2sp": 73, "jk2mp": 77, "jk3sp": 62, "jk3mp": 80}[title + mode]:
                 raise ValueError(f"{title}{mode} Controls rollover count")
             for name, target in controls.items():
@@ -595,6 +596,26 @@ def check_controls(game):
                 academy = title == "jk3"
                 if fields["about_count"] != "11" or fields["vote_count"] != "2":
                     raise ValueError(f"Incomplete {title} About or Vote page")
+                if fields["join_rect"] != "55 40 128 128" or fields["join_background"] != fields["join_rect"]:
+                    raise ValueError(f"Check {title} Join backdrop")
+                team_mask = 960 if academy else 480
+                normal = team_mask | (16 if academy else 0)
+                rows = [(0, "team free", team_mask, 0), (1, "team red", team_mask, 0), (2, "team blue", team_mask, 0)]
+                if academy:
+                    rows += [(1, "duelteam single", 16, 0), (2, "duelteam double", 16, 0)]
+                rows += [(3, "team s", team_mask, 0), (1, "team free", 0, normal), (2, "team s", 0, normal)]
+                join_strips = {key for key in fields if re.fullmatch(r"join\d+_strip", key)}
+                if (int(fields["join_count"]) != len(rows) or
+                        join_strips != {f"join{i}_strip" for i in range(len(rows))}):
+                    raise ValueError(f"Incomplete {title} Join")
+                for i, (strip, command, show, hide) in enumerate(rows):
+                    item = f"join{i}"
+                    rect = f"57 {44+30*strip} 124 30"
+                    if (not fields[item+"_text"] or fields[item+"_rect"] != rect or fields[f"join{strip}_button"] != rect
+                            or int(fields[item+"_strip"]) != strip or fields[item+"_command"] != command
+                            or int(fields[item+"_showcvar"]) != show or int(fields[item+"_hidecvar"]) != hide
+                            or fields[item+"_sound"] != f"sound/{title}/interface/button1"):
+                        raise ValueError(f"Check {title} Join row {i}")
                 if fields["about_background"] != ("11 41 500 240" if academy else "11 41 320 240"):
                     raise ValueError(f"Check {title} About backing")
                 types = {int(m[1]) for key in fields if (m := re.fullmatch(r"about_type(\d)_text", key))}
@@ -631,7 +652,7 @@ def check_controls(game):
                 for image in ("scrollbar", "scrollbar_thumb", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a"):
                     if f"{title}/controls/{image}\n" not in materials:
                         raise ValueError(f"Missing {title} scrollbar image {image}")
-            elif any(key in fields for key in ("about_count", "vote_count", "callvote_count")):
+            elif any(key in fields for key in ("about_count", "join_count", "vote_count", "callvote_count")):
                 raise ValueError("Arena popups exported in campaign controls")
             if mode == "sp":
                 academy = title == "jk3"
@@ -752,7 +773,7 @@ def check_controls(game):
             data = (game / f"strings/{language}_{title}_controls.lang").read_text(encoding="utf8")
             if not keys.issubset(re.findall(r"#str_[0-9]+", data)):
                 raise ValueError(f"Incomplete {title} controls labels for {language}")
-    print("Verified staged controls document, Rules readers, four driver dialogs, four video warnings, deferred actions and Setup cues, 33 pause actions, 42 exit rows, 58 arena popup rows, four campaign storage pages, 228 bindings, mouse, joystick, gameplay options and eight language tables")
+    print("Verified staged controls document, Rules readers, four driver dialogs, four video warnings, deferred actions and Setup cues, 33 pause actions, 42 exit rows, 72 arena popup rows, four campaign storage pages, 228 bindings, mouse, joystick, gameplay options and eight language tables")
 
 
 def check_arena_image(game, materials, name, retail):

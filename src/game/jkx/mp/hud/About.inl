@@ -38,16 +38,15 @@ static idStr AboutValueMP( const idDict &page, int row, int type ) {
 
 static void DrawPausePopupMP( const jkx::controls_t &state, int time ) {
 	const bool about = state.popup == jkx::pausePopup_t::ABOUT;
-	const int type = about
-						 ? jkx::AboutGameTypeMP( gameLocal.gameType, state.academy,
-												 gameLocal.gameType == GAME_TDM && gameLocal.mpGame.ObjectiveRoundMP( ),
-												 rvDuelGameState::PowerDuel( ), jkx::HolocronMP( ),
-												 jkx::JediMasterMP( ), jkx::CaptureYsalamiriMP( ) )
-						 : -1;
+	const bool	  join	= state.popup == jkx::pausePopup_t::JOIN;
+	const int	  type	= about ? jkx::JoinModeMP( ) : -1;
 	const idDict &page	= *state.page;
-	const int	  count = page.GetInt( about ? "about_count" : "vote_count" );
+	const int	  count = page.GetInt( about ? "about_count" : join ? "join_count" : "vote_count" );
 	for ( int i = 0; i < count; ++i ) {
-		const idStr slot = va( about ? "about%d" : "vote%d", i );
+		const idStr slot = va( about ? "about%d" : join ? "join%d" : "vote%d", i );
+		if ( join && !state.JoinVisible( i ) ) {
+			continue;
+		}
 		if ( about &&
 			 !jkx::SetupGateMP( true, type, page.GetInt( slot + "_showcvar" ), page.GetInt( slot + "_hidecvar" ) ) ) {
 			continue;
@@ -60,9 +59,10 @@ static void DrawPausePopupMP( const jkx::controls_t &state, int time ) {
 		const float	 scale	= page.GetFloat( slot + "_textscale" );
 		const int	 align	= page.GetInt( slot + "_textalign" );
 		const char	*label	= common->GetLocalizedString( page.GetString( slot + "_text" ) );
-		const idVec4 color	= !about && state.row == i
-								  ? page.GetVec4( "vote_focuscolor", "1 1 1 1" ) * jkx::MenuFocusPulse( time )
-								  : page.GetVec4( slot + "_forecolor", "1 1 1 1" );
+		const idVec4 color =
+			!about && state.row == i
+				? page.GetVec4( join ? "join_focuscolor" : "vote_focuscolor", "1 1 1 1" ) * jkx::MenuFocusPulse( time )
+				: page.GetVec4( slot + "_forecolor", "1 1 1 1" );
 		const float	 bottom = rect.y + rect.w;
 		if ( !about ) {
 			SetupTextMP( label, x, y, rect.z, color, face, scale, align, y, bottom, false );

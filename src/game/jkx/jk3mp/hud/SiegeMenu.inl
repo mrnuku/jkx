@@ -329,8 +329,17 @@ static void OpenSiegePageJK3MP( bool objectives = false, bool briefing = false )
 									 : briefing ? "jk3/hud/player/menu_blendbox"
 									 : i >= 6	? va( "jk3/player_setup/%s", keys[ i ] )
 												: va( "jk3/saber_menu/%s", keys[ i ] );
-		const idMaterial *image	   = declManager->FindMaterial( material, false );
-		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) || !*image->ImageName( ) ) {
+		const idMaterial *image	   = *material ? declManager->FindMaterial( material, false ) : NULL;
+		const bool present = image && image->GetState( ) != DS_DEFAULTED && image->ImageName( ) && *image->ImageName( );
+		// *siege_mapgraphic is resolved at open. Missing art must not close
+		// the class and objectives pages or display a previous map's image.
+		if ( i == 1 ) {
+			siegeDocument->SetStateBool( "hasMap", present );
+			if ( !present ) {
+				continue;
+			}
+		}
+		if ( !present ) {
 			common->Warning( "Missing Siege menu image %s", keys[ i ] );
 			CloseVoiceJK3MP( );
 			return;
@@ -815,10 +824,7 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 			}
 			if ( side == siegeGoalSide ) {
 				const idVec4 rect  = menu.GetVec4( goal + "rect", "0 0 0 0" );
-				const char	*image = menu.GetString( goal + ( done			? "done"
-															  : highlighted ? "lit"
-																			: "icon" ),
-													 menu.GetString( goal + "icon" ) );
+				const char	*image = menu.GetString( goal + jkx::SiegeObjectiveImageJK3MP( done, highlighted ) );
 				SiegePictureJK3MP( image, rect.x, rect.y, rect.z, rect.w, colorWhite );
 			}
 			if ( highlighted ) {

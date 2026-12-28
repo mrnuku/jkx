@@ -49,6 +49,11 @@ void jkx::DrawControls( ) {
 	BindSetup( *state );
 	BindCallVoteMP( *state );
 	state->document->SetStateBool( "about", state->popup == pausePopup_t::ABOUT );
+	const bool join = state->popup == pausePopup_t::JOIN;
+	state->document->SetStateBool( "join", join );
+	state->document->SetStateFloat( "joinStrip", join && state->JoinVisible( state->joinHover )
+													 ? state->page->GetInt( va( "join%d_strip", state->joinHover ) )
+													 : -1 );
 	state->document->SetStateBool( "vote", state->popup == pausePopup_t::VOTE );
 	state->document->SetStateFloat( "voteFocus", state->popup == pausePopup_t::VOTE ? state->row : -1 );
 	state->document->SetStateFloat( "focus", childFocus || popup || state->row >= StorageFirst ? -1 : state->row );

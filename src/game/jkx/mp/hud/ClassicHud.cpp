@@ -33,6 +33,7 @@
 #include "ForceMenu.inl"
 #include "../../jk3mp/hud/SiegeRadar.inl"
 static idUserInterface *networkDocumentMP;
+static idUserInterface *hackingDocumentJK3MP;
 #include "Model.inl"
 
 // Both releases always send status in team games. Keep the existing JKX
@@ -342,7 +343,7 @@ static void DrawBarBorderMP( float x, float y, float width, float height, const 
 	renderSystem->DrawStretchPic( x + width - side, y, side, height, 0, 0, 0, 0, white );
 }
 
-static void DrawCrosshairBarJK3MP( float x, float y, float fill, int side ) {
+static void DrawCrosshairBarJK3MP( float x, float y, float fill, int side, float tailAlpha = 0.4f ) {
 	// CG_DrawHealthBar follows the projected crosshair, including the
 	// actual reticle size. Its two translucent fills never overlap.
 	const idMaterial *white = declManager->FindMaterial( "_white" );
@@ -352,21 +353,22 @@ static void DrawCrosshairBarJK3MP( float x, float y, float fill, int side ) {
 		renderSystem->DrawStretchPic( x + 1, y + 1, fill - 1, 4, 0, 0, 1, 1, white );
 	}
 	if ( fill < 49 ) {
-		renderSystem->SetColor4( 0.5f, 0.5f, 0.5f, 0.4f );
+		renderSystem->SetColor4( 0.5f, 0.5f, 0.5f, tailAlpha );
 		renderSystem->DrawStretchPic( x + fill, y + 1, 49 - fill, 4, 0, 0, 1, 1, white );
 	}
 }
 
-void jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &target, const idVec2 &screen,
-										float height ) {
+float jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &target, const idVec2 &screen,
+										 float height ) {
 	if ( ( target.health <= 0 && !target.IsType( jkxFloorStation::Type ) ) || target.IsHidden( ) ||
 		 target.fl.networkStale || target.GetInstance( ) != view.GetInstance( ) ||
 		 target.GetGameTitle( ) != jkx::GAME_JK3 || !view.IsType( jkxMultiplayerPlayer::Type ) ||
 		 static_cast<const jkxMultiplayerPlayer &>( view ).FallingToDeath( ) ) {
-		return;
+		return 0.f;
 	}
 	const float x = screen.x - 25;
-	float			y		= screen.y + height * 0.5f + 8;
+	const float		top		= screen.y + height * 0.5f + 8;
+	float			offset	= 0.f;
 	const idEntity *subject = &target;
 	if ( target.IsType( jkxMount::Type ) ) {
 		const jkxMount &mount = static_cast<const jkxMount &>( target );
@@ -380,18 +382,58 @@ void jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &ta
 		float						health;
 		float						ammo;
 		if ( viewer.SiegeBarsJK3MP( static_cast<const jkxMultiplayerPlayer &>( *subject ), health, ammo ) ) {
-			DrawCrosshairBarJK3MP( x, y, health, 1 );
-			DrawCrosshairBarJK3MP( x, y + 7, ammo, 0 );
+			DrawCrosshairBarJK3MP( x, top, health, 1 );
+			DrawCrosshairBarJK3MP( x, top + 7, ammo, 0 );
 		}
 		// CG_DrawCrosshair reserves the two player rows even when the
 		// viewer lacks the class flag to inspect that pilot's stats.
-		y += 20;
+		offset += 20;
 	}
 	int			owner;
 	const float fill = jkx::HealthBarWidthJK3MP( TargetHealth( target, owner ) );
 	if ( fill > 0 ) {
-		DrawCrosshairBarJK3MP( x, y, fill,
+		DrawCrosshairBarJK3MP( x, top + offset, fill,
 							   jkx::HealthBarSideJK3MP( gameLocal.IsTeamGame( ), owner, HealthBarTeam( view ) ) );
+		offset += 10;
+	}
+	return offset;
+}
+
+void jkxClassicMatchHud::DrawHackingJK3MP( const jkxMultiplayerPlayer &view, const idVec2 &screen, float height,
+										   float offset ) {
+	int until, duration;
+	if ( !view.HackingIntervalJK3MP( until, duration ) || view.FallingToDeath( ) ) {
+		return;
+	}
+	const float fill = jkx::HackingWidthJK3MP( until, gameLocal.time, duration );
+	if ( fill <= 0 ) {
+		return;
+	}
+	const float x		 = screen.x - 25;
+	const float y		 = screen.y + offset + height * .5f + 8;
+	const bool	retained = cvarSystem->GetCVarBool( "ui_retained" );
+	if ( retained && !hackingDocumentJK3MP ) {
+		hackingDocumentJK3MP = uiManager->FindGui( "guis/hud/arena_hacking.rui", true, true );
+	}
+	if ( retained && hackingDocumentJK3MP ) {
+		renderSystem->SetColor( colorWhite );
+		hackingDocumentJK3MP->SetStateFloat( "left", x );
+		hackingDocumentJK3MP->SetStateFloat( "top", y );
+		hackingDocumentJK3MP->SetStateFloat( "fill", fill );
+		hackingDocumentJK3MP->SetStateFloat( "side",
+											 jkx::HudBorderMP( renderSystem->GetScreenWidth( ), SCREEN_WIDTH ) );
+		hackingDocumentJK3MP->SetStateFloat( "edge",
+											 jkx::HudBorderMP( renderSystem->GetScreenHeight( ), SCREEN_HEIGHT ) );
+		hackingDocumentJK3MP->StateChanged( gameLocal.realClientTime );
+		hackingDocumentJK3MP->Redraw( gameLocal.realClientTime );
+		renderSystem->SetUseUIViewportFor2D( false );
+		return;
+	}
+	DrawCrosshairBarJK3MP( x, y, fill, 0, .1f );
+	const idMaterial *icon = declManager->FindMaterial( "jk3/hud/siege/gfx/mp/c_icon_tech", false );
+	if ( icon ) {
+		renderSystem->SetColor( colorWhite );
+		renderSystem->DrawStretchPic( x, y - 50, 50, 50, 0, 0, 1, 1, icon );
 	}
 }
 

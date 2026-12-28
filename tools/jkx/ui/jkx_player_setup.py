@@ -38,8 +38,8 @@ def arena_popup_document() -> dict:
     layers = []
     academy = S(doc.boolean("academy"))
     for key, source, x, y, width, height in (
-        ("bot", "panel", 105, 40, 240, 128),
-        ("okButton", "accent", 125, 134, 200, 30),
+        ("bot", "panel", 106, 41, 240, 128),
+        ("okButton", "accent", 126, 135, 200, 30),
         ("voice", "panel", 10, 100, 180, 260),
     ):
         props = ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),

@@ -75,6 +75,8 @@ struct controls_t {
 	}
 
 	pausePopup_t	 popup;
+	bool JoinVisible( int row ) const;
+	int						 joinHover;
 	rulesMP_t		 rules;
 	const idDict	*page;
 	idUserInterface *document;

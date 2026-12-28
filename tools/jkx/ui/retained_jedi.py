@@ -196,6 +196,7 @@ def new_game(doc):
         front = [image(title + "-main-" + name, prefix + name,
                        rect(x, y, w, h), main) for name, x, y, w, h in home]
         if not ja:
+            front[4]["properties"]["image-color"] = colour([.3, .3, .3, 1])
             front.insert(4, _emblem(doc, "jk2-main-emblem", main, rect(-122, 49, 398, 398)))
         front.extend(navigation(title, "main", main))
         # JKX's title switch is outside the original control rectangles.
@@ -216,7 +217,7 @@ def new_game(doc):
         layers = [
             ("menu_side_text", 0, 0, 160, 480),
             ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
-            ("main_ring", 321, 273, 0, 0), ("main_centerwindow", 321, 273, 0, 0),
+            ("menu_rotate_ring_b", 321, 273, 0, 0), ("main_centerwindow", 321, 273, 0, 0),
             ("main_leftwindow", -320, 150, 320, 240), ("main_rightwindow", 640, 150, 320, 240),
             ("menu_boxes_left", 0, 50, 320, 160),
             ("menu_boxes_right", 320, 50, 320, 160), ("jediacademy", 107, 8, 428, 112),
@@ -348,7 +349,7 @@ def _first_game(doc):
     for channel, rest in zip(preview, (200, 144, 256, 256)):
         channel["keys"].append({"atMs": 150, "value": length(rest * 1.5)})
     doc.timelines.add("jkCloseVideo", 150, preview, complete="jkPreviewDone")
-    tracks = (move("main_ring", (161, 114, 320, 320), center)
+    tracks = (move("menu_rotate_ring_b", (161, 114, 320, 320), center)
               + move("main_centerwindow", (156, 154, 320, 240), center)
               + move("main_leftwindow", (0, 150), (-320, 150))
               + move("main_rightwindow", (320, 150), (640, 150))
@@ -663,7 +664,7 @@ def _creation(doc, rect, image, navigation, *, arena=False):
 def load_browser(doc, rows, chosen, root):
     """Retail loadgame.menu layouts over the session's guarded save window."""
     doc.state["jk.hint"] = {"type": "number", "initial": -1}
-    doc.detail = {"state": "jk.hint", "none": -1}
+    doc.detail = {"state": "jk.hint", "none": -1, "pointerRegion": {"node": "jk-feeder", "value": 9}}
     doc.state["jk.map"] = {"type": "string", "initial": ""}
     doc.state["jk.comment"] = {"type": "string", "initial": ""}
 
@@ -782,29 +783,36 @@ def load_browser(doc, rows, chosen, root):
         parts.append(group(name, FULL, nodes))
         shown(name, visible)
 
-    shot = picture("jk-shot", "", rect(435, 190, 180, 135), fit="fill")
+    # Item_SetScreenCoords adds borderSize before the ownerdraw and
+    # feeder receive their rectangles. Width and height stay unchanged.
+    border = 1
+    top = _sel(ja, (200 + border) * 1.5, (190 + border) * 1.5)
+    shot = picture("jk-shot", "", rect(435 + border, 190 + border, 180, 135), fit="fill")
     doc.bind("jk-shot.image", "jk-shot", "image", _sel(_and(active, chosen), _s("load.shot"), ""))
-    doc.bind("jk-shot.top", "jk-shot", "top", _sel(ja, 300, 285))
+    doc.bind("jk-shot.top", "jk-shot", "top", top)
     parts.append(shot)
     # UI_ALLMAPS_SELECTION paints the stored map name immediately below
     # the levelshot, independently of the player's editable save comment.
-    map_name = caption("jk-shot-map", "#str_200001", rect(435, 325, 180, 20), [1, 1, 1, 1], 16)
+    map_name = caption("jk-shot-map", "#str_200001", rect(435 + border, 325 + border, 180, 20), [1, 1, 1, 1], 16)
     map_name["properties"]["text-align"] = keyword("left")
     doc.bind("jk-shot-map.text", "jk-shot-map", "text", _sel(chosen, _s("jk.map"), ""))
-    doc.bind("jk-shot-map.top", "jk-shot-map", "top", _sel(ja, 502.5, 487.5))
+    doc.bind("jk-shot-map.top", "jk-shot-map", "top", {"op": "+", "args": [top, 135 * 1.5]})
     doc.bind("jk-shot-map.color", "jk-shot-map", "color", [_sel(ja, c, 1) for c in (.549, .854, 1)] + [1])
     parts.append(map_name)
     for ident, x, y, w, h, outcast, academy in (
             ("picture", 435, 190, 180, 135, [.265, .824, .886, .25], [0, 0, .8, 1]),
             ("list", 145, 190, 285, 230, [.5, .5, .5, .5], [0, 0, .8, 1])):
         name = "jk-load-border-" + ident
-        frame = group(name, {**rect(x, y, w, h), "border-width": length(1.5), "border-color": colour(outcast),
+        frame = group(name, {**rect(x + border, y + border, w, h), "border-width": length(1.5), "border-color": colour(outcast),
                              "box-sizing": keyword("border-box"), "pointer-events": keyword("none")}, [])
-        doc.bind(name + ".tint", name, "border-color", [_sel(ja, a, b) for a, b in zip(academy, outcast)])
-        doc.bind(name + ".top", name, "top", _sel(ja, 300, 285))
+        tint = [_sel(ja, a, b) for a, b in zip(academy, outcast)]
+        doc.bind(name + ".top", name, "top", top)
         if ident == "list":
-            for prop, a, b in (("left", 40, x), ("width", 360, w), ("height", 190, h)):
+            tint = [_sel(_eq(_s("jk.hint"), 9), _sel(ja, 1, hot), cold)
+                    for hot, cold in zip((.265, .824, .886, 1), tint)]
+            for prop, a, b in (("left", 40 + border, x + border), ("width", 360, w), ("height", 190, h)):
                 doc.bind(name + "." + prop, name, prop, _sel(ja, a * 1.5, b * 1.5))
+        doc.bind(name + ".tint", name, "border-color", tint)
         parts.append(frame)
     cells = []
     for i in range(rows):
@@ -842,20 +850,23 @@ def load_browser(doc, rows, chosen, root):
                                               "context": _s(field + ".context"), "states": states}))
     cells.append(caption("jk-no-saves", "#str_231100", rect(0, 8, 266, 16), [1, 1, 1, 1]))
     shown("jk-no-saves", _eq(_s("load.count"), 0))
-    parts.append(group("jk-list", {**rect(145, 190, 269, 230), "overflow": keyword("auto"),
-                                   "background-color": colour([0, 0, .5, .25])}, cells))
-    for prop, a, b in (("left", 40, 145), ("top", 200, 190), ("width", 344, 269), ("height", 190, 230)):
-        doc.bind("jk-list." + prop, "jk-list", prop, _sel(ja, a * 1.5, b * 1.5))
+    viewport = group("jk-list", {**absolute(left=0, top=0, right=24, bottom=0), "overflow": keyword("auto"),
+                                 "background-color": colour([0, 0, .5, .25])}, cells)
     # The original menu dedicates the ends to line arrows. Keep native
     # wheel, page, capture and keyboard handling on the same scrollbar.
-    parts.append(classic_scrollbar(doc, "jk-scroll", "jk-list", "#str_200001", active, ja,
-                                   absolute(619.5, 286.5, 24, 342)))
-    for prop, a, b in (("left", 383, 413), ("top", 201, 191), ("height", 188, 228)):
-        doc.bind("jk-scroll." + prop, "jk-scroll", prop, _sel(ja, a * 1.5, b * 1.5))
+    scroll = classic_scrollbar(doc, "jk-scroll", "jk-list", "#str_200001", active, ja,
+                               absolute(right=1.5, top=1.5, width=24, bottom=1.5))
+    parts.append(group("jk-feeder", rect(145 + border, 190 + border, 285, 230), [viewport, scroll]))
+    doc.bind("jk-feeder.top", "jk-feeder", "top", top)
+    for prop, a, b in (("left", 40 + border, 145 + border), ("width", 360, 285), ("height", 190, 230)):
+        doc.bind("jk-feeder." + prop, "jk-feeder", prop, _sel(ja, a * 1.5, b * 1.5))
     for action, key, x, condition in (
             ("newer", "#str_231425", 405, {"op": ">", "args": [_s("load.first"), 0]}),
             ("older", "#str_231426", 510, {"op": "<", "args": [{"op": "+", "args": [_s("load.first"), rows]}, _s("load.count")]})):
         name = "jk-" + action
+        edge = "onPageUp" if action == "newer" else "onPageDown"
+        doc.events[edge + "::jk-list"] = [{"op": "if", "condition": _and(active, condition),
+                                         "then": [{"op": "action", "action": action}]}]
         parts.append(group(name, {**rect(x, 444, 103, 24), "opacity": number(.7)}, [
             caption(name + "-label", key, FULL, [1, 1, 1, 1])], control={"role": "button", "label": key, "action": action,
                    "states": doc.states(name, {s: [(name, "opacity", number(.7 if s == "default" else 1))]
@@ -1252,7 +1263,9 @@ def campaign_bindings(doc, root):
         for route, key, left, line in top:
             name = prefix + route
             current = route == "controls"
-            glow = picture(name + "-glow", "", {**FULL, "opacity": number(1 if current else 0),
+            # controls.menu moves the highlight beyond New and Load without enlarging their hit boxes.
+            highlight = rect(0, -2, 130, 30) if ja and not mp and route in ("new", "load") else FULL
+            glow = picture(name + "-glow", "", {**highlight, "opacity": number(1 if current else 0),
                                                 "pointer-events": keyword("none")}, fit="fill")
             doc.bind(name + ".glow", glow["id"], "image", _sel(visible, f"q4-decl/jk{game}/controls/menu_buttonback", ""))
             caption = text(name + "-label", f"#str_{key}", rect(0, (24 - pitch) / 2, 130, pitch),
@@ -1649,6 +1662,12 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
         box = rect(x, y, w, height)
         if ja and row in _ARENA_VIDEO_Y:
             doc.bind(name + ".top", name, "top", _sel(_s("jk.arena"), _ARENA_VIDEO_Y[row]*1.5, y*1.5))
+        if row == 40:
+            # setup.menu hides this in SP but only disables it in the arena.
+            box["display"] = keyword("none")
+            doc.bind(name + ".show", name, "display",
+                     _sel(_s("jk.arena"), "block", _sel(_s("jk.filterAvailable"), "block", "none")))
+            doc.bind(name + ".enabled", name, "enabled", _s("jk.filterAvailable"))
         if row == 38:
             box["display"] = keyword("none")
             doc.bind(name + ".show", name, "display", _sel(_s("jk.arena"), "none", "block"))
@@ -1880,6 +1899,7 @@ def setup_pages(doc, stock_nodes):
     for action in ("jkDriver", "jkDriverEscape", "jkDriverDone"):
         doc.session(action, action)
     doc.events["jk-driver-escape"] = [{"op": "action", "action": "jkDriverEscape"}]
+    doc.state["jk.filterAvailable"] = {"type": "boolean", "initial": False}
     doc.state["jk.video2"] = {"type": "boolean", "initial": False}
     for verb in ("jkGamma", "jkFilter"):
         doc.state["jk." + verb[2:].lower()] = {"type": "number", "initial": 100 if verb == "jkGamma" else 1}

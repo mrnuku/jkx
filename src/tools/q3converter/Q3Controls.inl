@@ -33,6 +33,8 @@ enum controlsBank_t {
 	CONTROL_SOLO,
 	CONTROL_MODS,
 	CONTROL_NOTICE,
+	CONTROL_JOIN,
+	CONTROL_JOIN_ROLE,
 	CONTROL_BANKS
 };
 
@@ -84,6 +86,25 @@ static bool ControlsLabels( assetSet_t &assets, const idStr &title, const idStrL
 	jk2ObjectiveText_t entries[ controlsBankSize ];
 	if ( !count || count >= controlsBankSize ) {
 		return false;
+	}
+	if ( bank == CONTROL_JOIN_ROLE ) {
+		for ( int lang = 0; lang < jk2ObjectiveLanguageCount; ++lang ) {
+			if ( tables[ lang ].IsEmpty( ) ) {
+				continue;
+			}
+			idDict arena;
+			if ( !ReadArenaTextTable( assets, jk2ObjectiveLanguages[ lang ].language, "mp_ingame", arena ) ) {
+				return false;
+			}
+			for ( int i = 0; i < count; ++i ) {
+				const char *value = arena.GetString( labels[ i ].c_str( ) + 10 );
+				if ( !*value ) {
+					return false;
+				}
+				AppendJK2ObjectiveString( tables[ lang ], first + i, value );
+			}
+		}
+		return true;
 	}
 	if ( bank == CONTROL_LITERAL ) {
 		// PC language names and Outcast's shadow choices are literals in
@@ -531,6 +552,23 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 			if ( !CallVoteSlot( name, item, page, slot, button ) ) {
 				return false;
 			}
+		} else if ( section == CONTROL_JOIN ) {
+			// Every actionable item has the same name. Preserve declaration order,
+			// including mutually exclusive roles that light the same named strip.
+			button = name.Icmp( "team" ) != 0;
+			if ( !button ) {
+				const int row = page.GetInt( "join_count" );
+				slot		  = va( "join%d", row );
+				page.SetInt( "join_count", row + 1 );
+				page.SetInt( slot + "_showcvar", item.GetInt( "showcvar" ) );
+				page.SetInt( slot + "_hidecvar", item.GetInt( "hidecvar" ) );
+				page.Set( slot + "_command", item.GetString( "command" ) );
+				page.SetInt( slot + "_strip", item.GetInt( "strip", "-1" ) );
+			} else if ( !name.Icmp( "background_pic" ) ) {
+				slot = "join";
+			} else if ( !name.Icmpn( "button", 6 ) ) {
+				slot = va( "join%d", atoi( name.c_str( ) + 6 ) - 1 );
+			}
 		} else if ( ( section == CONTROL_ABOUT || section == CONTROL_VOTE ) && !name.Icmp( "background_pic" ) ) {
 			// Academy's About backing is larger than its menu horizontally.
 			slot   = section == CONTROL_ABOUT ? "about" : "vote";
@@ -554,7 +592,9 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 		if ( slot.IsEmpty( ) ) {
 			return true;
 		}
-		bank = section;
+		bank = section == CONTROL_JOIN && title == "jk3" && !idStr::Icmpn( item.GetString( "text" ), "@MP_INGAME_", 11 )
+				   ? CONTROL_JOIN_ROLE
+				   : section;
 		if ( section == CONTROL_SETUP && SetupRow( item ) >= 35 ) {
 			bank = SetupRow( item ) >= 63 ? CONTROL_MODS : CONTROL_OPTIONS;
 		}
@@ -612,8 +652,8 @@ static bool ControlsItem( const idStr &title, const idDict &item, idDict &page, 
 	if ( !button && item.FindKey( "actionSound" ) ) {
 		page.Set( slot + "_sound", item.GetString( "actionSound" ) );
 	}
-	const bool background =
-		slot == "about" || slot == "vote" || slot == "callvote" || slot == "driver" || slot == "vidwarn";
+	const bool	background = slot == "about" || slot == "vote" || slot == "join" || slot == "callvote" ||
+							 slot == "driver" || slot == "vidwarn";
 	const idStr rect = slot + ( !button ? "_rect" : background ? "_background" : "_button" );
 	if ( !page.FindKey( "rect" ) || !item.FindKey( "rect" ) || page.FindKey( rect ) ) {
 		return false;
@@ -771,8 +811,16 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 			}
 			continue;
 		}
-		if ( ( section == CONTROL_SETUP || section == CONTROL_MOVEMENT ) && inItem && depth == 2 &&
-			 token == "mouseenter" ) {
+		if ( section == CONTROL_JOIN && depth == 3 && inItem && token == "exec" ) {
+			idToken command;
+			if ( !lexer.ReadToken( &command ) || command.Icmpn( "cmd ", 4 ) ) {
+				return false;
+			}
+			item.Set( "command", command.c_str( ) + 4 );
+			continue;
+		}
+		if ( ( section == CONTROL_SETUP || section == CONTROL_MOVEMENT || section == CONTROL_JOIN ) && inItem &&
+			 depth == 2 && token == "mouseenter" ) {
 			mouseEnter = true;
 		}
 		if ( mouseEnter && depth == 3 && token == "show" ) {
@@ -781,6 +829,9 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 				return false;
 			}
 			target.ToLower( );
+			if ( section == CONTROL_JOIN && !target.Cmpn( "button", 6 ) ) {
+				item.SetInt( "strip", atoi( target.c_str( ) + 6 ) - 1 );
+			}
 			if ( ( !target.Cmpn( "highlight", 9 ) && idStr::IsNumeric( target.c_str( ) + 9 ) ) ||
 				 ( section == CONTROL_MOVEMENT && target.Find( "controlbutton", false ) >= 0 &&
 				   target.Right( 5 ) == "_glow" ) ) {
@@ -867,7 +918,7 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 					  ( token == "elementwidth" || token == "elementheight" || token == "elementtype" ||
 						token == "feeder" || token == "ownerdraw" || token == "bordercolor" || token == "backcolor" ||
 						token == "outlinecolor" || token == "style" ) ) ||
-					( depth == 2 && section == CONTROL_ABOUT &&
+					( depth == 2 && ( section == CONTROL_ABOUT || section == CONTROL_JOIN ) &&
 					  ( token == "maxpaintchars" || token == "showcvar" || token == "hidecvar" ) ) ||
 					( depth == 1 && ( token == "descx" || token == "descy" || token == "descscale" ||
 									  token == "desccolor" || token == "descalignment" || token == "focuscolor" ) ) ||
@@ -938,6 +989,20 @@ static bool ControlsPage( assetSet_t &assets, const idStr &title, const char *so
 		}
 		page.SetInt( "callvote_count", 16 );
 		return !depth && !lexer.HadError( ) && page.FindKey( "callvote_background" );
+	}
+	if ( section == CONTROL_JOIN ) {
+		const int count = title == "jk3" ? 8 : 6;
+		for ( int i = 0; i < count; ++i ) {
+			const idStr slot  = va( "join%d", i );
+			const int	strip = page.GetInt( slot + "_strip", "-1" );
+			if ( strip < 0 || strip > 3 || !page.FindKey( va( "join%d_button", strip ) ) ||
+				 !page.FindKey( slot + "_text" ) || !*page.GetString( slot + "_command" ) ||
+				 !page.FindKey( slot + "_sound" ) ) {
+				return false;
+			}
+		}
+		return !depth && !lexer.HadError( ) && page.GetInt( "join_count" ) == count &&
+			   page.FindKey( "join_background" );
 	}
 	if ( section == CONTROL_ABOUT || section == CONTROL_VOTE ) {
 		const bool	about  = section == CONTROL_ABOUT;
@@ -1027,6 +1092,7 @@ static bool ControlsOverlay( assetSet_t &assets, const idStr &title, const char 
 						 : section == CONTROL_PAUSE	   ? "pause"
 						 : section == CONTROL_ABOUT	   ? "about"
 						 : section == CONTROL_VOTE	   ? "vote"
+						 : section == CONTROL_JOIN	   ? "join"
 													   : "quit";
 	for ( int i = 0; i < overlay.GetNumKeyVals( ); ++i ) {
 		const idKeyValue *entry = overlay.GetKeyVal( i );
@@ -1145,6 +1211,7 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	}
 	const idStr arena = academy ? "ui/jamp/" : "ui/jk2mp/";
 	if ( !ControlsOverlay( assets, title, arena + "ingame_about.menu", pages[ 1 ], labels, true, CONTROL_ABOUT ) ||
+		 !ControlsOverlay( assets, title, arena + "ingame_join.menu", pages[ 1 ], labels, true, CONTROL_JOIN ) ||
 		 !ControlsOverlay( assets, title, arena + "ingame_vote.menu", pages[ 1 ], labels, true, CONTROL_VOTE ) ||
 		 !ControlsOverlay( assets, title, arena + "ingame_callvote.menu", pages[ 1 ], labels, true,
 						   CONTROL_CALLVOTE ) ) {
@@ -1443,7 +1510,9 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {
-		if ( ( bank == CONTROL_MODS || bank == CONTROL_RULES_MOVES || bank == CONTROL_SOLO ) && !academy ) {
+		if ( ( bank == CONTROL_MODS || bank == CONTROL_RULES_MOVES || bank == CONTROL_SOLO ||
+			   bank == CONTROL_JOIN_ROLE ) &&
+			 !academy ) {
 			continue;
 		}
 		if ( !ControlsLabels( assets, title, labels[ bank ], bank, tables ) ) {

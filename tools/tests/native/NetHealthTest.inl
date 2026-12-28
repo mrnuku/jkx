@@ -1,5 +1,12 @@
 #include "../../../src/game/jkx/jk3mp/NetHealth.h"
 
+static_assert( jkx::HackingWidthJK3MP( 2000, 1000, 1000 ) == 50 );
+static_assert( jkx::HackingWidthJK3MP( 2000, 1500, 1000 ) == 25 );
+static_assert( jkx::HackingWidthJK3MP( 2000, 1980, 1000 ) == 1 );
+static_assert( jkx::HackingWidthJK3MP( 2000, 1981, 1000 ) == 0 );
+static_assert( jkx::HackingWidthJK3MP( 2000, 999, 1000 ) == 0 );
+static_assert( jkx::HackingWidthJK3MP( 2000, 1500, 0 ) == 0 );
+
 static_assert( jkx::ScaleNetHealthJK3MP( 981, 999 ).health == 981 );
 static_assert( jkx::ScaleNetHealthJK3MP( 981, 999 ).maximum == 999 );
 static_assert( jkx::ScaleNetHealthJK3MP( 999, 1000 ).health == 9 );

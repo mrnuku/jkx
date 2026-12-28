@@ -462,13 +462,23 @@ private:
 			return;
 		}
 		const auto& detail = root["detail"];
-		Fields(detail,"/detail",{"state","card","none","extensions"});
+		Fields( detail, "/detail", { "state", "card", "none", "pointerRegion", "extensions" } );
 		DetailSpec spec;
 		spec.state = Id(detail["state"],"/detail/state");
 		if (detail.isMember("none")) spec.none = Numeric(detail["none"],"/detail/none",-1e9,1e9);
 		const auto declared = model.state.find(spec.state);
 		Require(declared != model.state.end() && std::holds_alternative<double>(declared->second.initial),detail["state"],"/detail/state",
 			"The detail state must be a declared number");
+		if ( detail.isMember( "pointerRegion" ) ) {
+			const auto &region = detail[ "pointerRegion" ];
+			Fields( region, "/detail/pointerRegion", { "node", "value" } );
+			spec.pointerRegion = Id( region[ "node" ], "/detail/pointerRegion/node" );
+			spec.regionValue   = Numeric( region[ "value" ], "/detail/pointerRegion/value", -1e9, 1e9 );
+			Require( !detail.isMember( "card" ) && model.FindNode( spec.pointerRegion ) &&
+						 spec.pointerRegion != model.root.id,
+					 region, "/detail/pointerRegion",
+					 "A pointer region requires a node below the root and a detail without a card" );
+		}
 		if (!detail.isMember("card")) {
 			model.detail = std::move(spec);
 			return;

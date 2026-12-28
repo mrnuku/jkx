@@ -137,6 +137,7 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 	gui->SetStateBool( "jk.censored", censored );
 	if ( more ) {
 		gui->SetStateInt( "jk.gamma", int( cvarSystem->GetCVarFloat( "r_gamma" ) * 100.0f + 0.5f ) );
+		gui->SetStateBool( "jk.filterAvailable", renderSystem->GetGLConfig( ).anisotropicAvailable );
 		gui->SetStateInt( "jk.filter", cvarSystem->GetCVarInteger( "image_anisotropy" ) );
 	}
 	for ( int row = more ? 37 : 44; row <= ( more ? 43 : arena ? 62 : 55 ); ++row ) {
@@ -424,7 +425,8 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 			if ( Session_RetainedValueRequest( request, verbs, 2, field, value ) ) {
 				if ( field == 0 && value >= 50 && value <= 300 ) {
 					cvarSystem->SetCVarFloat( "r_gamma", value * 0.01f );
-				} else if ( field == 1 && setupTitle == 3 && value >= 1 && value <= 16 ) {
+				} else if ( field == 1 && setupTitle == 3 && value >= 1 && value <= 16 &&
+							renderSystem->GetGLConfig( ).anisotropicAvailable ) {
 					cvarSystem->SetCVarInteger( "image_anisotropy", value );
 				} else {
 					return true;
@@ -456,6 +458,9 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 		if ( !idStr::Icmp( request, "jkOptions" ) ) {
 			const int  row	= gui->State( ).GetInt( "jk.option" );
 			const bool more = row == 35 || ( row && gui->State( ).GetBool( "jk.video2" ) );
+			if ( ( row == 40 || row == -40 ) && !renderSystem->GetGLConfig( ).anisotropicAvailable ) {
+				return true;
+			}
 			if ( row && row != 35 &&
 				 ( ( !more && !gui->State( ).GetBool( "jk.options" ) ) ||
 				   gui->State( ).GetInt( "jk.optionTitle" ) != setupTitle ) ) {

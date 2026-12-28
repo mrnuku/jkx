@@ -1,3 +1,17 @@
+// Outcast joinserver.menu has seven slot-three footer highlights. With
+// zero appearanceIncrement, Menu_Paint advances once per distinct time,
+// including while all highlights are hidden. The labels stay clickable.
+static void Session_ArenaJoinAppearance( idUserInterface *gui, int now ) {
+	const int count = gui->State( ).GetInt( "join.appearanceCount" );
+	if ( count >= 3 || !gui->State( ).GetBool( "join.classic" ) || gui->State( ).GetBool( "join.info.academy" ) ||
+		 gui->State( ).GetBool( "join.extended" ) || now <= gui->State( ).GetInt( "join.appearanceTime" ) ) {
+		return;
+	}
+	gui->SetStateInt( "join.appearanceTime", now );
+	gui->SetStateInt( "join.appearanceCount", count + 1 );
+	gui->StateChanged( now );
+}
+
 static jkx::hostMode_t ArenaServerMode( const networkServer_t &server ) {
 	const idDict &info = server.serverInfo;
 	if ( idStr::Icmp( info.GetString( "fs_game" ), "jkx" ) ) {

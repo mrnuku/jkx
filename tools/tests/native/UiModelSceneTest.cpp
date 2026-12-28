@@ -304,6 +304,10 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.SetState( { { "jk.options", false }, { "jk.video2", true } }, error, .28 ) &&
 				   runtime.Frame( view, .28 ),
 			   "Outcast More Video retains section selection" );
+		Check( !runtime.FocusControl( "jk2-setup-video2-40", .2801 ) &&
+				   runtime.SetState( { { "jk.filterAvailable", true } }, error, .2802 ) &&
+				   runtime.Frame( view, .2802 ) && runtime.FocusControl( "jk2-setup-video2-40", .2803 ),
+			   "Outcast filter capability controls focus traversal" );
 		Check(
 			runtime.SetState( { { "jk.setup", 3.0 }, { "jk.choice43", 1.0 }, { "jk.arena", false } }, error, .281 ) &&
 				runtime.Frame( view, .281 ) && runtime.FocusControl( "jk3-setup-video2-43", .282 ),
@@ -316,6 +320,10 @@ static void ClassicRuntime( const char *path ) {
 				   runtime.FocusControl( "jk3-setup-video2-43", .285 ) &&
 				   runtime.FocusControl( "jk3-setup-video2-39", .286 ),
 			   "JAMP setup exposes flares and wall marks together" );
+		Check( runtime.FocusControl( "jk3-setup-video2-40", .2861 ) &&
+				   runtime.SetState( { { "jk.filterAvailable", false } }, error, .2862 ) &&
+				   runtime.Frame( view, .2862 ) && !runtime.FocusControl( "jk3-setup-video2-40", .2863 ),
+			   "Academy disables the arena filter without renderer support" );
 		Check( runtime.SetState( { { "jk.arena", false }, { "jk.setup", 2.0 } }, error, .287 ) &&
 				   runtime.Frame( view, .287 ),
 			   "restore Outcast setup before reset" );
@@ -402,6 +410,32 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.SetState( { { "jk.load", 2.0 }, { "jk.logo", std::string( "fixture.lwo" ) } }, error, .1 ) &&
 				   runtime.Frame( view, .1 ) && host.calls.size( ) == 1 && host.calls.back( ).scene.rotationSpeed == 3,
 			   "Outcast empty load page" );
+		const auto feeder = [ & ]( float x, float y, double time ) {
+			Bounds	   list, scroll, shot, caption;
+			const auto at = []( const Bounds &item, float left, float top ) {
+				return std::abs( item.x - 160 - 1.5f * left ) <= .5f && std::abs( item.y - 1.5f * top ) <= .5f;
+			};
+			Check( runtime.GetBounds( "jk-list", list ) && at( list, x, y ) &&
+					   runtime.GetBounds( "jk-scroll", scroll ) && at( scroll, x + ( x == 41 ? 343 : 268 ), y + 1 ) &&
+					   runtime.GetBounds( "jk-shot", shot ) && at( shot, 436, y ) &&
+					   std::abs( shot.width - 270 ) <= .5f && std::abs( shot.height - 202.5f ) <= .5f &&
+					   runtime.GetBounds( "jk-shot-map", caption ) && at( caption, 436, y + 135 ),
+				   "Classic load list, scrollbar and ownerdraw honor the item border" );
+			const auto hover = [ & ]( float left, float top, bool inside ) {
+				time += .004;
+				runtime.PointerMove( left, top, time );
+				Check( runtime.Frame( view, time ) &&
+						   ( std::get<double>( runtime.GetState( ).at( "jk.hint" ) ) == 9 ) == inside,
+					   "Load feeder includes rows, blank space and scrollbar, excluding the preview" );
+			};
+			hover( list.x + 10, list.y + 10, true );
+			hover( list.x + 10, list.y + 34, true );
+			hover( list.x + 10, list.y + 85, true );
+			hover( scroll.x + 10, scroll.y + 30, true );
+			hover( shot.x + 10, shot.y + 10, false );
+		};
+		feeder( 146, 191, .1 );
+		const auto emblemFrames = host.calls.size( );
 		Check( runtime.RunEvent( "jk2-load-controls", .15, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<std::string>( runtime.GetState( ).at( "jk.route" ) ) == "controls",
 			   "Outcast load controls route" );
@@ -411,8 +445,9 @@ static void ClassicRuntime( const char *path ) {
 								   { "load.row0.name", std::string( "Save" ) },
 								   { "browser.generation", 73.0 } },
 								 error, .2 ) &&
-				   runtime.Frame( view, .2 ) && host.calls.size( ) == 1,
+				   runtime.Frame( view, .2 ) && host.calls.size( ) == emblemFrames,
 			   "Academy populated load page releases the Outcast emblem" );
+		feeder( 41, 201, .2 );
 		Check( runtime.RunEvent( "loadRow1", .25, effects, error ) && effects.actions.size( ) == 1 &&
 				   std::get<double>( runtime.GetState( ).at( "load.pick" ) ) == 1,
 			   "Classic row requests selection" );
@@ -423,6 +458,24 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.RunEvent( "loadRow1", .28, effects, error ) && effects.actions.size( ) == 1 &&
 				   effects.actions.front( ).action == "save",
 			   "Repeat click or keyboard activation loads the selected save" );
+		const auto pageEdge = [ & ]( bool older, double time ) {
+			Check( runtime.SetState( { { "load.count", 66.0 }, { "load.first", older ? 0.0 : 64.0 } }, error, time ) &&
+					   runtime.Frame( view, time ) &&
+					   runtime.RunEvent( older ? "jkFocus63" : "jkFocus0", time, effects, error ) &&
+					   runtime.Frame( view, time ),
+				   "Focus Classic feeder edge" );
+			const MenuInput key = older ? MenuInput::PageDown : MenuInput::PageUp;
+			runtime.MenuAction( key, true, time );
+			runtime.MenuAction( key, false, time );
+			const auto gestures = runtime.TakeGestureEvents( );
+			Check( gestures.size( ) == 1 && runtime.RunEvent( gestures.front( ), time, effects, error ) &&
+					   effects.actions.size( ) == 1 &&
+					   effects.actions.front( ).action == ( older ? "older" : "newer" ) &&
+					   std::get<double>( runtime.GetState( ).at( "load.selected" ) ) == 1,
+				   "Page keys request an adjacent data window without selecting another save" );
+		};
+		pageEdge( true, .285 );
+		pageEdge( false, .29 );
 		Check( runtime.RunEvent( "deleteRequested", .3, effects, error ) && effects.actions.empty( ) &&
 				   std::get<double>( runtime.GetState( ).at( "load.deleteGeneration" ) ) == 73,
 			   "Classic deletion first confirms guarded generation" );

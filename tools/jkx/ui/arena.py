@@ -1003,6 +1003,8 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
     academy = _s("join.info.academy")
     doc.session("joinDataRate", "joinDataRate")
     doc.state["join.browser.rate"] = {"type": "string", "initial": ""}
+    for key in ("join.appearanceCount", "join.appearanceTime"):
+        doc.state[key] = {"type": "number", "initial": 0}
     for i in range(38):
         doc.state[f"join.browser.label{i}"] = {"type": "string", "initial": ""}
 
@@ -1049,7 +1051,10 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
     def button(ident, value, action, jo, ja, hint=None, *, event=False, suffix=None, enabled=None, sort=None):
         small = jo[3] <= 26
         art = image(ident + "-art", "menu_blendbox3" if small else "menu_buttonback", "menu_buttonback",
-                    {**FULL, "opacity": number(0)})
+                    {**FULL, "display": keyword("block"), "opacity": number(0)})
+        if ident.startswith("arena-action") or ident in ("arena-back", "arena-join"):
+            ready = _or(academy, _eq(_s("join.appearanceCount"), 3))
+            doc.bind(ident + ".appearance", art["id"], "display", _sel(ready, "block", "none"))
         controls = [art]
         for game, tint in (("jo", [.65, .65, 1, 1]), ("ja", [1, .682, 0, 1])):
             lid = ident + "-" + game

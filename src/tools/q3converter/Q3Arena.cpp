@@ -635,6 +635,9 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 	memcpy( input.Ptr( ), text, length );
 	input[ length ] = 0;
 	siegeSide_t sides[ 2 ];
+	// CG_InitSiegeMode supplies Hoth only when the mapgraphic key is absent.
+	// An explicitly empty value clears the image on the next page.
+	idStr mapGraphic = "gfx/mplevels/siege1_hoth";
 	// InitSagaMode uses fixed faction names. Academy must first resolve
 	// the localized side groups from Teams, which can occur after them.
 	if ( saga ) {
@@ -724,7 +727,7 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 				}
 			}
 			if ( !pass && !depth && !saga && !key.Icmp( "mapgraphic" ) ) {
-				arena.mapGraphic = value;
+				mapGraphic = value;
 			} else if ( !pass && !depth && !key.Icmp( "preround_state" ) && value.Length( ) ) {
 				if ( !SiegeNumber( value, preround ) ) {
 					return false;
@@ -818,6 +821,9 @@ static bool ReadMissionGroups( const char *text, int length, arena_t &arena, boo
 	}
 	arena.sides[ 0 ] = sides[ 0 ];
 	arena.sides[ 1 ] = sides[ 1 ];
+	if ( !saga ) {
+		arena.mapGraphic = mapGraphic;
+	}
 	arena.preroundState	   = preround;
 	arena.roundBeginTarget = roundBegin;
 	return true;

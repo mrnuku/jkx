@@ -128,7 +128,10 @@ static void BackControls( ) {
 		return;
 	}
 	if ( controls.popup != pausePopup_t::CLOSED ) {
-		controls.row = controls.popup == pausePopup_t::CALL_VOTE ? 7 : controls.popup == pausePopup_t::VOTE ? 6 : 0;
+		controls.row	  = controls.popup == pausePopup_t::CALL_VOTE ? 7
+							: controls.popup == pausePopup_t::VOTE	  ? 6
+							: controls.popup == pausePopup_t::JOIN	  ? 1
+																	  : 0;
 		controls.dragging = false;
 		controls.popup = pausePopup_t::CLOSED;
 		return;
@@ -182,31 +185,63 @@ static bool PausePopupInputMP( const char *op ) {
 	const bool move	 = MenuEqual( op, "move" );
 	const bool click = MenuEqual( op, "click" );
 	const bool vote	 = controls.popup == pausePopup_t::VOTE;
+	const bool join	 = controls.popup == pausePopup_t::JOIN;
+	const int  count = join ? controls.page->GetInt( "join_count" ) : vote ? 2 : 0;
 	if ( move || click ) {
 		controls.pointer	= true;
-		const idVec4 bounds = controls.page->GetVec4( vote ? "vote_rect" : "about_rect" );
+		const idVec4 bounds = controls.page->GetVec4( join ? "join_rect" : vote ? "vote_rect" : "about_rect" );
 		if ( click && !MenuRect( controls.x, controls.y, bounds.x, bounds.y, bounds.z, bounds.w ) ) {
 			BackControls( );
 			return false;
 		}
-		controls.row = -1;
-		if ( vote ) {
-			for ( int i = 0; i < 2; ++i ) {
-				const idVec4 rect = controls.page->GetVec4( va( "vote%d_rect", i ) );
-				if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
-					controls.row = i;
-					break;
-				}
+		int hit = -1;
+		for ( int i = 0; i < count; ++i ) {
+			const idVec4 rect = controls.page->GetVec4( va( join ? "join%d_rect" : "vote%d_rect", i ) );
+			if ( ( !join || controls.JoinVisible( i ) ) &&
+				 MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
+				hit = i;
+				break;
 			}
 		}
+		if ( join ) {
+			// mouseExit hides the named button without clearing key focus.
+			controls.joinHover = hit;
+			if ( hit < 0 ) {
+				return true;
+			}
+			ControlFocusCue( controls.row, hit );
+		}
+		controls.row = hit;
 	}
-	if ( !vote || move ) {
+	if ( !count || move ) {
 		return true;
 	}
 	const bool previous = MenuEqual( op, "up" ) || MenuEqual( op, "previous" ) || MenuEqual( op, "wheelup" );
 	if ( previous || MenuEqual( op, "next" ) || MenuEqual( op, "down" ) || MenuEqual( op, "wheeldown" ) ) {
 		controls.pointer = false;
+		if ( join ) {
+			int row = controls.row;
+			for ( int i = 0; i < count; ++i ) {
+				row = StepControl( row, previous ? -1 : 1, count );
+				if ( controls.JoinVisible( row ) ) {
+					ControlFocusCue( controls.row, row );
+					controls.row = controls.joinHover = row;
+					break;
+				}
+			}
+			return true;
+		}
 		controls.row	 = BallotRowMP( controls.row, previous ? -1 : 1 );
+	} else if ( join ) {
+		if ( ( click || MenuEqual( op, "enter" ) ) && controls.JoinVisible( controls.row ) ) {
+			const char *command =
+				JoinRequestMP( controls.page->GetString( va( "join%d_command", controls.row ) ), controls.academy );
+			if ( command ) {
+				SetupCue( va( "join%d_sound", controls.row ) );
+				cmdSystem->BufferCommandText( CMD_EXEC_NOW, command );
+				CloseControls( );
+			}
+		}
 	} else if ( ( click || MenuEqual( op, "enter" ) ) && BallotRowMP( controls.row, 0 ) >= 0 ) {
 		const int row = controls.row;
 		SetupCue( va( "vote%d_sound", row ) );
@@ -308,8 +343,9 @@ static void ActivatePause( int row ) {
 		LoadProposal( );
 		return;
 	}
-	if ( arena && ( row == 0 || row == 6 ) ) {
-		controls.popup = row == 0 ? pausePopup_t::ABOUT : pausePopup_t::VOTE;
+	if ( arena && ( row == 0 || row == 1 || row == 6 ) ) {
+		controls.popup	   = row == 0 ? pausePopup_t::ABOUT : row == 1 ? pausePopup_t::JOIN : pausePopup_t::VOTE;
+		controls.joinHover = -1;
 		controls.row   = -1;
 		return;
 	}

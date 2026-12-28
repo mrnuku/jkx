@@ -296,6 +296,10 @@ struct Control {
 struct DetailSpec {
 	std::string state, card;
 	double none = -1;
+	// Optional pointer-only detail shared by a container and its children,
+	// including unused space between controls. It never takes keyboard focus.
+	std::string pointerRegion;
+	double		regionValue = 0;
 };
 // A document's tooltip (section 7's small popover, WID-012). The subject is
 // chosen as the detail card's is, never under a finger. Once the pointer has

@@ -160,6 +160,7 @@ static void Session_DemoEntryText(const demoLibraryEntry_t& entry, sessionDemoTe
 }
 struct fileTIME_T { int index; ID_TIME_T timeStamp; };
 struct glconfig_t {
+    bool anisotropicAvailable = true;
     int glVersion = 0, colorBits = 32, depthBits = 24, stencilBits = 8;
     const char* vendor_string = "vendor";
     const char* version_string = "1.3";
@@ -1531,6 +1532,11 @@ int main() {
         CHECK(page->state["jk.defer"]=="0" && page->state["jk.mix"]=="1" && page->state["jk.dirty"]=="0");
         video(0);
         const auto oldMode=cvarSystemObject.strings["r_mode"];
+        const auto oldWindowWidth=cvarSystemObject.strings["r_windowWidth"];
+        const auto oldWindowHeight=cvarSystemObject.strings["r_windowHeight"];
+        const auto oldCustomWidth=cvarSystemObject.strings["r_customWidth"];
+        const auto oldCustomHeight=cvarSystemObject.strings["r_customHeight"];
+        const bool oldFull=cvarSystemObject.GetCVarBool("r_fullscreen");
         video(21);
         s.HandleRetainedSessionRequest(page,"jkMixer");
         s.HandleRetainedSessionRequest(page,"settingsBack");
@@ -1550,6 +1556,10 @@ int main() {
         page->SetStateBool("jk.arena", false);
         video(0);
         video(21);
+        video(21);
+        CHECK(page->state["jk.dirty"]=="0");
+        video(0);
+        CHECK(page->state["jk.defer"]=="0");
         video(21);
         video(0);
         CHECK(page->state["jk.defer"]=="1" && page->state["jk.tail"]=="jkVideo");
@@ -1572,8 +1582,23 @@ int main() {
         video(0);
         CHECK(page->state["jk.mods"]=="0");
         video(21);
+        CHECK(cvarSystemObject.strings["r_mode"]==oldMode && page->state["jk.dirty"]=="1");
+        const size_t beforeVideoApply=commands.buffered.size();
         Session_CampaignVideo(page, title==3, 1);
-        CHECK(cvarSystemObject.strings["r_mode"]==oldMode && page->state["jk.dirty"]=="0");
+        CHECK(page->state["jk.dirty"]=="0" && cvarSystemObject.GetCVarBool("r_fullscreen")!=oldFull);
+        CHECK(commands.buffered.size()==beforeVideoApply+1 && commands.buffered.back()=="vid_restart\n");
+        // The 3840x2160 display is outside the classic mode list. Applying
+        // a toggle carries its size into the newly active window settings.
+        if (oldFull) {
+            CHECK(cvarSystemObject.strings["r_mode"]==oldMode &&
+                  cvarSystemObject.strings["r_customWidth"]==oldCustomWidth &&
+                  cvarSystemObject.strings["r_customHeight"]==oldCustomHeight);
+            CHECK(cvarSystemObject.strings["r_windowWidth"]=="3840" && cvarSystemObject.strings["r_windowHeight"]=="2160");
+        } else {
+            CHECK(cvarSystemObject.strings["r_mode"]=="-1" && cvarSystemObject.strings["r_customWidth"]=="3840" &&
+                  cvarSystemObject.strings["r_customHeight"]=="2160");
+            CHECK(cvarSystemObject.strings["r_windowWidth"]==oldWindowWidth && cvarSystemObject.strings["r_windowHeight"]==oldWindowHeight);
+        }
         page->state["jk.optionTitle"]="0";
         cvarSystemObject.strings["s_volume"]="1.5";
         s.HandleRetainedSessionRequest(page,"jkMixer");
@@ -1636,6 +1661,15 @@ int main() {
         s.HandleRetainedSessionRequest(page,"jkGamma 301");
         CHECK(cvarSystemObject.GetCVarFloat("r_gamma")==1.75f);
         cvarSystemObject.SetCVarInteger("image_anisotropy",1);
+        displayFixture.config.anisotropicAvailable=false;
+        choose(35);
+        CHECK(page->state["jk.filterAvailable"]=="0");
+        choose(40);
+        s.HandleRetainedSessionRequest(page,"jkFilter 12");
+        CHECK(cvarSystemObject.GetCVarInteger("image_anisotropy")==1);
+        displayFixture.config.anisotropicAvailable=true;
+        choose(35);
+        CHECK(page->state["jk.filterAvailable"]=="1");
         s.HandleRetainedSessionRequest(page,"jkFilter 12");
         CHECK(cvarSystemObject.GetCVarInteger("image_anisotropy")== (title==3 ? 12 : 1));
         choose(0);
@@ -1813,6 +1847,32 @@ int main() {
         s.HandleRetainedLoadRequest(page,("loadSave 0 "+gen).c_str());
         CHECK(s.loadedGames.size()==1);
         classicMaps.clear(); saveDescriptions.clear();
+    }
+    for (int title : {2,3}) {  // A Classic feeder pages without selecting a different save.
+        auto s = Session(true);
+        describedShot.clear();
+        for (int i=0; i<66; ++i) {
+            std::string slot="campaign"+std::to_string(i);
+            s.saves.push_back(slot);
+            classicMaps[slot]=title==3 ? "yavin1b" : "old";
+        }
+        s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        auto* page=s.guiRetainedLoad;
+        page->SetStateInt("jk.load",title);
+        s.PublishRetainedLoadPage(page,-1,nullptr);
+        CHECK(page->state["load.count"]=="66");
+        page->state["load.pick"]="2";
+        s.HandleRetainedLoadRequest(page,SaveRequest(s,page,"loadSelect").c_str());
+        const auto context=page->state["load.context"], shot=page->state["load.shot"];
+        const auto request=SaveRequest(s,page,"loadSave");
+        CHECK(!context.empty() && page->state["load.selected"]=="2");
+        for (bool older : {true,false}) {
+            s.HandleRetainedLoadRequest(page,older ? "loadOlder" : "loadNewer");
+            CHECK(page->state["load.first"]==(older ? "64" : "0") && page->state["load.selected"]=="2" &&
+                  page->state["load.context"]==context && page->state["load.shot"]==shot &&
+                  SaveRequest(s,page,"loadSave")==request);
+        }
+        classicMaps.clear();
     }
     {   // More saves than the page's rows: it pages, selecting the older page's first
         // save or the newer page's last.
@@ -3638,6 +3698,22 @@ int main() {
         page->failed = true; s.PresentRetainedSubpage(false, RETAINED_SUBPAGE_JOIN_GAME);
         CHECK(s.guiActive == s.guiMainMenu && s.guiMainMenu->named.back() == "openMultiplayerStock" && s.guiRetainedMpPage == nullptr);
         page->failed = false; s.retainedStock.Clear(); s.guiRetainedMpPage = page; s.OpenRetainedJoinGame(); CHECK(s.guiActive == join);
+        {
+            idUserInterface browser("joingame");
+            browser.SetStateBool("join.classic",true);
+            browser.SetStateBool("join.info.academy",true);
+            Session_ArenaJoinAppearance(&browser,99);
+            CHECK(browser.State().GetInt("join.appearanceCount")==0);
+            browser.SetStateBool("join.info.academy",false);
+            Session_ArenaJoinAppearance(&browser,100);
+            Session_ArenaJoinAppearance(&browser,100);
+            CHECK(browser.State().GetInt("join.appearanceCount")==1);
+            Session_ArenaJoinAppearance(&browser,101);
+            CHECK(browser.State().GetInt("join.appearanceCount")==2);
+            Session_ArenaJoinAppearance(&browser,102);
+            Session_ArenaJoinAppearance(&browser,103);
+            CHECK(browser.State().GetInt("join.appearanceCount")==3 && browser.State().GetInt("join.appearanceTime")==102);
+        }
         // Back while going deeper reverses the change on the page.
         s.HandleRetainedSessionRequest(join, "joinBack"); commonObject.time += 300; s.UpdateRetainedSubpage(); CHECK(s.guiActive == page);
         s.HandleRetainedSessionRequest(page, "multiplayerJoin"); commonObject.time += 120;
@@ -3953,9 +4029,13 @@ int main() {
         CHECK(page->state["jk.both"]=="1" && page->state["jk.academy"]=="0");
         s.HandleRetainedSessionRequest(page,"campaignNew");
         CHECK(s.started.back()=="jk2/kejim_post" && cvarSystemObject.GetCVarInteger("handicap")==100);
+        // Escape in the embedded campaign root returns to its host exactly once.
+        const auto hostEvents=page->named.size();
+        const int hostQuits=commonObject.quits;
         page->state["jk.route"]="cancel";
         s.HandleRetainedSessionRequest(page,"campaignMenu");
-        CHECK(page->named.back()=="jkHide" && audio.sounds.back()=="saber_off");
+        CHECK(page->named.size()==hostEvents+1 && page->named.back()=="jkHide" && audio.sounds.back()=="saber_off");
+        CHECK(commonObject.quits==hostQuits && page->state["jk.leaving"]!="1");
         page->state["jk.route"]="exit";
         s.HandleRetainedSessionRequest(page,"campaignMenu");
         CHECK(s.guiActive==page && page->named.back()=="jkQuitShow");
