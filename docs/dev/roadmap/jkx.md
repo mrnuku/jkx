@@ -2092,7 +2092,7 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Gameplay cleanup campaign
 
-**CL0–CL10 reviewed under JKX-R05. CL11 integrated qualification next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
+**CL0–CL11 reviewed under JKX-R05.** See [grouped results and outstanding checks](../jkx-cleanup-review.md#cl11-disposition). Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
 
 #### Cleanup baseline
 
@@ -2150,6 +2150,8 @@ Release linked. Combat policy, saber sweep, Raven text and bot goal contracts pa
 
 The focused review checked 56 symbols across 83 mappings and retained all 23 affected dependency verdicts. Release linked, 17 warm translation units had no errors and the saber sweep, combat policy and Raven text fixtures passed. The include audit records 645 review pairs among 3,176 imports. The timing comparison against ffadf884e9 found no saber power differences. CL11 retains live qualification.
 
+CL11 added the missing SP seat input reset and mapped its restore callback at database revision 667. Grouped Vulkan checks reached both campaigns and arenas. Retain the [zero-warmup restart failure](../jkx-sourcemap-qualification.md#cl11-restart-dependency) under multiplayer lifecycle. The final review used a focused delta over CL10 after the user stopped the full scan.
+
 | Stage | Requires | Work and exit check |
 |---|---|---|
 | CL0 | Audit baseline | Reproduce the file difference and placement counts from tracked paths and schema 6 descriptors. Key findings by path, symbol, block and target where available. Record drift, prior checks and owners. Capture the include baseline with `python tools/jkx/ownership_includes.py --check`. |
@@ -2173,7 +2175,7 @@ The focused review checked 56 symbols across 83 mappings and retained all 23 aff
 
 ### Common-first campaigns
 
-Start [CL0–CL11](#gameplay-cleanup-campaign) from the [XC11 stopping point](#completion-campaign). Preserve the [ownership migration](#ownership-migration) and [UI separation](#ui-separation-campaign) boundaries. Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+Use the [CL0–CL11 disposition](../jkx-cleanup-review.md#cl11-disposition) alongside the [XC11 stopping point](#completion-campaign). Preserve the [ownership migration](#ownership-migration) and [UI separation](#ui-separation-campaign) boundaries. Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
 
 Within each campaign, follow this order where applicable.
 

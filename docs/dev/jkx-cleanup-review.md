@@ -636,3 +636,21 @@ Run `python tools/jkx/cleanup_clones.py` with the gameplay inventory parser depe
 All thirteen CL3 names including VehicleVariant are absent from production and native fixtures. The lexical sweep found zero single-mention leads under the original threshold and the same 35 literal writes across 28 reviewed keys. Retain the CL2 dynamic, diagnostic and script exceptions. No gameplay or runtime verification credit follows from these counts.
 
 Revision 665 (0d5d78a) reviewed 23 mappings with changes, including 36 added endpoints. Eight dependency checks kept their existing verdicts. Fresh diagnostics for Player and SaberMoveController, the Release build, saber sweep, combat policy and JK2MP crosswalk passed. CL11 still owns live replay, save continuation and presentation checks.
+
+## CL11 disposition
+
+All 355 original paths and 5,812 original ranges retain their CL10 dispositions. All 233 initial crossing ranges have destinations within scope. The 2,140 initially broader ranges resolved to 301 exact and 1,839 broader placements. Keep the 39 formerly exact placements with broader shared hosts as explained above. No CL11 file moves or deletions changed the 354 current files without direct bindings. Retain the CL10 clone review (2 exact, 5 fragment and 6 renamed pairs), 13 removals and 28 reviewed keys. The include check reported 706 review pairs in 3,233 imports.
+
+The [seat correction](jkx-vehicle-source-inventory.md#cl11-mounted-input-after-restore) is one additional shared SP binding in a common vehicle owner. This gives 5,867 JKX ranges, 3,873 exact, 1,994 broader and zero crossings. Revision 667 (18fd32a) refreshed the reverse digest and checked 17 affected dependency reviews. Only campaign seat input changed. MP collision, capabilities, presentation and damage verdicts stand. The [dashboard](jkx-sourcemap.md) combines the new LLVM descriptor with CL10 evidence. The broad validation was stopped at user request. The 13,990 mapped targets are a cached aggregate, without a fresh campaign-wide certification.
+
+[Grouped checks](jkx-sourcemap-qualification.md#cl11-cleanup-qualification) passed in all four variants for the listed scenarios, including [campaign controls](jkx-vehicle-source-inventory.md#cl11-restore-results) and [saber contact](jkx-saber-source-inventory.md#cl11-two-client-contact). Preserve these boundaries when selecting subsequent work.
+
+| Owner | Dependency and next observable check |
+|---|---|
+| Multiplayer lifecycle | [Open restart failure](jkx-sourcemap-qualification.md#cl11-restart-dependency). Zero-warmup dual restart overflows both reliable queues. Repeat the two-client case through GAMEON before closing it. |
+| Movement and weapons | Exercise the Academy wall gravity boundary either side of 500 ms and switch, disarm and deploy during charge. Check audio separately with an audible setup. |
+| Mission and world | Use a breakable with cleared pain and a nonactor hit, then compare submerged impacts, retry order and one-shot effect clocks on both peers. Late script restore and material replay cover different paths. |
+| NPC and bot navigation | Use controlled glass stacks, Mark II interruption, an occupied lift and a dangerous mover. Observe CTF orders on a routed flag map. FFA activity cannot settle those choices. |
+| Network and presentation | Join during active and expired powers, a corpse and an occupied seat. Compare visibility and receipt against the event fixture. Exercise menu cancellation with preview equipment. Keep the earlier remote foot-clearance failure open. |
+
+Cleanup did not change retail scope or give new gameplay credit. The prior 58 blocked and 117 inactive outcomes retain their separate owners and checks.
