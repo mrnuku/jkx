@@ -1,5 +1,9 @@
 # Outcast and JKX client presentation
 
+## U0 UI separation
+
+The [ownership inventory](jkx-ui-separation.md) traces the existing four-variant menu layouts and actions to their generators, packages and runtime consumers. The settings pair and connection gate remain open. No change to implementation scores or runtime qualification.
+
 ## L5 fragment lifetime
 
 Both Launch and ThrowJK2MP reach StartFlight and Think. All four variants

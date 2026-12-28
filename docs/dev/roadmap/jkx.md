@@ -2506,11 +2506,11 @@ For each gate use the matching staged build in `.install`, existing isolated pro
 
 ### UI separation campaign
 
-**U0–U7 · Next under JKX-R05.** Separate JKX presentation before the [completion campaign](#completion-campaign). Use the merged openQ4 tag `v0.16.0` (merge `8bef00b4c`) as the comparison point. At XL442 the delta includes 20 changed stock RmlUi documents, one added document, 16 changed and nine added UI scripts, and 14 changed retained runtime files. Audit the differences before restoring anything. These are intake counts, not a deletion list.
+**U0 complete · U1 next under JKX-R05.** Separate JKX presentation before the [completion campaign](#completion-campaign). Use the merged openQ4 tag `v0.16.0` (merge `8bef00b4c`) as the comparison point. At XL442 the delta includes 20 changed stock RmlUi documents, one added document, 16 changed and nine added UI scripts, and 14 changed retained runtime files. Audit the differences before restoring anything. These are intake counts, not a deletion list.
 
 | Step | Work and exit check |
 |---|---|
-| U0 | Record each changed document, generator, input, consumer, package and runtime dependency. Classify upstream, JKX, mixed or independently reusable. Capture the current Classic and Stock paths and known failures, including the `connect.rui` gate. |
+| U0 | [Ownership inventory](../jkx-ui-separation.md) complete. The 60 intake checks passed. Carry the stale settings pair into U1 and the ungated connection page into U6. |
 | U1 | Put JKX generation in `tools/jkx/ui/`. Derive only affected documents from upstream inputs with explicit JKX transformations. Run both generators in either order and confirm each leaves the other's output untouched. |
 | U2 | Publish JKX menus in `content/jkx/guis/menu/` and HUD documents in `content/jkx/guis/hud/`. Use the same virtual paths for overrides and keep JKX-only documents such as `connect.rui` in JKX. Verify actual file origins and content stamps for loose and packaged lookup. |
 | U3 | Restore inherited documents and generators byte-for-byte from the reviewed tag, including touch and Awakening outputs. Remove accidental JKX additions from stock packages. Confirm upstream regeneration is clean and produces no JKX dependencies. Preserve independent fixes in a separate reviewed change. |
