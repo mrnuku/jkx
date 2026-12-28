@@ -175,6 +175,11 @@ POSE = re.compile(
     r"JKX_NPC_POSE role=(\w+) entity=(\d+) spawn=(-?\d+) name=(\S+) type=(\w+) model=(\S+) "
     r"time=(\d+) origin=([-\d.,]+) yaw=[-\d.]+ channel=(\d+) anim=(\S+) start=(-?\d+) frame=(\d+)"
 )
+CONTACT = re.compile(
+    r"JKX_NPC_CONTACT role=(\w+) entity=(\d+) spawn=(-?\d+) time=(\d+) "
+    r"anim=(BOTH_(?:RUN|WALK|CROUCH1WALK|STRAFE)\w*) start=(-?\d+) offset=(-?\d+) "
+    r"rate=([\d.]+) phase=(-?\d+) side=([01]) ankle=[-\d.]+,[-\d.]+,([-\d.]+) support=1 floor=([-\d.]+)"
+)
 
 
 def overlay(cleanup, scenario="default"):
@@ -299,6 +304,43 @@ def verify_join(kind, identity, authority, peers):
     if len(first_ticks) < 2 or not snaps or min(snaps) <= first_ticks[1]:
         raise RuntimeError(f"Missing late snap for {kind} spawn={spawn}: first={first_ticks[:2]} snaps={snaps}")
     print(f"late join {kind} spawn={spawn} first={first_ticks[1]} snap={min(snaps)}")
+    return min(snaps)
+
+
+def verify_contacts(authority, peers, joined):
+    """Compare supported leg playback after the late observer received both actors."""
+    since = max(joined.values())
+
+    def contacts(log, role):
+        groups = {}
+        for side, entity, spawn, tick, anim, start, offset, rate, phase, foot, ankle, floor in CONTACT.findall(log):
+            if side != role or (entity, spawn) not in joined or int(tick) < since or float(rate) <= 0:
+                continue
+            key = entity, spawn, anim, start, offset, rate
+            gaps = groups.setdefault(key, {}).setdefault((int(tick), int(phase)), {})
+            gaps[foot] = round(float(ankle) - float(floor), 3)
+        return groups
+
+    server = contacts(authority, "server")
+    for index, log in enumerate(peers, 1):
+        replica = contacts(log, "replica")
+        matches = []
+        for key, samples in replica.items():
+            for (tick, phase), gaps in samples.items():
+                for (stamp, base), heights in server.get(key, {}).items():
+                    if len(gaps) != 2 or len(heights) != 2 or abs(tick - stamp) > 160:
+                        continue
+                    # AnimTime truncates scaled milliseconds. Samples across a
+                    # native cycle wrap cannot witness an unwrapped interval.
+                    error = phase - base - (tick - stamp) * float(key[-1])
+                    if abs(error) <= 1:
+                        matches.append((abs(tick - stamp), key, stamp, tick, base, phase, heights, gaps))
+        if not matches:
+            raise RuntimeError(f"No supported Jedi gait with matching phase on client{index} after {since}: "
+                               f"server={list(server)[-6:]} replica={list(replica)[-6:]}")
+        _, key, stamp, tick, base, phase, heights, gaps = min(matches, key=lambda match: match[0])
+        print(f"client{index} Jedi contacts {key} time={stamp}/{tick} phase={base}/{phase} "
+              f"ankle above floor server={heights} replica={gaps}")
 
 
 def wait_bites(jobs, logs, kind):
@@ -513,6 +555,7 @@ def verify(server_log, clients, scenario="default"):
     if scenario == "infantry":
         verify_fire(authority)
         verify_look(authority, peers)
+    joined = {}
     for kind in SCENARIOS[scenario]:
         server = samples(authority, "server", kind)
         if kind == "wampa" and scenario == "default":
@@ -557,7 +600,9 @@ def verify(server_log, clients, scenario="default"):
                 raise RuntimeError(f"Missing matching {kind} authority/replica pose in {clients[index-1]}: "
                                    f"server={list(server)[-6:]} replica={list(replica)[-6:]}")
         if scenario != "default":
-            verify_join(kind, first, authority, peers)
+            joined[first] = verify_join(kind, first, authority, peers)
+    if scenario == "jedi":
+        verify_contacts(authority, peers, joined)
 
 
 def verify_reuse(jobs, logs):
@@ -786,6 +831,8 @@ def run(args):
                     net.wait(client, path, re.compile(r"JKX_NPC_POSE role=replica [^\n]* anim=BOTH_KNOCKDOWN1 "),
                              timeout=10, server=server)
             if args.scenario == "jedi":
+                # The first shared clash can precede the observer's first stride.
+                net.wait(jobs[2], logs[1], CONTACT, timeout=30, server=server)
                 # The earlier peer must consume the same authoritative event.
                 last = re.findall(r"JKX_NPC_CLASH entity=(\d+) contact=(\d+)", logs[1].read_text(errors="replace"))[-1]
                 net.wait(jobs[1], logs[0], f"JKX_NPC_CLASH entity={last[0]} contact={last[1]} ", timeout=8, server=server)

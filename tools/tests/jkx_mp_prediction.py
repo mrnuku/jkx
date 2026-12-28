@@ -682,7 +682,7 @@ def wait(proc, log, token, timeout=60, server=None, poll_interval=0.25):
     while time.monotonic() < end:
         if log.exists():
             data = log.read_text(errors="replace")
-            error = re.search(r"^ERROR: .*", data, re.MULTILINE)
+            error = re.search(r"^ERROR: .*|server sent malformed snapshot \d+; disconnecting safely", data, re.M)
             if error:
                 raise RuntimeError(f"{log}: {error[0]}")
             if "extra commands were ignored" in data:

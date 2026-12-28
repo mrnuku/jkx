@@ -12,6 +12,12 @@ The crouch follow-up derives a boot support envelope from the skinned IK referen
 
 On the same lane and Vulkan settings, ticks 56 through 131 now supply 605 valid support and skin samples out of 608 possible. Three misses remain unscored. Minimum clearances in the same actor order were 0.058, 0.036, 0.034 and 0.043 units. The stance still lasted exactly 84 ticks. Outcast Luke's centered 64 ms travel medians over the full lane were 1.17 and 1.21 units. Full-lane low windows still include penetration down to -3.53 on Luke outside the tested crouch interval. Keep ordinary gait, transitions, reverse travel and remote playback separate from this result.
 
+### XC11 arena gait after late entry
+
+Run `tools/tests/jkx_npc_replication.py --scenario jedi --q4 <Q4>` with two muted Vulkan clients. The [first-use definition fix](jkx-network-source-inventory.md#xc11-first-use-entity-definitions) let both observers enter the Academy Pit overlay. The second joined at 19200 ms. The fixture checks the same spawn, clip, start, offset, rate and advancing phase with floor support on both sides. A malformed snapshot now stops the wait immediately.
+
+The logs from the staged 928b7a3cc module show Luke (45096) running BOTH_RUN2 from 19408. At 19456 the server phase was 48 ms and both replicas reached 64 at 19472. Ankle heights above support were 8.631 and 14.628 on all three. Filtering the same traces to Alora (49193) shows BOTH_RUN_DUAL from 22224 with phases 16 and 32 at 22240 and 22256, and heights 4.069 and 14.503. Both samples have unit rate and zero offset. These observations cover clip choice and remote playback. Weight transitions, nonzero offsets and mesh clearance still need separate checks. Both peers saw the clash at 46576. All 36 lock transitions preceded the first client.
+
 ### XC11 gait transitions after restore
 
 Run `python tools/tests/jkx_npc_stride.py <Q4> --contacts --restore` on Kejim Post. The fixture loads a named mission script. The former inline console fragments entered the program file list as `console` and failed reloading before IK initialization. The new fixture saves the live actor, removes it and requires a savegame map initialization before starting its navigation. No old saves or network versions are required.
