@@ -413,7 +413,7 @@ directions. The two cross-mode title folders were empty.
 
 ## Discover completion batches
 
-Use the [XL schedule](roadmap/jkx.md#xl-implementation-and-ownership) and
+Use the [XL inventory](roadmap/jkx.md#xl-implementation-and-ownership) and
 the matching schema 6 workspace. From the JKX root run
 
 ```text
@@ -427,6 +427,13 @@ the stored paths, descriptors and reviews without a new compiler pass.
 They regenerate `.tmp/sourcemap/xl.json` and `xl.md`. Write replaces only
 the XL section. Check compares the generated section and its scheduling
 digest, including equal-count substitutions. X0–X12 stays frozen.
+
+[U and XC](roadmap/jkx.md#ui-separation-campaign) set delivery order. Keep
+the generated groups for finding dependencies and checking placement.
+During XC, record finding closures independently of scored outcomes and
+follow the [blocker review contract](roadmap/jkx.md#automatic-blocker-invalidation).
+Until XC0 implements automatic invalidation, compare changed prerequisites
+with the held and inactive inventories manually at grouped handoff.
 
 [Rules](../../tools/jkx/sourcemap_xl.txt) list a stable group key, an
 observable check, earlier keys (or `-`) and responsibility suffixes by area.

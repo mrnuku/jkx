@@ -2092,7 +2092,7 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Common-first campaigns
 
-After [L0–L7](#ownership-migration), follow the [XL implementation and ownership campaign](#xl-implementation-and-ownership). Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
+After [L0–L7](#ownership-migration), follow [U0–U7](#ui-separation-campaign) and [XC0–XC11](#completion-campaign). Carry forward dependencies and qualification gates from the [four campaigns after Jedi AI](#four-campaigns-after-jedi-ai), [Saber](#saber-configuration-and-combat), [common NPC behavior](#common-npc-behavior), [specialist NPCs](#specialist-npcs) and [Jedi AI](#jedi-ai). Use the [dashboard](../jkx-sourcemap.md#implementation-sharing) to identify existing shared execution. For gaps, compare pinned Raven decisions, OpenJK changes and current JKX callers across all applicable variants. Document a proposed owner in the crosswalk until the decision executes in JKX. Only observed targets enter the sharing counts.
 
 Within each campaign, follow this order where applicable.
 
@@ -2504,11 +2504,61 @@ Close a milestone only when each applicable outcome is implemented or has a conc
 
 For each gate use the matching staged build in `.install`, existing isolated profiles, Vulkan and muted 720p secondary-monitor sessions. Preserve campaign geometry and lighting. Exclude stock maps. Record build identity, scenarios, results and unresolved checks in the owning crosswalk.
 
+### UI separation campaign
+
+**U0–U7 · Next under JKX-R05.** Separate JKX presentation before the [completion campaign](#completion-campaign). Use the merged openQ4 tag `v0.16.0` (merge `8bef00b4c`) as the comparison point. At XL442 the delta includes 20 changed stock RmlUi documents, one added document, 16 changed and nine added UI scripts, and 14 changed retained runtime files. Audit the differences before restoring anything. These are intake counts, not a deletion list.
+
+| Step | Work and exit check |
+|---|---|
+| U0 | Record each changed document, generator, input, consumer, package and runtime dependency. Classify upstream, JKX, mixed or independently reusable. Capture the current Classic and Stock paths and known failures, including the `connect.rui` gate. |
+| U1 | Put JKX generation in `tools/jkx/ui/`. Derive only affected documents from upstream inputs with explicit JKX transformations. Run both generators in either order and confirm each leaves the other's output untouched. |
+| U2 | Publish JKX menus in `content/jkx/guis/menu/` and HUD documents in `content/jkx/guis/hud/`. Use the same virtual paths for overrides and keep JKX-only documents such as `connect.rui` in JKX. Verify actual file origins and content stamps for loose and packaged lookup. |
+| U3 | Restore inherited documents and generators byte-for-byte from the reviewed tag, including touch and Awakening outputs. Remove accidental JKX additions from stock packages. Confirm upstream regeneration is clean and produces no JKX dependencies. Preserve independent fixes in a separate reviewed change. |
+| U4 | Move JKX-specific session state, command policy, title and mode decisions out of generic menu code. Keep only the necessary engine handoff. Test Classic and Stock selection, title switches, modal return, focus, restart and disconnect without leaking settings. |
+| U5 | Review changes to retained parsing, input, layout, scrolling, motion and model scenes. Keep general capabilities opt-in with upstream defaults and isolated fixtures. Remove title predicates from generic widgets. Document standalone upstream candidates. |
+| U6 | Update manifests, build, staging, installer, fixtures and sourcemap consumers together. Verify clean and incremental packages, no duplicate declarations or packaged retail art, correct fallback for untouched pages and a gate that checks the connection document. |
+| U7 | Qualify both styles in JK2SP, JK2MP, JK3SP and JK3MP. Compare Classic layout, art, input and timings with original JK references. Check localized text, scaling, saves, join, host, setup and in-game overlays. Use package and fixture checks for upstream isolation, with live runs on JKX maps only. |
+
+Keep upstream paths clean across later merges. Repeat the U0 comparison against each newly merged baseline. Do not copy entire stock trees or restore over unreviewed local edits. U7 hands off the working UI and a bounded list of remaining retail decisions to XC.
+
+### Completion campaign
+
+**XC0–XC11 · Planned after U7.** At [XL442](https://github.com/mrnuku/jkx-sourcemap-db/tree/f2656c83c45a2c8abde256dbe096a482ea0eebe6), the four variant audits contain 3,717 implemented, 99 partial, one missing, 67 blocked and 117 inactive outcomes. The 100 actionable outcomes span 29 responsibilities. Of the 67 blocked outcomes across 54 responsibilities, 8 are JK2SP, 7 JK2MP, 17 JK3SP and 35 JK3MP. These are unweighted counts. The GitHub table measures weighted implementation and the [dashboard](../jkx-sourcemap.md) reports verification separately.
+
+| Step | Intake | Work and exit check |
+|---|---:|---|
+| XC0 | 67 blocked, 117 inactive | Recheck every dependency and caller, including held-only groups. Compare pinned Raven, OpenJK, current JKX, native Q4 and effective archive inventories. Classify stale evidence, newly actionable work, internal or renderer prerequisites, missing media, unreachable paths and external dependencies. Confirm inactivity independently. Deliver [automatic blocker invalidation](#automatic-blocker-invalidation) and refresh the queue. |
+| XC1 | 100 actionable at intake | Give each outstanding decision a stable finding under its existing responsibility, variant and outcome. Record source and target blocks, discrepancy, dependency, owner, deterministic test and live scenario. Recount after XC0. Each finding has one primary owner and a reproducible closure condition. |
+| XC2 | Recompute | Implement shared prerequisites in dependency order, starting with those unlocking several consumers. Check renderer interfaces, vehicle state, collision, replication, importer capabilities and media availability. Send released findings to their owning milestones and retest dependents. |
+| XC3 | 13 | Finish client configuration, UI settings, cvar registration and server change handling. Check defaults, pending changes, replication, reconnect and resets before consuming state in menus. |
+| XC4 | 16 | Close continuous effects and delayed scheduling first, then emission and sound. Verify attachment lifetime, timing, random sampling, collision and teardown through shared BSE execution. Preserve existing visual enhancements. |
+| XC5 | 11 | Finish forward gait, animation events, animation cues and player events. Include the missing JK3MP `npc.forward-gait/plant` outcome. Compare grounded contact, remote playback, interruption and replay correction. |
+| XC6 | 6 | Finish ICARUS property dispatch, client ragdoll and NPC death effects. Verify script ownership, interrupted tasks, save/load, terminal events and corpse handoff. |
+| XC7 | 6 plus reopened work | Resolve Academy submaps before ambient world effects. Check conditional hulls, routes, moving emitters and acoustic origins. Include recovered vehicle, specialist NPC and bot work after their dependencies pass. |
+| XC8 | 28 | Complete display input, focus, conditions, groups, layout, lifecycle and paint. Inventory retail menus, controls, authored rectangles, art, conditions and entry points for all four variants. Compare each with its RmlUi path and record outstanding findings. |
+| XC9 | 20 | Finish menu actions, overrides, script state, sounds and transitions against the XC8 inventory. Test confirmation, cancellation, delayed actions, Back, focus return and interrupted transitions. |
+| XC10 | Recompute | Repeat the dependency and exclusion audit. Reopen stale decisions, review residual ownership conflicts and newly reachable callers, and resolve or route every finding to its owner. No unassigned actionable work or pending blocker reviews may pass this gate. |
+| XC11 | All affected variants | Run the complete sourcemap and fixture checks and grouped Vulkan gameplay regressions in the matching staged runtime. Record build identity, map, inputs, outcome, verification and remaining release risks separately. Return failures to their owners before assessing release readiness. |
+
+XC3–XC9 partition the original 100 outcomes exactly once. Reopened outcomes change the live totals. Keep the [XL queue](#xl-implementation-and-ownership) for discovery, dependencies and placement evidence. Use the XC milestones to select work. Verify retail decisions before sharing execution. Preserve the existing common-first order and both SP and MP regression controls.
+
+Work one responsibility family through its outstanding findings. Aim for one to three related milestones per turn, with independent shared, SP and MP assignments where useful. Report findings closed, outcomes newly implemented, reopened dependencies and remaining checks. A partial outcome earns no extra headline credit as its findings close. Finish it only after every applicable decision has evidence. A new review must close a finding, identify a concrete discrepancy or establish a reproducible dependency.
+
+#### Automatic blocker invalidation
+
+XC0 must add this capability to the schema 6 workspace and JKX tooling. Until the automatic checks pass, explicitly review affected blockers at each grouped handoff.
+
+1. Store stable dependency IDs and reviewed fingerprints for each blocked outcome. Include the dependent variant, owner, failing check, source/target or capability, last evidence and revision. Track absent assets by logical path and effective archive inventory, and missing callers by the relevant dispatch or registration site.
+2. Maintain a reverse dependency index. On edits, checkpoint, startup with a changed pin, or a changed source, asset or capability inventory, compare affected inputs with their reviewed versions. Queue affected outcomes once, including held-only groups. A missing fingerprint or removed binding also requires review. Preserve unaffected siblings, prior evidence and sharing reviews.
+3. Show **pending blocker review** separately on the dashboard and in the local queue with the changed dependency and affected IDs. Keep the previous status until review. Make the completion check fail on unresolved invalidations. Never infer implementation, verification or inactivity from a changed dependency.
+4. Re-run the recorded check. If the dependency clears, return incomplete work to the owning campaign as missing or partial. Renew a genuine blocker with current evidence, owner and next check. Award implementation only after reviewing the consumer. Revisit inactive entries when reachability changes.
+5. Exercise changed, removed, newly supplied and unchanged dependencies, multi-consumer fan-out, variant isolation, repeated events, checkpoint/restart and explicit resolution. Use JK3MP `presentation.hack-progress` as a regression case. The converter reads `usetime` and the player tracks a deadline. Verify the trigger path, replicated clocks, cancellation and HUD separately.
+
 ### XL implementation and ownership
 
 **XL0 complete.** The [schema 6 intake](https://github.com/mrnuku/jkx-sourcemap-db/tree/cdcde455d6ed5de3db43539662542c8164e46817) covers 1,383 responsibilities. Of the 386 actionable variant outcomes, 371 were partial and 15 missing. The split was 79 JK2SP, 68 JK2MP, 106 JK3SP and 133 JK3MP. Planning does not change implementation credit. The [X record](#cross-subsystem-completion-campaigns) preserves earlier checks and outstanding dependencies.
 
-Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches) for stable IDs. Order numbers change as work closes. Start with the first ready batch. The table shows outstanding outcomes by variant, preceding batches with overlapping variants, separately held outcomes and first file reviews. A later batch touching the same file must check its own callers. An empty prerequisite column means no registered earlier work for that group. Verify external prerequisites at intake.
+Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches) for stable IDs. Order numbers change as work closes. The [completion campaign](#completion-campaign) sets execution order. The table shows outstanding outcomes by variant, preceding batches with overlapping variants, separately held outcomes and first file reviews. A later batch touching the same file must check its own callers. An empty prerequisite column means no registered earlier work for that group. Verify external prerequisites at intake.
 
 - Exercise menu lifecycle and focus before controls and delayed actions. Controls and replicated settings feed join and preview. Verify retained match state before objective widgets. Check the [MP interface dependencies](../jkx-presentation-source-inventory.md) for Siege equipment, vehicle threat data and late joining.
 - Establish script registration, task lifetime and dispatch before actor orders or interrupted scenes. Check the pose owner before replaying animations, corpse handoff and character previews. Check the inventory and actor state before NPC weapon and Jedi decisions.
