@@ -111,7 +111,7 @@ static void DropThermal( idActor &actor, rvWeapon *weapon ) {
 	idVec3 velocity = projectile.GetPhysics( )->GetLinearVelocity( );
 	velocity.SnapInt( );
 	projectile.GetPhysics( )->SetLinearVelocity( velocity );
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_SP_DROP actor=%s item=thermal_projectile speed=%.1f\n", actor.GetName( ),
 						  projectile.GetPhysics( )->GetLinearVelocity( ).Length( ) );
 	}
@@ -211,7 +211,7 @@ static idEntity *LaunchItem( idActor &actor, weapon_t weapon, int count, const i
 	idEntity *item = NULL;
 	if ( gameLocal.SpawnEntityDef( args, &item ) && item ) {
 		item->GetPhysics( )->SetLinearVelocity( velocity );
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 			gameLocal.Printf( "JKX_SP_DROP actor=%s item=%s count=%d yaw=%.1f velocity=%s side=%d owner=%d\n",
 							  actor.GetName( ), pickup.c_str( ), count, actor.viewAxis[ 0 ].ToYaw( ),
 							  item->GetPhysics( )->GetLinearVelocity( ).ToString( 2 ), int( onSide ),

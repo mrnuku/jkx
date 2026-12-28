@@ -323,7 +323,7 @@ void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
 		// partial-lock chance and a guaranteed fully acquired target.
 		guided = jkxWeaponFire::GuideRocket( *projectile, target, lockMsec );
 	}
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_ROCKET_SHOT %d %d %d %.2f %d %s\n", gameLocal.time, int( altFire ), TotalAmmoCount( ),
 						  projectile->GetPhysics( )->GetLinearVelocity( ).Length( ), lockMsec,
 						  guided ? target->GetName( ) : "-" );

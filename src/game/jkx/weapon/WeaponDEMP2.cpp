@@ -74,7 +74,7 @@ void jkxWeaponDEMP2::OnLaunchProjectile( idProjectile *projectile ) {
 			projectile->spawnArgs.SetInt( "demp2_charge", idMath::ClampInt( 1, 3, firingCharge ) );
 		}
 	}
-	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( projectile != NULL && jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_DEMP2_SHOT %d %d %d %.2f\n", gameLocal.time, firingCharge, TotalAmmoCount( ),
 						  projectile->GetPhysics( )->GetLinearVelocity( ).Length( ) );
 	}

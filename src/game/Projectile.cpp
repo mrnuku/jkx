@@ -1313,7 +1313,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 			jkx::PlayRicochet( *this, collision, velocity, true );
 			RedirectSaberBolt( *static_cast<idActor *>( ent ), collision.endpos + outgoing * CM_CLIP_EPSILON, outgoing,
 							   boltSpeed );
-			if ( cvarSystem->GetCVarBool( "developer" ) ) {
+			if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 				gameLocal.Printf( "JKX_SABER_DEFLECT %s %s %.2f\n", GetName( ), ent->GetName( ),
 								  physicsObj.GetLinearVelocity( ).Length( ) );
 			}
@@ -1369,7 +1369,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 		if ( sentryShield ) {
 			ent->spawnArgs.SetInt( "sentry_reflections", ent->spawnArgs.GetInt( "sentry_reflections" ) + 1 );
 		}
-		if ( forceField && cvarSystem->GetCVarBool( "developer" ) ) {
+		if ( forceField && jkx::LogEnabled( d_weapon, 2 ) ) {
 			gameLocal.Printf( "JKX_FORCEFIELD_REFLECT %s %s %.2f\n", GetName( ), ent->GetName( ), reflected.Length( ) );
 		}
 		if ( !jkx::PlayRicochet( *this, collision, velocity ) ) {
@@ -1456,7 +1456,7 @@ bool idProjectile::Collide( const trace_t &collision, const idVec3 &velocity, bo
 				bounceCount--;
 			}
 
-			if ( spawnArgs.GetBool( "bowcaster_alt" ) && cvarSystem->GetCVarBool( "developer" ) ) {
+			if ( spawnArgs.GetBool( "bowcaster_alt" ) && jkx::LogEnabled( d_weapon, 2 ) ) {
 				gameLocal.Printf( "JKX_BOWCASTER_BOUNCE entity=%d remaining=%d speed=%.3f position=%.3f %.3f %.3f\n",
 								  entityNumber, bounceCount, double( velocity.Length( ) ), double( collision.endpos.x ),
 								  double( collision.endpos.y ), double( collision.endpos.z ) );

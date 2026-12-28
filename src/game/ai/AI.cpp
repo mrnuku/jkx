@@ -2721,7 +2721,7 @@ void idAI::Killed( idEntity *inflictor, idEntity *attacker, int damage, const id
 	const bool profileDeath = spawnArgs.GetBool( "voice_ready" ) && !IsHidden( ) && !cinematic &&
 							  !spawnArgs.MatchPrefix( "lipsync_death" ) &&
 							  StartSound( "snd_profile_death", SND_CHANNEL_VOICE, SSF_IS_VO, false, &deathVoiceLength );
-	if ( profileDeath && developer.GetBool( ) ) {
+	if ( profileDeath && jkx::LogEnabled( d_ai, 2 ) ) {
 		gameLocal.Printf( "JKX_DEATH_VOICE %s %s %d\n", GetName( ), spawnArgs.GetString( "snd_profile_death" ),
 						  deathVoiceLength );
 	}

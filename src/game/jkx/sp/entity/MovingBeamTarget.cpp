@@ -138,8 +138,10 @@ void jkxMovingBeamTarget::BeginLeg( ) {
 void jkxMovingBeamTarget::Event_BeginMoving( ) {
 	legStart	= gameLocal.time;
 	legDuration = idMath::Abs( legDuration );
-	gameLocal.DPrintf( "JKX_BEAM_LEG name=%s next=%d duration=%d time=%d\n", GetName( ), nextCorner, legDuration,
-					   legStart );
+	if ( jkx::LogEnabled( d_world, 3 ) ) {
+		gameLocal.Printf( "JKX_BEAM_LEG name=%s next=%d duration=%d time=%d\n", GetName( ), nextCorner, legDuration,
+						  legStart );
+	}
 	BecomeActive( TH_THINK );
 }
 

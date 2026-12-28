@@ -49,7 +49,7 @@ void jkxNPC::ScriptThrowJK3( bool pull, bool fake ) {
 	const idVec3 forward = viewAxis[ 0 ];
 	const float	 radius	 = jk2::ThrowRadius( rank );
 	idEntity	*aimed	 = jkx::AimThrowSP( *this, eye, forward, radius );
-	if ( developer.GetBool( ) || DebugActions( ) ) {
+	if ( jkx::LogEnabled( d_force, 2 ) || DebugActions( ) ) {
 		gameLocal.Printf( "NPC_SCRIPT_THROW actor=%s pull=%d fake=%d rank=%d hit=%s\n", GetName( ), int( pull ),
 						  int( fake ), rank, aimed ? aimed->GetName( ) : "none" );
 	}
@@ -68,7 +68,7 @@ void jkxNPC::ScriptThrowJK3( bool pull, bool fake ) {
 			continue;
 		}
 		idActor *target = static_cast<idActor *>( receiver );
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_force, 2 ) ) {
 			gameLocal.Printf( "SCRIPT_THROW_HIT caster=%s receiver=%s pull=%d fake=%d\n", GetName( ),
 							  target->GetName( ), int( pull ), int( fake ) );
 		}

@@ -928,7 +928,7 @@ static idVec3 SniperFaceEnemyJK3( jkxNPC &actor, idEntity &target, const idVec3 
 		}
 	}
 	actor.spawnArgs.SetInt( "sniperCount", count + 1 );
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_ai, 3 ) ) {
 		gameLocal.Printf( "JK3_SNIPER actor=%s aim=%d miss=%d spot=%s\n", actor.GetName( ), aim, count + 1,
 						  spot.ToString( ) );
 	}
@@ -1399,7 +1399,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 				spawnArgs.SetInt( va( "weapon_next_%s", attackName ), gameLocal.time + profile.fireTime );
 			}
 			spawnArgs.SetInt( "weapon_shots", spawnArgs.GetInt( "weapon_shots" ) + 1 );
-			if ( developer.GetBool( ) ) {
+			if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 				gameLocal.Printf( "WEAPON_SHOT actor=%s weapon=%s alt=%d count=%d charge=%d attack=%s\n", GetName( ),
 								  jkxWeaponFire::DefinitionName( sharedWeapon ), int( alternate ),
 								  profile.numProjectiles, profile.charge, attackDict->GetString( "classname" ) );

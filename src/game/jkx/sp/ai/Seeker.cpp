@@ -51,7 +51,7 @@ void jkxSeeker::Use( idPlayer &player ) {
 		// lockout only after finding room for the drone.
 		player.spawnArgs.SetInt( "seeker_count", inventory - 1 );
 		player.spawnArgs.SetInt( "seeker_until", gameLocal.time + 1000 );
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_ai, 2 ) ) {
 			gameLocal.Printf( "%s_SEEKER deploy=%d inventory=%d origin=%s\n",
 							  title == jkx::GAME_JK3 ? "ACADEMY" : "OUTCAST", drone->entityNumber, inventory - 1,
 							  trace.endpos.ToString( 1 ) );
@@ -70,7 +70,7 @@ void jkxSeeker::Spawn( ) {
 }
 
 void jkxSeeker::Save( idSaveGame *savefile ) const {
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_ai, 2 ) ) {
 		gameLocal.Printf( "SEEKER_SAVE owner=%d enemy=%d ammo=%d next=%d scan=%d phase=%f\n", owner.GetSpawnId( ),
 						  enemy.GetSpawnId( ), count, attackDelay, enemyCheckDebounceTime, phase );
 	}
@@ -89,7 +89,7 @@ void jkxSeeker::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( enemyCheckDebounceTime );
 	savefile->ReadInt( count );
 	savefile->ReadFloat( phase );
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_ai, 2 ) ) {
 		gameLocal.Printf( "SEEKER_RESTORE owner=%d enemy=%d ammo=%d next=%d scan=%d phase=%f\n", owner.GetSpawnId( ),
 						  enemy.GetSpawnId( ), count, attackDelay, enemyCheckDebounceTime, phase );
 	}
@@ -130,7 +130,7 @@ void jkxSeeker::Fire( idActor &target ) {
 	}
 	attackDelay = gameLocal.time + 250 + jk2::RandomInteger( gameLocal.random, 2251 );
 	--count;
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_ai, 2 ) ) {
 		gameLocal.Printf( "%s_SEEKER target=%d ammo=%d\n", GetGameTitle( ) == jkx::GAME_JK3 ? "ACADEMY" : "OUTCAST",
 						  target.entityNumber, count );
 	}

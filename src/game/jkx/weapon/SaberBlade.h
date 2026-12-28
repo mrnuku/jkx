@@ -619,7 +619,7 @@ inline void PresentSaberLight( qhandle_t &handle, const idVec3 &base, const idVe
 	light.shaderParms[ SHADERPARM_DIVERSITY ] = tint == idVec3( 0.20f, 0.50f, 1.0f ) ? 0.25f : 0.0f;
 	if ( handle == -1 ) {
 		handle = gameRenderWorld->AddLightDef( &light );
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_weapon, 3 ) ) {
 			gameLocal.Printf( "SABER_LIGHT handle=%d origin=%s radius=%.1f tint=%s view=%d\n", handle,
 							  light.origin.ToString( ), double( radius ), tint.ToString( ), viewID );
 		}

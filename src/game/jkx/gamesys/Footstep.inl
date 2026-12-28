@@ -232,7 +232,7 @@ static bool PlayerFootsteps( idActor &actor, const idEventDef *command ) {
 		// Full-body animation can service the same command on both channels.
 		actor.spawnArgs.SetInt( "last_step_time", gameLocal.time );
 		const bool played = actor.StartSoundShader( shader, SND_CHANNEL_BODY, 0, false, NULL );
-		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		if ( jkx::LogEnabled( d_animation, 3 ) ) {
 			gameLocal.Printf( "JKX_STEP time=%d clip=%s cue=%s water=%d played=%d actor=%s\n", gameLocal.time, clip,
 							  cue, int( water ), played, actor.GetName( ) );
 		}

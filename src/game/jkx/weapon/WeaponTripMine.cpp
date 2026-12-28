@@ -18,7 +18,7 @@ jkxWeapon::fireProfile_t jkxWeaponTripMine::FireProfile( bool altFire ) const {
 
 void jkxWeaponTripMine::OnLaunchProjectile( idProjectile *projectile ) {
 	jkxWeapon::OnLaunchProjectile( projectile );
-	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( projectile != NULL && jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_DEPLOY_SHOT name=%s role=%d proximity=%d ammo=%d\n", projectile->GetName( ),
 						  projectile->spawnArgs.GetInt( "deploy" ), int( projectile->spawnArgs.GetBool( "proximity" ) ),
 						  TotalAmmoCount( ) );

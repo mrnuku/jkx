@@ -73,6 +73,8 @@ void jkxGonk::TransferCharge( idPlayer &player ) {
 	} else {
 		player.StartSoundShader( cue, SND_CHANNEL_ITEM, 0, false, NULL );
 	}
-	gameLocal.Printf( "JKX_GONK_TRANSFER actor=%s amount=%d player=%d reserve=%d\n", GetName( ), amount,
-					  charge + amount, reserve );
+	if ( jkx::LogEnabled( d_ai, 2 ) ) {
+		gameLocal.Printf( "JKX_GONK_TRANSFER actor=%s amount=%d player=%d reserve=%d\n", GetName( ), amount,
+						  charge + amount, reserve );
+	}
 }

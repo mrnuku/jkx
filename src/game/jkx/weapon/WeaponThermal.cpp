@@ -129,7 +129,7 @@ void jkxWeaponThermal::OnLaunchProjectile( idProjectile *projectile ) {
 	}
 	jkxWeaponFire::FinishProjectile( *projectile, jkx::weapon_t::WP_THERMAL, throwTime );
 	const idVec3 velocity = projectile->GetPhysics( )->GetLinearVelocity( );
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_THERMAL_SHOT %d %d %d %d %.2f %.2f\n", gameLocal.time,
 						  int( projectile->spawnArgs.GetBool( "thermal_alt" ) ), throwTime, TotalAmmoCount( ),
 						  velocity.Length( ), velocity.z );

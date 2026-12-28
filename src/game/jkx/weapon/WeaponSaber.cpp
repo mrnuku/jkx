@@ -1274,7 +1274,7 @@ bool jkxWeaponSaber::SetSaberActive( bool active ) {
 	if ( !active ) {
 		presentation.ClearTrail( );
 	}
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_SABER_TOGGLE active=%d\n", int( active ) );
 	}
 	return true;
@@ -1501,7 +1501,7 @@ bool jkxWeaponSaber::LaunchSaber( ) {
 	flightPrevious = false;
 	ClearExtraPrimary( );
 	UpdateGuidingPose( );
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_PLAYER_SABER_THROW rank=%d origin=%s energy=%d remaining=%d\n", rank, base.ToString( 2 ),
 						  energy, owner->spawnArgs.GetInt( "forcePower" ) );
 	}
@@ -1744,7 +1744,7 @@ void jkxWeaponSaber::UpdateDroppedHilt( idVec3 &position, const idVec3 &hand ) {
 void jkxWeaponSaber::ReturnSaber( ) {
 	if ( flight == FLIGHT_OUTBOUND && !jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) {
 		flight = FLIGHT_RETURNING;
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 			gameLocal.Printf( "JKX_PLAYER_SABER_RETURN\n" );
 		}
 	}
@@ -1758,7 +1758,7 @@ void jkxWeaponSaber::ClearThrow( ) {
 	if ( owner != NULL && flight != FLIGHT_HELD ) {
 		jkx::StopFlightSound( owner->spawnArgs );
 	}
-	if ( flight != FLIGHT_HELD && developer.GetBool( ) ) {
+	if ( flight != FLIGHT_HELD && jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_PLAYER_SABER_CLEAR flight=%d status=%d lower=%d disabled=%d\n", int( flight ),
 						  int( status ), int( wsfl.lowerWeapon ), int( wfl.disabled ) );
 	}
@@ -1844,7 +1844,7 @@ void jkxWeaponSaber::RunThrownSaber( ) {
 			ClearThrow( );
 			ActivateFlyingSaberSP( *owner, true );
 			SetBladeTravel( true, false );
-			if ( developer.GetBool( ) ) {
+			if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 				gameLocal.Printf( "JKX_PLAYER_SABER_CATCH\n" );
 			}
 		}
@@ -3131,7 +3131,7 @@ void jkxWeaponSaber::PresentAdditionalBlades( int viewID ) {
 			}
 			if ( !effect ) {
 				effect = new jkxSaberPresentation;
-				if ( cvarSystem->GetCVarBool( "developer" ) ) {
+				if ( jkx::LogEnabled( d_weapon, 3 ) ) {
 					gameLocal.Printf( "SABER_EXTRA slot=%d blade=%d length=%.1f radius=%.1f\n", slot, blade, length,
 									  radius );
 				}
@@ -3560,7 +3560,7 @@ void jkxWeaponSaber::PresentBlade( ) {
 		presentation.BindBlade( physics->GetOrigin( ), physics->GetAxis( ) );
 	}
 	owner->spawnArgs.SetBool( "saber_rendered", true );
-	if ( cvarSystem->GetCVarBool( "developer" ) && firstSubmission ) {
+	if ( jkx::LogEnabled( d_weapon, 3 ) && firstSubmission ) {
 		gameLocal.Printf( "JKX_SABER_PRESENTATION active=1 glow=%d core=%d length=%.4f\n",
 						  presentation.BladeHandle( 0 ), presentation.BladeHandle( 2 ),
 						  double( ( tip - base ).Length( ) ) );
@@ -3960,7 +3960,7 @@ stateResult_t jkxWeaponSaber::State_Idle( const stateParms_t &parms ) {
 		}
 		owner->spawnArgs.SetBool( "saber_active", true );
 		SetBladeTravel( true, false );
-		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 			gameLocal.Printf( "JKX_SABER_ATTACK_IGNITION\n" );
 		}
 	} else if ( ignitionPose != 0 ) {
@@ -4460,7 +4460,7 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 		return SRESULT_DONE;
 	}
 	const int duration = saberMoves.EndTime( ) - gameLocal.time;
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_SABER_MOVE %d %s %d\n", int( saberMoves.Phase( ) ),
 						  animator->CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ), duration );
 	}

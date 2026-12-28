@@ -259,8 +259,10 @@ void jkxTrain::Event_UseTrain( idEntity *activator ) {
 		PostEventMS( &EV_ReachedPos, 0 );
 	}
 	StartSound( "snd_open", SND_CHANNEL_ANY, 0, true, NULL );
-	gameLocal.DPrintf( "JKX_TRAIN_REVERSE name=%s next=%d reverse=%d start=%d time=%d\n", GetName( ), nextCorner,
-					   int( reversing ), start, now );
+	if ( jkx::LogEnabled( d_world, 2 ) ) {
+		gameLocal.Printf( "JKX_TRAIN_REVERSE name=%s next=%d reverse=%d start=%d time=%d\n", GetName( ), nextCorner,
+						  int( reversing ), start, now );
+	}
 }
 
 bool jkxTrain::CrushBlocker( idEntity *obstacle ) {
@@ -319,8 +321,10 @@ void jkxTrain::Event_ReachedTrain( ) {
 	const int following = nextCorner + 1 == corners.Num( ) && closed ? 0 : nextCorner + 1;
 	if ( following == corners.Num( ) ) {
 		// The terminal corner of an open path has no departure action.
-		gameLocal.DPrintf( "JKX_TRAIN_STOP name=%s at=%s time=%d\n", GetName( ), physicsObj.GetOrigin( ).ToString( ),
-						   gameLocal.time );
+		if ( jkx::LogEnabled( d_world, 2 ) ) {
+			gameLocal.Printf( "JKX_TRAIN_STOP name=%s at=%s time=%d\n", GetName( ), physicsObj.GetOrigin( ).ToString( ),
+							  gameLocal.time );
+		}
 		StopSound( SND_CHANNEL_BODY, true );
 		return;
 	}
@@ -412,8 +416,10 @@ void jkxTrain::StartLeg( const idVec3 &delta, int duration, bool delayed ) {
 	if ( !delayed || variant == jkx::gameVariant_t::JK3MP ) {
 		StartSound( "snd_move", SND_CHANNEL_BODY, 0, true, NULL );
 	}
-	gameLocal.DPrintf( "JKX_TRAIN name=%s next=%d from=%s duration=%d delayed=%d linear=%d time=%d\n", GetName( ),
-					   nextCorner, from.ToString( ), duration, delayed, linear, gameLocal.time );
+	if ( jkx::LogEnabled( d_world, 2 ) ) {
+		gameLocal.Printf( "JKX_TRAIN name=%s next=%d from=%s duration=%d delayed=%d linear=%d time=%d\n", GetName( ),
+						  nextCorner, from.ToString( ), duration, delayed, linear, gameLocal.time );
+	}
 }
 
 void jkxTrain::SetLeg( const idVec3 &from, const idVec3 &delta, int duration, int startTime, bool linear ) {

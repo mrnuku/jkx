@@ -56,7 +56,7 @@ void jkxWeaponDetPack::ProcessTrigger( bool altFire ) {
 			if ( gameLocal.isClient && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
 				static_cast<jkxMultiplayerPlayer *>( owner )->PredictDetPack( false );
 			}
-			if ( cvarSystem->GetCVarBool( "developer" ) ) {
+			if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 				gameLocal.Printf( "JKX_DETPACK_REMOTE count=%d ammo=%d\n", count, TotalAmmoCount( ) );
 			}
 		}

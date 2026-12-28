@@ -237,7 +237,7 @@ jkxWeather::jkxWeather( const idDict &args ) {
 			}
 		}
 	}
-	if ( developer.GetBool( ) && args.MatchPrefix( "weather_" ) ) {
+	if ( jkx::LogEnabled( d_world, 2 ) && args.MatchPrefix( "weather_" ) ) {
 		idStr details;
 		for ( int i = 0; i < clouds.Num( ); ++i ) {
 			const cloud_t &cloud = *clouds[ i ];

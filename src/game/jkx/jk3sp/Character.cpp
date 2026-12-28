@@ -176,8 +176,10 @@ void characterSelection_t::Apply( idEntity &actor ) const {
 		charSound.ClearModified( );
 		charSex.SetString( sex );
 	}
-	gameLocal.Printf( "Academy character %s %s voice=%s tint=%s\n", args.GetString( "model" ), SkinName( ).c_str( ),
-					  voice.c_str( ), color.ToString( 0 ) );
+	if ( jkx::LogEnabled( d_animation, 2 ) ) {
+		gameLocal.Printf( "Academy character %s %s voice=%s tint=%s\n", args.GetString( "model" ), SkinName( ).c_str( ),
+						  voice.c_str( ), color.ToString( 0 ) );
+	}
 }
 
 void TauntSoundJK3( idActor &actor, taunt_t taunt, float &diversity ) {
@@ -221,7 +223,7 @@ void TauntSoundJK3( idActor &actor, taunt_t taunt, float &diversity ) {
 			}
 		}
 	}
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_animation, 2 ) ) {
 		gameLocal.Printf( "JKX_TAUNT_VOICE actor=%s profile=%s bank=%s variant=%d sample=%d\n", actor.GetName( ),
 						  profile, bank, variant, selected );
 	}
@@ -249,7 +251,7 @@ void PlayAnimationVoice( idEntity &actor, const idStr &key, int chance ) {
 		return;
 	}
 	const idSoundShader *sample = declManager->FindSound( shader );
-	if ( developer.GetBool( ) && g_showFrameCmds.GetBool( ) && sample && actor.GetAnimator( ) ) {
+	if ( jkx::LogEnabled( d_animation, 3 ) && g_showFrameCmds.GetBool( ) && sample && actor.GetAnimator( ) ) {
 		const idAnimBlend *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 		gameLocal.Printf( "JKX_FRAME_VOICE actor=%s profile=%s key=%s shader=%s torso=%s elapsed=%d step=%d\n",
 						  actor.GetName( ), profile, key.c_str( ), sample->GetName( ), pose->AnimFullName( ),

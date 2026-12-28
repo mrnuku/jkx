@@ -2652,7 +2652,7 @@ bool idActor::FinishAuthoredDeath( int deathAnim ) {
 		if ( holder ) {
 			jkx::SetGrabOwner( *this, *holder, true );
 		}
-		if ( academy && !allow && developer.GetBool( ) ) {
+		if ( academy && !allow && jkx::LogEnabled( d_animation, 2 ) ) {
 			gameLocal.Printf( "JKX_DEATH_FRAME_HELD name=%s clip=%s frame=%d joints=%d noRagTime=%d active=%d\n",
 							  GetName( ), clip->FullName( ), reference, animator.NumJoints( ),
 							  spawnArgs.GetInt( "noRagTime" ), int( af.IsActive( ) ) );
@@ -2702,7 +2702,7 @@ bool idActor::StartAuthoredDeathRagdoll( int animation, int frame ) {
 	animator.ForceUpdate( );
 	UpdateModelTransform( );
 	idList<idJointMat> previous;
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( jkx::LogEnabled( d_physics, 3 ) ) {
 		previous.SetNum( animator.NumJoints( ) );
 		for ( int i = 0; i < previous.Num( ); ++i ) {
 			idVec3 origin;

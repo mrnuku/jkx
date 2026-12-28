@@ -5095,10 +5095,11 @@ void idPlayer::RestorePersistantInfo( void ) {
 		spawnArgs.Delete( "secretsFound" );
 		spawnArgs.Delete( "totalSecrets" );
 	}
-	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && persistent.GetBool( "tier_loadout" ) ) {
-		gameLocal.DPrintf( "JKX campaign restored story=%d weapons=%d heal=%d powercell=%d\n",
-						   spawnArgs.GetInt( "tier_storyinfo" ), inventory.weapons,
-						   spawnArgs.GetInt( "force_heal_level" ), spawnArgs.GetInt( "ammo_powercell" ) );
+	if ( jkx::LogEnabled( d_world, 2 ) && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
+		 persistent.GetBool( "tier_loadout" ) ) {
+		gameLocal.Printf( "JKX campaign restored story=%d weapons=%d heal=%d powercell=%d\n",
+						  spawnArgs.GetInt( "tier_storyinfo" ), inventory.weapons,
+						  spawnArgs.GetInt( "force_heal_level" ), spawnArgs.GetInt( "ammo_powercell" ) );
 	}
 	if ( campaignStart && ( startFlags & jkx::NO_WEAPON_SP ) ) {
 		inventory.weapons = 0;
@@ -12300,7 +12301,7 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bo
 			landTime		= gameLocal.time;
 		}
 		jkx::PlayLandingCue( *this, physicsObj, variant, landing.cue, rank );
-		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		if ( jkx::LogEnabled( d_physics, 2 ) ) {
 			gameLocal.Printf( "JKX_LANDING tracked=%d drop=%.2f severity=%.2f damage=%d health=%d cue=%d alert=%d\n",
 							  tracked, drop, landing.severity, landing.damage, health, int( landing.cue ),
 							  landing.alertRadius );
@@ -25478,7 +25479,7 @@ void idPlayer::GuiltDeath( const char *reason ) {
 	if ( pose ) {
 		UpdateAnimState( );
 	}
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_animation, 2 ) ) {
 		gameLocal.Printf( "PLAYER_GUILT_DEATH t=%d pose=%s respawn=%d\n", gameLocal.time,
 						  animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), minRespawnTime );
 	}

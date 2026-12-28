@@ -86,7 +86,7 @@ static void PlayRollEventSP( idActor &actor ) {
 		actor.StartSoundShader( declManager->FindSound( sounds.voice ), SND_CHANNEL_ANY, 0, false, NULL );
 	}
 	actor.StartSoundShader( declManager->FindSound( sounds.body ), SND_CHANNEL_BODY, 0, false, NULL );
-	if ( developer.GetBool( ) && g_showFrameCmds.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_animation, 2 ) && g_showFrameCmds.GetBool( ) ) {
 		gameLocal.Printf( "JKX_ROLL_EVENT actor=%s voice=%s body=%s\n", actor.GetName( ), sounds.voice, sounds.body );
 	}
 }

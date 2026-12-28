@@ -1976,7 +1976,7 @@ void jkxNPC::ApplyThrowVelocity( idActor &caster, idActor &receiver, bool pull, 
 			item->GetPhysics( )->SetLinearVelocity( launch );
 			item->spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
 		}
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_force, 2 ) ) {
 			gameLocal.Printf( "JKX_PULL_DISARM actor=%s weapon=%s rank=%d dropped=%d velocity=%s\n",
 							  receiver.GetName( ), jkxWeaponFire::AttackName( weapon ), rank, int( item != NULL ),
 							  launch.ToString( 2 ) );
@@ -3562,7 +3562,7 @@ void jkxNPC::PlayCombatVoice( const char *cue ) {
 		gameLocal.world->spawnArgs.SetInt(
 			teamKey.c_str( ), gameLocal.time + Max( spawnArgs.GetInt( "voice_team_debounce", "4000" ), length ) );
 		spawnArgs.SetInt( "voice_count", spawnArgs.GetInt( "voice_count" ) + 1 );
-		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		if ( jkx::LogEnabled( d_ai, 2 ) ) {
 			gameLocal.Printf( "JKX_COMBAT_VOICE %s %s %s %d\n", GetName( ), cue, spawnArgs.GetString( key.c_str( ) ),
 							  length );
 		}
@@ -4937,8 +4937,10 @@ void jkxNPC::Event_ScepterBeam( ) {
 			 staff->PlayEffect( "fx_scepterBeam", flash, args.GetVector( "flash_origin" ),
 								args.GetMatrix( "flash_axis" ), true ) ) {
 			staff->PostEventMS( stop, duration, "fx_scepterBeam" );
-			gameLocal.DPrintf( "JKX_SCEPTER_BEAM actor=%s duration=%d time=%d\n", GetName( ), duration,
-							   gameLocal.time );
+			if ( jkx::LogEnabled( d_weapon, 2 ) ) {
+				gameLocal.Printf( "JKX_SCEPTER_BEAM actor=%s duration=%d time=%d\n", GetName( ), duration,
+								  gameLocal.time );
+			}
 		}
 		return;
 	}

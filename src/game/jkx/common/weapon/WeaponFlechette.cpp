@@ -15,7 +15,7 @@ jkxWeapon::fireProfile_t jkxWeaponFlechette::FireProfile( bool altFire ) const {
 
 void jkxWeaponFlechette::OnLaunchProjectile( idProjectile *projectile ) {
 	jkxWeapon::OnLaunchProjectile( projectile );
-	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( projectile != NULL && jkx::LogEnabled( d_weapon, 2 ) ) {
 		const bool	 altFire   = projectile->spawnArgs.GetBool( "flechette_grenade" );
 		const idVec3 velocity  = projectile->GetPhysics( )->GetLinearVelocity( );
 		gameLocal.Printf( "JKX_FLECHETTE_PROJECTILE %d %d %d %.2f %.2f\n", gameLocal.time, int( altFire ),

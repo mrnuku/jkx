@@ -22,7 +22,7 @@ void jkxWeaponRepeater::OnLaunchProjectile( idProjectile *projectile ) {
 	idVec3	   velocity	 = projectile->GetPhysics( )->GetLinearVelocity( );
 	jkxWeaponFire::FinishProjectile( *projectile, jkx::weapon_t::WP_REPEATER );
 	velocity = projectile->GetPhysics( )->GetLinearVelocity( );
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_REPEATER_SHOT %d %d %d %.2f %.2f\n", gameLocal.time, int( altFire ), TotalAmmoCount( ),
 						  velocity.Length( ), velocity.z );
 	}

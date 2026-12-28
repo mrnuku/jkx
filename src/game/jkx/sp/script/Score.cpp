@@ -314,7 +314,7 @@ bool jkxScore::Play( const char *name, int duration, int offset, bool fullVolume
 		emitter->FadeSound( Channel( channel ), 0.0f, MS2SEC( jkx::SCORE_CROSSFADE_MS ) );
 	}
 	spawnArgs.Set( "music_playing", name );
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( jkx::LogEnabled( d_world, 2 ) ) {
 		gameLocal.Printf( "JKX_MUSIC_CUE %s length=%d offset=%d gain=%.3f\n", name, length, offset,
 						  shader->GetParms( )->volume );
 	}

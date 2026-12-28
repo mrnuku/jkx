@@ -1072,8 +1072,10 @@ void CheckArenaPaths( ) {
 		CalculatePaths( arena.graph, arena.markers );
 		arena.markers.Clear( );
 		arena.pending = false;
-		gameLocal.DPrintf( "Academy MP instance %d built %d NPC waypoints with %d directed links\n",
-						   int( &arena - navigation ), arena.graph.nodes.Num( ), arena.graph.edges.Num( ) );
+		if ( jkx::LogEnabled( d_ai, 2 ) ) {
+			gameLocal.Printf( "Academy MP instance %d built %d NPC waypoints with %d directed links\n",
+							  int( &arena - navigation ), arena.graph.nodes.Num( ), arena.graph.edges.Num( ) );
+		}
 	}
 }
 

@@ -265,7 +265,7 @@ void idActor::UpdateHeadAnimation( bool dead ) {
 	}
 	spawnArgs.SetInt( "face_clip", clip );
 	spawnArgs.SetInt( "face_level", level );
-	if ( previousLevel != level && cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( previousLevel != level && jkx::LogEnabled( d_animation, 3 ) ) {
 		const idAnimBlend *torsoPose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 		const idAnimBlend *legsPose	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
 		// Retail face clips animate the mouth joints under a fixed face root.

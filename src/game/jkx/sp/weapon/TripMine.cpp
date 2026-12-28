@@ -79,8 +79,10 @@ void jkxTripMine::Event_Mount( ) {
 		GetPhysics( )->SetContents( 0 );
 		fl.takedamage = false;
 	}
-	gameLocal.DPrintf( "JKX_MAP_MINE name=%s mounted=1 hidden=%d damageable=%d\n", GetName( ), IsHidden( ),
-					   fl.takedamage );
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
+		gameLocal.Printf( "JKX_MAP_MINE name=%s mounted=1 hidden=%d damageable=%d\n", GetName( ), IsHidden( ),
+						  fl.takedamage );
+	}
 }
 
 void jkxTripMine::Event_Toggle( idEntity *activator ) {
@@ -94,7 +96,9 @@ void jkxTripMine::SetArmed( bool enabled ) {
 		return;
 	}
 	armed = enabled;
-	gameLocal.DPrintf( "JKX_MAP_MINE name=%s armed=%d time=%d\n", GetName( ), armed, gameLocal.time );
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
+		gameLocal.Printf( "JKX_MAP_MINE name=%s armed=%d time=%d\n", GetName( ), armed, gameLocal.time );
+	}
 	spawnArgs.SetBool( "tripmine_firing", false );
 	if ( !enabled ) {
 		StopSound( SND_CHANNEL_AMBIENT, false );
@@ -117,8 +121,10 @@ void jkxTripMine::SetArmed( bool enabled ) {
 
 void jkxTripMine::BeginFiring( ) {
 	spawnArgs.SetBool( "tripmine_firing", true );
-	gameLocal.DPrintf( "JKX_MAP_MINE name=%s firing=1 hidden=%d damageable=%d time=%d\n", GetName( ), IsHidden( ),
-					   fl.takedamage, gameLocal.time );
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
+		gameLocal.Printf( "JKX_MAP_MINE name=%s firing=1 hidden=%d damageable=%d time=%d\n", GetName( ), IsHidden( ),
+						  fl.takedamage, gameLocal.time );
+	}
 	const char *shader = spawnArgs.GetString( "beamShader" );
 	if ( beam.GetEntity( ) == NULL && shader[ 0 ] != '\0' ) {
 		idDict args;

@@ -165,9 +165,11 @@ static void RouteVoiceMP( idPlayer &sender, int index ) {
 								botManager.IsBot( sender.entityNumber ) ) ) {
 			continue;
 		}
-		gameLocal.DPrintf( "ARENA_VOICE sender=%d to=%d route=%d only=%d token=%s\n", sender.entityNumber, i,
-						   int( route ), ( index >> 9 ) & 1,
-						   route == VOICE_COMMAND ? academyVoice[ index & 63 ] : outcastVoice[ index & 63 ] );
+		if ( jkx::LogEnabled( d_world, 2 ) ) {
+			gameLocal.Printf( "ARENA_VOICE sender=%d to=%d route=%d only=%d token=%s\n", sender.entityNumber, i,
+							  int( route ), ( index >> 9 ) & 1,
+							  route == VOICE_COMMAND ? academyVoice[ index & 63 ] : outcastVoice[ index & 63 ] );
+		}
 		if ( i == gameLocal.localClientNum ) {
 			gameLocal.mpGame.ReceiveArenaVoice( sender.entityNumber, index );
 		} else {

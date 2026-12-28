@@ -26,7 +26,9 @@ void idEntity::Event_RailCenter( const char *track, float locked ) {
 
 void jkxRailTrack::LockCenter( bool locked ) {
 	centerLocked = locked;
-	gameLocal.DPrintf( "JKX_RAIL_LOCK track=%s locked=%d time=%d\n", GetName( ), locked, gameLocal.time );
+	if ( jkx::LogEnabled( d_world, 2 ) ) {
+		gameLocal.Printf( "JKX_RAIL_LOCK track=%s locked=%d time=%d\n", GetName( ), locked, gameLocal.time );
+	}
 }
 
 bool jkxRailTrack::Setup( ) {
@@ -201,8 +203,11 @@ void jkxRailTrack::Pass( railMover_t &mover, int col ) {
 	jkxRailMover *entity   = static_cast<jkxRailMover *>( mover.entity.GetEntity( ) );
 	entity->Launch( start, direction * ( float( speed ) * grid ), duration );
 	mover.soundPlayed = false;
-	gameLocal.DPrintf( "JKX_RAIL_PASS track=%s mover=%s row=%d col=%d width=%d length=%d duration=%d time=%d\n",
-					   GetName( ), entity->GetName( ), row, col, mover.width, mover.length, duration, gameLocal.time );
+	if ( jkx::LogEnabled( d_world, 2 ) ) {
+		gameLocal.Printf( "JKX_RAIL_PASS track=%s mover=%s row=%d col=%d width=%d length=%d duration=%d time=%d\n",
+						  GetName( ), entity->GetName( ), row, col, mover.width, mover.length, duration,
+						  gameLocal.time );
+	}
 }
 
 void jkxRailTrack::Think( ) {
@@ -280,7 +285,9 @@ void jkxRailTrack::PassingSounds( ) {
 		const idSoundShader *sound = declManager->FindSound( name, false );
 		if ( sound ) {
 			jkx::SoundAtSpot( position, sound );
-			gameLocal.DPrintf( "JKX_RAIL_SOUND track=%s mover=%s key=%s\n", GetName( ), entity->GetName( ), key );
+			if ( jkx::LogEnabled( d_world, 2 ) ) {
+				gameLocal.Printf( "JKX_RAIL_SOUND track=%s mover=%s key=%s\n", GetName( ), entity->GetName( ), key );
+			}
 		}
 	}
 }

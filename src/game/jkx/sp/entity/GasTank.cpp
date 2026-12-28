@@ -28,7 +28,9 @@ void jkxGasTank::Event_RandomJet( ) {
 	gameLocal.PlayEffect( spawnArgs, "fx_gas", point, idVec3( 0, 0, 1 ).ToMat3( ) );
 	const int delay = jkx::GasJetDelay( false, gameLocal.random.RandomFloat( ) );
 	PostEventMS( &EV_GasRandomJet, delay );
-	gameLocal.DPrintf( "JKX_GAS_JET name=%s delay=%d\n", GetName( ), delay );
+	if ( jkx::LogEnabled( d_world, 3 ) ) {
+		gameLocal.Printf( "JKX_GAS_JET name=%s delay=%d\n", GetName( ), delay );
+	}
 }
 
 bool jkxGasTank::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
@@ -41,7 +43,9 @@ bool jkxGasTank::Pain( idEntity *inflictor, idEntity *attacker, int damage, cons
 	point.z += 46;
 	gameLocal.PlayEffect( spawnArgs, "fx_flame", point, idVec3( 0, 0, 1 ).ToMat3( ) );
 	point.z += 32;
-	gameLocal.DPrintf( "JKX_GAS_BURST name=%s at=%s\n", GetName( ), point.ToString( ) );
+	if ( jkx::LogEnabled( d_world, 2 ) ) {
+		gameLocal.Printf( "JKX_GAS_BURST name=%s at=%s\n", GetName( ), point.ToString( ) );
+	}
 	gameLocal.RadiusDamage( point, this, this, this, this, "damage_gas_burst" );
 	return true;
 }
@@ -51,7 +55,9 @@ void jkxGasTank::BreakTank( idEntity *activator ) {
 		return;
 	}
 	CancelEvents( &EV_GasRandomJet );
-	gameLocal.DPrintf( "JKX_GAS_BREAK name=%s\n", GetName( ) );
+	if ( jkx::LogEnabled( d_world, 2 ) ) {
+		gameLocal.Printf( "JKX_GAS_BREAK name=%s\n", GetName( ) );
+	}
 	const idVec3		  origin = GetPhysics( )->GetAbsBounds( ).GetCenter( );
 	idEntityPtr<idEntity> self( this );
 	BecomeBroken( activator );

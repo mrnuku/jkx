@@ -75,7 +75,9 @@ void idWorldspawn::ReceiveScriptSoundJK3MP( const idBitMsg &msg ) {
 			return;
 		}
 	}
-	gameLocal.DPrintf( "JKX_SCRIPT_SOUND cue=%d shader=%s at=%s\n", cue, shader->GetName( ), origin.ToString( 0 ) );
+	if ( jkx::LogEnabled( d_icarus, 2 ) ) {
+		gameLocal.Printf( "JKX_SCRIPT_SOUND cue=%d shader=%s at=%s\n", cue, shader->GetName( ), origin.ToString( 0 ) );
+	}
 	jkx::SoundAtSpot( origin, shader,
 					  cue == int( jkx::scriptSoundJK3MP_t::VOICE ) ? SND_CHANNEL_VOICE : SND_CHANNEL_ANY );
 }

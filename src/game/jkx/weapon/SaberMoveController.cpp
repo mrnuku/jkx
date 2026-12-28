@@ -2082,7 +2082,7 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 			 SaberCanSeverJK3( *owner, sweep.index ) ) {
 			jkxSeveredLimb::Detach( *static_cast<idActor *>( victim ), cutPose, sample.damageLocation, sample.point );
 		}
-		if ( developer.GetBool( ) && before != victim->health ) {
+		if ( jkx::LogEnabled( d_ai, 2 ) && before != victim->health ) {
 			gameLocal.Printf(
 				"JKX_DUELIST_HIT %s %s %d t=%d damage=%d power=%d point=%s fraction=%.4f total=%.2f move=%d\n",
 				owner->GetName( ), victim->GetName( ), victim->health, gameLocal.time, before - victim->health,

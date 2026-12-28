@@ -5306,7 +5306,7 @@ void idEntity::ApplyImpulse( idEntity* ent, int id, const idVec3& point, const i
 				const float usedThreshold = articulated->GetImpulseThreshold( );
 				ApplyImpulse( ent, id, point, dir * push );
 				articulated->SetImpulseThreshold( threshold );
-				if ( cvarSystem->GetCVarBool( "developer" ) && spawnArgs.GetBool( "af_probe" ) ) {
+				if ( jkx::LogEnabled( d_physics, 3 ) && spawnArgs.GetBool( "af_probe" ) ) {
 					gameLocal.Printf( "JKX_COMBAT_IMPACT time=%d target=%s source=%s role=af body=%d push=%.6f "
 									  "before=%.6f during=%.6f after=%.6f\n",
 									  gameLocal.time, GetName( ), ent != NULL ? ent->GetName( ) : "<null>", id,
@@ -5315,7 +5315,7 @@ void idEntity::ApplyImpulse( idEntity* ent, int id, const idVec3& point, const i
 				}
 			} else {
 				ApplyImpulse( ent, id, point, dir * push );
-				if ( cvarSystem->GetCVarBool( "developer" ) && spawnArgs.GetBool( "af_probe" ) ) {
+				if ( jkx::LogEnabled( d_physics, 3 ) && spawnArgs.GetBool( "af_probe" ) ) {
 					gameLocal.Printf( "JKX_COMBAT_IMPACT time=%d target=%s source=%s role=rigid body=%d push=%.6f "
 									  "before=0 during=0 after=0\n",
 									  gameLocal.time, GetName( ), ent != NULL ? ent->GetName( ) : "<null>", id,

@@ -172,7 +172,7 @@ void jkxWeaponPresentation::PresentCharge( idActor &actor, jkx::weapon_t weapon,
 	sprite.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = size;
 	if ( chargeSprite == -1 ) {
 		chargeSprite = gameRenderWorld->AddEntityDef( &sprite );
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 			gameLocal.Printf( "WEAPON_CHARGE actor=%s weapon=%s origin=%s\n", actor.GetName( ),
 							  jkxWeaponFire::DefinitionName( weapon ), origin.ToString( ) );
 		}
@@ -306,7 +306,7 @@ void jkxWeaponPresentation::Fired( idActor &actor, const idDict &definition, boo
 	if ( effect[ 0 ] == '\0' ) {
 		effect = definition.GetString( "fx_muzzleflash" );
 	}
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "WEAPON_CUE actor=%s weapon=%s alt=%d sound=%s effect=%s\n", actor.GetName( ),
 						  definition.GetString( "classname" ), int( alternate ), sound, effect );
 	}

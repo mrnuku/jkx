@@ -423,7 +423,7 @@ void jkxSaberPresentation::PresentBladeHalo( const idVec3 &base, const idVec3 &t
 	halo.shaderParms[ SHADERPARM_ALPHA ] = spread;
 	if ( haloHandle == -1 ) {
 		haloHandle = gameRenderWorld->AddEntityDef( &halo );
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_weapon, 3 ) ) {
 			gameLocal.Printf( "SABER_HALO actor=%s handle=%d size=%.2f\n", actor.GetName( ), haloHandle,
 							  double( scale ) );
 		}
@@ -489,7 +489,7 @@ void jkxSaberPresentation::PresentBladeStreak( const idVec3 &base, const idVec3 
 	streak.shaderParms[ SHADERPARM_SPRITE_HEIGHT ] = height;
 	if ( streakHandle == -1 ) {
 		streakHandle = gameRenderWorld->AddEntityDef( &streak );
-		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		if ( jkx::LogEnabled( d_weapon, 3 ) ) {
 			gameLocal.Printf( "JKX_SABER_STREAK actor=%s camera=%s alignment=%.3f size=%.2f width=%.1f\n",
 							  actor.GetName( ), firstPerson ? "first" : "third", double( alignment ), double( scale ),
 							  double( width ) );
@@ -649,7 +649,7 @@ void jkxSaberPresentation::PresentTrail( const idVec3 &base, const idVec3 &tip, 
 	ribbon.forceUpdate			   = true;
 	if ( trailHandle == -1 ) {
 		trailHandle = gameRenderWorld->AddEntityDef( &ribbon );
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_weapon, 3 ) ) {
 			gameLocal.Printf( "SABER_TRAIL actor=%s handle=%d\n", actor.GetName( ), trailHandle );
 		}
 	} else {
@@ -762,7 +762,7 @@ void jkxSaberPresentation::PresentScorch( idActor &actor, const trace_t &solid, 
 			gameRenderWorld->ProjectDecal( handle, winding, projectionOrigin, true, 1.0f, mark, gameLocal.time );
 		}
 	}
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( jkx::LogEnabled( d_weapon, 3 ) ) {
 		gameLocal.Printf( "JKX_SABER_SCORCH actor=%s entity=%d distance=%.2f point=%s material=%s\n", actor.GetName( ),
 						  entityNumber, double( distance ), current.ToString( 2 ),
 						  collision != NULL ? collision->GetName( ) : "<none>" );

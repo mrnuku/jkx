@@ -768,8 +768,10 @@ bool idAF::LoadConstraint( const idDeclAF_Constraint *fc, const idJointMat *refe
 					hingeAxis = localAxis * referenceJoints[ joint ].ToMat3( );
 					hingeAxis.Normalize( );
 				}
-				gameLocal.DPrintf( "JKX_AF_HINGE_AXIS name=%s joint=%s axis=%.9g %.9g %.9g\n", fc->name.c_str( ),
-								   jointName, double( hingeAxis.x ), double( hingeAxis.y ), double( hingeAxis.z ) );
+				if ( jkx::LogEnabled( d_physics, 3 ) ) {
+					gameLocal.Printf( "JKX_AF_HINGE_AXIS name=%s joint=%s axis=%.9g %.9g %.9g\n", fc->name.c_str( ),
+									  jointName, double( hingeAxis.x ), double( hingeAxis.y ), double( hingeAxis.z ) );
+				}
 			}
 			idAFConstraint_Hinge *c;
 			c = static_cast<idAFConstraint_Hinge *>(physicsObj.GetConstraint( fc->name ));

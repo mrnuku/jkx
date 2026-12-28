@@ -44,7 +44,7 @@ bool idPlayer::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const
 	if ( !broken ) {
 		attacker.spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
 	}
-	if ( cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_SABER_%s %s %s %d %d\n", broken ? "GUARD_BREAK" : "PARRY", GetName( ),
 						  attacker.GetName( ), animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ),
 						  attacker.spawnArgs.GetInt( "saber_stagger_until" ) );

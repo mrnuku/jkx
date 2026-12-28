@@ -229,7 +229,7 @@ void jkxThrownModel::ThrowAtTarget4( idEntity *activator, const char *targetName
 	spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
 	spawnArgs.SetInt( "forcePuller", activator ? gameLocal.GetSpawnId( activator ) : 0 );
 	lastAttacker = activator;
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_physics, 2 ) ) {
 		gameLocal.Printf( "JKX_MODEL_THROW model=%s target=%s velocity=%s spin=%.2f solid=%d time=%d until=%d\n",
 						  GetName( ), target->GetName( ), physicsObj.GetLinearVelocity( ).ToString( 2 ),
 						  RAD2DEG( physicsObj.GetAngularVelocity( ).z ), physicsObj.GetContents( ) & CONTENTS_SOLID,
@@ -260,7 +260,7 @@ void jkxThrownModel::Settle( const idVec3 &normal ) {
 	physicsObj.PutToRest( );
 	RememberTrajectory( vec3_origin );
 	UpdateVisuals( );
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_physics, 2 ) ) {
 		gameLocal.Printf( "JKX_MODEL_REST model=%s origin=%s angles=%s mass=%.2f\n", GetName( ),
 						  physicsObj.GetOrigin( ).ToString( 2 ), physicsObj.GetAxis( ).ToAngles( ).ToString( 2 ),
 						  spawnArgs.GetFloat( "mass" ) );

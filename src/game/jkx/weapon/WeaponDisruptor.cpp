@@ -54,9 +54,10 @@ void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 		}
 		return;
 	}
-	const int before = AmmoAvailable( );
+	const bool logShot = jkx::LogEnabled( d_weapon, 2 );
+	const int  before  = logShot ? AmmoAvailable( ) : 0;
 	FireShot( false, FireProfile( false ) );
-	if ( AmmoAvailable( ) < before && cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( logShot && AmmoAvailable( ) < before ) {
 		gameLocal.Printf( "JKX_DISRUPTOR_SHOT %d 0 1 %d\n", gameLocal.time, TotalAmmoCount( ) );
 	}
 }
@@ -66,9 +67,10 @@ void jkxWeaponDisruptor::DisruptorAltFire( ) {
 														  gameLocal.time - weaponChargeTime, AmmoAvailable( ) );
 	CancelTrigger( );
 	jkxWeaponFire::PrepareHitscan( attackAltDict, jkx::weapon_t::WP_DISRUPTOR, true, profile.charge );
-	const int before = AmmoAvailable( );
+	const bool logShot = jkx::LogEnabled( d_weapon, 2 );
+	const int  before  = logShot ? AmmoAvailable( ) : 0;
 	FireShot( true, profile, profile.power );
-	if ( AmmoAvailable( ) < before && cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( logShot && AmmoAvailable( ) < before ) {
 		gameLocal.Printf( "JKX_DISRUPTOR_SHOT %d 1 %d %d\n", gameLocal.time, profile.charge, TotalAmmoCount( ) );
 	}
 }

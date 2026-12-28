@@ -299,7 +299,7 @@ void jkxPortableSentry::Fire( const idVec3 &position, const idVec3 &direction ) 
 		gameLocal.Printf( "JKX_SENTRY_FIRE target=%d ammo=%d time=%d\n", enemy.GetEntity( )->entityNumber, count,
 						  gameLocal.time );
 	}
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "PAS_FIRE t=%d target=%s ammo=%d muzzle=%s dir=%s\n", gameLocal.time,
 						  enemy.GetEntity( )->GetName( ), count, position.ToString( 2 ), direction.ToString( 3 ) );
 	}

@@ -271,7 +271,7 @@ void jkxNPC::PickupSaberSP( const idDict &item ) {
 		// Saber ownership succeeds even if Add_Ammo cannot grant more Force.
 		GiveForceAmmoSP( amount, 0 );
 	}
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "NPC_SABER_GIVE actor=%s had=%d equip=%d primary=%s second=%s\n", GetName( ), int( had ),
 						  int( equip ), spawnArgs.GetString( "saber", "reborn" ),
 						  spawnArgs.GetString( "saber2", "none" ) );

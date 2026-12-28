@@ -1040,7 +1040,7 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		 ( CombatPhase( ) == STRIKE || CombatPhase( ) == BUTTERFLY || CombatPhase( ) == FLIP_ATTACK ) ) {
 		StartSound( "snd_swing", SND_CHANNEL_WEAPON, 0, false, NULL );
 	}
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_ai, 2 ) ) {
 		gameLocal.Printf( "JKX_DUELIST %s %s origin %s end=%d time=%d\n", GetName( ), clip,
 						  GetPhysics( )->GetOrigin( ).ToString( 2 ),
 						  move == jkx::LS_NONE ? phaseEnd : saberMoves.EndTime( ), gameLocal.time );
@@ -4539,7 +4539,7 @@ bool jkxJedi::TrySaberMeleeParry( idActor &attacker, const idVec3 &start, const 
 	if ( !broken ) {
 		attacker.spawnArgs.SetInt( "saber_stagger_until", gameLocal.time + jkx::SABER_STAGGER_MSEC );
 	}
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_SABER_%s %s %s %d %d\n", broken ? "GUARD_BREAK" : "PARRY", GetName( ),
 						  attacker.GetName( ), saberMoves.EndTime( ),
 						  attacker.spawnArgs.GetInt( "saber_stagger_until" ) );
@@ -4745,7 +4745,7 @@ idAI::saberBoltContact_t jkxJedi::TrySaberBoltParry( idEntity *attacker, const t
 	}
 	if ( attacker != NULL && GetEnemy( ) == attacker && rangedThreat.GetEntity( ) != attacker ) {
 		rangedThreat = attacker;
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_ai, 2 ) ) {
 			gameLocal.Printf( "JKX_DUELIST_BOLT_ALERT %s %s\n", GetName( ), attacker->GetName( ) );
 		}
 	}
@@ -5727,7 +5727,7 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor *victim, int rank ) {
 		gameLocal.Printf( "DUEL_FORCE_START t=%d actor=%s power=%s energy=%d after=%d\n", now, GetName( ),
 						  powerDef.rankKey, energy, spawnArgs.GetInt( "forcePower", "100" ) );
 	}
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_ai, 2 ) ) {
 		gameLocal.Printf( "JKX_DUELIST_FORCE %s %s rank=%d target=%s\n", GetName( ), powerDef.rankKey, rank,
 						  victim ? victim->GetName( ) : "<view>" );
 	}
@@ -7849,7 +7849,7 @@ void jkxJedi::ThinkNPC( ) {
 	if ( health > 0 && CombatPhase( ) == READY && autonomous && stateThread.IsIdle( ) && GetEnemy( ) != NULL &&
 		 !aifl.scriptedEndWithIdle ) {
 		aifl.scriptedEndWithIdle = true;
-		if ( developer.GetBool( ) ) {
+		if ( jkx::LogEnabled( d_ai, 2 ) ) {
 			gameLocal.Printf( "JKX_DUELIST_RESUME %s completed=%s\n", GetName( ),
 							  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( ) );
 		}

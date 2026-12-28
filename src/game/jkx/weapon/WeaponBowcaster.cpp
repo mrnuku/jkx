@@ -82,7 +82,7 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 
 void jkxWeaponBowcaster::OnLaunchProjectile( idProjectile *projectile ) {
 	jkxWeapon::OnLaunchProjectile( projectile );
-	if ( projectile != NULL && cvarSystem->GetCVarBool( "developer" ) ) {
+	if ( projectile != NULL && jkx::LogEnabled( d_weapon, 2 ) ) {
 		const idVec3 velocity  = projectile->GetPhysics( )->GetLinearVelocity( );
 		idVec3		 direction = velocity;
 		direction.Normalize( );

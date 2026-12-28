@@ -1995,7 +1995,7 @@ bool idAI::UpdateCombatPoint( bool assigned ) {
 				if ( !jkx::ReserveCombatPoint( *this, *point, target ) ) {
 					return false;
 				}
-				if ( cvarSystem->GetCVarBool( "developer" ) ) {
+				if ( jkx::LogEnabled( d_ai, 3 ) ) {
 					gameLocal.Printf( "JKX_COMBAT_POINT actor=%s point=%s source=%d route=%d\n", GetName( ),
 									  point->GetName( ), point->spawnArgs.GetInt( "q3_source_entity" ), cost );
 				}

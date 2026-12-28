@@ -131,7 +131,7 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		player->GetHud( )->SetStateInt( "pickup_until", gameLocal.time + 3000 );
 		player->GetHud( )->HandleNamedEvent( "itemPickup" );
 	}
-	if ( developer.GetBool( ) ) {
+	if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 		gameLocal.Printf( "JKX_ARSENAL_PICKUP source=%d slot=%d ammo_only=%d granted=%d before=%d after=%d "
 						  "weapons_before=%d weapons_after=%d\n",
 						  spawnArgs.GetInt( "q3_source_entity", "-1" ), policy.slot, int( ammoOnly ),

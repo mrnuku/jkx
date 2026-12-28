@@ -722,7 +722,7 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 		}
 		BecomeActive( TH_THINK );
 		hitTeleporter = false;
-		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 			gameLocal.Printf( "JKX_DEPLOY_STUCK name=%s role=%d proximity=%d armed=%d normal=(%s) origin=(%s)\n",
 							  GetName( ), spawnArgs.GetInt( "deploy" ), int( spawnArgs.GetBool( "proximity" ) ),
 							  armedAt, normal.ToString( 3 ), GetPhysics( )->GetOrigin( ).ToString( 3 ) );
@@ -901,7 +901,7 @@ void jkxDeployedCharge::Think( ) {
 		tripped = TraceLaserTrap( start );
 	}
 	if ( tripped ) {
-		if ( cvarSystem->GetCVarBool( "developer" ) ) {
+		if ( jkx::LogEnabled( d_weapon, 2 ) ) {
 			gameLocal.Printf( "JKX_DEPLOY_TRIGGER name=%s proximity=%d\n", GetName( ),
 							  int( spawnArgs.GetBool( "proximity" ) ) );
 		}
