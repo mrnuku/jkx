@@ -402,6 +402,67 @@ void idIK_Walk::Restore( idRestoreGame *savefile, idEntity *owner ) {
 		savefile->Read( oldAnkleHeights, sizeof( oldAnkleHeights ) );
 	}
 	savefile->ReadVec3( waistOffset );
+	CacheSoles( NULL );
+}
+
+// The talus is a hinge, not the bottom of the boot. Recover the support
+// points from the same reference pose used to measure the leg. The points
+// are derived from the model, so they need no savegame representation.
+void idIK_Walk::CacheSoles( idJointMat *joints ) {
+	for ( int i = 0; i < MAX_LEGS; ++i ) {
+		solePoints[ i ].Clear( );
+	}
+	if ( !initialized || !self || gameLocal.isMultiplayer || self->GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 !self->IsType( idAI::Type ) || !self->spawnArgs.GetBool( "terrain_foot_placement" ) || !animator ||
+		 !modifiedAnim ) {
+		return;
+	}
+	renderEntity_t pose = *self->GetRenderEntity( );
+	pose.hModel			= animator->ModelHandle( );
+	pose.numJoints		= animator->NumJoints( );
+	if ( !pose.hModel || !animator->GetAnim( modifiedAnim ) || !animator->GetAnim( modifiedAnim )->MD5Anim( 0 ) ) {
+		return;
+	}
+	float ankleTop = -idMath::INFINITY;
+	if ( !joints ) {
+		joints = ( idJointMat * )_alloca16( pose.numJoints * sizeof( idJointMat ) );
+		gameEdit->ANIM_CreateAnimFrame( pose.hModel, animator->GetAnim( modifiedAnim )->MD5Anim( 0 ), pose.numJoints,
+										joints, 1, animator->ModelDef( )->GetVisualOffset( ) + modelOffset,
+										animator->RemoveOrigin( ) );
+	}
+	for ( int leg = 0; leg < numLegs; ++leg ) {
+		if ( ankleJoints[ leg ] < 0 || ankleJoints[ leg ] >= pose.numJoints ) {
+			return;
+		}
+		ankleTop = Max( ankleTop, joints[ ankleJoints[ leg ] ].ToVec3( ).z );
+	}
+	pose.joints				= joints;
+	idRenderModel *snapshot = pose.hModel->InstantiateDynamicModel( &pose, NULL, NULL );
+	if ( !snapshot ) {
+		return;
+	}
+	for ( int s = 0; s < snapshot->NumBaseSurfaces( ); ++s ) {
+		const modelSurface_t &surface = *snapshot->Surface( s );
+		const srfTriangles_t *tri	  = surface.geometry;
+		if ( !tri || !tri->verts ) {
+			continue;
+		}
+		for ( int v = 0; v < tri->numVerts; ++v ) {
+			const idVec3 &p = tri->verts[ v ].xyz;
+			if ( p.z > ankleTop ) {
+				continue;
+			}
+			const int joint = pose.hModel->NearestJoint( surface.id, v, v, v );
+			for ( int leg = 0; leg < numLegs; ++leg ) {
+				if ( joint == ankleJoints[ leg ] || joint == footJoints[ leg ] ) {
+					const idJointMat &ankle = joints[ ankleJoints[ leg ] ];
+					solePoints[ leg ].Append( ( p - ankle.ToVec3( ) ) * ankle.ToMat3( ).Transpose( ) );
+					break;
+				}
+			}
+		}
+	}
+	delete snapshot;
 }
 
 /*
@@ -555,6 +616,7 @@ bool idIK_Walk::Init( idEntity *self, const char *anim, const idVec3 &modelOffse
 	}
 
 	initialized = true;
+	CacheSoles( joints );
 
 	return true;
 }
@@ -675,6 +737,8 @@ void idIK_Walk::Evaluate( void ) {
 	}
 
 	// adjust heights of the ankles
+	const bool duck		  = terrain && self->spawnArgs.GetBool( "crouched" );
+	bool	   penetrates = false;
 	smallestShift = idMath::INFINITY;
 	largestAnkleHeight = -idMath::INFINITY;
 	for ( i = 0; i < numLegs; i++ ) {
@@ -698,6 +762,22 @@ void idIK_Walk::Evaluate( void ) {
 		if ( oldHeightsValid && supported[ i ] && !onPlat ) {
 			step = height + shift - oldAnkleHeights[i];
 			shift -= smoothing * step;
+		}
+
+		// The crouch cycle can pitch the toe through a level floor even
+		// when there is no step. Lift just that ankle, leaving the pelvis
+		// on its original terrain target and preserving the swing phase.
+		if ( duck && onGround && supported[ i ] && solePoints[ i ].Num( ) ) {
+			const idVec3 up	   = normal * ( ankleAxis[ i ] * modelAxis ).Transpose( );
+			float		 depth = 0.0f;
+			for ( int v = 0; v < solePoints[ i ].Num( ); ++v ) {
+				depth = Max( depth, -( solePoints[ i ][ v ] * up ) );
+			}
+			const float lift = floorHeights[ i ] + depth - height;
+			if ( lift > shift ) {
+				shift	   = lift;
+				penetrates = true;
+			}
 		}
 
 		newHeight = height + shift;
@@ -768,8 +848,7 @@ void idIK_Walk::Evaluate( void ) {
 		}
 	}
 
-	// On a level floor the authored pose is already the exact solution.
-	if ( terrain && largestShift < 0.15f ) {
+	if ( terrain && !penetrates && largestShift < 0.15f ) {
 		return;
 	}
 

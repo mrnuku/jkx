@@ -70,6 +70,8 @@ private:
 	static const int		MAX_LEGS		= 8;
 
 	idClipModel *			footModel;
+	void CacheSoles( idJointMat *joints );
+	idList<idVec3> solePoints[ MAX_LEGS ];
 
 	int						numLegs;
 	int						enabledLegs;

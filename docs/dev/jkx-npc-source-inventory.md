@@ -8,6 +8,10 @@ Reselect idle or moving legs during a campaign NAVGOAL only when navigation owns
 
 At 9001f0be2, `jkx_npc_stride.py --contacts` on Vulkan at 1280x720 showed all four probes selecting BOTH_CROUCH1WALK for ticks 48 through 131, then recovering their original gait and stopping. Minimum sampled boot clearance during crouch remained negative for Outcast Luke (-1.80 units), Academy Luke with saber off (-3.82) and on (-2.52), and Academy staff Reborn (-3.22). Outcast Luke's two centered 64 ms samples over the lane traveled 1.17 and 12.04 units. Pose selection alone does not establish foot planting.
 
+The crouch follow-up derives a boot support envelope from the skinned IK reference pose, then projects the ankle-relative points along gravity. Rebuild the cache on restore. Both campaigns lift a supported crouching NPC's ankle only when the boot would penetrate. Player smoothing, arena rules and the pelvis target remain unchanged.
+
+On the same lane and Vulkan settings, ticks 56 through 131 now supply 605 valid support and skin samples out of 608 possible. Three misses remain unscored. Minimum clearances in the same actor order were 0.058, 0.036, 0.034 and 0.043 units. The stance still lasted exactly 84 ticks. Outcast Luke's centered 64 ms travel medians over the full lane were 1.17 and 1.21 units. Full-lane low windows still include penetration down to -3.53 on Luke outside the tested crouch interval. Keep ordinary gait, transitions, reverse travel and remote playback separate from this result.
+
 ## XC1 closure checks
 
 Track gait phase and ankle contact independently from sound. A remote start timestamp cannot prove a planted foot. Keep the operator eligibility test independent from the ordinary infantry duel gate. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).

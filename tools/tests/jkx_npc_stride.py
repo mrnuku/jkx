@@ -124,7 +124,7 @@ def measure(log, clip, speed, period, contacts=False):
         print(log.splitlines()[0])
         stance_windows([(int(frame.split()[0].split("=")[1]), frame) for frame in frames])
         for side in (1, 2):
-            gaps = [float(gap) for frame in frames[56:132:4] for gap in re.findall(
+            gaps = [float(gap) for frame in frames[56:132] for gap in re.findall(
                 rf"footPlacement actor=probe side={side} .*?support=1 skin=1 gap=(\S+)", frame)]
             assert gaps and min(gaps) >= 0, (side, gaps)
         return
