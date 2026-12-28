@@ -2646,9 +2646,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule a3d8a3866c7b90eb8797324151fdb291f9768667c978960435bc56841522bd89 -->
+<!-- XL schedule 17199d06602dedde6de3c9414e51d394527e7b261cc1f584873e9a2c0ec24edc -->
 
-XL0 found 123 actionable outcomes in 15 batches, 59 blocked and 117 inactive. The placement review covers 9,924 active JKX targets, including 499 scope conflicts. File reviews include 124 candidates, 397 mixed and 35 irregular files.
+XL0 found 123 actionable outcomes in 15 batches, 59 blocked and 117 inactive. The placement review covers 9,929 active JKX targets, including 499 scope conflicts. File reviews include 124 candidates, 397 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|

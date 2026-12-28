@@ -9555,6 +9555,8 @@ Native runner export covers 12 additional graphs at four Outcast and 37 Academy 
 
 ### XL424 Arena controls and NPC playback
 
+The native scene fixture accepted both controls documents and both settings pages. In the generated controls document, divide left, top, width and height by 1.5 to compare with the original 640 by 480 menu. Join each row to its converted controls_mp command and compare against the corresponding cvar item in assets1.pk3 under ui/jk2mp/controls.menu or ui/jamp/controls.menu. All 59 Outcast and 63 Academy binding rectangles matched. This checks geometry only. Font metrics, input capture and visual comparison remain live checks.
+
 Classic Play now opens the matching arena controls.menu in RmlUi. Outcast opens Weapons with eight tabs, Academy opens Movement with seven. Both use separate Force pages and MP Other commands. Session resolves localized captions, descriptions and native capture slots from the converted MP bank. Keep the game selected across Setup, Profile, Play, Escape and device calibration. Recheck both 640 by 480 layouts, capture, reversed choices, slider input and dirty video settings in Vulkan. General menu scripts remain partial.
 
 Academy MP PM_Weapon scales discharge intervals for Rage and recovery. Preserve guided attempts, grenade windup and burst spacing. A baton swing sounds even on a miss. CG_FireWeapon corresponds to server sound and PVS muzzle events on NPC fire, without replica discharge. Check two clients for one remote cue per shot and E11_LAUNCH at 2300 plus or minus 2 with damage 10, scoped pose, baton miss and no shot on a cancelled guided attempt. Profile credit waits for jkx_npc_replication.py.
