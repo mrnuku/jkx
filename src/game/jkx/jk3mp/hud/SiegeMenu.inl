@@ -1,3 +1,4 @@
+#include "SiegeMenu.h"
 #include "../../../../idlib/LangDict.h"
 #include "../Siege.h"
 #include "../SiegeClass.h"

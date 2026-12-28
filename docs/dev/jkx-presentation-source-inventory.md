@@ -9887,3 +9887,11 @@ Outcast 85f58467 and Academy d71d53e8 IN_JoyMove use a strict raw axis threshold
 In the 85f58467 SP Menu_Paint path the first positive paint already reveals all 30 datapad slot-one items (8 Force, 8 inventory, 6 mission, 8 weapons). No active SP orbit or delayed transition was found there. Both arena UI_NetSource_HandleKey and UI_NetFilter_HandleKey accept secondary activation in OpenJK. Keep native discovery, connection and modal ownership. The Academy saber popup moves one hilt, independently of the front-end panel animation.
 
 The Outcast score is a looping class-three sound on the menu music channel. The native converter binds the main.menu member from the JK2 archive independently of map selection. Sibling pages retain the stream. Switching to Academy or returning to the host restores the host score. Loading a map releases the channel. The campaign and arena cue paths remain independent of it.
+
+### XC11 Siege and list ownership
+
+The compiled Academy arena menu already included SiegeMenu.h through VoiceMenu.inl. SiegeMenu.inl now includes its own declarations for teamRequestMP_t and listCapture_t. In the fragment, clangd 23.1.7 recovered FocusSiegeActionJK3MP at lines 20–25 with its original body fingerprint. The compiled SysCmds.cpp diagnostics had no errors. Fragment-only diagnostics still lack the parent menu state and sound helper.
+
+Pointer hits and keyboard changes select a team action. Only a different valid action plays menuroam. Description scrolling, feed capture, labels and objective drawing remain inside the Academy menu. The shared thumb calculation in listCapture_t::Drag uses the 25-pixel end caps and clamps the first row. Storage.inl uses it in both campaigns, Rules.inl in both arenas and SiegeMenu.inl for Academy feeds. The list data, selection and repeat decisions stay with their respective callers. See e1b48b58e and fdd5374a6.
+
+The Release build staged module 4a424dfdd42b076d166229c0fb4d8a0238168b784ba8a86ba80d7f1ba85e3d87 matched the link output. Sixteen focused fixtures passed including the retained document, menu inventory, controls, ownership and native policy checks. This header change has no live menu credit.
