@@ -1426,3 +1426,7 @@ Academy MP PM_CheckWaterJump checks the lower obstruction and rejects any upper 
 ### XL417 Classic play and solo
 
 Academy quickgame.menu selects the arena before quickgame2.menu rules and QuickBots. StartMenuServer hands a validated local Academy session to SpawnServer_f. Local commands and bots remain active without binding a host socket or sending master heartbeats. Check Solo, exit and subsequent public hosting including engine reload. Outcast keeps its own host route.
+
+### XL418 Move demonstrations and effects
+
+Outcast SP env/tie_death and Academy SP env/rockfall_noshake dispatch through the native runner graph. Model particles submit the TIE body and wing on one trail and collision clock, or choose individual rock geometry and material. Use the Raven trace end for impact children. Check Artus Topside, Doom Detention, Yavin Canyon and T3 Rift after re-export for sparks, impact, bounce and sound. No matching MP map consumers identified. General emitter coverage remains partial.

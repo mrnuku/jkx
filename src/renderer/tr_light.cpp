@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "tr_local.h"
+#include "EnvironmentTexGen.h"
 #include "SurfaceVisibility.h"
 #include "Model_local.h"
 #include "ShadowMapClassification.h"
@@ -781,6 +782,49 @@ static idImage *R_GetPOTCorrectionImage( const shaderStage_t *stage ) {
 	}
 
 	return R_GetFirstLegacyProgrammableStageImage( stage->newStage );
+}
+
+// Academy's RB_CalcEnvironmentTexCoords followed by rotate and turb
+// needs the posed vertex and the eye in the same model space. A cube
+// transform cannot express the independent position-dependent offsets.
+static void R_EnvironmentTurbTexGen( drawSurf_t *surf ) {
+	const srfTriangles_t *tri = surf->geo;
+	if ( tri->numVerts <= 0 || !tri->verts ) {
+		return;
+	}
+	using namespace environmentTexGen;
+
+	struct waveTable_t {
+		float wave[ samples ];
+
+		waveTable_t( ) {
+			for ( int i = 0; i < samples; ++i ) {
+				wave[ i ] = idMath::Sin( DEG2RAD( i * 360.0f / ( samples - 1 ) ) );
+			}
+		}
+	};
+
+	static const waveTable_t table;
+	const int				*regs	   = surf->material->GetTexGenRegisters( );
+	const int				 angle	   = Index( -surf->shaderRegisters[ regs[ 0 ] ] * ( samples / 360.0f ) );
+	const float				 sine	   = table.wave[ angle ];
+	const float				 cosine	   = table.wave[ ( angle + samples / 4 ) & ( samples - 1 ) ];
+	const float				 amplitude = surf->shaderRegisters[ regs[ 1 ] ];
+	const float				 phase	   = surf->shaderRegisters[ regs[ 2 ] ] * samples;
+	idVec3					 eye;
+	R_GlobalPointToLocal( surf->space->modelMatrix, tr.viewDef->renderView.vieworg, eye );
+	OPENQ4_ALLOC16_SCRATCH( idVec2, coords, tri->numVerts );
+	for ( int i = 0; i < tri->numVerts; ++i ) {
+		const idDrawVert &v		 = tri->verts[ i ];
+		idVec3			  viewer = eye - v.xyz;
+		viewer.Normalize( );
+		const idVec3  reflected = v.normal * ( 2 * ( v.normal * viewer ) ) - viewer;
+		const coord_t uv		= Project( reflected.y, reflected.z, sine, cosine,
+										   amplitude * table.wave[ Index( v.xyz.x + v.xyz.z + phase ) ],
+										   amplitude * table.wave[ Index( v.xyz.y + phase ) ] );
+		coords[ i ].Set( uv.s, uv.t );
+	}
+	surf->dynamicTexCoords = vertexCache.AllocFrameTemp( coords, tri->numVerts * sizeof( idVec2 ) );
 }
 
 static void R_POTCorrectionTexGen( drawSurf_t *surf ) {
@@ -3567,6 +3611,9 @@ void R_FinalizeDrawSurf( drawSurf_t *drawSurf ) {
 			break;
 		case TG_POT_CORRECTION:
 			R_POTCorrectionTexGen( drawSurf );
+			break;
+		case TG_ENVIRONMENT_TURB:
+			R_EnvironmentTurbTexGen( drawSurf );
 			break;
 	}
 }

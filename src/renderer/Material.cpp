@@ -2469,6 +2469,13 @@ void idMaterial::ParseStage( idLexer &src, const textureRepeat_t trpDefault ) {
 				ts->texgen = TG_DIFFUSE_CUBE;
 			} else if ( !token.Icmp( "reflect" ) ) {
 				ts->texgen = TG_REFLECT_CUBE;
+			} else if ( !token.Icmp( "environmentTurb" ) ) {
+				ts->texgen			 = TG_ENVIRONMENT_TURB;
+				texGenRegisters[ 0 ] = ParseExpression( src ); // rotation, degrees
+				MatchToken( src, "," );
+				texGenRegisters[ 1 ] = ParseExpression( src ); // wave amplitude
+				MatchToken( src, "," );
+				texGenRegisters[ 2 ] = ParseExpression( src ); // wave phase, cycles
 			} else if ( !token.Icmp( "skybox" ) ) {
 				ts->texgen = TG_SKYBOX_CUBE;
 			} else if ( !token.Icmp( "skyCloud" ) ) {

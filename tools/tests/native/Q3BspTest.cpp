@@ -13,6 +13,7 @@
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3ArenaNPC.h"
+#include "src/game/jkx/jk3sp/ai/StudentColor.h"
 #include "N18DroidTest.inl"
 
 static_assert( jkx::CultistFlags( 2, 1 ) == 12 );
@@ -727,6 +728,26 @@ static idList<unsigned char> EntityFixture( const char *text, int length ) {
 }
 
 static void TestDuelistSpawners( ) {
+	const struct studentFixture_t {
+		const char *family;
+		int			count;
+		int			first;
+		int			last;
+	} palettes[] = { { "JEDI_HF", 8, 0xa53015, 0xd8a0ff },	{ "jedi_hm", 8, 0xfcf3b4, 0x8a0000 },
+					 { "jedi_kdm", 9, 0x5578ff, 0xa7caff }, { "jedi_rm", 9, 0x7f99ff, 0x8a8800 },
+					 { "jedi_tf", 6, 0xffeb64, 0xffffff },	{ "jedi_zf", 8, 0xcc1315, 0x259bb5 } };
+
+	for ( const studentFixture_t &expected : palettes ) {
+		const jkx::studentPalette_t *palette = jkx::StudentPaletteJK3SP( expected.family );
+		Check( palette && palette->count == expected.count, "student palette draw range" );
+		const jkx::studentColor_t &first = palette->colors[ 0 ];
+		const jkx::studentColor_t &last	 = palette->colors[ expected.count - 1 ];
+		Check( ( first.r << 16 | first.g << 8 | first.b ) == expected.first &&
+				   ( last.r << 16 | last.g << 8 | last.b ) == expected.last,
+			   "student palette endpoints" );
+	}
+	Check( !jkx::StudentPaletteJK3SP( "jedi_hf1" ) && !jkx::StudentPaletteJK3SP( "" ),
+		   "student palette requires a customRGBA family, not the NPC type" );
 	const char			  text[] = R"map(
 { classname worldspawn }
 { classname NPC_Reborn spawnflags 15 }

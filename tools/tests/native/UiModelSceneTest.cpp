@@ -540,6 +540,15 @@ static void ClassicRuntime( const char *path ) {
 				   runtime.Frame( view, .3 ) && at( "play-rule2-0", 40, 185 ) &&
 				   !runtime.CanActivateControl( "play-join", .3 ),
 			   "Rules replaces Play with the authored Force list" );
+		Check( runtime.SetState( { { "play.page", 5.0 },
+								   { "play.stance", 2.0 },
+								   { "play.body", std::string( "jedi_tf_model" ) },
+								   { "play.anim", std::string( "BOTH_ROLL_F" ) },
+								   { "play.skin", std::string( "jk3/jedi_tf/head_a1_torso_a1_lower_a1" ) } },
+								 error, .35 ) &&
+				   runtime.Frame( view, .35 ) && at( "play-character-frame", 285, 38 ) &&
+				   at( "play-stance2", 25, 77 ) && !runtime.CanActivateControl( "play-rule2-0", .35 ),
+			   "Moves replaces the Force list with the Academy character and stance panels" );
 		Check( runtime.SetState( { { "play.page", -1.0 }, { "play.leaving", true } }, error, .4 ) &&
 				   runtime.Frame( view, .4 ) && at( "play-stay", 59, 444 ) &&
 				   !runtime.CanActivateControl( "play-join", .4 ),

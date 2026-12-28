@@ -99,8 +99,8 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
              for kind in ("orbit", "pickup") for power in range(18)]
     gear = ["def/jk3mp_jetpack.def", "models/jk3/deployables/jetpack.md5mesh"] if title == "jk3" else []
     cues = [f"sound/{title}/deployables/{cue}.wav" for cue in ("medpac", "seeker", "goodsmall", "badsmall")]
-    bubble = [f"textures/{title}/deployables/sightbubble_{face}.tga" for face in ("px", "nx", "py", "ny", "pz", "nz")]
-    required = {model, f"textures/{title}/deployables/boonshell.jpg", *flags, *orbit, *gear, *cues, *bubble}
+    bubble = f"textures/{title}/deployables/chrome.jpg"
+    required = {model, f"textures/{title}/deployables/boonshell.jpg", *flags, *orbit, *gear, *cues, bubble}
     if required <= previous.keys():
         return
     label = f"{title}-deployables"
@@ -132,7 +132,10 @@ def publish_deployables(title, base, q4, runtime, profile, cache):
                         for path in (game / folder / title / "deployables").rglob("*") if path.is_file())
         if missing := required - set(keys):
             raise ValueError(f"Missing {title} deployable assets: {sorted(missing)}")
-        if not previous.keys() <= set(keys):
+        # Retire only the receipt-verified cube faces superseded by the retail 2D stage.
+        retired = {f"textures/{title}/deployables/sightbubble_{face}.tga"
+                   for face in ("px", "nx", "py", "ny", "pz", "nz")}
+        if not previous.keys() - retired <= set(keys):
             raise ValueError(f"Missing earlier {title} deployable assets")
         for key in keys:
             src, dest = game / key, installed / key

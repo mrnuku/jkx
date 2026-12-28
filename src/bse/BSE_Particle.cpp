@@ -950,7 +950,9 @@ bool rvParticle::RunPhysics(rvBSE* effect, rvSegmentTemplate* st, float time) {
 		pt->mRavenImpact && trace.c.material && ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT );
 	if ( pt->mNumImpactEffects > 0 && !suppress && bse->CanPlayRateLimited( EC_IMPACT_PARTICLES ) ) {
 		idVec3 impactPos = trace.endpos;
-		if (trm) {
+		// Raven's emitter starts the child at trace.endpos before testing
+		// kill-on-impact. Keep the swept box center, even for large hulls.
+		if ( trm && !pt->mRavenImpact ) {
 			const idVec3 motion = (destWorld - sourceWorld) * trace.fraction;
 			CalcImpactPoint(impactPos, trace.endpos, motion, trm->bounds, trace.c.normal);
 		}
@@ -1960,7 +1962,13 @@ static bool DrawRavenCylinder( const rvBSE *effect, const srfTriangles_t &source
 }
 
 bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const idMat3& view, srfTriangles_t* tri, float time, float override, const idVec3* preEvaluatedPos) {
-	if (!effect || !pt || !tri || !mModel || mModel->NumSurfaces() <= 0) {
+	return RenderSurface( effect, pt, view, tri, time, override, preEvaluatedPos, 0 );
+}
+
+bool rvModelParticle::RenderSurface( const rvBSE *effect, rvParticleTemplate *pt, const idMat3 &view,
+									 srfTriangles_t *tri, float time, float override, const idVec3 *preEvaluatedPos,
+									 int surface ) {
+	if ( !effect || !pt || !tri || !mModel || mModel->NumSurfaces( ) <= surface ) {
 		return false;
 	}
 
@@ -2012,7 +2020,7 @@ bool rvModelParticle::Render(const rvBSE* effect, rvParticleTemplate* pt, const 
 	float rotation[3] = { 0.0f, 0.0f, 0.0f };
 	EvaluateRotation(pt->mpRotateEnvelope, evalTime, mOneOverDuration, rotation);
 
-	const modelSurface_t* surf = mModel->Surface(0);
+	const modelSurface_t *surf = mModel->Surface( surface );
 	if (!surf || !surf->geometry) {
 		return false;
 	}

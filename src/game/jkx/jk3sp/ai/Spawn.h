@@ -1,4 +1,5 @@
 #pragma once
+#include "StudentColor.h"
 
 namespace jkx {
 // SP_worldspawn truncates distanceCull before and after the 70% scale.

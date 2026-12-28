@@ -279,7 +279,8 @@ typedef enum {
 	TG_SCREEN,			// screen aligned, for mirrorRenders and screen space temporaries
 	TG_SCREEN2,
 	TG_GLASSWARP,
-	TG_SKY_CLOUD			// projected 2D cloud layer on the sky direction stream
+	TG_SKY_CLOUD,		// projected 2D cloud layer on the sky direction stream
+	TG_ENVIRONMENT_TURB // rotated, turbulent 2D environment coordinates
 } texgen_t;
 
 typedef struct {

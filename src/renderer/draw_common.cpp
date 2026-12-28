@@ -13426,7 +13426,11 @@ void RB_STD_T_RenderShaderPasses( const drawSurf_t *surf ) {
 			resetTexCoords = false;
 		}
 
-		if ( pStage->texture.texgen == TG_POT_CORRECTION && surf->dynamicTexCoords != NULL ) {
+		if ( pStage->texture.texgen == TG_ENVIRONMENT_TURB && !surf->dynamicTexCoords ) {
+			continue;
+		}
+		if ( ( pStage->texture.texgen == TG_POT_CORRECTION || pStage->texture.texgen == TG_ENVIRONMENT_TURB ) &&
+			 surf->dynamicTexCoords != NULL ) {
 			glTexCoordPointer( 2, GL_FLOAT, 0, vertexCache.Position( surf->dynamicTexCoords ) );
 			resetTexCoords = true;
 		}

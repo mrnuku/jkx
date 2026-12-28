@@ -1335,6 +1335,7 @@ bool rvParticleTemplate::ParseDeathDomains(rvDeclEffect* effect, idParser* src) 
 }
 
 bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
+	bool	allSurfaces = false;
 	idToken token;
 
 	if (!src->ExpectTokenString("{")) {
@@ -1342,6 +1343,22 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 	}
 	while (src->ReadToken(&token)) {
 		if (token == "}") {
+			if ( allSurfaces ) {
+				// A single emitter drives the complete model, including its impact
+				// and trail. The extra slots are simultaneous, not birth choices.
+				if ( !IsRavenEmitter( ) || !mModel || mMaterialChoices != 1 || mModel->NumSurfaces( ) < 1 ||
+					 mModel->NumSurfaces( ) > 4 ) {
+					return false;
+				}
+				for ( int i = 1; i < mModel->NumSurfaces( ); ++i ) {
+					const modelSurface_t *surface = mModel->Surface( i );
+					if ( !surface || !surface->geometry || !surface->shader ) {
+						return false;
+					}
+					mAlternates[ i - 1 ] = surface->shader;
+					++mMaterialChoices;
+				}
+			}
 			if ( ( mSheetFrames && ( mMaterialChoices != ( mSheetRates[ 1 ] ? 2 : 1 ) * mSheetFrames ||
 									 GetTrailType( ) != TRAIL_NONE ) ) ||
 				 ( mMaterialChoices > 1 && ( !mMaterial || GetTrailType( ) == TRAIL_MOTION ) ) ||
@@ -1502,6 +1519,8 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 				 !openq4::bse::ValidCylinder( mRavenCylinder.x, mRavenCylinder.y, mRavenCylinder.z ) ) {
 				return false;
 			}
+		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenModelSurfaces" ) ) {
+			allSurfaces = true;
 		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenModel" ) ) {
 			if ( mMaterialChoices > 3 || !src->ReadToken( &token ) ) {
 				return false;
@@ -1903,7 +1922,8 @@ void  rvParticleTemplate::Finish()
 			// A burst can choose the larger mesh for every piece. Allocate
 			// against the full range of models, with each shader in its own slot.
 			for ( int i = 1; i < mMaterialChoices; ++i ) {
-				const srfTriangles_t *geo = mAlternateModels[ i - 1 ]->Surface( 0 )->geometry;
+				const srfTriangles_t *geo = DrawModelSurfaces( ) ? mModel->Surface( i )->geometry
+																 : mAlternateModels[ i - 1 ]->Surface( 0 )->geometry;
 				v3->mVertexCount		  = Max( v3->mVertexCount, geo->numVerts );
 				v3->mIndexCount			  = Max( v3->mIndexCount, geo->numIndexes );
 			}

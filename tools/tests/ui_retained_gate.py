@@ -824,6 +824,17 @@ static idStr Session_RetainedPlayerText(const char* text, int maxBytes, int) {
 static idStr Session_RetainedColoredText(const char* text, int maxBytes, int) {
     idStr out(text ? text : ""); out.CapLength(maxBytes); return out;
 }
+struct idMD5Anim {};
+struct DemoEdit {
+    idMD5Anim anim;
+    const idMD5Anim* ANIM_GetAnimFromEntityDef(const char* body, const char*) {
+        return !std::strcmp(body, "jedi_tf_model") ? &anim : nullptr;
+    }
+    int ANIM_GetLength(const idMD5Anim*) { return 450; }
+    int ANIM_GetNumFrames(const idMD5Anim*) { return 10; }
+} demoEdit;
+static DemoEdit* gameEdit = &demoEdit;
+struct idRandom { int RandomInt(int n) { CHECK(n==6); return 5; } };
 struct CampaignSoundWorld {
     std::vector<std::string> sounds;
     void PlayShaderDirectly(const char* shader) { sounds.push_back(shader); }
@@ -2084,6 +2095,9 @@ int main() {
         rules.Set("page4_0_icon", "test/item"); rules.Set("page4_0_iconrect", "40 75 32 64");
         if (academy) {
             rules.Set("page4_0_icon2", "test/second"); rules.Set("page4_0_iconrect2", "35 46 20 30");
+            vars["ui_char_model"]="jedi_tf"; vars["ui_char_skin_head"]="head_a1";
+            vars["ui_char_skin_torso"]="torso_a1"; vars["ui_char_skin_legs"]="lower_a1";
+            rules.Set("page5_0_count", "11");
             rules.Set("page5_initial", "2"); rules.Set("page5_2_count", "1");
             rules.Set("page5_2_text", "#str_91209607"); rules.Set("page5_2_0_text", "#str_91210915");
             rules.Set("page5_5_count", "2"); rules.Set("page5_5_1_text", "#str_91210909");
@@ -2121,9 +2135,22 @@ int main() {
             panel("select", 105); panel("select", 1);
             CHECK(state["play.stance"] == "5" && state["play.row1"] == "Bots" &&
                   state["play.selected"] == "1" && state["play.desc"] == "Select Bots");
+            CHECK(state["play.anim"]=="BOTH_JUMPATTACK7" && audio.sounds.back()=="jk3/moves_jump" &&
+                  state["play.skin"]=="jk3/jedi_tf/head_a1_torso_a1_lower_a1");
+            panel("select",100); panel("select",0);
+            CHECK(state["play.anim"]=="BOTH_FORCEJUMP1");
+            commonObject.time+=400; s.UpdateRetainedMultiplayerPage(); CHECK(state["play.anim"]=="BOTH_FORCEJUMP1");
+            commonObject.time++; s.UpdateRetainedMultiplayerPage(); CHECK(state["play.anim"]=="BOTH_FORCEINAIR1");
+            commonObject.time+=401; s.UpdateRetainedMultiplayerPage(); CHECK(state["play.anim"]=="BOTH_FORCELAND1");
+            commonObject.time+=401; s.UpdateRetainedMultiplayerPage(); CHECK(state["play.anim"]=="BOTH_RUN1");
+            panel("select",10); CHECK(state["play.anim"]=="BOTH_KNOCKDOWN1");
+            commonObject.time+=401; s.UpdateRetainedMultiplayerPage();
+            CHECK(state["play.anim"]=="BOTH_GETUP_BROLL_R" && audio.sounds.back()=="jk3/moves_roll");
             panel("select", 102);
             CHECK(state["play.row1"].empty() && state["play.desc"].empty() && state["play.selected"] == "-1");
-            panel("rules"); CHECK(state["play.type2"].empty());
+            CHECK(state["play.anim"]=="BOTH_STAND2" && !page->State().GetInt("play.deadline"));
+            panel("select",0); CHECK(audio.sounds.back()=="jk3/moves_saber6");
+            panel("rules"); CHECK(state["play.type2"].empty() && state["play.body"].empty());
         }
         panel("confirm"); CHECK(!commonObject.quits && !s.exits);
         panel("exit");

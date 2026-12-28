@@ -236,7 +236,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				// Academy small_electricity supplies bounce in descending order.
 				idSwap( stage.intensity[ 0 ], stage.intensity[ 1 ] );
 			}
-		} else if ( ( sprite || stage.tail || stage.light ) && !key.Icmp( "spawnFlags" ) ) {
+		} else if ( ( sprite || stage.tail || stage.light || stage.model ) && !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				stage.pairedTint |= !flag.Icmp( "rgbComponentInterpolation" );

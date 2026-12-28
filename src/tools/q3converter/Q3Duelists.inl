@@ -152,6 +152,7 @@ static bool DeflectVoice( assetSet_t &assets, idDict &profile, idDict &speakers,
 static void DuelistDefinition( const char *role, const idStr &mesh, const idDict &profile, idStr &out,
 							   const idStr *droidHand = NULL, const idStr *swordTag = NULL ) {
 	out += va( "entityDef academy_%s\n{\n", role );
+	StudentColorField( profile, out );
 	if ( profile.FindKey( "saberLockDistanceOffset" ) ) {
 		out += va( "\"saberLockDistanceOffset\" \"%s\"\n", profile.GetString( "saberLockDistanceOffset" ) );
 	}

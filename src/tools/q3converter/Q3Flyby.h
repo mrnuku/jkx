@@ -11,6 +11,18 @@ enum flybyKind_t {
 	FLYBY_ESCORT
 };
 
+// ravenEmitter uses a fixed native trace cube. Reject asymmetric or
+// randomized boxes instead of silently tracing a different volume.
+constexpr bool RunnerTraceCube( const float ( &mins )[ 6 ], const float ( &maxs )[ 6 ] ) {
+	const float half = maxs[ 0 ];
+	for ( int i = 0; i < 6; ++i ) {
+		if ( mins[ i ] != -half || maxs[ i ] != half ) {
+			return false;
+		}
+	}
+	return half > 0 && half <= 128;
+}
+
 // One sound slot can represent a silent or audible pulse. Repeated
 // simultaneous voices require independent channels.
 constexpr bool RunnerSoundPulse( float low, float high ) {

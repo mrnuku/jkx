@@ -1524,7 +1524,8 @@ static void RB_GLESD3_T_RenderShaderPasses( const drawSurf_t *surf ) {
 		const bool isCubeTexgen = pStage->texture.texgen != TG_EXPLICIT
 				&& GLESD3_CubeTexgenProgramId( shader, pStage->texture.texgen,
 						&unusedBumpStage ) != GLESD3_PROGRAM_COUNT;
-		if ( pStage->texture.texgen != TG_EXPLICIT && !isCubeTexgen ) {
+		const bool dynamicST = pStage->texture.texgen == TG_ENVIRONMENT_TURB && surf->dynamicTexCoords;
+		if ( pStage->texture.texgen != TG_EXPLICIT && !isCubeTexgen && !dynamicST ) {
 			GLESD3_RecordSkip( GLESD3_SKIP_TEXGEN, shader );
 			continue;
 		}
@@ -1627,7 +1628,16 @@ static void RB_GLESD3_T_RenderShaderPasses( const drawSurf_t *surf ) {
 		}
 
 		GLESD3_StepError( "uniforms", shader );
+		if ( dynamicST ) {
+			glVertexAttribPointer( GLESD3_ATTR_TEXCOORD, 2, GL_FLOAT, GL_FALSE, 0,
+								   vertexCache.Position( surf->dynamicTexCoords ) );
+		}
 		R_GLESD3_DrawElements( tri );
+		if ( dynamicST ) {
+			const void *ambient = vertexCache.Position( tri->ambientCache );
+			glVertexAttribPointer( GLESD3_ATTR_TEXCOORD, 2, GL_FLOAT, GL_FALSE, sizeof( idDrawVert ),
+								   RB_DrawVertAttributePointer( ambient, offsetof( idDrawVert, st ) ) );
+		}
 		GLESD3_StepError( "drawElements", shader );
 
 		// r_glesD3Report 3: name every material stage this pass draws, with the

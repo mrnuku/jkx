@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Academy’s Classic multiplayer Rules menu demonstrates moves with your selected character. Updated asset conversion restores Academy student colors, shield ripples and moving debris effects.
 - Classic multiplayer brings back the original Play and Rules layouts and Academy’s offline Solo setup. Refresh Classic controls for the new labels.
 - Classic multiplayer now opens Create Server with the layout for your selected game. Refresh Classic controls for the new labels. View opens the extended settings.
 - Academy multiplayer speeders can jump out of water at ledges.

@@ -1140,6 +1140,13 @@ void rvSegment::Render(rvBSE* effect, const renderEffect_s* owner, idRenderModel
 			break;
 		}
 		if (drew) {
+			if ( pt->DrawModelSurfaces( ) ) {
+				for ( int slot = 1; slot < choices; ++slot ) {
+					srfTriangles_t *part = model->Surface( mSurfaceIndex + slot )->geometry;
+					static_cast<rvModelParticle *>( p )->RenderSurface( effect, pt, view, part, time, 1.0f,
+																		preEvaluatedPos, slot );
+				}
+			}
 			if ( sheet.first >= 0 ) {
 				// explosion1_a waves alpha and keeps the sprite tint. The
 				// additive variants use the wave itself for rgbGen.

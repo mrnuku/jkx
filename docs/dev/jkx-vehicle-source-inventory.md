@@ -1501,3 +1501,7 @@ Academy MP PM_CheckWaterJump checks the lower obstruction and rejects any upper 
 ### XL417 Classic play and solo
 
 Academy MP g_vehicles.c section damage requests falling1 once on first fighter section destruction. Check repeated hits and pilot attribution remotely. RMG terrain still lacks a producer in the arena converter. Compare g_misc.c SP_terrain with the OpenJK removal before qualifying terrain impacts.
+
+### XL418 Move demonstrations and effects
+
+The Academy arena shield and attached droid keep the replicated hit deadline and blend factors. Replace the first-stage reflection cube with p_shield on view-relative environment coordinates rotated 200 degrees per second before the position-dependent 0.3 amplitude, 0.6 cycle wave. The same texgen applies to both MP sightbubble chrome passes. Check regenerated materials at grazing angles on Vulkan and GL. Detached limbs and DEADFLOP remain independent.

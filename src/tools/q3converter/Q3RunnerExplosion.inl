@@ -201,6 +201,80 @@ static bool FlybyExplosion( flybyMedia_t &media, const char *base, bool breakSou
 	return true;
 }
 
+static bool ExportMovingRunner( const char *base, assetSet_t &assets, const idStr &root, const char *path,
+								uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
+	const bool	  rock	= outputNamespace.academy;
+	const idStr	  name	= "effects/" + root;
+	runnerStage_t stages[ 3 ], child[ 3 ];
+	int			  count;
+	if ( !ReadRunnerGraph( assets, idStr( "effects/" ) + path + ".efx", stages, count, work, true, false, true ) ||
+		 count != ( rock ? 3 : 1 ) || !stages[ 0 ].model || !stages[ 0 ].physics || !stages[ 0 ].impactKills ||
+		 stages[ 0 ].impactFx.Icmp( rock ? "env/rock_smash" : "fighter_explosion2" ) ||
+		 stages[ 0 ].refCount != ( rock ? 3 : 1 ) ) {
+		return false;
+	}
+	const runnerStage_t &first = stages[ 0 ];
+	if ( rock ) {
+		if ( !stages[ 1 ].model || !stages[ 1 ].physics || stages[ 1 ].impactKills || stages[ 1 ].refCount != 3 ||
+			 !stages[ 2 ].sound || !first.cheapOrigin || !stages[ 1 ].cheapOrigin ) {
+			return false;
+		}
+	} else if ( !first.emits || first.emitFx.Icmp( "env/tie_fire" ) || !FlybyExplosion( media, base, false ) ) {
+		return false;
+	}
+	for ( int i = 0; i < first.refCount; ++i ) {
+		if ( ( rock && first.refs[ i ].Icmp( stages[ 1 ].refs[ i ] ) ) ||
+			 !ExportStaticMd3( base, first.refs[ i ], NULL, &owned, NULL, NULL, true ) ) {
+			return false;
+		}
+	}
+	const idStr &graph = rock ? first.impactFx : first.emitFx;
+	if ( !ReadRunnerGraph( assets, "effects/" + graph + ".efx", child, count, work, true, false, true ) || count != 3 ||
+		 child[ 0 ].sound != rock || child[ 1 ].tail == rock ) {
+		return false;
+	}
+	idDict images;
+	media.effects += "effect " + name + ( rock ? "_break" : "_trail" ) + "\n{\nsize 1024\n";
+	for ( int i = 0; i < count; ++i ) {
+		// The rock chips specify absoluteVel with zero authored acceleration.
+		// Gravity remains a separate world-Z term in either frame.
+		if ( child[ i ].absoluteVelocity && !child[ i ].absoluteAccel ) {
+			for ( float value : child[ i ].acceleration ) {
+				if ( value != 0 ) {
+					return false;
+				}
+			}
+			child[ i ].absoluteAccel = true;
+		}
+		if ( child[ i ].sound ? !RunnerExplosionSound( media, child[ i ], i, false )
+							  : !RunnerExplosionParticle( media, child[ i ], i, images, false, "_child" ) ) {
+			return false;
+		}
+	}
+	media.effects += "}\neffect " + name + va( "\n{\nsize %g\n", rock ? 2048.0f : 16384.0f );
+	idStr binding;
+	if ( !rock ) {
+		const float half = first.maxs[ 0 ];
+		if ( !RunnerTraceCube( first.mins, first.maxs ) ) {
+			return false;
+		}
+		binding = va( "ravenModelSurfaces ravenEmitter %g %g,%g %g,%g \"%s_trail\"\n", half, first.density[ 0 ],
+					  first.density[ 1 ], first.variance[ 0 ], first.variance[ 1 ], name.c_str( ) );
+	}
+	binding += "impact { remove 1 effect \"" + name + "_break\" }\n";
+	RotorPrimitive( media.effects, first, 0, first.refs[ 0 ], false, binding );
+	if ( rock ) {
+		// Only the first burst shatters. The second continues after impact.
+		RotorPrimitive( media.effects, stages[ 1 ], 1, stages[ 1 ].refs[ 0 ], false );
+		if ( !RunnerExplosionSound( media, stages[ 2 ], 2, false ) ) {
+			return false;
+		}
+	}
+	media.effects += "}\n";
+	return media.Publish( true );
+}
+
 static bool BomberEffects( flybyMedia_t &media, int &repeatDelay ) {
 	runnerStage_t falling[ 2 ];
 	runnerStage_t stages[ 7 ];

@@ -22,6 +22,7 @@
 #include "../../framework/GameDirPolicy.h"
 #include "Q3Icarus.h"
 #include "Q3ScriptClips.h"
+#include "../../game/jkx/jk3sp/ai/StudentColor.h"
 #include "../../game/jkx/jk3sp/script/MissionFailure.h"
 #include "Q3Skeletal.h"
 #include "Q3Combat.h"
@@ -1471,9 +1472,15 @@ static bool BindWampaVictim( idStr &out, const idDict &library ) {
 	return true;
 }
 
+static void StudentColorField( const idDict &profile, idStr &out ) {
+	if ( const jkx::studentPalette_t *palette = jkx::StudentPaletteJK3SP( profile.GetString( "customRGBA" ) ) ) {
+		out += va( "\"customRGBA\" \"%s\"\n", palette->family );
+	}
+}
+
 bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &out, const castLibrary_t *scene = NULL,
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
-			const char *armoredAttack = "BOTH_ATTACK1", const char *eventModel = "" ) {
+			const char *armoredAttack = "BOTH_ATTACK1", const char *eventModel = "", const idDict *student = NULL ) {
 	const bool	cinematic = scene != NULL;
 	const bool	duelist	  = actor.Find( "duelist_" ) == 0 || role.Find( "duelist_" ) == 0;
 	const idStr gait	  = scene ? scene->settings.GetString( "gait" ) : "";
@@ -1630,6 +1637,9 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		}
 		out += "}\nentityDef " + role + "\n{\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n\"model\" \"" + role +
 			   "_model\"\n";
+		if ( student ) {
+			StudentColorField( *student, out );
+		}
 		out += "\"health\" \"100\"\n"
 			   "\"team\" \"0\"\n"
 			   "\"cinematic\" \"1\"\n"
@@ -3030,12 +3040,19 @@ static bool WriteCastModels( assetSet_t &assets, idStr &out, castLibrary_t &scen
 		}
 		out += va( "entityDef %sjedi\n{\n\"spawn_variants\" \"%d\"\n}\n", prefix.c_str( ), variants );
 	}
+	idList<assetReference_t> sources;
 	if ( students ) {
+		if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
+			return false;
+		}
 		StudentSpawner( out, prefix );
 	}
 	for ( int i = 1; i <= students; ++i ) {
 		const idStr suffix = va( "%d", i );
-		if ( !Actor( assets, prefix + "student_" + suffix, studentPrefix + suffix, out, &scene ) ) {
+		idDict		profile;
+		if ( !ReadActorProfile( assets, sources, StudentProfile( i - 1 ), profile ) ||
+			 !Actor( assets, prefix + "student_" + suffix, studentPrefix + suffix, out, &scene, NULL, false, false,
+					 "BOTH_ATTACK1", "", &profile ) ) {
 			return false;
 		}
 	}
@@ -3351,19 +3368,22 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 		if ( !idGameDirPolicy::IsPortableSegment( role ) || !idGameDirPolicy::IsPortableSegment( name ) ) {
 			return false;
 		}
+		idDict profile;
+		if ( students && !plan && !ReadActorProfile( assets, sources, role, profile ) ) {
+			return false;
+		}
 		if ( plan ) {
 			if ( !shared && !SkinJob( assets, sources, role, name, out ) ) {
 				return false;
 			}
-		} else if ( !Actor( assets, name, shared ? role : name, out, &scene ) ) {
+		} else if ( !Actor( assets, name, shared ? role : name, out, &scene, NULL, false, false, "BOTH_ATTACK1", "",
+							students ? &profile : NULL ) ) {
 			common->Warning( "jkxQ3Convert: failed to bind %s", name.c_str( ) );
 			return false;
 		} else if ( students ) {
 			// A scripted cast member and a combat student use the same skin
 			// and skeleton, but only the latter has combat poses and NPC gaits.
-			idDict profile;
-			if ( !ReadActorProfile( assets, sources, role, profile ) ||
-				 !DeflectVoice( assets, profile, speakers, shaders ) ) {
+			if ( !DeflectVoice( assets, profile, speakers, shaders ) ) {
 				return false;
 			}
 			idDict gaits;

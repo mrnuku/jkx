@@ -869,6 +869,13 @@ void jkxNPC::Spawn( ) {
 		return;
 	}
 	if ( variant == jkx::gameVariant_t::JK2SP || variant == jkx::gameVariant_t::JK3SP ) {
+		if ( variant == jkx::gameVariant_t::JK3SP && spawnArgs.FindKey( "customRGBA" ) ) {
+			const jkx::studentPalette_t *palette = jkx::StudentPaletteJK3SP( spawnArgs.GetString( "customRGBA" ) );
+			if ( palette ) {
+				const jkx::studentColor_t &color = palette->colors[ gameLocal.random.RandomInt( palette->count ) ];
+				SetColor( color.r / 255.0f, color.g / 255.0f, color.b / 255.0f );
+			}
+		}
 		// SP_NPC_spawner supplies a fallback before the NPC profile can override it.
 		if ( variant == jkx::gameVariant_t::JK2SP && !spawnArgs.FindKey( "fullName" ) ) {
 			const char *name = spawnArgs.GetString( "npc_map_fullname" );

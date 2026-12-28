@@ -360,6 +360,7 @@ typedef struct vkPipelineTarget_s {
 typedef struct vkGuiPipeline_s {
 	int				stateBits;		// GLS blend + per-channel write masks
 	bool			separateColor;	// tightly-packed RGBA8 stream on binding 1
+	bool			   dynamicST;	   // generated 2D coordinates on binding 2
 	bool			alphaToCoverage;	// multisampled targets only
 	vkPipelineTarget_t target;
 	VkPipeline		pipeline;
@@ -2631,7 +2632,7 @@ static bool VK_Exec_UseAlphaToCoverage( const idMaterial *shader ) {
 		&& VK_Exec_CurrentPipelineTarget().samples != VK_SAMPLE_COUNT_1_BIT;
 }
 
-static VkPipeline VK_GuiExecutor_GetPipeline( int stateBits, bool separateColor = false ) {
+static VkPipeline VK_GuiExecutor_GetPipeline( int stateBits, bool separateColor = false, bool dynamicST = false ) {
 	const int pipelineBits = stateBits & ( GLS_ALPHA_COVERAGE | GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS
 			| GLS_COLORMASK | GLS_ALPHAMASK );
 	const vkPipelineTarget_t target = VK_Exec_CurrentPipelineTarget();
@@ -2640,18 +2641,16 @@ static VkPipeline VK_GuiExecutor_GetPipeline( int stateBits, bool separateColor 
 
 	if ( vkExec.lastPipelineMRU >= 0 && vkExec.lastPipelineMRU < vkExec.numPipelines ) {
 		const vkGuiPipeline_t &mru = vkExec.pipelines[ vkExec.lastPipelineMRU ];
-		if ( mru.stateBits == pipelineBits && mru.separateColor == separateColor
-				&& mru.alphaToCoverage == alphaToCoverage
-				&& VK_Exec_PipelineTargetsMatch( mru.target, target ) ) {
+		if ( mru.stateBits == pipelineBits && mru.separateColor == separateColor && mru.dynamicST == dynamicST &&
+			 mru.alphaToCoverage == alphaToCoverage && VK_Exec_PipelineTargetsMatch( mru.target, target ) ) {
 			return mru.pipeline;
 		}
 	}
 
 	for ( int i = 0; i < vkExec.numPipelines; i++ ) {
-		if ( vkExec.pipelines[ i ].stateBits == pipelineBits
-				&& vkExec.pipelines[ i ].separateColor == separateColor
-				&& vkExec.pipelines[ i ].alphaToCoverage == alphaToCoverage
-				&& VK_Exec_PipelineTargetsMatch( vkExec.pipelines[ i ].target, target ) ) {
+		if ( vkExec.pipelines[ i ].stateBits == pipelineBits && vkExec.pipelines[ i ].separateColor == separateColor &&
+			 vkExec.pipelines[ i ].dynamicST == dynamicST && vkExec.pipelines[ i ].alphaToCoverage == alphaToCoverage &&
+			 VK_Exec_PipelineTargetsMatch( vkExec.pipelines[ i ].target, target ) ) {
 			vkExec.lastPipelineMRU = i;
 			return vkExec.pipelines[ i ].pipeline;
 		}
@@ -2667,7 +2666,7 @@ static VkPipeline VK_GuiExecutor_GetPipeline( int stateBits, bool separateColor 
 	}
 
 	// idDrawVert: xyz@0, color ubyte4@12, st@56 (64-byte stride)
-	VkVertexInputBindingDescription bindings[ 2 ];
+	VkVertexInputBindingDescription bindings[ 3 ];
 	memset( bindings, 0, sizeof( bindings ) );
 	bindings[ 0 ].binding = 0;
 	bindings[ 0 ].stride = sizeof( idDrawVert );
@@ -2675,6 +2674,12 @@ static VkPipeline VK_GuiExecutor_GetPipeline( int stateBits, bool separateColor 
 	bindings[ 1 ].binding = 1;
 	bindings[ 1 ].stride = 4;
 	bindings[ 1 ].inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+	int bindingCount		= separateColor ? 2 : 1;
+	if ( dynamicST ) {
+		bindings[ bindingCount ].binding	 = 2;
+		bindings[ bindingCount ].stride		 = sizeof( idVec2 );
+		bindings[ bindingCount++ ].inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+	}
 
 	VkVertexInputAttributeDescription attrs[ 3 ];
 	memset( attrs, 0, sizeof( attrs ) );
@@ -2687,12 +2692,13 @@ static VkPipeline VK_GuiExecutor_GetPipeline( int stateBits, bool separateColor 
 	attrs[ 1 ].offset = separateColor ? 0 : 12;
 	attrs[ 2 ].location = 2;
 	attrs[ 2 ].format = VK_FORMAT_R32G32_SFLOAT;
-	attrs[ 2 ].offset = 56;
+	attrs[ 2 ].binding	= dynamicST ? 2 : 0;
+	attrs[ 2 ].offset	= dynamicST ? 0 : 56;
 
 	VkPipelineVertexInputStateCreateInfo vertexInput;
 	memset( &vertexInput, 0, sizeof( vertexInput ) );
 	vertexInput.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-	vertexInput.vertexBindingDescriptionCount = separateColor ? 2 : 1;
+	vertexInput.vertexBindingDescriptionCount	= bindingCount;
 	vertexInput.pVertexBindingDescriptions = bindings;
 	vertexInput.vertexAttributeDescriptionCount = 3;
 	vertexInput.pVertexAttributeDescriptions = attrs;
@@ -2715,6 +2721,7 @@ static VkPipeline VK_GuiExecutor_GetPipeline( int stateBits, bool separateColor 
 	}
 	vkExec.pipelines[ vkExec.numPipelines ].stateBits = pipelineBits;
 	vkExec.pipelines[ vkExec.numPipelines ].separateColor = separateColor;
+	vkExec.pipelines[ vkExec.numPipelines ].dynamicST		= dynamicST;
 	vkExec.pipelines[ vkExec.numPipelines ].alphaToCoverage = alphaToCoverage;
 	vkExec.pipelines[ vkExec.numPipelines ].target = target;
 	vkExec.pipelines[ vkExec.numPipelines ].pipeline = pipeline;
@@ -16889,7 +16896,10 @@ static bool VK_Exec_BindAuthoredTexGen( const drawSurf_t *drawSurf,
 		texCoordSource = 2;
 		return true;
 	}
-	if ( texgen == TG_POT_CORRECTION && drawSurf->dynamicTexCoords != NULL ) {
+	if ( texgen == TG_ENVIRONMENT_TURB && !drawSurf->dynamicTexCoords ) {
+		return false;
+	}
+	if ( ( texgen == TG_POT_CORRECTION || texgen == TG_ENVIRONMENT_TURB ) && drawSurf->dynamicTexCoords != NULL ) {
 		const void *potCoords = vertexCache.Position( drawSurf->dynamicTexCoords );
 		const int slot = vkExec.frameSlot;
 		const int potOffset = VK_Ring_Alloc( vkExec.vertexRings[ slot ], potCoords,
@@ -18472,8 +18482,9 @@ static void VK_Exec_DrawAmbientStages( const viewDef_t *viewDef, const drawSurf_
 				continue;
 			}
 		}
-		if ( worldDepthState && texgen != TG_EXPLICIT && texgen != TG_POT_CORRECTION
-				&& !cubeStage && !cloudStage && !reflectStage && !screenStage && !glassStage ) {
+		const bool dynamicST = texgen == TG_ENVIRONMENT_TURB;
+		if ( worldDepthState && texgen != TG_EXPLICIT && texgen != TG_POT_CORRECTION && !dynamicST && !cubeStage &&
+			 !cloudStage && !reflectStage && !screenStage && !glassStage ) {
 			continue;
 		}
 		if ( skyDirection && drawSurf->dynamicTexCoords == NULL ) {
@@ -19025,7 +19036,11 @@ static void VK_Exec_DrawAmbientStages( const viewDef_t *viewDef, const drawSurf_
 				stageDrawStateBits = ( stageDrawStateBits & ~( GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS ) )
 					| GLS_SRCBLEND_DST_COLOR | GLS_DSTBLEND_ONE;
 			}
-			pipeline = VK_GuiExecutor_GetPipeline( stageDrawStateBits, bakedDecalStageColor );
+			int source = 0;
+			if ( dynamicST && !VK_Exec_BindAuthoredTexGen( drawSurf, tri, pStage, source ) ) {
+				continue;
+			}
+			pipeline = VK_GuiExecutor_GetPipeline( stageDrawStateBits, bakedDecalStageColor, dynamicST );
 		}
 		if ( pipeline == VK_NULL_HANDLE ) {
 			continue;

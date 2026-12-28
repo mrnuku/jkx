@@ -11235,6 +11235,15 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 		} else {
 			gui->SetStateInt( "play.page", -1 );
 		}
+		if ( academy && gui->State( ).GetInt( "play.page" ) == 5 ) {
+			const char *cue = Session_ArenaDemo( gui, false );
+			if ( menuSoundWorld && cue ) {
+				menuSoundWorld->PlayShaderDirectly( cue );
+			}
+		} else {
+			gui->SetStateInt( "play.deadline", 0 );
+			gui->SetStateString( "play.body", "" );
+		}
 		gui->StateChanged( common->GetPresentationTime( ) );
 		return;
 	}
@@ -12115,6 +12124,17 @@ Anything else taking the screen first abandons it.
 */
 void idSessionLocal::UpdateRetainedMultiplayerPage() {
 #ifndef ID_DEDICATED
+	if ( guiRetainedMpPage && guiActive == guiRetainedMpPage && guiActive->State( ).GetInt( "play.page" ) == 5 &&
+		 guiActive->State( ).GetBool( "play.academy" ) && guiActive->State( ).GetBool( "play.classic" ) ) {
+		const int deadline = guiActive->State( ).GetInt( "play.deadline" );
+		if ( deadline && common->GetPresentationTime( ) > deadline ) {
+			const char *cue = Session_ArenaDemo( guiActive, true );
+			if ( menuSoundWorld && cue ) {
+				menuSoundWorld->PlayShaderDirectly( cue );
+			}
+			guiActive->StateChanged( common->GetPresentationTime( ) );
+		}
+	}
 	if ( guiRetainedMpPage && guiActive == guiRetainedMpPage && guiRetainedMpPage->State().GetBool("setup.open") ) {
 		if ( UI_RetainedViewFailed(guiRetainedMpPage) || !PublishRetainedPlayerSetup(guiRetainedMpPage) ) {
 			// A native preview that cannot present hands this exact edit flow

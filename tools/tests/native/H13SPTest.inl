@@ -2,6 +2,14 @@
 #include "../../../src/game/jkx/jk3mp/vehicle/Effects.h"
 #include "../../../src/game/jkx/jk3mp/vehicle/Ground.h"
 #include "../../../src/game/jkx/jk3/vehicle/Fighter.h"
+#include "../../../src/renderer/EnvironmentTexGen.h"
+
+static_assert( environmentTexGen::Index( -0.9f ) == 0 && environmentTexGen::Index( -1.1f ) == 1023 );
+static_assert( environmentTexGen::Index( 1024.5f ) == 0 );
+static_assert( environmentTexGen::Project( 1, 0, 0, 1, 0, 0 ).s == 1 );
+static_assert( environmentTexGen::Project( 0, 1, 0, 1, 0, 0 ).t == 0 );
+static_assert( environmentTexGen::Project( 1, 0, -1, 0, 0.25f, 0.125f ).s == 0.75f );
+static_assert( environmentTexGen::Project( 1, 0, -1, 0, 0.25f, 0.125f ).t == 0.125f );
 
 static_assert( jkx::PilotCrashVoiceJK3MP( 0, 0x32, true ) );
 static_assert( !jkx::PilotCrashVoiceJK3MP( 0x32, 0x3f, true ) );

@@ -80,9 +80,9 @@ def classic_play(doc, stock, returns):
                         ("menu_side_text_right", (480, 0, 160, 480)), ("main_background", (0, 0, 640, 480)),
                         ("jediacademy", (107, 8, 428, 112)), ("menu_boxes_left", (0, 50, 320, 160)),
                         ("menu_boxes_right", (320, 50, 320, 160))):
-        art(shader, shader, box, _and(academy, _not(moves)), "jk3")
+        art(shader, shader, box, _and(academy, _not(moves)) if shader in ("jediacademy", "menu_boxes_right") else academy, "jk3")
     art("heading-glow", "menu_buttonback", (150, 162, 340, 20), _and(academy, playing), "jk3")
-    put(group("play-moves-bg", {**FULL, "background-color": colour([0, 0, .24, 1])}, []), moves)
+
 
     def ink(name, value, props, size=17, tint=(1, 1, 1, 1), align="center"):
         node = label(name, PLACEHOLDER, {**props, **typeface("profont", size, size+4, list(tint)),
@@ -137,6 +137,31 @@ def classic_play(doc, stock, returns):
     button("back", caption(23), "playBack", (245,444,130,24), (59,444,130,24), _not(leaving))
     button("exit", caption(8), click("exit"), (115,444,130,24), (255,444,130,24), _not(leaving), caption(9))
 
+    for field in ("body", "anim", "skin", "typesTitle", "movesTitle"):
+        doc.state["play."+field] = {"type": "string", "initial": ""}
+    for i in range(3):
+        doc.state[f"play.tint{i}"] = {"type": "number", "initial": 1}
+    doc.state["play.deadline"] = {"type": "number", "initial": 0}
+    art("moves-heading-band", "menu_blendbox", (100, 5, 440, 24), moves, "jk3")
+    put(ink("play-moves-title", _s("play.heading"), rect(100, 5, 440, 24), 21), moves)
+    for tag, box in (("types", (25, 47, 255, 23)), ("moves", (26, 110, 253, 23))):
+        put(group("play-"+tag+"-band", {**rect(*box), "background-color": colour([.66, .66, 1, .25])},
+                  [ink("play-"+tag+"-caption", _s("play."+tag+"Title"), absolute(left=0, right=0, top=5,
+                         bottom=0), 18)]), moves)
+    for tag, box in (("types", (24, 68, 255, 30)), ("character", (285, 38, 330, 370))):
+        put(group("play-"+tag+"-frame", {**rect(*box), "box-sizing": keyword("border-box"),
+                  "border-color": colour([.66, .66, 1, 1]), "border-width": length(1.5),
+                  "pointer-events": keyword("none")}, []), moves)
+    demo = {"id": "play-character", "type": "model",
+            "properties": {**rect(295, -30, 300, 340), "pointer-events": keyword("none")},
+            "scene": {"parts": [{"model": _s("play.body"), "skin": _s("play.skin"),
+                                 "anim": _s("play.anim"), "animClass": _s("play.body")}],
+                      "tint": [_s(f"play.tint{i}") for i in range(3)], "rotationSpeed": 50,
+                      "rotation": [0, 180, 0], "fov": 50, "origin": [0, 0, -17.5],
+                      "camera": [-20 / .268, 0, 0],
+                      "lights": [{"origin": [-64, -48, 48], "colour": [.85, .85, .85]},
+                                 {"origin": [-40, 72, 80], "colour": [.65, .65, .65]}]}}
+    put(demo, _and(moves, _ne(_s("play.body"), "")))
     for i in range(5):
         button(f"chapter{i}", _s(f"play.row{i}"), click("select", i), (275,210+i*40,200,30), (225,190+i*40,190,40),
                _and(_eq(page, 0), _ne(_s(f"play.row{i}"), "")), _s(f"play.hint{i}"))

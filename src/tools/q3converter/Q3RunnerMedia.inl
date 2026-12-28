@@ -403,7 +403,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		GENERATOR_RINGS,
 		VBOLT,
 		POOL,
-		DROID_EXPLOSION
+		DROID_EXPLOSION,
+		MOVING_MODEL
 	};
 
 	struct entry_t {
@@ -490,7 +491,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/kejim_bolts", ARC, true, false, true },
 												{ "env/small_electricity", ARC, true, true, true },
 												{ "env/small_electricity2", ARC, false, true, true },
-												{ "env/beam", BEAM_TRAIL, true, false, true } };
+												{ "env/beam", BEAM_TRAIL, true, false, true },
+												{ "env/tie_death", MOVING_MODEL, true, false, true },
+												{ "env/rockfall_noshake", MOVING_MODEL, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -533,6 +536,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case MOVING_MODEL:
+					ok = ExportMovingRunner( base, assets, root, entry.path, work, output, owned );
+					break;
 				case POOL:
 					ok = ExportRunnerPool( assets, root, entry.path, work, output, owned );
 					break;

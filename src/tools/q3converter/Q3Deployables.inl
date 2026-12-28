@@ -309,23 +309,6 @@ static bool ExportCloakCube( flybyMedia_t &media ) {
 	return ExportArenaCube( media, "textures/" + media.root + "/chrome2", "gfx/effects/chrome2" );
 }
 
-bool ExportVehicleShieldCube( assetSet_t &assets ) {
-	uint64_t	  work	 = bspSettings_t( ).maximumReferences;
-	uint64_t	  output = 8u * 1024u * 1024u;
-	idList<idStr> owned;
-	flybyMedia_t  media = { assets, work, output, owned, "", "", "", "" };
-	if ( !ExportArenaCube( media, "q3campaign/textures/jk3/ships/shields", "gfx/effects/p_shield" ) ) {
-		for ( int i = 0; i < owned.Num( ); ++i ) {
-			fileSystem->RemoveFileChecked( owned[ i ] );
-		}
-		return false;
-	}
-	for ( int i = 0; i < owned.Num( ); ++i ) {
-		common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) + strlen( "q3campaign/" ) );
-	}
-	return true;
-}
-
 static bool ExportMasterMedia( flybyMedia_t &media ) {
 	// CG_RegisterSounds registers these as global one-shots. The score
 	// ducks while they play, so they cannot share its sound class.
@@ -343,14 +326,13 @@ static bool ExportMasterMedia( flybyMedia_t &media ) {
 		media.sounds += outputNamespace.Assets( "music" ) + cue + "\n{\nglobal\nsoundClass 0\n" + wave + "\n}\n";
 	}
 	// Both mp.shader files use the rotating chrome environment stage.
-	const idStr cube = "textures/" + media.root + "/sightbubble";
-	if ( !ExportArenaCube( media, cube, "gfx/effects/chrome" ) ) {
+	if ( !DeployableTexture( media, "chrome" ) ) {
 		return false;
 	}
 	media.materials += media.root +
 					   "/sightbubble\n{\nnoShadows\ntranslucent\n{\nblend gl_dst_color, gl_one\n"
-					   "colored\ntexgen reflect\ncubeMap " +
-					   cube + "\nrotate time * -0.55555556\n}\n}\n";
+					   "colored\ntexgen environmentTurb time * 200, 0.3, time * 0.6\nmap textures/" +
+					   media.root + "/chrome.jpg\n}\n}\n";
 	return true;
 }
 

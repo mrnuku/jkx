@@ -555,6 +555,8 @@ public:
 					  const idMat3 &initAxis ) override;
 	void EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, float time );
 	void TraceCylinder( rvBSE *effect, rvParticleTemplate *pt, float time );
+	bool RenderSurface( const rvBSE *effect, rvParticleTemplate *pt, const idMat3 &view, srfTriangles_t *tri,
+						float time, float override, const idVec3 *preEvaluatedPos, int surface );
 	friend		class			rvParticleTemplate;
 
 	virtual		rvParticle		*GetArrayEntry( int i ) const;
@@ -829,7 +831,14 @@ public:
 				}
 
 				int BirthChoices( ) const {
+					if ( DrawModelSurfaces( ) ) {
+						return 1;
+					}
 					return mSheetFrames ? mMaterialChoices / mSheetFrames : mMaterialChoices;
+				}
+
+				bool DrawModelSurfaces( ) const {
+					return IsRavenEmitter( ) && mMaterialChoices > 1 && !mAlternateModels[ 0 ];
 				}
 
 				// Raven's emitter may carry just a model, without a child trail.

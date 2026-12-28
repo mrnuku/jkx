@@ -8,7 +8,6 @@ bool ReadArenaTextTable( assetSet_t &assets, const char *language, const char *t
 bool ReadClassicLabels( assetSet_t &assets, const char *language, idStr &definition, idStr &output );
 bool BuildMutantBreath( assetSet_t &assets, idStr &output, idDict &imagesByShader );
 bool BuildSandPulse( assetSet_t &assets, const char *name, idStr &output, idList<idStr> &sounds );
-bool ExportVehicleShieldCube( assetSet_t &assets );
 bool ExportTargetBeamMedia( assetSet_t &assets, bool academy );
 bool BobaDustGraph( assetSet_t &assets, idStr &output );
 bool WriteAsset( const idStr &name, const void *bytes, int size );
