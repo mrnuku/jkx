@@ -2634,9 +2634,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 0b01b45d29d634b1a3ea8d86d4f83ea9cd5b94fa5b4efc05e80e2089586723b8 -->
+<!-- XL schedule 848d2337ffd92f1085dc549a95406cbfbd1d239828d4ad7295dfffb1a7b442b6 -->
 
-XL0 found 129 actionable outcomes in 16 batches, 59 blocked and 117 inactive. The placement review covers 9,901 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
+XL0 found 127 actionable outcomes in 16 batches, 59 blocked and 117 inactive. The placement review covers 9,902 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2651,11 +2651,11 @@ XL0 found 129 actionable outcomes in 16 batches, 59 blocked and 117 inactive. Th
 | XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 0 | 2 | 13 | 2 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL11 | death | Damage feedback and corpse poses | pose | 1 | 0 | 2 | 1 | 0 | 17 | 43 |
-| XL12 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 1 | 3 | 6 | 0 |
+| XL12 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 0 | 1 | 3 | 6 | 0 |
 | XL13 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 7 | 0 |
 | XL14 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 4 | 5 | 9 | 0 |
 | XL15 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
-| XL16 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 0 | 1 | 3 | 5 | 14 | 0 |
+| XL16 | mounted-fire | Seat aiming, firing and impact feedback | mount | 0 | 0 | 1 | 2 | 5 | 14 | 0 |
 
 Held-only groups equip (1), preview (1), match (1), siege (2), actor (1), droid (12), capture (3), mech (6), view (4), volumes (3).
 
