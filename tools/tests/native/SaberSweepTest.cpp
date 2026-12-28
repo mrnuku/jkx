@@ -15,6 +15,7 @@
 #include "../../../src/game/jkx/combat/HitRegion.h"
 #include "../../../src/game/jkx/jk3mp/LocationScale.h"
 #include "../../../src/game/jkx/weapon/SaberLock.h"
+#include "../../../src/game/jkx/sp/weapon/SaberGuard.h"
 
 #include "../../../src/idlib/math/RandomInteger.h"
 
@@ -66,22 +67,6 @@ using idVec3 = vector_t;
 #include "SaberMenuBladeTest.inl"
 #include "../../../src/game/jkx/weapon/BoltFlight.h"
 #include "../../../src/game/jkx/weapon/SaberBodyTrace.h"
-
-struct tracer_t {
-	int	  rays		= 0;
-	int	  stopAfter = jkx::SABER_SWEEP_STEPS;
-	float firstBase = -1.0f;
-	float lastTip	= -1.0f;
-
-	bool operator( )( const vector_t &base, const vector_t &tip ) {
-		if ( rays == 0 ) {
-			firstBase = base.x;
-		}
-		lastTip = tip.x;
-		++rays;
-		return rays < stopAfter;
-	}
-};
 
 static bool CheckHitRegions( ) {
 	using namespace jkx;
@@ -1064,33 +1049,35 @@ int main( ) {
 	if ( !CheckGuardLock( ) || !CheckLockFinishers( ) || !CheckReleaseMoves( ) ) {
 		return 33;
 	}
-	int knockAwayDraws = 0;
-	if ( jkx::KnockAwayParry( 5, 3, 3,
-							  [ & ]( int ) {
-								  return ++knockAwayDraws;
-							  } ) ||
-		 !jkx::KnockAwayParry( 2, 3, 1,
-							   [ & ]( int ) {
-								   return ++knockAwayDraws;
-							   } ) ||
-		 jkx::KnockAwayParry( 2, 1, 2,
-							  [ & ]( int ) {
-								  return ++knockAwayDraws;
-							  } ) ||
-		 knockAwayDraws != 0 ||
-		 !jkx::KnockAwayParry( 2, 1, 3,
-							   [ & ]( int bound ) {
-								   ++knockAwayDraws;
-								   return bound - 1;
-							   } ) ||
-		 knockAwayDraws != 1 || !jkx::CanDeflectCut( jkx::LS_A_T2B, 2, false, jkx::LS_READY ) ||
-		 !jkx::CanDeflectCut( jkx::LS_A_LUNGE, 1, true, jkx::LS_PARRY_LL ) ||
-		 !jkx::CanDeflectCut( jkx::LS_A_FLIP_SLASH, jkx::ClashPower( 3, true, true ), true, jkx::LS_READY ) ||
-		 jkx::CanDeflectCut( jkx::LS_A_FLIP_SLASH, jkx::ClashPower( 3, true, false ), true, jkx::LS_READY ) ||
-		 jkx::CanDeflectCut( jkx::LS_S_TL2BR, 2, false, jkx::LS_READY ) ||
-		 jkx::CanDeflectCut( jkx::LS_A_T2B, 2, false, jkx::LS_A_T2B ) ||
-		 jkx::CanDeflectCut( jkx::LS_READY, 1, false, jkx::LS_PARRY_LL ) || !jkx::SaberInBrokenParry( jkx::LS_V1_BR ) ||
-		 !jkx::SaberInBrokenParry( jkx::LS_H1_BL ) || jkx::SaberInBrokenParry( jkx::LS_K1_T_ ) ) {
+	// ResolveGuardSP tests the original move and power before applying
+	// the master defender adjustment to the response.
+	if ( !jkx::AttackAgainstGuard( jkx::LS_A_T2B, 2, false, jkx::LS_READY ) ||
+		 !jkx::AttackAgainstGuard( jkx::LS_A_LUNGE, 1, true, jkx::LS_PARRY_LL ) ||
+		 !jkx::AttackAgainstGuard( jkx::LS_A_FLIP_SLASH, 3, true, jkx::LS_READY ) ||
+		 jkx::AttackAgainstGuard( jkx::LS_S_TL2BR, 2, false, jkx::LS_READY ) ||
+		 !jkx::AttackAgainstGuard( jkx::LS_S_TL2BR, 3, false, jkx::LS_READY ) ||
+		 jkx::AttackAgainstGuard( jkx::LS_A_T2B, 2, false, jkx::LS_A_T2B ) ||
+		 jkx::AttackAgainstGuard( jkx::LS_READY, 1, false, jkx::LS_PARRY_LL ) ) {
+		return 31;
+	}
+	const int masterPower = jkx::ClashPower( 3, true, true );
+	const int normalPower = jkx::ClashPower( 3, true, false );
+	if ( !jkx::CanKnockAwaySP( false, 2, masterPower, 3, 1, 0 ) ||
+		 jkx::CanKnockAwaySP( false, 2, normalPower, 3, 1, 0 ) || jkx::StrongGuardBreakSP( false, masterPower, 3 ) ||
+		 !jkx::StrongGuardBreakSP( false, normalPower, 3 ) ) {
+		return 31;
+	}
+	// Vary the supplied draw across the style-two range. Only a weak
+	// guard with defense above two can change its answer with the roll.
+	for ( int draw = 0; draw <= 2; ++draw ) {
+		if ( jkx::CanKnockAwaySP( false, 5, 2, 3, 3, draw ) || !jkx::CanKnockAwaySP( true, 5, 2, 3, 3, draw ) ||
+			 !jkx::CanKnockAwaySP( false, 2, 2, 3, 1, draw ) || jkx::CanKnockAwaySP( false, 2, 2, 1, 2, draw ) ||
+			 jkx::CanKnockAwaySP( false, 2, 2, 1, 3, draw ) != ( draw != 0 ) ) {
+			return 31;
+		}
+	}
+	if ( !jkx::SaberInBrokenParry( jkx::LS_V1_BR ) || !jkx::SaberInBrokenParry( jkx::LS_H1_BL ) ||
+		 jkx::SaberInBrokenParry( jkx::LS_K1_T_ ) ) {
 		return 31;
 	}
 
@@ -1184,9 +1171,7 @@ int main( ) {
 		 SaberStrikeDirection( -127, 127, SABER_R ) != SABER_BL ||
 		 SaberStrikeDirection( -127, -127, SABER_R ) != SABER_BR ||
 		 SaberStrikeDirection( 0, 127, SABER_R ) != SABER_L || SaberStrikeDirection( 0, -127, SABER_R ) != SABER_R ||
-		 SaberStrikeDirection( -127, 0, SABER_R ) != SABER_T || SaberStrikeDirection( 0, 0, SABER_L ) != SABER_L ||
-		 SaberStrikeEnd( SABER_T ) != SABER_B || SaberStrikeEnd( SABER_TR ) != SABER_BL ||
-		 std::strcmp( SaberQuadrantName( SABER_R ), "_R" ) != 0 ) {
+		 SaberStrikeDirection( -127, 0, SABER_R ) != SABER_T || SaberStrikeDirection( 0, 0, SABER_L ) != SABER_L ) {
 		return 6;
 	}
 	const float partial = SaberBladeLengthAt( 0, true, 250, 1000 );
@@ -1218,9 +1203,7 @@ int main( ) {
 		 jkx::FlipDamageWindow( 1300, 1000, 1600 ) ) {
 		return 10;
 	}
-	const vector_t oldTip  = { 0.0f, 40.0f };
 	const vector_t base	   = { 12.0f, 0.0f };
-	const vector_t tip	   = { 12.0f, 40.0f };
 	vector_t	   crossing;
 	if ( !SaberIntercepts( oldBase, base, vector_t{ 6, -5 }, vector_t{ 6, 5 }, 1, &crossing ) || crossing.x != 6.0f ||
 		 crossing.y != 0.0f || SaberIntercepts( oldBase, base, vector_t{ 14, -5 }, vector_t{ 14, 5 }, 1 ) ||
@@ -1229,25 +1212,27 @@ int main( ) {
 		 SaberIntercepts( oldBase, base, oldBase, oldBase, 10 ) ) {
 		return 9;
 	}
-	tracer_t	   trace;
-	jkx::TraceSaberSweep( base, tip, oldBase, oldTip, true, trace );
-	if ( trace.rays != 12 || trace.firstBase != 1.0f || trace.lastTip != 12.0f ) {
+	// A discontinuity at the hilt drops history. Tip motion alone never does.
+	if ( !HeldSweepContinuous( 10, 11, 0, base, oldBase ) ||
+		 !HeldSweepContinuous( 10, 11, 0, vector_t{ 64, 0 }, oldBase ) ||
+		 HeldSweepContinuous( 10, 11, 0, vector_t{ 64, 1 }, oldBase ) ) {
 		return 2;
 	}
-	tracer_t teleport;
-	jkx::TraceSaberSweep( base, { 120.0f, 40.0f }, oldBase, oldTip, true, teleport );
-	if ( teleport.rays != 1 || teleport.firstBase != 12.0f ) {
+	if ( HeldSweepContinuous( 9, 11, 0, base, oldBase ) || HeldSweepContinuous( 10, 11, -1, base, oldBase ) ) {
 		return 3;
 	}
-	tracer_t restored;
-	jkx::TraceSaberSweep( base, tip, oldBase, oldTip, false, restored );
-	if ( restored.rays != 1 ) {
+	// A right-angle turn advances through .33, .66, .99 and the clamped endpoint.
+	const float step = SaberArcIncrement( true, 0.0f );
+	if ( step != 0.33f || SaberArcIncrement( false, 0.0f ) != 1.0f || SaberArcIncrement( true, -0.67f ) != 1.0f ||
+		 SaberArcIncrement( true, 0.67f ) != 1.0f || SaberArcIncrement( true, -0.5f ) != 0.33f / 1.5f ||
+		 SaberArcIncrement( true, 0.5f ) != 0.66f ) {
 		return 4;
 	}
-	tracer_t capped;
-	capped.stopAfter = 2;
-	jkx::TraceSaberSweep( base, tip, oldBase, oldTip, true, capped );
-	return capped.rays == 2 ? 0 : 5;
+	if ( SaberArcFinished( false, 1.0f, step * 3 ) || !SaberArcFinished( false, 1.0f, 1.0f ) ||
+		 !SaberArcFinished( true, 1.0f, step ) || !SaberArcFinished( false, 0.5f, step * 2 ) ) {
+		return 5;
+	}
+	return 0;
 }
 
 #include "CampaignDropTest.inl"

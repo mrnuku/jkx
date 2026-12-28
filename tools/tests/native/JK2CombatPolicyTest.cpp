@@ -986,9 +986,16 @@ static_assert( jkx::ATSTMuzzle( 641 * 641, false, false, false ) == 0 );
 static_assert( jkx::ATSTMuzzle( 641 * 641, false, true, false ) == 4 );
 static_assert( jkx::ATSTMuzzle( 641 * 641, true, false, true ) == 3 );
 static_assert( jkx::ATSTMuzzle( 641 * 641, true, true, true ) == 4 );
-static_assert( jkx::VehicleVariant( jkx::GAME_JK2, jkx::GAME_JK3, false ) == jkx::gameVariant_t::JK3SP );
-static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::TITLE_UNSET, true ) == jkx::gameVariant_t::JK3MP );
-static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::GAME_JK2, false ) == jkx::gameVariant_t::JK2SP );
+static_assert( jkx::GameVariant( jkx::EffectiveTitle( jkx::GAME_JK2, jkx::GAME_JK3 ), false ) ==
+			   jkx::gameVariant_t::JK3SP );
+static_assert( jkx::GameVariant( jkx::EffectiveTitle( jkx::GAME_JK3, jkx::TITLE_UNSET ), true ) ==
+			   jkx::gameVariant_t::JK3MP );
+static_assert( jkx::GameVariant( jkx::EffectiveTitle( jkx::GAME_JK3, jkx::GAME_JK2 ), false ) ==
+			   jkx::gameVariant_t::JK2SP );
+static_assert( jkx::GameVariant( jkx::EffectiveTitle( jkx::GAME_JK3, jkx::GAME_JK2 ), true ) ==
+			   jkx::gameVariant_t::JK2MP );
+static_assert( jkx::GameVariant( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ), true ) ==
+			   jkx::gameVariant_t::NONE );
 #include "V1TransferTest.inl"
 #include "V2HullTest.inl"
 #include "V2ImpactSPTest.inl"
@@ -2849,17 +2856,26 @@ static bool CheckRearAttacks( ) {
 		return false;
 	}
 	IdleDraws draws = { { 2, 0, 1 }, { 3, 2, 2 }, 0, true };
+	// The runtime resolves strike endpoints and clip spelling from the move table.
+	if ( saberMoveData[ LS_A_T2B ].startQuad != SABER_T || saberMoveData[ LS_A_T2B ].endQuad != SABER_B ||
+		 saberMoveData[ LS_A_TR2BL ].startQuad != SABER_TR || saberMoveData[ LS_A_TR2BL ].endQuad != SABER_BL ||
+		 saberMoveData[ LS_A_R2L ].startQuad != SABER_R || strcmp( saberMoveData[ LS_A_R2L ].anim, "BOTH_A1__R__L" ) ) {
+		return false;
+	}
 	for ( int i = LS_A_BACKSTAB; i <= LS_A_JUMP_T__B_; ++i ) {
-		const saberMoveName_t move = static_cast<saberMoveName_t>( i );
-		if ( !SpecialDamageWindow( move, 500, 500, 1200 ) || !SpecialDamageWindow( move, 1199, 500, 1200 ) ||
-			 SpecialDamageWindow( move, 1200, 500, 1200 ) ) {
+		const char *clip = saberMoveData[ i ].anim;
+		if ( SpecialSaberPower( clip, 500, 500, 1200, strcmp ) != 3 ||
+			 SpecialSaberPower( clip, 1199, 500, 1200, strcmp ) != 3 ||
+			 SpecialSaberPower( clip, 1200, 500, 1200, strcmp ) != 3 ) {
 			return false;
 		}
 	}
 	for ( int i = LS_A_FLIP_STAB; i <= LS_A_FLIP_SLASH; ++i ) {
-		const saberMoveName_t move = static_cast<saberMoveName_t>( i );
-		if ( SpecialDamageWindow( move, 799, 500, 1200 ) || !SpecialDamageWindow( move, 800, 500, 1200 ) ||
-			 SpecialDamageWindow( move, 900, 500, 1200 ) ) {
+		const char *clip = saberMoveData[ i ].anim;
+		if ( SpecialSaberPower( clip, 799, 500, 1200, strcmp ) != 0 ||
+			 SpecialSaberPower( clip, 800, 500, 1200, strcmp ) != 3 ||
+			 SpecialSaberPower( clip, 899, 500, 1200, strcmp ) != 3 ||
+			 SpecialSaberPower( clip, 900, 500, 1200, strcmp ) != 0 ) {
 			return false;
 		}
 	}
@@ -4678,7 +4694,7 @@ int main( ) {
 		 jkx::JediRateNewEnemy( 100, 3, false, false, 0.0f ) != 5 || !jkx::JediDeactivateAfterErosion( 5, true ) ||
 		 jkx::JediDeactivateAfterErosion( 6, true ) || !jkx::JediDeactivateAfterErosion( 3, false ) ||
 		 jkx::JediDeactivateAfterErosion( 4, false ) ) {
-		return false;
+		return 1;
 	}
 	if ( jkx::JediClampAggression( 0, true, true ) != 1 || jkx::JediClampAggression( 12, true, false ) != 7 ||
 		 jkx::JediClampAggression( 0, false, false ) != 3 || jkx::JediClampAggression( 12, false, false ) != 10 ||

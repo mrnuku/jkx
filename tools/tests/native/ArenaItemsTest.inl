@@ -42,7 +42,8 @@ constexpr bool CheckArenaItems( bool academy ) {
 			return false;
 		}
 		const int expected = item.type == jkx::arenaItemType_t::TEAM && !tag ? last - 1 : index;
-		if ( jkx::ItemIndexByTagMP( item.type, tag, academy ) != expected ) {
+		const jkx::arenaItemDef_t *match	= jkx::FindItemByTagMP( item.type, tag, academy );
+		if ( !match || match->index[ academy ] != expected ) {
 			return false;
 		}
 	}
@@ -82,8 +83,8 @@ constexpr bool CheckArenaModeItems( bool academy ) {
 	const jkx::arenaItemDef_t &bacta = *jkx::FindItemByTagMP( type::HOLDABLE, 3, academy );
 	const jkx::arenaItemDef_t &four = *jkx::FindItemByTagMP( type::HOLDABLE, 4, academy );
 	const jkx::arenaItemDef_t &seeker = *jkx::FindItemByTagMP( type::HOLDABLE, 1, academy );
-	const jkx::arenaItemDef_t &boon = *jkx::FindItemForPowerupMP( 14, academy );
-	const jkx::arenaItemDef_t &ysalamiri = *jkx::FindItemForPowerupMP( 15, academy );
+	const jkx::arenaItemDef_t &boon		 = *jkx::FindItemByTagMP( type::POWERUP, 14, academy );
+	const jkx::arenaItemDef_t &ysalamiri = *jkx::FindItemByTagMP( type::POWERUP, 15, academy );
 	return jkx::InhibitArenaItemForMode( shield, academy, true, false, false ) &&
 		   jkx::InhibitArenaItemForMode( health, academy, true, false, false ) &&
 		   jkx::InhibitArenaItemForMode( bacta, academy, true, false, false ) &&
@@ -95,11 +96,16 @@ constexpr bool CheckArenaModeItems( bool academy ) {
 		   jkx::InhibitArenaItemForMode( ysalamiri, academy, false, true, false ) == academy;
 }
 static_assert( CheckArenaModeItems( false ) && CheckArenaModeItems( true ) );
-static_assert( jkx::ItemIndexByTagMP( jkx::arenaItemType_t::AMMO, -1, false ) == 0 );
-static_assert( jkx::ItemIndexByTagMP( jkx::arenaItemType_t::AMMO, -1, true ) == 45 );
-static_assert( jkx::ItemIndexByTagMP( jkx::arenaItemType_t::HOLDABLE, 10, true ) == 13 );
-static_assert( jkx::FindItemForPowerupMP( 4, false )->index[ 0 ] == 37 );
-static_assert( jkx::FindItemForPowerupMP( 14, true )->index[ 1 ] == 17 );
+static_assert( jkx::FindItemByTagMP( jkx::arenaItemType_t::AMMO, -1, false ) == nullptr );
+static_assert( jkx::FindItemByTagMP( jkx::arenaItemType_t::AMMO, -1, true )->index[ 1 ] == 45 );
+static_assert( jkx::FindItemByTagMP( jkx::arenaItemType_t::HOLDABLE, 10, true )->index[ 1 ] == 13 );
+static_assert( jkx::FindItemByTagMP( jkx::arenaItemType_t::TEAM, 4, false )->index[ 0 ] == 37 );
+static_assert( jkx::FindItemByTagMP( jkx::arenaItemType_t::POWERUP, 14, true )->index[ 1 ] == 17 );
+static_assert( jkx::FindItemByTagMP( jkx::arenaItemType_t::POWERUP, 4, false ) == nullptr );
+static_assert( jkx::FindItemByTagMP( jkx::arenaItemType_t::POWERUP, 4, true ) == nullptr );
+// Both cube placeholders have tag zero. The first entry is the red cube in each title.
+static_assert( jkx::FindItemByTagMP( jkx::arenaItemType_t::TEAM, 0, false )->index[ 0 ] == 40 );
+static_assert( jkx::FindItemByTagMP( jkx::arenaItemType_t::TEAM, 0, true )->index[ 1 ] == 49 );
 static_assert( jkx::ArenaWeaponTag( 0, false ) == 3 && jkx::ArenaWeaponTag( 0, true ) == 4 );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 1, 12, false ) && !jkx::ArenaWeaponDisabled( 1, -1, false ) );
 static_assert( jkx::ArenaPickupQuantity( 14, true ) == 50 && jkx::ArenaPickupQuantity( 14, false ) == 0 );
@@ -139,7 +145,7 @@ static_assert( jkx::HealthPickupAmount( 85, jkx::ArenaHealthLimit( 100, 25 ), 25
 
 constexpr bool CheckArenaRespawns( bool academy ) {
 	const jkx::arenaItemDef_t &gun = *jkx::FindWeaponForSlotMP( 1, academy );
-	const jkx::arenaItemDef_t &boon = *jkx::FindItemForPowerupMP( 14, academy );
+	const jkx::arenaItemDef_t &boon = *jkx::FindItemByTagMP( jkx::arenaItemType_t::POWERUP, 14, academy );
 	for ( int i = 9; i <= 11; ++i ) {
 		if ( jkx::ArenaRespawnBase( *jkx::FindWeaponForSlotMP( i, academy ), academy, true, 5 ) != 40 ) {
 			return false;

@@ -9,9 +9,9 @@ static_assert( jkx::BotGoalWeight( *jkx::FindWeaponForSlotMP( 2, false ), false 
 static_assert( jkx::BotGoalWeight( *jkx::FindWeaponForSlotMP( 8, true ), true ) == 9 );
 static_assert( jkx::BotGoalWeight( *jkx::FindWeaponForSlotMP( 11, false ), false ) == 3 );
 static_assert( jkx::BotGoalWeight( *jkx::FindWeaponForSlotMP( 14, true ), true ) == 0 );
-static_assert( jkx::BotGoalWeight( *jkx::FindItemForPowerupMP( 12, false ), false ) == 5 );
-static_assert( jkx::BotGoalWeight( *jkx::FindItemForPowerupMP( 13, true ), true ) == 5 );
-static_assert( jkx::BotGoalWeight( *jkx::FindItemForPowerupMP( 15, true ), true ) == 2 );
+static_assert( jkx::BotGoalWeight( *jkx::FindItemByTagMP( jkx::arenaItemType_t::POWERUP, 12, false ), false ) == 5 );
+static_assert( jkx::BotGoalWeight( *jkx::FindItemByTagMP( jkx::arenaItemType_t::POWERUP, 13, true ), true ) == 5 );
+static_assert( jkx::BotGoalWeight( *jkx::FindItemByTagMP( jkx::arenaItemType_t::POWERUP, 15, true ), true ) == 2 );
 static_assert( jkx::BotGoalWeight( *jkx::FindItemByTagMP( jkx::arenaItemType_t::HOLDABLE, 3, true ), true ) == 2 );
 static_assert( jkx::BotGoalWeight( *jkx::FindItemByTagMP( jkx::arenaItemType_t::HOLDABLE, 4, true ), true ) == 0 );
 static_assert( jkx::BotGoalWeight( *jkx::FindItemByTagMP( jkx::arenaItemType_t::AMMO, 5, false ), false ) == 3 );

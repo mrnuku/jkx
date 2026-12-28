@@ -265,10 +265,7 @@ inline bool MasterSaberDefender( const idActor &actor ) {
 // PM_PowerLevelForSaberAnim, using the converted Outcast torso clip names.
 inline int PowerLevelForSaberAnim( const char *name, bool special, int now, int start, int end ) {
 	if ( special ) {
-		if ( !idStr::Icmp( name, "BOTH_JUMPFLIPSLASHDOWN1" ) || !idStr::Icmp( name, "BOTH_JUMPFLIPSTABDOWN" ) ) {
-			return FlipDamageWindow( now, start, end ) ? 3 : 0;
-		}
-		return 3;
+		return SpecialSaberPower( name, now, start, end, idStr::Icmp );
 	}
 	if ( idStr::Icmpn( name, "BOTH_", 5 ) || !name[ 5 ] || name[ 6 ] < '1' || name[ 6 ] > '5' || name[ 7 ] != '_' ) {
 		return 0;

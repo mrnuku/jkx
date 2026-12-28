@@ -196,6 +196,32 @@ inline bool FlipDamageWindow( int now, int start, int end ) {
 	return now - start >= 300 && end - now > 300;
 }
 
+// PM_PowerLevelForSaberAnim receives the playing clip. Non-flip specials
+// retain full power until the animator actually changes the torso pose.
+inline int SpecialSaberPower( const char *name, int now, int start, int end,
+							  int ( *compare )( const char *, const char * ) ) {
+	if ( !compare( name, "BOTH_JUMPFLIPSLASHDOWN1" ) || !compare( name, "BOTH_JUMPFLIPSTABDOWN" ) ) {
+		return FlipDamageWindow( now, start, end ) ? 3 : 0;
+	}
+	return 3;
+}
+
+// Rotation about the hand can move the tip by two blade lengths in one damage pass.
+// Detect discontinuous translation at the hilt; rotating the blade is the sweep itself.
+template<class Vector>
+bool HeldSweepContinuous( int previous, int frame, int time, const Vector &base, const Vector &oldBase ) {
+	return previous == frame - 1 && time >= 0 &&
+		   ( base - oldBase ).LengthSqr( ) <= SABER_MAX_POSE_STEP * SABER_MAX_POSE_STEP;
+}
+
+constexpr float SaberArcIncrement( bool useArc, float cosine ) {
+	return useArc && cosine > -0.67f && cosine < 0.67f ? 0.33f / ( 1.0f - cosine ) : 1.0f;
+}
+
+constexpr bool SaberArcFinished( bool hitWorld, float guardFraction, float fraction ) {
+	return hitWorld || guardFraction < 1.0f || fraction == 1.0f;
+}
+
 // Sample the blade at intermediate poses. Each ray starts at its interpolated
 // root, so the caller can stop each ray against world collision independently.
 template<class Vector, class Trace>

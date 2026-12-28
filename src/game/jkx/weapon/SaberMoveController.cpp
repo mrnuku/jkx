@@ -1629,7 +1629,7 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 		endNew	  = baseNew + after * length;
 	}
 	const float	   cosine = before * after;
-	const float	   dirInc	= useArc && idMath::Fabs( cosine ) < 0.67f ? 0.33f / ( 1.0f - cosine ) : 1.0f;
+	const float	   dirInc	   = SaberArcIncrement( useArc, cosine );
 	const idAngles from	 = before.ToAngles( );
 	const idAngles delta = ( after.ToAngles( ) - from ).Normalize180( );
 	idVec3		   previous = sweep.previousBase;
@@ -1654,7 +1654,7 @@ idVec3 SampleMovingBlade( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 				break;
 			}
 		}
-		if ( hitWorld || pass.guard.fraction < 1.0f || fraction == 1.0f ) {
+		if ( SaberArcFinished( hitWorld, pass.guard.fraction, fraction ) ) {
 			break;
 		}
 		before	 = axis;
@@ -2616,10 +2616,7 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &hand, co
 	if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
 		hitWall = LeadHeldBladeJK3MP( actor, base, tip ) || hitWall;
 	}
-	// Rotation about the hand can move the tip by two blade lengths in one damage pass.
-	// Detect discontinuous translation at the hilt; rotating the blade is the sweep itself.
-	const bool continuous = history.frame == gameLocal.framenum - 1 && history.time >= 0 &&
-							( base - history.base ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
+	const bool continuous = HeldSweepContinuous( history.frame, gameLocal.framenum, history.time, base, history.base );
 	attackWindow = attackWindow || superBreak;
 	if ( continuous && attackWindow && !gameLocal.isMultiplayer && gameRenderWorld ) {
 		idVec3		sweep  = tip - history.tip;

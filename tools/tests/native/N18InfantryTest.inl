@@ -1,6 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/ai/Infantry.h"
 #include "src/game/jkx/jk3mp/ai/ActorState.h"
+#include "src/game/jkx/jk3mp/ai/Squad.h"
 
 namespace {
 constexpr bool InfantryRageIntervalsJK3MP( ) {
@@ -99,11 +100,15 @@ static_assert( jkx::ArenaShotTimingJK3MP( { 3, 20, 750 }, 1, 0, 1000 ).shotTime 
 static_assert( jkx::InfantryClearJK3MP( false, false, true, false, 39 ) );
 static_assert( !jkx::InfantryClearJK3MP( false, false, true, false, 40 ) );
 static_assert( jkx::InfantryClearJK3MP( false, false, true, true, 40 ) );
-static_assert( !jkx::InfantryScoutJK3MP( true, false, false, 5000 ) );
-static_assert( jkx::InfantryScoutJK3MP( true, false, false, 5001 ) );
-static_assert( !jkx::InfantryScoutJK3MP( true, true, false, 5001 ) );
-static_assert( !jkx::InfantryScoutJK3MP( false, false, false, 5001 ) );
-static_assert( !jkx::InfantryScoutJK3MP( true, false, true, 5001 ) );
+// SquadOrdersJK3MP uses the group's last clear shot for approach. A direct
+// scout stops when its own trace clears, even through a fragile obstruction.
+static_assert( !jkx::ApproachEnemyJK3MP( 5000, true ) && jkx::ApproachEnemyJK3MP( 5001, true ) );
+static_assert( !jkx::ApproachEnemyJK3MP( 5001, false ) );
+static_assert( jkx::ArrivedJK3MP( false, false, true, jkx::InfantryClearJK3MP( false, false, true, false, 39 ), 0 ) );
+static_assert( !jkx::ArrivedJK3MP( false, false, true, jkx::InfantryClearJK3MP( false, false, true, false, 40 ), 0 ) );
+// A scripted squadmate cannot take the goal from a blocked scout.
+static_assert( jkx::HoldPositionJK3MP( false, true, jkx::PassSquadGoalJK3MP( true, true, true, true ) ) );
+static_assert( !jkx::HoldPositionJK3MP( false, true, jkx::PassSquadGoalJK3MP( true, false, true, true ) ) );
 static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_FLECHETTE, 0, 0 ) == 0 );
 static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_FLECHETTE, 1, 0 ) == 4 );
 static_assert( jkx::InfantrySpreadJK3MP( jkx::weapon_t::WP_REPEATER, 0, 1.4f ) == 1.4f );

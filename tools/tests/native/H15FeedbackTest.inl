@@ -41,5 +41,8 @@ static_assert( jkx::DamageDeflection( 300 ) == .5f && jkx::DamageDeflection( 500
 static_assert( jkx::KataGestureMP( 6, jkx::LS_READY, false, true, true, 0, 0, 0 ) == jkx::LS_DUAL_SPIN_PROTECT );
 static_assert( jkx::KataForInputMP( 6, jkx::LS_READY, false, true, true, 0, 0, 0, 49 ) == jkx::LS_NONE );
 static_assert( jkx::KataGestureMP( 6, jkx::LS_READY, false, true, true, 0, 1, 0 ) == jkx::LS_NONE );
+// SaberSpecial.inl needs a recognized gesture before it can flash low Force.
 static_assert( jkx::ForwardGestureMP( 1, false, true, true, false, 0, 0 ) == jkx::LS_A_LUNGE );
-static_assert( jkx::ForwardSpecialMP( 1, false, true, true, false, 0, 0, 0 ) == jkx::LS_NONE );
+static_assert( jkx::ForwardGestureMP( 1, false, true, false, false, 0, 0 ) == jkx::LS_NONE );
+static_assert( jkx::saberAltAttackPowerFB == 25 );
+static_assert( !jkx::DualJumpAttackJK3MP( 6, jkx::LS_READY, 1, 0, true, true, 0, false, 0 ) );
