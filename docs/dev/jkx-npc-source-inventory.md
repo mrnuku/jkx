@@ -6,6 +6,8 @@ Both SP versions of `NPC_ApplyScriptFlags` request crouching during movement. `P
 
 Reselect idle or moving legs during a campaign NAVGOAL only when navigation owns them. Keep explicit actions and disabled channels intact. Outcast Jedi retain available aliases and can use their lumbar rig's library otherwise. Academy retains its existing clip selection including the arena idle. In-place campaign crouch walks now consume steering on both titles. Direct control holds the finite pose but cycles an authored idle alias. Academy arena gait keeps the same lookup under the shared name. Outcast arena has no such NPC consumer. This does not change player Force launch, creature pain arbitration, snapshots or save records.
 
+At 9001f0be2, `jkx_npc_stride.py --contacts` on Vulkan at 1280x720 showed all four probes selecting BOTH_CROUCH1WALK for ticks 48 through 131, then recovering their original gait and stopping. Minimum sampled boot clearance during crouch remained negative for Outcast Luke (-1.80 units), Academy Luke with saber off (-3.82) and on (-2.52), and Academy staff Reborn (-3.22). Outcast Luke's two centered 64 ms samples over the lane traveled 1.17 and 12.04 units. Pose selection alone does not establish foot planting.
+
 ## XC1 closure checks
 
 Track gait phase and ankle contact independently from sound. A remote start timestamp cannot prove a planted foot. Keep the operator eligibility test independent from the ordinary infantry duel gate. See the [decision register](jkx-sourcemap-qualification.md#xc1-decision-register).
