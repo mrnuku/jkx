@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../weapon/SaberBlade.h"
+#include "../common/entity/ObjectContact.h"
 #include "ObjectTrajectory.h"
 
 namespace jkx {
@@ -25,17 +25,8 @@ inline void ObjectContactMP( idEntity &object, idEntity &other, const idVec3 &de
 	idVec3 direction = delta;
 	direction.z -= 0.25f * gravity;
 	const float speed  = direction.Normalize( );
-	idVec3		toward = other.IsType( idActor::Type ) ? jkx::OutcastActorOrigin( static_cast<idActor &>( other ) )
-													   : other.GetPhysics( )->GetOrigin( );
-	if ( toward == vec3_origin ) {
-		toward = direction;
-	} else {
-		toward -= object.GetPhysics( )->GetOrigin( );
-		toward.Normalize( );
-	}
-	const idVec3 top = other.GetPhysics( )->GetAbsBounds( )[ 1 ];
-	const bool	 water =
-		( gameLocal.Contents( &object, top, NULL, mat3_identity, MASK_WATER, &other ) & MASK_WATER ) != 0;
+	idVec3		toward;
+	const bool	water = ObjectContactInWater( object, other, direction, toward );
 	const float force = jkx::MineImpactMP( gameLocal.GameVariant( ), speed, direction * toward, water,
 										   other.entityNumber, other.spawnArgs.GetInt( "q3_material" ) );
 	if ( force == 0.0f ) {

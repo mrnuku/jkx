@@ -3,7 +3,7 @@
 #include "../../ai/NPC.h"
 #include "../../entity/ObjectMotion.h"
 #include "../../entity/Push.h"
-#include "../../weapon/SaberBlade.h"
+#include "../../common/entity/ObjectContact.h"
 #include "../../jk3sp/entity/ModelThrow.h"
 #include "BreakableModel.h"
 #include "ObjectImpact.h"
@@ -419,18 +419,9 @@ void jkx::DoObjectImpact( idEntity &object, idEntity &other, const idVec3 &traje
 	if ( magnitude >= 100.0f && other.entityNumber < ENTITYNUM_WORLD ) {
 		idVec3 direction = velocity;
 		direction.Normalize( );
-		idVec3 toward = other.IsType( idActor::Type ) ? jkx::OutcastActorOrigin( static_cast<idActor &>( other ) )
-													  : other.GetPhysics( )->GetOrigin( );
-		if ( toward == vec3_origin ) {
-			toward = direction;
-		} else {
-			toward -= object.GetPhysics( )->GetOrigin( );
-			toward.Normalize( );
-		}
-		const idVec3 top = other.GetPhysics( )->GetAbsBounds( )[ 1 ];
-		const bool	 water =
-			( gameLocal.Contents( &object, top, NULL, mat3_identity, MASK_WATER, &other ) & MASK_WATER ) != 0;
-		force = jkx::ImpactForce( variant, magnitude, direction * toward, water );
+		idVec3	   toward;
+		const bool water = ObjectContactInWater( object, other, direction, toward );
+		force			 = jkx::ImpactForce( variant, magnitude, direction * toward, water );
 		idEntityPtr<idEntity> puller;
 		puller.SetSpawnId( object.spawnArgs.GetInt( "forcePuller" ) );
 		const bool recent =

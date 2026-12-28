@@ -5627,3 +5627,7 @@ See [batch checks](jkx-sourcemap-qualification.md#xc7-conditional-worlds-and-ope
 Use `tools/tests/jkx_storm_media.py --play` with Q4 and both retail base paths. Native campaign and arena imports passed for both titles. The playback pass reused the campaign exports in Kejim Post and Yavin1b. Star, sound, trail and nested call each registered 7, 16, 16 and 26 root plays. The middle two readings span two seconds after the stop command. Sampling before issuing the stop previously counted one legitimate intervening pulse. Resuming the same runners added ten plays each.
 
 The counters establish root delivery and suspension. They cannot establish listener changes, exact child births, spark trajectories, orientation or sky portal rendering. The arena check covers conversion only.
+
+### CL4 thrown object contacts
+
+All four g_active DoImpact paths use the incoming direction for a brush with no origin. See JK2 SP/MP lines 636/245 and JK3 SP/MP lines 1076/299. [ObjectContactInWater](../../src/game/jkx/common/entity/ObjectContact.h "ObjectContactInWater") preserves this fallback, native actor origin conversion, target normalization and the contents query at the top of the bounds. SP still gates the query by magnitude and world contact and handles fragile brushes, pull attribution and self damage. MP uses the normalized speed for mine, limb, loose saber and thermal contact and retains its own damage and knockback. Resolver references and history 2e2a063d2b and 6b086825b7 support the split. Check brush and actor impacts above and below water at CL11.
