@@ -29,6 +29,8 @@ enum controlsBank_t {
 	CONTROL_FRONT,
 	CONTROL_BROWSER,
 	CONTROL_HOST,
+	CONTROL_PLAY,
+	CONTROL_SOLO,
 	CONTROL_BANKS
 };
 
@@ -1377,10 +1379,48 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	if ( academy ) {
 		labels[ CONTROL_SETUP ].AddUnique( "MENUS_AND_RETURN_TO_THE_MAIN" );
 	}
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_PLAY" : "MENUS2_PLAY" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_START_PLAYING_NOW" : "MENUS2_START_PLAYING_NOW" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_RULES" : "MENUS0_RULES" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_RULES_DESC" : "MENUS0_GAME_DESCRIPTIONS" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_CONTROLS2" : "MENUS0_CONTROLS2" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_CONFIGURE_GAME_CONTROLS" : "MENUS0_CONFIGURE_GAME_CONTROLS" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_SETUP" : "MENUS0_SETUP" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_CONFIGURE_GAME_SETTINGS" : "MENUS0_CONFIGURE_GAME_SETTINGS" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_EXIT" : "MENUS0_EXIT" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_LEAVE_JEDI_KNIGHT_II" : "MENUS0_LEAVE_JEDI_KNIGHT_II" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_START_PLAYING" : "MENUS2_START_PLAYING" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_JOIN_SERVER_CAPS" : "MENUS3_JOIN_SERVER_CAPS" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_SEARCH_FOR_SERVERS_TO" : "MENUS1_SEARCH_FOR_SERVERS_TO" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_CREATE_SERVER_CAPS" : "MENUS3_CREATE_SERVER_CAPS" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_CREATE_YOUR_OWN_SERVER" : "MENUS1_CREATE_YOUR_OWN_SERVER" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_PLAY_DEMO_CAPS" : "MENUS3_PLAY_DEMO_CAPS" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_PLAY_BACK_A_RECORDED" : "MENUS2_PLAY_BACK_A_RECORDED" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_LEAVING_JEDI_KNIGHT_2" : "MENUS2_LEAVING_JEDI_KNIGHT_2" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_QUIT_JEDI_KNIGHT_II" : "MENUS1_QUIT_JEDI_KNIGHT_II" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_NO" : "MENUS0_NO" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_DO_NOT_LEAVE_JEDI_KNIGHT" : "MENUS1_DO_NOT_LEAVE_JEDI_KNIGHT" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_YES" : "MENUS0_YES" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_JEDI_KNIGHT_II" : "MENUS1_JEDI_KNIGHT_II" );
+	labels[ CONTROL_PLAY ].Append( academy ? "MENUS_BACK" : "MENUS0_BACK" );
+	if ( academy ) {
+		labels[ CONTROL_SOLO ].Append( "MENUS_SOLO_GAME" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_MAP_LISTING" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_NEXT" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_EXIT" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_GENERAL_RULES" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_ENDGAME_RULES" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_BOTS" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_SKILL" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_QUICKSTART_DESC" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_PROFILE" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_PROFILE_DESC" );
+		labels[ CONTROL_SOLO ].Append( "MENUS_BACKTOMAIN" );
+	}
 	const int join = labels[ CONTROL_MOVEMENT ].AddUnique( academy ? "MENUS_KEYBIND_OR" : "MENUS3_KEYBIND_OR" );
 	idStr	  tables[ jk2ObjectiveLanguageCount ];
 	for ( int bank = 0; bank < CONTROL_BANKS; ++bank ) {
-		if ( bank == CONTROL_RULES_MOVES && !academy ) {
+		if ( ( bank == CONTROL_RULES_MOVES || bank == CONTROL_SOLO ) && !academy ) {
 			continue;
 		}
 		if ( !ControlsLabels( assets, title, labels[ bank ], bank, tables ) ) {

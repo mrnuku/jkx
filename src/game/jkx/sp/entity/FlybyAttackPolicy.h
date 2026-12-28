@@ -26,6 +26,13 @@ constexpr bool TieBombSettle( float gravity, float normalZ ) {
 }
 
 constexpr int TIE_BOMB_TRAIL_MS = 1000;
+
+// AddLoopedEffects plays a due pulse before testing the end time.
+// Schedule the next one from actual delivery, never catch up in a burst.
+constexpr int TieBombNextPulse( int now, int stopTime, int interval ) {
+	return now <= stopTime && interval > 0 && interval <= 1000000 ? interval + 1 : 0;
+}
+
 constexpr int TIE_BOMB_DAMAGE	= 900;
 constexpr int TIE_BOMB_RADIUS	= 500;
 } // namespace jkx

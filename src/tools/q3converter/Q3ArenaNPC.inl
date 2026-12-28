@@ -118,6 +118,37 @@ struct arenaMedia_t {
 	idStr fields;
 };
 
+// G_SetG2PlayerModel accepts a single model suffix or a three-part
+// head|torso|lower skin. Keep each part under the NPC's own model folder.
+static bool ArenaSkinPath( const idStr &model, const idStr &skin, idStr &path ) {
+	const idStr folder = "models/players/" + model + "/";
+	if ( skin.Find( '|' ) < 0 ) {
+		if ( !idGameDirPolicy::IsPortableSegment( skin ) ) {
+			return false;
+		}
+		path = model == "sentry" ? idStr( "-" ) : folder + "model_" + skin + ".skin";
+		return true;
+	}
+	path.Clear( );
+	int offset = 0;
+	for ( int i = 0; i < 3; ++i ) {
+		const int split = skin.Find( '|', offset );
+		if ( ( split >= 0 ) != ( i < 2 ) ) {
+			return false;
+		}
+		const idStr part = skin.Mid( offset, ( split >= 0 ? split : skin.Length( ) ) - offset );
+		if ( !idGameDirPolicy::IsPortableSegment( part ) ) {
+			return false;
+		}
+		if ( i ) {
+			path += "|";
+		}
+		path += folder + part + ".skin";
+		offset = split + 1;
+	}
+	return true;
+}
+
 // R5-D2 shares R2-D2's animation bank. Infantry uses the Academy MP player
 // skeleton and channels with the skin and scale from the selected NPC profile.
 static bool ExportArenaMedia( const char *base, const char *scene, const char *role, assetSet_t &assets, idStr &decl,
@@ -140,11 +171,11 @@ static bool ExportArenaMedia( const char *base, const char *scene, const char *r
 	const idStr rig		 = humanoid ? "_humanoid" : mutant ? "rancor" : model == "r5d2" ? "r2d2" : model.c_str( );
 	const idStr mesh	 = "models/players/" + model + "/model.glm";
 	const idStr gla		 = "models/players/" + rig + "/" + rig + ".gla";
-	const idStr material  = model == "sentry" ? idStr( "-" ) : "models/players/" + model + "/model_" + skin + ".skin";
+	idStr		material;
 	const float scale	 = profile.GetFloat( "scale", "100" ) / 100.0f;
 	idStr		kind	 = profile.GetString( "class" );
 	kind.StripLeading( "class_" );
-	if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ||
+	if ( !idGameDirPolicy::IsPortableSegment( model ) || !ArenaSkinPath( model, skin, material ) ||
 		 !idGameDirPolicy::IsPortableSegment( kind ) || !( scale > 0 && scale <= 10 ) ) {
 		return false;
 	}
@@ -648,8 +679,8 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 	const float scale = profile.GetFloat( "scale", "100" ) / 100.0f;
 	idStr		kind  = profile.GetString( "class" );
 	kind.StripLeading( "class_" );
-	if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ||
-		 !idGameDirPolicy::IsPortableSegment( kind ) || !( scale > 0 && scale <= 10 ) ) {
+	if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( kind ) ||
+		 !( scale > 0 && scale <= 10 ) ) {
 		return false;
 	}
 	const bool mine	  = !idStr::Icmp( role, "minemonster" );
@@ -895,8 +926,10 @@ static bool ExportArenaNPCs( const entityView_t &entities, const char *base, con
 	idStr  decl;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const arenaNPC_t  npc	  = ArenaNPCRole( entities, i );
-		for ( int slot = 0; slot < ( npc.randomSaber ? 6 : 2 ); ++slot ) {
-			const char *role = npc.randomSaber
+		const int		  slots	  = npc.randomStudent ? arenaStudentCount : npc.randomSaber ? 6 : 2;
+		for ( int slot = 0; slot < slots; ++slot ) {
+			const char *role = npc.randomStudent ? campaignStudentRoles[ slot ]
+							   : npc.randomSaber
 								   ? jkx::CultistSaberProfile( jkx::CultistFlags( slot / 2, slot % 2 ), false )
 								   : ( slot ? npc.alternate : npc.role );
 			if ( !role || seen.FindKey( role ) ) {
@@ -930,7 +963,9 @@ static void ExportArenaCast( const char *base ) {
 	}
 	idList<arenaMedia_t> cache;
 	bool				 success = true;
-	for ( const char *role : arenaRoles ) {
+	const int			 regular = int( sizeof( arenaRoles ) / sizeof( arenaRoles[ 0 ] ) );
+	for ( int i = 0; i < regular + arenaStudentCount; ++i ) {
+		const char *role = i < regular ? arenaRoles[ i ] : campaignStudentRoles[ i - regular ];
 		if ( !OutcastCreatureMedia( role, false ) ) {
 			continue;
 		}

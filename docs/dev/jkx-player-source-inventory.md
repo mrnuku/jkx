@@ -2602,3 +2602,7 @@ Academy MP PM_SetWaterLevel probes one unit above the feet, halfway to viewheigh
 ### XL416 Classic host and simulation
 
 Academy MP PM_CheckWaterJump checks the lower obstruction and rejects any upper contents in the pinned release. OpenJK narrows the latter mask. ProcessGroundJK3MP and FinishHoverJK3MP handle launch, timed gravity, support and release. A separate hull event synchronizes the expiry on change and initial active visibility without extending snapshots. Check correction, pause, initial visibility, landing and stale reset with two clients. This does not resolve RMG or other vehicle families.
+
+### XL417 Classic play and solo
+
+Academy MP only. OpenJK codemp/game/NPC_spawn.c SP_NPC_Jedi extends the explicit profile path with RANDOM before MASTER and TRAINER. Following 44e1d65a4 and b990cdfbf, the converter resolves the twelve modular profiles and jkxNPCSpawner draws once before retries. Check repeated activation and remote appearance. NPC_stats.c species tint and per-hand random saber color replication remain separate presentation work for the arena actor owner. Compare jedi_zf2 on a joining peer.

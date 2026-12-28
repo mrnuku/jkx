@@ -72,7 +72,7 @@ struct flybyMedia_t {
 };
 
 static bool FlybyExplosion( flybyMedia_t &media, const char *base, bool breakSound );
-static bool BomberEffects( flybyMedia_t &media );
+static bool BomberEffects( flybyMedia_t &media, int &repeatDelay );
 
 static bool FlybyAttackMedia( flybyMedia_t &media, const idStr &name, idStr &def ) {
 	// Outcast's automatic fire is WP_BLASTER. Only Academy's use callback
@@ -208,11 +208,12 @@ static bool ExportFlybyMedia( const entityView_t &entities, const char *base, co
 	const bool				flyby  = fighter || bomber;
 	// Academy's destructive fighter and bomber set EF_LESS_ATTEN on
 	// their engine loop. The attack and destruction cues stay separate.
+	int			trailDelay = 0;
 	const idStr loop = "sound/vehicles/tie-bomber/loop.wav";
 	if ( !FlybyExplosion( media, base, flyby ) ||
 		 ( outputNamespace.academy && flyby &&
 		   !RunnerAudio( assets, root + "_loop", &loop, 1, false, true, media.sounds, work, output, owned, true ) ) ||
-		 ( bomber && !BomberEffects( media ) ) ) {
+		 ( bomber && !BomberEffects( media, trailDelay ) ) ) {
 		common->Warning( "jkxQ3Convert: could not bind flyby effects in '%s'", scene );
 		return false;
 	}
@@ -239,6 +240,7 @@ static bool ExportFlybyMedia( const entityView_t &entities, const char *base, co
 			def += "\"snd_loop\" \"sound/" + root + "_loop\"\n";
 		}
 		if ( i ) {
+			def += va( "\"bombTrailDelay\" \"%d\"\n", trailDelay );
 			def += "\"fx_bomb_falling\" \"effects/" + root + "_falling\"\n\"fx_bomb_explode\" \"effects/" + root +
 				   "_bomb\"\n";
 		} else if ( fighter && !FlybyAttackMedia( media, name, def ) ) {

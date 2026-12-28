@@ -724,6 +724,34 @@ def validate_rcon2_flow() -> None:
     reject(server, '"bad rcon from %s: %s', "remote password logging")
 
 
+def validate_academy_solo_transport() -> None:
+    server = read("src/framework/async/AsyncServer.cpp")
+    network = read("src/framework/async/AsyncNetwork.cpp")
+    command = function_body(network, "void idAsyncNetwork::SpawnServer_f(", "Solo launch")
+    for token in ('serverDedicated.GetInteger( ) != 0', 'map->GetString( "title" ), "jk3"',
+                  'reloadArgs.AppendArg( "solo" )', 'server.Spawn( true, soloBots )',
+                  'server.IsActive( ) && !server.IsLocalOnly( )', 'server.IsClientInGame( 0 )'):
+        require(command, token, "Academy Solo admission and host seat")
+    arena = function_body(server, "const idDict *idAsyncServer::ArenaMap(", "arena declarations")
+    require(arena, 'GetCVarString( "fs_game" ), "jkx"', "JKX only")
+    require(arena, 'decl->FindKey( "arenaOrder" )', "arena maps only")
+
+    spawn = function_body(server, "void idAsyncServer::Spawn(", "socket ownership")
+    require_before(spawn, "sessLocal.StopPreservingWipe()", "if ( solo )", "discard prior client slots")
+    require_before(spawn, "ClosePort( );", "if ( !InitPort( ) )", "keep Solo off UDP")
+    change = function_body(server, "void idAsyncServer::ExecuteMapChange(", "Solo engine reload")
+    for token in ('launch.AppendArg( "solo" )', 'launch.AppendArg( "quickBots" )'):
+        require_before(change, token, '"reloadEngine"', "preserve launch mode across reload")
+    frame = function_body(server, "void idAsyncServer::RunFrame(", "offline server frames")
+    require_before(frame, "if ( localOnly )", "serverPort.GetPacketBlocking(", "no Solo network polls")
+    require_before(frame, "serverPort.GetPacketBlocking(", "LocalClientInput();", "host input outside polling")
+    require_before(frame, "LocalClientInput();", "game->RunFrame(", "keep authoritative gameplay")
+    heartbeat = function_body(server, "void idAsyncServer::MasterHeartbeat(", "Solo heartbeat")
+    require_before(heartbeat, "if ( localOnly )", "RetryMasterAddresses()", "no Solo announcements")
+    kill = function_body(server, "void idAsyncServer::Kill(", "Solo teardown")
+    require(kill, "localOnly = false;", "normal hosting after Solo")
+
+
 def validate_pure_admission_fail_closed() -> None:
     server = read("src/framework/async/AsyncServer.cpp")
     connect = function_body(server, "void idAsyncServer::ProcessConnectMessage(", "connect admission")
@@ -1269,7 +1297,10 @@ def validate_session_lifecycle_and_flood_bounds() -> None:
         reject(register, "spawn count overflow", f"{tree}: fatal spawn count overflow")
     entity = (GAME_LIBS_ROOT / "src/game/Entity.cpp").read_text(encoding="utf-8", errors="replace")
     require(function_body(entity, "bool idEntity::ClientReceiveEvent(", "entity client events"),
-            "if ( time < gameLocal.clientSnapshotTime - 300 ) {", "sound events age against the server's clock")
+            "if ( time < gameLocal.clientSnapshotTime - 300 &&\n"
+            "\t\t\t\t !( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && msg.GetRemainingReadBits( ) == 40 &&\n"
+            "\t\t\t\t\tmsg.GetData( )[ msg.GetSize( ) - 1 ] == scriptLoopChannel ) ) {",
+            "only a complete Academy MP script loop can bypass the snapshot sound deadline")
     network = (GAME_LIBS_ROOT / "src/game/Game_network.cpp").read_text(encoding="utf-8", errors="replace")
     require(function_body(network, "void idGameLocal::ClientProcessEntityNetworkEventQueue(", "client event queue"),
             "} else if ( ( ent = entPtr.GetEntity() ) == NULL ) {", "client events test the entity for NULL")
@@ -1504,7 +1535,9 @@ def validate_server_moderation() -> None:
 
     network = read_game("src/game/Game_network.cpp")
     for signature in ("allowReply_t idGameLocal::ServerAllowClient(", "allowReply_t idGameLocal::RepeaterAllowClient("):
-        require_before(function_body(network, signature, signature), "if ( ModerationRefuseBanned( IP ) ) {", "si_pure",
+        guard = ("if ( ModerationRefuseBanned( IP ) || jkx::FilterPacketMP( IP ) ) {"
+                 if "::ServerAllowClient(" in signature else "if ( ModerationRefuseBanned( IP ) ) {")
+        require_before(function_body(network, signature, signature), guard, "si_pure",
                        "a banned address is refused first")
     reject(network, "IsGuidBanned", "a ban keyed to the GUID no client sends")
     reliable = function_body(network, "void idGameLocal::ServerProcessReliableMessage(", "client reliable messages")
@@ -1554,6 +1587,7 @@ def main() -> None:
     validate_usercmd_packet_bounds()
     validate_snapshot_decode_bounds()
     validate_rcon2_flow()
+    validate_academy_solo_transport()
     validate_pure_admission_fail_closed()
     validate_private_cvar_handling()
     validate_password_cvars_private()

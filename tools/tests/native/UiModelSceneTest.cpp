@@ -78,6 +78,10 @@ struct ModelHost final:Host {
 	}
 
 	bool ReadCVar( const std::string &name, std::size_t, StateValue &value ) override {
+		if ( name == "ui_createMapView" ) {
+			value = 1.0;
+			return true;
+		}
 		if ( name == "ui_tooltips" || name == "ui_retainedSoftFocus" || name == "ui_retainedReducedMotion" ) {
 			value = false;
 			return true;
@@ -515,6 +519,32 @@ static void ClassicRuntime( const char *path ) {
 		}
 		return;
 	}
+	if ( std::string( path ).ends_with( "multiplayer.rui" ) ) {
+		Viewport view;
+		view.width	= 1280;
+		view.height = 720;
+		std::string error;
+		const auto	at = [ & ]( const char *id, float x, float y ) {
+			Bounds box;
+			return runtime.GetBounds( id, box ) && box.width > 0 && box.height > 0 &&
+				   std::abs( box.x - ( 160.0f + 1.5f * x ) ) <= 0.5f && std::abs( box.y - 1.5f * y ) <= 0.5f;
+		};
+		Check( runtime.SetState( { { "play.classic", true }, { "play.academy", false } }, error, .1 ) &&
+				   runtime.Frame( view, .1 ) && at( "play-join", 275, 210 ) && at( "play-create", 275, 270 ) &&
+				   !runtime.CanActivateControl( "play-solo", .1 ),
+			   "Outcast Play menu uses three centered actions" );
+		Check( runtime.SetState( { { "play.academy", true } }, error, .2 ) && runtime.Frame( view, .2 ) &&
+				   at( "play-solo", 225, 191 ) && at( "play-join", 225, 226 ) && at( "play-rules", 225, 331 ),
+			   "Academy Play menu uses Solo, Join and Rules positions" );
+		Check( runtime.SetState( { { "play.page", 2.0 }, { "play.row0", std::string( "Jump" ) } }, error, .3 ) &&
+				   runtime.Frame( view, .3 ) && at( "play-rule2-0", 40, 185 ) &&
+				   !runtime.CanActivateControl( "play-join", .3 ),
+			   "Rules replaces Play with the authored Force list" );
+		Check( runtime.SetState( { { "play.page", -1.0 }, { "play.leaving", true } }, error, .4 ) &&
+				   runtime.Frame( view, .4 ) && at( "play-stay", 59, 444 ) &&
+				   !runtime.CanActivateControl( "play-join", .4 ),
+			   "Exit isolates the confirmation from multiplayer commands" );
+	}
 	if ( std::string( path ).ends_with( "createserver.rui" ) ) {
 		Viewport view;
 		view.width	= 1280;
@@ -549,6 +579,47 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.SetState( { { "create.extended", true } }, error, .6 ) && runtime.Frame( view, .6 ) &&
 				   !runtime.CanActivateControl( "host-slot1", .6 ) && !runtime.CanActivateControl( "host-begin", .6 ),
 			   "Extended setup hides the Classic roster and Begin controls" );
+		Runtime::EventEffects effects;
+		Check( runtime.SetState( { { "create.solo", true },
+								   { "create.draft.numeric", false },
+								   { "create.host.label0", std::string( ) } },
+								 error, .7 ) &&
+				   runtime.Frame( view, .7 ) && at( "solo-mode", 170, 60 ),
+			   "Solo bypasses Extended without host labels" );
+		Check( at( "host-maps", 35, 125 ), "Solo map listing" );
+		Check( at( "host-preview", 290, 124 ), "Solo map preview" );
+		Check( !runtime.CanActivateControl( "host-begin", .7 ) && !runtime.CanActivateControl( "create_start", .7 ),
+			   "Solo hides both public host controls" );
+		Check( !runtime.CanActivateControl( "solo-next", .7 ), "Solo Next disabled with no map" );
+		const bool emptyNext = runtime.RunEvent( "soloNext", .71, effects, error );
+		Check( emptyNext, emptyNext ? "Solo Next guard evaluated" : error.c_str( ) );
+		Check( effects.actions.empty( ) && !std::get<bool>( runtime.GetState( ).at( "create.soloRules" ) ),
+			   "Solo without maps cannot fall back to hosting or advance" );
+		Check( runtime.SetState( { { "create.map_count", 2.0 }, { "create.map_selected", 1.0 } }, error, .8 ) &&
+				   runtime.Frame( view, .8 ) && runtime.CanActivateControl( "solo-next", .8 ) &&
+				   runtime.RunEvent( "soloNext", .81, effects, error ) && effects.actions.empty( ) &&
+				   runtime.Frame( view, .82 ) && at( "solo-timelimit", 5, 220 ) && at( "solo-fraglimit", 5, 240 ) &&
+				   at( "host-preview", 290, 124 ) && !runtime.CanActivateControl( "host-map1", .82 ) &&
+				   !runtime.CanActivateControl( "solo-mode", .82 ),
+			   "First Solo Next presents rules and retains the map preview without starting a game" );
+		Check( runtime.RunEvent( "onRightClick::solo-mastery", .825, effects, error ) && effects.actions.size( ) == 1 &&
+				   effects.actions.front( ).action == "createDraft" &&
+				   std::get<double>( runtime.GetState( ).at( "create.slot" ) ) == -26.0,
+			   "Solo Force mastery shares reverse cycling with the Academy host" );
+		Check( runtime.SetState( { { "create.draft.duel", true } }, error, .83 ) && runtime.Frame( view, .83 ) &&
+				   at( "solo-wins", 5, 240 ) && at( "solo-timelimit", 5, 220 ) &&
+				   !runtime.CanActivateControl( "solo-fraglimit", .83 ) &&
+				   runtime.RunEvent( "onBack", .84, effects, error ) && effects.actions.empty( ) &&
+				   runtime.Frame( view, .85 ) && runtime.CanActivateControl( "solo-mode", .85 ) &&
+				   std::get<double>( runtime.GetState( ).at( "create.map_selected" ) ) == 1.0,
+			   "Solo Duel uses wins and Back restores the selected map" );
+		Check( runtime.RunEvent( "soloNext", .86, effects, error ) && runtime.Frame( view, .87 ) &&
+				   runtime.RunEvent( "soloNext", .88, effects, error ) && effects.actions.size( ) == 1 &&
+				   effects.actions.front( ).action == "createStart" &&
+				   std::get<bool>( runtime.GetState( ).at( "create.solo" ) ) &&
+				   runtime.RunEvent( "soloExit", .89, effects, error ) && effects.actions.size( ) == 1 &&
+				   effects.actions.front( ).action == "createSoloExit",
+			   "Only second Solo Next requests a local start and Exit routes to confirmation" );
 	}
 	if ( !std::string( path ).ends_with( "classic_controls.rui" ) ) {
 		runtime.CloseDocument( );

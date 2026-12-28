@@ -217,7 +217,12 @@ public:
 
 						bool InitPort( void );
 						void ClosePort( void );
-						void Spawn( void );
+						void Spawn( bool solo = false, int botSlots = 0 );
+						static const idDict *ArenaMap( const char *map );
+
+						bool IsLocalOnly( void ) const {
+							return localOnly;
+						}
 						void Kill( void );
 						void ExecuteMapChange( void );
 
@@ -278,6 +283,8 @@ public:
 
 private:
 	bool				active;						// true if server is active
+	bool				localOnly	 = false;
+	byte				soloBotSlots = 0;			// initial launch only, for a full engine reload
 	int					realTime;					// absolute time
 
 	int					serverTime;					// local server time

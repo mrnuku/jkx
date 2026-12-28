@@ -559,8 +559,8 @@ def with_tooltips(result: dict, *, touch: bool = False) -> dict:
         if ident.startswith("jk-limit-"):
             field = ident.removeprefix("jk-limit-")
             owner = "arena-wins" if field == "wins" else "create-" + field
-        if ident.startswith("host-") and control.get("role") in VALUE_ROLES:
-            field = ident.removeprefix("host-")
+        if ident.startswith(("host-", "solo-")) and control.get("role") in VALUE_ROLES:
+            field = ident.split("-", 1)[1]
             owner = ("arena-" if field in ("wins", "warmuptime", "password") else "create-") + field
         if owner in TOOLTIPS and ident not in in_modal:
             control["tooltip"] = TOOLTIPS[owner]

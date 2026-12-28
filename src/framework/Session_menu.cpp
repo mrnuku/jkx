@@ -5874,7 +5874,7 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 									  team || capture || siege,
 									  ffa || team || capture || duel || siege,
 									  force,
-									  force && !( academy && duel ),
+									  force && ( gui->State( ).GetBool( "create.solo" ) || !( academy && duel ) ),
 									  academy && duel,
 									  ( advanced || !academy ) &&
 										  ( team || capture || siege ||
@@ -6226,13 +6226,17 @@ bool idSessionLocal::StartMenuServer() {
 			break;
 		}
 	}
+	const bool solo = guiActive && guiActive == guiRetainedCreate && guiActive->State( ).GetBool( "create.solo" );
+	if ( solo && ( !arena || !academy ) ) {
+		return false;
+	}
 	// Create Server binds Server Type and Dedicated to CVars, which retail
 	// Quake4.exe 1.4.2 reads here; Quake 4's menu never sets Doom 3's
 	// "server_type" and "dedicated" GUI keys.
 	cvarSystem->SetCVarBool( "net_LANServer", cvarSystem->GetCVarBool( "net_menulanserver" ) );
 	// Dedicated turns this client into a dedicated server in SpawnServer:
 	// the window closes and the system console runs the server.
-	const int dedicated = cvarSystem->GetCVarBool( "net_serverMenuDedicated" ) ? 1 : 0;
+	const int dedicated = !solo && cvarSystem->GetCVarBool( "net_serverMenuDedicated" ) ? 1 : 0;
 	if ( gui_configServerRate.GetInteger() > 0 ) {
 		// guess the best rate for upstream, number of internet clients
 		if ( gui_configServerRate.GetInteger() == 5 || cvarSystem->GetCVarBool( "net_LANServer" ) ) {
@@ -6285,10 +6289,8 @@ bool idSessionLocal::StartMenuServer() {
 		gui_configServerRate.GetInteger(),
 		cvarSystem->GetCVarInteger( "net_serverMaxClientRate" ) );
 
-	if ( !dedicated &&
-		!cvarSystem->GetCVarBool( "net_LANServer" ) &&
-		listenWarningLimit < 16 &&
-		cvarSystem->GetCVarInteger( "si_maxPlayers" ) > listenWarningLimit ) {
+	if ( !solo && !dedicated && !cvarSystem->GetCVarBool( "net_LANServer" ) && listenWarningLimit < 16 &&
+		 cvarSystem->GetCVarInteger( "si_maxPlayers" ) > listenWarningLimit ) {
 		// "Dedicated server mode is recommended for internet servers with more than 4 players. Continue in listen mode?"
 		if ( !MessageBox( MSG_YESNO, va( common->GetLanguageDict()->GetString( "#str_100625" ), listenWarningLimit ), common->GetLanguageDict()->GetString ( "#str_100626" ), true, "yes" )[ 0 ] ) {
 			return false;
@@ -6362,6 +6364,9 @@ bool idSessionLocal::StartMenuServer() {
 		if ( draftLimit ) {
 			launch.AppendArg( "quickBots" );
 			launch.AppendArg( va( "%d", draftLimit ) );
+		}
+		if ( solo ) {
+			launch.AppendArg( "solo" );
 		}
 		cmdSystem->BufferCommandArgs( CMD_EXEC_APPEND, launch );
 	} else {
@@ -8385,8 +8390,44 @@ static void Session_PublishCampaignSummaries( idUserInterface *page, idSessionLo
 	Session_PublishSummaryShot( session, page, "summary.chapters.shot", furthest );
 }
 
+#include "ArenaRules.inl"
+
 // Multiplayer's summaries: CREATE SERVER over the map it would host.
 static void Session_PublishMultiplayerSummaries( idUserInterface *page, idSessionLocal *session ) {
+	const bool jk = !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+					!idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
+	page->SetStateBool( "play.classic", false );
+	if ( jk ) {
+		const bool academy	= !idStr::Icmpn( cvarSystem->GetCVarString( "si_map" ), "jk3/", 4 );
+		const int  bank		= academy ? 91211200 : 90071200;
+		bool	   complete = true;
+		for ( int i = 0; i < ( academy ? 36 : 24 ); ++i ) {
+			const idStr token = va( "#str_%d", i < 24 ? bank + i : 91211300 + i - 24 );
+			const idStr value = common->GetLanguageDict( )->GetString( token );
+			if ( value.IsEmpty( ) || value == token ) {
+				complete = false;
+				break;
+			}
+			page->SetStateString( va( "play.label%d", i ), value.c_str( ) );
+		}
+		page->SetStateBool( "play.classic", complete );
+		page->SetStateBool( "play.academy", academy );
+		page->SetStateInt( "play.page", -1 );
+		if ( !academy ) {
+			const idDeclEntityDef *controls = static_cast<const idDeclEntityDef *>(
+				declManager->FindType( DECL_ENTITYDEF, "jk2/hud/controls_sp", false, true ) );
+			if ( controls ) {
+				page->SetStateString( "jk.logo", controls->dict.GetString( "logo_model" ) );
+				float xyz[ 3 ] = { };
+				if ( sscanf( controls->dict.GetString( "logo_origin" ), "%f %f %f", &xyz[ 0 ], &xyz[ 1 ], &xyz[ 2 ] ) ==
+					 3 ) {
+					for ( int i = 0; i < 3; ++i ) {
+						page->SetStateFloat( va( "jk.logo%c", "XYZ"[ i ] ), xyz[ i ] );
+					}
+				}
+			}
+		}
+	}
 	const char *map = cvarSystem->GetCVarString( "si_map" );
 	Session_PublishSummaryShot( session, page, "summary.create.shot", map[0] != '\0' ? session->RetainedPauseShot( map ) : idStr(), map );
 }
@@ -11143,6 +11184,60 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 		}
 		return;
 	}
+	if ( !idStr::Icmp( request, "multiplayerPanel" ) ) {
+		if ( !gui->State( ).GetBool( "play.classic" ) || gui->State( ).GetBool( "setup.open" ) ) {
+			return;
+		}
+		const bool	academy = gui->State( ).GetBool( "play.academy" );
+		const idStr command = gui->State( ).GetString( "play.command" );
+		const bool	leaving = gui->State( ).GetBool( "play.leaving" );
+		if ( menuSoundWorld ) {
+			menuSoundWorld->PlayShaderDirectly( command == "exit"
+													? ( academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off" )
+												: academy ? "sound/jk3/interface/button1"
+														  : "sound/jk2/interface/button1" );
+		}
+		if ( command == "confirm" ) {
+			if ( leaving ) {
+				ExitMenu( );
+				common->Quit( );
+			}
+			return;
+		}
+		gui->SetStateBool( "play.leaving", command == "exit" );
+		const int page = gui->State( ).GetInt( "play.page" );
+		if ( command == "rules" ) {
+			Session_ArenaRules( gui, academy, 0, -1 );
+		} else if ( command == "select" && page >= 0 ) {
+			const int row = gui->State( ).GetInt( "play.pick" );
+			if ( !page && row >= 0 && row < ( academy ? 5 : 4 ) ) {
+				Session_ArenaRules( gui, academy, row + 1, -1 );
+			} else if ( page > 0 ) {
+				Session_ArenaRules( gui, academy, page, row );
+			}
+		} else if ( command == "solo" && academy ) {
+			if ( RetainedCreateServerPage( ) ) {
+				guiRetainedCreate->SetStateBool( "create.solo", true );
+				BeginRetainedSubpage( gui, true, RETAINED_SUBPAGE_CREATE_SERVER );
+			}
+			return;
+		} else if ( command == "controls" || command == "settings" ) {
+			ReturnRetainedPage( );
+			if ( command == "controls" ) {
+				OpenRetainedControlsRoute( true );
+			} else if ( guiRetainedHome ) {
+				HandleRetainedSessionRequest( guiRetainedHome, "settings" );
+				if ( retainedPagePending ) {
+					retainedPagePending->SetStateInt( "jk.setup", academy ? 3 : 2 );
+				}
+			}
+			return;
+		} else {
+			gui->SetStateInt( "play.page", -1 );
+		}
+		gui->StateChanged( common->GetPresentationTime( ) );
+		return;
+	}
 	if ( !idStr::Icmp(request,"multiplayerSetup") && OpenRetainedPlayerSetup(gui) ) {
 		return;
 	}
@@ -11151,6 +11246,7 @@ void idSessionLocal::HandleRetainedMultiplayerPageRequest( idUserInterface *gui,
 		return;
 	}
 	if ( !idStr::Icmp( request, "multiplayerCreate" ) && RetainedCreateServerPage() != NULL ) {
+		guiRetainedCreate->SetStateBool( "create.solo", false );
 		BeginRetainedSubpage( gui, true, RETAINED_SUBPAGE_CREATE_SERVER );
 		return;
 	}
@@ -12535,6 +12631,12 @@ void idSessionLocal::OpenRetainedCreateServer() {
 	PrecacheRetainedLevelshots( true );
 	retainedCreateMapSearch.Clear();
 	retainedCreateMapAllModes = false;
+	if ( page->State( ).GetBool( "create.solo" ) ) {
+		for ( int i = 0; i < 8; ++i ) {
+			page->SetStateString( va( "create.soloLabel%d", i ),
+								  common->GetLanguageDict( )->GetString( va( "#str_%d", 91211300 + i ) ) );
+		}
+	}
 	LoadRetainedCreateCycle();
 	PublishRetainedCreateServer( page );
 	PublishRetainedCreateMaps( page, true );
@@ -12695,6 +12797,10 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 			  ++pass ) {
 			for ( int i = 0; i < count; ++i ) {
 				const idDict *dict = fileSystem->GetMapDecl( i );
+				if ( gui->State( ).GetBool( "create.solo" ) &&
+					 ( !dict || !dict->FindKey( "arenaOrder" ) || idStr::Icmp( dict->GetString( "title" ), "jk3" ) ) ) {
+					continue;
+				}
 				if ( pass == 0 ? MapSupportsStartServerGameType( dict, gametype ) : MapSupportsAnyMPGameType( dict ) ) {
 					// UI_LoadArenas preserves file order through the type filter.
 					// Declarations may load in PK4 order. Only reorder the seats
@@ -13743,6 +13849,11 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	if ( retainedSubpageFrom != NULL ) {
 		return;
 	}
+	if ( !idStr::Icmp( request, "createSoloExit" ) && gui->State( ).GetBool( "create.solo" ) && guiRetainedMpPage ) {
+		guiRetainedMpPage->SetStateBool( "play.leaving", true );
+		BeginRetainedSubpage( gui, false, RETAINED_SUBPAGE_CREATE_SERVER );
+		return;
+	}
 	if ( !idStr::Icmp( request, "createBack" ) ) {
 		BeginRetainedSubpage( gui, false, RETAINED_SUBPAGE_CREATE_SERVER );
 		return;
@@ -13751,7 +13862,8 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 		Session_SyncRetainedCreateProfile();
 		cvarSystem->SetCVarString( "si_gameType", RETAINED_CREATE_GAMETYPES[ Session_RetainedCreateGameType() ], CVAR_ARCHIVE );
 		const int rotMode = cvarSystem->GetCVarInteger( "g_mapRotation" );
-		if ( retainedCreateCycle.EnabledCount() > 0 && ( rotMode == 1 || rotMode == 2 ) ) {
+		if ( !gui->State( ).GetBool( "create.solo" ) && retainedCreateCycle.EnabledCount( ) > 0 &&
+			 ( rotMode == 1 || rotMode == 2 ) ) {
 			SaveRetainedCreateCycle( retainedCreateCycleSlug.c_str() );
 			// If the currently highlighted start map is not in the active cycle, start on the first enabled cycle step.
 			const char *currentMap = cvarSystem->GetCVarString( "si_map" );
@@ -15242,6 +15354,10 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 		arena ? servers[ index ].academyMap : !idStr::Icmpn( cvarSystem->GetCVarString( "si_map" ), "jk3/", 4 );
 	gui->SetStateBool( "join.classic", classic );
 	gui->SetStateBool( "join.info.academy", classic && academy );
+	if ( classic && academy ) {
+		const idStr label = common->GetLanguageDict( )->GetString( "#str_91211208" );
+		gui->SetStateString( "join.exit", label == "#str_91211208" ? "" : label.c_str( ) );
+	}
 	if ( !classic && gui->State( ).GetBool( "join.lookup.open" ) ) {
 		gui->HandleNamedEvent( "joinLookupHide" );
 	}
@@ -15397,6 +15513,12 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		return;
 	}
 	idServerScan &servers = idAsyncNetwork::client.serverList;
+	if ( !idStr::Icmp( request, "joinExit" ) && guiRetainedMpPage && gui->State( ).GetBool( "join.classic" ) &&
+		 gui->State( ).GetBool( "join.info.academy" ) ) {
+		guiRetainedMpPage->SetStateBool( "play.leaving", true );
+		BeginRetainedSubpage( gui, false, RETAINED_SUBPAGE_JOIN_GAME );
+		return;
+	}
 	if ( !idStr::Icmp( request, "joinDataRate" ) ) {
 		if ( gui->State( ).GetBool( "join.classic" ) ) {
 			// Both retail menus expose the same three byte rates. Keep the

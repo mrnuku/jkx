@@ -817,7 +817,7 @@ static void TestDuelistSpawners( ) {
 							   "shadowtrooper2",
 							   "jedi",
 							   "jedimaster",
-							   NULL,
+							   "jedi_hf1",
 							   "tavion_scepter",
 							   "kyle",
 							   "luke",
@@ -836,7 +836,7 @@ static void TestDuelistSpawners( ) {
 							   NULL,
 							   NULL,
 							   NULL,
-							   NULL };
+							   "jedi_tf2" };
 	Check( entities.Count( ) == int( sizeof( arena ) / sizeof( arena[ 0 ] ) ), "duelist spawner coverage" );
 	static_assert( sizeof( outcast ) == sizeof( arena ) && sizeof( campaign ) == sizeof( arena ) );
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -848,6 +848,7 @@ static void TestDuelistSpawners( ) {
 		Check( jk2 && outcast[ i ] ? ArenaDroidMatches( jk2, outcast[ i ] ) : jk2 == outcast[ i ], "JK2 Jedi" );
 		Check( jk3 && campaign[ i ] ? ArenaDroidMatches( jk3, campaign[ i ] ) : jk3 == campaign[ i ], "JK3 Jedi" );
 		Check( mp.role && arena[ i ] ? ArenaDroidMatches( mp.role, arena[ i ] ) : mp.role == arena[ i ], "arena Jedi" );
+		Check( mp.randomStudent == ( i == 6 ), "random students must honor explicit types before flags" );
 		if ( i == 3 || i == 4 ) {
 			Check( mp.alternate && ArenaDroidMatches( mp.alternate, i == 3 ? "shadowtrooper" : "jedi2" ), "draw zero" );
 		}

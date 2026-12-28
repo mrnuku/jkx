@@ -12,6 +12,7 @@ public:
 
 private:
 	void Event_RunObject( int deadline );
+	void Event_TrailPulse( int interval, int stopTime );
 	void Event_StopTrail( );
 	void TouchTieBomb( const trace_t &trace );
 

@@ -362,6 +362,9 @@ static bool Session_GetMapDeclDict(const char* map, const char*, idDict& out) {
 static bool Session_FileExistsInSearchPaths(const char* path) { return fileSystemObject.files.count(path) != 0; }
 struct LanguageDict {
     const char* GetString(const char* key) const {
+        if (!std::strncmp(key, "#str_900712", 11)) return "Outcast Play";
+        if (!std::strncmp(key, "#str_912112", 11)) return "Academy Play";
+        if (!std::strncmp(key, "#str_912113", 11)) return "Academy Solo";
         if (!std::strcmp(key, "#str_91210909")) return "Bots";
         if (!std::strcmp(key, "#str_91210910")) return "Select Bots";
         if (!std::strcmp(key, "#str_91210915")) return "Team Switching";
@@ -561,7 +564,7 @@ static std::vector<std::string> precached, reloaded;
 struct idDeclEntityDef { idDict dict; };
 enum { DECL_ENTITYDEF = 1, DECL_MATERIAL };
 struct DeclManager {
-    idDeclEntityDef outcast, academy;
+    idDeclEntityDef outcast, academy, outcastRules, academyRules;
     bool quickArt = true;
     const idDeclEntityDef* FindType(int type, const char* name, bool, bool) {
         if (type == DECL_MATERIAL && !std::strcmp(name, "jk3/controls/levelshots/yavin1b")) return &academy;
@@ -571,6 +574,8 @@ struct DeclManager {
             !std::strcmp(name, "jk3/controls/menu_buttonback") || !std::strcmp(name, "jk3/controls/menu_blendbox"))) return &academy;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/controls_sp")) return &outcast;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk3/hud/controls_sp")) return &academy;
+        if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/rules")) return &outcastRules;
+        if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk3/hud/rules")) return &academyRules;
         return !std::strcmp(name, "jk2mp_roster") ? &outcast : !std::strcmp(name, "jk3mp_roster") ? &academy : nullptr;
     }
     bool insideLoad = false; std::vector<std::string> materials;
@@ -2051,6 +2056,110 @@ int main() {
         // In game there is no Credits page.
         auto ingame = Session(true, true); ingame.PreloadRetainedScreens(); ingame.UpdateRetainedHome();
         CHECK(!ingame.BeginRetainedPage("credits"));
+    }
+    for (bool academy : {false, true}) { // Classic Play, Rules and the explicit Exit confirmation.
+        auto s = Session(true); s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        s.HandleRetainedSessionRequest(s.guiRetainedHome, "multiplayer");
+        commonObject.time += 550; s.UpdateRetainedHome(); s.UpdateRetainedPage();
+        auto* page = s.guiRetainedMpPage;
+        CHECK(page && s.guiActive == page);
+        auto& state = page->state;
+        auto panel = [&](const char* command, int pick = -1) {
+            state["play.command"] = command; state["play.pick"] = std::to_string(pick);
+            s.HandleRetainedSessionRequest(page, "multiplayerPanel");
+        };
+        panel("exit"); CHECK(!page->State().GetBool("play.leaving"));
+        auto& vars = cvarSystemObject.strings;
+        vars["fs_game"] = "jkx"; vars["cg_hudStyle"] = "classic";
+        vars["si_map"] = academy ? "jk3/mp/ffa1" : "jk2/ffa_raven";
+        declManagerObject.outcast.dict.Set("logo_model", "models/test/logo.md5mesh");
+        declManagerObject.outcast.dict.Set("logo_origin", "12 3 -2");
+        idDict& rules = (academy ? declManagerObject.academyRules : declManagerObject.outcastRules).dict;
+        rules.Set("page0_count", academy ? "5" : "4");
+        rules.Set("page0_header", academy ? "#str_91209606" : "#str_90070914");
+        rules.Set("page0_0_text", "#str_91210909"); rules.Set("page0_0_hint", "#str_91210910");
+        rules.Set("page3_count", "2"); rules.Set("page3_initial", academy ? "-1" : "0");
+        rules.Set("page3_0_desc", "#str_91210915");
+        rules.Set("page4_count", "1"); rules.Set("page4_initial", "0");
+        rules.Set("page4_0_icon", "test/item"); rules.Set("page4_0_iconrect", "40 75 32 64");
+        if (academy) {
+            rules.Set("page4_0_icon2", "test/second"); rules.Set("page4_0_iconrect2", "35 46 20 30");
+            rules.Set("page5_initial", "2"); rules.Set("page5_2_count", "1");
+            rules.Set("page5_2_text", "#str_91209607"); rules.Set("page5_2_0_text", "#str_91210915");
+            rules.Set("page5_5_count", "2"); rules.Set("page5_5_1_text", "#str_91210909");
+            rules.Set("page5_5_1_desc", "#str_91210910");
+        }
+        Session_PublishMultiplayerSummaries(page, &s);
+        CHECK(state["play.classic"] == "1" && page->State().GetBool("play.academy") == academy &&
+              state["play.page"] == "-1" && state["play.label23"] == (academy ? "Academy Play" : "Outcast Play"));
+        if (academy) CHECK(state["play.label35"] == "Academy Solo");
+        else CHECK(state["jk.logo"] == "models/test/logo.md5mesh" && page->State().GetInt("jk.logoZ") == -2);
+        CampaignSoundWorld audio; s.menuSoundWorld = &audio;
+        page->SetStateBool("setup.open", true); panel("rules");
+        CHECK(audio.sounds.empty() && state["play.page"] == "-1");
+        page->SetStateBool("setup.open", false); panel("rules");
+        CHECK(state["play.page"] == "0" && state["play.selected"] == "-1" &&
+              state["play.heading"] == (academy ? "Duel" : "Unlimited") &&
+              state["play.row0"] == "Bots" && state["play.hint0"] == "Select Bots" &&
+              audio.sounds.back() == (academy ? "sound/jk3/interface/button1" : "sound/jk2/interface/button1"));
+        panel("select", academy ? 5 : 4); CHECK(state["play.page"] == "0");
+        panel("select", 3);
+        CHECK(state["play.page"] == "4" && state["play.icon0"] == "q4-decl/test/item" &&
+              page->State().GetInt("play.icon0Y") == 75 && page->State().GetInt("play.icon0W") == 32 &&
+              state["play.icon1"] == (academy ? "q4-decl/test/second" : "") &&
+              page->State().GetInt("play.icon1H") == (academy ? 30 : 0));
+        panel("rules"); panel("select", 2);
+        CHECK(state["play.page"] == "3" && state["play.selected"] == (academy ? "-1" : "0") &&
+              state["play.desc"] == (academy ? "" : "Team Switching") && state["play.icon0"].empty() &&
+              state["play.icon1"].empty() && !page->State().GetInt("play.icon1H"));
+        panel("select", 0); CHECK(state["play.desc"] == "Team Switching");
+        panel("select", 15); CHECK(state["play.selected"] == "-1" && state["play.desc"].empty());
+        if (academy) {
+            panel("rules"); panel("select", 4);
+            CHECK(state["play.stance"] == "2" && state["play.type2"] == "Power Duel" &&
+                  state["play.row0"] == "Team Switching" && state["play.selected"] == "-1");
+            panel("select", 105); panel("select", 1);
+            CHECK(state["play.stance"] == "5" && state["play.row1"] == "Bots" &&
+                  state["play.selected"] == "1" && state["play.desc"] == "Select Bots");
+            panel("select", 102);
+            CHECK(state["play.row1"].empty() && state["play.desc"].empty() && state["play.selected"] == "-1");
+            panel("rules"); CHECK(state["play.type2"].empty());
+        }
+        panel("confirm"); CHECK(!commonObject.quits && !s.exits);
+        panel("exit");
+        CHECK(state["play.leaving"] == "1" && state["play.page"] == "-1" && !commonObject.quits &&
+              audio.sounds.back() == (academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off"));
+        panel("cancel"); panel("confirm"); CHECK(!commonObject.quits && !s.exits);
+        panel("exit"); panel("confirm"); CHECK(commonObject.quits == 1 && s.exits == 1);
+    }
+    for (bool solo : {false, true}) { // Returning from Academy Solo or Join opens Exit, never quits directly.
+        auto s = Session(true); s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        s.HandleRetainedSessionRequest(s.guiRetainedHome, "multiplayer");
+        commonObject.time += 550; s.UpdateRetainedHome(); s.UpdateRetainedPage();
+        auto* page = s.guiRetainedMpPage;
+        CHECK(page && s.guiActive == page);
+        page->SetStateBool("play.classic", true);
+        page->SetStateBool("play.academy", true);
+        page->SetStateString("play.command", "solo");
+        s.HandleRetainedSessionRequest(page, solo ? "multiplayerPanel" : "multiplayerJoin");
+        commonObject.time += 350; s.UpdateRetainedSubpage();
+        auto* child = solo ? s.guiRetainedCreate : s.guiRetainedJoin;
+        CHECK(child && s.guiActive == child && !s.retainedSubpageFrom);
+        if (solo) {
+            CHECK(child->State().GetBool("create.solo"));
+            s.HandleRetainedSessionRequest(child, "createSoloExit");
+        } else {
+            child->SetStateBool("join.classic", true);
+            child->SetStateBool("join.info.academy", true);
+            s.HandleRetainedSessionRequest(child, "joinExit");
+        }
+        CHECK(s.retainedSubpageFrom == child && !s.retainedSubpageDeeper && page->State().GetBool("play.leaving"));
+        commonObject.time += 350; s.UpdateRetainedSubpage();
+        CHECK(s.guiActive == page && !commonObject.quits && !s.exits && page->State().GetBool("play.leaving"));
+        if (solo) {
+            s.HandleRetainedSessionRequest(page, "multiplayerCreate");
+            CHECK(s.retainedSubpageFrom == page && !child->State().GetBool("create.solo"));
+        }
     }
     {   // The Multiplayer page (FLOW-050): MULTIPLAYER hands off to it from the
         // title. JOIN GAME, CREATE SERVER and PLAYER SETUP send it away and at
@@ -6256,7 +6365,7 @@ def check_create_server(menu: str) -> None:
          'createCycleStepScoreLimit', 'createCycleStepTimeLimit', 'createCycleStepMinPlayers',
          'createCycleStepMaxPlayers'} | {verb for verb, *_rest in rows}
     assert {verb for verb in cpp_allowlist(adapter, 'bool SessionMenuCommand(') if verb.startswith('create')} == \
-        {'createBack', 'createMap', 'createStart', 'createName', 'createMapCycle', 'createPassword', 'createRconPassword',
+        {'createBack', 'createSoloExit', 'createMap', 'createStart', 'createName', 'createMapCycle', 'createPassword', 'createRconPassword',
          'createMapsNewer', 'createMapsOlder', 'createBanList', 'createBanPick', 'createBanRemove', 'createMotd',
          'createAdminPassword', 'createRefPassword', 'createRevert', 'createResetDefaults',
          'createMapSearch', 'createMapSearchClear', 'createMapAllModes', 'createDraft', 'createArenaButton',
@@ -7481,6 +7590,7 @@ def main() -> int:
               function_body(menu, 'static void Session_CampaignDriver('),
               function_body(menu, 'static void Session_CampaignOptions('),
               (ROOT / 'src/framework/ArenaDraft.h').read_text(encoding="utf-8").replace("#pragma once", ""),
+              (ROOT / 'src/framework/ArenaRules.inl').read_text(encoding="utf-8"),
               function_body(menu, 'static int Session_RetainedCreateGameType('), create_presets] + [function_body(menu, signature) for signature in (
         'static bool Session_RetainedHomePopup(', 'static const char *Session_RetainedHomeMissingPage(',
         'static bool Session_RetainedMultiplayerRoutes(',

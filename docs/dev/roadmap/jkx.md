@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL417.** [Classic play and Solo](../jkx-presentation-source-inventory.md#xl417-classic-play-and-solo). Retained multiplayer navigation, Rules, Academy Solo, arena Jedi selection, pilot feedback and bomber pulses. Native controls export verified in English, French, German and Spanish for both titles. Release module hash matched the staged DLL. The retained UI gate, network checks, 156 model scene checks, 163 interaction checks, particle math, BSP, combat and Raven text fixtures passed. Live UI, offline transport, remote visuals and effect playback pending.
+
 **XL416.** [Classic host and simulation](../jkx-presentation-source-inventory.md#xl416-classic-host-and-simulation). Both retained host layouts, linked ICARUS destinations, SP flyby explosion timing and Academy MP water jumps. Retained gate, 140 scene checks, particle, combat, BSP and Raven text fixtures passed. Release stage hash matched. Live host interaction, effect playback, callback dispatch and network correction pending.
 
 **XL415.** [Server browser and vehicle effects](../jkx-presentation-source-inventory.md#xl415-server-browser-and-vehicle-effects). Restored Classic joinserver layouts for both MP titles, Academy burner lifetimes, MP water movement and droid death ordering. Native control exports added 38 strings per title and language in four languages. Retained gate, 137 scene checks, particle, combat, BSP and Raven text fixtures passed. Release stage hash matched. Live qualification pending.
@@ -2630,13 +2632,13 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 9ee25a8810cf49b4e4854e7198103f05653ca2de9839d19635061d60cb5757b2 -->
+<!-- XL schedule 0b01b45d29d634b1a3ea8d86d4f83ea9cd5b94fa5b4efc05e80e2089586723b8 -->
 
-XL0 found 130 actionable outcomes in 16 batches, 59 blocked and 117 inactive. The placement review covers 9,897 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
+XL0 found 129 actionable outcomes in 16 batches, 59 blocked and 117 inactive. The placement review covers 9,901 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| XL1 | fx-clock | Effect clocks, scheduling and teardown | — | 2 | 2 | 2 | 2 | 0 | 3 | 0 |
+| XL1 | fx-clock | Effect clocks, scheduling and teardown | — | 2 | 2 | 2 | 2 | 0 | 4 | 0 |
 | XL2 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 23 | 6 |
 | XL3 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 7 | 0 |
 | XL4 | action | Menu action routing and delayed scripts | menu | 6 | 6 | 6 | 6 | 0 | 7 | 8 |
@@ -2647,7 +2649,7 @@ XL0 found 130 actionable outcomes in 16 batches, 59 blocked and 117 inactive. Th
 | XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 0 | 2 | 13 | 2 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL11 | death | Damage feedback and corpse poses | pose | 1 | 0 | 2 | 1 | 0 | 17 | 43 |
-| XL12 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |
+| XL12 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 1 | 3 | 6 | 0 |
 | XL13 | mount | Boarding, walker pursuit and rider view | — | 0 | 0 | 1 | 3 | 4 | 7 | 0 |
 | XL14 | world | Scene submission, submaps and weather | — | 0 | 1 | 2 | 4 | 5 | 9 | 0 |
 | XL15 | ambient | World effects and moving sound sources | fx-clock, world | 1 | 1 | 1 | 1 | 2 | 5 | 43 |
@@ -2666,7 +2668,7 @@ Residual file reviews have no active implementation batch. Start with the most c
 | player | 11 | 20 | 9 |
 | weapon | 6 | 31 | 9 |
 | saber | 15 | 25 | 4 |
-| world | 15 | 45 | 4 |
+| world | 14 | 45 | 4 |
 | npc | 11 | 34 | 1 |
 | vehicle | 9 | 4 | 0 |
 | combat | 6 | 7 | 0 |

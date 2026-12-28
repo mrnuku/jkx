@@ -201,12 +201,13 @@ static bool FlybyExplosion( flybyMedia_t &media, const char *base, bool breakSou
 	return true;
 }
 
-static bool BomberEffects( flybyMedia_t &media ) {
-	static const char *const falling[] = { "sun2", "sun2" };
-	runnerStage_t			 stages[ 7 ];
-	int						 count;
-	if ( !media.Effect( "effects/ships/tiebomber_bomb_falling.efx", falling, 2 ) ||
-		 !media.Image( "_sun", "gfx/misc/sun.jpg" ) ||
+static bool BomberEffects( flybyMedia_t &media, int &repeatDelay ) {
+	runnerStage_t falling[ 2 ];
+	runnerStage_t stages[ 7 ];
+	int			  count;
+	if ( !ReadRunnerGraph( media.assets, "effects/ships/tiebomber_bomb_falling.efx", falling, count, media.work, false,
+						   false, false, false, false, false, false, false, &repeatDelay ) ||
+		 count != 2 || !repeatDelay || !media.Image( "_sun", "gfx/misc/sun.jpg" ) ||
 		 !ReadRunnerGraph( media.assets, "effects/ships/tiebomber_explosion2.efx", stages, count, media.work, true,
 						   false, false, false, true, false, true ) ||
 		 count != 7 ) {
@@ -214,19 +215,18 @@ static bool BomberEffects( flybyMedia_t &media ) {
 	}
 	const idStr &root = media.root;
 	idStr		&fx	  = media.effects;
-	fx += "effect effects/" + root +
-		  "_falling\n{\nsize 256\n"
-		  "emitter \"fall\" { count 50,50 duration 0.5,0.5\nsprite { duration 0.5,0.5 blend add material \"" +
-		  root +
-		  "_sun\"\nstart { velocity { point 100,0,200 } acceleration { point 0,0,-100 } rotate { box 0,1 } "
-		  "tint { line 0.02353,0,0.4667,0.03922,0,0.749 } size { point 16,16 } }\n"
-		  "motion { size { envelope linear } tint { envelope linear } fade { envelope linear } } "
-		  "end { tint { line 0.3098,0.549,1,0.2902,0.1686,1 } fade { point 0 } size { point 3,3 } }\n}\n}\n"
-		  "spawner \"core\" { count 1,1\nsprite { duration 0.5,0.5 blend add material \"" +
-		  root +
-		  "_sun\"\nstart { rotate { box 0,1 } size { point 20,20 } }\n"
-		  "motion { size { envelope linear } fade { envelope linear } } end { size { point 30,30 } fade { point 0.3 } "
-		  "}\n}\n}\n}\n";
+	fx += "effect effects/" + root + "_falling\n{\nsize 256\n";
+	for ( int i = 0; i < 2; ++i ) {
+		runnerStage_t &stage = falling[ i ];
+		if ( stage.light || stage.sound || stage.refCount != 1 || stage.refs[ 0 ].Icmp( "sun2" ) ) {
+			return false;
+		}
+		// TieBomberThink requests a relative root. Both the core and the
+		// spreading particles keep following the carrier after admission.
+		stage.relativeBolt = true;
+		RunnerParticle( fx, stage, i, root + "_sun", false );
+	}
+	fx += "}\n";
 	idDict images;
 	fx += "effect effects/" + root + "_bomb\n{\nsize 720\n";
 	for ( int i = 0; i < count; ++i ) {

@@ -32,6 +32,24 @@ static bool WriteArenaNPCs( mapWriter_t &out, const mapSettings_t &settings, map
 		out.Text( "\"\n" );
 		out.VectorKey( "origin", origin );
 		out.VectorKey( "npc_spawn_angles", angles );
+		if ( npc.randomStudent ) {
+			// Slot zero is the spawner's ordinary def_npc. Keep every other
+			// dependency visible to native entity precaching before the draw.
+			out.Text( "\"student_count\" \"" );
+			out.Integer( arenaStudentCount );
+			out.Text( "\"\n" );
+			for ( int slot = 1; slot < arenaStudentCount; ++slot ) {
+				out.Text( "\"def_student_" );
+				out.Integer( slot );
+				out.Text( "\" \"" );
+				out.Text( settings.assetNamespace );
+				out.Text( "_" );
+				out.Text( settings.campaignModelStem );
+				out.Text( "_npc_" );
+				out.Text( campaignStudentRoles[ slot ] );
+				out.Text( "\"\n" );
+			}
+		}
 		if ( npc.randomSaber ) {
 			out.Text( "\"cultist_prefix\" \"" );
 			out.Text( settings.assetNamespace );

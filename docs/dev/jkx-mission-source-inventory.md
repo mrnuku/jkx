@@ -4264,3 +4264,7 @@ Outcast CG_General projects env/light_cone from tag_flash. Use six authored stag
 ### XL416 Classic host and simulation
 
 CTaskManager::Set and Q3_SetBehaviorSet allow computed destinations. LinkIcarusRun collects typed register edges and NextBehaviorProgram resolves late writers without following cycles forever. Both SP titles dispatch campaign slots. Use and delay bindings also reach Academy MP. Exercise late parameter assignment, typed copies and nonbehavior exclusions. Computed asynchronous ownership and external callbacks remain open.
+
+### XL417 Classic play and solo
+
+Academy MP only. OpenJK codemp/game/NPC_spawn.c SP_NPC_Jedi extends the explicit profile path with RANDOM before MASTER and TRAINER. Following 44e1d65a4 and b990cdfbf, the converter resolves the twelve modular profiles and jkxNPCSpawner draws once before retries. Check repeated activation and remote appearance. NPC_stats.c species tint and per-hand random saber color replication remain separate presentation work for the arena actor owner. Compare jedi_zf2 on a joining peer.

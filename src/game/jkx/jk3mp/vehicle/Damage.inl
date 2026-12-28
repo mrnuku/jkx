@@ -1,4 +1,5 @@
 #include "Damage.h"
+#include "Effects.h"
 
 namespace jkx {
 // G_ShipSurfaceForSurfName accepts authored suffixes. Direction alone
@@ -87,7 +88,12 @@ void jkxMount::DamageRegionJK3MP( int index, int take, bool force, bool collisio
 	if ( total < limit ) {
 		return;
 	}
-	const int removed = spawnArgs.GetInt( "vehRemovedSurfaces" ) | jkx::RemovedShipPartsJK3MP( region );
+	const int prior	  = spawnArgs.GetInt( "vehRemovedSurfaces" );
+	const int removed = prior | jkx::RemovedShipPartsJK3MP( region );
+	idActor	 *pilot	  = GetPosition( 0 )->GetDriver( );
+	if ( jkx::PilotCrashVoiceJK3MP( prior, removed, pilot != NULL ) ) {
+		pilot->StartSound( "snd_falling", SND_CHANNEL_VOICE, SSF_IS_VO, true, NULL );
+	}
 	spawnArgs.SetInt( "vehRemovedSurfaces", removed );
 	renderEntity.suppressSurfaceMask |= jkx::ShipSurfaceMaskJK3MP( spawnArgs, removed );
 	spawnArgs.SetInt( "electrifyTime", gameLocal.time + 10000 );

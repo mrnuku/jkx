@@ -5425,3 +5425,9 @@ The [XL414 effects review](#xl414-find-player-and-scripted-movers) left ships/bu
 ### XL416 Classic host and simulation
 
 JK2SP and JK3SP fighter_explosion2 now use the twelve authored stages with independent particle births and less-attenuated crash range (2048 and 1280 respectively). Academy tiebomber_explosion2 exports seven stages with oriented rings and two separately scheduled sound samples. Keep the explicit death cue separate. Compare the breakable and mover calls against OpenJK and inspect native runner emission after re-export. BomberEffects and TieBomb::Launch still need overlapping trail pulses checked until impact or timeout. No MP flyby consumer established.
+
+### XL417 Classic play and solo
+
+Academy SP Vjun bomber effects use the authored repeatDelay and paired locked bolt stages. The Raven scheduler checks the due pulse before expiration. TieBomb queues the next event independently of trajectory time and cancels on contact. Compare the 25 particle starts over 500 ms, final pulse and impact across save/load. Independent moving model emitters with collision children remain for env/tie_death in both campaigns and env/rockfall_noshake in Academy. Runner media and BSE must check moving impact, child position and sound probability.
+
+Academy MP only. OpenJK codemp/game/NPC_spawn.c SP_NPC_Jedi extends the explicit profile path with RANDOM before MASTER and TRAINER. Following 44e1d65a4 and b990cdfbf, the converter resolves the twelve modular profiles and jkxNPCSpawner draws once before retries. Check repeated activation and remote appearance. NPC_stats.c species tint and per-hand random saber color replication remain separate presentation work for the arena actor owner. Compare jedi_zf2 on a joining peer.

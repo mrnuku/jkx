@@ -2930,9 +2930,16 @@ def _cycle_modals(doc: Document, vr_cond: dict) -> tuple[list, list]:
 def _classic_host(doc: Document, visible: dict) -> dict:
     """Retail createserver.menu coordinates in the 640 by 480 menu space."""
     from build_retained_screens import picture
-    from retained_join_game import _and, _eq, _not, _s, _sel
+    from retained_join_game import _and, _eq, _not, _or, _s, _sel
 
-    academy = _s("create.draft.academy")
+    solo = _s("create.solo")
+    rules = _s("create.soloRules")
+    academy = _or(solo, _s("create.draft.academy"))
+    for i in range(8):
+        doc.state[f"create.soloLabel{i}"] = {"type": "string", "initial": ""}
+
+    def solo_label(i):
+        return _s(f"create.soloLabel{i}")
     for i in range(13):
         doc.state[f"create.host.label{i}"] = {"type": "string", "initial": ""}
 
@@ -2942,10 +2949,11 @@ def _classic_host(doc: Document, visible: dict) -> dict:
     def rect(x, y, w, h):
         return absolute(left=x*1.5, top=y*1.5, width=w*1.5, height=h*1.5)
 
-    def geometry(ident, outcast, jedi):
-        for prop, jo, ja in zip(("left", "top", "width", "height"), outcast, jedi):
-            if jo != ja:
-                doc.bind(ident + "." + prop, ident, prop, _sel(academy, ja*1.5, jo*1.5))
+    def geometry(ident, outcast, jedi, quick=None):
+        for prop, jo, ja, q in zip(("left", "top", "width", "height"), outcast, jedi, quick or jedi):
+            if jo != ja or q != ja:
+                pos = _sel(academy, ja*1.5, jo*1.5)
+                doc.bind(ident + "." + prop, ident, prop, _sel(solo, q*1.5, pos) if q != ja else pos)
         return rect(*outcast)
 
     def image(ident, jo, ja, props):
@@ -2967,6 +2975,9 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         image("host-left", "", "menu_side_text", rect(0, 0, 160, 480)),
         image("host-right", "", "menu_side_text_right", rect(480, 0, 160, 480)),
         image("host-frame", "menu1", "main_background", FULL),
+    ]
+    shared = nodes
+    nodes = [
         image("host-band", "menu_blendbox", "menu_blendbox", rect(50, 4, 540, 16)),
         text("host-heading", caption(0), rect(50, 4, 540, 16), 19),
     ]
@@ -3011,8 +3022,8 @@ def _classic_host(doc: Document, visible: dict) -> dict:
     button("host-mode", "hostNext", (10, 20, 300, 32), (5, 25, 255, 26), caption(1), _s("create.summary_mode"), prev="hostPrev")
     button("host-view", "hostExtended", (574, 23, 60, 24), (574, 23, 60, 24), "#str_234133")
 
-    def field(name, jo, ja, title, action, state, maximum, minimum=None, key="#str_200052", error=None):
-        ident = "host-" + name
+    def field(name, jo, ja, title, action, state, maximum, minimum=None, key="#str_200052", error=None, prefix="host-"):
+        ident = prefix + name
         width = 1.5 * min(jo[2], ja[2])
         split = width * (.48 if minimum is None else .75)
         glow = image(ident + "-glow", "menu_blendbox3", "menu_blendbox", {**FULL, "opacity": number(0)})
@@ -3095,8 +3106,8 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         ident = "host-"+name
         media.append(picture(ident, "", {**FULL, "pointer-events": keyword("none")}, fit="fill"))
         doc.bind(ident+".image", ident, "image", _sel(visible, _s("create."+name), ""))
-    nodes.append(group("host-preview", {**geometry("host-preview", (7, 57, 190, 141), (314, 254, 210, 158)),
-                       "border-width": length(2), "border-color": colour([.265, .824, .886, .5])}, media))
+    preview = group("host-preview", {**geometry("host-preview", (7, 57, 190, 141), (314, 254, 210, 158),
+                     (290, 124, 320, 240)), "border-width": length(2), "border-color": colour([.265, .824, .886, .5])}, media)
 
     rows = []
     for i in range(-1, MAP_ROWS+1):
@@ -3121,9 +3132,11 @@ def _classic_host(doc: Document, visible: dict) -> dict:
                           "display": keyword("block"), "background-color": colour([.3,.3,.85,0])}, [prompt],
                           control={"role":"button", "event":event, "label":PLACEHOLDER, "states":states}))
         doc.bind(ident + ".show", ident, "display", _sel(available, "block", "none"))
+        doc.bind(ident + ".pitch", ident, "height", _sel(solo, 30, 24))
         doc.bind(ident+".active", ident, "background-color", [.3,.3,.85,_sel(selected,.55,0)])
-    nodes.append(group("host-maps", {**geometry("host-maps", (6,205,192,211), (2,244,200,178)),
-                       "overflow": keyword("auto")}, rows))
+    maps = group("host-maps", {**geometry("host-maps", (6,205,192,211), (2,244,200,178), (35,125,194,250)),
+                 "overflow": keyword("auto"), "display": keyword("block")}, rows)
+    doc.bind("host-maps.show", "host-maps", "display", _sel(_and(solo, rules), "none", "block"))
     doc.events["hostStart"] = [{"op":"action", "action":"createStart"}]
     for i, (name, event) in enumerate((("back","onBack"), ("advanced","advancedShow"), ("begin","hostStart"))):
         x = 10 + i*210
@@ -3144,8 +3157,70 @@ def _classic_host(doc: Document, visible: dict) -> dict:
             nodes.append(text(hint_id, hint, geometry(hint_id, (10,462,620,18), (10,423,620,20)),
                               15, (.45,.85,1,1)))
             show(hint_id, _eq(_s("quickBots.detail"), detail))
+    host = group("host-settings", {**FULL, "display": keyword("block")}, nodes)
+    doc.bind("host-settings.show", "host-settings", "display", _sel(solo, "none", "block"))
+
+    # quickgame.menu and quickgame2.menu share the active map, thumbnail
+    # and preview lease. Neither page exposes the public server settings.
+    heading = [.549, .854, 1, 1]
+    nodes = [
+        image("solo-band", "", "menu_buttonback", rect(150, 11, 340, 30)),
+        text("solo-title", solo_label(0), rect(50, 14, 540, 20), 19, heading),
+        group("solo-mat", {**rect(280, 104, 340, 280), "background-color": colour([0, 0, .6, .5]),
+                           "border-width": length(1.5), "border-color": colour([0, 0, .6, 1])}, []),
+    ]
+    button("solo-mode", "hostNext", (170,60,300,32), (170,60,300,32), caption(1), _s("create.summary_mode"), prev="hostPrev")
+    show("solo-mode", _not(rules))
+    nodes.append(text("solo-listing", solo_label(1), rect(30,105,200,24), 17, heading))
+    show("solo-listing", _not(rules))
+    nodes.append(group("solo-map-fill", {**rect(35,125,194,250), "background-color": colour([0,0,.5,.75]),
+                        "border-width": length(1.5), "border-color": colour([.79,.64,.22,.5])}, []))
+    show("solo-map-fill", _not(rules))
+    for i, y in enumerate((110, 200, 280), 4):
+        ident = f"solo-heading{i}"
+        nodes.append(text(ident, solo_label(i), rect(5,y,240,20), 17, heading))
+        show(ident, rules)
+    siege = _s("create.draft.siege")
+    duel = _s("create.draft.duel")
+    for name, y in (("saberonly", 130), ("disable", 150), ("mastery", 170)):
+        key = "create.draft." + name
+        bounds = (5, y, 240, 20)
+        button("solo-"+name, "arena"+name.capitalize(), bounds, bounds, _s(key+"Label"), _s(key+"Value"),
+               enabled=_s(key+"Available"), tint=[.615,.615,.956,1], prev="onRightClick::arena-"+name)
+        show("solo-"+name, rules if name == "saberonly" else _and(rules, _not(siege)))
+    # Solo keeps the time limit visible in Duel. The three scoring
+    # fields share one position, selected by the current game type.
+    for name, action, key, _, minimum, maximum, message in entries:
+        bounds = (5, {"bots": 300, "maxplayers": 320, "timelimit": 220}.get(name, 240), 240, 20)
+        title = _s("create.draft." + ("win" if name == "wins" else name) + "Label")
+        field(name, bounds, bounds, title, action, "create.draft.wins" if name == "wins" else "create."+name,
+              maximum, minimum, key, message, prefix="solo-")
+        gate = {"fraglimit": _and(_not(_or(duel, siege)), among(FRAG_TYPES)),
+                "capturelimit": _and(_not(_or(duel, siege)), among(CAPTURE_TYPES)), "wins": duel,
+                "bots": _not(siege)}.get(name, True)
+        show("solo-"+name, _and(rules, gate))
+    button("solo-skill", "draft17Next", (5,340,240,20), (5,340,240,20), solo_label(7), _s("create.draft.level"),
+           enabled=_s("create.draft.skill"), prev="draft17Prev", tint=[.615,.615,.956,1])
+    show("solo-skill", _and(rules, _not(siege)))
+    button("solo-bots-open", "quickBotsShow", (5,360,240,20), (5,360,240,20), _s("create.draft.quickOpen"))
+    show("solo-bots-open", _and(rules, _and(_not(siege), _s("create.draft.quick"))))
+
+    doc.session("createSoloExit", "createSoloExit")
+    doc.events["soloExit"] = [{"op": "action", "action": "createSoloExit"}]
+    selected = _and({"op": ">=", "args": [_s("create.map_selected"), 0]},
+                    {"op": "<", "args": [_s("create.map_selected"), _s("create.map_count")]})
+    doc.events["soloNext"] = [{"op": "if", "condition": _and(solo, selected), "then": [
+        {"op": "if", "condition": rules, "then": [{"op": "action", "action": "createStart"}],
+         "else": [{"op": "setState", "values": {"create.soloRules": True}},
+                  {"op": "focus", "control": "solo-timelimit"}]}]}]
+    for name, event, x, title in (("back", "onBack", 59, caption(3)), ("exit", "soloExit", 255, solo_label(3)),
+                                  ("next", "soloNext", 455, solo_label(2))):
+        bounds = (x, 444, 130, 24)
+        button("solo-"+name, event, bounds, bounds, title, enabled=selected if name == "next" else None)
+    quick = group("solo-settings", {**FULL, "display": keyword("none")}, nodes)
+    doc.bind("solo-settings.show", "solo-settings", "display", _sel(solo, "block", "none"))
     panel = group("host-panel", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                  "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, nodes)
+                  "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, [*shared, host, quick, preview, maps])
     return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [panel])
 
 
@@ -3224,17 +3299,27 @@ def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list, a
     doc.events["subpageLeave"] = [{"op": "playTimeline", "timeline": "subpageLeave"}, *by_language(doc, "crumbLeave", fits)]
 
     from retained_mp_menus import dedupe_symbols
-    from retained_join_game import _and, _ne, _not, _s, _sel
+    from retained_join_game import _and, _ne, _not, _or, _s, _sel
     doc.state["create.extended"] = {"type": "boolean", "initial": False}
+    doc.state["create.solo"] = {"type": "boolean", "initial": False}
+    doc.state["create.soloRules"] = {"type": "boolean", "initial": False}
+    solo = _s("create.solo")
     classic = _and(_s("create.draft.numeric"), _ne(_s("create.host.label0"), ""))
-    visible = _and(classic, _not(_s("create.extended")))
+    visible = _or(solo, _and(classic, _not(_s("create.extended"))))
     host = _classic_host(doc, visible)
     doc.events["hostExtended"] = [{"op": "setState", "values": {"create.extended": True}},
                                   {"op": "focus", "control": "create_start"}]
     doc.events["onBack"] = [{"op": "if", "condition": _and(classic, _s("create.extended")),
                              "then": [{"op": "setState", "values": {"create.extended": False}},
                                       {"op": "focus", "control": "host-view"}], "else": doc.events["onBack"]}]
-    doc.events["onDeactivate"].append({"op": "setState", "values": {"create.extended": False}})
+    doc.events["onBack"] = [{"op": "if", "condition": solo, "then": [
+        {"op": "if", "condition": _s("create.soloRules"), "then": [
+            {"op": "setState", "values": {"create.soloRules": False}},
+            {"op": "focus", "control": "solo-mode"}], "else": [{"op": "action", "action": "back"}]}],
+        "else": doc.events["onBack"]}]
+    doc.events["onActivate"].append({"op": "if", "condition": solo, "then": [
+        {"op": "setState", "values": {"create.soloRules": False}}, {"op": "focus", "control": "solo-mode"}]})
+    doc.events["onDeactivate"].append({"op": "setState", "values": {"create.extended": False, "create.soloRules": False}})
     doc.bind("host-screen.visible", "host-screen", "display", _sel(visible, "block", "none"))
     stock = [*lit_field("field", 0.7), backing_node, *bands, content, titles]
     for node in stock:

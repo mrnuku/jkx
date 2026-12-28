@@ -2054,6 +2054,11 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
         button(f"arena-action{i}", value, action, (10+i*125, 390, 120, 32), (10+i*125, 402, 120, 20),
                hint, enabled=_s("join.info.available") if slot in (5, 14, 16) else None)
     button("arena-back", caption(14), "back", (10, 430, 200, 32), (59, 444, 130, 24), 36)
+    doc.session("joinExit", "joinExit")
+    doc.state["join.exit"] = {"type": "string", "initial": ""}
+    button("arena-exit", _s("join.exit"), "joinExit", (255,444,130,24), (255,444,130,24))
+    nodes[-1]["properties"]["display"] = keyword("none")
+    doc.bind("arena-exit.show", "arena-exit", "display", _sel(_and(academy, _ne(_s("join.exit"), "")), "block", "none"))
     button("arena-join", caption(15), "joinServer", (430, 430, 200, 32), (455, 444, 175, 32), 37,
            enabled=_ne(_s("join.selected"), -1))
     for slot in (2, *range(18, 38)):

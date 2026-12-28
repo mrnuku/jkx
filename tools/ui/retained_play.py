@@ -1,0 +1,203 @@
+"""Classic multiplayer.menu, rules.menu and quit.menu in the retained front end."""
+from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
+                                    number, picture, typeface)
+from retained_jedi import _emblem, _logo_state
+from retained_join_game import _and, _eq, _ne, _not, _or, _s, _sel
+from retained_saves import PLACEHOLDER
+
+
+def classic_play(doc, stock, returns):
+    _logo_state(doc)
+    for name in ("classic", "academy", "extended", "leaving"):
+        doc.state["play."+name] = {"type": "boolean", "initial": False}
+    for name in ("page", "pick", "selected", "stance"):
+        doc.state["play."+name] = {"type": "number", "initial": -1}
+    for name in ("command", "heading", "desc", "icon0", "icon1"):
+        doc.state["play."+name] = {"type": "string", "initial": ""}
+    for part, count in (("label", 36), ("row", 15), ("hint", 15), ("type", 6)):
+        for i in range(count):
+            doc.state[f"play.{part}{i}"] = {"type": "string", "initial": ""}
+    doc.session("multiplayerPanel", "multiplayerPanel")
+    academy = _s("play.academy")
+    classic = _and(_s("play.classic"), _not(_s("play.extended")))
+    visible = _and(classic, _not(_s("setup.open")))
+    leaving = _s("play.leaving")
+    page = _s("play.page")
+    playing = _eq(page, -1)
+    moves = _eq(page, 5)
+    menu = _and(_not(leaving), _not(moves))
+    panels = []
+    hints = []
+
+    def request(command, pick=-1):
+        return [{"op": "setState", "values": {"play.command": command, "play.pick": pick}},
+                {"op": "action", "action": "multiplayerPanel"}]
+
+    def click(command, pick=-1):
+        event = f"play-{command}-{pick+1}"
+        doc.events[event] = request(command, pick)
+        return event
+
+    def caption(i):
+        return _s(f"play.label{i}")
+
+    def rect(x, y, w, h):
+        return absolute(left=1.5*x, top=1.5*y, width=1.5*w, height=1.5*h)
+
+    def geometry(name, jo, ja):
+        for prop, a, b in zip(("left", "top", "width", "height"), jo, ja):
+            if a != b:
+                doc.bind(name+"."+prop, name, prop, _sel(academy, b*1.5, a*1.5))
+        return rect(*jo)
+
+    def put(node, when):
+        node["properties"]["display"] = keyword("none")
+        name = node["id"]
+        doc.bind(name+".show", name, "display", _sel(when, "block", "none"))
+        panels.append(node)
+
+    def art(name, shader, bounds, when, game):
+        ident = "play-"+name
+        node = picture(ident, "", {**rect(*bounds), "pointer-events": keyword("none")}, fit="fill")
+        source = f"q4-decl/{game}/controls/{shader}"
+        doc.bind(ident+".source", ident, "image", _sel(_and(visible, when), source, ""))
+        put(node, when)
+
+    for node in stock:
+        node["properties"] = {"display": keyword("block"), **node["properties"]}
+        doc.bind(node["id"]+".stock", node["id"], "display", _sel(visible, "none", "block"))
+    outcast = _not(academy)
+    for shader, box in (("menu1", (0, 0, 640, 480)), ("menu3", (15, 0, 60, 480)),
+                        ("menu3r", (75, 0, 60, 480)), ("menu4", (143, 12, 470, 93)),
+                        ("menu2", (-255, -50, 600, 600)), ("menu2r", (-195, 35, 600, 600))):
+        art(shader, shader, box, outcast, "jk2")
+    for i, box in enumerate(((-78, 83, 250, 250), (-19, 167, 250, 250))):
+        panels.append(_emblem(doc, f"play-logo{i}", _and(visible, outcast), rect(*box)))
+    for shader, box in (("menu2b", (-155, 50, 400, 400)), ("menu2br", (-95, 135, 400, 400)),
+                        ("menu_line", (125, 136, 500, 4)), ("menu_blendbox", (150, 145, 450, 16))):
+        art(shader, shader, box, outcast, "jk2")
+    for shader, box in (("main_centerblue", (156, 154, 320, 240)), ("menu_side_text", (0, 0, 160, 480)),
+                        ("menu_side_text_right", (480, 0, 160, 480)), ("main_background", (0, 0, 640, 480)),
+                        ("jediacademy", (107, 8, 428, 112)), ("menu_boxes_left", (0, 50, 320, 160)),
+                        ("menu_boxes_right", (320, 50, 320, 160))):
+        art(shader, shader, box, _and(academy, _not(moves)), "jk3")
+    art("heading-glow", "menu_buttonback", (150, 162, 340, 20), _and(academy, playing), "jk3")
+    put(group("play-moves-bg", {**FULL, "background-color": colour([0, 0, .24, 1])}, []), moves)
+
+    def ink(name, value, props, size=17, tint=(1, 1, 1, 1), align="center"):
+        node = label(name, PLACEHOLDER, {**props, **typeface("profont", size, size+4, list(tint)),
+                     "display": keyword("block"), "text-align": keyword(align), "pointer-events": keyword("none"),
+                     "white-space": keyword("nowrap"), "overflow": keyword("hidden"), "text-overflow": keyword("ellipsis")})
+        doc.bind(name+".text", name, "text", value)
+        return node
+
+    def button(tag, value, event, jo, ja, when, hint=None, size=18, selected=None, align="center"):
+        ident = "play-"+tag
+        glow = picture(ident+"-glow", "", {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
+        doc.bind(ident+".art", glow["id"], "image", _sel(_and(visible, when), _sel(academy,
+                 "q4-decl/jk3/controls/menu_buttonback", "q4-decl/jk2/controls/menu_buttonback"), ""))
+        prompt = ink(ident+"-ink", value, absolute(left=0, right=0, top=max(0, min(jo[3], ja[3])*.75-size/2-2),
+                     bottom=0), size, align=align)
+        tint = [_sel(academy, a, b) for a, b in zip((1, .682, 0, 1), (.65, .65, 1, 1))]
+        if selected:
+            tint = [_sel(selected, 1, c) for c in tint]
+        doc.bind(ident+".ink", prompt["id"], "color", tint)
+        states = doc.states(ident, {mode: [(glow["id"], "opacity", number(alpha))] for mode, alpha in
+                              (("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1))})
+        control = {"role": "button", "label": PLACEHOLDER, "states": states, "event": event}
+        if hint:
+            control["detail"] = 100+len(hints)
+            hints.append(hint)
+        put(group(ident, geometry(ident, jo, ja), [glow, prompt], control=control), when)
+
+    for action in ("multiplayerSetup", "multiplayerJoin", "multiplayerCreate", "multiplayerDemos", "back"):
+        doc.events["play."+action] = [{"op": "action", "action": action}]
+    doc.events["playView"] = [{"op": "setState", "values": {"play.extended": True}}, {"op": "focus", "control": "join"}]
+    doc.events["playBack"] = [{"op": "if", "condition": playing, "then": doc.events["play.back"],
+                               "else": [{"op": "if", "condition": _eq(page, 0), "then": request("play"),
+                                         "else": request("rules")}]}]
+    doc.events["onBack"] = [{"op": "if", "condition": _and(_s("play.classic"), _not(_s("setup.open"))),
+        "then": [{"op": "if", "condition": _s("play.extended"),
+                  "then": [{"op": "setState", "values": {"play.extended": False}}, {"op": "focus", "control": "play-view"}],
+                  "else": [{"op": "call", "event": "playBack"}]}], "else": doc.events["onBack"]}]
+    button("home", caption(0), click("play"), (115,115,130,24), (7,126,130,24), menu, caption(1))
+    button("profile", caption(33), "play.multiplayerSetup", (245,115,130,24), (170,126,130,24),
+           _and(academy, menu), caption(34))
+    button("controls", caption(4), click("controls"), (375,115,130,24), (340,126,130,24), menu, caption(5))
+    button("settings", caption(6), click("settings"), (505,115,130,24), (502,126,130,24), menu, caption(7))
+    button("rules", caption(2), click("rules"), (245,115,130,24), (225,331,190,36),
+           _and(menu, _or(outcast, playing)), caption(3))
+    put(ink("play-heading", _sel(playing, caption(10), _s("play.heading")),
+            geometry("play-heading", (150,145,450,16), (100,164,440,16)), 18), menu)
+    button("solo", caption(24), click("solo"), (225,191,190,36), (225,191,190,36), _and(academy, playing), caption(32))
+    for i, (tag, action) in enumerate((("join", "multiplayerJoin"), ("create", "multiplayerCreate"), ("demos", "multiplayerDemos"))):
+        button(tag, caption(11+i*2), "play."+action, (275,210+60*i,200,30), (225,226+35*i,190,36),
+               playing, caption(12+i*2), 20)
+    button("view", "#str_234133", "playView", (505,444,130,24), (454,444,130,24), playing)
+    button("back", caption(23), "playBack", (245,444,130,24), (59,444,130,24), _not(leaving))
+    button("exit", caption(8), click("exit"), (115,444,130,24), (255,444,130,24), _not(leaving), caption(9))
+
+    for i in range(5):
+        button(f"chapter{i}", _s(f"play.row{i}"), click("select", i), (275,210+i*40,200,30), (225,190+i*40,190,40),
+               _and(_eq(page, 0), _ne(_s(f"play.row{i}"), "")), _s(f"play.hint{i}"))
+    for chapter, count, jo_pitch, ja_pitch in ((1,7,30,30), (2,15,15,15), (3,13,15,15), (4,9,30,20), (5,12,20,20)):
+        current = _eq(page, chapter)
+        for i in range(count):
+            jo = (120,173+i*jo_pitch,170,jo_pitch)
+            ja = (40,185+i*ja_pitch,170,ja_pitch) if chapter != 5 else (25,130+i*20,253,20)
+            button(f"rule{chapter}-{i}", _s(f"play.row{i}"), click("select", i), jo, ja,
+                   _and(current, _ne(_s(f"play.row{i}"), "")), _s(f"play.hint{i}"), 15,
+                   _eq(_s("play.selected"), i), "right" if chapter != 5 else "left")
+        if chapter == 1:
+            jo, ja = (305,171,290,250), (235,187,360,225)
+        elif chapter == 5:
+            jo = ja = (295,300,320,90)
+        else:
+            jo, ja = (305,210,290,211), (235,254,360,148)
+        ident = f"play-description{chapter}"
+        body = ink(ident+"-text", _s("play.desc"), {"position": keyword("relative"), "width": length(100, "%")},
+                   16, (.549,.854,1,1), "left")
+        body["properties"].update({"white-space": keyword("normal"), "overflow": keyword("visible")})
+        body["properties"].pop("text-overflow")
+        put(group(ident, {**geometry(ident, jo, ja), "overflow": keyword("auto"),
+                          "background-color": colour([0, 0, .35, .9])}, [body]), current)
+    for i in range(6):
+        box = (25, 77, 255, 20)
+        button(f"stance{i}", _s(f"play.type{i}"), click("select", 100+(i+1)%6), box, box,
+               _and(moves, _eq(_s("play.stance"), i)))
+        doc.events[f"onRightClick::play-stance{i}"] = request("select", 100+(i+5)%6)
+    for i in range(2):
+        name = f"play.icon{i}"
+        ident = f"play-icon{i}"
+        icon = picture(ident, "", {**rect(0,0,0,0), "pointer-events": keyword("none")}, fit="fill")
+        for axis, prop in zip("XYWH", ("left", "top", "width", "height")):
+            doc.state[name+axis] = {"type": "number", "initial": 0}
+            doc.bind(ident+"."+prop, ident, prop, {"op":"*", "args":[1.5, _s(name+axis)]})
+        doc.bind(ident+".art", ident, "image", _sel(visible, _s(name), ""))
+        put(icon, _not(playing))
+
+    quit_nodes = []
+    for tag, idx, jo, ja in (("stay", 19, (245,444,130,24), (59,444,130,24)),
+                             ("confirm", 21, (375,444,130,24), (454,444,130,24))):
+        button(tag, caption(idx), click(tag), jo, ja, leaving, caption(idx+1))
+        quit_nodes.append(panels.pop())
+    quit_nodes.append(ink("play-leave", caption(17), geometry("play-leave", (150,145,450,16), (100,164,440,16)), 18))
+    quit_nodes.append(ink("play-question", caption(18), geometry("play-question", (150,270,450,20), (95,250,450,20)), 22))
+    put(group("play-quit", dict(FULL), quit_nodes, modal={"initialFocus": "play-stay", "back": "play-stay-0"}), leaving)
+    for i, hint in enumerate(hints):
+        name = f"play-tip{i}"
+        put(ink(name, hint, geometry(name, (126,418,506,22), (10,424,620,20)), 15, (.549,.854,1,1)),
+            _eq(_s("summary.section"), 100+i))
+
+    home = [{"op": "focus", "control": "play-join"}]
+    for ident in ("join", "create", "demos"):
+        home.append({"op":"if", "condition":_s("from_"+ident), "then":[{"op":"focus", "control":"play-"+ident}]})
+    doc.events["onActivate"] = doc.events["onActivate"][:2] + [
+        {"op":"if", "condition":classic, "then":home, "else":doc.events["onActivate"][2:]}]
+    doc.events["setupClose"][-1] = {"op":"if", "condition":classic,
+                                    "then":[{"op":"focus", "control":"play-profile"}], "else":doc.events["setupClose"][-1:]}
+    panel = group("play-panel", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                  "margin-left": length(-480), "background-color": colour([0,0,0,1])}, panels)
+    screen = group("play-screen", {**FULL, "display": keyword("none"), "background-color": colour([0,0,0,1])}, [panel])
+    doc.bind("play-screen.show", "play-screen", "display", _sel(visible, "block", "none"))
+    return screen

@@ -19,6 +19,15 @@ void jkxNPCSpawner::Spawn( ) {
 		return;
 	}
 	jkx::InitSpawnerFullName( spawnArgs );
+	// OpenJK SP_NPC_Jedi chooses once, without the campaign's reroll
+	// against Jaden's appearance. Triggered respawns retain that choice.
+	const int students = spawnArgs.GetInt( "student_count" );
+	if ( students == 12 ) {
+		const int slot = gameLocal.random.RandomInt( students );
+		if ( slot ) {
+			spawnArgs.Set( "def_npc", spawnArgs.GetString( va( "def_student_%d", slot ) ) );
+		}
+	}
 	// Draw once at spawner initialization, before blocked attempts or repeat uses.
 	const char *prefix = spawnArgs.GetString( "cultist_prefix" );
 	if ( *prefix ) {

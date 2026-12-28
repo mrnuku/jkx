@@ -141,7 +141,10 @@ static void RunnerSpriteMotion( idStr &fx, const runnerStage_t &stage, bool mult
 static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *prefix, int i ) {
 	// FxScheduler distributes a total count, even for very short intervals.
 	const float interval = idMath::Fabs( stage.delay[ 1 ] - stage.delay[ 0 ] ) * 0.001f;
-	const float start	 = stage.evenDistribution ? 0.0f : Min( stage.delay[ 0 ], stage.delay[ 1 ] ) * 0.001f;
+	// Relative particles need a current bolt matrix. FxScheduler adds a
+	// millisecond to each due time without shortening the burst interval.
+	const float offset = stage.evenDistribution ? 0.0f : Min( stage.delay[ 0 ], stage.delay[ 1 ] );
+	const float start  = ( offset + ( stage.relativeBolt ? 1.0f : 0.0f ) ) * 0.001f;
 	fx += va( "spawner \"%s%d\" { %s start %g,%g count %g,%g ", prefix, i,
 			  stage.evenDistribution ? "ravenEvenBurst" : "ravenBurst", start, start, stage.count[ 0 ],
 			  stage.count[ 1 ] );
@@ -155,7 +158,9 @@ static void RunnerBurst( idStr &fx, const runnerStage_t &stage, const char *pref
 	if ( stage.cheapOrigin ) {
 		fx += "ravenWorldOffset ";
 	}
-	if ( stage.bolted ) {
+	if ( stage.relativeBolt ) {
+		fx += "ravenBolt locked ";
+	} else if ( stage.bolted ) {
 		fx += "ravenBolt ";
 	}
 	if ( stage.absoluteVelocity && stage.absoluteAccel ) {

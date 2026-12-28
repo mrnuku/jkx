@@ -721,11 +721,41 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
     // a server never follows anyone's Awakening but its own
     net_serverAwakening.SetBool( false );
     Net_RestoreServerReloadCVars();
-    if ( netHordeAwakeningReload ) {
-        netHordeAwakeningReload = false;
+	// Solo is a launch property, never an archived host preference. Keep
+	// the optional quickBots budget in the same position on either path.
+	const bool draft = !idStr::Cmp( args.Argv( 2 ), "quickBots" );
+	bool	   solo	 = false;
+	for ( int i = 2; i < args.Argc( ); ++i ) {
+		if ( !idStr::Icmp( args.Argv( i ), "solo" ) ) {
+			// A malformed private launch must not fall through to hosting.
+			if ( i != args.Argc( ) - 1 ) {
+				common->Warning( "spawnServer: solo must be the final argument" );
+				return;
+			}
+			solo = true;
+		}
+	}
+	int soloBots = 0;
+	if ( solo ) {
+		const idDict *map = idAsyncServer::ArenaMap( args.Argv( 1 ) );
+		if ( args.Argc( ) != ( draft ? 5 : 3 ) || serverDedicated.GetInteger( ) != 0 || !map ||
+			 idStr::Icmp( map->GetString( "title" ), "jk3" ) ) {
+			common->Warning( "spawnServer: solo requires an Academy arena and a local player" );
+			return;
+		}
+		if ( draft ) {
+			soloBots = idStr::Length( args.Argv( 3 ) ) <= 2 ? atoi( args.Argv( 3 ) ) : 0;
+			if ( soloBots < 1 || soloBots > 16 || idStr::Cmp( args.Argv( 3 ), va( "%d", soloBots ) ) ) {
+				common->Warning( "spawnServer: invalid solo draft size" );
+				return;
+			}
+		}
+	}
+	if ( netHordeAwakeningReload ) {
+		netHordeAwakeningReload = false;
         cvarSystem->SetCVarBool( "si_hordeAwakening", true );
-    }
-    if ( Net_EnterAwakeningForHorde() || Net_LeaveAwakening() ) {
+	}
+	if ( Net_EnterAwakeningForHorde() || Net_LeaveAwakening() ) {
         const idStr requestedGameType = cvarSystem->GetCVarString( "si_gameType" );
         common->StartupVariable( "si_gameType", true );
         cvarSystem->SetCVarString( "si_gameType", requestedGameType.c_str() );
@@ -767,9 +797,12 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 		reloadArgs.AppendArg( "spawnServer" );
 		if ( args.Argc() > 1 ) {
 			reloadArgs.AppendArg( args.Argv( 1 ) );
-			if ( !idStr::Cmp( args.Argv( 2 ), "quickBots" ) ) {
+			if ( draft ) {
 				reloadArgs.AppendArg( "quickBots" );
 				reloadArgs.AppendArg( args.Argv( 3 ) );
+			}
+			if ( solo ) {
+				reloadArgs.AppendArg( "solo" );
 			}
 		}
 		if ( holdDedicatedAcrossReload ) {
@@ -820,8 +853,11 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 			soundSystem->ShutdownHW();
 			break;
 	}
-	// use serverMapRestart if we already have a running server
-	if ( server.IsActive() ) {
+	// A map restart retains connected clients and the socket. Cross the
+	// Solo boundary through a fresh session so neither can survive it.
+	if ( solo ) {
+		server.Spawn( true, soloBots );
+	} else if ( server.IsActive( ) && !server.IsLocalOnly( ) ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "serverMapRestart" );
 	} else {
 		server.Spawn();
@@ -832,11 +868,12 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 	}
 
 	arenaCampaign.PopulateBots();
-	if ( server.IsActive( ) && !idStr::Cmp( args.Argv( 2 ), "quickBots" ) &&
+	if ( server.IsActive( ) && server.IsLocalOnly( ) == solo && draft && ( !solo || server.IsClientInGame( 0 ) ) &&
 		 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
 		 !idStr::Icmp( args.Argv( 1 ), cvarSystem->GetCVarString( "si_map" ) ) ) {
 		// The extra listen-server seat belongs to the host, never to a previously closed bot slot.
-		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "ui_quickBots %d\n", atoi( args.Argv( 3 ) ) ) );
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND,
+									  va( "ui_quickBots %d\n", solo ? soloBots : atoi( args.Argv( 3 ) ) ) );
 	}
 }
 

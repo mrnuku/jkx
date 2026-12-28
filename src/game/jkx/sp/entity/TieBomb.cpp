@@ -6,10 +6,12 @@
 #include "TieBomb.h"
 
 static const idEventDef EV_RunTieBomb( "<runTieBomb>", "d" );
+static const idEventDef EV_TieBombPulse( "<tieBombPulse>", "dd" );
 static const idEventDef EV_StopTieBombTrail( "<stopTieBombTrail>" );
 
 CLASS_DECLARATION( idEntity, jkxTieBomb )
 EVENT( EV_RunTieBomb, jkxTieBomb::Event_RunObject )
+EVENT( EV_TieBombPulse, jkxTieBomb::Event_TrailPulse )
 EVENT( EV_StopTieBombTrail, jkxTieBomb::Event_StopTrail )
 END_CLASS
 
@@ -66,8 +68,7 @@ void jkxTieBomb::Launch( idEntity &ship, const idVec3 &base, const idVec3 &veloc
 	BecomeInactive( TH_PHYSICS );
 	UpdateVisuals( );
 	// Raven's hidden Gonk supplied only a root to bind the falling effect.
-	PlayEffect( "fx_bomb_falling", body.GetOrigin( ), angles.ToMat3( ), true );
-	PostEventMS( &EV_StopTieBombTrail, jkx::TIE_BOMB_TRAIL_MS );
+	Event_TrailPulse( ship.spawnArgs.GetInt( "bombTrailDelay" ), trTime + jkx::TIE_BOMB_TRAIL_MS );
 	const int deadline = jkx::TieBombTick( trTime );
 	PostEventMS( &EV_RunTieBomb, deadline - trTime, deadline );
 }
@@ -81,8 +82,21 @@ void jkxTieBomb::ThrowSP( const idVec3 &velocity ) {
 	BecomeInactive( TH_PHYSICS );
 }
 
+void jkxTieBomb::Event_TrailPulse( int interval, int stopTime ) {
+	if ( exploded ) {
+		return;
+	}
+	// Each 500 ms burst has its own pending births. The next burst can
+	// overlap it. Pushes and throws rebase trTime, not this event's clock.
+	PlayEffect( "fx_bomb_falling", body.GetOrigin( ), angles.ToMat3( ), false, vec3_origin, false, false );
+	const int next = jkx::TieBombNextPulse( gameLocal.time, stopTime, interval );
+	if ( next ) {
+		PostEventMS( &EV_TieBombPulse, next, interval, stopTime );
+	}
+}
+
 void jkxTieBomb::Event_StopTrail( ) {
-	StopEffect( "fx_bomb_falling" );
+	StopEffect( "fx_bomb_falling", true );
 }
 
 void jkxTieBomb::Event_RunObject( int deadline ) {
@@ -158,8 +172,10 @@ void jkxTieBomb::Event_RunObject( int deadline ) {
 void jkxTieBomb::TouchTieBomb( const trace_t &trace ) {
 	// Mark terminal before radius damage can activate any further targets.
 	exploded = true;
-	CancelEvents( &EV_StopTieBombTrail );
-	Event_StopTrail( );
+	// StopEffect drops the loop. Relative particles lose their root only
+	// when G_FreeEntity removes the bomb on the following object tick.
+	CancelEvents( &EV_TieBombPulse );
+	PostEventMS( &EV_StopTieBombTrail, jkx::TieBombTick( 0 ) );
 	PostEventMS( &EV_Remove, jkx::TieBombTick( 0 ) );
 	if ( jkx::TieBombSettle( -gameLocal.GetCurrentGravity( this ).z, trace.c.normal.z ) ) {
 		angles = jkx::PitchRollForSlope( trace.c.normal, angles );

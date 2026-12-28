@@ -2,6 +2,12 @@
 
 namespace jkx {
 
+// G_FlyVehicleDestroySurface announces only the first detached part,
+// even if a single impact goes on to shear a second section.
+constexpr bool PilotCrashVoiceJK3MP( int previous, int removed, bool occupied ) {
+	return !previous && removed && occupied;
+}
+
 // CG_VehicleEffects compares two speed samples. Boarding and reversing
 // directly into forward motion are not a start from rest.
 constexpr bool EngineStartsJK3MP( bool wasStopped, float speed ) {

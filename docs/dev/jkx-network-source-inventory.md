@@ -1168,3 +1168,7 @@ Academy MP Board plays the ignition cue on each accepted rider. Retain the ambie
 ### XL416 Classic host and simulation
 
 Academy MP PM_CheckWaterJump checks the lower obstruction and rejects any upper contents in the pinned release. OpenJK narrows the latter mask. ProcessGroundJK3MP and FinishHoverJK3MP handle launch, timed gravity, support and release. A separate hull event synchronizes the expiry on change and initial active visibility without extending snapshots. Check correction, pause, initial visibility, landing and stale reset with two clients. This does not resolve RMG or other vehicle families.
+
+### XL417 Classic play and solo
+
+Academy quickgame.menu selects the arena before quickgame2.menu rules and QuickBots. StartMenuServer hands a validated local Academy session to SpawnServer_f. Local commands and bots remain active without binding a host socket or sending master heartbeats. Check Solo, exit and subsequent public hosting including engine reload. Outcast keeps its own host route.

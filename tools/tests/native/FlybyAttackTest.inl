@@ -14,3 +14,9 @@ static_assert( jkx::TieBombTouch( 0.5f, false ) && !jkx::TieBombTouch( 0.5f, tru
 static_assert( jkx::TieBombSettle( 800, 0.7f ) && !jkx::TieBombSettle( 800, 0.69f ) );
 static_assert( !jkx::TieBombSettle( 0, 1.0f ) );
 static_assert( jkx::TIE_BOMB_DAMAGE == 900 && jkx::TIE_BOMB_RADIUS == 500 && jkx::TIE_BOMB_TRAIL_MS == 1000 );
+static_assert( jkx::TieBombNextPulse( 0, 1000, 300 ) == 301 );
+static_assert( jkx::TieBombNextPulse( 903, 1000, 300 ) == 301 );
+static_assert( jkx::TieBombNextPulse( 1000, 1000, 300 ) == 301 );
+static_assert( jkx::TieBombNextPulse( 1001, 1000, 300 ) == 0 );
+static_assert( jkx::TieBombNextPulse( 1204, 1000, 300 ) == 0 );
+static_assert( jkx::TieBombNextPulse( 0, 1000, 0 ) == 0 );

@@ -319,6 +319,9 @@ idAsyncServer::InitPort
 ==================
 */
 bool idAsyncServer::InitPort( void ) {
+	if ( localOnly ) {
+		return false;
+	}
 	int lastPort;
 	const int configuredPort = cvarSystem->GetCVarInteger( "net_port" );
 	if ( configuredPort < 0 || configuredPort > 65535 ) {
@@ -370,7 +373,7 @@ void idAsyncServer::ClosePort( void ) {
 idAsyncServer::Spawn
 ==================
 */
-void idAsyncServer::Spawn( void ) {
+void idAsyncServer::Spawn( bool solo, int botSlots ) {
 	int			i, size;
 	byte		msgBuf[MAX_MESSAGE_SIZE];
 	netadr_t	from;
@@ -383,12 +386,17 @@ void idAsyncServer::Spawn( void ) {
 		return;
 	}
 
-	if ( !InitPort() ) {
-		return;
-	}
-
-	// trash any currently pending packets
-	while( serverPort.GetPacket( from, msgBuf, size, sizeof( msgBuf ) ) ) {
+	if ( solo ) {
+		// Dedicated sessions can leave an inactive rcon socket behind.
+		// A Solo match has no UDP endpoint, even for LAN discovery.
+		ClosePort( );
+	} else {
+		if ( !InitPort( ) ) {
+			return;
+		}
+		// trash any currently pending packets
+		while ( serverPort.GetPacket( from, msgBuf, size, sizeof( msgBuf ) ) ) {
+		}
 	}
 
 	// reset cheats cvars
@@ -408,7 +416,11 @@ void idAsyncServer::Spawn( void ) {
 		ClearClient( i );
 	}
 
-	common->Printf( "Server spawned on port %i.\n", serverPort.GetPort() );
+	if ( solo ) {
+		common->Printf( "Academy Solo server spawned offline.\n" );
+	} else {
+		common->Printf( "Server spawned on port %i.\n", serverPort.GetPort( ) );
+	}
 
 	// calculate a checksum on some of the essential data used
 	serverDataChecksum = declManager->GetChecksum();
@@ -422,6 +434,7 @@ void idAsyncServer::Spawn( void ) {
 		return;
 	}
 
+	localOnly = solo;
 	active = true;
 	// openQ4 MP-18: a new server, not a new map: what the game module scheduled for the last one
 	// (serverShutdown) is not this one's
@@ -431,7 +444,9 @@ void idAsyncServer::Spawn( void ) {
 	nextHeartbeatTime = 0;
 	nextAsyncStatsTime = 0;
 
+	soloBotSlots = solo ? static_cast<byte>( botSlots ) : 0;
 	ExecuteMapChange();
+	soloBotSlots = 0;
 }
 
 /*
@@ -535,6 +550,7 @@ void idAsyncServer::Kill( void ) {
 	}
 
 	active = false;
+	localOnly = false;
 	ClearRconSecurityState( true );
 
 	// Dedicated servers keep their UDP port open so remote rcon can restart
@@ -632,6 +648,18 @@ static int AsyncServer_WriteFittedDict( idBitMsg &msg, const idDict &dict, const
 	return omitted;
 }
 
+const idDict *idAsyncServer::ArenaMap( const char *map ) {
+	if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+		for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
+			const idDict *decl = fileSystem->GetMapDecl( i );
+			if ( decl && decl->FindKey( "arenaOrder" ) && !idStr::Icmp( decl->GetString( "path" ), map ) ) {
+				return decl;
+			}
+		}
+	}
+	return NULL;
+}
+
 /*
 ==================
 idAsyncServer::ExecuteMapChange
@@ -712,9 +740,26 @@ void idAsyncServer::ExecuteMapChange( void ) {
 				clients[ i ].clientState = SCS_ZOMBIE; // so we don't bother sending a disconnect
 			}
 		}
+		// Engine teardown clears the listen server. Capture Solo and its
+		// initial player slots before that happens, without making either
+		// a persistent cvar or part of the network protocol.
+		idCmdArgs launch;
+		if ( localOnly ) {
+			launch.AppendArg( "spawnServer" );
+			launch.AppendArg( sessLocal.mapSpawnData.serverInfo.GetString( "si_map" ) );
+			if ( soloBotSlots ) {
+				launch.AppendArg( "quickBots" );
+				launch.AppendArg( va( "%d", int( soloBotSlots ) ) );
+			}
+			launch.AppendArg( "solo" );
+		}
 		cmdSystem->BufferCommandText( CMD_EXEC_NOW, "reloadEngine" );
 		serverReloadingEngine = true; // don't get caught in endless loop
-		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "spawnServer\n" );
+		if ( launch.Argc( ) ) {
+			cmdSystem->BufferCommandArgs( CMD_EXEC_APPEND, launch );
+		} else {
+			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "spawnServer\n" );
+		}
 		// decrease feature
 		if ( idAsyncNetwork::serverReloadEngine.GetInteger() > 0 ) {
 			idAsyncNetwork::serverReloadEngine.SetInteger( idAsyncNetwork::serverReloadEngine.GetInteger() - 1 );
@@ -726,16 +771,9 @@ void idAsyncServer::ExecuteMapChange( void ) {
 	// Use the authoritative map declaration, never the incoming client
 	// settings. Keep the network defaults for ordinary Q4 servers.
 	arenaAdmission = academyArena = false;
-	if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
-		const char *map = sessLocal.mapSpawnData.serverInfo.GetString( "si_map" );
-		for ( int index = 0; index < fileSystem->GetNumMaps( ); ++index ) {
-			const idDict *decl = fileSystem->GetMapDecl( index );
-			if ( decl && decl->FindKey( "arenaOrder" ) && !idStr::Icmp( decl->GetString( "path" ), map ) ) {
-				academyArena   = !idStr::Icmp( decl->GetString( "title" ), "jk3" );
-				arenaAdmission = academyArena || !idStr::Icmp( decl->GetString( "title" ), "jk2" );
-				break;
-			}
-		}
+	if ( const idDict *decl = ArenaMap( sessLocal.mapSpawnData.serverInfo.GetString( "si_map" ) ) ) {
+		academyArena   = !idStr::Icmp( decl->GetString( "title" ), "jk3" );
+		arenaAdmission = academyArena || !idStr::Icmp( decl->GetString( "title" ), "jk2" );
 	}
 	// openQ4: an rcon lockout is a server time and the clock restarts here. A lockout
 	// set late in a long map lasted until the new map's clock reached the old value,
@@ -4324,7 +4362,7 @@ void idAsyncServer::ProcessConnectionLessMessages( bool loadingOnly ) {
 	byte		msgBuf[MAX_MESSAGE_SIZE];
 	netadr_t	from;
 
-	if ( !serverPort.GetPort() ) {
+	if ( localOnly || !serverPort.GetPort( ) ) {
 		return;
 	}
 
@@ -4402,7 +4440,7 @@ void idAsyncServer::RunFrame( bool allowBlocking ) {
 
 	msec = UpdateTime( 100 );
 
-	if ( !serverPort.GetPort() ) {
+	if ( !localOnly && !serverPort.GetPort( ) ) {
 		return;
 	}
 
@@ -4421,6 +4459,11 @@ void idAsyncServer::RunFrame( bool allowBlocking ) {
 
 	// spin in place processing incoming packets until enough time lapsed to run a new game frame
 	do {
+		// The host supplies direct usercmds, bots use NA_BOT. Both still
+		// need the ordinary authoritative tick below without any polling.
+		if ( localOnly ) {
+			break;
+		}
 
 		do {
 			const bool pauseEmpty = ShouldPauseEmptyDedicated();
@@ -4750,6 +4793,9 @@ idAsyncServer::MasterHeartbeat
 ==================
 */
 void idAsyncServer::MasterHeartbeat( bool force ) {
+	if ( localOnly ) {
+		return;
+	}
 	if ( idAsyncNetwork::LANServer.GetBool() ) {
 		if ( force ) {
 			common->Printf( "net_LANServer is enabled. Not sending heartbeats\n" );

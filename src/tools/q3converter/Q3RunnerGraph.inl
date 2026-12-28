@@ -58,6 +58,7 @@ struct runnerStage_t {
 	bool		  absoluteVelocity = false;
 	bool		  absoluteAccel	   = false;
 	bool		  bolted		   = false;
+	bool		  relativeBolt	   = false;
 	bool		  cylinder		   = false;
 	bool		  sphere		   = false;
 	bool		  radial		   = false;
@@ -398,8 +399,11 @@ template<int capacity>
 static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage_t ( &stages )[ capacity ], int &num,
 							 uint64_t &work, bool debris = false, bool siege = false, bool directed = false,
 							 bool rings = false, bool oriented = false, bool decals = false, bool repeatSounds = false,
-							 bool endpoints = false ) {
+							 bool endpoints = false, int *repeatDelay = NULL ) {
 	num = 0;
+	if ( repeatDelay ) {
+		*repeatDelay = 0;
+	}
 	assetReference_t source;
 	idList<byte>	 bytes;
 	if ( !assets.Find( member, source ) || !assets.Read( source, bytes, 64u * 1024u ) ||
@@ -418,7 +422,16 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 	idToken type;
 	while ( lex.ReadToken( &type ) ) {
 		if ( !type.Icmp( "repeatDelay" ) ) {
-			lex.SkipRestOfLine( );
+			if ( repeatDelay ) {
+				float range[ 2 ];
+				if ( *repeatDelay || !RunnerRange( lex, range, 1 ) || range[ 0 ] != range[ 1 ] || range[ 0 ] < 1 ||
+					 range[ 0 ] != int( range[ 0 ] ) ) {
+					return false;
+				}
+				*repeatDelay = int( range[ 0 ] );
+			} else {
+				lex.SkipRestOfLine( );
+			}
 			continue;
 		}
 		if ( count >= capacity ) {

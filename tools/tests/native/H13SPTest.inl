@@ -3,6 +3,11 @@
 #include "../../../src/game/jkx/jk3mp/vehicle/Ground.h"
 #include "../../../src/game/jkx/jk3/vehicle/Fighter.h"
 
+static_assert( jkx::PilotCrashVoiceJK3MP( 0, 0x32, true ) );
+static_assert( !jkx::PilotCrashVoiceJK3MP( 0x32, 0x3f, true ) );
+static_assert( !jkx::PilotCrashVoiceJK3MP( 0, 0x32, false ) );
+static_assert( !jkx::PilotCrashVoiceJK3MP( 0, 0, true ) );
+
 static_assert( jkx::FighterWaterLevelJK3( true, 0, []( int z ) {
 				   return z + 24 <= 29;
 			   } ) == 1 );

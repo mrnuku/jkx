@@ -459,6 +459,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "ships/tractor_beam", TRACTOR, false, true },
 												{ "spark", SPARK, true, false },
 												{ "sparks/spark", SPARK, false, true },
+												{ "sparks/spark_light", SPARK, false, true, true },
 												{ "sparks/bluesparks_w_sound", SPARK, false, true },
 												{ "env/impact_dust", PARTICLES, true, true },
 												{ "large_fast_steam2", PARTICLES, true, false },

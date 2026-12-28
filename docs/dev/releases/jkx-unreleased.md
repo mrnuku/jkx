@@ -2,6 +2,7 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer brings back the original Play and Rules layouts and Academy’s offline Solo setup. Refresh Classic controls for the new labels.
 - Classic multiplayer now opens Create Server with the layout for your selected game. Refresh Classic controls for the new labels. View opens the extended settings.
 - Academy multiplayer speeders can jump out of water at ledges.
 - Classic multiplayer restores the Outcast and Academy server lists. Refresh Classic controls for the new labels. Select View for the extended browser.
