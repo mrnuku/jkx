@@ -34,6 +34,7 @@ void DropKeySP( idActor &actor ) {
 	}
 	idDict item;
 	item.Set( "classname", definition );
+	item.Set( "spawnclass", "idMoveableItem" );
 	item.Set( "title", GameTitleName( actor.GetGameTitle( ) ) );
 	if ( *args.GetString( "key_model" ) ) {
 		item.Set( "model", args.GetString( "key_model" ) );
@@ -50,23 +51,24 @@ void DropKeySP( idActor &actor ) {
 		}
 	}
 	item.Set( "message", message );
+	item.SetBool( "dropped", true );
+	item.SetInt( "dropOwner", gameLocal.GetSpawnId( &actor ) );
+	item.SetVector( "origin", OutcastActorOrigin( actor ) );
 	if ( actor.sniperDamage ) {
-		// G_DropKey clears the throw velocity, not gravity. Start at the
-		// original client base and let RunItem handle support and bounces.
-		item.SetBool( "dropped", true );
-		item.SetVector( "origin", OutcastActorOrigin( actor ) );
 		item.Set( "source_target", args.GetString( "opentarget" ) );
 	} else {
 		// NPC_Touch leaves ownership on the body until a successful claim.
+		// The separate visible key still needs floor contact of its own.
 		item.SetInt( "corpse_key", gameLocal.GetSpawnId( &actor ) );
-		item.SetBool( "nodrop", true );
-		item.SetVector( "origin", actor.GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 8 ) );
 	}
 	idEntity *key = NULL;
 	if ( !gameLocal.SpawnEntityDef( item, &key ) || !key ) {
 		gameLocal.Warning( "JKX_SECURITY_KEY_DROP_FAILED on '%s'", actor.GetName( ) );
-	} else if ( actor.sniperDamage ) {
-		key->GetPhysics( )->SetLinearVelocity( vec3_origin );
+		return;
+	}
+	// G_DropKey clears the throw velocity, not gravity.
+	key->GetPhysics( )->SetLinearVelocity( vec3_origin );
+	if ( actor.sniperDamage ) {
 		if ( ExpireKeySP( GoodieKey( key->spawnArgs ), *item.GetString( "source_target" ) != 0 ) ) {
 			key->PostEventMS( &EV_Remove, 30000 );
 		}
@@ -199,14 +201,6 @@ static idEntity *LaunchItem( idActor &actor, weapon_t weapon, int count, const i
 	// Drop_Item uses the actor base, not its bounds center or death camera.
 	const idVec3 origin = OutcastActorOrigin( actor );
 	args.SetVector( "origin", origin );
-	idVec3 mins = definition->GetVector( "source_mins" );
-	idVec3 maxs = definition->GetVector( "source_maxs" );
-	if ( mins == vec3_origin && maxs == vec3_origin ) {
-		mins.Set( -15, -15, -15 );
-		maxs.Set( 15, 15, 15 );
-	}
-	args.SetVector( "mins", mins );
-	args.SetVector( "maxs", maxs );
 	// TossClientItems cancels the normal 30 s LaunchItem expiry for both
 	// player and NPC weapons. The owner and timestamp only gate recovery.
 	const bool onSide = DropOnSide( weapon, academy );

@@ -418,6 +418,9 @@ void idItem::Restore( idRestoreGame *savefile ) {
 	physicsObj.SetSelf( this );
 	
 	itemShellHandle = -1;
+	if ( !IsType( idMoveableItem::Type ) ) {
+		RestoreDropHullSP( *this, trigger );
+	}
 	InitCampaignPose( );
 }
 
@@ -584,7 +587,9 @@ bool idItem::Collide( const trace_t &collision, const idVec3 &velocity ) {
 		if ( itemContact->fraction == 1.0f ) {
 			*itemContact = collision;
 		}
-		return true;
+		// Returning true tells the native rigid body to sleep on the first
+		// contact, discarding the impulse that would turn a dropped pickup.
+		return !RigidDropSP( *this );
 	}
 	idEntity* lol = gameLocal.entities[ collision.c.entityNum ];
 	if ( gameLocal.isMultiplayer && collision.c.contents & CONTENTS_ITEMCLIP && lol && !lol->IsType( idItem::GetClassType() ) ) {
@@ -600,23 +605,6 @@ idItem::Think
 ================
 */
 void idItem::Think( void ) {
-	if ( !pickedUp && spawnArgs.FindKey( "corpse_key" ) && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		idEntityPtr<idEntity> carrier;
-		carrier.SetSpawnId( spawnArgs.GetInt( "corpse_key" ) );
-		idEntity *body = carrier.GetEntity( );
-		if ( body && !body->IsHidden( ) && body->health <= 0 ) {
-			const idBounds &bounds = body->GetPhysics( )->GetAbsBounds( );
-			if ( !bounds.IsCleared( ) ) {
-				SetOrigin( bounds.GetCenter( ) );
-				UpdateTrigger( );
-			}
-		} else {
-			// A scripted removal should not strand a mission key above the ground.
-			spawnArgs.Delete( "corpse_key" );
-			PostEventMS( &EV_DropToFloor, 0 );
-			BecomeInactive( TH_THINK );
-		}
-	}
 	if ( ( thinkFlags & TH_PHYSICS ) || ( !pickedUp && MovingDrop( *this ) ) ) {
 		RunItem( );
 		UpdateTrigger();
@@ -827,7 +815,10 @@ void idItem::Spawn( void ) {
 										idStr::Icmp( itemClass, "rack_energy_hard" ) == 0;
 	if ( launch || looseItem ) {
 		idTraceModel hull( bounds );
-		hull.Rotate( GetPhysics( )->GetAxis( ).Transpose( ) );
+		// Moveable items bind their skeletal pose before choosing the final rigid hull.
+		if ( !launch || gameLocal.isMultiplayer || IsType( idMoveableItem::Type ) || !ItemModelHullSP( *this, hull ) ) {
+			hull.Rotate( GetPhysics( )->GetAxis( ).Transpose( ) );
+		}
 		physicsObj.SetClipModel( new idClipModel( hull ), 1.0f );
 	} else if ( jk2FloorPickup && ( sourceClip == NULL || !sourceClip->IsTraceModel( ) ) ) {
 		// Raven settles loose pickups with an ITEM_RADIUS box.
@@ -2299,6 +2290,12 @@ void idMoveableItem::Restore( idRestoreGame *savefile ) {
 	savefile->ReadPhysicsObject( physicsObj, this );
 	RestorePhysics ( &physicsObj );
 	RestoreItemPose( );
+	if ( RigidDropSP( *this ) ) {
+		// Previous campaign drops serialized zero contact and angular friction.
+		physicsObj.SetFriction( 0.6f, 0.6f,
+								idMath::ClampFloat( 0.0f, 1.0f, spawnArgs.GetFloat( "friction", "0.05" ) ) );
+	}
+	RestoreDropHullSP( *this, trigger );
 }
 
 // Changing simple-item style rebuilds renderEntity without its joint buffer.
@@ -2363,24 +2360,12 @@ void idMoveableItem::Spawn( void ) {
 	spawnArgs.GetString( "itemclipmodel", "", clipModelName );
 	bool hasTraceModel = clipModelName[ 0 ] != '\0' &&
 						 collisionModelManager->TrmFromModel( gameLocal.GetMapName( ), clipModelName, trm );
-	idBounds   launchBounds;
-	const bool launch = DropBounds( *this, launchBounds );
-	if ( !launch && clipModelName[ 0 ] == '\0' && spawnArgs.GetBool( "weapon_physics" ) && gameLocal.world != NULL &&
-		 !gameLocal.isMultiplayer && gameLocal.gameTitle != jkx::TITLE_UNSET ) {
-		// Match the rendered pickup while keeping the independent pickup trigger generous.
-		const idRenderModel *model = renderEntity.hModel;
-		if ( model != NULL && !model->IsDefaultModel( ) ) {
-			const idBounds bounds = model->Bounds( NULL );
-			if ( !bounds.IsCleared( ) && bounds.GetVolume( ) > 0.0f && bounds.Size( ).Length( ) <= 1024.0f ) {
-				// The sweep adds this clearance back at contact.
-				const idVec3 size  = bounds.Size( );
-				const float	 inset = Min( CM_CLIP_EPSILON, Min( size.x, Min( size.y, size.z ) ) * 0.25f );
-				trm.SetupBox( bounds.Expand( -inset ) );
-				hasTraceModel = true;
-			}
-		}
+	const bool launch = MovingDrop( *this );
+	if ( !gameLocal.isMultiplayer && gameLocal.world && gameLocal.gameTitle != jkx::TITLE_UNSET &&
+		 ( launch || spawnArgs.GetBool( "weapon_physics" ) ) && !hasTraceModel ) {
+		hasTraceModel = ItemModelHullSP( *this, trm );
 	}
-	if ( hasTraceModel && !launch ) {
+	if ( hasTraceModel && ( !launch || !gameLocal.isMultiplayer ) ) {
 		physicsObj.SetClipModel( new idClipModel( trm ), density );
 	} else {
 		physicsObj.SetClipModel( new idClipModel( GetPhysics( )->GetClipModel( ) ), density );
@@ -2392,7 +2377,7 @@ void idMoveableItem::Spawn( void ) {
 	physicsObj.SetOrigin( GetPhysics()->GetOrigin() );
 	physicsObj.SetAxis( GetPhysics()->GetAxis() );
 	physicsObj.SetBouncyness( bouncyness );
-	if ( launch ) {
+	if ( launch && !RigidDropSP( *this ) ) {
 		physicsObj.SetFriction( 0.0f, 0.0f, 0.0f );
 	} else {
 		physicsObj.SetFriction( 0.6f, 0.6f, friction );

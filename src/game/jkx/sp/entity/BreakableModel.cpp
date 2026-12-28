@@ -116,12 +116,6 @@ static void LaunchCargoItem( const char *name, gameTitle_t title, const idVec3 &
 	point.x += CargoDropOffset( slot, false, gameLocal.random.CRandomFloat( ) );
 	point.y += CargoDropOffset( slot, true, gameLocal.random.CRandomFloat( ) );
 	point.z += 16;
-	idVec3 mins = definition->GetVector( "source_mins" );
-	idVec3 maxs = definition->GetVector( "source_maxs" );
-	if ( mins == vec3_origin && maxs == vec3_origin ) {
-		mins.Set( -15, -15, -15 );
-		maxs.Set( 15, 15, 15 );
-	}
 	idDict args;
 	args.Set( "classname", name );
 	args.Set( "spawnclass", "idMoveableItem" );
@@ -129,8 +123,10 @@ static void LaunchCargoItem( const char *name, gameTitle_t title, const idVec3 &
 	args.SetBool( "dropped", true );
 	args.SetBool( "no_respawn", true );
 	args.SetVector( "origin", point );
-	args.SetVector( "mins", mins );
-	args.SetVector( "maxs", maxs );
+	// Same order as the four cargo spawn flags.
+	static const char *const pickups[] = { "item_medpak_instant", "item_shield_sm_instant", "item_bacta",
+										   "item_battery" };
+	args.Set( "source_classname", pickups[ slot ] );
 	idEntity *item = NULL;
 	if ( gameLocal.SpawnEntityDef( args, &item ) && item ) {
 		item->GetPhysics( )->SetLinearVelocity( vec3_origin );
