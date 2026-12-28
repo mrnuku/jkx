@@ -411,6 +411,12 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC4 effects
+
+The [mover review](jkx-presentation-source-inventory.md#xc4-continuous-effects) covers eight decisions. [Graph delivery](jkx-presentation-source-inventory.md#xc4-effect-delivery) covers thirteen across delayed calls, Academy MP sky ownership, emission and sound. The four variants share native execution. The release build and native policy fixture passed, including equal deadlines, both view orders, stopped calls, trajectory changes and bounded catch-up. The isolated Vulkan converter fixture `tools/tests/jkx_storm_media.py` exercised both retail bases with synthetic graph overrides, ordered samples, a child trail and rejected recursive input. The staged and linked game DLL SHA-256 matched (`e744c34ffd17ab65994f63e39f08a543b6c8fec2401b007bc211c7b2a63d3a9f`).
+
+XC11 still needs gameplay evidence. Reconvert affected graphs before comparing. Run the four registered map scenarios for light removal and loop replacement, delayed births across a snapshot and teardown, a bouncing emitter at a wall and overlapping sounds across listener areas. Check a sky runner with an ordinary runner in Academy MP. The hidden conversion test supplies no live match or visual credit.
+
 ## XC3 settings and client state
 
 [Settings and registration](jkx-systems-source-inventory.md#xc3-settings-and-client-state) and [client media](jkx-presentation-source-inventory.md#xc3-settings-and-client-state) account for 21 decisions. Fourteen were resolved in code or by tracing the native consumer. Seven are held across three outcomes. Both Academy video pages depend on the independent authored glow pass. Five Academy MP notices depend on server collision geometry, a shared duel clock and terrain registration. Changes to their recorded dependencies trigger fresh review. The raw campaign skill reset remains the native menu default.
