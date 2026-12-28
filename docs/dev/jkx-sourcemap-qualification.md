@@ -411,6 +411,14 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC8 retained menu inventory
+
+[Menu inventory and interaction decisions](jkx-presentation-source-inventory.md#xc8-retained-menu-inventory) cover 33 remaining findings across 28 partial and two missing outcomes. XC2 had already supplied the Academy hacking interval. Five dependency reviews were rechecked after edits to menu, crosshair and import paths. No save or snapshot change was needed.
+
+LLVM Release staging passed. The linked and staged JKX module SHA-256 matched (`ca170123ead4a5180ee3700b43ea471bfe37f74b708faf53f6a2a3e09a6373d5`). Warm diagnostics reported no errors in ten affected translation units. The combat policy and Raven text fixtures passed. Nine retained documents passed 184 scene checks. The session gate passed 2,450 checks plus the server card, prompt and loading fixtures. The document generator checked 32 outputs. Isolated native exports refreshed eleven changed files under the existing runtime. The staged controls check covered 72 arena popup rows and 228 bindings.
+
+XC11 still needs in-game checks for the load list and preview, highlights, Escape and Back, Join mode changes, watched hacking timing and Siege objective art after reopening or switching teams. Keep the 16 unassigned retail paths and three source brace warnings visible in the XC9 audit. No map playback was scored here.
+
 ## XC7 conditional worlds and operators
 
 [World selection and effects](jkx-world-source-inventory.md#xc7-conditional-worlds-and-operators), [arena gun control](jkx-npc-source-inventory.md#xc7-conditional-worlds-and-operators) and [vehicle scope](jkx-vehicle-source-inventory.md#xc7-conditional-worlds-and-operators) cover twelve findings in eleven variant outcomes. The unarmed AT-ST and absent campaign droid producer were source scope decisions.

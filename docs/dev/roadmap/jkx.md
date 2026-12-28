@@ -2523,7 +2523,7 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 
 ### Completion campaign
 
-**XC0–XC7 reviewed · XC8 next.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. The live queue has 57 open decisions in 48 partial and two missing outcomes across 14 responsibilities (12 JK2SP, 12 JK2MP, 12 JK3SP and 14 JK3MP). Another 58 remain blocked and 117 inactive.
+**XC0–XC8 reviewed · XC9 next.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. The live queue has 24 open decisions in 20 partial outcomes across five responsibilities (five per variant). Another 58 remain blocked and 117 inactive.
 
 **Historical intake.** At [XL442](https://github.com/mrnuku/jkx-sourcemap-db/tree/f2656c83c45a2c8abde256dbe096a482ea0eebe6), the four variant audits contain 3,717 implemented, 99 partial, one missing, 67 blocked and 117 inactive outcomes. The 100 actionable outcomes span 29 responsibilities. Of the 67 blocked outcomes across 54 responsibilities, 8 are JK2SP, 7 JK2MP, 17 JK3SP and 35 JK3MP. These are unweighted counts. The GitHub table measures weighted implementation and the [dashboard](../jkx-sourcemap.md) reports verification separately.
 
@@ -2537,7 +2537,7 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 | XC5 | 11 | [Ten implemented, one held](../jkx-sourcemap-qualification.md#xc5-gait-and-events). Academy SP needs the t1_sour cast and weapon cue receiver. XC11 checks grounded contact, remote playback, interruption and replay correction. |
 | XC6 | 6 | [Script and death handoffs](../jkx-sourcemap-qualification.md#xc6-script-and-death-handoffs). Late callbacks exercised in both campaigns and Academy MP. XC11 checks seat orders, pose, corpse handoff and terminal effects. |
 | XC7 | 6 plus reopened work | [Conditional worlds and operators](../jkx-sourcemap-qualification.md#xc7-conditional-worlds-and-operators). Corridor, effect conversion and standalone flight checks passed. XC11 checks live routes, operator transitions and emitter playback. |
-| XC8 | 28 | Complete display input, focus, conditions, groups, layout, lifecycle and paint. Inventory retail menus, controls, authored rectangles, art, conditions and entry points for all four variants. Compare each with its RmlUi path and record outstanding findings. |
+| XC8 | 28 plus reopened work | [Retained menu inventory](../jkx-sourcemap-qualification.md#xc8-retained-menu-inventory). Input, focus, conditions, groups, layout, lifecycle, paint, hacking and Siege images reviewed. Keep unresolved document routes separate from runtime evidence. |
 | XC9 | 20 | Finish menu actions, overrides, script state, sounds and transitions against the XC8 inventory. Test confirmation, cancellation, delayed actions, Back, focus return and interrupted transitions. |
 | XC10 | Recompute | Repeat the dependency and exclusion audit. Reopen stale decisions, review residual ownership conflicts and newly reachable callers, and resolve or route every finding to its owner. No unassigned actionable work or pending blocker reviews may pass this gate. |
 | XC11 | All affected variants | Run the complete sourcemap and fixture checks and grouped Vulkan gameplay regressions in the matching staged runtime. Record build identity, map, inputs, outcome, verification and remaining release risks separately. Return failures to their owners before assessing release readiness. |
