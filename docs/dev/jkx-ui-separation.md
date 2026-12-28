@@ -10,11 +10,11 @@ The comparison pins openQ4 v0.16.0 (`a7de59782`) and JKX `127276944`. These are 
 
 **U3** (`fa44df3c6`). Stock UI scripts, documents and language tables match v0.16.0. The independent light-grid shader remains untouched. Verified the 48 existing localized budget and light-counter strings in the mod across 12 languages. Both generator orders passed cross-write checks. All three upstream builders passed `--check`. The unmodified upstream subtitle writer emits CRLF for a tracked LF source. Its normalized check passes. Restored the exact tag bytes after the write experiment. Use check mode for routine upstream validation.
 
-The LLVM Release stage passed `python tools/jkx/ui_baseline.py --phase separated --stage .install` (60 path checks) and all 208 retained model-scene assertions with the JKX documents and two upstream Awakening settings pages. The staged game module matched the linked module. Recheck the stock gate and split its JKX consumers in U6. Player-facing checks remain for U7.
+The LLVM Release stage passed `python tools/jkx/ui_baseline.py --phase separated --stage .install` (60 path checks) and all 208 retained model-scene assertions with the JKX documents and two upstream Awakening settings pages. The staged game module matched the linked module. U6 split the gate by package. Player-facing checks remain for U7.
 
 **U4** moves the session-specific decisions to `src/framework/jkx/`. The session owns one `menuState_t` and keeps the SDK interface and the order of native events. Classic handlers return whether they consumed a request. Unhandled requests continue through the existing Q4 path. Input release runs before modal dispatch, while text input runs after higher-priority consumers. The host prepares a launch before native checks and queues it only after those checks. Demo folder scanning is limited to JKX. The title shown in a notice comes from the current page before the map, including a selected server in the other title.
 
-The Release client and dedicated builds passed, as did the combat policy and Raven text fixtures, 90 retained model-scene assertions and all 60 staged path checks. The new session fixture exercises style selection, title changes, cleared page state, disconnect fallback, capture reset and save metadata reset. These checks do not exercise a live password retry or actual OS focus return. U6 must include the extracted handlers in its harness and U7 must exercise those interactions in game.
+The Release client and dedicated builds passed, as did the combat policy and Raven text fixtures, 90 retained model-scene assertions and all 60 staged path checks. The new session fixture exercises style selection, title changes, cleared page state, disconnect fallback, capture reset and save metadata reset. These checks do not exercise a live password retry or actual OS focus return. U6 included the extracted handlers in its harness. U7 covers those interactions in game.
 
 ## U5 retained capabilities
 
@@ -29,7 +29,15 @@ The generic widgets accept optional document features. Keep the following change
 | Model customization | Stock render window by default. Tint and rotation are generic inputs. A named preview accepts one root and an optional bounded integer selection. | Model fixtures reject malformed providers, attachments and out-of-range campaign choices before publishing the state. |
 | Pointer events | Right-click and first-click timing only operate on documents with matching events. | Classic model fixtures exercise navigation and secondary clicks. |
 
-Keep `src/ui/jkx/` local to JKX. The preview adapter accepts two identifiers and never dispatches document text as a command. The two regenerated hilt documents differ from intake only by their selectors. The engine allowlists match v0.16.0 exactly (265 commands and 164 value commands). JKX adds 43 and four respectively with no overlap, plus its own budget and pickup policies. The U6 gate must inspect the JKX sets only for JKX content.
+Keep `src/ui/jkx/` local to JKX. The preview adapter accepts two identifiers and never dispatches document text as a command. The two regenerated hilt documents differ from intake only by their selectors. The engine allowlists match v0.16.0 exactly (265 commands and 164 value commands). JKX adds 43 and four respectively with no overlap, plus its own budget and pickup policies. The U6 gate checks the extended sets only for JKX content.
+
+## U6 package verification
+
+The Release stage refreshed both direct-run and installed copies. Run `python tools/tests/jkx_ui_pack.py --build-dir builddir --stage .install --rebuild` after staging. Clean, stale and unchanged rebuilds reproduced the same 210-member archive. Each of the 32 JKX and 161 stock UI files matched its source. Negative samples rejected a case collision, a stock title override, unapproved art and duplicate entity declarations. Both Windows installer input lists passed inspection. No installer was distributed.
+
+Both model-scene suites and the package, Windows stage and incremental staging tests passed. The retained gate passed 2,347 checks plus 128 server card, 180 loading hold and 203 prompt glyph checks. The 60 baseline path checks passed. Two staged dedicated probes confirmed JKX settings, subtitles and connection pages, stock title fallback and a distinct loose connection stamp. The linked and staged game DLLs matched.
+
+Classic controls and saber setup passed. The broader converted-art fixture stopped at the missing Outcast flag declarations `mpi_rflag_ys` and `mpi_bflag_ys` in the loose HUD material bank. The source images are staged. Check the native arena-text export and canonical asset paths before claiming full retail coverage. U7 owns interactive checks.
 
 The Release client and dedicated builds passed. The staged game DLL matched the linked module. Checked all 31 generated documents, 60 package paths, 216 model scene checks, 192 scrollbar checks, 224 value schema checks and 38,593 value runtime checks. Behavior and presentation runtime passed. Seven affected translation units had no clangd errors. These checks cover source and fixtures. U7 owns visual and input checks in game.
 

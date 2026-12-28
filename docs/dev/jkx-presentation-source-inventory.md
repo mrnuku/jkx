@@ -1,5 +1,9 @@
 # Outcast and JKX client presentation
 
+## U6 package and session checks
+
+The [package fixture](../../tools/tests/jkx_ui_pack.py) checks content by VFS path. The [retained gate](../../tools/tests/ui_retained_gate.py) validates the separate command sets and exercises connection and abort handlers. [Staged results](jkx-ui-separation.md#u6-package-verification) cover menu layout and actions for both games and connection progress for MP. Register checkpoint 561 adds evidence to ten variant records. No gameplay scores or source bindings changed.
+
 ## U5 retained widget ownership
 
 The Classic campaign and arena documents select a [preview provider](../../src/ui/jkx/Preview.h "PreviewCommand") explicitly. The retained model path resolves expressions and validates integral selection bounds before publishing state. JKX supplies the closed command list, the five-color SP palette and the arena draft. Stock models continue through the engine render window. [Pickup selection](../../src/ui/jkx/Pickup.inl "RetainedUI_UsesPickupPreference") remains package and CVar gated. The engine adapter dispatches additional JKX menu commands and the enhancement budget only for the JKX package.

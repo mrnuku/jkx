@@ -2506,17 +2506,17 @@ For each gate use the matching staged build in `.install`, existing isolated pro
 
 ### UI separation campaign
 
-**U0–U5 complete · U6 next under JKX-R05.** Separate JKX presentation before the [completion campaign](#completion-campaign). Use the merged openQ4 tag `v0.16.0` (merge `8bef00b4c`) as the comparison point. At XL442 the delta includes 20 changed stock RmlUi documents, one added document, 16 changed and nine added UI scripts, and 14 changed retained runtime files. The [separation checks](../jkx-ui-separation.md#separation-checks) cover generation, staging and lookup. The counts describe the intake.
+**U0–U6 complete · U7 next under JKX-R05.** Separate JKX presentation before the [completion campaign](#completion-campaign). Use the merged openQ4 tag `v0.16.0` (merge `8bef00b4c`) as the comparison point. At XL442 the delta includes 20 changed stock RmlUi documents, one added document, 16 changed and nine added UI scripts, and 14 changed retained runtime files. The [separation checks](../jkx-ui-separation.md#separation-checks) cover generation, staging and lookup. The counts describe the intake.
 
 | Step | Work and exit check |
 |---|---|
-| U0 | [Ownership inventory](../jkx-ui-separation.md) complete. The 60 intake checks passed. U1 resolved the stale settings pair. The connection gate remains for U6. |
+| U0 | [Ownership inventory](../jkx-ui-separation.md) complete. The 60 intake checks passed. U1 resolved the stale settings pair. U6 restored the connection gate. |
 | U1 | Complete. JKX generation lives in `tools/jkx/ui/`. Derive only affected documents from upstream inputs with explicit JKX transformations. Run both generators in either order and confirm each leaves the other's output untouched. |
 | U2 | Complete. Published JKX menus in `content/jkx/guis/menu/` and HUD documents in `content/jkx/guis/hud/`. Use the same virtual paths for overrides and keep JKX-only documents such as `connect.rui` in JKX. Verify actual file origins and content stamps for loose and packaged lookup. |
 | U3 | Complete. Restored inherited documents and generators byte-for-byte from the reviewed tag, including touch and Awakening outputs. Remove accidental JKX additions from stock packages. Confirm upstream regeneration is clean and produces no JKX dependencies. Preserve independent fixes in a separate reviewed change. |
 | U4 | Complete. [JKX session hooks](../jkx-ui-separation.md#separation-checks) own Classic input, title selection, saves, loading, settings, host and browser policy. Native session sequencing remains in place. Reset, title, focus and style fixtures passed. Live modal return and disconnect remain in U7. |
 | U5 | Complete. [Retained capabilities](../jkx-ui-separation.md#u5-retained-capabilities) use explicit opt-ins. JKX adapters own model preview and command policy. Stock allowlists match the tag. Isolated slider, scrolling, motion, movie and model fixtures passed. |
-| U6 | Update manifests, build, staging, installer, fixtures and sourcemap consumers together. Verify clean and incremental packages, no duplicate declarations or packaged retail art, correct fallback for untouched pages and a gate that checks the connection document. |
+| U6 | Complete. [Package and session checks](../jkx-ui-separation.md#u6-package-verification) passed for clean and incremental archives, staging, installer inputs, fallback and connection handling. U7 must distinguish loose retail asset gaps from package regressions. |
 | U7 | Qualify both styles in JK2SP, JK2MP, JK3SP and JK3MP. Compare Classic layout, art, input and timings with original JK references. Check localized text, scaling, saves, join, host, setup and in-game overlays. Use package and fixture checks for upstream isolation, with live runs on JKX maps only. |
 
 Keep upstream paths clean across later merges. Repeat the U0 comparison against each newly merged baseline. Do not copy entire stock trees or restore over unreviewed local edits. U7 hands off the working UI and a bounded list of remaining retail decisions to XC.
