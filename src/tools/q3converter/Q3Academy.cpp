@@ -1563,8 +1563,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		if ( gaits && gaits->FindKey( alias ) ) {
 			path = gaits->GetString( alias );
 		} else if ( ( companion || !gait.IsEmpty( ) ) && ( alias == "run" || alias == "walk" ) ) {
-			// The second scene uses scripted navigation. These standard humanoid
-			// gaits carry the default NPC root travel (walk 90, run 300 units/s).
+			// ICARUS navigation needs root travel even on a cinematic double.
+			// These humanoid gaits carry NPC_ParseParms defaults (90 and 300 units/s).
 			path = idStr( "models/jk3/" ) + ( companion ? actor : gait ) + "_" + alias + ".md5anim";
 		}
 		if ( !BindClip( out, alias, path ) ) {
@@ -2032,6 +2032,14 @@ static bool CastRoot( const entityView_t &entities, int index ) {
 	return !StudentRoot( entities, index );
 }
 
+static bool CastPlayerReceiver( const entityView_t &entities, int index ) {
+	const entityString_t *type = entities.LastField( index, "classname" );
+	float				  flags;
+	bool				  found;
+	return type && entities.Equal( *type, "NPC_Player" ) && entities.Scalar( index, "spawnflags", flags, found ) &&
+		   found && flags >= 0 && flags <= 65535 && ( int( flags ) & 32 );
+}
+
 static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool students, castLibrary_t &scene,
 							idStr *jobs, const char *companion, const idStrList *shared ) {
 	const idStr	 stem	 = job.stem;
@@ -2043,9 +2051,10 @@ static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool st
 	bspView_t	 bsp;
 	entityView_t entities;
 	idStr		 rolePrefix;
+	bool		 playerOnly;
 	if ( !Source( assets, "maps/" + stem + ".bsp", bytes ) || !bsp.Open( bytes.Ptr( ), bytes.Num( ) - 1 ) ||
 		 !entities.Open( bsp ) ||
-		 !DiscoverCastBank( assets, stem, entities, rolePrefix, scene.separateScepter, &scene.roles ) ||
+		 !DiscoverCastBank( assets, stem, entities, rolePrefix, scene.separateScepter, playerOnly, &scene.roles ) ||
 		 rolePrefix.IsEmpty( ) ) {
 		common->Warning( "jkxQ3Convert: cannot read cinematic cast from %s", map );
 		return false;
@@ -2060,11 +2069,11 @@ static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool st
 	assetReference_t events;
 	scene.settings.SetBool( "events", assets.Find( "models/players/" + library + "/animevents.cfg", events ) );
 	if ( !splitStudents ) {
-		if ( scene.roles.GetBool( "rosh" ) ) {
+		if ( scene.roles.GetBool( "rosh" ) || playerOnly ) {
 			scene.settings.Set( "gait", "rosh_penin" );
 		}
 		scene.settings.SetBool( "castAAS", scene.roles.GetBool( "master" ) || scene.roles.GetBool( "trainer" ) );
-		scene.settings.SetBool( "playerAAS", scene.roles.GetBool( "companion" ) );
+		scene.settings.SetBool( "playerAAS", scene.roles.GetBool( "companion" ) || playerOnly );
 		if ( scene.roles.GetBool( "master" ) ) {
 			scene.skins.Set( "jedimaster", stem + "_master" );
 		}
@@ -2086,7 +2095,7 @@ static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool st
 	if ( splitStudents ) {
 		filter = students ? StudentRoot : CastRoot;
 	}
-	if ( !scan.Discover( map, requested, filter ) || !requested.Num( ) ) {
+	if ( !scan.Discover( map, requested, filter, playerOnly ? CastPlayerReceiver : NULL ) || !requested.Num( ) ) {
 		common->Warning( "jkxQ3Convert: missing animation dependencies for %s", map );
 		return false;
 	}
@@ -3154,20 +3163,20 @@ static bool WriteCastModels( assetSet_t &assets, idStr &out, castLibrary_t &scen
 	return true;
 }
 
-bool CeremonyCast( assetSet_t &assets, bool plan ) {
-
+static bool SceneCast( assetSet_t &assets, const castExport_t &job, bool plan ) {
+	const idStr	  stem = job.stem;
 	castLibrary_t scene;
 	idStr		  out;
-	if ( !CastAnimations( assets, ceremonyExport, false, scene, plan ? &out : NULL ) ) {
+	if ( !CastAnimations( assets, job, false, scene, plan ? &out : NULL ) ) {
 		return false;
 	}
 	if ( plan ) {
-		return CastSkins( assets, scene, out ) && WriteText( "jobs/academy1.txt", out );
+		return CastSkins( assets, scene, out ) && WriteText( "jobs/" + stem + ".txt", out );
 	}
 	if ( !WriteCastModels( assets, out, scene ) ) {
 		return false;
 	}
-	return WriteText( "def/jk3_academy1_cast.def", out );
+	return WriteText( "def/jk3_" + stem + "_cast.def", out );
 }
 
 // Academy's Howler uses lower-body sound events even on full-body clips.
@@ -4666,7 +4675,18 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 		return true;
 	}
 	if ( task == "ceremony" || task == "ceremony-plan" ) {
-		return CeremonyCast( assets, task == "ceremony-plan" );
+		return SceneCast( assets, ceremonyExport, task == "ceremony-plan" );
+	}
+	if ( ( task == "cast" || task == "cast-plan" ) && args.Argc( ) == 5 ) {
+		const idStr		  stem	= args.Argv( 4 );
+		const mapEntry_t *entry = FindMap( "jk3/" + stem, "sp", true );
+		if ( !entry || entry->derived || idStr::Cmp( entry->options, "brush_world" ) ||
+			 !idGameDirPolicy::IsPortableSegment( stem ) ) {
+			return false;
+		}
+		const idStr		   prefix = stem + "_";
+		const castExport_t job	  = { stem.c_str( ), prefix.c_str( ) };
+		return SceneCast( assets, job, task == "cast-plan" );
 	}
 	if ( task == "followup" || task == "followup-plan" ) {
 		return FollowupCast( assets, task == "followup-plan" );

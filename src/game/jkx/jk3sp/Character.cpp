@@ -314,6 +314,31 @@ void InitPlayerFromCvars( idEntity &actor ) {
 	selection.Apply( actor );
 }
 
+void SetWinterGearJK3SP( idEntity &actor, bool enabled ) {
+	if ( !UsesAcademyCharacter( actor ) ) {
+		return;
+	}
+	// Academy Q3_Set dresses the player or the NPC playing Jaden. Keep the
+	// selected head and leave the underlying outfit intact for the return trip.
+	characterSelection_t selection;
+	selection.Read( actor.spawnArgs );
+	if ( enabled ) {
+		selection.torso = "torso_g1";
+		selection.legs	= "lower_e1";
+	}
+	const idStr		  name = selection.SkinName( );
+	const idDeclSkin *skin = declManager->FindSkin( name, false );
+	if ( !skin ) {
+		return;
+	}
+	actor.spawnArgs.Set( "skin", name );
+	if ( actor.IsType( idPlayer::Type ) ) {
+		static_cast<idPlayer &>( actor ).ApplyCharacterSkin( );
+	} else {
+		actor.SetSkin( skin );
+	}
+}
+
 bool ChangePlayerModel( idPlayer &player, characterSelection_t &selection ) {
 	if ( !selection.Resolve( ) ) {
 		gameLocal.Warning( "Invalid Academy character %s", selection.SkinName( ).c_str( ) );

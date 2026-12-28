@@ -37,6 +37,7 @@ enum class immediateSet_t {
 	LockYaw,
 	Face,
 	NoAngles,
+	WinterGear,
 	Skin,
 	Scale,
 	FullName,
@@ -211,6 +212,9 @@ inline immediateSet_t ImmediateScriptField( const char *field, bool academy, boo
 	}
 	if ( academy && !arena && !idStr::Icmp( field, "SET_NO_ANGLES" ) ) {
 		return immediateSet_t::NoAngles;
+	}
+	if ( academy && !arena && !idStr::Icmp( field, "SET_WINTER_GEAR" ) ) {
+		return immediateSet_t::WinterGear;
 	}
 	if ( academy && !arena && !idStr::Icmp( field, "SET_SKIN" ) ) {
 		return immediateSet_t::Skin;

@@ -27,6 +27,7 @@ struct characterSelection_t {
 
 void UpdatePlayerVoiceJK3SP( idPlayer &player, bool restoring );
 void InitPlayerFromCvars( idEntity &actor );
+void SetWinterGearJK3SP( idEntity &actor, bool enabled );
 void TauntSoundJK3( idActor &actor, taunt_t taunt, float &diversity );
 void PlayAnimationVoice( idEntity &actor, const idStr &key, int chance );
 const char *CharacterSound( const idEntity &actor, const char *name );

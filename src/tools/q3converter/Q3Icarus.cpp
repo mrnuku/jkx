@@ -1273,15 +1273,17 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 						 operand.Text( ), taskBody ? " 0" : "" );
 		return true;
 	}
-	if ( !arena && script.AcademySource( ) && AsciiEqual( field, "set_no_angles" ) ) {
+	if ( !arena && script.AcademySource( ) &&
+		 ( AsciiEqual( field, "set_no_angles" ) || AsciiEqual( field, "set_winter_gear" ) ) ) {
 		// Q3_Set compares the resolved text with "true". All other
-		// operands (including numeric 1) release the angle lock.
+		// operands (including numeric 1) release the angle lock or restore the outfit.
 		const bool enabled = operand.Text( ) && AsciiEqual( operand.Text( ), "true" );
 		if ( !operand.Text( ) && !( operand.type == TK_FLOAT && operand.length == 4 ) ) {
 			return false;
 		}
 		idStr::snPrintf( line, sizeof( line ),
-						 "\tif ( !owner.jkxSetScriptField( \"VALUE:L:SET_NO_ANGLES\", \"%s\" ) ) { return%s; }\n",
+						 "\tif ( !owner.jkxSetScriptField( \"VALUE:L:%s\", \"%s\" ) ) { return%s; }\n",
+						 AsciiEqual( field, "set_no_angles" ) ? "SET_NO_ANGLES" : "SET_WINTER_GEAR",
 						 enabled ? "true" : "false", taskBody ? " 0" : "" );
 		return true;
 	}

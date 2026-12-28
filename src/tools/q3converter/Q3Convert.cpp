@@ -6754,9 +6754,14 @@ static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &asse
 struct academyCastBinding_t {
 	idStr prefix;
 	bool  scepter = false;
+	bool  playerOnly = false;
+
+	bool HasEnsemble( ) const {
+		return !playerOnly && !prefix.IsEmpty( );
+	}
 
 	idStr Definition( const char *role, int bits ) const {
-		idStr name = prefix.IsEmpty( ) ? "cin_" : prefix.c_str( );
+		idStr name = prefix.IsEmpty( ) || ( playerOnly && idStr::Cmp( role, "jaden" ) ) ? "cin_" : prefix.c_str( );
 		name += role;
 		// SP_NPC_Tavion_New equips the scepter for flag 1. Only libraries
 		// with separate beam events need an equipment-specific definition.
@@ -7135,10 +7140,10 @@ static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunn
 		if ( !BindCinematicActorName( entities, runner, work ) ) {
 			return false;
 		}
-		const idStr def =
-			actor.binding ? idStr( actor.binding->set.GetString( "def" ) )
-						  : actor.castLibrary.Definition(
-								AcademyCastRole( entities, *type, bits, !actor.castLibrary.prefix.IsEmpty( ) ), bits );
+		const idStr def = actor.binding
+							  ? idStr( actor.binding->set.GetString( "def" ) )
+							  : actor.castLibrary.Definition(
+									AcademyCastRole( entities, *type, bits, actor.castLibrary.HasEnsemble( ) ), bits );
 		if ( def.Length( ) >= int( sizeof( runner.actorSpawnDef ) ) || !idGameDirPolicy::IsPortableSegment( def ) ) {
 			return false;
 		}
@@ -7497,7 +7502,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 	}
 	academyCastBinding_t castLibrary;
 	if ( !multiplayer && !DiscoverCastBank( assets, outputNamespace.RuleStem( scene ), entities, castLibrary.prefix,
-											castLibrary.scepter ) ) {
+											castLibrary.scepter, castLibrary.playerOnly ) ) {
 		return false;
 	}
 	const academySceneContext_t context = { entities, assets, scene, campaign, work, multiplayer };
@@ -7579,7 +7584,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			campaign.entries.Append( hazard );
 			continue;
 		}
-		const bool cast	  = castBindings[ i ] || AcademyCastRole( entities, *type, 0, !castLibrary.prefix.IsEmpty( ) );
+		const bool cast	  = castBindings[ i ] || AcademyCastRole( entities, *type, 0, castLibrary.HasEnsemble( ) );
 		const bool howler = entities.Equal( *type, "NPC_Monster_Howler" );
 		const academyInfantry_t *trooper = multiplayer ? NULL : AcademyInfantrySpawner( entities, *type );
 		const arenaNPC_t specialist		 = multiplayer ? arenaNPC_t{ } : AcademySpecialist( entities, i, *type, false );

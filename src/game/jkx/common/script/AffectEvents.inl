@@ -443,6 +443,10 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 					idThread::ReturnInt( 1 );
 					return;
 				}
+				case jkx::immediateSet_t::WinterGear:
+					jkx::SetWinterGearJK3SP( *this, enabled );
+					idThread::ReturnInt( 1 );
+					return;
 				case jkx::immediateSet_t::NoAngles:
 					SetNoAnglesJK3SP( *this, enabled );
 					idThread::ReturnInt( 1 );

@@ -39,17 +39,21 @@ static const char *AcademyCastRole( const entityView_t &entities, const entitySt
 // The introductory ensemble owns the shared random student skins. Scenes
 // mixing playable companions or teachers with students need their own clips.
 static bool DiscoverCastBank( assetSet_t &assets, const idStr &stem, const entityView_t &entities, idStr &rolePrefix,
-							  bool &scepter, idDict *roles = NULL ) {
+							  bool &scepter, bool &playerOnly, idDict *roles = NULL ) {
 	rolePrefix.Clear( );
 	scepter = false;
-	// Only campaign export jobs produce a matching model library. Geometry
-	// surveys can see a retail bank even when no JKX actor definitions exist.
+	playerOnly				= false;
 	const mapEntry_t *entry = FindMap( "jk3/" + stem, "sp", true );
-	if ( !entry || stem != entry->options || entry->derived ) {
+	if ( !entry || entry->derived ) {
 		return true;
 	}
+	// A survey and a cast plan must agree without consulting prior exports.
+	// Outside the campaign ensemble jobs only the customizable player has
+	// a shared set of meshes for the scene-specific animation library.
+	playerOnly = stem != entry->options;
 	assetReference_t configuration;
-	if ( !assets.Find( "models/players/_humanoid_" + stem + "/animation.cfg", configuration ) ) {
+	if ( !assets.Find( "models/players/_humanoid_" + stem + "/animation.cfg", configuration ) ||
+		 !assets.Find( "models/players/_humanoid_" + stem + "/_humanoid_" + stem + ".gla", configuration ) ) {
 		return true;
 	}
 	idDict present;
@@ -57,7 +61,7 @@ static bool DiscoverCastBank( assetSet_t &assets, const idStr &stem, const entit
 	bool   unarmed	= false;
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
-		if ( !type ||
+		if ( !type || ( playerOnly && !entities.Equal( *type, "NPC_Player" ) ) ||
 			 ( !AcademyCastRole( entities, *type, 0, true ) && !entities.Equal( *type, "NPC_Stormtrooper" ) ) ) {
 			continue;
 		}
@@ -85,6 +89,9 @@ static bool DiscoverCastBank( assetSet_t &assets, const idStr &stem, const entit
 			equipped |= ( bits & 1 ) != 0;
 			unarmed |= ( bits & 1 ) == 0;
 		}
+	}
+	if ( playerOnly && !present.GetBool( "jaden" ) ) {
+		return true;
 	}
 	scepter = equipped && unarmed;
 	present.SetBool( "equipped", equipped );

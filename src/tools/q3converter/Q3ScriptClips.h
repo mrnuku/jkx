@@ -25,9 +25,9 @@ public:
 	// an NPC that follows it in the entity lump.
 	using rootFilter_t = bool ( * )( const entityView_t &, int );
 
-	bool Discover( const char *map, idStrList &clips, rootFilter_t filter = NULL ) {
+	bool Discover( const char *map, idStrList &clips, rootFilter_t filter = NULL, rootFilter_t receiverFilter = NULL ) {
 		if ( map ) {
-			if ( !Roots( map, filter ) ) {
+			if ( !Roots( map, filter, receiverFilter ) ) {
 				return false;
 			}
 		} else {
@@ -53,7 +53,7 @@ public:
 			icarusView_t view;
 			if ( !assets.Read( source, bytes, icarusView_t::MAX_BYTES ) || bytes.Num( ) > budget ||
 				 !view.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), academy ) ||
-				 !Scan( view, program.receiver, clips ) ) {
+				 !Scan( view, program.receiver, clips, receiverFilter != NULL ) ) {
 				common->Warning( "jkxQ3Convert: invalid animation script %s", source.name );
 				return false;
 			}
@@ -89,7 +89,7 @@ private:
 		return true;
 	}
 
-	bool Roots( const char *map, rootFilter_t filter ) {
+	bool Roots( const char *map, rootFilter_t filter, rootFilter_t receiverFilter ) {
 		assetReference_t source;
 		idList<byte>	 bytes;
 		bspView_t		 bsp;
@@ -111,7 +111,13 @@ private:
 				target = entities.LastField( i, "targetname" );
 			}
 			bool receiver = !actor || ( target && entities.Equal( *target, actor ) );
-			if ( actor && type && entities.Equal( *type, actor ) ) {
+			bool registerAlias = false;
+			if ( receiverFilter ) {
+				// Keep every caller in the scan, but only collect clips on the
+				// selected receivers. A cast member may direct a different rig.
+				receiver	  = receiverFilter( entities, i );
+				registerAlias = receiver;
+			} else if ( actor && type && entities.Equal( *type, actor ) ) {
 				float flags;
 				bool  found;
 				if ( !entities.Scalar( i, "spawnflags", flags, found ) ||
@@ -121,14 +127,15 @@ private:
 				// Cinematic doubles share the NPC class but have independent sequencers.
 				if ( !found || !( int( flags ) & 32 ) ) {
 					receiver = true;
-					if ( target ) {
-						char alias[ 512 ];
-						if ( !entities.CopyString( *target, alias, sizeof( alias ) ) ) {
-							return false;
-						}
-						aliases.SetBool( alias, true );
-					}
+					registerAlias = true;
 				}
+			}
+			if ( registerAlias && target ) {
+				char alias[ 512 ];
+				if ( !entities.CopyString( *target, alias, sizeof( alias ) ) ) {
+					return false;
+				}
+				aliases.SetBool( alias, true );
 			}
 			for ( int j = 0; j < entities.Entity( i )->pairCount; ++j ) {
 				const entityPair_t &pair = *entities.Pair( i, j );
@@ -153,7 +160,7 @@ private:
 		return true;
 	}
 
-	bool Scan( const icarusView_t &view, bool receiver, idStrList &clips ) {
+	bool Scan( const icarusView_t &view, bool receiver, idStrList &clips, bool cast ) {
 		using namespace ravenIcarus;
 		idDict tasks;
 		for ( int pass = 0; pass < 64; ++pass ) {
@@ -181,14 +188,16 @@ private:
 					selected[ ++depth ] = active;
 					if ( op.opcode == ID_TASK || op.opcode == ID_AFFECT ) {
 						const char *name = view.ReadMember( op, 0, label ) ? label.Text( ) : NULL;
+						const bool	selectedActor =
+							name && ( ( actor && !idStr::Icmp( name, actor ) ) || aliases.FindKey( name ) != NULL );
 						selected[ depth ] =
-							!actor || ( name && ( op.opcode == ID_TASK ? tasks.FindKey( name ) != NULL
-																	   : !idStr::Icmp( name, actor ) ||
-																			 aliases.FindKey( name ) != NULL ) );
+							( !actor && !cast ) ||
+							( op.opcode == ID_TASK ? name && tasks.FindKey( name ) != NULL : selectedActor );
 					}
 					continue;
 				}
-				if ( actor && active && op.opcode == ID_DO && view.ReadMember( op, 0, label ) && label.Text( ) ) {
+				if ( ( actor || cast ) && active && op.opcode == ID_DO && view.ReadMember( op, 0, label ) &&
+					 label.Text( ) ) {
 					tasks.SetBool( label.Text( ), true );
 				}
 				const char *dependency = view.LiteralDependency( op );
