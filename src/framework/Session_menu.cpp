@@ -14109,7 +14109,7 @@ void idSessionLocal::PublishRetainedJoinGame( idUserInterface *gui ) {
 	// follows it through a new order, a refresh or a filter, onto its page.
 	const std::string focus = UI_RetainedFocusedControl( gui );
 	idStr focusedAddress;
-	if ( focus.rfind( "server-", 0 ) == 0 ) {
+	if ( focus.rfind( "server-", 0 ) == 0 && focus.size( ) > 7 && focus[ 7 ] >= '0' && focus[ 7 ] <= '9' ) {
 		const int row = atoi( focus.c_str() + 7 );
 		if ( row >= 0 && row < retainedJoinRowAddresses.Num() ) {
 			focusedAddress = retainedJoinRowAddresses[ row ];
@@ -15218,6 +15218,9 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 		arena ? servers[ index ].academyMap : !idStr::Icmpn( cvarSystem->GetCVarString( "si_map" ), "jk3/", 4 );
 	gui->SetStateBool( "join.classic", classic );
 	gui->SetStateBool( "join.info.academy", classic && academy );
+	if ( !classic && gui->State( ).GetBool( "join.lookup.open" ) ) {
+		gui->HandleNamedEvent( "joinLookupHide" );
+	}
 	if ( !classic && gui->State( ).GetBool( "join.newFavorite.open" ) ) {
 		gui->HandleNamedEvent( "joinFavoriteDismiss" );
 	}
@@ -15240,8 +15243,14 @@ void idSessionLocal::PublishRetainedJoinDetail( idUserInterface *gui ) {
 								   "#str_200292",
 								   "#str_200293",
 								   "#str_200190",
-								   "#str_234261" };
-		for ( int i = 0; i < 18; ++i ) {
+								   "#str_234261",
+								   "#str_200242",
+								   "",
+								   "#str_234261",
+								   "",
+								   "#str_200190",
+								   "" };
+		for ( int i = 0; i < 24; ++i ) {
 			// Both password menus reuse the Advanced Server Done label.
 			const int	label = i == 8 ? ( academy ? 91210934 : 90070931 ) : first + ( i > 8 ? i - 1 : i );
 			const idStr token = va( "#str_%d", label );
@@ -15351,6 +15360,100 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		return;
 	}
 	idServerScan &servers = idAsyncNetwork::client.serverList;
+	const bool	  openLookup	= !idStr::Icmp( request, "joinLookupOpen" );
+	const bool	  search		= !idStr::Icmp( request, "joinLookupSearch" );
+	const bool	  selectResult	= !idStr::Icmp( request, "joinLookupPick" );
+	const bool	  connectResult = !idStr::Icmp( request, "joinLookupJoin" );
+	if ( openLookup || search || selectResult || connectResult || !idStr::Icmp( request, "joinLookupDone" ) ) {
+		if ( !gui->State( ).GetBool( "join.classic" ) || gui->State( ).GetBool( "join.lookup.open" ) == openLookup ) {
+			return;
+		}
+		const bool academy = gui->State( ).GetBool( "join.info.academy" );
+		const bool done	   = !openLookup && !search && !selectResult && !connectResult;
+		if ( menuSoundWorld && !selectResult && ( academy || openLookup || connectResult ) ) {
+			menuSoundWorld->PlayShaderDirectly( !academy ? "sound/jk2/interface/button1"
+												: done	 ? "sound/jk3/interface/esc"
+														 : "sound/jk3/interface/button1" );
+		}
+		if ( done ) {
+			gui->HandleNamedEvent( "joinLookupHide" );
+			return;
+		}
+		// UI_BuildFindPlayerList searches stripped player names only. Keep the
+		// submitted text independent of both edits and the browser's wider filter.
+		const bool rebuild = openLookup || search;
+		idStr	   needle  = Session_RetainedCreateText( gui, rebuild ? "join.lookup.query" : "join.lookup.term", 15 );
+		needle.RemoveColors( );
+		const int	row	  = gui->State( ).GetInt( selectResult ? "join.lookup.pick" : "join.lookup.selected", "-1" );
+		const int	limit = 14;
+		const idStr wanted =
+			!rebuild && row >= 0 && row < limit ? gui->State( ).GetString( va( "join.lookup.addr%d", row ) ) : "";
+		int			count	 = 0;
+		int			selected = -1;
+		idStr		target;
+		idList<int> visible;
+		servers.VisibleServers( visible );
+		for ( int i = 0; needle.Length( ) && i < visible.Num( ) && count < limit; ++i ) {
+			const int			   index  = visible[ i ];
+			const networkServer_t &server = servers[ index ];
+			if ( idStr::Icmp( server.serverInfo.GetString( "fs_game" ), "jkx" ) ) {
+				continue;
+			}
+			idStr	  address;
+			idStrList players, settings, roster;
+			if ( !servers.GetServerDetails( index, address, players, settings, &roster ) ) {
+				continue;
+			}
+			bool match = false;
+			for ( int j = 2; !match && j < roster.Num( ); j += 3 ) {
+				idStr name = roster[ j ];
+				name.RemoveColors( );
+				for ( int offset = 0; offset + needle.Length( ) <= name.Length( ); ++offset ) {
+					if ( !idStr::Icmpn( name.c_str( ) + offset, needle.c_str( ), needle.Length( ) ) ) {
+						match = true;
+						break;
+					}
+				}
+			}
+			if ( !match ) {
+				continue;
+			}
+			const idStr name = Session_RetainedColoredText( server.serverInfo.GetString( "si_name" ), 96, 1 );
+			gui->SetStateString( va( "join.lookup.addr%d", count ), address.c_str( ) );
+			gui->SetStateString( va( "join.lookup.name%d", count ), name.Length( ) ? name.c_str( ) : address.c_str( ) );
+			if ( rebuild ? count == 0 : !wanted.Icmp( address.c_str( ) ) ) {
+				selected = count;
+				target	 = address;
+				servers.RequestServerDetails( index );
+				gui->SetStateString( "join.lookup.address", target.c_str( ) );
+				gui->SetStateString(
+					"join.lookup.map",
+					Session_RetainedPlayerText( server.serverInfo.GetString( "si_mapName" ), 64, 1 ).c_str( ) );
+				gui->SetStateInt( "join.lookup.players", roster.Num( ) / 3 );
+				for ( int j = 0; j + 2 < roster.Num( ) && j < 96; j += 3 ) {
+					gui->SetStateString( va( "join.lookup.score%d", j / 3 ), roster[ j ].c_str( ) );
+					gui->SetStateString( va( "join.lookup.ping%d", j / 3 ), roster[ j + 1 ].c_str( ) );
+					gui->SetStateString( va( "join.lookup.player%d", j / 3 ),
+										 Session_RetainedColoredText( roster[ j + 2 ].c_str( ), 64, 1 ).c_str( ) );
+				}
+			}
+			++count;
+		}
+		gui->SetStateString( "join.lookup.term", needle.c_str( ) );
+		gui->SetStateInt( "join.lookup.count", count );
+		gui->SetStateInt( "join.lookup.selected", selected );
+		if ( openLookup ) {
+			gui->HandleNamedEvent( "joinLookupShow" );
+		}
+		gui->StateChanged( common->GetPresentationTime( ) );
+		if ( connectResult && selected >= 0 ) {
+			retainedJoinAddress = target;
+			gui->HandleNamedEvent( "joinLookupHide" );
+			PublishRetainedJoinGame( gui );
+			HandleRetainedJoinGameRequest( gui, "joinServer" );
+		}
+		return;
+	}
 	if ( !idStr::Icmp( request, "joinBack" ) ) {
 		gui->HandleNamedEvent( "joinPasswordClear" );
 		servers.StopRefresh( );

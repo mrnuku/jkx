@@ -5,6 +5,23 @@
 
 namespace jkx {
 
+// NPC_BSST_Default and NPC_BSGrenadier_Default request a scripted shot
+// before patrol or combat. NPC_ExecuteBState can still clear the buttons
+// for a protected enemy, after ShootThink spent the burst interval.
+enum class infantryRequest_t {
+	None,
+	Suppressed,
+	Attack
+};
+
+constexpr infantryRequest_t InfantryRequestJK3MP( bool forced, bool dontFire, int now, int shotTime,
+												  bool protectedEnemy ) {
+	if ( ( !forced && dontFire ) || now < shotTime ) {
+		return infantryRequest_t::None;
+	}
+	return protectedEnemy ? infantryRequest_t::Suppressed : infantryRequest_t::Attack;
+}
+
 // Weapons carried by the arena infantry profiles after NPC_Begin.
 // The arena treats the Academy Bryar slot as WP_BLASTER_PISTOL.
 constexpr bool InfantryWeaponJK3MP( weapon_t weapon ) {

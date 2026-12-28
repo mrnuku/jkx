@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer can search for a player by name, show their server roster and join the selected match. Refresh Classic controls for both games.
+- Refresh Artus Mine to see the animated spotlight cones.
 - Classic multiplayer lets you save a favorite by IP address, even when the server list is empty. Refresh Classic controls for the new labels.
 - Academy Jedi use their backward saber walks and preserve the original timing of reversed clips. Outcast beam effects regain moving light trails on reconversion.
 - Academy multiplayer vehicles restore boarding sounds, engine loops and flybys. Looping Siege brushes correct their timing on remote clients.

@@ -309,6 +309,12 @@ static void ClassicRuntime( const char *path ) {
 				   runtime.RunEvent( "joinFavoriteShow", .5, effects, error ) && runtime.Frame( view, .5 ) &&
 				   runtime.RunEvent( "joinFavoriteEntered", .52, effects, error ) && effects.actions.size( ) == 1,
 			   "Outcast favorite entry submits once" );
+		Check( runtime.RunEvent( "joinFavoriteDismiss", .53, effects, error ) &&
+				   runtime.RunEvent( "joinLookupShow", .54, effects, error ) && runtime.Frame( view, .54 ) &&
+				   runtime.RunEvent( "lookupChoose0", .55, effects, error ) && effects.actions.size( ) == 1 &&
+				   runtime.RunEvent( "joinLookupBack", .56, effects, error ) && effects.actions.size( ) == 1 &&
+				   runtime.RunEvent( "joinLookupHide", .57, effects, error ),
+			   "Find player selection and cancellation" );
 	}
 	if ( loaded && std::string( path ).ends_with( "loadgame.rui" ) ) {
 		Viewport view;

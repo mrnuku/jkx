@@ -26,6 +26,4 @@ private:
 	idAngles			  aim		  = idAngles( 0, 0, 0 );
 	int					  aimTime	  = 0;
 	int					  light		  = -1;
-	int					  cone		  = -1;
-	int					  flares[ 5 ] = { -1, -1, -1, -1, -1 };
 };

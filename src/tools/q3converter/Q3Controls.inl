@@ -1307,6 +1307,12 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_DEL_FAVORITE" : "MENUS0_DEL_FAVORITE" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_GET_SERVER_INFO" : "MENUS0_GET_SERVER_INFO" );
 	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_FIND_PLAYER" : "MENUS0_FIND_PLAYER" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_NAME1" : "MENUS0_NAME" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_INPUT_PLAYER_NAME" : "MENUS1_INPUT_PLAYER_NAME" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_SEARCH_CAPS" : "MENUS3_SEARCH_CAPS" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_SEARCH_DESC" : "MENUS3_SEARCH_DESC" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_JOIN_CAPS" : "MENUS3_JOIN_CAPS" );
+	labels[ CONTROL_FRONT ].Append( academy ? "MENUS_JOIN_PLAYER_DESC" : "MENUS3_JOIN_PLAYER_DESC" );
 	// The PC front end returns to the main menu. The in-game prompt
 	// uses a different second line even though the dialog is shared.
 	if ( academy ) {

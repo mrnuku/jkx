@@ -1,48 +1,15 @@
+static bool ExportLightCone( assetSet_t &assets, bool item, uint64_t &work, uint64_t &output, idList<idStr> &owned );
+
 // CG_General points env/light_cone along tag_flash's first basis vector.
-// The cylinder has its own image and the remaining five layers share one
-// flare image. Academy's rocket trooper effect is a different beam.
-static bool ExportSpotlightEffect( assetSet_t &assets, const idStr &root, idStr &def, uint64_t &work, uint64_t &output,
+// Academy's rocket trooper effect belongs to a different source graph.
+static bool ExportSpotlightEffect( assetSet_t &assets, idStr &def, uint64_t &work, uint64_t &output,
 								   idList<idStr> &owned ) {
-	assetReference_t source;
-	idList<byte>	 bytes;
-	if ( !assets.Find( "effects/env/light_cone.efx", source ) || !assets.Read( source, bytes, 64u * 1024u ) ||
-		 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ) {
+	if ( outputNamespace.academy ||
+		 ( !InstalledCampaignEffects( assets ) && !ExportLightCone( assets, false, work, output, owned ) ) ) {
 		common->Warning( "jkxQ3Convert: misc_spotlight requires effects/env/light_cone.efx" );
 		return false;
 	}
-	work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
-	bytes.Append( 0 );
-	idLexer lex( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
-	if ( !lex.LoadMemory( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, source.name ) ) {
-		return false;
-	}
-	idToken token;
-	idStr	shaders[ 2 ];
-	int		layers = 0;
-	while ( lex.ReadToken( &token ) ) {
-		if ( token.Icmp( "shaders" ) ) {
-			continue;
-		}
-		if ( !lex.ExpectTokenString( "[" ) || !lex.ReadToken( &token ) || !lex.ExpectTokenString( "]" ) ) {
-			return false;
-		}
-		if ( layers < 2 ) {
-			shaders[ layers ] = token;
-		} else if ( token.Icmp( shaders[ 1 ] ) ) {
-			return false;
-		}
-		++layers;
-	}
-	idStr materials;
-	if ( lex.HadError( ) || layers != 6 ||
-		 !PanelImage( assets, root, "_cone", shaders[ 0 ] + ".jpg", "add", "vertexColor", materials, work, output,
-					  owned ) ||
-		 !PanelImage( assets, root, "_flare", shaders[ 1 ] + ".jpg", "add", "vertexColor", materials, work, output,
-					  owned ) ||
-		 !PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) ) {
-		return false;
-	}
-	def += "\"mtr_cone\" \"" + root + "_cone\"\n\"mtr_flare\" \"" + root + "_flare\"\n";
+	def += "\"fx_cone\" \"effects/jk2/env/light_cone\"\n";
 	return true;
 }
 
@@ -117,7 +84,7 @@ static bool ExportSignalMedia( const entityView_t &entities, const char *base, c
 		idStr					def	   = "entityDef " + name + "_binding\n{\n\"model\" \"models/" + root + ".lwo\"\n";
 		if ( !SpotlightTag( assets, member, def, placed.held, work ) ||
 			 !ExportStaticMd3( base, member, stem, &owned, NULL, &placed ) ||
-			 !ExportSpotlightEffect( assets, root, def, work, output, owned ) ) {
+			 !ExportSpotlightEffect( assets, def, work, output, owned ) ) {
 			return false;
 		}
 		def += "}\n";

@@ -5411,3 +5411,9 @@ Outcast SP NPC_Jedi dispatch selects Jedi2 on zero and Jedi otherwise, with the 
 ### XL413 Classic favorites and actor feedback
 
 Outcast env/beam uses a point emitter with no visible model. The two traced lines and moving origin emit env/beam_lights until collision. Evaluate the child effect gate before the two independent bolt draws. Compare CEmitter::Draw and FxScheduler with BSE trail emission at 3000 units per second. Check the first solid, light lifetime and invisible mover in newly converted Kejim Post and Cairn Reactor. Other graph families remain independent.
+
+### XL414 Find Player and scripted movers
+
+Outcast CG_General projects env/light_cone from tag_flash. Use six authored stages, two scrolling passes and independent lens and far radii. Refresh Artus Mine media for the new binding. Outcast mp/laser and Academy mp/crystalbeamred use authored curves, including the 400 ms wave. Review found 26 cylinder stages in 13 Outcast files and 45 in 23 Academy files. Registration alone does not play disruptor/rings. Check a rotating spotlight, the Death Star laser and Korriban beams. Academy ship exhaust still needs attached lifetime review.
+
+Academy MP Q3_Play and CROFFSystem::SetLerp advance named clips. In G_MoverTeam order, native parametric movers queue the absolute pose before RunPhysics pushes occupants. Trains, binary doors, buttons, platforms and periodic movers can take script ownership and yield to replacement or ordinary motion. Apply the last delta once. Preserve direct SP poses and the wire layout. Check occupied and obstructed movers, replacement, pause, loops and late PVS entry. NPC trajectories are separate from mover transforms.

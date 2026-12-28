@@ -1993,12 +1993,12 @@ def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list) -
     return result
 
 
-def _server_dialogs(doc: Document) -> tuple[dict, dict, dict]:
+def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
     """Both serverinfo_popmenu layouts use a 360-unit frame and a 16-unit row pitch."""
     academy = _s("join.info.academy")
     # The browser already publishes row focus through join.detail. Keep
     # dialog help subjects outside the selectable server range.
-    for i in range(18):
+    for i in range(24):
         doc.state[f"join.info.label{i}"] = {"type": "string", "initial": ""}
     for action in ("joinInfoDone", "joinInfoEscape"):
         doc.session(action, action)
@@ -2009,18 +2009,20 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict]:
     def artwork(ident, name, props, *, outcast=False):
         node = picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill")
         image = _sel(academy, "" if outcast else "q4-decl/jk3/controls/" + name, "q4-decl/jk2/controls/" + name)
-        opened = "join.newFavorite.open" if ident.startswith("favorite-") else (
+        opened = "join.lookup.open" if ident.startswith("lookup-") else "join.newFavorite.open" if ident.startswith("favorite-") else (
             "join.password.open" if ident.startswith("password-") else "join.info.open")
         doc.bind(ident + ".image", ident, "image", _sel(_s(opened), image, ""))
         return node
 
-    def button(ident, key, props, close=False, entry=False):
+    def button(ident, key, props, close=False, entry=False, lookup=None):
         # Academy moves the shared button_glow across the frame. The wider
         # highlight never changes the two adjacent 170-unit input rectangles.
         bg = artwork(ident + "-bg", "menu_buttonback", {
             **absolute(left=0, top=0, width=255, height=45), "opacity": number(0)})
         glow = (("left", 0, -15), ("width", 300, 360), ("top", 0, 4.5), ("height", 45, 39)) if entry else (
             ("left", 0, -15), ("width", 255, 300), ("height", 45, 42))
+        if lookup:
+            glow = (("left", 0, -15), ("width", 180, 210), ("height", 45, 42))
         for prop, jo, ja in glow:
             doc.bind(ident + ".glow." + prop, bg["id"], prop, _sel(academy, ja, jo))
         labels = []
@@ -2028,7 +2030,7 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict]:
             lid = ident + "-" + game
             labels.append(label(lid, key, {**FULL, "display": keyword("block"), **typeface("profont", 18, 45, tint),
                                            "text-align": keyword("center"), "pointer-events": keyword("none")}))
-            doc.bind(lid + ".text", lid, "text", _s("join.info.label8" if entry else "join.info.label3" if close else "join.info.label1"))
+            doc.bind(lid + ".text", lid, "text", _s(f"join.info.label{lookup}" if lookup else "join.info.label8" if entry else "join.info.label3" if close else "join.info.label1"))
             doc.bind(lid + ".display", lid, "display", _sel(academy if game == "jk3" else _not(academy), "block", "none"))
         states = doc.states(ident, {
             state: [(bg["id"], "opacity", number(1 if hot else 0))] + [
@@ -2041,15 +2043,15 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict]:
     def hint(slot):
         ident = f"info-desc{slot}"
         node = label(ident, PLACEHOLDER, {
-            **absolute(left=0, top=495, width=360 if slot > 4 else 540, height=30),
+            **absolute(left=0, top=495, width=360 if 4 < slot < 19 or slot == 39 else 540, height=30),
             **typeface("profont", 15, 30, [.235, .882, .847, 1]),
             "text-align": keyword("center"), "display": keyword("none"),
             "pointer-events": keyword("none"), "overflow": keyword("hidden")})
-        doc.bind(ident + ".text", ident, "text", _s(f"join.info.label{9 if slot == 19 else slot}"))
+        doc.bind(ident + ".text", ident, "text", _s(f"join.info.label{9 if slot == 39 else 4 if slot == 24 else slot}"))
         doc.bind(ident + ".show", ident, "display", _sel(_eq(_s("join.detail"), JOIN_ROWS + slot), "block", "none"))
         doc.bind(ident + ".color", ident, "color",
                  [_sel(academy, 1, .235), _sel(academy, .682, .882), _sel(academy, 0, .847), _sel(academy, .8, 1)])
-        doc.bind(ident + ".top", ident, "top", _sel(academy, 246 if slot > 9 else 243, 225) if slot > 4 else _sel(academy, 495, 492))
+        doc.bind(ident + ".top", ident, "top", _sel(academy, 510, 507) if 19 <= slot <= 24 else _sel(academy, 246 if slot > 9 else 243, 225) if slot > 4 else _sel(academy, 495, 492))
         return node
 
     frame = artwork("info-frame", "menu_box_ingame", FULL, outcast=True)
@@ -2173,11 +2175,11 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict]:
             extras = [glow, caption, error]
         done = button(prefix + "-done", "#str_42926", absolute(left=30, top=165, width=300, height=45), True, True)
         if favorite:
-            done["control"].update(action="joinSaveFavorite", detail=JOIN_ROWS + 19)
+            done["control"].update(action="joinSaveFavorite", detail=JOIN_ROWS + 39)
         box = group(prefix + "-panel", {**absolute(top=225, width=360, height=270), "left": length(50, "%"),
                     "margin-left": length(-180)}, [
             artwork(prefix + "-frame", "menu_box_ingame", FULL, outcast=True), background, strip, *extras,
-            heading, field, border, done, hint(13 if favorite else 7), hint(19 if favorite else 9)])
+            heading, field, border, done, hint(13 if favorite else 7), hint(39 if favorite else 9)])
         prompt = group("join-" + prefix, {**FULL, "display": keyword("none")}, [box],
                        modal={"initialFocus": field_id, "back": "joinFavoriteBack" if favorite else "joinPasswordBack"})
         doc.bind("join-" + prefix + ".display", prompt["id"], "display", _sel(shown, "block", "none"))
@@ -2193,7 +2195,105 @@ def _server_dialogs(doc: Document) -> tuple[dict, dict, dict]:
     for event, active in (("joinFavoriteShow", True), ("joinFavoriteDismiss", False)):
         doc.events[event] = [{"op": "setState", "values": {"join.newFavorite.open": active,
                               "join.newFavorite.error": "", "join.newFavorite.address": ""}}]
-    return modal, entry_dialog(False), entry_dialog(True)
+        # findplayer_popmenu uses its own feeder, separate from the live browser filter.
+    for suffix in ("Open", "Search", "Done", "Join", "Pick"):
+        doc.session("joinLookup" + suffix, "joinLookup" + suffix)
+    doc.state["join.lookup.open"] = {"type": "boolean", "initial": False}
+    for key in ("query", "term", "map", "address"):
+        doc.state["join.lookup." + key] = {"type": "string", "initial": ""}
+    for key in ("count", "selected", "players", "pick"):
+        doc.state["join.lookup." + key] = {"type": "number", "initial": -1 if key in ("selected", "pick") else 0}
+    for event, value in (("Show", True), ("Hide", False)):
+        doc.events["joinLookup" + event] = [{"op": "setState", "values": {"join.lookup.open": value}}]
+    for event, action in (("Back", "Done"), ("Entered", "Search")):
+        doc.events["joinLookup" + event] = [{"op": "action", "action": "joinLookup" + action}]
+
+    field = text_row(doc, "lookup-entry", "#str_200242", 375, 24, "join.lookup.query", "joinLookupEntered",
+                     15, 37.5, allow_empty=True, caption=False, feedback=doc.states("lookup-entry", {
+                         state: [("lookup-entry", "background-color", colour([.25, .25, .25, alpha]))]
+                         for state, alpha in (("default", .5), ("hover", .75), ("focus", .75), ("pressed", .75), ("disabled", .5))}))
+    field["control"]["detail"] = JOIN_ROWS + 19
+    field["properties"].update({**absolute(left=150, top=45, width=375, height=37.5),
+                                "background-color": colour([.25, .25, .25, .5]), "border-width": length(1.5),
+                                "box-sizing": keyword("border-box"), "border-color": colour([.79, .64, .22, 1])})
+    doc.bind("lookup-entry.border", "lookup-entry", "border-width", _sel(academy, 1.5, 0))
+    parts = field["control"]["parts"]
+    field["children"] = [node for node in field["children"] if node["id"] in (parts["viewport"], parts["validation"])]
+    viewport = next(node for node in field["children"] if node["id"] == parts["viewport"])
+    viewport["children"] = [node for node in viewport["children"] if node["id"] != "lookup-entry-field"]
+    children = [artwork("lookup-frame", "menu_box_ingame", FULL, outcast=True),
+                group("lookup-blue", {**blue["properties"], **absolute(left=-22.5, top=0, width=585, height=570)}, []),
+                artwork("lookup-band", "menu_blendbox", band), field]
+    doc.bind("lookup-blue.display", "lookup-blue", "display", _sel(academy, "block", "none"))
+    for ident, slot, top, width in (("lookup-title", 17, 7.5, 510), ("lookup-caption", 18, 45, 135)):
+        children.append(label(ident, PLACEHOLDER, {**absolute(left=15, top=top, width=width, height=30),
+                        **typeface("profont", 18, 30, [1, 1, 1, 1]), "text-align": keyword("center")}))
+        doc.bind(ident + ".text", ident, "text", _s(f"join.info.label{slot}"))
+        doc.bind(ident + ".tint", ident, "color", [_sel(academy, .549, 1), _sel(academy, .854, 1), 1, 1])
+    selected = _s("join.lookup.selected")
+    valid = _ne(selected, -1)
+    results = []
+    for i in range(14):
+        ident = f"lookup-result{i}"
+        for key in ("addr", "name"):
+            doc.state[f"join.lookup.{key}{i}"] = {"type": "string", "initial": ""}
+        event = f"lookupChoose{i}"
+        doc.events[event] = [{"op": "setState", "values": {"join.lookup.pick": i}},
+                             {"op": "action", "action": "joinLookupPick"}]
+        text = label(ident + "-text", PLACEHOLDER, {**FULL, **typeface("profont", 15, 24, [1, 1, 1, 1]),
+                     "pointer-events": keyword("none"), "overflow": keyword("hidden")})
+        doc.bind(ident + ".text", text["id"], "text", _s(f"join.lookup.name{i}"))
+        states = doc.states(ident, {state: [(text["id"], "color", colour(tint))]
+                           for state, tint in (("default", [1, 1, 1, 1]), ("hover", [1, .8, 0, 1]),
+                                               ("focus", [1, .8, 0, 1]), ("pressed", [1, 1, 1, 1]), ("disabled", [.5]*4))})
+        results.append(group(ident, {"position": keyword("relative"), "display": keyword("none"), "height": length(24),
+                             "background-color": colour([0, .35, .7, 0])}, [text],
+                             control={"role": "button", "label": KEY_SEARCH_HINT, "states": states, "event": event}))
+        doc.bind(ident + ".display", ident, "display", _sel({"op": ">", "args": [_s("join.lookup.count"), i]}, "block", "none"))
+        doc.bind(ident + ".mark", ident, "background-color", [0, .35, .7, _sel(_eq(selected, i), .7, 0)])
+    # Outcast puts the result summary in the feeder. Academy reserves a
+    # separate strip below the focus help, even when there are no matches.
+    summary = label("lookup-total", PLACEHOLDER, {
+        "position": keyword("relative"), "display": keyword("block"), "height": length(24),
+        **typeface("profont", 15, 24, [.55, .85, 1, 1]), "text-align": keyword("center")})
+    total = {"op": "numberText", "args": [_s("join.lookup.count")], "decimals": 0}
+    doc.bind("lookup-total.text", "lookup-total", "text", total)
+    doc.bind("lookup-total.show", "lookup-total", "display",
+             _sel(_and(_not(academy), _ne(_s("join.lookup.term"), "")), "block", "none"))
+    results.append(summary)
+    for ident, value, x, width in (("lookup-term", _s("join.lookup.term"), 80, 310),
+                                   ("lookup-count", total, 390, 70)):
+        children.append(label(ident, PLACEHOLDER, {**absolute(left=x, top=540, width=width, height=30), "display": keyword("none"),
+                        **typeface("profont", 16, 30, [.55, .85, 1, 1]), "text-align": keyword("center")}))
+        doc.bind(ident + ".text", ident, "text", value)
+        doc.bind(ident + ".show", ident, "display", _sel(_and(academy, _ne(_s("join.lookup.term"), "")), "block", "none"))
+    rows = []
+    for key, title in (("address", "#str_231030"), ("map", "#str_200040")):
+        row("lookup-" + key, [(0, title), (3, _s("join.lookup." + key))], valid)
+    row("lookup-heading", [(1, "#str_200198"), (2, "#str_200037"), (3, "#str_200242")], valid)
+    for i in range(32):
+        values = []
+        for col, key in enumerate(("score", "ping", "player"), 1):
+            name = f"join.lookup.{key}{i}"
+            doc.state[name] = {"type": "string", "initial": ""}
+            values.append((col, _s(name)))
+        row(f"lookup-roster{i}", values, _and(valid, {"op": ">", "args": [_s("join.lookup.players"), i]}))
+    for ident, entries, y, height in (("lookup-list", results, 90, 135), ("lookup-details", rows, 240, 225)):
+        children.append(group(ident, {**box["properties"], **absolute(left=15, top=y, width=510, height=height)}, entries))
+    for i, (action, slot, help_slot) in enumerate((("Search", 20, 21), ("Done", 3, 24), ("Join", 22, 23))):
+        ident = "lookup-" + action.lower()
+        node = button(ident, KEY_SEARCH_HINT, absolute(left=i*180, top=465, width=180, height=45), lookup=slot)
+        node["control"].update(action="joinLookup" + action, detail=JOIN_ROWS + help_slot)
+        children.append(node)
+    doc.bind("lookup-join.enabled", "lookup-join", "enabled", valid)
+    for slot in (19, 21, 23, 24):
+        children.append(hint(slot))
+    lookup = group("join-lookup", {**FULL, "display": keyword("none")},
+                   [group("lookup-panel", {**absolute(top=90, width=540, height=540),
+                          "left": length(50, "%"), "margin-left": length(-270)}, children)],
+                   modal={"initialFocus": "lookup-entry", "back": "joinLookupBack"})
+    doc.bind("join-lookup.display", "join-lookup", "display", _sel(_s("join.lookup.open"), "block", "none"))
+    return modal, entry_dialog(False), entry_dialog(True), lookup
 
 
 def _classic_join_actions(doc: Document) -> dict:
@@ -2205,7 +2305,7 @@ def _classic_join_actions(doc: Document) -> dict:
         ("server-create", KEY_FAVORITES, 10, "joinNewFavorite"),
         ("server-star", FAVORITE_KEYS[0], 14, "joinFavorite"),
         ("server-info", "#str_200190", 16, "joinInfo"),
-        ("server-find", KEY_SEARCH_HINT, 17, "findOpen"),
+        ("server-find", KEY_SEARCH_HINT, 17, "joinLookupOpen"),
     ):
         glow = picture(ident + "-glow", "", {**FULL, "opacity": number(0), "pointer-events": keyword("none")}, fit="fill")
         doc.bind(ident + ".art", glow["id"], "image", _sel(classic, _sel(academy,
@@ -2226,7 +2326,7 @@ def _classic_join_actions(doc: Document) -> dict:
                 (node["id"], "color", colour([1, 1, 1, 1]) if hot else node["properties"]["color"]) for node in labels]
             for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
         })
-        control = {"role": "button", "label": key, "states": states, "event" if slot == 17 else "action": verb}
+        control = {"role": "button", "label": key, "states": states, "action": verb}
         children.append(group(ident, {"position": keyword("relative"), "width": length(19, "%"),
                         "height": length(36), "opacity": number(1)}, [glow, *labels], control=control))
         if slot in (5, 14, 16):
@@ -2276,7 +2376,7 @@ def join_game_document() -> dict:
         doc.state["join.info." + field] = {"type": "boolean", "initial": False}
     doc.state["join.classic"] = {"type": "boolean", "initial": False}
     quiet = _and(_and(_not(_s("joinIpModal.visible")), _not(_s("join.info.open"))),
-                 _and(_not(_s("join.password.open")), _not(_s("join.newFavorite.open"))))
+                 _and(_not(_s("join.password.open")), _and(_not(_s("join.newFavorite.open")), _not(_s("join.lookup.open")))))
     doc.events["onSecondary"] = [{"op": "if", "condition": quiet, "then": [{"op": "action", "action": "joinRefresh"}]}]
     doc.events["onTertiary"] = [{"op": "if", "condition": quiet, "then": [{"op": "action", "action": "joinSortNext"}]}]
     doc.events["onViewButton"] = [{"op": "if", "condition": quiet, "then": [{"op": "call", "event": "joinViewCycle"}]}]
@@ -2392,7 +2492,7 @@ def join_game_document() -> dict:
 
     modal_ip = join_ip_modal(doc)
     result = _subpage_frame(doc, stage_wrap, back, [modal_ip, *_server_dialogs(doc)])
-    for dismiss in ("joinPasswordClear", "joinFavoriteDismiss"):
+    for dismiss in ("joinPasswordClear", "joinFavoriteDismiss", "joinLookupHide"):
         result["events"]["onDeactivate"].append({"op": "call", "event": dismiss})
 
     # Attach tooltip card for all iconic buttons!

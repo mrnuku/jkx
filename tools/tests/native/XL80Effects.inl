@@ -46,6 +46,21 @@ static_assert( openq4::bse::RavenCylinderSides( true, 0, 90 ) == 32 );
 static_assert( openq4::bse::RavenCylinderSides( false, 1024, 90 ) == 20 );
 static_assert( openq4::bse::RavenCylinderSides( true, 1024, 90 ) == 8 );
 static_assert( openq4::bse::RavenCylinderSides( true, 1024, 45 ) == 16 );
+
+// The Artus spotlight keeps its four-unit lens fixed. Only the far
+// radius is sampled over 90..91, independently of the 800-unit length.
+constexpr bool OutcastSpotlightDimensions( ) {
+	float		size[ 3 ]	= { };
+	const float sample[ 3 ] = { 800, 90.0f / 91.0f, 1 };
+	const float end[ 3 ]	= { 1, 1, 1 };
+	openq4::bse::CylinderDimensions( size, sample, end, 1, 1 );
+	return size[ 0 ] == 800 && size[ 1 ] * 91 == 90 && size[ 2 ] * 4 == 4;
+}
+
+static_assert( OutcastSpotlightDimensions( ) );
+// Death Star rolls the plasma width independently from its cylinder.
+static_assert( openq4::bse::EffectValue( 8, 4, .25f ) == 5 );
+static_assert( openq4::bse::EffectValue( 90, 100, .75f ) == 92.5f );
 static_assert( [] {
 	float		size[ 3 ] = { };
 	const float start[] = { 230, 214, 144 }, end[] = { 250, 216, 144 };

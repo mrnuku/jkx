@@ -114,10 +114,11 @@ static bool ExportBoltCone( assetSet_t &assets, bool walker, uint64_t &work, uin
 		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
-// Both pickup holograms and the Academy rocket spotlight use a cylinder
-// and five flares. The item changes the radii, colors and lifetime.
+// The item projector and both campaign spotlights share a cylinder
+// and five flares. Each graph supplies its own size, tint and timing.
 static bool ExportLightCone( assetSet_t &assets, bool item, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
-	const char	 *path	= item ? "mp/itemcone" : "rockettrooper/light_cone";
+	const bool	  spotlight = !item && !outputNamespace.academy;
+	const char	 *path		= item ? "mp/itemcone" : spotlight ? "env/light_cone" : "rockettrooper/light_cone";
 	const idStr	  root	= idStr( outputNamespace.assets ) + "/" + path;
 	const idStr	  model = "models/" + root + ".lwo";
 	runnerStage_t stages[ 6 ];
@@ -130,8 +131,8 @@ static bool ExportLightCone( assetSet_t &assets, bool item, uint64_t &work, uint
 	const runnerStage_t &cone = stages[ 0 ];
 	if ( !cone.ring || cone.refCount != 1 || cone.refs[ 0 ].Icmp( "gfx/effects/light_cone" ) || cone.sizeCurve.flags ||
 		 cone.nearCurve.flags || cone.lengthCurve.flags || cone.alphaCurve.flags || cone.rgbCurve.flags ||
-		 cone.size[ 0 ] != cone.size[ 1 ] || cone.nearRadius[ 0 ] != cone.nearRadius[ 1 ] ||
-		 cone.length[ 0 ] != cone.length[ 1 ] ) {
+		 ( spotlight ? cone.size[ 0 ] <= 0 || cone.size[ 1 ] < cone.size[ 0 ] : cone.size[ 0 ] != cone.size[ 1 ] ) ||
+		 cone.nearRadius[ 0 ] != cone.nearRadius[ 1 ] || cone.length[ 0 ] != cone.length[ 1 ] ) {
 		return false;
 	}
 	idStr materials;
@@ -151,12 +152,21 @@ static bool ExportLightCone( assetSet_t &assets, bool item, uint64_t &work, uint
 					  output, owned ) ) {
 		return false;
 	}
-	idStr fx = "effect effects/" + root + "\n{\nsize 192\n";
+	const float extent = Max( 192.0f, idMath::Fabs( cone.length[ 0 ] ) + cone.size[ 1 ] );
+	idStr		fx	   = "effect effects/" + root + va( "\n{\nsize %g\n", extent );
 	RunnerBurst( fx, cone, "cone", 0 );
-	fx += va( "\nmodel { duration %g,%g blend add ravenCylinder ( 1 1 %d ) material \"%s\" model \"%s\"\n"
-			  "start { size { point %g,1,1 } fade { box %g,%g } ",
+	fx += va( "\nmodel { duration %g,%g blend add ravenCylinder ( 1 1 %d ) material \"%s\" model \"%s\"\n",
 			  cone.life[ 0 ] * .001f, cone.life[ 1 ] * .001f, outputNamespace.academy ? 16 : 0, root.c_str( ),
-			  model.c_str( ), cone.length[ 0 ], cone.fade[ 0 ], cone.fade[ 1 ] );
+			  model.c_str( ) );
+	if ( spotlight ) {
+		// env/light_cone samples only the far radius (90..91). A uniform
+		// scale would also pulse the four-unit lens on the rotating gun.
+		fx += va( "ravenSizeCurve 0 0 0 start { size { box %g,%.9g,1,%g,1,1 } ", cone.length[ 0 ],
+				  cone.size[ 0 ] / cone.size[ 1 ], cone.length[ 0 ] );
+	} else {
+		fx += va( "start { size { point %g,1,1 } ", cone.length[ 0 ] );
+	}
+	fx += va( "fade { box %g,%g } ", cone.fade[ 0 ], cone.fade[ 1 ] );
 	RunnerVector( fx, "tint", cone.tint );
 	fx += "} } }\n";
 	for ( int i = 1; i < count; ++i ) {
@@ -167,7 +177,7 @@ static bool ExportLightCone( assetSet_t &assets, bool item, uint64_t &work, uint
 		RunnerParticle( fx, stage, i, root + "_flare", item, NULL, stage.oriented );
 	}
 	fx += "}\n";
-	return RunnerRing( model, root, cone.nearRadius[ 0 ], cone.size[ 0 ], work, output, owned ) &&
+	return RunnerRing( model, root, cone.nearRadius[ 0 ], cone.size[ 1 ], work, output, owned ) &&
 		   PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
 		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }

@@ -6471,3 +6471,7 @@ Outcast SP NPC_Jedi dispatch selects Jedi2 on zero and Jedi otherwise, with the 
 Both campaign PM_Footsteps paths retain an active blade during ordinary throws. Academy selects reverse single, dual and staff walks and RUNBACK2. Preserve the signed library rate for explicit clips and exclude reverse-authored playback from foot-slide scaling in PM_SetAnimFinal order. Check scripted backing and a moving throw. Boot-depth and low-stance contact measurements remain open.
 
 Academy reverse staff walks keep converted frame order. The library stores the original rate sign only for gait eligibility. idAnim::CallFrameCommands still samples the converted frame numbers through AnimationCueFrame. Check note order with watched backing and a wrapped step. No new cue type or coverage credit.
+
+### XL414 Find Player and scripted movers
+
+Academy MP NPC_BSST_Default and NPC_BSGrenadier_Default consume forced fire before autonomous shots. Keep shot deadlines on protected targets, use facing for a forced shot and invoke ATTACK for alternate fire as well. Recheck enemy, weapon and life after callbacks. The original d71d53e8 script setters only warn. Do not silently adopt OpenJK setter extensions. Check guided rockets, target loss and remote effects.

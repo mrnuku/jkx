@@ -226,6 +226,27 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 	}
 	const int now	 = gameLocal.time;
 	idEntity *target = GetEnemy( );
+	const bool forced = spawnArgs.GetBool( "force_fire" );
+	if ( forced ) {
+		const jkx::infantryRequest_t request = jkx::InfantryRequestJK3MP(
+			true, false, now, spawnArgs.GetInt( "shotTime" ), target && jkx::ProtectedTargetJK3MP( *this, *target ) );
+		if ( request != jkx::infantryRequest_t::None ) {
+			const bool alternate = spawnArgs.GetBool( "alt_fire" );
+			jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate );
+			if ( request == jkx::infantryRequest_t::Attack ) {
+				CheckAttackScript( );
+				if ( health <= 0 || target != GetEnemy( ) || weapon != jkxWeaponFire::Equipped( *this ) ) {
+					return true;
+				}
+				if ( now >= spawnArgs.GetInt( "weaponUntil" ) ) {
+					// SCF_FIRE_WEAPON uses the current facing even with no enemy.
+					const idVec3 eyes	= jk2::ActorHeadSpot( *this );
+					const idVec3 muzzle = jkxWeaponFire::CalcMuzzlePointMP( weapon, true, eyes, viewAxis );
+					ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, muzzle + viewAxis[ 0 ] );
+				}
+			}
+		}
+	}
 	if ( target && painTime > now ) {
 		return true;
 	}
@@ -419,7 +440,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		TurnToward( aim );
 	}
 	idEntity *opponent = target->IsType( idAI::Type ) ? static_cast<idAI *>( target )->GetEnemy( ) : NULL;
-	if ( spawnArgs.GetBool( "dontFire" ) || jkx::ProtectedTargetJK3MP( *this, *target ) ||
+	if ( forced || spawnArgs.GetBool( "dontFire" ) || jkx::ProtectedTargetJK3MP( *this, *target ) ||
 		 jkx::DuelFireJK3MP( opponent != NULL, jkxWeaponFire::Equipped( *target ),
 							 opponent ? jkxWeaponFire::Equipped( *opponent ) : jkx::weapon_t::WP_NONE ) ||
 		 now < spawnArgs.GetInt( "weaponUntil" ) || now < spawnArgs.GetInt( "shotTime" ) ||
@@ -502,19 +523,23 @@ bool jkxNPC::FireGrenadierJK3MP( idEntity *target ) {
 	const int			now		= gameLocal.time;
 	const jkx::weapon_t weapon	= jkxWeaponFire::Equipped( *this );
 	const bool			thermal = weapon == jkx::weapon_t::WP_THERMAL;
-	if ( now < spawnArgs.GetInt( "shotTime" ) || now < spawnArgs.GetInt( "weaponUntil" ) ||
-		 spawnArgs.GetBool( "dontFire" ) || ( thermal && spawnArgs.GetBool( "no_ranged_fire" ) ) ||
-		 ( target && jkx::ProtectedTargetJK3MP( *this, *target ) ) ) {
+	const bool					 forced	 = spawnArgs.GetBool( "force_fire" );
+	const jkx::infantryRequest_t request =
+		jkx::InfantryRequestJK3MP( forced, spawnArgs.GetBool( "dontFire" ), now, spawnArgs.GetInt( "shotTime" ),
+								   target && jkx::ProtectedTargetJK3MP( *this, *target ) );
+	if ( request == jkx::infantryRequest_t::None || ( thermal && spawnArgs.GetBool( "no_ranged_fire" ) ) ) {
 		return false;
 	}
 	const bool alternate = spawnArgs.GetBool( "alt_fire" );
 	const int  windup	 = jkx::GrenadierWindupJK3MP( thermal, now, spawnArgs.GetInt( "attackDebounceTime" ) );
 	jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate );
-	if ( !alternate ) {
-		CheckAttackScript( );
-		if ( health <= 0 || target != GetEnemy( ) || weapon != jkxWeaponFire::Equipped( *this ) ) {
-			return false;
-		}
+	if ( request == jkx::infantryRequest_t::Suppressed ) {
+		return false;
+	}
+	// NPC_ApplyScriptFlags adds ALT without clearing ATTACK.
+	CheckAttackScript( );
+	if ( health <= 0 || target != GetEnemy( ) || weapon != jkxWeaponFire::Equipped( *this ) ) {
+		return false;
 	}
 	if ( windup ) {
 		// ShootThink consumes the request before PM_Weapon tests weaponTime.
@@ -522,9 +547,12 @@ bool jkxNPC::FireGrenadierJK3MP( idEntity *target ) {
 		spawnArgs.SetInt( "weaponUntil", now + windup );
 		return true;
 	}
+	if ( now < spawnArgs.GetInt( "weaponUntil" ) ) {
+		return true;
+	}
 	const idVec3 eyes	= jk2::ActorHeadSpot( *this );
 	const idVec3 muzzle = jkxWeaponFire::CalcMuzzlePointMP( weapon, true, eyes, viewAxis );
-	const idVec3 aim	= target ? jkx::ArenaSenseOrigin( *target ) : muzzle + viewAxis[ 0 ];
+	const idVec3 aim	= target && !forced ? jkx::ArenaSenseOrigin( *target ) : muzzle + viewAxis[ 0 ];
 	if ( thermal ) {
 		ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, aim );
 	} else {

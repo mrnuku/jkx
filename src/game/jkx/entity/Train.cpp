@@ -416,6 +416,9 @@ void jkxTrain::StartLeg( const idVec3 &delta, int duration, bool delayed ) {
 }
 
 void jkxTrain::SetLeg( const idVec3 &from, const idVec3 &delta, int duration, int startTime, bool linear ) {
+	if ( spawnArgs.GetBool( "roff_named_mp" ) && spawnArgs.GetBool( "roff_active" ) ) {
+		CancelRoff( spawnArgs.GetInt( "roff_scope" ) );
+	}
 	// DECELSINE integrates sqrt(1/2) of peak speed over a leg. Normalize once to reach the authored endpoint.
 	const float scale = 1000.0f / duration / ( linear ? 1.0f : idMath::SQRT_1OVER2 );
 	physicsObj.SetLinearExtrapolation( linear ? EXTRAPOLATION_LINEAR : EXTRAPOLATION_DECELSINE, startTime, duration,

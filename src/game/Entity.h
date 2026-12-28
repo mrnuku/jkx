@@ -594,7 +594,7 @@ protected:
 	int NamedRoffClip( const char *path ) const;
 	void Event_StartPropRoff( const char *path );
 	int BeginRoff( int clip, int scope, const idAngles &angles );
-	void UpdateRoff( );
+	void UpdateRoff( bool push = false );
 	void ThinkRoffProp( );
 	renderEntity_t			renderEntity;						// used to present a model to the renderer
 	// transient presentation-interpolation samples.  Deliberately not saved: they

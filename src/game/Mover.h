@@ -397,9 +397,10 @@ typedef enum {
 class idMover_Binary : public idEntity {
 public:
 	CLASS_PROTOTYPE( idMover_Binary );
+	void Think( ) override;
 
-							idMover_Binary();
-							~idMover_Binary();
+	idMover_Binary( );
+	~idMover_Binary( );
 
 	void					RestoreMoverLinks( idRestoreGame *savefile );
 	virtual void			ValidateRestoredBindings( idRestoreGame *savefile ) const override;

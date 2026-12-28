@@ -46,6 +46,12 @@ constexpr bool RoffTrackValid( int frames, int interval, bool arena = false ) {
 	return frames >= ( arena ? 1 : 2 ) && frames <= 512 && interval >= 50 && interval <= 1000;
 }
 
+// A train's ordinary path is autonomous, but a script can address it
+// through the same ICARUS association as a dedicated script mover.
+constexpr bool RoffMoverJK3MP( bool scripted, bool associated ) {
+	return scripted || associated;
+}
+
 // G_ROFF_NotetrackCallback restarts the trajectory under the same PLAY task.
 // Correct the remote clock when the server crosses a loop note. A loop at
 // frame zero has no elapsed motion and must not send an event every tick.

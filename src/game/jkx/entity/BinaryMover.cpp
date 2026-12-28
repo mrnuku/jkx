@@ -94,7 +94,7 @@ void jkxBinaryMover::Event_Reached( ) {
 
 void jkxBinaryMover::Think( ) {
 	idMover_Binary::Think( );
-	if ( gameLocal.isClient || !( thinkFlags & TH_THINK ) ) {
+	if ( gameLocal.isClient || !( thinkFlags & TH_THINK ) || spawnArgs.GetBool( "roff_active" ) ) {
 		return;
 	}
 	if ( moverState != MOVER_POS2 ) {

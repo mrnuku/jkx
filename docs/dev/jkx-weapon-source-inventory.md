@@ -2940,3 +2940,7 @@ Both MP ShieldThink paths clear pain before the final drain, unlike a blocked so
 ### XL410 Classic menus and arena effects
 
 Academy MP WP_FlechetteMainFire and AltFire give primary pellets 5 to 8 bounces. Trace the alternate origin once and sample both grenade launches independently at 700 to 1400 speed, 8 to 12 degrees lift and two degrees yaw either way. Check shoot distance, blast safety and replicas live. The shipped SP_NPC_Jedi trainer and ordinary Jedi pair precede OpenJK random modular students.
+
+### XL414 Find Player and scripted movers
+
+Academy MP NPC_BSST_Default and NPC_BSGrenadier_Default consume forced fire before autonomous shots. Keep shot deadlines on protected targets, use facing for a forced shot and invoke ATTACK for alternate fire as well. Recheck enemy, weapon and life after callbacks. The original d71d53e8 script setters only warn. Do not silently adopt OpenJK setter extensions. Check guided rockets, target loss and remote effects.

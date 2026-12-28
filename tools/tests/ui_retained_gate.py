@@ -778,11 +778,14 @@ struct idServerScan {
     // A server's details, as the stock tooltip shows them: its address, the
     // double's players for it, and one setting naming its server.
     std::map<std::string, std::vector<std::string>> players;
-    bool GetServerDetails(int index, idStr& address, idStrList& names, idStrList& settings, idStrList* = nullptr) const {
+    bool GetServerDetails(int index, idStr& address, idStrList& names, idStrList& settings, idStrList* roster = nullptr) const {
         if (index < 0 || index >= Num()) return false;
         address = servers[index].adr.address.c_str(); names.clear(); settings.clear();
         const auto found = players.find(servers[index].adr.address);
-        if (found != players.end()) for (const auto& name : found->second) names.push_back(idStr(name.c_str()));
+        if (found != players.end()) for (const auto& name : found->second) {
+            names.push_back(idStr(name.c_str()));
+            if (roster) { roster->push_back(idStr("4")); roster->push_back(idStr("60")); roster->push_back(idStr(name.c_str())); }
+        }
         settings.push_back(idStr((std::string("Map: ") + servers[index].serverInfo.GetString("si_mapName")).c_str()));
         return true;
     }
@@ -2727,6 +2730,20 @@ int main() {
         cvarSystemObject.strings["cg_hudStyle"] = "classic";
         scan.servers[0].serverInfo.Set("fs_game","jkx");
         scan.servers[0].academyMap = true;
+        s.PublishRetainedJoinGame(join);
+        const auto initialPlayers = scan.players;
+        scan.players["10.0.0.9:28004"] = {"^1Ry^3Kyle", "Kyle"};
+        join->state["join.lookup.query"]="ykYl";
+        s.HandleRetainedSessionRequest(join, "joinLookupOpen");
+        CHECK(!join->named.empty() && join->named.back()=="joinLookupShow" && join->state["join.lookup.count"]=="1" && join->state["join.lookup.players"]=="2");
+        join->state["join.lookup.open"]="1";
+        scan.players.clear();
+        s.HandleRetainedSessionRequest(join, "joinLookupJoin");
+        CHECK(join->state["join.lookup.selected"]=="-1" && join->state["join.lookup.count"]=="0");
+        s.HandleRetainedSessionRequest(join, "joinLookupDone");
+        CHECK(join->named.back()=="joinLookupHide");
+        join->state["join.lookup.open"]="0";
+        scan.players = initialPlayers;
         scan.detailIndex = -1;
         s.HandleRetainedSessionRequest(join, "joinInfo");
         CHECK(scan.detailIndex==0 && join->state["join.info.available"]=="1" && join->state["join.info.academy"]=="1");

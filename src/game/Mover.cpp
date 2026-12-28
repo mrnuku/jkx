@@ -9,6 +9,7 @@
 #include "jkx/entity/Usable.h"
 #include "jkx/entity/TargetActions.h"
 #include "jkx/script/Motion.h"
+#include "jkx/script/Association.h"
 #include "jkx/script/MoveTask.h"
 #include "jkx/common/gamesys/WorldSound.h"
 #include "jkx/entity/BinaryPolicy.h"
@@ -561,6 +562,9 @@ void idMover::Spawn( void ) {
 	if ( spawnArgs.GetBool( "scripted_mover" ) ) {
 		jkx::SpawnUsable( *this );
 	}
+	if ( jkx::RoffReceiverJK3MP( *this ) ) {
+		spawnArgs.SetBool( "roff_named_mp", true );
+	}
 
 	if ( Awakening_RepairPrisonShutter( spawnArgs ) ) {
 		refSound.diversity = spawnArgs.GetFloat( "s_diversity", "-1" );
@@ -576,7 +580,7 @@ idMover::Think
 */
 void idMover::Think( void ) {
 	if ( spawnArgs.GetBool( "roff_active" ) ) {
-		UpdateRoff( );
+		UpdateRoff( gameLocal.isServer && spawnArgs.GetBool( "roff_named_mp" ) );
 	}
 	idVec3	deltaPosition;
 	float	deltaTime;
@@ -1612,11 +1616,19 @@ void idMover::Event_MoveToTagParameter( int parameter, float seconds ) {
 	Event_MoveToTag( tag, seconds );
 }
 
+static void ReleaseRoffThinkJK3MP( idEntity &entity ) {
+	if ( entity.spawnArgs.GetBool( "roff_owns_think" ) ) {
+		entity.spawnArgs.Delete( "roff_owns_think" );
+		entity.BecomeInactive( TH_THINK );
+	}
+}
+
 void idEntity::CancelRoff( int scope ) {
 	if ( spawnArgs.GetBool( "roff_active" ) && spawnArgs.GetInt( "roff_scope" ) == scope ) {
 		UpdateRoff( );
 		spawnArgs.SetInt( "roff_active", 0 );
 		spawnArgs.SetInt( "roff_complete", 0 );
+		ReleaseRoffThinkJK3MP( *this );
 	}
 }
 
@@ -1660,7 +1672,17 @@ static void PlayRoffNote( idEntity &mover, const char *note, const idVec3 &origi
 	gameLocal.Warning( "Unavailable ROFF note '%s' on '%s'", note, mover.GetName( ) );
 }
 
-static void SetRoffAngles( idEntity &owner, const idAngles &angles ) {
+static void SetRoffPose( idEntity &owner, const idVec3 &origin, const idAngles &angles, bool push ) {
+	if ( push && owner.GetPhysics( )->IsType( idPhysics_Parametric::Type ) ) {
+		// G_MoverTeam pushes from the previous pose. Leave it intact until
+		// RunPhysics evaluates this sample once, including the final delta.
+		idPhysics_Parametric &body = *static_cast<idPhysics_Parametric *>( owner.GetPhysics( ) );
+		body.SetLinearExtrapolation( EXTRAPOLATION_NONE, 0, 0, origin, vec3_origin, vec3_origin );
+		body.SetAngularExtrapolation( EXTRAPOLATION_NONE, 0, 0, angles, ang_zero, ang_zero );
+		return;
+	}
+	// A replacement or interruption needs the current pose immediately.
+	owner.SetOrigin( origin );
 	if ( owner.IsType( jkxArenaModel::Type ) ) {
 		static_cast<jkxArenaModel &>( owner ).SetModelAngles( angles );
 	} else {
@@ -1668,7 +1690,7 @@ static void SetRoffAngles( idEntity &owner, const idAngles &angles ) {
 	}
 }
 
-void idEntity::UpdateRoff( ) {
+void idEntity::UpdateRoff( bool push ) {
 	const int	  clip	   = spawnArgs.GetInt( "roff_clip" );
 	const bool	  arena	   = gameLocal.isMultiplayer;
 	const idDict &data	   = arena ? gameLocal.world->spawnArgs : spawnArgs;
@@ -1676,6 +1698,7 @@ void idEntity::UpdateRoff( ) {
 	const int	  interval = data.GetInt( va( "roff_%d_interval", clip ) );
 	if ( !jkx::RoffTrackValid( frames, interval, arena ) ) {
 		spawnArgs.SetInt( "roff_active", 0 );
+		ReleaseRoffThinkJK3MP( *this );
 		return;
 	}
 	const int	   end		= jkx::RoffEndSample( frames, arena );
@@ -1727,8 +1750,7 @@ void idEntity::UpdateRoff( ) {
 			spawnArgs.SetBool( "roff_looped", true );
 			spawnArgs.SetInt( "roff_start", gameLocal.time );
 			spawnArgs.SetInt( "roff_next_note", 0 );
-			SetOrigin( restart );
-			SetRoffAngles( *this, facing );
+			SetRoffPose( *this, restart, facing, push );
 			return;
 		}
 		spawnArgs.SetInt( "roff_next_note", i + 1 );
@@ -1739,11 +1761,11 @@ void idEntity::UpdateRoff( ) {
 	idVec3 angle;
 	angle.Lerp( data.GetVector( va( "roff_%d_%d_ang", clip, first ) ),
 				data.GetVector( va( "roff_%d_%d_ang", clip, second ) ), fraction );
-	SetOrigin( base + origin * axis );
-	SetRoffAngles( *this, angles + idAngles( angle.x, angle.y, angle.z ) );
+	SetRoffPose( *this, base + origin * axis, angles + idAngles( angle.x, angle.y, angle.z ), push );
 	if ( elapsed == duration ) {
 		spawnArgs.SetInt( "roff_active", 0 );
 		spawnArgs.SetInt( "roff_complete", 1 );
+		ReleaseRoffThinkJK3MP( *this );
 	}
 }
 
@@ -1823,7 +1845,9 @@ int idMover::StartRoff( int clip, bool triggered ) {
 	const bool arena  = gameLocal.isMultiplayer;
 	if ( !triggered &&
 		 ( !gameLocal.world || !caller || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ||
-		   ( arena && ( GetGameTitle( ) != jkx::GAME_JK3 || !spawnArgs.GetBool( "scripted_mover" ) ) ) ||
+		   ( arena &&
+			 ( GetGameTitle( ) != jkx::GAME_JK3 || !jkx::RoffMoverJK3MP( spawnArgs.GetBool( "scripted_mover" ),
+																		 spawnArgs.GetBool( "roff_named_mp" ) ) ) ) ||
 		   ( !arena && !spawnArgs.GetBool( "roff_mover" ) ) ) ) {
 		return 0;
 	}
@@ -1858,6 +1882,23 @@ int idMover::StartRoff( int clip, bool triggered ) {
 
 int idEntity::BeginRoff( int clip, int scope, const idAngles &angles ) {
 	const int token = ( spawnArgs.GetInt( "roff_token" ) % 1000000 ) + 1;
+	if ( gameLocal.isMultiplayer && spawnArgs.GetBool( "roff_named_mp" ) &&
+		 GetPhysics( )->IsType( idPhysics_Parametric::Type ) ) {
+		// Academy's ROFF SetLerp replaces both trajectories. In particular
+		// a rotor must not add its previous spin to every script sample,
+		// and a completed train leg must not advance the next waypoint.
+		idPhysics_Parametric &body	 = *static_cast<idPhysics_Parametric *>( GetPhysics( ) );
+		const idVec3		  origin = body.GetOrigin( );
+		body.SetLinearInterpolation( 0, 0, 0, 0, origin, origin );
+		body.SetAngularInterpolation( 0, 0, 0, 0, angles, angles );
+		body.SetLinearExtrapolation( EXTRAPOLATION_NONE, 0, 0, origin, vec3_origin, vec3_origin );
+		body.SetAngularExtrapolation( EXTRAPOLATION_NONE, 0, 0, angles, ang_zero, ang_zero );
+		CancelEvents( &EV_ReachedPos );
+		CancelEvents( &EV_ReachedAng );
+		if ( !( thinkFlags & TH_THINK ) ) {
+			spawnArgs.SetBool( "roff_owns_think", true );
+		}
+	}
 	spawnArgs.SetBool( "roff_looped", false );
 	spawnArgs.SetInt( "roff_next_note", 0 );
 	if ( gameLocal.isMultiplayer ) {
@@ -3729,6 +3770,7 @@ const idEventDef EV_Mover_Enable( "enable", NULL );
 const idEventDef EV_Mover_Disable( "disable", NULL );
 
 CLASS_DECLARATION( idEntity, idMover_Binary )
+EVENT( EV_StartNamedRoff, idMover_Binary::Event_StartPropRoff )
 EVENT( EV_BinaryMoverGo, idMover_Binary::UseBinaryMoverGo )
 EVENT( EV_FindGuiTargets, idMover_Binary::Event_FindGuiTargets )
 EVENT( EV_Thread_SetCallback, idMover_Binary::Event_SetCallback )
@@ -3996,6 +4038,9 @@ Base class for all movers.
 ================
 */
 void idMover_Binary::Spawn( void ) {
+	if ( jkx::RoffReceiverJK3MP( *this ) ) {
+		spawnArgs.SetBool( "roff_named_mp", true );
+	}
 	idEntity	*ent;
 	const char	*temp;
 
@@ -4190,8 +4235,18 @@ static bool UnlockSupplyMover( idMover_Binary &mover, idEntity *activator ) {
 
 #include "jkx/entity/BinaryTravel.inl"
 
+void idMover_Binary::Think( ) {
+	if ( gameLocal.isServer && spawnArgs.GetBool( "roff_named_mp" ) && spawnArgs.GetBool( "roff_active" ) ) {
+		UpdateRoff( true );
+	}
+	idEntity::Think( );
+}
+
 void idMover_Binary::SetMoverState( moverState_t newstate, int time ) {
 	idVec3 	delta;
+	if ( spawnArgs.GetBool( "roff_named_mp" ) && spawnArgs.GetBool( "roff_active" ) ) {
+		CancelRoff( spawnArgs.GetInt( "roff_scope" ) );
+	}
 
 	moverState = newstate;
 	move_thread = 0;
@@ -6465,8 +6520,9 @@ idMover_Periodic
 */
 
 CLASS_DECLARATION( idEntity, idMover_Periodic )
-	EVENT( EV_TeamBlocked,		idMover_Periodic::Event_TeamBlocked )
-	EVENT( EV_PartBlocked,		idMover_Periodic::Event_PartBlocked )
+EVENT( EV_StartNamedRoff, idMover_Periodic::Event_StartPropRoff )
+EVENT( EV_TeamBlocked, idMover_Periodic::Event_TeamBlocked )
+EVENT( EV_PartBlocked, idMover_Periodic::Event_PartBlocked )
 END_CLASS
 
 /*
@@ -6489,6 +6545,10 @@ idMover_Periodic::Spawn
 ===============
 */
 void idMover_Periodic::Spawn( void ) {
+	if ( jkx::RoffReceiverJK3MP( *this ) ) {
+		spawnArgs.SetBool( "roff_named_mp", true );
+		fl.neverDormant = true;
+	}
 	spawnArgs.GetFloat( "damage", "0", damage );
 	if ( !spawnArgs.GetBool( "solid", "1" ) ) {
 		GetPhysics()->SetContents( 0 );
@@ -6523,6 +6583,9 @@ idMover_Periodic::Think
 ================
 */
 void idMover_Periodic::Think( void ) {
+	if ( gameLocal.isServer && spawnArgs.GetBool( "roff_named_mp" ) && spawnArgs.GetBool( "roff_active" ) ) {
+		UpdateRoff( true );
+	}
 	// if we are completely closed off from the player, don't do anything at all
 	if ( CheckDormant() ) {
 		return;

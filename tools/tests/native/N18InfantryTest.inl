@@ -3,6 +3,11 @@
 
 namespace {
 
+static_assert( jkx::InfantryRequestJK3MP( true, true, 100, 100, false ) == jkx::infantryRequest_t::Attack );
+static_assert( jkx::InfantryRequestJK3MP( false, true, 100, 100, false ) == jkx::infantryRequest_t::None );
+static_assert( jkx::InfantryRequestJK3MP( true, false, 99, 100, false ) == jkx::infantryRequest_t::None );
+static_assert( jkx::InfantryRequestJK3MP( true, false, 100, 100, true ) == jkx::infantryRequest_t::Suppressed );
+
 static_assert( jkx::RequestSaberJK3MP( true, false, true, true, true, true ) );
 static_assert( !jkx::RequestSaberJK3MP( true, false, false, false, false, false ) );
 static_assert( !jkx::RequestSaberJK3MP( true, true, false, true, false, false ) );
