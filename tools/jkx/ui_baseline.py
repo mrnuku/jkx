@@ -4,6 +4,7 @@ Run explicitly in a development checkout with both revisions available.
 No generation, staging or engine launch is performed.
 """
 import argparse
+import re
 import subprocess
 from pathlib import Path
 from zipfile import ZipFile
@@ -57,6 +58,25 @@ def main():
                 marker = b'"parts":[{"model":{"state":"jk.hiltModel"}}],'
                 expected = expected.replace(b',"arenaLoadout":true', b'', 1).replace(
                     marker, marker + b'"preview":"arena-hilt",', 1)
+            # U7 removes the second blend from declared scrollbar materials.
+            # Match only these image controls, keeping all other bytes exact.
+            rails = {
+                "createserver.rui": "host-scroll",
+                "joingame.rui": "(?:arena|info|lookup-list|lookup-details)-scroll",
+                "loadgame.rui": "jk-scroll",
+                "settings.rui": "jk[23]-setup-packages-scroll",
+            }
+            if name.name in rails:
+                controls = rails[name.name] + "-(?:grip|rail)"
+            elif name.name in ("singleplayer.rui", "multiplayer.rui"):
+                controls = "jaden-(?:track|thumb)|weapon-hand[12]-scroll-(?:grip|rail|up|down)"
+            else:
+                controls = None
+            if controls:
+                expected = re.sub(
+                    rb'("id":"(?:' + controls.encode() + rb')","type":"image","properties":\{[^\]]*?)'
+                    rb',"image-blend":\{"type":"keyword","value":"additive"\}',
+                    rb'\1', expected)
         current = (ROOT / path).read_bytes() if (ROOT / path).is_file() else None
         if current != expected and (args.phase == "separated" or current is None or expected is None or
                                     current.replace(b"\r\n", b"\n") != expected.replace(b"\r\n", b"\n")):

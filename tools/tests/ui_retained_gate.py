@@ -7245,6 +7245,18 @@ def check_jkx_documents(adapter, menu):
         name = path.relative_to(root).with_suffix('').as_posix()
         text = path.read_text(encoding='utf-8')
         doc = documents[name] = json.loads(re.sub(r'^\s*//.*$', '', text, flags=re.M))
+        # RetainedPictureMaterial rejects q4-add/q4-decl. Both static
+        # sources and title-dependent image bindings can select a decl.
+        declared = {b['node'] for b in doc.get('bindings', []) if b.get('property') == 'image'
+                    and 'q4-decl/' in json.dumps(b.get('value'))}
+        pending = [doc['root']]
+        while pending:
+            node = pending.pop()
+            props = node.get('properties', {})
+            if props.get('image-blend', {}).get('value') == 'additive':
+                assert node['id'] not in declared and not props.get('image', {}).get('value', '').startswith(
+                    'q4-decl/'), (name, node['id'])
+            pending.extend(node.get('children', []))
         for key, action in doc.get('actions', {}).items():
             args = action.get('arguments', {})
             op = action['operation']

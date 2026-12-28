@@ -521,8 +521,7 @@ def _creation(doc, rect, image, navigation, *, arena=False):
     scroll = []
     for ident, material, x, width in (("track", "scrollbar", 46, 261), ("thumb", "scrollbar_thumb", 47, 16)):
         scroll.append(picture("jaden-" + ident, "q4-decl/jk3/controls/" + material,
-                              {**rect(x, 382, width, 16), "image-blend": keyword("additive"),
-                               "pointer-events": keyword("none")}, fit="fill"))
+                              {**rect(x, 382, width, 16), "pointer-events": keyword("none")}, fit="fill"))
     doc.bind("jaden-thumb.left", "jaden-thumb", "left", {"op": "*", "args": [_s("jk.thumb"), 1.5]})
     for side, x, delta in (("left", 31, -1), ("right", 305, 1)):
         scroll.append(button("jaden-" + side, "#str_91208044", (x, 382, 16, 16), "scroll", delta,
@@ -597,7 +596,7 @@ def _creation(doc, rect, image, navigation, *, arena=False):
             rail = name+"-scroll"
             def piece(part, leaf, props):
                 return image(rail+part, "q4-decl/jk3/saber_menu/scrollbar"+leaf,
-                             {**props, "image-blend": keyword("additive"), "pointer-events": keyword("none")},
+                             {**props, "pointer-events": keyword("none")},
                              _and(_eq(_s("play.page"), 7), _eq(_s("jk.stage"), 2)))
             thumb = group(rail+"-thumb", {**rect(0, 0, 16, 16), "opacity": number(1)},
                           [piece("-grip", "_thumb", dict(FULL))])
