@@ -2903,7 +2903,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		 !noclip && !gameLocal.inCinematic && GetInfluenceLevel( ) != INFLUENCE_LEVEL2 && !msg.IsReadOverflowed( ) &&
 		 GetPhysics( ) == GetPlayerPhysics( ) ) {
 		const rollGait_t &ack	 = rollGaits[ gameLocal.framenum % 256 ];
-		const bool		  jumped = static_cast<idPhysics_Player *>( GetPlayerPhysics( ) )->HasJumped( );
+		const bool		  jumped = static_cast<idPhysics_Player *>( GetPlayerPhysics( ) )->HasJumped( ) ||
+								   jkx::JumpMoveVoiceMP( GetGameTitle( ) == jkx::GAME_JK3, predicted.jumpMove,
+														 predicted.jumpMoveTime, snapshotTime );
 		if ( jkx::SnapshotJumpMP( jumped, OwnsCommandMP( ack, gameLocal.framenum ), ack.commandTime,
 								  processedCommandTime, snapshotTime, gameLocal.time ) ) {
 			// Share prediction's life/time gate so an echo or older correction
@@ -5749,6 +5751,9 @@ void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const i
 	predicted.forcePower = Max( 0, predicted.forcePower - saberSpecialCost );
 	if ( launch != vec3_origin ) {
 		physics->SetLinearVelocity( launch );
+		if ( jkx::SaberLaunchVoiceMP( move, GetGameTitle( ) == jkx::GAME_JK3, restricted ) ) {
+			JumpCueMP( usercmd.gameTime );
+		}
 	}
 	// Raven's MP PM_SaberJumpAttackMove records takeoff height so returning to
 	// the same height costs no fall damage. A ground lunge keeps the old reference.

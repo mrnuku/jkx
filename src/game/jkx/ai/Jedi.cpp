@@ -236,6 +236,12 @@ bool jkxJedi::TryForwardRollJK3( bool landing, bool running ) {
 	// PM_CmdForRoll replaces steering with full forward movement until
 	// the roll finishes or the stab takes its place.
 	StopMove( MOVE_STATUS_DONE );
+	// Only a roll accepted in PM_Footsteps produces the immediate
+	// movement alert. PM_CrashLand and forced evasions bypass it.
+	if ( !landing ) {
+		jkx::AddAlertEvent( *this, jkx::OutcastActorOrigin( *this ), 128, jkx::alertLevel_t::MINOR,
+							jkx::alertType_t::SOUND, true );
+	}
 	jkx::PlayAnimationVoice( *this, "snd_jk3frame_0_jump1", 0 );
 	StartSoundShader( declManager->FindSound( "jk3/anim/player/roll1" ), SND_CHANNEL_BODY, 0, false, NULL );
 	return true;

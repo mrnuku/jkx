@@ -52,6 +52,14 @@ constexpr bool InReboundMP( jumpMove_t move ) {
 	return move >= jumpMove_t::ReboundForward && move <= jumpMove_t::ReboundRight;
 }
 
+// These Academy moves explicitly post EV_JUMP without setting the native
+// physics jump flag. A continuing pose is not a new event.
+constexpr bool JumpMoveVoiceMP( bool academy, jumpMove_t move, int start, int snapshot ) {
+	return academy && start == snapshot &&
+		   ( InReboundMP( move ) || AerialMP( move ) || move == jumpMove_t::WallRunAlt ||
+			 move == jumpMove_t::WallRunEnd );
+}
+
 constexpr bool InVerticalWallMoveMP( jumpMove_t move ) {
 	return move >= jumpMove_t::WallRunUp && move <= jumpMove_t::ReboundRight;
 }

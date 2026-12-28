@@ -5587,3 +5587,9 @@ Academy submap insertion selects final identity, model, flags and target fields.
 Outcast escort and player ship use the same unit-scale converted models/map_objects/ships/x_wing.lwo. The PK3 model path already belongs to native setup. Fighter and bomber effect bindings remain scene-specific. Check escort placement and missing-model rejection. Native MD3 export yielded 1,459 vertices, 1,240 triangles and three materials.
 
 Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.
+
+### XL442 Arena settings and actor feedback
+
+Academy SP environment export restores one fire burst of 14–18 births, each with its own shader and delay up to 200 ms. Smoke distributes 4–5 births over 200 ms. Mist uses world offset and one birth within 100 ms. Preserve world gravity, spin and paired colors. Compare PlayEffect and CreateEffect. Check repeat cadence against gameplay time and rotated emitters. No arena graph changes. See Academy FxScheduler.cpp, FX_CHEAP_ORG_CALC and mMediaHandles. The converter fixture used fresh isolated Vulkan output. Existing loose map assets were preserved.
+
+Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215 retained model checks, the focused Classic layout assertions, combat policy, saber sweep, BSE math, BSP, Raven text and native Academy environment curve and waterfall fixtures. The broader UI gate stops on the existing connect.rui allowlist omission before the setup checks. Live playback and impaired replay remain pending.

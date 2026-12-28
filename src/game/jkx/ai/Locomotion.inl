@@ -2,6 +2,16 @@
 #include "../jk3mp/ai/Steering.h"
 
 namespace jkx {
+static void QuietGaitAlertJK3SP( jkxNPC &actor, bool crouched, bool running, bool backward ) {
+	// NPC_Think issues one movement command per FRAMETIME/2. Don't
+	// roll once per rendered frame or wait for a footstep frame command.
+	const int odds = QuietGaitOddsJK3SP( crouched, running, backward, actor.team == TEAM_MARINE );
+	if ( odds && QuietGaitTickJK3SP( gameLocal.time, gameLocal.msec ) && !jkx::ForceClass( actor, "sand_creature" ) &&
+		 !jk2::RandomInteger( gameLocal.random, odds ) ) {
+		AddAlertEvent( actor, OutcastActorOrigin( actor ), 16, alertLevel_t::MINOR, alertType_t::SOUND, true );
+	}
+}
+
 static int RunSpeedJK3MP( const char *type, int run ) {
 	const char *const unscaled[] = { "probe",	 "gonk", "r2d2",  "r5d2",	"mark1", "mark2",
 									 "protocol", "atst", "mouse", "seeker", "remote" };
@@ -213,8 +223,14 @@ bool jkxNPC::UpdateGaitIntent( idVec3 &delta ) {
 			spawnArgs.SetFloat( "lastPathYaw", velocity.ToYaw( ) );
 		}
 		idVec3 heading = velocity;
-		if ( heading.Normalize( ) > 0 && jkx::MoveCommandByte( heading * yaw[ 0 ] ) < 0 ) {
-			velocity *= 0.75f;
+		if ( heading.Normalize( ) > 0 ) {
+			const bool backward = jkx::MoveCommandByte( heading * yaw[ 0 ] ) < 0;
+			if ( backward ) {
+				velocity *= 0.75f;
+			}
+			if ( !idleStride && physicsObj.OnGround( ) && animator.GetJointHandle( "lower_lumbar" ) != INVALID_JOINT ) {
+				jkx::QuietGaitAlertJK3SP( *this, ducked, running, backward );
+			}
 		}
 		// STEER::DeActivate writes the speed before PM_WalkMove caps it.
 		if ( ducked && physicsObj.OnGround( ) ) {

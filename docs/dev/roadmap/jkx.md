@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL442.** [Arena settings and actor feedback](../jkx-presentation-source-inventory.md#xl442-arena-settings-and-actor-feedback). Grouped menu, action, config, orders, pose, fx-clock, fx-sample and ambient. Check title switches, listener settings, actor hearing and fire timing.
+
 **XL441.** [Feeder scrolling and Outcast flight](../jkx-presentation-source-inventory.md#xl441-feeder-scrolling-and-outcast-flight). Grouped menu, action, config, flight, world, ambient, fx-clock and fx-sample. Check paging and drag in each title, remote donor replacement, flight release and conditional child collision.
 
 **XL440.** [Classic list controls and actor feedback](../jkx-presentation-source-inventory.md#xl440-classic-list-controls-and-actor-feedback). Grouped menu, action, config, orders, pose, death, fx-clock and fx-sample. Check feeder input across all four variants, Academy creature feet, copied bodies, jump cues and delayed lights.

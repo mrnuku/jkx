@@ -4151,10 +4151,6 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		// PM_SetSaberMove sets only the legs for aerials. The torso does
 		// not enter a strike, so do not start a damage swing or saber FX.
 		static_cast<jkxMultiplayerPlayer *>( owner )->LaunchSaberAttack( move, velocity );
-		if ( jkx::SaberFlagJK3( *owner, "noCartwheels" ) ) {
-			return true;
-		}
-		owner->StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
 		return true;
 	}
 	if ( move == jkx::LS_NONE || !StartMove( move, jkxSaberMoveController::JUMP_ATTACK ) ) {
@@ -4218,8 +4214,11 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		}
 		int jumpMsec  = 0;
 		int forceMsec = 0;
-		owner->StartSoundShader( declManager->FindSound( jkx::SaberJumpSample( *owner ) ), SND_CHANNEL_ANY, 0, false,
-								 &jumpMsec );
+		// Arena launch voices use the player's predicted EV_JUMP path.
+		if ( !network ) {
+			owner->StartSoundShader( declManager->FindSound( jkx::SaberJumpSample( *owner ) ), SND_CHANNEL_ANY, 0,
+									 false, &jumpMsec );
+		}
 		if ( move != jkx::LS_A_LUNGE ) {
 			if ( !network ) {
 				owner->spawnArgs.SetBool( "slowMoFall", true );

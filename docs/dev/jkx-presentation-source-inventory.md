@@ -9754,3 +9754,13 @@ Classic RmlUi feeders now page by the complete visible row count and center a ca
 For cold remote MP model changes, SetupGameModelMP now borrows a compatible resident appearance and voice while retaining the recipient animator and weapon. Team donors must match side and skin. Outcast alone may reuse a deferred FFA donor. Load directly without a suitable donor. Check cold join, mismatched team skins, scoreboard flush and loaddefered in both titles. Compare CG_SetDeferredClientInfo and CG_NewClientInfo in both arena clients.
 
 Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.
+
+### XL442 Arena settings and actor feedback
+
+JAMP setup.menu places light flares at 328, wall marks at 342, filtering at 356 and driver information at 384. Restore the 14-unit highlight strips two units below the row tops and allow the native r_flares choice. Only ingame_setup.menu retires flares. The campaign keeps its 20-unit glow, both Outcast front ends keep the filter toggle, and authored dynamic glow remains disabled pending independent glow-stage control. Check focus, reverse click, driver return and title switches. Compare ui/jamp/setup.menu and ui/jamp/ingame_setup.menu against XL436.
+
+Outcast and Academy MP LaunchSaberAttack route lunge, flip and leap through listener jump feedback. Academy adds aerial and wall launch decisions. Match jumpMoveTime to the accepted command for positive snapshot recovery. StartSpecial retains campaign playback. No wire additions. Check listener preferences, loss, replays and simultaneous attack cues. Rejected prediction and unmarked delayed hops need acceptance history. Compare 85f5846 and d71d53e bg_saber.c and Academy bg_pmove.c.
+
+Academy SP environment export restores one fire burst of 14–18 births, each with its own shader and delay up to 200 ms. Smoke distributes 4–5 births over 200 ms. Mist uses world offset and one birth within 100 ms. Preserve world gravity, spin and paired colors. Compare PlayEffect and CreateEffect. Check repeat cadence against gameplay time and rotated emitters. No arena graph changes.
+
+Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215 retained model checks, the focused Classic layout assertions, combat policy, saber sweep, BSE math, BSP, Raven text and native Academy environment curve and waterfall fixtures. The broader UI gate stops on the existing connect.rui allowlist omission before the setup checks. Live playback and impaired replay remain pending.

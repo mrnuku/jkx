@@ -284,9 +284,9 @@ static void ClassicRuntime( const char *path ) {
 				   std::get<double>( runtime.GetState( ).at( "jk.option" ) ) == -43,
 			   "flare right click cycles backwards" );
 		Check( runtime.SetState( { { "jk.arena", true } }, error, .284 ) && runtime.Frame( view, .284 ) &&
-				   !runtime.FocusControl( "jk3-setup-video2-43", .285 ) &&
+				   runtime.FocusControl( "jk3-setup-video2-43", .285 ) &&
 				   runtime.FocusControl( "jk3-setup-video2-39", .286 ),
-			   "arena omits campaign flares and keeps wall marks" );
+			   "JAMP setup exposes flares and wall marks together" );
 		Check( runtime.SetState( { { "jk.arena", false }, { "jk.setup", 2.0 } }, error, .287 ) &&
 				   runtime.Frame( view, .287 ),
 			   "restore Outcast setup before reset" );

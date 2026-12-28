@@ -2,6 +2,14 @@
 #include "../weapon/SaberMoveData.h"
 
 namespace jkx {
+// Both PM_SaberLungeAttackMove and the two forward leap attacks post
+// EV_JUMP immediately. Academy staff and backflip takeoffs are delayed
+// until PmoveSingle finds support during the animation.
+constexpr bool SaberLaunchVoiceMP( saberMoveName_t move, bool academy, bool restricted ) {
+	return move == LS_A_LUNGE || move == LS_A_JUMP_T__B_ || move == LS_A_FLIP_STAB || move == LS_A_FLIP_SLASH ||
+		   ( academy && !restricted && ( move == LS_JUMPATTACK_ARIAL_LEFT || move == LS_JUMPATTACK_ARIAL_RIGHT ) );
+}
+
 // PmoveSingle clears all input for the rear and aerial attacks. The
 // lunge drives forward until the last 500 ms of its leg animation.
 // Academy also holds the actor in place during mirrored dual attacks.

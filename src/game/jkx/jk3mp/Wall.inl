@@ -7,13 +7,11 @@ bool jkxMultiplayerPlayer::StuckToWall( ) const {
 		   gameLocal.time - predicted.jumpMoveTime < JumpMoveLengthMP( animator, predicted.jumpMove );
 }
 
-void jkxMultiplayerPlayer::WallEventJK3MP( bool force ) {
-	if ( gameLocal.isServer ) {
-		if ( force ) {
-			StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, true, NULL );
-		} else {
-			StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, true, NULL );
-		}
+void jkxMultiplayerPlayer::WallEventJK3MP( int commandTime ) {
+	if ( jkx::JumpMoveVoiceMP( true, predicted.jumpMove, predicted.jumpMoveTime, gameLocal.time ) ) {
+		JumpCueMP( commandTime );
+	} else if ( gameLocal.isServer ) {
+		StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, true, NULL );
 	}
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 		const idVec3 velocity = GetPhysics( )->GetLinearVelocity( );
@@ -79,7 +77,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 		cmd.upmove			 = 127;
 		StartJumpMove( jumpMove_t::ForceForward );
 		predicted.jumpLegsOnly = true;
-		WallEventJK3MP( true );
+		WallEventJK3MP( cmd.gameTime );
 		return true;
 	}
 	if ( move == jumpMove_t::WallRunUp ) {
@@ -97,7 +95,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 				predicted.jumpLegsOnly = false;
 				predicted.jumpHeld	   = true;
 				cmd.upmove			   = 0;
-				WallEventJK3MP( false );
+				WallEventJK3MP( cmd.gameTime );
 				return true;
 			}
 		}
@@ -132,7 +130,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 		predicted.jumpLegsOnly = climbing && weapon && weapon->GetNextAttackTime( ) > gameLocal.time;
 		predicted.jumpHeld	   = true;
 		cmd.upmove			   = 0;
-		WallEventJK3MP( false );
+		WallEventJK3MP( cmd.gameTime );
 		return true;
 	}
 	if ( !pressed || jkx::InRollMP( move ) || jkx::KnockedDown( predicted.hand ) ||
@@ -172,7 +170,7 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 			cmd.forwardmove		   = 0;
 			cmd.rightmove		   = 0;
 			cmd.upmove			   = 0;
-			WallEventJK3MP( true );
+			WallEventJK3MP( cmd.gameTime );
 			return true;
 		}
 	}
@@ -192,6 +190,6 @@ bool jkxMultiplayerPlayer::UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t
 	StartJumpMove( grab );
 	predicted.jumpLegsOnly = false;
 	predicted.jumping	   = false;
-	WallEventJK3MP( false );
+	WallEventJK3MP( cmd.gameTime );
 	return true;
 }

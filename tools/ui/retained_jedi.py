@@ -1462,6 +1462,8 @@ def _driver_info(doc, prefix, ja, art, caption, rect, detail):
 
     opener = button(panel + "-open", (260, 393, 340, 14) if ja else (355, 391, 200, 20),
                     key, normal, "jkDriver", key + 1)
+    if ja:
+        doc.bind(panel + ".driver-y", opener["id"], "top", _sel(_s("jk.arena"), 384*1.5, 393*1.5))
     layers = [art(panel + "-red", "menu_boxred", rect(100, 120, 440, 320))]
     for i in range(18):
         field = f"jk.driver{i}"
@@ -1584,6 +1586,10 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
                   modal={"initialFocus": panel + "-no", "back": "jk-apply-cancel"})]
 
 
+# jamp/setup.menu has a separate grid from the in-match ingame_setup.menu.
+_ARENA_VIDEO_Y = {36: 272, 37: 300, 43: 328, 39: 342, 40: 356}
+
+
 def _more_video(doc, prefix, ja, art, caption, rect, detail):
     """The PC video2 group edits live controls without applying a Video 1 preset."""
     panel = prefix + "video2"
@@ -1600,16 +1606,13 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
                 (39, 343, 17, toggle), (40, 359, 19, None)] if ja else
                [(36, 251, 2, None), (38, 271, 8, (100, 101, 102)), (41, 291, -35, toggle),
                 (37, 311, 6, toggle), (39, 331, 10, toggle), (40, 351, 12, toggle)])
-    # jamp/setup.menu omits shadows, dynamic glow and light flares. Its
-    # remaining controls have their own hit rectangles and highlight strips.
-    arena_y = {36: 272, 37: 300, 39: 314, 40: 341}
     if ja:
         options.insert(3, (43, 329, 15, toggle))
         doc.bind(panel + ".grey-x", panel + "-grey", "left", _sel(_s("jk.arena"), 280*1.5, 290*1.5))
         glow = panel + "-disabled13"
-        nodes.append(caption(glow, base + 13, {**rect(x, 315, edge, 18), "display": keyword("none")},
-                             [.35, .35, .48, 1], 16, "right"))
-        doc.bind(glow + ".show", glow, "display", _sel(_s("jk.arena"), "none", "block"))
+        # Authored glow is independent of HDR bloom. Keep the unsupported row disabled.
+        nodes.append(caption(glow, base + 13, rect(x, 315, edge, 18), [.35, .35, .48, 1], 16, "right"))
+        doc.bind(glow + ".top", glow, "top", _sel(_s("jk.arena"), 314*1.5, 315*1.5))
     for row, y, offset, choices in options:
         name = f"{panel}-{row}"
         key = base + offset
@@ -1643,9 +1646,9 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
                            minimum=low, maximum=high, step=1, decimals=0, orientation="horizontal",
                            parts={part: name + "-" + part for part in ("track", "thumb", "fill", "value")})
         box = rect(x, y, w, height)
-        if ja and row in arena_y:
-            doc.bind(name + ".top", name, "top", _sel(_s("jk.arena"), arena_y[row]*1.5, y*1.5))
-        if row in (38, 43):
+        if ja and row in _ARENA_VIDEO_Y:
+            doc.bind(name + ".top", name, "top", _sel(_s("jk.arena"), _ARENA_VIDEO_Y[row]*1.5, y*1.5))
+        if row == 38:
             box["display"] = keyword("none")
             doc.bind(name + ".show", name, "display", _sel(_s("jk.arena"), "none", "block"))
         nodes.append(group(name, box, children, control=control))
@@ -1670,11 +1673,17 @@ def _setup_highlights(doc, page, ja, art, rect):
         box.update(left=prop["left"], width=prop["width"], top=length(prop["top"]["value"] + 1.5 * offset),
                    display=keyword("none"))
         strips.append(art(name, "menu_buttonback" if button else "menu_blendbox", box))
-        if ja and page["id"].endswith("video2"):
-            position = next((b["value"] for b in doc.bindings if b["id"] == row["id"] + ".top"), None)
-            if position is not None:
-                doc.bind(name + ".top", name, "top", position)
         selected = _eq(_s("summary.section"), detail)
+        if ja and page["id"].endswith("video2"):
+            arena_top = _ARENA_VIDEO_Y.get(int(row["id"].rsplit("-", 1)[1]))
+            if arena_top is not None:
+                # The arena uses highlight7 and highlight9..13 instead of
+                # moving a taller campaign glow over neighboring rows.
+                strip = name + "-arena"
+                strips.append(art(strip, "menu_blendbox",
+                                  {**rect(260, arena_top + 2, 340, 14), "display": keyword("none")}))
+                doc.bind(strip + ".show", strip, "display", _sel(_and(_s("jk.arena"), selected), "block", "none"))
+                selected = _and(_not(_s("jk.arena")), selected)
         if "display" in prop:
             # A hidden conditional control must also retire its decoration.
             gate = next(b["value"] for b in doc.bindings if b["id"] == row["id"] + ".show")

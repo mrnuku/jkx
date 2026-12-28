@@ -6589,3 +6589,9 @@ Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks
 Academy SP Rancor_Attack can back out of a close grab without a navigation goal. Select BOTH_WALKBACK1 for that request and retain walking on approach. SetCampaignGaitRate now reaches autonomous full-body in-place Rancor and Mine Monster loops. Keep scripted clips, Wampas, Howlers and root movement distinct. Check foot events 2 and 18 forward and 2 backward, audible cues and planted feet over 64 ms.
 
 Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.
+
+### XL442 Arena settings and actor feedback
+
+Academy SP grounded humanoids sample minor radius 16 LOS alerts every 50 ms for crouch (1 in 20), backward walk and friendly forward walk (1 in 10). Accepted running rolls submit radius 128 once. Landing and forced evasions are separate. No stride sound change. Check NPC hearing, sand creature contact and boot placement. Outcast and arena actors lack this branch. Compare d71d53e PM_Footsteps, NPC_Think and AddSoundEvent against 85f5846 and both arena movement owners.
+
+Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215 retained model checks, the focused Classic layout assertions, combat policy, saber sweep, BSE math, BSP, Raven text and native Academy environment curve and waterfall fixtures. The broader UI gate stops on the existing connect.rui allowlist omission before the setup checks. Live playback and impaired replay remain pending.

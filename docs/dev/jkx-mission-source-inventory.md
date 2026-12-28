@@ -4382,3 +4382,9 @@ Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks,
 Camera and cinematic gates reject entry. No new script commands. See [Outcast flight](jkx-player-source-inventory.md#xl441-feeder-scrolling-and-outcast-flight).
 
 Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.
+
+### XL442 Arena settings and actor feedback
+
+Academy SP grounded humanoids sample minor radius 16 LOS alerts every 50 ms for crouch (1 in 20), backward walk and friendly forward walk (1 in 10). Accepted running rolls submit radius 128 once. Landing and forced evasions are separate. No stride sound change. Check NPC hearing, sand creature contact and boot placement. Outcast and arena actors lack this branch.
+
+Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215 retained model checks, the focused Classic layout assertions, combat policy, saber sweep, BSE math, BSP, Raven text and native Academy environment curve and waterfall fixtures. The broader UI gate stops on the existing connect.rui allowlist omission before the setup checks. Live playback and impaired replay remain pending.

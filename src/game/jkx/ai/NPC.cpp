@@ -1695,6 +1695,9 @@ void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool 
 			jkx::AlignSplitSP( *this, animator, ANIMCHANNEL_LEGS );
 		}
 		if ( moving && humanoid && legs.AnimNum( ) == anim && !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ) {
+			if ( academy && grounded && !knockdown && !jump ) {
+				jkx::QuietGaitAlertJK3SP( *this, crouched, running, forward < 0 );
+			}
 			SetCampaignGaitRate( *this, animator, physicsObj, academy, !running, duckClip != NULL );
 		}
 	}

@@ -1,6 +1,17 @@
 #pragma once
 
 namespace jkx {
+// Academy PM_Footsteps gives hostile walkers their regular forward
+// footsteps instead of the small incidental alert. Retreats and
+// crouches run their own checks before the team test.
+constexpr int QuietGaitOddsJK3SP( bool crouched, bool running, bool backward, bool friendly ) {
+	return crouched ? 20 : running || ( !backward && !friendly ) ? 0 : 10;
+}
+
+constexpr bool QuietGaitTickJK3SP( int now, int elapsed ) {
+	return elapsed > 0 && ( now < elapsed || now / 50 != ( now - elapsed ) / 50 );
+}
+
 // PM_Footsteps holds the last crouch frame in the campaign. The arena
 // requests a distinct idle clip. Both use the same walking directions.
 constexpr const char *CrouchClipJK3( bool arena, bool moving, bool backward ) {

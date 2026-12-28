@@ -294,6 +294,16 @@ def check_player_faces(game: Path) -> None:
 def check_effect_curves(game):
     effects = game / "effects/jk3"
     fire = (effects / "fire_wall.fx").read_text()
+    # The flame and smoke have independent count/delay rules. A shader
+    # list belongs to a birth, never to three separate smaller bursts.
+    _, flame_stage, smoke = fire.split('spawner "')
+    assert flame_stage.startswith("fire_wall_0_0\" { ravenBurst start 0,0 duration 0.2,0.2 ravenAcademyCount count 14,18")
+    assert 'material "jk3/env/fire2"' in flame_stage
+    assert re.findall(r'ravenMaterial "([^"]+)"', flame_stage) == ["jk3/env/fire3", "jk3/env/fire4"]
+    assert "ravenGravity 0,120" in flame_stage and "ravenRotationDelta -5 5 0" in flame_stage
+    assert "size { line 3,3,6,6 }" in flame_stage and "ravenPairedTint" in flame_stage
+    assert smoke.startswith("fire_wall_1_0\" { ravenEvenBurst start 0,0 duration 0.2,0.2 ravenAcademyCount count 4,5")
+    assert "ravenGravity 40,100" in smoke and "acceleration { box 0,-10,-10,0,10,10 }" in smoke
     assert "ravenAlphaCurve 3 50 50" in fire and "ravenSizeCurve 5 50 50" in fire
     mist = (effects / "waterfall_mist.fx").read_text()
     assert "ravenAlphaCurve 8 1 1" in mist and "ravenSizeCurve 5 50 50" in mist

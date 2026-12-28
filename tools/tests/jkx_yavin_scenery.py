@@ -99,14 +99,23 @@ def check_followup():
     assert "models/jk3/compiled/surface_yavin1b_41.lwo" in models
     for model, origin in (("grass_b", "1032 -3960 128"), ("fern3_b", "1368 -3584 296")):
         assert re.search(rf'"model" "models/jk3/map_objects/yavin/{model}\.lwo"[^}}]*"origin" "{origin}"', scene)
-    mist = (game / "effects/jk3/waterfall_mist.fx").read_text()
-    assert 'spawner "waterfall_mist_0_0" { start 0,0.1 count 1,1' in mist
-    envelope = re.search(r"fade \{ envelope (\w+)", mist)[1]
-    material = (game / "materials/jk3/env.mtr").read_text()
-    values = re.search(rf"table {envelope} \{{ clamp \{{ ([^}}]+)", material)[1]
-    samples = [float(v) for v in values.split(",")]
-    assert samples[0] == 0 and max(samples) > 1.99 and samples[-1] < 0.2
+    check_waterfall(game)
     print(f"Yavin1b rock coverage, {len(models)} recovered surfaces, river plants and mist envelope passed")
+
+
+def check_waterfall(game):
+    mist = (game / "effects/jk3/waterfall_mist.fx").read_text()
+    assert ('spawner "waterfall_mist_0_0" { ravenBurst start 0,0 duration 0.1,0.1 '
+            'ravenAcademyCount ravenWorldOffset count 1,1') in mist
+    assert "ravenGravity 2,6" in mist and "acceleration { box 0,0,0,0,0,0 }" in mist
+    assert "ravenRotationDelta -8 8 0" in mist and "ravenRotationNear 16" in mist
+    # The native wave is evaluated per particle, with the original frequency
+    # and end range. The linear envelope supplies interpolation endpoints.
+    assert "ravenAlphaCurve 8 1 1" in mist and "fade { box 0.3,0.4 }" in mist
+    assert "ravenPairedTint" in mist and "ravenSizeCurve 5 50 50" in mist
+    splash = (game / "effects/jk3/waterfall_splash.fx").read_text()
+    assert "ravenCampaignCullRange 320 ravenSphere ( 64 128 0 0 ) count 1,2" in splash
+    assert splash.count("ravenQuad") == 2 and "count 0,0.54" in splash
 
 
 if __name__ == "__main__":

@@ -7556,6 +7556,12 @@ def main() -> int:
     for part, x, y in (("name", 335, 191), ("saber", 335, 231), ("team", 335, 291), ("head3", 511, 312)):
         props = setup["jk2-setup-profile-page-" + part]["properties"]
         assert [props[key]["value"] for key in ("left", "top")] == [x * 1.5, y * 1.5]
+    assert setup["jk2-setup-video2-40"]["control"]["role"] == "button"
+    assert setup["jk3-setup-video2-40"]["control"]["role"] == "slider"
+    for row, y in ((36, 274), (37, 302), (43, 330), (39, 344), (40, 358)):
+        strip = setup[f"jk3-setup-video2-{row}-strip-arena"]["properties"]
+        assert [strip[k]["value"] for k in ("top", "height")] == [1.5 * y, 21]
+        assert strip["pointer-events"]["value"] == "none"
     # The second arena tab switches from Rules to Profile in Academy.
     for nodes, panel in ((setup, "setup"), ({node["id"]: node for node in page_nodes(controls_document["root"])}, "bindings-arena")):
         for title, route, absent, x, y in ((2, "rules", "profile", 245, 115), (3, "profile", "rules", 170, 126)):

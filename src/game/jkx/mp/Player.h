@@ -818,7 +818,7 @@ private:
 	void AdjustAngleForWallRun( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
 	void StartJumpMove( jkx::jumpMove_t move );
 	bool UpdateWallJK3MP( idPhysics_Player &physics, usercmd_t &cmd, bool pressed );
-	void WallEventJK3MP( bool force );
+	void WallEventJK3MP( int commandTime );
 	int JumpLegDuration( int nominal ) const;
 	jkx::speedJumpJK2MP_t speedJump;
 	jkx::speedJumpJK2MP_t previousSpeedJump;

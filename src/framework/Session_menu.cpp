@@ -12390,7 +12390,9 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 			gui->SetStateInt( field, change ? !enabled : enabled );
 			continue;
 		}
-		if ( arena && ( row == 38 || row == 43 || row == 61 ) ) {
+		// Only ingame_setup.menu retires Academy flares. The front
+		// end still exposes that control under the video2 group.
+		if ( arena && ( row == 38 || row == 61 ) ) {
 			continue;
 		}
 		const char *option =

@@ -212,6 +212,12 @@ enum class spriteRotation_t {
 	ACADEMY_MP
 };
 
+enum class pulseSource_t {
+	DEFAULT,
+	MELEE,
+	ENVIRONMENT
+};
+
 enum class vehicleParticle_t {
 	NONE,
 	SHOT,
@@ -224,9 +230,10 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			   idDict *clash = NULL, const char *movement = NULL, const char *materialRoot = NULL,
 			   bool oriented = false, bool shortFields = false, bool electricity = false,
 			   spriteRotation_t spriteRotation = spriteRotation_t::NATIVE, bool boltPulse = false, bool muzzle = false,
-			   vehicleParticle_t vehicle = vehicleParticle_t::NONE, bool melee = false ) {
-	const bool	flight	= vehicle == vehicleParticle_t::SHOT;
-	const bool	exhaust = vehicle == vehicleParticle_t::FIGHTER_EXHAUST;
+			   vehicleParticle_t vehicle = vehicleParticle_t::NONE, pulseSource_t source = pulseSource_t::DEFAULT ) {
+	const bool	environment = source == pulseSource_t::ENVIRONMENT;
+	const bool	flight		= vehicle == vehicleParticle_t::SHOT;
+	const bool	exhaust		= vehicle == vehicleParticle_t::FIGHTER_EXHAUST;
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -272,7 +279,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	// Boba's repeatDelay separates successive campaign bolt pulses.
 	// Arena ignition plays just one pulse. Each birth chooses its image.
 	const bool flame = interval > 0 && !idStr::Icmp( name, "fthrw" );
-	const bool pulse = burst || tables != NULL || animationPulse || movement || flame;
+	const bool pulse = burst || tables != NULL || animationPulse || movement || flame || environment;
 	if ( ( clash || shortFields ) && fields.FindKey( "vel" ) ) {
 		fields.Set( "velocity", fields.GetString( "vel" ) );
 	}
@@ -292,7 +299,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	range_t gravity;
 	range_t rotation;
 	if ( token != "}" || !prefix.IsEmpty( ) || !shaders.Num( ) ||
-		 !life.Read( fields, "life", 2, boltedBeam || flight || exhaust ? 50 : 1000 ) ||
+		 !life.Read( fields, "life", 2, boltedBeam || flight || exhaust || environment ? 50 : 1000 ) ||
 		 !count.Read( fields, "count", 2, 1 ) || !size.Read( fields, "size.start", 2, 1 ) ||
 		 !end.Read( fields, "size.end" ) || !fade.Read( fields, "alpha.start", 2, 1 ) ||
 		 !finalFade.Read( fields, "alpha.end" ) || !tint.Read( fields, "rgb.start", 6, 1 ) ||
@@ -454,7 +461,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	bool	   cylinder	   = false;
 	const bool sphere	   = ( movement || oriented ) && spawnFlags.Find( "orgOnSphere" ) >= 0;
 	const bool quadBurst   = oriented && pulse && !animationPulse && shaders.Num( ) == 1;
-	const bool radialBurst = quadBurst || melee;
+	const bool radialBurst = quadBurst || source != pulseSource_t::DEFAULT;
 	idStr	   quadPlacement;
 	if ( radialBurst ) {
 		range_t cull;
@@ -525,7 +532,11 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			}
 		}
 	}
-	if ( !clash && !movement ) {
+	if ( environment ) {
+		// CFxScheduler rotates the authored acceleration before adding
+		// gravity in world Z. A wall jet can point in any direction.
+		motion += "ravenGravity " + gravity.Format( ) + "\n";
+	} else if ( !clash && !movement ) {
 		acceleration.v[ 2 ] += gravity.v[ 0 ];
 		acceleration.v[ 5 ] += gravity.v[ 1 ];
 	}
@@ -552,7 +563,11 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		}
 		motion += "ravenAcademyProbe impact { bounce " + bounce.Format( ) + " }\n";
 	}
-	if ( flame || flight ) {
+	// Fire wall chooses one shader for each birth in a single burst.
+	// Dividing the count by the image count changes both the rounding
+	// and the timing, and forces every shader to appear.
+	const bool sampleMaterial = flame || flight || environment;
+	if ( sampleMaterial ) {
 		if ( shaders.Num( ) > 4 || ( flight && !materialRoot ) ) {
 			return false;
 		}
@@ -562,7 +577,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			motion += va( "ravenMaterial \"%s/%s\"\n", flight ? materialRoot : "jk3/env", choice.c_str( ) );
 		}
 	}
-	const int groups = flame || flight ? 1 : shaders.Num( );
+	const int groups = sampleMaterial ? 1 : shaders.Num( );
 	for ( int part = 0; part < copies * groups; ++part ) {
 		const int	   i		= part % shaders.Num( );
 		const image_t &image	= media[ shaders[ i ] ];
@@ -655,7 +670,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		} else if ( !tail ) {
 			output += " } rotate { box " + rotation.Format( 360 );
 		}
-		output += flame ? " } size { line " : " } size { box ";
+		output += flame || environment ? " } size { line " : " } size { box ";
 		output +=
 			size.Format( 1, !tail ) + " } tint { box " + tint.Format( ) + " } fade { box " + fade.Format( ) + " }";
 		if ( contactLine ) {
@@ -670,7 +685,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		if ( tintChange ) {
 			output += " tint { envelope linear }";
 		}
-		output += flame ? "\n}\nend { size { line " : "\n}\nend { size { box ";
+		output += flame || environment ? "\n}\nend { size { line " : "\n}\nend { size { box ";
 		output += end.Format( 1, !tail ) + " } fade { box " + finalFade.Format( ) + " }";
 		if ( contactLine ) {
 			output += " length { box " + endpoint.Format( ) + " }";
@@ -809,11 +824,13 @@ bool Environment( assetSet_t &assets ) {
 			}
 			const bool beam = !idStr::Cmp( name, "scepter/beam" );
 			const bool animationPulse = !idStr::Cmp( name, "force/pushblur" );
-			const bool tail = ( attached && !token.Icmp( "Tail" ) ) || ( beam && !token.Icmp( "Line" ) );
+			const bool tail			  = ( attached && !token.Icmp( "Tail" ) ) || ( beam && !token.Icmp( "Line" ) );
 			if ( ( !tail && token.Icmp( "Particle" ) && token.Icmp( "OrientedParticle" ) ) ||
 				 !Particle( lex, leaf, index, output, interval, tail, images, sizeof( images ) / sizeof( images[ 0 ] ),
-							false, attached ? NULL : &materials, beam, animationPulse, NULL, NULL, NULL,
-							!token.Icmp( "OrientedParticle" ) ) ) {
+							false, NULL, beam, animationPulse, NULL, NULL, NULL, !token.Icmp( "OrientedParticle" ),
+							false, false, attached ? spriteRotation_t::NATIVE : spriteRotation_t::ACADEMY_SP, false,
+							false, vehicleParticle_t::NONE,
+							attached ? pulseSource_t::DEFAULT : pulseSource_t::ENVIRONMENT ) ) {
 				common->Warning( "jkxQ3Convert: bad particle %s line %d", name, lex.GetLineNum( ) );
 				return false;
 			}
@@ -4408,7 +4425,7 @@ bool BuildObjectImpactEffects( assetSet_t &assets, const idStr &root, idStr &eff
 				// Let FxScheduler's even distribution run on the presentation clock.
 				if ( !Particle( lex, leaf, particles, effects, 0, false, &steam, 1, false, &materials, false, false,
 								NULL, "jk3", root, false, false, false, spriteRotation_t::ACADEMY_SP, false, false,
-								vehicleParticle_t::NONE, true ) ) {
+								vehicleParticle_t::NONE, pulseSource_t::MELEE ) ) {
 					return false;
 				}
 				++particles;
