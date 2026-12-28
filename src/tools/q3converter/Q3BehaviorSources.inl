@@ -4,7 +4,7 @@
 static bool LinkMapBehaviors( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool arena,
 							  campaignRunners_t &campaign, uint64_t &work ) {
 	icarusBehaviorSources_t &sources = campaign.behaviorSources;
-	if ( !sources.getters.Num( ) ) {
+	if ( !sources.Dynamic( ) ) {
 		return true;
 	}
 	entityView_t	 entities;

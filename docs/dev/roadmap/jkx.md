@@ -2547,6 +2547,8 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 
 **XL160.** [Classic Controls, optics and walker flashes](../jkx-presentation-source-inventory.md#xl160-controls), [camera task joins](../jkx-mission-source-inventory.md#xl160-camera-tasks) and [free mode votes](../jkx-modes-source-inventory.md#xl160-free-modes) passed focused checks. Grouped live checks remain pending.
 
+**XL416.** [Classic host and simulation](../jkx-presentation-source-inventory.md#xl416-classic-host-and-simulation). Both retained host layouts, linked ICARUS destinations, SP flyby explosion timing and Academy MP water jumps. Retained gate, 140 scene checks, particle, combat, BSP and Raven text fixtures passed. Release stage hash matched. Live host interaction, effect playback, callback dispatch and network correction pending.
+
 **XL415.** [Server browser and vehicle effects](../jkx-presentation-source-inventory.md#xl415-server-browser-and-vehicle-effects). Restored Classic joinserver layouts for both MP titles, Academy burner lifetimes, MP water movement and droid death ordering. Native control exports added 38 strings per title and language in four languages. Retained gate, 137 scene checks, particle, combat, BSP and Raven text fixtures passed. Release stage hash matched. Live qualification pending.
 
 **XL414.** [Find Player and scripted movers](../jkx-presentation-source-inventory.md#xl414-find-player-and-scripted-movers). Both Classic MP browsers search rosters. Academy arena movers push through native physics and infantry consume forced attacks. Restore original Outcast spotlight and arena beam graphs. Release compilation, 134 retained scene checks, retained gate, particle, combat, BSP and Raven text fixtures passed. Staged game module hash matched. Live checks pending.
@@ -2628,9 +2630,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule f2071a14c9887de1249bcdce4d112ab3515faf014e0dad36ac94a3f417a29c5d -->
+<!-- XL schedule 9ee25a8810cf49b4e4854e7198103f05653ca2de9839d19635061d60cb5757b2 -->
 
-XL0 found 131 actionable outcomes in 16 batches, 59 blocked and 117 inactive. The placement review covers 9,895 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
+XL0 found 130 actionable outcomes in 16 batches, 59 blocked and 117 inactive. The placement review covers 9,897 active JKX targets, including 495 scope conflicts. File reviews include 125 candidates, 395 mixed and 35 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2642,7 +2644,7 @@ XL0 found 131 actionable outcomes in 16 batches, 59 blocked and 117 inactive. Th
 | XL6 | script | Interpreter, runner and task dispatch | — | 2 | 0 | 2 | 2 | 0 | 11 | 203 |
 | XL7 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
 | XL8 | join | Server discovery and match setup | config | 0 | 1 | 0 | 1 | 1 | 3 | 0 |
-| XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 1 | 2 | 13 | 2 |
+| XL9 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 2 | 0 | 2 | 13 | 2 |
 | XL10 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL11 | death | Damage feedback and corpse poses | pose | 1 | 0 | 2 | 1 | 0 | 17 | 43 |
 | XL12 | duel | Loadout, NPC fire and Jedi specials | — | 1 | 0 | 1 | 2 | 3 | 6 | 0 |

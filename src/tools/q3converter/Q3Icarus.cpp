@@ -6730,7 +6730,23 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			// must also stop the RUN caller, not just its child function.
 			link.bindings[ index ].mayFlush = true;
 		}
-		if ( const char *getter = ActivationGetter( script, instruction, link.arenaUse, false ) ) {
+		if ( instruction.opcode == ID_SET && ( instruction.memberCount == 4 || instruction.memberCount == 6 ) &&
+			 ReadTypedGet( script, instruction, TK_STRING, instruction.memberCount ) ) {
+			// GetSet evaluates the property name before its data. Either
+			// operand can arrive through a separately registered runner.
+			const char	  *field	= ReadTypedGet( script, instruction, TK_STRING, instruction.memberCount );
+			const bool	   indirect = instruction.memberCount == 6;
+			icarusMember_t literal;
+			const char	  *value = indirect ? ReadTypedGet( script, instruction, TK_STRING, 6, 3 )
+								   : script.ReadMember( instruction, 3, literal ) ? literal.Text( )
+																				  : NULL;
+			if ( ( SourceParameterSlot( field ) || RegisterName( field ) ) && value && *value &&
+				 ( !indirect || SourceParameterSlot( value ) || RegisterName( value ) ) ) {
+				icarusBehaviorDestination_t &entry = link.behaviors.destinations.Alloc( );
+				entry.assignment				   = { field, value, indirect };
+				entry.arena						   = link.arenaUse;
+			}
+		} else if ( const char *getter = ActivationGetter( script, instruction, link.arenaUse, false ) ) {
 			// Copying another behavior uses its existing binding directly.
 			if ( !BehaviorRead( getter, link.arenaUse ) ) {
 				link.behaviors.getters.Append( getter );
@@ -7022,8 +7038,80 @@ bool CollectBehaviorParameters( const entityView_t &entities, idList<icarusBehav
 	return true;
 }
 
+// A computed SET can just as easily name a health or target field. Only
+// promote its string operand to a program candidate when a chain of
+// assignments reaches an actual behavior field. Visit each register once.
+static bool ResolveBehaviorDestination( icarusBehaviorSources_t &sources, icarusBehaviorDestination_t &dest,
+										uint64_t &work ) {
+	if ( dest.resolved || dest.checked == sources.values.Num( ) ) {
+		return true;
+	}
+	dest.checked = sources.values.Num( );
+	idList<idStr> names;
+	names.Append( dest.assignment.name );
+	for ( int i = 0; i < names.Num( ); ++i ) {
+		const bool parm = SourceParameterSlot( names[ i ] ) != 0;
+		for ( int j = 0; j < dest.checked; ++j ) {
+			if ( !work ) {
+				return false;
+			}
+			--work;
+			const icarusBehaviorValue_t &source = sources.values[ j ];
+			if ( parm ? idStr::Icmp( source.name, names[ i ] ) : strcmp( source.name, names[ i ] ) ) {
+				continue;
+			}
+			if ( source.indirect ) {
+				int k = 0;
+				for ( ; k < names.Num( ); ++k ) {
+					if ( !work ) {
+						return false;
+					}
+					--work;
+					if ( !strcmp( source.value, names[ k ] ) ) {
+						break;
+					}
+				}
+				if ( k == names.Num( ) ) {
+					names.Append( source.value );
+				}
+			} else if ( DeferredField( source.value ) ||
+						( !dest.arena && jkx::CampaignBehaviorField( source.value ) ) ) {
+				// Reuse the ordinary getter cursor for both literals and
+				// register copies. RegisterName reserves the SET_ prefix.
+				dest.assignment.name = source.value;
+				int k				 = 0;
+				for ( ; k < sources.getters.Num( ); ++k ) {
+					if ( !work ) {
+						return false;
+					}
+					--work;
+					if ( !strcmp( source.value, sources.getters[ k ] ) ) {
+						break;
+					}
+				}
+				if ( k == sources.getters.Num( ) ) {
+					sources.getters.Append( source.value );
+				}
+				sources.values.Append( dest.assignment );
+				dest.resolved = true;
+				return true;
+			}
+		}
+	}
+	return true;
+}
+
 bool NextBehaviorProgram( icarusBehaviorSources_t &sources, char ( &path )[ 512 ], uint64_t &work ) {
 	path[ 0 ] = '\0';
+	for ( int i = 0; i < sources.destinations.Num( ); ++i ) {
+		if ( !work ) {
+			return false;
+		}
+		--work;
+		if ( !ResolveBehaviorDestination( sources, sources.destinations[ i ], work ) ) {
+			return false;
+		}
+	}
 	// A newly linked program may introduce both new assignments and new
 	// getters. Resume earlier getters at the first unread value only.
 	if ( sources.scanned != sources.values.Num( ) ) {
@@ -7122,9 +7210,10 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 	if ( sources ) {
 		sources->getters.Append( link.behaviors.getters );
 		sources->values.Append( link.behaviors.values );
+		sources->destinations.Append( link.behaviors.destinations );
 	}
 	if ( behaviorPrograms ) {
-		if ( link.behaviors.getters.Num( ) ) {
+		if ( link.behaviors.Dynamic( ) ) {
 			behaviorPrograms->Set( "__dynamic", "1" );
 		}
 		for ( int i = 0; i < link.bindings.Num( ); ++i ) {

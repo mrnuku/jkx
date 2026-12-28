@@ -857,6 +857,9 @@ static void TestIcarusComputedField( ) {
 	get( TK_STRING, "SET_PARM2" );
 	end = AddCameraFixtureText( bytes, end, "GET:literal" );
 	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+	get( TK_STRING, "SET_PARM4" );
+	end = AddCameraFixtureText( bytes, end, "Scenes/Arrival" );
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
 	get( TK_STRING, "field" );
 	end = AddIcarusLoopFixtureNumber( bytes, end, -5.25f );
 	end = AddIcarusRunFixtureText( bytes, end, ID_TASK, "update" );
@@ -878,9 +881,12 @@ static void TestIcarusComputedField( ) {
 		char				failure[ 512 ];
 		uint64_t			work  = 100000;
 		icarusRunFixture_t	child = { };
+		icarusBehaviorSources_t sources;
+		idDict					programs;
 		Check( view.Open( bytes, good, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "fields", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+											  &programs, &sources ),
 			   "Computed SET field did not translate" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -890,6 +896,21 @@ static void TestIcarusComputedField( ) {
 				   strstr( script, "\"FIELD:V:field\", \"source\"" ) &&
 				   strstr( script, "\"FIELD:F:field\", \"source\"" ),
 			   "Computed SET lost a source type or interpreted a literal as GET" );
+		char path[ 512 ];
+		sources.values.Append( { "field", "alias", true } );
+		sources.values.Append( { "alias", "field", true } );
+		sources.values.Append( { "source", "scenes/end" } );
+		sources.values.Append( { "SET_PARM4", "SET_TARGET" } );
+		Check( programs.FindKey( "__dynamic" ) && NextBehaviorProgram( sources, path, work ) && !*path,
+			   "A cycle or ordinary computed property linked an unrelated script" );
+		sources.values.Append( { "set_parm4", "SET_USESCRIPT" } );
+		Check( NextBehaviorProgram( sources, path, work ) && !strcmp( path, "scripts/scenes/arrival.ibi" ) &&
+				   NextBehaviorProgram( sources, path, work ) && !*path,
+			   "Late computed USE destination did not bind its literal IBI" );
+		sources.values.Append( { "alias", mode == 2 ? "SET_DELAYEDSCRIPT" : "SET_ATTACKSCRIPT" } );
+		Check( NextBehaviorProgram( sources, path, work ) && !strcmp( path, "scripts/scenes/end.ibi" ) &&
+				   NextBehaviorProgram( sources, path, work ) && !*path,
+			   "Computed behavior destination did not resolve its string copy" );
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 				   !WriteIcarusScriptWithRuns( view, "scenes/start", "invalid", &rejected, result, failure, work,
 											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),

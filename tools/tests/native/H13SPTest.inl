@@ -16,6 +16,29 @@ static_assert( jkx::SpeederFrictionJK3MP( 50, 1, 0.125f, 0, false ) == 0.75f );
 static_assert( jkx::SpeederFrictionJK3MP( 50, 1, 0.125f, 1, false ) == 0.625f );
 static_assert( jkx::SpeederFrictionJK3MP( 50, 1, 0.125f, 2, true ) == 0.75f );
 static_assert( jkx::SpeederSwimLimitJK3MP( 60, 200 ) == 60 && jkx::SpeederSwimLimitJK3MP( 60, 80 ) == 40 );
+static_assert( jkx::WaterJumpLedgeJK3MP( 2, false, []( int z ) {
+	return z == 4;
+} ) );
+static_assert( !jkx::WaterJumpLedgeJK3MP( 1, false, []( int z ) {
+	return z == 4;
+} ) );
+static_assert( !jkx::WaterJumpLedgeJK3MP( 3, false, []( int z ) {
+	return z == 4;
+} ) );
+static_assert( !jkx::WaterJumpLedgeJK3MP( 2, true, []( int z ) {
+	return z == 4;
+} ) );
+static_assert( !jkx::WaterJumpLedgeJK3MP( 2, false, []( int z ) {
+	return z == 4 || z == 20;
+} ) );
+static_assert( !jkx::WaterJumpLedgeJK3MP( 2, false, []( int ) {
+	return false;
+} ) );
+static_assert( jkx::WaterJumpLandJK3MP( 20, 10, 0.8f, 0.8f ) );
+static_assert( !jkx::WaterJumpLandJK3MP( 20, 11, 0.8f, 0.8f ) );
+static_assert( !jkx::WaterJumpLandJK3MP( -1, -1, 0.6f, 0.8f ) );
+static_assert( !jkx::WaterJumpActiveJK3MP( 99, 2100 ) && jkx::WaterJumpActiveJK3MP( 100, 2100 ) );
+static_assert( jkx::WaterJumpActiveJK3MP( 2099, 2100 ) && !jkx::WaterJumpActiveJK3MP( 2100, 2100 ) );
 
 static_assert( jkx::SpeederSmokeJK3SP( false, 666, 2000 ) && !jkx::SpeederSmokeJK3SP( false, 667, 2000 ) );
 static_assert( jkx::SpeederSmokeJK3SP( true, 2000, 2000 ) && !jkx::SpeederSmokeJK3SP( false, 0, 0 ) );

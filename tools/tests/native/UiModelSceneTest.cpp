@@ -3,6 +3,7 @@
 #include "src/ui/retained/State.h"
 #include <json/json.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
@@ -529,6 +530,25 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.SetState( { { "create.movie", std::string( ) } }, error, .3 ) && runtime.Frame( view, .3 ) &&
 				   host.stopped.size( ) == 1,
 			   "Selecting a still releases the arena movie" );
+		// The 640x480 host page is centered in the 1280x720 viewport.
+		const auto at = [ & ]( const char *id, float x, float y ) {
+			Bounds box;
+			return runtime.GetBounds( id, box ) && box.width > 0 && box.height > 0 &&
+				   std::abs( box.x - ( 160.0f + 1.5f * x ) ) <= 0.5f && std::abs( box.y - 1.5f * y ) <= 0.5f;
+		};
+		Check( runtime.SetState( { { "create.draft.numeric", true },
+								   { "create.host.label0", std::string( "Host" ) },
+								   { "create.draft.academy", false },
+								   { "create.extended", false } },
+								 error, .4 ) &&
+				   runtime.Frame( view, .4 ) && at( "host-slot1", 435, 55 ) && at( "host-begin", 430, 430 ),
+			   "Outcast host roster and Begin use the original layout" );
+		Check( runtime.SetState( { { "create.draft.academy", true } }, error, .5 ) && runtime.Frame( view, .5 ) &&
+				   at( "host-slot1", 207, 55 ) && at( "host-begin", 430, 444 ),
+			   "Academy host roster and Begin use the original layout" );
+		Check( runtime.SetState( { { "create.extended", true } }, error, .6 ) && runtime.Frame( view, .6 ) &&
+				   !runtime.CanActivateControl( "host-slot1", .6 ) && !runtime.CanActivateControl( "host-begin", .6 ),
+			   "Extended setup hides the Classic roster and Begin controls" );
 	}
 	if ( !std::string( path ).ends_with( "classic_controls.rui" ) ) {
 		runtime.CloseDocument( );

@@ -43,7 +43,55 @@ static void BankSpeederJK3MP( idAngles &angles, const idDict &args, const idVec3
 }
 } // namespace jkx
 
+bool jkxMount::LandedWaterJumpJK3MP( const idVec3 &velocity ) const {
+	trace_t		  trace;
+	const idVec3 &start = physicsObj.GetOrigin( );
+	gameLocal.TraceBounds( this, trace, start, start - idVec3( 0, 0, 0.25f ), physicsObj.GetBounds( ),
+						   physicsObj.GetClipMask( ), this );
+	return trace.fraction < 1 && jkx::WaterJumpLandJK3MP( velocity.z, velocity * trace.c.normal, trace.c.normal.z,
+														  spawnArgs.GetFloat( "veh_maxSlope" ) );
+}
+
+bool jkxMount::WaterJumpJK3MP( int waterLevel, float lift, const idVec3 &forward ) {
+	const int now	   = gameLocal.time;
+	idVec3	  velocity = physicsObj.GetLinearVelocity( );
+	if ( jkx::WaterJumpActiveJK3MP( now, waterJumpUntil ) && !LandedWaterJumpJK3MP( velocity ) ) {
+		velocity.z += lift;
+	} else {
+		waterJumpUntil = 0;
+		// PM_CheckWaterJump probes from Raven's origin, 24 above the
+		// converted hull bottom. The release rejects any contents above
+		// the lip. OpenJK later narrowed this to player-solid contents.
+		const bool timed = now < spawnArgs.GetInt( "vehKnockbackUntil" );
+		if ( !jkx::WaterJumpLedgeJK3MP( waterLevel, timed, [ & ]( int height ) {
+				 idVec3 flat( forward.x, forward.y, 0 );
+				 flat.Normalize( );
+				 idVec3 point = physicsObj.GetOrigin( ) + flat * 30;
+				 point.z += physicsObj.GetBounds( )[ 0 ].z + 24 + height;
+				 const int mask = height == 4 ? CONTENTS_SOLID : MASK_ALL;
+				 return ( gameLocal.Contents( this, point, NULL, mat3_identity, mask, this ) & mask ) != 0;
+			 } ) ) {
+			return false;
+		}
+		velocity	   = forward * 200;
+		velocity.z	   = 350;
+		waterJumpUntil = mpMatchAddMillisecondsClamped( now, jkx::waterJumpDurationJK3MP );
+	}
+	// PM_SlideMove uses midpoint velocity for displacement and restores
+	// its gravity-adjusted input under pm_time. PM_WaterJumpMove then
+	// subtracts gravity once more, before the next support trace.
+	const float fall  = physicsObj.GetGravity( ).z * MS2SEC( gameLocal.GetMSec( ) );
+	waterJumpVelocity = velocity;
+	waterJumpVelocity.z += 2 * fall;
+	velocity.z += 0.5f * fall;
+	approachVelocity = velocity;
+	physicsObj.UseFlyMove( true );
+	physicsObj.SetLinearVelocity( velocity );
+	return true;
+}
+
 void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
+	const idVec3 commandForward = viewAxis[ 0 ];
 	const bool	animal		 = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
 	const bool	occupied	 = seat.IsOccupied( );
 	const int	forward		 = occupied ? seat.mInputCmd.forwardmove : 0;
@@ -127,7 +175,9 @@ void jkxMount::ProcessGroundJK3MP( const rvVehiclePosition &seat ) {
 	TraceGroundCommandJK3MP( *this, seat, speed, viewAngles.yaw );
 	const idVec3 wish = idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * speed;
 	if ( hover ) {
-		MoveSpeeder( flying, lift, wish, waterLevel );
+		if ( !WaterJumpJK3MP( waterLevel, lift, commandForward ) ) {
+			MoveSpeeder( flying, lift, wish, waterLevel );
+		}
 		postHoverLevel = waterLevel;
 	} else {
 		physicsObj.UseFlyMove( false );
@@ -148,6 +198,12 @@ void jkxMount::FinishHoverJK3MP( ) {
 	postHoverLevel = -1;
 	if ( health <= 0 ) {
 		return;
+	}
+	if ( waterJumpUntil ) {
+		physicsObj.SetLinearVelocity( waterJumpVelocity );
+		if ( waterJumpVelocity.z < 0 || LandedWaterJumpJK3MP( waterJumpVelocity ) ) {
+			waterJumpUntil = 0;
+		}
 	}
 	float	   lift		= 0.0f;
 	idVec3	   normal	= vec3_origin;

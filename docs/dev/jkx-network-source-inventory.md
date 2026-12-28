@@ -1164,3 +1164,7 @@ Academy MP CG_VehicleEffects revs on stopped to positive speed. Listen hosts sam
 ### XL413 Classic favorites and actor feedback
 
 Academy MP Board plays the ignition cue on each accepted rider. Retain the ambient loop across promotion, reconstruct from pilot identity after PVS entry and release on disconnect. CG_VehicleEffects tests the listener, relative velocity, distance and two-second deadline for flybys. Check pause, spectator, boarding, late join and instance transfer. Terrain and missing turret assets remain separate.
+
+### XL416 Classic host and simulation
+
+Academy MP PM_CheckWaterJump checks the lower obstruction and rejects any upper contents in the pinned release. OpenJK narrows the latter mask. ProcessGroundJK3MP and FinishHoverJK3MP handle launch, timed gravity, support and release. A separate hull event synchronizes the expiry on change and initial active visibility without extending snapshots. Check correction, pause, initial visibility, landing and stale reset with two clients. This does not resolve RMG or other vehicle families.

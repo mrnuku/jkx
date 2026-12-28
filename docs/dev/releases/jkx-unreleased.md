@@ -2,6 +2,8 @@
 
 ## Siege and campaign combat
 
+- Classic multiplayer now opens Create Server with the layout for your selected game. Refresh Classic controls for the new labels. View opens the extended settings.
+- Academy multiplayer speeders can jump out of water at ledges.
 - Classic multiplayer restores the Outcast and Academy server lists. Refresh Classic controls for the new labels. Select View for the extended browser.
 - Academy speeder exhaust now finishes its animation after releasing the throttle. Multiplayer speeders slow down in water.
 - Classic multiplayer can search for a player by name, show their server roster and join the selected match. Refresh Classic controls for both games.

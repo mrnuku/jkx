@@ -34,6 +34,8 @@ void jkxMount::ThinkMatchPaused( int deltaMsec ) {
 	// Both server and predicting pilot keep engine time during a timeout.
 	// An expired turbo deadline still anchors the recharge interval.
 	mpMatchShiftTimeOrigin( turboTime, deltaMsec );
+	mpMatchShiftOptionalDeadline( waterJumpUntil, deltaMsec );
+	mpMatchShiftOptionalDeadline( serverWaterJumpUntil, deltaMsec );
 	for ( int i = 0; i < predictedSpeederImpacts.Num( ); ++i ) {
 		mpMatchShiftOptionalDeadline( predictedSpeederImpacts[ i ], deltaMsec );
 	}
@@ -341,6 +343,22 @@ bool jkxMount::ReplayRiderStrikeJK3MP( idAnimator &rider, bool saber ) {
 }
 
 void jkxMount::SendGaugesJK3MP( int clientNum ) {
+	// This timer belongs to the hull, even while the seat is empty.
+	// Publish only an authoritative transition or an active PVS replay.
+	if ( gameLocal.isServer && ( waterJumpUntil || serverWaterJumpUntil ) && ArenaGroundMount( ) ) {
+		const int deadline = health > 0 && gameLocal.time < waterJumpUntil ? waterJumpUntil : 0;
+		if ( clientNum >= 0 ? deadline != 0 : deadline != serverWaterJumpUntil ) {
+			byte	 data[ 4 ];
+			idBitMsg jump;
+			jump.Init( data, sizeof( data ) );
+			jump.BeginWriting( );
+			jump.WriteLong( deadline );
+			SendInstrumentJK3MP( clientNum, EVENT_HULL_WATERJUMP, jump );
+			if ( clientNum < 0 ) {
+				serverWaterJumpUntil = deadline;
+			}
+		}
+	}
 	if ( clientNum >= 0 && GetGameTitle( ) == jkx::GAME_JK3 ) {
 		const bool show = spawnArgs.GetInt( "showhealth" ) != 0;
 		const int  side = spawnArgs.GetInt( "teamowner" );
@@ -510,6 +528,7 @@ static void StopReplicaLoopJK3MP( jkxMount &mount ) {
 }
 
 bool jkxMount::ClientStale( ) {
+	waterJumpUntil = serverWaterJumpUntil = 0;
 	StopReplicaLoopJK3MP( *this );
 	spawnArgs.Delete( "vehEngineStopped" );
 	spawnArgs.Delete( "vehEngineStartPending" );
@@ -566,6 +585,8 @@ void jkxMount::WriteToSnapshot( idBitMsgDelta &msg ) const {
 
 void jkxMount::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	rvVehicleAnimated::ReadFromSnapshot( msg );
+	// Rewind speculative ledge contacts with the snapshot velocity.
+	waterJumpUntil	   = jkx::WaterJumpActiveJK3MP( gameLocal.time, serverWaterJumpUntil ) ? serverWaterJumpUntil : 0;
 	const int incoming = msg.ReadLong( );
 	const int life	   = msg.ReadLong( );
 	if ( msg.ReadByte( ) != jkx::mountDamageVersionJK3MP || spawnArgs.FindKey( "vehicleModel_254" ) ) {

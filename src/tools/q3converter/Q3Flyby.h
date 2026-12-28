@@ -30,6 +30,21 @@ constexpr int RunnerVoiceDelay( float low, float high, int voice, int voices ) {
 	return static_cast<int>( ( high < low ? low - high : high - low ) * voice / voices );
 }
 
+// A ranged delay belongs to the individual voice. Only evenDistribution
+// resolves it at conversion time, since its offset depends on the voice index.
+struct runnerVoiceRange_t {
+	float low;
+	float high;
+};
+
+constexpr runnerVoiceRange_t RunnerVoiceRange( float low, float high, bool even, int voice, int voices ) {
+	if ( !even ) {
+		return { low, high };
+	}
+	const float delay = voices > 0 ? float( RunnerVoiceDelay( low, high, voice, voices ) ) : 0.0f;
+	return { delay, delay };
+}
+
 // snd_dma's SOUND_FULLVOLUME changes in Outcast MP. Only the two
 // campaign schedulers dispatch FX_SND_LESS_ATTENUATION.
 constexpr int RunnerFullVolume( bool academy, bool multiplayer, bool less ) {

@@ -292,7 +292,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 											   captionLimits.memoryLimit - assets.MemoryBytes( ) - RUNNER_SCRATCH_BYTES,
 											   work, stem, baseExitStem, campaign );
 		}
-		if ( prepared && !castOnly && ( scriptOnly || campaign.behaviorSources.getters.Num( ) ) ) {
+		if ( prepared && !castOnly && ( scriptOnly || campaign.behaviorSources.Dynamic( ) ) ) {
 			prepared = FinishSceneScripts( bsp, assets, stem, false, campaign, work );
 			if ( prepared && scriptOnly && !BehaviorBindingsMatch( stem, campaign.behaviorPrograms ) ) {
 				common->Warning( "jkxQ3Convert: regenerate map and script together for changed behavior bindings on %s",

@@ -89,7 +89,8 @@ private:
 		EVENT_HULL_GAUGES,
 		EVENT_HULL_LOCK,
 		EVENT_RIDER_STRIKE,
-		EVENT_HULL_RETICLE
+		EVENT_HULL_RETICLE,
+		EVENT_HULL_WATERJUMP
 	};
 
 	jkx::vehicleGaugeMP_t gauges;
@@ -188,6 +189,11 @@ private:
 	void RunPrePhysics( ) override;
 	void RunPostPhysics( ) override;
 	void FinishHoverJK3MP( );
+	bool WaterJumpJK3MP( int waterLevel, float lift, const idVec3 &forward );
+	bool LandedWaterJumpJK3MP( const idVec3 &velocity ) const;
+	int	   waterJumpUntil		= 0;
+	int	   serverWaterJumpUntil = 0;
+	idVec3 waterJumpVelocity	= idVec3( 0, 0, 0 );
 	int postHoverLevel = -1;
 	void SetWalkerHatch( bool open );
 	void DriveATST( const usercmd_t &cmd, const idAngles &angles );

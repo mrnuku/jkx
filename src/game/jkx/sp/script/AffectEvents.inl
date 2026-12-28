@@ -225,6 +225,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		return;
 	}
 	idStr destination, resolved;
+	const char *copiedSlot = NULL;
 	if ( !idStr::Icmpn( field, "FIELD:", 6 ) ) {
 		// Raven evaluates the destination first. Take copies before either
 		// dictionary is modified, including self-assignment of a parm.
@@ -250,6 +251,9 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			if ( !ReadRegisterOperand( *this, value, type, resolved ) ) {
 				idThread::ReturnInt( 1 );
 				return;
+			}
+			if ( mode == 'S' && ScriptBehaviorNameKey( value ) ) {
+				copiedSlot = ScriptBehaviorKey( *this, value );
 			}
 			value = resolved.c_str( );
 		}
@@ -294,9 +298,12 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			idThread::ReturnInt( 1 );
 			return;
 		}
-		// Deferred actions require a statically linked callback or task channel.
-		// Never reinterpret a computed operand as a native function name.
-		if ( !ScriptTargetKey( *this, field ) && idStr::Icmp( field, "SET_COUNT" ) &&
+		// A behavior assignment itself completes immediately. Its program
+		// runs only when the corresponding trigger fires. Other deferred
+		// actions still require a statically selected task channel.
+		const bool callback = !idStr::Icmp( field, "SET_USESCRIPT" ) || !idStr::Icmp( field, "SET_DELAYEDSCRIPT" ) ||
+							  ( !gameLocal.isMultiplayer && jkx::CampaignBehaviorField( field ) );
+		if ( !callback && !ScriptTargetKey( *this, field ) && idStr::Icmp( field, "SET_COUNT" ) &&
 			 idStr::Icmp( field, "SET_WAIT" ) && idStr::Icmp( field, "SET_DELAYSCRIPTTIME" ) &&
 			 ( gameLocal.isMultiplayer || idStr::Icmp( field, "SET_MISSIONSTATUSTIME" ) ) ) {
 			gameLocal.Warning( "JKX_ICARUS_UNSUPPORTED computed SET '%s'", field );
@@ -393,8 +400,19 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	const char *targetKey = ScriptTargetKey( *this, field );
 	idStr		program;
 	idStr		binding;
-	const bool	computed = behavior && !idStr::Icmpn( value, "GET:", 4 );
-	if ( computed ) {
+	const bool	computed = behavior && ( !destination.IsEmpty( ) || !idStr::Icmpn( value, "GET:", 4 ) );
+	if ( behavior && !destination.IsEmpty( ) ) {
+		// FIELD has already resolved both operands. An authored "GET:"
+		// prefix here is literal data, never another instruction or a
+		// native function name.
+		program = value;
+		if ( copiedSlot ) {
+			binding = spawnArgs.GetString( copiedSlot );
+		} else {
+			binding = !program.Icmpn( "bs_", 3 ) ? program.c_str( ) : FindBehaviorProgram( program );
+		}
+		value = binding.c_str( );
+	} else if ( computed ) {
 		if ( const char *source = ScriptBehaviorNameKey( value + 4 ) ) {
 			const idKeyValue *entry = spawnArgs.FindKey( source );
 			if ( !entry || entry->GetValue( ).IsEmpty( ) ) {

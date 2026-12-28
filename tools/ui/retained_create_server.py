@@ -2927,6 +2927,228 @@ def _cycle_modals(doc: Document, vr_cond: dict) -> tuple[list, list]:
     return [step_modal, save_modal, del_modal], [step_hdr]
 
 
+def _classic_host(doc: Document, visible: dict) -> dict:
+    """Retail createserver.menu coordinates in the 640 by 480 menu space."""
+    from build_retained_screens import picture
+    from retained_join_game import _and, _eq, _not, _s, _sel
+
+    academy = _s("create.draft.academy")
+    for i in range(13):
+        doc.state[f"create.host.label{i}"] = {"type": "string", "initial": ""}
+
+    def caption(i):
+        return _s(f"create.host.label{i}")
+
+    def rect(x, y, w, h):
+        return absolute(left=x*1.5, top=y*1.5, width=w*1.5, height=h*1.5)
+
+    def geometry(ident, outcast, jedi):
+        for prop, jo, ja in zip(("left", "top", "width", "height"), outcast, jedi):
+            if jo != ja:
+                doc.bind(ident + "." + prop, ident, prop, _sel(academy, ja*1.5, jo*1.5))
+        return rect(*outcast)
+
+    def image(ident, jo, ja, props):
+        node = picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill")
+        jo = "q4-decl/jk2/controls/" + jo if jo else ""
+        ja = "q4-decl/jk3/controls/" + ja if ja else ""
+        doc.bind(ident + ".image", ident, "image", _sel(visible, _sel(academy, ja, jo), ""))
+        return node
+
+    def text(ident, value, props, size=17, tint=(1, 1, 1, 1), align="center"):
+        node = label(ident, PLACEHOLDER, {**props, **typeface("profont", size, size+5, list(tint)),
+                     "display": keyword("block"), "text-align": keyword(align), "pointer-events": keyword("none"),
+                     "white-space": keyword("nowrap"), "overflow": keyword("hidden"), "text-overflow": keyword("ellipsis")})
+        doc.bind(ident + ".text", ident, "text", value)
+        return node
+
+    nodes = [
+        image("host-center", "", "main_centerblue", rect(156, 154, 320, 240)),
+        image("host-left", "", "menu_side_text", rect(0, 0, 160, 480)),
+        image("host-right", "", "menu_side_text_right", rect(480, 0, 160, 480)),
+        image("host-frame", "menu1", "main_background", FULL),
+        image("host-band", "menu_blendbox", "menu_blendbox", rect(50, 4, 540, 16)),
+        text("host-heading", caption(0), rect(50, 4, 540, 16), 19),
+    ]
+
+    def show(ident, condition):
+        nodes[-1]["properties"]["display"] = keyword("none")
+        doc.bind(ident + ".show", ident, "display", _sel(condition, "block", "none"))
+
+    for i, bounds in enumerate([(2, 50, 200, 370), (204, 50, 227, 370), (433, 50, 200, 370)]):
+        nodes.append(image(f"host-box{i}", "menu_box_mp", "", rect(*bounds)))
+    for i, bounds in enumerate([(2, 50, 200, 192), (204, 50, 429, 192), (204, 244, 429, 178)]):
+        ident = f"host-fill{i}"
+        nodes.append(group(ident, {**rect(*bounds), "background-color": colour([0, 0, .35, .9])}, []))
+        show(ident, academy)
+
+    def button(ident, event, jo, ja, value, suffix=None, *, enabled=None, tint=None, prev=None):
+        art = image(ident + "-art", "menu_blendbox3" if jo[3] < 30 else "menu_buttonback",
+                    "menu_buttonback", {**FULL, "opacity": number(0)})
+        controls = [art]
+        split = 62 if suffix else 100
+        props = {**absolute(left=0, top=3, bottom=0), "width": length(split, "%")}
+        prompt = text(ident + "-prompt", value, props, 16 if jo[3] < 30 else 19, tint or [.65, .65, 1, 1])
+        controls.append(prompt)
+        if not tint:
+            doc.bind(ident + ".tint", prompt["id"], "color", [_sel(academy, a, b) for a, b in
+                     zip((1, .682, 0, 1), (.65, .65, 1, 1))])
+        if suffix:
+            controls.append(text(ident + "-value", suffix, {**absolute(top=3, right=0, bottom=0),
+                                 "width": length(100-split, "%")}, 15))
+        states = doc.states(ident, {mode: [(art["id"], "opacity", number(alpha))] for mode, alpha in
+                              (("default", 0), ("disabled", 0), ("hover", 1), ("focus", 1), ("pressed", 1))})
+        if enabled:
+            doc.bind(ident + ".enabled", ident, "enabled", enabled)
+            doc.bind(ident + ".opacity", ident, "opacity", _sel(enabled, 1, .42))
+        if prev:
+            doc.events["onRightClick::" + ident] = [{"op": "call", "event": prev}]
+        nodes.append(group(ident, {**geometry(ident, jo, ja), "opacity": number(1)}, controls,
+                           control={"role": "button", "label": PLACEHOLDER, "event": event, "states": states}))
+
+    for tag, slot in (("hostNext", 45), ("hostPrev", -45)):
+        doc.events[tag] = [{"op": "setState", "values": {"create.slot": slot}}, {"op": "action", "action": "createDraft"}]
+    button("host-mode", "hostNext", (10, 20, 300, 32), (5, 25, 255, 26), caption(1), _s("create.summary_mode"), prev="hostPrev")
+    button("host-view", "hostExtended", (574, 23, 60, 24), (574, 23, 60, 24), "#str_234133")
+
+    def field(name, jo, ja, title, action, state, maximum, minimum=None, key="#str_200052", error=None):
+        ident = "host-" + name
+        width = 1.5 * min(jo[2], ja[2])
+        split = width * (.48 if minimum is None else .75)
+        glow = image(ident + "-glow", "menu_blendbox3", "menu_blendbox", {**FULL, "opacity": number(0)})
+        states = doc.states(ident, {mode: [(glow["id"], "opacity", number(int(mode in ("focus", "hover", "pressed"))))]
+                                     for mode in ("default", "disabled", "hover", "focus", "pressed")})
+        if minimum is None:
+            secret = state == "create.password"
+            row = text_row(doc, ident, key, width, split, state, action, maximum, 30, allow_empty=secret,
+                           masked=secret, caption=False, color_escapes=not secret, feedback=states)
+        else:
+            # Give the transient error line room to extend across the adjacent column.
+            row = match_number_row(doc, ident, key, 440, split, value=_s(state), action=action, feedback=states,
+                                   minimum=minimum, maximum=maximum, message=error or "#str_43104", row_h=30)
+        viewport, validation = row["children"][-2:]
+        viewport["children"].pop(0)
+        viewport["properties"].update({"width": length(width - split - 5)})
+        viewport["properties"].pop("right", None)
+        prompt = text(ident+"-caption", title, absolute(0, 3, split-4, 25), 15, (.65, .65, 1, 1), "right")
+        row["children"] = [glow, prompt, viewport, validation]
+        row["properties"].update(geometry(ident, jo, ja))
+        nodes.append(row)
+
+    field("name", (320, 20, 250, 30), (260, 25, 310, 26), caption(2), "nameEntered", "create.name", NAME_BYTES)
+    for i, y in ((11, 55), (12, 155)):
+        ident = f"host-section{i}"
+        nodes.append(text(ident, caption(i), rect(10, y, 180, 20), 17, [1, .682, 0, 1]))
+        show(ident, academy)
+    positions = dict(maxplayers=(53, 95), timelimit=(73, 175), fraglimit=(93, 195),
+                     capturelimit=(93, 195), wins=(93, 215), bots=(253, 75))
+    entries = [item for item in SETTINGS if item[0] in positions]
+    entries.append(("wins", "enter.arena-wins", "#str_41404", "number", 0, 100, "#str_233853"))
+    for name, action, key, _, minimum, maximum, message in entries:
+        jo, ja = positions[name]
+        title = _s("create.draft." + ("win" if name == "wins" else name) + "Label")
+        field(name, (207, jo, 221, 20), (10, ja, 180, 20), title, action,
+              "create.draft.wins" if name == "wins" else "create."+name, maximum, minimum, key, message)
+        # Reuse the same mode gates as Match without inheriting the extended tab selection.
+        def gate(expr):
+            if expr == _s("create.tab"):
+                return 0
+            if isinstance(expr, dict) and "args" in expr:
+                return {**expr, "args": [gate(arg) for arg in expr["args"]]}
+            return expr
+        expr = next(b["value"] for b in doc.bindings if b["node"] == "jk-limit-"+name and b["property"] == "display")
+        doc.bind("host-"+name+".show", "host-"+name, "display", gate(expr))
+    for name, y in (("friendly", 113), ("holocrons", 113), ("saberonly", 133), ("challenge", 153),
+                    ("mastery", 173), ("disable", 193), ("alignment", 213), ("balance", 233),
+                    ("rotation", 273), ("dowarmup", 293), ("warmuptime", 313), ("allowvote", 333),
+                    ("dedicated", 353), ("password", 393), ("switch", 75)):
+        prefix = "create.draft." + name
+        ident = "host-" + name
+        bounds = (207, y, 221, 20)
+        action = "arena" + name.capitalize()
+        if name == "password":
+            field(name, bounds, bounds, _s(prefix+"Label"), action, "create.password", 8, key="#str_233850")
+        elif name == "warmuptime":
+            field(name, bounds, bounds, _s(prefix+"Label"), "enter.arena-seconds", "create.draft.seconds", 3600, 4, "#str_233806")
+        else:
+            button(ident, action, bounds, (10, 115 if name=="balance" else 75, 180, 20),
+                   _s(prefix+"Label"), _s(prefix+"Value"))
+        show(ident, _and(_s(prefix+"Available"), True if name in ("balance", "switch") else _not(academy)))
+    button("host-duel", "arenaDuelMode", (207, 373, 221, 20), (10, 135, 180, 20),
+           _s("create.draft.duelPrompt"), _s("create.draft.duelMode"))
+    show("host-duel", _s("create.draft.duelChoice"))
+
+    for i in range(16):
+        slot = i + 1
+        ident = f"host-slot{slot}"
+        key = f"create.draft{slot}"
+        button(ident, f"draft{slot}Next", (435, 55+i*20, 196, 20), (207+228*(i//8), 55+20*(i%8), 196, 20),
+               _s(key), enabled=_s(key+".enabled"), tint=[1,.25,.25,1] if i%2 else [.65,.65,1,1], prev=f"draft{slot}Prev")
+        nodes[-1]["children"].append(text(ident+"-number", _s(key+".number"), rect(0, 2, 20, 17), 14))
+    button("host-skill", "draft17Next", (435, 385, 196, 20), (435, 215, 175, 24), _s("create.draft.level"),
+           enabled=_s("create.draft.skill"), prev="draft17Prev")
+    button("host-quick", "quickBotsShow", (207, 215, 196, 24), (207, 215, 196, 24), _s("create.draft.quickOpen"))
+    show("host-quick", _and(academy, _s("create.draft.quick")))
+
+    media = []
+    for name in ("shot", "movie"):
+        ident = "host-"+name
+        media.append(picture(ident, "", {**FULL, "pointer-events": keyword("none")}, fit="fill"))
+        doc.bind(ident+".image", ident, "image", _sel(visible, _s("create."+name), ""))
+    nodes.append(group("host-preview", {**geometry("host-preview", (7, 57, 190, 141), (314, 254, 210, 158)),
+                       "border-width": length(2), "border-color": colour([.265, .824, .886, .5])}, media))
+
+    rows = []
+    for i in range(-1, MAP_ROWS+1):
+        ident = f"host-map{i+1}"
+        event = f"hostPick{i+1}"
+        chosen = {"op": "+", "args": [_s("create.map_first"), i]}
+        selected = _eq(_s("create.map_selected"), chosen)
+        available = {"op": "<", "args": [chosen, _s("create.map_count")]}
+        title = _s(f"create.map{i}")
+        if i < 0 or i == MAP_ROWS:
+            action = "mapsNewer" if i < 0 else "mapsOlder"
+            title = "#str_231127" if i < 0 else "#str_231128"
+            if i < 0:
+                available = {"op": ">", "args": [_s("create.map_first"), 0]}
+            doc.events[event] = [{"op": "action", "action": action}]
+        else:
+            doc.events[event] = [{"op": "setState", "values": {"create.pick": i}}, {"op": "action", "action": "createMap"}]
+        prompt = text(ident+"-name", title, rect(4, 1, 166, 16), 15, align="left")
+        states = doc.states(ident, {mode: [(prompt["id"], "color", colour([1,.682,0,1] if hot else [1,1,1,1]))]
+                              for mode, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))})
+        rows.append(group(ident, {"position": keyword("relative"), "height": length(24), "width": length(100, "%"),
+                          "display": keyword("block"), "background-color": colour([.3,.3,.85,0])}, [prompt],
+                          control={"role":"button", "event":event, "label":PLACEHOLDER, "states":states}))
+        doc.bind(ident + ".show", ident, "display", _sel(available, "block", "none"))
+        doc.bind(ident+".active", ident, "background-color", [.3,.3,.85,_sel(selected,.55,0)])
+    nodes.append(group("host-maps", {**geometry("host-maps", (6,205,192,211), (2,244,200,178)),
+                       "overflow": keyword("auto")}, rows))
+    doc.events["hostStart"] = [{"op":"action", "action":"createStart"}]
+    for i, (name, event) in enumerate((("back","onBack"), ("advanced","advancedShow"), ("begin","hostStart"))):
+        x = 10 + i*210
+        button("host-"+name, event, (x,430,200,32), (x,444,200,32), caption(i+3),
+               enabled=_s("create.draft.advanced") if i == 1 else None)
+    # createserver.menu displays the focused item's description in the
+    # lower margin. Use the same focus channel as the two host popups.
+    hints = {"host-"+tag: caption(index) for index, tag in enumerate(
+             ("mode", "name", "back", "advanced", "begin"), 6)}
+    for node in list(nodes):
+        ident = node["id"]
+        key = "create.draft." + ident.removeprefix("host-") + "Hint"
+        hint = hints.get(ident) or (_s(key) if key in doc.state else None)
+        if hint and "control" in node:
+            detail = 100 + len(nodes)
+            node["control"]["detail"] = detail
+            hint_id = ident + "-hint"
+            nodes.append(text(hint_id, hint, geometry(hint_id, (10,462,620,18), (10,423,620,20)),
+                              15, (.45,.85,1,1)))
+            show(hint_id, _eq(_s("quickBots.detail"), detail))
+    panel = group("host-panel", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                  "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, nodes)
+    return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [panel])
+
+
 def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list, activate: list) -> dict:
     """Full-bleed widescreen-aware Create Server sub-page frame preserving
     exact Multiplayer -> Create Server -> Multiplayer transition choreography."""
@@ -3002,8 +3224,26 @@ def _subpage_frame(doc: Document, stage: dict, back_bar: dict, overlays: list, a
     doc.events["subpageLeave"] = [{"op": "playTimeline", "timeline": "subpageLeave"}, *by_language(doc, "crumbLeave", fits)]
 
     from retained_mp_menus import dedupe_symbols
+    from retained_join_game import _and, _ne, _not, _s, _sel
+    doc.state["create.extended"] = {"type": "boolean", "initial": False}
+    classic = _and(_s("create.draft.numeric"), _ne(_s("create.host.label0"), ""))
+    visible = _and(classic, _not(_s("create.extended")))
+    host = _classic_host(doc, visible)
+    doc.events["hostExtended"] = [{"op": "setState", "values": {"create.extended": True}},
+                                  {"op": "focus", "control": "create_start"}]
+    doc.events["onBack"] = [{"op": "if", "condition": _and(classic, _s("create.extended")),
+                             "then": [{"op": "setState", "values": {"create.extended": False}},
+                                      {"op": "focus", "control": "host-view"}], "else": doc.events["onBack"]}]
+    doc.events["onDeactivate"].append({"op": "setState", "values": {"create.extended": False}})
+    doc.bind("host-screen.visible", "host-screen", "display", _sel(visible, "block", "none"))
+    stock = [*lit_field("field", 0.7), backing_node, *bands, content, titles]
+    for node in stock:
+        ident = node["id"]
+        props = node["properties"]
+        props.setdefault("display", keyword("block"))
+        doc.bind(ident+".stock", ident, "display", _sel(visible, "none", "block"))
     result = doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1])}, [
-        *lit_field("field", 0.7), backing_node, *bands, content, titles, *overlays,
+        *stock, host, *overlays,
     ]))
     result["canvas"]["minWidth"] = 960
     return dedupe_symbols(result)

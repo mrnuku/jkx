@@ -28,6 +28,7 @@ enum controlsBank_t {
 	CONTROL_VIDWARN,
 	CONTROL_FRONT,
 	CONTROL_BROWSER,
+	CONTROL_HOST,
 	CONTROL_BANKS
 };
 
@@ -1355,6 +1356,22 @@ static bool ExportControls( assetSet_t &assets, const idStr &title, idStr &mater
 	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_SEARCH_CURRENT_SERVER" : "MENUS0_SEARCH_CURRENT_SERVER" );
 	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_BACKUP_ONE_MENU" : "MENUS0_BACKUP_ONE_MENU" );
 	labels[ CONTROL_BROWSER ].Append( academy ? "MENUS_JOIN_CHOSEN_SERVER" : "MENUS0_JOIN_CHOSEN_SERVER" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_CREATE_A_NEW_MULTIPLAYER" : "MENUS2_CREATE_A_NEW_MULTIPLAYER" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_GAME_TYPE" : "MENUS0_GAME_TYPE" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_SERVER_NAME_1" : "MENUS2_SERVER_NAME_1" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_BACK" : "MENUS0_BACK" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_ADVANCED" : "MENUS0_ADVANCED" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_BEGIN" : "MENUS0_BEGIN" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_ALLOWS_YOU_TO_SELECT" : "MENUS0_ALLOWS_YOU_TO_SELECT" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_ENTER_THE_NAME_FOR_YOUR" : "MENUS0_ENTER_THE_NAME_FOR_YOUR" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_EXIT_TO_MAIN_MENU" : "MENUS0_EXIT_TO_MAIN_MENU" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_UPDATE_ADVANCED_SERVER" : "MENUS0_UPDATE_ADVANCED_SERVER" );
+	labels[ CONTROL_HOST ].Append( academy ? "MENUS_START_SERVER" : "MENUS0_START_SERVER" );
+	if ( academy ) {
+		labels[ CONTROL_HOST ].Append( "MENUS_GENERAL_RULES" );
+		labels[ CONTROL_HOST ].Append( "MENUS_ENDGAME_RULES" );
+	}
+
 	// The PC front end returns to the main menu. The in-game prompt
 	// uses a different second line even though the dialog is shared.
 	if ( academy ) {

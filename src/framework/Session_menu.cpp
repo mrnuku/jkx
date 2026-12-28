@@ -5827,6 +5827,14 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 			gui->SetStateString( va( "create.draft.%sLabel", fields[ index ] ), text );
 		}
 		gui->SetStateBool( "create.draft.numeric", numeric );
+		if ( numeric ) {
+			const int bank = academy ? 91211100 : 90071100;
+			for ( int i = 0; i < ( academy ? 13 : 11 ); ++i ) {
+				const idStr token = va( "#str_%d", bank + i );
+				const idStr value = common->GetLanguageDict( )->GetString( token );
+				gui->SetStateString( va( "create.host.label%d", i ), value == token ? "" : value.c_str( ) );
+			}
+		}
 		// In both createserver menus a duel counts wins. The one frag
 		// that ends each round is set by StartMenuServer, independently.
 		const char *profile = cvarSystem->GetCVarString( "g_matchProfile" );
@@ -13797,7 +13805,11 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 		return;
 	}
 	const bool arenaButton = !idStr::Icmp( request, "createArenaButton" );
-	if ( arenaButton || !idStr::Icmp( request, "createDraft" ) ) {
+	const int  hostStep	   = !idStr::Icmp( request, "createDraft" ) && gui->State( ).GetBool( "create.draft.numeric" )
+								 ? gui->State( ).GetInt( "create.slot" )
+								 : 0;
+	const bool cycleMode   = hostStep == 45 || hostStep == -45;
+	if ( arenaButton || ( !cycleMode && !idStr::Icmp( request, "createDraft" ) ) ) {
 		if ( menuSoundWorld && gui->State( ).GetBool( "create.draft" ) ) {
 			menuSoundWorld->PlayShaderDirectly( gui->State( ).GetBool( "create.draft.academy" )
 													? "sound/jk3/interface/button1"
@@ -13898,7 +13910,18 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	}
 	static const char *const gametypeVerb[] = { "createGameType" };
 	int field = -1, value = 0;
-	if ( Session_RetainedValueRequest( request, gametypeVerb, 1, field, value ) ) {
+	if ( cycleMode || Session_RetainedValueRequest( request, gametypeVerb, 1, field, value ) ) {
+		if ( cycleMode ) {
+			// UI_NetGameType_HandleKey cycles through the title's playable modes.
+			// Keep Q4's extended types on its own settings page.
+			const int modes[] = { 0, 6, 2, 3 };
+			const int count	  = sizeof( modes ) / sizeof( modes[ 0 ] );
+			int		  current = 0;
+			while ( current < count && modes[ current ] != Session_RetainedCreateGameType( ) ) {
+				++current;
+			}
+			value = current == count ? modes[ 0 ] : modes[ ( current + ( hostStep > 0 ? 1 : count - 1 ) ) % count ];
+		}
 		if ( value < 0 || value >= RETAINED_CREATE_GAMETYPE_COUNT ) {
 			common->Warning( "retained UI: Create Server asked for game type %d", value );
 			return;

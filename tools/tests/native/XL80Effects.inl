@@ -335,3 +335,11 @@ constexpr bool BurnerBirthsXL( ) {
 static_assert( BurnerBirthsXL( ) );
 static_assert( jkx::CylinderVisible( 50, 50 ) && !jkx::CylinderVisible( 51, 50 ) );
 static_assert( !jkx::VehiclePulseDueJK3MP( 49, 50 ) && jkx::VehiclePulseDueJK3MP( 50, 50 ) );
+
+// tiebomber_explosion2 schedules the oriented rings over [0,200).
+static_assert( openq4::bse::RavenDelayMsec( 200, 0, 1, true, 0 ) == 0 );
+static_assert( openq4::bse::RavenDelayMsec( 200, 1, 3, true, 0 ) == 66 );
+static_assert( openq4::bse::RavenDelayMsec( 200, 2, 3, true, 0 ) == 133 );
+// The fighter explosion's delayed sparks sample their own 350..400 ms interval.
+static_assert( 350 + openq4::bse::RavenDelayMsec( 50, 0, 15, false, .25f ) == 362 );
+static_assert( 350 + openq4::bse::RavenDelayMsec( 50, 1, 15, false, .75f ) == 387 );

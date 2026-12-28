@@ -181,14 +181,26 @@ struct icarusBehaviorValue_t {
 	bool  indirect = false;
 };
 
+struct icarusBehaviorDestination_t {
+	icarusBehaviorValue_t assignment;
+	int					  checked  = 0;
+	bool				  arena	   = false;
+	bool				  resolved = false;
+};
+
 // GET reads can precede their writers, including across independent runners.
 // Values own their text because a linked script's input dies after conversion.
 struct icarusBehaviorSources_t {
 	idList<idStr>				  getters;
 	idList<icarusBehaviorValue_t> values;
+	idList<icarusBehaviorDestination_t> destinations;
 	idList<int>					  positions;
 	int							  getter  = 0;
 	int							  scanned = 0;
+
+	bool Dynamic( ) const {
+		return getters.Num( ) || destinations.Num( );
+	}
 };
 
 class entityView_t;

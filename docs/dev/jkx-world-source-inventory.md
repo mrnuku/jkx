@@ -5421,3 +5421,7 @@ Academy MP Q3_Play and CROFFSystem::SetLerp advance named clips. In G_MoverTeam 
 ### XL415 Server browser and vehicle effects
 
 The [XL414 effects review](#xl414-find-player-and-scripted-movers) left ships/burner attachment open. Q3Vehicles records the delay, radii, lengths and material for that EFX. The [vehicle owner](jkx-vehicle-source-inventory.md#xl415-server-browser-and-vehicle-effects) now separates a relative campaign pulse from an arena pulse fixed at its birth position. Check a rotating vehicle across a throttle release and arena pause. No change to world fx_runner target activation or additional world completion credit.
+
+### XL416 Classic host and simulation
+
+JK2SP and JK3SP fighter_explosion2 now use the twelve authored stages with independent particle births and less-attenuated crash range (2048 and 1280 respectively). Academy tiebomber_explosion2 exports seven stages with oriented rings and two separately scheduled sound samples. Keep the explicit death cue separate. Compare the breakable and mover calls against OpenJK and inspect native runner emission after re-export. BomberEffects and TieBomb::Launch still need overlapping trail pulses checked until impact or timeout. No MP flyby consumer established.

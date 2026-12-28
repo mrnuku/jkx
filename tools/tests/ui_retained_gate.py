@@ -6300,7 +6300,9 @@ def check_create_server(menu: str) -> None:
         pending += node.get('children', [])
     policy = {ident: (control.get('masked', False), control.get('allowEmpty', False), control['maxBytes'])
               for ident, control in controls.items() if control['role'] == 'text'}
-    assert policy == {'create-name': (False, False, 25), 'create-mapcycle': (False, True, 200),
+    assert all(controls[f'host-slot{i}']['event'] == f'draft{i}Next' for i in range(1, 17))
+    assert policy == {'host-name': (False, False, 25), 'host-password': (True, True, 8),
+                      'create-name': (False, False, 25), 'create-mapcycle': (False, True, 200),
                       'advanced-password': (True, True, 8), 'arena-password': (True, True, 8),
                       'create-password': (True, True, 16), 'create-rconpassword': (True, True, 16),
                       'create-map-search': (False, True, 31), 'cycle-save-name': (False, False, 40),

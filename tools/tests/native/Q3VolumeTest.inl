@@ -17,6 +17,16 @@ static_assert( !RunnerSoundVoices( 1, 2 ) && !RunnerSoundVoices( 0, 3 ) );
 static_assert( RunnerVoiceDelay( 0, 300, 0, 2 ) == 0 && RunnerVoiceDelay( 0, 300, 1, 2 ) == 150 );
 static_assert( RunnerVoiceDelay( 300, 51, 1, 2 ) == 124 );
 
+// The TIE bomber has a delayed second voice, unlike the simultaneous
+// Outcast huge explosion. Preserve individually sampled ranges too.
+static_assert( RunnerVoiceRange( 0, 300, true, 0, 2 ).high == 0 );
+static_assert( RunnerVoiceRange( 0, 300, true, 1, 2 ).low == 150 &&
+			   RunnerVoiceRange( 0, 300, true, 1, 2 ).high == 150 );
+static_assert( RunnerVoiceRange( 0, 0, false, 1, 2 ).high == 0 );
+static_assert( RunnerVoiceRange( 300, 600, false, 0, 1 ).low == 300 &&
+			   RunnerVoiceRange( 300, 600, false, 0, 1 ).high == 600 );
+static_assert( RavenSilentDistance( RunnerFullVolume( false, false, true ) ) == 3298 );
+
 static_assert( RotorModelScale( -1 ) == 1 && RotorModelScale( 0 ) == 1 && RotorModelScale( 100 ) == 1 );
 static_assert( RotorModelScale( 1 ) == 0.01f && RotorModelScale( 175.5f ) == 1.75f );
 static_assert( RotorModelScale( 1024 ) == RotorModelScale( 1023 ) && RotorModelScale( 1023 ) == 10.23f );

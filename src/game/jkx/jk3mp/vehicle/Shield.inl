@@ -34,6 +34,16 @@ void jkxMount::ShieldHitJK3MP( int absorbed ) {
 }
 
 bool jkxMount::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_HULL_WATERJUMP ) {
+		if ( gameLocal.isClient && ArenaGroundMount( ) && msg.GetRemainingReadBits( ) == 32 ) {
+			const int deadline = msg.ReadLong( );
+			if ( !deadline || ( deadline > 0 && jkx::WaterJumpActiveJK3MP( time, deadline ) ) ) {
+				serverWaterJumpUntil = deadline;
+				waterJumpUntil		 = jkx::WaterJumpActiveJK3MP( gameLocal.time, deadline ) ? deadline : 0;
+			}
+		}
+		return true;
+	}
 	if ( event == EVENT_HULL_RETICLE ) {
 		if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
 			 GetGameTitle( ) == jkx::GAME_JK3 && msg.GetRemainingReadBits( ) == 16 ) {

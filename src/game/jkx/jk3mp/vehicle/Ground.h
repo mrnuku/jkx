@@ -3,6 +3,20 @@
 #include "../../vehicle/AnimalGait.h"
 
 namespace jkx {
+constexpr int waterJumpDurationJK3MP = 2000;
+
+constexpr bool WaterJumpActiveJK3MP( int now, int until ) {
+	return now < until && now >= until - waterJumpDurationJK3MP;
+}
+
+template<class Probe> constexpr bool WaterJumpLedgeJK3MP( int level, bool timed, Probe probe ) {
+	return level == 2 && !timed && probe( 4 ) && !probe( 20 );
+}
+
+constexpr bool WaterJumpLandJK3MP( float z, float dot, float normal, float slope ) {
+	return normal >= slope && ( z <= 0 || dot <= 10 );
+}
+
 // PM_Friction adds water drag independently of the profile contribution.
 // The sub-unit early return zeros lateral drift but allows sinking.
 constexpr float SpeederFrictionJK3MP( float length, float profile, float seconds, int waterLevel, bool knockback ) {

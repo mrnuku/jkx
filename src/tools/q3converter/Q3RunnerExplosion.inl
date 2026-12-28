@@ -45,7 +45,7 @@ static bool RunnerBurnMark( flybyMedia_t &media, const runnerStage_t &stage ) {
 
 static bool RunnerExplosionSound( flybyMedia_t &media, const runnerStage_t &stage, int i, bool multiplayer ) {
 	const int voices = RunnerSoundVoices( stage.count[ 0 ], stage.count[ 1 ] );
-	if ( !voices || ( voices > 1 && ( stage.delay[ 0 ] || stage.delay[ 1 ] ) ) ) {
+	if ( !voices ) {
 		return false;
 	}
 	// Outcast's huge explosion plays two simultaneous CHAN_AUTO samples.
@@ -56,7 +56,7 @@ static bool RunnerExplosionSound( flybyMedia_t &media, const runnerStage_t &stag
 						   media.sounds, media.work, media.output, media.owned ) ) {
 			return false;
 		}
-		RunnerSound( media.effects, stage, shader, voices > 1 );
+		RunnerSound( media.effects, stage, shader, j, voices );
 	}
 	return true;
 }
@@ -117,6 +117,132 @@ static bool RunnerWedgeRing( flybyMedia_t &media, const runnerStage_t &stage, in
 	fx += va( "end { size { box %g,%g,%g,%g,%g,%g } fade { box %g,%g } } } }\n", stage.lengthEnd[ 0 ],
 			  stage.sizeEnd[ 0 ], stage.nearEnd[ 0 ], stage.lengthEnd[ 1 ], stage.sizeEnd[ 1 ], stage.nearEnd[ 1 ],
 			  stage.fadeEnd[ 0 ], stage.fadeEnd[ 1 ] );
+	return true;
+}
+
+static bool RunnerExplosionParticle( flybyMedia_t &media, const runnerStage_t &stage, int i, idDict &images,
+									 bool multiplayer, const char *prefix ) {
+	idStr	   &fx = media.effects;
+	idStr		material[ 4 ];
+	const char *alternates[ 3 ] = { };
+	if ( stage.refCount > 4 ) {
+		return false;
+	}
+	for ( int j = 0; j < stage.refCount; ++j ) {
+		const idStr &ref = stage.refs[ j ];
+		material[ j ]	 = images.GetString( ref );
+		if ( material[ j ].IsEmpty( ) ) {
+			const idStr suffix = va( "%s_s%d_%d", prefix, i, j );
+			// steam_jet's snowpuff2 is additive despite its TGA source.
+			assetReference_t source;
+			const idStr		 member =
+				!ref.Icmp( "gfx/effects/rorangeShot" )
+					? idStr( "gfx/effects/rorange_shot.tga" )
+					: ref + ( stage.alpha || !media.assets.Find( ref + ".jpg", source ) ? ".tga" : ".jpg" );
+			if ( ref.Icmpn( "gfx/", 4 ) || !media.Image( suffix, member, stage.alpha ) ) {
+				return false;
+			}
+			material[ j ] = media.root + suffix;
+			images.Set( ref, material[ j ] );
+		}
+		if ( j ) {
+			alternates[ j - 1 ] = material[ j ].c_str( );
+		}
+	}
+	if ( stage.line ) {
+		RunnerLine( fx, stage, i, material[ 0 ], false, material + 1, multiplayer );
+	} else if ( stage.tail || stage.shake ) {
+		// ParseElasticity accepts bounce/intensity without enabling physics.
+		RotorPrimitive( fx, stage, i, material[ 0 ], multiplayer, NULL, alternates );
+	} else {
+		RunnerParticle( fx, stage, i, material[ 0 ], multiplayer, alternates, stage.oriented );
+	}
+	return true;
+}
+
+// The same twelve primitives ship at different paths. Preserve the authored
+// counts and delays per primitive, and choose each spark or chunk at birth.
+static bool FlybyExplosion( flybyMedia_t &media, const char *base, bool breakSound ) {
+	const char *member =
+		outputNamespace.academy ? "effects/explosions/fighter_explosion2.efx" : "effects/fighter_explosion2.efx";
+	runnerStage_t stages[ 12 ];
+	int			  count;
+	if ( !ReadRunnerGraph( media.assets, member, stages, count, media.work, true, false, true, false, false, true ) ||
+		 count != 12 || ( breakSound && !media.Audio( "_explode", "sound/weapons/tie_fighter/tieexplode.wav" ) ) ) {
+		return false;
+	}
+	idDict images;
+	media.effects = "effect effects/" + media.root + "_break\n{\nsize 1600\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.sound != ( i == 3 ) || stage.tail != ( i == 4 || i == 5 ) || stage.model != ( i == 7 ) ||
+			 stage.decal != ( i == 11 ) || stage.light || stage.line || stage.shake ) {
+			return false;
+		}
+		if ( stage.sound ) {
+			// The graph's AT-ST crash uses CHAN_LESS_ATTEN, independently
+			// of the breakable's explicit TIEexplode sample.
+			if ( !RunnerExplosionSound( media, stage, i, false ) ) {
+				return false;
+			}
+		} else if ( stage.model ) {
+			if ( !RunnerProbeLegs( base, media, stage, i, false ) ) {
+				return false;
+			}
+		} else if ( stage.decal ) {
+			if ( !RunnerBurnMark( media, stage ) ) {
+				return false;
+			}
+		} else if ( !RunnerExplosionParticle( media, stage, i, images, false, "" ) ) {
+			return false;
+		}
+	}
+	media.effects += "}\n";
+	return true;
+}
+
+static bool BomberEffects( flybyMedia_t &media ) {
+	static const char *const falling[] = { "sun2", "sun2" };
+	runnerStage_t			 stages[ 7 ];
+	int						 count;
+	if ( !media.Effect( "effects/ships/tiebomber_bomb_falling.efx", falling, 2 ) ||
+		 !media.Image( "_sun", "gfx/misc/sun.jpg" ) ||
+		 !ReadRunnerGraph( media.assets, "effects/ships/tiebomber_explosion2.efx", stages, count, media.work, true,
+						   false, false, false, true, false, true ) ||
+		 count != 7 ) {
+		return false;
+	}
+	const idStr &root = media.root;
+	idStr		&fx	  = media.effects;
+	fx += "effect effects/" + root +
+		  "_falling\n{\nsize 256\n"
+		  "emitter \"fall\" { count 50,50 duration 0.5,0.5\nsprite { duration 0.5,0.5 blend add material \"" +
+		  root +
+		  "_sun\"\nstart { velocity { point 100,0,200 } acceleration { point 0,0,-100 } rotate { box 0,1 } "
+		  "tint { line 0.02353,0,0.4667,0.03922,0,0.749 } size { point 16,16 } }\n"
+		  "motion { size { envelope linear } tint { envelope linear } fade { envelope linear } } "
+		  "end { tint { line 0.3098,0.549,1,0.2902,0.1686,1 } fade { point 0 } size { point 3,3 } }\n}\n}\n"
+		  "spawner \"core\" { count 1,1\nsprite { duration 0.5,0.5 blend add material \"" +
+		  root +
+		  "_sun\"\nstart { rotate { box 0,1 } size { point 20,20 } }\n"
+		  "motion { size { envelope linear } fade { envelope linear } } end { size { point 30,30 } fade { point 0.3 } "
+		  "}\n}\n}\n}\n";
+	idDict images;
+	fx += "effect effects/" + root + "_bomb\n{\nsize 720\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.oriented != ( i == 2 ) || stage.shake != ( i == 5 ) || stage.sound != ( i == 6 ) || stage.model ||
+			 stage.tail || stage.light ) {
+			return false;
+		}
+		// The oriented ring and the two concussion samples are separate
+		// even distributions. Neither fires the last birth at the endpoint.
+		if ( stage.sound ? !RunnerExplosionSound( media, stage, i, false )
+						 : !RunnerExplosionParticle( media, stage, i, images, false, "_bomb" ) ) {
+			return false;
+		}
+	}
+	fx += "}\n";
 	return true;
 }
 
@@ -188,39 +314,8 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 			continue;
 		}
 
-		idStr		material[ 4 ];
-		const char *alternates[ 3 ] = { };
-		if ( stage.refCount > 4 ) {
+		if ( !RunnerExplosionParticle( media, stage, i, images, multiplayer, "" ) ) {
 			return false;
-		}
-		for ( int j = 0; j < stage.refCount; ++j ) {
-			const idStr &ref = stage.refs[ j ];
-			material[ j ]	 = images.GetString( ref );
-			if ( material[ j ].IsEmpty( ) ) {
-				const idStr suffix = va( "_s%d_%d", i, j );
-				// steam_jet's snowpuff2 is additive despite its TGA source.
-				assetReference_t source;
-				const idStr		 member =
-					!ref.Icmp( "gfx/effects/rorangeShot" )
-						? idStr( "gfx/effects/rorange_shot.tga" )
-						: ref + ( stage.alpha || !assets.Find( ref + ".jpg", source ) ? ".tga" : ".jpg" );
-				if ( ref.Icmpn( "gfx/", 4 ) || !media.Image( suffix, member, stage.alpha ) ) {
-					return false;
-				}
-				material[ j ] = root + suffix;
-				images.Set( ref, material[ j ] );
-			}
-			if ( j ) {
-				alternates[ j - 1 ] = material[ j ].c_str( );
-			}
-		}
-		if ( stage.line ) {
-			RunnerLine( fx, stage, i, material[ 0 ], false, material + 1, multiplayer );
-		} else if ( stage.tail || stage.shake ) {
-			// ParseElasticity accepts bounce/intensity without enabling physics.
-			RotorPrimitive( fx, stage, i, material[ 0 ], multiplayer, NULL, alternates );
-		} else {
-			RunnerParticle( fx, stage, i, material[ 0 ], multiplayer, alternates );
 		}
 	}
 	fx += "}\n";
