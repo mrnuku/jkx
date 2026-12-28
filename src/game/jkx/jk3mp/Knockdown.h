@@ -3,7 +3,7 @@
 
 #include "../mp/ForcePowers.h"
 #include "../mp/Roll.h"
-#include "../movement/Recovery.h"
+#include "../jk3/movement/Recovery.h"
 
 namespace jkx {
 // A roll always owns both channels. The existing per-move snapshot bit

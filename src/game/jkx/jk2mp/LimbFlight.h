@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "LimbTrajectory.h"
+#include "../mp/LimbTrajectory.h"
 #include "../entity/LimbMotion.h"
 #include "../entity/ItemMotion.h"
 #include "../entity/ObjectMotion.h"
@@ -217,7 +217,7 @@ inline void limbFlight_t::RunObjectJK2( idClip &clip ) {
 		trace_t support;
 		if ( clip.TraceBounds( support, worldOrigin, worldOrigin, bounds, MASK_SOLID, NULL ) ||
 			 clip.TraceBounds( support, worldOrigin, end, bounds, MASK_SOLID, NULL ) ) {
-			worldOrigin = support.endpos;
+			worldOrigin			   = support.endpos;
 			const int		number = support.c.entityNum;
 			const idEntity *target = number >= 0 && number < ENTITYNUM_WORLD ? gameLocal.entities[ number ] : NULL;
 			if ( target && LimbImpactJK2MP( support.fraction, target->fl.takedamage ) ) {

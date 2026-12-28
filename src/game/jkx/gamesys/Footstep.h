@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../movement/Landing.h"
+#include "../jk3/movement/Landing.h"
 
 namespace jkx {
 extern idCVar cg_footsteps;

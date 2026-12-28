@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "SaberNPC.h"
+#include "../jk3/weapon/SaberNPC.h"
 #include "../jk3mp/SaberAttack.h"
 
 // PM_CanBackstab and PM_CheckEnemyPresence deliberately use the first

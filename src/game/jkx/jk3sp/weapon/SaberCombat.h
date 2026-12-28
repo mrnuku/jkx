@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 #include "../../jk3/weapon/SaberMoves.h"
-#include "../../movement/JumpAttack.h"
+#include "../../jk3/movement/JumpAttack.h"
 
 class idPlayer;
 

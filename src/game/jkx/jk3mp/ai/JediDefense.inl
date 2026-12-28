@@ -2,7 +2,7 @@
 #include "JediDefense.h"
 #include "../../movement/Wall.h"
 #include "../../weapon/SaberMissile.h"
-#include "../../weapon/SaberTraceSettings.h"
+#include "../SaberTraceSettings.h"
 #include "../../mp/SaberFacing.h"
 #include "../../ai/JediThreat.h"
 #include "../../ai/JediEvents.h"

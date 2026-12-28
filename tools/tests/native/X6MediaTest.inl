@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/gamesys/MapMedia.h"
+#include "../../../src/game/jkx/mp/MapMedia.h"
 
 static_assert( !jkx::RegisterAnnouncementMP( jkx::gameVariant_t::NONE, 1, true, true ) );
 static_assert( !jkx::RegisterAnnouncementMP( jkx::gameVariant_t::JK2SP, 35, false, false ) );

@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/vehicle/FighterPose.h"
+#include "src/game/jkx/jk3/vehicle/FighterPose.h"
 
 static_assert( jkx::InitialFighterPoseJK3( false ) == 0 );
 static_assert( jkx::InitialFighterPoseJK3( true ) == 2 );

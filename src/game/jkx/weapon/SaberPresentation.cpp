@@ -4,7 +4,7 @@
 #include "SaberSweep.h"
 #include "SaberMedia.h"
 #include "SaberOffense.h"
-#include "SaberProfile.h"
+#include "../jk3/weapon/SaberProfile.h"
 #include "SaberVisual.h"
 #include "SaberSuperBreak.h"
 #include "WeaponSaber.h"

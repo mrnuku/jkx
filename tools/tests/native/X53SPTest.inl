@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/ai/BeastTiming.h"
+#include "../../../src/game/jkx/jk3/ai/BeastTiming.h"
 
 static_assert( jkx::BeastRoarReadyJK3( true, 0, 0 ) );
 static_assert( !jkx::BeastRoarReadyJK3( true, 1, 15000 ) );

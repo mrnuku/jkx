@@ -82,7 +82,7 @@
 #include "../jk3mp/vehicle/RiderWeapon.h"
 #include "../jk3mp/RiderPose.h"
 #include "vehicle/EmplacedPolicy.h"
-#include "PosedTrace.h"
+#include "../jk3mp/PosedTrace.h"
 #include "SiegeBrush.h"
 #include "../jk3mp/Dispenser.h"
 #include "../jk3mp/ai/ArenaTurret.h"
@@ -115,7 +115,7 @@
 #include "../movement/Wall.h"
 #include "MovementSpeed.h"
 #include "../weapon/SaberOffense.h"
-#include "../weapon/SaberTraceSettings.h"
+#include "../jk3mp/SaberTraceSettings.h"
 #include "../jk2mp/KickFlip.h"
 #include "../jk2mp/ForcePowers.h"
 #include "HeldForce.h"
@@ -1758,7 +1758,7 @@ void jkxMultiplayerPlayer::ClearInstanceLimbsJK2MP( idEventQueue &queue ) {
 	}
 }
 
-#include "Grapple.inl"
+#include "../jk3mp/Grapple.inl"
 #include "../jk3mp/script/PlayerAnimation.inl"
 
 void jkxMultiplayerPlayer::SendInstanceStateMP( idPlayer &viewer ) {

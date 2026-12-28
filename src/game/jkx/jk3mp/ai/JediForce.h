@@ -2,7 +2,7 @@
 #pragma once
 
 #include "Jedi.h"
-#include "../../ai/JediRage.h"
+#include "../../jk3/ai/JediRage.h"
 #include "../../mp/MovementSpeed.h"
 
 namespace jkx {

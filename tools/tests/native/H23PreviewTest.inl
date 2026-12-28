@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/weapon/SaberPreview.h"
+#include "src/game/jkx/jk3/weapon/SaberPreview.h"
 
 static_assert( jkx::PreviewYawJK3( 180, 25, 50 ) == 180.5f && jkx::PreviewYawJK3( 180, 7210, 20 ) == 540.5f );
 static_assert( jkx::PreviewYawJK3( 90, 8000, 0 ) == 90 );

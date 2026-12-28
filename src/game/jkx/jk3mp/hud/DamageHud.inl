@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "Radar.h"
-#include "../../vehicle/Damage.h"
+#include "../../jk3/vehicle/Damage.h"
 
 static void DamageLayerJK3MP( const jkxMount &mount, const char *key, float x, const idVec4 &color ) {
 	const char *image = mount.spawnArgs.GetString( key );

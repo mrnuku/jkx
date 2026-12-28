@@ -10,7 +10,7 @@
 #include "../../anim/Anim_Library.h"
 #include "../gamesys/Character.h"
 #include "../gamesys/Face.h"
-#include "../weapon/SaberPreview.h"
+#include "../jk3/weapon/SaberPreview.h"
 #include "MovementReset.h"
 #include "../weapon/SaberMoveController.h"
 

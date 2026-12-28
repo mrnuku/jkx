@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/hud/MenuTransition.h"
+#include "../../../src/game/jkx/jk3/hud/MenuTransition.h"
 
 constexpr bool CheckMenuTransitionsJK3( ) {
 	jkx::menuItemTransition_t character( 355, 84, 300, 340 );

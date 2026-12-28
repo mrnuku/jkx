@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/weapon/RocketIntercept.h"
+#include "../../../src/game/jkx/mp/RocketIntercept.h"
 
 static_assert( jkx::RocketBodyTraceMP( jkx::gameVariant_t::JK2MP, true, false ) );
 static_assert( jkx::RocketBodyTraceMP( jkx::gameVariant_t::JK2MP, false, true ) );

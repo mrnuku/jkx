@@ -2,7 +2,7 @@
 #pragma once
 
 #include "../../ai/DroidPain.h"
-#include "../../ai/BeastTiming.h"
+#include "../../jk3/ai/BeastTiming.h"
 
 namespace jkx {
 

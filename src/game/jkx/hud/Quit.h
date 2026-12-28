@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "Leave.h"
+#include "../mp/hud/Leave.h"
 
 namespace jkx {
 // Reserve the first twelve focus IDs for the pause toolbar, including

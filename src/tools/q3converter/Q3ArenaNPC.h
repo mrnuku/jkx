@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../game/jkx/ai/Cultist.h"
+#include "../../game/jkx/jk3/ai/Cultist.h"
 #include "Q3Entities.h"
 #include "Q3Infantry.h"
 

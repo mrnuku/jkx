@@ -2,7 +2,7 @@
 #pragma once
 
 #include "PlayerSetup.h"
-#include "../hud/MenuTransition.h"
+#include "../jk3/hud/MenuTransition.h"
 #include "NameField.h"
 #include "../jk3/CharacterMenu.h"
 

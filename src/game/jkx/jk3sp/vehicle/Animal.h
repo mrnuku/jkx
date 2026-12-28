@@ -1,8 +1,8 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../vehicle/Movement.h"
-#include "../../vehicle/AnimalGait.h"
+#include "../../jk3/vehicle/Movement.h"
+#include "../../jk3/vehicle/AnimalGait.h"
 
 namespace jkx {
 enum class animalExit_t {

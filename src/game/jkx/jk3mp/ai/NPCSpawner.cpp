@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
-#include "../../ai/Cultist.h"
+#include "../../jk3/ai/Cultist.h"
 #include "../../ai/FullName.h"
 #include "NPCSpawner.h"
 #include "NPCSpawn.h"

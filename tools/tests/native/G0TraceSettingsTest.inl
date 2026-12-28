@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/weapon/SaberTraceSettings.h"
+#include "../../../src/game/jkx/jk3mp/SaberTraceSettings.h"
 #include "../../../src/game/jkx/mp/SaberFacing.h"
 
 static_assert( jkx::SaberWidthJK3MP( 3, 5, true, true, 3, false ) == 2.0f );

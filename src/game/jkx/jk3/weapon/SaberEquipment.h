@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../../weapon/SaberProfile.h"
-#include "../../weapon/HiltAttack.h"
+#include "SaberProfile.h"
+#include "HiltAttack.h"
 
 namespace jkx {
 inline bool ManualBladeOffJK3( const idDict &def, int zeroBasedBlade ) {

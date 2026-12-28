@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/hud/ControlBinding.h"
-#include "src/game/jkx/hud/MenuTransition.h"
+#include "src/game/jkx/jk3/hud/MenuTransition.h"
 
 namespace {
 constexpr bool ControlBarXL( ) {

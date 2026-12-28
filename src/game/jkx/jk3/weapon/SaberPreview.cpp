@@ -1,14 +1,14 @@
 // Copyright (C) 2026 JKX
-#include "../../Game_local.h"
+#include "../../../Game_local.h"
 #include "SaberPreview.h"
-#include "../jk3sp/weapon/SaberMenu.h"
-#include "../sp/hud/Moves.h"
-#include "SaberMoveController.h"
-#include "../jk3/weapon/SaberEquipment.h"
-#include "SaberBlade.h"
+#include "../../jk3sp/weapon/SaberMenu.h"
+#include "../../sp/hud/Moves.h"
+#include "../../weapon/SaberMoveController.h"
+#include "SaberEquipment.h"
+#include "../../weapon/SaberBlade.h"
 #include "SaberMenuBlade.h"
-#include "SaberPickup.h"
-#include "SaberWrist.h"
+#include "../../weapon/SaberPickup.h"
+#include "../../weapon/SaberWrist.h"
 
 static idCVar g_showSaberPreview( "g_showSaberPreview", "0", CVAR_GAME | CVAR_INTEGER,
 								  "Academy Moves preview category (1-5)", 0, 5 );
@@ -21,12 +21,12 @@ struct previewSlot_t {
 	qhandle_t	beams[ 8 ][ jkx::SABER_BLADE_PARTS ];
 };
 
-idRenderWorld *scene;
-previewSlot_t  actor;
-previewSlot_t  hilts[ 2 ];
-idStr		   clip;
-int			   started;
-float		   cameraHeight;
+idRenderWorld	  *scene;
+previewSlot_t	   actor;
+previewSlot_t	   hilts[ 2 ];
+idStr			   clip;
+int				   started;
+float			   cameraHeight;
 bool			   testing;
 bool			   drewMenu;
 int				   previewCategory = -1;
@@ -169,7 +169,7 @@ void jkxSaberPreview::Clear( ) {
 	delete actor.pose;
 	actor = previewSlot_t( );
 	clip.Clear( );
-	testing = false;
+	testing			= false;
 	drewMenu		= false;
 	previewCategory = -1;
 	demonstration	= jkx::movePreview_t( );
@@ -196,7 +196,7 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 		}
 		previewCategory = moves ? category : -1;
 		clip			= animation;
-		started = Sys_Milliseconds( );
+		started			= Sys_Milliseconds( );
 		actor.pose->CycleAnim( ANIMCHANNEL_ALL, actor.pose->GetAnim( animation ), 0, 0 );
 		// Frame the initial pelvis once. Following it throughout a move
 		// would cancel the motion of the demonstration itself.
@@ -327,17 +327,17 @@ bool jkxSaberPreview::RenderLoadout( const idVec4 &rect, int category, const cha
 	}
 	// Both menus crop square model items. Preserve their projection and
 	// Item_Model_Paint's depth derived from the 0..20 G2 bounds.
-	renderView_t view	= { };
-	view.x				= rect.x;
-	view.y				= rect.y;
-	view.width			= Min( 640.0f - rect.x, rect.z + idMath::Ceil( primaryX ) );
-	view.height			= rect.w;
+	renderView_t view = { };
+	view.x			  = rect.x;
+	view.y			  = rect.y;
+	view.width		  = Min( 640.0f - rect.x, rect.z + idMath::Ceil( primaryX ) );
+	view.height		  = rect.w;
 	// Item_Model_Paint insets each square by one unit on each side.
 	// Extend the shared view during the popup's horizontal transition
 	// without moving the second hilt or changing either model's scale.
-	const float side	= rect.z - 2;
-	const float tangent = idMath::Tan( DEG2RAD( 37.5f ) );
-	view.fov_x			= RAD2DEG( 2 * idMath::ATan( tangent * view.width / side ) );
+	const float side		  = rect.z - 2;
+	const float tangent		  = idMath::Tan( DEG2RAD( 37.5f ) );
+	view.fov_x				  = RAD2DEG( 2 * idMath::ATan( tangent * view.width / side ) );
 	view.fov_y				  = RAD2DEG( 2 * idMath::ATan( tangent * rect.w / side ) );
 	const float viewportWidth = view.width;
 	if ( retained ) {

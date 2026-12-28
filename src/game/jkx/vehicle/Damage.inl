@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "Damage.h"
+#include "../jk3/vehicle/Damage.h"
 #include "../mp/Damage.h"
 #include "../jk3mp/vehicle/Damage.h"
 

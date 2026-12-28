@@ -2,7 +2,7 @@
 #include "../../../Game_local.h"
 #include "../Player.h"
 #include "HudState.h"
-#include "LocalTimer.h"
+#include "../../jk3mp/hud/LocalTimer.h"
 #include "../../jk3mp/Dispenser.h"
 
 jkxHudState::jkxHudState( const jkxMultiplayerPlayer &view ) {

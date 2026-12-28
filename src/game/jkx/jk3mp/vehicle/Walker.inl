@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "Walker.h"
-#include "../../vehicle/Movement.h"
+#include "../../jk3/vehicle/Movement.h"
 #include "../../vehicle/WalkerPose.h"
 
 void jkxMount::ProcessWalkerJK3MP( const rvVehiclePosition &seat ) {

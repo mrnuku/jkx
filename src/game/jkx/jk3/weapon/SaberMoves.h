@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../../movement/JumpAttack.h"
+#include "../movement/JumpAttack.h"
 #include "../../weapon/SaberMoveData.h"
 
 namespace jkx {

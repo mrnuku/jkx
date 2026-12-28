@@ -2,7 +2,7 @@
 // Academy uses the same modal input owner as the arena Force editor.
 // The two drafts are mutually exclusive. Escape and map shutdown discard both.
 #include "SaberMenu.h"
-#include "../weapon/SaberPreview.h"
+#include "../jk3/weapon/SaberPreview.h"
 
 static jkx::saberMenu_t saberDraft;
 static bool				editingSabers;

@@ -3,7 +3,7 @@
 #include "../../entity/SeveredLimb.h"
 #include "../../combat/HitRegion.h"
 #include "../entity/ScreenShake.h"
-#include "../../ai/BeastPolicy.h"
+#include "../../jk3/ai/BeastPolicy.h"
 #include "../../jk3/ai/Beast.h"
 #include "Throw.h"
 #include "../../combat/BoltRange.h"

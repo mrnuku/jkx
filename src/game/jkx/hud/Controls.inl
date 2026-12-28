@@ -219,7 +219,7 @@ static bool ControlSlider( const idStr &slot, float &fraction, bool press ) {
 }
 
 #include "../mp/hud/Proposal.inl"
-#include "PauseArena.inl"
+#include "../mp/hud/PauseArena.inl"
 
 // Menus_HandleOOBClick runs onClose, never onESC or its deferred video
 // action. A popup retains input even when its painted bounds are smaller.

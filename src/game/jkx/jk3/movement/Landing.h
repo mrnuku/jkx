@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../GameVariant.h"
+#include "../../GameVariant.h"
 
 namespace jkx {
 constexpr bool FootstepEffect( int level, bool terrain ) {

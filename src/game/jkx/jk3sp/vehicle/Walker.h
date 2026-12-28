@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../vehicle/Movement.h"
+#include "../../jk3/vehicle/Movement.h"
 
 namespace jkx {
 // Academy campaign stores ps.speed as an integer. Retain the fraction

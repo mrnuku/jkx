@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "Perception.h"
 
-#include "../../ai/BeastTiming.h"
+#include "../../jk3/ai/BeastTiming.h"
 
 namespace jkx {
 

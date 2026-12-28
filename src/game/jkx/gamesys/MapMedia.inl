@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "MapMedia.h"
+#include "../mp/MapMedia.h"
 
 namespace jkx {
 // These graphics have no owning map entity. Touch the native declarations

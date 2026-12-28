@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../../hud/MenuTransition.h"
+#include "../../jk3/hud/MenuTransition.h"
 
 class idUserInterface;
 

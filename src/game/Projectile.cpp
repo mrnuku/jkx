@@ -21,7 +21,7 @@
 #include "jkx/mp/DamageContact.h"
 #include "jkx/combat/Accuracy.inl"
 #include "jkx/weapon/WeaponSaber.h"
-#include "jkx/weapon/RocketIntercept.h"
+#include "jkx/mp/RocketIntercept.h"
 #include "jkx/jk3sp/ai/BobaDust.inl"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/Explosive.h"

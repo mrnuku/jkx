@@ -2,7 +2,7 @@
 #include "BobaFett.h"
 #include "../../ai/Suppression.h"
 #include "Jedi.h"
-#include "../../ai/JetPack.h"
+#include "../../jk3/ai/JetPack.h"
 #include "../../ai/JediPrediction.h"
 #include "../../ai/ClearPath.h"
 #include "../../ai/JediTactics.h"

@@ -1,9 +1,9 @@
 // Copyright (C) 2026 JKX
-#include "../../Game_local.h"
+#include "../../../Game_local.h"
 #include "Spawner.h"
-#include "Mount.h"
-#include "../sp/Spawn.h"
-#include "../jk3mp/vehicle/PilotTimeout.h"
+#include "../../vehicle/Mount.h"
+#include "../../sp/Spawn.h"
+#include "../../jk3mp/vehicle/PilotTimeout.h"
 
 static const idEventDef EV_CreateVehicle( "<createVehicleJK3MP>" );
 

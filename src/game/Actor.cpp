@@ -4522,7 +4522,7 @@ bool idActor::EnterVehicle ( idEntity* ent ) {
 
 #include "jkx/gamesys/Footstep.inl"
 
-#include "jkx/gamesys/BladeEffects.inl"
+#include "jkx/jk3/gamesys/BladeEffects.inl"
 
 // Academy CG_PlayerAnimEventDo samples the bolt at each event. The
 // particle burst stays in world space after the hand moves on.

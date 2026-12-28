@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/vehicle/Damage.h"
+#include "../../../src/game/jkx/jk3/vehicle/Damage.h"
 
 static_assert( !jkx::RechargeShieldJK3( 399, 400, 1, 100 ) );
 static_assert( jkx::RechargeShieldJK3( 400, 400, 1, 100 ) );

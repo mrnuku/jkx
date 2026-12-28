@@ -2,7 +2,7 @@
 #pragma once
 
 #include "../../jk3/vehicle/Fighter.h"
-#include "../../vehicle/FighterDeath.h"
+#include "../../jk3/vehicle/FighterDeath.h"
 
 namespace jkx {
 constexpr int fighterVersionJK3MP = 9;

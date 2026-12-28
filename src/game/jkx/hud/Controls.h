@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 #include "ControlBinding.h"
-#include "MenuTransition.h"
+#include "../jk3/hud/MenuTransition.h"
 #include "Quit.h"
 #include "Setup.h"
 #include "../sp/hud/Storage.h"

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "SaberMoveData.h"
+#include "../../weapon/SaberMoveData.h"
 
 namespace jkx {
 // Both Academy loaders accept attack names only. Numeric retail indices

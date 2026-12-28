@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/weapon/HiltAttack.h"
+#include "src/game/jkx/jk3/weapon/HiltAttack.h"
 #include <string.h>
 
 static_assert( jkx::HiltAttackChoiceJK3( -1, -1 ) == -1 );

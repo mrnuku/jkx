@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
-#include "../mp/PosedTrace.h"
+#include "../jk3mp/PosedTrace.h"
 #include "../mp/ArenaChat.h"
-#include "../vehicle/Volley.h"
+#include "../jk3/vehicle/Volley.h"
 #include "../jk3mp/SnapshotCull.h"
 #include "../mp/DuelContact.h"
 #include "../mp/hud/Pickup.h"

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../ai/BeastTiming.h"
+#include "../../jk3/ai/BeastTiming.h"
 #include "../../combat/HitRegion.h"
 
 namespace jkx {

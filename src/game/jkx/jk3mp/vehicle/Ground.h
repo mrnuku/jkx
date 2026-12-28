@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../vehicle/AnimalGait.h"
+#include "../../jk3/vehicle/AnimalGait.h"
 
 namespace jkx {
 constexpr int waterJumpDurationJK3MP = 2000;

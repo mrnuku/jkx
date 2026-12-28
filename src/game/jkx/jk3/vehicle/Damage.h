@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../mp/Armor.h"
+#include "../../mp/Armor.h"
 
 namespace jkx {
 // Both Update loops compare with lastShieldInc but never advance it.

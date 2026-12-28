@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "../../gamesys/Projection.h"
-#include "../../vehicle/Volley.h"
+#include "../../jk3/vehicle/Volley.h"
 
 // CG_DrawRotatePic rotates around the upper right corner, not the quad centre.
 static void RocketWedge( float x, float y, float size, int index, const idMaterial *material ) {

@@ -1043,7 +1043,7 @@ static_assert( !jkx::ReboardBlockedJK3( true, false, 999, 1000 ) );
 static_assert( !jkx::ReboardBlockedJK3( false, true, 999, 1000 ) );
 
 #include "src/game/jkx/jk3sp/force/Policy.h"
-#include "src/game/jkx/movement/Landing.h"
+#include "src/game/jkx/jk3/movement/Landing.h"
 static_assert( !jkx::FootstepEffect( 1, true ) && jkx::FootstepEffect( 2, true ) );
 static_assert( !jkx::FootstepEffect( 4, false ) );
 static_assert( !jkx::FootstepMark( 2, true ) && jkx::FootstepMark( 3, true ) );
@@ -2009,7 +2009,7 @@ static constexpr bool CheckScriptScaleJK3MP( ) {
 }
 
 static_assert( CheckScriptScaleJK3MP( ) );
-#include "src/game/jkx/ai/BeastTiming.h"
+#include "src/game/jkx/jk3/ai/BeastTiming.h"
 
 static_assert( jkx::RequestSaberJK3MP( true, true, false, false, true, true ) );
 static_assert( !jkx::RequestSaberJK3MP( true, true, false, true, false, false ) );
@@ -2098,7 +2098,7 @@ static_assert( jkx::HiltTimedMoveJK3( jkx::LS_ROLL_STAB ) );
 static_assert( !jkx::HiltTimedMoveJK3( jkx::LS_JUMPATTACK_CART_LEFT ) );
 static_assert( !jkx::HiltTimedMoveJK3( jkx::LS_TAUNTAUN_ATTACK_LEFT ) );
 static_assert( !jkx::HiltTimedMoveJK3( jkx::LS_DUAL_FB ) );
-#include "src/game/jkx/weapon/SaberProfile.h"
+#include "src/game/jkx/jk3/weapon/SaberProfile.h"
 static_assert( !jkx::ManualBladeOffJK3( 1, 0, true, false ) );
 static_assert( jkx::ManualBladeOffJK3( 0, 1, false, true ) );
 static_assert( !jkx::ManualBladeOffJK3( 1, 1, false, true ) );

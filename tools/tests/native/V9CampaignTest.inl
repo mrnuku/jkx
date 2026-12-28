@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/vehicle/FighterDeath.h"
+#include "../../../src/game/jkx/jk3/vehicle/FighterDeath.h"
 
 // The same hull can reach its deadline either still responsive or spiralling.
 static_assert( jkx::FighterHealthJK3SP( 100, 100, 50 ) == 100 );

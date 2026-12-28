@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "SaberProfile.h"
+#include "../jk3/weapon/SaberProfile.h"
 
 class idActor;
 class idEntity;

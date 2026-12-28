@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../hud/MenuTransition.h"
+#include "../../jk3/hud/MenuTransition.h"
 
 namespace jkx {
 // RB_SetGL2D advances ui.shader's 32-frame animMap at eight frames per

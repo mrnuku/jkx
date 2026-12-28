@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/jk3mp/vehicle/Walker.h"
-#include "src/game/jkx/vehicle/Movement.h"
+#include "src/game/jkx/jk3/vehicle/Movement.h"
 
 // AT-ST pilot, a single 60 Hz reference frame. The first throttle command
 // from rest cannot turn. Forward and reverse use the same yaw authority.

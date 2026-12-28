@@ -397,7 +397,7 @@ Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a f
 |---|---|---|---|
 | [vehicle/Emplaced.h](../../src/game/jkx/vehicle/Emplaced.h) | declaration | — | jkxEmplaced contract. Native registration in Emplaced.cpp:15 |
 | [vehicle/Mount.h](../../src/game/jkx/vehicle/Mount.h) | support | vehicle.speeder | VehicleGaugesJK3MP and ShieldDeadlineJK3MP getters Gauges.inl:102 DamageHud.inl:20 |
-| [vehicle/Spawner.h](../../src/game/jkx/vehicle/Spawner.h) | declaration | — | jkxVehicleSpawner contract. Native registration in Spawner.cpp:10 |
+| [vehicle/Spawner.h](../../src/game/jkx/jk3/vehicle/Spawner.h) | declaration | — | jkxVehicleSpawner contract. Native registration in Spawner.cpp:10 |
 | [vehicle/WeaponEmplaced.h](../../src/game/jkx/vehicle/WeaponEmplaced.h) | declaration | — | jkxWeaponEmplaced contract. Native registration in WeaponEmplaced.cpp:12 |
 
 ## weapon

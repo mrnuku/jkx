@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../GameVariant.h"
+#include "../../GameVariant.h"
 
 namespace jkx {
 constexpr int saberAltAttackPowerFB = 25;

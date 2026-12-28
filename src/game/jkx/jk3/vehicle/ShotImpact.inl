@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
-#include "../weapon/ThermalCylinder.h"
-#include "../weapon/ThermalShockwave.h"
+#include "../../weapon/ThermalCylinder.h"
+#include "../../weapon/ThermalShockwave.h"
 
 namespace jkx {
 static float VehicleSample( const idVec2 &bounds, idRandom &sample ) {

@@ -5,7 +5,7 @@
 #include "SaberMoveController.h"
 #include "../ai/NPC.h"
 #include "../sp/ai/JediCone.h"
-#include "SaberTraceSettings.h"
+#include "../jk3mp/SaberTraceSettings.h"
 #include "SaberEntry.h"
 #include "../jk3sp/Movement.h"
 #include "../jk3sp/ai/Mechanical.h"

@@ -2,7 +2,7 @@
 #include "../../../src/game/jkx/jk3sp/vehicle/Effects.h"
 #include "../../../src/game/jkx/jk3mp/vehicle/Effects.h"
 #include "../../../src/game/jkx/jk3mp/vehicle/Ground.h"
-#include "../../../src/game/jkx/vehicle/Hover.h"
+#include "../../../src/game/jkx/jk3/vehicle/Hover.h"
 #include "../../../src/game/jkx/jk3/vehicle/Fighter.h"
 #include "../../../src/renderer/EnvironmentTexGen.h"
 

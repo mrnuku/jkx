@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "../../weapon/SaberOffense.h"
 #include "RocketTrooper.h"
-#include "../../ai/JetPack.h"
+#include "../../jk3/ai/JetPack.h"
 #include "EffectLoop.h"
 #include "../../ai/ClearPath.h"
 

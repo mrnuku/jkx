@@ -2,7 +2,7 @@
 #pragma once
 #include <string.h>
 #include "../movement/Wall.h"
-#include "../movement/Recovery.h"
+#include "../jk3/movement/Recovery.h"
 
 // Academy SP PM_CheckJump, PM_SaberAttackForMovement and G_TryingCartwheel.
 namespace jkx {

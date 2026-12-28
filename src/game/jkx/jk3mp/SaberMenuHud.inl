@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "SaberMenu.h"
-#include "../weapon/SaberPreview.h"
+#include "../jk3/weapon/SaberPreview.h"
 
 namespace {
 void SaberFrameMP( const jkx::saberMenu_t &menu, bool dual, int focus, int over ) {

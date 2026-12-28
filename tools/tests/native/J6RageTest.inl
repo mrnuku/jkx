@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/ai/JediRage.h"
+#include "../../../src/game/jkx/jk3/ai/JediRage.h"
 #include "../../../src/game/jkx/jk3sp/ai/JediKnockdown.h"
 
 static_assert( !jkx::JediRageCandidate( 5, 1, 100, 0 ) );

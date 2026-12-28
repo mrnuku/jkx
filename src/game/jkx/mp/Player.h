@@ -20,7 +20,7 @@
 #include "Pose.h"
 #include "MovementSpeed.h"
 #include "DeathPose.h"
-#include "LimbFlight.h"
+#include "../jk2mp/LimbFlight.h"
 #include "Pain.h"
 #include "../jk3mp/Arm.h"
 #include "../jk3mp/GenericCommand.h"

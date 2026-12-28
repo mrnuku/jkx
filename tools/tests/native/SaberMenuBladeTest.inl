@@ -6,7 +6,7 @@ struct idStr {
 	}
 };
 
-#include "../../../src/game/jkx/weapon/SaberMenuBlade.h"
+#include "../../../src/game/jkx/jk3/weapon/SaberMenuBlade.h"
 
 static bool CheckSaberMenuBlade( ) {
 	const idVec3 x		= { -1, 0, 0 };

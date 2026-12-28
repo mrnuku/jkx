@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../mp/LimbFlight.h"
+#include "../jk2mp/LimbFlight.h"
 
 namespace jkx {
 enum hitLoc_t : int;

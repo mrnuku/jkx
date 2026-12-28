@@ -10,7 +10,7 @@ Various utility objects and functions.
 #include "Game_local.h"
 #include "mp/match/MatchDeadline.h"
 #include "jkx/entity/Push.h"
-#include "jkx/entity/StaticVisibility.h"
+#include "jkx/jk3/entity/StaticVisibility.h"
 #include "jkx/entity/Usable.h"
 #include "jkx/script/Association.h"
 #include "jkx/jk3mp/Siege.h"

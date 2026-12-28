@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/vehicle/Volley.h"
+#include "src/game/jkx/jk3/vehicle/Volley.h"
 #include "src/game/jkx/mp/RocketLock.h"
 
 // A world hit does not freeze a live clock. A later empty ray freezes it,

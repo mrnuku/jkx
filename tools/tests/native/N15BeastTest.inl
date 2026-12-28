@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/ai/BeastTiming.h"
+#include "../../../src/game/jkx/jk3/ai/BeastTiming.h"
 
 static_assert( jkx::BeastChargeRangeJK3( true, 270, 1 ) && jkx::BeastChargeRangeJK3( true, 430, 1 ) );
 static_assert( !jkx::BeastChargeRangeJK3( true, 431, 1 ) && !jkx::BeastChargeRangeJK3( false, 339, 2 ) );

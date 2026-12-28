@@ -10,7 +10,7 @@
 #include "../Game_local.h"
 #include "ClientEffect.h"
 #include "EffectLifetime.h"
-#include "../jkx/vehicle/ShotImpact.inl"
+#include "../jkx/jk3/vehicle/ShotImpact.inl"
 
 /*
 ===============================================================================

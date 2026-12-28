@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../../weapon/RollStab.h"
+#include "../../jk3/weapon/RollStab.h"
 
 namespace jkx {
 

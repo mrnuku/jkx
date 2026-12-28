@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/vehicle/Hull.h"
+#include "src/game/jkx/jk3mp/vehicle/Hull.h"
 
 // An unbanked 200 x 100 x 80 hull centered on Raven's original origin.
 static_assert( jkx::FighterExtentJK3MP( 200, 0, 0 ) == 100 );

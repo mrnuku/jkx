@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "SaberMoveData.h"
+#include "../../weapon/SaberMoveData.h"
 
 namespace jkx {
 // PM_WeaponLightsaber consumes the start before another AI button press can

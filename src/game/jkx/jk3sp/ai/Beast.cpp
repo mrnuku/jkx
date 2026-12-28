@@ -9,7 +9,7 @@
 #include "../../entity/SeveredLimb.h"
 #include "../../combat/HitRegion.h"
 #include "../../weapon/SpecialContact.h"
-#include "../../ai/BeastPolicy.h"
+#include "../../jk3/ai/BeastPolicy.h"
 #include "../../jk3/ai/Beast.h"
 #include "../../ai/Capture.h"
 #include "../../ai/AlertEvents.h"

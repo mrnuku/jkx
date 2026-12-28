@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "../../vehicle/Movement.h"
+#include "../../jk3/vehicle/Movement.h"
 
 namespace jkx {
 // PM_CheckWaterJump measures both probes from the original -24 hull origin.

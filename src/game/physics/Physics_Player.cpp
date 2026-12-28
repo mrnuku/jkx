@@ -12,7 +12,7 @@
 #include "../jkx/movement/Movement.h"
 #include "../jkx/movement/Direction.h"
 #include "../jkx/common/movement/Posture.h"
-#include "../jkx/movement/JumpAttack.inl"
+#include "../jkx/jk3/movement/JumpAttack.inl"
 #include "../jkx/mp/Player.h"
 #include "../jkx/movement/Impact.inl"
 

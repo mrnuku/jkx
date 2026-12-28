@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "src/game/jkx/vehicle/Hull.h"
+#include "src/game/jkx/jk3mp/vehicle/Hull.h"
 
 static_assert( jkx::GroundHullJK3MP( false, 128, 32, 32 ).radius == 16 );
 static_assert( jkx::GroundHullJK3MP( false, 80, 80, 272 ).radius == 40 );

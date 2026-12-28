@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
-#include "../../entity/Lightning.h"
+#include "../../jk3/entity/Lightning.h"
 #include "../../entity/WeatherPolicy.h"
 #include "Storm.h"
 #include "../../common/gamesys/WorldSound.h"

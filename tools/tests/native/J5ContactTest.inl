@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-#include "../../../src/game/jkx/weapon/SaberNPC.h"
+#include "../../../src/game/jkx/jk3/weapon/SaberNPC.h"
 
 static_assert( jkx::NPCSaberNextJK3MP( jkx::LS_S_T2B, false, jkx::LS_A_T2B, jkx::LS_READY ) == jkx::LS_A_T2B );
 static_assert( jkx::NPCSaberNextJK3MP( jkx::LS_A_T2B, false, jkx::LS_A_T2B, jkx::LS_R_T2B ) == jkx::LS_R_T2B );

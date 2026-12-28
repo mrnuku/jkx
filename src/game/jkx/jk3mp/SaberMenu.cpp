@@ -5,7 +5,7 @@
 #include "../jk3/Creation.h"
 #include "../jk3/weapon/HiltLabel.h"
 #include "../mp/PlayerSetup.h"
-#include "../weapon/SaberPreview.h"
+#include "../jk3/weapon/SaberPreview.h"
 #include "SaberHilts.h"
 #include "../mp/SaberLoadout.h"
 #include "../weapon/SaberMoveController.h"

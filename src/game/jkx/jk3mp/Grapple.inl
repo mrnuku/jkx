@@ -109,11 +109,11 @@ bool jkxMultiplayerPlayer::SetGrapplePoseMP( const char *clip, int extraTime ) {
 		}
 		weapon->nextAttackTime = gameLocal.time + duration;
 	}
-	grappleLife	 = predicted.life;
+	grappleLife		 = predicted.life;
 	grappleSubmitted = false;
-	grapplePose	 = pose;
-	grappleStart = gameLocal.time;
-	grappleUntil = grappleStart + duration;
+	grapplePose		 = pose;
+	grappleStart	 = gameLocal.time;
+	grappleUntil	 = grappleStart + duration;
 	SendGrappleMP( );
 	return true;
 }

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
-#include "LimbFlight.h"
+#include "../jk2mp/LimbFlight.h"
 
 // A frozen cut pose is a client effect. Never allocate a server entity
 // number on a network client or let cosmetic debris affect gameplay.

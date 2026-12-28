@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "../../Game_local.h"
 #include "LightningStrike.h"
-#include "../entity/Lightning.h"
+#include "../jk3/entity/Lightning.h"
 #include "../entity/Hazard.h"
 #include "../../mp/match/MatchDeadline.h"
 

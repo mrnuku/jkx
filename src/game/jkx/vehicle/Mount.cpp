@@ -6,7 +6,7 @@
 #include "Camera.h"
 #include "../gamesys/View.h"
 #include "../jk3mp/vehicle/Hyperspace.h"
-#include "Volley.h"
+#include "../jk3/vehicle/Volley.h"
 #include "../sp/camera/MatrixFocus.h"
 #include "../sp/camera/TimeView.h"
 #include "../mp/Player.h"
@@ -16,12 +16,12 @@
 #include "../common/gamesys/Animation.h"
 #include "../weapon/ForceSpeed.h"
 #include "../weapon/ForcePresentation.h"
-#include "FighterPose.h"
-#include "FighterDeath.h"
-#include "Hull.inl"
-#include "Hover.h"
+#include "../jk3/vehicle/FighterPose.h"
+#include "../jk3/vehicle/FighterDeath.h"
+#include "../jk3mp/vehicle/Hull.inl"
+#include "../jk3/vehicle/Hover.h"
 #include "../jk3/vehicle/Fighter.h"
-#include "AnimalGait.inl"
+#include "../jk3/vehicle/AnimalGait.inl"
 #include "WalkerPose.inl"
 #include "../movement/ImpactBrush.inl"
 #include "../sp/WeaponSelection.h"
@@ -1894,9 +1894,9 @@ void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity,
 
 #include "../jk3sp/vehicle/Fighter.inl"
 #include "../jk3mp/vehicle/Fighter.inl"
-#include "FighterPose.inl"
+#include "../jk3/vehicle/FighterPose.inl"
 #include "../jk3mp/vehicle/Hyperspace.inl"
-#include "Flight.inl"
+#include "../jk3/vehicle/Flight.inl"
 
 void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	if ( Fighter( ) ) {
@@ -2158,7 +2158,7 @@ void jkxMount::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( turboTime );
 }
 
-#include "Ordnance.inl"
+#include "../jk3/vehicle/Ordnance.inl"
 
 void jkxMount::UpdateWeapons( const rvVehiclePosition &seat ) {
 	idActor	  *pilot = seat.GetDriver( );

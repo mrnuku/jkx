@@ -1,7 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
-#include "../OutcastRandom.h"
+#include "../../OutcastRandom.h"
 
 namespace jkx {
 // Boba_FlyStop in both Academy modes and RT_FlyStop in the campaign.

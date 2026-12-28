@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "JumpAttack.h"
-#include "../weapon/WeaponSaber.h"
+#include "../../weapon/WeaponSaber.h"
 
 namespace jkx {
 // The clip's local minimum records PMF_FIX_MINS without a new save or wire

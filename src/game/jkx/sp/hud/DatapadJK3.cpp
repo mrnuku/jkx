@@ -4,7 +4,7 @@
 #include "MenuFocus.h"
 
 #include "Moves.h"
-#include "../../weapon/SaberPreview.h"
+#include "../../jk3/weapon/SaberPreview.h"
 
 // Academy ui/datapad*.menu uses the Outcast inventory slot for Moves.
 bool jkxDatapad::ClickJK3( int x, int y, int &selected, int &delta ) {

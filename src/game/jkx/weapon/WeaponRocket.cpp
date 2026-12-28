@@ -3,7 +3,7 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponRocket.h"
-#include "RocketIntercept.h"
+#include "../mp/RocketIntercept.h"
 #include "../mp/RocketLock.h"
 #include "../entity/WeaponShooterPolicy.h"
 #include "../sp/weapon/RocketLock.h"

@@ -5,8 +5,8 @@
 #include "src/game/jkx/jk3sp/vehicle/Animal.h"
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 #include "src/game/jkx/vehicle/Camera.h"
-#include "src/game/jkx/vehicle/Hull.h"
-#include "src/game/jkx/vehicle/Volley.h"
+#include "src/game/jkx/jk3mp/vehicle/Hull.h"
+#include "src/game/jkx/jk3/vehicle/Volley.h"
 #include "src/game/jkx/gamesys/View.h"
 
 namespace {

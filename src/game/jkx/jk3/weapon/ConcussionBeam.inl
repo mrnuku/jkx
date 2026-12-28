@@ -6,7 +6,7 @@ static bool ConcussionBeam( bool arena, const idVec3 &start, const idVec3 &end, 
 	if ( g_perfTest_weaponNoFX.GetBool( ) || start == end || !gameLocal.GetLocalPlayer( ) ) {
 		return true;
 	}
-	const idDecl *beam = declManager->FindType( DECL_EFFECT, "effects/jk3/concussion_beam", false );
+	const idDecl *beam	   = declManager->FindType( DECL_EFFECT, "effects/jk3/concussion_beam", false );
 	const char	 *ringName = arena ? "effects/jk3/concussion_ring_mp" : "effects/jk3/concussion_ring";
 	const idDecl *ring	   = declManager->FindType( DECL_EFFECT, ringName, false );
 	if ( !beam || !ring ) {

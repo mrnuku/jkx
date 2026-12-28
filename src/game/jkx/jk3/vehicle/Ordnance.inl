@@ -1,8 +1,8 @@
 // Copyright (C) 2026 JKX
 #include "Volley.h"
-#include "../weapon/WeaponRocket.h"
-#include "../weapon/BoltProjectile.h"
-#include "../weapon/SaberBlade.h"
+#include "../../weapon/WeaponRocket.h"
+#include "../../weapon/BoltProjectile.h"
+#include "../../weapon/SaberBlade.h"
 
 static idVec3 VehicleShotOriginJK3( const jkxMount &ride ) {
 	// WriteCampaignVehicles translates Raven's actor origin to Q4's foot plane.

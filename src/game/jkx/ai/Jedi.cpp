@@ -60,7 +60,7 @@
 #include "../jk3/weapon/SaberEquipment.h"
 #include "JediJump.h"
 #include "JediPrediction.h"
-#include "JediRage.h"
+#include "../jk3/ai/JediRage.h"
 #include "../jk3sp/ai/JediKnockdown.h"
 #include "JediMotion.h"
 #include "Capture.h"
