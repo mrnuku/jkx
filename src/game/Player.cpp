@@ -2605,7 +2605,12 @@ void idPlayer::ApplyCharacterSkin( ) {
 	SetColor( spawnArgs.GetVector( "char_color", "255 255 255" ) / 255.0f );
 }
 
+#include "jkx/jk2sp/vehicle/XWing.inl"
+
 void idPlayer::Init( void ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "xWingId" ) ) {
+		jkx::LeaveXWingJK2SP( *this, false );
+	}
 	frameDamage	   = 0;
 	frameDamageDef = NULL;
 	frameDamageEvent = false;
@@ -10463,6 +10468,14 @@ void idPlayer::UpdateWeapon( void ) {
 	if ( health <= 0 ) {
 		return;
 	}
+	if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "xWingId" ) ) {
+		StopFiring( );
+		if ( weapon && !weapon->IsHidden( ) ) {
+			weapon->Hide( );
+		}
+		jkx::FireXWingJK2SP( *this, usercmd.buttons );
+		return;
+	}
 	if ( IsType( jkxMultiplayerPlayer::Type ) && static_cast<jkxMultiplayerPlayer *>( this )->SuppressHandWeapon( ) ) {
 		StopFiring( );
 		return;
@@ -12874,6 +12887,25 @@ void idPlayer::UpdateViewAngles( void ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->SaberAnglesMP( previous );
 	}
 	UpdateBenchmarkViewSweep();
+	if ( !vrAim && !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2 && spawnArgs.FindKey( "xWingId" ) ) {
+		// ClientThink adds drift before PM_ScaleUcmd caps the two axes.
+		const int yaw = int( idMath::AngleNormalize180( viewAngles.yaw - idMath::Floor( previous.yaw ) ) );
+		if ( physicsObj.HasGroundContacts( ) || physicsObj.GetLinearVelocity( ).LengthSqr( ) == 0 ) {
+			usercmd.rightmove = 0;
+			viewAngles.yaw	  = previous.yaw;
+			viewAngles.pitch  = idMath::AngleNormalize180( deltaViewAngles.pitch );
+		} else {
+			usercmd.rightmove =
+				jkx::XWingSlideJK2SP( usercmd.rightmove, int( idMath::Floor( yaw / 120.0f * -127.0f ) ) );
+			if ( yaw > 1 || yaw < -1 ) {
+				viewAngles.yaw = previous.yaw + ( yaw > 0 ? 1 : -1 );
+			}
+		}
+		const int pitch = int( viewAngles.pitch - idMath::Floor( previous.pitch ) );
+		if ( pitch > 1 || pitch < -1 ) {
+			viewAngles.pitch = previous.pitch + ( pitch > 0 ? 1 : -1 );
+		}
+	}
 
 	if ( UsesJediMovementBounds( ) ) {
 		jkx::RecordSightTurn( *this, previous, viewAngles );
@@ -13687,6 +13719,9 @@ idPlayer::EnterVehicle
 ==============
 */
 bool idPlayer::EnterVehicle( idEntity* vehicle ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "xWingId" ) ) {
+		return false;
+	}
 	// openQ4 VR: the seat keeps its own facing, since binding to the vehicle
 	// rewrites deltaViewAngles from the bind joint, which a seat never uses
 	const float facing = deltaViewAngles.yaw;
@@ -15432,11 +15467,11 @@ void idPlayer::Move( void ) {
 		networkPlayer->BeginMove( physicsObj, moveInput );
 	}
 	bool	   landingRoll = false;
-	const bool rollAllowed = campaign && !movementLocked && ( !interrupted || soulCal ) &&
-							 !jkxWeaponSaber::RestrictsMovement( *this, "no_rolls" ) && pm_thirdPerson.GetBool( ) &&
-							 !zoomed && !noclip && !spectating && health > 0 && !IsInVehicle( ) &&
-							 !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL && privateCameraView == NULL &&
-							 !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
+	const bool rollAllowed = campaign && !spawnArgs.FindKey( "xWingId" ) && !movementLocked &&
+							 ( !interrupted || soulCal ) && !jkxWeaponSaber::RestrictsMovement( *this, "no_rolls" ) &&
+							 pm_thirdPerson.GetBool( ) && !zoomed && !noclip && !spectating && health > 0 &&
+							 !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
+							 privateCameraView == NULL && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
 							 !spawnArgs.GetBool( "script_player_locked" ) && ( !torsoAnim.Disabled( ) || soulCal );
 	if ( campaign ) {
 		if ( !rollAllowed ) {
@@ -16286,6 +16321,9 @@ Called every tic for each player
 ==============
 */
 void idPlayer::Think( void ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "xWingId" ) && ( noclip || !jkx::XWingModelJK2SP( *this ) ) ) {
+		jkx::LeaveXWingJK2SP( *this, true );
+	}
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
 		jkx::UpdatePlayerVoiceJK3SP( *this, false );
 	}
@@ -16907,6 +16945,11 @@ void idPlayer::Think( void ) {
 
 	const idVec3 triggerOrigin = GetPhysics( )->GetOrigin( );
 	Move();
+	if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "xWingId" ) ) {
+		if ( idEntity *ship = jkx::XWingModelJK2SP( *this ) ) {
+			jkx::PresentXWingJK2SP( *this, *ship );
+		}
+	}
 	if ( gameLocal.isMultiplayer ) {
 		ReportVRRoomScaleWalk();
 	}
@@ -17655,6 +17698,9 @@ idPlayer::Killed
 ==================
 */
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.FindKey( "xWingId" ) ) {
+		jkx::LeaveXWingJK2SP( *this, false );
+	}
 	if ( IsJK2ForceWorld( ) ) {
 		spawnArgs.Delete( "script_vampire" );
 		jkx::ClearForceInvincibleSP( spawnArgs );
@@ -22572,6 +22618,13 @@ void idPlayer::CalculateRenderView( void ) {
 				OffsetChaseCameraView( deathLook, g_chaseCameraRange.GetFloat(), g_chaseCameraHeight.GetFloat() );
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_DEATH;
+			} else if ( campaign && spawnArgs.FindKey( "xWingId" ) ) {
+				fov = 100.0f;
+				OffsetThirdPersonView( 0, 240, pm_thirdPersonHeight.GetFloat( ), true, true );
+				renderView->viewID = entityNumber + 1;
+				chasing			   = true;
+				SmoothenRenderView( false );
+				altViewKind = PRESENTATION_ALT_VIEW_THIRD_PERSON;
 			} else if ( pm_thirdPerson.GetBool( ) && IsInVehicle( ) ) {
 				// RAVEN BEGIN
 				// jnewquist: option to avoid clipping against world

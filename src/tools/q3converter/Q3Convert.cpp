@@ -1687,7 +1687,7 @@ struct destructionLinks_t {
 				// WriteEffectRunner exports these directly from the BSP. Keep script
 				// dependencies strict when the media pass resolves their EFX graphs.
 				if ( !entry && entities.Equal( *type, "fx_runner" ) && !idStr::Icmp( key, "targetname" ) ) {
-					const entityString_t *file = entities.Find( i, "fxFile" );
+					const entityString_t *file = entities.EffectRunnerFile( i, false );
 					if ( file && file->length ) {
 						runners.requiredEffects.Append( i );
 						continue;

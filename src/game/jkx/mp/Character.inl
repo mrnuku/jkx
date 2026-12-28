@@ -254,6 +254,7 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	// Re-resolve the current userinfo at the safe point. A newer choice replaces
 	// the previous one, and reconnects never inherit a slot-indexed request.
 	const bool alreadyQueued		 = queuedModel;
+	const bool wasDeferred			 = deferredModel;
 	deferredModel					 = false;
 	queuedModel						 = false;
 	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
@@ -320,22 +321,49 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 	}
 	const bool remote	= gameLocal.isClient && !gameLocal.isServer && !IsLocalClient( ) && !IsSpectatedClient( ) &&
 						  entityNumber != gameLocal.GetDemoFollowClient( );
+	const bool teams	= gameLocal.IsTeamGame( );
 	const bool canDefer = !loadNow && !rosterBot && health > 0 && !spectating && cg_deferPlayers.GetBool( ) &&
 						  gameLocal.GameState( ) == GAMESTATE_ACTIVE && !cvarSystem->GetCVarBool( "com_makingBuild" ) &&
-						  jkx::MayDeferModelMP( remote, forceReload, jkx::SiegeJK3MP( ),
-												!gameLocal.IsTeamGame( ) || ( teamSkin && modelTeam == team ) );
+						  jkx::MayDeferModelMP( remote, forceReload, siege, !teams || teamSkin );
 	idStr	   name;
 	idStr	   voiceName;
 	idStr	   skinName;
 	idVec3	   tint( 1, 1, 1 );
-	if ( useRoster || !academy ||
-		 !PlayerAppearanceJK3MP( info ? *info : spawnArgs, request, teamSkin, name, voiceName, skinName, tint ) ) {
+	const bool appearance =
+		!useRoster && academy &&
+		PlayerAppearanceJK3MP( info ? *info : spawnArgs, request, teamSkin, name, voiceName, skinName, tint );
+	jkxMultiplayerPlayer *donor = NULL;
+	if ( canDefer ) {
+		// CG_SetDeferredClientInfo can select this slot's previous appearance.
+		// Team meshes bake the color in. Modular Jedi keep a separate parts skin.
+		const char *requestedSkin = skinName.c_str( ) + ( skinName.Last( '/' ) + 1 );
+		for ( int i = 0; i < gameLocal.numClients; ++i ) {
+			idPlayer *actor = gameLocal.GetClientByNum( i );
+			if ( !actor || !actor->IsType( jkxMultiplayerPlayer::Type ) ) {
+				continue;
+			}
+			jkxMultiplayerPlayer *candidate = static_cast<jkxMultiplayerPlayer *>( actor );
+			const bool			  pending	= candidate == this ? wasDeferred : candidate->deferredModel;
+			// Compare the skin name, not the model family in its declaration path.
+			const char *skin	 = candidate->spawnArgs.GetString( "skin" );
+			const char *slash	 = strrchr( skin, '/' );
+			const bool	sameSkin = !idStr::Icmp( requestedSkin, slash ? slash + 1 : skin );
+			if ( candidate->modelVoiceDef.IsEmpty( ) || !candidate->GetAnimator( )->ModelDef( ) ||
+				 !jkx::DeferredDonorMP( academy, teams, pending,
+										candidate->team == team && candidate->modelTeam == team, sameSkin ) ) {
+				continue;
+			}
+			donor = candidate;
+			break;
+		}
+	}
+	if ( !appearance ) {
 		const char *skin = NULL;
 		const idStr body = useRoster ? idStr( identity ) : PlayerBodyMP( request, skin );
 		// An entityDef parse itself precaches its model and would defeat postponement.
 		const idDeclEntityDef *cached =
 			static_cast<const idDeclEntityDef *>( declManager->FindDeclWithoutParsing( DECL_ENTITYDEF, body, false ) );
-		if ( !canDefer || ( cached && cached->GetState( ) == DS_PARSED ) ) {
+		if ( !donor || ( cached && cached->GetState( ) == DS_PARSED ) ) {
 			const idDict *definition = gameLocal.FindEntityDefDict( body, false );
 			if ( !definition ) {
 				return;
@@ -362,13 +390,21 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 			tint.Set( 1, 1, 1 );
 		}
 	}
-	if ( canDefer && ( name.IsEmpty( ) || !ResidentModelMP( name, skinName ) ) ) {
+	if ( donor && ( name.IsEmpty( ) || !ResidentModelMP( name, skinName ) ) ) {
 		deferredModel = true;
 		queuedModel	  = alreadyQueued;
 		if ( d_predictionLog.GetBool( ) ) {
-			gameLocal.Printf( "JKX_MODEL_DEFER slot=%d current=%s\n", entityNumber, current->GetName( ) );
+			gameLocal.Printf( "JKX_MODEL_DEFER slot=%d current=%s donor=%d\n", entityNumber, current->GetName( ),
+							  donor->entityNumber );
 		}
-		return;
+		// Copy only identities, never another client's animator, weapon or
+		// transient power-up skin. Reuse this actor's ordinary pose transfer.
+		name	  = donor->GetAnimator( )->ModelDef( )->GetName( );
+		voiceName = donor->modelVoiceDef;
+		if ( academy ) {
+			skinName = donor->spawnArgs.GetString( "skin" );
+			tint	 = skinName.IsEmpty( ) ? idVec3( 1, 1, 1 ) : PlayerTintJK3MP( *info, teamSkin );
+		}
 	}
 	if ( loadNow && d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_MODEL_LOAD slot=%d\n", entityNumber );
@@ -390,9 +426,11 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 		!manageSkin || ( !idStr::Icmp( spawnArgs.GetString( "skin" ), parts ? parts->GetName( ) : "" ) &&
 						 spawnArgs.GetVector( "char_color", "255 255 255" ).Compare( tint * 255.0f, 0.001f ) );
 	if ( !idStr::Icmp( current->GetName( ), name ) && voice &&
+		 ( modelVoiceDef.IsEmpty( ) || !modelVoiceDef.Icmp( voiceName ) ) &&
 		 !idStr::Icmp( voice->GetString( "snd_death" ), spawnArgs.GetString( "snd_death" ) ) &&
 		 !idStr::Icmp( voice->GetString( "snd_gasp" ), spawnArgs.GetString( "snd_gasp" ) ) && sameSkin ) {
 		modelTeam = team;
+		modelVoiceDef = voiceName;
 		return;
 	}
 	const idDeclModelDef *next = PlayerRigMP( *current, name, academy );
@@ -401,8 +439,8 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 		// animator if the fallback assets themselves are unavailable.
 		gameLocal.Warning( "Unsupported multiplayer model %s, retrying Kyle", name.c_str( ) );
 		name  = idStr( academy ? "mp3bot_kyle_" : "mpbot_kyle_" ) + ( teamSkin ? teamSkin : "default" ) + "_model";
-		voice = gameLocal.FindEntityDefDict( academy ? "voice_player_bot_jk3_Kyle_Katarn" : "voice_player_bot_Kyle",
-											 false );
+		voiceName = academy ? "voice_player_bot_jk3_Kyle_Katarn" : "voice_player_bot_Kyle";
+		voice	  = gameLocal.FindEntityDefDict( voiceName, false );
 		next  = PlayerRigMP( *current, name, academy );
 		if ( !voice || !next ) {
 			return;
@@ -451,6 +489,7 @@ void jkxMultiplayerPlayer::SetupGameModelMP( bool forceReload, bool loadNow ) {
 		spawnArgs.Delete( "snd_gasp" );
 	}
 	RegisterPlayerVoiceMP( spawnArgs, *voice );
+	modelVoiceDef = voiceName;
 	if ( d_predictionLog.GetBool( ) ) {
 		if ( parts ) {
 			idVec3 currentTint;

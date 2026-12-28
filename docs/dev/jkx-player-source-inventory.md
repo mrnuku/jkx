@@ -2688,3 +2688,11 @@ Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks
 Changes in the shared MP player entry points only record or consume presentation history. The player decisions retain their existing owners, save fields and wire layout. See [the command and body checks](jkx-presentation-source-inventory.md#xl440-classic-list-controls-and-actor-feedback).
 
 Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.
+
+### XL441 Feeder scrolling and Outcast flight
+
+Outcast SP fly_xwing selects FLY_VEHICLE through the player, separate from NPC FLY_NORMAL. PilotXWingJK2SP owns entry, side-gun reserve, a generation-checked visual ship and exit. MovePlayer selects FlyMove before normal locomotion with command throttle, steering, friction and gravity below cruise. Native SlideMove retains hull collision. Camera, bank and main versus rocket requests follow the same pilot. The command cannot select Academy or MP. Check toggle, obstruction, water, weapon charge, camera, death and mid-flight reload. No fighter HUD or general vehicle parity claim. Compare 85f5846 PM_SetSpecialMoveValues, PM_FlyVehicleMove, ClientThink, G_PilotXWing and CG_Player. The JK3SP possession path remains independent.
+
+Outcast escort and player ship use the same unit-scale converted models/map_objects/ships/x_wing.lwo. The PK3 model path already belongs to native setup. Fighter and bomber effect bindings remain scene-specific. Check escort placement and missing-model rejection.
+
+Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.

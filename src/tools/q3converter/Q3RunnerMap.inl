@@ -7,7 +7,7 @@ static bool WriteEffectRunner( mapWriter_t &out, const mapSettings_t &settings, 
 	if ( ScriptOwnsRunner( mp, settings.scriptRunners, settings.scriptRunnerCount, i ) ) {
 		return true;
 	}
-	const entityString_t *file = entities.Find( i, "fxFile" );
+	const entityString_t *file = entities.EffectRunnerFile( i, mp );
 	if ( !file || !file->length ) {
 		// The scene media pass diagnoses missing fxFile before map output.
 		return true;
@@ -49,12 +49,15 @@ static bool WriteEffectRunner( mapWriter_t &out, const mapSettings_t &settings, 
 	}
 	out.Text( !mp || academy ? "\"mins\" \"-32 -32 -32\"\n\"maxs\" \"32 32 32\"\n"
 							 : "\"mins\" \"-8 -8 -8\"\n\"maxs\" \"8 8 8\"\n" );
+	if ( !WriteTargetValue( out, entities, file, "fxFile", false ) ) {
+		return false;
+	}
 	const char *const pairs[][ 2 ] = { { "classname", "source_classname" },
 									   { "targetname", "source_targetname" },
 									   { "target", "source_target" },
 									   { "target2", "source_target2" },
 									   { "fxTarget", "fxTarget" },
-									   { "fxFile", "fxFile" },
+
 									   { "delay", "delay" },
 									   { "random", "random" },
 									   { "splashDamage", "splashDamage" },

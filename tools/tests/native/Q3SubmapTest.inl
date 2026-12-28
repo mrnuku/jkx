@@ -179,11 +179,38 @@ static void TestSubmaps( ) {
 				   SubmapVector( parsed, 1, "angles", 5, 105, 7 ),
 			   "campaign offsets follow final field parsing while arena adjusts the first field before parsing" );
 		const entityString_t *enemy = parsed.LastField( 1, "enemy" );
-		Check( SubmapValue( parsed, 1, "target", arena ? "outside" : "local" ) &&
-				   SubmapValue( parsed, 1, "targetname", arena ? "red_flag" : "novalue" ) &&
+		Check( SubmapValue( parsed, 1, "target", "outside" ) && SubmapValue( parsed, 1, "targetname", "red_flag" ) &&
 				   SubmapValue( parsed, 1, "enemy", arena ? "1-local" : "local" ) && enemy &&
 				   parsed.Equal( *enemy, "outside" ),
 			   "arena prefixes first aliases only and resolves final parsed target fields" );
+	}
+	const idList<unsigned char> receivers =
+		SubmapBytes( "{ classname worldspawn } "
+					 "{ classname misc_bsp classname func_static model *9 model *1 spawnflags 1792 SPAWNFLAGS 512 } "
+					 "{ classname fx_runner fxFile \"env/first\" FXFILE \"env/last\" delay 100 delay 200 } "
+					 "{ classname fx_runner angle 0 angle 24 } "
+					 "{ classname fx_runner angles \"5 6 7\" }",
+					 true );
+	for ( bool arena : { false, true } ) {
+		submapTextFixture_t fields;
+		if ( !nested.Open( receivers.Ptr( ), receivers.Num( ) ) || !nestedEntities.Open( nested ) ||
+			 !AppendSubmapEntities( nestedEntities, first, 90, arena, 1, "", 3, fields, 2 ) ) {
+			Check( false, "submap parsed an overridden placement or inline model" );
+			continue;
+		}
+		const idList<unsigned char> result = EntityFixture( fields.data, fields.Length( ) + 1 );
+		bspView_t					view;
+		entityView_t				parsed;
+		Check( view.Open( result.Ptr( ), result.Num( ) ) && parsed.Open( view ) &&
+				   SubmapValue( parsed, 0, "classname", "func_static" ) && SubmapValue( parsed, 0, "model", "*3" ) &&
+				   SubmapValue( parsed, 0, "spawnflags", "512" ) && SubmapValue( parsed, 1, "delay", "100" ) &&
+				   SubmapValue( parsed, 1, "fxFile", arena ? "env/first" : "env/last" ),
+			   "child fields resolve before rebasing while G_SpawnString retains its first match" );
+		Check( SubmapVector( parsed, 1, "origin", 30, 40, 50 ) &&
+				   ( arena ? SubmapValue( parsed, 1, "angle", "90" ) : !parsed.Find( 1, "angle" ) ) &&
+				   SubmapValue( parsed, 2, "angle", arena ? "24" : "0" ) &&
+				   ( arena ? SubmapVector( parsed, 3, "angles", 5, 96, 7 ) : !parsed.Find( 3, "angle" ) ),
+			   "campaign runner retains UP or first scalar, arena runner consumes adjusted angles" );
 	}
 	const idList<unsigned char> sequence = SubmapBytes(
 		"{ classname worldspawn } { classname misc_bsp bspmodel excluded spawnflags 1792 } "

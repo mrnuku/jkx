@@ -1228,3 +1228,9 @@ Both arena variants keep original command time with the predicted gait. A fresh 
 Academy MP CG_BodyQueueCopy samples local ragdoll state at respawn. Capture the outgoing presentation before replacing the player. Require a matching spawn, life, arena, model, pose and copy time between death and transition. A skipped life or stale owner retains ordinary contact checks. No new snapshot fields. Check both snapshot orders and loss of visibility.
 
 Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.
+
+### XL441 Feeder scrolling and Outcast flight
+
+For cold remote MP model changes, SetupGameModelMP now borrows a compatible resident appearance and voice while retaining the recipient animator and weapon. Team donors must match side and skin. Outcast alone may reuse a deferred FFA donor. Load directly without a suitable donor. Check cold join, mismatched team skins, scoreboard flush and loaddefered in both titles. No new snapshot fields. The added flight path exits before multiplayer dispatch.
+
+Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.

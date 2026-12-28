@@ -608,7 +608,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			continue;
 		}
 		char file[ 512 ];
-		if ( !entities.CopyAssetPath( i, "fxFile", file, sizeof( file ) ) ) {
+		if ( !entities.CopyAssetValue( entities.EffectRunnerFile( i, multiplayer ), file, sizeof( file ) ) ) {
 			return false;
 		}
 		idStr path = file + ( idStr::Icmpn( file, "effects/", 8 ) == 0 ? 8 : 0 );

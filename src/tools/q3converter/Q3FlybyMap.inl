@@ -76,9 +76,11 @@ static bool WriteFlyby( mapWriter_t &out, const mapSettings_t &settings, int i, 
 	out.VectorKey( "origin", origin );
 	out.VectorKey( "mins", mins );
 	out.VectorKey( "maxs", maxs );
-	const char *stem = escort ? "_escort" : bomber ? "_bomber" : "_fighter";
-	TurretKey( out, settings, "model", "models/", stem, ".lwo" );
-	if ( !escort ) {
+	if ( escort ) {
+		out.Text( "\"model\" \"models/map_objects/ships/x_wing.lwo\"\n" );
+	} else {
+		const char *stem = bomber ? "_bomber" : "_fighter";
+		TurretKey( out, settings, "model", "models/", stem, ".lwo" );
 		TurretKey( out, settings, "def_flyby", "", stem, "_binding" );
 	}
 	for ( const flightBinding_t &flight : FLIGHT_BINDINGS ) {

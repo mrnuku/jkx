@@ -196,8 +196,7 @@ static bool ExportFlybyMedia( const entityView_t &entities, const char *base, co
 	}
 	if ( escort ) {
 		const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
-		const idStr				stem   = idStr( scene ) + "_escort";
-		if ( !ExportStaticMd3( base, "models/map_objects/ships/x_wing.md3", stem, &owned, NULL, &placed ) ) {
+		if ( !ExportStaticMd3( base, "models/map_objects/ships/x_wing.md3", NULL, &owned, NULL, &placed, true ) ) {
 			return false;
 		}
 		if ( !fighter && !bomber && !train ) {

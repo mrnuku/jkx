@@ -39,6 +39,12 @@ constexpr bool MayDeferModelMP( bool remote, bool forced, bool siege, bool teamC
 	return remote && !forced && !siege && teamCompatible;
 }
 
+// CG_SetDeferredClientInfo scans slots in order. Only Outcast's free-for-all
+// branch permits copying an appearance which is itself a placeholder.
+constexpr bool DeferredDonorMP( bool academy, bool teams, bool deferred, bool sameTeam, bool sameSkin ) {
+	return teams ? !deferred && sameTeam && sameSkin : !academy || !deferred;
+}
+
 // Both Svcmd_AddBot_f implementations require a named request, enabled
 // bots and an active local host. The first second belongs to level setup.
 constexpr bool DeferredBotLoadMP( bool listen, bool enabled, const char *name, int elapsed ) {

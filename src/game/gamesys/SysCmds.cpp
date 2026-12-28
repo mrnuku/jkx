@@ -5,6 +5,7 @@
 #include "../Game_local.h"
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/jk3sp/Grab.h"
+#include "../jkx/jk2sp/vehicle/XWing.h"
 #include "../jkx/sp/Score.h"
 #include "../jkx/sp/script/Score.h"
 #include "../jkx/jk3sp/script/Campaign.h"
@@ -1619,6 +1620,13 @@ void Cmd_Noclip_f( const idCmdArgs &args ) {
 	player->noclip = !player->noclip;
 
 	gameLocal.Printf( "%s", msg );
+}
+
+static void Cmd_PilotXWing_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player && !gameLocal.isMultiplayer && gameLocal.CheatsOk( ) ) {
+		jkx::PilotXWingJK2SP( *player );
+	}
 }
 
 /*
@@ -7731,6 +7739,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "undying",				Cmd_Undying_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"enables undying mode (take damage down to 1 health, but do not die)" );
 	cmdSystem->AddCommand( "notarget",				Cmd_Notarget_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"disables the player as a target" );
 	cmdSystem->AddCommand( "noclip",				Cmd_Noclip_f,				CMD_FL_GAME|CMD_FL_CHEAT,	"disables collision detection for the player" );
+	cmdSystem->AddCommand( "fly_xwing", Cmd_PilotXWing_f, CMD_FL_GAME | CMD_FL_CHEAT, "toggle Outcast X-wing flight" );
 	cmdSystem->AddCommand( "kill",					Cmd_Kill_f,					CMD_FL_GAME,				"kills the player" );
 	cmdSystem->AddCommand( "where",					Cmd_GetViewpos_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"prints the current view position" );
 	cmdSystem->AddCommand( "getviewpos",			Cmd_GetViewpos_f,			CMD_FL_GAME|CMD_FL_CHEAT,	"prints the current view position" );

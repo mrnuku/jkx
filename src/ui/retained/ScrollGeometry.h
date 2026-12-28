@@ -28,6 +28,8 @@ bool ScrollDragOffset(const ScrollGeometry&, double pointer, double grabFraction
     double& out) noexcept;
 // Page motion keeps one line of overlap where the viewport permits it. A supplied
 // step is one semantic pulse; repeat timing and source ownership stay in Input.
+bool ScrollRowOffset( const ScrollGeometry &g, ScrollStep step, double line, bool drag, double pointer,
+					  double &out ) noexcept;
 bool ScrollStepOffset(const ScrollGeometry&, ScrollStep, double line, double& out) noexcept;
 
 } // namespace openq4::ui

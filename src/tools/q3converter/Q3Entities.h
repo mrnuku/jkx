@@ -62,6 +62,14 @@ public:
 	const entityPair_t *Pair( int entity, int index ) const;
 	const char *StringData( const entityString_t &value ) const;
 	bool CopyString( const entityString_t &value, char *out, int capacity ) const;
+
+	// Campaign SP_fx_runner consumes the parsed field. Both arena games
+	// use G_SpawnString directly and therefore see the first assignment.
+	const entityString_t *EffectRunnerFile( int entity, bool multiplayer ) const {
+		return multiplayer ? Find( entity, "fxFile" ) : LastField( entity, "fxFile" );
+	}
+
+	bool CopyAssetValue( const entityString_t *value, char *out, int capacity ) const;
 	bool CopyAssetPath( int entity, const char *key, char *out, int capacity ) const;
 	bool Equal( const entityString_t &value, const char *text ) const;
 	// First matching key, like Raven G_SpawnString. Raw duplicate pairs survive.

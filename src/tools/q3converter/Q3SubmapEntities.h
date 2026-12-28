@@ -285,7 +285,7 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 		}
 	}
 	angles[ 1 ] += adjustYaw ? yaw : 0.0f;
-	const entityString_t *type = child.Find( index, "classname" );
+	const entityString_t *type = child.LastField( index, "classname" );
 	if ( !arena && type && child.Equal( *type, "misc_bsp" ) ) {
 		// SP_misc_bsp reads a nonzero scalar angle again after G_SpawnSubBSP
 		// has applied the parent's yaw. Vector angles keep the inherited yaw.
@@ -309,6 +309,13 @@ inline bool Transform( const entityView_t &child, int index, const float offset[
 	idStr::snPrintf( text, sizeof( text ), arena && adjustPos ? rounded : exact, pos[ 0 ], pos[ 1 ], pos[ 2 ] );
 	if ( !Field( out, "origin", text ) ) {
 		return false;
+	}
+	if ( !arena && type && child.Equal( *type, "fx_runner" ) ) {
+		// Academy SP_fx_runner calls G_SpawnAngleHack after the submap offsets
+		// are applied. It rereads the first scalar yaw verbatim, or faces up
+		// when absent. A generated angle would defeat that default.
+		const entityString_t *angle = child.Find( index, "angle" );
+		return !angle || Pair( out, "angle", 5, child.StringData( *angle ), angle->length );
 	}
 	if ( vectorAngles ) {
 		idStr::snPrintf( text, sizeof( text ), arena && adjustYaw ? rounded : exact, angles[ 0 ], angles[ 1 ],
@@ -345,7 +352,7 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 	char prefix[ 16 ];
 	idStr::snPrintf( prefix, sizeof( prefix ), "%d-", instance );
 	for ( int i = 1; i < child.Count( ); ++i ) {
-		const entityString_t *type	 = child.Find( i, "classname" );
+		const entityString_t *type	 = child.LastField( i, "classname" );
 		const bool			  nested = type && child.Equal( *type, "misc_bsp" );
 		if ( !arena || modes ) {
 			const submap::spawnFilter_t filter =
@@ -358,33 +365,42 @@ inline bool AppendSubmapEntities( const entityView_t &child, const float origin[
 			}
 			// ExpandSubmaps diagnoses skill-dependent geometry at the child's index.
 		}
+		if ( ( arena && nested ) || ( type && child.Equal( *type, "worldspawn" ) ) ) {
+			return false;
+		}
 		const entityRecord_t &record = *child.Entity( i );
 		if ( !submap::Text( output, "{\n", 2 ) ) {
 			return false;
 		}
-		// In MP AddSpawnField adjusts only the first matching variable.
-		// G_ParseField then writes target and targetname in source order.
-		// Keep their final assignment for first-match native target readers.
-		const entityString_t *target	  = arena ? child.LastField( i, "target" ) : NULL;
-		const entityString_t *name		  = arena ? child.LastField( i, "targetname" ) : NULL;
-		unsigned			  seenAliases = 0;
+		// G_ParseField writes the last assignment. Resolve it before rebasing
+		// an inline model or forwarding skill and target fields to readers
+		// which otherwise take the first match. In MP AddSpawnField still
+		// prefixes only the first target, even when that value is superseded.
+		const entityString_t *modelField = child.LastField( i, "model" );
+		const entityString_t *flags		 = child.LastField( i, "spawnflags" );
+		const entityString_t *target	 = child.LastField( i, "target" );
+		const entityString_t *name		 = child.LastField( i, "targetname" );
+		// SP reads the parsed fxFile. The arena handler asks G_SpawnString
+		// directly, like both handlers do for delay, random and splash.
+		const entityString_t *effect =
+			!arena && type && child.Equal( *type, "fx_runner" ) ? child.LastField( i, "fxFile" ) : NULL;
+		unsigned seenAliases = 0;
 		for ( int j = 0; j < record.pairCount; ++j ) {
 			const entityPair_t	 &pair = *child.Pair( i, j );
 			const entityString_t &key  = pair.key;
-			if ( child.Equal( key, "classname" ) &&
-				 ( ( arena && child.Equal( pair.value, "misc_bsp" ) ) || child.Equal( pair.value, "worldspawn" ) ) ) {
-				return false;
-			}
-			if ( child.Equal( key, "origin" ) || child.Equal( key, "angle" ) || child.Equal( key, "angles" ) ||
-				 child.Equal( key, "jkx_submap_team" ) ||
+			if ( ( child.Equal( key, "classname" ) && type != &pair.value ) || child.Equal( key, "origin" ) ||
+				 child.Equal( key, "angle" ) || child.Equal( key, "angles" ) || child.Equal( key, "jkx_submap_team" ) ||
 				 ( arena && ( child.Equal( key, "direction" ) || child.Equal( key, "BSPInstanceID" ) ) ) ) {
 				continue;
 			}
 			const unsigned alias	   = arena ? submap::Alias( child, key ) : 0;
 			const bool	   prefixAlias = alias && !( seenAliases & alias );
 			seenAliases |= alias;
-			if ( alias && ( ( child.Equal( key, "target" ) && target != &pair.value ) ||
-							( child.Equal( key, "targetname" ) && name != &pair.value ) ) ) {
+			if ( ( child.Equal( key, "target" ) && target != &pair.value ) ||
+				 ( child.Equal( key, "targetname" ) && name != &pair.value ) ||
+				 ( child.Equal( key, "spawnflags" ) && flags != &pair.value ) ||
+				 ( child.Equal( key, "model" ) && modelField != &pair.value ) ||
+				 ( effect && child.Equal( key, "fxFile" ) && effect != &pair.value ) ) {
 				continue;
 			}
 			const char *value  = child.StringData( pair.value );

@@ -67,6 +67,15 @@ struct Fixture {
 
 static void Layout( ) {
 	ScrollGeometry grip;
+	double		   destination = 0;
+	CHECK( MeasureScroll( { 100, 240, 0, 142, 16, true }, grip ) );
+	CHECK( ScrollRowOffset( grip, ScrollStep::PageForward, 24, false, 0, destination ) && destination == 96 );
+	CHECK( ScrollRowOffset( grip, ScrollStep::Start, 24, true, 71, destination ) && destination == 72 );
+	CHECK( ScrollRowOffset( grip, ScrollStep::End, 24, false, 0, destination ) && destination == 140 );
+	CHECK( ScrollStepOffset( grip, ScrollStep::PageForward, 24, destination ) && destination == 76 );
+	CHECK( MeasureScroll( { 100, 240, 140, 142, 16, true }, grip ) );
+	CHECK( ScrollRowOffset( grip, ScrollStep::LineBackward, 24, false, 0, destination ) && destination == 120 );
+	CHECK( !ScrollRowOffset( grip, ScrollStep::End, 0, false, 0, destination ) );
 	CHECK( MeasureScroll( { 176, 192, 8, 142, 16, true }, grip ) );
 	CHECK( grip.usable && grip.thumb == 16 && grip.position == 63 );
 	CHECK( MeasureScroll( { 176, 176, 0, 142, 16, true }, grip ) );

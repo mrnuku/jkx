@@ -733,6 +733,7 @@ private:
 	int				modelTeam		   = TEAM_NONE;
 	int				requestedModelTeam = TEAM_NONE;
 	idStr			forcedModelRequest;
+	idStr			modelVoiceDef;
 	int				deferredPlayerLoading = 0;
 	jkx::duelTeam_t replicatedDuelTeam	  = jkx::duelTeam_t::UNASSIGNED;
 	friend class jkxHudState;

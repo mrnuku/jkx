@@ -41,6 +41,54 @@ bool ScrollDragOffset(const ScrollGeometry& g, double pointer, double grab, doub
     out = (std::clamp(start,0.0,g.travel)/g.travel)*g.range;
     return true;
 }
+
+bool ScrollRowOffset( const ScrollGeometry &g, ScrollStep step, double line, bool drag, double pointer,
+					  double &out ) noexcept {
+	if ( !Geometry( g ) || !g.usable || !Extent( line ) || line == 0 ) {
+		return false;
+	}
+	// Raven's list boxes page by complete entries. RmlUi clips the last
+	// page at the content edge, so count that short final step on reversal.
+	const double last = std::ceil( g.range / line );
+	const double page = std::max( 1.0, std::floor( g.viewport / line ) );
+	if ( !Extent( last ) || !Extent( page ) ) {
+		return false;
+	}
+	double row = g.offset == g.range ? last : std::round( g.offset / line );
+	if ( drag ) {
+		// Scroll_ListBox_ThumbFunc centers the grip on the cursor.
+		if ( !std::isfinite( pointer ) ) {
+			return false;
+		}
+		const double start = std::clamp( pointer - g.thumb * 0.5, 0.0, g.travel );
+		row				   = std::floor( ( start / g.travel ) * last );
+	} else {
+		switch ( step ) {
+			case ScrollStep::Start:
+				row = 0;
+				break;
+			case ScrollStep::End:
+				row = last;
+				break;
+			case ScrollStep::LineBackward:
+				row--;
+				break;
+			case ScrollStep::LineForward:
+				row++;
+				break;
+			case ScrollStep::PageBackward:
+				row -= page;
+				break;
+			case ScrollStep::PageForward:
+				row += page;
+				break;
+			default:
+				return false;
+		}
+	}
+	out = row >= last ? g.range : std::max( 0.0, row ) * line;
+	return true;
+}
 bool ScrollStepOffset(const ScrollGeometry& g, ScrollStep step, double line, double& out) noexcept {
     if (!Geometry(g) || !Extent(line) || line == 0 || g.viewport <= 0) return false;
     double distance = line;

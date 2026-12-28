@@ -155,9 +155,9 @@ static void TestFlybyMap( const char *map, int first, bool academy, bool mp ) {
 	snprintf( binding, sizeof( binding ), "\"classname\" \"jk2_fixture_flight_%d\"", first + 3 );
 	const char *escort = strstr( map, binding );
 	Check( !academy && !mp ? escort && SwitchKey( escort, "\"source_script_targetname\" \"x_wing2\"" ) &&
-								 SwitchKey( escort, "\"model\" \"models/jk2/fixture_escort.lwo\"" ) &&
+								 SwitchKey( escort, "\"model\" \"models/map_objects/ships/x_wing.lwo\"" ) &&
 								 !SwitchKey( escort, "\"def_flyby\"" ) && !SwitchKey( escort, "\"def_flight\"" )
-						   : !escort && !strstr( map, "_escort.lwo" ),
+						   : !escort && !strstr( map, "models/map_objects/ships/x_wing.lwo" ),
 		   "passive Outcast escort lost its ROFF owner or acquired TIE behavior" );
 	const char *tag	 = "\"classname\" \"flyby\"";
 	const char *ship = strstr( map, tag );
@@ -973,7 +973,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		"{ classname misc_portal_camera origin \"1 2 3\" angle -2 targetname tunnel roll 30 spawnflags 2 }\n"
 		"{ classname misc_portal_surface origin \"1 4 5\" target tunnel wait 3 }\n"
 		"{ classname misc_portal_surface origin \"1 6 8\" }\n"
-		"{ classname fx_runner origin \"3 5 7\" fxFile env/small_fire targetname torch target tunnel target2 alarm "
+		"{ classname fx_runner origin \"3 5 7\" fxFile env/small_fire FXFILE env/final targetname torch target tunnel "
+		"target2 alarm "
 		"angles \"15 30 45\" fxTarget camera1 spawnflags 4 delay 80 random 15 splashDamage 7 splashRadius 18 soundSet "
 		"yavintorch_lp }\n"
 		"{ classname misc_skyportal origin \"4 9 2\" onlyfoghere 1 }\n"
@@ -1258,7 +1259,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		TestGhoulMap( map, sceneryEnd - 14, academy, mp );
 		TestFlybyMap( map, sceneryEnd - 11, academy, mp );
 		const char *runner = strstr( map, "\"classname\" \"arena_fx_runner\"" );
-		Check( mp ? ( runner && SwitchKey( runner, "\"fx_runner\" \"effects/fixture/torch\"" ) &&
+		Check( mp ? ( runner && SwitchKey( runner, "\"fxFile\" \"env/small_fire\"" ) &&
+					  SwitchKey( runner, "\"fx_runner\" \"effects/fixture/torch\"" ) &&
 					  SwitchKey( runner, academy ? "\"fx_choices\" \"18\"" : "\"fx_choices\" \"6\"" ) &&
 					  SwitchKey( runner, "\"source_target2\" \"alarm\"" ) && SwitchKey( runner, "\"random\" \"15\"" ) &&
 					  SwitchKey( runner, "\"splashDamage\" \"7\"" ) &&
@@ -1268,7 +1270,8 @@ static void TestMapVolumes( fixture_t &fixture ) {
 			   "MP runner lost variant aim, targets, timing, media, or sky visibility" );
 		const char *campaign = strstr( map, "\"classname\" \"fx_runner\"" );
 		Check( mp ? !campaign
-				  : campaign && SwitchKey( campaign, "\"source_angles\" \"-90 0 0\"" ) &&
+				  : campaign && SwitchKey( campaign, "\"fxFile\" \"env/final\"" ) &&
+						SwitchKey( campaign, "\"source_angles\" \"-90 0 0\"" ) &&
 						SwitchKey( campaign, "\"aim_origin\" \"1 2 3\"" ) &&
 						SwitchKey( campaign, "\"source_target2\" \"alarm\"" ) &&
 						SwitchKey( campaign, "\"snd_mid\" \"sound/test/torch\"" ) &&

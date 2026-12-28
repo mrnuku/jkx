@@ -3018,3 +3018,9 @@ Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks
 Changes in the shared MP player entry points only record or consume presentation history. The weapon decisions retain their existing owners, save fields and wire layout. See [the command and body checks](jkx-presentation-source-inventory.md#xl440-classic-list-controls-and-actor-feedback).
 
 Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.
+
+### XL441 Feeder scrolling and Outcast flight
+
+The pilot uses side-gun data and the existing walker projectile owner. See [Outcast flight](jkx-player-source-inventory.md#xl441-feeder-scrolling-and-outcast-flight).
+
+Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.

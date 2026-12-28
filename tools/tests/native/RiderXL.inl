@@ -1,4 +1,5 @@
 #include "src/game/jkx/ai/Flight.h"
+#include "src/game/jkx/jk2sp/vehicle/XWing.h"
 #include "src/game/jkx/jk3mp/vehicle/Impact.h"
 #include "src/game/jkx/jk3sp/vehicle/Animal.h"
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
@@ -83,3 +84,13 @@ static_assert( jkx::AnimalUseJK3SP( false, 601, 1 ) == jkx::animalExit_t::Dismou
 static_assert( jkx::AnimalUseJK3SP( false, 0, 0 ) == jkx::animalExit_t::Dismount );
 static_assert( jkx::SeatLeftOffsetJK3MP( jkx::StrafeOffsetJK3MP( 0, -1 ), false ) == 80 );
 static_assert( jkx::SeatLeftOffsetJK3MP( jkx::StrafeOffsetJK3MP( 0, -1 ), true ) == -80 );
+static_assert( !jkx::XWingCommandJK2SP( 0, -127, -127, true ).thrust );
+static_assert( jkx::XWingCommandJK2SP( 0, 0, 127, true ).speed == 10 );
+static_assert( jkx::XWingCommandJK2SP( 0, 127, 0, true ).gravity == 195 );
+static_assert( jkx::XWingCommandJK2SP( 797, 0, 0, false ).speed == 800 );
+static_assert( jkx::XWingCommandJK2SP( 800, -1, 0, false ).speed == 795 );
+static_assert( jkx::XWingCommandJK2SP( 801, -1, 0, false ).speed == 781 );
+static_assert( jkx::XWingCommandJK2SP( 2999, 127, 0, false ).speed == 3000 );
+static_assert( jkx::XWingCommandJK2SP( 1800, 0, 0, false ).gravity == 0 );
+static_assert( jkx::XWingSlideJK2SP( 60, 10 ) == 64 );
+static_assert( jkx::XWingSlideJK2SP( 40, -10 ) == 40 );

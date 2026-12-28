@@ -35,7 +35,7 @@ static bool ExpandSubmaps( const bspView_t &original, const unsigned char *origi
 			common->Warning( "jkxQ3Convert: reserved submap field on entity %d", i );
 			return false;
 		}
-		const entityString_t *type = parent.Find( i, "classname" );
+		const entityString_t *type = parent.LastField( i, "classname" );
 		if ( !type || !parent.Equal( *type, "misc_bsp" ) ) {
 			continue;
 		}

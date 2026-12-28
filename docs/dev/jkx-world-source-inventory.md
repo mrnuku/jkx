@@ -5577,3 +5577,13 @@ Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks
 Changes in the shared MP player entry points only record or consume presentation history. The world decisions retain their existing owners, save fields and wire layout. See [the command and body checks](jkx-presentation-source-inventory.md#xl440-classic-list-controls-and-actor-feedback).
 
 Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.
+
+### XL441 Feeder scrolling and Outcast flight
+
+In both games the campaign fx_runner consumes the last parsed fxFile, while arena G_SpawnString takes the first. The media graph, emitted map key and required ICARUS dependency must agree before the first pulse. CopyAssetValue preserves the existing slash normalization and rejection policy. Check duplicate case variants, first delay, sound and effect identity through a repeat. General scheduler and custom EFX coverage remain partial.
+
+Academy submap insertion selects final identity, model, flags and target fields. SP fx_runner uses upward default and the first scalar angle even at zero, with the last fxFile. MP takes the first fxFile and transformed facing. Both retain first delay. Test duplicate keys and child orientation. MergeSubmapGeometry still folds static child hulls into world collision. Conditional hull participation requires dmap, AAS and InhibitEntitySpawn to share instance filters. Check skill and team filtered routes, aliases and late join. No misc_bsp in the 57 surveyed Academy BSPs. Compare d71d53e G_SpawnSubBSPGEntityFromSpawnVars and HandleEntityAdjustment, plus both SP_fx_runner paths.
+
+Outcast escort and player ship use the same unit-scale converted models/map_objects/ships/x_wing.lwo. The PK3 model path already belongs to native setup. Fighter and bomber effect bindings remain scene-specific. Check escort placement and missing-model rejection. Native MD3 export yielded 1,459 vertices, 1,240 triangles and three materials.
+
+Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.

@@ -1478,3 +1478,9 @@ Release build, DLL 5399707EBFB9. The 215 retained model checks, 163 input checks
 Academy SP Rancor_Attack can back out of a close grab without a navigation goal. Select BOTH_WALKBACK1 for that request and retain walking on approach. SetCampaignGaitRate now reaches autonomous full-body in-place Rancor and Mine Monster loops. Keep scripted clips, Wampas, Howlers and root movement distinct. Check foot events 2 and 18 forward and 2 backward, audible cues and planted feet over 64 ms.
 
 Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.
+
+### XL441 Feeder scrolling and Outcast flight
+
+The new console command uses the existing SP cheat gate. Player initialization clears the old ship. See [Outcast flight](jkx-player-source-inventory.md#xl441-feeder-scrolling-and-outcast-flight).
+
+Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.

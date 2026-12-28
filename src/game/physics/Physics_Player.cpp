@@ -5,6 +5,7 @@
 #include "../bots/Bot.h"
 #include "StepSlide.h"
 #include "../jkx/sp/MovementSpeed.h"
+#include "../jkx/jk2sp/vehicle/XWing.h"
 #include "../jkx/sp/Snapshot.h"
 #include "../jkx/weapon/ForceSpeed.h"
 #include "../jkx/entity/TargetActions.h"
@@ -814,6 +815,50 @@ idPhysics_Player::FlyMove
 ===================
 */
 void idPhysics_Player::FlyMove( void ) {
+	if ( !gameLocal.isMultiplayer && self && self->GetGameTitle( ) == jkx::GAME_JK2 &&
+		 self->spawnArgs.FindKey( "xWingId" ) ) {
+		const jkx::xWingCommand_t control = jkx::XWingCommandJK2SP( self->spawnArgs.GetInt( "xWingSpeed" ),
+																	command.forwardmove, command.upmove, walking );
+		self->spawnArgs.SetInt( "xWingSpeed", control.speed );
+		playerSpeed			= control.speed;
+		command.forwardmove = control.thrust ? 127 : 0;
+		if ( !control.thrust ) {
+			command.upmove = command.rightmove = 0;
+		}
+		// PM_FlyVehicleMove retains sinking velocity below cruise. The
+		// vehicle drag term is additional to ground and water friction.
+		const float fall  = current.velocity.z;
+		const float speed = walking ? current.velocity.ToVec2( ).Length( ) : current.velocity.Length( );
+		if ( speed < 1.0f ) {
+			current.velocity.x = current.velocity.y = 0;
+		} else {
+			const bool	ground = walking && waterLevel <= WATERLEVEL_FEET &&
+								 !( groundMaterial && ( groundMaterial->GetSurfaceFlags( ) & SURF_SLICK ) );
+			const float friction =
+				jkx::TargetFrictionSP( jkx::GAME_JK2, self->spawnArgs.GetFloat( "target_friction", "6" ),
+									   ground && ( command.buttons & BUTTON_USE ) );
+			float drop = speed * PM_WATERFRICTION * waterLevel * frametime;
+			if ( !( current.movementFlags & PMF_TIME_KNOCKBACK ) ) {
+				drop += Max( speed, PM_STOPSPEED ) * friction * frametime * ( ground ? 2 : 1 );
+			}
+			current.velocity *= Max( speed - drop, 0.0f ) / speed;
+		}
+		if ( fall < 0 && ( walking || control.gravity ) ) {
+			current.velocity.z = walking ? 0.0f : fall;
+		}
+		idVec3 forward, right;
+		viewAngles.ToVectors( &forward, &right, NULL );
+		const float scale = CmdScale( command, true );
+		idVec3		wish  = scale * forward * command.forwardmove + scale * right * command.rightmove;
+		wish.z += scale * command.upmove;
+		const float length = wish.Normalize( );
+		Accelerate( wish, length, 100.0f );
+		const idVec3 gravity = gravityVector;
+		gravityVector		 = gravityNormal * control.gravity;
+		SlideMove( true, true, false, false );
+		gravityVector = gravity;
+		return;
+	}
 	if ( !gameLocal.isMultiplayer ) {
 		// PM_FlyMove, ordinary SP actor in zero gravity. Unlike a spectator,
 		// jump consumes its input even when there is no wall to push off.
@@ -2108,16 +2153,20 @@ void idPhysics_Player::MovePlayer( int msec ) {
 	// check for ground
 	idPhysics_Player::CheckGround( true );
 
+	const bool xWing = current.movementType == PM_NORMAL && !gameLocal.isMultiplayer && self &&
+					   self->GetGameTitle( ) == jkx::GAME_JK2 && self->spawnArgs.FindKey( "xWingId" );
 	// check if up against a ladder
 // RAVEN BEGIN
 // MrE: no ladders in MP
-	if ( !gameLocal.isMultiplayer ) {
+	if ( !gameLocal.isMultiplayer && !xWing ) {
 		idPhysics_Player::CheckLadder();
 	}
 // RAVEN END
 
 	// set clip model size
-	idPhysics_Player::CheckDuck();
+	if ( !xWing ) {
+		idPhysics_Player::CheckDuck( );
+	}
 
 // openQ4 BEGIN
 	// Swimming is its own gait. It has to be applied after CheckDuck, which would otherwise drop
@@ -2136,6 +2185,8 @@ void idPhysics_Player::MovePlayer( int msec ) {
 	if ( current.movementType == PM_DEAD ) {
 		// dead
 		idPhysics_Player::DeadMove();
+	} else if ( xWing ) {
+		FlyMove( );
 	} else if ( JetpackActiveJK3MP( ) ) {
 		JetpackMoveJK3MP( );
 	} else if ( ClassicGrapplePulling( ) ) {

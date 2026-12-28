@@ -169,9 +169,15 @@ bool ScrollbarView::ApplyCommands(Interaction& interaction) {
         if(e.readback.geometryToken!=command.geometryToken || !interaction.CanDispatchScrollCommand(command) ||
             !interaction.AllowsNode(e.spec.viewport) || !e.readback.available)continue;
         double offset=0;const auto& r=e.readback;
-        if(!(command.drag?ScrollDragOffset(r.geometry,command.pointer,command.grabFraction,offset):ScrollStepOffset(r.geometry,command.step,r.lineStep,offset)))continue;
-        changed|=Impl::SetOffset(e,offset);
-    }
+		if ( e.spec.stepByRow ) {
+			if ( !ScrollRowOffset( r.geometry, command.step, r.lineStep, command.drag, command.pointer, offset ) ) {
+				continue;
+			}
+		} else if ( !( command.drag ? ScrollDragOffset( r.geometry, command.pointer, command.grabFraction, offset )
+									: ScrollStepOffset( r.geometry, command.step, r.lineStep, offset ) ) )
+			continue;
+		changed |= Impl::SetOffset( e, offset );
+	}
     return changed;
 }
 ScrollbarView::PointerResult ScrollbarView::PointerPart(Rml::Element* hit,float x,float y,const Interaction& interaction) const {

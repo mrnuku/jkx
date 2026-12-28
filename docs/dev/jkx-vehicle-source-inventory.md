@@ -1567,3 +1567,9 @@ Academy mounted effects are blocked on absent source media. All four Academy arc
 Academy MP PM_VehicleImpact needs the ET_TERRAIN spawnflag 1 producer from RMG. Ordinary static brushes cannot distinguish that case. Owner is native terrain collision import. Check identical hull impacts against flagged terrain and static brushes for speeder and fighter before closure.
 
 Release and staged DLL match (AC7D8BF4). Passed 182 retained scene checks, 163 interaction checks, packaged UI validation, all 15 language tables, Raven text, RBSP, combat policy, BSE math and saber sweep. Pending grouped Vulkan checks for Classic package transfers, scripted gaze release during dialogue and reload, turret expiry after PVS re-entry and all three Post runner activations.
+
+### XL441 Feeder scrolling and Outcast flight
+
+Outcast SP fly_xwing selects FLY_VEHICLE through the player, separate from NPC FLY_NORMAL. PilotXWingJK2SP owns entry, side-gun reserve, a generation-checked visual ship and exit. MovePlayer selects FlyMove before normal locomotion with command throttle, steering, friction and gravity below cruise. Native SlideMove retains hull collision. Camera, bank and main versus rocket requests follow the same pilot. The command cannot select Academy or MP. Check toggle, obstruction, water, weapon charge, camera, death and mid-flight reload. No fighter HUD or general vehicle parity claim.
+
+Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.

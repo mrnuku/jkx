@@ -9744,3 +9744,13 @@ Academy MP CG_BodyQueueCopy samples local ragdoll state at respawn. Capture the 
 Raven clock segments quantize sampled delays and lifetimes to integer milliseconds. Fixed intervals keep their random position. Delayed lights begin at presentation delivery. Ordinary BSE segments retain continuous timing. Compare FxScheduler::CreateEffect, FxUtil killTime and CameraShake. Preserve the separate Outcast MP reference gap. Check late delivery and simultaneous effects against the clock without claiming general scheduler equivalence. See FxScheduler::PlayEffect and CreateEffect in 85f5846 and d71d53e.
 
 Release DLL D48A79471B46 matched the staged module. Passed 169 scrollbar checks, 215 retained model checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live visual, sound and impaired-network checks remain pending.
+
+### XL441 Feeder scrolling and Outcast flight
+
+In both games the campaign fx_runner consumes the last parsed fxFile, while arena G_SpawnString takes the first. The media graph, emitted map key and required ICARUS dependency must agree before the first pulse. CopyAssetValue preserves the existing slash normalization and rejection policy. Check duplicate case variants, first delay, sound and effect identity through a repeat. General scheduler and custom EFX coverage remain partial.
+
+Classic RmlUi feeders now page by the complete visible row count and center a captured thumb on the cursor, snapping to entry indices. Raven Item_ListBox_HandleKey and Scroll_ListBox_ThumbFunc drive the decision. RmlUi clips the last page to actual content rather than adding an empty entry at exact capacity. Reversing from that edge returns to the preceding row. Check Home, End, page, grab offset and final reversal in JK2 and JK3 Save, Mods, Join, search and host lists. Other controls retain proportional scrolling. Compare the PC list handlers in both ui_shared trees and the shared RmlUi scrollbar path from cbdbfde7d.
+
+For cold remote MP model changes, SetupGameModelMP now borrows a compatible resident appearance and voice while retaining the recipient animator and weapon. Team donors must match side and skin. Outcast alone may reuse a deferred FFA donor. Load directly without a suitable donor. Check cold join, mismatched team skins, scoreboard flush and loaddefered in both titles. Compare CG_SetDeferredClientInfo and CG_NewClientInfo in both arena clients.
+
+Release DLL B2E95702DBB1 matches the staged module. Passed 177 scrollbar and 215 retained model checks, Classic arena frame checks, combat policy, saber sweep, BSE math, BSP and Raven text fixtures. Live Vulkan, network and reload checks remain pending.
