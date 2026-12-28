@@ -411,6 +411,18 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC11 qualification
+
+### Include review
+
+The L6 baseline lacked 30 direct imports (26 narrower, three disjoint, one overlapping). Review of the consumers and provider definitions found the following boundaries. These pairs identify paths to recheck if either endpoint moves. They do not confer gameplay credit.
+
+- Twelve controls imports compose campaign storage with arena rules, proposals, About and voting. The shared controls snapshot captures multiplayer state. Pause filters popup actions by mode before dispatch.
+- Nine Academy creation imports combine the two Force menus, setup layout, input and preview, shared creation data and hilt labels. XL1 d47f9dfee added the arena draft. c7c8a55e5 reused it for Jaden. Campaign entry checks JK3SP and character eligibility. Only the campaign branch commits a player model and advances to saber creation. Arena confirmation writes userinfo. The two Force menu imports of campaign Character are disjoint by folder, while Academy saber art overlaps. The draft, preview and hilt data merit joint JK3 ownership review.
+- Two HUD imports from 5af20502f expose shared helpers under narrow paths. The Academy turret reuses the pickup time scale without invoking pickup logic. Both arenas create the portable shield that Classic targeting tests. Check the scale in common HUD and the shield in shared MP before moving either.
+- Six specialized dispatches include two Academy campaign held-power requests (591ed9656), rocket trooper spotlight (e0f11c13f), client asteroid events (16595d307), arena hyperspace (f1da85812) and the campaign saber preview (d396814cb). Recheck actor variant, class and mode gates alongside the selected helper.
+- The other disjoint edge is the script affect handler from 7a0bb8647. It tests the spawner type for the actor use function. Only an Academy arena server creates that actor. Campaign scripts share the receiver without acquiring arena spawn behavior.
+
 ## XC10 dependency and ownership audit
 
 From XC0 through b78f44398 the four-way review rechecked 175 held outcomes against their callers, data and recorded checks. The review retained 58 blockers and 117 inactive paths. Revision 621 has zero pending reviews, open findings or unassigned actionable outcomes. Warm clangd refreshed eight affected mappings. Reconciliation reused the XC9 baseline elsewhere and resolved all 13,871 targets across 3,346 mappings.
