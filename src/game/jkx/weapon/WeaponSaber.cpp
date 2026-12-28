@@ -3155,8 +3155,15 @@ void jkxWeaponSaber::PresentAdditionalBlades( int viewID ) {
 	}
 }
 
-// Academy AnimateRiders selects a hand change before PM_CheckInVehicleSaberAttackAnim
-// can claim a damaging move. Keep the hand change outside the strike window.
+static void PlayMountedSaberPose( idAnimator &rider, int anim, int blend ) {
+	// A previous cut can still own the torso and legs during a side change.
+	for ( int channel : { ANIMCHANNEL_ALL, ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS } ) {
+		rider.PlayAnim( channel, anim, gameLocal.time, blend );
+	}
+}
+
+// Academy AnimateRiders selects a side change before PM_CheckInVehicleSaberAttackAnim
+// can claim a damaging move. Keep the transition outside the strike window.
 bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, int rightMove, bool trace ) {
 	const bool arena =
 		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && owner && owner->IsType( jkxMultiplayerPlayer::Type );
@@ -3167,8 +3174,7 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 	idAnimator		   &rider = *owner->GetAnimator( );
 	idAnimatedEntity   *hilt  = GetWorldModel( );
 	const jointHandle_t right = rider.GetJointHandle( owner->spawnArgs.GetString( "weapon_joint" ) );
-	const jointHandle_t left  = rider.GetJointHandle( "lhang_tag_bone" );
-	if ( right == INVALID_JOINT || ( !arena && left == INVALID_JOINT ) ) {
+	if ( right == INVALID_JOINT ) {
 		return false;
 	}
 	if ( IsHidden( ) ) {
@@ -3176,19 +3182,22 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 		owner->spawnArgs.SetBool( "saber_active", true );
 		saberMoves.ClearBladeHistory( );
 	}
-	bool inLeft = !arena && owner->spawnArgs.GetBool( "riderSaberLeft" );
+	// VEH_SABERINLEFTHAND selects the SP pose, not the attachment. Raven
+	// keeps saber zero on handRBolt even during a left strike. The mounted
+	// clips carry that hand across the body and leave the other on the reins.
+	bool leftSide = !arena && owner->spawnArgs.GetBool( "riderSaberLeft" );
 	int	 change = arena ? 0 : owner->spawnArgs.GetInt( "riderChangeHand" );
 	if ( change && gameLocal.time >= change ) {
-		inLeft = !inLeft;
-		owner->spawnArgs.SetBool( "riderSaberLeft", inLeft );
+		leftSide = !leftSide;
+		owner->spawnArgs.SetBool( "riderSaberLeft", leftSide );
 		owner->spawnArgs.Delete( "riderChangeHand" );
 		saberMoves.ClearBladeHistory( );
 		change = 0;
 	}
-	// Restore rebuilds the weapon model at the normal right-hand joint.
-	const jointHandle_t hand = inLeft ? left : right;
-	if ( hilt->GetBindJoint( ) != hand ) {
-		hilt->BindToJoint( owner, hand, true );
+	if ( hilt->GetBindJoint( ) != right ) {
+		hilt->BindToJoint( owner, right, true );
+		saberMoves.ClearBladeHistory( );
+		presentation.ClearTrail( );
 	}
 	handMountReady = UpdateHandMount( );
 	if ( arena && gameLocal.isClient && static_cast<jkxMultiplayerPlayer *>( owner )->ReplayRiderSaberJK3MP( ) ) {
@@ -3205,18 +3214,18 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 		}
 		if ( attack && handMountReady && owner->spawnArgs.GetBool( "saber_active", "1" ) &&
 			 ( !arena || gameLocal.time >= nextAttackTime ) ) {
-			if ( !arena && rightMove && ( rightMove < 0 ) != inLeft ) {
-				const char *name = va( "BOTH_V%s_AT%s_S", animal ? "T" : "S", inLeft ? "L_TO_R" : "R_TO_L" );
+			if ( !arena && rightMove && ( rightMove < 0 ) != leftSide ) {
+				const char *name = va( "BOTH_V%s_AT%s_S", animal ? "T" : "S", leftSide ? "L_TO_R" : "R_TO_L" );
 				const int	clip = rider.GetAnim( name );
 				if ( clip ) {
-					rider.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 100 );
+					PlayMountedSaberPose( rider, clip, 100 );
 					change = rider.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( );
 					owner->spawnArgs.SetInt( "riderChangeHand", change );
 				}
 			} else {
 				// PM_VehicleWeaponAnimate strikes directly without moving
 				// the hilt. PM_irand_timesync(0,1) truncates to zero (right).
-				const bool				   strikeLeft = arena ? rightMove < 0 : inLeft;
+				const bool				   strikeLeft = arena ? rightMove < 0 : leftSide;
 				const jkx::saberMoveName_t move =
 					animal ? ( strikeLeft ? jkx::LS_TAUNTAUN_ATTACK_LEFT : jkx::LS_TAUNTAUN_ATTACK_RIGHT )
 						   : ( strikeLeft ? jkx::LS_SWOOP_ATTACK_LEFT : jkx::LS_SWOOP_ATTACK_RIGHT );
@@ -3225,9 +3234,7 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 									 if ( arena ) {
 										 actorAttack = anim;
 									 }
-									 rider.PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, blend );
-									 rider.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, blend );
-									 rider.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, blend );
+									 PlayMountedSaberPose( rider, anim, blend );
 									 return true;
 								 } );
 			}
@@ -3250,7 +3257,7 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 			const char *idle = animal ? "BOTH_VT_IDLE" : looking ? "BOTH_VS_IDLE" : pose;
 			const int	clip = rider.GetAnim( reverse || turbo ? pose
 											  : arena		   ? ( animal ? "BOTH_VT_IDLE_S" : "BOTH_VS_IDLE_SR" )
-															   : va( "%s_S%s", idle, inLeft ? "L" : "R" ) );
+															   : va( "%s_S%s", idle, leftSide ? "L" : "R" ) );
 			if ( clip && current->AnimNum( ) != clip && ( !finishing || airborne || looking || turbo ) ) {
 				rider.ClearAllAnims( gameLocal.time, 0 );
 				if ( landing || airborne ) {
@@ -3265,7 +3272,7 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 	PresentBlade( );
 	if ( trace && gameLocal.time / 100 != ( gameLocal.time - gameLocal.GetMSec( ) ) / 100 ) {
 		gameLocal.Printf( "riderSaber %d pose=%s left=%d move=%d end=%d length=%.1f tip=%s\n", gameLocal.time,
-						  rider.CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), inLeft, int( saberMoves.Current( ) ),
+						  rider.CurrentAnim( ANIMCHANNEL_ALL )->AnimFullName( ), leftSide, int( saberMoves.Current( ) ),
 						  saberMoves.EndTime( ), CurrentBladeLength( ), owner->spawnArgs.GetString( "saber_tip" ) );
 	}
 	return true;
@@ -3352,13 +3359,12 @@ void jkxWeaponSaber::UpdateHeldPresentation( ) {
 	const char	 *bound	  = hilt->spawnArgs.GetString( "throw_hilt_def" );
 	const idDict *profile = *bound ? gameLocal.FindEntityDefDict( bound, false ) : NULL;
 	const bool	  wrist	  = profile && profile->GetBool( "boltToWrist" );
-	const int	  side	  = owner->spawnArgs.GetBool( "riderSaberLeft" ) ? 1 : 0;
 	if ( profile && body && body->joints ) {
 		// Sample the same interpolated skeleton for either Academy mount.
 		// Interpolating a world offset separately drifts as the hand turns.
 		renderEntity_t drawn = *model;
 		if ( wrist ) {
-			if ( !jkx::SaberWristPose( *owner, side, drawn.origin, drawn.axis, body ) ) {
+			if ( !jkx::SaberWristPose( *owner, 0, drawn.origin, drawn.axis, body ) ) {
 				return;
 			}
 		} else {
@@ -3404,7 +3410,7 @@ void jkxWeaponSaber::UpdateHeldPresentation( ) {
 	const idMat3		  handAxis	  = hand.ToMat3( ) * body->axis;
 	idVec3				  drawnOrigin = body->origin + hand.ToVec3( ) * body->axis + mount * handAxis;
 	idMat3				  drawnAxis	  = mountAxis * handAxis;
-	if ( wrist && !jkx::SaberWristPose( *owner, side, drawnOrigin, drawnAxis, body ) ) {
+	if ( wrist && !jkx::SaberWristPose( *owner, 0, drawnOrigin, drawnAxis, body ) ) {
 		return;
 	}
 	const renderEntity_t *beam		  = gameRenderWorld->GetRenderEntity( presentation.BladeHandle( 2 ) );
@@ -3636,13 +3642,12 @@ bool jkxWeaponSaber::UpdateHandMount( ) {
 	const idDict *def = jkx::EquippedSaber( owner );
 	if ( jkx::AcademySaber( owner ) || def ) {
 		const bool wrist = def && def->GetBool( "boltToWrist" );
-		const int  side	 = owner->spawnArgs.GetBool( "riderSaberLeft" ) ? 1 : 0;
 		// Keep Q4's existing bind master. Express the animated cap frame
 		// relative to its hand joint, even when the wrist bends.
 		if ( wrist ) {
 			idVec3 hand;
 			idMat3 jointAxis;
-			if ( !jkx::SaberWristModelPose( *owner, side, handOrigin, handAxis ) ||
+			if ( !jkx::SaberWristModelPose( *owner, 0, handOrigin, handAxis ) ||
 				 !owner->GetAnimator( )->GetJointTransform( hilt->GetBindJoint( ), gameLocal.time, hand, jointAxis ) ) {
 				ClearAdditionalBlades( );
 				hilt->Hide( );
@@ -3810,8 +3815,7 @@ bool jkxWeaponSaber::ReadBladeSocket( idVec3 &origin, idMat3 &axis, const idVec3
 		idMat3 mountAxis;
 
 		if ( profile && profile->GetBool( "boltToWrist" ) ) {
-			const int side = slot || owner->spawnArgs.GetBool( "riderSaberLeft" ) ? 1 : 0;
-			if ( !jkx::SaberWristModelPose( *owner, side, hand, handAxis ) ) {
+			if ( !jkx::SaberWristModelPose( *owner, slot, hand, handAxis ) ) {
 				return false;
 			}
 			mount.Zero( );
