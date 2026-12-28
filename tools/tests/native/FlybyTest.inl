@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/sp/entity/FlybyPolicy.h"
+#include "src/game/jkx/jk3sp/entity/TieBombPolicy.h"
 
 static_assert( jkx::FlybyMode( jkx::GAME_JK2, false, false ) == jkx::flyby_t::FIGHTER );
 static_assert( jkx::FlybyMode( jkx::GAME_JK3, false, false ) == jkx::flyby_t::INACTIVE );

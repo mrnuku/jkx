@@ -54,8 +54,4 @@ constexpr int FighterPass( float distance, float approach, int debounce, int now
 	return debounce;
 }
 
-constexpr bool BomberAttack( int playerHealth, float distance, int deadline, int now ) {
-	return playerHealth > 0 && distance < 1600.0f && deadline < now;
-}
-
 } // namespace jkx

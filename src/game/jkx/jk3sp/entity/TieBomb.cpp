@@ -2,8 +2,8 @@
 #include "../../../Game_local.h"
 #include "../../entity/ObjectMotion.h"
 #include "../../entity/Push.h"
-#include "FlybyAttackPolicy.h"
-#include "ObjectImpact.h"
+#include "../../sp/entity/ObjectImpact.h"
+#include "TieBombPolicy.h"
 #include "TieBomb.h"
 
 static const idEventDef EV_RunTieBomb( "<runTieBomb>", "d" );
@@ -158,8 +158,8 @@ void jkxTieBomb::Event_RunObject( int deadline ) {
 		return;
 	}
 	if ( jkx::ObjectDrift( -gravity.z, !spinTime ) ) {
-		spin	   = jkx::ObjectSpin( gameLocal.random );
-		spinTime   = deadline;
+		spin	 = jkx::ObjectSpin( gameLocal.random );
+		spinTime = deadline;
 	}
 	if ( gravity == vec3_zero ) {
 		body.SetLinearVelocity( body.GetLinearVelocity( ) * jkx::ObjectFriction( -gravity.z ) );
@@ -186,3 +186,27 @@ void jkxTieBomb::TouchTieBomb( const trace_t &trace ) {
 	// TouchTieBomb credits the object, not the ship that released it.
 	gameLocal.ExplosionDamage( *this, this, this, spawnArgs.GetString( "def_splash" ), origin );
 }
+
+namespace jkx {
+bool FlybyBomb( idEntity &owner, const idVec3 &origin, const idVec3 &velocity ) {
+	if ( CampaignTitle( owner.GetGameTitle( ), gameLocal.isMultiplayer ) != GAME_JK3 ) {
+		return false;
+	}
+	idDict args;
+	args.Set( "title", GameTitleName( owner.GetGameTitle( ) ) );
+	args.Set( "fx_bomb_falling", owner.spawnArgs.GetString( "fx_bomb_falling" ) );
+	args.Set( "fx_bomb_explode", owner.spawnArgs.GetString( "fx_bomb_explode" ) );
+	args.SetInt( "splashDamage", TIE_BOMB_DAMAGE );
+	args.SetInt( "splashRadius", TIE_BOMB_RADIUS );
+	idEntity *entity = gameLocal.SpawnEntityDef( "tie_bomb", &args );
+	if ( !entity || !entity->IsType( jkxTieBomb::Type ) ) {
+		if ( entity ) {
+			entity->PostEventMS( &EV_Remove, 0 );
+		}
+		gameLocal.Warning( "JKX_FLYBY_BOMB: invalid tie_bomb binding" );
+		return false;
+	}
+	static_cast<jkxTieBomb *>( entity )->Launch( owner, origin, velocity );
+	return true;
+}
+} // namespace jkx

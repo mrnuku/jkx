@@ -26,3 +26,7 @@ private:
 	int					  spinTime = 0;
 	bool				  exploded = false;
 };
+
+namespace jkx {
+bool FlybyBomb( idEntity &owner, const idVec3 &origin, const idVec3 &velocity );
+} // namespace jkx

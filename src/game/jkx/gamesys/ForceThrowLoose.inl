@@ -3,7 +3,7 @@
 #include "../entity/Glass.h"
 #include "../jk3sp/entity/ModelThrow.h"
 #include "../sp/entity/ThrownModel.h"
-#include "../sp/entity/TieBomb.h"
+#include "../jk3sp/entity/TieBomb.h"
 #include "../sp/force/ThrowObject.h"
 #include "../weapon/ThermalProjectile.h"
 
