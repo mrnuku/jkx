@@ -2,10 +2,7 @@
 #include "RetainedUI.h"
 #include "../framework/NativeInputPublications.h"
 
-bool RetainedUI_UsesPickupPreference( const std::string &name ) {
-	return name == "ui_autoSwitch" && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
-		   cvarSystem->Find( "cg_autoswitch" ) != NULL;
-}
+#include "jkx/Pickup.inl"
 
 #ifndef ID_DEDICATED
 #include "../renderer/Cinematic.h"
@@ -17,6 +14,8 @@ bool RetainedUI_UsesPickupPreference( const std::string &name ) {
 extern idUserInterfaceManagerLocal uiManagerLocal;
 #include "UserInterfaceManaged.h"
 #include "retained/Runtime.h"
+#include "jkx/Preview.inl"
+#include "jkx/PickupRead.inl"
 #include "retained/CoverageRaster.h"
 #include "retained/VectorCompile.h"
 #include "retained/GeneratedImagePool.h"
@@ -309,8 +308,7 @@ public:
 		return text.compare(0,5,"#str_") == 0 ? common->GetLanguageDict()->GetString(text.c_str()) : text;
 	}
 	bool ReadCVar(const std::string& name, size_t type, openq4::ui::StateValue& value) override {
-		if ( type == 0 && RetainedUI_UsesPickupPreference( name ) ) {
-			value = static_cast<double>( RetainedUI_PickupChoice( cvarSystem->GetCVarInteger( "cg_autoswitch" ) ) );
+		if ( ReadPickupPreference( name, type, value ) ) {
 			return true;
 		}
 		const idCVar* cvar = cvarSystem->Find(name.c_str());
@@ -526,16 +524,11 @@ public:
 		const int time=int(std::fmod((std::max)(0.0,seconds),86400.0)*1000.0);
 		if (model.window && time<model.time) model.window.reset();
 		if (!model.gui) model.gui=std::make_unique<idUserInterfaceLocal>(false);
-		const bool saber = scene.arenaLoadout || scene.campaignBlade >= 0;
-		if ( saber ) {
-			if ( !game ) {
-				error = "Campaign preview unavailable";
+		const bool custom = !scene.preview.empty( );
+		if ( custom ) {
+			if ( !PrepareCustomPreview( scene, *model.gui, time, error ) ) {
 				return false;
 			}
-			model.gui->SetStateString( "hilt", scene.parts[ 0 ].model.c_str( ) );
-			model.gui->SetStateInt( "blade", int( scene.campaignBlade ) );
-			model.gui->SetStateInt( "time", time );
-			model.gui->SetStateBool( "rendered", false );
 		} else {
 			if ( !model.window ) {
 				model.window = std::make_unique<idRenderWindow>( model.gui.get( ) );
@@ -551,9 +544,8 @@ public:
 		BindTarget(model.target,true);
 		renderSystem->CropRenderSize(width,height,false,true);
 		renderSystem->ClearRenderTarget(true,true,1,0,0,0,0);
-		if ( saber ) {
-			game->HandleMainMenuCommands( scene.arenaLoadout ? "jkArenaPreview" : "jkCreationPreview",
-										  model.gui.get( ) );
+		if ( custom ) {
+			DrawCustomPreview( scene, *model.gui );
 		} else {
 			model.window->DrawModelScene( time, float( scene.fov ), width, height );
 		}
@@ -565,8 +557,8 @@ public:
 		BindTarget(oldTarget);
 		renderSystem->UnCrop();
 		renderSystem->SetUseUIViewportFor2D(oldViewport);
-		if ( saber && !model.gui->GetStateBool( "rendered" ) ) {
-			error = "Could not render campaign hilt";
+		if ( custom && !CustomPreviewReady( *model.gui ) ) {
+			error = "Could not render custom model preview";
 			return false;
 		}
 		model.scene	  = scene;
@@ -589,9 +581,9 @@ public:
 		if (!gameEdit || !renderSystem) return;
 		for (unsigned i=0;i<ModelCapacity;++i) {
 			auto& model=modelScenes[i];
-			if ( !model.owner || model.scene.parts.empty( ) || model.scene.arenaLoadout ||
-				 model.scene.campaignBlade >= 0 )
+			if ( !model.owner || model.scene.parts.empty( ) || !model.scene.preview.empty( ) ) {
 				continue;
+			}
 			model.material=declManager->FindMaterial(va("_retainedModel/%u",i+1));
 			model.resolveMaterial=declManager->FindMaterial(va("_retainedModelResolve/%u",i+1));
 			model.window.reset(); // Its idWindow destructor still consults the GUI.

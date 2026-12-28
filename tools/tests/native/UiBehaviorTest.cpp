@@ -311,6 +311,50 @@ void AliasOwnership(const DocumentModel& model) {
 		"presentation transactions do not leak into another instance");
 }
 
+void PaintSteps( const DocumentModel &base ) {
+	DocumentModel model = base;
+	Track		 &track = model.timelines.front( ).tracks.front( );
+	Check( !track.paintSteps && !track.fixedStart, "ordinary playback defaults to clock sampling" );
+	track.paintSteps = 4;
+	Motion motion;
+	motion.Reset( model );
+	Check( motion.Play( "slide", 1 ), "start stepped track" );
+	motion.Advance( 5 );
+	Check( motion.IsPlaying( "slide" ) && motion.Values( ).at( { "panel", "left" } ).data[ 0 ] == 10,
+		   "layout alone cannot advance a paint step" );
+	motion.Advance( 5, true );
+	motion.Advance( 5.25, true );
+	Check( Near( motion.Values( ).at( { "panel", "left" } ).data[ 0 ], 35 ),
+		   "same-clock paint after layout takes one step and the exact deadline takes none" );
+	motion.Pause( "slide", 5.25 );
+	const MotionSnapshot snapshot = motion.Capture( 9 );
+	std::string			 error;
+	Check( motion.Restore( snapshot, 10, error ), "restore paused stepped playback" );
+	motion.Advance( 20, true );
+	motion.Resume( "slide", 20 );
+	motion.Advance( 21, true );
+	Check( Near( motion.Values( ).at( { "panel", "left" } ).data[ 0 ], 60 ),
+		   "restored playback advances one step across a stall" );
+	Check( motion.Play( "slide", 21 ), "retarget a stepped track" );
+	motion.Advance( 21.1, true );
+	Check( Near( motion.Values( ).at( { "panel", "left" } ).data[ 0 ], 60 ),
+		   "retarget preserves the prior step deadline" );
+	motion.Advance( 21.3, true );
+	Check( Near( motion.Values( ).at( { "panel", "left" } ).data[ 0 ], 72.5 ),
+		   "retarget starts at the displayed value" );
+	track.fixedStart = true;
+	motion.Reset( model );
+	Check( motion.Play( "slide", 1 ), "start fixed track" );
+	motion.Advance( 2, true );
+	Check( motion.Play( "slide", 2 ), "restart fixed track" );
+	motion.Advance( 2, true );
+	Check( Near( motion.Values( ).at( { "panel", "left" } ).data[ 0 ], 35 ),
+		   "fixed start reuses the authored origin on restart" );
+	motion.SetReducedMotion( true, 2 );
+	Check( !motion.IsPlaying( "slide" ) && Near( motion.Values( ).at( { "panel", "left" } ).data[ 0 ], 110 ),
+		   "reduced motion still completes spatial tracks without a paint" );
+}
+
 void Timelines(const DocumentModel& model) {
 	State state; Motion motion; Reset(model,state,motion);
 	Commit(Run(model,state,motion,"play",10),state,motion);
@@ -431,6 +475,7 @@ int main() {
 	Ordered(document.Model());
 	AliasOwnership(document.Model());
 	Timelines(document.Model());
+	PaintSteps( document.Model( ) );
 	FailuresAndBudgets(document.Model());
 	Focus(document.Model());
 	std::puts("UI behavior: ordered transactions, typed aliases/actions, ownership, motion, rollback and runtime budgets passed");

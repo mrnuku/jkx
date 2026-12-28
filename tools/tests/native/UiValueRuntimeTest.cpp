@@ -196,6 +196,32 @@ struct View {
 	ControlAction Proposal(const char* id,double number){auto actions=runtime.TakeActions();Check(actions.size()==1 && actions[0].node==id && actions[0].proposal && std::holds_alternative<double>(*actions[0].proposal) && Near(std::get<double>(*actions[0].proposal),number) && actions[0].proposalToken!=0,"one exact typed proposal");return actions[0];}
 	void Ack(const ControlAction& action,bool accepted){Check(runtime.AcknowledgeControlProposal(action.node,action.proposalToken,accepted),"current proposal acknowledged");}
 };
+
+static void BoundSliderMaximum( TestHost &host ) {
+	Json::Value source												   = Parse( Source( ) );
+	source[ "state" ][ "limit" ][ "type" ]							   = "number";
+	source[ "state" ][ "limit" ][ "initial" ]						   = 1.59;
+	source[ "root" ][ "children" ][ 1 ][ "control" ][ "maximumValue" ] = Ref( "limit" );
+	View view( host, Text( source ) );
+	Check( Near( view.BoxOf( "slider-fill" ).width, 140 ), "dynamic limit rounds down to the last complete tick" );
+	Check( Near( view.BoxOf( "vertical-fill" ).height, 100 ), "unbound sibling retains its declared range" );
+	view.Point( 105, 100 );
+	view.runtime.PointerButton( true, view.time );
+	Check( view.Widget( "slider" ).preview.has_value( ), "bound slider captures the pointer" );
+	view.State( { { "limit", -1.0 } } );
+	view.Frame( );
+	Check( !view.Widget( "slider" ).preview && Near( view.BoxOf( "slider-thumb" ).x, view.BoxOf( "slider-track" ).x ),
+		   "collapsing the limit cancels the gesture and resets the thumb" );
+	view.runtime.PointerButton( false, view.time );
+	Check( view.runtime.TakeActions( ).empty( ), "release after a limit change cannot commit a stale value" );
+	view.State( { { "limit", 5.0 } } );
+	view.Frame( );
+	Check( Near( view.BoxOf( "slider-fill" ).width, 105 ) && Near( view.BoxOf( "vertical-fill" ).height, 100 ),
+		   "raising the limit restores the original range without changing the accepted value or sibling" );
+	view.runtime.FocusControl( "slider", view.time );
+	view.Key( MenuInput::End );
+	view.Proposal( "slider", 2 );
+}
 static void ReadbackAndToggle(TestHost& host) {
 	View view(host); Check(!host.HasColour(0,1,0)&&!host.HasColour(1,1,0),"unchecked authored marks are hidden");
 	Check(Near(view.BoxOf("slider-fill").width,105),"off-grid accepted slider value paints without normalization");
@@ -602,6 +628,7 @@ static void RainbowSlider(TestHost& host) {
 
 int main() {
 	TestHost host;PaddedValueParts(host);ReadbackAndToggle(host);ProjectedDragAndHandoff(host);PopupAndPersistence(host);ScrollBodyAndFocusReveal(host);PositionedOverflowBoundaries(host);
+	BoundSliderMaximum( host );
 	CountedStateLabels(host); RainbowSlider(host); SoundCues(host); WidgetsAtRest(host);
 	Check(host.errors==0,"real Runtime/RmlUi reports no errors");
 	std::printf("Value Runtime: %u checks passed\n",checks);

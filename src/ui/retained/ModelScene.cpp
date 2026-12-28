@@ -31,11 +31,10 @@ bool ValidModelScene(const ModelScene& scene, std::string& error) {
     }
 	if ( !std::isfinite( scene.rotationSpeed ) ||
 		 ( scene.rotationSpeed != 0 && ( scene.rotationSpeed < 1 || scene.rotationSpeed > 60000 ) ) ||
-		 !std::isfinite( scene.campaignBlade ) || scene.campaignBlade < -1 || scene.campaignBlade > 4 ||
-		 std::floor( scene.campaignBlade ) != scene.campaignBlade ||
-		 ( scene.arenaLoadout && scene.campaignBlade >= 0 ) ||
-		 ( ( scene.arenaLoadout || scene.campaignBlade >= 0 ) && scene.parts.size( ) != 1 ) ) {
-		error = "Invalid model rotation interval or campaign blade selection";
+		 !std::isfinite( scene.previewIndex ) || scene.previewIndex < -1 || scene.previewIndex > 65535 ||
+		 std::floor( scene.previewIndex ) != scene.previewIndex ||
+		 ( scene.preview.empty( ) ? scene.previewIndex != -1 : scene.parts.size( ) != 1 ) ) {
+		error = "Invalid model rotation interval or custom preview";
 		return false;
 	}
 	if ( !Bounded( scene.origin, -32768, 32768 ) || !Bounded( scene.rotation, -360000, 360000 ) ||
@@ -64,7 +63,7 @@ std::uint64_t NewModelSceneLease() noexcept {
 
 bool ResolveModelScene(const ModelSceneSpec& spec, const StateValues& state, ModelScene& out, std::string& error) {
     ModelScene candidate;
-	candidate.arenaLoadout = spec.arenaLoadout;
+	candidate.preview	   = spec.preview;
 	const auto number	   = [ & ]( const Expression &expression, double &value ) {
 		StateValue evaluated;
         if (!EvaluateStateExpression(expression,state,evaluated,error))
@@ -103,9 +102,15 @@ bool ResolveModelScene(const ModelSceneSpec& spec, const StateValues& state, Mod
 		 !vector( spec.outline, candidate.outline ) || !vector( spec.rimlight, candidate.rimlight ) ||
 		 !vector( spec.brightSkin, candidate.brightSkin ) || !number( spec.fov, candidate.fov ) ||
 		 !number( spec.rotationSpeed, candidate.rotationSpeed ) ||
-		 !number( spec.campaignBlade, candidate.campaignBlade ) ||
-		 !number( spec.outlineWidth, candidate.outlineWidth ) || !ValidModelScene( candidate, error ) )
+		 !number( spec.previewIndex, candidate.previewIndex ) || !number( spec.outlineWidth, candidate.outlineWidth ) ||
+		 !ValidModelScene( candidate, error ) )
 		return false;
+	// Reject the whole state transaction before a bad selection can replace
+	// a working preview. The document owns the number of authored choices.
+	if ( spec.previewCount && ( candidate.previewIndex < 0 || candidate.previewIndex >= spec.previewCount ) ) {
+		error = "Model preview index outside the declared range";
+		return false;
+	}
 	out = std::move( candidate );
 	return true;
 }

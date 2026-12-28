@@ -562,7 +562,7 @@ private:
     struct Canvas;
     std::shared_ptr<Canvas> canvas;
     bool Mutate(bool cleanup=false) noexcept;
-    bool Layout(const Viewport&,double);
+    bool Layout(const Viewport&,double,bool paint = false);
     bool LoadCanonical(std::unique_ptr<Document> candidate, const std::string& sourcePath, std::vector<Diagnostic>& diagnostics);
     struct Impl;
 	std::unique_ptr<Impl> impl;

@@ -139,6 +139,18 @@ static std::string Source(bool legacy = false) {
 }
 
 struct TestHost final : Host {
+	std::vector<std::uint64_t> movies, releases;
+
+	bool RenderMovie( std::uint64_t lease, const std::string &path, double, std::string &image ) override {
+		Check( path == "video/shared.RoQ" && lease, "only an explicit RoQ image acquires a movie lease" );
+		movies.push_back( lease );
+		image = "q4-movie/" + std::to_string( lease );
+		return true;
+	}
+
+	void ReleaseMovie( std::uint64_t lease ) override {
+		releases.push_back( lease );
+	}
 	unsigned errors = 0, draws = 0;
 	std::uint64_t frame = 1;
 	std::vector<Vertex> vertices;
@@ -345,6 +357,34 @@ static void CheckVersionOne(TestHost& host) {
 		"v1 retains its original restriction against unanimated property overrides");
 }
 
+static void CheckMovieLeases( TestHost &host ) {
+	Runtime		first( host ), second( host );
+	Json::Value source				   = JsonData( Source( ) );
+	Json::Value preview				   = Box( "preview", 5, 5, 64, 32 );
+	preview[ "type" ]				   = "image";
+	preview[ "properties" ][ "image" ] = Typed( "image", "video/shared.RoQ" );
+	source[ "root" ][ "children" ].append( preview );
+	preview[ "id" ]					   = "poster";
+	preview[ "properties" ][ "image" ] = Typed( "image", "video/shared.roq.tga" );
+	source[ "root" ][ "children" ].append( preview );
+	Load( first, JsonText( source ) );
+	Load( second, JsonText( source ) );
+	Check( host.movies.empty( ) && host.releases.empty( ), "load and ordinary images leave decoders idle" );
+	Frame( host, first, 1 );
+	Frame( host, second, 1 );
+	Check( host.movies.size( ) == 2 && host.movies[ 0 ] != host.movies[ 1 ],
+		   "the same movie in two documents has independent playback" );
+	Load( first );
+	Frame( host, first, 2 );
+	Frame( host, second, 2 );
+	Check( host.releases.size( ) == 1 && host.releases.front( ) == host.movies.front( ) && host.movies.size( ) == 3 &&
+			   host.movies.back( ) == host.movies[ 1 ],
+		   "document replacement releases only its own movie" );
+	second.CloseDocument( );
+	Check( host.releases.size( ) == 2 && host.releases.back( ) == host.movies[ 1 ],
+		   "each decoder is released exactly once" );
+}
+
 static void CheckTimelineWrites(TestHost& host) {
 	Runtime runtime(host); Load(runtime); Check(runtime.PlayTimeline("slide",1),"start two-track timeline");
 	Frame(host,runtime,1.25);
@@ -523,6 +563,7 @@ int main() {
 	CheckVersionOne(host); CheckTimelineWrites(host); CheckInputSuppression(host);
 	CheckEventRuntime(host);
 	CheckEventFocus(host);
+	CheckMovieLeases( host );
 	Check(host.draws > 0 && host.errors == 0,"real runtime integration completes with geometry and no host diagnostics");
 	std::puts("PASS: runtime presentation aliases, binding ownership, snapshots, atomic rollback and subtree input suppression");
 	return 0;

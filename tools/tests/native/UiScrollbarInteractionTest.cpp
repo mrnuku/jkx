@@ -68,6 +68,12 @@ struct Fixture {
 static void Layout( ) {
 	ScrollGeometry grip;
 	double		   destination = 0;
+	const ScrollSpec defaults;
+	CHECK( !defaults.lineButtons && !defaults.fixedThumb && !defaults.stepByRow );
+	CHECK( MeasureScroll( { 100, 400, 150, 200, 16 }, grip ) );
+	CHECK( grip.thumb == 50 && grip.travel == 150 && grip.position == 75 );
+	CHECK( ScrollDragOffset( grip, 85, .2, destination ) && destination == 150 );
+	CHECK( ScrollStepOffset( grip, ScrollStep::PageForward, 24, destination ) && destination == 226 );
 	CHECK( MeasureScroll( { 100, 240, 0, 142, 16, true }, grip ) );
 	CHECK( ScrollRowOffset( grip, ScrollStep::PageForward, 24, false, 0, destination ) && destination == 96 );
 	CHECK( ScrollRowOffset( grip, ScrollStep::Start, 24, true, 71, destination ) && destination == 72 );
@@ -147,7 +153,12 @@ static void Layout( ) {
 
 static void EndCaps( ) {
 	Fixture f( true );
+	Fixture stock;
 	for ( double position : { -0.05, 1.05 } ) {
+		stock.input.PointerPart( "bar", position, { }, false );
+		stock.input.Pointer( true );
+		CHECK( stock.Take( ).step == ( position < 0 ? ScrollStep::PageBackward : ScrollStep::PageForward ) );
+		stock.input.Pointer( false );
 		f.input.PointerPart( "bar", position, { }, false );
 		f.input.Pointer( true );
 		const ScrollCommand action = f.Take( );

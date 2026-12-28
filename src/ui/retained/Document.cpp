@@ -1309,12 +1309,24 @@ private:
 	ModelSceneSpec ReadModelScene(const Json::Value& value, const std::string& path) {
 		Require(++modelCount<=32,value,path,"A document supports at most 32 model scenes");
 		Fields( value, path,
-				{ "parts", "lights", "origin", "rotation", "rotationSpeed", "campaignBlade", "arenaLoadout", "camera",
-				  "tint", "fov", "outline", "outlineWidth", "rimlight", "brightSkin", "extensions" } );
+				{ "parts", "lights", "origin", "rotation", "rotationSpeed", "previewIndex", "previewCount", "preview",
+				  "camera", "tint", "fov", "outline", "outlineWidth", "rimlight", "brightSkin", "extensions" } );
 		ModelSceneSpec result;
-		if ( value.isMember( "arenaLoadout" ) ) {
-			Require( value[ "arenaLoadout" ].isBool( ), value, path, "Expected boolean arenaLoadout" );
-			result.arenaLoadout = value[ "arenaLoadout" ].asBool( );
+		if ( value.isMember( "preview" ) ) {
+			const Json::Value &preview = value[ "preview" ];
+			Require( preview.isString( ) && Identifier( preview.asString( ) ), preview, path + "/preview",
+					 "Expected a model preview identifier" );
+			result.preview = preview.asString( );
+		} else {
+			Require( !value.isMember( "previewIndex" ), value, path, "A preview index requires a provider" );
+		}
+		Require( value.isMember( "previewIndex" ) == value.isMember( "previewCount" ), value, path,
+				 "Indexed previews require both an index and a count" );
+		if ( value.isMember( "previewCount" ) ) {
+			const Json::Value &count = value[ "previewCount" ];
+			Require( count.isUInt( ) && count.asUInt( ) > 0 && count.asUInt( ) <= 65536, count, path + "/previewCount",
+					 "Invalid model preview count" );
+			result.previewCount = count.asUInt( );
 		}
 		const auto& parts=value["parts"];
 		Require(parts.isArray() && !parts.empty() && parts.size()<=3,parts,path+"/parts","A model scene needs one root and at most two attachments");
@@ -1357,7 +1369,7 @@ private:
 			if (value.isMember(key)) ReadModelVector(value[key],path+"/"+key,*target);
 		for ( const auto &[ key, target ] :
 			  std::array<std::pair<const char *, Expression *>, 4>{ { { "rotationSpeed", &result.rotationSpeed },
-																	  { "campaignBlade", &result.campaignBlade },
+																	  { "previewIndex", &result.previewIndex },
 																	  { "fov", &result.fov },
 																	  { "outlineWidth", &result.outlineWidth } } } ) {
 			if (value.isMember(key)) *target=ReadExpression(value[key],path+"/"+key);

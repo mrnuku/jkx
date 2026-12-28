@@ -46,6 +46,17 @@ def main():
         checked += 1
         path = (MOD if pack == "jkx" else BASE / pack) / name
         expected = None if absent else git("show", f"{revision}:{source.as_posix()}")
+        # U5 changed only the two hilt selectors. Keep the rest of each
+        # reviewed document byte-exact, including the order of its fields.
+        if args.phase == "separated" and pack == "jkx" and expected:
+            if name == Path("guis/menu/singleplayer.rui"):
+                expected = expected.replace(
+                    b'"campaignBlade":{"state":"jk.blade"}',
+                    b'"preview":"campaign-hilt","previewIndex":{"state":"jk.blade"},"previewCount":5', 1)
+            if name == Path("guis/menu/multiplayer.rui"):
+                marker = b'"parts":[{"model":{"state":"jk.hiltModel"}}],'
+                expected = expected.replace(b',"arenaLoadout":true', b'', 1).replace(
+                    marker, marker + b'"preview":"arena-hilt",', 1)
         current = (ROOT / path).read_bytes() if (ROOT / path).is_file() else None
         if current != expected and (args.phase == "separated" or current is None or expected is None or
                                     current.replace(b"\r\n", b"\n") != expected.replace(b"\r\n", b"\n")):

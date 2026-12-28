@@ -131,6 +131,17 @@ static void Schema() {
 		Check(!document.Load(Text(invalid),diagnostics) && !diagnostics.empty(),"invalid schema rejects with a located diagnostic");
 		Check(document.Source()==saved && document.Model().FindNode("slider")->control->role==ControlRole::Slider,"failed load preserves exact source and prior compiled controls");
 	};
+	Check( !std::get<SliderSpec>( document.Model( ).FindNode( "slider" )->control->widget ).maximumValue,
+		   "a fixed slider has no implicit upper-bound expression" );
+	reject( []( Json::Value &r ) {
+		r[ "root" ][ "children" ][ 1 ][ "control" ][ "maximumValue" ] = Ref( "flag" );
+	} );
+	reject( []( Json::Value &r ) {
+		r[ "root" ][ "children" ][ 1 ][ "control" ][ "maximumValue" ] = Ref( "missing" );
+	} );
+	reject( []( Json::Value &r ) {
+		r[ "root" ][ "children" ][ 0 ][ "control" ][ "maximumValue" ] = Ref( "host" );
+	} );
 	reject([](auto& r){r["root"]["children"][0]["control"]["role"]="checkbox-like";});
 	{
 		// A conditional option's authored label colour is the runtime's; an

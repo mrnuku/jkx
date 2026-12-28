@@ -1,5 +1,6 @@
 // Copyright (C) 2026 DarkMatter Productions. GPL-3.0-or-later.
 #include "src/ui/retained/Runtime.h"
+#include "src/ui/jkx/Preview.h"
 #include "src/ui/retained/State.h"
 #include <json/json.h>
 #include <algorithm>
@@ -143,7 +144,26 @@ static void SchemaAndTransactions() {
     Check(node && node->model && ResolveModelScene(*node->model,state.Variables(),resolved,error),"compiled model scene resolves from canonical state");
     Check(resolved.parts.size()==3 && resolved.parts[1].skin=="skins/head" && resolved.parts[2].joint=="PST_ATTACHER" &&
         resolved.rotation[1]==200 && resolved.lights.size()==1,"body/head skins, attachments, rotation and default light survive parsing");
-    const auto revision=state.Revision();
+	Check( resolved.preview.empty( ) && resolved.previewIndex == -1 && !jkx::PreviewCommand( resolved ),
+		   "stock model scenes stay on the render window" );
+	ModelScene custom	= resolved;
+	custom.preview		= "campaign-hilt";
+	custom.previewIndex = 4;
+	Check( !ValidModelScene( custom, error ), "custom preview rejects attachments" );
+	custom.parts.resize( 1 );
+	Check( ValidModelScene( custom, error ) && jkx::PreviewCommand( custom ) &&
+			   std::string( jkx::PreviewCommand( custom ) ) == "jkCreationPreview",
+		   "campaign hilt uses creation" );
+	custom.previewIndex = 5;
+	Check( !jkx::PreviewCommand( custom ), "campaign rejects the arena red palette" );
+	custom.preview = "arena-hilt";
+	Check( !jkx::PreviewCommand( custom ), "arena rejects a campaign index" );
+	custom.previewIndex = -1;
+	Check( jkx::PreviewCommand( custom ) && std::string( jkx::PreviewCommand( custom ) ) == "jkArenaPreview",
+		   "arena uses the draft" );
+	custom.preview = "jkCreationPreview";
+	Check( !jkx::PreviewCommand( custom ), "document cannot select a game command" );
+	const auto revision=state.Revision();
     for (const auto& bad:StateValues{{"body",std::string("../outside/model")},{"yaw",400000.0}}) {
         Check(!state.Set({bad},error) && state.Revision()==revision && state.Variables().at("body")==StateValue(std::string("player_marine_ui")),
             "invalid model state refuses the complete transaction");
@@ -151,11 +171,20 @@ static void SchemaAndTransactions() {
     Check(state.Set({{"body",std::string("player_strogg_ui")},{"yaw",215.0}},error) &&
         ResolveModelScene(*node->model,state.Variables(),resolved,error) && resolved.rotation[1]==215,
         "valid model and camera edits publish together");
-    for (unsigned which=0;which<8;++which) {
-        auto bad=source;
+	for ( unsigned which = 0; which < 11; ++which ) {
+		auto bad=source;
         auto& preview=bad["root"]["children"][0];
         switch(which) {
-            case 0: preview["scene"]["parts"].append(preview["scene"]["parts"][1]); break;
+			case 8:
+				preview[ "scene" ][ "previewIndex" ] = 0;
+				break;
+			case 9:
+				preview[ "scene" ][ "preview" ] = "invalid provider";
+				break;
+			case 10:
+				preview[ "scene" ][ "preview" ] = false;
+				break;
+			case 0: preview["scene"]["parts"].append(preview["scene"]["parts"][1]); break;
             case 1: preview["scene"]["parts"][0]["model"]=5; break;
             case 2: preview["scene"]["parts"][0]["joint"]="chest"; break;
             case 3: preview["scene"]["fov"]=180; break;
@@ -166,7 +195,7 @@ static void SchemaAndTransactions() {
         }
         Document rejected;
         Check(!rejected.Load(Encode(bad),diagnostics),"malformed or unbounded scene is rejected, not silently rendered");
-    }
+	}
 }
 static void ActualRuntime() {
     ModelHost host;
@@ -508,7 +537,7 @@ static void ClassicRuntime( const char *path ) {
 				{ { "jk.stage", 2.0 }, { "jk.blade", 3.0 }, { "jk.hiltModel", std::string( "sab_single_1_model" ) } },
 				error, .8 ) &&
 				runtime.Frame( view, .8 ) && host.calls.back( ).scene.parts[ 0 ].model == "sab_single_1_model" &&
-				host.calls.back( ).scene.campaignBlade == 3 && host.calls.size( ) == 4 &&
+				host.calls.back( ).scene.previewIndex == 3 && host.calls.size( ) == 4 &&
 				host.calls.front( ).lease != host.calls.back( ).lease,
 			"The hilt stage replaces the character with its own preview" );
 		Check( runtime.RunEvent( "onRightClick::weapon-cycle", .82, effects, error ) &&
@@ -517,7 +546,7 @@ static void ClassicRuntime( const char *path ) {
 		Check( runtime.FocusControl( "weapon-begin", .84 ) && runtime.SetState( { { "jk.blade", 4.0 } }, error, .85 ) &&
 				   runtime.Frame( view, .85 ) &&
 				   std::get<double>( runtime.GetState( ).at( "summary.section" ) ) == 10 && host.calls.size( ) == 5 &&
-				   host.calls.back( ).scene.campaignBlade == 4 && host.calls.back( ).lease == host.calls[ 3 ].lease,
+				   host.calls.back( ).scene.previewIndex == 4 && host.calls.back( ).lease == host.calls[ 3 ].lease,
 			   "Blade color changes retain the same hilt scene" );
 		Check( !runtime.SetState( { { "jk.blade", 5.0 } }, error, .86 ),
 			   "Reject colors outside the five campaign options" );

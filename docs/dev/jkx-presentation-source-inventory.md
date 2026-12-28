@@ -1,5 +1,11 @@
 # Outcast and JKX client presentation
 
+## U5 retained widget ownership
+
+The Classic campaign and arena documents select a [preview provider](../../src/ui/jkx/Preview.h "PreviewCommand") explicitly. The retained model path resolves expressions and validates integral selection bounds before publishing state. JKX supplies the closed command list, the five-color SP palette and the arena draft. Stock models continue through the engine render window. [Pickup selection](../../src/ui/jkx/Pickup.inl "RetainedUI_UsesPickupPreference") remains package and CVar gated. The engine adapter dispatches additional JKX menu commands and the enhancement budget only for the JKX package.
+
+A preflight layout no longer counts as a paint step. Same-clock repaints reconsider only opted-in step tracks. Dynamic slider paint requires the same maximum binding as input. The [U5 checks](jkx-ui-separation.md#separation-checks) cover these differences and retain the prior gameplay classifications. Full live UI comparison remains in U7.
+
 ## U4 session ownership
 
 The session still orders native events, dispatches GUI requests, publishes ordinary Q4 rows, validates save operands and starts connections. [Classic capture](../../src/framework/jkx/Input.inl "idSessionLocal::HandleClassicCapture") releases a held scrollbar before a covering page consumes the event. [Campaign routing](../../src/framework/jkx/CampaignRoutes.inl "idSessionLocal::HandleClassicCampaignRequest") and [arena routing](../../src/framework/jkx/SettingsArena.inl "idSessionLocal::HandleClassicMultiplayerRequest") handle JKX verbs and decline unrelated requests. [Notice title](../../src/framework/jkx/Notice.h "ClassicNoticeTitle") follows the current page before the map. The original password, transfer and arena map-change paths still use native network state. The browser retains root-only stock enumeration and bounded nested JKX discovery.

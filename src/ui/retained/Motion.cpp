@@ -102,7 +102,8 @@ Value Motion::Sample(const Track& track, double milliseconds) {
 
 void Motion::Advance( double seconds, bool paint ) {
 	if (std::isfinite(seconds)) clock = std::max(clock,seconds);
-	if ( !paint && sampled && sampledClock == clock )
+	const bool sameSample = sampled && sampledClock == clock;
+	if ( sameSample && !paint )
 		return;
 	sampled = true; sampledClock = clock;
 	bool anyActive = false;
@@ -112,11 +113,17 @@ void Motion::Advance( double seconds, bool paint ) {
 	std::vector<std::string> finished;
 	for (auto it = playing.begin(); it != playing.end();) {
 		auto& item = it->second;
-		if (item.paused) { ++it; continue; }
+		// An input or layout query may have sampled this clock already.
+		// Only tracks opting into paint steps need a second visit.
+		const bool stepped = item.track.paintSteps && !item.reduced;
+		if ( item.paused || ( sameSample && !stepped ) ) {
+			++it;
+			continue;
+		}
 		double elapsedMs = std::max( 0.0, ( clock - item.start ) * 1000 );
 		bool   done		 = item.iterations != 0 && elapsedMs >= item.durationMs * item.iterations;
-		if ( item.track.paintSteps && !item.reduced ) {
-			// Raven Item_Paint takes exactly one step after nextTime, even
+		if ( stepped ) {
+			// A paint takes exactly one step after nextTime, even
 			// on a slow frame. Input, snapshot and layout queries do not tick it.
 			if ( !paint || clock <= item.nextPaint ) {
 				++it;

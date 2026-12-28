@@ -537,14 +537,15 @@ def _creation(doc, rect, image, navigation, *, arena=False):
                     character, "jaden-species", "jk-back")
     hilt = {"id": "weapon-hilt", "type": "model", "properties": {**rect(12, 240, 615, 170),
                                                               "pointer-events": keyword("none")},
-            "scene": {"parts": [{"model": _s("jk.hiltModel")}], "campaignBlade": _s("jk.blade"),
+            "scene": {"parts": [{"model": _s("jk.hiltModel")}], "preview": "campaign-hilt",
+                      "previewIndex": _s("jk.blade"), "previewCount": 5,
                       "camera": [-32, 0, 0], "lights": lights, "fov": 50}}
     if arena:
         # player2.menu keeps the same model crop and body tabs. saber.menu
         # adds two independent hilt lists, a second palette and red blades.
         hilt["properties"].update(rect(12, 120, 615, 295))
-        del hilt["scene"]["campaignBlade"]
-        hilt["scene"]["arenaLoadout"] = True
+        del hilt["scene"]["previewIndex"], hilt["scene"]["previewCount"]
+        hilt["scene"]["preview"] = "arena-hilt"
         doc.state["jk.category"] = {"type": "number", "initial": 2}
         dual = _eq(_s("jk.category"), 4)
         saber = [hilt, text("weapon-title", "#str_91200500", (100, 54, 440, 16)),

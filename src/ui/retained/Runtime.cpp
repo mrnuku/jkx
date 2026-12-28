@@ -5047,7 +5047,7 @@ void Runtime::CancelTimeline(const std::string& id, CancelPolicy policy, double 
 void Runtime::SetReducedMotion(bool enabled, double seconds) {
     if(!Mutate())return;
  impl->motion.SetReducedMotion(enabled,seconds); }
-bool Runtime::Layout(const Viewport& viewport,double seconds) {
+bool Runtime::Layout(const Viewport& viewport,double seconds,bool paint) {
 	if (!impl->context || !impl->document) return false;
 	if (viewport.width <= 0 || viewport.height <= 0) {
         // Keep invalid dimensions visible to input; old Rml boxes must not be
@@ -5073,7 +5073,7 @@ bool Runtime::Layout(const Viewport& viewport,double seconds) {
 	const auto presentationStart=impl->Stats().Now();
 	impl->ReadStateSources();
 	const auto sourcesEnd=impl->Stats().Now();
-	impl->motion.Advance( impl->time, true );
+	impl->motion.Advance( impl->time, paint );
 	std::string completionFocus;
 	if (impl->RunCompletions(impl->state,impl->motion,impl->time,impl->completionWrites,&completionFocus)) impl->ApplyControlBindings();
 	if (!completionFocus.empty()) impl->pendingFocus = std::move(completionFocus);
@@ -5198,7 +5198,7 @@ bool Runtime::Frame(const Viewport& viewport, double seconds) {
 	statistics.timingsEnabled=impl->host.CollectTimings();
 	statistics.residentGeometryCount = residentCount; statistics.residentGeometryBytes = residentBytes;
 	const auto start = statistics.Now();
-	if(!Layout(viewport,seconds))return false;
+	if(!Layout(viewport,seconds,true))return false;
 	ContextClock clock(*impl->services,impl->time,impl->strictPreparation?&impl->preparationFailed:nullptr);
 	bool modelPixelsChanged=false;
 	bool		 movieDecorationChanged = false;
