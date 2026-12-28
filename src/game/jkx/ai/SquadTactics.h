@@ -2,6 +2,7 @@
 #pragma once
 
 #include "../weapon/JK2CombatPolicy.h"
+#include "Suppression.h"
 
 namespace jk2 {
 // Academy retains the callback but comments out the entire reaction.
@@ -78,14 +79,11 @@ inline bool CoverFireRecent( int now, int personalSight, int groupSight ) {
 
 inline bool CoverFireImpact( jkx::weapon_t weapon, bool alternate, int sightAge, float muzzleDistanceSquared,
 							 float lastPositionDistanceSquared ) {
-	const bool	explosive = weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_FLECHETTE ||
-							weapon == jkx::weapon_t::WP_THERMAL || weapon == jkx::weapon_t::WP_TRIP_MINE ||
-							weapon == jkx::weapon_t::WP_DET_PACK ||
-							( weapon == jkx::weapon_t::WP_REPEATER && alternate );
-	const float minimum	  = explosive ? 256.0f : 128.0f;
-	const float maximum	  = minimum * 2.0f;
-	return muzzleDistanceSquared >= minimum * minimum &&
-		   ( sightAge <= 5000 || lastPositionDistanceSquared <= maximum * maximum );
+	const bool explosive = weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_FLECHETTE ||
+						   weapon == jkx::weapon_t::WP_THERMAL || weapon == jkx::weapon_t::WP_TRIP_MINE ||
+						   weapon == jkx::weapon_t::WP_DET_PACK ||
+						   ( weapon == jkx::weapon_t::WP_REPEATER && alternate );
+	return jkx::CoverFireDistance( explosive, sightAge, muzzleDistanceSquared, lastPositionDistanceSquared );
 }
 
 // Outcast b_local.h. Marker spawn flags and the commander's search flags

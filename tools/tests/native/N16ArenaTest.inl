@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/jk3mp/ai/BobaFett.h"
+#include "../../../src/game/jkx/ai/Suppression.h"
 
 namespace {
 
@@ -25,10 +26,10 @@ static_assert( !jkx::BobaCanFlyJK3MP( true, 100, false ) );
 static_assert( !jkx::BobaCanFlyJK3MP( false, 0, false ) );
 static_assert( !jkx::BobaCanFlyJK3MP( false, 100, true ) );
 static_assert( jkx::BobaCanFlyJK3MP( false, -1, false ) );
-static_assert( !jkx::BobaSuppressJK3MP( true, 5000, 256 * 256 - 1, 0 ) );
-static_assert( jkx::BobaSuppressJK3MP( true, 5000, 256 * 256, 512 * 512 + 1 ) );
-static_assert( !jkx::BobaSuppressJK3MP( true, 5001, 256 * 256, 512 * 512 + 1 ) );
-static_assert( jkx::BobaSuppressJK3MP( false, 9999, 128 * 128, 256 * 256 ) );
-static_assert( !jkx::BobaSuppressJK3MP( false, 10000, 128 * 128, 256 * 256 ) );
+static_assert( !jkx::SuppressiveFire( true, 5000, 256 * 256 - 1, 0 ) );
+static_assert( jkx::SuppressiveFire( true, 5000, 256 * 256, 512 * 512 + 1 ) );
+static_assert( !jkx::SuppressiveFire( true, 5001, 256 * 256, 512 * 512 + 1 ) );
+static_assert( jkx::SuppressiveFire( false, 9999, 128 * 128, 256 * 256 ) );
+static_assert( !jkx::SuppressiveFire( false, 10000, 128 * 128, 256 * 256 ) );
 
 } // namespace

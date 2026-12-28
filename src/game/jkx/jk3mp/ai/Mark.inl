@@ -233,36 +233,10 @@ void jkxNPC::MarkBehaviorJK3MP( ) {
 		return;
 	}
 	StopMove( MOVE_STATUS_DONE );
-	switch ( action ) {
-		case jkx::markAction_t::GET_UP:
-			spawnArgs.SetInt( "markStance", int( jkx::markStance_t::RISING ) );
-			jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL );
-			spawnArgs.SetInt( "runTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 5001 ) );
-			break;
-		case jkx::markAction_t::RISE:
-			spawnArgs.SetBool( "sentry_shielded", false );
-			if ( jkx::MarkPose( *this, "BOTH_RUN1START", ANIMCHANNEL_ALL ) ) {
-				spawnArgs.SetInt( "markStance", int( jkx::markStance_t::UP ) );
-			}
-			break;
-		case jkx::markAction_t::LOWER:
-			spawnArgs.SetInt( "markStance", int( jkx::markStance_t::DROPPING ) );
-			break;
-		case jkx::markAction_t::DROP:
-			// Reroll until the transition finishes, even if the enemy moves.
-			spawnArgs.SetInt( "downTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 6001 ) );
-			if ( jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL ) ) {
-				spawnArgs.SetBool( "sentry_shielded", true );
-				spawnArgs.SetInt( "markStance", int( jkx::markStance_t::DOWN ) );
-			}
-			break;
-		case jkx::markAction_t::FIRE:
-			if ( !up ) {
-				spawnArgs.SetBool( "sentry_shielded", true );
-			}
-			break;
-		default:
-			break;
+	jkx::MarkSecondTransition( *this, action, now );
+	// Arena Mark II reasserts the shield on every down-state firing tick.
+	if ( action == jkx::markAction_t::FIRE && !up ) {
+		spawnArgs.SetBool( "sentry_shielded", true );
 	}
 	if ( blaster == jkx::markAction_t::HUNT ) {
 		MoveToEnemy( );

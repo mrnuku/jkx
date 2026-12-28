@@ -10,6 +10,7 @@
 #include "../../combat/HitRegion.h"
 #include "../../weapon/SpecialContact.h"
 #include "../../ai/BeastPolicy.h"
+#include "../../jk3/ai/Beast.h"
 #include "../../ai/Capture.h"
 #include "../../ai/AlertEvents.h"
 #include "../../combat/BoltRange.h"
@@ -31,12 +32,6 @@ END_CLASS_STATES
 namespace {
 int Roll( int lo, int hi ) {
 	return lo + jk2::RandomInteger( gameLocal.random, hi - lo + 1 );
-}
-
-idVec3 BeastPush( float yaw ) {
-	const float turn  = jk2::RandomFloat( gameLocal.random, 25, 50 );
-	const float pitch = jk2::RandomFloat( gameLocal.random, -25, -15 );
-	return idAngles( pitch, yaw + turn, 0 ).ToForward( );
 }
 
 void BeastImpact( const idDict &sounds, idActor &victim, const char *key ) {
@@ -177,7 +172,7 @@ bool jkxBeast::Roar( ) {
 }
 
 void jkxBeast::Toss( idActor &target, float power, float strength, bool chance ) {
-	const idVec3 dir  = BeastPush( viewAxis[ 0 ].ToYaw( ) );
+	const idVec3 dir  = jkx::BeastThrowDirectionJK3( viewAxis[ 0 ].ToYaw( ) );
 	const char *kind = target.spawnArgs.GetString( "npc_class" );
 	if ( target.fl.noknockback || !jkx::BeastStaggerClassJK3( kind ) || ( chance && !idStr::Icmp( kind, "wampa" ) ) ) {
 		return;
@@ -286,7 +281,7 @@ void jkxBeast::Strike( const char *joint, bool grab, bool smash, bool bite, bool
 			} else if ( actor.health <= 0 ) {
 				BeastCut( actor, true, false );
 			} else if ( !Roll( 0, 3 ) ) {
-				StaffKnockdown( actor, BeastPush( viewAxis[ 0 ].ToYaw( ) ), false, 35, this );
+				StaffKnockdown( actor, jkx::BeastThrowDirectionJK3( viewAxis[ 0 ].ToYaw( ) ), false, 35, this );
 			}
 			BeastImpact( spawnArgs, actor, "snd_swipe" );
 			continue;

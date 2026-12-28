@@ -75,11 +75,6 @@ constexpr bool GalakAlternate( bool current, float distanceSquared, bool sentry,
 	return current || ( lob && ( sentry || distanceSquared > 448 * 448 ) );
 }
 
-constexpr bool GalakCoverFire( bool lob, int elapsed, float muzzleSquared, float missSquared ) {
-	return elapsed < 10000 && muzzleSquared >= ( lob ? 256 * 256 : 128 * 128 ) &&
-		   ( elapsed <= 5000 || missSquared <= ( lob ? 512 * 512 : 256 * 256 ) );
-}
-
 // WP_LobFire tests the ideal speed first. Its skip calculation then
 // starts at 200 even though the caller requests a minimum of 300.
 constexpr int GalakLobSpeed( int attempt ) {

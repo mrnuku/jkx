@@ -83,6 +83,37 @@ inline bool MarkPose( idActor &actor, const char *name, int channel ) {
 								   rig->CurrentAnim( channel )->GetEndTime( ), gameLocal.time );
 }
 
+inline void MarkSecondTransition( idActor &actor, markAction_t action, int now ) {
+	switch ( action ) {
+		case markAction_t::GET_UP:
+			actor.spawnArgs.SetInt( "markStance", static_cast<int>( markStance_t::RISING ) );
+			MarkPose( actor, "BOTH_RUN1STOP", ANIMCHANNEL_ALL );
+			// Give the droid time to run before it tries to drop again.
+			actor.spawnArgs.SetInt( "runTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 5001 ) );
+			break;
+		case markAction_t::RISE:
+			actor.spawnArgs.SetBool( "sentry_shielded", false );
+			if ( MarkPose( actor, "BOTH_RUN1START", ANIMCHANNEL_ALL ) ) {
+				actor.spawnArgs.SetInt( "markStance", static_cast<int>( markStance_t::UP ) );
+			}
+			break;
+		case markAction_t::LOWER:
+			actor.spawnArgs.SetInt( "markStance", static_cast<int>( markStance_t::DROPPING ) );
+			break;
+		case markAction_t::DROP:
+			// Refresh on each dropping tick. The last roll delays standing
+			// when the enemy keeps moving in and out of sight.
+			actor.spawnArgs.SetInt( "downTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 6001 ) );
+			if ( MarkPose( actor, "BOTH_RUN1STOP", ANIMCHANNEL_ALL ) ) {
+				actor.spawnArgs.SetBool( "sentry_shielded", true );
+				actor.spawnArgs.SetInt( "markStance", static_cast<int>( markStance_t::DOWN ) );
+			}
+			break;
+		default:
+			break;
+	}
+}
+
 inline void MarkFire( idActor &actor, idEntity *target, bool second, bool rocket, bool dying ) {
 	const int bolt = MarkBarrel( second, rocket, dying, actor.spawnArgs.GetInt( "markBarrel" ) );
 	if ( !rocket && !second && !dying ) {

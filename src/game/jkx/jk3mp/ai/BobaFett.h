@@ -51,9 +51,4 @@ constexpr bool BobaCanFlyJK3MP( bool onGround, float startZ, bool flipping ) {
 	return !onGround && startZ != 0 && !flipping;
 }
 
-constexpr bool BobaSuppressJK3MP( bool rocket, int age, float impactDistanceSq, float missSq ) {
-	return age < 10000 && impactDistanceSq >= ( rocket ? 256 * 256 : 128 * 128 ) &&
-		   ( age <= 5000 || missSq <= ( rocket ? 512 * 512 : 256 * 256 ) );
-}
-
 } // namespace jkx

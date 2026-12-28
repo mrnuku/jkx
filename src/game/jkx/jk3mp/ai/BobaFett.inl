@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "BobaFett.h"
+#include "../../ai/Suppression.h"
 #include "Jedi.h"
 #include "../../ai/JetPack.h"
 #include "../../ai/JediPrediction.h"
@@ -320,8 +321,8 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		if ( !visible ) {
 			gameLocal.TracePoint( this, trace, muzzle, muzzle + viewAxis[ 0 ] * 8192, MASK_SHOT_BOUNDINGBOX, this );
 		}
-		if ( !jkx::BobaSuppressJK3MP( rocket, now - seen, ( trace.endpos - muzzle ).LengthSqr( ),
-									  ( trace.endpos - aim ).LengthSqr( ) ) ) {
+		if ( !jkx::SuppressiveFire( rocket, now - seen, ( trace.endpos - muzzle ).LengthSqr( ),
+									( trace.endpos - aim ).LengthSqr( ) ) ) {
 			return;
 		}
 		TurnToward( aim );

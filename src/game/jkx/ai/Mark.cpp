@@ -267,33 +267,7 @@ void jkxMark::AttackSecond( bool clear, int distance ) {
 		return;
 	}
 	StopMove( MOVE_STATUS_DONE );
-	switch ( action ) {
-		case jkx::markAction_t::GET_UP:
-			spawnArgs.SetInt( "markStance", static_cast<int>( jkx::markStance_t::RISING ) );
-			jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL );
-			spawnArgs.SetInt( "runTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 5001 ) );
-			break;
-		case jkx::markAction_t::RISE:
-			spawnArgs.SetBool( "sentry_shielded", false );
-			if ( jkx::MarkPose( *this, "BOTH_RUN1START", ANIMCHANNEL_ALL ) ) {
-				spawnArgs.SetInt( "markStance", static_cast<int>( jkx::markStance_t::UP ) );
-			}
-			break;
-		case jkx::markAction_t::LOWER:
-			spawnArgs.SetInt( "markStance", static_cast<int>( jkx::markStance_t::DROPPING ) );
-			break;
-		case jkx::markAction_t::DROP:
-			// Refresh on each dropping tick. The last roll delays standing
-			// when the enemy keeps moving in and out of sight.
-			spawnArgs.SetInt( "downTime", now + 3000 + jk2::RandomInteger( gameLocal.random, 6001 ) );
-			if ( jkx::MarkPose( *this, "BOTH_RUN1STOP", ANIMCHANNEL_ALL ) ) {
-				spawnArgs.SetBool( "sentry_shielded", true );
-				spawnArgs.SetInt( "markStance", static_cast<int>( jkx::markStance_t::DOWN ) );
-			}
-			break;
-		default:
-			break;
-	}
+	jkx::MarkSecondTransition( *this, action, now );
 	const jkx::markAction_t blaster =
 		jkx::MarkBlasterAction( action, stance, clear, jkx::TimerDone( spawnArgs, "attackDelay", now ) );
 	if ( blaster == jkx::markAction_t::HUNT ) {

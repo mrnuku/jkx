@@ -4,6 +4,7 @@
 #include "../../combat/HitRegion.h"
 #include "../entity/ScreenShake.h"
 #include "../../ai/BeastPolicy.h"
+#include "../../jk3/ai/Beast.h"
 #include "Throw.h"
 #include "../../combat/BoltRange.h"
 
@@ -47,12 +48,6 @@ static void BeastSeverJK3MP( idActor &actor ) {
 	}
 	actor.GetAnimator( )->CreateFrame( gameLocal.time, true );
 	BeastLimbJK3MP( actor, part );
-}
-
-static idVec3 BeastThrowDirectionJK3MP( float yaw ) {
-	const float turn  = jk2::RandomFloat( gameLocal.random, 25, 50 );
-	const float pitch = jk2::RandomFloat( gameLocal.random, -25, -15 );
-	return idAngles( pitch, yaw + turn, 0 ).ToForward( );
 }
 
 } // namespace jkx
@@ -178,7 +173,7 @@ void jkxNPC::BeastContactJK3MP( const char *joint, bool grab, bool smash, bool b
 		// Rancor_Swing selects the throw angles before rolling damage.
 		idVec3 push = vec3_origin;
 		if ( rancor && !smash && !bite ) {
-			push = jkx::BeastThrowDirectionJK3MP( viewAxis[ 0 ].ToYaw( ) );
+			push = jkx::BeastThrowDirectionJK3( viewAxis[ 0 ].ToYaw( ) );
 		}
 		int damage = slash;
 		if ( bite ) {
@@ -206,7 +201,7 @@ void jkxNPC::BeastContactJK3MP( const char *joint, bool grab, bool smash, bool b
 			thrownDown = true;
 			jkx::ArenaThrowJK3MP( actor, push, 250, true );
 		} else if ( backhand ) {
-			push = jkx::BeastThrowDirectionJK3MP( viewAxis[ 0 ].ToYaw( ) );
+			push = jkx::BeastThrowDirectionJK3( viewAxis[ 0 ].ToYaw( ) );
 			if ( stagger && idStr::Icmp( kind, "wampa" ) ) {
 				thrownDown = jkx::ArenaKnockDownableJK3MP( actor ) && actor.health > 0 &&
 							 jk2::RandomInteger( gameLocal.random, 2 ) != 0;
@@ -214,7 +209,7 @@ void jkxNPC::BeastContactJK3MP( const char *joint, bool grab, bool smash, bool b
 			}
 		} else if ( !rancor && actor.health > 0 && !jk2::RandomInteger( gameLocal.random, 4 ) ) {
 			// Wampa_Slash draws the two angles even for a stationary knockdown.
-			jkx::BeastThrowDirectionJK3MP( viewAxis[ 0 ].ToYaw( ) );
+			jkx::BeastThrowDirectionJK3( viewAxis[ 0 ].ToYaw( ) );
 			knock = true;
 		}
 		if ( !rancor ) {

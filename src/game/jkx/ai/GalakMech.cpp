@@ -9,6 +9,7 @@
 #include "CeilingTurret.h"
 #include "GalakMech.h"
 #include "GalakPolicy.h"
+#include "Suppression.h"
 #include "PortableSentry.h"
 #include "Stormtrooper.h"
 
@@ -761,8 +762,8 @@ void jkxGalakMech::Fight( idEntity &target ) {
 								  MASK_SHOT_BOUNDINGBOX, this );
 			impact = trace.endpos;
 		}
-		if ( !jk2::GalakCoverFire( alternate, now - seen, ( impact - GetEyePosition( ) ).LengthSqr( ),
-								   ( impact - last ).LengthSqr( ) ) ) {
+		if ( !jkx::SuppressiveFire( alternate, now - seen, ( impact - GetEyePosition( ) ).LengthSqr( ),
+									( impact - last ).LengthSqr( ) ) ) {
 			return;
 		}
 		aim = last - muzzle;

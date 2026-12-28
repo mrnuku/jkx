@@ -50,6 +50,10 @@ static_assert( jkx::MarkAttack( jkx::markStance_t::UP, true, 1000, true, true ) 
 static_assert( jkx::MarkAttack( jkx::markStance_t::DOWN, false, 1000, false, true ) == jkx::markAction_t::HOLD );
 static_assert( jkx::MarkAttack( jkx::markStance_t::DOWN, true, 576, true, true ) == jkx::markAction_t::FIRE );
 static_assert( jkx::MarkAttack( jkx::markStance_t::DOWN, true, 577, true, true ) == jkx::markAction_t::GET_UP );
+// Losing sight while lowering waits out the down timer before reversing.
+static_assert( jkx::MarkAttack( jkx::markStance_t::DROPPING, true, 577, true, true ) == jkx::markAction_t::DROP );
+static_assert( jkx::MarkAttack( jkx::markStance_t::DROPPING, false, 577, false, true ) == jkx::markAction_t::HOLD );
+static_assert( jkx::MarkAttack( jkx::markStance_t::DROPPING, false, 577, true, true ) == jkx::markAction_t::GET_UP );
 static_assert( jkx::MarkAttack( jkx::markStance_t::RISING, false, 577, false, false ) == jkx::markAction_t::RISE );
 static_assert( jkx::MarkBlasterAction( jkx::markAction_t::GET_UP, jkx::markStance_t::DOWN, false, true ) ==
 			   jkx::markAction_t::HOLD );

@@ -5,6 +5,7 @@
 #include "../../ai/Attack.h"
 #include "../../ai/FollowerAim.inl"
 #include "BobaFett.h"
+#include "../../ai/Suppression.h"
 #include "../../ai/StormtrooperTactics.h"
 #include "../../weapon/WeaponMelee.h"
 #include "../../weapon/BoltProjectile.h"
@@ -520,8 +521,8 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		}
 		const bool explosive =
 			rocket || weapon == jkx::weapon_t::WP_FLECHETTE || ( weapon == jkx::weapon_t::WP_REPEATER && alternate );
-		if ( !jkx::BobaSuppressJK3MP( explosive, Max( now - lastSeen, now - seen ), ( impact - eyes ).LengthSqr( ),
-									  ( impact - aim ).LengthSqr( ) ) ) {
+		if ( !jkx::SuppressiveFire( explosive, Max( now - lastSeen, now - seen ), ( impact - eyes ).LengthSqr( ),
+									( impact - aim ).LengthSqr( ) ) ) {
 			return true;
 		}
 		TurnToward( aim );
