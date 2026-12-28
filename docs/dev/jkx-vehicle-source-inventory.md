@@ -1595,3 +1595,9 @@ The SP attachment finding assumed a live droid. In d71d53e8 and OpenJK the SP sl
 Outcast SP fly_xwing uses the staged x_wing.lwo and jk2_data_wp_atst_side without first running a flyby. This is a standalone cheat command, independent of the Academy fighter seat.
 
 See [batch checks](jkx-sourcemap-qualification.md#xc7-conditional-worlds-and-operators).
+
+### XC11 restored swoop transfer
+
+The Academy SP course exercised the displaced pilot path from 6aca8ba1b with `jkx_vehicle_course.py --transfer left --restore`. The staged Vulkan game DLL matched the linked module (`47c78fd7f82c4d97bf617bf7b2e2bfa17297cec7c15882d02a6637f85d3b80ef`). The fixture follows each actor's model declaration because the saboteur sniper shares a rig with the saboteur. All five pilot profiles resolved both throw and death clips and the same 54 joints as the articulated figure.
+
+Boarding began at 5,504 ms with a 6,904 ms deadline. After loading the mid-transfer save, the displaced pilot took one terminal hit at 6,912 ms and held frame 40 of BOTH_DEATHBACKWARD1 without starting a ragdoll. The rider traveled 2,191.8 units before impact at 10,512 ms. This checks left transfer and recovery on the same build. It does not qualify right transfer or remote replication.

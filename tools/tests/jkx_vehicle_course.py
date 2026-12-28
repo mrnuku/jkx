@@ -1,5 +1,7 @@
 """Exercise native Use and driver handoff on the isolated Academy course."""
 import argparse
+from contextlib import ExitStack
+from uuid import uuid4
 import re
 import wave
 from pathlib import Path
@@ -26,7 +28,9 @@ def run_course(q4, label, commands):
         output.write("\n".join(commands) + "\n")
     try:
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
-        args = ["+set", "in_mouse", "0", "+set", "in_joystick", "0", "+exec", "configs/" + cfg.name]
+        args = ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                "+set", "r_borderlessDefaultMigrated", "1", "+set", "r_borderless", "0",
+                "+exec", "configs/" + cfg.name]
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, args, 120, visible=True,
                          render_api="vulkan")
@@ -449,8 +453,19 @@ def verify_pilot_rigs():
     game = RUNTIME / "jkx"
     figure = (game / "af/jk3_humanoid.af").read_text(encoding="ascii")
     members = " ".join(re.findall(r'containedjoints "([^"]+)"', figure)).split()
+    actors = (game / "def/jk3_duelists.def").read_text(encoding="utf-8")
+    models = {}
     for model in ("saboteursniper", "boba_fett", "gran", "noghri", "tusken"):
-        binding = (game / f"def/jk3_duelist_{model}.def").read_text(encoding="utf-8")
+        # Profiles sharing a mesh, gait and event bank also share a model declaration.
+        actor = re.findall(rf"^entityDef academy_{model}\s*\{{([^{{}}]*)\}}", actors, re.M)
+        names = re.findall(r'^\s*"model"\s+"(duelist_\w+_model)"', actor[0], re.M) if len(actor) == 1 else []
+        if len(names) != 1:
+            raise RuntimeError(f"Expected one pilot model for academy_{model}")
+        models[model] = names[0]
+        stem = names[0].removesuffix("_model")
+        binding = (game / f"def/jk3_{stem}.def").read_text(encoding="utf-8")
+        if not re.match(rf"model {names[0]}\s*\{{", binding):
+            raise RuntimeError(f"Wrong model declaration for academy_{model}")
         mesh = re.search(r"^mesh (.*\.md5mesh)$", binding, re.M)
         if not mesh or any(f"anim {clip} " not in binding for clip in ("BOTH_VS_MOUNTTHROWEE", "BOTH_DEATHBACKWARD1")):
             raise RuntimeError(f"Incomplete pilot animation bindings for {model}")
@@ -458,10 +473,11 @@ def verify_pilot_rigs():
         joints = re.findall(r'^\s*"(\w+)"\s+-?\d+\s+\(', source, re.M)
         if len(joints) != 54 or sorted(members) != sorted(joints):
             raise RuntimeError(f"Incorrect pilot figure membership for {model}")
+    return models
 
 
 def transfer(q4, side, restore):
-    verify_pilot_rigs()
+    pilot_models = verify_pilot_rigs()
     offset = 58 if side == "left" else -58
     direction = "left" if side == "away" else side
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
@@ -509,12 +525,20 @@ def transfer(q4, side, restore):
         if re.search(r"^(transfer |jumpOff |mount \d+ \w+ released)", log, re.M):
             raise RuntimeError("Wrong direction changed seats")
         return
+    slot = "transfer_" + uuid4().hex[:12]
     if restore:
-        commands += ["saveGame course_transfer", "wait 15", "loadGame course_transfer"]
+        commands += [f"saveGame {slot}", "wait 15", f"loadGame {slot}"]
     commands += ["waitMsec 2200", "openq4_viewReport", "openq4_testInput 240 run forward 127",
                  "waitMsec 300", "openq4_testInput 48 jump", "waitMsec 600", "openq4_viewReport",
                  "waitMsec 7200", "quit"]
-    log = run_course(q4, "vehicle-course-transfer-" + side, commands)
+    with ExitStack() as cleanup:
+        if restore:
+            for ext in ("save", "txt", "jpg"):
+                path = PROFILE / "jkx/savegames" / f"{slot}.{ext}"
+                if path.exists() or path.is_symlink():
+                    raise FileExistsError(path)
+                cleanup.callback(path.unlink, missing_ok=True)
+        log = run_course(q4, "vehicle-course-transfer-" + side, commands)
     if restore and ("loading a v" not in log or "could not restore saved state" in log):
         raise RuntimeError("Transfer failed to restore")
     events = re.findall(r"^transfer (\d+) ride to=rival rider=player1 displaced=scout until=(\d+)", log, re.M)
@@ -534,11 +558,11 @@ def transfer(q4, side, restore):
         raise RuntimeError("Incorrect pilot throw deadline")
     held = re.findall(r"^JKX_DEATH_FRAME_HELD name=scout clip=BOTH_DEATHBACKWARD1 frame=40 joints=54 noRagTime=-1 active=0$", log, re.M)
     if len(held) != 1 or "JKX_RAGDOLL_FINAL_FRAME name=scout " in log or any(
-                                ("duelist_saboteursniper_model" in line and "Unknown joint" in line)
+                                (pilot_models["saboteursniper"] in line and "Unknown joint" in line)
                                 or ("entity 'scout'" in line and "not contained by a body" in line)
                                 for line in log.splitlines()):
         raise RuntimeError("The displaced pilot must finish the backward throw exactly once without entering ragdoll")
-    if restore and not log.index("\ntransfer ") < log.index("Saved 'course_transfer'") < log.index("pilotThrown "):
+    if restore and not log.index("\ntransfer ") < log.index(f"Saved '{slot}'") < log.index("pilotThrown "):
         raise RuntimeError("Save did not capture the paired animation")
     travel = [(int(t), float(x)) for t, x in re.findall(r"^drive (\d+) rival speed=\S+ origin=(\S+)", log, re.M)]
     before = [x for t, x in travel if t < int(events[0][0])]
