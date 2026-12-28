@@ -40,5 +40,17 @@ static constexpr bool X4EventCorrectionMP( ) {
 }
 
 static_assert( X4EventCorrectionMP( ) );
+static_assert( jkx::JumpVoiceMP( false, false, false, true ) && jkx::JumpVoiceMP( false, false, true, false ) );
+static_assert( !jkx::JumpVoiceMP( false, false, true, true ) && !jkx::JumpVoiceMP( true, true, true, true ) );
+static_assert( !jkx::JumpVoiceMP( true, false, false, true ) && !jkx::JumpVoiceMP( true, false, true, false ) );
+static_assert( jkx::JumpVoiceMP( true, true, false, true ) && jkx::JumpVoiceMP( true, true, true, false ) );
+
+static constexpr bool X4TakeoffsMP( ) {
+	jkx::playerEventMP_t event;
+	return event.Admit( 1, 1, 400, 0 ) && !event.Admit( 1, 1, 400, 0 ) && event.Admit( 1, 1, 900, 0 ) &&
+		   !event.Admit( 1, 1, 400, 0 ) && event.Admit( 2, 2, 400, 0 );
+}
+
+static_assert( X4TakeoffsMP( ) );
 static_assert( jkx::SaberObjectForce( jkx::gameVariant_t::JK2MP, 425, 1, false, 1 ) == 8.5f );
 static_assert( jkx::SaberObjectImpact( jkx::gameVariant_t::JK2MP, 425, 1, false, 1 ) == 8 );

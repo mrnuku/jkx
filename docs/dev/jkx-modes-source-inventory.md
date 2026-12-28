@@ -1651,3 +1651,7 @@ Host setup follows Outcast inline team damage, saber and vote controls and Acade
 ### XL412 Classic passwords and world effects
 
 Academy MP Q3_Play and G_RunRoff feed named brush tracks. Siege brushes admit EV_StartNamedRoff, retain authoritative completion, stop on break and replay active seeds or final pose on visibility acknowledgement. No extra snapshot bits. Check replacement, cancellation, reset and late join using a named brush fixture. No shipped arena caller confirmed.
+
+### XL420 Multiplayer modes and event dispatch
+
+Outcast and Academy MP use one per-life and command takeoff admission including Academy saber hops. Preserve immediate prediction, suppress local echoes and let each Academy listener choose cg_jumpSounds. Native EVENT_JUMP carries the spawn ID but no command time. Network prediction must distinguish loss from authoritative rejection before cancelling speculative voice. Check an impaired replay with a newer accepted jump.

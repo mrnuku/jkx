@@ -219,6 +219,56 @@ static bool ReadRegisterOperand( idEntity &owner, const char *source, int type, 
 	return true;
 }
 
+// Invoke the same SDK events used by literal SET instructions. Only a
+// successful receiver assignment can be joined by an enclosing task.
+static int ComputedActorOrder( idEntity &owner, const char *field, const char *value ) {
+	if ( !idStr::Icmp( field, "SET_NAVGOAL" ) ) {
+		if ( gameLocal.isMultiplayer ) {
+			gameLocal.Warning( "JKX_ICARUS_SERVER_UNSUPPORTED %s", field );
+			return jkx::COMPUTED_SET_COMPLETE;
+		}
+		if ( !owner.ProcessEvent( &AI_StartNavGoal, value ) ) {
+			return jkx::COMPUTED_SET_FAILED;
+		}
+		const int status = gameLocal.program.GetReturnedInteger( );
+		return status < 0 ? jkx::COMPUTED_SET_FAILED : status == 0 ? jkx::COMPUTED_SET_NAV : jkx::COMPUTED_SET_COMPLETE;
+	}
+	const bool view = !idStr::Icmp( field, "SET_VIEWTARGET" );
+	if ( view || !idStr::Icmp( field, "SET_DYAW" ) || !idStr::Icmp( field, "SET_DPITCH" ) ) {
+		if ( gameLocal.isMultiplayer ) {
+			// The shipped Academy server assigns TID_ANGLE_FACE even though
+			// the facing setters themselves are stubs.
+			gameLocal.Warning( "JKX_ICARUS_SERVER_UNSUPPORTED %s", field );
+			return jkx::COMPUTED_SET_FACING;
+		}
+		const bool called = view ? owner.ProcessEvent( &AI_ViewTarget, value )
+								 : owner.ProcessEvent( &AI_SetActor, field, float( atof( value ) ) );
+		return called && gameLocal.program.GetReturnedInteger( ) ? jkx::COMPUTED_SET_FACING : jkx::COMPUTED_SET_FAILED;
+	}
+	const idEventDef *play	= !idStr::Icmp( field, "SET_ANIM_UPPER" )	? &AI_PlayUpperAnim
+							  : !idStr::Icmp( field, "SET_ANIM_LOWER" ) ? &AI_PlayLowerAnim
+							  : !idStr::Icmp( field, "SET_ANIM_BOTH" )	? &AI_PlayBodyAnim
+																		: NULL;
+	const bool		  upper = !idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" );
+	const bool		  both	= !idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" );
+	if ( !play && !upper && !both && idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) ) {
+		return -1;
+	}
+	const int previous = owner.spawnArgs.GetInt( "anim_task_serial" );
+	bool	  called;
+	if ( play ) {
+		called = owner.ProcessEvent( play, value );
+	} else {
+		const int duration = gameLocal.isMultiplayer ? 0 : atoi( value );
+		called = duration == -1 && ( upper || both ) ? owner.ProcessEvent( upper ? &AI_HoldUpperAnim : &AI_HoldAnim )
+													 : owner.ProcessEvent( &AI_SetActor, field, float( duration ) );
+	}
+	// A rejected clip is acknowledged without taking the running pose.
+	return called && gameLocal.program.GetReturnedInteger( ) && previous != owner.spawnArgs.GetInt( "anim_task_serial" )
+			   ? jkx::COMPUTED_SET_ANIM
+			   : jkx::COMPUTED_SET_COMPLETE;
+}
+
 void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	if ( !ScriptReceiver( *this ) ) {
 		idThread::ReturnInt( 0 );
@@ -239,7 +289,20 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			return;
 		}
 		field = destination.c_str( );
-		if ( mode != 'L' ) {
+		// Defer the value GET itself to the typed worker call. The VM keeps
+		// the result in a local argument across polls and placement retries.
+		if ( ( mode == 'V' || mode == 'P' ) && !idStr::Icmp( field, "SET_TELEPORT_DEST" ) ) {
+			idThread::ReturnInt( jkx::COMPUTED_SET_TELEPORT );
+			return;
+		}
+		if ( ( mode == 'S' || mode == 'L' ) && !idStr::Icmp( field, "SET_LOCATION" ) ) {
+			if ( gameLocal.isMultiplayer ) {
+				gameLocal.Warning( "JKX_ICARUS_SERVER_UNSUPPORTED %s", field );
+			}
+			idThread::ReturnInt( gameLocal.isMultiplayer ? jkx::COMPUTED_SET_COMPLETE : jkx::COMPUTED_SET_LOCATION );
+			return;
+		}
+		if ( mode != 'L' && mode != 'P' ) {
 			const int type = mode == 'F'   ? SCRIPT_FLOAT
 							 : mode == 'S' ? SCRIPT_STRING
 							 : mode == 'V' ? SCRIPT_VECTOR
@@ -263,6 +326,11 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		}
 		if ( !idStr::Icmpn( field, "SET_PARM", 8 ) && jkx::ScriptParameterSlot( field + 8 ) ) {
 			Event_SetScriptParm( jkx::ScriptParameterSlot( field + 8 ), value );
+			return;
+		}
+		const int order = ComputedActorOrder( *this, field, value );
+		if ( order >= 0 ) {
+			idThread::ReturnInt( order );
 			return;
 		}
 		const bool axis = !idStr::Icmp( field, "SET_FORWARDMOVE" ) || !idStr::Icmp( field, "SET_RIGHTMOVE" );

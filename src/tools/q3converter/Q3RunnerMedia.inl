@@ -404,7 +404,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		VBOLT,
 		POOL,
 		DROID_EXPLOSION,
-		MOVING_MODEL
+		MOVING_MODEL,
+		CHUNK_BURST
 	};
 
 	struct entry_t {
@@ -493,7 +494,12 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "env/small_electricity2", ARC, false, true, true },
 												{ "env/beam", BEAM_TRAIL, true, false, true },
 												{ "env/tie_death", MOVING_MODEL, true, false, true },
-												{ "env/rockfall_noshake", MOVING_MODEL, false, true, true } };
+												{ "env/rockfall_noshake", MOVING_MODEL, false, true, true },
+												{ "small_chunks", CHUNK_BURST, true, false, true },
+												{ "smaller_chunks", CHUNK_BURST, true, false, true },
+												{ "chunks/rock_falling", CHUNK_BURST, false, true, true },
+												{ "doom/one_sec_light_pulse", EXPLOSION, true, false, true },
+												{ "env/quake_small", EXPLOSION, false, true, true } };
 	const int			 total				= sizeof( graphs ) / sizeof( graphs[ 0 ] );
 	int					 published[ total ] = { };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
@@ -536,6 +542,9 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case CHUNK_BURST:
+					ok = ExportRunnerChunks( base, assets, root, entry.path, work, output, owned );
+					break;
 				case MOVING_MODEL:
 					ok = ExportMovingRunner( base, assets, root, entry.path, work, output, owned );
 					break;

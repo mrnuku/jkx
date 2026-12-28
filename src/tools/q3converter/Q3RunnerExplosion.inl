@@ -240,10 +240,8 @@ static bool ExportMovingRunner( const char *base, assetSet_t &assets, const idSt
 		// The rock chips specify absoluteVel with zero authored acceleration.
 		// Gravity remains a separate world-Z term in either frame.
 		if ( child[ i ].absoluteVelocity && !child[ i ].absoluteAccel ) {
-			for ( float value : child[ i ].acceleration ) {
-				if ( value != 0 ) {
-					return false;
-				}
+			if ( !RunnerWorldVelocity( false, child[ i ].acceleration ) ) {
+				return false;
 			}
 			child[ i ].absoluteAccel = true;
 		}
@@ -393,6 +391,10 @@ static bool ExportRunnerExplosion( const char *base, assetSet_t &assets, const i
 		}
 	}
 	fx += "}\n";
+	// A shake-only runner has no material bank or sound declaration.
+	if ( count == 1 && stages[ 0 ].shake ) {
+		return PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+	}
 	return media.Publish( true );
 }
 

@@ -868,6 +868,12 @@ static void TestIcarusComputedField( ) {
 		get( TK_STRING, "field" );
 		get( type, "source" );
 	}
+	end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 7 );
+	get( TK_STRING, "field" );
+	end = AddCameraFixtureTypedFloat( bytes, end, TK_VECTOR, float( TK_VECTOR ) );
+	for ( float component : { 1.25f, -2.5f, 3.75f } ) {
+		end = AddIcarusLoopFixtureNumber( bytes, end, component );
+	}
 	end			   = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
 	end			   = AddIcarusRunFixtureText( bytes, end, ID_DO, "update" );
 	end			   = AddIcarusRunFixtureText( bytes, end, ID_USE, "bell" );
@@ -912,6 +918,32 @@ static void TestIcarusComputedField( ) {
 									 ? "owner.getKey( \"anim_task_frame\" ) == owner.getKey( \"script_frame_fields_"
 									 : "owner.getKey( \"anim_serial\" ) == owner.getKey( \"script_frame_fields_" ),
 			   "Computed SET lost conditional frame or blocked solid ownership at delayed WAIT" );
+		Check( issued && used && strstr( issued, "== 7 ) {" ) &&
+				   strstr( issued, "owner.setKey( \"script_facing_fields_" ) &&
+				   strstr( issued, "== 8 ) {\n\t\tif ( owner.getKey( \"anim_task_upper\" )" ) &&
+				   strstr( issued, "owner.setKey( \"script_upper_fields_" ) &&
+				   strstr( issued, "owner.setKey( \"script_lower_fields_" ) &&
+				   strstr( used, "owner.getKey( \"script_upper_fields_" ) &&
+				   strstr( used, "owner.getKey( \"script_lower_fields_" ) &&
+				   !strstr( issued, "owner.jkxStartNavGoal(" ) &&
+				   ( mode == 2
+						 ? !strstr( script, "navtask_fields_" ) && strstr( issued, "jkxIcarusArenaFacing( owner );" ) &&
+							   strstr( used, "jkxIcarusJoinArenaFacing( owner, owner.getKey( \"script_facing_fields_" )
+						 : strstr( issued, "== 6 ) { owner.setKey( \"navtask_fields_" ) &&
+							   strstr( used, "jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" )" ) &&
+							   strstr( used, "jkxIcarusJoinFacing( owner, owner.getKey( \"script_facing_fields_" ) ),
+			   "Computed SET lost receiver-owned navigation, facing or animation channels" );
+		const char *sample = issued ? strstr( issued, "owner.jkxGetScriptVector( \"source\", \"\", \"\" )" ) : NULL;
+		Check( sample && used && sample < used && !strstr( sample + 1, "owner.jkxGetScriptVector( \"source\"" ) &&
+				   strstr( sample, "jkxIcarusPlace( owner, \"script_teleport_fields_" ) &&
+				   strstr( sample, "= '1.250000 -2.500000 3.750000';" ) &&
+				   strstr( used, "sys.waitForThread( owner.getFloatKey( \"script_teleport_fields_" ) &&
+				   ( mode == 2
+						 ? !strstr( script, "script_location_fields_" )
+						 : strstr( issued, "owner.jkxGetTextVar( \"source\", 3 )" ) &&
+							   strstr( issued, "jkxIcarusStartLocation( owner, jkxLabel" ) &&
+							   strstr( used, "sys.waitForThread( owner.getFloatKey( \"script_location_fields_" ) ),
+			   "Computed placement or location lost its single operand sample or delayed worker join" );
 		char path[ 512 ];
 		sources.values.Append( { "field", "alias", true } );
 		sources.values.Append( { "alias", "field", true } );

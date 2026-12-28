@@ -23,6 +23,14 @@ static_assert( !jkx::InfantryRocketUnsafeJK3MP( jkx::weapon_t::WP_BLASTER, 1 ) )
 static_assert( jkx::InfantryGuideJK3MP( jkx::weapon_t::WP_ROCKET_LAUNCHER, false, 2 ) );
 static_assert( !jkx::InfantryGuideJK3MP( jkx::weapon_t::WP_ROCKET_LAUNCHER, true, 2 ) );
 static_assert( !jkx::InfantryGuideJK3MP( jkx::weapon_t::WP_ROCKET_LAUNCHER, false, 1 ) );
+static_assert( jkx::GuidedAttemptDelayJK3MP( false, 0 ) == 1000 &&
+			   jkx::GuidedAttemptDelayJK3MP( false, 1500 ) == 2500 );
+static_assert( jkx::GuidedAttemptDelayJK3MP( true, 0 ) == 500 && jkx::GuidedAttemptDelayJK3MP( true, 1000 ) == 1500 );
+static_assert( jkx::RocketRecoveryJK3MP( false, false, 0 ) == 0 && jkx::RocketRecoveryJK3MP( true, false, 0 ) == 0 );
+static_assert( jkx::RocketRecoveryJK3MP( false, true, 0 ) == 3000 &&
+			   jkx::RocketRecoveryJK3MP( false, true, 2000 ) == 5000 );
+static_assert( jkx::RocketRecoveryJK3MP( true, true, 0 ) == 500 &&
+			   jkx::RocketRecoveryJK3MP( true, true, 500 ) == 1000 );
 static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_ROCKET_LAUNCHER, false, 0 ).spacing == 2500 );
 static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_ROCKET_LAUNCHER, false, 1 ).spacing == 2000 );
 static_assert( jkx::InfantryBurstJK3MP( jkx::weapon_t::WP_ROCKET_LAUNCHER, true, 2 ).spacing == 1500 );

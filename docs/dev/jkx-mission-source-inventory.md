@@ -4272,3 +4272,9 @@ Academy MP only. OpenJK codemp/game/NPC_spawn.c SP_NPC_Jedi extends the explicit
 ### XL419 Classic demos and actor dispatch
 
 Both campaigns and Academy MP resolve computed SET field and value once. CommandTaskChannels and WriteComputedAssignment reserve only the reached worker. ENDFRAME owns both animation channels, ANIMFRAME leaves WAIT pending, blocked SOLID retries placement and advance-fight joins by serial. NONE and NULL clear loops. Shader toggles are SP only. Computed navigation, teleport, channel holds and nonempty sound assets need typed worker and dependency bindings. Outcast MP has no corresponding script VM.
+
+### XL420 Multiplayer modes and event dispatch
+
+Both campaigns and Academy MP share typed computed SET selection. Navigation, facing, upper, lower and body clips and holds dispatch through the existing receiver and join the assigned task. TELEPORT_DEST uses a script-local vector. SP LOCATION resolves a nonempty label once before polling. Academy arena location remains a warning. Outcast MP has no corresponding VM. Check delayed WAIT and interrupted orders. RANDOM and tag operands, string-vector coercion and dynamically named media still need dependency handling.
+
+Academy MP only. NPC_AI_Stormtrooper and Boba_FireDecide preload weaponTime. PM_Weapon returns before charging or locking, then NPC_ExecuteBState clears the unheld ALT request. Preserve the infantry 1000–2500 ms and Fett 500–1500 ms attempt without a phantom launch or cue. Retain recovery, lane cancellation and post-ATTACK life checks. Require the two-client infantry WEAPON_CUE and E11_LAUNCH check at 2300 ± 2 with damage 10, plus a hard guided attempt before profile credit.

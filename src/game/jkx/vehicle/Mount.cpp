@@ -1998,7 +1998,16 @@ void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int d
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s destroyed occupied=%d\n", gameLocal.time, GetName( ), HasDrivers( ) );
 	}
-	if ( !gameLocal.isClient && spawnArgs.FindKey( "fx_vehicleExplosion" ) ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "legacy_walker" ) ) {
+		const jkx::walkerDeathSP_t burst = jkx::WalkerDeathSP( spawnArgs.GetBool( "autonomous" ), HasDrivers( ) );
+		// Q3Map converts currentOrigin to the foot plane. Q4's second
+		// axis points left, so the first blast uses its negative.
+		const idVec3 center = physicsObj.GetOrigin( ) + idVec3( 0, 0, 24 + burst.height );
+		for ( int i = 0; i < burst.count; ++i ) {
+			const idVec3 point = center + viewAxis[ 1 ] * ( i ? burst.right : -burst.right );
+			gameLocal.PlayEffect( spawnArgs, "fx_walker_death", point, idVec3( 0, 0, 1 ).ToMat3( ) );
+		}
+	} else if ( !gameLocal.isClient && spawnArgs.FindKey( "fx_vehicleExplosion" ) ) {
 		// OpenJK corrects Raven's zero DeathUpdate forward vector to -Y
 		// in SP. The arena sends Euler angles (-90, 0, 0) for up.
 		const idVec3 forward = gameLocal.isMultiplayer ? idVec3( 0, 0, 1 ) : idVec3( 0, -1, 0 );

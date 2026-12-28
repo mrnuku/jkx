@@ -10,8 +10,16 @@ enum computedSetResult_t {
 	COMPUTED_SET_END_FRAME,
 	COMPUTED_SET_ANIM_FRAME,
 	COMPUTED_SET_SOLID,
-	COMPUTED_SET_ADVANCE
+	COMPUTED_SET_ADVANCE,
+	COMPUTED_SET_NAV,
+	COMPUTED_SET_FACING,
+	COMPUTED_SET_ANIM,
+	COMPUTED_SET_LOCATION,
+	COMPUTED_SET_TELEPORT
 };
+
+// jkxGetTextVar also resolves string-typed SET operands on the receiver.
+inline constexpr int SCRIPT_TEXT_OPERAND = 3;
 
 // Q3_SetBehaviorSet stores the authored path. Keep it alongside the
 // validated native callback so later GETs never expose a Q4 function name.

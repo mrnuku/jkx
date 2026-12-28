@@ -5347,3 +5347,7 @@ Academy MP WP_SaberPositionUpdate gates reverse retries and signed half-angle tr
 ### XL390 Video warning and flight replay
 
 Academy MP attack takeoffs use cg_jumpSounds and one jump voice per fresh life and command. Check dual takeoffs and correction replay. Outcast keeps unconditional jump audio. Authoritative rejection of predicted cues remains separate.
+
+### XL420 Multiplayer modes and event dispatch
+
+Outcast and Academy MP use one per-life and command takeoff admission including Academy saber hops. Preserve immediate prediction, suppress local echoes and let each Academy listener choose cg_jumpSounds. Native EVENT_JUMP carries the spawn ID but no command time. Network prediction must distinguish loss from authoritative rejection before cancelling speculative voice. Check an impaired replay with a newer accepted jump.

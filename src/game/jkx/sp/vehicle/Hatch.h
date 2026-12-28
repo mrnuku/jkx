@@ -14,4 +14,16 @@ constexpr bool WalkerBoardSP( bool player, bool supported ) {
 constexpr bool WalkerEjectSP( bool forced, bool standing ) {
 	return forced || standing;
 }
+
+// DeathFX runs for both autonomous walkers and the player as CLASS_ATST.
+// Only the empty shell uses misc_atst_die, with one blast near the ground.
+struct walkerDeathSP_t {
+	int count;
+	int height;
+	int right;
+};
+
+constexpr walkerDeathSP_t WalkerDeathSP( bool autonomous, bool occupied ) {
+	return autonomous || occupied ? walkerDeathSP_t{ 2, 180, 20 } : walkerDeathSP_t{ 1, -15, 0 };
+}
 } // namespace jkx

@@ -39,6 +39,17 @@ constexpr bool InfantryGuideJK3MP( weapon_t weapon, bool moving, int skill ) {
 	return weapon == weapon_t::WP_ROCKET_LAUNCHER && !moving && skill > 1;
 }
 
+// ST_Attack and Boba_FireDecide replace ATTACK with ALT and pre-load
+// weaponTime. PM_Weapon returns before PM_DoChargedWeapons and the next
+// NPC pmove drops the tap. This attempt cannot launch an unlocked rocket.
+constexpr int GuidedAttemptDelayJK3MP( bool fett, int roll ) {
+	return ( fett ? 500 : 1000 ) + roll;
+}
+
+constexpr int RocketRecoveryJK3MP( bool fett, bool clear, int roll ) {
+	return clear ? ( fett ? 500 : 3000 ) + roll : 0;
+}
+
 // ST_CheckFireState lets a runner take a clear shot, never a speculative one.
 constexpr bool InfantryRunnerJK3MP( bool scout, bool retreat, bool transition ) {
 	return scout || retreat || transition;

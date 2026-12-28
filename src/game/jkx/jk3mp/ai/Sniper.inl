@@ -336,7 +336,8 @@ void jkxNPC::SniperBehaviorJK3MP( ) {
 	if ( due && now >= spawnArgs.GetInt( "weaponUntil" ) ) {
 		jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate );
 		CheckAttackScript( );
-		if ( GetEnemy( ) != target || health <= 0 || weapon != jkxWeaponFire::Equipped( *this ) ) {
+		if ( GetEnemy( ) != target || health <= 0 || target->health <= 0 ||
+			 weapon != jkxWeaponFire::Equipped( *this ) ) {
 			return;
 		}
 		ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, point );

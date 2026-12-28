@@ -190,6 +190,16 @@ static void InfantryShotDelayJK3MP( idDict &args, weapon_t weapon, bool alternat
 	ConsumeBurstJK3MP( args, InfantryBurstJK3MP( weapon, initial, skill ) );
 }
 
+static void RecoverRocketJK3MP( idDict &args, bool fett, bool clear ) {
+	const int roll	= clear ? jk2::RandomInteger( gameLocal.random, fett ? 501 : 2001 ) : 0;
+	const int delay = RocketRecoveryJK3MP( fett, clear, roll );
+	if ( delay ) {
+		args.SetInt( fett ? "nextAttackDelay" : "attackDelay", gameLocal.time + delay );
+	} else {
+		args.Delete( fett ? "bobaWeaponUntil" : "weaponUntil" );
+	}
+}
+
 } // namespace jkx
 
 bool jkxNPC::InfantryBehaviorJK3MP( ) {
@@ -382,11 +392,7 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 											  group->stateCounts[ static_cast<int>( jk2::squadState_t::RETREAT ) ] );
 	if ( recovering ) {
 		// During launcher recovery the current goal is retained without a movement command.
-		if ( !clear ) {
-			spawnArgs.Delete( "weaponUntil" );
-		} else {
-			spawnArgs.SetInt( "attackDelay", now + 3000 + jk2::RandomInteger( gameLocal.random, 2001 ) );
-		}
+		jkx::RecoverRocketJK3MP( spawnArgs, false, clear );
 	} else if ( !scout && !spawnArgs.GetInt( "cp_point" ) ) {
 		UpdateGoalJK3MP( );
 	}
@@ -455,7 +461,8 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 		alternate = true;
 	} else {
 		CheckAttackScript( );
-		if ( health <= 0 || target != GetEnemy( ) || weapon != jkxWeaponFire::Equipped( *this ) ) {
+		if ( health <= 0 || target != GetEnemy( ) || target->health <= 0 ||
+			 weapon != jkxWeaponFire::Equipped( *this ) ) {
 			return true;
 		}
 	}
@@ -466,9 +473,12 @@ bool jkxNPC::InfantryBehaviorJK3MP( ) {
 void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guided, const idVec3 &eyes,
 								 const idVec3 &muzzle, const idVec3 &aim ) {
 	const int now	= gameLocal.time;
-	if ( !guided ) {
-		spawnArgs.SetInt( "attackButtonUntil", now + 100 );
+	if ( guided ) {
+		const int delay = jkx::GuidedAttemptDelayJK3MP( false, jk2::RandomInteger( gameLocal.random, 1501 ) );
+		spawnArgs.SetInt( "weaponUntil", now + delay );
+		return;
 	}
+	spawnArgs.SetInt( "attackButtonUntil", now + 100 );
 	if ( weapon == jkx::weapon_t::WP_MELEE ) {
 		// The shipped arena sends unarmed Reborn to ST_Default. Even the
 		// named Force cultists use ordinary PM_Weapon punches on attack.
@@ -506,8 +516,7 @@ void jkxNPC::ShootInfantryJK3MP( jkx::weapon_t weapon, bool alternate, bool guid
 		fired |= jkx::ShootJK3MP( *this, *definition, weapon, alternate, profile, start, shot );
 	}
 	if ( fired ) {
-		spawnArgs.SetInt( "weaponUntil",
-						  now + ( guided ? 1000 + jk2::RandomInteger( gameLocal.random, 1501 ) : profile.fireTime ) );
+		spawnArgs.SetInt( "weaponUntil", now + profile.fireTime );
 		const bool pistol = weapon == jkx::weapon_t::WP_BLASTER_PISTOL || weapon == jkx::weapon_t::WP_BRYAR_PISTOL;
 		const int  clip	  = animator.GetAnim( weapon == jkx::weapon_t::WP_THERMAL ? "BOTH_THERMAL_THROW"
 											  : pistol							  ? "BOTH_ATTACK2"
@@ -538,7 +547,8 @@ bool jkxNPC::FireGrenadierJK3MP( idEntity *target ) {
 	}
 	// NPC_ApplyScriptFlags adds ALT without clearing ATTACK.
 	CheckAttackScript( );
-	if ( health <= 0 || target != GetEnemy( ) || weapon != jkxWeaponFire::Equipped( *this ) ) {
+	if ( health <= 0 || target != GetEnemy( ) || ( !forced && target && target->health <= 0 ) ||
+		 weapon != jkxWeaponFire::Equipped( *this ) ) {
 		return false;
 	}
 	if ( windup ) {

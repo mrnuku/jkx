@@ -15672,7 +15672,9 @@ void idPlayer::Move( void ) {
 			// PMF_JUMP can get stuck when dead, which causes some bad spamming
 			// a cleaner fix would be to make sure PMF_JUMP gets cleared, but this close to release, that will do
 			// (the AF becomes the active physics object, so physics don't run on idPlayer_Physics and that flag never gets cleared)
-			if ( health > 0 ) {
+			if ( health > 0 && networkPlayer ) {
+				networkPlayer->JumpCueMP( moveInput.gameTime );
+			} else if ( health > 0 ) {
 				// don't use the sound broadcasting facility in StartSound, we only need unreliable, and we need to filter for local client prediction
 				if ( gameLocal.isServer || IsLocalClient() ) {
 					StartSound( "snd_jump", (s_channelType)FC_SOUND, 0, false, NULL );

@@ -65,9 +65,15 @@ static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const 
 							const char *emitter = NULL, const char *const *alternatives = NULL ) {
 	const float *size = stage.size;
 	if ( stage.shake ) {
-		fx +=
-			va( "shake \"shock\" { duration %g,%g ravenShake ( %g %g %g %g ) }\n", stage.life[ 0 ] * 0.001f,
-				stage.life[ 1 ] * 0.001f, stage.bounce[ 0 ], stage.bounce[ 1 ], stage.radius[ 0 ], stage.radius[ 1 ] );
+		fx += "shake \"shock\" { ";
+		// CFxScheduler checks cullrange before sampling the shake's
+		// radius and intensity. The two distances need not be equal.
+		RunnerCull( fx, stage );
+		if ( stage.delay[ 0 ] || stage.delay[ 1 ] ) {
+			fx += va( "start %g,%g ", stage.delay[ 0 ] * 0.001f, stage.delay[ 1 ] * 0.001f );
+		}
+		fx += va( "duration %g,%g ravenShake ( %g %g %g %g ) }\n", stage.life[ 0 ] * 0.001f, stage.life[ 1 ] * 0.001f,
+				  stage.bounce[ 0 ], stage.bounce[ 1 ], stage.radius[ 0 ], stage.radius[ 1 ] );
 		return;
 	}
 	RunnerBurst( fx, stage, "stage", i );

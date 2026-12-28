@@ -308,11 +308,7 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 	}
 	if ( !jkx::TimerDone( spawnArgs, "bobaWeaponUntil", now ) ) {
 		if ( rocket ) {
-			if ( !clear ) {
-				spawnArgs.Delete( "bobaWeaponUntil" );
-			} else {
-				spawnArgs.SetInt( "nextAttackDelay", now + 500 + jk2::RandomInteger( gameLocal.random, 501 ) );
-			}
+			jkx::RecoverRocketJK3MP( spawnArgs, true, clear );
 		}
 		return;
 	}
@@ -343,16 +339,17 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 	jkx::ConsumeBurstJK3MP( spawnArgs,
 							{ burst ? spawnArgs.GetInt( "burstMin" ) : 0, burst ? spawnArgs.GetInt( "burstMax" ) : 0,
 							  spawnArgs.GetInt( "burstSpacing" ) } );
-	const bool guided = rocket && !jk2::RandomInteger( gameLocal.random, 4 );
 	// Boba switches the command to ALT alone when guiding a rocket.
-	if ( !guided ) {
-		CheckAttackScript( );
-		if ( health <= 0 || GetEnemy( ) != &target || target.health <= 0 ||
-			 weapon != jkxWeaponFire::Equipped( *this ) ) {
-			return;
-		}
+	if ( rocket && !jk2::RandomInteger( gameLocal.random, 4 ) ) {
+		const int delay = jkx::GuidedAttemptDelayJK3MP( true, jk2::RandomInteger( gameLocal.random, 1001 ) );
+		spawnArgs.SetInt( "bobaWeaponUntil", now + delay );
+		return;
 	}
-	const jkx::weaponFireProfile_t profile	 = jkxWeaponFire::Profile( *this, weapon, alternate || guided );
+	CheckAttackScript( );
+	if ( health <= 0 || GetEnemy( ) != &target || target.health <= 0 || weapon != jkxWeaponFire::Equipped( *this ) ) {
+		return;
+	}
+	const jkx::weaponFireProfile_t profile	 = jkxWeaponFire::Profile( *this, weapon, alternate );
 	idVec3						   direction = aim - muzzle;
 	if ( direction.Normalize( ) == 0 ) {
 		return;
@@ -363,10 +360,9 @@ void jkxNPC::BobaFireDecideJK3MP( idEntity &target, const idVec3 &spot, bool vis
 		angles.yaw += jk2::RandomFloat( gameLocal.random, -profile.spread, profile.spread );
 		direction = angles.ToForward( );
 	}
-	if ( !jkx::ShootJK3MP( *this, *definition, weapon, alternate || guided, profile, muzzle, direction ) ) {
+	if ( !jkx::ShootJK3MP( *this, *definition, weapon, alternate, profile, muzzle, direction ) ) {
 		return;
 	}
-	weaponPresentation.Fired( *this, *definition, alternate || guided, muzzle, direction.ToMat3( ) );
-	spawnArgs.SetInt( "bobaWeaponUntil",
-					  now + ( guided ? 500 + jk2::RandomInteger( gameLocal.random, 1001 ) : profile.fireTime ) );
+	weaponPresentation.Fired( *this, *definition, alternate, muzzle, direction.ToMat3( ) );
+	spawnArgs.SetInt( "bobaWeaponUntil", now + profile.fireTime );
 }

@@ -13,6 +13,10 @@ static_assert( RavenSilentDistance( RunnerFullVolume( true, true, false ) ) == 1
 static_assert( RunnerTraceCube( { -32, -32, -32, -32, -32, -32 }, { 32, 32, 32, 32, 32, 32 } ) );
 static_assert( !RunnerTraceCube( { -32, -32, -32, -32, -32, -16 }, { 32, 32, 32, 32, 32, 32 } ) );
 static_assert( !RunnerTraceCube( { }, { } ) );
+static_assert( RunnerTraceCube( { -1, -1, -1, -1, -1, -1 }, { 1, 1, 1, 1, 1, 1 } ) );
+static_assert( RunnerWorldVelocity( false, { } ) );
+static_assert( !RunnerWorldVelocity( false, { 0, 0, 0, 0, 0, 1 } ) );
+static_assert( RunnerWorldVelocity( true, { -5, -5, -5, 5, 5, 5 } ) );
 static_assert( RunnerSoundPulse( 0, .8f ) && RunnerSoundPulse( 1, 1 ) );
 static_assert( !RunnerSoundPulse( -1, 1 ) && !RunnerSoundPulse( 1, 2 ) );
 static_assert( RunnerSoundVoices( 2, 2 ) == 2 && RunnerSoundVoices( 0, .8f ) == 1 );

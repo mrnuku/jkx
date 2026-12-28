@@ -348,6 +348,7 @@ public:
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin, const usercmd_t &cmd );
 	bool PushOffMP( idPhysics_Player &physics, usercmd_t &cmd, bool grounded, bool held );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
+	void JumpCueMP( int commandTime );
 	void StopOnSlopeReturn( idPhysics_Player &physics, bool returning );
 	bool ClientStale( ) override;
 	void ClientPredictionThink( ) override;
@@ -663,7 +664,7 @@ private:
 	jkx::playerEventMP_t  fallEvent;
 	jkx::playerEventMP_t  spaceEvent;
 	jkx::playerEventMP_t  itemFailureEvent;
-	jkx::playerEventMP_t  attackHopEvent;
+	jkx::playerEventMP_t  jumpEvent;
 	int					  fallTime				  = 0;
 	idVec3				  fallOrigin			  = vec3_origin;
 	idEntityPtr<idEntity> spaceVolume;

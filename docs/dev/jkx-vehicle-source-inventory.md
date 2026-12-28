@@ -1505,3 +1505,9 @@ Academy MP g_vehicles.c section damage requests falling1 once on first fighter s
 ### XL418 Move demonstrations and effects
 
 The Academy arena shield and attached droid keep the replicated hit deadline and blend factors. Replace the first-stage reflection cube with p_shield on view-relative environment coordinates rotated 200 degrees per second before the position-dependent 0.3 amplitude, 0.6 cycle wave. The same texgen applies to both MP sightbubble chrome passes. Check regenerated materials at grazing angles on Vulkan and GL. Detached limbs and DEADFLOP remain independent.
+
+### XL420 Multiplayer modes and event dispatch
+
+Both SP g_combat DeathFX branches emit the CLASS_ATST pair at plus and minus 20 along local right, 180 above the actor. Empty misc_atst_die uses a single blast 15 below. Mount accounts for the converted foot origin and reuses the destruction guard. Check regenerated destruction graphs for empty, occupied and autonomous walkers including reload. Academy configurable vehicles and multiplayer retain their own paths.
+
+Outcast G_PilotXWing uses the shipped models/map_objects/ships/x_wing.md3. Its player-owned WP_ATST_SIDE handoff, zero-gravity state and exit restoration remain actionable under player flight. Academy's YT-1300.veh names a missing models/players/YT-1300/model.glm. The vehicle converter must resolve that rig before checking turret tags. Raven d71d53e8 SP_terrain configures RMG inputs while OpenJK codemp/game/g_misc.c frees the entity. Validate the original generated terrain contact separately from supported static map collision.

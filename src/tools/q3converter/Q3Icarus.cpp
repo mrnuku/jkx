@@ -691,8 +691,9 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 		offset = instruction.nextOffset;
 		if ( instruction.opcode == ID_SET ) {
 			icarusMember_t field;
-			if ( script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
-				 AsciiEqual( field.Text( ), "set_navgoal" ) ) {
+			if ( script.ReadMember( instruction, 0, field ) &&
+				 ( ( field.Text( ) && AsciiEqual( field.Text( ), "set_navgoal" ) ) ||
+				   ( !arena && field.type == ID_GET ) ) ) {
 				hasNavGoal = true;
 			}
 		}
@@ -3169,12 +3170,17 @@ static const char *RegisterOperand( const icarusView_t &script, const icarusInst
 	return ScriptOperand( ReadTypedGet( script, instruction, type, 4, 1 ), type, arena );
 }
 
+struct computedOperand_t {
+	char mode;
+	char value[ 128 ];
+};
+
 // GetSet accepts GET in the name position too. Pass source names separately
 // from literals so "GET:..." in an authored value cannot turn into a lookup.
 static bool FormatComputedField( const icarusView_t &script, const icarusInstruction_t &instruction,
-								 char ( &line )[ 384 ], bool taskBody, bool arena ) {
+								 char ( &line )[ 384 ], bool taskBody, bool arena, computedOperand_t *worker = NULL ) {
 	if ( instruction.opcode != ID_SET || instruction.flags ||
-		 ( instruction.memberCount != 4 && instruction.memberCount != 6 ) ) {
+		 ( instruction.memberCount != 4 && instruction.memberCount != 6 && instruction.memberCount != 7 ) ) {
 		return false;
 	}
 	const char *name =
@@ -3197,6 +3203,19 @@ static bool FormatComputedField( const icarusView_t &script, const icarusInstruc
 				break;
 			}
 		}
+	} else if ( instruction.memberCount == 7 ) {
+		float point[ 3 ];
+		if ( !MotionVector( script, instruction, 3, 131072, point ) ) {
+			return false;
+		}
+		idStr::snPrintf( number, sizeof( number ), "%.6f %.6f %.6f", point[ 0 ], point[ 1 ], point[ 2 ] );
+		for ( char *at = number; *at; ++at ) {
+			if ( *at == ',' ) {
+				*at = '.';
+			}
+		}
+		mode  = "P";
+		value = number;
 	} else if ( ( operand.type == TK_INT || operand.type == TK_FLOAT ) && operand.length == 4 ) {
 		const uint32_t bits = ReadU32( operand.data );
 		float		   scalar;
@@ -3217,6 +3236,10 @@ static bool FormatComputedField( const icarusView_t &script, const icarusInstruc
 	}
 	if ( !ScriptText( value ) ) {
 		return false;
+	}
+	if ( worker ) {
+		worker->mode = *mode;
+		idStr::Copynz( worker->value, value, sizeof( worker->value ) );
 	}
 	const int length =
 		idStr::snPrintf( line, sizeof( line ),
@@ -3242,44 +3265,6 @@ static bool WriteAdvanceFightTask( int offset, const scriptBlock_t *group, const
 			offset, offset );
 	}
 	return ScriptWrite( file, line, result );
-}
-
-static bool WriteComputedAssignment( idFile *file, icarusTranslation_t &result, const scriptBlock_t *group,
-									 const char *stem, int offset, bool taskBody, bool arena ) {
-	char line[ 384 ];
-	if ( group ) {
-		// Record only the channel issued by this SET. An unrelated property
-		// or a failed GET must not replace an earlier pending assignment.
-		idStr::snPrintf(
-			line, sizeof( line ),
-			"\tif ( jkxField%d == %d ) { owner.setKey( \"script_frame_%s_%d\", owner.getKey( \"%s\" ) ); }\n", offset,
-			int( jkx::COMPUTED_SET_END_FRAME ), stem, group->offset, arena ? "anim_task_frame" : "anim_serial" );
-		if ( !ScriptWrite( file, line, result ) ) {
-			return false;
-		}
-		idStr::snPrintf( line, sizeof( line ),
-						 "\tif ( jkxField%d == %d ) { owner.setKey( \"script_animframe_%s_%d\", \"1\" ); }\n", offset,
-						 int( jkx::COMPUTED_SET_ANIM_FRAME ), stem, group->offset );
-		if ( !ScriptWrite( file, line, result ) ) {
-			return false;
-		}
-	}
-	idStr::snPrintf( line, sizeof( line ), "\tif ( jkxField%d == %d ) {\n", offset, int( jkx::COMPUTED_SET_SOLID ) );
-	if ( !ScriptWrite( file, line, result ) ) {
-		return false;
-	}
-	char placement[ 192 ];
-	if ( group ) {
-		idStr::snPrintf( placement, sizeof( placement ), "script_solid_%s_%d", stem, group->offset );
-	}
-	FormatSolid( line, offset, taskBody, group ? placement : NULL );
-	if ( !ScriptWrite( file, line, result ) ) {
-		return false;
-	}
-	idStr::snPrintf( line, sizeof( line ), "\t}\n\tif ( jkxField%d == %d ) {\n", offset,
-					 int( jkx::COMPUTED_SET_ADVANCE ) );
-	return ScriptWrite( file, line, result ) && WriteAdvanceFightTask( offset, group, stem, file, result ) &&
-		   ScriptWrite( file, "\t}\n", result );
 }
 
 static bool FormatRegisterCopy( const icarusView_t &script, const icarusInstruction_t &instruction,
@@ -3857,7 +3842,9 @@ static int CommandTaskChannels( const icarusView_t &script, const icarusInstruct
 			}
 			if ( !first.Text( ) ) {
 				// Reserve possible joins. Only a reached SET can claim one.
-				return first.type == ID_GET ? TASK_FRAME | TASK_ANIM_FRAME | TASK_SOLID | TASK_BEHAVIOR : -1;
+				return first.type == ID_GET ? TASK_FRAME | TASK_ANIM_FRAME | TASK_SOLID | TASK_BEHAVIOR | TASK_NAV |
+												  TASK_FACING | TASK_UPPER | TASK_LOWER | TASK_TELEPORT | TASK_LOCATION
+											: -1;
 			}
 			const char *field = first.Text( );
 			if ( AsciiEqual( field, "set_navgoal" ) ) {
@@ -4256,6 +4243,24 @@ static bool WriteTaskNavigation( const icarusView_t &script, const icarusInstruc
 	return ScriptWrite( file, line, result );
 }
 
+static bool WriteAnimationSlots( idFile *file, icarusTranslation_t &result, const scriptBlock_t &task, const char *stem,
+								 int parts ) {
+	char line[ 384 ];
+	for ( int bit = TASK_UPPER; bit <= TASK_LOWER; bit <<= 1 ) {
+		if ( parts & bit ) {
+			idStr::snPrintf(
+				line, sizeof( line ),
+				"\t\tif ( owner.getKey( \"anim_task_%s\" ) == owner.getKey( \"anim_task_serial\" ) ) {\n"
+				"\t\t\towner.setKey( \"script_%s_%s_%d\", owner.getKey( \"anim_task_serial\" ) );\n\t\t}\n",
+				bit == TASK_UPPER ? "upper" : "lower", bit == TASK_UPPER ? "upper" : "lower", stem, task.offset );
+			if ( !ScriptWrite( file, line, result ) ) {
+				return false;
+			}
+		}
+	}
+	return ScriptWrite( file, "\t}\n", result );
+}
+
 static bool WriteTaskAnimation( const icarusView_t &script, const icarusInstruction_t &op, const char *field,
 								const scriptBlock_t &task, const char *stem, bool arena, idFile *file,
 								icarusTranslation_t &result ) {
@@ -4284,20 +4289,148 @@ static bool WriteTaskAnimation( const icarusView_t &script, const icarusInstruct
 	if ( !ScriptWrite( file, line, result ) ) {
 		return false;
 	}
-	const int parts = AnimationTaskChannels( field );
-	for ( int bit = TASK_UPPER; bit <= TASK_LOWER; bit <<= 1 ) {
-		if ( parts & bit ) {
+	return WriteAnimationSlots( file, result, task, stem, AnimationTaskChannels( field ) );
+}
+
+static bool WriteFacingSlot( idFile *file, icarusTranslation_t &result, const scriptBlock_t *group, const char *stem,
+							 bool arena ) {
+	char line[ 384 ];
+	if ( arena && !ScriptWrite( file, "\tjkxIcarusArenaFacing( owner );\n", result ) ) {
+		return false;
+	}
+	if ( group ) {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\towner.setKey( \"script_facing_%s_%d\", owner.getKey( \"face_serial\" ) );\n", stem,
+						 group->offset );
+	} else if ( !arena ) {
+		return ScriptWrite( file, "\tjkxIcarusWaitFacing( owner );\n", result );
+	} else {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tjkxIcarusJoinArenaFacing( owner, owner.getKey( \"face_serial\" ) );\n" );
+	}
+	return ScriptWrite( file, line, result );
+}
+
+static bool WriteComputedWorker( idFile *file, icarusTranslation_t &result, const scriptBlock_t *group,
+								 const char *stem, int offset, bool taskBody, bool arena,
+								 const computedOperand_t &arg ) {
+	char		line[ 512 ];
+	const char *failed = taskBody ? " 0" : "";
+	if ( arg.mode == 'V' || arg.mode == 'P' ) {
+		idStr::snPrintf(
+			line, sizeof( line ),
+			arg.mode == 'V'
+				? "\tif ( jkxField%d == %d ) {\n\tvector jkxDest%d = owner.jkxGetScriptVector( \"%s\", \"\", \"\" );\n"
+				: "\tif ( jkxField%d == %d ) {\n\tvector jkxDest%d = '%s';\n",
+			offset, int( jkx::COMPUTED_SET_TELEPORT ), offset, arg.value );
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+		if ( group ) {
 			idStr::snPrintf(
 				line, sizeof( line ),
-				"\t\tif ( owner.getKey( \"anim_task_%s\" ) == owner.getKey( \"anim_task_serial\" ) ) {\n"
-				"\t\t\towner.setKey( \"script_%s_%s_%d\", owner.getKey( \"anim_task_serial\" ) );\n\t\t}\n",
-				bit == TASK_UPPER ? "upper" : "lower", bit == TASK_UPPER ? "upper" : "lower", stem, task.offset );
-			if ( !ScriptWrite( file, line, result ) ) {
-				return false;
-			}
+				"\tif ( !jkxIcarusPlace( owner, \"script_teleport_%s_%d\", 0, jkxDest%d ) ) { return%s; }\n\t}\n", stem,
+				group->offset, offset, failed );
+		} else {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( !jkxIcarusTeleport( owner, jkxDest%d ) ) { return%s; }\n\t}\n", offset, failed );
+		}
+	} else if ( !arena && ( arg.mode == 'L' || arg.mode == 'S' ) ) {
+		if ( arg.mode == 'S' ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( jkxField%d == %d ) {\n\tstring jkxLabel%d = owner.jkxGetTextVar( \"%s\", %d );\n",
+							 offset, int( jkx::COMPUTED_SET_LOCATION ), offset, arg.value, jkx::SCRIPT_TEXT_OPERAND );
+		} else {
+			idStr::snPrintf( line, sizeof( line ), "\tif ( jkxField%d == %d ) {\n\tstring jkxLabel%d = \"%s\";\n",
+							 offset, int( jkx::COMPUTED_SET_LOCATION ), offset, arg.value );
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+		if ( group ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( jkxLabel%d != \"\" && owner.jkxMatchLocation( jkxLabel%d ) != 1 ) {\n"
+							 "\t\towner.setKey( \"script_location_%s_%d\", jkxIcarusStartLocation( owner, jkxLabel%d ) "
+							 ");\n\t}\n\t}\n",
+							 offset, offset, stem, group->offset, offset );
+		} else {
+			// Script logical operators need not short-circuit. A failed
+			// GET must never start a poll for an empty location.
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( jkxLabel%d != \"\" ) { if ( !jkxIcarusWaitLocation( owner, jkxLabel%d ) ) { "
+							 "return%s; } }\n\t}\n",
+							 offset, offset, failed );
+		}
+	} else {
+		return true;
+	}
+	return ScriptWrite( file, line, result );
+}
+
+static bool WriteComputedAssignment( idFile *file, icarusTranslation_t &result, const scriptBlock_t *group,
+									 const char *stem, int offset, bool taskBody, bool arena ) {
+	char line[ 384 ];
+	if ( !arena ) {
+		// The native event issued the command already. Join only a pending
+		// navgoal, using the accepted name and serial on this receiver.
+		if ( group ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( jkxField%d == %d ) { owner.setKey( \"navtask_%s_%d\", owner.getKey( "
+							 "\"navgoal_serial\" ) ); }\n",
+							 offset, int( jkx::COMPUTED_SET_NAV ), stem, group->offset );
+		} else {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tif ( jkxField%d == %d ) { if ( !jkxIcarusJoinNavGoal( owner, owner.getKey( "
+							 "\"navgoal_task\" ), 0, \"\" ) ) { return%s; } }\n",
+							 offset, int( jkx::COMPUTED_SET_NAV ), taskBody ? " 0" : "" );
+		}
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
 		}
 	}
-	return ScriptWrite( file, "\t}\n", result );
+	idStr::snPrintf( line, sizeof( line ), "\tif ( jkxField%d == %d ) {\n", offset, int( jkx::COMPUTED_SET_FACING ) );
+	if ( !ScriptWrite( file, line, result ) || !WriteFacingSlot( file, result, group, stem, arena ) ||
+		 !ScriptWrite( file, "\t}\n", result ) ) {
+		return false;
+	}
+	if ( group ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( jkxField%d == %d ) {\n", offset, int( jkx::COMPUTED_SET_ANIM ) );
+		if ( !ScriptWrite( file, line, result ) ||
+			 !WriteAnimationSlots( file, result, *group, stem, TASK_UPPER | TASK_LOWER ) ) {
+			return false;
+		}
+		// Record only the channel issued by this SET. An unrelated property
+		// or a failed GET must not replace an earlier pending assignment.
+		idStr::snPrintf(
+			line, sizeof( line ),
+			"\tif ( jkxField%d == %d ) { owner.setKey( \"script_frame_%s_%d\", owner.getKey( \"%s\" ) ); }\n", offset,
+			int( jkx::COMPUTED_SET_END_FRAME ), stem, group->offset, arena ? "anim_task_frame" : "anim_serial" );
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( jkxField%d == %d ) { owner.setKey( \"script_animframe_%s_%d\", \"1\" ); }\n", offset,
+						 int( jkx::COMPUTED_SET_ANIM_FRAME ), stem, group->offset );
+		if ( !ScriptWrite( file, line, result ) ) {
+			return false;
+		}
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tif ( jkxField%d == %d ) {\n", offset, int( jkx::COMPUTED_SET_SOLID ) );
+	if ( !ScriptWrite( file, line, result ) ) {
+		return false;
+	}
+	char placement[ 192 ];
+	if ( group ) {
+		idStr::snPrintf( placement, sizeof( placement ), "script_solid_%s_%d", stem, group->offset );
+	}
+	FormatSolid( line, offset, taskBody, group ? placement : NULL );
+	if ( !ScriptWrite( file, line, result ) ) {
+		return false;
+	}
+	idStr::snPrintf( line, sizeof( line ), "\t}\n\tif ( jkxField%d == %d ) {\n", offset,
+					 int( jkx::COMPUTED_SET_ADVANCE ) );
+	return ScriptWrite( file, line, result ) && WriteAdvanceFightTask( offset, group, stem, file, result ) &&
+		   ScriptWrite( file, "\t}\n", result );
 }
 
 // Each previous assignment completes independently on replacement. Reset
@@ -4328,18 +4461,7 @@ static bool WriteTaskOrder( const icarusView_t &script, const icarusInstruction_
 	if ( !ScriptWrite( file, line, result ) ) {
 		return false;
 	}
-	if ( arena && !ScriptWrite( file, "\tjkxIcarusArenaFacing( owner );\n", result ) ) {
-		return false;
-	}
-	if ( group ) {
-		idStr::snPrintf( line, sizeof( line ),
-						 "\towner.setKey( \"script_facing_%s_%d\", owner.getKey( \"face_serial\" ) );\n", stem,
-						 group->offset );
-	} else {
-		idStr::snPrintf( line, sizeof( line ),
-						 "\tjkxIcarusJoinArenaFacing( owner, owner.getKey( \"face_serial\" ) );\n" );
-	}
-	return ScriptWrite( file, line, result );
+	return WriteFacingSlot( file, result, group, stem, arena );
 }
 
 // Q3_SetBState assigns a task only for a primary advance-and-fight
@@ -5308,8 +5430,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				instruction.opcode == ID_SET && script.ReadMember( instruction, 0, field ) ? field.Text( ) : NULL;
 			const bool navGoal = fieldName != NULL && AsciiEqual( fieldName, "set_navgoal" );
 			if ( instruction.opcode == ID_SET && !fieldName ) {
-				if ( !FormatComputedField( script, instruction, line, taskBody, arena ) ||
+				computedOperand_t arg;
+				if ( !FormatComputedField( script, instruction, line, taskBody, arena, &arg ) ||
 					 !ScriptWrite( file, line, result ) ||
+					 !WriteComputedWorker( file, result, group, stem, instruction.offset, taskBody, arena, arg ) ||
 					 !WriteComputedAssignment( file, result, group, stem, instruction.offset, taskBody, arena ) ) {
 					return false;
 				}

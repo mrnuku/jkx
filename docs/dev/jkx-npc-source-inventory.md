@@ -6497,3 +6497,7 @@ Academy SP NPC_stats.cpp customRGBA now passes the species name through combat a
 Academy MP only. OpenJK enables CLASS_ATST pursuit that Raven left disabled. Native arena conversion selects the autonomous AT-ST rig for unflagged aliases. Bit 1 remains vehicle-owned. ThinkJK3MP dispatches idle, patrol, turn or hunt outside scripted orders, retains pursuit through sight loss and cancels chasing on command. NPC_WeaponsForTeam grants no gun. Re-export arena actors and check remote pursuit and cancellation.
 
 Outcast NPCs.cfg selects jedi1 for Jedi and JediTrainer, jedi2 for Jedi2. ExportJK2Duelist and ExportJK2NpcVoices bind those voice profiles and 43 samples through the existing SP voice bank. Check converted random and trainer voices. Separate animation-event gaps remain. Missing Outcast shadowtrooper death and stormtrooper bodyfall samples require source assets. Academy t1_sour needs its cast and clip playback to check BOTH_CIN_13 primary shots at 189, 220 and 240.
+
+### XL420 Multiplayer modes and event dispatch
+
+Academy MP only. NPC_AI_Stormtrooper and Boba_FireDecide preload weaponTime. PM_Weapon returns before charging or locking, then NPC_ExecuteBState clears the unheld ALT request. Preserve the infantry 1000–2500 ms and Fett 500–1500 ms attempt without a phantom launch or cue. Retain recovery, lane cancellation and post-ATTACK life checks. Require the two-client infantry WEAPON_CUE and E11_LAUNCH check at 2300 ± 2 with damage 10, plus a hard guided attempt before profile credit.

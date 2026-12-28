@@ -378,6 +378,10 @@ struct LanguageDict {
         if (!std::strncmp(key, "#str_912109", 11)) return "Academy option";
         if (!std::strcmp(key, "#str_91209606")) return "Duel";
         if (!std::strcmp(key, "#str_91209607")) return "Power Duel";
+        if (!std::strcmp(key, "#str_90069604")) return "Holocron FFA";
+        if (!std::strcmp(key, "#str_90069605")) return "Jedi Master";
+        if (!std::strcmp(key, "#str_90069610")) return "Capture the Ysalamiri";
+        if (!std::strcmp(key, "#str_91209609")) return "Siege";
         if (!std::strcmp(key, "#str_91209617")) return "Academy Duel Limit";
         if (!std::strncmp(key, "#str_9120961", 12)) return "Academy field";
         if (!std::strncmp(key, "#str_9006961", 12) && std::strcmp(key, "#str_90069616")) return "Outcast field";
@@ -760,6 +764,7 @@ struct idServerScan {
     bool filters[3] = {}; int gameType = 0;
     bool IsFilterSet(browserFilter_t filter) const { return filters[filter]; }
     void ToggleFilter(browserFilter_t filter) { calls.push_back("ToggleFilter " + std::to_string(filter)); filters[filter] = !filters[filter]; ++revision; }
+    void ApplyFilter() { gameType = cvarSystem->GetCVarInteger("gui_filter_gameType"); ++revision; }
     int GetGameTypeFilter() const { return gameType; }
     void StepGameTypeFilter(int direction) {
         calls.push_back("StepGameTypeFilter " + std::to_string(direction)); gameType = (gameType + 13 + direction) % 13; ++revision;
@@ -2741,6 +2746,73 @@ int main() {
             s.HandleRetainedSessionRequest(create, "createGameType 6");
             CHECK(vars["si_map"] == "jk2/early" && s.retainedCreateMapSelected == 0 &&
                   create->state["create.selected_path"] == "jk2/early");
+            vars["cg_hudStyle"] = "classic";
+            vars["si_jkRules"] = "0";
+            vars["si_powerDuel"] = "0";
+            for (auto& m : fileSystemObject.maps) {
+                m.Set("Team DM","1");
+                m.Set("CTF","1");
+                m.Set("CTY","0");
+            }
+            fileSystemObject.maps[0].Set("CTY","1");
+            auto cycleHost = [&](int direction) {
+                create->state["create.slot"] = std::to_string(direction * 45);
+                s.HandleRetainedSessionRequest(create, "createDraft");
+            };
+            s.HandleRetainedSessionRequest(create, "createGameType 0");
+            create->state["create.name"] = std::string(35, 'n');
+            s.HandleRetainedSessionRequest(create, "createName");
+            CHECK(vars["si_name"]==std::string(32,'n'));
+            cycleHost(1);
+            CHECK(vars["si_jkRules"] == "1" && create->state["create.host.modeLabel"]=="Holocron FFA" &&
+                  vars["si_map"] == "jk2/early" && s.retainedCreateMaps.Num()==2);
+            cycleHost(1);
+            CHECK(vars["si_jkRules"] == "2" && create->state["create.host.modeLabel"]=="Jedi Master");
+            cycleHost(1);
+            CHECK(vars["si_gameType"] == "Duel" && vars["si_jkRules"]=="0");
+            cycleHost(1);
+            CHECK(vars["si_gameType"] == "Team DM");
+            cycleHost(1);
+            CHECK(vars["si_gameType"] == "CTF" && s.retainedCreateMaps.Num()==2);
+            cycleHost(1);
+            CHECK(vars["si_jkCTY"]=="1" && vars["si_map"]=="jk2/late" && s.retainedCreateMaps.Num()==1);
+            cycleHost(1);
+            CHECK(vars["si_jkCTY"]=="0" && vars["si_gameType"] == "DM");
+            cycleHost(-1);
+            CHECK(vars["si_jkCTY"]=="1");
+            cycleHost(1);
+            vars["si_map"]="jk3/early";
+            s.HandleRetainedSessionRequest(create, "createGameType 0");
+            cycleHost(1);
+            CHECK(vars["si_gameType"]=="Duel" && vars["si_powerDuel"]=="0");
+            create->state["create.name"]="a;b\\c\"d";
+            s.HandleRetainedSessionRequest(create, "createName");
+            CHECK(vars["si_name"]=="a.b.c.d" && create->state["create.name"]=="a.b.c.d");
+            vars["si_maxPlayers"]="2";
+            cycleHost(1);
+            CHECK(vars["si_powerDuel"]=="1" && vars["si_maxPlayers"]=="3" &&
+                  create->state["create.host.modeLabel"]=="Power Duel");
+            cycleHost(1);
+            CHECK(vars["si_powerDuel"]=="0" && vars["si_gameType"]=="Team DM");
+            cycleHost(1);
+            CHECK(vars["si_map"].empty() && create->state["create.host.modeLabel"]=="Siege" &&
+                  create->state["create.draft.numeric"]=="1" && s.retainedCreateMaps.Num()==0);
+            cycleHost(1);
+            CHECK(vars["si_gameType"]=="CTF" && vars["si_map"]=="jk3/early");
+            idDict siegeMap;
+            siegeMap.Set("path","jk3/siege"); siegeMap.Set("title","jk3"); siegeMap.Set("arenaOrder","9");
+            siegeMap.Set("Team DM","1"); siegeMap.Set("Siege","1");
+            fileSystemObject.maps.push_back(siegeMap);
+            cycleHost(-1);
+            CHECK(vars["si_map"]=="jk3/siege" && s.retainedCreateMaps.Num()==1);
+            cycleHost(-1);
+            create->state["create.solo"]="1";
+            cycleHost(1);
+            CHECK(vars["si_gameType"]=="CTF");
+            cycleHost(-1);
+            CHECK(vars["si_gameType"]=="Team DM" && s.retainedCreateMaps.Num()==2);
+            create->state["create.solo"]="0";
+            create->state["create.host.filter"]="0";
             fileSystemObject.maps = priorMaps;
             s.retainedCreateMapAllModes = priorAll;
             cvarSystemObject = saved;
@@ -2891,6 +2963,24 @@ int main() {
         scan.servers[0].serverInfo.Set("fs_game","jkx");
         scan.servers[0].academyMap = true;
         s.PublishRetainedJoinGame(join);
+        const auto unfiltered = scan.servers[0];
+        scan.servers[0].serverInfo.Set("si_gameType","Duel");
+        scan.servers[0].serverInfo.Set("si_powerDuel","1");
+        join->state["join.browser.label0"]="Join";
+        s.HandleRetainedSessionRequest(join,"joinGameTypeNext");
+        CHECK(s.retainedJoinServers.Num()==0 && join->state["join.hasFilters"]=="1");
+        join->state["join.browser.label0"]="Join";
+        s.HandleRetainedSessionRequest(join,"joinGameTypeNext");
+        CHECK(s.retainedJoinServers.Num()==0);
+        join->state["join.browser.label0"]="Join";
+        s.HandleRetainedSessionRequest(join,"joinGameTypeNext");
+        CHECK(s.retainedJoinServers.Num()==1 && join->state["join.gameTypeName"]=="Power Duel");
+        join->state["join.browser.label0"]="Join";
+        s.HandleRetainedSessionRequest(join,"joinGameTypePrevious");
+        CHECK(s.retainedJoinServers.Num()==0);
+        scan.servers[0]=unfiltered;
+        s.HandleRetainedSessionRequest(join,"joinClearFilters");
+        CHECK(join->state["join.arenaMode"]=="0");
         cvarSystemObject.SetCVarInteger("net_clientMaxRate",128000);
         s.PublishRetainedJoinGame(join);
         CHECK(join->state["join.browser.rate"]=="128000");
@@ -6461,7 +6551,7 @@ def check_create_server(menu: str) -> None:
     policy = {ident: (control.get('masked', False), control.get('allowEmpty', False), control['maxBytes'])
               for ident, control in controls.items() if control['role'] == 'text'}
     assert all(controls[f'host-slot{i}']['event'] == f'draft{i}Next' for i in range(1, 17))
-    assert policy == {'host-name': (False, False, 25), 'host-password': (True, True, 8),
+    assert policy == {'host-name': (False, False, 32), 'host-password': (True, True, 8),
                       'create-name': (False, False, 25), 'create-mapcycle': (False, True, 200),
                       'advanced-password': (True, True, 8), 'arena-password': (True, True, 8),
                       'create-password': (True, True, 16), 'create-rconpassword': (True, True, 16),
@@ -7685,8 +7775,8 @@ def main() -> int:
         'static void Session_SyncRetainedHordeWaveBounds(',
         'static bool Session_ResetRetainedCreateSetting(', 'static void Session_ResetRetainedCreateDefaults(',
         'static bool Session_RetainedCreateSettingRequest(',
-        'idUserInterface *idSessionLocal::RetainedCreateServerPage(', 'void idSessionLocal::OpenRetainedCreateServer(',
-        'static const char *ArenaSlotName(', 'static const idDict *ArenaBotRoster(', 'static void PublishArenaSlots(',
+        'idUserInterface *idSessionLocal::RetainedCreateServerPage(', 'static void CheckServerNameJK3(', 'void idSessionLocal::OpenRetainedCreateServer(',
+        'static const char *ArenaSlotName(', 'static const idDict *ArenaBotRoster(', 'static void PublishHostMode(', 'static void PublishArenaSlots(',
         'static void Session_PublishCreateLimits(', 'void idSessionLocal::PublishRetainedCreateServer(',
         'void idSessionLocal::PublishRetainedCreateMaps(',
         'static bool Session_BanListRow(', 'void idSessionLocal::PublishRetainedCreateBans(',
@@ -7700,7 +7790,7 @@ def main() -> int:
         'void idSessionLocal::HandleRetainedCreateServerRequest(', 'static bool Session_ConfirmServerJoin(', 'static void Session_ScanServers(',
         'idUserInterface *idSessionLocal::RetainedJoinGamePage(', 'void idSessionLocal::OpenRetainedJoinGame(',
         'static int Session_NetworkQualityBars(', 'static const char *Session_JoinSortLabel(', 'static idStr Session_JoinModBadge(',
-        'void idSessionLocal::PublishRetainedJoinGame(', 'void idSessionLocal::PublishRetainedJoinDetail(',
+        'static jkx::hostMode_t ArenaServerMode(', 'static jkx::hostMode_t VisibleArenaServers(', 'void idSessionLocal::PublishRetainedJoinGame(', 'void idSessionLocal::PublishRetainedJoinDetail(',
         'void idSessionLocal::PushRetainedNotice(', 'void idSessionLocal::ResolveRetainedNotices(',
         'void idSessionLocal::UpdateRetainedNotices(', 'void idSessionLocal::HandleRetainedNoticeAction(',
         'void idSessionLocal::UpdateRetainedJoinGame(',

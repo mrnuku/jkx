@@ -1,6 +1,65 @@
 #pragma once
 
 namespace jkx {
+// ui/jk2mp and ui/jamp gameinfo.txt enumerate different subsets. Keep the
+// retail feeder selection separate from Q4's game type and wire numbers.
+enum class hostMode_t {
+	Automatic,
+	Free,
+	Holocron,
+	Master,
+	Duel,
+	PowerDuel,
+	Team,
+	Siege,
+	Capture,
+	Ysalamiri
+};
+
+constexpr hostMode_t NextHostMode( hostMode_t current, bool academy, bool solo, bool backward ) {
+	const hostMode_t  jo[]	= { hostMode_t::Free, hostMode_t::Holocron, hostMode_t::Master,	  hostMode_t::Duel,
+								hostMode_t::Team, hostMode_t::Capture,	hostMode_t::Ysalamiri };
+	const hostMode_t  ja[]	= { hostMode_t::Free, hostMode_t::Duel,	 hostMode_t::PowerDuel,
+								hostMode_t::Team, hostMode_t::Siege, hostMode_t::Capture };
+	const hostMode_t *modes = academy ? ja : jo;
+	const int		  count = academy ? sizeof( ja ) / sizeof( ja[ 0 ] ) : sizeof( jo ) / sizeof( jo[ 0 ] );
+	for ( int i = 0; i < count; ++i ) {
+		if ( modes[ i ] == current ) {
+			const int step = backward ? count - 1 : 1;
+			const int next = ( i + step ) % count;
+			// UI_NetGameType_HandleKey excludes Siege in both directions in Solo.
+			return solo && modes[ next ] == hostMode_t::Siege ? modes[ ( next + step ) % count ] : modes[ next ];
+		}
+	}
+	return hostMode_t::Free;
+}
+
+constexpr int HostGameType( hostMode_t mode ) {
+	switch ( mode ) {
+		case hostMode_t::Duel:
+		case hostMode_t::PowerDuel:
+			return 6;
+		case hostMode_t::Siege:
+		case hostMode_t::Team:
+			return 2;
+		case hostMode_t::Capture:
+		case hostMode_t::Ysalamiri:
+			return 3;
+		default:
+			return 0;
+	}
+}
+
+constexpr int HostModeLabel( bool academy, hostMode_t mode ) {
+	const int jo[] = { 0, 3, 4, 5, 6, 0, 7, 0, 9, 10 };
+	const int ja[] = { 0, 3, 0, 0, 6, 7, 8, 9, 10, 0 };
+	const int i	   = static_cast<int>( mode );
+	if ( i < 1 || i > static_cast<int>( hostMode_t::Ysalamiri ) ) {
+		return 0;
+	}
+	return academy ? 91209600 + ja[ i ] : 90069600 + jo[ i ];
+}
+
 // SV_DirectConnect tests the first challenge round trip, not the time
 // spent answering a password prompt or negotiating pure content.
 constexpr const char *ArenaPingDenial( bool lan, int ping, int minimum, int maximum ) {

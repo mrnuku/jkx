@@ -3019,7 +3019,14 @@ def _classic_host(doc: Document, visible: dict) -> dict:
 
     for tag, slot in (("hostNext", 45), ("hostPrev", -45)):
         doc.events[tag] = [{"op": "setState", "values": {"create.slot": slot}}, {"op": "action", "action": "createDraft"}]
-    button("host-mode", "hostNext", (10, 20, 300, 32), (5, 25, 255, 26), caption(1), _s("create.summary_mode"), prev="hostPrev")
+    for key in ("filter", "mode"):
+        doc.state["create.host."+key] = {"type": "number", "initial": 0}
+    doc.state["create.host.outcast"] = {"type": "boolean", "initial": False}
+    doc.state["create.host.modeLabel"] = {"type": "string", "initial": ""}
+    mode_name = _sel(_not(_eq(_s("create.host.modeLabel"), "")), _s("create.host.modeLabel"), _s("create.summary_mode"))
+    has_selection = _and({"op": ">=", "args": [_s("create.map_selected"), 0]},
+                    {"op": "<", "args": [_s("create.map_selected"), _s("create.map_count")]})
+    button("host-mode", "hostNext", (10, 20, 300, 32), (5, 25, 255, 26), caption(1), mode_name, prev="hostPrev")
     button("host-view", "hostExtended", (574, 23, 60, 24), (574, 23, 60, 24), "#str_234133")
 
     def field(name, jo, ja, title, action, state, maximum, minimum=None, key="#str_200052", error=None, prefix="host-"):
@@ -3046,7 +3053,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         row["properties"].update(geometry(ident, jo, ja))
         nodes.append(row)
 
-    field("name", (320, 20, 250, 30), (260, 25, 310, 26), caption(2), "nameEntered", "create.name", NAME_BYTES)
+    field("name", (320, 20, 250, 30), (260, 25, 310, 26), caption(2), "nameEntered", "create.name", 32)
     for i, y in ((11, 55), (12, 155)):
         ident = f"host-section{i}"
         nodes.append(text(ident, caption(i), rect(10, y, 180, 20), 17, [1, .682, 0, 1]))
@@ -3087,7 +3094,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         show(ident, _and(_s(prefix+"Available"), True if name in ("balance", "switch") else _not(academy)))
     button("host-duel", "arenaDuelMode", (207, 373, 221, 20), (10, 135, 180, 20),
            _s("create.draft.duelPrompt"), _s("create.draft.duelMode"))
-    show("host-duel", _s("create.draft.duelChoice"))
+    show("host-duel", _and(_s("create.draft.duelChoice"), _eq(_s("create.host.modeLabel"), "")))
 
     for i in range(16):
         slot = i + 1
@@ -3141,7 +3148,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
     for i, (name, event) in enumerate((("back","onBack"), ("advanced","advancedShow"), ("begin","hostStart"))):
         x = 10 + i*210
         button("host-"+name, event, (x,430,200,32), (x,444,200,32), caption(i+3),
-               enabled=_s("create.draft.advanced") if i == 1 else None)
+               enabled=_s("create.draft.advanced") if i == 1 else has_selection if i == 2 else None)
     # createserver.menu displays the focused item's description in the
     # lower margin. Use the same focus channel as the two host popups.
     hints = {"host-"+tag: caption(index) for index, tag in enumerate(
@@ -3169,7 +3176,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         group("solo-mat", {**rect(280, 104, 340, 280), "background-color": colour([0, 0, .6, .5]),
                            "border-width": length(1.5), "border-color": colour([0, 0, .6, 1])}, []),
     ]
-    button("solo-mode", "hostNext", (170,60,300,32), (170,60,300,32), caption(1), _s("create.summary_mode"), prev="hostPrev")
+    button("solo-mode", "hostNext", (170,60,300,32), (170,60,300,32), caption(1), mode_name, prev="hostPrev")
     show("solo-mode", _not(rules))
     nodes.append(text("solo-listing", solo_label(1), rect(30,105,200,24), 17, heading))
     show("solo-listing", _not(rules))
@@ -3207,16 +3214,14 @@ def _classic_host(doc: Document, visible: dict) -> dict:
 
     doc.session("createSoloExit", "createSoloExit")
     doc.events["soloExit"] = [{"op": "action", "action": "createSoloExit"}]
-    selected = _and({"op": ">=", "args": [_s("create.map_selected"), 0]},
-                    {"op": "<", "args": [_s("create.map_selected"), _s("create.map_count")]})
-    doc.events["soloNext"] = [{"op": "if", "condition": _and(solo, selected), "then": [
+    doc.events["soloNext"] = [{"op": "if", "condition": _and(solo, has_selection), "then": [
         {"op": "if", "condition": rules, "then": [{"op": "action", "action": "createStart"}],
          "else": [{"op": "setState", "values": {"create.soloRules": True}},
                   {"op": "focus", "control": "solo-timelimit"}]}]}]
     for name, event, x, title in (("back", "onBack", 59, caption(3)), ("exit", "soloExit", 255, solo_label(3)),
                                   ("next", "soloNext", 455, solo_label(2))):
         bounds = (x, 444, 130, 24)
-        button("solo-"+name, event, bounds, bounds, title, enabled=selected if name == "next" else None)
+        button("solo-"+name, event, bounds, bounds, title, enabled=has_selection if name == "next" else None)
     quick = group("solo-settings", {**FULL, "display": keyword("none")}, nodes)
     doc.bind("solo-settings.show", "solo-settings", "display", _sel(solo, "block", "none"))
     panel = group("host-panel", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),

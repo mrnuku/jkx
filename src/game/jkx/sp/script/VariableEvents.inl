@@ -191,6 +191,11 @@ void idEntity::Event_TextVar( const char *name, int operation, const char *value
 
 void idEntity::Event_GetTextVar( const char *name, int type ) {
 	idStr key;
+	if ( type == jkx::SCRIPT_TEXT_OPERAND ) {
+		const bool valid = ScriptReceiver( *this ) && ReadRegisterOperand( *this, name, SCRIPT_STRING, key );
+		idThread::ReturnString( valid ? key.c_str( ) : "" );
+		return;
+	}
 	if ( ( type != SCRIPT_STRING && type != SCRIPT_VECTOR ) || ScriptVariable( *this, name, key ) != type ) {
 		gameLocal.Warning( "JKX_ICARUS_VAR_UNDECLARED '%s'", name );
 		idThread::ReturnString( "" );

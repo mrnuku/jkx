@@ -1999,6 +1999,9 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
     button("arena-source", source, "onTabNext", (250, 22, 200, 24), (250, 26, 180, 18), 19, event=True)
     button("arena-mod", _sel(_ne(_s("join.mod"), ""), _s("join.mod"), "#str_223005"), "joinModNext",
            (250, 47, 200, 24), (250, 44, 180, 18), 20)
+    doc.state["join.arenaMode"] = {"type": "number", "initial": 0}
+    doc.state["join.arenaAcademy"] = {"type": "boolean", "initial": False}
+    doc.events["onRightClick::arena-mode"] = [{"op": "action", "action": "joinGameTypePrevious"}]
     button("arena-mode", caption(2), "joinGameTypeNext", (250, 72, 200, 24), (250, 62, 180, 18), 21,
            suffix=_sel(_eq(_s("join.gameType"), 0), FILTER_ALL_TYPES, _s("join.gameTypeName")))
     for i, key in enumerate(("Empty", "Full", "Rate")):

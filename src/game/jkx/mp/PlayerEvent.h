@@ -1,6 +1,13 @@
 #pragma once
 
 namespace jkx {
+// CG_EntityEvent checks the listener's cg_jumpSounds in Academy only.
+// The native EVENT_JUMP carries a spawn id, but no movement command.
+// Local predictions already played the takeoff and must skip its echo.
+constexpr bool JumpVoiceMP( bool academy, bool enabled, bool received, bool local ) {
+	return ( !academy || enabled ) && !( received && local );
+}
+
 // Native player events carry server time and life rather than a global
 // player-state sequence. Compare each independent stream: e.g. a fall
 // must not recapture its camera origin on a duplicate, while a changed

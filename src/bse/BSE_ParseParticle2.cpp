@@ -1538,6 +1538,16 @@ bool rvParticleTemplate::Parse(rvDeclEffect* effect, idParser* src) {
 			if ( !( mRavenSpinDamping >= 0.0f && mRavenSpinDamping <= 1.0f ) ) {
 				return false;
 			}
+		} else if ( mType == PTYPE_MODEL && !token.Icmp( "ravenTraceCube" ) ) {
+			// FX_USE_BBOX also applies to models with an impact child but no trail.
+			const float half = src->ParseFloat( );
+			if ( !bse || mRavenEmitter || mTraceModelIndex >= 0 || !( half > 0 && half <= 128 ) ) {
+				return false;
+			}
+			mTraceModelIndex = bse->AddTraceModel( new idTraceModel( idBounds( vec3_origin ).Expand( half ) ) );
+			if ( mTraceModelIndex < 0 ) {
+				return false;
+			}
 		} else if ( mType == PTYPE_MODEL && ( !token.Icmp( "ravenEmitter" ) || !token.Icmp( "ravenPointEmitter" ) ) ) {
 			const bool	point = !token.Icmp( "ravenPointEmitter" );
 			const float half  = point ? 0.0f : src->ParseFloat( );

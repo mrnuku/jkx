@@ -2230,7 +2230,36 @@ void jkxMultiplayerPlayer::SendPrivateDuelMP( ) const {
 #include "../jk3mp/ForceRegen.h"
 #include "Pose.inl"
 
+void jkxMultiplayerPlayer::JumpCueMP( int commandTime ) {
+	if ( !gameLocal.isNewFrame || ( !gameLocal.isServer && !IsLocalClient( ) ) ||
+		 !jumpEvent.Admit( predicted.life, predicted.life, commandTime, 0 ) ) {
+		return;
+	}
+	if ( jkx::JumpVoiceMP( GetGameTitle( ) == jkx::GAME_JK3, cg_jumpSounds.GetBool( ), false, IsLocalClient( ) ) ) {
+		StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
+	}
+	// Server audio settings must never suppress another listener's event.
+	// Keep the same payload and PVS as idPlayer::Move for saber hops too.
+	if ( gameLocal.isServer ) {
+		byte	 buffer[ 6 ];
+		idBitMsg msg;
+		msg.Init( buffer, sizeof( buffer ) );
+		msg.BeginWriting( );
+		msg.WriteByte( GAME_UNRELIABLE_MESSAGE_EVENT );
+		msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
+		msg.WriteByte( EVENT_JUMP );
+		gameLocal.SendUnreliableMessagePVS( msg, this, gameRenderWorld->PointInArea( GetPhysics( )->GetOrigin( ) ) );
+	}
+}
+
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
+	if ( event == EVENT_JUMP ) {
+		if ( gameLocal.isClient &&
+			 jkx::JumpVoiceMP( GetGameTitle( ) == jkx::GAME_JK3, cg_jumpSounds.GetBool( ), true, IsLocalClient( ) ) ) {
+			StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
+		}
+		return true;
+	}
 	if ( event == EVENT_SHIELD_HIT ) {
 		if ( gameLocal.isClient && msg.GetRemainingReadBits( ) == 48 && msg.ReadLong( ) == predicted.life ) {
 			const int index = msg.ReadByte( );
@@ -5347,9 +5376,8 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		}
 		// Academy emits EV_JUMP on each takeoff, including both dual jumps.
 		// Replay can revisit the same command without a second voice cue.
-		if ( attackHop && gameLocal.isNewFrame && cg_jumpSounds.GetBool( ) &&
-			 attackHopEvent.Admit( predicted.life, predicted.life, cmd.gameTime, 0 ) ) {
-			StartSound( "snd_jump", SND_CHANNEL_VOICE, 0, false, NULL );
+		if ( attackHop ) {
+			JumpCueMP( cmd.gameTime );
 		}
 		if ( jkx::SpecialSaberInput( move, moveStart, moveEnd, gameLocal.time, forward, academy ) ) {
 			cmd.forwardmove = forward;

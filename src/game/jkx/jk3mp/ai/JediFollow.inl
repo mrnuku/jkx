@@ -221,7 +221,8 @@ void jkxNPC::FollowerFireJK3MP( idActor &target ) {
 		const bool alternate = spawnArgs.GetBool( "alt_fire" );
 		jkx::InfantryShotDelayJK3MP( spawnArgs, weapon, alternate );
 		CheckAttackScript( );
-		if ( health <= 0 || GetEnemy( ) != &target || weapon != jkxWeaponFire::Equipped( *this ) ) {
+		if ( health <= 0 || GetEnemy( ) != &target || target.health <= 0 ||
+			 weapon != jkxWeaponFire::Equipped( *this ) ) {
 			return;
 		}
 		ShootInfantryJK3MP( weapon, alternate, false, eyes, muzzle, muzzle + aim.ToForward( ) * 512.0f );

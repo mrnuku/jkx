@@ -50,6 +50,7 @@ entityDef misc_atst_drivable {
 	"title" "jk2"
 	"veh_type" "VH_WALKER"
 	"legacy_walker" "1"
+	"fx_walker_death" "effects/jk2/droidexplosion1"
 	"def_position" "mount_walker_position"
 	"mins" "-40 -40 0"
 	"maxs" "40 40 272"
@@ -64,6 +65,7 @@ entityDef academy_atst_drivable {
 	"inherit" "misc_atst_drivable"
 	"title" "jk3"
 	"model" "vehicle_atst_default"
+	"fx_walker_death" "effects/jk3/explosions/droidexplosion1"
 }
 
 entityDef npc_droid_atst {

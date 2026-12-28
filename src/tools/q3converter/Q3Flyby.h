@@ -23,6 +23,20 @@ constexpr bool RunnerTraceCube( const float ( &mins )[ 6 ], const float ( &maxs 
 	return half > 0 && half <= 128;
 }
 
+// FxScheduler transforms velocity and acceleration independently. The
+// combined world-motion domain can represent absoluteVel alone only
+// when the relative acceleration is zero. Gravity is applied separately.
+constexpr bool RunnerWorldVelocity( bool absoluteAccel, const float ( &acceleration )[ 6 ] ) {
+	if ( !absoluteAccel ) {
+		for ( float value : acceleration ) {
+			if ( value != 0 ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 // One sound slot can represent a silent or audible pulse. Repeated
 // simultaneous voices require independent channels.
 constexpr bool RunnerSoundPulse( float low, float high ) {

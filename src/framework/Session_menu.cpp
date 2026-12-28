@@ -1549,7 +1549,11 @@ static bool MapSupportsStartServerGameType( const idDict *dict, const char *game
 	if ( dict->FindKey( "arenaOrder" ) ) {
 		// The Raven frontend counts Team FFA with FFA. In particular,
 		// Duel must not inherit the engine's full deathmatch list.
-		return MapDeclSupports( dict, !idStr::Icmp( gameType, "Team DM" ) ? "DM" : gameType );
+		if ( !idStr::Icmp( gameType, "Team DM" ) ) {
+			return MapDeclSupports( dict, "DM" ) ||
+				   ( MapDeclSupports( dict, "Siege" ) && MapDeclSupports( dict, "Team DM" ) );
+		}
+		return MapDeclSupports( dict, gameType );
 	}
 
 	// Match the multiplayer vote/admin behavior so DM and Team DM can use any standard MP map type.
@@ -5777,10 +5781,34 @@ static const idDict *ArenaBotRoster( bool academy ) {
 
 // Use the selected arena's title even before a game module has a world.
 // A signed one-based slot carries only direction and row, never a cvar name.
+static void CheckServerNameJK3( ) {
+	idStr host	  = cvarSystem->GetCVarString( "si_name" );
+	bool  changed = false;
+	for ( int i = 0; i < host.Length( ); ++i ) {
+		if ( host[ i ] == '\\' || host[ i ] == ';' || host[ i ] == '"' ) {
+			host[ i ] = '.';
+			changed	  = true;
+		}
+	}
+	if ( changed ) {
+		cvarSystem->SetCVarString( "si_name", host );
+	}
+}
+
+static void PublishHostMode( idUserInterface *gui, bool academy, jkx::hostMode_t mode ) {
+	gui->SetStateInt( "create.host.mode", static_cast<int>( mode ) );
+	const idStr token = va( "#str_%d", jkx::HostModeLabel( academy, mode ) );
+	const idStr label = common->GetLanguageDict( )->GetString( token );
+	if ( !label.IsEmpty( ) && label != token ) {
+		gui->SetStateString( "create.host.modeLabel", label );
+	}
+}
+
 static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
 		return;
 	}
+	gui->SetStateString( "create.host.modeLabel", "" );
 	gui->SetStateBool( "create.draft", false );
 	gui->SetStateBool( "create.draft.numeric", false );
 	gui->SetStateBool( "create.draft.duelChoice", false );
@@ -6108,6 +6136,28 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 				gui->SetStateInt( "create.draft.wins", idMath::ClampInt( 0, 100, wins ) );
 			}
 		}
+		if ( numeric ) {
+			const idStr		type = cvarSystem->GetCVarString( "si_gameType" );
+			jkx::hostMode_t mode = jkx::hostMode_t::Free;
+			if ( siege ) {
+				mode = jkx::hostMode_t::Siege;
+			} else if ( !type.Icmp( "Team DM" ) ) {
+				mode = jkx::hostMode_t::Team;
+			} else if ( !type.Icmp( "Duel" ) ) {
+				mode = academy && cvarSystem->GetCVarBool( "si_powerDuel" ) ? jkx::hostMode_t::PowerDuel
+																			: jkx::hostMode_t::Duel;
+			} else if ( !type.Icmp( "CTF" ) ) {
+				mode = !academy && decl->GetBool( "CTY" ) && cvarSystem->GetCVarBool( "si_jkCTY" )
+						   ? jkx::hostMode_t::Ysalamiri
+						   : jkx::hostMode_t::Capture;
+			} else if ( !academy && !type.Icmp( "DM" ) ) {
+				const int rules = cvarSystem->GetCVarInteger( "si_jkRules" );
+				mode			= rules == 1   ? jkx::hostMode_t::Holocron
+								  : rules == 2 ? jkx::hostMode_t::Master
+											   : jkx::hostMode_t::Free;
+			}
+			PublishHostMode( gui, academy, mode );
+		}
 		if ( siege ) {
 			gui->SetStateBool( "create.draft.siege", true );
 			const idStr label = common->GetLanguageDict( )->GetString( "#str_91210915" );
@@ -6189,6 +6239,20 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		}
 		return;
 	}
+	// A partial installation may have no arena for a mode. Keep the
+	// selector alive without advertising the previous map or its roster.
+	const jkx::hostMode_t filter = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "create.host.filter" ) );
+	if ( filter != jkx::hostMode_t::Automatic && map.IsEmpty( ) && !gui->State( ).GetBool( "create.extended" ) &&
+		 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
+		gui->SetStateBool( "create.draft.numeric", true );
+		PublishHostMode( gui, !gui->State( ).GetBool( "create.host.outcast" ), filter );
+		gui->SetStateBool( "create.draft.skill", false );
+		gui->SetStateString( "create.draft.level", "" );
+		for ( int slot = 1; slot <= 16; ++slot ) {
+			gui->SetStateBool( va( "create.draft%d.enabled", slot ), false );
+			gui->SetStateString( va( "create.draft%d", slot ), "" );
+		}
+	}
 }
 
 /*
@@ -6227,7 +6291,7 @@ bool idSessionLocal::StartMenuServer() {
 		}
 	}
 	const bool solo = guiActive && guiActive == guiRetainedCreate && guiActive->State( ).GetBool( "create.solo" );
-	if ( solo && ( !arena || !academy ) ) {
+	if ( solo && ( !arena || !academy || siege ) ) {
 		return false;
 	}
 	// Create Server binds Server Type and Dedicated to CVars, which retail
@@ -6317,13 +6381,7 @@ bool idSessionLocal::StartMenuServer() {
 			}
 		}
 		if ( academy ) {
-			idStr host = cvarSystem->GetCVarString( "si_name" );
-			for ( int i = 0; i < host.Length( ); ++i ) {
-				if ( host[ i ] == '\\' || host[ i ] == ';' || host[ i ] == '"' ) {
-					host[ i ] = '.';
-				}
-			}
-			cvarSystem->SetCVarString( "si_name", host );
+			CheckServerNameJK3( );
 		}
 		// Both games make room for the host if every slot names a bot.
 		int bots = 0;
@@ -12702,6 +12760,7 @@ void idSessionLocal::OpenRetainedCreateServer() {
 	PrecacheRetainedLevelshots( true );
 	retainedCreateMapSearch.Clear();
 	retainedCreateMapAllModes = false;
+	page->SetStateInt( "create.host.filter", 0 );
 	if ( page->State( ).GetBool( "create.solo" ) ) {
 		for ( int i = 0; i < 8; ++i ) {
 			page->SetStateString( va( "create.soloLabel%d", i ),
@@ -12710,6 +12769,10 @@ void idSessionLocal::OpenRetainedCreateServer() {
 	}
 	LoadRetainedCreateCycle();
 	PublishRetainedCreateServer( page );
+	if ( page->State( ).GetBool( "create.draft.numeric" ) && page->State( ).GetBool( "create.draft.academy" ) ) {
+		CheckServerNameJK3( );
+		page->SetStateString( "create.name", cvarSystem->GetCVarString( "si_name" ) );
+	}
 	PublishRetainedCreateMaps( page, true );
 	PublishRetainedCreateCycle( page );
 	SetGUI( page, NULL );
@@ -12861,6 +12924,10 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 #ifndef ID_DEDICATED
 	if ( rescan ) {
 		const char *gametype = RETAINED_CREATE_GAMETYPES[ Session_RetainedCreateGameType() ];
+		if ( gui->State( ).GetBool( "create.extended" ) ||
+			 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
+			gui->SetStateInt( "create.host.filter", 0 );
+		}
 		const int count = fileSystem->GetNumMaps();
 		idList<int> allMaps;
 		const bool fallback = retainedCreateMapAllModes || idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" );
@@ -12869,8 +12936,22 @@ void idSessionLocal::PublishRetainedCreateMaps( idUserInterface *gui, bool resca
 			for ( int i = 0; i < count; ++i ) {
 				const idDict *dict = fileSystem->GetMapDecl( i );
 				if ( gui->State( ).GetBool( "create.solo" ) &&
-					 ( !dict || !dict->FindKey( "arenaOrder" ) || idStr::Icmp( dict->GetString( "title" ), "jk3" ) ) ) {
+					 ( !dict || !dict->FindKey( "arenaOrder" ) || dict->GetBool( "Siege" ) ||
+					   idStr::Icmp( dict->GetString( "title" ), "jk3" ) ) ) {
 					continue;
+				}
+				const jkx::hostMode_t filter =
+					static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "create.host.filter" ) );
+				if ( pass == 0 && filter != jkx::hostMode_t::Automatic &&
+					 !gui->State( ).GetBool( "create.extended" ) ) {
+					// UI_MapCountByGameType uses FFA maps for Team, Holocron and Master.
+					// Both Duel choices share Academy's Duel map set.
+					const char *title = gui->State( ).GetBool( "create.host.outcast" ) ? "jk2" : "jk3";
+					if ( !dict || !dict->FindKey( "arenaOrder" ) || idStr::Icmp( title, dict->GetString( "title" ) ) ||
+						 dict->GetBool( "Siege" ) != ( filter == jkx::hostMode_t::Siege ) ||
+						 ( filter == jkx::hostMode_t::Ysalamiri && !dict->GetBool( "CTY" ) ) ) {
+						continue;
+					}
 				}
 				if ( pass == 0 ? MapSupportsStartServerGameType( dict, gametype ) : MapSupportsAnyMPGameType( dict ) ) {
 					// UI_LoadArenas preserves file order through the type filter.
@@ -14085,8 +14166,14 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	for ( int i = 0; i < RETAINED_CREATE_TEXT_COUNT; ++i ) {
 		const retainedCreateText_t &field = RETAINED_CREATE_TEXTS[i];
 		if ( !idStr::Icmp( request, field.verb ) ) {
-			const idStr text = Session_RetainedCreateText( gui, field.state, field.limit );
+			const bool	host = !idStr::Icmp( field.cvar, "si_name" ) &&
+							   gui->State( ).GetBool( "create.draft.numeric" ) &&
+							   !gui->State( ).GetBool( "create.extended" );
+			const idStr text = Session_RetainedCreateText( gui, field.state, host ? 32 : field.limit );
 			cvarSystem->SetCVarString( field.cvar, text.c_str(), Session_RetainedCreateArchiveFlags( field.cvar ) );
+			if ( host && gui->State( ).GetBool( "create.draft.academy" ) ) {
+				CheckServerNameJK3( );
+			}
 			PublishRetainedCreateServer( gui );
 			return;
 		}
@@ -14095,15 +14182,34 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 	int field = -1, value = 0;
 	if ( cycleMode || Session_RetainedValueRequest( request, gametypeVerb, 1, field, value ) ) {
 		if ( cycleMode ) {
-			// UI_NetGameType_HandleKey cycles through the title's playable modes.
-			// Keep Q4's extended types on its own settings page.
-			const int modes[] = { 0, 6, 2, 3 };
-			const int count	  = sizeof( modes ) / sizeof( modes[ 0 ] );
-			int		  current = 0;
-			while ( current < count && modes[ current ] != Session_RetainedCreateGameType( ) ) {
-				++current;
+			const bool			  academy = gui->State( ).GetBool( "create.draft.academy" );
+			const jkx::hostMode_t current = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "create.host.mode" ) );
+			const jkx::hostMode_t next =
+				jkx::NextHostMode( current, academy, gui->State( ).GetBool( "create.solo" ), hostStep < 0 );
+			value = jkx::HostGameType( next );
+			gui->SetStateInt( "create.host.filter", static_cast<int>( next ) );
+			gui->SetStateBool( "create.host.outcast", !academy );
+			cvarSystem->SetCVarInteger( "si_jkRules", next == jkx::hostMode_t::Master	  ? 2
+													  : next == jkx::hostMode_t::Holocron ? 1
+																						  : 0 );
+			cvarSystem->SetCVarBool( "si_jkCTY", next == jkx::hostMode_t::Ysalamiri );
+			cvarSystem->SetCVarBool( "si_powerDuel", next == jkx::hostMode_t::PowerDuel );
+			if ( value == 6 ) {
+				const int minimum = next == jkx::hostMode_t::PowerDuel ? 3 : 2;
+				if ( cvarSystem->GetCVarInteger( "si_maxPlayers" ) < minimum ) {
+					cvarSystem->SetCVarInteger( "si_maxPlayers", minimum, CVAR_ARCHIVE );
+				}
 			}
-			value = current == count ? modes[ 0 ] : modes[ ( current + ( hostStep > 0 ? 1 : count - 1 ) ) % count ];
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( academy ? "sound/jk3/interface/button1"
+															: "sound/jk2/interface/button1" );
+			}
+			// Reset FEEDER_ALLMAPS even when two choices share a Q4 type.
+			retainedCreateMapAllModes = false;
+			retainedCreateMapSearch.Clear( );
+			cvarSystem->SetCVarString( "si_map", "", CVAR_ARCHIVE );
+		} else {
+			gui->SetStateInt( "create.host.filter", 0 );
 		}
 		if ( value < 0 || value >= RETAINED_CREATE_GAMETYPE_COUNT ) {
 			common->Warning( "retained UI: Create Server asked for game type %d", value );
@@ -14112,7 +14218,7 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 		// Both Raven UI_NetGameType_HandleKey implementations reset FEEDER_ALLMAPS
 		// to row zero. Keep that row in the chosen title when both are installed.
 		// An explicit search or All Modes view keeps its own selection.
-		if ( value != Session_RetainedCreateGameType( ) && !retainedCreateMapAllModes &&
+		if ( !cycleMode && value != Session_RetainedCreateGameType( ) && !retainedCreateMapAllModes &&
 			 retainedCreateMapSearch.IsEmpty( ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
 			 retainedCreateMapSelected >= 0 && retainedCreateMapSelected < retainedCreateMaps.Num( ) ) {
 			const idDict *selected = fileSystem->GetMapDecl( retainedCreateMaps[ retainedCreateMapSelected ] );
@@ -14308,6 +14414,59 @@ static idStr Session_JoinModBadge( const networkServer_t *server ) {
 }
 #endif
 
+static jkx::hostMode_t ArenaServerMode( const networkServer_t &server ) {
+	const idDict &info = server.serverInfo;
+	if ( idStr::Icmp( info.GetString( "fs_game" ), "jkx" ) ) {
+		return jkx::hostMode_t::Automatic;
+	}
+	const idStr type = info.GetString( "si_gameType" );
+	if ( !type.Icmp( "DM" ) ) {
+		const int rules = info.GetBool( "si_managedMatch" ) || info.GetInt( "si_arenaCampaign" ) > 0
+							  ? 0
+							  : info.GetInt( "si_jkRules" );
+		return rules == 1 ? jkx::hostMode_t::Holocron : rules == 2 ? jkx::hostMode_t::Master : jkx::hostMode_t::Free;
+	}
+	if ( !type.Icmp( "Duel" ) ) {
+		return server.academyMap && !info.GetBool( "si_managedMatch" ) && info.GetBool( "si_powerDuel" )
+				   ? jkx::hostMode_t::PowerDuel
+				   : jkx::hostMode_t::Duel;
+	}
+	if ( !type.Icmp( "Team DM" ) || !type.Icmp( "CTF" ) ) {
+		const idStr path = info.GetString( "si_map" );
+		for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
+			const idDict *map = fileSystem->GetMapDecl( i );
+			if ( map && !path.Icmp( map->GetString( "path" ) ) && map->FindKey( "arenaOrder" ) ) {
+				if ( !type.Icmp( "Team DM" ) ) {
+					return server.academyMap && map->GetBool( "Siege" ) ? jkx::hostMode_t::Siege
+																		: jkx::hostMode_t::Team;
+				}
+				return !server.academyMap && info.GetBool( "si_jkCTY" ) && map->GetBool( "CTY" ) &&
+							   !info.GetBool( "si_managedMatch" ) && info.GetInt( "si_arenaCampaign" ) <= 0
+						   ? jkx::hostMode_t::Ysalamiri
+						   : jkx::hostMode_t::Capture;
+			}
+		}
+	}
+	return jkx::hostMode_t::Automatic;
+}
+
+static jkx::hostMode_t VisibleArenaServers( idUserInterface *gui, idServerScan &servers, idList<int> &visible ) {
+	servers.VisibleServers( visible );
+	const jkx::hostMode_t mode = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "join.arenaMode" ) );
+	if ( mode == jkx::hostMode_t::Automatic || idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ||
+		 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
+		return jkx::hostMode_t::Automatic;
+	}
+	int count = 0;
+	for ( int i = 0; i < visible.Num( ); ++i ) {
+		if ( ArenaServerMode( servers[ visible[ i ] ] ) == mode ) {
+			visible[ count++ ] = visible[ i ];
+		}
+	}
+	visible.SetNum( count );
+	return mode;
+}
+
 void idSessionLocal::PublishRetainedJoinGame( idUserInterface *gui ) {
 #ifndef ID_DEDICATED
 	idServerScan &servers = idAsyncNetwork::client.serverList;
@@ -14325,7 +14484,7 @@ void idSessionLocal::PublishRetainedJoinGame( idUserInterface *gui ) {
 	// (section 13.13); the first servers replace them with row.reveal.
 	const bool wasLoading = gui->State().GetBool( "join.scanning" ) && gui->State().GetInt( "join.count" ) == 0;
 	retainedJoinRevision = servers.GetRevision();
-	servers.VisibleServers( retainedJoinServers );
+	const jkx::hostMode_t arenaMode = VisibleArenaServers( gui, servers, retainedJoinServers );
 	const int count = retainedJoinServers.Num();
 	const bool scanning = servers.GetState() != idServerScan::IDLE;
 	int selected = -1;
@@ -14430,9 +14589,15 @@ void idSessionLocal::PublishRetainedJoinGame( idUserInterface *gui ) {
 	gui->SetStateBool( "join.filterFull", servers.IsFilterSet( idServerScan::BROWSER_FILTER_FULL ) );
 	gui->SetStateBool( "join.filterEmpty", servers.IsFilterSet( idServerScan::BROWSER_FILTER_EMPTY ) );
 	gui->SetStateBool( "join.filterPassword", servers.IsFilterSet( idServerScan::BROWSER_FILTER_PASSWORD ) );
-	gui->SetStateBool( "join.hasFilters", servers.HasActiveFilters() );
+	gui->SetStateBool( "join.hasFilters", servers.HasActiveFilters( ) || arenaMode != jkx::hostMode_t::Automatic );
 	gui->SetStateInt( "join.gameType", servers.GetGameTypeFilter() );
 	gui->SetStateString( "join.gameTypeName", idServerScan::GameTypeFilterName( servers.GetGameTypeFilter() ) );
+	if ( arenaMode != jkx::hostMode_t::Automatic ) {
+		const bool academy = gui->State( ).GetBool( "join.arenaAcademy" );
+		gui->SetStateInt( "join.gameType", static_cast<int>( arenaMode ) );
+		gui->SetStateString( "join.gameTypeName", common->GetLanguageDict( )->GetString(
+													  va( "#str_%d", jkx::HostModeLabel( academy, arenaMode ) ) ) );
+	}
 	// The notice can name a server, whose text is read as a player's.
 	gui->SetStateFloat( "join.progress", servers.GetLoadProgress() );
 	gui->SetStateString( "join.notice", Session_RetainedPlayerText( servers.GetLoadNotice(), 160, 1 ).c_str() );
@@ -15632,7 +15797,7 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 		int			selected = -1;
 		idStr		target;
 		idList<int> visible;
-		servers.VisibleServers( visible );
+		VisibleArenaServers( gui, servers, visible );
 		for ( int i = 0; needle.Length( ) && i < visible.Num( ) && count < limit; ++i ) {
 			const int			   index  = visible[ i ];
 			const networkServer_t &server = servers[ index ];
@@ -15777,7 +15942,7 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 			return;
 		}
 		idList<int> visible;
-		servers.VisibleServers( visible );
+		VisibleArenaServers( gui, servers, visible );
 		for ( int i = 0; i < visible.Num( ); ++i ) {
 			if ( !address.Icmp( Sys_NetAdrToString( servers[ visible[ i ] ].adr ) ) ) {
 				chosen = visible[ i ];
@@ -15898,12 +16063,38 @@ void idSessionLocal::HandleRetainedJoinGameRequest( idUserInterface *gui, const 
 	// The empty list's CLEAR FILTERS (section 13.13): every filter the row,
 	// the mod and the search set, at once.
 	if ( !idStr::Icmp( request, "joinClearFilters" ) ) {
+		gui->SetStateInt( "join.arenaMode", 0 );
 		servers.ClearFilters();
 		PublishRetainedJoinGame( gui );
 		return;
 	}
 	if ( !idStr::Icmp( request, "joinGameTypePrevious" ) || !idStr::Icmp( request, "joinGameTypeNext" ) ) {
-		servers.StepGameTypeFilter( !idStr::Icmp( request, "joinGameTypeNext" ) ? 1 : -1 );
+		const bool previous = !idStr::Icmp( request, "joinGameTypePrevious" );
+		if ( gui->State( ).GetBool( "join.classic" ) && !gui->State( ).GetBool( "join.extended" ) &&
+			 *gui->State( ).GetString( "join.browser.label0" ) ) {
+			// Both joingametypes lists prepend All to their host choices.
+			// Preserve the title while filtering, even if the selected row disappears.
+			const jkx::hostMode_t current = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "join.arenaMode" ) );
+			const bool academy = gui->State( ).GetBool( current == jkx::hostMode_t::Automatic ? "join.info.academy"
+																							  : "join.arenaAcademy" );
+			const jkx::hostMode_t last = academy ? jkx::hostMode_t::Capture : jkx::hostMode_t::Ysalamiri;
+			jkx::hostMode_t		  next = jkx::NextHostMode( current, academy, false, previous );
+			if ( current == jkx::hostMode_t::Automatic ) {
+				next = previous ? last : jkx::hostMode_t::Free;
+			} else if ( current == ( previous ? jkx::hostMode_t::Free : last ) ) {
+				next = jkx::hostMode_t::Automatic;
+			}
+			if ( servers.GetGameTypeFilter( ) ) {
+				cvarSystem->SetCVarInteger( "gui_filter_gameType", 0 );
+				servers.ApplyFilter( );
+			}
+			gui->SetStateBool( "join.arenaAcademy", academy );
+			gui->SetStateInt( "join.arenaMode", static_cast<int>( next ) );
+			retainedJoinFirst = 0;
+		} else {
+			gui->SetStateInt( "join.arenaMode", 0 );
+			servers.StepGameTypeFilter( previous ? -1 : 1 );
+		}
 		PublishRetainedJoinGame( gui );
 		return;
 	}

@@ -1172,3 +1172,7 @@ Academy MP PM_CheckWaterJump checks the lower obstruction and rejects any upper 
 ### XL417 Classic play and solo
 
 Academy quickgame.menu selects the arena before quickgame2.menu rules and QuickBots. StartMenuServer hands a validated local Academy session to SpawnServer_f. Local commands and bots remain active without binding a host socket or sending master heartbeats. Check Solo, exit and subsequent public hosting including engine reload. Outcast keeps its own host route.
+
+### XL420 Multiplayer modes and event dispatch
+
+Outcast and Academy MP use one per-life and command takeoff admission including Academy saber hops. Preserve immediate prediction, suppress local echoes and let each Academy listener choose cg_jumpSounds. Native EVENT_JUMP carries the spawn ID but no command time. Network prediction must distinguish loss from authoritative rejection before cancelling speculative voice. Check an impaired replay with a newer accepted jump.
