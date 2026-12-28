@@ -2656,9 +2656,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule 58cf2fb2ef2c69254e61820969a0a572439a716642bdb9fe579ac1e74bad396e -->
+<!-- XL schedule 7f89eae1c85b4ae9b8b6c478ff9392ed938e584c6d5807cda9d7c06ecd508e49 -->
 
-XL0 found 112 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,945 active JKX targets, including 501 scope conflicts. File reviews include 122 candidates, 399 mixed and 35 irregular files.
+XL0 found 112 actionable outcomes in 13 batches, 63 blocked and 117 inactive. The placement review covers 9,960 active JKX targets, including 501 scope conflicts. File reviews include 122 candidates, 400 mixed and 34 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2666,9 +2666,9 @@ XL0 found 112 actionable outcomes in 13 batches, 63 blocked and 117 inactive. Th
 | XL2 | menu | Menu lifecycle, layout and focus | — | 7 | 7 | 7 | 7 | 0 | 23 | 6 |
 | XL3 | action | Menu action routing and delayed scripts | menu | 6 | 5 | 6 | 5 | 0 | 7 | 8 |
 | XL4 | config | Replicated settings and client configuration | — | 3 | 3 | 3 | 4 | 0 | 8 | 3 |
-| XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 1 | 0 |
+| XL5 | fx-sample | Emission, curves, collision and sound | fx-clock | 2 | 2 | 2 | 2 | 0 | 2 | 0 |
 | XL6 | orders | Movement orders, danger and pursuit | — | 1 | 0 | 1 | 1 | 0 | 18 | 1 |
-| XL7 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 1 | 0 | 2 | 15 | 4 |
+| XL7 | flight | Trajectory, flight commands and recovery | — | 1 | 0 | 1 | 0 | 2 | 16 | 4 |
 | XL8 | pose | Model binding, actor events and voices | — | 2 | 1 | 2 | 3 | 3 | 9 | 0 |
 | XL9 | death | Damage feedback and corpse poses | pose | 1 | 0 | 2 | 1 | 0 | 17 | 45 |
 | XL10 | script | Interpreter, runner and task dispatch | — | 1 | 0 | 1 | 1 | 3 | 11 | 205 |
@@ -2683,14 +2683,14 @@ Residual file reviews have no active implementation batch. Start with the most c
 | Primary area | Review | Controls | Conflicts |
 |---|---:|---:|---:|
 | bots | 4 | 4 | 99 |
-| presentation | 20 | 48 | 24 |
+| presentation | 20 | 47 | 24 |
 | mission | 7 | 9 | 19 |
 | modes | 5 | 14 | 17 |
 | player | 11 | 20 | 9 |
 | weapon | 6 | 32 | 9 |
 | saber | 15 | 25 | 4 |
 | world | 14 | 45 | 4 |
-| npc | 12 | 36 | 1 |
+| npc | 12 | 35 | 1 |
 | vehicle | 9 | 6 | 0 |
 | combat | 6 | 7 | 0 |
 | jedi | 5 | 19 | 0 |
