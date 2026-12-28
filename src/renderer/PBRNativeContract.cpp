@@ -105,6 +105,15 @@ SVC_INVERSE_MODULATE and Group 1 uses SVC_MODULATE.
 ====================
 */
 bool R_PBRNative_HasBlendedClassicInteractionTopology( const drawSurf_t *surf, bool *invertedOut ) {
+	if ( surf == NULL || surf->material == NULL ) {
+		return false;
+	}
+	const pbrMaterialInfo_t &info = surf->material->GetPBRInfo( );
+	return info.enabled && info.blendLayer.enabled && !info.emissive.present &&
+		   R_HasBlendedClassicInteractionTopology( surf, invertedOut );
+}
+
+bool R_HasBlendedClassicInteractionTopology( const drawSurf_t *surf, bool *invertedOut ) {
 	if ( invertedOut != NULL ) {
 		*invertedOut = false;
 	}
@@ -112,9 +121,7 @@ bool R_PBRNative_HasBlendedClassicInteractionTopology( const drawSurf_t *surf, b
 		return false;
 	}
 	const idMaterial *material = surf->material;
-	const pbrMaterialInfo_t &info = material->GetPBRInfo();
-	if ( !info.enabled || !info.blendLayer.enabled || info.emissive.present
-			|| material->Coverage() != MC_OPAQUE ) {
+	if ( material->Coverage( ) != MC_OPAQUE || material->GetNumStages( ) < 4 || material->GetNumStages( ) > 6 ) {
 		return false;
 	}
 	const float *registers = surf->shaderRegisters;
@@ -439,6 +446,13 @@ void R_Parallax_PrintInfo( void ) {
 bool R_PBRNative_ResolveGenerated( const idMaterial *material, float &roughness, float &metallic, float &normalScale,
 								   pbrNativeBlendLayer_t &blend ) {
 	const pbrMaterialInfo_t &info = material->GetPBRInfo( );
+	if ( info.generatedLayers && info.blendLayer.enabled ) {
+		const generatedProfile_t &profile = generatedProfiles[ info.generatedProfile ];
+		roughness = blend.roughness = 1.0f;
+		metallic = blend.metallic = profile.metallic;
+		normalScale = blend.normalScale = profile.normalScale;
+		return true;
+	}
 	if ( !info.generatedWeight ) {
 		return true;
 	}

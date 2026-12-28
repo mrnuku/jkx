@@ -95,6 +95,7 @@ typedef struct {
 	bool				enabled;
 	byte				 generatedWeight; // 0 for authored materials, 1..255 for a runtime enhancement
 	byte				 generatedProfile; // Optional response for generated maps only.
+	byte				 generatedLayers;  // Resident terrain inputs. Publish only once both layers are ready.
 	pbrWorkflow_t		workflow;
 	pbrNormalFormat_t	normalFormat;
 	pbrMaterialTexture_t albedo;

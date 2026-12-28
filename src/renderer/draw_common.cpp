@@ -34,6 +34,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "tr_local.h"
 #include "FogLookup.h"
 #include "LightGridPortal.h"
+#include "PBRNativeContract.h"
 #include "GaussianBlurCore.h"
 #include "VolumetricLighting.h"
 #include "draw_pbr.h"
@@ -17052,7 +17053,8 @@ static bool RB_STD_DrawLightGridSurface( const drawSurf_t *surf, const LightGrid
 		globalImages->whiteImage->Bind();
 	}
 
-	if ( receiverOnlySubmission ) {
+	// Accumulate both weighted terrain layers in the normal additive pass.
+	if ( receiverOnlySubmission && ( debugMode != 0 || !R_HasBlendedClassicInteractionTopology( surf, NULL ) ) ) {
 		idVec4 identityMatrix[2];
 		RB_LightGridSetIdentityTextureMatrix( identityMatrix );
 		rbLightGridAlbedoBinding_t albedoBinding;

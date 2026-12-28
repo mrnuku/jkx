@@ -6774,29 +6774,39 @@ bool R_PBRMaterialParserSelfTest( void ) {
 	return pbrRejectionsValid && R_SpecularProbeMaterialParserSelfTest();
 }
 
-// Only the converter's plain opaque interaction can safely change ownership.
-// The parser sorts its _flat, diffuse and constant specular stages.
+// Accept only complete flat/diffuse/constant-specular groups. Terrain
+// must preserve complementary masks on both diffuse and specular.
 bool idMaterial::CanApplyGeneratedPBR( const char *sourceImage ) const {
-	if ( !sourceImage || !globalImages || HasPBR( ) || Coverage( ) != MC_OPAQUE || numStages != 3 ||
-		 TestMaterialFlag( MF_DEFAULTED ) || TestMaterialFlag( MF_POLYGONOFFSET ) || stages[ 0 ].lighting != SL_BUMP ||
-		 stages[ 0 ].texture.image != globalImages->flatNormalMap || stages[ 1 ].lighting != SL_DIFFUSE ||
-		 stages[ 2 ].lighting != SL_SPECULAR ||
-		 ( stages[ 2 ].texture.image != globalImages->whiteImage &&
-		   stages[ 2 ].texture.image != globalImages->blackImage ) ) {
+	if ( !sourceImage || !globalImages || HasPBR( ) || Coverage( ) != MC_OPAQUE ||
+		 ( numStages != 3 && numStages != 6 ) || TestMaterialFlag( MF_DEFAULTED ) ||
+		 TestMaterialFlag( MF_POLYGONOFFSET ) ) {
 		return false;
 	}
-	const idImage *source = stages[ 1 ].texture.image;
-	if ( !source || !source->IsFileBacked( ) || source->IsDefaulted( ) ||
-		 idStr::Icmp( sourceImage, source->GetName( ) ) || !R_EnhancementPath( sourceImage ) ) {
+	bool matched = false;
+	for ( int i = 0; i < numStages; i += 3 ) {
+		const idImage *source	= stages[ i + 1 ].texture.image;
+		const idImage *specular = stages[ i + 2 ].texture.image;
+		if ( stages[ i ].lighting != SL_BUMP || stages[ i ].texture.image != globalImages->flatNormalMap ||
+			 stages[ i + 1 ].lighting != SL_DIFFUSE || stages[ i + 2 ].lighting != SL_SPECULAR ||
+			 ( specular != globalImages->whiteImage && specular != globalImages->blackImage ) || !source ||
+			 !source->IsFileBacked( ) || source->IsDefaulted( ) || !R_EnhancementPath( source->GetName( ) ) ) {
+			return false;
+		}
+		matched |= !idStr::Icmp( sourceImage, source->GetName( ) );
+	}
+	if ( !matched ) {
 		return false;
 	}
 	for ( int i = 0; i < numStages; ++i ) {
 		const shaderStage_t &stage = stages[ i ];
+		const stageVertexColor_t mask  = numStages == 3 || i % 3 == 0 ? SVC_IGNORE
+										 : i < 3					  ? SVC_INVERSE_MODULATE
+																	  : SVC_MODULATE;
 		float				 condition;
-		if ( stage.newStage || stage.hasAlphaTest || stage.privatePolygonOffset != 0.0f ||
-			 stage.vertexColor != SVC_IGNORE || stage.texture.cinematic || stage.texture.hasMatrix ||
-			 stage.texture.dynamic != DI_STATIC || stage.texture.texgen != TG_EXPLICIT ||
-			 !GetConstantRegisterValue( stage.conditionRegister, condition ) || condition == 0.0f ) {
+		if ( stage.newStage || stage.hasAlphaTest || stage.privatePolygonOffset != 0.0f || stage.vertexColor != mask ||
+			 stage.texture.cinematic || stage.texture.hasMatrix || stage.texture.dynamic != DI_STATIC ||
+			 stage.texture.texgen != TG_EXPLICIT || !GetConstantRegisterValue( stage.conditionRegister, condition ) ||
+			 condition == 0.0f ) {
 			return false;
 		}
 		for ( int channel = 0; channel < 4; ++channel ) {
@@ -6836,6 +6846,23 @@ static bool R_LoadGeneratedTexture( pbrMaterialTexture_t &target, const char *na
 }
 
 bool idMaterial::ApplyGeneratedPBR( const char *sourceImage, const char *cacheBase, float weight ) const {
+	if ( !cacheBase && pbrInfo.generatedLayers ) {
+		R_RenderThread_Sync( "retire generated terrain" );
+		pbrInfo.enabled					   = false;
+		pbrInfo.generatedLayers			   = 0;
+		pbrInfo.hasAuthoredClassicFallback = false;
+		pbrInfo.workflow				   = PBR_WORKFLOW_NONE;
+		pbrInfo.normalFormat			   = PBR_NORMAL_UNSPECIFIED;
+		pbrInfo.albedo					   = { };
+		pbrInfo.normal					   = { };
+		pbrInfo.orm						   = { };
+		pbrInfo.blendLayer.enabled		   = false;
+		pbrInfo.blendLayer.normalFormat	   = PBR_NORMAL_UNSPECIFIED;
+		pbrInfo.blendLayer.albedo		   = { };
+		pbrInfo.blendLayer.normal		   = { };
+		pbrInfo.blendLayer.orm			   = { };
+		return true;
+	}
 	if ( pbrInfo.generatedWeight ) {
 		if ( !sourceImage || numStages != 3 || !stages[ 1 ].texture.image ||
 			 idStr::Icmp( sourceImage, stages[ 1 ].texture.image->GetName( ) ) ) {
@@ -6884,6 +6911,38 @@ bool idMaterial::ApplyGeneratedPBR( const char *sourceImage, const char *cacheBa
 	if ( candidate.generatedProfile ) {
 		const generatedProfile_t &profile = generatedProfiles[ candidate.generatedProfile ];
 		roughness = va( "roughnessRange( %s, %d, %d )", roughness.c_str( ), profile.minimum, profile.maximum );
+	}
+	if ( numStages == 6 ) {
+		// The second sampler set belongs to the terrain mask. Keep the
+		// classic pair intact until both enhanced layers can be drawn together.
+		if ( weight < 1.0f ) {
+			return true;
+		}
+		const idStr orm = "packORM( _white, " + roughness + ", _white )";
+		for ( int layer = 0; layer < 2; ++layer ) {
+			const idImage &image = *stages[ layer * 3 + 1 ].texture.image;
+			if ( idStr::Icmp( sourceImage, image.GetName( ) ) ) {
+				continue;
+			}
+			pbrBlendLayerInfo_t &blend = candidate.blendLayer;
+			if ( !R_LoadGeneratedTexture( layer ? blend.albedo : candidate.albedo, base + "/color.tga", image,
+										  TD_PBR_COLOR ) ||
+				 !R_LoadGeneratedTexture( layer ? blend.normal : candidate.normal, base + "/normal.tga", image,
+										  TD_MATERIAL_DATA ) ||
+				 !R_LoadGeneratedTexture( layer ? blend.orm : candidate.orm, orm, image, TD_MATERIAL_DATA ) ) {
+				return false;
+			}
+			candidate.generatedLayers |= 1 << layer;
+		}
+		candidate.enabled					 = candidate.generatedLayers == 3;
+		candidate.blendLayer.enabled		 = candidate.enabled;
+		candidate.blendLayer.normalFormat	 = PBR_NORMAL_TANGENT_XYZ;
+		candidate.hasAuthoredClassicFallback = true;
+		candidate.workflow					 = PBR_WORKFLOW_METALLIC_ROUGHNESS;
+		candidate.normalFormat				 = PBR_NORMAL_TANGENT_XYZ;
+		R_RenderThread_Sync( "publish generated terrain" );
+		pbrInfo = candidate;
+		return true;
 	}
 	if ( !R_LoadGeneratedTexture( candidate.legacyDiffuse, sourceImage, source, TD_PBR_COLOR ) ||
 		 !R_LoadGeneratedTexture( candidate.albedo, base + "/color.tga", source, TD_PBR_COLOR ) ||

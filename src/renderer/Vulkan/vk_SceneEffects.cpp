@@ -27,6 +27,7 @@
 
 #include "../tr_local.h"
 #include "../CelShading.h"
+#include "../PBRNativeContract.h"
 
 #undef snprintf
 #undef vsnprintf
@@ -929,7 +930,8 @@ static bool VK_LightGrid_DrawSurface( vkLightGridPassState_t &pass, const drawSu
 
 	idVec4 identity[ 2 ];
 	VK_LightGrid_SetIdentityMatrix( identity );
-	if ( receiverOnly ) {
+	// A single representative layer loses the other half of a terrain mask.
+	if ( receiverOnly && ( pass.debugMode != 0 || !R_HasBlendedClassicInteractionTopology( surf, NULL ) ) ) {
 		vkLightGridAlbedo_t albedo;
 		VK_LightGrid_FindRepresentativeAlbedo( surf, albedo );
 		idVec4 flatDiffuseParams;
@@ -951,7 +953,7 @@ static bool VK_LightGrid_DrawSurface( vkLightGridPassState_t &pass, const drawSu
 		return true;
 	}
 
-	// r_lightGridDebug 4: every albedo stage, with the bump stage before it
+	// Terrain and r_lightGridDebug 4 use each albedo stage with its own bump.
 	idImage *currentBumpImage = globalImages->flatNormalMap;
 	idVec4 currentBumpMatrix[ 2 ];
 	VK_LightGrid_SetIdentityMatrix( currentBumpMatrix );

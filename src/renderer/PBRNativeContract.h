@@ -70,6 +70,7 @@ bool	R_PBRNative_HasSingleClassicInteractionTopology( const drawSurf_t *surf );
 // Exactly two complementary active classic bump -> diffuse [-> specular]
 // groups (vertexColor + inverseVertexColor), for single-pass two-layer PBR
 // terrain blends. Sets *invertedOut = true when Group 0 is inverseVertexColor.
+bool R_HasBlendedClassicInteractionTopology( const drawSurf_t *surf, bool *invertedOut );
 bool	R_PBRNative_HasBlendedClassicInteractionTopology( const drawSurf_t *surf, bool *invertedOut );
 
 // A perforated material's depth fill owns its coverage. The single alpha-test
