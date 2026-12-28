@@ -1,4 +1,6 @@
-# CL1 file review
+# Gameplay cleanup review
+
+## CL1 file review
 
 Baseline paths are relative to src/game/jkx/ at cb3a3c446a. Each row records a file without a direct block target at CL0. A decision is a lead for source comparison. Reverse IDs show function-level evidence anywhere in that file at CL1. A dash means no reverse anchor. Neither column assigns implementation credit. See the [cleanup campaign](roadmap/jkx.md#gameplay-cleanup-campaign) for follow-up.
 
@@ -495,3 +497,37 @@ The four redundant writes remain observable through generic script queries, save
 | Test-only helper | Verdict | Owner, evidence and next check |
 |---|---|---|
 | `VehicleVariant` | retarget | `vehicle/Boarding.h:84`, introduced 4a05409d47. Warm jkx clangd 23.1.7 references and textual search find only `native/JK2CombatPolicyTest.cpp:989–991`. Runtime `src/game/Entity.cpp:1463` computes EffectiveTitle, then `vehicle/Mount.cpp:86–88` uses GameVariant with world and legacy guards. Retarget the three assertions to the active composition GameVariant(EffectiveTitle(...), multiplayer) and preserve the unset-world cases at :1619–1629. Check actual mount eligibility separately. Then remove only the wrapper, without changing production dispatch. |
+
+## CL4 duplicate review
+
+The four exact pairs, fifteen fragments and six renamed bodies below use the CL0 intake order. A match can justify a smaller shared operation while the enclosing callbacks still differ. The checks at CL10 should compare decisions and consumers even where the registered SDK entry points still look alike.
+
+| Exact pair | Decision |
+|---|---|
+| Interrogator and Sentry flight | CL6 shares eligible campaign speed adjustment. Keep native flight fallback for MP, script and slide, plus actor-specific hover and friction (e30eaa4cad). |
+| Weapon and Bryar raise | [Shared timing](jkx-weapon-source-inventory.md#cl4-weapon-phase-and-charge-decisions) keeps named state registrations and local playback. |
+| Academy BeastPush and BeastThrowDirectionJK3MP | CL8 shares yaw then pitch vector construction after checking RNG order. Keep victim handling with the campaign and arena owners (60f881deae). |
+| ArenaShaderState and UsesRoster | Retain separate eligibility. Shader remap delivery and bot registration happen at different points in the session and share only a variant test. |
+
+| Fragment numbers | Decision and check |
+|---|---|
+| 1 | SaberPowerJK3MP and SaberPowerJK3 share a sequence of checks. CL8 must protect flip slash 550/900 versus 600/1000 windows and dual spin power 3 versus 2. |
+| 2 | [Object contact](jkx-world-source-inventory.md#cl4-thrown-object-contacts) shares direction and water sampling only. |
+| 3 | PreviewLight and AddHudLightMP share renderer setup. CL8 checks preview-specific placement and colors. |
+| 4 | CallVote and Storage read the same authored rectangle and font fields. Keep vote group focus and storage foreground fallback independent. No common selection rule. |
+| 5, 9, 10, 12, 13 | All three lower pairs and both Baton raise pairs now share stage policy. The three local state handlers retain their side effects. |
+| 6 | CheckEnemySP and FindNearestEnemyJK3MP use the same bounds query. Keep campaign alert fallback and target eligibility separate from arena sensing. |
+| 7 | Seat and corpse initial messages use the Q4 reliable envelope. Retain distinct recipients, payloads and event lifetimes. CL7 checks envelope reuse alongside drain and enhancement. |
+| 8 | Boba and Creature sample origin then actor head through three panes. CL7 compares these local calls with TargetVisibleJK3MP before sharing. Preserve replacement and FOV gates. |
+| 11 | ProjectShadow and DynamicScorch reject invalid and nonfragmenting geometry. Retain different projection loops and the shadow limit of 128 fragments. |
+| 14 | Mark II GET_UP and RISE have common stance, pose and timer writes (AI_Mark2 and NPC_AI_Mark2). CL8 checks both campaigns and Academy MP for the same pose completion, shield ordering and one random draw before extraction. |
+| 15 | Probe and Sentry share projectile creation and invalid entity cleanup. CL6 checks bolt launch arguments, skill selection and failure timing separately from flight. |
+
+| Renamed pair | Decision |
+|---|---|
+| WriteInitialDrainMP and WriteInitialEnhancementMP | CL7 checks the common envelope against the other initial event writers. Keep enhancement before drain, idle baselines, event IDs and payload sizes (d89c0585ae). |
+| PortableSentry, HallTrailPulse and LaserArm Save/Restore (three pairs) | Keep inverse SDK operations in original order. Preserve fields, pointer types and event clocks. |
+| FastAimJK3SP and PowerIcons Duration | Weapon class membership and active power display duration have unrelated consumers. Retain both. |
+| GalakCoverFire and BobaSuppressJK3MP | CL8 checks the squared distance predicate with the Infantry caller. Preserve the 5 and 10 second thresholds, shot type, visibility and caller-specific ages and origins (466ab006b6, be83d10d18). |
+
+The CL1 charge lead yielded one shared [acknowledgement decision](jkx-weapon-source-inventory.md#cl4-weapon-phase-and-charge-decisions). The [ascent review](jkx-player-source-inventory.md#cl4-shared-ascent) also moved held prediction out of the Outcast folder. New files are common/entity/ObjectContact.h and common/movement/Ascent.h for the shared samples and weapon/WeaponPose.h for the three timing predicates. ChargeUpdate stays in the existing TriggerPolicy.h.

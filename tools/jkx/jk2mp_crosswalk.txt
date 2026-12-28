@@ -9,7 +9,7 @@ PM_Friction N p.Friction Native surface and water friction.
 PM_Accelerate N p.Accelerate Q4 integrates acceleration.
 PM_CmdScale N p.CmdScale Command normalization belongs to Q4.
 PM_SetMovementDir U - Compare backward diagonal leg orientation before crediting movementDir.
-PM_ForceJumpingUp P h.ForceJumpVelocity Positive ascent, height and held input covered. Multiplayer power restrictions incomplete.
+PM_ForceJumpingUp P ascent.ForceJumpVelocity Positive ascent, height and held input covered. Multiplayer power restrictions incomplete.
 PM_JumpForDir U m.JumpPose Normal jump direction and backward flag need a separate check from Force flips.
 PM_SetPMViewAngle N q.SetViewAngles Native command delta and view update.
 PM_AdjustAngleForWallRun P m.AdjustAngleForWallRun Side probes and facing implemented. Both wall runs exercised, angle edge cases open.

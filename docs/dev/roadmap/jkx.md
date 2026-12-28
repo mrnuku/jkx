@@ -2092,7 +2092,7 @@ Use one coherent dependency group per batch. Trace all four paths with Git histo
 
 ### Gameplay cleanup campaign
 
-**CL0–CL3 reviewed under JKX-R05. CL4 common decision comparison next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
+**CL0–CL4 reviewed under JKX-R05. CL5 cross-mode ownership next.** Preserve the [XC11 stopping point](../jkx-sourcemap-qualification.md#xc11-stopping-point), [deferred blockers](#deferred-blocker-review), failed remote boot clearance and unverified runs. Cleanup preserves gameplay, enhancements, saves and networking across JK2SP, JK2MP, JK3SP and JK3MP. The XC compatibility exception does not apply.
 
 #### Cleanup baseline
 
@@ -2126,7 +2126,9 @@ The [CL2 liveness review](../jkx-cleanup-review.md#cl2-liveness) covers both orp
 
 CL3 built the Release game module and passed the saber sweep and combat policy fixtures both before and after pruning. Fresh resolver diagnostics found no errors in six checked translation units. The include baseline held. The focused review checks blade submission, moving sweeps, saber power and both typed arena item lookups against the retained XC11 evidence. These structural changes earn no new gameplay credit. Keep staged live regression checks for CL11.
 
-CL4 starts with the CL0 duplicate groups and CL1 charge reconciliation lead. Recheck each caller against the post-CL3 tree before extracting shared decisions.
+The [CL4 duplicate review](../jkx-cleanup-review.md#cl4-duplicate-review) accounts for four exact pairs, fifteen fragments and six renamed pairs. CL4 shares powered ascent, weapon phase timing, charge acknowledgements and thrown contact sampling. The held MP ascent owner moved out of jk2mp. Keep the listed flight and bolt checks with CL6, initial event and sight checks with CL7, and beast, saber, Mark II, suppression and preview checks with CL8.
+
+CL4 checked 31 mappings with fresh descriptors and retained the CL3 results elsewhere. Three added headers have direct bindings. Of 1,507 files, 1,152 have direct targets and 355 lack them. Of 5,814 JKX ranges, 3,442 match exactly, 2,140 have a broader owner and 232 cross scope. There are 508 crossing targets. The 40 held reviews retain their verdicts after constant substitutions and the ascent extraction. The Academy wall gravity check around 500 ms remains open. Release linked, both native combat policy and saber sweep fixtures passed, and the include review stayed at 632 pairs. Keep live checks for CL11.
 
 | Stage | Requires | Work and exit check |
 |---|---|---|
@@ -2808,9 +2810,9 @@ Use the [XL queue](../jkx-sourcemap-qualification.md#discover-completion-batches
 **XL170.** [Original menu shaders, server scores and effect clocks](../jkx-presentation-source-inventory.md#xl170-classic-artwork), [script group assignments](../jkx-mission-source-inventory.md#xl170-grouped-script-assignments) and [mechanical patrols and mutant breath](../jkx-npc-source-inventory.md#xl170-mechanical-patrols-and-breath) passed focused qualification. Live checks remain grouped.
 
 <!-- JKX XL begin -->
-<!-- XL schedule ec4f7f66cc710a7d5fa61fd5c43e1da155e3361b84bfa40990f7f2b49d5acdc4 -->
+<!-- XL schedule 59c6d372f42c1f4bc925deee6dc7b10d4e6a9d78dc783ea458b460def14e5d7d -->
 
-XL0 found 0 actionable outcomes in 0 batches, 58 blocked and 117 inactive. The placement review covers 10,063 active JKX targets, including 509 scope conflicts. File reviews include 121 candidates, 404 mixed and 33 irregular files.
+XL0 found 0 actionable outcomes in 0 batches, 58 blocked and 117 inactive. The placement review covers 10,073 active JKX targets, including 508 scope conflicts. File reviews include 121 candidates, 404 mixed and 33 irregular files.
 
 | Order | Batch | Shared check | After | JK2SP | JK2MP | JK3SP | JK3MP | Held | Files | Conflicts |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -2827,8 +2829,8 @@ Residual file reviews have no active implementation batch. Start with the most c
 | world | 20 | 67 | 51 |
 | modes | 6 | 16 | 20 |
 | npc | 17 | 52 | 16 |
-| player | 11 | 27 | 9 |
 | weapon | 6 | 38 | 9 |
+| player | 11 | 27 | 8 |
 | saber | 15 | 26 | 4 |
 | systems | 4 | 2 | 2 |
 | vehicle | 11 | 12 | 0 |
