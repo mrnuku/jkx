@@ -731,7 +731,7 @@ def save_browser(doc: Document, prefix: str, left: float, width: float, family: 
     return nodes
 
 
-def load_game_document(family: Family = MARINE, *, campaign=False) -> dict:
+def load_game_document(family: Family = MARINE) -> dict:
     check_text_fits(family)
     doc = Document(f"openq4.loadgame{family.suffix}")
     doc.state.update({
@@ -879,9 +879,6 @@ def load_game_document(family: Family = MARINE, *, campaign=False) -> dict:
     doc.events["pagedNewer"] = [{"op": "focus", "control": f"row-{ROWS - 1}"}]
     root = group("screen", {**FULL, "font-family": font("marine"), "font-size": length(16), "color": colour([1, 1, 1, 0.8])},
                  [backing(), stage, modal])
-    if campaign:
-        from retained_jedi import load_browser
-        root["children"].insert(-1, load_browser(doc, ROWS, chosen, root))
     return tall_load_page(fit_narrow(doc.build(root), pages=True, stretch=("load-list",)))
 
 

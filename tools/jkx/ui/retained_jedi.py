@@ -2,7 +2,8 @@
 
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
                                     number, picture, track, typeface)
-from retained_join_game import _and, _eq, _not, _s, _sel, classic_scrollbar
+from retained_join_game import _and, _eq, _not, _s, _sel
+from scrollbar import classic_scrollbar
 
 
 def _emblem(doc, ident, visible, box):

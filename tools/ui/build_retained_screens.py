@@ -48,7 +48,6 @@ OUTPUTS = {
     "savegame_strogg": PAK0 / "guis" / "menu" / "savegame_strogg.rui",
     "restartlevel_strogg": PAK0 / "guis" / "menu" / "restartlevel_strogg.rui",
     "restartmenu": PAK0 / "guis" / "menu" / "restartmenu.rui",
-    "connect": PAK0 / "guis" / "menu" / "connect.rui",
     "msgbox": PAK0 / "guis" / "menu" / "msgbox.rui",
     "presetcheck": PAK0 / "guis" / "menu" / "presetcheck.rui",
     "credits": PAK0 / "guis" / "menu" / "credits.rui",
@@ -3774,7 +3773,6 @@ def campaign_document(campaigns: bool) -> dict:
             doc.events[event] = [{"op": "playTimeline", "timeline": event}, *by_language(doc, "crumbEnter", fits)]
         doc.events["subpageReturn"] = [{"op": "playTimeline", "timeline": "subpageReturn"}]
     import retained_menu_levels
-    import retained_jedi
     if campaigns:
         title_node = titles_group["children"][1]
         title_node["properties"]["left"] = length(0)
@@ -3786,7 +3784,6 @@ def campaign_document(campaigns: bool) -> dict:
         *lit_field("field", 0.7), *bands, content, titles_group,
         # The pages' prompt bar, as legends: the page's own BACK is its button.
         page_prompts(doc, in_canvas=False),
-        *([] if campaigns else [retained_jedi.new_game(doc)]),
     ])))
     result["canvas"]["minWidth"] = 960
     return result
@@ -5587,7 +5584,7 @@ def main() -> int:
     from retained_difficulty import restart_level_document
     from retained_demos import demos_document
     from retained_death import restart_menu_document
-    from retained_msgbox import connection_document, message_box_document
+    from retained_msgbox import message_box_document
     from retained_preset_check import preset_check_document
     from retained_credits import credits_document
     from retained_arena import arena_document
@@ -5609,12 +5606,11 @@ def main() -> int:
                  "singleplayer": campaign_document(False), "campaigns": campaign_document(True),
                  "skill": retained_menu_levels.skill_document(types.SimpleNamespace(**globals())),
                  "chapters": retained_menu_levels.chapters_document(types.SimpleNamespace(**globals())),
-                 "loadgame": load_game_document(campaign=True), "savegame": save_game_document(), "restartlevel": restart_level_document(),
+                 "loadgame": load_game_document(), "savegame": save_game_document(), "restartlevel": restart_level_document(),
                  "loadgame_strogg": load_game_document(STROGG), "savegame_strogg": save_game_document(STROGG),
                  "restartlevel_strogg": restart_level_document(STROGG),
                  "demos": demos_document(),
                  "restartmenu": restart_menu_document(),
-                 "connect": connection_document(),
                  "msgbox": message_box_document(),
                  "presetcheck": preset_check_document(),
                  "credits": credits_document(),
@@ -5696,10 +5692,6 @@ def main() -> int:
     for name, out_path, doc_built, notices in touch_screens:
         documents[name] = with_notices(doc_built, touch=True) if notices else doc_built
         OUTPUTS[name] = out_path
-    # FULL is shared across documents. Hiding a local layer must never
-    # hide unrelated labels, images or whole pages generated before it.
-    if "display" in FULL:
-        raise ValueError("Shared FULL layout was given a display state")
     for document in documents.values():
         safe_frame(document)
         check_text_bindings(document)

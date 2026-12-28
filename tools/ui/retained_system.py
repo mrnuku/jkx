@@ -754,13 +754,9 @@ def dialogs(doc: Document) -> list:
     gate(doc, "discard_keep_editing", op("&&", DISCARD_OPEN, EDITING))
     gate(doc, "discard_changes", DISCARD_LIVE)
     gate(doc, "discard_apply_changes", APPLY_EXIT)
-    from retained_jedi import video_warning
-    doc.state["jk.setup"] = {"type": "number", "initial": 0}
-    doc.state["jk.more"] = {"type": "boolean", "initial": False}
-    stock = both(DISCARD_LIVE, op("==", st("jk.setup"), 0))
-    discard = dialog(doc, "discard", "#str_230014", [], [apply_exit, keep_editing, drop], stock, "discard_keep_editing",
+    discard = dialog(doc, "discard", "#str_230014", [], [apply_exit, keep_editing, drop], DISCARD_LIVE, "discard_keep_editing",
                      "continueEditing")
-    return [confirm, discard, *video_warning(doc, DISCARD_LIVE, APPLY_EXIT)]
+    return [confirm, discard]
 
 
 def hdr_calibration_overlay(doc: Document, hdr_on: dict, hdr_peak_cvar: dict, hdr_paper_cvar: dict,
@@ -933,7 +929,7 @@ def system_document(touch: bool = False) -> dict:
               "#str_223002", "#str_223003", "#str_41090", "#str_41107", "#str_42820", "#str_41103", "#str_232513", "#str_232548",
               "#str_232550", "#str_232553", "#str_232914", "#str_233574", "#str_233575", "#str_233576", "#str_233577",
               "#str_233587", "#str_233588", "#str_233590", "#str_233591", "#str_233592", "#str_233593", "#str_233595",
-              "#str_234117", "#str_234128", "#str_234253", "#str_234349", "#str_234352")
+              "#str_234117", "#str_234128", "#str_234349", "#str_234352")
     x = value_column(labels)
     draft = lambda key: st(f"settings.draft.{key}")
     edit = lambda key: f"edit.{key}"
@@ -1127,7 +1123,7 @@ def system_document(touch: bool = False) -> dict:
     for cvar in EXPERIMENTAL_SWITCHES:
         doc.actions[f"set.{cvar}"] = {"operation": "settings.player.set", "input": "boolean",
                                       "arguments": {"cvar": cvar, "value": {"input": "value"}}}
-    for cvar in ("r_volumetricResolution", "r_rayTracing", "r_dynamicResolutionMinScale", "r_md5Subdivision", "jkx_enhancementBudget"):
+    for cvar in ("r_volumetricResolution", "r_rayTracing", "r_dynamicResolutionMinScale", "r_md5Subdivision"):
         doc.actions[f"set.{cvar}"] = {"operation": "settings.player.set", "input": "number",
                                       "arguments": {"cvar": cvar, "value": {"input": "value"}}}
     switches = {cvar: live_setting(cvar, "boolean") for cvar in EXPERIMENTAL_SWITCHES}
@@ -1168,12 +1164,6 @@ def system_document(touch: bool = False) -> dict:
          opacity=dim(switches["r_rendererDynamicResolution"], 0.45))
     gate(doc, "settings_gpu_skinning", LIVE)
     gate(doc, "settings_md5_subdivision", LIVE)
-    enhancement_shown = both(live_setting("jkx_enhancementAvailable", "boolean"), op("==", live_setting("fs_game", "string"), "jkx"))
-    budget = choice(doc, "settings_enhancement_budget", "#str_234253", x, "set.jkx_enhancementBudget",
-                    live_setting("jkx_enhancementBudget", "number"), listed("#str_234254", (0, 1, 2)))
-    gate(doc, "settings_enhancement_budget", both(LIVE, enhancement_shown))
-    doc.bind("settings_enhancement_budget.display", "settings_enhancement_budget", "display",
-             op("select", enhancement_shown, "block", "none"))
     # A sized window (#265): Borderless Window covers the display, so only a
     # bordered window takes the window size.
     windowed = both(no(draft("r_fullscreen")), no(draft("r_borderless")))
@@ -1294,7 +1284,7 @@ def system_document(touch: bool = False) -> dict:
     tabs = [
         ("graphics", "#str_41098", [
             [heading("#str_41098"), preset, autodetect, backend, gpu, renderer, renderer_status, restart, active, notice],
-            [heading("#str_230018"), ui_scale, text_scale, aspect, reset, fit, budget]]),
+            [heading("#str_230018"), ui_scale, text_scale, aspect, reset, fit]]),
         ("screen", "#str_41099", [
             [heading("#str_229900"), device, span, span_status, window_mode, vsync, framecap, vrr, hdr, hdr_peak, hdr_paper,
              hdr_calibration],
@@ -1356,8 +1346,7 @@ def system_document(touch: bool = False) -> dict:
 
     # The pages' bounds hold every list the rows unfold.
     def activate(focus: list) -> list:
-        return [{"op": "setState", "values": {"page.discardVisible": False}}, {"op": "action", "action": "begin"}, *focus,
-                {"op": "if", "condition": st("jk.more"), "then": [{"op": "call", "event": "tab_image"}]}]
+        return [{"op": "setState", "values": {"page.discardVisible": False}}, {"op": "action", "action": "begin"}, *focus]
     # SCREEN's first rows show only on desktop (or with several displays); mobile opens on VSync.
     device_shown = next(binding["value"]["args"][0] for binding in doc.bindings if binding["id"] == "settings_display_device.display")
     focus = lambda control: {"op": "focus", "control": control}

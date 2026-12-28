@@ -226,7 +226,8 @@ def multiplayer_document() -> dict:
     for _ident, _row, _key, timeline in DEEPER:
         doc.events[timeline] = [{"op": "playTimeline", "timeline": timeline}, *by_language(doc, "crumbEnter", fits)]
     doc.events["subpageReturn"] = [{"op": "playTimeline", "timeline": "subpageReturn"}]
-    from retained_play import classic_play
-    stock = [*lit_field("field", 0.7), *bands, content, titles, page_prompts(doc, in_canvas=False)]
-    play = classic_play(doc, stock, returns)
-    return fit_narrow(doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1])}, [*stock, play])))
+    return fit_narrow(doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1])}, [
+        *lit_field("field", 0.7), *bands, content, titles,
+        # The pages' prompt bar, as legends: the page's own BACK is its button.
+        page_prompts(doc, in_canvas=False),
+    ])))

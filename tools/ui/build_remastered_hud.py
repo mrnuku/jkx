@@ -17,12 +17,6 @@ import json
 from pathlib import Path
 
 import build_retained_screens as ui
-from jkx_controls import controls_document, cursor_document, failure_document, siege_document
-from jkx_mission_select import mission_loadout_document, mission_select_document
-from jkx_network import network_document
-from jkx_player_setup import arena_popup_document, force_allocation_document, player_setup_document
-from jkx_saber_campaign import saber_campaign_document
-from jkx_saber_setup import saber_setup_document
 from remastered_hud_base import (AND, NOT, S, HudDocument, anchor, beyond_minimal, gameplay_root, join_events, layout_state,
                                  op, sel, status_scale, u)
 from remastered_hud_groups import (boss_bar, dev_readouts, hit_indicator, interactive_brackets, missile_chevron, notices,
@@ -39,7 +33,6 @@ from remastered_hud_medchange import medchange_document
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "content/baseoq4/pak0/guis/hud"
-JKX_OUT = ROOT / "content/jkx/guis/hud"
 # The Awakening's HUDs ship in its own pack (tools/build/content_packs.json).
 AWAKENING_OUT = ROOT / "content/baseoq4/pak3/guis/hud"
 AWAKENING_DOCUMENTS = {"remastered_marine_awakening.rui", "remastered_strogg_awakening.rui", "remastered_turret.rui",
@@ -168,25 +161,6 @@ DOCUMENTS = {
     "remastered_scoreboard.rui": scoreboard_document,
 }
 
-JKX_DOCUMENTS = {
-    "classic_controls.rui": controls_document,
-    "classic_cursor.rui": cursor_document,
-    "mission_failed.rui": failure_document,
-    "classic_siege.rui": siege_document,
-    "classic_briefing.rui": lambda: siege_document(briefing=True),
-    "classic_objectives.rui": lambda: siege_document(objectives=True),
-    "mission_loadout.rui": mission_loadout_document,
-    "mission_select.rui": mission_select_document,
-    "arena_network.rui": network_document,
-    "arena_popup.rui": arena_popup_document,
-    "force_allocation.rui": force_allocation_document,
-    "player_setup.rui": player_setup_document,
-    "saber_campaign.rui": saber_campaign_document,
-    "saber_setup.rui": saber_setup_document,
-    "remastered_objectives.rui": lambda: objectives_document(strogg=False, hide_empty_shot=True),
-    "remastered_objectives_strogg.rui": lambda: objectives_document(strogg=True, hide_empty_shot=True),
-}
-
 
 def render(build) -> str:
     document = build()
@@ -203,20 +177,16 @@ def main() -> int:
     parser.add_argument("--only", action="append", help="build only these documents")
     args = parser.parse_args()
     stale = []
-    documents = [(name, OUT / name, build) for name, build in DOCUMENTS.items()]
-    documents += [(f"jkx/{name}", JKX_OUT / name, build) for name, build in JKX_DOCUMENTS.items()]
-    for name, path, build in documents:
+    for name, build in DOCUMENTS.items():
         if args.only and name not in args.only:
             continue
-        if name in AWAKENING_DOCUMENTS:
-            path = AWAKENING_OUT / name
+        path = (AWAKENING_OUT if name in AWAKENING_DOCUMENTS else OUT) / name
         text = render(build)
         if args.check:
             current = path.read_text(encoding="utf-8").replace("\r\n", "\n") if path.exists() else None
             if current != text:
                 stale.append(name)
         else:
-            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8", newline="\n")
             print(f"{path.relative_to(ROOT)}: {len(text) // 1024} KiB")
     if stale:

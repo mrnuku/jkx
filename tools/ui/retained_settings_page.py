@@ -93,7 +93,6 @@ def settings_page_document() -> dict:
                  and a return fades it in from nothing."""
     check_settings_fits()
     doc = Document("openq4.settings")
-    doc.state["jk.setup"] = {"type": "number", "initial": 0}
     doc.session("back", "settingsBack")
     doc.session("settingsDefaults", "settingsDefaults")
     defaults = confirmation(doc, "defaultsModal", "#str_200086", "#str_200156", None, yes_event="defaultsConfirmed")
@@ -225,10 +224,8 @@ def settings_page_document() -> dict:
     for _ident, _row, _key, timeline in DEEPER:
         doc.events[timeline] = [{"op": "playTimeline", "timeline": timeline}, *by_language(doc, "crumbEnter", fits)]
     doc.events["subpageReturn"] = [{"op": "playTimeline", "timeline": "subpageReturn"}]
-    from retained_jedi import setup_pages
-    pages = setup_pages(doc, [
+    return fit_narrow(doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1])}, [
         *lit_field("field", 0.7), *bands, content, titles,
         # The pages' prompt bar, as legends: the page's own BACK is its button.
         page_prompts(doc, in_canvas=False), defaults,
-    ])
-    return fit_narrow(doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1])}, pages)))
+    ])))

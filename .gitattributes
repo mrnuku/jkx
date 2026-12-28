@@ -8,3 +8,4 @@
 # identical packs, so their checkout keeps the repository bytes: no end-of-line
 # conversion, whatever core.autocrlf says.
 content/baseoq4/** -text
+content/jkx/guis/** -text

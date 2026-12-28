@@ -216,7 +216,6 @@ TOOLTIPS = {
     "settings_dynamic_minimum": "#str_233602",
     "settings_gpu_skinning": "#str_233603",
     "settings_md5_subdivision": "#str_234130",
-    "settings_enhancement_budget": "#str_234255",
     "settings_apply": "#str_233109",
     "audio_volume": "#str_233110",
     "audio_music": "#str_233111",
@@ -305,9 +304,6 @@ TOOLTIPS = {
     "create-gametype": "#str_233900",
     "create-matchtype": "#str_233901",
     "create-fraglimit": "#str_233902",
-    "arena-wins": "#str_41631",
-    "arena-warmuptime": "#str_233916",
-    "arena-password": "#str_233963",
     "create-capturelimit": "#str_233903",
     "create-controltime": "#str_233904",
     "create-timelimit": "#str_233905",
@@ -556,15 +552,6 @@ def with_tooltips(result: dict, *, touch: bool = False) -> dict:
         ident, control = node["id"], node["control"]
         owner = next((ident[:-len(suffix)] for suffix in SHARED_SUFFIXES if ident.endswith(suffix) and ident[:-len(suffix)] in TOOLTIPS),
                      ident)
-        if ident.startswith("jk-limit-"):
-            field = ident.removeprefix("jk-limit-")
-            owner = "arena-wins" if field == "wins" else "create-" + field
-        if ident.startswith(("host-", "solo-")) and control.get("role") in VALUE_ROLES:
-            field = ident.split("-", 1)[1]
-            owner = ("arena-" if field in ("wins", "warmuptime", "password") else "create-") + field
-        # Classic input sliders publish retail descText in the footer.
-        if ident.startswith(("jk2-bindings-input-", "jk3-bindings-input-", "jk2-bindings-arena-input-", "jk3-bindings-arena-input-")) and control.get("detail") and result.get("detail"):
-            continue
         if owner in TOOLTIPS and ident not in in_modal:
             control["tooltip"] = TOOLTIPS[owner]
             named.add(owner)

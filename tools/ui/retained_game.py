@@ -284,7 +284,6 @@ def crosshair_row(doc: Document, ident: str, label: str, verb: str, value_x: flo
     # The slider gives the picture its room at the row's end.
     row = value_row(doc, ident, label, "slider", width - size - 6, value_x, value={"state": "game.crosshair"}, action=verb,
                     slider=(1, CROSSHAIRS, 1, 0), row_h=row_h, placement="screen", wrap=True)
-    row["control"]["maximumValue"] = {"state": "game.crosshairCount"}
     row["properties"]["width"] = length(width)
     row["children"].append({"id": f"{ident}-preview", "type": "image", "properties": {
         **absolute(left=width - 12 - size, top=(row_h - size) / 2, width=size, height=size), "image": image(""),
@@ -322,7 +321,6 @@ def game_document(touch: bool = False) -> dict:
     doc = Document("openq4.game")
     doc.state.update({
         "game.gunPosition": {"type": "number", "initial": -1},
-        "game.crosshairCount": {"type": "number", "initial": CROSSHAIRS},
         "game.crosshair": {"type": "number", "initial": 1}, "game.crosshairImage": {"type": "string", "initial": ""},
         "game.corpseTime": {"type": "number", "initial": 0}, "game.language": {"type": "number", "initial": 0},
         "game.languageReloaded": {"type": "boolean", "initial": False},
