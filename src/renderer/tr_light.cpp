@@ -34,6 +34,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "SurfaceVisibility.h"
 #include "Model_local.h"
 #include "ShadowMapClassification.h"
+#include "../bse/EffectSchedule.h"
 #include "../sound/sound.h"
 #ifdef OPENQ4_RENDERER_VK_MODULE
 #include "Vulkan/vk_MaterialPrograms.h"
@@ -4273,6 +4274,11 @@ void R_AddEffectSurfaces(void) {
 			continue;
 		}
 		if ( R_LightGridBakeExcludesEffect( world, i, def->parms.loop, def->parms.ambient ) ) {
+			continue;
+		}
+		if ( !openq4::bse::EffectPass( def->parms.allowSurfaceInViewID, def->parms.suppressSurfaceInViewID,
+									   ( tr.viewDef->renderFlags & RF_PORTAL_SKY ) != 0 ) ) {
+			++dropViewSuppress;
 			continue;
 		}
 		++totalDefs;

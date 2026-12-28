@@ -250,8 +250,9 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
 				if ( simple && flag.Icmp( "rgbComponentInterpolation" ) &&
-					 ( !sprite || ( flag.Icmp( "absoluteVel" ) && flag.Icmp( "absoluteAccel" ) &&
-									flag.Icmp( "evenDistribution" ) && flag.Icmp( "cheapOrgCalc" ) ) ) ) {
+					 ( ( !sprite && !stage.pointEmitter ) ||
+					   ( flag.Icmp( "absoluteVel" ) && flag.Icmp( "absoluteAccel" ) &&
+						 flag.Icmp( "evenDistribution" ) && flag.Icmp( "cheapOrgCalc" ) ) ) ) {
 					return false;
 				}
 				stage.cheapOrigin |= simple && !flag.Icmp( "cheapOrgCalc" );
@@ -309,7 +310,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 					}
 					continue;
 				}
-				if ( simple && ( !sprite || flag.Icmp( "useAlpha" ) ) ) {
+				if ( simple && stage.pointEmitter ) {
+					if ( flag.Icmp( "emitFx" ) && flag.Icmp( "usePhysics" ) && flag.Icmp( "expensivePhysics" ) &&
+						 flag.Icmp( "impactKills" ) ) {
+						return false;
+					}
+				} else if ( simple && ( !sprite || flag.Icmp( "useAlpha" ) ) ) {
 					return false;
 				}
 				stage.alpha |= !flag.Icmp( "useAlpha" );
@@ -463,7 +469,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		if ( count >= capacity ) {
 			return false;
 		}
-		if ( simple && type.Icmp( "particle" ) && type.Icmp( "sound" ) && type.Icmp( "light" ) ) {
+		if ( simple && type.Icmp( "particle" ) && type.Icmp( "sound" ) && type.Icmp( "light" ) &&
+			 type.Icmp( "emitter" ) ) {
 			return false;
 		}
 		runnerStage_t stage;
@@ -484,8 +491,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		stage.light = !type.Icmp( "light" );
 		stage.sound		   = !type.Icmp( "sound" );
 		stage.tail		   = debris && !type.Icmp( "tail" );
-		stage.model		   = debris && !type.Icmp( "emitter" );
-		stage.pointEmitter = stage.model && ( !idStr::Icmp( member, "effects/env/beam.efx" ) ||
+		stage.model		   = ( debris || simple ) && !type.Icmp( "emitter" );
+		stage.pointEmitter = stage.model && ( simple || !idStr::Icmp( member, "effects/env/beam.efx" ) ||
 											  !idStr::Icmp( member, "effects/env/beam_cairn.efx" ) ||
 											  !idStr::Icmp( member, "effects/env/beam_cairn2.efx" ) ||
 											  !idStr::Icmp( member, "effects/env/yavin_force.efx" ) );
@@ -504,8 +511,8 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		const bool sprite = stage.line || stage.ring || stage.oriented || !type.Icmp( "particle" );
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.play && !stage.shake && !stage.tail &&
 			   !stage.electricity && !sprite && !stage.decal ) ||
-			 !ReadRunnerStage( lex, stage, debris, drain, sprite, directed ? &shape : NULL, NULL, repeatSounds,
-							   count == impactIndex ? impactChild : NULL, simple ) ) {
+			 !ReadRunnerStage( lex, stage, debris || stage.pointEmitter, drain, sprite, directed ? &shape : NULL, NULL,
+							   repeatSounds, count == impactIndex ? impactChild : NULL, simple ) ) {
 			return false;
 		}
 		stages[ count++ ] = stage;

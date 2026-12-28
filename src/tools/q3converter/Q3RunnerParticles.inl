@@ -495,34 +495,40 @@ static bool RunnerSmokeImage( assetSet_t &assets, const runnerStage_t &stage, id
 	return true;
 }
 
-static bool PublishRunnerParticles( flybyMedia_t &media, const runnerStage_t *stages, int count, int choices,
-									bool multiplayer ) {
+// CFxScheduler chooses a sound handle when a primitive is due. Give the
+// mixer one ordered sample list per stage, not one effect per combination.
+static bool RunnerPulseAudio( flybyMedia_t &media, const runnerStage_t &stage, int i, bool multiplayer ) {
+	return RunnerAudio( media.assets, media.root + va( "_s%d_0", i ), stage.refs, stage.refCount, multiplayer,
+						stage.lessAttenuation, media.sounds, media.work, media.output, media.owned );
+}
+
+static void RotorPrimitive( idStr &fx, const runnerStage_t &stage, int i, const idStr &path, bool arena,
+							const char *emitter, const char *const *alternatives );
+
+static bool PublishRunnerParticles( flybyMedia_t &media, const runnerStage_t *stages, int count, bool multiplayer ) {
 	const idStr &root = media.root;
-	// Sound belongs to a pulse. Sprite shaders belong to individual births.
-	idStr &fx = media.effects;
-	for ( int k = 0; k < choices; ++k ) {
-		fx += "effect effects/" + root;
-		if ( k ) {
-			fx += va( "_%d", k );
+	idStr		&fx	  = media.effects;
+	fx += "effect effects/" + root + "\n{\nsize 256\n";
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.pointEmitter ) {
+			idStr binding = va( "ravenPointEmitter %g,%g %g,%g \"effects/%s_trail%d\"\n", stage.density[ 0 ],
+								stage.density[ 1 ], stage.variance[ 0 ], stage.variance[ 1 ], root.c_str( ), i );
+			RunnerImpact( binding, stage );
+			RotorPrimitive( fx, stage, i, "", multiplayer, binding, NULL );
+			continue;
 		}
-		fx += "\n{\nsize 256\n";
-		int choice = k;
-		for ( int i = 0; i < count; ++i ) {
-			const runnerStage_t &stage = stages[ i ];
-			idStr				 paths[ 4 ];
-			const char			*alternatives[ 3 ] = { };
-			for ( int j = 0; j < Max( 1, stage.refCount ); ++j ) {
-				paths[ j ] = root + va( "_s%d_%d", i, j );
-				if ( j ) {
-					alternatives[ j - 1 ] = paths[ j ].c_str( );
-				}
+		idStr		paths[ 4 ];
+		const char *alternatives[ 3 ] = { };
+		for ( int j = 0; j < ( stage.sound ? 1 : Max( 1, stage.refCount ) ); ++j ) {
+			paths[ j ] = root + va( "_s%d_%d", i, j );
+			if ( j ) {
+				alternatives[ j - 1 ] = paths[ j ].c_str( );
 			}
-			const int sounds = stage.sound ? stage.refCount : 1;
-			RunnerParticle( fx, stage, i, paths[ choice % sounds ], multiplayer, alternatives );
-			choice /= sounds;
 		}
-		fx += "}\n";
+		RunnerParticle( fx, stage, i, paths[ 0 ], multiplayer, alternatives );
 	}
+	fx += "}\n";
 	if ( media.materials.IsEmpty( ) ) {
 		// Light and sound graphs have no material declaration.
 		return ( media.sounds.IsEmpty( ) || PublishSceneMedia( RunnerSoundBank( root ), media.sounds.c_str( ),
@@ -532,6 +538,75 @@ static bool PublishRunnerParticles( flybyMedia_t &media, const runnerStage_t *st
 	return media.Publish( true );
 }
 
+struct simpleRunner_t {
+	runnerStage_t stages[ 6 ];
+	int			  count = 0;
+};
+
+static bool PrepareSimpleRunner( assetSet_t &assets, const char *member, uint64_t &work, simpleRunner_t &graph,
+								 bool allowTrail ) {
+	if ( !ReadRunnerGraph<6, true>( assets, member, graph.stages, graph.count, work ) ) {
+		return false;
+	}
+	for ( int i = 0; i < graph.count; ++i ) {
+		runnerStage_t &stage = graph.stages[ i ];
+		if ( stage.pointEmitter ) {
+			if ( !allowTrail || !stage.emits || stage.refCount || !stage.impactFx.IsEmpty( ) ||
+				 !stage.deathFx.IsEmpty( ) || stage.emitFx.IsEmpty( ) ) {
+				return false;
+			}
+			continue;
+		}
+		if ( stage.light && ( stage.count[ 0 ] != 1 || stage.count[ 1 ] != 1 ) ) {
+			return false;
+		}
+		for ( int j = 0; j < stage.refCount; ++j ) {
+			assetReference_t source;
+			idStr			&ref = stage.refs[ j ];
+			if ( stage.sound ) {
+				if ( !ResolveIcarusSound( assets, ref, source ) ) {
+					return false;
+				}
+			} else {
+				if ( !assets.Image( ref, source ) ) {
+					idStr image;
+					if ( !RunnerSmokeImage( assets, stage, image, work, j ) || !assets.Find( image, source ) ) {
+						return false;
+					}
+				}
+				if ( source.builtin ||
+					 ( !idStr::CheckExtension( source.name, ".jpg" ) && !idStr::CheckExtension( source.name, ".tga" ) &&
+					   !idStr::CheckExtension( source.name, ".png" ) ) ) {
+					return false;
+				}
+				ref = source.name;
+			}
+		}
+	}
+	return true;
+}
+
+static bool PublishSimpleRunner( flybyMedia_t &media, const simpleRunner_t &graph, bool multiplayer ) {
+	const runnerStage_t *stages = graph.stages;
+	const int			 count	= graph.count;
+	for ( int i = 0; i < count; ++i ) {
+		const runnerStage_t &stage = stages[ i ];
+		if ( stage.sound ) {
+			if ( !RunnerPulseAudio( media, stage, i, multiplayer ) ) {
+				return false;
+			}
+			continue;
+		}
+		for ( int j = 0; j < stage.refCount; ++j ) {
+			const idStr suffix = va( "_s%d_%d", i, j );
+			if ( !media.Image( suffix, stage.refs[ j ], stage.alpha ) ) {
+				return false;
+			}
+		}
+	}
+	return PublishRunnerParticles( media, stages, count, multiplayer );
+}
+
 // SP_fx_runner and the arena equivalent register fxFile by name. A map-local
 // graph made of independent pulses needs no authored graph-specific adapter.
 // Resolve every dependency before publishing anything: optional unsupported
@@ -539,61 +614,40 @@ static bool PublishRunnerParticles( flybyMedia_t &media, const runnerStage_t *st
 static bool ExportSimpleRunner( assetSet_t &assets, const idStr &root, const char *member, bool multiplayer,
 								uint64_t &work, uint64_t &output, idList<idStr> &owned, int &choices ) {
 	choices = 0;
-	runnerStage_t stages[ 6 ];
-	int			  count;
-	if ( !ReadRunnerGraph<6, true>( assets, member, stages, count, work ) ) {
+	simpleRunner_t graph;
+	if ( !PrepareSimpleRunner( assets, member, work, graph, true ) ) {
 		return true;
 	}
-	int variants = 1;
-	for ( int i = 0; i < count; ++i ) {
-		runnerStage_t &stage = stages[ i ];
-		if ( stage.light && ( stage.count[ 0 ] != 1 || stage.count[ 1 ] != 1 ) ) {
+	// A point emitter may reference an independent particle, sound or light
+	// graph. Do not follow recursive trails or publish a partial parent.
+	simpleRunner_t trails[ 6 ];
+	for ( int i = 0; i < graph.count; ++i ) {
+		const runnerStage_t &stage = graph.stages[ i ];
+		if ( !stage.pointEmitter ) {
+			continue;
+		}
+		idStr child = stage.emitFx;
+		if ( child.Icmpn( "effects/", 8 ) ) {
+			child = "effects/" + child;
+		}
+		if ( !child.CheckExtension( ".efx" ) ) {
+			child += ".efx";
+		}
+		if ( !PrepareSimpleRunner( assets, child, work, trails[ i ], false ) ) {
 			return true;
 		}
-		if ( stage.sound ) {
-			variants *= stage.refCount;
-			if ( variants > 18 ) {
-				return true;
-			}
-		}
-		for ( int j = 0; j < stage.refCount; ++j ) {
-			assetReference_t source;
-			idStr			&ref = stage.refs[ j ];
-			if ( stage.sound ) {
-				if ( !ResolveIcarusSound( assets, ref, source ) ) {
-					return true;
-				}
-			} else {
-				if ( !assets.Image( ref, source ) ) {
-					idStr image;
-					if ( !RunnerSmokeImage( assets, stage, image, work, j ) || !assets.Find( image, source ) ) {
-						return true;
-					}
-				}
-				if ( source.builtin ||
-					 ( !idStr::CheckExtension( source.name, ".jpg" ) && !idStr::CheckExtension( source.name, ".tga" ) &&
-					   !idStr::CheckExtension( source.name, ".png" ) ) ) {
-					return true;
-				}
-				ref = source.name;
-			}
-		}
 	}
-	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
-	for ( int i = 0; i < count; ++i ) {
-		const runnerStage_t &stage = stages[ i ];
-		for ( int j = 0; j < stage.refCount; ++j ) {
-			const idStr	 suffix = va( "_s%d_%d", i, j );
-			const idStr &ref	= stage.refs[ j ];
-			if ( stage.sound ? !RunnerAudio( assets, root + suffix, &ref, 1, multiplayer, stage.lessAttenuation,
-											 media.sounds, work, output, owned )
-							 : !media.Image( suffix, ref, stage.alpha ) ) {
+	for ( int i = 0; i < graph.count; ++i ) {
+		if ( graph.stages[ i ].pointEmitter ) {
+			flybyMedia_t child = { assets, work, output, owned, root + va( "_trail%d", i ), "", "", "" };
+			if ( !PublishSimpleRunner( child, trails[ i ], multiplayer ) ) {
 				return false;
 			}
 		}
 	}
-	choices = variants;
-	return PublishRunnerParticles( media, stages, count, choices, multiplayer );
+	flybyMedia_t media = { assets, work, output, owned, root, "", "", "" };
+	choices			   = 1;
+	return PublishSimpleRunner( media, graph, multiplayer );
 }
 
 static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const char *member, int &choices,
@@ -601,7 +655,7 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 								   bool multiplayer ) {
 	flybyMedia_t  media = { assets, work, output, owned, root, "", "", "" };
 	runnerStage_t stages[ 6 ];
-	int			  count = 0;
+	int			  count	 = 0;
 	const bool	  impact = !idStr::Icmp( member, "effects/env/impact_dust.efx" );
 	if ( !ReadRunnerGraph( assets, member, stages, count, work, impact, false, impact ) ||
 		 ( smoke && ( count != 1 || stages[ 0 ].refCount != 1 || stages[ 0 ].light || stages[ 0 ].sound ) ) ) {
@@ -618,37 +672,34 @@ static bool ExportRunnerParticles( assetSet_t &assets, const idStr &root, const 
 			continue;
 		}
 		if ( stage.sound ) {
-			choices *= stage.refCount;
-		}
-		if ( choices < 1 || choices > 18 ) {
-			return false;
-		}
-		for ( int j = 0; j < stage.refCount; ++j ) {
-			const idStr	 suffix = va( "_s%d_%d", i, j );
-			const idStr &ref	= stage.refs[ j ];
-			if ( stage.sound ) {
-				if ( ref.Icmp( "sound/effects/fallingrocks.mp3" ) ||
-					 !RunnerAudio( assets, root + suffix, &ref, 1, multiplayer, stage.lessAttenuation, media.sounds,
-								   work, output, owned ) ) {
-					return false;
-				}
-			} else {
-				assetReference_t source;
-				idStr			 image;
-				// black_smoke2 mixes two direct alpha sheets with a third
-				// shader that names its texture in a different directory.
-				if ( smoke || !ref.Icmp( "gfx/misc/black_smoke2" ) ) {
-					if ( !RunnerSmokeImage( assets, stage, image, work, j ) ) {
-						return false;
-					}
-				} else {
-					image = ref + ( assets.Find( ref + ".jpg", source ) ? ".jpg" : ".tga" );
-				}
-				if ( !media.Image( suffix, image, stage.alpha ) ) {
+			for ( int j = 0; j < stage.refCount; ++j ) {
+				if ( stage.refs[ j ].Icmp( "sound/effects/fallingrocks.mp3" ) ) {
 					return false;
 				}
 			}
+			if ( !RunnerPulseAudio( media, stage, i, multiplayer ) ) {
+				return false;
+			}
+			continue;
+		}
+		for ( int j = 0; j < stage.refCount; ++j ) {
+			const idStr		 suffix = va( "_s%d_%d", i, j );
+			const idStr		&ref	= stage.refs[ j ];
+			assetReference_t source;
+			idStr			 image;
+			// black_smoke2 mixes two direct alpha sheets with a third
+			// shader that names its texture in a different directory.
+			if ( smoke || !ref.Icmp( "gfx/misc/black_smoke2" ) ) {
+				if ( !RunnerSmokeImage( assets, stage, image, work, j ) ) {
+					return false;
+				}
+			} else {
+				image = ref + ( assets.Find( ref + ".jpg", source ) ? ".jpg" : ".tga" );
+			}
+			if ( !media.Image( suffix, image, stage.alpha ) ) {
+				return false;
+			}
 		}
 	}
-	return PublishRunnerParticles( media, stages, count, choices, multiplayer );
+	return PublishRunnerParticles( media, stages, count, multiplayer );
 }

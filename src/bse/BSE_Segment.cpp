@@ -13,6 +13,7 @@
 #include "BSE_Particle.h"
 #include "BSE_SpawnDomains.h"
 #include "BSE.h"
+#include "EffectSchedule.h"
 #include "ParticleOrder.h"
 #include "ParticleMath.h"
 #include "CameraShake.h"
@@ -386,6 +387,21 @@ void rvSegment::InitParticles(rvBSE* effect) {
 	mActiveCount = 0;
 }
 
+bool rvSegment::DeferredCall( rvBSE *effect ) {
+	if ( GetExpired( ) ) {
+		return false;
+	}
+	const rvSegmentTemplate *st = GetSegmentTemplate( );
+	// Spawners reserve the entire burst together. Individual calls in
+	// that burst can be both immediate and scheduled.
+	if ( !st || st->mSegType == SEG_SPAWNER ) {
+		return false;
+	}
+	const bool raven = st->GetRavenBurst( ) || ( st->mSegType == SEG_SHAKE && st->mCameraShake.z > 0 ) ||
+					   ( st->mSegType == SEG_LIGHT && st->mParticleTemplate.GetFlag( PTFLAG_RAVEN_CLOCK ) );
+	return raven && ( effect->GetLightViewID( ) == -1 || mSegStartTime > effect->GetStartTime( ) );
+}
+
 bool rvSegment::Check( rvBSE *effect, float time, float presentationTime, bool ownerAdvanced ) {
 	rvSegmentTemplate *st = GetSegmentTemplate( );
 	const bool raven = st && ( st->GetRavenBurst( ) || ( st->mSegType == SEG_SHAKE && st->mCameraShake.z > 0 ) ||
@@ -399,7 +415,7 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime, bool o
 	const float lastTime = mLastTime;
 	mLastTime = time;
 
-	if (GetExpired() || effect->GetStopped()) {
+	if ( !openq4::bse::CanDispatchSegment( GetExpired( ), effect->GetStopped( ) ) ) {
 		return true;
 	}
 	// InitLight publishes a render light immediately. Raven checks both
@@ -412,7 +428,7 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime, bool o
 	const float dispatch = st && st->mSegType == SEG_SPAWNER && st->GetRavenBurst( )
 							   ? mSegStartTime - st->mLocalStartTime.x
 							   : mSegStartTime;
-	if ( time < dispatch ) {
+	if ( raven ? !openq4::bse::BirthDue( time, dispatch ) : time < dispatch ) {
 		return false;
 	}
 	if (!st || !st->GetEnabled() || st->DetailCull()) {
@@ -487,7 +503,7 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime, bool o
 		if ( mRavenChildGap >= 0 ) {
 			mSegStartTime += mRavenChildGap;
 			mRavenChildGap = -1.0f;
-			if ( time < mSegStartTime ) {
+			if ( !openq4::bse::BirthDue( time, mSegStartTime ) ) {
 				return false;
 			}
 			PlayEffect( effect, st, 0.0f );
@@ -533,7 +549,9 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime, bool o
 					parms.volume			 = mSoundVolume;
 					parms.frequencyShift	 = mFreqShift;
 					pulse->UpdateEmitter( effect->GetCurrentOrigin( ), vec3_zero, 0, &parms );
-					pulse->StartSound( st->mSoundShader, SCHANNEL_ANY, rvRandom::flrand( 0.0f, 1.0f ), localFlag );
+					const float diversity =
+						openq4::bse::RavenSoundDiversity( st->mSoundShader->GetNumEntries( ), rvRandom::irand );
+					pulse->StartSound( st->mSoundShader, SCHANNEL_ANY, diversity, localFlag );
 					pulse->Free( false );
 				}
 				SetExpired( true );
@@ -608,6 +626,9 @@ bool rvSegment::Check( rvBSE *effect, float time, float presentationTime, bool o
 		// CFxScheduler only compensates moving primitives for late delivery.
 		// FX_AddLight starts a full lifetime on the frame that creates it.
 		InitLight( effect, st, raven ? time : mSegStartTime );
+		if ( raven && mUsedHead && !effect->GetLooping( ) ) {
+			effect->SetDuration( mUsedHead->GetEndTime( ) - effect->GetStartTime( ) );
+		}
 		SetExpired(true);
 		return true;
 	default:
@@ -625,9 +646,6 @@ bool rvSegment::UpdateParticles(rvBSE* effect, float time) {
 		return false;
 	}
 
-	if ( mScheduledHead ) {
-		AdmitScheduledParticles( effect, st, time );
-	}
 	Handle(effect, time);
 
 	// Finish marks every segment that needs per-particle work as complex: constant,
@@ -939,7 +957,8 @@ void rvSegment::Handle(rvBSE* effect, float time) {
 		}
 		break;
 	case SEG_SOUND:
-		if ( !st->GetRavenBurst( ) || st->GetSoundLooping( ) ) {
+		if ( openq4::bse::SoundPlacement( st->GetRavenBurst( ), st->GetSoundLooping( ), false ) ==
+			 openq4::bse::soundPlacement_t::Bound ) {
 			effect->UpdateSoundEmitter( st, this );
 		}
 		break;

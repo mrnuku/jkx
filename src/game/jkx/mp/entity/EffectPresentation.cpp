@@ -44,6 +44,8 @@ static void PlayRunnerEffect( idEntity &runner, const idVec3 &origin, const idVe
 	rvClientEffect *client = gameLocal.PlayEffect( effect, origin, axis, false, end, transmit );
 	if ( client && args.GetBool( "isPortalEnt" ) ) {
 		client->GetRenderEffect( )->allowSurfaceInViewID = -1; // rvCameraPortalSky
+	} else if ( client && gameLocal.isMultiplayer && runner.GetGameTitle( ) == jkx::GAME_JK3 ) {
+		client->GetRenderEffect( )->suppressSurfaceInViewID = -1;
 	}
 }
 

@@ -9,6 +9,7 @@
 #include "BSE_Envelope.h"
 #include "BSE_Particle.h"
 #include "BSE.h"
+#include "EffectSchedule.h"
 #include "ParticleMath.h"
 #include "../renderer/tr_local.h"
 
@@ -450,12 +451,16 @@ void rvSegment::SpawnParticles( rvBSE *effect, rvSegmentTemplate *st, float birt
 	}
 }
 
+bool rvParticle::ScheduledBirthDue( float time ) const {
+	return openq4::bse::BirthDue( time, mStartTime );
+}
+
 void rvSegment::AdmitScheduledParticles( rvBSE *effect, rvSegmentTemplate *st, float time ) {
 	rvParticle *previous = NULL;
 	rvParticle *particle = mScheduledHead;
 	while ( particle ) {
 		rvParticle *next = particle->GetNext( );
-		if ( !effect->GetStopped( ) && particle->AwaitingBirth( time ) ) {
+		if ( !effect->GetStopped( ) && !particle->ScheduledBirthDue( time ) ) {
 			previous = particle;
 		} else {
 			if ( previous ) {
@@ -469,6 +474,11 @@ void rvSegment::AdmitScheduledParticles( rvBSE *effect, rvSegmentTemplate *st, f
 				mFreeHead = particle;
 			} else {
 				particle->AdmitBirth( effect, this, st->GetParticleTemplate( ), time );
+				// Late delivery advances motion, not lifetime. Do not truncate
+				// the last particle at the original graph expiry.
+				if ( !effect->GetLooping( ) ) {
+					effect->SetDuration( particle->GetEndTime( ) - effect->GetStartTime( ) );
+				}
 				LinkUsedParticle( st, particle );
 				BSE_AddSpawned( 1 );
 			}

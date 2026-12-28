@@ -22,9 +22,16 @@ def runner_fixture(directory, base, title):
             (source / pk3.name).hardlink_to(pk3)
     listed = "large_steam" if title == "jk2" else "env/spout"
     sprite = b"particle {\ncount 2\ndelay 250 500\nlife 750\nshader gfx/fixture/star\n}\n"
+    emitter = (b"emitter {\nflags emitFx usePhysics expensivePhysics\nlife 1000\n"
+               b"velocity 200 0 0\nbounce 0.6\ndensity 7 11\nvariance -1 2\nemitFx fixture/star\n}\n")
     with ZipFile(source / "runner.pk3", "w") as archive:
         archive.writestr(f"effects/{listed}.efx", sprite)
         archive.writestr("effects/fixture/star.efx", sprite)
+        archive.writestr("effects/fixture/sound.efx",
+                         b"sound {\ncount 1\ndelay 250 500\nspawnFlags lessAttenuation\nsounds [\n"
+                         b"sound/weapons/saber/saberspin1.wav\nsound/weapons/saber/saberspin2.wav\n]\n}\n")
+        archive.writestr("effects/fixture/trail.efx", emitter)
+        archive.writestr("effects/fixture/cycle.efx", emitter.replace(b"fixture/star", b"fixture/cycle"))
         archive.writestr("effects/fixture/invalid.efx", sprite + b"unsupported {\n}\n")
         archive.writestr("gfx/fixture/star.tga", pack("<BBB9xHHBB", 0, 0, 2, 1, 1, 24, 0) + b"\xff" * 3)
     return source, listed
@@ -45,6 +52,8 @@ def storm_scene(outcast=False, listed=None):
                     .replace(b'chunks/dustFall', b'bespin/dust') + b"\0")
     if listed:
         runners = (listed, "fixture/star", "effects/FIXTURE/star.efx", "fixture/invalid", "fixture/missing")
+        runners += ("fixture/trail", "fixture/cycle")
+        runners += ("fixture/sound",)
         lumps[0] = lumps[0][:-1] + b"".join(
             f'{{ "classname" "fx_runner" "fxFile" "{name}" "origin" "{i} 32 64" }}\n'.encode()
             for i, name in enumerate(runners)) + b"\0"
@@ -75,7 +84,8 @@ def main():
         def convert(title, base):
             base, listed = runner_fixture(Path(directory), base.resolve(strict=True), title)
             bsp.write_bytes(storm_scene(outcast=title == "jk2", listed=listed))
-            command = ["+set", "r_screen", "1", "+set", "win_xpos", "7680", "+set", "win_ypos", "80",
+            command = ["+set", "r_screen", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
+                       "+set", "r_windowHeight", "720", "+set", "win_xpos", "3920", "+set", "win_ypos", "80",
                        "+set", "com_showFPS", "1", "+set", "r_showLightCount", "1",
                        "+jkxQ3Convert", "--title", title, "--mod", "runner.pk3", "--namespace", title, "scene", str(bsp),
                        "0", stem, str(base.resolve(strict=True)), "trim-lights", "8", "64",
@@ -85,14 +95,33 @@ def main():
             command.append("brush-world")
             native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True), PROFILE,
                        ROOT / ".tmp/jkx/runtime-cache", stem + "_" + title, command, 180,
-                       visible=True, render_api="vulkan")
+                       visible=False, render_api="vulkan")
 
             graphs = list((PROFILE / f"jkx/effects/{title}").glob(f"{stem}_runner_*.fx"))
-            dynamic, = [fx for fx in graphs if "_runner_efx" in fx.stem]
-            reference, = [fx for fx in graphs if fx != dynamic and "start 0.25,0.25 count 2,2" in fx.read_text()]
+            dynamic, = [fx for fx in graphs if "_runner_efx" in fx.stem and "_trail0" not in fx.stem
+                        and "sprite {" in fx.read_text()]
+            reference, = [fx for fx in graphs if "_runner_efx" not in fx.stem
+                          and "start 0.25,0.25 count 2,2" in fx.read_text()]
             assert dynamic.read_text().replace(dynamic.stem, reference.stem) == reference.read_text()
             scene = (PROFILE / f"jkx/maps/{title}/{stem}.map").read_text()
             assert scene.count(f'"effects/{title}/{dynamic.stem}"') == 2, dynamic
+            pulse, = [fx for fx in graphs if "_runner_efx" in fx.stem and "soundShader" in fx.read_text()]
+            shader = f"sound/{title}/{pulse.stem}_s0_0"
+            assert scene.count(f'"effects/{title}/{pulse.stem}"') == 1
+            assert pulse.read_text().count("effect effects/") == 1
+            assert f'count 1,1 start 0.25,0.5 soundShader "{shader}"' in pulse.read_text()
+            bank = (PROFILE / f"jkx/sound/{title}_{pulse.stem}.sndshd").read_text().splitlines()
+            full = 2048 if title == "jk2" else 1280
+            assert bank == [shader, "{", f"minDistance {full}", f"maxDistance {full + 1250}",
+                            f"sound/{title}/weapons/saber/saberspin1.wav",
+                            f"sound/{title}/weapons/saber/saberspin2.wav", "}"], bank
+            parent, = [fx for fx in graphs if "ravenPointEmitter" in fx.read_text()]
+            child, = [fx for fx in graphs if fx.stem == parent.stem + "_trail0"]
+            assert f'ravenPointEmitter 7,11 -1,2 "effects/{title}/{child.stem}"' in parent.read_text()
+            assert "impact { bounce 0.6,0.6 }" in parent.read_text()
+            assert child.read_text().replace(child.stem, reference.stem) == reference.read_text()
+            assert scene.count(f'"effects/{title}/{parent.stem}"') == 1
+            assert f'"effects/{title}/{child.stem}"' not in scene
             for ext, folder in (("mtr", "materials"), ("tga", "textures")):
                 suffix = "_s0_0" if folder == "textures" else ""
                 path = PROFILE / f"jkx/{folder}/{title}/{dynamic.stem}{suffix}.{ext}"

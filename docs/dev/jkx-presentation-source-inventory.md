@@ -1,5 +1,13 @@
 # Outcast and JKX client presentation
 
+## XC4 effect delivery
+
+Raven CFxScheduler::AddScheduledEffects walks a push-front list. JKX reserves each converted burst in author order and dispatches delayed calls and particle births within the graph in reverse insertion order, including ties. Deadlines use integer presentation milliseconds between snapshots. A late particle advances its motion and retains its full sampled lifetime. Stop cancels queued births. Q4 owns independent effect handles and renderer service, so there is no global ordering claim across unrelated instances. Outcast MP exposes the scheduler through trap_FX_AddScheduledEffects. Its missing client implementation is compared against the other three schedulers and the public trap boundary.
+
+Academy MP G_PortalifyEntities filters by visibility and a clear trace. The replicated portal flag selects the sky view. Checking before owner service and before the renderer frame stamp prevents the other pass from spending a scheduled birth. A missing sky view can retire an unseen expired runner. Check both view orders, teardown and portal sound in FFA2. Per-pulse sample choice follows CMediaHandles::GetHandle at delivery. Native sound shaders hold ordered alternatives. The less-attenuated SP radii are 2048 and 1280, with arena range and listener placement independent of the SP change. Existing specialized graphs keep their own import paths.
+
+CEmitter::Draw samples every 8 ms in SP with an additional collision probe and every 12 ms in MP. A fresh trajectory discards residual travel at impact. Academy MP draws signed variance directly. Other variants scale a signed unit draw. Keep the 256-step catch-up cap. Native conversion now resolves one level of independent point-emitter children before publishing the parent. Arbitrary nested or attached model graphs still need explicit media support under world.effects. Reconvert affected graphs for the new sound banks and child declarations. See [XC4 qualification](jkx-sourcemap-qualification.md#xc4-effects).
+
 ## XC4 continuous effects
 
 The four g_mover writers pack constantLight at spawn. CG_EntityEffects refreshes the packed light and loop at the transformed brush origin. JKX binds the converted light and updates the native light handle. Missing, stale or withdrawn owners retire it. The sound midpoint moves with the brush with zero Doppler velocity. A script order and a moving door replace the same local loop. Reversing with the same sample leaves it playing. Only Academy SP gates a loop on EF_NODRAW alone. Academy arena BMS_START remains a cue, BMS_MID a loop. The mover tests cover visibility predicates. Late join, replacement during travel and restoration after a portal crossing need XC11.

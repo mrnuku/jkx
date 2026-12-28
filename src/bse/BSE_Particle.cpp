@@ -1154,6 +1154,7 @@ void rvModelParticle::FinishSpawn( rvBSE *effect, rvSegment *segment, float birt
 			emitterRate[ i ] = ( GetDestRotation( )[ i ] - GetInitRotation( )[ i ] ) * 360.0f;
 		}
 		if ( pt->mRavenEmitter ) {
+			trailClock		= { effect->GetPresentationMsec( ), mMotionStartTime };
 			emitterDensity	= openq4::bse::RavenRange( pt->mRavenDensity.x, pt->mRavenDensity.y, rvRandom::flrand );
 			emitterVariance = openq4::bse::RavenRange( pt->mRavenVariance.x, pt->mRavenVariance.y, rvRandom::flrand );
 		}
@@ -1199,29 +1200,31 @@ void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, flo
 		emitterAngles[ i ] += openq4::bse::EmitterSpinStep( emitterRate[ i ], effect->GetPresentationStep( ),
 															old == emitterPosition, damping );
 	}
-	if ( !pt->mRavenEmitter || !game || !effect->GetInConnectedArea( ) || GetStationary( ) ||
-		 mLastTrailTime < mMotionStartTime ) {
-		// Native physics has already reflected the trajectory. The new
-		// velocity and origin above seed the next frame, never bridge a bounce.
-		mLastTrailTime = time;
+	if ( !pt->mRavenEmitter || !game ) {
 		return;
 	}
-	const int	  elapsed  = idMath::Ftoi( ( time - mLastTrailTime ) * 1000.0f + 0.5f );
+	const int elapsed =
+		trailClock.Elapsed( modelStamp, mMotionStartTime, effect->GetInConnectedArea( ) && !GetStationary( ) );
+	if ( elapsed < 0 ) {
+		return;
+	}
 	const idMat3 &axis	   = GetLocked( ) ? effect->GetCurrentAxis( ) : mInitAxis;
 	const idVec3 &origin   = GetLocked( ) ? effect->GetCurrentOrigin( ) : mInitEffectPos;
 	idVec3		  previous = old;
 	idVec3		  point, velocity;
 	const int	  advance = openq4::bse::RavenTrailSamples(
 		arena, elapsed, emitterDensity, emitterVariance,
-		[] {
-			return rvRandom::flrand( -1.0f, 1.0f );
+		[]( float low, float high ) {
+			return rvRandom::flrand( low, high );
 		},
 		[ & ]( int dif ) {
-			const float dt = dif * 0.001f;
-			velocity	   = oldVelocity + mAcceleration * dt;
-			// Raven uses velocity in both terms of the trail prediction.
-			// Only the visual child follows it, never the physical model.
-			point = previous + velocity * dt + velocity * ( dt * dt * 0.5f );
+			// CEmitter::Draw uses the same updated velocity in both terms
+			// as FxScheduler. Only predict the visual child, not the model.
+			point	 = previous;
+			velocity = oldVelocity;
+			for ( int i = 0; i < 3; ++i ) {
+				openq4::bse::RavenLateMotion( point[ i ], velocity[ i ], mAcceleration[ i ], dif );
+			}
 			if ( !arena && pt->GetHasPhysics( ) && bse_physics.GetBool( ) && !session->readDemo ) {
 				idVec3	start = origin + axis * previous;
 				idVec3	end	  = origin + axis * point;
@@ -1234,8 +1237,7 @@ void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, flo
 					}
 				}
 				rvBSEManagerLocal::AddPerfCounter( PERF_NUM_TRACES );
-				game->Translation( trace, start, end, bse->GetTraceModel( pt->mTraceModelIndex ),
-								   CONTENTS_SOLID | CONTENTS_RENDERMODEL );
+				game->Translation( trace, start, end, pt->GetTraceModel( ), CONTENTS_SOLID | CONTENTS_RENDERMODEL );
 				if ( trace.fraction < 1.0f ) {
 					return -1.0f;
 				}
@@ -1247,8 +1249,9 @@ void rvModelParticle::EmitRavenTrail( rvBSE *effect, rvParticleTemplate *pt, flo
 							  false, false, EC_IGNORE, vec4_one );
 			previous	= point;
 			oldVelocity = velocity;
-		} );
-	mLastTrailTime += advance * 0.001f;
+		},
+		arena && pt->mRavenAcademy );
+	trailClock.last += advance;
 }
 
 void rvParticle::EmitSmokeParticles(rvBSE* effect, rvSegment* child, rvParticleTemplate* pt, float time) {

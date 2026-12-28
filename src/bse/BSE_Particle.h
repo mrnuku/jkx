@@ -171,6 +171,8 @@ public:
 		mEndTime = time;
 	}
 
+	bool ScheduledBirthDue( float time ) const;
+
 	bool AwaitingBirth( float time ) const {
 		return time < mStartTime;
 	}
@@ -596,6 +598,7 @@ private:
 				idVec3				 emitterVelocity;
 				float				 emitterDensity;
 				float				 emitterVariance;
+				openq4::bse::RavenTrailClock trailClock;
 				int					 modelStamp = -1;
 				float				 nearScale	= 1.0f;
 				float				 tracedLength = -1.0f;

@@ -198,6 +198,32 @@ static_assert( openq4::bse::QuadVisible( 0, 256, true, 256 ) );
 static_assert( openq4::bse::QuadVisible( 0, 0, true, 0 ) );
 
 static_assert( openq4::bse::RavenInRange( 10000000, 0 ) );
+
+static constexpr bool SoundPulseXC4( ) {
+	using namespace openq4::bse;
+	int starts = 0;
+	for ( int i = 0; i < 5; ++i ) {
+		const bool stopped = i == 2;
+		const bool expired = i == 3;
+		if ( !CanDispatchSegment( expired, stopped ) ||
+			 !ServiceBetweenSnapshots( true, expired, i == 0 ? 1.0f : 1.25f, 1.25f ) ) {
+			continue;
+		}
+		const bool portal = i == 4;
+		if ( RavenPortalSound( true, portal ? -1 : 0 ) != ( starts == 1 ) ) {
+			return false;
+		}
+		const float diversity = RavenSoundDiversity( 2, portal ? +[]( int, int high ) { return high; }
+															 : +[]( int low, int ) { return low; } );
+		if ( int( diversity * 2 ) != starts++ ) {
+			return false;
+		}
+	}
+	return starts == 2;
+}
+
+static_assert( SoundPulseXC4( ) );
+static_assert( openq4::bse::RavenSoundDiversity( 0, nullptr ) == 0.0f );
 static_assert( openq4::bse::SoundPlacement( true, false, false ) == openq4::bse::soundPlacement_t::AtBirth );
 static_assert( openq4::bse::SoundPlacement( true, false, true ) == openq4::bse::soundPlacement_t::Recorded );
 static_assert( openq4::bse::SoundPlacement( true, true, false ) == openq4::bse::soundPlacement_t::Bound );
@@ -310,7 +336,7 @@ constexpr bool OutcastBeamTrail( ) {
 	int		  lights = 0;
 	const int last	 = openq4::bse::RavenTrailSamples(
 		false, 100, 100, 1,
-		[] {
+		[]( float, float ) {
 			return 0.0f;
 		},
 		[ & ]( int ms ) {

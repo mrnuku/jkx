@@ -12,7 +12,7 @@ constexpr bool TrailSamplesXL( bool arena ) {
 	int		  draws = 0, samples = 0, children = 0;
 	const int last = RavenTrailSamples(
 		arena, 4 * rate, 8.0f, 1.0f,
-		[ & ] {
+		[ & ]( float, float ) {
 			return draws++ ? -1.0f : 1.0f;
 		},
 		[ & ]( int dif ) {
@@ -33,7 +33,7 @@ constexpr bool TrailSamplesXL( bool arena ) {
 	// variance still draws before the child, including the birth tick.
 	RavenTrailSamples(
 		arena, 0, 8.0f, 0.0f,
-		[ & ] {
+		[ & ]( float, float ) {
 			return ++draws, 1.0f;
 		},
 		[ & ]( int dif ) {
@@ -47,6 +47,68 @@ constexpr bool TrailSamplesXL( bool arena ) {
 }
 
 static_assert( TrailSamplesXL( false ) && TrailSamplesXL( true ) );
+
+constexpr bool TrailIntervalsXC( bool arena, bool academy ) {
+	using namespace openq4::bse;
+	const int		rate  = arena ? 12 : 8;
+	const int		birth = 8192000;
+	RavenTrailClock cursor{ birth, 8192.0f };
+	int				draws = 0, emitted = 0;
+	float			previous = 0, point = 0;
+	const float		range = arena && academy ? 2.0f : 1.0f;
+	bool			valid = true;
+	for ( int frame = 1; frame <= 2; ++frame ) {
+		const int now = birth + frame * rate;
+		previous	  = float( ( frame - 1 ) * rate );
+		cursor.last += RavenTrailSamples(
+			arena, cursor.Elapsed( now, 8192.0f, true ), float( rate ), 2.0f,
+			[ & ]( float low, float high ) {
+				valid &= low == -range && high == range;
+				return ( draws++ & 1 ) ? low : high;
+			},
+			[ & ]( int dif ) {
+				point		   = previous;
+				float velocity = 1000;
+				RavenLateMotion( point, velocity, 0, dif );
+				return ( point - previous ) * ( point - previous );
+			},
+			[ & ] {
+				const float expected = float( ( frame + 1 ) * rate ) + rate * rate * 0.002f;
+				valid &= point > expected - 0.001f && point < expected + 0.001f;
+				previous = point;
+				++emitted;
+			},
+			academy && arena );
+		if ( cursor.last != now ) {
+			return false;
+		}
+	}
+	const int bounce = birth + 3 * rate;
+	return valid && draws == 4 && emitted == 2 && cursor.Elapsed( bounce, 8192.25f, true ) == -1 &&
+		   cursor.Elapsed( bounce + rate, 8192.25f, false ) == -1 &&
+		   cursor.Elapsed( bounce + 2 * rate, 8192.25f, true ) == rate;
+}
+
+static_assert( TrailIntervalsXC( false, false ) && TrailIntervalsXC( false, true ) && TrailIntervalsXC( true, false ) &&
+			   TrailIntervalsXC( true, true ) );
+
+constexpr bool TrailLimitXC( bool arena ) {
+	int		  draws = 0, children = 0;
+	const int last = openq4::bse::RavenTrailSamples(
+		arena, 5000, 0, 0,
+		[ & ]( float, float ) {
+			return ++draws, 0.0f;
+		},
+		[]( int ) {
+			return 1.0f;
+		},
+		[ & ] {
+			++children;
+		} );
+	return last == ( arena ? 12 : 8 ) * 255 && children == 256 && draws == 257;
+}
+
+static_assert( TrailLimitXC( false ) && TrailLimitXC( true ) );
 
 constexpr bool EmitterStepXL( float damping, float afterRest ) {
 	float rate = 40.0f;

@@ -6,6 +6,7 @@
 #ifndef OPENQ4_BSE_PARTICLE_MATH_H
 #define OPENQ4_BSE_PARTICLE_MATH_H
 
+#include "EffectSchedule.h"
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -42,7 +43,7 @@ constexpr bool RavenInRange( float distanceSquared, float range, bool campaignOn
 // A snapshot can cover several presentation frames. A due primitive
 // needs one delivery on the first frame that reaches its own clock.
 constexpr bool ServiceBetweenSnapshots( bool raven, bool expired, float presentation, float start ) {
-	return raven && !expired && presentation >= start;
+	return raven && !expired && BirthDue( presentation, start );
 }
 
 // CFxScheduler queues even zero-delay particles for bolts and portal views.
@@ -69,6 +70,18 @@ constexpr soundPlacement_t SoundPlacement( bool pulse, bool looping, bool readin
 		return soundPlacement_t::Bound;
 	}
 	return readingDemo ? soundPlacement_t::Recorded : soundPlacement_t::AtBirth;
+}
+
+// CMediaHandles::GetHandle draws an inclusive integer even for a
+// singleton. Give StartSound the midpoint of that entry's diversity bin.
+constexpr float RavenSoundDiversity( int entries, int ( *draw )( int, int ) ) {
+	return entries > 0 ? ( draw( 0, entries - 1 ) + 0.5f ) / entries : 0.0f;
+}
+
+// Stopping an owner cancels pending births, including delayed sounds.
+// Already dispatched world one-shots finish on their own emitters.
+constexpr bool CanDispatchSegment( bool expired, bool stopped ) {
+	return !expired && !stopped;
 }
 
 constexpr bool RavenSpriteVisible( float forward, float distanceSquared, float nearSquared ) {
@@ -320,13 +333,37 @@ constexpr bool RavenTrailDue( float distanceSquared, float density ) {
 	return distanceSquared >= density * density;
 }
 
+// Keep CEmitter's old time on the integer FX clock. Accumulating 8 or
+// 12 milliseconds in absolute float seconds can skip an inclusive sample.
+struct RavenTrailClock {
+	int	  last		  = 0;
+	float motionStart = 0.0f;
+
+	constexpr int Elapsed( int now, float trajectory, bool active ) {
+		if ( !active || trajectory != motionStart || now < last ) {
+			// A bounce starts a new native motion segment. Do not spend the
+			// old segment's unconsumed distance on the reflected trajectory.
+			motionStart = trajectory;
+			last		= now;
+			return -1;
+		}
+		return now - last;
+	}
+};
+
+template<typename Draw> constexpr float RavenTrailStep( bool academyArena, float density, float variance, Draw &draw ) {
+	// Academy MP uses flrand directly. The other three versions multiply
+	// crandom by variance. A constant step still advances the random stream.
+	return density + ( academyArena ? draw( -variance, variance ) : draw( -1.0f, 1.0f ) * variance );
+}
+
 // CEmitter::Draw picks once per presentation, then again before each
 // child is issued. A negative step is squared, never clamped to zero.
 template<typename Draw, typename Sample, typename Emit>
 constexpr int RavenTrailSamples( bool arena, int elapsed, float density, float variance, Draw draw, Sample sample,
-								 Emit emit ) {
+								 Emit emit, bool academyArena = false ) {
 	const int rate = arena ? 12 : 8;
-	float	  step = density + draw( ) * variance;
+	float	  step = RavenTrailStep( academyArena, density, variance, draw );
 	int		  last = 0;
 	int		  dif  = 0;
 	// Raven's first prediction is one step ahead at the old timestamp.
@@ -338,7 +375,7 @@ constexpr int RavenTrailSamples( bool arena, int elapsed, float density, float v
 			break;
 		}
 		if ( RavenTrailDue( distanceSquared, step ) ) {
-			step = density + draw( ) * variance;
+			step = RavenTrailStep( academyArena, density, variance, draw );
 			emit( );
 			dif	 = 0;
 			last = t;

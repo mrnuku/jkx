@@ -31,6 +31,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "tr_local.h"
 #include "ShadowMapClassification.h"
+#include "../bse/EffectSchedule.h"
 
 
 // One completed main-camera frame per light, plus a zero-light reference.
@@ -643,6 +644,16 @@ bool idRenderWorldLocal::UpdateEffectDef(qhandle_t effectHandle, const renderEff
 	}
 
 	const float effectTimeSeconds = static_cast<float>( time ) * 0.001f;
+	// A sky runner can deliver sound and light as well as geometry. Only
+	// the sky pass can service it. Retire unseen one-shots if the view
+	// disappears entirely instead of keeping a client effect forever.
+	if ( !openq4::bse::EffectPass( reffect->allowSurfaceInViewID, reffect->suppressSurfaceInViewID, false ) ) {
+		if ( !reffect->loop && def->updateFramenum < tr.frameCount - 1 && !createNew &&
+			 effectTimeSeconds > reffect->startTime + bse->EffectDuration( def ) ) {
+			def->expired = true;
+		}
+		return def->expired;
+	}
 	def->updateFramenum = tr.frameCount;
 	if ( bse->ServiceEffect( def, effectTimeSeconds, effectTimeSeconds ) ) {
 		if ( def->dynamicModel ) {

@@ -12,6 +12,7 @@
 #include "BSE_Envelope.h"
 #include "BSE_Particle.h"
 #include "BSE.h"
+#include "EffectSchedule.h"
 #include "BSE_SpawnDomains.h"
 
 #include "../renderer/Model_local.h"
@@ -316,9 +317,7 @@ bool rvBSE::Service(renderEffect_t* parms, float ownerTime, float presentationTi
 	UpdateAttenuation();
 	// Deliver scheduled Raven calls before a loop reset or effect expiry
 	// can discard them. Native emitters still require a fresh owner frame.
-	for ( int i = 0; i < mSegments.Num( ); ++i ) {
-		mSegments[ i ].Check( this, ownerTime, presentationTime, spawn );
-	}
+	openq4::bse::ServiceSegments( mSegments, this, ownerTime, presentationTime, spawn );
 	if ((this->mFlags & 8) == 0 && parms->loop)
 	{
 		spawnb = this->mDuration + this->mStartTime;
