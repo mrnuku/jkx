@@ -2,7 +2,7 @@
 #include "../../Game_local.h"
 #include "../combat/Death.h"
 #include "../entity/SeveredLimb.h"
-#include "../sp/Ragdoll.h"
+#include "../jk3/Ragdoll.h"
 #include "BodyQueue.h"
 #include "Corpse.h"
 #include "Player.h"

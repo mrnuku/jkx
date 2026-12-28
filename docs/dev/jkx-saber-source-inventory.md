@@ -4370,7 +4370,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Select the active hilt for gameplay queries](#scope-saber-active-hilt)
 
-- **JK3MP** · partial · `saber.active-hilt.mp.owner1` · `src/game/jkx/jk3sp/weapon/Saber.inl:EquippedSaber`. PresentAdditionalBlades uses EquippedSaber for both slots, admitting mp_sabers on a network player. Other speed and attack consumers require separate comparison.
+- **JK3MP** · partial · `saber.active-hilt.mp.owner1` · `src/game/jkx/jk3/weapon/EquippedSaber.inl:EquippedSaber`. PresentAdditionalBlades uses EquippedSaber for both slots, admitting mp_sabers on a network player. Other speed and attack consumers require separate comparison.
 
 Additional variants reviewed against `2909bd671`
 
@@ -5410,3 +5410,7 @@ M022 now follows ResolveGuardSP through AttackAgainstGuard and CanKnockAwaySP. K
 The shared controller checks lock distance for all four variants at entry. Only arena maintenance repeats this test for expiry. Holders may drop a hilt on campaign finishers. Both arena player paths require tournament or mutual duel for locks after Power Duel rejection. Keep the Academy NPC waiver separate (b0e0bdd2b8). Shared trace replay, recoil, return quadrants and launch speed no longer depend on Outcast damage policy. Both arenas use the thrown saber lifecycle (01e4f26721). Academy return velocity and timing remain distinct.
 
 Only Outcast calls SaberJumpAttack inside SelectSaberSpecialMP. The cut conversion in 85f5846 bg_pmove.c lines 1224 and 1241 is commented out in Academy d71d53e8 lines 2583 and 2601. Academy requires a fresh attack. Preserve separate guards even where both games ultimately launch a cut (5f6d58beaf and 62a302064c).
+
+### CL8 Academy hilt and strike ownership
+
+EquippedSaber resolves the campaign player or the arena mp_sabers binding. KataJK3 chooses the fallback after the separate gesture and equipment gates. Compare d71d53e8 bg_pmove.cpp at 12279 and bg_saber.c at 3003. SaberMovePowerJK3 shares the base and matching special windows from bg_panimate.cpp at 514 and w_saber.c at 2859. Retain the distinct flip, dual spin startup, spin strength, roll, defense and default powers. See 90c80d4030, 6d6627bc1f and d6db5d2e4d.

@@ -1,6 +1,7 @@
 // Copyright (C) 2026 JKX
 #pragma once
 #include "../mp/SaberContact.h"
+#include "../jk3/weapon/SaberMoves.h"
 #include "Arm.h"
 #include "SaberAttack.h"
 
@@ -22,34 +23,16 @@ constexpr int ReplayMaskJK3MP( int primary, int secondary, bool leftBroken, bool
 // G_PowerLevelForSaberAnim uses time left on the torso for the end
 // windows and nominal clip length minus that timer for the opening.
 constexpr int SaberPowerJK3MP( saberMoveName_t move, int style, int elapsed, int remaining ) {
-	// G_PowerLevelForSaberAnim's A1..D1 (etc.) ranges include the
-	// linked transitions and deflections. Only transitionDamage enables
-	// the former for attacks. Defense also queries these pose strengths.
-	if ( ( move >= LS_A_TL2BR && move <= LS_A_T2B ) || ( move >= LS_S_TL2BR && move <= LS_D1_B_ ) ) {
-		return style >= 5 ? 2 : style;
-	}
 	if ( move >= LS_V1_BR && move <= LS_REFLECT_LL ) {
 		return 1;
 	}
 	switch ( move ) {
-		case LS_A_BACKSTAB:
-			return elapsed >= 400 && remaining >= 450 ? 3 : 0;
-		case LS_A_BACK:
-			return remaining >= 500 ? 3 : 0;
-		case LS_A_BACK_CR:
-			return remaining >= 800 ? 3 : 0;
-		case LS_A_LUNGE:
-			return elapsed >= 150 && remaining >= 400 ? 3 : 0;
-		case LS_A_JUMP_T__B_:
-			return elapsed >= 550 && remaining >= 400 ? 3 : 0;
 		case LS_A_FLIP_SLASH:
 			return elapsed >= 600 && remaining > 1000 ? 3 : 0;
 		case LS_A_FLIP_STAB:
 			return elapsed > 300 && remaining > 1300 ? 3 : 0;
 		case LS_ROLL_STAB:
 			return elapsed <= 400 ? 3 : 0;
-		case LS_JUMPATTACK_DUAL:
-			return ( elapsed >= 400 && remaining >= 1450 ) || ( elapsed >= 1100 && remaining >= 400 ) ? 3 : 0;
 		case LS_BUTTERFLY_LEFT:
 		case LS_BUTTERFLY_RIGHT:
 		case LS_JUMPATTACK_STAFF_LEFT:
@@ -60,40 +43,14 @@ constexpr int SaberPowerJK3MP( saberMoveName_t move, int style, int elapsed, int
 		case LS_TAUNTAUN_ATTACK_LEFT:
 		case LS_UPSIDE_DOWN_ATTACK:
 			return 3;
-		case LS_A_BACKFLIP_ATK:
-			return elapsed >= 200 && remaining > 1200 ? 3 : 0;
 		case LS_SPINATTACK_DUAL:
 			return elapsed > 200 ? 2 : 0;
 		case LS_SPINATTACK:
 			return elapsed >= 500 && remaining > 500 ? 2 : 0;
-		case LS_LEAP_ATTACK:
-			return elapsed <= 200 ? 3 : 0;
-		case LS_STABDOWN:
-		case LS_STABDOWN_DUAL:
-			return remaining <= 900 ? 3 : 0;
-		case LS_STABDOWN_STAFF:
-			return remaining <= 850 ? 3 : 0;
 		case LS_DUAL_SPIN_PROTECT:
 			return elapsed >= 250 && remaining >= 650 ? 3 : 0;
-		case LS_STAFF_SOULCAL:
-			return elapsed >= 600 && remaining >= 650 ? 3 : 0;
-		case LS_A1_SPECIAL:
-			return elapsed >= 200 && remaining >= 600 ? 3 : 0;
-		case LS_A2_SPECIAL:
-			return elapsed >= 200 && remaining >= 300 ? 3 : 0;
-		case LS_A3_SPECIAL:
-			return elapsed >= 200 && remaining >= 700 ? 3 : 0;
-		case LS_PULL_ATTACK_STAB:
-			return remaining >= 1000 ? 3 : 0;
-		case LS_PULL_ATTACK_SWING:
-			return elapsed >= 650 && remaining >= 500 ? 3 : 0;
-		case LS_SPINATTACK_ALORA:
-			return elapsed >= 250 && remaining >= 900 ? 3 : 0;
-		case LS_DUAL_FB:
-		case LS_DUAL_LR:
-			return elapsed >= 250 && remaining >= 250 ? 3 : 0;
 		default:
-			return 0;
+			return SaberMovePowerJK3( move, style, elapsed, remaining, 0 );
 	}
 }
 

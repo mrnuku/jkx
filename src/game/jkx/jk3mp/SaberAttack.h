@@ -2,7 +2,7 @@
 #pragma once
 #include "../movement/JumpAttack.h"
 #include "../movement/Movement.h"
-#include "../weapon/SaberMoveData.h"
+#include "../jk3/weapon/SaberMoves.h"
 #include "../weapon/RollStab.h"
 
 namespace jkx {
@@ -49,22 +49,7 @@ constexpr saberMoveName_t KataGestureMP( int style, int move, bool secondary, bo
 		 ( move != LS_READY && ( move < LS_S_TL2BR || move > LS_S_T2B ) ) ) {
 		return LS_NONE;
 	}
-	switch ( style ) {
-		case 1:
-		case 5:
-			return LS_A1_SPECIAL;
-		case 2:
-			return LS_A2_SPECIAL;
-		case 3:
-		case 4:
-			return LS_A3_SPECIAL;
-		case 6:
-			return LS_DUAL_SPIN_PROTECT;
-		case 7:
-			return LS_STAFF_SOULCAL;
-		default:
-			return LS_NONE;
-	}
+	return KataJK3( style );
 }
 
 constexpr saberMoveName_t KataForInputMP( int style, int move, bool secondary, bool grounded, bool both, int forward,

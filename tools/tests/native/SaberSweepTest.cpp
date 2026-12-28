@@ -323,6 +323,7 @@ static_assert( jkx::PlayerPainTier( 24 ) == 0 && jkx::PlayerPainTier( 25 ) == 1 
 #include "RadiusTest.inl"
 #include "EnvironmentTest.inl"
 #include "DeathDropsTest.inl"
+#include "../../../src/game/jkx/jk3/Ragdoll.h"
 #include "../../../src/game/jkx/sp/Ragdoll.h"
 static_assert( jkx::AuthoredDeathFigure( true, true, true, false ) &&
 			   !jkx::AuthoredDeathFigure( false, true, true, false ) &&
@@ -569,6 +570,18 @@ int main( ) {
 	// With d_saberSPStyleDamage 0 the common special pass ramps again at peak + 5.
 	static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 1000, 0, 2000, 0, 0 ) == 95 );
 	static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_BUTTERFLY_LEFT, 7, 500, 0, 2000, 0, 0 ) == 25 );
+	static_assert( jkx::SaberPowerJK3( jkx::LS_DUAL_SPIN_PROTECT, 6, 249, 650 ) == 3 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_DUAL_SPIN_PROTECT, 6, 249, 650 ) == 0 );
+	static_assert( jkx::SaberPowerJK3( jkx::LS_DUAL_SPIN_PROTECT, 6, 250, 650 ) == 3 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_DUAL_SPIN_PROTECT, 6, 250, 650 ) == 3 );
+	static_assert( jkx::SaberPowerJK3( jkx::LS_SPINATTACK_DUAL, 6, 201, 500 ) == 3 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_SPINATTACK_DUAL, 6, 201, 500 ) == 2 );
+	static_assert( jkx::SaberPowerJK3( jkx::LS_A_FLIP_SLASH, 2, 550, 901 ) == 3 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_A_FLIP_SLASH, 2, 550, 901 ) == 0 );
+	static_assert( jkx::SaberPowerJK3( jkx::LS_A1_SPECIAL, 1, 200, 600 ) == 3 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_A1_SPECIAL, 1, 200, 600 ) == 3 );
+	static_assert( jkx::SaberPowerJK3( jkx::LS_JUMPATTACK_DUAL, 6, 400, 1450 ) == 3 );
+	static_assert( jkx::SaberPowerJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 400, 1450 ) == 3 );
 	static_assert( jkx::SaberPowerJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 399, 1500 ) == 0 );
 	static_assert( jkx::SaberPowerJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 400, 1500 ) == 3 );
 	static_assert( jkx::SaberPowerJK3MP( jkx::LS_JUMPATTACK_DUAL, 6, 1099, 900 ) == 0 );

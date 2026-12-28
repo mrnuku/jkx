@@ -14,10 +14,6 @@ constexpr bool RagDollEligibleJK3( int broadsword, int noRagTime, int now, bool 
 	return broadsword != 0 && noRagTime != -1 && noRagTime < now && !disrupted;
 }
 
-constexpr bool RagDollImmediateJK3( int broadsword, bool airborne, float speed, bool held = false ) {
-	return held || broadsword > 1 || ( airborne && speed > 400.0f );
-}
-
 enum class deathHandoffSP_t {
 	Wait,
 	Hold,
@@ -37,16 +33,6 @@ constexpr deathHandoffSP_t DeathHandoffSP( bool playing, bool eligible, bool aca
 // solver input on ground even when that push changed the actor velocity.
 constexpr float RagDollVelocityJK3SP( bool airborne, float velocity, bool vertical, int broadsword ) {
 	return airborne ? ( velocity + ( vertical && broadsword > 1 ? 32.0f : 0.0f ) ) * 0.4f : 0.0f;
-}
-
-// G_RagAnimForPositioning gives a nearly vertical pelvis a small dead zone.
-// CG_RagAnimForPositioning switches at horizontal instead. Both sample -Z.
-constexpr bool RagFaceUpJK3( float pelvisNegativeZ, bool arena ) {
-	return pelvisNegativeZ > ( arena ? 0.0f : 0.1f );
-}
-
-constexpr const char *RagAnimForPositioningJK3( float pelvisNegativeZ, bool arena ) {
-	return RagFaceUpJK3( pelvisNegativeZ, arena ) ? "BOTH_DEADFLOP2" : "BOTH_DEADFLOP1";
 }
 
 } // namespace jkx

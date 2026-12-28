@@ -23,6 +23,7 @@
 #include "jkx/mp/Damage.h"
 #include "jkx/jk3sp/entity/AcidRain.h"
 #include "jkx/sp/Knockback.h"
+#include "jkx/jk3/Ragdoll.h"
 #include "jkx/sp/Ragdoll.h"
 #include "jkx/combat/DeathReaction.h"
 #include "jkx/sp/DeathDrops.h"

@@ -669,6 +669,7 @@ static idVec3 PlayerThrowForward( const idPlayer &player ) {
 
 #include "SaberPickup.h"
 #include "../sp/Look.inl"
+#include "../jk3/weapon/EquippedSaber.inl"
 #include "../jk3sp/weapon/Saber.inl"
 #include "../jk3sp/weapon/SaberMenu.h"
 #include "../jk3sp/weapon/SaberSelection.inl"

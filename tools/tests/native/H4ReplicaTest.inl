@@ -2,6 +2,7 @@
 #include "src/game/jkx/mp/Animation.h"
 #include "src/game/jkx/mp/BodyQueue.h"
 #include "src/game/jkx/mp/Pain.h"
+#include "src/game/jkx/jk3/Ragdoll.h"
 #include "src/game/jkx/sp/Ragdoll.h"
 
 constexpr bool ReplayFeedbackH4( ) {

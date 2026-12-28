@@ -23,17 +23,6 @@ static idCVar g_saber2_color( "g_saber2_color", "yellow", hiltFlags, "Academy se
 static idCVar g_saberDarkSideSaberColor( "g_saberDarkSideSaberColor", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 										 "Use red blades after falling to the dark side" );
 
-static bool AcademySaber( const idPlayer *player ) {
-	return player && GameVariant( player->GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP;
-}
-
-static const idDict *EquippedSaber( const idPlayer *player, int slot = 1 ) {
-	if ( !player || ( !AcademySaber( player ) && !player->spawnArgs.FindKey( "mp_sabers" ) ) ) {
-		return NULL;
-	}
-	return SaberDefinition( player->spawnArgs.GetString( slot == 1 ? "sab_primary" : "sab_secondary" ) );
-}
-
 static int SaberStylesKnown( const idDict &args ) {
 	return args.GetInt( "sab_stylesKnown" ) | args.GetInt( "saberStylesKnown" );
 }
