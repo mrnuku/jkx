@@ -446,6 +446,12 @@ The revision 621 scan above was retained as the comparison input. A fresh invent
 
 Standalone inline fragments can report incomplete types or omit calls from the enclosing translation unit. Review the actual definitions for the runner wedge, ship debris, player heads, predicted saber trace and retained UI. A changed resolver identity alone proves neither a changed signature nor deleted behavior. This review preserves the variant decisions separately from those observations. Final full validation and live qualification remain required.
 
+### XC11 arena presentation
+
+The [Siege header build](jkx-presentation-source-inventory.md#xc11-siege-and-list-ownership) passed `tools/tests/jkx_match_presentation.py --title both --x 3840 --unbaked --player-setup --force-presets` with a dedicated server and three isolated, muted Vulkan clients at 1280×720. The linked and staged game module hashes matched. Local evidence is under `.tmp/h26mp/h26_{jk2,jk3}_1798470584974026500`.
+
+FFA Raven and FFA2 each matched 17 HUD samples. Both boards showed three players and highlighted the local row. Closing the board restored the HUD. Slot 2 viewed itself, followed slot 0 as spectator, returned to itself and rejoined as slot 2. Both titles exercised HUD scale, Stock and Classic, four Force draft states and name field focus. The captures show high loopback ping readings (217 and 254). These runs establish presentation and ownership, not latency, lighting, Siege play or full visual parity.
+
 ### Earlier grouped evidence
 
 - The Release build at gameplay revision b78f44398 matched the staged game DLL (`cd150eb197977b75a93c2dcd8bee44668c7cab55877bb5ad98edcbae271b5bc1`). Native combat, saber sweep, RBSP, Raven text, BSE particle math and ordering, UI scene, blocker, finding and XL fixtures passed. Rechecked ownership and SDL binding checks after fixture corrections. The retained UI gate reported 2,488 checks and SDL coalescing rejected all nine mutants. This gives no controller hardware credit.
