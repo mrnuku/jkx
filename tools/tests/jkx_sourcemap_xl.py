@@ -84,6 +84,8 @@ class Planner(unittest.TestCase):
         self.assertEqual(rows, original)
         self.assertEqual(p["counts"], dict(mixed=1, candidate=2, targets=4, conflicts=2))
         self.assertEqual(p["residual"][0]["conflicts"], 1)
+        routes = {c["id"]: (c["owner"], c["scope"]) for f in p["files"].values() for c in f["conflicts"]}
+        self.assertEqual(routes, {"npc.a": ("npc", "mp"), "npc.done": ("npc", "jk3mp")})
         self.assertEqual(len(p["batches"][0]["files"]), 1)
         self.assertEqual(list(p["batches"][1]["alsoTouches"].values()), ["base"])
         self.assertIn("4 active JKX targets", xl.render(p))

@@ -92,6 +92,12 @@ def review_files(rows, groups, assigned):
         owner = placement.physical(path)
         sets = {frozenset(r["variants"]) for r in refs}
         conflicts = [r for r in refs if not set(r["variants"]) <= scopes[owner]]
+        # Route each decision independently. A shared file can contain narrower
+        # title guards, and three participants still need a common host.
+        for ref in conflicts:
+            ref["owner"] = ref["id"].partition(".")[0]
+            ref["scope"] = min((name for name, members in scopes.items()
+                                if set(ref["variants"]) <= members), key=lambda name: len(scopes[name]))
         if len(sets) > 1:
             status = "mixed"
         elif scopes[owner] in sets:
