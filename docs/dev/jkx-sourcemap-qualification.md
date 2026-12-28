@@ -411,6 +411,12 @@ directions. The two cross-mode title folders were empty.
 | MP saber defense → Outcast MP throw | `ee8a8fe35` selects Academy thresholds inside `SaberBlockFacing`. Review placement in L4 with the MP player and NPC consumers. |
 | SP script animation → Academy MP animation | `fe7618950` hosts server-side arena playback in the campaign header. Trace actor and script ownership in L5 before splitting the two policies. |
 
+## XC3 settings and client state
+
+[Settings and registration](jkx-systems-source-inventory.md#xc3-settings-and-client-state) and [client media](jkx-presentation-source-inventory.md#xc3-settings-and-client-state) account for 21 decisions. Fourteen were resolved in code or by tracing the native consumer. Seven are held across three outcomes. Both Academy video pages depend on the independent authored glow pass. Five Academy MP notices depend on server collision geometry, a shared duel clock and terrain registration. Changes to their recorded dependencies trigger fresh review. The raw campaign skill reset remains the native menu default.
+
+Release staging and the native policy fixture passed. The linked and staged JKX module hashes matched (`ac4f91da62ee67adf0a1a141dad7540a14b9b5e8b282454be1545d53847fc629`). No live verification credit. XC11 includes the extended `tools/tests/jkx_campaign_settings.py` run, arena reconnect and published rule changes, two deferred clients with opposite team skins, media rebinding through PVS loss and the four retained video flows. Verify the driver page, cancellation and a single restart on Apply.
+
 ## XC2 shared prerequisites
 
 The XC1 index grouped 72 decisions. Three groups needed changes before their consumers could proceed. The native [runner importer](jkx-world-source-inventory.md#xc2-shared-prerequisites) now admits unlisted simple graphs, both campaigns recognize [seat grants](jkx-mission-source-inventory.md#xc2-shared-prerequisites), and [Academy snapshots](jkx-network-source-inventory.md#xc2-shared-prerequisites) carry accepted script state and private hacking clocks. Use matching Academy builds. No migration or save edits. Three decisions closed, including both halves of one Academy MP visibility outcome. Drawing the reticle remains separate.
