@@ -1,5 +1,11 @@
 # Outcast and JKX game lifecycle and timers
 
+## XC11 campaign settings
+
+The JKX game module built from the b78f44398 gameplay sources ran on Vulkan with the isolated campaign-world-mode-fixture profile. Run `python tools/tests/jkx_campaign_settings.py --q4 <Q4> --restore` against the staged Kejim Post, Yavin1b and Pit maps.
+
+Both campaigns saved and reloaded before the first settings change. Gravity stayed read-only at 800, speed was 250 and skill was 2. Outcast retained 1.25 and 1.5 saber multipliers with manual blocking and aiming. Academy initially saw the defaults. It retained 0.75 and 0.875 with automatic blocking and aiming after the return through Kejim. The realistic-combat flags stayed independent. Archive checks covered skill, the inactive Outcast preferences, omitted speed and gravity and the absence of archived Academy saber values. After cvar restart and process restart, Pit recovered the exported Outcast preferences. This checks registration and persistence on this build. Raw registration defaults, controller hardware and arena replication require separate evidence.
+
 ## XC3 settings and client state
 
 Pinned 85f5846 and d71d53e8 G_InitCvars register the five saber controls as archived in Outcast and cheats in Academy. OpenJK changed some flags and the realistic combat name. BeginCampaignCvars now protects the inactive archive during cvar_restart. An Outcast edit, including a return to a default value, no longer replaces an Academy session value. First entry from Outcast uses Academy defaults. Both campaigns archive skill and only Academy protects it from cvar_restart. Both retail newgame.menu files select 1 on entry. The shared Q4 g_skill declaration still resets to 1 instead of the raw g_spskill registration default 0. Keep native explicit menu, console and save choices intact. The direct reset difference is separate from the archive and protection policy.

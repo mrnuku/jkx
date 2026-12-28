@@ -108,7 +108,7 @@ void watchTurret() {
 """
 
 
-def launch(q4, profile, label, commands):
+def launch(q4, profile, label, commands, *, timeout=270):
     if not profile.is_dir():
         raise FileNotFoundError(profile)
     for path in (profile / "jkx/logs" / (label + ".log"), profile / (label + "-process.log")):
@@ -116,12 +116,14 @@ def launch(q4, profile, label, commands):
             raise FileExistsError(path)
     flags = []
     for key, value in (("in_mouse", 0), ("in_joystick", 0), ("com_showFPS", 1),
+                       ("r_borderless", 0), ("r_borderlessDefaultMigrated", 1),
+                       ("r_customWidth", 1280), ("r_customHeight", 720),
                        ("com_showLightCount", 1), ("s_noSound", 1), ("win_noActivate", 1)):
         flags.extend(["+set", key, str(value)])
     print(profile / "jkx/logs" / (label + ".log"), flush=True)
     with patch.dict(os.environ, JKX_TEST_WINDOW_SIZE="1280x720", JKX_TEST_SCREEN="1"):
         native_run(RUNTIME / "jkx.exe", RUNTIME, q4, profile, ROOT / ".tmp/jkx/runtime-cache",
-                   label, flags + commands, 270, visible=True, render_api="vulkan")
+                   label, flags + commands, timeout, visible=True, render_api="vulkan")
     log = (profile / "jkx/logs" / (label + ".log")).read_text(errors="replace")
     for marker in ("Renderer API: vulkan", "Vulkan: created swapchain 1280x720",
                    "game window will not activate"):
