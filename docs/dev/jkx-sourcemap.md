@@ -429,7 +429,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,671 indexed symbols · 121,480 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-6277 unchanged | 7601 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+6278 unchanged | 7600 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

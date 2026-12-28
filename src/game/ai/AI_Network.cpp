@@ -1051,6 +1051,48 @@ void idAI::ApplyNetworkAnimations( bool snap ) {
 	}
 }
 
+// The replica eases toward snapshots without running CheckGround. Probe its
+// local hull without delivering a collision. As in testMission feet, sample
+// the published skin, not the pre-Present ankle used by the phase trace.
+static void TraceReplicaBoots( idAI &actor, idAnimator &animator ) {
+	if ( !gameLocal.isNewFrame || !actor.IsType( jkxNPC::Type ) || actor.GetGameTitle( ) != jkx::GAME_JK3 ||
+		 !cvarSystem->GetCVarBool( "d_predictionLog" ) || !actor.spawnArgs.GetBool( "trace_foot_contacts" ) ) {
+		return;
+	}
+	const qhandle_t		  handle  = actor.GetModelDefHandle( );
+	const renderEntity_t *pose	  = handle < 0 ? NULL : gameRenderWorld->GetRenderEntity( handle );
+	idPhysics			 *physics = actor.GetPhysics( );
+	const idAnimBlend	 *legs	  = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( !pose || !pose->joints || !legs || !legs->AnimNum( ) || !physics->GetClipModel( ) ) {
+		return;
+	}
+	const idVec3 up		= -physics->GetGravityNormal( );
+	const idVec3 origin = physics->GetOrigin( );
+	trace_t		 hull;
+	gameLocal.Translation( &actor, hull, origin, origin - CONTACT_EPSILON * up, physics->GetClipModel( ),
+						   physics->GetClipModel( )->GetAxis( ), physics->GetClipMask( ), &actor );
+	// Match idPhysics_Monster's floor cosine for the network replica.
+	const bool grounded = hull.fraction < 1.0f && hull.c.normal * up >= 0.7f;
+	for ( int side = 0; side < 2; ++side ) {
+		const jointHandle_t joint = animator.GetJointHandle( side ? "rtalus" : "ltalus" );
+		if ( joint < 0 || joint >= pose->numJoints ) {
+			continue;
+		}
+		const idVec3 foot = pose->origin + pose->joints[ joint ].ToVec3( ) * pose->axis;
+		trace_t		 floor;
+		gameLocal.TracePoint( &actor, floor, foot + 12.0f * up, foot - 48.0f * up, CONTENTS_SOLID | CONTENTS_IKCLIP,
+							  &actor );
+		modelTrace_t boot;
+		const bool	 support = floor.fraction < 1.0f;
+		const bool	 skin	 = grounded && support &&
+							   gameRenderWorld->ModelTrace( boot, handle, foot - 24.0f * up, foot + 6.0f * up, 0.0f );
+		gameLocal.Printf(
+			"JKX_NPC_BOOT entity=%d spawn=%d time=%d anim=%s side=%d grounded=%d support=%d skin=%d gap=%g\n",
+			actor.entityNumber, gameLocal.GetSpawnId( &actor ), gameLocal.time, legs->AnimFullName( ), side,
+			int( grounded ), int( support ), int( skin ), skin ? ( boot.point - floor.endpos ) * up : 0.0f );
+	}
+}
+
 /*
 ================
 idAI::ClientPredictionThink
@@ -1093,6 +1135,9 @@ void idAI::ClientPredictionThink( void ) {
 		LinkCombat();
 	}
 	Present();
+	if ( !aifl.dead && !IsHidden( ) ) {
+		TraceReplicaBoots( *this, animator );
+	}
 }
 
 /*

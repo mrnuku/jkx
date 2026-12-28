@@ -12,6 +12,10 @@ The crouch follow-up derives a boot support envelope from the skinned IK referen
 
 On the same lane and Vulkan settings, ticks 56 through 131 now supply 605 valid support and skin samples out of 608 possible. Three misses remain unscored. Minimum clearances in the same actor order were 0.058, 0.036, 0.034 and 0.043 units. The stance still lasted exactly 84 ticks. Outcast Luke's centered 64 ms travel medians over the full lane were 1.17 and 1.21 units. Full-lane low windows still include penetration down to -3.53 on Luke outside the tested crouch interval. Keep ordinary gait, transitions, reverse travel and remote playback separate from this result.
 
+### XC11 replica contact diagnostics
+
+The JK3MP replica path from 7b9bf8ea7 applies network animations, advances the animator and publishes the pose. A diagnostic now traces both boots after presentation only for live visible Academy NPC replicas with prediction logging and the fixture contact flag. It reads the published joints and model intersections. No changes to command servicing, movement, collision response, snapshot payload, ownership or the ragdoll return. Keep server animation phase, replica ankle height and published skin clearance distinct.
+
 ### XC11 arena gait after late entry
 
 Run `tools/tests/jkx_npc_replication.py --scenario jedi --q4 <Q4>` with two muted Vulkan clients. The [first-use definition fix](jkx-network-source-inventory.md#xc11-first-use-entity-definitions) let both observers enter the Academy Pit overlay. The second joined at 19200 ms. The fixture checks the same spawn, clip, start, offset, rate and advancing phase with floor support on both sides. A malformed snapshot now stops the wait immediately.

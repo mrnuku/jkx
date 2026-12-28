@@ -30,7 +30,7 @@ SCENARIOS = {
         "r5d2": (1056, -1080), "r5d2_imp": (1130, -1080),
         "protocol": (1056, -1016), "protocol_imp": (1130, -1016),
     },
-    "jedi": {"luke": (792, -1092), "alora_dual": (858, -1092)},
+    **{scenario: {"luke": (792, -1092), "alora_dual": (858, -1092)} for scenario in ("jedi", "jedi-lock")},
     "knockdown": {"wampa": (792, -1092), "stormtrooper": (866, -1092)},
     # Both starts look toward this midpoint. Whichever client gets the
     # north start, its opponent and the waiting soldier are in front.
@@ -40,6 +40,16 @@ SCENARIOS = {
     **{kind: {kind: (312, -1080)} for kind in BITES},
     "infantry": {"stormtrooper": (1100, -1144), "stcommander": (1100, -1080), "stofficer": (1100, -1016)},
 }
+JEDI_LOCK = """
+scriptEvent float jkxSetScriptField(string field, string value);
+void beginDuel(entity luke) {
+    entity alora;
+    while (sys.getcvar("missionProbe") != "duel") { sys.waitFrame(); }
+    alora = sys.getEntity("probe_alora_dual");
+    sys.println("DUEL_LUKE " + luke.jkxSetScriptField("SET_BEHAVIOR_STATE", "bs_default"));
+    sys.println("DUEL_ALORA " + alora.jkxSetScriptField("SET_BEHAVIOR_STATE", "bs_default"));
+}
+"""
 KNOCKDOWN = """
 scriptEvent float jkxSetScriptField(string field, string value);
 void beginHunt(entity hunter) {
@@ -187,7 +197,7 @@ def overlay(cleanup, scenario="default"):
     # Packaged maps take precedence over a same-name profile map.
     source = net.RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
     data = source.read_bytes()
-    scripted = scenario in ("reuse", "mission", "knockdown")
+    scripted = scenario in ("reuse", "mission", "knockdown", "jedi-lock")
     if scripted:
         data = data.replace(b'"classname" "worldspawn"', b'"classname" "worldspawn"\n"arena_script" "1"', 1)
     if scenario == "mission":
@@ -209,12 +219,16 @@ def overlay(cleanup, scenario="default"):
         z = 220
         if scripted:
             facing = '"spawnscript" "recycleActor"\n'
-        if scenario == "jedi":
+        if scenario in ("jedi", "jedi-lock"):
             z = -31
             # Keep both combatants alive for the late peer without changing
             # their targeting, rank, attack timing or motion.
             angle = 0 if kind == "luke" else 180
             facing = f'"angle" "{angle}"\n"npc_map_health" "20000"\n"trace_foot_contacts" "1"\n'
+            if scenario == "jedi-lock":
+                facing += '"behavior" "bs_wait"\n'
+                if kind == "luke":
+                    facing += '"spawnscript" "beginDuel"\n'
         if scenario == "knockdown":
             # The Wampa's normal acquisition sees the nearest humanoid on the
             # pit floor. A wait order gives the victim no directional get-up
@@ -244,7 +258,7 @@ def overlay(cleanup, scenario="default"):
                 cleanup.callback(script.unlink, missing_ok=True)
                 if scenario == "mission":
                     stream.write(MISSION)
-                stream.write(KNOCKDOWN if scenario == "knockdown" else REUSE)
+                stream.write({"knockdown": KNOCKDOWN, "jedi-lock": JEDI_LOCK}.get(scenario, REUSE))
         for suffix in (".cm", ".proc"):
             companion = path.with_suffix(suffix)
             with companion.open("xb") as stream:
@@ -286,7 +300,8 @@ def samples(log, role, kind):
         # Face.inl holds the first expression frame with SetFrame. GetFrameNumber
         # returns the zero-based frame for that blend and one-based playback otherwise.
         held_face = channel == "3" and start == "0" and anim.startswith("FACE_")
-        if model != expected_model or (int(frame) < 1 and not held_face):
+        held_lock = channel in ("1", "2") and start == "0" and anim.startswith("BOTH_LK_")
+        if model != expected_model or (int(frame) < 1 and not (held_face or held_lock)):
             raise RuntimeError(f"{kind} invalid {role} model or frame: {model} {frame}")
         key = (entity, spawn, channel, anim, start)
         result.setdefault(key, []).append((int(tick), tuple(map(float, origin.split(","))), int(frame), name))
@@ -477,6 +492,44 @@ def wait_knockdown(jobs, server_log, clients):
                        f"recoveries={authority.count('JKX_NPC_RECOVERED ')} in {server_log}")
 
 
+LOCK = r"JKX_NPC_LOCK role={} entity=(\d+) clip=(\d+) from=(\d+) frame=(\d+) start=(\d+)"
+
+
+def verify_lock(authority, peers, joined):
+    """Prove the pressure reached both animators, beyond receiving the reliable event."""
+    since = max(joined.values())
+    actors = {entity for entity, _ in joined}
+    common = set(re.findall(LOCK.format("server"), authority))
+    for label, role, log in (("server", "server", authority), ("client1", "replica", peers[0]),
+                             ("client2", "replica", peers[1])):
+        events = re.findall(LOCK.format(role), log)
+        if not events or min(int(row[4]) for row in events) <= since:
+            raise RuntimeError(f"{label}: no fresh saber lock after both observers joined at {since}")
+        common.intersection_update(events)
+        frames = {(actor, channel): set() for actor in actors for channel in ("1", "2")}
+        clips = set()
+        released = set()
+        for side, entity, spawn, _, _, _, tick, _, channel, anim, start, frame in POSE.findall(log):
+            key = entity, channel
+            if side != role or (entity, spawn) not in joined or key not in frames or int(tick) <= since:
+                continue
+            if start == "0" and re.fullmatch(r"BOTH_LK_\w+_L_[12]", anim):
+                frames[key].add(frame)
+                clips.add((entity, anim))
+            elif frames[key] and int(start) > since:
+                released.add(key)
+        if any(len(values) < 2 for values in frames.values()) or released != frames.keys():
+            raise RuntimeError(f"{label}: missing lock pressure or release: {frames}, released={released}")
+        if role == "server":
+            authoritative = clips
+        elif not clips.issubset(authoritative):
+            raise RuntimeError(f"{label}: unmatched lock animation {clips - authoritative}")
+        print(label, "held lock clips", sorted(clips), "frames", frames)
+    if {actor for actor, _, before, after, _ in common if before != after} != actors:
+        raise RuntimeError("Missing shared authoritative pressure for both fighters")
+    print("Both clients received", len(common), "shared post-join saber lock transitions")
+
+
 def verify(server_log, clients, scenario="default"):
     authority = server_log.read_text(errors="replace")
     peers = [path.read_text(errors="replace") for path in clients]
@@ -502,18 +555,17 @@ def verify(server_log, clients, scenario="default"):
         if (entity, spawn, "0", "BOTH_KNOCKDOWN1", fall[1]) not in poses:
             raise RuntimeError("Missing shared victim knockdown at the authoritative release time")
         print(f"Grab punch entity={entity} start={start} release={fall[1]} until={fall[2]}")
-    if scenario == "jedi":
-        lock = r"JKX_NPC_LOCK role={} entity=(\d+) clip=(\d+) from=(\d+) frame=(\d+) start=(\d+)"
-        poses = set(re.findall(lock.format("server"), authority))
+    if scenario in ("jedi", "jedi-lock"):
+        poses = set(re.findall(LOCK.format("server"), authority))
         observed = set()
         for data in peers:
-            held = re.findall(lock.format("replica"), data)
+            held = re.findall(LOCK.format("replica"), data)
             if set(held) - poses or len(set(held)) != len(held):
                 raise RuntimeError(f"Unmatched or repeated lock pressure {held}")
             latest = {}
             held_samples = 0
             for line in data.splitlines():
-                event = re.match(lock.format("replica"), line)
+                event = re.match(LOCK.format("replica"), line)
                 if event:
                     actor, _, before, after, start = map(int, event.groups())
                     latest[actor] = before, after, start
@@ -603,6 +655,8 @@ def verify(server_log, clients, scenario="default"):
             joined[first] = verify_join(kind, first, authority, peers)
     if scenario == "jedi":
         verify_contacts(authority, peers, joined)
+    if scenario == "jedi-lock":
+        verify_lock(authority, peers, joined)
 
 
 def verify_reuse(jobs, logs):
@@ -732,7 +786,7 @@ def run(args):
         overlay(cleanup, args.scenario)
         if args.scenario == "mission":
             settings.update(sys_lang="english")
-        if args.scenario == "jedi":
+        if args.scenario in ("jedi", "jedi-lock"):
             settings.update(d_saberBattleLog=1, g_spawnInvulnerability=60000, g_saberLocking=1, g_saberLockFactor=21)
         if args.scenario == "infantry":
             # Keep both targets alive during the late join. This is a firing
@@ -748,7 +802,7 @@ def run(args):
         logs = []
         try:
             commands = ["+spawnServer", ARENA]
-            if args.scenario == "mission":
+            if args.scenario in ("mission", "jedi-lock"):
                 gate = mission_config(cleanup, "server")
                 commands[:0] = ["+set", "missionProbe", "waiting"]
                 commands += ["+exec", gate.name]
@@ -830,6 +884,18 @@ def run(args):
                 for client, path in zip(jobs[1:], logs, strict=True):
                     net.wait(client, path, re.compile(r"JKX_NPC_POSE role=replica [^\n]* anim=BOTH_KNOCKDOWN1 "),
                              timeout=10, server=server)
+            if args.scenario == "jedi-lock":
+                # Both clients have submitted both waiting fighters. Release
+                # them together and let ordinary saber contacts decide the lock.
+                release_mission(gate, "duel")
+                for marker in ("DUEL_LUKE 1", "DUEL_ALORA 1", "JKX_NPC_LOCK role=server"):
+                    net.wait(server, log, marker, timeout=60)
+                for job, path in zip(jobs[1:], logs, strict=True):
+                    net.wait(job, path, "JKX_NPC_LOCK role=replica", timeout=15, server=server)
+                    for kind in SCENARIOS["jedi-lock"]:
+                        actor = rf"JKX_NPC_POSE role=replica [^\n]* type={kind} [^\n]* channel=2 anim="
+                        end = actor + r"BOTH_LK_\w+_L_[12] start=0 .*?" + actor + r"\S+ start=[1-9]"
+                        net.wait(job, path, re.compile(end, re.S), timeout=30, server=server)
             if args.scenario == "jedi":
                 # The first shared clash can precede the observer's first stride.
                 net.wait(jobs[2], logs[1], CONTACT, timeout=30, server=server)
