@@ -221,6 +221,18 @@ void jkxMultiplayerPlayer::LoadDeferredPlayers( ) {
 	if ( !gameLocal.isClient || gameLocal.isServer ) {
 		return;
 	}
+	idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( local && local->IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( local )->deferredLoad.pending = true;
+	}
+}
+
+void jkxMultiplayerPlayer::ActualLoadDeferredPlayers( ) {
+	if ( !deferredLoad.Consume( gameLocal.isNewFrame ) ) {
+		return;
+	}
+	// Outcast scans at CG_Player, Academy before drawing the frame.
+	// Native prediction owns pose transfer and retains stale/AF guards.
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *actor = gameLocal.GetClientByNum( i );
 		if ( actor && actor->IsType( jkxMultiplayerPlayer::Type ) ) {
@@ -231,9 +243,8 @@ void jkxMultiplayerPlayer::LoadDeferredPlayers( ) {
 }
 
 void jkxMultiplayerPlayer::ScoreboardFrame( bool visible ) {
-	deferredPlayerLoading = jkx::DeferredPlayerFramesMP( deferredPlayerLoading, visible );
-	if ( deferredPlayerLoading > 10 ) {
-		LoadDeferredPlayers( );
+	if ( gameLocal.isClient && !gameLocal.isServer ) {
+		deferredLoad.Scoreboard( visible );
 	}
 }
 

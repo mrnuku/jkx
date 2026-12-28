@@ -1,5 +1,13 @@
 # Outcast and JKX client presentation
 
+## XC3 settings and client state
+
+UI_GetVideoSetup and UI_UpdateVideoSetup use a temporary copy. Classic front-end and in-game Apply now write the dimension pair read by R_GetInitialWindowSize. Windowed edits leave the inactive fullscreen mode alone. A fullscreen toggle retains custom sizes. Undoing all pending changes suppresses the restart. The four-case policy fixture checks discard, filtering, 960 versus 1024 mode choice and a 4K toggle. XC11 still needs a driver-info visit, confirmation, cancellation and renderer restart in each variant.
+
+Academy assets1 includes dynamic_glow in SP Setup and assets3 adds the front-end arena row. The arena in-game menu omits it. The original renderer draws marked stages separately before blurring and compositing. The converter and native renderer lack that mask and independent render path. Keep the row disabled until the renderer can toggle marked stages without changing HDR, bloom or unrelated emissive surfaces. Test both profiles on Yavin1b and FFA2.
+
+CG_ConfigStringModified consumes indexed resources. G_FindConfigstringIndex in both releases appends new names. No ordinary occupied-slot rewrite was found in the four writers. JKX resolves models through actor setup and effects per pulse. Active runner loops now compare the playing name to the requested sample, including clearing a sample. Both arena clients consume the deferred request on the next new frame, after intervening roster changes. Test a late arrival, team donor rejection, stale model recovery and independent loop replacement. The separate Outcast low-hunk fallback still lacks a native budget signal.
+
 ## XC2 shared prerequisites
 
 Academy MP trigger progress now reaches the viewed player through the private snapshot clocks. Only the server starts or cancels an attempt. XC8 still owns CG_DrawHaqrBar. The hull and visibility fields are independent of those clocks. See [world effects](jkx-world-source-inventory.md#xc2-shared-prerequisites) for shared runner admission and outstanding playback checks.

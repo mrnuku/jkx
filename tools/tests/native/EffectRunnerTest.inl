@@ -1,6 +1,19 @@
 #include "src/game/jkx/mp/entity/EffectPresentation.h"
 
 namespace {
+// A -> A keeps phase, A -> B replaces the channel, clearing or going
+// stale stops it and a later activation starts without a preceding stop.
+static_assert( !jkx::RunnerLoopChange( true, true, true, true ).stop &&
+			   !jkx::RunnerLoopChange( true, true, true, true ).start );
+static_assert( jkx::RunnerLoopChange( true, true, true, false ).stop &&
+			   jkx::RunnerLoopChange( true, true, true, false ).start );
+static_assert( jkx::RunnerLoopChange( true, true, false, false ).stop &&
+			   !jkx::RunnerLoopChange( true, true, false, false ).start );
+static_assert( jkx::RunnerLoopChange( true, false, true, true ).stop &&
+			   !jkx::RunnerLoopChange( true, false, true, true ).start );
+static_assert( !jkx::RunnerLoopChange( false, true, true, true ).stop &&
+			   jkx::RunnerLoopChange( false, true, true, true ).start );
+
 static_assert( jkx::EffectTraceDistance( false ) == 65536.0f - ( -65536.0f ) );
 static_assert( jkx::EffectTraceDistance( true ) == 16384.0f );
 

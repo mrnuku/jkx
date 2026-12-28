@@ -272,8 +272,9 @@ static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row )
 		draft.filter	 = gui->State( ).GetInt( "jk.vFilter" );
 	}
 	if ( row == 1 ) {
-		draft.Apply( original, cvarSystem );
-		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "vid_restart\n" );
+		if ( draft.Apply( original, cvarSystem ) ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "vid_restart\n" );
+		}
 	} else if ( row ) {
 		const int direction = academy && row < 0 ? -1 : 1;
 		switch ( row < 0 ? -row : row ) {
@@ -311,8 +312,7 @@ static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row )
 	gui->SetStateInt( "jk.vFilter", draft.filter );
 	gui->SetStateInt( "jk.vSync", cvarSystem->GetCVarInteger( "r_swapInterval" ) != 0 );
 	gui->SetStateString( "jk.vSize", va( "%d x %d", width, height ) );
-	gui->SetStateBool( "jk.dirty",
-					   row != 0 && row != 1 && ( ( row != 27 && row != -27 ) || gui->State( ).GetBool( "jk.dirty" ) ) );
+	gui->SetStateBool( "jk.dirty", row != 1 && draft.Changed( original ) );
 	gui->SetStateBool( "jk.mods", false );
 	gui->SetStateBool( "jk.video", true );
 	gui->SetStateBool( "jk.player", false );

@@ -48,15 +48,31 @@ struct videoDraft_t {
 		}
 	}
 
-	template<class CVars> void Apply( const videoDraft_t &before, CVars *vars ) const {
-		if ( mode != before.mode ) {
+	// Raven's UI_UpdateVideoSetup commits the edited copy on confirmation.
+	// R_GetInitialWindowSize reads a different size pair for each window
+	// state. Carry the selected size across a toggle, including widescreen
+	// sizes outside the original menu, and leave the inactive pair alone.
+	template<class CVars> constexpr bool Apply( const videoDraft_t &before, CVars *vars ) const {
+		if ( !Changed( before ) ) {
+			return false;
+		}
+		if ( mode != before.mode || fullscreen != before.fullscreen ) {
+			int targetWidth	 = before.width;
+			int targetHeight = before.height;
 			for ( const videoSize_t &size : setupModes ) {
 				if ( size.mode == mode ) {
-					vars->SetCVarInteger( "r_mode", -1 );
-					vars->SetCVarInteger( "r_customWidth", size.width );
-					vars->SetCVarInteger( "r_customHeight", size.height );
+					targetWidth	 = size.width;
+					targetHeight = size.height;
 					break;
 				}
+			}
+			if ( fullscreen ) {
+				vars->SetCVarInteger( "r_mode", -1 );
+				vars->SetCVarInteger( "r_customWidth", targetWidth );
+				vars->SetCVarInteger( "r_customHeight", targetHeight );
+			} else {
+				vars->SetCVarInteger( "r_windowWidth", targetWidth );
+				vars->SetCVarInteger( "r_windowHeight", targetHeight );
 			}
 		}
 		if ( fullscreen != before.fullscreen ) {
@@ -68,6 +84,7 @@ struct videoDraft_t {
 		if ( filter != before.filter ) {
 			vars->SetCVarString( "image_filter", filter ? "GL_LINEAR_MIPMAP_NEAREST" : "GL_LINEAR_MIPMAP_LINEAR" );
 		}
+		return true;
 	}
 };
 

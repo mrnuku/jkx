@@ -37,6 +37,29 @@ static_assert( !jkx::DeferredDonorMP( true, true, false, false, true ) );
 static_assert( !jkx::DeferredDonorMP( true, true, false, true, false ) );
 static_assert( jkx::DeferredDonorMP( true, true, false, true, true ) );
 
+static constexpr bool CheckDeferredFlushMP( bool academy ) {
+	jkx::deferredLoadMP_t request;
+	for ( int i = 0; i < 10; ++i ) {
+		request.Scoreboard( true );
+	}
+	if ( request.Consume( true ) ) {
+		return false;
+	}
+	request.Scoreboard( true );
+	request.Scoreboard( false );
+	// Input can change both slots between the scoreboard and the next
+	// forward frame. Never hand a pending or wrong-side body to a teammate.
+	if ( request.Consume( false ) || !request.Consume( true ) || request.frames ) {
+		return false;
+	}
+	return !jkx::DeferredDonorMP( academy, true, false, false, true ) &&
+		   !jkx::DeferredDonorMP( academy, true, true, true, true ) &&
+		   !jkx::DeferredDonorMP( academy, true, false, true, false ) &&
+		   jkx::DeferredDonorMP( academy, true, false, true, true ) && !request.Consume( true );
+}
+
+static_assert( CheckDeferredFlushMP( false ) && CheckDeferredFlushMP( true ) );
+
 constexpr bool CheckForcedModelMP( jkx::gameVariant_t variant, bool academy ) {
 	return !jkx::ForcedModelMP( variant, true, true, true, true, "luke" )[ 0 ] &&
 		   !jkx::ForcedModelMP( variant, false, true, true, false, "luke" )[ 0 ] &&

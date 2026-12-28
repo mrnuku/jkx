@@ -239,9 +239,11 @@ int SetupChoice( int row ) {
 static void ApplySetupVideo( ) {
 	const videoDraft_t &v	   = controls.setup.video;
 	const videoDraft_t &before = controls.setup.original;
-	v.Apply( before, cvarSystem );
+	const bool			restart = v.Apply( before, cvarSystem );
 	CloseControls( );
-	cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "vid_restart\n" );
+	if ( restart ) {
+		cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "vid_restart\n" );
+	}
 }
 
 static void ResetSetup( ) {
@@ -310,13 +312,14 @@ static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 	SetupActionCue( row );
 	const idStr key	  = va( "setup%d_choice%d_value", row, choice );
 	const int	value = controls.page->GetInt( key );
-	s.modified		  = s.modified || controls.page->GetBool( va( "setup%d_modified", row ) );
+	const bool	edited = s.modified || controls.page->GetBool( va( "setup%d_modified", row ) );
 	switch ( row ) {
 		case 10:
 			SetSetupSound( row, float( value ) );
 			return;
 		case 17:
 			s.video.Preset( value );
+			s.modified = edited && s.video.Changed( s.original );
 			return;
 		case 19:
 			s.video.mode = value;
@@ -341,6 +344,7 @@ static void ChangeSetup( int row, int step, bool mouse, bool press = false ) {
 			return;
 	}
 	s.video.preset = 4;
+	s.modified	   = edited && s.video.Changed( s.original );
 }
 
 static void LoadSetupMods( ) {

@@ -34,6 +34,16 @@ constexpr bool EffectStarts( int flags ) {
 	return !( flags & ( 1 | 2 ) ); // STARTOFF and ONESHOT both wait for a use.
 }
 
+struct runnerLoopChange_t {
+	bool stop;
+	bool start;
+};
+
+constexpr runnerLoopChange_t RunnerLoopChange( bool playing, bool enabled, bool hasSound, bool sameSound ) {
+	const bool wanted = enabled && hasSound;
+	return { playing && ( !wanted || !sameSound ), wanted && ( !playing || !sameSound ) };
+}
+
 constexpr bool EffectUseReady( gameVariant_t variant, bool named, bool linked ) {
 	return named && ( variant == gameVariant_t::JK2MP ||
 					  ( ( CampaignEffectRunner( variant ) || variant == gameVariant_t::JK3MP ) && linked ) );

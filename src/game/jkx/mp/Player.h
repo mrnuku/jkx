@@ -3,6 +3,7 @@
 #include "../gamesys/ShieldShell.h"
 #include "BoltPrediction.h"
 #include "BodyQueue.h"
+#include "PlayerDefinition.h"
 #include "ArenaSpecial.h"
 #include "ArenaView.h"
 #include "RelicPolicy.h"
@@ -174,6 +175,7 @@ public:
 	void Restart( ) override;
 	void SetupGameModelMP( bool forceReload, bool loadNow = false );
 	static void LoadDeferredPlayers( );
+	void ActualLoadDeferredPlayers( );
 	static void LoadDeferredAfterAddBot( const char *name );
 	static void SetSaberSession( int slot, const idEntity *previous );
 	static void SaveFollowMP( int slot );
@@ -737,7 +739,7 @@ private:
 	int				requestedModelTeam = TEAM_NONE;
 	idStr			forcedModelRequest;
 	idStr			modelVoiceDef;
-	int				deferredPlayerLoading = 0;
+	jkx::deferredLoadMP_t deferredLoad;
 	jkx::duelTeam_t replicatedDuelTeam	  = jkx::duelTeam_t::UNASSIGNED;
 	friend class jkxHudState;
 	bool				   hasDetPackPlanted  = false;

@@ -82,15 +82,7 @@ void jkxEffectRunner::PresentClientEffect( ) {
 			visible				  = pvs.i >= 0 && PhysicsTeamInPVS( pvs );
 		}
 	}
-	const bool loop = visible && loopActive && *spawnArgs.GetString( "snd_mid" );
-	if ( loopPlaying != loop ) {
-		if ( loop ) {
-			StartSound( "snd_mid", SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL );
-		} else {
-			StopSound( SND_CHANNEL_AMBIENT, false );
-		}
-		loopPlaying = loop;
-	}
+	UpdateLoopSound( visible && loopActive );
 	if ( !visible || !jkx::EffectFrameDue( effectState, muzzleFlashTime, nextEffect, gameLocal.time ) ) {
 		if ( !loopActive && ( effectState == jkx::FX_STATE_OFF ||
 							  ( effectState < jkx::FX_STATE_ONE_SHOT_LIMIT && effectState == muzzleFlashTime ) ) ) {
@@ -122,10 +114,7 @@ void jkxEffectRunner::ClientPredictionThink( ) {
 }
 
 bool jkxEffectRunner::ClientStale( ) {
-	if ( loopPlaying ) {
-		StopSound( SND_CHANNEL_AMBIENT, false );
-		loopPlaying = false;
-	}
+	UpdateLoopSound( false );
 	return idEntity::ClientStale( );
 }
 

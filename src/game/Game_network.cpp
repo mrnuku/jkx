@@ -4483,6 +4483,9 @@ gameReturn_t idGameLocal::ClientPrediction( int clientNum, const usercmd_t *clie
 		}
 	} else {
 		// run prediction on all entities from the last snapshot
+		if ( isNewFrame && player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			static_cast<jkxMultiplayerPlayer *>( player )->ActualLoadDeferredPlayers( );
+		}
 		for ( ent = snapshotEntities.Next(); ent != NULL; ent = ent->snapshotNode.Next() ) {
 			// don't force TH_PHYSICS on, only call ClientPredictionThink if thinkFlags != 0
 			// it's better to synchronize TH_PHYSICS on specific entities when needed ( movers may be trouble )

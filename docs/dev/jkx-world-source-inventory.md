@@ -1,5 +1,9 @@
 # Outcast and JKX world interactions
 
+## XC3 settings and client state
+
+A running campaign fx_runner or Academy arena loop can change snd_mid without a transition in the enabled bit. UpdateLoopSound compares the playing identity at each request, stops the old channel and records a new binding only on success. A stale actor clears its binding. Outcast arena effects retain pulse-only sound. Check A to B to silence, re-entry and restore with another emitter unchanged.
+
 ## XC2 shared prerequisites
 
 Both Raven releases register the authored fxFile in SP_fx_runner. After the established special cases, the converter now resolves unlisted particle, light and sound stages from the effective archive and reuses duplicate references. Required unsupported effects still fail. The two-title native storm fixture compares mapped and unlisted particle output, materials, textures and instance references. It also checks the burst count and paired bounce values used since XL430. Complex child graphs, portal scheduling and delayed playback still require XC4.

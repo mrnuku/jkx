@@ -22,6 +22,7 @@ public:
 private:
 	void Event_Link( );
 	void StartCampaignLoop( );
+	void UpdateLoopSound( bool enabled );
 	void Event_Portalify( );
 	void Event_Fire( );
 	void Event_Activate( idEntity *activator );

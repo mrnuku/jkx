@@ -55,6 +55,28 @@ constexpr int DeferredPlayerFramesMP( int frames, bool visible ) {
 	return visible ? ( frames < 11 ? frames + 1 : 11 ) : 0;
 }
 
+// CG_LoadDeferredPlayers posts one request, not a list of clients. Resolve
+// the current roster at the next safe frame, after intervening userinfo.
+struct deferredLoadMP_t {
+	int	 frames	 = 0;
+	bool pending = false;
+
+	constexpr void Scoreboard( bool visible ) {
+		frames = DeferredPlayerFramesMP( frames, visible );
+		if ( frames > 10 ) {
+			pending = true;
+		}
+	}
+
+	constexpr bool Consume( bool newFrame ) {
+		if ( !newFrame || !pending ) {
+			return false;
+		}
+		pending = false;
+		return true;
+	}
+};
+
 struct spawnVitalsMP_t {
 	int health;
 	int armor;

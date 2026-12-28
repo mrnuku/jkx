@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## XC3 settings and client state
+
+CG_LoadDeferredPlayers posts a request. ClientPrediction consumes it once on a forward frame and marks the then-current deferred slots. ClientPredictionThink retains the existing spectator, live pose, stale and AF guards. A local map restart clears the request. No packet fields changed. Check roster churn between scoreboard frame eleven and the next predicted command.
+
 ## XC2 shared prerequisites
 
 Academy MP adds three public player bits for accepted ICARUS hull and visibility. The owner and following spectator also receive the absolute hacking deadline and base duration in private player state. Use matching builds on all peers. Outcast keeps its packet layout. Check full snapshot capacity, replay through a delayed solid retry, cancellation, follow changes and pause before live signoff.

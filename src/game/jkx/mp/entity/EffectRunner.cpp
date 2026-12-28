@@ -80,8 +80,29 @@ void jkxEffectRunner::Restore( idRestoreGame *savefile ) {
 }
 
 void jkxEffectRunner::StartCampaignLoop( ) {
-	if ( !loopPlaying && *spawnArgs.GetString( "soundSet" ) && *spawnArgs.GetString( "snd_mid" ) ) {
+	UpdateLoopSound( *spawnArgs.GetString( "soundSet" ) != 0 );
+}
+
+void jkxEffectRunner::UpdateLoopSound( bool enabled ) {
+	if ( !enabled && !loopPlaying ) {
+		return;
+	}
+	// A live bmodel can keep the same loop state while its sound binding
+	// changes. Keep the playing identity with the saved entity, independently
+	// of the next requested sample.
+	const char					 *requested = spawnArgs.GetString( "snd_mid" );
+	const jkx::runnerLoopChange_t change	= jkx::RunnerLoopChange(
+		loopPlaying, enabled, *requested != 0, !idStr::Icmp( requested, spawnArgs.GetString( "jkx_runner_loop" ) ) );
+	if ( change.stop ) {
+		StopSound( SND_CHANNEL_AMBIENT, false );
+		loopPlaying = false;
+		spawnArgs.Delete( "jkx_runner_loop" );
+	}
+	if ( change.start ) {
 		loopPlaying = StartSound( "snd_mid", SND_CHANNEL_AMBIENT, SSF_LOOPING, false, NULL );
+		if ( loopPlaying ) {
+			spawnArgs.Set( "jkx_runner_loop", spawnArgs.GetString( "snd_mid" ) );
+		}
 	}
 }
 
@@ -272,8 +293,7 @@ void jkxEffectRunner::Event_Activate( idEntity *activator ) {
 			loopActive	= false;
 			PresentEffect( true, false );
 		} else if ( !gameLocal.isMultiplayer && loopPlaying ) {
-			StopSound( SND_CHANNEL_AMBIENT, false );
-			loopPlaying = false;
+			UpdateLoopSound( false );
 		}
 		if ( sound && *spawnArgs.GetString( "snd_end" ) ) {
 			StartSound( "snd_end", SND_CHANNEL_ANY, 0, gameLocal.isMultiplayer, NULL );

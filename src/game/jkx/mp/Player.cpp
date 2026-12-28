@@ -459,6 +459,8 @@ jkxMultiplayerPlayer::~jkxMultiplayerPlayer( ) {
 
 void jkxMultiplayerPlayer::Restart( ) {
 	// LocalMapRestart keeps the player slot but removes its map's deployments.
+	deferredLoad = { };
+	queuedModel	 = false;
 	StopHackingJK3MP( );
 	delete shieldLines;
 	shieldLines = NULL;

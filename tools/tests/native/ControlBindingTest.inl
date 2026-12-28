@@ -262,6 +262,82 @@ static_assert( !jkx::ControlInactive( false, true, true ) && !jkx::ControlInacti
 
 #include "../../../src/game/jkx/hud/Setup.h"
 
+struct setupVideoWrites_t {
+	int	 count;
+	int	 width;
+	int	 height;
+	int	 customWidth;
+	int	 customHeight;
+	int	 mode;
+	int	 fullscreen;
+	bool nearest;
+
+	static constexpr bool Equal( const char *a, const char *b ) {
+		while ( *a && *a == *b ) {
+			++a;
+			++b;
+		}
+		return *a == *b;
+	}
+
+	constexpr void SetCVarInteger( const char *key, int value ) {
+		++count;
+		if ( Equal( key, "r_windowWidth" ) ) {
+			width = value;
+		} else if ( Equal( key, "r_windowHeight" ) ) {
+			height = value;
+		} else if ( Equal( key, "r_mode" ) ) {
+			mode = value;
+		} else if ( Equal( key, "r_customWidth" ) ) {
+			customWidth = value;
+		} else if ( Equal( key, "r_customHeight" ) ) {
+			customHeight = value;
+		}
+	}
+
+	constexpr void SetCVarBool( const char *key, bool value ) {
+		++count;
+		if ( Equal( key, "r_fullscreen" ) ) {
+			fullscreen = value ? 1 : -1;
+		}
+	}
+
+	constexpr void SetCVarString( const char *key, const char *value ) {
+		++count;
+		nearest = Equal( key, "image_filter" ) && Equal( value, "GL_LINEAR_MIPMAP_NEAREST" );
+	}
+};
+
+static constexpr bool CheckVideoCommit( bool academy, bool multiplayer ) {
+	jkx::setupPage_t page			= { };
+	page.original					= { 4, -1, 0, 0, 0, 3840, 2160 };
+	page.video						= page.original;
+	page.page						= 1;
+	page.video.mode					= jkx::NextVideoMode( 4, academy, 1 );
+	page.video.filter				= 1;
+	page.modified					= page.video.Changed( page.original );
+	const jkx::videoDraft_t pending = page.video;
+	setupVideoWrites_t		writes	= { };
+	if ( !page.Defer( jkx::setupRoute_t::TAB, 1, true, false ) ) {
+		return false;
+	}
+	page.TakeDeferred( multiplayer );
+	if ( page.video.Apply( page.original, &writes ) || writes.count ) {
+		return false;
+	}
+	if ( !pending.Apply( page.original, &writes ) || writes.count != 3 || !writes.nearest ||
+		 writes.width != ( academy ? 1024 : 960 ) || writes.height != ( academy ? 768 : 720 ) ) {
+		return false;
+	}
+	writes				  = { };
+	page.video.fullscreen = 1;
+	return page.video.Apply( page.original, &writes ) && writes.count == 4 && writes.fullscreen == 1 &&
+		   writes.mode == -1 && writes.customWidth == 3840 && writes.customHeight == 2160;
+}
+
+static_assert( CheckVideoCommit( false, false ) && CheckVideoCommit( false, true ) );
+static_assert( CheckVideoCommit( true, false ) && CheckVideoCommit( true, true ) );
+
 static_assert( jkx::CharacterVoice( "sound/jk2/chars/kyle/02kyk004" ) );
 static_assert( jkx::CharacterVoice( "sound/jk3/chars/jaden_fmle/misc/hint1" ) );
 static_assert( jkx::CharacterVoice( "sound/jkx/chars/worker1/misc/anger1" ) );
