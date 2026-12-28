@@ -2,7 +2,17 @@
 
 The comparison pins openQ4 v0.16.0 (`a7de59782`) and JKX `127276944`. These are source and packaging observations. They provide no new retail implementation or gameplay credit.
 
-## Entry points and state
+## Separation checks
+
+**U1** (`28ff07787`). Run `python tools/jkx/ui/generate.py` to update JKX or add `--check` to detect drift. All 14 menus and 17 HUD documents match the intake, including control order, bindings, timelines and touch variants. The legacy wristcomm override is a direct copy. The JKX hub preserves the shipped layout. The stock hub and Awakening use the full upstream notice and safe-frame passes. Use the JKX entry point even where an inherited header names the upstream builder.
+
+**U2** (`5a16d31fa`). Run `python tools/tests/jkx_ui_origins.py --profile .tmp/jkx/test-profiles/charge-light --q4 "D:/games/steam/steamapps/common/Quake 4"` with the staged Windows dedicated server idle. The fixture starts two hidden processes in sequence and loads no map. With `fs_debug 2`, `touchFile` reports the opened path, length and stamp and the cache probe's length and stamp. Both matched the PK4 CRC and size calculation for JKX settings, subtitles and connection, and for the inherited title from pak0. A same-size loose connection page took priority with its own timestamp. The fixture uses exclusive creation and removes its own copy.
+
+**U3** (`fa44df3c6`). Stock UI scripts, documents and language tables match v0.16.0. The independent light-grid shader remains untouched. Verified the 48 existing localized budget and light-counter strings in the mod across 12 languages. Both generator orders passed cross-write checks. All three upstream builders passed `--check`. The unmodified upstream subtitle writer emits CRLF for a tracked LF source. Its normalized check passes. Restored the exact tag bytes after the write experiment. Use check mode for routine upstream validation.
+
+The LLVM Release stage passed `python tools/jkx/ui_baseline.py --phase separated --stage .install` (60 path checks) and all 208 retained model-scene assertions with the JKX documents and two upstream Awakening settings pages. The staged game module matched the linked module. Recheck the stock gate and split its JKX consumers in U6. Player-facing checks remain for U7.
+
+## Entry points and state at intake
 
 - `ui_retained` selects the retained engine interface. The JKX Classic choice is a separate `cg_hudStyle` decision. Retain both the legacy path with retained UI off and the Stock path with retained UI on. A JKX document can include a Stock layer even when its file comes from the mod. Never select a title solely from the document path.
 - Warm clangd 23.1.7 traced both `Session_CampaignOptions` calls to `idSessionLocal::HandleRetainedSettingsPageRequest` (initial state and row changes). `Session_menu.cpp` and `Session_local.h` mix general navigation, retained focus, JKX title, loadout and modal state. Preserve the settings hub, back stack and title selection when moving JKX actions. XL442 (`0faad196c`) changed both the Video 2 layout and its consumer.

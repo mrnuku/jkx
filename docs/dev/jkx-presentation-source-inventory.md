@@ -1,5 +1,9 @@
 # Outcast and JKX client presentation
 
+## U1–U3 document separation
+
+The [separation checks](jkx-ui-separation.md#separation-checks) supersede the U0 package observations for `presentation.menu-layout` and `presentation.menu-actions` across all four variants. JKX owns the generated layers, Q4 supplies layout primitives and virtual file lookup. Session policy still has mixed ownership. Package and parser checks do not qualify player input or change gameplay scores.
+
 ## U0 UI separation
 
 The [ownership inventory](jkx-ui-separation.md) traces the existing four-variant menu layouts and actions to their generators, packages and runtime consumers. The settings pair and connection gate remain open. No change to implementation scores or runtime qualification.

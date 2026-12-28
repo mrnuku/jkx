@@ -2506,14 +2506,14 @@ For each gate use the matching staged build in `.install`, existing isolated pro
 
 ### UI separation campaign
 
-**U0 complete · U1 next under JKX-R05.** Separate JKX presentation before the [completion campaign](#completion-campaign). Use the merged openQ4 tag `v0.16.0` (merge `8bef00b4c`) as the comparison point. At XL442 the delta includes 20 changed stock RmlUi documents, one added document, 16 changed and nine added UI scripts, and 14 changed retained runtime files. Audit the differences before restoring anything. These are intake counts, not a deletion list.
+**U0–U3 complete · U4 next under JKX-R05.** Separate JKX presentation before the [completion campaign](#completion-campaign). Use the merged openQ4 tag `v0.16.0` (merge `8bef00b4c`) as the comparison point. At XL442 the delta includes 20 changed stock RmlUi documents, one added document, 16 changed and nine added UI scripts, and 14 changed retained runtime files. The [separation checks](../jkx-ui-separation.md#separation-checks) cover generation, staging and lookup. The counts describe the intake.
 
 | Step | Work and exit check |
 |---|---|
-| U0 | [Ownership inventory](../jkx-ui-separation.md) complete. The 60 intake checks passed. Carry the stale settings pair into U1 and the ungated connection page into U6. |
-| U1 | Put JKX generation in `tools/jkx/ui/`. Derive only affected documents from upstream inputs with explicit JKX transformations. Run both generators in either order and confirm each leaves the other's output untouched. |
-| U2 | Publish JKX menus in `content/jkx/guis/menu/` and HUD documents in `content/jkx/guis/hud/`. Use the same virtual paths for overrides and keep JKX-only documents such as `connect.rui` in JKX. Verify actual file origins and content stamps for loose and packaged lookup. |
-| U3 | Restore inherited documents and generators byte-for-byte from the reviewed tag, including touch and Awakening outputs. Remove accidental JKX additions from stock packages. Confirm upstream regeneration is clean and produces no JKX dependencies. Preserve independent fixes in a separate reviewed change. |
+| U0 | [Ownership inventory](../jkx-ui-separation.md) complete. The 60 intake checks passed. U1 resolved the stale settings pair. The connection gate remains for U6. |
+| U1 | Complete. JKX generation lives in `tools/jkx/ui/`. Derive only affected documents from upstream inputs with explicit JKX transformations. Run both generators in either order and confirm each leaves the other's output untouched. |
+| U2 | Complete. Published JKX menus in `content/jkx/guis/menu/` and HUD documents in `content/jkx/guis/hud/`. Use the same virtual paths for overrides and keep JKX-only documents such as `connect.rui` in JKX. Verify actual file origins and content stamps for loose and packaged lookup. |
+| U3 | Complete. Restored inherited documents and generators byte-for-byte from the reviewed tag, including touch and Awakening outputs. Remove accidental JKX additions from stock packages. Confirm upstream regeneration is clean and produces no JKX dependencies. Preserve independent fixes in a separate reviewed change. |
 | U4 | Move JKX-specific session state, command policy, title and mode decisions out of generic menu code. Keep only the necessary engine handoff. Test Classic and Stock selection, title switches, modal return, focus, restart and disconnect without leaking settings. |
 | U5 | Review changes to retained parsing, input, layout, scrolling, motion and model scenes. Keep general capabilities opt-in with upstream defaults and isolated fixtures. Remove title predicates from generic widgets. Document standalone upstream candidates. |
 | U6 | Update manifests, build, staging, installer, fixtures and sourcemap consumers together. Verify clean and incremental packages, no duplicate declarations or packaged retail art, correct fallback for untouched pages and a gate that checks the connection document. |
