@@ -1,5 +1,13 @@
 # Outcast and JKX client presentation
 
+## U7 match and menu qualification
+
+On both titles, the retained picture resolver rejected an extra additive blend on materials that already define their own blend. The result was a white scrollbar track. Commit `cd55b4853` removed the duplicate request on 28 controls across six generated menus. The retained gate now checks static and bound controls. The reruns `u7live1798454725479626800` and `u7live1798454752619443100` showed the original track and thumb artwork on Host and Join without texture-load errors. From `nav_multiplayer`, use `openq4_retainedGui focus` and menu accept down/up on `play-create`, `host-back`, `play-join` and `arena-back`. Back restored focus to the invoking control in both games.
+
+Run `tools/tests/jkx_match_presentation.py --title both --x 3840 --force-presets --player-setup --unbaked` with the local Q4 root. The dedicated loopback runs under `.tmp/h26mp/h26_{jk2,jk3}_1798454216146435300` used three clients each. FFA Raven and FFA2 each matched 19 HUD samples across scoreboard suppression and return, 1.25 scale, Stock switching, follow, free spectator, return and reconnect. Player setup began on the name field with seven and eight controls respectively. Rank-six Force drafts cycled Custom → defender → blademaster → Custom. Commit `dcb2415af` corrects the Apply hit point. These arenas had no light grids. The normal harness still requires baked lighting.
+
+Loopback attempts `u7retryjk21798454525704270800` and `u7retryjk31798454546107683600` opened the corresponding retry field after a wrong password. Setting the corrected `jk.secret` state and accepting the retry button admitted the same client. This checked submission and server acceptance. Physical typing, OS focus changes and launching a server through Host were outside the check.
+
 ## U7 retained datapad
 
 The upstream HUD treats a mod-owned wristcomm as a complete legacy replacement. Moving the six widened objective fields into JKX exposed that rule. The game still advanced through the correct pages, but the stock objective panel covered the Classic artwork on both campaigns. [JKXRetainedDatapad](../../src/ui/jkx/Datapad.h "JKXRetainedDatapad") opts into the paired JKX RmlUi document when mounted. Legacy-only overrides, other mods, the Strogg wristcomm and the disabled retained path keep their existing behavior.

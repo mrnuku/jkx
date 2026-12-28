@@ -41,6 +41,18 @@ Classic controls and saber setup passed. The broader converted-art fixture stopp
 
 The Release client and dedicated builds passed. The staged game DLL matched the linked module. Checked all 31 generated documents, 60 package paths, 216 model scene checks, 192 scrollbar checks, 224 value schema checks and 38,593 value runtime checks. Behavior and presentation runtime passed. Seven affected translation units had no clangd errors. These checks cover source and fixtures. U7 owns visual and input checks in game.
 
+## U7 live qualification
+
+The staged Release runtime ran muted Vulkan at 1280×720 on the secondary monitor with isolated profiles. See [multiplayer results](jkx-presentation-source-inventory.md#u7-match-and-menu-qualification) and [campaign results](jkx-presentation-source-inventory.md#u7-retained-datapad). English Pit and Yavin1b reruns covered Stock (`classiccheck1798454576250720900`), Classic at 1.4 scale (`classiccheck1798454617781505300`) and Classic pages including Academy Moves (`classiccheck1798454647870325000`). Hungarian checks covered both styles. The native arena text and separate Force label exports supplied missing loose artwork declarations and labels without rebuilding maps.
+
+After the scrollbar fix, all five staging, package and model scene tests passed, as did generation, the separated baseline, converted artwork and the retained gate. The final staged and linked JKX modules matched SHA-256 `409e8b6d7b1c3ed561c969790fb770d55b3504738bee14fb5e2b3d08e4dcaf4e`. Earlier gameplay runs preceded the last menu regeneration. Upstream isolation used package and fixture checks only.
+
+### Retail comparison and XC handoff
+
+* The two retail SP `ui/main.menu` New buttons start at (115,115) and (36,212), both 130×24. The generated Classic pages preserve the retail rank rows and scale coordinates by 1.5. Academy’s first-game ring and rank transitions use 20 and 15 steps at 25 ms, with 10 preview steps at 15 ms. This compares authored timing with the generator, without measuring frame pacing.
+* Outcast SP keeps the steady low-armor tic. Academy SP uses the 400 ms low-armor clock. The MP variants use 100 and 400 ms respectively. Compare each retail `cgame/cg_draw` armor branch with `ClassicHudJK2.cpp` and `src/game/jkx/hud/Meter.h`. HUD origins are (0,400)/(560,400) for Outcast and (0,368)/(640,368) for Academy.
+* XC should compare Academy’s shrinking first-game ring (`menu_rotate_ring_b.tga`, CRC 00450d83) against the current reused `main_ring.tga` (a9affebb), and check Outcast’s missing `music/cairn_bay/impbasee_explore` menu cue. Both retail SP menus open quit confirmation on Escape. Embedded campaigns intentionally return to the host via `jkHide`. Preserve that distinction when reviewing cancellation.
+
 ## Entry points and state at intake
 
 - `ui_retained` selects the retained engine interface. The JKX Classic choice is a separate `cg_hudStyle` decision. Retain both the legacy path with retained UI off and the Stock path with retained UI on. A JKX document can include a Stock layer even when its file comes from the mod. Never select a title solely from the document path.
