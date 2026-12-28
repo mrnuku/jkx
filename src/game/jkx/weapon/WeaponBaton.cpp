@@ -2,6 +2,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "WeaponBaton.h"
+#include "WeaponPose.h"
 #include "../ai/AlertEvents.h"
 #include "WeaponFire.h"
 
@@ -59,15 +60,14 @@ stateResult_t jkxWeaponBaton::State_Raise( const stateParms_t &parms ) {
 																 : "sound/jk2/weapons/baton/idle.wav" ),
 									 SND_CHANNEL_BODY3, SSF_LOOPING, false, NULL );
 		PlayAnim( ANIMCHANNEL_ALL, "raise", parms.blendFrames );
-		// During a weapon change the command deadline owns readiness. Initial
-		// equip and other untimed raises still wait for the SDK animation.
-		return SRESULT_STAGE( owner->WeaponRaising( ) ? 2 : 1 );
+		return SRESULT_STAGE( jkx::WeaponRaiseStage( owner->WeaponRaising( ) ) );
 	}
-	if ( wsfl.lowerWeapon ) {
+	const jkx::weaponPoseStep_t step = jkx::WeaponRaiseStep( parms.stage, wsfl.lowerWeapon );
+	if ( step == jkx::weaponPoseStep_t::Lower ) {
 		SetState( "Lower", 0 );
 		return SRESULT_DONE;
 	}
-	if ( parms.stage == 2 ? !owner->WeaponRaising( ) : AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
+	if ( step == jkx::weaponPoseStep_t::CheckCommand ? !owner->WeaponRaising( ) : AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
 		SetState( "Idle", 0 );
 		return SRESULT_DONE;
 	}
@@ -75,28 +75,22 @@ stateResult_t jkxWeaponBaton::State_Raise( const stateParms_t &parms ) {
 }
 
 stateResult_t jkxWeaponBaton::State_Lower( const stateParms_t &parms ) {
-	// The requested slot can change back to this weapon during the drop.
-	if ( owner->WeaponRaising( ) ) {
+	const jkx::weaponPoseStep_t step =
+		jkx::WeaponLowerStep( parms.stage, owner->WeaponRaising( ), owner->WeaponDropping( ), wsfl.raiseWeapon );
+	if ( step == jkx::weaponPoseStep_t::Raise ) {
 		SetState( "Raise", parms.blendFrames );
 		return SRESULT_DONE;
 	}
-	if ( parms.stage == 0 ) {
+	if ( step == jkx::weaponPoseStep_t::PutAway ) {
 		shotAnimating = false;
 		SetStatus( WP_LOWERING );
 		StopSound( SND_CHANNEL_BODY3, false );
 		PlayAnim( ANIMCHANNEL_ALL, "putaway", parms.blendFrames );
 		return SRESULT_STAGE( 1 );
 	}
-	if ( parms.stage == 1 ) {
-		if ( !owner->WeaponDropping( ) && AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
-			SetStatus( WP_HOLSTERED );
-			return SRESULT_STAGE( 2 );
-		}
-		return SRESULT_WAIT;
-	}
-	if ( wsfl.raiseWeapon ) {
-		SetState( "Raise", parms.blendFrames );
-		return SRESULT_DONE;
+	if ( step == jkx::weaponPoseStep_t::CheckAnimation && AnimDone( ANIMCHANNEL_ALL, 0 ) ) {
+		SetStatus( WP_HOLSTERED );
+		return SRESULT_STAGE( 2 );
 	}
 	return SRESULT_WAIT;
 }

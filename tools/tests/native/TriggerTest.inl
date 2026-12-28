@@ -1,6 +1,13 @@
 // Copyright (C) 2026 JKX
 #include "src/game/jkx/weapon/TriggerPolicy.h"
 
+static_assert( jkx::ChargeUpdate( -1, 200, 201 ) == jkx::chargeUpdate_t::Ignore );
+static_assert( jkx::ChargeUpdate( 200, 170, 199 ) == jkx::chargeUpdate_t::Ignore );
+static_assert( jkx::ChargeUpdate( 200, -1, 199 ) == jkx::chargeUpdate_t::Ignore );
+static_assert( jkx::ChargeUpdate( 200, -1, 200 ) == jkx::chargeUpdate_t::Cancel );
+static_assert( jkx::ChargeUpdate( 200, 0, 200 ) == jkx::chargeUpdate_t::Accept );
+static_assert( jkx::ChargeUpdate( 200, 180, 201 ) == jkx::chargeUpdate_t::Accept );
+
 static_assert( jkx::BowcasterButton( true, true ) == jkx::chargeButton_t::PRIMARY );
 static_assert( jkx::BowcasterButton( false, true ) == jkx::chargeButton_t::ALT_FIRE );
 static_assert( jkx::BowcasterButton( false, false ) == jkx::chargeButton_t::NONE );

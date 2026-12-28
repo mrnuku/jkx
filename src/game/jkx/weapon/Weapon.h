@@ -1,6 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "WeaponFire.h"
 #pragma once
+#include "TriggerPolicy.h"
 
 class jkxWeapon : public rvWeapon {
 public:
@@ -35,12 +36,10 @@ public:
 	}
 
 	void ReconcileCharge( int start, int commandTime ) {
-		if ( weaponChargeTime < 0 || commandTime < weaponChargeTime ) {
-			return;
-		}
-		if ( start < 0 ) {
+		const jkx::chargeUpdate_t update = jkx::ChargeUpdate( weaponChargeTime, start, commandTime );
+		if ( update == jkx::chargeUpdate_t::Cancel ) {
 			CancelTrigger( );
-		} else {
+		} else if ( update == jkx::chargeUpdate_t::Accept ) {
 			weaponChargeTime = start;
 		}
 	}

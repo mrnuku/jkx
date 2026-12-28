@@ -3,6 +3,21 @@
 
 namespace jkx {
 
+enum class chargeUpdate_t {
+	Ignore,
+	Cancel,
+	Accept
+};
+
+// A snapshot can acknowledge an earlier command than the local trigger.
+// Only an acknowledged local charge may be cancelled or retimed.
+constexpr chargeUpdate_t ChargeUpdate( int localStart, int start, int commandTime ) {
+	if ( localStart < 0 || commandTime < localStart ) {
+		return chargeUpdate_t::Ignore;
+	}
+	return start < 0 ? chargeUpdate_t::Cancel : chargeUpdate_t::Accept;
+}
+
 enum class chargeButton_t {
 	NONE,
 	PRIMARY,
