@@ -2478,7 +2478,7 @@ static bool ReadCombatPoint( const entityView_t &entities, int index, int &count
 }
 
 static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &assets, uint64_t &work, const char *scene,
-								  campaignRunners_t &campaign, bool arenaUse = false );
+								  campaignRunners_t &campaign, bool arenaUse, int combatPointCount );
 
 static bool ArenaBrushInt( const entityView_t &entities, int i, const char *key, int &value );
 
@@ -6200,7 +6200,7 @@ bool campaignImport_t::LinkBehaviors( ) {
 			return false;
 		}
 	}
-	if ( !LinkWorldSpawnScript( entities, assets, work, sceneStem, runners ) ) {
+	if ( !LinkWorldSpawnScript( entities, assets, work, sceneStem, runners, false, combatPointCount ) ) {
 		common->Warning( "jkxQ3Convert: %s worldspawn script failed after %d runners", sceneStem,
 						 runners.entries.Num( ) );
 		return false;
@@ -6866,7 +6866,7 @@ static bool LinkCampaignEntityScripts( const bspView_t &bsp, assetSet_t &assets,
 }
 
 static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &assets, uint64_t &work, const char *scene,
-								  campaignRunners_t &campaign, bool arenaUse ) {
+								  campaignRunners_t &campaign, bool arenaUse, int combatPointCount ) {
 	// G_SpawnEntitiesFromString gives worldspawn's program its own one-shot
 	// runner after ordinary entities. The world itself never joins ICARUS.
 	char callback[ 512 ];
@@ -6879,7 +6879,10 @@ static bool LinkWorldSpawnScript( const entityView_t &entities, assetSet_t &asse
 	mapScriptRunner_t runner = { };
 	runner.count			 = 1;
 	runner.worldSpawn		 = true;
-	if ( campaign.entries.Num( ) >= ( outputNamespace.academy ? 4096 : RUNNER_LIMIT ) ||
+	// Outcast combat points have their own budget, even though they share
+	// the output list with script receivers. Match the callback admission check.
+	if ( ( outputNamespace.academy ? campaign.entries.Num( ) >= 4096
+								   : campaign.entries.Num( ) - combatPointCount >= RUNNER_LIMIT ) ||
 		 !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
 		common->Warning( "jkxQ3Convert: cannot bind world spawnscript '%s' in %s", callback, scene );
 		return false;
@@ -7997,7 +8000,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		campaign.refreshSkips	= true;
 		campaign.installedSkips = *bindings;
 	}
-	return LinkWorldSpawnScript( entities, assets, work, scene, campaign, multiplayer ) &&
+	return LinkWorldSpawnScript( entities, assets, work, scene, campaign, multiplayer, combatPointCount ) &&
 		   LinkCampaignSkips( assets, work, campaign, scene );
 }
 
