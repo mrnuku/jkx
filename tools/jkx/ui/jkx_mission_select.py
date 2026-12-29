@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import build_retained_screens as ui
-from remastered_hud_base import BOUND_TEXT, HudDocument, S, num, op, play, tr, u
+from remastered_hud_base import BOUND_TEXT, HudDocument, NOT, S, num, op, play, sel, tr, u
 
 
 def _mission_document(ident: str, build_layers) -> dict:
@@ -56,7 +56,9 @@ def _mission_document(ident: str, build_layers) -> dict:
         doc.bind(name + ".image", name, "image", S(doc.string(name + "_image")))
         return ui.picture(name, "", props, fit="fill")
 
-    layers = build_layers(slot)
+    foreground = S(doc.boolean("foreground"))
+    layers = [ui.group("mission-base", {**ui.FULL, "display": ui.keyword("block")}, build_layers(slot))]
+    doc.show("mission-base", NOT(foreground))
     layers.extend((slot("scanlines"), slot("failure", 12.8), slot("pointer")))
     # Standalone retained documents enter through onInit, without a HUD peer.
     doc.on("onInit", *doc.joins)
@@ -66,6 +68,7 @@ def _mission_document(ident: str, build_layers) -> dict:
         "overflow": ui.keyword("hidden"), "display": ui.keyword("block"),
     }, layers)
     root = ui.group("mission-root", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1])}, [canvas])
+    doc.bind("mission.backdrop", "mission-root", "background-color", [0, 0, 0, sel(foreground, 0, 1)])
     return doc.build(root, {"canvas": {"height": u(480), "minWidth": u(640)}})
 
 

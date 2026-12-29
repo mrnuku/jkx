@@ -35,6 +35,27 @@ def damage():
     return _screen(doc, [sprite])
 
 
+def flash():
+    # Keep the additive combat materials and their stages. The white
+    # flash covers the current view only, excluding any view border.
+    doc = HudDocument("jkx.status_flash")
+    clash = S(doc.boolean("clash"))
+    burst = ui.picture("burst", "q4-decl/jkx/effects/white_flash", rect(0, 0, 1, 1), fit="fill")
+    glow = ui.picture("glow", "q4-decl/jkx/saber/clash_flash", rect(0, 0, 1, 1), fit="fill")
+    for node in (burst, glow):
+        node["properties"]["display"] = ui.keyword("none")
+    burst["properties"]["image-color"] = ui.colour([1, 1, 1, 1])
+    glow["properties"]["image-color"] = ui.colour([.8, .8, .8, 1])
+    doc.show("burst", op("!", clash))
+    doc.show("glow", clash)
+    doc.bind("burst.rgb", "burst", "image-color", [S(doc.number(c)) for c in ("red", "green", "blue")] + [1])
+    for prop in ("left", "top", "width", "height"):
+        doc.bind("burst." + prop, "burst", prop, op("*", u(1), S(doc.number(prop))))
+    radius = op("*", .5, S(doc.number("size")))
+    _position(doc, "glow", S(doc.number("x")), S(doc.number("y")), radius, radius)
+    return _screen(doc, [burst, glow])
+
+
 def lock():
     doc = HudDocument("jkx.status_lock")
     radius = S(doc.number("size"))

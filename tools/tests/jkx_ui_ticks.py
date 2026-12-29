@@ -9,6 +9,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/jkx/ui"), str(ROOT / "tools/ui")]
 import build_retained_screens as ui
+import status_messages
+import status_optics
+import status_target
 import status_view
 from status_selector import document as selector_document
 from ticks import loading_bar, loading_stage, tick_width
@@ -21,7 +24,7 @@ def evaluate(expr, value):
         return value
     if "state" in expr:
         return value[expr["state"]]
-    ops = {"/": operator.truediv, "<": operator.lt, "!": operator.not_, "&&": operator.and_, "!=": operator.ne, ">=": operator.ge,
+    ops = {"==": operator.eq, "/": operator.truediv, "<": operator.lt, "!": operator.not_, "&&": operator.and_, "!=": operator.ne, ">=": operator.ge,
            "-": operator.sub, "+": operator.add, "*": operator.mul, ">": operator.gt, "floor": math.floor,
            "select": lambda test, a, b: a if test else b, "clamp": lambda v, lo, hi: min(hi, max(lo, v))}
     return ops[expr["op"]](*(evaluate(arg, value) for arg in expr["args"]))
@@ -76,6 +79,24 @@ class ProjectedFeedback(unittest.TestCase):
         return {b["id"]: ([evaluate(entry, values) for entry in b["value"]]
                           if isinstance(b["value"], list) else evaluate(b["value"], values))
                 for b in page["bindings"]}
+
+    def test_projection_and_camera(self):
+        def read(page, key, **state):
+            return evaluate(next(b["value"] for b in page["bindings"] if b["id"] == key), state)
+
+        for academy, title in ((False, "jk2"), (True, "jk3")):
+            self.assertEqual(read(status_optics.document(), "window.art", academy=academy),
+                             f"q4-decl/{title}/classic/zoomwindow")
+        target = status_target.document()
+        self.assertEqual(read(target, "reticle.show", reticle=""), "none")
+        self.assertEqual(read(target, "reticle.left", x=320, width=32), 47.5)
+        self.assertAlmostEqual(read(target, "reticle.top", y=240, height=48), 45)
+        flash = status_view.flash()
+        self.assertEqual(read(flash, "glow.left", x=320, size=40), 450)
+        self.assertEqual(read(flash, "glow.show", clash=False), "none")
+        camera = status_messages.document()
+        for phase, display in (("bars", "block"), ("center", "none")):
+            self.assertEqual(read(camera, "barBottom.show", phase=phase), display)
 
     def test_lock(self):
         for count in range(9):

@@ -8,6 +8,9 @@ import status_selector
 import status_campaign
 import status_vehicle
 import status_view
+import status_optics
+import status_target
+import status_messages
 import status_academy
 import status_outcast
 import build_retained_screens as ui
@@ -243,6 +246,11 @@ def objectives_document(*, strogg: bool) -> dict:
 
 
 JKX_DOCUMENTS = {
+    "status_optics.rui": status_optics.document,
+    "status_target.rui": status_target.document,
+    "status_sight.rui": status_target.sight_document,
+    "status_messages.rui": status_messages.document,
+    "status_flash.rui": status_view.flash,
     "pad_academy.rui": pad_academy.document,
     "status_vehicle.rui": status_vehicle.document,
     "status_lock.rui": status_view.lock,
