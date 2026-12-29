@@ -207,8 +207,10 @@ static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t
 			drop = i;
 		}
 	}
-	const int x = ( drop + 1 ) % 3;
-	const int y = ( drop + 2 ) % 3;
+	const int x			= ( drop + 1 ) % 3;
+	const int y			= ( drop + 2 ) % 3;
+	int		  supported = 0;
+	bool	  aligned	= true;
 	for ( int i = 0; i < count; ++i ) {
 		bspVertex_t vertex;
 		if ( !bsp.ReadVertex( surface.firstVertex + i, vertex ) ) {
@@ -216,15 +218,27 @@ static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t
 		}
 		v[ i ].xyz.Set( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
 		v[ i ].st.Set( vertex.st[ 0 ], vertex.st[ 1 ] );
-		onPlane[ i ] = idMath::Fabs( normal * v[ i ].xyz - side.plane.distance ) <= planeTolerance;
-		if ( !onPlane[ i ] && ( surface.type != MST_PLANAR || !side.source.surface ||
-								idMath::Fabs( normal * v[ i ].xyz - side.plane.distance ) > 0.25f ) ) {
+		const float offset = idMath::Fabs( normal * v[ i ].xyz - side.plane.distance );
+		onPlane[ i ]	   = offset <= planeTolerance;
+		supported += onPlane[ i ];
+		aligned &= normal * idVec3( vertex.normal[ 0 ], vertex.normal[ 1 ], vertex.normal[ 2 ] ) >= 0.99999f;
+		if ( !onPlane[ i ] && ( surface.type != MST_PLANAR || side.source.surface <= 0 ||
+								surface.shader != side.source.shader || offset > 0.5f ) ) {
 			return false;
 		}
 		corner[ i ] = true;
 	}
 	for ( int i = 0; i < count; ++i ) {
-		if ( !onPlane[ i ] && !RecoverBrushEdge( bsp, surface, v, onPlane, i, settings, report ) ) {
+		if ( onPlane[ i ] || RecoverBrushEdge( bsp, surface, v, onPlane, i, settings, report ) ) {
+			continue;
+		}
+		// Raven can weld a corner shared by multiple faces, not just a
+		// T-junction. Its original axial ST survives. Require a direct
+		// link, matching normals and independent support on the plane.
+		// The fit below must still reproduce every vertex's texture UV.
+		bspSurface_t linked;
+		if ( report.error != MAP_OK || !aligned || supported < 2 || !bsp.ReadSurface( side.source.surface, linked ) ||
+			 linked.firstVertex != surface.firstVertex || linked.firstIndex != surface.firstIndex ) {
 			return false;
 		}
 	}
