@@ -233,6 +233,75 @@ static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t
 	return false;
 }
 
+static axialBrushVertex_t TerrainVertex( const bspVertex_t &v ) {
+	return { idVec3( v.xyz[ 0 ], v.xyz[ 1 ], v.xyz[ 2 ] ), idVec2( v.st[ 0 ], v.st[ 1 ] ) };
+}
+
+// A snapped T-junction can split one terrain face into a large triangle
+// and a thin wedge. Recover the original corner across their shared edge
+// only when the inserted vertex interpolates both position and texture.
+static bool RecoverTerrainCorner( const bspView_t &bsp, const bspSurface_t &surface, const idVec3 &normal,
+								  float distance, float tolerance, const int indices[ 3 ], bspVertex_t points[ 3 ],
+								  int split, bool blend, const mapSettings_t &settings, mapReport_t &report ) {
+	const axialBrushVertex_t inserted = TerrainVertex( points[ split ] );
+	if ( idMath::Fabs( normal * inserted.xyz - distance ) > 0.25f ) {
+		return false;
+	}
+	if ( uint64_t( surface.indexCount ) > settings.geometry.limits.maximumReferences - report.references ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_WORK_LIMIT;
+		return false;
+	}
+	report.references += surface.indexCount;
+	for ( int i = 0; i + 2 < surface.indexCount; i += 3 ) {
+		int tri[ 3 ];
+		for ( int j = 0; j < 3; ++j ) {
+			if ( !bsp.ReadIndex( surface.firstIndex + i + j, tri[ j ] ) || tri[ j ] < 0 ||
+				 tri[ j ] >= surface.vertexCount ) {
+				return false;
+			}
+		}
+		for ( int j = 0; j < 3; ++j ) {
+			if ( tri[ j ] != indices[ split ] ) {
+				continue;
+			}
+			for ( int step = 1; step <= 2; ++step ) {
+				if ( tri[ ( j + 3 - step ) % 3 ] != indices[ ( split + step ) % 3 ] ) {
+					continue;
+				}
+				const int	opposite = ( split + 3 - step ) % 3;
+				bspVertex_t endpoint;
+				if ( !bsp.ReadVertex( surface.firstVertex + tri[ ( j + step ) % 3 ], endpoint ) ) {
+					return false;
+				}
+				const axialBrushVertex_t corner = TerrainVertex( endpoint );
+				float					 fraction;
+				if ( idMath::Fabs( normal * corner.xyz - distance ) > tolerance ||
+					 !BrushEdgeFraction( corner, TerrainVertex( points[ opposite ] ), inserted, fraction ) ) {
+					continue;
+				}
+				const idVec3 a		= TerrainVertex( points[ ( split + 2 ) % 3 ] ).xyz - corner.xyz;
+				const idVec3 b		= TerrainVertex( points[ ( split + 1 ) % 3 ] ).xyz - corner.xyz;
+				const idVec3 face	= a.Cross( b );
+				const float	 facing = face * normal;
+				if ( facing <= 0 || facing * facing * 1.01f < face.LengthSqr( ) ) {
+					continue;
+				}
+				if ( blend ) {
+					const float alpha = endpoint.color[ 0 ][ 3 ];
+					if ( idMath::Fabs( alpha + fraction * ( points[ opposite ].color[ 0 ][ 3 ] - alpha ) -
+									   points[ split ].color[ 0 ][ 3 ] ) > 1.0f ) {
+						continue;
+					}
+				}
+				points[ split ] = endpoint;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 // Recover the brushDef3 affine texture projection from the linked draw surface.
 // Use the map reader's own tangent basis, including its convention at axial poles.
 static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &side, const bspSurface_t &surface,
@@ -266,8 +335,9 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 		}
 		idVec2		xy[ 3 ];
 		bspVertex_t points[ 3 ];
+		int			indices[ 3 ];
 		for ( int j = 0; j < 3; ++j ) {
-			int index;
+			int &index = indices[ j ];
 			if ( !bsp.ReadIndex( surface.firstIndex + i + j, index ) ||
 				 !bsp.ReadVertex( surface.firstVertex + index, points[ j ] ) ) {
 				return false;
@@ -315,18 +385,36 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 		} else if ( terrain != NULL ) {
 			idVec3 center  = vec3_origin;
 			int	   onPlane = 0;
+			int	   split   = -1;
 			for ( int j = 0; j < 3; ++j ) {
 				const idVec3 point( points[ j ].xyz[ 0 ], points[ j ].xyz[ 1 ], points[ j ].xyz[ 2 ] );
 				if ( idMath::Fabs( normal * point - side.plane.distance ) <= planeTolerance ) {
 					++onPlane;
+				} else {
+					split = j;
 				}
 				center += point;
 			}
 			center /= 3.0f;
 			// A welded corner may drift off the original plane. Require a matching
 			// edge and the triangle centroid on the side, not just a shared edge.
-			if ( onPlane < 2 || idMath::Fabs( normal * center - side.plane.distance ) > planeTolerance ) {
+			if ( onPlane < 2 ) {
 				continue;
+			}
+			if ( idMath::Fabs( normal * center - side.plane.distance ) > planeTolerance ) {
+				if ( split < 0 || !side.source.surface || surface.type != MST_TRIANGLE_SOUP ||
+					 !RecoverTerrainCorner( bsp, surface, normal, side.plane.distance, planeTolerance, indices, points,
+											split, blendPlane != NULL, settings, report ) ) {
+					if ( report.error != MAP_OK ) {
+						return false;
+					}
+					continue;
+				}
+				const idVec3 corner = TerrainVertex( points[ split ] ).xyz;
+				xy[ split ].Set( axes[ 0 ].ToVec3( ) * corner, axes[ 1 ].ToVec3( ) * corner );
+				center = ( corner + TerrainVertex( points[ ( split + 1 ) % 3 ] ).xyz +
+						   TerrainVertex( points[ ( split + 2 ) % 3 ] ).xyz ) /
+						 3.0f;
 			}
 			bool matches = true;
 			if ( uint64_t( terrain->sides.Num( ) ) > settings.geometry.limits.maximumReferences - report.references ) {
