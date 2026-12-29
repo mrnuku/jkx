@@ -1265,7 +1265,8 @@ static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *
 	return true;
 }
 
-static bool MissingIcarusSample( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ] ) {
+static bool MissingIcarusSample( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
+								 bool report = true ) {
 	char normalized[ 512 ];
 	if ( mode == ICARUS_SOUND_LOOP || mode == ICARUS_SOUND_ARENA || !archiveView_t::Normalize( sample, normalized ) ||
 		 idStr::Cmpn( normalized, "sound/", 6 ) || !normalized[ 6 ] ) {
@@ -1274,7 +1275,9 @@ static bool MissingIcarusSample( const char *sample, int offset, icarusSoundMode
 	// Both SP games complete TID_CHAN_VOICE when VoiceVolume is zero.
 	// SP one-shots complete without playback when the sample is absent.
 	path[ 0 ] = '\0';
-	common->Warning( "jkxQ3Convert: missing retail ICARUS sample '%s' at byte %d", sample, offset );
+	if ( report ) {
+		common->Warning( "jkxQ3Convert: missing retail ICARUS sample '%s' at byte %d", sample, offset );
+	}
 	return true;
 }
 
@@ -1294,6 +1297,8 @@ static bool CollectCampaignScriptSound( const char *sample, int offset, icarusSo
 	return !ResolveIcarusSound( static_cast<campaignSoundContext_t *>( context )->assets, sample, reference ) &&
 		   MissingIcarusSample( sample, offset, mode, path );
 }
+
+#include "Q3IcarusLibrary.inl"
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
 	out[ 0 ]					= '\0';
@@ -5872,10 +5877,9 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 		difficultyRunner && ReadTimedUseCycle( script, scene.entities, index, scene.work, scene.translated, result );
 	if ( !translatedCallback ) {
 		scene.translated.Clear( false );
-		translatedCallback = WriteIcarusScriptWithRuns(
-			script, path.c_str( ), stem, &scene.translated, result, failurePath, scene.work, LoadCampaignIcarusRun,
-			&runContext, CollectCampaignScriptSound, &soundContext, false, false, false, &scene.runners.motions,
-			&scene.runners.behaviorPrograms, &scene.runners.behaviorSources, scene.runners.declarationsWritten );
+		translatedCallback = CampaignLibrary( scene.assets )
+								 .Bind( path, stem, scriptRole_t::Run, runContext, scene.runners, soundContext,
+										scene.translated, result, failurePath, false );
 		linkedCallback = translatedCallback;
 	}
 	if ( !translatedCallback ) {
@@ -5897,13 +5901,16 @@ campaignStep_t campaignReader_t::ReadCallbackSkip( const char *skipSource, mapSc
 	idList<unsigned char> skipBytes;
 	icarusView_t		  skipScript;
 	icarusTranslation_t	  skipResult = { };
+	char				  failurePath[ 512 ] = { };
+	campaignRunContext_t  context			 = { scene.assets, scene.work };
 	char				  skipStem[ 32 ];
 	idStr::snPrintf( skipStem, sizeof( skipStem ), "skip_runner_%d", index );
 	if ( !CanonicalIcarusPath( source, skipPath ) || !scene.assets.Find( skipPath, skipReference ) ||
 		 !scene.assets.Read( skipReference, skipBytes, 16384 ) ||
 		 !skipScript.Open( skipBytes.Ptr( ), skipBytes.Num( ) ) || skipScript.Count( ) > 64 ||
-		 !WriteIcarusScript( skipScript, skipStem, &skipTranslated, skipResult, CollectCampaignScriptSound,
-							 &soundContext ) ) {
+		 !CampaignLibrary( scene.assets )
+			  .Bind( skipPath, skipStem, scriptRole_t::Run, context, scene.runners, soundContext, skipTranslated,
+					 skipResult, failurePath, true ) ) {
 		scene.runners.sounds.SetNum( firstSound );
 		common->Warning( "jkxQ3Convert: deferred runner %d: skip '%s' unavailable (opcode %u at byte %d)", index,
 						 source, skipResult.opcode, skipResult.offset );
@@ -6637,12 +6644,13 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 	const int			   firstSound  = campaign.sounds.Num( );
 	const int			   firstMotion = campaign.motions.Num( );
 	campaignSoundContext_t sound	   = { context.assets, scene, campaign.sounds };
-	if ( !WriteIcarusScriptWithRuns(
-			 script, runner.sourceScript, stem, &translated, result, failurePath, context.work, LoadCampaignIcarusRun,
-			 &context, CollectCampaignScriptSound, &sound, !context.arenaUse && role && !idStr::Icmp( role, "spawn" ),
-			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse,
-			 !context.arenaUse ? &campaign.motions : NULL, &campaign.behaviorPrograms, &campaign.behaviorSources,
-			 campaign.declarationsWritten ) ) {
+	const scriptRole_t entry = context.arenaUse						   ? scriptRole_t::Arena
+							   : role && !idStr::Icmp( role, "spawn" ) ? scriptRole_t::Spawn
+							   : role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush ? scriptRole_t::Prop
+																									: scriptRole_t::Run;
+	if ( !CampaignLibrary( context.assets )
+			  .Bind( runner.sourceScript, stem, entry, context, campaign, sound, translated, result, failurePath,
+					 false ) ) {
 		campaign.sounds.SetNum( firstSound );
 		campaign.motions.SetNum( firstMotion );
 		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,

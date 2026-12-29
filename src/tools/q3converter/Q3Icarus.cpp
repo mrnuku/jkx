@@ -6157,7 +6157,7 @@ bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] ) {
 }
 
 // These guarded events belong to the map script, not each RUN or actor callback.
-static bool WriteIcarusDeclarations( idFile *file, icarusTranslation_t &result ) {
+bool WriteIcarusDeclarations( idFile *file, icarusTranslation_t &result ) {
 	if ( !ScriptWrite(
 			 file,
 			 "#ifndef JKX_NATIVE_TASK_GROUPS\n#define JKX_NATIVE_TASK_GROUPS\n"

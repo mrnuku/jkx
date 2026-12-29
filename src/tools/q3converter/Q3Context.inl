@@ -38,6 +38,7 @@ struct outputNamespace_t {
 static outputNamespace_t outputNamespace;
 
 struct sceneMedia_t;
+class icarusLibrary_t;
 
 struct boundItem_t {
 	idStr member;
@@ -48,6 +49,7 @@ struct conversionContext_t {
 	outputNamespace_t &output = outputNamespace;
 	bspSettings_t	   limits;
 	sourceIndex_t	   index;
+	idAutoPtr<icarusLibrary_t> scripts;
 	conversionContext_t *recipe		   = NULL;
 	sceneMedia_t		*media		   = NULL;
 	campaignOutput_t	*installedOutput = NULL;

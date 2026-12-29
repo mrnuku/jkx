@@ -148,6 +148,8 @@ int AcademyMissionId( const char *key, bool failure );
 bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] );
 bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure );
 
+bool WriteIcarusDeclarations( idFile *file, icarusTranslation_t &result );
+
 // A null file checks the same translation rules without emitting output.
 enum icarusSoundMode_t {
 	ICARUS_SOUND_DEFAULT,
