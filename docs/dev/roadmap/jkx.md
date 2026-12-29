@@ -6,6 +6,24 @@ schema 6 and edits through the warm resolverator workspace.
 
 This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
 
+## ICARUS campaign
+
+| Stage | Acceptance |
+|---|---|
+| I0 | Baseline recorded. Audit all winning PK3 programs separately from the map survey. |
+| I1 | Implement missing operands and runtime actions. Recheck all 84 first failures on 16 Academy maps and follow newly exposed failures. |
+| I2 | Build reusable programs from the title's effective PK3 inventory. Bind only scene-dependent references, actor roles and resources during BSP export. Check loose and packed consumers. |
+| I3 | Discover callbacks for both titles. Account for 25 missing script references and nine missing audio samples against the actual retail paths and playback rules. Keep genuine absences visible. |
+| I4 | Load every scripted retail map in the staged runtime. Record script compilation, entry into gameplay and observed behavior separately. |
+| I5 | Reconcile the affected sourcemap decisions, report retained dependencies and publish qualification evidence. |
+
+The initial archive audit read 1,356 Outcast programs (33,776 instructions)
+and 1,011 Academy programs (25,987 instructions) without malformed inputs.
+Standalone translation succeeded for 1,215 and 954 respectively. These counts
+include programs outside the surveyed scenes. The original 102-map export
+produced only two Outcast and 36 Academy script sidecars, including two Siege
+maps. Derive the load list again after callback discovery.
+
 ## Retail map export campaign
 
 E0–E5 completed on Windows with the [integrated export results](../jkx-map-survey.md#integrated-loose-export).
