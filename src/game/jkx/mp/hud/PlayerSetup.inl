@@ -2,112 +2,56 @@
 #include "../../hud/MenuPaint.h"
 #include "../SetupLayout.h"
 
-// Keep list cells, borders and animated materials in item order.
-static void SetupPictureMP( const jkx::playerSetupMP_t &setup, const char *name, const idVec4 &rect,
-							const idVec4 &color ) {
-	if ( !*name || rect.z <= 0 || rect.w <= 0 ) {
-		return;
+// A single-stage portrait can use its image directly. Animated controls,
+// tint choices and UI_EFFECTS need the complete material.
+static idStr SetupPictureMP( const char *name ) {
+	if ( !*name || !idStr::Cmp( name, "_white" ) ) {
+		return "";
 	}
-	const bool solid = !idStr::Cmp( name, "_white" );
-	idStr	   source;
-	if ( !solid ) {
-		const idMaterial *image = declManager->FindMaterial( name, false );
-		if ( !image || image->GetState( ) == DS_DEFAULTED )
-			return;
-		if ( image->GetNumStages( ) > 1 ) {
-			source = va( "q4-decl/%s", name );
-		} else {
-			const char *texture = image->ImageName( );
-			if ( !texture || !*texture || !idStr::Icmp( texture, "_scratch" ) )
-				return;
-			source = texture;
-		}
+	const idMaterial *image = declManager->FindMaterial( name, false );
+	if ( !image || image->GetState( ) == DS_DEFAULTED ) {
+		return "";
 	}
-	if ( setup.layers >= 64 ) {
-		if ( setup.layers == 64 ) {
-			gameLocal.Warning( "Player setup exceeded 64 retained layers" );
-		}
-		setup.layers++;
-		return;
+	if ( image->GetNumStages( ) > 1 ) {
+		return va( "q4-decl/%s", name );
 	}
-	const idStr slot = va( "layer%d_", setup.layers++ );
-	setup.document->SetStateBool( slot + "solid", solid );
-	if ( !solid )
-		setup.document->SetStateString( slot + "image", source );
-	setup.document->SetStateBool( slot + "visible", true );
-	const char *const axes[]	 = { "x", "y", "w", "h" };
-	const char *const channels[] = { "r", "g", "b", "a" };
-	for ( int i = 0; i < 4; ++i ) {
-		setup.document->SetStateFloat( slot + axes[ i ], rect[ i ] );
-		setup.document->SetStateFloat( slot + channels[ i ], color[ i ] );
-	}
+	const char *texture = image->ImageName( );
+	return texture && *texture && idStr::Icmp( texture, "_scratch" ) ? texture : "";
 }
 
-static void SetupPanelMP( const jkx::playerSetupMP_t &setup, float x, float y, float width, float height,
-						  const idVec4 &color ) {
-	SetupPictureMP( setup, "_white", idVec4( x, y, width, height ), color );
-}
-
-static void SetupListBar( const jkx::playerSetupMP_t &setup, const char *role, const idVec4 &rect, int thumb,
-						  bool vertical = false ) {
-	// FEEDER_Q3HEADS shifts the vertical art two pixels left. Its authored
-	// hit rectangles still start at the outer 16 units of the list.
-	const idStr slot = idStr( role ) + "_";
-	setup.document->SetStateBool( slot + "visible", true );
-	setup.document->SetStateFloat( slot + "x", vertical ? rect.x + rect.z - 19 : rect.x );
-	setup.document->SetStateFloat( slot + "y", vertical ? rect.y : rect.y + rect.w - 17 );
-	setup.document->SetStateFloat( slot + "extent", vertical ? rect.w : rect.z );
-	setup.document->SetStateInt( slot + "thumb", thumb );
+static void SetupListBar( const jkx::playerSetupMP_t &setup, const char *role, int thumb, int first, int count,
+						  int selected, bool focused ) {
+	const idStr list = idStr( role ) + "_";
+	setup.document->SetStateBool( list + "visible", true );
+	setup.document->SetStateInt( list + "thumb", thumb );
+	setup.document->SetStateInt( list + "count", count );
+	setup.document->SetStateInt( list + "selected", selected - first );
+	setup.document->SetStateBool( list + "focused", focused );
 }
 
 #include "../../jk3/hud/CharacterMenu.inl"
 
-static void SetupScrollPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, const jkx::forceMenu_t &menu ) {
+static void SetupHeadsPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, const jkx::forceMenu_t &menu,
+							   bool focus ) {
 	const bool				   academy = menu.academy;
 	const jkx::setupScrollMP_t scroll  = setup.Scroll( academy, rect );
 	const int				   pointer = academy ? int( menu.mouseY - rect.y ) : int( menu.mouseX - rect.x );
 	const int				   thumb   = scroll.DrawThumb( pointer, setup.dragging && !setup.repeat.step );
-	SetupListBar( setup, academy ? "heads3" : "heads2", rect, thumb, academy );
-}
-
-static void SetupHeadsPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, const jkx::forceMenu_t &menu,
-							   bool focus ) {
-	const idVec4 border = focus ? colorRed : setup.page->GetVec4( "headlist_bordercolor", ".5 .5 .5 1" );
-	SetupPanelMP( setup, rect.x, rect.y, rect.z, rect.w, border );
-	SetupPanelMP( setup, rect.x + 1, rect.y + 1, rect.z - 2, rect.w - 2, colorBlack );
-	SetupScrollPaintMP( setup, rect, menu );
-	for ( int i = 0; i < ( menu.academy ? 18 : 6 ) && setup.first + i < setup.heads.Num( ); ++i ) {
-		const float x		 = rect.x + ( i % 6 ) * 64;
-		const float y		 = rect.y + ( i / 6 ) * 64;
-		const bool	selected = setup.first + i == setup.selected;
-		if ( selected ) {
-			SetupPanelMP( setup, x + 1, y + 1, 63, 63, border );
-		}
-		SetupPictureMP( setup, setup.Head( setup.first + i, true ), idVec4( x + 2, y + 2, 62, 62 ), colorWhite );
+	const int				   count   = idMath::ClampInt( 0, academy ? 18 : 6, setup.heads.Num( ) - setup.first );
+	const char				  *role	   = academy ? "heads3" : "heads2";
+	SetupListBar( setup, role, thumb, setup.first, count, setup.selected, focus );
+	for ( int i = 0; i < count; ++i ) {
+		const idStr source = SetupPictureMP( setup.Head( setup.first + i, true ) );
+		setup.document->SetStateString( va( "%s_icon%d", role, i ), source );
 	}
 }
 
-static void SetupBorderMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, float width, const idVec4 &color ) {
-	// WINDOW_STYLE_EMPTY still paints WINDOW_BORDER_FULL. The Academy
-	// model, Force and saber frames have no fill behind the outline.
-	if ( width <= 0 || color.w <= 0 || rect.z < 2 * width || rect.w < 2 * width ) {
-		return;
-	}
-	SetupPanelMP( setup, rect.x, rect.y, rect.z, width, color );
-	SetupPanelMP( setup, rect.x, rect.y + rect.w - width, rect.z, width, color );
-	SetupPanelMP( setup, rect.x, rect.y + width, width, rect.w - 2 * width, color );
-	SetupPanelMP( setup, rect.x + rect.z - width, rect.y + width, width, rect.w - 2 * width, color );
-}
-
-// UI_EFFECTS uses three stages including a screen blend. Sampling only
-// the first image in the retained panel would drop both glow layers.
-static void SetupEffectMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu, const idVec4 &rect,
-						   const idVec4 &fore ) {
+static idStr SetupEffectMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu ) {
 	int color = idMath::ClampInt( 0, 5, cvarSystem->GetCVarInteger( "color1" ) );
 	if ( menu.teams && !gameLocal.GetLocalPlayer( )->spectating ) {
 		color = gameLocal.GetLocalPlayer( )->team == TEAM_MARINE ? 0 : 4;
 	}
-	SetupPictureMP( setup, setup.page->GetString( va( "saber%d", color ) ), rect, fore );
+	return SetupPictureMP( setup.page->GetString( va( "saber%d", color ) ) );
 }
 
 static void SetupLabelMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu, const idStr &item,

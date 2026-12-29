@@ -8,66 +8,192 @@ import build_retained_screens as ui
 from remastered_hud_base import HudDocument, S, op
 
 
-def _setup_scrollbar(doc, role, title, vertical=False):
+def _rect(x, y, w, h):
+    return ui.absolute(*(ui.length(value * 100 / extent, "%") for value, extent in
+                         zip((x, y, w, h), (640, 480, 640, 480))))
+
+
+def _shown(doc, key, props, condition):
+    doc.show(key, condition)
+    return {**props, "display": ui.keyword("none")}
+
+
+def _setup_scrollbar(doc, role, title, bounds, vertical=False):
     from scrollbar import ARROWS, menu_paths
 
-    # Keep one semantic control per list, independent of portrait count.
-    prefix = role + "_"
+    # FEEDER_Q3HEADS shifts the vertical rail two pixels left of its hit area.
+    left, top, width, height = bounds
+    x = left + width - 19 if vertical else left
+    y = top if vertical else top + height - 17
+    extent = height if vertical else width
     bank = "saber_menu" if title == "jk3" else "player_setup"
     start, stop = ARROWS[:2] if vertical else ARROWS[2:]
-    extent = S(doc.number(prefix + "extent"))
-    # Hidden lists evaluate on first load, before receiving their rectangle.
-    rail = op("select", op(">", extent, 31), op("-", extent, 31), 0)
-    thumb = S(doc.number(prefix + "thumb"))
     parts = []
-    for leaf, offset, size in ((start, 1, 16), ("scrollbar", 16, rail),
-                               (stop, op("-", extent, 17), 16), ("scrollbar_thumb", thumb, 16)):
+    for leaf, offset, size in ((start, 1, 16), ("scrollbar", 16, extent - 31),
+                               (stop, extent - 17, 16), ("scrollbar_thumb", 0, 16)):
         node = role + "-" + leaf
-        props = {"position": ui.keyword("absolute")}
-        x, y = S(doc.number(prefix + "x")), S(doc.number(prefix + "y"))
-        coords = (x, op("+", y, offset), 16, size) if vertical else (op("+", x, offset), y, size, 16)
-        for prop, value, limit in zip(("left", "top", "width", "height"), coords, (640, 480, 640, 480)):
-            props[prop] = ui.length(0, "%")
-            doc.bind(node + "." + prop, node, prop, op("*", value, 100 / limit))
+        props = _rect(x, y + offset, 16, size) if vertical else _rect(x + offset, y, size, 16)
         if leaf == "scrollbar_thumb":
+            prop, base, span = ("top", y, 480) if vertical else ("left", x, 640)
+            thumb = S(doc.number(role + "_thumb"))
+            doc.bind(node + "." + prop, node, prop, op("*", op("+", base, thumb), 100 / span))
             parts.append(ui.picture(node, f"q4-decl/{title}/{bank}/{leaf}", props, fit="fill"))
         else:
             parts.append(ui.vector(node, props, menu_paths(title, bank, leaf)))
-    doc.show(role, S(doc.boolean(prefix + "visible")))
-    return ui.group(role, {**ui.FULL, "display": ui.keyword("none")}, parts)
+    return ui.group(role, _shown(doc, role, ui.FULL, S(doc.boolean(role + "_visible"))), parts)
+
+
+def _player_list(doc, role, bounds, size, columns, rows=1):
+    # Item_ListBox_Paint puts each image one unit inside the selection.
+    # A missing portrait must not shift subsequent cells.
+    x, y, w, h = bounds
+    heads = role in ("heads2", "heads3")
+    base = ([1, .682, 0, 1] if role == "heads3" else [.5, .5, .5, 1]) if heads else [.66, .66, 1, 1]
+    focused = S(doc.boolean(role + "_focused"))
+    ink = [op("select", focused, hot, cold) for hot, cold in zip([1, 0, 0, 1], base)]
+    count, selected = S(doc.number(role + "_count")), S(doc.number(role + "_selected", -1))
+    parts = []
+
+    def fill(key, bounds, color, condition=None):
+        props = {**_rect(*bounds), "background-color": ui.colour(base)}
+        doc.bind(key + ".ink", key, "background-color", color)
+        parts.append(ui.group(key, props if condition is None else _shown(doc, key, props, condition)))
+
+    def border(key, color):
+        for i, box in enumerate(((x, y, w, 1), (x, y+h-1, w, 1), (x, y+1, 1, h-2), (x+w-1, y+1, 1, h-2))):
+            fill(key + str(i), box, color)
+
+    if heads:
+        border(role + "-frame", ink)
+        fill(role + "-back", (x+1, y+1, w-2, h-2), [0, 0, 0, 1])
+    else:
+        fill(role + "-back", bounds, [.66, .66, 1, .25])
+        border(role + "-frame", base)
+    for i in range(columns * rows):
+        key = f"{role}-cell{i}"
+        a, b = x + (i % columns)*size, y + (i // columns)*size
+        occupied = op(">", count, i)
+        fill(key + "-selection", (a+1, b+1, size-1, size-1), ink, op("&&", occupied, op("==", selected, i)))
+        box = (a+2, b+2, size-2, size-2)
+        source = S(doc.string(f"{role}_icon{i}"))
+        props = _shown(doc, key, _rect(*box), op("&&", occupied, op("!=", source, "")))
+        if role == "tint":
+            fill(key + "-white", box, [1]*4, op("&&", occupied, S(doc.boolean(f"tint_white{i}"))))
+        elif not heads:
+            props["image-color"] = ui.colour([1]*4)
+            doc.bind(key + ".tint", key, "image-color", [S(doc.number(f"partTint{c}", 1)) for c in range(3)] + [1])
+        doc.bind(key + ".image", key, "image", source)
+        parts.append(ui.picture(key, "", props, fit="fill"))
+    key = role + "-list"
+    return ui.group(key, _shown(doc, key, ui.FULL, S(doc.boolean(role + "_visible"))), parts)
+
+
+def _setup_page(doc, page, foreground=False):
+    from bands import _paths
+    layers = []
+    name = page + ("-front" if foreground else "-back")
+
+    def picture(item, box, tinted=False):
+        key = name + "-" + item
+        source = S(doc.string("art." + item))
+        props = _shown(doc, key, _rect(*box), op("!=", source, ""))
+        doc.bind(key + ".art", key, "image", source)
+        if tinted:
+            props["image-color"] = ui.colour([1]*4)
+            doc.bind(key + ".ink", key, "image-color", [S(doc.number(f"ink.{item}.{c}", 1)) for c in range(4)])
+        layers.append(ui.picture(key, "", props, fit="fill"))
+
+    def panel(index, box, outline=False):
+        item = "background" + (f"_{index}" if index > 1 else "")
+        key = name + "-" + item
+        ink = ui.colour([.298, .305, .690, 1])
+        props = _shown(doc, key, _rect(*box), S(doc.boolean("show." + item)))
+        if outline:
+            props.update({"box-sizing": ui.keyword("border-box"), "border-color": ink, "border-width": ui.length(3)})
+        else:
+            props["background-color"] = ink
+        layers.append(ui.group(key, props))
+
+    # PC playerconfig, player_custom and character itemDef order. Control
+    # hit tests continue using the same virtual rectangles from the import.
+    if page == "outcast":
+        picture("background_pic", (106, 41, 430, 425))
+        picture("playerconfigtitle", (126, 46, 390, 28))
+        layers.append(_player_list(doc, "heads2", (127, 142, 388, 82), 64, 6))
+        for item in ("effectfield", "effectfield2"):
+            picture(item, (126, 261, 388, 40), True)
+        picture("stunbatonicon", (126, 241, 60, 60))
+        picture("forcetitlebk", (126, 311, 400, 20))
+        picture("configforcebuttonback", (331, 351, 195, 32))
+        for i in range(2, 5):
+            picture(f"forcetitlebk_{i}", (126, 311, 400, 20))
+    elif page == "academy":
+        picture("background_pic", (21, 26, 600, 440))
+        panel(1, (21, 446, 600, 20))
+        picture("playerconfigtitle_glow", (41, 29, 560, 30))
+        picture("nameglow", (46, 57, 300, 24))
+        panel(2, (38, 93, 570, 230), True)
+        panel(3, (38, 83, 570, 20))
+        layers.append(_player_list(doc, "heads3", (42, 117, 404, 194), 64, 6, 3))
+        picture("custom", (486, 186, 75, 75), True)
+        panel(4, (38, 327, 410, 100), True)
+        panel(5, (38, 326, 410, 18))
+        panel(6, (453, 327, 155, 100), True)
+        panel(7, (453, 326, 155, 18))
+        picture("saber", (486, 348, 75, 75), True)
+        picture("configforcebutton", (296, 346, 75, 75), True)
+    elif not foreground and page == "custom":
+        picture("background_pic", (106, 41, 430, 425))
+        picture("playerconfigtitle", (141, 46, 360, 28))
+    elif not foreground:
+        picture("really_background", (156, 154, 320, 240))
+        picture("background_text", (0, 0, 160, 480))
+        picture("background_text_b", (480, 0, 160, 480))
+        picture("background", (0, 0, 640, 480))
+        for side, x in (("left", 0), ("right", 320)):
+            key = name + "-" + side
+            props = _shown(doc, key, _rect(x, -60, 320, 160), S(doc.boolean(f"show.{side}_frame")))
+            layers.append(ui.vector(key, props, _paths("menu_boxes_" + side)))
+        picture("creation_title", (100, 54, 440, 16))
+    elif page == "campaign":
+        picture("background2", (320, 360, 320, 120))
+        picture("speciesbut_glow", (176, 92, 150, 16))
+    else:
+        picture("speciesbut_glow", (267, 93, 150, 16))
+    if page in ("outcast", "academy"):
+        x, y = (111, 411) if page == "outcast" else (26, 438)
+        for i, team in enumerate(("join", "red", "blue", "spectate")):
+            picture("apply" + team + "Button", (x + 105*i, y, 105, 32))
+    if foreground:
+        campaign = page == "campaign"
+        for item, x in zip(("head", "torso", "legs"), (30, 126, 224) if campaign else (121, 217, 315)):
+            picture(item + "but_glow", (x, 280 if campaign else 225, 90, 16))
+        if campaign:
+            picture("backbutton_glow", (59, 444, 130, 24))
+            picture("next_glow", (455, 444, 130, 24))
+        else:
+            picture("backButton", (136, 411, 110, 32))
+            picture("applyjoinButton", (396, 411, 110, 32))
+    active = op("==", S(doc.string("profile")), page)
+    return ui.group(name, _shown(doc, name, ui.FULL, op("&&", active, op("==", S(doc.boolean("foreground")), foreground))), layers)
 
 
 def player_setup_document() -> dict:
     doc = HudDocument("jkx.player_setup")
-    layers = []
-    for index in range(64):
-        name = f"layer{index}"
-        visible = S(doc.boolean(name + "_visible"))
-        solid = S(doc.boolean(name + "_solid"))
-        tint = [S(doc.number(name + "_" + channel, 1)) for channel in "rgba"]
-        # Alternate a plain box and an image at each depth. Combining all
-        # borders in one pass would bury highlights under later portraits.
-        for box in (True, False):
-            node = name + "-box" if box else name
-            ink = "background-color" if box else "image-color"
-            props = {"position": ui.keyword("absolute"), "display": ui.keyword("none"),
-                     ink: ui.colour([1, 1, 1, 1])}
-            doc.show(node, op("&&", visible, solid if box else op("!", solid)))
-            for axis, prop, extent in (("x", "left", 640), ("y", "top", 480),
-                                       ("w", "width", 640), ("h", "height", 480)):
-                props[prop] = ui.length(0, "%")
-                value = S(doc.number(name + "_" + axis))
-                doc.bind(node + "." + prop, node, prop, op("*", value, 100 / extent))
-            doc.bind(node + ".tint", node, ink, tint)
-            if box:
-                layers.append(ui.group(node, props))
-            else:
-                doc.bind(name + ".image", name, "image", S(doc.string(name + "_image")))
-                layers.append(ui.picture(name, "_white", props, fit="fill"))
-    layers.append(_setup_scrollbar(doc, "heads2", "jk2"))
-    layers.append(_setup_scrollbar(doc, "heads3", "jk3", vertical=True))
+    layers = [_setup_page(doc, page) for page in ("outcast", "academy", "custom", "campaign")]
+    layers.extend(_setup_page(doc, page, True) for page in ("custom", "campaign"))
+    layers.append(_setup_scrollbar(doc, "heads2", "jk2", (127, 142, 388, 82)))
+    layers.append(_setup_scrollbar(doc, "heads3", "jk3", (42, 117, 404, 194), vertical=True))
     for role in ("head", "torso", "lower", "tint"):
-        layers.append(_setup_scrollbar(doc, role, "jk3"))
+        tint = role == "tint"
+        bounds = (0, 0, 292, 48 if tint else 93)
+        key = role + "-feeder"
+        props = _rect(0, 0, 640, 480)
+        sp = op("==", S("profile"), "campaign")
+        doc.bind(key + ".x", key, "left", op("*", op("select", sp, 31, 122), 100/640))
+        doc.bind(key + ".y", key, "top", op("*", op("select", sp, 169 if tint else 307, 146 if tint else 248), 100/480))
+        items = _player_list(doc, role, bounds, 32 if tint else 72, 9 if tint else 4)
+        layers.append(ui.group(key, props, [items, _setup_scrollbar(doc, role, "jk3", bounds)]))
     from jkx_controls import _campaign_labels
     roles = [f"{key}{index}" for index in range(45) for key in ("item", "second")]
     roles.extend(("fieldLabel", "fieldValue", "caret", "help"))

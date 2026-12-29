@@ -1517,12 +1517,10 @@ def check_saber_setup(game):
             fields = screen["state"]
             if stem == "player_setup":
                 roles = ("item44", "fieldLabel", "fieldValue", "caret", "help")
-                layers = screen["root"]["children"]
-                for i in range(64):
-                    box, image = layers[i * 2:i * 2 + 2]
-                    if ("background-color" not in box["properties"] or image["id"] != f"layer{i}"
-                            or f"layer{i}_solid" not in fields):
-                        raise ValueError(f"Player setup lost the panel at depth {i}")
+                required = {"heads2_count", "heads3_selected", "art.background_pic", "art.effectfield",
+                            "art.background2", "partTint0", "tint_white8", "foreground", "profile"}
+                if required.difference(fields) or any(key.startswith("layer") for key in fields):
+                    raise ValueError("Expected named player setup controls and model passes")
             else:
                 roles = ("styleLine7", "primaryValue", "secondaryValue", "continue", "hint")
             for role in roles:

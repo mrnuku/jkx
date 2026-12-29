@@ -93,6 +93,20 @@ class SecondaryMenus(unittest.TestCase):
         page = read(ROOT / "jkx/guis/hud/player_setup.rui")
         nodes = {item["id"]: item for item in walk(page["root"])}
         bindings = {b["id"]: b["value"] for b in page["bindings"]}
+        for profile in ("outcast", "academy", "custom", "campaign"):
+            for front in (False, True) if profile in ("custom", "campaign") else (False,):
+                group = profile + ("-front" if front else "-back")
+                condition = bindings[group + ".show"]["args"][0]
+                self.assertEqual(condition["op"], "&&")
+                self.assertEqual(condition["args"], [
+                    {"op": "==", "args": [{"state": "profile"}, profile]},
+                    {"op": "==", "args": [{"state": "foreground"}, front]},
+                ])
+        for role, count in (("heads2", 6), ("heads3", 18), ("head", 4), ("torso", 4), ("lower", 4), ("tint", 9)):
+            for i in range(count):
+                self.assertIn(f"{role}-cell{i}-selection", nodes)
+                self.assertIn(f"{role}_icon{i}", page["state"])
+            self.assertNotIn(f"{role}-cell{count}-selection", nodes)
         for role in ("heads2", "heads3", "head", "torso", "lower", "tint"):
             self.assertEqual(bindings[role + ".show"]["args"][0], {"state": role + "_visible"})
             start, track, end, thumb = nodes[role]["children"]

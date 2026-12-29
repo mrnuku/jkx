@@ -11,7 +11,6 @@ class idUserInterface;
 namespace jkx {
 struct playerSetupMP_t {
 	mutable idUserInterface	   *document = NULL;
-	mutable int					layers	 = 0;
 	mutable setupAppearanceMP_t appearance;
 	characterMenuJK3_t			 character;
 	idStr						 characterButton;

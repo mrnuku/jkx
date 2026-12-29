@@ -2,18 +2,9 @@
 
 // Menu_Paint visits the model at its authored index. Flush the panel
 // before that view, then collect foreground items such as charmenu_bottom.
-static void PaintSetupLayersMP( const jkx::playerSetupMP_t &setup, int &previous, retainedLabels_t &labels ) {
-	for ( int i = setup.layers; i < previous; ++i ) {
-		setup.document->SetStateBool( va( "layer%d_visible", i ), false );
-	}
+static void PaintSetupLayersMP( const jkx::playerSetupMP_t &setup, bool foreground, retainedLabels_t &labels ) {
+	setup.document->SetStateBool( "foreground", foreground );
 	labels.Present( gameLocal.realClientTime );
-	// The panel can flush twice around the character preview. Don't carry
-	// the list in front of the second pass or into another appearance tab.
-	for ( const char *role : { "heads2", "heads3", "head", "torso", "lower", "tint" } ) {
-		setup.document->SetStateBool( va( "%s_visible", role ), false );
-	}
-	previous	 = Min( setup.layers, 64 );
-	setup.layers = 0;
 }
 
 static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu ) {
@@ -28,13 +19,32 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 		if ( !setup.document )
 			return;
 	}
-	int previous = Min( setup.layers, 64 );
-	setup.layers = 0;
+	const bool character = setup.character.profile != NULL;
+	setup.document->SetStateString( "profile", character ? ( page.GetBool( "campaign" ) ? "campaign" : "custom" )
+														 : ( menu.academy ? "academy" : "outcast" ) );
+	for ( const char *role : { "heads2", "heads3", "head", "torso", "lower", "tint" } ) {
+		setup.document->SetStateBool( va( "%s_visible", role ), false );
+	}
+	bool			 foreground = false;
 	retainedLabels_t labels( *setup.document );
 	for ( int i = 0; i < count; ++i ) {
 		const idStr item = setup.Key( i );
-		if ( !setup.appearance.Paint( page.GetInt( item + "_appearance_slot" ), gameLocal.realClientTime, interval ) ||
-			 !setup.Visible( menu, item ) ) {
+		const bool	visible =
+			setup.appearance.Paint( page.GetInt( item + "_appearance_slot" ), gameLocal.realClientTime, interval ) &&
+			setup.Visible( menu, item );
+		const bool	effect	   = !item.Icmp( "effectfield" ) || !item.Icmp( "effectfield2" );
+		const char *background = page.GetString( item + "_background" );
+		const bool	band	   = !item.Icmp( "left_frame" ) || !item.Icmp( "right_frame" );
+		if ( band || ( menu.academy && !character && item.Find( "background" ) == 0 && !*background ) ) {
+			setup.document->SetStateBool( "show." + item, visible );
+		} else if ( effect || *background ) {
+			idStr source;
+			if ( visible ) {
+				source = effect ? SetupEffectMP( setup, menu ) : SetupPictureMP( background );
+			}
+			setup.document->SetStateString( "art." + item, source );
+		}
+		if ( !visible ) {
 			continue;
 		}
 		const idVec4 rect	   = setup.Rect( item );
@@ -49,28 +59,25 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 				fore = page.GetVec4( key );
 			}
 		}
-		const idVec4 back = page.GetVec4( item + "_backcolor", "0 0 0 0" );
+
 		const idStr	 name = page.GetString( item + "_name" );
 		if ( !name.Icmp( "headlist" ) ) {
 			SetupHeadsPaintMP( setup, rect, menu, i == focus );
 			continue;
 		}
-		if ( !name.Icmp( "effectfield" ) || !name.Icmp( "effectfield2" ) ) {
-			SetupEffectMP( setup, menu, rect, fore );
-			continue;
-		}
-		if ( back.w > 0 ) {
-			SetupPanelMP( setup, rect.x, rect.y, rect.z, rect.w, back );
-		}
-		const bool icon = !name.Icmp( "saber" ) || !name.Icmp( "configforcebutton" ) || !name.Icmp( "custom" );
-		SetupPictureMP( setup, page.GetString( item + "_background" ), rect, icon ? fore : colorWhite );
-		if ( page.GetInt( item + "_border" ) == 1 ) {
-			SetupBorderMP( setup, rect, page.GetFloat( item + "_bordersize", "1" ),
-						   page.GetVec4( item + "_bordercolor" ) );
+		if ( effect || ( *background &&
+						 ( !name.Icmp( "saber" ) || !name.Icmp( "configforcebutton" ) || !name.Icmp( "custom" ) ) ) ) {
+			for ( int c = 0; c < 4; ++c ) {
+				setup.document->SetStateFloat( va( "ink.%s.%d", item.c_str( ), c ), fore[ c ] );
+			}
+			if ( effect ) {
+				continue;
+			}
 		}
 		if ( setup.character.profile && !name.Icmp( "character" ) ) {
-			PaintSetupLayersMP( setup, previous, labels );
+			PaintSetupLayersMP( setup, foreground, labels );
 			labels.Clear( );
+			foreground						  = true;
 			jkx::menuItemTransition_t &motion = setup.characterRect;
 			motion.PaintRect( page.GetBool( "campaign" ) ? Sys_Milliseconds( ) : gameLocal.realClientTime );
 			const idVec4 rect( motion.value, motion.other, motion.width, motion.height );
@@ -102,8 +109,8 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 					lower, true );
 		}
 	}
-	PaintSetupLayersMP( setup, previous, labels );
-	setup.layers = previous;
+	PaintSetupLayersMP( setup, foreground, labels );
+
 	if ( menu.pointer ) {
 		jkx::DrawMenuCursor( menu.academy, true, menu.mouseX, menu.mouseY );
 	}
