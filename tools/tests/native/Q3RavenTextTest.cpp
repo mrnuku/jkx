@@ -433,6 +433,9 @@ void TestScoreProfiles( ) {
 	Check( ReadScoreTrack( bytes, "quiet", track ) && track.entries.GetInt( "marker0" ) == 1000 &&
 			   track.exits.Num( ) == 1 && track.exits[ 0 ].cue == "cue",
 		   "music subgroup lookup" );
+	Check( ScoreEntryOffset( 87664, 72489 ) == 72489 && ScoreEntryOffset( 72489, 72489 ) == 72489 &&
+			   ScoreEntryOffset( 42585, 72489 ) == 42585 && ScoreEntryOffset( 0, 1 ) == 0,
+		   "Bespin action entry must seek to the end of the loop without discarding other entry points" );
 	Check( ScoreExitAllowed( 111250, 108355, 7 ) && ScoreExitAllowed( 115750, 108355, 5 ) &&
 			   ScoreExitAllowed( 100, 101, 511 ) && !ScoreExitAllowed( 100, 101, 512 ) &&
 			   !ScoreExitAllowed( -1, 101, 0 ) && !ScoreExitAllowed( 600001, 101, 0 ) && !ScoreExitAllowed( 100, 0, 0 ),

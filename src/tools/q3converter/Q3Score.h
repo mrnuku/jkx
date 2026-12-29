@@ -227,6 +227,12 @@ struct scoreTrack_t {
 	idList<scoreExit_t> exits;
 };
 
+// Raven's MP3Stream_SeekTo caps a late entry at EOF. Keep the marker in
+// the random draw and let jkxScore::UpdateScoreTail restart the cue.
+inline int ScoreEntryOffset( int time, int duration ) {
+	return time < duration ? time : duration;
+}
+
 // Raven's Music_AllowedToTransition compares authored exit times with
 // playback time. Unlike entry points, exits never seek into the sample.
 // Keep late markers in the profile. jkxScore::PassedExit checks the loop.

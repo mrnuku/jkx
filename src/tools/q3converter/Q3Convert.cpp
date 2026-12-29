@@ -13532,12 +13532,16 @@ static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &met
 		const int duration = durations.GetInt( cue );
 		defs += va( "\"%s\" \"%s\"\n\"%s_ms\" \"%d\"\n", label, cue.c_str( ), label, duration );
 		for ( int i = 0; i < score[ state ].entries.GetNumKeyVals( ); ++i ) {
-			const idKeyValue &entry = *score[ state ].entries.GetKeyVal( i );
-			const int		  time	= score[ state ].entries.GetInt( entry.GetKey( ) );
-			if ( time >= duration ) {
-				return false;
+			const idKeyValue &entry	 = *score[ state ].entries.GetKeyVal( i );
+			const int		  time	 = score[ state ].entries.GetInt( entry.GetKey( ) );
+			const int		  offset = ScoreEntryOffset( time, duration );
+			if ( offset != time ) {
+				common->Warning( "jkxQ3Convert: clamped score entry '%s' at %d ms to %d ms in '%s'",
+								 entry.GetKey( ).c_str( ), time, offset, tracks[ state ].c_str( ) );
+				// Action exits resolve their return offsets from the explore entries below.
+				score[ state ].entries.SetInt( entry.GetKey( ), offset );
 			}
-			defs += va( "\"%s_entry_%s\" \"%d\"\n", label, entry.GetKey( ).c_str( ), time );
+			defs += va( "\"%s_entry_%s\" \"%d\"\n", label, entry.GetKey( ).c_str( ), offset );
 		}
 		int count = 0;
 		for ( int i = 0; i < score[ state ].exits.Num( ); ++i ) {
