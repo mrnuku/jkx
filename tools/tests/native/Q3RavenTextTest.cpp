@@ -433,10 +433,10 @@ void TestScoreProfiles( ) {
 	Check( ReadScoreTrack( bytes, "quiet", track ) && track.entries.GetInt( "marker0" ) == 1000 &&
 			   track.exits.Num( ) == 1 && track.exits[ 0 ].cue == "cue",
 		   "music subgroup lookup" );
-	Check( ScoreExitAllowed( true, 111250, 108356, 7 ) && !ScoreExitAllowed( false, 111250, 108356, 7 ) &&
-			   ScoreExitAllowed( false, 100, 101, 511 ) && !ScoreExitAllowed( true, 100, 101, 512 ) &&
-			   !ScoreExitAllowed( true, -1, 101, 0 ) && !ScoreExitAllowed( true, 600001, 101, 0 ),
-		   "Academy keeps late exit markers within the score format limits" );
+	Check( ScoreExitAllowed( 111250, 108355, 7 ) && ScoreExitAllowed( 115750, 108355, 5 ) &&
+			   ScoreExitAllowed( 100, 101, 511 ) && !ScoreExitAllowed( 100, 101, 512 ) &&
+			   !ScoreExitAllowed( -1, 101, 0 ) && !ScoreExitAllowed( 600001, 101, 0 ) && !ScoreExitAllowed( 100, 0, 0 ),
+		   "Both titles keep late exit markers within the score format limits" );
 	const char *invalid[] = { "empty", "cycle", "missing", "unsafe", "badboss", "malformed" };
 	for ( const char *map : invalid ) {
 		Check( HasScoreMap( bytes, map ) && !ReadScoreMap( bytes, map, profile ) && profile.folder == "base",

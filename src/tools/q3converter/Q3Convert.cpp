@@ -13553,7 +13553,7 @@ static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &met
 			const int	offset		= exit.marker.IsEmpty( ) ? 0 : score[ 0 ].entries.GetInt( exit.marker );
 			for ( int j = 0; j < exit.times.Num( ); ++j ) {
 				const int time = exit.times[ j ];
-				if ( !ScoreExitAllowed( academy, time, duration, count ) ) {
+				if ( !ScoreExitAllowed( time, duration, count ) ) {
 					common->Warning( "jkxQ3Convert: invalid score exit %d at %d ms for '%s' (%d ms)", count, time,
 									 tracks[ state ].c_str( ), duration );
 					return false;
