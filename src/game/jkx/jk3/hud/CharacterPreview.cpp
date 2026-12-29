@@ -85,7 +85,10 @@ void jkx::DrawCharacterPreviewJK3( const idDict &page, const idVec4 &rect, const
 	if ( !preview.world ) {
 		return;
 	}
-	renderEntity_t actor = { };
+	// idVec4's default constructor leaves the optional visibility colors
+	// uninitialized. Preview models must not inherit world highlights.
+	renderEntity_t actor;
+	memset( &actor, 0, sizeof( actor ) );
 	actor.customSkin	 = declManager->FindSkin( skinName, false );
 	if ( !actor.customSkin ) {
 		return;

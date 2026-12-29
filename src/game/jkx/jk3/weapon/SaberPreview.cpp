@@ -78,7 +78,10 @@ bool SetupModel( previewSlot_t &slot, const char *name, const char *model ) {
 }
 
 void Submit( previewSlot_t &slot, const idVec3 &position, const idMat3 &basis, int time, idPlayer *source ) {
-	renderEntity_t model = { };
+	// idVec4's default constructor leaves the optional visibility colors
+	// uninitialized. Preview models must not inherit world highlights.
+	renderEntity_t model;
+	memset( &model, 0, sizeof( model ) );
 	model.hModel		 = slot.pose->ModelHandle( );
 	model.origin		 = position;
 	model.axis			 = basis;
