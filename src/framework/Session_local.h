@@ -378,7 +378,7 @@ public:
 	void				PublishRetainedPauseState( idUserInterface *gui );
 	idStr				RetainedPauseShot( const char *mapPath, const char *entityFilter = NULL ) const;
 	void				ReportRetainedScreens();
-	idUserInterface *	SelectRetainedLoadingGui( idUserInterface *legacy, bool multiplayer );
+	idUserInterface *SelectRetainedLoadingGui( idUserInterface *legacy, bool multiplayer, const char *document = NULL );
 	// A screen's retained document, or NULL while its stock GUI presents
 	// instead; a home screen also needs every legacy page it hands off to.
 	idUserInterface *	FindRetainedGui( const char *path, bool shared, bool home );

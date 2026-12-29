@@ -14680,7 +14680,8 @@ static bool Session_ModSuppliesFile( const char *path ) {
 }
 #endif
 
-idUserInterface *idSessionLocal::SelectRetainedLoadingGui( idUserInterface *legacy, bool multiplayer ) {
+idUserInterface *idSessionLocal::SelectRetainedLoadingGui( idUserInterface *legacy, bool multiplayer,
+														   const char *document ) {
 #ifdef ID_DEDICATED
 	return legacy;
 #else
@@ -14703,7 +14704,7 @@ idUserInterface *idSessionLocal::SelectRetainedLoadingGui( idUserInterface *lega
 		common->DPrintf( "retained UI: the mod supplies its own '%s', so it presents instead of the retained loading screen\n", legacy->Name() );
 		return legacy;
 	}
-	idUserInterface *retained = FindRetainedGui( RETAINED_LOADING_GUI, true, false );
+	idUserInterface *retained = FindRetainedGui( document ? document : RETAINED_LOADING_GUI, true, false );
 	if ( retained == NULL ) {
 		return legacy;
 	}

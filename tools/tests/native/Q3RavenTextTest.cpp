@@ -723,6 +723,16 @@ void TestCampaignMessage( ) {
 	Check( Session_LoadTickWidth( -.1f ) == 0 && Session_LoadTickWidth( .5f ) == 180 &&
 			   Session_LoadTickWidth( 2 ) == 360,
 		   "nine forty-pixel load ticks" );
+	Check( Session_OutcastLoading( "jk2", "custom", false ) && Session_OutcastLoading( "", "jk2/pit", false ) &&
+			   !Session_OutcastLoading( "jk3", "jk2/pit", false ) &&
+			   !Session_OutcastLoading( "", "jk3/yavin1", false ) &&
+			   !Session_OutcastLoading( "jk2", "jk2/ffa_raven", true ) && !Session_OutcastLoading( "", "other", false ),
+		   "Outcast SP dispatch honors explicit declarations before the requested map bank" );
+	Check( !idStr::Icmp( Session_OutcastLevelshot( "bespin_undercity" ), "kejim_post" ) &&
+			   !idStr::Icmp( Session_OutcastLevelshot( "pit" ), "pit" ) &&
+			   Session_OutcastOpening( "kejim_post", false ) && !Session_OutcastOpening( "kejim_post", true ) &&
+			   !Session_OutcastOpening( "bespin_undercity", false ),
+		   "A reused Kejim shot does not select its opening, and full restores skip the opening" );
 	Check( Session_UseSavePreview( "jk2", false, true ) && !Session_UseSavePreview( "jk2", false, false ) &&
 			   !Session_UseSavePreview( "jk3", false, true ) && !Session_UseSavePreview( "", false, true ) &&
 			   !Session_UseSavePreview( "jk2", true, true ),

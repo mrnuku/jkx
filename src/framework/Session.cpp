@@ -7967,16 +7967,6 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 		loadingBackground = screenshot;
 	}
 
-	idStr expandedLoadingBackground;
-	const bool usePreview = Session_ClassicPreview( mapDef, isMultiplayerLoad, loadingSaveGame && savegameFile );
-	if ( ( usePreview && Session_PrepareSavePreview( classicMenu.preview, expandedLoadingBackground ) ) ||
-		 Session_PrepareExpandedLoadingBackground( loadingBackground, expandedLoadingBackground ) ) {
-		loadingBackground = expandedLoadingBackground;
-		loadingBackgroundCanvasFill = true;
-	} else {
-		Session_ReleaseLoadingBackground( true );
-	}
-
 	char guiMap[ MAX_STRING_CHARS ];
 	idStr::Copynz( guiMap, va( "guis/map/%s.gui", stripped.c_str() ), sizeof( guiMap ) );
 	// give the gamecode a chance to override
@@ -7995,11 +7985,33 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	}
 	// ui_retained replaces the stock loading screens; map-specific GUIs stay.
 	idUserInterface *legacyLoading = guiLoading;
-	guiLoading = SelectRetainedLoadingGui( guiLoading, isMultiplayerLoad );
+	const char		*document	   = Session_ClassicLoadingDocument( mapDef, spawnMapPath, isMultiplayerLoad );
+	guiLoading					   = SelectRetainedLoadingGui( guiLoading, isMultiplayerLoad, document );
 	const bool retainedLoading = guiLoading != legacyLoading;
+	const bool outcast			   = document && retainedLoading;
+	const bool restoring		   = loadingSaveGame && savegameFile;
+	if ( outcast ) {
+		loadingBackground = Session_OutcastBackground( stripped );
+	}
+
+	idStr	   expandedLoadingBackground;
+	const bool usePreview = outcast ? restoring : Session_ClassicPreview( mapDef, isMultiplayerLoad, restoring );
+	if ( ( usePreview && Session_PrepareSavePreview( classicMenu.preview, expandedLoadingBackground ) ) ||
+		 ( !outcast && Session_PrepareExpandedLoadingBackground( loadingBackground, expandedLoadingBackground ) ) ) {
+		loadingBackground			= expandedLoadingBackground;
+		loadingBackgroundCanvasFill = true;
+	} else {
+		Session_ReleaseLoadingBackground( true );
+	}
 
 	if ( guiLoading ) {
-		PublishClassicLoading( mapDef, spawnMapPath, stripped, isMultiplayerLoad );
+		if ( outcast ) {
+			const bool message = mapDef && mapDef->GetBool( "jkx_campaign_message" );
+			Session_PublishOutcastLoading( *guiLoading, stripped, restoring, loadingBackground,
+										   message ? loadingLevelName.c_str( ) : "" );
+		} else {
+			PublishClassicLoading( mapDef, spawnMapPath, stripped, isMultiplayerLoad );
+		}
 		guiLoading->SetStateFloat( "map_loading", 0.0f );
 		guiLoading->SetStateString( "loading_bkgnd", loadingBackground.c_str() );
 		guiLoading->SetStateInt( "loading_bkgnd_canvasfill", loadingBackgroundCanvasFill ? 1 : 0 );
@@ -11800,9 +11812,6 @@ void idSessionLocal::Draw() {
 			if ( !DrawClassicLoading( *guiLoading, whiteMaterial, mapSpawnData.serverInfo,
 									  mapSpawnData.persistentPlayerInfo[ 0 ] ) ) {
 				guiLoading->Redraw( presentationTime );
-			}
-			if ( !IsMultiplayer( ) ) {
-				DrawMissionSummaryJK2( *guiLoading, whiteMaterial );
 			}
 		}
 		if ( guiActive == guiMsg ) {

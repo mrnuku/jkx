@@ -1138,7 +1138,7 @@ public:
         if (guiSystem != nullptr && gui != guiSystem) { guiSystem = guiSystemParent = nullptr; guiSystemParentHandle = nullptr; ++systemCloses; }
         guiActive = gui; guiHandle = handler;
     }
-    idUserInterface* SelectRetainedLoadingGui(idUserInterface*, bool);
+    idUserInterface* SelectRetainedLoadingGui(idUserInterface*, bool, const char* = nullptr);
     idUserInterface* FindRetainedGui(const char*, bool, bool);
     idUserInterface* RetainedHomeDocument(idUserInterface*&, const char*);
     bool retainedSettingsAwakening = false;
@@ -4229,6 +4229,12 @@ int main() {
         CHECK(retained != &intro && std::string(retained->Name()) == "guis/loading/loading.rui");
         CHECK(!managerObject.flags[0].unique && managerObject.flags[0].shared);
         CHECK(retained->state["loading_mp"] == "1" && retained->state["loading_intro"] == "1" && retained->state["loading_ready"] == "0");
+        const char* outcast = "guis/menu/outcast_loading.rui";
+        fileSystemObject.files.insert(outcast);
+        CHECK(s.SelectRetainedLoadingGui(&custom, false, outcast) == &custom);
+        auto* campaign = s.SelectRetainedLoadingGui(&generic, false, outcast);
+        CHECK(campaign != &generic && campaign != retained && std::string(campaign->Name()) == outcast);
+        CHECK(campaign->state["loading_mp"] == "0" && campaign->state["loading_ready"] == "0");
         auto failing = Session(true); managerObject.fail = true;
         CHECK(failing.SelectRetainedLoadingGui(&generic, false) == &generic && failing.SelectRetainedLoadingGui(&generic, false) == &generic);
         CHECK(managerObject.loads.size() == 1 && commonObject.warnings.size() == 1);
@@ -7816,7 +7822,8 @@ def check_jkx_documents(adapter, menu):
     framework = ROOT / 'src/framework/jkx'
     routes = {p.name: p.read_text(encoding='utf-8') for p in framework.glob('*.inl')}
     paths = {(name, path) for name, body in routes.items() for path in re.findall(r'"([^"]+\.rui)"', body)}
-    assert paths == {(name, 'guis/menu/connect.rui') for name in ('Connection.inl', 'CampaignTransfers.inl')} | {('HomeTitle.inl', 'guis/menu/jedi.rui')}, paths
+    assert paths == {(name, 'guis/menu/connect.rui') for name in ('Connection.inl', 'CampaignTransfers.inl')} | {
+        ('HomeTitle.inl', 'guis/menu/jedi.rui'), ('Loading.inl', 'guis/menu/outcast_loading.rui')}, paths
     connect = documents['connect']
     assert not menu_document('connect').exists()
     assert connect['events']['onBack'] == [{'op': 'action', 'action': 'connectAbort'}]
@@ -8366,7 +8373,7 @@ def main() -> int:
     assert frame.index('UpdateRetainedHome();') < frame.index('ClearMenuControllerRepeatState();\n\t\treturn;\n\t}\n\n\tif ( guiActive ) {'), \
         'GuiFrameEvents must update the retained home before returning without a GUI'
     assert 'if ( !Session_RetainedScreensEnabled() || legacy == NULL ) {' in function_body(menu, 'idUserInterface *idSessionLocal::SelectRetainedLoadingGui(')
-    assert 'guiLoading = SelectRetainedLoadingGui( guiLoading, isMultiplayerLoad );' in function_body(session, 'void idSessionLocal::LoadLoadingGui(')
+    assert 'guiLoading = SelectRetainedLoadingGui( guiLoading, isMultiplayerLoad, document );' in function_body(session, 'void idSessionLocal::LoadLoadingGui(')
     assert 'if ( guiRetainedHome != NULL && guiActive == guiMainMenu ) {' in function_body(menu, 'void idSessionLocal::MenuEvent(')
     assert '"ui_retainedStatus", Session_RetainedStatus_f' in session
     # The Strogg pause: the session asks the game the command the game answers.

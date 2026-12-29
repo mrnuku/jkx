@@ -12,6 +12,21 @@ inline bool Session_UseSavePreview( const char *campaignTitle, bool multiplayer,
 	return restoring && !multiplayer && !idStr::Icmp( campaignTitle, "jk2" );
 }
 
+// Retail SP maps with no world message have no generated loading mapDef.
+// In that case the requested map bank identifies the artwork before worldspawn.
+inline bool Session_OutcastLoading( const char *title, const char *path, bool multiplayer ) {
+	return !multiplayer && ( *title ? !idStr::Icmp( title, "jk2" ) : !idStr::Icmpn( path, "jk2/", 4 ) );
+}
+
+inline const char *Session_OutcastLevelshot( const char *map ) {
+	// CG_DrawInformation reuses Kejim because Bespin Undercity has no shot.
+	return !idStr::Icmp( map, "bespin_undercity" ) ? "kejim_post" : map;
+}
+
+inline bool Session_OutcastOpening( const char *map, bool restoring ) {
+	return !restoring && !idStr::Icmp( map, "kejim_post" );
+}
+
 // Map declarations disable C-style escapes. Decode only the campaign
 // message alphabet, with percent last so a literal "%22" stays literal.
 inline idStr Session_CampaignLoadingName( const char *message ) {
