@@ -196,7 +196,18 @@ def main():
     for path in [EXE, INSTALL / "jkx" / module_filename(sys.platform), *INSTALL.glob("renderer-vk*")]:
         with path.open("rb") as stream:
             hashlib.file_digest(stream, lambda: build)
-    signatures = {key: signature(key, build) for key in keys}
+    # SET can name a callback outside the map sidecar. Invalidate only
+    # the affected title and read each loose import once per invocation.
+    libraries = {}
+    for title in sorted({key.split("/", 1)[0] for key in keys}):
+        digest = build.copy()
+        folder = INSTALL / "jkx/scripts" / title
+        for path in sorted(folder.rglob("*.ibi")):
+            digest.update(path.relative_to(folder).as_posix().encode() + b"\0")
+            with path.open("rb") as stream:
+                digest.update(hashlib.file_digest(stream, "sha256").digest())
+        libraries[title] = digest
+    signatures = {key: signature(key, libraries[key.split("/", 1)[0]]) for key in keys}
 
     def record(key, log, start, error):
         seconds = round(time.monotonic() - start, 2)

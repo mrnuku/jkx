@@ -24,6 +24,24 @@ include programs outside the surveyed scenes. The original 102-map export
 produced only two Outcast and 36 Academy script sidecars, including two Siege
 maps. Derive the load list again after callback discovery.
 
+The expanded load set covers 61 retail BSPs. Outcast contributes 25 SP
+maps with script roots, excluding Pit. Academy contributes all 34 SP maps
+plus Siege Desert and Siege Hoth. Siege Korriban has no script root.
+Use `tools/tests/jkx_script_bindings.py` with the original export logs,
+fresh compile logs and staged sidecars to trace each failed entity back
+to its emitted entry. The entry establishes linkage only. Use
+`tools/tests/jkx_script_load.py --resume` to check active map entry and
+record later mission behavior separately.
+
+The native converter compiles the winning title inventory once per
+requested entry contract. Each scene links the appropriate role, named
+receivers, motion, audio and cinematic skips into its own map script.
+Late behavior assignments can name scripts that no BSP references.
+`jkxQ3Convert --title jk2 icarus-library "<retail base directory>"`
+or its `jk3` equivalent emits the validated bytecode under
+`scripts/<title>/` for the late compiler. Run loose export in a clean
+writable profile. Installer exports use the title asset bank.
+
 ## Retail map export campaign
 
 E0–E5 completed on Windows with the [integrated export results](../jkx-map-survey.md#integrated-loose-export).
