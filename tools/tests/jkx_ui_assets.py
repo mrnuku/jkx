@@ -17,6 +17,27 @@ from inventory_jkx_pk3 import CLIENT, SCRATCH, native_run, resolved_root
 from convert_kejim_campaign import arena_text_outputs
 
 
+def outcast_loading(asset):
+    """Keep opening text, completion stats and level art available before any BSP export."""
+    controls = asset("materials/jk2/controls.mtr").read_text(encoding="utf-8")
+    samples = []
+    for key, image in (("levelshots/kejim_post", "levelshots/kejim_post"),
+                       ("levelshots/pit", "levelshots/pit"), ("unknownmap", "menu/art/unknownmap")):
+        path = f"textures/jk2/{image}.jpg"
+        block = controls.partition(f"jk2/controls/{key}\n")[2].partition("\n}\n}")[0]
+        if f"map {path}" not in block.splitlines():
+            raise ValueError(f"Loading material {key} must reference {path}")
+        samples.append(path)
+    for path, ids in (("strings/english_jkx_objectives.lang", (90067055,)),
+                      ("strings/english_jk2_results.lang", range(90067103, 90067126))):
+        labels = set(re.findall(rb'"#str_(\d+)"\s+"[^"]+"', asset(path).read_bytes()))
+        for key in ids:
+            if str(key).encode() not in labels:
+                raise ValueError(f"Missing #str_{key} in {path}")
+        samples.append(path)
+    return samples
+
+
 def export(q4, base, title, profile):
     cache = profile / "cache"
     cache.mkdir(parents=True)
@@ -27,6 +48,8 @@ def export(q4, base, title, profile):
     args = ["+set", "jkx_worker", "1", "+set", "s_noSound", "1"]
     for command in commands:
         args.extend(("+jkxQ3Convert", "--title", title, command, str(base)))
+    if title == "jk2":
+        args.extend(("+jkxQ3Convert", "--title", title, "jk2-objectives", str(base), "--batch"))
     output = native_run(CLIENT, STAGE, q4, profile, cache, title, args, 300, render_api="vulkan")
     for line in output.splitlines():
         if "jkxQ3Convert:" in line and ("WARNING" in line or "arena text" in line):
@@ -69,7 +92,7 @@ def export(q4, base, title, profile):
         raise ValueError(f"Missing Aurabesh font in {defs}")
     campaign, arena = ("kejim_post", "ffa_raven") if title == "jk2" else ("yavin1b", "mp/ffa2")
     files = [
-        defs, shader, wave, f"textures/{title}/levelshots/{campaign}.jpg",
+        defs, shader, wave,
         f"textures/{title}/levelshots/{arena}.jpg", f"def/{title}/controls.def",
         f"materials/{title}/controls.mtr", f"strings/english_{title}_controls.lang",
         f"materials/{title}/hud_text.mtr", f"textures/{title}/fonts/ergoec.tga",
@@ -77,8 +100,9 @@ def export(q4, base, title, profile):
         "def/classic_datapad_text.def" if title == "jk2" else "strings/english_jk3_classic.lang",
     ]
     if title == "jk3":
-        files.append("textures/jk3/fonts/aurabesh.png")
+        files += ["textures/jk3/fonts/aurabesh.png", f"textures/{title}/levelshots/{campaign}.jpg"]
     else:
+        files += outcast_loading(asset)
         files += ["sound/jk2_menu_music.sndshd", "models/jk2/map_objects/bespin/jk2logo.lwo"]
     required = arena_text_outputs(title)
     absent = [key for key in required if not (batch / key).is_file() and not (game / key).is_file()]
