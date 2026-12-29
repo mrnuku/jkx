@@ -1,6 +1,7 @@
 # Copyright (C) 2026 JKX
 """Survey retail Outcast or Academy BSPs with native scene export and dmap. Never bake or launch a map."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import re
@@ -174,17 +175,18 @@ def survey(args, work, name, path, info):
     receipt.write_text(json.dumps(row, indent=2), encoding="utf-8")
     if result == "leak" and not compare:
         preserve_leak(receipt)
-    if args.stage:
+    if args.stage or compare:
         report = SURVEYS / work.name
         report.mkdir(parents=True, exist_ok=True)
         shutil.copy2(receipt, report / receipt.name)
         if log.is_file():
             shutil.copy2(log, report / log.name)
-        if result in ("sealed", "leak") and not protected:
+        if args.stage and result in ("sealed", "leak") and not protected:
             publish(profile)
     print(name, result, row["seconds"], warnings[-1:] if result != "sealed" else "", flush=True)
     if failure:
         raise RuntimeError(f"Survey interrupted for {name}: {failure}")
+    return result
 
 
 if __name__ == "__main__":
@@ -200,8 +202,12 @@ if __name__ == "__main__":
     parser.add_argument("--retained", action="store_true", help="Run a separate retained-light survey")
     parser.add_argument("--stage", action="store_true", help="Publish new loose maps and pointfiles under .install")
     parser.add_argument("--compare", action="store_true", help="Compare native exports to installed maps without publishing")
+    parser.add_argument("--jobs", type=int, default=1, choices=range(1, 5),
+                        help="Concurrent isolated comparisons (default 1)")
     parser.add_argument("maps", nargs="*")
     args = parser.parse_args()
+    if args.jobs != 1 and not args.compare:
+        parser.error("Only --compare supports concurrent workers")
     if args.compare and (args.stage or args.retained or args.preserve_only):
         parser.error("--compare uses catalog lighting and isolated output")
     if args.timeout <= 0:
@@ -224,5 +230,21 @@ if __name__ == "__main__":
     if not maps or len(set(args.maps)) != len(args.maps) or not set(args.maps).issubset(maps):
         parser.error("Expected unique retail BSP stems")
     (work / "cache").mkdir(parents=True)
-    for name in args.maps or sorted(maps):
+    names = args.maps or sorted(maps)
+    if args.compare:
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            tasks = {name: pool.submit(survey, args, work, name, *maps[name]) for name in names}
+            failures = {}
+            for name, task in tasks.items():
+                try:
+                    result = task.result()
+                except (OSError, RuntimeError, ValueError) as exc:
+                    result = str(exc)
+                if result != "sealed":
+                    failures[name] = result
+        print(f"Sealed {len(names) - len(failures)}/{len(names)} fresh exports")
+        for name, reason in failures.items():
+            print(f"{name}: {reason}", file=sys.stderr)
+        sys.exit(int(bool(failures)))
+    for name in names:
         survey(args, work, name, *maps[name])

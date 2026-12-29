@@ -246,6 +246,9 @@ python tools/tests/jkx_map_survey.py --compare --run cmpjo --q4 "<Quake 4>" --ba
 
 Use `--title jk3` for Academy and add `--mp` for its multiplayer BSPs. The
 converter uses catalog lighting and the real map stem in an isolated profile.
+Use `--jobs 2` to compare two maps concurrently. Each worker uses a separate
+profile and cache. The command writes logs and receipts under
+`.install/map-survey/<run>/` and returns a failing status if any map fails.
 Keep installed files in place throughout startup. Concurrent clients enumerate
 the same declarations. The survey overlay hides the destination from the
 converter while preserving access to its own writes. A successful dmap alone
