@@ -274,7 +274,7 @@ bool SourceAreas( const bspView_t &bsp, idList<procNode_t> &areas ) {
 	return true;
 }
 
-bool LoadExclusions( const char *path, const bspView_t &bsp, idList<bool> &skip ) {
+bool LoadExclusions( const char *path, bool hasSun, const bspView_t &bsp, idList<bool> &skip ) {
 	FILE *file = fopen( path, "rb" );
 	if ( !file )
 		return false;
@@ -289,7 +289,7 @@ bool LoadExclusions( const char *path, const bspView_t &bsp, idList<bool> &skip 
 					 status ) == 5 &&
 			 bsp.ReadSurface( id, face ) && bsp.ReadShader( face.shader, shader ) && !strcmp( shader.name, material ) &&
 			 int( face.type ) == kind && face.indexCount / 3 == triangles;
-		if ( ok && !strcmp( status, "non-drawing" ) )
+		if ( ok && ( !strcmp( status, "non-drawing" ) || ( hasSun && !strcmp( status, "replaced-by-sun" ) ) ) )
 			skip[ id ] = true;
 	}
 	ok = ok && !ferror( file );
@@ -491,12 +491,14 @@ int Validate( int argc, char **argv ) {
 	skip.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
 	for ( int i = 0; i < skip.Num( ); ++i )
 		skip[ i ] = false;
-	if ( argc == 6 && !LoadExclusions( argv[ 5 ], bsp, skip ) )
-		return Fail( "incompatible surface receipt", argv[ 5 ] );
 	idList<char>   text;
 	mapOwnership_t owners;
 	if ( !Load( argv[ 2 ], text, 256 << 20 ) || !owners.Init( bsp, text.Ptr( ), text.Num( ) - 1 ) )
 		return Fail( "invalid or unreadable native map", argv[ 2 ] );
+	const bool hasSun = strstr( text.Ptr( ), "\"name\" \"q3_sun_0\"\n\"parallel\" \"1\"" ) ||
+						strstr( text.Ptr( ), "\"name\" \"q3_sun_0\"\r\n\"parallel\" \"1\"" );
+	if ( argc == 6 && !LoadExclusions( argv[ 5 ], hasSun, bsp, skip ) )
+		return Fail( "incompatible surface receipt", argv[ 5 ] );
 	text.Clear( );
 	procReader_t			   reader;
 	idList<coverageTriangle_t> targets;

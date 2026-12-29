@@ -97,6 +97,18 @@ before/after check use Yavin1b surface/triangle pairs 852/9 (terrain),
 596/3 (bridge) and 961/0 (lake). The old export reports all three, the lake
 fix removes 961/0 and the subsequent dmap fixes clear the other two.
 
+## Converter evidence
+
+A `compiled-curve` receipt means the converter found a smooth planar draw
+batch with no brush or patch owner. Dmap inlines its indexed model. Validate
+the resulting triangles normally. On Academy FFA5 this restored all 96
+high-priority samples. An inlined model does not add a collision hull.
+
+A `replaced-by-sun` receipt identifies a shaft used to reconstruct window
+sunlight. Only exclude these surfaces if the map also has the generated
+parallel sun. Academy1 has 192 such triangle samples. Other maps using
+the same material still require inspection.
+
 ## Tracing a sample through dmap
 
 Set `dmap_tracePoints` to a quoted list of world points separated by semicolons

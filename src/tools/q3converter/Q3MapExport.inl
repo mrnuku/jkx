@@ -1,6 +1,58 @@
 // Copyright (C) 2026 JKX
 static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, uint64_t &output, idList<idStr> &owned );
 
+// Raven can store tessellated curves as planar draw batches. Their
+// interpolated normals survive, but there is no brush or patch control net.
+// Keep their exact indices and vertex attributes in one inlined map model.
+static bool SelectCompiledCurves( const bspView_t &bsp, const brushSiblingIndex_t &siblings,
+								  const mapSettings_t &settings, const idList<bool> &sprites, idList<bool> &skip,
+								  int &selected, uint64_t &work ) {
+	bspModel_t world;
+	if ( !bsp.ReadModel( 0, world ) || uint64_t( world.surfaceCount ) > work ) {
+		return false;
+	}
+	work -= world.surfaceCount;
+	skip.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
+	for ( int i = world.firstSurface; i < world.firstSurface + world.surfaceCount; ++i ) {
+		skip[ i ] = true;
+		if ( ( *settings.nativeSurfaces )[ i ] || siblings.HasBrushLink( i ) || siblings.Owners( )[ i ] ) {
+			continue;
+		}
+		bspSurface_t surface;
+		if ( !bsp.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( surface.type != MST_PLANAR || surface.indexCount < 3 || surface.vertexCount < 3 ||
+			 !settings.brushMaterials[ surface.shader ] || sprites[ surface.shader ] ) {
+			continue;
+		}
+		bspShader_t shader;
+		if ( !bsp.ReadShader( surface.shader, shader ) || uint64_t( surface.vertexCount ) > work ) {
+			return false;
+		}
+		work -= surface.vertexCount;
+		if ( shader.surfaceFlags & ( raven::SURF_NODRAW | raven::SURF_SKY ) || shader.contents & raven::CONTENTS_FOG ) {
+			continue;
+		}
+		idVec3 first = vec3_origin;
+		for ( int j = 0; j < surface.vertexCount; ++j ) {
+			bspVertex_t v;
+			if ( !bsp.ReadVertex( surface.firstVertex + j, v ) ) {
+				return false;
+			}
+			const idVec3 normal( v.normal[ 0 ], v.normal[ 1 ], v.normal[ 2 ] );
+			if ( j == 0 ) {
+				first = normal;
+			} else if ( !first.Compare( normal, 0.0001f ) ) {
+				skip[ i ] = false;
+				++selected;
+				break;
+			}
+		}
+	}
+	return true;
+}
+
 static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, int modelIndex, const char *stem,
 					   bool withModel, const char *const *materials = NULL, int materialCount = 0,
 					   uint64_t extraHeld = 0, uint64_t remainingWork = 64u * 1024u * 1024u,
@@ -24,7 +76,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			return false;
 		}
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
-					 ( sizeof( bool ) + 7 * sizeof( int ) + sizeof( unsigned char ) );
+					 ( 2 * sizeof( bool ) + 7 * sizeof( int ) + sizeof( unsigned char ) );
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SHADERS ) ) + 16 ) * ( sizeof( int ) + sizeof( siblingUV_t ) );
 	}
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -150,7 +202,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.assetNamespace	 = outputNamespace.assets;
 	settings.academyScene	 = outputNamespace.academy && modelIndex == 0 && materials != NULL;
 	const idStr base		 = idStr( outputNamespace.maps ) + "/" + stem;
-	idStr		outputs[ 6 ];
+	idStr		outputs[ 7 ];
 	outputs[ 0 ] = outputNamespace.Assets( "materials" ) + stem + ".mtr";
 	outputs[ 1 ] = idStr( "maps/" ) + base + ".map";
 	outputs[ 2 ] = idStr( "maps/" ) + base + ".entities.json";
@@ -201,9 +253,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.jk2TavionDuel = opponents == 1 && tavion;
 	}
 	outputs[ 5 ] = idStr( "reports/" ) + base + ".surfaces.tsv";
-	idStr	   pending[ 6 ];
+	outputs[ 6 ] = outputNamespace.Assets( "models" ) + stem + "_curves.lwo";
+	idStr	   pending[ 7 ];
 	const bool hasScript = campaign != NULL && campaign->script.Length( ) > 0;
-	const int  count	 = brushWorld ? 6 : ( hasScript ? 5 : ( withModel ? 4 : 3 ) );
+	const int  count	 = brushWorld ? 7 : ( hasScript ? 5 : ( withModel ? 4 : 3 ) );
 	for ( int i = 0; i < count; ++i ) {
 		if ( i == 4 && !hasScript ) {
 			continue;
@@ -270,11 +323,13 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			sprites[ i ] = material != NULL && material->Deform( ) == DFRM_SPRITE;
 		}
 	}
+	idList<bool> skipCurves;
+	int			 curves = 0;
 	lwoReport_t modelReport;
-	bool		success = true;
-	bool		created[ 6 ] = { };
+	bool		 success	  = true;
+	bool		 created[ 7 ] = { };
 	for ( int i = 0; i < count && success; ++i ) {
-		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) ) {
+		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) || ( i == 6 && !curves ) ) {
 			continue;
 		}
 		idFileLocal file( fileSystem->OpenFileWrite( pending[ i ] ) );
@@ -296,6 +351,23 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 				common->Printf( "jkxQ3Convert: mobile actors %d deferred %d\n", mapReport.vehicleCount,
 								mapReport.deferredVehicles );
 			}
+			if ( success ) {
+				settings.geometry.limits.maximumReferences -= mapReport.references;
+			}
+			if ( success && brushWorld && withModel && modelIndex == 0 ) {
+				success = SelectCompiledCurves( bsp, brushSiblings, settings, sprites, skipCurves, curves,
+												settings.geometry.limits.maximumReferences );
+				if ( success && curves ) {
+					const idStr entity =
+						va( "\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_compiled_curves\"\n"
+							"\"model\" \"%s\"\n\"origin\" \"0 0 0\"\n\"inline\" \"1\"\n\"noFlood\" \"1\"\n"
+							"\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n}\n",
+							outputs[ 6 ].c_str( ) );
+					success = uint64_t( entity.Length( ) ) <= remainingOutput - mapReport.bytesWritten &&
+							  destination.Write( entity.c_str( ), entity.Length( ) ) == entity.Length( );
+					mapReport.bytesWritten += entity.Length( );
+				}
+			}
 			if ( success && bakedEntities != NULL ) {
 				const int length = bakedEntities->Length( );
 				success			 = uint64_t( length ) <= remainingOutput - mapReport.bytesWritten &&
@@ -315,7 +387,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 										 file->Write( result.c_str( ), result.Length( ) ) == result.Length( );
 				mapReport.bytesWritten = result.Length( );
 			}
-			settings.geometry.limits.maximumReferences -= mapReport.references;
+
 		} else if ( i == 2 ) {
 			success = WriteEntityProvenance( *static_cast<idFile *>( file ), settings, entityReport );
 			settings.geometry.limits.maximumReferences -= entityReport.references;
@@ -324,6 +396,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			success			   = bsp.ReadModel( modelIndex, world );
 			const char *header = "surface\ttype\tmaterial\ttriangles\tbrush\tside\twave\tuv\tstatus\n";
 			success			   = success && file->Write( header, strlen( header ) ) == int( strlen( header ) );
+			int shaft		   = 0;
 			for ( int j = world.firstSurface; success && j < world.firstSurface + world.surfaceCount; ++j ) {
 				bspSurface_t surface;
 				bspShader_t	 shader;
@@ -332,7 +405,12 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					break;
 				}
 				const char *status = "brush-fragment-discarded";
-				if ( nativeSurfaces[ j ] ) {
+				if ( shaft < sunShafts.Num( ) && sunShafts[ shaft ] == j ) {
+					status = "replaced-by-sun";
+					++shaft;
+				} else if ( curves && !skipCurves[ j ] ) {
+					status = "compiled-curve";
+				} else if ( nativeSurfaces[ j ] ) {
 					status = "native-or-empty";
 				} else if ( surface.type == MST_FLARE || ( shader.surfaceFlags & raven::SURF_NODRAW ) ||
 							( ( shader.contents & raven::CONTENTS_FOG ) && materials[ surface.shader ] == NULL ) ) {
@@ -359,11 +437,14 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			modelSettings.materialNames		= materials;
 			modelSettings.materialNameCount = materialCount;
 			modelSettings.spriteMaterials	= sprites.Ptr( );
-			modelSettings.nativeSurfaces	= settings.nativeSurfaces;
-			modelSettings.triangleSoupOnly	= brushWorld;
+			modelSettings.nativeSurfaces	= i == 6 ? &skipCurves : settings.nativeSurfaces;
+			modelSettings.triangleSoupOnly	= brushWorld && i != 6;
 			modelSettings.omitFogBoundaries = materials != NULL;
 			modelSettings.outputLimit		= remainingOutput;
 			success = WriteLwoModel( bsp, modelIndex, *static_cast<idFile *>( file ), modelSettings, modelReport );
+			if ( success ) {
+				settings.geometry.limits.maximumReferences -= modelReport.references;
+			}
 		}
 		if ( success ) {
 			remainingOutput -= i == 0	? materialReport.bytesWritten
@@ -396,9 +477,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			common->Warning( "jkxQ3Convert: could not publish asteroid templates %s", path.c_str( ) );
 		}
 	}
-	bool promoted[ 6 ] = { };
+	bool promoted[ 7 ] = { };
 	for ( int i = 0; i < count && success; ++i ) {
-		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) ) {
+		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) || ( i == 6 && !curves ) ) {
 			continue;
 		}
 		success = fileSystem->PromoteFile( pending[ i ], outputs[ i ] );

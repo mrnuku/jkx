@@ -706,6 +706,10 @@ public:
 		return head[ shader ];
 	}
 
+	bool HasBrushLink( int source ) const {
+		return next[ source ] == -2;
+	}
+
 	int Next( int source ) const {
 		return next[ source ];
 	}
