@@ -38,10 +38,29 @@ def cursor_document() -> dict:
 
 
 def failure_document() -> dict:
-    """Academy missionfailed.menu stays transparent over the death camera."""
+    """CG_MissionFailed and Academy missionfailed.menu over the death camera."""
+    from labels import classic_label
     from remastered_hud_base import u
     doc = HudDocument("jkx.mission_failed")
+    academy = S(doc.boolean("academy"))
+    reason = S(doc.string("reason"))
+    outcast = []
+    for key, text, y, size in (("heading", "#str_90067100", 230, 24),
+                               ("reason", "#str_230007", 260, 24),
+                               ("reload", "#str_90067102", 450, 18)):
+        name = "outcast-" + key
+        ink = [0, 1, 1, 1] if key == "reload" else [.835, .015, .015, 1]
+        label = classic_label(name, text, (0, y, 640, size), u(size), ink, face="lowpixel")
+        doc.bind(name + ".y", name, "top", op("*", u(1), S(doc.number(key + "Y", y))))
+        for prop in ("font-size", "line-height", "height"):
+            doc.bind(name + "." + prop, name, prop, op("*", u(1), S(doc.number(key + "Size", size))))
+        if key == "reason":
+            doc.bind(name + ".text", name, "text", reason)
+        outcast.append(label)
+
     choice = S(doc.number("choice", -1))
+    count = S(doc.number("rows", 3))
+    pulse = S(doc.number("pulse", 1))
     layers = []
     for name, x, y, w, h in (("top", 50, 10, 540, 80), ("bottom", 170, 380, 300, 95)):
         props = ui.absolute(left=u(x), top=u(y), width=u(w), height=u(h))
@@ -53,10 +72,29 @@ def failure_document() -> dict:
     doc.bind("focus.top", "focus", "top", op("*", u(1), op("+", 378, op("*", choice, 20))))
     doc.bind("focus.art", "focus", "image", S(doc.string("glow")))
     layers.append(ui.picture("focus", "_white", props, fit="fill"))
+    red = [1, 0, 0, 1]
+    gold = [1, .682, 0, 1]
+    layers.append(classic_label("academy-heading", "#str_91130400", (0, 19, 640, 40), u(32), red, face="lowpixel"))
+    layers.append(classic_label("academy-reason", "#str_230007", (0, 59, 640, 31), u(22.4), red, face="lowpixel"))
+    doc.bind("academy-reason.text", "academy-reason", "text", reason)
+    for i in range(4):
+        name = f"row{i}"
+        y = 380 + 20 * i
+        active = op("==", choice, i)
+        label = classic_label(name, f"#str_{91001015 + i}", (170, y, 300, 20), u(18), gold, face="lowpixel")
+        label["properties"]["display"] = ui.keyword("none")
+        doc.show(name, op(">", count, i))
+        doc.bind(name + ".y", name, "top", op("*", u(1), S(doc.number(name + "Y", y))))
+        doc.bind(name + ".tint", name, "color", [sel(active, pulse, channel) for channel in gold])
+        layers.append(label)
+    layers.append(classic_label("caption", "#str_230007", (4, 458, 632, 22), u(18), [1, .682, 0, .8], face="lowpixel"))
+    doc.bind("caption.text", "caption", "text", S(doc.string("caption")))
+    doc.show("outcast", NOT(academy))
+    doc.show("academy", academy)
     canvas = ui.group("failure-canvas", {
         **ui.absolute(left=ui.length(50, "%"), top=ui.length(50, "%"), width=u(640), height=u(480)),
         "margin-left": ui.length(-u(320)), "margin-top": ui.length(-u(240)),
-    }, layers)
+    }, [ui.group("outcast", {**ui.FULL, "display": ui.keyword("none")}, outcast), ui.group("academy", {**ui.FULL, "display": ui.keyword("none")}, layers)])
     return doc.build(ui.group("failure-root", ui.FULL, [canvas]), {"canvas": {"height": u(480), "minWidth": u(640)}})
 
 

@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import build_remastered_hud
+import status_selector
+import status_campaign
+import status_academy
+import status_outcast
 import build_retained_screens as ui
 import build_subtitles
 from build_retained_screens import picture
@@ -157,8 +161,10 @@ def classic_mission(doc: HudDocument) -> dict:
         size = 80 if i == 3 else 40
         cx = 320 if i == 3 else 320 + (i - 3) * 48 + (-20 if i < 3 else 20)
         node = f"datapad-icon{i}"
-        icon = picture(node, "", {**ui.absolute(left=u(cx-size/2), top=u(330-size/2), width=u(size), height=u(size)),
-                                 "image-offset-x": num(0), "display": ui.keyword("none")}, fit="fill")
+        # Material-backed icons need the retained material route. Explicit
+        # texture offsets opt into the raw image path used by the frame.
+        icon = picture(node, "_white", {**ui.absolute(left=u(cx-size/2), top=u(330-size/2), width=u(size), height=u(size)),
+                                       "display": ui.keyword("none")}, fit="fill")
         image = S(doc.string(f"datapad_icon{i}"))
         doc.bind(node + ".image", node, "image", sel(S(doc.boolean("datapad_academy")), "", image))
         doc.show(node, op("!=", image, ""))
@@ -227,25 +233,6 @@ def objectives_document(*, strogg: bool) -> dict:
     doc.show("mission-page", AND(classic, S("oq4.display")))
     layers = [full("wristcomm-layers", layers, display=ui.keyword("block")), mission]
     doc.show("wristcomm-layers", NOT(AND(classic, S("oq4.display"))))
-    label = text_box("selector-weapon-name", "#str_230007", face="lowpixel", size=30,
-                     colour=rgb("#DFB71F"), baseline=u(477), center=u(320), width=u(600))
-    name = S(doc.string("selector_weapon_name"))
-    doc.bind("selector-weapon-name.text", "selector-weapon-name", "text", name)
-    label["properties"]["display"] = ui.keyword("none")
-    doc.show("selector-weapon-name", AND(op("!=", name, ""), NOT(S("oq4.display"))))
-    layers.append(anchor(doc, "bc", [label], ident="selector-label-anchor"))
-    # CG_DrawMissionInformation uses fixed virtual coordinates in each campaign.
-    for title, edge, rows in (("jk2", "cc", [(320, "981129"), (345, "981130")]),
-                              ("jk3", "tc", [(20, "981130")])):
-        notices = []
-        for y, key in rows:
-            ident = f"mission-{title}-{key}"
-            notice = text_box(ident, "#str_" + key, face="lowpixel", size=27,
-                              colour=rgb("#F36140"), baseline=u(y + 16), center=u(320), width=u(630))
-            notice["properties"]["display"] = ui.keyword("none")
-            doc.show(ident, AND(S(doc.boolean("mission_notice_" + title)), NOT(S("oq4.display"))))
-            notices.append(notice)
-        layers.append(anchor(doc, edge, notices, ident="notice-anchor-" + title))
     page["root"]["children"] = layers
     page["state"].update(doc.state)
     page["bindings"].extend(doc.bindings)
@@ -253,6 +240,10 @@ def objectives_document(*, strogg: bool) -> dict:
 
 
 JKX_DOCUMENTS = {
+    "status_selector.rui": status_selector.document,
+    "status_campaign.rui": status_campaign.document,
+    "status_academy.rui": status_academy.document,
+    "status_outcast.rui": status_outcast.document,
     "classic_controls.rui": controls_document,
     "classic_cursor.rui": cursor_document,
     "mission_failed.rui": failure_document,

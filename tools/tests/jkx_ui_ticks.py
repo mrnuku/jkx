@@ -1,5 +1,5 @@
 # Copyright (C) 2026 JKX
-"""Verify the retained CG_LoadBar geometry and progress contract without a game install."""
+"""Verify the retained CG_LoadBar and selector geometry and progress contract without a game install."""
 import math
 import operator
 from pathlib import Path
@@ -9,6 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/jkx/ui"), str(ROOT / "tools/ui")]
 import build_retained_screens as ui
+from status_selector import document as selector_document
 from ticks import loading_bar, loading_stage, tick_width
 
 
@@ -17,7 +18,10 @@ def evaluate(expr, value):
         return expr
     if expr == {"state": "progress"}:
         return value
-    ops = {"+": operator.add, "*": operator.mul, ">": operator.gt, "floor": math.floor,
+    if "state" in expr:
+        return value[expr["state"]]
+    ops = {"!": operator.not_, "&&": operator.and_, "!=": operator.ne, ">=": operator.ge,
+           "-": operator.sub, "+": operator.add, "*": operator.mul, ">": operator.gt, "floor": math.floor,
            "select": lambda test, a, b: a if test else b, "clamp": lambda v, lo, hi: min(hi, max(lo, v))}
     return ops[expr["op"]](*(evaluate(arg, value) for arg in expr["args"]))
 
@@ -62,6 +66,52 @@ class LoadTicks(unittest.TestCase):
         self.assertEqual(evaluate(tick_width(stage, 3, 5), 1), 15)
         with self.assertRaises(ValueError):
             tick_width(stage, 0, 5)
+
+
+class SelectorStrip(unittest.TestCase):
+    def setUp(self):
+        page = selector_document()
+        self.bindings = {b["id"]: b["value"] for b in page["bindings"]}
+        self.state = {key: spec["initial"] for key, spec in page["state"].items()}
+        self.state["jk.label"] = "test"
+
+    def value(self, key):
+        return evaluate(self.bindings[key], self.state)
+
+    def geometry(self, offset):
+        return tuple(self.value(f"icon{offset + 3}.{key}") / 1.5 for key in ("left", "top", "width", "height"))
+
+    def test_positions(self):
+        self.assertEqual(self.geometry(0), (280, 400, 80, 80))
+        self.assertEqual(self.geometry(-1), (228, 420, 40, 40))
+        self.assertEqual(self.value("icon2.opacity"), .6)
+        self.state["jk.force"] = True
+        self.assertEqual(self.geometry(-1), (248, 425, 30, 30))
+        self.assertEqual(self.geometry(0), (290, 410, 60, 60))
+        self.assertEqual(self.geometry(1), (362, 425, 30, 30))
+        self.assertEqual(self.value("icon2.opacity"), 1)
+        self.state.update({"jk.force": False, "jk.arena": True})
+        self.assertEqual(self.value("icon2.opacity"), 1)
+
+    def test_inventory(self):
+        self.state["jk.inventory"] = True
+        self.assertEqual(self.geometry(-3), (112, 420, 40, 40))
+        self.assertEqual(self.geometry(0), (280, 400, 80, 80))
+        self.assertEqual(self.geometry(3), (488, 420, 40, 40))
+        self.assertEqual(self.value("icon3-quantity.show"), "none")
+        self.state["jk.count3"] = 0
+        self.assertEqual(self.value("icon3-quantity.show"), "block")
+
+    def test_labels(self):
+        sp = self.value("normal-label.top")
+        for academy in (True, False):
+            for arena in (True, False):
+                for inventory in (True, False):
+                    self.state.update({"jk.academy": academy, "jk.arena": arena, "jk.inventory": inventory})
+                    compact = academy and not arena and not inventory
+                    self.assertEqual(self.value("small-label.show") == "block", compact)
+                    self.assertEqual(self.value("normal-label.show") == "block", not compact)
+                    self.assertEqual(self.value("normal-label.top"), sp - (1.5 if arena else 0))
 
 
 if __name__ == "__main__":
