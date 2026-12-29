@@ -10023,3 +10023,41 @@ without BSP export. The staged dedicated filesystem resolved 30 of 30
 isolated samples in each of loose and packed layouts with the expected origins
 and cache identities. This tests sampled lookups, not a full installer run or
 visible menu behavior.
+
+## RU3 retained components
+
+The four Classic interfaces share a 640 by 480 local canvas at 1.5 dp per
+unit. The screen owns aspect fitting. Reusable generators live in
+`tools/jkx/ui/`. These are component checks before consumer migration.
+No screen changed ownership or gained gameplay credit here.
+
+- `panels.py` follows SP and MP `Window_Paint` in ui_shared. The near
+  inset uses borderSize and the far edge leaves one unit. Both MP
+  `CG_DrawClientScore` implementations highlight x 95 through 545 at
+  y + 2 with heights 25 or 15 and alpha 0.7 times fade. Vector fills and
+  lines stay behind controls. `VectorElement::RenderImage` takes centre
+  offsets and spans for cropped complex art.
+- `labels.py` keeps each main.menu New or Play hit area at 130 by 24,
+  with the localized caption and decorative hover layers separate. Native
+  `UpdateInteraction` projects the laid-out controls and `Interaction::SetBounds`
+  excludes missing, hidden or degenerate bounds. The single-shot feedback
+  timelines select a color and restore the base state. RU4 owns recurring
+  pulse, audio, font fidelity and activation logic.
+- `ticks.py` follows the four `CG_LoadBar` stage decisions. Nine completed
+  steps of 40 units move the mirrored end cap. The rail starts at y 443
+  for Academy SP and 448 elsewhere. The gradients and horizontal masks
+  approximate the retail shader profiles. Prefer real registration stages
+  over the normalized progress adapter in RU6 and RU7.
+- `gauge.py` mirrors the seven Outcast `forceTicPos` silhouettes to make
+  fourteen editable vector segments. The outlines are hand reconstructed.
+  Academy keeps four shaded `ui/hud.menu` materials. The generator accepts
+  presentation inputs for fractional reserve, overcharge and warnings.
+  RU8 and RU9 own live timing, actor selection and removal of native draws.
+
+The reference history includes `ff9d92b274`, `25fdea1dcd`, `367889f16d`,
+`c26e68e9f1` and `5af20502f0`. Focused fixtures in `tools/tests/jkx_ui_*.py`
+check the dimensions, localization keys, masks, expressions and state edges.
+`jkx_ui_components.py` loaded the composed documents and dispatched the
+activation event through the Release retained benchmark at 960×720 and
+1280×720 for all four variants. This does not establish pixel equivalence
+or live player input. Compare against retail again on the actual pages.

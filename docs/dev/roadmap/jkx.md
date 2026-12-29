@@ -2706,8 +2706,17 @@ resolution across both titles. The [asset review](../jkx-presentation-source-inv
 records the outstanding secondary-page references and three incomplete retail
 menu files. Cold conversion checked 203 catalog outputs and 30 loose plus
 30 packed sample lookups. Release staging, menu inventory, campaign closure
-and packaging checks passed after completing locale labels. RU3 is next.
+and packaging checks passed after completing locale labels.
 Playback and interactive routing remain RU4–RU5 checks.
+
+#### RU3 retained components
+
+[Retained component checks](../jkx-presentation-source-inventory.md#ru3-retained-components)
+cover the local score panel, localized New and Play controls, nine-stage
+loading bar and both Force dial designs. All eight native document runs
+passed across four variants and two aspect ratios. RU4 starts the live
+home replacement. Compare the rebuilt masks, text and focus effects in
+context as their consumers migrate.
 
 #### Conversion and drawing boundary
 
