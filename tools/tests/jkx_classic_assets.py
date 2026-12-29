@@ -201,13 +201,28 @@ def check_classic_lists():
             found.add(viewport)
             if not control["lineButtons"] or not control["stepByRow"] or control["minimumThumb"] != 24:
                 raise ValueError(f"{name} lost its feeder step or fixed grip")
-            for part, leaf in (("up", "scrollbar_arrow_up_a"), ("down", "scrollbar_arrow_dwn_a"),
-                               ("rail", "scrollbar"), ("grip", "scrollbar_thumb")):
-                art = bindings[f"{name}-{part}.image"]["args"][1]["args"]
-                if art[1:] != [f"q4-decl/jk{title}/controls/{leaf}" for title in (3, 2)]:
-                    raise ValueError(f"Incorrect title art on {name}-{part}")
+            active, thumb, _ = bindings[f"{name}-grip.image"]["args"]
+            academy, *art = thumb["args"]
+            if art != [f"q4-decl/jk{title}/controls/scrollbar_thumb" for title in (3, 2)]:
+                raise ValueError(f"Incorrect title art on {name}-grip")
+            for part in ("up", "down", "rail"):
+                for title, condition in ((3, academy), (2, {"op": "!", "args": [academy]})):
+                    key = f"{name}-{part}-jk{title}"
+                    paths = ["rail"] if part == "rail" else (["shade", "arrow"] if title == 2 else ["arrow"])
+                    if (nodes[key]["type"] != "vector" or [p["id"] for p in nodes[key]["paths"]] != paths
+                            or bindings[key + ".visible"]["args"][0] != {"op": "&&", "args": [active, condition]}):
+                        raise ValueError(f"Incorrect title vector or visibility on {key}")
         if found != expected:
             raise ValueError(f"Unexpected Classic list bindings on {screen}: {found ^ expected}")
+
+
+def check_siege_headings(panel, *headings):
+    states = {b["id"]: b["value"] for b in panel["bindings"]}
+    labels = {node["id"] for node in panel["root"]["children"] if node["type"] == "text"}
+    for heading in ("objectives", *headings):
+        key = heading + "-caption"
+        if key not in labels or states.get(key + ".text") != {"state": heading}:
+            raise ValueError(f"Missing retained Siege heading {heading}")
 
 
 def check_arena_frames():
@@ -368,8 +383,10 @@ def check_controls(game):
                 key = f"rank_{row}_{step}"
                 props = nodes[key]
                 if (round(props["top"]["value"] * 4.8) != y or round(props["height"]["value"] * 4.8) != size
-                        or props["image-blend"]["value"] != "additive"
-                        or states[key + ".image"] != {"state": key + "_image"}
+                        or key + ".image" in states
+                        or states[key + ".cost"] != {"state": key + "_cost"}
+                        or states[key + ".tint"] != {"state": key + "_tint"}
+                        or states[key + "-disc.show"]["args"][0] != {"state": key + "_filled"}
                         or states[key + ".show"]["args"][0] != {"state": key}):
                     raise ValueError(f"Incorrect Force rank cell {key}")
         for key in ("fcflist", "fcf-top", "fcf-thumb", "fcf-selected", "templatesavebutton"):
@@ -469,6 +486,7 @@ def check_controls(game):
         if data != (ROOT / "content/jkx" / page).read_bytes():
             raise ValueError("Stale team briefing")
         panel = json.loads(data[data.index(b"{"):])
+        check_siege_headings(panel, "briefTitle0", "briefTitle1")
         states = {b["id"]: b["value"] for b in panel["bindings"]}
         for i in range(2):
             for prop, axis, offset in (("left", "X", 15), ("top", "Y", 40)):
@@ -489,6 +507,7 @@ def check_controls(game):
         if data != (ROOT / "content/jkx" / page).read_bytes():
             raise ValueError("Stale Siege objectives panel")
         panel = json.loads(data[data.index(b"{"):])
+        check_siege_headings(panel, "goalTitle")
         parts = {node["id"]: node["properties"] for node in panel["root"]["children"]}
         if "joinateam" in parts or "description-bar" in parts:
             raise ValueError("Class controls leaked into the objectives panel")
@@ -512,6 +531,7 @@ def check_controls(game):
         if data != (ROOT / "content/jkx" / siege).read_bytes():
             raise ValueError("Stale Siege menu")
         doc = json.loads(data[data.index(b"{"):])
+        check_siege_headings(doc, "goalTitle", "classTitle", "joinTitle")
         bindings = {item["id"]: item["value"]["args"][0] for item in doc["bindings"]
                     if item["id"] in {"thumb.top", "description-bar.show"}}
         if bindings != {"thumb.top": {"state": "thumb"}, "description-bar.show": {"state": "description"}}:
@@ -527,6 +547,11 @@ def check_controls(game):
             feed = f"feed{row}"
             if values[feed + ".thumb"]["args"][0] != {"state": feed + "_thumb"}:
                 raise ValueError("Siege feeder lost independent horizontal scrolling")
+            for part in ("left", "track", "right"):
+                key = f"{feed}-{part}"
+                if (values[key + ".show"]["args"][0] != {"state": feed + "_bar"}
+                        or nodes[key]["children"][0]["type"] != "vector"):
+                    raise ValueError(f"Incorrect Siege feeder scrollbar {key}")
             for column in range(columns):
                 key = f"{feed}_{column}"
                 props = nodes[key]["properties"]
@@ -956,6 +981,7 @@ def check_teams(batch, title, defs):
             not re.search(r'^map "textures/jk3/(?:hud|gfx/menus)/radar/yt-1300\.tga"$', materials, re.M)):
         raise ValueError("The declaration lexer splits unquoted hyphenated radar paths")
     labels = {f"#str_{91206800 + i}" for i in range(19)} | {f"#str_{91206900 + i}" for i in range(3)}
+    labels.update(f"#str_{91206910 + i}" for i in range(8))
     for side in ("left", "right"):
         if f"jk3/player_setup/scrollbar_arrow_{side}" not in shaders:
             raise ValueError(f"Missing Siege list arrow {side}")

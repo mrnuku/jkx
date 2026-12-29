@@ -25,17 +25,13 @@ static void DrawForceStarsMP( const jkx::forceMenu_t &menu, idUserInterface &doc
 	const int	rank	 = menu.powers.level[ power ];
 	const int level = rank >= 0 && rank <= 3 ? rank : 0;
 	const bool	disabled = menu.academy && ( menu.disabled & ( 1 << power ) );
-	const char *title	 = menu.academy ? "jk3" : "jk2";
 	for ( int i = 1; i <= 3; ++i ) {
-		const int		  cost	= ForceStarCostMP( power, i, menu.freeSaber );
-		const char *shape = !cost || i <= level ? "forcestar" : "forcecircle";
-		const idStr		  key	= va( "rank_%d_%d", menu.PowerRow( power ), i - 1 );
-		const idMaterial *image = declManager->FindMaterial( va( "%s/classic/%s%d", title, shape, cost ), false );
-		if ( image && image->ImageName( ) && *image->ImageName( ) ) {
-			doc.SetStateString( key + "_image", image->ImageName( ) );
-			doc.SetStateFloat( key + "_tint", disabled ? .2f : 1.f );
-			doc.SetStateBool( key, true );
-		}
+		const int	cost = ForceStarCostMP( power, i, menu.freeSaber );
+		const idStr key	 = va( "rank_%d_%d", menu.PowerRow( power ), i - 1 );
+		doc.SetStateString( key + "_cost", va( "%d", cost ) );
+		doc.SetStateBool( key + "_filled", !cost || i <= level );
+		doc.SetStateFloat( key + "_tint", disabled ? .2f : 1.f );
+		doc.SetStateBool( key, true );
 	}
 }
 
@@ -61,10 +57,8 @@ static void ForcePageMP( const jkx::forceMenu_t &menu, idUserInterface *doc, flo
 		doc->SetStateInt( "selection", menu.preset - scroll.first );
 		doc->SetStateInt( "thumb", scroll.DrawThumb( menu.mouseY - 170, menu.draggingPreset ) );
 		doc->SetStateBool( "saveFocus", highlight == jkx::forceMenu_t::SaveTemplate );
-		for ( const char *key : { "scrollbar", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a", "scrollbar_thumb" } ) {
-			const idMaterial *image = declManager->FindMaterial( va( "%s/controls/%s", title, key ), false );
-			doc->SetStateString( key, image && image->ImageName( ) ? image->ImageName( ) : "" );
-		}
+		const idMaterial *image = declManager->FindMaterial( va( "%s/controls/scrollbar_thumb", title ), false );
+		doc->SetStateString( "scrollbar_thumb", image && image->ImageName( ) ? image->ImageName( ) : "" );
 		for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {
 			if ( menu.ShowPower( i ) ) {
 				DrawForceStarsMP( menu, *doc, i );

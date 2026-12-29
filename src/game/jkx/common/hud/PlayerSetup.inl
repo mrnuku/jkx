@@ -7,6 +7,11 @@ static void PaintSetupLayersMP( const jkx::playerSetupMP_t &setup, int &previous
 		setup.document->SetStateBool( va( "layer%d_visible", i ), false );
 	}
 	labels.Present( gameLocal.realClientTime );
+	// The panel can flush twice around the character preview. Don't carry
+	// the list in front of the second pass or into another appearance tab.
+	for ( const char *role : { "heads2", "heads3", "head", "torso", "lower", "tint" } ) {
+		setup.document->SetStateBool( va( "%s_visible", role ), false );
+	}
 	previous	 = Min( setup.layers, 64 );
 	setup.layers = 0;
 }

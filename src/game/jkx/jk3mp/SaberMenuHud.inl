@@ -4,10 +4,9 @@
 
 namespace {
 void SaberFrameMP( const jkx::saberMenu_t &menu, bool dual, int focus, int over ) {
-	const char *const keys[]   = { "background", "up", "track", "down", "thumb" };
-	const char *const images[] = { "menu_box_dark", "scrollbar_arrow_up_a", "scrollbar", "scrollbar_arrow_dwn_a",
-								   "scrollbar_thumb" };
-	BindSaberDocument( menu.document, "guis/hud/saber_setup.rui", images, keys, 5 );
+	const char *const keys[]   = { "background", "thumb" };
+	const char *const images[] = { "menu_box_dark", "scrollbar_thumb" };
+	BindSaberDocument( menu.document, "guis/hud/saber_setup.rui", images, keys, 2 );
 	if ( !menu.document ) {
 		return;
 	}

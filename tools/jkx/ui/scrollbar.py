@@ -57,6 +57,25 @@ def _variants(source, visible=None):
         yield source, visible
 
 
+def _hud_source(page, source):
+    """Only convert known list roles. Portraits and luminous thumbs stay images."""
+    if not isinstance(source, dict) or "state" not in source:
+        return source
+    leaf = source["state"]
+    if page == "jkx.saber_setup":
+        leaf = {"up": ARROWS[0], "track": "scrollbar", "down": ARROWS[1]}.get(leaf)
+    if leaf not in (*ARROWS, "scrollbar", "menu_line"):
+        return source
+    if page in ("jkx.classic_controls", "jkx.force_allocation"):
+        if leaf == "menu_line":
+            return "q4-decl/jk2/controls/menu_line"
+        return _sel({"state": "academy"}, "q4-decl/jk3/controls/" + leaf, "q4-decl/jk2/controls/" + leaf)
+    if page in ("jkx.classic_siege", "jkx.saber_setup"):
+        bank = "player_setup" if leaf in ARROWS[2:] else "saber_menu"
+        return f"q4-decl/jk3/{bank}/{leaf}"
+    return source
+
+
 def menu_geometry(page):
     """Keep authored hit boxes, transitions and per-title visibility on the original node."""
     bindings = page.get("bindings", [])
@@ -66,15 +85,20 @@ def menu_geometry(page):
             continue
         binding = images.get(node["id"])
         props = node["properties"]
-        variants = list(_variants((binding or props["image"])["value"]))
+        source = (binding or props["image"])["value"]
+        variants = list(_variants(_hud_source(page["id"], source)))
         if not variants or not all(isinstance(s, str) and s.startswith(("q4-decl/jk2/", "q4-decl/jk3/"))
                                    and s.split("/")[-1] in (*ARROWS, "scrollbar", "menu_line")
                                    for s, _ in variants):
             continue
         props.pop("image")
         props.pop("image-fit")
+        props.pop("image-color", None)
+        props.pop("image-blend", None)
         if binding:
             bindings.remove(binding)
+            if isinstance(source, dict) and "state" in source:
+                page["state"].pop(source["state"], None)
         node.update(type="group", children=[])
         for source, visible in variants:
             _, title, bank, leaf = source.split("/")
@@ -85,6 +109,7 @@ def menu_geometry(page):
                 bindings.append({"id": ident + ".visible", "node": ident, "property": "display",
                                  "value": _sel(visible, "block", "none")})
             node["children"].append(vector(ident, layer, menu_paths(title, bank, leaf)))
+    return page
 
 
 def classic_scrollbar(doc, name, viewport, label_key, active, academy, bounds, step=24):

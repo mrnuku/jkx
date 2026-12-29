@@ -64,8 +64,7 @@ bool PauseAvailable( int row ) {
 
 static bool BindPauseArt( bool rules = false ) {
 	const char				*title		= controls.academy ? "jk3" : "jk2";
-	static const char *const arenaArt[] = { "menu_top_mp",			 "scrollbar",		"scrollbar_arrow_up_a",
-											"scrollbar_arrow_dwn_a", "scrollbar_thumb", "menu3r" };
+	static const char *const arenaArt[] = { "menu_top_mp", "scrollbar_thumb", "menu3r" };
 	const int				 count = controls.multiplayer ? int( sizeof( arenaArt ) / sizeof( arenaArt[ 0 ] ) ) : 1;
 	// OpenControls already bound the animated button for every page.
 	for ( int i = 1; i < count + ( rules && !controls.academy ? 1 : 0 ); ++i ) {

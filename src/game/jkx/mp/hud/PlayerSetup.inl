@@ -48,6 +48,18 @@ static void SetupPanelMP( const jkx::playerSetupMP_t &setup, float x, float y, f
 	SetupPictureMP( setup, "_white", idVec4( x, y, width, height ), color );
 }
 
+static void SetupListBar( const jkx::playerSetupMP_t &setup, const char *role, const idVec4 &rect, int thumb,
+						  bool vertical = false ) {
+	// FEEDER_Q3HEADS shifts the vertical art two pixels left. Its authored
+	// hit rectangles still start at the outer 16 units of the list.
+	const idStr slot = idStr( role ) + "_";
+	setup.document->SetStateBool( slot + "visible", true );
+	setup.document->SetStateFloat( slot + "x", vertical ? rect.x + rect.z - 19 : rect.x );
+	setup.document->SetStateFloat( slot + "y", vertical ? rect.y : rect.y + rect.w - 17 );
+	setup.document->SetStateFloat( slot + "extent", vertical ? rect.w : rect.z );
+	setup.document->SetStateInt( slot + "thumb", thumb );
+}
+
 #include "../../jk3/hud/CharacterMenu.inl"
 
 static void SetupScrollPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, const jkx::forceMenu_t &menu ) {
@@ -55,23 +67,7 @@ static void SetupScrollPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 
 	const jkx::setupScrollMP_t scroll  = setup.Scroll( academy, rect );
 	const int				   pointer = academy ? int( menu.mouseY - rect.y ) : int( menu.mouseX - rect.x );
 	const int				   thumb   = scroll.DrawThumb( pointer, setup.dragging && !setup.repeat.step );
-	if ( academy ) {
-		// FEEDER_Q3HEADS shifts the vertical art two pixels left. Its authored
-		// hit rectangles still start at the outer 16 units of the list.
-		const float x = rect.x + rect.z - 19;
-		SetupPictureMP( setup, "jk3/saber_menu/scrollbar_arrow_up_a", idVec4( x, rect.y + 1, 16, 16 ), colorWhite );
-		SetupPictureMP( setup, "jk3/saber_menu/scrollbar", idVec4( x, rect.y + 16, 16, rect.w - 31 ), colorWhite );
-		SetupPictureMP( setup, "jk3/saber_menu/scrollbar_arrow_dwn_a", idVec4( x, rect.y + rect.w - 17, 16, 16 ),
-						colorWhite );
-		SetupPictureMP( setup, "jk3/saber_menu/scrollbar_thumb", idVec4( x, rect.y + thumb, 16, 16 ), colorWhite );
-	} else {
-		const float y = rect.y + rect.w - 17;
-		SetupPictureMP( setup, "jk2/player_setup/scrollbar_arrow_left", idVec4( rect.x + 1, y, 16, 16 ), colorWhite );
-		SetupPictureMP( setup, "jk2/player_setup/scrollbar", idVec4( rect.x + 16, y, rect.z - 31, 16 ), colorWhite );
-		SetupPictureMP( setup, "jk2/player_setup/scrollbar_arrow_right", idVec4( rect.x + rect.z - 17, y, 16, 16 ),
-						colorWhite );
-		SetupPictureMP( setup, "jk2/player_setup/scrollbar_thumb", idVec4( rect.x + thumb, y, 16, 16 ), colorWhite );
-	}
+	SetupListBar( setup, academy ? "heads3" : "heads2", rect, thumb, academy );
 }
 
 static void SetupHeadsPaintMP( const jkx::playerSetupMP_t &setup, const idVec4 &rect, const jkx::forceMenu_t &menu,

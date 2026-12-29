@@ -67,16 +67,13 @@ static void OpenStorage( int page ) {
 		 !controls.page->GetInt( page == 1 ? "save_count" : "load_count" ) ) {
 		return;
 	}
-	const char *images[] = { "scrollbar", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a", "scrollbar_thumb" };
-	for ( const char *name : images ) {
-		const idMaterial *image =
-			declManager->FindMaterial( va( "%s/controls/%s", controls.academy ? "jk3" : "jk2", name ), false );
-		if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) ) {
-			common->Warning( "Missing Classic storage image %s", name );
-			return;
-		}
-		controls.document->SetStateString( name, image->ImageName( ) );
+	const idMaterial *image =
+		declManager->FindMaterial( va( "%s/controls/scrollbar_thumb", controls.academy ? "jk3" : "jk2" ), false );
+	if ( !image || image->GetState( ) == DS_DEFAULTED || !image->ImageName( ) ) {
+		common->Warning( "Missing Classic storage image scrollbar_thumb" );
+		return;
 	}
+	controls.document->SetStateString( "scrollbar_thumb", image->ImageName( ) );
 	controls.storage		   = storagePage_t{ };
 	controls.storage.page	   = page;
 	controls.storage.selection = -1;

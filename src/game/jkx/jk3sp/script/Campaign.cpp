@@ -1630,12 +1630,9 @@ struct selectionView_t {
 		if ( scroll.range.MaxStart( ) ) {
 			scroll.page	  = page;
 			const float x = r.x + r.z - 17;
-			Image( firstLine ? "upArrow2" : "upArrow", idVec4( x, r.y + 1, 16, 16 ),
-				   "jk3/saber_menu/scrollbar_arrow_up_a" );
-			Image( firstLine ? "scrollTrack2" : "scrollTrack", idVec4( x, r.y + 16, 16, r.w - 31 ),
-				   "jk3/saber_menu/scrollbar" );
-			Image( firstLine ? "downArrow2" : "downArrow", idVec4( x, r.y + r.w - 17, 16, 16 ),
-				   "jk3/saber_menu/scrollbar_arrow_dwn_a" );
+			Publish( firstLine ? "upArrow2" : "upArrow", idVec4( x, r.y + 1, 16, 16 ), colorWhite );
+			Publish( firstLine ? "scrollTrack2" : "scrollTrack", idVec4( x, r.y + 16, 16, r.w - 31 ), colorWhite );
+			Publish( firstLine ? "downArrow2" : "downArrow", idVec4( x, r.y + r.w - 17, 16, 16 ), colorWhite );
 			const int cursorY = state.GetInt( "selection_y" ) - int( r.y );
 			const int thumb	  = scroll.range.DrawThumb( scroll.start, cursorY, scroll.dragging );
 			Image( firstLine ? "scrollThumb2" : "scrollThumb", idVec4( x, r.y + thumb, 16, 16 ),

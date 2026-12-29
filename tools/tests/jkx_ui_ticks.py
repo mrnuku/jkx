@@ -44,6 +44,29 @@ def evaluate(expr, value):
 
 
 class MatchPanels(unittest.TestCase):
+    def test_force_cost_rings(self):
+        from jkx_player_setup import force_allocation_document
+
+        page = force_allocation_document()
+        fields = {b["id"]: b["value"] for b in page["bindings"]}
+        cells = [node for node in page["root"]["children"] if node["id"].startswith("rank_")]
+        self.assertEqual(len(cells), 39)
+        for node in cells:
+            key = node["id"]
+            self.assertEqual([child["type"] for child in node["children"]], ["vector", "vector", "text"])
+            for child in node["children"][:2]:
+                self.assertEqual(child["paths"][0]["blend"], "additive")
+            for unit in (.75, 1, 1.1):
+                step = int(key.split("_")[-1])
+                x = 320 + unit * (450 + 20 * step - 320)
+                self.assertAlmostEqual(evaluate(fields[key + ".left"], {"unit": unit}) * 6.4, x)
+            for cost, filled, ink in (("0", True, .18), ("1", True, .35), ("8", False, 1)):
+                state = {key + "_cost": cost, key + "_filled": filled, key + "_tint": .2}
+                self.assertEqual(evaluate(fields[key + ".cost"], state), cost)
+                self.assertEqual(evaluate(fields[key + "-disc.show"]["args"][0], state), filled)
+                self.assertEqual(evaluate(fields[key + ".ink"][0], state), ink)
+                self.assertEqual(evaluate(fields[key + ".tint"], state), .2)
+
     def test_pause_shadow_tracks_size_and_focus(self):
         bindings = {b["id"]: b["value"] for b in controls_document()["bindings"]}
         for role in ("pause0", "pause7", "pause11"):
@@ -87,12 +110,31 @@ class MatchPanels(unittest.TestCase):
             for prop in ("font-size", "line-height"):
                 self.assertEqual(evaluate(fields[f"row0_score-{layer}.{prop}"], state), 15)
                 self.assertEqual(evaluate(fields[f"row1_score-{layer}.{prop}"], state), 27)
-        for options, key in (({}, "class0"), ({"objectives": True}, "objectives"),
+        for options, key in (({}, "class0"), ({"objectives": True}, "goalLine0"),
                              ({"briefing": True}, "caption0")):
             page = siege_document(**options)
             fields = {b["id"]: b["value"] for b in page["bindings"]}
             for layer in ("caption", "shadow"):
                 self.assertEqual(evaluate(fields[f"{key}-{layer}.size"], {key + "Size": 12}), 18)
+
+    def test_siege_headings(self):
+        common = (("objectives", 19, 6, 296, 15.3, "center"), ("goalTitle", 7, 378, 300, 14, "right"))
+        team = (("joinTitle", 324, 29, 300, 11.9, "left"), ("classTitle", 324, 132, 300, 11.9, "left"))
+        briefing = (("objectives", 135, 47, 390, 15.3, "center"), ("briefTitle0", 31, 81, 194, 16, "left"),
+                    ("briefTitle1", 31, 189, 194, 16, "left"))
+        for options, expected in (({}, common + team), ({"objectives": True}, common), ({"briefing": True}, briefing)):
+            doc = siege_document(**options)
+            nodes = {node["id"]: node["properties"] for node in doc["root"]["children"]}
+            fields = {b["id"]: b["value"] for b in doc["bindings"]}
+            for key, x, y, width, height, align in expected:
+                name = key + "-caption"
+                props = nodes[name]
+                self.assertNotIn(key + "-shadow", nodes)
+                self.assertEqual(fields[name + ".text"], {"state": key})
+                self.assertEqual(evaluate(fields[name + ".size"], {key + "Size": 10}), 15)
+                self.assertEqual(props["text-align"], ui.keyword(align))
+                for prop, extent, value in (("left", 640, x), ("top", 480, y), ("width", 640, width), ("height", 480, height)):
+                    self.assertAlmostEqual(props[prop]["value"] * extent / 100, value, delta=.004)
 
     def test_adapter_state(self):
         for make in (status_duel.document, status_network.document, status_powers.document,

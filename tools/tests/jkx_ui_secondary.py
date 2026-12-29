@@ -41,6 +41,42 @@ class SecondaryMenus(unittest.TestCase):
         line = nodes["jk2-load-menu_line-jk2"]["paths"][-1]
         self.assertEqual(line["commands"][2]["points"][0][1], {"fraction": .5})
 
+    def test_dynamic_lists(self):
+        for stem, sample in (
+            ("classic_controls", ("header-jk2", "rules-scrollbar-jk2", "jk3sp-storage-up-jk3")),
+            ("classic_siege", ("feed0-left-jk3", "feed1-track-jk3", "scrollbar_arrow_up_a-jk3")),
+            ("saber_setup", ("single-up-jk3", "primary-track-jk3", "secondary-down-jk3")),
+            ("mission_loadout", ("upArrow", "scrollTrack2", "downArrow2")),
+            ("mission_select", ("upArrow", "scrollTrack", "downArrow")),
+            ("force_allocation", ("fcf-up-jk2", "fcf-up-jk3")),
+        ):
+            with self.subTest(page=stem):
+                page = read(ROOT / f"jkx/guis/hud/{stem}.rui")
+                nodes = {item["id"]: item for item in walk(page["root"])}
+                for key in sample:
+                    self.assertEqual(nodes[key]["type"], "vector")
+                for binding in page["bindings"]:
+                    if binding["property"] == "image":
+                        self.assertNotIn(binding["value"].get("state") if isinstance(binding["value"], dict) else None,
+                                         ("scrollbar", "menu_line", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a",
+                                          "scrollbar_arrow_left", "scrollbar_arrow_right"))
+                if stem == "force_allocation":
+                    bindings = {b["id"]: b["value"] for b in page["bindings"]}
+                    self.assertEqual(bindings["fcf-up-jk3.visible"]["args"][0], {"state": "academy"})
+                    self.assertEqual(bindings["fcf-up-jk2.visible"]["args"][0]["op"], "!")
+
+    def test_player_lists(self):
+        page = read(ROOT / "jkx/guis/hud/player_setup.rui")
+        nodes = {item["id"]: item for item in walk(page["root"])}
+        bindings = {b["id"]: b["value"] for b in page["bindings"]}
+        for role in ("heads2", "heads3", "head", "torso", "lower", "tint"):
+            self.assertEqual(bindings[role + ".show"]["args"][0], {"state": role + "_visible"})
+            start, track, end, thumb = nodes[role]["children"]
+            self.assertEqual([start["type"], track["type"], end["type"], thumb["type"]],
+                             ["vector", "vector", "vector", "image"])
+            prop = ".top" if role == "heads3" else ".left"
+            self.assertIn({"state": role + "_thumb"}, bindings[thumb["id"] + prop]["args"][0]["args"])
+
     def test_credit_window(self):
         page = read(ROOT / "jkx/guis/hud/status_credits.rui")
         bindings = {b["id"]: b["value"] for b in page["bindings"]}

@@ -820,6 +820,19 @@ def siege_document(objectives=False, briefing=False) -> dict:
                 doc.bind(name + ".ink", name, "color", list(ink))
             layers.append(ui.label(name, "#str_230007", props))
 
+    def heading(key, x, y, width, height, align, ink):
+        # Item_SetTextExtents uses textalignx as the anchor and textaligny
+        # as the top. These titles have the normal, unshadowed text style.
+        name = key + "-caption"
+        origin = x - {"left": 0, "center": width / 2, "right": width}[align]
+        props = box(origin, y, width, height)
+        props.update(ui.typeface("lowpixel", 1.5 * height, 1.5 * height, ink))
+        props.update({"text-align": ui.keyword(align), "white-space": ui.keyword("nowrap"),
+                      "overflow": ui.keyword("hidden"), "text-overflow": ui.keyword("ellipsis")})
+        doc.bind(name + ".size", name, "font-size", op("*", 1.5, S(doc.number(key + "Size", height))))
+        doc.bind(name + ".text", name, "text", S(doc.string(key)))
+        layers.append(ui.label(name, "#str_230007", props))
+
     def art(key, bounds, *, source=None, bright=None, marker=False, visible=None, material=None):
         props = {**box(*bounds), "display": ui.keyword("none")}
         if marker:
@@ -854,17 +867,18 @@ def siege_document(objectives=False, briefing=False) -> dict:
         layer("backdrop", 15, 40, 610, 425)
         layer("mappic", 435, 82, 180, 348, visible="hasMap")
         layer("objectivetitle", 135, 45, 390, 28, source="blend")
-        layer("primaryobj", 25, 82, 200, 24, blue)
-        layer("secondaryobj", 25, 190, 200, 24, blue)
+        for key, y in (("primaryobj", 82), ("secondaryobj", 190)):
+            layer(key + "-border", 25, y, 200, 24, gold)
+            layer(key, 26, y + 1, 198, 22, blue)
         for i in range(7):
             key = f"secondary{i + 1}"
             layer(key + "-border", 230 + i * 29, 190, 24, 24, gold, visible=key)
             layer(key + "-button", 231 + i * 29, 191, 22, 22, blue, visible=key)
         for i, x in enumerate((25, 227)):
             layer(f"pic{i}-frame", x, 294, 192, 128, gold, visible=f"pic{i}")
-        caption("objectives", 330, 59, 390, 1.3)
+        heading("objectives", 330, 47, 390, 15.3, "center", white)
         for i, x in enumerate((25, 227)):
-            caption(f"briefTitle{i}", 125, 94 + i * 108, 195)
+            heading(f"briefTitle{i}", 31, 81 + i * 108, 194, 16, "left", white)
             description(f"brief{i}_", 25, 108 + i * 108, 402)
             art(f"photo{i}", (x + 1, 295, 190, 126))
             caption(f"caption{i}", x + 96, 429, 192, .8, gold)
@@ -887,7 +901,8 @@ def siege_document(objectives=False, briefing=False) -> dict:
             for edge, rect in enumerate(((5, top, 310, 1), (5, top + height - 1, 310, 1),
                                          (5, top, 1, height), (314, top, 1, height))):
                 layer(f"border-{top}-{edge}", *rect, (1, 1, 1, 1))
-    caption("objectives", 161, 17, 300, 1.14, amber)
+    heading("objectives", 167, 6, 296, 15.3, "center", amber)
+    heading("goalTitle", 307, 378, 300, 14, "right", amber)
     for side, x in ((1, 22), (2, 273)):
         prefix = f"team{side}_"
         art(prefix + "icon", (x - 9, 60, 45, 45))
@@ -911,7 +926,6 @@ def siege_document(objectives=False, briefing=False) -> dict:
     description("goalLine", 10, 401, 190)
     art("goalPhoto", (208, 398, 107, 78))
     if objectives:
-        caption("primary", 161, 388, 300, ink=amber)
         caption("complete", 262, 436, 106, .9)
         caption("accept", 155, 467, 150, ink=choose(S(doc.boolean("acceptHover")), white, amber))
         return doc.build(ui.group("objectives-root", ui.FULL, layers))
@@ -954,8 +968,8 @@ def siege_document(objectives=False, briefing=False) -> dict:
     doc.show("description-bar", S(doc.boolean("description")))
     frame.append(ui.group("description-bar", {**ui.FULL, "display": ui.keyword("none")}, layers))
     layers = frame
-    caption("joinTitle", 476, 37, 300, 1.14, amber)
-    caption("classTitle", 476, 140, 300, 1.14, amber)
+    heading("joinTitle", 324, 29, 300, 11.9, "left", amber)
+    heading("classTitle", 324, 132, 300, 11.9, "left", amber)
     for i, material in enumerate(("mp_spec_symbol", "mp_autoteam_symbol")):
         focused = S(doc.boolean(f"action{i}Focus"))
         art(f"action{i}Icon", (556, 45 + 40 * i, 32, 32), material="q4-decl/jk3/hud/" + material, bright=focused)

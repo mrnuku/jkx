@@ -296,6 +296,10 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 										 "PRIMARY_OBJECTIVES",
 										 "OBJECTIVE_COMPLETED",
 										 "SECONDARY_OBJECTIVES" };
+	// Both Siege panels replace the initial obj_minidesc text on open
+	// and when the cursor selects an objective on either team's map.
+	const char			*objectiveTitles[] = { "OBJECTIVE_1", "OBJECTIVE_2", "OBJECTIVE_3", "OBJECTIVE_4",
+											   "OBJECTIVE_5", "OBJECTIVE_6", "OBJECTIVE_7", "OBJECTIVE_8" };
 	const char			*stats[]	 = { "HEALTH", "SHIELDS", "SPEED" };
 	const char			*languages[] = { "english", "french", "german", "spanish" };
 	idList<const char *> keys;
@@ -324,6 +328,7 @@ static bool SiegeScreenJK3MP( assetSet_t &assets, idDict &images, idStr &materia
 		if ( !ReadAcademyMenuLabels( assets, language, headers, 19, 91206800, output ) ||
 			 !ReadAcademyMenuLabels( assets, language, descriptions.Ptr( ), descriptions.Num( ), 91206820, output ) ||
 			 !ReadSiegeLabels( assets, language, stats, 3, 91206900, output ) ||
+			 !ReadAcademyMenuLabels( assets, language, objectiveTitles, 8, 91206910, output ) ||
 			 !ReadSiegeLabels( assets, language, keys.Ptr( ), keys.Num( ), 91207000, output ) ) {
 			common->Warning( "jkxQ3Convert: incomplete Siege labels for %s", language );
 			return false;

@@ -8,14 +8,9 @@ static void CharacterListPaintJK3( const jkx::playerSetupMP_t &setup, const jkx:
 	const jkx::setupScrollMP_t		 scroll = setup.CharacterScroll( list );
 	const idVec4 border = focused ? colorRed : setup.page->GetVec4( item + "_bordercolor", ".5 .5 .5 1" );
 	const float	 height = setup.page->GetFloat( item + "_elementheight" );
-	const float	 y		= rect.y + rect.w - 17;
 	const int	 thumb =
 		scroll.DrawThumb( int( menu.mouseX - rect.x ), setup.dragging && draft.capture == list && !setup.repeat.step );
-	SetupPictureMP( setup, "jk3/player_setup/scrollbar_arrow_left", idVec4( rect.x + 1, y, 16, 16 ), colorWhite );
-	SetupPictureMP( setup, "jk3/saber_menu/scrollbar", idVec4( rect.x + 16, y, rect.z - 31, 16 ), colorWhite );
-	SetupPictureMP( setup, "jk3/player_setup/scrollbar_arrow_right", idVec4( rect.x + rect.z - 17, y, 16, 16 ),
-					colorWhite );
-	SetupPictureMP( setup, "jk3/saber_menu/scrollbar_thumb", idVec4( rect.x + thumb, y, 16, 16 ), colorWhite );
+	SetupListBar( setup, draft.Group( list ), rect, thumb );
 	for ( int i = 0; i < scroll.MaxPage( ) && scroll.first + i < scroll.count; ++i ) {
 		const int	index = scroll.first + i;
 		const float x	  = rect.x + i * scroll.cell;

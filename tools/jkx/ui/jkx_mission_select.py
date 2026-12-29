@@ -28,6 +28,11 @@ def _mission_document(ident: str, build_layers) -> dict:
                               "border-color": ui.colour([0, 0, .8, 1])})
             doc.bind(name + ".tint", name, "background-color", tint)
             return ui.group(name, props, [])
+        arrow = {"upArrow": "scrollbar_arrow_up_a", "downArrow": "scrollbar_arrow_dwn_a",
+                 "scrollTrack": "scrollbar"}.get(name.removesuffix("2"))
+        if arrow:
+            from scrollbar import menu_paths
+            return ui.vector(name, props, menu_paths("jk3", "saber_menu", arrow))
         doc.bind(name + ".tint", name, "color" if size else "image-color", tint)
         if size:
             line = name.startswith(("line", "helpLine"))

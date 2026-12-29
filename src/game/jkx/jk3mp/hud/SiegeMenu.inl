@@ -318,20 +318,12 @@ static void OpenSiegePageJK3MP( bool objectives = false, bool briefing = false )
 	if ( !siegeDocument ) {
 		return;
 	}
-	static const char *const keys[] = { "backdrop",
-										"mappic",
-										"scrollbar_arrow_up_a",
-										"scrollbar",
-										"scrollbar_arrow_dwn_a",
-										"scrollbar_thumb",
-										"scrollbar_arrow_left",
-										"scrollbar_arrow_right" };
-	for ( int i = 0; i < ( briefing ? 3 : objectives ? 2 : 8 ); ++i ) {
+	static const char *const keys[] = { "backdrop", "mappic", "scrollbar_thumb" };
+	for ( int i = 0; i < ( objectives ? 2 : 3 ); ++i ) {
 		const char		 *material = i == 0		? "jk3/hud/menu_box_ingame"
 									 : i == 1	? page->GetString( "map" )
 									 : briefing ? "jk3/hud/player/menu_blendbox"
-									 : i >= 6	? va( "jk3/player_setup/%s", keys[ i ] )
-												: va( "jk3/saber_menu/%s", keys[ i ] );
+												: "jk3/saber_menu/scrollbar_thumb";
 		const idMaterial *image	   = *material ? declManager->FindMaterial( material, false ) : NULL;
 		const bool present = image && image->GetState( ) != DS_DEFAULTED && image->ImageName( ) && *image->ImageName( );
 		// *siege_mapgraphic is resolved at open. Missing art must not close
@@ -729,7 +721,7 @@ static void BindSiegeBriefingJK3MP( const siegeCaptionsJK3MP_t &captions, const 
 	for ( int i = 0; i < 2; ++i ) {
 		const idStr goal = va( "team%d_obj%d_", siegePageSide, slots[ i ] );
 		const char *label = common->GetLocalizedString( i ? "#str_91206818" : "#str_91206816" );
-		captions.Bind( va( "briefTitle%d", i ), label, 195 );
+		captions.Bind( va( "briefTitle%d", i ), label, 194, 16 );
 		captions.Bind( va( "caption%d", i ), slots[ i ] ? label : "", 192, 12 );
 		const char *pic = slots[ i ] ? menu.GetString( goal + "pic" ) : "";
 		siegeDocument->SetStateBool( va( "pic%d", i ), *pic != 0 );
@@ -772,8 +764,10 @@ static void BindSiegeObjectivesJK3MP( const siegeCaptionsJK3MP_t &captions, cons
 			}
 		}
 	}
+	// Both menus set obj_minidesc on open and on selection. Even the
+	// first objective replaces the initial Primary Mission Objective text.
+	captions.Bind( "goalTitle", common->GetLocalizedString( va( "#str_%d", 91206910 + siegePageGoal - 1 ) ), 300, 14 );
 	if ( siegeObjectivesOnly ) {
-		captions.Bind( "primary", common->GetLocalizedString( "#str_91206816" ), 300 );
 		captions.Bind( "complete", complete ? common->GetLocalizedString( "#str_91206817" ) : "", 106, 13.5f );
 		captions.Bind( "accept", common->GetLocalizedString( "#str_91210700" ), 150 );
 		siegeDocument->SetStateBool( "acceptHover", voicePointer && SiegeDoneHitJK3MP( ) );
@@ -793,8 +787,8 @@ static void BindSiegeClassesJK3MP( const siegeCaptionsJK3MP_t &captions, const i
 	}
 	SiegeClassDescriptionJK3MP( captions, description );
 	BindSiegeFeedLabelsJK3MP( captions, menu, selected );
-	captions.Bind( "joinTitle", common->GetLocalizedString( "#str_91206801" ), 300, 17.1f );
-	captions.Bind( "classTitle", common->GetLocalizedString( "#str_91206802" ), 300, 17.1f );
+	captions.Bind( "joinTitle", common->GetLocalizedString( "#str_91206801" ), 300, 11.9f );
+	captions.Bind( "classTitle", common->GetLocalizedString( "#str_91206802" ), 300, 11.9f );
 	for ( int i = 0; i < 2; ++i ) {
 		const bool focus = siegeAction == ( i ? jkx::teamRequestMP_t::AUTO : jkx::teamRequestMP_t::SPECTATOR );
 		siegeDocument->SetStateBool( va( "action%dFocus", i ), focus );
@@ -857,8 +851,9 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	const siegeCaptionsJK3MP_t captions;
-	captions.Bind( "objectives", common->GetLocalizedString( "#str_91206800" ), siegeBriefing ? 390 : 300,
-				   siegeBriefing ? 19.5f : 17.1f );
+	// UI registers the font by name. The actual point sizes from the
+	// font data are 17 for anewhope (3) and 20 for ergoec (2).
+	captions.Bind( "objectives", common->GetLocalizedString( "#str_91206800" ), siegeBriefing ? 390 : 296, 15.3f );
 	if ( siegeBriefing ) {
 		BindSiegeBriefingJK3MP( captions, menu );
 	} else {

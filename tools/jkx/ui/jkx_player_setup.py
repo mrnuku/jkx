@@ -2,8 +2,39 @@
 """Classic player setup, campaign appearance and arena configuration."""
 from __future__ import annotations
 
+import math
+
 import build_retained_screens as ui
 from remastered_hud_base import HudDocument, S, op
+
+
+def _setup_scrollbar(doc, role, title, vertical=False):
+    from scrollbar import ARROWS, menu_paths
+
+    # Keep one semantic control per list, independent of portrait count.
+    prefix = role + "_"
+    bank = "saber_menu" if title == "jk3" else "player_setup"
+    start, stop = ARROWS[:2] if vertical else ARROWS[2:]
+    extent = S(doc.number(prefix + "extent"))
+    # Hidden lists evaluate on first load, before receiving their rectangle.
+    rail = op("select", op(">", extent, 31), op("-", extent, 31), 0)
+    thumb = S(doc.number(prefix + "thumb"))
+    parts = []
+    for leaf, offset, size in ((start, 1, 16), ("scrollbar", 16, rail),
+                               (stop, op("-", extent, 17), 16), ("scrollbar_thumb", thumb, 16)):
+        node = role + "-" + leaf
+        props = {"position": ui.keyword("absolute")}
+        x, y = S(doc.number(prefix + "x")), S(doc.number(prefix + "y"))
+        coords = (x, op("+", y, offset), 16, size) if vertical else (op("+", x, offset), y, size, 16)
+        for prop, value, limit in zip(("left", "top", "width", "height"), coords, (640, 480, 640, 480)):
+            props[prop] = ui.length(0, "%")
+            doc.bind(node + "." + prop, node, prop, op("*", value, 100 / limit))
+        if leaf == "scrollbar_thumb":
+            parts.append(ui.picture(node, f"q4-decl/{title}/{bank}/{leaf}", props, fit="fill"))
+        else:
+            parts.append(ui.vector(node, props, menu_paths(title, bank, leaf)))
+    doc.show(role, S(doc.boolean(prefix + "visible")))
+    return ui.group(role, {**ui.FULL, "display": ui.keyword("none")}, parts)
 
 
 def player_setup_document() -> dict:
@@ -33,6 +64,10 @@ def player_setup_document() -> dict:
             else:
                 doc.bind(name + ".image", name, "image", S(doc.string(name + "_image")))
                 layers.append(ui.picture(name, "_white", props, fit="fill"))
+    layers.append(_setup_scrollbar(doc, "heads2", "jk2"))
+    layers.append(_setup_scrollbar(doc, "heads3", "jk3", vertical=True))
+    for role in ("head", "torso", "lower", "tint"):
+        layers.append(_setup_scrollbar(doc, role, "jk3"))
     from jkx_controls import _campaign_labels
     roles = [f"{key}{index}" for index in range(45) for key in ("item", "second")]
     roles.extend(("fieldLabel", "fieldValue", "caret", "help"))
@@ -135,6 +170,43 @@ def _popup_labels(doc, academy):
     return voice, panel("bot")
 
 
+def _force_cost(doc, key, unit, x, y):
+    """UI_DrawForceStars uses a 16-unit square and four units of horizontal padding."""
+    from remastered_hud_base import sel, u
+
+    # The retail 32px sources leave a wider gutter below and to the right.
+    # Keep the rim, optional disc and live cost centred on that same point.
+    def circle(radius):
+        return [(u(7.25 + radius * math.cos(a * math.pi / 12)),
+                 u(7.25 + radius * math.sin(a * math.pi / 12))) for a in range(24)]
+
+    rect = ui.absolute(0, 0, u(16), u(16))
+    rim = ui.path("rim", circle(6.25), stroke=ui.stroke(ui.solid([.86, .86, .86, 1]), u(1.25)), blend="additive")
+    disc = ui.path("disc", circle(5.15), fill=ui.solid([1, 1, 1, 1]), blend="additive")
+    filled = S(doc.boolean(key + "_filled"))
+    cost = S(doc.string(key + "_cost"))
+    free = op("==", cost, "0")
+    doc.show(key + "-disc", filled)
+    doc.bind(key + ".fill", key + "-disc", "opacity", sel(free, .75, 1))
+    doc.bind(key + ".cost", key + "-digit", "text", cost)
+    ink = sel(filled, sel(free, .18, .35), 1)
+    doc.bind(key + ".ink", key + "-digit", "color", [ink, ink, ink, 1])
+    digit = {**ui.absolute(0, 0, u(14.5), u(14.5)), **ui.typeface("lowpixel", u(10), u(14.5), [1, 1, 1, 1]),
+             "text-align": ui.keyword("center"), "white-space": ui.keyword("nowrap")}
+    props = {**ui.absolute(ui.length(0, "%"), ui.length(y * 100 / 480, "%"),
+                           ui.length(0, "%"), ui.length(16 * 100 / 480, "%")),
+             "display": ui.keyword("none"), "opacity": ui.number(1)}
+    doc.show(key, S(doc.boolean(key)))
+    doc.bind(key + ".left", key, "left", op("+", 50, op("*", unit, (x - 320) * 100 / 640)))
+    doc.bind(key + ".width", key, "width", op("*", unit, 16 * 100 / 640))
+    doc.bind(key + ".tint", key, "opacity", S(doc.number(key + "_tint", 1)))
+    return ui.group(key, props, [
+        ui.vector(key + "-rim", rect, [rim]),
+        ui.vector(key + "-disc", {**rect, "display": ui.keyword("none"), "opacity": ui.number(1)}, [disc]),
+        ui.label(key + "-digit", "#str_230007", digit),
+    ])
+
+
 def force_allocation_document() -> dict:
     """Retained ingame_playerforce panel and the three ownerdraw ranks on each visible row."""
     from jkx_controls import _campaign_labels
@@ -154,8 +226,6 @@ def force_allocation_document() -> dict:
         if hidden:
             props["display"] = ui.keyword("none")
             doc.show(key, S(doc.boolean(key)) if visible is None else visible)
-        if key.startswith("rank_"):
-            props["image-blend"] = ui.keyword("additive")
         doc.bind(key + ".left", key, "left", op("+", 50, op("*", unit, (x - 320) * 100 / 640)))
         doc.bind(key + ".width", key, "width", op("*", unit, width * 100 / 640))
         doc.bind(key + ".image", key, "image", image if isinstance(image, dict) else S(doc.string(image)))
@@ -206,13 +276,9 @@ def force_allocation_document() -> dict:
          visible=op("&&", active, op("&&", op(">=", selected, 0), op("<", selected, 6))))
     cell("templatesavebutton", 0, op("select", academy, 320, 340), 185, 32, button,
          visible=op("&&", active, S(doc.boolean("saveFocus"))))
-    size = 16
     for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
         for step in range(3):
-            key = f"rank_{row}_{step}"
-            layer(key, 450 + step * (size + 4), y, size, size, key + "_image")
-            value = S(doc.number(key + "_tint", 1))
-            doc.bind(key + ".tint", key, "image-color", [value, value, value, 1])
+            layers.append(_force_cost(doc, f"rank_{row}_{step}", unit, 450 + step * 20, y))
     roles = ["title", "jedi", "disabled", "hint", "saberA", "saberB", "mastery", "points", "side",
              "templates", "rank", "level0", "level1", "level2", "fieldLabel", "fieldValue", "caret",
              "save", "feedback", "apply", "cancel"]
