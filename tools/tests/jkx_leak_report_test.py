@@ -12,6 +12,26 @@ from jkx_leak_trace_test import box
 
 
 class LeakReportTest(unittest.TestCase):
+    def test_empty_report_requires_staged_titles(self):
+        scratch = report.INSTALL.parent / ".tmp"
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as root:
+            install = Path(root) / "install"
+            document = Path(root) / "survey.md"
+            original = f"{report.START}\nold\n{report.END}\n"
+            document.write_text(original)
+            for title in ("jk2", "jk3"):
+                with self.assertRaisesRegex(ValueError, "Missing staged maps"):
+                    report.generate(install, document=document)
+                self.assertEqual(document.read_text(), original)
+                folder = install / "jkx/maps" / title
+                folder.mkdir(parents=True)
+                (folder / "test.map").write_text("Version 2\n")
+            text, errors = report.generate(install, document=document)
+            self.assertEqual(errors, 0)
+            self.assertIn("No staged pointfiles", text)
+            self.assertIn("No staged pointfiles", document.read_text())
+
     def test_summary_and_expanded_reports(self):
         scratch = report.INSTALL.parent / ".tmp"
         scratch.mkdir(exist_ok=True)

@@ -111,6 +111,18 @@ def generate(install, radius=16, document=None):
             refs = "<br>".join(references(result)) or "-"
             lines.append(f"| [`{label}`]({report.as_posix()}) | {result['reason']} | {refs} |")
             rows.append(f"| `{label}` | {result['reason']} | {refs} |")
+    if not rows:
+        lines[-2:] = ["No staged pointfiles."]
+        if document:
+            # Missing stage data should never erase a previous survey.
+            sys.path.insert(0, str(INSTALL.parent / "tools/build"))
+            import jkx_catalog
+            catalog = jkx_catalog.MAP_LIST.read_text(encoding="utf-8")
+            for title in ("jk2", "jk3"):
+                if not any((maps / title).glob("*.map")):
+                    raise ValueError(f"Missing staged maps for {title}")
+            jkx_catalog.check_leaks(catalog, install.parent / ".tmp/jkx/map-leaks", maps)
+            rows.append("| All retail BSPs | No staged pointfiles | - |")
     output.mkdir(parents=True, exist_ok=True)
     text = "\n".join(lines) + "\n"
     (output / "README.md").write_text(text, encoding="utf-8")

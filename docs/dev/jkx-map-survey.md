@@ -7,17 +7,38 @@ Pit2 derives from Pit and has no separate retail BSP.
 
 | Retail BSPs | Sealed | Leaked | Existing playable | Experimental | Development |
 |---|---:|---:|---:|---:|---:|
-| Outcast (45) | 42 | 3 | 2 | 40 | 3 |
-| Academy SP (34) | 33 | 1 | 2 | 31 | 1 |
+| Outcast (45) | 45 | 0 | 2 | 43 | 0 |
+| Academy SP (34) | 34 | 0 | 2 | 32 | 0 |
 | Academy MP (23) | 23 | 0 | 0 | 23 | 0 |
-| Total (102) | 98 | 4 | 4 | 94 | 4 |
+| Total (102) | 102 | 0 | 4 | 98 | 0 |
 
 Final receipts matched the effective retail archive name and BSP CRC for
 every entry. The five existing editor maps (Pit, Kejim Post, Yavin 1, Yavin
 1b and Hoth 2) used isolated export stems. No existing bake was replaced.
 Every other entry has loose editor output under `.install/jkx/maps/<title>/`.
 
-## Precision recheck
+## Final seal checks
+
+All 102 retail BSPs have passed dmap. The final seven checks used normal
+flooding, shadow optimization 1 and collision generation without AAS or baking.
+Only T1 Sour required a fresh native export.
+
+| Map | Original failure or regression check | Flooded leaves |
+|---|---|---:|
+| Yavin Courtyard | A slope expanded the child bounds and repeated plane 508 at Z = 0, losing brush 1331. | 4,577 |
+| Yavin Temple | Brush 1487 split on its own plane 4186 and lost both halves at plane 4558. | 4,033 |
+| Yavin Trial | Brush 2830 (primitive 2827) split on its own plane 6712 and lost both halves at plane 3306. | 4,822 |
+| T1 Sour | Brush 1292 (primitive 1277) split on its own plane 2904 and lost both halves at plane 1604. Re-export excluded the recovered wall tank pivot from flooding. | 5,528 |
+| Kejim Base | 16 areas and 27 inter-area portals retained. | 5,614 |
+| T2 Dpred | Both areas retained. The player start now resolves to area 0. | 10,888 |
+| CTF2 | Area count changed from 15 to 17. All 24 team starts and both flags resolve to area 0. Collision winding warnings remain. | 19,274 |
+
+Dmap now restricts axial bounds updates to truly axial planes. A split on a
+brush's own boundary uses its plane identity and orientation before testing
+rounded vertices. The thin-overlap tolerance remains unchanged. These checks
+cover compiled geometry only. They do not qualify a map for release.
+
+## Earlier precision recheck
 
 Five unchanged staged maps sealed with fresh render and collision output
 using `dmap savePath shadowOpt 1 noAAS`. No lighting was baked. Hoth 3 and Vjun 2 required new exports.
@@ -77,15 +98,14 @@ flooding enabled, without navigation or lighting builds.
 
 ## Jedi Outcast results
 
-Of 45 distinct BSPs in assets0, assets1, assets2 and assets5, **42 sealed and
-three leaked**. The first survey recorded 33 sealed and 12 leaking maps.
+All 45 distinct BSPs in assets0, assets1, assets2 and assets5 sealed. The first survey recorded 33 sealed and 12 leaking maps.
 Four more sealed after the material coverage correction below.
 Kejim Post and Pit remain playable. FFA Raven is experimental. Kejim Base
 sealed after the dmap precision changes and keeps its campaign recipe.
 
 | Scope | Export | Sealed |
 |---|---|---|
-| SP | Grouped | artus_mine, cairn_assembly, cairn_bay, cairn_dock1, cairn_reactor, doom_comm, doom_detention, doom_shields, kejim_base, kejim_post, ns_hideout, yavin_canyon, yavin_final, yavin_swamp |
+| SP | Grouped | artus_mine, cairn_assembly, cairn_bay, cairn_dock1, cairn_reactor, doom_comm, doom_detention, doom_shields, kejim_base, kejim_post, ns_hideout, yavin_canyon, yavin_courtyard, yavin_final, yavin_swamp, yavin_temple, yavin_trial |
 | SP | Retained | artus_detention, artus_topside, bespin_platform, bespin_streets, bespin_undercity, ns_starpad, ns_streets, pit, valley |
 | MP | Grouped | duel_bay, duel_bespin, duel_carbon, duel_hangar, duel_pit, duel_temple, duel_training, ffa_bespin, ffa_deathstar, ffa_imperial, ffa_ns_hideout, ffa_ns_streets, ffa_raven, ffa_yavin |
 | MP | Retained | ctf_bespin, ctf_imperial, ctf_ns_streets, ctf_yavin, duel_jedi |
@@ -94,12 +114,6 @@ Grouped export stopped during surface-light conversion on both Artus Detention
 and Topside, all three Bespin SP maps and Duel Jedi. Retained-light retries
 sealed all six after the flood seed correction. The other retained entries were
 tested directly with that setting.
-
-| Leak | Flood seed |
-|---|---|
-| yavin_courtyard | q3_light_326 |
-| yavin_temple | q3_light_15 |
-| yavin_trial | q3_light_49 |
 
 ### Corrected Outcast panel coverage
 
@@ -135,11 +149,6 @@ with five material bindings, 3,000 health and its authored repair fields.
 The map sealed. The log still flags missing objective announcements including
 `40MOM012`, `40MOM013` and `40MOM014`. Optional effect and audio warnings
 remain in each run log. No live mission or match qualification was performed.
-
-T1 Sour remains the only Academy leak. Its flood seed is `q3_secret_1`.
-All four remaining pointfiles cross a brush interior. In T1 Sour, dmap discards
-both halves of opaque source brush 1292 (primitive 1277) at plane 1604 after
-bounds validation fails.
 
 ### Earlier Academy campaign checks
 
@@ -205,7 +214,7 @@ is neither a leak nor evidence of a sealed map.
 
 ### Finding the opening
 
-Run `python tools/tests/jkx_leak_trace.py .install/jkx/maps/jk2/yavin_trial.map --summary`
+Run `python tools/tests/jkx_leak_trace.py <map-path> --summary`
 on the unedited map and its adjacent pointfile. Segment zero starts outside.
 The source brush number is stable across conversion. The primitive index and
 line number locate it in this particular export. A brush crossing needs a
@@ -226,12 +235,6 @@ to refresh the table below. Use the same command without the flag for partial
 surveys. The first crossing is listed in void-to-seed order. Segment, world
 primitive and side indices start at zero. File lines start at one.
 
-All three Outcast Yavin maps still leak. The compiler traces identify
-opaque brushes at the first crossings. Courtyard's path visits plane 508
-twice on opposite sides at depths 8 and 16. Temple brush 1487 and Trial
-brush 2830 lose both halves during bounds validation at depths 22 and 14.
-These findings do not establish a material defect.
-
 For paths without a crossing the
 tool searches for opposing bounded faces within 16 units, then expands the
 nearest-face search for editor orientation. A distant reference can be
@@ -241,9 +244,6 @@ unrelated to the opening.
 
 | Map | Finding | Segment and worldspawn references |
 |---|---|---|
-| `jk2/yavin_courtyard` | 1 interior crossing. Check material coverage and compiler brush rejection. | entry 6 source brush 1331, primitive 1331, side 4, line 15408, `textures/jk2/yavin_courtyard/collision/opaque`<br>exit 6 source brush 1331, primitive 1331, side 5, line 15409, `textures/jk2/yavin_courtyard_m54/material` |
-| `jk2/yavin_temple` | 4 interior crossings. Check material coverage and compiler brush rejection. | entry 6 source brush 1487, primitive 1487, side 3, line 17409, `textures/jk2/yavin_temple/collision/opaque`<br>exit 7 source brush 1487, primitive 1487, side 0, line 17406, `textures/jk2/yavin_temple_m12/material` |
-| `jk2/yavin_trial` | 1 interior crossing. Check material coverage and compiler brush rejection. | entry 2 source brush 2830, primitive 2827, side 1, line 34069, `textures/jk2/yavin_trial/collision/opaque`<br>exit 2 source brush 2830, primitive 2827, side 3, line 34071, `textures/jk2/yavin_trial_m17/material` |
-| `jk3/t1_sour` | 4 interior crossings. Check material coverage and compiler brush rejection. | entry 6 source brush 4438, primitive 4398, side 2, line 53612, `textures/jk3/t1_sour/collision/filtered_3/surface_12`<br>exit 6 source brush 4438, primitive 4398, side 1, line 53611, `textures/jk3/t1_sour/collision/filtered_3/surface_12` |
+| All retail BSPs | No staged pointfiles | - |
 
 <!-- jkx-leak-report:end -->
