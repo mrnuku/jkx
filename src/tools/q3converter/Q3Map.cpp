@@ -326,13 +326,17 @@ static void WriteRoffTrack( mapWriter_t &out, const roffTrack_t<FrameLimit> &cli
 	}
 }
 
-static void WriteNamedRoffs( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	if ( runner.namedRoffs.Num( ) ) {
+static void WriteNamedRoffs( mapWriter_t &out, const idList<flightClip_t> &tracks ) {
+	if ( tracks.Num( ) ) {
 		out.Text( "\"roff_mover\" \"1\"\n\"roff_named_sp\" \"1\"\n" );
-		for ( int i = 0; i < runner.namedRoffs.Num( ); ++i ) {
-			WriteRoffTrack( out, runner.namedRoffs[ i ], i, false );
+		for ( int i = 0; i < tracks.Num( ); ++i ) {
+			WriteRoffTrack( out, tracks[ i ], i, false );
 		}
 	}
+}
+
+static void WriteNamedRoffs( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	WriteNamedRoffs( out, runner.namedRoffs );
 }
 
 static void WriteMoverRoffs( mapWriter_t &out, const mapScriptRunner_t &runner ) {
@@ -4037,6 +4041,7 @@ static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, 
 	if ( !WriteCampaignCarrier( out, runner ) ) {
 		return false;
 	}
+	WriteNamedRoffs( out, runner );
 	if ( !WriteNPCBehaviorNames( out, settings, runner.sourceEntity ) || !WriteSpawnerFields( out, settings, runner ) ||
 		 !out.Text( "}\n" ) ) {
 		return false;
@@ -4146,6 +4151,7 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 		return false;
 	}
 	out.VectorKey( "source_origin", runner.origin );
+	WriteNamedRoffs( out, runner );
 	if ( !WriteNPCBehaviorNames( out, settings, runner.sourceEntity ) || !WriteCampaignCarrier( out, runner ) ) {
 		return false;
 	}
@@ -5908,8 +5914,9 @@ static bool WriteRelayOrScriptRunner( mapWriter_t &out, const mapSettings_t &set
 			out.Text( runner.activeState ? "\"\n\"set_active\" \"1" : "\"\n\"set_active\" \"0" );
 		}
 	}
-	const bool spawnOnly = runner.arenaRunner && runner.arenaSpawn && !runner.sourceScript[ 0 ];
-	if ( ( !relay && !spawnOnly ) || runner.relayCallback ) {
+	const bool emptyUse =
+		( settings.jk2Campaign || ( runner.arenaRunner && runner.arenaSpawn ) ) && !runner.sourceScript[ 0 ];
+	if ( ( !relay && !emptyUse ) || runner.relayCallback ) {
 		out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
 										: "\"\n\"function\" \"icarus_runner_" );
 		out.Integer( runner.sourceEntity );

@@ -295,9 +295,10 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 	const mapEntry_t *level = modelIndex == 0 && !refreshMap && !captionsOnly && !scriptOnly && sourceBsp
 								  ? FindMap( ruleKey, "sp", true )
 								  : NULL;
-	// Geometry-only survey exports do not assume installed actors or scripts.
+	// Brush output describes geometry, not the presence of Outcast callbacks.
+	// Let the source entities opt in to the same runner graph as campaign maps.
 	const bool campaignScene = level && !level->derived && idStr::Cmp( level->options, "brush_world" );
-	if ( campaignScene && !outputNamespace.academy && !emitRunners &&
+	if ( level && !level->derived && !outputNamespace.academy && !emitRunners &&
 		 !DiscoverCampaignRunners( original, emitRunners ) ) {
 		common->Warning( "jkxQ3Convert: could not read campaign dependencies for %s", sourceBsp );
 		return;

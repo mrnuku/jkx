@@ -2138,6 +2138,18 @@ void jkxNPC::ThinkMatchPaused( int deltaMsec ) {
 }
 
 void jkxNPC::Think( ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "roff_active" ) ) {
+		// NPC_ExecuteBState uses NPC_ApplyRoff instead of ClientThink.
+		// Advance the skeleton without adding locomotion to the scripted pose.
+		if ( !aifl.dead ) {
+			physicsObj.SetDelta( vec3_origin );
+			UpdateRoff( );
+			UpdateAnimation( );
+			Present( );
+			return;
+		}
+		CancelRoff( spawnArgs.GetInt( "roff_scope" ) );
+	}
 	if ( !gameLocal.isClient && spawnArgs.GetBool( "icarus_frozen" ) ) {
 		// NPC_Think keeps NPC_UpdateAngles and a neutral ClientThink.
 		// Retain the movement goal for thaw and let native physics run.
@@ -2796,6 +2808,7 @@ EVENT( AI_SetActor, jkxNPC::Event_SetActor )
 EVENT( AI_LookTarget, jkxNPC::Event_LookTarget )
 EVENT( AI_SetNamedEnemy, jkxNPC::Event_SetNamedEnemy )
 EVENT( EV_SetUseScript, jkxNPC::Event_SetUseScript )
+EVENT( EV_StartNamedRoff, jkxNPC::Event_StartPropRoff )
 EVENT( AI_FacingDone, jkxNPC::Event_FacingDone )
 EVENT( AI_ViewTarget, jkxNPC::Event_ViewTarget )
 EVENT( AI_CaptureGoal, jkxNPC::Event_CaptureGoal )

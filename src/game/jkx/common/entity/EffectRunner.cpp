@@ -9,6 +9,7 @@ static const idEventDef EV_EffectFire( "<jkxEffectFire>" );
 static const idEventDef EV_EffectPortalify( "<jkxEffectPortalify>" );
 
 CLASS_DECLARATION( idEntity, jkxEffectRunner )
+EVENT( EV_StartNamedRoff, jkxEffectRunner::Event_StartPropRoff )
 EVENT( EV_Activate, jkxEffectRunner::Event_Activate )
 EVENT( EV_EffectLink, jkxEffectRunner::Event_Link )
 EVENT( EV_EffectFire, jkxEffectRunner::Event_Fire )

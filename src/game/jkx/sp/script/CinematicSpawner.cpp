@@ -288,6 +288,11 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	if ( !combatSpawn && alias[ 0 ] == '\0' ) {
 		args.Set( "source_targetname", spawnArgs.GetString( "source_targetname" ) );
 	}
+	// Each spawned actor owns its playback clock and ICARUS move task.
+	for ( const idKeyValue *clip = spawnArgs.MatchPrefix( "roff_" ); clip;
+		  clip					 = spawnArgs.MatchPrefix( "roff_", clip ) ) {
+		args.Set( clip->GetKey( ), clip->GetValue( ) );
+	}
 	for ( int slot = 1; slot <= 16; ++slot ) {
 		char key[ 24 ];
 		idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );

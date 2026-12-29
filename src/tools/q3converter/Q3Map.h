@@ -466,6 +466,11 @@ enum weatherBinding_t {
 	WEATHER_BINDINGS
 };
 
+struct mapEffectMotion_t {
+	int					 sourceEntity;
+	idList<flightClip_t> tracks;
+};
+
 struct mapSettings_t {
 	const char					 *objectImpactRoot				   = NULL;
 	bool						  objectHurt					   = false;
@@ -524,6 +529,7 @@ struct mapSettings_t {
 	bool					  bakeOnlyPoints	 = false;
 	bool					  groupPoints		 = false;
 	const idList<flightClip_t> *arenaRoffs			 = NULL;
+	const idList<mapEffectMotion_t> *effectMotions		  = NULL;
 	const idDict			   *behaviorPrograms	 = NULL;
 	const idList<int>		   *vehicleCallbacks	 = NULL;
 	const mapScriptRunner_t	   *scriptRunners		 = NULL;

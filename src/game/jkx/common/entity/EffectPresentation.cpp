@@ -107,6 +107,10 @@ void jkxEffectRunner::PresentClientEffect( ) {
 }
 
 void jkxEffectRunner::Think( ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "roff_named_sp" ) ) {
+		ThinkRoffProp( );
+		return;
+	}
 	PresentClientEffect( );
 	idEntity::Think( );
 }

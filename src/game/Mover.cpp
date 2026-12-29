@@ -1761,7 +1761,15 @@ void idEntity::UpdateRoff( bool push ) {
 	idVec3 angle;
 	angle.Lerp( data.GetVector( va( "roff_%d_%d_ang", clip, first ) ),
 				data.GetVector( va( "roff_%d_%d_ang", clip, second ) ), fraction );
-	SetRoffPose( *this, base + origin * axis, angles + idAngles( angle.x, angle.y, angle.z ), push );
+	const idAngles facing = angles + idAngles( angle.x, angle.y, angle.z );
+	if ( !arena && IsType( idActor::Type ) ) {
+		// G_Roff updates the client's view and desired yaw. Keep the
+		// actor's collision hull upright while relinking its new origin.
+		SetOrigin( base + origin * axis );
+		Event_SetScriptAngles( idVec3( facing.pitch, facing.yaw, facing.roll ) );
+	} else {
+		SetRoffPose( *this, base + origin * axis, facing, push );
+	}
 	if ( elapsed == duration ) {
 		spawnArgs.SetInt( "roff_active", 0 );
 		spawnArgs.SetInt( "roff_complete", 1 );
@@ -1811,8 +1819,9 @@ void idEntity::Event_StartPropRoff( const char *path ) {
 	if ( spawnArgs.GetBool( "roff_active" ) ) {
 		UpdateRoff( );
 	}
-	const idMat3 &axis =
-		IsType( jkxArenaModel::Type ) ? static_cast<jkxArenaModel *>( this )->ModelAxis( ) : GetPhysics( )->GetAxis( );
+	const idMat3 &axis = IsType( idActor::Type )		 ? static_cast<idActor *>( this )->viewAxis
+						 : IsType( jkxArenaModel::Type ) ? static_cast<jkxArenaModel *>( this )->ModelAxis( )
+														 : GetPhysics( )->GetAxis( );
 	idThread::ReturnInt( BeginRoff( clip, caller->GetCinematicScope( ), axis.ToAngles( ) ) );
 }
 

@@ -830,6 +830,7 @@ struct campaignRunners_t {
 	char					   railSounds[ 30 ][ 128 ] = { };
 	bool					   readRailSounds		   = false;
 	idList<flightClip_t>	   arenaRoffs;
+	idList<mapEffectMotion_t>	effectMotions;
 	idList<icarusRoffRequest_t> motions;
 	idList<int>				   vehicleCallbacks;
 	idList<int>					requiredEffects;
@@ -1819,6 +1820,15 @@ public:
 	}
 
 	bool FindUnique( const char *alias, uint64_t &work, int &match ) const {
+		return Find( alias, work, match, true );
+	}
+
+	bool FindFirst( const char *alias, uint64_t &work, int &match ) const {
+		return Find( alias, work, match, false );
+	}
+
+private:
+	bool Find( const char *alias, uint64_t &work, int &match, bool requireUnique ) const {
 		match = -1;
 		for ( int index = targets.First( targets.GenerateKey( alias, false ) ); index >= 0;
 			  index		= targets.Next( index ) ) {
@@ -1829,16 +1839,17 @@ public:
 			work -= cost;
 			const entityString_t *name = entities.Find( index, "targetname" );
 			if ( name != NULL && entities.Equal( *name, alias ) ) {
-				if ( match >= 0 ) {
+				if ( requireUnique && match >= 0 ) {
 					return false;
 				}
-				match = index;
+				if ( match < 0 || index < match ) {
+					match = index;
+				}
 			}
 		}
-		return match >= 0;
+		return !requireUnique || match >= 0;
 	}
 
-private:
 	const entityView_t &entities;
 	idHashIndex			targets;
 };
@@ -1963,23 +1974,18 @@ static bool ReadSecurityCamera( const entityView_t &entities, const sourceTarget
 	bool  found;
 	char  aimAlias[ 128 ];
 	char  cycleAlias[ 128 ];
-	int	  aim;
+	int	  aim = -1;
 	if ( ( flags & ~1 ) != 0 || entities.Find( source, "origin" ) == NULL ||
 		 !entities.Scalar( source, "angle", camera.securityBaseYaw, found ) ||
 		 !entities.Scalar( source, "wait", wait, found ) || wait < 0 || wait > 60 ||
-		 !RunnerText( entities, source, "target", aimAlias, sizeof( aimAlias ) ) || aimAlias[ 0 ] == '\0' ||
-		 !targets.FindUnique( aimAlias, work, aim ) ||
+		 !RunnerText( entities, source, "target", aimAlias, sizeof( aimAlias ) ) ||
+		 ( *aimAlias && !targets.FindFirst( aimAlias, work, aim ) ) ||
 		 !RunnerText( entities, source, "target2", cycleAlias, sizeof( cycleAlias ) ) ) {
 		return false;
 	}
 	camera.securityNextEntity = -1;
 	if ( cycleAlias[ 0 ] != '\0' ) {
-		if ( idStr::Icmpn( cycleAlias, "sec_cam", 7 ) != 0 ||
-			 !targets.FindUnique( cycleAlias, work, camera.securityNextEntity ) ) {
-			return false;
-		}
-		const entityString_t *type = entities.Find( camera.securityNextEntity, "classname" );
-		if ( type == NULL || !entities.Equal( *type, "misc_camera" ) ) {
+		if ( !targets.FindFirst( cycleAlias, work, camera.securityNextEntity ) ) {
 			return false;
 		}
 	}
@@ -1989,6 +1995,23 @@ static bool ReadSecurityCamera( const entityView_t &entities, const sourceTarget
 						  sizeof( camera.securityOutput[ i ] ) ) ) {
 			return false;
 		}
+	}
+	// camera_aim uses G_Find, regardless of the target class. If there is
+	// no live target the camera retains its authored angles.
+	camera.securityFlags  = flags;
+	camera.securityWaitMs = int( wait * 1000.0f + 0.5f );
+	camera.securityCamera = true;
+	if ( aim < 0 ) {
+		idAngles angles( 0, camera.securityBaseYaw, 0 );
+		if ( !entities.Vector( source, "angles", angles.ToFloatPtr( ), found ) ) {
+			return false;
+		}
+		camera.securityBaseYaw = angles.yaw;
+		const idMat3 axis	   = angles.ToMat3( );
+		for ( int i = 0; i < 9; ++i ) {
+			camera.securityAxis[ i ] = axis[ i / 3 ][ i % 3 ];
+		}
+		return true;
 	}
 	const entityString_t *aimClass = entities.Find( aim, "classname" );
 	float				  look[ 3 ];
@@ -2003,8 +2026,6 @@ static bool ReadSecurityCamera( const entityView_t &entities, const sourceTarget
 		idStr::Copynz( train.targetName, aimAlias, sizeof( train.targetName ) );
 		idStr::Copynz( camera.securityAim, aimAlias, sizeof( camera.securityAim ) );
 		runners.entries.Append( train );
-	} else if ( !entities.Equal( *aimClass, "info_null" ) ) {
-		return false;
 	}
 	const idVec3 direction( look[ 0 ] - camera.origin[ 0 ], look[ 1 ] - camera.origin[ 1 ],
 							look[ 2 ] - camera.origin[ 2 ] );
@@ -2015,9 +2036,6 @@ static bool ReadSecurityCamera( const entityView_t &entities, const sourceTarget
 	for ( int i = 0; i < 9; ++i ) {
 		camera.securityAxis[ i ] = axis[ i / 3 ][ i % 3 ];
 	}
-	camera.securityFlags  = flags;
-	camera.securityWaitMs = int( wait * 1000.0f + 0.5f );
-	camera.securityCamera = true;
 	return true;
 }
 
@@ -2438,12 +2456,11 @@ static bool ReadCombatPoint( const entityView_t &entities, int index, int &count
 	mapScriptRunner_t marker = { };
 	bool			  found;
 	float			  flags = 0.0f;
-	// Academy SP_point_combat stores up to 512 points with role flags.
-	// The existing Outcast import only admits its qualified DUCK cases.
+	// Both SP_point_combat implementations retain the entire role mask.
 	const int limit = academy ? 512 : COMBAT_POINT_LIMIT;
 	if ( ++count > limit || !entities.Vector( index, "origin", marker.origin, found ) || !found ||
 		 !entities.Scalar( index, "spawnflags", flags, found ) || !( flags >= 0.0f && flags < 2147483648.0f ) ||
-		 flags != int( flags ) || ( !academy && flags > 1.0f ) ) {
+		 flags != int( flags ) ) {
 		common->Warning( "jkxQ3Convert: invalid or excessive %s combat point %d", academy ? "JK3" : "JK2", index );
 		return false;
 	}
@@ -4545,10 +4562,7 @@ void campaignReader_t::ClassifyItems( ) {
 	cargo				   = classname != NULL && scene.entities.Equal( *classname, "misc_model_cargo_small" );
 	ammoRack			   = classname != NULL && scene.entities.Equal( *classname, "misc_model_ammo_rack" );
 	gunRack				   = classname != NULL && scene.entities.Equal( *classname, "misc_model_gun_rack" );
-	char securityAlias[ 128 ];
-	securityCamera = classname != NULL && scene.entities.Equal( *classname, "misc_camera" ) &&
-					 RunnerText( scene.entities, index, "targetname", securityAlias, sizeof( securityAlias ) ) &&
-					 idStr::Icmpn( securityAlias, "sec_cam", 7 ) == 0;
+	securityCamera		   = classname != NULL && scene.entities.Equal( *classname, "misc_camera" );
 }
 
 void campaignReader_t::ClassifyEffects( ) {
@@ -4682,13 +4696,14 @@ campaignStep_t campaignReader_t::Admit( ) {
 	plainInfantry = false;
 	if ( !staticUse && !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate &&
 		 !generatorModel && !breakableGenerator && !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor &&
-		 !cinematic3Actor && !shuttleGuard && additionalKey == 0 && !sourceGlass && !location && !tripMine &&
-		 !baseAmbushGuard && !sentry && !interrogator && !triggeredSquad && !labMiner && !baseSecurityPanel &&
-		 !baseSecurityOfficer && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !cinematicAudio &&
-		 !sourceBeam && !walkwayTrail && !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
-		 !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera &&
-		 !beamTrain && !mouseSpawner && !gonk && !outcastDroid && !creature && !scriptedMover && !dangerBlock &&
-		 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+		 !cinematic3Actor && !( kyle && !pointName && scene.entities.Find( index, "NPC_targetname" ) ) &&
+		 !shuttleGuard && additionalKey == 0 && !sourceGlass && !location && !tripMine && !baseAmbushGuard && !sentry &&
+		 !interrogator && !triggeredSquad && !labMiner && !baseSecurityPanel && !baseSecurityOfficer && !refTag &&
+		 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !cinematicAudio && !sourceBeam && !walkwayTrail &&
+		 !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !gravityModel &&
+		 !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !beamTrain &&
+		 !mouseSpawner && !gonk && !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover &&
+		 !crystalCutter && !crystalPod && navGoalSize == 0 &&
 		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
@@ -4993,6 +5008,23 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 	}
 	if ( cinematic3Actor ) {
 		ReadCampaignCrystalActor( input, runner, kyle, jan, scene.cinematicActorCount );
+		return STEP_DONE;
+	}
+	// Untargeted cinematic NPCs spawn immediately. NPC_targetname names the
+	// live actor for ICARUS, independently of a trigger on the spawner.
+	if ( ( jan || kyle ) && !cockpitJan && !cockpitKyle && !pointName && ( int( flags ) & 96 ) == 96 &&
+		 scene.entities.Find( index, "NPC_targetname" ) ) {
+		bool found;
+		if ( !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
+						  sizeof( runner.scriptTargetName ) ) ||
+			 !runner.scriptTargetName[ 0 ] || !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+			return STEP_ERROR;
+		}
+		idStr::Copynz( runner.actorSpawnDef, kyle ? "cinematic_kyle" : "cinematic_jan",
+					   sizeof( runner.actorSpawnDef ) );
+		runner.actorSpawnOnStart = true;
+		scene.runners.entries.Append( runner );
+		++scene.cinematicActorCount;
 		return STEP_DONE;
 	}
 	if ( jan || cockpitKyle ) {
@@ -5747,15 +5779,32 @@ campaignStep_t campaignReader_t::OpenCallback( idStr &path, icarusView_t &script
 	const int		 difficultyMask	 = 7 << difficultyShift;
 	const int		 allowedFlags	 = 1 | 128 | ( difficultyRunner ? difficultyMask : 0 );
 	if ( ( !trigger && !worldTarget && !runner.usableCallback && ( int( flags ) & ~allowedFlags ) != 0 ) ||
-		 !CanonicalIcarusPath( callback, path ) || !scene.assets.Find( path, reference ) ||
-		 !scene.assets.Read( reference, scene.bytes, 1024u * 1024u ) ) {
-		common->Warning( "jkxQ3Convert: deferred runner entity %d (unsupported flags or unavailable callback '%s')",
-						 index, callback );
+		 ( ( *callback || !difficultyRunner ) && !CanonicalIcarusPath( callback, path ) ) ) {
+		common->Warning( "jkxQ3Convert: deferred runner entity %d (unsupported flags or invalid callback '%s')", index,
+						 callback );
 		++deferredCallback;
 		return STEP_DONE;
 	}
 	if ( difficultyRunner ) {
 		runner.excludedSkills = ( int( flags ) & difficultyMask ) >> difficultyShift;
+	}
+	if ( path.IsEmpty( ) || !scene.assets.Find( path, reference ) ) {
+		if ( !path.IsEmpty( ) ) {
+			common->Warning( "jkxQ3Convert: missing source callback '%s' on entity %d", path.c_str( ), index );
+		}
+		if ( !difficultyRunner ) {
+			return STEP_ERROR;
+		}
+		// SP_target_scriptrunner installs the use handler even with no BSET_USE.
+		// Preserve the receiver for later SET_USESCRIPT and count/wait handling.
+		runner.count		  = int( count );
+		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
+		scene.runners.entries.Append( runner );
+		return STEP_DONE;
+	}
+	if ( !scene.assets.Read( reference, scene.bytes, 1024u * 1024u ) ) {
+		common->Warning( "jkxQ3Convert: cannot read runner %d callback '%s'", index, path.c_str( ) );
+		return STEP_ERROR;
 	}
 	const uint64_t scriptWork = uint64_t( scene.bytes.Num( ) ) * 3 + scene.assets.Diagnostic( ).references;
 	if ( scriptWork > scene.work ) {
@@ -6694,33 +6743,70 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 	work -= entities.Diagnostic( ).references;
 	for ( int i = 0; i < campaign.motions.Num( ); ++i ) {
 		const icarusRoffRequest_t &request	= campaign.motions[ i ];
-		mapScriptRunner_t		  *receiver = NULL;
+		idList<flightClip_t>	  *tracks	= NULL;
 		for ( int j = 0; j < campaign.entries.Num( ); ++j ) {
 			mapScriptRunner_t &candidate = campaign.entries[ j ];
 			if ( !work ) {
 				return false;
 			}
 			--work;
-			if ( !candidate.scriptedMover && !candidate.campaignBrush &&
+			const bool actor = candidate.actorSpawnDef[ 0 ] || candidate.actorKind != MAP_ACTOR_NONE;
+			if ( !actor && !candidate.scriptedMover && !candidate.campaignBrush &&
 				 idStr::Icmp( candidate.sourceModelClass, "misc_model_breakable" ) ) {
 				continue;
 			}
+			// NPC_targetname belongs to the spawned actor. The spawner has
+			// its own targetname and must never become the moving receiver.
 			const entityString_t *alias = entities.Find( candidate.sourceEntity, "script_targetname" );
-			if ( alias && entities.Equal( *alias, request.receiver ) ) {
-				if ( receiver ) {
+			if ( actor ? !idStr::Icmp( candidate.scriptTargetName, request.receiver )
+					   : alias && entities.Equal( *alias, request.receiver ) ) {
+				if ( tracks || candidate.scriptedRoffs.Num( ) ) {
 					common->Warning( "jkxQ3Convert: ambiguous ROFF receiver '%s'", request.receiver );
 					return false;
 				}
-				receiver = &candidate;
+				tracks = &candidate.namedRoffs;
 			}
 		}
-		if ( !receiver || receiver->scriptedRoffs.Num( ) ) {
+		// fx_runner is emitted from the world entities rather than the
+		// script runner list. Bind the track to that same native entity.
+		if ( !tracks ) {
+			for ( int j = 1; j < entities.Count( ); ++j ) {
+				const uint64_t cost = 2 * uint64_t( entities.Entity( j )->pairCount ) + 1;
+				if ( cost > work ) {
+					return false;
+				}
+				work -= cost;
+				const entityString_t *type	= entities.Find( j, "classname" );
+				const entityString_t *alias = entities.Find( j, "script_targetname" );
+				if ( !type || !entities.Equal( *type, "fx_runner" ) || !alias ||
+					 !entities.Equal( *alias, request.receiver ) ) {
+					continue;
+				}
+				if ( tracks ) {
+					common->Warning( "jkxQ3Convert: ambiguous ROFF receiver '%s'", request.receiver );
+					return false;
+				}
+				for ( int k = 0; k < campaign.effectMotions.Num( ); ++k ) {
+					mapEffectMotion_t &motion = campaign.effectMotions[ k ];
+					if ( motion.sourceEntity == j ) {
+						tracks = &motion.tracks;
+						break;
+					}
+				}
+				if ( !tracks ) {
+					mapEffectMotion_t &motion = campaign.effectMotions.Alloc( );
+					motion.sourceEntity		  = j;
+					tracks					  = &motion.tracks;
+				}
+			}
+		}
+		if ( !tracks ) {
 			common->Warning( "jkxQ3Convert: no named motion receiver '%s' for '%s'", request.receiver, request.path );
 			return false;
 		}
 		bool bound = false;
-		for ( int j = 0; j < receiver->namedRoffs.Num( ); ++j ) {
-			bound |= !receiver->namedRoffs[ j ].name.Icmp( request.path );
+		for ( int j = 0; j < tracks->Num( ); ++j ) {
+			bound |= !( *tracks )[ j ].name.Icmp( request.path );
 		}
 		if ( bound ) {
 			continue;
@@ -6738,7 +6824,7 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 		}
 		work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
 		clip.name = request.path;
-		receiver->namedRoffs.Append( clip );
+		tracks->Append( clip );
 	}
 	return true;
 }
