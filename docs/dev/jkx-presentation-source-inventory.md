@@ -10609,3 +10609,40 @@ bound white placeholder. Nineteen art exceptions cover four luminous
 thumbs, eight recessed arrow faces, one radar sprite and six animated
 glows. The remaining 136 review literals and 1,474 dynamic nodes are
 counts of references by category, not counts of missing UI elements.
+
+## RU10 slider and indicator geometry
+
+The PC controls paths in both titles use a 128 by 16 rail with alternating
+short and long marks. The six illuminated thumb columns sit inside a
+16-column source. Retain the actual control bounds, MP travel, pointer
+capture and focus timing. Front-end audio, input and video pages use the
+same geometry. The arena checkbox cross, Disruptor charge, Outcast
+message lamp, campaign battery and walker heading use retained contours.
+The charger clips the gradient from the left, while the battery fades
+during the last second of its notice.
+
+All 11 changed documents passed the native screen probe. A 1280 by
+720 Vulkan comparison of the three Outcast audio tracks at (786,280)
+to (992,370) measured mean absolute RGB differences of 0.39, 3.36
+and 4.94 on the 0 to 255 scale. The fixture checks the 25 desktop
+and touch slider pairs, the four in-game focus routes and the 32
+Siege goal marks. The module and package hashes matched the Release
+build. Both cold UI exports and 40 loose and 40 packed sample lookups
+passed. Existing unresolved retail menu references remain in the audit.
+
+The SP review traced save previews, map shots, equipment and ability
+icons, datapad pictures and vehicle images to the published source art.
+The MP review retained the scoreboard flags, class and role badges,
+textured team colour strip, network circuitry, plug and player reticles.
+The shared controls export no longer creates the two plain focus strips
+or slider materials. The distinct animated controls and player banks
+remain. The inventory now counts 124 review literals and 1,423 dynamic
+nodes, including repeated slots.
+
+The dynamic review found a limitation in the earlier player setup pass.
+SetupPictureMP serializes image or solid, bounds, tint and visibility
+into up to 64 numbered slots. Both arenas and Academy campaign setup
+still rely on this per-frame stream. Use named list and item states and
+preserve the order of the two passes around the character preview.
+CharacterSwatches imports both textured material stages and the retail
+plain white option. Publish the latter as a retained fill on both paths.

@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Classic sliders, battery indicators, the Disruptor charge arc and Siege completion marks now scale with the interface.
+
 - Classic settings panels, warnings and server windows now keep their edges sharp as the interface scales.
 
 - Multiplayer Force costs and menu highlights now scale with the interface. Academy Siege shows the selected objective title. Refresh the Academy arena text export for the new translations.
