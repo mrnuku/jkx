@@ -2696,9 +2696,18 @@ uses installed interface banks and the last valid choice. The native fixture
 covered all 16 availability combinations and five prior choices. The focused
 retained session fixture passed 2,512 checks including the switch, active play,
 removed content, stale host settings and world versus declaration priority.
-Release client and dedicated builds passed. RU2 must verify the installed
-banks in cold exports. RU4 owns title-screen promotion, missing-content
+Release client and dedicated builds passed. RU2 checked cold exports as recorded below. RU4 owns title-screen promotion, missing-content
 routing and visible switches. Live disconnect checks remain in RU5.
+
+#### RU2 interface assets
+
+Completed native menu media discovery and BSP-independent levelshot and font
+resolution across both titles. The [asset review](../jkx-presentation-source-inventory.md#ru2-interface-assets)
+records the outstanding secondary-page references and three incomplete retail
+menu files. Cold conversion checked 203 catalog outputs and 30 loose plus
+30 packed sample lookups. Release staging, menu inventory, campaign closure
+and packaging checks passed after completing locale labels. RU3 is next.
+Playback and interactive routing remain RU4–RU5 checks.
 
 #### Conversion and drawing boundary
 

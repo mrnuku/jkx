@@ -9990,3 +9990,36 @@ restores and connections can therefore replace the menu choice. Dedicated
 servers skip this handoff. Campaign snapshot timing, menu sound routes
 and network payloads are unchanged. The retained handler fixture checks
 session state. Visual and teardown evidence remains outstanding.
+
+## RU2 interface assets
+
+The native converter follows the winning PK3 menu lists for each title and
+mode. It reads global font slots and home music declarations as data without
+running menu commands. Outcast SP retains `music/cairn_bay/impbasee_explore`.
+Outcast MP requests `music/mp/duel` and Academy MP requests
+`music/t2_dpred/ImpBaseB_Action`. Academy SP sets focus without a home music
+request. RU4 owns playback. The font lookup accepts the actual atlas extension,
+including Academy's Aurabesh PNG. Levelshots follow PK3 image availability
+independently of installed BSPs. JK2 and JK3 respectively produced 25 and 33
+SP levelshot materials and 19 and 23 MP materials.
+
+The shared font and text producer still serves both MP interfaces. The
+levelshot producer feeds separate SP save and MP arena consumers. These
+bindings record asset availability only. The relevant history includes
+`b8b5b7f9e1`, `7300ef675d`, `30ec0f0d90` and `5eac0facdd`.
+
+Native `menu-audit` writes `q3convert/<title>-menu-dependencies.tsv` with
+archive, consumer, line, field, requested name and resolution. Across 56 JK2
+and 85 JK3 consumers there were no ambiguous or missing main.menu references.
+Ten JK2 and fourteen JK3 rows elsewhere refer to missing
+`fonts/reallybigfont`, `forcecirclegray`, `sound/misc/nomenu.wav` or the JK2-only
+`menu/art/jk2unknownmap`. Runtime model references stay separate. Retail
+`ui/jk2mp/createserver.menu` and both MP `ingame_orders.menu` files triggered
+incomplete structure warnings. Retain those diagnostics when reviewing the
+affected pages. No replacement artwork was inferred.
+
+`tools/tests/jkx_ui_assets.py` checked 105 JK2 and 98 JK3 catalog outputs
+without BSP export. The staged dedicated filesystem resolved 30 of 30
+isolated samples in each of loose and packed layouts with the expected origins
+and cache identities. This tests sampled lookups, not a full installer run or
+visible menu behavior.
