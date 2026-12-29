@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "dmap.h"
+#include "preciseWinding.h"
 
 int		c_active_brushes;
 
@@ -228,73 +229,6 @@ bool BoundBrush (uBrush_t *brush) {
 	return true;
 }
 
-// A small error in the world-sized starting polygon becomes a wide gap
-// where shallow slopes meet. Round only after clipping the entire face.
-struct brushPoint_t {
-	double xyz[ 3 ];
-
-	double Distance( const idPlane &plane ) const {
-		return xyz[ 0 ] * plane[ 0 ] + xyz[ 1 ] * plane[ 1 ] + xyz[ 2 ] * plane[ 2 ] + plane[ 3 ];
-	}
-};
-
-static void BaseBrushFace( const idPlane &plane, idList<brushPoint_t> &points ) {
-	// Solve for the dominant coordinate to avoid division by a small normal
-	// component. The other axes span the full legal map extent.
-	int axis = 0;
-	for ( int i = 1; i < 3; ++i ) {
-		if ( idMath::Fabs( plane[ i ] ) > idMath::Fabs( plane[ axis ] ) ) {
-			axis = i;
-		}
-	}
-	points.SetNum( 0, false );
-	if ( plane[ axis ] == 0.0f ) {
-		return;
-	}
-	const int	 u		= ( axis + 1 ) % 3;
-	const int	 v		= ( axis + 2 ) % 3;
-	const double extent = plane[ axis ] > 0.0f ? MAX_WORLD_SIZE : -MAX_WORLD_SIZE;
-	for ( int i = 0; i < 4; ++i ) {
-		brushPoint_t point = { };
-		point.xyz[ u ]	   = i < 2 ? MAX_WORLD_SIZE : -MAX_WORLD_SIZE;
-		point.xyz[ v ]	   = ( i == 0 || i == 3 ) ? extent : -extent;
-		point.xyz[ axis ]  = -point.Distance( plane ) / plane[ axis ];
-		points.Append( point );
-	}
-}
-
-static void ClipBrushFace( const idPlane &plane, idList<brushPoint_t> &points, idList<brushPoint_t> &output ) {
-	output.SetNum( 0, false );
-	bool inside = false;
-	for ( int i = 0; i < points.Num( ); ++i ) {
-		const brushPoint_t &a  = points[ i ];
-		const brushPoint_t &b  = points[ ( i + 1 ) % points.Num( ) ];
-		const double		da = a.Distance( plane );
-		const double		db = b.Distance( plane );
-		if ( da <= 0.0 ) {
-			output.Append( a );
-			inside |= da < 0.0;
-		}
-		if ( ( da < 0.0 && db > 0.0 ) || ( da > 0.0 && db < 0.0 ) ) {
-			const double fraction = da / ( da - db );
-			brushPoint_t mid;
-			for ( int j = 0; j < 3; ++j ) {
-				mid.xyz[ j ] = a.xyz[ j ] + fraction * ( b.xyz[ j ] - a.xyz[ j ] );
-			}
-			const int type = plane.Type( );
-			if ( type < PLANETYPE_TRUEAXIAL ) {
-				const int axis	= type % 3;
-				mid.xyz[ axis ] = double( plane.Dist( ) ) / plane[ axis ];
-			}
-			output.Append( mid );
-		}
-	}
-	if ( !inside || output.Num( ) < 3 ) {
-		output.SetNum( 0, false );
-	}
-	points.Swap( output );
-}
-
 static bool CreatePreciseBrushWindings( uBrush_t *brush ) {
 	idList<brushPoint_t> points;
 	idList<brushPoint_t> output;
@@ -308,15 +242,7 @@ static bool CreatePreciseBrushWindings( uBrush_t *brush ) {
 			}
 		}
 		delete side.winding;
-		side.winding = NULL;
-		if ( points.Num( ) ) {
-			side.winding = new idWinding( points.Num( ) );
-			side.winding->SetNumPoints( points.Num( ) );
-			for ( int j = 0; j < points.Num( ); ++j ) {
-				const double *xyz	   = points[ j ].xyz;
-				( *side.winding )[ j ] = idVec5( float( xyz[ 0 ] ), float( xyz[ 1 ] ), float( xyz[ 2 ] ), 0.0f, 0.0f );
-			}
-		}
+		side.winding = FinishClippedFace( points );
 	}
 	return BoundBrush( brush );
 }
@@ -656,7 +582,7 @@ Generates two new brushes, leaving the original
 unchanged
 ================
 */
-void SplitBrush (uBrush_t *brush, int planenum, uBrush_t **front, uBrush_t **back) {
+void SplitBrush( uBrush_t *brush, int planenum, uBrush_t **front, uBrush_t **back, idFile *trace ) {
 	uBrush_t	*b[2];
 	int			i, j;
 	idWinding	*w, *cw[2], *midwinding;
@@ -682,29 +608,36 @@ void SplitBrush (uBrush_t *brush, int planenum, uBrush_t **front, uBrush_t **bac
 				d_back = d;
 		}
 	}
-	if (d_front < 0.1) // PLANESIDE_EPSILON)
-	{	// only on back
+	if ( trace ) {
+		trace->Printf( " extent=[%.9f,%.9f]", d_back, d_front );
+	}
+	// Match portal splitting precision. A thin overlap can be the only
+	// structural seal between two nearly parallel brush faces.
+	const float splitEpsilon = 0.001f;
+	if ( d_front <= splitEpsilon && d_front <= -d_back ) {
+		if ( trace ) trace->Printf( " back-only" );
 		*back = CopyBrush( brush );
 		return;
 	}
-	if (d_back > -0.1) // PLANESIDE_EPSILON)
-	{	// only on front
+	if ( d_back >= -splitEpsilon ) {
+		if ( trace ) trace->Printf( " front-only" );
 		*front = CopyBrush( brush );
 		return;
 	}
 
-	// create a new winding from the split plane
-
-	w = new idWinding( plane );
-	for ( i = 0; i < brush->numsides && w; i++ ) {
-		idPlane &plane2 = dmapGlobals.mapPlanes[brush->sides[i].planenum ^ 1];
-		w = w->Clip( plane2, 0 ); // PLANESIDE_EPSILON);
+	idList<brushPoint_t> points, output;
+	BaseBrushFace( plane, points );
+	for ( i = 0; i < brush->numsides && points.Num(); ++i ) {
+		ClipBrushFace( dmapGlobals.mapPlanes[brush->sides[i].planenum], points, output );
 	}
+	w = FinishClippedFace( points );
 
 	if ( !w || w->IsTiny() ) {
 		// the brush isn't really split
-		int		side;
+		int side;
 
+		if ( trace )
+			trace->Printf( " %s-midwinding", w ? "tiny" : "missing" );
 		delete w;
 		side = BrushMostlyOnSide( brush, plane );
 		if (side == PSIDE_FRONT)
@@ -773,12 +706,82 @@ void SplitBrush (uBrush_t *brush, int planenum, uBrush_t **front, uBrush_t **bac
 			cs->winding = midwinding;
 		}
 
-		if ( b[ i ]->numsides < 4 || !BoundBrush( b[ i ] ) || BrushVolume( b[ i ] ) < 1.0f ) {
+		const bool	bounded = b[ i ]->numsides >= 4 && BoundBrush( b[ i ] );
+		const float volume	= bounded ? BrushVolume( b[ i ] ) : 0.0f;
+		if ( trace ) {
+			trace->Printf( " %s(sides=%d bounded=%d volume=%.9f)", i ? "back" : "front", b[ i ]->numsides, bounded,
+						   volume );
+		}
+		// Rebuild small fragments from their half-spaces. A fixed minimum
+		// volume discards valid seals, while rounded slivers can be empty.
+		if ( !bounded || ( volume < 1.0f && ( !CreatePreciseBrushWindings( b[i] ) || !( BrushVolume( b[i] ) > 0.0f ) ) ) ) {
 			FreeBrush( b[ i ] );
 			b[ i ] = NULL;
 		}
 	}
 
-	*front = b[0];
-	*back = b[1];
+	*front = b[ 0 ];
+	*back  = b[ 1 ];
+}
+
+// Only replay the branch leading to the flooded leaf. Compare with the
+// original filter result so the diagnostic cannot silently invent a loss.
+void TraceLeakSegment( idFile &trace, int segment, node_t *leaf, const idVec3 &start, const idVec3 &end ) {
+	idList<node_t *> path;
+	for ( node_t *child = leaf; child->parent; child = child->parent ) {
+		path.Append( child );
+	}
+	trace.Printf( "segment %d opaque=%d depth=%d from %s to %s\n", segment, leaf->opaque, path.Num( ),
+				  start.ToString( 6 ), end.ToString( 6 ) );
+	for ( primitive_t *prim = dmapGlobals.uEntities[ 0 ].primitives; prim; prim = prim->next ) {
+		uBrush_t *brush = prim->brush;
+		if ( !brush )
+			continue;
+		// Include near misses to show the opposite side of narrow seams.
+		float enter = 0, leave = 1;
+		bool  nearby = true;
+		for ( int i = 0; i < brush->numsides; ++i ) {
+			const idPlane &plane = dmapGlobals.mapPlanes[ brush->sides[ i ].planenum ];
+			const float	   a = plane.Distance( start ), b = plane.Distance( end );
+			if ( a > 0.25f && b > 0.25f ) {
+				nearby = false;
+				break;
+			}
+			if ( a > 0 && b > 0 )
+				enter = 2;
+			else if ( a > 0 )
+				enter = Max( enter, a / ( a - b ) );
+			else if ( b > 0 )
+				leave = Min( leave, a / ( a - b ) );
+		}
+		if ( !nearby )
+			continue;
+		bool present = false;
+		for ( uBrush_t *b = leaf->brushlist; b; b = b->next ) {
+			if ( b->original == brush )
+				present = true;
+		}
+		trace.Printf( " brush %d opaque=%d present=%d crossing=%.9f\n", brush->brushnum, brush->opaque, present,
+					  Max( 0.0f, leave - enter ) * ( end - start ).Length( ) );
+		uBrush_t *fragment = CopyBrush( brush );
+		for ( int i = path.Num( ) - 1; i >= 0 && fragment; --i ) {
+			node_t		  *parent = path[ i ]->parent;
+			const int	   side	  = parent->children[ 1 ] == path[ i ];
+			const idPlane &p	  = dmapGlobals.mapPlanes[ parent->planenum ];
+			trace.Printf( "  depth=%d plane=%d (%.9f %.9f %.9f %.9f) distances=%.9f,%.9f want=%s", path.Num( ) - i,
+						  parent->planenum, p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ], p.Distance( start ), p.Distance( end ),
+						  side ? "back" : "front" );
+			uBrush_t *parts[ 2 ];
+			SplitBrush( fragment, parent->planenum, &parts[ 0 ], &parts[ 1 ], &trace );
+			FreeBrush( fragment );
+			if ( parts[ 1 - side ] )
+				FreeBrush( parts[ 1 - side ] );
+			fragment = parts[ side ];
+			trace.Printf( " %s\n", fragment ? "kept" : "lost" );
+		}
+		if ( present != ( fragment != NULL ) )
+			trace.Printf( "  REPLAY MISMATCH\n" );
+		if ( fragment )
+			FreeBrush( fragment );
+	}
 }

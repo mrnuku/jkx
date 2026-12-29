@@ -30,6 +30,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "dmap.h"
+#include "preciseWinding.h"
 
 
 interAreaPortal_t interAreaPortals[MAX_INTER_AREA_PORTALS];
@@ -246,32 +247,27 @@ static void MakeHeadnodePortals( tree_t *tree ) {
 BaseWindingForNode
 ================
 */
-#define	BASE_WINDING_EPSILON	0.001f
-#define	SPLIT_WINDING_EPSILON	0.001f
+#define SPLIT_WINDING_EPSILON 0.001f
 
-idWinding *BaseWindingForNode (node_t *node) {
-	idWinding	*w;
-	node_t		*n;
-
-	w = new idWinding( dmapGlobals.mapPlanes[node->planenum] );
-
-	// clip by all the parents
-	for ( n = node->parent ; n && w ; ) {
-		idPlane &plane = dmapGlobals.mapPlanes[n->planenum];
-
-		if ( n->children[0] == node ) {
-			// take front
-			w = w->Clip( plane, BASE_WINDING_EPSILON );
-		} else {
-			// take back
-			idPlane	back = -plane;
-			w = w->Clip( back, BASE_WINDING_EPSILON );
-		}
-		node = n;
-		n = n->parent;
+// Clip in double precision until the portal is bounded. Rounding the
+// world-sized quad first can shift an entire portal off its splitter.
+static idWinding *BaseWindingForNode( node_t *node ) {
+	idList<brushPoint_t> points, output;
+	BaseBrushFace( dmapGlobals.mapPlanes[node->planenum], points );
+	for ( node_t *child = node; child->parent && points.Num(); child = child->parent ) {
+		node_t *parent = child->parent;
+		const idPlane &plane = dmapGlobals.mapPlanes[parent->planenum];
+		ClipBrushFace( parent->children[0] == child ? -plane : plane, points, output );
 	}
-
-	return w;
+	for ( uPortal_t *p = node->portals; p && points.Num(); ) {
+		const int side = p->nodes[0] != node;
+		if ( p->nodes[side] != node ) {
+			common->Error( "CutNodePortals_r: mislinked portal" );
+		}
+		ClipBrushFace( side ? p->plane : -p->plane, points, output );
+		p = p->next[side];
+	}
+	return FinishClippedFace( points );
 }
 
 //============================================================
@@ -285,35 +281,8 @@ and clipping it by all of parents of this node
 ==================
 */
 static void MakeNodePortal( node_t *node ) {
-	uPortal_t	*new_portal, *p;
-	idWinding	*w;
-	idVec3		normal;
-	int			side;
-
-	w = BaseWindingForNode (node);
-
-	// clip the portal by all the other portals in the node
-	for (p = node->portals ; p && w; p = p->next[side])	
-	{
-		idPlane	plane;
-
-		if (p->nodes[0] == node)
-		{
-			side = 0;
-			plane = p->plane;
-		}
-		else if (p->nodes[1] == node)
-		{
-			side = 1;
-			plane = -p->plane;
-		}
-		else {
-			common->Error( "CutNodePortals_r: mislinked portal");
-			side = 0;	// quiet a compiler warning
-		}
-
-		w = w->Clip( plane, CLIP_EPSILON );
-	}
+	uPortal_t *new_portal;
+	idWinding *w = BaseWindingForNode( node );
 
 	if (!w)
 	{
@@ -397,7 +366,8 @@ static void SplitNodePortals( node_t *node ) {
 
 		if (!frontwinding)
 		{
-			delete backwinding;
+			delete p->winding;
+			p->winding = backwinding;
 			if (side == 0)
 				AddPortalToNodes (p, b, other_node);
 			else
@@ -406,7 +376,8 @@ static void SplitNodePortals( node_t *node ) {
 		}
 		if (!backwinding)
 		{
-			delete frontwinding;
+			delete p->winding;
+			p->winding = frontwinding;
 			if (side == 0)
 				AddPortalToNodes (p, f, other_node);
 			else

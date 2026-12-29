@@ -72,9 +72,9 @@ def measure(path):
 def self_test():
     """Clip both top faces with the production code, then measure the emitted floats."""
     root = Path(__file__).resolve().parents[2]
-    source = (root / "src/tools/compilers/dmap/ubrush.cpp").read_text(encoding="utf-8")
+    source = (root / "src/tools/compilers/dmap/preciseWinding.h").read_text(encoding="utf-8")
     start = source.index("struct brushPoint_t {")
-    clipping = source[start:source.index("static bool CreatePreciseBrushWindings(", start)]
+    clipping = source[start:source.index("static idWinding *FinishClippedFace(", start)]
     fixture = r"""
 #include <cmath>
 #include <cstdio>

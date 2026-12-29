@@ -41,6 +41,9 @@ Save out name.line for qe3 to read
 */
 
 
+static idCVar dmap_traceLeak( "dmap_traceLeak", "0", CVAR_TOOL | CVAR_BOOL,
+							  "Replay brush filtering into leak trail leaves and write a .leaktrace file" );
+
 /*
 =============
 LeakFile
@@ -77,6 +80,15 @@ void LeakFile (tree_t *tree)
 		return;
 	}
 
+	idFile *trace = NULL;
+	if ( dmap_traceLeak.GetBool( ) ) {
+		sprintf( filename, "%s.leaktrace", dmapGlobals.mapFileBase );
+		trace = fileSystem->OpenFileWrite( filename, DmapCompilerWriteRoot( Compiler_OutputBasePath( ) ) );
+		if ( !trace ) {
+			common->Warning( "Couldn't write %s", filename.c_str( ) );
+		}
+	}
+	idVec3 previous;
 	count = 0;
 	node = &tree->outside_node;
 	while (node->occupied > 1)
@@ -99,13 +111,33 @@ void LeakFile (tree_t *tree)
 				next = nextnode->occupied;
 			}
 		}
+		mid = nextportal->winding->GetCenter( );
+		if ( trace ) {
+			if ( count > 0 ) {
+				TraceLeakSegment( *trace, count - 1, node, previous, mid );
+			}
+			const idPlane &plane = nextportal->plane;
+			trace->Printf( "portal %d plane=%d centerDistance=%.9f\n", count,
+						   nextportal->onnode ? nextportal->onnode->planenum : -1, plane.Distance( mid ) );
+			for ( int i = 0; i < nextportal->winding->GetNumPoints( ); ++i ) {
+				const idVec3 &point = ( *nextportal->winding )[ i ].ToVec3( );
+				trace->Printf( " vertex %.9f %.9f %.9f distance=%.9f\n", point.x, point.y, point.z,
+							   plane.Distance( point ) );
+			}
+			previous = mid;
+		}
 		node = nextnode;
-		mid = nextportal->winding->GetCenter();
 		linefile->Printf( "%f %f %f\n", mid[0], mid[1], mid[2] );
 		count++;
 	}
 	// add the occupant center
 	node->occupant->mapEntity->epairs.GetVector( "origin", "", mid );
+	if ( trace ) {
+		if ( count > 0 ) {
+			TraceLeakSegment( *trace, count - 1, node, previous, mid );
+		}
+		fileSystem->CloseFile( trace );
+	}
 
 	linefile->Printf( "%f %f %f\n", mid[0], mid[1], mid[2] );
 	common->Printf ("%5i point linefile\n", count+1);

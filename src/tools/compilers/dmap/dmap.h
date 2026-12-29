@@ -317,7 +317,8 @@ void WriteBspBrushMap( const char *name, uBrush_t *list );
 
 void FilterBrushesIntoTree( uEntity_t *e );
 
-void SplitBrush( uBrush_t *brush, int planenum, uBrush_t **front, uBrush_t **back);
+void SplitBrush( uBrush_t *brush, int planenum, uBrush_t **front, uBrush_t **back, idFile *trace = NULL );
+void TraceLeakSegment( idFile &trace, int segment, node_t *leaf, const idVec3 &start, const idVec3 &end );
 node_t *AllocNode( void );
 
 
