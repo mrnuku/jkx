@@ -5647,3 +5647,12 @@ FlybyMode selects the bomber only for Academy campaign actors. TieBomberThink, F
 ### CL9 campaign map actors
 
 Campaign spawn guards own spotlights, ion cannons, laser arms, welders, fixed beams and their linked targets and trails. Preserve the Outcast-only branch inside FixedBeam. The campaign trip mine is distinct from the weapon that places player charges in both modes. Keep native entity definitions, events and save methods with each class.
+
+## Campaign breakable and static mover callbacks
+
+Both SP titles retain BSET_USE when a brush moves. At 0a095071d9,
+2fbbf91f46 and 2ef2cfb7dc, the breakable handler owns use and death,
+while idMover owns parametric travel, waits and collision. Static
+receivers with owner motion use the mover callback slot. AFFECT motion
+belongs to the target. No Siege or Outcast MP ownership change.
+See the [mission callback and restore traces](jkx-mission-source-inventory.md#scripted-breakable-movers).

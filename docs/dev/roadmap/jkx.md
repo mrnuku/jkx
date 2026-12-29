@@ -66,8 +66,10 @@ covers all 2,367 winning ICARUS sources. The converter links related
 tasks into the owning program and puts scene bindings in one map script.
 Late assignments load Q4 source directly. Rebuild the title asset bank
 when upgrading from raw IBI exports. Keep the executable and game module
-together. Check Yavin Final's 14 brush callbacks separately from source
-translation and retain the missing retail input diagnostics.
+together. The [scripted brush check](../jkx-mission-source-inventory.md#scripted-breakable-movers)
+verified all 14 Yavin Final callbacks, three linked static movers,
+the ending iris and Academy mid-move restore. Keep retail input and
+objective diagnostics separate from this controlled replay.
 
 ## Retail map export campaign
 

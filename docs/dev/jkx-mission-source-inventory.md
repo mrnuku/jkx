@@ -4545,7 +4545,7 @@ All three sealed without changes to compiled surfaces, collision or area
 counts. The rejected AFFECT issues a diagnostic before either order runs.
 The cinematic arms capture of the outgoing frame before starting the
 750 ms iris. Verify the actual final shot and credit timing separately.
-The 14 brush callbacks still require mover support on breakable owners.
+The [scripted mover pass](#scripted-breakable-movers) covers the 14 brush callbacks deferred here.
 
 At 2fe62fc915 the staged Windows Vulkan runtime entered Cairn Dock 1,
 Yavin Final, Doom Comm and Yavin 1b. The staged and linked game DLLs
@@ -4558,3 +4558,55 @@ exercise every generated function in gameplay. Native material, BSP,
 Raven text, pack, cache and 15 archive checks passed.
 
 Schema 6 revision 830 at "6cc33fb" refreshed 106 targets and 13 dependency reviews across 58 responsibilities. The focused check reused unchanged bindings and left no pending impacts.
+
+## Scripted breakable movers
+
+Both SP InitBBrush and Q3_Lerp2Pos paths allow a breakable to move
+without losing its behavior set. The converter retains the original
+BSP pivot even at zero, plus the source speed, linear flag, damage and
+tag parameters. The separate campaign brush receiver uses native
+parametric translation and rotation for these callbacks. Its use slot
+remains `function`. Ordinary static breakables retain their entity
+physics and previous save record. Siege uses its existing receiver.
+
+Both G_MoverPush implementations apply IMPACT on contact, including
+a successful push. Only a damageable, non-invincible brush receives the
+reciprocal quarter damage. Both SP Kill implementations call the death
+function even at zero health. This matters for all three invincible
+column bases. Clearing a behavior must affect the next activation
+without interrupting the already running sequence.
+
+The isolated 1280 by 720 Vulkan replay in `irisqd.log` armed the outgoing
+view with runner 449. With automatic cinematic skipping off, start the
+`kyle37_handshake_cam` shot at 30 degrees and dispatch
+`icarus_runner_449_affect_13790` to `cinematic37_luke`. Frames 0, 10, 17 and 23 retained
+100%, 75.1%, 15.4% and 0% of the distinguishable outgoing pixels,
+respectively. The starfield and Project Leads credits followed. This
+checks the iris and credits, not the preceding actor choreography.
+
+The Yavin 1b Academy fixture restored the brush at +37.76 units after
+0.816 s and reached +96 at 3.008 s with one navigation assignment.
+It removed the brush during the return. The controlled test starts
+above the authored pivot to distinguish offset from relative movement.
+
+The native export at 2ef2cfb7dc retained four areas with no portal
+changes, new primitives or rejected brush callbacks. The original
+five throw pivots, six brick offsets and three column offsets were
+exercised by `tools/tests/jkx_yavin_brush.py`. All 14 moved and were
+removed. The five throws cleared invincibility and turned while
+translating. The nine vertical movers cleared USE. Triggering the
+linked column chain exposed three more static receivers. After the
+converter assigned mover physics, 701, 706 and 708 reached their final
+tags with one, two and two move requests respectively. A deferred SET
+does not transfer motion to the assigning owner. An immediate RUN
+inherits its caller outside AFFECT.
+
+`tools/tests/jkx_campaign_brush.py` covers the Academy restore path.
+Both live fixtures used the same staged Vulkan build with game DLL
+SHA-256 `6F5E50DFF2170BBA43AC4B041E2AF121EB2A0645E092E33E2B9523AFA18EEDF0`.
+These tests activate receivers directly. They do not measure push damage
+or establish full mission progression. The separate `YAVIN_FINAL_OBJ1`
+action 1 warning on runner 160 remains outside this check.
+
+Schema 6 revision 835 (daccb44) reviewed 21 responsibilities and added
+nine target bindings. The focused check left no invalidated axes.
