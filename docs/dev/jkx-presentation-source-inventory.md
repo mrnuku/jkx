@@ -10772,4 +10772,22 @@ supplements received catalog checks, without a visual claim for each.
   Outcast home in two hidden sessions. See icarus-blocks logs
   `ru11pad-1280-english-1798526228260441000` and
   `ru11pad-1280-english-1798526256177156600`. Trace actual key delivery
-  before inferring a menu defect. This test remains open.
+  before inferring a menu defect.
+
+### Input and focus
+
+The third hidden run (`ru11padc-1280-english-1798526373221080500`)
+reported JOY11 and JOY3 while held. The stock title also ignored
+navigation. SDL accepts the process-local virtual pad in the background,
+but UserInterfaceRetained.cpp calls AcceptInput before mapping the key.
+It quarantines unfocused input, except with VR input focus. The hidden
+window behaved as intended. Preserve that desktop safeguard.
+
+`python tools/tests/jkx_ui_input.py --compiler clang++` compiles the
+SDL mapping, confirmation policy, gate, menu switch and input application
+from current sources against the built retained runtime. It loads the
+staged Jedi document, rejects input without focus, then supplies focus
+in the fixture. Right and Enter, and D-pad right and South, each reached
+Mode and emitted one route on all four pages. Academy traversed Exit
+first. This checks both device paths without activating a desktop window.
+No physical controller or OS-level keyboard injection was used.
