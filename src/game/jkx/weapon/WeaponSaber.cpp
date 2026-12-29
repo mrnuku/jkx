@@ -3182,6 +3182,14 @@ bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, in
 		owner->spawnArgs.SetBool( "saber_active", true );
 		saberMoves.ClearBladeHistory( );
 	}
+	// A campaign seat runs RiderSwitchJK3SP instead of the on-foot weapon
+	// thread. A newly equipped saber would otherwise stay WP_HOLSTERED,
+	// and boarding during a drop can leave the old lower request pending.
+	// PM_FinishWeaponChange lights the blade without a mounted draw pose.
+	if ( !arena && ( status == WP_HOLSTERED || wsfl.lowerWeapon ) ) {
+		wsfl.lowerWeapon = false;
+		SetReadyState( );
+	}
 	// VEH_SABERINLEFTHAND selects the SP pose, not the attachment. Raven
 	// keeps saber zero on handRBolt even during a left strike. The mounted
 	// clips carry that hand across the body and leave the other on the reins.

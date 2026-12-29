@@ -334,7 +334,11 @@ def rider_blaster(q4, family, restore):
         raise RuntimeError(f"Mounted E11 ammunition did not persist {shots}")
     if restore and not re.search(r"riderBlaster .*loading a v\d+ savegame.*riderBlaster ", log, re.S):
         raise RuntimeError("Mounted E11 restore did not run between shots")
-    if not re.search(r"riderBlaster .*riderSaber .*openq4_viewReport: [^\n]*vehicle 0 .*weapon weapon_saber", log, re.S):
+    after_blaster = log.rpartition("riderBlaster ")[2]
+    lengths = re.findall(r"^riderSaber [^\n]* length=(\S+)", after_blaster, re.M)
+    if not any(float(length) > 1 for length in lengths):
+        raise RuntimeError("Mounted saber remained unlit after switching from the E11")
+    if not re.search(r"openq4_viewReport: [^\n]*vehicle 0 .*weapon weapon_saber", after_blaster):
         raise RuntimeError("Rider did not return to the saber before dismount")
     print(family, shots)
 
