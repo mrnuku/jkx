@@ -18,6 +18,7 @@ OUTPUT = ROOT / ".tmp/sourcemap/menu-inventory.json"
 # Explicit page families, not substring matching. A single retained document
 # can host several pages and also unrelated stock and accessibility controls.
 COMMON = {
+    "menu/jedi": "main quit credits",
     "menu/settings/controls": "controls",
     "menu/settings": "setup vid_warning videodriver",
     "menu/msgbox": "error",
@@ -51,13 +52,19 @@ ARENA = {
     "hud/saber_setup": "ingame_saber",
 }
 OUTSTANDING = {
-    "hud": "Native Classic HUD and converter layout. No whole retained HUD document.",
-    "loadscreen": "Native loading screen. Check loading presentation separately.",
-    "datapadforcepowers": "Native campaign datapad.",
-    "datapadinventory": "Native campaign datapad.",
-    "datapadmission": "Native campaign datapad.",
-    "datapadmoves": "Native campaign datapad.",
-    "datapadweapons": "Native campaign datapad.",
+    "ingame_orders": "No retail menu activation found. Check team orders separately from voice chat.",
+    "siege_msg": "Round notices currently use CenterPrint. Check the Academy siege_popmenu dismissal.",
+}
+CAMPAIGN_LAYOUT = {
+    "jk2sp": {
+        "hud/status_outcast": "hud",
+        "hud/remastered_objectives": "datapadmission datapadforcepowers datapadinventory datapadweapons",
+    },
+    "jk3sp": {
+        "hud/status_academy": "hud",
+        "hud/pad_academy": "datapadmission datapadforcepowers datapadmoves datapadweapons",
+        "menu/academy_loading": "loadscreen",
+    },
 }
 FIELDS = {
     "entryPoints": "action onopen onclose onesc onfocus leavefocus mouseenter mouseexit doubleclick".split(),
@@ -123,7 +130,8 @@ def compare(variant, paths, documents):
     linked = set()
     for name, records in sorted(paths.items()):
         page = name.lower().replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".menu")
-        owners = [doc + ".rui" for family in (COMMON, ARENA if variant.endswith("mp") else CAMPAIGN)
+        families = (COMMON, ARENA if variant.endswith("mp") else CAMPAIGN, CAMPAIGN_LAYOUT.get(variant, {}))
+        owners = [doc + ".rui" for family in families
                   for doc, names in family.items() if page in names.split()]
         for doc in owners:
             if doc not in documents:

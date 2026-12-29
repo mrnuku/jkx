@@ -2847,10 +2847,12 @@ pass and check the dashboard, links and published register pin. Keep
 [single-title bank isolation](../jkx-presentation-source-inventory.md#single-title-bank-isolation)
 and [home localization](../jkx-presentation-source-inventory.md#home-language-coverage)
 separate from installer qualification. [Follow-up checks](../jkx-presentation-source-inventory.md#ru11-follow-up-checks)
-cover charge, expiry, mounting, tutorials and reloads. Resolve virtual
-controller delivery and check keyboard input, initialization, audio,
-projected feedback, damage and loading timing. Live package transfer
-requires engine HTTP support and a packed arena.
+cover charge, expiry, mounting, tutorials and reloads. The
+[input gate](../jkx-presentation-source-inventory.md#input-and-focus)
+and [initialization](../jkx-presentation-source-inventory.md#startup-and-sound-lifecycle)
+passed. Check the muted wipe restart, projected feedback, damage,
+loading timing and [arena menu exceptions](../jkx-presentation-source-inventory.md#ru11-menu-ownership-audit).
+Live package transfer requires engine HTTP support and a packed arena.
 
 #### Conversion and drawing boundary
 

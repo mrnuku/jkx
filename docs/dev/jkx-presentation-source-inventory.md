@@ -10815,3 +10815,22 @@ disconnect or repeated home entry. Kejim's muted wipe did start the
 menu track again for 602 ms. Review the early reset in ExecuteMapChange
 and channel two during CompleteWipe. This was a channel trace, not a
 listening test.
+
+### RU11 menu ownership audit
+
+The retained inventory now links the actual disconnected homes, status
+dials, campaign datapads and Academy loading document. Replaying both
+native menu inventories linked 22/22 Outcast SP paths, 34/35 Outcast MP,
+37/37 Academy SP and 47/49 Academy MP. A link identifies a document
+owner only. The three parser limitations in the earlier report remain
+separate from these counts.
+
+Both arena inventories contain ingame_orders.menu. No direct activation
+was found in the reference code. Outcast ui_atoms.c comments out the
+team orders command. Trace executable menu actions before assigning
+an active page. Academy cg_saga.c sends wonround and lostround to
+CG_DrawSiegeMessage with objectiveScreen zero. That opens siege_popmenu
+via UIMENU_SIEGEMESSAGE. JKX ObjectiveNotice.inl resolves the messages
+but delivers them through CenterPrint. Check a participating player at
+round end, including dismissal, independently of spectator and briefing
+displays. The disconnected home and campaign credits use different clocks.
