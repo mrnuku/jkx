@@ -785,6 +785,12 @@ static int FilterMask( const collisionPolicy_t &policy ) {
 		   ( policy.restrictsBots ? 8 : 0 );
 }
 
+// Raven's invisible world seals can carry only CONTENTS_OPAQUE. Keep
+// these independent of collision masks, liquid volumes and inline models.
+static bool NonSolidWorldSeal( const bspShader_t &shader ) {
+	return shader.contents == raven::CONTENTS_OPAQUE && ( shader.surfaceFlags & raven::SURF_NODRAW ) != 0;
+}
+
 static bool RenderProxyOccludes( const collisionHull_t &hull ) {
 	if ( !hull.policy.occludes || ( hull.shader.surfaceFlags & raven::SURF_NODRAW ) == 0 ) {
 		return hull.policy.occludes;
@@ -6383,8 +6389,9 @@ static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int
 				return false;
 			}
 		}
-		const int mask = FilterMask( hull.policy );
-		if ( portalCap < 0 && mask == 0 ) {
+		const int  mask = FilterMask( hull.policy );
+		const bool seal = modelIndex == 0 && NonSolidWorldSeal( hull.shader );
+		if ( portalCap < 0 && mask == 0 && !seal ) {
 			++report.nonCollisionBrushes;
 			if ( settings.nonBlockingFace != NULL ) {
 				nonBlockingBrushes.Append( model.firstBrush + i );
@@ -6436,7 +6443,7 @@ static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int
 			int					   matchedSurface = -1;
 			float				   blend[ 4 ];
 			float				  *weight = NULL;
-			if ( settings.brushMaterials != NULL && portalCap < 0 && side.source.shader >= 0 &&
+			if ( !seal && settings.brushMaterials != NULL && portalCap < 0 && side.source.shader >= 0 &&
 				 side.source.shader < bsp.RecordCount( LUMP_SHADERS ) &&
 				 settings.brushMaterials[ side.source.shader ] != NULL ) {
 				const bool terrain = idStr::Icmpn( side.shader.name, "textures/", 9 ) == 0 &&
@@ -6518,6 +6525,9 @@ static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int
 					: 0;
 			if ( portalCap >= 0 ) {
 				out.Text( sideIndex == portalCap ? "textures/editor/visportal" : "textures/common/nodraw" );
+			} else if ( seal ) {
+				out.Text( settings.materialPrefix );
+				out.Text( "/opaque_nonsolid" );
 			} else {
 				Material( out, settings, kind, profile );
 			}
@@ -6531,7 +6541,7 @@ static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int
 			continue;
 		}
 		++report.brushes;
-		if ( kind == -2 ) {
+		if ( seal || kind == -2 ) {
 			++report.opaqueBrushes;
 		} else if ( kind == -1 ) {
 			++report.nonOpaqueBrushes;
@@ -7205,6 +7215,7 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 	report.peakMemoryBytes = 4096;
 	bool profiles[ SURFACE_PROFILE_COUNT ]							= { false };
 	profiles[ 0 ]													= true;
+	bool needsSeal													= settings.surfaceSource == NULL;
 	if ( settings.surfaceSource != NULL ) {
 		for ( int i = 0; i < settings.surfaceSource->RecordCount( LUMP_SHADERS ); ++i ) {
 			if ( !Poll( settings, report ) ) {
@@ -7216,11 +7227,17 @@ bool WriteCollisionMaterials( idFile &file, const mapSettings_t &settings, mapRe
 				return false;
 			}
 			profiles[ NativeSurfaceKey( NativeRavenSurface( shader.surfaceFlags ), settings.academyScene ) ] = true;
+			needsSeal |= NonSolidWorldSeal( shader );
 		}
 	}
 	mapWriter_t out( file, settings, report );
 	if ( !WriteSurfaceMaterialDeclarations( out, settings, report ) ) {
 		return false;
+	}
+	if ( needsSeal ) {
+		out.Text( settings.materialPrefix );
+		out.Text(
+			"/opaque_nonsolid\n{\nqer_editorimage textures/common/caulk.tga\nnoShadows\nnonsolid\nforceOpaque\n}\n" );
 	}
 
 	if ( settings.groupPoints || settings.bakeOnlyPoints ) {
