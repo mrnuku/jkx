@@ -7839,6 +7839,7 @@ static void Session_PublishCampaignSummaries( idUserInterface *page, idSessionLo
 
 #include "jkx/CampaignPlay.inl"
 #include "jkx/HomeTitle.inl"
+#include "jkx/HomeCredits.inl"
 
 // Multiplayer's summaries: CREATE SERVER over the map it would host.
 static void Session_PublishMultiplayerSummaries( idUserInterface *page, idSessionLocal *session ) {
@@ -8675,6 +8676,11 @@ void idSessionLocal::DrawRetainedHome( int presentationTime ) {
 			renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
 		}
 	}
+#ifndef ID_DEDICATED
+	if ( guiRetainedHome == guiRetainedTitle && Session_JediCredits( *guiRetainedHome, presentationTime ) ) {
+		HandleJediHome( guiRetainedHome );
+	}
+#endif
 	guiRetainedHome->Redraw( presentationTime );
 }
 

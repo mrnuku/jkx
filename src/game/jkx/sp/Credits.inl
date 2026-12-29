@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "Credits.h"
+#include "../../../framework/jkx/CreditRoll.inl"
 #include "script/ObjectiveState.h"
 
 static idCVar cg_endcredits( "cg_endcredits", "0", CVAR_GAME | CVAR_BOOL, "Run campaign closing credits" );
@@ -27,15 +28,6 @@ static void UpdateCredits( ) {
 	state.Delete( "creditsFinished" );
 	state.Delete( "creditsMovie" );
 	gameLocal.sessionCommand = "disconnect";
-}
-
-static void CreditText( idUserInterface &gui, int &line, const char *text, int side, float y ) {
-	if ( !text || !*text )
-		return;
-	gui.SetStateString( va( "line%d", line ), text );
-	gui.SetStateInt( va( "side%d", line ), side );
-	gui.SetStateFloat( va( "top%d", line ), y );
-	++line;
 }
 
 static void DrawCredits( idPlayer &player ) {
@@ -74,40 +66,12 @@ static void DrawCredits( idPlayer &player ) {
 	}
 	cg_endcredits.SetBool( false );
 	const int  elapsed	= Max( 0, gameLocal.time - start );
-	const int  card		= elapsed / 4000;
-	const int  cards	= credits->GetInt( "cards" );
-	const float size	 = jkxClassicMatchHud::FontMetrics( "M" ).y;
-	// Two columns and at most 48 visible rows at the minimum HUD scale.
-	const int height = Max( 11, int( 1.5f * size ) );
-	int		  line	 = 0;
-	gui->SetStateFloat( "size", size );
-	gui->SetStateFloat( "alpha", card < cards ? jkx::CreditAlpha( elapsed % 4000 ) : 1.f );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	if ( card < cards ) {
-		const int	count = credits->GetInt( va( "count%d", card ) );
-
-		const int	top	  = ( 480 - ( count + 2 ) * height ) / 2;
-		CreditText( *gui, line, credits->GetString( va( "card%d", card ) ), 0, top );
-		for ( int i = 0; i < count; ++i ) {
-			CreditText( *gui, line, credits->GetString( va( "card%d_%d", card, i ) ), 0, top + ( i + 2 ) * height );
-		}
-	} else {
-		// CG_Credits_Draw gives each line fifteen seconds to cross the screen.
-		const int top  = 480 - jkx::CreditScroll( elapsed - cards * 4000 );
-		const int rows = credits->GetInt( "rows" );
-		for ( int i = Max( 0, -top / height ); i < rows && top + i * height < 480; ++i ) {
-			const int y = top + i * height;
-			CreditText( *gui, line, credits->GetString( va( "row%d", i ) ), 0, y );
-			CreditText( *gui, line, credits->GetString( va( "left%d", i ) ), -1, y );
-			CreditText( *gui, line, credits->GetString( va( "right%d", i ) ), 1, y );
-		}
-		if ( top + rows * height < 0 ) {
-			state.Delete( "creditsStart" );
-			state.SetBool( "creditsFinished", true );
-		}
+	if ( !jkx::PublishCreditRoll( *gui, *credits, elapsed, jkxClassicMatchHud::FontMetrics( "M" ).y, 480 ) ) {
+		state.Delete( "creditsStart" );
+		state.SetBool( "creditsFinished", true );
 	}
-	gui->SetStateInt( "lines", line );
 	gui->StateChanged( gameLocal.time );
 	gui->Redraw( gameLocal.time );
 	renderSystem->SetUseUIViewportFor2D( viewport );

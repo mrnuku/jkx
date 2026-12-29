@@ -122,7 +122,8 @@ static void DrawLagometerMP( idUserInterface &gui, const jkx::lagometer_t &sampl
 	}
 }
 
-static void DrawNetworkArtMP( bool graph, bool lagged, const jkx::lagometer_t &samples, const idUserInterface &hud ) {
+static void DrawNetworkArtMP( bool graph, bool lagged, const jkx::lagometer_t &samples, const idUserInterface &hud,
+							  float dialHeight ) {
 	if ( !graph && !lagged ) {
 		return;
 	}
@@ -136,6 +137,7 @@ static void DrawNetworkArtMP( bool graph, bool lagged, const jkx::lagometer_t &s
 		if ( networkDocumentMP ) {
 			const char *title = academy ? "jk3" : "jk2";
 			networkDocumentMP->SetStateBool( "lag", chart );
+			networkDocumentMP->SetStateFloat( "dialHeight", dialHeight );
 			networkDocumentMP->SetStateBool( "net", jack );
 			networkDocumentMP->SetStateString( "lagImage", va( "q4-decl/%s/classic/lag", title ) );
 			networkDocumentMP->SetStateString( "netImage", va( "q4-decl/%s/classic/net", title ) );
@@ -145,6 +147,7 @@ static void DrawNetworkArtMP( bool graph, bool lagged, const jkx::lagometer_t &s
 	}
 	if ( idUserInterface *gui = jkx::StatusDocument( jkx::STATUS_NETWORK ) ) {
 		gui->SetStateBool( "chart", chart );
+		gui->SetStateFloat( "dialHeight", dialHeight );
 		gui->SetStateBool( "graph", graph );
 		gui->SetStateBool( "lagged", lagged );
 		if ( chart ) {
@@ -580,7 +583,12 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const bool				lagged	= hud.GetStateBool( "IsLagged" );
 	const bool				graph	= cg_lagometer.GetBool( ) && !gameLocal.isServer;
 	const jkx::lagometer_t &samples = jkx::LagometerMP( );
-	DrawNetworkArtMP( graph, lagged, samples, hud );
+	// Academy's highest Force tic starts at 363, Outcast's frame at 400.
+	// A followed player's dial uses the same dimensions as a local one.
+	const float dialHeight = graph && !view.spectating && !jkxClassicHud::HideStatus( view )
+								 ? ( MatchAcademyMP( ) ? 117.f : 80.f ) * scale
+								 : 0.f;
+	DrawNetworkArtMP( graph, lagged, samples, hud, dialHeight );
 	// Classic controls capture local input without freezing a network
 	// match. Keep the upper-right stack clear of the pause strip.
 	const bool frozen = gameLocal.mpGame.IsGameplayFrozen( ) || cvarSystem->GetCVarInteger( "ui_classicControls" ) != 0;
@@ -607,6 +615,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idUserInterface *standings = jkx::StatusDocument( jkx::STATUS_STANDINGS );
 	if ( standings ) {
 		standings->SetStateBool( "graph", graph );
+		standings->SetStateFloat( "dialHeight", dialHeight );
 		standings->SetStateInt( "clockruns", 0 );
 		standings->SetStateInt( "gapruns", 0 );
 		for ( const char *field : { "carrier", "flag", "rank", "score" } )

@@ -5,8 +5,7 @@ import build_retained_screens as ui
 from remastered_hud_base import HudDocument, S, op, sel, u
 
 
-def document():
-    doc = HudDocument("jkx.status_credits")
+def roll(doc):
     lines = S(doc.number("lines"))
     size = op("*", u(1), S(doc.number("size", 15)))
     layers = []
@@ -27,4 +26,9 @@ def document():
             doc.bind(key + "." + prop, key, prop, size)
         layers.append(ui.label(key, "#str_230007", props))
     doc.bind("roll.alpha", "roll", "opacity", S(doc.number("alpha", 1)))
-    return doc.build(ui.group("roll", {**ui.FULL, "opacity": ui.number(1)}, layers))
+    return ui.group("roll", {**ui.FULL, "opacity": ui.number(1)}, layers)
+
+
+def document():
+    doc = HudDocument("jkx.status_credits")
+    return doc.build(roll(doc))

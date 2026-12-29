@@ -6,6 +6,8 @@ from panels import artwork, rect
 from retained_jedi import ACADEMY_TITLE_ART, _emblem, _logo_state
 from remastered_hud_base import AND, NOT, S, op, sel
 from ticks import _strip
+from status_credits import roll
+from remastered_hud_base import HudDocument
 
 
 OUTCAST = [
@@ -66,6 +68,7 @@ def page(doc, variant, quit_page):
     academy = title == "jk3"
     ident = variant + ("-quit" if quit_page else "-front")
     visible = AND(op("==", S("jedi.variant"), variant), S("jedi.leaving") if quit_page else NOT(S("jedi.leaving")))
+    visible = AND(visible, NOT(S("jedi.credits")))
     layers = backdrop(doc, ident, visible, title, mp, quit_page)
     tint = (1, .682, 0, 1) if academy else (.65, .65, 1, 1)
     bank = (91211200 if academy else 90071200) if mp else (91209400 if academy else 90069400)
@@ -123,20 +126,50 @@ def page(doc, variant, quit_page):
                               modal={"initialFocus": ident + "-" + initial, "back": back}), visible)
 
 
+def credit_page(doc):
+    # The two Outcast menus leave a placeholder below the header. Academy
+    # multiplayer has a creditsMenu action but ships no corresponding page.
+    active = S("jedi.credits")
+    children = []
+    for variant in ("jk2sp", "jk2mp", "jk3mp"):
+        visible = AND(active, op("==", S("jedi.variant"), variant))
+        ident = variant + "-authors"
+        academy = variant.startswith("jk3")
+        layers = backdrop(doc, ident, visible, variant[:3], variant.endswith("mp"), academy)
+        heading = (100, 164, 440, 16) if academy else (150, 145, 450, 16)
+        layers.append(classic_label(ident + "-heading", "#str_200012", heading, 18,
+                                    (.549, .854, 1, 1) if academy else (1, 1, 1, 1)))
+        layers.append(classic_button(doc, ident + "-back", "#str_230045", "creditsBack",
+                                     (255, 444, 130, 24), 22 if academy else 18,
+                                     (1, .682, 0, 1) if academy else (.65, .65, 1, 1)))
+        children.append(show(doc, ui.group(ident, dict(ui.FULL), layers,
+                                           modal={"initialFocus": ident + "-back", "back": "creditsBack"}), visible))
+    academy = op("==", S("jedi.variant"), "jk3mp")
+    box = {**rect(150, 184, 450, 240), "overflow": ui.keyword("hidden"), "pointer-events": ui.keyword("none")}
+    doc.bind("credits.left", "credits-window", "left", sel(academy, 150, 225))
+    doc.bind("credits.width", "credits-window", "width", sel(academy, 660, 675))
+    children.append(ui.group("credits-window", box, [roll(doc)]))
+    return show(doc, ui.group("credits-canvas", {**ui.absolute(top=0, width=960, height=720),
+                                                "left": ui.length(50, "%"), "margin-left": ui.length(-480),
+                                                "overflow": ui.keyword("hidden")}, children), active)
+
+
 def document():
-    doc = ui.Document("jedi")
+    doc = HudDocument("jedi")
     _logo_state(doc)
-    for name in ("active", "leaving", "title", "mode"):
+    for name in ("active", "leaving", "title", "mode", "credits"):
         doc.state["jedi." + name] = {"type": "boolean", "initial": False}
     for name in ("variant", "route"):
         doc.state["jedi." + name] = {"type": "string", "initial": ""}
+    doc.number("jedi.creditStart")
     doc.session("jediHome", "jediHome")
     for route in ("title", "mode", "newGame", "loadGame", "controls", "settings", "profile", "rules", "play",
-                  "credits", "exit", "escape", "stay", "confirm"):
+                  "credits", "creditsBack", "exit", "escape", "stay", "confirm"):
         doc.events[route] = [{"op": "setState", "values": {"jedi.route": route}},
                              {"op": "action", "action": "jediHome"}]
     for event, leave in (("jediQuit", True), ("jediStay", False)):
         doc.events[event] = [{"op": "setState", "values": {"jedi.leaving": leave}}]
     children = [page(doc, variant, leave) for variant in ("jk2sp", "jk2mp", "jk3sp", "jk3mp") for leave in (False, True)]
+    children.append(credit_page(doc))
     root = ui.group("root", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1])}, children)
     return doc.build(root)

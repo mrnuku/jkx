@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/jkx/ui"), str(ROOT / "tools/ui")]
 import build_retained_screens as ui
 from jkx_controls import controls_document, siege_document
+from jkx_network import network_document
 import status_center
 import status_chat
 import status_damage
@@ -57,13 +58,26 @@ class MatchPanels(unittest.TestCase):
     def test_rank_gap_clears_network_graph(self):
         fields = {b["id"]: b["value"] for b in status_standings.document()["bindings"]}
         for scale in (.5, 1, 1.5, 2):
-            state = {"hud.scale": scale, "gapScale": scale, "graph": False}
+            state = {"hud.scale": scale, "gapScale": scale, "graph": False, "dialHeight": 0}
             top = evaluate(fields["gapRow.top"], state)
             self.assertAlmostEqual(top, 1.5 * (480 - 107.5 * scale))
             state["graph"] = True
             raised = evaluate(fields["gapRow.top"], state)
             self.assertLessEqual(raised, top)
             self.assertLess(raised + 1.5 * (15 * scale + 1), 336 * 1.5)
+
+    def test_lagometer_and_figures_follow_scaled_dial(self):
+        art, chart, ranks = ({b["id"]: b["value"] for b in make()["bindings"]}
+                             for make in (network_document, status_network.document, status_standings.document))
+        for dial in (0, 80, 117):
+            for scale in (.5, 1, 1.3, 1.5, 2):
+                state = {"hud.scale": scale, "dialHeight": dial * scale, "graph": True, "gapScale": scale}
+                top = evaluate(art["lag.top"], state) * 4.8
+                self.assertAlmostEqual(top, min(336, 480 - dial * scale - 52))
+                self.assertAlmostEqual(336 + evaluate(chart["chart.top"], state) * 4.8, top)
+                figures = evaluate(chart["figures.top"], state) / 1.5
+                self.assertLessEqual(figures + 15 * scale, top + 48 + 1e-5)
+                self.assertLess(evaluate(ranks["gapRow.top"], state) / 1.5 + 15 * scale + 1, top)
 
     def test_localized_cell_sizes(self):
         # A long status fits its own cell without shrinking the next score.

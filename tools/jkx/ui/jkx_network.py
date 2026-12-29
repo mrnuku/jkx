@@ -5,6 +5,12 @@ import build_retained_screens as ui
 from remastered_hud_base import HudDocument, S, op
 
 
+def lagometer_top(doc):
+    # CG_DrawLagometer in both titles starts at 480 - 144. Reserve a
+    # four-unit gap only where a scaled status dial would reach the graph.
+    return op("min", 336, op("-", 480 - 48 - 4, S(doc.number("dialHeight"))))
+
+
 def hacking_document() -> dict:
     """Academy's CG_DrawHaqrBar on the projected arena reticle."""
     doc = HudDocument("jkx.arena_hacking")
@@ -39,6 +45,7 @@ def hacking_document() -> dict:
 def network_document() -> dict:
     doc = HudDocument("jkx.arena_network")
     layers = []
+    doc.bind("lag.top", "lag", "top", op("*", lagometer_top(doc), 100 / 480))
     for key, top in (("lag", 336), ("net", 432)):
         props = ui.absolute(ui.length(92.5, "%"), ui.length(top * 100 / 480, "%"),
                             ui.length(7.5, "%"), ui.length(10, "%"))

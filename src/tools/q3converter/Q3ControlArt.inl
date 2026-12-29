@@ -156,7 +156,7 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 
 // main.menu executes a looping music command independently of installed
 // maps. PublishRetailSound reuses the setup media bank when available.
-static bool ExportMenuMusic( assetSet_t &assets, const idStr &scope, const char *member ) {
+static bool ExportMenuMusic( assetSet_t &assets, const idStr &scope, const char *member, bool credits = false ) {
 	assetReference_t sample;
 	idStr			 wave;
 	idStrList		 owned;
@@ -165,9 +165,37 @@ static bool ExportMenuMusic( assetSet_t &assets, const idStr &scope, const char 
 		common->Warning( "jkxQ3Convert: %s main.menu requires '%s'", scope.c_str( ), member );
 		return false;
 	}
-	const idStr shader =
-		"jkx/" + scope + "/music/main\n{\nglobal\nno_occlusion\nsoundClass 3\nlooping\n" + wave + "\n}\n";
-	return WriteAsset( "sound/" + scope + "_menu_music.sndshd", shader.c_str( ), shader.Length( ) );
+	const idStr shader = "jkx/" + scope + "/music/" + ( credits ? "credits" : "main" ) +
+						 "\n{\nglobal\nno_occlusion\nsoundClass 3\nlooping\n" + wave + "\n}\n";
+	return WriteAsset( "sound/" + scope + ( credits ? "_credit_music.sndshd" : "_menu_music.sndshd" ), shader.c_str( ),
+					   shader.Length( ) );
+}
+
+static bool ReadMenuMusic( idLexer &lex, const char *path, idStr &music ) {
+	idToken token;
+	while ( lex.ReadToken( &token ) && token.Icmp( "onOpen" ) ) {
+	}
+	if ( !lex.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	while ( lex.ReadToken( &token ) ) {
+		if ( token == "}" ) {
+			return !lex.HadError( );
+		}
+		if ( token.Icmp( "exec" ) || !lex.ReadToken( &token ) || token.Icmpn( "music ", 6 ) ) {
+			continue;
+		}
+		idLexer command( token.c_str( ), token.Length( ), path, hudLexerFlags );
+		idToken verb, track, extra;
+		if ( !command.ReadToken( &verb ) || !command.ReadToken( &track ) || track.Icmpn( "music/", 6 ) ||
+			 command.ReadToken( &extra ) || command.HadError( ) || !music.IsEmpty( ) ) {
+			return false;
+		}
+		music = track;
+		music.ToLower( );
+		music.DefaultFileExtension( ".mp3" );
+	}
+	return false;
 }
 
 // Read just the startup resources. Never execute arbitrary menu commands.
@@ -200,30 +228,9 @@ static bool ReadHomeMedia( assetSet_t &assets, const char *path, idStrList &font
 			fonts.AddUnique( token );
 		}
 	}
-	while ( lex.ReadToken( &token ) && token.Icmp( "onOpen" ) ) {
-	}
-	if ( !lex.ExpectTokenString( "{" ) ) {
-		return false;
-	}
-	while ( lex.ReadToken( &token ) ) {
-		if ( token == "}" ) {
-			return !lex.HadError( );
-		}
-		if ( token.Icmp( "exec" ) || !lex.ReadToken( &token ) || token.Icmpn( "music ", 6 ) ) {
-			continue;
-		}
-		idLexer command( token.c_str( ), token.Length( ), path, hudLexerFlags );
-		idToken verb, track, extra;
-		if ( !command.ReadToken( &verb ) || !command.ReadToken( &track ) || track.Icmpn( "music/", 6 ) ||
-			 command.ReadToken( &extra ) || command.HadError( ) || !music.IsEmpty( ) ) {
-			return false;
-		}
-		music = track;
-		music.ToLower( );
-		music.DefaultFileExtension( ".mp3" );
-	}
-	return false;
+	return ReadMenuMusic( lex, path, music );
 }
+
 
 static bool ExportHomeMedia( assetSet_t &assets, const idStr &title, idStrList &fonts ) {
 	const char *lists[] = { "ui/menus.txt", title == "jk2" ? "ui/jk2mpmenus.txt" : "ui/jampmenus.txt" };
@@ -239,6 +246,17 @@ static bool ExportHomeMedia( assetSet_t &assets, const idStr &title, idStrList &
 		for ( int j = 0; j < menus.Num( ); ++j ) {
 			idStr leaf;
 			menus[ j ].ExtractFileName( leaf );
+			if ( !i && title == "jk2" && !leaf.Icmp( "credits.menu" ) ) {
+				idList<byte> source;
+				if ( !ReadHudSource( assets, menus[ j ], source ) )
+					return false;
+				idLexer credits( reinterpret_cast<const char *>( source.Ptr( ) ), source.Num( ) - 1, menus[ j ],
+								 hudLexerFlags );
+				idStr	track;
+				if ( !ReadMenuMusic( credits, menus[ j ], track ) || track.IsEmpty( ) ||
+					 !ExportMenuMusic( assets, title, track, true ) )
+					return false;
+			}
 			if ( !leaf.Icmp( "main.menu" ) ) {
 				if ( !path.IsEmpty( ) ) {
 					common->Warning( "jkxQ3Convert: ambiguous home in %s: %s, %s", lists[ i ], path.c_str( ),

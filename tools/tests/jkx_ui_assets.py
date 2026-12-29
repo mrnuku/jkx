@@ -112,7 +112,11 @@ def export(q4, base, title, profile):
             files.append(path)
     else:
         files += outcast_loading(asset)
-        files += ["sound/jk2_menu_music.sndshd", "models/jk2/map_objects/bespin/jk2logo.lwo"]
+        credit = "sound/jk2_credit_music.sndshd"
+        track = "sound/jk2/music/cairn_bay/impbasee_action.wav"
+        if track not in asset(credit).read_text(encoding="utf-8"):
+            raise ValueError(f"{credit} missing {track}")
+        files += [credit, track, "sound/jk2_menu_music.sndshd", "models/jk2/map_objects/bespin/jk2logo.lwo"]
     required = arena_text_outputs(title)
     absent = [key for key in required if not (batch / key).is_file() and not (game / key).is_file()]
     if absent:

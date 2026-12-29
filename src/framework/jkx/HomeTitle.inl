@@ -18,6 +18,7 @@ static void Session_PublishJediHome( idUserInterface *gui, jkx::home_t home, jkx
 	gui->SetStateBool( "jedi.title", installed.Supports( { home.title == 2 ? 3 : 2, home.multiplayer } ) );
 	gui->SetStateBool( "jedi.mode", installed.Supports( { home.title, !home.multiplayer } ) );
 	gui->SetStateBool( "jedi.leaving", false );
+	gui->SetStateBool( "jedi.credits", false );
 	gui->SetStateString( "jedi.route", "" );
 	if ( home.title == 2 ) {
 		Session_PublishOutcastLogo( gui );
@@ -40,6 +41,20 @@ void idSessionLocal::HandleJediHome( idUserInterface *gui ) {
 	}
 	const idStr route	= gui->State( ).GetString( "jedi.route" );
 	const bool	leaving = gui->State( ).GetBool( "jedi.leaving" );
+	if ( gui->State( ).GetBool( "jedi.credits" ) ) {
+		if ( route == "creditsBack" ) {
+			gui->SetStateBool( "jedi.credits", false );
+			gui->StateChanged( common->GetPresentationTime( ) );
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( home.title == 2 ? "sound/jk2/interface/button1"
+																	: "sound/jk3/interface/esc" );
+				if ( home.title == 2 )
+					menuSoundWorld->PlayShaderDirectly(
+						home.multiplayer ? "jkx/jk2mp/music/main" : "jkx/jk2/music/main", 2 );
+			}
+		}
+		return;
+	}
 	if ( leaving ) {
 		if ( route == "confirm" ) {
 			HandleRetainedSessionRequest( gui, "quit" );
@@ -80,7 +95,19 @@ void idSessionLocal::HandleJediHome( idUserInterface *gui ) {
 		return;
 	}
 	if ( route == "credits" ) {
-		BeginRetainedPage( "credits" );
+		// Both Outcast credits.menu files contain a placeholder. Academy MP
+		// opens creditsMenu without supplying that page. Show the title roll.
+		if ( home.title == 3 && !home.multiplayer )
+			return;
+		gui->SetStateInt( "jedi.creditStart", common->GetPresentationTime( ) );
+		gui->SetStateBool( "jedi.credits", true );
+		gui->StateChanged( common->GetPresentationTime( ) );
+		if ( menuSoundWorld ) {
+			menuSoundWorld->PlayShaderDirectly( home.title == 3 ? "sound/jk3/interface/button1"
+																: "sound/jk2/interface/button1" );
+			if ( home.title == 2 )
+				menuSoundWorld->PlayShaderDirectly( "jkx/jk2/music/credits", 2 );
+		}
 	} else if ( home.multiplayer ) {
 		OpenJediArenaAction( route.c_str( ), home.title );
 	} else {

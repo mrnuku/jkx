@@ -2,6 +2,7 @@
 """CG_DrawLagometer sample bands and CG_DrawDisconnect text over arena_network."""
 
 import build_retained_screens as ui
+from jkx_network import lagometer_top
 from remastered_hud_base import AND, BOUND_TEXT, HudDocument, NOT, S, op, sel, u
 
 
@@ -34,7 +35,10 @@ def document():
             doc.bind(name + ".color", name, "background-color", ink)
             columns.append(ui.group(name, box))
     doc.show("chart", S(doc.boolean("chart")))
-    layers = [ui.group("chart", {**ui.FULL, "display": ui.keyword("none")}, columns)]
+    chart = {**ui.FULL, "display": ui.keyword("none"), "top": ui.length(0, "%")}
+    graph_top = lagometer_top(doc)
+    doc.bind("chart.top", "chart", "top", op("*", op("-", graph_top, 336), 100 / 480))
+    layers = [ui.group("chart", chart, columns)]
 
     def label(name, text, box, condition, size, face, tint, align):
         box.update(ui.typeface(face, u(16), u(16), tint))
@@ -47,6 +51,8 @@ def document():
     # JKX adds ping and loss beside the original graph.
     label("figures", BOUND_TEXT, ui.absolute(left=0, right=ui.length(54 * 100 / 640, "%"), top=u(360)),
           S(doc.boolean("graph")), op("*", u(15), scale), "lowpixel", [.48, .9, 1, 1], "right")
+    offset = op("min", 24, op("-", 48, op("*", 15, scale)))
+    doc.bind("figures.top", "figures", "top", op("*", u(1), op("+", graph_top, offset)))
     doc.bind("figures.text", "figures", "text", S(doc.string("figures")))
     lagged = S(doc.boolean("lagged"))
     fixed = S(doc.boolean("fixed"))
