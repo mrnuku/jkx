@@ -136,6 +136,54 @@ static bool BrushRingCorners( const bspView_t &bsp, const bspSurface_t &surface,
 	return left < ring || fan;
 }
 
+// RBSP triangle order need not follow the perimeter. Recover a snapped
+// T-junction only when the two boundary edges lead to on-plane endpoints
+// and the source ST agrees with interpolation. Never move a brush plane.
+static bool RecoverBrushEdge( const bspView_t &bsp, const bspSurface_t &surface, axialBrushVertex_t *v,
+							  const bool *onPlane, int index, const mapSettings_t &settings, mapReport_t &report ) {
+	const uint64_t work = uint64_t( surface.indexCount ) + surface.vertexCount;
+	if ( work > settings.geometry.limits.maximumReferences - report.references ) {
+		report.error		  = MAP_GEOMETRY_ERROR;
+		report.geometry.error = GEOMETRY_WORK_LIMIT;
+		return false;
+	}
+	report.references += work;
+	int edges[ MAX_BRUSH_UV_VERTICES ] = { };
+	for ( int i = 0; i + 2 < surface.indexCount; i += 3 ) {
+		int tri[ 3 ];
+		for ( int j = 0; j < 3; ++j ) {
+			if ( !bsp.ReadIndex( surface.firstIndex + i + j, tri[ j ] ) || tri[ j ] < 0 ||
+				 tri[ j ] >= surface.vertexCount ) {
+				return false;
+			}
+		}
+		for ( int j = 0; j < 3; ++j ) {
+			if ( tri[ j ] == index ) {
+				++edges[ tri[ ( j + 1 ) % 3 ] ];
+				++edges[ tri[ ( j + 2 ) % 3 ] ];
+			}
+		}
+	}
+	int ends[ 2 ], count = 0;
+	for ( int i = 0; i < surface.vertexCount; ++i ) {
+		if ( edges[ i ] > 2 ) {
+			return false;
+		}
+		if ( edges[ i ] == 1 ) {
+			if ( count == 2 || !onPlane[ i ] ) {
+				return false;
+			}
+			ends[ count++ ] = i;
+		}
+	}
+	float fraction;
+	if ( count != 2 || !BrushEdgeFraction( v[ ends[ 0 ] ], v[ ends[ 1 ] ], v[ index ], fraction ) ) {
+		return false;
+	}
+	v[ index ].xyz.Lerp( v[ ends[ 0 ] ].xyz, v[ ends[ 1 ] ].xyz, fraction );
+	return true;
+}
+
 static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &side, const bspSurface_t &surface,
 									 const idVec4 axes[ 2 ], const idVec3 &normal, float matrix[ 2 ][ 3 ],
 									 float planeTolerance, const mapSettings_t &settings, mapReport_t &report ) {
@@ -152,6 +200,7 @@ static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t
 	report.references += work;
 	axialBrushVertex_t v[ MAX_BRUSH_UV_VERTICES ];
 	bool			   corner[ MAX_BRUSH_UV_VERTICES ];
+	bool onPlane[ MAX_BRUSH_UV_VERTICES ];
 	int				   drop = 2;
 	for ( int i = 0; i < 2; ++i ) {
 		if ( idMath::Fabs( normal[ i ] ) > idMath::Fabs( normal[ drop ] ) ) {
@@ -167,10 +216,17 @@ static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t
 		}
 		v[ i ].xyz.Set( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
 		v[ i ].st.Set( vertex.st[ 0 ], vertex.st[ 1 ] );
-		if ( idMath::Fabs( normal * v[ i ].xyz - side.plane.distance ) > planeTolerance ) {
+		onPlane[ i ] = idMath::Fabs( normal * v[ i ].xyz - side.plane.distance ) <= planeTolerance;
+		if ( !onPlane[ i ] && ( surface.type != MST_PLANAR || !side.source.surface ||
+								idMath::Fabs( normal * v[ i ].xyz - side.plane.distance ) > 0.25f ) ) {
 			return false;
 		}
 		corner[ i ] = true;
+	}
+	for ( int i = 0; i < count; ++i ) {
+		if ( !onPlane[ i ] && !RecoverBrushEdge( bsp, surface, v, onPlane, i, settings, report ) ) {
+			return false;
+		}
 	}
 	int ring = count;
 	for ( int attempt = 0; attempt < 2; ++attempt ) {
@@ -468,7 +524,8 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 		}
 		const idVec3 position( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] );
 		if ( idMath::Fabs( normal * position - side.plane.distance ) > planeTolerance ) {
-			return false;
+			return AxialBrushTextureMatrix( bsp, side, surface, axes, normal, matrix, planeTolerance, settings,
+											report );
 		}
 		const idVec3 xy( axes[ 0 ].ToVec3( ) * position, axes[ 1 ].ToVec3( ) * position, 1 );
 		for ( int channel = 0; channel < 2; ++channel ) {
