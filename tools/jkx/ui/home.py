@@ -1,6 +1,7 @@
 # Copyright (C) 2026 JKX
 """Disconnected main.menu and quit.menu for the four Jedi front ends."""
 import build_retained_screens as ui
+from academy import movie_window, projector, sky, wings
 from labels import classic_button, classic_label
 from panels import artwork, rect
 from retained_jedi import ACADEMY_TITLE_ART, _emblem, _logo_state
@@ -38,9 +39,18 @@ def backdrop(doc, ident, visible, title, mp, quit_page):
     if academy and not quit_page:
         movie = artwork(ident + "-movie", "", (200, 144, 256, 256))
         doc.bind(ident + ".movie", movie["id"], "image", sel(visible, "video/jk3/ja01.roq", ""))
-        layers.append(movie)
+        layers.append(movie_window(movie))
     art = (QUIT if quit_page else ACADEMY_TITLE_ART) if academy else (ARENA if mp else OUTCAST)
     for shader, *box in art:
+        if academy and shader == "main_background":
+            continue
+        if academy and shader in ("main_leftwindow", "main_rightwindow"):
+            if shader == "main_leftwindow":
+                layers.append(wings(ident + "-wings"))
+            continue
+        if academy and shader in ("main_ring", "main_centerwindow"):
+            layers.append(projector(doc, ident + "-" + shader, shader == "main_ring"))
+            continue
         if shader == "menu2b":
             frames = [(-78, 83, 250, 250), (-19, 167, 250, 250)] if mp else [(-122, 49, 398, 398)]
             for index, frame in enumerate(frames):
@@ -73,19 +83,14 @@ def page(doc, variant, quit_page):
     tint = (1, .682, 0, 1) if academy else (.65, .65, 1, 1)
     bank = (91211200 if academy else 90071200) if mp else (91209400 if academy else 90069400)
 
-    def button(route, key, box, echo=None, size=None):
+    def button(route, key, box, side=False, size=None):
         name = ident + "-" + route
-        side = academy and not quit_page and echo
+        side = academy and not quit_page and side
         glow = ((-20 if box[0] == 36 else -25 if box[0] == 441 else -40), -2, 210, 32) if side else (0, 0, *box[2:])
         # Both menu_buttonback textures are blue additive glows with dark edges.
         lights = [_strip(name + "-light", rect(*glow),
                          ("#000002", "#002863", "#012e72", "#012a6a", "#000002"),
                          ((0, 0), (.25, .89), (.5, 1), (.75, .91), (1, 0)))]
-        if side:
-            x = 7 if route == "controls" and mp else -8 if route == "controls" else 0
-            lights.append(classic_label(name + "-echo", echo, (x, -17 if box[1] == 310 else -18,
-                                                               146 if route == "controls" else 130, 24),
-                                        14, (.02, 0, .33, 1)))
         return classic_button(doc, name, key, route, box, size or (22 if academy else 18), tint, highlights=lights)
 
     if quit_page:
@@ -106,8 +111,8 @@ def page(doc, variant, quit_page):
                 f"#str_{bank+4}", f"#str_{bank+6}"]
         boxes = [(36, 212, 130, 24), (36, 310, 130, 24), (441, 212, 160, 24) if mp else (456, 212, 130, 24),
                  (456, 310, 130, 24)] if academy else [(x, 115, 130, 24) for x in (115, 245, 375, 505)]
-        for route, key, box, echo in zip(routes, keys, boxes, [new, "#str_91209402", *keys[2:]], strict=True):
-            layers.append(button(route, key, box, echo))
+        for route, key, box in zip(routes, keys, boxes, strict=True):
+            layers.append(button(route, key, box, side=True))
         if mp or not academy:
             hit = (200, 144, 256, 256) if academy else ((17, 221, 118, 141) if mp else (51, 284, 52, 60))
             # Retail's credits hot spot is transparent over the emblem or movie.
@@ -122,7 +127,8 @@ def page(doc, variant, quit_page):
             layers.append(show(doc, button(action, key, (x, 408, 200, 24), size=19), S("jedi." + action)))
     frame = ui.group(ident + "-canvas", {**ui.absolute(top=0, width=960, height=720), "left": ui.length(50, "%"),
                                          "margin-left": ui.length(-480), "overflow": ui.keyword("hidden")}, layers)
-    return show(doc, ui.group(ident, dict(ui.FULL), [frame],
+    layout = [sky(ident + "-sky"), frame] if academy else [frame]
+    return show(doc, ui.group(ident, dict(ui.FULL), layout,
                               modal={"initialFocus": ident + "-" + initial, "back": back}), visible)
 
 

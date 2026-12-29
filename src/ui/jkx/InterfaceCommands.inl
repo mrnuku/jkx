@@ -53,6 +53,8 @@ bool JKXSessionMenuCommand( const std::string &command ) {
 }
 
 bool JKXSessionMenuValueCommand( const std::string &command ) {
-	static const std::set<std::string> commands = { "jkSensitivity", "jkDeadZone", "jkGamma", "jkFilter" };
+	static const std::set<std::string> commands = { "jkSensitivity", "jkDeadZone", "jkGamma", "jkFilter",
+													"jkQuality",	 "jkShadow",   "jkSun",	  "jkAA",
+													"jkChoice46",	 "jkLanguage", "jkVoice", "jkFootsteps" };
 	return JKXMenuActive( ) && commands.contains( command );
 }

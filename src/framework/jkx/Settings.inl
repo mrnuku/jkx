@@ -122,7 +122,7 @@ static bool Session_OutcastProfile( idUserInterface *gui, int action ) {
 // Resolve the displayed value from the converted multi list. Raven's
 // Item_Multi_FindCvarByValue steps from entry zero for an unknown cvar.
 // Opening the menu alone must never replace a custom value.
-static void Session_CampaignOptions( idUserInterface *gui, bool academy, int request ) {
+static void Session_CampaignOptions( idUserInterface *gui, bool academy, int request, int selection = -1 ) {
 	const bool			   more	 = gui->State( ).GetBool( "jk.video2" );
 	const bool			   arena = gui->State( ).GetBool( "jk.arena" );
 	const char			  *bank	 = arena ? ( academy ? "jk3/hud/controls_mp" : "jk2/hud/controls_mp" )
@@ -154,7 +154,11 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 				}
 			}
 			if ( change ) {
-				if ( !academy && cvarSystem->GetCVarBool( "ui_hidelang" ) ) {
+				if ( selection >= 0 ) {
+					if ( selection >= jkx::SetupLanguageCount )
+						return;
+					current = selection;
+				} else if ( !academy && cvarSystem->GetCVarBool( "ui_hidelang" ) ) {
 					current = current == 0 ? jkx::SetupLanguageCount - 1 : 0;
 				} else {
 					current = ( current + delta + jkx::SetupLanguageCount ) % jkx::SetupLanguageCount;
@@ -177,7 +181,10 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 				}
 			}
 			if ( change && !demo ) {
-				current = ( current + delta + jkx::VoiceLanguageCount ) % jkx::VoiceLanguageCount;
+				if ( selection >= jkx::VoiceLanguageCount )
+					return;
+				current = selection >= 0 ? selection
+										 : ( current + delta + jkx::VoiceLanguageCount ) % jkx::VoiceLanguageCount;
 				cvarSystem->SetCVarString( "s_language", jkx::voiceLanguages[ current ] );
 			}
 			gui->SetStateInt( field, current );
@@ -219,7 +226,9 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 			}
 		}
 		if ( change ) {
-			const int	next  = ( Max( index, 0 ) + delta + count ) % count;
+			if ( selection >= count )
+				return;
+			const int	next  = selection >= 0 ? selection : ( Max( index, 0 ) + delta + count ) % count;
 			const idStr key	  = va( "setup%d_choice%d_value", row, next );
 			const int	value = row == 41 ? next : page.GetInt( key );
 			if ( ( row == 41 || page.FindKey( key ) ) && jkx::CampaignOptionAllowed( row, value ) ) {
@@ -316,6 +325,21 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 				gui->SetStateBool( "jk.resume", false );
 			}
 			return true;
+		}
+		if ( setupTitle == 3 && gui->State( ).GetBool( "jk.video" ) ) {
+			const char *const verbs[] = { "jkQuality", "jkShadow", "jkSun", "jkAA" };
+			const int		  rows[]  = { 17, 18, 19, 27 };
+			int				  field, option;
+			if ( Session_RetainedValueRequest( request, verbs, 4, field, option ) ) {
+				const int row = rows[ field ];
+				if ( option >= 0 && option < ( row == 17 ? 5 : academyGraphics[ row - 18 ].count ) ) {
+					AcademyGraphicsDraft( gui, row, option );
+					gui->StateChanged( common->GetPresentationTime( ) );
+					if ( menuSoundWorld )
+						menuSoundWorld->PlayShaderDirectly( buttonSound );
+				}
+				return true;
+			}
 		}
 		if ( !idStr::Icmp( request, "jkVideo" ) ) {
 			const int row = gui->State( ).GetInt( "jk.videoRow" );
@@ -455,6 +479,20 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 			}
 			gui->StateChanged( common->GetPresentationTime( ) );
 			return true;
+		}
+		if ( setupTitle == 3 && gui->State( ).GetBool( "jk.options" ) ) {
+			const char *const verbs[] = { "jkChoice46", "jkLanguage", "jkVoice", "jkFootsteps" };
+			const int		  rows[]  = { 46, 51, 52, 55 };
+			int				  field, option;
+			if ( Session_RetainedValueRequest( request, verbs, 4, field, option ) ) {
+				if ( option >= 0 && ( field != 0 || !arenaSetup ) ) {
+					Session_CampaignOptions( gui, true, rows[ field ], option );
+					gui->StateChanged( common->GetPresentationTime( ) );
+					if ( menuSoundWorld )
+						menuSoundWorld->PlayShaderDirectly( buttonSound );
+				}
+				return true;
+			}
 		}
 		if ( !idStr::Icmp( request, "jkOptions" ) ) {
 			const int  row	= gui->State( ).GetInt( "jk.option" );

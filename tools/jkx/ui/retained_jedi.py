@@ -5,6 +5,7 @@ from build_retained_screens import (FULL, absolute, colour, group, keyword, labe
                                     number, picture, track, typeface)
 from retained_join_game import _and, _eq, _not, _s, _sel
 from scrollbar import classic_scrollbar
+import academy as academy_ui
 from slider import slider_part
 
 
@@ -1366,7 +1367,30 @@ def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
         field = f"jk.choice{row}"
         doc.state[field] = {"type": "number", "initial": -1}
         children = [text]
-        for index, value in enumerate(choices):
+        if ja and len(choices) > 2:
+            verb = {46: "jkChoice46", 51: "jkLanguage", 52: "jkVoice", 55: "jkFootsteps"}[row]
+            entries = [(f"#str_{(989910 if row == 51 else base) + value}", index)
+                       for index, value in enumerate(choices)]
+            control = academy_ui.dropdown(doc, panel, name, verb, entries, _s(field), children, caption, gameplay=True)
+            states = doc.states(name, {
+                state: [(text["id"], "color", colour(hot if active else idle))]
+                for state, active in (("default", False), ("hover", True), ("focus", True),
+                                      ("pressed", True), ("disabled", False))
+            })
+            props = rect(x, y, w, height)
+            if row == 52:
+                props["display"] = keyword("none")
+                doc.bind(name + ".show", name, "display", _sel(_s("jk.hideVoice"), "none", "block"))
+            nodes.append(group(name, props, children, control={
+                **control, "label": "#str_" + str(key), "states": states}))
+            continue
+        # The retail subtitle list omits dialogue (g_subtitles 1), the
+        # campaign default. Display On for this unlisted current selection
+        # without changing either the imported cycle or the player's cvar.
+        labels = list(enumerate(choices))
+        if ja and row == 53:
+            labels.append((-1, 10))
+        for index, value in labels:
             ident = f"{name}-choice{index}"
             box = {**rect(edge + 8, 0 if ja else -2, w - edge - 8, height + 5), "display": keyword("none")}
             children.append(caption(ident, (989910 if row == 51 else base) + value, box, idle,
@@ -1526,6 +1550,9 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
             (24, 7, 34, None, (), 0), (25, 8, 38, "Filter", (1, 0), 36),
             (26, 9, 40, None, (), 0)]
     rows.append((27, 10, 42, "Sync", (0, 1), 22) if ja else (18, 1, 45, None, (), 0))
+    if ja:
+        nodes = academy_ui.graphics(doc, panel, caption)
+        rows = []
     for row, slot, offset, prop, choices, first in rows:
         key = base + offset
         name = f"{panel}-{row}"
@@ -1564,7 +1591,7 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
         name = panel + suffix
         glow = art(name + "-glow", "menu_blendbox2" if suffix == "-apply" else "menu_buttonback",
                    {**FULL, "opacity": number(0)})
-        if suffix == "-apply":
+        if suffix == "-apply" and not ja:
             glow["properties"]["image-color"] = colour([1, .5, .5, 1])
         text = caption(name + "-label", key, rect(0, (box[3]-16)/2, box[2], 20), tint, 17)
         states = doc.states(name, {
@@ -1577,14 +1604,15 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
             control["detail"] = detail(name, hint)
         return group(name, rect(*box), [glow, text], control=control)
 
-    apply = command("-apply", "jkApply", base + (46 if ja else 44),
-                    (260, 384, 340, 14) if ja else (120, 383, 170, 30), [1, 0, 0, 1])
+    apply = command("-apply", "jkApply", 42914 if ja else base + 44,
+                    (264, 387, 332, 22) if ja else (120, 383, 170, 30), [1, .72, .12, 1] if ja else [1, 0, 0, 1])
     apply["properties"]["display"] = keyword("none")
     if not ja:
         apply["children"][1]["properties"]["text-align"] = keyword("right")
     doc.bind(panel + ".apply", apply["id"], "display", _sel(_s("jk.dirty"), "block", "none"))
     nodes.append(apply)
-    nodes.append(command("-display", "settingsDisplay", 229900, (450, 354, 150, 21) if ja else (455, 383, 150, 21), idle))
+    if not ja:
+        nodes.append(command("-display", "settingsDisplay", 229900, (455, 383, 150, 21), idle))
     confirm = []
     if not ja:
         red = art(panel + "-warning", "menu_boxred", rect(300, 171, 300, 250))
@@ -1595,13 +1623,13 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
         red["properties"]["display"] = keyword("none")
         doc.bind(panel + ".red", red["id"], "display", _sel(_s("jk.arena"), "block", "none"))
         confirm.append(red)
-    for i, index in enumerate((48, 73, 49) if ja else (71, 70, 49)):
+    if ja:
+        confirm.append(caption(panel + "-prompt", 989982, rect(264, 262, 332, 24), [1, .77, .23, 1], 17))
+    for i, index in enumerate(() if ja else (71, 70, 49)):
         confirm.append(caption(panel + "-prompt" + str(i), base + index,
                                rect(305, (230, 248, 300)[i], 290, 20), [1, 1, 0, 1], 17))
-        if ja:
-            doc.bind(panel + ".prompt" + str(i), confirm[-1]["id"], "left", _sel(_s("jk.arena"), 435, 457.5))
     for suffix, action, index, left in (("-no", "jkApplyNo", 52, 305), ("-yes", "jkApplyYes", 50, 467)):
-        confirm.append(command(suffix, action, base + index, (left, 386, 120, 32),
+        confirm.append(command(suffix, action, (42501 if index == 50 else 42502) if ja else base + index, (left, 386, 120, 32),
                                [1, .682, 0, 1] if ja else [.65, .65, 1, 1], 91210184 if ja and index == 50 else base + index + 1))
         if ja:
             doc.bind(panel + suffix + ".top", confirm[-1]["id"], "top", _sel(_s("jk.arena"), 576, 579))
@@ -1948,6 +1976,8 @@ def setup_pages(doc, stock_nodes):
         setup = 91210102 if ja else 90070100
 
         def art(node, material, box):
+            if ja and material in ("menu_buttonback", "menu_blendbox", "menu_blendbox2"):
+                return academy_ui.highlight(node, box)
             if material in ("slider", "sliderthumb"):
                 return slider_part(node, {**box, "pointer-events": keyword("none")},
                                    material == "sliderthumb", doc, show=visible)
@@ -1960,12 +1990,15 @@ def setup_pages(doc, stock_nodes):
                          "overflow": keyword("hidden"), "pointer-events": keyword("none")})
 
         layers = _campaign_layers(ja)
-        nodes = [art(prefix + name, name, rect(*box)) for name, *box in layers]
+        nodes = [art(prefix + name, name, rect(*box)) for name, *box in layers
+                 if not ja or name not in ("main_background", "menu_boxes_left", "menu_boxes_right", "main_centerblue")]
+        if ja:
+            nodes.append(academy_ui.header(prefix + "rail"))
         if not ja:
             nodes.insert(4, _emblem(doc, prefix + "emblem", visible, rect(-122, 49, 398, 398)))
             for node, glow in ((nodes[3], .5), (nodes[5], .25)):
                 node["properties"]["image-color"] = colour([glow, glow, glow, 1])
-        nodes.append(caption(prefix + "title", setup, rect(*layers[-1][1:]), [.549, .854, 1, 1] if ja else white, 15))
+        nodes.append(caption(prefix + "title", 200009 if ja else setup, rect(*layers[-1][1:]), [.549, .854, 1, 1] if ja else white, 15))
         reset = [art(prefix + "red", "menu_boxred", rect(257, 182, 343, 228) if ja else rect(300, 171, 300, 250))]
         hints = []
 
@@ -1989,7 +2022,7 @@ def setup_pages(doc, stock_nodes):
                         (text["id"], "color", colour(white if hot else ink))]
                 for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
             })
-            detail = description(name, hint)
+            detail = description(name, hint) if hint else None
             command = {"action": action} if action else {"event": event or "jk-setup-" + route}
             children = [glow, text]
             if side:
@@ -2006,8 +2039,10 @@ def setup_pages(doc, stock_nodes):
                 doc.bind(name + ".selected", active["id"], "display", _sel(selected, "block", "none"))
                 doc.bind(name + ".idle", text["id"], "display", _sel(selected, "none", "block"))
                 children.append(active)
-            (reset if confirm else nodes).append(group(name, rect(*box), children, control={
-                "role": "button", "label": "#str_" + str(key), "detail": detail, "states": states, **command}))
+            control = {"role": "button", "label": "#str_" + str(key), "states": states, **command}
+            if detail is not None:
+                control["detail"] = detail
+            (reset if confirm else nodes).append(group(name, rect(*box), children, control=control))
 
         x = (7, 170, 340, 502) if ja else (115, 245, 375, 505)
         y = 126 if ja else 115
@@ -2026,26 +2061,40 @@ def setup_pages(doc, stock_nodes):
         nodes.extend([art(prefix + "current", "menu_buttonback", rect(x[3], y, 130, 24)),
                       caption(prefix + "setup", bar + 6, rect(x[3], y + 4, 130, 16), white)])
         if ja:
-            button("back", 91210100, 91210101, (59, 444, 130, 24))
+            button("back", 200018, 91210101, (59, 444, 130, 24))
         button("exit", bar + 8, bar + 9, (255 if ja else 115, 444, 130, 24))
         if not ja:
             button("player", 90071229, 90071230, (120, 173, 170, 30), side=True)
             nodes[-1]["properties"]["display"] = keyword("none")
             doc.bind(prefix + "player.scope", prefix + "player", "display", _sel(_s("jk.arena"), "block", "none"))
             nodes.append(_outcast_player(doc, prefix, caption, rect, description))
+        sidebar = []
         mods = 91211229 if ja else 90071231
         for i, route, action in ((0, "video", None), (1, "more", None), (2, "audio", "jkMixer"),
                                  (3, "game", None), (4, "mods", "jkMods"), (5, "defaults", "jkDefaultsPage")):
             key = setup + (9 if i == 5 else i * 2 + 1)
-            button(route, (91210183 if ja else 90070180) if i == 3 else mods if i == 4 else key, setup + 8 if i == 4 else key + 1,
-                   (80, 185 + 24 * i, 170, 24) if ja else (120, 173 + 30 * i, 170, 30),
+            if ja:
+                # The engine owns display modes and rollback, independently
+                # of the renderer feature draft.
+                button(route, (41098, 229900, 229901, 200084, 200010, 989969)[i],
+                       None, (31, 185 + 28 * i, 210, 26), side=True,
+                       action="settingsDisplay" if i == 1 else action)
+                sidebar.append(nodes.pop())
+                continue
+            button(route, 90070180 if i == 3 else mods if i == 4 else key, setup + 8 if i == 4 else key + 1,
+                   (120, 173 + 30 * i, 170, 30),
                    side=True, action=action)
             if not ja:
                 # The Outcast arena inserts Player before Video.
                 doc.bind(prefix + route + ".slot", prefix + route, "top",
                          _sel(_s("jk.arena"), (203 + 30 * i) * 1.5, (173 + 30 * i) * 1.5))
         # Keep the engine's accessibility and device-specific game options available.
-        button("native", 200065, 200084, (456, 444, 155, 24), action="settingsGame")
+        button("native", 41087 if ja else 200065, 200084, (430, 444, 188, 24) if ja else (456, 444, 155, 24), action="settingsGame")
+        if ja:
+            # Navigation sits above transparent page containers and below
+            # confirmation dialogs. Keep the tab order within each group.
+            navigation = [node for node in nodes if "control" in node]
+            nodes = [node for node in nodes if "control" not in node]
         if ja:
             nodes.append(group(prefix + "background", {
                 **rect(260, 185, 340, 225), "background-color": colour([0, 0, .6, .5]),
@@ -2097,6 +2146,10 @@ def setup_pages(doc, stock_nodes):
         button("yes", bar + 107, 91210181 if ja else 90070185, (443, 364, 120, 24) if ja else (467, 386, 120, 32),
                event="jk-reset-yes", confirm=True)
         doc.bind(prefix + "reset.visible", prefix + "reset", "display", _sel(_s("jk.reset"), "block", "none"))
+        if ja:
+            nodes.extend(navigation + sidebar)
+            nodes.remove(confirm)
+            nodes.append(confirm)
         nodes.append(group(prefix + "reset", {**FULL, "display": keyword("none")}, reset,
                            modal={"initialFocus": prefix + "no", "back": "jk-reset-no"}))
         nodes.append(driver)
@@ -2104,6 +2157,11 @@ def setup_pages(doc, stock_nodes):
                                          "left": length(50, "%"),
                                          "margin-left": length(-480)}, nodes + hints)
         doc.bind(prefix + "visible", prefix + "frame", "display", _sel(visible, "block", "none"))
+        if ja:
+            sky = academy_ui.sky(prefix + "sky")
+            sky["properties"]["display"] = keyword("none")
+            doc.bind(prefix + "sky-visible", sky["id"], "display", _sel(visible, "block", "none"))
+            pages.append(sky)
         pages.append(frame)
         focus = [{"op": "focus", "control": prefix + "video"}]
         if not ja:

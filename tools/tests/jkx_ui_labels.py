@@ -69,6 +69,16 @@ class Labels(unittest.TestCase):
         with self.assertRaises(ValueError):
             classic_label("raw", "PLAY", (0, 0, 130, 24), 22, (1, 1, 1, 1))
 
+    def test_hungarian_academy_menus(self):
+        root = TOOLS.parent / "content/jkx"
+        required = set()
+        for menu in (root / "guis/menu").rglob("*.rui"):
+            required.update(re.findall(r"#str_912[0-9]+", menu.read_text(encoding="utf-8")))
+        source = (root / "strings/hungarian_jkx_classic.lang").read_text(encoding="utf-8")
+        entries = re.findall(r'^\s*"(#str_912[0-9]+)"\s+"[^"]+"', source, re.M)
+        self.assertIn(KEYS["jk3sp"], required)
+        self.assertEqual(sorted(key for key in required if entries.count(key) != 1), [])
+
     def test_supplemental_home_languages(self):
         root = TOOLS.parent / "content/jkx"
         home = (root / "guis/menu/jedi.rui").read_text(encoding="utf-8")

@@ -276,7 +276,9 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 	return false;
 }
 
-static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row ) {
+#include "Graphics.inl"
+
+static void Session_OutcastVideoDraft( idUserInterface *gui, int row ) {
 	const int				width	 = renderSystem->GetScreenWidth( );
 	const int				height	 = renderSystem->GetScreenHeight( );
 	const char			   *filter	 = cvarSystem->GetCVarString( "image_filter" );
@@ -302,13 +304,13 @@ static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row )
 			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "vid_restart\n" );
 		}
 	} else if ( row ) {
-		const int direction = academy && row < 0 ? -1 : 1;
+		const int direction = 1;
 		switch ( row < 0 ? -row : row ) {
 			case 17:
 				draft.Preset( ( draft.preset + direction + 5 ) % 5 );
 				break;
 			case 19:
-				draft.mode = jkx::NextVideoMode( draft.mode, academy, direction );
+				draft.mode = jkx::NextVideoMode( draft.mode, false, direction );
 				break;
 			case 21:
 				draft.fullscreen = !draft.fullscreen;
@@ -318,11 +320,6 @@ static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row )
 				break;
 			case 25:
 				draft.filter = draft.filter <= 0 ? 1 : 0;
-				break;
-			case 27:
-				if ( academy ) {
-					cvarSystem->SetCVarBool( "r_swapInterval", !cvarSystem->GetCVarInteger( "r_swapInterval" ) );
-				}
 				break;
 			default:
 				return;
@@ -339,6 +336,14 @@ static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row )
 	gui->SetStateInt( "jk.vSync", cvarSystem->GetCVarInteger( "r_swapInterval" ) != 0 );
 	gui->SetStateString( "jk.vSize", va( "%d x %d", width, height ) );
 	gui->SetStateBool( "jk.dirty", row != 1 && draft.Changed( original ) );
+}
+
+static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row ) {
+	if ( academy ) {
+		AcademyGraphicsDraft( gui, row );
+	} else {
+		Session_OutcastVideoDraft( gui, row );
+	}
 	gui->SetStateBool( "jk.mods", false );
 	gui->SetStateBool( "jk.video", true );
 	gui->SetStateBool( "jk.player", false );
@@ -355,6 +360,7 @@ static void Session_ResetCampaignSetup( idUserInterface *page ) {
 	page->SetStateBool( "jk.driver", false );
 	page->SetStateBool( "jk.defer", false );
 	page->SetStateBool( "jk.confirm", false );
+	AcademyGraphicsDraft( page, 0 );
 	Session_CampaignVideo( page, false, 0 );
 }
 #endif
