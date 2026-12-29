@@ -758,7 +758,6 @@ def siege_document(objectives=False, briefing=False) -> dict:
     white = [1, 1, 1, 1]
     amber = [1, .682, 0, 1]
     cyan = [.549, .854, 1, 1]
-    scale = S(doc.number("menuScale", 1))
 
     def test(name, value):
         return op("==", S(doc.number(name)), value)
@@ -774,11 +773,7 @@ def siege_document(objectives=False, briefing=False) -> dict:
         # The menu face fits between the class scrollbar and the lower footer.
         # All other labels use the arena face and its one-unit drop shadow.
         height = 13 if menu else size * 15
-        advance = op("max", 1, S(doc.number(key + "Width")))
-        fit = op("min", size, op("/", width, advance))
-        pixels = op("*", op("*", 19.5 if menu else 22.5, scale), fit)
-        if menu:
-            pixels = op("min", 19.5, pixels)
+        pixels = op("*", 1.5, S(doc.number(key + "Size", height)))
         for shadow in ((False,) if menu else (True, False)):
             name = key + ("-shadow" if shadow else "-caption")
             offset = int(shadow)
@@ -943,7 +938,7 @@ def siege_document(objectives=False, briefing=False) -> dict:
     for i in range(6):
         x = 328 + i * 51
         selected = test("selectedClass", i)
-        caption(f"class{i}", x + 22, 159, 49, .85, choose(selected, amber, cyan))
+        caption(f"class{i}", x + 22, 156, 49, .85, choose(selected, amber, cyan))
         art(f"portrait{i}", (x, 165, 45, 45), bright=OR(selected, test("classHover", i)))
         doc.bind(f"portrait{i}.top", f"portrait{i}", "top", op("*", sel(selected, 162, 165), 100 / 480))
         caption(f"count{i}", x + 22, 216, 44)

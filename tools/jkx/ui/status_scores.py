@@ -106,7 +106,8 @@ def _row(doc, index, line, rank, academy, scale):
     size = op("*", u(18), scale)
     layers.append(name_runs(doc, row, 100, 0, 236, size))
     for field, x, width in (("score", 342, 64), ("ping", 408, 64), ("time", 474, 66)):
-        layers.extend(_label(doc, row + field, (x, 0, width), size, "profont"))
+        cell = op("*", u(1), S(doc.number(row + "scoreSize", 18))) if field == "score" else size
+        layers.extend(_label(doc, row + field, (x, 0, width), cell, "profont"))
     doc.bind(row + ".y", row, "top", op("*", u(1), S(doc.number(row + "y"))))
     doc.show(row, op(">", S("shown"), index))
     return ui.group(row, {**ui.FULL, "display": ui.keyword("none")}, layers)

@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "SiegeMenu.h"
+#include "../../hud/ControlTypeface.h"
 #include "../../../../idlib/LangDict.h"
 #include "../Siege.h"
 #include "../SiegeClass.h"
@@ -577,36 +578,57 @@ static void BindSiegeMarkerJK3MP( const idStr &key, const idDict &menu, const id
 	siegeDocument->SetStateFloat( key + "H", rect.w );
 }
 
-static void BindSiegeTextJK3MP( const idStr &key, const char *text, bool menuFace = false ) {
-	siegeDocument->SetStateString( key, text );
-	// Keep the same advance as the line breaker, including the player's HUD scale.
-	const float width =
-		menuFace ? jkxClassicMatchHud::MenuLabelWidth( text, 4 ) : jkxClassicMatchHud::TextWidth( text );
-	siegeDocument->SetStateFloat( key + "Width", width );
-}
+struct siegeCaptionsJK3MP_t {
+	const controlTypeface_t title{ true };
+	const controlTypeface_t body{ true, "profont" };
+	const float				scale	 = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
+	const char			   *language = cvarSystem->GetCVarString( "sys_lang" );
+	const bool				unspaced = !idStr::Icmp( language, "japanese" ) || !idStr::Icmp( language, "chinese" ) ||
+									   !idStr::Icmp( language, "taiwanese" ) || !idStr::Icmp( language, "thai" );
 
-static void SiegeDescriptionJK3MP( const idStr &key, const char *token, float width ) {
-	const idStr text  = *token ? common->GetLocalizedString( token ) : "";
-	int			start = 0;
+	float Size( const controlTypeface_t &font, float height ) const {
+		// Adjacent rows share their edges. User scaling must not consume the next row.
+		return Min( height * scale, height / font.ratio );
+	}
+
+	void Bind( const idStr &key, const char *text, float width, float height = 15, bool menu = false ) const {
+		const controlTypeface_t &font = menu ? body : title;
+		siegeDocument->SetStateString( key, text );
+		siegeDocument->SetStateFloat( key + "Size", font.Fit( text, width, Size( font, height ) ) );
+	}
+
+	jkx::scrollLineMP_t Line( const idStr &text, int &cursor, int width, bool menu ) const {
+		const controlTypeface_t &font	 = menu ? body : title;
+		const float				 pixels	 = font.Pixels( Size( font, menu ? 13.f : 14.25f ) );
+		float					 advance = 0;
+		return jkx::ScrollLineJK3MP( text, cursor, unspaced, width, [ & ]( int, int &at, unsigned int &ch ) {
+			const int before = at;
+			at += Max( 1, LangDict_DecodeUtf8( text.c_str( ) + at, text.Length( ) - at, ch ) );
+			advance += Max( 0.f, font.Advance( idStr( text, before, at ) ) );
+			return ( advance * pixels + 2 ) / font.px;
+		} );
+	}
+};
+
+static void SiegeDescriptionJK3MP( const siegeCaptionsJK3MP_t &captions, const idStr &key, const char *token,
+								   int width ) {
+	idStr text = *token ? common->GetLocalizedString( token ) : "";
+	text.RemoveColors( );
+	int cursor = 0;
 	for ( int row = 0; row < 5; ++row ) {
-		int end = start;
-		while ( end < text.Length( ) ) {
-			const int split = text.Find( ' ', end + 1 );
-			const int next	= split < 0 ? text.Length( ) : split;
-			if ( end > start && row < 4 &&
-				 jkxClassicMatchHud::TextWidth( text.Mid( start, next - start ), .95f ) > width ) {
-				break;
-			}
-			end = next;
-		}
-		BindSiegeTextJK3MP( key + va( "%d", row ), text.Mid( start, end - start ) );
-		start = Min( text.Length( ), end + 1 );
+		// These are fixed captions, unlike the scrolling class description. Fit
+		// the remaining text on the last line even if the translation is long.
+		const jkx::scrollLineMP_t line = captions.Line( text, cursor, width, false );
+		idStr					  value( text, line.start, row == 4 ? text.Length( ) : line.end );
+		value.Replace( "\n", " " );
+		value.Replace( "\r", " " );
+		captions.Bind( key + va( "%d", row ), value, width, 14.25f );
 	}
 }
 
 // siege_class.menu uses the fourth menu face (arialnb), scale 1, line height 13.
 // Cache byte ranges only, never pointers into a translated string or a font declaration.
-static void SiegeClassDescriptionJK3MP( const char *token ) {
+static void SiegeClassDescriptionJK3MP( const siegeCaptionsJK3MP_t &captions, const char *token ) {
 	if ( !uiManager || !renderSystem ) {
 		return;
 	}
@@ -614,30 +636,24 @@ static void SiegeClassDescriptionJK3MP( const char *token ) {
 	// including a short description that does not need to scroll.
 	siegeDescriptionVisible = *token != 0;
 	siegeDocument->SetStateBool( "description", siegeDescriptionVisible );
-	const char			   *text	 = *token ? common->GetLocalizedString( token ) : "";
-	const char			   *language = cvarSystem->GetCVarString( "sys_lang" );
-	const bool				unspaced = !idStr::Icmp( language, "japanese" ) || !idStr::Icmp( language, "chinese" ) ||
-									   !idStr::Icmp( language, "taiwanese" ) || !idStr::Icmp( language, "thai" );
+	idStr text = *token ? common->GetLocalizedString( token ) : "";
+	text.RemoveColors( );
 	static jkx::scrollLineMP_t lines[ 256 ];
-	static idStr			previous;
-	static int				count;
-	static float			previousScale;
-	static bool				previousUnspaced;
-	const float				scale = jkxClassicMatchHud::MenuLabelWidth( "M", 4 );
-	if ( previous != text || previousScale != scale || previousUnspaced != unspaced ) {
+	static idStr			   previous;
+	static idStr			   previousPath;
+	static int				   count;
+	static float			   previousScale;
+	static bool				   previousUnspaced;
+	const float				   scale = captions.body.Pixels( captions.Size( captions.body, 13 ) ) / captions.body.px;
+	if ( previous != text || previousScale != scale || previousUnspaced != captions.unspaced ||
+		 previousPath != captions.body.path ) {
 		previous		 = text;
 		previousScale	 = scale;
-		previousUnspaced = unspaced;
+		previousUnspaced = captions.unspaced;
+		previousPath	 = captions.body.path;
 		count			 = 0;
-		const int length = previous.Length( );
-		for ( int cursor = 0; cursor < length && count < 256; ) {
-			lines[ count++ ] = jkx::ScrollLineJK3MP(
-				text, cursor, unspaced, jkx::siegeDescriptionWidth,
-				[ text, length ]( int start, int &at, unsigned int &ch ) {
-					const int escape = idStr::ColorEscapeLength( text + at );
-					at += escape ? escape : Max( 1, LangDict_DecodeUtf8( text + at, length - at, ch ) );
-					return jkxClassicMatchHud::MenuLabelWidth( idStr( text, start, at ), 4 );
-				} );
+		for ( int cursor = 0; cursor < text.Length( ) && count < 256; ) {
+			lines[ count++ ] = captions.Line( text, cursor, jkx::siegeDescriptionWidth, true );
 		}
 	}
 	siegeScrollLimit = jkx::SiegeScrollLimitJK3MP( count );
@@ -652,7 +668,7 @@ static void SiegeClassDescriptionJK3MP( const char *token ) {
 			const jkx::scrollLineMP_t &line = lines[ siegeFirstLine + row ];
 			value							= idStr( text, line.start, line.end );
 		}
-		BindSiegeTextJK3MP( va( "description%d", row ), value, true );
+		captions.Bind( va( "description%d", row ), value, jkx::siegeDescriptionWidth, 13, true );
 	}
 }
 
@@ -687,45 +703,46 @@ static void BindSiegeFeedsJK3MP( const idDict &menu, const idStr &selected, bool
 	}
 }
 
-static void BindSiegeFeedLabelsJK3MP( const idDict &menu, const idStr &selected ) {
+static void BindSiegeFeedLabelsJK3MP( const siegeCaptionsJK3MP_t &captions, const idDict &menu,
+									  const idStr &selected ) {
 	// UI_FeederItemImage maps power ranks to the visible slots after horizontal scrolling.
 	const jkx::siegeFeedJK3MP_t &powers = siegeFeeds[ 2 ];
 	for ( int slot = 0; slot < 9; ++slot ) {
 		const int index = powers.first + slot;
 		const int level = index < powers.count ? menu.GetInt( selected + va( "force%d_level", index ) ) : 0;
-		BindSiegeTextJK3MP( va( "rank%d", slot ), level > 0 ? va( "%d", level ) : "", true );
+		captions.Bind( va( "rank%d", slot ), level > 0 ? va( "%d", level ) : "", 10, 6.5f, true );
 	}
 	const int hover = voicePointer ? jkx::SiegeFeedHitJK3MP( voiceMouseX, voiceMouseY ) : -1;
 	const char *token =
 		hover >= 0 && siegeFeeds[ hover ].count ? menu.GetString( va( "%sLabel", siegeFeedKeys[ hover ] ) ) : "";
-	BindSiegeTextJK3MP( "feedHint", *token ? common->GetLocalizedString( token ) : "", true );
+	captions.Bind( "feedHint", *token ? common->GetLocalizedString( token ) : "", 312, 13, true );
 }
 
-static void BindSiegeBriefingJK3MP( const idDict &menu ) {
+static void BindSiegeBriefingJK3MP( const siegeCaptionsJK3MP_t &captions, const idDict &menu ) {
 	siegeDocument->SetStateInt( "briefHover", voicePointer ? jkx::BriefingHitJK3MP( voiceMouseX, voiceMouseY ) : 0 );
 	for ( int goal = 1; goal <= 7; ++goal ) {
 		const bool secondary = SecondaryGoalJK3MP( menu, goal );
 		siegeDocument->SetStateBool( va( "secondary%d", goal ), secondary );
-		BindSiegeTextJK3MP( va( "secondaryLabel%d", goal ), secondary ? va( "%d", goal ) : "" );
+		captions.Bind( va( "secondaryLabel%d", goal ), secondary ? va( "%d", goal ) : "", 22, 16.5f );
 	}
 	const int slots[] = { siegePrimary, siegePageGoal };
 	for ( int i = 0; i < 2; ++i ) {
 		const idStr goal = va( "team%d_obj%d_", siegePageSide, slots[ i ] );
 		const char *label = common->GetLocalizedString( i ? "#str_91206818" : "#str_91206816" );
-		BindSiegeTextJK3MP( va( "briefTitle%d", i ), label );
-		BindSiegeTextJK3MP( va( "caption%d", i ), slots[ i ] ? label : "" );
+		captions.Bind( va( "briefTitle%d", i ), label, 195 );
+		captions.Bind( va( "caption%d", i ), slots[ i ] ? label : "", 192, 12 );
 		const char *pic = slots[ i ] ? menu.GetString( goal + "pic" ) : "";
 		siegeDocument->SetStateBool( va( "pic%d", i ), *pic != 0 );
 		BindSiegeImageJK3MP( va( "photo%d", i ), pic );
-		SiegeDescriptionJK3MP( va( "brief%d_", i ), slots[ i ] ? menu.GetString( goal + "desc" ) : "", 402 );
+		SiegeDescriptionJK3MP( captions, va( "brief%d_", i ), slots[ i ] ? menu.GetString( goal + "desc" ) : "", 402 );
 		BindSiegeMarkerJK3MP( va( "pin%d", i ), menu, goal, "icon" );
 	}
-	BindSiegeTextJK3MP( "accept", common->GetLocalizedString( "#str_91206810" ) );
+	captions.Bind( "accept", common->GetLocalizedString( "#str_91206810" ), 295, 18 );
 }
 
-static void BindSiegeObjectivesJK3MP( const idDict &menu ) {
+static void BindSiegeObjectivesJK3MP( const siegeCaptionsJK3MP_t &captions, const idDict &menu ) {
 	const idStr selected = va( "team%d_obj%d_", siegeGoalSide, siegePageGoal );
-	SiegeDescriptionJK3MP( "goalLine", menu.GetString( selected + "desc" ), 190 );
+	SiegeDescriptionJK3MP( captions, "goalLine", menu.GetString( selected + "desc" ), 190 );
 	BindSiegeImageJK3MP( "goalPhoto", menu.GetString( selected + "pic" ) );
 	siegeDocument->SetStateInt( "goalSide", siegeGoalSide );
 	siegeDocument->SetStateInt( "goalNumber", siegePageGoal );
@@ -742,7 +759,7 @@ static void BindSiegeObjectivesJK3MP( const idDict &menu ) {
 			const bool	done   = exists && ( completed & ( 1 << ( n - 1 ) ) ) != 0;
 			siegeDocument->SetStateBool( goal + "exists", exists );
 			siegeDocument->SetStateBool( goal + "done", done );
-			BindSiegeTextJK3MP( goal + "label", exists ? va( "%d", n ) : "" );
+			captions.Bind( goal + "label", exists ? va( "%d", n ) : "", 23, 21 );
 			if ( side == siegeGoalSide ) {
 				const bool	highlighted = siegePageGoal == n;
 				const idStr key			= va( "pin%d", n );
@@ -756,14 +773,14 @@ static void BindSiegeObjectivesJK3MP( const idDict &menu ) {
 		}
 	}
 	if ( siegeObjectivesOnly ) {
-		BindSiegeTextJK3MP( "primary", common->GetLocalizedString( "#str_91206816" ) );
-		BindSiegeTextJK3MP( "complete", complete ? common->GetLocalizedString( "#str_91206817" ) : "" );
-		BindSiegeTextJK3MP( "accept", common->GetLocalizedString( "#str_91210700" ) );
+		captions.Bind( "primary", common->GetLocalizedString( "#str_91206816" ), 300 );
+		captions.Bind( "complete", complete ? common->GetLocalizedString( "#str_91206817" ) : "", 106, 13.5f );
+		captions.Bind( "accept", common->GetLocalizedString( "#str_91210700" ), 150 );
 		siegeDocument->SetStateBool( "acceptHover", voicePointer && SiegeDoneHitJK3MP( ) );
 	}
 }
 
-static void BindSiegeClassesJK3MP( const idDict &menu ) {
+static void BindSiegeClassesJK3MP( const siegeCaptionsJK3MP_t &captions, const idDict &menu ) {
 	const idDict &map	   = *MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) );
 	const idStr	  selected = va( "team%d_class%d_", siegePageSide, siegePageSlot );
 	const char	 *approved = map.GetString( va( "siege%d_class%d_name", siegePageSide, siegePageSlot ) );
@@ -774,16 +791,17 @@ static void BindSiegeClassesJK3MP( const idDict &menu ) {
 		description = menu.GetString(
 			selected + va( "%s%d_desc", siegeFeedKeys[ siegeItemFeed ], siegeFeeds[ siegeItemFeed ].choice ) );
 	}
-	SiegeClassDescriptionJK3MP( description );
-	BindSiegeFeedLabelsJK3MP( menu, selected );
-	BindSiegeTextJK3MP( "joinTitle", common->GetLocalizedString( "#str_91206801" ) );
-	BindSiegeTextJK3MP( "classTitle", common->GetLocalizedString( "#str_91206802" ) );
+	SiegeClassDescriptionJK3MP( captions, description );
+	BindSiegeFeedLabelsJK3MP( captions, menu, selected );
+	captions.Bind( "joinTitle", common->GetLocalizedString( "#str_91206801" ), 300, 17.1f );
+	captions.Bind( "classTitle", common->GetLocalizedString( "#str_91206802" ), 300, 17.1f );
 	for ( int i = 0; i < 2; ++i ) {
 		const bool focus = siegeAction == ( i ? jkx::teamRequestMP_t::AUTO : jkx::teamRequestMP_t::SPECTATOR );
 		siegeDocument->SetStateBool( va( "action%dFocus", i ), focus );
-		BindSiegeTextJK3MP( va( "action%d", i ), common->GetLocalizedString( i ? "#str_91206812" : "#str_91206811" ) );
-		BindSiegeTextJK3MP( va( "team%d_name", i + 1 ),
-							common->GetLocalizedString( menu.GetString( va( "team%d_name", i + 1 ) ) ) );
+		captions.Bind( va( "action%d", i ), common->GetLocalizedString( i ? "#str_91206812" : "#str_91206811" ), 112,
+					   12.75f );
+		captions.Bind( va( "team%d_name", i + 1 ),
+					   common->GetLocalizedString( menu.GetString( va( "team%d_name", i + 1 ) ) ), 96, 14.7f );
 	}
 	siegeDocument->SetStateInt( "side", siegePageSide );
 	siegeDocument->SetStateInt( "sideHover", voicePointer ? jkx::SiegeSideHitJK3MP( voiceMouseX, voiceMouseY ) : 0 );
@@ -793,12 +811,12 @@ static void BindSiegeClassesJK3MP( const idDict &menu ) {
 	for ( int i = 0; i < 6; i++ ) {
 		const bool active = i == siegePageClass;
 		const int  slot	  = active ? siegePageSlot : SiegeMenuSlotJK3MP( map, siegePageSide, i, 0 );
-		BindSiegeTextJK3MP( va( "class%d", i ), common->GetLocalizedString( va( "#str_%d", 91206803 + i ) ) );
+		captions.Bind( va( "class%d", i ), common->GetLocalizedString( va( "#str_%d", 91206803 + i ) ), 49, 12.75f );
 		const idStr key	 = prefix + va( "class%d_", slot );
 		const idStr base = va( "siege%d_class%d_", siegePageSide, slot );
 		if ( !slot || idStr::Icmp( map.GetString( base + "name" ), menu.GetString( key + "name" ) ) ) {
 			BindSiegeImageJK3MP( va( "portrait%d", i ), "" );
-			BindSiegeTextJK3MP( va( "count%d", i ), "" );
+			captions.Bind( va( "count%d", i ), "", 44 );
 			continue;
 		}
 		BindSiegeImageJK3MP( va( "portrait%d", i ),
@@ -819,34 +837,34 @@ static void BindSiegeClassesJK3MP( const idDict &menu ) {
 				++count;
 			}
 		}
-		BindSiegeTextJK3MP( va( "count%d", i ), va( "%d", count ) );
+		captions.Bind( va( "count%d", i ), va( "%d", count ), 44 );
 	}
 	const char *fields[] = { "maxHealth", "maxArmor", "speed" };
 	for ( int stat = 0; stat < 3; ++stat ) {
 		const char *value =
 			stat == 2 ? menu.GetString( selected + fields[ stat ] )
 					  : map.GetString( va( "siege%d_class%d_%s", siegePageSide, siegePageSlot, fields[ stat ] ) );
-		BindSiegeTextJK3MP( va( "stat%d", stat ),
-							valid ? va( "%s %s", common->GetLocalizedString( va( "#str_%d", 91206900 + stat ) ), value )
-								  : "" );
+		captions.Bind(
+			va( "stat%d", stat ),
+			valid ? va( "%s %s", common->GetLocalizedString( va( "#str_%d", 91206900 + stat ) ), value ) : "", 100 );
 	}
 	siegeDocument->SetStateInt( "footer", voicePointer ? jkx::SiegeFooterJK3MP( voiceMouseX, voiceMouseY ) : 0 );
-	BindSiegeTextJK3MP( "cancel", common->GetLocalizedString( "#str_91206809" ) );
-	BindSiegeTextJK3MP( "accept", common->GetLocalizedString( "#str_91206810" ) );
+	captions.Bind( "cancel", common->GetLocalizedString( "#str_91206809" ), 145, 16.5f );
+	captions.Bind( "accept", common->GetLocalizedString( "#str_91206810" ), 145, 16.5f );
 }
 
 static void DrawSiegePageJK3MP( const idDict &menu ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	siegeDocument->SetStateFloat( "menuScale",
-								  idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) ) );
-	BindSiegeTextJK3MP( "objectives", common->GetLocalizedString( "#str_91206800" ) );
+	const siegeCaptionsJK3MP_t captions;
+	captions.Bind( "objectives", common->GetLocalizedString( "#str_91206800" ), siegeBriefing ? 390 : 300,
+				   siegeBriefing ? 19.5f : 17.1f );
 	if ( siegeBriefing ) {
-		BindSiegeBriefingJK3MP( menu );
+		BindSiegeBriefingJK3MP( captions, menu );
 	} else {
-		BindSiegeObjectivesJK3MP( menu );
+		BindSiegeObjectivesJK3MP( captions, menu );
 		if ( !siegeObjectivesOnly ) {
-			BindSiegeClassesJK3MP( menu );
+			BindSiegeClassesJK3MP( captions, menu );
 		}
 	}
 	siegeDocument->StateChanged( gameLocal.realClientTime );

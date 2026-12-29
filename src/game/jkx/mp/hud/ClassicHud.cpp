@@ -802,6 +802,10 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 	status->SetStateString( "ping", MatchLabelMP( "PING", "#str_981204" ) );
 	status->SetStateString( "time", MatchLabelMP( "TIME", "#str_981205" ) );
 	status->SetStateString( "ready", MatchLabelMP( "READY", "#str_41711" ) );
+	// Spectator is localized in the score cell. Keep the 64-unit column
+	// fixed so a long translation cannot displace the adjacent ping.
+	const controlTypeface_t scoreFace( true, "profont" );
+	const float				scoreSize = ( line == 25 ? 18.f : 13.5f ) * Min( 1.f, TextScaleMP( 1 ) );
 	int y		 = 118 + ( teams ? line / 2 : 0 );
 	int previous = -2;
 	int shown	 = 0;
@@ -836,6 +840,7 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 							: row.spectator ? common->GetLocalizedString( "#str_981206" )
 											: va( "%d", row.score );
 		status->SetStateString( key + "score", score );
+		status->SetStateFloat( key + "scoreSize", scoreFace.Fit( score, 64, scoreSize ) );
 		status->SetStateString( key + "ping", connecting ? "-" : va( "%d", row.ping ) );
 		status->SetStateString( key + "time", connecting ? "-" : va( "%d", row.minutes ) );
 		++shown;

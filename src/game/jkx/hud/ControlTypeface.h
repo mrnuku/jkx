@@ -2,22 +2,22 @@
 #pragma once
 #include "../../../idlib/LangDict.h"
 
-// The retained controls use lowpixel. The converted Raven atlas
-// supplies the requested point size, but its advances do not fit this face.
+// The converted Raven atlas supplies the requested point size. Use the
+// retained face's advances when fitting labels to their actual columns.
 struct controlTypeface_t {
 	float px	= Max( 1, renderSystem->GetScreenWidth( ) ) / 640.f;
 	float py	= Max( 1, renderSystem->GetScreenHeight( ) ) / 480.f;
 	float ratio = idMath::ClampFloat( 1.f, 2.f, cvarSystem->GetCVarFloat( "ui_retainedTextScale" ) );
 	idStr path;
 
-	explicit controlTypeface_t( bool retained ) {
+	explicit controlTypeface_t( bool retained, const char *face = "lowpixel" ) {
 		if ( !retained ) {
 			return;
 		}
-		path = va( "fonts/%s/lowpixel", cvarSystem->GetCVarString( "sys_lang" ) );
+		path = va( "fonts/%s/%s", cvarSystem->GetCVarString( "sys_lang" ), face );
 		renderFontMetrics_t metrics;
 		if ( !renderSystem->GetRetainedFontMetrics( path, 24, metrics ) ) {
-			path = "fonts/english/lowpixel";
+			path = va( "fonts/english/%s", face );
 		}
 	}
 
