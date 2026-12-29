@@ -4490,3 +4490,25 @@ The focused review through 185d760ecf reconciled 241 targets across
 holds still apply. The schema 6 checkpoint at 8b5467d includes both SP
 titles for camera samples and camera path emission. This changes two
 sharing classifications without granting runtime credit.
+
+The staged `ilink` comparison against `efull` found 84 exact runner
+entries and retained all 34 original missing-input diagnostics. Expanded
+linkage exposed another six missing Outcast callback paths and 21 audio
+diagnostics (11 distinct Outcast paths and three Academy paths). The
+audio count includes repeated call sites and a literal FILENAME operand.
+Neither retail sound extension resolves the three additional Academy
+samples in T2 Dpred, T2 Rancor and Taspir1. The callback count includes
+one actor and five non-actor callbacks. An independent BSP check also
+found an absent `yavin_courtyard/console.ibi` on NPC_ImpWorker 1027
+outside those diagnostics.
+
+Sixteen additional owner diagnostics fall outside the 84-runner baseline.
+Two are the Doom Comm and Yavin Final runners described above. Fourteen
+are Yavin Final brush callbacks. Both SP versions of Q3_Lerp2Pos allow
+promotion to a mover. `jkxBreakableBrush` currently owns breakage and use
+without parametric mover physics. Before admitting these callbacks, check
+that a falling brick clears its use script, moves by its authored Z offset
+and dies after the shake. Check simultaneous translation and rotation,
+invincibility removal and self-kill on thrown brushes. Retain the column
+callbacks in this check. Do not treat successful map entry as execution
+of these sequences.

@@ -12,7 +12,9 @@ ROOT = Path(__file__).resolve().parents[2]
 SURVEY = ROOT / ".install/map-survey"
 ENTRY = re.compile(r"^void icarus_(\w+)_(\d+)\( entity owner \)", re.M)
 UNSUPPORTED = re.compile(r"ICARUS entity (\d+) unsupported (\S+)")
-ABSENT = re.compile(r"ICARUS (?:actor \d+ missing source |entity \d+ missing program )|missing retail ICARUS sample ")
+ABSENT = re.compile(r"ICARUS (?:actor \d+ missing source |entity \d+ missing program )"
+                    r"|missing retail ICARUS sample |missing source callback 'scripts/")
+DEFERRED = re.compile(r"deferred runner entity \d+ callback 'scripts/|unsupported brush owner operation .* in scripts/")
 
 
 def warnings(log):
@@ -56,6 +58,9 @@ def compare(baseline, survey, staged):
                 result = "retained" if message in previous and message in active else (
                     "new" if message in active else "no-longer-reported")
                 records.append(dict(map=name, result=result, diagnostic=message))
+            elif message in active and DEFERRED.search(message):
+                # Expanded discovery can expose another owner outside the original runner set.
+                records.append(dict(map=name, result="deferred", diagnostic=message))
     return records
 
 
