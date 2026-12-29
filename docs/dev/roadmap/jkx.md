@@ -2838,6 +2838,15 @@ a retained fill for the plain white swatch. RU11 owns integrated qualification.
 Retail skips the legacy big font and ignores the unstyled Force background.
 Keep the absent `sound/misc/nomenu.wav` dependency explicit.
 
+#### RU11 integrated qualification (in progress)
+
+[Combined-install checks](../jkx-presentation-source-inventory.md#ru11-integrated-session-checks)
+covered four homes at three aspect ratios, both campaign restores, both
+arenas, reconnect and loose precedence. Finish the comprehensive resolver
+pass and check the dashboard, links and published register pin. Keep
+single-title runtime isolation, device input, audio, localization fallbacks
+and the outstanding RU6–RU8 scenarios separate from these results.
+
 #### Conversion and drawing boundary
 
 - Keep retail interpretation in the native converter. Use the existing

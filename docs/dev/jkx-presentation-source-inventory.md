@@ -10673,3 +10673,48 @@ Back, the dual upgrade preview and return to gameplay. These are visual
 checks of the affected routes, not pixel comparisons or touch input tests.
 The focused review covered ten mappings in six responsibilities at
 schema 6 revision 768. No reverse digest changed.
+
+## RU11 integrated session checks
+
+The staged Release game and UI from c0677ee3c3 ran in isolated profiles
+with muted, hidden Vulkan clients. No stock maps were loaded.
+
+* `tools/tests/jkx_ui_install.py` compiled the actual home selection code
+  with setup and file lookup doubles. All 640 mask and preference cases
+  passed. The combined development install had all four loose interface
+  banks, 70 current packaged documents and nine stock touch collisions
+  covered by JKX. The dedicated `jkx_ui_origins.py` probe read Connect
+  from jkx.pk4 and then from a temporary identical loose override, with
+  matching stream and probe stamps. Settings and subtitles stayed in
+  jkx.pk4 and the stock title stayed in pak0.pk4.
+* `tools/tests/jkx_ui_home_cycle.py` exercises both title switches and
+  both mode switches in a single client. The path is Outcast SP, Academy
+  SP, Academy MP, Outcast MP and back to Outcast SP. Compare the five
+  frames for each size. The Hungarian 960×720, German 1280×720 and
+  French 1680×720 captures kept the controls in a centered 4:3 canvas.
+  Accented mode labels rendered. Several original Hungarian menu labels
+  fell back to English. The probe checks focus traversal, pointer hit
+  testing and the accept action without injecting OS input.
+* At 1280×720, Kejim Post and Yavin1 showed the opening text and loading
+  bars. Yavin1 advanced to Yavin1b. Both campaigns displayed different
+  Classic and Stock HUDs, restored the saved player position and health,
+  and returned to their own home. See local capture set
+  `ru11sp_1798525322636048600`. The first Yavin1b load showed a saber
+  and 12 powers, the restore only a saber. The development start grants
+  ranks before the transition. The authored `player_setup` then resets
+  them. Compare SpawnLoadout.h, SavePersistantInfo, ClassicLoading.inl
+  and Academy's cg_info.cpp. No per-power trace was enabled.
+* FFA Raven and FFA2 used two clients for Classic scoreboards, HUD
+  scales 1 and 1.3, match review and reconnect. With only two players,
+  entering spectator ended play. Separate bot sessions verified the
+  live Stock HUD and scoreboard, Classic free camera and following
+  Ugnaught and Alora. Both variants returned to the correct Classic
+  and Stock homes. A delayed capture confirmed the Academy Stock home
+  after an early frame still showed the review. Local sheets use
+  `ru11mp-`, `ru11probe-` and `ru11home-` prefixes under `.tmp/ru/`.
+
+These runs used a combined install. The mount doubles do not prove
+physical single-title installations. Device-free navigation does not
+test physical controllers. Muted sessions cannot establish audible
+transitions. The asset audit above distinguishes retained geometry
+from artwork that still needs a material or a composite image.
