@@ -10825,12 +10825,42 @@ native menu inventories linked 22/22 Outcast SP paths, 34/35 Outcast MP,
 owner only. The three parser limitations in the earlier report remain
 separate from these counts.
 
-Both arena inventories contain ingame_orders.menu. No direct activation
-was found in the reference code. Outcast ui_atoms.c comments out the
-team orders command. Trace executable menu actions before assigning
-an active page. Academy cg_saga.c sends wonround and lostround to
-CG_DrawSiegeMessage with objectiveScreen zero. That opens siege_popmenu
-via UIMENU_SIEGEMESSAGE. JKX ObjectiveNotice.inl resolves the messages
-but delivers them through CenterPrint. Check a participating player at
-round end, including dismissal, independently of spectator and briefing
-displays. The disconnected home and campaign credits use different clocks.
+Both arena inventories register ingame_orders.menu. Neither title has
+an ordinary menu link to it. The generic console menu command can open
+named pages. Outcast ui_atoms.c comments out the team orders command.
+The timed Outcast orders and Academy voice menu are separate routes.
+Keep these two console-only layouts unlinked in the coverage counts.
+
+### RU11 Siege round and audio
+
+Academy cg_saga.c sends wonround and lostround to CG_DrawSiegeMessage
+with objectiveScreen zero. That opens siege_popmenu via UIMENU_SIEGEMESSAGE.
+The Classic receiver now sends authored round results to classic_round.rui.
+Both class and result documents share the final redraw and pointer path.
+The Okay button, confirm and cancel release input. The existing sound
+plays once before presentation selection. Ordinary objectives and Stock
+retain center delivery and Saga retains its print and team sound.
+The menu inventory links 48/49 Academy MP paths and 141/143 overall.
+The secondary menu suite checks the title, localized button, message
+width, wrap, focus glow and dismissal area.
+
+ExecuteMapChange preserves the home music selection while the muted
+wipe and startup view can still redraw. It clears the selection when
+map loading takes ownership, before entering gameplay.
+
+Hidden 1280 by 720 Vulkan sessions against the staged Release build
+verified both changes. The linked and installed module SHA-256 was
+`31653ef0dad0a0b8db2fa202fed7cf4cc22662f7b7c370f65186588e1ce3272e`.
+
+- Korriban listen host and peer, capture group `rupop18f5a6fe14126110`.
+  Triggering the hidden sixth objective once revealed it and a second
+  activation completed it. Objective mask 32 and phase 5 accompanied a
+  1 to 0 result. Each player saw the correct distinct victory or defeat
+  text above the results. Injecting Enter on the host and Escape on the
+  peer returned each to the scoreboard. This checks the result receiver
+  independently of playing the full objective chain.
+- OpenAL No Output, `ru11sound_1798527065497695000`. Outcast started
+  the menu loop twice across home, Kejim Post and return, down from
+  three. Academy remained silent at home. Kejim Post and Yavin1b each
+  started their own score once. Repeating disconnect left zero world
+  channels on each home screen. This verifies channel activity only.

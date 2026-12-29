@@ -2850,8 +2850,10 @@ separate from installer qualification. [Follow-up checks](../jkx-presentation-so
 cover charge, expiry, mounting, tutorials and reloads. The
 [input gate](../jkx-presentation-source-inventory.md#input-and-focus)
 and [initialization](../jkx-presentation-source-inventory.md#startup-and-sound-lifecycle)
-passed. Check the muted wipe restart, projected feedback, damage,
-loading timing and [arena menu exceptions](../jkx-presentation-source-inventory.md#ru11-menu-ownership-audit).
+passed. [Round results and muted wipe](../jkx-presentation-source-inventory.md#ru11-siege-round-and-audio)
+passed on Korriban, Kejim and Yavin. The two remaining
+[unlinked menus](../jkx-presentation-source-inventory.md#ru11-menu-ownership-audit)
+are console-only team orders. Check projected feedback, damage and loading timing.
 Live package transfer requires engine HTTP support and a packed arena.
 
 #### Conversion and drawing boundary
