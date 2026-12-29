@@ -8110,6 +8110,22 @@ static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, u
 	return true;
 }
 
+static bool SceneBytesMatch( idFile &file, const void *bytes, int length ) {
+	if ( length < 0 || file.Length( ) != length ) {
+		return false;
+	}
+	char buffer[ 4096 ];
+	for ( int offset = 0; offset < length; ) {
+		const int size = Min( int( sizeof( buffer ) ), length - offset );
+		if ( file.Read( buffer, size ) != size ||
+			 memcmp( buffer, static_cast<const byte *>( bytes ) + offset, size ) ) {
+			return false;
+		}
+		offset += size;
+	}
+	return true;
+}
+
 // Different scenes may depend on the same retail effect. Compare the
 // complete generated asset before reusing a mounted copy. A matching name
 // alone is insufficient and a reused file never belongs to scene rollback.
@@ -8118,20 +8134,8 @@ static bool PublishSharedSceneMedia( const idStr &path, const void *bytes, int l
 	idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
 	if ( static_cast<idFile *>( existing ) != NULL ) {
 		// Reused files must not be added to this scene's rollback list.
-		if ( existing->Length( ) == length ) {
-			char buffer[ 4096 ];
-			int	 offset = 0;
-			while ( offset < length ) {
-				const int size = Min( int( sizeof( buffer ) ), length - offset );
-				if ( existing->Read( buffer, size ) != size ||
-					 memcmp( buffer, static_cast<const byte *>( bytes ) + offset, size ) ) {
-					break;
-				}
-				offset += size;
-			}
-			if ( offset == length ) {
-				return true;
-			}
+		if ( SceneBytesMatch( *static_cast<idFile *>( existing ), bytes, length ) ) {
+			return true;
 		}
 		common->Warning( "jkxQ3Convert: conflicting shared scene asset %s", path.c_str( ) );
 		return false;

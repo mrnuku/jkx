@@ -144,9 +144,20 @@ static bool SurveyScene( const idCmdArgs &args, const char *title ) {
 		const idStr &path	= paths[ i ];
 		const idStr	 output = fileSystem->RelativePathToOSPath( path, "fs_savepath" );
 		idFileLocal	 existing( fileSystem->OpenExplicitFileRead( output ) );
-		if ( idStr::CheckExtension( path, ".pending" ) || static_cast<idFile *>( existing ) ||
-			 !store.Fetch( path, bytes ) ||
-			 fileSystem->WriteFile( path, bytes.Num( ) ? static_cast<const void *>( bytes.Ptr( ) ) : "", bytes.Num( ),
+		if ( idStr::CheckExtension( path, ".pending" ) || !store.Fetch( path, bytes ) ) {
+			common->Warning( "jkxQ3Convert: invalid survey member %s", path.c_str( ) );
+			return false;
+		}
+		// Several maps may generate the same animation library. Only reuse
+		// identical dependencies. A survey must always publish its own map.
+		if ( idFile *file = existing ) {
+			if ( path == map || !SceneBytesMatch( *file, bytes.Ptr( ), bytes.Num( ) ) ) {
+				common->Warning( "jkxQ3Convert: conflicting survey member %s", path.c_str( ) );
+				return false;
+			}
+			continue;
+		}
+		if ( fileSystem->WriteFile( path, bytes.Num( ) ? static_cast<const void *>( bytes.Ptr( ) ) : "", bytes.Num( ),
 									"fs_savepath" ) != bytes.Num( ) ) {
 			common->Warning( "jkxQ3Convert: failed survey member %s", path.c_str( ) );
 			return false;
