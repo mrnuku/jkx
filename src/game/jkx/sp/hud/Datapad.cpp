@@ -267,10 +267,17 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 				entry.ordinal		  = i;
 				entry.title			  = DatapadText( *strings, source.title );
 				const bool empty	  = !jkxClassicHud::WeaponIconAvailable( player, slot );
-				entry.icon			  = academy ? jkxClassicHud::WeaponIconJK3( source.weapon, empty )
-												: jkxClassicHud::WeaponHudIcon( def->dict, empty );
 				if ( academy ) {
+					entry.icon	= jkxClassicHud::WeaponIconJK3( source.weapon, empty );
 					entry.count = jkxClassicHud::WeaponAmmo( player, slot, source.weapon );
+				} else {
+					// These are material names even when they start with textures/.
+					// The Outcast page consumes RmlUi images, Academy still paints materials.
+					const char *icon = jkxClassicHud::WeaponHudIcon( def->dict, empty );
+					if ( *icon ) {
+						entry.icon = "q4-decl/";
+						entry.icon += icon;
+					}
 				}
 				entry.description = DatapadText( *strings, source.description );
 			}
@@ -303,14 +310,8 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 			entry.ordinal		  = i;
 			entry.title			  = DatapadText( *strings, sources[ i ].name );
 			entry.description	  = DatapadText( *strings, sources[ i ].desc );
-			// Retained pictures consume the image selected by the single-stage item material.
-			const idMaterial *material = declManager->FindMaterial( sources[ i ].icon, false );
-			if ( material && material->GetState( ) != DS_DEFAULTED ) {
-				const char *image = material->ImageName( );
-				if ( image && idStr::Icmp( image, "_scratch" ) ) {
-					entry.icon = image;
-				}
-			}
+			entry.icon			  = "q4-decl/";
+			entry.icon += sources[ i ].icon;
 			entry.count = count;
 		}
 	} else if ( page == 3 ) {

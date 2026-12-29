@@ -45,10 +45,33 @@ static const classicWeaponEntry_t academyWeapons[] = {
 	classicWeapons[ 12 ],
 	classicWeapons[ 1 ] };
 
+namespace jkx {
+enum statusPage_t {
+	STATUS_OUTCAST,
+	STATUS_ACADEMY,
+	STATUS_CAMPAIGN,
+	STATUS_SELECTOR,
+	STATUS_COUNT
+};
+
+idUserInterface *StatusDocument( statusPage_t page );
+void ReleaseStatusDocuments( );
+
+// A strip is one ordered selection, including gaps and depleted inventory.
+// Rebuild its visible slots from the viewed player on every presentation.
+struct selectorIcons_t {
+	static constexpr int radius = 3;
+	idStr				 icons[ 2 * radius + 1 ];
+	int					 counts[ 2 * radius + 1 ];
+	selectorIcons_t( );
+	void Set( int offset, const char *material, int count = -1 );
+	void Present( const char *name, bool force, bool inventory, bool empty = false ) const;
+};
+}
+
 class jkxClassicHud {
 public:
 	static void LoadHud( const idCmdArgs &args );
-	static void SelectorLabel( const char *name, bool force, bool inventory );
 	static bool ClassicHudActive( );
 	static bool Hide2D( );
 	static bool HideStatus( const idPlayer &player );
@@ -85,6 +108,6 @@ private:
 	static void DrawStripJK2SP( idPlayer &player );
 	static void DrawStripJK3SP( idPlayer &player );
 	static void DrawHUDJK3( idPlayer &player, int selected, int switchTime, const idEntity *boss );
-	static void DrawClassicHealthMeter( int health, int maximum, bool topCenter );
+	static void DrawClassicHealthMeter( int health, int maximum, bool topCenter, bool walker = false );
 	static void DrawHUDJK2( idPlayer &player, int selected, int switchTime, bool datapad, const idEntity *boss );
 };

@@ -32,33 +32,35 @@ void jkxClassicHud::LoadHud( const idCmdArgs & ) {
 	}
 }
 
+// Raven interleaves these layers with the reticle, selectors and other HUDs.
+// Select only this pass so earlier layers never repaint over a later one.
+static void PaintCampaignStatus( idUserInterface *status, const char *phase ) {
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	status->SetStateString( "phase", phase );
+	status->StateChanged( gameLocal.realClientTime );
+	status->Redraw( gameLocal.realClientTime );
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
 void jkxClassicHud::DrawCampaignClock( ) {
 	if ( gameLocal.isMultiplayer || !cg_drawTimer.GetInteger( ) || !ClassicHudActive( ) ) {
 		return;
 	}
-	const jkx::campaignClock_t clock( gameLocal.time );
-	const idStr				   text		= va( "%d:%02d", clock.minutes, clock.seconds );
-	const bool				   viewport = renderSystem->GetUseUIViewportFor2D( );
-	renderSystem->SetUseUIViewportFor2D( false );
-	const float width = jkxClassicMatchHud::FontMetrics( text ).x;
-	jkxClassicMatchHud::FontLine( text, 635.f - width, 2.f, idVec4( .996f, .796f, .398f, 1.f ) );
-	renderSystem->SetUseUIViewportFor2D( viewport );
+	if ( idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN ) ) {
+		const jkx::campaignClock_t clock( gameLocal.time );
+		status->SetStateString( "clockText", va( "%d:%02d", clock.minutes, clock.seconds ) );
+		PaintCampaignStatus( status, "clock" );
+	}
 }
 
-void jkxClassicHud::SelectorLabel( const char *name, bool force, bool inventory ) {
-	const bool	 academy  = gameLocal.gameTitle == jkx::GAME_JK3;
-	const float	 hudScale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-	const float	 top	  = jkx::SelectorTextTop( gameLocal.isMultiplayer, hudScale );
-	const float	 scale	  = jkx::SelectorTextScale( academy, gameLocal.isMultiplayer, inventory );
-	const idVec4 color	  = force		? idVec4( .567f, .685f, 1.f, .75f )
-							: inventory ? idVec4( .312f, .75f, .621f, 1.f )
-										: idVec4( .875f, .718f, .121f, 1.f );
-	jkxClassicMatchHud::Proportional( name, 320, top, 460, color, scale, true, true );
-}
+#include "Status.inl"
 
 void jkxClassicHud::DrawAmmoWarning( ) {
-	jkxClassicMatchHud::Text( common->GetLocalizedString( "#str_981194" ), 320, 64, 560,
-							  idVec4( 1.f, .86f, .52f, 1.f ) );
+	if ( idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN ) ) {
+		PaintCampaignStatus( status, "warning" );
+	}
 }
 
 bool jkxClassicHud::WeaponIconAvailable( const idPlayer &player, int slot ) {
@@ -190,14 +192,16 @@ void jkxClassicHud::BeginCampaignHud( const idPlayer &player, bool indicators ) 
 	if ( !indicators ) {
 		return;
 	}
-	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
-	renderSystem->SetUseUIViewportFor2D( false );
 	const bool academy = gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	// Raven fades the battery only during the last second of a recharge notice.
 	const int battery = player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time;
 	if ( battery > 0 ) {
-		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, battery / 1000.0f ) );
-		ClassicPic( 605, 295, 24, 32, academy ? "jk3/classic/battery" : "jk2/classic/battery" );
+		if ( idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN ) ) {
+			status->SetStateFloat( "chargeAlpha", Min( 1.0f, battery / 1000.0f ) );
+			status->SetStateString( "battery",
+									academy ? "q4-decl/jk3/classic/battery" : "q4-decl/jk2/classic/battery" );
+			PaintCampaignStatus( status, "indicators" );
+		}
 	}
 	// The Academy campaign disables the duration row. Only Rage recovery
 	// survives CG_DrawActivePowers, independently of the status dials.
@@ -205,11 +209,10 @@ void jkxClassicHud::BeginCampaignHud( const idPlayer &player, bool indicators ) 
 											   player.spawnArgs.GetBool( "binoculars_active" ) ||
 												   player.spawnArgs.GetBool( "goggles_active" ) ||
 												   player.spawnArgs.GetBool( "disruptor_zoom" ) ) ) {
-		renderSystem->SetColor( colorWhite );
-		ClassicPic( 96, 400, 40, 40, "jk3/classic/f_icon_ragerec" );
+		if ( idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN ) ) {
+			PaintCampaignStatus( status, "recovery" );
+		}
 	}
-	renderSystem->SetColor( colorWhite );
-	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
 void jkxClassicHud::DrawCampaignPickups( idPlayer &player ) {
@@ -232,8 +235,12 @@ void jkxClassicHud::DrawCampaignPickups( idPlayer &player ) {
 	const float alpha = jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time );
 	const char *icon  = playerHud->State( ).GetString( "itemicon" );
 	if ( alpha > 0 && icon[ 0 ] ) {
-		renderSystem->SetColor4( 1, 1, 1, alpha );
-		ClassicPic( 573, academy ? 320 : 340, 48, 48, icon );
+		if ( idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN ) ) {
+			status->SetStateBool( "academy", academy );
+			status->SetStateFloat( "pickupAlpha", alpha );
+			status->SetStateString( "pickupImage", va( "q4-decl/%s", icon ) );
+			PaintCampaignStatus( status, "pickup" );
+		}
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
@@ -242,10 +249,8 @@ void jkxClassicHud::DrawCampaignPickups( idPlayer &player ) {
 void jkxClassicHud::DrawCampaignItems( idPlayer &player ) {
 	DrawCampaignPickups( player );
 	if ( campaignUseHint ) {
-		const idMaterial *hint = declManager->FindMaterial( "jk3/classic/useableHint", false );
-		if ( hint ) {
-			renderSystem->SetColor( colorWhite );
-			renderSystem->DrawStretchPic( 50, 285, 64, 64, 0, 0, 1, 1, hint );
+		if ( idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN ) ) {
+			PaintCampaignStatus( status, "hint" );
 		}
 	}
 }
@@ -259,8 +264,10 @@ void jkxClassicHud::DrawCampaignMessages( const idPlayer &player ) {
 	}
 	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
 		 player.spawnArgs.GetInt( "weaponPickupTextTime" ) > gameLocal.time ) {
-		jkxClassicMatchHud::Text( player.spawnArgs.GetString( "cg_WeaponPickupText" ), 320, 13, 640, colorWhite,
-								  1.06f );
+		if ( idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN ) ) {
+			status->SetStateString( "weaponName", player.spawnArgs.GetString( "cg_WeaponPickupText" ) );
+			PaintCampaignStatus( status, "weapon" );
+		}
 	}
 }
 
@@ -302,20 +309,13 @@ void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTi
 	}
 }
 
-void jkxClassicHud::DrawClassicHealthMeter( int health, int maximum, bool topCenter ) {
-	const float x		 = topCenter ? ( SCREEN_WIDTH - 128 ) * 0.5f : 2.0f;
-	const float y		 = topCenter ? 0.0f : SCREEN_HEIGHT - 64.0f;
-	const float fraction = idMath::ClampFloat( 0, 1, float( health ) / Max( 1, maximum ) );
-	renderSystem->SetColor4( 0, 0, 0, 0.3f );
-	jkxClassicHud::ClassicPic( x + ( topCenter ? 22 : 12 ), y + ( topCenter ? 18 : 14 ), 94, 32, "_white", topCenter,
-							   false, topCenter );
-	renderSystem->SetColor4( 1, 0, 0, 0.5f );
-	jkxClassicHud::ClassicPic( x + ( topCenter ? 25 : 16 ), y + ( topCenter ? 22 : 23 ), 87 * fraction, 19, "_white",
-							   topCenter, false, topCenter );
-	renderSystem->SetColor( colorWhite );
-	if ( topCenter ) {
-		jkxClassicHud::ClassicPic( x + 128, y + 64, -128, -64, "jk2/classic/atst_health_frame", true, false, true );
-	} else {
-		jkxClassicHud::ClassicPic( x, y, 128, 64, "jk2/classic/atst_health_frame" );
+void jkxClassicHud::DrawClassicHealthMeter( int health, int maximum, bool topCenter, bool walker ) {
+	if ( idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN ) ) {
+		const bool academy = topCenter && gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
+		status->SetStateString( "healthFrame", academy ? "textures/jk3/gfx/hud/health_frame.tga"
+													   : "textures/jk2/gfx/hud/atst_health_frame.tga" );
+		status->SetStateBool( "walker", walker );
+		status->SetStateFloat( "health", idMath::ClampFloat( 0, 1, float( health ) / Max( 1, maximum ) ) );
+		PaintCampaignStatus( status, topCenter ? "boss" : "mount" );
 	}
 }

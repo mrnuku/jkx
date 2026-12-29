@@ -6,29 +6,33 @@
 static idCVar cg_missionInfoCentered( "cg_missionInfoCentered", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 									  "Center Outcast datapad update text" );
 
-static void MissionLineSP( const char *key, int y, bool centered ) {
+static void MissionLineSP( idUserInterface &status, const char *line, const char *key, int y, bool centered ) {
+	if ( !key ) {
+		status.SetStateString( line, "" );
+		return;
+	}
 	const char *text = common->GetLocalizedString( key );
 	const float x	 = centered ? 320 - int( jkxClassicMatchHud::FontMetrics( text, true ).x ) / 2 : 0;
-	jkxClassicMatchHud::FontLine( text, x, y, idVec4( .953f, .378f, .250f, 1 ) );
+	status.SetStateString( line, text );
+	status.SetStateFloat( va( "%sLeft", line ), x / SCREEN_WIDTH );
+	status.SetStateInt( va( "%sTop", line ), y );
 }
 
 static void DrawObjectiveNoticeSP( const idPlayer &player ) {
 	if ( player.health <= 0 || !player.spawnArgs.GetBool( "pending_objective_notice" ) ) {
 		return;
 	}
-	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
-	renderSystem->SetUseUIViewportFor2D( false );
+	idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN );
+	if ( !status ) {
+		return;
+	}
 	const bool academy	= gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	const bool centered = academy || cg_missionInfoCentered.GetBool( );
 	const bool power	= player.spawnArgs.FindKey( "datapad_power_update" ) != NULL;
-	if ( !academy ) {
-		MissionLineSP( "#str_981129", 320, centered );
-		if ( power ) {
-			MissionLineSP( "#str_981131", 345, centered );
-		}
-	}
-	if ( academy || player.spawnArgs.GetBool( "datapad_objective_update" ) ) {
-		MissionLineSP( "#str_981130", jkx::ObjectiveNoticeY( academy, power ), centered );
-	}
-	renderSystem->SetUseUIViewportFor2D( viewport );
+	const bool objective = academy || player.spawnArgs.GetBool( "datapad_objective_update" );
+	MissionLineSP( *status, "datapad", academy ? NULL : "#str_981129", 320, centered );
+	MissionLineSP( *status, "power", !academy && power ? "#str_981131" : NULL, 345, centered );
+	MissionLineSP( *status, "objective", objective ? "#str_981130" : NULL, jkx::ObjectiveNoticeY( academy, power ),
+				   centered );
+	PaintCampaignStatus( status, "notice" );
 }

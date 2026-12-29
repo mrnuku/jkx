@@ -57,14 +57,8 @@ void jkxClassicHud::DrawVehicleHud( const idPlayer &player, const jkxMount &moun
 	const idDict &args	 = mount.spawnArgs;
 	const bool	  legacy = args.GetBool( "legacy_walker" );
 	if ( mount.GetGameTitle( ) == jkx::GAME_JK2 ) {
-		const float fraction = idMath::ClampFloat(
-			0, 1, float( player.health + mount.health ) / Max( 1, player.inventory.maxHealth + mount.MaxHealth( ) ) );
-		renderSystem->SetColor4( 0, 0, 0, 0.3f );
-		ClassicPic( 14, 430, 94, 32, "_white" );
-		renderSystem->SetColor4( 0, 0.25f, 1, 0.5f );
-		ClassicPic( 18, 439, 87 * fraction, 19, "_white" );
-		renderSystem->SetColor( colorWhite );
-		ClassicPic( 2, 416, 128, 64, "jk2/classic/atst_health_frame" );
+		DrawClassicHealthMeter( player.health + mount.health, player.inventory.maxHealth + mount.MaxHealth( ), false,
+								true );
 	} else if ( legacy ) {
 		// G_DriveATST represents the walker's armor and rider's health on
 		// one actor. Academy normalizes their sum against the walker alone.

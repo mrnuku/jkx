@@ -1,13 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/hud/Text.h"
 
-static_assert( jkx::SelectorTextTop( false, 1 ) == 456 );
-static_assert( jkx::SelectorTextTop( true, 1 ) == 455 );
-static_assert( jkx::SelectorTextTop( true, 2 ) == 430 );
-static_assert( jkx::SelectorTextScale( true, false, false ) == .9f );
-static_assert( jkx::SelectorTextScale( false, false, false ) == 1 );
-static_assert( jkx::SelectorTextScale( true, false, true ) == 1 );
-static_assert( jkx::SelectorTextScale( true, true, false ) == 1 );
 static_assert( jkx::TextBaseline( 50, 19, 18, .5f, true ) == 59.5f );
 static_assert( jkx::TextBaseline( 50, 19, 18, .5f, false ) == 55 );
 static_assert( jkx::ShowProportionalText( 127, false, true ) );

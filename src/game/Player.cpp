@@ -6477,11 +6477,6 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		}
 		return;
 	}
-	if ( objectiveSystem && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
-		objectiveSystem->SetStateString( "selector_weapon_name", "" );
-		objectiveSystem->SetStateBool( "mission_notice_jk2", false );
-		objectiveSystem->SetStateBool( "mission_notice_jk3", false );
-	}
 #ifdef __ANDROID__
 	if ( this == gameLocal.GetLocalPlayer() ) {
 		cvarSystem->SetCVarBool( "ui_touchCanReload", weapon && !spectating && weapon->ClipSize() > 0 );

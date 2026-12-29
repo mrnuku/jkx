@@ -37,6 +37,7 @@ struct cursorNoise_t {
 };
 
 void ReleaseMenuArt( ) {
+	ReleaseStatusDocuments( );
 	if ( menuPointer ) {
 		uiManager->DeAlloc( menuPointer );
 		menuPointer = nullptr;
@@ -85,17 +86,10 @@ void DrawMenuCursor( bool academy, bool multiplayer, float x, float y, bool cent
 	renderSystem->SetColor( colorWhite );
 }
 
-void DrawFailurePanels( int focus ) {
+idUserInterface *FailurePanels( ) {
 	if ( !failurePanels ) {
 		failurePanels = uiManager->FindGui( "guis/hud/mission_failed.rui", true, true );
-		if ( !failurePanels ) {
-			return;
-		}
-		failurePanels->SetStateString( "glow", "q4-decl/jk3/hud/player/menu_buttonback" );
 	}
-	failurePanels->SetStateInt( "choice", focus );
-	failurePanels->StateChanged( gameLocal.realClientTime );
-	failurePanels->Redraw( gameLocal.realClientTime );
-	renderSystem->SetColor( colorWhite );
+	return failurePanels;
 }
 } // namespace jkx

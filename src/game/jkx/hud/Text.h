@@ -59,15 +59,4 @@ constexpr float EditLabelGap( bool multiplayer, bool labeled ) {
 constexpr float LocalizedLabelAdvance( float inkWidth, float point ) {
 	return inkWidth > 0 ? ( inkWidth + 4.f ) * point / 15.f : 0.f;
 }
-
-// Only Academy SP shrinks the weapon and Force labels. Inventory
-// continues to use the full small font in all four variants.
-constexpr float SelectorTextScale( bool academy, bool multiplayer, bool inventory ) {
-	return academy && !multiplayer && !inventory ? .9f : 1.f;
-}
-
-constexpr float SelectorTextTop( bool multiplayer, float scale ) {
-	return 480.f - ( multiplayer ? 25.f : 24.f ) * scale;
-}
-
-}
+} // namespace jkx

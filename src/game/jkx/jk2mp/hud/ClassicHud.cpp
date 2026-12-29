@@ -77,13 +77,11 @@ void jkxClassicMatchHud::DrawPlayer( idPlayer &view, int weaponEnd ) {
 		}
 		// CG_DrawInvenSelect places the extra icon on the right for even inventories.
 		const int left = ( visible.Num( ) - 1 ) / 2;
+		jkx::selectorIcons_t row;
 		for ( int offset = -left; offset < visible.Num( ) - left; ++offset ) {
 			const int slot = visible[ ( center + offset + visible.Num( ) ) % visible.Num( ) ];
-			const int size = jkx::InventoryIconSize( offset );
-			renderSystem->SetColor( colorWhite );
-			jkxClassicHud::ClassicPic( jkx::InventoryIconX( offset ), jkx::InventoryIconY( offset ), size, size,
-									   outcastHoldables[ slot ].icon, true );
+			row.Set( offset, outcastHoldables[ slot ].icon );
 		}
-		jkxClassicHud::SelectorLabel( common->GetLocalizedString( outcastHoldables[ item ].label ), false, true );
+		row.Present( common->GetLocalizedString( outcastHoldables[ item ].label ), false, true );
 	}
 }

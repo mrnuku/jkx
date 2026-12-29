@@ -24,7 +24,7 @@
 #include "Meter.inl"
 #include "../sp/force/Persistence.h"
 
-// Academy SP and MP consume the signed rectangles from ui/hud.menu.
+// Vehicle panels still consume signed rectangles from ui/hud.menu.
 static void DrawElement( const idDict &layout, const char *key, bool centered = false ) {
 	const char *material = layout.GetString( va( "pic_%s", key ) );
 	if ( !*material ) {
@@ -34,61 +34,47 @@ static void DrawElement( const idDict &layout, const char *key, bool centered = 
 	jkxClassicHud::ClassicPic( rect.x, rect.y, rect.z, rect.w, material, centered );
 }
 
-static void DrawAmount( const idDict &layout, const char *key, int value, const idVec4 &color ) {
-	static const char *const digits[] = { "zero", "one", "two",	  "three", "four",
-										  "five", "six", "seven", "eight", "nine" };
-	const idVec4			 rect	  = layout.GetVec4( key );
-	const idStr				 text	  = va( "%d", idMath::ClampInt( 0, 999, value ) );
-	float					 x		  = rect.x + 2 + rect.z * ( 3 - text.Length( ) );
-	renderSystem->SetColor( color );
-	for ( int i = 0; i < text.Length( ); ++i ) {
-		jkxClassicHud::ClassicPic( x, rect.y, rect.z, rect.w, va( "jk3/classic/t_%s", digits[ text[ i ] - '0' ] ) );
-		x += jkx::DialDigitStep( int( rect.z ), false );
+static void PublishMeterTint( idUserInterface &status, const char *group, const idVec4 &color ) {
+	for ( int i = 0; i < 3; ++i ) {
+		status.SetStateFloat( va( "%s%d", group, i ), color[ i ] );
 	}
 }
 
-static void DrawTics( const idDict &layout, const char *group, float level, const idVec4 &color,
-					  bool firstLit = true ) {
+static void PublishAmount( idUserInterface &status, const char *group, int value, const idVec4 &color ) {
+	status.SetStateInt( group, value );
+	const idStr key = va( "%sInk", group );
+	PublishMeterTint( status, key, color );
+}
+
+static void PublishTics( idUserInterface &status, const char *group, float level, bool firstLit = true ) {
+	// Publish empty sectors as well. The document survives a depleted meter.
 	for ( int i = 4; i > 0; --i ) {
 		const float alpha = jkx::DialSegment( level, 4 - i );
-		if ( alpha <= 0 ) {
-			break;
-		}
-		if ( i == 4 && alpha < 1 && !firstLit ) {
-			continue;
-		}
-		renderSystem->SetColor4( color.x, color.y, color.z, alpha );
-		DrawElement( layout, va( "%s_tic%d", group, i ) );
+		const bool	blink = i == 4 && alpha < 1 && !firstLit;
+		status.SetStateFloat( va( "%s_tic%d", group, i ), blink ? 0.f : alpha );
 	}
 }
 
-static void DrawAmmo( idPlayer &player, const idDict &layout, int style, const idVec4 &tint ) {
+static void PublishAmmo( idUserInterface &status, idPlayer &player, const idDict &layout, int style,
+						 const idVec4 &tint ) {
+	status.SetStateBool( "ammoVisible", false );
+	status.SetStateBool( "infinite", false );
+	status.SetStateInt( "style", -1 );
 	if ( !player.weapon ) {
 		return;
 	}
 	const char *name = player.weapon->spawnArgs.GetString( "classname" );
 	if ( !idStr::Icmp( name, "weapon_saber" ) ) {
-		const char *const styles[] = { "fast", "medium", "strong" };
-		if ( style < 0 ) {
-			return;
-		}
-		renderSystem->SetColor( tint );
-		DrawElement( layout, va( "saberstyle_%s", styles[ style ] ) );
+		status.SetStateInt( "style", style );
 		return;
 	}
 	const bool baton = !idStr::Icmp( name, "weapon_baton" );
 	if ( gameLocal.isMultiplayer && ( baton || !idStr::Icmp( name, "weapon_melee" ) ) ) {
 		// Academy's zero-cost weapons use the separate "--" item and a full dial.
-		if ( layout.FindKey( "ammoinfinite" ) ) {
-			const idVec4 rect	= layout.GetVec4( "ammoinfinite" );
-			const float	 scale	= idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-			const float	 aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
-								  ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
-			jkxClassicMatchHud::Text( "--", SCREEN_WIDTH + ( rect.x - SCREEN_WIDTH ) * scale * aspect,
-									  SCREEN_HEIGHT + ( rect.y - SCREEN_HEIGHT ) * scale, 32,
-									  layout.GetVec4( "color_ammoinfinite", "1 .658 .062 1" ), 1.f, false, true, true );
-		}
-		DrawTics( layout, "ammo", 4, tint );
+		status.SetStateBool( "infinite", layout.FindKey( "ammoinfinite" ) != NULL );
+		status.SetStateBool( "ammoVisible", true );
+		PublishMeterTint( status, "ammoInk", layout.GetVec4( "color_ammoinfinite", "1 .658 .062 1" ) );
+		PublishTics( status, "ammo", 4 );
 		return;
 	}
 	const int rounds = player.weapon->TotalAmmoCount( );
@@ -96,9 +82,10 @@ static void DrawAmmo( idPlayer &player, const idDict &layout, int style, const i
 		return;
 	}
 	const idVec4 normal = layout.GetVec4( "color_ammoamount", "1 .658 .062 1" );
-	DrawAmount( layout, "ammoamount", rounds,
-				gameLocal.isMultiplayer ? tint : jkx::CampaignAmmoColor( player, rounds, normal ) );
-	DrawTics( layout, "ammo", 4.0f * rounds / jkx::MeterCapacity( player ), tint );
+	status.SetStateBool( "ammoVisible", true );
+	PublishAmount( status, "ammo", rounds,
+				   gameLocal.isMultiplayer ? tint : jkx::CampaignAmmoColor( player, rounds, normal ) );
+	PublishTics( status, "ammo", 4.0f * rounds / jkx::MeterCapacity( player ) );
 }
 
 int jkxClassicHud::WeaponAmmo( const idPlayer &player, int slot, const char *weapon ) {
@@ -169,20 +156,6 @@ static const hudItem_t inventoryItems[] = { { "ITEM_BINOCULARS", "zoom", "use_el
 static constexpr int itemCount = sizeof( inventoryItems ) / sizeof( inventoryItems[ 0 ] );
 static_assert( itemCount == CLASSIC_SP_ITEM_COUNT );
 
-static void InventoryNumber( int offset, int quantity, bool academy ) {
-	static const char *const digits[] = { "zero", "one", "two",	  "three", "four",
-										  "five", "six", "seven", "eight", "nine" };
-	const idStr				 text	  = va( "%d", idMath::ClampInt( 0, 99, quantity ) );
-	int						 x = jkx::InventoryIconX( offset ) + ( offset ? 30 : 60 ) + 2 + 6 * ( 2 - text.Length( ) );
-	renderSystem->SetColor4( .567f, .685f, 1, .75f );
-	for ( int i = 0; i < text.Length( ); ++i ) {
-		const char *material =
-			academy ? va( "jk3/classic/t_%s", digits[ text[ i ] - '0' ] ) : va( "jk2/classic/digit%c", text[ i ] );
-		jkxClassicHud::ClassicPic( x, offset ? 450 : 410, 6, 12, material, true );
-		x += 7;
-	}
-}
-
 void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
 	if ( player.health <= 0 || player.GetPrivateCameraView( ) ) {
 		return;
@@ -216,16 +189,10 @@ void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
 			visible[ count++ ] = slot;
 		}
 	}
+	jkx::selectorIcons_t row;
 	if ( !owned ) {
 		if ( labels ) {
-			// Both CG_DrawInventorySelect callers center using the small
-			// font, then CG_DrawProportionalString ignores CG_SMALLFONT.
-			const char *empty = common->GetLocalizedString( labels->GetString( "EMPTY_INV" ) );
-			const float width = jkxClassicMatchHud::FontMetrics( empty, true ).x;
-			const float scale = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-			jkxClassicMatchHud::FontLine( empty, 320 - width * .5f,
-										  480 + ( layout->GetVec4( "inventoryselecthud" ).y + 22 - 480 ) * scale,
-										  idVec4( .567f, .685f, 1, .75f ) );
+			row.Present( common->GetLocalizedString( labels->GetString( "EMPTY_INV" ) ), false, true, true );
 		}
 		return;
 	}
@@ -236,18 +203,16 @@ void jkxClassicHud::DrawInventorySP( idPlayer &player ) {
 	for ( int offset = -left; offset < owned - left; ++offset ) {
 		const int		 slot = visible[ ( center + offset + count ) % count ];
 		const hudItem_t &item = inventoryItems[ slot ];
-		const int		 size = jkx::InventoryIconSize( offset );
-		renderSystem->SetColor( colorWhite );
-		ClassicPic( jkx::InventoryIconX( offset ), jkx::InventoryIconY( offset ), size, size,
-					va( academy ? "jk3/classic/i_icon_%s" : "jk2/items/i_icon_%s", item.icon ), true );
-		InventoryNumber( offset, counts[ slot ], academy );
+		row.Set( offset, va( academy ? "jk3/classic/i_icon_%s" : "jk2/items/i_icon_%s", item.icon ), counts[ slot ] );
 	}
 	if ( labels ) {
 		const int	slot = visible[ center ];
 		const char *name = !academy && slot == 3   ? "#str_90001902"
 						   : !academy && slot == 4 ? "#str_90001900"
 												   : labels->GetString( inventoryItems[ slot ].label );
-		SelectorLabel( common->GetLocalizedString( name ), false, true );
+		row.Present( common->GetLocalizedString( name ), false, true );
+	} else {
+		row.Present( "", false, true );
 	}
 }
 
@@ -408,16 +373,12 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 	const int others = Min( 6, icons.Num( ) - 1 );
 	const int left	 = mpItems ? jkx::InventorySideJK3MP( itemCount, itemCenter, hiddenItems, false ) : others / 2;
 	const int right	 = mpItems ? jkx::InventorySideJK3MP( itemCount, itemCenter, hiddenItems, true ) : others - left;
-	const int pad	 = items ? 16 : 12;
+	jkx::selectorIcons_t row;
 	for ( int offset = -left; offset <= right; ++offset ) {
-		const int width = jkx::StripIconSize( force, offset );
-		const int x		= jkx::StripIconX( force, offset, pad );
-		renderSystem->SetColor4( 1, 1, 1, jkx::StripIconAlpha( gameLocal.isMultiplayer || force, offset ) );
-		jkxClassicHud::ClassicPic( x, 440 - width / 2, width, width,
-								   icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ], true );
+		row.Set( offset, icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ] );
 	}
 	if ( forceLabel ) {
-		jkxClassicHud::SelectorLabel( forceLabel, true, false );
+		row.Present( forceLabel, true, false );
 	} else if ( label ) {
 		const char *localized = layout.GetString( label );
 		if ( mpItems && !*localized ) {
@@ -426,7 +387,9 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 				localized = holdables->GetString( label );
 			}
 		}
-		jkxClassicHud::SelectorLabel( common->GetLocalizedString( localized ), force, items );
+		row.Present( common->GetLocalizedString( localized ), force, items );
+	} else {
+		row.Present( "", force, items );
 	}
 }
 
@@ -482,21 +445,20 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 		DrawSelection( player, *layout, selected, switchTime );
 	}
 	renderSystem->SetColor( colorWhite );
-	if ( !jkxClassicHud::HideStatus( player ) ) {
+	idUserInterface *status = jkxClassicHud::HideStatus( player ) ? NULL : jkx::StatusDocument( jkx::STATUS_ACADEMY );
+	if ( status ) {
 		const idVec4 tint = jkx::MeterTint( player );
-		renderSystem->SetColor( tint );
-		DrawElement( *layout, "lefthud" );
-		DrawElement( *layout, "righthud" );
+		PublishMeterTint( *status, "tint", tint );
+		status->SetStateBool( "forceVisible", known );
 		const bool lit	   = jkx::ArmorTic( gameLocal.time, player.inventory.armor, player.inventory.maxHealth, true,
 											player.classicSelector.armorFlashTime, player.classicSelector.armorLit );
 		const int  maximum = player.inventory.maxHealth;
-		DrawTics( *layout, "armor", jkx::VitalLevelJK3( player.inventory.armor, maximum, gameLocal.isMultiplayer ),
-				  tint, lit );
-		DrawTics( *layout, "health", jkx::VitalLevelJK3( player.health, maximum, gameLocal.isMultiplayer ), tint );
-		DrawAmount( *layout, "healthamount", player.health,
-					layout->GetVec4( "color_healthamount", ".835 .015 .015 1" ) );
-		DrawAmount( *layout, "armoramount", player.inventory.armor,
-					layout->GetVec4( "color_armoramount", "0 .613 .097 1" ) );
+		PublishTics( *status, "armor", jkx::VitalLevelJK3( player.inventory.armor, maximum, gameLocal.isMultiplayer ),
+					 lit );
+		PublishTics( *status, "health", jkx::VitalLevelJK3( player.health, maximum, gameLocal.isMultiplayer ) );
+		PublishAmount( *status, "health", player.health, layout->GetVec4( "color_healthamount", ".835 .015 .015 1" ) );
+		PublishAmount( *status, "armor", player.inventory.armor,
+					   layout->GetVec4( "color_armoramount", "0 .613 .097 1" ) );
 		if ( known ) {
 			// CG_DrawForcePower pulses the sound, not the red warning color.
 			const bool warning = player.classicSelector.forceFlashTime > gameLocal.time;
@@ -510,12 +472,17 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 					jkx::ForceGlow( idMath::Sin( gameLocal.time * .005f ), float( force ) / maximumForce );
 				strength.Set( glow, glow, glow, 1 );
 			}
-			DrawTics( *layout, "force", 4.0f * force / maximumForce, strength );
-			DrawAmount( *layout, "forceamount", force,
-						warning && !gameLocal.isMultiplayer
-							? colorRed
-							: layout->GetVec4( "color_forceamount", ".359 .524 .722 1" ) );
+			PublishMeterTint( *status, "strength", strength );
+			PublishTics( *status, "force", 4.0f * force / maximumForce );
+			PublishAmount( *status, "force", force,
+						   warning && !gameLocal.isMultiplayer
+							   ? colorRed
+							   : layout->GetVec4( "color_forceamount", ".359 .524 .722 1" ) );
 		}
+		PublishAmmo( *status, player, *layout, style, tint );
+		status->StateChanged( gameLocal.time );
+		status->Redraw( gameLocal.time );
+		renderSystem->SetColor( colorWhite );
 		if ( gameLocal.isMultiplayer && !rvDuelGameState::PowerDuel( ) ) {
 			// ui/hud.menu score_line is relative to the signed righthud frame.
 			const idVec4 frame	= layout->GetVec4( "righthud" );
@@ -534,7 +501,6 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 											  SCREEN_HEIGHT + ( y - SCREEN_HEIGHT ) * scale, 125, colorWhite, .7f, true,
 											  false, true );
 		}
-		DrawAmmo( player, *layout, style, tint );
 		if ( playerHud && boss && boss->health > 0 ) {
 			DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
 		}
