@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- JKX now shows its own logo and translated loading progress while the engine initializes the menus.
+
 - The Jedi main menus and quit dialogs now use translated labels in eleven additional languages, including Hungarian.
 
 - Player setup now keeps portraits, selection borders and scrollbars together as the interface scales. Academy’s plain white color option works without a separate image.

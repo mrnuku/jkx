@@ -180,6 +180,7 @@ runtime_data = [
   ['def', 'probe_runtime.def'],
   ['guis', 'wristcomm.gui'],
   ['guis/hud', 'subtitles.rui'],
+  ['guis/loading', 'initialization.rui'],
   ['guis/menu', 'connect.rui'],
   ['guis/menu', 'createserver.rui'],
   ['guis/menu', 'jedi.rui'],

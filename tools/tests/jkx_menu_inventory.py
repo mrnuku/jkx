@@ -151,7 +151,7 @@ def main():
     args = parser.parse_args()
     inventories = {**inventory(args.jk2, "jk2"), **inventory(args.jk3, "jk3")}
     documents = {path.relative_to(GUIS).as_posix(): retained(path)
-                 for folder in ("hud", "menu") for path in sorted((GUIS / folder).rglob("*.rui"))}
+                 for folder in ("hud", "menu", "loading") for path in sorted((GUIS / folder).rglob("*.rui"))}
     variants = {key: compare(key, paths, documents) for key, paths in inventories.items()}
     linked = {doc for variant in variants.values() for page in variant["paths"].values() for doc in page["documents"]}
     report = {

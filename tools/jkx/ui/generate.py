@@ -114,6 +114,7 @@ def outputs():
     import arena
     import hud
     import home
+    import initialization
     import academy_loading
     import arena_loading
     import outcast_loading
@@ -121,6 +122,9 @@ def outputs():
 
     for filename, text in hud.outputs().items():
         yield Path("hud") / filename, text
+    startup = initialization.document()
+    ui.check_text_bindings(startup)
+    yield Path("loading/initialization.rui"), ui.render(startup).replace("\r\n", "\n").removeprefix(ui.HEADER)
     front = home.document()
     with_notices(front)
     ui.safe_frame(front)
@@ -160,7 +164,8 @@ def main():
     pending = {}
     seen = set()
     for path, text in outputs():
-        if path.is_absolute() or ".." in path.parts or path.parts[0] not in ("menu", "hud"):
+        if path.is_absolute() or ".." in path.parts or (
+                path.parts[0] not in ("menu", "hud") and path != Path("loading/initialization.rui")):
             raise ValueError(f"Invalid document path {path}")
         key = path.as_posix().casefold()
         if key in seen:

@@ -10791,3 +10791,27 @@ in the fixture. Right and Enter, and D-pad right and South, each reached
 Mode and emitted one route on all four pages. Academy traversed Exit
 first. This checks both device paths without activating a desktop window.
 No physical controller or OS-level keyboard injection was used.
+
+### Startup and sound lifecycle
+
+The JKX pack overrides only the initialization document at the existing
+loading path. Before the interactive home is selected, the engine supplies
+the translated phase and progress step. The generator reads the project's
+SVG contours and gradient. Reduced motion suppresses the entrance and
+pulse. None of these elements depend on a converted title bank.
+
+The four new `ru11reload-` Vulkan pairs (starting with JK2MP
+1798526596162045900) show the JKX initialization step, followed by
+the selected Jedi front after reload. The dedicated origin test read
+initialization from jkx.pk4 in both passes. Regeneration checked 71
+retained documents. The pack test covered 72 JKX UI members including
+the legacy wristcomm and 161 stock members. The staged DLL and pack
+matched the linked and generated files by SHA-256.
+
+With OpenAL No Output and the mixer enabled, `ru11sound_1798526392902924300`
+recorded one menu loop in Outcast SP, silence at Academy SP home and
+both map scores on channel four. No world audio channel survived a
+disconnect or repeated home entry. Kejim's muted wipe did start the
+menu track again for 602 ms. Review the early reset in ExecuteMapChange
+and channel two during CompleteWipe. This was a channel trace, not a
+listening test.

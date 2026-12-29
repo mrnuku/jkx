@@ -15,6 +15,7 @@ from jkx_runtime import WINDOWS_SERVER
 STAGE = ROOT / ".install"
 CONNECT = "guis/menu/connect.rui"
 MEMBERS = {
+    "guis/loading/initialization.rui": "jkx/jkx.pk4",
     CONNECT: "jkx/jkx.pk4",
     "guis/menu/settings.rui": "jkx/jkx.pk4",
     "guis/hud/subtitles.rui": "jkx/jkx.pk4",
