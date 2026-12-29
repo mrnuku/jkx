@@ -7181,6 +7181,7 @@ struct runSource_t {
 	uint32_t			  taskChildren	  = 0;
 	bool				  taskScope		  = false;
 	bool				  importsTasks	  = false;
+	bool				  ownerMotion	  = false;
 };
 
 struct runLink_t {
@@ -7319,8 +7320,20 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 	icarusInstruction_t instruction;
 	int					offset	  = icarusView_t::FIRST_INSTRUCTION;
 	int					taskDepth = 0;
+	int					affectDepth = 0;
 	while ( script.ReadInstruction( offset, instruction ) ) {
 		offset = instruction.nextOffset;
+		// AFFECT transfers motion to a different receiver. RUN inherits
+		// the caller, including when a task defined here is invoked later.
+		if ( instruction.opcode == ID_AFFECT ||
+			 ( affectDepth && ( instruction.opcode == ID_IF || instruction.opcode == ID_ELSE ||
+								instruction.opcode == ID_TASK || instruction.opcode == ID_LOOP ) ) ) {
+			++affectDepth;
+		} else if ( affectDepth && instruction.opcode == ID_BLOCK_END ) {
+			--affectDepth;
+		} else if ( !affectDepth && !source.ownerMotion ) {
+			script.BrushOwnerOperation( instruction, source.ownerMotion );
+		}
 		if ( instruction.opcode == ID_TASK ||
 			 ( taskDepth && ( instruction.opcode == ID_IF || instruction.opcode == ID_ELSE ||
 							  instruction.opcode == ID_LOOP || instruction.opcode == ID_AFFECT ) ) ) {
@@ -7431,6 +7444,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 			// Bind code once, but ParseRun routes every occurrence, even if a
 			// previous RUN has already loaded this same file.
 			if ( instruction.opcode == ID_RUN ) {
+				source.ownerMotion |= !affectDepth && link.sources[ existing ].ownerMotion;
 				source.direct |= 1u << existing;
 				source.subtree |= link.sources[ existing ].subtree;
 				if ( taskDepth ) {
@@ -7454,6 +7468,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 		}
 		const int childDepth = link.bindings[ childIndex ].depthBelow;
 		if ( instruction.opcode == ID_RUN ) {
+			source.ownerMotion |= !affectDepth && link.sources[ childIndex ].ownerMotion;
 			source.direct |= 1u << childIndex;
 			source.subtree |= link.sources[ childIndex ].subtree;
 			if ( taskDepth ) {
@@ -7933,6 +7948,7 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 		}
 	}
 	result.instructions = link.instructions;
+	result.ownerMotion	= link.sources[ 0 ].ownerMotion;
 	failurePath[ 0 ]	= '\0';
 	return true;
 }

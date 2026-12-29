@@ -139,6 +139,7 @@ struct icarusTranslation_t {
 	int		 instructions = 0;
 	bool	 writeFailed  = false;
 	const char *reason		 = NULL;
+	bool		ownerMotion	 = false;
 };
 
 // Academy SP objectives.h identifiers, shared by script validation and localization.

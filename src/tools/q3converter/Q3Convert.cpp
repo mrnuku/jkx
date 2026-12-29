@@ -5938,6 +5938,9 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 		++deferredCallback;
 		return STEP_DONE;
 	}
+	if ( runner.staticBrush && runner.usableCallback && result.ownerMotion ) {
+		runner.scriptedMover = true;
+	}
 	return STEP_NEXT;
 }
 
@@ -6748,7 +6751,10 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 			 !runner.usableCallback && !runner.counter && !runner.checkpoint && !runner.relayTarget[ 0 ] ) {
 			campaign.skipReceivers.AddUnique( idStr( runner.sourceScript ) );
 		}
-		campaign.entries.Append( runner );
+		const int appended = campaign.entries.Append( runner );
+		if ( !context.arenaUse && runner.staticBrush && runner.usableCallback && result.ownerMotion ) {
+			campaign.entries[ appended ].scriptedMover = true;
+		}
 	}
 	return true;
 }

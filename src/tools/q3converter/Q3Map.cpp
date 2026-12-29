@@ -5211,6 +5211,8 @@ static bool WriteScriptedMoverFields( mapWriter_t &out, const mapSettings_t &set
 	}
 	if ( settings.entities &&
 		 ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, "ownername", "ownername" ) ||
+		   ( runner.staticBrush && !settings.multiplayerArena &&
+			 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "linear", "alt_fire" ) ) ||
 		   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
 		return false;
 	}
@@ -5534,8 +5536,10 @@ static void WriteWorldBrushFields( mapWriter_t &out, const mapSettings_t &settin
 		out.Integer( runner.shaderEndFrame );
 	}
 	if ( runner.usableCallback ) {
-		out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
-										: "\"\n\"function\" \"icarus_runner_" );
+		// UseBrush and SET_USESCRIPT must agree on the key to clear.
+		out.Text( runner.scriptedMover && !settings.multiplayerArena ? "\"\n\"mover_use_function\" \""
+																	 : "\"\n\"function\" \"" );
+		out.Text( settings.academyScene ? "jk3::icarus_runner_" : "icarus_runner_" );
 		out.Integer( runner.sourceEntity );
 	}
 }

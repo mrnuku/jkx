@@ -11552,6 +11552,29 @@ static void TestIcarusUseScriptSwitch( ) {
 		Check( flush && strstr( flush, "owner.useNamedTarget( \"child_tail\"" ) && !strstr( script, "\"caller_tail\"" ),
 			   "Campaign FLUSH discarded the reached sequence or resumed its caller" );
 	}
+
+	// A stored behavior is not executed by the assigning entity. An
+	// immediate RUN of the same program inherits that entity as owner.
+	end			   = AddIcarusLoopFixtureBlock( child, 8, ravenIcarus::ID_SET, 2 );
+	end			   = AddCameraFixtureText( child, end, "SET_Z_OFFSET" );
+	fixture.length = AddIcarusLoopFixtureNumber( child, end, -128.0f );
+	for ( int academy = 0; academy <= 1; ++academy ) {
+		for ( int run = 0; run <= 1; ++run ) {
+			offset = AddIcarusLoopFixtureBlock( bytes, 8, ravenIcarus::ID_SET, 2 );
+			offset = AddCameraFixtureText( bytes, offset, "SET_AWAKESCRIPT" );
+			offset = AddCameraFixtureText( bytes, offset, "scenes/end" );
+			if ( run ) {
+				offset = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_RUN, "scenes/end" );
+			}
+			work = 4096;
+			testFile_t linked;
+			Check( view.Open( bytes, offset, bspSettings_t( ), academy != 0 ) &&
+					   WriteIcarusScriptWithRuns( view, "scenes/start", "moving", &linked, result, failure, work,
+												  LoadIcarusRunFixture, &fixture ) &&
+					   result.ownerMotion == ( run != 0 ),
+				   "Inherited RUN motion must be distinct from deferred behavior motion" );
+		}
+	}
 }
 
 // Resolve a safe shader name for translation probes without requiring a staged sound bank.
