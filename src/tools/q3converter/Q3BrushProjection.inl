@@ -721,8 +721,8 @@ public:
 
 	// A nonblocking face can span several disconnected or concave batches.
 	// Keep the indexed drawing when a convex render brush cannot represent
-	// it. Require the source plane and the complete hull, including bevels,
-	// so adjacent panes sharing the shader retain independent ownership.
+	// it. Raven can merge sides from different brushes into one explicitly
+	// linked planar batch. Unlinked siblings must also fit the entire hull.
 	bool IndexPanes( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
 					 const mapSettings_t &settings, mapReport_t &report ) {
 		if ( !( side.shader.contents & raven::CONTENTS_TRANSLUCENT ) ) {
@@ -742,6 +742,7 @@ public:
 			if ( face.type != MST_PLANAR || face.shader != side.source.shader || face.indexCount < 3 ) {
 				continue;
 			}
+			const bool linked = id == side.source.surface;
 			bool match = true;
 			for ( int j = 0; j < face.vertexCount && match; ++j ) {
 				if ( !ChargeBrushWork( 1u + hull.sides.Num( ), settings, report ) ) {
@@ -755,6 +756,9 @@ public:
 				const idVec3 pos( v.xyz[ 0 ], v.xyz[ 1 ], v.xyz[ 2 ] );
 				match = normal * idVec3( v.normal[ 0 ], v.normal[ 1 ], v.normal[ 2 ] ) >= 0.99999f;
 				for ( int k = 0; k < hull.sides.Num( ) && match; ++k ) {
+					if ( linked && &hull.sides[ k ] != &side ) {
+						continue;
+					}
 					const bspPlane_t &plane = hull.sides[ k ].plane;
 					const idVec3	  n( plane.normal[ 0 ], plane.normal[ 1 ], plane.normal[ 2 ] );
 					const float		  distance = n * pos - plane.distance;
