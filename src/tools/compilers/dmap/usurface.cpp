@@ -416,6 +416,37 @@ mapTri_t *TriListForSide( const side_t *s, const idWinding *w ) {
 
 //=================================================================================
 
+static void TraceClipWinding( const side_t *side, const idWinding *w, const char *phase ) {
+	common->Printf( "dmap winding %s plane=%d area=%.4f", phase, side->planenum, w->GetArea( ) );
+	for ( int i = 0; i < w->GetNumPoints( ); ++i ) {
+		common->Printf( " (%s)", ( *w )[ i ].ToVec3( ).ToString( 5 ) );
+	}
+	common->Printf( "\n" );
+}
+
+// A plane intersection can emit the same corner twice. A zero-length
+// edge has no outward normal, so AddToConvexHull can insert a later leaf
+// on the wrong side of the loop. Keep distinct corners even on thin faces.
+static bool PrepareVisibleFragment( idWinding &fragment ) {
+	int count = 0;
+	for ( int i = 0; i < fragment.GetNumPoints( ); ++i ) {
+		if ( count && fragment[ count - 1 ].ToVec3( ) == fragment[ i ].ToVec3( ) ) {
+			continue;
+		}
+		if ( count != i ) {
+			fragment[ count ] = fragment[ i ];
+		}
+		++count;
+	}
+	if ( count > 1 && fragment[ count - 1 ].ToVec3( ) == fragment[ 0 ].ToVec3( ) ) {
+		--count;
+	}
+	if ( count != fragment.GetNumPoints( ) ) {
+		fragment.SetNumPoints( count );
+	}
+	return count >= 3;
+}
+
 /*
 ====================
 ClipSideByTree_r
@@ -423,7 +454,7 @@ ClipSideByTree_r
 Adds non-opaque leaf fragments to the convex hull
 ====================
 */
-static void ClipSideByTree_r( idWinding *w, side_t *side, node_t *node ) {
+static void ClipSideByTree_r( idWinding *w, side_t *side, node_t *node, bool trace ) {
 	idWinding		*front, *back;
 
 	if ( !w ) {
@@ -432,30 +463,36 @@ static void ClipSideByTree_r( idWinding *w, side_t *side, node_t *node ) {
 
 	if ( node->planenum != PLANENUM_LEAF ) {
 		if ( side->planenum == node->planenum ) {
-			ClipSideByTree_r( w, side, node->children[0] );
+			ClipSideByTree_r( w, side, node->children[ 0 ], trace );
 			return;
 		}
 		if ( side->planenum == ( node->planenum ^ 1) ) {
-			ClipSideByTree_r( w, side, node->children[1] );
+			ClipSideByTree_r( w, side, node->children[ 1 ], trace );
 			return;
 		}
 
 		w->Split( dmapGlobals.mapPlanes[ node->planenum ], ON_EPSILON, &front, &back );
 		delete w;
 
-		ClipSideByTree_r( front, side, node->children[0] );
-		ClipSideByTree_r( back, side, node->children[1] );
+		ClipSideByTree_r( front, side, node->children[ 0 ], trace );
+		ClipSideByTree_r( back, side, node->children[ 1 ], trace );
 
 		return;
 	}
 
 	// if opaque leaf, don't add
-	if ( !node->opaque ) {
+	if ( trace ) {
+		TraceClipWinding( side, w, node->opaque ? "opaque" : "open" );
+	}
+	if ( !node->opaque && PrepareVisibleFragment( *w ) ) {
 		if ( !side->visibleHull ) {
 			side->visibleHull = w->Copy();
 		}
 		else {
 			side->visibleHull->AddToConvexHull( w, dmapGlobals.mapPlanes[ side->planenum ].Normal() );
+		}
+		if ( trace ) {
+			TraceClipWinding( side, side->visibleHull, "hull" );
 		}
 	}
 
@@ -497,7 +534,11 @@ void ClipSidesByTree( uEntity_t *e ) {
 			}
 			w = side->winding->Copy();
 			side->visibleHull = NULL;
-			ClipSideByTree_r( w, side, e->tree->headnode );
+			const bool trace  = DmapTraceSide( side );
+			if ( trace ) {
+				TraceClipWinding( side, w, "source" );
+			}
+			ClipSideByTree_r( w, side, e->tree->headnode, trace );
 			// for debugging, we can choose to use the entire original side
 			// but we skip this if the side was completely clipped away
 			if ( side->visibleHull && dmapGlobals.noClipSides ) {

@@ -1638,6 +1638,7 @@ static void OptimizeIsland( optIsland_t *island ) {
 	// determine all the possible triangles, and decide if
 	// the are filled or empty
 	BuildOptTriangles( island );
+	DmapTraceGroup( island->group, "initial-fill", island );
 
 	// remove interior vertexes that have filled triangles
 	// between all their edges
@@ -1659,6 +1660,7 @@ static void OptimizeIsland( optIsland_t *island ) {
 	// determine all the possible triangles, and decide if
 	// the are filled or empty
 	BuildOptTriangles( island );
+	DmapTraceGroup( island->group, "final-fill", island );
 
 	// make mapTri_t out of the filled optTri_t
 	RegenerateTriangles( island );
@@ -1781,6 +1783,7 @@ static	void OptimizeOptList( optimizeGroup_t *opt ) {
 	oldNext = opt->nextGroup;
 	opt->nextGroup = NULL;
 	FixAreaGroupsTjunctions( opt );
+	DmapTraceGroup( opt, "group-tjunctions" );
 	opt->nextGroup = oldNext;
 
 	// create the 2D vectors
@@ -1850,9 +1853,11 @@ void	OptimizeGroupList( optimizeGroup_t *groupList ) {
 		// Retriangulation changes artist-authored color interpolation, even
 		// when positions and texture planes remain identical. Keep its edges.
 		if ( DmapMaterialUsesVertexColor( group->material ) ) {
+			DmapTraceGroup( group, "preserve-color" );
 			continue;
 		}
 		OptimizeOptList( group );
+		DmapTraceGroup( group, "regenerated" );
 	}
 	c_edge = CountGroupListTris( groupList );
 

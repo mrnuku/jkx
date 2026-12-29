@@ -798,6 +798,7 @@ void	FixAreaGroupsTjunctions( optimizeGroup_t *groupList ) {
 	HashTriangles( groupList );
 
 	for ( group = groupList ; group ; group = group->nextGroup ) {
+		DmapTraceGroup( group, "snapped" );
 		// don't touch discrete or noTFix surfaces (HashTriangles skips both)
 		if ( group->material != NULL && ( group->material->IsDiscrete() || group->material->NoTFix() ) ) {
 			continue;
@@ -901,6 +902,7 @@ void	FixGlobalTjunctions( uEntity_t *e ) {
 					a->hashVert[vert] = GetHashVert( a->v[vert].xyz );
 				}
 			}
+			DmapTraceGroup( group, "global-snapped" );
 		}
 	}
 

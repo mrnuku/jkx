@@ -39,6 +39,19 @@ static idCVar
 	dmap_tracePoints( "dmap_tracePoints", "", CVAR_TOOL,
 					  "Report leaf ownership and surface coverage for semicolon-separated x y z world points" );
 
+static bool TraceTriangle( const optimizeGroup_t *group, const idVec3 &point, const char *phase, const idVec3 &a,
+						   const idVec3 &b, const idVec3 &c, bool filled ) {
+	const idVec3		 vertices[] = { a, b, c };
+	const idFixedWinding face( vertices, 3 );
+	if ( !face.PointInside( dmapGlobals.mapPlanes[ group->planeNum ].Normal( ), point, ON_EPSILON ) ) {
+		return false;
+	}
+	common->Printf( "  dmap triangle %s (%s) plane=%d material=%s area=%.4f filled=%d vertices=(%s) (%s) (%s)\n", phase,
+					point.ToString( 4 ), group->planeNum, group->material ? group->material->GetName( ) : "-",
+					face.GetArea( ), filled, a.ToString( 5 ), b.ToString( 5 ), c.ToString( 5 ) );
+	return true;
+}
+
 // Track geometry by position. Groups merge different brushes, and after
 // optimization there is no one-to-one relationship with the input triangles.
 static void TraceSurfacePoint( const uEntity_t *world, const idVec3 &point, const char *phase ) {
@@ -73,11 +86,8 @@ static void TraceSurfacePoint( const uEntity_t *world, const idVec3 &point, cons
 				continue;
 			}
 			for ( const mapTri_t *tri = group->triList; tri; tri = tri->next ) {
-				const idVec3		 vertices[] = { tri->v[ 0 ].xyz, tri->v[ 1 ].xyz, tri->v[ 2 ].xyz };
-				const idFixedWinding face( vertices, 3 );
-				if ( face.PointInside( plane.Normal( ), point, ON_EPSILON ) ) {
-					common->Printf( "  area=%d plane=%d material=%s triangle=%.4f\n", area, group->planeNum,
-									group->material->GetName( ), face.GetArea( ) );
+				if ( TraceTriangle( group, point, phase, tri->v[ 0 ].xyz, tri->v[ 1 ].xyz, tri->v[ 2 ].xyz, true ) ) {
+					common->Printf( "  area=%d\n", area );
 					++hits;
 				}
 			}
@@ -100,6 +110,47 @@ static bool NextTracePoint( const char *&cursor, idVec3 &point ) {
 		++cursor;
 	}
 	return true;
+}
+
+bool DmapTraceSide( const side_t *side ) {
+	if ( dmapGlobals.entityNum != 0 ) {
+		return false;
+	}
+	const char *cursor = dmap_tracePoints.GetString( );
+	idVec3		point;
+	while ( NextTracePoint( cursor, point ) ) {
+		const idPlane &plane = dmapGlobals.mapPlanes[ side->planenum ];
+		if ( idMath::Fabs( plane.Distance( point ) ) <= ON_EPSILON &&
+			 side->winding->PointInside( plane.Normal( ), point, ON_EPSILON ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Probe the intermediate triangulations too. A missing triangle and a
+// triangle classified as empty have different causes during edge removal.
+void DmapTraceGroup( const optimizeGroup_t *group, const char *phase, const optIsland_t *island ) {
+	if ( dmapGlobals.entityNum != 0 ) {
+		return;
+	}
+	const char *cursor = dmap_tracePoints.GetString( );
+	idVec3		point;
+	while ( NextTracePoint( cursor, point ) ) {
+		if ( idMath::Fabs( dmapGlobals.mapPlanes[ group->planeNum ].Distance( point ) ) > ON_EPSILON ) {
+			continue;
+		}
+		if ( island ) {
+			for ( const optTri_t *tri = island->tris; tri; tri = tri->next ) {
+				TraceTriangle( group, point, phase, tri->v[ 0 ]->v.xyz, tri->v[ 1 ]->v.xyz, tri->v[ 2 ]->v.xyz,
+							   tri->filled );
+			}
+		} else {
+			for ( const mapTri_t *tri = group->triList; tri; tri = tri->next ) {
+				TraceTriangle( group, point, phase, tri->v[ 0 ].xyz, tri->v[ 1 ].xyz, tri->v[ 2 ].xyz, true );
+			}
+		}
+	}
 }
 
 static void TraceWorldSurfaces( const uEntity_t *entity, const char *phase ) {

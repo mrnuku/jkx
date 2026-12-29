@@ -70,3 +70,27 @@ With native tests enabled, build and run `mapvalidator-test`. For a known
 before/after check use Yavin1b surface/triangle pairs 852/9 (terrain),
 596/3 (bridge) and 961/0 (lake). The old export reports all three, the lake
 fix removes 961/0 and the subsequent dmap fixes clear the other two.
+
+## Tracing a sample through dmap
+
+Set `dmap_tracePoints` to a quoted list of world points separated by semicolons
+before compiling. Include a nearby covered control point. Compare the source
+winding, open leaf fragments and accumulated hull before inspecting the area,
+prelight, optimization and final triangle records. A triangle marked empty by
+the optimizer can reflect coverage already lost in the hull. The trace is off
+by default. Use point coordinates from the TSV since plane numbers can change.
+
+Two Yavin1b examples illustrate the distinction.
+
+* On brush 10854, surface 840 triangles 35 and 36 share a snapped vertex.
+  The converter recovers the original terrain corner from the adjacent
+  triangle. Check that the exported side uses the ground material and the PROC
+  covers the original unsplit brush plane. Comparing with the displaced vertex
+  alone still reports a nearby sample.
+* On brush 10949, compare `-542.7687 2140.3061 -188.002` with
+  `-542.7687 2140.3061 -180`. The lower open fragment spans both points.
+  A repeated corner in the upper fragment used to make the accumulated hull
+  cross itself and drop coverage at the lower sample. Dmap now removes exact
+  consecutive XYZ duplicates, including a repeated closing point, before
+  adding a visible fragment to the hull. Both probes should remain covered
+  through the final triangle pass.

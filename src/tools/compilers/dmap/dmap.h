@@ -406,6 +406,7 @@ tree_t		*FaceBSP( bspface_t *list );
 
 mapTri_t *CullTrisInOpaqueLeafs( mapTri_t *triList, tree_t *tree );
 void	ClipSidesByTree( uEntity_t *e );
+bool DmapTraceSide( const side_t *side );
 void	SplitTrisToSurfaces( mapTri_t *triList, tree_t *tree );
 void	PutPrimitivesInAreas( uEntity_t *e );
 void	Prelight( uEntity_t *e );
@@ -462,6 +463,8 @@ typedef struct {
 	optEdge_t	*edges;
 	optTri_t	*tris;
 } optIsland_t;
+
+void DmapTraceGroup( const optimizeGroup_t *group, const char *phase, const optIsland_t *island = nullptr );
 
 
 void	OptimizeEntity( uEntity_t *e );
