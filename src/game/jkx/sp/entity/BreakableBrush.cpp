@@ -9,12 +9,22 @@
 
 static const idEventDef EV_BreakableBrushDie( "<breakableBrushDie>", "E" );
 
-CLASS_DECLARATION( idEntity, jkxBreakableBrush )
+CLASS_DECLARATION( idMover, jkxBreakableBrush )
 EVENT( EV_StartNamedRoff, jkxBreakableBrush::Event_StartPropRoff )
+EVENT( EV_TeamBlocked, jkxBreakableBrush::Event_Blocked )
 EVENT( EV_Activate, jkxBreakableBrush::Event_Use )
 EVENT( EV_SetUseScript, jkxBreakableBrush::Event_SetUseScript )
 EVENT( EV_BreakableBrushDie, jkxBreakableBrush::Event_DieGo )
 END_CLASS
+
+void jkxBreakableBrush::Show( ) {
+	// Brush contents include shot-only and authored KeepContents masks.
+	idEntity::Show( );
+}
+
+void jkxBreakableBrush::Hide( ) {
+	idEntity::Hide( );
+}
 
 void jkxBreakableBrush::Think( ) {
 	ThinkRoffProp( );
@@ -53,6 +63,44 @@ void jkxBreakableBrush::Spawn( ) {
 		GetPhysics( )->SetContents( CONTENTS_PROJECTILECLIP | CONTENTS_RENDERMODEL );
 	} else if ( !spawnArgs.GetBool( "KeepContents" ) ) {
 		GetPhysics( )->SetContents( CONTENTS_SOLID );
+	}
+}
+
+void jkxBreakableBrush::Impact( idEntity *obstacle, int amount ) {
+	if ( !obstacle || obstacle == this || obstacle == gameLocal.world || amount <= 0 ||
+		 !( spawnArgs.GetInt( "q3_spawnflags" ) & 2 ) || spawnArgs.GetBool( "broken" ) ) {
+		return;
+	}
+	// G_MoverPush applies IMPACT even when the obstacle can move. Only
+	// the reciprocal quarter damage respects the brush INVINCIBLE flag.
+	idEntityPtr<idEntity> self( this );
+	idEntityPtr<idEntity> other( obstacle );
+	obstacle->Damage( this, this, vec3_origin, "damage_mover_crush", amount, INVALID_JOINT );
+	if ( self.GetEntity( ) && fl.takedamage && health >= 0 && !( spawnArgs.GetInt( "q3_spawnflags" ) & 1 ) &&
+		 amount >= 4 ) {
+		Damage( other.GetEntity( ), NULL, vec3_origin, "damage_mover_crush", amount / 4, INVALID_JOINT );
+	}
+}
+
+void jkxBreakableBrush::Event_Blocked( idEntity *part, idEntity *obstacle ) {
+	if ( part == this ) {
+		Impact( obstacle, spawnArgs.GetInt( "dmg" ) );
+	}
+}
+
+void jkxBreakableBrush::ApplyPushImpacts( ) {
+	const int amount = spawnArgs.GetInt( "dmg" );
+	if ( amount <= 0 || !( spawnArgs.GetInt( "q3_spawnflags" ) & 2 ) ) {
+		return;
+	}
+	// A damage callback can start a nested physics evaluation.
+	idEntityPtr<idEntity>		  self( this );
+	idList<idEntityPtr<idEntity>> contacts;
+	for ( int i = 0; i < gameLocal.push.GetNumPushedEntities( ); ++i ) {
+		contacts.Alloc( ) = gameLocal.push.GetPushedEntity( i );
+	}
+	for ( int i = 0; i < contacts.Num( ) && self.GetEntity( ); ++i ) {
+		Impact( contacts[ i ].GetEntity( ), amount );
 	}
 }
 

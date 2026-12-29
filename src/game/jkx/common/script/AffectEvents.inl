@@ -199,6 +199,11 @@ static const char *ScriptBehaviorKey( const idEntity &owner, const char *field )
 		 owner.IsType( jkxNPCSpawner::Type ) ) {
 		return "actor_use_function";
 	}
+	// A func_breakable keeps its own BSET_USE slot when promoted to
+	// mover physics. Clearing it must disable the next brush activation.
+	if ( owner.IsType( jkxBreakableBrush::Type ) ) {
+		return "function";
+	}
 	return owner.IsType( idMover::GetClassType( ) ) ? "mover_use_function" : "function";
 }
 

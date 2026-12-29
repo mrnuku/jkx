@@ -15,6 +15,7 @@
 #include "jkx/entity/BinaryPolicy.h"
 #include "jkx/sp/Inventory.h"
 #include "jkx/sp/entity/BreakableModel.h"
+#include "jkx/sp/entity/BreakableBrush.h"
 #include "jkx/jk3mp/ArenaModel.h"
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/weapon/DeployedCharge.h"
@@ -229,7 +230,12 @@ idMover::~idMover( void ) {
 	SetPhysics( NULL );
 }
 
-
+// Both SP versions of Q3_Lerp2Pos promote a brush on demand. The
+// converter knows which receivers can move. Leave other breakables on
+// idEntity physics and preserve their existing save record.
+static bool StaticBreakable( const idMover &mover ) {
+	return mover.IsType( jkxBreakableBrush::Type ) && !mover.spawnArgs.GetBool( "scripted_mover" );
+}
 
 /*
 ================
@@ -237,6 +243,9 @@ idMover::Save
 ================
 */
 void idMover::Save( idSaveGame *savefile ) const {
+	if ( StaticBreakable( *this ) ) {
+		return;
+	}
 	int i;
 
 	savefile->WriteStaticObject( physicsObj );
@@ -317,6 +326,9 @@ idMover::Restore
 ================
 */
 void idMover::Restore( idRestoreGame *savefile ) {
+	if ( StaticBreakable( *this ) ) {
+		return;
+	}
 	int i, num;
 	int savedStage;
 	bool hasSpline = false;
@@ -454,6 +466,9 @@ idMover::Spawn
 ================
 */
 void idMover::Spawn( void ) {
+	if ( StaticBreakable( *this ) ) {
+		return;
+	}
 	move_thread		= 0;
 	rotate_thread	= 0;
 	stopRotation	= false;

@@ -119,7 +119,12 @@ void idEntity::Event_Kill( const char *target, const char *source ) {
 		return;
 	}
 	const int previousHealth = victim->health;
-	if ( previousHealth <= 0 ) {
+	// Both SP Q3_Kill paths call the death function even for an
+	// invincible func_breakable with no authored health. An explicit
+	// KILL still owns that first death, independently of weapon damage.
+	const bool liveBrush = !gameLocal.isMultiplayer && victim->IsType( jkxBreakableBrush::Type ) &&
+						   !victim->spawnArgs.GetBool( "broken" ) && !victim->spawnArgs.GetBool( "authored_kill" );
+	if ( previousHealth <= 0 && !liveBrush ) {
 		return;
 	}
 	victim->spawnArgs.SetBool( "authored_kill", true );

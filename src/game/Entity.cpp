@@ -39,6 +39,7 @@
 #include "Trigger.h"
 #include "awakening/SquadPatches.h"
 #include "awakening/ContentRepairs.h"
+#include "jkx/sp/entity/BreakableBrush.h"
 // RAVEN END
 
 static void CorrectAwakeningMissionWaypoint( idEntity *ent ) {
@@ -4702,6 +4703,14 @@ bool idEntity::RunPhysics( void ) {
 
 	if ( gameLocal.isClient ) {
 		return true;
+	}
+
+	if ( gameLocal.push.GetNumPushedEntities( ) && IsType( jkxBreakableBrush::Type ) ) {
+		idEntityPtr<idEntity> self( this );
+		static_cast<jkxBreakableBrush *>( this )->ApplyPushImpacts( );
+		if ( !self.GetEntity( ) ) {
+			return true;
+		}
 	}
 
 	// post reached event if the current time is at or past the end point of the motion
