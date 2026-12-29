@@ -119,6 +119,7 @@ struct mapScriptRunner_t {
 	const char *Behavior( const char *key, const char *existing = "" ) const;
 
 	bool				  campaignBrush;
+	bool				  brushMotion;
 	char				  sourceModelClass[ 40 ];
 	int					  modelFlags;
 	char				  replacementStem[ 160 ];

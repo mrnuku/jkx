@@ -1,6 +1,4 @@
 // Copyright (C) 2026 JKX
-static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
-								const mapScriptRunner_t &runner, const char *role );
 
 static bool ReadStationSounds( campaignSoundContext_t &sounds, mapScriptRunner_t &runner, bool multiplayer,
 							   bool floor ) {

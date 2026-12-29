@@ -2602,7 +2602,7 @@ static void TestBaseCoolantHurt( ) {
 			"{ classname path_corner origin \"1 2 3\" targetname entrance target exit wait 3 speed 111 spawnflags 2 }\n"
 			"{ classname func_plat height 42 delay 500 light 23 }\n"
 			"{ classname func_train delay 123 target entrance spawnflags 32 color \"1 0 2\" }\n"
-			"{ classname func_breakable light 27 }\n"
+			"{ classname func_breakable light 27 speed 256 dmg 50 linear 1 parm1 marker }\n"
 			"{ classname func_static dmg 17 speed -35 }\n";
 		idList<unsigned char> moverBytes = EntityFixture( movers, sizeof( movers ) );
 		bspView_t			  moverBsp;
@@ -2678,6 +2678,8 @@ static void TestBaseCoolantHurt( ) {
 			converted.academyScene	   = ( mode & 2 ) != 0;
 			breakable.siegeBrush	   = converted.multiplayerArena;
 			breakable.campaignBrush	   = !converted.multiplayerArena;
+			breakable.brushMotion	   = breakable.campaignBrush;
+			breakable.origin[ 2 ]	   = mode == 0 ? 48 : 0;
 			testFile_t brushFile;
 			Check( WriteMap( bsp, 0, brushFile, converted, report ), "breakable light output" );
 			brushFile.bytes.Append( 0 );
@@ -2685,6 +2687,18 @@ static void TestBaseCoolantHurt( ) {
 			const bool	lit	  = strstr( brush, "\"bind\" \"q3_breakable_5\"\n\"q3_mover_light\" \"1\"" ) &&
 								strstr( brush, "\"light_radius\" \"24 24 24\"" );
 			Check( mode == 1 ? !strstr( brush, "q3_mover_light" ) : lit, "incorrect InitBBrush light variant" );
+			if ( breakable.campaignBrush ) {
+				Check(
+					strstr( brush, "\"classname\" \"campaign_brush\"" ) &&
+						strstr( brush, "\"scripted_mover\" \"1\"" ) &&
+						strstr( brush, mode == 0 ? "\"origin\" \"0 0 48\"" : "\"origin\" \"0 0 0\"" ) &&
+						strstr( brush, mode == 0 ? "\"source_origin\" \"0 0 48\"" : "\"source_origin\" \"0 0 0\"" ) &&
+						strstr( brush, "\"source_mover_speed\" \"256\"" ) && strstr( brush, "\"dmg\" \"50\"" ) &&
+						strstr( brush, "\"alt_fire\" \"1\"" ) && strstr( brush, "\"source_parm1\" \"marker\"" ),
+					"campaign brush lost motion pivot, tag, speed, linear mode or crush damage" );
+			} else {
+				Check( !strstr( brush, "\"scripted_mover\"" ), "siege brush acquired campaign motion" );
+			}
 		}
 		mapScriptRunner_t crusher = { };
 		crusher.sourceEntity	  = 6;
@@ -11321,6 +11335,10 @@ static void TestIcarusLiteralMoverZOffset( ) {
 	testFile_t			file;
 	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "literal_z", &file, result ),
 		   "literal SET_Z_OFFSET translates" );
+	icarusInstruction_t op	   = { };
+	bool				motion = false;
+	Check( view.ReadInstruction( 8, op ) && view.BrushOwnerOperation( op, motion ) && motion,
+		   "brush callback rejected SET_Z_OFFSET motion" );
 	file.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), "owner.jkxSetMoverZOffset( -128." ) != NULL,
 		   "literal SET_Z_OFFSET lowers to the native mover event" );

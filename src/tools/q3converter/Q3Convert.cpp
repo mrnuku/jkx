@@ -2588,7 +2588,7 @@ static void ReadCampaignLocation( const bspView_t &bsp, const entityView_t &enti
 }
 
 static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t &campaign, const char *scene,
-								const mapScriptRunner_t &runner, const char *role );
+								const mapScriptRunner_t &runner, const char *role = NULL, bool *brushMotion = NULL );
 
 #include "Q3ActorBehaviors.inl"
 
@@ -6662,7 +6662,7 @@ static bool ReadOutcastArenaTriggers( const bspView_t &bsp, assetSet_t &assets, 
 #include "Q3SurfaceRefresh.inl"
 
 static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &campaign, const char *scene,
-								const mapScriptRunner_t &runner, const char *role = NULL ) {
+								const mapScriptRunner_t &runner, const char *role, bool *brushMotion ) {
 	campaignRunContext_t context = input;
 	idStrList			 skips;
 	if ( outputNamespace.academy && !context.arenaUse ) {
@@ -6678,7 +6678,8 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 		return false;
 	}
 	icarusTranslation_t result = { };
-	if ( runner.campaignBrush && !BrushCallbackSupported( script, runner ) ) {
+	if ( runner.campaignBrush &&
+		 ( context.arenaUse || !brushMotion || !BrushCallbackSupported( script, runner, *brushMotion ) ) ) {
 		return false;
 	}
 	char stem[ 64 ];

@@ -1,24 +1,13 @@
 // Copyright (C) 2026 JKX
 
-static bool BrushCallbackSupported( const icarusView_t &script, const mapScriptRunner_t &runner ) {
-	// A campaign brush owns ordinary entity events, not mover trajectories.
-	// Check before translation, including nested dispatch that could otherwise
-	// send MOVE, ROTATE, SET_Z_OFFSET or actor-only properties to this owner.
+static bool BrushCallbackSupported( const icarusView_t &script, const mapScriptRunner_t &runner, bool &motion ) {
 	int offset = icarusView_t::FIRST_INSTRUCTION;
 	for ( int i = 0; i < script.Count( ); ++i ) {
 		icarusInstruction_t op;
 		if ( !script.ReadInstruction( offset, op ) ) {
 			return false;
 		}
-		icarusMember_t field;
-		icarusMember_t value;
-		const bool clear = op.opcode == ravenIcarus::ID_SET && op.memberCount == 2 &&
-						   script.ReadMember( op, 0, field ) && field.Text( ) &&
-						   !idStr::Icmp( field.Text( ), "SET_USESCRIPT" ) && script.ReadMember( op, 1, value ) &&
-						   value.Text( ) && !idStr::Icmp( value.Text( ), "null" );
-		if ( !clear && op.opcode != ravenIcarus::ID_USE && op.opcode != ravenIcarus::ID_SOUND &&
-			 op.opcode != ravenIcarus::ID_WAIT && op.opcode != ravenIcarus::ID_PRINT &&
-			 op.opcode != ravenIcarus::ID_REMOVE && op.opcode != ravenIcarus::ID_EOF ) {
+		if ( !script.BrushOwnerOperation( op, motion ) ) {
 			common->Warning( "jkxQ3Convert: unsupported brush owner operation %u at %d in %s (entity %d)",
 							 op.opcode, offset, runner.sourceScript, runner.sourceEntity );
 			return false;
@@ -55,13 +44,15 @@ static bool LinkBreakableCallbacks( const entityView_t &entities, campaignRunCon
 			return false;
 		}
 		const int before = campaign.script.Length( );
-		if ( !LinkCampaignRunner( context, campaign, scene, link, roles[ j ] ) ) {
+		bool	  motion = false;
+		if ( !LinkCampaignRunner( context, campaign, scene, link, roles[ j ], &motion ) ) {
 			if ( context.work == 0 || campaign.script.Length( ) != before ) {
 				return false;
 			}
 			common->Warning( "jkxQ3Convert: deferred breakable %s '%s' on entity %d", fields[ j ], callback, i );
 			continue;
 		}
+		runner.brushMotion |= motion;
 		idStr::snPrintf( functions[ j ], 64, "%sicarus_%s_%d", outputNamespace.academy ? "jk3::" : "", roles[ j ], i );
 	}
 	return true;

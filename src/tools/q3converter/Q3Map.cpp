@@ -409,9 +409,10 @@ static bool FindEntitySideProjection( const bspView_t &bsp, const bspModel_t &mo
 			return false;
 		}
 		if ( surface.type == MST_PLANAR && surface.shader == shader &&
-			 settings.entityTextureMatrix( bsp, face, surface,
-										   owner.scriptedMover || owner.namedRoffs.Num( ) ? owner.origin : NULL, rows,
-										   settings, report ) ) {
+			 settings.entityTextureMatrix(
+				 bsp, face, surface,
+				 owner.scriptedMover || owner.brushMotion || owner.namedRoffs.Num( ) ? owner.origin : NULL, rows,
+				 settings, report ) ) {
 			return true;
 		}
 		if ( report.error != MAP_OK ) {
@@ -5327,6 +5328,16 @@ static bool WriteBreakableBrushFields( const bspView_t &bsp, mapWriter_t &out, c
 			if ( !WriteBreakableCallbacks( out, settings.entities, runner ) ) {
 				return false;
 			}
+			if ( runner.brushMotion ) {
+				// Both g_spawn tables load "linear" into alt_fire. Keep the
+				// original pivot even for world-space brushes at the origin.
+				out.Text( "\"scripted_mover\" \"1\"\n" );
+				if ( !WriteScriptMoverPivot( out, settings, runner.sourceEntity, runner.origin ) ||
+					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "linear", "alt_fire" ) ||
+					 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) {
+					return false;
+				}
+			}
 			const char *keys[] = { "NPC_targetname", "delay", "wait", "splashDamage", "splashRadius", "radius" };
 			for ( const char *key : keys ) {
 				if ( !WriteTargetString( out, *settings.entities, runner.sourceEntity, key, key ) ) {
@@ -5637,7 +5648,7 @@ static bool WriteUsableModel( const bspView_t &bsp, mapWriter_t &out, const mapS
 	out.Text( "\"\n\"q3_source_entity\" \"" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n" );
-	if ( patchBreakable || ( runner.campaignBrush && runner.namedRoffs.Num( ) ) ) {
+	if ( patchBreakable || ( campaign && ( runner.brushMotion || runner.namedRoffs.Num( ) ) ) ) {
 		out.VectorKey( "origin", runner.origin );
 	}
 	WriteNamedRoffs( out, runner );
@@ -5679,8 +5690,8 @@ static bool WriteUsableModel( const bspView_t &bsp, mapWriter_t &out, const mapS
 	}
 	if ( editable ) {
 		const char *hiddenMaterial = hasCollision ? "textures/common/caulk" : "textures/common/nodraw";
-		const bool	localPatches =
-			runner.scriptedMover || runner.worldBrush || runner.namedRoffs.Num( ) || patchBreakable;
+		const bool	localPatches   = runner.scriptedMover || runner.brushMotion || runner.worldBrush ||
+									 runner.namedRoffs.Num( ) || patchBreakable;
 		if ( !WriteCampaignBrushes( bsp, model, hiddenMaterial, out, settings, report, runner.canonicalCoreShield,
 									&runner ) ||
 			 !WritePatchCollision( bsp, model, settings, report, out, localPatches ? runner.origin : NULL,

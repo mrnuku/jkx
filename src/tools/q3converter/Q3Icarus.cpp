@@ -6205,6 +6205,43 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 }
 } // namespace
 
+// Both SP Q3_SetOriginOffset implementations accept a brush as a mover.
+// The ordinary translator still validates operands and duration. Keep the
+// owner check separate so an actor-only command cannot reach a brush.
+bool icarusView_t::BrushOwnerOperation( const icarusInstruction_t &op, bool &motion ) const {
+	switch ( op.opcode ) {
+		case ID_MOVE:
+		case ID_ROTATE:
+			motion = true;
+			return true;
+		case ID_SET: {
+			icarusMember_t field, value;
+			if ( !ReadMember( op, 0, field ) || !field.Text( ) ) {
+				return false;
+			}
+			if ( AsciiEqual( field.Text( ), "set_z_offset" ) ) {
+				motion = true;
+				return true;
+			}
+			return AsciiEqual( field.Text( ), "set_invincible" ) ||
+				   ( op.memberCount == 2 && AsciiEqual( field.Text( ), "set_usescript" ) &&
+					 ReadMember( op, 1, value ) && value.Text( ) && AsciiEqual( value.Text( ), "null" ) );
+		}
+		case ID_CAMERA:
+			return CameraCommand( *this, op ) == EncodedIdentifier( TYPE_SHAKE );
+		case ID_USE:
+		case ID_SOUND:
+		case ID_WAIT:
+		case ID_PRINT:
+		case ID_KILL:
+		case ID_REMOVE:
+		case ID_EOF:
+			return true;
+		default:
+			return false;
+	}
+}
+
 const char *icarusView_t::LiteralAnimation( const icarusInstruction_t &instruction ) const {
 	const char *play = NULL;
 	return BodyClip( *this, instruction, play );
