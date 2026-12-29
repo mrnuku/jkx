@@ -10347,3 +10347,36 @@ Two active Korriban clients had no unresolved Siege location IDs. The
 team strip showed Lava Pit and the radar appeared. Class descriptions,
 objective text and the briefing wrapped without ellipses. Heavy Weapons
 and Demolitions fit at a smaller size than the other class captions.
+
+## RU9 network graph and rank
+
+The original 48-unit network graph starts at y=336 on the 640 by 480
+arena canvas. The JKX rank difference uses a scaled score dial anchor.
+Both clients now pass the same graph visibility used by the network
+document to the standings document. The latter reserves the top of
+the graph and space for the label shadow when the two would intersect.
+Listen servers and clients with the graph disabled keep the dial anchor.
+
+Release game module `242af5dda765` and package `59dc5625b1ee` matched the
+staged copies. On FFA Raven and FFA2 the guest and host saw the same frag
+limit proposal, with F1/F2 prompts only for the eligible voter. Enable
+`si_allowVoting` explicitly in the isolated host profile. In both games
+the host saw the guest's name in red under the reticle. The probes also
+covered vote rejection, health loss, respawn, reconnect and match results. Guest-side impairment used
+110 ms, 15 ms jitter and 2% drop. Outcast showed the tie and deficit
+above the graph. The document fixture checks 0.5x through 2x.
+
+Both games showed 15 compact rows at 1x and 1.25x. The public 16-player
+cap is below the 19-row scrolling threshold. Live scroll commands clamped
+to zero. H19 checked synthetic indices through player 22, including
+the local slot outside the visible range. The initial Outcast burst of
+14 bot joins during connection overflowed the reliable message queue.
+Admitting the bots after entry at 850 ms intervals passed. This remains
+a network issue outside the scope of the panel layout.
+
+On Academy `jk3/pit_mp_contact`, the Vulkan client loaded
+`status_damage.rui` for the X-wing pilot. The panel stayed visible
+during lift and landing. The client received the health change from
+1498 to 1496 and returned to the ordinary HUD on release. The requested
+1280x720 window produced a 1290x752 swapchain. Opponent panels, damage
+region colors and shield opacity were checked by fixture only.

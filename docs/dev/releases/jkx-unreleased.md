@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Outcast keeps the score difference above the network graph when you enable the lagometer.
+
 - Spectator labels fit the scoreboard without crowding the ping column. Korriban now shows location names and wraps mission objectives and class descriptions.
 
 - Multiplayer Force templates and rank labels now fit the allocation panel in both games. Academy voice commands and Siege class details use the same retained text system.

@@ -2778,7 +2778,7 @@ RU9 owns match overlays, remote labels, Siege bars, arena vehicle
 damage and follow state. Include partial charge, scroll expiry, projected
 effects, other mounts, tutorials and first-frame timing in RU11 qualification.
 
-#### RU9 match panels (in progress)
+#### RU9 match panels (complete)
 
 [Scoreboards and spectator panels](../jkx-presentation-source-inventory.md#ru9-match-panels)
 now share name colors and support both arena titles. The lagometer,
@@ -2801,10 +2801,20 @@ covered CTF1 spectator text, Korriban class and objective wrapping, location
 names, radar and team briefing. Both FFA titles showed bot selection, lag,
 death and intermission after reconnect. Outcast also showed respawn.
 
-Next separate the tie label from the network graph and verify votes, remote
-labels, compact and scrolled rows, mounted damage and Academy respawn.
-Review small Siege headings, unresolved menu references, secondary pause
-dialogs, character and saber setup in RU10.
+[Network and rank checks](../jkx-presentation-source-inventory.md#ru9-network-graph-and-rank)
+verified the graph gap, voting, remote labels, compact standings and
+respawn on both titles. Academy also passed mounted pilot and release
+checks. Fixtures cover overflow rows and opponent damage panels. Rapid
+bot admission during connection exposed a separate reliable queue overflow.
+
+#### RU10 secondary interfaces (next)
+
+Review pause dialogs, character and saber setup, controls, small Siege
+headings and unresolved menu references (`fonts/reallybigfont`,
+`forcecirclegray`, `sound/misc/nomenu.wav`). Classify simple art and
+remaining native drawing sites before replacing them. The 62-document
+inventory flags 39 distinct literal candidates, 1,259 dynamic image nodes
+and 12 native primitive sites for review. These counts measure leads only.
 
 #### Conversion and drawing boundary
 
