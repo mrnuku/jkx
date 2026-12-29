@@ -80,6 +80,14 @@ out of the playable stage. Pass `--proc-root <profile>/jkx/maps` to audit a
 batch against the staged exports. Every selected map must have its PROC under
 that root. Compare the model sections independently when testing older builds.
 
+To keep the ordinary playable PROC, set `dmap_writeValidationTree 1` before
+running `dmap savePath noAAS shadowOpt 1 jk2/pit` in the isolated profile.
+Single-area maps then write a separate `.nodes` file. Pass it with `--tree`
+for a single replay or use `--tree-root <profile>/jkx/maps` to pick up available
+trees in a batch. Keep each tree with the compile that produced it. The
+validator rejects a different geometry CRC or a PROC with an embedded tree.
+The CRC cannot distinguish compiler revisions of the same geometry.
+
 On the initial survey Pit and Academy Duel2 retained identical model sections.
 Using compiled leaves reduced their inspect counts from 116 to zero and from
 7,750 to seven respectively. This only explains the samples inside solid space.

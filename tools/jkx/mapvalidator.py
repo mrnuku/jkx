@@ -95,6 +95,14 @@ def audit(args, name, job):
             with ZipFile(archive) as pk3, pk3.open(member) as source, bsp.open("xb") as target:
                 shutil.copyfileobj(source, target)
             command = [args.validator, bsp, export, compiled, report]
+            tree = args.tree
+            if args.tree_root:
+                candidate = args.tree_root / (name + ".nodes")
+                if candidate.is_file():
+                    tree = candidate
+            if tree:
+                command[1:1] = ["--tree", tree]
+                row["tree"] = str(tree.resolve())
             if row["receipt"]:
                 command.append(receipt)
             result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=args.timeout)
@@ -195,13 +203,18 @@ def main():
     proc.add_argument("--proc-file", type=Path, help="Replay an earlier compiler result")
     proc.add_argument("--proc-root", type=Path, default=STAGE / "maps",
                       help="Read all compiled inputs from this maps directory, without staged fallback")
+    tree = parser.add_mutually_exclusive_group()
+    tree.add_argument("--tree", type=Path, help="Single-area dmap validation tree from the same compile")
+    tree.add_argument("--tree-root", type=Path, help="Use matching <title>/<map>.nodes files where present")
     parser.add_argument("--receipt", type=Path, help="Override the staged surface receipt for one replay")
     parser.add_argument("maps", nargs="*", help="Catalog IDs such as jk3/yavin1b, default all selected titles")
     args = parser.parse_args()
+    if args.tree_root and not args.tree_root.is_dir():
+        parser.error("--tree-root requires an existing directory")
     bases = {title: base for title, base in (("jk2", args.jk2), ("jk3", args.jk3)) if base}
     if not bases or args.timeout <= 0 or not args.validator.is_file():
         parser.error("Provide --jk2 and/or --jk3, a positive timeout and a built mapvalidator")
-    if (args.map_file or args.proc_file or args.receipt) and len(args.maps) != 1:
+    if (args.map_file or args.proc_file or args.receipt or args.tree) and len(args.maps) != 1:
         parser.error("Replay overrides require one map ID")
     args.output = args.output.resolve()
     if args.output.exists() or not args.output.is_relative_to(ROOT / ".tmp"):

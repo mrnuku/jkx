@@ -55,6 +55,10 @@ resolved: normals.  otherwise adjacent facet shaded surfaces get their
 
 static	idFile	*procFile;
 
+static idCVar
+	dmap_writeValidationTree( "dmap_writeValidationTree", "0", CVAR_TOOL | CVAR_BOOL,
+							  "Write the single-area surface audit tree alongside normal savePath compiler output" );
+
 #define	AREANUM_DIFFERENT	-2
 /*
 =============
@@ -573,7 +577,7 @@ WriteNode_r
 
 ===============
 */
-static void WriteNode_r( node_t *node ) {
+static void WriteNode_r( node_t *node, idFile *output ) {
 	int		child[2];
 	int		i;
 	idPlane	*plane;
@@ -581,7 +585,7 @@ static void WriteNode_r( node_t *node ) {
 	if ( node->planenum == PLANENUM_LEAF ) {
 		// we shouldn't get here unless the entire world
 		// was a single leaf
-		procFile->WriteFloatString( "/* node 0 */ ( 0 0 0 0 ) -1 -1\n" );
+		output->WriteFloatString( "/* node 0 */ ( 0 0 0 0 ) -1 -1\n" );
 		return;
 	}
 
@@ -595,15 +599,15 @@ static void WriteNode_r( node_t *node ) {
 
 	plane = &dmapGlobals.mapPlanes[node->planenum];
 
-	procFile->WriteFloatString( "/* node %i */ ", node->nodeNumber  );
-	Write1DMatrix( procFile, 4, plane->ToFloatPtr() );
-	procFile->WriteFloatString( "%i %i\n", child[0], child[1] );
+	output->WriteFloatString( "/* node %i */ ", node->nodeNumber );
+	Write1DMatrix( output, 4, plane->ToFloatPtr( ) );
+	output->WriteFloatString( "%i %i\n", child[ 0 ], child[ 1 ] );
 
 	if ( child[0] > 0 ) {
-		WriteNode_r( node->children[0] );
+		WriteNode_r( node->children[ 0 ], output );
 	}
 	if ( child[1] > 0 ) {
-		WriteNode_r( node->children[1] );
+		WriteNode_r( node->children[ 1 ], output );
 	}
 }
 
@@ -624,7 +628,7 @@ static int NumberNodes_r( node_t *node, int nextNumber ) {
 WriteOutputNodes
 ====================
 */
-static void WriteOutputNodes( node_t *node ) {
+static void WriteOutputNodes( node_t *node, idFile *output ) {
 	int		numNodes;
 
 	// prune unneeded nodes and count
@@ -632,16 +636,16 @@ static void WriteOutputNodes( node_t *node ) {
 	numNodes = NumberNodes_r( node, 0 );
 
 	// output
-	procFile->WriteFloatString( "nodes { /* numNodes = */ %i\n\n", numNodes );
-	procFile->WriteFloatString( "/* node format is: ( planeVector ) positiveChild negativeChild */\n" );
-	procFile->WriteFloatString( "/* a child number of 0 is an opaque, solid area */\n" );
-	procFile->WriteFloatString( "/* negative child numbers are areas: (-1-child) */\n" );
+	output->WriteFloatString( "nodes { /* numNodes = */ %i\n\n", numNodes );
+	output->WriteFloatString( "/* node format is: ( planeVector ) positiveChild negativeChild */\n" );
+	output->WriteFloatString( "/* a child number of 0 is an opaque, solid area */\n" );
+	output->WriteFloatString( "/* negative child numbers are areas: (-1-child) */\n" );
 
 	if ( numNodes > 0 ) {
-		WriteNode_r( node );
+		WriteNode_r( node, output );
 	}
 
-	procFile->WriteFloatString( "}\n\n" );
+	output->WriteFloatString( "}\n\n" );
 }
 
 /*
@@ -707,9 +711,21 @@ static void WriteOutputEntity( int entityNum ) {
 		WriteOutputPortals( e );
 
 		// output the nodes
-		WriteOutputNodes( e->tree->headnode );
-	} else if ( entityNum == 0 && e->numAreas == 1 && dmapGlobals.validationNodes ) {
-		WriteOutputNodes( e->tree->headnode );
+		WriteOutputNodes( e->tree->headnode, procFile );
+	} else if ( entityNum == 0 && e->numAreas == 1 ) {
+		if ( dmapGlobals.validationNodes ) {
+			WriteOutputNodes( e->tree->headnode, procFile );
+		} else if ( dmap_writeValidationTree.GetBool( ) && DmapCompilerWriteRoot( NULL ) ) {
+			// A survey can publish the ordinary PROC and audit that very
+			// compile without adding runtime nodes or running dmap twice.
+			const idStr	  path = idStr( dmapGlobals.mapFileBase ) + ".nodes";
+			idFile_Memory tree;
+			tree.WriteFloatString( "validationTree 1 %u\n", dmapGlobals.dmapFile->GetGeometryCRC( ) );
+			WriteOutputNodes( e->tree->headnode, &tree );
+			if ( fileSystem->WriteFile( path, tree.GetDataPtr( ), tree.Length( ), "fs_savepath" ) != tree.Length( ) ) {
+				common->Error( "Error writing %s", path.c_str( ) );
+			}
+		}
 	}
 }
 

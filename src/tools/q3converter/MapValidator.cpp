@@ -155,9 +155,29 @@ public:
 		return Take( "}" );
 	}
 
+	unsigned crc = 0;
+
+	bool ReadValidationTree( const char *text ) {
+		cursor = text;
+		unsigned version;
+		unsigned geometry;
+		if ( areas.Num( ) || !Take( "validationTree" ) || !Number( version, 1 ) || version != 1 ||
+			 !Number( geometry, UINT_MAX ) || geometry != crc || !Space( ) || !ReadNodes( ) || !areas.Num( ) ||
+			 Space( ) || !cursor ) {
+			return false;
+		}
+		for ( int i = 0; i < areas.Num( ); ++i ) {
+			for ( int child : areas[ i ].child ) {
+				if ( child < -1 ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 	bool Read( const char *text, int shaderCount, idList<coverageTriangle_t> &targets ) {
 		cursor = text;
-		unsigned crc;
 		if ( !Take( "PROC" ) || !Take( "\"4\"" ) || !Number( crc, UINT_MAX ) )
 			return false;
 		targets.SetGranularity( 16384 );
@@ -447,8 +467,15 @@ int CheckMaterials( const char *map, const char *proc ) {
 int Validate( int argc, char **argv ) {
 	if ( argc == 4 && !strcmp( argv[ 1 ], "--materials" ) )
 		return CheckMaterials( argv[ 2 ], argv[ 3 ] );
+	const char *tree = nullptr;
+	if ( argc > 2 && !strcmp( argv[ 1 ], "--tree" ) ) {
+		tree = argv[ 2 ];
+		argc -= 2;
+		argv += 2;
+	}
 	if ( argc != 5 && argc != 6 ) {
-		fprintf( stderr, "Usage: mapvalidator source.bsp export.map compiled.proc report.tsv [surface-receipt.tsv]\n" );
+		fprintf( stderr, "Usage: mapvalidator [--tree map.nodes] source.bsp export.map compiled.proc report.tsv "
+						 "[surface-receipt.tsv]\n" );
 		fprintf( stderr, "       mapvalidator --materials room.map room.proc\n" );
 		return 2;
 	}
@@ -476,6 +503,9 @@ int Validate( int argc, char **argv ) {
 	if ( !bsp.RecordCount( LUMP_SHADERS ) || !Load( argv[ 3 ], text, 512 << 20 ) ||
 		 !reader.Read( text.Ptr( ), bsp.RecordCount( LUMP_SHADERS ), targets ) )
 		return Fail( "invalid PROC or no world material matches", argv[ 3 ] );
+	text.Clear( );
+	if ( tree && ( !Load( tree, text, 256 << 20 ) || !reader.ReadValidationTree( text.Ptr( ) ) ) )
+		return Fail( "invalid or mismatched single-area tree", tree );
 	text.Clear( );
 	mapCoverage_t coverage;
 	if ( !reader.areas.Num( ) && !SourceAreas( bsp, reader.areas ) )
