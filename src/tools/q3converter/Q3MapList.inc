@@ -26,6 +26,7 @@
 { "jk2/doom_comm", "maps/doom_comm.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk2/doom_detention", "maps/doom_detention.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk2/doom_shields", "maps/doom_shields.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk2/kejim_base", "maps/kejim_base.bsp", "sp", "base", "grouped", "experimental", false },
 { "jk2/ns_hideout", "maps/ns_hideout.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk2/ns_starpad", "maps/ns_starpad.bsp", "sp", "brush_world", "retail", "experimental", false },
 { "jk2/ns_streets", "maps/ns_streets.bsp", "sp", "brush_world", "retail", "experimental", false },
@@ -64,6 +65,7 @@
 { "jk3/t1_inter", "maps/t1_inter.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t1_rail", "maps/t1_rail.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t1_surprise", "maps/t1_surprise.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk3/t2_dpred", "maps/t2_dpred.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t2_rogue", "maps/t2_rogue.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t2_trip", "maps/t2_trip.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t2_wedge", "maps/t2_wedge.bsp", "sp", "brush_world", "grouped", "experimental", false },
@@ -76,6 +78,7 @@
 { "jk3/yavin2", "maps/yavin2.bsp", "sp", "brush_world", "grouped", "experimental", false },
 
 { "jk3/ctf1", "maps/mp/ctf1.bsp", "ctf,tdm", "arena", "grouped", "experimental", false },
+{ "jk3/ctf2", "maps/mp/ctf2.bsp", "ctf,tdm", "arena", "grouped", "experimental", false },
 { "jk3/ctf4", "maps/mp/ctf4.bsp", "ctf,tdm", "arena", "grouped", "experimental", false },
 { "jk3/ctf5", "maps/mp/ctf5.bsp", "ctf,tdm", "arena", "grouped", "experimental", false },
 { "jk3/duel1", "maps/mp/duel1.bsp", "duel", "arena", "grouped", "experimental", false },
@@ -96,9 +99,8 @@
 { "jk3/siege_korriban", "maps/mp/siege_korriban.bsp", "siege", "arena", "grouped", "experimental", false },
 
 // Leaking brush worlds. See docs/dev/jkx-map-survey.md and the matching
-// .install/jkx/maps/<title>/<stem>.lin. Kejim Base keeps its campaign recipe.
+// .install/jkx/maps/<title>/<stem>.lin.
 { "jk2/artus_detention", "maps/artus_detention.bsp", "sp", "brush_world", "retail", "development", false },
-{ "jk2/kejim_base", "maps/kejim_base.bsp", "sp", "base", "grouped", "development", false },
 { "jk2/yavin_courtyard", "maps/yavin_courtyard.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk2/yavin_temple", "maps/yavin_temple.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk2/yavin_trial", "maps/yavin_trial.bsp", "sp", "brush_world", "grouped", "development", false },
@@ -109,14 +111,12 @@
 
 { "jk3/hoth3", "maps/hoth3.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk3/t1_sour", "maps/t1_sour.bsp", "sp", "brush_world", "grouped", "development", false },
-{ "jk3/t2_dpred", "maps/t2_dpred.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk3/t2_rancor", "maps/t2_rancor.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk3/t3_rift", "maps/t3_rift.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk3/t3_stamp", "maps/t3_stamp.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk3/vjun2", "maps/vjun2.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk3/vjun3", "maps/vjun3.bsp", "sp", "brush_world", "grouped", "development", false },
 
-{ "jk3/ctf2", "maps/mp/ctf2.bsp", "ctf,tdm", "arena", "grouped", "development", false },
 { "jk3/ctf3", "maps/mp/ctf3.bsp", "ctf,tdm", "arena", "grouped", "development", false },
 { "jk3/ffa1", "maps/mp/ffa1.bsp", "ffa,tdm", "arena", "grouped", "development", false },
 { "jk3/ffa3", "maps/mp/ffa3.bsp", "ffa,tdm", "arena", "grouped", "development", false },
