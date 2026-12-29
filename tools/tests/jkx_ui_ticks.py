@@ -1,0 +1,68 @@
+# Copyright (C) 2026 JKX
+"""Verify the retained CG_LoadBar geometry and progress contract without a game install."""
+import math
+import operator
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tools/jkx/ui"), str(ROOT / "tools/ui")]
+import build_retained_screens as ui
+from ticks import loading_bar, loading_stage, tick_width
+
+
+def evaluate(expr, value):
+    if not isinstance(expr, dict):
+        return expr
+    if expr == {"state": "progress"}:
+        return value
+    ops = {"+": operator.add, "*": operator.mul, ">": operator.gt, "floor": math.floor,
+           "select": lambda test, a, b: a if test else b, "clamp": lambda v, lo, hi: min(hi, max(lo, v))}
+    return ops[expr["op"]](*(evaluate(arg, value) for arg in expr["args"]))
+
+
+class LoadTicks(unittest.TestCase):
+    def test_retail_stages(self):
+        for variant, top in (("jk2sp", 448), ("jk2mp", 448), ("jk3sp", 443), ("jk3mp", 448)):
+            for scale in (1, 1.5):
+                with self.subTest(variant=variant, scale=scale):
+                    doc = ui.Document("test")
+                    bar = loading_bar(doc, "meter", {"state": "progress"}, variant, scale=scale)
+                    props = bar["properties"]
+                    self.assertEqual([props[p]["value"] / scale for p in ("left", "top", "width", "height")],
+                                     [112, top, 416, 32])
+                    self.assertEqual(props["overflow"], ui.keyword("hidden"))
+                    rail, left, fill, right = bar["children"]
+                    for child in (rail, left, fill, right):
+                        self.assertEqual(child["type"], "vector")
+                        self.assertEqual(child["paths"][0]["blend"], "additive")
+                    for child in (left, fill, right):
+                        self.assertEqual(child["properties"]["top"], ui.length(12 * scale))
+                        self.assertEqual(child["properties"]["height"], ui.length(8 * scale))
+                    self.assertEqual(left["properties"]["left"], ui.length(20 * scale))
+                    self.assertEqual(fill["properties"]["left"], ui.length(28 * scale))
+                    for cap in (left, right):
+                        self.assertEqual(cap["properties"]["width"], ui.length(8 * scale))
+                    def edges(cap):
+                        stops = cap["mask"]["paths"][0]["fill"]["stops"]
+                        return [(stop["at"], stop["color"]["value"][3]) for stop in stops]
+                    self.assertEqual(edges(left), [(1 - x, a) for x, a in reversed(edges(right))])
+                    for stage in range(-1, 11):
+                        state = {(b["node"], b["property"]): evaluate(b["value"], stage) for b in doc.bindings}
+                        width = min(9, max(0, stage)) * 40
+                        self.assertEqual(state["meter-fill", "width"], scale * width)
+                        self.assertEqual(state["meter-fill", "display"], "block" if width else "none")
+                        self.assertEqual(state["meter-end", "left"], scale * (28 + width))
+
+    def test_fraction_adapter(self):
+        stage = loading_stage({"state": "progress"})
+        for value, expected in ((-1, 0), (0, 0), (.11, 0), (1 / 9, 1), (.5, 4), (.999, 8), (1, 9), (2, 9)):
+            self.assertEqual(evaluate(stage, value), expected)
+        self.assertEqual(evaluate(tick_width(stage, 3, 5), 1), 15)
+        with self.assertRaises(ValueError):
+            tick_width(stage, 0, 5)
+
+
+if __name__ == "__main__":
+    unittest.main()
