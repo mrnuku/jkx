@@ -254,6 +254,36 @@ class LoadTicks(unittest.TestCase):
                         self.assertEqual(state["meter-fill", "display"], "block" if width else "none")
                         self.assertEqual(state["meter-end", "left"], scale * (28 + width))
 
+    def test_shipped_loading_sequence(self):
+        import academy_loading
+        import arena_loading
+        import outcast_loading
+
+        # Test the consumers too. The fill and the moving cap must use
+        # the same completed stage, including when a second load starts.
+        for variant, owner in (("jk2sp", outcast_loading), ("jk3sp", academy_loading),
+                               ("jk2mp", arena_loading), ("jk3mp", arena_loading)):
+            page = owner.document()
+            fields = {b["id"]: b["value"] for b in page["bindings"]}
+            state = {key: spec["initial"] for key, spec in page["state"].items()}
+            self.assertEqual(state["map_loading"], 0)
+            if variant.endswith("mp"):
+                state["jk.academy"] = variant == "jk3mp"
+                self.assertNotIn("continue.show", fields)
+            samples = [(0, 0), *((i / 9, i) for i in range(1, 9)), (.999, 8), (1, 9), (0, 0)]
+            for fraction, ticks in samples:
+                with self.subTest(variant=variant, fraction=fraction):
+                    state["map_loading"] = fraction
+                    self.assertEqual(evaluate(fields["loading.width"], state), ticks * 60)
+                    self.assertEqual(evaluate(fields["loading.end"], state), 42 + ticks * 60)
+                    self.assertEqual(evaluate(fields["loading.show"], state), "block" if ticks else "none")
+            if variant.endswith("sp"):
+                for waiting in (False, True, False):
+                    state["classic_continue"] = waiting
+                    self.assertEqual(evaluate(fields["continue.show"], state), "block" if waiting else "none")
+                    if variant == "jk3sp":
+                        self.assertEqual(evaluate(fields["progress.show"], state), "none" if waiting else "block")
+
     def test_fraction_adapter(self):
         stage = loading_stage({"state": "progress"})
         for value, expected in ((-1, 0), (0, 0), (.11, 0), (1 / 9, 1), (.5, 4), (.999, 8), (1, 9), (2, 9)):

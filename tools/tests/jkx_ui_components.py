@@ -32,11 +32,27 @@ def sample(variant):
     ]))
 
 
+def exercise_loads(benchmark):
+    # Drive the actual documents through a restart as well as a load.
+    # An interior value in each tick avoids rounding on serialized boundaries.
+    stages = [0, *((n + .5) / 9 for n in range(1, 9)), 1, 0]
+    for owner in ("outcast", "academy", "arena"):
+        path = ROOT / "content/jkx/guis/menu" / f"{owner}_loading.rui"
+        for previous, current in zip(stages, stages[1:]):
+            result = subprocess.run([benchmark, "--state", path.name, "map_loading", str(previous),
+                                     str(current), "6"], cwd=path.parent, check=True, stdout=subprocess.PIPE, text=True)
+            metrics = json.loads(result.stdout)
+            if metrics["frames"] != 6 or not metrics["draw_calls_p50"]:
+                raise RuntimeError(f"No loading panel for {owner} at {previous} -> {current}")
+        print(f"{owner} loading panel rendered all nine steps and reset")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--benchmark", type=Path, default=ROOT / "builddir" /
                         ("openq4-retained-ui-benchmark" + (".exe" if sys.platform == "win32" else "")))
     args = parser.parse_args()
+    exercise_loads(args.benchmark.resolve())
     (ROOT / ".tmp").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / ".tmp") as work:
         for variant in ("jk2sp", "jk2mp", "jk3sp", "jk3mp"):
