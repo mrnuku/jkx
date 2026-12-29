@@ -488,6 +488,59 @@ static void MaskedModelFixtures( ) {
 	Check( mask && strstr( mask, "blend add" ), "fin glow no longer follows the skin" );
 }
 
+static void AdditiveModelFixture( ) {
+	const unsigned char	 authored[] = "models/test/lamp {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+									  "{ map lamp blendFunc GL_ONE GL_ONE rgbGen lightingDiffuse }\n"
+									  "{ map halo blendFunc add tcMod rotate 5 tcMod scroll 0.5 0 }\n"
+									  "{ map glow blendFunc add tcMod scale 3 3 tcMod scroll 0 0.25 }\n}\n";
+	const char			*images[]	= { "textures/test/lamp.jpg", "textures/test/halo.jpg", "textures/test/glow.jpg" };
+	assetSet_t			 assets;
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	materialFile_t		 file;
+	settings.modelAssets = &assets;
+	Check( source.Open( authored, sizeof( authored ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages.Num( ) == 3 && plan.translucent && plan.noShadows && !plan.nativeSpecular &&
+			   plan.stages[ 0 ].diffuse && !plan.stages[ 1 ].diffuse && !plan.stages[ 2 ].diffuse &&
+			   plan.stages[ 1 ].modifierCount == 2 && plan.stages[ 2 ].modifierCount == 2 &&
+			   WriteMaterial( source, plan, "models/test/lamp", images, 3, file, settings, diagnostic ),
+		   "additive model lost its lit base or animated overlays" );
+	file.bytes.Append( 0 );
+	const char *base = strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), "blend diffusemap" );
+	const char *halo = base ? strstr( base, "blend add" ) : NULL;
+	Check( halo && strstr( halo + 1, "blend add" ) && strstr( halo, "rotate " ),
+		   "lit model pass must precede both additive overlays" );
+	const unsigned char panels[] =
+		"models/test/fin {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{ map ring blendFunc GL_ONE GL_ZERO tcMod scroll 0 -2 tcMod rotate -25 }\n"
+		"{ map ring blendFunc add tcMod scroll 0 2 tcMod rotate 25 }\n"
+		"{ map models/test/fin blendFunc blend rgbGen lightingDiffuse }\n"
+		"{ map glow blendFunc add rgbGen wave square 0 1 0 0.25 }\n}\n"
+		"models/test/console {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{ map screen blendFunc GL_ONE GL_ZERO rgbGen wave inversesawtooth 0 1 0 0.5 tcMod scale 3.85 4.5 }\n"
+		"{ map models/test/console blendFunc blend rgbGen lightingDiffuse }\n"
+		"{ map lamp blendFunc add }\n"
+		"{ map lamp2 blendFunc add detail rgbGen wave sin 0 1 0 1 }\n"
+		"{ map lamp3 blendFunc add detail rgbGen wave square 0 1 0 2 }\n}\n"
+		"models/test/other {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{ map screen blendFunc GL_ONE GL_ZERO }\n"
+		"{ map models/test/other blendFunc blend rgbGen lightingDiffuse }\n"
+		"{ map mask blendFunc filter }\n}\n";
+	Check( source.Open( panels, sizeof( panels ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages.Num( ) == 4 && !plan.translucent && !plan.stages[ 0 ].diffuse &&
+			   plan.stages[ 2 ].blend == MATERIAL_ALPHA && !plan.stages[ 2 ].depthWrite &&
+			   plan.stages[ 3 ].blend == MATERIAL_ADD && plan.stages[ 3 ].rgbWave.values[ 3 ] == 0.25f,
+		   "fin alpha overlay lost its animated backing or following glow" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.stages.Num( ) == 5 && !plan.translucent &&
+			   plan.stages[ 1 ].blend == MATERIAL_ALPHA && !plan.stages[ 1 ].depthWrite && plan.stages[ 3 ].detail &&
+			   plan.stages[ 4 ].detail && plan.stages[ 4 ].rgbWave.values[ 3 ] == 2,
+		   "console alpha overlay lost its independent detail lights" );
+	Check( !PlanMaterial( source, 2, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
+		   "non-additive stage after model overlay accepted as a glow" );
+}
+
 static void AuthoredGlowFixtures( ) {
 	const char authored[] =
 		"textures/kejim/stars_scroll {\nq3map_nolightmap\n"
@@ -720,6 +773,7 @@ static void GeneratedProfileFixture( ) {
 #include "Q3DefaultImageTest.inl"
 
 int MaterialFixtures( ) {
+	AdditiveModelFixture( );
 	TestAcademyDefaultImage( );
 	GeneratedProfileFixture( );
 	{
@@ -1339,8 +1393,9 @@ int MaterialFixtures( ) {
 		"textures/overflow {{map a.tga tcMod scale 1 1 tcMod scale 1 1 tcMod scale 1 1 tcMod scale 1 1 tcMod scale 1 "
 		"1}}\n"
 		"textures/bad {{map a.tga tcMod scroll nan 0}}\n"
-		"textures/unknown {{map a.tga tcMod transform 1 0 0 1 0 0}}\n"
-		"textures/badhint {\nq3map_tesssize -1\n{map a.tga}\n}";
+		"textures/shear {{map a.tga tcMod transform 1 0.5 0 1 0 0}}\n"
+		"textures/badhint {\nq3map_tesssize -1\n{map a.tga}\n}\n"
+		"textures/offset {{map a.tga tcMod transform 1 0 0 1 0.25 -0.5}}\n";
 	Check( source.Open( motions, sizeof( motions ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
 			   plan.sourceTessellationSize == 64 && plan.stages[ 0 ].modifierCount == 4 &&
 			   plan.stages[ 0 ].modifiers[ 0 ].kind == materialStage_t::UV_SCROLL &&
@@ -1361,6 +1416,14 @@ int MaterialFixtures( ) {
 		Check( !PlanMaterial( source, i, settings, plan, diagnostic ) && !plan.valid,
 			   "UV bound, invalid scalar, unsupported modifier or bad hint accepted" );
 	}
+	materialFile_t offset;
+	Check( PlanMaterial( source, 5, settings, plan, diagnostic ) && plan.stages[ 0 ].modifierCount == 1 &&
+			   plan.stages[ 0 ].modifiers[ 0 ].kind == materialStage_t::UV_TRANSLATE &&
+			   WriteMaterial( source, plan, "textures/test/offset", images, 2, offset, settings, diagnostic ),
+		   "identity UV transform with a fixed offset rejected" );
+	offset.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( offset.bytes.Ptr( ) ), "translate 0.25, -0.5" ) != NULL,
+		   "fixed UV transform changed its offset or gained time dependence" );
 	const unsigned char stretching[] = "textures/stretch {{map a.tga tcMod stretch sin 0 .2 0 .3}}\n"
 									   "textures/unsupported {{map a.tga tcMod stretch unsupported 1 1 0 1}}\n"
 									   "textures/malformed {{map a.tga tcMod stretch sin 1 1 0}}\n"
@@ -2199,6 +2262,29 @@ static int Length( const char *path ) {
 	const long length = sought ? ftell( file ) : -1;
 	fclose( file );
 	return length >= 0 && uint64_t( length ) <= 0x7fffffffu ? int( length ) : 0;
+}
+
+int ModelBackingFixture( const char *base, const char *overridePath ) {
+	const unsigned char authored[] =
+		"models/test/pod {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+		"{ map textures/shield alphaFunc GE128 blendFunc GL_ONE GL_ZERO rgbGen identity tcMod stretch sin 1.65 -1 0 3 "
+		"}\n"
+		"{ map models/test/pod blendFunc GL_ONE GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse }\n}\n";
+	assetSet_t			 assets;
+	shaderView_t		 source;
+	materialPlan_t		 plan;
+	materialSettings_t	 settings;
+	materialDiagnostic_t diagnostic;
+	settings.modelAssets = &assets;
+	Check( assets.Add( base, Length( base ) ) && source.Open( authored, sizeof( authored ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages.Num( ) == 2 && !plan.translucent &&
+			   !plan.stages[ 0 ].diffuse && plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_GE128 &&
+			   plan.stages[ 1 ].destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA,
+		   "JPEG with passing alpha test lost its premultiplied overlay" );
+	Check( assets.Add( overridePath, Length( overridePath ) ) &&
+			   !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
+		   "a TGA override was incorrectly treated as opaque" );
+	return failures ? 1 : 0;
 }
 
 int AssetFixture( const char *first, const char *second, const char *image ) {

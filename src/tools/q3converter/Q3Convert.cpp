@@ -261,6 +261,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	settings.actorImages = actorFill || !idStr::Icmpn( stem, "mpbot_", 6 ) || !idStr::Icmpn( stem, "kyle_mp_", 8 );
 	settings.entityModeFrames			   = entityModeFrames;
 	settings.entityShaderClock			   = compiledShader != NULL || staticModel;
+	settings.modelAssets				   = staticModel ? &assets : NULL;
 	settings.vertexAlphaIsOpaque		   = vertexAlphaIsOpaque;
 	settings.vertexColorIsWhite			   = vertexColorIsWhite;
 	settings.boundWorldMirror			   = boundWorldMirror;

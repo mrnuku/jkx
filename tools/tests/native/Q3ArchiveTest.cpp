@@ -7,6 +7,7 @@
 using namespace q3converter;
 
 int MaterialFixtures( );
+int ModelBackingFixture( const char *base, const char *overridePath );
 int AssetFixture( const char *first, const char *second, const char *image );
 int LibraryFixture( int argc, char **argv );
 
@@ -155,6 +156,9 @@ int main( int argc, char **argv ) {
 	}
 	if ( argc == 2 && strcmp( argv[ 1 ], "--materials" ) == 0 ) {
 		return MaterialFixtures( );
+	}
+	if ( argc == 4 && strcmp( argv[ 1 ], "--model-backing" ) == 0 ) {
+		return ModelBackingFixture( argv[ 2 ], argv[ 3 ] );
 	}
 	if ( argc == 5 && strcmp( argv[ 1 ], "--assets" ) == 0 ) {
 		return AssetFixture( argv[ 2 ], argv[ 3 ], argv[ 4 ] );

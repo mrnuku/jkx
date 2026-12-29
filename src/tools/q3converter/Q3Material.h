@@ -7,6 +7,8 @@
 class idFile;
 
 namespace q3converter {
+class assetSet_t;
+
 enum materialError_t {
 	MATERIAL_OK,
 	MATERIAL_BAD_SOURCE,
@@ -236,6 +238,7 @@ struct materialDiagnostic_t {
 };
 
 struct materialSettings_t {
+	const assetSet_t *modelAssets = NULL;
 	// Generated tint passes stay with the clothing material even when
 	// the unmodified editor image belongs to a retail media pack.
 	const char	 *tintLayerSource = NULL;

@@ -3,6 +3,7 @@
 #include "../../idlib/math/Math.h" // IWYU pragma: keep (Random.h prerequisite)
 #include "../../idlib/math/Random.h"
 #include "Q3Archive.h"
+#include "Q3Assets.h"
 
 namespace q3converter {
 namespace {
@@ -236,6 +237,20 @@ static bool VideoPath( const char *path, char ( &normalized )[ 512 ], bool sourc
 	}
 	memcpy( normalized + strlen( normalized ), ".roq", sizeof( ".roq" ) );
 	return true;
+}
+
+static bool OpaqueModelBacking( const materialStage_t &stage, const assetSet_t *assets ) {
+	if ( stage.alphaTest == MATERIAL_ALPHA_NONE ) {
+		return true;
+	}
+	// JPEG samples have alpha 1. Keep the GE128 test in the native pass,
+	// but accept an overlay only if the winning image cannot cut holes.
+	assetReference_t image;
+	return assets && stage.alphaTest == MATERIAL_ALPHA_GE128 && !stage.video && !stage.animated &&
+		   stage.frameCount == 1 && !stage.constantAlpha && stage.alphaWave.kind == materialWave_t::NONE &&
+		   !stage.vertexColor && !stage.inverseVertexColor && !stage.sourceAlphaSpecular &&
+		   stage.portalFadeDistance == 0.0f && assets->Image( stage.image, image ) && strlen( image.name ) > 4 &&
+		   strcmp( image.name + strlen( image.name ) - 4, ".jpg" ) == 0;
 }
 
 static bool AdditiveBackingLayers( const materialPlan_t &plan, int kept ) {
@@ -1337,6 +1352,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 								source.Equal( record->nameToken, "models/map_objects/kejim/generator" );
 	int	 kept			= 0;
 	bool opaqueLightmap = false;
+	bool additiveTail	= false;
 	for ( int i = record->firstStage; i < record->firstStage + record->stageCount; ++i ) {
 		materialStage_t stage;
 		const bool		blendCandidate = projected && settings.brushBlendWeights && kept == 1 &&
@@ -1347,6 +1363,11 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 					 blendCandidate ? &plan.terrainBlend : NULL ) ) {
 			plan.stages.Clear( );
 			return false;
+		}
+		if ( additiveTail && stage.blend != MATERIAL_ADD ) {
+			plan.stages.Clear( );
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
+						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
 		}
 		// Projected vertex-lit terrain stores the layer weight in alpha. The native
 		// terrain mesh copies that weight to RGB so both layers can use Q4 lighting.
@@ -1754,8 +1775,15 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			const bool opaqueBase = stage.blend == MATERIAL_OPAQUE ||
 									( stage.blend == MATERIAL_FILTER && opaqueLightmap ) ||
 									stage.alphaTest != MATERIAL_ALPHA_NONE;
-			stage.diffuse		 = opaqueBase && !replaceLitBase;
-			plan.nativeSpecular	 = plan.nativeSpecular || stage.diffuse;
+			// A translucent Q4 diffuse interaction already adds light with ONE, ONE
+			// and leaves depth unchanged. Keep later glow layers independent and
+			// avoid adding a specular highlight to this lightingDiffuse pass.
+			const bool additiveDiffuse =
+				settings.modelAssets && plan.sourceNoLightmap && plan.sourceOnlyVertexLighting &&
+				stage.sourceLightingDiffuse && stage.blend == MATERIAL_ADD && !stage.glow && !stage.depthWrite &&
+				stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.video && !stage.animated && !stage.environment;
+			stage.diffuse		 = ( opaqueBase && !replaceLitBase ) || additiveDiffuse;
+			plan.nativeSpecular	 = plan.nativeSpecular || ( stage.diffuse && !additiveDiffuse );
 			plan.translucent	 = !opaqueBase;
 			plan.noShadows	 = plan.translucent;
 		}
@@ -1793,17 +1821,22 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		const bool premultipliedSkin = stage.sourceFactor == FACTOR_ONE &&
 									   stage.destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA &&
 									   source.Equal( record->nameToken, stage.image );
-		// The depth-writing skin may precede an additional glow pass. The
-		// opaque backing has already established the depth for both layers.
-		const bool depthWritingOverlay =
-			stage.depthWrite && stage.blend == MATERIAL_ALPHA && source.Equal( record->nameToken, stage.image );
+		// Raven's ParseStage restores depth writes on ONE, ZERO. The opaque
+		// backing already wrote depth, so the skin can blend without writing
+		// depth again before the additive lights on a model.
+		const bool modelOverlay = stage.blend == MATERIAL_ALPHA && source.Equal( record->nameToken, stage.image );
+		const bool depthWritingOverlay = modelOverlay && stage.depthWrite;
+		const bool finalStage		   = i == record->firstStage + record->stageCount - 1;
 		const bool vertexLitAlphaOverlay =
-			kept > 0 && ( i == record->firstStage + record->stageCount - 1 || depthWritingOverlay ) &&
+			kept > 0 && ( finalStage || depthWritingOverlay || ( settings.modelAssets && modelOverlay ) ) &&
 			plan.sourceNoLightmap && ( plan.sourceOnlyVertexLighting || scrollingBase ) && !plan.sourceSprite &&
 			stage.sourceLightingDiffuse && ( stage.blend == MATERIAL_ALPHA || premultipliedSkin ) &&
 			plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !plan.stages[ 0 ].sourceLightingDiffuse &&
-			plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_NONE && !plan.stages[ 0 ].depthWrite &&
+			OpaqueModelBacking( plan.stages[ 0 ], settings.modelAssets ) && !plan.stages[ 0 ].depthWrite &&
 			AdditiveBackingLayers( plan, kept );
+		if ( vertexLitAlphaOverlay && !finalStage && !depthWritingOverlay ) {
+			additiveTail = true;
+		}
 		const bool vertexLitCutoutOverlay =
 			kept > 0 && i == record->firstStage + record->stageCount - 1 && plan.sourceNoLightmap &&
 			plan.sourceOnlyVertexLighting && !plan.sourceSprite && stage.sourceLightingDiffuse &&

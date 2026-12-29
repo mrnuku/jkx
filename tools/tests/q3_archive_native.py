@@ -74,6 +74,15 @@ class ArchiveTests(unittest.TestCase):
         self.assertIs(json.loads(child.stdout)["builtin"], True)
         self.assertEqual((self.path.read_bytes(), second.read_bytes()), original)
 
+    def test_model_backing_alpha_follows_winning_image(self):
+        self.write_zip([("textures/shield.jpg", b"opaque")])
+        override = self.path.with_name("override.pk3")
+        with zipfile.ZipFile(override, "w") as archive:
+            archive.writestr("textures/shield.tga", b"potential cutout")
+        child = subprocess.run([str(READER), "--model-backing", str(self.path), str(override)],
+                               capture_output=True, text=True, timeout=20)
+        self.assertEqual(child.returncode, 0, child.stdout + child.stderr)
+
     def test_duplicates_and_directory_entries(self):
         self.write_zip([("textures/", b""), ("Textures/Lamp.TGA", b"first"),
                         ("textures/lamp.tga", b"last"), ("textures/empty.tga", b"")])
