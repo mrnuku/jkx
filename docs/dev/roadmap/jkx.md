@@ -2807,9 +2807,17 @@ respawn on both titles. Academy also passed mounted pilot and release
 checks. Fixtures cover overflow rows and opponent damage panels. Rapid
 bot admission during connection exposed a separate reliable queue overflow.
 
-#### RU10 secondary interfaces (next)
+#### RU10 secondary interfaces (in progress)
 
-Review pause dialogs, character and saber setup, controls, small Siege
+[Pause and controls](../jkx-presentation-source-inventory.md#ru10-pause-and-controls)
+now share a retained label pass across all four variants. Two-client
+Vulkan checks covered both arena strips, settings, vote and team dialogs,
+local timer suppression and return to gameplay. Next migrate player and
+saber setup around the live previews, including edit fields, descriptions
+and selection overlays. Check credits, touch layouts and the inventory
+gate before closing RU10.
+
+Review remaining dialog artwork, small Siege
 headings and unresolved menu references (`fonts/reallybigfont`,
 `forcecirclegray`, `sound/misc/nomenu.wav`). Classify simple art and
 remaining native drawing sites before replacing them. The 62-document

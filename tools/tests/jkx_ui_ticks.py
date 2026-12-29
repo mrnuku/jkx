@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/jkx/ui"), str(ROOT / "tools/ui")]
 import build_retained_screens as ui
-from jkx_controls import siege_document
+from jkx_controls import controls_document, siege_document
 import status_center
 import status_chat
 import status_damage
@@ -43,6 +43,17 @@ def evaluate(expr, value):
 
 
 class MatchPanels(unittest.TestCase):
+    def test_pause_shadow_tracks_size_and_focus(self):
+        bindings = {b["id"]: b["value"] for b in controls_document()["bindings"]}
+        for role in ("pause0", "pause7", "pause11"):
+            key = "label." + role
+            shadow = "campaign-" + role + "-shadow"
+            for size, offset in ((16, 1), (24, 2)):
+                state = {key + ".size": size, key + ".y": 2, key + ".ink3": .65}
+                self.assertAlmostEqual(evaluate(bindings[shadow + ".top"], state), (2 + offset) * 100 / 480)
+                self.assertEqual(evaluate(bindings[shadow + ".ink"][3], state), .65)
+                self.assertEqual(bindings[shadow + ".text"], bindings["campaign-" + role + ".text"])
+
     def test_rank_gap_clears_network_graph(self):
         fields = {b["id"]: b["value"] for b in status_standings.document()["bindings"]}
         for scale in (.5, 1, 1.5, 2):

@@ -10380,3 +10380,37 @@ during lift and landing. The client received the health change from
 1498 to 1496 and returned to the ordinary HUD on release. The requested
 1280x720 window produced a 1290x752 swapchain. Opponent panels, damage
 region colors and shield opacity were checked by fixture only.
+
+## RU10 pause and controls
+
+The campaign and arena pages now publish labels in one pass through
+`jkx::DrawControls` and the retained controls document. The popup branches
+follow the converted item order. The vote list indexes its visible rows
+relative to the first proposal. Rules distinguish the move list from
+descriptions and replace labels when the section changes. Focus, availability,
+scroll position, server values, key capture and commands keep their original
+owners. The document reserves value columns only for multi itemDefs to
+stay within the native 4096-state limit.
+
+Both retail arena toolbars request text style 3. Follow the shadow flag
+from Text_Paint to RE_Font_DrawString, including the rounded 7.5% point
+offset and the foreground alpha. Keep Academy campaign's first four
+plain buttons. The setup fixture checks the four converted definitions,
+including 72 arena popup rows and 228 bindings. The isolated Outcast
+profile supplied no keys for several weapon slots, so the existing key
+capture code supplied its unbound marker.
+
+Staged Release module `0440cf5009cf` matched the linked DLL. Two Vulkan
+clients on each of FFA Raven and FFA2 showed Setup, About, Join, Controls,
+Vote, Call Vote and Leave. The host could restart while the guest could
+not. Classic input capture now suppresses the upper-right stack locally,
+including the clock which previously obscured Exit. Both hosts and guests
+returned to active gameplay with normal standings. Academy's centered
+version line uses the authored baseline instead of shrinking into the
+remaining six units. These checks preceded the toolbar shadow pass.
+
+Final package `d4cbd18dba0e` matched the staged archive. Outcast repeated
+the two-client pause sequence with shadowed toolbar labels. The ceiling
+light was in a different position in this run. Check the same bright
+backdrop in both games at RU11. The fixture checks shadow offset, text
+and alpha for the standard and Siege buttons.

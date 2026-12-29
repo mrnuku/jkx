@@ -147,12 +147,12 @@ def _control_roles():
     yield from (f"ruleLine{i}" for i in range(16))
 
 
-def _campaign_labels(doc, roles=None):
+def _campaign_labels(doc, roles=None, *, shadow=False):
     """Converted itemDef positions are in the same 640x480 space as the hit boxes."""
     layers = []
     for role in _control_roles() if roles is None else roles:
         key = "label." + role
-        name = "campaign-" + role
+        name = "campaign-" + role + ("-shadow" if shadow else "")
         props = {**ui.typeface("lowpixel", 24, 24, [1, 1, 1, 1]),
                  "position": ui.keyword("absolute"), "display": ui.keyword("none"),
                  "text-align": ui.keyword("left"), "white-space": ui.keyword("nowrap"),
@@ -163,14 +163,20 @@ def _campaign_labels(doc, roles=None):
         align = S(doc.number(key + ".align"))
         x, y, width = (S(doc.number(key + "." + part)) for part in ("x", "y", "width"))
         left = op("-", x, sel(op("==", align, 1), op("*", .5, width), sel(op("==", align, 2), width, 0)))
+        size = S(doc.number(key + ".size", 16))
+        if shadow:
+            # RE_Font_DrawString rounds the shadow offset in virtual units.
+            offset = op("floor", op("+", .5, op("*", .075, size)))
+            left, y = op("+", left, offset), op("+", y, offset)
         for prop, value, extent in (("left", left, 640), ("top", y, 480), ("width", width, 640)):
             props[prop] = ui.length(0, "%")
             doc.bind(name + "." + prop, name, prop, op("*", 100 / extent, value))
         for prop in ("font-size", "line-height"):
-            doc.bind(name + "." + prop, name, prop, op("*", 1.5, S(doc.number(key + ".size", 16))))
+            doc.bind(name + "." + prop, name, prop, op("*", 1.5, size))
         doc.bind(name + ".align", name, "text-align",
                  sel(op("==", align, 1), "center", sel(op("==", align, 2), "right", "left")))
-        doc.bind(name + ".ink", name, "color", [S(doc.number(f"{key}.ink{n}", 1)) for n in range(4)])
+        ink = [S(doc.number(f"{key}.ink{n}", 1)) for n in range(4)]
+        doc.bind(name + ".ink", name, "color", [.15, .15, .15, ink[3]] if shadow else ink)
         doc.bind(name + ".text", name, "text", text)
         layers.append(ui.label(name, "#str_230007", props))
     return layers
@@ -749,7 +755,12 @@ def controls_document() -> dict:
                     show=S(doc.boolean("driverHover"))),
         ])
 
-    groups.append(ui.group("control-labels", ui.FULL, _campaign_labels(doc)))
+    # Academy SP keeps plain labels on its first four toolbar buttons.
+    labels = _campaign_labels(doc)
+    section("strip-shadows", OR(multiplayer, NOT(academy)),
+            _campaign_labels(doc, (f"pause{i}" for i in range(4)), shadow=True))
+    groups.append(ui.group("control-labels", ui.FULL,
+                           _campaign_labels(doc, (f"pause{i}" for i in range(4, 12)), shadow=True) + labels))
     doc.on("onInit", *doc.joins)
     return doc.build(ui.group("controls-root", ui.FULL, groups))
 

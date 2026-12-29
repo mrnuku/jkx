@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Multiplayer pause menus now keep Exit clear of the match timer. Toolbar labels cast shadows against bright scenery, and Academy’s server version is easier to read.
+
 - Outcast keeps the score difference above the network graph when you enable the lagometer.
 
 - Spectator labels fit the scoreboard without crowding the ping column. Korriban now shows location names and wraps mission objectives and class descriptions.
