@@ -2853,7 +2853,10 @@ and [initialization](../jkx-presentation-source-inventory.md#startup-and-sound-l
 passed. [Round results and muted wipe](../jkx-presentation-source-inventory.md#ru11-siege-round-and-audio)
 passed on Korriban, Kejim and Yavin. The two remaining
 [unlinked menus](../jkx-presentation-source-inventory.md#ru11-menu-ownership-audit)
-are console-only team orders. Check projected feedback, damage and loading timing.
+are console-only team orders. [Loading, damage and credits](../jkx-presentation-source-inventory.md#ru11-progress-projected-feedback-and-credits)
+cover all four loading routes, both SP locks, Academy vehicle panels
+and automatic credit return. Check live duel panels and creation routes
+against the existing handler and layout tests before closure.
 Live package transfer requires engine HTTP support and a packed arena.
 
 #### Conversion and drawing boundary

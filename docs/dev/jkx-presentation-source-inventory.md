@@ -10864,3 +10864,57 @@ verified both changes. The linked and installed module SHA-256 was
   three. Academy remained silent at home. Kejim Post and Yavin1b each
   started their own score once. Repeating disconnect left zero world
   channels on each home screen. This verifies channel activity only.
+
+### RU11 progress, projected feedback and credits
+
+Module and package from the previous Siege qualification. Vulkan, muted
+isolated profiles, English. The requested 1280 by 720 window was resized
+to 1290 by 752 on these loading captures. The initial size assertions
+failed. The images decoded and were inspected at the resulting dimensions.
+The console's com_loadingFrameTrace 1 distinguishes presentation gaps
+from draw costs. Measurements include diagnostic captures and concurrent
+map loads and are unsuitable for comparing engine performance.
+
+| Map | Capture suffix | Frames | First (ms) | Draw p95 (ms) | Longest gap (ms) |
+|---|---|---:|---:|---:|---:|
+| Pit | 1798527775477994500 | 59 | 28.9 | 0.47 | 59.7 |
+| Yavin1b | 1798527899939371200 | 126 | 52.4 | 0.62 | 504.7 |
+| Academy1 | 1798527899939371200 | 101 | 4.0 | 0.67 | 88.0 |
+| FFA Raven | 1798527857731291900 | 274 | 35.6 | 0.48 | 1306.9 |
+| FFA2 | 1798527883452825200 | 349 | 43.0 | 0.57 | 54.4 |
+
+The start and completion captures showed the empty and filled strips
+over the correct levelshots. Start capture follows ShowLoadingGui,
+so the first present latency comes from the trace. FFA Raven had a
+1.31 second interval during one load. LoadingPresentation and asset
+loading owners can repeat that load alone with com_loadingFrameTrace 2
+on a supported stall sampler to identify the work in that interval.
+
+A controlled post_exit from Yavin1b to Academy1 after give weapons
+and the jkx_academy_force unlockPowers fixture populated both weapon
+rows and five Force icons before the first capture. They persisted
+through completion. The first map skipped the continue gate and the
+second waited for the configured 600 ms automatic advance. The
+jkx_ui_components.py native state exercise cycled all three actual
+loading documents through each adjacent pair of stages and restart.
+The 21 jkx_ui_ticks.py tests include exact cap and fill positions,
+boundary rounding, SP continue visibility and MP absence. No claim
+that every stage is visible during a fast live load.
+
+- ru11projected_1798527524486716500 on Kejim Post and Yavin1b showed
+  four then eight lock wedges and target health falling from 400 to 300.
+- ru11flash_1798527749379912900 on Pit2 and Yavin1b showed 100 to 94 HP
+  after the same first-person hit. Mean red in the lower central sample
+  at 66 ms fell from 123.3 to 56.5 and 202.2 to 126.6 with reduced
+  flashing. Both returned to baseline by the later 750 ms sample.
+  Academy Protect, Absorb and Rage appeared green, blue and red.
+- ru11opponent_1798527745262525800 on Academy pit_mp_contact used two
+  X-wings. The second was unoccupied. Both panels reacted to impact and
+  recovered by the 2220 ms sample. Lock loss faded the target panel
+  and exit removed the pilot panel. Outcast lacks this vehicle route.
+- ru11credits-1798527583958348400 sampled both rolls, including late
+  rows and automatic return without Back after approximately 230 s.
+  Focus returned to New Game on Outcast SP and Play on Academy MP.
+  The screenshot dimension assertion also failed on these profiles.
+  The logged focus changes and eight decoded frames agree. This checks
+  home credits independently of campaign-ending movie playback.
