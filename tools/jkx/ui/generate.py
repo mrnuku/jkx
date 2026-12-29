@@ -44,6 +44,24 @@ def browser():
     return page
 
 
+def _touch_layers(name, page):
+    # The upstream builder puts its touch column under the first modal it
+    # finds. A Jedi sibling contains its own modals, so exclude the entire
+    # sibling until the stock column has been placed on the parent.
+    overlay = {"singleplayer": "jk-campaign", "multiplayer": "play-screen"}.get(name)
+    if not overlay:
+        return
+    children = page["root"]["children"]
+    panel = next(node for node in children if node["id"] == overlay)
+    children.remove(panel)
+    with_touch_menus({name: page})
+    children.insert(next((i for i, n in enumerate(children) if n["id"].startswith("notice-")), len(children)), panel)
+    bindings = {binding["id"]: binding["value"] for binding in page["bindings"]}
+    showing = bindings["jk.opened" if name == "singleplayer" else "play-screen.show"]["args"][0]
+    touch = bindings["touch.display"]["args"]
+    touch[0] = {"op": "&&", "args": [touch[0], {"op": "!", "args": [showing]}]}
+
+
 def menu_output(name, page):
     # Use the same table order and optional fields as Document.build.
     for key in ("symbols", "events", "actions", "bindings", "state"):
@@ -64,9 +82,7 @@ def menu_output(name, page):
     if name != "settings":
         if name in ui.NOTICE_DOCUMENTS:
             with_notices(page)
-        pages = {name: page}
-        with_touch_menus(pages)
-        page = pages[name]
+        _touch_layers(name, page)
         ui.safe_frame(page)
     ui.check_text_bindings(page)
     if touch:
@@ -76,6 +92,16 @@ def menu_output(name, page):
     else:
         dest = ui.OUTPUTS[name].relative_to(ui.PAK0 / "guis")
     return dest, ui.render(page)
+
+
+def menu_variants(name, page):
+    path, text = menu_output(name, page)
+    yield path, text
+    # UI_RetainedVariantPath flattens settings/ and checks touch/ ahead of
+    # the logical path, even if the only variant belongs to another pack.
+    # These Classic panels share one canvas and state contract across inputs.
+    if name in ("loadgame", "controls", "createserver", "joingame", "msgbox", "multiplayer"):
+        yield Path("menu/touch") / path.name, text
 
 
 def outputs():
@@ -100,10 +126,10 @@ def outputs():
         ui.check_text_bindings(loading)
         yield Path(f"menu/{module.__name__}.rui"), ui.render(loading).replace("\r\n", "\n").removeprefix(ui.HEADER)
     yield menu_output("singleplayer", campaign())
-    yield menu_output("loadgame", browser())
+    yield from menu_variants("loadgame", browser())
     for module in (settings, arena):
         for name, page in module.documents().items():
-            yield menu_output(name, page)
+            yield from menu_variants(name, page)
     if "display" in ui.FULL:
         raise ValueError("A local layer mutated shared layout visibility")
 

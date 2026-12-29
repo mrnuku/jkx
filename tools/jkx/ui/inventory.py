@@ -1,6 +1,7 @@
 # Copyright (C) 2026 JKX
 """List JKX retained elements and native drawing candidates without reading retail assets."""
 from collections import Counter, defaultdict
+import argparse
 import json
 from pathlib import Path
 import re
@@ -98,6 +99,9 @@ def native_sites():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Reject native primitives and static white images")
+    args = parser.parse_args()
     pages = {}
     routes = {}
     for path in sorted((ROOT / "content/jkx/guis").rglob("*.rui")):
@@ -119,6 +123,13 @@ def main():
     OUTPUT.write_text(json.dumps(dict(summary=summary, documents=pages, routes=routes, native=sites), indent=2, sort_keys=True)
                       + "\n", encoding="utf-8", newline="\n")
     print(OUTPUT.relative_to(ROOT).as_posix(), json.dumps(summary, sort_keys=True))
+
+    if args.check:
+        errors = [f"{s['file']}:{s['line']} {s['symbol']}" for s in sites if s["kind"] == "primitive"]
+        errors.extend(f"{path} {row['id']} needs a retained fill" for path, rows in pages.items()
+                      for row in rows if row.get("initial") == "_white" and not row.get("bindings"))
+        if errors:
+            raise SystemExit("\n".join(errors))
 
 
 if __name__ == "__main__":

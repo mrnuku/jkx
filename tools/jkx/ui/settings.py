@@ -1,7 +1,7 @@
 # Copyright (C) 2026 JKX
 """JKX extensions to the desktop and touch settings pages."""
 
-from build_retained_screens import fit_narrow, length, walk_nodes
+from build_retained_screens import FULL, absolute, fit_narrow, keyword, length, walk_nodes
 from composition import extend
 from retained_controls import controls_document
 from retained_game import CROSSHAIRS, game_document
@@ -101,6 +101,28 @@ def _budget(doc, nodes, touch):
         last["down"] = name
 
 
+def _touch_warning(modal):
+    # No canvas on touch. Keep the original localized warning, button art,
+    # dismissal and validation, with stacked actions in a scrollable card.
+    modal["properties"]["overflow"] = keyword("auto")
+    prefix = modal["id"]
+    nodes = {n["id"].removeprefix(prefix): n["properties"] for n in walk_nodes(modal)}
+    nodes["-frame"].clear()
+    nodes["-frame"].update({"position": keyword("relative"), "max-width": length(100, "%"),
+                            "width": length(336), "height": length(400),
+                            "margin-left": keyword("auto"), "margin-right": keyword("auto")})
+    nodes["-box"].update(FULL)
+    for key, top, height in (("-strip", 16, 28), ("0", 16, 28), ("1", 50, 72), ("2", 124, 72),
+                             ("-discard", 202, 52), ("-applyExit", 260, 52), ("4", 322, 60), ("6", 322, 60)):
+        nodes[key].update(absolute(left=14, top=top, right=14, height=height))
+        nodes[key].pop("width")
+    for i in range(7):
+        nodes[str(i)].update({"font-size": length(16), "line-height": length(20),
+                              "white-space": keyword("normal")})
+    for key in ("3", "5"):
+        nodes[key]["margin-top"] = length(14)
+
+
 def _system(touch=False):
     page = system_document(touch=touch)
     doc = extend(page)
@@ -117,7 +139,10 @@ def _system(touch=False):
     _after(doc.state, "cvar.r_decalSurfaceResponse" if touch else "view.text", "jk.setup", "jk.more", "jk.warningHint")
     _insert_appended(doc.bindings, bindings, "discard-panel.display")
     _insert_appended(doc.timelines.items, timelines, "discard_body_scrollbar.pressed")
-    if not touch:
+    if touch:
+        for modal in warnings:
+            _touch_warning(modal)
+    else:
         # fit_narrow anchors the warning buttons below the settings viewport.
         # Recover its unfitted height from the upstream top and bottom insets.
         viewport = nodes["settings-graphics-rows"]

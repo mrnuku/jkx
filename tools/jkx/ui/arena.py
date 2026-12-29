@@ -19,6 +19,7 @@ from retained_mp_page import DEEPER, multiplayer_document
 from retained_msgbox import message_box_document
 from retained_play import classic_play
 from retained_saves import PLACEHOLDER
+from retained_touch_mp import touch_mp_welcome
 from scrollbar import classic_scrollbar
 from ticks import loading_bar
 
@@ -2016,8 +2017,8 @@ def _play():
     return result
 
 
-def _welcome():
-    result = welcome_document()
+def _welcome(touch=False):
+    result = touch_mp_welcome() if touch else welcome_document()
     _insert_before(result["state"], {"mp.settings.name": {"mp.crosshair_count": {"type": "number", "initial": CROSSHAIRS}}})
     _nodes(result)["settings-crosshair"]["control"]["maximumValue"] = _s("mp.crosshair_count")
     return result
@@ -2059,4 +2060,5 @@ def _message():
 
 def documents() -> dict:
     return {"createserver": _create(), "joingame": _join(), "multiplayer": _play(),
-            "mp_welcome": _welcome(), "msgbox": _message(), "connect": connection_document()}
+            "mp_welcome": _welcome(), "touch_mp_welcome": _welcome(touch=True),
+            "msgbox": _message(), "connect": connection_document()}

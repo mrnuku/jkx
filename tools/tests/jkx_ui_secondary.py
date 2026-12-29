@@ -1,0 +1,124 @@
+# Copyright (C) 2026 JKX
+"""Check retained JKX settings in desktop and touch documents without a renderer."""
+import json
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2] / "content"
+
+
+def read(path):
+    source = path.read_text(encoding="utf-8")
+    return json.loads(source[source.index("{"):])
+
+
+def walk(node):
+    yield node
+    for child in node.get("children", ()):
+        yield from walk(child)
+
+
+class SecondaryMenus(unittest.TestCase):
+    def test_credit_window(self):
+        page = read(ROOT / "jkx/guis/hud/status_credits.rui")
+        bindings = {b["id"]: b["value"] for b in page["bindings"]}
+        self.assertEqual(bindings["roll.alpha"], {"state": "alpha"})
+        for i in range(96):
+            key = f"line{i}"
+            self.assertEqual(bindings[key + ".text"], {"state": key})
+            self.assertEqual(bindings[key + ".show"]["args"],
+                             [{"op": ">", "args": [{"state": "lines"}, i]}, "block", "none"])
+            self.assertIn({"state": f"top{i}"}, bindings[key + ".top"]["args"])
+            self.assertEqual(bindings[key + ".align"]["args"][1], "left")
+            self.assertEqual(bindings[key + ".align"]["args"][2]["args"][1:], ["right", "center"])
+
+    def test_variant_precedence(self):
+        # UI_RetainedVariantPath resolves touch/<basename>.rui first, even
+        # when only a lower-priority pack supplied that variant.
+        menus = ROOT / "jkx/guis/menu"
+        upstream = ROOT / "baseoq4/pak0/guis/menu/touch"
+        for document in menus.rglob("*.rui"):
+            if document.parent.name == "touch" or not (upstream / document.name).is_file():
+                continue
+            with self.subTest(page=document.name):
+                touch = menus / "touch" / document.name
+                self.assertTrue(touch.is_file(), f"stock touch file hides {document}")
+                desktop, mobile = read(document), read(touch)
+                self.assertEqual(desktop["id"], mobile["id"])
+                for key, spec in desktop["state"].items():
+                    if key.startswith(("jk.", "join.classic", "play.classic", "create.draft", "mp.crosshair_count")):
+                        self.assertEqual(mobile["state"][key]["type"], spec["type"])
+
+    def test_touch_hub_is_a_sibling(self):
+        for page, stage, condition in (("singleplayer", "jk-campaign", "jk.opened"),
+                                       ("touch/multiplayer", "play-screen", "play-screen.show")):
+            with self.subTest(page=page):
+                document = read(ROOT / "jkx/guis/menu" / (page + ".rui"))
+                children = document["root"]["children"]
+                self.assertIn("touch", [child["id"] for child in children])
+                self.assertIn(stage, [child["id"] for child in children])
+                values = {b["id"]: b["value"] for b in document["bindings"]}
+                self.assertIn({"op": "!", "args": [values[condition]["args"][0]]},
+                              values["touch.display"]["args"][0]["args"])
+
+    def test_touch_video_warning(self):
+        page = read(ROOT / "jkx/guis/menu/touch/system.rui")
+        nodes = {item["id"]: item for item in walk(page["root"])}
+        for title in (2, 3):
+            name = f"jk{title}-warning"
+            self.assertEqual(nodes[name]["properties"]["overflow"]["value"], "auto")
+            self.assertLessEqual(nodes[name + "-frame"]["properties"]["width"]["value"], 336)
+            for action in ("applyExit", "discard"):
+                button = nodes[name + "-" + action]
+                self.assertGreaterEqual(button["properties"]["height"]["value"], 48)
+                self.assertEqual(button["control"]["event"], action)
+                self.assertIn(action, page["events"])
+
+    def test_touch_welcome(self):
+        page = read(ROOT / "jkx/guis/menu/touch/mp_welcome.rui")
+        self.assertNotIn("canvas", page)
+        row = next(item for item in walk(page["root"]) if item["id"] == "settings-crosshair")
+        self.assertEqual(row["control"]["maximumValue"], {"state": "mp.crosshair_count"})
+
+    def settings(self, page, row):
+        for folder in ("settings", "touch"):
+            path = Path("guis/menu") / folder / (page + ".rui")
+            with self.subTest(path=path):
+                document = read(ROOT / "jkx" / path)
+                stock = read(ROOT / "baseoq4/pak0" / path)
+                nodes = {item["id"]: item for item in walk(document["root"])}
+                if folder == "touch":
+                    self.assertNotIn("canvas", document)
+                    props = nodes[row]["properties"]
+                    self.assertGreaterEqual(props["height"]["value"], 48)
+                    width = sum(props[key]["value"] for key in ("margin-left", "width", "margin-right"))
+                    self.assertLessEqual(width, 360 - 24)
+                yield document, nodes, stock
+
+    def test_crosshair_count(self):
+        row = "game_crosshair"
+        count = "game.crosshairCount"
+        for page, nodes, stock in self.settings("game", row):
+            self.assertNotIn(count, stock["state"])
+            self.assertEqual(page["state"][count]["type"], "number")
+            self.assertEqual(nodes[row]["control"]["maximumValue"], {"state": count})
+
+    def test_enhancement_budget(self):
+        row = "settings_enhancement_budget"
+        for page, nodes, stock in self.settings("system", row):
+            self.assertNotIn("cvar.jkx_enhancementBudget", stock["state"])
+            control = nodes[row]["control"]
+            self.assertEqual(control["value"], {"state": "cvar.jkx_enhancementBudget"})
+            self.assertEqual(page["actions"][control["action"]]["arguments"]["cvar"], "jkx_enhancementBudget")
+            self.assertEqual([o["value"] for o in control["options"]], [0, 1, 2])
+            self.assertTrue(all(o["label"].startswith("#str_") for o in control["options"]))
+            display = next(b for b in page["bindings"] if b["node"] == row and b["property"] == "display")
+            self.assertEqual(display["value"]["args"], [
+                {"op": "&&", "args": [{"state": "cvar.jkx_enhancementAvailable"},
+                                      {"op": "==", "args": [{"state": "cvar.fs_game"}, "jkx"]}]},
+                "block", "none"])
+
+
+if __name__ == "__main__":
+    unittest.main()
