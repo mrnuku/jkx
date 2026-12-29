@@ -4727,15 +4727,14 @@ campaignStep_t campaignReader_t::Admit( ) {
 	plainInfantry = false;
 	if ( !staticUse && !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate &&
 		 !generatorModel && !breakableGenerator && !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor &&
-		 !cinematic3Actor && !( kyle && !pointName && scene.entities.Find( index, "NPC_targetname" ) ) &&
-		 !shuttleGuard && additionalKey == 0 && !sourceGlass && !location && !tripMine && !baseAmbushGuard && !sentry &&
-		 !interrogator && !triggeredSquad && !labMiner && !baseSecurityPanel && !baseSecurityOfficer && !refTag &&
-		 !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !cinematicAudio && !sourceBeam && !walkwayTrail &&
-		 !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !gravityModel &&
-		 !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !beamTrain &&
-		 !mouseSpawner && !gonk && !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover &&
-		 !crystalCutter && !crystalPod && navGoalSize == 0 &&
-		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+		 !cinematic3Actor && !( kyle && scene.entities.Find( index, "NPC_targetname" ) ) && !shuttleGuard &&
+		 additionalKey == 0 && !sourceGlass && !location && !tripMine && !baseAmbushGuard && !sentry && !interrogator &&
+		 !triggeredSquad && !labMiner && !baseSecurityPanel && !baseSecurityOfficer && !refTag && !cameraTrackCorner &&
+		 !lookPoint && !cockpitSpeaker && !cinematicAudio && !sourceBeam && !walkwayTrail && !wall && !smallShield &&
+		 !largeShield && !bacta && !goggles && !floorStation && !gravityModel && !placedModel && !radarDish && !cargo &&
+		 !ammoRack && !gunRack && !securityCamera && !beamTrain && !mouseSpawner && !gonk && !outcastDroid &&
+		 !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod &&
+		 navGoalSize == 0 && ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
 			duelist = DuelistSpawner( scene.entities, index, *classname, false, false ).role;
@@ -5041,11 +5040,12 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 		ReadCampaignCrystalActor( input, runner, kyle, jan, scene.cinematicActorCount );
 		return STEP_DONE;
 	}
-	// Untargeted cinematic NPCs spawn immediately. NPC_targetname names the
-	// live actor for ICARUS, independently of a trigger on the spawner.
+	// Outcast NPC_SetMiscDefaultData gives CLASS_KYLE a cinematic default even without
+	// SFB_CINEMATIC. NOTSOLID and STARTINSOLID independently affect physics.
+	// targetname gates the spawner, NPC_targetname names the actor for ICARUS.
 	const int cinematicNonSolid = 32 | 64;
-	if ( ( jan || kyle ) && !cockpitJan && !cockpitKyle && ( int( flags ) & cinematicNonSolid ) == cinematicNonSolid &&
-		 scene.entities.Find( index, "NPC_targetname" ) ) {
+	if ( ( kyle || ( jan && ( int( flags ) & cinematicNonSolid ) == cinematicNonSolid ) ) && !cockpitJan &&
+		 !cockpitKyle && scene.entities.Find( index, "NPC_targetname" ) ) {
 		bool found;
 		if ( !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
 						  sizeof( runner.scriptTargetName ) ) ||
