@@ -357,7 +357,7 @@ These are source comparisons. An entry naming a native service identifies where 
 
 | ID | Outcast | JKX or SDK | Decision and limits |
 |---|---|---|---|
-| CX01 | [`CG_DrawPic`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L64), [`CG_DrawStringExt`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L168) | [`ClassicPic`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::ClassicPic"), [`DrawStatusJK2`](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "DrawStatusJK2") | Native drawing. Material and rectangle are per draw, while resource values are sampled from the player. Retail text metrics are not a Q4 font contract. |
+| CX01 | [`CG_DrawPic`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L64), [`CG_DrawStringExt`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L168) | [`StatusDocument`](../../src/game/jkx/hud/Status.inl "StatusDocument"), [`DrawStatusJK2`](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "DrawStatusJK2") | Native drawing. Material and rectangle are per draw, while resource values are sampled from the player. Retail text metrics are not a Q4 font contract. |
 | CX02 | [`CG_DamageFeedback`](../../references/OpenJK/codeJK2/cgame/cg_playerstate.cpp#L117) | [`idPlayerView::AddShieldHit`](../../src/game/jkx/gamesys/ShieldImpact.inl "idPlayerView::AddShieldHit"), [`idPlayerView::PresentShieldShell`](../../src/game/jkx/gamesys/ShieldImpact.inl "idPlayerView::PresentShieldShell") | Additional JKX feedback. Contact is in world space at hit time, then stored relative to a posed joint. It supplements view damage feedback and does not replace the retail directional decision. |
 | CX03 | [`CG_AddTempLight`](../../references/OpenJK/codeJK2/cgame/cg_effects.cpp#L122), [`CG_RunLightStyles`](../../references/OpenJK/codeJK2/cgame/cg_lights.cpp#L57) | [`jkxWeaponPresentation::PresentChargeLight`](../../src/game/jkx/weapon/WeaponPresentation.cpp "jkxWeaponPresentation::PresentChargeLight"), [`G_UpdateClassicLights`](../../src/game/ClassicLights.cpp "G_UpdateClassicLights"), [`idLight::ReloadMapLight`](../../src/game/Light.cpp "idLight::ReloadMapLight") | Distinct ownership. A held charge updates an actor light. Classic flashes and map light reloads do not implement arbitrary light-style sequences. Lighting unchanged in this pass. |
 | CX04 | [`CG_AddFragment`](../../references/OpenJK/codeJK2/cgame/cg_localents.cpp#L195), [`CG_Chunks`](../../references/OpenJK/codeJK2/cgame/cg_effects.cpp#L402) | [`idAF::StartFromCurrentPose`](../../src/game/AF.cpp "idAF::StartFromCurrentPose"), [`jkxSeveredLimb::Capture`](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::Capture") | Partial, for actor remains only. Ragdoll state and detachable surfaces use live native pose data. Debris lifetime is separate from death. |
@@ -766,7 +766,7 @@ Mapped blocks `presentation.goggles.sp.1`, `presentation.goggles.sp.2`, `present
 
 Mapped blocks `presentation.picture.sp.1`, `presentation.picture.sp.2`, `presentation.picture.mp.1`, `presentation.picture.mp.2`.
 
-**JK2SP, JK3SP** ClassicPic resolves the material and scales around a HUD anchor. Selector text is shaped separately by the native UI glyph builder. Screen aspect and ui_hudScale adjust rectangles. The text path substitutes native measurement for fixed retail glyphs.
+**JK2SP, JK3SP** The retained HUD resolves the material and scales around a HUD anchor. Selector text is shaped separately by the native UI glyph builder. Screen aspect and ui_hudScale adjust rectangles. The text path substitutes native measurement for fixed retail glyphs.
 
 **JK2MP, JK3MP** MP Classic dispatch shares the picture helper and the match text renderer. Widths are bounded by available space. This is primitive reuse only, without an assertion of identical fonts or an active Academy MP CG_DrawStringExt definition.
 
@@ -7196,7 +7196,7 @@ H12 batch evidence for `219847be2`. LLVM 23.1.7 Release client, dedicated server
 
 Nine responsibilities cover 31 registered title and mode paths. Four retain implemented status, 26 remain partial and one original path is inactive. This is the base for reproducing the graphical HUD in H15–H21. It does not establish a visual match.
 
-- **Menu data and drawing.** Both releases load authored menu lists and item definitions. The native [menu export](../../src/tools/q3converter/Q3HudMenu.inl "ExportHudMenu") preserves layout fields for Classic. Academy label conversion now lives with the retail import. Both modes select their own title data. The [text painter](../../src/game/jkx/common/hud/ArenaFont.inl "PaintArenaTextMP") uses retail atlas coordinates, advances and baselines for campaign and match consumers. Q4 handles picture drawing and unsupported glyph runs. Arbitrary retail menu scripting, selector measurements and complete mode-specific icon coverage remain open.
+- **Menu data and drawing.** Both releases load authored menu lists and item definitions. The native [menu export](../../src/tools/q3converter/Q3HudMenu.inl "ExportHudMenu") preserves layout fields for Classic. Academy label conversion now lives with the retail import. Both modes select their own title data. The [text publisher](../../src/game/jkx/common/hud/ArenaFont.inl "BindMenuLabel") uses retained labels and measured advances for campaign and match consumers. Q4 handles picture drawing and unsupported glyph runs. Arbitrary retail menu scripting, selector measurements and complete mode-specific icon coverage remain open.
 - **Campaign messages.** Compare both pinned cgame/cg_draw.cpp CG_Draw2D paths with cg_text.cpp. [Display commands](../../src/game/jkx/sp/camera/Interface.inl "idEntity::Event_SetDisplayText") wrap scroll text on arrival. The view moves lines at one pixel per 50 ms. Captions displace scrolling and center messages use a separate slot with title-specific timing and camera suppression. Native console output remains separate. Remote and mounted exit prompts need interaction-specific producers and correct exit bindings.
 - **Arena messages.** The [client lookup](../../src/game/jkx/mp/hud/CenterPrint.inl "jkxClassicMatchHud::ServerText") expands server references using the recipient's language. Academy also accepts qualified references. Siege notices use existing map translation IDs. The local receiving player owns center text during follow, including the line limit, fade and scoreboard gate. Check unknown tokens, clipping and multi-client ordering.
 - **Model views.** In Outcast 85f5846 code/cgame/cg_text.cpp the game text producers are commented out. OpenJK 260c59c2 removes them. CG_DrawTalk has no future gameNextTextTime writer, so the campaign head is inactive. Both MP cg_scoreboard.c flag paths reach CG_DrawFlagModel. Academy d71d53e8 codemp/cgame/cg_ents.c also passes a first-person carried objective to CG_DrawSiegeHUDItem. The [native preview](../../src/game/jkx/mp/hud/Model.inl "Draw3DModelMP") uses a separate render world with independent lighting, cleared at map shutdown. Check carrier model availability, flat fallback and icon toggles on CTF and Siege.
@@ -7794,7 +7794,7 @@ X6ResultTest covers layout, tier count and the delay and camera gates. No shippe
 
 ## X6 glyph color
 
-The X6 failure-screen captures exposed a shared text issue in the native font conversion used by both SP and MP. ArenaFont from fab705f9d and 209adb8d1 exported vertexColor while [the glyph painter](../../src/game/jkx/common/hud/ArenaFont.inl "PaintArenaTextMP") uses SetColor and DrawStretchPic. GuiModel initializes those vertices to white and places the requested RGBA in the surface shader parameters. The atlas stage must read those parameters with colored. Preserve the existing glyph metrics, menu layout, palette, timing and other picture materials. Refresh both titles through the native arena-text task. Check seven atlas stages with jkx_classic_assets.py and compare the Pit and Yavin1b failure messages with [the matched captures](jkx-sourcemap-qualification.md#x6-failure-and-scale).
+The X6 failure-screen captures exposed a shared text issue in the native font conversion used by both SP and MP. ArenaFont from fab705f9d and 209adb8d1 exported vertexColor while the former glyph painter (`PaintArenaTextMP` at e984104489) used SetColor and DrawStretchPic. GuiModel initializes those vertices to white and places the requested RGBA in the surface shader parameters. The atlas stage must read those parameters with colored. Preserve the existing glyph metrics, menu layout, palette, timing and other picture materials. Refresh both titles through the native arena-text task. Check seven atlas stages with jkx_classic_assets.py and compare the Pit and Yavin1b failure messages with [the matched captures](jkx-sourcemap-qualification.md#x6-failure-and-scale).
 
 ## X7 server and match setup
 
@@ -10448,3 +10448,30 @@ skin, tint and pose. Repeating the two Academy checks with staged
 Release DLL `e509d9b44261` and package `aaa043ee319b` showed textured
 metal on both hilts while retaining the selected blade and character
 colors. The DLL and archive matched their build outputs.
+
+## RU10 retained text and pictures
+
+At e984104489 the last Classic native quad and font painters survived in
+campaign credits, the Academy mission fallback and arena status. The
+retained status document now supplies the shared picture canvas. Outcast
+and Academy publish their score strings at their own anchors. Academy
+also publishes the battery and pickup notices independently of meter
+visibility. The shared typeface code measures text and binds menu labels.
+Arena names carry inline color runs through PublishNameRunsMP.
+
+The Academy campaign selection view submits panels, labels and pictures
+to the mission document even with Stock selected. Its live portrait stays
+with the scene renderer. Both campaigns publish the visible credit lines
+to status_credits with the existing card fade, column alignment, clock,
+music and end sequence. These are campaign endings, separate from the
+disconnected Credits action. No change to completion scoring.
+
+Vulkan 1280x720 in the staged runtime showed the first two cards on Kejim
+Post and Yavin1b after requesting the credits in gameplay. The natural
+ending, scroll and movie were outside that test. Two-client FFA Raven
+and FFA2 showed Score at scales 1 and 1.3. The optional Academy network
+graph overlaps the dial at 1.3. All eight affected touch pages loaded in
+the native renderer. Six reuse the scaled Classic canvas. Physical touch
+input remains unchecked. The inventory covers 70 pages, 39 candidate
+image literals and no native primitive hits. Run
+`python tools/jkx/ui/inventory.py --check` to catch drawing regressions.

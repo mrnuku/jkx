@@ -2816,15 +2816,19 @@ local timer suppression and return to gameplay.
 [Character and saber setup](../jkx-presentation-source-inventory.md#ru10-character-and-saber-setup)
 now retain the name editor, captions, hilt lists, selection overlays
 and campaign style descriptions around live model views. Both Academy
-modes passed the dual hilt correction. Check the style reward paragraph,
-credits, touch layouts and the inventory gate before closing RU10.
+modes passed the dual hilt correction. [Retained text and pictures](../jkx-presentation-source-inventory.md#ru10-retained-text-and-pictures)
+cover campaign credit cards, mission panels and both arena score lines.
+The inventory gate rejects direct native primitives and static white
+images. Check the style reward paragraph, disconnected Credits page,
+remaining artwork candidates and the optional Academy lagometer at 1.3
+before closing RU10.
 
 Review remaining dialog artwork, small Siege
 headings and unresolved menu references (`fonts/reallybigfont`,
-`forcecirclegray`, `sound/misc/nomenu.wav`). Classify simple art and
-remaining native drawing sites before replacing them. The 62-document
-inventory flags 39 distinct literal candidates, 1,259 dynamic image nodes
-and six native primitive sites for review. These counts measure leads only.
+`forcecirclegray`, `sound/misc/nomenu.wav`). Classify the remaining artwork and helper calls. The 70-document
+inventory flags 39 distinct literal candidates, 1,586 dynamic image nodes,
+18 helper sites and no direct native primitive sites. These counts measure
+leads only.
 
 #### Conversion and drawing boundary
 
