@@ -86,6 +86,13 @@ def export(q4, base, title, profile):
         raise ValueError(f"Missing {len(absent)} catalog outputs for {title}: {absent[:10]}")
     for path in (f"materials/{title}/controls.mtr", f"materials/{title}/hud_text.mtr"):
         text = asset(path).read_text(encoding="utf-8")
+        if title == "jk2" and "controls.mtr" in path:
+            for flare in ("menu2", "menu2b", "menu2r", "menu2br"):
+                block = text.split(f"jk2/controls/{flare}\n", 1)[1].split("\n}\n}", 1)[0]
+                stages = block.split("blend add")[1:]
+                if not stages or not all("clamp" in stage for stage in stages) or \
+                        "centerScale -1, 1\nrotate time" not in stages[-1]:
+                    raise ValueError(f"{flare} must rotate about the mirrored flare centre")
         if "controls.mtr" in path and f"{title}/controls/levelshots/{campaign}" not in text:
             raise ValueError(f"Missing {campaign} in {path}")
         if "hud_text.mtr" in path and f"textures/{title}/fonts/ergoec.tga" not in text:

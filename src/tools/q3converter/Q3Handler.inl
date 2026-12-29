@@ -47,7 +47,7 @@ static const productHandler_t handlerVersions[] = { { "jpeg", 1, productFamily_t
 													{ "string_package", 1, productFamily_t::GAMEPLAY },
 													{ "string_table", 1, productFamily_t::GAMEPLAY },
 													{ "font_metrics", 2, productFamily_t::GAMEPLAY },
-													{ "menu_layout", 2, productFamily_t::GAMEPLAY },
+													{ "menu_layout", 3, productFamily_t::GAMEPLAY },
 													{ "saber_profile", 1, productFamily_t::GAMEPLAY },
 													{ "vehicle_profile", 1, productFamily_t::GAMEPLAY },
 													{ "vehicle_weapon", 1, productFamily_t::GAMEPLAY },

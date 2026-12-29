@@ -94,12 +94,15 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 			}
 			if ( key == "menu2b" || key == "menu2r" ) {
 				const char *suffix = key == "menu2r" ? "r" : "";
-				// Two counter-rotating layers behind the smaller mirrored flare.
-				materials += title + "/controls/menu2" + suffix + "\n{\nnoShadows\n{\nblend add\ncolored\nmap " + path +
-							 "\nrotate time * 0.027777778\n}\n{\nblend add\ncolored\nmap " + path +
-							 "\nrotate time * -0.013888889\nscale -1, 1\n}\n}\n";
-				materials += title + "/controls/menu2b" + suffix + "\n{\nnoShadows\n{\nblend add\ncolored\nmap " +
-							 path + "\nrotate time * -0.016666667\nscale -1, 1\n}\n}\n";
+				// Q3 applies tcMods in list order. Q4 postmultiplies the matrix,
+				// so put the mirror first. Keep its origin at the flare centre
+				// and clamp the dark edges to avoid a second rotating hot spot.
+				materials += title + "/controls/menu2" + suffix + "\n{\nnoShadows\n{\nblend add\ncolored\nclamp\nmap " +
+							 path + "\nrotate time * 0.027777778\n}\n{\nblend add\ncolored\nclamp\nmap " + path +
+							 "\ncenterScale -1, 1\nrotate time * -0.013888889\n}\n}\n";
+				materials += title + "/controls/menu2b" + suffix +
+							 "\n{\nnoShadows\n{\nblend add\ncolored\nclamp\nmap " + path +
+							 "\ncenterScale -1, 1\nrotate time * -0.016666667\n}\n}\n";
 				continue;
 			}
 			const char *blend = "blend";
