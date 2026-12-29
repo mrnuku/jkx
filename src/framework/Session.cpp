@@ -9362,6 +9362,11 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	// A campaign recording resumes with this level as its next segment.
 	ContinueRenderDemoAfterMapChange();
 	if ( startupMovie.Length( ) ) {
+		// MoveToNewMap normally closes the menu after this call returns.
+		// The first campaign movie already needs the screen at this point.
+		if ( guiActive ) {
+			SetGUI( NULL, NULL );
+		}
 		idCmdArgs args;
 		args.TokenizeString( startupMovie, true );
 		StartMovies( args );
