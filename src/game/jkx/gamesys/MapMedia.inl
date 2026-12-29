@@ -83,13 +83,6 @@ static void RegisterArenaMedia( gameVariant_t variant ) {
 	for ( const char *icon : icons ) {
 		declManager->FindMaterial( va( "%s/classic/%s", title, icon ), false );
 	}
-	// UI_InitForceShaders uses the filled star for both zero-cost states.
-	for ( int cost = 0; cost <= 8; ++cost ) {
-		declManager->FindMaterial( va( "%s/classic/forcestar%d", title, cost ), false );
-		if ( cost ) {
-			declManager->FindMaterial( va( "%s/classic/forcecircle%d", title, cost ), false );
-		}
-	}
 	if ( academy ) {
 		declManager->FindMaterial( "jk3/classic/vchat_icon", false );
 	}

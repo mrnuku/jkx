@@ -272,8 +272,7 @@ static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fi
 			materials += root + edge + "\n{\nnoShadows\ntranslucent\n{\nblend blend\nmap " + backing +
 						 "\nclamp\n}\n{\nblend blend\nmap " + letters + "\nscroll 0, time * 0.025\n}\n}\n";
 		}
-		const char *const frames[] = { "main_centerblue", "charmenu",		  "jediacademy",
-									   "menu_boxes_left", "menu_boxes_right", "charmenu_bottom" };
+		const char *const frames[] = { "main_centerblue", "charmenu", "jediacademy", "charmenu_bottom" };
 		for ( const char *frame : frames ) {
 			if ( !ArenaImageMP( assets, images, materials, root + frame, idStr( "gfx/menus/" ) + frame ) ) {
 				return false;
@@ -303,14 +302,8 @@ static bool PlayerSetupArtMP( assetSet_t &assets, const idStr &title, idDict &fi
 				images.GetString( name + "_glow_path" ), images.GetString( name + "_glow2_path" ) );
 		fields.Set( va( "saber%d", i ), name );
 	}
-	const char *scroll[] = { "scrollbar", "scrollbar_arrow_left", "scrollbar_arrow_right", "scrollbar_thumb" };
-	for ( int i = 0; i < 4; ++i ) {
-		if ( !ArenaImageMP( assets, images, materials, idStr( "jk2/player_setup/" ) + scroll[ i ],
-							idStr( "gfx/menus/" ) + scroll[ i ] ) ) {
-			return false;
-		}
-	}
-	return ArenaImageMP( assets, images, materials, root + "w_icon_stunbaton", "gfx/hud/w_icon_stunbaton" );
+	return ArenaImageMP( assets, images, materials, "jk2/player_setup/scrollbar_thumb", "gfx/menus/scrollbar_thumb" ) &&
+		   ArenaImageMP( assets, images, materials, root + "w_icon_stunbaton", "gfx/hud/w_icon_stunbaton" );
 }
 
 static bool PlayerSetupFieldMP( idLexer &lexer, const idStr &title, idStr key, idDict &item, idStrList &labels ) {

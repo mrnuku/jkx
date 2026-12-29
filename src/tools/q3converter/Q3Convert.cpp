@@ -19024,7 +19024,7 @@ static bool ExportPlayerAppearances( const char *base, assetSet_t &assets, idStr
 		   PublishArenaDecl( "def/jk3mp_players.def", mappings + bodies + voices + siege + classBodies, owned );
 }
 
-static bool ExportArenaHudArt( assetSet_t &assets, idStrList &owned, idStr &materials, const idStr &source, bool additive ) {
+static bool ExportArenaHudArt( assetSet_t &assets, idStrList &owned, idStr &materials, const idStr &source ) {
 	idStr path;
 	if ( !ExportHudImage( assets, owned, source, path ) ) {
 		return false;
@@ -19033,9 +19033,7 @@ static bool ExportArenaHudArt( assetSet_t &assets, idStrList &owned, idStr &mate
 	source.ExtractFileName( leaf );
 	leaf.StripFileExtension( );
 	materials += outputNamespace.assets;
-	materials += "/classic/" + leaf + "\n{\nnoShadows\n{\n";
-	materials += additive ? "blend add\n" : "blend blend\n";
-	materials += "clamp\nmap " + path + "\ncolored\n}\n}\n";
+	materials += "/classic/" + leaf + "\n{\nnoShadows\n{\nblend blend\nclamp\nmap " + path + "\ncolored\n}\n}\n";
 	return true;
 }
 
@@ -19066,47 +19064,35 @@ static bool ExportArenaPickupSounds( assetSet_t &assets, const idStr &prefix, id
 
 static bool ExportEnlightenment( assetSet_t &assets, idStrList &owned ) {
 	idStr materials;
-	return ExportArenaHudArt( assets, owned, materials, "gfx/misc/mp_light_enlight_disable.jpg", false ) &&
-		   ExportArenaHudArt( assets, owned, materials, "gfx/misc/mp_dark_enlight_disable.jpg", false ) &&
+	return ExportArenaHudArt( assets, owned, materials, "gfx/misc/mp_light_enlight_disable.jpg" ) &&
+		   ExportArenaHudArt( assets, owned, materials, "gfx/misc/mp_dark_enlight_disable.jpg" ) &&
 		   PublishArenaDecl( outputNamespace.Assets( "materials" ) + "enlightenment.mtr", materials, owned );
 }
 
 static bool ExportDisconnectIcon( assetSet_t &assets, idStrList &owned ) {
 	idStr materials;
-	return ExportArenaHudArt( assets, owned, materials, "gfx/2d/net.jpg", false ) &&
+	return ExportArenaHudArt( assets, owned, materials, "gfx/2d/net.jpg" ) &&
 		   PublishArenaDecl( outputNamespace.Assets( "materials" ) + "disconnect.mtr", materials, owned );
 }
 
-static bool ExportForceArt( assetSet_t &assets, idStrList &owned, idStr &materials, const idStr &leaf, bool selector ) {
-	const idStr source = selector ? "gfx/mp/" + leaf + ".tga" : "gfx/menus/" + leaf + ".jpg";
-	return ExportArenaHudArt( assets, owned, materials, source, !selector );
-}
-
-static bool ExportForceStars( assetSet_t &assets, idStrList &owned ) {
-	idStr materials;
+static bool ExportArenaForceMenu( assetSet_t &assets, idStrList &owned ) {
 	if ( !outputNamespace.academy ) {
+		idStr materials;
 		// Academy already publishes these with its campaign HUD. The
 		// original Outcast campaign uses a different set of seven images.
 		static const char *const icons[] = { "lt_heal",		 "speed",		  "push",	  "pull",		"lt_telepathy",
 											 "dk_grip",		 "dk_l1",		  "dk_rage",  "lt_protect", "lt_absorb",
 											 "lt_healother", "dk_forceother", "dk_drain", "sight" };
 		for ( const char *icon : icons ) {
-			if ( !ExportForceArt( assets, owned, materials, idStr( "f_icon_" ) + icon, true ) ) {
+			if ( !ExportArenaHudArt( assets, owned, materials, idStr( "gfx/mp/f_icon_" ) + icon + ".tga" ) ) {
 				return false;
 			}
 		}
-	}
-	for ( int i = 0; i <= 8; ++i ) {
-		// UI_InitForceShaders uses the same star for both free states.
-		for ( int filled = i == 0 ? 1 : 0; filled <= 1; ++filled ) {
-			const idStr leaf = va( "force%s%d", filled ? "star" : "circle", i );
-			if ( !ExportForceArt( assets, owned, materials, leaf, false ) ) {
-				return false;
-			}
+		if ( !PublishArenaDecl( outputNamespace.Assets( "materials" ) + "force_stars.mtr", materials, owned ) ) {
+			return false;
 		}
 	}
-	return PublishArenaDecl( outputNamespace.Assets( "materials" ) + "force_stars.mtr", materials, owned ) &&
-		   ExportForceLabels( assets, outputNamespace.academy, owned );
+	return ExportForceLabels( assets, outputNamespace.academy, owned );
 }
 
 static bool BuildForceTemplates( assetSet_t &assets, const idStr &prefix, idStr &decl ) {
@@ -19251,7 +19237,7 @@ static bool ExportBotRoster( const char *base, const char *primary ) {
 	roster += va( "\"count\" \"%d\"\n}\n", profiles.Num( ) );
 	roster += definitions;
 	idStrList owned;
-	if ( !profiles.Num( ) || !ExportForceTemplates( assets, prefix, owned ) || !ExportForceStars( assets, owned ) ||
+	if ( !profiles.Num( ) || !ExportForceTemplates( assets, prefix, owned ) || !ExportArenaForceMenu( assets, owned ) ||
 		 !ExportEnlightenment( assets, owned ) || !ExportDisconnectIcon( assets, owned ) ||
 		 !ExportArenaPickupSounds( assets, prefix, owned ) ||
 		 ( academy && !ExportPlayerAppearances( base, assets, models, samples, owned, duelSounds, teamSounds ) ) ||
