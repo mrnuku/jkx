@@ -14609,7 +14609,7 @@ static void ExportJK2SentrySounds( const char *base ) {
 	bool			  success	   = true;
 	for ( int i = 0; success && i < int( sizeof( sources ) / sizeof( sources[ 0 ] ) ); ++i ) {
 		const idStr		 source = idStr( "sound/chars/sentry/misc/" ) + sources[ i ];
-		const idStr		 name	= idStr( "sentry_" ) + names[ i ];
+		const idStr		 name	= idStr( "jk2_sentry_" ) + names[ i ];
 		idStr			 sample;
 		assetReference_t reference;
 		success = ResolveIcarusSound( assets, source, reference ) &&
@@ -14618,22 +14618,15 @@ static void ExportJK2SentrySounds( const char *base ) {
 			common->Warning( "jkxQ3Convert: cannot export sentry sound '%s'", source.c_str( ) );
 			break;
 		}
-		if ( i < 6 ) {
-			declaration += name + "\n{\n";
-			if ( i < 2 ) {
-				declaration += RavenLoopSound( false, false );
-			}
-			declaration += sample + "\n}\n";
-		} else {
-			if ( i == 6 ) {
-				declaration += "sentry_chatter\n{\n";
-			}
-			declaration += sample + "\n";
+		declaration += name + "\n{\n";
+		if ( i < 2 ) {
+			declaration += RavenLoopSound( false, false );
 		}
+		// The droid already picks the line before requesting snd_talk1..3.
+		declaration += sample + "\n}\n";
 	}
-	declaration += "}\n";
 	if ( success && PublishGeneratedFile( output, declaration.c_str( ), declaration.Length( ) ) ) {
-		common->Printf( "jkxQ3Convert: exported nine JK2 sentry sounds and seven native sound shaders\n" );
+		common->Printf( "jkxQ3Convert: exported nine JK2 sentry sounds and nine native sound shaders\n" );
 		return;
 	}
 	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
