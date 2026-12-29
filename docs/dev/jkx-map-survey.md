@@ -8,9 +8,9 @@ Pit2 derives from Pit and has no separate retail BSP.
 | Retail BSPs | Sealed | Leaked | Existing playable | Experimental | Development |
 |---|---:|---:|---:|---:|---:|
 | Outcast (45) | 38 | 7 | 2 | 36 | 7 |
-| Academy SP (34) | 27 | 7 | 2 | 25 | 7 |
-| Academy MP (23) | 20 | 3 | 0 | 20 | 3 |
-| Total (102) | 85 | 17 | 4 | 81 | 17 |
+| Academy SP (34) | 29 | 5 | 2 | 27 | 5 |
+| Academy MP (23) | 22 | 1 | 0 | 22 | 1 |
+| Total (102) | 89 | 13 | 4 | 85 | 13 |
 
 Final receipts matched the effective retail archive name and BSP CRC for
 every entry. The five existing editor maps (Pit, Kejim Post, Yavin 1, Yavin
@@ -19,15 +19,27 @@ Every other entry has loose editor output under `.install/jkx/maps/<title>/`.
 
 ## Precision recheck
 
-Three unchanged staged maps sealed with fresh render and collision output
-using `dmap savePath shadowOpt 1 noAAS`. No lighting was baked. The remaining
-17 leaks retain their previous survey results pending a recheck.
+Five unchanged staged maps sealed with fresh render and collision output
+using `dmap savePath shadowOpt 1 noAAS`. No lighting was baked. Hoth 3 and Vjun 2 required new exports.
 
 | Map | Original failure | Flooded leaves |
 |---|---|---:|
 | Kejim Base | The 0.1-unit split tolerance skipped the back of brush 1418. | 5,518 |
 | T2 Dpred | Portal 8 was displaced 0.009216 units from its plane at brush 4989. | 10,647 |
 | CTF2 | The volume cutoff rejected valid fragments of brushes 2697, 2698 and 6442. | 19,291 |
+| CTF3 | The previous pointfile crossed sky brush 7155. Precision changes alone sealed it. | 35,006 |
+| Hoth 3 | World brush 4663 was skipped because it had no collision mask. | 13,730 |
+| FFA1 | The existing export sealed with the updated compiler. | 3,136 |
+| Vjun 2 | The previous export leaked through a 20-point path. The new export restored 11 world seals. | 9,634 |
+
+Hoth 3 still leaked after the precision changes alone. The converter now
+retains invisible world brushes with only Raven's OPAQUE content bit.
+The re-export added one brush, with `opaque` and no solid flag in the
+collision map. Collision winding-limit warnings remain. Across the 102
+retail BSPs, Hoth 3 and Vjun 2 contain one and eleven such world brushes
+respectively. The Vjun 2 recheck increased the world brush count from
+6,149 to 6,160. All eleven restored brushes have only the opaque bit in the
+collision map. Primitive 5701 still triggers collision winding-limit warnings.
 
 CTF2 still reports collision winding limits on primitives 5903 and 7485.
 For future leaks, set `dmap_traceLeak 1` before compiling to write a
@@ -56,9 +68,9 @@ tested directly with that setting.
 | Leak | Flood seed |
 |---|---|
 | artus_detention | q3_sun_0 |
-| yavin_courtyard | q3_light_134 |
+| yavin_courtyard | q3_light_326 |
 | yavin_temple | q3_light_15 |
-| yavin_trial | q3_light_685 |
+| yavin_trial | q3_light_49 |
 | duel_carbon | q3_plat_10 |
 | ffa_deathstar | q3_plat_38 |
 | ffa_ns_hideout | q3_mover_40 |
@@ -100,14 +112,16 @@ remain in each run log. No live mission or match qualification was performed.
 
 | Leaking map | Flood seed | Leaking map | Flood seed |
 |---|---|---|---|
-| hoth3 | q3_combat_point_1 | t1_sour | baked_md3_2 |
-| t2_rancor | q3_mover_196 | ctf3 | q3_placed_model_1 |
+| t1_sour | q3_secret_1 | t2_rancor | q3_mover_196 |
 | t3_rift | q3_sun_0 | t3_stamp | q3_mover_4 |
-| vjun2 | q3_ref_tag_player_safe | vjun3 | q3_placed_model_381 |
-| ffa1 | q3_origin_1 | ffa3 | q3_plat_134 |
+| vjun3 | q3_placed_model_381 | ffa3 | q3_plat_134 |
 
-Six pointfiles cross a brush interior. Vjun 2 passes between opposing
-faces. For the other ten the table reports a nearby face for orientation
+Four pointfiles cross a brush interior. In T1 Sour, dmap discards both
+halves of opaque source brush 1292 (primitive 1277) at plane 1604 after
+bounds validation fails. The other nine pointfiles have no measured
+interior crossing. Six end at the origin and T2 Rancor ends one unit
+above it. Artus Detention and T3 Rift end at parallel lights.
+These are flood seed candidates. The nearest faces are for orientation
 only. Check entity placement as well as geometry. Vjun 3's retail ammo
 rack 381 has no origin key and seeds the flood at zero. Its nearest face
 is over 392 units away. No evidence identifies that face as the cause.
@@ -197,12 +211,11 @@ to refresh the table below. Use the same command without the flag for partial
 surveys. The first crossing is listed in void-to-seed order. Segment, world
 primitive and side indices start at zero. File lines start at one.
 
-The three Outcast Yavin paths first leave brushes through `textures/yavin/temple_vines2`.
-On all three brushes, sides 2 and 5 use the same opaque diffuse material
-and the other four sides use the generated opaque collision material.
-CTF3 exits through
-`textures/mp/s_fatalsky`. Inspect all sides and dmap's clipping and rejection
-diagnostics before attributing these crossings to a material.
+All three Outcast Yavin maps still leak. The compiler traces identify
+opaque brushes at the first crossings. Courtyard's path visits plane 508
+twice on opposite sides at depths 8 and 16. Temple brush 1487 and Trial
+brush 2830 lose both halves during bounds validation at depths 22 and 14.
+These findings do not establish a material defect.
 
 For paths without a crossing the
 tool searches for opposing bounded faces within 16 units, then expands the
@@ -217,18 +230,14 @@ unrelated to the opening.
 | `jk2/duel_carbon` | Unresolved. Nearest face 33.03973 units away. No interior crossing. | nearby 0 source brush 29, primitive 29, side 1, line 379, `textures/jk2/duel_carbon/collision/opaque/surface_8` |
 | `jk2/ffa_deathstar` | Unresolved. Nearest face 658.29146 units away. No interior crossing. | nearby 0 source brush 2243, primitive 2235, side 0, line 27232, `textures/jk2/ffa_deathstar/collision/opaque` |
 | `jk2/ffa_ns_hideout` | Unresolved. Nearest face 51.84427 units away. No interior crossing. | nearby 0 source brush 1155, primitive 1155, side 0, line 14034, `textures/jk2/ffa_ns_hideout/collision/opaque` |
-| `jk2/yavin_courtyard` | 4 interior crossings. Check material coverage and compiler brush rejection. | entry 6 source brush 1331, primitive 1331, side 4, line 15408, `textures/jk2/yavin_courtyard/collision/opaque`<br>exit 6 source brush 1331, primitive 1331, side 5, line 15409, `textures/jk2/yavin_courtyard_m54/material` |
-| `jk2/yavin_temple` | 3 interior crossings. Check material coverage and compiler brush rejection. | entry 6 source brush 1690, primitive 1690, side 4, line 19868, `textures/jk2/yavin_temple/collision/opaque`<br>exit 6 source brush 1690, primitive 1690, side 5, line 19869, `textures/jk2/yavin_temple_m61/material` |
-| `jk2/yavin_trial` | 1 interior crossing. Check material coverage and compiler brush rejection. | entry 3 source brush 2769, primitive 2766, side 4, line 33325, `textures/jk2/yavin_trial/collision/opaque`<br>exit 3 source brush 2769, primitive 2766, side 5, line 33326, `textures/jk2/yavin_trial_m54/material` |
-| `jk3/ctf3` | 4 interior crossings. Check material coverage and compiler brush rejection. | entry 1 source brush 7155, primitive 7155, side 5, line 79543, `textures/jk3/ctf3/collision/opaque/surface_12`<br>exit 1 source brush 7155, primitive 7155, side 0, line 79538, `textures/jk3/ctf3_m15/material` |
-| `jk3/ffa1` | 3 interior crossings. Check material coverage and compiler brush rejection. | entry 2 source brush 1251, primitive 1251, side 5, line 15164, `textures/jk3/ffa1/collision/opaque`<br>exit 2 source brush 1251, primitive 1251, side 3, line 15162, `textures/jk3/ffa1/collision/opaque/surface_8` |
+| `jk2/yavin_courtyard` | 1 interior crossing. Check material coverage and compiler brush rejection. | entry 6 source brush 1331, primitive 1331, side 4, line 15408, `textures/jk2/yavin_courtyard/collision/opaque`<br>exit 6 source brush 1331, primitive 1331, side 5, line 15409, `textures/jk2/yavin_courtyard_m54/material` |
+| `jk2/yavin_temple` | 4 interior crossings. Check material coverage and compiler brush rejection. | entry 6 source brush 1487, primitive 1487, side 3, line 17409, `textures/jk2/yavin_temple/collision/opaque`<br>exit 7 source brush 1487, primitive 1487, side 0, line 17406, `textures/jk2/yavin_temple_m12/material` |
+| `jk2/yavin_trial` | 1 interior crossing. Check material coverage and compiler brush rejection. | entry 2 source brush 2830, primitive 2827, side 1, line 34069, `textures/jk2/yavin_trial/collision/opaque`<br>exit 2 source brush 2830, primitive 2827, side 3, line 34071, `textures/jk2/yavin_trial_m17/material` |
 | `jk3/ffa3` | Unresolved. Nearest face 20.57973 units away. No interior crossing. | nearby 0 source brush 2146, primitive 2146, side 1, line 24667, `textures/jk3/ffa3/collision/opaque/surface_8` |
-| `jk3/hoth3` | 4 interior crossings. Check material coverage and compiler brush rejection. | entry 5 source brush 6647, primitive 6631, side 4, line 79704, `textures/jk3/hoth3/collision/solid_translucent`<br>exit 5 source brush 6647, primitive 6631, side 5, line 79705, `textures/jk3/hoth3/collision/solid_translucent` |
-| `jk3/t1_sour` | Unresolved. Nearest face 0.00000 units away. No interior crossing. | nearby 2 source brush 2260, primitive 2245, side 1, line 27212, `textures/jk3/t1_sour/collision/opaque` |
+| `jk3/t1_sour` | 4 interior crossings. Check material coverage and compiler brush rejection. | entry 6 source brush 4438, primitive 4398, side 2, line 53612, `textures/jk3/t1_sour/collision/filtered_3/surface_12`<br>exit 6 source brush 4438, primitive 4398, side 1, line 53611, `textures/jk3/t1_sour/collision/filtered_3/surface_12` |
 | `jk3/t2_rancor` | Unresolved. Nearest face 8.00000 units away. No interior crossing. | nearby 0 source brush 6044, primitive 6044, side 4, line 71815, `textures/jk3/t2_rancor/collision/opaque/surface_8` |
 | `jk3/t3_rift` | Unresolved. Nearest face 208.00000 units away. No interior crossing. | nearby 1 source brush 64, primitive 64, side 0, line 830, `textures/jk3/t3_rift/collision/opaque/surface_8` |
 | `jk3/t3_stamp` | Unresolved. Nearest face 16.00000 units away. No interior crossing. | nearby 0 source brush 2176, primitive 2176, side 0, line 26621, `textures/jk3/t3_stamp_m0/material` |
-| `jk3/vjun2` | Unresolved. Opposing faces 16.00000 units apart. Clearance unverified. | candidate 3 source brush 5509, primitive 5498, side 0, line 66805, `textures/jk3/vjun2/collision/opaque/surface_8`<br>candidate 3 source brush 2874, primitive 2870, side 0, line 35127, `textures/jk3/vjun2_m11/material` |
 | `jk3/vjun3` | Unresolved. Nearest face 392.02228 units away. No interior crossing. | nearby 0 source brush 3870, primitive 3870, side 1, line 43834, `textures/jk3/vjun3/collision/opaque/surface_64` |
 
 <!-- jkx-leak-report:end -->
