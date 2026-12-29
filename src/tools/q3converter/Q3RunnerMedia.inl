@@ -180,8 +180,9 @@ static bool ExportLightCone( assetSet_t &assets, bool item, uint64_t &work, uint
 	}
 	fx += "}\n";
 	return RunnerRing( model, root, cone.nearRadius[ 0 ], cone.size[ 1 ], work, output, owned ) &&
-		   PublishSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
-		   PublishSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
+		   PublishSharedSceneMedia( "materials/" + root + ".mtr", materials.c_str( ), materials.Length( ), output,
+									owned ) &&
+		   PublishSharedSceneMedia( "effects/" + root + ".fx", fx.c_str( ), fx.Length( ), output, owned );
 }
 
 static bool ExportGeneratorRings( assetSet_t &assets, const idStr &root, uint64_t &work, uint64_t &output,

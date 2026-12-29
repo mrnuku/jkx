@@ -57,7 +57,7 @@ static bool RunnerRing( const idStr &name, const idStr &material, float nearRadi
 		return false;
 	}
 	work -= report.references;
-	return PublishSceneMedia( name, file.GetDataPtr( ), file.Length( ), output, owned );
+	return PublishSharedSceneMedia( name, file.GetDataPtr( ), file.Length( ), output, owned );
 }
 
 static bool ExportRunnerTractor( assetSet_t &assets, const idStr &root, const char *path, bool multiplayer,

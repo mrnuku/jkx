@@ -8110,6 +8110,35 @@ static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, u
 	return true;
 }
 
+// Different scenes may depend on the same retail effect. Compare the
+// complete generated asset before reusing a mounted copy. A matching name
+// alone is insufficient and a reused file never belongs to scene rollback.
+static bool PublishSharedSceneMedia( const idStr &path, const void *bytes, int length, uint64_t &output,
+									 idList<idStr> &owned ) {
+	idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
+	if ( static_cast<idFile *>( existing ) != NULL ) {
+		// Reused files must not be added to this scene's rollback list.
+		if ( existing->Length( ) == length ) {
+			char buffer[ 4096 ];
+			int	 offset = 0;
+			while ( offset < length ) {
+				const int size = Min( int( sizeof( buffer ) ), length - offset );
+				if ( existing->Read( buffer, size ) != size ||
+					 memcmp( buffer, static_cast<const byte *>( bytes ) + offset, size ) ) {
+					break;
+				}
+				offset += size;
+			}
+			if ( offset == length ) {
+				return true;
+			}
+		}
+		common->Warning( "jkxQ3Convert: conflicting shared scene asset %s", path.c_str( ) );
+		return false;
+	}
+	return PublishSceneMedia( path, bytes, length, output, owned );
+}
+
 static bool ReuseRetailImage( const assetReference_t &source, const idList<byte> &bytes, idStr &path ) {
 #ifdef JKX_SETUP
 	return InstalledImage( source.name, bytes, path );
@@ -8125,7 +8154,7 @@ static bool PublishSceneImage( const assetReference_t &source, const idList<byte
 	if ( ReuseRetailImage( source, bytes, path ) ) {
 		return true;
 	}
-	return PublishSceneMedia( path, bytes.Ptr( ), bytes.Num( ), output, owned );
+	return PublishSharedSceneMedia( path, bytes.Ptr( ), bytes.Num( ), output, owned );
 }
 
 static bool ExportTankMedia( assetSet_t &assets, const idStr &root, uint64_t &output, idList<idStr> &owned ) {
@@ -9304,27 +9333,7 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, const char
 }
 
 static bool PublishSceneGraph( const idStr &path, idFile_Memory &graph, uint64_t &output, idStrList &owned ) {
-	idFileLocal existing( fileSystem->OpenFileRead( path, false ) );
-	if ( static_cast<idFile *>( existing ) != NULL ) {
-		// Reused files must not be added to this scene's rollback list.
-		if ( existing->Length( ) == graph.Length( ) ) {
-			char buffer[ 4096 ];
-			int	 offset = 0;
-			while ( offset < graph.Length( ) ) {
-				const int size = Min( int( sizeof( buffer ) ), graph.Length( ) - offset );
-				if ( existing->Read( buffer, size ) != size || memcmp( buffer, graph.GetDataPtr( ) + offset, size ) ) {
-					break;
-				}
-				offset += size;
-			}
-			if ( offset == graph.Length( ) ) {
-				return true;
-			}
-		}
-		common->Warning( "jkxQ3Convert: conflicting scene graph %s", path.c_str( ) );
-		return false;
-	}
-	return PublishSceneMedia( path, graph.GetDataPtr( ), graph.Length( ), output, owned );
+	return PublishSharedSceneMedia( path, graph.GetDataPtr( ), graph.Length( ), output, owned );
 }
 
 static bool ReadCampaignLoading( assetSet_t &assets, const bspView_t &bsp, idStr &decl );
