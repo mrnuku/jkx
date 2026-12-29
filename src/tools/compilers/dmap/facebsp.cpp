@@ -356,13 +356,15 @@ void	BuildFaceTree_r( node_t *node, bspface_t *list ) {
 		node->children[i]->bounds = node->bounds;
 	}
 
-	// split the bounds if we have a nice axial plane
-	for ( i = 0 ; i < 3 ; i++ ) {
-		if ( idMath::Fabs( plane[i] - 1.0 ) < 0.001 ) {
-			node->children[0]->bounds[0][i] = plane.Dist();
-			node->children[1]->bounds[1][i] = plane.Dist();
-			break;
-		}
+	// A shallow slope's intercept can expand a child's bounds past an
+	// ancestor and make the block splitter choose that same plane again.
+	const int type = plane.Type();
+	if ( type < PLANETYPE_TRUEAXIAL ) {
+		const int axis = type % 3;
+		const int high = type < PLANETYPE_NEGX ? 0 : 1;
+		const float splitCoord = plane.Dist() / plane[axis];
+		node->children[high]->bounds[0][axis] = Max( node->bounds[0][axis], splitCoord );
+		node->children[1 - high]->bounds[1][axis] = Min( node->bounds[1][axis], splitCoord );
 	}
 
 	for ( i = 0 ; i < 2 ; i++ ) {

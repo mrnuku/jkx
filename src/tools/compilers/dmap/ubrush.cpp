@@ -592,6 +592,20 @@ void SplitBrush( uBrush_t *brush, int planenum, uBrush_t **front, uBrush_t **bac
 	*front = *back = NULL;
 	idPlane &plane = dmapGlobals.mapPlanes[planenum];
 
+	// Brush planes face outward. Rounded winding vertices can straddle their
+	// own plane, but the brush is entirely behind it by construction.
+	for ( i = 0; i < brush->numsides; ++i ) {
+		const int sidePlane = brush->sides[i].planenum;
+		if ( sidePlane == planenum || sidePlane == ( planenum ^ 1 ) ) {
+			const bool behind = sidePlane == planenum;
+			if ( trace ) {
+				trace->Printf( " boundary %s", behind ? "back-only" : "front-only" );
+			}
+			*( behind ? back : front ) = CopyBrush( brush );
+			return;
+		}
+	}
+
 	// check all points
 	d_front = d_back = 0;
 	for ( i = 0; i < brush->numsides; i++ )
