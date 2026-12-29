@@ -1,33 +1,14 @@
 // Copyright (C) 2026 JKX
 
-// Menu_Paint visits the model at its authored index. Flush the RmlUi
-// artwork and bitmap labels before the independent view, then collect
-// foreground items such as charmenu_bottom over the moving character.
-static void PaintSetupLayersMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu, int &previous,
-								idList<int> &labels, idList<idVec4> &colors ) {
-	const idDict &page = *setup.page;
-	if ( setup.document ) {
-		// Scrolling into a short last row or changing team can remove items.
-		for ( int i = setup.layers; i < previous; ++i ) {
-			setup.document->SetStateBool( va( "layer%d_visible", i ), false );
-		}
-		setup.document->StateChanged( gameLocal.realClientTime );
-		setup.document->Redraw( gameLocal.realClientTime );
-		renderSystem->SetUseUIViewportFor2D( true );
-		for ( int i = 0; i < labels.Num( ); ++i ) {
-			const idStr item = setup.Key( labels[ i ] );
-			const idStr name = page.GetString( item + "_name" );
-			if ( !name.Icmp( "effectfield" ) || !name.Icmp( "effectfield2" ) ) {
-				SetupEffectMP( setup, menu, setup.Rect( item ), colors[ i ] );
-				continue;
-			}
-			SetupLabelMP( setup, menu, item, colors[ i ], labels[ i ] == setup.focus && setup.Enabled( menu, item ) );
-		}
+// Menu_Paint visits the model at its authored index. Flush the panel
+// before that view, then collect foreground items such as charmenu_bottom.
+static void PaintSetupLayersMP( const jkx::playerSetupMP_t &setup, int &previous, retainedLabels_t &labels ) {
+	for ( int i = setup.layers; i < previous; ++i ) {
+		setup.document->SetStateBool( va( "layer%d_visible", i ), false );
 	}
+	labels.Present( gameLocal.realClientTime );
 	previous	 = Min( setup.layers, 64 );
 	setup.layers = 0;
-	labels.SetNum( 0 );
-	colors.SetNum( 0 );
 }
 
 static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu ) {
@@ -37,18 +18,14 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 	const idVec4  panel		 = page.GetVec4( "rect" );
 	const int	  count		 = page.GetInt( "count" );
 	const int	  interval	 = page.GetInt( "appearanceincrement" );
-	const bool	  retained	 = cvarSystem->GetCVarBool( "ui_retained" );
-	if ( retained && !setup.document ) {
+	if ( !setup.document ) {
 		setup.document = uiManager->FindGui( "guis/hud/player_setup.rui", true, true );
-	} else if ( !retained && setup.document ) {
-		uiManager->DeAlloc( setup.document );
-		setup.document = NULL;
-		setup.layers   = 0;
+		if ( !setup.document )
+			return;
 	}
 	int previous = Min( setup.layers, 64 );
 	setup.layers = 0;
-	idList<int>	   labels;
-	idList<idVec4> colors;
+	retainedLabels_t labels( *setup.document );
 	for ( int i = 0; i < count; ++i ) {
 		const idStr item = setup.Key( i );
 		if ( !setup.appearance.Paint( page.GetInt( item + "_appearance_slot" ), gameLocal.realClientTime, interval ) ||
@@ -74,12 +51,7 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			continue;
 		}
 		if ( !name.Icmp( "effectfield" ) || !name.Icmp( "effectfield2" ) ) {
-			if ( setup.document ) {
-				labels.Append( i );
-				colors.Append( fore );
-			} else {
-				SetupEffectMP( setup, menu, rect, fore );
-			}
+			SetupEffectMP( setup, menu, rect, fore );
 			continue;
 		}
 		if ( back.w > 0 ) {
@@ -92,7 +64,8 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 						   page.GetVec4( item + "_bordercolor" ) );
 		}
 		if ( setup.character.profile && !name.Icmp( "character" ) ) {
-			PaintSetupLayersMP( setup, menu, previous, labels, colors );
+			PaintSetupLayersMP( setup, previous, labels );
+			labels.Clear( );
 			jkx::menuItemTransition_t &motion = setup.characterRect;
 			motion.PaintRect( page.GetBool( "campaign" ) ? Sys_Milliseconds( ) : gameLocal.realClientTime );
 			const idVec4 rect( motion.value, motion.other, motion.width, motion.height );
@@ -103,15 +76,8 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			CharacterListPaintJK3( setup, menu, item, setup.character.List( item ), i == focus );
 			continue;
 		}
-		if ( !setup.document ) {
-			SetupLabelMP( setup, menu, item, fore, enabled && i == setup.focus );
-		} else if ( *page.GetString( item + "_text" ) || !item.Icmp( "speciesbut" ) ) {
-			labels.Append( i );
-			colors.Append( fore );
-		}
+		SetupLabelMP( setup, menu, item, fore, enabled && i == setup.focus, labels, i );
 	}
-	PaintSetupLayersMP( setup, menu, previous, labels, colors );
-	setup.layers = previous;
 	if ( focus >= 0 ) {
 		const char *desc = page.GetString( setup.Key( focus ) + "_desc" );
 		if ( *desc ) {
@@ -126,11 +92,13 @@ static void DrawPlayerSetupMP( const jkx::playerSetupMP_t &setup, const jkx::for
 			const float	 lower = beforeButtons
 									 ? setup.Rect( "applycurrent" ).y + page.GetFloat( "applycurrent_textaligny" ) - 1
 									 : panel.y + panel.w;
-			SetupTextMP( common->GetLocalizedString( desc ), x, y, width, page.GetVec4( "desccolor", "1 1 1 1" ),
-						 menu.academy ? 4 : 2, page.GetFloat( "descscale", "1" ), page.GetInt( "descalignment", "1" ),
-						 upper, lower, true );
+			labels( "help", common->GetLocalizedString( desc ), x, y, width, page.GetVec4( "desccolor", "1 1 1 1" ),
+					menu.academy ? 4 : 2, page.GetFloat( "descscale", "1" ), page.GetInt( "descalignment", "1" ), upper,
+					lower, true );
 		}
 	}
+	PaintSetupLayersMP( setup, previous, labels );
+	setup.layers = previous;
 	if ( menu.pointer ) {
 		jkx::DrawMenuCursor( menu.academy, true, menu.mouseX, menu.mouseY );
 	}

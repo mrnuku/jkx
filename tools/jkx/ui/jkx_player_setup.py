@@ -1,5 +1,5 @@
 # Copyright (C) 2026 JKX
-"""Outcast and Academy multiplayer setup artwork beneath the JK bitmap text and pointer."""
+"""Classic player setup, campaign appearance and arena configuration."""
 from __future__ import annotations
 
 import build_retained_screens as ui
@@ -11,20 +11,32 @@ def player_setup_document() -> dict:
     layers = []
     for index in range(64):
         name = f"layer{index}"
-        props = {"position": ui.keyword("absolute"), "display": ui.keyword("none"),
-                 "image-color": ui.colour([1, 1, 1, 1])}
-        doc.show(name, S(doc.boolean(name + "_visible")))
-        # Native MP drawing stretches each axis of the 640x480 screen independently.
-        # Percentages of the full viewport preserve that mapping at any aspect ratio.
-        for axis, prop, extent in (("x", "left", 640), ("y", "top", 480),
-                                   ("w", "width", 640), ("h", "height", 480)):
-            props[prop] = ui.length(0, "%")
-            value = S(doc.number(name + "_" + axis))
-            doc.bind(name + "." + prop, name, prop, op("*", value, 100 / extent))
+        visible = S(doc.boolean(name + "_visible"))
+        solid = S(doc.boolean(name + "_solid"))
         tint = [S(doc.number(name + "_" + channel, 1)) for channel in "rgba"]
-        doc.bind(name + ".tint", name, "image-color", tint)
-        doc.bind(name + ".image", name, "image", S(doc.string(name + "_image")))
-        layers.append(ui.picture(name, "_white", props, fit="fill"))
+        # Alternate a plain box and an image at each depth. Combining all
+        # borders in one pass would bury highlights under later portraits.
+        for box in (True, False):
+            node = name + "-box" if box else name
+            ink = "background-color" if box else "image-color"
+            props = {"position": ui.keyword("absolute"), "display": ui.keyword("none"),
+                     ink: ui.colour([1, 1, 1, 1])}
+            doc.show(node, op("&&", visible, solid if box else op("!", solid)))
+            for axis, prop, extent in (("x", "left", 640), ("y", "top", 480),
+                                       ("w", "width", 640), ("h", "height", 480)):
+                props[prop] = ui.length(0, "%")
+                value = S(doc.number(name + "_" + axis))
+                doc.bind(node + "." + prop, node, prop, op("*", value, 100 / extent))
+            doc.bind(node + ".tint", node, ink, tint)
+            if box:
+                layers.append(ui.group(node, props))
+            else:
+                doc.bind(name + ".image", name, "image", S(doc.string(name + "_image")))
+                layers.append(ui.picture(name, "_white", props, fit="fill"))
+    from jkx_controls import _campaign_labels
+    roles = [f"{key}{index}" for index in range(45) for key in ("item", "second")]
+    roles.extend(("fieldLabel", "fieldValue", "caret", "help"))
+    layers.extend(_campaign_labels(doc, roles))
     return doc.build(ui.group("setup-root", ui.FULL, layers))
 
 

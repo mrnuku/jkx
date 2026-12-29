@@ -283,6 +283,74 @@ void jkxClassicMatchHud::MenuLabel( const char *text, float x, float y, float wi
 
 #include "../../hud/EditField.inl"
 
+static void BindMenuLabel( idUserInterface &doc, const controlTypeface_t &type, const idStr &role, const char *text,
+						   float x, float y, float width, const idVec4 &color, int face, float scale, int align,
+						   float upper, float lower, bool refresh ) {
+	const idStr key	  = "label." + role;
+	const idStr value = key + ".text";
+	// Moving a text caret changes its measured prefix even when its
+	// glyph is unchanged. Other labels keep their layout between paints.
+	if ( refresh || role == "caret" || role == "proposalValue" ||
+		 idStr::Cmp( doc.State( ).GetString( value ), text ) ) {
+		doc.SetStateString( value, text );
+		const idMaterial  *material = nullptr;
+		const arenaFont_t *font		= ArenaTypefaceMP( face, material );
+		const float		   point	= font ? float( font->point ) : 18.f;
+		float			   size		= Min( lower - upper, TextScaleMP( scale * point ) );
+		const float		   advance	= type.Advance( text );
+		if ( advance > 0 ) {
+			const float limit = Max( 1.f, idMath::Floor( ( width * type.px - 2 ) / advance ) );
+			size			  = Min( size, limit / ( type.py * type.ratio ) );
+		} else {
+			size = Min( size, TextScaleMP( point * width / Max( 1.f, SetupLabelWidth( text, face ) ) ) );
+		}
+		y = idMath::ClampFloat( upper, lower - size, y );
+		doc.SetStateInt( key + ".align", align );
+		doc.SetStateFloat( key + ".x", x );
+		doc.SetStateFloat( key + ".y", y );
+		doc.SetStateFloat( key + ".width", width );
+		doc.SetStateFloat( key + ".size", size );
+	}
+	for ( int i = 0; i < 4; ++i ) {
+		doc.SetStateFloat( va( "%s.ink%d", key.c_str( ), i ), color[ i ] );
+	}
+}
+
+// A character menu can publish the same document twice, on opposite
+// sides of a rendered model. Each pass owns only its current labels.
+struct retainedLabels_t {
+	idUserInterface	 &doc;
+	controlTypeface_t type{ true };
+
+	explicit retainedLabels_t( idUserInterface &document ) : doc( document ) {
+		Clear( );
+	}
+
+	void Clear( ) const {
+		const idDict &state = doc.State( );
+		for ( const idKeyValue *entry = state.MatchPrefix( "label." ); entry;
+			  entry					  = state.MatchPrefix( "label.", entry ) ) {
+			if ( !entry->GetValue( ).IsEmpty( ) && entry->GetKey( ).Right( 5 ) == ".text" ) {
+				doc.SetStateString( entry->GetKey( ), "" );
+			}
+		}
+	}
+
+	void operator( )( const idStr &role, const char *text, float x, float y, float width, const idVec4 &color, int face,
+					  float scale, int align, float upper, float lower, bool caption = false ) {
+		if ( !text || !*text || width <= 0 || lower <= upper || scale <= 0 )
+			return;
+		BindMenuLabel( doc, type, role, text, x, y, width, color, face, scale, align, upper, lower, true );
+	}
+
+	void Present( int time ) const {
+		const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+		doc.StateChanged( time );
+		doc.Redraw( time );
+		renderSystem->SetUseUIViewportFor2D( viewport );
+	}
+};
+
 void jkxClassicMatchHud::CenterMenuLine( const char *text, float y, float width, float height, const idVec4 &color,
 										 int face, float scale, bool caption ) {
 	const float sx	= Min( 1.f, TextAspectMP( ) );

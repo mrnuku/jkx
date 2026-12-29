@@ -1512,12 +1512,12 @@ struct menuGlyph_t {
 // The Academy atlas is byte indexed. Keep ASCII on the original artwork,
 // but let the HUD shape and wrap an entire UTF-8 run in the language font.
 bool DrawLocalizedMenuText( const idVec4 &r, const char *text, const idVec4 &color, float scale, bool centered,
-							bool paragraph, bool nativeOnly = false ) {
+							bool paragraph ) {
 	const char *p = text;
 	while ( *p && byte( *p ) < 128 ) {
 		++p;
 	}
-	if ( !*p && !nativeOnly ) {
+	if ( !*p ) {
 		return false;
 	}
 	if ( r.z <= 0 || r.w <= 0 ) {
@@ -2376,10 +2376,6 @@ void jkxCampaign::FreePortrait( ) {
 	delete portraitAnimator;
 	portraitAnimator = NULL;
 	portraitName.Clear( );
-}
-
-void jkxCampaign::StyleDescription( const char *text ) {
-	DrawLocalizedMenuText( idVec4( 130, 162, 392, 60 ), text, colorWhite, .78f, false, true, true );
 }
 
 void jkxCampaign::Draw( const idPlayer &player ) {

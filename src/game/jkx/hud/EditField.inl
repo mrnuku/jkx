@@ -6,16 +6,14 @@
 template<class Paint>
 static void PaintEditField( Paint &draw, const char *value, int cursorPos, bool editing, bool overstrike,
 							int paintOffset, int maxPaintChars, const char *label, float x, float y, float width,
-							float bottom, const idVec4 &color, int face, float scale, bool pixelWidth,
-							bool retainedMP = false ) {
+							float bottom, const idVec4 &color, int face, float scale, bool pixelWidth ) {
 	const idMaterial  *material = NULL;
 	const arenaFont_t *font		= ArenaTypefaceMP( face, material );
 	const float		   point	= font ? float( font->point ) : 18.f;
 	scale						= Min( scale, ( bottom - y ) / ( point * TextScaleMP( 1 ) ) );
-	const bool				retainedField = retainedMP || !gameLocal.isMultiplayer;
-	const controlTypeface_t type( retainedField );
+	const controlTypeface_t type( true );
 	const float				pixels		 = type.Pixels( TextScaleMP( scale * point ) );
-	const float				labelAdvance = retainedField ? type.Advance( label ) : -1;
+	const float				labelAdvance = type.Advance( label );
 	const float				labelWidth	 = labelAdvance > 0 ? ( idMath::Ceil( labelAdvance * pixels ) + 2 ) / type.px
 															: SetupLabelWidth( label, face ) * scale;
 	draw( "fieldLabel", label, x, y, labelWidth, color, face, scale, 0, y, bottom, false );
@@ -28,7 +26,7 @@ static void PaintEditField( Paint &draw, const char *value, int cursorPos, bool 
 		return;
 	}
 	const char		*cursor		 = overstrike ? "_" : "|";
-	const float		 cursorAdvance = retainedField && editing ? type.Advance( cursor ) : -1;
+	const float		 cursorAdvance = editing ? type.Advance( cursor ) : -1;
 	const float		 cursorWidth   = !editing			  ? 0
 									 : cursorAdvance >= 0 ? cursorAdvance * pixels / type.px
 														  : SetupLabelWidth( cursor, face ) * scale;
@@ -44,7 +42,7 @@ static void PaintEditField( Paint &draw, const char *value, int cursorPos, bool 
 			at += escape;
 		} else {
 			const int letter = ArenaLetterMP( at, end );
-			const float retained = retainedField ? type.Advance( idStr( start, 0, int( at - start ) ) ) : -1;
+			const float retained = type.Advance( idStr( start, 0, int( at - start ) ) );
 			advance				 = retained >= 0 ? retained * pixels / type.px
 								   : font && font->glyphs[ letter ].advance
 									   ? font->glyphs[ letter ].advance * units
@@ -63,14 +61,4 @@ static void PaintEditField( Paint &draw, const char *value, int cursorPos, bool 
 	if ( editing && jkx::ShowProportionalText( clock, false, true ) ) {
 		draw( "caret", cursor, x + paint.cursorX, y, width - paint.cursorX, color, face, scale, 0, y, bottom, false );
 	}
-}
-
-static void SetupEditField( const char *value, int cursorPos, bool editing, bool overstrike, int paintOffset,
-							int maxPaintChars, const char *label, float x, float y, float width, float bottom,
-							const idVec4 &color, int face, float scale, bool pixelWidth ) {
-	auto native = []( const char *, auto... args ) {
-		SetupTextMP( args... );
-	};
-	PaintEditField( native, value, cursorPos, editing, overstrike, paintOffset, maxPaintChars, label, x, y, width,
-					bottom, color, face, scale, pixelWidth );
 }

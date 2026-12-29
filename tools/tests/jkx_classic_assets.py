@@ -1480,6 +1480,27 @@ def check_moves(game):
 
 def check_saber_setup(game):
     """Match the installed MP popup to the two hilt layouts and PK3-derived material paths."""
+    with zipfile.ZipFile(game / "jkx.pk4") as package:
+        for stem in ("player_setup", "saber_campaign"):
+            path = f"guis/hud/{stem}.rui"
+            data = package.read(path)
+            if data != (ROOT / "content/jkx" / path).read_bytes():
+                raise ValueError(f"Stale {stem} document")
+            screen = json.loads(data[data.index(b"{"):])
+            fields = screen["state"]
+            if stem == "player_setup":
+                roles = ("item44", "fieldLabel", "fieldValue", "caret", "help")
+                layers = screen["root"]["children"]
+                for i in range(64):
+                    box, image = layers[i * 2:i * 2 + 2]
+                    if ("background-color" not in box["properties"] or image["id"] != f"layer{i}"
+                            or f"layer{i}_solid" not in fields):
+                        raise ValueError(f"Player setup lost the panel at depth {i}")
+            else:
+                roles = ("styleLine7", "primaryValue", "secondaryValue", "continue", "hint")
+            for role in roles:
+                if f"label.{role}.text" not in fields:
+                    raise ValueError(f"Missing {stem} retained label {role}")
     name = "guis/hud/saber_setup.rui"
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         data = package.read(name)
@@ -1487,7 +1508,20 @@ def check_saber_setup(game):
         raise ValueError("Stale Academy saber popup")
     doc = json.loads(data[data.index(b"{"):])
     bindings = {b["id"]: b["value"] for b in doc["bindings"]}
-    groups = {node["id"]: node for node in doc["root"]["children"]}
+    body, footer = doc["root"]["children"]
+    if (body["id"] != "saber-body" or footer["id"] != "saber-footer"
+            or bindings["saber-body.show"]["args"][0] != {"op": "!", "args": [{"state": "footer"}]}
+            or bindings["saber-footer.show"]["args"][0] != {"state": "footer"}
+            or [node["id"] for node in footer["children"]] != ["campaign-apply", "campaign-description"]):
+        raise ValueError("Saber preview feedback must not repaint the translucent menu")
+    groups = {node["id"]: node for node in body["children"]}
+    for hand, rows in ((0, 7), (1, 3)):
+        for row in range(rows):
+            role = f"hilt{hand}_{row}"
+            key = "campaign-" + role
+            if (bindings[key + ".text"] != {"state": f"label.{role}.text"}
+                    or list(groups).index(key) >= list(groups).index(f"selection{hand}")):
+                raise ValueError(f"Saber feeder {role} must paint below its selection")
     for group, top in (("single", 98), ("primary", 92), ("secondary", 162)):
         parts = {node["id"]: node["properties"] for node in groups[group]["children"]}
         edge = parts[group + "-top"]

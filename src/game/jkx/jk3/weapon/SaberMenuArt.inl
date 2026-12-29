@@ -7,29 +7,9 @@ const char *SaberLabel( int index ) {
 	return common->GetLocalizedString( va( "#str_%d", 91200500 + index ) );
 }
 
-void SaberArt( const char *name, float x, float y, float width, float height ) {
-	renderSystem->SetColor( colorWhite );
-	renderSystem->DrawStretchPic( x, y, width, height, 0, 0, 1, 1,
-								  declManager->FindMaterial( va( "jk3/saber_menu/%s", name ) ) );
-}
-
-// Menu_UpdatePosition adds the menu border before Item_SetScreenCoords
-// adds the item's own border. The same offsets apply to the mouse bounds.
-void SaberBorderMP( int x, int y, int width, int height, const idVec4 &color ) {
-	ForcePanelMP( x, y, width, 1, color );
-	ForcePanelMP( x, y + height - 1, width, 1, color );
-	ForcePanelMP( x, y + 1, 1, height - 2, color );
-	ForcePanelMP( x + width - 1, y + 1, 1, height - 2, color );
-}
-
 void BindSaberDocument( idUserInterface *&document, const char *path, const char *const *images,
 						const char *const *keys, int count ) {
-	const bool retained = cvarSystem->GetCVarBool( "ui_retained" );
-	if ( !retained && document ) {
-		uiManager->DeAlloc( document );
-		document = NULL;
-	}
-	if ( retained && !document ) {
+	if ( !document ) {
 		document = uiManager->FindGui( path, true, true );
 		if ( document ) {
 			for ( int i = 0; i < count; ++i ) {

@@ -99,12 +99,6 @@ void jkxMultiplayerPlayer::DrawPickupMP( ) const {
 #include "../../common/hud/ArenaFont.inl"
 #include "ForceMenu.inl"
 
-static void SetupNameMP( const jkx::nameFieldMP_t &name, const char *label, float x, float y, float width, float bottom,
-						 const idVec4 &color, int face, float scale, bool focused, bool academy ) {
-	SetupEditField( name.value, name.cursor, focused && name.editing, name.overstrike, name.paintOffset,
-					name.maxPaintChars, label, x, y, width, bottom, color, face, scale, academy );
-}
-
 #include "../../hud/ControlsHud.inl"
 
 idVec4 jkxClassicMatchHud::ColorForHealth( int health, int armor ) {

@@ -1,5 +1,5 @@
 # Copyright (C) 2026 JKX
-"""Academy saber creation and combat style panels beneath the native preview and text."""
+"""Academy saber creation and combat style panels with a live 3D preview."""
 from __future__ import annotations
 
 import build_retained_screens as ui
@@ -7,6 +7,8 @@ from remastered_hud_base import HudDocument, AND, NOT, S, op
 
 
 def saber_campaign_document() -> dict:
+    from jkx_controls import _campaign_labels
+
     doc = HudDocument("jkx.saber_campaign")
     style_only = S(doc.boolean("styleOnly"))
     dual = S(doc.boolean("dual"))
@@ -24,8 +26,10 @@ def saber_campaign_document() -> dict:
                 doc.bind(name + "." + prop, name, prop, op("*", value, 100 / extent))
             else:
                 props[prop] = ui.length(value * 100 / extent, "%")
-        if image:
-            doc.bind(name + ".image", name, "image", S(doc.string(image)))
+        if not image:
+            props["background-color"] = props.pop("image-color")
+            return ui.group(name, props)
+        doc.bind(name + ".image", name, "image", S(doc.string(image)))
         return ui.picture(name, "_white", props, fit="fill")
 
     def frame(name, x, y, width, height, color, brightness=None):
@@ -36,7 +40,7 @@ def saber_campaign_document() -> dict:
         if brightness:
             tint = [op("*", channel, brightness) for channel in color[:3]] + [color[3]]
             for side in sides:
-                doc.bind(side["id"] + ".tint", side["id"], "image-color", tint)
+                doc.bind(side["id"] + ".tint", side["id"], "background-color", tint)
         return sides
 
     def group(name, visible, children):
@@ -90,4 +94,9 @@ def saber_campaign_document() -> dict:
     styles.extend(frame("description", 127, 160, 395, 64, (0, 0, .8, 1)))
     layers.append(group("styles", style_only, styles))
     layers.append(highlight("continue-focus", op("==", row, 6), 455, 444, 130, 24))
+    roles = ["title", "type", "hilt", "blade", "choice0", "choice1", "choice2", "back", "continue", "hint"]
+    for field in ("primary", "secondary", "stance", "current", "reward"):
+        roles.extend((field, field + "Value"))
+    roles.extend(f"styleLine{i}" for i in range(8))
+    layers.extend(_campaign_labels(doc, roles))
     return doc.build(ui.group("saber-root", ui.FULL, layers))

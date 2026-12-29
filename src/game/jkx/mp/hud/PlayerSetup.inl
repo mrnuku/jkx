@@ -2,30 +2,26 @@
 #include "../../hud/MenuPaint.h"
 #include "../SetupLayout.h"
 
-static void SetupTextMP( const char *text, float x, float y, float width, const idVec4 &color, int face, float scale,
-						 int align, float upper, float lower, bool caption = false );
-static void SetupNameMP( const jkx::nameFieldMP_t &name, const char *label, float x, float y, float width, float bottom,
-						 const idVec4 &color, int face, float scale, bool focused, bool academy );
-
-// ingame_player paints the list cells and frames in item order. Bind
-// that sequence once, then overlay the original proportional font atlas.
+// Keep list cells, borders and animated materials in item order.
 static void SetupPictureMP( const jkx::playerSetupMP_t &setup, const char *name, const idVec4 &rect,
 							const idVec4 &color ) {
 	if ( !*name || rect.z <= 0 || rect.w <= 0 ) {
 		return;
 	}
-	const idMaterial *image = declManager->FindMaterial( name, false );
-	if ( !image || image->GetState( ) == DS_DEFAULTED ) {
-		return;
-	}
-	if ( !setup.document ) {
-		renderSystem->SetColor( color );
-		renderSystem->DrawStretchPic( rect.x, rect.y, rect.z, rect.w, 0, 0, 1, 1, image );
-		return;
-	}
-	const char *texture = image->ImageName( );
-	if ( !texture || !*texture || !idStr::Icmp( texture, "_scratch" ) ) {
-		return;
+	const bool solid = !idStr::Cmp( name, "_white" );
+	idStr	   source;
+	if ( !solid ) {
+		const idMaterial *image = declManager->FindMaterial( name, false );
+		if ( !image || image->GetState( ) == DS_DEFAULTED )
+			return;
+		if ( image->GetNumStages( ) > 1 ) {
+			source = va( "q4-decl/%s", name );
+		} else {
+			const char *texture = image->ImageName( );
+			if ( !texture || !*texture || !idStr::Icmp( texture, "_scratch" ) )
+				return;
+			source = texture;
+		}
 	}
 	if ( setup.layers >= 64 ) {
 		if ( setup.layers == 64 ) {
@@ -35,9 +31,9 @@ static void SetupPictureMP( const jkx::playerSetupMP_t &setup, const char *name,
 		return;
 	}
 	const idStr slot = va( "layer%d_", setup.layers++ );
-	// Animated frames must keep all material stages when submitted in
-	// the retained item order. Raw portraits still use the image wrapper.
-	setup.document->SetStateString( slot + "image", image->GetNumStages( ) > 1 ? va( "q4-decl/%s", name ) : texture );
+	setup.document->SetStateBool( slot + "solid", solid );
+	if ( !solid )
+		setup.document->SetStateString( slot + "image", source );
 	setup.document->SetStateBool( slot + "visible", true );
 	const char *const axes[]	 = { "x", "y", "w", "h" };
 	const char *const channels[] = { "r", "g", "b", "a" };
@@ -115,15 +111,11 @@ static void SetupEffectMP( const jkx::playerSetupMP_t &setup, const jkx::forceMe
 	if ( menu.teams && !gameLocal.GetLocalPlayer( )->spectating ) {
 		color = gameLocal.GetLocalPlayer( )->team == TEAM_MARINE ? 0 : 4;
 	}
-	const idMaterial *image = declManager->FindMaterial( setup.page->GetString( va( "saber%d", color ) ), false );
-	if ( image ) {
-		renderSystem->SetColor( fore );
-		renderSystem->DrawStretchPic( rect.x, rect.y, rect.z, rect.w, 0, 0, 1, 1, image );
-	}
+	SetupPictureMP( setup, setup.page->GetString( va( "saber%d", color ) ), rect, fore );
 }
 
 static void SetupLabelMP( const jkx::playerSetupMP_t &setup, const jkx::forceMenu_t &menu, const idStr &item,
-						  idVec4 fore, bool focused ) {
+						  idVec4 fore, bool focused, retainedLabels_t &labels, int index ) {
 	const idDict &page	= *setup.page;
 	const idVec4  panel = page.GetVec4( "rect" );
 	const idVec4  rect	= setup.Rect( item );
@@ -172,14 +164,18 @@ static void SetupLabelMP( const jkx::playerSetupMP_t &setup, const jkx::forceMen
 	const int	face  = page.GetInt( item + "_font", "2" );
 	const float scale = page.GetFloat( item + "_textscale", "1" );
 	if ( !name.Icmp( "namefield" ) ) {
-		SetupNameMP( setup.name, text, x, y, width, bottom, fore, face, scale, focused, menu.academy );
+		const jkx::nameFieldMP_t &field = setup.name;
+		PaintEditField( labels, field.value, field.cursor, focused && field.editing, field.overstrike,
+						field.paintOffset, field.maxPaintChars, text, x, y, width, bottom, fore, face, scale,
+						menu.academy );
 		return;
 	}
 	const char *second = page.GetString( item + "_text2" );
 	const float y2	   = rect.y + page.GetFloat( item + "_text2aligny" );
-	SetupTextMP( text, x, y, width, fore, face, scale, align, y, *second ? y2 : bottom );
+	labels( va( "item%d", index ), text, x, y, width, fore, face, scale, align, y, *second ? y2 : bottom );
 	if ( *second ) {
-		SetupTextMP( common->GetLocalizedString( second ), x, y2, width, fore, face, scale, align, y2, bottom );
+		labels( va( "second%d", index ), common->GetLocalizedString( second ), x, y2, width, fore, face, scale, align,
+				y2, bottom );
 	}
 }
 

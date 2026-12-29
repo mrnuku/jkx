@@ -10,11 +10,6 @@ const char *jkxClassicMatchHud::ForceLabelMP( bool academy, int index ) {
 	return common->GetLocalizedString( va( "#str_%d", ( academy ? 91200200 : 90066000 ) + index ) );
 }
 
-static void ForcePanelMP( float x, float y, float width, float height, const idVec4 &color ) {
-	renderSystem->SetColor( color );
-	renderSystem->DrawStretchPic( x, y, width, height, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
-}
-
 // UI_InitForceShaders assigns the free star to both states at cost zero.
 // The cost is per step, not the sum of the points spent on the power.
 static constexpr int ForceStarCostMP( int power, int level, bool freeSaber ) {
@@ -238,7 +233,7 @@ bool jkxClassicMatchHud::DrawForceMenu( ) {
 							highlight == jkx::forceMenu_t::Filename ? pulse
 							: academy								? listColor
 																	: colorWhite,
-							academy ? 4 : 0, academy ? 1.f : .8f, academy, true );
+							academy ? 4 : 0, academy ? 1.f : .8f, academy );
 			labelMP( "save", common->GetLocalizedString( "#str_989931" ), x + 92 * unit, top + 46, 180 * unit,
 					 highlight == jkx::forceMenu_t::SaveTemplate ? pulse : gold, academy ? 1.f : .9f );
 			if ( menu->saveFailed || ( academy && highlight == jkx::forceMenu_t::SaveTemplate ) ) {

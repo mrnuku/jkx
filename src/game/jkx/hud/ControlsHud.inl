@@ -31,35 +31,8 @@ struct controlLabels_t {
 			return;
 		}
 		state.nextLabelRoles.Append( role );
-		idUserInterface &doc   = *state.document;
-		const idStr		 key   = "label." + role;
-		const idStr		 value = key + ".text";
-		// Moving a text caret changes its measured prefix even when its
-		// glyph is unchanged. Other labels keep their layout between paints.
-		if ( refresh || role == "caret" || role == "proposalValue" ||
-			 idStr::Cmp( doc.State( ).GetString( value ), text ) ) {
-			doc.SetStateString( value, text );
-			const idMaterial  *material = nullptr;
-			const arenaFont_t *font		= ArenaTypefaceMP( face, material );
-			const float		   point	= font ? float( font->point ) : 18.f;
-			const float		   advance	= type.Advance( text );
-			float			   size		= Min( lower - upper, TextScaleMP( scale * point ) );
-			if ( advance > 0 ) {
-				// Leave room for RmlUi to snap each edge to a physical pixel.
-				const float limit = Max( 1.f, idMath::Floor( ( width * type.px - 2 ) / advance ) );
-				size			  = Min( size, limit / ( type.py * type.ratio ) );
-			} else {
-				size = Min( size, TextScaleMP( point * width / Max( 1.f, SetupLabelWidth( text, face ) ) ) );
-			}
-			doc.SetStateInt( key + ".align", align );
-			doc.SetStateFloat( key + ".x", x );
-			doc.SetStateFloat( key + ".y", y );
-			doc.SetStateFloat( key + ".width", width );
-			doc.SetStateFloat( key + ".size", size );
-		}
-		for ( int i = 0; i < 4; ++i ) {
-			doc.SetStateFloat( va( "%s.ink%d", key.c_str( ), i ), color[ i ] );
-		}
+		BindMenuLabel( *state.document, type, role, text, x, y, width, color, face, scale, align, upper, lower,
+					   refresh );
 	}
 
 	void Present( int time ) const {
