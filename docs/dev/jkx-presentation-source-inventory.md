@@ -10965,3 +10965,52 @@ tick suites passed 36 tests. The final package comparison verified 73
 JKX and 161 upstream UI members. The staged and linked module hashes
 matched `617d8a3bb52d041367c067f4c4a77811e4e10c784d4100a6fe8ed7c117bbdcef`
 for the final Power Duel run.
+
+### RU11 full resolver review
+
+The closing scan began before the last Siege and campaign entry edits.
+Reconcile that snapshot with the reviewed revisions of the changed functions
+and recheck the affected call sites. Do not treat transitive caller paths as
+independent missing functions. The remaining 262 binding checks grouped
+into 115 old descriptors at 110 current source locations.
+
+Five bodies account for the source text changes in that group.
+
+- Both SP status paths in `BeginCampaignHud` publish battery fade after
+  resetting the status flags. The optics and Rage condition is Academy's.
+- `ArenaTeamImagesMP` leaves the Academy Siege cross to the retained
+  page. Outcast flag images and Academy radar images remain separate.
+- `ExportBotRoster` now delegates to the arena Force menu exporter.
+- `rvDuelGameState::PlayerDeath` calls the renamed score adjustment helper
+  under the same authoritative Power Duel and surviving partner checks.
+- `jkxBeast::Toss` uses the common Academy throw direction helper. Immunity
+  still precedes randomized throw strength and ordinary knockdown.
+
+The other reviews cover declaration identity, guards, dependency edges and
+relocation. The older parser misidentified dictionary and character draft
+parameters as integers. Recheck the definitions in their compiled context.
+The voice commands and team order helpers remain reachable through arena
+communications. Siege result input precedes the Academy voice menu.
+For inline saber decisions, the source still calls EquippedSaber for each
+hilt even where the resolver omits the edge. For autonomous NPC searches
+the default target path now rejects ineligible mounts. Authored targets
+retain their own checks. These are source reviews. They do not expand
+variant participation, raise implementation scores or certify unrelated
+gameplay paths in the UI runs.
+
+Six of the 262 bindings resolved as relocations without a register edit.
+The other 256 span 139 responsibilities. The per-block notes retain the
+Git references and the previous descriptors. The register keeps the
+previous implementation and live qualification results separate.
+
+The final UI inventory check covered 72 generated documents and 1,448
+dynamic image nodes, including repeated slots. It found 18 localization
+helpers and 58 handoffs, with no prohibited native primitive or unreviewed
+simple literal. This is a source check, not a count of rendered states.
+The final menu inventory added the Siege popup to the earlier Academy
+MP count. Outcast linked 22/22 SP and 34/35 MP paths. Academy linked
+37/37 SP and 48/49 MP paths. The original structural warnings still cover
+both console-only orders pages and Outcast's linked host page. The two
+host sessions above exercised the latter's retained Create action.
+No upstream document or generator changed between the RU0 baseline
+and the final retained implementation.
