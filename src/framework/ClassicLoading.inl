@@ -52,7 +52,7 @@ static void AddArenaLoadLine( idUserInterface &gui, int &count, const char *line
 
 static void PublishArenaLoadRules( idUserInterface &gui, int &count, const idDict &server, bool academy ) {
 	const char *type = server.GetString( "si_gameType" );
-	const bool	duel = !idStr::Icmp( type, "Tourney" ) || server.GetBool( "si_powerDuel" );
+	const bool	duel = !idStr::Icmp( type, "Tourney" ) || !idStr::Icmp( type, "Duel" );
 	const int	base = academy ? 91205146 : 90000573;
 	gui.SetStateString( va( "jk.line%d", count++ ), "" );
 	if ( server.GetBool( "g_forceBasedTeams" ) ) {
@@ -108,14 +108,20 @@ static void PublishArenaLoad( idUserInterface &gui, const idDict &server, const 
 	}
 	gui.SetStateInt( "jk.remoteCount", count - header );
 	AddArenaLoadLine( gui, count, gui.GetStateString( "loading_levelname" ) );
-	AddArenaLoadLine( gui, count, gui.GetStateString( "server_gametype" ) );
+	const bool managed = server.GetBool( "si_managedMatch" );
+	const int  rules   = managed || server.GetInt( "si_arenaCampaign" ) > 0 ? 0 : server.GetInt( "si_jkRules" );
+	const int  mode	   = Session_ArenaLoadMode( server.GetString( "si_gameType" ), academy, siege,
+												!managed && server.GetBool( "si_powerDuel" ), rules );
+	AddArenaLoadLine( gui, count,
+					  mode ? common->GetLocalizedString( va( "#str_%d", mode ) )
+						   : gui.GetStateString( "server_gametype" ) );
 	if ( !siege ) {
 		if ( server.GetInt( "si_timeLimit" ) > 0 ) {
 			AddArenaLoadLine(
 				gui, count,
 				va( "%s %d", common->GetLocalizedString( "#str_200061" ), server.GetInt( "si_timeLimit" ) ) );
 		}
-		AddArenaLoadLine( gui, count, gui.GetStateString( "server_limit" ) );
+		AddArenaLoadLine( gui, count, Session_GetMPLoadLimitString( server ) );
 		PublishArenaLoadRules( gui, count, server, academy );
 	}
 	gui.SetStateInt( "jk.lineCount", count );

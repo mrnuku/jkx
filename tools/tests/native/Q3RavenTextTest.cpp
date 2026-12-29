@@ -717,6 +717,13 @@ void TestCampaignMessage( ) {
 	Check( Session_AcademyLoading( "jk3", "custom" ) && Session_AcademyLoading( "", "jk3/yavin1b" ) &&
 			   !Session_AcademyLoading( "jk2", "jk3/custom" ) && !Session_AcademyLoading( "", "mp/other" ),
 		   "Academy loading declaration overrides artwork bank" );
+	Check( Session_ArenaLoadMode( "DM", false, false, false, 0 ) == 90069603 &&
+			   Session_ArenaLoadMode( "Team DM", true, true, false, 0 ) == 91209609 &&
+			   Session_ArenaLoadMode( "Duel", true, false, true, 0 ) == 91209607 &&
+			   Session_ArenaLoadMode( "Team DM", false, true, false, 0 ) == 90069607 &&
+			   Session_ArenaLoadMode( "CTF", true, false, false, 0 ) == 91209610 &&
+			   !Session_ArenaLoadMode( "other", true, false, false, 0 ),
+		   "retail loading mode labels" );
 	Check( Session_ArenaRule( "DM", false, false ) == 90000598 && Session_ArenaRule( "CTF", true, false ) == 91205180 &&
 			   !Session_ArenaRule( "Tourney", true, true ),
 		   "load rules respect title and special modes" );

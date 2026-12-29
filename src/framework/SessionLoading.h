@@ -50,6 +50,23 @@ inline bool Session_AcademyLoading( const char *title, const char *path ) {
 	return *title ? !idStr::Icmp( title, "jk3" ) : !idStr::Icmpn( path, "jk3/", 4 );
 }
 
+// The transport shares Team DM with Siege and Duel with Power Duel.
+// Use the converted gametype strings in each game's own order.
+inline int Session_ArenaLoadMode( const char *type, bool academy, bool siege, bool powerDuel, int rules ) {
+	const int base = academy ? 91209603 : 90069603;
+	if ( academy && siege )
+		return 91209609;
+	if ( !idStr::Icmp( type, "DM" ) || !idStr::Icmp( type, "Deathmatch" ) )
+		return base + ( rules == 1 || rules == 2 ? rules : 0 );
+	if ( !idStr::Icmp( type, "Duel" ) || !idStr::Icmp( type, "Tourney" ) )
+		return base + ( academy && powerDuel ? 4 : 3 );
+	if ( !idStr::Icmp( type, "Team DM" ) )
+		return academy ? 91209608 : 90069607;
+	if ( !idStr::Icmp( type, "CTF" ) )
+		return academy ? 91209610 : 90069609;
+	return 0;
+}
+
 inline int Session_ArenaRule( const char *type, bool academy, bool special ) {
 	if ( special ) {
 		return 0;
@@ -57,7 +74,7 @@ inline int Session_ArenaRule( const char *type, bool academy, bool special ) {
 	if ( !idStr::Icmp( type, "DM" ) || !idStr::Icmp( type, "Deathmatch" ) ) {
 		return academy ? 91205171 : 90000598;
 	}
-	if ( !idStr::Icmp( type, "Tourney" ) ) {
+	if ( !idStr::Icmp( type, "Tourney" ) || !idStr::Icmp( type, "Duel" ) ) {
 		return academy ? 91205176 : 90000603;
 	}
 	if ( !idStr::Icmp( type, "Team DM" ) ) {
