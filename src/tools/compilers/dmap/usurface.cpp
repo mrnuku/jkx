@@ -489,7 +489,13 @@ static void ClipSideByTree_r( idWinding *w, side_t *side, node_t *node, bool tra
 			side->visibleHull = w->Copy();
 		}
 		else {
-			side->visibleHull->AddToConvexHull( w, dmapGlobals.mapPlanes[ side->planenum ].Normal() );
+			const idVec3 &normal = dmapGlobals.mapPlanes[ side->planenum ].Normal( );
+			side->visibleHull->AddToConvexHull( w, normal );
+			// A corner beyond the end of two nearly parallel edges can
+			// initially be within ON_EPSILON of both lines. Once the other
+			// end of the fragment extends the hull, test the corners against
+			// the new closing edge as well.
+			side->visibleHull->AddToConvexHull( w, normal );
 		}
 		if ( trace ) {
 			TraceClipWinding( side, side->visibleHull, "hull" );
