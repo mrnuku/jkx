@@ -355,6 +355,8 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
+The [retail map export campaign](roadmap/jkx.md#retail-map-export-campaign) tracks strict conversion and seal checks across both titles.
+
 Qualify runtime title selection and Yavin alongside Outcast using the [single-player evidence](jkx-sp-sourcemap.md). The opening and all three authored cinematic skips reach Rosh in Yavin1b. Native navigation and both tree strikes run. Keep companion crossings open.
 
 Classic selects both campaign HUDs and the [Outcast multiplayer HUD](jkx-mp-sourcemap.md#classic-outcast-multiplayer-hud). Complete the [Academy Moves page](jkx-saber-source-inventory.md#deferred-academy-moves-page) with dual and staff saber support.

@@ -6,6 +6,29 @@ schema 6 and edits through the warm resolverator workspace.
 
 This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
 
+## Retail map export campaign
+
+Use the [survey and comparison procedure](../jkx-map-survey.md#compare-an-installed-retail-export)
+for all 45 Outcast and 57 Academy retail BSPs. Keep the historical seal survey
+separate from the current exporter qualification. The first refresh reproduced
+99 strict exports. Keep the last known good copy of each failure.
+
+| Stage | Owner and acceptance |
+|---|---|
+| E0 | Survey tooling. Preserve the installed baseline, isolate concurrent output, and require a new source, flood, proc and collision result for each passing map. |
+| E1 | Native score and ICARUS import. Resolve Bespin Streets, T1 Fatal and T3 Hevil without suppressing callbacks, skipping failures or compiling a stale source. |
+| E2 | dmap. Compare Yavin1b shield space and terrain, both titles' Yavin maps, T1 Danger, T1 Surprise and T2 Rogue. Regression check Kejim Base, T2 Dpred, CTF2 and T1 Sour. |
+| E3 | Asset ownership. Compare ordinary material inputs to the winning title or shared PK3 paths. Keep generated derivatives local. Check loose against setup behavior, including Pit and both Academy Yavin maps. |
+| E4 | Dependency review. Classify source omissions, unresolved references, duplicate declarations and unsupported script bindings from successful runs. Fix confirmed converter defects in related groups. |
+| E5 | Integrated survey. Require 102 fresh, sealed native exports, review changes against the old and refreshed baselines, and stage validated loose outputs with recoverable backups. Report outstanding runtime, lighting and navigation work separately. |
+
+Use separate investigation agents for compiler geometry, Outcast and Academy
+conversion. One coordinator builds, stages and collects the receipts. Test
+affected maps during iteration and run the entire catalog at the final gate.
+Keep unrelated editor changes, saves, bakes and navigation intact. Do not
+judge improvement from area counts alone. Compare surface coverage, portal
+connectivity and occupied positions where both trees exist.
+
 ## Upstream integration — 2026-12-26
 
 Merged the exact openQ4 `v0.16.0` tag (`a7de59782`) into JKX from `07aa077c8`.
