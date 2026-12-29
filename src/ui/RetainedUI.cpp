@@ -1434,7 +1434,11 @@ private:
 	}
 	// Engine vertices and the chunks that submit them, for one mesh.
 	struct HostMesh {
-		struct Chunk { int first, count; size_t index, indices; };
+		struct Chunk {
+			int	   first, count;
+			size_t index, indices;
+			int	   tintVertex;
+		};
 		std::vector<idDrawVert> vertices;
 		std::vector<glIndex_t> indices;
 		std::vector<Chunk> chunks;
@@ -1785,6 +1789,20 @@ private:
 	const idMaterial* Material(std::uintptr_t handle) const {
 		return handle ? reinterpret_cast<const idMaterial*>(handle) : SolidMaterialDecl();
 	}
+
+	// The material parser expands "colored" to the four GUI surface parms.
+	// Keep vertexColor stages on their normal path to avoid applying tint twice.
+	static bool UsesPictureTint( const idMaterial *material ) {
+		for ( int i = 0; i < material->GetNumStages( ); ++i ) {
+			const shaderStage_t *stage = material->GetStage( i );
+			const int			*regs  = stage->color.registers;
+			if ( stage->vertexColor == SVC_IGNORE && regs[ 0 ] == EXP_REG_PARM0 && regs[ 1 ] == EXP_REG_PARM1 &&
+				 regs[ 2 ] == EXP_REG_PARM2 && regs[ 3 ] == EXP_REG_PARM3 ) {
+				return true;
+			}
+		}
+		return false;
+	}
 	void Convert(const std::vector<openq4::ui::Vertex>& vertices, const std::vector<int>& indices, const idMaterial* material,
 		std::uintptr_t handle, HostMesh& mesh) const {
 		if (!material || viewportWidth <= 0 || viewportHeight <= 0) {
@@ -1826,21 +1844,38 @@ private:
 		constexpr int chunkVertices = 12000;
 		constexpr size_t chunkIndices = 36000;
 		mesh.indices.clear(); mesh.chunks.clear();
+		const bool surfaceTint = straightImage && UsesPictureTint( material );
+		int		   tintVertex  = -1;
 		size_t start = 0;
 		int low = 0, high = -1; // An empty range.
 		const auto flush = [&](size_t end) {
 			if (end <= start) return;
-			mesh.chunks.push_back({low,high-low+1,mesh.indices.size(),end-start});
+			mesh.chunks.push_back( { low, high - low + 1, mesh.indices.size( ), end - start, tintVertex } );
 			for (size_t i = start; i < end; ++i) mesh.indices.push_back(static_cast<glIndex_t>(indices[i]-low));
 		};
 		const size_t count = indices.size()-indices.size()%3;
 		for (size_t i = 0; i < count; i += 3) {
 			const int a = indices[i], b = indices[i+1], c = indices[i+2];
+			if ( surfaceTint ) {
+				// Adjacent pictures can share a material but differ in opacity.
+				// Only a flat triangle has a single representable surface tint.
+				const dword color = mesh.vertices[ a ].GetColor( );
+				const int	next =
+					color == mesh.vertices[ b ].GetColor( ) && color == mesh.vertices[ c ].GetColor( ) ? a : -1;
+				if ( ( next < 0 ) != ( tintVertex < 0 ) ||
+					 ( next >= 0 && mesh.vertices[ tintVertex ].GetColor( ) != color ) ) {
+					flush( i );
+					start	   = i;
+					high	   = -1;
+					tintVertex = next;
+				}
+			}
 			const int triangleLow = Min(a,Min(b,c)), triangleHigh = Max(a,Max(b,c));
 			if (triangleHigh-triangleLow >= chunkVertices) {
 				flush(i);
 				const idDrawVert corners[3] = {mesh.vertices[a],mesh.vertices[b],mesh.vertices[c]};
-				mesh.chunks.push_back({static_cast<int>(mesh.vertices.size()),3,mesh.indices.size(),3});
+				mesh.chunks.push_back(
+					{ static_cast<int>( mesh.vertices.size( ) ), 3, mesh.indices.size( ), 3, tintVertex } );
 				mesh.vertices.insert(mesh.vertices.end(),corners,corners+3);
 				mesh.indices.insert(mesh.indices.end(),{0,1,2});
 				start = i+3; high = -1; continue;
@@ -1856,8 +1891,15 @@ private:
 	void Submit(const HostMesh& mesh, const idMaterial* material) {
 		renderSystem->SetColor4(1,1,1,1);
 		for (const auto& chunk : mesh.chunks) {
+			if ( chunk.tintVertex >= 0 ) {
+				const byte *rgba = mesh.vertices[ chunk.tintVertex ].color;
+				renderSystem->SetColor4( rgba[ 0 ] / 255.f, rgba[ 1 ] / 255.f, rgba[ 2 ] / 255.f, rgba[ 3 ] / 255.f );
+			}
 			renderSystem->DrawStretchPic(mesh.vertices.data()+chunk.first,mesh.indices.data()+chunk.index,chunk.count,
 				static_cast<int>(chunk.indices),material,false);
+			if ( chunk.tintVertex >= 0 ) {
+				renderSystem->SetColor4( 1, 1, 1, 1 );
+			}
 		}
 	}
 	struct Layer { idRenderTexture* target = nullptr; const idMaterial* material = nullptr; const idMaterial* maskMaterial = nullptr; int width = 0, height = 0; const idMaterial* linearMaskMaterial=nullptr; const idMaterial* blurMaskedQMaterial=nullptr; const idMaterial* blurMaskedHMaterial=nullptr; };
