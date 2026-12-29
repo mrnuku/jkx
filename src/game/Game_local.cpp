@@ -7497,6 +7497,9 @@ idGameLocal::HandleMainMenuCommands
 void MPResolveMatchLimitFor( const idDict &serverInfo, int gameType, const char *&limitLabel, int &limitValue );
 
 void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterface *gui ) {
+	// Disconnect leaves the last module mode selected until the next map.
+	// The SP front end can edit a character before StartNewGame selects game_sp.
+	const bool campaignMenu = gui && ( gamestate == GAMESTATE_NOMAP || !IsMultiplayerMode( ) );
 	if ( menuCommand != NULL && !idStr::Icmp( menuCommand, "releaseLevelMemory" ) ) {
 		jkxSaberPreview::Clear( );
 		if ( mapFile != NULL ) {
@@ -7726,9 +7729,9 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 			}
 		}
 		gui->SetStateInt( "level_image_count", images );
-	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkControlOptions" ) ) {
+	} else if ( campaignMenu && !idStr::Icmp( menuCommand, "jkControlOptions" ) ) {
 		jkx::CampaignControlOptions( *gui );
-	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCampaign" ) ) {
+	} else if ( campaignMenu && !idStr::Icmp( menuCommand, "jkCampaign" ) ) {
 		const idDict *page = FindEntityDefDict( "jk2/hud/controls_sp", false );
 		gui->SetStateString( "jk.logo", page ? page->GetString( "logo_model" ) : "" );
 		if ( page ) {
@@ -7744,9 +7747,9 @@ void idGameLocal::HandleMainMenuCommands( const char *menuCommand, idUserInterfa
 		}
 	} else if ( gui && !idStr::Icmp( menuCommand, "jkArenaPreview" ) ) {
 		gui->SetStateBool( "rendered", jkx::ArenaPreviewJK3MP( gui->GetStateInt( "time" ) ) );
-	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCreation" ) ) {
+	} else if ( campaignMenu && !idStr::Icmp( menuCommand, "jkCreation" ) ) {
 		jkx::CampaignCreationJK3( *gui );
-	} else if ( gui && !IsMultiplayerMode( ) && !idStr::Icmp( menuCommand, "jkCreationPreview" ) ) {
+	} else if ( campaignMenu && !idStr::Icmp( menuCommand, "jkCreationPreview" ) ) {
 		gui->SetStateBool( "rendered",
 						   jkxSaberPreview::DrawCreation( gui->GetStateString( "hilt" ), gui->GetStateInt( "blade" ),
 														  gui->GetStateInt( "time" ) ) );
