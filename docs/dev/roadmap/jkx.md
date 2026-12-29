@@ -2855,8 +2855,9 @@ passed on Korriban, Kejim and Yavin. The two remaining
 [unlinked menus](../jkx-presentation-source-inventory.md#ru11-menu-ownership-audit)
 are console-only team orders. [Loading, damage and credits](../jkx-presentation-source-inventory.md#ru11-progress-projected-feedback-and-credits)
 cover all four loading routes, both SP locks, Academy vehicle panels
-and automatic credit return. Check live duel panels and creation routes
-against the existing handler and layout tests before closure.
+and automatic credit return. [Campaign entry and Duel](../jkx-presentation-source-inventory.md#ru11-campaign-entry-and-duel)
+cover both SP starts, both arena hosts, Duel and a repeatable three-player
+Power Duel matchup. The focused review reached schema 6 revision 773.
 Live package transfer requires engine HTTP support and a packed arena.
 
 #### Conversion and drawing boundary

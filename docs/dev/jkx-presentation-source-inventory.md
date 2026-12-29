@@ -10918,3 +10918,50 @@ that every stage is visible during a fast live load.
   The screenshot dimension assertion also failed on these profiles.
   The logged focus changes and eight decoded frames agree. This checks
   home credits independently of campaign-ending movie playback.
+
+### RU11 campaign entry and Duel
+
+The original campaign selector still exposed cross-title events on both
+difficulty pages. The disconnected home now owns title selection exclusively.
+Session creation closes the menu at the pending movie handoff following
+a successful map load. This lets the movie player apply its normal skip
+policy. Retained Academy saber previews use additive color without writing
+blade alpha to the composited target. Direct rendering keeps its original
+material.
+
+Both CG_DrawSpectator implementations place the status and join prompts
+at 420 and 440. The former Academy panel placed the waiting message at
+50, over the scoreboard title. The shared document restores the two lower
+rows, reserves extra line height at enlarged scales, and places portraits
+on the outer edges. The Academy-specific health and score rows remain
+separate from Power Duel's third portrait.
+
+Hidden Vulkan runs in the combined install used separate profiles.
+
+- Outcast `ru11campaign-jk2sp-1798528724253650900` rejected focus on
+  the old switch, accepted Jedi Knight, entered Kejim Post at skill 2
+  and returned to New Game. Academy `ru11newgame_1798528719426923100`
+  carried the Zabrak female, skill 1 and green Retaliator selection from
+  creation through Yavin1 into Yavin1b. Both intro pairs reached the
+  configured movie skip handler. This checks dispatch, not decoding.
+  The black rectangle behind both yellow and green blades disappeared.
+- Outcast `ru11host-jk2mp-1798528414763283300` and Academy
+  `ru11host-jk3mp-1798528449483330900` traversed Play, Join, Back and
+  Create, hosted FFA Raven and FFA2 respectively, reached phase 1
+  and disconnected. These loopback checks exclude Internet discovery.
+- Duel on Bespin and Academy duel1 showed opponent and standings.
+  Power Duel on duel1 displayed all three assigned portraits, the
+  scoreboard, waiting row and role while following. The earlier two
+  portraits corresponded to a vacant pair slot. At 1.3 scale the long
+  three-name line touched the portraits. Reserving one em alone failed
+  when the same names were forced. MatchNameMP now measures the plain
+  text in the retained lowpixel font instead of the legacy arena atlas.
+  The matched `ru11long` and `ru11fit` captures of Tusken Raider versus
+  TIE Pilot and Shadowtrooper show both edges clear after the change.
+  All four samples reported the same lone player and pair.
+
+The retained session gate passed 2,702 checks. The secondary layout and
+tick suites passed 36 tests. The final package comparison verified 73
+JKX and 161 upstream UI members. The staged and linked module hashes
+matched `617d8a3bb52d041367c067f4c4a77811e4e10c784d4100a6fe8ed7c117bbdcef`
+for the final Power Duel run.
