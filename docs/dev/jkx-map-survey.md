@@ -212,6 +212,31 @@ Existing editor maps stay intact and are surveyed under a separate stem.
 Receipts and logs live in `.install/map-survey/<run>/`. A failed conversion
 is neither a leak nor evidence of a sealed map.
 
+### Compare an installed retail export
+
+Run the survey with `--compare` instead of `--stage`. Use a fresh run ID per
+title and mode selection. Omit the final stem to compare the entire selection.
+
+```text
+python tools/tests/jkx_map_survey.py --compare --run cmpjo --q4 "<Quake 4>" --base "<Outcast>/GameData/base" --profile .tmp/jkx/test-profiles/compiler-bespin pit
+```
+
+Use `--title jk3` for Academy and add `--mp` for its multiplayer BSPs. The
+converter uses catalog lighting and the real map stem in an isolated profile.
+Keep installed files in place throughout startup. Concurrent clients enumerate
+the same declarations. The survey overlay hides the destination from the
+converter while preserving access to its own writes. A successful dmap alone
+cannot establish a fresh export because the installed map is still visible.
+Require the new map in the profile and a successful converter log.
+
+The receipt compares source, render and collision hashes, brush planes, patch
+control points, primitive definitions, entity keys, areas and portals.
+`python tools/tests/jkx_map_compare.py old.map new.map` repeats the comparison
+with sibling compiled files. Origin probes compare matching class and position
+pairs against the render BSP. A change to solid warrants inspection, especially
+for pickups. Neither the probe nor an increase in area count measures playable
+space, pathfinding or collision. Staging, navigation and baking are separate.
+
 ### Finding the opening
 
 Run `python tools/tests/jkx_leak_trace.py <map-path> --summary`

@@ -119,24 +119,34 @@ def publish(profile):
 
 def survey(args, work, name, path, info):
     profile = args.profile.resolve(strict=True)
-    if args.stage:
+    compare = getattr(args, "compare", False)
+    if args.stage or compare:
         profile = profile / work.name / name
         profile.mkdir(parents=True)
     installed = RUNTIME / "jkx/maps" / args.title
     protected = any(installed.glob(name + ".*"))
-    stem = name if args.stage and not protected else work.name + "_" + name
+    stem = name if compare or (args.stage and not protected) else work.name + "_" + name
     out = profile / "jkx/maps" / args.title
     log = profile / "jkx/logs" / (stem + ".log")
     if (log.exists() or (profile / (stem + "-process.log")).exists() or any(out.glob(stem + ".*"))
-            or any((RUNTIME / "jkx/maps" / args.title).glob(stem + ".*"))):
+            or (not compare and any(installed.glob(stem + ".*")))):
         raise FileExistsError(f"Choose a fresh run identifier for {stem}")
+    retained = args.retained or name == "pit"
+    if compare:
+        import jkx_catalog
+        import jkx_map_compare
+        rows = {r.name: r for r in jkx_catalog.map_rows(jkx_catalog.MAP_LIST.read_text(encoding="ascii"))}
+        row = rows[args.title + "/" + name]
+        if not (installed / (name + ".map")).is_file() or row.source != info.filename.lower():
+            raise ValueError(f"No matching installed retail map for {name}")
+        retained = row.lighting == "retail"
     # Stage only the unchanged member. Retain the source basename for native arena lookup.
     bsp = work / (name + ".bsp")
     with ZipFile(path) as archive, archive.open(info) as source, bsp.open("xb") as target:
         shutil.copyfileobj(source, target)
-    options = [] if name == "pit" or args.retained else ["trim-lights", "8", "64", "surface-lights", "group-points"]
+    options = [] if retained else ["trim-lights", "8", "64", "surface-lights", "group-points"]
     multi = "win_allowMultipleInstances" if sys.platform == "win32" else "sys_allowMultipleInstances"
-    scene = ["survey"] if args.stage else ["--namespace", args.title, "scene"]
+    scene = ["survey"] if args.stage or compare else ["--namespace", args.title, "scene"]
     command = ["+set", multi, "1", "+set", "logFile", "1", "+set", "in_mouse", "0", "+set", "s_noSound", "1",
                "+set", "r_screen", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
                "+set", "r_windowHeight", "720",
@@ -158,9 +168,11 @@ def survey(args, work, name, path, info):
     row = dict(title=args.title, name=name, stem=stem, lighting="grouped" if options else "retail", archive=path.name, crc=f"{info.CRC:08x}",
                result=result, files=files, log=str(log), failure=failure, warnings=warnings[-8:],
                seconds=round(time.monotonic() - started, 1))
+    if compare and result == "sealed":
+        row["comparison"] = jkx_map_compare.compare(installed / (name + ".map"), out / (name + ".map"))
     receipt = work / (name + ".json")
     receipt.write_text(json.dumps(row, indent=2), encoding="utf-8")
-    if result == "leak":
+    if result == "leak" and not compare:
         preserve_leak(receipt)
     if args.stage:
         report = SURVEYS / work.name
@@ -187,8 +199,11 @@ if __name__ == "__main__":
     parser.add_argument("--timeout", type=int, default=3600, help="Maximum seconds per BSP including dmap")
     parser.add_argument("--retained", action="store_true", help="Run a separate retained-light survey")
     parser.add_argument("--stage", action="store_true", help="Publish new loose maps and pointfiles under .install")
+    parser.add_argument("--compare", action="store_true", help="Compare native exports to installed maps without publishing")
     parser.add_argument("maps", nargs="*")
     args = parser.parse_args()
+    if args.compare and (args.stage or args.retained or args.preserve_only):
+        parser.error("--compare uses catalog lighting and isolated output")
     if args.timeout <= 0:
         parser.error("Choose a positive map timeout")
     if not re.fullmatch("[a-z][a-z0-9]{1,9}", args.run):
