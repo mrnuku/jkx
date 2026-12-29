@@ -13,6 +13,7 @@ from retained_notices import with_notices
 from retained_touch import with_touch_menus
 from composition import extend
 from retained_jedi import load_browser, new_game
+from scrollbar import menu_geometry
 from tooltips import with_tooltips
 
 
@@ -84,6 +85,7 @@ def menu_output(name, page):
             with_notices(page)
         _touch_layers(name, page)
         ui.safe_frame(page)
+    menu_geometry(page)
     ui.check_text_bindings(page)
     if touch:
         dest = Path("menu/touch") / f"{key}.rui"

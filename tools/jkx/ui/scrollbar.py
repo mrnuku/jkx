@@ -1,6 +1,90 @@
 # Copyright (C) 2026 JKX
-from build_retained_screens import FULL, absolute, group, keyword, number, picture
-from retained_join_game import _sel
+from build_retained_screens import (FULL, absolute, group, keyword, linear, number,
+                                    path, picture, rgb, solid, vector, walk_nodes)
+from retained_join_game import _and, _not, _sel
+
+
+ARROWS = ("scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a", "scrollbar_arrow_left", "scrollbar_arrow_right")
+
+
+def _arrow(leaf, academy):
+    # Outcast uses a hollow rim. Academy fills the centre and flattens
+    # the tip. Use box fractions so the control owns the target size.
+    def turn(x, y):
+        x, y = ((x, y), (x, 32-y), (y, x), (32-y, x))[ARROWS.index(leaf)]
+        return {"fraction": x / 32}, {"fraction": y / 32}
+
+    outer = [(14, 2), (18, 2), (32, 30), (31, 32), (1, 32), (0, 30)]
+    shape = path("arrow", [turn(*xy) for xy in outer])
+    if not academy:
+        hole = path("cutout", [turn(16, 11), turn(25, 28), turn(7, 28)])
+        shape["commands"].extend({**c, "id": "inner-" + c["id"]} for c in hole["commands"])
+        shape["fillRule"] = "evenodd"
+    return shape
+
+
+def menu_paths(title, bank, leaf):
+    """Retail list controls and separators. Keep the two luminous thumb images."""
+    academy = title == "jk3"
+    end = {"fraction": 1}
+    if leaf == "scrollbar":
+        edge, center = ("#6363e5", "#000134") if academy else ("#09274b", "#011132")
+        rail = linear((0, 0), (end, 0), [(0, rgb(edge)), (.1, rgb(center)), (.9, rgb(center)), (1, rgb(edge))])
+        return [path("rail", [(0, 0), (end, 0), (end, end), (0, end)], fill=rail,
+                     blend="additive" if bank == "controls" else None)]
+    if leaf == "menu_line":
+        # The lower four rows of Outcast's eight-row separator are clear.
+        half = {"fraction": .5}
+        shape = path("separator", [(0, 0), (end, 0), (end, half), (0, half)])
+    else:
+        shape = _arrow(leaf, academy)
+    if academy:
+        return [{**shape, "fill": solid(rgb("#5050c9" if leaf in ARROWS[:2] else "#5f5fff"))}]
+    if bank == "controls":
+        # GL_ONE, GL_ONE_MINUS_SRC_ALPHA attenuates the background, then
+        # adds the full blue component. Straight alpha alone darkens it.
+        return [{**shape, "id": "shade", "fill": solid([0, 0, 0, 110/255])},
+                {**shape, "fill": solid(rgb("#0072ca")), "blend": "additive"}]
+    return [{**shape, "fill": solid(rgb("#0072ca", 110/255))}]
+
+
+def _variants(source, visible=None):
+    if isinstance(source, dict) and source.get("op") == "select":
+        condition, yes, no = source["args"]
+        for value, when in ((yes, condition), (no, _not(condition))):
+            yield from _variants(value, _and(visible, when) if visible is not None else when)
+    elif source:
+        yield source, visible
+
+
+def menu_geometry(page):
+    """Keep authored hit boxes, transitions and per-title visibility on the original node."""
+    bindings = page.get("bindings", [])
+    images = {b["node"]: b for b in bindings if b["property"] == "image"}
+    for node in walk_nodes(page["root"]):
+        if node["type"] != "image":
+            continue
+        binding = images.get(node["id"])
+        props = node["properties"]
+        variants = list(_variants((binding or props["image"])["value"]))
+        if not variants or not all(isinstance(s, str) and s.startswith(("q4-decl/jk2/", "q4-decl/jk3/"))
+                                   and s.split("/")[-1] in (*ARROWS, "scrollbar", "menu_line")
+                                   for s, _ in variants):
+            continue
+        props.pop("image")
+        props.pop("image-fit")
+        if binding:
+            bindings.remove(binding)
+        node.update(type="group", children=[])
+        for source, visible in variants:
+            _, title, bank, leaf = source.split("/")
+            ident = node["id"] + "-" + title
+            layer = {**FULL, "pointer-events": keyword("none")}
+            if visible is not None:
+                layer["display"] = keyword("none")
+                bindings.append({"id": ident + ".visible", "node": ident, "property": "display",
+                                 "value": _sel(visible, "block", "none")})
+            node["children"].append(vector(ident, layer, menu_paths(title, bank, leaf)))
 
 
 def classic_scrollbar(doc, name, viewport, label_key, active, academy, bounds, step=24):

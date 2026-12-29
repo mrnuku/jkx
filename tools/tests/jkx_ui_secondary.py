@@ -20,6 +20,27 @@ def walk(node):
 
 
 class SecondaryMenus(unittest.TestCase):
+    def test_classic_scrollbar(self):
+        page = read(ROOT / "jkx/guis/menu/loadgame.rui")
+        nodes = {item["id"]: item for item in walk(page["root"])}
+        control = nodes["jk-scroll"]["control"]
+        self.assertEqual(control["role"], "scrollbar")
+        self.assertEqual(control["parts"]["thumb"], "jk-scroll-thumb")
+        self.assertEqual(nodes["jk-scroll-grip"]["type"], "image")
+        for title in ("jk2", "jk3"):
+            rail = nodes["jk-scroll-rail-" + title]["paths"][0]
+            self.assertEqual(rail["fill"]["type"], "linear")
+            self.assertEqual(rail["blend"], "additive")
+            for direction in ("up", "down"):
+                node = nodes["jk-scroll-" + direction + "-" + title]
+                arrow = node["paths"][-1]
+                self.assertEqual(node["type"], "vector")
+                self.assertEqual(sum(cmd["op"] == "move" for cmd in arrow["commands"]),
+                                 2 if title == "jk2" else 1)
+                self.assertEqual(node["properties"]["pointer-events"]["value"], "none")
+        line = nodes["jk2-load-menu_line-jk2"]["paths"][-1]
+        self.assertEqual(line["commands"][2]["points"][0][1], {"fraction": .5})
+
     def test_credit_window(self):
         page = read(ROOT / "jkx/guis/hud/status_credits.rui")
         bindings = {b["id"]: b["value"] for b in page["bindings"]}

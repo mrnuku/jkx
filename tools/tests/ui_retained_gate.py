@@ -2403,6 +2403,17 @@ int main() {
                     home->SetStateString("jedi.route", bit == 1 ? "mode" : "title");
                     s.HandleRetainedSessionRequest(home, "jediHome");
                 };
+                home->SetStateString("jedi.route", "credits");
+                s.HandleRetainedSessionRequest(home, "jediHome");
+                const bool hotspot = std::strcmp(names[source], "jk3sp") != 0;
+                CHECK(home->State().GetBool("jedi.credits") == hotspot && s.guiActive == s.guiMainMenu);
+                if (hotspot) {
+                    change();
+                    CHECK(home->state["jedi.variant"] == names[source] && home->State().GetBool("jedi.credits"));
+                    home->SetStateString("jedi.route", "creditsBack");
+                    s.HandleRetainedSessionRequest(home, "jediHome");
+                    CHECK(!home->State().GetBool("jedi.credits") && home->state["jedi.variant"] == names[source]);
+                }
                 const int target = source ^ bit;
                 change();
                 CHECK(home->state["jedi.variant"] == names[target] && vars["ui_jediHome"] == names[target]);
@@ -7813,7 +7824,7 @@ def check_jkx_documents(adapter, menu):
                 if action['input'] == 'number':
                     events = {'wins': 'arenaWins', 'seconds': 'arenaWarmuptime', 'minping': 'advancedMinping',
                               'maxping': 'advancedMaxping', 'rate': 'advancedRate', 'reconnect': 'advancedReconnect'}
-                    assert name == 'createserver' and args['key'].startswith('create.draft.')
+                    assert name in ('createserver', 'touch/createserver') and args['key'].startswith('create.draft.')
                     assert events[args['key'].split('.')[-1]] == args['event']
                 else:
                     assert action['input'] == 'string', (name, key)
