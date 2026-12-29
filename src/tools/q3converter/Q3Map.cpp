@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "Q3Map.h"
+#include "../../idlib/containers/HashIndex.h"
 #include "../../game/jkx/common/script/BehaviorFields.h"
 #include "Q3ArenaNPC.h"
 #include "Q3Flyby.h"
@@ -848,9 +849,10 @@ static void Material( mapWriter_t &out, const mapSettings_t &settings, int kind,
 
 // Raven BSPs can retain a NODRAW collision patch alongside the planar
 // triangles compiled from it. Recover its draw material only from the same
-// inline model, with the same shader, contents and all four UV corners.
+// model, with the same shader, contents and all four UV corners.
 static const char *PatchDrawMaterial( const bspView_t &bsp, const bspModel_t &model, const bspSurface_t &patch,
-									  const bspShader_t &shader, const mapSettings_t &settings, mapReport_t &report ) {
+									  const bspShader_t &shader, const mapSettings_t &settings, mapReport_t &report,
+									  const idHashIndex *world ) {
 	const int	corners[] = { 0, patch.patchWidth - 1, patch.vertexCount - patch.patchWidth, patch.vertexCount - 1 };
 	bspVertex_t controls[ 4 ];
 	for ( int i = 0; i < 4; ++i ) {
@@ -859,7 +861,8 @@ static const char *PatchDrawMaterial( const bspView_t &bsp, const bspModel_t &mo
 		}
 	}
 	int matched = 0;
-	for ( int i = 0; i < model.surfaceCount; ++i ) {
+	const int first	  = world ? world->First( world->GenerateKey( shader.name, false ) ) : 0;
+	for ( int i = first; i >= 0 && i < model.surfaceCount; i = world ? world->Next( i ) : i + 1 ) {
 		bspSurface_t face;
 		bspShader_t	 material;
 		if ( !Poll( settings, report ) || !bsp.ReadSurface( model.firstSurface + i, face ) ) {
@@ -872,11 +875,19 @@ static const char *PatchDrawMaterial( const bspView_t &bsp, const bspModel_t &mo
 			return NULL;
 		}
 		report.references += work;
+		if ( world && ( *settings.nativeSurfaces )[ model.firstSurface + i ] ) {
+			continue;
+		}
 		if ( face.type != MST_PLANAR || !face.indexCount || !settings.brushMaterials[ face.shader ] ||
 			 !bsp.ReadShader( face.shader, material ) || material.contents != shader.contents ||
 			 ( material.surfaceFlags ^ shader.surfaceFlags ) != raven::SURF_NODRAW ||
 			 idStr::Icmp( material.name, shader.name ) ) {
 			continue;
+		}
+		// World patches must have their own matching quad. Inline models
+		// can split the corners across multiple draw batches.
+		if ( world ) {
+			matched = 0;
 		}
 		for ( int j = 0; j < face.vertexCount; ++j ) {
 			bspVertex_t vertex;
@@ -896,6 +907,9 @@ static const char *PatchDrawMaterial( const bspView_t &bsp, const bspModel_t &mo
 			}
 		}
 		if ( matched == 15 ) {
+			if ( world ) {
+				( *settings.nativeSurfaces )[ model.firstSurface + i ] = true;
+			}
 			return settings.brushMaterials[ face.shader ];
 		}
 	}
@@ -907,6 +921,8 @@ static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, 
 								 mapReport_t &report, mapWriter_t &out, const float *origin = NULL,
 								 bool requireSolidPatch = false ) {
 	bool solidPatch = false;
+	idHashIndex quads;
+	bool		indexed = false;
 	for ( int index = 0; index < model.surfaceCount; ++index ) {
 		bspSurface_t surface;
 		if ( report.references == settings.geometry.limits.maximumReferences ) {
@@ -937,10 +953,42 @@ static bool WritePatchCollision( const bspView_t &bsp, const bspModel_t &model, 
 			return false;
 		}
 		report.references += controls;
-		if ( requireSolidPatch && ( shader.contents & raven::CONTENTS_SOLID ) ) {
-			if ( !draw && ( shader.surfaceFlags & raven::SURF_NODRAW ) ) {
-				draw = PatchDrawMaterial( bsp, model, surface, shader, settings, report );
+		if ( !draw && settings.brushMaterials && ( shader.contents & raven::CONTENTS_SOLID ) &&
+			 ( shader.surfaceFlags & raven::SURF_NODRAW ) ) {
+			if ( !requireSolidPatch && !indexed ) {
+				// Key world draw candidates once. A large map can contain
+				// hundreds of otherwise identical collision patches.
+				for ( int j = 0; j < model.surfaceCount; ++j ) {
+					if ( report.references >= settings.geometry.limits.maximumReferences ) {
+						report.error		  = MAP_GEOMETRY_ERROR;
+						report.geometry.error = GEOMETRY_WORK_LIMIT;
+						return false;
+					}
+					++report.references;
+					bspSurface_t quad;
+					const int	 id = model.firstSurface + j;
+					if ( !Poll( settings, report ) || !bsp.ReadSurface( id, quad ) ) {
+						return false;
+					}
+					if ( quad.type != MST_PLANAR || quad.vertexCount != 4 || quad.indexCount != 6 ||
+						 ( *settings.nativeSurfaces )[ id ] ) {
+						continue;
+					}
+					bspShader_t material;
+					if ( !bsp.ReadShader( quad.shader, material ) ) {
+						return false;
+					}
+					quads.Add( quads.GenerateKey( material.name, false ), j );
+				}
+				indexed = true;
 			}
+			draw =
+				PatchDrawMaterial( bsp, model, surface, shader, settings, report, requireSolidPatch ? NULL : &quads );
+			if ( report.error != MAP_OK ) {
+				return false;
+			}
+		}
+		if ( requireSolidPatch && ( shader.contents & raven::CONTENTS_SOLID ) ) {
 			if ( !draw ) {
 				if ( report.error == MAP_OK ) {
 					report.error = MAP_BAD_INPUT;
