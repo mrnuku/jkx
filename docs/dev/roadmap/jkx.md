@@ -2604,6 +2604,127 @@ For each gate use the matching staged build in `.install`, existing isolated pro
 
 Keep upstream paths clean across later merges. Repeat the U0 comparison against each newly merged baseline. Do not copy entire stock trees or restore over unreviewed local edits. U7 hands off the working UI and a bounded list of remaining retail decisions to XC.
 
+### Retained Jedi interface campaign
+
+**RU0–RU11 · Planned.** Make the selected Jedi game the first screen of JKX
+and the destination after disconnect. Finish the Classic interface in the
+existing retained RmlUi system across JK2SP, JK2MP, JK3SP and JK3MP.
+[U0–U7](#ui-separation-campaign) established file ownership. This campaign
+changes the visible entry point and retires title-specific immediate UI drawing.
+
+#### Starting point
+
+- The session still requests `guis/menu/title.rui`. JKX supplies
+  `singleplayer.rui` and `multiplayer.rui` below that home. The Outcast
+  and Academy fronts already exist in `tools/jkx/ui/retained_jedi.py` and
+  `retained_play.py`. The SP generator already emits `jkOutcast` and
+  `jkAcademy` controls gated by `jk.both`. Reuse their art, actions and
+  translations. Inspect the active document and initial state before
+  diagnosing a missing menu.
+- `src/framework/jkx/CampaignRoutes.inl` checks for compiled opening maps.
+  `CampaignPlay.inl` derives arena identity from `si_map`. Neither is a
+  reliable front-end selection when assets are installed on demand.
+- `PublishClassicLoading` in `src/framework/jkx/Loading.inl` selects Academy
+  SP and both arenas but leaves Outcast SP without a Classic load token.
+  `src/framework/ClassicLoading.inl` also requires MP art and paints directly.
+  The Classic SP and MP HUDs still mix retained documents and native drawing.
+
+#### Main menu contract
+
+The selected title and preferred mode belong to the disconnected session.
+Use the existing installation catalogue, campaign routes and arena commands.
+Before a map loads, changing a page must never set gameplay mode, change a
+live player, launch a map, join a server or write a campaign save.
+
+| Current home | Other title | Other mode | Primary route |
+|---|---|---|---|
+| JK2SP | Jedi Academy → JK3SP | Multiplayer → JK2MP | Outcast difficulty and campaign start |
+| JK3SP | Jedi Outcast → JK2SP | Multiplayer → JK3MP | Academy difficulty, creation and campaign start |
+| JK2MP | Jedi Academy → JK3MP | Single Player → JK2SP | Outcast join, host, solo and setup |
+| JK3MP | Jedi Outcast → JK2MP | Single Player → JK3SP | Academy join, host, solo and setup |
+
+Use localized destination labels in the original menu style, outside retail
+hit areas. Hide unavailable destinations from display, focus and shortcuts.
+Each switch changes one dimension and replaces the root. Back from a child
+returns to that root, never through a stack of previously selected games.
+Proposed first-run default is SP for the only installed title or Outcast SP
+when both are available. Remember the last valid choice on subsequent runs.
+Explicit launch, save and connection requests take precedence. If neither
+title is available, open the existing setup or repair flow.
+
+Disconnect, leave server and exit to menu return to the corresponding Jedi
+home after teardown. Preserve an error or cancellation message above that
+home when applicable. Escape during play opens only the active pause menu.
+Neither switch exists there, including its keyboard routes and nested pages.
+Resume, save, settings and return to menu retain their existing semantics.
+Keep the HUD style preference independent of the front-end title and mode.
+Preserve explicit Stock behavior and non-JKX defaults.
+
+#### Implementation order
+
+| ID | Depends on | Work and exit check |
+|---|---|---|
+| RU0 | U7 | Inventory the four retail menu trees, loading functions, shaders, fonts, sounds, console actions and HUD draws against the current JKX documents and callers. Capture reference states and classify every visible element as retained, simple bitmap, complex artwork, native UI or world rendering. Link each gap to its owning sourcemap decision. |
+| RU1 | RU0 | Centralize installed title and mode availability, last choice, explicit launch precedence and fallback in JKX session policy. Resolve title from selected content independently of map compilation, old server settings and HUD style. Check single-title, dual-title, removed-title and first-run cases. |
+| RU2 | RU0 | Extend native `jkxQ3Convert` PK3 discovery for all four interfaces. Publish title-qualified menu, levelshot, font, string, sound, material and artwork dependencies before first use, including on-demand installs. Record missing and ambiguous references with archive and consumer. Verify cold loose and PK4 lookup without exporting a BSP. |
+| RU3 | RU2 | Build reusable retained geometry, labels and meters in `tools/jkx/ui/`. Derive dimensions, UVs, colors, alpha, anchors, clipping, timing and states from verified source definitions. Check a representative panel, localized button, tick bar and curved gauge against retail before migrating consumers. |
+| RU4 | RU1–RU3 | Replace the JKX title root with the selected original SP or MP front. Reuse existing pages, bind both switches on every home and preserve original focus, audio, animation, input and quit prompts. Check all eight directed switch routes, repeated toggles and Back. No intermediate Q4 title or extra game picker. |
+| RU5 | RU4 | Complete campaign start, restore, browser, host, profile, connection, cancellation, failure, disconnect and return routes. Clear old panels, music, cinematics and focus at the right boundary. Check pause isolation and direct launches with a stale map selection. |
+| RU6 | RU2–RU5 | Restore Outcast SP loading first. Port the retail CG_DrawInformation and CG_LoadBar decisions, levelshot and unknown-map fallback, save screenshot, localized map message, Kejim opening text, mission completion and segmented progress. Exercise new game, transition and full restore separately. No dependency on MP artwork. |
+| RU7 | RU6 | Move Academy SP, both arena loading screens and connection progress into retained documents. Preserve Academy opening, loadout, Siege and transfer states. Drive bars from real stage, byte or item progress, with cancellation and restart reset. Check the first and final visible frame and the existing continue preference. |
+| RU8 | RU3, RU5 | Migrate both SP HUDs and pause overlays. Cover health, armor, ammo, Force, saber style, selectors, scope, targeting, pickups, boss bars, vehicle gauges, damage cues, subtitles, tutorial prompts, quest updates, datapads and failure screens. Reuse existing retained mission pages. Check timed fades, save/restore and cinematic suppression. |
+| RU9 | RU3, RU5, RU8 | Migrate both MP HUDs using the same display components. Include per-player status, scoreboards, spectator and follow state, chat, votes, awards, kill notices, timers, team and flag state, Duel, Power Duel, Siege, radar, lagometer and loadout overlays. Take combat state from the viewed player and controls from the local client. Check death, respawn, reconnect and intermission. |
+| RU10 | RU4–RU9 | Sweep remaining secondary pages, settings, controls, dialogs, credits, character and saber setup, touch variants and HUD fragments for baked text, simple art and direct draws. Remove superseded painters and unused simple exports after checking all consumers. Enforce an inventory check for regressions and keep upstream documents and generators clean. |
+| RU11 | RU10 | Qualify all four variants together, compare against retail, checkpoint the register and publish the dashboard and remaining evidence. Run the full resolver and sourcemap checks once at closure. Record specific missing content or unsupported capabilities with owner and reproduction check. |
+
+#### Conversion and drawing boundary
+
+- Keep retail interpretation in the native converter. Use the existing
+  JKX generators for repository-owned templates and component composition.
+  Put generated documents under `content/jkx/guis/menu/` and
+  `content/jkx/guis/hud/`. Retain the normal virtual paths and package
+  precedence. Do not fork upstream generators or commit extracted artwork.
+- Replace standalone bitmap lines, borders, boxes, fills, gradients, ticks,
+  wedges, arcs, simple symbols and text throughout the menus, loading screens
+  and HUD. Use retained styles, geometry and localized font runs, including
+  hover, selection, disabled and animated states. Preserve proportions,
+  stroke widths, layering and original aspect behavior. Reuse generic
+  primitives for bars, clipping and animation. Extend the shared retained
+  runtime only for a demonstrated, title-neutral capability.
+- Leave detailed illustrations, levelshots, portraits, intricate logos,
+  textured ornaments, movies and complex icons intact. Reference those
+  assets from the document. For a mixed bitmap with inseparable lettering,
+  record the dependency and keep the original image until separately
+  approved. Avoid double text and destructive image processing.
+- Native code may publish state, timestamps, localized identifiers, actions,
+  world projections and handles for existing 3D previews. Documents own
+  visible layout, text, drawing order, clipping, interpolation and fades.
+  No JK-specific screen-space draw calls, per-frame primitive command
+  streams or native HUD textures hidden behind a retained wrapper.
+  Preserve world effects, lighting, model rendering and gameplay timing.
+
+#### Qualification and evidence
+
+Update schema 6 and the owning crosswalks in coherent groups during this
+campaign. Use the [manual refresh procedure](../jkx-sourcemap-qualification.md#manual-playtest-refresh)
+for bounded edits and focused checks. Distinguish converted resources,
+reachable UI, visual fidelity and live verification. Preserve prior evidence
+and review the actual changed callers. Reserve the comprehensive scan for
+RU11. Recheck blockers, links, dashboard generation, publication and pinning
+after that scan. This exception to deferred playtest bookkeeping applies to
+this campaign only.
+
+Use batched compilation and fixtures. At close compare matched views at
+4:3, 16:9 and ultrawide, with varied HUD scale, long translations and
+accented glyphs. Check mouse, keyboard, controller and focus traversal.
+Exercise JK2-only, JK3-only and combined installations, loose and packaged,
+with Classic and Stock choices. Use the existing staged Vulkan runtime,
+isolated profiles and JKX maps only. Include Kejim Post, Yavin1, an SP
+restore, FFA Raven and an Academy arena. Check that the selected home
+survives repeated session cycles without stale HUD, audio or input.
+Record remaining complex art separately from unfinished simple elements.
+
+
 ### Completion campaign
 
 **XC0–XC10 reviewed · XC11 stopped after grouped qualification.** The [dependency review](../jkx-sourcemap-qualification.md#xc0-review) reopened ten outcomes. All 140 registered decision checks have source resolutions. The [XC10 audit](../jkx-sourcemap-qualification.md#xc10-dependency-and-ownership-audit) renewed 58 blocked and 117 inactive outcomes and routed 509 placement conflicts. Academy cinematic fire has a receiver but still needs the scene cast. The [XC11 grouped run](../jkx-sourcemap-qualification.md#xc11-qualification) reproduced and corrected scripted crouch selection. The [grouped gameplay probes](../jkx-sourcemap-qualification.md#xc11-grouped-gameplay-probes) covered script equipment, emitter suspension, arena jump rejection and remote Jedi gait. The [last encounter](../jkx-sourcemap-qualification.md#xc11-stopping-point) failed remote boot clearance. Lock playback and the remaining optional runs are unverified. The repeat full scan was cancelled.
