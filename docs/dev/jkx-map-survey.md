@@ -40,6 +40,60 @@ a breakable sound. Keep absent retail paths distinct from the unsupported
 instructions inside scripts that do exist. A similarly named file in a
 different directory is not sufficient evidence for a replacement.
 
+## Integrated loose export
+
+The E5 comparison used three isolated Vulkan workers and the staged JKX
+executable. All 102 archive names and BSP CRCs matched the effective retail
+inventory. Each comparison required a fresh profile source read, positive
+flood, shadow optimization 1, render output and collision generation. Neither
+AAS nor lighting was rebuilt. The earlier same-name refresh could read the
+installed map ahead of the profile. Use its hashes as a baseline only.
+
+| Compared with the installed refresh | Outcast | Academy |
+|---|---:|---:|
+| Strict exports sealed | 45/45 | 57/57 |
+| Changed map / proc / cm files | 1 / 21 / 14 | 23 / 38 / 34 |
+| Added or removed brush and patch shapes | 0 | 0 |
+| Matching origin probes | 28,347 | 18,436 |
+| Newly open / newly solid | 13 / 0 | 44 / 2 |
+| Median elapsed seconds per worker job | 23.3 | 21.4 |
+
+Seven net additional entities came from Korriban 1, T1 Fatal and T3 Hevil.
+Both newly solid origins are nonblocking baked model pivots with flood
+seeding disabled, a Yavin1b rock and a T2 Rogue Ysalamiri. Check visibility
+in play. Area counts decreased on Academy1, FFA2, Yavin1 and Yavin1b.
+No other area count changed.
+
+The compiler now partitions partially covered leaves on retained brush
+boundaries. Tightening all face tolerances instead opened Yavin Trial.
+The native converter also distinguishes one-unit model collision prisms
+from structural solids using triangle surfaces, draw links and original
+BSP splitting planes. Q3Map2 records model clip detail separately from
+the solid contents. Preserve the collision planes even when the model uses
+a world texture. Yavin1b kept all 11,640 brushes and recovered the campaign
+shield origin. Of 11,346 previously open samples 32 units above broad,
+near-horizontal triangles in the pre-refresh world, only 36 sky samples
+changed to solid. All 6,574 equivalent Yavin1 samples stayed open.
+
+The loose publication verified 5,673 changed files, including 125 new
+outputs for the three previously failing maps. The 5,293 changed material
+files referenced 3,242 distinct quoted title or shared image paths checked
+on disk. None used the old numbered image copies. Retired 171 unreferenced
+copies identified by the preceding refresh manifest and matching hashes.
+Local comparison tables, receipts and logs are under
+`.install/map-survey/efull/`. Replacement backups and the retired image
+manifest are under `.tmp/ru/pre-efull/`.
+
+The integrated logs contained no missing DEF or MTR warnings. The two
+outstanding duplicate sound names came from Outcast sentry declarations
+colliding with Q4. Re-exporting the nine title-qualified shaders and
+binding the three individual chatter requests cleared both warnings on
+a post-publication Pit compile. The original survey logs retain them.
+Counted once per map and diagnostic, 84 unsupported ICARUS bindings on
+16 maps, 25 missing script references on seven maps and nine missing
+ICARUS samples on seven maps remain. A sealed compile does not prove that
+these encounters run. Keep the earlier dependency inventory separate.
+
 ## Final seal checks
 
 All 102 retail BSPs have passed dmap. The final seven checks used normal

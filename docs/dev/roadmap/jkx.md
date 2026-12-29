@@ -8,6 +8,11 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Retail map export campaign
 
+E0–E5 completed on Windows with the [integrated export results](../jkx-map-survey.md#integrated-loose-export).
+All 102 retail BSPs exported and sealed with fresh input receipts. Keep the
+98 experimental maps gated. Script execution, missing retail dependencies,
+lighting, navigation and gameplay still require independent qualification.
+
 Use the [survey and comparison procedure](../jkx-map-survey.md#compare-an-installed-retail-export)
 for all 45 Outcast and 57 Academy retail BSPs. Keep the historical seal survey
 separate from the current exporter qualification. The first refresh reproduced
