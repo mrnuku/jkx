@@ -2180,10 +2180,6 @@ bool jkxNPC::RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, 
 }
 
 bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
-	if ( action == &actionRangedAttack && gameLocal.time < spawnArgs.GetInt( "shotTime" ) &&
-		 !spawnArgs.GetBool( "force_fire" ) && !gameLocal.isMultiplayer ) {
-		return false;
-	}
 	if ( action == &actionRangedAttack && team == AITEAM_MARINE && !aifl.scripted &&
 		 !spawnArgs.GetBool( "force_fire" ) && UsesDefaultBehavior( ) && enemy.ent &&
 		 enemy.ent->IsType( idActor::Type ) ) {
@@ -2420,6 +2416,13 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 		return false;
 	}
 	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "force_fire" );
+	// Both SP versions of WeaponThink wait for shotTime before requesting
+	// fire. Troopers supply their own aim check, so gate the action before
+	// TryAction can start a recoil clip whose frame command would be rejected.
+	if ( action == &actionRangedAttack && !gameLocal.isMultiplayer && !authoredFire &&
+		 gameLocal.time < spawnArgs.GetInt( "shotTime" ) ) {
+		return false;
+	}
 	if ( authoredFire && ( spawnArgs.GetBool( "weapon_none" ) || action->anims.Num( ) == 0 ) ) {
 		return false;
 	}

@@ -274,8 +274,7 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 		// The specialist has already traced its own lane. Do not apply
 		// the ordinary troop cone or squad cover-fire lottery a second time.
 		return !spawnArgs.GetBool( "no_ranged_fire" ) && !ProtectedOpponent( GetEnemy( ) ) &&
-			   jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time ) &&
-			   gameLocal.time >= spawnArgs.GetInt( "shotTime" );
+			   jkx::TimerDone( spawnArgs, "attackDelay", gameLocal.time );
 	}
 	if ( BobaReceiver( ) ) {
 		// Academy calls Boba_FireDecide even on the obstructed branch
