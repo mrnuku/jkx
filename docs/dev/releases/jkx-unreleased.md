@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Classic settings panels, warnings and server windows now keep their edges sharp as the interface scales.
+
 - Multiplayer Force costs and menu highlights now scale with the interface. Academy Siege shows the selected objective title. Refresh the Academy arena text export for the new translations.
 
 - Opening Credits in Outcast or Academy multiplayer now shows the selected game’s production team. Back returns to the same menu.

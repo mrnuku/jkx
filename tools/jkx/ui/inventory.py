@@ -13,6 +13,19 @@ SIMPLE = re.compile(r"(?:^|_)(?:line|border|arrow|tick|bar|scrollbar|blendbox|bu
 ART = re.compile(r"(?:^|_)(?:portrait|levelshot|logo|icon|datapad\d*|planet)(?:_|$)")
 
 
+# See the RU10 artwork audit. These names also match SIMPLE, but the
+# luminous sprites, recessed buttons and animated layers require their art.
+REVIEWED_ART = {
+    "q4-decl/jk3/hud/radar/arrow_w",
+    *(f"q4-decl/{bank}/scrollbar_thumb" for bank in
+      ("jk2/controls", "jk2/player_setup", "jk3/controls", "jk3/saber_menu")),
+    *(f"{bank}/dp_arrow_{state}" for bank in ("textures/jk2/gfx/menus", "q4-decl/jk3/classic")
+      for state in ("l", "lon", "r", "ron")),
+    *(f"q4-decl/{bank}/menu_{name}" for bank in ("jk2/hud/player", "jk3/hud/player", "jk3/saber_menu")
+      for name in ("blendbox", "buttonback")),
+}
+
+
 def image_kind(name):
     leaf = Path(name).stem.lower()
     if name.lower().endswith((".roq", ".bik")):
@@ -128,6 +141,11 @@ def main():
         errors = [f"{s['file']}:{s['line']} {s['symbol']}" for s in sites if s["kind"] == "primitive"]
         errors.extend(f"{path} {row['id']} needs a retained fill" for path, rows in pages.items()
                       for row in rows if row.get("initial") == "_white" and not row.get("bindings"))
+        errors.extend(f"{path} {row['id']} review simple image {source['value']}"
+                      for path, rows in pages.items() for row in rows
+                      for source in row.get("sources", ())
+                      if source["origin"] == "literal" and source["category"] == "simple-candidate"
+                      and source["value"] != "_white" and source["value"] not in REVIEWED_ART)
         if errors:
             raise SystemExit("\n".join(errors))
 

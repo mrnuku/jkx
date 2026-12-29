@@ -2827,8 +2827,11 @@ The [artwork audit](../jkx-presentation-source-inventory.md#ru10-artwork-audit)
 reduced 39 literal candidates to 20 across 70 pages.
 [Geometry and labels](../jkx-presentation-source-inventory.md#ru10-geometry-and-labels)
 cover list rails, flat focus and caption strips, Force ranks and Siege
-headings. Finish the panel and dialog audit, check unused converter
-exports and verify Siege in game. The 18 helper sites only localize text.
+headings. [Panels and exports](../jkx-presentation-source-inventory.md#ru10-panels-and-exports)
+cover settings, warnings, host windows, Academy rails and retired bitmap
+exports. Two clients verified Korriban class, objective and briefing pages.
+The 18 helper sites only localize text. Check the remaining flat material
+exports, state-driven images and unclassified names before RU11.
 Retail skips the legacy big font and ignores the unstyled Force background.
 Keep the absent `sound/misc/nomenu.wav` dependency explicit.
 

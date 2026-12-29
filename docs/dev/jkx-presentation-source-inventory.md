@@ -10573,3 +10573,39 @@ the caption. Academy MP measured 0.5, 1.2, 3.1 and 0.4, 1.4, 2.9.
 The focus fixture also checks the fixed Jaden buttons and mixed host
 materials. The retained gate passed 2,702 checks. The staged Release
 module and JKX package matched the linked and generated hashes.
+
+## RU10 panels and exports
+
+Both titles share warning bevels with independent top and bottom stops.
+Outcast retains the half tint for reset and restart. Setup and the
+in-match settings window use normal and additive blue respectively.
+The host window draws the inverse colour multiplier followed by the
+source colour to preserve screen blending. Academy keeps the separate
+left and right title animations, with two paths per half.
+
+The Force store retains the fourteen Outcast selector icons and both
+titles' labels. Learned ranks and prices use the retained paths and text
+from the previous pass. Neither arena preloads the old cost images.
+The controls, saber and player banks keep the active thumb materials
+and exclude the retired rail and arrow roles.
+
+Two hidden Vulkan clients entered Korriban in GAMEON. The class list
+moved from objective 1 to 2, the read-only list from 1 to 3, with matching
+descriptions. The briefing showed both section headings and gold edges.
+The earlier converter-only check is superseded for those routes. The
+client logged stale q3_fx_runner entities during connection, with no
+retained document warnings.
+
+The 1280 by 720 Outcast Setup comparison over the panel interior
+(614,257) to (1056,622) gave mean absolute channel differences of
+0.25, 0.43 and 1.95 on a 0 to 255 scale. The Release module and JKX
+package matched the staged hashes. The retained gate passed 2,702 checks.
+Both title exports passed the catalog checks (105 Outcast and 102 Academy
+outputs). Loose and packed probes each verified 40 sampled origins.
+The probes exercise UI banks, not a full bot roster reinstallation.
+
+The inventory now gates all 20 literal simple candidates, including the
+bound white placeholder. Nineteen art exceptions cover four luminous
+thumbs, eight recessed arrow faces, one radar sprite and six animated
+glows. The remaining 136 review literals and 1,474 dynamic nodes are
+counts of references by category, not counts of missing UI elements.
