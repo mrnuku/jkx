@@ -66,11 +66,11 @@ void CampaignSaberFrame( const jkx::campaignSaberMenu_t &menu, int row, int now 
 	const float				 bottom	  = menu.motion.bottom.value;
 	const float				 width	  = menu.motion.style.value;
 	const float				 left	  = menu.motion.style.other;
-	static const char *const images[] = {
-		"sabermenu_back",			"sabermenu_box",	 "sabermenu_box_top", "sabermenu_box_middle",
-		"sabermenu_box_bottom",		"menu_boxes_left",	 "menu_boxes_right",  "sabermenu_stylebox_left",
-		"sabermenu_stylebox_right", "menu_blendbox",	 "menu_buttonback",	  "saber_icon_blue",
-		"saber_icon_green",			"saber_icon_orange", "saber_icon_purple", "saber_icon_yellow" };
+	static const char *const images[] = { "sabermenu_back",			  "sabermenu_box",		  "sabermenu_box_top",
+										  "sabermenu_box_middle",	  "sabermenu_box_bottom", "sabermenu_stylebox_left",
+										  "sabermenu_stylebox_right", "menu_blendbox",		  "menu_buttonback",
+										  "saber_icon_blue",		  "saber_icon_green",	  "saber_icon_orange",
+										  "saber_icon_purple",		  "saber_icon_yellow" };
 	BindSaberDocument( menu.document, "guis/hud/saber_campaign.rui", images, NULL,
 					   sizeof( images ) / sizeof( images[ 0 ] ) );
 	const bool dual = menu.type == 1;

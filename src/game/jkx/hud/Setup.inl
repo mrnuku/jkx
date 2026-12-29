@@ -36,7 +36,7 @@ static bool OpenSetup( ) {
 	if ( controls.page->GetInt( "setup_count" ) < SetupRows ) {
 		return false;
 	}
-	static const char *const art[] = { "menu_boxred", "eax", "greyscale" };
+	static const char *const art[] = { "eax", "greyscale" };
 	for ( const char *name : art ) {
 		const idMaterial *image =
 			declManager->FindMaterial( va( "%s/controls/%s", controls.academy ? "jk3" : "jk2", name ), false );

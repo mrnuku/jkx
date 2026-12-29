@@ -159,10 +159,14 @@ static void OpenControls( ) {
 	}
 	static const char *const commonArt[]  = { "menu_box_ingame", "menu_blendbox", "menu_buttonback2", "menu_blendbox2",
 											  "menu_buttonback", "slider",		  "sliderthumb",	  NULL };
-	static const char *const outcastArt[] = { "menu1", "menu3", "menu4", "menu_box1", NULL };
-	static const char *const academyArt[] = { "jediacademy",		  "main_background",  "main_centerblue",
-											  "menu_boxes_left",	  "menu_boxes_right", "menu_side_text",
-											  "menu_side_text_right", "menu_side_text_b", NULL };
+	static const char *const outcastArt[] = { "menu1", "menu3", "menu4", NULL };
+	static const char *const academyArt[] = { "jediacademy",
+											  "main_background",
+											  "main_centerblue",
+											  "menu_side_text",
+											  "menu_side_text_right",
+											  "menu_side_text_b",
+											  NULL };
 	for ( int group = 0; group < 2; ++group ) {
 		const char *const *images = group == 0 ? commonArt : academy ? academyArt : outcastArt;
 		for ( int i = 0; images[ i ]; ++i ) {

@@ -307,7 +307,8 @@ JKX_DOCUMENTS = {
 
 def outputs() -> dict[str, str]:
     from scrollbar import menu_geometry
-    pages = {name: build_remastered_hud.render(lambda: menu_geometry(build())) for name, build in JKX_DOCUMENTS.items()}
+    from menu_panels import menu_panels
+    pages = {name: build_remastered_hud.render(lambda: menu_panels(menu_geometry(build()))) for name, build in JKX_DOCUMENTS.items()}
     text = ui.render(subtitles_document()).replace("build_retained_screens.py", "build_subtitles.py")
     pages["subtitles.rui"] = text.replace("\r\n", "\n")
     return pages

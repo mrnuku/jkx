@@ -23,7 +23,9 @@ def check_classic_widgets(layout, title, mode, fields):
     prefix = title + mode + "-"
     if title == "jk2":
         for panel in (prefix + "box", prefix + "setup-panel", "rules-detail"):
-            if nodes[panel].get("image-blend", {}).get("value") != "additive":
+            paths = next(item["children"][0]["paths"] for page in layout["root"]["children"]
+                         for item in page.get("children", []) if item["id"] == panel)
+            if len(paths) != 4 or any(path["blend"] != "additive" for path in paths):
                 raise ValueError(f"{panel} obscures the frame behind the Outcast settings panel")
         if mode == "sp" and bindings["saber.tint"][0]["args"][1:] != [1, .8]:
             raise ValueError("Outcast pause and child menus lost their separate saber intensities")
@@ -79,13 +81,10 @@ def check_rules(game, layout, title, source):
     if "image-blend" in nodes["arena-strip"]["properties"]:
         raise ValueError("Arena strip requires its own multi-stage blend")
     if title == "jk2":
-        if "blend GL_ONE, GL_ONE_MINUS_SRC_COLOR" not in stages("menu_box_mp"):
-            raise ValueError("Missing Outcast roster window")
         emblem = stages("menu4")
         if ("blend GL_ONE_MINUS_DST_ALPHA, GL_ONE" not in emblem or "menu5.jpg" not in emblem
-                or "scale 0.5, 1\nscroll time * -0.15, 0" not in emblem
-                or "GL_ONE, GL_ONE_MINUS_SRC_ALPHA" not in stages("menu_line")):
-            raise ValueError("Outcast emblem reflection or header blend missing")
+                or "scale 0.5, 1\nscroll time * -0.15, 0" not in emblem):
+            raise ValueError("Outcast emblem reflection missing")
     else:
         emblem = stages("jediacademy")
         if (emblem.count("jediacademy.tga") != 2 or "env_logo.jpg" not in emblem
@@ -735,9 +734,8 @@ def check_controls(game):
                             "411 227 80 30" if academy else "541 211 80 30"):
                         raise ValueError(f"Check {title} Call Vote confirmation {i}")
                 materials = (game / f"materials/{title}/controls.mtr").read_text()
-                for image in ("scrollbar", "scrollbar_thumb", "scrollbar_arrow_up_a", "scrollbar_arrow_dwn_a"):
-                    if f"{title}/controls/{image}\n" not in materials:
-                        raise ValueError(f"Missing {title} scrollbar image {image}")
+                if f"{title}/controls/scrollbar_thumb\n" not in materials:
+                    raise ValueError(f"Missing {title} scrollbar thumb")
             elif any(key in fields for key in ("about_count", "join_count", "vote_count", "callvote_count")):
                 raise ValueError("Arena popups exported in campaign controls")
             if mode == "sp":
@@ -1168,7 +1166,7 @@ def check_setup_art(batch, title, fields):
     pictures = {v for k, v in values.items() if k.endswith("_background")}
     if not academy:
         pictures.update(values[f"saber{i}"] for i in range(6))
-        pictures.update("jk2/player_setup/scrollbar" + suffix for suffix in ("", "_thumb", "_arrow_left", "_arrow_right"))
+        pictures.add("jk2/player_setup/scrollbar_thumb")
     for name in pictures:
         match = re.search(rf"^{re.escape(name)}\n\{{\n(.*?)(?=^\S+/|\Z)", material, re.M | re.S)
         images = re.findall(r"^map (\S+)$", match[1], re.M) if match else []
@@ -1570,8 +1568,7 @@ def check_saber_setup(game):
         if bindings[f"category-{i}.show"]["args"][0] != {"op": "==", "args": [{"state": "focusCategory"}, i]}:
             raise ValueError(f"Incorrect saber type focus {i}")
     menu = (game / "materials/jk3/saber_menu.mtr").read_text(encoding="utf8")
-    images = ["menu_box_dark.tga", "scrollbar.jpg", "scrollbar_thumb.jpg",
-              "scrollbar_arrow_up_a.tga", "scrollbar_arrow_dwn_a.tga", "menu_buttonback.jpg", "menu_blendbox.jpg"]
+    images = ["menu_box_dark.tga", "scrollbar_thumb.jpg", "menu_buttonback.jpg", "menu_blendbox.jpg"]
     images.extend(f"saber_icon_{color}.jpg" for color in ("blue", "green", "orange", "purple", "yellow", "red"))
     name = "guis/hud/saber_campaign.rui"
     with zipfile.ZipFile(game / "jkx.pk4") as package:
@@ -1595,7 +1592,9 @@ def check_saber_setup(game):
     art = {v["state"] for key, v in states.items() if key.endswith(".image")}
     expected = {"menu_blendbox", "menu_buttonback"} | {
         "saber_icon_" + color for color in ("blue", "green", "orange", "purple", "yellow")}
-    if len(art) != 16 or not expected <= art:
+    expected.update(("sabermenu_back", "sabermenu_box", "sabermenu_box_top", "sabermenu_box_middle",
+                     "sabermenu_box_bottom", "sabermenu_stylebox_left", "sabermenu_stylebox_right"))
+    if art != expected:
         raise ValueError("Missing Academy saber menu artwork")
     for slot in range(10):
         if states[f"swatch{slot}.tint"][:3] != [{"state": f"swatch{slot}Tint"}] * 3:
