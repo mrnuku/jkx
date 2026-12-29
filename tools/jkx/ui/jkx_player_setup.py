@@ -57,11 +57,76 @@ def arena_popup_document() -> dict:
     doc.bind("voiceTitle.height", "voiceTitle", "height",
              op("select", S(doc.boolean("voiceGroup")), 48 * 100 / 480, 26 * 100 / 480))
     layers.append(ui.picture("voiceTitle", "q4-decl/jk3/hud/player/menu_blendbox", props, fit="fill"))
+    layers.extend(_popup_labels(doc, academy))
     return doc.build(ui.group("popup-root", ui.FULL, layers))
+
+
+def _popup_labels(doc, academy):
+    from remastered_hud_base import sel, u
+
+    selected = S(doc.number("selection"))
+    pulse = S(doc.number("pulse", 1))
+    gold = [1, .682, 0, 1]
+    blue = [.549, .854, 1, 1]
+    layers = []
+
+    def caption(key, x, y, width, align, tint, active=None, visible=True):
+        text = S(doc.string(key))
+        size = op("*", u(1), S(doc.number(key + ".size", 18)))
+        ink = [sel(active, pulse, c) for c in tint] if active is not None else tint
+        for shadow in (True, False):
+            name = key + ("-shadow" if shadow else "-caption")
+            props = {**ui.typeface("lowpixel", 27, 27, [1, 1, 1, 1]),
+                     **ui.absolute(ui.length(0, "%"), 0, ui.length(0, "%"), 0),
+                     "text-align": ui.keyword(align), "white-space": ui.keyword("nowrap"),
+                     "display": ui.keyword("none"), "pointer-events": ui.keyword("none")}
+            doc.show(name, visible)
+            doc.bind(name + ".text", name, "text", text)
+            doc.bind(name + ".color", name, "color", [.15, .15, .15, ink[3]] if shadow else ink)
+            doc.bind(name + ".x", name, "left", op("*", op("+", x, int(shadow)), 100 / 640))
+            doc.bind(name + ".w", name, "width", op("*", width, 100 / 640))
+            doc.bind(name + ".y", name, "top",
+                     op("-", op("*", u(1), op("+", y, int(shadow))), op("*", .5, size)))
+            for prop in ("font-size", "line-height", "height"):
+                doc.bind(name + "." + prop, name, prop, size)
+            layers.append(ui.label(name, "#str_230007", props))
+
+    def panel(key):
+        name = key + "-labels"
+        doc.show(name, S(key))
+        return ui.group(name, {**ui.FULL, "display": ui.keyword("none")}, layers)
+
+    category = S("voiceGroup")
+    count = S(doc.number("voiceCount"))
+    caption("voiceHeading", 12, 117, 176, "center", blue)
+    caption("voiceCategory", 12, 137, 176, "center", blue, visible=category)
+    for i in range(6):
+        caption(f"voiceCommand{i}", 24, sel(category, 167 + i * 30, 153 + i * 30), 156,
+                "left", gold, op("==", selected, i), op(">", count, i))
+    caption("voiceCancel", 22, 343, 156, "center", gold, op("==", selected, count))
+    voice = panel("voice")
+
+    layers = []
+    end = sel(academy, 188, 168)
+    teams = S(doc.boolean("teams"))
+    for i, (label, choice) in enumerate((("nameLabel", "botName"), ("teamLabel", "botTeam"),
+                                         ("skillLabel", "botSkill"))):
+        tint = [sel(academy, c, 1) for c in gold]
+        if i == 1:
+            tint = [sel(teams, c, muted) for c, muted in zip(tint, [.5, .5, .5, 1])]
+        hot = op("==", selected, i)
+        caption(label, 108, 60 + i * 30, op("-", end, 108), "right", tint, hot)
+        left = op("+", end, sel(op("!=", S(label), ""), 8, 0))
+        caption(choice, left, 60 + i * 30, op("-", 344, left), "left", tint, hot)
+    ok = [sel(academy, a, b) for a, b in zip(gold, [.65, .65, 1, 1])]
+    caption("botAccept", 126, 151, sel(academy, 160, 200), "center", ok, op("==", selected, 3))
+    return voice, panel("bot")
 
 
 def force_allocation_document() -> dict:
     """Retained ingame_playerforce panel and the three ownerdraw ranks on each visible row."""
+    from jkx_controls import _campaign_labels
+
     doc = HudDocument("jkx.force_allocation")
     layers = []
     unit = S(doc.number("unit", 1))
@@ -101,7 +166,7 @@ def force_allocation_document() -> dict:
     def cell(key, x, y, width, height, image=None, tint=(1, 1, 1, 1), additive=False, visible=active):
         props = ui.absolute(ui.length(0, "%"), ui.length(0, "%"), ui.length(0, "%"), ui.length(height*100/480, "%"))
         props["display"] = ui.keyword("none")
-        props["image-color"] = ui.colour(list(tint))
+        props["image-color" if image else "background-color"] = ui.colour(list(tint))
         if additive:
             props["image-blend"] = ui.keyword("additive")
         doc.show(key, visible)
@@ -110,14 +175,16 @@ def force_allocation_document() -> dict:
         doc.bind(key + ".width", key, "width", op("*", unit, width*100/640))
         if image:
             doc.bind(key + ".image", key, "image", image if isinstance(image, dict) else S(doc.string(image)))
-        layers.append(ui.picture(key, "_white", props, fit="fill"))
+            layers.append(ui.picture(key, "_white", props, fit="fill"))
+        else:
+            layers.append(ui.group(key, props))
 
     cell("fcflist", 0, 170, 185, 110, tint=(0, 0, .5, .25))
     hover = S(doc.boolean("templateHover"))
     for edge, x, y, w, h in (("top", 0, 170, 185, 1), ("bottom", 0, 279, 185, 1),
                              ("left", 0, 171, 1, 108), ("right", 184, 171, 1, 108)):
         cell("fcf-" + edge, x, y, w, h, tint=(.5, .5, .5, 1))
-        doc.bind("fcf-" + edge + ".tint", "fcf-" + edge, "image-color",
+        doc.bind("fcf-" + edge + ".tint", "fcf-" + edge, "background-color",
                  [op("select", hover, value, .5) for value in (1, 0, 0)] + [1])
     cell("fcf-up", 168, 171, 16, 16, "scrollbar_arrow_up_a")
     cell("fcf-track", 168, 186, 16, 79, "scrollbar", additive=True)
@@ -134,4 +201,10 @@ def force_allocation_document() -> dict:
             layer(key, 450 + step * (size + 4), y, size, size, key + "_image")
             value = S(doc.number(key + "_tint", 1))
             doc.bind(key + ".tint", key, "image-color", [value, value, value, 1])
+    roles = ["title", "jedi", "disabled", "hint", "saberA", "saberB", "mastery", "points", "side",
+             "templates", "rank", "level0", "level1", "level2", "fieldLabel", "fieldValue", "caret",
+             "save", "feedback", "apply", "cancel"]
+    roles.extend(f"power{i}" for i in range(13))
+    roles.extend(f"preset{i}" for i in range(6))
+    layers.extend(_campaign_labels(doc, roles))
     return doc.build(ui.group("force-root", ui.FULL, layers))

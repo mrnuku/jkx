@@ -358,6 +358,10 @@ def check_controls(game):
         states = {b["id"]: b["value"] for b in force["bindings"]}
         if sum(key.startswith("rank_") for key in nodes) != 39:
             raise ValueError("Both multiplayer clients must share one Force rank grid")
+        for role in ("title", "side", "points", "fieldValue", "caret", "apply", "cancel",
+                     *(f"power{i}" for i in range(13)), *(f"preset{i}" for i in range(6))):
+            if states.get(f"campaign-{role}.text") != {"state": f"label.{role}.text"}:
+                raise ValueError(f"Missing retained Force allocation label {role}")
         size = 16
         for row, y in enumerate((170, 187, 204, 221, 238, 263, 280, 297, 314, 331, 356, 373, 390)):
             for step in range(3):
@@ -423,8 +427,18 @@ def check_controls(game):
             raise ValueError("Stale Classic arena popup")
         popup = json.loads(data[data.index(b"{"):])
         states = {b["id"]: b["value"] for b in popup["bindings"]}
-        for node, expected in zip(popup["root"]["children"], ((106, 41, 240, 128), (126, 135, 200, 30),
-                                                             (10, 100, 180, 260), (10, 105, 180, 26)), strict=True):
+        art, labels = popup["root"]["children"][:4], popup["root"]["children"][4:]
+        roles = {"voice": ["voiceHeading", "voiceCategory", *(f"voiceCommand{i}" for i in range(6)), "voiceCancel"],
+                 "bot": ["nameLabel", "botName", "teamLabel", "botTeam", "skillLabel", "botSkill", "botAccept"]}
+        for group, (mode, entries) in zip(labels, roles.items(), strict=True):
+            if group["id"] != mode + "-labels" or states[group["id"] + ".show"]["args"][0] != {"state": mode}:
+                raise ValueError(f"{mode} popup retained captions can leak into the other page")
+            captions = [child["id"] for child in group["children"] if child["id"].endswith("-caption")]
+            if captions != [entry + "-caption" for entry in entries] or any(
+                    states[key + "-caption.text"] != {"state": key} for key in entries):
+                raise ValueError(f"Incomplete {mode} popup labels")
+        for node, expected in zip(art, ((106, 41, 240, 128), (126, 135, 200, 30),
+                                        (10, 100, 180, 260), (10, 105, 180, 26)), strict=True):
             props = node["properties"]
             key = node["id"]
             rect = tuple(round(props[k]["value"] * dim / 100) for k, dim in
@@ -455,6 +469,16 @@ def check_controls(game):
         if data != (ROOT / "content/jkx" / page).read_bytes():
             raise ValueError("Stale team briefing")
         panel = json.loads(data[data.index(b"{"):])
+        states = {b["id"]: b["value"] for b in panel["bindings"]}
+        for i in range(2):
+            for prop, axis, offset in (("left", "X", 15), ("top", "Y", 40)):
+                origin = states[f"pin{i}.{prop}"]["args"][0]
+                if origin != {"op": "+", "args": [{"state": f"pin{i}{axis}"}, offset]}:
+                    raise ValueError("Briefing marker lost the parent menu offset")
+            for row in range(5):
+                key = f"brief{i}_{row}"
+                if states[key + "-caption.text"] != {"state": key}:
+                    raise ValueError("Primary and secondary Siege briefing lines must remain independent")
         parts = {node["id"]: node["properties"] for node in panel["root"]["children"]}
         for number in range(1, 8):
             left = parts[f"secondary{number}-border"]["left"]["value"]
@@ -468,6 +492,15 @@ def check_controls(game):
         parts = {node["id"]: node["properties"] for node in panel["root"]["children"]}
         if "joinateam" in parts or "description-bar" in parts:
             raise ValueError("Class controls leaked into the objectives panel")
+        states = {b["id"]: b["value"] for b in panel["bindings"]}
+        for i in range(1, 9):
+            if states[f"pin{i}.left"]["args"][0] != {"state": f"pin{i}X"}:
+                raise ValueError("Siege objective map inherited the briefing origin")
+            for team in (1, 2):
+                prefix = f"team{team}_obj{i}_"
+                if (states[prefix + "cross.show"]["args"][0] != {"state": prefix + "done"}
+                        or states[prefix + "label-caption.text"] != {"state": prefix + "label"}):
+                    raise ValueError(f"Incorrect Siege objective completion or label for {prefix}")
         for key, expected_rect in (("objectivetitle", (7, 7, 308, 20)), ("mappic", (70, 46, 180, 320)),
                                    ("obj_minidesc", (7, 378, 308, 20))):
             bounds = tuple(round(parts[key][k]["value"] * scale) for k, scale in
@@ -485,6 +518,11 @@ def check_controls(game):
             raise ValueError("Siege class description lost its scrollbar bindings")
         nodes = {item["id"]: item for item in doc["root"]["children"]}
         values = {item["id"]: item["value"] for item in doc["bindings"]}
+        for field, count in (("description", 6), ("rank", 9), ("stat", 3), ("class", 6), ("count", 6)):
+            for i in range(count):
+                key = field + str(i)
+                if values[key + "-caption.text"] != {"state": key}:
+                    raise ValueError(f"Incorrect Siege class text binding for {key}")
         for row, (x, y, columns) in enumerate(((329, 249, 4), (482, 249, 4), (323, 302, 9))):
             feed = f"feed{row}"
             if values[feed + ".thumb"]["args"][0] != {"state": feed + "_thumb"}:
@@ -502,7 +540,8 @@ def check_controls(game):
             props = item["properties"]
             if (round(props["left"]["value"] * 6.4), round(props["top"]["value"] * 4.8)) != (610, y):
                 raise ValueError("Siege scrollbar no longer fits the JK3 description viewport")
-    layout = json.loads((ROOT / "content/jkx" / document).read_text(encoding="utf-8").split("\n", 1)[1])
+    data = (ROOT / "content/jkx" / document).read_bytes()
+    layout = json.loads(data[data.index(b"{"):])
     for lang in (ROOT / "content/jkx/strings").glob("*_jkx.lang"):
         entries = re.findall(r'"#str_989925"\s+"([^"]+)"', lang.read_text(encoding="utf-8"))
         if len(entries) != 1 or sorted(re.findall(r"\{.\}", entries[0])) != ["{c}", "{d}", "{s}"]:

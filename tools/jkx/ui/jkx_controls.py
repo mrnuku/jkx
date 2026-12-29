@@ -131,10 +131,10 @@ def _campaign_roles():
     yield "storageHelp"
 
 
-def _campaign_labels(doc):
+def _campaign_labels(doc, roles=None):
     """Converted itemDef positions are in the same 640x480 space as the hit boxes."""
     layers = []
-    for role in _campaign_roles():
+    for role in _campaign_roles() if roles is None else roles:
         key = "label." + role
         name = "campaign-" + role
         props = {**ui.typeface("lowpixel", 24, 24, [1, 1, 1, 1]),
@@ -755,6 +755,73 @@ def siege_document(objectives=False, briefing=False) -> dict:
             doc.show(key, S(doc.boolean(visible)))
         layers.append(ui.picture(key, "_white", props, fit="fill"))
 
+    white = [1, 1, 1, 1]
+    amber = [1, .682, 0, 1]
+    cyan = [.549, .854, 1, 1]
+    scale = S(doc.number("menuScale", 1))
+
+    def test(name, value):
+        return op("==", S(doc.number(name)), value)
+
+    def choose(condition, yes, no):
+        return [sel(condition, a, b) for a, b in zip(yes, no)]
+
+    def box(x, y, w, h):
+        return ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),
+                           ui.length(w * 100 / 640, "%"), ui.length(h * 100 / 480, "%"))
+
+    def caption(key, x, y, width, size=1, ink=white, *, left=False, menu=False):
+        # The menu face fits between the class scrollbar and the lower footer.
+        # All other labels use the arena face and its one-unit drop shadow.
+        height = 13 if menu else size * 15
+        advance = op("max", 1, S(doc.number(key + "Width")))
+        fit = op("min", size, op("/", width, advance))
+        pixels = op("*", op("*", 19.5 if menu else 22.5, scale), fit)
+        if menu:
+            pixels = op("min", 19.5, pixels)
+        for shadow in ((False,) if menu else (True, False)):
+            name = key + ("-shadow" if shadow else "-caption")
+            offset = int(shadow)
+            props = box(x + offset - (0 if left else width / 2), y + offset - height / 2, width, height)
+            props.update(ui.typeface("profont" if menu else "lowpixel", 15, height * 1.5, white))
+            props.update({"text-align": ui.keyword("left" if left else "center"),
+                          "white-space": ui.keyword("nowrap"), "overflow": ui.keyword("hidden"),
+                          "text-overflow": ui.keyword("ellipsis")})
+            doc.bind(name + ".size", name, "font-size", pixels)
+            doc.bind(name + ".text", name, "text", S(doc.string(key)))
+            if shadow:
+                props["color"] = ui.colour([.15, .15, .15, 1])
+            elif ink != white:
+                doc.bind(name + ".ink", name, "color", list(ink))
+            layers.append(ui.label(name, "#str_230007", props))
+
+    def art(key, bounds, *, source=None, bright=None, marker=False, visible=None, material=None):
+        props = {**box(*bounds), "display": ui.keyword("none")}
+        if marker:
+            # Script_SetItemRectCvar offsets the authored rect by the parent origin.
+            for prop, field, extent, origin in (("left", "X", 640, 15), ("top", "Y", 480, 40),
+                                                ("width", "W", 640, 0), ("height", "H", 480, 0)):
+                value = S(doc.number(key + field))
+                if briefing and origin:
+                    value = op("+", value, origin)
+                doc.bind(key + "." + prop, key, prop, op("*", value, 100 / extent))
+        if not material:
+            image = S(doc.string(source or key))
+            doc.bind(key + ".image", key, "image", image)
+            visible = op("!=", image, "")
+        if bright is not None:
+            props["image-color"] = ui.colour(white)
+            doc.bind(key + ".light", key, "image-color", choose(bright, white, [.5, .5, .5, 1]))
+        if visible is not None:
+            doc.show(key, visible)
+        else:
+            del props["display"]
+        layers.append(ui.picture(key, material or "_white", props, fit="fill"))
+
+    def description(prefix, left, y, width):
+        for row in range(5):
+            caption(f"{prefix}{row}", left, y + row * 15, width, .95, left=True)
+
     if briefing:
         # ingame_siegeobjectives.menu coordinates are relative to (15, 40).
         blue = (.2, .3, .7, 1)
@@ -770,6 +837,16 @@ def siege_document(objectives=False, briefing=False) -> dict:
             layer(key + "-button", 231 + i * 29, 191, 22, 22, blue, visible=key)
         for i, x in enumerate((25, 227)):
             layer(f"pic{i}-frame", x, 294, 192, 128, gold, visible=f"pic{i}")
+        caption("objectives", 330, 59, 390, 1.3)
+        for i, x in enumerate((25, 227)):
+            caption(f"briefTitle{i}", 125, 94 + i * 108, 195)
+            description(f"brief{i}_", 25, 108 + i * 108, 402)
+            art(f"photo{i}", (x + 1, 295, 190, 126))
+            caption(f"caption{i}", x + 96, 429, 192, .8, gold)
+            art(f"pin{i}", (0, 0, 0, 0), marker=True)
+        for i in range(1, 8):
+            caption(f"secondaryLabel{i}", 242 + (i - 1) * 29, 202, 22, 1.1, choose(test("briefHover", i), gold, white))
+        caption("accept", 325, 445, 295, 1.2, choose(test("briefHover", -1), white, gold))
         return doc.build(ui.group("briefing-root", ui.FULL, layers))
 
     if not objectives:
@@ -785,6 +862,33 @@ def siege_document(objectives=False, briefing=False) -> dict:
             for edge, rect in enumerate(((5, top, 310, 1), (5, top + height - 1, 310, 1),
                                          (5, top, 1, height), (314, top, 1, height))):
                 layer(f"border-{top}-{edge}", *rect, (1, 1, 1, 1))
+    caption("objectives", 161, 17, 300, 1.14, amber)
+    for side, x in ((1, 22), (2, 273)):
+        prefix = f"team{side}_"
+        art(prefix + "icon", (x - 9, 60, 45, 45))
+        for n in range(1, 9):
+            goal = f"{prefix}obj{n}_"
+            y = 120 + 30 * (n - 1)
+            active = AND(test("goalSide", side), test("goalNumber", n))
+            over = test(prefix + "hover", n)
+            strength = sel(OR(active, over), 1, .7)
+            key = goal + "tile"
+            props = {**box(x, y, 24, 24), "display": ui.keyword("none"), "background-color": ui.colour(white)}
+            doc.show(key, S(doc.boolean(goal + "exists")))
+            doc.bind(key + ".color", key, "background-color",
+                     [strength, 0, 0, 1] if side == 1 else [0, 0, strength, 1])
+            layers.append(ui.group(key, props, []))
+            tint = choose(over, white, choose(active, amber, [.75, .75, .75, 1]))
+            caption(goal + "label", x + 12, y + 12, 23, 1.4, tint)
+            art(goal + "cross", (x, y, 24, 24), material="q4-decl/jk3/hud/cross", visible=S(doc.boolean(goal + "done")))
+    for n in range(1, 9):
+        art(f"pin{n}", (0, 0, 0, 0), marker=True)
+    description("goalLine", 10, 401, 190)
+    art("goalPhoto", (208, 398, 107, 78))
+    if objectives:
+        caption("primary", 161, 388, 300, ink=amber)
+        caption("complete", 262, 436, 106, .9)
+        caption("accept", 155, 467, 150, ink=choose(S(doc.boolean("acceptHover")), white, amber))
         return doc.build(ui.group("objectives-root", ui.FULL, layers))
     layer("joinateam", 318, 27, 316, 20, title)
     layer("siegeclassconfigtitle", 318, 130, 316, 20, title)
@@ -824,4 +928,32 @@ def siege_document(objectives=False, briefing=False) -> dict:
     doc.bind("thumb.top", "scrollbar_thumb", "top", op("*", S(doc.number("thumb", 373)), 100 / 480))
     doc.show("description-bar", S(doc.boolean("description")))
     frame.append(ui.group("description-bar", {**ui.FULL, "display": ui.keyword("none")}, layers))
-    return doc.build(ui.group("siege-root", ui.FULL, frame))
+    layers = frame
+    caption("joinTitle", 476, 37, 300, 1.14, amber)
+    caption("classTitle", 476, 140, 300, 1.14, amber)
+    for i, material in enumerate(("mp_spec_symbol", "mp_autoteam_symbol")):
+        focused = S(doc.boolean(f"action{i}Focus"))
+        art(f"action{i}Icon", (556, 45 + 40 * i, 32, 32), material="q4-decl/jk3/hud/" + material, bright=focused)
+        caption(f"action{i}", 572, 81 + 40 * i, 112, .85, choose(focused, amber, [.8, .48, 0, 1]))
+        side = i + 1
+        selected = test("side", side)
+        hover = test("sideHover", side)
+        art(f"side{side}", (355 + i * 100, 66 + i, 45, 45), source=f"team{side}_icon", bright=OR(selected, hover))
+        caption(f"team{side}_name", 377 + i * 100, 55, 96, .98, choose(hover, white, choose(selected, amber, cyan)))
+    for i in range(6):
+        x = 328 + i * 51
+        selected = test("selectedClass", i)
+        caption(f"class{i}", x + 22, 159, 49, .85, choose(selected, amber, cyan))
+        art(f"portrait{i}", (x, 165, 45, 45), bright=OR(selected, test("classHover", i)))
+        doc.bind(f"portrait{i}.top", f"portrait{i}", "top", op("*", sel(selected, 162, 165), 100 / 480))
+        caption(f"count{i}", x + 22, 216, 44)
+    for i in range(3):
+        caption(f"stat{i}", 377 + 104 * i, 240, 100, ink=cyan)
+    for i in range(9):
+        caption(f"rank{i}", 620 if i == 8 else 350 + 34 * i, 327, 10, .5, left=True, menu=True)
+    for i in range(6):
+        caption(f"description{i}", 332, 363.5 + 13 * i, 274, left=True, menu=True)
+    caption("feedHint", 480, 450.5, 312, ink=[1, .682, 0, .8], menu=True)
+    caption("cancel", 400, 467, 145, 1.1, choose(test("footer", 1), white, amber))
+    caption("accept", 555, 467, 145, 1.1, choose(test("footer", 2), white, amber))
+    return doc.build(ui.group("siege-root", ui.FULL, layers))
