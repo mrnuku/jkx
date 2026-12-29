@@ -10744,3 +10744,32 @@ required retail IDs from jedi.rui. The second 960×720 pass
 (`home-960-hungarian-1798526033506089500`) displayed accented labels
 on all four homes, including ÚJ JÁTÉK and IRÁNYÍTÁS. The remaining
 supplements received catalog checks, without a visual claim for each.
+
+### RU11 follow-up checks
+
+* The hidden Vulkan `ru11probe_1798526091308640200` run on Pit2 and
+  Yavin1b held Disruptor fire for 2.45 seconds. Two partial frames
+  showed the red charge arc growing before each shot. The cyan script
+  scroll visible at three seconds cleared after thirty seconds on both
+  maps. Mounting the Academy AT-ST and swoop added a center gauge and
+  exit prompt. Dismounting cleared both while keeping the side dials.
+  The tier fixture displayed the briefing, response, Force and weapon
+  help and accepted both tutorial dismissals.
+* Four `reloadEngine menu` probes returned to the expected Jedi home
+  with the same preference. See the prediction client1 `ru11reload-`
+  logs. The early frames still showed the upstream initialization
+  document before interactive home entry. Review the initialization
+  handoff in Common.cpp and RetainedUI_DrawInitialization separately.
+* Native Q3RavenTextTest covers byte thresholds, elapsed time, unknown
+  totals, ETA and overflow. The staged engine disables HTTP downloads
+  (BuildDefines.h and FileSystem.cpp). Live transfer needs an HTTP-enabled
+  build and a packed pure-server map. The networking owner should serve
+  an isolated extra PK4 over throttled loopback HTTP, check progress,
+  cancel and retry, then verify the pure restart. Ordinary menu reload
+  does not exercise that branch.
+* The device-free Next and Accept actions passed. SDL opened an Xbox
+  virtual controller but D-pad right and south failed to change the
+  Outcast home in two hidden sessions. See icarus-blocks logs
+  `ru11pad-1280-english-1798526228260441000` and
+  `ru11pad-1280-english-1798526256177156600`. Trace actual key delivery
+  before inferring a menu defect. This test remains open.

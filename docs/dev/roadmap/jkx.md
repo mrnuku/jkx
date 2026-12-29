@@ -2844,8 +2844,13 @@ Keep the absent `sound/misc/nomenu.wav` dependency explicit.
 covered four homes at three aspect ratios, both campaign restores, both
 arenas, reconnect and loose precedence. Finish the comprehensive resolver
 pass and check the dashboard, links and published register pin. Keep
-single-title runtime isolation, device input, audio, localization fallbacks
-and the outstanding RU6–RU8 scenarios separate from these results.
+[single-title bank isolation](../jkx-presentation-source-inventory.md#single-title-bank-isolation)
+and [home localization](../jkx-presentation-source-inventory.md#home-language-coverage)
+separate from installer qualification. [Follow-up checks](../jkx-presentation-source-inventory.md#ru11-follow-up-checks)
+cover charge, expiry, mounting, tutorials and reloads. Resolve virtual
+controller delivery and check keyboard input, initialization, audio,
+projected feedback, damage and loading timing. Live package transfer
+requires engine HTTP support and a packed arena.
 
 #### Conversion and drawing boundary
 
