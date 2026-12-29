@@ -21,6 +21,7 @@
 #include "jkx/vehicle/Mount.h"
 #include "jkx/weapon/SaberSweep.h"
 #include "jkx/jk3/weapon/SaberPreview.h"
+#include "jkx/hud/ClassicHud.h"
 #include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/mp/Communications.h"
 #include "jkx/jk3sp/weapon/SaberMenu.h"

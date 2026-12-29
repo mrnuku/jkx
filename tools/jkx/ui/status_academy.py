@@ -3,6 +3,7 @@
 import build_retained_screens as ui
 from digits import digits
 from panels import artwork, rect
+from status_scores import arena_score
 from remastered_hud_base import HudDocument, NOT, S, anchor, op, rgb, stroke, svg_path, u
 
 
@@ -77,5 +78,17 @@ def document():
         doc.bind(name + ".ink", name, "background-color",
                  [op("*", channel, value) for channel, value in zip(team, rgb(color))] + [1])
         doc.show(name, op("==", style, index))
+    right.extend(arena_score(doc, academy=True))
+    meters = ui.group("meters", {**ui.FULL, "display": ui.keyword("block")},
+                      [anchor(doc, "bl", left), anchor(doc, "br", right)])
+    doc.show("meters", S(doc.boolean("meters")))
+    pickup = ui.picture("pickup", "", rect(573, 320, 48, 48), fit="fill")
+    doc.bind("pickup.image", "pickup", "image", S(doc.string("pickupImage")))
+    battery = artwork("battery", "q4-decl/jk3/classic/battery", (605, 295, 24, 32))
+    for image in (pickup, battery):
+        key = image["id"]
+        image["properties"]["opacity"] = ui.number(0)
+        doc.bind(key + ".alpha", key, "opacity", S(doc.number(key + "Alpha")))
+    notices = anchor(doc, "br", [pickup, battery], ident="notifications")
     return doc.build(ui.group("academy-status", {**ui.FULL, "pointer-events": ui.keyword("none")},
-                              [anchor(doc, "bl", left), anchor(doc, "br", right)]))
+                              [meters, notices]))

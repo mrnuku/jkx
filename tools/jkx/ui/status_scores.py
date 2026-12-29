@@ -7,6 +7,25 @@ from remastered_hud_base import HudDocument, S, op, sel, u
 WHITE = [1, 1, 1, 1]
 
 
+def arena_score(doc, *, academy):
+    """UI_RIGHT centers on the requested position in both games."""
+    x = S(doc.number("scoreX", 490)) if academy else 640 - 124
+    y = S(doc.number("scoreY", 460)) if academy else 480 - 23
+    width = 125 if academy else 88
+    text = S(doc.string("arenaScore"))
+    layers = []
+    for shift, color in ((1, [.15, .15, .15, 1]), (0, WHITE)):
+        key = "score-shadow" if shift else "score-line"
+        props = {**ui.absolute(0, 0, u(width), u(20)),
+                 **ui.typeface("lowpixel", u(14), u(14), color),
+                 "text-align": ui.keyword("center"), "white-space": ui.keyword("pre")}
+        doc.bind(key + ".x", key, "left", op("*", u(1), op("+", x, shift - width / 2)))
+        doc.bind(key + ".y", key, "top", op("*", u(1), op("+", y, shift)))
+        doc.bind(key + ".text", key, "text", text)
+        layers.append(ui.label(key, "#str_230007", props))
+    return layers
+
+
 def _bounds(x, y, width, height):
     return ui.absolute(ui.length(x * 100 / 640, "%"), u(y), ui.length(width * 100 / 640, "%"), u(height))
 

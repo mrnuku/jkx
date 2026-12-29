@@ -6,6 +6,7 @@ import build_retained_screens as ui
 from digits import digits
 from gauge import force_gauge
 from panels import artwork, rect
+from status_scores import arena_score
 from remastered_hud_base import AND, NOT, HudDocument, S, anchor, layout_state, op, sel, u
 
 
@@ -233,6 +234,9 @@ def document():
         bounds = {**ui.absolute(**edge, bottom=0, width=960, height=720), "transform": ui.transform()}
         doc.bind(key + ".scale", key, "transform", [
             op("*", 480 if right else -480, op("-", 1, hscale)), op("*", 360, op("-", 1, vscale)), hscale, vscale, 0])
-        children.append(ui.group(key, bounds, [group]))
+        layers = [group]
+        if right:
+            layers.extend(arena_score(doc, academy=False))
+        children.append(ui.group(key, bounds, layers))
     status = _visible(doc, ui.group("dials", dict(ui.FULL), children), NOT(S("framing")))
     return doc.build(ui.group("root", {**ui.FULL, "pointer-events": ui.keyword("none")}, [frame, status]))

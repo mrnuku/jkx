@@ -12,7 +12,7 @@ idUserInterface *StatusDocument( statusPage_t page ) {
 		"guis/hud/status_powers.rui",	 "guis/hud/status_scores.rui",	"guis/hud/status_radar.rui",
 		"guis/hud/status_siege.rui",	 "guis/hud/status_duel.rui",	"guis/hud/status_team.rui",
 		"guis/hud/status_chat.rui",		 "guis/hud/status_center.rui",	"guis/hud/status_damage.rui",
-		"guis/hud/status_standings.rui", "guis/hud/status_notices.rui" };
+		"guis/hud/status_standings.rui", "guis/hud/status_notices.rui", "guis/hud/status_credits.rui" };
 	static_assert( sizeof( paths ) / sizeof( paths[ 0 ] ) == STATUS_COUNT );
 	idUserInterface *&gui = statusPages[ page ];
 	if ( !gui ) {

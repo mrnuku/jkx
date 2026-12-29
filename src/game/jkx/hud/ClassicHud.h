@@ -73,6 +73,7 @@ enum statusPage_t {
 	STATUS_DAMAGE,
 	STATUS_STANDINGS,
 	STATUS_NOTICES,
+	STATUS_CREDITS,
 	STATUS_COUNT
 };
 
@@ -111,8 +112,6 @@ public:
 							 const idVec4 &color = colorWhite, bool dual = false );
 	static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount );
 	static const char *WeaponHudIcon( const idDict &definition, bool empty = false );
-	static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,
-							bool datapad = false, bool topAligned = false );
 
 	static int WeaponAmmo( const idPlayer &player, int slot, const char *weapon );
 	static bool WeaponIconAvailable( const idPlayer &player, int slot );

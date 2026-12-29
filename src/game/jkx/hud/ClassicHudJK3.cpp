@@ -435,8 +435,15 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 		DrawSelection( player, *layout, selected, switchTime );
 	}
 	renderSystem->SetColor( colorWhite );
-	idUserInterface *status = jkxClassicHud::HideStatus( player ) ? NULL : jkx::StatusDocument( jkx::STATUS_ACADEMY );
-	if ( status ) {
+	const bool meters = !jkxClassicHud::HideStatus( player );
+	// Only the local client owns a GUI and pickup notifications. The
+	// followed actor still supplies its own meters and score.
+	const bool	local	= gameLocal.isMultiplayer && playerHud && &player == gameLocal.GetLocalPlayer( );
+	const float pickup	= local ? jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time ) : 0;
+	const char *icon	= pickup > 0 ? playerHud->State( ).GetString( "itemicon" ) : "";
+	const int	battery = local ? player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time : 0;
+	idUserInterface *status = meters || *icon || battery > 0 ? jkx::StatusDocument( jkx::STATUS_ACADEMY ) : nullptr;
+	if ( status && meters ) {
 		const idVec4 tint = jkx::MeterTint( player );
 		PublishMeterTint( *status, "tint", tint );
 		status->SetStateBool( "forceVisible", known );
@@ -470,52 +477,36 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 							   : layout->GetVec4( "color_forceamount", ".359 .524 .722 1" ) );
 		}
 		PublishAmmo( *status, player, *layout, style, tint );
-		status->StateChanged( gameLocal.time );
-		status->Redraw( gameLocal.time );
-		renderSystem->SetColor( colorWhite );
+		idStr score;
 		if ( gameLocal.isMultiplayer && !rvDuelGameState::PowerDuel( ) ) {
 			// ui/hud.menu score_line is relative to the signed righthud frame.
 			const idVec4 frame	= layout->GetVec4( "righthud" );
 			const float	 x		= layout->FindKey( "score_x" ) ? layout->GetFloat( "score_x" ) : frame.x - 150;
 			const float	 y		= layout->FindKey( "score_y" ) ? layout->GetFloat( "score_y" ) : frame.y + 92;
-			const float	 scale	= idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-			const float	 aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
-								  ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
-			idStr		 score =
-				va( "%s: %d", common->GetLocalizedString( "#str_981195" ), gameLocal.mpGame.GetScore( &player ) );
+			status->SetStateFloat( "scoreX", x );
+			status->SetStateFloat( "scoreY", y );
+			score = va( "%s: %d", common->GetLocalizedString( "#str_981195" ), gameLocal.mpGame.GetScore( &player ) );
 			if ( gameLocal.gameType == GAME_DUEL ) {
 				score += va( "/%d", gameLocal.serverInfo.GetInt( "si_fragLimit" ) );
 			}
-			// Raven's UI_RIGHT subtracts half the width, just like UI_CENTER.
-			jkxClassicMatchHud::Proportional( score.c_str( ), frame.x + ( x - frame.x ) * scale * aspect,
-											  SCREEN_HEIGHT + ( y - SCREEN_HEIGHT ) * scale, 125, colorWhite, .7f, true,
-											  false, true );
 		}
-		if ( playerHud && boss && boss->health > 0 ) {
+		status->SetStateString( "arenaScore", score );
+	}
+	if ( status ) {
+		status->SetStateBool( "meters", meters );
+		status->SetStateFloat( "pickupAlpha", *icon ? pickup : 0 );
+		if ( *icon ) {
+			status->SetStateString( "pickupImage", va( "q4-decl/%s", icon ) );
+		}
+		// CG_DrawBatteryCharge fades only during the last second of the notice.
+		status->SetStateFloat( "batteryAlpha", idMath::ClampFloat( 0, 1, battery / 1000.f ) );
+		status->StateChanged( gameLocal.time );
+		status->Redraw( gameLocal.time );
+		renderSystem->SetColor( colorWhite );
+		if ( meters && playerHud && boss && boss->health > 0 ) {
 			DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
 		}
 	}
-	// Only the local client owns a GUI and selector. Following another
-	// player still displays that actor's replicated reserves above.
-	if ( !gameLocal.isMultiplayer || !playerHud || &player != gameLocal.GetLocalPlayer( ) ) {
-		renderSystem->SetColor( colorWhite );
-		renderSystem->SetUseUIViewportFor2D( viewport );
-		return;
-	}
-	const float pickupAlpha = jkx::FadeColor( playerHud->State( ).GetInt( "pickup_until" ), gameLocal.time );
-	const char *icon   = playerHud->State( ).GetString( "itemicon" );
-	if ( pickupAlpha > 0 && icon[ 0 ] ) {
-		renderSystem->SetColor4( 1, 1, 1, pickupAlpha );
-		ClassicPic( 573, 320, 48, 48, icon );
-	}
-	const int battery = player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time;
-	// Raven CG_DrawBatteryCharge shows a recent recharge, independent of
-	// the amount left. Fade only during the last second of the notice.
-	if ( battery > 0 ) {
-		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, battery / 1000.0f ) );
-		ClassicPic( 605, 295, 24, 32, "jk3/classic/battery" );
-	}
-	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 

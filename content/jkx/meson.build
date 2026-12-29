@@ -226,6 +226,7 @@ runtime_data = [
   ['guis/hud', 'status_damage.rui'],
   ['guis/hud', 'status_standings.rui'],
   ['guis/hud', 'status_notices.rui'],
+  ['guis/hud', 'status_credits.rui'],
   ['guis/hud', 'arena_network.rui'],
   ['guis/hud', 'arena_hacking.rui'],
   ['guis/hud', 'arena_popup.rui'],

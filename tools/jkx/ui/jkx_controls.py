@@ -241,6 +241,9 @@ def controls_document() -> dict:
         if show is not None:
             props["display"] = ui.keyword("none")
             doc.show(name, show)
+        if not image:
+            props["background-color"] = props.pop("image-color")
+            return ui.group(name, props)
         if image in ("menu_side_text", "menu_side_text_right"):
             # Academy's side lettering scrolls at .025 repeats per second.
             props["image-offset-y"] = num(0)
@@ -267,7 +270,7 @@ def controls_document() -> dict:
             border = [sel(exited, cold, initial) for cold, initial in zip((.5, .5, .5, 1), border)]
         tint = [sel(hot, hover, normal) for hover, normal in zip(active, border)]
         for edge in layers[1:]:
-            doc.bind(edge["id"] + ".tint", edge["id"], "image-color", tint)
+            doc.bind(edge["id"] + ".tint", edge["id"], "background-color", tint)
         left = x + width - 17
         step = 16 if campaign else 15
         count = (height - 2) // step
@@ -774,13 +777,13 @@ def siege_document(objectives=False, briefing=False) -> dict:
         props = ui.absolute(ui.length(x * 100 / 640, "%"), ui.length(y * 100 / 480, "%"),
                             ui.length(w * 100 / 640, "%"), ui.length(h * 100 / 480, "%"))
         if color:
-            props["image-color"] = ui.colour(list(color))
+            props["background-color"] = ui.colour(list(color))
         else:
             doc.bind(key + ".image", key, "image", S(doc.string(source or key)))
         if visible:
             props["display"] = ui.keyword("none")
             doc.show(key, S(doc.boolean(visible)))
-        layers.append(ui.picture(key, "_white", props, fit="fill"))
+        layers.append(ui.group(key, props) if color else ui.picture(key, "_white", props, fit="fill"))
 
     white = [1, 1, 1, 1]
     amber = [1, .682, 0, 1]

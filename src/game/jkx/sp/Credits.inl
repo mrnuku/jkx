@@ -29,13 +29,13 @@ static void UpdateCredits( ) {
 	gameLocal.sessionCommand = "disconnect";
 }
 
-static void CreditText( const char *text, int side, float y, float alpha ) {
-	if ( !text || !*text ) {
+static void CreditText( idUserInterface &gui, int &line, const char *text, int side, float y ) {
+	if ( !text || !*text )
 		return;
-	}
-	const float width = jkxClassicMatchHud::FontMetrics( text ).x;
-	const float x	  = side < 0 ? 4 : side > 0 ? 636 - width : ( 640 - width ) * .5f;
-	jkxClassicMatchHud::FontLine( text, x, y, idVec4( .567f, .685f, 1.f, alpha ) );
+	gui.SetStateString( va( "line%d", line ), text );
+	gui.SetStateInt( va( "side%d", line ), side );
+	gui.SetStateFloat( va( "top%d", line ), y );
+	++line;
 }
 
 static void DrawCredits( idPlayer &player ) {
@@ -50,7 +50,8 @@ static void DrawCredits( idPlayer &player ) {
 	}
 	const bool	  academy = title == jkx::GAME_JK3;
 	const idDict *credits = gameLocal.FindEntityDefDict( academy ? "jk3_credits" : "jk2_credits", false );
-	if ( !credits ) {
+	idUserInterface *gui	 = jkx::StatusDocument( jkx::STATUS_CREDITS );
+	if ( !credits || !gui ) {
 		gameLocal.Warning( "Missing campaign credits. Refresh Classic HUD assets." );
 		cg_endcredits.SetBool( false );
 		state.Delete( "creditsStart" );
@@ -75,16 +76,21 @@ static void DrawCredits( idPlayer &player ) {
 	const int  elapsed	= Max( 0, gameLocal.time - start );
 	const int  card		= elapsed / 4000;
 	const int  cards	= credits->GetInt( "cards" );
-	const int  height	= Max( 1, int( 1.5f * jkxClassicMatchHud::FontMetrics( "M" ).y ) );
+	const float size	 = jkxClassicMatchHud::FontMetrics( "M" ).y;
+	// Two columns and at most 48 visible rows at the minimum HUD scale.
+	const int height = Max( 11, int( 1.5f * size ) );
+	int		  line	 = 0;
+	gui->SetStateFloat( "size", size );
+	gui->SetStateFloat( "alpha", card < cards ? jkx::CreditAlpha( elapsed % 4000 ) : 1.f );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	if ( card < cards ) {
 		const int	count = credits->GetInt( va( "count%d", card ) );
-		const float alpha = jkx::CreditAlpha( elapsed % 4000 );
+
 		const int	top	  = ( 480 - ( count + 2 ) * height ) / 2;
-		CreditText( credits->GetString( va( "card%d", card ) ), 0, top, alpha );
+		CreditText( *gui, line, credits->GetString( va( "card%d", card ) ), 0, top );
 		for ( int i = 0; i < count; ++i ) {
-			CreditText( credits->GetString( va( "card%d_%d", card, i ) ), 0, top + ( i + 2 ) * height, alpha );
+			CreditText( *gui, line, credits->GetString( va( "card%d_%d", card, i ) ), 0, top + ( i + 2 ) * height );
 		}
 	} else {
 		// CG_Credits_Draw gives each line fifteen seconds to cross the screen.
@@ -92,14 +98,17 @@ static void DrawCredits( idPlayer &player ) {
 		const int rows = credits->GetInt( "rows" );
 		for ( int i = Max( 0, -top / height ); i < rows && top + i * height < 480; ++i ) {
 			const int y = top + i * height;
-			CreditText( credits->GetString( va( "row%d", i ) ), 0, y, 1 );
-			CreditText( credits->GetString( va( "left%d", i ) ), -1, y, 1 );
-			CreditText( credits->GetString( va( "right%d", i ) ), 1, y, 1 );
+			CreditText( *gui, line, credits->GetString( va( "row%d", i ) ), 0, y );
+			CreditText( *gui, line, credits->GetString( va( "left%d", i ) ), -1, y );
+			CreditText( *gui, line, credits->GetString( va( "right%d", i ) ), 1, y );
 		}
 		if ( top + rows * height < 0 ) {
 			state.Delete( "creditsStart" );
 			state.SetBool( "creditsFinished", true );
 		}
 	}
+	gui->SetStateInt( "lines", line );
+	gui->StateChanged( gameLocal.time );
+	gui->Redraw( gameLocal.time );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

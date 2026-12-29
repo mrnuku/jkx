@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Both campaigns now show scalable end credits. Multiplayer scores use the same layout system as the health and armor dials.
+
 - Character and saber setup now use scalable text around the live model previews. Academy’s second saber hilt no longer turns solid white or cyan.
 
 - Multiplayer pause menus now keep Exit clear of the match timer. Toolbar labels cast shadows against bright scenery, and Academy’s server version is easier to read.

@@ -1400,16 +1400,6 @@ const idVec4 menuGold( 1, 0.682f, 0, 1 );
 const idVec4 menuInactive( .5f, .5f, .5f, 1 );
 const idVec4 menuDim( 0.55f, 0.55f, 0.55f, 1 );
 
-// The retail menus use a 640 by 480 canvas. Keep planets round on wide displays.
-void MenuQuad( float x, float y, float w, float h, float s, float t, float s2, float t2, const idMaterial *material ) {
-	const float ratio = ( 640.0f * Max( 1, renderSystem->GetScreenHeight( ) ) ) /
-						( 480.0f * Max( 1, renderSystem->GetScreenWidth( ) ) );
-	const float sx	  = Min( 1.0f, ratio );
-	const float sy	  = Min( 1.0f, 1.0f / ratio );
-	renderSystem->DrawStretchPic( 320 + ( x - 320 ) * sx, 240 + ( y - 240 ) * sy, w * sx, h * sy, s, t, s2, t2,
-								  material );
-}
-
 idRenderWorld *portraitWorld;
 idAnimator	  *portraitAnimator;
 int			   portraitHandle;
@@ -1489,98 +1479,24 @@ void Portrait( const idVec4 &rect, const char *speaker ) {
 	portraitWorld->RenderScene( &view, RF_NO_GUI | RF_INDEPENDENT_VIEW );
 }
 
-void Picture( const idVec4 &r, const char *path, const idVec4 &tint = colorWhite ) {
-	if ( path[ 0 ] && r.z > 0 && r.w > 0 ) {
-		renderSystem->SetColor( tint );
-		MenuQuad( r.x, r.y, r.z, r.w, 0, 0, 1, 1, declManager->FindMaterial( path ) );
-	}
-}
-
 const char *Localized( const idDict &dict, const char *key ) {
 	return common->GetLocalizedString( dict.GetString( key ) );
 }
 
-struct menuGlyph_t {
-	float  width;
-	float  height;
-	float  advance;
-	float  offset;
-	float  baseline;
-	idVec4 uv;
-};
-
-// The Academy atlas is byte indexed. Keep ASCII on the original artwork,
-// but let the HUD shape and wrap an entire UTF-8 run in the language font.
-bool DrawLocalizedMenuText( const idVec4 &r, const char *text, const idVec4 &color, float scale, bool centered,
-							bool paragraph ) {
-	const char *p = text;
-	while ( *p && byte( *p ) < 128 ) {
-		++p;
-	}
-	if ( !*p ) {
-		return false;
-	}
-	if ( r.z <= 0 || r.w <= 0 ) {
-		return true;
-	}
-
-	idList<uiHudPrimitive_t> glyphs;
-	idBounds				 bounds;
-	// Capture with enough vertical room to measure every line before fitting
-	// the paragraph. Otherwise the last lines can disappear at the clip edge.
-	for ( ;; ) {
-		uiManager->BuildHudText( text, 0.3f * scale, paragraph ? r.z : 2048.0f, 2048.0f, glyphs );
-		if ( !glyphs.Num( ) ) {
-			return true;
-		}
-		bounds.Clear( );
-		for ( int i = 0; i < glyphs.Num( ); ++i ) {
-			for ( int j = 0; j < 4; ++j ) {
-				const idVec2 &point = glyphs[ i ].points[ j ];
-				bounds.AddPoint( idVec3( point.x, point.y, 0 ) );
-			}
-		}
-		if ( !paragraph || bounds[ 1 ].y - bounds[ 0 ].y <= r.w || scale <= 0.45f ) {
-			break;
-		}
-		scale -= 0.04f;
-	}
-	const float width  = Max( 1.0f, bounds[ 1 ].x - bounds[ 0 ].x );
-	const float height = Max( 1.0f, bounds[ 1 ].y - bounds[ 0 ].y );
-	const float fit	   = Min( 1.0f, Min( r.z / width, r.w / height ) );
-	const float x	   = r.x + ( centered ? ( r.z - width * fit ) * 0.5f : 0 );
-	const float y	   = r.y + ( paragraph ? 0 : ( r.w - height * fit ) * 0.5f );
-	renderSystem->SetColor( color );
-	for ( int i = 0; i < glyphs.Num( ); ++i ) {
-		const uiHudPrimitive_t &glyph = glyphs[ i ];
-		const idVec2		   &a	  = glyph.points[ 0 ];
-		const idVec2		   &b	  = glyph.points[ 2 ];
-		MenuQuad( x + ( a.x - bounds[ 0 ].x ) * fit, y + ( a.y - bounds[ 0 ].y ) * fit, ( b.x - a.x ) * fit,
-				  ( b.y - a.y ) * fit, glyph.uv.x, glyph.uv.y, glyph.uv.z, glyph.uv.w, glyph.material );
-	}
-	return true;
-}
-
-// Cache only the glyphs touched by this draw. A decl reload cannot leave old metrics behind.
 struct selectionView_t {
 	const idDict	 &layout;
 	const idDict	 &strings;
 	const idDict	 &hud;
 	const idDict	 &state;
-	const idMaterial *font;
 	// All tier, loadout and instruction menus use white focusColor.
 	const idVec4	  focusColor	= colorWhite * jkx::MenuFocusPulse( gameLocal.realClientTime );
 	bool			  loaded[ 256 ] = { };
-	menuGlyph_t		  glyphs[ 256 ];
+	float			  advances[ 256 ] = { };
 	idVec4			  faceRect = vec4_zero;
 	idStr			  speakerName;
 	int				  statisticIndex = 0;
 
 	void Speaker( const idVec4 &rect, const char *name ) {
-		if ( !missionMenu ) {
-			Portrait( rect, name );
-			return;
-		}
 		// The animated head is an independent view. Queue it until the
 		// opaque retained panel has been submitted, below the scanlines.
 		faceRect	= rect;
@@ -1602,9 +1518,7 @@ struct selectionView_t {
 	}
 
 	void Image( const idStr &slot, const idVec4 &r, const char *path, const idVec4 &tint = colorWhite ) const {
-		if ( !missionMenu ) {
-			Picture( r, path, tint );
-		} else if ( *path && r.z > 0 && r.w > 0 ) {
+		if ( *path && r.z > 0 && r.w > 0 ) {
 			// The galaxy and scanline transforms live in the document. Focus
 			// strips retain the four independently scrolling shader stages.
 			const idMaterial *material = declManager->FindMaterial( path, false );
@@ -1625,11 +1539,8 @@ struct selectionView_t {
 		Image( slot, layout.GetVec4( key ), layout.GetString( "pic_" + key ), tint );
 	}
 
-	void Caption( const idStr &slot, const idVec4 &r, const char *text, const idVec4 &tint, float scale = .8f,
-				  bool centered = true ) {
-		if ( !missionMenu ) {
-			Label( r, text, tint, scale, centered );
-		} else if ( *text ) {
+	void Caption( const idStr &slot, const idVec4 &r, const char *text, const idVec4 &tint, float scale = .8f ) {
+		if ( *text ) {
 			if ( !slot.Icmpn( "line", 4 ) || !slot.Icmpn( "helpLine", 8 ) ) {
 				missionMenu->SetStateFloat( slot + "_size", scale * 16 );
 			}
@@ -1639,63 +1550,23 @@ struct selectionView_t {
 	}
 
 	void Panel( const char *slot, const idVec4 &rect, const idVec4 &color ) const {
-		if ( missionMenu ) {
-			Publish( slot, rect, color );
-		} else {
-			Picture( rect, "jk3/selection/panel", color );
-		}
+		Publish( slot, rect, color );
 	}
 
-	const menuGlyph_t &Glyph( byte ch ) {
-		menuGlyph_t &g = glyphs[ ch ];
+	float GlyphAdvance( byte ch ) {
 		if ( !loaded[ ch ] ) {
-			// Label can itself be formatting a temporary va() string while measuring glyphs.
+			// The converted ergoec record stores width, height, then advance.
 			char key[ 16 ];
 			idStr::snPrintf( key, sizeof( key ), "glyph_%d", int( ch ) );
 			const char *data = layout.GetString( key );
-			if ( sscanf( data, "%f %f %f %f %f %f %f %f %f", &g.width, &g.height, &g.advance, &g.offset, &g.baseline,
-						 &g.uv.x, &g.uv.y, &g.uv.z, &g.uv.w ) != 9 ) {
-				g = menuGlyph_t{ };
-				g.uv.Zero( );
+			if ( sscanf( data, "%*f %*f %f", &advances[ ch ] ) != 1 ) {
+				advances[ ch ] = 0;
 			}
 			loaded[ ch ] = true;
 		}
-		return g;
+		return advances[ ch ];
 	}
 
-	float Width( const char *text ) {
-		float width = 0;
-		while ( *text ) {
-			width += Glyph( *text++ ).advance;
-		}
-		return width;
-	}
-
-	void Label( const idVec4 &r, const char *text, const idVec4 &color, float scale = 0.8f, bool centered = true ) {
-		if ( DrawLocalizedMenuText( r, text, color, scale, centered, false ) ) {
-			return;
-		}
-		const float width = Width( text );
-		if ( width <= 0 ) {
-			return;
-		}
-		scale		  = Min( scale, r.z / width );
-		float		x = r.x + ( centered ? ( r.z - width * scale ) * 0.5f : 0 );
-		const float y = r.y + r.w * 0.5f + 6 * scale;
-		renderSystem->SetColor( color );
-		while ( *text ) {
-			const menuGlyph_t &g = Glyph( *text++ );
-			if ( g.width && g.height ) {
-				MenuQuad( x + g.offset * scale, y - g.baseline * scale, g.width * scale, g.height * scale, g.uv.x,
-						  g.uv.y, g.uv.z, g.uv.w, font );
-			}
-			x += g.advance * scale;
-		}
-	}
-
-	// Keep the last complete UTF-8 character when a word itself exceeds
-	// the field. Raven reserves the scrollbar and ten pixels even before
-	// the first line has been formed.
 	void ScrollLines( campaignScroll_t &scroll, float scale, float reserve = 26 ) {
 		const float limit = scroll.rect.z - reserve;
 		const char *p	  = scroll.text.c_str( );
@@ -1713,7 +1584,7 @@ struct selectionView_t {
 					++p;
 				}
 				if ( byte( *ch ) < 128 ) {
-					width += Glyph( *ch ).advance * scale;
+					width += GlyphAdvance( *ch ) * scale;
 				} else {
 					// Localized glyphs come from the native HUD font. Measure
 					// these only when the text changes, never split a glyph.
@@ -1777,7 +1648,7 @@ struct selectionView_t {
 		for ( int i = scroll.start; i < end; ++i ) {
 			const float y = r.y + ( i - scroll.start ) * spacing;
 			Caption( va( "line%d", firstLine + i - scroll.start ), idVec4( r.x + 5 + inset, y, r.z - 26, spacing ),
-					 scroll.lines[ i ], color, scale, false );
+					 scroll.lines[ i ], color, scale );
 		}
 		return true;
 	}
@@ -1787,83 +1658,35 @@ struct selectionView_t {
 		if ( spacing && ScrollParagraph( r, text, color, spacing, inset, firstLine ) ) {
 			return;
 		}
-		if ( missionMenu ) {
-			// Fixed story and acknowledgement fields have no scroll gutter.
-			// Reuse the UTF-8 break rules and shrink to the authored rectangle.
-			// A power's description, rank and tutorial can coexist. Each has
-			// independent line breaks and must survive the other two draws.
-			static campaignScroll_t bodies[ 3 ] = { };
-			static float			scales[ 3 ] = { };
-			const int				field		= help ? 2 : firstLine ? 1 : 0;
-			campaignScroll_t	   &body		= bodies[ field ];
-			float				   &scale		= scales[ field ];
-			const int				capacity	= !help && state.GetInt( "selection_page" ) == FORCE ? 8 : 16;
-			if ( body.text != text || body.rect != r ) {
-				body.rect = r;
-				body.text = text;
-				scale	  = .78f;
-				for ( ;; ) {
-					ScrollLines( body, scale, 0 );
-					if ( ( body.lines.Num( ) <= capacity && body.lines.Num( ) * 22 * scale <= r.w ) || scale <= .45f ) {
-						break;
-					}
-					scale = Max( .45f, scale - .04f );
+		// Fixed story and acknowledgement fields have no scroll gutter.
+		// Reuse the UTF-8 break rules and shrink to the authored rectangle.
+		// A power's description, rank and tutorial can coexist. Each has
+		// independent line breaks and must survive the other two draws.
+		static campaignScroll_t bodies[ 3 ] = { };
+		static float			scales[ 3 ] = { };
+		const int				field		= help ? 2 : firstLine ? 1 : 0;
+		campaignScroll_t	   &body		= bodies[ field ];
+		float				   &scale		= scales[ field ];
+		const int				capacity	= !help && state.GetInt( "selection_page" ) == FORCE ? 8 : 16;
+		if ( body.text != text || body.rect != r ) {
+			body.rect = r;
+			body.text = text;
+			scale	  = .78f;
+			for ( ;; ) {
+				ScrollLines( body, scale, 0 );
+				if ( ( body.lines.Num( ) <= capacity && body.lines.Num( ) * 22 * scale <= r.w ) || scale <= .45f ) {
+					break;
 				}
+				scale = Max( .45f, scale - .04f );
 			}
-			if ( body.lines.Num( ) > capacity && !help && ScrollParagraph( r, text, color, 18, inset, firstLine ) ) {
-				return;
-			}
-			const float height = Min( 22 * Max( scale, .45f ), r.w / Max( 1, body.lines.Num( ) ) );
-			for ( int i = 0; i < body.lines.Num( ) && i < capacity; ++i ) {
-				Caption( va( help ? "helpLine%d" : "line%d", firstLine + i ),
-						 idVec4( r.x, r.y + i * height, r.z, height ), body.lines[ i ], color,
-						 Min( Max( scale, .45f ), height / 20 ), false );
-			}
+		}
+		if ( body.lines.Num( ) > capacity && !help && ScrollParagraph( r, text, color, 18, inset, firstLine ) ) {
 			return;
 		}
-		if ( DrawLocalizedMenuText( r, text, color, 0.78f, false, true ) ) {
-			return;
-		}
-		idStrList lines;
-		float	  scale = 0.78f;
-		for ( ;; ) {
-			lines.Clear( );
-			const char *p = text;
-			while ( *p ) {
-				while ( *p && *p <= ' ' && *p > 0 ) {
-					++p;
-				}
-				const char *start = p;
-				const char *space = NULL;
-				float		width = 0;
-				while ( *p && *p != '\n' && *p != '\r' ) {
-					if ( *p == ' ' ) {
-						space = p;
-					}
-					width += Glyph( *p ).advance * scale;
-					if ( width > r.z && p != start ) {
-						if ( space ) {
-							p = space;
-						}
-						break;
-					}
-					++p;
-				}
-				if ( p != start ) {
-					lines.Append( idStr( start, 0, int( p - start ) ) );
-				}
-			}
-			if ( lines.Num( ) * 22 * scale <= r.w || scale <= 0.45f ) {
-				break;
-			}
-			scale -= 0.04f;
-		}
-		const float height = Min( 22 * scale, r.w / Max( 1, lines.Num( ) ) );
-		float		y	   = r.y;
-		for ( int i = 0; i < lines.Num( ); ++i ) {
-			const idStr &line = lines[ i ];
-			Label( idVec4( r.x, y, r.z, height ), line, color, Min( scale, height / 20 ), false );
-			y += height;
+		const float height = Min( 22 * Max( scale, .45f ), r.w / Max( 1, body.lines.Num( ) ) );
+		for ( int i = 0; i < body.lines.Num( ) && i < capacity; ++i ) {
+			Caption( va( help ? "helpLine%d" : "line%d", firstLine + i ), idVec4( r.x, r.y + i * height, r.z, height ),
+					 body.lines[ i ], color, Min( Max( scale, .45f ), height / 20 ) );
 		}
 	}
 
@@ -1893,18 +1716,13 @@ struct selectionView_t {
 		const float width  = Min( anchor, index <= 5 ? 160.0f : 130.0f );
 		rect.x			   = anchor - width;
 		rect.z			   = width;
-		if ( !missionMenu ) {
-			rect.z = Min( width, Width( heading ) * .8f );
-			rect.x = anchor - rect.z;
-		}
-		Caption( slot, rect, heading, color, .8f, false );
-		Caption( va( "count%d", index ), idVec4( anchor + 8, rect.y, 52, rect.w ), va( "%d", value ), color, .8f,
-				 false );
+		Caption( slot, rect, heading, color );
+		Caption( va( "count%d", index ), idVec4( anchor + 8, rect.y, 52, rect.w ), va( "%d", value ), color );
 	}
 
 	void Statistics( const idPlayer &player ) {
 		Caption( "title", layout.GetVec4( "summary_complete" ), Localized( layout, "summary_label_MISSION_COMPLETE" ),
-				 menuBlue, 1 );
+				 menuBlue );
 		const idVec4 divider( .403f, .584f, .741f, 1 );
 		idVec4		 border = layout.GetVec4( "summary_border" );
 		Panel( "saberRule", border, divider );
@@ -1925,14 +1743,14 @@ struct selectionView_t {
 					 va( "%s  %d %s %d", title.c_str( ), found, of, total ), menuBlue );
 		}
 		Caption( "saberUse", layout.GetVec4( "summary_saberuse" ), Localized( layout, "summary_label_LIGHTSABERUSE" ),
-				 menuBlue, 1 );
+				 menuBlue );
 		Statistic( "THROWN", "saberThrownCnt", "saber_thrown", menuBlue );
 		Statistic( "BLOCKS", "saberBlocksCnt", "saber_blocks", menuBlue );
 		Statistic( "LEGATTACKS", "legAttacksCnt", "leg_attacks", menuBlue );
 		Statistic( "ARMATTACKS", "armAttacksCnt", "arm_attacks", menuBlue );
 		Statistic( "BODYATTACKS", "torsoAttacksCnt", "body_attacks", menuBlue );
 		Caption( "forceUse", layout.GetVec4( "summary_forceuse" ), Localized( layout, "summary_label_FORCEUSE" ),
-				 menuBlue, 1 );
+				 menuBlue );
 		// Both mission summaries name Drain and Grip "grip". The first
 		// rectangle belongs to Drain. Grip uses the second declaration.
 		const char	*items[] = { "absorb", "heal",		  "mindtrick", "protection", "jump",	"pull",
@@ -1956,7 +1774,7 @@ struct selectionView_t {
 		Layer( "background", alignment ? "status_background" : "summary_background" );
 		if ( alignment ) {
 			Caption( "title", layout.GetVec4( "status_allocate_text" ),
-					 Localized( layout, "summary_label_CUR_FORCE_ALLOC" ), menuBlue, 1 );
+					 Localized( layout, "summary_label_CUR_FORCE_ALLOC" ), menuBlue );
 			for ( int i = 0; i < 8; ++i ) {
 				const idStr key	  = idStr( "status_" ) + powerItems[ i ];
 				const int	level = idMath::ClampInt( 0, 3, state.GetInt( powers[ i ].key ) );
@@ -1982,7 +1800,7 @@ struct selectionView_t {
 		if ( page == STORY && progress == 1 && !state.FindKey( "selection_interlude" ) ) {
 			primary.x += 8;
 			primary.z -= 8;
-			Caption( "primaryLeft", primary, Localized( layout, "OKAY" ), focusColor, .7f, false );
+			Caption( "primaryLeft", primary, Localized( layout, "OKAY" ), focusColor );
 			return;
 		}
 		const bool choice = page == STORY && progress == 5;
@@ -1992,29 +1810,21 @@ struct selectionView_t {
 			other.x += 5;
 			other.z -= 5;
 			Caption( "primaryLeft", other, Localized( strings, "menu_RETURN_TO_ACADEMY" ),
-					 cursor == 1 ? focusColor : colorWhite, .7f, false );
+					 cursor == 1 ? focusColor : colorWhite );
 		}
 		const char *label = alignment || page == VICTORY ? Localized( layout, "summary_label_CONTINUE" )
 							: choice					 ? Localized( layout, "summary_label_NEXT_MISSION" )
 							: !progress					 ? Localized( strings, "menu_RETURN_TO_ACADEMY" )
 														 : Localized( layout, "OKAY" );
-		if ( !missionMenu ) {
-			const float width = Min( primary.z, Width( label ) * .7f );
-			primary.x += primary.z - width;
-			primary.z = width;
-		}
-		Caption( "primary", primary, label, choice && cursor == 1 ? colorWhite : focusColor, .7f, false );
+		Caption( "primary", primary, label, choice && cursor == 1 ? colorWhite : focusColor );
 	}
 
 	void Help( int page ) {
 		const bool focused = state.GetInt( "selection_cursor" ) == Rows( state );
-		Caption( "helpButton", HelpButton( layout, page ), Localized( layout, "HELP" ), focused ? focusColor : menuGold,
-				 1, false );
+		Caption( "helpButton", HelpButton( layout, page ), Localized( layout, "HELP" ),
+				 focused ? focusColor : menuGold );
 		if ( !state.GetBool( "selection_help" ) ) {
 			return;
-		}
-		if ( !missionMenu ) {
-			renderSystem->FlushGui( );
 		}
 		idVec4 window = HelpRect( layout, page, "window" );
 		Panel( "helpOuter", window, idVec4( 0.388f, 0.396f, 0.925f, 1 ) );
@@ -2023,9 +1833,6 @@ struct selectionView_t {
 		window.z -= 10;
 		window.w -= 10;
 		Panel( "helpInner", window, idVec4( 0.015f, 0.015f, 0.229f, 1 ) );
-		if ( !missionMenu ) {
-			renderSystem->FlushGui( );
-		}
 		Caption( "helpTitle", HelpRect( layout, page, "instruction_title" ), Localized( layout, "HELP" ), menuGold );
 		idVec4		 body = HelpRect( layout, page, "instruction_text" );
 		const idVec4 done = HelpRect( layout, page, "inst_done_button" );
@@ -2055,7 +1862,7 @@ struct selectionView_t {
 			rect.x += 8;
 			rect.y -= 1;
 			rect.w = 20;
-			Caption( "planet", rect, Localized( layout, name ), menuBlue, .8f, false );
+			Caption( "planet", rect, Localized( layout, name ), menuBlue );
 		} else if ( progress == 0 ) {
 			const idVec4 pos = layout.GetVec4( group + va( "loc_but%02d_on", index + 1 ) );
 			Caption( "planet",
@@ -2156,9 +1963,9 @@ struct selectionView_t {
 			}
 		}
 		if ( page == MISSIONS ) {
-			Caption( "title", layout.GetVec4( group + "map_title" ), Localized( layout, "GALACTIC_MAP" ), menuBlue, 1 );
+			Caption( "title", layout.GetVec4( group + "map_title" ), Localized( layout, "GALACTIC_MAP" ), menuBlue );
 			Caption( "heading", layout.GetVec4( group + "missions_title", "10 305 400 20" ),
-					 Localized( strings, "menu_MISSIONS" ), menuBlue, 1 );
+					 Localized( strings, "menu_MISSIONS" ), menuBlue );
 			const unsigned int available = EnabledRows( state, page );
 			for ( int i = 0; i < Rows( state ); ++i ) {
 				const idStr name = va( "miss%d", i + 1 );
@@ -2180,8 +1987,7 @@ struct selectionView_t {
 				Caption( va( "row%d", i ), r, Localized( strings, label ),
 						 done		   ? menuDim
 						 : cursor == i ? focusColor
-									   : menuGold,
-						 0.7f, false );
+									   : menuGold );
 			}
 			if ( index >= 0 && index < 5 ) {
 				const idStr marker = group + va( "loc_but%02d_on", index + 1 );
@@ -2207,13 +2013,11 @@ struct selectionView_t {
 					idVec4 next = layout.GetVec4( group + "nextscreen_button" );
 					next.x += 8;
 					Caption( "primaryLeft", next, Localized( strings, "menu_NEXT" ),
-							 cursor == 0 ? focusColor : menuGold, .7f, false );
+							 cursor == 0 ? focusColor : menuGold );
 				}
 				return;
 			}
-			if ( missionMenu ) {
-				Publish( "briefingPanel", layout.GetVec4( group + "briefing_background" ), idVec4( 0, 0, .35f, .7f ) );
-			}
+			Publish( "briefingPanel", layout.GetVec4( group + "briefing_background" ), idVec4( 0, 0, .35f, .7f ) );
 			Paragraph( layout.GetVec4( group + "briefing_text" ),
 					   Localized( strings, va( "briefing_%s", state.GetString( "selection_map" ) ) ), colorWhite, 18,
 					   tier == 2 ? 8 : 0 );
@@ -2227,14 +2031,12 @@ struct selectionView_t {
 			if ( available & 2u ) {
 				idVec4 button = layout.GetVec4( back );
 				button.x += 8;
-				Caption( "backLeft", button, Localized( strings, "menu_BACK_CAPS" ), cursor ? focusColor : menuGold,
-						 .8f, false );
+				Caption( "backLeft", button, Localized( strings, "menu_BACK_CAPS" ), cursor ? focusColor : menuGold );
 			}
 			if ( available & 1u ) {
 				idVec4 button = layout.GetVec4( accept );
 				button.x += 8;
-				Caption( "primaryLeft", button, Localized( layout, "ACCEPT" ), cursor ? menuGold : focusColor, .7f,
-						 false );
+				Caption( "primaryLeft", button, Localized( layout, "ACCEPT" ), cursor ? menuGold : focusColor );
 			}
 		}
 	}
@@ -2281,8 +2083,7 @@ struct selectionView_t {
 		Caption( "nextButton", layout.GetVec4( "power_weaponbutton" ), Localized( strings, "menu_WEAPONS" ),
 				 !allocated	   ? menuInactive
 				 : cursor == 8 ? focusColor
-							   : menuGold,
-				 1, false );
+							   : menuGold );
 	}
 
 	void Weapons( int page, int cursor ) {
@@ -2348,7 +2149,7 @@ struct selectionView_t {
 			for ( const option_t &mission : missions ) {
 				if ( !idStr::Icmp( mission.key, map ) ) {
 					Caption( "title", idVec4( 56, 192, 528, 24 ), Localized( strings, va( "menu_%s", mission.label ) ),
-							 menuGold, 1 );
+							 menuGold );
 				}
 			}
 			Paragraph( idVec4( 50, 220, 540, 116 ), Localized( strings, va( "briefing_%s", map ) ), colorWhite );
@@ -2361,8 +2162,7 @@ struct selectionView_t {
 			Caption( "nextButton", launch, Localized( strings, confirm ? "menu_BEGIN_MISSION" : "menu_NEXT" ),
 					 !ready	  ? menuInactive
 					 : active ? focusColor
-							  : menuGold,
-					 1, false );
+							  : menuGold );
 		}
 	}
 };
@@ -2384,19 +2184,18 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	}
 	const idDict &state = player.spawnArgs;
 	const int	  page	= state.GetInt( "selection_page" );
-	const bool	  retained =
-		page && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && cvarSystem->GetCVarBool( "ui_retained" );
+	const bool	  active = page && gameLocal.CampaignTitle( ) == jkx::GAME_JK3;
 	// Returning to the academy uses the galaxy's confirmation controls.
 	const bool loadout =
 		( page == FORCE || page == WEAPONS || page == CONFIRM ) && !state.GetBool( "selection_return" );
 	const char *document = loadout ? "guis/hud/mission_loadout.rui" : "guis/hud/mission_select.rui";
-	if ( !retained || ( missionMenu && idStr::Icmp( missionMenu->Name( ), document ) ) ) {
+	if ( !active || ( missionMenu && idStr::Icmp( missionMenu->Name( ), document ) ) ) {
 		CloseMissionMenu( );
 	}
 	if ( portraitAnimator && page < ACKNOWLEDGMENT ) {
 		FreePortrait( );
 	}
-	if ( !page || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) {
+	if ( !active ) {
 		return;
 	}
 	const idDict *strings = gameLocal.FindEntityDefDict( "jk3_presentation", false );
@@ -2405,25 +2204,24 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	if ( !strings || !hud || !layout ) {
 		return;
 	}
-	if ( retained && !missionMenu ) {
+	// Stock and Classic share Academy's progression screens. The HUD
+	// preference must not change the available mission controls.
+	if ( !missionMenu ) {
 		missionMenu = uiManager->FindGui( document, true, true );
-	}
-	if ( missionMenu ) {
-		// Mouse exit, completed missions and the optional return row
-		// can all remove elements without closing the tier.
-		missionMenu->SetStateBool( "foreground", false );
-		for ( int i = 0; i < missionSlots.Num( ); ++i ) {
-			missionMenu->SetStateBool( missionSlots[ i ], false );
+		if ( !missionMenu ) {
+			return;
 		}
-		missionSlots.SetNum( 0, false );
 	}
+	// Mouse exit, completed missions and the optional return row
+	// can all remove elements without closing the tier.
+	missionMenu->SetStateBool( "foreground", false );
+	for ( int i = 0; i < missionSlots.Num( ); ++i ) {
+		missionMenu->SetStateBool( missionSlots[ i ], false );
+	}
+	missionSlots.SetNum( 0, false );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	if ( !missionMenu ) {
-		renderSystem->SetColor( colorBlack );
-		renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
-	}
-	selectionView_t view{ *layout, *strings, *hud, state, declManager->FindMaterial( "jk3/selection/fonts/ergoec" ) };
+	selectionView_t view{ *layout, *strings, *hud, state };
 	const int		cursor = state.GetInt( "selection_cursor" );
 	if ( page >= VICTORY ) {
 		view.Summary( page, player );
@@ -2453,10 +2251,8 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
-	if ( missionMenu ) {
-		missionMenu->StateChanged( gameLocal.time );
-		missionMenu->Redraw( gameLocal.time );
-	}
+	missionMenu->StateChanged( gameLocal.time );
+	missionMenu->Redraw( gameLocal.time );
 	if ( state.GetBool( "selection_pointer" ) ) {
 		jkx::DrawMenuCursor( true, false, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ), true );
 	}

@@ -17,6 +17,7 @@ import status_duel
 import status_team
 import status_chat
 import status_center
+import status_credits
 import status_damage
 import status_standings
 import status_optics
@@ -270,6 +271,7 @@ JKX_DOCUMENTS = {
     "status_duel.rui": status_duel.document,
     "status_team.rui": status_team.document,
     "status_chat.rui": status_chat.document,
+    "status_credits.rui": status_credits.document,
     "status_center.rui": status_center.document,
     "status_damage.rui": status_damage.document,
     "status_standings.rui": status_standings.document,

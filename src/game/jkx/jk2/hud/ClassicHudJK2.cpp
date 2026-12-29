@@ -58,6 +58,9 @@ static void DrawStatusJK2( idPlayer &player, bool mp, bool datapad ) {
 		return;
 	}
 	PublishDialLayoutJK2( *gui, player, false, datapad );
+	gui->SetStateString( "arenaScore", mp && !datapad ? va( "%s: %d", common->GetLocalizedString( "#str_981195" ),
+															gameLocal.mpGame.GetScore( &player ) )
+													  : "" );
 	gui->SetStateInt( "padPage", datapad ? player.objectiveSystem->GetStateInt( "datapad_page" ) : 0 );
 	// The arena display context calls Menu_Reset without loading the
 	// campaign list, then CG_DrawHUD takes its bottom-corner fallback.
@@ -280,16 +283,6 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 		if ( datapad ) {
 			renderSystem->SetUseUIViewportFor2D( viewport );
 			return;
-		}
-		if ( mp ) {
-			// UI_DrawScaledProportionalString centers UI_RIGHT at 640-124.
-			const float scale  = idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
-			const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
-								 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
-			const idStr score =
-				va( "%s: %d", common->GetLocalizedString( "#str_981195" ), gameLocal.mpGame.GetScore( &player ) );
-			jkxClassicMatchHud::Proportional( score, SCREEN_WIDTH - 124 * scale * aspect, SCREEN_HEIGHT - 23 * scale,
-											  88 * scale * aspect, colorWhite, .7f, true, false, true );
 		}
 		if ( playerHud && boss != NULL && boss->health > 0 ) {
 			DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
