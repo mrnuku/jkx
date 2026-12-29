@@ -13,6 +13,7 @@ AI.cpp
 #include "../jkx/weapon/SaberSweep.h"
 #include "../jkx/sp/weapon/ForceGrip.h"
 #include "../jkx/ai/Jedi.h"
+#include "../jkx/vehicle/Mount.h"
 #include "../jkx/jk3mp/ai/Perception.h"
 #include "../jkx/ai/Corpse.h"
 #include "../jkx/combat/Death.h"
@@ -1618,6 +1619,17 @@ static jkxNPC *ArenaObserver( idAI &actor ) {
 			   : NULL;
 }
 
+static bool SkipEnemyMountSP( const idEntity &target ) {
+	if ( gameLocal.isMultiplayer || !target.IsType( jkxMount::Type ) || target.spawnArgs.GetBool( "autonomous" ) ) {
+		return false;
+	}
+	// Raven's G_SetEnemy retains an exposed rider. Only an enclosed
+	// cockpit needs the vehicle as a damageable proxy in campaign play.
+	const jkxMount &mount = static_cast<const jkxMount &>( target );
+	const idActor  *pilot = mount.GetNumPositions( ) ? mount.GetPosition( 0 )->GetDriver( ) : NULL;
+	return !pilot || !pilot->IsHidden( );
+}
+
 void idAI::Think( void ) {
 	if ( !aifl.dead && GetPhysics( ) == &physicsObj && eyeOffsetJoint == INVALID_JOINT && EyeHeight( ) <= 0.0f &&
 		 gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
@@ -1734,14 +1746,18 @@ void idAI::Think( void ) {
 		
 		// Clear our enemy if necessary
 		if ( enemyEnt ) {
-			if (enemyAct && enemyAct->IsInVehicle()) {
-				SetEnemy(enemyAct->GetVehicleController().GetVehicle());	// always get angry at the enemy's vehicle first, not the enemy himself
+			rvVehicle *ride =
+				enemyAct && enemyAct->IsInVehicle( ) ? enemyAct->GetVehicleController( ).GetVehicle( ) : NULL;
+			if ( ride && !SkipEnemyMountSP( *ride ) ) {
+				SetEnemy( ride );
 			} else {
 				bool enemyDead = ( ( enemyEnt->fl.takedamage && enemyEnt->health <= 0 ) || ( enemyAct && enemyAct->health <= 0 ) );
 				const bool beast =
 					enemyDead && ArenaObserver( *this ) && jkx::ArenaBeast( spawnArgs.GetString( "npc_class" ) );
 				if ( jkx::DropDeadEnemyJK3MP( enemyDead, beast ) || enemyEnt->fl.notarget || enemyEnt->IsHidden( ) ||
-					 ( enemyAct && !ArenaObserver( *this ) && jkxJedi::AreAllies( *this, *enemyAct ) ) ) {
+					 ( enemyAct && !ArenaObserver( *this ) && jkxJedi::AreAllies( *this, *enemyAct ) ) ||
+					 ( SkipEnemyMountSP( *enemyEnt ) &&
+					   spawnArgs.GetInt( "script_enemy", "-1" ) != gameLocal.GetSpawnId( enemyEnt ) ) ) {
 					ClearEnemy ( enemyDead );
 				}
 			}
@@ -2407,9 +2423,14 @@ player only in its sight search, so the turret could still take the player
 from the turrets beside it.
 =====================
 */
-bool idAI::IsAllowedTarget( const idEntity *ent ) const {
+bool idAI::IsAllowedTarget( const idEntity *ent, bool authored ) const {
 	if ( ent == NULL ) {
 		return true;
+	}
+	// A stale squad contact can outlive a dismount. Explicit ICARUS
+	// orders can still designate a damageable object directly.
+	if ( !authored && SkipEnemyMountSP( *ent ) ) {
+		return false;
 	}
 	if ( gameLocal.time < spawnArgs.GetInt( "mind_trick_until" ) &&
 		 spawnArgs.GetInt( "mind_trick_owner" ) == gameLocal.GetSpawnId( ent ) ) {
@@ -3312,7 +3333,7 @@ bool idAI::SetEnemy( idEntity *newEnemy, bool authored ) {
 			return false;
 		}
 		// nor one a scripted fight does not name ("onlyTarget")
-		if ( !IsAllowedTarget( newEnemy ) ) {
+		if ( !IsAllowedTarget( newEnemy, authored ) ) {
 			return false;
 		}
 	}
@@ -5569,9 +5590,8 @@ idEntity *idAI::FindEnemy ( bool inFov, bool forceNearest, float maxDistSqr ){
 		const bool withinAware = ( distSqr < localAwareRangeSqr );
 		const bool testFov = inFov && !withinAware;
 		// Enclosed vehicles hide their driver; trace visibility against the vehicle itself.
-		idEntity *sightTarget = ( actor->IsInVehicle() && actor->GetVehicleController().GetVehicle() )
-			? static_cast<idEntity *>( actor->GetVehicleController().GetVehicle() )
-			: static_cast<idEntity *>( actor );
+		rvVehicle *ride		   = actor->IsInVehicle( ) ? actor->GetVehicleController( ).GetVehicle( ) : NULL;
+		idEntity  *sightTarget = ride && !SkipEnemyMountSP( *ride ) ? static_cast<idEntity *>( ride ) : actor;
 		if ( CanSeeFrom ( origin, sightTarget, testFov ) ) {
 			bestThreat = threat;
 			bestEnemy  = actor;

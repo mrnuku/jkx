@@ -633,7 +633,7 @@ public:
 	virtual float			GetDamageDealtScale( void ) const { return idActor::GetDamageDealtScale() * retchDamageDealt * hordeDamageScale; }
 	virtual float			GetDamageTakenScale( void ) const { return idActor::GetDamageTakenScale() * retchDamageTaken; }
 							// "onlyTarget": the only entities this AI may take as an enemy
-	bool					IsAllowedTarget					( const idEntity *ent ) const;
+	bool IsAllowedTarget( const idEntity *ent, bool authored = false ) const;
 
 	void					InitNonPersistentSpawnArgs		( void );
 
