@@ -726,7 +726,7 @@ Run tools/tests/jkx_yavin_exit.py with --mode bindings, puzzle, crossing, chain 
 
 ### Academy welcome ceremony
 
-The Academy-only sequence uses player start 75 → t397 → runner 45. Runner 24 raises the students. [CeremonyCast](../../src/tools/q3converter/Q3Academy.cpp "CeremonyCast") reads ten programs and converts the six scene-specific cinematic clips, distinct from identically named Yavin animations. Jedi spawn flags select instructors, masters, students or ordinary Jedi. Jaden uses the player's family, parts, voice and tint. The staged ceremony adds 90 cast files and 80 scene files, including 15 speech bindings with English, French, German and Spanish captions.
+The Academy-only sequence uses player start 75 → t397 → runner 45. Runner 24 raises the students. [SceneCast](../../src/tools/q3converter/Q3Academy.cpp "SceneCast") uses the discovered Academy ceremony bank to convert the six scene-specific cinematic clips, distinct from identically named Yavin animations. Jedi spawn flags select instructors, masters, students or ordinary Jedi. Jaden uses the player's family, parts, voice and tint. The staged ceremony adds 90 cast files and 80 scene files, including 15 speech bindings with English, French, German and Spanish captions.
 
 [Startup](../../src/game/jkx/sp/script/CinematicSpawner.cpp "jkxCinematicSpawner::Spawn") schedules Academy cinematic aliases at time zero. With the previous 50 ms delay the opening addressed absent actors. The ICARUS translator accepts diagnostic PRINT before a voice-only task and maps SET_NOAVOID and SET_NO_ACROBATICS to actor state. For positive-radius markers [ReachedGoal](../../src/game/jkx/ai/NPC.cpp "jkxNPC::ReachedGoal") follows Academy's NPC_goal and STEER::Reached checks using native bounds and the actor origin offset. Luke used to stop at the first marker with feet 24 units below its center, outside the eight-unit radius.
 
@@ -1112,7 +1112,7 @@ JKX 1699487dd separates the cast from companions. c9b107328 connects the outro. 
 
 Mapped blocks `mission.academy-ceremony.sp.1`, `mission.academy-ceremony.sp.2`.
 
-**JK3SP** Native SelectSpawnPoint posts activation at zero delay. JKX c9b107328 schedules the Academy cast immediately so aliases exist before the first AFFECT. CeremonyCast converts the student bank. For spawn flag 4 Raven rotates through the three families following Jaden. OpenJK draws from twelve with up to twenty attempts to avoid Jaden. JKX draws one variant without that exclusion. Check repeated student spawns against the selected family.
+**JK3SP** Native SelectSpawnPoint posts activation at zero delay. JKX c9b107328 schedules the Academy cast immediately so aliases exist before the first AFFECT. SceneCast converts the student bank. For spawn flag 4 Raven rotates through the three families following Jaden. OpenJK draws from twelve with up to twenty attempts to avoid Jaden. JKX draws one variant without that exclusion. Check repeated student spawns against the selected family.
 
 Start 75 targets t397. Preserve the 2026-12-15 checks under [Academy welcome ceremony](#academy-welcome-ceremony). Neither MP session owns the ceremony.
 
@@ -4438,3 +4438,20 @@ TargetScriptAuthority and ScriptReceiver admit both campaigns and authoritative 
 ### CL11 campaign callback replay
 
 Both titles resumed a pending script after save and reload in the [cleanup runs](jkx-sourcemap-qualification.md#cl11-cleanup-qualification). Late linking, reuse, delay, use and nested execution produced the same ordered markers on Pit and Yavin1b. The seat checks independently exercised locking, turning and control release.
+
+### Playtest campaign bindings
+
+The Academy1 scene export validates cast and navigation dependencies
+(`75342dadbd`). SceneCast replaces CeremonyCast in `b9f67b098a`. The
+ceremony task passes ceremonyExport into the shared animation discovery,
+skin planning and model writer. Academy cinematic Jaden uses the cinematic
+bank. SET_WINTER_GEAR shares the SP text-boolean parser with SET_NO_ANGLES
+and remains outside arena script dispatch. A narrow projected Academy walk
+goal may finish directly only when the final hull overlaps the goal
+(`67e9036727`). The direct leg preserves progress history.
+
+Academy dialogue lookup uses the sound shader's single source recording
+and the selected character's voice dictionary. Cue numbers can change
+with runner order. Movie and speech dependencies come from the retail
+archive catalogue, with missing transcript placeholders suppressed
+(`83f985cce7`). See the [startup and skip review](jkx-sourcemap-qualification.md#campaign-and-cast).

@@ -6705,3 +6705,25 @@ Both Academy modes share victim eligibility, release and contact policy. Campaig
 ### CL11 interaction checks
 
 The [staged runs](jkx-sourcemap-qualification.md#cl11-cleanup-qualification) exercised both actor titles in Pit and a Wampa in Yavin1b. The use cooldown blocked duplicate responses and allowed the subsequent scripted callback. Capture and release worked on both a player and an NPC. This leaves the Mark II interruption and pane-count sight boundaries to their own checks.
+
+### Playtest infantry
+
+Both SP titles exclude idle emplacements from ordinary threat selection
+(`c7fd5182f5`). SkipEnemyMountSP also rejects empty mounts and keeps an
+exposed pilot as the target. Enclosed proxies, autonomous vehicles and
+explicit scripted orders retain their separate paths (`5143f4ce0b`).
+The Hoth mount and dismount trace retained the player across 90 samples.
+
+Academy infantry now select weapon-specific torso readiness independently
+of standing legs (`2f0dbf75cb`). In the Hoth 2 Quicksave0 comparison
+(snoretailB and snowAfter3), idle resets fell from 27 to zero per actor
+for 1183, 1184 and 1263. Both SP titles check shotTime before TryAction
+so a specialist aim predicate cannot start recoil during cooldown.
+Authored fire and alternate bursts remain distinct (`a1f7daa3f8`).
+
+In Quicksave1, syncBefore recorded 17 starts for six releases. The longer
+syncMore sample recorded eight starts and eight releases per actor for
+1263 and 1267, with the bolt 64 ms after the start. The mixed weapon and
+Kejim checks included pistol, repeater, flechette and Outcast E-11 fire.
+An alternate E-11 attack can open a four-shot burst. These are staged SP
+observations, not a one-projectile rule for every attack.

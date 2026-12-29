@@ -1882,3 +1882,73 @@ The [mounted restore correction](jkx-vehicle-source-inventory.md#cl11-mounted-in
 ### CL11 restart dependency
 
 The original world fixture waited for a 300 ms event before joining. Empty dedicated servers now suspend (8786202ef94). The maintained after-load hook keeps simulation active through the initial trigger. With zero warmup, Outcast completed late replay, then one WORLD_RESET initiated two map restarts as GAMEON followed the explicit restart. Both clients logged reliable message overflow. The warmup control isolates one restart and leaves the original failure reproducible. The multiplayer lifecycle owner should trace the ordered server info and restart payloads in Game_local, GameState and MultiplayerGame, then run jkx_world_arena.py without --warmup on both titles. Require both clients to remain connected, see the reset remap and return to 25 armor. No protocol change or zero-warmup pass is claimed.
+
+## Playtest fix review
+
+Manual review from JKX `a6a6b3c70b` through `a4f3c188f8`. The playtest policy
+(`fdeb4d8294`) defers register edits until requested. This checkpoint tracks
+the changed decisions and their callers. Gameplay scores and variant scope
+remain separate from observations in individual saves.
+
+### Campaign and cast
+
+* `c31ed05785`, `59c63e3ae8`, `4addd6909c` — Both SP titles read converted
+  start flags before inventory restoration. The selected start and the second
+  start target both fire. KEEP_PREV participates in carryover, STUN_BATON
+  selects the fallback and NO_WEAPON applies after transfer. Outcast fills
+  non-explosive ammunition and starts with Force skills that opening scripts
+  can remove. Academy distinguishes ordinary starts from devmap. The skip
+  resolver prefers the owning runner, then a different parent, then an
+  unowned runner. It rejects a tie at the best rank.
+* `75342dadbd`, `67e9036727`, `83f985cce7`, `b9f67b098a` — See
+  [Academy ceremony and Hoth](jkx-mission-source-inventory.md#playtest-campaign-bindings).
+  In two Hoth intro checks the weapon mask and all 18 Force ranks survived
+  the transition. A standalone map start does not imply prior mission gear.
+
+### Contacts and riders
+
+* `edf7eef9ce` — In both campaigns the dropped model supplies the rigid
+  collision hull and may rotate. The larger pickup trigger stays independent.
+  The key, cargo and death-drop callers use the shared item path. This
+  does not change arena pickup rules.
+* `c7fd5182f5`, `5143f4ce0b`, `2f0dbf75cb`, `a1f7daa3f8` — See
+  [enemy selection and firing](jkx-npc-source-inventory.md#playtest-infantry).
+* `eee6137404`, `2a2488cce1`, `a4f3c188f8` — See
+  [rider placement and attack recovery](jkx-vehicle-source-inventory.md#playtest-riders).
+  Shared mount and saber endpoints include arena paths. The Hoth saves
+  exercise Academy SP only. No new multiplayer qualification is inferred.
+
+### Diagnostics and graphics
+
+* `2cda47381a`, `928af31053`, `1f2e7c9750`, `55e712cc15` — Developer
+  verbosity and subsystem switches control event and frame output. Fixtures
+  request their trace categories explicitly. Rechecked logging calls in
+  movement, contact, Force, AI, weapons, weather, script, entity and MP
+  presentation paths. The diagnostic predicates gate output and diagnostic
+  work. They do not select gameplay variants.
+* `de8a2343df`, `eb9e930eae`, `25c5926f74` — Kejim fitted surface light
+  refresh uses BSP emission. Vulkan linear atlas sampling and portal lighting
+  corrections concern rendering. They earn no gameplay credit.
+* `46dd66e1b7`, `3682cbbf10`, `d7682cbf9d` — Hoth guide sprites retain
+  authored pulses. Complementary terrain masks use shared projected images,
+  cached PBR on both layers and additive grid lighting. The Hoth 2 Vulkan
+  check found 55 pulsing flares and the captured terrain seam was gone.
+  Material export remains a dependency of model playback. These renderer
+  changes do not establish another gameplay outcome.
+
+### Review scope and limits
+
+The focused comparison used the CL11 result after matching its mapping IDs
+and fingerprints to the previous register. Of 393 existing targets in the
+changed functions, 366 changed in place, 22 moved and five needed explicit
+rebinding. Seven new bindings cover start gear and Force initialization,
+skip ownership, mount filtering, ranged attack admission and the two weapon
+pose selectors. All 31 changed reverse references were checked against
+their own Git revisions and clangd ranges.
+
+The dependency review covered 85 held outcomes. Changes to shared files
+did not supply the missing actors, assets, callers or world data. In
+particular, terrain blending does not implement terrain generation and
+mounted muzzle corrections do not supply missing launcher assets.
+The existing owners and reproduction checks remain applicable.
+The playtest refresh adds no fresh arena run or general campaign pass.

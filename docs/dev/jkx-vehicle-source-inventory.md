@@ -1625,3 +1625,19 @@ In the Academy component test, the right gun survived 40 damage and broke at 41.
 ### CL11 restore results
 
 Both title runs passed with and without a save. The [staged checks](jkx-sourcemap-qualification.md#cl11-mounted-correction-and-repeat-checks) preserved the two arm thresholds and the expected 3, 4, 1 muzzle order. Academy --transfer left --restore also passed on both stages with a single displacement at 6912 ms and one impact at 10528 ms. Other passenger layouts remain outside this check.
+
+### Playtest riders
+
+The mount resolves its root and updates the driver offset from the seat
+during boarding, turns and restore (`eee6137404`). The seat check covered
+two animal, five speeder and three walker profiles. Hoth 2 Quicksave3 was
+the live rider case. Arena ground and muzzle paths share vehicle-origin
+handling but require independent multiplayer qualification.
+
+Academy SP keeps saber zero on the animated primary hand. A side switch
+takes the animation channels before the damaging swing (`2a2488cce1`).
+Selecting the saber clears a stale lowering request and restores ready
+state without an on-foot draw (`a4f3c188f8`). The snowAfter1 run checked
+ordinary travel, switching back from the E-11 and a 40-unit blade on
+reselection after turbo. Sustained alternate turbo still holsters the
+weapon after 500 ms. Reselection is intentional.
