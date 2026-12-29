@@ -10718,3 +10718,18 @@ physical single-title installations. Device-free navigation does not
 test physical controllers. Muted sessions cannot establish audible
 transitions. The asset audit above distinguishes retained geometry
 from artwork that still needs a material or a composite image.
+
+### Single-title bank isolation
+
+On the Windows development stage, `tools/tests/jkx_ui_single_title.py`
+isolated the loose JK2 and JK3 home banks in turn. It refuses to run
+alongside an active game, checks for alternate providers and restores
+the four original files by rename and SHA-256 verification. Run with
+`--q4` pointing to the retail installation. The Vulkan client started
+with the unavailable title's MP preference. Both runs selected the
+available SP home, hid the title selector and retained the mode selector
+through SP → MP → SP. See charge-light logs
+`ru11-only-jk2-1798525908474077600` and
+`ru11-only-jk3-1798525921719104100`. This checks the banks used by
+InstalledHomes. It does not remove other retail content or exercise
+installer repair.
