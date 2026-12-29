@@ -103,12 +103,14 @@ void Submit( previewSlot_t &slot, const idVec3 &position, const idMat3 &basis, i
 }
 
 bool DrawHiltPose( const renderView_t &view, previewSlot_t &slot, const idDict &profile, const idVec3 &position,
-				   const idMat3 &basis, const idVec3 &tint, int &count ) {
+				   const idMat3 &basis, const idVec3 &tint, int &count, bool retained ) {
 	Submit( slot, position, basis, view.time, NULL );
 	const int blades = profile.GetInt( "numBlades", "1" );
 	if ( blades < 1 || blades > 8 ) {
 		return false;
 	}
+	const idMaterial *gradient =
+		declManager->FindMaterial( retained ? "jkx/saber/preview_gradient" : "jkx/saber/blade_gradient" );
 	for ( int i = 0; i < blades; ++i ) {
 		const idStr key = va( "menuBlade%d_", i + 1 );
 		if ( !profile.FindKey( key + "visible" ) ) {
@@ -134,9 +136,8 @@ bool DrawHiltPose( const renderView_t &view, previewSlot_t &slot, const idDict &
 			continue;
 		}
 		const jkx::saberPulse_t pulse = { 1, 1, 0 };
-		jkx::PresentSaberBlade( slot.beams[ i ], 0, 0, origin, origin + direction * length, tint,
-								declManager->FindMaterial( "jkx/saber/blade_gradient" ), &view, pulse, radius / 3.0f,
-								scene );
+		jkx::PresentSaberBlade( slot.beams[ i ], 0, 0, origin, origin + direction * length, tint, gradient, &view,
+								pulse, radius / 3.0f, scene );
 		++count;
 	}
 	return true;
@@ -156,7 +157,7 @@ bool DrawHilt( const renderView_t &view, idPlayer &player, int hand, const idMat
 	const char	*color = player.spawnArgs.GetString( va( "sab_color%d_1", hand + 1 ), "default" );
 	const idVec3 tint  = jkx::SaberNameTint(
 		!idStr::Icmp( color, "default" ) ? player.spawnArgs.GetString( "saber_color", "blue" ) : color );
-	return DrawHiltPose( view, slot, *profile, position, basis, tint, count );
+	return DrawHiltPose( view, slot, *profile, position, basis, tint, count, false );
 }
 }
 
@@ -380,7 +381,7 @@ bool jkxSaberPreview::RenderLoadout( const idVec4 &rect, int category, const cha
 		const float	 horizontal = ( viewportWidth - rect.z ) * 0.5f - ( hand ? 0.0f : primaryX );
 		const idVec3 position( 0, 10.0f + horizontal * units, -10.0f + ( rect.w * 0.5f - center ) * units );
 		const idVec3 tint = jkx::SaberNameTint( hand ? leftColor : rightColor );
-		if ( !DrawHiltPose( view, slot, *profile, position, orientation, tint, count ) ) {
+		if ( !DrawHiltPose( view, slot, *profile, position, orientation, tint, count, retained ) ) {
 			Clear( );
 			return false;
 		}

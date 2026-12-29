@@ -27,6 +27,34 @@ jkx/saber/blade_gradient
         rgb parm6
     }
 }
+// Retained previews composite premultiplied colour over the menu. The
+// blade adds light, but only the hilt should contribute opaque coverage.
+jkx/saber/preview_gradient
+{
+    sort close
+    translucent
+    noShadows
+    twoSided
+    {
+        if parm6 == 0
+        blend add
+        maskAlpha
+        clamp
+        map _quadratic
+        rotate 0.25
+        colored
+    }
+    {
+        if parm6 > 0
+        blend add
+        maskAlpha
+        clamp
+        map _quadratic
+        rotate 0.25
+        vertexColor
+        rgb parm6
+    }
+}
 jkx/saber/blade_halo
 {
     sort close
