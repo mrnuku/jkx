@@ -1501,6 +1501,35 @@ static void StudentColorField( const idDict &profile, idStr &out ) {
 	}
 }
 
+// Append after existing aliases to keep the indices in campaign saves.
+// Several NPC profiles share a model and scripts can replace the weapon.
+static bool BindInfantryPoses( idStr &out, int modelStart, const idDict &library, bool armored ) {
+	const char *const poses[] = { "BOTH_STAND3",		"TORSO_WEAPONREADY2", "TORSO_WEAPONIDLE2",
+								  "TORSO_WEAPONREADY3", "TORSO_WEAPONIDLE3",  "TORSO_WEAPONIDLE10" };
+	if ( !BindJediPoses( out, modelStart, library, poses ) ) {
+		return false;
+	}
+	if ( armored ) {
+		// The separate armored rigs already have their own attack bindings.
+		return true;
+	}
+	// BOTH_GUNSIT1 also has a firing alias. The ready loop must never
+	// execute its attack frame command.
+	if ( library.FindKey( "BOTH_GUNSIT1" ) && !BindClip( out, "dual_ready", library.GetString( "BOTH_GUNSIT1" ) ) ) {
+		return false;
+	}
+	const char *const attacks[][ 2 ] = { { "rifle_attack", "BOTH_ATTACK3" }, { "sniper_attack", "BOTH_ATTACK4" } };
+	for ( const char *const( &attack )[ 2 ] : attacks ) {
+		if ( library.FindKey( attack[ 1 ] ) ) {
+			if ( !BindClip( out, attack[ 0 ], library.GetString( attack[ 1 ] ) ) ) {
+				return false;
+			}
+			out += "{\nframe 2 ai_attack weapon rhand\n}\n";
+		}
+	}
+	return true;
+}
+
 bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &out, const castLibrary_t *scene = NULL,
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
 			const char *armoredAttack = "BOTH_ATTACK1", const char *eventModel = "", const idDict *student = NULL ) {
@@ -1636,7 +1665,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			   !BindWampaVictim( out, library ) ) ) {
 			return false;
 		}
-		if ( !BindJediPoses( out, modelStart, library, settling ) ) {
+		if ( !BindJediPoses( out, modelStart, library, settling ) ||
+			 !BindInfantryPoses( out, modelStart, library, true ) ) {
 			return false;
 		}
 		out += "}\n";
@@ -1937,7 +1967,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 	}
 	// Arena appearances inherit Jaden. Append the two settling bases last
 	// so saved and replicated animation numbers remain unchanged.
-	if ( !BindJediPoses( out, modelStart, library, settling ) ) {
+	if ( !BindJediPoses( out, modelStart, library, settling ) ||
+		 ( ( infantry || companion ) && !BindInfantryPoses( out, modelStart, library, false ) ) ) {
 		return false;
 	}
 	out += "}\n";

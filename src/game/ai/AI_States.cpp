@@ -1231,6 +1231,16 @@ stateResult_t idAI::State_ScriptedStop ( const stateParms_t& parms ) {
 ===============================================================================
 */
 
+static const char *CampaignGunPose( const idAI &actor, bool ready, bool legs ) {
+	if ( !gameLocal.isMultiplayer && actor.IsType( jkxNPC::Type ) && actor.GetGameTitle( ) == jkx::GAME_JK3 ) {
+		return static_cast<const jkxNPC &>( actor ).WeaponStandJK3SP( ready, legs );
+	}
+	if ( !actor.spawnArgs.GetString( "def_attack_e11" )[ 0 ] ) {
+		return NULL;
+	}
+	return legs ? "BOTH_STAND3" : ready ? "TORSO_WEAPONREADY3" : "TORSO_WEAPONIDLE3";
+}
+
 /*
 ================
 idAI::State_Torso_Idle
@@ -1254,12 +1264,11 @@ stateResult_t idAI::State_Torso_Idle ( const stateParms_t& parms ) {
 
 	if ( gameLocal.world != NULL && !gameLocal.isMultiplayer && !gameLocal.inCinematic &&
 		 ( !aifl.scripted || ( enemy.ent != NULL && AllowNavGoalCombat( ) ) ) && !aifl.dead &&
-		 !spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		 !spawnArgs.GetBool( "weapon_none" ) && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		const bool ready =
 			enemy.ent != NULL || move.fl.crouching || ( lastAttackTime > 0 && gameLocal.time - lastAttackTime < 3000 );
-		const char *pose = ready ? "TORSO_WEAPONREADY3" : "TORSO_WEAPONIDLE3";
-		const int	clip = animator.GetAnim( pose );
+		const char *pose = CampaignGunPose( *this, ready, false );
+		const int	clip = pose ? animator.GetAnim( pose ) : 0;
 		if ( clip != 0 ) {
 			if ( legsAnim.Disabled( ) ) {
 				SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", parms.blendFrames );
@@ -1610,8 +1619,12 @@ stateResult_t idAI::State_Torso_Action ( const stateParms_t& parms ) {
 		return SRESULT_DONE_WAIT;
 	}
 
-	const bool rifle =
-		spawnArgs.GetBool( "crouch_weapon_spine" ) && actionAnimNum == animator.GetAnim( "ranged_attack" );
+	const bool academy	   = !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && IsType( jkxNPC::Type ) &&
+							 animator.GetAnim( "rifle_attack" ) != 0;
+	const bool rifle	   = ( ( spawnArgs.GetBool( "crouch_weapon_spine" ) || academy ) &&
+							   actionAnimNum == animator.GetAnim( "ranged_attack" ) ) ||
+							 ( academy && ( actionAnimNum == animator.GetAnim( "rifle_attack" ) ||
+											actionAnimNum == animator.GetAnim( "sniper_attack" ) ) );
 	int blendFrames = parms.blendFrames;
 	if ( rifle ) {
 		// The six-frame Raven rifle clip fires on frame two. Keep the legs
@@ -1809,8 +1822,7 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 				}
 				idleAnim = "crouch_idle";
 			} else if ( jk2 && !aifl.scripted && !spawnArgs.GetBool( "weapon_none" ) &&
-						spawnArgs.GetString( "def_attack_e11" )[ 0 ] != '\0' &&
-						HasAnim( ANIMCHANNEL_LEGS, "BOTH_STAND3" ) ) {
+						CampaignGunPose( *this, false, true ) && HasAnim( ANIMCHANNEL_LEGS, "BOTH_STAND3" ) ) {
 				PlayCycle( ANIMCHANNEL_LEGS, "BOTH_STAND3", parms.blendFrames );
 				return SRESULT_STAGE( STAGE_WAIT );
 			}
@@ -1831,6 +1843,16 @@ stateResult_t idAI::State_Legs_Idle ( const stateParms_t& parms ) {
 			if ( MovingLegs( *this ) && CanMove( ) ) {
 				PostAnimState ( ANIMCHANNEL_LEGS, "Legs_Move", 2 );
 				return SRESULT_DONE;
+			}
+			// A synchronized idle can still hold the previous weapon's full-body
+			// clip when the torso takes over after a shot or restore.
+			if ( !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 && !move.fl.crouching && !aifl.scripted &&
+				 !gameLocal.inCinematic && !spawnArgs.GetBool( "weapon_none" ) && enemy.ent ) {
+				const int legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( );
+				if ( legs && ( legs == animator.GetAnim( "idle" ) || legs == animator.GetAnim( "ranged_attack" ) ) &&
+					 CampaignGunPose( *this, true, true ) && HasAnim( ANIMCHANNEL_LEGS, "BOTH_STAND3" ) ) {
+					return SRESULT_STAGE( STAGE_INIT );
+				}
 			}
 			return SRESULT_WAIT;			
 	}	

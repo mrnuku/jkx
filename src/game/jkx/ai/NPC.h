@@ -48,6 +48,7 @@ class jkxNPC : public idAI {
 public:
 	int ShotSpacingSP( ) const;
 	bool HasOffhandPistolJK3( ) const;
+	const char *WeaponStandJK3SP( bool busy, bool legs ) const;
 	void MountPistolsJK3( );
 	void RefreshScriptSaberJK3( int slot, bool remove );
 	static void CheckVictoryScript( idEntity *attacker, idActor &victim );

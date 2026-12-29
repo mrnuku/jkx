@@ -1475,6 +1475,49 @@ bool jkxNPC::HasOffhandPistolJK3( ) const {
 	return false;
 }
 
+// PM_TorsoAnimation and PM_Footsteps read the equipped weapon, including
+// scripted changes. A shared humanoid mesh does not identify its weapon.
+const char *jkxNPC::WeaponStandJK3SP( bool busy, bool legs ) const {
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) != jkx::GAME_JK3 || spawnArgs.GetBool( "weaponHolstered" ) ||
+		 !spawnArgs.GetBool( "action_rangedAttack" ) ) {
+		return NULL;
+	}
+	using W			   = jkx::weapon_t;
+	const W	   weapon  = jkxWeaponFire::Equipped( *this );
+	const bool running = move.fl.moving && move.fl.running;
+	switch ( weapon ) {
+		case W::WP_BRYAR_PISTOL:
+		case W::WP_BLASTER_PISTOL:
+			if ( legs ) {
+				return "BOTH_STAND3";
+			}
+			if ( weapon == W::WP_BLASTER_PISTOL && HasOffhandPistolJK3( ) ) {
+				return busy ? "dual_ready" : NULL;
+			}
+			return busy ? "TORSO_WEAPONREADY2" : running ? NULL : "TORSO_WEAPONIDLE2";
+		case W::WP_DISRUPTOR:
+		case W::WP_TUSKEN_RIFLE:
+			return legs ? "BOTH_STAND3" : !busy && running ? NULL : "TORSO_WEAPONREADY3";
+		case W::WP_THERMAL:
+			return legs ? "BOTH_STAND3" : busy && !move.fl.moving ? "TORSO_WEAPONIDLE10" : NULL;
+		case W::WP_BLASTER:
+		case W::WP_NOGHRI_STICK:
+		case W::WP_DEMP2:
+			if ( !legs && !busy && running ) {
+				return NULL;
+			}
+			[[fallthrough]];
+		case W::WP_BOWCASTER:
+		case W::WP_REPEATER:
+		case W::WP_FLECHETTE:
+		case W::WP_ROCKET_LAUNCHER:
+		case W::WP_CONCUSSION:
+			return legs ? "BOTH_STAND3" : busy ? "TORSO_WEAPONREADY3" : "TORSO_WEAPONIDLE3";
+		default:
+			return NULL;
+	}
+}
+
 bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 	const jkx::weapon_t kind = jkxWeaponFire::FromAttack( attackName );
 	if ( kind == jkx::weapon_t::WP_NONE || kind == jkx::weapon_t::WP_SABER ) {
@@ -2395,6 +2438,21 @@ bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIAct
 		if ( clip ) {
 			actionAnimNum = clip;
 		}
+	} else if ( action == &actionRangedAttack && !gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK3 &&
+				actionAnimNum == animator.GetAnim( "ranged_attack" ) ) {
+		// Academy PM_Weapon uses BOTH_ATTACK2 for pistols, BOTH_ATTACK3
+		// for rifles and BOTH_ATTACK4 for a scoped disruptor shot.
+		using W		   = jkx::weapon_t;
+		const W weapon = jkxWeaponFire::Equipped( *this );
+		if ( weapon == W::WP_BLASTER || weapon == W::WP_DISRUPTOR || weapon == W::WP_BOWCASTER ||
+			 weapon == W::WP_REPEATER || weapon == W::WP_DEMP2 || weapon == W::WP_FLECHETTE ||
+			 weapon == W::WP_ROCKET_LAUNCHER || weapon == W::WP_CONCUSSION ) {
+			const bool scoped = weapon == W::WP_DISRUPTOR && UsesAlternateFire( "disruptor" );
+			const int  clip	  = animator.GetAnim( scoped ? "sniper_attack" : "rifle_attack" );
+			if ( clip ) {
+				actionAnimNum = clip;
+			}
+		}
 	}
 	if ( authoredFire ) {
 		spawnArgs.SetBool( "force_fire_action", true );
@@ -2453,12 +2511,14 @@ void idAI::UpdateAimSpine( ) {
 	const bool		   scriptedFire = spawnArgs.GetBool( "force_fire_action" ) || spawnArgs.GetBool( "force_fire" );
 	const bool		   firing =
 		torsoClip > 0 &&
-		( torsoClip == animator.GetAnim( "ranged_attack" ) || torsoClip == animator.GetAnim( "BOTH_GUNSIT1" ) ) &&
+		( torsoClip == animator.GetAnim( "ranged_attack" ) || torsoClip == animator.GetAnim( "BOTH_GUNSIT1" ) ||
+		  torsoClip == animator.GetAnim( "rifle_attack" ) || torsoClip == animator.GetAnim( "sniper_attack" ) ) &&
 		!torso->IsDone( gameLocal.time );
-	const bool ready  = torsoClip > 0 && ( !aifl.scripted || AllowNavGoalCombat( ) ) &&
-						( torsoClip == animator.GetAnim( "TORSO_WEAPONREADY2" ) ||
-						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY3" ) ||
-						  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY4" ) );
+	const bool ready =
+		torsoClip > 0 && ( !aifl.scripted || AllowNavGoalCombat( ) ) &&
+		( torsoClip == animator.GetAnim( "TORSO_WEAPONREADY2" ) ||
+		  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY3" ) ||
+		  torsoClip == animator.GetAnim( "TORSO_WEAPONREADY4" ) || torsoClip == animator.GetAnim( "dual_ready" ) );
 	const bool active = jk2 && health > 0 && !aifl.dead && !gameLocal.inCinematic && !cinematic &&
 						!( GetGameTitle( ) == jkx::GAME_JK3 && spawnArgs.GetBool( "script_no_angles" ) ) &&
 						!spawnArgs.GetBool( "weapon_none" ) && ( firing || ready );
