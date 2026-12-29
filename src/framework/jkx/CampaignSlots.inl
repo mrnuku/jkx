@@ -75,8 +75,18 @@ void idSessionLocal::SuggestCampaignSaveName( ) {
 }
 
 #ifndef ID_DEDICATED
-static void Session_ResetLoadTitle( idUserInterface *page ) {
-	page->SetStateInt( "jk.load", 0 );
+static void Session_ResetLoadTitle( idUserInterface *page, idUserInterface *home ) {
+	// A failed restore can rebuild the entire menu. Select the campaign
+	// before scanning the directory, even when there was no button press.
+	// The same browser is also used by pause and multiplayer.
+	int title = 0;
+	if ( home && home->State( ).GetBool( "jedi.active" ) ) {
+		const jkx::home_t selected = jkx::ParseHome( home->State( ).GetString( "jedi.variant" ) );
+		if ( !selected.multiplayer ) {
+			title = selected.title;
+		}
+	}
+	page->SetStateInt( "jk.load", title );
 }
 
 static int Session_LoadTitle( idUserInterface *page ) {

@@ -51,14 +51,26 @@ static jkx::hostMode_t ArenaServerMode( const networkServer_t &server ) {
 
 static jkx::hostMode_t VisibleArenaServers( idUserInterface *gui, idServerScan &servers, idList<int> &visible ) {
 	servers.VisibleServers( visible );
+	const int title = gui->State( ).GetBool( "join.extended" ) ? 0 : Session_ClassicArenaTitle( );
+	if ( title && gui->State( ).GetBool( "join.arenaAcademy" ) != ( title == 3 ) ) {
+		// The cached page may still hold the other game's mode list.
+		gui->SetStateInt( "join.arenaMode", 0 );
+		gui->SetStateBool( "join.arenaAcademy", title == 3 );
+	}
 	const jkx::hostMode_t mode = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "join.arenaMode" ) );
-	if ( mode == jkx::hostMode_t::Automatic || idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ||
+	if ( ( !title && mode == jkx::hostMode_t::Automatic ) ||
+		 idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ||
 		 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
 		return jkx::hostMode_t::Automatic;
 	}
 	int count = 0;
 	for ( int i = 0; i < visible.Num( ); ++i ) {
-		if ( ArenaServerMode( servers[ visible[ i ] ] ) == mode ) {
+		const networkServer_t &server = servers[ visible[ i ] ];
+		if ( title && ( idStr::Icmp( server.serverInfo.GetString( "fs_game" ), "jkx" ) ||
+						server.academyMap != ( title == 3 ) ) ) {
+			continue;
+		}
+		if ( mode == jkx::hostMode_t::Automatic || ArenaServerMode( server ) == mode ) {
 			visible[ count++ ] = visible[ i ];
 		}
 	}

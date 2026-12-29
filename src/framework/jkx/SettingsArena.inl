@@ -71,6 +71,12 @@ bool idSessionLocal::HandleClassicMultiplayerRequest( idUserInterface *gui, cons
 			if ( !edit && stage == 2 ) {
 				gui->SetStateString( "jk.action", "leave" );
 				game->HandleMainMenuCommands( "jkArenaProfile", gui );
+				// ArenaProfileJK3MP keeps the editor open when the saber
+				// selection cannot be applied. Do not lose that draft on Back.
+				if ( gui->State( ).GetInt( "jk.stage" ) == 2 && guiRetainedTitle &&
+					 guiRetainedTitle->State( ).GetBool( "jedi.active" ) ) {
+					return true;
+				}
 			}
 			if ( edit ) {
 				game->HandleMainMenuCommands( "jkArenaProfile", gui );

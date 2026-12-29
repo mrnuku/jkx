@@ -1,4 +1,14 @@
 // Copyright (C) 2026 JKX
+// Retail UI_MapCountByGameType and the server browser each saw one
+// title's data. In the unified session the explicit MP home supplies it.
+static int Session_ClassicArenaTitle( ) {
+	const jkx::home_t home = jkx::PreferredHome( );
+	return home.multiplayer && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
+				   !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" )
+			   ? home.title
+			   : 0;
+}
+
 static void Session_PublishOutcastLogo( idUserInterface *page ) {
 	const idDeclEntityDef *controls = static_cast<const idDeclEntityDef *>(
 		declManager->FindType( DECL_ENTITYDEF, "jk2/hud/controls_sp", false, true ) );

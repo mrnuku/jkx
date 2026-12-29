@@ -117,25 +117,10 @@ bool idSessionLocal::HandleClassicLoadRoute( idUserInterface *gui, const char *r
 																					 : button );
 		}
 		ReturnRetainedPage( );
-		if ( guiRetainedHome && guiActive == guiMainMenu ) {
-			if ( back || start || route == "exit" ) {
-				OpenClassicCampaignPage( title, back ? "back" : start ? "new" : "exit" );
-			} else if ( route == "controls" ) {
-				OpenRetainedControlsRoute( );
-				if ( guiActive && guiActive == guiRetainedControls ) {
-					guiActive->SetStateInt( "jk.bindTitle", title );
-					PublishRetainedControls( guiActive );
-					guiActive->HandleNamedEvent( "jkBindings" );
-				}
-			} else {
-				HandleRetainedSessionRequest( guiRetainedHome, "settings" );
-				if ( retainedPagePending && retainedPagePending == guiRetainedSettingsPage ) {
-					retainedPagePending->SetStateInt( "jk.setup", title );
-					if ( title == 2 ) {
-						game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
-					}
-				}
-			}
+		if ( back || start || route == "exit" ) {
+			OpenClassicCampaignPage( title, back ? "back" : start ? "new" : "exit" );
+		} else {
+			OpenJediCampaignAction( route.c_str( ), title );
 		}
 		return true;
 	}

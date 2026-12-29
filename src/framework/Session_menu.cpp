@@ -8469,8 +8469,13 @@ void idSessionLocal::UpdateRetainedHome() {
 		}
 		return;
 	}
-	const bool context = Session_RetainedScreensEnabled() && guiMainMenu != NULL && guiActive == guiMainMenu &&
-		guiTest == NULL && !RetainedUI_IsOpen() && ( !mapSpawned || !IsMultiplayer() );
+	// A failed connection may show its message before the first home frame.
+	// Keep the Jedi title behind the message without letting it handle input.
+	const bool coveredTitle = guiActive && guiActive == guiMsg && guiMsgRestore == guiMainMenu && !mapSpawned &&
+							  !idStr::Icmp( Session_TitlePath( guiRetainedTitle ), "guis/menu/jedi.rui" );
+	const bool context = Session_RetainedScreensEnabled( ) && guiMainMenu != NULL &&
+						 ( guiActive == guiMainMenu || coveredTitle ) && guiTest == NULL && !RetainedUI_IsOpen( ) &&
+						 ( !mapSpawned || !IsMultiplayer( ) );
 	if ( context && !MainMenuWindowStateIsNonZero( guiMainMenu, "desktop::video_check" ) ) {
 		const bool atHome = MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::curr", 0 ) &&
 			MainMenuWindowStateEqualsInt( guiMainMenu, "desktop::active", 0 );
@@ -8504,7 +8509,9 @@ void idSessionLocal::UpdateRetainedHome() {
 			}
 		}
 	}
-	if ( mapSpawned ) {
+	// The Classic return destination is the selected title, including an
+	// aborted join. The stock browser still restores its server list.
+	if ( mapSpawned || ( want && !idStr::Icmp( want->Name( ), "guis/menu/jedi.rui" ) ) ) {
 		retainedJoinReturn = false;
 	} else if ( retainedJoinReturn && want != NULL && want == guiRetainedTitle && guiRetainedHome == NULL ) {
 		// Back at the menu after a join from Join Game that failed or was
@@ -8554,6 +8561,11 @@ void idSessionLocal::UpdateRetainedHome() {
 			Session_PublishRetainedTitleState( want, this );
 		}
 		guiRetainedHome = want;
+		if ( coveredTitle ) {
+			retainedHomeUnderMessage = true;
+			want->Activate( false, now );
+			return;
+		}
 		want->Activate( true, now );
 		// A page leaving for home, stock or retained, brings the bands back
 		// from their page dock; opening the menu, or closing a home pop-up,
@@ -9311,8 +9323,11 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		page->StateChanged( common->GetPresentationTime() );
 	} else {
 		// The same document serves the stock browser and both campaign menus.
-		Session_ResetLoadTitle( page );
-		PublishRetainedLoadPage( page, 0, NULL );
+		Session_ResetLoadTitle( page, guiRetainedHome );
+		if ( Session_LoadTitle( page ) == 2 ) {
+			Session_PublishOutcastLogo( page );
+		}
+		PublishRetainedLoadPage( page, Session_LoadTitle( page ) ? -1 : 0, NULL );
 	}
 	retainedHandoffUntil = common->GetPresentationTime() + RETAINED_PAGE_HANDOFF_MSEC;
 	retainedPagePending = page;
@@ -11350,8 +11365,8 @@ void idSessionLocal::OpenRetainedCreateServer() {
 	Session_InitArenaHost( page );
 	LoadRetainedCreateCycle();
 	PublishRetainedCreateServer( page );
-	Session_CheckArenaName( page );
 	PublishRetainedCreateMaps( page, true );
+	Session_CheckArenaName( page );
 	PublishRetainedCreateCycle( page );
 	SetGUI( page, NULL );
 #endif
@@ -12531,6 +12546,10 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 		return;
 	}
 	if ( !idStr::Icmp( request, "createStart" ) ) {
+		// A saved rotation or a previous visit may belong to the other title.
+		if ( !Session_ClassicHostMap( gui, cvarSystem->GetCVarString( "si_map" ) ) ) {
+			return;
+		}
 		Session_SyncRetainedCreateProfile();
 		cvarSystem->SetCVarString( "si_gameType", RETAINED_CREATE_GAMETYPES[ Session_RetainedCreateGameType() ], CVAR_ARCHIVE );
 		const int rotMode = cvarSystem->GetCVarInteger( "g_mapRotation" );
@@ -12543,7 +12562,7 @@ void idSessionLocal::HandleRetainedCreateServerRequest( idUserInterface *gui, co
 			const mpMapCycleEntry *firstEnabled = NULL;
 			for ( int i = 0; i < retainedCreateCycle.Count(); ++i ) {
 				const mpMapCycleEntry *step = retainedCreateCycle.Entry( i );
-				if ( step == NULL || !step->enabled ) {
+				if ( step == NULL || !step->enabled || !Session_ClassicHostMap( gui, step->map ) ) {
 					continue;
 				}
 				if ( firstEnabled == NULL ) {

@@ -28,12 +28,14 @@ void idSessionLocal::OpenJediCampaignAction( const char *route, int title ) {
 	if ( !BeginRetainedPage( route ) || !retainedPagePending ) {
 		return;
 	}
-	if ( title == 2 ) {
+	if ( title == 2 && ( settings || Session_LoadTitle( retainedPagePending ) != title ) ) {
 		game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
 	}
 	if ( settings ) {
 		retainedPagePending->SetStateInt( "jk.setup", title );
-	} else {
+	} else if ( Session_LoadTitle( retainedPagePending ) != title ) {
+		// The older campaign selector can also open a sibling from a
+		// generic home that supplied no title to BeginRetainedPage.
 		retainedPagePending->SetStateInt( "jk.load", title );
 		PublishRetainedLoadPage( retainedPagePending, -1, NULL );
 	}

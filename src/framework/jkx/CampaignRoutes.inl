@@ -48,13 +48,15 @@ void idSessionLocal::OpenClassicCampaignPage( int title, const idStr &route ) {
 		 ( route.IsEmpty( ) || route == "back" ) ) {
 		return;
 	}
+	if ( !jkx::InstalledHomes( ).Supports( { title, false } ) ) {
+		return;
+	}
 	OpenCampaignSelector( false );
 	if ( !guiActive || idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
 		return;
 	}
 	HandleRetainedSessionRequest( guiActive, "campaigns" );
-	if ( !guiActive || idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ||
-		 !jkx::InstalledHomes( ).Supports( { title, false } ) ) {
+	if ( !guiActive || idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
 		return;
 	}
 	jkx::RememberHome( { title, false } );
@@ -271,7 +273,8 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 			}
 		}
 		Session_CampaignRank( rank );
-		gui->HandleNamedEvent( "jkHide" );
+		// onDeactivate closes the campaign when the map actually takes
+		// over. A refused start must leave the current Jedi page usable.
 		StartNewGame( jaden ? "jk3/yavin1" : "jk2/kejim_post" );
 		return true;
 	}

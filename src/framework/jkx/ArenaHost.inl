@@ -27,7 +27,30 @@ static bool Session_ArenaMapFallback( bool retainedCreateMapAllModes ) {
 	return retainedCreateMapAllModes || idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" );
 }
 
+static bool Session_MatchesArenaTitle( const idDict *dict, int title ) {
+	return dict && dict->FindKey( "arenaOrder" ) &&
+		   !idStr::Icmp( dict->GetString( "title" ), title == 3 ? "jk3" : "jk2" );
+}
+
+static bool Session_ClassicHostMap( idUserInterface *gui, const char *map ) {
+	const int title = Session_ClassicArenaTitle( );
+	if ( !title || gui->State( ).GetBool( "create.extended" ) ) {
+		return true;
+	}
+	for ( int i = 0; i < fileSystem->GetNumMaps( ); ++i ) {
+		const idDict *decl = fileSystem->GetMapDecl( i );
+		if ( Session_MatchesArenaTitle( decl, title ) && !idStr::Icmp( decl->GetString( "path" ), map ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool Session_AllowArenaMap( idUserInterface *gui, const idDict *dict, int pass ) {
+	const int title = Session_ClassicArenaTitle( );
+	if ( title && !gui->State( ).GetBool( "create.extended" ) && !Session_MatchesArenaTitle( dict, title ) ) {
+		return false;
+	}
 	if ( gui->State( ).GetBool( "create.solo" ) &&
 		 ( !dict || !dict->FindKey( "arenaOrder" ) || dict->GetBool( "Siege" ) ||
 		   idStr::Icmp( dict->GetString( "title" ), "jk3" ) ) ) {
@@ -37,8 +60,7 @@ static bool Session_AllowArenaMap( idUserInterface *gui, const idDict *dict, int
 	if ( pass == 0 && filter != jkx::hostMode_t::Automatic && !gui->State( ).GetBool( "create.extended" ) ) {
 		// UI_MapCountByGameType uses FFA maps for Team, Holocron and Master.
 		// Both Duel choices share Academy's Duel map set.
-		const char *title = gui->State( ).GetBool( "create.host.outcast" ) ? "jk2" : "jk3";
-		if ( !dict || !dict->FindKey( "arenaOrder" ) || idStr::Icmp( title, dict->GetString( "title" ) ) ||
+		if ( !Session_MatchesArenaTitle( dict, gui->State( ).GetBool( "create.host.outcast" ) ? 2 : 3 ) ||
 			 dict->GetBool( "Siege" ) != ( filter == jkx::hostMode_t::Siege ) ||
 			 ( filter == jkx::hostMode_t::Ysalamiri && !dict->GetBool( "CTY" ) ) ) {
 			return false;
