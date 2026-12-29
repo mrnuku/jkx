@@ -184,6 +184,43 @@ class icarusLibrary_t {
 	}
 
 public:
+	// Q3_Set can supply a behavior path at runtime. Keep validated bytecode
+	// for that late entry contract, including RUN children with no BSP root.
+	// The map linker uses the compiled units above, never this output tree.
+	bool Export( assetSet_t &assets, bool packed ) {
+		if ( !Compile( assets, scriptRole_t::Run ) ) {
+			return false;
+		}
+		idList<byte> bytes;
+		const idStr	 prefix = outputNamespace.Assets( "scripts" );
+		for ( int i = 0; i < inventory.Num( ); ++i ) {
+			const auto &source = inventory[ i ];
+			char		path[ 512 ];
+			if ( !CanonicalIcarusPath( source.name, path ) || idStr::Icmp( path, source.name ) ||
+				 !assets.Read( source, bytes, icarusView_t::MAX_BYTES ) ) {
+				return false;
+			}
+			const idStr target	= prefix + ( path + 8 );
+			const idStr pending = target + ".pending";
+			if ( !packed &&
+				 ( fileSystem->ReadFile( target, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) ) {
+				common->Warning( "ICARUS output already exists: %s", target.c_str( ) );
+				return false;
+			}
+			bool written;
+			{
+				idFileLocal file( fileSystem->OpenFileWrite( pending ) );
+				written = static_cast<idFile *>( file ) && file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( );
+			}
+			if ( !written || !fileSystem->PromoteFile( pending, target ) ) {
+				fileSystem->RemoveFileChecked( pending );
+				return false;
+			}
+		}
+		common->Printf( "ICARUS exported %d late callback sources under %s\n", inventory.Num( ), prefix.c_str( ) );
+		return true;
+	}
+
 	bool Bind( const char *path, const char *stem, scriptRole_t role, campaignRunContext_t &context,
 			   campaignRunners_t &campaign, campaignSoundContext_t &audio, idFile &file, icarusTranslation_t &result,
 			   char ( &failure )[ 512 ], bool standalone ) {

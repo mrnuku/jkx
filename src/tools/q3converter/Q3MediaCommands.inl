@@ -92,6 +92,13 @@ static bool DispatchMediaCommand( const idCmdArgs &args ) {
 		IcarusTranslate( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argc( ) == 6 );
 		return true;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "icarus-library" ) == 0 ) {
+		assetSet_t assets;
+		if ( !OpenSources( args.Argv( 2 ), assets ) || !CampaignLibrary( assets ).Export( assets, false ) ) {
+			common->Warning( "ICARUS library export failed" );
+		}
+		return true;
+	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "icarus-audit" ) == 0 ) {
 		IcarusAudit( args.Argv( 2 ) );
 		return true;

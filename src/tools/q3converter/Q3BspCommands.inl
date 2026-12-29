@@ -290,6 +290,7 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf(
 			"jkxQ3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member|*default> <output stem>\n" );
 		common->Printf( "jkxQ3Convert icarus-audit <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert icarus-library <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
 		common->Printf( "jkxQ3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "jkxQ3Convert icarus-translate <retail base directory> <logical IBI member> <output stem> "

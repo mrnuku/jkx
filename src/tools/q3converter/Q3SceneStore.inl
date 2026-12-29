@@ -43,10 +43,10 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 			return false;
 		}
 		const size_t length	 = strcspn( path, "/\\" );
-		const char	*roots[] = { "af",		  "anims",	"dds",	  "def",		"effects",	"env",
-								 "fonts",	  "guis",	"jobs",	  "lights",		"lipsync",	"maps",
-								 "materials", "models", "music",  "q3campaign", "reports",	"script",
-								 "skins",	  "sound",	"source", "strings",	"textures", "video" };
+		const char	*roots[] = { "af",	   "anims",		 "dds",		 "def",		"effects", "env",		"fonts",
+								 "guis",   "jobs",		 "lights",	 "lipsync", "maps",	   "materials", "models",
+								 "music",  "q3campaign", "reports",	 "script",	"scripts", "skins",		"sound",
+								 "source", "strings",	 "textures", "video" };
 		for ( const char *root : roots ) {
 			if ( length == strlen( root ) && !idStr::Icmpn( path, root, int( length ) ) ) {
 				return true;
@@ -531,6 +531,25 @@ static bool TestSceneStore( const char *scratchOSPath ) {
 		if ( reader->Seek( 1, FS_SEEK_SET ) || reader->Read( tail, 2 ) != 2 || memcmp( tail, "BC", 2 ) ||
 			 !store.Remove( path, result ) || !result || store.Fetch( path, bytes ) || !store.Store( path, NULL, 0 ) ||
 			 !store.Fetch( path, bytes ) || bytes.Num( ) || !store.Good( ) ) {
+			return false;
+		}
+	}
+	{
+		sceneStore_t store;
+		if ( !store.Begin( scratchOSPath ) ) {
+			return false;
+		}
+		idFileOverlayScope scope( store );
+		idStrList		   paths;
+		const char		  *program	= "scripts/jk3/common/late.ibi";
+		const idStr		   temp		= idStr( program ) + ".pending";
+		const byte		   sample[] = { 1, 0, 3 };
+		idList<byte>	   bytes;
+		if ( !store.Store( temp, sample, sizeof( sample ) ) || !fileSystem->PromoteFile( temp, program ) ||
+			 !store.Paths( paths, NULL, sceneStore_t::group_t::ASSETS ) || paths.Num( ) != 1 || paths[ 0 ] != program ||
+			 !store.Fetch( program, bytes ) || bytes.Num( ) != sizeof( sample ) ||
+			 memcmp( bytes.Ptr( ), sample, sizeof( sample ) ) ||
+			 !store.Paths( paths, NULL, sceneStore_t::group_t::MAPS ) || paths.Num( ) ) {
 			return false;
 		}
 	}

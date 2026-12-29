@@ -708,7 +708,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 			return false;
 		}
 		context.recipe		  = &context;
-		const bool exported	  = ( !install || ExportInstalledEffects( base, assets ) ) &&
+		const bool exported	  = ( !install || ( CampaignLibrary( assets ).Export( assets, true ) &&
+												ExportInstalledEffects( base, assets ) ) ) &&
 								( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
 								jkxSetup::ExportCampaign( title, base, store );
 		store.CloseReuse( );
