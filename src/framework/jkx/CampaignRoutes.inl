@@ -138,7 +138,6 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 				if ( outcast ) {
 					game->HandleMainMenuCommands( "jkCampaign", gui );
 				}
-				gui->SetStateBool( "jk.both", outcast && academy );
 				const jkx::home_t home = homes.ForMode( jkx::PreferredHome( ), false );
 				if ( !mapSpawned ) {
 					jkx::RememberHome( home );
@@ -167,10 +166,6 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 			const bool	leave = route == "exit";
 			const bool	titleHome =
 				!mapSpawned && guiRetainedTitle && guiRetainedTitle->State( ).GetBool( "jedi.active" );
-			if ( !mapSpawned && !stage && !leaving && route == "switch" && outcast && academy ) {
-				jkx::RememberHome( { jaden ? 3 : 2, false } );
-				return true;
-			}
 			if ( !stage && !leaving && route == "home" ) {
 				if ( menuSoundWorld ) {
 					menuSoundWorld->PlayShaderDirectly( jaden ? "sound/jk3/interface/esc" : "saber_off" );

@@ -34,7 +34,7 @@ def _logo_state(doc):
 
 
 def new_game(doc):
-    for field in ("open", "both", "academy", "leaving"):
+    for field in ("open", "academy", "leaving"):
         doc.state["jk." + field] = {"type": "boolean", "initial": False}
     doc.state["jk.home"] = {"type": "boolean", "initial": False}
     _logo_state(doc)
@@ -63,18 +63,14 @@ def new_game(doc):
     for route in ("loadGame", "settings", "controls", "exit", "back", "cancel", "stay", "confirmExit"):
         doc.events["jk-" + route] = [{"op": "setState", "values": {"jk.route": route}},
                                      {"op": "action", "action": "campaignMenu"}]
-    for event, changes in (("jkShow", {"jk.open": True, "jk.home": True}), ("jkHide", {"jk.open": False, "jk.home": False, "jk.leaving": False}),
-                           ("jkOutcast", {"jk.academy": False}), ("jkAcademy", {"jk.academy": True})):
+    for event, changes in (("jkShow", {"jk.open": True, "jk.home": True}), ("jkHide", {"jk.open": False, "jk.home": False, "jk.leaving": False})):
         doc.events[event] = [{"op": "setState", "values": changes}]
-    for event in ("jkHide", "jk-home", "jkOutcast", "jkRankShow", "jkQuitShow"):
+    for event in ("jkHide", "jk-home", "jkRankShow", "jkQuitShow"):
         doc.events[event].append({"op": "setState", "values": {"jk.titleStep": 10}})
         doc.events[event].extend([{"op": "cancelTimeline", "timeline": name, "policy": "base"}
                                   for name in ("jkFirstGame", "jkCloseVideo")])
         doc.events[event].extend(doc.events["jkPreviewDone"])
     doc.events["onDeactivate"].extend(doc.events["jkHide"])
-    for event in ("jkOutcast", "jkAcademy"):
-        doc.events[event].extend([{"op": "setState", "values": {"jk.route": "switch"}},
-                                  {"op": "action", "action": "campaignMenu"}])
     opened = _s("jk.open")
     academy = _s("jk.academy")
 
@@ -208,16 +204,6 @@ def new_game(doc):
             front[4]["properties"]["image-color"] = colour([.3, .3, .3, 1])
             front.insert(4, _emblem(doc, "jk2-main-emblem", main, rect(-122, 49, 398, 398)))
         front.extend(navigation(title, "main", main))
-        # JKX's title switch is outside the original control rectangles.
-        other = title + "-main-switch"
-        switch = "#str_989944" if ja else "#str_989945"
-        front.append(group(other, {**rect(224, 390, 192, 24), "display": keyword("none"), "opacity": number(.85)},
-                           [label(other + "-text", switch, {**FULL, **typeface("profont", 20, 36, ink),
-                                                         "text-align": keyword("center"), "pointer-events": keyword("none")})],
-                           control={"role": "button", "label": switch, "event": "jkOutcast" if ja else "jkAcademy",
-                                    "states": doc.states(other, {s: [(other, "opacity", number(.65 if s == "default" else 1))]
-                                                 for s in ("default", "hover", "focus", "pressed", "disabled")})}))
-        doc.bind(other + ".display", other, "display", _sel(_s("jk.both"), "block", "none"))
         canvas = group(title + "-main-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                               "margin-left": length(-480), "overflow": keyword("hidden")}, front)
         panels.append(group(title + "-main", {**FULL, "display": keyword("none"), **background},
@@ -321,11 +307,6 @@ def new_game(doc):
             nodes.append(button("rank" + str(rank), f"#str_{989938 + rank}", box, title + "Rank" + str(rank), rank))
         nodes.extend(navigation(title, "new", show))
         nodes.append(button("back", "#str_230045", (59 if ja else 255, 444, 130, 24), "jk-home"))
-        other = button("switch", "#str_989944" if ja else "#str_989945", (224, 390, 192, 24),
-                       "jkOutcast" if ja else "jkAcademy")
-        other["properties"]["display"] = keyword("none")
-        doc.bind(title + ".switch", other["id"], "display", _sel(_s("jk.both"), "block", "none"))
-        nodes.append(other)
         nodes.append(button("start", "#str_91208072" if ja else "#str_989943", (455 if ja else 435, 444, 130, 24), None))
         frame = group(title + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                          "margin-left": length(-480), "overflow": keyword("hidden")}, nodes)

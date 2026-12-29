@@ -21,6 +21,13 @@ def walk(node):
 
 
 class SecondaryMenus(unittest.TestCase):
+    def test_no_campaign_title_switch(self):
+        page = read(ROOT / "jkx/guis/menu/singleplayer.rui")
+        self.assertNotIn("jk.both", page["state"])
+        self.assertTrue({"jkAcademy", "jkOutcast"}.isdisjoint(page["events"]))
+        for item in walk(page["root"]):
+            self.assertFalse(item.get("id", "").endswith("-switch"))
+
     def test_siege_round(self):
         page = read(ROOT / "jkx/guis/hud/classic_round.rui")
         nodes = {item["id"]: item for item in walk(page["root"])}

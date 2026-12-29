@@ -2467,7 +2467,7 @@ int main() {
         fileSystemObject.files.insert("def/jk2/controls.def");
         fileSystemObject.files.insert("def/jk3/controls.def");
         s.HandleRetainedSessionRequest(page,"campaigns");
-        // jkAcademy and jkOutcast set the destination before sending campaignMenu.
+        // A stale selector action cannot change the remembered home, even while disconnected.
         page->SetStateBool("jk.open", true);
         page->SetStateBool("jk.academy", academy);
         page->SetStateString("jk.route", "switch");
@@ -2476,10 +2476,10 @@ int main() {
         CHECK(vars["ui_jediHome"]==(academy ? "jk2sp" : "jk3sp") && s.started.empty());
         s.mapSpawned=false;
         s.HandleRetainedSessionRequest(page,"campaignMenu");
-        CHECK(vars["ui_jediHome"]==(academy ? "jk3sp" : "jk2sp") && s.started.empty());
+        CHECK(vars["ui_jediHome"]==(academy ? "jk2sp" : "jk3sp") && s.started.empty());
         page->SetStateBool("jk.academy", !academy);
         s.HandleRetainedSessionRequest(page,"campaigns");
-        CHECK(page->State().GetBool("jk.academy")==academy);
+        CHECK(page->State().GetBool("jk.academy")==!academy);
     }
     for (bool academy : { false, true }) { // RU5: one SP home owns difficulty, return and restore.
         auto s = Session(true);
@@ -4396,7 +4396,7 @@ int main() {
         fileSystemObject.textFiles["def/jk3/controls.def"]="def";
         cvarSystemObject.SetCVarString("ui_jediHome","jk2sp",CVAR_ARCHIVE);
         s.HandleRetainedSessionRequest(page,"campaigns");
-        CHECK(page->state["jk.both"]=="0" && page->state["jk.academy"]=="1");
+        CHECK(page->state["jk.academy"]=="1");
         fileSystemObject.textFiles.erase("maps/jk2/kejim_post.proc");
         {
             CampaignSoundWorld music;
@@ -4485,10 +4485,10 @@ int main() {
         fileSystemObject.textFiles["def/jk2/controls.def"]="def";
         cvarSystemObject.SetCVarString("ui_jediHome","jk3sp",CVAR_ARCHIVE);
         s.HandleRetainedSessionRequest(page,"campaigns");
-        CHECK(page->state["jk.both"]=="1" && page->state["jk.academy"]=="1");
+        CHECK(page->state["jk.academy"]=="1");
         cvarSystemObject.SetCVarString("ui_jediHome","jk2sp",CVAR_ARCHIVE);
         s.HandleRetainedSessionRequest(page,"campaigns");
-        CHECK(page->state["jk.both"]=="1" && page->state["jk.academy"]=="0");
+        CHECK(page->state["jk.academy"]=="0");
         page->state["jk.rank"]="3"; page->state["jk.route"]="rank";
         s.HandleRetainedSessionRequest(page,"campaignMenu");
         CHECK(cvarSystemObject.GetCVarInteger("g_skill")==3 && cvarSystemObject.GetCVarInteger("handicap")==50 &&
