@@ -680,6 +680,14 @@ class brushSiblingIndex_t {
 	idList<int>			  head;
 	idList<int>			  next;
 	idList<unsigned char> owners;
+
+	enum {
+		LINKED		= 1,
+		MULTIPLE	= 2,
+		NONBLOCKING = 4
+	};
+
+	idList<unsigned char> links;
 	idList<bool>		  pane;
 	idList<int>			  ownerSide;
 	idList<int>			  ownerBrush;
@@ -713,6 +721,59 @@ public:
 
 	int Next( int source ) const {
 		return next[ source ];
+	}
+
+	bool SharedDraw( int id ) const {
+		return id > 0 && id < links.Num( ) &&
+			   ( links[ id ] & ( MULTIPLE | NONBLOCKING ) ) == ( MULTIPLE | NONBLOCKING );
+	}
+
+	// Raven may batch several brush sides into one planar draw, even when
+	// only some of the brushes block movement. A projection on the first
+	// solid side cannot claim the render-only portions of the same batch.
+	bool IndexSharedDraws( const bspView_t &bsp, const mapSettings_t &settings, const idList<bool> &sprites,
+						   uint64_t &work ) {
+		bspModel_t world;
+		if ( !bsp.ReadModel( 0, world ) )
+			return false;
+		links.SetNum( next.Num( ) );
+		for ( int i = 0; i < links.Num( ); ++i )
+			links[ i ] = 0;
+		for ( int i = 0; i < world.brushCount; ++i ) {
+			bspBrush_t	brush;
+			bspShader_t material;
+			if ( !bsp.ReadBrush( world.firstBrush + i, brush ) || !bsp.ReadShader( brush.shader, material ) ||
+				 work < 2u + 2ull * brush.sideCount )
+				return false;
+			work -= 2u + 2ull * brush.sideCount;
+			for ( int j = 0; j < brush.sideCount; ++j ) {
+				bspBrushSide_t side;
+				if ( !bsp.ReadBrushSide( brush.firstSide + j, side ) )
+					return false;
+				const int id = side.surface;
+				if ( id <= 0 || id < world.firstSurface || id >= world.firstSurface + world.surfaceCount ||
+					 ( *settings.nativeSurfaces )[ id ] )
+					continue;
+				bspSurface_t face;
+				if ( !bsp.ReadSurface( id, face ) || face.shader < 0 || face.shader >= sprites.Num( ) )
+					return false;
+				if ( face.shader != side.shader || face.type != MST_PLANAR || face.indexCount < 3 ||
+					 !settings.brushMaterials[ face.shader ] || sprites[ face.shader ] ||
+					 ( settings.terrainBlends && settings.terrainBlends[ face.shader ] ) )
+					continue;
+				bspShader_t shader;
+				if ( !work || !bsp.ReadShader( face.shader, shader ) )
+					return false;
+				--work;
+				if ( shader.surfaceFlags & ( raven::SURF_NODRAW | raven::SURF_SKY ) ||
+					 shader.contents & raven::CONTENTS_FOG )
+					continue;
+				links[ id ] |= ( links[ id ] & LINKED ) ? MULTIPLE : LINKED;
+				if ( material.contents == raven::CONTENTS_TRANSLUCENT )
+					links[ id ] |= NONBLOCKING;
+			}
+		}
+		return true;
 	}
 
 	bool IsPane( int source ) const {
@@ -1005,6 +1066,9 @@ static siblingUV_t SiblingMaterialUV( const idMaterial *material ) {
 static bool TexturedBrushSide( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
 							   const bspSurface_t &surface, float matrix[ 2 ][ 3 ], const mapSettings_t &settings,
 							   mapReport_t &report, float *blendPlane, bool renderOnly ) {
+	if ( settings.brushSiblings->SharedDraw( side.source.surface ) ) {
+		return false;
+	}
 	if ( blendPlane ) {
 		return BrushTextureMatrix( bsp, side, surface, matrix, settings, report, &hull, blendPlane );
 	}
@@ -1026,6 +1090,9 @@ static bool TexturedBrushSide( const bspView_t &bsp, const collisionHull_t &hull
 static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
 							 const bspSurface_t &surface, float matrix[ 2 ][ 3 ], idList<bspPlane_t> &planes,
 							 idList<int> *fragments, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( settings.brushSiblings->SharedDraw( side.source.surface ) ) {
+		return false;
+	}
 	if ( fragments && !settings.brushSiblings->IndexPanes( bsp, hull, side, settings, report ) ) {
 		return false;
 	}

@@ -116,7 +116,8 @@ static bool SelectCompiledFaces( const bspView_t &bsp, const brushSiblingIndex_t
 	skip.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
 	for ( int i = world.firstSurface; i < world.firstSurface + world.surfaceCount; ++i ) {
 		skip[ i ] = true;
-		if ( ( *settings.nativeSurfaces )[ i ] || ( siblings.HasBrushLink( i ) && !siblings.IsPane( i ) ) ||
+		if ( ( *settings.nativeSurfaces )[ i ] ||
+			 ( siblings.HasBrushLink( i ) && !siblings.IsPane( i ) && !siblings.SharedDraw( i ) ) ||
 			 siblings.Owners( )[ i ] ) {
 			continue;
 		}
@@ -139,7 +140,7 @@ static bool SelectCompiledFaces( const bspView_t &bsp, const brushSiblingIndex_t
 		// A compiled mesh can be split into flat per-facet batches by the
 		// Raven compiler. Its material path survives even without smooth
 		// normals or a direct brush link.
-		if ( siblings.IsPane( i ) || !idStr::Icmpn( shader.name, "models/", 7 ) ) {
+		if ( siblings.SharedDraw( i ) || siblings.IsPane( i ) || !idStr::Icmpn( shader.name, "models/", 7 ) ) {
 			skip[ i ] = false;
 			++selected;
 			continue;
@@ -197,7 +198,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			return false;
 		}
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
-					 ( 3 * sizeof( bool ) + 7 * sizeof( int ) + sizeof( unsigned char ) );
+					 ( 3 * sizeof( bool ) + 7 * sizeof( int ) + 2 * sizeof( unsigned char ) );
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SHADERS ) ) + 16 ) * ( sizeof( int ) + sizeof( siblingUV_t ) );
 	}
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -444,6 +445,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			sprites[ i ] = material != NULL && material->Deform( ) == DFRM_SPRITE;
 		}
 	}
+	if ( brushWorld && withModel && modelIndex == 0 &&
+		 !brushSiblings.IndexSharedDraws( bsp, settings, sprites, settings.geometry.limits.maximumReferences ) ) {
+		return false;
+	}
 	idList<bool> skipFaces;
 	int			 compiledFaces = 0;
 	lwoReport_t modelReport;
@@ -531,7 +536,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					status = "replaced-by-sun";
 					++shaft;
 				} else if ( compiledFaces && !skipFaces[ j ] ) {
-					status = brushSiblings.IsPane( j )					  ? "compiled-pane"
+					status = brushSiblings.SharedDraw( j )				  ? "compiled-shared"
+							 : brushSiblings.IsPane( j )				  ? "compiled-pane"
 							 : !idStr::Icmpn( shader.name, "models/", 7 ) ? "compiled-model"
 																		  : "compiled-curve";
 				} else if ( nativeSurfaces[ j ] ) {

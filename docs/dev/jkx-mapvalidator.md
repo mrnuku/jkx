@@ -107,9 +107,16 @@ high-priority samples. An inlined model does not add a collision hull.
 The same model preserves flat, unowned `models/` batches (`compiled-model`)
 and indexed translucent panes that the brush exporter could not represent
 (`compiled-pane`). Pane vertices must agree with the source side's material,
-normal, plane and hull. Keep testing these faces against actual PROC geometry.
+normal and plane. Unlinked siblings must also fit the entire hull because
+they lack an explicit owner. Keep testing these faces against actual PROC geometry.
 On Korriban 2 the inspect count fell from 479 to 13, on Siege Korriban
 from 824 to 196 and on T3 Stamp from 1,333 to 25.
+
+A `compiled-shared` receipt identifies a planar draw linked to several
+brush sides including a render-only brush. The converter keeps the original
+brush collision and emits the indexed drawing once. This restored all 145
+flagged grating triangles on T2 Dpred. T3 Stamp reached zero inspect
+findings after the combined pane and shared draw changes.
 
 A `replaced-by-sun` receipt identifies a shaft used to reconstruct window
 sunlight. Only exclude these surfaces if the map also has the generated
