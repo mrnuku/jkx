@@ -4,11 +4,11 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 338 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 7 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 Pending blocker review: **0** across 58 blocked and 117 inactive outcomes. Run `--check-blockers` for changed dependencies in `.tmp/sourcemap/blockers.json`.
 
-XC has **0 open decisions** across 0 outcomes. Run `--check-findings` to refresh `.tmp/sourcemap/findings.json`. [Closure rules](jkx-sourcemap-qualification.md#xc1-decision-register).
+RU6 — **1 open decision** across 1 outcome. Run `--check-findings` to refresh `.tmp/sourcemap/findings.json`. [Closure rules](jkx-sourcemap-qualification.md#xc1-decision-register).
 
 ## Milestone
 
@@ -98,7 +98,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Player | 97.1% · 98.3% · 0.0% | 99.0% · 94.6% · 0.0% | 98.3% · 96.2% · 0.0% | 99.7% · 92.9% · 0.0% |
 | Combat | 100.0% · 100.0% · 0.0% | 96.4% · 95.0% · 0.0% | 100.0% · 100.0% · 0.0% | 97.7% · 100.0% · 0.0% |
 | World | 100.0% · 96.0% · 0.0% | 100.0% · 97.2% · 0.0% | 100.0% · 90.8% · 0.0% | 100.0% · 97.2% · 0.0% |
-| Presentation | 98.7% · 94.3% · 0.0% | 91.4% · 92.9% · 0.0% | 98.8% · 94.3% · 0.0% | 96.0% · 94.4% · 0.0% |
+| Presentation | 98.7% · 93.7% · 0.0% | 91.4% · 92.9% · 0.0% | 98.8% · 94.3% · 0.0% | 96.0% · 94.4% · 0.0% |
 | Systems | 99.3% · 100.0% · 0.0% | 96.8% · 93.8% · 0.0% | 99.7% · 100.0% · 0.0% | 98.1% · 90.0% · 0.0% |
 | Npc | 99.9% · 92.1% · 0.0% | N/A · 100.0% · 0.0% | 99.7% · 91.5% · 0.0% | 99.7% · 84.2% · 0.0% |
 | Jedi | 100.0% · 100.0% · 0.0% | N/A · 100.0% · 0.0% | 100.0% · 100.0% · 0.0% | N/A · 97.8% · 0.0% |
@@ -110,7 +110,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Modes | 60.0% · 100.0% · 0.0% | 100.0% · 100.0% · 0.0% | 60.0% · 100.0% · 0.0% | 100.0% · 100.0% · 0.0% |
 | Bots | N/A · N/A · N/A | 99.7% · 100.0% · 0.0% | N/A · N/A · N/A | 99.7% · 97.7% · 0.0% |
 | Vehicle | 100.0% · 100.0% · 0.0% | N/A · 0.0% · N/A | 97.9% · 90.6% · 0.0% | 98.7% · 86.7% · 0.0% |
-| All | 99.4% · 96.6% · 0.0% | 97.1% · 96.2% · 0.0% | 99.4% · 95.7% · 0.0% | 98.8% · 94.5% · 0.0% |
+| All | 99.4% · 96.5% · 0.0% | 97.1% · 96.2% · 0.0% | 99.4% · 95.7% · 0.0% | 98.8% · 94.5% · 0.0% |
 
 ## JKX reverse discovery
 
@@ -174,7 +174,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Player](jkx-player-source-inventory.md) | 79 | 161 · 101/243 · 57/58 | 82 · 76/203 · 51.33/54 | 154 · 115/361 · 72/75 | 89 · 126/341 · 63.33/68 |
 | [Combat](jkx-combat-source-inventory.md) | 28 | 25 · 20/42 · 21/21 | 14 · 11/28 · 18/19 | 25 · 21/46 · 24/24 | 17 · 17/43 · 22/22 |
 | [World](jkx-world-source-inventory.md) | 144 | 138 · 73/291 · 116/121 | 124 · 49/160 · 68/70 | 144 · 76/340 · 126/139 | 131 · 74/280 · 104/107 |
-| [Presentation](jkx-presentation-source-inventory.md) | 276 | 271 · 276/818 · 164/174 | 232 · 262/687 · 181/195 | 271 · 293/897 · 181/192 | 234 · 285/875 · 218/231 |
+| [Presentation](jkx-presentation-source-inventory.md) | 276 | 271 · 276/818 · 163/174 | 232 · 262/687 · 181/195 | 271 · 293/897 · 181/192 | 234 · 285/875 · 218/231 |
 | [Systems](jkx-systems-source-inventory.md) | 26 | 79 · 45/297 · 27/27 | 50 · 255/1060 · 14/15 | 115 · 223/778 · 27/27 | 60 · 422/1272 · 17/19 |
 | [Npc](jkx-npc-source-inventory.md) | 242 | 603 · 124/703 · 171.5/186 | 0 · N/A · 3/3 | 543 · 158/907 · 219.5/240 | 609 · 181/726 · 164.5/197 |
 | [Jedi](jkx-jedi-source-inventory.md) | 54 | 56 · 55/56 · 46/46 | 0 · N/A · 1/1 | 52 · 59/84 · 57/57 | 0 · N/A · 45/46 |
@@ -214,7 +214,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Inactive | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 934 | 902.5 | 0 | 0 | 4.5 | 27 | 0 | 103.5 | 0 | 0 | 0 |
+| JK2SP | 934 | 901.5 | 1 | 0 | 4.5 | 27 | 0 | 103.5 | 0 | 0 | 0 |
 | JK2MP | 644 | 619.33 | 0 | 0 | 7 | 17.67 | 0 | 88.83 | 0 | 0 | 0 |
 | JK3SP | 1166 | 1114.5 | 0 | 0 | 15.5 | 36 | 0 | 112.43 | 0 | 0 | 0 |
 | JK3MP | 1182 | 1115.83 | 0 | 0 | 30.5 | 35.67 | 0 | 88.5 | 0 | 0.33 | 0 |
@@ -228,7 +228,7 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Player | 58 | 0 | 0 | 0 | 1 | 0 | 9 | 0 |
 | Combat | 22 | 0 | 0 | 0 | 0 | 0 | 9 | 0 |
 | World | 119 | 0 | 0 | 0 | 5 | 0 | 21 | 0 |
-| Presentation | 165 | 0 | 0 | 2 | 8 | 0 | 2 | 0 |
+| Presentation | 164 | 1 | 0 | 2 | 8 | 0 | 2 | 0 |
 | Systems | 27 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | Npc | 176 | 0 | 0 | 3 | 12 | 0 | 16 | 0 |
 | Jedi | 46 | 0 | 0 | 0 | 0 | 0 | 10 | 0 |
@@ -239,7 +239,7 @@ These are unweighted counts of individual JK2SP outcomes. Open means the compari
 | Network | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Modes | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | Vehicle | 5 | 0 | 0 | 0 | 0 | 0 | 4 | 0 |
-| Total | 920 | 0 | 0 | 5 | 27 | 0 | 104 | 0 |
+| Total | 919 | 1 | 0 | 5 | 27 | 0 | 104 | 0 |
 
 ## Outcast MP outcome audit
 
@@ -424,9 +424,9 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 3346 explicit mappings · 3203 whole function · 143 partial function · 608 common · 1238 specialized.
 
-10,671 indexed symbols · 121,444 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,672 indexed symbols · 121,448 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7308 unchanged | 6689 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7299 unchanged | 6698 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

@@ -2606,7 +2606,7 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 
 ### Retained Jedi interface campaign
 
-**RU0–RU11 · Planned.** Make the selected Jedi game the first screen of JKX
+**RU0–RU11 · Active.** Make the selected Jedi game the first screen of JKX
 and the destination after disconnect. Finish the Classic interface in the
 existing retained RmlUi system across JK2SP, JK2MP, JK3SP and JK3MP.
 [U0–U7](#ui-separation-campaign) established file ownership. This campaign
@@ -2664,7 +2664,7 @@ Preserve explicit Stock behavior and non-JKX defaults.
 
 | ID | Depends on | Work and exit check |
 |---|---|---|
-| RU0 | U7 | Inventory the four retail menu trees, loading functions, shaders, fonts, sounds, console actions and HUD draws against the current JKX documents and callers. Capture reference states and classify every visible element as retained, simple bitmap, complex artwork, native UI or world rendering. Link each gap to its owning sourcemap decision. |
+| RU0 | U7 | [Source inventory complete](../jkx-presentation-source-inventory.md#ru0-retained-interface-baseline). Inventory the four retail menu trees, loading functions, shaders, fonts, sounds, console actions and HUD draws against the current JKX documents and callers. Capture reference states and classify every visible element as retained, simple bitmap, complex artwork, native UI or world rendering. Link each gap to its owning sourcemap decision. |
 | RU1 | RU0 | Centralize installed title and mode availability, last choice, explicit launch precedence and fallback in JKX session policy. Resolve title from selected content independently of map compilation, old server settings and HUD style. Check single-title, dual-title, removed-title and first-run cases. |
 | RU2 | RU0 | Extend native `jkxQ3Convert` PK3 discovery for all four interfaces. Publish title-qualified menu, levelshot, font, string, sound, material and artwork dependencies before first use, including on-demand installs. Record missing and ambiguous references with archive and consumer. Verify cold loose and PK4 lookup without exporting a BSP. |
 | RU3 | RU2 | Build reusable retained geometry, labels and meters in `tools/jkx/ui/`. Derive dimensions, UVs, colors, alpha, anchors, clipping, timing and states from verified source definitions. Check a representative panel, localized button, tick bar and curved gauge against retail before migrating consumers. |
@@ -2676,6 +2676,18 @@ Preserve explicit Stock behavior and non-JKX defaults.
 | RU9 | RU3, RU5, RU8 | Migrate both MP HUDs using the same display components. Include per-player status, scoreboards, spectator and follow state, chat, votes, awards, kill notices, timers, team and flag state, Duel, Power Duel, Siege, radar, lagometer and loadout overlays. Take combat state from the viewed player and controls from the local client. Check death, respawn, reconnect and intermission. |
 | RU10 | RU4–RU9 | Sweep remaining secondary pages, settings, controls, dialogs, credits, character and saber setup, touch variants and HUD fragments for baked text, simple art and direct draws. Remove superseded painters and unused simple exports after checking all consumers. Enforce an inventory check for regressions and keep upstream documents and generators clean. |
 | RU11 | RU10 | Qualify all four variants together, compare against retail, checkpoint the register and publish the dashboard and remaining evidence. Run the full resolver and sourcemap checks once at closure. Record specific missing content or unsupported capabilities with owner and reproduction check. |
+
+#### RU0 intake evidence
+
+The [SP](../jkx-ui-sp.md) and [MP](../jkx-ui-mp.md) reference states cover
+the four homes, pause routes, loading and HUD layers. The generated SP
+document has 77 events and eight actions. MP has 222 events and 22 actions.
+Both reference both titles. Only SP exposes a title toggle. No JKX title
+root is staged. Five live clangd definitions and the retained home callers
+confirm the session paths. The focused review reached seven mappings.
+The packaged UI check passed. The 81 unclassified literal references and
+dynamic image sources need material inspection in RU2–RU3 before replacement.
+RU6 owns the reopened JK2SP loading finding. No game code changed in RU0.
 
 #### Conversion and drawing boundary
 

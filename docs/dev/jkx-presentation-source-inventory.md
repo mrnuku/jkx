@@ -9923,3 +9923,46 @@ ControlsHud and both Classic HUD paths use the same proportional drawing, label 
 ### CL9 campaign pages
 
 Datapad retains both title dispatches. Kyle's pages and the Outcast summary belong to jk2sp. Jaden's pages, scrolling and Moves demonstrations belong to jk3sp. Academy character preview remains available in both modes. Keep the RmlUi generator, authored layouts and preview lifetime intact.
+
+### RU0 retained interface baseline
+
+The [campaign inventory](jkx-ui-sp.md) and [arena inventory](jkx-ui-mp.md)
+record four retail trees, input states, visual layers, asset references and
+their decision IDs. Use the existing [U7 comparisons](jkx-ui-separation.md#retail-comparison-and-xc-handoff)
+for previous live evidence. This review covers source and staged documents.
+
+At `5ec16a5367` clangd traced idSessionLocal::RetainedHomeDocument to four
+calls in UpdateRetainedHome. Three select pause documents. The disconnected
+branch opens the upstream title document. Neither existing Classic front
+owns this root. See `presentation.menu-lifecycle` and `presentation.menu-actions`.
+The original session separation in `b9ad6b393e` and subsequent input changes
+in `13c9c7b581` and `b8b5b7f9e1` preserve the paths into those child pages.
+RU1 must remove dependence on compiled opening maps and the last server map.
+RU4 and RU5 must distinguish first entry, Back, disconnect and live pause.
+
+Run `python tools/jkx/ui/inventory.py` for the local element and route index
+in `.tmp/jkx/ui/inventory.json`. The baseline contains 32 retained documents
+with 14,157 groups, 11,797 vectors, 9,235 text nodes, 2,452 images and
+18 models. There are 991 nodes with dynamic image sources. Of 124 literal
+image references, 34 are simple candidates, eight are art candidates, one
+is a movie and 81 require inspection. A name cannot authorize replacement.
+Check the material stages and visible states before converting a mixed image.
+Preserve inseparable artwork. The 90 renderer calls, 206 helper calls and
+63 handoffs are lexical leads, including wrappers and possible world draws.
+Count each visible layer once at the consumer. The staged package check
+verified 33 JKX members including the legacy wristcomm GUI, plus 161 stock
+members. Package membership alone cannot establish runtime reachability.
+
+#### RU0 Outcast loading gap
+
+`presentation.loading.sp.h1` and `presentation.loading.mp.h1` share
+PublishClassicLoading. Both arenas publish their map title and Academy SP
+publishes a campaign token. Outcast SP publishes an empty token, so
+DrawClassicLoading returns false and the session redraws the generic GUI.
+The separate SP mission summary, localized level name, load progress and
+save preview still work at the source level. H1's media review did not
+establish the complete Outcast screen. Reopen JK2SP screen as partial.
+RU6 must show the localized Kejim opening on a new start, a valid full-save
+preview on restore, the correct transition image and the retail bar without
+requiring MP materials. Recheck the other three variants when replacing the
+shared painter. No fresh gameplay result is assigned here.
