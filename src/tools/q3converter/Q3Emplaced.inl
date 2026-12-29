@@ -17,7 +17,7 @@ static void EmplacedAttachment( idStr &def, const idStr &key, const skeletalAtta
 }
 
 static bool EmplacedRig( const char *base, const idStr &stem, const idStr &name, bool web, bool mp, idStr &def,
-						 uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+						 uint64_t &work, uint64_t &output, uint64_t &imageWork, idList<idStr> &owned ) {
 	const char			*mesh	   = web  ? "models/map_objects/hoth/eweb_model.glm"
 									 : mp ? "models/map_objects/mp/turret_chair.glm"
 										  : "models/map_objects/imp_mine/turret_chair.glm";
@@ -75,12 +75,18 @@ static bool EmplacedRig( const char *base, const idStr &stem, const idStr &name,
 		def +=
 			"model " + name + "_broken\n{\nmesh " + path + "_broken.md5mesh\nanim idle " + path + "_idle.md5anim\n}\n";
 	}
+	// ExportSkeletal has its own local budgets. Charge only new files to the
+	// scene. The chair's generated glow frames are image work, not references.
 	for ( int i = first; i < owned.Num( ); ++i ) {
-		const int size = fileSystem->ReadFile( owned[ i ], NULL );
-		if ( size <= 0 || uint64_t( size ) > work || uint64_t( size ) > output ) {
+		uint64_t &budget = !owned[ i ].Icmpn( "textures/", 9 ) ? imageWork : work;
+		const int size	 = fileSystem->ReadFile( owned[ i ], NULL );
+		if ( size <= 0 || uint64_t( size ) > budget || uint64_t( size ) > output ) {
+			common->Warning(
+				"jkxQ3Convert: emplaced rig cannot account for '%s' (%d bytes, %llu work, %llu output left)",
+				owned[ i ].c_str( ), size, ( unsigned long long )budget, ( unsigned long long )output );
 			return false;
 		}
-		work -= uint64_t( size );
+		budget -= uint64_t( size );
 		output -= uint64_t( size );
 	}
 	{
@@ -261,7 +267,7 @@ static bool ExportShooterBolt( const char *scene, assetSet_t &assets, uint64_t &
 }
 
 static bool ExportEmplaced( const char *base, const char *scene, bool web, bool mp, assetSet_t &assets, uint64_t &work,
-							uint64_t &output, idList<idStr> &owned ) {
+							uint64_t &output, idList<idStr> &owned, uint64_t *imageWork = NULL ) {
 	const idStr stem	 = GunStem( scene, web );
 	const idStr root	 = idStr( outputNamespace.assets ) + "/" + stem;
 	const idStr name	 = idStr( outputNamespace.assets ) + "_" + stem;
@@ -272,10 +278,16 @@ static bool ExportEmplaced( const char *base, const char *scene, bool web, bool 
 	const char *flash = mp && ( web || !outputNamespace.academy ) ? "effects/turret/muzzle_flash.efx"
 						: web									  ? "effects/eweb/muzzle_flash.efx"
 																  : "effects/emplaced/muzzle_flash.efx";
-	if ( !EmplacedRig( base, stem, name, web, mp, def, work, output, owned ) ||
-		 !PanelMuzzle( assets, root, sounds, materials, work, output, owned, flash,
-					   mp && ( web || !outputNamespace.academy ) ) ||
-		 !EmplacedExplosion( assets, root, mp, sounds, materials, work, output, owned ) ) {
+	if ( !EmplacedRig( base, stem, name, web, mp, def, work, output, imageWork ? *imageWork : work, owned ) ) {
+		return false;
+	}
+	if ( !PanelMuzzle( assets, root, sounds, materials, work, output, owned, flash,
+					   mp && ( web || !outputNamespace.academy ) ) ) {
+		common->Warning( "jkxQ3Convert: cannot export '%s' muzzle effect '%s'", stem.c_str( ), flash );
+		return false;
+	}
+	if ( !EmplacedExplosion( assets, root, mp, sounds, materials, work, output, owned ) ) {
+		common->Warning( "jkxQ3Convert: cannot export '%s' explosion", stem.c_str( ) );
 		return false;
 	}
 	if ( portable ) {
@@ -324,8 +336,11 @@ static bool ExportEmplaced( const char *base, const char *scene, bool web, bool 
 			}
 		}
 	}
-	return EmplacedBolt( assets, root, name, web, mp, def, materials, work, output, owned ) &&
-		   PublishSceneMedia( "def/" + name + ".def", def.c_str( ), def.Length( ), output, owned ) &&
+	if ( !EmplacedBolt( assets, root, name, web, mp, def, materials, work, output, owned ) ) {
+		common->Warning( "jkxQ3Convert: cannot export '%s' bolt", stem.c_str( ) );
+		return false;
+	}
+	return PublishSceneMedia( "def/" + name + ".def", def.c_str( ), def.Length( ), output, owned ) &&
 		   PublishSceneMedia( "materials/" + name + ".mtr", materials.c_str( ), materials.Length( ), output, owned ) &&
 		   PublishSceneMedia( "sound/" + name + ".sndshd", sounds.c_str( ), sounds.Length( ), output, owned );
 }

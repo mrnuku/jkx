@@ -973,7 +973,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 									remainingWork, remainingOutput, owned ) &&
 				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues, campaign,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
-									remainingWork, remainingOutput, owned );
+									remainingWork, remainingOutput, remainingImageWork, owned );
 		} else if ( success && modelIndex == 0 && !refreshMap ) {
 			// A worldspawn score does not depend on NPCs, equipment or runners.
 			entityView_t entities;

@@ -189,6 +189,7 @@ static bool ExportCeilingMedia( const char *base, assetSet_t &assets, const idSt
 	const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
 	if ( !ExportStaticMd3( base, "models/map_objects/imp_mine/turret_damage.md3", damage, &owned,
 						   "models/map_objects/imp_mine/turret_cannon_base", &placed ) ) {
+		common->Warning( "jkxQ3Convert: cannot export ceiling turret wreck '%s'", damage.c_str( ) );
 		return false;
 	}
 	const char *const cues[] = { "startup", "ping", "move" };
@@ -231,7 +232,8 @@ static bool ExportInstalledTurret( const char *base, assetSet_t &assets, uint64_
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
 								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, campaignRunners_t &campaign,
-								uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+								uint64_t held, uint64_t &work, uint64_t &output, uint64_t &imageWork,
+								idList<idStr> &owned ) {
 	bool needed[ TURRET_COUNT ] = { };
 	bool shot					= false;
 	bool chair					= false;
@@ -280,8 +282,10 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 			 !ExportHealthSupply( base, stem, assets, held, volumeCues, work, output, owned ) ) ) ||
 		 ( !campaign.installedGuns &&
 		   ( ( shot && !chair && !ExportShooterBolt( stem, assets, work, output, owned ) ) ||
-			 ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned ) ) ||
-			 ( web && !ExportEmplaced( base, stem, true, multiplayer, assets, work, output, owned ) ) ) ) ) {
+			 ( chair && !ExportEmplaced( base, stem, false, multiplayer, assets, work, output, owned, &imageWork ) ) ||
+			 ( web &&
+			   !ExportEmplaced( base, stem, true, multiplayer, assets, work, output, owned, &imageWork ) ) ) ) ) {
+		common->Warning( "jkxQ3Convert: cannot export dispensers or emplacements in '%s'", stem );
 		return false;
 	}
 	const bool normal = needed[ TURRET_CEILING ] || needed[ TURRET_NS ];

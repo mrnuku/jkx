@@ -8102,7 +8102,8 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
 								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, campaignRunners_t &campaign,
-								uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned );
+								uint64_t held, uint64_t &work, uint64_t &output, uint64_t &imageWork,
+								idList<idStr> &owned );
 
 static bool ExportReplicators( const bspView_t &bsp, const char *base, const char *scene, assetSet_t &assets,
 							   campaignRunners_t &campaign, uint64_t memory, uint64_t &work, uint64_t &output,
