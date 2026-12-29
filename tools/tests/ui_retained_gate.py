@@ -838,6 +838,9 @@ static idStr Session_RetainedColoredText(const char* text, int maxBytes, int) {
 struct idMD5Anim {};
 struct DemoEdit {
     idMD5Anim anim;
+    const idDict* world = nullptr;
+    const idDict* FindEntity(const char* name) { return !std::strcmp(name, "world") ? world : nullptr; }
+    const idDict* EntityGetSpawnArgs(const idDict* entity) { return entity; }
     const idMD5Anim* ANIM_GetAnimFromEntityDef(const char* body, const char*) {
         return !std::strcmp(body, "jedi_tf_model") ? &anim : nullptr;
     }
@@ -852,6 +855,9 @@ struct CampaignSoundWorld {
     void PlayShaderDirectly(const char* shader, int channel) { CHECK(channel==2); sounds.push_back(shader); }
 };
 using idSoundWorld = CampaignSoundWorld;
+#include "src/framework/jkx/Home.h"
+#include "src/framework/jkx/Home.inl"
+#include "src/framework/jkx/MapHome.inl"
 #include "src/framework/jkx/CampaignMusic.inl"
 
 #include "src/framework/jkx/MenuState.h"
@@ -1487,8 +1493,8 @@ int main() {
         CHECK(s.guiActive==page);
         cvarSystemObject.strings["fs_game"]="jkx";
         cvarSystemObject.strings["cg_hudStyle"]="classic";
-        fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
-        fileSystemObject.textFiles["maps/jk3/yavin1.proc"]="proc";
+        fileSystemObject.textFiles["def/jk2/controls.def"]="def";
+        fileSystemObject.textFiles["def/jk3/controls.def"]="def";
         page->state["jk.load"]=std::to_string(title);
         page->state["jk.route"]="exit";
         int before=commonObject.quits;
@@ -1510,8 +1516,8 @@ int main() {
         CHECK(s.guiActive==page && page->state["jk.setup"]=="0");
         cvarSystemObject.strings["fs_game"]="jkx";
         cvarSystemObject.strings["cg_hudStyle"]="classic";
-        fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
-        fileSystemObject.textFiles["maps/jk3/yavin1.proc"]="proc";
+        fileSystemObject.textFiles["def/jk2/controls.def"]="def";
+        fileSystemObject.textFiles["def/jk3/controls.def"]="def";
         s.HandleRetainedSessionRequest(page,"jkMixer");
         CHECK(page->state["jk.mix"]!="1");
         page->state["jk.setup"]=std::to_string(title);
@@ -1782,8 +1788,8 @@ int main() {
         CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0") && page->state["jk.setup"]=="0");
         CHECK(s.guiActive->named.back()==(route=="back"?"jkShow":route=="new"?"jkRankShow":route=="load"?"jk-loadGame":route=="controls"?"jk-controls":"jkQuitShow"));
     }
-    fileSystemObject.textFiles.erase("maps/jk2/kejim_post.proc");
-    fileSystemObject.textFiles.erase("maps/jk3/yavin1.proc");
+    fileSystemObject.textFiles.erase("def/jk2/controls.def");
+    fileSystemObject.textFiles.erase("def/jk3/controls.def");
     cvarSystemObject.strings.erase("fs_game");
     cvarSystemObject.strings.erase("cg_hudStyle");
     for (int title : {2,3}) for (const std::string route : {"back","new","load","settings","exit"}) {
@@ -1791,7 +1797,7 @@ int main() {
         s.PreloadRetainedScreens(); s.UpdateRetainedHome();
         cvarSystemObject.strings["fs_game"]="jkx";
         cvarSystemObject.strings["cg_hudStyle"]="classic";
-        fileSystemObject.textFiles[title == 2 ? "maps/jk2/kejim_post.proc" : "maps/jk3/yavin1.proc"]="proc";
+        fileSystemObject.textFiles[title == 2 ? "def/jk2/controls.def" : "def/jk3/controls.def"]="def";
         s.OpenRetainedControlsRoute();
         auto* page=s.guiRetainedControls;
         CHECK(s.guiActive==page && page);
@@ -1821,8 +1827,8 @@ int main() {
         CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0"));
         CHECK(s.guiActive->named.back()==(route=="new"?"jkRankShow":route=="load"?"jk-loadGame":
               route=="settings"?"jk-settings":route=="exit"?"jkQuitShow":"jkShow"));
-        fileSystemObject.textFiles.erase("maps/jk2/kejim_post.proc");
-        fileSystemObject.textFiles.erase("maps/jk3/yavin1.proc");
+        fileSystemObject.textFiles.erase("def/jk2/controls.def");
+        fileSystemObject.textFiles.erase("def/jk3/controls.def");
         cvarSystemObject.strings.erase("fs_game");
         cvarSystemObject.strings.erase("cg_hudStyle");
     }
@@ -2334,6 +2340,69 @@ int main() {
         auto ingame = Session(true, true); ingame.PreloadRetainedScreens(); ingame.UpdateRetainedHome();
         CHECK(!ingame.BeginRetainedPage("credits"));
     }
+    { // A successful explicit launch takes priority over both home and archived host map.
+        auto s = Session(true);
+        auto& vars = cvarSystemObject.strings;
+        vars["fs_game"] = "jkx";
+        vars["ui_jediHome"] = "jk2sp";
+        vars["si_map"] = "jk2/old";
+        fileSystemObject.files.insert("def/jk3mp_hud_text.def");
+        fileSystemObject.files.insert("def/jk2/controls.def");
+        mapDecls["custom"].Set("title","jk2");
+        mapDecls["custom"].Set("jkx_campaign_title","jk2");
+        idDict world;
+        world.Set("classname","worldspawn");
+        world.Set("title","jk3");
+        demoEdit.world = &world;
+        Session_RememberMapHome("custom","",true);
+        CHECK(vars["ui_jediHome"] == "jk3mp");
+        demoEdit.world = nullptr;
+        Session_RememberMapHome("custom","",true); // No JK2MP content installed.
+        CHECK(vars["ui_jediHome"] == "jk3mp");
+        Session_RememberMapHome("custom","",false);
+        CHECK(vars["ui_jediHome"] == "jk2sp");
+        Session_RememberMapHome("unknown","",true);
+        CHECK(vars["ui_jediHome"] == "jk2sp" && vars["si_map"] == "jk2/old" && s.started.empty());
+    }
+    for (bool academy : {false, true}) {
+        auto s = Session(true); s.OpenCampaignSelector(false);
+        auto* page = s.guiActive;
+        auto& vars = cvarSystemObject.strings;
+        vars["fs_game"]="jkx"; vars["cg_hudStyle"]="classic";
+        vars["ui_jediHome"]=academy ? "jk2sp" : "jk3sp";
+        fileSystemObject.files.insert("def/jk2/controls.def");
+        fileSystemObject.files.insert("def/jk3/controls.def");
+        s.HandleRetainedSessionRequest(page,"campaigns");
+        // jkAcademy and jkOutcast set the destination before sending campaignMenu.
+        page->SetStateBool("jk.open", true);
+        page->SetStateBool("jk.academy", academy);
+        page->SetStateString("jk.route", "switch");
+        s.mapSpawned=true;
+        s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(vars["ui_jediHome"]==(academy ? "jk2sp" : "jk3sp") && s.started.empty());
+        s.mapSpawned=false;
+        s.HandleRetainedSessionRequest(page,"campaignMenu");
+        CHECK(vars["ui_jediHome"]==(academy ? "jk3sp" : "jk2sp") && s.started.empty());
+        page->SetStateBool("jk.academy", !academy);
+        s.HandleRetainedSessionRequest(page,"campaigns");
+        CHECK(page->State().GetBool("jk.academy")==academy);
+    }
+    for (bool academy : {false, true}) { // Entering Classic Play remembers the mode without hosting.
+        auto s = Session(true);
+        auto& vars = cvarSystemObject.strings;
+        vars["fs_game"]="jkx"; vars["cg_hudStyle"]="classic";
+        vars["ui_jediHome"]=academy ? "jk3sp" : "jk2sp";
+        vars["si_map"]=academy ? "jk2/old" : "jk3/old";
+        fileSystemObject.files.insert("def/jk2mp_hud_text.def");
+        fileSystemObject.files.insert("def/jk3mp_hud_text.def");
+        s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        s.HandleRetainedSessionRequest(s.guiRetainedHome, "multiplayer");
+        commonObject.time += 550; s.UpdateRetainedHome(); s.UpdateRetainedPage();
+        auto* page = s.guiRetainedMpPage;
+        CHECK(page && s.guiActive==page && page->state["play.page"]=="-2");
+        CHECK(vars["ui_jediHome"]==(academy ? "jk3mp" : "jk2mp") && s.started.empty());
+        CHECK(vars["si_map"]==(academy ? "jk2/old" : "jk3/old"));
+    }
     for (bool academy : {false, true}) { // Classic Play, Rules and the explicit Exit confirmation.
         auto s = Session(true); s.PreloadRetainedScreens(); s.UpdateRetainedHome();
         s.HandleRetainedSessionRequest(s.guiRetainedHome, "multiplayer");
@@ -2348,7 +2417,13 @@ int main() {
         panel("exit"); CHECK(!page->State().GetBool("play.leaving"));
         auto& vars = cvarSystemObject.strings;
         vars["fs_game"] = "jkx"; vars["cg_hudStyle"] = "classic";
-        vars["si_map"] = academy ? "jk3/mp/ffa1" : "jk2/ffa_raven";
+        // Both arenas are installed. A map left by the opposite host must
+        // neither select the front end nor be rewritten by opening it.
+        fileSystemObject.files.insert("def/jk2mp_hud_text.def");
+        fileSystemObject.files.insert("def/jk3mp_hud_text.def");
+        const std::string staleMap = academy ? "jk2/ffa_raven" : "jk3/mp/ffa1";
+        vars["si_map"] = staleMap;
+        cvarSystemObject.SetCVarString("ui_jediHome", academy ? "jk3mp" : "jk2mp", CVAR_ARCHIVE);
         declManagerObject.outcast.dict.Set("logo_model", "models/test/logo.md5mesh");
         declManagerObject.outcast.dict.Set("logo_origin", "12 3 -2");
         idDict& rules = (academy ? declManagerObject.academyRules : declManagerObject.outcastRules).dict;
@@ -2370,6 +2445,15 @@ int main() {
             rules.Set("page5_5_1_desc", "#str_91210910");
         }
         Session_PublishMultiplayerSummaries(page, &s);
+        CHECK(page->State().GetBool("play.academy") == academy && vars["si_map"] == staleMap);
+        const char* preferredAsset = academy ? "def/jk3mp_hud_text.def" : "def/jk2mp_hud_text.def";
+        fileSystemObject.files.erase(preferredAsset);
+        Session_PublishMultiplayerSummaries(page, &s);
+        CHECK(page->State().GetBool("play.classic") && page->State().GetBool("play.academy") != academy);
+        fileSystemObject.files.insert(preferredAsset);
+        cvarSystemObject.SetCVarString("ui_jediHome", academy ? "jk3mp" : "jk2mp", CVAR_ARCHIVE);
+        Session_PublishMultiplayerSummaries(page, &s);
+        CHECK(page->State().GetBool("play.academy") == academy && vars["si_map"] == staleMap);
         panel("title"); CHECK(state["play.page"]=="-2");
         panel("exit"); CHECK(page->State().GetBool("play.leaving"));
         panel("stay"); CHECK(!page->State().GetBool("play.leaving") && state["play.page"]=="-2");
@@ -4016,8 +4100,13 @@ int main() {
         auto s = Session(true); s.OpenCampaignSelector(false); auto* page = s.guiActive;
         cvarSystemObject.strings["fs_game"]="jkx";
         cvarSystemObject.strings["cg_hudStyle"]="classic";
-        fileSystemObject.textFiles["maps/jk3/yavin1.proc"]="proc";
+        // A leftover map cache cannot make the absent Outcast campaign available.
+        fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
+        fileSystemObject.textFiles["def/jk3/controls.def"]="def";
+        cvarSystemObject.SetCVarString("ui_jediHome","jk2sp",CVAR_ARCHIVE);
         s.HandleRetainedSessionRequest(page,"campaigns");
+        CHECK(page->state["jk.both"]=="0" && page->state["jk.academy"]=="1");
+        fileSystemObject.textFiles.erase("maps/jk2/kejim_post.proc");
         {
             CampaignSoundWorld music;
             bool playing = false;
@@ -4091,7 +4180,11 @@ int main() {
         s.HandleRetainedSessionRequest(page,"campaignNew");
         CHECK(s.started.size()==1 && s.started.back()=="jk3/yavin1" && cvarSystemObject.GetCVarInteger("handicap")==50);
         gameObject.publish = nullptr;
-        fileSystemObject.textFiles["maps/jk2/kejim_post.proc"]="proc";
+        fileSystemObject.textFiles["def/jk2/controls.def"]="def";
+        cvarSystemObject.SetCVarString("ui_jediHome","jk3sp",CVAR_ARCHIVE);
+        s.HandleRetainedSessionRequest(page,"campaigns");
+        CHECK(page->state["jk.both"]=="1" && page->state["jk.academy"]=="1");
+        cvarSystemObject.SetCVarString("ui_jediHome","jk2sp",CVAR_ARCHIVE);
         s.HandleRetainedSessionRequest(page,"campaigns");
         CHECK(page->state["jk.both"]=="1" && page->state["jk.academy"]=="0");
         page->state["jk.rank"]="3"; page->state["jk.route"]="rank";

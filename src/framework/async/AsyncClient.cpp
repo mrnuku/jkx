@@ -36,6 +36,7 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "../ArenaCampaign.h"
 #include "../Session_local.h"
+#include "../jkx/Home.h"
 #include "../Updater.h"
 #include "../../sys/NetworkEndpoint.h"
 #include "../../sys/URLPolicy.h"

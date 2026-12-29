@@ -40,6 +40,10 @@ If you have questions concerning this license or the applicable additional terms
 static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row );
 #endif
 #include "Session_local.h"
+#include "jkx/Home.h"
+#if defined( JKX_SETUP ) && defined( USE_SDL3 ) && !defined( ID_DEDICATED )
+#include "../tools/setup/Setup.h"
+#endif
 #include "SessionLoading.h"
 #include "UserStorage.h"
 #include "VRConfigProfile.h"
@@ -96,6 +100,8 @@ extern glconfig_t glConfig;
 #endif
 
 idCVar	idSessionLocal::gui_configServerRate( "gui_configServerRate", "0", CVAR_GUI | CVAR_ARCHIVE | CVAR_ROM | CVAR_INTEGER, "" );
+static idCVar ui_jediHome( "ui_jediHome", "", CVAR_GUI | CVAR_ARCHIVE | CVAR_NOCHEAT,
+						   "last Jedi front end (jk2sp, jk2mp, jk3sp, jk3mp)" );
 idCVar	gui_createServerGameType( "gui_createServerGameType", "", CVAR_GUI | CVAR_ARCHIVE | CVAR_NOCHEAT, "remembered multiplayer game type for the Start Server menu" );
 idCVar gui_set_sys_scroll( "gui_set_sys_scroll", "0", CVAR_GUI | CVAR_INTEGER, "display menu scroll step", 0, 29 );
 // The stock Display page's Ambient Occlusion choice: 0 off, else r_ssaoMethod + 1
@@ -1537,6 +1543,7 @@ static bool MapDeclSupports( const idDict *dict, const char *gameType ) {
 	return compact.Length() != idStr::Length( gameType ) && dict->GetBool( compact );
 }
 
+#include "jkx/Home.inl"
 #include "jkx/MapChoice.inl"
 
 /*
@@ -9268,6 +9275,9 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 		page->SetStateBool( "from_preferences", false );
 		Session_PublishMultiplayerSummaries( page, this );
 		Session_ResetClassicPlay( page );
+		if ( !mapSpawned && page->State( ).GetBool( "play.classic" ) ) {
+			jkx::RememberHome( { page->State( ).GetBool( "play.academy" ) ? 3 : 2, true } );
+		}
 		page->StateChanged( common->GetPresentationTime() );
 	} else if ( settings ) {
 		Session_ResetCampaignSetup( page );

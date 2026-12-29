@@ -18,6 +18,7 @@
 #include "src/game/jkx/mp/ai/BotPersonality.h"
 #include "src/tools/q3converter/Q3Loading.h"
 #include "src/framework/SessionLoading.h"
+#include "src/framework/jkx/Home.h"
 #include "src/framework/jkx/MenuState.h"
 #include "src/framework/jkx/Notice.h"
 #include "src/tools/q3converter/Q3Score.h"
@@ -1160,6 +1161,45 @@ void TestRavenClip( ) {
 
 } // namespace
 
+static void CheckHome( jkx::home_t actual, jkx::home_t expected, const char *message ) {
+	Check( actual.title == expected.title && actual.multiplayer == expected.multiplayer, message );
+}
+
+static void TestMenuHome( ) {
+	// Bits follow first-run preference order, independently of the availability field order.
+	const jkx::home_t choices[] = { { 2, false }, { 3, false }, { 2, true }, { 3, true }, { 0, false } };
+	const char *const names[]	= { "jk2sp", "jk3sp", "jk2mp", "jk3mp", "" };
+	for ( int i = 0; i < 5; ++i ) {
+		CheckHome( jkx::ParseHome( names[ i ] ), choices[ i ], "parse remembered Jedi menu" );
+		Check( !idStr::Cmp( jkx::HomeName( choices[ i ] ), names[ i ] ), "persist Jedi menu selection" );
+	}
+	CheckHome( jkx::ParseHome( "jk2sp-extra" ), choices[ 4 ], "reject a menu name suffix" );
+	CheckHome( jkx::ParseHome( "jk4mp" ), choices[ 4 ], "reject an unknown title" );
+	Check( !*jkx::HomeName( { 4, true } ), "do not persist an unknown title" );
+	for ( int mask = 0; mask < 16; ++mask ) {
+		const jkx::homeAvailability_t installed = { ( mask & 1 ) != 0, ( mask & 4 ) != 0, ( mask & 2 ) != 0,
+													( mask & 8 ) != 0 };
+		int							  first		= 0;
+		while ( first < 4 && !( mask & ( 1 << first ) ) ) {
+			++first;
+		}
+		for ( int i = 0; i < 5; ++i ) {
+			const bool supported = ( mask & ( 1 << i ) ) != 0;
+			Check( installed.Supports( choices[ i ] ) == supported, "Jedi menu availability" );
+			CheckHome( installed.Resolve( choices[ i ] ), choices[ supported ? i : first ],
+					   "first launch, remembered menu or removed title" );
+			for ( int mode = 0; mode < 2; ++mode ) {
+				const int  start	= mode * 2;
+				const int  titles	= ( mask >> start ) & 3;
+				const bool academy	= titles == 2 || ( titles == 3 && choices[ i ].title == 3 );
+				const int  expected = titles ? start + ( academy ? 1 : 0 ) : 4;
+				CheckHome( installed.ForMode( choices[ i ], mode != 0 ), choices[ expected ],
+						   "mode switch must stay within the requested mode" );
+			}
+		}
+	}
+}
+
 static void TestMenuSession( ) {
 	idDict page;
 	page.SetInt( "jk.load", 3 );
@@ -1204,6 +1244,7 @@ int main( int argc, char **argv ) {
 		   "--score <jk2 dms.dat> <jk3 dms.dat> or --siege-profiles path.scl ... path.team ... path.siege ..." );
 	TestSetupScripts( );
 	TestMenuLayout( );
+	TestMenuHome( );
 	TestMenuSession( );
 	TestBotGroups( );
 	TestRavenLists( );

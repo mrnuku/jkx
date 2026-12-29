@@ -40,6 +40,9 @@ If you have questions concerning this license or the applicable additional terms
 #include "VRSystemLocal.h"
 #include "SessionVR.h"
 #include "SessionLoading.h"
+#ifndef ID_DEDICATED
+#include "jkx/Home.h"
+#endif
 #include "../sys/NetworkEndpoint.h"
 #if defined( __has_include )
 #if __has_include( "openq4_savegame_compat_generated.h" )
@@ -8676,6 +8679,10 @@ void idSessionLocal::SetBytesNeededForMapLoad( const char *mapName, int bytesNee
 	}
 }
 
+#ifndef ID_DEDICATED
+#include "jkx/MapHome.inl"
+#endif
+
 /*
 ===============
 idSessionLocal::ExecuteMapChange
@@ -9315,6 +9322,11 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 
 	// we are valid for game draws now
 	mapSpawned = true;
+#ifndef ID_DEDICATED
+	if ( !IsDedicatedServer( ) ) {
+		Session_RememberMapHome( mapString, filterString, IsMultiplayer( ) );
+	}
+#endif
 	if ( IsDedicatedServer() ) {
 		common->Printf( "Dedicated map ready: %s\n", mapString.c_str() );
 	}

@@ -97,8 +97,8 @@ static bool Session_ArenaDetails( idUserInterface *gui, idServerScan &servers, i
 		}
 	}
 	gui->SetStateBool( "join.info.available", arena );
-	const bool academy =
-		arena ? servers[ index ].academyMap : !idStr::Icmpn( cvarSystem->GetCVarString( "si_map" ), "jk3/", 4 );
+	const bool academy = arena ? servers[ index ].academyMap
+							   : classic && jkx::InstalledHomes( ).ForMode( jkx::PreferredHome( ), true ).title == 3;
 	gui->SetStateBool( "join.classic", classic );
 	gui->SetStateBool( "join.info.academy", classic && academy );
 	if ( classic && academy ) {

@@ -4,7 +4,11 @@ static void Session_PublishClassicPlay( idUserInterface *page ) {
 					!idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" );
 	page->SetStateBool( "play.classic", false );
 	if ( jk ) {
-		const bool academy	= !idStr::Icmpn( cvarSystem->GetCVarString( "si_map" ), "jk3/", 4 );
+		const jkx::home_t home = jkx::InstalledHomes( ).ForMode( jkx::PreferredHome( ), true );
+		if ( !home.title ) {
+			return;
+		}
+		const bool academy	= home.title == 3;
 		const int  bank		= academy ? 91211200 : 90071200;
 		bool	   complete = true;
 		for ( int i = 0; i < ( academy ? 36 : 24 ); ++i ) {

@@ -43,9 +43,10 @@ void idSessionLocal::OpenClassicCampaignPage( int title, const idStr &route ) {
 	}
 	HandleRetainedSessionRequest( guiActive, "campaigns" );
 	if ( !guiActive || idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ||
-		 fileSystem->ReadFile( title == 3 ? "maps/jk3/yavin1.proc" : "maps/jk2/kejim_post.proc", NULL ) <= 0 ) {
+		 !jkx::InstalledHomes( ).Supports( { title, false } ) ) {
 		return;
 	}
+	jkx::RememberHome( { title, false } );
 	guiActive->SetStateBool( "jk.academy", title == 3 );
 	guiActive->StateChanged( common->GetPresentationTime( ) );
 	if ( route == "new" || route == "exit" ) {
@@ -111,15 +112,20 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 	if ( ( campaign || newGame || menu ) && !idStr::Icmp( gui->Name( ), RETAINED_SINGLEPLAYER_GUI ) &&
 		 !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) &&
 		 !idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
-		const bool outcast = fileSystem->ReadFile( "maps/jk2/kejim_post.proc", NULL ) > 0;
-		const bool academy = fileSystem->ReadFile( "maps/jk3/yavin1.proc", NULL ) > 0;
+		const jkx::homeAvailability_t homes	  = jkx::InstalledHomes( );
+		const bool					  outcast = homes.jk2sp;
+		const bool					  academy = homes.jk3sp;
 		if ( campaign ) {
 			if ( outcast || academy ) {
 				if ( outcast ) {
 					game->HandleMainMenuCommands( "jkCampaign", gui );
 				}
 				gui->SetStateBool( "jk.both", outcast && academy );
-				gui->SetStateBool( "jk.academy", !outcast );
+				const jkx::home_t home = homes.ForMode( jkx::PreferredHome( ), false );
+				if ( !mapSpawned ) {
+					jkx::RememberHome( home );
+				}
+				gui->SetStateBool( "jk.academy", home.title == 3 );
 				gui->SetStateInt( "jk.rank", 1 );
 				gui->SetStateInt( "jk.stage", 0 );
 				gui->StateChanged( common->GetPresentationTime( ) );
@@ -141,6 +147,10 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 		if ( menu ) {
 			const idStr route = gui->State( ).GetString( "jk.route" );
 			const bool	leave = route == "exit";
+			if ( !mapSpawned && !stage && !leaving && route == "switch" && outcast && academy ) {
+				jkx::RememberHome( { jaden ? 3 : 2, false } );
+				return true;
+			}
 			if ( !stage && !leaving && route == "home" ) {
 				if ( menuSoundWorld ) {
 					menuSoundWorld->PlayShaderDirectly( jaden ? "sound/jk3/interface/esc" : "saber_off" );

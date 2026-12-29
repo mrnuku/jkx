@@ -59,17 +59,14 @@ static void ConnectionProgress( idUserInterface *gui, const netadr_t &address, c
 }
 
 static int ConnectionTitle( const idServerScan &servers, const netadr_t &address, const char *&map ) {
-	const char *selected = cvarSystem->GetCVarString( "si_map" );
-	int			title	 = !idStr::Icmpn( selected, "jk3/", 4 ) ? 3 : !idStr::Icmpn( selected, "jk2/", 4 ) ? 2 : 0;
 	for ( int i = 0; i < servers.Num( ); ++i ) {
 		if ( AsyncClient_SameEndpoint( address, servers[ i ].adr ) &&
 			 !idStr::Icmp( servers[ i ].serverInfo.GetString( "fs_game" ), "jkx" ) ) {
-			title = servers[ i ].academyMap ? 3 : 2;
 			map	  = servers[ i ].serverInfo.GetString( "si_map" );
-			break;
+			return servers[ i ].academyMap ? 3 : 2;
 		}
 	}
-	return title;
+	return jkx::InstalledHomes( ).ForMode( jkx::PreferredHome( ), true ).title;
 }
 
 int idAsyncClient::GetPackageProgress( const backgroundDownload_t *download, idStr &name, idStr &map,

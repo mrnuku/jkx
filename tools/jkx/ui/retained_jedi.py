@@ -71,6 +71,9 @@ def new_game(doc):
                                   for name in ("jkFirstGame", "jkCloseVideo")])
         doc.events[event].extend(doc.events["jkPreviewDone"])
     doc.events["onDeactivate"].extend(doc.events["jkHide"])
+    for event in ("jkOutcast", "jkAcademy"):
+        doc.events[event].extend([{"op": "setState", "values": {"jk.route": "switch"}},
+                                  {"op": "action", "action": "campaignMenu"}])
     opened = _s("jk.open")
     academy = _s("jk.academy")
 
