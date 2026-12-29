@@ -111,7 +111,8 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	// Validate the full frame table but export only frame zero for this pose.
 	int staticFrames = 0;
 	int *frameCount = modelFrames;
-	if ( !modelFrames && outputNamespace.academy && placed && placed->runner.placedScenery ) {
+	if ( !modelFrames && placed &&
+		 ( placed->runner.placedFrameZero || ( outputNamespace.academy && placed->runner.placedScenery ) ) ) {
 		frameCount = &staticFrames;
 	}
 	if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes, frameCount ) ) {

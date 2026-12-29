@@ -74,6 +74,7 @@ enum {
 struct materialStage_t {
 	enum modifierKind_t {
 		UV_SCROLL,
+		UV_TRANSLATE,
 		UV_SCALE,
 		UV_ROTATE,
 		UV_TURB,

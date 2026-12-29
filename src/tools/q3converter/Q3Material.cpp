@@ -539,6 +539,21 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				} else if ( source.Equal( cursor, "scale" ) ) {
 					modifier.kind = materialStage_t::UV_SCALE;
 					arguments	  = 2;
+				} else if ( source.Equal( cursor, "transform" ) ) {
+					// RB_CalcTransformTexCoords with an identity linear part
+					// is a fixed offset, independent of the shader clock.
+					for ( int i = 0; i < 4; ++i ) {
+						float coefficient;
+						if ( cursor + 1 + i >= end || !source.Number( cursor + 1 + i, coefficient ) ) {
+							return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
+						}
+						if ( coefficient != ( i == 0 || i == 3 ? 1.0f : 0.0f ) ) {
+							return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, cursor );
+						}
+					}
+					cursor += 4;
+					modifier.kind = materialStage_t::UV_TRANSLATE;
+					arguments	  = 2;
 				} else if ( source.Equal( cursor, "rotate" ) ) {
 					modifier.kind = materialStage_t::UV_ROTATE;
 					arguments	  = 1;
@@ -2697,7 +2712,9 @@ static bool WriteMaterialDeclaration( const shaderView_t &source, const material
 						out.Text( " ]" );
 					}
 				} else {
-					out.Text( modifier.kind == materialStage_t::UV_SCALE ? "scale " : "scroll " );
+					out.Text( modifier.kind == materialStage_t::UV_SCALE	   ? "scale "
+							  : modifier.kind == materialStage_t::UV_TRANSLATE ? "translate "
+																			   : "scroll " );
 					for ( int axis = 0; axis < 2; ++axis ) {
 						if ( axis != 0 ) {
 							out.Text( ", " );

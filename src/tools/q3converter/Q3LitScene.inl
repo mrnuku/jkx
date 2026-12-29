@@ -654,7 +654,13 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 						return;
 					}
 					if ( NeedsSceneMaterial( surface, shader ) ) {
-						used[ surface.shader ] = ( shader.contents & raven::CONTENTS_FOG ) != 0 ? 2 : 1;
+						// Raven assigns fog from the draw surface's fogNum. Moving
+						// water can have visible stages without a BSP fog volume.
+						if ( surface.fog >= 0 && ( shader.contents & raven::CONTENTS_FOG ) != 0 ) {
+							used[ surface.shader ] = 2;
+						} else if ( !used[ surface.shader ] ) {
+							used[ surface.shader ] = 1;
+						}
 					}
 				}
 			}
@@ -981,7 +987,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		}
 		if ( success && ( outputNamespace.academy || !arena.longName.IsEmpty( ) ) && modelIndex == 0 && !refreshMap ) {
 			success =
-				ExportPlacedModels( retailBase, stem, assets, campaign, isArena,
+				ExportPlacedModels( retailBase, stem, assets, campaign, library, isArena,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
 		}
@@ -991,7 +997,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 		}
 		if ( success && emitRunners ) {
 			success =
-				ExportPlacedModels( retailBase, stem, assets, campaign, isArena,
+				ExportPlacedModels( retailBase, stem, assets, campaign, library, isArena,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned );
 		}

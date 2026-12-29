@@ -139,6 +139,7 @@ struct mapScriptRunner_t {
 	float				  placedBounds[ 2 ][ 3 ];
 	bool				  placedSolid;
 	bool				  placedScenery;
+	bool				  placedFrameZero;
 	char				  throwTarget[ 128 ];
 	char				  actorOpenTarget[ 128 ];
 	int					  throwFlags;

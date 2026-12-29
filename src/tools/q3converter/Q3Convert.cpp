@@ -4809,6 +4809,9 @@ campaignStep_t campaignReader_t::ReadObjects( const campaignEntity_t &input ) {
 			++scene.deferred;
 			return STEP_DONE;
 		}
+		// SP_misc_model_breakable sets EF_ANIM_ALLFAST only for
+		// AUTOANIMATE (bit 2). This branch accepts only 0 or SOLID.
+		runner.placedFrameZero = true;
 		scene.runners.entries.Append( runner );
 		return STEP_DONE;
 	}
@@ -8254,8 +8257,13 @@ static bool InstalledStaticScenery( const char *base, const assetSet_t &assets, 
 }
 
 static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t &assets, campaignRunners_t &campaign,
-								bool arena, uint64_t externalMemory, uint64_t &work, uint64_t &output,
-								idList<idStr> &owned ) {
+								const shaderLibrary_t &library, bool arena, uint64_t externalMemory, uint64_t &work,
+								uint64_t &output, idList<idStr> &owned ) {
+	// ExportStaticMd3 accounts for the shared shader library itself.
+	if ( externalMemory < library.MemoryBytes( ) ) {
+		return false;
+	}
+	const uint64_t modelMemory = externalMemory - library.MemoryBytes( );
 	idStr  glassMaterial;
 	bool tankMedia	  = false;
 	bool checkedMines = false;
@@ -8353,8 +8361,8 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 				scale[ axis ]			 = runner.placedScale[ axis ];
 				pose.placedScale[ axis ] = frames ? 1.0f : scale[ axis ];
 			}
-			const placedMd3Export_t placed = { pose, assets, externalMemory + PathMemory( owned ),
-											   work, output, runner.placedExtents };
+			const placedMd3Export_t placed = {
+				pose, assets, modelMemory + PathMemory( owned ), work, output, runner.placedExtents, &library };
 			idStr					path   = StaticModelPath( runner.placedSource, scale );
 			if ( frames ) {
 				path.SetFileExtension( "md3" );
@@ -8373,7 +8381,8 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 		}
 		const idStr				stem   = idStr( scene ) + va( "_prop_%d", runner.sourceEntity );
 		const idStr				native = outputNamespace.Assets( "models" ) + stem + ".lwo";
-		const placedMd3Export_t placed = { runner, assets, externalMemory + PathMemory( owned ), work, output };
+		const placedMd3Export_t placed = { runner, assets,	modelMemory + PathMemory( owned ), work, output,
+										   NULL,   &library };
 		if ( size_t( native.Length( ) ) >= sizeof( runner.placedModel ) ||
 			 !ExportStaticMd3( base, runner.placedSource, stem, &owned, NULL, &placed ) ) {
 			common->Warning( "jkxQ3Convert: cannot export placed model source entity %d", runner.sourceEntity );
