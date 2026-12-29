@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Multiplayer Force templates and rank labels now fit the allocation panel in both games. Academy voice commands and Siege class details use the same retained text system.
+
 - Team panels now show the team tint over the original artwork. Multiplayer notices maintain their spacing at larger HUD scales, and chat messages stay readable after colored names.
 
 - Multiplayer scoreboards and spectator views preserve player name colors in both games. Scoreboard text stops growing at the original row size so larger HUD settings keep columns readable.

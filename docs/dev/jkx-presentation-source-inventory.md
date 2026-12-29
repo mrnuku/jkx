@@ -10278,3 +10278,38 @@ Both Classic match paths keep CG_DrawUpperRight ordering. Team info uses the vie
 The Outcast team log and Academy five-slot chat box retain independent wrapping and expiration rules. Votes and center prints use the same retained line controls, with separate centering, alignment and fading. Both retail CG_Draw2D paths leave CG_DrawReward disabled. Classic suppresses Q4's award HUD while retaining native world icons. Academy pilot and target layers share the retained damage panel with separate shield precision. Native targeting and clocks continue to select each panel.
 
 Vulkan Team DM loopbacks at 1280 by 720 on FFA Raven and FFA2 covered team scores, clocks, teammate values, chat and group colors with normal and enlarged HUDs. With both authored colorbar materials, the old retained submission passed white through GUI shader parameters despite the requested red tint. Engine change 24c3847329 forwards flat tint on colored stages while keeping vertexColor stages independent. Both games then showed translucent red over the original artwork. Outcast recorded a bot kick during testing. The follow-up 4d7e50108a run verified a self-kill, chat, expiry and the respawn prompt. The earlier kick message did not recur in that run. Fixtures cover row visibility and spacing, absent flag art and the four hull tint states. The compiled DLL and package matched the staged copies. No live CTF, Siege or vehicle damage claim.
+
+## RU9 arena loadouts
+
+Both MP variants publish the local allocation draft, alignment, rank costs,
+template selection, filename and caret to `force_allocation.rui`. The
+converted arena font supplies design sizes. The retained face supplies
+advances for fitting the visible text and positioning the caret. Other
+edit callers keep their previous metrics. Bot selection shares the popup
+with Academy voice categories and orders. Each page binds before redraw
+and the pointer stays above it.
+
+Academy class, objective and briefing pages bind their own labels, icons,
+scroll rows and team state. The original class feeder and briefing choices
+stay with [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl).
+Input, server validation, communications and objective completion stay
+with their existing owners. No SP menu or gameplay decision changes.
+
+Release game module `123b5fdd2236` and package `13c7a83b7fc9` matched
+the staged files by SHA-256. All five pages passed the 1280x720 retained
+renderer check and packaged controls fixture. Muted Vulkan sessions on
+FFA Raven and FFA2 opened the draft, selected Defender, restored Custom
+and cancelled. CTF Imperial showed active Outcast team and flag state.
+Academy CTF1 showed named carriers while spectating and the Attack voice
+category. Its spectator score caption ended in an ellipsis. Check the
+localized status against the available score width on both row sizes.
+These observations do not verify server acceptance of a changed loadout.
+
+A second Korriban run kept both clients connected through phase 3 and
+loaded the class picker, objective map and team briefing. The first run
+only reached warmup. The briefing requires an active team member on a
+side with a briefing. Class names, description rows and objective sentences
+clipped at 720p. Compare the advances in `BindSiegeTextJK3MP` with the
+retained lowpixel and profont faces. Team location tokens
+`#str_91150071` through `#str_91150080` were unresolved in the staged
+client. Verify the native locale outputs before changing game lookup.

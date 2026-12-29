@@ -2793,9 +2793,16 @@ the 2D medal overlay. Vulkan Team DM checks covered both games at 1x
 and 1.5x, including a before/after check of the team strip. Outcast also
 showed self-kill, countdown, respawn prompt and message expiry.
 
-Next migrate loadout, voice and Siege overlays. Check remote labels, compact
-and scrolled rows, votes, impaired connections, CTF, Siege, mounted damage,
-respawn completion, reconnect and intermission before closing multiplayer.
+[Arena loadouts](../jkx-presentation-source-inventory.md#ru9-arena-loadouts)
+now include retained Force, bot, Academy voice and Siege panels. Both games
+showed Force templates and CTF team state in Vulkan. Academy's spectator
+score cell truncated the localized status on CTF1.
+
+Next fit the spectator label and Siege captions with the retained glyph
+advances. Resolve the ten missing Korriban location strings. Check remote labels, compact and scrolled
+rows, votes, impaired connections, mounted damage, respawn completion,
+reconnect and intermission before closing multiplayer. Secondary pause
+dialogs, character and saber setup remain in RU10.
 
 #### Conversion and drawing boundary
 
