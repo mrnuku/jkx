@@ -1,0 +1,73 @@
+# Copyright (C) 2026 JKX
+"""Verify New and Play against the four main.menu button definitions."""
+from pathlib import Path
+import sys
+import unittest
+
+TOOLS = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(TOOLS / "jkx/ui"), str(TOOLS / "ui")]
+import build_retained_screens as ui
+from labels import classic_button, classic_label
+from panels import artwork
+
+
+# JK2 assets2 ui/main.menu and assets1 ui/jk2mp/main.menu (newgamebutton).
+# JK3 assets1 ui/main.menu (newgamebutton) and ui/jamp/main.menu (playbutton).
+# The controls language bank maps MENUS1_NEW, MENUS2_PLAY, MENUS_NEW and
+# MENUS_PLAY respectively. The 130x24 hit target is centered at textalignx 65.
+KEYS = {"jk2sp": "#str_90070900", "jk2mp": "#str_90071200",
+        "jk3sp": "#str_91210900", "jk3mp": "#str_91211200"}
+
+
+def front_button(doc, variant):
+    academy = variant.startswith("jk3")
+    title = variant[:3]
+    box = (36, 212, 130, 24) if academy else (115, 115, 130, 24)
+    layers = [artwork(variant + "-glow", f"q4-decl/{title}/controls/menu_buttonback",
+                      (-20, -2, 210, 32) if academy else (0, 0, 130, 24))]
+    if academy:
+        # jamp retains the NEW undertext behind PLAY at the SP position.
+        layers.append(classic_label(variant + "-echo", KEYS["jk3sp"], (0, -18, 130, 24),
+                                    14, (.02, 0, .33, 1)))
+    return classic_button(doc, variant, KEYS[variant], "activate", box, 22 if academy else 18,
+                          (1, .682, 0, 1) if academy else (.65, .65, 1, 1), highlights=layers)
+
+
+class Labels(unittest.TestCase):
+    def test_front(self):
+        for variant, key in KEYS.items():
+            with self.subTest(variant=variant):
+                doc = ui.Document("test")
+                button = front_button(doc, variant)
+                academy = variant.startswith("jk3")
+                self.assertEqual(button["properties"], ui.absolute(54, 318, 195, 36) if academy
+                                 else ui.absolute(172.5, 172.5, 195, 36))
+                control = button["control"]
+                self.assertEqual((control["event"], control["label"]), ("activate", key))
+                glow, *echo, caption = button["children"]
+                props = caption["properties"]
+                self.assertEqual(props["text"], ui.text(key))
+                self.assertEqual(props["font-size"], ui.length(22 if academy else 18))
+                self.assertEqual(props["color"], ui.colour([1, .682, 0, 1] if academy else [.65, .65, 1, 1]))
+                self.assertEqual(props["text-align"], ui.keyword("center"))
+                self.assertEqual(props["text-overflow"], ui.keyword("ellipsis"))
+                self.assertEqual(props["line-height"], ui.length(36))
+                self.assertEqual(glow["properties"]["left"], ui.length(-30 if academy else 0))
+                self.assertEqual(glow["properties"]["width"], ui.length(315 if academy else 195))
+                if academy:
+                    self.assertEqual(echo[0]["properties"]["text"], ui.text("#str_91210900"))
+                tracks = {t["id"]: t["tracks"] for t in doc.timelines.items}
+                for state in ("default", "focus", "hover", "pressed", "disabled"):
+                    hot = state in ("focus", "hover", "pressed")
+                    values = {t["node"]: t["keys"][-1]["value"] for t in tracks[control["states"][state]]}
+                    self.assertEqual(values[caption["id"]], ui.colour([1, 1, 1, 1]) if hot else props["color"])
+                    for node in [glow, *echo]:
+                        self.assertEqual(values[node["id"]], ui.number(int(hot)))
+
+    def test_localization(self):
+        with self.assertRaises(ValueError):
+            classic_label("raw", "PLAY", (0, 0, 130, 24), 22, (1, 1, 1, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()
