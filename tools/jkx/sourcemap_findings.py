@@ -1,5 +1,5 @@
 # Copyright (C) 2026 JKX
-"""Validate and project XC decisions. Finding closure does not change outcome scores."""
+"""Validate and project campaign decisions. Finding closure does not change outcome scores."""
 from collections import Counter, defaultdict
 import re
 
@@ -41,7 +41,7 @@ def collect(rows):
                         raise ValueError(f"Invalid or duplicate finding {identity}")
                     if any(not isinstance(item.get(f), str) or not item[f].strip() for f in FIELDS):
                         raise ValueError(f"Incomplete decision evidence {identity}")
-                    if not re.fullmatch("XC[2-9]", item["milestone"]):
+                    if not re.fullmatch(r"XC[2-9]|RU(?:[0-9]|1[01])", item["milestone"]):
                         raise ValueError(f"Invalid implementation milestone {identity}")
                     if item["source"] not in record["source"]:
                         raise ValueError(f"Unregistered source {identity}")
@@ -77,6 +77,9 @@ def publish(rows):
 
 def summary(result):
     active = {k.rsplit("/", 1)[0] for k, item in result["findings"].items() if "resolution" not in item}
-    return (f"XC has **{result['open']} open decisions** across {len(active)} outcomes. "
+    count = result["open"]
+    scope = ", ".join(sorted(result["milestones"])) or "Register"
+    return (f"{scope} — **{count} open decision{'s' if count != 1 else ''}** "
+            f"across {len(active)} outcome{'s' if len(active) != 1 else ''}. "
             "Run `--check-findings` to refresh `.tmp/sourcemap/findings.json`. "
             "[Closure rules](jkx-sourcemap-qualification.md#xc1-decision-register).")

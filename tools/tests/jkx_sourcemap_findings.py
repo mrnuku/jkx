@@ -46,6 +46,16 @@ class TestFindings(unittest.TestCase):
         self.item["entryPoint"] = "DrawMatch"
         self.assertEqual(findings.collect([self.row])["open"], 1)
 
+    def test_retained_interface_scope(self):
+        for milestone in ("RU0", "RU6", "RU11"):
+            self.item["milestone"] = milestone
+            summary = findings.summary(findings.collect([self.row]))
+            self.assertIn(f"{milestone} — **1 open decision** across 1 outcome.", summary)
+        for milestone in ("RU01", "RU12", "XC1", "XC10"):
+            self.item["milestone"] = milestone
+            with self.assertRaises(ValueError):
+                findings.collect([self.row])
+
     def test_resolution(self):
         self.record["status"]["rule"] = "implemented"
         with self.assertRaises(ValueError):
