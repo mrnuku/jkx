@@ -20,6 +20,7 @@ from retained_msgbox import message_box_document
 from retained_play import classic_play
 from retained_saves import PLACEHOLDER
 from scrollbar import classic_scrollbar
+from ticks import loading_bar
 
 
 def _field(builder, doc, *args, feedback=None, **kwargs):
@@ -1693,6 +1694,7 @@ def connection_document() -> dict:
     """UI_DrawConnectScreen paints the opaque miniFrame before the status rows."""
     doc = Document("jkx.connect")
     doc.state["jk.bindTitle"] = {"type": "number", "initial": 0}
+    doc.state["connect.requests"] = {"type": "number", "initial": 0}
     doc.session("connectAbort", "connectAbort")
     doc.events["onBack"] = [{"op": "action", "action": "connectAbort"}]
     layers = [picture("connect-frame", "", {**FULL, "pointer-events": keyword("none")}, fit="fill")]
@@ -1703,7 +1705,7 @@ def connection_document() -> dict:
     for slot, y in (("map", 130), ("endpoint", 178), ("phase", 210), ("status", 306)):
         key = "connect." + slot if slot != "status" else slot
         doc.state[key] = {"type": "string", "initial": ""}
-        for shadow in ([True, False] if slot in ("endpoint", "phase") else [False]):
+        for shadow in ([True, False] if slot == "endpoint" else [False]):
             name = "connect-" + slot + ("-shadow" if shadow else "")
             offset = 2 * U if shadow else 0
             ink = [0, 0, 0, 1] if shadow else [1, 1, 1, 1]
@@ -1713,6 +1715,8 @@ def connection_document() -> dict:
                 "white-space": keyword("pre-wrap"), "overflow": keyword("hidden")}))
             doc.bind(name + ".text", name, "text", _s(key))
     doc.state["connect.transfer"] = {"type": "boolean", "initial": False}
+    doc.state["transfer.cancelled"] = {"type": "boolean", "initial": False}
+    doc.state["transfer.stage"] = {"type": "number", "initial": -1}
     # UI_DisplayDownloadInfo offsets are relative to the PC yStart of 130.
     # Only Academy shades the already painted connection artwork.
     shade = group("transfer-shade", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, .5])}, [])
@@ -1730,8 +1734,16 @@ def connection_document() -> dict:
             key = "transfer." + slot
             doc.state[key] = {"type": "string", "initial": ""}
             doc.bind(name + ".text", name, "text", _s(key))
+    # Both MP CG_LoadBar layouts share the same strip at y=448. The JKX
+    # transfer extension only shows it when a byte count is available.
+    stage = _s("transfer.stage")
+    bar = loading_bar(doc, "transfer-progress", stage, "jk2mp")
+    bar["properties"]["display"] = keyword("none")
+    doc.bind("transfer.progress", "transfer-progress", "display", _sel(_eq(stage, -1), "none", "block"))
+    transfer.append(bar)
     layers.append(group("transfer", {**FULL, "display": keyword("none")}, transfer))
-    doc.bind("transfer.open", "transfer", "display", _sel(_s("connect.transfer"), "block", "none"))
+    active = _and(_s("connect.transfer"), _not(_s("transfer.cancelled")))
+    doc.bind("transfer.open", "transfer", "display", _sel(active, "block", "none"))
     page = group("connect-page", {**absolute(top=0, width=CANVAS_W, height=720),
                  "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2)}, layers)
     return fit_narrow(doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1]),

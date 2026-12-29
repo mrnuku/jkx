@@ -189,6 +189,8 @@ runtime_data = [
   ['guis/menu', 'msgbox.rui'],
   ['guis/menu', 'multiplayer.rui'],
   ['guis/menu', 'outcast_loading.rui'],
+  ['guis/menu', 'academy_loading.rui'],
+  ['guis/menu', 'arena_loading.rui'],
   ['guis/menu/settings', 'controls.rui'],
   ['guis/menu/settings', 'game.rui'],
   ['guis/menu/settings', 'system.rui'],

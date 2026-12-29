@@ -82,6 +82,8 @@ def outputs():
     import arena
     import hud
     import home
+    import academy_loading
+    import arena_loading
     import outcast_loading
     import settings
 
@@ -92,10 +94,11 @@ def outputs():
     ui.safe_frame(front)
     ui.check_text_bindings(front)
     yield Path("menu/jedi.rui"), ui.render(front).removeprefix(ui.HEADER)
-    loading = outcast_loading.document()
-    ui.safe_frame(loading)
-    ui.check_text_bindings(loading)
-    yield Path("menu/outcast_loading.rui"), ui.render(loading).replace("\r\n", "\n").removeprefix(ui.HEADER)
+    for module in (outcast_loading, academy_loading, arena_loading):
+        loading = module.document()
+        ui.safe_frame(loading)
+        ui.check_text_bindings(loading)
+        yield Path(f"menu/{module.__name__}.rui"), ui.render(loading).replace("\r\n", "\n").removeprefix(ui.HEADER)
     yield menu_output("singleplayer", campaign())
     yield menu_output("loadgame", browser())
     for module in (settings, arena):
