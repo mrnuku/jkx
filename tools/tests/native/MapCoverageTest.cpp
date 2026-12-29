@@ -81,6 +81,20 @@ int main( ) {
 		return 1;
 	}
 
+	// The tilted neighbor is in front at x=1, behind at x=3 and
+	// cannot replace the original material.
+	const coverageTriangle_t slope	  = { { { 0, 0, -0.1f }, { 8, 0, 0.3f }, { 0, 8, -0.1f } }, 18 };
+	const double			 behind[] = { 3, 1, 0 };
+	targets.Append( slope );
+	if ( !index.Build( targets, limits, work ) || !index.Measure( source, limits, work, result ) ||
+		 !Near( result.missingArea, 32 ) ||
+		 !index.Inspect( source, planePoint, &plane, false, limits, work, neighbor ) ||
+		 strcmp( neighbor.kind, "crossing" ) || !Near( neighbor.distance, 0.05 ) ||
+		 !index.Inspect( source, behind, &plane, false, limits, work, neighbor ) || neighbor.distance >= 0 ) {
+		fprintf( stderr, "Crossing surface changed coverage or concealed an open sample\n" );
+		return 1;
+	}
+
 	// A merged target can tilt away from the source well beyond the
 	// overlapping region. This also covers same-winding water from below.
 	const coverageTriangle_t merged = { { { 0, 0, 0 }, { 128, 0, 1 }, { 0, 128, 0 } }, 17 };

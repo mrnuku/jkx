@@ -122,8 +122,8 @@ def write_report(output, summary):
     lines = ["# JKX map coverage", "",
              "Each finding is a source triangle with missing coverage. Surface IDs count once per map. "
              "The converter and dmap columns suggest where to investigate. Uncertain samples lack a unique owner.",
-             "", "Inspect first where no aligned material was found nearby. Nearby samples have a matching neighbor "
-             "within half a unit. Narrow samples have a radius below one unit and can still indicate visible holes. "
+             "", "Inspect samples without a nearby explanation first. Nearby samples have a matching neighbor "
+             "within half a unit or a rendered slope crossing the area probe. Narrow samples have a radius below one unit and can still indicate visible holes. "
              "All three groups remain in the TSV files.",
              "", "An older PROC (†) warrants a freshness check. File timestamps alone cannot establish a geometry change. "
              "See [all results](summary.json) for input identities, missing receipts and failures."]

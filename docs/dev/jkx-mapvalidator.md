@@ -29,13 +29,18 @@ Radius measures clearance within one uncovered fragment. Splits can reduce it.
 Look at the sample in the editor and confirm visibility from playable space.
 
 The report ranks samples separately from attributing them to a tool. **Inspect**
-lists samples with at least one unit of clearance and no aligned same-material
-neighbor within half a unit. **Nearby** has the same clearance but a matching
-neighbor. **Narrow** retains smaller samples, including genuine openings. The
+lists samples with at least one unit of clearance and no nearby explanation.
+**Nearby** has the same clearance but a matching material within half a unit
+or a crossing surface along the probe. **Narrow** retains smaller samples, including genuine openings. The
 ranked tables show up to ten examples per group. Use the TSV for every triangle.
 
 The neighbor column distinguishes a matching exported brush plane, a parallel
-face and a nearby edge. Distance is in game units, with −1 for no match. A
+face, a nearby edge and a crossing. For a one-sided exported brush, a
+crossing means the segment from the sample to the area probe 0.125 units
+outward intersects the interior of a differently textured slope. For example,
+Duel2 surfaces 2756 and 2759 meet sloped panels about 0.059 units in front
+of both samples. Moving the probe inward globally would lose the known Yavin1b
+bridge and terrain gaps. Keep the samples and their full missing area. Distance is in game units, with −1 for no match. A
 neighbor explains only a sample point and never changes measured coverage.
 For a welded corner, the validator can project the sample onto a directly
 linked side if two vertices support the plane, all three are within half a unit,

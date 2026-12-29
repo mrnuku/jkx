@@ -10,6 +10,7 @@ namespace {
 // that error perpendicular to the surface. Inflating every triangle in
 // its own plane would silently bridge actual gaps between adjacent faces.
 constexpr double PLANE_TOLERANCE = 0.1;
+constexpr double AREA_PROBE		 = 0.125;
 constexpr int	 MAX_TRIANGLES	 = 1000000;
 constexpr int	 LEAF_SIZE		 = 8;
 
@@ -206,7 +207,7 @@ struct frame_t {
 					return false;
 				const procNode_t &node			 = areas[ t.node ];
 				const double	  originDistance = Dot( node.plane, origin ) + node.plane[ 3 ] +
-												   ( t.back ? 0.125 : -0.125 ) * Dot( node.plane, normal );
+												   ( t.back ? AREA_PROBE : -AREA_PROBE ) * Dot( node.plane, normal );
 				const double	  du = Dot( node.plane, u ), dv = Dot( node.plane, v );
 				double			  d[ 3 ];
 				int				  negative = 0;
@@ -436,7 +437,8 @@ bool mapCoverage_t::Inspect( const coverageTriangle_t &source, const double *poi
 		for ( int j = node.first; j < node.first + node.count; ++j ) {
 			const coverageTriangle_t &tri = triangles[ j ];
 			frame_t					  frame;
-			if ( tri.material != source.material || !frame.Init( tri, local ) )
+			const bool				  other = tri.material != source.material;
+			if ( ( other && ( !brushPlane || twoSided || best ) ) || !frame.Init( tri, local ) )
 				continue;
 			double facing = Dot( frame.normal, base.normal );
 			if ( ( !twoSided && facing < 0 ) || facing * facing * 1.01 < 1 )
@@ -447,6 +449,23 @@ bool mapCoverage_t::Inspect( const coverageTriangle_t &source, const double *poi
 			const double depth = Dot( delta, frame.normal );
 			if ( fabs( depth ) > reach )
 				continue;
+			// A shallow slope can cover the original face but leave the
+			// offset area probe in air. Report the actual intersection,
+			// never subtract a different material from measured coverage.
+			if ( other ) {
+				const double travel = depth / facing;
+				if ( facing >= 0.99999 || travel <= 0 || travel > AREA_PROBE )
+					continue;
+				for ( int k = 0; k < 3; ++k )
+					delta[ k ] -= travel * base.normal[ k ];
+				const point_t hit = { Dot( delta, frame.u ), Dot( delta, frame.v ) };
+				if ( Side( local.p[ 0 ], local.p[ 1 ], hit ) > 0 && Side( local.p[ 1 ], local.p[ 2 ], hit ) > 0 &&
+					 Side( local.p[ 2 ], local.p[ 0 ], hit ) > 0 && ( out.distance < 0 || travel < out.distance ) ) {
+					out.kind	 = "crossing";
+					out.distance = travel;
+				}
+				continue;
+			}
 			const point_t p		 = { Dot( delta, frame.u ), Dot( delta, frame.v ) };
 			double		  edge	 = DBL_MAX;
 			bool		  inside = true;
