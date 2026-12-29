@@ -4455,3 +4455,38 @@ and the selected character's voice dictionary. Cue numbers can change
 with runner order. Movie and speech dependencies come from the retail
 archive catalogue, with missing transcript placeholders suppressed
 (`83f985cce7`). See the [startup and skip review](jkx-sourcemap-qualification.md#campaign-and-cast).
+
+## PK3 campaign and scene linkage
+
+The archive pass checks both titles before looking up map bindings. At
+2bfa958120, the standalone runner contract accepted 1,316 of 1,356 Outcast
+programs and 1,006 of 1,011 Academy programs. Other contracts include actor
+spawn, prop and arena callbacks. Late callback export retained all 2,367
+validated sources. Pack writer, journal, scene partition and handler cache
+fixtures passed. A standalone translation is separate from loading a scene.
+
+The first linked Academy export supplied the exact runner entry for each
+of the 84 previous failures. The 25 originally absent script slots name 13
+paths. All 25 and the nine original missing sample diagnostics remained in
+the initial rerun. Keep new missing inputs from expanded discovery separate.
+Raven SP completes a missing voice task without inventing a subtitle or
+redirecting a path. See 3ee2ac6d46 and 2bc98cc44f.
+
+Outcast Doom Comm entity 134 passes GET FLOAT to AFFECT in
+`common/affect2_attack_kyle` at byte 8. Raven's CSequencer::ParseAffect
+requires GET STRING. Its false return compares equal to SEQ_OK. The first
+block end returns from Route before Prime can run either attack. Retain
+the invalid receiver diagnostic. Runner timing remains unverified. Yavin Final
+entity 449 uses SET_END_SCREENDISSOLVE in `cinematics/cinematic37` at
+byte 14231. Both SP renderers retain the outgoing frame before the camera
+cut and use the reversed iris mask for 750 ms. The current native capture
+only sees the queued view after the cut. The renderer and cinematic owners
+need a prior-frame handoff. Check the outgoing image, music activation at
+14284 and the credits after the next one-second wait. This callback
+remains deferred.
+
+The focused review through 185d760ecf reconciled 241 targets across
+112 responsibilities and five reverse fingerprints. The 43 dependent
+holds still apply. The schema 6 checkpoint at 8b5467d includes both SP
+titles for camera samples and camera path emission. This changes two
+sharing classifications without granting runtime credit.

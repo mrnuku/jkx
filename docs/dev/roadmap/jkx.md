@@ -42,6 +42,11 @@ or its `jk3` equivalent emits the validated bytecode under
 `scripts/<title>/` for the late compiler. Run loose export in a clean
 writable profile. Installer exports use the title asset bank.
 
+I1–I3 reached the [linked export review](../jkx-mission-source-inventory.md#pk3-campaign-and-scene-linkage).
+All 61 scripted BSPs sealed in the `ilink` survey without lighting bakes.
+The I5 focused source review validated 14,007 targets in 3,346 mappings
+at revision 820. Keep the I4 load results separate from mission completion.
+
 ## Retail map export campaign
 
 E0–E5 completed on Windows with the [integrated export results](../jkx-map-survey.md#integrated-loose-export).
