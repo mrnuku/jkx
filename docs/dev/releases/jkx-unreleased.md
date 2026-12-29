@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Player setup now keeps portraits, selection borders and scrollbars together as the interface scales. Academy’s plain white color option works without a separate image.
+
 - Classic sliders, battery indicators, the Disruptor charge arc and Siege completion marks now scale with the interface.
 
 - Classic settings panels, warnings and server windows now keep their edges sharp as the interface scales.

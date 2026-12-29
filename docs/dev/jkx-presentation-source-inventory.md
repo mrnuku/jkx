@@ -10646,3 +10646,30 @@ still rely on this per-frame stream. Use named list and item states and
 preserve the order of the two passes around the character preview.
 CharacterSwatches imports both textured material stages and the retail
 plain white option. Publish the latter as a retained fill on both paths.
+
+## RU10 named appearance controls
+
+The PC player_setup, player_custom and character pages publish item
+visibility, selected cells, material identities and thumb positions.
+The retained document owns the six lists, offsets, white swatches and
+frame geometry. Outcast uses a single horizontal portrait row. Academy
+has three rows and a vertical track. The campaign and arena editors
+split the page at character, preserving the model between background
+and foreground. The disconnected editors also paint the plain white
+option as a fill and keep the multi-stage tint choices. Outcast SP
+has no Academy appearance page.
+
+Release commits 03e33b2a83 and d7b4f3b16d passed the 70-document
+regeneration and inventory checks, the secondary UI and swatch fixtures,
+staged setup and controls checks and 2,702 retained session assertions.
+The inventory counts 1,448 dynamic image nodes including repeated slots.
+The staged DLL and JKX pack matched the linked DLL and built pack by SHA-256.
+
+Isolated Vulkan captures at 1280×720 on FFA Raven and FFA2 with two
+clients showed the same scrolled portrait order as before the change.
+The Academy custom preview stayed visible alongside its head options.
+Yavin1b showed focus changes, the character preview, saber selection,
+Back, the dual upgrade preview and return to gameplay. These are visual
+checks of the affected routes, not pixel comparisons or touch input tests.
+The focused review covered ten mappings in six responsibilities at
+schema 6 revision 768. No reverse digest changed.

@@ -2807,7 +2807,7 @@ respawn on both titles. Academy also passed mounted pilot and release
 checks. Fixtures cover overflow rows and opponent damage panels. Rapid
 bot admission during connection exposed a separate reliable queue overflow.
 
-#### RU10 secondary interfaces (in progress)
+#### RU10 secondary interfaces
 
 [Pause and controls](../jkx-presentation-source-inventory.md#ru10-pause-and-controls)
 now share a retained label pass across all four variants. Two-client
@@ -2831,10 +2831,10 @@ headings. [Panels and exports](../jkx-presentation-source-inventory.md#ru10-pane
 cover settings, warnings, host windows, Academy rails and retired bitmap
 exports. Two clients verified Korriban class, objective and briefing pages.
 The 18 helper sites only localize text. [Sliders and indicators](../jkx-presentation-source-inventory.md#ru10-slider-and-indicator-geometry)
-cover the controls and HUD audit. Finish the player setup drawing boundary
-before RU11. Replace the 64 numbered picture and fill layers with named
-retained controls, including plain white swatches on the creation pages.
-Check both paint passes around the model and both multiplayer profiles.
+cover the controls and HUD audit. [Named appearance controls](../jkx-presentation-source-inventory.md#ru10-named-appearance-controls)
+replace the 64 numbered picture and fill layers. The document positions
+the lists and frames around the model preview. The creation pages use
+a retained fill for the plain white swatch. RU11 owns integrated qualification.
 Retail skips the legacy big font and ignores the unstyled Force background.
 Keep the absent `sound/misc/nomenu.wav` dependency explicit.
 
