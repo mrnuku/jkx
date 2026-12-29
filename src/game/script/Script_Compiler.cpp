@@ -2072,12 +2072,13 @@ void idCompiler::ParseStatement( void ) {
 	}
 
 	if ( CheckToken( "{" ) ) {
-		do {
+		// Like a function body, a conditional branch may contain no statements.
+		while ( !CheckToken( "}" ) ) {
 			if ( eof ) {
 				Error( "Unexpected end of file inside block. Missing closing '}'." );
 			}
 			ParseStatement();
-		} while( !CheckToken( "}" ) );
+		}
 
 		return;
 	} 

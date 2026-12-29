@@ -15,7 +15,9 @@ class idRestoreGame;
 // RAVEN BEGIN
 // ddynerman: higher max limit, initially 196608
 // jshepard: ... then 393216
-#define MAX_GLOBALS			589824			// in bytes
+// Linked campaign scripts share this pool with the base program. Cairn
+// Bay exceeds 589824 bytes before its last runner is compiled.
+#define MAX_GLOBALS			786432			// in bytes
 
 // jshepard: raise the limits. Formerly 1024, 3072 and 81920. 
 #define MAX_STRINGS			2048
