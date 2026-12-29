@@ -9,6 +9,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/jkx/ui"), str(ROOT / "tools/ui")]
 import build_retained_screens as ui
+import status_center
+import status_chat
+import status_damage
 import status_duel
 import status_network
 import status_powers
@@ -17,6 +20,8 @@ import status_scores
 import status_siege
 import status_messages
 import status_optics
+import status_standings
+import status_team
 import status_target
 import status_view
 from status_selector import document as selector_document
@@ -38,11 +43,42 @@ def evaluate(expr, value):
 
 class MatchPanels(unittest.TestCase):
     def test_adapter_state(self):
-        for module in (status_duel, status_network, status_powers, status_radar, status_scores, status_siege):
-            with self.subTest(document=module.__name__):
-                keys = [key.lower() for key in module.document()["state"]]
+        for make in (status_duel.document, status_network.document, status_powers.document,
+                     status_radar.document, status_scores.document, status_siege.document, status_team.document,
+                     status_center.document, status_chat.document, status_damage.document,
+                     status_standings.document, status_standings.notices):
+            page = make()
+            with self.subTest(document=page["id"]):
+                keys = [key.lower() for key in page["state"]]
                 self.assertNotIn("name", keys)
                 self.assertEqual(len(keys), len(set(keys)))
+
+    def test_messages_and_standings(self):
+        for make in (status_center.document, status_chat.document):
+            fields = {b["id"]: b["value"] for b in make()["bindings"]}
+            for count, display in ((4, "block"), (1, "none")):
+                self.assertEqual(evaluate(fields["row3.show"], {"rowCount": count}), display)
+            self.assertEqual(evaluate(fields["row0-runs.alpha"], {"row0fade": .5}), .5)
+        fields = {b["id"]: b["value"] for b in status_standings.notices()["bindings"]}
+        for academy, height in ((True, 11.7), (False, 15)):
+            state = {"hud.scale": 1.5, "academy": academy, "chat3Scale": 1}
+            self.assertAlmostEqual(evaluate(fields["chat3Row.top"], state), 1.5 * (480 - 118 * 1.5 - height / 2))
+        for kind in ("chat", "feed"):
+            for scale in (.5, 1, 1.5, 2):
+                state = {"hud.scale": scale, "academy": False, kind + "0Scale": scale, kind + "1Scale": scale}
+                first = evaluate(fields[kind + "0Row.top"], state)
+                second = evaluate(fields[kind + "1Row.top"], state)
+                self.assertAlmostEqual(second - first, 1.5 * 16 * scale)
+
+    def test_flag_and_damage_layers(self):
+        fields = {b["id"]: b["value"] for b in status_team.document()["bindings"]}
+        for key in ("held", "lost"):
+            self.assertEqual(evaluate(fields[key + ".show"], {key: ""}), "none")
+            self.assertEqual(evaluate(fields[key + ".show"], {key: "flag"}), "block")
+        fields = {b["id"]: b["value"] for b in status_damage.document()["bindings"]}
+        for damage, rgb in enumerate(((0, 1, 0), (1, 1, 0), (1, 0, 0), (.25, .25, .25))):
+            state = {"target.frontDamage": damage, "target.alpha": .6}
+            self.assertEqual([evaluate(x, state) for x in fields["target-icon_front.tint"]], [*rgb, .6])
 
     def test_duel_health(self):
         bindings = {b["id"]: b["value"] for b in status_duel.document()["bindings"]}

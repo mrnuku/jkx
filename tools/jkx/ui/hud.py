@@ -14,6 +14,11 @@ import status_scores
 import status_radar
 import status_siege
 import status_duel
+import status_team
+import status_chat
+import status_center
+import status_damage
+import status_standings
 import status_optics
 import status_target
 import status_messages
@@ -263,6 +268,12 @@ JKX_DOCUMENTS = {
     "status_radar.rui": status_radar.document,
     "status_siege.rui": status_siege.document,
     "status_duel.rui": status_duel.document,
+    "status_team.rui": status_team.document,
+    "status_chat.rui": status_chat.document,
+    "status_center.rui": status_center.document,
+    "status_damage.rui": status_damage.document,
+    "status_standings.rui": status_standings.document,
+    "status_notices.rui": status_standings.notices,
     "pad_academy.rui": pad_academy.document,
     "status_vehicle.rui": status_vehicle.document,
     "status_lock.rui": status_view.lock,
