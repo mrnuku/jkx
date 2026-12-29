@@ -59,7 +59,6 @@ static idUserInterface *MatchPanelMP( const char *phase ) {
 	idUserInterface *doc = jkx::StatusDocument( jkx::STATUS_DUEL );
 	if ( doc ) {
 		doc->SetStateString( "phase", phase );
-		doc->SetStateBool( "academy", MatchAcademyMP( ) );
 	}
 	return doc;
 }
@@ -177,10 +176,10 @@ void jkxClassicMatchHud::DrawFreeSpectatorMP( ) {
 	const rvDuelGameState *duel	   = MatchDuelMP( );
 	const bool			   academy = MatchAcademyMP( );
 	const idStr			   title   = duel ? DuelTitleMP( *duel, doc ) : idStr( "" );
-	doc->SetStateBool( "alone", title.IsEmpty( ) );
-	doc->SetStateBool( "duel", duel != nullptr );
+	// Keep one em clear inside each portrait for the retained colored runs.
+	const float titleWidth = 640 - 2 * ( 10 + 64 + 20 );
 	MatchNameMP( *doc, "versus", title.IsEmpty( ) ? MatchLabelMP( "SPECTATOR", "#str_981206" ) : title.c_str( ), 20,
-				 620, 48 );
+				 title.IsEmpty( ) ? 620 : titleWidth, 48 );
 	doc->SetStateString( "join",
 						 duel ? MatchLabelMP( "WAITING_TO_PLAY", "#str_981133" )
 							  : MatchLabelMP( academy && gameLocal.IsTeamGame( ) ? "SPEC_TEAMJOIN" : "SPEC_CHOOSEJOIN",

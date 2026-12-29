@@ -33,7 +33,6 @@ def _health(doc, key, x, y):
 
 def document():
     doc = HudDocument("jkx.status_duel")
-    academy = S(doc.boolean("academy"))
     scale = S(doc.number("hud.scale", 1))
     phase = S(doc.string("phase"))
 
@@ -59,13 +58,15 @@ def document():
                           centered=True, limit=limit)
         return ui.group(key + "Row", _box(doc, key + "Row", 0, y, 640, 480), [group])
 
-    free = [icon("first", sel(academy, 70, 10), sel(academy, 368, 384), 64),
-            icon("second", sel(academy, 516, 566), sel(academy, 368, 384), 64),
-            icon("third", 516, 300.8, 64),
-            _health(doc, "leftHealth", 70, 356), _health(doc, "rightHealth", 516, 356),
-            label("leftScore", 90, 340, 140, 20, "left"), label("rightScore", 536, 340, 104, 20, "left"),
-            title("versus", sel(op("&&", academy, S(doc.boolean("alone"))), 400, 420), 20, 48),
-            label("join", 10, sel(academy, sel(S(doc.boolean("duel")), 50, 420), 440), 620, 20)]
+    # CG_DrawSpectator puts both captions below the scoreboard in both
+    # games. Reserve two lines when enlarged, keeping the join row last.
+    line = op("*", 20, op("max", 1, scale))
+    free = [icon("first", 10, 384, 64), icon("second", 566, 384, 64),
+            icon("third", 566, 300.8, 64),
+            _health(doc, "leftHealth", 10, 372), _health(doc, "rightHealth", 566, 372),
+            label("leftScore", 0, 448, 84, 16), label("rightScore", 556, 448, 84, 16),
+            title("versus", op("-", 460, op("*", 2, line)), 20, 48),
+            label("join", 10, op("-", 460, line), 620, 20)]
     follow = [label("role", 10, 60, 620, 20), title("followed", 80, 40)]
     opponent = [icon("portrait", sel(S(doc.boolean("saber")), 568, 575), 0, 60),
                 name_runs(doc, "rival", 450, 60, 180, op("*", u(15), S(doc.number("rivalScale", 1))), right=True),

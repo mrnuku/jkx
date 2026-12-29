@@ -37,7 +37,7 @@ def evaluate(expr, value):
         return value
     if "state" in expr:
         return value[expr["state"]]
-    ops = {"min": min, "==": operator.eq, "/": operator.truediv, "<": operator.lt, "!": operator.not_, "&&": operator.and_, "!=": operator.ne, ">=": operator.ge,
+    ops = {"max": max, "min": min, "==": operator.eq, "/": operator.truediv, "<": operator.lt, "!": operator.not_, "&&": operator.and_, "!=": operator.ne, ">=": operator.ge,
            "-": operator.sub, "+": operator.add, "*": operator.mul, ">": operator.gt, "floor": math.floor,
            "select": lambda test, a, b: a if test else b, "clamp": lambda v, lo, hi: min(hi, max(lo, v))}
     return ops[expr["op"]](*(evaluate(arg, value) for arg in expr["args"]))
@@ -205,6 +205,16 @@ class MatchPanels(unittest.TestCase):
                         state[panel + "." + part + "Damage"] = damage
                         tint = fields[panel + "-icon_" + part + ".tint"]
                         self.assertEqual([evaluate(x, state) for x in tint], [*rgb, alpha])
+
+    def test_spectator_rows(self):
+        fields = {b["id"]: b["value"] for b in status_duel.document()["bindings"]}
+        for scale in (.5, 1, 1.3, 2):
+            state = {"hud.scale": scale}
+            versus = evaluate(fields["versusRow.top"], state) * 4.8
+            join = evaluate(fields["join.top"], state) * 4.8
+            self.assertAlmostEqual(join - versus, 20 * max(1, scale))
+            self.assertAlmostEqual(join + 20 * max(1, scale), 460)
+            self.assertGreaterEqual(versus, 380 - 1e-6)
 
     def test_duel_health(self):
         bindings = {b["id"]: b["value"] for b in status_duel.document()["bindings"]}
