@@ -40,6 +40,14 @@ static idVec4 RadarVehicleColorJK3MP( const idPlayer &view, const jkxMount &moun
 	return !gameLocal.IsTeamGame( ) || pilot->team == view.team ? colorGreen : colorRed;
 }
 
+static void PresentRadarJK3MP( idUserInterface &doc, bool brackets ) {
+	doc.SetStateBool( "vehicleView", brackets );
+	doc.StateChanged( gameLocal.realClientTime );
+	doc.Redraw( gameLocal.realClientTime );
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( false );
+}
+
 static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 	rvVehicle *ride = view.GetVehicleController( ).GetVehicle( );
 	if ( !ride || !ride->IsType( jkxMount::Type ) || !static_cast<jkxMount *>( ride )->Fighter( ) ) {
@@ -47,8 +55,8 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 	}
 	const renderView_t *camera = view.GetRenderView( );
 	idClip			   *clip   = gameLocal.GetEntityClipWorld( &view );
-	const idMaterial   *white  = declManager->FindMaterial( "_white" );
-	if ( !camera || camera->fov_x <= 0 || camera->fov_y <= 0 || !clip ) {
+	idUserInterface	   *doc	   = jkx::StatusDocument( jkx::STATUS_RADAR );
+	if ( !doc || !camera || camera->fov_x <= 0 || camera->fov_y <= 0 || !clip ) {
 		return;
 	}
 	const int  lock	 = ride->spawnArgs.GetInt( "rocketTarget", "-1" );
@@ -60,7 +68,8 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 	const int  side	 = !teams ? 0 : view.team == TEAM_MARINE ? 1 : view.team == TEAM_STROGG ? 2 : 0;
 	// SV_QsortEntityNumbers establishes slot order before CG_AddBracketedEnt.
 	// A replacement in a reused slot keeps that priority.
-	int count = 0;
+	int visible = 0;
+	int count	= 0;
 	for ( int slot = MAX_CLIENTS; slot < ENTITYNUM_MAX_NORMAL && count < jkx::bracketCapacityJK3MP; ++slot ) {
 		idEntity *ent = gameLocal.entities[ slot ];
 		if ( !ent || ent == ride || !ent->IsType( jkxMount::Type ) || ent->GetInstance( ) != view.GetInstance( ) ||
@@ -88,42 +97,35 @@ static void DrawVehicleBracketsJK3MP( idPlayer &view ) {
 		}
 		const float radius	 = mount.spawnArgs.GetFloat( "veh_g2radius" );
 		const float size	 = jkx::BracketSizeJK3MP( distance, radius > 0 ? radius : 64 );
-		const float length	 = Max( .5f, size * .1f );
-		const float x		 = screen.x - .5f * size;
-		const float y		 = screen.y - .5f * size;
 		const int	relation = jkx::BracketSideJK3MP( pilot != NULL, !teams || ( pilot && pilot->team == view.team ),
 													  mount.spawnArgs.GetInt( "teamowner" ), side );
-		renderSystem->SetColor( relation > 0 ? colorGreen : relation < 0 ? colorRed : colorWhite );
-		for ( int i = 0; i < 4; ++i ) {
-			renderSystem->DrawStretchPic( x + ( i & 1 ? size - length : 0 ), y + ( i & 2 ? size - 1 : 0 ), length, 1, 0,
-										  0, 1, 1, white );
-			renderSystem->DrawStretchPic( x + ( i & 1 ? size - 1 : 0 ), y + ( i & 2 ? size - length : 0 ), 1, length, 0,
-										  0, 1, 1, white );
-		}
+		doc->SetStateFloat( va( "bracket%d.x", visible ), screen.x );
+		doc->SetStateFloat( va( "bracket%d.y", visible ), screen.y );
+		doc->SetStateFloat( va( "bracket%d.size", visible ), size );
+		doc->SetStateInt( va( "bracket%d.side", visible ), relation );
+		++visible;
 	}
-	renderSystem->SetColor( colorWhite );
+	if ( visible ) {
+		doc->SetStateInt( "brackets", visible );
+		PresentRadarJK3MP( *doc, true );
+	}
 }
 
-// CG_DrawRotatePic2 pivots around the centre of a teammate's arrow.
-static void RadarArrowJK3MP( float x, float y, float side, float yaw, float scale, const idMaterial *arrow ) {
-	const float horizontal = scale * SCREEN_WIDTH * Max( 1, renderSystem->GetScreenHeight( ) ) /
-							 ( SCREEN_HEIGHT * float( Max( 1, renderSystem->GetScreenWidth( ) ) ) );
-	const float c		   = idMath::Cos( DEG2RAD( yaw ) );
-	const float s		   = idMath::Sin( DEG2RAD( yaw ) );
-	idDrawVert	vertices[ 4 ];
-	for ( int i = 0; i < 4; ++i ) {
-		const float u  = i == 1 || i == 2 ? 1 : 0;
-		const float v  = i >= 2 ? 1 : 0;
-		const float dx = side * ( u - .5f );
-		const float dy = side * ( v - .5f );
-		vertices[ i ].Clear( );
-		vertices[ i ].xyz.Set( SCREEN_WIDTH + ( x - SCREEN_WIDTH + c * dx - s * dy ) * horizontal,
-							   ( y + s * dx + c * dy ) * scale, 0 );
-		vertices[ i ].st.Set( u, v );
-		vertices[ i ].SetColor( 0xffffffff );
+static void BindRadarContactJK3MP( idUserInterface &doc, int &contacts, const char *icon, const idVec4 &color,
+								   float distance, const idVec3 &delta, const idMat3 &axes, float size ) {
+	// CG_AddRadarEnt reserves MAX_CLIENTS + 16 slots. Keep evaluating alarms
+	// independently of the visible contact list.
+	if ( contacts >= 32 + 16 ) {
+		return;
 	}
-	static const glIndex_t indices[] = { 3, 0, 2, 2, 0, 1 };
-	renderSystem->DrawStretchPic( vertices, indices, 4, 6, arrow, false );
+	doc.SetStateString( va( "contact%d.icon", contacts ), idStr( "q4-decl/" ) + icon );
+	doc.SetStateFloat( va( "contact%d.x", contacts ), -distance * ( delta * axes[ 1 ] ) );
+	doc.SetStateFloat( va( "contact%d.y", contacts ), -distance * ( delta * axes[ 0 ] ) );
+	doc.SetStateFloat( va( "contact%d.size", contacts ), size );
+	for ( int i = 0; i < 4; ++i ) {
+		doc.SetStateFloat( va( "contact%d.%c", contacts, "rgba"[ i ] ), color[ i ] );
+	}
+	++contacts;
 }
 
 static idStr RadarMaterialJK3MP( const char *path ) {
@@ -206,17 +208,16 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 	if ( !arrow || !declManager->FindMaterial( background, false ) ) {
 		return 0;
 	}
-	const float	 configured = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "radarrange" ) : 0;
-	const float	 range		= configured != 0 ? configured : 2500;
-	const float	 centerX	= SCREEN_WIDTH - 60;
-	const float	 centerY	= top / scale + 60;
-	const idMat3 axes		= idAngles( 0, view.viewAngles.yaw, 0 ).ToMat3( );
-	const idVec3 origin		= jkx::OutcastActorOrigin( view );
-	const bool	 siege		= jkx::SiegeJK3MP( );
-	renderSystem->SetColor4( 1, 1, 1, .6f );
-	jkxClassicHud::ClassicPic( centerX - 60, centerY - 60, 120, 120, background, false, false, true );
-	const rvVehicle *ride	   = view.GetVehicleController( ).GetVehicle( );
-	const jkxMount	*mountView = ride && ride->IsType( jkxMount::Type ) ? static_cast<const jkxMount *>( ride ) : NULL;
+	const float		 configured = gameLocal.world ? gameLocal.world->spawnArgs.GetFloat( "radarrange" ) : 0;
+	const float		 range		= configured != 0 ? configured : 2500;
+	const idMat3	 axes		= idAngles( 0, view.viewAngles.yaw, 0 ).ToMat3( );
+	const idVec3	 origin		= jkx::OutcastActorOrigin( view );
+	const bool		 siege		= jkx::SiegeJK3MP( );
+	idUserInterface *doc		= jkx::StatusDocument( jkx::STATUS_RADAR );
+	int				 contacts	= 0;
+	int				 mates		= 0;
+	const rvVehicle *ride		= view.GetVehicleController( ).GetVehicle( );
+	const jkxMount	*mountView	= ride && ride->IsType( jkxMount::Type ) ? static_cast<const jkxMount *>( ride ) : NULL;
 	// CG_DrawRadar reverses the sorted snapshot. The first dangerous rock
 	// owns the shared impact alarm, and players cover objective icons.
 	for ( int i = ENTITYNUM_MAX_NORMAL - 1; i >= MAX_CLIENTS; --i ) {
@@ -226,7 +227,7 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 		}
 		idVec4	   color = colorWhite;
 		idStr	   icon;
-		const bool vehicle = ent->IsType( jkxMount::Type );
+		const bool vehicle	= ent->IsType( jkxMount::Type );
 		const bool missile	= ent->IsType( idProjectile::Type );
 		bool	   targeted = false;
 		if ( mountView && ent->IsType( jkxPeriodicMover::Type ) ) {
@@ -239,10 +240,10 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 				if ( AsteroidRadarJK3MP( rock, *mountView, view, radius, actual, delta, color ) ) {
 					const float size	 = jkx::AsteroidIconJK3MP( radius );
 					const float distance = Min( actual / jkx::asteroidRangeJK3MP, 1.0f ) * 60.0f;
-					renderSystem->SetColor( color );
-					jkxClassicHud::ClassicPic( centerX - 4 - distance * ( delta * axes[ 1 ] ),
-											   centerY - 4 - distance * ( delta * axes[ 0 ] ), size, size,
-											   "jk3/hud/radar/asteroid", false, false, true );
+					if ( doc ) {
+						BindRadarContactJK3MP( *doc, contacts, "jk3/hud/radar/asteroid", color, distance, delta, axes,
+											   size );
+					}
 				}
 			}
 			continue;
@@ -307,11 +308,12 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 		const float base	 = targeted ? MissileRadarSizeJK3MP( view, delta, actual ) : missile ? 3.0f : 9.0f;
 		const float size	 = base * height;
 		const float distance = jkx::RadarDistanceJK3MP( actual, range, true );
-		renderSystem->SetColor( color );
-		// The four-pixel offset stays fixed even as altitude scales the icon.
-		jkxClassicHud::ClassicPic( centerX - 4 - distance * ( delta * axes[ 1 ] ),
-								   centerY - 4 - distance * ( delta * axes[ 0 ] ), size, size, icon, false, false,
-								   true );
+		if ( doc ) {
+			BindRadarContactJK3MP( *doc, contacts, icon, color, distance, delta, axes, size );
+		}
+	}
+	if ( !doc ) {
+		return 0;
 	}
 	for ( int i = Min( gameLocal.numClients, MAX_CLIENTS ) - 1; teams && i >= 0; --i ) {
 		idEntity *ent = gameLocal.entities[ i ];
@@ -331,12 +333,16 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 			continue;
 		}
 		const float pulse = jkx::RadarVoiceJK3MP( mate.spawnArgs.GetInt( "vChatTime" ), gameLocal.time );
-		renderSystem->SetColor4( pulse, 1, pulse, 1 );
-		RadarArrowJK3MP( centerX - distance * ( delta * axes[ 1 ] ), centerY - distance * ( delta * axes[ 0 ] ),
-						 ( 16 + 4 * pulse ) * height * 60 / 128, view.viewAngles.yaw - mate.viewAngles.yaw, scale,
-						 arrow );
+		doc->SetStateFloat( va( "mate%d.x", mates ), -distance * ( delta * axes[ 1 ] ) );
+		doc->SetStateFloat( va( "mate%d.y", mates ), -distance * ( delta * axes[ 0 ] ) );
+		doc->SetStateFloat( va( "mate%d.height", mates ), height );
+		doc->SetStateFloat( va( "mate%d.pulse", mates ), pulse );
+		doc->SetStateFloat( va( "mate%d.yaw", mates ), view.viewAngles.yaw - mate.viewAngles.yaw );
+		++mates;
 	}
-	renderSystem->SetColor( colorWhite );
-	RadarArrowJK3MP( centerX, centerY, 7.5f, 0, scale, arrow );
+	doc->SetStateInt( "contacts", contacts );
+	doc->SetStateInt( "mates", mates );
+	doc->SetStateFloat( "radarTop", top / scale );
+	PresentRadarJK3MP( *doc, false );
 	return top + 120 * scale;
 }

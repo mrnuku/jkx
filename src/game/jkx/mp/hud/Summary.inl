@@ -51,12 +51,9 @@ static bool DrawLeaderSummaryMP( const idPlayer &view, float &bottom ) {
 	const idStr title = va( "%s: %d", MatchLabelMP( "LEADER", academy ? "#str_91205197" : "#str_90000624" ),
 							gameLocal.mpGame.GetRankedPlayerScore( 0 ) );
 	bottom += 5;
-	MatchIconMP( icon, 575, bottom, 60 );
-	bottom += 60;
-	const float step = TextScaleMP( 15 );
-	jkxClassicMatchHud::Text( leader->GetUserInfo( )->GetString( "ui_name" ), 630, bottom + step * .5f, 180, colorWhite,
-							  1, true );
-	jkxClassicMatchHud::Text( title, 630, bottom + step * 1.5f, 180, colorWhite, 1, true );
-	bottom += 2 * step + 3;
+	if ( idUserInterface *doc =
+			 MatchOpponentMP( icon, bottom, leader->GetUserInfo( )->GetString( "ui_name" ), title, false, true ) )
+		PresentMatchMP( *doc );
+	bottom += 60 + 2 * TextScaleMP( 15 ) + 3;
 	return true;
 }

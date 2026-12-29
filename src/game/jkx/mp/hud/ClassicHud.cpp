@@ -89,9 +89,13 @@ void jkxMultiplayerPlayer::DrawPickupMP( ) const {
 	const float alpha = jkx::FadeColorMP( pickupBlendMP, 3000, gameLocal.time );
 	const char *icon  = jkx::PickupIconJK3MP( pickupIndexMP );
 	if ( icon && alpha > 0 ) {
-		renderSystem->SetColor4( 1, 1, 1, alpha );
-		jkxClassicHud::ClassicPic( 573, 300, 48, 48, va( "jk3/classic/%s", icon ) );
-		renderSystem->SetColor( colorWhite );
+		if ( idUserInterface *gui = jkx::StatusDocument( jkx::STATUS_POWERS ) ) {
+			gui->SetStateString( "phase", "pickup" );
+			gui->SetStateString( "pickupImage", va( "q4-decl/jk3/classic/%s", icon ) );
+			gui->SetStateFloat( "pickupAlpha", alpha );
+			gui->StateChanged( gameLocal.realClientTime );
+			gui->Redraw( gameLocal.realClientTime );
+		}
 	}
 }
 
@@ -113,62 +117,67 @@ idVec4 jkxClassicMatchHud::ColorForHealth( int health, int armor ) {
 static idCVar cg_lagometer( "cg_lagometer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							"Show network latency and packet loss" );
 
-static void DrawNetworkArtMP( bool graph, bool disconnected ) {
-	if ( !graph && !disconnected ) {
-		return;
-	}
-	const bool retained = cvarSystem->GetCVarBool( "ui_retained" );
-	if ( retained && !networkDocumentMP ) {
-		networkDocumentMP = uiManager->FindGui( "guis/hud/arena_network.rui", true, true );
-	}
-	const bool academy	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	const bool document = retained && networkDocumentMP;
-	renderSystem->SetColor( colorWhite );
-	for ( int i = 0; i < 2; ++i ) {
-		const char		 *key = i ? "net" : "lag";
-		const idMaterial *image =
-			( i ? disconnected : graph )
-				? declManager->FindMaterial( va( "%s/classic/%s", academy ? "jk3" : "jk2", key ), false )
-				: NULL;
-		if ( document ) {
-			networkDocumentMP->SetStateBool( key, image != NULL );
-			if ( image ) {
-				networkDocumentMP->SetStateString( i ? "netImage" : "lagImage", image->ImageName( ) );
-			}
-		} else if ( image ) {
-			renderSystem->DrawStretchPic( 592, i ? 432 : 336, 48, 48, 0, 0, 1, 1, image );
-		}
-	}
-	if ( document ) {
-		networkDocumentMP->StateChanged( gameLocal.realClientTime );
-		networkDocumentMP->Redraw( gameLocal.realClientTime );
-		renderSystem->SetUseUIViewportFor2D( false );
-		renderSystem->SetColor( colorWhite );
-	}
-}
-
-static void DrawLagometerMP( const jkx::lagometer_t &samples ) {
-	const idMaterial *white = declManager->FindMaterial( "_white" );
+static void DrawLagometerMP( idUserInterface &gui, const jkx::lagometer_t &samples ) {
 	// CG_DrawLagometer starts at ax + aw, even when the newest column clips.
 	// Raven uses separate time bases. A slow render frame must not erase intervening snapshots.
 	for ( unsigned i = 0; i < 48; ++i ) {
-		const float x	   = 640.0f - i;
-		const int	offset = samples.frames[ ( samples.frameHead - 1 - i ) % samples.count ];
-		if ( offset ) {
-			const float height = idMath::ClampFloat( 0, 16, idMath::Fabs( float( offset ) ) * ( 16.0f / 300 ) );
-			renderSystem->SetColor( offset > 0 ? colorYellow : colorBlue );
-			renderSystem->DrawStretchPic( x, offset > 0 ? 352 - height : 352, 1, height, 0, 0, 0, 0, white );
-		}
-	}
-	for ( unsigned i = 0; i < 48; ++i ) {
+		const int	   offset = samples.frames[ ( samples.frameHead - 1 - i ) % samples.count ];
 		const unsigned column = ( samples.snapshotHead - 1 - i ) % samples.count;
 		const int	   ping	  = samples.snapshots[ column ];
-		if ( ping ) {
-			const float height = ping < 0 ? 24 : idMath::ClampFloat( 0, 24, ping * ( 24.0f / 900 ) );
-			renderSystem->SetColor( ping < 0 ? colorRed : samples.rateDelayed[ column ] ? colorYellow : colorGreen );
-			renderSystem->DrawStretchPic( 640.0f - i, 384 - height, 1, height, 0, 0, 0, 0, white );
+		gui.SetStateFloat( va( "frame%d", i ), idMath::ClampFloat( -16, 16, offset * ( 16.0f / 300 ) ) );
+		gui.SetStateFloat( va( "ping%d", i ), ping < 0 ? -24.f : Min( 24.f, ping * ( 24.0f / 900 ) ) );
+		gui.SetStateBool( va( "delayed%d", i ), samples.rateDelayed[ column ] );
+	}
+}
+
+static void DrawNetworkArtMP( bool graph, bool lagged, const jkx::lagometer_t &samples, const idUserInterface &hud ) {
+	if ( !graph && !lagged ) {
+		return;
+	}
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool chart   = graph && samples.lastSequence >= 0;
+	const bool jack	   = lagged && jkx::DisconnectIconMP( gameLocal.time );
+	if ( chart || jack ) {
+		if ( !networkDocumentMP ) {
+			networkDocumentMP = uiManager->FindGui( "guis/hud/arena_network.rui", true, true );
+		}
+		if ( networkDocumentMP ) {
+			const char *title = academy ? "jk3" : "jk2";
+			networkDocumentMP->SetStateBool( "lag", chart );
+			networkDocumentMP->SetStateBool( "net", jack );
+			networkDocumentMP->SetStateString( "lagImage", va( "q4-decl/%s/classic/lag", title ) );
+			networkDocumentMP->SetStateString( "netImage", va( "q4-decl/%s/classic/net", title ) );
+			networkDocumentMP->StateChanged( gameLocal.realClientTime );
+			networkDocumentMP->Redraw( gameLocal.realClientTime );
 		}
 	}
+	if ( idUserInterface *gui = jkx::StatusDocument( jkx::STATUS_NETWORK ) ) {
+		gui->SetStateBool( "chart", chart );
+		gui->SetStateBool( "graph", graph );
+		gui->SetStateBool( "lagged", lagged );
+		if ( chart ) {
+			DrawLagometerMP( *gui, samples );
+		}
+		if ( graph ) {
+			gui->SetStateString( "figures",
+								 va( "%d ms   %d%%", hud.GetStateInt( "oq4_ping" ), hud.GetStateInt( "oq4_loss" ) ) );
+		}
+		if ( lagged ) {
+			const char *message = common->GetLocalizedString( "#str_981196" );
+			const char *cursor	= message;
+			while ( *cursor && static_cast<byte>( *cursor ) < 127 ) {
+				++cursor;
+			}
+			const int  columns = idStr::LengthWithoutEscapes( message );
+			const bool fixed   = !academy && !*cursor && columns > 0;
+			gui->SetStateBool( "fixed", fixed );
+			gui->SetStateFloat( "size", fixed ? Min( TextScaleMP( 16 ), 636.f / columns )
+											  : jkxClassicMatchHud::FontMetrics( "" ).y );
+		}
+		gui->StateChanged( gameLocal.realClientTime );
+		gui->Redraw( gameLocal.realClientTime );
+	}
+	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
 }
 
@@ -296,12 +305,12 @@ void jkxClassicMatchHud::ReticleColorMP( const idPlayer &view, const idEntity &t
 													: colorYellow;
 }
 
-void jkxClassicMatchHud::ReticleName( idUserInterface &status, const idStr &name, const idVec4 &tint ) {
-	// Keep Outcast's name colors in inline text runs. Academy has already
-	// stripped escapes to leave the label entirely in its team color.
+static void PublishNameRunsMP( idUserInterface &status, const char *prefix, const idStr &name,
+							   const idVec4 &tint = colorWhite, int limit = 16 ) {
+	const idStr key	 = prefix;
 	idVec4 text = tint;
 	int	   runs = 0;
-	for ( int i = 0; i < name.Length( ) && runs < 16; ) {
+	for ( int i = 0; i < name.Length( ) && runs < limit; ) {
 		idVec4	  ink;
 		bool	  reset	 = false;
 		const int escape = idStr::ColorEscapeLength( name.c_str( ) + i, &ink, &reset );
@@ -319,16 +328,35 @@ void jkxClassicMatchHud::ReticleName( idUserInterface &status, const idStr &name
 		while ( i < name.Length( ) && !idStr::ColorEscapeLength( name.c_str( ) + i ) ) {
 			++i;
 		}
-		status.SetStateString( va( "run%d", runs ), name.Mid( begin, i - begin ) );
-		status.SetStateFloat( va( "run%dR", runs ), text.x );
-		status.SetStateFloat( va( "run%dG", runs ), text.y );
-		status.SetStateFloat( va( "run%dB", runs ), text.z );
+		idStr part = name.Mid( begin, i - begin );
+		if ( runs + 1 == limit && i < name.Length( ) ) {
+			// A long server name may exceed the available inline colors.
+			// Keep the rest of the text in the final run.
+			idStr remaining = name.Mid( i, name.Length( ) - i );
+			remaining.RemoveColors( );
+			part += remaining;
+		}
+		status.SetStateString( va( "%srun%d", key.c_str( ), runs ), part );
+		status.SetStateFloat( va( "%srun%dR", key.c_str( ), runs ), text.x );
+		status.SetStateFloat( va( "%srun%dG", key.c_str( ), runs ), text.y );
+		status.SetStateFloat( va( "%srun%dB", key.c_str( ), runs ), text.z );
 		++runs;
 	}
+	if ( !key.IsEmpty( ) ) {
+		idStr plain = name;
+		plain.RemoveColors( );
+		status.SetStateString( key + "plain", plain );
+	}
+	status.SetStateFloat( key + "fade", tint.w );
+	status.SetStateInt( key + "runs", runs );
+}
+
+void jkxClassicMatchHud::ReticleName( idUserInterface &status, const idStr &name, const idVec4 &tint ) {
+	// Keep Outcast's name colors in inline text runs. Academy has already
+	// stripped escapes to leave the label entirely in its team color.
+	PublishNameRunsMP( status, "", name, tint );
 	const float scale = TextScaleMP( 1.f );
 	status.SetStateFloat( "nameScale", scale * Min( 1.f, 200.f / Max( 1.f, TextWidth( name ) ) ) );
-	status.SetStateFloat( "fade", tint.w );
-	status.SetStateInt( "runs", runs );
 }
 
 float jkxClassicMatchHud::DrawHealthBar( idUserInterface &status, const idPlayer &view, const idEntity &target ) {
@@ -452,7 +480,7 @@ void jkxClassicMatchHud::DrawBeforeZoomMP( idPlayer &view ) {
 static void DrawWarmupMP( int seconds ) {
 	const rvDuelGameState *duel = MatchDuelMP( );
 	if ( duel ) {
-		const idStr title = DuelTitleMP( *duel, false );
+		const idStr title = DuelTitleMP( *duel );
 		if ( !title.IsEmpty( ) ) {
 			MatchLineMP( title, 60, .6f );
 		}
@@ -499,31 +527,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const bool				lagged	= hud.GetStateBool( "IsLagged" );
 	const bool				graph	= cg_lagometer.GetBool( ) && !gameLocal.isServer;
 	const jkx::lagometer_t &samples = jkx::LagometerMP( );
-	DrawNetworkArtMP( graph && samples.lastSequence >= 0, lagged && jkx::DisconnectIconMP( gameLocal.time ) );
-	if ( graph ) {
-		if ( samples.lastSequence >= 0 ) {
-			DrawLagometerMP( samples );
-		}
-		// Keep connection figures beside the graph, clear of the leader portrait.
-		Text( va( "%d ms   %d%%", hud.GetStateInt( "oq4_ping" ), hud.GetStateInt( "oq4_loss" ) ), 586, 360, 130, cyan,
-			  1.f, true );
-	}
-	if ( lagged ) {
-		const char *message = common->GetLocalizedString( "#str_981196" );
-		const int	columns = idStr::LengthWithoutEscapes( message );
-		const char *cursor	= message;
-		while ( *cursor && static_cast<byte>( *cursor ) < 127 ) {
-			++cursor;
-		}
-		if ( MatchAcademyMP( ) || *cursor ) {
-			Proportional( message, 320, 100, 640, colorWhite, 1, true );
-		} else if ( columns > 0 ) {
-			const float size = Min( TextScaleMP( 16 ), 636.f / columns );
-			const float left = 320 - columns * size * .5f;
-			TeamTextMP( message, left + 2, 102, columns, size, size, colorBlack );
-			TeamTextMP( message, left, 100, columns, size, size, colorWhite );
-		}
-	}
+	DrawNetworkArtMP( graph, lagged, samples, hud );
 	const bool frozen = gameLocal.mpGame.IsGameplayFrozen( );
 	// CG_Draw2D paints the brackets underneath the upper-right stack.
 	// Holding Scores covers these layers later, but does not stop radar alarms.
@@ -692,6 +696,10 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 #include "Scoreboard.inl"
 
 void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int local, bool review, int scroll ) {
+	idUserInterface *status = jkx::StatusDocument( jkx::STATUS_SCORES );
+	if ( !status ) {
+		return;
+	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	const bool	teams	 = gameLocal.IsTeamGame( );
@@ -699,7 +707,7 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 	const bool	academy	 = MatchAcademyMP( );
 	const int	line	 = jkx::BoardHeightMP( count );
 	const int	capacity = jkx::BoardCapacityMP( count );
-	const float scale	 = line == 25 ? 1.f : .75f;
+	static_assert( jkx::BoardCapacityMP( 13 ) + 1 == 20 );
 	int			mine	 = -1;
 	int			rank	 = -1;
 	for ( int i = 0; i < count; ++i ) {
@@ -715,21 +723,20 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 			break;
 		}
 	}
-	BoardSummaryMP( rows, count, mine, rank, review );
-	const idMaterial *strip = declManager->FindMaterial(
-		academy ? "jk3/hud/player/menu_buttonback" : "jk2/hud/player/menu_buttonback", false );
-	if ( strip ) {
-		renderSystem->SetColor( colorWhite );
-		renderSystem->DrawStretchPic( 60, 81, 520, 40, 0, 0, 1, 1, strip );
-	}
-	BoardLabelMP( MatchLabelMP( "NAME", "#str_981203" ), 100, 86, 235 );
-	BoardLabelMP( duel ? MatchLabelMP( "W_L", "#str_981132" ) : MatchLabelMP( "SCORE", "#str_981195" ), 342, 86, 64 );
+	BoardSummaryMP( *status, rows, count, mine, rank, review );
+	status->SetStateBool( "academy", academy );
+	status->SetStateInt( "line", line );
+	status->SetStateInt( "rank", rank );
+	status->SetStateString( "headingName", MatchLabelMP( "NAME", "#str_981203" ) );
+	status->SetStateString( "score",
+							duel ? MatchLabelMP( "W_L", "#str_981132" ) : MatchLabelMP( "SCORE", "#str_981195" ) );
 	// Keep JKX's ping column. Academy's PC release disabled this column.
-	BoardLabelMP( MatchLabelMP( "PING", "#str_981204" ), 408, 86, 64 );
-	BoardLabelMP( MatchLabelMP( "TIME", "#str_981205" ), 474, 86, 66 );
-	const idMaterial *white	   = declManager->FindMaterial( "_white" );
-	int				  y		   = 118 + ( teams ? line / 2 : 0 );
-	int				  previous = -2;
+	status->SetStateString( "ping", MatchLabelMP( "PING", "#str_981204" ) );
+	status->SetStateString( "time", MatchLabelMP( "TIME", "#str_981205" ) );
+	status->SetStateString( "ready", MatchLabelMP( "READY", "#str_41711" ) );
+	int y		 = 118 + ( teams ? line / 2 : 0 );
+	int previous = -2;
+	int shown	 = 0;
 	for ( int i = 0; i <= capacity; ++i ) {
 		const int index = jkx::BoardIndexMP( i, scroll, capacity, mine );
 		if ( index < 0 || index >= count ) {
@@ -740,40 +747,35 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 		if ( jkx::BoardBreakMP( i, capacity, previous, group ) ) {
 			y += 16;
 		}
-		if ( previous != group ) {
-			if ( teams && group >= 0 && i < capacity ) {
-				int length = 1;
-				while ( i + length < capacity && index + length < count && rows[ index + length ].team == group ) {
-					++length;
-				}
-				// CG_DrawTeamBackground keeps the other two channels at 20%.
-				renderSystem->SetColor4( RedTeam( group ) ? 1 : .2f, .2f, RedTeam( group ) ? .2f : 1, .33f );
-				renderSystem->DrawStretchPic( 95, y - 8, 450, length * line + ( line == 25 ? 8 : 16 ), 0, 0, 1, 1,
-											  white );
+		const idStr key	   = va( "row%d_", i );
+		int			length = 0;
+		if ( previous != group && teams && group >= 0 && i < capacity ) {
+			length = 1;
+			while ( i + length < capacity && index + length < count && rows[ index + length ].team == group ) {
+				++length;
 			}
-			previous = group;
 		}
-		if ( index == mine ) {
-			renderSystem->SetColor4( rank == 0 ? 0 : .7f, rank == 0 || rank == 1 ? 0 : .7f,
-									 rank == 1 || rank == 2 ? 0 : .7f, .7f );
-			renderSystem->DrawStretchPic( 95, y + 2, 450, line, 0, 0, 1, 1, white );
-		}
-		BoardMarkerMP( row, y, scale );
-		BoardLabelMP( row.name, 100, y, 236, .9f * scale );
-		if ( row.ping < 0 && academy ) {
-			BoardLabelMP( "-", 342, y, 64, scale, true );
-			BoardLabelMP( "-", 408, y, 64, scale, true );
-			BoardLabelMP( "-", 474, y, 66, scale, true );
-		} else {
-			const char *score = duel ? ( row.losses < 0 ? va( "%d/-", row.wins ) : va( "%d/%d", row.wins, row.losses ) )
-								: row.spectator ? common->GetLocalizedString( "#str_981206" )
-												: va( "%d", row.score );
-			BoardLabelMP( score, 342, y, 64, scale, true );
-			BoardLabelMP( va( "%d", row.ping ), 408, y, 64, scale, true );
-			BoardLabelMP( va( "%d", row.minutes ), 474, y, 66, scale, true );
-		}
+		previous = group;
+		status->SetStateInt( key + "y", y );
+		status->SetStateInt( key + "teamRows", length );
+		status->SetStateBool( key + "red", RedTeam( group ) );
+		status->SetStateBool( key + "local", index == mine );
+		BoardMarkerMP( *status, key, row, y, line == 25 );
+		PublishNameRunsMP( *status, key, row.name );
+		const bool	connecting = row.ping < 0 && academy;
+		const char *score = connecting ? "-"
+							: duel ? ( row.losses < 0 ? va( "%d/-", row.wins ) : va( "%d/%d", row.wins, row.losses ) )
+							: row.spectator ? common->GetLocalizedString( "#str_981206" )
+											: va( "%d", row.score );
+		status->SetStateString( key + "score", score );
+		status->SetStateString( key + "ping", connecting ? "-" : va( "%d", row.ping ) );
+		status->SetStateString( key + "time", connecting ? "-" : va( "%d", row.minutes ) );
+		++shown;
 		y += line;
 	}
+	status->SetStateInt( "shown", shown );
 	renderSystem->SetColor( colorWhite );
+	status->StateChanged( gameLocal.realClientTime );
+	status->Redraw( gameLocal.realClientTime );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

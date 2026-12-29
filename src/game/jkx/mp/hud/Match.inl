@@ -55,18 +55,45 @@ static const idMaterial *MatchPortraitMP( const idPlayer &actor ) {
 	return *material ? declManager->FindMaterial( material, false ) : NULL;
 }
 
-static void MatchIconMP( const idMaterial *icon, float x, float y, float size ) {
-	if ( icon ) {
-		renderSystem->SetColor( colorWhite );
-		renderSystem->DrawStretchPic( x, y, size, size, 0, 0, 1, 1, icon );
+static idUserInterface *MatchPanelMP( const char *phase ) {
+	idUserInterface *doc = jkx::StatusDocument( jkx::STATUS_DUEL );
+	if ( doc ) {
+		doc->SetStateString( "phase", phase );
+		doc->SetStateBool( "academy", MatchAcademyMP( ) );
 	}
+	return doc;
+}
+
+static void PresentMatchMP( idUserInterface &doc ) {
+	doc.StateChanged( gameLocal.realClientTime );
+	doc.Redraw( gameLocal.realClientTime );
+}
+
+static void MatchIconMP( idUserInterface &doc, const char *key, const idMaterial *icon ) {
+	doc.SetStateString( key, icon ? va( "q4-decl/%s", icon->GetName( ) ) : "" );
+}
+
+static void MatchNameMP( idUserInterface &doc, const char *key, const char *text, float points, float width,
+						 int limit = 16, float scale = 1.f ) {
+	const idStr name = text;
+	PublishNameRunsMP( doc, key, name, colorWhite, limit );
+	doc.SetStateFloat( va( "%sScale", key ),
+					   TextScaleMP( scale ) *
+						   Min( 1.f, width / Max( 1.f, jkxClassicMatchHud::TextWidth( name, points * scale / 15 ) ) ) );
 }
 
 static void MatchLineMP( const char *text, float y, float scale = 1.f ) {
-	jkxClassicMatchHud::Text( text, 320, y + 10 * scale, 620, colorWhite, scale * 20 / 15 );
+	if ( idUserInterface *doc = MatchPanelMP( "announcement" ) ) {
+		MatchNameMP( *doc, "notice", text, 20, 620, 48, scale );
+
+		doc->SetStateFloat( "noticeY", y );
+
+		PresentMatchMP( *doc );
+	}
 }
 
-static void DrawDuelistHealthJK3MP( const idPlayer &actor, float x, float y, bool spectator ) {
+static void DrawDuelistHealthJK3MP( idUserInterface &doc, const char *key, const idPlayer &actor, bool spectator ) {
+	doc.SetStateFloat( key, -1 );
 	const idPlayer		  *viewer = gameLocal.GetLocalPlayer( );
 	const rvDuelGameState *duel	  = MatchDuelMP( );
 	if ( !viewer || !duel || actor.GetInstance( ) != viewer->GetInstance( ) ) {
@@ -82,27 +109,10 @@ static void DrawDuelistHealthJK3MP( const idPlayer &actor, float x, float y, boo
 	}
 	// CG_DrawHealthBarRough uses 100 as a fixed interface reference, even
 	// for a fresh spawn with bonus health. Outside PVS use the server pair.
-	const float		  ratio = jkx::DuelHealthRatioJK3MP( health );
-	const float		  fill	= 62 * ratio;
-	const float		  red	= .5f + .2f * ratio;
-	const idMaterial *white = declManager->FindMaterial( "_white" );
-	renderSystem->SetColor( colorWhite );
-	renderSystem->DrawStretchPic( x, y, 64, 1, 0, 0, 1, 1, white );
-	renderSystem->DrawStretchPic( x, y + 7, 64, 1, 0, 0, 1, 1, white );
-	renderSystem->DrawStretchPic( x, y + 1, 1, 6, 0, 0, 1, 1, white );
-	renderSystem->DrawStretchPic( x + 63, y + 1, 1, 6, 0, 0, 1, 1, white );
-	if ( fill > 0 ) {
-		renderSystem->SetColor4( red, 0, 0, .7f );
-		renderSystem->DrawStretchPic( x + 1, y + 1, fill, 6, 0, 0, 1, 1, white );
-	}
-	if ( fill < 62 ) {
-		renderSystem->SetColor4( red * .5f, 0, 0, .7f );
-		renderSystem->DrawStretchPic( x + 1 + fill, y + 1, 62 - fill, 6, 0, 0, 1, 1, white );
-	}
-	renderSystem->SetColor( colorWhite );
+	doc.SetStateFloat( key, jkx::DuelHealthRatioJK3MP( health ) );
 }
 
-static idStr DuelTitleMP( const rvDuelGameState &duel, bool icons ) {
+static idStr DuelTitleMP( const rvDuelGameState &duel, idUserInterface *doc = nullptr ) {
 	idPlayer *first	 = MatchPlayerMP( duel.GetContender( 0 ) );
 	idPlayer *second = MatchPlayerMP( duel.GetContender( 1 ) );
 	idPlayer *third	 = duel.PowerDuel( ) ? MatchPlayerMP( duel.GetContender( 2 ) ) : NULL;
@@ -110,25 +120,21 @@ static idStr DuelTitleMP( const rvDuelGameState &duel, bool icons ) {
 		return "";
 	}
 	const bool academy = MatchAcademyMP( );
-	if ( icons ) {
+	if ( doc ) {
 		const idMaterial *left	= MatchPortraitMP( *first );
 		const idMaterial *right = MatchPortraitMP( *second );
 		if ( academy || ( left && right ) ) {
-			MatchIconMP( left, academy ? 70 : 10, academy ? 368 : 384, 64 );
-			MatchIconMP( right, academy ? 516 : 566, academy ? 368 : 384, 64 );
+			MatchIconMP( *doc, "first", left );
+			MatchIconMP( *doc, "second", right );
 		}
 		if ( third ) {
-			MatchIconMP( MatchPortraitMP( *third ), 516, 480 - 64 * 2.8f, 64 );
+			MatchIconMP( *doc, "third", MatchPortraitMP( *third ) );
 		} else if ( academy && !duel.PowerDuel( ) ) {
-			DrawDuelistHealthJK3MP( *first, 70, 356, true );
-			// Raven's second bar kept its old coordinates after the PC
-			// portraits moved inward. Anchor both to the current portraits.
-			DrawDuelistHealthJK3MP( *second, 516, 356, true );
+			DrawDuelistHealthJK3MP( *doc, "leftHealth", *first, true );
+			DrawDuelistHealthJK3MP( *doc, "rightHealth", *second, true );
 			const int limit = gameLocal.serverInfo.GetInt( "si_fragLimit" );
-			jkxClassicMatchHud::FontLine( va( "%d/%d", gameLocal.mpGame.GetScore( first ), limit ), 90, 340,
-										  colorWhite );
-			jkxClassicMatchHud::FontLine( va( "%d/%d", gameLocal.mpGame.GetScore( second ), limit ), 536, 340,
-										  colorWhite );
+			doc->SetStateString( "leftScore", va( "%d/%d", gameLocal.mpGame.GetScore( first ), limit ) );
+			doc->SetStateString( "rightScore", va( "%d/%d", gameLocal.mpGame.GetScore( second ), limit ) );
 		}
 	}
 	idStr title = first->GetUserInfo( )->GetString( "ui_name" );
@@ -152,25 +158,52 @@ static void DrawFollowMP( const idPlayer &view, idUserInterface &hud ) {
 		const char			 *key  = role == jkx::duelTeam_t::LONE	   ? "FOLLOWINGLONE"
 									 : role == jkx::duelTeam_t::DOUBLE ? "FOLLOWINGDOUBLE"
 																	   : "FOLLOWING";
-		jkxClassicMatchHud::Proportional( MatchLabelMP( key, "#str_981135" ), 320, 60, 620, colorWhite, 1, true );
-		jkxClassicMatchHud::Proportional( hud.GetStateString( "oq4_follow_name" ), 320, 80, 620, colorWhite, 2, true );
+		if ( idUserInterface *doc = MatchPanelMP( "following" ) ) {
+			doc->SetStateString( "role", MatchLabelMP( key, "#str_981135" ) );
+			MatchNameMP( *doc, "followed", hud.GetStateString( "oq4_follow_name" ), 40, 620 );
+			PresentMatchMP( *doc );
+		}
 	}
 }
 
 void jkxClassicMatchHud::DrawFreeSpectatorMP( ) {
+	idUserInterface *doc = MatchPanelMP( "spectator" );
+	if ( !doc )
+		return;
+	for ( const char *key : { "first", "second", "third", "leftScore", "rightScore" } )
+		doc->SetStateString( key, "" );
+	doc->SetStateFloat( "leftHealth", -1 );
+	doc->SetStateFloat( "rightHealth", -1 );
 	const rvDuelGameState *duel	   = MatchDuelMP( );
 	const bool			   academy = MatchAcademyMP( );
-	const idStr			   title   = duel ? DuelTitleMP( *duel, true ) : idStr( "" );
-	Proportional( title.IsEmpty( ) ? MatchLabelMP( "SPECTATOR", "#str_981206" ) : title.c_str( ), 320,
-				  academy && title.IsEmpty( ) ? 400 : 420, 620, colorWhite, 1, true );
-	if ( duel ) {
-		Proportional( MatchLabelMP( "WAITING_TO_PLAY", "#str_981133" ), 320, academy ? 50 : 440, 620, colorWhite, 1,
-					  true );
-	} else {
-		Proportional( MatchLabelMP( academy && gameLocal.IsTeamGame( ) ? "SPEC_TEAMJOIN" : "SPEC_CHOOSEJOIN",
-									academy ? "#str_91205168" : "#str_981206" ),
-					  320, academy ? 420 : 440, 620, colorWhite, 1, true );
+	const idStr			   title   = duel ? DuelTitleMP( *duel, doc ) : idStr( "" );
+	doc->SetStateBool( "alone", title.IsEmpty( ) );
+	doc->SetStateBool( "duel", duel != nullptr );
+	MatchNameMP( *doc, "versus", title.IsEmpty( ) ? MatchLabelMP( "SPECTATOR", "#str_981206" ) : title.c_str( ), 20,
+				 620, 48 );
+	doc->SetStateString( "join",
+						 duel ? MatchLabelMP( "WAITING_TO_PLAY", "#str_981133" )
+							  : MatchLabelMP( academy && gameLocal.IsTeamGame( ) ? "SPEC_TEAMJOIN" : "SPEC_CHOOSEJOIN",
+											  academy ? "#str_91205168" : "#str_981206" ) );
+	PresentMatchMP( *doc );
+}
+
+static idUserInterface *MatchOpponentMP( const idMaterial *icon, float top, const char *name, const char *label,
+										 bool saber = false, bool leader = false ) {
+	idUserInterface *doc = MatchPanelMP( "opposing" );
+	if ( doc ) {
+		const idStr text	 = name;
+		const idStr standing = label;
+		MatchIconMP( *doc, "portrait", icon );
+		doc->SetStateBool( "saber", saber );
+		doc->SetStateFloat( "top", top );
+		doc->SetStateFloat( "step", leader ? TextScaleMP( 15 ) : 15 );
+		doc->SetStateString( "standing", standing );
+		doc->SetStateString( "score", "" );
+		doc->SetStateFloat( "health", -1 );
+		MatchNameMP( *doc, "rival", text, 15, leader ? 180 : 155 );
 	}
+	return doc;
 }
 
 static bool DrawDuelOpponentMP( const idPlayer &view, float &bottom ) {
@@ -186,11 +219,11 @@ static bool DrawDuelOpponentMP( const idPlayer &view, float &bottom ) {
 	idPlayer  *other  = master ? jkx::FindMasterMP( view.GetInstance( ) ) : MatchPlayerMP( slot );
 	if ( master && !other ) {
 		const char *image = MatchAcademyMP( ) ? "jk3/classic/w_icon_lightsaber" : "textures/jk2/saber_icon";
-		MatchIconMP( declManager->FindMaterial( image, false ), 568, bottom + 5, 60 );
-		bottom += 65;
-		jkxClassicMatchHud::Text( MatchLabelMP( "GET_SABER", MatchAcademyMP( ) ? "#str_91205202" : "#str_90000629" ),
-								  630, bottom + 8, 155, colorWhite, 1, true );
-		bottom += 18;
+		if ( idUserInterface *doc = MatchOpponentMP(
+				 declManager->FindMaterial( image, false ), bottom + 5,
+				 MatchLabelMP( "GET_SABER", MatchAcademyMP( ) ? "#str_91205202" : "#str_90000629" ), "", true ) )
+			PresentMatchMP( *doc );
+		bottom += 83;
 		return true;
 	}
 	if ( !other || other->GetInstance( ) != view.GetInstance( ) ||
@@ -202,23 +235,20 @@ static bool DrawDuelOpponentMP( const idPlayer &view, float &bottom ) {
 	if ( !icon && !MatchAcademyMP( ) ) {
 		return false;
 	}
-	bottom += 5;
-	MatchIconMP( icon, 575, bottom, 60 );
-	bottom += 60;
-	jkxClassicMatchHud::Text( other->GetUserInfo( )->GetString( "ui_name" ), 630, bottom + 8, 155, colorWhite, 1,
-							  true );
 	const char *label = master ? MatchLabelMP( "MASTERY7", MatchAcademyMP( ) ? "#str_91205161" : "#str_90000588" )
 							   : MatchLabelMP( "DUELING", "#str_981134" );
-	jkxClassicMatchHud::Text( label, 630, bottom + 23, 155, colorWhite, 1, true );
-	bottom += 32;
+	idUserInterface *doc   = MatchOpponentMP( icon, bottom + 5, other->GetUserInfo( )->GetString( "ui_name" ), label );
+	bottom += 97;
 	if ( MatchAcademyMP( ) && duel ) {
-		jkxClassicMatchHud::Text( va( "%d/%d", gameLocal.mpGame.GetScore( other->entityNumber ),
-									  gameLocal.serverInfo.GetInt( "si_fragLimit" ) ),
-								  630, bottom + 7, 120, colorWhite, .93f, true );
 		bottom += 15;
-		if ( slot == duel->GetContender( 0 ) || slot == duel->GetContender( 1 ) ) {
-			DrawDuelistHealthJK3MP( *other, 575, bottom, false );
+		if ( doc ) {
+			doc->SetStateString( "score", va( "%d/%d", gameLocal.mpGame.GetScore( other->entityNumber ),
+											  gameLocal.serverInfo.GetInt( "si_fragLimit" ) ) );
+			if ( slot == duel->GetContender( 0 ) || slot == duel->GetContender( 1 ) )
+				DrawDuelistHealthJK3MP( *doc, "health", *other, false );
 		}
 	}
+	if ( doc )
+		PresentMatchMP( *doc );
 	return true;
 }

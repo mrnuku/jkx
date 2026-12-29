@@ -2,11 +2,6 @@
 #include "../../jk3mp/SiegeClass.h"
 #include "../ScoreFeedback.h"
 
-static void BoardLabelMP( const char *text, int x, int y, int width, float scale = 1.f, bool smallFont = false ) {
-	// CG_Text_Paint maps ITEM_TEXTSTYLE_OUTLINED to a single drop shadow.
-	jkxClassicMatchHud::Proportional( text, x, y, width, colorWhite, scale, false, smallFont, true );
-}
-
 static idStr BoardPlaceMP( const jkxScoreRow *rows, int count, int rank ) {
 	const char *suffixes[] = { "NUMBER_TH", "NUMBER_ST", "NUMBER_ND", "NUMBER_RD" };
 	idStr		place;
@@ -24,14 +19,15 @@ static idStr BoardPlaceMP( const jkxScoreRow *rows, int count, int rank ) {
 	return place;
 }
 
-static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int rank, bool review ) {
+static void BoardSummaryMP( idUserInterface &status, const jkxScoreRow *rows, int count, int mine, int rank,
+							bool review ) {
 	const bool			   academy = MatchAcademyMP( );
 	const rvDuelGameState *duel	   = review ? MatchDuelMP( ) : NULL;
 	idPlayer			  *winner  = duel ? duel->ReviewWinnerMP( ) : NULL;
 	const idPlayer		  *viewer  = mine >= 0 && !rows[ mine ].spectator ? MatchPlayerMP( rows[ mine ].client ) : NULL;
 	idPlayer			  *killer  = viewer && viewer->health <= 0 ? viewer->lastKiller.GetEntity( ) : NULL;
 	const bool			   killed  = killer && killer != viewer && killer->GetInstance( ) == viewer->GetInstance( );
-	idStr				   title   = duel && !winner ? DuelTitleMP( *duel, false ) : idStr( "" );
+	idStr					  title	  = duel && !winner ? DuelTitleMP( *duel ) : idStr( "" );
 	const jkx::boardTitleMP_t line = jkx::BoardTitleMP( academy, review, winner != NULL, !title.IsEmpty( ), killed );
 	if ( line == jkx::boardTitleMP_t::WINNER ) {
 		title = winner->GetUserInfo( )->GetString( "ui_name" );
@@ -44,27 +40,30 @@ static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int ra
 	} else if ( line == jkx::boardTitleMP_t::DEFAULT ) {
 		title = review ? common->GetLocalizedString( "#str_981207" ) : gameLocal.serverInfo.GetString( "si_name" );
 	}
+	status.SetStateInt( "titleruns", 0 );
+	status.SetStateString( "summary", "" );
 	if ( !title.IsEmpty( ) ) {
 		title.RemoveEscapes( S_ESCAPE_ICON | S_ESCAPE_COMMAND );
-		jkxClassicMatchHud::Proportional( title, 320, 40, 620, colorWhite, 1, true, false, true );
+		PublishNameRunsMP( status, "title", title );
 	}
 	if ( gameLocal.IsTeamGame( ) ) {
 		if ( jkx::SiegeJK3MP( ) ) {
 			// Siege rounds announce a winner, never the running frag lead.
 			const int winner = cvarSystem->GetCVarInteger( "g_siegeWinTeam" );
 			if ( winner == 1 || winner == 2 ) {
-				MatchLineMP( MatchLabelMP( winner == 1 ? "SIEGETEAM1WIN" : "SIEGETEAM2WIN", "#str_981207" ), 60 );
+				status.SetStateString( "summary",
+									   MatchLabelMP( winner == 1 ? "SIEGETEAM1WIN" : "SIEGETEAM2WIN", "#str_981207" ) );
 			}
 			return;
 		}
 		const int red  = gameLocal.mpGame.GetScoreForTeam( TEAM_MARINE );
 		const int blue = gameLocal.mpGame.GetScoreForTeam( TEAM_STROGG );
 		if ( red == blue ) {
-			MatchLineMP( va( "%s %d", MatchLabelMP( "TIEDAT", "#str_981138" ), red ), 60 );
+			status.SetStateString( "summary", va( "%s %d", MatchLabelMP( "TIEDAT", "#str_981138" ), red ) );
 		} else {
 			const char *lead =
 				red > blue ? MatchLabelMP( "RED_LEADS", "#str_981136" ) : MatchLabelMP( "BLUE_LEADS", "#str_981137" );
-			MatchLineMP( va( "%s %d / %d", lead, Max( red, blue ), Min( red, blue ) ), 60 );
+			status.SetStateString( "summary", va( "%s %d / %d", lead, Max( red, blue ), Min( red, blue ) ) );
 		}
 	} else if ( rank >= 0 && !rvDuelGameState::PowerDuel( ) ) {
 		const char *place = MatchLabelMP( "PLACE", "" );
@@ -72,12 +71,11 @@ static void BoardSummaryMP( const jkxScoreRow *rows, int count, int mine, int ra
 		const char *with  = MatchLabelMP( "WITH", "" );
 		if ( *place && *of && *with ) {
 			const idStr standing = BoardPlaceMP( rows, count, rank );
-			MatchLineMP( va( "%s %s (%s %d) %s %d", standing.c_str( ), place, of, count, with, rows[ mine ].score ),
-						 60 );
+			status.SetStateString(
+				"summary", va( "%s %s (%s %d) %s %d", standing.c_str( ), place, of, count, with, rows[ mine ].score ) );
 		} else {
-			MatchLineMP(
-				va( "%d/%d   %s %d", rank + 1, count, common->GetLocalizedString( "#str_981195" ), rows[ mine ].score ),
-				60 );
+			status.SetStateString( "summary", va( "%d/%d   %s %d", rank + 1, count,
+												  common->GetLocalizedString( "#str_981195" ), rows[ mine ].score ) );
 		}
 	}
 }
@@ -120,20 +118,20 @@ static const idMaterial *BoardClassIconJK3MP( const jkxScoreRow &row ) {
 	return *icon ? declManager->FindMaterial( icon, false ) : NULL;
 }
 
-static void BoardMarkerMP( const jkxScoreRow &row, int y, float scale ) {
+static void BoardMarkerMP( idUserInterface &status, const idStr &key, const jkxScoreRow &row, int y, bool large ) {
+	const idMaterial *image	  = nullptr;
+	bool			  neutral = false;
+	float			  side	  = jkx::FlagSideMP( MatchAcademyMP( ), large );
 	const int flag = row.powerups & ( jkx::SCORE_NEUTRAL_FLAG | jkx::SCORE_RED_FLAG | jkx::SCORE_BLUE_FLAG );
 	if ( flag && cg_drawIcons.GetBool( ) ) {
-		const float side = jkx::FlagSideMP( MatchAcademyMP( ), scale == 1.f );
+		// Animated flags remain native model views. The retained row owns
+		// neutral flags and the two flat fallbacks if the model is absent.
 		if ( !DrawFlagModelMP( flag, y, side ) ) {
-			if ( flag & jkx::SCORE_NEUTRAL_FLAG ) {
-				const idMaterial *white = declManager->FindMaterial( "_white" );
-				renderSystem->SetColor( colorWhite );
-				renderSystem->DrawStretchPic( 81, y + 3, 2, 13, 0, 0, 1, 1, white );
-				renderSystem->DrawStretchPic( 83, y + 3, 9, 6, 0, 0, 1, 1, white );
-			} else {
-				const char *image = va( "%s/classic/mpi_%sflag", MatchAcademyMP( ) ? "jk3" : "jk2",
-										flag & jkx::SCORE_RED_FLAG ? "r" : "b" );
-				MatchIconMP( declManager->FindMaterial( image, false ), jkx::FLAG_X_MP, y, side );
+			neutral = ( flag & jkx::SCORE_NEUTRAL_FLAG ) != 0;
+			if ( !neutral ) {
+				image = declManager->FindMaterial( va( "%s/classic/mpi_%sflag", MatchAcademyMP( ) ? "jk3" : "jk2",
+													   flag & jkx::SCORE_RED_FLAG ? "r" : "b" ),
+												   false );
 			}
 		}
 	} else if ( rvDuelGameState::PowerDuel( ) ) {
@@ -145,14 +143,15 @@ static void BoardMarkerMP( const jkxScoreRow &row, int y, float scale ) {
 				const char *icon =
 					role == jkx::duelTeam_t::LONE ? "jk3/classic/pduel_icon_lone" : "jk3/classic/pduel_icon_double";
 				// OpenJK fits role badges to the same column and row as carried flags.
-				MatchIconMP( declManager->FindMaterial( icon, false ), jkx::FLAG_X_MP, y,
-							 jkx::FlagSideMP( true, scale == 1.f ) );
+				image = declManager->FindMaterial( icon, false );
 			}
 		}
 	} else if ( jkx::SiegeJK3MP( ) ) {
-		MatchIconMP( BoardClassIconJK3MP( row ), jkx::FLAG_X_MP, y, scale == 1.f ? 24 : 12 );
+		image = BoardClassIconJK3MP( row );
+		side  = large ? 24 : 12;
 	}
-	if ( row.reviewReady ) {
-		BoardLabelMP( MatchLabelMP( "READY", "#str_41711" ), MatchAcademyMP( ) ? 51 : 36, y + 2, 47, .7f * scale );
-	}
+	status.SetStateBool( key + "neutral", neutral );
+	status.SetStateBool( key + "ready", row.reviewReady );
+	status.SetStateFloat( key + "size", side );
+	status.SetStateString( key + "image", image ? va( "q4-decl/%s", image->GetName( ) ) : "" );
 }

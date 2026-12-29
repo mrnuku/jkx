@@ -27,25 +27,39 @@ static void DrawActivePowersMP( const jkxMultiplayerPlayer &view, bool academy )
 	// Academy's release left the holocron call disabled. OpenJK restores
 	// it alongside the mode, using the same snapshot mask as Outcast.
 	const int held	 = view.HolocronsMP( );
-	int		  column = 0;
-	int		  row	 = 0;
-	renderSystem->SetColor( colorWhite );
+	if ( !held && !active && state.enhancement.rageRecovery <= now ) {
+		return;
+	}
+	idUserInterface *gui = StatusDocument( STATUS_POWERS );
+	if ( !gui ) {
+		return;
+	}
+	gui->SetStateString( "phase", "force" );
+	int	 column		= 0;
+	int	 row		= 0;
+	auto activeIcon = [ & ]( const char *icon ) {
+		gui->SetStateString( va( "active%d", row ), va( "q4-decl/%s/classic/f_icon_%s", title, icon ) );
+		gui->SetStateInt( va( "activeX%d", row ), powerIcons::ActiveX( academy, row ) );
+		++row;
+	};
 	for ( int power : powerIcons::sorted ) {
 		if ( held & ( 1 << power ) ) {
-			jkxClassicHud::ClassicPic( powerIcons::ColumnX( column ), powerIcons::ColumnY( column ), 40, 40,
-									   va( "%s/classic/f_icon_%s", title, ForceIcon( power ) ), false, false, true );
+			gui->SetStateString( va( "held%d", column ),
+								 va( "q4-decl/%s/classic/f_icon_%s", title, ForceIcon( power ) ) );
 			++column;
 		}
 		if ( ( active & ( 1 << power ) ) && powerIcons::Duration( power ) ) {
-			jkxClassicHud::ClassicPic( powerIcons::ActiveX( academy, row ), powerIcons::ActiveY( academy ), 40, 40,
-									   va( "%s/classic/f_icon_%s", title, ForceIcon( power ) ) );
-			++row;
+			activeIcon( ForceIcon( power ) );
 		}
 	}
 	if ( state.enhancement.rageRecovery > now ) {
-		jkxClassicHud::ClassicPic( powerIcons::ActiveX( academy, row ), powerIcons::ActiveY( academy ), 40, 40,
-								   va( "%s/classic/f_icon_ragerec", title ) );
+		activeIcon( "ragerec" );
 	}
+	gui->SetStateInt( "heldCount", column );
+	gui->SetStateInt( "activeCount", row );
+	gui->SetStateInt( "activeY", powerIcons::ActiveY( academy ) );
+	gui->StateChanged( gameLocal.realClientTime );
+	gui->Redraw( gameLocal.realClientTime );
 }
 
 struct powerupIconsMP_t {
@@ -66,31 +80,32 @@ struct powerupIconsMP_t {
 };
 
 static int DrawPowerupIconsMP( const jkxMultiplayerPlayer &view, bool academy, float bottom, float scale ) {
-	const powerupIconsMP_t	 items( view );
-	const float				 x		 = 640.f - 64.f * 1.1f;
-	const float				 aspect	 = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
-									   ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
-	float					 y		 = bottom / scale + 16.f;
+	const powerupIconsMP_t items( view );
+	if ( !items.mask ) {
+		return 0;
+	}
+	idUserInterface *gui = StatusDocument( STATUS_POWERS );
+	if ( !gui ) {
+		return items.mask;
+	}
+	gui->SetStateString( "phase", "items" );
+	gui->SetStateFloat( "stackTop", bottom / scale + 16.f );
+	int row = 0;
 	for ( int i = 0; i < powerIcons::pickupCount; ++i ) {
 		if ( !( items.mask & ( 1 << i ) ) ) {
 			continue;
 		}
-		renderSystem->SetColor( colorWhite );
 		const bool capture = i < 2 && jkx::CaptureYsalamiriMP( );
-		jkxClassicHud::ClassicPic(
-			x, y, 64, 64,
-			va( "%s/classic/mpi_%s%s", academy ? "jk3" : "jk2", powerIcons::pickups[ i ], capture ? "_ys" : "" ), false,
-			false, true );
-		y += 64;
+		const char *image	= va( "q4-decl/%s/classic/mpi_%s%s", academy ? "jk3" : "jk2", powerIcons::pickups[ i ],
+								  capture ? "_ys" : "" );
+		gui->SetStateString( va( "item%d", row ), image );
 		const int seconds = items.seconds[ i ];
-		if ( i >= 2 && seconds >= 0 ) {
-			// Both UI_DrawProportionalString implementations select the medium
-			// face for UI_BIGFONT and take y as the top of the shadowed label.
-			jkxClassicMatchHud::Proportional( va( "%d", seconds ), 640.f + ( x + 32.f - 640.f ) * scale * aspect,
-											  ( y - 8 ) * scale, 64 * scale, colorWhite, 1, true, false, true );
-		}
-		y += 64 / 3;
+		gui->SetStateString( va( "seconds%d", row ), i >= 2 && seconds >= 0 ? va( "%d", seconds ) : "" );
+		++row;
 	}
+	gui->SetStateInt( "itemCount", row );
+	gui->StateChanged( gameLocal.realClientTime );
+	gui->Redraw( gameLocal.realClientTime );
 	return items.mask;
 }
 } // namespace jkx

@@ -7,7 +7,7 @@ static bool DrawSiegeClockJK3MP( const idPlayer &viewer, float top ) {
 		return false;
 	}
 	// CG_DrawSiegeDeathTimer paints the same frame and covers the round
-	// clock. Resolve that precedence before submitting the HUD primitives.
+	// clock. Resolve that precedence before updating the shared clock.
 	const int	  wave = gameLocal.mpGame.SiegeReinforcementJK3MP( viewer );
 	const idDict *map  = wave < 0 ? MultiplayerResolveMapDecl( gameLocal.serverInfo.GetString( "si_map" ) ) : NULL;
 	if ( wave < 0 && !map ) {
@@ -35,17 +35,26 @@ static bool DrawSiegeClockJK3MP( const idPlayer &viewer, float top ) {
 		const bool		timedViewer = member && !member->spectating && member->team == timed;
 		color						= timedViewer ? idVec4( .835f, .015f, .015f, 1 ) : idVec4( 0, .613f, .097f, 1 );
 	}
-	const idVec4 rect	= layout->GetVec4( "mp_timer_frame" );
-	const float	 offset = Max( 0.f, top - rect.y );
-	const char	*image	= layout->GetString( "pic_mp_timer_frame" );
-	if ( *image ) {
-		renderSystem->SetColor( layout->GetVec4( "color_mp_timer_frame", "1 1 1 1" ) );
-		renderSystem->DrawStretchPic( rect.x, rect.y + offset, rect.z, rect.w, 0, 0, 1, 1,
-									  declManager->FindMaterial( image ) );
-		renderSystem->SetColor( colorWhite );
+	idUserInterface *doc = jkx::StatusDocument( jkx::STATUS_SIEGE );
+	if ( !doc ) {
+		return false;
 	}
-	const idVec4 text = layout->GetVec4( wave < 0 ? "mp_timer_timer" : "mp_timer_deathtimer" );
-	jkxClassicMatchHud::Proportional( va( "%d:%02d", seconds / 60, seconds % 60 ), text.x, text.y + offset, text.z,
-									  color, 1.f, false, true, true );
+	const idVec4 frame		= layout->GetVec4( "mp_timer_frame" );
+	const idVec4 frameColor = layout->GetVec4( "color_mp_timer_frame", "1 1 1 1" );
+	const idVec4 text		= layout->GetVec4( wave < 0 ? "mp_timer_timer" : "mp_timer_deathtimer" );
+	const char	*image		= layout->GetString( "pic_mp_timer_frame" );
+	doc->SetStateString( "frame", *image ? va( "q4-decl/%s", image ) : "" );
+	doc->SetStateString( "timer", va( "%d:%02d", seconds / 60, seconds % 60 ) );
+	doc->SetStateFloat( "stack", top );
+	for ( int i = 0; i < 4; ++i ) {
+		doc->SetStateFloat( va( "frame.%c", "xywh"[ i ] ), frame[ i ] );
+		doc->SetStateFloat( va( "frame.%c", "rgba"[ i ] ), frameColor[ i ] );
+		doc->SetStateFloat( va( "timer.%c", "xywh"[ i ] ), text[ i ] );
+		doc->SetStateFloat( va( "timer.%c", "rgba"[ i ] ), color[ i ] );
+	}
+	doc->StateChanged( gameLocal.realClientTime );
+	doc->Redraw( gameLocal.realClientTime );
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( false );
 	return true;
 }
