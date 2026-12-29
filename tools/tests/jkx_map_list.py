@@ -92,10 +92,10 @@ class MapListTest(unittest.TestCase):
         academy = [r for r in rows.values() if r.name.startswith("jk3/") and not r.derived]
         self.assertEqual(sum(r.modes == "sp" for r in academy), 34)
         self.assertEqual(sum(r.modes != "sp" for r in academy), 23)
-        for name in ("jk2/kejim_base", "jk2/ffa_deathstar", "jk2/duel_carbon", "jk3/t3_rift", "jk3/ctf2"):
-            self.assertEqual(rows[name].status, "development")
-        for name in ("jk2/cairn_dock1", "jk2/doom_comm", "jk2/doom_detention", "jk2/doom_shields",
-                     "jk3/kor2", "jk3/duel8", "jk3/ffa2", "jk3/siege_desert"):
+        retail = [r for r in rows.values() if not r.derived]
+        self.assertEqual(sum(r.status == "experimental" for r in retail), 98)
+        self.assertFalse(any(r.status == "development" for r in retail))
+        for name in ("jk2/yavin_courtyard", "jk2/yavin_temple", "jk2/yavin_trial", "jk3/t1_sour"):
             self.assertEqual(rows[name].status, "experimental")
         self.assertEqual(rows["jk2/kejim_base"].profile, "base")
         self.assertEqual(rows["jk3/academy1"].profile, "academy1")
@@ -115,20 +115,19 @@ class MapListTest(unittest.TestCase):
             evidence, staged = Path(work) / "evidence", Path(work) / "staged"
             for root in (evidence, staged):
                 (root / "jk2").mkdir(parents=True)
-            with self.assertRaisesRegex(ValueError, "No leak pointfiles"):
-                jkx_catalog.check_leaks(self.text, evidence, staged)
+            self.assertEqual(jkx_catalog.check_leaks(self.text, evidence, staged), [])
+            sample = "\n".join(line.replace('"experimental"', '"development"')
+                               if '"jk2/kejim_base"' in line else line for line in self.text.splitlines())
+            with self.assertRaisesRegex(ValueError, "Missing development pointfiles"):
+                jkx_catalog.check_leaks(sample, evidence, staged)
             name = "jk2/kejim_base.lin"
             (evidence / name).write_bytes(b"0 1 2\n")
             for content in (None, b"", b"0 1 3\n"):
                 if content is not None:
                     (staged / name).write_bytes(content)
                 with self.assertRaisesRegex(ValueError, "pointfile"):
-                    jkx_catalog.check_leaks(self.text, evidence, staged)
+                    jkx_catalog.check_leaks(sample, evidence, staged)
             (staged / name).write_bytes(b"0 1 2\n")
-            with self.assertRaisesRegex(ValueError, "Missing development pointfiles"):
-                jkx_catalog.check_leaks(self.text, evidence, staged)
-            sample = "\n".join(line for line in self.text.splitlines()
-                               if '"development"' not in line or '"jk2/kejim_base"' in line)
             self.assertEqual(jkx_catalog.check_leaks(sample, evidence, staged), [staged / name])
             stale = staged / "jk2/artus_mine.lin"
             stale.write_bytes(b"0 1 2\n")
@@ -139,11 +138,10 @@ class MapListTest(unittest.TestCase):
                 for root in (evidence, staged):
                     (root / "jk2" / (stem + ".lin")).write_bytes(b"0 1 2\n")
                 with self.assertRaisesRegex(ValueError, f"jk2/{stem} is "):
-                    jkx_catalog.check_leaks(self.text, evidence, staged)
+                    jkx_catalog.check_leaks(sample, evidence, staged)
 
     def test_reject_unsupported_release_entries(self):
         for old, new in (
-            ('"development"', '"playable"'),
             ('"experimental"', '"playable"'),
             ('"sp"', '"sp,ffa"'),
             ('"maps/pit.bsp"', '"maps/other.bsp"'),

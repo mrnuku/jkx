@@ -33,8 +33,11 @@
 { "jk2/ns_streets", "maps/ns_streets.bsp", "sp", "brush_world", "retail", "experimental", false },
 { "jk2/valley", "maps/valley.bsp", "sp", "brush_world", "retail", "experimental", false },
 { "jk2/yavin_canyon", "maps/yavin_canyon.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk2/yavin_courtyard", "maps/yavin_courtyard.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk2/yavin_final", "maps/yavin_final.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk2/yavin_swamp", "maps/yavin_swamp.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk2/yavin_temple", "maps/yavin_temple.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk2/yavin_trial", "maps/yavin_trial.bsp", "sp", "brush_world", "grouped", "experimental", false },
 
 { "jk2/ctf_bespin", "maps/ctf_bespin.bsp", "ctf,ffa,tdm", "arena", "retail", "experimental", false },
 { "jk2/ctf_imperial", "maps/ctf_imperial.bsp", "ctf,ffa,tdm", "arena", "retail", "experimental", false },
@@ -69,6 +72,7 @@
 { "jk3/t1_fatal", "maps/t1_fatal.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t1_inter", "maps/t1_inter.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t1_rail", "maps/t1_rail.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk3/t1_sour", "maps/t1_sour.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t1_surprise", "maps/t1_surprise.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t2_dpred", "maps/t2_dpred.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t2_rancor", "maps/t2_rancor.bsp", "sp", "brush_world", "grouped", "experimental", false },
@@ -110,11 +114,3 @@
 { "jk3/siege_desert", "maps/mp/siege_desert.bsp", "siege", "arena", "grouped", "experimental", false },
 { "jk3/siege_hoth", "maps/mp/siege_hoth.bsp", "siege", "arena", "grouped", "experimental", false },
 { "jk3/siege_korriban", "maps/mp/siege_korriban.bsp", "siege", "arena", "grouped", "experimental", false },
-
-// Leaking brush worlds. See docs/dev/jkx-map-survey.md and the matching
-// .install/jkx/maps/<title>/<stem>.lin.
-{ "jk2/yavin_courtyard", "maps/yavin_courtyard.bsp", "sp", "brush_world", "grouped", "development", false },
-{ "jk2/yavin_temple", "maps/yavin_temple.bsp", "sp", "brush_world", "grouped", "development", false },
-{ "jk2/yavin_trial", "maps/yavin_trial.bsp", "sp", "brush_world", "grouped", "development", false },
-
-{ "jk3/t1_sour", "maps/t1_sour.bsp", "sp", "brush_world", "grouped", "development", false },

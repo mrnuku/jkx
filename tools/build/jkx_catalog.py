@@ -69,8 +69,6 @@ def check_leaks(text, evidence, staged):
         checked.append(target)
     if errors:
         raise ValueError("\n".join(errors))
-    if not checked:
-        raise ValueError(f"No leak pointfiles under {evidence}")
     expected = {staged / (row.name + ".lin") for row in rows.values()
                 if row.status == "development" and not row.derived}
     missing = expected.difference(checked)
