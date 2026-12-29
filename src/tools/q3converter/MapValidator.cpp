@@ -353,7 +353,7 @@ struct audit_t {
 
 	bool Compare( FILE *report, const bspView_t &bsp, const mapOwnership_t &owners, const mapCoverage_t &coverage,
 				  const idList<bool> &skip, const bspSettings_t &limits, uint64_t &work,
-				  const idList<procNode_t> &areas ) {
+				  const idList<procNode_t> &areas, bool compiled ) {
 		bspModel_t world;
 		if ( !bsp.ReadModel( 0, world ) )
 			return false;
@@ -400,7 +400,8 @@ struct audit_t {
 				const mapOwner_t owner = owners.Resolve( i, point, triangle );
 				coverageNeighbor_t neighbor;
 				if ( !coverage.Inspect( triangle, hit.point, owner.exported ? &owner.plane : nullptr,
-										( shader.contents & raven::CONTENTS_WATER ) != 0, limits, work, neighbor ) )
+										( shader.contents & raven::CONTENTS_WATER ) != 0, limits, work, neighbor,
+										compiled ? &areas : nullptr ) )
 					return false;
 				const char *priority = hit.radius < 1 ? "narrow" : neighbor.distance >= 0 ? "nearby" : "inspect";
 				++findings;
@@ -510,7 +511,8 @@ int Validate( int argc, char **argv ) {
 		return Fail( "invalid or mismatched single-area tree", tree );
 	text.Clear( );
 	mapCoverage_t coverage;
-	if ( !reader.areas.Num( ) && !SourceAreas( bsp, reader.areas ) )
+	const bool	  compiled = reader.areas.Num( ) != 0;
+	if ( !compiled && !SourceAreas( bsp, reader.areas ) )
 		return Fail( "invalid BSP area tree", argv[ 1 ] );
 	if ( !coverage.Build( targets, limits, work ) )
 		return Fail( "cannot index PROC geometry", argv[ 3 ] );
@@ -518,7 +520,7 @@ int Validate( int argc, char **argv ) {
 	if ( !report )
 		return Fail( "report already exists or cannot be created", argv[ 4 ] );
 	audit_t	   audit;
-	const bool ok = audit.Compare( report, bsp, owners, coverage, skip, limits, work, reader.areas );
+	const bool ok = audit.Compare( report, bsp, owners, coverage, skip, limits, work, reader.areas, compiled );
 	if ( fclose( report ) != 0 || !ok ) {
 		remove( argv[ 4 ] );
 		return Fail( "audit incomplete", argv[ 4 ] );

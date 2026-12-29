@@ -412,14 +412,29 @@ struct fragments_t {
 // A nearby triangle explains a discrepancy at the sample only. Never
 // subtract it from the coverage union or discard an entire narrow opening.
 bool mapCoverage_t::Inspect( const coverageTriangle_t &source, const double *point, const bspPlane_t *brushPlane,
-							 bool twoSided, const bspSettings_t &limits, uint64_t &work,
-							 coverageNeighbor_t &out ) const {
+							 bool twoSided, const bspSettings_t &limits, uint64_t &work, coverageNeighbor_t &out,
+							 const idList<procNode_t> *compiledAreas ) const {
 	out					   = coverageNeighbor_t( );
 	constexpr double reach = 0.5;
 	frame_t			 base;
 	triangle_t		 local;
 	if ( !base.Init( source, local ) )
 		return false;
+	// Unowned patch triangles may continue into a solid. Require the actual
+	// compiled leaf at the sample, then verify the rendered surface between
+	// it and the outward visibility probe. A source cluster is insufficient.
+	bool solid = false;
+	if ( !brushPlane && !twoSided && compiledAreas && compiledAreas->Num( ) ) {
+		int child = 0;
+		do {
+			if ( child >= compiledAreas->Num( ) || !Charge( limits, work ) ) {
+				return false;
+			}
+			const procNode_t &node = ( *compiledAreas )[ child ];
+			child				   = node.child[ Dot( node.plane, point ) + node.plane[ 3 ] < 0 ];
+		} while ( child > 0 );
+		solid = child == 0;
+	}
 	int best = 0;
 	for ( int i = 0; i < nodes.Num( ); ) {
 		if ( !Charge( limits, work ) )
@@ -438,7 +453,7 @@ bool mapCoverage_t::Inspect( const coverageTriangle_t &source, const double *poi
 			const coverageTriangle_t &tri = triangles[ j ];
 			frame_t					  frame;
 			const bool				  other = tri.material != source.material;
-			if ( ( other && ( !brushPlane || twoSided || best ) ) || !frame.Init( tri, local ) )
+			if ( ( other && ( ( !brushPlane && !solid ) || twoSided || best ) ) || !frame.Init( tri, local ) )
 				continue;
 			double facing = Dot( frame.normal, base.normal );
 			if ( ( !twoSided && facing < 0 ) || facing * facing * 1.01 < 1 )

@@ -95,6 +95,21 @@ int main( ) {
 		return 1;
 	}
 
+	// A flat surface between a buried cap and the exterior probe can
+	// explain a missing sample only when the compiled leaf agrees.
+	idList<procNode_t> solidTree;
+	const procNode_t   boundary = { { 1, 0, 0, -2 }, { -1, 0 } };
+	solidTree.Append( boundary );
+	if ( !index.Inspect( source, planePoint, nullptr, false, limits, work, neighbor, &solidTree ) ||
+		 strcmp( neighbor.kind, "crossing" ) || !Near( neighbor.distance, 0.05 ) ) {
+		return 1;
+	}
+	solidTree[ 0 ].child[ 1 ] = -1;
+	if ( !index.Inspect( source, planePoint, nullptr, false, limits, work, neighbor, &solidTree ) ||
+		 neighbor.distance >= 0 ) {
+		return 1;
+	}
+
 	// A merged target can tilt away from the source well beyond the
 	// overlapping region. This also covers same-winding water from below.
 	const coverageTriangle_t merged = { { { 0, 0, 0 }, { 128, 0, 1 }, { 0, 128, 0 } }, 17 };

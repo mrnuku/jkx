@@ -40,7 +40,8 @@ public:
 				  coverageResult_t &out, bool twoSided = false, const idList<procNode_t> *areas = nullptr ) const;
 	uint64_t MemoryBytes( ) const;
 	bool Inspect( const coverageTriangle_t &source, const double *point, const bspPlane_t *brushPlane, bool twoSided,
-				  const bspSettings_t &limits, uint64_t &work, coverageNeighbor_t &out ) const;
+				  const bspSettings_t &limits, uint64_t &work, coverageNeighbor_t &out,
+				  const idList<procNode_t> *compiledAreas = nullptr ) const;
 
 private:
 	struct node_t {
