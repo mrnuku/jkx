@@ -39,7 +39,16 @@ static const char *Session_ClassicLoadingDocument( const idDict *mapDef, const c
 		 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
 		return NULL;
 	}
-	const char *title = mapDef ? mapDef->GetString( "jkx_campaign_title" ) : "";
+	const char *title	= mapDef ? mapDef->GetString( multiplayer ? "title" : "jkx_campaign_title" ) : "";
+	const bool	academy = Session_AcademyLoading( title, path );
+	if ( multiplayer ) {
+		return academy || ( *title ? !idStr::Icmp( title, "jk2" ) : !idStr::Icmpn( path, "jk2/", 4 ) )
+				   ? "guis/menu/arena_loading.rui"
+				   : NULL;
+	}
+	if ( academy ) {
+		return "guis/menu/academy_loading.rui";
+	}
 	return Session_OutcastLoading( title, path, multiplayer ) ? "guis/menu/outcast_loading.rui" : NULL;
 }
 
@@ -59,23 +68,21 @@ static void Session_PublishOutcastLoading( idUserInterface &gui, const char *map
 	gui.SetStateString( "jk.message", message );
 	gui.SetStateBool( "classic_opening", Session_OutcastOpening( map, restoring ) );
 	gui.SetStateBool( "classic_continue", false );
-	gui.SetStateString( "classic_load", "" );
 }
 
 void idSessionLocal::PublishClassicLoading( const idDict *mapDef, const char *spawnMapPath, const char *stripped,
 											bool isMultiplayerLoad ) {
-	const char *arena	= isMultiplayerLoad && mapDef ? mapDef->GetString( "title" ) : "";
-	const bool	opening = Session_AcademyOpening( spawnMapPath, isMultiplayerLoad, loadingSaveGame && savegameFile );
-	const bool campaign = !isMultiplayerLoad &&
-						  ( opening || ( mapDef && !idStr::Icmp( mapDef->GetString( "jkx_campaign_title" ), "jk3" ) ) ||
-							!idStr::Icmpn( spawnMapPath, "jk3/", 4 ) );
-	guiLoading->SetStateBool( "classic_campaign", campaign );
-	guiLoading->SetStateString( "classic_map", stripped );
-	guiLoading->SetStateBool( "classic_siege", isMultiplayerLoad && mapDef && mapDef->GetBool( "siege" ) );
-	guiLoading->SetStateString( "classic_load", campaign ? "jk3"
-												: ( !idStr::Icmp( arena, "jk2" ) || !idStr::Icmp( arena, "jk3" ) )
-													? arena
-													: "" );
-	guiLoading->SetStateBool( "classic_opening", opening );
 	guiLoading->SetStateBool( "classic_continue", false );
+	if ( isMultiplayerLoad ) {
+		const bool academy = Session_AcademyLoading( mapDef ? mapDef->GetString( "title" ) : "", spawnMapPath );
+		PublishArenaLoad( *guiLoading, mapSpawnData.serverInfo, stripped, academy,
+						  academy && mapDef && mapDef->GetBool( "siege" ) );
+		return;
+	}
+	guiLoading->SetStateBool( "classic_opening",
+							  Session_AcademyOpening( spawnMapPath, false, loadingSaveGame && savegameFile ) );
+	guiLoading->SetStateString( "jk.message", mapDef && mapDef->GetBool( "jkx_campaign_message" )
+												  ? guiLoading->GetStateString( "loading_levelname" )
+												  : "" );
+	PublishCampaignLoad( *guiLoading, stripped, mapSpawnData.persistentPlayerInfo[ 0 ] );
 }

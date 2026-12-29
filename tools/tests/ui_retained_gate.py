@@ -1291,6 +1291,10 @@ int main() {
         CHECK(parentCommands.empty() && s.messageCommand.empty());
         s.HandleRetainedSessionRequest(&transfer, "connectAbort");
         CHECK(parentCommands.empty() && s.messageCommand == "stop");
+        CHECK(transfer.State().GetBool("transfer.cancelled") && transfer.State().GetInt("transfer.stage") == -1);
+        s.messageCommand.clear();
+        s.HandleRetainedSessionRequest(&transfer, "connectAbort");
+        CHECK(s.messageCommand.empty());
         s.guiActive = &connection;
         s.HandleRetainedSessionRequest(&connection, "connectAbort");
         CHECK(parentCommands.size() == 1 && parentCommands.front() == "abort");
@@ -7823,7 +7827,8 @@ def check_jkx_documents(adapter, menu):
     routes = {p.name: p.read_text(encoding='utf-8') for p in framework.glob('*.inl')}
     paths = {(name, path) for name, body in routes.items() for path in re.findall(r'"([^"]+\.rui)"', body)}
     assert paths == {(name, 'guis/menu/connect.rui') for name in ('Connection.inl', 'CampaignTransfers.inl')} | {
-        ('HomeTitle.inl', 'guis/menu/jedi.rui'), ('Loading.inl', 'guis/menu/outcast_loading.rui')}, paths
+        ('HomeTitle.inl', 'guis/menu/jedi.rui'), ('Loading.inl', 'guis/menu/outcast_loading.rui'),
+        ('Loading.inl', 'guis/menu/academy_loading.rui'), ('Loading.inl', 'guis/menu/arena_loading.rui')}, paths
     connect = documents['connect']
     assert not menu_document('connect').exists()
     assert connect['events']['onBack'] == [{'op': 'action', 'action': 'connectAbort'}]

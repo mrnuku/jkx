@@ -7029,7 +7029,14 @@ void idSessionLocal::DownloadProgressBox( backgroundDownload_t *bgl, const char 
 		while ( msgRunning ) {
 			common->GUIFrame( true, false );
 			if ( bgl->completed ) {
-				openq4::NativeInputBeforeSessionChange();
+				if ( transfer && msgRunning && bgl->url.status == DL_DONE ) {
+					dltotal = bgl->url.dltotal;
+					Session_PaintTransfer( guiMsg, package, bgl->url.dlnow,
+										   dltotal > 0 ? dltotal : bgl->url.expectedSize,
+										   Sys_Milliseconds( ) - startTime );
+					UpdateScreen( true );
+				}
+				openq4::NativeInputBeforeSessionChange( );
 				guiActive = guiMsgRestore;
 				guiMsgRestore = NULL;
 				if ( transfer )

@@ -714,15 +714,12 @@ void TestCampaignMessage( ) {
 			   Session_TransferProgress( 4096, 8192, 1000 ) == "4 KB / 8 KB (4 KB/s - 00:00:01)" &&
 			   Session_TransferProgress( 4096, 0, 1000 ) == "4 KB (4 KB/s)",
 		   "arena transfer threshold, size, rate and ETA" );
-	Check( Session_LoadRowStart( 1, false ) == 260 && Session_LoadRowStart( 8, true ) == 118 &&
-			   Session_LoadRowStart( 8, false ) == 8,
-		   "load rows center and pad" );
+	Check( Session_AcademyLoading( "jk3", "custom" ) && Session_AcademyLoading( "", "jk3/yavin1b" ) &&
+			   !Session_AcademyLoading( "jk2", "jk3/custom" ) && !Session_AcademyLoading( "", "mp/other" ),
+		   "Academy loading declaration overrides artwork bank" );
 	Check( Session_ArenaRule( "DM", false, false ) == 90000598 && Session_ArenaRule( "CTF", true, false ) == 91205180 &&
 			   !Session_ArenaRule( "Tourney", true, true ),
 		   "load rules respect title and special modes" );
-	Check( Session_LoadTickWidth( -.1f ) == 0 && Session_LoadTickWidth( .5f ) == 180 &&
-			   Session_LoadTickWidth( 2 ) == 360,
-		   "nine forty-pixel load ticks" );
 	Check( Session_OutcastLoading( "jk2", "custom", false ) && Session_OutcastLoading( "", "jk2/pit", false ) &&
 			   !Session_OutcastLoading( "jk3", "jk2/pit", false ) &&
 			   !Session_OutcastLoading( "", "jk3/yavin1", false ) &&

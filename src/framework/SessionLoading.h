@@ -45,14 +45,9 @@ inline bool Session_AcademyOpening( const char *map, bool multiplayer, bool rest
 	return !multiplayer && !restoring && ( !idStr::Icmp( map, "jk3/yavin1" ) || !idStr::Icmp( map, "jk3/demo" ) );
 }
 
-inline float Session_LoadTickWidth( float fraction ) {
-	return fraction <= 0 ? 0 : fraction >= 1 ? 360 : 360 * fraction;
-}
-
-// ui/loadscreen.menu gives each row its own center and at most eight
-// entries. CG_DrawLoadWeaponsPrintRow counts the spaces between icons.
-inline int Session_LoadRowStart( int count, bool force ) {
-	return ( force ? 50 : 20 ) + ( 540 - count * ( force ? 52 : 72 ) + 12 ) / 2;
+// The declaration wins over the bank for mixed and custom map paths.
+inline bool Session_AcademyLoading( const char *title, const char *path ) {
+	return *title ? !idStr::Icmp( title, "jk3" ) : !idStr::Icmpn( path, "jk3/", 4 );
 }
 
 inline int Session_ArenaRule( const char *type, bool academy, bool special ) {

@@ -26,6 +26,11 @@ static void ConnectionProgress( idUserInterface *gui, const netadr_t &address, c
 		gui->SetStateString( "status", "" );
 	}
 	if ( newEndpoint ) {
+		// The same retained document can survive a package download,
+		// address failover and an immediate reconnect.
+		gui->SetStateBool( "connect.transfer", false );
+		gui->SetStateBool( "transfer.cancelled", false );
+		gui->SetStateInt( "transfer.stage", -1 );
 		gui->SetStateInt( "connect.requests", 0 );
 	}
 	if ( map && *map ) {
@@ -91,7 +96,6 @@ static idUserInterface *ConnectionMenu( const idServerScan &servers, const netad
 		if ( title ) {
 			idUserInterface *gui = sessLocal.FindRetainedGui( "guis/menu/connect.rui", true, false );
 			if ( gui ) {
-				gui->SetStateBool( "connect.transfer", false );
 				gui->SetStateInt( "jk.bindTitle", title );
 				ConnectionProgress( gui, address, CS_CHALLENGING, map, true );
 				return gui;

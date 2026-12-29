@@ -118,6 +118,8 @@ idCVar	idSessionLocal::com_guid( "com_guid", "", CVAR_SYSTEM | CVAR_ARCHIVE | CV
 idCVar	idSessionLocal::com_lastQuicksave( "com_lastQuicksave", "Quicksave0", CVAR_SYSTEM | CVAR_ARCHIVE, "last quicksave slot" );
 idCVar	com_loadingContinueAutoAdvance( "com_loadingContinueAutoAdvance", "0", CVAR_SYSTEM | CVAR_INTEGER, "auto-accept the single-player loading-screen continue gate after N msec (testing), 0 = off", 0, 60000, idCmdSystem::ArgCompletion_Integer<0,60000> );
 idCVar	com_skipLoadingContinue( "com_skipLoadingContinue", "0", CVAR_SYSTEM | CVAR_BOOL, "skip the single-player loading-screen continue gate (testing)" );
+static idCVar com_captureLoadingStart( "com_captureLoadingStart", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_NOCHEAT,
+									   "capture the initial loading screen as screenshots/loading_start_<n>.tga" );
 static idCVar com_captureLoadingScreen( "com_captureLoadingScreen", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_NOCHEAT, "diagnostic: capture each map's finished loading screen with the engine screenshot command, as screenshots/loading_<n>.tga" );
 static idCVar ui_testGuiInGame( "ui_testGuiInGame", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_CHEAT, "draw the loaded game behind testGUI for transparent overlay validation" );
 idCVar	com_minLoadingGuiMsec( "com_minLoadingGuiMsec", "250", CVAR_SYSTEM | CVAR_INTEGER, "minimum time to show the loading GUI before blocking map work starts", 0, 2000, idCmdSystem::ArgCompletion_Integer<0,2000> );
@@ -7895,10 +7897,10 @@ void idSessionLocal::PublishRetainedLoadingServer( const idDict &serverInfo ) {
 	ClearRetainedLoadingRoster();
 }
 
+#include "ClassicLoading.inl"
 #include "jkx/Loading.inl"
 
 #include "MissionSummary.inl"
-#include "ClassicLoading.inl"
 
 /*
 ===============
@@ -7988,7 +7990,9 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	const char		*document	   = Session_ClassicLoadingDocument( mapDef, spawnMapPath, isMultiplayerLoad );
 	guiLoading					   = SelectRetainedLoadingGui( guiLoading, isMultiplayerLoad, document );
 	const bool retainedLoading = guiLoading != legacyLoading;
-	const bool outcast			   = document && retainedLoading;
+	const bool outcast =
+		document && retainedLoading && !isMultiplayerLoad &&
+		Session_OutcastLoading( mapDef ? mapDef->GetString( "jkx_campaign_title" ) : "", spawnMapPath, false );
 	const bool restoring		   = loadingSaveGame && savegameFile;
 	if ( outcast ) {
 		loadingBackground = Session_OutcastBackground( stripped );
@@ -7997,7 +8001,8 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 	idStr	   expandedLoadingBackground;
 	const bool usePreview = outcast ? restoring : Session_ClassicPreview( mapDef, isMultiplayerLoad, restoring );
 	if ( ( usePreview && Session_PrepareSavePreview( classicMenu.preview, expandedLoadingBackground ) ) ||
-		 ( !outcast && Session_PrepareExpandedLoadingBackground( loadingBackground, expandedLoadingBackground ) ) ) {
+		 ( !( document && retainedLoading ) &&
+		   Session_PrepareExpandedLoadingBackground( loadingBackground, expandedLoadingBackground ) ) ) {
 		loadingBackground			= expandedLoadingBackground;
 		loadingBackgroundCanvasFill = true;
 	} else {
@@ -8009,8 +8014,6 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 			const bool message = mapDef && mapDef->GetBool( "jkx_campaign_message" );
 			Session_PublishOutcastLoading( *guiLoading, stripped, restoring, loadingBackground,
 										   message ? loadingLevelName.c_str( ) : "" );
-		} else {
-			PublishClassicLoading( mapDef, spawnMapPath, stripped, isMultiplayerLoad );
 		}
 		guiLoading->SetStateFloat( "map_loading", 0.0f );
 		guiLoading->SetStateString( "loading_bkgnd", loadingBackground.c_str() );
@@ -8063,6 +8066,9 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 			}
 		}
 
+		if ( document && retainedLoading && !outcast ) {
+			PublishClassicLoading( mapDef, spawnMapPath, stripped, isMultiplayerLoad );
+		}
 		guiLoading->SetStateInt( "load_icons", 0 );
 		for ( int i = 1; i <= 20; i++ ) {
 			guiLoading->SetStateInt( va( "load_icon_%d", i ), 0 );
@@ -8927,6 +8933,10 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 
 	// let the loading gui spin for 1 second to animate out
 	ShowLoadingGui();
+	if ( guiLoading && com_captureLoadingStart.GetBool( ) ) {
+		static int starts = 0;
+		cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "screenshot \"screenshots/loading_start_%d.tga\"", ++starts ) );
+	}
 
 	// note any warning prints that happen during the load process
 	common->ClearWarnings( mapString );
@@ -11809,10 +11819,7 @@ void idSessionLocal::Draw() {
 	if ( startupLogo && !playingLogo ) StopStartupLogo();
 	if ( insideExecuteMapChange ) {
 		if ( guiLoading ) {
-			if ( !DrawClassicLoading( *guiLoading, whiteMaterial, mapSpawnData.serverInfo,
-									  mapSpawnData.persistentPlayerInfo[ 0 ] ) ) {
-				guiLoading->Redraw( presentationTime );
-			}
+			guiLoading->Redraw( presentationTime );
 		}
 		if ( guiActive == guiMsg ) {
 			guiMsg->Redraw( presentationTime );

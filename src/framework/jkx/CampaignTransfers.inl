@@ -1,11 +1,21 @@
 // Copyright (C) 2026 JKX
 static void Session_PaintTransfer( idUserInterface *gui, const char *name, int now, int total, int elapsed ) {
+	// A cancel keeps the modal input owner until the worker acknowledges
+	// DL_ABORTING. Late progress callbacks must not redisplay that transfer.
+	if ( gui->State( ).GetBool( "transfer.cancelled" ) ) {
+		return;
+	}
+	now					   = Max( 0, now );
 	const idLangDict *lang = common->GetLanguageDict( );
 	const int		  rate = Session_TransferRate( now, elapsed );
 	const int		  left = Session_TransferSeconds( now, total, rate );
 	idStr			  file = name;
+	// The name, percentage and nine loading stages describe this file.
+	// Use a single bounded byte sample even if the package exceeds 2^31/100.
+	const int64 copiedBytes = Min( now, total );
+	gui->SetStateInt( "transfer.stage", total > 0 ? int( copiedBytes * 9 / total ) : -1 );
 	if ( total > 0 ) {
-		file += va( " (%d%%)", int( int64( Min( now, total ) ) * 100 / total ) );
+		file += va( " (%d%%)", int( copiedBytes * 100 / total ) );
 	}
 	idStr copied = "(";
 	copied += Session_ReadableSize( now );
@@ -61,6 +71,8 @@ bool idSessionLocal::BeginClassicTransfer( backgroundDownload_t *bgl, bool class
 				guiMsg	 = page;
 				transfer = true;
 				guiMsg->SetStateBool( "connect.transfer", true );
+				guiMsg->SetStateBool( "transfer.cancelled", false );
+				guiMsg->SetStateInt( "connect.requests", 0 );
 				guiMsg->SetStateInt( "jk.bindTitle", game );
 				guiMsg->SetStateString( "connect.phase", "" );
 				guiMsg->SetStateString( "status", "" );
@@ -84,13 +96,24 @@ bool idSessionLocal::BeginClassicTransfer( backgroundDownload_t *bgl, bool class
 
 void idSessionLocal::EndClassicTransfer( ) {
 	guiMsg->SetStateBool( "connect.transfer", false );
+	guiMsg->SetStateBool( "transfer.cancelled", false );
+	guiMsg->SetStateInt( "transfer.stage", -1 );
+	guiMsg->SetStateString( "transfer.file", "" );
+	guiMsg->SetStateString( "transfer.bytes", "" );
+	guiMsg->SetStateString( "transfer.eta", "" );
+	guiMsg->SetStateString( "transfer.rate", "" );
 	SelectMessageBox( false );
 }
 
 bool idSessionLocal::HandleClassicAbort( idUserInterface *gui, const char *request ) {
 	if ( request && !idStr::Icmp( request, "connectAbort" ) ) {
 		if ( gui && gui == guiActive && gui == guiMsg && gui->State( ).GetBool( "connect.transfer" ) ) {
-			HandleMsgCommands( "stop" );
+			if ( !gui->State( ).GetBool( "transfer.cancelled" ) ) {
+				gui->SetStateBool( "transfer.cancelled", true );
+				gui->SetStateInt( "transfer.stage", -1 );
+				gui->StateChanged( common->GetPresentationTime( ) );
+				HandleMsgCommands( "stop" );
+			}
 		} else if ( gui && gui == guiActive && guiHandle && !idStr::Icmp( gui->Name( ), "guis/menu/connect.rui" ) ) {
 			( *guiHandle )( "abort" );
 		}
