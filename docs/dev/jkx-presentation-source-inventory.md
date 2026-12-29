@@ -10061,3 +10061,28 @@ check the dimensions, localization keys, masks, expressions and state edges.
 activation event through the Release retained benchmark at 960×720 and
 1280×720 for all four variants. This does not establish pixel equivalence
 or live player input. Compare against retail again on the actual pages.
+
+## RU4 disconnected Jedi homes
+
+The RU1 selection contract (7360adc21b) now enters the Classic home
+directly through Session_TitlePath and UpdateRetainedHome (bb9a8e217a).
+The four retail front ends share one retained document. The selected
+variant controls its layout, available routes, audio and initial focus.
+HandleJediHome accepts events only from the active disconnected title.
+Title switches preserve mode and mode switches preserve title. Missing
+destinations are hidden and rechecked at dispatch. The remembered choice
+does not host, join or change an active campaign. Stock keeps its title.
+
+OpenJediCampaignAction and OpenJediArenaAction reuse the existing campaign
+and arena pages. Back returns to the selected home. Session_CampaignMusic
+tracks channel two across siblings and releases the previous loop on
+Academy SP, whose main menu has no music command. ExecuteMapChange clears
+the owner when the sound world is cleared. Campaign snapshots are unchanged.
+Outcast controls use a centered mirror before matrix rotation in the
+converted material (75016da4f9), keeping the two flares on the logo.
+
+The focused session fixture passed 2,573 checks including eight directed
+switches, repeat toggles, unavailable destinations and pause rejection.
+All four disconnected homes rendered in isolated muted 1920x1080 Vulkan
+captures. These checks cover state and appearance. Audible playback,
+physical input and in-game returns still need integrated qualification.

@@ -2718,6 +2718,15 @@ passed across four variants and two aspect ratios. RU4 starts the live
 home replacement. Compare the rebuilt masks, text and focus effects in
 context as their consumers migrate.
 
+#### RU4 disconnected Jedi homes
+
+[Four-way Classic title promotion](../jkx-presentation-source-inventory.md#ru4-disconnected-jedi-homes)
+passed the Release build, 33 generated document checks and 2,573 focused
+session checks. All four homes rendered under Vulkan. Both Outcast homes
+were recaptured after correcting the flare transforms. RU5 follows the
+routes into gameplay and back. Keep audible playback and input checks in
+the integrated pass.
+
 #### Conversion and drawing boundary
 
 - Keep retail interpretation in the native converter. Use the existing
