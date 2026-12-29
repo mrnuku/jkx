@@ -175,28 +175,20 @@ static const char *VoiceLabelJK3MP( const idDict &menu, int index ) {
 }
 
 static void DrawVoiceMenuJK3MP( const idDict &menu ) {
-	const int	 title = jkx::VoiceTitleJK3MP( voicePage );
-	const int	 count = jkx::VoiceRowsJK3MP( voicePage );
-	const idVec4 blue( .549f, .854f, 1, 1 );
-	const idVec4 gold( 1, .682f, 0, 1 );
-	const bool	 viewport = renderSystem->GetUseUIViewportFor2D( );
-	renderSystem->SetUseUIViewportFor2D( false );
-	renderSystem->SetColor( colorWhite );
-	DrawArenaPopupMP( false, false );
-	const idVec4 pulse = colorWhite * jkx::MenuFocusPulse( gameLocal.realClientTime );
-	jkxClassicMatchHud::Text( VoiceLabelJK3MP( menu, 0 ), 100, 117, 176, blue, 1.2f );
+	if ( !PrepareArenaPopupMP( false, false ) ) {
+		return;
+	}
+	const popupCaptionsMP_t captions;
+	const int				title = jkx::VoiceTitleJK3MP( voicePage );
+	const int				count = jkx::VoiceRowsJK3MP( voicePage );
+	popupDocument->SetStateInt( "voiceCount", count );
+	captions.Bind( "voiceHeading", VoiceLabelJK3MP( menu, 0 ), 176, 18 );
 	if ( voicePage ) {
-		jkxClassicMatchHud::Text( VoiceLabelJK3MP( menu, title ), 100, 137, 176, blue, 1.2f );
+		captions.Bind( "voiceCategory", VoiceLabelJK3MP( menu, title ), 176, 18 );
 	}
-	for ( int i = 0; i <= count; ++i ) {
-		const bool	cancel = i == count;
-		const float y	   = cancel ? 343 : ( voicePage ? 167 : 153 ) + i * 30;
-		jkxClassicMatchHud::Text( VoiceLabelJK3MP( menu, cancel ? 7 : title + 1 + i ), cancel ? 100 : 24, y, 156,
-								  i == voiceSelection ? pulse : gold, 1.33f, false, !cancel );
+	for ( int i = 0; i < count; ++i ) {
+		captions.Bind( va( "voiceCommand%d", i ), VoiceLabelJK3MP( menu, title + 1 + i ), 156, 1.33f * 15 );
 	}
-	if ( voicePointer ) {
-		renderSystem->SetColor( colorWhite );
-		jkx::DrawMenuCursor( true, true, voiceMouseX, voiceMouseY );
-	}
-	renderSystem->SetUseUIViewportFor2D( viewport );
+	captions.Bind( "voiceCancel", VoiceLabelJK3MP( menu, 7 ), 156, 1.33f * 15 );
+	DrawArenaPopupMP( true );
 }

@@ -31,7 +31,6 @@
 #include "../PortableShield.h"
 #include "../../jk3mp/Siege.h"
 #include "../ForceMenu.h"
-#include "ForceMenu.inl"
 #include "../../jk3mp/hud/SiegeRadar.inl"
 static idUserInterface *networkDocumentMP;
 static idUserInterface *hackingDocumentJK3MP;
@@ -98,6 +97,7 @@ void jkxMultiplayerPlayer::DrawPickupMP( ) const {
 }
 
 #include "../../common/hud/ArenaFont.inl"
+#include "ForceMenu.inl"
 
 static void SetupNameMP( const jkx::nameFieldMP_t &name, const char *label, float x, float y, float width, float bottom,
 						 const idVec4 &color, int face, float scale, bool focused, bool academy ) {

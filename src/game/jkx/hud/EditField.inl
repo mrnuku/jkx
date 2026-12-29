@@ -1,64 +1,21 @@
 // Copyright (C) 2026 JKX
-// The retained campaign controls use lowpixel. The converted Raven atlas
-// supplies the requested point size, but its advances do not fit this face.
-struct controlTypeface_t {
-	float px	= Max( 1, renderSystem->GetScreenWidth( ) ) / 640.f;
-	float py	= Max( 1, renderSystem->GetScreenHeight( ) ) / 480.f;
-	float ratio = idMath::ClampFloat( 1.f, 2.f, cvarSystem->GetCVarFloat( "ui_retainedTextScale" ) );
-	idStr path;
-
-	explicit controlTypeface_t( bool campaign ) {
-		if ( !campaign ) {
-			return;
-		}
-		path = va( "fonts/%s/lowpixel", cvarSystem->GetCVarString( "sys_lang" ) );
-		renderFontMetrics_t metrics;
-		if ( !renderSystem->GetRetainedFontMetrics( path, 24, metrics ) ) {
-			path = "fonts/english/lowpixel";
-		}
-	}
-
-	// Retained glyph advances scale linearly. Measure at one cache size
-	// rather than allocating another atlas for every trial point size.
-	float Advance( const char *text ) const {
-		const char *end	  = text + idStr::Length( text );
-		float		width = 0;
-		while ( text < end ) {
-			unsigned int letter;
-			const int	 length = LangDict_DecodeUtf8( text, int( end - text ), letter );
-			if ( length > 0 ) {
-				text += length;
-			} else {
-				letter = static_cast<byte>( *text++ );
-			}
-			renderFontGlyph_t glyph;
-			if ( !renderSystem->GetRetainedFontGlyph( path, 24, letter, glyph ) ) {
-				return -1;
-			}
-			width += glyph.advance;
-		}
-		return width / 24;
-	}
-
-	float Pixels( float size ) const {
-		return Max( 1.f, idMath::Floor( size * py * ratio + .5f ) );
-	}
-};
+#include "ControlTypeface.h"
 
 // Both campaigns and Academy MP pass the field width in pixels.
 // Outcast MP instead caps the characters after paintOffset.
 template<class Paint>
 static void PaintEditField( Paint &draw, const char *value, int cursorPos, bool editing, bool overstrike,
 							int paintOffset, int maxPaintChars, const char *label, float x, float y, float width,
-							float bottom, const idVec4 &color, int face, float scale, bool pixelWidth ) {
+							float bottom, const idVec4 &color, int face, float scale, bool pixelWidth,
+							bool retainedMP = false ) {
 	const idMaterial  *material = NULL;
 	const arenaFont_t *font		= ArenaTypefaceMP( face, material );
 	const float		   point	= font ? float( font->point ) : 18.f;
 	scale						= Min( scale, ( bottom - y ) / ( point * TextScaleMP( 1 ) ) );
-	const bool				campaign = !gameLocal.isMultiplayer;
-	const controlTypeface_t type( campaign );
+	const bool				retainedField = retainedMP || !gameLocal.isMultiplayer;
+	const controlTypeface_t type( retainedField );
 	const float				pixels		 = type.Pixels( TextScaleMP( scale * point ) );
-	const float				labelAdvance = campaign ? type.Advance( label ) : -1;
+	const float				labelAdvance = retainedField ? type.Advance( label ) : -1;
 	const float				labelWidth	 = labelAdvance > 0 ? ( idMath::Ceil( labelAdvance * pixels ) + 2 ) / type.px
 															: SetupLabelWidth( label, face ) * scale;
 	draw( "fieldLabel", label, x, y, labelWidth, color, face, scale, 0, y, bottom, false );
@@ -71,7 +28,7 @@ static void PaintEditField( Paint &draw, const char *value, int cursorPos, bool 
 		return;
 	}
 	const char		*cursor		 = overstrike ? "_" : "|";
-	const float		 cursorAdvance = campaign && editing ? type.Advance( cursor ) : -1;
+	const float		 cursorAdvance = retainedField && editing ? type.Advance( cursor ) : -1;
 	const float		 cursorWidth   = !editing			  ? 0
 									 : cursorAdvance >= 0 ? cursorAdvance * pixels / type.px
 														  : SetupLabelWidth( cursor, face ) * scale;
@@ -87,7 +44,7 @@ static void PaintEditField( Paint &draw, const char *value, int cursorPos, bool 
 			at += escape;
 		} else {
 			const int letter = ArenaLetterMP( at, end );
-			const float retained = campaign ? type.Advance( idStr( start, 0, int( at - start ) ) ) : -1;
+			const float retained = retainedField ? type.Advance( idStr( start, 0, int( at - start ) ) ) : -1;
 			advance				 = retained >= 0 ? retained * pixels / type.px
 								   : font && font->glyphs[ letter ].advance
 									   ? font->glyphs[ letter ].advance * units

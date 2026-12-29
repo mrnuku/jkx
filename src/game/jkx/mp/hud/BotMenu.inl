@@ -48,7 +48,7 @@ static void Cmd_QuickBotsMP( const idCmdArgs &args ) {
 	if ( args.Argc( ) > 1 ) {
 		limit = idMath::ClampInt( 0, limit, atoi( args.Argv( 1 ) ) );
 	}
-	const int	count = roster->GetInt( "count" );
+	const int count = roster->GetInt( "count" );
 	// The host supplies the original slot limit when it reserves a seat.
 	// Both this launch and an explicit ui_quickBots use the arena preference.
 	const float skill = g_spSkill.GetFloat( );
@@ -154,45 +154,29 @@ static void DrawBotMenuMP( ) {
 		CloseVoiceJK3MP( );
 		return;
 	}
-	const bool academy	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
-	renderSystem->SetUseUIViewportFor2D( false );
-	renderSystem->SetColor( colorWhite );
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	// Both ingame_addbot pages hide okButton on mouseExit even when
 	// keyboard focus stays on OK after the pointer moves into a gap.
 	const bool overButton = voicePointer ? jkx::botMenu_t::Hit( voiceMouseX, voiceMouseY, gameLocal.IsTeamGame( ) ) == 3
 										 : voiceSelection == 3;
-	DrawArenaPopupMP( true, overButton );
-	const idVec4 pulse = colorWhite * jkx::MenuFocusPulse( gameLocal.realClientTime );
-	const idVec4 gold( 1, .682f, 0, 1 );
-	const idVec4 muted( .5f, .5f, .5f, 1 );
-	const int	 x = jkx::botMenu_t::LabelEnd( academy );
+	if ( !PrepareArenaPopupMP( true, overButton ) ) {
+		return;
+	}
+	const popupCaptionsMP_t captions;
+	popupDocument->SetStateBool( "teams", gameLocal.IsTeamGame( ) );
+	const char *const labels[]	= { "nameLabel", "teamLabel", "skillLabel" };
+	const char *const choices[] = { "botName", "botTeam", "botSkill" };
 	for ( int i = 0; i < 3; ++i ) {
-		const idVec4 &color	  = i == 1 && !gameLocal.IsTeamGame( ) ? muted
-								: i == voiceSelection			   ? pulse
-								: !academy						   ? colorWhite
-																   : gold;
-		const int	  y		  = jkx::botMenu_t::RowTop( i );
-		const char	 *caption = common->GetLocalizedString( va( "#str_%d", 981210 + i ) );
-		const int	  left	  = jkx::botMenu_t::ValueLeft( academy, *caption != 0 );
-		jkxClassicMatchHud::MenuLabel( caption, x, y, x - 108, color, 2, .9f, 30, 2 );
+		const char *caption = common->GetLocalizedString( va( "#str_%d", 981210 + i ) );
+		const int	left	= jkx::botMenu_t::ValueLeft( academy, *caption != 0 );
+		captions.Bind( labels[ i ], caption, jkx::botMenu_t::LabelEnd( academy ) - 108, 18 );
 		const char *value =
 			i == 0 ? roster->GetString( va( "bot%d", botChoice.name ) )
 			: i == 1
 				? common->GetLocalizedString( botChoice.blue ? "#str_981140" : "#str_981139" )
 				: common->GetLocalizedString( va( "#str_%d", ( academy ? 91205138 : 90000565 ) + botChoice.skill ) );
-		jkxClassicMatchHud::MenuLabel( value, left, y, 344 - left, color, 2, .9f, 30 );
+		captions.Bind( choices[ i ], value, 344 - left, 18 );
 	}
-	jkxClassicMatchHud::MenuLabel( common->GetLocalizedString( "#str_981213" ), academy ? 206 : 226,
-								   jkx::botMenu_t::RowTop( 3 ) + 2, academy ? 160 : 200,
-								   voiceSelection == 3 ? pulse
-								   : academy		   ? gold
-													   : idVec4( .65f, .65f, 1, 1 ),
-								   2, academy ? 1.f : .9f, 28, 1 );
-	if ( voicePointer ) {
-		renderSystem->SetColor( colorWhite );
-		jkx::DrawMenuCursor( academy, true, voiceMouseX, voiceMouseY );
-	}
-	renderSystem->SetColor( colorWhite );
-	renderSystem->SetUseUIViewportFor2D( viewport );
+	captions.Bind( "botAccept", common->GetLocalizedString( "#str_981213" ), academy ? 160 : 200, academy ? 20 : 18 );
+	DrawArenaPopupMP( academy );
 }
