@@ -65,6 +65,50 @@ and select the pre-switch JKX revision `901b4ee70`. Run
 with `git submodule status` before using the schema 5 tools. Never replay a
 schema 6 journal into a different checkout.
 
+### Manual playtest refresh
+
+Use this procedure only when requested. A playtest handoff already records
+the fix, map, variant and check. Leave the database idle between requests.
+
+1. **Scope once.** Record the last reviewed source commit, current tip,
+   database pin, live revision and start time. Use one Git log and one
+   zero-context diff with rename detection. Include every intervening fix.
+   Separate gameplay decisions from supporting diagnostics, tooling and
+   renderer evidence. Account for deletions, moved definitions, inline
+   bodies, changed guards and shared headers.
+2. **Reuse work.** Load the last matching focused result and the live rows
+   once. Check mapping IDs and target fingerprints before reuse. Join the
+   diff to the reverse index. Reindex changed files only. Save a resumable
+   queue under `.tmp/sourcemap/` keyed by the source tip, compile context,
+   database revision and input digests. Invalidate only affected entries.
+   Keep the last successful group and revision after each write.
+3. **Resolve once per distinct request.** Batch by translation unit on the
+   warm service. Reuse definition and caller results across mappings and
+   reverse anchors. Keep each block, variant and evidence decision independent.
+   Use targeted Git history for changed anchors. Group diagnostic-only edits
+   after checking their side effects. Put ambiguous or missing bindings in
+   a separate queue. Avoid repeatedly walking large converter bodies when
+   a specific branch or definition anchor answers the question.
+4. **Bound memory before writing.** Validate links, replacements, variant
+   sets and review evidence before the first edit. Use the smallest supported
+   workspace operation. For whole-row edits start with one responsibility,
+   measure serialized size including history, and group up to eight rows
+   or 16 MiB per request, whichever comes first. Send an oversized row alone
+   only after checking memory headroom. Never accumulate all prior histories
+   in one request. Preserve history and the expected revision. After any
+   timeout read the server revision and affected rows before retrying.
+5. **Finish once.** Verify changed bindings and reverse digests, retain
+   unaffected baseline results and regenerate the dashboard once. Checkpoint
+   once, inspect the SQL and manifest diff, publish the database and pin
+   that commit with the reports. Record the reviewed source tip, elapsed
+   time by phase, fresh and reused counts, and unresolved items. A missing
+   baseline calls for an explicit scope decision before any comprehensive scan.
+
+Measure scope, resolution, review, write and checkpoint separately. At two
+minutes in a phase, report counts and the slowest operation. If progress
+stalls, inspect the active request and memory before submitting another.
+Resume from the saved queue. Preserve separate campaign and release gates.
+
 ### Focused reconciliation
 
 Register `61a1232` updates 14 reverse anchors. The previous metadata is
