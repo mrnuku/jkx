@@ -151,24 +151,113 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 	return PublishGeneratedFile( "materials/" + title + "/controls.mtr", materials.c_str( ), materials.Length( ) );
 }
 
-// main.menu invokes the Cairn Bay explore track, independently of
-// which campaign maps the player installed.
-static bool ExportMainMusicJK2( assetSet_t &assets ) {
+// main.menu executes a looping music command independently of installed
+// maps. PublishRetailSound reuses the setup media bank when available.
+static bool ExportMenuMusic( assetSet_t &assets, const idStr &scope, const char *member ) {
 	assetReference_t sample;
 	idStr			 wave;
 	idStrList		 owned;
-	if ( !assets.Find( "music/cairn_bay/impbasee_explore.mp3", sample ) ||
+	if ( !assets.Find( member, sample ) ||
 		 !PublishRetailSound( true, assets, sample, wave, owned, 16u * 1024u * 1024u, NULL, NULL ) ) {
+		common->Warning( "jkxQ3Convert: %s main.menu requires '%s'", scope.c_str( ), member );
 		return false;
 	}
-	const idStr shader = "jkx/jk2/music/main\n{\nglobal\nno_occlusion\nsoundClass 3\nlooping\n" + wave + "\n}\n";
-	return WriteAsset( "sound/jk2_menu_music.sndshd", shader.c_str( ), shader.Length( ) );
+	const idStr shader =
+		"jkx/" + scope + "/music/main\n{\nglobal\nno_occlusion\nsoundClass 3\nlooping\n" + wave + "\n}\n";
+	return WriteAsset( "sound/" + scope + "_menu_music.sndshd", shader.c_str( ), shader.Length( ) );
+}
+
+// Read just the startup resources. Never execute arbitrary menu commands.
+static bool ReadHomeMedia( assetSet_t &assets, const char *path, idStrList &fonts, idStr &music ) {
+	idList<byte> bytes;
+	if ( !ReadHudSource( assets, path, bytes ) ) {
+		return false;
+	}
+	idLexer lex( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, path, hudLexerFlags );
+	idToken token;
+	if ( !lex.SkipUntilString( "assetGlobalDef" ) || !lex.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	int depth = 1;
+	while ( depth && lex.ReadToken( &token ) ) {
+		token.ToLower( );
+		if ( token == "{" ) {
+			++depth;
+		} else if ( token == "}" ) {
+			--depth;
+		} else if ( depth == 1 && ( token == "font" || token == "smallfont" || token == "mediumfont" ||
+									token == "bigfont" || token == "small2font" ) ) {
+			if ( !lex.ReadToken( &token ) || token.IsEmpty( ) || token.Length( ) > 64 || fonts.Num( ) >= 32 ) {
+				return false;
+			}
+			token.ToLower( );
+			if ( strspn( token.c_str( ), "abcdefghijklmnopqrstuvwxyz0123456789_-" ) != size_t( token.Length( ) ) ) {
+				return false;
+			}
+			fonts.AddUnique( token );
+		}
+	}
+	while ( lex.ReadToken( &token ) && token.Icmp( "onOpen" ) ) {
+	}
+	if ( !lex.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	while ( lex.ReadToken( &token ) ) {
+		if ( token == "}" ) {
+			return !lex.HadError( );
+		}
+		if ( token.Icmp( "exec" ) || !lex.ReadToken( &token ) || token.Icmpn( "music ", 6 ) ) {
+			continue;
+		}
+		idLexer command( token.c_str( ), token.Length( ), path, hudLexerFlags );
+		idToken verb, track, extra;
+		if ( !command.ReadToken( &verb ) || !command.ReadToken( &track ) || track.Icmpn( "music/", 6 ) ||
+			 command.ReadToken( &extra ) || command.HadError( ) || !music.IsEmpty( ) ) {
+			return false;
+		}
+		music = track;
+		music.ToLower( );
+		music.DefaultFileExtension( ".mp3" );
+	}
+	return false;
+}
+
+static bool ExportHomeMedia( assetSet_t &assets, const idStr &title, idStrList &fonts ) {
+	const char *lists[] = { "ui/menus.txt", title == "jk2" ? "ui/jk2mpmenus.txt" : "ui/jampmenus.txt" };
+	for ( int i = 0; i < 2; ++i ) {
+		idList<byte> bytes;
+		idStrList	 menus;
+		if ( !ReadHudSource( assets, lists[ i ], bytes ) ||
+			 !HudMenuFiles( reinterpret_cast<const char *>( bytes.Ptr( ) ), bytes.Num( ) - 1, menus ) ) {
+			common->Warning( "jkxQ3Convert: unreadable home list %s", lists[ i ] );
+			return false;
+		}
+		idStr path;
+		for ( int j = 0; j < menus.Num( ); ++j ) {
+			idStr leaf;
+			menus[ j ].ExtractFileName( leaf );
+			if ( !leaf.Icmp( "main.menu" ) ) {
+				if ( !path.IsEmpty( ) ) {
+					common->Warning( "jkxQ3Convert: ambiguous home in %s: %s, %s", lists[ i ], path.c_str( ),
+									 menus[ j ].c_str( ) );
+					return false;
+				}
+				path = menus[ j ];
+			}
+		}
+		idStr music;
+		if ( path.IsEmpty( ) || !ReadHomeMedia( assets, path, fonts, music ) ||
+			 ( !music.IsEmpty( ) && !ExportMenuMusic( assets, i ? title + "mp" : title, music ) ) ) {
+			common->Warning( "jkxQ3Convert: failed to resolve %s startup media for %s", path.c_str( ), lists[ i ] );
+			return false;
+		}
+	}
+	return true;
 }
 
 static bool ExportControlPage( assetSet_t &assets, const idStr &title ) {
 	idStr materials;
-	if ( ( title == "jk2" && !ExportMainMusicJK2( assets ) ) || !ExportControls( assets, title, materials ) ||
-		 !ControlArt( assets, title, materials ) ) {
+	if ( !ExportControls( assets, title, materials ) || !ControlArt( assets, title, materials ) ) {
 		common->Warning( "jkxQ3Convert: incomplete %s Classic controls", title.c_str( ) );
 		return false;
 	}

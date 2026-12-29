@@ -10,8 +10,10 @@ static bool DispatchRosterCommand( const idCmdArgs &args ) {
 	}
 	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "classic-controls" ) ) {
 		assetSet_t assets;
-		if ( OpenSources( args.Argv( 2 ), assets ) ) {
-			ExportControlPage( assets, outputNamespace.academy ? "jk3" : "jk2" );
+		idStrList	fonts;
+		const idStr title = outputNamespace.academy ? "jk3" : "jk2";
+		if ( OpenSources( args.Argv( 2 ), assets ) && ExportHomeMedia( assets, title, fonts ) ) {
+			ExportControlPage( assets, title );
 		}
 		return true;
 	}

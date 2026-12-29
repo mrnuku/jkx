@@ -687,6 +687,12 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
     announcer = "mothma" if title == "jk2" else "protocol"
     sounds = {f"sound/{title}/chars/{announcer}/misc/40mom{i:03}.wav" for i in cues}
     sounds.update((f"sound/{title}/player/talk.wav", f"sound/{title}_arena.sndshd"))
+    sounds.add(f"sound/{title}mp_menu_music.sndshd")
+    if title == "jk2":
+        sounds.update(("sound/jk2_menu_music.sndshd", "sound/jk2/music/cairn_bay/impbasee_explore.wav",
+                       "sound/jk2/music/mp/duel.wav"))
+    else:
+        sounds.add("sound/jk3/music/t2_dpred/impbaseb_action.wav")
     required.update(f"strings/{lang}_{title}mp_player.lang" for lang in ("english", "french", "german", "spanish"))
     sounds.update(f"sound/{title}/interface/{cue}.wav" for cue in ("button1", "menuroam"))
     if title == "jk3":
@@ -713,7 +719,7 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
             images.update(f"textures/jk2/classic/mpi_{side}flag_ys.tga" for side in ("r", "b"))
         images.update(f"textures/{title}/classic/{file}" for file in
                       ("mpi_rflag_x.tga", "mpi_bflag_x.tga", "defer.tga", "colorbar.jpg"))
-        images.update((f"textures/{title}/hud/ergoec.tga", f"textures/{title}/hud/ocr_a.tga",
+        images.update((f"textures/{title}/fonts/ergoec.tga", f"textures/{title}/fonts/ocr_a.tga",
                        f"textures/{title}/hud/menus/menu_box_dark.tga"))
         if title == "jk3":
             images.update(("textures/jk3/hud/mp_spec_symbol.tga", "textures/jk3/hud/mp_autoteam_symbol.tga"))
@@ -721,9 +727,9 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
                            "textures/jk3/hud/radar/swoop.tga", "textures/jk3/hud/count.tga", "textures/jk3/hud/radar/radar.png"))
             images.update(f"textures/jk3/hud/{key}" for key in
                           ("menus/menu_box_dark.tga", "menus/menu_blendbox.jpg", "hud/static_menu.jpg"))
-        images.add(f"textures/{title}/hud/anewhope.tga")
+        images.add(f"textures/{title}/fonts/anewhope.tga")
         if title == "jk3":
-            images.add("textures/jk3/hud/arialnb.tga")
+            images.update(("textures/jk3/fonts/arialnb.tga", "textures/jk3/fonts/aurabesh.png"))
         required.update(images)
     return [f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
             *(f"strings/{language}_{title}mp_server.lang" for language in ("english", "french", "german", "spanish")),

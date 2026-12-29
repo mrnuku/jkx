@@ -11,10 +11,14 @@ static bool ArenaFont( assetSet_t &assets, const idStr &root, const char *font, 
 	idList<byte>	 bytes;
 	const idStr		 source	  = idStr( "fonts/" ) + font;
 	const idStr		 material = root + "/" + font;
-	idStr			 atlas	  = "textures/" + material + ".tga";
-	if ( !assets.Find( source + ".tga", ref ) || !assets.Read( ref, bytes, 2u * 1024u * 1024u ) ||
-		 !BindCampaignImage( ref, bytes, atlas ) || !assets.Find( source + ".fontdat", ref ) ||
-		 !assets.Read( ref, bytes, 7180 ) || bytes.Num( ) != 7180 ) {
+	idStr			 atlas;
+	if ( !assets.Image( source, ref ) ) {
+		common->Warning( "jkxQ3Convert: missing atlas for %s", source.c_str( ) );
+		return false;
+	}
+	atlas = outputNamespace.Assets( "textures" ) + ref.name;
+	if ( !assets.Read( ref, bytes, 2u * 1024u * 1024u ) || !BindCampaignImage( ref, bytes, atlas ) ||
+		 !assets.Find( source + ".fontdat", ref ) || !assets.Read( ref, bytes, 7180 ) || bytes.Num( ) != 7180 ) {
 		return false;
 	}
 	const byte *footer = bytes.Ptr( ) + 256 * 28;
@@ -308,8 +312,9 @@ static bool MenuLevelshots( assetSet_t &assets, const idStr &title, idStr *campa
 				return false;
 			}
 		}
-		if ( arena.Playable( ) == campaign ||
-			 ( campaign && !assets.Find( idStr( "maps/" ) + stem + ".bsp", source ) ) ) {
+		// Save and loading menus can request a levelshot before any BSP is installed.
+		// Partition the winning artwork by arena metadata, independently of maps/.
+		if ( arena.Playable( ) == campaign ) {
 			continue;
 		}
 		if ( !campaign && !ExportArenaPreview( assets, title, stem ) ) {
@@ -338,12 +343,21 @@ static void ExportArenaText( const char *base ) {
 	const idStr root  = title + "/hud";
 	idStr		materials;
 	idStr		defs;
-	if ( !OpenSources( base, assets ) || !ArenaFont( assets, root, "ergoec", defs, materials ) ||
-		 !ArenaFont( assets, root, "ocr_a", defs, materials ) ||
-		 !ArenaFont( assets, root, "anewhope", defs, materials ) ||
-		 ( outputNamespace.academy && !ArenaFont( assets, root, "arialnb", defs, materials ) ) ) {
-		common->Warning( "jkxQ3Convert: incomplete arena font data" );
+	if ( !OpenSources( base, assets ) ) {
 		return;
+	}
+	idStrList fonts;
+	if ( !ExportHomeMedia( assets, title, fonts ) ) {
+		common->Warning( "jkxQ3Convert: incomplete %s home media", title.c_str( ) );
+		return;
+	}
+	// The match HUD also draws OCR text independently of main.menu.
+	fonts.AddUnique( "ocr_a" );
+	for ( int i = 0; i < fonts.Num( ); ++i ) {
+		if ( !ArenaFont( assets, root, fonts[ i ], defs, materials ) ) {
+			common->Warning( "jkxQ3Convert: incomplete %s menu font %s", title.c_str( ), fonts[ i ].c_str( ) );
+			return;
+		}
 	}
 	if ( !MenuLevelshots( assets, title, NULL ) ) {
 		common->Warning( "jkxQ3Convert: incomplete %s arena levelshots", title.c_str( ) );
