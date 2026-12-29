@@ -365,12 +365,12 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Saber | 194 | 97 | 149 | 0 | 149 | 10 | 16 | 111 | 102 | 6 | 1 | 0 |
 | Weapon | 318 | 254 | 255 | 0 | 9 | 4 | 4 | 46 | 113 | 4 | 0 | 0 |
 | Force | 29 | 135 | 173 | 1 | 1 | 0 | 4 | 79 | 41 | 5 | 1 | 0 |
-| Mission | 16 | 480 | 10 | 0 | 1 | 9 | 3 | 102 | 158 | 619 | 0 | 0 |
+| Mission | 16 | 480 | 10 | 0 | 1 | 9 | 3 | 102 | 159 | 621 | 0 | 0 |
 | Network | 0 | 14 | 131 | 0 | 0 | 0 | 0 | 0 | 60 | 0 | 0 | 0 |
 | Modes | 0 | 7 | 247 | 0 | 0 | 0 | 24 | 0 | 168 | 2 | 0 | 0 |
 | Bots | 0 | 0 | 202 | 0 | 0 | 0 | 15 | 0 | 25 | 0 | 3 | 0 |
 | Vehicle | 0 | 43 | 0 | 0 | 191 | 1 | 0 | 64 | 161 | 0 | 0 | 0 |
-| Total | 2310 | 2746 | 2418 | 22 | 775 | 288 | 157 | 1498 | 2255 | 1532 | 15 | 0 |
+| Total | 2310 | 2746 | 2418 | 22 | 775 | 288 | 157 | 1498 | 2256 | 1534 | 15 | 0 |
 
 ### Sharing by variant
 
@@ -378,10 +378,10 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 6,849 | 6,493 | 68 | 288 |
+| JK2SP | 6,851 | 6,495 | 68 | 288 |
 | JK2MP | 4,970 | 4,777 | 36 | 157 |
-| JK3SP | 8,815 | 6,493 | 824 | 1,498 |
-| JK3MP | 9,276 | 4,777 | 2,244 | 2,255 |
+| JK3SP | 8,817 | 6,495 | 824 | 1,498 |
+| JK3MP | 9,279 | 4,777 | 2,246 | 2,256 |
 
 ### Candidate overlap
 
@@ -403,16 +403,16 @@ Of 1,936 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 | JK2SP | 137 | 0 |
 | JK2MP | 27 | 0 |
 | JK3SP | 674 | 0 |
-| JK3MP | 1099 | 0 |
-| Other | 637 | 0 |
+| JK3MP | 1100 | 0 |
+| Other | 638 | 0 |
 
 ### Physical ownership
 
-14,016 mapped targets cover 7,699 resolved ranges (3,314 repeated) and 0 unresolved targets. 3,834 targets lie outside the JKX directory.
+14,019 mapped targets cover 7,701 resolved ranges (3,315 repeated) and 0 unresolved targets. 3,837 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1488 | 718 | 54 | 398 | 39 | 0 | 0 | 279 |
+| 1489 | 718 | 54 | 398 | 39 | 0 | 0 | 280 |
 
 A candidate needs caller and include review before relocation. [Placement audit](jkx-sourcemap-qualification.md#compare-physical-and-observed-ownership).
 
@@ -424,7 +424,7 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 10,673 indexed symbols · 121,400 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2919 unchanged | 11097 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2926 unchanged | 11093 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

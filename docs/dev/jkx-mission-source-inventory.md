@@ -4405,9 +4405,9 @@ Release DLL B5BF76CF4321 matched the staged module. Passed 177 scrollbar and 215
 
 ## XC6 script and death handoffs
 
-In 85f58467 and d71d53e8, CTaskManager resolves GET at execution. Q3_Set installs behavior names and the server loads referenced programs. JK2MP has no corresponding ICARUS path. After ddc4ed990 the world binding table still limited computed assignments. The native converter now links title-qualified overrides under `scripts/jk2/` or `scripts/jk3/` on an authority-side miss. TranslateBehavior validates portable names and uses WriteIcarusScriptWithRuns, including the Academy arena whitelist. Only a generated entry point reaches FindTargetScript. Existing compiled map bindings win. A missing program clears the old callback. Failed GET preserves it.
+In 85f58467 and d71d53e8, CTaskManager resolves GET at execution. Q3_Set installs behavior names and the server loads referenced programs. JK2MP has no corresponding ICARUS path. After ddc4ed990 the world binding table still limited computed assignments. XC6 linked title-qualified overrides under `scripts/jk2/` or `scripts/jk3/` on an authority-side miss. TranslateBehavior validated portable names and used WriteIcarusScriptWithRuns, including the Academy arena whitelist. Only a generated entry point reaches FindTargetScript. Existing compiled map bindings win. A missing program clears the old callback. Failed GET preserves it.
 
-The engine passes generated text through game API 74. CompileBehaviorFile derives private names from the script file order. Restore normalizes path separators and recompiles the same graph in order. Keep the same root and RUN dependencies mounted for the lifetime of saves. This path does not generate additional media or register arbitrary native functions. Archived scripts requiring new sounds, motion assets or unsupported instructions still need conversion. See [live checks](jkx-sourcemap-qualification.md#xc6-script-and-death-handoffs).
+At XC6 the engine passed generated text through game API 74 and CompileBehaviorFile derived private names from file order. The [PK3 library](#pk3-native-program-library) subsequently replaced that runtime translation. Keep matching programs mounted for the lifetime of saves. Archived scripts requiring new sounds, motion assets or unsupported instructions still need conversion. See [live checks](jkx-sourcemap-qualification.md#xc6-script-and-death-handoffs).
 
 Q3_SetLockAngle samples AUTO once and OFF clears the leg override. CG_PlayerAngles uses this for segmented legs. JKX applies it to the Q4 lower body independently of view yaw. Both campaigns use XC2 seat orders for WP_EMPLACED_GUN and both AT-ST weapons. A grant now clears old ammunition debt, entering an emplacement cancels pending portable selection and charge, and the seat reflects idle reserve before the next trigger. NPC turret ownership is unchanged.
 
@@ -4533,8 +4533,8 @@ programs. A missing retail sound remains a diagnostic.
 
 FindBehaviorProgram checks scene bindings first, then the title library.
 The path-derived function name is independent of request order.
-CompileBehaviorFile adds the declarations in `icarus.inc` to the first
-unit that needs them, without registering an extra physical filename.
+The [startup library](#shared-icarus-startup-library) supplies the declarations
+that CompileBehaviorFile previously prepended from each title's `icarus.inc`.
 Restore recognizes both path separators. The engine no longer exposes
 an IBI translator to the game module. Load matching binaries and rebuild
 the old asset banks. Raw bytecode is rejected by the pack writer.
@@ -4558,6 +4558,56 @@ exercise every generated function in gameplay. Native material, BSP,
 Raven text, pack, cache and 15 archive checks passed.
 
 Schema 6 revision 830 at "6cc33fb" refreshed 106 targets and 13 dependency reviews across 58 responsibilities. The focused check reused unchanged bindings and left no pending impacts.
+
+## Shared ICARUS startup library
+
+The original campaign VMs and Academy arena VM install behavior names
+on the receiver. JKX keeps that decision in the behavior dispatch and
+uses Q4's compiled program for execution. Outcast MP has no corresponding
+retail VM. Loading common helpers alone does not grant arena support.
+
+For JKX, idProgram::Startup compiles `scripts/common/icarus.script`
+after the normal default program. Its Q4 `#include` loads
+`scripts/common/icarus_events.script`. Both files belong to the startup
+program before FinishCompilation records the file watermark. Save writes
+only later files. Restore therefore replays the scene and late callbacks
+without compiling a helper include as a separate saved program.
+
+idProgram::CompileFile accepts title callbacks only on the authority,
+normalizes Windows separators and compiles the original generated body.
+idCompiler::CompileFile sets `JKX_ICARUS_ARENA` on each JKX multiplayer
+parser, including late loads. Rebuild generated map and title scripts
+together when switching to this library. Shared events and helper bodies
+come from the base JKX content even on a single-title installation.
+
+At `d884e97cfb` the script-only refresh also runs the arena breakable
+pass in the same order as full scene conversion. The installer uses
+ICARUS handler 5. Schema 6 revision 853 (`81bf711`) reviewed 47 changed
+targets, added three startup and mode bindings, and rechecked the Academy
+creature profile dependency. The focused check reused 13,969 unaffected
+targets and left no pending impacts. These counts describe source review.
+
+Release qualification used LLVM 23.1.7 and the staged Vulkan runtime with
+isolated profiles. The linked and installed game modules matched at SHA-256
+`7fc21a4ef5d70236d3a690d4327ba68df919ed073aabbe55d0966086c62f6e02`.
+The native RBSP fixtures and `jkx-icarus-pack` passed. Native script-only
+export refreshed 1,356 Outcast and 1,011 Academy library programs plus
+25 Outcast and 36 Academy map programs, including both staged Siege maps.
+The 2,428 files shrank from 25,869,211 to 21,608,265 bytes. All nonblank
+lines outside the 13,462 removed guard blocks matched. The generated sound
+declarations were identical. No geometry or lighting was rebuilt.
+
+With `jkx_late_behavior.py`, fresh Pit and Yavin1b saves restored the
+retail usable callback and both late bindings. Each process compiled the
+startup root once. Replay skipped both startup files and completed the
+delayed, use and child calls in order. The Academy MP contact fixture
+passed the same callback sequence through a server runner. Save format
+fields are unchanged. The compiled program checksum can change, so this
+check does not establish compatibility with pre-refresh saves.
+
+The Yavin1b brush fixture resumed at 37.76 units after loading, reached
+96 units at 3.008 seconds and removed the brush. Yavin Final moved and
+removed all 14 scripted brushes and reached chained movers 701, 706 and 708.
 
 ## Scripted breakable movers
 
