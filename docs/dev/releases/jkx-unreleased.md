@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Spectator labels fit the scoreboard without crowding the ping column. Korriban now shows location names and wraps mission objectives and class descriptions.
+
 - Multiplayer Force templates and rank labels now fit the allocation panel in both games. Academy voice commands and Siege class details use the same retained text system.
 
 - Team panels now show the team tint over the original artwork. Multiplayer notices maintain their spacing at larger HUD scales, and chat messages stay readable after colored names.

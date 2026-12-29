@@ -2795,14 +2795,16 @@ showed self-kill, countdown, respawn prompt and message expiry.
 
 [Arena loadouts](../jkx-presentation-source-inventory.md#ru9-arena-loadouts)
 now include retained Force, bot, Academy voice and Siege panels. Both games
-showed Force templates and CTF team state in Vulkan. Academy's spectator
-score cell truncated the localized status on CTF1.
+showed Force templates and CTF team state in Vulkan.
+[Caption checks](../jkx-presentation-source-inventory.md#ru9-arena-caption-fit)
+covered CTF1 spectator text, Korriban class and objective wrapping, location
+names, radar and team briefing. Both FFA titles showed bot selection, lag,
+death and intermission after reconnect. Outcast also showed respawn.
 
-Next fit the spectator label and Siege captions with the retained glyph
-advances. Resolve the ten missing Korriban location strings. Check remote labels, compact and scrolled
-rows, votes, impaired connections, mounted damage, respawn completion,
-reconnect and intermission before closing multiplayer. Secondary pause
-dialogs, character and saber setup remain in RU10.
+Next separate the tie label from the network graph and verify votes, remote
+labels, compact and scrolled rows, mounted damage and Academy respawn.
+Review small Siege headings, unresolved menu references, secondary pause
+dialogs, character and saber setup in RU10.
 
 #### Conversion and drawing boundary
 

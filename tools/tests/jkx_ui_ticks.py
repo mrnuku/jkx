@@ -9,6 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/jkx/ui"), str(ROOT / "tools/ui")]
 import build_retained_screens as ui
+from jkx_controls import siege_document
 import status_center
 import status_chat
 import status_damage
@@ -42,6 +43,21 @@ def evaluate(expr, value):
 
 
 class MatchPanels(unittest.TestCase):
+    def test_localized_cell_sizes(self):
+        # A long status fits its own cell without shrinking the next score.
+        fields = {b["id"]: b["value"] for b in status_scores.document()["bindings"]}
+        state = {"row0_scoreSize": 10, "row1_scoreSize": 18}
+        for layer in ("shadow", "label"):
+            for prop in ("font-size", "line-height"):
+                self.assertEqual(evaluate(fields[f"row0_score-{layer}.{prop}"], state), 15)
+                self.assertEqual(evaluate(fields[f"row1_score-{layer}.{prop}"], state), 27)
+        for options, key in (({}, "class0"), ({"objectives": True}, "objectives"),
+                             ({"briefing": True}, "caption0")):
+            page = siege_document(**options)
+            fields = {b["id"]: b["value"] for b in page["bindings"]}
+            for layer in ("caption", "shadow"):
+                self.assertEqual(evaluate(fields[f"{key}-{layer}.size"], {key + "Size": 12}), 18)
+
     def test_adapter_state(self):
         for make in (status_duel.document, status_network.document, status_powers.document,
                      status_radar.document, status_scores.document, status_siege.document, status_team.document,

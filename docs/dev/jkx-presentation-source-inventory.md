@@ -10313,3 +10313,37 @@ clipped at 720p. Compare the advances in `BindSiegeTextJK3MP` with the
 retained lowpixel and profont faces. Team location tokens
 `#str_91150071` through `#str_91150080` were unresolved in the staged
 client. Verify the native locale outputs before changing game lookup.
+
+## RU9 arena caption fit
+
+Use retained ProFont advances for the score cell in both games and
+the Academy class description. Keep the score column fixed for numeric
+scores, Duel records and the localized spectator label. The Academy Siege
+pages measure lowpixel headings separately. The line breaker consumes UTF-8
+characters using the same face and pixel scale as the bound document.
+
+The Academy team overlay resolves Siege locations through the arena HUD
+declaration. Export its four retail target tables alongside that declaration
+even with no map selected. Korriban's ten locations share this table with
+the Desert and Hoth notices. Reading and publishing a BSP still owns its
+class profiles and objective links. No change to Outcast arena decisions.
+
+Release game module `e5c0245c5d86` and package `1bb905e02f72` matched
+their staged copies. A cold Academy UI export without a BSP produced all
+119 references for each of English, French, German and Spanish. Both loose
+and packed tests checked 19 VFS identities. The retail menu audit still
+reported 14 missing references, including `fonts/reallybigfont`,
+`forcecirclegray` and `sound/misc/nomenu.wav`. Review these in RU10.
+
+At 1280x720 in Vulkan, CTF1 showed the entire spectator caption with ping
+and time aligned. Two-client FFA runs on Raven and FFA2 covered bot
+selection, impairment (110 ms, 15 ms jitter, 2% loss), death and the
+results screen after reconnect. The Raven guest went from -39 health to
+124 after respawning. Academy reached review before the respawn check.
+The Outcast tie label overlapped the graph. The vote and remote reticle
+captures did not establish visibility.
+
+Two active Korriban clients had no unresolved Siege location IDs. The
+team strip showed Lava Pit and the radar appeared. Class descriptions,
+objective text and the briefing wrapped without ellipses. Heavy Weapons
+and Demolitions fit at a smaller size than the other class captions.
