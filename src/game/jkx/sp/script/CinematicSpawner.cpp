@@ -242,6 +242,12 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 			}
 		}
 	}
+	// NPC_SetMiscDefaultData assigns BS_CINEMATIC to SFB_CINEMATIC
+	// duelists too. Keep explicit BSET_SPAWN assignments authoritative.
+	if ( variant == jkx::gameVariant_t::JK2SP && combatSpawn && ( flags & 32 ) ) {
+		args.SetBool( "cinematic", true );
+		args.Set( "behavior", "bs_cinematic" );
+	}
 	const char *const behaviorKeys[] = { "behavior",
 										 "scriptName_SET_USESCRIPT",
 										 "scriptName_SET_DELAYEDSCRIPT",

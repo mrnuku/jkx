@@ -2746,7 +2746,10 @@ idStaticEntity::Think
 ================
 */
 void idStaticEntity::Think( void ) {
-	const bool roff = gameLocal.isServer && ( thinkFlags & TH_THINK ) && spawnArgs.GetBool( "roff_named_mp" );
+	// Scripted MD3 frame playback and a ROFF trajectory can run together.
+	const bool roff = ( thinkFlags & TH_THINK ) &&
+					  ( gameLocal.isMultiplayer ? gameLocal.isServer && spawnArgs.GetBool( "roff_named_mp" )
+												: spawnArgs.GetBool( "roff_named_sp" ) );
 	if ( roff && spawnArgs.GetBool( "roff_active" ) ) {
 		UpdateRoff( );
 	}

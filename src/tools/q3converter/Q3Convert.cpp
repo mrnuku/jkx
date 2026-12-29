@@ -2781,7 +2781,7 @@ static bool ReadCampaignInfantry( const entityView_t &entities, int index, bool 
 	if ( stormOfficerAlias ) {
 		runner.actorSpawnFlags |= 1;
 	}
-	if ( !hasRunnerOrigin || count != 1 || ( runner.actorSpawnFlags & 32 ) ||
+	if ( !hasRunnerOrigin || count != 1 || ( !duelist && ( runner.actorSpawnFlags & 32 ) ) ||
 		 !RunnerText( entities, index, "NPC_type", authored, sizeof( authored ) ) ||
 		 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName, sizeof( runner.scriptTargetName ) ) ||
 		 !RunnerText( entities, index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
@@ -5007,7 +5007,7 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 		}
 		return STEP_DONE;
 	}
-	if ( cinematic2Actor ) {
+	if ( cinematic2Actor && ( !kyle || flags == 96 ) ) {
 		ReadCampaignComlinkActor( input, runner, kyle, scene.cinematicActorCount );
 		return STEP_DONE;
 	}
@@ -5017,7 +5017,8 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 	}
 	// Untargeted cinematic NPCs spawn immediately. NPC_targetname names the
 	// live actor for ICARUS, independently of a trigger on the spawner.
-	if ( ( jan || kyle ) && !cockpitJan && !cockpitKyle && !pointName && ( int( flags ) & 96 ) == 96 &&
+	const int cinematicNonSolid = 32 | 64;
+	if ( ( jan || kyle ) && !cockpitJan && !cockpitKyle && ( int( flags ) & cinematicNonSolid ) == cinematicNonSolid &&
 		 scene.entities.Find( index, "NPC_targetname" ) ) {
 		bool found;
 		if ( !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
@@ -5027,7 +5028,7 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 		}
 		idStr::Copynz( runner.actorSpawnDef, kyle ? "cinematic_kyle" : "cinematic_jan",
 					   sizeof( runner.actorSpawnDef ) );
-		runner.actorSpawnOnStart = true;
+		runner.actorSpawnOnStart = !pointName;
 		scene.runners.entries.Append( runner );
 		++scene.cinematicActorCount;
 		return STEP_DONE;
@@ -5652,6 +5653,11 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 							 idStr::Icmp( scriptTarget, "mon_mothma_talking2" ) == 0 ||
 							 idStr::Icmp( scriptTarget, "mon_mothma_fadein" ) == 0 ||
 							 idStr::Icmp( scriptTarget, "mon_mothma_fadeout" ) == 0 );
+	// SP_func_usable still has a mover origin when it starts switched off.
+	// ICARUS addresses that pivot independently of USE and its targetname.
+	if ( usable && hasRunnerOrigin && scriptTarget[ 0 ] && !hologram && !frameStatic ) {
+		scriptedMover = true;
+	}
 	// SP_func_breakable leaves INVINCIBLE brushes usable but never enables damage.
 	const bool activationOnlyBreakable = breakable && ( int( flags ) & 1 );
 	const bool walkwayHall2b = activationOnlyBreakable && hasRunnerOrigin &&
@@ -6758,8 +6764,10 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 				return false;
 			}
 			--work;
-			const bool actor = candidate.actorSpawnDef[ 0 ] || candidate.actorKind != MAP_ACTOR_NONE;
-			if ( !actor && !candidate.scriptedMover && !candidate.campaignBrush &&
+			const bool actor		= candidate.actorSpawnDef[ 0 ] || candidate.actorKind != MAP_ACTOR_NONE;
+			const bool animatedProp = candidate.placedScenery && candidate.modelFrames;
+			const bool staticBrush	= candidate.staticBrush && candidate.worldBrush;
+			if ( !actor && !animatedProp && !staticBrush && !candidate.scriptedMover && !candidate.campaignBrush &&
 				 idStr::Icmp( candidate.sourceModelClass, "misc_model_breakable" ) ) {
 				continue;
 			}
@@ -6771,6 +6779,11 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 				if ( tracks || candidate.scriptedRoffs.Num( ) ) {
 					common->Warning( "jkxQ3Convert: ambiguous ROFF receiver '%s'", request.receiver );
 					return false;
+				}
+				// A func_static may have a separate model2 attached to the
+				// brush. PLAY_ROFF still drives the brush entity itself.
+				if ( staticBrush ) {
+					candidate.scriptedMover = true;
 				}
 				tracks = &candidate.namedRoffs;
 			}
@@ -7765,9 +7778,20 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( ( worldTarget || arenaRunner ) && !arenaSpawn && !entities.Find( i, "usescript" ) ) {
 			continue;
 		}
-		// Animated and usable props need their own model states, not a rigid cinematic mover.
-		const bool cinematicProp		 = entities.Equal( *type, "misc_model_breakable" ) &&
-										   entities.Find( i, "script_targetname" ) && !entities.Find( i, "spawnflags" );
+		// misc_model_breakable_die consumes NO_EXPLOSION only on destruction.
+		// It does not change script binding, frame playback or rigid motion.
+		const bool namedProp =
+			entities.Equal( *type, "misc_model_breakable" ) && entities.Find( i, "script_targetname" );
+		const bool passiveProp	= namedProp && !entities.Find( i, "health" ) && !entities.Find( i, "usescript" ) &&
+								  !entities.Find( i, "target" );
+		float	   propFlags	= 0;
+		bool	   hasPropFlags = false;
+		if ( namedProp && ( !entities.Scalar( i, "spawnflags", propFlags, hasPropFlags ) || propFlags < 0 ||
+							propFlags > 65535 || propFlags != int( propFlags ) ) ) {
+			return false;
+		}
+		const int  behaviorFlags = int( propFlags ) & ~( multiplayer ? 0 : 2048 );
+		const bool cinematicProp = namedProp && ( !hasPropFlags || ( !multiplayer && passiveProp && !behaviorFlags ) );
 		const entityString_t *saberType	 = entities.Find( i, "sabertype" );
 		const entityString_t *spawnFlags = entities.Find( i, "spawnflags" );
 		// Suspended, no-glow player display. Do not turn pickups into scenery.
@@ -7776,10 +7800,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 								  entities.Equal( *spawnFlags, "65" );
 		// USE_NOT_BREAK alone is an externally animated prop. Do not
 		// absorb destructible or player-usable entities into static scenery.
-		const bool animated = entities.Equal( *type, "misc_model_breakable" ) && spawnFlags &&
-							  entities.Equal( *spawnFlags, "64" ) && entities.Find( i, "script_targetname" ) &&
-							  !entities.Find( i, "health" ) && !entities.Find( i, "usescript" ) &&
-							  !entities.Find( i, "target" );
+		const bool animated = passiveProp && behaviorFlags == 64;
 		// Academy misc_model_breakable_init leaves unflagged, healthless scenery non-solid.
 		// Exclude interactive props and anything with extra scripted or damage state.
 		const bool inert  = entities.Equal( *type, "misc_model_breakable" ) && SimplePlacedModel( entities, i ) &&

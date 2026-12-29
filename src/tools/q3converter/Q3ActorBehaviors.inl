@@ -69,7 +69,7 @@ static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities
 		// retail program leaves that slot empty. A present but untranslatable
 		// program, or an unresolved dependency inside it, still fails the link.
 		assetReference_t program;
-		if ( outputNamespace.academy && !assets.Find( link.sourceScript, program ) ) {
+		if ( !assets.Find( link.sourceScript, program ) ) {
 			common->Warning( "ICARUS actor %d missing source %s '%s'", index, slots[ i ].field, link.sourceScript );
 			continue;
 		}

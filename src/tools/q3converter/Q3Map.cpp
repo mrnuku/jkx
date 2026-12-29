@@ -4473,6 +4473,10 @@ static bool WritePlacedModel( mapWriter_t &out, const mapSettings_t &settings, m
 		out.Text( "\"forcevisible\" \"1\"\n" );
 	}
 	if ( runner.modelFrames ) {
+		if ( !runner.scriptedMover && runner.namedRoffs.Num( ) ) {
+			WriteNamedRoffs( out, runner );
+			out.Text( "\"cinematic\" \"1\"\n" );
+		}
 		out.Text( "\"model_frames\" \"" );
 		out.Integer( runner.modelFrames );
 		out.Text( "\"\n\"source_targetname\" \"" );
