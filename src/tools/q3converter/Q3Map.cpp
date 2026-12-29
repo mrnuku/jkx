@@ -159,7 +159,7 @@ public:
 	void VectorKey( const char *key, const float *values ) {
 		// SoF2Map ignores the zero vector when flooding, even for an explicit
 		// origin key.
-		if ( !idStr::Cmp( key, "origin" ) && ZeroOrigin( values ) ) {
+		if ( !strcmp( key, "origin" ) && ZeroOrigin( values ) ) {
 			Text( "\"noFlood\" \"1\"\n" );
 		}
 		RawVectorKey( key, values );
