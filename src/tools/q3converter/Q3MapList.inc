@@ -14,6 +14,7 @@
 
 // Experimental brush worlds passed dmap flood and collision checks only.
 // No campaign or match readiness implied. See docs/dev/jkx-map-survey.md.
+{ "jk2/artus_detention", "maps/artus_detention.bsp", "sp", "brush_world", "retail", "experimental", false },
 { "jk2/artus_mine", "maps/artus_mine.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk2/artus_topside", "maps/artus_topside.bsp", "sp", "brush_world", "retail", "experimental", false },
 { "jk2/bespin_platform", "maps/bespin_platform.bsp", "sp", "brush_world", "retail", "experimental", false },
@@ -41,13 +42,16 @@
 { "jk2/ctf_yavin", "maps/ctf_yavin.bsp", "ctf,ffa,tdm", "arena", "retail", "experimental", false },
 { "jk2/duel_bay", "maps/duel_bay.bsp", "duel", "arena", "grouped", "experimental", false },
 { "jk2/duel_bespin", "maps/duel_bespin.bsp", "duel", "arena", "grouped", "experimental", false },
+{ "jk2/duel_carbon", "maps/duel_carbon.bsp", "duel", "arena", "grouped", "experimental", false },
 { "jk2/duel_hangar", "maps/duel_hangar.bsp", "duel", "arena", "grouped", "experimental", false },
 { "jk2/duel_jedi", "maps/duel_jedi.bsp", "duel", "arena", "retail", "experimental", false },
 { "jk2/duel_pit", "maps/duel_pit.bsp", "duel", "arena", "grouped", "experimental", false },
 { "jk2/duel_temple", "maps/duel_temple.bsp", "duel", "arena", "grouped", "experimental", false },
 { "jk2/duel_training", "maps/duel_training.bsp", "duel", "arena", "grouped", "experimental", false },
 { "jk2/ffa_bespin", "maps/ffa_bespin.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
+{ "jk2/ffa_deathstar", "maps/ffa_deathstar.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
 { "jk2/ffa_imperial", "maps/ffa_imperial.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
+{ "jk2/ffa_ns_hideout", "maps/ffa_ns_hideout.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
 { "jk2/ffa_ns_streets", "maps/ffa_ns_streets.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
 { "jk2/ffa_raven", "maps/ffa_raven.bsp", "ffa,duel,tdm", "arena", "grouped", "experimental", false },
 { "jk2/ffa_yavin", "maps/ffa_yavin.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
@@ -67,16 +71,20 @@
 { "jk3/t1_rail", "maps/t1_rail.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t1_surprise", "maps/t1_surprise.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t2_dpred", "maps/t2_dpred.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk3/t2_rancor", "maps/t2_rancor.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t2_rogue", "maps/t2_rogue.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t2_trip", "maps/t2_trip.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t2_wedge", "maps/t2_wedge.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t3_bounty", "maps/t3_bounty.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t3_byss", "maps/t3_byss.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/t3_hevil", "maps/t3_hevil.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk3/t3_rift", "maps/t3_rift.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk3/t3_stamp", "maps/t3_stamp.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/taspir1", "maps/taspir1.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/taspir2", "maps/taspir2.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/vjun1", "maps/vjun1.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/vjun2", "maps/vjun2.bsp", "sp", "brush_world", "grouped", "experimental", false },
+{ "jk3/vjun3", "maps/vjun3.bsp", "sp", "brush_world", "grouped", "experimental", false },
 { "jk3/yavin2", "maps/yavin2.bsp", "sp", "brush_world", "grouped", "experimental", false },
 
 { "jk3/ctf1", "maps/mp/ctf1.bsp", "ctf,tdm", "arena", "grouped", "experimental", false },
@@ -96,6 +104,7 @@
 { "jk3/duel9", "maps/mp/duel9.bsp", "duel", "arena", "grouped", "experimental", false },
 { "jk3/ffa1", "maps/mp/ffa1.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
 { "jk3/ffa2", "maps/mp/ffa2.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
+{ "jk3/ffa3", "maps/mp/ffa3.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
 { "jk3/ffa4", "maps/mp/ffa4.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
 { "jk3/ffa5", "maps/mp/ffa5.bsp", "ffa,tdm", "arena", "grouped", "experimental", false },
 { "jk3/siege_desert", "maps/mp/siege_desert.bsp", "siege", "arena", "grouped", "experimental", false },
@@ -104,19 +113,8 @@
 
 // Leaking brush worlds. See docs/dev/jkx-map-survey.md and the matching
 // .install/jkx/maps/<title>/<stem>.lin.
-{ "jk2/artus_detention", "maps/artus_detention.bsp", "sp", "brush_world", "retail", "development", false },
 { "jk2/yavin_courtyard", "maps/yavin_courtyard.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk2/yavin_temple", "maps/yavin_temple.bsp", "sp", "brush_world", "grouped", "development", false },
 { "jk2/yavin_trial", "maps/yavin_trial.bsp", "sp", "brush_world", "grouped", "development", false },
 
-{ "jk2/duel_carbon", "maps/duel_carbon.bsp", "duel", "arena", "grouped", "development", false },
-{ "jk2/ffa_deathstar", "maps/ffa_deathstar.bsp", "ffa,tdm", "arena", "grouped", "development", false },
-{ "jk2/ffa_ns_hideout", "maps/ffa_ns_hideout.bsp", "ffa,tdm", "arena", "grouped", "development", false },
-
 { "jk3/t1_sour", "maps/t1_sour.bsp", "sp", "brush_world", "grouped", "development", false },
-{ "jk3/t2_rancor", "maps/t2_rancor.bsp", "sp", "brush_world", "grouped", "development", false },
-{ "jk3/t3_rift", "maps/t3_rift.bsp", "sp", "brush_world", "grouped", "development", false },
-{ "jk3/t3_stamp", "maps/t3_stamp.bsp", "sp", "brush_world", "grouped", "development", false },
-{ "jk3/vjun3", "maps/vjun3.bsp", "sp", "brush_world", "grouped", "development", false },
-
-{ "jk3/ffa3", "maps/mp/ffa3.bsp", "ffa,tdm", "arena", "grouped", "development", false },

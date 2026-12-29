@@ -7,10 +7,10 @@ Pit2 derives from Pit and has no separate retail BSP.
 
 | Retail BSPs | Sealed | Leaked | Existing playable | Experimental | Development |
 |---|---:|---:|---:|---:|---:|
-| Outcast (45) | 38 | 7 | 2 | 36 | 7 |
-| Academy SP (34) | 29 | 5 | 2 | 27 | 5 |
-| Academy MP (23) | 22 | 1 | 0 | 22 | 1 |
-| Total (102) | 89 | 13 | 4 | 85 | 13 |
+| Outcast (45) | 42 | 3 | 2 | 40 | 3 |
+| Academy SP (34) | 33 | 1 | 2 | 31 | 1 |
+| Academy MP (23) | 23 | 0 | 0 | 23 | 0 |
+| Total (102) | 98 | 4 | 4 | 94 | 4 |
 
 Final receipts matched the effective retail archive name and BSP CRC for
 every entry. The five existing editor maps (Pit, Kejim Post, Yavin 1, Yavin
@@ -45,10 +45,40 @@ CTF2 still reports collision winding limits on primitives 5903 and 7485.
 For future leaks, set `dmap_traceLeak 1` before compiling to write a
 `.leaktrace` beside the pointfile with portal vertices and brush split decisions.
 
+## Flood seed recheck
+
+Raven's SoF2Map sealed both `tools/tests/data/flood_zero_inside.map` and
+`flood_zero_outside.map`. Moving only the outside probe to (32, 0, 0)
+produced a leak. The fixtures keep a separate player start inside the room.
+This documents the Raven compiler tested here. Q3Map2 leaked the outside
+zero probe in both JK2 and JA modes.
+
+The converter marks zero-origin entities with `noFlood`. In T2 Rancor,
+inventory entity 369 has no authored position and stays at (0, 0, 0).
+Nonzero pickups keep the one-unit floor offset. Generated global lights
+and model pivots recovered from baked triangles also skip flood seeding.
+FFA3 exposed the wall tank pivot `baked_md3_13` after the platform at zero
+stopped seeding the void.
+
+The nine re-exports produced fresh render and collision files with normal
+flooding enabled, without navigation or lighting builds.
+
+| Map | Flooded leaves |
+|---|---:|
+| Artus Detention | 9,948 |
+| Duel Carbon | 393 |
+| FFA Deathstar | 4,124 |
+| FFA NS Hideout | 1,871 |
+| T2 Rancor | 12,249 |
+| T3 Rift | 9,120 |
+| T3 Stamp | 4,489 |
+| Vjun 3 | 13,839 |
+| FFA3 | 10,900 |
+
 ## Jedi Outcast results
 
-Of 45 distinct BSPs in assets0, assets1, assets2 and assets5, **38 sealed and
-seven leaked**. The first survey recorded 33 sealed and 12 leaking maps.
+Of 45 distinct BSPs in assets0, assets1, assets2 and assets5, **42 sealed and
+three leaked**. The first survey recorded 33 sealed and 12 leaking maps.
 Four more sealed after the material coverage correction below.
 Kejim Post and Pit remain playable. FFA Raven is experimental. Kejim Base
 sealed after the dmap precision changes and keeps its campaign recipe.
@@ -56,24 +86,20 @@ sealed after the dmap precision changes and keeps its campaign recipe.
 | Scope | Export | Sealed |
 |---|---|---|
 | SP | Grouped | artus_mine, cairn_assembly, cairn_bay, cairn_dock1, cairn_reactor, doom_comm, doom_detention, doom_shields, kejim_base, kejim_post, ns_hideout, yavin_canyon, yavin_final, yavin_swamp |
-| SP | Retained | artus_topside, bespin_platform, bespin_streets, bespin_undercity, ns_starpad, ns_streets, pit, valley |
-| MP | Grouped | duel_bay, duel_bespin, duel_hangar, duel_pit, duel_temple, duel_training, ffa_bespin, ffa_imperial, ffa_ns_streets, ffa_raven, ffa_yavin |
+| SP | Retained | artus_detention, artus_topside, bespin_platform, bespin_streets, bespin_undercity, ns_starpad, ns_streets, pit, valley |
+| MP | Grouped | duel_bay, duel_bespin, duel_carbon, duel_hangar, duel_pit, duel_temple, duel_training, ffa_bespin, ffa_deathstar, ffa_imperial, ffa_ns_hideout, ffa_ns_streets, ffa_raven, ffa_yavin |
 | MP | Retained | ctf_bespin, ctf_imperial, ctf_ns_streets, ctf_yavin, duel_jedi |
 
 Grouped export stopped during surface-light conversion on both Artus Detention
 and Topside, all three Bespin SP maps and Duel Jedi. Retained-light retries
-sealed five of these. Artus Detention leaked. The other retained entries were
+sealed all six after the flood seed correction. The other retained entries were
 tested directly with that setting.
 
 | Leak | Flood seed |
 |---|---|
-| artus_detention | q3_sun_0 |
 | yavin_courtyard | q3_light_326 |
 | yavin_temple | q3_light_15 |
 | yavin_trial | q3_light_49 |
-| duel_carbon | q3_plat_10 |
-| ffa_deathstar | q3_plat_38 |
-| ffa_ns_hideout | q3_mover_40 |
 
 ### Corrected Outcast panel coverage
 
@@ -102,7 +128,7 @@ All 57 BSPs passed native conversion. The [script changes](jkx-mission-source-in
 keep mandatory bindings strict. Both Korriban maps and Taspir 2 sealed.
 Vjun 3 surface 9538 contains two coplanar strips with different UV axes.
 Rasterizing the indexed triangles into the projector mask preserves both
-sets of coordinates. Vjun 3 then reached dmap and leaked.
+sets of coordinates. Vjun 3 then reached dmap and sealed after the flood seed correction.
 
 The Siege Hoth shield generator exported 47 solid patches on entity 750
 with five material bindings, 3,000 health and its authored repair fields.
@@ -110,21 +136,10 @@ The map sealed. The log still flags missing objective announcements including
 `40MOM012`, `40MOM013` and `40MOM014`. Optional effect and audio warnings
 remain in each run log. No live mission or match qualification was performed.
 
-| Leaking map | Flood seed | Leaking map | Flood seed |
-|---|---|---|---|
-| t1_sour | q3_secret_1 | t2_rancor | q3_mover_196 |
-| t3_rift | q3_sun_0 | t3_stamp | q3_mover_4 |
-| vjun3 | q3_placed_model_381 | ffa3 | q3_plat_134 |
-
-Four pointfiles cross a brush interior. In T1 Sour, dmap discards both
-halves of opaque source brush 1292 (primitive 1277) at plane 1604 after
-bounds validation fails. The other nine pointfiles have no measured
-interior crossing. Six end at the origin and T2 Rancor ends one unit
-above it. Artus Detention and T3 Rift end at parallel lights.
-These are flood seed candidates. The nearest faces are for orientation
-only. Check entity placement as well as geometry. Vjun 3's retail ammo
-rack 381 has no origin key and seeds the flood at zero. Its nearest face
-is over 392 units away. No evidence identifies that face as the cause.
+T1 Sour remains the only Academy leak. Its flood seed is `q3_secret_1`.
+All four remaining pointfiles cross a brush interior. In T1 Sour, dmap discards
+both halves of opaque source brush 1292 (primitive 1277) at plane 1604 after
+bounds validation fails.
 
 ### Earlier Academy campaign checks
 
@@ -226,18 +241,9 @@ unrelated to the opening.
 
 | Map | Finding | Segment and worldspawn references |
 |---|---|---|
-| `jk2/artus_detention` | Unresolved. Nearest face 104.00000 units away. No interior crossing. | nearby 0 source brush 6355, primitive 6354, side 3, line 76536, `textures/jk2/artus_detention/collision/opaque` |
-| `jk2/duel_carbon` | Unresolved. Nearest face 33.03973 units away. No interior crossing. | nearby 0 source brush 29, primitive 29, side 1, line 379, `textures/jk2/duel_carbon/collision/opaque/surface_8` |
-| `jk2/ffa_deathstar` | Unresolved. Nearest face 658.29146 units away. No interior crossing. | nearby 0 source brush 2243, primitive 2235, side 0, line 27232, `textures/jk2/ffa_deathstar/collision/opaque` |
-| `jk2/ffa_ns_hideout` | Unresolved. Nearest face 51.84427 units away. No interior crossing. | nearby 0 source brush 1155, primitive 1155, side 0, line 14034, `textures/jk2/ffa_ns_hideout/collision/opaque` |
 | `jk2/yavin_courtyard` | 1 interior crossing. Check material coverage and compiler brush rejection. | entry 6 source brush 1331, primitive 1331, side 4, line 15408, `textures/jk2/yavin_courtyard/collision/opaque`<br>exit 6 source brush 1331, primitive 1331, side 5, line 15409, `textures/jk2/yavin_courtyard_m54/material` |
 | `jk2/yavin_temple` | 4 interior crossings. Check material coverage and compiler brush rejection. | entry 6 source brush 1487, primitive 1487, side 3, line 17409, `textures/jk2/yavin_temple/collision/opaque`<br>exit 7 source brush 1487, primitive 1487, side 0, line 17406, `textures/jk2/yavin_temple_m12/material` |
 | `jk2/yavin_trial` | 1 interior crossing. Check material coverage and compiler brush rejection. | entry 2 source brush 2830, primitive 2827, side 1, line 34069, `textures/jk2/yavin_trial/collision/opaque`<br>exit 2 source brush 2830, primitive 2827, side 3, line 34071, `textures/jk2/yavin_trial_m17/material` |
-| `jk3/ffa3` | Unresolved. Nearest face 20.57973 units away. No interior crossing. | nearby 0 source brush 2146, primitive 2146, side 1, line 24667, `textures/jk3/ffa3/collision/opaque/surface_8` |
 | `jk3/t1_sour` | 4 interior crossings. Check material coverage and compiler brush rejection. | entry 6 source brush 4438, primitive 4398, side 2, line 53612, `textures/jk3/t1_sour/collision/filtered_3/surface_12`<br>exit 6 source brush 4438, primitive 4398, side 1, line 53611, `textures/jk3/t1_sour/collision/filtered_3/surface_12` |
-| `jk3/t2_rancor` | Unresolved. Nearest face 8.00000 units away. No interior crossing. | nearby 0 source brush 6044, primitive 6044, side 4, line 71815, `textures/jk3/t2_rancor/collision/opaque/surface_8` |
-| `jk3/t3_rift` | Unresolved. Nearest face 208.00000 units away. No interior crossing. | nearby 1 source brush 64, primitive 64, side 0, line 830, `textures/jk3/t3_rift/collision/opaque/surface_8` |
-| `jk3/t3_stamp` | Unresolved. Nearest face 16.00000 units away. No interior crossing. | nearby 0 source brush 2176, primitive 2176, side 0, line 26621, `textures/jk3/t3_stamp_m0/material` |
-| `jk3/vjun3` | Unresolved. Nearest face 392.02228 units away. No interior crossing. | nearby 0 source brush 3870, primitive 3870, side 1, line 43834, `textures/jk3/vjun3/collision/opaque/surface_64` |
 
 <!-- jkx-leak-report:end -->
