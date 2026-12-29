@@ -575,10 +575,8 @@ struct DeclManager {
     bool quickArt = true;
     const idDeclEntityDef* FindType(int type, const char* name, bool, bool) {
         if (type == DECL_MATERIAL && !std::strcmp(name, "jk3/controls/levelshots/yavin1b")) return &academy;
-        if (type == DECL_MATERIAL && quickArt && (!std::strcmp(name, "jk2/controls/menu_box_ingame") ||
-            !std::strcmp(name, "jk2/controls/menu_buttonback") || !std::strcmp(name, "jk2/controls/menu_blendbox"))) return &outcast;
-        if (type == DECL_MATERIAL && quickArt && (!std::strcmp(name, "jk3/controls/menu_box_ingame") ||
-            !std::strcmp(name, "jk3/controls/menu_buttonback") || !std::strcmp(name, "jk3/controls/menu_blendbox"))) return &academy;
+        if (type == DECL_MATERIAL && quickArt && !std::strcmp(name, "jk2/controls/menu_box_ingame")) return &outcast;
+        if (type == DECL_MATERIAL && quickArt && !std::strcmp(name, "jk3/controls/menu_box_ingame")) return &academy;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/player_setup")) return &outcastPlayer;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk2/hud/controls_mp")) return &outcastOptions;
         if (type == DECL_ENTITYDEF && !std::strcmp(name, "jk3/hud/controls_mp")) return &academyOptions;
@@ -3280,7 +3278,10 @@ int main() {
                 CHECK(vars["net_serverMaxClientRate"] == "64000" && vars["gui_configServerRate"] == "0");
                 declManagerObject.quickArt = false;
                 create->state["create.slot"] = "30"; s.HandleRetainedSessionRequest(create, "createDraft");
-                CHECK(create->state["create.draft.advanced"] == "0" && vars["g_weaponDisable"] == "524279");
+                // Retained headings and highlights need no control image declarations.
+                CHECK(create->state["create.draft.advanced"] == "1" && vars["g_weaponDisable"] == "0");
+                s.HandleRetainedSessionRequest(create, "createDraft");
+                CHECK(vars["g_weaponDisable"] == "524279");
                 declManagerObject.quickArt = true;
                 vars["g_privateDuel"] = "1";
                 create->state["create.slot"] = "21"; s.HandleRetainedSessionRequest(create, "createDraft");

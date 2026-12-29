@@ -112,13 +112,10 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 			// menu import leaves the existing inline host controls in place.
 			const bool arena   = ffa || team || capture || duel || siege;
 			const bool outcast = !academy && arena;
-			bool	   advanced =
-				arena &&
-				declManager->FindType( DECL_MATERIAL, va( "%s/controls/menu_buttonback", academy ? "jk3" : "jk2" ),
-									   false, true ) &&
-				declManager->FindType( DECL_MATERIAL, va( "%s/controls/menu_blendbox", academy ? "jk3" : "jk2" ), false,
-									   true ) &&
-				( academy || declManager->FindType( DECL_MATERIAL, "jk2/controls/menu_box_ingame", false, true ) );
+			// Captions and focus glows are retained geometry. Only Outcast's
+			// advanced dialog needs a separate image for the frame.
+			bool advanced = arena && ( academy || declManager->FindType( DECL_MATERIAL, "jk2/controls/menu_box_ingame",
+																		 false, true ) );
 			for ( int n = 0; advanced && n < ( academy ? 8 : 5 ); ++n ) {
 				const idStr token = va( "#str_%d", ( academy ? 91210932 : 90070929 ) + n );
 				const idStr text  = common->GetLanguageDict( )->GetString( token );
@@ -409,9 +406,7 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		// Academy's quickgame2 opens quickbots on the same ui_blueteamN
 		// and ui_redteamN values. An incomplete import retains the inline list.
 		if ( academy && count > 0 && limit > 0 &&
-			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_box_ingame", false, true ) &&
-			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_buttonback", false, true ) &&
-			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_blendbox", false, true ) ) {
+			 declManager->FindType( DECL_MATERIAL, "jk3/controls/menu_box_ingame", false, true ) ) {
 			const idStr title = common->GetLanguageDict( )->GetString( "#str_91210909" );
 			const idStr open  = common->GetLanguageDict( )->GetString( "#str_91210910" );
 			if ( !title.IsEmpty( ) && !open.IsEmpty( ) && title != "#str_91210909" && open != "#str_91210910" ) {
