@@ -2,18 +2,17 @@
 #include "Controls.h"
 #include "MenuPaint.h"
 
-// The campaign document owns stable controls in menu order. A group change
+// The controls document owns stable controls in menu order. A group change
 // can replace the converted itemDef for a binding or a save-list column.
 struct controlLabels_t {
 	const jkx::controls_t &state;
 	controlTypeface_t	   type;
 	bool				   refresh = false;
 
-	explicit controlLabels_t( const jkx::controls_t &controls ) : state( controls ), type( !controls.multiplayer ) {
-		if ( state.multiplayer ) {
-			return;
-		}
-		const int	group	 = state.pause ? jkx::ControlGroups + state.storage.page : state.group;
+	explicit controlLabels_t( const jkx::controls_t &controls ) : state( controls ), type( true ) {
+		const int	group	 = state.rules.page ? -2 - state.rules.section
+							   : state.pause	? jkx::ControlGroups + state.storage.page
+												: state.group;
 		const float scale	 = TextScaleMP( 1 );
 		const float aspect	 = TextAspectMP( );
 		refresh				 = state.labelGroup != group || state.labelScale != scale || state.labelAspect != aspect ||
@@ -28,10 +27,6 @@ struct controlLabels_t {
 
 	void operator( )( const idStr &role, const char *text, float x, float y, float width, const idVec4 &color, int face,
 					  float scale, int align, float upper, float lower, bool caption ) {
-		if ( state.multiplayer ) {
-			SetupTextMP( text, x, y, width, color, face, scale, align, upper, lower, caption );
-			return;
-		}
 		if ( !text || !*text || width <= 0 || lower <= upper || scale <= 0 ) {
 			return;
 		}
@@ -41,7 +36,8 @@ struct controlLabels_t {
 		const idStr		 value = key + ".text";
 		// Moving a text caret changes its measured prefix even when its
 		// glyph is unchanged. Other labels keep their layout between paints.
-		if ( refresh || role == "caret" || idStr::Cmp( doc.State( ).GetString( value ), text ) ) {
+		if ( refresh || role == "caret" || role == "proposalValue" ||
+			 idStr::Cmp( doc.State( ).GetString( value ), text ) ) {
 			doc.SetStateString( value, text );
 			const idMaterial  *material = nullptr;
 			const arenaFont_t *font		= ArenaTypefaceMP( face, material );
@@ -67,9 +63,6 @@ struct controlLabels_t {
 	}
 
 	void Present( int time ) const {
-		if ( state.multiplayer ) {
-			return;
-		}
 		for ( int i = 0; i < state.labelRoles.Num( ); ++i ) {
 			const idStr &role = state.labelRoles[ i ];
 			if ( state.nextLabelRoles.FindIndex( role ) < 0 ) {
@@ -112,12 +105,11 @@ void jkx::DrawControls( ) {
 	if ( !state->academy ) {
 		state->document->SetStateFloat( "logoYaw", ( menuTime % 7200 ) / 20.0f );
 	}
+	controlLabels_t labels( *state );
 	if ( state->rules.page ) {
 		BindRulesMP( *state );
-		state->document->StateChanged( menuTime );
-		state->document->Redraw( menuTime );
-		renderSystem->SetUseUIViewportFor2D( false );
-		DrawRulesMP( *state, menuTime );
+		DrawRulesMP( *state, menuTime, labels );
+		labels.Present( menuTime );
 		FinishControls( *state, viewport );
 		return;
 	}
@@ -168,12 +160,6 @@ void jkx::DrawControls( ) {
 				state->document->SetStateBool( va( "%sFocus", key ), state->row == i );
 			}
 		}
-	}
-	controlLabels_t labels( *state );
-	if ( state->multiplayer ) {
-		state->document->StateChanged( menuTime );
-		state->document->Redraw( menuTime );
-		renderSystem->SetUseUIViewportFor2D( false );
 	}
 	if ( state->setup.page == 7 ) {
 		DrawVideoWarning( *state, menuTime, labels );
@@ -309,9 +295,9 @@ void jkx::DrawControls( ) {
 	} else if ( state->storage.page ) {
 		DrawStorage( *state, menuTime, labels );
 	} else if ( state->popup == pausePopup_t::CALL_VOTE ) {
-		DrawCallVoteMP( *state, menuTime );
+		DrawCallVoteMP( *state, menuTime, labels );
 	} else if ( popup ) {
-		DrawPausePopupMP( *state, menuTime );
+		DrawPausePopupMP( *state, menuTime, labels );
 	}
 	if ( !state->waiting && *desc ) {
 		const float y = page.GetFloat( state->quit ? "quit_descy" : state->pause ? "pause_descy" : "descy" );

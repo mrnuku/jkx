@@ -587,7 +587,9 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	const bool				graph	= cg_lagometer.GetBool( ) && !gameLocal.isServer;
 	const jkx::lagometer_t &samples = jkx::LagometerMP( );
 	DrawNetworkArtMP( graph, lagged, samples, hud );
-	const bool frozen = gameLocal.mpGame.IsGameplayFrozen( );
+	// Classic controls capture local input without freezing a network
+	// match. Keep the upper-right stack clear of the pause strip.
+	const bool frozen = gameLocal.mpGame.IsGameplayFrozen( ) || cvarSystem->GetCVarInteger( "ui_classicControls" ) != 0;
 	// CG_Draw2D paints the brackets underneath the upper-right stack.
 	// Holding Scores covers these layers later, but does not stop radar alarms.
 	const bool activeRadar = !frozen && academy && !local->spectating && !local->wantSpectate;

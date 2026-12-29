@@ -49,7 +49,7 @@ static void BindRulesMP( const jkx::controls_t &state ) {
 }
 
 static void RulesLabelMP( const idDict &page, const idStr &item, bool selected, bool focused, int time,
-						  const char *token = NULL ) {
+						  controlLabels_t &labels, const idStr &role, const char *token = NULL ) {
 	const idVec4 rect  = page.GetVec4( item + "_rect" );
 	const char	*label = token ? token : page.GetString( item + "_text" );
 	if ( !*label || rect.z <= 0 ) {
@@ -61,11 +61,11 @@ static void RulesLabelMP( const idDict &page, const idStr &item, bool selected, 
 	const idVec4 color = focused	? colorWhite * jkx::MenuFocusPulse( time )
 						 : selected ? colorWhite
 									: page.GetVec4( item + "_forecolor", "1 1 1 1" );
-	SetupTextMP( common->GetLocalizedString( label ), x, y, rect.z, color, page.GetInt( item + "_font", "2" ),
-				 page.GetFloat( item + "_textscale", "1" ), align, Min( rect.y, y ), rect.y + rect.w, false );
+	labels( role, common->GetLocalizedString( label ), x, y, rect.z, color, page.GetInt( item + "_font", "2" ),
+			page.GetFloat( item + "_textscale", "1" ), align, Min( rect.y, y ), rect.y + rect.w, false );
 }
 
-static void DrawRulesMP( const jkx::controls_t &state, int time ) {
+static void DrawRulesMP( const jkx::controls_t &state, int time, controlLabels_t &labels ) {
 	const jkx::rulesMP_t &rules = state.rules;
 	if ( !rules.page ) {
 		return;
@@ -74,12 +74,12 @@ static void DrawRulesMP( const jkx::controls_t &state, int time ) {
 	const idStr	  prefix = va( "page%d_", rules.section );
 	const bool	  moves	 = rules.section == 5;
 	const int	  count	 = moves ? 2 : page.GetInt( prefix + "count" );
-	RulesLabelMP( page, prefix + "header", false, false, time );
-	RulesLabelMP( page, prefix + "back", false, rules.focus == count, time );
+	RulesLabelMP( page, prefix + "header", false, false, time, labels, "ruleHeader" );
+	RulesLabelMP( page, prefix + "back", false, rules.focus == count, time, labels, "ruleBackLabel" );
 	if ( moves ) {
-		RulesLabelMP( page, "page5_titles", false, false, time );
-		RulesLabelMP( page, "page5_moves", false, false, time );
-		RulesLabelMP( page, "page5_type", false, rules.focus == 0, time,
+		RulesLabelMP( page, "page5_titles", false, false, time, labels, "ruleTitles" );
+		RulesLabelMP( page, "page5_moves", false, false, time, labels, "ruleMoves" );
+		RulesLabelMP( page, "page5_type", false, rules.focus == 0, time, labels, "ruleType",
 					  page.GetString( va( "page5_%d_text", rules.selected ) ) );
 		const int	 entries = page.GetInt( va( "page5_%d_count", rules.selected ) );
 		const idVec4 list	 = page.GetVec4( "page5_list_rect" );
@@ -87,12 +87,13 @@ static void DrawRulesMP( const jkx::controls_t &state, int time ) {
 			const char	*item  = page.GetString( va( "page5_%d_%d_text", rules.selected, i ) );
 			const float	 y	   = list.y + 1 + 16 * i;
 			const idVec4 color = rules.move == i ? colorWhite : page.GetVec4( "page5_list_forecolor" );
-			SetupTextMP( common->GetLocalizedString( item ), list.x + 3, y, list.z - 22, color, 2, .7f, 0, y, y + 16,
-						 false );
+			labels( va( "ruleItem%d", i ), common->GetLocalizedString( item ), list.x + 3, y, list.z - 22, color, 2,
+					.7f, 0, y, y + 16, false );
 		}
 	} else {
 		for ( int i = 0; i < count; ++i ) {
-			RulesLabelMP( page, prefix + va( "%d", i ), i == rules.selected, i == rules.focus, time );
+			RulesLabelMP( page, prefix + va( "%d", i ), i == rules.selected, i == rules.focus, time, labels,
+						  va( "ruleItem%d", i ) );
 		}
 	}
 
@@ -108,8 +109,8 @@ static void DrawRulesMP( const jkx::controls_t &state, int time ) {
 		for ( int i = 0; i < visible && i + rules.first < rules.count; ++i ) {
 			const jkx::scrollLineMP_t &line = rules.lines[ rules.first + i ];
 			const float				   y	= top + i * rules.lineHeight;
-			SetupTextMP( idStr( text, line.start, line.end ), view.x + 5, y, view.z - 26, color, state.academy ? 4 : 2,
-						 state.academy ? 1.f : .7f, 0, y, y + rules.lineHeight, false );
+			labels( va( "ruleLine%d", i ), idStr( text, line.start, line.end ), view.x + 5, y, view.z - 26, color,
+					state.academy ? 4 : 2, state.academy ? 1.f : .7f, 0, y, y + rules.lineHeight, false );
 		}
 	}
 	if ( rules.focus >= 0 && rules.focus <= count ) {
@@ -121,8 +122,8 @@ static void DrawRulesMP( const jkx::controls_t &state, int time ) {
 			const float	 x	   = state.academy ? 320 : 375;
 			const float	 y	   = state.academy ? 424 : 425;
 			const idVec4 color = state.academy ? idVec4( 1, .682f, 0, .8f ) : idVec4( .235f, .882f, .847f, 1 );
-			SetupTextMP( common->GetLocalizedString( hint ), x, y, ( 636 - x ) * 2, color, state.academy ? 4 : 2,
-						 state.academy ? 1.f : .8f, 1, y, 444, true );
+			labels( "ruleHint", common->GetLocalizedString( hint ), x, y, ( 636 - x ) * 2, color, state.academy ? 4 : 2,
+					state.academy ? 1.f : .8f, 1, y, 444, true );
 		}
 	}
 }

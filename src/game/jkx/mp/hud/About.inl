@@ -37,7 +37,7 @@ static idStr AboutValueMP( const idDict &page, int row, int type ) {
 	}
 }
 
-static void DrawPausePopupMP( const jkx::controls_t &state, int time ) {
+static void DrawPausePopupMP( const jkx::controls_t &state, int time, controlLabels_t &labels ) {
 	const bool about = state.popup == jkx::pausePopup_t::ABOUT;
 	const bool	  join	= state.popup == jkx::pausePopup_t::JOIN;
 	const int	  type	= about ? jkx::JoinModeMP( ) : -1;
@@ -66,7 +66,7 @@ static void DrawPausePopupMP( const jkx::controls_t &state, int time ) {
 				: page.GetVec4( slot + "_forecolor", "1 1 1 1" );
 		const float	 bottom = rect.y + rect.w;
 		if ( !about ) {
-			SetupTextMP( label, x, y, rect.z, color, face, scale, align, y, bottom, false );
+			labels( slot, label, x, y, rect.z, color, face, scale, align, y, bottom, false );
 			continue;
 		}
 		idStr value = AboutValueMP( page, i, type );
@@ -79,10 +79,15 @@ static void DrawPausePopupMP( const jkx::controls_t &state, int time ) {
 			idStr line = label;
 			line += " ";
 			line += value;
-			SetupTextMP( line, x, y, rect.z, color, face, scale, align, y, bottom, false );
+			// Academy places the version baseline near the bottom of the
+			// row. Fit the retained line above it, not in the space below.
+			const bool	baseline = y - rect.y > bottom - y;
+			const float top		 = baseline ? rect.y : y;
+			labels( slot, line, x, top, rect.z, color, face, scale, align, top, baseline ? y : bottom, false );
 		} else {
-			SetupTextMP( label, x, y, offset, color, face, scale, align, y, bottom, false );
-			SetupTextMP( value, x + 8, y, rect.z - offset - 8, color, face, scale, 0, y, bottom, false );
+			labels( slot, label, x, y, offset, color, face, scale, align, y, bottom, false );
+			labels( va( "aboutValue%d", i ), value, x + 8, y, rect.z - offset - 8, color, face, scale, 0, y, bottom,
+					false );
 		}
 	}
 }

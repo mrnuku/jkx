@@ -553,6 +553,19 @@ def check_controls(game):
         for mode in ("sp", "mp"):
             body = source.split(f"entityDef {title}/hud/controls_{mode}", 1)[1].split("}", 1)[0]
             fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', body, re.M))
+            # Every occupied text slot must have a retained node. Listboxes
+            # bind by visible row rather than by their parent itemDef.
+            roles = {f"setup{i}Value" for i in range(66) if fields.get(f"setup{i}_type") == "multi"}
+            roles.update(f"pause{i}" for i in range(6 if mode == "sp" else 12 if title == "jk3" else 9))
+            roles.update(f"quit{i}" for i in range(int(fields["quit_count"])))
+            if mode == "mp":
+                for prefix in ("about", "join", "vote", "callvote"):
+                    roles.update(f"{prefix}{i}" for i in range(int(fields[prefix + "_count"]))
+                                 if prefix != "callvote" or i not in (10, 13))
+                roles.update(("proposal6", "ruleLine15", "ruleItem14", "tab2", "extension43"))
+            missing = sorted(role for role in roles if f"label.{role}.text" not in layout["state"])
+            if missing or len(layout["state"]) > 4096:
+                raise ValueError(f"{title}{mode} controls state count {len(layout['state'])}, missing {missing}")
             click = f"sound/{title}/interface/button1"
             academy_sp = title == "jk3" and mode == "sp"
             expected = {"controls_onesc": "sound/jk3/interface/esc" if academy_sp else click,

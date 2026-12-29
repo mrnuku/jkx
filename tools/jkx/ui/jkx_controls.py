@@ -98,11 +98,11 @@ def failure_document() -> dict:
     return doc.build(ui.group("failure-root", ui.FULL, [canvas]), {"canvas": {"height": u(480), "minWidth": u(640)}})
 
 
-def _campaign_roles():
+def _control_roles():
     """Persistent menu identities in paint order, including editable fields."""
-    yield from (f"pause{i}" for i in range(6))
-    yield from (f"quit{i}" for i in range(9))
-    yield from (f"tab{i}" for i in range(13, 0, -1) if i != 2)
+    yield from (f"pause{i}" for i in range(12))
+    yield from (f"quit{i}" for i in range(12))
+    yield from (f"tab{i}" for i in range(13, 0, -1))
     for i in range(15):
         yield f"action{i}"
         yield f"value{i}"
@@ -117,9 +117,12 @@ def _campaign_roles():
         yield key
         if i in (12, 30, 35):
             yield key + "Second"
-        yield key + "Value"
+        # Only multi itemDefs have a separate value column. Reserving one
+        # on buttons and sliders would exceed the 4096-state document limit.
+        if i in (9, 10, 29) or 17 <= i <= 27 or 37 <= i <= 40 or 42 <= i <= 53 or 55 <= i <= 62:
+            yield key + "Value"
     yield from ("setupHelp", "driverDone", "vendor", "version", "formatTitle", "format")
-    yield from (f"extension{i}" for i in range(16))
+    yield from (f"extension{i}" for i in range(44))
     yield from ("vidwarn_title", "vidwarn_text1", "vidwarn_text2", "vidwarn_yes", "vidwarn_no", "warningHelp")
     yield from ("confirmTitle", "confirmSlot", "confirmNo", "confirmYes", "storage0",
                 "fieldLabel", "fieldValue", "caret")
@@ -129,12 +132,25 @@ def _campaign_roles():
     yield "saveMap"
     yield from (f"storage{i}" for i in range(4, 9))
     yield "storageHelp"
+    # Arena popups reuse the strip. Lists address visible rows, not server indices.
+    for i in range(11):
+        yield f"about{i}"
+        if i < 10:
+            yield f"aboutValue{i}"
+    yield from (f"join{i}" for i in range(8))
+    yield from ("vote0", "vote1")
+    yield from (f"callvote{i}" for i in range(16) if i not in (10, 13))
+    yield from (f"proposal{i}" for i in range(7))
+    yield from ("proposalValue", "proposalHint", "ruleHeader", "ruleBackLabel",
+                "ruleTitles", "ruleMoves", "ruleType", "ruleHint")
+    yield from (f"ruleItem{i}" for i in range(15))
+    yield from (f"ruleLine{i}" for i in range(16))
 
 
 def _campaign_labels(doc, roles=None):
     """Converted itemDef positions are in the same 640x480 space as the hit boxes."""
     layers = []
-    for role in _campaign_roles() if roles is None else roles:
+    for role in _control_roles() if roles is None else roles:
         key = "label." + role
         name = "campaign-" + role
         props = {**ui.typeface("lowpixel", 24, 24, [1, 1, 1, 1]),
@@ -733,7 +749,7 @@ def controls_document() -> dict:
                     show=S(doc.boolean("driverHover"))),
         ])
 
-    section("campaign-labels", NOT(multiplayer), _campaign_labels(doc))
+    groups.append(ui.group("control-labels", ui.FULL, _campaign_labels(doc)))
     doc.on("onInit", *doc.joins)
     return doc.build(ui.group("controls-root", ui.FULL, groups))
 
