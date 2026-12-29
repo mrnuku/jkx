@@ -9,6 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/jkx/ui"), str(ROOT / "tools/ui")]
 import build_retained_screens as ui
+import status_view
 from status_selector import document as selector_document
 from ticks import loading_bar, loading_stage, tick_width
 
@@ -20,7 +21,7 @@ def evaluate(expr, value):
         return value
     if "state" in expr:
         return value[expr["state"]]
-    ops = {"!": operator.not_, "&&": operator.and_, "!=": operator.ne, ">=": operator.ge,
+    ops = {"/": operator.truediv, "<": operator.lt, "!": operator.not_, "&&": operator.and_, "!=": operator.ne, ">=": operator.ge,
            "-": operator.sub, "+": operator.add, "*": operator.mul, ">": operator.gt, "floor": math.floor,
            "select": lambda test, a, b: a if test else b, "clamp": lambda v, lo, hi: min(hi, max(lo, v))}
     return ops[expr["op"]](*(evaluate(arg, value) for arg in expr["args"]))
@@ -66,6 +67,39 @@ class LoadTicks(unittest.TestCase):
         self.assertEqual(evaluate(tick_width(stage, 3, 5), 1), 15)
         with self.assertRaises(ValueError):
             tick_width(stage, 0, 5)
+
+
+class ProjectedFeedback(unittest.TestCase):
+    def bindings(self, page, **state):
+        values = {key: spec["initial"] for key, spec in page["state"].items()}
+        values.update(state)
+        return {b["id"]: ([evaluate(entry, values) for entry in b["value"]]
+                          if isinstance(b["value"], list) else evaluate(b["value"], values))
+                for b in page["bindings"]}
+
+    def test_lock(self):
+        for count in range(9):
+            b = self.bindings(status_view.lock(), x=320, bottom=260, size=40, count=count,
+                              pulse=.75, **{"hud.width": 1280})
+            self.assertEqual(b["projection.scale"], [160, 0, 4/3, 1, 0])
+            self.assertEqual(b["locked.show"], "block" if count == 8 else "none")
+            self.assertEqual(b["locked.pulse"], .75)
+            self.assertEqual(b["target.x"], 416)
+            self.assertEqual(b["target.y"], 266)
+            self.assertEqual(b["target.size"], [0, 0, 60/64, 60/64, 0])
+            for i in range(8):
+                self.assertEqual(b[f"ring{i}.show"], "block" if i < count else "none")
+
+    def test_impact_and_tint(self):
+        b = self.bindings(status_view.damage(), x=124, y=240, radiusX=40, radiusY=55)
+        self.assertEqual([b["impact." + key] for key in ("left", "top", "width", "height")],
+                         [126, 277.5, 120, 165])
+        for red in (.2, .7):
+            t = self.bindings(status_view.tint(), red=red, rage=.15, absorb=.1)
+            grey = .2 if red < .7 else 0
+            self.assertEqual(t["rage.tint"], [red, grey, grey, .15])
+            self.assertEqual(t["absorb.tint"], [0, 0, .7, .05])
+            self.assertEqual(t["protect.show"], "none")
 
 
 class SelectorStrip(unittest.TestCase):

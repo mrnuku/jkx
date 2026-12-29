@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import build_remastered_hud
+import pad_academy
 import status_selector
 import status_campaign
+import status_vehicle
+import status_view
 import status_academy
 import status_outcast
 import build_retained_screens as ui
@@ -240,6 +243,11 @@ def objectives_document(*, strogg: bool) -> dict:
 
 
 JKX_DOCUMENTS = {
+    "pad_academy.rui": pad_academy.document,
+    "status_vehicle.rui": status_vehicle.document,
+    "status_lock.rui": status_view.lock,
+    "status_blob.rui": status_view.damage,
+    "status_tint.rui": status_view.tint,
     "status_selector.rui": status_selector.document,
     "status_campaign.rui": status_campaign.document,
     "status_academy.rui": status_academy.document,

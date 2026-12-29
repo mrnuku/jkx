@@ -1,5 +1,5 @@
 # Copyright (C) 2026 JKX
-"""Classic pause, exit and binding panels beneath the native labels, values and cursor."""
+"""Classic pause, exit, binding panels and campaign menu labels."""
 from __future__ import annotations
 
 import build_retained_screens as ui
@@ -96,6 +96,68 @@ def failure_document() -> dict:
         "margin-left": ui.length(-u(320)), "margin-top": ui.length(-u(240)),
     }, [ui.group("outcast", {**ui.FULL, "display": ui.keyword("none")}, outcast), ui.group("academy", {**ui.FULL, "display": ui.keyword("none")}, layers)])
     return doc.build(ui.group("failure-root", ui.FULL, [canvas]), {"canvas": {"height": u(480), "minWidth": u(640)}})
+
+
+def _campaign_roles():
+    """Persistent menu identities in paint order, including editable fields."""
+    yield from (f"pause{i}" for i in range(6))
+    yield from (f"quit{i}" for i in range(9))
+    yield from (f"tab{i}" for i in range(13, 0, -1) if i != 2)
+    for i in range(15):
+        yield f"action{i}"
+        yield f"value{i}"
+    yield from ("capture", "help", "quitHelp")
+    # SetupFocusRows maps to itemDefs across all settings tabs. Values and
+    # secondary lines are distinct from the caption for each item.
+    for i in range(66):
+        if i == 64:
+            yield from (f"mod{n}" for n in range(10))
+            continue
+        key = "setup_back" if i == 34 else f"setup{i}"
+        yield key
+        if i in (12, 30, 35):
+            yield key + "Second"
+        yield key + "Value"
+    yield from ("setupHelp", "driverDone", "vendor", "version", "formatTitle", "format")
+    yield from (f"extension{i}" for i in range(16))
+    yield from ("vidwarn_title", "vidwarn_text1", "vidwarn_text2", "vidwarn_yes", "vidwarn_no", "warningHelp")
+    yield from ("confirmTitle", "confirmSlot", "confirmNo", "confirmYes", "storage0",
+                "fieldLabel", "fieldValue", "caret")
+    for i in range(14):
+        yield f"slot{i}"
+        yield f"date{i}"
+    yield "saveMap"
+    yield from (f"storage{i}" for i in range(4, 9))
+    yield "storageHelp"
+
+
+def _campaign_labels(doc):
+    """Converted itemDef positions are in the same 640x480 space as the hit boxes."""
+    layers = []
+    for role in _campaign_roles():
+        key = "label." + role
+        name = "campaign-" + role
+        props = {**ui.typeface("lowpixel", 24, 24, [1, 1, 1, 1]),
+                 "position": ui.keyword("absolute"), "display": ui.keyword("none"),
+                 "text-align": ui.keyword("left"), "white-space": ui.keyword("nowrap"),
+                 "overflow": ui.keyword("hidden"), "text-overflow": ui.keyword("ellipsis"),
+                 "pointer-events": ui.keyword("none")}
+        text = S(doc.string(key + ".text"))
+        doc.show(name, op("!=", text, ""))
+        align = S(doc.number(key + ".align"))
+        x, y, width = (S(doc.number(key + "." + part)) for part in ("x", "y", "width"))
+        left = op("-", x, sel(op("==", align, 1), op("*", .5, width), sel(op("==", align, 2), width, 0)))
+        for prop, value, extent in (("left", left, 640), ("top", y, 480), ("width", width, 640)):
+            props[prop] = ui.length(0, "%")
+            doc.bind(name + "." + prop, name, prop, op("*", 100 / extent, value))
+        for prop in ("font-size", "line-height"):
+            doc.bind(name + "." + prop, name, prop, op("*", 1.5, S(doc.number(key + ".size", 16))))
+        doc.bind(name + ".align", name, "text-align",
+                 sel(op("==", align, 1), "center", sel(op("==", align, 2), "right", "left")))
+        doc.bind(name + ".ink", name, "color", [S(doc.number(f"{key}.ink{n}", 1)) for n in range(4)])
+        doc.bind(name + ".text", name, "text", text)
+        layers.append(ui.label(name, "#str_230007", props))
+    return layers
 
 
 def controls_document() -> dict:
@@ -671,6 +733,7 @@ def controls_document() -> dict:
                     show=S(doc.boolean("driverHover"))),
         ])
 
+    section("campaign-labels", NOT(multiplayer), _campaign_labels(doc))
     doc.on("onInit", *doc.joins)
     return doc.build(ui.group("controls-root", ui.FULL, groups))
 
