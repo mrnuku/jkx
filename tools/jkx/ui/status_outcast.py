@@ -139,10 +139,17 @@ def _equipment(doc):
         icon = artwork("style" + name, MATERIAL + "saber_styles" + name, (0, 0, 80, 40))
         layers.append(_visible(doc, icon, op("==", style, index)))
     layers.append(_ammo(doc))
-    lit = artwork("lamp", MATERIAL + "message_on", (33, 41, 16, 16))
-    lit["properties"]["image-color"] = ui.colour(RED)
+    # The 16-unit message icon is centred on (6.5, 6.5), not on the
+    # bounding box centre. The bezel stays visible when the lamp is dark.
+    def lens(radius):
+        return [(u(6.5 + radius * cos(radians(a))), u(6.5 + radius * sin(radians(a)))) for a in range(0, 360, 15)]
+
+    lit = ui.vector("lamp", rect(33, 41, 16, 16), [
+        ui.path("rim", lens(2.6), fill=ui.solid(ui.rgb("#690202"))),
+        ui.path("light", lens(1.6), fill=ui.solid(ui.rgb("#b00303")))])
     layers.append(_visible(doc, lit, S(doc.boolean("messageLit"))))
-    bezel = artwork("bezel", MATERIAL + "message_off", (33, 41, 16, 16))
+    bezel = ui.vector("bezel", rect(33, 41, 16, 16), [
+        ui.path("rim", lens(5.4), stroke=ui.stroke(ui.solid(ui.rgb("#424b55")), u(2.2)))])
     layers.append(_visible(doc, bezel, NOT(S("arena"))))
     frame = _tinted(doc, "rightFrame", MATERIAL + "hudrightframe", BOX)
     layers.append(_visible(doc, frame, NOT(S("datapad"))))

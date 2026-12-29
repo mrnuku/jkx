@@ -2,6 +2,7 @@
 """Outcast and Academy SP layers in CG_Draw2D submission order."""
 
 import build_retained_screens as ui
+from gauge import battery_indicator
 from panels import rect
 from remastered_hud_base import AND, HudDocument, S, anchor, op, sel, text_box, transform_value, u
 
@@ -48,8 +49,7 @@ def document():
             doc.bind(key + ".text", key, "text", S(doc.string(key)))
         return label
 
-    battery = ui.picture("charge", "", rect(605, 295, 24, 32), fit="fill")
-    doc.bind("charge.image", "charge", "image", S(doc.string("battery")))
+    battery = battery_indicator("charge")
     battery["properties"]["opacity"] = ui.number(1)
     doc.bind("charge.alpha", "charge", "opacity", S(doc.number("chargeAlpha")))
     layer("indicators", "br", battery)

@@ -2,6 +2,7 @@
 """Classic pause, exit, binding panels and campaign menu labels."""
 from __future__ import annotations
 
+from slider import slider_part
 import build_retained_screens as ui
 from remastered_hud_base import AND, NOT, OR, HudDocument, S, num, op, play, sel, tr
 
@@ -217,7 +218,7 @@ def controls_document() -> dict:
     group = S(doc.number("group"))
     focus = S(doc.number("focus"))
     waiting = S(doc.boolean("waiting"))
-    pulse = S(doc.number("focusPulse", 1))
+    doc.number("focusPulse", 1)
     rules_page = S(doc.number("rulesPage", -1))
     rules = op(">=", rules_page, 0)
     topics = op(">", rules_page, 0)
@@ -300,6 +301,9 @@ def controls_document() -> dict:
             doc.bind(name + "." + prop, name, prop, op("*", value, 100 / scale))
         return picture(name, image, 0, 0, 16, 16, show=visible, additive=additive)
 
+    def percent(value, span):
+        return ui.length(value * 100 / span, "%")
+
     def slider(name, layers, state, x, y, active, visible):
         # Item_Slider_Paint uses the label's right edge + 8. The PC campaign
         # thumb is level with the bar, while MP extends it two units each way.
@@ -309,12 +313,10 @@ def controls_document() -> dict:
             node = f"{name}-{state}-{image}"
             thumb = image == "sliderthumb"
             top = y + (-2 if thumb else 0) if mp else y + 2
-            layers.append(picture(node, image, x - 6 if thumb else x, top, 12 if thumb else span,
-                                  20 if mp and thumb else 16, show=visible))
-            # Item_Slider_Paint pulses both pieces with the label, alpha included.
-            idle = (.615, .615, .956, 1) if name.startswith("jk3") else (1, 1, 1, 1)
-            tint = [sel(active, pulse, channel) for channel in idle]
-            doc.bind(node + ".tint", node, "image-color", tint)
+            bounds = ui.absolute(percent(x - 6 if thumb else x, 640), percent(top, 480),
+                                 percent(12 if thumb else span, 640), percent(20 if mp and thumb else 16, 480))
+            layers.append(slider_part(node, bounds, thumb, doc, show=visible, focus=active,
+                                      academy=name.startswith("jk3")))
             if thumb:
                 left = op("+", x - 6, op("*", S(doc.number(state)), span))
                 doc.bind(node + ".left", node, "left", op("*", left, 100 / 640))
@@ -833,7 +835,7 @@ def siege_document(objectives=False, briefing=False) -> dict:
         doc.bind(name + ".text", name, "text", S(doc.string(key)))
         layers.append(ui.label(name, "#str_230007", props))
 
-    def art(key, bounds, *, source=None, bright=None, marker=False, visible=None, material=None):
+    def art(key, bounds, *, source=None, bright=None, marker=False, material=None):
         props = {**box(*bounds), "display": ui.keyword("none")}
         if marker:
             # Script_SetItemRectCvar offsets the authored rect by the parent origin.
@@ -846,15 +848,23 @@ def siege_document(objectives=False, briefing=False) -> dict:
         if not material:
             image = S(doc.string(source or key))
             doc.bind(key + ".image", key, "image", image)
-            visible = op("!=", image, "")
+            doc.show(key, op("!=", image, ""))
+        else:
+            del props["display"]
         if bright is not None:
             props["image-color"] = ui.colour(white)
             doc.bind(key + ".light", key, "image-color", choose(bright, white, [.5, .5, .5, 1]))
-        if visible is not None:
-            doc.show(key, visible)
-        else:
-            del props["display"]
         layers.append(ui.picture(key, material or "_white", props, fit="fill"))
+
+    def completed(key, bounds, done):
+        # Two three-pixel diagonals on Raven's 32-unit canvas. Keep their
+        # widths proportional to the tile when the menu stretches.
+        outline = ((1, 3.5), (3, 1.5), (15.5, 14), (28.5, 1), (31, 3.5), (18, 16.5),
+                   (30.5, 29), (28.5, 31), (15.5, 18.5), (3, 31), (1, 29), (13.5, 16.5))
+        points = [({"fraction": x / 32}, {"fraction": y / 32}) for x, y in outline]
+        props = {**box(*bounds), "display": ui.keyword("none")}
+        doc.show(key, S(doc.boolean(done)))
+        layers.append(ui.vector(key, props, [ui.path("cross", points, fill=ui.solid(white))]))
 
     def description(prefix, left, y, width):
         for row in range(5):
@@ -920,7 +930,7 @@ def siege_document(objectives=False, briefing=False) -> dict:
             layers.append(ui.group(key, props, []))
             tint = choose(over, white, choose(active, amber, [.75, .75, .75, 1]))
             caption(goal + "label", x + 12, y + 12, 23, 1.4, tint)
-            art(goal + "cross", (x, y, 24, 24), material="q4-decl/jk3/hud/cross", visible=S(doc.boolean(goal + "done")))
+            completed(goal + "cross", (x, y, 24, 24), goal + "done")
     for n in range(1, 9):
         art(f"pin{n}", (0, 0, 0, 0), marker=True)
     description("goalLine", 10, 401, 190)

@@ -1,5 +1,7 @@
 # Copyright (C) 2026 JKX
 """Jedi panel turrets, Academy vehicle instruments and arena equipment gauges."""
+from math import cos, radians, sin
+
 import build_retained_screens as ui
 from panels import artwork, rect
 from remastered_hud_base import AND, S, HudDocument, anchor, op, rgb, sel, u
@@ -45,6 +47,27 @@ def _bank(doc, key, x, y, height, color, count=5):
         children.append(ui.group(name, props, mask={"paths": masks}))
         doc.bind(name + ".tint", name, "background-color", [*tint, S(doc.number(name))])
     return _show(doc, ui.group(key, dict(ui.FULL), children), S(doc.boolean(key)))
+
+
+def _walker_dial():
+    # CG_DrawATSTHud places two 128-unit layers in the same 100-unit box.
+    # The outer ring has eight recessed arcs centred halfway between spokes.
+    def point(angle, radius):
+        return (u((64 + radius * cos(radians(angle))) * 100 / 128),
+                u((63.5 + radius * sin(radians(angle))) * 100 / 128))
+
+    box = (5, 378, 100, 100)
+    white = ui.solid(rgb("#ffffff"))
+    base = ui.vector("circle_base", rect(*box), [
+        ui.path("face", [point(a, 50) for a in range(0, 360, 5)],
+                fill=ui.solid(rgb("#ffffff", 131 / 255)), stroke=ui.stroke(white, u(3 * 100 / 128)))])
+    rim = []
+    for angle in range(0, 360, 45):
+        for radius, start, end in ((61.8, -14, 14), (56, 14, 31)):
+            rim.extend(point(angle + start + (end - start) * i / 6, radius) for i in range(7))
+    frame = ui.vector("circle_base_frame", rect(*box), [
+        ui.path("rim", rim, stroke=ui.stroke(white, u(2.3 * 100 / 128), join="round"))])
+    return base, frame
 
 
 def _equipment(doc):
@@ -126,9 +149,9 @@ def document():
         _bank(doc, "lower", 358, 467, 10, "#df9801", 4),
     ])
     # CG_DrawATSTHud adds the walker silhouette after the health tics.
-    for key, box in (("circle_base", (5, 378, 100, 100)), ("circle_base_frame", (5, 378, 100, 100)),
-                     ("atst_dam", (10, 388, 90, 80))):
-        center.append(_show(doc, artwork(key, art + key, box), op("==", page, "walker")))
+    silhouette = artwork("atst_dam", art + "atst_dam", (10, 388, 90, 80))
+    for node in (*_walker_dial(), silhouette):
+        center.append(_show(doc, node, op("==", page, "walker")))
     reticle = image("reticle", "reticle", (0, 0, 1, 1))
     size = op("*", S(doc.number("reticleSize")), u(1))
     for prop, base in (("left", 320), ("top", 240), ("width", 0), ("height", 0)):

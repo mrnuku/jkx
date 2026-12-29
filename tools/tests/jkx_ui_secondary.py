@@ -20,6 +20,30 @@ def walk(node):
 
 
 class SecondaryMenus(unittest.TestCase):
+    def test_slider_parts(self):
+        for key, count in (("menu/settings", 9), ("menu/settings/controls", 8), ("menu/touch/controls", 8)):
+            page = read(ROOT / f"jkx/guis/{key}.rui")
+            nodes = {item["id"]: item for item in walk(page["root"])}
+            knobs = [name[:-5] for name in nodes if name.endswith("-knob") and name.startswith("jk")]
+            self.assertEqual(len(knobs), count)
+            for name in knobs:
+                rail = nodes[name + "-rail"]["paths"]
+                self.assertEqual(rail[0]["fillRule"], "evenodd")
+                self.assertEqual(len(rail), 19)
+                self.assertEqual([p["id"] for p in nodes[name + "-knob"]["paths"]], ["bar5", "bar7", "bar9"])
+
+    def test_charge_window(self):
+        page = read(ROOT / "jkx/guis/hud/status_optics.rui")
+        nodes = {item["id"]: item for item in walk(page["root"])}
+        clip = nodes["charge-clip"]
+        self.assertEqual(clip["properties"]["overflow"]["value"], "hidden")
+        self.assertEqual(clip["children"][0]["id"], "charge-glow")
+        arc = nodes["charge-glow"]["paths"][0]
+        self.assertEqual(arc["fill"]["type"], "linear")
+        opacity = [stop["color"]["value"][3] for stop in arc["fill"]["stops"]]
+        self.assertEqual(opacity, sorted(opacity))
+        self.assertEqual(opacity[-1], 1)
+
     def test_classic_scrollbar(self):
         page = read(ROOT / "jkx/guis/menu/loadgame.rui")
         nodes = {item["id"]: item for item in walk(page["root"])}

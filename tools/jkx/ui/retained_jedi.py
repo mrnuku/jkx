@@ -5,6 +5,7 @@ from build_retained_screens import (FULL, absolute, colour, group, keyword, labe
                                     number, picture, track, typeface)
 from retained_join_game import _and, _eq, _not, _s, _sel
 from scrollbar import classic_scrollbar
+from slider import slider_part
 
 
 def _emblem(doc, ident, visible, box):
@@ -1124,13 +1125,9 @@ def campaign_bindings(doc, root):
         node = button(name, box, parts, change(i + 1))
         doc.bind(name + ".enabled", name, "enabled", _s(f"jk.available{i}"))
         if slider:
-            def art(suffix, leaf, props):
-                ident = name + suffix
-                doc.bind(ident + ".image", ident, "image", _sel(visible, f"q4-decl/jk{game}/controls/{leaf}", ""))
-                return picture(ident, "", {**props, "pointer-events": keyword("none")}, fit="fill")
-
-            rail = art("-rail", "slider", rect(6, 0, 128, 16))
-            thumb = group(name + "-thumb", rect(0, 0, 12, 16), [art("-knob", "sliderthumb", FULL)])
+            rail = slider_part(name + "-rail", rect(6, 0, 128, 16), False, doc, show=visible)
+            knob = slider_part(name + "-knob", FULL, True, doc, show=visible)
+            thumb = group(name + "-thumb", rect(0, 0, 12, 16), [knob])
             fill = group(name + "-fill", rect(0, 0, 0, 16))
             node["children"].append(group(name + "-track", rect(edge + 2, 0, 140, 16), [rail, fill, thumb]))
             node["children"].append(text(name + "-value", f"#str_{key}", {**rect(0, 0, 1, 1), "display": keyword("none")}, idle))
@@ -1954,6 +1951,9 @@ def setup_pages(doc, stock_nodes):
         setup = 91210102 if ja else 90070100
 
         def art(node, material, box):
+            if material in ("slider", "sliderthumb"):
+                return slider_part(node, {**box, "pointer-events": keyword("none")},
+                                   material == "sliderthumb", doc, show=visible)
             doc.bind(node + ".art", node, "image", _sel(visible, f"q4-decl/jk{title}/controls/" + material, ""))
             return picture(node, "", {**box, "pointer-events": keyword("none")}, fit="fill")
 

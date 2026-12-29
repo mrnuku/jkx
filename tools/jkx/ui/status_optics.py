@@ -81,11 +81,20 @@ def _scope(doc):
             ticks.append(_show(doc, tick, op(">=", op("*", ammo, 58), i * 3)))
     layers.append(_show(doc, ui.group("ticks", dict(ui.FULL), ticks), AND(S(doc.boolean("reserve")), NOT(blink))))
 
-    # Clip the charge texture's glowing tip, never compress the full strip.
+    # Clip the rising end of the charge arc without scaling the gradient.
     charge = S(doc.number("charge"))
     clip = {**rect(257, 435, 0, 34), "overflow": ui.keyword("hidden")}
     doc.bind("charge.fill", "charge-clip", "width", op("*", u(134), charge))
-    art = _art(doc, "charge-glow", (0, 0, 134, 34), "crop_charge")
+    # Both titles share the same 128 by 32 mask and straight alpha.
+    outline = [(0, 13), (3, 3), (16, 6), (32, 8.5), (48, 9.5), (64, 10.4),
+               (80, 9.5), (96, 7.6), (112, 3.8), (123, 0), (128, 9),
+               (112, 14), (96, 18), (80, 20.5), (64, 22), (48, 21.7),
+               (32, 20), (16, 17)]
+    stops = [(0, 5), (16, 32), (32, 77), (64, 159), (96, 238), (112, 255), (128, 255)]
+    fill = ui.linear((0, 0), ({"fraction": 1}, 0),
+                     [(x / 128, ui.rgb("#d91818", alpha / 255)) for x, alpha in stops])
+    points = [({"fraction": x / 128}, {"fraction": y / 32}) for x, y in outline]
+    art = ui.vector("charge-glow", rect(0, 0, 134, 34), [ui.path("arc", points, fill=fill)])
     layers.append(_show(doc, ui.group("charge-clip", clip, [art]), op(">", charge, 0)))
     return layers
 

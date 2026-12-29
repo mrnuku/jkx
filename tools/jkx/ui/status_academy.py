@@ -2,6 +2,7 @@
 """Academy ui/hud.menu, CG_DrawHUD left and right instrument clusters."""
 import build_retained_screens as ui
 from digits import digits
+from gauge import battery_indicator
 from panels import artwork, rect
 from status_scores import arena_score
 from remastered_hud_base import HudDocument, NOT, S, anchor, op, rgb, stroke, svg_path, u
@@ -84,7 +85,7 @@ def document():
     doc.show("meters", S(doc.boolean("meters")))
     pickup = ui.picture("pickup", "", rect(573, 320, 48, 48), fit="fill")
     doc.bind("pickup.image", "pickup", "image", S(doc.string("pickupImage")))
-    battery = artwork("battery", "q4-decl/jk3/classic/battery", (605, 295, 24, 32))
+    battery = battery_indicator("battery")
     for image in (pickup, battery):
         key = image["id"]
         image["properties"]["opacity"] = ui.number(0)

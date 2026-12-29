@@ -52,9 +52,12 @@ def check_classic_widgets(layout, title, mode, fields):
         if rect(track) != (left, top, 128 if mode == "sp" else 96, 16):
             raise ValueError(f"{track} differs from its input track")
         for node in (track, track + "thumb"):
-            tint = bindings[node + ".tint"]
-            if len(tint) != 4 or any(channel["args"][1] != {"state": "focusPulse"} for channel in tint):
-                raise ValueError(f"{node} must pulse all four channels")
+            cover = bindings[node + "-cover.pulse"]["args"]
+            light = bindings[node + "-light.pulse"]["args"]
+            pulse = {"state": "focusPulse"}
+            if (cover[1:] != [pulse, 0] or cover[0] != light[0]
+                    or light[1:] != [{"op": "*", "args": [pulse, pulse]}, 0]):
+                raise ValueError(f"{node} must pulse both colour and coverage")
     if mode == "sp":
         left, top, width, _ = map(int, fields["save2_rect"].split())
         y, height = (7, 16) if title == "jk2" else (3, 18)
@@ -1700,7 +1703,7 @@ def check_media(game):
                     raise ValueError("Check Academy ending music")
         targets = (game / f"materials/{title}/targeting.mtr").read_text()
         names = re.findall(rf"^{title}/classic/(\w+)$", targets, re.M)
-        required = {"lock", "wedge", "binmask", "crop_charge", "zoomwindow", "force_swirl", "c_zero", "c_nine"}
+        required = {"lock", "wedge", "binmask", "zoomwindow", "force_swirl", "c_zero", "c_nine"}
         required.add("lag")
         if title == "jk3":
             classic = (game / "materials/jk3/classic.mtr").read_text()

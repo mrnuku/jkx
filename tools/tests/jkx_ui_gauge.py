@@ -14,13 +14,15 @@ from remastered_hud_base import S, u
 
 def sources():
     ticks = list(OUTCAST_HALF) + [(80 - x, y, -w, h) for x, y, w, h in reversed(OUTCAST_HALF)]
+    publisher = (ROOT / "src/game/jkx/jk2/hud/ClassicHudJK2.cpp").read_text(encoding="utf-8")
+    for field in ("power", "powerGlow"):
+        assert f'SetStateFloat( "{field}",' in publisher
     for path, key in (
-        ("src/game/jkx/jk2/hud/ClassicHudJK2.cpp", "forceTicks[]"),
         ("references/OpenJK/codeJK2/cgame/cg_main.cpp", "forceTicPos[]"),
         (".tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_main.c", "forceTicPos[]"),
     ):
         source = ROOT / path
-        if not source.exists() and not path.startswith("src/"):
+        if not source.exists():
             continue
         body = source.read_text(encoding="latin1").split(key, 1)[1].split("};", 1)[0]
         rows = re.findall(r"(\d+),[ \t]*(\d+),[ \t]*(-?\d+),[ \t]*(\d+)", body)
@@ -75,8 +77,37 @@ def check(variant):
                 assert [evaluate(value, reserve) for value in binding["value"]] == tint + [part]
 
 
+def indicators():
+    import status_academy
+    import status_campaign
+    import status_outcast
+    import status_vehicle
+
+    def layout(module):
+        page = module.document()
+        return ({node["id"]: node for node in ui.walk_nodes(page["root"])},
+                {binding["id"]: binding["value"] for binding in page["bindings"]})
+
+    sp, campaign = layout(status_campaign)
+    arena, academy = layout(status_academy)
+    assert sp["charge"]["type"] == arena["battery"]["type"] == "vector"
+    assert sp["charge"]["paths"] == arena["battery"]["paths"]
+    assert campaign["charge.alpha"] == {"state": "chargeAlpha"}
+    assert academy["battery.alpha"] == {"state": "batteryAlpha"}
+    outcast, values = layout(status_outcast)
+    assert outcast["lamp"]["type"] == outcast["bezel"]["type"] == "vector"
+    assert values["lamp.show"]["args"][0] == {"state": "messageLit"}
+    assert values["bezel.show"]["args"][0] == {"op": "!", "args": [{"state": "arena"}]}
+    vehicle, values = layout(status_vehicle)
+    assert vehicle["circle_base"]["type"] == vehicle["circle_base_frame"]["type"] == "vector"
+    assert vehicle["atst_dam"]["type"] == "image"
+    for key in ("circle_base", "circle_base_frame", "atst_dam"):
+        assert values[key + ".show"]["args"][0] == {"op": "==", "args": [{"state": "page"}, "walker"]}
+
+
 if __name__ == "__main__":
     sources()
+    indicators()
     for title_mode in ("jk2sp", "jk2mp", "jk3sp", "jk3mp"):
         check(title_mode)
-    print("JKX Force dial geometry, tint and partial fills passed in all four variants")
+    print("JKX Force dial geometry, tint, partial fills and status indicators passed")

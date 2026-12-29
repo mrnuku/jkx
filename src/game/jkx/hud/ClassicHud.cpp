@@ -181,8 +181,6 @@ void jkxClassicHud::BeginCampaignHud( const idPlayer &player, bool indicators ) 
 	if ( battery > 0 ) {
 		if ( idUserInterface *status = jkx::StatusDocument( jkx::STATUS_CAMPAIGN ) ) {
 			status->SetStateFloat( "chargeAlpha", Min( 1.0f, battery / 1000.0f ) );
-			status->SetStateString( "battery",
-									academy ? "q4-decl/jk3/classic/battery" : "q4-decl/jk2/classic/battery" );
 			PaintCampaignStatus( status, "indicators" );
 		}
 	}

@@ -157,8 +157,8 @@ static void OpenControls( ) {
 	if ( !document ) {
 		return;
 	}
-	static const char *const commonArt[]  = { "menu_box_ingame", "menu_blendbox", "menu_buttonback2", "menu_blendbox2",
-											  "menu_buttonback", "slider",		  "sliderthumb",	  NULL };
+	static const char *const commonArt[]  = { "menu_box_ingame", "menu_blendbox",	"menu_buttonback2",
+											  "menu_blendbox2",	 "menu_buttonback", NULL };
 	static const char *const outcastArt[] = { "menu1", "menu3", "menu4", NULL };
 	static const char *const academyArt[] = { "jediacademy",
 											  "main_background",

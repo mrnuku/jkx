@@ -1,7 +1,20 @@
 # Copyright (C) 2026 JKX
-"""Classic Force dials in the HUD's 640 by 480 coordinate space."""
+"""Classic dials and indicators in the HUD's 640 by 480 coordinate space."""
 import build_retained_screens as ui
-from remastered_hud_base import op, sel, u
+from panels import rect
+from remastered_hud_base import op, rgb, sel, stroke, u
+
+
+def battery_indicator(ident):
+    # CG_DrawBatteryCharge uses the same bolt in both titles. Its original
+    # 64x128 canvas is deliberately widened to 24x32 on the HUD.
+    bolt = [(u(x * 24 / 64), u(y * 32 / 128)) for x, y in (
+        (27, 5), (24, 19), (36, 18), (26, 61), (58, 49), (20, 124),
+        (40, 67), (6, 74), (28, 25), (13, 27))]
+    return ui.vector(ident, rect(605, 295, 24, 32), [
+        ui.path("glow", bolt, stroke=stroke(rgb("#b39208", .2), u(2.6), join="round")),
+        ui.path("bolt", bolt, fill=ui.solid(rgb("#fefc1e", .74)),
+                stroke=stroke(rgb("#e6bc12", .3), u(1.2), join="round"))])
 
 
 # JK2SP/MP cg_main forceTicPos. The second half mirrors the first about
