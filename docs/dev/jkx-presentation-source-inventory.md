@@ -10542,3 +10542,34 @@ background unstyled, so Window_Paint does not paint forcecirclegray.
 The rank owner draws the forcecircle1 through forcecircle8 marks.
 The nomenu cue is a real action reference in error and other menus with
 no resolved archive sound. Leave it visible in the dependency report.
+
+## RU10 geometry and labels
+
+The flat controls material variants of menu_buttonback and menu_blendbox
+use two-axis gradients on black. Keep multi-stage scrolling materials in
+the hud/player and saber_menu banks and asymmetric blendbox3 variants.
+Host availability follows the retained controls and the remaining image
+frames. The Outcast and Academy list owners expose scroll state for
+retained rails and arrows while preserving luminous thumbs and previews.
+
+Both arena Force pages now present cost and learned state as retained
+digits and circles. Siege class and objective pages use the numbered
+obj_minidesc labels, including the first objective on open. The converter
+resolved eight keys in each of four retail language banks. Both class
+section headings use the authored left inset.
+
+Vulkan at 1280 by 720 showed the Force page in both arenas. Scrolling
+advanced two columns in FFA Raven and two rows in FFA2 with matching
+thumb motion. Academy also showed the head and tint controls beside
+the live model. The first run exposed a negative initial portrait track
+extent. Clamping the empty list before publication cleared the binding
+error on repeat. Siege has converter and document checks only. Refresh
+the Academy arena text export to pick up the numbered translations.
+
+For a matched Setup capture before and after the flat strip change,
+mean absolute differences in red, green and blue on a 0 to 255 scale
+were 0.4, 1.6, 3.6 over the Outcast SP focus and 1.2, 2.6, 4.7 over
+the caption. Academy MP measured 0.5, 1.2, 3.1 and 0.4, 1.4, 2.9.
+The focus fixture also checks the fixed Jaden buttons and mixed host
+materials. The retained gate passed 2,702 checks. The staged Release
+module and JKX package matched the linked and generated hashes.
