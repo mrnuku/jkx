@@ -541,7 +541,7 @@ static bool TestSceneStore( const char *scratchOSPath ) {
 		}
 		idFileOverlayScope scope( store );
 		idStrList		   paths;
-		const char		  *program	= "scripts/jk3/common/late.ibi";
+		const char		  *program	= "scripts/jk3/common/late.script";
 		const idStr		   temp		= idStr( program ) + ".pending";
 		const byte		   sample[] = { 1, 0, 3 };
 		idList<byte>	   bytes;

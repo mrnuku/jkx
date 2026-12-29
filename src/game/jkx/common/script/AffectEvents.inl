@@ -138,7 +138,7 @@ static bool ReadScriptTextOperand( const idEntity &owner, const char *name, idSt
 
 // The script may supply a retail path, never a native function name. Only
 // the converter may publish the public entry point for a new program.
-static idStr FindBehaviorProgram( const idStr &program ) {
+static idStr FindBehaviorProgram( const idStr &program, const char *field ) {
 	if ( program.IsEmpty( ) || !program.Icmp( "NULL" ) || !program.Icmp( "NONE" ) || !program.Icmp( "DEFAULT" ) ) {
 		return "";
 	}
@@ -161,6 +161,7 @@ static idStr FindBehaviorProgram( const idStr &program ) {
 		 ( academy || ( !gameLocal.isMultiplayer && gameLocal.world->GetGameTitle( ) == jkx::GAME_JK2 ) ) ) {
 		idStr file = academy ? "scripts/jk3/" : "scripts/jk2/";
 		file += key.c_str( ) + strlen( "scriptBinding_scripts/" );
+		file.SetFileExtension( "script" );
 		file.ToLower( );
 		idProgram &scripts = gameLocal.program;
 		int		   index   = 0;
@@ -168,7 +169,15 @@ static idStr FindBehaviorProgram( const idStr &program ) {
 			++index;
 		}
 		if ( index < scripts.NumFilenames( ) || scripts.CompileFile( file, false ) ) {
-			const idStr name = va( "%sicarus_late_%d", academy ? "jk3::" : "", index );
+			const unsigned keyHash = CRC32_BlockChecksum( file.c_str( ), file.Length( ) );
+			const char	  *scope   = academy ? "jk3::" : "";
+			if ( !gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_SPAWNSCRIPT" ) ) {
+				const idStr spawn = va( "%sicarus_spawn_pk3_%08x", scope, keyHash );
+				if ( scripts.FindFunction( spawn ) ) {
+					return spawn;
+				}
+			}
+			const idStr name = va( "%sicarus_pk3_%08x", scope, keyHash );
 			if ( scripts.FindFunction( name ) ) {
 				return name;
 			}
@@ -871,7 +880,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		if ( copiedSlot ) {
 			binding = spawnArgs.GetString( copiedSlot );
 		} else {
-			binding = !program.Icmpn( "bs_", 3 ) ? program : FindBehaviorProgram( program );
+			binding = !program.Icmpn( "bs_", 3 ) ? program : FindBehaviorProgram( program, field );
 		}
 		value = binding.c_str( );
 	} else if ( computed ) {
@@ -888,7 +897,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 			idThread::ReturnInt( 1 );
 			return;
 		} else {
-			binding = !program.Icmpn( "bs_", 3 ) ? program : FindBehaviorProgram( program );
+			binding = !program.Icmpn( "bs_", 3 ) ? program : FindBehaviorProgram( program, field );
 		}
 		value = binding.c_str( );
 	}

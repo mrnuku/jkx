@@ -8910,7 +8910,6 @@ void idCommonLocal::LoadGameDLL( void ) {
 	gameImport.bse						= ::bse;
 	gameImport.vrSystem					= ::vrSystem;
 	gameImport.usercmdGen				= ::usercmdGen;
-	gameImport.translateBehavior		= q3converter::TranslateBehavior;
 	gameImport.mode						= openQ4_GameModuleMode( gameModuleBaseName );
 
 	Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_CALL_GET_GAME_API );

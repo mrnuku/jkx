@@ -757,11 +757,8 @@ extern rvGameLog *				gameLog;
 // 72: the renderer returns game and waiting times in the retired HUD sample.
 // 73: renderEntity_t appends a per-view range and portal visibility sample.
 // 74: native ICARUS translation for callbacks discovered after map load.
-const int GAME_API_VERSION = 74;
-
-typedef bool ( *translateBehavior_t )( const char *path, const char *stem, bool academy, bool arena, bool declarations,
-									   void ( *emit )( void *, const char *, int ), void *context );
-extern translateBehavior_t translateBehavior;
+// 75: compiled ICARUS callbacks no longer need a converter import.
+const int GAME_API_VERSION = 75;
 
 // openQ4 (CORE-07): what the engine loads the game library for. The logical
 // module names game_sp and game_mp (com_activeGameModule) are these two modes of
@@ -805,7 +802,6 @@ struct gameImport_t {
 	idVRSystem *				vrSystem;				// tracked head/controller poses (never NULL)
 	idUsercmdGen *				usercmdGen;				// late-look input sampling (draw pass only)
 	gameModuleMode_t			mode;					// campaign or network play (API 64)
-	translateBehavior_t			translateBehavior;
 };
 
 struct gameExport_t {

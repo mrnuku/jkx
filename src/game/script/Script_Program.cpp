@@ -2360,18 +2360,20 @@ const function_t *idProgram::CompileFunction( const char *functionName, const ch
 	return FindFunction( functionName );
 }
 
-static void AppendBehaviorSource( void *context, const char *text, int length ) {
-	static_cast<idStr *>( context )->Append( text, length );
-}
-
-// idProgram saves filenames in compilation order. Rebuild the same private
-// stem on restore, even when two callbacks have identically named children.
-static bool CompileBehaviorFile( idProgram &program, const char *path, bool academy, bool fatal ) {
-	if ( !translateBehavior || gameLocal.isClient ) {
+// Each title library contains Q4 source. Restoring a saved file list
+// follows the same path as first use, including helper declarations.
+static bool CompileBehaviorFile( idProgram &program, const char *path, bool fatal ) {
+	if ( gameLocal.isClient ) {
 		return false;
 	}
-	const idStr stem = va( "late_%d", program.NumFilenames( ) );
-	idStr		source;
+	char *body = NULL;
+	if ( fileSystem->ReadFile( path, ( void ** )&body, NULL ) < 0 ) {
+		return false;
+	}
+	idStr source;
+	if ( gameLocal.IsMultiplayerMode( ) ) {
+		source += "#define JKX_ICARUS_ARENA\n";
+	}
 	// Each idCompiler starts a new preprocessor. Only reuse helper groups
 	// which have already been compiled by this map or a previous callback.
 	static const char *const helpers[][ 2 ] = { { "jkxIcarusWaitLocation", "JKX_NATIVE_MATCH_LOCATION" },
@@ -2389,10 +2391,21 @@ static bool CompileBehaviorFile( idProgram &program, const char *path, bool acad
 			source += va( "#define %s\n", group[ 1 ] );
 		}
 	}
-	if ( !translateBehavior( path + 12, stem, academy, gameLocal.IsMultiplayerMode( ),
-							 program.FindFunction( "jkxIcarusJoinGroup" ) != NULL, AppendBehaviorSource, &source ) ) {
-		return false;
+	// Compile the generated preamble as part of the first unit. A parser
+	// include would add its physical profile path as another saved program.
+	if ( !program.FindFunction( "jkxIcarusJoinGroup" ) ) {
+		idStr header( path, 0, 12 );
+		header += "icarus.inc";
+		char *declarations = NULL;
+		if ( fileSystem->ReadFile( header, ( void ** )&declarations, NULL ) < 0 ) {
+			fileSystem->FreeFile( body );
+			return false;
+		}
+		source += declarations;
+		fileSystem->FreeFile( declarations );
 	}
+	source += body;
+	fileSystem->FreeFile( body );
 	return program.CompileText( path, source, false, fatal );
 }
 
@@ -2404,19 +2417,9 @@ idProgram::CompileFile
 #include "../awakening/MissionScripts.inl"
 
 bool idProgram::CompileFile( const char *filename, bool fatal ) {
-	if ( idStr::CheckExtension( filename, ".ibi" ) ) {
-		idStr path = filename;
-		path.BackSlashesToSlashes( );
-		const bool academy = !path.Icmpn( "scripts/jk3/", 12 );
-		if ( !academy && path.Icmpn( "scripts/jk2/", 12 ) ) {
-			return false;
-		}
-		for ( int i = 0; i < fileList.Num( ); ++i ) {
-			if ( !path.IcmpPath( fileList[ i ] ) ) {
-				return true;
-			}
-		}
-		return CompileBehaviorFile( *this, path, academy, fatal );
+	if ( idStr::CheckExtension( filename, ".script" ) &&
+		 ( !idStr::Icmpn( filename, "scripts/jk3/", 12 ) || !idStr::Icmpn( filename, "scripts/jk2/", 12 ) ) ) {
+		return CompileBehaviorFile( *this, filename, fatal );
 	}
 	char *src;
 	bool result;

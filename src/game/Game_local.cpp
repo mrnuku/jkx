@@ -523,7 +523,6 @@ GetGameAPI
 #if __GNUC__ >= 4
 #pragma GCC visibility push(default)
 #endif
-translateBehavior_t translateBehavior = NULL;
 
 extern "C" gameExport_t *GetGameAPI( gameImport_t *import ) {
 
@@ -552,7 +551,6 @@ extern "C" gameExport_t *GetGameAPI( gameImport_t *import ) {
 
 		// one library serves both modes; the engine says which this load is for
 		gameLocal.SetModuleMode( import->mode );
-		translateBehavior = import->translateBehavior;
 
 // RAVEN BEGIN
 // dluetscher: import the memory system variables

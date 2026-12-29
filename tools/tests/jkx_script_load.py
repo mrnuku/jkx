@@ -202,7 +202,7 @@ def main():
     for title in sorted({key.split("/", 1)[0] for key in keys}):
         digest = build.copy()
         folder = INSTALL / "jkx/scripts" / title
-        for path in sorted(folder.rglob("*.ibi")):
+        for path in sorted([*folder.rglob("*.script"), *folder.glob("icarus.inc")]):
             digest.update(path.relative_to(folder).as_posix().encode() + b"\0")
             with path.open("rb") as stream:
                 digest.update(hashlib.file_digest(stream, "sha256").digest())

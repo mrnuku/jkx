@@ -1324,6 +1324,17 @@ static bool CollectCampaignScriptSound( const char *sample, int offset, icarusSo
 		   MissingIcarusSample( sample, offset, mode, path );
 }
 
+static idStr IcarusSoundDeclaration( const idStr &shader, const idStr &sample, bool music, bool globalVoice,
+									 bool looping, bool arena ) {
+	// Raven starts attenuation at 256 * 1.35 units and drops to zero after another 1 / 0.004 units.
+	// The native sound curve uses the same endpoints with its own interpolation and occlusion.
+	const char *parameters = arena	 ? ""
+							 : music ? "\tglobal\n\tlooping\n\tnoRandomStart\n\tsoundClass 3\n"
+									 : ( globalVoice ? "\tglobal\n" : "\tminDistance 345.6\n\tmaxDistance 595.6\n" );
+	const char *loopParameters = looping && !music ? "\tlooping\n\tnoRandomStart\n" : "";
+	return shader + "\n{\n" + parameters + loopParameters + "\t" + sample + "\n}\n";
+}
+
 #include "Q3IcarusLibrary.inl"
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
@@ -10371,13 +10382,7 @@ static bool ExportIcarusSoundShader( const idStr &key, const idStr &sample, idSt
 	basename.StripPath( );
 	// Native sound declarations are discovered only at the top level of sound/.
 	output = idStr( "sound/" ) + outputNamespace.assets + "_" + basename + ".sndshd";
-	// Raven starts attenuation at 256 * 1.35 units and drops to zero after another 1 / 0.004 units.
-	// The native sound curve uses the same endpoints with its own interpolation and occlusion.
-	const char *parameters = arena	 ? ""
-							 : music ? "\tglobal\n\tlooping\n\tnoRandomStart\n\tsoundClass 3\n"
-									 : ( globalVoice ? "\tglobal\n" : "\tminDistance 345.6\n\tmaxDistance 595.6\n" );
-	const char *loopParameters = looping && !music ? "\tlooping\n\tnoRandomStart\n" : "";
-	const idStr decl		   = shader + "\n{\n" + parameters + loopParameters + "\t" + sample + "\n}\n";
+	const idStr decl = IcarusSoundDeclaration( shader, sample, music, globalVoice, looping, arena );
 	if ( uint64_t( decl.Length( ) ) > outputBudget || fileSystem->ReadFile( output, NULL ) >= 0 ||
 		 fileSystem->ReadFile( output + ".pending", NULL ) >= 0 ||
 		 !PublishGeneratedFile( output, decl.c_str( ), decl.Length( ) ) ) {

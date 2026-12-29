@@ -1,11 +1,12 @@
 # Copyright (C) 2026 JKX
-"""Exercise native late IBI linking, child execution and saved compilation order."""
+"""Exercise late Q4 script linking, raw IBI rejection and saved compilation order."""
 import argparse
 from contextlib import ExitStack
 from pathlib import Path
 import re
 import struct
 import sys
+import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
@@ -22,6 +23,13 @@ void bindLate() {
     actor.jkxSetScriptParm(1, "tests/xc6_missing");
     actor.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
     if (actor.getKey("function") != "") { return; }
+    actor.jkxSetScriptParm(1, "tests/xc6_raw");
+    actor.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
+    if (actor.getKey("function") != "") { return; }
+    actor.jkxSetScriptParm(1, "common/usable");
+    actor.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
+    if (actor.getKey("function") != "RETAIL_CALLBACK") { return; }
+    sys.println("XC6_RETAIL");
     actor.jkxSetScriptParm(1, "tests/xc6_use");
     actor.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
     delayed.jkxSetScriptParm(1, "scripts/tests/xc6_delayed.ibi");
@@ -43,16 +51,26 @@ void checkLate() {
 """
 
 
-def program(*instructions):
-    data = b"IBI\0" + struct.pack("<f", 1.57)
-    for opcode, text in instructions:
-        value = text.encode("ascii") + b"\0"
-        data += struct.pack("<IIBII", opcode, 1, 0, 4, len(value)) + value
-    return data
+def late_program(path, academy, child=False):
+    symbol = f"icarus_pk3_{zlib.crc32(path.encode('ascii')):08x}"
+    label = Path(path).stem.upper()
+    body = ""
+    if child:
+        body += f'void {symbol}_child(entity owner) {{ sys.println("XC6_CHILD"); }}\n'
+    body += f'void {symbol}(entity owner) {{ sys.println("{label}");'
+    if child:
+        body += f" {symbol}_child(owner);"
+    body += " }\n"
+    if academy:
+        body = "namespace jk3 {\n" + body + "}\n"
+    return body.encode("ascii")
 
 
-def run(base, mode):
+def run(base, mode, library):
     title = mode[:3]
+    retail = f"scripts/{title}/common/usable.script"
+    symbol = ("jk3::" if title == "jk3" else "") + f"icarus_pk3_{zlib.crc32(retail.encode('ascii')):08x}"
+    driver = DRIVER.replace("RETAIL_CALLBACK", symbol)
     arena = mode == "jk3mp"
     label = "late_" + mode
     scene = {"jk2sp": "jk2/pit", "jk3sp": "jk3/yavin1b", "jk3mp": "jk3/late_contact"}[mode]
@@ -79,9 +97,15 @@ def run(base, mode):
                 stream.write(contents)
 
         prefix = f"scripts/{title}/tests/"
-        supply(prefix + "xc6_use.ibi", program((29, "XC6_USE"), (32, "tests/xc6_child")))
-        supply(prefix + "xc6_delayed.ibi", program((29, "XC6_DELAYED")))
-        supply(prefix + "xc6_child.ibi", program((29, "XC6_CHILD")))
+        if library:
+            for path in (retail, f"scripts/{title}/icarus.inc"):
+                supply(path, (library / path).read_bytes())
+        # A valid old IBI-only program must not be accepted as a late binding.
+        value = b"XC6_RAW\0"
+        supply(prefix + "xc6_raw.ibi", b"IBI\0" + struct.pack("<fIIBII", 1.57, 29, 1, 0, 4, len(value)) + value)
+        for name in ("xc6_use", "xc6_delayed"):
+            path = prefix + name + ".script"
+            supply(path, late_program(path, title == "jk3", child=name == "xc6_use"))
         if arena:
             original = RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
             data = original.read_bytes().replace(b'"classname" "worldspawn"',
@@ -89,10 +113,10 @@ def run(base, mode):
             supply("maps/" + scene + ".map", data)
             for ext in (".cm", ".proc"):
                 supply("maps/" + scene + ext, original.with_suffix(ext).read_bytes())
-            driver = DRIVER + "void bindArena(entity owner) { bindLate(); checkLate(); }\n"
+            driver += "void bindArena(entity owner) { bindLate(); checkLate(); }\n"
             supply("maps/" + scene + ".script", driver.encode("ascii"))
         else:
-            supply("configs/xc6.script", DRIVER.encode("ascii"))
+            supply("configs/xc6.script", driver.encode("ascii"))
         supply("configs/xc6.cfg", ("\n".join(commands) + "\n").encode("ascii"))
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, base.resolve(strict=True), PROFILE,
@@ -103,7 +127,7 @@ def run(base, mode):
                          render_api="vulkan", arena_mode="DM" if arena else None)
     observed = re.findall(r"^XC6_(\w+)", log, re.M)
     print(mode, observed)
-    if observed != ["BOUND", "REUSED", "DELAYED", "USE", "CHILD"]:
+    if observed != ["RETAIL", "BOUND", "REUSED", "DELAYED", "USE", "CHILD"]:
         raise RuntimeError(f"Incorrect late callback sequence in {label}.log")
 
 
@@ -111,5 +135,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("q4", type=Path)
     parser.add_argument("mode", choices=("jk2sp", "jk3sp", "jk3mp"))
+    parser.add_argument("--library", type=Path, help="Test native loose converter output before publication")
     args = parser.parse_args()
-    run(args.q4, args.mode)
+    run(args.q4, args.mode, args.library)

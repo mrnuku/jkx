@@ -123,6 +123,10 @@ static bool StageOutputs( publication_t &transaction, productIndex_t &index, sce
 	for ( int i = 0; i < paths.Num( ); ++i ) {
 		const idStr &path = paths[ i ];
 		idList<byte> bytes;
+		if ( idStr::CheckExtension( path, ".ibi" ) ) {
+			common->Warning( "jkxQ3Convert: raw ICARUS input cannot be packaged: %s", path.c_str( ) );
+			return false;
+		}
 		if ( !path.Cmpn( "jobs/", 5 ) || !path.Cmpn( "q3campaign/", 11 ) || idStr::CheckExtension( path, ".pending" ) ||
 			 !store.Fetch( path, bytes ) ) {
 			common->Warning( "jkxQ3Convert: unfinished scene member %s", path.c_str( ) );

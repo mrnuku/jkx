@@ -183,41 +183,156 @@ class icarusLibrary_t {
 		return true;
 	}
 
-public:
-	// Q3_Set can supply a behavior path at runtime. Keep validated bytecode
-	// for that late entry contract, including RUN children with no BSP root.
-	// The map linker uses the compiled units above, never this output tree.
-	bool Export( assetSet_t &assets, bool packed ) {
-		if ( !Compile( assets, scriptRole_t::Run ) ) {
+	struct libraryMedia_t {
+		idDict	  samples;
+		idDict	  shaders;
+		idStrList owned;
+		idStr	  declarations;
+	};
+
+	// Scene cues use numbered declarations. A reusable callback can run
+	// outside its original scene, so bind the retail sample and channel.
+	static bool RenderCallback( assetSet_t &assets, const unit_t &unit, const char *stem, libraryMedia_t &media,
+								idStr &text ) {
+		idStr body = unit.body;
+		body.Replace( symbol, stem );
+		for ( int i = 0; i < unit.cues.Num( ); ++i ) {
+			const cue_t &cue = unit.cues[ i ];
+			if ( cue.missing ) {
+				continue;
+			}
+			assetReference_t sample;
+			if ( !ResolveIcarusSound( assets, cue.sample, sample ) ) {
+				return false;
+			}
+			idStr			  wave	= RetailWavePath( sample.name );
+			const idKeyValue *prior = media.samples.FindKey( wave );
+			if ( prior ) {
+				if ( prior->GetValue( ).Icmp( sample.name ) ) {
+					common->Warning( "ICARUS sample collision at %s", wave.c_str( ) );
+					return false;
+				}
+			} else {
+				if ( !BindRetailSound( assets, sample, wave, media.owned, 16u * 1024u * 1024u, NULL, NULL ) ) {
+					return false;
+				}
+				media.samples.Set( wave, sample.name );
+			}
+			const idStr		  shader   = va( "sound/%s/icarus_%08x_%d", outputNamespace.assets,
+											 CRC32_BlockChecksum( wave.c_str( ), wave.Length( ) ), int( cue.mode ) );
+			const idKeyValue *existing = media.shaders.FindKey( shader );
+			if ( existing ) {
+				if ( existing->GetValue( ) != wave ) {
+					common->Warning( "ICARUS shader collision at %s", shader.c_str( ) );
+					return false;
+				}
+			} else {
+				media.shaders.Set( shader, wave );
+				media.declarations += IcarusSoundDeclaration(
+					shader, wave, false, cue.mode == ICARUS_SOUND_GLOBAL, cue.mode == ICARUS_SOUND_LOOP,
+					cue.mode == ICARUS_SOUND_ARENA || cue.mode == ICARUS_SOUND_DEFAULT );
+			}
+			body.Replace( va( "__jkxCue%d__", i ), shader );
+		}
+		if ( body.Find( "__jkx" ) >= 0 || body.Length( ) > RUNNER_SCRIPT_LIMIT ) {
 			return false;
 		}
-		idList<byte> bytes;
-		const idStr	 prefix = outputNamespace.Assets( "scripts" );
-		for ( int i = 0; i < inventory.Num( ); ++i ) {
-			const auto &source = inventory[ i ];
-			char		path[ 512 ];
-			if ( !CanonicalIcarusPath( source.name, path ) || idStr::Icmp( path, source.name ) ||
-				 !assets.Read( source, bytes, icarusView_t::MAX_BYTES ) ) {
-				return false;
-			}
-			const idStr target	= prefix + ( path + 8 );
-			const idStr pending = target + ".pending";
-			if ( !packed &&
-				 ( fileSystem->ReadFile( target, NULL ) >= 0 || fileSystem->ReadFile( pending, NULL ) >= 0 ) ) {
-				common->Warning( "ICARUS output already exists: %s", target.c_str( ) );
-				return false;
-			}
-			bool written;
-			{
-				idFileLocal file( fileSystem->OpenFileWrite( pending ) );
-				written = static_cast<idFile *>( file ) && file->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( );
-			}
-			if ( !written || !fileSystem->PromoteFile( pending, target ) ) {
-				fileSystem->RemoveFileChecked( pending );
-				return false;
-			}
+		text += body;
+		return true;
+	}
+
+public:
+	// Q3_Set can supply a behavior path at runtime. Emit a complete Q4 unit
+	// for each independent entry. RUN children sharing a task scope are
+	// already folded into the owner's body by EmitIcarusRun.
+	bool Export( assetSet_t &assets, bool packed ) {
+		const bool academy = outputNamespace.academy;
+		if ( !Compile( assets, scriptRole_t::Run ) || !Compile( assets, scriptRole_t::Spawn ) ||
+			 ( academy && !Compile( assets, scriptRole_t::Arena ) ) ) {
+			return false;
 		}
-		common->Printf( "ICARUS exported %d late callback sources under %s\n", inventory.Num( ), prefix.c_str( ) );
+		idFile_Memory		declarations;
+		icarusTranslation_t result = { };
+		if ( !WriteIcarusDeclarations( &declarations, result ) ) {
+			return false;
+		}
+		const idStr prefix = outputNamespace.Assets( "scripts" );
+		const idStr header = prefix + "icarus.inc";
+		if ( ( !packed && ( fileSystem->ReadFile( header, NULL ) >= 0 ||
+							fileSystem->ReadFile( header + ".pending", NULL ) >= 0 ) ) ||
+			 !PublishGeneratedFile( header, declarations.GetDataPtr( ), declarations.Length( ) ) ) {
+			return false;
+		}
+		const idStr	   sounds = va( "sound/%s_icarus.sndshd", outputNamespace.assets );
+		libraryMedia_t media;
+		idDict		   names;
+		int			   exported = 0;
+		int			   spawned	= 0;
+		int			   arenas	= 0;
+		for ( int i = 0; i < inventory.Num( ); ++i ) {
+			const assetReference_t &source = inventory[ i ];
+			char					path[ 512 ];
+			if ( !CanonicalIcarusPath( source.name, path ) || idStr::Icmp( path, source.name ) ) {
+				return false;
+			}
+			const unit_t &run	= *banks[ int( scriptRole_t::Run ) ]->entries[ i ];
+			const unit_t &spawn = *banks[ int( scriptRole_t::Spawn ) ]->entries[ i ];
+			const unit_t *arena = academy ? banks[ int( scriptRole_t::Arena ) ]->entries[ i ] : NULL;
+			const bool	  actor = !run.valid && spawn.valid && run.result.opcode == ravenIcarus::ID_LOOP;
+			const bool	  mp	= arena && arena->valid;
+			if ( !run.valid && !actor && !mp ) {
+				common->Warning( "ICARUS no independent entry for %s (opcode %u at %d in %s)", path, run.result.opcode,
+								 run.result.offset, run.failure.c_str( ) );
+				return false;
+			}
+			idStr target = prefix + ( path + 8 );
+			target.SetFileExtension( "script" );
+			target.ToLower( );
+			const idStr stem = va( "pk3_%08x", CRC32_BlockChecksum( target.c_str( ), target.Length( ) ) );
+			if ( names.FindKey( stem ) || ( !packed && ( fileSystem->ReadFile( target, NULL ) >= 0 ||
+														 fileSystem->ReadFile( target + ".pending", NULL ) >= 0 ) ) ) {
+				common->Warning( "ICARUS duplicate script or entry name at %s", target.c_str( ) );
+				return false;
+			}
+			names.Set( stem, target );
+			idStr text;
+			if ( academy ) {
+				text += "#ifdef JKX_ICARUS_ARENA\n";
+				if ( mp ) {
+					if ( !RenderCallback( assets, *arena, stem, media, text ) ) {
+						return false;
+					}
+					++arenas;
+				}
+				text += "#else\n";
+			}
+			if ( run.valid || actor ) {
+				// Infinite patrols require the spawn lifetime. A dynamic USE
+				// assignment must never enter one as a foreground runner.
+				const idStr entry = actor ? "spawn_" + stem : stem;
+				if ( !RenderCallback( assets, actor ? spawn : run, entry, media, text ) ) {
+					return false;
+				}
+				if ( actor ) {
+					++spawned;
+				}
+			}
+			if ( academy ) {
+				text += "#endif\n";
+			}
+			if ( !PublishGeneratedFile( target, text.c_str( ), text.Length( ) ) ) {
+				return false;
+			}
+			++exported;
+		}
+		if ( media.declarations.Length( ) &&
+			 ( ( !packed && ( fileSystem->ReadFile( sounds, NULL ) >= 0 ||
+							  fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) ) ||
+			   !PublishGeneratedFile( sounds, media.declarations.c_str( ), media.declarations.Length( ) ) ) ) {
+			return false;
+		}
+		common->Printf( "ICARUS exported %d/%d Q4 scripts under %s (%d actor, %d arena, %d samples)\n", exported,
+						inventory.Num( ), prefix.c_str( ), spawned, arenas, media.samples.GetNumKeyVals( ) );
 		return true;
 	}
 
