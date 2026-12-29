@@ -486,13 +486,13 @@ struct mapSettings_t {
 	brushSiblingIndex_t *brushSiblings																			= NULL;
 	const bool			*terrainBlends																			= NULL;
 	bool ( *brushTextureMatrix )( const bspView_t &, const collisionHull_t &, const collisionSide_t &,
-								  const bspSurface_t &, float[ 2 ][ 3 ], const mapSettings_t &, mapReport_t &,
-								  float * )																		= NULL;
+								  const bspSurface_t &, float[ 2 ][ 3 ], const mapSettings_t &, mapReport_t &, float *,
+								  bool )																		= NULL;
 	bool ( *entityTextureMatrix )( const bspView_t &, const collisionSide_t &, const bspSurface_t &, const float *,
 								   float[ 2 ][ 3 ], const mapSettings_t &, mapReport_t & )						= NULL;
 	bool ( *nonBlockingFace )( const bspView_t &, const collisionHull_t &, const collisionSide_t &,
-							   const bspSurface_t &, float[ 2 ][ 3 ], idList<bspPlane_t> &, const mapSettings_t &,
-							   mapReport_t & )																	= NULL;
+							   const bspSurface_t &, float[ 2 ][ 3 ], idList<bspPlane_t> &, idList<int> *,
+							   const mapSettings_t &, mapReport_t & )											= NULL;
 	idList<bool> *nativeSurfaces																				= NULL;
 	const char *jk2PlayerDefinition = NULL;
 	bool		  academyScene																					= false;

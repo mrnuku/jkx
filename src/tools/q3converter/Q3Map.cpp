@@ -1693,59 +1693,67 @@ static bool WriteNonBlockingFaces( const bspView_t &bsp, const bspModel_t &model
 				 ( *settings.nativeSurfaces )[ id ] ) {
 				continue;
 			}
-			bspSurface_t surface;
-			if ( !bsp.ReadSurface( id, surface ) || !Poll( settings, report ) ) {
-				return false;
-			}
-			float			   rows[ 2 ][ 3 ];
-			idList<bspPlane_t> planes;
-			if ( surface.type != MST_PLANAR || side.source.shader != surface.shader ||
-				 !settings.brushMaterials[ surface.shader ] ||
-				 !settings.nonBlockingFace( bsp, hull, side, surface, rows, planes, settings, report ) ) {
-				if ( report.error != MAP_OK ) {
+			idList<int> fragments;
+			for ( int part = -1; part < fragments.Num( ); ++part ) {
+				const int drawId = part < 0 ? id : fragments[ part ];
+				if ( ( *settings.nativeSurfaces )[ drawId ] ) {
+					continue;
+				}
+				bspSurface_t surface;
+				if ( !bsp.ReadSurface( drawId, surface ) || !Poll( settings, report ) ) {
 					return false;
 				}
-				continue;
-			}
-			if ( !opened ) {
-				out.Text(
-					"// nonblocking source brush\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_render_brush_" );
-				out.Integer( hull.sourceBrush );
-				out.Text( "\"\n\"model\" \"q3_render_brush_" );
-				out.Integer( hull.sourceBrush );
-				out.Text( "\"\n\"origin\" \"0 0 0\"\n\"noFlood\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
-				opened = true;
-			}
-			out.Text( "// draw surface " );
-			out.Integer( id );
-			out.Text( "\n{\nbrushDef3\n{\n" );
-			for ( int k = 0; k < planes.Num( ); ++k ) {
-				out.Text( "( " );
-				for ( int axis = 0; axis < 3; ++axis ) {
-					out.Scalar( planes[ k ].normal[ axis ] );
-					out.Text( " " );
-				}
-				out.Scalar( -planes[ k ].distance );
-				if ( k == 0 ) {
-					out.Text( " ) ( " );
-					for ( int c = 0; c < 2; ++c ) {
-						out.Text( "( " );
-						for ( int e = 0; e < 3; ++e ) {
-							out.Scalar( rows[ c ][ e ] );
-							out.Text( " " );
-						}
-						out.Text( ") " );
+				float			   rows[ 2 ][ 3 ];
+				idList<bspPlane_t> planes;
+				if ( surface.type != MST_PLANAR || side.source.shader != surface.shader ||
+					 !settings.brushMaterials[ surface.shader ] ||
+					 !settings.nonBlockingFace( bsp, hull, side, surface, rows, planes, part < 0 ? &fragments : NULL,
+												settings, report ) ) {
+					if ( report.error != MAP_OK ) {
+						return false;
 					}
-					out.Text( ") \"" );
-					out.Text( settings.brushMaterials[ surface.shader ] );
-				} else {
-					out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
-					Material( out, settings, 0 );
+					continue;
 				}
-				out.Text( "\"\n" );
+				if ( !opened ) {
+					out.Text(
+						"// nonblocking source brush\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_render_brush_" );
+					out.Integer( hull.sourceBrush );
+					out.Text( "\"\n\"model\" \"q3_render_brush_" );
+					out.Integer( hull.sourceBrush );
+					out.Text( "\"\n\"origin\" \"0 0 0\"\n\"noFlood\" \"1\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
+					opened = true;
+				}
+				out.Text( "// draw surface " );
+				out.Integer( drawId );
+				out.Text( "\n{\nbrushDef3\n{\n" );
+				for ( int k = 0; k < planes.Num( ); ++k ) {
+					out.Text( "( " );
+					for ( int axis = 0; axis < 3; ++axis ) {
+						out.Scalar( planes[ k ].normal[ axis ] );
+						out.Text( " " );
+					}
+					out.Scalar( -planes[ k ].distance );
+					if ( k == 0 ) {
+						out.Text( " ) ( " );
+						for ( int c = 0; c < 2; ++c ) {
+							out.Text( "( " );
+							for ( int e = 0; e < 3; ++e ) {
+								out.Scalar( rows[ c ][ e ] );
+								out.Text( " " );
+							}
+							out.Text( ") " );
+						}
+						out.Text( ") \"" );
+						out.Text( settings.brushMaterials[ surface.shader ] );
+					} else {
+						out.Text( " ) ( ( 0.015625 0 0 ) ( 0 0.015625 0 ) ) \"" );
+						Material( out, settings, 0 );
+					}
+					out.Text( "\"\n" );
+				}
+				out.Text( "}\n}\n" );
+				( *settings.nativeSurfaces )[ drawId ] = true;
 			}
-			out.Text( "}\n}\n" );
-			( *settings.nativeSurfaces )[ id ] = true;
 		}
 		if ( opened ) {
 			out.Text( "}\n// end nonblocking source brush\n" );
@@ -6523,7 +6531,7 @@ static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int
 					float matrix[ 2 ][ 3 ];
 					if ( surface.type == MST_PLANAR && side.source.shader == surface.shader &&
 						 settings.brushMaterials[ surface.shader ] != NULL ) {
-						settings.brushTextureMatrix( bsp, hull, side, surface, matrix, settings, report, NULL );
+						settings.brushTextureMatrix( bsp, hull, side, surface, matrix, settings, report, NULL, true );
 						if ( report.error != MAP_OK ) {
 							return false;
 						}
@@ -6588,7 +6596,8 @@ static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int
 						continue;
 					}
 					weight = settings.terrainBlends && settings.terrainBlends[ surface.shader ] ? blend : NULL;
-					if ( settings.brushTextureMatrix( bsp, hull, side, surface, rows, settings, report, weight ) ) {
+					if ( settings.brushTextureMatrix( bsp, hull, side, surface, rows, settings, report, weight,
+													  false ) ) {
 						textured	   = true;
 						matchedSurface = id;
 						break;

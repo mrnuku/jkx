@@ -494,9 +494,16 @@ static bool SharedFragmentEdge( const idWinding &a, const idWinding &b ) {
 	const float epsilon = 0.0005f;
 	for ( int i = 0; i < a.GetNumPoints( ); ++i ) {
 		const idVec3 start	= a[ i ].ToVec3( );
-		idVec3		 axis	= a[ ( i + 1 ) % a.GetNumPoints( ) ].ToVec3( ) - start;
+		const idVec3 end	= a[ ( i + 1 ) % a.GetNumPoints( ) ].ToVec3( );
+		idVec3		 axis	= end - start;
 		const float	 length = axis.Normalize( );
 		for ( int j = 0; j < b.GetNumPoints( ); ++j ) {
+			// A full shared edge needs no projection. On long diagonals,
+			// normalizing and reconstructing the endpoint can exceed the line tolerance.
+			if ( length > epsilon && end == b[ j ].ToVec3( ) &&
+				 start == b[ ( j + 1 ) % b.GetNumPoints( ) ].ToVec3( ) ) {
+				return true;
+			}
 			const idVec3 x	= b[ j ].ToVec3( ) - start;
 			const idVec3 y	= b[ ( j + 1 ) % b.GetNumPoints( ) ].ToVec3( ) - start;
 			const float	 hi = x * axis;
@@ -530,6 +537,10 @@ public:
 
 	int Side( int source ) const {
 		return ownerSide[ source ];
+	}
+
+	bool CanRepeat( int shader ) const {
+		return uvModes[ shader ] == SIBLING_UV_REPEAT;
 	}
 
 	int First( int shader ) const {
@@ -597,7 +608,7 @@ public:
 	}
 
 	bool Match( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
-				const float matrix[ 2 ][ 3 ], const mapSettings_t &settings, mapReport_t &report ) {
+				const float matrix[ 2 ][ 3 ], const mapSettings_t &settings, mapReport_t &report, bool renderOnly ) {
 		if ( head[ side.source.shader ] < 0 ) {
 			return true;
 		}
@@ -643,7 +654,8 @@ public:
 				}
 				for ( int c = 0; c < 2; ++c ) {
 					const float delta = axes[ c ].ToVec3( ) * pos + axes[ c ].w - vertex.st[ c ];
-					if ( v == 0 && uvModes[ surface.shader ] == SIBLING_UV_REPEAT ) {
+					// Render-only faces can retain a separate projection for each fragment.
+					if ( v == 0 && ( renderOnly || uvModes[ surface.shader ] == SIBLING_UV_REPEAT ) ) {
 						shift[ c ] = idMath::Rint( delta );
 					}
 					if ( idMath::Fabs( delta - shift[ c ] ) > 0.001f ) {
@@ -769,13 +781,13 @@ static siblingUV_t SiblingMaterialUV( const idMaterial *material ) {
 
 static bool TexturedBrushSide( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
 							   const bspSurface_t &surface, float matrix[ 2 ][ 3 ], const mapSettings_t &settings,
-							   mapReport_t &report, float *blendPlane ) {
+							   mapReport_t &report, float *blendPlane, bool renderOnly ) {
 	if ( blendPlane ) {
 		return BrushTextureMatrix( bsp, side, surface, matrix, settings, report, &hull, blendPlane );
 	}
 	if ( settings.academyScene && surface.type == MST_PLANAR ) {
 		if ( side.source.surface != 0 && BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) ) {
-			return settings.brushSiblings->Match( bsp, hull, side, matrix, settings, report );
+			return settings.brushSiblings->Match( bsp, hull, side, matrix, settings, report, renderOnly );
 		}
 		return report.error == MAP_OK && BrushTextureMatrix( bsp, side, surface, matrix, settings, report, &hull );
 	}
@@ -783,14 +795,14 @@ static bool TexturedBrushSide( const bspView_t &bsp, const collisionHull_t &hull
 		return BrushTextureMatrix( bsp, side, surface, matrix, settings, report, &hull );
 	}
 	return BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) &&
-		   settings.brushSiblings->Match( bsp, hull, side, matrix, settings, report );
+		   settings.brushSiblings->Match( bsp, hull, side, matrix, settings, report, renderOnly );
 }
 
 // Bound a render-only brush by the retail draw winding. A single side can
 // cover several clipped fragments, particularly on translucent liquids.
 static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
 							 const bspSurface_t &surface, float matrix[ 2 ][ 3 ], idList<bspPlane_t> &planes,
-							 const mapSettings_t &settings, mapReport_t &report ) {
+							 idList<int> *fragments, const mapSettings_t &settings, mapReport_t &report ) {
 	if ( surface.vertexCount < 3 || surface.vertexCount > MAX_BRUSH_UV_VERTICES || surface.indexCount < 3 ||
 		 surface.indexCount > 3 * MAX_BRUSH_UV_VERTICES ||
 		 !BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) ) {
@@ -808,7 +820,11 @@ static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, 
 	pieces.SetNum( 1 );
 	pieces[ 0 ]	   = winding;
 	bool separable = true;
-	for ( int id = settings.brushSiblings->First( surface.shader ); id >= 0; id = settings.brushSiblings->Next( id ) ) {
+	// Do not merge a shifted UV island into the parent projection when
+	// stages scale, clamp or otherwise transform the texture coordinates.
+	const bool separate = !settings.brushSiblings->CanRepeat( surface.shader );
+	for ( int id = fragments ? settings.brushSiblings->First( surface.shader ) : -1; id >= 0;
+		  id	 = settings.brushSiblings->Next( id ) ) {
 		if ( settings.brushSiblings->Owners( )[ id ] != 1 || settings.brushSiblings->Side( id ) != side.sourceSide ) {
 			continue;
 		}
@@ -829,14 +845,15 @@ static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, 
 				const idWinding &b = orientation ? pieces[ k ] : part;
 				for ( int j = 0; j < a.GetNumPoints( ) && !apart; ++j ) {
 					const idVec3 start	= a[ j ].ToVec3( );
-					idVec3		 inward = normal.Cross( a[ ( j + 1 ) % a.GetNumPoints( ) ].ToVec3( ) - start );
+					const idVec3 end	= a[ ( j + 1 ) % a.GetNumPoints( ) ].ToVec3( );
+					idVec3		 inward = normal.Cross( end - start );
 					inward.Normalize( );
 					if ( inward * ( a.GetCenter( ) - start ) < 0 ) {
 						inward = -inward;
 					}
 					apart = true;
 					for ( int v = 0; v < b.GetNumPoints( ); ++v ) {
-						if ( inward * ( b[ v ].ToVec3( ) - start ) > 0.00001f ) {
+						if ( b[ v ].ToVec3( ) != end && inward * ( b[ v ].ToVec3( ) - start ) > 0.00001f ) {
 							apart = false;
 							break;
 						}
@@ -849,7 +866,11 @@ static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, 
 			}
 		}
 		if ( !separable ) {
+			fragments->Clear( );
 			break;
+		}
+		if ( separate ) {
+			fragments->Append( id );
 		}
 		pieces.SetNum( pieces.Num( ) + 1 );
 		pieces[ pieces.Num( ) - 1 ] = part;
@@ -858,7 +879,7 @@ static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, 
 			combined.AddToConvexHull( part[ v ].ToVec3( ), normal, 0.00001f );
 		}
 	}
-	if ( separable && idMath::Fabs( combined.GetArea( ) - area ) <= Max( 0.0001f, area * 0.000002f ) ) {
+	if ( !separate && separable && idMath::Fabs( combined.GetArea( ) - area ) <= Max( 0.0001f, area * 0.000002f ) ) {
 		winding = combined;
 	}
 	planes.Clear( );
