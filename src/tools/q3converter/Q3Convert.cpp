@@ -1257,21 +1257,34 @@ static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *
 	return true;
 }
 
-static bool AdmitMissingKejimPatrolVoice( const char *sample, int offset, char ( &path )[ 128 ] ) {
-	if ( offset != 107 || idStr::Icmp( sample, "sound/chars/st3/misc/30st3047.mp3" ) != 0 ) {
+static bool MissingIcarusSample( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ] ) {
+	char normalized[ 512 ];
+	if ( mode == ICARUS_SOUND_LOOP || mode == ICARUS_SOUND_ARENA || !archiveView_t::Normalize( sample, normalized ) ||
+		 idStr::Cmpn( normalized, "sound/", 6 ) || !normalized[ 6 ] ) {
 		return false;
 	}
+	// Both SP games complete TID_CHAN_VOICE when VoiceVolume is zero.
+	// The ID_SOUND translator accepts an empty binding only on voice channels.
 	path[ 0 ] = '\0';
-	common->Warning( "jkxQ3Convert: missing retail patrol voice '%s' at byte %d; completing the voice task silently",
-					 sample, offset );
+	common->Warning( "jkxQ3Convert: missing retail ICARUS sample '%s' at byte %d", sample, offset );
 	return true;
 }
 
 static bool CollectCampaignSound( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
 								  void *context ) {
 	return CollectCampaignAudio( *static_cast<campaignSoundContext_t *>( context ), sample, mode, false, path,
-								 mode == ICARUS_SOUND_LOOP ) ||
-		   ( !outputNamespace.academy && AdmitMissingKejimPatrolVoice( sample, offset, path ) );
+								 mode == ICARUS_SOUND_LOOP );
+}
+
+static bool CollectCampaignScriptSound( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
+										void *context ) {
+	if ( CollectCampaignSound( sample, offset, mode, path, context ) ) {
+		return true;
+	}
+	// Keep budget and export failures fatal even for a voice instruction.
+	assetReference_t reference;
+	return !ResolveIcarusSound( static_cast<campaignSoundContext_t *>( context )->assets, sample, reference ) &&
+		   MissingIcarusSample( sample, offset, mode, path );
 }
 
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity ) {
@@ -5802,7 +5815,7 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 		scene.translated.Clear( false );
 		translatedCallback = WriteIcarusScriptWithRuns(
 			script, path.c_str( ), stem, &scene.translated, result, failurePath, scene.work, LoadCampaignIcarusRun,
-			&runContext, CollectCampaignSound, &soundContext, false, false, false, &scene.runners.motions,
+			&runContext, CollectCampaignScriptSound, &soundContext, false, false, false, &scene.runners.motions,
 			&scene.runners.behaviorPrograms, &scene.runners.behaviorSources, scene.runners.declarationsWritten );
 		linkedCallback = translatedCallback;
 	}
@@ -5830,7 +5843,7 @@ campaignStep_t campaignReader_t::ReadCallbackSkip( const char *skipSource, mapSc
 	if ( !CanonicalIcarusPath( source, skipPath ) || !scene.assets.Find( skipPath, skipReference ) ||
 		 !scene.assets.Read( skipReference, skipBytes, 16384 ) ||
 		 !skipScript.Open( skipBytes.Ptr( ), skipBytes.Num( ) ) || skipScript.Count( ) > 64 ||
-		 !WriteIcarusScript( skipScript, skipStem, &skipTranslated, skipResult, CollectCampaignSound,
+		 !WriteIcarusScript( skipScript, skipStem, &skipTranslated, skipResult, CollectCampaignScriptSound,
 							 &soundContext ) ) {
 		scene.runners.sounds.SetNum( firstSound );
 		common->Warning( "jkxQ3Convert: deferred runner %d: skip '%s' unavailable (opcode %u at byte %d)", index,
@@ -6567,7 +6580,7 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 	campaignSoundContext_t sound	   = { context.assets, scene, campaign.sounds };
 	if ( !WriteIcarusScriptWithRuns(
 			 script, runner.sourceScript, stem, &translated, result, failurePath, context.work, LoadCampaignIcarusRun,
-			 &context, CollectCampaignSound, &sound, !context.arenaUse && role && !idStr::Icmp( role, "spawn" ),
+			 &context, CollectCampaignScriptSound, &sound, !context.arenaUse && role && !idStr::Icmp( role, "spawn" ),
 			 role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush, context.arenaUse,
 			 !context.arenaUse ? &campaign.motions : NULL, &campaign.behaviorPrograms, &campaign.behaviorSources,
 			 campaign.declarationsWritten ) ) {

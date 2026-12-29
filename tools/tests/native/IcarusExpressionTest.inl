@@ -1164,6 +1164,8 @@ static void TestIcarusLiveActorOperands( ) {
 			assign( "SET_STARTFRAME", TK_FLOAT, "SET_PARM1" );
 			assign( "SET_ENDFRAME", TK_FLOAT, "SET_PARM1" );
 			assign( "SET_ANIMFRAME", TK_FLOAT, "blue_state" );
+			assign( "SET_DPITCH", TK_FLOAT, "pitch" );
+			assign( "SET_DYAW", TK_FLOAT, "SET_PARM2" );
 			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
 			end = AddCameraFixtureText( bytes, end, "SET_DELAYSCRIPTTIME" );
 			end = AddCameraFixtureTypedFloat( bytes, end, ID_RANDOM, 16777216.0f );
@@ -1315,6 +1317,10 @@ static void TestIcarusLiveActorOperands( ) {
 					   strstr( script, "\"GET:SET_ENDFRAME\", \"SET_PARM1\"" ) &&
 					   strstr( script, "\"GET:SET_ANIMFRAME\", \"blue_state\"" ),
 				   "Switch and panel frame reads must resolve on the active receiver" );
+			Check( strstr( script, "\"GET:SET_DPITCH\", \"pitch\"" ) &&
+					   strstr( script, "\"GET:SET_DYAW\", \"SET_PARM2\"" ) &&
+					   strstr( script, "jkxIcarusWaitFacing( owner );" ),
+				   "SP pitch and yaw GETs must resolve on the active actor and wait for facing" );
 		}
 		Check( strstr( script, "\"GET:SET_ORIGIN\", \"destination\"" ) &&
 				   strstr( script, "\"GET:SET_ANGLES\", \"SET_PARM3\"" ) &&

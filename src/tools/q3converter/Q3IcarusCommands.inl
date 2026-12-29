@@ -136,7 +136,7 @@ static void IcarusMapInfo( const char *base, const char *member ) {
 		blocks += uint64_t( view.Count( ) );
 		icarusTranslation_t translation;
 		auditSounds.SetNum( 0 );
-		if ( WriteIcarusScript( view, "audit", NULL, translation, CollectCampaignSound, &soundContext ) ) {
+		if ( WriteIcarusScript( view, "audit", NULL, translation, CollectCampaignScriptSound, &soundContext ) ) {
 			++translatable;
 			common->Printf( "jkxQ3Convert: ICARUS translatable '%s' (%d sound assets)\n", script.name,
 							auditSounds.Num( ) );
@@ -207,7 +207,7 @@ static bool CollectIcarusSound( const char *sample, int offset, icarusSoundMode_
 		return false;
 	}
 	if ( !ResolveIcarusSound( exporter.assets, sample, reference ) ) {
-		if ( AdmitMissingKejimPatrolVoice( sample, offset, path ) ) {
+		if ( MissingIcarusSample( sample, offset, mode, path ) ) {
 			return true;
 		}
 		common->Warning( "jkxQ3Convert: cannot resolve ICARUS sample '%s' at byte %d", sample, offset );
@@ -343,8 +343,9 @@ static void IcarusAudit( const char *base ) {
 		campaignRunContext_t	   context		  = { assets, work };
 		idList<icarusSoundEntry_t> sounds;
 		campaignSoundContext_t	   audio = { assets, "audit", sounds };
-		const bool ok = WriteIcarusScriptWithRuns( view, file.name, "audit", NULL, result, failure, work,
-												   LoadCampaignIcarusRun, &context, CollectCampaignSound, &audio );
+		const bool				   ok =
+			WriteIcarusScriptWithRuns( view, file.name, "audit", NULL, result, failure, work, LoadCampaignIcarusRun,
+									   &context, CollectCampaignScriptSound, &audio );
 		// Keep the foreground failure. Only an authored spawn callback
 		// may use this second disposition, never an arbitrary RUN dependency.
 		if ( !ok && view.AcademySource( ) && result.opcode == ravenIcarus::ID_LOOP ) {
@@ -352,7 +353,8 @@ static void IcarusAudit( const char *base ) {
 			char				spawnFailure[ 512 ];
 			sounds.Clear( );
 			if ( WriteIcarusScriptWithRuns( view, file.name, "spawn", NULL, spawnResult, spawnFailure, work,
-											LoadCampaignIcarusRun, &context, CollectCampaignSound, &audio, true ) ) {
+											LoadCampaignIcarusRun, &context, CollectCampaignScriptSound, &audio,
+											true ) ) {
 				report->Printf( "actor-spawn\t%s\t%d\t%u\t\t%d\n", file.name, result.offset, result.opcode,
 								view.Count( ) );
 			}

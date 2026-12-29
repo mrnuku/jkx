@@ -3344,10 +3344,30 @@ static bool ActivationNumber( const char *field ) {
 
 // CTaskManager::Get resolves the operand on the executing receiver. Keep
 // its spelling through a wait or an AFFECT and draw RANDOM only at SET.
+static bool FormatFacingGet( const icarusView_t &script, const icarusInstruction_t &op, const char *field,
+							 char ( &line )[ 384 ], bool taskBody, bool waitFacing ) {
+	if ( !field || ( !AsciiEqual( field, "set_dpitch" ) && !AsciiEqual( field, "set_dyaw" ) ) ) {
+		return false;
+	}
+	const char *source = ReadTypedGet( script, op, TK_FLOAT, 4, 1 );
+	if ( !ComparisonName( source, false ) ) {
+		return false;
+	}
+	// Q3_Set installs TID_ANGLE_FACE for both axes. A task group owns the
+	// wait when present. Resolve the authored float again on every iteration.
+	const int length = idStr::snPrintf(
+		line, sizeof( line ), "\tif ( !owner.jkxSetScriptField( \"GET:%s\", \"%s\" ) ) { return%s; }\n%s", field,
+		source, taskBody ? " 0" : "", waitFacing ? "\tjkxIcarusWaitFacing( owner );\n" : "" );
+	return length > 0 && length < int( sizeof( line ) );
+}
+
 static bool FormatActorExpression( const icarusView_t &script, const icarusInstruction_t &op, const char *field,
 								   char ( &line )[ 384 ], bool taskBody, bool arena ) {
 	if ( !field || op.memberCount != 4 || op.opcode != ID_SET || op.flags ) {
 		return false;
+	}
+	if ( !arena && FormatFacingGet( script, op, field, line, taskBody, true ) ) {
+		return true;
 	}
 	if ( jkx::ImmediateScriptField( field, script.AcademySource( ), arena ) != jkx::immediateSet_t::Unsupported ) {
 		return FormatComputedField( script, op, line, taskBody, arena, NULL, field );
@@ -4512,7 +4532,8 @@ static bool WriteTaskOrder( const icarusView_t &script, const icarusInstruction_
 			label.Text( ), stem, group->offset, label.Text( ) );
 		return length > 0 && length < int( sizeof( line ) ) && ScriptWrite( file, line, result );
 	}
-	if ( !FormatActorSet( script, op, field, line, taskBody, arena, false ) &&
+	if ( !( !arena && FormatFacingGet( script, op, field, line, taskBody, false ) ) &&
+		 !FormatActorSet( script, op, field, line, taskBody, arena, false ) &&
 		 !FormatNamedTarget( script, op, field, line, taskBody, false ) ) {
 		return false;
 	}

@@ -756,6 +756,14 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	if ( !idStr::Icmpn( field, "GET:", 4 ) ) {
 		field += 4;
 		if ( !gameLocal.isMultiplayer ) {
+			if ( !idStr::Icmp( field, "SET_DPITCH" ) || !idStr::Icmp( field, "SET_DYAW" ) ) {
+				float angle;
+				if ( !ScriptComparisonValue( *this, value, angle ) ||
+					 !ProcessEvent( &AI_SetActor, field, ScriptSetNumber( angle ) ) ) {
+					idThread::ReturnInt( 0 );
+				}
+				return;
+			}
 			const int mode = !idStr::Icmp( field, "SET_ANIMFRAME" )	   ? 0
 							 : !idStr::Icmp( field, "SET_STARTFRAME" ) ? 3
 							 : !idStr::Icmp( field, "SET_ENDFRAME" )   ? 2
