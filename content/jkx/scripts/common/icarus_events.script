@@ -1,0 +1,124 @@
+// Copyright (C) 2026 JKX
+// JKX native events used by translated ICARUS scripts.
+scriptEvent entity jkxRouteAffect( string target, string source, entity keeper, string group );
+scriptEvent void jkxTaskRoutes( string group );
+scriptEvent void jkxBindTask( string name, string binding );
+scriptEvent float jkxTaskBound( string name, string binding );
+scriptEvent float jkxCallTask( string name, float join );
+
+scriptEvent void jkxWait( float seconds );
+scriptEvent void jkxWaitMS( float milliseconds );
+scriptEvent float jkxWaitForVariable( string name );
+scriptEvent float jkxScriptFrame();
+scriptEvent float jkxScriptSignal( string name, float publish );
+
+scriptEvent float jkxGetCount();
+scriptEvent void jkxDamageEntity( float amount );
+scriptEvent void jkxFlushActor();
+scriptEvent float jkxRegisterCinematicSkip( string sourceScript );
+scriptEvent float jkxVideoPlay( string name );
+scriptEvent float jkxVideoFade( string direction, float enabled );
+scriptEvent float jkxVoice( string shader, float mode );
+scriptEvent float jkxVoicePlaying( float token );
+scriptEvent float jkxArenaSound( string shader, string channel );
+scriptEvent void jkxArenaPrint( string text );
+scriptEvent void jkxSetInterface( float enabled );
+scriptEvent void jkxSetDisplayText( string field, string value );
+scriptEvent void jkxFreeze( string name, float frozen );
+scriptEvent void jkxTimeScale( float scale );
+
+scriptEvent float jkxCameraPanTagDirection( string tag, vector direction, float seconds );
+scriptEvent float jkxCameraPanDirection( vector destination, vector direction, float seconds );
+scriptEvent float jkxCameraDistance( float distance, float initialLerp );
+scriptEvent float jkxCameraRoll( float angle, float seconds );
+scriptEvent float jkxCameraFollowTag( string tag );
+scriptEvent float jkxCameraCut( string tag );
+scriptEvent float jkxCameraBegin( string tag, float angle );
+scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );
+scriptEvent float jkxCameraMove( string tag, float seconds );
+scriptEvent float jkxCameraPan( string tag, float seconds );
+scriptEvent float jkxCameraZoom( float angle, float seconds );
+scriptEvent float jkxCameraSample( vector position, vector rotation, float interval, float cut, vector lens, float duration, float accelerated );
+scriptEvent float jkxCameraShake( float amplitude, float milliseconds );
+scriptEvent float jkxCameraGroup( entity owner, string group );
+scriptEvent float jkxCameraFollow( string group, float speed, float initialLerp );
+scriptEvent float jkxCameraFollowOffset( float offset );
+scriptEvent float jkxCameraTrack( string corner, float speed, float initialLerp );
+
+scriptEvent float jkxLoopSound( string sample );
+scriptEvent void useNamedTarget( string target, string source );
+scriptEvent float jkxMoveToTag( string tag, float seconds );
+scriptEvent float jkxLerpMover( vector origin, vector milliDegrees, float useAngles, float seconds );
+scriptEvent float jkxRotateMover( vector milliDegrees, float seconds );
+scriptEvent float jkxSetMoverZOffset( float offset );
+scriptEvent float jkxMoveToTagZeroAngles( string tag, float seconds );
+scriptEvent float jkxMoveToTagParameter( float parameter, float seconds );
+scriptEvent float jkxStartNamedRoff( string path );
+scriptEvent float jkxStartRoff( float clip );
+scriptEvent float jkxRoffStatus( float token );
+scriptEvent float jkxCrystalProperty( float property, float value );
+scriptEvent float jkxCinematicHandProp( float hand, string prop );
+scriptEvent float jkxSetScriptField( string field, string value );
+scriptEvent void removeNamedTarget( string target, string source );
+scriptEvent void jkxKill( string target, string source );
+scriptEvent void jkxCleanDamagingEnts();
+
+scriptEvent float jkxIcarusFloat( float value );
+scriptEvent float jkxSetScriptParm( float slot, string value );
+scriptEvent float jkxTextVar( string name, float operation, string value );
+scriptEvent float jkxTestTextVar( string name, float kind, string literal );
+scriptEvent string jkxGetTextVar( string name, float kind );
+scriptEvent float jkxFloatVar( string name, float operation, float value );
+scriptEvent float jkxGetFloatVar( string name );
+scriptEvent float jkxWaitForParm( float slot );
+scriptEvent float jkxTestFloatVar( string name, float comparison, float value );
+
+scriptEvent string jkxGetLocation();
+scriptEvent float jkxMatchLocation( string label );
+scriptEvent float jkxMatchAnimBoth( string clip );
+scriptEvent void jkxSecurityKey( string message );
+scriptEvent void jkxRailCenter( string track, float locked );
+scriptEvent float jkxSetTriggerInactive( float inactive );
+scriptEvent void lock( float state );
+scriptEvent float setNamedEnemy( string target );
+scriptEvent float jkxSetActor( string field, float value );
+scriptEvent float jkxFacingDone();
+scriptEvent float setNamedLeader( string target );
+scriptEvent float jkxGetArmor();
+scriptEvent vector jkxGetScriptVector( string x, string y, string z );
+scriptEvent float jkxTryTeleport( vector dest );
+
+scriptEvent entity jkxFindTag( string tag );
+scriptEvent entity jkxOwnerTag( entity owner, string tag );
+scriptEvent float jkxCompareActorValues( string left, float comparison, string right );
+scriptEvent float jkxSetScriptActorValue( string field, float value );
+scriptEvent void jkxCopyScriptOrigin( string target );
+scriptEvent void jkxSetScriptFullName( string value );
+scriptEvent void jkxSetScriptAngles( vector angles );
+scriptEvent void jkxSetScriptOrigin( vector origin );
+scriptEvent void jkxSetSaberOrigin( vector origin );
+
+scriptEvent float playBodyAnim( string clip );
+scriptEvent float jkxPlayUpperAnim( string clip );
+scriptEvent float jkxPlayLowerAnim( string clip );
+scriptEvent float jkxHoldAnim();
+scriptEvent float jkxHoldUpperAnim();
+scriptEvent float scriptedDone();
+scriptEvent float jkxLookTarget( string target );
+scriptEvent float jkxViewTarget( string target );
+scriptEvent float jkxSetViewEntity( string target );
+scriptEvent float jkxWatchTarget( string target );
+scriptEvent float jkxObjective( string id, float action );
+scriptEvent float jkxSetInvisible( float invisible );
+scriptEvent float jkxTrySolid();
+scriptEvent float jkxRetrySolid();
+scriptEvent float jkxSetBrushFrame( float setMode, float value );
+scriptEvent float jkxMakeNonSolid();
+scriptEvent float jkxSetBrushVisible( float value );
+scriptEvent float setCaptureGoal( string target );
+
+scriptEvent void jkxAffect( string target, string callback, string source );
+scriptEvent void jkxInsertAffect( string target, string callback, string source );
+scriptEvent float jkxInsertLoopClear( string target, string source );
+scriptEvent float jkxStartNavGoal( string goal );
+scriptEvent float jkxNavGoalStatus( string goal );

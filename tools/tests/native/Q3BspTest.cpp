@@ -7646,12 +7646,12 @@ static void TestIcarusFollowLeader( ) {
 	const char *mode	 = strstr( script, "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 2 )" );
 	const char *leader	 = strstr( script, "owner.setNamedLeader( \"kyle\" )" );
 	const char *distance = strstr( script, "owner.jkxSetActor( \"SET_FOLLOWDIST\", 200 )" );
-	Check( strstr( script, "scriptEvent float setNamedLeader( string target );" ) != NULL && mode != NULL && advance &&
-			   completion && advance < completion && flee && completion < flee && search != NULL && flee < search &&
-			   wander != NULL && search < wander && jump != NULL && wander < jump && cinematic != NULL &&
-			   jump < cinematic && sleep != NULL && cinematic < sleep && noClip != NULL && sleep < noClip &&
-			   remove != NULL && noClip < remove && wait != NULL && remove < wait && wait < mode && leader != NULL &&
-			   distance != NULL && mode < leader && leader < distance,
+	Check( !strstr( script, "scriptEvent " ) && mode != NULL && advance && completion && advance < completion && flee &&
+			   completion < flee && search != NULL && flee < search && wander != NULL && search < wander &&
+			   jump != NULL && wander < jump && cinematic != NULL && jump < cinematic && sleep != NULL &&
+			   cinematic < sleep && noClip != NULL && sleep < noClip && remove != NULL && noClip < remove &&
+			   wait != NULL && remove < wait && wait < mode && leader != NULL && distance != NULL && mode < leader &&
+			   leader < distance,
 		   "ICARUS did not preserve the follow mode, named leader and authored distance in order" );
 	PutFloat( bytes + distanceValue, -1.0f );
 	testFile_t invalid;
@@ -7774,8 +7774,7 @@ static void TestIcarusNamedNavGoal( ) {
 			   !IcarusBodyContains( call + 1, "icarus_named_nav_task_8( owner," ) &&
 			   strstr( script, "thread " ) == NULL && strstr( start, "< 0 ) { return 0; }" ) &&
 			   strstr( start, "owner.setKey( \"navtask_named_nav_8\", owner.getKey( \"navgoal_serial\" )" ) &&
-			   strstr( script, "status = owner.jkxNavGoalStatus( goal )" ) != NULL &&
-			   strstr( script, "return status > 0;" ) != NULL,
+			   !strstr( script, "float jkxIcarusJoinNavGoal(" ),
 		   "ICARUS named movement must launch once, keep work between DO and WAIT, and gate continuation on arrival" );
 
 	memcpy( bytes + waitTextOffset, "unseen", sizeof( "unseen" ) );
@@ -7891,8 +7890,7 @@ static void TestIcarusMouseEvents( ) {
 		   "ICARUS mouse control and movement setters did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "scriptEvent float jkxSetViewEntity( string target );" ) != NULL &&
-			   strstr( script, "owner.jkxSetViewEntity( \"mouse\" )" ) != NULL &&
+	Check( !strstr( script, "scriptEvent " ) && strstr( script, "owner.jkxSetViewEntity( \"mouse\" )" ) != NULL &&
 			   strstr( script, "owner.jkxSetViewEntity( \"NULL\" )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_WALKSPEED\", 180 )" ) != NULL &&
 			   strstr( script, "owner.jkxSetActor( \"SET_RUNSPEED\", 300 )" ) != NULL,
@@ -7925,12 +7923,9 @@ static void TestIcarusViewTarget( ) {
 		   "ICARUS authored view and look target did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "scriptEvent float jkxViewTarget( string target );" ) != NULL &&
-			   strstr( script, "owner.jkxViewTarget( \"st_guard2\" )" ) != NULL &&
-			   strstr( script, "scriptEvent float setCaptureGoal( string target );" ) != NULL &&
+	Check( !strstr( script, "scriptEvent " ) && strstr( script, "owner.jkxViewTarget( \"st_guard2\" )" ) != NULL &&
 			   strstr( script, "setActorCaptureGoal( owner, \"imp_go1\" )" ) != NULL &&
 			   strstr( script, "owner.jkxLookTarget( \"st_guard2\" )" ) != NULL &&
-			   strstr( script, "scriptEvent float jkxWatchTarget( string target );" ) != NULL &&
 			   strstr( script, "owner.jkxWatchTarget( \"trip1\" )" ) != NULL &&
 			   strstr( script, "owner.jkxWatchTarget( \"NULL\" )" ) != NULL,
 		   "ICARUS one-shot view target and persistent look target were conflated" );
@@ -7961,8 +7956,7 @@ static void TestIcarusEnemy( ) {
 		   "ICARUS authored enemy assignment and clear did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "scriptEvent float setNamedEnemy( string target );" ) != NULL &&
-			   strstr( script, "owner.setNamedEnemy( \"kyle\" )" ) != NULL &&
+	Check( !strstr( script, "scriptEvent " ) && strstr( script, "owner.setNamedEnemy( \"kyle\" )" ) != NULL &&
 			   strstr( script, "owner.setNamedEnemy( \"NULL\" )" ) != NULL,
 		   "ICARUS enemy assignment lost the authored target or clear operation" );
 }
@@ -8023,9 +8017,8 @@ static void TestIcarusRunClosure( ) {
 		   "literal RUN closure did not link and deduplicate the canonical dependency" );
 	output.bytes.Append( 0 );
 	const char *script		  = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	const char *events		  = strstr( script, "#ifndef JKX_NATIVE_TASK_GROUPS" );
-	Check( events && !strstr( events + 1, "#ifndef JKX_NATIVE_TASK_GROUPS" ),
-		   "RUN dependencies repeated map event declarations" );
+	Check( !strstr( script, "JKX_NATIVE_" ) && !strstr( script, "float jkxIcarusJoinGroup(" ),
+		   "RUN dependencies must use the shared startup helpers" );
 	const char *childFunction = strstr( script, "void icarus_start_run_1( entity owner )" );
 	const char *wait		  = strstr( script, "sys.jkxWaitMS( 2000.000000000 );" );
 	const char *before		  = strstr( script, "sys.println( \"before\" )" );
@@ -8169,7 +8162,7 @@ static void TestIcarusTimedUseCycle( ) {
 	const char *on	   = guard != NULL ? strstr( guard, "owner.useNamedTarget( \"c_on\"" ) : NULL;
 	const char *next   = on != NULL ? strstr( on, "sys.jkxWaitMS( 3000.000000000 );" ) : NULL;
 	Check( strstr( script, "while ( !!owner )" ) != NULL && strstr( script, "inactive" ) == NULL &&
-			   strstr( script, "scriptEvent void jkxWait( float seconds );" ) != NULL && next != NULL &&
+			   !strstr( script, "scriptEvent " ) && next != NULL &&
 			   strstr( next, "owner.useNamedTarget( \"c_off\"" ) != NULL,
 		   "ICARUS timed USE cycle changed wait, owner lifetime or phase order" );
 	PutFloat( bytes + firstWait + 8, 0.0f );
@@ -8773,7 +8766,6 @@ static void TestAcademyInsertedNavigation( ) {
 	Check( start && !strstr( start + 1, "owner.jkxStartNavGoal( \"door\" )" ) &&
 			   strstr( script, "jkxIcarusJoinNavGoal( owner, owner.getKey( \"navgoal_task\" ), 0, "
 							   "\"navtask_insertnav_" ) &&
-			   strstr( script, "owner.getKey( \"navgoal_serial\" ) != serial" ) &&
 			   strstr( script, "owner.jkxInsertAffect( \"npc_Companion\"" ),
 		   "INSERT must reuse its receiver's active goal" );
 	AddIcarusRunFixtureText( bytes, wait, 23, "no" );
@@ -8874,9 +8866,8 @@ static void TestIcarusTeleport( ) {
 		output.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 		Check( strstr( script, "jkxIcarusTeleport( owner, '-4900.000000 21.000000 24.000000' )" ) &&
-				   strstr( script, "while ( moved == 0 )" ) && strstr( script, "sys.wait( 0.1 );" ) &&
-				   strstr( script, "moved = owner.jkxTryTeleport( dest );" ),
-			   "100 ms MoveOwner retry" );
+				   !strstr( script, "float jkxIcarusTeleport(" ),
+			   "MoveOwner must use the shared teleport retry" );
 	}
 }
 
@@ -8898,12 +8889,8 @@ static void TestIcarusTaggedOrigin( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "jkxIcarusSetTaggedOrigin( owner, \"jan_in_trouble\" )" ) != NULL &&
-			   strstr( script, "scriptEvent entity jkxFindTag( string tag );" ) != NULL &&
-			   strstr( script, "entity marker = sys.jkxOwnerTag( owner, tag );" ) != NULL &&
-			   strstr( script, "if ( !owner || !marker )" ) != NULL &&
-			   strstr( script, "marker.getFloatKey( \"ref_tag\" )" ) == NULL &&
-			   strstr( script, "owner.jkxSetScriptOrigin( marker.getOrigin() )" ) != NULL,
-		   "tagged actor placement lost the marker guard or feet-relative origin" );
+			   !strstr( script, "float jkxIcarusSetTaggedOrigin(" ),
+		   "tagged actor placement must call the startup helper without redefining it" );
 	PutFloat( bytes + selector + 8, 55.0f );
 	testFile_t rejected;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "tagged_origin", &rejected, result ) &&
@@ -9203,7 +9190,7 @@ static void TestIcarusMusicState( ) {
 		snprintf( field, sizeof( field ), ".setKey( \"music_request\", \"%s\" )", policies[ i ] );
 		Check( strstr( translated, field ) != NULL, "ICARUS score lost a native policy" );
 	}
-	Check( strstr( translated, "string jkxIcarusMusicState( entity score )" ) != NULL &&
+	Check( strstr( translated, "jkxIcarusMusicState( jkxMusic" ) != NULL &&
 			   strstr( translated, "!= \"DM_ACTION\"" ) != NULL &&
 			   strstr( translated, "JKX_MUSIC_CONTROLLER_MISSING" ) != NULL,
 		   "ICARUS score GET lost canonical comparison or controller check" );
@@ -9312,7 +9299,7 @@ static void TestIcarusSourceParmWait( ) {
 		   "literal FLOAT parameter WAIT failed to translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "scriptEvent float jkxWaitForParm( float slot );" ) != NULL &&
+	Check( !strstr( script, "scriptEvent " ) &&
 			   strstr( script, "if ( !owner.jkxWaitForParm( 16 ) ) { return; }" ) != NULL &&
 			   strstr( script, "sys.wait( jkxWait" ) == NULL,
 		   "parameter WAIT needs the live slot, failure handling and native polling" );
@@ -10664,10 +10651,9 @@ static void TestIcarusRandomWait( ) {
 		const char *declaration = strstr( script, "scriptEvent void jkxWait( float seconds );" );
 		const char *scope		= strstr( script, "namespace jk3 {" );
 		const char *wait		= strstr( script, "sys.jkxWaitMS( 500.000000000 + sys.random( 750.000000000 ) );" );
-		Check( declaration && wait && declaration < wait &&
-				   ( !academy || ( scope && declaration < scope && scope < wait ) ) &&
+		Check( !declaration && wait && ( !academy || ( scope && scope < wait ) ) &&
 				   !strstr( wait + 1, "sys.jkxWaitMS(" ),
-			   "ICARUS random WAIT lost its global declaration, interval or single sample" );
+			   "ICARUS random WAIT redeclared an event or lost its interval or single sample" );
 	}
 	// A stale size or cache must not shift the bounds or the next instruction.
 	const int end = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_BLOCK_END, 0 );
@@ -11417,8 +11403,7 @@ static void TestIcarusView( ) {
 	nativeScript.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( nativeScript.bytes.Ptr( ) );
 	Check( strstr( text, "owner.useNamedTarget( \"mouse_door\", \"simple:8\" );" ) != NULL &&
-			   strstr( text, "scriptEvent void useNamedTarget( string target, string source );" ) != NULL &&
-			   strstr( text, "sys.jkxWaitMS( 1250.000000000 );" ) != NULL,
+			   !strstr( text, "scriptEvent " ) && strstr( text, "sys.jkxWaitMS( 1250.000000000 );" ) != NULL,
 		   "translated USE target, source offset or WAIT units changed" );
 	testFile_t unsupported;
 	Check( view.Open( bytes, sizeof( bytes ) ) &&

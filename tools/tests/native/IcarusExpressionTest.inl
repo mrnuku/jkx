@@ -979,7 +979,7 @@ static void TestIcarusComputedField( ) {
 				   strstr( issued, "== 4 ) {\n\tif ( !jkxIcarusPlace( owner, \"script_solid_fields_" ) &&
 				   strstr( issued, "== 5 ) {\n\towner.setKey( \"script_behavior_fields_" ) &&
 				   strstr( used, "owner.getFloatKey( \"advanceFightPending\" )" ) &&
-				   strstr( script, "owner.jkxRetrySolid()" ) &&
+				   !strstr( script, "float jkxIcarusPlace(" ) &&
 				   strstr( used, "sys.waitForThread( owner.getFloatKey( \"script_solid_fields_" ) &&
 				   strstr( used, "owner.getKey( \"script_animframe_fields_" ) &&
 				   strstr( used, mode == 2
@@ -1625,13 +1625,7 @@ static void TestIcarusTaskPlacement( ) {
 		Check( move && strstr( move, "owner.useNamedTarget( \"done\"" ) &&
 				   strstr( position, "jkxIcarusPlace( owner, \"script_teleport_space_8\", 0, owner.jkxGetScriptVector( "
 									 "\"SET_PARM3\", \"\", \"\" )" ) &&
-				   strstr( script, "thread jkxIcarusRetryPlacement(" ) && strstr( script, "owner.jkxRetrySolid()" ) &&
-				   strstr( script, "owner.getFloatKey( slot ) != request" ) &&
-				   strstr( script, "slot = \"navgoal_serial\"; status = owner.jkxTryTeleport( dest )" ) &&
-				   strstr( script, "else { request = jkxIcarusClaimTeleport( owner ); }" ) &&
-				   strstr( script, "owner.setKey( \"script_move_task\", \"\" )" ) &&
-				   strstr( script, "owner.setKey( \"roff_assignment\", \"\" )" ) &&
-				   !strstr( solid, "jkxIcarusTeleport( owner," ),
+				   !strstr( script, "void jkxIcarusRetryPlacement(" ) && !strstr( solid, "jkxIcarusTeleport( owner," ),
 			   "Deferred solidification or teleport lost its independent receiver join" );
 	}
 }

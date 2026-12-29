@@ -836,7 +836,6 @@ struct campaignSoundContext_t {
 };
 
 struct campaignRunners_t {
-	bool						declarationsWritten = false;
 	skipRequests_t				skipRequests;
 	idStrList					skipReceivers;
 	idList<skipBinding_t>		installedSkips;
@@ -4397,7 +4396,6 @@ struct campaignReader_t {
 	campaignImport_t	 &scene;
 	int					  index;
 	const entityString_t *classname;
-	bool				  linkedCallback = false;
 
 	mapScriptRunner_t runner		  = { };
 	float			  count			  = 0;
@@ -5928,7 +5926,6 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 		translatedCallback = CampaignLibrary( scene.assets )
 								 .Bind( path, stem, scriptRole_t::Run, runContext, scene.runners, soundContext,
 										scene.translated, result, failurePath, false );
-		linkedCallback = translatedCallback;
 	}
 	if ( !translatedCallback ) {
 		scene.runners.sounds.SetNum( firstSound );
@@ -5988,9 +5985,6 @@ campaignStep_t campaignReader_t::AppendCallback( const idStr &path, const mapScr
 		 scene.runners.script.Write( scene.translated.GetDataPtr( ), length ) != length ||
 		 ( skipLength > 0 && scene.runners.script.Write( skipTranslated.GetDataPtr( ), skipLength ) != skipLength ) ) {
 		return STEP_ERROR;
-	}
-	if ( linkedCallback && length > 0 ) {
-		scene.runners.declarationsWritten = true;
 	}
 	if ( skip.cinematicSkip ) {
 		scene.runners.entries.Append( skip );
@@ -6715,9 +6709,6 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 	if ( length > RUNNER_SCRIPT_LIMIT - campaign.script.Length( ) ||
 		 campaign.script.Write( translated.GetDataPtr( ), length ) != length ) {
 		return false;
-	}
-	if ( length > 0 ) {
-		campaign.declarationsWritten = true;
 	}
 	// Keep the retail sample identity with the generated script. Cue numbers
 	// are local to this conversion and can change when a runner is added.

@@ -224,7 +224,8 @@ static bool DiscoverCampaignRunners( const bspView_t &bsp, bool &runners ) {
 // producer must contribute its assignments before computed callbacks link.
 static bool FinishSceneScripts( const bspView_t &bsp, assetSet_t &assets, const char *stem, bool arena,
 								campaignRunners_t &campaign, uint64_t &work ) {
-	if ( !ReadStations( bsp, assets, stem, arena, campaign, work ) ||
+	if ( !ReadArenaBreakables( bsp, assets, stem, arena, campaign, work ) ||
+		 !ReadStations( bsp, assets, stem, arena, campaign, work ) ||
 		 !ReadBreakableModels( bsp, assets, stem, arena, campaign, work ) ||
 		 !ReadWorldMovers( bsp, assets, stem, arena, campaign, work ) ||
 		 ( !arena && ( !ReadCampaignKeys( bsp, assets, stem, campaign, work ) ||
@@ -358,6 +359,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			return;
 		}
 		bool prepared;
+		arena_t arena;
 		if ( scriptOnly && outputNamespace.academy ) {
 			idList<skipBinding_t> bindings;
 			const idStr			  map	= idStr( "maps/" ) + outputNamespace.maps + "/" + stem;
@@ -380,9 +382,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 					}
 				}
 			}
-			arena_t arena;
 			prepared = ReadMultiplayerArena( assets, original, originalBytes, sourceBsp, arena, waypoints ) &&
-					   arena.longName.IsEmpty( ) &&
 					   ReadAcademyScenery( bsp, assets, stem, arena, campaign, work, bytes >= 0 ? &bindings : NULL );
 		} else {
 			prepared = PrepareCampaignRunners( bsp, assets,
@@ -390,7 +390,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 											   work, stem, baseExitStem, campaign );
 		}
 		if ( prepared && !castOnly && ( scriptOnly || campaign.behaviorSources.Dynamic( ) ) ) {
-			prepared = FinishSceneScripts( bsp, assets, stem, false, campaign, work );
+			prepared = FinishSceneScripts( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, work );
 			if ( prepared && scriptOnly && !BehaviorBindingsMatch( stem, campaign.behaviorPrograms ) ) {
 				common->Warning( "jkxQ3Convert: regenerate map and script together for changed behavior bindings on %s",
 								 stem );
@@ -625,14 +625,9 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 			return;
 		}
 		if ( modelIndex == 0 && !refreshMap &&
-			 !ReadArenaBreakables( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) {
-			common->Warning( "jkxQ3Convert: invalid multiplayer breakable brush" );
-			return;
-		}
-		if ( modelIndex == 0 && !refreshMap &&
 			 ( emitRunners || outputNamespace.academy || !arena.longName.IsEmpty( ) ) &&
 			 !FinishSceneScripts( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) {
-			common->Warning( "jkxQ3Convert: invalid world mover configuration" );
+			common->Warning( "jkxQ3Convert: invalid scene scripts, breakables or world mover configuration" );
 			return;
 		}
 		if ( campaign.entries.Num( ) ) {

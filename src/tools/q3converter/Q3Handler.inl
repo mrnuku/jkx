@@ -42,7 +42,7 @@ static const productHandler_t handlerVersions[] = { { "jpeg", 1, productFamily_t
 													{ "ui_data", 1, productFamily_t::GAMEPLAY },
 													{ "glyph_table", 1, productFamily_t::GAMEPLAY },
 													{ "effect_graph", 1, productFamily_t::GAMEPLAY },
-													{ "icarus", 4, productFamily_t::GAMEPLAY },
+													{ "icarus", 5, productFamily_t::GAMEPLAY },
 													{ "roff", 1, productFamily_t::GAMEPLAY },
 													{ "string_package", 1, productFamily_t::GAMEPLAY },
 													{ "string_table", 1, productFamily_t::GAMEPLAY },

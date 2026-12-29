@@ -2808,6 +2808,11 @@ void idCompiler::CompileFile( const char *text, const char *filename, bool toCon
 	parser.LoadMemory( text, idLib::SizeToInt( strlen( text ), "idCompiler::CompileFile" ), filename );
 	parserPtr = &parser;
 
+	// A fresh parser is created for each file, including restored callbacks.
+	if ( gameLocal.IsMultiplayerMode( ) && !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+		parser.AddDefine( "JKX_ICARUS_ARENA 1" );
+	}
+
 	// unread tokens to include script defines
 	token = SCRIPT_DEFAULTDEFS;
 	token.type = TT_STRING;

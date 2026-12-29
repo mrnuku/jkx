@@ -2360,55 +2360,6 @@ const function_t *idProgram::CompileFunction( const char *functionName, const ch
 	return FindFunction( functionName );
 }
 
-// Each title library contains Q4 source. Restoring a saved file list
-// follows the same path as first use, including helper declarations.
-static bool CompileBehaviorFile( idProgram &program, const char *path, bool fatal ) {
-	if ( gameLocal.isClient ) {
-		return false;
-	}
-	char *body = NULL;
-	if ( fileSystem->ReadFile( path, ( void ** )&body, NULL ) < 0 ) {
-		return false;
-	}
-	idStr source;
-	if ( gameLocal.IsMultiplayerMode( ) ) {
-		source += "#define JKX_ICARUS_ARENA\n";
-	}
-	// Each idCompiler starts a new preprocessor. Only reuse helper groups
-	// which have already been compiled by this map or a previous callback.
-	static const char *const helpers[][ 2 ] = { { "jkxIcarusWaitLocation", "JKX_NATIVE_MATCH_LOCATION" },
-												{ "jkxIcarusWaitFacing", "JKX_NATIVE_ACTOR_SET_EVENT" },
-												{ "jkxIcarusTeleport", "JKX_NATIVE_TELEPORT" },
-												{ "jkxIcarusSetAngles", "JKX_NATIVE_TAGGED_ORIGIN" },
-												{ "jkxIcarusRetryPlacement", "JKX_TASK_PLACEMENT" },
-												{ "jkxIcarusArenaFacing", "JKX_ARENA_FACING" },
-												{ "jkxIcarusStartLocation", "JKX_LOCATION_WORKER" },
-												{ "setActorCaptureGoal", "JKX_NATIVE_CAPTURE_GOAL" },
-												{ "jkxIcarusMusicState", "JKX_NATIVE_MUSIC_STATE" },
-												{ "jkxIcarusJoinNavGoal", "JKX_NATIVE_NAVGOAL_EVENT" } };
-	for ( const char *const( &group )[ 2 ] : helpers ) {
-		if ( program.FindFunction( group[ 0 ] ) ) {
-			source += va( "#define %s\n", group[ 1 ] );
-		}
-	}
-	// Compile the generated preamble as part of the first unit. A parser
-	// include would add its physical profile path as another saved program.
-	if ( !program.FindFunction( "jkxIcarusJoinGroup" ) ) {
-		idStr header( path, 0, 12 );
-		header += "icarus.inc";
-		char *declarations = NULL;
-		if ( fileSystem->ReadFile( header, ( void ** )&declarations, NULL ) < 0 ) {
-			fileSystem->FreeFile( body );
-			return false;
-		}
-		source += declarations;
-		fileSystem->FreeFile( declarations );
-	}
-	source += body;
-	fileSystem->FreeFile( body );
-	return program.CompileText( path, source, false, fatal );
-}
-
 /*
 ================
 idProgram::CompileFile
@@ -2422,7 +2373,13 @@ bool idProgram::CompileFile( const char *filename, bool fatal ) {
 		// Windows saves record the compiler's backslash-separated filename.
 		idStr path = filename;
 		path.BackSlashesToSlashes( );
-		return CompileBehaviorFile( *this, path, fatal );
+		char *body = NULL;
+		if ( gameLocal.isClient || fileSystem->ReadFile( path, ( void ** )&body, NULL ) < 0 ) {
+			return false;
+		}
+		const bool compiled = CompileText( path, body, false, fatal );
+		fileSystem->FreeFile( body );
+		return compiled;
 	}
 	char *src;
 	bool result;
@@ -2530,6 +2487,11 @@ void idProgram::Startup( const char *defaultScript ) {
 			gameLocal.Warning( "Default script '%s' is missing; continuing with an empty script program.", defaultScript );
 		} else {
 			CompileFile( defaultScript );
+		}
+		if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+			// Include dependencies belong below the startup watermark. Saves
+			// replay only map programs and later behavior bindings.
+			CompileFile( "scripts/common/icarus.script" );
 		}
 	}
 

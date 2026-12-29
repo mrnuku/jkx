@@ -34,7 +34,8 @@ def verify_documents(pack: ZipFile, source: Path) -> int:
 
 def verify_project_pack(path: Path, source: Path) -> int:
     """Catch installer inputs containing converted artwork or duplicate authored declarations."""
-    media = {"textures/effects/saber_filament.tga", "fonts/OFL.txt",
+    media = {"scripts/common/icarus.script", "scripts/common/icarus_events.script",
+             "textures/effects/saber_filament.tga", "fonts/OFL.txt",
              *(f"fonts/{language}/lowpixel.ttf" for language in ("chinese", "japanese", "korean"))}
     declarations = {}
     with ZipFile(path) as pack:

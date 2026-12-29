@@ -653,7 +653,7 @@ static void TestIcarusCallbackTasks( ) {
 		const char *missing = join ? strstr( join, "if ( !owner.jkxCallTask( \"standby\", 0 ) )" ) : NULL;
 		const char *stop	= missing ? strstr( missing, "return;" ) : NULL;
 		Check( stop && strstr( stop, "owner.useNamedTarget( \"after\"" ) &&
-				   strstr( caller, "owner.jkxCallTask( name, 1 )" ) && !strstr( caller, "owner.jkxBindTask(" ) &&
+				   !strstr( caller, "float jkxIcarusJoinGroup(" ) && !strstr( caller, "owner.jkxBindTask(" ) &&
 				   !strstr( caller, "icarus_install_task_" ) && !strstr( caller, "icarus_group_install_" ),
 			   "Unbound callback lost task name case, runtime join, or missing-group return" );
 	}
@@ -1272,7 +1272,7 @@ static void TestIcarusMovementOrders( ) {
 			const char *move = start ? strstr( start, call ) : NULL;
 			Check( move && strstr( script, "owner.jkxStartNavGoal( \"goal\" )" ) &&
 					   strstr( move, "sys.waitForThread( owner.getFloatKey( \"script_location_orders_8\" ) )" ) &&
-					   strstr( script, "owner.jkxMatchLocation( label ) == 1" ) &&
+					   !strstr( script, "float jkxIcarusPollLocation(" ) &&
 					   strstr( script, "jkxIcarusStartLocation( owner, \"courtyard\" )" ) &&
 					   strstr( script, "owner.jkxSetActor( \"SET_SHOT_SPACING\", 600 )" ) &&
 					   strstr( script, "owner.jkxSetScriptActorValue( \"SET_RIGHTMOVE\", -127 )" ) &&

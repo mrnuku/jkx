@@ -77,6 +77,8 @@ manifest = custom_target(
 )
 
 runtime_data = [
+  ['scripts/common', 'icarus.script'],
+  ['scripts/common', 'icarus_events.script'],
   ['af', 'jk3_howler.af'],
   ['fonts', 'OFL.txt'],
   ['fonts/chinese', 'lowpixel.ttf'],
@@ -321,6 +323,9 @@ if not meson.is_cross_build()
     test('jkx-ui-model-scene', openq4_ui_model_scene_test,
       args: ui_documents, suite: 'jkx', timeout: 90)
   endif
+  test('jkx-icarus-pack', py,
+    args: [files('../../tools/tests/jkx_icarus_pack.py'), '--build-dir', meson.project_build_root()],
+    depends: [pack], suite: 'jkx')
   test('jkx-ui-pack', py,
     args: [files('../../tools/tests/jkx_ui_pack.py'), '--build-dir', meson.project_build_root(), '--rebuild'],
     depends: [direct_run], suite: 'jkx', timeout: 90)

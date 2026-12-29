@@ -162,7 +162,7 @@ class icarusLibrary_t {
 			unit.valid = WriteIcarusScriptWithRuns( script, source.name, symbol, &output, unit.result, failure, work,
 													Import, &compiler, Cue, &compiler, role == scriptRole_t::Spawn,
 													role == scriptRole_t::Prop, arena, arena ? NULL : &unit.motions,
-													&unit.exports, &unit.sources, true );
+													&unit.exports, &unit.sources );
 			if ( unit.valid ) {
 				if ( output.Length( ) > RUNNER_SCRIPT_LIMIT )
 					return false;
@@ -251,18 +251,7 @@ public:
 			 ( academy && !Compile( assets, scriptRole_t::Arena ) ) ) {
 			return false;
 		}
-		idFile_Memory		declarations;
-		icarusTranslation_t result = { };
-		if ( !WriteIcarusDeclarations( &declarations, result ) ) {
-			return false;
-		}
 		const idStr prefix = outputNamespace.Assets( "scripts" );
-		const idStr header = prefix + "icarus.inc";
-		if ( ( !packed && ( fileSystem->ReadFile( header, NULL ) >= 0 ||
-							fileSystem->ReadFile( header + ".pending", NULL ) >= 0 ) ) ||
-			 !PublishGeneratedFile( header, declarations.GetDataPtr( ), declarations.Length( ) ) ) {
-			return false;
-		}
 		const idStr	   sounds = va( "sound/%s_icarus.sndshd", outputNamespace.assets );
 		libraryMedia_t media;
 		idDict		   names;
@@ -402,7 +391,6 @@ public:
 			}
 		}
 		if ( body.Length( ) > RUNNER_SCRIPT_LIMIT ||
-			 ( ( standalone || !campaign.declarationsWritten ) && !WriteIcarusDeclarations( &file, result ) ) ||
 			 file.Write( body.c_str( ), body.Length( ) ) != body.Length( ) )
 			return false;
 		if ( !standalone ) {

@@ -1,0 +1,186 @@
+// Copyright (C) 2026 JKX
+// JKX shared ICARUS tasks and helpers for Outcast and Academy.
+#include "scripts/common/icarus_events.script"
+
+float jkxIcarusJoinGroup( entity owner, string name ) {
+	float status;
+	while ( !!owner ) {
+		status = owner.jkxCallTask( name, 1 );
+		if ( status >= 0 ) { return status; }
+		sys.waitFrame();
+	}
+	return 0;
+}
+
+float jkxIcarusLocationRequest( entity owner ) {
+	float request = owner.getFloatKey( "location_request" ) + 1;
+	if ( request > 16777215 ) { request = 1; }
+	owner.setKey( "location_request", request );
+	return request;
+}
+
+float jkxIcarusPollLocation( entity owner, string label, float request ) {
+	while ( !!owner ) {
+		if ( owner.getFloatKey( "location_request" ) != request ) { return 1; }
+		if ( owner.jkxMatchLocation( label ) == 1 ) { return 1; }
+		sys.waitFrame();
+	}
+	return 0;
+}
+
+float jkxIcarusWaitLocation( entity owner, string label ) {
+	if ( !owner ) { return 0; }
+	if ( owner.jkxMatchLocation( label ) == 1 ) { return 1; }
+	return jkxIcarusPollLocation( owner, label, jkxIcarusLocationRequest( owner ) );
+}
+
+void jkxIcarusJoinFacing( entity owner, string token ) {
+	while ( !!owner && token != "" && token == owner.getKey( "face_serial" ) ) {
+		if ( owner.jkxFacingDone() ) { return; }
+		sys.waitFrame();
+	}
+}
+
+void jkxIcarusWaitFacing( entity owner ) {
+	if ( !!owner ) { jkxIcarusJoinFacing( owner, owner.getKey( "face_serial" ) ); }
+}
+
+float jkxIcarusClaimTeleport( entity owner ) {
+	float request = owner.getFloatKey( "navgoal_serial" ) + 1;
+	if ( request > 16777215 ) { request = 1; }
+	owner.setKey( "navgoal_serial", request );
+	owner.setKey( "script_move_task", "" );
+	owner.setKey( "script_move_with_angles", "0" );
+	owner.setKey( "roff_assignment", "" );
+	return request;
+}
+
+float jkxIcarusTeleport( entity owner, vector dest ) {
+	float moved = owner.jkxTryTeleport( dest );
+	float request = 0;
+	if ( moved == 0 ) { request = jkxIcarusClaimTeleport( owner ); }
+	while ( moved == 0 ) {
+		sys.wait( 0.1 );
+		if ( !owner ) { return 0; }
+		if ( owner.getFloatKey( "navgoal_serial" ) != request ) { return 1; }
+		moved = owner.jkxTryTeleport( dest );
+	}
+	return moved > 0;
+}
+
+void jkxIcarusSetAngles( entity owner, vector angles ) {
+	owner.jkxSetScriptAngles( angles );
+}
+
+float jkxIcarusTagAngles( entity owner, string tag ) {
+	entity marker = sys.jkxOwnerTag( owner, tag );
+	if ( !owner || !marker ) { return 0; }
+	jkxIcarusSetAngles( owner, marker.getAngles() );
+	return 1;
+}
+
+float jkxIcarusSetTaggedSaberOrigin( entity owner, string tag ) {
+	entity marker = sys.jkxOwnerTag( owner, tag );
+	if ( !owner || !marker ) { return 0; }
+	owner.jkxSetSaberOrigin( marker.getOrigin() );
+	return 1;
+}
+
+float jkxIcarusSetTaggedOrigin( entity owner, string tag ) {
+	entity marker = sys.jkxOwnerTag( owner, tag );
+	if ( !owner || !marker ) {
+		sys.println( "JKX_TAGGED_ORIGIN_INVALID: " + tag );
+		return 0;
+	}
+	owner.jkxSetScriptOrigin( marker.getOrigin() );
+	return 1;
+}
+
+// MoveOwner and SolidifyOwner are separate deferred assignments. Attempt
+// placement during SET and retain only the blocked retry for a later WAIT.
+void jkxIcarusRetryPlacement( entity owner, string slot, float request, float solid, vector dest ) {
+	float status = 0;
+	while ( status == 0 ) {
+		sys.wait( 0.1 );
+		if ( !owner || owner.getFloatKey( slot ) != request ) { return; }
+		if ( solid ) { status = owner.jkxRetrySolid(); } else { status = owner.jkxTryTeleport( dest ); }
+	}
+}
+
+float jkxIcarusPlace( entity owner, string key, float solid, vector dest ) {
+	float status; float request; float worker; string slot;
+	if ( !owner ) { return 0; }
+	if ( solid ) { slot = "solid_request"; status = owner.jkxTrySolid(); }
+	else { slot = "navgoal_serial"; status = owner.jkxTryTeleport( dest ); }
+	if ( status != 0 ) { return status > 0; }
+	if ( solid ) {
+		request = owner.getFloatKey( slot ) + 1;
+		if ( request > 16777215 ) { request = 1; }
+		owner.setKey( slot, request );
+	} else { request = jkxIcarusClaimTeleport( owner ); }
+	worker = thread jkxIcarusRetryPlacement( owner, slot, request, solid, dest );
+	owner.setKey( key, worker );
+	return 1;
+}
+
+// Raven's server stubs still take the mover's angle task without issuing a turn.
+void jkxIcarusArenaFacing( entity owner ) {
+	float request = owner.getFloatKey( "face_serial" ) + 1;
+	if ( request > 16777215 ) { request = 1; }
+	owner.setKey( "face_serial", request );
+	owner.setKey( "face_pending", request );
+	owner.setKey( "script_rotate_task", "" );
+	if ( owner.getFloatKey( "script_move_with_angles" ) ) {
+		owner.setKey( "script_move_task", "" );
+		owner.setKey( "script_move_with_angles", "0" );
+	}
+}
+
+void jkxIcarusJoinArenaFacing( entity owner, string token ) {
+	while ( !!owner && token != "" && token == owner.getKey( "face_pending" ) ) { sys.waitFrame(); }
+}
+
+float jkxIcarusStartLocation( entity owner, string label ) {
+	float request = jkxIcarusLocationRequest( owner );
+	float worker = thread jkxIcarusPollLocation( owner, label, request );
+	return worker;
+}
+
+float setActorCaptureGoal( entity actor, string target ) {
+	return actor.setCaptureGoal( target );
+}
+
+string jkxIcarusMusicState( entity score ) {
+	string requested = score.getKey( "music_request" );
+	if ( requested == "DM_EXPLORE" || requested == "dm_explore" ) { return "DM_EXPLORE"; }
+	if ( requested == "DM_ACTION" || requested == "dm_action" ) { return "DM_ACTION"; }
+	if ( requested == "DM_SILENCE" || requested == "dm_silence" ) { return "DM_SILENCE"; }
+	if ( requested == "DM_BOSS" || requested == "dm_boss" ) { return "DM_BOSS"; }
+	if ( requested == "DM_DEATH" || requested == "dm_death" ) { return "DM_DEATH"; }
+	string state = score.getKey( "music_state" );
+	if ( state == "action" ) { return "DM_ACTION"; }
+	if ( state == "silence" ) { return "DM_SILENCE"; }
+	if ( state == "death" || state == "dead_silence" ) { return "DM_DEATH"; }
+	return "DM_EXPLORE";
+}
+
+float jkxIcarusJoinNavGoal( entity owner, string goal, float status, string groupKey ) {
+	if ( !owner ) { return 0; }
+	string serial = owner.getKey( "navgoal_serial" );
+	if ( groupKey != "" && ( serial == "" || owner.getKey( groupKey ) != serial ) ) { return 1; }
+	while ( status == 0 ) {
+		sys.waitFrame();
+		if ( !owner ) { return 0; }
+		if ( owner.getKey( "navgoal_serial" ) != serial ) { return 1; }
+		if ( groupKey != "" && owner.getKey( groupKey ) != serial ) { return 1; }
+		status = owner.jkxNavGoalStatus( goal );
+	}
+	if ( status > 0 && groupKey != "" ) { owner.setKey( groupKey, "" ); }
+	return status > 0;
+}
+
+float jkxIcarusWaitForNavGoal( entity owner, string goal ) {
+	if ( !owner ) { return 0; }
+	float status = owner.jkxStartNavGoal( goal );
+	return jkxIcarusJoinNavGoal( owner, goal, status, "" );
+}
