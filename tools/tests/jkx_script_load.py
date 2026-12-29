@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
@@ -196,13 +197,17 @@ def main():
     for path in [EXE, INSTALL / "jkx" / module_filename(sys.platform), *INSTALL.glob("renderer-vk*")]:
         with path.open("rb") as stream:
             hashlib.file_digest(stream, lambda: build)
+    # Unrelated UI changes in jkx.pk4 do not affect script compilation.
+    with ZipFile(INSTALL / "jkx/jkx.pk4") as pack:
+        for member in ("scripts/common/icarus.script", "scripts/common/icarus_events.script"):
+            build.update(hashlib.sha256(pack.read(member)).digest())
     # SET can name a callback outside the map sidecar. Invalidate only
     # the affected title and read each loose import once per invocation.
     libraries = {}
     for title in sorted({key.split("/", 1)[0] for key in keys}):
         digest = build.copy()
         folder = INSTALL / "jkx/scripts" / title
-        for path in sorted([*folder.rglob("*.script"), *folder.glob("icarus.inc")]):
+        for path in sorted(folder.rglob("*.script")):
             digest.update(path.relative_to(folder).as_posix().encode() + b"\0")
             with path.open("rb") as stream:
                 digest.update(hashlib.file_digest(stream, "sha256").digest())

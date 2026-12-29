@@ -65,20 +65,7 @@ def main():
         if args.movies:
             scripts.extend(f'    if ( !sys.jkxVideoPlay( "{name}" ) ) {{ return; }}' for name in MOVIES)
         scripts.append('    sys.println( "YAVIN_COMPILED" );\n}\n}')
-        # testMission compiles another translation unit into the existing map VM.
-        # Carry over include guards only for byte-identical shared declarations.
-        loaded = (RUNTIME / "jkx/maps/jk3/yavin1b.script").read_text(encoding="ascii")
-        guards = {}
-        for match in re.finditer(r"^#ifndef (JKX_NATIVE_\w+)\n#define \1\n.*?^#endif", loaded, re.M | re.S):
-            guards.setdefault(match[1], match[0])
-        body = "\n".join(scripts)
-        imports = []
-        for name, declaration in guards.items():
-            if f"#ifndef {name}\n" in body:
-                if declaration not in body:
-                    raise RuntimeError(f"Stale map VM declaration {name}")
-                imports.append("#define " + name)
-        unit.write_text("\n".join([*imports, body]), encoding="ascii")
+        unit.write_text("\n".join(scripts), encoding="ascii")
         cfg.write_text("\n".join(["com_skipLoadingContinue 1", "developer 1", "com_skipModVideos 0",
                                   "devmap jk3/yavin1b", "waitMsec 3000",
                                   "testMission call jk3::verifyPrograms configs/yavin_programs.script",

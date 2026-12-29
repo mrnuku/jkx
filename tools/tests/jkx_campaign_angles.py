@@ -54,11 +54,7 @@ quit
         log = launch("angles-runtime", ["+exec", "configs/angles.cfg"])
         if "FACING_RESULT 0 21 0" not in log.splitlines():
             raise RuntimeError("Player facing failed")
-        # testMission compiles a fresh unit. Yavin1b already supplies these common functions.
-        fixture.write_text("""#define JKX_NATIVE_TAGGED_ORIGIN
-#define JKX_NATIVE_ANIM_EVENT
-#define JKX_NATIVE_CAPTURE_GOAL
-#include "script/jk3/exit_test.script"
+        fixture.write_text("""#include "script/jk3/exit_test.script"
 namespace jk3 {
 void checkExit() {
     icarus_exit_test( sys.getEntity( "q3_runner_199" ) );

@@ -12,8 +12,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 DRIVER = """
-scriptEvent float jkxSetScriptParm( float slot, string value );
-scriptEvent float jkxSetScriptField( string field, string value );
 void oldBehavior(entity owner) {
     sys.println("XC6_OLD");
 }
@@ -98,8 +96,7 @@ def run(base, mode, library):
 
         prefix = f"scripts/{title}/tests/"
         if library:
-            for path in (retail, f"scripts/{title}/icarus.inc"):
-                supply(path, (library / path).read_bytes())
+            supply(retail, (library / retail).read_bytes())
         # A valid old IBI-only program must not be accepted as a late binding.
         value = b"XC6_RAW\0"
         supply(prefix + "xc6_raw.ibi", b"IBI\0" + struct.pack("<fIIBII", 1.57, 29, 1, 0, 4, len(value)) + value)
@@ -125,6 +122,14 @@ def run(base, mode, library):
                           "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
                           "+set", "in_mouse", "0", "+exec", "configs/xc6.cfg"], 180,
                          render_api="vulkan", arena_mode="DM" if arena else None)
+    # The startup watermark excludes both the shared root and its event include.
+    # A successful callback alone could also come from a failed load retaining the old VM.
+    if not arena:
+        _, loaded, replay = log.replace("\\", "/").partition("Game Map Init SaveGame")
+        if not loaded or not re.search(r"Compiled '[^']*scripts/" + title + r"/common/usable\.script'", replay):
+            raise RuntimeError(f"No restored retail callback in {label}.log")
+        if re.search(r"Compiled '[^']*scripts/common/icarus(?:_events)?\.script'", replay):
+            raise RuntimeError(f"Startup library replayed as a saved file in {label}.log")
     observed = re.findall(r"^XC6_(\w+)", log, re.M)
     print(mode, observed)
     if observed != ["RETAIL", "BOUND", "REUSED", "DELAYED", "USE", "CHILD"]:

@@ -18,18 +18,7 @@ TAG_FIXTURE = [
     "wait 4", "testMission call playerChannels::checkTags", "wait 2",
 ]
 
-PLAYER_CHANNELS = """#ifndef JKX_NATIVE_FIND_TAG
-#define JKX_NATIVE_FIND_TAG
-scriptEvent entity jkxFindTag( string tag );
-#endif
-scriptEvent float playBodyAnim( string clip );
-scriptEvent float jkxSetActor( string field, float value );
-scriptEvent float jkxHoldAnim();
-scriptEvent float jkxHoldUpperAnim();
-scriptEvent float jkxPlayUpperAnim( string clip );
-scriptEvent float jkxPlayLowerAnim( string clip );
-scriptEvent float jkxMatchAnimBoth( string clip );
-namespace playerChannels {
+PLAYER_CHANNELS = """namespace playerChannels {
 void checkTags() {
     entity goal = sys.jkxFindTag( "TITLE_HEADING" );
     if ( !goal ) { return; }

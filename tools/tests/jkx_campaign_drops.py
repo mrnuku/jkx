@@ -57,10 +57,6 @@ def run(q4, title, cause):
     try:
         with script.open("x", encoding="ascii") as output:
             output.write('''scriptEvent void attack( string attackName, string jointName );
-#ifndef JKX_NATIVE_KILL_EVENT
-#define JKX_NATIVE_KILL_EVENT
-scriptEvent void jkxKill( string target, string source );
-#endif
 void killTwice() {
     entity victim = sys.getEntity("cells");
     entity thrower = sys.getEntity("thrower");
