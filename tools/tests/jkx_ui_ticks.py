@@ -9,6 +9,12 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/jkx/ui"), str(ROOT / "tools/ui")]
 import build_retained_screens as ui
+import status_duel
+import status_network
+import status_powers
+import status_radar
+import status_scores
+import status_siege
 import status_messages
 import status_optics
 import status_target
@@ -28,6 +34,29 @@ def evaluate(expr, value):
            "-": operator.sub, "+": operator.add, "*": operator.mul, ">": operator.gt, "floor": math.floor,
            "select": lambda test, a, b: a if test else b, "clamp": lambda v, lo, hi: min(hi, max(lo, v))}
     return ops[expr["op"]](*(evaluate(arg, value) for arg in expr["args"]))
+
+
+class MatchPanels(unittest.TestCase):
+    def test_adapter_state(self):
+        for module in (status_duel, status_network, status_powers, status_radar, status_scores, status_siege):
+            with self.subTest(document=module.__name__):
+                keys = [key.lower() for key in module.document()["state"]]
+                self.assertNotIn("name", keys)
+                self.assertEqual(len(keys), len(set(keys)))
+
+    def test_duel_health(self):
+        bindings = {b["id"]: b["value"] for b in status_duel.document()["bindings"]}
+        for health, visible, length in ((-1, "none", 0), (0, "block", 0), (.5, "block", 31), (1.25, "block", 62)):
+            state = {"leftHealth": health}
+            self.assertEqual(evaluate(bindings["leftHealth.show"], state), visible)
+            self.assertAlmostEqual(evaluate(bindings["leftHealthfill.width"], state), length * 100 / 640)
+            self.assertAlmostEqual(evaluate(bindings["leftHealthempty.width"], state), (62 - length) * 100 / 640)
+
+    def test_board_extra_local_row(self):
+        bindings = {b["id"]: b["value"] for b in status_scores.document()["bindings"]}
+        for count, display in ((19, "none"), (20, "block")):
+            self.assertEqual(evaluate(bindings["row19_.show"], {"shown": count}), display)
+        self.assertEqual(evaluate(bindings["headingName-label.text"], {"headingName": "Test"}), "Test")
 
 
 class LoadTicks(unittest.TestCase):

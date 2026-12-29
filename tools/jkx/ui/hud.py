@@ -8,6 +8,12 @@ import status_selector
 import status_campaign
 import status_vehicle
 import status_view
+import status_network
+import status_powers
+import status_scores
+import status_radar
+import status_siege
+import status_duel
 import status_optics
 import status_target
 import status_messages
@@ -251,6 +257,12 @@ JKX_DOCUMENTS = {
     "status_sight.rui": status_target.sight_document,
     "status_messages.rui": status_messages.document,
     "status_flash.rui": status_view.flash,
+    "status_network.rui": status_network.document,
+    "status_powers.rui": status_powers.document,
+    "status_scores.rui": status_scores.document,
+    "status_radar.rui": status_radar.document,
+    "status_siege.rui": status_siege.document,
+    "status_duel.rui": status_duel.document,
     "pad_academy.rui": pad_academy.document,
     "status_vehicle.rui": status_vehicle.document,
     "status_lock.rui": status_view.lock,
