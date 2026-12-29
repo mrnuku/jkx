@@ -280,28 +280,28 @@ create the new portal by taking the full plane winding for the cutting plane
 and clipping it by all of parents of this node
 ==================
 */
-static void MakeNodePortal( node_t *node ) {
-	uPortal_t *new_portal;
+static bool MakeNodePortal( node_t *node ) {
 	idWinding *w = BaseWindingForNode( node );
-
-	if (!w)
-	{
-		return;
-	}
-
-	if ( w->IsTiny() )
-	{
+	if ( !w )
+		return false;
+	if ( w->IsTiny( ) ) {
 		c_tinyportals++;
 		delete w;
-		return;
+		return false;
 	}
-
-
-	new_portal = AllocPortal ();
-	new_portal->plane = dmapGlobals.mapPlanes[node->planenum];
+	if ( !node->children[ 0 ] ) {
+		for ( int i = 0; i < 2; ++i ) {
+			node->children[ i ]			  = AllocNode( );
+			node->children[ i ]->parent	  = node;
+			node->children[ i ]->planenum = PLANENUM_LEAF;
+		}
+	}
+	uPortal_t *new_portal = AllocPortal( );
+	new_portal->plane	  = dmapGlobals.mapPlanes[ node->planenum ];
 	new_portal->onnode = node;
 	new_portal->winding = w;	
 	AddPortalToNodes (new_portal, node->children[0], node->children[1]);
+	return true;
 }
 
 
@@ -429,6 +429,17 @@ void CalcNodeBounds (node_t *node)
 	}
 }
 
+bool SplitLeafPortals( node_t *node, int planenum ) {
+	node->planenum = planenum;
+	if ( !MakeNodePortal( node ) ) {
+		node->planenum = PLANENUM_LEAF;
+		return false;
+	}
+	SplitNodePortals( node );
+	CalcNodeBounds( node->children[ 0 ] );
+	CalcNodeBounds( node->children[ 1 ] );
+	return true;
+}
 
 /*
 ==================

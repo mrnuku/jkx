@@ -468,6 +468,72 @@ int FilterBrushIntoTree_r( uBrush_t *b, node_t *node ) {
 	return c;
 }
 
+// A shallow structural tip can survive SplitBrush even when the face
+// splitter classified its edge as coplanar. A brush fragment then covers
+// only part of its leaf. Complete that partition before flooding so the
+// tip cannot turn the air above it into solid space.
+static void RefineOpaqueLeaves( node_t *node ) {
+	if ( node->planenum != PLANENUM_LEAF ) {
+		RefineOpaqueLeaves( node->children[ 0 ] );
+		RefineOpaqueLeaves( node->children[ 1 ] );
+		return;
+	}
+	if ( !node->opaque || !node->portals )
+		return;
+	idList<int> candidates;
+	for ( uBrush_t *part = node->brushlist; part; part = part->next ) {
+		if ( !part->opaque )
+			continue;
+		bool covered = true;
+		for ( int i = 0; i < part->numsides; i++ ) {
+			const side_t &side = part->sides[ i ];
+			if ( !side.material || !side.winding )
+				continue;
+			const idPlane &plane = dmapGlobals.mapPlanes[ side.planenum ];
+			if ( node->bounds.PlaneSide( plane, ON_EPSILON ) == SIDE_BACK )
+				continue;
+			float outside = 0, inside = 0;
+			for ( uPortal_t *p = node->portals; p; p = p->next[ p->nodes[ 1 ] == node ] ) {
+				const idWinding &w = *p->winding;
+				for ( int j = 0; j < w.GetNumPoints( ); ++j ) {
+					float d = plane.Distance( w[ j ].ToVec3( ) );
+					outside = Max( outside, d );
+					inside	= Min( inside, d );
+				}
+			}
+			if ( outside <= ON_EPSILON )
+				continue;
+			covered = false;
+			if ( inside >= -0.001f )
+				continue;
+			node_t *parent = node->parent;
+			while ( parent && ( parent->planenum & ~1 ) != ( side.planenum & ~1 ) )
+				parent = parent->parent;
+			if ( !parent ) {
+				candidates.AddUnique( side.planenum & ~1 );
+			}
+		}
+		// Another solid brush may already fill this entire leaf.
+		if ( covered )
+			return;
+	}
+	// Tiny intersections can fail to form a portal. Another side of the
+	// same fragment may still partition the leaf cleanly.
+	int i = candidates.Num( );
+	while ( i > 0 && !SplitLeafPortals( node, candidates[ i - 1 ] ) ) {
+		--i;
+	}
+	if ( !i )
+		return;
+	node->opaque = false;
+	while ( node->brushlist ) {
+		uBrush_t *part	= node->brushlist;
+		node->brushlist = part->next;
+		FilterBrushIntoTree_r( part, node );
+	}
+	RefineOpaqueLeaves( node->children[ 0 ] );
+	RefineOpaqueLeaves( node->children[ 1 ] );
+}
 
 /*
 =====================
@@ -499,6 +565,7 @@ void FilterBrushesIntoTree( uEntity_t *e ) {
 		c_clusters += r;
 	}
 
+	RefineOpaqueLeaves( e->tree->headnode );
 	common->Printf( "%5i total brushes\n", c_unique );
 	common->Printf( "%5i cluster references\n", c_clusters );
 }

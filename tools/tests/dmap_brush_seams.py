@@ -2,6 +2,7 @@
 
 Run with --write <profile>/baseoq4/maps/seams.map, run dmap seams in the
 client, then pass the resulting seams.proc to this script. No retail map needed.
+Pass --tip to both commands to check leaf classification at a block boundary.
 """
 import argparse
 import math
@@ -15,10 +16,12 @@ SLOPES = (0.005, 0.0099, 0.0101)
 OFFSETS = (-4096, 0, 4096, 32768)
 
 
-def brush(bounds, slope=0):
+def brush(bounds, slope=0, *, top=None):
     x, y, z, end_x, end_y, end_z = bounds
     planes = [(1, 0, 0, -end_x), (-1, 0, 0, x), (0, 1, 0, -end_y),
               (0, -1, 0, y), (0, 0, 1, -end_z), (0, 0, -1, z)]
+    if top is not None:
+        planes[4] = top
     if slope:
         length = math.hypot(slope, 1)
         planes.append((slope/length, 0, 1/length, -(end_z+slope*(x+80))/length))
@@ -43,6 +46,55 @@ def generate():
         data += ('{\n"classname" "info_player_start"\n"name" "start%d"\n'
                  '"origin" "%d 0 4"\n}\n') % (i,x-128)
     return data
+
+
+def generate_tip():
+    """Two disconnected rooms force dmap to serialize the render BSP."""
+    data = 'Version 2\n{\n"classname" "worldspawn"\n'
+    for x in (128, 1152):
+        for bounds in [(x, 128, -144, x+320, 448, -128), (x, 128, 128, x+320, 448, 144),
+                       (x, 128, -128, x+16, 448, 128), (x+304, 128, -128, x+320, 448, 128),
+                       (x+16, 128, -128, x+304, 144, 128), (x+16, 432, -128, x+304, 448, 128)]:
+            data += brush(bounds)
+    # The forced Z=0 block split clips a 0.02973-unit tip off the wedge.
+    # Its 0.47568 by 48 cross section survives the tiny-winding test. If
+    # face partitioning drops it, brush filtering seals the whole upper room.
+    slope = 1/16
+    length = math.hypot(slope, 1)
+    top = (slope/length, 0, 1/length, -(160*slope + 0.02973)/length)
+    data += brush((160, 208, -128, 224, 256, 0), top=top)
+    data += '}\n'
+    for i, x in enumerate((320, 1344)):
+        data += ('{\n"classname" "info_player_start"\n"name" "start%d"\n'
+                 '"origin" "%d 320 -64"\n}\n') % (i, x)
+    return data
+
+
+def measure_tip(path):
+    text = path.read_text()
+    nodes = [(tuple(map(float, plane.split())), int(front), int(back))
+             for plane, front, back in re.findall(
+                 r"/\* node \d+ \*/ \( ([^()]+) \) (-?\d+) (-?\d+)", text)]
+
+    def area(x, y, z):
+        index = 0
+        for _ in range(len(nodes)):
+            (a, b, c, d), front, back = nodes[index]
+            index = front if a*x + b*y + c*z + d > 0 else back
+            if index <= 0:
+                return -1-index
+        raise AssertionError("Missing or cyclic BSP nodes")
+
+    room = area(320, 320, -64)
+    control = area(1344, 320, -64)
+    if room < 0 or control < 0 or room == control:
+        raise AssertionError(("Invalid test rooms", room, control))
+    for point in [(320, 320, 64), (320, 320, 1), (160.125, 232, 0.05)]:
+        if area(*point) != room:
+            raise AssertionError(("Air above wedge became solid or disconnected", point))
+    if area(160.125, 232, 0.01) != -1:
+        raise AssertionError("The wedge tip disappeared")
+    print("Thin wedge retained, upper room open")
 
 
 def measure(path):
@@ -135,17 +187,20 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--self-test", action="store_true")
+    parser.add_argument("--tip", action="store_true", help="Check overhanging brush fragments")
     parser.add_argument("path", type=Path, nargs="?")
     args = parser.parse_args()
     if args.self_test:
-        if args.path:
-            parser.error("--self-test takes no path")
+        if args.path or args.tip:
+            parser.error("--self-test takes no path or --tip")
         self_test()
     elif args.path is None:
         parser.error("expected a .map or .proc path")
     elif args.write:
         if args.path.suffix != ".map":
             parser.error("expected a .map output")
-        args.path.write_text(generate())
+        args.path.write_text(generate_tip() if args.tip else generate())
+    elif args.tip:
+        measure_tip(args.path)
     else:
         measure(args.path)
