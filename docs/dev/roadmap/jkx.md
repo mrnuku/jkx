@@ -2812,17 +2812,19 @@ bot admission during connection exposed a separate reliable queue overflow.
 [Pause and controls](../jkx-presentation-source-inventory.md#ru10-pause-and-controls)
 now share a retained label pass across all four variants. Two-client
 Vulkan checks covered both arena strips, settings, vote and team dialogs,
-local timer suppression and return to gameplay. Next migrate player and
-saber setup around the live previews, including edit fields, descriptions
-and selection overlays. Check credits, touch layouts and the inventory
-gate before closing RU10.
+local timer suppression and return to gameplay.
+[Character and saber setup](../jkx-presentation-source-inventory.md#ru10-character-and-saber-setup)
+now retain the name editor, captions, hilt lists, selection overlays
+and campaign style descriptions around live model views. Both Academy
+modes passed the dual hilt correction. Check the style reward paragraph,
+credits, touch layouts and the inventory gate before closing RU10.
 
 Review remaining dialog artwork, small Siege
 headings and unresolved menu references (`fonts/reallybigfont`,
 `forcecirclegray`, `sound/misc/nomenu.wav`). Classify simple art and
 remaining native drawing sites before replacing them. The 62-document
 inventory flags 39 distinct literal candidates, 1,259 dynamic image nodes
-and 12 native primitive sites for review. These counts measure leads only.
+and six native primitive sites for review. These counts measure leads only.
 
 #### Conversion and drawing boundary
 

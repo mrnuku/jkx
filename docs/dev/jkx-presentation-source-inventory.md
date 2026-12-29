@@ -10414,3 +10414,37 @@ the two-client pause sequence with shadowed toolbar labels. The ceiling
 light was in a different position in this run. Check the same bright
 backdrop in both games at RU11. The fixture checks shadow offset, text
 and alpha for the standard and Siege buttons.
+
+## RU10 character and saber setup
+
+Academy campaign creation and both multiplayer profiles share the
+player setup painter. Retain the itemDef order on either side of the
+3D character view. A shorter second pass clears both unused image layers
+and stale labels. Borders and list highlights are solid retained boxes.
+UI_EFFECTS retains the converter's material stages. Both arenas feed
+the same retained edit painter as the two campaign save dialogs. Outcast
+limits characters after the paint offset. Academy uses pixel advances.
+
+Academy keeps distinct campaign and arena saber pages. Campaign style
+paragraphs use localized glyph widths and complete UTF-8 characters.
+The multiplayer list highlights remain above their labels and a separate
+footer follows the live preview. The shared document loader requests the
+JKX interface directly. Stock settings and the native 3D views keep
+their existing owners.
+
+Vulkan checks used FFA Raven, FFA2 and Yavin1b. Both arena profiles
+showed name and model choices, Force configuration and cancellation.
+Academy exercised character customization, color changes, Back, single,
+dual and staff selection and return to gameplay. Focus and selection
+remain independent. In the campaign upgrade check, Tab moved the help
+and highlight to staff while the draft retained dual until confirmation.
+The reward paragraph and long localized descriptions still need a live
+check. Outcast SP shares the edit code and has no Academy character page.
+
+The first dual preview showed a white secondary hilt in multiplayer and a
+cyan one in the campaign. The idVec4 default constructor leaves visibility
+colors unset. Clear preview entities before assigning authored model,
+skin, tint and pose. Repeating the two Academy checks with staged
+Release DLL `e509d9b44261` and package `aaa043ee319b` showed textured
+metal on both hilts while retaining the selected blade and character
+colors. The DLL and archive matched their build outputs.
