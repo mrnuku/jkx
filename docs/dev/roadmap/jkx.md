@@ -2727,6 +2727,15 @@ were recaptured after correcting the flare transforms. RU5 follows the
 routes into gameplay and back. Keep audible playback and input checks in
 the integrated pass.
 
+#### RU5 session routes
+
+[Title-scoped navigation](../jkx-presentation-source-inventory.md#ru5-session-routes)
+passed the Release build and 2,676 focused session checks. The staged game
+module matched the linked DLL. Pit and Yavin1b corrected stale home choices
+on direct launch and returned to their own SP titles on disconnect.
+Keep successful live joins, physical input and end-to-end campaign
+creation and save restoration in integrated qualification.
+
 #### Conversion and drawing boundary
 
 - Keep retail interpretation in the native converter. Use the existing

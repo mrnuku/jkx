@@ -10086,3 +10086,38 @@ switches, repeat toggles, unavailable destinations and pause rejection.
 All four disconnected homes rendered in isolated muted 1920x1080 Vulkan
 captures. These checks cover state and appearance. Audible playback,
 physical input and in-game returns still need integrated qualification.
+
+## RU5 session routes
+
+The campaign editor and preview hooks introduced in af3b353d50 and
+d396814cb9 previously used the last loaded module to gate disconnected
+SP requests. GAMESTATE_NOMAP now permits setup before the actual game_sp
+handoff (611f6e6914). An active MP world still rejects those commands.
+
+The shared Load document (b9ad6b393e) takes its campaign filter before
+enumerating saves, including after a failed restore. Pause and Stock clear
+it. A rejected new game leaves the current page open. Successful starts
+use the existing deactivation event. The title change is independent of
+si_map and a declined Academy saber edit leaves the profile open.
+
+The RU1 home preference now scopes both Classic Host and Join (b2689e3e57).
+Host validates rotation candidates against installed map declarations.
+Join drops the previous title's mode filter and uses the existing server
+map classification. Unknown maps still lack positive title identification.
+Direct addresses, Stock and extended pages retain their native paths.
+Classic cancellation returns home instead of reopening the stock list
+(4aebf2f099). A pending error covers the home without giving it input.
+
+The focused handler fixture passed 2,676 checks. These include stale maps,
+opposite-title rotations, rejected loads, title-specific slots, draft
+rejection, Back, cancellation, modal input and style changes. The test
+doubles exercise requests rather than loading a live network match.
+Muted 1280x720 Vulkan on the staged Release build verified Pit from
+jk3mp and Yavin1b from jk2mp. Pause stayed switch-free and disconnect
+selected jk2sp and jk3sp respectively. The installed game module matched
+the linked DLL (SHA-256 prefix 301c6dcba795). Pause artwork remains RU8.
+
+Both MP preferences were exercised with direct localhost connections in
+the same Vulkan configuration. Each reserved loopback socket received a
+14-byte challenge. Explicit disconnect restored guis/menu/jedi.rui with
+the original MP preference. The probes did not enter a match or time out.
