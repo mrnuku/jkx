@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 53 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 30 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 Pending blocker review: **0** across 58 blocked and 117 inactive outcomes. Run `--check-blockers` for changed dependencies in `.tmp/sourcemap/blockers.json`.
 
@@ -114,7 +114,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 10,081 indexed functions under `src/game/jkx/`, 5,812 have an owner or block link. Reverse triage covers 1,628 functions, including 1,146 without those links. 3,123 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 10,078 indexed functions under `src/game/jkx/`, 5,812 have an owner or block link. Reverse triage covers 1,628 functions, including 1,146 without those links. 3,120 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -424,9 +424,9 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 3346 explicit mappings · 3212 whole function · 134 partial function · 608 common · 1238 specialized.
 
-10,673 indexed symbols · 121,310 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,673 indexed symbols · 121,307 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7390 unchanged | 6616 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7389 unchanged | 6617 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

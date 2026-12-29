@@ -2,6 +2,9 @@
 
 ## Classic HUD
 
+- Opening Credits in Outcast or Academy multiplayer now shows the selected game’s production team. Back returns to the same menu.
+- The optional multiplayer network graph now clears the armor and ammo dials at larger HUD scales.
+
 - Both campaigns now show scalable end credits. Multiplayer scores use the same layout system as the health and armor dials.
 
 - Character and saber setup now use scalable text around the live model previews. Academy’s second saber hilt no longer turns solid white or cyan.

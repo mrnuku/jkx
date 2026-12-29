@@ -10475,3 +10475,70 @@ the native renderer. Six reuse the scaled Classic canvas. Physical touch
 input remains unchecked. The inventory covers 70 pages, 39 candidate
 image literals and no native primitive hits. Run
 `python tools/jkx/ui/inventory.py --check` to catch drawing regressions.
+
+## RU10 artwork audit
+
+The inventory at `2fc048d593` classifies by name. Its 39 candidates
+include one placeholder and 38 literal image references. Following the
+staged material declarations gives 25 different image paths. Paths alone
+do not establish equivalent rendering. For example, the same blue rail
+uses additive blending in controls and normal blending in player setup.
+`cd55b4853d` restored those blend differences. The counts below refer
+to distinct literals before this change, including the title and bank.
+
+| Family | Literals | Source inspection and disposition |
+|---|---:|---|
+| Outcast separator | 1 | Only the top four rows of the 32×8 image carry color. Draw a half-height vector, preserving background attenuation and the additive blue contribution. |
+| Scroll rails | 4 | The two 16×16 strips have dark centers and colored edges. Author horizontal gradients in the original control bounds. |
+| Scroll arrows | 10 | Six vertical and four horizontal sources. Preserve hollow Outcast triangles and filled Academy arrows with editable contours. The parent owns click, drag, capture, repeat, hover and keyboard focus. |
+| Scroll thumbs | 4 | The 16×16 Outcast luminous cross and 64×64 Academy ring have distinct radial falloff and bright centers. Retain the artwork. |
+| Datapad arrows | 8 | Both pairs have separate lit states, metallic rims and recessed faces. Preserve the Outcast bronze and Academy silver images, including the selected-state glow. |
+| Radar marker | 1 | The Academy heading chevron carries a red bloom around a bright center. Keep the rotating radar artwork introduced in `75138488ea`. |
+| Title strips and focus glows | 10 | Five references each to `menu_blendbox` and `menu_buttonback`. The images have feathered edges along both axes. Preserve the current blend and focus timing until a two-axis falloff can be compared on both dark and bright backgrounds. |
+| `_white` | 1 | All 736 occurrences had an image binding. 728 used state and eight selected literal images. Check the publishers separately from constant fills. |
+
+The front-end composition pass replaces the first 15 literals with
+retained geometry. `tools/tests/jkx_ui_secondary.py` checks both arrow
+profiles, the additive rail, the separator and the retained thumb.
+The inventory also found 18 helper sites in `sp/hud/Datapad.cpp`.
+One declares `DatapadText` and 17 request localized text for retained
+state. None submits glyphs. See `a57a70f2d0` for the datapad handoff.
+
+Dynamic image state remains a separate audit surface. Check
+`hud/Controls.inl`, `hud/Pause.inl`, `sp/hud/Storage.inl`,
+`mp/hud/ForceMenu.inl`, `mp/hud/PlayerSetup.inl`, Academy character
+and saber lists, Siege and campaign selection before dropping material
+exports. Exercise the pause controls, save browser, Force presets, profile
+lists and scrollable objectives with both pointer and keyboard focus.
+No converter asset was removed on the basis of a filename match.
+
+## RU10 home credits and network layout
+
+The Outcast SP and MP credits.menu definitions place MENUS2_TO_BE_DETERMINED
+below the heading. Academy jamp/main.menu opens an absent creditsMenu.
+Both Outcast homes and Academy MP use their own converted roll in a retained
+credits panel. Academy SP has no credit hotspot. The menu uses presentation
+time and Back, while CG_DrawCredits in campaigns uses the game clock and
+owns its final movie and disconnect. Outcast imports the onOpen music from
+credits.menu. No stock page or gameplay flags are used by the home roll.
+
+The network graph keeps the retail 336 anchor until a scaled visible
+dial needs clearance. Both staged two-client Vulkan loopbacks reached
+GAMEON. The remote graphs at scale 1.3 cleared the dial and score on
+FFA Raven and FFA2, including their sample bands and ping/loss text.
+The listen-side suppression path stayed clear at scale 1.
+
+Isolated Vulkan captures at 1280 by 720 showed Project Leads for each
+of JK2SP, JK2MP and JK3MP, then the correct home after Back. Muted runs
+verified the converted Outcast action cue by declaration and sample only.
+The retained session fixture rejects a title or mode change during credits
+and rejects a stale credit action on JK3SP. Yavin1b's saber style reward
+showed complete English Fast and Strong paragraphs and live previews.
+The full scroll to automatic return still needs a timed pass.
+
+Both SP cg_main parsers and both MP ui_main parsers skip legacy bigFont
+registration. The two ingame_playerforce definitions leave the Saber Throw
+background unstyled, so Window_Paint does not paint forcecirclegray.
+The rank owner draws the forcecircle1 through forcecircle8 marks.
+The nomenu cue is a real action reference in error and other menus with
+no resolved archive sound. Leave it visible in the dependency report.
