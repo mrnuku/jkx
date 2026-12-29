@@ -6,6 +6,7 @@
 // The Academy chat page and the Outcast response head are distinct menus.
 static idCVar					ui_voiceMenu( "ui_voiceMenu", "0", CVAR_GAME | CVAR_ROM | CVAR_BOOL,
 											  "Academy team voice menu captures local input" );
+static bool						siegeRound;
 static bool						siegePicking;
 static jkx::siegeCaptureJK3MP_t siegeCapture;
 static int						siegeCapturedFeed = -1;
@@ -25,6 +26,7 @@ static void CloseVoiceJK3MP( ) {
 		uiManager->DeAlloc( popupDocument );
 		popupDocument = nullptr;
 	}
+	siegeRound = false;
 	if ( siegeDocument ) {
 		uiManager->DeAlloc( siegeDocument );
 		siegeDocument = nullptr;
@@ -86,6 +88,12 @@ static void Cmd_VoiceInputJK3MP( const idCmdArgs &args ) {
 		voicePointer = true;
 		voiceMouseX	 = jkx::MenuCursor( voiceMouseX, atoi( args.Argv( 2 ) ), 640 );
 		voiceMouseY	 = jkx::MenuCursor( voiceMouseY, atoi( args.Argv( 3 ) ), 480 );
+	}
+	if ( siegeRound ) {
+		if ( !move ) {
+			SiegeRoundInputJK3MP( atoi( args.Argv( 2 ) ) );
+		}
+		return;
 	}
 	if ( botPicking ) {
 		BotInputMP( args, move );

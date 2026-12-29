@@ -2,6 +2,7 @@
 """Check retained JKX settings in desktop and touch documents without a renderer."""
 import json
 from pathlib import Path
+import re
 import unittest
 
 
@@ -20,6 +21,42 @@ def walk(node):
 
 
 class SecondaryMenus(unittest.TestCase):
+    def test_siege_round(self):
+        page = read(ROOT / "jkx/guis/hud/classic_round.rui")
+        nodes = {item["id"]: item for item in walk(page["root"])}
+        bindings = {(b["node"], b["property"]): b["value"] for b in page["bindings"]}
+        for key in ("title", "message", "okay"):
+            self.assertEqual(page["state"][key]["type"], "string")
+            self.assertEqual(bindings[key + "-text", "text"], {"state": key})
+            if key != "okay":
+                self.assertEqual(bindings[key + "-shadow", "text"], {"state": key})
+        # ui/jamp/siege_msg.menu allocates 200 of 640 units to the message.
+        # Keep the translated paragraph above the button even at full height.
+        body = nodes["message-text"]["properties"]
+        self.assertEqual(body["white-space"]["value"], "pre-wrap")
+        self.assertEqual(body["text-align"]["value"], "center")
+        self.assertEqual(body["width"]["unit"], "%")
+        self.assertAlmostEqual(body["width"]["value"], 200 * 100 / 640)
+        button = nodes["button-glow"]["properties"]
+        self.assertAlmostEqual(body["top"]["value"] + body["height"]["value"],
+                               button["top"]["value"], delta=.002)
+        self.assertEqual(page["state"]["focus"], {"type": "boolean", "initial": False})
+        self.assertEqual(bindings["button-glow", "display"],
+                         {"op": "select", "args": [{"state": "focus"}, "block", "none"]})
+        ink = bindings["okay-text", "color"]
+        self.assertEqual([channel["args"] for channel in ink],
+                         [[{"state": "focus"}, 1, c] for c in (.79, .64, .22, 1)])
+        # Match the localized values to their specific publisher. The same
+        # acceptance token appears independently on the class selector.
+        source = (ROOT.parent / "src/game/jkx/jk3mp/hud/SiegeMenu.inl").read_text(encoding="utf-8")
+        localized = re.findall(r'siegeDocument->SetStateString\(\s*"(\w+)"\s*,\s*'
+                               r'common->GetLocalizedString\(\s*"(#str_\d+)"\s*\)\s*\)', source)
+        self.assertIn(("title", "#str_91130335"), localized)
+        self.assertIn(("okay", "#str_91206810"), localized)
+        fields = re.findall(r'siegeDocument->SetState(String|Bool)\(\s*"(\w+)"\s*,', source)
+        self.assertIn(("String", "message"), fields)
+        self.assertIn(("Bool", "focus"), fields)
+
     def test_slider_parts(self):
         for key, count in (("menu/settings", 9), ("menu/settings/controls", 8), ("menu/touch/controls", 8)):
             page = read(ROOT / f"jkx/guis/{key}.rui")

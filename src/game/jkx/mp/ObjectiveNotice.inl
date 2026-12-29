@@ -55,7 +55,12 @@ static idStr ObjectiveMessageMP( int team, int notice ) {
 		soundSystem->PlayShaderDirectly( SOUNDWORLD_GAME, sound );
 	}
 	if ( *message ) {
-		return !idStr::Icmpn( message, "#str_", 5 ) ? common->GetLocalizedString( message ) : message;
+		const idStr text = !idStr::Icmpn( message, "#str_", 5 ) ? common->GetLocalizedString( message ) : message;
+		// CG_SiegeRoundOver opens siege_popmenu. Mid-round objectives never capture input.
+		if ( !objective && !text.IsEmpty( ) && OpenSiegeRoundJK3MP( text ) ) {
+			return "";
+		}
+		return text;
 	}
 	// Existing compiled maps may have only the objective number.
 	if ( objective ) {

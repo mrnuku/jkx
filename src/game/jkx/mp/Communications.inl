@@ -61,7 +61,13 @@ void jkx::DrawCommunicationsMP( ) {
 		 SiegePageJK3MP( ) ) {
 		OpenSiegePageJK3MP( );
 	}
-	if ( ui_voiceMenu.GetBool( ) && botPicking ) {
+	if ( ui_voiceMenu.GetBool( ) && siegeRound ) {
+		if ( ArenaMenuAvailableMP( ) && jkxClassicHud::MultiplayerActive( ) ) {
+			DrawSiegeRoundJK3MP( );
+		} else {
+			CloseVoiceJK3MP( );
+		}
+	} else if ( ui_voiceMenu.GetBool( ) && botPicking ) {
 		DrawBotMenuMP( );
 	} else if ( ui_voiceMenu.GetBool( ) && siegePicking ) {
 		const idDict *page = SiegePageJK3MP( );

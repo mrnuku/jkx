@@ -847,6 +847,63 @@ static void BindSiegeClassesJK3MP( const siegeCaptionsJK3MP_t &captions, const i
 	captions.Bind( "accept", common->GetLocalizedString( "#str_91206810" ), 145, 16.5f );
 }
 
+static void RedrawSiegeJK3MP( bool viewport ) {
+	siegeDocument->StateChanged( gameLocal.realClientTime );
+	siegeDocument->Redraw( gameLocal.realClientTime );
+	if ( voicePointer ) {
+		renderSystem->SetUseUIViewportFor2D( false );
+		jkx::DrawMenuCursor( true, true, voiceMouseX, voiceMouseY );
+	}
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
+bool jkx::OpenSiegeRoundJK3MP( const char *message ) {
+	if ( gameLocal.GameVariant( ) != gameVariant_t::JK3MP || !jkxClassicHud::MultiplayerActive( ) ||
+		 !ArenaMenuAvailableMP( ) ) {
+		return false;
+	}
+	idUserInterface *page = uiManager->FindGui( "guis/hud/classic_round.rui", true, true );
+	if ( !page ) {
+		return false;
+	}
+	CloseForceMenuMP( );
+	CloseVoiceJK3MP( );
+	siegeDocument = page;
+	siegeDocument->SetStateString( "title", common->GetLocalizedString( "#str_91130335" ) );
+	siegeDocument->SetStateString( "message", message );
+	siegeDocument->SetStateString( "okay", common->GetLocalizedString( "#str_91206810" ) );
+	voiceMouseX	 = 318;
+	voiceMouseY	 = 388;
+	voicePointer = false;
+	siegeRound	 = true;
+	ui_voiceMenu.SetBool( true );
+	usercmdGen->InhibitUsercmd( INHIBIT_VOICE_MENU, true );
+	return true;
+}
+
+static bool SiegeRoundHitJK3MP( ) {
+	return jkx::MenuRect( voiceMouseX, voiceMouseY, 296, 375, 45, 26 );
+}
+
+static void SiegeRoundInputJK3MP( int key ) {
+	if ( key == K_ESCAPE || key == K_JOY4 || key == K_BACKSPACE ) {
+		CloseVoiceJK3MP( );
+	} else if ( key == K_ENTER || key == K_KP_ENTER || key == K_JOY3 || ( key == K_MOUSE1 && SiegeRoundHitJK3MP( ) ) ) {
+		ArenaMenuSoundMP( "button1" );
+		CloseVoiceJK3MP( );
+	} else if ( key == K_TAB || key == K_DOWNARROW || key == K_UPARROW ) {
+		voicePointer = false;
+	}
+}
+
+static void DrawSiegeRoundJK3MP( ) {
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	siegeDocument->SetStateBool( "focus", !voicePointer || SiegeRoundHitJK3MP( ) );
+	RedrawSiegeJK3MP( viewport );
+}
+
 static void DrawSiegePageJK3MP( const idDict &menu ) {
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
@@ -862,12 +919,5 @@ static void DrawSiegePageJK3MP( const idDict &menu ) {
 			BindSiegeClassesJK3MP( captions, menu );
 		}
 	}
-	siegeDocument->StateChanged( gameLocal.realClientTime );
-	siegeDocument->Redraw( gameLocal.realClientTime );
-	if ( voicePointer ) {
-		renderSystem->SetUseUIViewportFor2D( false );
-		jkx::DrawMenuCursor( true, true, voiceMouseX, voiceMouseY );
-	}
-	renderSystem->SetColor( colorWhite );
-	renderSystem->SetUseUIViewportFor2D( viewport );
+	RedrawSiegeJK3MP( viewport );
 }

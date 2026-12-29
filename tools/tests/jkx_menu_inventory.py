@@ -46,14 +46,14 @@ ARENA = {
                              "rules_force rules_items rules_weapons rules_moves"),
     "hud/classic_siege": "siege_class",
     "hud/classic_objectives": "ingame_objectives",
+    "hud/classic_round": "siege_msg",
     "hud/classic_briefing": "ingame_siegeobjectives",
     "hud/force_allocation": "ingame_playerforce",
     "hud/player_setup": "ingame_player ingame_player2",
     "hud/saber_setup": "ingame_saber",
 }
 OUTSTANDING = {
-    "ingame_orders": "No retail menu activation found. Check team orders separately from voice chat.",
-    "siege_msg": "Round notices currently use CenterPrint. Check the Academy siege_popmenu dismissal.",
+    "ingame_orders": "Registered for console access only. No ordinary menu link. Team commands use separate order and voice paths.",
 }
 CAMPAIGN_LAYOUT = {
     "jk2sp": {

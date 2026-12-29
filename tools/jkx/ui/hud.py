@@ -289,6 +289,7 @@ JKX_DOCUMENTS = {
     "classic_cursor.rui": cursor_document,
     "mission_failed.rui": failure_document,
     "classic_siege.rui": siege_document,
+    "classic_round.rui": status_siege.round_document,
     "classic_briefing.rui": lambda: siege_document(briefing=True),
     "classic_objectives.rui": lambda: siege_document(objectives=True),
     "mission_loadout.rui": mission_loadout_document,
