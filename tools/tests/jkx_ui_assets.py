@@ -17,6 +17,21 @@ from inventory_jkx_pk3 import CLIENT, SCRATCH, native_run, resolved_root
 from convert_kejim_campaign import arena_text_outputs
 
 
+def check_control_art(title, controls, hud):
+    """Keep the original animated panels while retiring flat control images."""
+    declarations = set(controls.splitlines())
+    for leaf in ("slider", "sliderthumb", "menu_buttonback", "menu_blendbox"):
+        if f"{title}/controls/{leaf}" in declarations:
+            raise ValueError(f"{title} re-exported retired control {leaf}")
+    for leaf in ("menu_buttonback", "menu_blendbox"):
+        if f"{title}/controls/{leaf}2" not in declarations:
+            raise ValueError(f"{title} dropped the distinct {leaf}2 control")
+        name = f"{title}/hud/player/{leaf}"
+        panel = hud.partition(name + "\n")[2].partition("\n}\n}")[0]
+        if "blend add" not in panel or panel.count("scroll time") != 4:
+            raise ValueError(f"Missing animated base or noise stages for {name}")
+
+
 def outcast_loading(asset):
     """Keep opening text, completion stats and level art available before any BSP export."""
     controls = asset("materials/jk2/controls.mtr").read_text(encoding="utf-8")
@@ -121,19 +136,20 @@ def export(q4, base, title, profile):
     absent = [key for key in required if not (batch / key).is_file() and not (game / key).is_file()]
     if absent:
         raise ValueError(f"Missing {len(absent)} catalog outputs for {title}: {absent[:10]}")
-    for path in (f"materials/{title}/controls.mtr", f"materials/{title}/hud_text.mtr"):
-        text = asset(path).read_text(encoding="utf-8")
-        if title == "jk2" and "controls.mtr" in path:
-            for flare in ("menu2", "menu2b", "menu2r", "menu2br"):
-                block = text.split(f"jk2/controls/{flare}\n", 1)[1].split("\n}\n}", 1)[0]
-                stages = block.split("blend add")[1:]
-                if not stages or not all("clamp" in stage for stage in stages) or \
-                        "centerScale -1, 1\nrotate time" not in stages[-1]:
-                    raise ValueError(f"{flare} must rotate about the mirrored flare centre")
-        if "controls.mtr" in path and f"{title}/controls/levelshots/{campaign}" not in text:
-            raise ValueError(f"Missing {campaign} in {path}")
-        if "hud_text.mtr" in path and f"textures/{title}/fonts/ergoec.tga" not in text:
-            raise ValueError(f"Missing font atlas in {path}")
+    controls = asset(f"materials/{title}/controls.mtr").read_text(encoding="utf-8")
+    hud = asset(f"materials/{title}/hud_text.mtr").read_text(encoding="utf-8")
+    check_control_art(title, controls, hud)
+    if title == "jk2":
+        for flare in ("menu2", "menu2b", "menu2r", "menu2br"):
+            block = controls.split(f"jk2/controls/{flare}\n", 1)[1].split("\n}\n}", 1)[0]
+            stages = block.split("blend add")[1:]
+            if not stages or not all("clamp" in stage for stage in stages) or \
+                    "centerScale -1, 1\nrotate time" not in stages[-1]:
+                raise ValueError(f"{flare} must rotate about the mirrored flare centre")
+    if f"{title}/controls/levelshots/{campaign}" not in controls:
+        raise ValueError(f"Missing {campaign} in {title}/controls.mtr")
+    if f"textures/{title}/fonts/ergoec.tga" not in hud:
+        raise ValueError(f"Missing font atlas in {title}/hud_text.mtr")
     print(f"{title} checked {len(required)} catalog outputs and {len(files)} samples", flush=True)
     return {name: asset(name) for name in files}
 

@@ -186,7 +186,6 @@ static bool ExportTargeting( assetSet_t &assets ) {
 										   "misc/scanline2.jpg",
 										   "2d/cropcircle2.tga",
 										   "2d/cropcircle.tga",
-										   "2d/crop_charge.tga",
 										   "2d/tick.jpg",
 										   "2d/numbers/c_zero.tga",
 										   "2d/numbers/c_one.tga",

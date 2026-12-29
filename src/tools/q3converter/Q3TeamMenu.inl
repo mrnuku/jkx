@@ -390,7 +390,6 @@ static bool ArenaTeamImagesMP( assetSet_t &assets, const idStr &title, idStr &ma
 	}
 	return ArenaImageMP( assets, images, materials, "jk3/hud/count", "gfx/mp/count" ) &&
 		   ArenaImageMP( assets, images, materials, "jk3/hud/siege/gfx/mp/c_icon_tech", "gfx/mp/c_icon_tech" ) &&
-		   ArenaImageMP( assets, images, materials, "jk3/hud/cross", "gfx/menus/x" ) &&
 		   ArenaImageMP( assets, images, materials, "jk3/hud/mp_spec_symbol", "gfx/2d/mp_spec_symbol" ) &&
 		   ArenaImageMP( assets, images, materials, "jk3/hud/mp_autoteam_symbol", "gfx/2d/mp_autoteam_symbol" ) &&
 		   SiegeScreenJK3MP( assets, images, materials, defs );

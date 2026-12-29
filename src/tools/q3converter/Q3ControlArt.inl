@@ -2,12 +2,11 @@
 // ui/ingamecontrols.menu and the arena popup share the frames but
 // select different art in each title. Bind the actual shader image.
 static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials ) {
-	static const char *const sliders[]		= { "slider.tga", "sliderthumb.tga", NULL };
+	// Retained controls paint the flat focus strips. PlayerSetupArtMP
+	// still needs the two underlying images for the scrolling HUD panels.
 	static const char *const commonImages[] = { "menu_box_dark.tga",
-												"menu_blendbox.jpg",
 												"menu_buttonback2.jpg",
 												"cursor1.tga",
-												"menu_buttonback.jpg",
 												"menu_top_mp.jpg",
 												"eax.jpg",
 												"greyscale.jpg",
@@ -27,12 +26,12 @@ static bool ControlArt( assetSet_t &assets, const idStr &title, idStr &materials
 												"menu_side_text_b.jpg",
 												"scrollbar_thumb.jpg",
 												NULL };
-	const char *const		*sets[]			= { commonImages, title == "jk3" ? academy : outcast, sliders };
+	const char *const		*sets[]			= { commonImages, title == "jk3" ? academy : outcast };
 	idStrList				 owned;
 	for ( const char *const *set : sets ) {
 		for ( int i = 0; set[ i ]; ++i ) {
 			idStr		path;
-			const idStr source = idStr( set == sliders ? "menu/new/" : "gfx/menus/" ) + set[ i ];
+			const idStr source = idStr( "gfx/menus/" ) + set[ i ];
 			if ( !BindRetailArt( assets, owned, source, path, 8u * 1024u * 1024u ) ) {
 				return false;
 			}
