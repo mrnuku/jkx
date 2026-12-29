@@ -8756,7 +8756,6 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 
 	// clear all menu sounds
 	menuSoundWorld->ClearAllSoundEmitters();
-	classicMenu.campaignMusic = { };
 
 	// unpause the game sound world
 	// NOTE: we UnPause again later down. not sure this is needed
@@ -8916,6 +8915,9 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	} mapChangeLoadScope( *this );
 	openq4::NativeInputBeforeSessionChange();
 	insideExecuteMapChange = true;
+	// Keep the home selection through the muted wipe. Earlier draws would
+	// otherwise restart the menu track after its emitter was cleared.
+	classicMenu.campaignMusic = { };
 	startupLoadingHandoff = false;
 	EndStartView();
 	LoadingPresentation_Begin( "map" );
