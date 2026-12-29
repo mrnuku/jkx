@@ -213,7 +213,17 @@ void rvSegment::PlayEffect(rvBSE* effect, rvSegmentTemplate* st, float depthOffs
 		return;
 	}
 
-	game->PlayEffect(nested, effect->GetCurrentOrigin(), effect->GetCurrentAxis(), false, vec3_origin, false, false, EC_IGNORE, vec4_one);
+	idVec3 origin = effect->GetCurrentOrigin( );
+	if ( st->GetRavenBurst( ) && st->mRavenCallOrigin != vec6_zero ) {
+		// CFxScheduler::CreateEffect rolls the origin when the call fires.
+		// cheapOrgCalc leaves the sampled components in world space.
+		idVec3 offset;
+		for ( int i = 0; i < 3; ++i ) {
+			offset[ i ] = openq4::bse::RavenRange( st->mRavenCallOrigin[ i ], st->mRavenCallOrigin[ i + 3 ], rvRandom::flrand );
+		}
+		origin += ( st->mFlags & STFLAG_RAVEN_WORLD_OFFSET ) ? offset : offset * effect->GetCurrentAxis( );
+	}
+	game->PlayEffect( nested, origin, effect->GetCurrentAxis( ), false, vec3_origin, false, false, EC_IGNORE, vec4_one );
 }
 
 rvParticle* rvSegment::InitParticleArray(rvBSE* effect) {

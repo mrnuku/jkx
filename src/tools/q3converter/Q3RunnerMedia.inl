@@ -446,7 +446,8 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 		CHUNK_BURST,
 		METEOR,
 		TUBE,
-		SPLASH
+		SPLASH,
+		PARTICLE_GRAPH
 	};
 
 	struct entry_t {
@@ -567,7 +568,7 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 												{ "volumetric/t3_rift_steam1", EXPLOSION, false, true, true },
 												{ "cinematics/takeoff", EXPLOSION, false, true, true },
 												{ "env/yavin_force", BEAM_TRAIL, true, false, true },
-												{ "env/mine_ore", EXPLOSION, true, false, true },
+												{ "env/mine_ore", PARTICLE_GRAPH, true, false, true },
 												{ "mouseexplosion1", EXPLOSION, true, false, true },
 												{ "cinematics/hugesparks", EXPLOSION, true, false, true },
 												{ "kejim/radiation", EXPLOSION, true, false, true },
@@ -668,6 +669,10 @@ static bool ExportRunnerMedia( const char *base, const entityView_t &entities, a
 			choices = 1;
 			bool ok = false;
 			switch ( entry.graph ) {
+				case PARTICLE_GRAPH:
+					ok = ExportSimpleRunner( assets, root, idStr( "effects/" ) + entry.path + ".efx", multiplayer,
+											 work, output, owned, choices ) && choices > 0;
+					break;
 				case SPLASH:
 					ok = ExportRunnerSplash( assets, root, entry.path, work, output, owned );
 					break;

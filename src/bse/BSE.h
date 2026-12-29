@@ -383,6 +383,7 @@ private:
 	idVec2					mAttenuation;					// How effect fades off to the distance
 	idVec4					mCameraShake; // Intensity and radius ranges, or zero for native attenuation
 	idVec4					mRavenSphere;
+	idVec6					mRavenCallOrigin; // Per-axis ranges for nested effect births
 	float					mRavenCullRange;
 	float					mParticleCap;
 	float					mScale;

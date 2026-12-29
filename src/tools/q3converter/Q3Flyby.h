@@ -17,6 +17,20 @@ constexpr bool RunnerSparkCount( float low, float high, int children ) {
 	return low == 1 && high == children && ( children == 1 || children == 2 );
 }
 
+// Each SEG_EFFECT can schedule two independent random calls. Even bursts
+// have fixed deadlines instead, so emit one segment per scheduled birth.
+constexpr int RunnerCallSegments( float low, float high, bool even ) {
+	if ( !even ) {
+		return low >= 0 && low <= 2 && high >= 0 && high <= 2 ? 1 : 0;
+	}
+	return low == high && low >= 1 && low <= 32 && int( low ) == low ? int( low ) : 0;
+}
+
+// CFxScheduler distributes across the delay span starting at zero.
+constexpr float RunnerCallDelay( float low, float high, int index, int count ) {
+	return index * ( ( high < low ? low - high : high - low ) / count );
+}
+
 // The number of FxRunner calls and the number of child choices are
 // independent. Saber blocks roll two calls to the same smoke graph,
 // whereas Academy's scenery hit chooses one of two smoke graphs.

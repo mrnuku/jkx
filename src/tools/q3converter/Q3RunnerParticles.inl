@@ -517,12 +517,28 @@ static bool PublishRunnerParticles( flybyMedia_t &media, const runnerStage_t *st
 		if ( stage.play ) {
 			// Each due call selects a complete child, not a combination of
 			// that child's independently scheduled stages.
-			fx += RunnerSparkBinding( stage, outputNamespace.academy );
-			RunnerCull( fx, stage );
-			for ( int j = 0; j < stage.refCount; ++j ) {
-				fx += "effect \"effects/" + stage.refs[ j ] + "\" ";
+			const int segments = RunnerCallSegments( stage.count[ 0 ], stage.count[ 1 ], stage.evenDistribution );
+			if ( !segments ) {
+				return false;
 			}
-			fx += "}\n";
+			for ( int birth = 0; birth < segments; ++birth ) {
+				if ( stage.evenDistribution ) {
+					const float delay = idMath::Floor( RunnerCallDelay( stage.delay[ 0 ], stage.delay[ 1 ], birth, segments ) ) * 0.001f;
+					fx += va( "effect \"call%d_%d\" { ravenBurst count 1,1 start %g,%g ", i, birth, delay, delay );
+				} else {
+					fx += RunnerSparkBinding( stage, outputNamespace.academy );
+				}
+				RunnerCull( fx, stage );
+				const float *o = stage.origin;
+				if ( o[ 0 ] || o[ 1 ] || o[ 2 ] || o[ 3 ] || o[ 4 ] || o[ 5 ] ) {
+					fx += va( "%sravenCallOrigin ( %g %g %g %g %g %g ) ", stage.cheapOrigin ? "ravenWorldOffset " : "",
+							  o[ 0 ], o[ 1 ], o[ 2 ], o[ 3 ], o[ 4 ], o[ 5 ] );
+				}
+				for ( int j = 0; j < stage.refCount; ++j ) {
+					fx += "effect \"effects/" + stage.refs[ j ] + "\" ";
+				}
+				fx += "}\n";
+			}
 			continue;
 		}
 		if ( stage.pointEmitter ) {
@@ -540,7 +556,9 @@ static bool PublishRunnerParticles( flybyMedia_t &media, const runnerStage_t *st
 				alternatives[ j - 1 ] = paths[ j ].c_str( );
 			}
 		}
-		RunnerParticle( fx, stage, i, paths[ 0 ], multiplayer, alternatives );
+		const idStr impact = stage.impactFx.IsEmpty( ) ? idStr( ) : "effects/" + stage.impactFx;
+		RunnerParticle( fx, stage, i, paths[ 0 ], multiplayer, alternatives, false, NULL,
+						impact.IsEmpty( ) ? NULL : impact.c_str( ) );
 	}
 	fx += "}\n";
 	if ( media.materials.IsEmpty( ) ) {
@@ -568,15 +586,8 @@ static bool PrepareSimpleRunner( assetSet_t &assets, const char *member, uint64_
 	for ( int i = 0; i < graph.count; ++i ) {
 		runnerStage_t &stage = graph.stages[ i ];
 		if ( stage.play ) {
-			// rvSegmentTemplate::Finish admits two independent calls and
-			// up to two alternative child effects per burst.
-			if ( stage.refCount > 2 || stage.count[ 0 ] > 2 || stage.count[ 1 ] > 2 ) {
+			if ( stage.refCount > 2 || !RunnerCallSegments( stage.count[ 0 ], stage.count[ 1 ], stage.evenDistribution ) ) {
 				return false;
-			}
-			for ( float offset : stage.origin ) {
-				if ( offset != 0.0f ) {
-					return false;
-				}
 			}
 			continue;
 		}
@@ -670,13 +681,13 @@ struct simpleRunnerGraph_t {
 		graph.member = member;
 		for ( int i = 0; i < graph.count; ++i ) {
 			runnerStage_t &stage = graph.stages[ i ];
-			if ( !stage.pointEmitter && !stage.play ) {
+			if ( !stage.pointEmitter && !stage.play && stage.impactFx.IsEmpty( ) ) {
 				continue;
 			}
 			int		  cost		   = 0;
 			const int alternatives = stage.play ? stage.refCount : 1;
 			for ( int j = 0; j < alternatives; ++j ) {
-				idStr &ref	 = stage.play ? stage.refs[ j ] : stage.emitFx;
+				idStr &ref	 = stage.play ? stage.refs[ j ] : stage.pointEmitter ? stage.emitFx : stage.impactFx;
 				idStr  child = ref.Icmpn( "effects/", 8 ) ? "effects/" + ref : ref;
 				if ( !child.CheckExtension( ".efx" ) ) {
 					child += ".efx";
@@ -685,7 +696,7 @@ struct simpleRunnerGraph_t {
 				if ( !archiveView_t::Normalize( child, path ) ) {
 					return -1;
 				}
-				const idStr name  = root + ( stage.play ? va( "_call%d_%d", i, j ) : va( "_trail%d", i ) );
+				const idStr name  = root + ( stage.play ? va( "_call%d_%d", i, j ) : stage.pointEmitter ? va( "_trail%d", i ) : va( "_impact%d", i ) );
 				const int	index = Prepare( assets, path, name, work, depth + 1 );
 				if ( index < 0 ) {
 					return -1;
@@ -694,8 +705,9 @@ struct simpleRunnerGraph_t {
 				cost = Max( cost, nodes[ index ].calls );
 			}
 			// Bound simultaneous child bursts independently of file reuse.
-			// A choice picks one branch, but two calls can both pick it.
-			graph.calls += cost * ( stage.play && Max( stage.count[ 0 ], stage.count[ 1 ] ) > 1 ? 2 : 1 );
+			// Each impact or scheduled birth can independently select the most costly branch.
+			const float maximum = Max( stage.count[ 0 ], stage.count[ 1 ] );
+			graph.calls += cost * ( stage.pointEmitter ? 1 : Max( 1, int( idMath::Ceil( maximum ) ) ) );
 			if ( graph.calls > 64 ) {
 				return -1;
 			}

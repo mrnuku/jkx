@@ -161,7 +161,9 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 	idToken key;
 	while ( lex.ReadToken( &key ) ) {
 		if ( key == "}" ) {
-			return ( !impactChild || ( impactEnabled && !stage.impactFx.Icmp( impactChild ) ) ) &&
+			return ( !simple || !sprite || ( impactEnabled == !stage.impactFx.IsEmpty( ) &&
+											  ( !impactEnabled || ( stage.physics && stage.impactKills ) ) ) ) &&
+				   ( !impactChild || ( impactEnabled && !stage.impactFx.Icmp( impactChild ) ) ) &&
 				   ( !stage.sound || RunnerSoundPulse( stage.count[ 0 ], stage.count[ 1 ] ) ||
 					 ( repeatSounds && RunnerSoundVoices( stage.count[ 0 ], stage.count[ 1 ] ) == 2 ) ) &&
 				   ( stage.light || stage.shake || stage.refCount > 0 ||
@@ -169,10 +171,10 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 				   stage.count[ 0 ] >= 0 && stage.count[ 1 ] >= 0 && stage.count[ 0 ] <= 1024 &&
 				   stage.count[ 1 ] <= 1024 && stage.life[ 0 ] > 0 && stage.life[ 1 ] > 0;
 		}
-		// Native SEG_EFFECT inherits the parent transform. Do not silently
-		// drop offsets, axis generation or other unrepresented call options.
+		// Reject axis generation and other unrepresented call options.
 		if ( simple && stage.play && key.Icmp( "name" ) && key.Icmp( "count" ) && key.Icmp( "delay" ) &&
-			 key.Icmp( "life" ) && key.Icmp( "playFx" ) && key.Icmp( "origin" ) && key.Icmp( "cullrange" ) ) {
+			 key.Icmp( "life" ) && key.Icmp( "playFx" ) && key.Icmp( "origin" ) && key.Icmp( "cullrange" ) &&
+			 key.Icmp( "spawnFlags" ) ) {
 			return false;
 		}
 		if ( shape && !key.Icmp( "height" ) ) {
@@ -203,7 +205,7 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 			if ( !RunnerRange( lex, !key.Icmp( "min" ) ? stage.mins : stage.maxs, 3 ) ) {
 				return false;
 			}
-		} else if ( impactChild && ( sprite || stage.tail ) && !key.Icmp( "impactfx" ) ) {
+		} else if ( ( impactChild || simple ) && ( sprite || stage.tail ) && !key.Icmp( "impactfx" ) ) {
 			int count;
 			if ( !stage.impactFx.IsEmpty( ) || !ReadRavenValues( lex, &stage.impactFx, 1, count ) || count != 1 ) {
 				return false;
@@ -295,6 +297,12 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 		} else if ( !key.Icmp( "spawnFlags" ) ) {
 			idToken flag;
 			while ( lex.ReadTokenOnLine( &flag ) ) {
+				if ( simple && stage.play ) {
+					if ( flag.Icmp( "cheapOrgCalc" ) && flag.Icmp( "evenDistribution" ) ) {
+						return false;
+					}
+					stage.cheapOrigin |= !flag.Icmp( "cheapOrgCalc" );
+				}
 				stage.evenDistribution |= !flag.Icmp( "evenDistribution" );
 			}
 		} else if ( !key.Icmp( "name" ) ) {
@@ -322,7 +330,8 @@ static bool ReadRunnerStage( idLexer &lex, runnerStage_t &stage, bool debris, bo
 						 flag.Icmp( "impactKills" ) ) {
 						return false;
 					}
-				} else if ( simple && ( !sprite || flag.Icmp( "useAlpha" ) ) ) {
+				} else if ( simple && ( !sprite || ( flag.Icmp( "useAlpha" ) && flag.Icmp( "usePhysics" ) &&
+							flag.Icmp( "expensivePhysics" ) && flag.Icmp( "impactKills" ) && flag.Icmp( "impactFx" ) ) ) ) {
 					return false;
 				}
 				stage.alpha |= !flag.Icmp( "useAlpha" );
@@ -518,7 +527,7 @@ static bool ReadRunnerGraph( assetSet_t &assets, const char *member, runnerStage
 		const bool sprite = stage.line || stage.ring || stage.oriented || !type.Icmp( "particle" );
 		if ( ( !stage.light && !stage.sound && !stage.model && !stage.play && !stage.shake && !stage.tail &&
 			   !stage.electricity && !sprite && !stage.decal ) ||
-			 !ReadRunnerStage( lex, stage, debris || stage.pointEmitter, drain, sprite, directed ? &shape : NULL, NULL,
+			 !ReadRunnerStage( lex, stage, debris || stage.pointEmitter || ( simple && sprite ), drain, sprite, directed ? &shape : NULL, NULL,
 							   repeatSounds, count == impactIndex ? impactChild : NULL, simple ) ) {
 			return false;
 		}

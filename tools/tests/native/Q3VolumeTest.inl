@@ -80,6 +80,10 @@ static_assert( RunnerTubeStage( 8, 7, false ) && RunnerTubeStage( 9, 8, false ) 
 static_assert( !RunnerTubeStage( 7, 0, true ) && !RunnerTubeStage( 8, 8, false ) );
 static_assert( !RunnerTubeStage( 9, 8, true ) && !RunnerTubeStage( 9, 5, true ) );
 static_assert( RunnerSparkCount( 1, 1, 1 ) && RunnerSparkCount( 1, 2, 2 ) );
+static_assert( RunnerCallSegments( 1, 2, false ) == 1 && RunnerCallSegments( 3, 3, false ) == 0 );
+static_assert( RunnerCallSegments( 16, 16, true ) == 16 && RunnerCallSegments( 16, 17, true ) == 0 );
+static_assert( RunnerCallSegments( 33, 33, true ) == 0 && RunnerCallSegments( 1.5f, 1.5f, true ) == 0 );
+static_assert( int( RunnerCallDelay( 0, 1500, 15, 16 ) ) == 1406 && RunnerCallDelay( 250, 50, 1, 2 ) == 100 );
 static_assert( !RunnerSparkCount( 0, 2, 2 ) && !RunnerSparkCount( 1, 2, 1 ) && !RunnerSparkCount( 1, 3, 3 ) );
 static_assert( RunnerSoundPulse( 0, .8f ) && RunnerSoundPulse( 1, 1 ) );
 static_assert( !RunnerSoundPulse( -1, 1 ) && !RunnerSoundPulse( 1, 2 ) );

@@ -103,7 +103,8 @@ bool rvSegmentTemplate::Compare(const rvSegmentTemplate& a) const
 	}
 
 	if ( mScale != a.mScale || mDetail != a.mDetail || mAttenuation != a.mAttenuation ||
-		 mCameraShake != a.mCameraShake || mRavenSphere != a.mRavenSphere || mRavenCullRange != a.mRavenCullRange ) {
+		 mCameraShake != a.mCameraShake || mRavenSphere != a.mRavenSphere ||
+		 mRavenCallOrigin != a.mRavenCallOrigin || mRavenCullRange != a.mRavenCullRange ) {
 		return false;
 	}
 
@@ -258,6 +259,7 @@ void rvSegmentTemplate::Duplicate(const rvSegmentTemplate& copy)
 	mAttenuation = copy.mAttenuation;
 	mCameraShake	   = copy.mCameraShake;
 	mRavenSphere	   = copy.mRavenSphere;
+	mRavenCallOrigin = copy.mRavenCallOrigin;
 	mRavenCullRange	   = copy.mRavenCullRange;
 	mParticleCap = copy.mParticleCap;
 	mDetail = copy.mDetail;
@@ -287,6 +289,7 @@ void rvSegmentTemplate::Init(rvDeclEffect* decl)
 	mAttenuation.Zero();
 	mCameraShake.Zero( );
 	mRavenSphere.Zero( );
+	mRavenCallOrigin.Zero( );
 	mRavenCullRange = 0.0f;
 	mParticleCap = 0.0f;
 	mScale = 1.0f;
@@ -465,6 +468,7 @@ void rvSegmentTemplate::operator=(const rvSegmentTemplate& copy)
 	this->mAttenuation = copy.mAttenuation;
 	mCameraShake			 = copy.mCameraShake;
 	mRavenSphere			 = copy.mRavenSphere;
+	mRavenCallOrigin = copy.mRavenCallOrigin;
 	mRavenCullRange			 = copy.mRavenCullRange;
 	this->mParticleCap = copy.mParticleCap;
 	this->mDetail = copy.mDetail;
@@ -721,8 +725,18 @@ bool rvSegmentTemplate::Parse(rvDeclEffect* effect, int segmentType, idParser* l
 				return false;
 			}
 			mFlags |= !token.Icmp( "ravenWorldVelocity" ) ? STFLAG_RAVEN_WORLD_VELOCITY : STFLAG_RAVEN_WORLD_ACCEL;
+		} else if ( !token.Icmp( "ravenCallOrigin" ) ) {
+			if ( !GetRavenBurst( ) || mSegType != SEG_EFFECT || mRavenCallOrigin != vec6_zero ||
+				 !lexer->Parse1DMatrix( 6, mRavenCallOrigin.ToFloatPtr( ) ) ) {
+				return false;
+			}
+			for ( int i = 0; i < 6; ++i ) {
+				if ( FLOAT_IS_NAN( mRavenCallOrigin[ i ] ) ) {
+					return false;
+				}
+			}
 		} else if ( !token.Icmp( "ravenWorldOffset" ) ) {
-			if ( !GetRavenBurst( ) || mSegType != SEG_SPAWNER ) {
+			if ( !GetRavenBurst( ) || ( mSegType != SEG_SPAWNER && mSegType != SEG_EFFECT ) ) {
 				return false;
 			}
 			mFlags |= STFLAG_RAVEN_WORLD_OFFSET;
