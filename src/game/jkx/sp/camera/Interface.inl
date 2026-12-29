@@ -8,7 +8,9 @@ static idCVar cg_drawStatus( "cg_drawStatus", "1", CVAR_GAME | CVAR_ARCHIVE | CV
 							 "Draw campaign status instruments" );
 
 bool jkx::HideCampaignStatus( ) {
-	return !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET && !cg_drawStatus.GetInteger( );
+	return !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+		   ( !cg_drawStatus.GetInteger( ) ||
+			 ( gameLocal.world && gameLocal.world->spawnArgs.GetBool( "script_hide_hud" ) ) );
 }
 
 void idEntity::Event_SetInterface( float enabled ) {
@@ -146,7 +148,11 @@ void idEntity::Event_SetDisplayText( const char *field, const char *value ) {
 		return;
 	}
 	idDict &state = gameLocal.world->spawnArgs;
-	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK2 && !idStr::Icmp( field, "SET_MISSION_STATUS_SCREEN" ) ) {
+	if ( !idStr::Icmp( field, "SET_HUD" ) ) {
+		// Both CG_Init paths enable cg_drawHUD on map entry. Keep this
+		// script gate with the level, separate from archived preferences.
+		state.SetBool( "script_hide_hud", idStr::Icmp( value, "true" ) != 0 );
+	} else if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK2 && !idStr::Icmp( field, "SET_MISSION_STATUS_SCREEN" ) ) {
 		jkx::SetMissionStatusJK2( true );
 	} else if ( !idStr::Icmp( field, "SET_CAPTIONTEXTCOLOR" ) ) {
 		state.SetVec4( "script_caption_color", ScriptTextColor( value ) );

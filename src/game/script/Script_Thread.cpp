@@ -2364,7 +2364,7 @@ void idThread::Event_CameraShake( float amplitude, float milliseconds ) {
 void idThread::Event_CameraSample( const idVec3 &position, const idVec3 &rotation, int interval, int cut,
 								   const idVec3 &lens, int duration, int accelerated ) {
 	idCameraView *camera = TagCamera( gameLocal.GetCamera( ) );
-	ReturnInt( camera && !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
+	ReturnInt( camera && !gameLocal.isMultiplayer && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
 			   camera->PathSample( position, rotation, interval, cut != 0, lens, duration, accelerated != 0 ) );
 }
 

@@ -18,6 +18,7 @@ static void TestCameraPath( ) {
 	PutInt( data + 12, 50 );
 	PutInt( data + 16, 3 );
 	for ( int i = 0; i < 3; ++i ) {
+		PutFloat( data + 32 + i * 32, 1 );
 		PutFloat( data + 40 + i * 32, 2 );
 		PutInt( data + 44 + i * 32, i );
 		PutInt( data + 48 + i * 32, 1 );
@@ -35,8 +36,9 @@ static void TestCameraPath( ) {
 		   "Academy camera path with cut, timed and accelerated zoom" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "jkxCameraSample(" ) && strstr( script, "50, 1, '60." ) && strstr( script, "-6.000" ) &&
-			   strstr( script, "500.000" ) && strstr( script, "800.000000000, 1" ),
+	Check( strstr( script, "jkxCameraSample(" ) && strstr( script, "50, 1, '60." ) &&
+			   strstr( script, "'3.000000000 0.000000000 -6.000" ) && strstr( script, "500.000" ) &&
+			   strstr( script, "800.000000000, 1" ),
 		   "camera cue order and reversed cumulative roll" );
 	// Frame zero also references the zoom note. Camera playback only takes
 	// its first string, then reads the zoom normally on frame one.
@@ -53,6 +55,17 @@ static void TestCameraPath( ) {
 	Check( !WriteIcarusScriptWithRuns( view, "scenes/start", "start", NULL, result, failure, work, LoadCameraFixture,
 									   &fixture ),
 		   "unknown camera cue rejects the whole track" );
+	testFile_t outcast;
+	work = 4096;
+	Check( view.Open( bytes, offset, bspSettings_t( ), false ) &&
+			   WriteIcarusScriptWithRuns( view, "scenes/start", "start", &outcast, result, failure, work,
+										  LoadCameraFixture, &fixture ),
+		   "Outcast camera path" );
+	outcast.bytes.Append( 0 );
+	script = reinterpret_cast<const char *>( outcast.bytes.Ptr( ) );
+	Check( strstr( script, "'-3.000000000 0.000000000 -6.000" ) && strstr( script, "50, 0, '0." ) &&
+			   !strstr( script, "500.000" ),
+		   "Outcast camera must reverse pitch and roll without Academy lens notes" );
 }
 
 static int InspectCameraPath( const char *path ) {

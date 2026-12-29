@@ -137,6 +137,7 @@ struct icarusTranslation_t {
 	uint32_t opcode		  = 0;
 	int		 instructions = 0;
 	bool	 writeFailed  = false;
+	const char *reason		 = NULL;
 };
 
 // Academy SP objectives.h identifiers, shared by script validation and localization.

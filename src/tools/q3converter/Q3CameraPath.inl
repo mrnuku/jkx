@@ -52,7 +52,7 @@ static bool WriteCameraPath( const icarusView_t &script, const icarusInstruction
 							 const runBinding_t &root, idFile *file, icarusTranslation_t &result, bool taskBody ) {
 	icarusMember_t name;
 	char		   path[ 512 ];
-	if ( !script.AcademySource( ) || root.arenaUse || !root.load || !root.work || instruction.memberCount != 2 ||
+	if ( root.arenaUse || !root.load || !root.work || instruction.memberCount != 2 ||
 		 !script.ReadMember( instruction, 1, name ) || !CanonicalIcarusPath( name.Text( ), path ) ) {
 		return false;
 	}
@@ -74,7 +74,7 @@ static bool WriteCameraPath( const icarusView_t &script, const icarusInstruction
 	int next = 0;
 	for ( int i = 0; i < clip.frameCount; ++i ) {
 		cameraNote_t note;
-		if ( next < clip.notes.Num( ) && clip.notes[ next ].frame == i ) {
+		if ( script.AcademySource( ) && next < clip.notes.Num( ) && clip.notes[ next ].frame == i ) {
 			// CGCam_Roff reads only mStartNote. A cut and lens change share
 			// one command string, unlike G_Roff's per-frame list of prop cues.
 			if ( !ReadCameraNote( clip.notes[ next++ ].text, note ) ) {
@@ -84,16 +84,16 @@ static bool WriteCameraPath( const icarusView_t &script, const icarusInstruction
 				++next;
 			}
 		}
-		// CGCam_Roff reverses roll only. Emit cumulative offsets so a late
-		// render frame can catch up without replaying camera motion.
+		// Both CGCam_Roff implementations reverse roll. Outcast also
+		// negates pitch. The native camera consumes cumulative offsets.
 		const float *p = clip.samples[ i + 1 ];
 		char		 line[ 384 ];
 		idStr::snPrintf( line, sizeof( line ),
 						 "\tif ( !sys.jkxCameraSample( '%.9f %.9f %.9f', '%.9f %.9f %.9f', %d, %d, '%.9f %.9f %.9f', "
 						 "%.9f, %d ) ) { return%s; }\n",
-						 p[ 0 ], p[ 1 ], p[ 2 ], p[ 3 ], p[ 4 ], -p[ 5 ], i ? 0 : clip.milliseconds, int( note.cut ),
-						 note.values[ 0 ], note.values[ 1 ], note.values[ 2 ], note.values[ 3 ],
-						 int( note.accelerated ), taskBody ? " 0" : "" );
+						 p[ 0 ], p[ 1 ], p[ 2 ], script.AcademySource( ) ? p[ 3 ] : -p[ 3 ], p[ 4 ], -p[ 5 ],
+						 i ? 0 : clip.milliseconds, int( note.cut ), note.values[ 0 ], note.values[ 1 ],
+						 note.values[ 2 ], note.values[ 3 ], int( note.accelerated ), taskBody ? " 0" : "" );
 		if ( !ScriptWrite( file, line, result ) ) {
 			return false;
 		}

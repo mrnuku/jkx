@@ -1059,6 +1059,29 @@ static void TestIcarusComputedField( ) {
 	}
 }
 
+static void TestIcarusReceiverDepth( ) {
+	using namespace ravenIcarus;
+	// Each nested AFFECT is dispatched separately. Retain a hard bound
+	// on source nesting, independent of the recursive task call guard.
+	for ( int depth : { 29, 32, 33 } ) {
+		unsigned char bytes[ 4096 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  end			= 8;
+		for ( int i = 0; i < depth; ++i ) {
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_AFFECT, 2 );
+			end = AddCameraFixtureText( bytes, end, i & 1 ? "speaker" : "listener" );
+			end = AddIcarusLoopFixtureNumber( bytes, end, float( TYPE_FLUSH ) );
+		}
+		end = AddIcarusRunFixtureText( bytes, end, ID_USE, "finished" );
+		for ( int i = 0; i < depth; ++i ) {
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
+		}
+		icarusView_t		view;
+		icarusTranslation_t result;
+		Check( view.Open( bytes, end ) && WriteIcarusScript( view, "conversation", NULL, result ) == ( depth <= 32 ),
+			   "nested AFFECT parser bound" );
+	}
+}
+
 static void TestIcarusCampaignRunnerOperands( ) {
 	using namespace ravenIcarus;
 	for ( bool academy : { false, true } ) {
@@ -1087,6 +1110,36 @@ static void TestIcarusCampaignRunnerOperands( ) {
 		tag( TYPE_ORIGIN );
 		tag( TYPE_ANGLES );
 		end = AddIcarusLoopFixtureNumber( bytes, end, 1400 );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_MOVE, 9 );
+		tag( TYPE_ORIGIN );
+		tag( TYPE_ANGLES );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+		end = AddIcarusLoopFixtureNumber( bytes, end, float( TK_FLOAT ) );
+		end = AddCameraFixtureText( bytes, end, "motion_duration" );
+		for ( bool pan : { false, true } ) {
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_CAMERA, pan ? 11 : 7 );
+			end = AddIcarusLoopFixtureNumber( bytes, end, float( pan ? TYPE_PAN : TYPE_MOVE ) );
+			end = AddCameraFixtureTypedFloat( bytes, end, ID_TAG, float( ID_TAG ) );
+			get( "SET_PARM1" );
+			end = AddIcarusLoopFixtureNumber( bytes, end, float( pan ? TYPE_ANGLES : TYPE_ORIGIN ) );
+			if ( pan ) {
+				end = AddCameraFixtureTypedFloat( bytes, end, TK_VECTOR, float( TK_VECTOR ) );
+				for ( int i = 0; i < 3; ++i ) {
+					end = AddIcarusLoopFixtureNumber( bytes, end, 0 );
+				}
+			}
+			end = AddIcarusLoopFixtureNumber( bytes, end, 0 );
+		}
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_IF, 5 );
+		get( "switch_state" );
+		end = AddCameraFixtureTypedFloat( bytes, end, TK_EQUALS, 0.0f );
+		end = AddIcarusLoopFixtureNumber( bytes, end, 0 );
+		end = AddIcarusRunFixtureText( bytes, end, ID_USE, "never" );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_BLOCK_END, 0 );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 2 );
+		end = AddCameraFixtureText( bytes, end, "slider" );
+		end = AddIcarusLoopFixtureNumber( bytes, end, 1 );
+		AddTaskProperty( bytes, end, "SET_HUD", "false" );
 		end = AddIcarusLoopFixtureBlock( bytes, end, ID_MOVE, 8 );
 		tag( TYPE_ORIGIN );
 		end = AddCameraFixtureTypedFloat( bytes, end, TK_VECTOR, float( TK_VECTOR ) );
@@ -1147,6 +1200,12 @@ static void TestIcarusCampaignRunnerOperands( ) {
 				   strstr( script, "\"TAG:A:orientation\", \"SET_PARM1\"" ) &&
 				   strstr( script, "jkxGetTextVar( \"destination\", 1 )" ),
 			   "SP campaign runner lost a dynamic receiver operand or facing" );
+		Check( strstr( script, "owner.jkxGetFloatVar( \"motion_duration\" ) * 0.001" ) &&
+				   strstr( script, "sys.jkxCameraMove( owner.jkxGetTextVar( \"SET_PARM1\", 3 )" ) &&
+				   strstr( script, "sys.jkxCameraPan( owner.jkxGetTextVar( \"SET_PARM1\", 3 )" ) &&
+				   strstr( script, "if ( 0 ) {" ) && strstr( script, "jkxTextVar( \"slider\", 3, \"1.000000\" )" ) &&
+				   strstr( script, "jkxSetDisplayText( \"SET_HUD\", \"false\" )" ),
+			   "SP campaign runner lost a camera, mover, register or HUD command" );
 		Check( strstr( script, "jkxGetScriptVector( \"whereami\", \"\", \"\" )" ) &&
 				   strstr( script, "setNamedEnemy( owner.jkxGetTextVar( \"SET_PARM7\", 3 ) )" ) &&
 				   strstr( script, "jkxViewTarget( owner.jkxGetTextVar( \"SET_PARM7\", 3 ) )" ) &&
@@ -1583,6 +1642,7 @@ static void TestIcarusExpressions( ) {
 	TestIcarusArenaCamera( );
 	TestIcarusVoiceLoopJoin( );
 	TestIcarusTaskPlacement( );
+	TestIcarusReceiverDepth( );
 	TestIcarusCampaignRunnerOperands( );
 	TestIcarusLiveActorOperands( );
 	TestIcarusComputedField( );

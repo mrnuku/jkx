@@ -1266,11 +1266,19 @@ static bool CollectCampaignAudio( campaignSoundContext_t &campaign, const char *
 	return true;
 }
 
+static bool NormalizeIcarusSample( const char *sample, char ( &normalized )[ 512 ] ) {
+	if ( !archiveView_t::Normalize( sample, normalized ) ) {
+		return false;
+	}
+	// Q3_PlaySound and PlayIcarusSound pass bare names straight to G_SoundIndex.
+	// They resolve from the archive root, without an implicit sound/ prefix.
+	return strchr( normalized, '/' ) == NULL || idStr::Cmpn( normalized, "sound/", 6 ) == 0;
+}
+
 static bool MissingIcarusSample( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
 								 bool report = true ) {
 	char normalized[ 512 ];
-	if ( mode == ICARUS_SOUND_LOOP || mode == ICARUS_SOUND_ARENA || !archiveView_t::Normalize( sample, normalized ) ||
-		 idStr::Cmpn( normalized, "sound/", 6 ) || !normalized[ 6 ] ) {
+	if ( mode == ICARUS_SOUND_LOOP || mode == ICARUS_SOUND_ARENA || !NormalizeIcarusSample( sample, normalized ) ) {
 		return false;
 	}
 	// Both SP games complete TID_CHAN_VOICE when VoiceVolume is zero.
@@ -5891,8 +5899,9 @@ campaignStep_t campaignReader_t::TranslateCallback( const icarusView_t &script, 
 	}
 	if ( !translatedCallback ) {
 		scene.runners.sounds.SetNum( firstSound );
-		common->Warning( "jkxQ3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)", index,
-						 failurePath[ 0 ] != '\0' ? failurePath : path.c_str( ), result.opcode, result.offset );
+		common->Warning( "jkxQ3Convert: deferred runner entity %d callback '%s' (opcode %u at byte %d)%s%s", index,
+						 failurePath[ 0 ] != '\0' ? failurePath : path.c_str( ), result.opcode, result.offset,
+						 result.reason ? ": " : "", result.reason ? result.reason : "" );
 		++deferredCallback;
 		return STEP_DONE;
 	}
@@ -6660,8 +6669,9 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 					 false ) ) {
 		campaign.sounds.SetNum( firstSound );
 		campaign.motions.SetNum( firstMotion );
-		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
-						 failurePath[ 0 ] ? failurePath : runner.sourceScript, result.opcode, result.offset );
+		common->Warning( "ICARUS entity %d unsupported %s (opcode %u at byte %d)%s%s", runner.sourceEntity,
+						 failurePath[ 0 ] ? failurePath : runner.sourceScript, result.opcode, result.offset,
+						 result.reason ? ": " : "", result.reason ? result.reason : "" );
 		return false;
 	}
 	const int length = translated.Length( );
@@ -9508,7 +9518,7 @@ static bool EnqueueIcarus( const char *value, const char *parent, int index, idL
 
 static bool ResolveIcarusSound( const assetSet_t &assets, const char *sample, assetReference_t &reference ) {
 	char normalized[ 512 ];
-	if ( !archiveView_t::Normalize( sample, normalized ) || idStr::Cmpn( normalized, "sound/", 6 ) != 0 ) {
+	if ( !NormalizeIcarusSample( sample, normalized ) ) {
 		return false;
 	}
 	idStr path( normalized );

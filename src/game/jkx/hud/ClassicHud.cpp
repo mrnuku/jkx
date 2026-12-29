@@ -148,7 +148,8 @@ bool jkxClassicHud::HideStatus( const idPlayer &player ) {
 	// and pickup feed live outside that test in CG_Draw2D.
 	return !cvarSystem->GetCVarInteger( "cg_drawStatus" ) ||
 		   ( !gameLocal.isMultiplayer &&
-			 ( player.spawnArgs.GetBool( "binoculars_active" ) || player.spawnArgs.GetBool( "goggles_active" ) ||
+			 ( ( gameLocal.world && gameLocal.world->spawnArgs.GetBool( "script_hide_hud" ) ) ||
+			   player.spawnArgs.GetBool( "binoculars_active" ) || player.spawnArgs.GetBool( "goggles_active" ) ||
 			   player.spawnArgs.GetBool( "disruptor_zoom" ) ) );
 }
 
