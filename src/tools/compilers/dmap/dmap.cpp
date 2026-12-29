@@ -31,8 +31,52 @@ If you have questions concerning this license or the applicable additional terms
 
 #include "dmap.h"
 #include "../../q3converter/Q3SubmapFiles.h"
+#include <cmath>
 
 dmapGlobals_t	dmapGlobals;
+
+static idCVar dmap_tracePoints( "dmap_tracePoints", "", CVAR_TOOL,
+								"Report render leaf ownership for semicolon-separated x y z world points" );
+
+// Inspect the raw leaf before pruning merges solid children. Distinguish a
+// brush fragment that marked the leaf opaque from an unreachable air pocket.
+static void TraceWorldPoints( node_t *root, const char *phase ) {
+	const char *cursor = dmap_tracePoints.GetString( );
+	while ( *cursor ) {
+		idVec3 point;
+		if ( sscanf( cursor, "%f %f %f", &point.x, &point.y, &point.z ) != 3 || !std::isfinite( point.x ) ||
+			 !std::isfinite( point.y ) || !std::isfinite( point.z ) ) {
+			common->Warning( "dmap_tracePoints: expected x y z" );
+			return;
+		}
+		node_t *leaf  = root;
+		int		depth = 0;
+		while ( leaf->planenum != PLANENUM_LEAF ) {
+			const float distance = dmapGlobals.mapPlanes[ leaf->planenum ].Distance( point );
+			leaf				 = leaf->children[ distance > 0 ? 0 : 1 ];
+			++depth;
+		}
+		common->Printf( "dmap probe %s (%s) depth=%d opaque=%d occupied=%d\n", phase, point.ToString( 4 ), depth,
+						leaf->opaque, leaf->occupied );
+		for ( uBrush_t *part = leaf->brushlist; part; part = part->next ) {
+			const uBrush_t *source = part->original;
+			if ( !source || !part->opaque ) {
+				continue;
+			}
+			float outside = 0;
+			for ( int i = 0; i < source->numsides; ++i ) {
+				const idPlane &plane = dmapGlobals.mapPlanes[ source->sides[ i ].planenum ];
+				outside				 = Max( outside, plane.Distance( point ) );
+			}
+			common->Printf( "  opaque brush %d maximum outside distance %.6f\n", source->brushnum, outside );
+		}
+		cursor = strchr( cursor, ';' );
+		if ( !cursor ) {
+			break;
+		}
+		++cursor;
+	}
+}
 
 // Engine-only collision compiler entry point.
 void CM_CompileMapToSavePath( const idMapFile *mapFile );
@@ -79,9 +123,11 @@ bool ProcessModel( uEntity_t *e, bool floodFill ) {
 
 	// see if the bsp is completely enclosed
 	if ( floodFill && !dmapGlobals.noFlood ) {
+		TraceWorldPoints( e->tree->headnode, "filtered" );
 		if ( FloodEntities( e->tree ) ) {
 			// set the outside leafs to opaque
 			FillOutside( e );
+			TraceWorldPoints( e->tree->headnode, "filled" );
 		} else {
 			common->Printf ( "**********************\n" );
 			common->Warning( "******* leaked *******" );

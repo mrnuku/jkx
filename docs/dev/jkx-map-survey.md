@@ -265,6 +265,13 @@ space, pathfinding or collision. Staging, navigation and baking are separate.
 
 ### Finding the opening
 
+For unexpected solid space, set `dmap_tracePoints` to a quoted list of
+semicolon-separated XYZ triples before compiling. Clear it with an empty
+string afterwards. Compare the filtered leaf with the filled leaf before
+pruning. A point outside all listed opaque brushes can expose an oversized
+solid leaf. A point that turns opaque only after filling instead indicates
+an unreachable pocket. Use the same coordinates on both compiler builds.
+
 Run `python tools/tests/jkx_leak_trace.py <map-path> --summary`
 on the unedited map and its adjacent pointfile. Segment zero starts outside.
 The source brush number is stable across conversion. The primitive index and
