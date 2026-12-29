@@ -10256,3 +10256,9 @@ from the renderer dependency for marked glow stages.
   The high swing can reach the top edge of the native preview. A spawned
   Tauntaun showed the mounted meters at 1x and 1.5x and cleared them on
   dismount. These observations preceded the final pause-only sizing fix.
+
+## RU8 optics and campaign overlays
+
+JK2 and Academy CG zoom, crosshair, health, center and scrolling text paths now feed retained controls. Native view code keeps world projection, trace eligibility, timing, additive composition and sound triggers. The documents lay out optics, reticles, Sight bars, interference, charge and flash layers. Academy keeps its optional missing mask assets. Shared camera code retains title-specific letterbox heights and cinematic suppression. Academy mission choices keep their own speaker and selection state.
+
+The staged Vulkan comparisons cover Pit2 and Yavin1b binoculars, goggles and scope, message suppression and recovery, scrolling captions and the Academy speaker change. FFA Raven and Academy loopbacks cover reticle sizing. A partial charge, remote labels, Siege bars and scroll expiry require separate checks.

@@ -2757,7 +2757,7 @@ Vulkan covered Yavin1, Yavin1b, FFA Raven, FFA2 and Siege Korriban.
 RU11 retains populated campaign transitions, real package transfer and
 restart, localization, input and intermediate frames.
 
-#### RU8 campaign status and overlays (in progress)
+#### RU8 campaign status and overlays
 
 [Status and selectors](../jkx-presentation-source-inventory.md#ru8-status-and-selectors)
 now use retained title dials and a shared selection strip in all four variants.
@@ -2767,11 +2767,16 @@ Vulkan checks covered both scales, campaign saves and multiplayer loopbacks.
 [Campaign controls and view effects](../jkx-presentation-source-inventory.md#ru8-projected-effects-and-campaign-controls)
 cover both pause menus, the Academy datapad and Moves preview, vehicle
 and equipment gauges, damage sprite, status tints and projected rocket lock.
-Vulkan covered campaign storage, setup and Tauntaun mounting. Check
-remaining scopes, crosshairs, damage cues, tutorial and dialogue layers,
-timing, cinematic suppression and the first visible frame after loading.
-Verify projected effects and other vehicles in play. RU9 owns match
-overlays, arena vehicle damage and follow state.
+Vulkan covered campaign storage, setup and Tauntaun mounting.
+
+[Optics and campaign overlays](../jkx-presentation-source-inventory.md#ru8-optics-and-campaign-overlays)
+cover reticles, binoculars, goggles, disruptor scope, projected flashes,
+Sight, cinematic bars, center and scrolling text and Academy portraits.
+Both campaigns suppressed and restored their HUD during camera takeover.
+Both multiplayer loopbacks checked the reticle at 1x and 1.5x.
+RU9 owns match overlays, remote labels, Siege bars, arena vehicle
+damage and follow state. Include partial charge, scroll expiry, projected
+effects, other mounts, tutorials and first-frame timing in RU11 qualification.
 
 #### Conversion and drawing boundary
 
