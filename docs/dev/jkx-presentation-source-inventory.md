@@ -9966,3 +9966,27 @@ RU6 must show the localized Kejim opening on a new start, a valid full-save
 preview on restore, the correct transition image and the retail bar without
 requiring MP materials. Recheck the other three variants when replacing the
 shared painter. No fresh gameplay result is assigned here.
+
+## RU1 home selection
+
+U4 separated the retained session paths in `b9ad6b393e`. The two Raven
+titles run separate menus. Remembering a combined destination is a JKX
+extension. `jkx::InstalledHomes` checks the mounted controls declarations
+for SP and arena text declarations for MP within the setup selection.
+A cached map cannot enable a removed title. `ui_jediHome` remembers
+`jk2sp`, `jk3sp`, `jk2mp` or `jk3mp`. The first available SP wins on a
+cold start, preferring Outcast. An explicit mode request stays in that mode.
+An empty selection indicates that setup is needed.
+
+Both campaign pages use the same validated choice. The title toggle emits
+a session action, with active maps excluded from preference writes.
+Classic Play still validates its own label bank. A described server takes
+precedence over the MP preference for details, connections and downloads.
+The archived host map and the HUD style do not select a title.
+
+After successful map entry, `Session_RememberMapHome` reads the world's
+title or the map declaration and the actual session mode. Direct launches,
+restores and connections can therefore replace the menu choice. Dedicated
+servers skip this handoff. Campaign snapshot timing, menu sound routes
+and network payloads are unchanged. The retained handler fixture checks
+session state. Visual and teardown evidence remains outstanding.

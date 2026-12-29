@@ -2647,7 +2647,7 @@ Use localized destination labels in the original menu style, outside retail
 hit areas. Hide unavailable destinations from display, focus and shortcuts.
 Each switch changes one dimension and replaces the root. Back from a child
 returns to that root, never through a stack of previously selected games.
-Proposed first-run default is SP for the only installed title or Outcast SP
+The first-run default is SP for the only installed title or Outcast SP
 when both are available. Remember the last valid choice on subsequent runs.
 Explicit launch, save and connection requests take precedence. If neither
 title is available, open the existing setup or repair flow.
@@ -2688,6 +2688,17 @@ confirm the session paths. The focused review reached seven mappings.
 The packaged UI check passed. The 81 unclassified literal references and
 dynamic image sources need material inspection in RU2–RU3 before replacement.
 RU6 owns the reopened JK2SP loading finding. No game code changed in RU0.
+
+#### RU1 home selection
+
+The [session policy](../jkx-presentation-source-inventory.md#ru1-home-selection)
+uses installed interface banks and the last valid choice. The native fixture
+covered all 16 availability combinations and five prior choices. The focused
+retained session fixture passed 2,512 checks including the switch, active play,
+removed content, stale host settings and world versus declaration priority.
+Release client and dedicated builds passed. RU2 must verify the installed
+banks in cold exports. RU4 owns title-screen promotion, missing-content
+routing and visible switches. Live disconnect checks remain in RU5.
 
 #### Conversion and drawing boundary
 
