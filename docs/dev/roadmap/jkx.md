@@ -2736,6 +2736,16 @@ on direct launch and returned to their own SP titles on disconnect.
 Keep successful live joins, physical input and end-to-end campaign
 creation and save restoration in integrated qualification.
 
+#### RU6 Outcast SP loading
+
+[Classic Outcast loading](../jkx-presentation-source-inventory.md#ru6-outcast-loading)
+restores the new-game card, mission statistics, levelshots and full-save
+preview. The Release build, native loading fixture, 2,679 session checks,
+34 document checks and 34 loose and packed origins passed. A second
+Vulkan capture verified that the English labels and favorite weapon fit.
+RU7 covers Academy SP and both arenas. RU11 retains intermediate frame,
+localization and input qualification.
+
 #### Conversion and drawing boundary
 
 - Keep retail interpretation in the native converter. Use the existing

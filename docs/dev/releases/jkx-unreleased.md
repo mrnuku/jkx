@@ -1,5 +1,10 @@
 # JKX unreleased changes
 
+## Classic menus and loading
+
+- Switch between installed Jedi titles and between single-player and multiplayer from the main menu. Disconnect returns to the corresponding Jedi menu.
+- Outcast single-player shows Kejim’s opening text, level statistics between missions and a screenshot when restoring a save with a preview.
+
 ## Siege and campaign combat
 
 - Academy multiplayer restores Light Flares and the original Video 2 layout. Multiplayer saber jumps respect listener feedback settings. Academy fire and waterfall effects now use their authored timing.

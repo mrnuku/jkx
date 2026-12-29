@@ -10121,3 +10121,37 @@ Both MP preferences were exercised with direct localhost connections in
 the same Vulkan configuration. Each reserved loopback socket received a
 14-byte challenge. Explicit disconnect restored guis/menu/jedi.rui with
 the original MP preference. The probes did not enter a match or time out.
+
+## RU6 Outcast loading
+
+Outcast CG_DrawInformation and CG_LoadBar now run through
+`guis/menu/outcast_loading.rui`. The selection uses the declared title
+or the requested SP map bank when the optional campaign message is absent.
+The Outcast page needs no arena materials. The stock and custom loading
+GUI guards remain in the native session. Academy and both arenas retain
+their existing Classic painter until RU7.
+
+An available full-save preview takes priority over a levelshot. Bespin
+Undercity uses Kejim's shot and other missing shots use unknownmap.
+Only a non-restore Kejim Post start gets INGAME_ALONGTIME. World messages
+use the translated, quoted campaign string when present. The nine 40-unit
+ticks follow native load progress. The session transfers the outgoing
+counters once and resets empty values. The retained page owns the
+CG_MissionCompletion layout and omits the Force and saber columns until
+the corresponding counters exist. Text currently uses retained ProFont.
+
+This supersedes the [RU0 gap](#ru0-outcast-loading-gap). The native
+fixture checks title, mode, preview, fallback and opening decisions.
+The retained gate checks custom document precedence. Native layout probes
+cover 4:3 and 16:9. The 1280x720 Vulkan probe captures the completed
+loading frames on fresh Kejim Post, a controlled post_exit transition
+to Pit and a full Kejim restore. It does not sample every intermediate tick.
+
+At dc79ce0936 the staged Vulkan run ru6_1798512141669351400 showed
+the blue localized opening over the shipped black Kejim shot, all six
+short-form English rows over Pit, and the saved view on Kejim restore.
+The first capture exposed truncation from separate flex boxes. The second
+confirmed inline runs preserve the complete favorite weapon name.
+Cold conversion checked 105 Outcast and 98 Academy catalog outputs.
+The loose and packed probes agreed on 34 VFS origins and cache identities.
+Existing unresolved references elsewhere in the menu audit remain open.
