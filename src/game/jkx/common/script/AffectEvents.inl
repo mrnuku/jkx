@@ -317,6 +317,16 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	if ( !gameLocal.isMultiplayer && gameLocal.world && !idStr::Icmp( field, "SET_END_SCREENDISSOLVE" ) ) {
+		// Record intent before the scripted cut. Capturing at the start
+		// command would already show the incoming camera.
+		const bool arm	 = !idStr::Icmp( value, "arm" );
+		idDict	  &state = gameLocal.world->spawnArgs;
+		state.SetBool( "icarusDissolveArmed", arm );
+		state.SetInt( "icarusDissolveStart", arm ? -1 : gameLocal.time );
+		idThread::ReturnInt( 1 );
+		return;
+	}
 	idStr destination, resolved;
 	if ( !gameLocal.isMultiplayer && !idStr::Icmpn( field, "TAG:", 4 ) ) {
 		// Read the receiver's current parameter before resolving the tag.

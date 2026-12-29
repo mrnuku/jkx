@@ -248,6 +248,7 @@ idPlayerView::Restore
 ==============
 */
 void idPlayerView::Restore( idRestoreGame *savefile ) {
+	dissolve = { };
 	effectFlashes.Clear( );
 	jkx::ClearBladeClash( );
 	ClearShieldHits( );
@@ -316,6 +317,7 @@ idPlayerView::SetPlayerEntity
 ==============
 */
 void idPlayerView::SetPlayerEntity( idPlayer *playerEnt ) {
+	dissolve		= { };
 	pauseSceneValid = false;
 	player = playerEnt;
 
@@ -345,6 +347,7 @@ idPlayerView::ClearEffects
 ==============
 */
 void idPlayerView::ClearEffects() {
+	dissolve	 = { };
 	campaignTint = { };
 	effectFlashes.Clear( );
 	jkx::ClearBladeClash( );
@@ -1864,6 +1867,90 @@ void idPlayerView::DrawPausedScene( idUserInterface *hud, const renderView_t *vi
 	}
 }
 
+// A zero-duration camera cut and SET_END_SCREENDISSOLVE can execute on the
+// same tic. Retain the last presented frame while the outgoing shot is armed.
+bool idPlayerView::PrepareCampaignDissolve( ) {
+	if ( !gameLocal.world || gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
+		dissolve = { };
+		return false;
+	}
+	idDict	  &state = gameLocal.world->spawnArgs;
+	const bool armed = state.GetBool( "icarusDissolveArmed" );
+	const int  start = state.GetInt( "icarusDissolveStart", "-1" );
+	if ( !armed && start < 0 ) {
+		dissolve = { };
+		return false;
+	}
+	if ( !gameLocal.inCinematic || gameLocal.skipCinematic ) {
+		state.Delete( "icarusDissolveArmed" );
+		state.Delete( "icarusDissolveStart" );
+		dissolve = { };
+		return false;
+	}
+	const int width		 = renderSystem->GetScreenWidth( );
+	const int height	 = renderSystem->GetScreenHeight( );
+	const int generation = renderSystem->GetVideoRestartCount( );
+	if ( dissolve.generation != generation || dissolve.width != width || dissolve.height != height ) {
+		dissolve = { };
+	}
+	if ( start >= 0 ) {
+		// RE_ProcessDissolve starts its clock on the first presented frame
+		// so loading the score cannot consume the transition.
+		if ( dissolve.generation < 0 ) {
+			state.Delete( "icarusDissolveStart" );
+		} else if ( dissolve.start != start ) {
+			dissolve.start		= start;
+			dissolve.firstFrame = Sys_Milliseconds( );
+		}
+		return false;
+	}
+	if ( dissolve.generation < 0 && width > 0 && height > 0 ) {
+		idImageOpts options;
+		options.width		 = width;
+		options.height		 = height;
+		options.format		 = FMT_RGBA8;
+		options.numLevels	 = 1;
+		options.isPersistant = true;
+		if ( !renderSystem->CreateImage( "_jkxDissolveImage", &options, TF_NEAREST ) ) {
+			return false;
+		}
+		declManager->FindMaterial( "jkx/dissolveMask" );
+		declManager->FindMaterial( "jkx/dissolveScene" );
+		dissolve.width		= width;
+		dissolve.height		= height;
+		dissolve.generation = generation;
+	}
+	dissolve.start = -1;
+	return dissolve.generation >= 0;
+}
+
+void idPlayerView::DrawCampaignDissolve( bool capture ) {
+	if ( capture ) {
+		renderSystem->CaptureRenderToImage( "_jkxDissolveImage" );
+		return;
+	}
+	if ( dissolve.start < 0 ) {
+		return;
+	}
+	const int percent = ( Sys_Milliseconds( ) - dissolve.firstFrame ) * 100 / 750;
+	if ( percent >= 100 ) {
+		gameLocal.world->spawnArgs.Delete( "icarusDissolveStart" );
+		dissolve = { };
+		return;
+	}
+	// Raven's eDISSOLVE_CIRCULAR_IN iris is square in physical pixels.
+	const float radius	 = dissolve.width * 0.8f * ( 100 - percent ) / 100.0f;
+	const float s		 = dissolve.width / ( 4.0f * radius );
+	const float t		 = dissolve.height / ( 4.0f * radius );
+	const bool	viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	renderSystem->SetColor4( 1, 1, 1, 1 );
+	renderSystem->DrawStretchPic( 0, 0, 640, 480, 0.5f - s, 0.5f - t, 0.5f + s, 0.5f + t,
+								  declManager->FindMaterial( "jkx/dissolveMask" ) );
+	renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 1, 1, 0, declManager->FindMaterial( "jkx/dissolveScene" ) );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
 void idPlayerView::ExplosionEffects( float time, float scale, bool relative ) {
 	if ( jkx::ExplosionShake( gameLocal.GameVariant( ) ) ) {
 		// Raven submits a full duration, native SEG_SHAKE an absolute deadline.
@@ -2084,6 +2171,7 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 		}
 	}
 
+	const bool captureDissolve = !menuPaused && PrepareCampaignDissolve( );
 	if ( g_skipViewEffects.GetBool() ) {
 		if ( menuPaused ) {
 			DrawPausedScene( hud, view, true );
@@ -2122,6 +2210,9 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 	}
 
 	jkxCampaign::Draw( *player );
+	if ( !menuPaused && ( captureDissolve || dissolve.start >= 0 ) ) {
+		DrawCampaignDissolve( captureDissolve );
+	}
 
 	if ( net_clientLagOMeter.GetBool() && gameLocal.isClient && !( gameLocal.GetDemoState() == DEMO_PLAYING && ( gameLocal.IsServerDemoPlaying() || gameLocal.IsTimeDemo() ) ) ) {
 		gameLocal.lagometer.Draw();

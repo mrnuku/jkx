@@ -3433,7 +3433,12 @@ static bool ReadCampaignGonk( const campaignEntity_t &input, mapScriptRunner_t &
 
 static void ReadCampaignInterrogator( const campaignEntity_t &input, mapScriptRunner_t &runner, int &deferred ) {
 	bool found;
-	if ( !input.pointName || input.flags != 0 || !input.hasRunnerOrigin ||
+	// SFB_CINEMATIC is applied by the spawner on the droid, whose
+	// NPC_targetname must remain distinct from the triggerable spawner.
+	if ( !input.pointName || ( input.flags != 0 && input.flags != 32 ) || !input.hasRunnerOrigin ||
+		 ( input.entities.Find( input.index, "NPC_targetname" ) &&
+		   !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
+						sizeof( runner.scriptTargetName ) ) ) ||
 		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) || !found ) {
 		common->Warning( "jkxQ3Convert: deferred unsupported JK2 interrogator %d", input.index );
 		++deferred;
@@ -6786,6 +6791,8 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 	for ( int i = 0; i < campaign.motions.Num( ); ++i ) {
 		const icarusRoffRequest_t &request	= campaign.motions[ i ];
 		idList<flightClip_t>	  *tracks	= NULL;
+		idList<idList<flightClip_t> *> owners;
+		const bool					   own = request.ownerFunction[ 0 ] != '\0';
 		for ( int j = 0; j < campaign.entries.Num( ); ++j ) {
 			mapScriptRunner_t &candidate = campaign.entries[ j ];
 			if ( !work ) {
@@ -6793,6 +6800,22 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 			}
 			--work;
 			const bool actor		= candidate.actorSpawnDef[ 0 ] || candidate.actorKind != MAP_ACTOR_NONE;
+			if ( own ) {
+				if ( actor ) {
+					for ( int k = 0; k < candidate.actorBehaviors.Num( ); ++k ) {
+						if ( !idStr::Icmp( candidate.actorBehaviors[ k ].function, request.ownerFunction ) ) {
+							if ( candidate.scriptedRoffs.Num( ) ) {
+								common->Warning( "jkxQ3Convert: conflicting motion tracks on actor %d",
+												 candidate.sourceEntity );
+								return false;
+							}
+							owners.Append( &candidate.namedRoffs );
+							break;
+						}
+					}
+				}
+				continue;
+			}
 			const bool animatedProp = candidate.placedScenery && candidate.modelFrames;
 			const bool staticBrush	= candidate.staticBrush && candidate.worldBrush;
 			if ( !actor && !animatedProp && !staticBrush && !candidate.scriptedMover && !candidate.campaignBrush &&
@@ -6818,7 +6841,7 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 		}
 		// fx_runner is emitted from the world entities rather than the
 		// script runner list. Bind the track to that same native entity.
-		if ( !tracks ) {
+		if ( !own && !tracks ) {
 			for ( int j = 1; j < entities.Count( ); ++j ) {
 				const uint64_t cost = 2 * uint64_t( entities.Entity( j )->pairCount ) + 1;
 				if ( cost > work ) {
@@ -6849,16 +6872,13 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 				}
 			}
 		}
-		if ( !tracks ) {
-			common->Warning( "jkxQ3Convert: no named motion receiver '%s' for '%s'", request.receiver, request.path );
+		if ( tracks ) {
+			owners.Append( tracks );
+		}
+		const char *receiver = own ? request.ownerFunction : request.receiver;
+		if ( !owners.Num( ) ) {
+			common->Warning( "jkxQ3Convert: no named motion receiver '%s' for '%s'", receiver, request.path );
 			return false;
-		}
-		bool bound = false;
-		for ( int j = 0; j < tracks->Num( ); ++j ) {
-			bound |= !( *tracks )[ j ].name.Icmp( request.path );
-		}
-		if ( bound ) {
-			continue;
 		}
 		const idStr		 member = idStr( "scripts/" ) + request.path + ".rof";
 		assetReference_t source;
@@ -6868,12 +6888,21 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 			 !assets.Read( source, bytes, 20 + ROFF_FLIGHT_LIMIT * 32 + ROFF_NOTE_BYTES ) ||
 			 assets.Diagnostic( ).references + uint64_t( bytes.Num( ) ) > work ||
 			 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip, false, true ) ) {
-			common->Warning( "jkxQ3Convert: invalid motion '%s' on '%s'", member.c_str( ), request.receiver );
+			common->Warning( "jkxQ3Convert: invalid motion '%s' on '%s'", member.c_str( ), receiver );
 			return false;
 		}
 		work -= assets.Diagnostic( ).references + uint64_t( bytes.Num( ) );
 		clip.name = request.path;
-		tracks->Append( clip );
+		for ( int j = 0; j < owners.Num( ); ++j ) {
+			tracks	   = owners[ j ];
+			bool bound = false;
+			for ( int k = 0; k < tracks->Num( ); ++k ) {
+				bound |= !( *tracks )[ k ].name.Icmp( request.path );
+			}
+			if ( !bound ) {
+				tracks->Append( clip );
+			}
+		}
 	}
 	return true;
 }

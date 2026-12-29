@@ -140,6 +140,15 @@ private:
 	bool pauseSceneValid = false;
 	int pauseSceneWidth = 0, pauseSceneHeight = 0, pauseSceneGeneration = -1, pauseSceneTime = -1, pauseSceneFrame = -1;
 	renderView_t pauseSceneView{};
+	bool PrepareCampaignDissolve( );
+	void DrawCampaignDissolve( bool capture );
+
+	struct {
+		int width, height;
+		int generation = -1;
+		int start	   = -1;
+		int firstFrame;
+	} dissolve{ };
 	bool cinematicSkipSceneValid = false;
 	int cinematicSkipStartMsec = 0;
 	void ResetRetainedViewEffects();

@@ -417,7 +417,10 @@ static bool WaitMilliseconds( const icarusView_t &script, const icarusInstructio
 static bool WaitSeconds( const icarusView_t &script, const icarusInstruction_t &instruction, int index,
 						 double &seconds ) {
 	double milliseconds;
-	if ( !WaitMilliseconds( script, instruction, index, milliseconds ) || milliseconds < 0 || milliseconds > 600000 ) {
+	// MOVE trajectories can last much longer than a camera cue. Keep a
+	// fractional bit for ScriptTravelTime's half-millisecond rounding.
+	const int limit = instruction.opcode == ID_MOVE ? ( 1 << 22 ) : 600000;
+	if ( !WaitMilliseconds( script, instruction, index, milliseconds ) || milliseconds < 0 || milliseconds > limit ) {
 		return false;
 	}
 	seconds = milliseconds / 1000;
@@ -592,6 +595,24 @@ static bool StartsWithTimedWait( const icarusView_t &script, int offset ) {
 static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int count, int scope, int offset,
 										   const char *name );
 
+static bool JoinedTaskWait( const icarusView_t &script, int offset, int end, const char *name,
+							icarusInstruction_t &wait ) {
+	icarusMember_t target;
+	return offset < end && script.ReadInstruction( offset, wait ) && wait.opcode == ID_WAIT && wait.flags == 0 &&
+		   wait.memberCount == 1 && script.ReadMember( wait, 0, target ) && target.Text( ) &&
+		   strcmp( name, target.Text( ) ) == 0;
+}
+
+// CTaskManager::Wait polls until the mover's channel completes. NPC
+// navigation and animation loops need the spawn entry's owner lifetime.
+static bool DirectTaskWait( const icarusView_t &script, const scriptBlock_t &task ) {
+	icarusInstruction_t order;
+	double				milliseconds;
+	return script.ReadInstruction( task.begin, order ) && !order.flags && order.nextOffset == task.end &&
+		   ( order.opcode == ID_MOVE || order.opcode == ID_ROTATE ) && order.memberCount > 0 &&
+		   WaitMilliseconds( script, order, order.memberCount - 1, milliseconds ) && milliseconds > 0;
+}
+
 // DO borrows its task on this sequencer, even when the declaration is
 // later in the file. A declaration alone and an AFFECT on another actor
 // cannot put the caller to sleep. Conditional waits still need a guard.
@@ -626,7 +647,10 @@ static bool LoopCanWait( const icarusView_t &script, const scriptBlock_t *blocks
 			if ( op.memberCount == 1 && script.ReadMember( op, 0, name ) && name.Text( ) ) {
 				const scriptBlock_t *child =
 					FindLocalTask( blocks, count, sequence.begin, icarusView_t::MAX_BYTES, name.Text( ) );
-				if ( child && LoopCanWait( script, blocks, count, *child, visited ) ) {
+				icarusInstruction_t wait;
+				if ( child && ( ( JoinedTaskWait( script, offset, sequence.end, name.Text( ), wait ) &&
+								  DirectTaskWait( script, *child ) ) ||
+								LoopCanWait( script, blocks, count, *child, visited ) ) ) {
 					return true;
 				}
 			}
@@ -681,8 +705,8 @@ static void AffectTarget( const scriptBlock_t &block, char ( &target )[ 160 ] ) 
 }
 
 static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &blocks )[ MAX_SCRIPT_BLOCKS ], int &count,
-								 int &end, bool &hasNavGoal, icarusTranslation_t &result, bool actorPatrol,
-								 bool arena ) {
+								 int &end, bool &hasNavGoal, icarusTranslation_t &result, bool actorPatrol, bool arena,
+								 bool *dissolve = NULL ) {
 	int					stack[ MAX_SCRIPT_SCOPES ];
 	int					depth  = 0;
 	int					lastClosed = -1;
@@ -692,6 +716,10 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 		offset = instruction.nextOffset;
 		if ( instruction.opcode == ID_SET ) {
 			icarusMember_t field;
+			if ( dissolve && script.ReadMember( instruction, 0, field ) && field.Text( ) &&
+				 AsciiEqual( field.Text( ), "set_end_screendissolve" ) ) {
+				*dissolve = true;
+			}
 			if ( script.ReadMember( instruction, 0, field ) &&
 				 ( ( field.Text( ) && AsciiEqual( field.Text( ), "set_navgoal" ) ) ||
 				   ( !arena && field.type == ID_GET ) ) ) {
@@ -1338,11 +1366,10 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		return true;
 	}
 	if ( AsciiEqual( field, "set_scale" ) ) {
-		if ( operand.type != TK_FLOAT || operand.length != 4 ) {
+		// Both campaigns and Academy's server read the resolved text via atof.
+		if ( !ActorNumber( operand, value, true ) ) {
 			return false;
 		}
-		const uint32_t bits = ReadU32( operand.data );
-		memcpy( &value, &bits, sizeof( value ) );
 		const float stored = arena ? value * 100.0f : value;
 		if ( !( stored >= -2147483648.0f && stored < 2147483648.0f ) ) {
 			return false;
@@ -1634,11 +1661,9 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		}
 		value = operand.Text( ) ? jkx::ScriptLeanSP( operand.Text( ) ) : 0;
 	} else if ( scalar || AsciiEqual( field, "set_shot_spacing" ) ) {
-		if ( operand.type != TK_FLOAT || operand.length != 4 ) {
+		if ( !ActorNumber( operand, value, AsciiEqual( field, "set_armor" ) ) ) {
 			return false;
 		}
-		const uint32_t bits = ReadU32( operand.data );
-		memcpy( &value, &bits, sizeof( value ) );
 		if ( !( value >= -2147483648.0f && value < 2147483648.0f ) ) {
 			return false;
 		}
@@ -1759,8 +1784,9 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			} else if ( AsciiEqual( text, "bs_advance_fight" ) ) {
 				value = 12;
 			} else if ( !arena && AsciiEqual( field, "set_behavior_state" ) &&
-						AsciiEqual( text, "bs_run_and_shoot" ) ) {
-				// Internal AI state, absent from both SP BSTables. Pass Raven's
+						( AsciiEqual( text, "bs_run_and_shoot" ) || AsciiEqual( text, "bs_patrol" ) ||
+						  AsciiEqual( text, "bs_stand_and_shoot" ) ) ) {
+				// Internal AI names, absent from both SP BSTables. Pass Raven's
 				// failed lookup so Q3_SetBState still drops noclip.
 				value = -1;
 			} else {
@@ -2799,6 +2825,12 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 							 char ( &line )[ 384 ], bool taskBody ) {
 	if ( field == NULL || instruction.memberCount != 2 ) {
 		return false;
+	}
+	if ( AsciiEqual( field, "set_end_screendissolve" ) ) {
+		// Both SP Q3_Set switches dispatch endscreendissolve regardless of the operand.
+		idStr::snPrintf( line, sizeof( line ),
+						 "\towner.jkxSetScriptField( \"SET_END_SCREENDISSOLVE\", \"start\" );\n" );
+		return true;
 	}
 	if ( AsciiEqual( field, "set_closingcredits" ) ) {
 		idStr::snPrintf( line, sizeof( line ), "\tsys.setcvar( \"cg_endcredits\", \"1\" );\n" );
@@ -5358,14 +5390,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			continue;
 		} else if ( instruction.opcode == ID_DO ) {
 			icarusMember_t		name;
-			icarusMember_t		waitName;
 			icarusInstruction_t wait;
 			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, name ) || name.Text( ) == NULL ) {
 				return false;
 			}
-			const bool joined = offset < end && script.ReadInstruction( offset, wait ) && wait.opcode == ID_WAIT &&
-								wait.flags == 0 && wait.memberCount == 1 && script.ReadMember( wait, 0, waitName ) &&
-								waitName.Text( ) != NULL && strcmp( name.Text( ), waitName.Text( ) ) == 0;
+			const bool			 joined = JoinedTaskWait( script, offset, end, name.Text( ), wait );
 			const scriptBlock_t *task = FindLocalTask( blocks, count, begin, icarusView_t::MAX_BYTES, name.Text( ) );
 			if ( !taskBody && !task ) {
 				task = PreviousMotionTask( script, blocks, count, begin, name.Text( ) );
@@ -5447,9 +5476,13 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				// A literal AFFECT binds this track to the receiver, even when
 				// its BSP entity is exported later than the calling script.
 				idList<icarusRoffRequest_t> &requests = *( *runs )[ 0 ].motions;
-				if ( !receiver || receiver->receiverParm || receiver->receiverVariable || !path || instruction.flags ||
-					 path[ 0 ] == '/' || strlen( path ) >= sizeof( icarusRoffRequest_t::path ) ||
-					 strlen( receiver->name ) >= sizeof( icarusRoffRequest_t::receiver ) ||
+				if ( receiver ? receiver->receiverParm || receiver->receiverVariable : !root ) {
+					return false;
+				}
+				const char *alias = receiver ? receiver->name : "";
+				if ( !path || instruction.flags || path[ 0 ] == '/' ||
+					 strlen( path ) >= sizeof( icarusRoffRequest_t::path ) ||
+					 strlen( alias ) >= sizeof( icarusRoffRequest_t::receiver ) ||
 					 strspn( path, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/-" ) !=
 						 strlen( path ) ) {
 					return false;
@@ -5458,7 +5491,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				// independent, but the receiver only needs one clip binding.
 				int slot = 0;
 				for ( ; slot < requests.Num( ); ++slot ) {
-					if ( !idStr::Icmp( requests[ slot ].receiver, receiver->name ) &&
+					if ( !idStr::Icmp( requests[ slot ].receiver, alias ) &&
 						 !idStr::Icmp( requests[ slot ].path, path ) ) {
 						break;
 					}
@@ -5468,7 +5501,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						return false;
 					}
 					icarusRoffRequest_t &request = requests.Alloc( );
-					idStr::Copynz( request.receiver, receiver->name, sizeof( request.receiver ) );
+					request.ownerFunction[ 0 ]	 = '\0';
+					idStr::Copynz( request.receiver, alias, sizeof( request.receiver ) );
 					idStr::Copynz( request.path, path, sizeof( request.path ) );
 				}
 				idStr::snPrintf( line, sizeof( line ),
@@ -6442,7 +6476,24 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	int			  end		 = 0;
 	bool		  hasNavGoal = false;
 	const bool	  arena		 = runs && runs->Num( ) && ( *runs )[ 0 ].arenaUse;
-	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol, arena ) ) {
+	bool		  dissolve	 = false;
+	if ( !CollectScriptBlocks( script, blocks, count, end, hasNavGoal, result, actorPatrol, arena,
+							   arena ? NULL : &dissolve ) ) {
+		// Outcast CSequencer::ParseAffect rejects a numeric receiver before
+		// routing its body. The unmatched block end returns before Prime.
+		// Preserve the diagnostic and the caller's activation, never issue
+		// the enclosed orders on the caller or coerce a number to a name.
+		icarusInstruction_t first;
+		if ( !arena && !script.AcademySource( ) && result.offset == icarusView_t::FIRST_INSTRUCTION &&
+			 script.ReadInstruction( result.offset, first ) && first.opcode == ID_AFFECT && !first.flags &&
+			 ReadSourceParmGet( script, first, TK_FLOAT, 4 ) ) {
+			char rejected[ 384 ];
+			idStr::snPrintf( rejected, sizeof( rejected ),
+							 "void icarus_%s( entity owner ) { sys.warning( \"ICARUS AFFECT expected a string "
+							 "receiver, got FLOAT\" ); }\n",
+							 stem );
+			return ScriptWrite( file, rejected, result );
+		}
 		return false;
 	}
 	for ( int i = 0; i < count; ++i ) {
@@ -6698,13 +6749,17 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 	if ( routed ) {
 		idStr::snPrintf( line, sizeof( line ), "void icarus_routed_%s( entity owner ) {\n", stem );
 		if ( !ScriptWrite( file, line, result ) ||
+			 ( dissolve &&
+			   !ScriptWrite( file, "\towner.jkxSetScriptField( \"SET_END_SCREENDISSOLVE\", \"arm\" );\n", result ) ) ||
 			 !WriteIcarusBody( script, stem, file, result, sound, context, blocks, count,
 							   icarusView_t::FIRST_INSTRUCTION, end, true, false, runs, boundaries, 0, actorPatrol ) ) {
 			return false;
 		}
 	}
 	idStr::snPrintf( line, sizeof( line ), "void icarus_%s( entity owner ) {\n", stem );
-	if ( !ScriptWrite( file, line, result ) ) {
+	if ( !ScriptWrite( file, line, result ) ||
+		 ( dissolve && !routed &&
+		   !ScriptWrite( file, "\towner.jkxSetScriptField( \"SET_END_SCREENDISSOLVE\", \"arm\" );\n", result ) ) ) {
 		return false;
 	}
 	for ( int i = 0; i < routeDraws; ++i ) {

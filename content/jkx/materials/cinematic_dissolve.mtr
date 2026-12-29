@@ -1,0 +1,39 @@
+// Copyright (C) 2026 JKX
+// Use destination alpha for Raven's binary depth mask. Leave RGB intact
+// until the outgoing frame is composited, then restore opaque coverage.
+jkx/dissolveMask
+{
+	sort gui
+	twoSided
+	{
+		maskColor
+		map _white
+	}
+	{
+		blend gl_zero, gl_zero
+		maskColor
+		alphaFunc less
+		alphaTest 0.5
+		nopicmip
+		linear
+		clamp
+		map textures/jkx/gfx/2d/iris_mono_rev
+	}
+}
+
+jkx/dissolveScene
+{
+	sort gui
+	twoSided
+	{
+		blend gl_one_minus_dst_alpha, gl_dst_alpha
+		nopicmip
+		nearest
+		clamp
+		map _jkxDissolveImage
+	}
+	{
+		maskColor
+		map _white
+	}
+}

@@ -265,12 +265,20 @@ public:
 			}
 		}
 		for ( int j = 0; j < unit.motions.Num( ); ++j ) {
-			const auto &motion = unit.motions[ j ];
+			icarusRoffRequest_t motion = unit.motions[ j ];
+			if ( !motion.receiver[ 0 ] ) {
+				// BindActorBehaviors shares a function across actors using the
+				// same BSET program. Bind the clip on every such owner.
+				idStr::snPrintf( motion.ownerFunction, sizeof( motion.ownerFunction ), "%sicarus_%s",
+								 outputNamespace.academy ? "jk3::" : "", stem );
+			}
 			int			k	   = 0;
 			for ( ; k < campaign.motions.Num( ); ++k ) {
 				if ( !idStr::Icmp( campaign.motions[ k ].receiver, motion.receiver ) &&
-					 !idStr::Icmp( campaign.motions[ k ].path, motion.path ) )
+					 !idStr::Icmp( campaign.motions[ k ].ownerFunction, motion.ownerFunction ) &&
+					 !idStr::Icmp( campaign.motions[ k ].path, motion.path ) ) {
 					break;
+				}
 			}
 			if ( k == campaign.motions.Num( ) ) {
 				if ( k >= 64 )

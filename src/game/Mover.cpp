@@ -2000,9 +2000,13 @@ void idMover::Event_LerpMover( const idVec3 &origin, const idVec3 &milliDegrees,
 }
 
 void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, float seconds ) {
+	// Match the converter's MOVE range while leaving rotation-only tics
+	// unchanged. The native parametric end time must fit a signed clock.
+	const float limit = origin ? ( 1 << 22 ) * 0.001f : 600.0f;
 	if ( !gameLocal.world || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ||
 		 ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) || !spawnArgs.GetBool( "scripted_mover" ) ||
-		 !( seconds >= 0.0f && seconds <= 600.0f ) ) {
+		 !( seconds >= 0.0f && seconds <= limit ) ||
+		 gameLocal.time > idMath::INT_MAX - jkx::ScriptTravelTime( seconds ) ) {
 		gameLocal.Warning( "JKX_MOVE_INVALID on '%s' (duration %g)", GetName( ), seconds );
 		idThread::ReturnInt( 0 );
 		return;

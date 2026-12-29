@@ -177,6 +177,8 @@ typedef bool ( *icarusRunLoad_t )( const char *path, idList<unsigned char> &byte
 struct icarusRoffRequest_t {
 	char receiver[ 128 ];
 	char path[ 128 ];
+	// No AFFECT means the calling actor owns the track. Filled at link time.
+	char ownerFunction[ 128 ];
 };
 
 struct icarusBehaviorValue_t {
