@@ -272,6 +272,16 @@ static idWinding *BaseWindingForNode( node_t *node ) {
 
 //============================================================
 
+static void EnsureNodeChildren( node_t *node ) {
+	if ( !node->children[ 0 ] ) {
+		for ( int i = 0; i < 2; ++i ) {
+			node->children[ i ]			  = AllocNode( );
+			node->children[ i ]->parent	  = node;
+			node->children[ i ]->planenum = PLANENUM_LEAF;
+		}
+	}
+}
+
 /*
 ==================
 MakeNodePortal
@@ -280,22 +290,22 @@ create the new portal by taking the full plane winding for the cutting plane
 and clipping it by all of parents of this node
 ==================
 */
-static bool MakeNodePortal( node_t *node ) {
+static bool MakeNodePortal( node_t *node, int *thinPlane = NULL ) {
 	idWinding *w = BaseWindingForNode( node );
 	if ( !w )
 		return false;
 	if ( w->IsTiny( ) ) {
+		if ( thinPlane && *thinPlane == PLANENUM_LEAF ) {
+			const float area = w->GetArea( );
+			if ( area > 0 && std::isfinite( area ) ) {
+				*thinPlane = node->planenum;
+			}
+		}
 		c_tinyportals++;
 		delete w;
 		return false;
 	}
-	if ( !node->children[ 0 ] ) {
-		for ( int i = 0; i < 2; ++i ) {
-			node->children[ i ]			  = AllocNode( );
-			node->children[ i ]->parent	  = node;
-			node->children[ i ]->planenum = PLANENUM_LEAF;
-		}
-	}
+	EnsureNodeChildren( node );
 	uPortal_t *new_portal = AllocPortal( );
 	new_portal->plane	  = dmapGlobals.mapPlanes[ node->planenum ];
 	new_portal->onnode = node;
@@ -429,11 +439,24 @@ void CalcNodeBounds (node_t *node)
 	}
 }
 
-bool SplitLeafPortals( node_t *node, int planenum ) {
-	node->planenum = planenum;
-	if ( !MakeNodePortal( node ) ) {
+bool SplitLeafPortals( node_t *node, const idList<int> &candidates ) {
+	int thinPlane = PLANENUM_LEAF;
+	for ( int i = candidates.Num( ) - 1; i >= 0; --i ) {
+		node->planenum = candidates[ i ];
+		if ( MakeNodePortal( node, &thinPlane ) ) {
+			break;
+		}
 		node->planenum = PLANENUM_LEAF;
-		return false;
+	}
+	if ( node->planenum == PLANENUM_LEAF ) {
+		if ( thinPlane == PLANENUM_LEAF ) {
+			return false;
+		}
+		// A narrow brush tip can cross a much larger air leaf. As in
+		// MakeTreePortals_r, keep the partition even if the opening is
+		// too small to link the two children for flood traversal.
+		node->planenum = thinPlane;
+		EnsureNodeChildren( node );
 	}
 	SplitNodePortals( node );
 	CalcNodeBounds( node->children[ 0 ] );

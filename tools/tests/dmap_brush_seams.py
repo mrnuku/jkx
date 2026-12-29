@@ -89,9 +89,12 @@ def measure_tip(path):
     control = area(1344, 320, -64)
     if room < 0 or control < 0 or room == control:
         raise AssertionError(("Invalid test rooms", room, control))
-    for point in [(320, 320, 64), (320, 320, 1), (160.125, 232, 0.05)]:
+    # The wedge starts at X=160. Its left end above Z=0 is only 0.02973
+    # units tall, too narrow for a flood portal. The plane must still
+    # separate the solid tip from air under the extended slope to its left.
+    for point in [(320, 320, 64), (320, 320, 1), (160.125, 232, 0.05), (152, 232, 0.25)]:
         if area(*point) != room:
-            raise AssertionError(("Air above wedge became solid or disconnected", point))
+            raise AssertionError(("Air around wedge became solid or disconnected", point))
     if area(160.125, 232, 0.01) != -1:
         raise AssertionError("The wedge tip disappeared")
     print("Thin wedge retained, upper room open")

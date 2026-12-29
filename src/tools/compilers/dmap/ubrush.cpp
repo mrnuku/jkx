@@ -517,14 +517,9 @@ static void RefineOpaqueLeaves( node_t *node ) {
 		if ( covered )
 			return;
 	}
-	// Tiny intersections can fail to form a portal. Another side of the
-	// same fragment may still partition the leaf cleanly.
-	int i = candidates.Num( );
-	while ( i > 0 && !SplitLeafPortals( node, candidates[ i - 1 ] ) ) {
-		--i;
-	}
-	if ( !i )
+	if ( !SplitLeafPortals( node, candidates ) ) {
 		return;
+	}
 	node->opaque = false;
 	while ( node->brushlist ) {
 		uBrush_t *part	= node->brushlist;

@@ -35,20 +35,90 @@ If you have questions concerning this license or the applicable additional terms
 
 dmapGlobals_t	dmapGlobals;
 
-static idCVar dmap_tracePoints( "dmap_tracePoints", "", CVAR_TOOL,
-								"Report render leaf ownership for semicolon-separated x y z world points" );
+static idCVar
+	dmap_tracePoints( "dmap_tracePoints", "", CVAR_TOOL,
+					  "Report leaf ownership and surface coverage for semicolon-separated x y z world points" );
+
+// Track geometry by position. Groups merge different brushes, and after
+// optimization there is no one-to-one relationship with the input triangles.
+static void TraceSurfacePoint( const uEntity_t *world, const idVec3 &point, const char *phase ) {
+	common->Printf( "dmap probe %s (%s)\n", phase, point.ToString( 4 ) );
+	if ( !world->areas ) {
+		for ( const primitive_t *prim = world->primitives; prim; prim = prim->next ) {
+			const uBrush_t *brush = prim->brush;
+			if ( !brush || !brush->bounds.Expand( ON_EPSILON ).ContainsPoint( point ) ) {
+				continue;
+			}
+			for ( int i = 0; i < brush->numsides; ++i ) {
+				const side_t  &side	 = brush->sides[ i ];
+				const idPlane &plane = dmapGlobals.mapPlanes[ side.planenum ];
+				if ( !side.winding || idMath::Fabs( plane.Distance( point ) ) > ON_EPSILON ||
+					 !side.winding->PointInside( plane.Normal( ), point, ON_EPSILON ) ) {
+					continue;
+				}
+				const idWinding *hull = side.visibleHull;
+				common->Printf( "  brush %d side=%d plane=%d material=%s winding=%.4f hull=%.4f covered=%d\n",
+								brush->brushnum, i, side.planenum, side.material ? side.material->GetName( ) : "-",
+								side.winding->GetArea( ), hull ? hull->GetArea( ) : 0.0f,
+								hull && hull->PointInside( plane.Normal( ), point, ON_EPSILON ) );
+			}
+		}
+		return;
+	}
+	int hits = 0;
+	for ( int area = 0; area < world->numAreas; ++area ) {
+		for ( const optimizeGroup_t *group = world->areas[ area ].groups; group; group = group->nextGroup ) {
+			const idPlane &plane = dmapGlobals.mapPlanes[ group->planeNum ];
+			if ( idMath::Fabs( plane.Distance( point ) ) > ON_EPSILON ) {
+				continue;
+			}
+			for ( const mapTri_t *tri = group->triList; tri; tri = tri->next ) {
+				const idVec3		 vertices[] = { tri->v[ 0 ].xyz, tri->v[ 1 ].xyz, tri->v[ 2 ].xyz };
+				const idFixedWinding face( vertices, 3 );
+				if ( face.PointInside( plane.Normal( ), point, ON_EPSILON ) ) {
+					common->Printf( "  area=%d plane=%d material=%s triangle=%.4f\n", area, group->planeNum,
+									group->material->GetName( ), face.GetArea( ) );
+					++hits;
+				}
+			}
+		}
+	}
+	common->Printf( "  covering triangles=%d\n", hits );
+}
+
+static bool NextTracePoint( const char *&cursor, idVec3 &point ) {
+	if ( !cursor || !*cursor ) {
+		return false;
+	}
+	if ( sscanf( cursor, "%f %f %f", &point.x, &point.y, &point.z ) != 3 || !std::isfinite( point.x ) ||
+		 !std::isfinite( point.y ) || !std::isfinite( point.z ) ) {
+		common->Warning( "dmap_tracePoints: expected x y z" );
+		return false;
+	}
+	cursor = strchr( cursor, ';' );
+	if ( cursor ) {
+		++cursor;
+	}
+	return true;
+}
+
+static void TraceWorldSurfaces( const uEntity_t *entity, const char *phase ) {
+	if ( dmapGlobals.entityNum != 0 ) {
+		return;
+	}
+	const char *cursor = dmap_tracePoints.GetString( );
+	idVec3		point;
+	while ( NextTracePoint( cursor, point ) ) {
+		TraceSurfacePoint( entity, point, phase );
+	}
+}
 
 // Inspect the raw leaf before pruning merges solid children. Distinguish a
 // brush fragment that marked the leaf opaque from an unreachable air pocket.
 static void TraceWorldPoints( node_t *root, const char *phase ) {
 	const char *cursor = dmap_tracePoints.GetString( );
-	while ( *cursor ) {
-		idVec3 point;
-		if ( sscanf( cursor, "%f %f %f", &point.x, &point.y, &point.z ) != 3 || !std::isfinite( point.x ) ||
-			 !std::isfinite( point.y ) || !std::isfinite( point.z ) ) {
-			common->Warning( "dmap_tracePoints: expected x y z" );
-			return;
-		}
+	idVec3		point;
+	while ( NextTracePoint( cursor, point ) ) {
 		node_t *leaf  = root;
 		int		depth = 0;
 		while ( leaf->planenum != PLANENUM_LEAF ) {
@@ -70,11 +140,6 @@ static void TraceWorldPoints( node_t *root, const char *phase ) {
 			}
 			common->Printf( "  opaque brush %d maximum outside distance %.6f\n", source->brushnum, outside );
 		}
-		cursor = strchr( cursor, ';' );
-		if ( !cursor ) {
-			break;
-		}
-		++cursor;
 	}
 }
 
@@ -144,6 +209,7 @@ bool ProcessModel( uEntity_t *e, bool floodFill ) {
 	// this must be done before creating area portals,
 	// because the visible hull is used as the portal
 	ClipSidesByTree( e );
+	TraceWorldSurfaces( e, "clipped" );
 
 	// determine areas before clipping tris into the
 	// tree, so tris will never cross area boundaries
@@ -153,12 +219,14 @@ bool ProcessModel( uEntity_t *e, bool floodFill ) {
 	// all primitives will now be clipped into this, throwing away
 	// fragments in the solid areas
 	PutPrimitivesInAreas( e );
+	TraceWorldSurfaces( e, "areas" );
 
 	// now build shadow volumes for the lights and split
 	// the optimize lists by the light beam trees
 	// so there won't be unneeded overdraw in the static
 	// case
 	Prelight( e );
+	TraceWorldSurfaces( e, "prelight" );
 
 	// optimizing is a superset of fixing tjunctions
 	if ( !dmapGlobals.noOptimize ) {
@@ -168,7 +236,9 @@ bool ProcessModel( uEntity_t *e, bool floodFill ) {
 	}
 
 	// now fix t junctions across areas
+	TraceWorldSurfaces( e, "optimized" );
 	FixGlobalTjunctions( e );
+	TraceWorldSurfaces( e, "final" );
 
 	return true;
 }

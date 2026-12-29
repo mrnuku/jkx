@@ -368,7 +368,7 @@ bool FloodEntities( tree_t *tree );
 void FillOutside( uEntity_t *e );
 void FloodAreas( uEntity_t *e );
 void MakeTreePortals( tree_t *tree );
-bool SplitLeafPortals( node_t *node, int planenum );
+bool SplitLeafPortals( node_t *node, const idList<int> &candidates );
 void FreePortal( uPortal_t *p );
 
 //=============================================================================
