@@ -147,13 +147,14 @@ def survey(args, work, name, path, info):
         shutil.copyfileobj(source, target)
     options = [] if retained else ["trim-lights", "8", "64", "surface-lights", "group-points"]
     multi = "win_allowMultipleInstances" if sys.platform == "win32" else "sys_allowMultipleInstances"
-    scene = ["survey"] if args.stage or compare else ["--namespace", args.title, "scene"]
+    scene = ["surveyCompile"] if compare else ["survey"] if args.stage else ["--namespace", args.title, "scene"]
     command = ["+set", multi, "1", "+set", "logFile", "1", "+set", "in_mouse", "0", "+set", "s_noSound", "1",
                "+set", "r_screen", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
                "+set", "r_windowHeight", "720",
                "+jkxQ3Convert", "--title", args.title, *scene, str(bsp), "0", stem,
-               str(args.base.resolve()), *options, "brush-world",
-               "+dmap", "savePath", "shadowOpt", "1", "noAAS", f"maps/{args.title}/{stem}"]
+               str(args.base.resolve()), *options, "brush-world"]
+    if not compare:
+        command.extend(["+dmap", "savePath", "shadowOpt", "1", "noAAS", f"maps/{args.title}/{stem}"])
     started = time.monotonic()
     failure = None
     try:
@@ -169,6 +170,9 @@ def survey(args, work, name, path, info):
     row = dict(title=args.title, name=name, stem=stem, lighting="grouped" if options else "retail", archive=path.name, crc=f"{info.CRC:08x}",
                result=result, files=files, log=str(log), failure=failure, warnings=warnings[-8:],
                seconds=round(time.monotonic() - started, 1))
+    if compare and f"compiled survey input maps/{args.title}/{stem}.map from fs_savepath" not in text:
+        if result in ("sealed", "leak"):
+            result = row["result"] = "unverified compiler input"
     if compare and result == "sealed":
         row["comparison"] = jkx_map_compare.compare(installed / (name + ".map"), out / (name + ".map"))
     receipt = work / (name + ".json")

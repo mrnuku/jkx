@@ -19557,7 +19557,7 @@ static void DispatchConversion( const idCmdArgs &args ) {
 			}
 			rest.AppendArg( args.Argv( i ) );
 		}
-		if ( !idStr::Cmp( rest.Argv( 1 ), "survey" ) ) {
+		if ( !idStr::Cmp( rest.Argv( 1 ), "survey" ) || !idStr::Cmp( rest.Argv( 1 ), "surveyCompile" ) ) {
 			if ( !SurveyScene( rest, title ) ) {
 				common->Warning( "jkxQ3Convert: survey export failed for %s", rest.Argv( 4 ) );
 			}

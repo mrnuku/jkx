@@ -251,9 +251,13 @@ profile and cache. The command writes logs and receipts under
 `.install/map-survey/<run>/` and returns a failing status if any map fails.
 Keep installed files in place throughout startup. Concurrent clients enumerate
 the same declarations. The survey overlay hides the destination from the
-converter while preserving access to its own writes. A successful dmap alone
-cannot establish a fresh export because the installed map is still visible.
-Require the new map in the profile and a successful converter log.
+converter while preserving access to its own writes. In ordinary filesystem
+searches the installed map outranks the profile. For comparisons the native
+`surveyCompile` command therefore runs dmap inside a second, read-only
+overlay. It opens the profile map explicitly and supplies generated inputs
+from the export transaction while compiler outputs go to the profile.
+Require the compiler input receipt, a fresh map and a successful converter
+log. A standalone `dmap savePath` only selects the output location.
 
 The receipt compares source, render and collision hashes, brush planes, patch
 control points, primitive definitions, entity keys, areas and portals.

@@ -70,6 +70,41 @@ public:
 	}
 };
 
+// An installed loose map outranks fs_savepath in ordinary engine searches.
+// Keep dmap on the same transaction as the export, including its material
+// inputs. Compiler writes still go to the isolated profile.
+class surveyInput_t : public idFileOverlay {
+	sceneStore_t &store;
+	const idStr	 &map;
+
+public:
+	bool opened = false;
+
+	surveyInput_t( sceneStore_t &source, const idStr &name ) : store( source ), map( name ) {
+	}
+
+	bool Read( const char *path, idFile *&file ) override {
+		if ( !idStr::Icmp( path, map ) ) {
+			file   = fileSystem->OpenExplicitFileRead( fileSystem->RelativePathToOSPath( map, "fs_savepath" ) );
+			opened = file != NULL;
+			return true;
+		}
+		return store.sceneStore_t::Read( path, file );
+	}
+
+	bool Write( const char *, idFile *& ) override {
+		return false;
+	}
+
+	bool Promote( const char *, const char *, bool & ) override {
+		return false;
+	}
+
+	bool Remove( const char *, bool & ) override {
+		return false;
+	}
+};
+
 // Dmap reads a disposable scene in an isolated profile. Capture the ordinary
 // exporter transactions in one spool, then close each loose output once.
 // The installer and standalone scene command retain their durable commits.
@@ -118,5 +153,24 @@ static bool SurveyScene( const idCmdArgs &args, const char *title ) {
 		}
 	}
 	common->Printf( "jkxQ3Convert: staged %d loose survey outputs for %s\n", paths.Num( ), map.c_str( ) );
+	if ( !idStr::Cmp( args.Argv( 1 ), "surveyCompile" ) ) {
+		surveyInput_t	   inputs( store, map );
+		idFileOverlayScope scope( inputs );
+		for ( int i = 0; i < paths.Num( ); ++i ) {
+			if ( idStr::CheckExtension( paths[ i ], ".mtr" ) )
+				declManager->ReloadFile( paths[ i ], true );
+		}
+		idCmdArgs compile;
+		compile.AppendArg( "dmap" );
+		compile.AppendArg( "savePath" );
+		compile.AppendArg( "shadowOpt" );
+		compile.AppendArg( "1" );
+		compile.AppendArg( "noAAS" );
+		compile.AppendArg( map );
+		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, compile );
+		if ( !inputs.opened )
+			return false;
+		common->Printf( "jkxQ3Convert: compiled survey input %s from fs_savepath\n", map.c_str( ) );
+	}
 	return true;
 }
