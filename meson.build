@@ -316,6 +316,23 @@ if build_engine or get_option('build_native_tests')
   ).get_variable('zlib_ng_dep')
 endif
 
+# Offline audit of native map exports. No engine, game assets or renderer at build time.
+if build_engine
+  validator_support = meson.project_source_root() / 'src/tools/q3converter/MapValidatorSupport.h'
+  validator_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + validator_support] : ['-include', validator_support]
+  executable('mapvalidator',
+    files('src/tools/q3converter/MapValidator.cpp', 'src/tools/q3converter/MapCoverage.cpp',
+          'src/tools/q3converter/MapOwnership.cpp', 'src/tools/q3converter/Q3Bsp.cpp'),
+    include_directories: root_include_dir, cpp_args: validator_args,
+    build_by_default: false, install: false)
+  if get_option('build_native_tests')
+    coverage_test = executable('mapvalidator-test',
+      files('tools/tests/native/MapCoverageTest.cpp', 'src/tools/q3converter/MapCoverage.cpp'),
+      include_directories: root_include_dir, cpp_args: validator_args, install: false)
+    test('mapvalidator-coverage', coverage_test, suite: 'q3-converter')
+  endif
+endif
+
 if get_option('build_native_tests')
   warning_summary_test = executable('openq4-warning-summary-test',
     files('tools/tests/native/WarningSummaryTest.cpp'),
