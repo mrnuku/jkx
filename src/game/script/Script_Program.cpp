@@ -2418,8 +2418,11 @@ idProgram::CompileFile
 
 bool idProgram::CompileFile( const char *filename, bool fatal ) {
 	if ( idStr::CheckExtension( filename, ".script" ) &&
-		 ( !idStr::Icmpn( filename, "scripts/jk3/", 12 ) || !idStr::Icmpn( filename, "scripts/jk2/", 12 ) ) ) {
-		return CompileBehaviorFile( *this, filename, fatal );
+		 ( !idStr::IcmpnPath( filename, "scripts/jk3/", 12 ) || !idStr::IcmpnPath( filename, "scripts/jk2/", 12 ) ) ) {
+		// Windows saves record the compiler's backslash-separated filename.
+		idStr path = filename;
+		path.BackSlashesToSlashes( );
+		return CompileBehaviorFile( *this, path, fatal );
 	}
 	char *src;
 	bool result;
