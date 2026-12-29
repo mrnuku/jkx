@@ -69,6 +69,11 @@ static void WritePickupActivation( mapWriter_t &out, const mapScriptRunner_t &ru
 }
 
 static void WritePickupOrigin( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	// Preserve the zero origin of inventory entities without a world placement.
+	if ( mapWriter_t::ZeroOrigin( runner.origin ) ) {
+		out.VectorKey( "origin", runner.origin );
+		return;
+	}
 	// FinishSpawningItem raises the item before tracing to the floor.
 	const float origin[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] + 1.0f };
 	out.VectorKey( "origin", origin );

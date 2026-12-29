@@ -152,7 +152,20 @@ public:
 		return Text( text );
 	}
 
+	static bool ZeroOrigin( const float *values ) {
+		return values[ 0 ] == 0 && values[ 1 ] == 0 && values[ 2 ] == 0;
+	}
+
 	void VectorKey( const char *key, const float *values ) {
+		// SoF2Map ignores the zero vector when flooding, even for an explicit
+		// origin key.
+		if ( !idStr::Cmp( key, "origin" ) && ZeroOrigin( values ) ) {
+			Text( "\"noFlood\" \"1\"\n" );
+		}
+		RawVectorKey( key, values );
+	}
+
+	void RawVectorKey( const char *key, const float *values ) {
 		Text( "\"" );
 		Text( key );
 		Text( "\" \"" );
@@ -1611,7 +1624,7 @@ static bool WriteSurfaceFlares( mapWriter_t &out, const mapSettings_t &settings,
 		WriteSurfaceLightIdentity( out, light );
 		out.Text( "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"noshadows\" \"1\"\n"
 				  "\"noFlood\" \"1\"\n\"lightGridBakeExclude\" \"1\"\n" );
-		out.VectorKey( "origin", center );
+		out.RawVectorKey( "origin", center );
 		out.Text( "{\npatchDef3\n{\n\"" );
 		out.Text( settings.surfaceLightPrefix );
 		out.Text( "/" );
@@ -6716,7 +6729,9 @@ static bool WriteMapEnvironment( mapWriter_t &out, const mapSettings_t &settings
 		out.Text( "\"\n\"parallel\" \"1\"\n\"texture\" \"" );
 		out.Text( skyFill ? settings.surfaceLightPrefix : settings.materialPrefix );
 		out.Text( skyFill ? "/surface_light_sky\"\n" : "/sun\"\n" );
-		out.VectorKey( "origin", sun.origin );
+		// Parallel light bounds need not be centered in playable space.
+		out.Text( "\"noFlood\" \"1\"\n" );
+		out.RawVectorKey( "origin", sun.origin );
 		out.VectorKey( "light_radius", sun.radius );
 		out.VectorKey( "light_center", sun.direction );
 		out.VectorKey( "_color", sun.color );
@@ -6730,10 +6745,8 @@ static bool WriteMapEnvironment( mapWriter_t &out, const mapSettings_t &settings
 		out.Text( settings.materialPrefix );
 		out.Text( "/ambient\"\n\"noshadows\" \"1\"\n\"nospecular\" \"1\"\n" );
 		// This volume represents world illumination. Its bounds center is not a map occupant.
-		if ( settings.academyScene ) {
-			out.Text( "\"noFlood\" \"1\"\n" );
-		}
-		out.VectorKey( "origin", settings.ambient->origin );
+		out.Text( "\"noFlood\" \"1\"\n" );
+		out.RawVectorKey( "origin", settings.ambient->origin );
 		out.VectorKey( "light_radius", settings.ambient->radius );
 		out.VectorKey( "_color", settings.ambient->color );
 		out.Text( "}\n" );
@@ -6868,14 +6881,9 @@ static bool WritePlayerStarts( mapWriter_t &out, const mapSettings_t &settings, 
 			out.Text( "\"\n\"source_targetname\" \"" );
 			out.Text( start.spawnGroup );
 		}
-		out.Text( "\"\n\"origin\" \"" );
-		for ( int axis = 0; axis < 3; ++axis ) {
-			if ( axis != 0 ) {
-				out.Text( " " );
-			}
-			out.Scalar( start.origin[ axis ] );
-		}
-		out.Text( "\"\n\"rotation\" \"" );
+		out.Text( "\"\n" );
+		out.VectorKey( "origin", start.origin );
+		out.Text( "\"rotation\" \"" );
 		for ( int axis = 0; axis < 9; ++axis ) {
 			if ( axis != 0 ) {
 				out.Text( " " );

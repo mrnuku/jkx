@@ -570,7 +570,8 @@ static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, co
 		}
 		entities += va( "{\n\"classname\" \"func_static\"\n\"name\" \"baked_md3_%d\"\n\"model\" \"%s\"\n", i,
 						fit.native.c_str( ) );
-		entities += "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n";
+		// A pivot recovered from baked triangles can lie outside the playable hull.
+		entities += "\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n\"noFlood\" \"1\"\n";
 		entities += va( "\"origin\" \"%.9g %.9g %.9g\"\n\"rotation\" \"", fit.origin.x, fit.origin.y, fit.origin.z );
 		for ( int j = 0; j < 3; ++j ) {
 			entities +=
