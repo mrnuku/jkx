@@ -69,7 +69,8 @@ ENGINE_SOURCE_GLOBS = [
     "renderer/OpenGL/*.cpp",
     "tools/compilers/aas/*.cpp",
     "tools/compilers/dmap/*.cpp",
-    "tools/q3converter/*.cpp",
+    # MapValidator and its coverage readers belong to the standalone tool.
+    "tools/q3converter/Q3*.cpp",
     "tools/leveleditor/*.cpp",
     "sound/*.cpp",
     "sound/OpenAL/*.cpp",
