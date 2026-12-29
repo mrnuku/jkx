@@ -36,13 +36,24 @@ def evaluate(expr, value):
         return value
     if "state" in expr:
         return value[expr["state"]]
-    ops = {"==": operator.eq, "/": operator.truediv, "<": operator.lt, "!": operator.not_, "&&": operator.and_, "!=": operator.ne, ">=": operator.ge,
+    ops = {"min": min, "==": operator.eq, "/": operator.truediv, "<": operator.lt, "!": operator.not_, "&&": operator.and_, "!=": operator.ne, ">=": operator.ge,
            "-": operator.sub, "+": operator.add, "*": operator.mul, ">": operator.gt, "floor": math.floor,
            "select": lambda test, a, b: a if test else b, "clamp": lambda v, lo, hi: min(hi, max(lo, v))}
     return ops[expr["op"]](*(evaluate(arg, value) for arg in expr["args"]))
 
 
 class MatchPanels(unittest.TestCase):
+    def test_rank_gap_clears_network_graph(self):
+        fields = {b["id"]: b["value"] for b in status_standings.document()["bindings"]}
+        for scale in (.5, 1, 1.5, 2):
+            state = {"hud.scale": scale, "gapScale": scale, "graph": False}
+            top = evaluate(fields["gapRow.top"], state)
+            self.assertAlmostEqual(top, 1.5 * (480 - 107.5 * scale))
+            state["graph"] = True
+            raised = evaluate(fields["gapRow.top"], state)
+            self.assertLessEqual(raised, top)
+            self.assertLess(raised + 1.5 * (15 * scale + 1), 336 * 1.5)
+
     def test_localized_cell_sizes(self):
         # A long status fits its own cell without shrinking the next score.
         fields = {b["id"]: b["value"] for b in status_scores.document()["bindings"]}
@@ -86,15 +97,47 @@ class MatchPanels(unittest.TestCase):
                 second = evaluate(fields[kind + "1Row.top"], state)
                 self.assertAlmostEqual(second - first, 1.5 * 16 * scale)
 
-    def test_flag_and_damage_layers(self):
+    def test_flag_layers(self):
         fields = {b["id"]: b["value"] for b in status_team.document()["bindings"]}
         for key in ("held", "lost"):
             self.assertEqual(evaluate(fields[key + ".show"], {key: ""}), "none")
             self.assertEqual(evaluate(fields[key + ".show"], {key: "flag"}), "block")
-        fields = {b["id"]: b["value"] for b in status_damage.document()["bindings"]}
-        for damage, rgb in enumerate(((0, 1, 0), (1, 1, 0), (1, 0, 0), (.25, .25, .25))):
-            state = {"target.frontDamage": damage, "target.alpha": .6}
-            self.assertEqual([evaluate(x, state) for x in fields["target-icon_front.tint"]], [*rgb, .6])
+
+    def test_mounted_damage_panels(self):
+        page = status_damage.document()
+        fields = {b["id"]: b["value"] for b in page["bindings"]}
+        panels = page["root"]["children"]
+        self.assertEqual([node["id"] for node in panels], ["pilot", "target"])
+        for visible, display in ((True, "block"), (False, "none")):
+            self.assertEqual(evaluate(fields["target.show"], {"targetVisible": visible}), display)
+        # CG_DrawVehicleDamageHUD passes the actual shield ratio for the
+        # pilot and replicated tenths for the target. Only hull pieces fade.
+        for panel, left, recovery, shield, alpha in (("pilot", 5, 0, 333 / 700, 1), ("target", 535, .75, .4, .25)):
+            with self.subTest(panel=panel):
+                group = next(node for node in panels if node["id"] == panel)
+                bounds = group["properties"]
+                for prop, value, extent in (("left", left, 640), ("top", 378, 480),
+                                            ("width", 100, 640), ("height", 100, 480)):
+                    self.assertEqual(bounds[prop], ui.length(value * 100 / extent, "%"))
+                parts = ("front", "back", "left", "right")
+                layers = ["dmgIndicBackground", "dmgIndicFrame", "dmgIndicShield", *("icon_" + p for p in parts)]
+                self.assertEqual([node["id"] for node in group["children"]], [panel + "-" + k for k in layers])
+                state = {panel + ".recovery": recovery, panel + ".shields": shield, panel + ".alpha": alpha}
+                for layer in layers:
+                    name = panel + "-" + layer
+                    # Switching target rigs must clear each optional material independently.
+                    for image, display in (("q4-decl/jk3/" + layer, "block"), ("", "none")):
+                        binding = {panel + ".veh_" + layer: image}
+                        self.assertEqual(evaluate(fields[name + ".show"], binding), display)
+                        self.assertEqual(evaluate(fields[name + ".graphic"], binding), image)
+                for layer, rgba in (("dmgIndicBackground", [1, recovery, recovery, 1]),
+                                    ("dmgIndicFrame", [1, 1, 1, 1]), ("dmgIndicShield", [0, .613, .097, shield])):
+                    self.assertEqual([evaluate(x, state) for x in fields[panel + "-" + layer + ".tint"]], rgba)
+                for part in parts:
+                    for damage, rgb in enumerate(((0, 1, 0), (1, 1, 0), (1, 0, 0), (.25, .25, .25))):
+                        state[panel + "." + part + "Damage"] = damage
+                        tint = fields[panel + "-icon_" + part + ".tint"]
+                        self.assertEqual([evaluate(x, state) for x in tint], [*rgb, alpha])
 
     def test_duel_health(self):
         bindings = {b["id"]: b["value"] for b in status_duel.document()["bindings"]}

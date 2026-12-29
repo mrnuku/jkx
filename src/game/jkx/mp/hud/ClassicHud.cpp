@@ -610,6 +610,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	}
 	idUserInterface *standings = jkx::StatusDocument( jkx::STATUS_STANDINGS );
 	if ( standings ) {
+		standings->SetStateBool( "graph", graph );
 		standings->SetStateInt( "clockruns", 0 );
 		standings->SetStateInt( "gapruns", 0 );
 		for ( const char *field : { "carrier", "flag", "rank", "score" } )

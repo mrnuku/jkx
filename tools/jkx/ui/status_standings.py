@@ -23,7 +23,12 @@ def document():
         top = S(doc.number(f"rankTop{i}"))
         for field, center, width in (("carrier", 490, 90), ("flag", 585, 90), ("rank", 530, 120), ("score", 612, 44)):
             layers.append(_row(doc, f"{field}{i}", center, top, width))
-    layers.append(_row(doc, "gap", 586, op("-", 480, op("*", 100, scale)), 103))
+    # The optional lagometer starts at 336 regardless of the scaled score dial.
+    # Leave space for the label's lower half and its drop shadow above both.
+    gap = op("-", 480, op("*", 100, scale))
+    ceiling = op("-", 332, op("*", 7.5, S(doc.number("gapScale", 1))))
+    gap = sel(S(doc.boolean("graph")), op("min", gap, ceiling), gap)
+    layers.append(_row(doc, "gap", 586, gap, 103))
     return doc.build(ui.group("standings", ui.FULL, layers))
 
 
