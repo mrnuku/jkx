@@ -600,7 +600,9 @@ static void WriteNode_r( node_t *node, idFile *output ) {
 	plane = &dmapGlobals.mapPlanes[node->planenum];
 
 	output->WriteFloatString( "/* node %i */ ", node->nodeNumber );
-	Write1DMatrix( output, 4, plane->ToFloatPtr( ) );
+	// Vertex rounding can move a partition several units far from the
+	// origin. Keep the plane used to split the geometry for area queries.
+	output->WriteFloatString( "( %f %f %f %f ) ", ( *plane )[ 0 ], ( *plane )[ 1 ], ( *plane )[ 2 ], ( *plane )[ 3 ] );
 	output->WriteFloatString( "%i %i\n", child[ 0 ], child[ 1 ] );
 
 	if ( child[0] > 0 ) {
