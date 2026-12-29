@@ -47,6 +47,30 @@ All 61 scripted BSPs sealed in the `ilink` survey without lighting bakes.
 The I5 focused source review validated 14,007 targets in 3,346 mappings
 at revision 820. Keep the I4 load results separate from mission completion.
 
+I4 and I5 qualification through `d85f095fa4` used the loose development
+install and an isolated profile. All 61 maps entered play on Windows
+Vulkan (25 JK2SP, 34 JK3SP, two JK3MP). The initial pass reached 58.
+The linked script globals exceeded the previous 589,824-byte pool in
+Cairn Bay (605,368 bytes) and T2 Wedge (597,948 bytes). Yavin Trial
+required a valid empty conditional branch. With the 786,432-byte pool
+and corrected parser, those three passed first and the other 58 passed
+on the same build. The staged and linked JKX modules matched SHA-256
+`2C4FFFC615A7C0815E6E6D79C85DDCEAFF125FEC5CBD5087939C1F3D77A41EA6`.
+Native material, BSP and Raven text fixtures and 15 archive checks passed.
+This covers script compilation and post-load execution. No new lighting
+bakes or navigation builds were part of the survey.
+
+Map scripts and late assignments both execute through Q4's idProgram.
+The converter generates role-specific source in memory from the winning
+PK3 inventory. Scene linking emits a map script. If a runtime assignment
+names an unlinked behavior, FindBehaviorProgram requests the validated
+title-specific IBI. CompileBehaviorFile translates it to Q4 source and
+calls CompileText on the authority. Subsequent requests reuse that
+function. Restore rebuilds the same private names in filename order.
+The exported late library contains bytecode, not serialized idProgram
+state. See the [dependency review](../jkx-mission-source-inventory.md#pk3-campaign-and-scene-linkage)
+for absent retail inputs and the 16 additional deferred owners.
+
 ## Retail map export campaign
 
 E0–E5 completed on Windows with the [integrated export results](../jkx-map-survey.md#integrated-loose-export).

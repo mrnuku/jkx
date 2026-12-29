@@ -356,7 +356,7 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 ## JKX rebuild from the upstream baseline
 
 The [retail map export campaign](roadmap/jkx.md#retail-map-export-campaign) passed strict conversion and sealing on all 102 BSPs. Gameplay qualification remains separate.
-The [ICARUS campaign](roadmap/jkx.md#icarus-campaign) tracks archive conversion, scene binding and scripted map loads for both titles.
+The [ICARUS campaign](roadmap/jkx.md#icarus-campaign) verified 61 scripted map loads on Vulkan. Missing inputs and deferred callback owners remain documented separately.
 
 Qualify runtime title selection and Yavin alongside Outcast using the [single-player evidence](jkx-sp-sourcemap.md). The opening and all three authored cinematic skips reach Rosh in Yavin1b. Native navigation and both tree strikes run. Keep companion crossings open.
 
