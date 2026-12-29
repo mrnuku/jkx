@@ -66,6 +66,19 @@ inside a solid source brush is suppressed. Reports require one square unit
 of missing area and a fragment radius of at least 0.125 units. These checks
 can miss thin gaps and areas incorrectly classified entirely solid.
 
+Single-area maps normally omit the PROC tree. Raven clusters can include
+space that dmap filled, so check large groups of findings against a diagnostic
+compile before changing geometry. In an isolated profile, run for example
+`dmap savePath validationNodes noAAS shadowOpt 1 jk2/pit`. This retains the
+pruned solid boundaries after the model section. Keep these diagnostic files
+out of the playable stage. Pass `--proc-root <profile>/jkx/maps` to audit a
+batch against the staged exports. Every selected map must have its PROC under
+that root. Compare the model sections independently when testing older builds.
+
+On the initial survey Pit and Academy Duel2 retained identical model sections.
+Using compiled leaves reduced their inspect counts from 116 to zero and from
+7,750 to seven respectively. This only explains the samples inside solid space.
+
 With native tests enabled, build and run `mapvalidator-test`. For a known
 before/after check use Yavin1b surface/triangle pairs 852/9 (terrain),
 596/3 (bridge) and 961/0 (lake). The old export reports all three, the lake

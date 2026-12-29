@@ -637,7 +637,9 @@ static void WriteOutputNodes( node_t *node ) {
 	procFile->WriteFloatString( "/* a child number of 0 is an opaque, solid area */\n" );
 	procFile->WriteFloatString( "/* negative child numbers are areas: (-1-child) */\n" );
 
-	WriteNode_r( node );
+	if ( numNodes > 0 ) {
+		WriteNode_r( node );
+	}
 
 	procFile->WriteFloatString( "}\n\n" );
 }
@@ -698,12 +700,15 @@ static void WriteOutputEntity( int entityNum ) {
 		WriteOutputSurfaces( entityNum, i );
 	}
 
-	// we will completely skip the portals and nodes if it is a single area
+	// Single-area runtime maps need no portals or nodes. Surface audits
+	// still need the boundary between the flooded area and solid leaves.
 	if ( entityNum == 0 && e->numAreas > 1 ) {
 		// output the area portals
 		WriteOutputPortals( e );
 
 		// output the nodes
+		WriteOutputNodes( e->tree->headnode );
+	} else if ( entityNum == 0 && e->numAreas == 1 && dmapGlobals.validationNodes ) {
 		WriteOutputNodes( e->tree->headnode );
 	}
 }

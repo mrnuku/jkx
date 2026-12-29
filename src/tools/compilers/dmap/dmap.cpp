@@ -345,6 +345,7 @@ void DmapHelp( void ) {
 		"noCM              = don't create collision map\n"
 		"noAAS             = don't create AAS files\n"
 		"savePath          = write text compiler output only under fs_savepath (full maps only)\n"
+		"validationNodes   = include single-area nodes for surface audits (requires savePath)\n"
 
 	);
 }
@@ -372,6 +373,7 @@ void ResetDmapGlobals( void ) {
 	dmapGlobals.noTJunc = false;
 	dmapGlobals.nomerge = false;
 	dmapGlobals.noFlood = false;
+	dmapGlobals.validationNodes = false;
 	dmapGlobals.noClipSides = false;
 	dmapGlobals.noLightCarve = false;
 	dmapGlobals.noShadow = false;
@@ -474,6 +476,8 @@ void Dmap( const idCmdArgs &args ) {
 			common->Printf( "noCM = true\n" );
 		} else if ( !idStr::Icmp( s, "savePath" ) ) {
 			savePath = true;
+		} else if ( !idStr::Icmp( s, "validationNodes" ) ) {
+			dmapGlobals.validationNodes = true;
 		} else if ( !idStr::Icmp( s, "noAAS" ) ) {
 			noAAS = true;
 			common->Printf( "noAAS = true\n" );
@@ -492,6 +496,10 @@ void Dmap( const idCmdArgs &args ) {
 
 	if ( savePath && ( i != args.Argc( ) - 1 || cvarSystem->GetCVarBool( "com_BinaryWrite" ) ) ) {
 		common->Warning( "dmap savePath requires one map and text compiler output (com_BinaryWrite 0)" );
+		return;
+	}
+	if ( dmapGlobals.validationNodes && !savePath ) {
+		common->Warning( "dmap validationNodes requires savePath" );
 		return;
 	}
 	const dmapWriteScope_t outputScope( savePath );

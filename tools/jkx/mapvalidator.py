@@ -78,7 +78,7 @@ def staged_extras(jobs, bases):
 def audit(args, name, job):
     parent, (archive, member) = job
     export = args.map_file or STAGE / "maps" / (name + ".map")
-    compiled = args.proc_file or STAGE / "maps" / (name + ".proc")
+    compiled = args.proc_file or args.proc_root / (name + ".proc")
     receipt = args.receipt or STAGE / "reports" / (parent + ".surfaces.tsv")
     group = "retail" if name == parent else "derived"
     report = args.output / group / (name + ".tsv")
@@ -191,7 +191,10 @@ def main():
     parser.add_argument("--jobs", type=int, default=2, choices=range(1, 5))
     parser.add_argument("--timeout", type=int, default=300, help="Seconds per native audit")
     parser.add_argument("--map-file", type=Path, help="Replay a single earlier map export")
-    parser.add_argument("--proc-file", type=Path, help="Replay an earlier compiler result")
+    proc = parser.add_mutually_exclusive_group()
+    proc.add_argument("--proc-file", type=Path, help="Replay an earlier compiler result")
+    proc.add_argument("--proc-root", type=Path, default=STAGE / "maps",
+                      help="Read all compiled inputs from this maps directory, without staged fallback")
     parser.add_argument("--receipt", type=Path, help="Override the staged surface receipt for one replay")
     parser.add_argument("maps", nargs="*", help="Catalog IDs such as jk3/yavin1b, default all selected titles")
     args = parser.parse_args()
@@ -224,11 +227,12 @@ def main():
     if not args.maps and "jk3/yavin_relief" in skipped:
         name = "jk3/yavin_relief"
         room = STAGE / "maps" / name
-        result = subprocess.run([args.validator, "--materials", room.with_suffix(".map"), room.with_suffix(".proc")],
+        result = subprocess.run([args.validator, "--materials", room.with_suffix(".map"), args.proc_root / (name + ".proc")],
                                 capture_output=True, text=True, errors="replace", timeout=args.timeout)
         materials_only[name] = dict(details=(result.stdout + result.stderr).strip(), status=result.returncode)
         del skipped[name]
-    summary = dict(totals=totals, maps=rows, skipped=skipped if not args.maps else {}, materials_only=materials_only)
+    summary = dict(totals=totals, maps=rows, skipped=skipped if not args.maps else {}, materials_only=materials_only,
+                   compiled=str((args.proc_file or args.proc_root).resolve()))
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     write_report(args.output, summary)
     return int(any("error" in row for row in rows) or any(r["status"] for r in materials_only.values()))

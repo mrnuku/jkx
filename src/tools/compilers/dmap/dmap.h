@@ -272,6 +272,7 @@ typedef struct {
 	bool	noTJunc;
 	bool	nomerge;
 	bool	noFlood;
+	bool	validationNodes;	// retain solid boundaries in single-area diagnostic output
 	bool	noClipSides;		// don't cut sides by solid leafs, use the entire thing
 	bool	noLightCarve;		// extra triangle subdivision by light frustums
 	shadowOptLevel_t	shadowOptLevel;
