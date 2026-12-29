@@ -489,7 +489,7 @@ and a packed source-grid writer remain open.
   Windows Release selected the JKX DLL and reached player spawn on both Kejim
   structural scenes. Normal gameplay and mod-content packaging remain open.
   See [mod evidence](jkx-mod-separation.md).
-- [ ] **JKX-R05 - P1, incremental port rebuild.** [Retained Jedi interface RU0–RU11](roadmap/jkx.md#retained-jedi-interface-campaign) active, RU8 implemented, RU9 next. [Gameplay cleanup CL0–CL11](roadmap/jkx.md#gameplay-cleanup-campaign) reviewed with an open restart failure. L0–L7, XL0 and U0–U7 complete. [XC11 stopped](roadmap/jkx.md#completion-campaign) after grouped qualification. Retain the 60% review per variant. [Q0–Q9](roadmap/jkx.md#q9-release-qualification) passed the Windows SP gate.
+- [ ] **JKX-R05 - P1, incremental port rebuild.** [Retained Jedi interface RU0–RU11](roadmap/jkx.md#retained-jedi-interface-campaign) active, RU9 in progress. [Gameplay cleanup CL0–CL11](roadmap/jkx.md#gameplay-cleanup-campaign) reviewed with an open restart failure. L0–L7, XL0 and U0–U7 complete. [XC11 stopped](roadmap/jkx.md#completion-campaign) after grouped qualification. Retain the 60% review per variant. [Q0–Q9](roadmap/jkx.md#q9-release-qualification) passed the Windows SP gate.
   Naming/class-layout follow-up completed: `docs/dev/jkx-naming.json` records
   the 39 class extractions/renames and retail-first runtime mappings. Kejim
   Post/Pit Release checks passed with existing numerical lighting and grids.

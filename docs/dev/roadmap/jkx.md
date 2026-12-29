@@ -2778,6 +2778,19 @@ RU9 owns match overlays, remote labels, Siege bars, arena vehicle
 damage and follow state. Include partial charge, scroll expiry, projected
 effects, other mounts, tutorials and first-frame timing in RU11 qualification.
 
+#### RU9 match panels (in progress)
+
+[Scoreboards and spectator panels](../jkx-presentation-source-inventory.md#ru9-match-panels)
+now share name colors and support both arena titles. The lagometer,
+power strips, Academy pickup, Siege timers and radar use retained layers.
+Vulkan loopbacks covered three-player FFA boards, local highlighting,
+leader portraits, free spectating and following a bot in each title.
+
+Next migrate remaining match text, team rows, flags, chat, votes, awards,
+kill notices, arena vehicle damage and loadout overlays. Check remote labels,
+compact and scrolled rows, impairment samples, team modes, Siege, death,
+respawn, reconnect and intermission before closing multiplayer.
+
 #### Conversion and drawing boundary
 
 - Keep retail interpretation in the native converter. Use the existing

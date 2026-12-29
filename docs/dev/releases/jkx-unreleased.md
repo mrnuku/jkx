@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Multiplayer scoreboards and spectator views preserve player name colors in both games. Scoreboard text stops growing at the original row size so larger HUD settings keep columns readable.
+
 - Binoculars, goggles and the disruptor scope use the retained HUD. Camera transitions hide and restore campaign messages alongside the HUD.
 
 - Campaign pause menus fit save labels and dates to their columns. Academy’s datapad keeps the animated Moves preview between its panel and controls.

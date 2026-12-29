@@ -4,7 +4,7 @@ Review baseline `b8d3fe851`. JK2SP `260c59c2` · JK2MP `85f5846` · JK3SP `260c5
 
 [60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · [Refresh and local reports](#reproduction) · [Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)
 
-Focused refresh of 39 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
+Focused refresh of 48 mappings and 0 repeated targets. Other block results use the previous analysis. [Review evidence](jkx-sourcemap-qualification.md#focused-reconciliation).
 
 Pending blocker review: **0** across 58 blocked and 117 inactive outcomes. Run `--check-blockers` for changed dependencies in `.tmp/sourcemap/blockers.json`.
 
@@ -114,14 +114,14 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 
 ## JKX reverse discovery
 
-Of 10,075 indexed functions under `src/game/jkx/`, 5,821 have an owner or block link. Reverse triage covers 1,628 functions, including 1,149 without those links. 3,105 have neither. A function can contain several decisions. These figures describe traceability only.
+Of 10,080 indexed functions under `src/game/jkx/`, 5,820 have an owner or block link. Reverse triage covers 1,628 functions, including 1,149 without those links. 3,111 have neither. A function can contain several decisions. These figures describe traceability only.
 
 | Variant | Linked | JKX decisions | Supporting | Mixed | Pending | Registered IDs | Proposed IDs |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 2555 | 575 | 340 | 93 | 0 | 195 | 0 |
-| JK2MP | 2085 | 257 | 117 | 15 | 0 | 81 | 0 |
+| JK2MP | 2084 | 257 | 117 | 15 | 0 | 81 | 0 |
 | JK3SP | 3250 | 759 | 356 | 91 | 0 | 230 | 0 |
-| JK3MP | 3592 | 303 | 126 | 19 | 0 | 98 | 0 |
+| JK3MP | 3591 | 303 | 126 | 19 | 0 | 98 | 0 |
 
 Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. Only explicit review records identify JKX policy. Links, file locations and lexical calls do not establish ownership or behavior. Unlisted variants remain unassessed by this pass.
 
@@ -393,13 +393,13 @@ Of 928 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 639 
 
 Of 2,019 fully reviewed [SP ranges](jkx-implementation-sharing.md#campaign-scripting), both titles share every mapped decision in 1,544, some decisions in 140 and no confirmed decision in 335. These figures include decisions also used in multiplayer.
 
-Of 1,944 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,465, some decisions in 95 and no confirmed decision in 384. These figures include decisions also used in single-player.
+Of 1,938 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simulation), both titles share every mapped decision in 1,459, some decisions in 95 and no confirmed decision in 384. These figures include decisions also used in single-player.
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 928 | 0 |
 | SP | 2019 | 0 |
-| MP | 1944 | 0 |
+| MP | 1938 | 0 |
 | JK2 | 2 | 0 |
 | JK3 | 231 | 0 |
 | JK2SP | 137 | 0 |
@@ -410,7 +410,7 @@ Of 1,944 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-si
 
 ### Physical ownership
 
-14,010 mapped targets cover 7,703 resolved ranges (3,313 repeated) and 0 unresolved targets. 3,828 targets lie outside the JKX directory.
+14,010 mapped targets cover 7,697 resolved ranges (3,313 repeated) and 0 unresolved targets. 3,828 targets lie outside the JKX directory.
 
 | Mapped files | Aligned | Candidate | Mixed | Irregular | Incomplete | Inactive | External |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -422,11 +422,11 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 ## Semantic blocks
 
-3346 explicit mappings · 3207 whole function · 139 partial function · 608 common · 1238 specialized.
+3346 explicit mappings · 3212 whole function · 134 partial function · 608 common · 1238 specialized.
 
-10,673 indexed symbols · 121,419 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,673 indexed symbols · 121,399 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-7357 unchanged | 6653 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+7376 unchanged | 6634 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
