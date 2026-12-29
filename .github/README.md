@@ -54,7 +54,7 @@ Start-JKX.cmd -Map pit2
 
 The [gameplay sourcemap](../docs/dev/jkx-sourcemap.md) tracks **1,383 responsibilities across 15 subsystems** in Jedi Outcast (JK2) and Jedi Academy (JK3), for single-player (SP) and multiplayer (MP).
 
-The table uses [sourcemap revision `ce03115`](https://github.com/mrnuku/jkx-sourcemap-db/tree/ce03115c53787278b41e8acd68713fba455d03dc). **Common** covers all four variants. **SP** and **MP** compare both games in one mode. **JK2** and **JK3** compare both modes of one game. Each column counts only outcomes registered for every variant in its group. An outcome earns its weight only when all those variants fully implement it. A dash means no eligible outcomes.
+The table uses [sourcemap revision `1ba6f71`](https://github.com/mrnuku/jkx-sourcemap-db/tree/1ba6f719dd57add10e4a335af5470aa0f9bb7427). **Common** covers all four variants. **SP** and **MP** compare both games in one mode. **JK2** and **JK3** compare both modes of one game. Each column counts only outcomes registered for every variant in its group. An outcome earns its weight only when all those variants fully implement it. A dash means no eligible outcomes.
 
 🟢 100% · 🟡 95–99.9% · 🟠 90–94.9% · 🔴 <90%
 
@@ -77,7 +77,7 @@ The table uses [sourcemap revision `ce03115`](https://github.com/mrnuku/jkx-sour
 | Vehicles | — | 🟢 100.0% | — | — | 🔴 87.5% | 🟢 100.0% | 🔴 0.0% | 🟠 92.5% | 🔴 88.9% |
 | **Overall** | **95.1%** | **95.7%** | **96.7%** | **95.4%** | **92.9%** | **96.6%** | **96.2%** | **95.6%** | **94.4%** |
 
-The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) covers 13,878 mapped targets. Of these, 2,277 are shared across all four variants, 2,723 only by the two campaigns and 2,417 only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
+The [implementation sharing audit](../docs/dev/jkx-sourcemap.md#implementation-sharing) covers 14,007 mapped targets. Of these, 2,310 are shared across all four variants, 2,735 only by the two campaigns and 2,418 only by the two multiplayer games. See the [map tracker](#playable-map-tracker) for playability.
 
 ## Help test JKX
 
