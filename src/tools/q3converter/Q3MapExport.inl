@@ -1,6 +1,107 @@
 // Copyright (C) 2026 JKX
 static bool PublishSceneMedia( const idStr &path, const void *bytes, int size, uint64_t &output, idList<idStr> &owned );
 
+// A flat end cap has constant normals even when its rim belongs to a
+// tessellated patch. Recover only a single connected fan with evidence of
+// quadratic subdivision. Unlinked flat brush fragments can also form fans.
+static bool CompiledCurveCap( const bspView_t &bsp, const bspSurface_t &surface ) {
+	const int count		= surface.vertexCount;
+	const int triangles = surface.indexCount / 3;
+	if ( count < 6 || count > MAX_BRUSH_UV_VERTICES || ( triangles != count - 2 && triangles != count - 1 ) ||
+		 triangles * 3 != surface.indexCount ) {
+		return false;
+	}
+	int indices[ MAX_BRUSH_UV_VERTICES * 3 ];
+	int uses[ MAX_BRUSH_UV_VERTICES ] = { };
+	for ( int i = 0; i < surface.indexCount; ++i ) {
+		int &index = indices[ i ];
+		if ( !bsp.ReadIndex( surface.firstIndex + i, index ) || index < 0 || index >= count ) {
+			return false;
+		}
+		++uses[ index ];
+	}
+	int hub = 0;
+	while ( hub < count && uses[ hub ] != triangles ) {
+		++hub;
+	}
+	if ( hub == count ) {
+		return false;
+	}
+	int	 next[ MAX_BRUSH_UV_VERTICES ];
+	bool incoming[ MAX_BRUSH_UV_VERTICES ] = { };
+	for ( int i = 0; i < count; ++i ) {
+		next[ i ] = -1;
+	}
+	for ( int i = 0; i < surface.indexCount; i += 3 ) {
+		const int *tri	  = indices + i;
+		const int  corner = tri[ 0 ] == hub ? 0 : tri[ 1 ] == hub ? 1 : 2;
+		const int  a	  = tri[ ( corner + 1 ) % 3 ];
+		const int  b	  = tri[ ( corner + 2 ) % 3 ];
+		if ( tri[ corner ] != hub || a == hub || b == hub || a == b || next[ a ] >= 0 || incoming[ b ] ) {
+			return false;
+		}
+		next[ a ]	  = b;
+		incoming[ b ] = true;
+	}
+	int start = hub == 0 ? 1 : 0;
+	for ( int i = 0; i < count; ++i ) {
+		if ( i != hub && !incoming[ i ] ) {
+			start = i;
+		}
+	}
+	idVec3 rim[ MAX_BRUSH_UV_VERTICES ];
+	int	   at = start;
+	for ( int i = 0; i < count - 1; ++i ) {
+		bspVertex_t v;
+		if ( at < 0 || ( i && at == start ) || !bsp.ReadVertex( surface.firstVertex + at, v ) ) {
+			return false;
+		}
+		rim[ i ].Set( v.xyz[ 0 ], v.xyz[ 1 ], v.xyz[ 2 ] );
+		at = next[ at ];
+	}
+	if ( at != ( triangles == count - 1 ? start : -1 ) ) {
+		return false;
+	}
+	// Uniform steps along a quadratic have a constant second difference.
+	const float epsilon	 = 0.0001f;
+	int			run		 = 0;
+	idVec3		previous = vec3_origin;
+	for ( int i = 2; i < count - 1; ++i ) {
+		const idVec3 step  = rim[ i ] - rim[ i - 1 ];
+		const idVec3 delta = step - ( rim[ i - 1 ] - rim[ i - 2 ] );
+		run				   = previous.Compare( delta, epsilon ) ? run + 1 : 1;
+		if ( run >= 3 && step.Cross( delta ).LengthSqr( ) > epsilon ) {
+			return true;
+		}
+		previous = delta;
+	}
+	// Four quarter arcs with just one midpoint apiece. The tangent
+	// intersection of adjacent radii A and B is A+B relative to the hub.
+	if ( at == start && triangles == 8 ) {
+		bspVertex_t v;
+		if ( !bsp.ReadVertex( surface.firstVertex + hub, v ) ) {
+			return false;
+		}
+		const idVec3 center( v.xyz[ 0 ], v.xyz[ 1 ], v.xyz[ 2 ] );
+		for ( int offset = 0; offset < 2; ++offset ) {
+			bool matches = true;
+			for ( int i = offset; i < 8; i += 2 ) {
+				const idVec3 a = rim[ i ] - center;
+				const idVec3 b = rim[ ( i + 2 ) % 8 ] - center;
+				if ( !a.Compare( center - rim[ ( i + 4 ) % 8 ], epsilon ) ||
+					 !( ( a + b ) * 0.75f ).Compare( rim[ ( i + 1 ) % 8 ] - center, epsilon ) ) {
+					matches = false;
+					break;
+				}
+			}
+			if ( matches ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 // Raven can store tessellated curves as planar draw batches. Their
 // interpolated normals survive, but there is no brush or patch control net.
 // Keep their exact indices and vertex attributes in one inlined map model.
@@ -47,6 +148,17 @@ static bool SelectCompiledCurves( const bspView_t &bsp, const brushSiblingIndex_
 				skip[ i ] = false;
 				++selected;
 				break;
+			}
+		}
+		if ( skip[ i ] && surface.vertexCount <= MAX_BRUSH_UV_VERTICES ) {
+			const uint64_t cost = uint64_t( surface.vertexCount ) + surface.indexCount;
+			if ( cost > work ) {
+				return false;
+			}
+			work -= cost;
+			if ( CompiledCurveCap( bsp, surface ) ) {
+				skip[ i ] = false;
+				++selected;
 			}
 		}
 	}
