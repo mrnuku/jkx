@@ -2,6 +2,10 @@
 
 ## Classic HUD
 
+- Switch games from the main menu before choosing a difficulty. Both campaigns now hand off to their intro movies when you start a new game.
+
+- Academy saber previews no longer have a black rectangle behind the blade. Duel spectator prompts sit below the scoreboard, and long Power Duel names fit between the portraits.
+
 - JKX now shows its own logo and translated loading progress while the engine initializes the menus.
 
 - The Jedi main menus and quit dialogs now use translated labels in eleven additional languages, including Hungarian.

@@ -76,9 +76,12 @@ static void MatchNameMP( idUserInterface &doc, const char *key, const char *text
 						 int limit = 16, float scale = 1.f ) {
 	const idStr name = text;
 	PublishNameRunsMP( doc, key, name, colorWhite, limit );
-	doc.SetStateFloat( va( "%sScale", key ),
-					   TextScaleMP( scale ) *
-						   Min( 1.f, width / Max( 1.f, jkxClassicMatchHud::TextWidth( name, points * scale / 15 ) ) ) );
+	// Match the retained lowpixel spans, including the localized font and
+	// text scale. Color escapes have no advance in the displayed name.
+	const controlTypeface_t type( true );
+	const char			   *plain = doc.GetStateString( va( "%splain", key ) );
+	const float				size  = type.Fit( plain, width, TextScaleMP( points * scale ) );
+	doc.SetStateFloat( va( "%sScale", key ), size / points );
 }
 
 static void MatchLineMP( const char *text, float y, float scale = 1.f ) {
