@@ -4,6 +4,7 @@
 
 - Switch between installed Jedi titles and between single-player and multiplayer from the main menu. Disconnect returns to the corresponding Jedi menu.
 - Outcast single-player shows Kejim’s opening text, level statistics between missions and a screenshot when restoring a save with a preview.
+- Classic Academy loading shows the opening card or the mission image and carried equipment. Multiplayer loading shows the arena and match rules, with separate progress for each package download.
 
 ## Siege and campaign combat
 

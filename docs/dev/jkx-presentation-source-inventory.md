@@ -10155,3 +10155,36 @@ confirmed inline runs preserve the complete favorite weapon name.
 Cold conversion checked 105 Outcast and 98 Academy catalog outputs.
 The loose and packed probes agreed on 34 VFS origins and cache identities.
 Existing unresolved references elsewhere in the menu audit remain open.
+
+## RU7 retained loading
+
+Compared Academy SP CG_DrawInformation and CG_DrawLoadWeaponsPrintRow,
+both MP CG_DrawInformation paths and UI_DisplayDownloadInfo with the
+Classic overlay from 367889f16d. Session loading still owns map lifetime,
+asset and byte progress, completion and the continue gate. Classic now
+publishes the selected title's state once after map and server metadata.
+The session redraws the retained page through handoff. Custom maps and
+Stock retain their existing GUI selection.
+
+Academy uses the opening only for new Yavin1 or demo starts. Other loads
+use the converted levelshot, briefing, requested message and independently
+centered rows of at most eight owned weapons or nonpassive Force powers.
+MP uses the actual title bank's levelshot, remote name, pure and MOTD,
+level and mode. Siege omits standard limits and Force rules. The retained
+bar takes nine stages from native progress. Transfer progress comes from
+the active file only. Unknown totals hide the bar and cancel suppresses
+late callbacks until native completion. Endpoint changes reset stale text.
+
+Release Vulkan first and final frames in the isolated SP profile showed
+Yavin1 opening text and Yavin1b waterfall art. Both reached player control.
+Skip bypassed the first gate and the second auto-advanced after 615 ms.
+Direct starts supplied no carried loadout. One and two rows were checked
+in retained layout fixtures only. The first client profile rejected the
+server package set and returned to the Jedi home. With matching prediction
+profiles, local dedicated FFA Raven and FFA2 exposed duplicate time limits,
+and Korriban displayed Team Deathmatch. After separating the score limit
+and resolving retail mode names, repeat captures showed Free For All with
+each limit once and Siege without FFA rules. The 1280x720 MP window resized
+to 1290x752. The native session gate checks cancellation and duplicate stop
+suppression. A live file download and an actual carried campaign loadout
+remain RU11 checks.

@@ -2746,6 +2746,17 @@ Vulkan capture verified that the English labels and favorite weapon fit.
 RU7 covers Academy SP and both arenas. RU11 retains intermediate frame,
 localization and input qualification.
 
+#### RU7 Academy, arena and connection loading
+
+[Retained loading evidence](../jkx-presentation-source-inventory.md#ru7-retained-loading)
+covers the Academy opening and equipment card, arena information, Siege
+suppression and per-file progress. The session publishes data and retains
+the existing continue preference. The Release build, native loading
+fixture, 36 generated documents and 2,681 retained session checks passed.
+Vulkan covered Yavin1, Yavin1b, FFA Raven, FFA2 and Siege Korriban.
+RU11 retains populated campaign transitions, real package transfer and
+restart, localization, input and intermediate frames.
+
 #### Conversion and drawing boundary
 
 - Keep retail interpretation in the native converter. Use the existing
