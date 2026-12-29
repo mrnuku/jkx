@@ -10217,3 +10217,42 @@ Raven and FFA2 loopbacks covered switching, Force Pull and selector
 expiry. Per-digit masks fixed clipping at 1.5x. The final Pit2 datapad
 probe showed seven weapon, five inventory and seven Force icons without
 image-load warnings. These checks do not qualify all HUD overlays.
+
+## RU8 projected effects and campaign controls
+
+The campaign pause toolbar, storage, driver, control and setup labels have
+named roles in classic_controls.rui. MP keeps its own text path for RU9.
+The Academy datapad uses the converted page rectangles and draws the
+animated Moves preview between its background and controls passes.
+CG_DrawRocketLocking now projects one centre and radius for the retained
+sectors and ring. Both titles retain their own projection and lock sounds.
+Damage feedback uses the original view axes, fade and reduced flashing.
+The tint document composites Rage, Absorb, Protect and Ysalamiri in order.
+
+Academy vehicle frames, tick banks and equipment strips use status_vehicle.
+The former DrawElement and VehicleImage path is now VehicleFrame and
+VehicleTics. DrawEquipmentGaugesJK3MP publishes all three resources
+together. PublishVehicleAmmoJK3MP retains the separate bank rules.
+The retained gauges use the retail layouts. Arbitrary custom HUD rectangles,
+other vehicles and live targeting feedback still need verification.
+
+Release a49656b3ea matches the staged module and pack (SHA-256 prefixes
+f064580f8264 and 4ca8eb66fc3a). Warm clangd ranges and Git history
+identify the retired DrawElement, DrawEquipmentBarJK3MP, DrawPadPic
+and VehicleImage helpers. Review keeps campaign and arena setup separate
+from the renderer dependency for marked glow stages.
+
+- Checked all 45 generated documents, six affected pages in the native
+  retained screen harness, seven Python HUD tests and the native combat
+  policy fixture. The projected lock fixture covers zero through eight
+  wedges and the damage fixture uses unequal X and Y radii.
+- Muted Vulkan 1280x720 in the isolated charge-light profile covered
+  Pit2 and Yavin1b controls, setup, driver information, save, load and
+  resume. The first run exposed truncated labels. Using retained font
+  advances restored the save descriptions and timestamps. Unbound
+  Outcast weapon rows still showed question marks in that profile.
+- Yavin1b showed all four Academy datapad pages and two different Moves
+  preview poses after clamping empty-list width during initialization.
+  The high swing can reach the top edge of the native preview. A spawned
+  Tauntaun showed the mounted meters at 1x and 1.5x and cleared them on
+  dismount. These observations preceded the final pause-only sizing fix.

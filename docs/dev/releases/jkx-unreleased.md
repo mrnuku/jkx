@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Campaign pause menus fit save labels and dates to their columns. Academy’s datapad keeps the animated Moves preview between its panel and controls.
+
 - Health, armor, Force and ammunition dials stay legible at larger HUD scales. Outcast's datapad shows weapon and inventory icons again.
 
 ## Classic menus and loading

@@ -2764,10 +2764,14 @@ now use retained title dials and a shared selection strip in all four variants.
 Both campaign HUDs use retained notices, pickups, meters and failure pages.
 Vulkan checks covered both scales, campaign saves and multiplayer loopbacks.
 
-Finish Academy datapad artwork and controls, pause overlays, vehicle and
-mounted gauges, scopes, targeting, damage cues and remaining instructional
-and dialogue layers. Check timing, suppression during cinematics and the
-first visible frame after loading. RU9 owns match overlays and follow state.
+[Campaign controls and view effects](../jkx-presentation-source-inventory.md#ru8-projected-effects-and-campaign-controls)
+cover both pause menus, the Academy datapad and Moves preview, vehicle
+and equipment gauges, damage sprite, status tints and projected rocket lock.
+Vulkan covered campaign storage, setup and Tauntaun mounting. Check
+remaining scopes, crosshairs, damage cues, tutorial and dialogue layers,
+timing, cinematic suppression and the first visible frame after loading.
+Verify projected effects and other vehicles in play. RU9 owns match
+overlays, arena vehicle damage and follow state.
 
 #### Conversion and drawing boundary
 
