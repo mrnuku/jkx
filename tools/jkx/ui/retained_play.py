@@ -143,7 +143,9 @@ def classic_play(doc, stock, returns):
                                "else": [{"op": "if", "condition": playing, "then": request("title"),
                                "else": [{"op": "if", "condition": _or(_eq(page, 0), demos), "then": request("play"),
                                          "else": request("rules")}]}]}]
-    doc.events["playBack"] = [{"op":"if", "condition":profile, "then":request("play"),
+    # player.menu and the Outcast Rules root return to main.menu. Academy
+    # Rules and both demo browsers are children of multiplayer.menu.
+    doc.events["playBack"] = [{"op":"if", "condition":_or(profile, _and(outcast, _eq(page, 0))), "then":request("return"),
                                "else":doc.events["playBack"]}]
     doc.events["onBack"] = [{"op": "if", "condition": _and(_s("play.classic"), _not(_s("setup.open"))),
         "then": [{"op": "if", "condition": _s("play.extended"),

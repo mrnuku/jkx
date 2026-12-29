@@ -3,6 +3,11 @@
 // even when both titles and both single-player campaigns are installed.
 void idSessionLocal::OpenClassicArenaPage( const idStr &route ) {
 #ifndef ID_DEDICATED
+	// Controls and Setup already restored the disconnected title on Back.
+	if ( guiRetainedTitle && guiRetainedTitle->State( ).GetBool( "jedi.active" ) &&
+		 ( route.IsEmpty( ) || route == "back" ) ) {
+		return;
+	}
 	if ( mapSpawned || !OpenRetainedMultiplayerPage( ) || !guiActive ||
 		 !guiActive->State( ).GetBool( "play.classic" ) ) {
 		return;
@@ -37,6 +42,12 @@ void idSessionLocal::OpenClassicCampaignPage( int title, const idStr &route ) {
 		 idStr::Icmp( cvarSystem->GetCVarString( "cg_hudStyle" ), "classic" ) ) {
 		return;
 	}
+	// Controls, Setup and Load have already returned to the title. Do
+	// not open the nested campaign picker again when Back is requested.
+	if ( guiRetainedTitle && guiRetainedTitle->State( ).GetBool( "jedi.active" ) &&
+		 ( route.IsEmpty( ) || route == "back" ) ) {
+		return;
+	}
 	OpenCampaignSelector( false );
 	if ( !guiActive || idStr::Icmp( guiActive->Name( ), RETAINED_SINGLEPLAYER_GUI ) ) {
 		return;
@@ -49,7 +60,12 @@ void idSessionLocal::OpenClassicCampaignPage( int title, const idStr &route ) {
 	jkx::RememberHome( { title, false } );
 	guiActive->SetStateBool( "jk.academy", title == 3 );
 	guiActive->StateChanged( common->GetPresentationTime( ) );
-	if ( route == "new" || route == "exit" ) {
+	if ( route == "newGame" ) {
+		// Only the title starts Academy's animated newgame_first.menu.
+		// Sibling buttons return directly to the stationary rank menu.
+		guiActive->HandleNamedEvent( "jk-newGame" );
+		PumpApplicationActions( guiActive );
+	} else if ( route == "new" || route == "exit" ) {
 		if ( route == "new" ) {
 			Session_CampaignRank( 1 );
 		}
@@ -147,6 +163,8 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 		if ( menu ) {
 			const idStr route = gui->State( ).GetString( "jk.route" );
 			const bool	leave = route == "exit";
+			const bool	titleHome =
+				!mapSpawned && guiRetainedTitle && guiRetainedTitle->State( ).GetBool( "jedi.active" );
 			if ( !mapSpawned && !stage && !leaving && route == "switch" && outcast && academy ) {
 				jkx::RememberHome( { jaden ? 3 : 2, false } );
 				return true;
@@ -154,6 +172,10 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 			if ( !stage && !leaving && route == "home" ) {
 				if ( menuSoundWorld ) {
 					menuSoundWorld->PlayShaderDirectly( jaden ? "sound/jk3/interface/esc" : "saber_off" );
+				}
+				if ( titleHome ) {
+					gui->HandleNamedEvent( "jkHide" );
+					ReturnRetainedSinglePlayerHome( );
 				}
 				return true;
 			}
@@ -167,7 +189,12 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 																		  : "sound/jk3/interface/button1" );
 				}
 				if ( route == "stay" ) {
-					gui->HandleNamedEvent( "jkQuitHide" );
+					if ( titleHome ) {
+						gui->HandleNamedEvent( "jkHide" );
+						ReturnRetainedSinglePlayerHome( );
+					} else {
+						gui->HandleNamedEvent( "jkQuitHide" );
+					}
 				} else {
 					ExitMenu( );
 					common->Quit( );
@@ -211,32 +238,7 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 			}
 			gui->HandleNamedEvent( "jkHide" );
 			ReturnRetainedSinglePlayerHome( );
-			if ( guiRetainedHome && guiActive == guiMainMenu ) {
-				if ( route == "controls" ) {
-					OpenRetainedControlsRoute( );
-					if ( guiActive && guiActive == guiRetainedControls ) {
-						guiActive->SetStateInt( "jk.bindTitle", jaden ? 3 : 2 );
-						PublishRetainedControls( guiActive );
-						guiActive->HandleNamedEvent( "jkBindings" );
-					}
-				} else {
-					HandleRetainedSessionRequest( guiRetainedHome, route.c_str( ) );
-					if ( route == "settings" && retainedPagePending &&
-						 retainedPagePending == guiRetainedSettingsPage ) {
-						retainedPagePending->SetStateInt( "jk.setup", jaden ? 3 : 2 );
-						if ( !jaden ) {
-							game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
-						}
-					} else if ( route == "loadGame" && retainedPagePending &&
-								IsRetainedLoadPage( retainedPagePending ) ) {
-						if ( !jaden ) {
-							game->HandleMainMenuCommands( "jkCampaign", retainedPagePending );
-						}
-						retainedPagePending->SetStateInt( "jk.load", jaden ? 3 : 2 );
-						PublishRetainedLoadPage( retainedPagePending, -1, NULL );
-					}
-				}
-			}
+			OpenJediCampaignAction( route.c_str( ), jaden ? 3 : 2 );
 			return true;
 		}
 		if ( jaden ) {

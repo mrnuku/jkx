@@ -1,0 +1,142 @@
+# Copyright (C) 2026 JKX
+"""Disconnected main.menu and quit.menu for the four Jedi front ends."""
+import build_retained_screens as ui
+from labels import classic_button, classic_label
+from panels import artwork, rect
+from retained_jedi import ACADEMY_TITLE_ART, _emblem, _logo_state
+from remastered_hud_base import AND, NOT, S, op, sel
+from ticks import _strip
+
+
+OUTCAST = [
+    ("menu1", 0, 0, 640, 480), ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
+    ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600),
+]
+ARENA = [
+    ("menu1", 0, 0, 640, 480), ("menu3", 15, 0, 60, 480), ("menu3r", 75, 0, 60, 480),
+    ("menu4", 143, 12, 470, 93), ("menu2", -255, -50, 600, 600), ("menu2r", -195, 35, 600, 600),
+    ("menu2b", -155, 50, 400, 400), ("menu2br", -95, 135, 400, 400),
+]
+QUIT = [
+    ("main_centerblue", 156, 154, 320, 240), *ACADEMY_TITLE_ART[:3], ACADEMY_TITLE_ART[-1],
+    ("menu_boxes_left", 0, 50, 320, 160), ("menu_boxes_right", 320, 50, 320, 160),
+]
+
+
+def show(doc, node, condition):
+    ident = node["id"]
+    node["properties"]["display"] = ui.keyword("none")
+    doc.bind(ident + ".visible", ident, "display", sel(condition, "block", "none"))
+    return node
+
+
+def backdrop(doc, ident, visible, title, mp, quit_page):
+    academy = title == "jk3"
+    layers = []
+    if academy and not quit_page:
+        movie = artwork(ident + "-movie", "", (200, 144, 256, 256))
+        doc.bind(ident + ".movie", movie["id"], "image", sel(visible, "video/jk3/ja01.roq", ""))
+        layers.append(movie)
+    art = (QUIT if quit_page else ACADEMY_TITLE_ART) if academy else (ARENA if mp else OUTCAST)
+    for shader, *box in art:
+        if shader == "menu2b":
+            frames = [(-78, 83, 250, 250), (-19, 167, 250, 250)] if mp else [(-122, 49, 398, 398)]
+            for index, frame in enumerate(frames):
+                layers.append(_emblem(doc, f"{ident}-logo{index}", visible, rect(*frame)))
+        node = artwork(ident + "-" + shader, "", box)
+        if shader in ("menu2b", "menu2br"):
+            node["properties"]["image-color"] = ui.colour([.3, .3, .3, 1])
+        doc.bind(node["id"] + ".source", node["id"], "image",
+                 sel(visible, "q4-decl/" + title + "/controls/" + shader, ""))
+        layers.append(node)
+    if not academy:
+        # Only the upper half of the 500 by 4 header_line has coverage.
+        layers.append(ui.vector(ident + "-line", {**rect(125, 136, 500, 2), "pointer-events": ui.keyword("none")},
+                                [ui.path("line", [(0, 0), (750, 0), (750, 3), (0, 3)],
+                                         fill=ui.solid([0, .447, .792, .431]))]))
+    elif mp and not quit_page:
+        layers.append(classic_label(ident + "-heading", "#str_200002", (200, 120, 240, 24),
+                                    21, (.695, .760, .861, 1)))
+    return layers
+
+
+def page(doc, variant, quit_page):
+    title = variant[:3]
+    mp = variant.endswith("mp")
+    academy = title == "jk3"
+    ident = variant + ("-quit" if quit_page else "-front")
+    visible = AND(op("==", S("jedi.variant"), variant), S("jedi.leaving") if quit_page else NOT(S("jedi.leaving")))
+    layers = backdrop(doc, ident, visible, title, mp, quit_page)
+    tint = (1, .682, 0, 1) if academy else (.65, .65, 1, 1)
+    bank = (91211200 if academy else 90071200) if mp else (91209400 if academy else 90069400)
+
+    def button(route, key, box, echo=None, size=None):
+        name = ident + "-" + route
+        side = academy and not quit_page and echo
+        glow = ((-20 if box[0] == 36 else -25 if box[0] == 441 else -40), -2, 210, 32) if side else (0, 0, *box[2:])
+        # Both menu_buttonback textures are blue additive glows with dark edges.
+        lights = [_strip(name + "-light", rect(*glow),
+                         ("#000002", "#002863", "#012e72", "#012a6a", "#000002"),
+                         ((0, 0), (.25, .89), (.5, 1), (.75, .91), (1, 0)))]
+        if side:
+            x = 7 if route == "controls" and mp else -8 if route == "controls" else 0
+            lights.append(classic_label(name + "-echo", echo, (x, -17 if box[1] == 310 else -18,
+                                                               146 if route == "controls" else 130, 24),
+                                        14, (.02, 0, .33, 1)))
+        return classic_button(doc, name, key, route, box, size or (22 if academy else 18), tint, highlights=lights)
+
+    if quit_page:
+        base = bank if mp else bank + 100
+        keys = [f"#str_{base + i}" for i in ((17, 18, 19, 21) if mp else (0, 16, 5, 7))]
+        layers.append(classic_label(ident + "-label", keys[0], (100, 164, 440, 16) if academy else (150, 145, 450, 16),
+                                    18, (.549, .854, 1, 1) if academy else (1, 1, 1, 1)))
+        layers.append(classic_label(ident + "-question", keys[1], (0, 250, 640, 20) if academy else (150, 270, 450, 20),
+                                    24, (1, 1, 1, 1) if academy else (.433, .703, .722, 1)))
+        layers.append(button("stay", keys[2], (59 if academy else 245, 444, 130, 24)))
+        layers.append(button("confirm", keys[3], (454 if academy else 375, 444, 130, 24)))
+        initial, back = "stay", "stay"
+    else:
+        new = "#str_91210900" if academy else "#str_90070900"
+        initial, back = ("play" if mp else "newGame"), "escape"
+        routes = [initial, ("profile" if academy else "rules") if mp else "loadGame", "controls", "settings"]
+        keys = [f"#str_{bank}" if mp else new, "#str_91211309" if academy and mp else f"#str_{bank+2}",
+                f"#str_{bank+4}", f"#str_{bank+6}"]
+        boxes = [(36, 212, 130, 24), (36, 310, 130, 24), (441, 212, 160, 24) if mp else (456, 212, 130, 24),
+                 (456, 310, 130, 24)] if academy else [(x, 115, 130, 24) for x in (115, 245, 375, 505)]
+        for route, key, box, echo in zip(routes, keys, boxes, [new, "#str_91209402", *keys[2:]], strict=True):
+            layers.append(button(route, key, box, echo))
+        if mp or not academy:
+            hit = (200, 144, 256, 256) if academy else ((17, 221, 118, 141) if mp else (51, 284, 52, 60))
+            # Retail's credits hot spot is transparent over the emblem or movie.
+            name = ident + "-credits"
+            states = doc.states(name, {state: [(name, "opacity", ui.number(1))]
+                                       for state in ("default", "hover", "focus", "pressed", "disabled")})
+            layers.append(ui.group(name, {**rect(*hit), "opacity": ui.number(1)}, control={
+                "role": "button", "label": "#str_200012", "event": "credits", "states": states}))
+        layers.append(button("exit", f"#str_{bank+8}", (255 if academy else 115, 444, 130, 24)))
+        for action, key, x in (("title", "#str_989944" if academy else "#str_989945", 115),
+                               ("mode", "#str_42000" if mp else "#str_200002", 325)):
+            layers.append(show(doc, button(action, key, (x, 408, 200, 24), size=19), S("jedi." + action)))
+    frame = ui.group(ident + "-canvas", {**ui.absolute(top=0, width=960, height=720), "left": ui.length(50, "%"),
+                                         "margin-left": ui.length(-480), "overflow": ui.keyword("hidden")}, layers)
+    return show(doc, ui.group(ident, dict(ui.FULL), [frame],
+                              modal={"initialFocus": ident + "-" + initial, "back": back}), visible)
+
+
+def document():
+    doc = ui.Document("jedi")
+    _logo_state(doc)
+    for name in ("active", "leaving", "title", "mode"):
+        doc.state["jedi." + name] = {"type": "boolean", "initial": False}
+    for name in ("variant", "route"):
+        doc.state["jedi." + name] = {"type": "string", "initial": ""}
+    doc.session("jediHome", "jediHome")
+    for route in ("title", "mode", "newGame", "loadGame", "controls", "settings", "profile", "rules", "play",
+                  "credits", "exit", "escape", "stay", "confirm"):
+        doc.events[route] = [{"op": "setState", "values": {"jedi.route": route}},
+                             {"op": "action", "action": "jediHome"}]
+    for event, leave in (("jediQuit", True), ("jediStay", False)):
+        doc.events[event] = [{"op": "setState", "values": {"jedi.leaving": leave}}]
+    children = [page(doc, variant, leave) for variant in ("jk2sp", "jk2mp", "jk3sp", "jk3mp") for leave in (False, True)]
+    root = ui.group("root", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1])}, children)
+    return doc.build(root)

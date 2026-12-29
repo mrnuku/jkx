@@ -1178,7 +1178,7 @@ static const char* ParentCommand(const char* command) {
     parentCommands.emplace_back(command);
     return "";
 }
-static const char* const DOCUMENTS[] = {"guis/menu/title.rui", "guis/menu/pause.rui", "guis/menu/pause_strogg.rui", "guis/loading/loading.rui",
+static const char* const DOCUMENTS[] = {"guis/menu/title.rui", "guis/menu/jedi.rui", "guis/menu/pause.rui", "guis/menu/pause_strogg.rui", "guis/loading/loading.rui",
     "guis/menu/singleplayer.rui", "guis/menu/campaigns.rui", "guis/menu/settings/system.rui", "guis/menu/mp_escape.rui",
     "guis/menu/mp_welcome.rui", "guis/menu/campaign_skill.rui", "guis/menu/chapters.rui", "guis/menu/mp_summary.rui",
     "guis/menu/loadgame.rui", "guis/menu/savegame.rui", "guis/menu/restartlevel.rui",
@@ -1499,6 +1499,10 @@ int main() {
         page->state["jk.route"]="exit";
         int before=commonObject.quits;
         s.HandleRetainedSessionRequest(page,request.c_str());
+        if (request=="loadBack") {
+            CHECK(s.guiActive == s.guiMainMenu && s.guiRetainedHome && s.guiRetainedHome->State().GetBool("jedi.active"));
+            continue;
+        }
         CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
         CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0") && commonObject.quits==before);
         CHECK(!s.guiActive->named.empty() && s.guiActive->named.back()==(request=="loadBack"?"jkShow":request=="loadNewGame"?"jkRankShow":"jkQuitShow"));
@@ -1784,6 +1788,10 @@ int main() {
         CHECK(cvarSystemObject.GetCVarInteger("cg_forceModel")==0);
         page->state["jk.route"]=route;
         s.HandleRetainedSessionRequest(page,"settingsBack");
+        if (route=="back") {
+            CHECK(s.guiActive == s.guiMainMenu && s.guiRetainedHome && s.guiRetainedHome->State().GetBool("jedi.active"));
+            continue;
+        }
         CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
         CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0") && page->state["jk.setup"]=="0");
         CHECK(s.guiActive->named.back()==(route=="back"?"jkShow":route=="new"?"jkRankShow":route=="load"?"jk-loadGame":route=="controls"?"jk-controls":"jkQuitShow"));
@@ -1794,10 +1802,10 @@ int main() {
     cvarSystemObject.strings.erase("cg_hudStyle");
     for (int title : {2,3}) for (const std::string route : {"back","new","load","settings","exit"}) {
         auto s = Session(true);
-        s.PreloadRetainedScreens(); s.UpdateRetainedHome();
         cvarSystemObject.strings["fs_game"]="jkx";
         cvarSystemObject.strings["cg_hudStyle"]="classic";
         fileSystemObject.textFiles[title == 2 ? "def/jk2/controls.def" : "def/jk3/controls.def"]="def";
+        s.PreloadRetainedScreens(); s.UpdateRetainedHome();
         s.OpenRetainedControlsRoute();
         auto* page=s.guiRetainedControls;
         CHECK(s.guiActive==page && page);
@@ -1823,6 +1831,10 @@ int main() {
         CHECK(s.guiActive==page);
         s.retainedControlsCapture=-1;
         s.HandleRetainedSessionRequest(page,route=="back"?"controlsBack":"campaignMenu");
+        if (route=="back") {
+            CHECK(s.guiActive == s.guiMainMenu && s.guiRetainedHome && s.guiRetainedHome->State().GetBool("jedi.active"));
+            continue;
+        }
         CHECK(s.guiActive && std::string(s.guiActive->Name())=="guis/menu/singleplayer.rui");
         CHECK(s.guiActive->state["jk.academy"]==(title==3?"1":"0"));
         CHECK(s.guiActive->named.back()==(route=="new"?"jkRankShow":route=="load"?"jk-loadGame":
@@ -2364,6 +2376,45 @@ int main() {
         Session_RememberMapHome("unknown","",true);
         CHECK(vars["ui_jediHome"] == "jk2sp" && vars["si_map"] == "jk2/old" && s.started.empty());
     }
+    { // A title change preserves the mode. A mode change preserves the title.
+        const char* names[] = {"jk2sp", "jk2mp", "jk3sp", "jk3mp"};
+        const char* banks[] = {"def/jk2/controls.def", "def/jk2mp_hud_text.def",
+                               "def/jk3/controls.def", "def/jk3mp_hud_text.def"};
+        for (int source = 0; source < 4; ++source) {
+            for (int bit : {1, 2}) {
+                auto s = Session(true);
+                auto& vars = cvarSystemObject.strings;
+                vars["fs_game"] = "jkx";
+                vars["cg_hudStyle"] = "classic";
+                vars["ui_jediHome"] = names[source];
+                vars["si_map"] = "unchanged";
+                for (const char* bank : banks) fileSystemObject.files.insert(bank);
+                fileSystemObject.files.insert("guis/menu/jedi.rui");
+                s.PreloadRetainedScreens();
+                s.UpdateRetainedHome();
+                auto* home = s.guiRetainedHome;
+                CHECK(home && home == s.guiRetainedTitle && !std::strcmp(home->Name(), "guis/menu/jedi.rui"));
+                CHECK(home->State().GetBool("jedi.active") && home->state["jedi.variant"] == names[source]);
+                auto change = [&]() {
+                    home->SetStateString("jedi.route", bit == 1 ? "mode" : "title");
+                    s.HandleRetainedSessionRequest(home, "jediHome");
+                };
+                const int target = source ^ bit;
+                change();
+                CHECK(home->state["jedi.variant"] == names[target] && vars["ui_jediHome"] == names[target]);
+                change();
+                CHECK(home->state["jedi.variant"] == names[source] && vars["ui_jediHome"] == names[source]);
+                fileSystemObject.files.erase(banks[target]);
+                change();
+                CHECK(home->state["jedi.variant"] == names[source] && vars["ui_jediHome"] == names[source]);
+                fileSystemObject.files.insert(banks[target]);
+                s.mapSpawned = true; // A delayed title event cannot switch a running game.
+                change();
+                CHECK(home->state["jedi.variant"] == names[source] && vars["ui_jediHome"] == names[source]);
+                CHECK(s.guiActive == s.guiMainMenu && s.started.empty() && vars["si_map"] == "unchanged");
+            }
+        }
+    }
     for (bool academy : {false, true}) {
         auto s = Session(true); s.OpenCampaignSelector(false);
         auto* page = s.guiActive;
@@ -2387,12 +2438,36 @@ int main() {
         s.HandleRetainedSessionRequest(page,"campaigns");
         CHECK(page->State().GetBool("jk.academy")==academy);
     }
+    for (bool academy : {false, true}) { // The Jedi title goes straight to multiplayer.menu.
+        auto s = Session(true);
+        auto& vars = cvarSystemObject.strings;
+        const char* preferred = academy ? "jk3mp" : "jk2mp";
+        vars["fs_game"]="jkx"; vars["cg_hudStyle"]="classic"; vars["ui_jediHome"]=preferred;
+        fileSystemObject.files.insert("guis/menu/jedi.rui");
+        fileSystemObject.files.insert("def/jk2mp_hud_text.def");
+        fileSystemObject.files.insert("def/jk3mp_hud_text.def");
+        s.PreloadRetainedScreens(); s.UpdateRetainedHome();
+        auto* home = s.guiRetainedHome;
+        CHECK(home && home->state["jedi.variant"]==preferred);
+        home->SetStateString("jedi.route","play");
+        s.HandleRetainedSessionRequest(home, "jediHome");
+        s.UpdateRetainedHome();
+        auto* play = s.guiRetainedMpPage;
+        CHECK(play && s.guiActive==play && play->State().GetBool("play.classic"));
+        CHECK(play->State().GetBool("play.academy")==academy && play->state["play.page"]=="-1");
+        play->SetStateString("play.command","title");
+        s.HandleRetainedSessionRequest(play, "multiplayerPanel");
+        CHECK(s.guiActive==s.guiMainMenu && s.guiRetainedHome==home);
+        CHECK(home->state["jedi.variant"]==preferred && vars["ui_jediHome"]==preferred && s.started.empty());
+    }
     for (bool academy : {false, true}) { // Entering Classic Play remembers the mode without hosting.
         auto s = Session(true);
         auto& vars = cvarSystemObject.strings;
         vars["fs_game"]="jkx"; vars["cg_hudStyle"]="classic";
         vars["ui_jediHome"]=academy ? "jk3sp" : "jk2sp";
         vars["si_map"]=academy ? "jk2/old" : "jk3/old";
+        fileSystemObject.files.insert("guis/menu/jedi.rui");
+        fileSystemObject.files.insert(academy ? "def/jk3/controls.def" : "def/jk2/controls.def");
         fileSystemObject.files.insert("def/jk2mp_hud_text.def");
         fileSystemObject.files.insert("def/jk3mp_hud_text.def");
         s.PreloadRetainedScreens(); s.UpdateRetainedHome();
@@ -4109,28 +4184,39 @@ int main() {
         fileSystemObject.textFiles.erase("maps/jk2/kejim_post.proc");
         {
             CampaignSoundWorld music;
-            bool playing = false;
+            jkx::home_t playing{};
             const auto prior = page->state;
-            page->state["jk.open"]="1";
-            Session_CampaignMusic(&music,page,false,playing);
+            const std::string preference = cvarSystemObject.GetCVarString("ui_jediHome");
+            auto choose = [&](const char* name) {
+                cvarSystemObject.SetCVarString("ui_jediHome",name,CVAR_ARCHIVE);
+                Session_CampaignMusic(&music,page,false,playing);
+            };
+            page->state["jedi.active"]="0";
+            choose("jk2sp");
             CHECK(music.sounds.empty());
-            page->state["jk.academy"]="0";
-            Session_CampaignMusic(&music,page,false,playing);
-            Session_CampaignMusic(&music,page,false,playing);
-            CHECK(playing && music.sounds.size()==1 && music.sounds.back()=="jkx/jk2/music/main");
-            page->state["jk.open"]="0";
-            page->state["jk.load"]="2";
-            Session_CampaignMusic(&music,page,false,playing);
-            CHECK(playing && music.sounds.size()==1);
-            page->state["jk.load"]="0";
-            page->state["jk.open"]="1";
-            page->state["jk.academy"]="1";
-            Session_CampaignMusic(&music,page,false,playing);
-            CHECK(!playing && music.sounds.size()==2 && music.sounds.back()=="main_menu");
-            page->state["jk.academy"]="0";
-            Session_CampaignMusic(&music,page,false,playing);
+            page->state["jedi.active"]="1";
+            choose("jk2sp");
+            choose("jk2sp");
+            CHECK(playing.title==2 && !playing.multiplayer && music.sounds.size()==1 &&
+                  music.sounds.back()=="jkx/jk2/music/main");
+            choose("jk2mp");
+            CHECK(playing.multiplayer && music.sounds.size()==2 && music.sounds.back()=="jkx/jk2mp/music/main");
+            choose("jk3mp");
+            CHECK(playing.title==3 && music.sounds.size()==3 && music.sounds.back()=="jkx/jk3mp/music/main");
+            choose("jk3sp");
+            choose("jk3sp");
+            CHECK(playing.title==3 && !playing.multiplayer && music.sounds.size()==4 && music.sounds.back().empty());
+            page->state["jedi.active"]="0";
+            choose("jk3sp");
+            CHECK(!playing.title && music.sounds.size()==5 && music.sounds.back()=="main_menu");
+            page->state["jedi.active"]="1";
+            choose("jk2sp");
             Session_CampaignMusic(&music,page,true,playing);
-            CHECK(!playing && music.sounds.size()==4 && music.sounds.back().empty());
+            Session_CampaignMusic(&music,page,true,playing);
+            CHECK(!playing.title && music.sounds.size()==7 && music.sounds.back().empty());
+            choose("jk2sp");
+            CHECK(playing.title==2 && music.sounds.size()==8 && music.sounds.back()=="jkx/jk2/music/main");
+            cvarSystemObject.SetCVarString("ui_jediHome",preference.c_str(),CVAR_ARCHIVE);
             page->state=prior;
         }
         CHECK(page->named.back()=="jkShow" && page->state["jk.academy"]=="1" && page->state["jk.rank"]=="1");
@@ -7536,7 +7622,7 @@ def check_jkx_documents(adapter, menu):
     framework = ROOT / 'src/framework/jkx'
     routes = {p.name: p.read_text(encoding='utf-8') for p in framework.glob('*.inl')}
     paths = {(name, path) for name, body in routes.items() for path in re.findall(r'"([^"]+\.rui)"', body)}
-    assert paths == {(name, 'guis/menu/connect.rui') for name in ('Connection.inl', 'CampaignTransfers.inl')}, paths
+    assert paths == {(name, 'guis/menu/connect.rui') for name in ('Connection.inl', 'CampaignTransfers.inl')} | {('HomeTitle.inl', 'guis/menu/jedi.rui')}, paths
     connect = documents['connect']
     assert not menu_document('connect').exists()
     assert connect['events']['onBack'] == [{'op': 'action', 'action': 'connectAbort'}]
@@ -8031,7 +8117,7 @@ def main() -> int:
     # the pages each leads to and that load when first opened. WarmRetainedPages
     # names them once more: while one rests, it loads the pages it leads to
     # whose parse has finished and prepares them out of sight.
-    assert menu.count('RETAINED_TITLE_GUI') == 6 and menu.count('RETAINED_PAUSE_GUI') == 6 and menu.count('RETAINED_LOADING_GUI') == 2
+    assert menu.count('RETAINED_TITLE_GUI') == 3 and menu.count('Session_TitlePath(') == 3 and menu.count('RETAINED_PAUSE_GUI') == 6 and menu.count('RETAINED_LOADING_GUI') == 2
     assert menu.count('RETAINED_PAUSE_STROGG_GUI') == 6
     warm = function_body(menu, 'void idSessionLocal::WarmRetainedPages(')
     # It loads only a page whose parse is ready, one a frame, never the unique
@@ -8397,7 +8483,7 @@ def check_session_handlers(menu: str, session: str, tips_table: str, *, auxiliar
         'static void Session_RetainedSaveLabel(', 'static idStr Session_RetainedSaveShot(', 'static void Session_RetainedSaveStamp(',
         'static void Session_RetainedSaveDetails(', 'static void Session_PublishRetainedTitleState(',
         'static void Session_PublishSummaryShot(', 'static void Session_PublishSinglePlayerSummaries(',
-        'CampaignPlay.inl', 'static void Session_PublishMultiplayerSummaries(', 'static void Session_PublishCampaignSummaries(', 'idUserInterface *idSessionLocal::FindRetainedGui(',
+        'CampaignPlay.inl', 'HomeTitle.inl', 'static void Session_PublishMultiplayerSummaries(', 'static void Session_PublishCampaignSummaries(', 'idUserInterface *idSessionLocal::FindRetainedGui(',
         'const char *idSessionLocal::RetainedFamilyPath(', 'void idSessionLocal::SyncRetainedSettingsFamily(',
         'bool idSessionLocal::RetainedSystemAvailable(', 'bool idSessionLocal::ReturnSystemSettings(', 'void idSessionLocal::OpenCampaignSelector(',
         'bool idSessionLocal::OpenRetainedCampaignSkill(', 'bool idSessionLocal::OpenRetainedCampaignChapters(', 'void idSessionLocal::BeginRetainedCampaignSkill(',
@@ -8406,7 +8492,7 @@ def check_session_handlers(menu: str, session: str, tips_table: str, *, auxiliar
         'bool idSessionLocal::RetainedPauseIsStrogg(', 'void idSessionLocal::RetainedHomeFrameEvent(',
         'static bool Session_IsPlayerMod(', 'static void Session_CampaignGameDirs(', 'static bool Session_CampaignNeedsReload(',
         'static void Session_SelectModForCampaign(',
-        'static const char *Session_LoadFailureText(', 'CampaignPaint.inl', 'CampaignRoutes.inl', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
+        'static const char *Session_LoadFailureText(', 'CampaignPaint.inl', 'CampaignRoutes.inl', 'HomeCampaign.inl', 'HomeArena.inl', 'void idSessionLocal::HandleRetainedSessionRequest(', 'static bool Session_ModSuppliesFile(',
         'void idSessionLocal::BeginRetainedSubpage(', 'void idSessionLocal::UpdateRetainedSubpage(',
         'void idSessionLocal::PresentRetainedSubpage(',
         'bool idSessionLocal::RetainedSubpageEvent(', 'void idSessionLocal::MoveBlockedMenuPointer(',

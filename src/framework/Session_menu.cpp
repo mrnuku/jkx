@@ -4639,6 +4639,7 @@ void idSessionLocal::HandleIntroMenuCommands( const char *menuCommand ) {
 
 		if ( !idStr::Icmp( cmd, "startGame" ) ) {
 			menuSoundWorld->ClearAllSoundEmitters();
+			classicMenu.campaignMusic = { };
 			ExitMenu();
 			continue;
 		}
@@ -5399,7 +5400,10 @@ void idSessionLocal::HandleMainMenuCommands( const char *menuCommand ) {
 			if ( args.Argc() - icmd >= 1 ) {
 				idStr snd = args.Argv( icmd++ );
 				StopStartupLogo();
-				menuSoundWorld->PlayShaderDirectly( snd, 2 );
+				// The underlying legacy timeline keeps running while the Jedi title owns music.
+				if ( !classicMenu.campaignMusic.title ) {
+					menuSoundWorld->PlayShaderDirectly( snd, 2 );
+				}
 			}
 			continue;
 		}
@@ -7827,6 +7831,7 @@ static void Session_PublishCampaignSummaries( idUserInterface *page, idSessionLo
 #include "ArenaRules.inl"
 
 #include "jkx/CampaignPlay.inl"
+#include "jkx/HomeTitle.inl"
 
 // Multiplayer's summaries: CREATE SERVER over the map it would host.
 static void Session_PublishMultiplayerSummaries( idUserInterface *page, idSessionLocal *session ) {
@@ -8234,8 +8239,9 @@ void idSessionLocal::CampaignRemounted() {
     // page on screen is a sub-page, so start it here as its "music" command
     // does. The campaign's sound shaders choose the track.
     if ( menuSoundWorld != NULL && !mapSpawned ) {
-        menuSoundWorld->PlayShaderDirectly( "main_menu", 2 );
-    }
+		classicMenu.campaignMusic = { };
+		menuSoundWorld->PlayShaderDirectly( "main_menu", 2 );
+	}
 #endif
 }
 
@@ -8486,8 +8492,15 @@ void idSessionLocal::UpdateRetainedHome() {
 				want = RetainedHomeDocument( guiRetainedPauseAwakening, RETAINED_PAUSE_AWAKENING_GUI );
 			}
 			if ( want == NULL ) {
-				want = mapSpawned ? RetainedHomeDocument( guiRetainedPause, RETAINED_PAUSE_GUI ) :
-					RetainedHomeDocument( guiRetainedTitle, RETAINED_TITLE_GUI );
+				if ( mapSpawned ) {
+					want = RetainedHomeDocument( guiRetainedPause, RETAINED_PAUSE_GUI );
+				} else {
+					const char *path = Session_TitlePath( guiRetainedTitle );
+					if ( guiRetainedTitle && idStr::Icmp( guiRetainedTitle->Name( ), path ) ) {
+						guiRetainedTitle = NULL;
+					}
+					want = RetainedHomeDocument( guiRetainedTitle, path );
+				}
 			}
 		}
 	}
@@ -8534,6 +8547,9 @@ void idSessionLocal::UpdateRetainedHome() {
 	if ( want != NULL ) {
 		if ( IsRetainedPause( want ) ) {
 			PublishRetainedPauseState( want );
+		} else if ( !idStr::Icmp( want->Name( ), "guis/menu/jedi.rui" ) ) {
+			const auto installed = jkx::InstalledHomes( );
+			Session_PublishJediHome( want, installed.Resolve( jkx::PreferredHome( ) ), installed );
 		} else {
 			Session_PublishRetainedTitleState( want, this );
 		}
@@ -8892,9 +8908,15 @@ void idSessionLocal::ShowSaveRestoreFailure( const char *saveName ) {
 }
 
 #include "jkx/CampaignRoutes.inl"
+#include "jkx/HomeCampaign.inl"
+#include "jkx/HomeArena.inl"
 
 void idSessionLocal::HandleRetainedSessionRequest( idUserInterface *gui, const char *request ) {
 #ifndef ID_DEDICATED
+	if ( request && !idStr::Icmp( request, "jediHome" ) ) {
+		HandleJediHome( gui );
+		return;
+	}
 	// The on-screen keyboard's keys (PAD-05).
 	if ( request != NULL && gui != NULL && gui == guiOnScreenKeyboard ) {
 		HandleOnScreenKeyboardRequest( request, gui->State().GetInt( "osk.pick", "-1" ) );
@@ -9295,8 +9317,12 @@ bool idSessionLocal::BeginRetainedPage( const char *request ) {
 	retainedHandoffUntil = common->GetPresentationTime() + RETAINED_PAGE_HANDOFF_MSEC;
 	retainedPagePending = page;
 	retainedPageAt = retainedHandoffUntil;
-	guiRetainedHome->HandleNamedEvent( va( "carry_%s", request ) );
-	guiRetainedHome->HandleNamedEvent( "depart" );
+	if ( guiRetainedHome->State( ).GetBool( "jedi.active" ) ) {
+		retainedHandoffUntil = retainedPageAt = common->GetPresentationTime( );
+	} else {
+		guiRetainedHome->HandleNamedEvent( va( "carry_%s", request ) );
+		guiRetainedHome->HandleNamedEvent( "depart" );
+	}
 	return true;
 #else
 	return false;
@@ -14680,11 +14706,14 @@ void idSessionLocal::PrefetchRetainedScreens() {
 	if ( !Session_RetainedScreensEnabled() ) {
 		return;
 	}
-	const char *const documents[] = {
-		RETAINED_TITLE_GUI, RETAINED_LOADGAME_GUI, RETAINED_CREDITS_GUI, RETAINED_DEMOS_GUI, RETAINED_ARENA_GUI,
-		RETAINED_MPPAGE_GUI, Session_RetainedCreateServerEnabled() ? RETAINED_CREATE_SERVER_GUI : NULL,
-		Session_RetainedJoinGameEnabled() ? RETAINED_JOIN_GAME_GUI : NULL
-	};
+	const char *const documents[] = { Session_TitlePath( NULL ),
+									  RETAINED_LOADGAME_GUI,
+									  RETAINED_CREDITS_GUI,
+									  RETAINED_DEMOS_GUI,
+									  RETAINED_ARENA_GUI,
+									  RETAINED_MPPAGE_GUI,
+									  Session_RetainedCreateServerEnabled( ) ? RETAINED_CREATE_SERVER_GUI : NULL,
+									  Session_RetainedJoinGameEnabled( ) ? RETAINED_JOIN_GAME_GUI : NULL };
 	UI_RetainedPrefetchDocuments( documents, static_cast<int>( sizeof( documents ) / sizeof( documents[0] ) ) );
 #endif
 }
@@ -14836,7 +14865,7 @@ void idSessionLocal::PreloadRetainedScreens() {
 		return;
 	}
 	if ( guiRetainedTitle == NULL ) {
-		guiRetainedTitle = FindRetainedGui( RETAINED_TITLE_GUI, false, true );
+		guiRetainedTitle = FindRetainedGui( Session_TitlePath( NULL ), false, true );
 	}
 	// The Load Game page too, which only a retained home reaches, so LOAD
 	// GAME never stalls its hand-off on a load (about 0.2 s), and the picture

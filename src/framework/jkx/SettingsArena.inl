@@ -86,6 +86,18 @@ bool idSessionLocal::HandleClassicMultiplayerRequest( idUserInterface *gui, cons
 				return true;
 			}
 		}
+		// Back from multiplayer.menu, Outcast rules or Academy player.menu
+		// returns to the real title after the profile's close actions above.
+		if ( !mapSpawned && !leaving && guiRetainedTitle && guiRetainedTitle->State( ).GetBool( "jedi.active" ) &&
+			 ( ( command == "title" && page == -1 ) || ( command == "return" && page == ( academy ? 7 : 0 ) ) ) ) {
+			if ( menuSoundWorld ) {
+				menuSoundWorld->PlayShaderDirectly( !academy	? "sound/jk2/interface/button1"
+													: page == 7 ? "sound/jk3/interface/menuroam"
+																: "sound/jk3/interface/esc" );
+			}
+			HandleRetainedMultiplayerPageRequest( gui, "multiplayerBack" );
+			return true;
+		}
 		if ( menuSoundWorld ) {
 			menuSoundWorld->PlayShaderDirectly( command == "exit"
 													? ( academy ? "sound/jk3/weapons/saber/saberoff" : "saber_off" )

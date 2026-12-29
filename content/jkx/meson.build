@@ -182,6 +182,7 @@ runtime_data = [
   ['guis/hud', 'subtitles.rui'],
   ['guis/menu', 'connect.rui'],
   ['guis/menu', 'createserver.rui'],
+  ['guis/menu', 'jedi.rui'],
   ['guis/menu', 'joingame.rui'],
   ['guis/menu', 'loadgame.rui'],
   ['guis/menu', 'mp_welcome.rui'],

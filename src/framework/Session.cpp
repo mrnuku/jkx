@@ -6462,6 +6462,7 @@ void idSessionLocal::StartPlayingRenderDemo( idStr demoName ) {
 	sw->StopAllSounds();
 	sw->PlayShaderDirectly( "", 0 );	
 	menuSoundWorld->StopAllSounds();
+	classicMenu.campaignMusic = { };
 	menuSoundWorld->PlayShaderDirectly( "", 0 );
 
 	// exit any current game
@@ -8737,6 +8738,7 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 
 	// clear all menu sounds
 	menuSoundWorld->ClearAllSoundEmitters();
+	classicMenu.campaignMusic = { };
 
 	// unpause the game sound world
 	// NOTE: we UnPause again later down. not sure this is needed
@@ -11777,8 +11779,11 @@ void idSessionLocal::Draw() {
 	static const int fallbackMenuDelayMs = 3000;
 	const int presentationTime = common->GetPresentationTime();
 #ifndef ID_DEDICATED
-	Session_CampaignMusic( menuSoundWorld, guiActive == guiMsg ? guiMsgRestore : guiActive,
-						   mapSpawned || insideExecuteMapChange, classicMenu.campaignMusicActive );
+	// guiActive is the legacy host at home. Only an activated retained title
+	// can take channel two, then its selection survives visits to sibling pages.
+	const bool musicHome = guiRetainedHome == guiRetainedTitle || classicMenu.campaignMusic.title;
+	Session_CampaignMusic( menuSoundWorld, musicHome ? guiRetainedTitle : NULL,
+						   mapSpawned || insideExecuteMapChange || !guiActive, classicMenu.campaignMusic );
 #endif
 	if ( guiDemoMenu != NULL && ( IsDemoPlaybackActive() || guiActive == guiDemoMenu ) ) {
 		UpdateDemoMenuGui();

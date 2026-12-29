@@ -81,10 +81,16 @@ def menu_output(name, page):
 def outputs():
     import arena
     import hud
+    import home
     import settings
 
     for filename, text in hud.outputs().items():
         yield Path("hud") / filename, text
+    front = home.document()
+    with_notices(front)
+    ui.safe_frame(front)
+    ui.check_text_bindings(front)
+    yield Path("menu/jedi.rui"), ui.render(front).removeprefix(ui.HEADER)
     yield menu_output("singleplayer", campaign())
     yield menu_output("loadgame", browser())
     for module in (settings, arena):

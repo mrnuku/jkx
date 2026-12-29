@@ -5,7 +5,8 @@ static bool JKXMenuActive( ) {
 
 // Retained JKX documents use session operations, never arbitrary command text.
 bool JKXSessionMenuCommand( const std::string &command ) {
-	static const std::set<std::string> commands = { "campaignMenu",
+	static const std::set<std::string> commands = { "jediHome",
+													"campaignMenu",
 													"multiplayerPanel",
 													"createSoloExit",
 													"joinExit",
