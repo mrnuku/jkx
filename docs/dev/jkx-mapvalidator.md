@@ -104,6 +104,13 @@ batch with no brush or patch owner. Dmap inlines its indexed model. Validate
 the resulting triangles normally. On Academy FFA5 this restored all 96
 high-priority samples. An inlined model does not add a collision hull.
 
+The same model preserves flat, unowned `models/` batches (`compiled-model`)
+and indexed translucent panes that the brush exporter could not represent
+(`compiled-pane`). Pane vertices must agree with the source side's material,
+normal, plane and hull. Keep testing these faces against actual PROC geometry.
+On Korriban 2 the inspect count fell from 479 to 13, on Siege Korriban
+from 824 to 196 and on T3 Stamp from 1,333 to 25.
+
 A `replaced-by-sun` receipt identifies a shaft used to reconstruct window
 sunlight. Only exclude these surfaces if the map also has the generated
 parallel sun. Academy1 has 192 such triangle samples. Other maps using

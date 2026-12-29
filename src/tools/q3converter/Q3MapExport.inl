@@ -105,9 +105,9 @@ static bool CompiledCurveCap( const bspView_t &bsp, const bspSurface_t &surface 
 // Raven can store tessellated curves as planar draw batches. Their
 // interpolated normals survive, but there is no brush or patch control net.
 // Keep their exact indices and vertex attributes in one inlined map model.
-static bool SelectCompiledCurves( const bspView_t &bsp, const brushSiblingIndex_t &siblings,
-								  const mapSettings_t &settings, const idList<bool> &sprites, idList<bool> &skip,
-								  int &selected, uint64_t &work ) {
+static bool SelectCompiledFaces( const bspView_t &bsp, const brushSiblingIndex_t &siblings,
+								 const mapSettings_t &settings, const idList<bool> &sprites, idList<bool> &skip,
+								 int &selected, uint64_t &work ) {
 	bspModel_t world;
 	if ( !bsp.ReadModel( 0, world ) || uint64_t( world.surfaceCount ) > work ) {
 		return false;
@@ -116,7 +116,8 @@ static bool SelectCompiledCurves( const bspView_t &bsp, const brushSiblingIndex_
 	skip.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
 	for ( int i = world.firstSurface; i < world.firstSurface + world.surfaceCount; ++i ) {
 		skip[ i ] = true;
-		if ( ( *settings.nativeSurfaces )[ i ] || siblings.HasBrushLink( i ) || siblings.Owners( )[ i ] ) {
+		if ( ( *settings.nativeSurfaces )[ i ] || ( siblings.HasBrushLink( i ) && !siblings.IsPane( i ) ) ||
+			 siblings.Owners( )[ i ] ) {
 			continue;
 		}
 		bspSurface_t surface;
@@ -133,6 +134,14 @@ static bool SelectCompiledCurves( const bspView_t &bsp, const brushSiblingIndex_
 		}
 		work -= surface.vertexCount;
 		if ( shader.surfaceFlags & ( raven::SURF_NODRAW | raven::SURF_SKY ) || shader.contents & raven::CONTENTS_FOG ) {
+			continue;
+		}
+		// A compiled mesh can be split into flat per-facet batches by the
+		// Raven compiler. Its material path survives even without smooth
+		// normals or a direct brush link.
+		if ( siblings.IsPane( i ) || !idStr::Icmpn( shader.name, "models/", 7 ) ) {
+			skip[ i ] = false;
+			++selected;
 			continue;
 		}
 		idVec3 first = vec3_origin;
@@ -188,7 +197,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			return false;
 		}
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
-					 ( 2 * sizeof( bool ) + 7 * sizeof( int ) + sizeof( unsigned char ) );
+					 ( 3 * sizeof( bool ) + 7 * sizeof( int ) + sizeof( unsigned char ) );
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SHADERS ) ) + 16 ) * ( sizeof( int ) + sizeof( siblingUV_t ) );
 	}
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
@@ -365,7 +374,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.jk2TavionDuel = opponents == 1 && tavion;
 	}
 	outputs[ 5 ] = idStr( "reports/" ) + base + ".surfaces.tsv";
-	outputs[ 6 ] = outputNamespace.Assets( "models" ) + stem + "_curves.lwo";
+	outputs[ 6 ] = outputNamespace.Assets( "models" ) + stem + "_faces.lwo";
 	idStr	   pending[ 7 ];
 	const bool hasScript = campaign != NULL && campaign->script.Length( ) > 0;
 	const int  count	 = brushWorld ? 7 : ( hasScript ? 5 : ( withModel ? 4 : 3 ) );
@@ -435,13 +444,14 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			sprites[ i ] = material != NULL && material->Deform( ) == DFRM_SPRITE;
 		}
 	}
-	idList<bool> skipCurves;
-	int			 curves = 0;
+	idList<bool> skipFaces;
+	int			 compiledFaces = 0;
 	lwoReport_t modelReport;
 	bool		 success	  = true;
 	bool		 created[ 7 ] = { };
 	for ( int i = 0; i < count && success; ++i ) {
-		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) || ( i == 6 && !curves ) ) {
+		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) ||
+			 ( i == 6 && !compiledFaces ) ) {
 			continue;
 		}
 		idFileLocal file( fileSystem->OpenFileWrite( pending[ i ] ) );
@@ -467,11 +477,11 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 				settings.geometry.limits.maximumReferences -= mapReport.references;
 			}
 			if ( success && brushWorld && withModel && modelIndex == 0 ) {
-				success = SelectCompiledCurves( bsp, brushSiblings, settings, sprites, skipCurves, curves,
-												settings.geometry.limits.maximumReferences );
-				if ( success && curves ) {
+				success = SelectCompiledFaces( bsp, brushSiblings, settings, sprites, skipFaces, compiledFaces,
+											   settings.geometry.limits.maximumReferences );
+				if ( success && compiledFaces ) {
 					const idStr entity =
-						va( "\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_compiled_curves\"\n"
+						va( "\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_compiled_faces\"\n"
 							"\"model\" \"%s\"\n\"origin\" \"0 0 0\"\n\"inline\" \"1\"\n\"noFlood\" \"1\"\n"
 							"\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n}\n",
 							outputs[ 6 ].c_str( ) );
@@ -520,8 +530,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 				if ( shaft < sunShafts.Num( ) && sunShafts[ shaft ] == j ) {
 					status = "replaced-by-sun";
 					++shaft;
-				} else if ( curves && !skipCurves[ j ] ) {
-					status = "compiled-curve";
+				} else if ( compiledFaces && !skipFaces[ j ] ) {
+					status = brushSiblings.IsPane( j )					  ? "compiled-pane"
+							 : !idStr::Icmpn( shader.name, "models/", 7 ) ? "compiled-model"
+																		  : "compiled-curve";
 				} else if ( nativeSurfaces[ j ] ) {
 					status = "native-or-empty";
 				} else if ( surface.type == MST_FLARE || ( shader.surfaceFlags & raven::SURF_NODRAW ) ||
@@ -549,7 +561,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			modelSettings.materialNames		= materials;
 			modelSettings.materialNameCount = materialCount;
 			modelSettings.spriteMaterials	= sprites.Ptr( );
-			modelSettings.nativeSurfaces	= i == 6 ? &skipCurves : settings.nativeSurfaces;
+			modelSettings.nativeSurfaces	= i == 6 ? &skipFaces : settings.nativeSurfaces;
 			modelSettings.triangleSoupOnly	= brushWorld && i != 6;
 			modelSettings.omitFogBoundaries = materials != NULL;
 			modelSettings.outputLimit		= remainingOutput;
@@ -591,7 +603,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	bool promoted[ 7 ] = { };
 	for ( int i = 0; i < count && success; ++i ) {
-		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) || ( i == 6 && !curves ) ) {
+		if ( ( i == 4 && !hasScript ) || ( i == 3 && !mapReport.requiresRenderModel ) ||
+			 ( i == 6 && !compiledFaces ) ) {
 			continue;
 		}
 		success = fileSystem->PromoteFile( pending[ i ], outputs[ i ] );

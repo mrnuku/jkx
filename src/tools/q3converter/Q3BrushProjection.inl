@@ -680,6 +680,7 @@ class brushSiblingIndex_t {
 	idList<int>			  head;
 	idList<int>			  next;
 	idList<unsigned char> owners;
+	idList<bool>		  pane;
 	idList<int>			  ownerSide;
 	idList<int>			  ownerBrush;
 	idList<int>			  depth;
@@ -714,6 +715,59 @@ public:
 		return next[ source ];
 	}
 
+	bool IsPane( int source ) const {
+		return pane[ source ];
+	}
+
+	// A nonblocking face can span several disconnected or concave batches.
+	// Keep the indexed drawing when a convex render brush cannot represent
+	// it. Require the source plane and the complete hull, including bevels,
+	// so adjacent panes sharing the shader retain independent ownership.
+	bool IndexPanes( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
+					 const mapSettings_t &settings, mapReport_t &report ) {
+		if ( !( side.shader.contents & raven::CONTENTS_TRANSLUCENT ) ) {
+			return true;
+		}
+		const idVec3 normal( side.plane.normal[ 0 ], side.plane.normal[ 1 ], side.plane.normal[ 2 ] );
+		for ( int id = side.source.surface; id >= 0;
+			  id	 = HasBrushLink( id ) ? First( side.source.shader ) : Next( id ) ) {
+			if ( pane[ id ] || ( *settings.nativeSurfaces )[ id ] || owners[ id ] ) {
+				continue;
+			}
+			bspSurface_t face;
+			if ( !bsp.ReadSurface( id, face ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			if ( face.type != MST_PLANAR || face.shader != side.source.shader || face.indexCount < 3 ) {
+				continue;
+			}
+			bool match = true;
+			for ( int j = 0; j < face.vertexCount && match; ++j ) {
+				if ( !ChargeBrushWork( 1u + hull.sides.Num( ), settings, report ) ) {
+					return false;
+				}
+				bspVertex_t v;
+				if ( !bsp.ReadVertex( face.firstVertex + j, v ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+				const idVec3 pos( v.xyz[ 0 ], v.xyz[ 1 ], v.xyz[ 2 ] );
+				match = normal * idVec3( v.normal[ 0 ], v.normal[ 1 ], v.normal[ 2 ] ) >= 0.99999f;
+				for ( int k = 0; k < hull.sides.Num( ) && match; ++k ) {
+					const bspPlane_t &plane = hull.sides[ k ].plane;
+					const idVec3	  n( plane.normal[ 0 ], plane.normal[ 1 ], plane.normal[ 2 ] );
+					const float		  distance = n * pos - plane.distance;
+					const float		  tolerance =
+						( idMath::Fabs( n.x ) + idMath::Fabs( n.y ) + idMath::Fabs( n.z ) ) / 16.0f + 0.0005f;
+					match = ( &hull.sides[ k ] == &side ? idMath::Fabs( distance ) : distance ) <= tolerance;
+				}
+			}
+			pane[ id ] = match;
+		}
+		return true;
+	}
+
 public:
 	const idList<unsigned char> &Owners( ) const {
 		return owners;
@@ -734,6 +788,7 @@ public:
 		head.SetNum( bsp.RecordCount( LUMP_SHADERS ) );
 		next.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
 		owners.SetNum( next.Num( ) );
+		pane.SetNum( next.Num( ) );
 		ownerSide.SetNum( next.Num( ) );
 		ownerBrush.SetNum( next.Num( ) );
 		depth.SetNum( next.Num( ) );
@@ -741,6 +796,7 @@ public:
 			head[ i ] = -1;
 		}
 		for ( int i = 0; i < next.Num( ); ++i ) {
+			pane[ i ]		= false;
 			next[ i ]		= -1;
 			owners[ i ]		= 0;
 			ownerSide[ i ]	= -1;
@@ -966,6 +1022,9 @@ static bool TexturedBrushSide( const bspView_t &bsp, const collisionHull_t &hull
 static bool NonBlockingFace( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
 							 const bspSurface_t &surface, float matrix[ 2 ][ 3 ], idList<bspPlane_t> &planes,
 							 idList<int> *fragments, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( fragments && !settings.brushSiblings->IndexPanes( bsp, hull, side, settings, report ) ) {
+		return false;
+	}
 	if ( surface.vertexCount < 3 || surface.vertexCount > MAX_BRUSH_UV_VERTICES || surface.indexCount < 3 ||
 		 surface.indexCount > 3 * MAX_BRUSH_UV_VERTICES ||
 		 !BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) ) {
