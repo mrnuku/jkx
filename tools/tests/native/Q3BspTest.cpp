@@ -2792,8 +2792,8 @@ static void TestBaseCoolantHurt( ) {
 					   "\"source_targetname\" \"crystal_enemies\"\n\"spawn_excluded_skills\" \"2\"" ) != NULL &&
 			   strstr( crystalGuardMap, "\"def_spawn_actor\" \"stormtrooper\"\n"
 										"\"anger_function\" \"icarus_test_anger\"\n\"angle\" \"360\"" ) != NULL &&
-			   strstr( crystalGuardMap, "\"source_origin\" \"-4284 -1076 -168\"\n\"origin\" \"-4284 -1076 -192\"" ) !=
-				   NULL &&
+			   strstr( crystalGuardMap, "\"source_origin\" \"-4284 -1076 -168\"\n\"origin\" \"-4284 -1076 -168\"\n"
+										"\"actor_z_offset\" \"-24\"" ) != NULL &&
 			   strstr( crystalGuardMap, "\"spawn_actor_alias\"" ) == NULL,
 		   "Base crystal guard lost source identity, difficulty gating, or native feet offset" );
 

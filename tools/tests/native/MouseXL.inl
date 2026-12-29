@@ -23,6 +23,8 @@ static bool MouseXL( ) {
 	mapScriptRunner_t actor = { };
 	actor.sourceEntity		= 2;
 	actor.actorSpawnCombat	= true;
+	actor.origin[ 0 ]		= 64;
+	actor.origin[ 2 ]		= 24;
 	memcpy( actor.targetName, "gate", sizeof( "gate" ) );
 	memcpy( actor.actorSpawnDef, "academy_mouse", sizeof( "academy_mouse" ) );
 	if ( !actor.AddBehavior( "spawn_function", "jk3::icarus_spawn_2" ) ||
@@ -48,6 +50,7 @@ static bool MouseXL( ) {
 	const char *out	 = reinterpret_cast<const char *>( map.bytes.Ptr( ) );
 	const char *pain = actor.Behavior( "actor_pain_function", "" );
 	return strstr( out, "\"classname\" \"combat_actor_spawner\"" ) && strstr( out, "\"source_targetname\" \"gate\"" ) &&
+		   strstr( out, "\"source_origin\" \"64 0 24\"\n\"origin\" \"64 0 24\"\n\"actor_z_offset\" \"-24\"" ) &&
 		   strstr( out, "\"source_parm1\" \"route\"" ) && strstr( out, "\"actor_pain_function\" \"BS_WANDER\"" ) &&
 		   strstr( out, "\"spawn_function\" \"jk3::icarus_spawn_2\"" ) &&
 		   jkx::BehaviorOrderIndex( pain, true, false ) == 10 && jkx::BehaviorOrderIndex( pain, false, false ) == 10 &&

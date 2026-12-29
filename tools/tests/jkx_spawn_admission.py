@@ -50,7 +50,8 @@ def run(q4):
             name = f"floor_{title}_{flags}_{z}"
             commands += [
                 f'spawn combat_actor_spawner name {name} def_spawn_actor {model} title {title} '
-                f'source_spawnflags {flags} source_origin "312 -1080 {z + 24}" origin "312 -1080 {z}"',
+                f'source_spawnflags {flags} source_origin "312 -1080 {z + 24}" '
+                f'origin "312 -1080 {z + 24}" actor_z_offset "-24"',
                 "wait 3", f"trigger {name}", "wait 5", f"echo BEGIN_{name}",
                 f"listSpawnArgs {name}_actor", f"echo END_{name}", f"remove {name}_actor", "wait 5",
             ]

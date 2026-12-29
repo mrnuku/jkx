@@ -197,8 +197,12 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	const int  flags = authored ? spawnArgs.GetInt( "source_spawnflags" ) : spawnArgs.GetInt( "spawnflags" );
 	const bool safe	 = jkx::SafeSpawn( variant, flags );
 	const bool shy	 = jkx::ShySpawn( flags, spawnArgs.GetBool( "spawn_on_start" ) );
+	// The spawner stays at Raven's origin. Only the native actor hull
+	// uses a feet-relative origin, including occupancy and floor checks.
+	idVec3 feet = GetPhysics( )->GetOrigin( );
+	feet.z += spawnArgs.GetFloat( "actor_z_offset" );
 	if ( !*selected && ( shy || safe ) ) {
-		const idVec3 origin = GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+		const idVec3 origin = feet + idVec3( 0, 0, 24 );
 		if ( ( shy && ShySpawnVisible( origin ) ) || ( safe && jkx::SafeSpawnBlockedJK3( *this, origin ) ) ) {
 			// Only SHY leaves a periodic think scheduled. An unsafe ordinary
 			// Academy use declines without consuming the spawner.
@@ -307,7 +311,6 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 			args.Set( key, parameter->GetValue( ) );
 		}
 	}
-	idVec3	 feet = GetPhysics( )->GetOrigin( );
 	// Earlier cinematic exports lacked the NOTSOLID bit. Their presentation
 	// spawners keep the original activation order until re-exported with flags.
 	const bool checkBody = combatSpawn || authored || spawnArgs.FindKey( "spawnflags" );

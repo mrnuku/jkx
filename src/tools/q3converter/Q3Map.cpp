@@ -4035,9 +4035,11 @@ static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, 
 		 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "fullName", "fullName" ) ) {
 		return false;
 	}
+	// NPC_Spawn preserves the spawner's authored origin. Converting that
+	// point to feet here would move dmap's flood seed through thin floors.
 	out.VectorKey( "source_origin", runner.origin );
-	const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 24.0f };
-	out.VectorKey( "origin", origin );
+	out.VectorKey( "origin", runner.origin );
+	out.Text( "\"actor_z_offset\" \"-24\"\n" );
 	if ( !WriteCampaignCarrier( out, runner ) ) {
 		return false;
 	}
