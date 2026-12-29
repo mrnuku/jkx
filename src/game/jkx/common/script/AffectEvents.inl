@@ -318,6 +318,19 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 		return;
 	}
 	idStr destination, resolved;
+	if ( !gameLocal.isMultiplayer && !idStr::Icmpn( field, "TAG:", 4 ) ) {
+		// Read the receiver's current parameter before resolving the tag.
+		// A failed lookup must leave the previous vector register intact.
+		idVec3 point;
+		if ( ( field[ 4 ] != 'O' && field[ 4 ] != 'A' ) || field[ 5 ] != ':' || !field[ 6 ] ||
+			 !ReadRegisterOperand( *this, value, SCRIPT_STRING, resolved ) ||
+			 !ComputedVectorOperand( *this, field[ 4 ], resolved, point ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		Event_TextVar( field + 6, 3, va( "%f %f %f", double( point.x ), double( point.y ), double( point.z ) ) );
+		return;
+	}
 	const char *copiedSlot = NULL;
 	const bool	fixed	   = !idStr::Icmpn( field, "VALUE:", 6 );
 	if ( fixed || !idStr::Icmpn( field, "FIELD:", 6 ) ) {

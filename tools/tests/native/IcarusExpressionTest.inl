@@ -1059,6 +1059,89 @@ static void TestIcarusComputedField( ) {
 	}
 }
 
+static void TestIcarusCampaignRunnerOperands( ) {
+	using namespace ravenIcarus;
+	for ( bool academy : { false, true } ) {
+		unsigned char bytes[ 4096 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  end			= 8;
+		auto		  get			= [ & ]( const char *name ) {
+			end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+			end = AddIcarusLoopFixtureNumber( bytes, end, float( TK_STRING ) );
+			end = AddCameraFixtureText( bytes, end, name );
+		};
+		auto tag = [ & ]( int type ) {
+			end = AddCameraFixtureTypedFloat( bytes, end, ID_TAG, float( ID_TAG ) );
+			end = AddCameraFixtureText( bytes, end, "pillar" );
+			end = AddIcarusLoopFixtureNumber( bytes, end, float( type ) );
+		};
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_MOVE, 10 );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_TAG, float( ID_TAG ) );
+		get( "SET_PARM2" );
+		end				= AddIcarusLoopFixtureNumber( bytes, end, float( TYPE_ORIGIN ) );
+		end				= AddCameraFixtureTypedFloat( bytes, end, TK_VECTOR, float( TK_VECTOR ) );
+		const int angle = end;
+		for ( float value : { 0.0f, 0.0f, 0.0f, 4000.0f } ) {
+			end = AddIcarusLoopFixtureNumber( bytes, end, value );
+		}
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_MOVE, 7 );
+		tag( TYPE_ORIGIN );
+		tag( TYPE_ANGLES );
+		end = AddIcarusLoopFixtureNumber( bytes, end, 1400 );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_WAITSIGNAL, 3 );
+		get( "SET_PARM3" );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 6 );
+		end = AddCameraFixtureText( bytes, end, "orientation" );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_TAG, float( ID_TAG ) );
+		get( "SET_PARM1" );
+		end = AddIcarusLoopFixtureNumber( bytes, end, float( TYPE_ANGLES ) );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+		end = AddCameraFixtureText( bytes, end, "SET_NAVGOAL" );
+		get( "destination" );
+		for ( const char *channel : { "CHAN_ITEM", "CHAN_WEAPON", "CHAN_AMBIENT" } ) {
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SOUND, 2 );
+			end = AddCameraFixtureText( bytes, end, channel );
+			end = AddCameraFixtureText( bytes, end, "sound/jan.wav" );
+		}
+		if ( academy ) {
+			AddTaskProperty( bytes, end, "SET_DEFAULT_BSTATE", "BS_CINEMATIC" );
+			AddTaskProperty( bytes, end, "SET_ANIM_HOLDTIME_BOTH", "1000000" );
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 2 );
+			end = AddCameraFixtureText( bytes, end, "SET_SABER2BLADEOFF" );
+			end = AddIcarusLoopFixtureNumber( bytes, end, 0 );
+			AddTaskProperty( bytes, end, "SET_FORCE_HEAL", "true" );
+			AddTaskProperty( bytes, end, "SET_DISMEMBER_LIMB", "HL_ARM_LT" );
+		}
+		testFile_t			 file;
+		icarusVoiceFixture_t cue = { ICARUS_SOUND_DEFAULT, 0, false };
+		icarusView_t		 view;
+		icarusTranslation_t	 result;
+		Check( view.Open( bytes, end, bspSettings_t( ), academy ) &&
+				   WriteIcarusScript( view, "campaign", &file, result, TestIcarusVoiceSample, &cue ) && cue.calls == 3,
+			   "SP campaign runner operands did not translate" );
+		file.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+		Check( strstr( script, "jkxMoveToTagZeroAngles( owner.getKey( \"source_parm2\" ), 4.000 )" ) &&
+				   strstr( script, "jkxGetScriptVector( \"pillar\", \"A\"" ) &&
+				   strstr( script, "jkxScriptSignal( owner.jkxGetTextVar( \"SET_PARM3\", 3 ), 0 )" ) &&
+				   strstr( script, "\"TAG:A:orientation\", \"SET_PARM1\"" ) &&
+				   strstr( script, "jkxGetTextVar( \"destination\", 1 )" ),
+			   "SP campaign runner lost a dynamic receiver operand or facing" );
+		if ( academy ) {
+			Check( strstr( script, "jkxSetActor( \"SET_DEFAULT_BSTATE\", 7 )" ) &&
+					   strstr( script, "jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 1000000 )" ) &&
+					   strstr( script, "jkxSetActor( \"SET_SABER2BLADEOFF\", 0 )" ) &&
+					   strstr( script, "jkxSetActor( \"SET_FORCE_HEAL\", 1 )" ) &&
+					   strstr( script, "jkxSetActor( \"SET_DISMEMBER_LIMB\", 13 )" ),
+				   "Academy campaign runner lost a combat order" );
+		}
+		PutFloat( bytes + angle + 8, 90 );
+		Check( view.Open( bytes, end, bspSettings_t( ), academy ) &&
+				   !WriteIcarusScript( view, "campaign", NULL, result, TestIcarusVoiceSample, &cue ) &&
+				   result.opcode == ID_MOVE,
+			   "A non-zero orientation was silently treated as a zero-angle move" );
+	}
+}
+
 static void TestIcarusLiveActorOperands( ) {
 	using namespace ravenIcarus;
 	for ( int mode = 0; mode < 3; ++mode ) {
@@ -1473,6 +1556,7 @@ static void TestIcarusExpressions( ) {
 	TestIcarusArenaCamera( );
 	TestIcarusVoiceLoopJoin( );
 	TestIcarusTaskPlacement( );
+	TestIcarusCampaignRunnerOperands( );
 	TestIcarusLiveActorOperands( );
 	TestIcarusComputedField( );
 	TestIcarusRunTaskChannels( );

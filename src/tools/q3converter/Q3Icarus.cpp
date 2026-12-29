@@ -3,6 +3,7 @@
 #include "Q3Icarus.h"
 #include "Q3Entities.h"
 #include "Q3Roff.h"
+#include "../../game/jkx/combat/HitRegion.h"
 #include "../../game/jkx/common/script/BehaviorFields.h"
 #include "../../game/jkx/sp/script/Equipment.h"
 #include "../../game/jkx/jk3sp/script/MissionFailure.h"
@@ -1054,7 +1055,7 @@ static bool FormatTriggerInactive( const icarusView_t &script, const icarusInstr
 	return true;
 }
 
-static bool AnimationHoldDuration( const icarusMember_t &operand, int &milliseconds ) {
+static bool AnimationHoldDuration( const icarusMember_t &operand, int &milliseconds, bool academy ) {
 	float value;
 	if ( operand.type == TK_FLOAT ) {
 		const uint32_t bits = ReadU32( operand.data );
@@ -1069,7 +1070,7 @@ static bool AnimationHoldDuration( const icarusMember_t &operand, int &milliseco
 	} else {
 		return false;
 	}
-	if ( !( value >= 0 && value <= 600000 ) && value != -1 ) {
+	if ( !( value >= 0 && value <= ( academy ? 1000000 : 600000 ) ) && value != -1 ) {
 		return false;
 	}
 	milliseconds = int( value );
@@ -1456,7 +1457,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		value = fakePush || ( text && AsciiEqual( text, "true" ) ) ? 1 : 0;
 	} else if ( AnimationHoldField( field ) ) {
 		int duration;
-		if ( !AnimationHoldDuration( operand, duration ) ||
+		if ( !AnimationHoldDuration( operand, duration, !arena && script.AcademySource( ) ) ||
 			 ( duration == -1 && !AsciiEqual( field, "set_anim_holdtime_lower" ) ) ) {
 			return false;
 		}
@@ -1514,6 +1515,28 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			return false;
 		}
 		value = float( rank[ 0 ] - '0' );
+	} else if ( !arena && script.AcademySource( ) &&
+				( AsciiEqual( field, "set_saber1bladeon" ) || AsciiEqual( field, "set_saber1bladeoff" ) ||
+				  AsciiEqual( field, "set_saber2bladeon" ) || AsciiEqual( field, "set_saber2bladeoff" ) ) ) {
+		if ( operand.type != TK_FLOAT || operand.length != 4 ) {
+			return false;
+		}
+		const uint32_t bits = ReadU32( operand.data );
+		memcpy( &value, &bits, sizeof( value ) );
+		if ( !( value >= 0 && value < 8 ) || value != int( value ) ) {
+			return false;
+		}
+	} else if ( !arena && script.AcademySource( ) && AsciiEqual( field, "set_force_heal" ) ) {
+		if ( !operand.Text( ) ||
+			 !( AsciiEqual( operand.Text( ), "true" ) || AsciiEqual( operand.Text( ), "false" ) ) ) {
+			return false;
+		}
+		value = AsciiEqual( operand.Text( ), "true" ) ? 1 : 0;
+	} else if ( !arena && script.AcademySource( ) && AsciiEqual( field, "set_dismember_limb" ) ) {
+		if ( !operand.Text( ) || !AsciiEqual( operand.Text( ), "hl_arm_lt" ) ) {
+			return false;
+		}
+		value = jkx::HL_ARM_LT;
 	} else if ( AsciiEqual( field, "set_dyaw" ) || AsciiEqual( field, "set_dpitch" ) ||
 				AsciiEqual( field, "set_aggression" ) || AsciiEqual( field, "set_shootdist" ) ) {
 		if ( operand.type != TK_FLOAT ) {
@@ -1680,7 +1703,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				return true;
 			}
 			value = 0;
-		} else if ( AsciiEqual( field, "set_behavior_state" ) ) {
+		} else if ( AsciiEqual( field, "set_behavior_state" ) ||
+					( !arena && script.AcademySource( ) && AsciiEqual( field, "set_default_bstate" ) ) ) {
 			if ( AsciiEqual( text, "bs_default" ) ) {
 				value = 1;
 			} else if ( AsciiEqual( text, "bs_follow_leader" ) ) {
@@ -2271,7 +2295,7 @@ static bool FormatTimedBodyAnimation( const icarusView_t &script, const icarusIn
 	if ( clip == NULL || offset >= end || !script.ReadInstruction( offset, hold ) || hold.nextOffset > end ||
 		 hold.opcode != ID_SET || hold.flags != 0 || hold.memberCount != 2 || !script.ReadMember( hold, 0, field ) ||
 		 !AnimationHoldField( field.Text( ) ) || !script.ReadMember( hold, 1, duration ) ||
-		 !AnimationHoldDuration( duration, milliseconds ) ) {
+		 !AnimationHoldDuration( duration, milliseconds, script.AcademySource( ) ) ) {
 		return false;
 	}
 	if ( milliseconds == 0 ) {
@@ -2514,10 +2538,10 @@ static bool SpatialComponents( const icarusView_t &script, const icarusInstructi
 static const char *ScriptOperand( const char *source, int type, bool arena );
 
 static const char *SpatialTag( const icarusView_t &script, const icarusInstruction_t &instruction, int index,
-							   const char *&mode ) {
+							   const char *&mode, int trailingMembers = 0 ) {
 	icarusMember_t op, tag, selector;
-	if ( instruction.memberCount != index + 3 || !script.ReadMember( instruction, index, op ) || op.type != ID_TAG ||
-		 op.length != 4 || ReadU32( op.data ) != EncodedIdentifier( ID_TAG ) ||
+	if ( instruction.memberCount != index + 3 + trailingMembers || !script.ReadMember( instruction, index, op ) ||
+		 op.type != ID_TAG || op.length != 4 || ReadU32( op.data ) != EncodedIdentifier( ID_TAG ) ||
 		 !script.ReadMember( instruction, index + 1, tag ) || !ScriptText( tag.Text( ) ) || !*tag.Text( ) ||
 		 !script.ReadMember( instruction, index + 2, selector ) || selector.type != TK_FLOAT || selector.length != 4 ) {
 		return NULL;
@@ -2984,11 +3008,12 @@ static bool FormatLiteralMotion( const icarusView_t &script, const icarusInstruc
 
 static bool ReadZeroMoveAngles( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t marker;
-	if ( instruction.memberCount != 8 || !script.ReadMember( instruction, 3, marker ) || marker.type != TK_VECTOR ||
+	const int	   first = instruction.memberCount - 5;
+	if ( ( first != 3 && first != 5 ) || !script.ReadMember( instruction, first, marker ) || marker.type != TK_VECTOR ||
 		 marker.length != 4 || ReadU32( marker.data ) != EncodedIdentifier( TK_VECTOR ) ) {
 		return false;
 	}
-	for ( int index = 4; index < 7; ++index ) {
+	for ( int index = first + 1; index < first + 4; ++index ) {
 		icarusMember_t angle;
 		if ( !script.ReadMember( instruction, index, angle ) || angle.type != TK_FLOAT || angle.length != 4 ||
 			 ( ReadU32( angle.data ) & 0x7fffffffu ) != 0 ) {
@@ -3002,10 +3027,10 @@ static int ReadMoveTagParameter( const icarusView_t &script, const icarusInstruc
 	icarusMember_t getToken;
 	icarusMember_t stringToken;
 	icarusMember_t parameter;
-	if ( instruction.memberCount != 6 || !script.ReadMember( instruction, 1, getToken ) || getToken.type != ID_GET ||
-		 getToken.length != 4 || ReadU32( getToken.data ) != EncodedIdentifier( ID_GET ) ||
-		 !script.ReadMember( instruction, 2, stringToken ) || stringToken.type != TK_FLOAT ||
-		 ReadU32( stringToken.data ) != EncodedIdentifier( TK_STRING ) ||
+	if ( ( instruction.memberCount != 6 && instruction.memberCount != 10 ) ||
+		 !script.ReadMember( instruction, 1, getToken ) || getToken.type != ID_GET || getToken.length != 4 ||
+		 ReadU32( getToken.data ) != EncodedIdentifier( ID_GET ) || !script.ReadMember( instruction, 2, stringToken ) ||
+		 stringToken.type != TK_FLOAT || ReadU32( stringToken.data ) != EncodedIdentifier( TK_STRING ) ||
 		 !script.ReadMember( instruction, 3, parameter ) ) {
 		return 0;
 	}
@@ -3316,6 +3341,25 @@ static bool WriteAdvanceFightTask( int offset, const scriptBlock_t *group, const
 
 static bool FormatRegisterCopy( const icarusView_t &script, const icarusInstruction_t &instruction,
 								char ( &line )[ 384 ], bool taskBody, bool arena ) {
+	if ( !arena && instruction.opcode == ID_SET && instruction.memberCount == 6 && !instruction.flags ) {
+		icarusMember_t field, tag, selector;
+		const char	  *source = ReadTypedGet( script, instruction, TK_STRING, 6, 2 );
+		if ( !script.ReadMember( instruction, 0, field ) || !RegisterName( field.Text( ) ) ||
+			 !script.ReadMember( instruction, 1, tag ) || tag.type != ID_TAG || tag.length != 4 ||
+			 ReadU32( tag.data ) != EncodedIdentifier( ID_TAG ) ||
+			 ( !SourceParameterSlot( source ) && !RegisterName( source ) ) ||
+			 !script.ReadMember( instruction, 5, selector ) || selector.type != TK_FLOAT || selector.length != 4 ) {
+			return false;
+		}
+		const uint32_t type = ReadU32( selector.data );
+		if ( type != EncodedIdentifier( TYPE_ORIGIN ) && type != EncodedIdentifier( TYPE_ANGLES ) ) {
+			return false;
+		}
+		const int length = idStr::snPrintf(
+			line, sizeof( line ), "\tif ( !owner.jkxSetScriptField( \"TAG:%s:%s\", \"%s\" ) ) { return%s; }\n",
+			type == EncodedIdentifier( TYPE_ORIGIN ) ? "O" : "A", field.Text( ), source, taskBody ? " 0" : "" );
+		return length > 0 && length < int( sizeof( line ) );
+	}
 	const int types[] = { TK_FLOAT, TK_STRING, TK_VECTOR };
 	for ( int i = 0; i < 3; ++i ) {
 		if ( const char *source = RegisterOperand( script, instruction, types[ i ], arena ) ) {
@@ -3817,16 +3861,23 @@ static navGoalTask_t SingleNavGoalTask( const icarusView_t &script, const script
 static bool FormatParameterNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction,
 									char ( &line )[ 384 ], bool							   taskBody ) {
 	const int parameter = ReadNavGoalParameter( script, instruction );
+	char	  expression[ 192 ];
 	if ( parameter == 0 ) {
-		return false;
+		const char *name = ReadTypedGet( script, instruction, TK_STRING, 4, 1 );
+		if ( !RegisterName( name ) ) {
+			return false;
+		}
+		idStr::snPrintf( expression, sizeof( expression ), "owner.jkxGetTextVar( \"%s\", 1 )", name );
+	} else {
+		idStr::snPrintf( expression, sizeof( expression ), "owner.getKey( \"source_parm%d\" )", parameter );
 	}
 	const int offset  = instruction.offset;
 	const int written = idStr::snPrintf(
 		line, sizeof( line ),
 		"\tif ( !owner ) { return%s; }\n"
-		"\tstring jkxNavGoal%d = owner.getKey( \"source_parm%d\" );\n"
+		"\tstring jkxNavGoal%d = %s;\n"
 		"\tif ( jkxNavGoal%d == \"\" || !jkxIcarusWaitForNavGoal( owner, jkxNavGoal%d ) ) { return%s; }\n",
-		taskBody ? " 0" : "", offset, parameter, offset, offset, taskBody ? " 0" : "" );
+		taskBody ? " 0" : "", offset, expression, offset, offset, taskBody ? " 0" : "" );
 	return written > 0 && written < int( sizeof( line ) );
 }
 
@@ -4292,6 +4343,10 @@ static bool WriteTaskNavigation( const icarusView_t &script, const icarusInstruc
 	if ( goal ) {
 		idStr::snPrintf( line, sizeof( line ), "\tfloat jkxOrder%d = owner.jkxStartNavGoal( \"%s\" );\n", op.offset,
 						 goal );
+	} else if ( const char *name = ReadTypedGet( script, op, TK_STRING, 4, 1 ); RegisterName( name ) ) {
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tfloat jkxOrder%d = owner.jkxStartNavGoal( owner.jkxGetTextVar( \"%s\", 1 ) );\n", op.offset,
+						 name );
 	} else {
 		const int slot = ReadNavGoalParameter( script, op );
 		if ( !slot ) {
@@ -4346,7 +4401,7 @@ static bool WriteTaskAnimation( const icarusView_t &script, const icarusInstruct
 		icarusMember_t operand;
 		int			   duration = 0;
 		if ( !AnimationHoldField( field ) || op.memberCount != 2 || !script.ReadMember( op, 1, operand ) ||
-			 ( !arena && !AnimationHoldDuration( operand, duration ) ) ) {
+			 ( !arena && !AnimationHoldDuration( operand, duration, script.AcademySource( ) ) ) ) {
 			return false;
 		}
 		if ( duration == -1 && !AsciiEqual( field, "set_anim_holdtime_lower" ) ) {
@@ -5416,9 +5471,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const int	   parameter   = ReadMoveTagParameter( script, instruction );
 			const int	   lookupIndex = parameter != 0 ? 4 : 2;
 			const bool	   zeroAngles	 = ReadZeroMoveAngles( script, instruction );
-			const int	   durationIndex = zeroAngles ? 7 : lookupIndex + 1;
-			if ( ( instruction.memberCount != 4 && parameter == 0 && !zeroAngles ) ||
-				 !script.ReadMember( instruction, 0, tagToken ) || tagToken.type != ID_TAG || tagToken.length != 4 ||
+			const bool	   taggedAngles	 = !arena && instruction.memberCount == 7;
+			const int	   durationIndex = instruction.memberCount - 1;
+			if ( ( instruction.memberCount != lookupIndex + ( zeroAngles ? 6 : 2 ) && !taggedAngles ) ||
+				 ( arena && zeroAngles && parameter ) || !script.ReadMember( instruction, 0, tagToken ) ||
+				 tagToken.type != ID_TAG || tagToken.length != 4 ||
 				 ReadU32( tagToken.data ) != EncodedIdentifier( ID_TAG ) ||
 				 !script.ReadMember( instruction, lookupIndex, lookup ) || lookup.type != TK_FLOAT ||
 				 lookup.length != 4 || ReadU32( lookup.data ) != EncodedIdentifier( TYPE_ORIGIN ) ||
@@ -5426,7 +5483,34 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				return false;
 			}
 			const int milliseconds = int( seconds * 1000.0 + 0.5 );
-			if ( parameter != 0 ) {
+			if ( taggedAngles ) {
+				const char *mode   = NULL;
+				const char *origin = SpatialTag( script, instruction, 0, mode, 4 );
+				const char *angles = SpatialTag( script, instruction, 3, mode, 1 );
+				if ( !origin || !angles || *mode != 'A' ) {
+					return false;
+				}
+				const int at = instruction.offset;
+				const int length =
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tvector jkxFrom%d = owner.jkxGetScriptVector( \"%s\", \"O\", \"\" );\n"
+									 "\tvector jkxTurn%d = owner.jkxGetScriptVector( \"%s\", \"A\", \"\" );\n",
+									 at, origin, at, angles );
+				if ( length <= 0 || length >= int( sizeof( line ) ) || !ScriptWrite( file, line, result ) ) {
+					return false;
+				}
+				idStr::snPrintf(
+					line, sizeof( line ),
+					"\tif ( jkxFrom%d_x > 131072 || jkxTurn%d_x > 131072 ) { return%s; }\n"
+					"\tif ( !owner.jkxLerpMover( jkxFrom%d, jkxTurn%d * 1000, 1, %d.%03d ) ) { return%s; }\n%s",
+					at, at, taskBody ? " 0" : "", at, at, milliseconds / 1000, milliseconds % 1000,
+					taskBody ? " 0" : "", moveWait );
+			} else if ( parameter && zeroAngles ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner.jkxMoveToTagZeroAngles( owner.getKey( \"source_parm%d\" ), %d.%03d ) ) "
+								 "{ return%s; }\n%s",
+								 parameter, milliseconds / 1000, milliseconds % 1000, taskBody ? " 0" : "", moveWait );
+			} else if ( parameter != 0 ) {
 				// A Raven MOVE starts immediately. Only a joined native task
 				// waits for completion here; standalone source WAIT is separate.
 				idStr::snPrintf( line, sizeof( line ),
@@ -5735,17 +5819,23 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				++result.instructions;
 				continue;
 			}
-			if ( sound == NULL || ( !voice && !announcer && !AsciiEqual( channel.Text( ), "chan_auto" ) ) ||
+			// Q3_PlaySound sends non-voice channels to G_Sound, except for
+			// announcer broadcasts. They don't acquire a pending voice task.
+			const bool effect = AsciiEqual( channel.Text( ), "chan_auto" ) ||
+								( !arena && ( AsciiEqual( channel.Text( ), "chan_ambient" ) ||
+											  AsciiEqual( channel.Text( ), "chan_item" ) ||
+											  AsciiEqual( channel.Text( ), "chan_weapon" ) ) );
+			if ( sound == NULL || ( !voice && !announcer && !effect ) ||
 				 !sound( sample.Text( ), instruction.offset, mode, path, context ) || !ScriptText( path ) ) {
 				return false;
 			}
 			if ( path[ 0 ] == '\0' ) {
-				if ( !voice ) {
+				if ( arena ) {
 					return false;
 				}
-				idStr::snPrintf( line, sizeof( line ), "\t// Missing retail voice cue at source byte %d.\n%s",
-								 instruction.offset,
-								 taskBody && !group ? "\tif ( !jkxWaitVoice ) { return 0; }\n" : "" );
+				idStr::snPrintf( line, sizeof( line ), "\t// Missing retail %s cue at source byte %d.\n%s",
+								 voice ? "voice" : "sound", instruction.offset,
+								 voice && taskBody && !group ? "\tif ( !jkxWaitVoice ) { return 0; }\n" : "" );
 			} else if ( voice || arena ) {
 				// Raven's CTaskManager::Go advances immediately. A group join follows
 				// the issued cue, never a later replacement on the same actor.
@@ -5774,17 +5864,28 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 		} else if ( instruction.opcode == ID_SIGNAL || instruction.opcode == ID_WAITSIGNAL ) {
 			icarusMember_t member;
-			if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
-				 !ScriptText( member.Text( ) ) || !member.Text( )[ 0 ] || strlen( member.Text( ) ) > 127 ) {
+			char		   signal[ 192 ];
+			if ( !arena && instruction.memberCount == 3 ) {
+				const char *name = ReadTypedGet( script, instruction, TK_STRING, 3 );
+				if ( !RegisterName( name ) && !SourceParameterSlot( name ) ) {
+					return false;
+				}
+				// CTaskManager::WaitSignal re-evaluates GET on every poll.
+				idStr::snPrintf( signal, sizeof( signal ), "owner.jkxGetTextVar( \"%s\", %d )", name,
+								 jkx::SCRIPT_TEXT_OPERAND );
+			} else if ( instruction.memberCount != 1 || !script.ReadMember( instruction, 0, member ) ||
+						!ScriptText( member.Text( ) ) || !member.Text( )[ 0 ] || strlen( member.Text( ) ) > 127 ) {
 				return false;
+			} else {
+				idStr::snPrintf( signal, sizeof( signal ), "\"%s\"", member.Text( ) );
 			}
 			if ( instruction.opcode == ID_SIGNAL ) {
-				idStr::snPrintf( line, sizeof( line ), "\towner.jkxScriptSignal( \"%s\", 1 );\n", member.Text( ) );
+				idStr::snPrintf( line, sizeof( line ), "\towner.jkxScriptSignal( %s, 1 );\n", signal );
 			} else {
 				idStr::snPrintf( line, sizeof( line ),
-								 "\twhile ( !!owner && !owner.jkxScriptSignal( \"%s\", 0 ) ) { sys.waitFrame(); }\n"
+								 "\twhile ( !!owner && !owner.jkxScriptSignal( %s, 0 ) ) { sys.waitFrame(); }\n"
 								 "\tif ( !owner ) { return%s; }\n",
-								 member.Text( ), taskBody ? " 0" : "" );
+								 signal, taskBody ? " 0" : "" );
 			}
 		} else if ( instruction.opcode == ID_FLUSH ) {
 			// CSequencer::Flush cuts the return link, not the commands still

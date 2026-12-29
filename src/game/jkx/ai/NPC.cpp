@@ -10,6 +10,7 @@
 #include "../sp/Dialogue.h"
 #include "../sp/CustomSound.h"
 #include "../entity/SpeakerPolicy.h"
+#include "../entity/SeveredLimb.h"
 #include "../sp/Speech.inl"
 #include "../sp/ai/Patrol.h"
 #include "../sp/SplitAnimation.h"
@@ -1727,6 +1728,9 @@ void jkxNPC::ShieldHit( int absorbed, const idVec3 &direction, int location, idE
 void jkxNPC::Hide( ) {
 	shieldShell.Free( );
 	bubbleShell.Free( );
+	for ( auto &blade : scriptBlades ) {
+		blade.reset( );
+	}
 	idAI::Hide( );
 	// A hidden actor can stop thinking before the next motor update.
 	if ( !gameLocal.isMultiplayer && !jkx::MotorAudibleSP( GetGameTitle( ) == jkx::GAME_JK3, IsHidden( ) ) ) {
@@ -1781,6 +1785,10 @@ void jkxNPC::Present( ) {
 	}
 	idAI::Present( );
 	PresentShield( );
+	if ( AcademyBehavior( ) && !IsType( jkxJedi::Type ) && gameLocal.isNewFrame &&
+		 ( spawnArgs.FindKey( "scriptBladeMask" ) || scriptBlades[ 0 ].get( ) || scriptBlades[ 1 ].get( ) ) ) {
+		PresentScriptBladesJK3( );
+	}
 }
 
 #include "../jk3sp/vehicle/Pilot.inl"
@@ -2145,6 +2153,15 @@ void jkxNPC::Think( ) {
 								 : vec3_origin );
 		idAnimatedEntity::Think( );
 		return;
+	}
+	// NPC_ExecuteBState promotes the fallback only once the current order
+	// returns to BS_DEFAULT. Setting the fallback never interrupts an order.
+	if ( AcademyBehavior( ) && !aifl.dead && spawnArgs.FindKey( "defaultBehavior" ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "behavior", "bs_default" ), "bs_default" ) ) {
+		const int order = spawnArgs.GetInt( "defaultBehavior" );
+		if ( order > 1 && order < NumBehaviorOrders ) {
+			SetBehaviorOrder( order );
+		}
 	}
 	// Revalidate the gun after a dismount or a save made with an empty
 	// emplacement selected. Squad contacts can outlive the original sighting.
@@ -5819,6 +5836,41 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		jkx::WriteForceRankSP( spawnArgs, field, rankKey, int( value ) );
 	} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_FORCE_PUSH_FAKE" ) ) {
 		ScriptThrowJK3( false, true );
+	} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_FORCE_HEAL" ) && ( value == 0 || value == 1 ) ) {
+		if ( value ) {
+			spawnArgs.SetBool( "script_force_heal", true );
+		} else {
+			spawnArgs.Delete( "script_force_heal" );
+		}
+	} else if ( AcademyBehavior( ) && !idStr::Icmp( field, "SET_DISMEMBER_LIMB" ) && value == jkx::HL_ARM_LT ) {
+		// Q3_DismemberLimb forces the cut at the left elbow without
+		// rolling for location damage. The normal limb rules still apply.
+		const jointHandle_t elbow = animator.GetJointHandle( "lradius" );
+		idVec3				point;
+		idMat3				axis;
+		if ( elbow != INVALID_JOINT && GetJointWorldTransform( elbow, gameLocal.time, point, axis ) ) {
+			jkxSeveredLimb::pose_t pose;
+			jkxSeveredLimb::Capture( *this, pose );
+			jkxSeveredLimb::Detach( *this, pose, jkx::HL_ARM_LT, point );
+		}
+	} else if ( AcademyBehavior( ) &&
+				( !idStr::Icmpn( field, "SET_SABER1BLADE", 15 ) || !idStr::Icmpn( field, "SET_SABER2BLADE", 15 ) ) ) {
+		const bool active = !idStr::Icmp( field + 15, "ON" );
+		if ( ( !active && idStr::Icmp( field + 15, "OFF" ) ) ||
+			 !( value >= 0 && value < 8 && value == int( value ) ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		// Q3_SetSaberBladeActive switches to an owned saber but never grants one.
+		if ( !spawnArgs.GetBool( "saber_equipped", IsType( jkxJedi::Type ) ? "1" : "0" ) &&
+			 ( !( spawnArgs.GetInt( "npc_weapons" ) & jkx::NPCWeaponBit( jkx::weapon_t::WP_SABER ) ) ||
+			   !SetScriptWeaponSP( 100 + int( jkx::weapon_t::WP_SABER ) ) ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		const int index = ( field[ 9 ] == '2' ? 8 : 0 ) + int( value );
+		idThread::ReturnInt( SetScriptBladeJK3( index, active ) );
+		return;
 	} else if ( AcademyBehavior( ) && ( jkx::SetThrowRequestJK3( spawnArgs, field, value ) ||
 										jkx::SetHeldPowerRequestJK3( spawnArgs, field, value ) ) ) {
 		idThread::ReturnInt( 1 );
@@ -5928,12 +5980,21 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		// title's default distance only when it consumes the order.
 		spawnArgs.SetFloat( "follow_distance", value );
 		ForceTacticalUpdate( );
-	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 ) {
+	} else if ( !idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) ||
+				( AcademyBehavior( ) && !idStr::Icmp( field, "SET_DEFAULT_BSTATE" ) ) ) {
 		if ( !( value >= 1 && value < NumBehaviorOrders && value == int( value ) ) ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		SetBehaviorOrder( int( value ) );
+		const bool fallback = !idStr::Icmp( field, "SET_DEFAULT_BSTATE" );
+		if ( fallback && value > 1 ) {
+			spawnArgs.SetInt( "defaultBehavior", int( value ) );
+		} else if ( AcademyBehavior( ) && value == 1 ) {
+			spawnArgs.Delete( "defaultBehavior" );
+		}
+		if ( !fallback ) {
+			SetBehaviorOrder( int( value ) );
+		}
 	} else if ( idStr::Icmp( field, "SET_LEADER" ) == 0 && value == 0.0f ) {
 		// Release only the old escort movement. A pending ICARUS navgoal
 		// still belongs to the script, even when it targets the leader.
@@ -6014,7 +6075,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 				!idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) ) {
 		const bool torso = idStr::Icmp( field, "SET_ANIM_HOLDTIME_LOWER" ) != 0;
 		const bool legs	 = idStr::Icmp( field, "SET_ANIM_HOLDTIME_UPPER" ) != 0;
-		if ( !( value >= 0.0f && value <= 600000.0f ) && value != -1.0f ) {
+		if ( !( value >= 0.0f && value <= ( AcademyBehavior( ) ? 1000000.0f : 600000.0f ) ) && value != -1.0f ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}

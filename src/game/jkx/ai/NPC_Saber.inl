@@ -6,6 +6,10 @@
 // Ordinary infantry have no Jedi combat controller. Keep their attachment
 // references in the same saved spawn dictionary as the off-hand saber.
 void jkxNPC::ClearPickupHilts( ) {
+	spawnArgs.Delete( "scriptBladeMask" );
+	for ( auto &blade : scriptBlades ) {
+		blade.reset( );
+	}
 	const char *const keys[] = { "pickupHilt", "offhandHilt" };
 	for ( const char *key : keys ) {
 		idEntityPtr<idAnimatedEntity> weapon;

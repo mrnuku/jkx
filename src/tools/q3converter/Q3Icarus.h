@@ -157,7 +157,7 @@ enum icarusSoundMode_t {
 	ICARUS_SOUND_ARENA
 };
 
-// An empty successful path explicitly completes an unavailable voice cue without playback.
+// An empty successful path completes an unavailable SP one-shot without playback.
 typedef bool ( *icarusSound_t )( const char *sample, int offset, icarusSoundMode_t mode, char ( &path )[ 128 ],
 								 void *context );
 bool WriteIcarusScript( const icarusView_t &script, const char *stem, idFile *file, icarusTranslation_t &result,

@@ -10923,9 +10923,17 @@ static void TestAcademyDisplayHilt( ) {
 		strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ), "owner.jkxCinematicHandProp( 1, \"saber\" )" ),
 		"cinematic unlit hilt missing" );
 	PutFloat( bytes + blade + 8, 1.0f );
-	testFile_t rejected;
-	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "hilt", &rejected, result ),
+	testFile_t individual;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "hilt", &individual, result ),
+		   "blade-specific change rejected" );
+	individual.bytes.Append( 0 );
+	const char *commands = reinterpret_cast<const char *>( individual.bytes.Ptr( ) );
+	Check( strstr( commands, "jkxSetActor( \"SET_SABER1BLADEOFF\", 1 )" ) &&
+			   !strstr( commands, "owner.jkxCinematicHandProp" ),
 		   "blade-specific change was treated as a display hilt" );
+	PutFloat( bytes + blade + 8, 8.0f );
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "hilt", NULL, result ),
+		   "out-of-range saber blade accepted" );
 }
 
 static void TestScriptedIgnition( ) {

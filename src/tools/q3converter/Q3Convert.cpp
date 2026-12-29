@@ -1271,7 +1271,7 @@ static bool MissingIcarusSample( const char *sample, int offset, icarusSoundMode
 		return false;
 	}
 	// Both SP games complete TID_CHAN_VOICE when VoiceVolume is zero.
-	// The ID_SOUND translator accepts an empty binding only on voice channels.
+	// SP one-shots complete without playback when the sample is absent.
 	path[ 0 ] = '\0';
 	common->Warning( "jkxQ3Convert: missing retail ICARUS sample '%s' at byte %d", sample, offset );
 	return true;

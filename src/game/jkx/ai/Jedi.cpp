@@ -6875,8 +6875,7 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 	return false;
 }
 
-static bool ReadHiltSocket( jkxJedi &actor, idAnimatedEntity *weapon, int slot, int blade, idVec3 &base,
-							idMat3 &axis ) {
+static bool ReadHiltSocket( jkxNPC &actor, idAnimatedEntity *weapon, int slot, int blade, idVec3 &base, idMat3 &axis ) {
 	const idDict	 *def	 = weapon ? jkx::SaberHiltDefinition( *weapon ) : NULL;
 	if ( def == NULL ) {
 		return false;
@@ -6911,8 +6910,11 @@ bool jkxJedi::ReadBladeSocket( idVec3 &base, idMat3 &axis ) {
 
 void jkxJedi::UpdateSecondBlade( float extension, bool damaging ) {
 	const int index = spawnArgs.GetInt( "secondBladeIndex" );
-	if ( !index ) {
+	if ( index != 1 && index != 8 ) {
 		return;
+	}
+	if ( !( spawnArgs.GetInt( "scriptBladeMask", "-1" ) & ( 1 << index ) ) ) {
+		extension = 0;
 	}
 	idAnimatedEntity *weapon = index == 8 ? OffhandHilt( ) : hilt.GetEntity( );
 	const int		  blade	 = index == 8 ? 1 : 2;
@@ -7091,14 +7093,20 @@ void jkxJedi::UpdateBlade( ) {
 			return;
 		}
 	}
+	const phase_t phase	   = CombatPhase( );
+	const bool	  damaging = phase == STRIKE || phase == BUTTERFLY || phase == FLIP_ATTACK;
+	if ( !( spawnArgs.GetInt( "scriptBladeMask", "-1" ) & 1 ) ) {
+		presentation.Clear( );
+		saberMoves.ResetBladeSample( 0 );
+		UpdateSecondBlade( showSecond ? length / MaxBladeLength( ) : 0.0f, damaging );
+		return;
+	}
 	const idVec3 &tip = trace.endpos;
 	saberMoves.TracePose( *this, base, tip );
 	jkx::LitSaberAlert( *this, base, length );
 	if ( !spawnArgs.GetBool( "sithSword" ) ) {
 		PresentBlade( base, trace, length / MaxBladeLength( ) );
 	}
-	const phase_t phase	   = CombatPhase( );
-	const bool	  damaging = phase == STRIKE || phase == BUTTERFLY || phase == FLIP_ATTACK;
 	UpdateSecondBlade( showSecond ? length / MaxBladeLength( ) : 0.0f, damaging );
 	if ( !active ) {
 		saberMoves.ClearBladeHistory( );
@@ -7234,12 +7242,75 @@ const char *jkxJedi::SaberGait( const char *current ) {
 	return animator.GetAnim( animator.GetAnim( clip ) ) ? clip : ( backward ? current : alias );
 }
 
+void jkxNPC::PresentScriptBladesJK3( ) {
+	// Cinematic doubles carry ordinary NPC attachments. They need the same
+	// sockets and blade visuals without a Jedi combat or damage controller.
+	const int mask =
+		!IsHidden( ) && health > 0 && spawnArgs.GetBool( "saber_active" ) ? spawnArgs.GetInt( "scriptBladeMask" ) : 0;
+	for ( int i = 0; i < 2; ++i ) {
+		const int					  index = i ? spawnArgs.GetInt( "secondBladeIndex" ) : 0;
+		const int					  slot	= index == 8 ? 1 : 0;
+		const int					  blade = index == 1 ? 2 : 1;
+		idEntityPtr<idAnimatedEntity> weapon;
+		weapon.SetSpawnId( spawnArgs.GetInt( slot ? "offhandHilt" : "pickupHilt" ) );
+		idVec3 base;
+		idMat3 axis;
+		if ( ( i && index != 1 && index != 8 ) || !( mask & ( 1 << index ) ) || !weapon.GetEntity( ) ||
+			 weapon.GetEntity( )->GetBindMaster( ) != this ||
+			 !ReadHiltSocket( *this, weapon.GetEntity( ), slot, blade, base, axis ) ) {
+			scriptBlades[ i ].reset( );
+			continue;
+		}
+		const idDict *def	 = jkx::SaberHiltDefinition( *weapon.GetEntity( ) );
+		const float	  length = def->GetFloat( va( "saberLength%d", blade ), def->GetString( "saberLength", "32" ) );
+		const float	  radius = def->GetFloat( va( "saberRadius%d", blade ), def->GetString( "saberRadius", "3" ) );
+		trace_t		  solid;
+		jkx::TraceHeldBlade( *this, base, -axis[ 0 ], length, solid );
+		idPlayer *viewer = gameLocal.GetLocalPlayer( );
+		if ( !scriptBlades[ i ].get( ) ) {
+			scriptBlades[ i ].reset( new jkxSaberPresentation );
+		}
+		const idVec3 tint =
+			spawnArgs.GetVector( i ? "saber_tint2" : "saber_tint", spawnArgs.GetString( "saber_tint", "1 0.25 0.20" ) );
+		scriptBlades[ i ]->Present( *this, base, solid.endpos, tint, 1, 0, viewer ? viewer->GetRenderView( ) : NULL,
+									solid.fraction >= 1.0f, jkx::InCinematicSaberAnim( *this ), true, radius / 3.0f,
+									index );
+	}
+}
+
+bool jkxNPC::SetScriptBladeJK3( int index, bool active ) {
+	// SaberBladeActivate addresses one hilt and blade. Two successive
+	// commands can leave a dual wielder holding only one lit saber.
+	const int second = spawnArgs.GetInt( "secondBladeIndex" );
+	if ( second != 0 && second != 1 && second != 8 ) {
+		return false;
+	}
+	if ( index != 0 && index != second ) {
+		return !active;
+	}
+	const int available = 1 | ( 1 << second );
+	const int previous =
+		spawnArgs.GetBool( "saber_active" ) ? ( spawnArgs.GetInt( "scriptBladeMask", "-1" ) & available ) : 0;
+	const int mask = active ? previous | ( 1 << index ) : previous & ~( 1 << index );
+	if ( IsType( jkxJedi::Type ) ) {
+		if ( !static_cast<jkxJedi *>( this )->SetSaberActive( mask != 0 ) ) {
+			return false;
+		}
+	} else {
+		spawnArgs.SetBool( "saber_active", mask != 0 );
+	}
+	// Leave the previously lit blades visible through the final retraction.
+	spawnArgs.SetInt( "scriptBladeMask", mask ? mask : previous );
+	return true;
+}
+
 bool jkxJedi::SetSaberActive( bool active ) {
 	if ( gameLocal.isMultiplayer || health <= 0 || !spawnArgs.GetBool( "saber_equipped", "1" ) || SaberUnavailable( ) ||
 		 ( active && heldSaberInWater ) ) {
 		return false;
 	}
 	spawnArgs.SetBool( "scriptSaberControl", true );
+	spawnArgs.Delete( "scriptBladeMask" );
 	if ( active != spawnArgs.GetBool( "saber_active" ) ) {
 		if ( active ) {
 			IgniteBlade( NULL, false );
@@ -8213,14 +8284,16 @@ void jkxJedi::ThinkNPC( ) {
 							spawnArgs.GetInt( "force_heal_remaining" ) > 0;
 	const bool wetOffhand = heldSaberInWater && ActiveOffhandJK3( ) &&
 							!jkx::SaberLiquidBlocksSP( *this, jkx::SaberHiltDefinition( *OffhandHilt( ) ) );
-	const bool bladeActive = !meditating && ( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) &&
-							 !gripped && ( !heldSaberInWater || wetOffhand ) &&
-							 !spawnArgs.GetBool( "saberReturningUnlit" ) &&
-							 ( aifl.scripted && spawnArgs.GetBool( "scriptSaberControl" )
-								   ? spawnArgs.GetBool( "saber_active" )
-								   : ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade ) );
-	if ( !aifl.scripted ) {
+	const bool scriptedBlade = aifl.scripted || ( AcademyBehavior( ) && !autonomous );
+	const bool bladeActive	 = !meditating && ( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) &&
+							   !gripped && ( !heldSaberInWater || wetOffhand ) &&
+							   !spawnArgs.GetBool( "saberReturningUnlit" ) &&
+							   ( scriptedBlade && spawnArgs.GetBool( "scriptSaberControl" )
+									 ? spawnArgs.GetBool( "saber_active" )
+									 : ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade ) );
+	if ( !scriptedBlade ) {
 		spawnArgs.Delete( "scriptSaberControl" );
+		spawnArgs.Delete( "scriptBladeMask" );
 	}
 	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {
 		IgniteBlade( enemy, false );

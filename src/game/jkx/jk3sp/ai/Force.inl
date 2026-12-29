@@ -99,9 +99,23 @@ static void UpdateJediForceJK3( jkxJedi &self, const idVec3 &forward, bool allow
 		jkx::ForcePowerStopJK3( self, jkx::campaignPower_t::Drain );
 		allowed = false;
 	}
-	if ( !allowed || self.health <= 0 ) {
+	// WP_ForcePowersUpdate consumes FP_HEAL once, even if the cast
+	// fails. A subsequent false command does not cancel an active heal.
+	if ( args.GetBool( "script_force_heal" ) ) {
+		args.Delete( "script_force_heal" );
+		if ( self.health > 0 && self.health < args.GetInt( "max_health", "100" ) &&
+			 args.GetInt( "force_heal_level" ) > 0 && !args.GetInt( "force_heal_remaining" ) &&
+			 !jkxSaberMoveController::IsPaired( &self ) ) {
+			JediHealJK3( self, weaponBusy );
+			if ( args.GetInt( "force_heal_remaining" ) ) {
+				args.SetBool( "script_healing", true );
+			}
+		}
+	}
+	if ( ( !allowed && !args.GetBool( "script_healing" ) ) || self.health <= 0 ) {
 		args.Delete( "draining" );
 		args.Delete( "force_heal_remaining" );
+		args.Delete( "script_healing" );
 		return;
 	}
 	const int remaining = args.GetInt( "force_heal_remaining" );
@@ -135,6 +149,13 @@ static void UpdateJediForceJK3( jkxJedi &self, const idVec3 &forward, bool allow
 				}
 			}
 		}
+	}
+	if ( !args.GetInt( "force_heal_remaining" ) ) {
+		args.Delete( "script_healing" );
+	}
+	if ( !allowed ) {
+		args.Delete( "draining" );
+		return;
 	}
 	if ( !self.GetEnemy( ) || self.GetEnemy( )->health <= 0 ) {
 		args.Delete( "draining" );
