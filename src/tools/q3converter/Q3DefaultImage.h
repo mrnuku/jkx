@@ -1,10 +1,44 @@
 // Copyright (C) 2026 JKX
-// Academy BSP renderer behavior for an unresolved implicit shader.
+// Raven BSP renderer behavior for an unresolved shader.
 #pragma once
+#include "Q3Assets.h"
 #include "Q3Material.h"
 #include "RavenFlags.h"
 
 namespace q3converter {
+
+// ParseStage rejects a missing map before R_GetPortalOrientations runs.
+// Check the first authored image against all active archives, including overrides.
+// A malformed path or an unreadable present member must still fail conversion.
+inline bool MissingPortalImage( const assetSet_t &assets, const shaderView_t &source, int shader,
+								char ( &image )[ 512 ] ) {
+	const shaderRecord_t *record = source.Shader( shader );
+	if ( !assets.Count( ) || !record || !record->stageCount || !IsPortalShader( source, shader ) ) {
+		return false;
+	}
+	const shaderStage_t *stage = source.Stage( record->firstStage );
+	if ( !stage || !stage->directiveCount ) {
+		return false;
+	}
+	const shaderDirective_t *map = source.Directive( stage->firstDirective );
+	char					 path[ 512 ];
+	if ( !map || map->tokenCount < 2 ||
+		 ( !source.Equal( map->firstToken, "map" ) && !source.Equal( map->firstToken, "clampmap" ) ) ||
+		 !source.CopyToken( map->firstToken + 1, path, sizeof( path ) ) || !archiveView_t::Normalize( path, image ) ||
+		 strlen( image ) <= 9 || memcmp( image, "textures/", 9 ) || strchr( image, '.' ) ||
+		 strlen( image ) + 4 >= sizeof( image ) ) {
+		return false;
+	}
+	assetReference_t member;
+	return !assets.Image( image, member );
+}
+
+inline void ApplyRendererDefault( materialPlan_t &plan ) {
+	// CreateInternalShaders uses GLS_DEFAULT and no lightmap.
+	plan.stages[ 0 ].diffuse	= false;
+	plan.stages[ 0 ].depthWrite = true;
+	plan.nativeSpecular			= false;
+}
 
 // ShaderForShaderNum maps a failed R_FindShader lookup to tr.defaultShader.
 // Only admit extensionless BSP texture names after both the shader library
@@ -17,10 +51,7 @@ inline bool PlanAcademyDefaultImage( bool academy, const bspShader_t *compiled, 
 		 strchr( plan.stages[ 0 ].image, '.' ) ) {
 		return false;
 	}
-	// CreateInternalShaders uses GLS_DEFAULT and no lightmap.
-	plan.stages[ 0 ].diffuse	= false;
-	plan.stages[ 0 ].depthWrite = true;
-	plan.nativeSpecular			= false;
+	ApplyRendererDefault( plan );
 	return true;
 }
 

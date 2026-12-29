@@ -2265,6 +2265,10 @@ static int Length( const char *path ) {
 }
 
 int ModelBackingFixture( const char *base, const char *overridePath ) {
+	const unsigned char portal[] = "textures/test/mirror {\nportal\n{ map textures/portal_image blendFunc add }\n}\n"
+								   "textures/test/other {\n{ map textures/portal_image }\n}\n";
+	shaderView_t		portalShader;
+	char				portalImage[ 512 ];
 	const unsigned char authored[] =
 		"models/test/pod {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
 		"{ map textures/shield alphaFunc GE128 blendFunc GL_ONE GL_ZERO rgbGen identity tcMod stretch sin 1.65 -1 0 3 "
@@ -2281,9 +2285,15 @@ int ModelBackingFixture( const char *base, const char *overridePath ) {
 			   !plan.stages[ 0 ].diffuse && plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_GE128 &&
 			   plan.stages[ 1 ].destinationFactor == FACTOR_ONE_MINUS_SRC_ALPHA,
 		   "JPEG with passing alpha test lost its premultiplied overlay" );
+	Check( portalShader.Open( portal, sizeof( portal ) ) &&
+			   MissingPortalImage( assets, portalShader, 0, portalImage ) &&
+			   !strcmp( portalImage, "textures/portal_image" ) &&
+			   !MissingPortalImage( assets, portalShader, 1, portalImage ),
+		   "missing first image must reject only the portal binding" );
 	Check( assets.Add( overridePath, Length( overridePath ) ) &&
 			   !PlanMaterial( source, 0, settings, plan, diagnostic ) && diagnostic.error == MATERIAL_UNSUPPORTED,
 		   "a TGA override was incorrectly treated as opaque" );
+	Check( !MissingPortalImage( assets, portalShader, 0, portalImage ), "present portal image was discarded" );
 	return failures ? 1 : 0;
 }
 

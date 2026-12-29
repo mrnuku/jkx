@@ -246,7 +246,8 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false, bool noSelfShadow = false,
 							bool vertexColorIsWhite = false, bool staticModel = false, bool customizable = false,
 							bool *terrainBlend = NULL, const float *brushVertexLight = NULL, bool remotePortal = false,
-							float *flareRadius = NULL, idDict *terrainImages = NULL ) {
+							float *flareRadius = NULL, idDict *terrainImages = NULL,
+							const char *missingPortalImage = NULL ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
@@ -276,6 +277,12 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	settings.limits.memoryLimit -= size_t( assets.MemoryBytes( ) + otherHeld + 262144 );
 	materialPlan_t		 plan;
 	materialDiagnostic_t diagnostic;
+	if ( missingPortalImage ) {
+		if ( !compiledShader || implicitImage || boundWorldMirror ) {
+			return false;
+		}
+		implicitImage = compiledShader->name;
+	}
 	const bool planned = implicitImage != NULL ? PlanImplicitMaterial( implicitImage, settings, plan, diagnostic )
 											   : PlanMaterial( source, shader, settings, plan, diagnostic );
 	if ( terrainBlend ) {
@@ -356,11 +363,21 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 			assetReference_t image;
 			const bool		 inverseAlpha = plan.stages[ i ].inverseAlphaEmission;
 			const char		*dependency = plan.stages[ i ].FrameImage( frame );
-			const bool found = materialVideo ? assets.Find( dependency, image ) : assets.Image( dependency, image );
-			if ( shader == -1 && assets.Count( ) > 0 &&
-				 PlanAcademyDefaultImage( outputNamespace.academy, compiledShader, implicitImage, found, plan ) ) {
-				common->Warning( "jkxQ3Convert: implicit BSP shader '%s' has no image, using Academy renderer default",
-								 dependency );
+			const bool found = !missingPortalImage &&
+							   ( materialVideo ? assets.Find( dependency, image ) : assets.Image( dependency, image ) );
+			if ( missingPortalImage ||
+				 ( shader == -1 && assets.Count( ) > 0 &&
+				   PlanAcademyDefaultImage( outputNamespace.academy, compiledShader, implicitImage, found, plan ) ) ) {
+				if ( missingPortalImage ) {
+					ApplyRendererDefault( plan );
+					common->Warning(
+						"jkxQ3Convert: missing map '%s' in BSP portal shader '%s', using Raven renderer default",
+						missingPortalImage, dependency );
+				} else {
+					common->Warning(
+						"jkxQ3Convert: implicit BSP shader '%s' has no image, using Academy renderer default",
+						dependency );
+				}
 				rendererDefault		   = true;
 				imageForSlot[ slot++ ] = images.Append( assetReference_t( ) );
 				mountedGlowPhases.Append( -1 );

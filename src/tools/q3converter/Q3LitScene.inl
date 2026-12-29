@@ -835,7 +835,11 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				}
 			}
 			mapPortal_t portal;
-			const bool	boundWorldMirror = definition != NULL && IsPortalShader( file->view, definition->shader );
+			char		firstImage[ 512 ];
+			const bool	portalShader	   = definition != NULL && IsPortalShader( file->view, definition->shader );
+			const bool	missingPortalImage = portalShader && !( shader.surfaceFlags & raven::SURF_SKY ) &&
+											 MissingPortalImage( assets, file->view, definition->shader, firstImage );
+			const bool	boundWorldMirror   = portalShader && !missingPortalImage;
 			if ( boundWorldMirror &&
 				 ( modelIndex != 0 ||
 				   !BindWorldMirror( portal, bsp, model, i,
@@ -874,7 +878,7 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				boundWorldMirror, false, brushWorld && vertexAlphaProof[ i ] == SCENE_RGBA_WHITE, false, false,
 				brushWorld ? &terrainBlends[ i ] : NULL,
 				brushWorld && vertexLighting[ i ].count ? vertexLighting[ i ].rgb : NULL, portal.entity >= 0, NULL,
-				brushWorld ? &terrainImages : NULL );
+				brushWorld ? &terrainImages : NULL, missingPortalImage ? firstImage : NULL );
 			if ( success && portal.entity >= 0 ) {
 				for ( int portalIndex = 0; portalIndex < portals.Num( ); ++portalIndex ) {
 					const mapPortal_t &otherPortal = portals[ portalIndex ];

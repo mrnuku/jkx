@@ -79,6 +79,7 @@ class ArchiveTests(unittest.TestCase):
         override = self.path.with_name("override.pk3")
         with zipfile.ZipFile(override, "w") as archive:
             archive.writestr("textures/shield.tga", b"potential cutout")
+            archive.writestr("textures/portal_image.jpg", b"present portal map")
         child = subprocess.run([str(READER), "--model-backing", str(self.path), str(override)],
                                capture_output=True, text=True, timeout=20)
         self.assertEqual(child.returncode, 0, child.stdout + child.stderr)
