@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- The Jedi main menus and quit dialogs now use translated labels in eleven additional languages, including Hungarian.
+
 - Player setup now keeps portraits, selection borders and scrollbars together as the interface scales. Academy’s plain white color option works without a separate image.
 
 - Classic sliders, battery indicators, the Disruptor charge arc and Siege completion marks now scale with the interface.

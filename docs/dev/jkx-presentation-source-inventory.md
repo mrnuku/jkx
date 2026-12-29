@@ -10733,3 +10733,14 @@ through SP → MP → SP. See charge-light logs
 `ru11-only-jk3-1798525921719104100`. This checks the banks used by
 InstalledHomes. It does not remove other retail content or exercise
 installer repair.
+
+### Home language coverage
+
+The first Hungarian pass showed English controls beside translated
+mode links. The four retail control languages already provided the
+menu IDs. The other eleven Classic supplements now cover the home
+buttons and exit dialogs. `tools/tests/jkx_ui_labels.py` derives the
+required retail IDs from jedi.rui. The second 960×720 pass
+(`home-960-hungarian-1798526033506089500`) displayed accented labels
+on all four homes, including ÚJ JÁTÉK and IRÁNYÍTÁS. The remaining
+supplements received catalog checks, without a visual claim for each.

@@ -1,6 +1,7 @@
 # Copyright (C) 2026 JKX
 """Verify New and Play against the four main.menu button definitions."""
 from pathlib import Path
+import re
 import sys
 import unittest
 
@@ -67,6 +68,20 @@ class Labels(unittest.TestCase):
     def test_localization(self):
         with self.assertRaises(ValueError):
             classic_label("raw", "PLAY", (0, 0, 130, 24), 22, (1, 1, 1, 1))
+
+    def test_supplemental_home_languages(self):
+        root = TOOLS.parent / "content/jkx"
+        home = (root / "guis/menu/jedi.rui").read_text(encoding="utf-8")
+        # Retail supplies English, French, German and Spanish. The other
+        # languages need JK control IDs even for the disconnected menus.
+        required = set(re.findall(r"#str_(?:900|912)\d+", home))
+        self.assertTrue(required.issuperset(KEYS.values()))
+        languages = {p.name.removesuffix("_jkx.lang") for p in (root / "strings").glob("*_jkx.lang")}
+        for language in sorted(languages - {"english", "french", "german", "spanish"}):
+            with self.subTest(language=language):
+                source = (root / f"strings/{language}_jkx_classic.lang").read_text(encoding="utf-8")
+                keys = re.findall(r'^\s*"(#str_\d+)"\s+"[^"\n]*\S[^"\n]*"\s*$', source, re.M)
+                self.assertEqual({key: keys.count(key) for key in required if keys.count(key) != 1}, {})
 
 
 if __name__ == "__main__":
