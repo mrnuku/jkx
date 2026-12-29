@@ -1087,6 +1087,12 @@ static void TestIcarusCampaignRunnerOperands( ) {
 		tag( TYPE_ORIGIN );
 		tag( TYPE_ANGLES );
 		end = AddIcarusLoopFixtureNumber( bytes, end, 1400 );
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_MOVE, 8 );
+		tag( TYPE_ORIGIN );
+		end = AddCameraFixtureTypedFloat( bytes, end, TK_VECTOR, float( TK_VECTOR ) );
+		for ( float value : { 50.0f, -40.0f, -165.0f, 800.0f } ) {
+			end = AddIcarusLoopFixtureNumber( bytes, end, value );
+		}
 		end = AddIcarusLoopFixtureBlock( bytes, end, ID_WAITSIGNAL, 3 );
 		get( "SET_PARM3" );
 		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 6 );
@@ -1097,7 +1103,21 @@ static void TestIcarusCampaignRunnerOperands( ) {
 		end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
 		end = AddCameraFixtureText( bytes, end, "SET_NAVGOAL" );
 		get( "destination" );
-		for ( const char *channel : { "CHAN_ITEM", "CHAN_WEAPON", "CHAN_AMBIENT" } ) {
+		end = AddIcarusLoopFixtureBlock( bytes, end, ID_MOVE, 4 );
+		end = AddCameraFixtureTypedFloat( bytes, end, ID_GET, float( ID_GET ) );
+		end = AddIcarusLoopFixtureNumber( bytes, end, float( TK_VECTOR ) );
+		end = AddCameraFixtureText( bytes, end, "whereami" );
+		end = AddIcarusLoopFixtureNumber( bytes, end, 0.0f );
+		for ( const char *target : { "SET_ENEMY", "SET_VIEWTARGET" } ) {
+			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SET, 4 );
+			end = AddCameraFixtureText( bytes, end, target );
+			get( "SET_PARM7" );
+		}
+		AddTaskProperty( bytes, end, "SET_YAWSPEED", "200" );
+		AddTaskProperty( bytes, end, "SET_DYAW", "335" );
+		AddTaskProperty( bytes, end, "SET_NOTARGET", "DEFAULT" );
+		AddTaskProperty( bytes, end, "SET_BEHAVIOR_STATE", "BS_RUN_AND_SHOOT" );
+		for ( const char *channel : { "CHAN_ITEM", "CHAN_WEAPON", "CHAN_AMBIENT", "CHAN_LESS_ATTEN" } ) {
 			end = AddIcarusLoopFixtureBlock( bytes, end, ID_SOUND, 2 );
 			end = AddCameraFixtureText( bytes, end, channel );
 			end = AddCameraFixtureText( bytes, end, "sound/jan.wav" );
@@ -1116,16 +1136,23 @@ static void TestIcarusCampaignRunnerOperands( ) {
 		icarusView_t		 view;
 		icarusTranslation_t	 result;
 		Check( view.Open( bytes, end, bspSettings_t( ), academy ) &&
-				   WriteIcarusScript( view, "campaign", &file, result, TestIcarusVoiceSample, &cue ) && cue.calls == 3,
+				   WriteIcarusScript( view, "campaign", &file, result, TestIcarusVoiceSample, &cue ) && cue.calls == 4,
 			   "SP campaign runner operands did not translate" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-		Check( strstr( script, "jkxMoveToTagZeroAngles( owner.getKey( \"source_parm2\" ), 4.000 )" ) &&
+		Check( strstr( script, "'50000 -40000 -165000', 1, 0.800" ) &&
+				   strstr( script, "jkxMoveToTagZeroAngles( owner.getKey( \"source_parm2\" ), 4.000 )" ) &&
 				   strstr( script, "jkxGetScriptVector( \"pillar\", \"A\"" ) &&
 				   strstr( script, "jkxScriptSignal( owner.jkxGetTextVar( \"SET_PARM3\", 3 ), 0 )" ) &&
 				   strstr( script, "\"TAG:A:orientation\", \"SET_PARM1\"" ) &&
 				   strstr( script, "jkxGetTextVar( \"destination\", 1 )" ),
 			   "SP campaign runner lost a dynamic receiver operand or facing" );
+		Check( strstr( script, "jkxGetScriptVector( \"whereami\", \"\", \"\" )" ) &&
+				   strstr( script, "setNamedEnemy( owner.jkxGetTextVar( \"SET_PARM7\", 3 ) )" ) &&
+				   strstr( script, "jkxViewTarget( owner.jkxGetTextVar( \"SET_PARM7\", 3 ) )" ) &&
+				   strstr( script, "\"SET_YAWSPEED\", 200 )" ) && strstr( script, "\"SET_DYAW\", 335 )" ) &&
+				   strstr( script, "\"SET_BEHAVIOR_STATE\", -1 )" ) && !strstr( script, "\"SET_NOTARGET\"" ),
+			   "SP campaign runner lost an actor target, angle, or retail behavior-state lookup" );
 		if ( academy ) {
 			Check( strstr( script, "jkxSetActor( \"SET_DEFAULT_BSTATE\", 7 )" ) &&
 					   strstr( script, "jkxSetActor( \"SET_ANIM_HOLDTIME_BOTH\", 1000000 )" ) &&

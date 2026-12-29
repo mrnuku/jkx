@@ -5980,6 +5980,10 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		// title's default distance only when it consumes the order.
 		spawnArgs.SetFloat( "follow_distance", value );
 		ForceTacticalUpdate( );
+	} else if ( value == -1 && !idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) ) {
+		// In both SP Q3_SetBState implementations an internal-only state
+		// misses BSTable. Keep the current behavior, but release noclip.
+		SetNoClipOrder( false );
 	} else if ( !idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) ||
 				( AcademyBehavior( ) && !idStr::Icmp( field, "SET_DEFAULT_BSTATE" ) ) ) {
 		if ( !( value >= 1 && value < NumBehaviorOrders && value == int( value ) ) ) {

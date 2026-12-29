@@ -8362,6 +8362,13 @@ static void TestIcarusElevatorMoves( ) {
 	Check( pause && joined && pause < up && !strstr( down, "sys.waitFor( owner )" ),
 		   "elevator MOVE serialized the timer or lost its final arrival join" );
 	PutFloat( bytes + firstAngle, 1.0f );
+	testFile_t rotated;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "elevator", &rotated, result ),
+		   "tagged elevator rotation rejected" );
+	rotated.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( rotated.bytes.Ptr( ) ), "'1000 0 0', 1, 2.000" ),
+		   "tagged elevator rotation lost its literal orientation" );
+	PutFloat( bytes + firstAngle, 3601.0f );
 	testFile_t rejected;
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "elevator", &rejected, result ) &&
 			   result.offset == firstMove && result.opcode == 21,
@@ -9322,8 +9329,8 @@ static void TestIcarusSourceParmWait( ) {
 	Check( strstr( reinterpret_cast<const char *>( remove.bytes.Ptr( ) ),
 				   "owner.removeNamedTarget( owner.getKey( \"source_parm16\" ), \"remove_parm:8\" )" ) != NULL,
 		   "REMOVE lost the live parameter lookup" );
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "remove_parm", NULL, result ),
-		   "Academy parameter REMOVE leaked into Outcast" );
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "remove_parm", NULL, result ),
+		   "Outcast GET STRING parameter REMOVE rejected" );
 	PutInt( bytes + 8, ravenIcarus::ID_USE );
 	bytes[ name + 9 ] = '7';
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "use_parm", NULL, result ),
@@ -10451,6 +10458,12 @@ static void TestCampaignNamedRoff( ) {
 	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
 				   "owner.jkxStartNamedRoff( \"test/roffs/slide\" )" ) != NULL,
 		   "named ROFF did not run on the affected entity" );
+	testFile_t replay;
+	work = 4096;
+	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "replay", &replay, result, failure, work,
+									  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false, &motions ) &&
+			   motions.Num( ) == 1 && replay.bytes.Num( ) > 0,
+		   "Repeated playback should reuse the named receiver clip" );
 	testFile_t outcast;
 	motions.Clear( );
 	work = 4096;
