@@ -25,6 +25,11 @@ struct coverageResult_t {
 	double radius	  = 0;
 };
 
+struct coverageNeighbor_t {
+	const char *kind	 = "none";
+	double		distance = -1;
+};
+
 class mapCoverage_t {
 public:
 	// Takes ownership of the target triangles and reorders them spatially.
@@ -34,6 +39,8 @@ public:
 	bool Measure( const coverageTriangle_t &source, const bspSettings_t &limits, uint64_t &remainingWork,
 				  coverageResult_t &out, bool twoSided = false, const idList<procNode_t> *areas = nullptr ) const;
 	uint64_t MemoryBytes( ) const;
+	bool Inspect( const coverageTriangle_t &source, const double *point, const bspPlane_t *brushPlane, bool twoSided,
+				  const bspSettings_t &limits, uint64_t &work, coverageNeighbor_t &out ) const;
 
 private:
 	struct node_t {

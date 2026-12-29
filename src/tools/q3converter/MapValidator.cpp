@@ -337,7 +337,8 @@ struct audit_t {
 		bspModel_t world;
 		if ( !bsp.ReadModel( 0, world ) )
 			return false;
-		fprintf( report, "surface\tmaterial\tbrush\tside\ttriangle\tarea\tmissing\tradius\tx\ty\tz\tstatus\n" );
+		fprintf( report, "surface\tmaterial\tbrush\tside\ttriangle\tarea\tmissing\tradius\tx\ty\tz\tstatus\tpriority\tn"
+						 "eighbor\tdistance\tprojected\n" );
 		for ( int i = world.firstSurface; i < world.firstSurface + world.surfaceCount; ++i ) {
 			bspSurface_t face;
 			bspShader_t	 shader;
@@ -376,14 +377,20 @@ struct audit_t {
 				if ( hit.missingArea < 1 || hit.radius < 0.125 || Buried( bsp, hit.point, work ) )
 					continue;
 				idVec3			 point = { float( hit.point[ 0 ] ), float( hit.point[ 1 ] ), float( hit.point[ 2 ] ) };
-				const mapOwner_t owner = owners.Resolve( i, point );
+				const mapOwner_t owner = owners.Resolve( i, point, triangle );
+				coverageNeighbor_t neighbor;
+				if ( !coverage.Inspect( triangle, hit.point, owner.exported ? &owner.plane : nullptr,
+										( shader.contents & raven::CONTENTS_WATER ) != 0, limits, work, neighbor ) )
+					return false;
+				const char *priority = hit.radius < 1 ? "narrow" : neighbor.distance >= 0 ? "nearby" : "inspect";
 				++findings;
 				if ( !strcmp( owner.candidate, "uncertain" ) )
 					++unresolved;
 				missing += hit.missingArea;
-				fprintf( report, "%d\t%s\t%d\t%d\t%d\t%.8f\t%.8f\t%.6f\t%.6f\t%.6f\t%.6f\t%s\n", i, shader.name,
-						 owner.brush, owner.side, t / 3, hit.sourceArea, hit.missingArea, hit.radius, hit.point[ 0 ],
-						 hit.point[ 1 ], hit.point[ 2 ], owner.candidate );
+				fprintf( report, "%d\t%s\t%d\t%d\t%d\t%.8f\t%.8f\t%.6f\t%.6f\t%.6f\t%.6f\t%s\t%s\t%s\t%.6f\t%d\n", i,
+						 shader.name, owner.brush, owner.side, t / 3, hit.sourceArea, hit.missingArea, hit.radius,
+						 hit.point[ 0 ], hit.point[ 1 ], hit.point[ 2 ], owner.candidate, priority, neighbor.kind,
+						 neighbor.distance, int( owner.projected ) );
 			}
 		}
 		return work && !ferror( report );

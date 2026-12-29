@@ -23,7 +23,8 @@ STAGE = ROOT / ".install/jkx"
 SUMMARY = re.compile(r"^mapvalidator surfaces=(\d+) triangles=(\d+) excluded=(\d+) findings=(\d+) "
                      r"unresolved=(\d+) missing=([\d.eE+-]+)$", re.M)
 FIELDS = ("surfaces", "triangles", "excluded", "findings", "unresolved", "missing")
-HEADER = "surface material brush side triangle area missing radius x y z status".split()
+HEADER = "surface material brush side triangle area missing radius x y z status priority neighbor distance projected".split()
+PRIORITIES = ("inspect", "nearby", "narrow")
 
 
 def sources(bases):
@@ -101,8 +102,14 @@ def audit(args, name, job):
         if result.returncode or not summary:
             raise ValueError(f"validator exit {result.returncode}: {result.stderr or result.stdout}")
         with report.open(encoding="utf-8") as stream:
-            if next(csv.reader(stream, delimiter="\t"), []) != HEADER:
+            reader = csv.DictReader(stream, delimiter="\t")
+            if reader.fieldnames != HEADER:
                 raise ValueError("Unexpected validator report header")
+            row["priority"] = dict.fromkeys(PRIORITIES, 0)
+            for hit in reader:
+                if hit["priority"] not in PRIORITIES:
+                    raise ValueError("Unknown coverage priority")
+                row["priority"][hit["priority"]] += 1
         for key, value in zip(FIELDS, summary.groups(), strict=True):
             row[key] = float(value) if key == "missing" else int(value)
     except (OSError, ValueError, BadZipFile, subprocess.TimeoutExpired) as exc:
@@ -115,6 +122,9 @@ def write_report(output, summary):
     lines = ["# JKX map coverage", "",
              "Each finding is a source triangle with missing coverage. Surface IDs count once per map. "
              "The converter and dmap columns suggest where to investigate. Uncertain samples lack a unique owner.",
+             "", "Inspect first where no aligned material was found nearby. Nearby samples have a matching neighbor "
+             "within half a unit. Narrow samples have a radius below one unit and can still indicate visible holes. "
+             "All three groups remain in the TSV files.",
              "", "An older PROC (†) warrants a freshness check. File timestamps alone cannot establish a geometry change. "
              "See [all results](summary.json) for input identities, missing receipts and failures."]
     for group in ("retail", "derived"):
@@ -135,9 +145,8 @@ def write_report(output, summary):
                         status = hit["status"]
                         counts[status] += 1
                         surfaces.add((row["name"], hit["surface"]))
-                        if status == "uncertain" or int(hit["brush"]) < 0:
-                            continue
-                        key = row["name"], hit["brush"], status
+                        key = (row["name"], hit["priority"], hit["brush"] if status != "uncertain"
+                               else "surface-" + hit["surface"], status)
                         radius = float(hit["radius"])
                         if key not in best or radius > best[key][0]:
                             best[key] = radius, row, hit
@@ -147,15 +156,20 @@ def write_report(output, summary):
                       "|---:|---:|---:|---:|---:|---:|---:|",
                       f"| {len(maps)-len(errors)}/{len(maps)} | {older} | {len(surfaces)} | {counts.total()} "
                       f"| {counts['converter']} | {counts['dmap']} | {counts['uncertain']} |"]
-            if best:
-                lines += ["", "Largest uncovered samples by radius in world units", "",
-                          "| Map | Candidate | Brush | Side | Surface | Radius | Location |",
-                          "|---|---|---:|---:|---:|---:|---|"]
-                for radius, row, hit in sorted(best.values(), key=lambda item: -item[0])[:10]:
+            for priority in PRIORITIES:
+                total = sum(row["priority"][priority] for row in maps if "error" not in row)
+                if not total:
+                    continue
+                lines += ["", f"### {priority.capitalize()} ({total})", "",
+                          "| Map | Candidate | Brush | Side | Surface / triangle | Radius | Neighbor | Location |",
+                          "|---|---|---:|---:|---:|---:|---|---|"]
+                samples = (item for key, item in best.items() if key[1] == priority)
+                for radius, row, hit in sorted(samples, key=lambda item: -item[0])[:10]:
                     location = " ".join(f"{float(hit[axis]):.2f}" for axis in "xyz")
                     mark = "†" if row["proc_predates_map"] else ""
                     lines.append(f"| [{row['name']}]({row['report']}){mark} | {hit['status']} | {hit['brush']} "
-                                 f"| {hit['side']} | {hit['surface']} | {radius:.2f} | `{location}` |")
+                                 f"| {hit['side']} | {hit['surface']} / {hit['triangle']} | {radius:.2f} "
+                                 f"| {hit['neighbor']} | `{location}` |")
             if errors:
                 lines += ["", "### Failed audits", "", *errors]
     for name, result in summary.get("materials_only", {}).items():

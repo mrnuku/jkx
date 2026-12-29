@@ -100,18 +100,22 @@ struct frame_t {
 		return twiceArea * 0.5;
 	}
 
-	bool Project( const coverageTriangle_t &target, bool twoSided, triangle_t &local ) const {
-		double heights[ 3 ];
+	int Project( const coverageTriangle_t &target, bool twoSided, triangle_t ( &clips )[ 3 ] ) const {
+		triangle_t local;
+		double	   heights[ 3 ];
+		int		   below = 0, above = 0;
 		for ( int i = 0; i < 3; ++i ) {
 			double delta[ 3 ];
 			for ( int axis = 0; axis < 3; ++axis ) {
 				delta[ axis ] = double( target.points[ i ][ axis ] ) - origin[ axis ];
 			}
 			heights[ i ] = Dot( delta, normal );
-			if ( fabs( heights[ i ] ) > PLANE_TOLERANCE ) {
-				return false;
-			}
+			below += heights[ i ] < -PLANE_TOLERANCE;
+			above += heights[ i ] > PLANE_TOLERANCE;
 			local.p[ i ] = { Dot( delta, u ), Dot( delta, v ) };
+		}
+		if ( below == 3 || above == 3 ) {
+			return 0;
 		}
 		// Reject steep faces that happen to fit in the slab (thin triangles).
 		const point_t a = local.p[ 0 ];
@@ -122,17 +126,63 @@ struct frame_t {
 			( b.y - a.y ) * ( heights[ 2 ] - heights[ 0 ] ) - ( c.y - a.y ) * ( heights[ 1 ] - heights[ 0 ] );
 		const double y =
 			( c.x - a.x ) * ( heights[ 1 ] - heights[ 0 ] ) - ( b.x - a.x ) * ( heights[ 2 ] - heights[ 0 ] );
-		if ( fabs( z ) <= 1e-12 || ( x * x + y * y ) > 0.01 * z * z ) {
-			return false;
+		if ( fabs( z ) <= 1e-12 || ( x * x + y * y ) > 0.01 * z * z || ( z < 0 && !twoSided ) ) {
+			return 0;
 		}
 		if ( z < 0 ) {
-			if ( !twoSided ) {
-				return false;
-			}
-			local.p[ 1 ] = c;
-			local.p[ 2 ] = b;
+			local.p[ 1 ]	  = c;
+			local.p[ 2 ]	  = b;
+			const double swap = heights[ 1 ];
+			heights[ 1 ]	  = heights[ 2 ];
+			heights[ 2 ]	  = swap;
 		}
-		return true;
+		if ( !below && !above ) {
+			clips[ 0 ] = local;
+			return 1;
+		}
+
+		// Dmap can merge slightly tilted faces. A distant vertex may lie
+		// outside the tolerance even when the entire local overlap is valid.
+		// Each parallel cut adds at most one vertex to the convex triangle.
+		struct vertex_t {
+			point_t point;
+			double	height;
+		};
+
+		vertex_t poly[ 2 ][ 5 ];
+		for ( int i = 0; i < 3; ++i ) {
+			poly[ 0 ][ i ] = { local.p[ i ], heights[ i ] };
+		}
+		int count = 3;
+		for ( int pass = 0; pass < 2; ++pass ) {
+			const vertex_t *in	 = poly[ pass ];
+			vertex_t	   *out	 = poly[ 1 - pass ];
+			const double	sign = pass ? 1.0 : -1.0;
+			int				n	 = 0;
+			for ( int i = 0; i < count; ++i ) {
+				const vertex_t &start = in[ i ], &end = in[ ( i + 1 ) % count ];
+				const double	d = sign * start.height - PLANE_TOLERANCE;
+				const double	e = sign * end.height - PLANE_TOLERANCE;
+				if ( d <= 0 ) {
+					out[ n++ ] = start;
+				}
+				if ( ( d < 0 && e > 0 ) || ( d > 0 && e < 0 ) ) {
+					const double f = d / ( d - e );
+					out[ n++ ]	   = { { start.point.x + ( end.point.x - start.point.x ) * f,
+										 start.point.y + ( end.point.y - start.point.y ) * f },
+									   sign * PLANE_TOLERANCE };
+				}
+			}
+			count = n;
+		}
+		int n = 0;
+		for ( int i = 2; i < count; ++i ) {
+			const triangle_t clip = { { poly[ 0 ][ 0 ].point, poly[ 0 ][ i - 1 ].point, poly[ 0 ][ i ].point } };
+			if ( Side( clip.p[ 0 ], clip.p[ 1 ], clip.p[ 2 ] ) > 1e-12 ) {
+				clips[ n++ ] = clip;
+			}
+		}
+		return n;
 	}
 
 	// Raven faces are clockwise. Clip each remaining fragment against the
@@ -358,6 +408,80 @@ struct fragments_t {
 };
 } // namespace
 
+// A nearby triangle explains a discrepancy at the sample only. Never
+// subtract it from the coverage union or discard an entire narrow opening.
+bool mapCoverage_t::Inspect( const coverageTriangle_t &source, const double *point, const bspPlane_t *brushPlane,
+							 bool twoSided, const bspSettings_t &limits, uint64_t &work,
+							 coverageNeighbor_t &out ) const {
+	out					   = coverageNeighbor_t( );
+	constexpr double reach = 0.5;
+	frame_t			 base;
+	triangle_t		 local;
+	if ( !base.Init( source, local ) )
+		return false;
+	int best = 0;
+	for ( int i = 0; i < nodes.Num( ); ) {
+		if ( !Charge( limits, work ) )
+			return false;
+		const node_t &node		 = nodes[ i ];
+		bool		  nearSample = true;
+		for ( int j = 0; j < 3; ++j )
+			if ( point[ j ] < node.minimum[ j ] - reach || point[ j ] > node.maximum[ j ] + reach )
+				nearSample = false;
+		if ( !nearSample ) {
+			i = node.escape;
+			continue;
+		}
+		++i;
+		for ( int j = node.first; j < node.first + node.count; ++j ) {
+			const coverageTriangle_t &tri = triangles[ j ];
+			frame_t					  frame;
+			if ( tri.material != source.material || !frame.Init( tri, local ) )
+				continue;
+			double facing = Dot( frame.normal, base.normal );
+			if ( ( !twoSided && facing < 0 ) || facing * facing * 1.01 < 1 )
+				continue;
+			double delta[ 3 ];
+			for ( int k = 0; k < 3; ++k )
+				delta[ k ] = point[ k ] - frame.origin[ k ];
+			const double depth = Dot( delta, frame.normal );
+			if ( fabs( depth ) > reach )
+				continue;
+			const point_t p		 = { Dot( delta, frame.u ), Dot( delta, frame.v ) };
+			double		  edge	 = DBL_MAX;
+			bool		  inside = true;
+			for ( int k = 0; k < 3; ++k ) {
+				const point_t a = local.p[ k ], b = local.p[ ( k + 1 ) % 3 ];
+				if ( Side( a, b, p ) < 0 )
+					inside = false;
+				const double x = b.x - a.x, y = b.y - a.y;
+				const double t =
+					fmin( 1.0, fmax( 0.0, ( ( p.x - a.x ) * x + ( p.y - a.y ) * y ) / ( x * x + y * y ) ) );
+				edge = fmin( edge, Length( p, { a.x + t * x, a.y + t * y } ) );
+			}
+			const double distance = inside ? fabs( depth ) : sqrt( depth * depth + edge * edge );
+			if ( distance > reach )
+				continue;
+			bool aligned = false;
+			if ( inside && brushPlane ) {
+				double offset = -brushPlane->distance, cosine = 0;
+				for ( int k = 0; k < 3; ++k ) {
+					offset += ( point[ k ] - depth * frame.normal[ k ] ) * brushPlane->normal[ k ];
+					cosine -= frame.normal[ k ] * brushPlane->normal[ k ];
+				}
+				aligned = fabs( offset ) <= PLANE_TOLERANCE && cosine >= 0.99999;
+			}
+			const int rank = aligned ? 3 : inside ? 2 : 1;
+			if ( rank > best || ( rank == best && distance < out.distance ) ) {
+				out.kind	 = aligned ? "brush-plane" : inside ? "parallel" : "edge";
+				out.distance = distance;
+				best		 = rank;
+			}
+		}
+	}
+	return true;
+}
+
 uint64_t mapCoverage_t::MemoryBytes( ) const {
 	return uint64_t( triangles.NumAllocated( ) ) * sizeof( coverageTriangle_t ) +
 		   uint64_t( nodes.NumAllocated( ) ) * sizeof( node_t );
@@ -485,10 +609,15 @@ bool mapCoverage_t::Measure( const coverageTriangle_t &source, const bspSettings
 		++index;
 		for ( int i = node.first; i < node.first + node.count && fragments.pieces.Num( ); ++i ) {
 			const coverageTriangle_t &target = triangles[ i ];
-			triangle_t				  clip;
-			if ( target.material == source.material && frame.Project( target, twoSided, clip ) &&
-				 !fragments.Subtract( clip, limits, remainingWork ) ) {
-				return false;
+			if ( target.material != source.material ) {
+				continue;
+			}
+			triangle_t clips[ 3 ];
+			const int  count = frame.Project( target, twoSided, clips );
+			for ( int j = 0; j < count && fragments.pieces.Num( ); ++j ) {
+				if ( !fragments.Subtract( clips[ j ], limits, remainingWork ) ) {
+					return false;
+				}
 			}
 		}
 	}

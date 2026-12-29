@@ -28,6 +28,20 @@ brush and local side, uncovered area in square game units and a sample point.
 Radius measures clearance within one uncovered fragment. Splits can reduce it.
 Look at the sample in the editor and confirm visibility from playable space.
 
+The report ranks samples separately from attributing them to a tool. **Inspect**
+lists samples with at least one unit of clearance and no aligned same-material
+neighbor within half a unit. **Nearby** has the same clearance but a matching
+neighbor. **Narrow** retains smaller samples, including genuine openings. The
+ranked tables show up to ten examples per group. Use the TSV for every triangle.
+
+The neighbor column distinguishes a matching exported brush plane, a parallel
+face and a nearby edge. Distance is in game units, with −1 for no match. A
+neighbor explains only a sample point and never changes measured coverage.
+For a welded corner, the validator can project the sample onto a directly
+linked side if two vertices support the plane, all three are within half a unit,
+the normals agree and the projected point is inside the brush. The projected
+flag records this attribution. Reported coordinates remain on the retail mesh.
+
 * **dmap** means a matching textured brush fragment contains the sample in the
   editable export. Check clipping, material behavior and compiler input age.
 * **converter** means a source brush was identified but the corresponding
@@ -42,8 +56,10 @@ area models and generated render brushes using BSP shader slots. It skips patche
 unlinked model meshes, inline movers, sky, fog, nodraw and receipt exclusions.
 Material-only mode checks presence in area models for simple hand-built rooms.
 
-The spatial index limits triangle comparisons to nearby geometry. Coplanar
-triangles within 0.1 units subtract coverage once, even with overlapping draws.
+The spatial index limits triangle comparisons to nearby geometry. Only the
+portion of an aligned triangle within 0.1 units of the source plane contributes
+coverage. A distant vertex on a merged triangle cannot reject the entire face.
+Overlapping draws subtract coverage only once.
 Water accepts either winding. Uncovered fragments are clipped against the PROC
 area tree, falling back to BSP clusters when the tree is absent. A sample deep
 inside a solid source brush is suppressed. Reports require one square unit

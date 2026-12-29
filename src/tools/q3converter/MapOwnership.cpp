@@ -178,7 +178,32 @@ void mapOwnership_t::CheckExport( const sourceSide_t &side, int shader, const id
 	}
 }
 
-mapOwner_t mapOwnership_t::Resolve( int surface, const idVec3 &sample ) const {
+// A welded corner can put the sample off a linked side. Require a real
+// supporting edge and compatible facing before projecting back to that side.
+static bool WeldedSide( const coverageTriangle_t &triangle, const bspPlane_t &plane ) {
+	int onPlane = 0;
+	for ( const auto &vertex : triangle.points ) {
+		const float offset = fabsf( SampleDistance( plane, vertex ) );
+		if ( offset > 0.5f )
+			return false;
+		if ( offset <= SampleTolerance( plane ) )
+			++onPlane;
+	}
+	if ( onPlane < 2 )
+		return false;
+	double lengthSquared = 0, facing = 0;
+	for ( int axis = 0; axis < 3; ++axis ) {
+		const int	 j = ( axis + 1 ) % 3, k = ( axis + 2 ) % 3;
+		const auto	&p		   = triangle.points;
+		const double component = ( double( p[ 2 ][ j ] ) - p[ 0 ][ j ] ) * ( double( p[ 1 ][ k ] ) - p[ 0 ][ k ] ) -
+								 ( double( p[ 2 ][ k ] ) - p[ 0 ][ k ] ) * ( double( p[ 1 ][ j ] ) - p[ 0 ][ j ] );
+		lengthSquared += component * component;
+		facing += component * plane.normal[ axis ];
+	}
+	return facing > 0 && facing * facing * 1.01 >= lengthSquared;
+}
+
+mapOwner_t mapOwnership_t::Resolve( int surface, const idVec3 &sample, const coverageTriangle_t &triangle ) const {
 	mapOwner_t	 result;
 	bspSurface_t face;
 	if ( !source || surface < world.firstSurface || surface >= world.firstSurface + world.surfaceCount ||
@@ -190,26 +215,38 @@ mapOwner_t mapOwnership_t::Resolve( int surface, const idVec3 &sample ) const {
 			return result;
 	// One indexed surface can span several brush sides. Conversely a side
 	// links at most one draw record, even when the compiler split the face.
-	int best = -1;
+	int	   best = -1, bestRank = 0;
+	idVec3 contact;
 	for ( int i = byShader[ face.shader ]; i >= 0; i = sides[ i ].next ) {
-		const sourceSide_t &side   = sides[ i ];
-		const bool			direct = side.surface == surface && surface != 0;
-		if ( ( result.direct && !direct ) ||
-			 fabsf( SampleDistance( side.plane, sample ) ) > SampleTolerance( side.plane ) ||
-			 !Contains( side.brush, sample ) ||
+		const sourceSide_t &side	  = sides[ i ];
+		const bool			direct	  = side.surface == surface && surface != 0;
+		const float			distance  = SampleDistance( side.plane, sample );
+		const bool			projected = fabsf( distance ) > SampleTolerance( side.plane );
+		const int			rank	  = direct ? ( projected ? 2 : 3 ) : 1;
+		if ( rank < bestRank ||
+			 ( projected && ( !direct || fabsf( distance ) > 0.5f || !WeldedSide( triangle, side.plane ) ) ) ||
 			 ( !direct && face.type == MST_PLANAR && !SameFace( *source, face, side.plane ) ) )
 			continue;
-		if ( direct && !result.direct )
+		idVec3 point;
+		for ( int j = 0; j < 3; ++j )
+			point[ j ] = sample[ j ] - ( projected ? distance * side.plane.normal[ j ] : 0.0f );
+		if ( !Contains( side.brush, point ) )
+			continue;
+		if ( rank > bestRank )
 			result.matches = 0;
 		if ( ++result.matches == 1 ) {
-			result.brush  = side.brush;
-			result.side	  = side.side;
-			result.direct = direct;
-			best		  = i;
+			result.brush	 = side.brush;
+			result.side		 = side.side;
+			result.direct	 = direct;
+			result.projected = projected;
+			result.plane	 = side.plane;
+			memcpy( contact, point, sizeof( point ) );
+			bestRank = rank;
+			best	 = i;
 		}
 	}
 	if ( result.matches == 1 && byBrush[ result.brush ] != -2 ) {
-		CheckExport( sides[ best ], face.shader, sample, result );
+		CheckExport( sides[ best ], face.shader, contact, result );
 		result.candidate = result.exported ? "dmap" : "converter";
 	}
 	return result;

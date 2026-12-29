@@ -2,7 +2,7 @@
 #ifndef __JKX_MAP_OWNERSHIP_H__
 #define __JKX_MAP_OWNERSHIP_H__
 
-#include "Q3Bsp.h"
+#include "MapCoverage.h"
 
 namespace q3converter {
 struct mapOwner_t {
@@ -12,6 +12,8 @@ struct mapOwner_t {
 	bool		direct	   = false;
 	bool		exported   = false;
 	bool		renderOnly = false;
+	bool		projected  = false;
+	bspPlane_t	plane	   = { };
 	const char *candidate  = "uncertain";
 };
 
@@ -24,7 +26,7 @@ public:
 	}
 
 	bool Init( const bspView_t &bsp, const char *mapText, int mapBytes );
-	mapOwner_t Resolve( int surface, const idVec3 &sample ) const;
+	mapOwner_t Resolve( int surface, const idVec3 &sample, const coverageTriangle_t &triangle ) const;
 
 private:
 	idList<bool> linked;

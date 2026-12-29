@@ -66,6 +66,56 @@ int main( ) {
 		return 1;
 	}
 
+	// A neighboring face can explain one sample without covering the gap.
+	coverageNeighbor_t neighbor;
+	const double	   edgePoint[]	= { 3.75, 1, 0 };
+	const double	   planePoint[] = { 1, 1, 0 };
+	const bspPlane_t   plane		= { { 0, 0, -1 }, 0 };
+	if ( !index.Inspect( source, edgePoint, &plane, false, limits, work, neighbor ) ||
+		 strcmp( neighbor.kind, "edge" ) || !Near( neighbor.distance, 0.25 ) ||
+		 !index.Inspect( source, planePoint, &plane, false, limits, work, neighbor ) ||
+		 strcmp( neighbor.kind, "brush-plane" ) || !Near( neighbor.distance, 0 ) ||
+		 !index.Inspect( source, result.point, &plane, false, limits, work, neighbor ) || neighbor.distance >= 0 ||
+		 !Near( result.missingArea, 8 ) ) {
+		fprintf( stderr, "Nearby edge, matching plane or open sample misclassified\n" );
+		return 1;
+	}
+
+	// A merged target can tilt away from the source well beyond the
+	// overlapping region. This also covers same-winding water from below.
+	const coverageTriangle_t merged = { { { 0, 0, 0 }, { 128, 0, 1 }, { 0, 128, 0 } }, 17 };
+	targets.Append( merged );
+	if ( !index.Build( targets, limits, work ) || !index.Measure( source, limits, work, result ) ||
+		 !Near( result.missingArea, 0 ) || !index.Measure( source, limits, work, result, true, &areas ) ||
+		 !Near( result.missingArea, 0 ) ) {
+		fprintf( stderr, "Distant off-plane vertex discarded local coverage\n" );
+		return 1;
+	}
+
+	// z = x/16 - 1/4. Only the strip 2.4 <= x <= 5.6 qualifies.
+	const coverageTriangle_t strip = { { { 0, 0, -0.25f }, { 8, 0, 0.25f }, { 0, 8, -0.25f } }, 17 };
+	targets.Append( strip );
+	if ( !index.Build( targets, limits, work ) || !index.Measure( source, limits, work, result ) ||
+		 !Near( result.missingArea, 19.2 ) ) {
+		fprintf( stderr, "Geometry outside the plane tolerance concealed a gap\n" );
+		return 1;
+	}
+
+	// All three targets project across the entire source, but clipping at
+	// height +/-0.1 must recover just the three corners tested above.
+	const coverageTriangle_t slopes[] = { { { { 0, 0, 0 }, { 10, 0, 0.25f }, { 0, 10, 0.25f } }, 17 },
+										  { { { -2, 0, -0.25f }, { 8, 0, 0 }, { -2, 10, -0.25f } }, 17 },
+										  { { { 0, -2, 0.25f }, { 10, -2, 0.25f }, { 0, 8, 0 } }, 17 } };
+	for ( const coverageTriangle_t &tri : slopes ) {
+		targets.Append( tri );
+	}
+	if ( !index.Build( targets, limits, work ) || !index.Measure( source, limits, work, result ) ||
+		 !Near( result.missingArea, 8 ) || !( result.radius > 0 ) || result.point[ 0 ] >= 4 || result.point[ 1 ] >= 4 ||
+		 result.point[ 0 ] + result.point[ 1 ] <= 4 ) {
+		fprintf( stderr, "Slab clipping lost an interior hole\n" );
+		return 1;
+	}
+
 	// Force multiple index levels with disjoint geometry, then split the
 	// source across two targets slightly displaced by the compiler's snap.
 	for ( int i = 0; i < 96; ++i ) {
