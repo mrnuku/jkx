@@ -576,7 +576,14 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 #endif
 		// Generated passes and videos have different processing contracts.
 		idStr shared;
-		if ( !layers && !materialVideo && SharedSource( images[ i ].name, bytes, "image", shared ) ) {
+		if ( !layers && !materialVideo ) {
+			SharedSource( images[ i ].name, bytes, "image", shared );
+			if ( shared.IsEmpty( ) && !installed && !ConversionContext( ).mods.Num( ) &&
+				 !idStr::Cmp( outputNamespace.assets, outputNamespace.academy ? "jk3" : "jk2" ) ) {
+				shared = RetailImagePath( images[ i ].name );
+			}
+		}
+		if ( !shared.IsEmpty( ) ) {
 			const int length = fileSystem->ReadFile( shared, NULL );
 			if ( fileSystem->ReadFile( shared + ".pending", NULL ) >= 0 ) {
 				success = false;

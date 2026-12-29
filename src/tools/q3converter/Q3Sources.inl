@@ -1,6 +1,12 @@
 // Copyright (C) 2026 JKX
 #include "Q3SourceIndex.inl"
 
+// The winning PK3 member owns the texture, even when a BSP material is
+// the first consumer to request it. Other directories keep their prefix.
+static idStr RetailImagePath( const char *path ) {
+	return outputNamespace.Assets( "textures" ) + ( !idStr::Cmpn( path, "textures/", 9 ) ? path + 9 : path );
+}
+
 static bool OpenSources( const char *base, assetSet_t &assets,
 						 const bspSettings_t &limits = ConversionContext( ).limits ) {
 	conversionContext_t &context = ConversionContext( );

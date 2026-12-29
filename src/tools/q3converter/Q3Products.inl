@@ -27,8 +27,7 @@ static bool PlanMediaMembers( const sourcePlan_t &plan, idList<productMember_t> 
 		} else if ( job.handler == "wave_pcm" || job.handler == "decode_mp3" ) {
 			member.path = RetailWavePath( path );
 		} else {
-			member.path =
-				outputNamespace.Assets( "textures" ) + ( !idStr::Cmpn( path, "textures/", 9 ) ? path + 9 : path );
+			member.path = RetailImagePath( path );
 		}
 		member.compress = job.handler == "tga";
 		char normalized[ 512 ];
