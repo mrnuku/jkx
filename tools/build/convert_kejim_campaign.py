@@ -731,6 +731,9 @@ def arena_text_outputs(title: str, *, loose: bool = True) -> list[str]:
         if title == "jk3":
             images.update(("textures/jk3/fonts/arialnb.tga", "textures/jk3/fonts/aurabesh.png"))
         required.update(images)
+    if title == "jk3":
+        required.update(f"strings/{language}_jk3mp_targets.lang"
+                        for language in ("english", "french", "german", "spanish"))
     return [f"def/{title}mp_hud_text.def", f"materials/{title}/hud_text.mtr",
             *(f"strings/{language}_{title}mp_server.lang" for language in ("english", "french", "german", "spanish")),
             *sorted(required | sounds)]

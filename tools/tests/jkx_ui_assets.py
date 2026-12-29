@@ -101,6 +101,15 @@ def export(q4, base, title, profile):
     ]
     if title == "jk3":
         files += ["textures/jk3/fonts/aurabesh.png", f"textures/{title}/levelshots/{campaign}.jpg"]
+        refs = re.findall(rb'"siege_[A-Za-z0-9_]+"\s+"(#str_9115\d{4})"', asset(defs).read_bytes())
+        if not refs or len(set(refs)) != len(refs):
+            raise ValueError("Missing or repeated Academy Siege references")
+        for language in ("english", "french", "german", "spanish"):
+            path = f"strings/{language}_jk3mp_targets.lang"
+            translated = re.findall(rb'"(#str_\d+)"\s+"[^"\r\n]+', asset(path).read_bytes())
+            if Counter(refs) != Counter(translated):
+                raise ValueError(f"Unresolved Siege locations or announcements in {path}")
+            files.append(path)
     else:
         files += outcast_loading(asset)
         files += ["sound/jk2_menu_music.sndshd", "models/jk2/map_objects/bespin/jk2logo.lwo"]

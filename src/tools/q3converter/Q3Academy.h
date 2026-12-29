@@ -29,7 +29,7 @@ bool ReadSiegeLabels( assetSet_t &assets, const char *language, const char *cons
 					  idStr &output );
 bool ReadAcademyMenuLabels( assetSet_t &assets, const char *language, const char *const *keys, int count, int first,
 							idStr &output );
-bool ReadAcademyTargetPrint( assetSet_t &assets, arena_t &arena );
+bool ExportAcademyTargetPrint( assetSet_t &assets );
 // A joint belongs to the first channel that claims it. Keep the face
 // subtree independent of both locomotion and upper-body combat.
 inline constexpr const char playerChannels[] = "channel torso ( *lower_lumbar *Motion -*face )\n"

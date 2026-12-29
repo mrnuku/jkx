@@ -144,8 +144,11 @@ static bool ServerStringsJK2( assetSet_t &assets, idStr &defs ) {
 }
 
 static bool ServerStringsJK3( assetSet_t &assets, idStr &defs ) {
-	// The map converter already imports the Siege notices and locations by
-	// reference. Its unrelated multiline mission briefings are not HUD tokens.
+	// Team overlays resolve the same Siege keys as target_print even when
+	// a map pack and its reusable translations are installed separately.
+	if ( !ExportAcademyTargetPrint( assets ) ) {
+		return false;
+	}
 	for ( int i = 0; i < academyTargetCount; ++i ) {
 		defs += va( "\"siege_%s\" \"#str_%d\"\n", academyTargetKeys[ i ], academyTargetBase + i );
 	}

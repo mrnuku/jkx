@@ -8774,7 +8774,7 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 			return false;
 		}
 		data.Clear( );
-		if ( !ReadSiegeProfiles( assets, arena ) || !ReadAcademyTargetPrint( assets, arena ) ) {
+		if ( !ReadSiegeProfiles( assets, arena ) ) {
 			return false;
 		}
 	}
@@ -9170,11 +9170,6 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 		}
 		if ( !arena.roundBeginTarget.IsEmpty( ) ) {
 			decl += va( "\"siege_roundbegin_target\" \"%s\"\n", arena.roundBeginTarget.c_str( ) );
-		}
-		for ( const arenaNotice_t &notice : arena.notices ) {
-			if ( !auditOnly && !PublishArenaDecl( notice.file, notice.text, owned ) ) {
-				return false;
-			}
 		}
 		for ( int i = 0; i < 2; ++i ) {
 			const siegeSide_t &side = arena.sides[ i ];

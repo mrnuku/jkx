@@ -80,11 +80,6 @@ struct siegeSide_t {
 	siegeClass_t	 classes[ 16 ];
 };
 
-struct arenaNotice_t {
-	idStr file;
-	idStr text;
-};
-
 struct arenaPickup_t {
 	const char *name;
 	const char *model;
@@ -113,7 +108,6 @@ struct arena_t {
 	idStr		  mapGraphic;
 	int			  arenaOrder   = -1;
 	int			  parsedArenas = 0;
-	arenaNotice_t notices[ 4 ];
 	siegeSide_t	  sides[ 2 ];
 	idStr		  longName;
 	idStr		  loadingName;
