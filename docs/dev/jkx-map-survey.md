@@ -17,6 +17,29 @@ every entry. The five existing editor maps (Pit, Kejim Post, Yavin 1, Yavin
 1b and Hoth 2) used isolated export stems. No existing bake was replaced.
 Every other entry has loose editor output under `.install/jkx/maps/<title>/`.
 
+## Retail export refresh
+
+The original survey below records successful builds made at different times.
+The first same-name refresh reproduced 44/45 Outcast and 55/57 Academy exports.
+Its 99 successes included 73 changed map sources and 15 unchanged sources with
+changed compiled files. Preserve both the original and refresh baselines when
+checking subsequent compiler changes.
+
+| Strict export | Cause | Focused result |
+|---|---|---|
+| Bespin Streets | BespinA_Action marker2 requested 87,664 ms of a 72,489 ms cue. Use Raven's EOF seek limit. | Sealed, 15 areas |
+| T1 Fatal | The shipped officer voice reference lacks a sample. Both SP engines finish silent voice tasks. | Sealed, 1 area |
+| T3 Hevil | A loop sets pitch from the current value of fakePlayerPitch. Resolve the live GET and wait for facing. | Sealed, 5 areas |
+
+These are native survey exports with positive flooding and collision output.
+They do not qualify gameplay. The first refresh also found 77 distinct
+map/warning pairs for absent dependencies on 34 maps. These include 17
+trigger sound references, 17 emission images, 12 debris references, eight
+speakers, eight objective sounds, 13 script references, a patrol voice and
+a breakable sound. Keep absent retail paths distinct from the unsupported
+instructions inside scripts that do exist. A similarly named file in a
+different directory is not sufficient evidence for a replacement.
+
 ## Final seal checks
 
 All 102 retail BSPs have passed dmap. The final seven checks used normal
