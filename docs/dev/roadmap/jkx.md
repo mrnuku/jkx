@@ -38,8 +38,8 @@ requested entry contract. Each scene links the appropriate role, named
 receivers, motion, audio and cinematic skips into its own map script.
 Late behavior assignments can name scripts that no BSP references.
 `jkxQ3Convert --title jk2 icarus-library "<retail base directory>"`
-or its `jk3` equivalent emits the validated bytecode under
-`scripts/<title>/` for the late compiler. Run loose export in a clean
+or its `jk3` equivalent emits Q4 source under
+`scripts/<title>/` and generated sound declarations under `sound/`. Run loose export in a clean
 writable profile. Installer exports use the title asset bank.
 
 I1–I3 reached the [linked export review](../jkx-mission-source-inventory.md#pk3-campaign-and-scene-linkage).
@@ -61,15 +61,13 @@ This covers script compilation and post-load execution. No new lighting
 bakes or navigation builds were part of the survey.
 
 Map scripts and late assignments both execute through Q4's idProgram.
-The converter generates role-specific source in memory from the winning
-PK3 inventory. Scene linking emits a map script. If a runtime assignment
-names an unlinked behavior, FindBehaviorProgram requests the validated
-title-specific IBI. CompileBehaviorFile translates it to Q4 source and
-calls CompileText on the authority. Subsequent requests reuse that
-function. Restore rebuilds the same private names in filename order.
-The exported late library contains bytecode, not serialized idProgram
-state. See the [dependency review](../jkx-mission-source-inventory.md#pk3-campaign-and-scene-linkage)
-for absent retail inputs and the 16 additional deferred owners.
+The [native program library](../jkx-mission-source-inventory.md#pk3-native-program-library)
+covers all 2,367 winning ICARUS sources. The converter links related
+tasks into the owning program and puts scene bindings in one map script.
+Late assignments load Q4 source directly. Rebuild the title asset bank
+when upgrading from raw IBI exports. Keep the executable and game module
+together. Check Yavin Final's 14 brush callbacks separately from source
+translation and retain the missing retail input diagnostics.
 
 ## Retail map export campaign
 

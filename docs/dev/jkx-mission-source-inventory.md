@@ -10,7 +10,7 @@ Both campaign grants need separate checks for walker and emplaced identities. La
 
 ## XC0 dependency review
 
-Reopened both campaign weapon grants and Academy MP remote solidity. Runtime registration of arbitrary late IBI files still depends on stable saved program order. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).
+Reopened both campaign weapon grants and Academy MP remote solidity. Late ICARUS registration now uses the [native program library](#pk3-native-program-library) and saved program order. See [XC0 review](jkx-sourcemap-qualification.md#xc0-review).
 
 ## Campaign dependency discovery
 
@@ -4321,7 +4321,7 @@ LinkIcarusRun follows GET operands through target fields and delayed callbacks i
 
 ### XL428 Classic Setup and arena callbacks
 
-Academy MP g_spawn and ICARUS_PrecacheEnt register all 15 NPC callback slots. Preserve authored names independently of compiled targets. Match g_ICARUScb.c for LOSTENEMY reads and MINDTRICK writes. JK2MP lacks that VM. SP already links the campaign slots. Arbitrary new callbacks supplied after map compilation require the native converter and idProgram owners to resolve transitive dependencies while preserving save function order. Check by supplying a late IBI, assigning USE and DELAYED and saving before invocation.
+Academy MP g_spawn and ICARUS_PrecacheEnt register all 15 NPC callback slots. Preserve authored names independently of compiled targets. Match g_ICARUScb.c for LOSTENEMY reads and MINDTRICK writes. JK2MP lacks that VM. SP already links the campaign slots. Arbitrary new callbacks supplied after map compilation require the native converter and idProgram owners to resolve transitive dependencies while preserving save function order. Check by supplying a late converted script, assigning USE and DELAYED and saving before invocation.
 
 Compare Academy d71d53e g_ICARUScb.c 1720, 4376 and 5187 and GameInterface.cpp ICARUS_PrecacheEnt. The converter emits initial links, the arena spawner forwards names and functions, and gameplay updates eligible bindings. This does not add missing AI event producers.
 
@@ -4479,11 +4479,11 @@ block end returns from Route before Prime can run either attack. Retain
 the invalid receiver diagnostic. Runner timing remains unverified. Yavin Final
 entity 449 uses SET_END_SCREENDISSOLVE in `cinematics/cinematic37` at
 byte 14231. Both SP renderers retain the outgoing frame before the camera
-cut and use the reversed iris mask for 750 ms. The current native capture
-only sees the queued view after the cut. The renderer and cinematic owners
+cut and use the reversed iris mask for 750 ms. At the first survey, native capture
+only saw the queued view after the cut. The renderer and cinematic owners
 need a prior-frame handoff. Check the outgoing image, music activation at
 14284 and the credits after the next one-second wait. This callback
-remains deferred.
+was deferred until the native library pass.
 
 The focused review through 185d760ecf reconciled 241 targets across
 112 responsibilities and five reverse fingerprints. The 43 dependent
@@ -4512,3 +4512,49 @@ and dies after the shake. Check simultaneous translation and rotation,
 invincibility removal and self-kill on thrown brushes. Retain the column
 callbacks in this check. Do not treat successful map entry as execution
 of these sequences.
+
+## PK3 native program library
+
+At 40db8b5019 and 0a649cf8a8 the native converter translates every
+winning PK3 program before BSP selection. The loose export covered
+1,356 Outcast scripts and 1,011 Academy scripts. Of these, 28 and two
+respectively require a spawn owner for an indefinite patrol. Academy
+has 780 arena entries. Outcast MP has no corresponding ICARUS VM.
+The title banks referenced 902 and 855 distinct audio samples respectively.
+
+Keep the retail path below `scripts/<title>/` with the extension
+`.script`. RUN children sharing a task scope are emitted into their
+owner. Scene-specific names, ROFF receivers, cue bindings and skips
+stay together in `maps/<title>/<map>.script`. No per-map directory of
+fragments is required. An independently callable child keeps its own
+entry. A spawn-only function cannot run as a foreground USE callback.
+The converter rejects conflicting entry names or unrepresentable
+programs. A missing retail sound remains a diagnostic.
+
+FindBehaviorProgram checks scene bindings first, then the title library.
+The path-derived function name is independent of request order.
+CompileBehaviorFile adds the declarations in `icarus.inc` to the first
+unit that needs them, without registering an extra physical filename.
+Restore recognizes both path separators. The engine no longer exposes
+an IBI translator to the game module. Load matching binaries and rebuild
+the old asset banks. Raw bytecode is rejected by the pack writer.
+
+The focused conversion covered Cairn Dock 1's owner-relative interrogator
+motion, Doom Comm's invalid FLOAT receiver and Yavin Final's ending.
+All three sealed without changes to compiled surfaces, collision or area
+counts. The rejected AFFECT issues a diagnostic before either order runs.
+The cinematic arms capture of the outgoing frame before starting the
+750 ms iris. Verify the actual final shot and credit timing separately.
+The 14 brush callbacks still require mover support on breakable owners.
+
+At 2fe62fc915 the staged Windows Vulkan runtime entered Cairn Dock 1,
+Yavin Final, Doom Comm and Yavin 1b. The staged and linked game DLLs
+matched SHA-256 `18FE2511E9F270AA587D3492BC1AC4C19F37D03E0C46855A1479019D56AE9578`.
+Both SP games restored the compiled `common/usable` program and passed
+the delayed, use and nested callback checks. Academy MP passed the live
+callback sequence without a save. The fixture rejects a raw-only IBI.
+Every exported path matched its generated entry name. This does not
+exercise every generated function in gameplay. Native material, BSP,
+Raven text, pack, cache and 15 archive checks passed.
+
+Schema 6 revision 830 at "6cc33fb" refreshed 106 targets and 13 dependency reviews across 58 responsibilities. The focused check reused unchanged bindings and left no pending impacts.

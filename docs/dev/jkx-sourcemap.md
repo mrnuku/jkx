@@ -422,9 +422,9 @@ A candidate needs caller and include review before relocation. [Placement audit]
 
 3346 explicit mappings · 3212 whole function · 134 partial function · 608 common · 1238 specialized.
 
-10,673 indexed symbols · 121,388 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+10,673 indexed symbols · 121,395 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-2859 unchanged | 11148 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+2888 unchanged | 11119 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
