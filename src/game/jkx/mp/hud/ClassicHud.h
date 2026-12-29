@@ -59,12 +59,13 @@ public:
 	static void DrawFreeSpectatorMP( );
 	static void DrawMatch( idPlayer &view, idUserInterface &hud );
 	static bool DrawVehicleHudMP( const idPlayer &player, const jkxMount &mount );
-	static void DrawActionTimer( const jkxMultiplayerPlayer &view );
+	static void DrawActionTimer( idUserInterface &status, const jkxMultiplayerPlayer &view );
+	static void ReticleName( idUserInterface &status, const idStr &name, const idVec4 &tint );
 	static bool DrawForceMenu( );
 	static const char *ForceLabelMP( bool academy, int index );
 	static void DrawRocketLock( idPlayer &view );
 	static void ReticleColorMP( const idPlayer &view, const idEntity &target, idVec4 &color );
-	static float DrawHealthBar( const idPlayer &view, const idEntity &target, const idVec2 &screen, float height );
+	static float DrawHealthBar( idUserInterface &status, const idPlayer &view, const idEntity &target );
 	static void DrawHackingJK3MP( const jkxMultiplayerPlayer &view, const idVec2 &screen, float height, float offset );
 	static void DrawPlayer( idPlayer &view, int weaponEnd );
 	static void InventoryCommand( idPlayer &view, const char *command );

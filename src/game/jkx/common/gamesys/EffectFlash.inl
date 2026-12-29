@@ -85,11 +85,21 @@ void idPlayerView::DrawEffectFlashes( const renderView_t &view ) {
 	}
 	// The nearest, depth-disabled whiteFlash covers the viewport. Keep
 	// the border and HUD outside that additive stage.
+	idUserInterface *gui = jkx::StatusDocument( jkx::STATUS_FLASH );
+	if ( !gui ) {
+		return;
+	}
+	gui->SetStateBool( "clash", false );
+	gui->SetStateInt( "left", view.x );
+	gui->SetStateInt( "top", view.y );
+	gui->SetStateInt( "width", view.width );
+	gui->SetStateInt( "height", view.height );
+	gui->SetStateFloat( "red", total.x );
+	gui->SetStateFloat( "green", total.y );
+	gui->SetStateFloat( "blue", total.z );
+	gui->StateChanged( now );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	renderSystem->SetColor4( total.x, total.y, total.z, 1.0f );
-	renderSystem->DrawStretchPic( view.x, view.y, view.width, view.height, 0, 0, 1, 1,
-								  declManager->FindMaterial( "jkx/effects/white_flash" ) );
-	renderSystem->SetColor4( 1, 1, 1, 1 );
+	gui->Redraw( now );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

@@ -9,6 +9,7 @@
 #include "SaberSuperBreak.h"
 #include "WeaponSaber.h"
 #include "../ai/Jedi.h"
+#include "../hud/ClassicHud.h"
 #include "../mp/Player.h"
 #include "../entity/GlassPolygon.h"
 
@@ -834,12 +835,19 @@ void DrawBladeClash( const renderView_t &view ) {
 	if ( size <= 0 ) {
 		return;
 	}
-	const bool	viewport = renderSystem->GetUseUIViewportFor2D( );
+	idUserInterface *gui = StatusDocument( STATUS_FLASH );
+	if ( !gui ) {
+		return;
+	}
+	gui->SetStateBool( "clash", true );
+	gui->SetStateFloat( "x", x );
+	gui->SetStateFloat( "y", y );
+	gui->SetStateFloat( "size", size );
+	const int now = gameLocal.isClient ? gameLocal.realClientTime : gameLocal.time;
+	gui->StateChanged( now );
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	renderSystem->SetColor4( 0.8f, 0.8f, 0.8f, 1.0f );
-	renderSystem->DrawStretchPic( x - size * 0.5f, y - size * 0.5f, size, size, 0, 0, 1, 1,
-								  declManager->FindMaterial( "jkx/saber/clash_flash" ) );
-	renderSystem->SetColor4( 1, 1, 1, 1 );
+	gui->Redraw( now );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 }

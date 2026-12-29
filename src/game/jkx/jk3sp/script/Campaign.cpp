@@ -1575,7 +1575,6 @@ struct selectionView_t {
 	idVec4			  faceRect = vec4_zero;
 	idStr			  speakerName;
 	int				  statisticIndex = 0;
-	bool			  foreground	 = false;
 
 	void Speaker( const idVec4 &rect, const char *name ) {
 		if ( !missionMenu ) {
@@ -1603,7 +1602,7 @@ struct selectionView_t {
 	}
 
 	void Image( const idStr &slot, const idVec4 &r, const char *path, const idVec4 &tint = colorWhite ) const {
-		if ( !missionMenu || foreground ) {
+		if ( !missionMenu ) {
 			Picture( r, path, tint );
 		} else if ( *path && r.z > 0 && r.w > 0 ) {
 			// The galaxy and scanline transforms live in the document. Focus
@@ -1628,7 +1627,7 @@ struct selectionView_t {
 
 	void Caption( const idStr &slot, const idVec4 &r, const char *text, const idVec4 &tint, float scale = .8f,
 				  bool centered = true ) {
-		if ( !missionMenu || foreground ) {
+		if ( !missionMenu ) {
 			Label( r, text, tint, scale, centered );
 		} else if ( *text ) {
 			if ( !slot.Icmpn( "line", 4 ) || !slot.Icmpn( "helpLine", 8 ) ) {
@@ -2416,6 +2415,7 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	if ( missionMenu ) {
 		// Mouse exit, completed missions and the optional return row
 		// can all remove elements without closing the tier.
+		missionMenu->SetStateBool( "foreground", false );
 		for ( int i = 0; i < missionSlots.Num( ); ++i ) {
 			missionMenu->SetStateBool( missionSlots[ i ], false );
 		}
@@ -2423,8 +2423,10 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	renderSystem->SetColor( colorBlack );
-	renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
+	if ( !missionMenu ) {
+		renderSystem->SetColor( colorBlack );
+		renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
+	}
 	selectionView_t view{ *layout, *strings, *hud, state, declManager->FindMaterial( "jk3/selection/fonts/ergoec" ) };
 	const int		cursor = state.GetInt( "selection_cursor" );
 	if ( page >= VICTORY ) {
@@ -2445,7 +2447,9 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 		missionMenu->Redraw( gameLocal.time );
 		renderSystem->FlushGui( );
 		Portrait( view.faceRect, view.speakerName );
-		view.foreground = true;
+		// Keep the real portrait between the opaque menu and the moving
+		// scanlines. The second pass only submits the transparent overlay.
+		missionMenu->SetStateBool( "foreground", true );
 	}
 	view.Image( "scanlines", idVec4( 0, 0, 640, 640 ), "jk3/classic/scanlines" );
 	if ( state.GetBool( "selection_failed" ) ) {
@@ -2453,7 +2457,7 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
-	if ( missionMenu && !view.foreground ) {
+	if ( missionMenu ) {
 		missionMenu->StateChanged( gameLocal.time );
 		missionMenu->Redraw( gameLocal.time );
 	}

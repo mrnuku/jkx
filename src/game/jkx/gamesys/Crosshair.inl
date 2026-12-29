@@ -158,6 +158,12 @@ static bool ReticleConcealedMP( const idPlayer &view, const jkxMultiplayerPlayer
 			 ( state.trickTargets & jkx::MindTrickBit( view.entityNumber ) ) != 0 );
 }
 
+static void PaintReticle( idUserInterface &status ) {
+	renderSystem->SetColor( colorWhite );
+	status.StateChanged( gameLocal.realClientTime );
+	status.Redraw( gameLocal.realClientTime );
+}
+
 void idPlayer::DrawReticle( const renderView_t &view ) {
 	if ( !IsJK2ForceWorld( ) && !jkxClassicHud::MultiplayerActive( ) ) {
 		return;
@@ -446,6 +452,18 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			}
 		}
 	}
+	idUserInterface *status = jkx::StatusDocument( jkx::STATUS_TARGET );
+	if ( !status ) {
+		return;
+	}
+	status->SetStateInt( "runs", 0 );
+	status->SetStateString( "reticle", "" );
+	status->SetStateString( "swirl", "" );
+	status->SetStateFloat( "health", -1 );
+	status->SetStateFloat( "ammo", -1 );
+	status->SetStateFloat( "target", -1 );
+	status->SetStateFloat( "timer", 0 );
+	bool named = false;
 	if ( activeView && cg_drawCrosshairNames.GetBool( ) ) {
 		// In Outcast fog the previous client can persist. Use the same
 		// guarded spawn ID as the aim commands and recheck concealment.
@@ -472,16 +490,20 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 				if ( arena ) {
 					name.RemoveColors( );
 				}
-				const bool oldViewport = renderSystem->GetUseUIViewportFor2D( );
-				renderSystem->SetUseUIViewportFor2D( false );
-				jkxClassicMatchHud::Text( name, 320, 170, 200, tint );
-				renderSystem->SetUseUIViewportFor2D( oldViewport );
+				jkxClassicMatchHud::ReticleName( *status, name, tint );
+				named = true;
 			}
 		}
 	}
 	// CG_DrawCrosshair suppresses modes 1 and 2 even without battery
 	// power. Mode 3 amplifies light without obstructing the weapon sight.
 	if ( scoped || ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "binoculars_active" ) ) ) {
+		if ( named ) {
+			const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+			renderSystem->SetUseUIViewportFor2D( false );
+			PaintReticle( *status );
+			renderSystem->SetUseUIViewportFor2D( viewport );
+		}
 		return;
 	}
 	if ( viewed && !observing && cg_crosshairHealth.GetBool( ) ) {
@@ -500,9 +522,15 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		height * ( float( SCREEN_WIDTH ) * float( screenHeight ) ) / ( float( SCREEN_HEIGHT ) * float( screenWidth ) );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	renderSystem->SetColor( color );
-	renderSystem->DrawStretchPic( screen.x - width * 0.5f, screen.y - height * 0.5f, width, height, 0, 0, 1, 1,
-								  material );
+	status->SetStateString( "reticle", va( "q4-decl/%s", material->GetName( ) ) );
+	status->SetStateFloat( "x", screen.x );
+	status->SetStateFloat( "y", screen.y );
+	status->SetStateFloat( "width", width );
+	status->SetStateFloat( "height", height );
+	status->SetStateFloat( "R", color.x );
+	status->SetStateFloat( "G", color.y );
+	status->SetStateFloat( "B", color.z );
+	status->SetStateFloat( "A", color.w );
 	// Change direction at the current brightness, even when the pointer
 	// leaves a switch halfway through the 300 ms fade-in.
 	float glow = moverHint ? 0.5f : 0.0f;
@@ -517,18 +545,22 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 			academySP || arena ? "jk3/classic/force_swirl" : "jk2/classic/force_swirl", false );
 		if ( swirl ) {
 			const float light = glow * ( .35f + .08f * idMath::Sin( gameLocal.time * .001f ) );
-			renderSystem->SetColor4( light, light, light, 1 );
-			renderSystem->DrawStretchPic( screen.x - width, screen.y - height, width * 2, height * 2, 0, 0, 1, 1,
-										  swirl );
+			status->SetStateFloat( "light", light );
+			status->SetStateString( "swirl", va( "q4-decl/%s", swirl->GetName( ) ) );
 		}
 	}
 	// CG_DrawCrosshair only sets crossEnt when the viewer-health tint is off.
+	float offset = 0.f;
 	if ( arena && !observing ) {
-		const float offset = target && !cg_crosshairHealth.GetBool( )
-								 ? jkxClassicMatchHud::DrawHealthBar( *this, *target, screen, height )
-								 : 0.f;
+		if ( target && !cg_crosshairHealth.GetBool( ) ) {
+			offset = jkxClassicMatchHud::DrawHealthBar( *status, *this, *target );
+		}
+		jkxClassicMatchHud::DrawActionTimer( *status, *arena );
+	}
+	PaintReticle( *status );
+	if ( arena && !observing ) {
+		renderSystem->SetUseUIViewportFor2D( false );
 		jkxClassicMatchHud::DrawHackingJK3MP( *arena, screen, height, offset );
-		jkxClassicMatchHud::DrawActionTimer( *arena );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

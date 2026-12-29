@@ -296,43 +296,48 @@ void jkxClassicMatchHud::ReticleColorMP( const idPlayer &view, const idEntity &t
 													: colorYellow;
 }
 
-// CG_DrawRect scales the thickness separately on each axis before
-// submitting the four edges in the 640 by 480 HUD coordinate space.
-static void DrawBarBorderMP( float x, float y, float width, float height, const idMaterial *white ) {
-	const float side = jkx::HudBorderMP( renderSystem->GetScreenWidth( ), SCREEN_WIDTH );
-	const float edge = jkx::HudBorderMP( renderSystem->GetScreenHeight( ), SCREEN_HEIGHT );
-	renderSystem->SetColor( colorBlack );
-	renderSystem->DrawStretchPic( x, y, width, edge, 0, 0, 0, 0, white );
-	renderSystem->DrawStretchPic( x, y + height - edge, width, edge, 0, 0, 0, 0, white );
-	renderSystem->DrawStretchPic( x, y, side, height, 0, 0, 0, 0, white );
-	renderSystem->DrawStretchPic( x + width - side, y, side, height, 0, 0, 0, 0, white );
+void jkxClassicMatchHud::ReticleName( idUserInterface &status, const idStr &name, const idVec4 &tint ) {
+	// Keep Outcast's name colors in inline text runs. Academy has already
+	// stripped escapes to leave the label entirely in its team color.
+	idVec4 text = tint;
+	int	   runs = 0;
+	for ( int i = 0; i < name.Length( ) && runs < 16; ) {
+		idVec4	  ink;
+		bool	  reset	 = false;
+		const int escape = idStr::ColorEscapeLength( name.c_str( ) + i, &ink, &reset );
+		if ( escape ) {
+			const int index = jkx::HudColorMP( name[ i + 1 ] );
+			if ( index >= 0 ) {
+				text.Set( index & 1 ? 1 : 0, index & 2 ? 1 : 0, index & 4 ? 1 : 0, tint.w );
+			} else {
+				text = reset ? tint : ink;
+			}
+			i += escape;
+			continue;
+		}
+		const int begin = i++;
+		while ( i < name.Length( ) && !idStr::ColorEscapeLength( name.c_str( ) + i ) ) {
+			++i;
+		}
+		status.SetStateString( va( "run%d", runs ), name.Mid( begin, i - begin ) );
+		status.SetStateFloat( va( "run%dR", runs ), text.x );
+		status.SetStateFloat( va( "run%dG", runs ), text.y );
+		status.SetStateFloat( va( "run%dB", runs ), text.z );
+		++runs;
+	}
+	const float scale = TextScaleMP( 1.f );
+	status.SetStateFloat( "nameScale", scale * Min( 1.f, 200.f / Max( 1.f, TextWidth( name ) ) ) );
+	status.SetStateFloat( "fade", tint.w );
+	status.SetStateInt( "runs", runs );
 }
 
-static void DrawCrosshairBarJK3MP( float x, float y, float fill, int side, float tailAlpha = 0.4f ) {
-	// CG_DrawHealthBar follows the projected crosshair, including the
-	// actual reticle size. Its two translucent fills never overlap.
-	const idMaterial *white = declManager->FindMaterial( "_white" );
-	DrawBarBorderMP( x, y, 50, 5, white );
-	if ( fill > 1 ) {
-		renderSystem->SetColor4( side > 0 ? 0 : 1, side < 0 ? 0 : 1, 0, 0.4f );
-		renderSystem->DrawStretchPic( x + 1, y + 1, fill - 1, 4, 0, 0, 1, 1, white );
-	}
-	if ( fill < 49 ) {
-		renderSystem->SetColor4( 0.5f, 0.5f, 0.5f, tailAlpha );
-		renderSystem->DrawStretchPic( x + fill, y + 1, 49 - fill, 4, 0, 0, 1, 1, white );
-	}
-}
-
-float jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &target, const idVec2 &screen,
-										 float height ) {
+float jkxClassicMatchHud::DrawHealthBar( idUserInterface &status, const idPlayer &view, const idEntity &target ) {
 	if ( ( target.health <= 0 && !target.IsType( jkxFloorStation::Type ) ) || target.IsHidden( ) ||
 		 target.fl.networkStale || target.GetInstance( ) != view.GetInstance( ) ||
 		 target.GetGameTitle( ) != jkx::GAME_JK3 || !view.IsType( jkxMultiplayerPlayer::Type ) ||
 		 static_cast<const jkxMultiplayerPlayer &>( view ).FallingToDeath( ) ) {
 		return 0.f;
 	}
-	const float x = screen.x - 25;
-	const float		top		= screen.y + height * 0.5f + 8;
 	float			offset	= 0.f;
 	const idEntity *subject = &target;
 	if ( target.IsType( jkxMount::Type ) ) {
@@ -347,8 +352,8 @@ float jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &t
 		float						health;
 		float						ammo;
 		if ( viewer.SiegeBarsJK3MP( static_cast<const jkxMultiplayerPlayer &>( *subject ), health, ammo ) ) {
-			DrawCrosshairBarJK3MP( x, top, health, 1 );
-			DrawCrosshairBarJK3MP( x, top + 7, ammo, 0 );
+			status.SetStateFloat( "health", health );
+			status.SetStateFloat( "ammo", ammo );
 		}
 		// CG_DrawCrosshair reserves the two player rows even when the
 		// viewer lacks the class flag to inspect that pilot's stats.
@@ -357,8 +362,9 @@ float jkxClassicMatchHud::DrawHealthBar( const idPlayer &view, const idEntity &t
 	int			owner;
 	const float fill = jkx::HealthBarWidthJK3MP( TargetHealth( target, owner ) );
 	if ( fill > 0 ) {
-		DrawCrosshairBarJK3MP( x, top + offset, fill,
-							   jkx::HealthBarSideJK3MP( gameLocal.IsTeamGame( ), owner, HealthBarTeam( view ) ) );
+		status.SetStateFloat( "target", fill );
+		status.SetStateFloat( "offset", offset );
+		status.SetStateInt( "team", jkx::HealthBarSideJK3MP( gameLocal.IsTeamGame( ), owner, HealthBarTeam( view ) ) );
 		offset += 10;
 	}
 	return offset;
@@ -376,11 +382,10 @@ void jkxClassicMatchHud::DrawHackingJK3MP( const jkxMultiplayerPlayer &view, con
 	}
 	const float x		 = screen.x - 25;
 	const float y		 = screen.y + offset + height * .5f + 8;
-	const bool	retained = cvarSystem->GetCVarBool( "ui_retained" );
-	if ( retained && !hackingDocumentJK3MP ) {
+	if ( !hackingDocumentJK3MP ) {
 		hackingDocumentJK3MP = uiManager->FindGui( "guis/hud/arena_hacking.rui", true, true );
 	}
-	if ( retained && hackingDocumentJK3MP ) {
+	if ( hackingDocumentJK3MP ) {
 		renderSystem->SetColor( colorWhite );
 		hackingDocumentJK3MP->SetStateFloat( "left", x );
 		hackingDocumentJK3MP->SetStateFloat( "top", y );
@@ -392,40 +397,18 @@ void jkxClassicMatchHud::DrawHackingJK3MP( const jkxMultiplayerPlayer &view, con
 		hackingDocumentJK3MP->StateChanged( gameLocal.realClientTime );
 		hackingDocumentJK3MP->Redraw( gameLocal.realClientTime );
 		renderSystem->SetUseUIViewportFor2D( false );
-		return;
-	}
-	DrawCrosshairBarJK3MP( x, y, fill, 0, .1f );
-	const idMaterial *icon = declManager->FindMaterial( "jk3/hud/siege/gfx/mp/c_icon_tech", false );
-	if ( icon ) {
-		renderSystem->SetColor( colorWhite );
-		renderSystem->DrawStretchPic( x, y - 50, 50, 50, 0, 0, 1, 1, icon );
 	}
 }
 
 #include "../../jk3mp/hud/Gauges.inl"
 
-static void DrawGenericTimerBar( float height ) {
-	// Released Academy anchors the 10 by 50 bar above the right meter.
-	// OpenJK later moved this towards the bottom edge of the screen.
-	constexpr float	  x		= SCREEN_WIDTH - 10.0f - 53.0f;
-	constexpr float	  y		= SCREEN_HEIGHT - 50.0f - 96.0f;
-	const idMaterial *white = declManager->FindMaterial( "_white" );
-	DrawBarBorderMP( x, y, 10, 50, white );
-	if ( height > 1 ) {
-		renderSystem->SetColor( idVec4( 1, 1, 0, 1 ) );
-		renderSystem->DrawStretchPic( x + 1, y + 51 - height, 8, height - 1, 0, 0, 1, 1, white );
-	}
-	if ( height < 50 ) {
-		renderSystem->SetColor( idVec4( 0.5f, 0.5f, 0.5f, 0.1f ) );
-		renderSystem->DrawStretchPic( x + 1, y + 1, 8, 50 - height, 0, 0, 1, 1, white );
-	}
-	renderSystem->SetColor( colorWhite );
-}
-
-void jkxClassicMatchHud::DrawActionTimer( const jkxMultiplayerPlayer &view ) {
+void jkxClassicMatchHud::DrawActionTimer( idUserInterface &status, const jkxMultiplayerPlayer &view ) {
+	// CG_DrawRect scales the thickness separately on each axis.
+	status.SetStateFloat( "side", jkx::HudBorderMP( renderSystem->GetScreenWidth( ), SCREEN_WIDTH ) );
+	status.SetStateFloat( "edge", jkx::HudBorderMP( renderSystem->GetScreenHeight( ), SCREEN_HEIGHT ) );
 	const jkxHudState snapshot( view );
 	if ( snapshot.ammoTimerHeight > 0 && !view.FallingToDeath( ) ) {
-		DrawGenericTimerBar( snapshot.ammoTimerHeight );
+		status.SetStateFloat( "timer", snapshot.ammoTimerHeight );
 		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) && gameLocal.isNewFrame && gameLocal.framenum % 30 == 0 ) {
 			gameLocal.Printf( "JKX_AMMO_TIMER slot=%d time=%d height=%.2f\n", view.entityNumber, gameLocal.time,
 							  snapshot.ammoTimerHeight );

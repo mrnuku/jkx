@@ -4,6 +4,7 @@
 #include "../force/Powers.h"
 #include "../jk3mp/Refraction.h"
 #include "../ai/ActorFeedback.h"
+#include "../hud/ClassicHud.h"
 #include "DeployedCharge.h"
 #include "ThermalProjectile.h"
 #include "../sp/weapon/TripMine.h"
@@ -278,10 +279,7 @@ inline void DrawSightHealthJK3SP( idPlayer &viewer, const renderView_t *view, bo
 		 ( !debug && rank <= 2 ) ) {
 		return;
 	}
-	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
-	renderSystem->SetUseUIViewportFor2D( false );
-	const idMaterial *white = declManager->FindMaterial( "_white" );
-	sightBarsJK3SP_t  bars;
+	sightBarsJK3SP_t bars;
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
 		if ( !ent->IsType( idActor::Type ) || ent->health <= 0 ) {
 			continue;
@@ -304,6 +302,11 @@ inline void DrawSightHealthJK3SP( idPlayer &viewer, const renderView_t *view, bo
 			bars.Add( ent->entityNumber );
 		}
 	}
+	idUserInterface *status = bars.count ? StatusDocument( STATUS_SIGHT ) : nullptr;
+	if ( !status ) {
+		return;
+	}
+	int projected = 0;
 	for ( int i = 0; i < bars.count; ++i ) {
 		const idEntity *ent		= gameLocal.entities[ bars.subjects[ i ] ];
 		const int		maximum = ent->spawnArgs.GetInt( "max_health", ent->spawnArgs.GetString( "health" ) );
@@ -316,21 +319,20 @@ inline void DrawSightHealthJK3SP( idPlayer &viewer, const renderView_t *view, bo
 		const float x	 = 295 - 320 * local.y / ( local.x * idMath::Tan( DEG2RAD( view->fov_x * 0.5f ) ) );
 		const float y	 = 235 - 240 * local.z / ( local.x * idMath::Tan( DEG2RAD( view->fov_y * 0.5f ) ) );
 		const float fill = Min( 50.0f, 50.0f * ent->health / maximum );
-		renderSystem->SetColor( colorBlack );
-		renderSystem->DrawStretchPic( x, y, 50, 1, 0, 0, 1, 1, white );
-		renderSystem->DrawStretchPic( x, y + 4, 50, 1, 0, 0, 1, 1, white );
-		renderSystem->DrawStretchPic( x, y, 1, 5, 0, 0, 1, 1, white );
-		renderSystem->DrawStretchPic( x + 49, y, 1, 5, 0, 0, 1, 1, white );
-		if ( fill > 1 ) {
-			renderSystem->SetColor4( 1, 0, 0, 0.4f );
-			renderSystem->DrawStretchPic( x + 1, y + 1, fill - 1, 4, 0, 0, 1, 1, white );
-		}
-		if ( fill < 49 ) {
-			renderSystem->SetColor4( 0.5f, 0.5f, 0.5f, 0.4f );
-			renderSystem->DrawStretchPic( x + fill, y + 1, 49 - fill, 4, 0, 0, 1, 1, white );
-		}
+		status->SetStateFloat( va( "actor%dX", projected ), x );
+		status->SetStateFloat( va( "actor%dY", projected ), y );
+		status->SetStateFloat( va( "actor%dFill", projected ), fill );
+		++projected;
 	}
+	if ( !projected ) {
+		return;
+	}
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
+	status->SetStateInt( "actors", projected );
+	status->StateChanged( gameLocal.realClientTime );
+	status->Redraw( gameLocal.realClientTime );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 

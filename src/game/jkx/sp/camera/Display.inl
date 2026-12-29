@@ -19,12 +19,32 @@ static void DrawCameraBarsSP( ) {
 	if ( bars.alpha > 0 ) {
 		const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 		renderSystem->SetUseUIViewportFor2D( false );
-		const idMaterial *white = declManager->FindMaterial( "_white" );
-		renderSystem->SetColor4( 0, 0, 0, bars.alpha );
-		renderSystem->DrawStretchPic( 0, 0, 640, bars.top, 0, 0, 1, 1, white );
-		renderSystem->DrawStretchPic( 0, 480 - bars.bottom, 640, bars.bottom, 0, 0, 1, 1, white );
-		renderSystem->SetColor( colorWhite );
+		if ( idUserInterface *gui = jkx::StatusDocument( jkx::STATUS_MESSAGES ) ) {
+			gui->SetStateString( "phase", "bars" );
+			gui->SetStateFloat( "alpha", bars.alpha );
+			gui->SetStateFloat( "barTop", bars.top );
+			gui->SetStateFloat( "barBottom", bars.bottom );
+			gui->StateChanged( gameLocal.time );
+			gui->Redraw( gameLocal.time );
+		}
 		renderSystem->SetUseUIViewportFor2D( viewport );
+	}
+}
+
+static void DrawMessageSP( const char *phase, const char *text, float top, float font, float line,
+						   const idVec4 &color ) {
+	if ( idUserInterface *gui = jkx::StatusDocument( jkx::STATUS_MESSAGES ) ) {
+		gui->SetStateString( "phase", phase );
+		gui->SetStateString( "message", text );
+		gui->SetStateFloat( "messageTop", top );
+		gui->SetStateFloat( "fontSize", font );
+		gui->SetStateFloat( "lineHeight", line );
+		gui->SetStateFloat( "red", color.x );
+		gui->SetStateFloat( "green", color.y );
+		gui->SetStateFloat( "blue", color.z );
+		gui->SetStateFloat( "alpha", color.w );
+		gui->StateChanged( gameLocal.time );
+		gui->Redraw( gameLocal.time );
 	}
 }
 
@@ -35,7 +55,8 @@ static void DrawScrollTextSP( idDict &state ) {
 	}
 	const int lines	 = state.GetInt( "script_scroll_lines" );
 	const int top	 = int( jkx::ScrollTextY( gameLocal.time - start ) );
-	const int height = jkx::ScrollLineHeightSP( jkxClassicMatchHud::FontMetrics( "M" ).y );
+	const float font   = jkxClassicMatchHud::FontMetrics( "M" ).y;
+	const int	height = jkx::ScrollLineHeightSP( font );
 	if ( jkx::ScrollFinishedSP( top, lines, height ) ) {
 		// Expiration is final, even if a later HUD scale change would
 		// otherwise bring the last line back onto the screen.
@@ -43,14 +64,22 @@ static void DrawScrollTextSP( idDict &state ) {
 		return;
 	}
 	const idVec4 color = state.GetVec4( "script_scroll_color", "0 0 0 0" );
-	for ( int i = 0; i < lines; ++i ) {
+	// CG_ScrollText already wrapped the text at command time. Keep empty
+	// lines and the original spacing as the visible window advances.
+	const int first = Max( 0, -top / height );
+	idStr	  visible;
+	for ( int i = first; i < lines; ++i ) {
 		const int y = top + i * height;
 		if ( y > 480 ) {
 			break;
 		}
-		if ( y + height >= 1 ) {
-			jkxClassicMatchHud::FontLine( state.GetString( va( "script_scroll_%d", i ) ), 8, y, color );
+		if ( i > first ) {
+			visible += '\n';
 		}
+		visible += state.GetString( va( "script_scroll_%d", i ) );
+	}
+	if ( !visible.IsEmpty( ) ) {
+		DrawMessageSP( "scroll", visible, top + first * height, font, height, color );
 	}
 }
 
@@ -72,16 +101,7 @@ static void DrawCenterTextSP( const idDict &state, bool academy ) {
 			y -= height;
 		}
 	}
-	while ( *text ) {
-		const char *end = strchr( text, '\n' );
-		const idStr line( text, 0, end ? int( end - text ) : idStr::Length( text ) );
-		jkxClassicMatchHud::Proportional( line, 320, y, 640, color, 1.f, true );
-		if ( !end ) {
-			break;
-		}
-		text = end + 1;
-		y += height;
-	}
+	DrawMessageSP( "center", text, y, height, height, color );
 }
 
 static void DrawCampaignInterfaceSP( bool center ) {
