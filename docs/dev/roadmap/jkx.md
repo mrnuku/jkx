@@ -2757,6 +2757,18 @@ Vulkan covered Yavin1, Yavin1b, FFA Raven, FFA2 and Siege Korriban.
 RU11 retains populated campaign transitions, real package transfer and
 restart, localization, input and intermediate frames.
 
+#### RU8 campaign status and overlays (in progress)
+
+[Status and selectors](../jkx-presentation-source-inventory.md#ru8-status-and-selectors)
+now use retained title dials and a shared selection strip in all four variants.
+Both campaign HUDs use retained notices, pickups, meters and failure pages.
+Vulkan checks covered both scales, campaign saves and multiplayer loopbacks.
+
+Finish Academy datapad artwork and controls, pause overlays, vehicle and
+mounted gauges, scopes, targeting, damage cues and remaining instructional
+and dialogue layers. Check timing, suppression during cinematics and the
+first visible frame after loading. RU9 owns match overlays and follow state.
+
 #### Conversion and drawing boundary
 
 - Keep retail interpretation in the native converter. Use the existing

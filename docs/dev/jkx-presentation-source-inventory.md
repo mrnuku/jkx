@@ -339,7 +339,7 @@ Source comparison against OpenJK 260c59c2. Read each row from the retail decisio
 
 | ID | Outcast SP | JKX | State and execution |
 |---|---|---|---|
-| C01 | [`CG_DrawActiveFrame`](../../references/OpenJK/codeJK2/cgame/cg_view.cpp#L1819), [`CG_DrawStats`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1209) | [`idPlayer::DrawHUD`](../../src/game/Player.cpp "idPlayer::DrawHUD"), [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::DrawClassicHud"), [`ClassicTicks`](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "ClassicTicks") | The view dispatches HUD drawing. Health, armor and Force values are sampled from gameplay state. The Classic layout supplies screen coordinates and scaled ticks. |
+| C01 | [`CG_DrawActiveFrame`](../../references/OpenJK/codeJK2/cgame/cg_view.cpp#L1819), [`CG_DrawStats`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1209) | [`idPlayer::DrawHUD`](../../src/game/Player.cpp "idPlayer::DrawHUD"), [`DrawClassicHud`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::DrawClassicHud"), [`DrawStatusJK2`](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "DrawStatusJK2") | The view dispatches HUD drawing. Health, armor and Force values are sampled from gameplay state. The Classic layout supplies screen coordinates and scaled ticks. |
 | C02 | [`CG_ScanForCrosshairEntity`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1684), [`CG_DrawCrosshair`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L1318) | [`idPlayer::DrawReticle`](../../src/game/jkx/gamesys/Crosshair.inl "idPlayer::DrawReticle"), [`WorldCoordToScreenCoordFloat`](../../src/game/jkx/gamesys/Projection.h "WorldCoordToScreenCoordFloat") | The trace produces a world point. Projection converts it to screen coordinates. Target classification supplies color independently. |
 | C03 | [`CG_DrawDataPadHUD`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L824), [`CG_DrawDataPadWeaponSelect`](../../references/OpenJK/codeJK2/cgame/cg_weapons.cpp#L1453), [`CG_DrawDataPadForceSelect`](../../references/OpenJK/codeJK2/cgame/cg_main.cpp#L3634) | [`HandleDatapadInput`](../../src/game/jkx/sp/hud/Datapad.cpp "jkxDatapad::HandleDatapadInput"), [`UpdateMissionPage`](../../src/game/jkx/sp/hud/Datapad.cpp "jkxDatapad::UpdateMissionPage"), [`UpdateDatapadSelection`](../../src/game/jkx/sp/hud/Datapad.cpp "jkxDatapad::UpdateDatapadSelection") | The current and previous commands detect edges. Page and selection indices select content. Mission status lives beyond page dismissal. |
 | C04 | [`CG_ToggleLAGoggles`](../../references/OpenJK/codeJK2/cgame/cg_consolecmds.cpp#L145), [`CG_DrawBatteryCharge`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L715) | [`Cmd_UseLightAmpGoggles_f`](../../src/game/gamesys/SysCmds.cpp "Cmd_UseLightAmpGoggles_f"), [`idPlayerView::UpdateGogglesBattery`](../../src/game/jkx/gamesys/LightAmpGoggles.inl "idPlayerView::UpdateGogglesBattery"), [`idPlayerView::PresentGoggles`](../../src/game/jkx/gamesys/LightAmpGoggles.inl "idPlayerView::PresentGoggles") | The command checks ownership. battery_charge is stored in units, goggles_drain_time in ms. A depleted battery stops the view light. HUD drawing is a separate operation. |
@@ -357,7 +357,7 @@ These are source comparisons. An entry naming a native service identifies where 
 
 | ID | Outcast | JKX or SDK | Decision and limits |
 |---|---|---|---|
-| CX01 | [`CG_DrawPic`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L64), [`CG_DrawStringExt`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L168) | [`ClassicPic`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::ClassicPic"), [`ClassicNumber`](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "ClassicNumber") | Native drawing. Material and rectangle are per draw, while resource values are sampled from the player. Retail text metrics are not a Q4 font contract. |
+| CX01 | [`CG_DrawPic`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L64), [`CG_DrawStringExt`](../../references/OpenJK/codeJK2/cgame/cg_drawtools.cpp#L168) | [`ClassicPic`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::ClassicPic"), [`DrawStatusJK2`](../../src/game/jkx/jk2/hud/ClassicHudJK2.cpp "DrawStatusJK2") | Native drawing. Material and rectangle are per draw, while resource values are sampled from the player. Retail text metrics are not a Q4 font contract. |
 | CX02 | [`CG_DamageFeedback`](../../references/OpenJK/codeJK2/cgame/cg_playerstate.cpp#L117) | [`idPlayerView::AddShieldHit`](../../src/game/jkx/gamesys/ShieldImpact.inl "idPlayerView::AddShieldHit"), [`idPlayerView::PresentShieldShell`](../../src/game/jkx/gamesys/ShieldImpact.inl "idPlayerView::PresentShieldShell") | Additional JKX feedback. Contact is in world space at hit time, then stored relative to a posed joint. It supplements view damage feedback and does not replace the retail directional decision. |
 | CX03 | [`CG_AddTempLight`](../../references/OpenJK/codeJK2/cgame/cg_effects.cpp#L122), [`CG_RunLightStyles`](../../references/OpenJK/codeJK2/cgame/cg_lights.cpp#L57) | [`jkxWeaponPresentation::PresentChargeLight`](../../src/game/jkx/weapon/WeaponPresentation.cpp "jkxWeaponPresentation::PresentChargeLight"), [`G_UpdateClassicLights`](../../src/game/ClassicLights.cpp "G_UpdateClassicLights"), [`idLight::ReloadMapLight`](../../src/game/Light.cpp "idLight::ReloadMapLight") | Distinct ownership. A held charge updates an actor light. Classic flashes and map light reloads do not implement arbitrary light-style sequences. Lighting unchanged in this pass. |
 | CX04 | [`CG_AddFragment`](../../references/OpenJK/codeJK2/cgame/cg_localents.cpp#L195), [`CG_Chunks`](../../references/OpenJK/codeJK2/cgame/cg_effects.cpp#L402) | [`idAF::StartFromCurrentPose`](../../src/game/AF.cpp "idAF::StartFromCurrentPose"), [`jkxSeveredLimb::Capture`](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::Capture") | Partial, for actor remains only. Ragdoll state and detachable surfaces use live native pose data. Debris lifetime is separate from death. |
@@ -10188,3 +10188,32 @@ each limit once and Siege without FFA rules. The 1280x720 MP window resized
 to 1290x752. The native session gate checks cancellation and duplicate stop
 suppression. A live file download and an actual carried campaign loadout
 remain RU11 checks.
+
+## RU8 status and selectors
+
+Compared the four CG_DrawHUD, weapon, Force and inventory selectors
+with the Classic implementation in 367889f16d, the arena viewer changes
+in 13e080e992 and the campaign datapad split in 017efcda2b.
+The retained status pages keep the two titles' different dials and shared
+selector layout. Player inventory and predicted or followed state stay
+with their existing owners. A spent SP stack remains selectable with
+quantity zero. MP strips retain their own visible item indices and
+local-client guards. The existing overlay branches still govern camera,
+status visibility, warning sounds and the order relative to the reticle.
+
+The campaign page renders the current battery, recovery, pickup, notice,
+health, warning or clock layer at its existing place in CG_Draw2D.
+The failure document shares the death camera with the existing input
+and retry decisions. Academy keeps conditional mission selection and
+Outcast its three localized lines. The Outcast datapad now resolves
+material-backed icons through the same declaration lookup as gameplay.
+
+Release a57a70f2d0 passed the combat policy fixture, HUD tick tests,
+include audit and regeneration checks for 40 documents. The staged DLL
+and UI pack matched the build (SHA-256 prefixes c2ce1c5db604 and
+c507cb923268). Muted 720p Vulkan captures at 1x and 1.5x covered Pit2
+and Yavin1b status, selectors, save/restore and failure choices. FFA
+Raven and FFA2 loopbacks covered switching, Force Pull and selector
+expiry. Per-digit masks fixed clipping at 1.5x. The final Pit2 datapad
+probe showed seven weapon, five inventory and seven Force icons without
+image-load warnings. These checks do not qualify all HUD overlays.

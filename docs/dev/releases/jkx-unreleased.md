@@ -1,5 +1,9 @@
 # JKX unreleased changes
 
+## Classic HUD
+
+- Health, armor, Force and ammunition dials stay legible at larger HUD scales. Outcast's datapad shows weapon and inventory icons again.
+
 ## Classic menus and loading
 
 - Switch between installed Jedi titles and between single-player and multiplayer from the main menu. Disconnect returns to the corresponding Jedi menu.
