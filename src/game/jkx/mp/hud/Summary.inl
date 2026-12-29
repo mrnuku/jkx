@@ -8,16 +8,22 @@ static idCVar cg_drawScores( "cg_drawScores", "1", CVAR_GAME | CVAR_ARCHIVE | CV
 static float DrawElapsedMP( const idUserInterface &hud, float top ) {
 	const jkx::campaignClock_t clock( hud.GetStateInt( "oq4_elapsed" ) );
 	const idStr				   text = va( "%d:%02d", clock.minutes, clock.seconds );
-	if ( MatchAcademyMP( ) ) {
-		const idVec2 size = jkxClassicMatchHud::FontMetrics( text );
-		jkxClassicMatchHud::FontLine( text, 635 - size.x, top + 2, colorWhite );
-		return jkx::TimerBottomMP( top, size.y );
+	const bool				   academy = MatchAcademyMP( );
+	const float				   size	   = academy ? jkxClassicMatchHud::FontMetrics( text ).y : TextScaleMP( 16 );
+	if ( idUserInterface *doc = TeamDocumentMP( "timer", top + 2 ) ) {
+		doc->SetStateFloat( "clockSize", size );
+		if ( academy ) {
+			doc->SetStateString( "elapsed", text );
+		} else {
+			// Outcast CG_DrawBigString advances one full 16 by 16 cell even
+			// for the colon. Milliseconds fit at most five minute digits.
+			for ( int i = 0; i < 8; ++i ) {
+				const int at = text.Length( ) - 1 - i;
+				doc->SetStateString( va( "clock%d", i ), at >= 0 ? text.Mid( at, 1 ).c_str( ) : "" );
+			}
+		}
+		PresentMatchMP( *doc );
 	}
-	// Outcast CG_DrawBigString uses a fixed 16 by 16 glyph with a black shadow.
-	const float size = TextScaleMP( 16 );
-	const float left = 635 - text.Length( ) * size;
-	TeamTextMP( text, left + 2, top + 4, text.Length( ), size, size, colorBlack );
-	TeamTextMP( text, left, top + 2, text.Length( ), size, size, colorWhite );
 	return jkx::TimerBottomMP( top, size );
 }
 
@@ -29,7 +35,10 @@ static float DrawTeamSummaryMP( float top ) {
 	const idStr blue = MatchLabelMP( "BLUE", "#str_981140" );
 	const idStr row = va( "%s: %d %s: %d", red.c_str( ), gameLocal.mpGame.GetScoreForTeam( TEAM_MARINE ), blue.c_str( ),
 						  gameLocal.mpGame.GetScoreForTeam( TEAM_STROGG ) );
-	jkxClassicMatchHud::Text( row, 630, top, 300, colorWhite, .7f * 20 / 15, true, false, false, true, true );
+	if ( idUserInterface *doc = TeamDocumentMP( "summary", top ) ) {
+		MatchNameMP( *doc, "points", row, 20, 300, 16, .7f );
+		PresentMatchMP( *doc );
+	}
 	return top + TextScaleMP( 15 );
 }
 

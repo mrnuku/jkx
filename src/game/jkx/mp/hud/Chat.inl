@@ -108,14 +108,19 @@ void jkxClassicMatchHud::AddToTeamChatJK2MP( idList<idDict> &log, idDict &line )
 
 void jkxClassicMatchHud::DrawTeamChatJK2MP( const idList<idDict> &log ) {
 	const int  first	= Max( 0, log.Num( ) - TeamChatHeightJK2MP( ) );
+	if ( first == log.Num( ) ) {
+		return;
+	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
+	arenaMessageRowsMP_t rows( jkx::STATUS_CHAT );
+	const float			 size = TextScaleMP( 15 * .78f );
 	for ( int i = first; i < log.Num( ); ++i ) {
 		if ( gameLocal.time - log[ i ].GetInt( "time" ) <= cg_teamChatTime.GetInteger( ) ) {
-			Text( log[ i ].GetString( "text" ), 4, 302 - 13 * ( log.Num( ) - i ), 632, colorWhite, .78f, false, true,
-				  true );
+			rows.Add( log[ i ].GetString( "text" ), 302 - 13 * ( log.Num( ) - i ) - size * .5f, size, 632, 4, true );
 		}
 	}
+	rows.Present( );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
@@ -162,12 +167,15 @@ void jkxClassicMatchHud::DrawChatJK3MP( const idList<idDict> &log, bool board ) 
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	float y = jkx::ChatTopJK3MP( board, cg_chatBoxHeight.GetInteger( ), rows );
+	arenaMessageRowsMP_t chat( jkx::STATUS_CHAT );
+	const float			 size = TextScaleMP( 15 * .78f );
 	for ( int i = 0; i < count; i++ ) {
 		for ( int j = 0; j < items[ i ]->GetInt( "jkxChatRows" ); j++ ) {
-			Text( items[ i ]->GetString( va( "jkxChat%d", j ) ), 30, y + 6, 550, colorWhite, .78f, false, true, true );
+			chat.Add( items[ i ]->GetString( va( "jkxChat%d", j ) ), y + 6 - size * .5f, size, 550, 30, true );
 			y += 13;
 		}
 	}
+	chat.Present( );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
@@ -181,6 +189,8 @@ static void DrawVotesMP( idUserInterface &hud, float &stackBottom, bool upperRig
 	const char *vote = common->GetLocalizedString( "#str_200189" );
 	const char *yes	 = common->GetLocalizedString( "#str_104341" );
 	const char *no	 = common->GetLocalizedString( "#str_104342" );
+	arenaMessageRowsMP_t rows( jkx::STATUS_CHAT );
+	const float			 size = TextScaleMP( 15 );
 	if ( end ) {
 		const int seconds = jkx::VoteSecondsMP( end, gameLocal.time );
 		idStr	  tally =
@@ -191,23 +201,22 @@ static void DrawVotesMP( idUserInterface &hud, float &stackBottom, bool upperRig
 		}
 		const char *proposal = hud.GetStateString( "jkx_vote" );
 		if ( academy ) {
-			jkxClassicMatchHud::Text( va( "%s %d", vote, seconds ), 590, stackBottom + 7, 126, colorWhite, .93f, true );
-			jkxClassicMatchHud::Text( va( "%s  %s", proposal, tally.c_str( ) ), 4, stackBottom + 7, 450, colorWhite,
-									  .93f, false, true );
+			const float height = size * .93f;
+			const float top	   = stackBottom + 7 - height * .5f;
+			rows.Add( va( "%s %d", vote, seconds ), top, height, 126, 590, false, true );
+			rows.Add( va( "%s  %s", proposal, tally.c_str( ) ), top, height, 450, 4 );
 			stackBottom += 14;
 		} else {
-			jkxClassicMatchHud::Text( va( "%s(%d): %s %s", vote, seconds, proposal, tally.c_str( ) ), 4, 58, 632,
-									  colorWhite, 1, false, true );
-			jkxClassicMatchHud::Text( MatchLabelMP( "OR_PRESS_ESC_THEN_CLICK_VOTE", "#str_90000614" ), 4, 76, 632,
-									  colorWhite, 1, false, true );
+			rows.Add( va( "%s(%d): %s %s", vote, seconds, proposal, tally.c_str( ) ), 58 - size * .5f, size, 632, 4 );
+			rows.Add( MatchLabelMP( "OR_PRESS_ESC_THEN_CLICK_VOTE", "#str_90000614" ), 76 - size * .5f, size, 632, 4 );
 		}
 	}
 	if ( teamEnd ) {
 		const char *leader = MatchLabelMP( "LEADER", academy ? "#str_91205197" : "#str_90000624" );
-		jkxClassicMatchHud::Text( va( "%s %s(%d): %s %s^7  %s: %d %s: %d", common->GetLocalizedString( "#str_101991" ),
-									  vote, jkx::VoteSecondsMP( teamEnd, gameLocal.time ), leader,
-									  hud.GetStateString( "jkx_teamvote_name" ), yes,
-									  hud.GetStateInt( "jkx_teamvote_yes" ), no, hud.GetStateInt( "jkx_teamvote_no" ) ),
-								  4, 90, 632, colorWhite, 1, false, true );
+		rows.Add( va( "%s %s(%d): %s %s^7  %s: %d %s: %d", common->GetLocalizedString( "#str_101991" ), vote,
+					  jkx::VoteSecondsMP( teamEnd, gameLocal.time ), leader, hud.GetStateString( "jkx_teamvote_name" ),
+					  yes, hud.GetStateInt( "jkx_teamvote_yes" ), no, hud.GetStateInt( "jkx_teamvote_no" ) ),
+				  90 - size * .5f, size, 632, 4 );
 	}
+	rows.Present( );
 }

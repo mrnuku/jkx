@@ -47,8 +47,6 @@ static idCVar cg_drawTeamOverlay( "cg_drawTeamOverlay", "1", CVAR_GAME | CVAR_AR
 #include "../../jk3mp/hud/VehicleLock.inl"
 #include "../../common/hud/RocketLock.inl"
 
-#include "CenterPrint.inl"
-
 void jkxMultiplayerPlayer::PresentPickupMP( const idDict &args ) {
 	if ( this != gameLocal.GetLocalPlayer( ) || health <= 0 || spectating ) {
 		return;
@@ -351,6 +349,8 @@ static void PublishNameRunsMP( idUserInterface &status, const char *prefix, cons
 	status.SetStateInt( key + "runs", runs );
 }
 
+#include "CenterPrint.inl"
+
 void jkxClassicMatchHud::ReticleName( idUserInterface &status, const idStr &name, const idVec4 &tint ) {
 	// Keep Outcast's name colors in inline text runs. Academy has already
 	// stripped escapes to leave the label entirely in its team color.
@@ -492,6 +492,65 @@ static void DrawWarmupMP( int seconds ) {
 	MatchLineMP( va( "%s: %d", label, seconds ), 125, jkx::WarmupScaleMP( seconds ) );
 }
 
+// A retained page can outlive the local client, a scoreboard and a map.
+// Reset visibility even when the previous row was the only one shown.
+static void ClearMatchRowsMP( idUserInterface &doc, const char *prefix, int count ) {
+	for ( int i = 0; i < count; ++i )
+		doc.SetStateInt( va( "%s%druns", prefix, i ), 0 );
+}
+
+static void MatchRowMP( idUserInterface &doc, const char *key, const char *text, const idVec4 &ink, float width,
+						float size = 1.f ) {
+	const idStr field = key;
+	const idStr value = text;
+	PublishNameRunsMP( doc, field, value, ink );
+	doc.SetStateFloat( field + "Scale",
+					   TextScaleMP( 1 ) *
+						   Min( 1.f, width / Max( 1.f, jkxClassicMatchHud::TextWidth( value, size ) ) ) );
+}
+
+static void MatchFeedMP( idUserInterface &doc, const idUserInterface &hud ) {
+	const idVec4 gold( 1, .79f, .24f, 1 );
+	const idVec4 cyan( .48f, .9f, 1, 1 );
+	const bool	 chatting = hud.GetStateBool( "oq4_chatting" );
+	doc.SetStateBool( "academy", MatchAcademyMP( ) );
+	ClearMatchRowsMP( doc, "feed", 4 );
+	ClearMatchRowsMP( doc, "chat", 4 );
+	for ( int i = 0; i < 4; i++ ) {
+		if ( hud.GetStateBool( va( "oq4_feed%d_live", i ) ) ) {
+			const idStr attacker = hud.GetStateString( va( "oq4_feed%d_attacker", i ) );
+			const idStr victim	 = hud.GetStateString( va( "oq4_feed%d_victim", i ) );
+			// The native feed omits the attacker for world and self kills.
+			MatchRowMP( doc, va( "feed%d", i ),
+						attacker.IsEmpty( ) ? victim.c_str( ) : va( "%s > %s", attacker.c_str( ), victim.c_str( ) ),
+						gold, 214 );
+		}
+		if ( !hud.GetStateBool( va( "oq4_chat%d_live", i ) ) )
+			continue;
+		const int kind = hud.GetStateInt( va( "oq4_chat%d_kind", i ) );
+		if ( !chatting && kind != 2 && ( MatchAcademyMP( ) || ( TeamChatHeightJK2MP( ) && kind == 1 ) ) )
+			continue;
+		idStr name = hud.GetStateString( va( "oq4_chat%d_name", i ) );
+		idStr body = hud.GetStateString( va( "oq4_chat%d_text", i ) );
+		if ( kind == 2 ) {
+			body.Replace( "^0", "^7" );
+		}
+		// The Q4 sender separator uses ^0 as a reset. Raven interprets it as black.
+		name.StripLeadingOnce( "^0" );
+		name.Replace( "^0", "^7" );
+		if ( !name.IsEmpty( ) )
+			name += kind == 1 ? "^7: ^5" : "^7: ";
+		name += body;
+		MatchRowMP( doc, va( "chat%d", i ), name, kind == 1 ? cyan : colorWhite, 316, MatchAcademyMP( ) ? .78f : 1.f );
+	}
+	if ( chatting ) {
+		MatchRowMP( doc, "entry",
+					va( "%s|%s", hud.GetStateString( "oq4_chatin_before" ), hud.GetStateString( "oq4_chatin_after" ) ),
+					cyan, 550 );
+	} else
+		doc.SetStateInt( "entryruns", 0 );
+}
+
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
 	const int state = hud.GetStateInt( "oq4_state" );
@@ -549,11 +608,19 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		radarBottom = DrawSiegeRadarJK3MP( view, scale, clockBottom );
 		stackBottom = Max( stackBottom, radarBottom );
 	}
+	idUserInterface *standings = jkx::StatusDocument( jkx::STATUS_STANDINGS );
+	if ( standings ) {
+		standings->SetStateInt( "clockruns", 0 );
+		standings->SetStateInt( "gapruns", 0 );
+		for ( const char *field : { "carrier", "flag", "rank", "score" } )
+			ClearMatchRowsMP( *standings, field, 2 );
+	}
 	const float timerTop = Max( 175.f, radarBottom + 2 );
 	if ( DrawSiegeClockJK3MP( *local, timerTop ) ) {
 		stackBottom = Max( stackBottom, timerTop + 47 );
-	} else if ( !frozen && !elapsed ) {
-		Text( hud.GetStateString( "oq4_clock" ), 595, teamBottom + 15, 79, gold, 1.22f );
+	} else if ( standings && !frozen && !elapsed ) {
+		standings->SetStateFloat( "teamBottom", teamBottom );
+		MatchRowMP( *standings, "clock", hud.GetStateString( "oq4_clock" ), gold, 79, 1.22f );
 	}
 	// Pausing skips the upper-right stack, but not team votes, notices or the Siege clock.
 	if ( !frozen ) {
@@ -563,14 +630,17 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 				for ( int i = 0; i < 2; i++ ) {
 					const idVec4 teamColor = RedTeam( i ) ? idVec4( 1, .36f, .25f, 1 ) : cyan;
 					const int status = hud.GetStateInt( va( "oq4_flag%d_state", i ) );
-					if ( status == 1 ) {
-						Text( hud.GetStateString( va( "oq4_flag%d_carrier", i ) ), 490, stackBottom + 8, 90,
-							  teamColor );
+					if ( standings ) {
+						standings->SetStateFloat( va( "rankTop%d", i ), stackBottom + 8 );
+						if ( status == 1 )
+							MatchRowMP( *standings, va( "carrier%d", i ),
+										hud.GetStateString( va( "oq4_flag%d_carrier", i ) ), teamColor, 90 );
+						MatchRowMP( *standings, va( "flag%d", i ),
+									common->GetLocalizedString( status == 1	  ? "#str_981201"
+																: status == 2 ? "#str_981202"
+																			  : "#str_981200" ),
+									teamColor, 90 );
 					}
-					Text( common->GetLocalizedString( status == 1	? "#str_981201"
-													  : status == 2 ? "#str_981202"
-																	: "#str_981200" ),
-						  585, stackBottom + 8, 90, teamColor );
 					stackBottom += TextScaleMP( 17 );
 				}
 			}
@@ -581,8 +651,12 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 				for ( int i = leader ? 2 : 1; i <= 2; i++ ) {
 					const char *score = hud.GetStateString( va( "player%d_score", i ) );
 					if ( *score ) {
-						Text( hud.GetStateString( va( "player%d_name", i ) ), 530, stackBottom + 10, 120, colorWhite );
-						Text( score, 612, stackBottom + 10, 44, gold );
+						if ( standings ) {
+							standings->SetStateFloat( va( "rankTop%d", i - 1 ), stackBottom + 10 );
+							MatchRowMP( *standings, va( "rank%d", i - 1 ),
+										hud.GetStateString( va( "player%d_name", i ) ), colorWhite, 120 );
+							MatchRowMP( *standings, va( "score%d", i - 1 ), score, gold, 44 );
+						}
 						stackBottom += TextScaleMP( 17 );
 					}
 				}
@@ -593,11 +667,14 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 											? va( "(%s %s)", common->GetLocalizedString( "#str_107693" ),
 												  hud.GetStateString( "oq4_rank1" ) )
 											: va( "(%+d)", gap );
-					Text( delta, 586, SCREEN_HEIGHT - 100 * scale, 103, gold );
+					if ( standings )
+						MatchRowMP( *standings, "gap", delta, gold, 103 );
 				}
 			}
 		}
 	}
+	if ( standings && !frozen )
+		PresentMatchMP( *standings );
 	if ( !frozen && MatchAcademyMP( ) ) {
 		DrawVotesMP( hud, stackBottom, true );
 	}
@@ -620,6 +697,11 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	if ( !outcastWarmup ) {
 		hud.SetStateInt( "jkx_warmupCount", 0 );
 	}
+	idUserInterface *notices = jkx::StatusDocument( jkx::STATUS_NOTICES );
+	if ( notices ) {
+		for ( const char *key : { "readyruns", "countdownruns", "suddenruns", "respawnruns" } )
+			notices->SetStateInt( key, 0 );
+	}
 	if ( state == WARMUP && !following ) {
 		if ( outcastWarmup ) {
 			const int end		= match->GetNextMPGameStateTime( );
@@ -640,7 +722,8 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 			const char *status = hud.GetStateString( "oq4_warmup_status" );
 			MatchLineMP( *status ? status : MatchLabelMP( "WAITING_FOR_PLAYERS", "#str_41318" ),
 						 MatchAcademyMP( ) ? 60 : 24 );
-			Text( hud.GetStateString( "readytext" ), 320, 98, 440, colorWhite );
+			if ( notices )
+				MatchRowMP( *notices, "ready", hud.GetStateString( "readytext" ), colorWhite, 440 );
 		}
 	} else if ( hud.GetStateBool( "oq4_countdown" ) && !following ) {
 		// Academy clears the original warmup clock. A native countdown still
@@ -648,43 +731,28 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 		if ( state == COUNTDOWN && match && match->GetNextMPGameStateTime( ) > gameLocal.time ) {
 			DrawWarmupMP( 1 + ( match->GetNextMPGameStateTime( ) - gameLocal.time - 1 ) / 1000 );
 		} else {
-			Text( hud.GetStateString( "oq4_clock" ), 320, 125, 212, gold, 1.8f );
+			if ( notices )
+				MatchRowMP( *notices, "countdown", hud.GetStateString( "oq4_clock" ), gold, 212, 1.8f );
 		}
 	} else if ( state == SUDDENDEATH ) {
-		Text( common->GetLocalizedString( "#str_981197" ), 320, 78, 430, gold, 1.3f );
+		if ( notices )
+			MatchRowMP( *notices, "sudden", common->GetLocalizedString( "#str_981197" ), gold, 430, 1.3f );
 	}
 	if ( local->spectating ) {
 		DrawFollowMP( view, hud );
 	} else if ( hud.GetStateInt( "oq4_respawn" ) ) {
 		const int remaining = hud.GetStateInt( "oq4_respawn_in" );
-		Text( remaining ? va( "%d", remaining ) : common->GetLocalizedString( "#str_981198" ), 320, 344, 360, gold,
-			  1.2f );
+		if ( notices )
+			MatchRowMP( *notices, "respawn",
+						remaining ? va( "%d", remaining ) : common->GetLocalizedString( "#str_981198" ), gold, 360,
+						1.2f );
 	}
 	if ( academy && !local->scoreBoardOpen && view.health > 0 ) {
 		DrawSiegeHUDItemJK3MP( view );
 	}
-	for ( int i = 0; i < 4; i++ ) {
-		if ( hud.GetStateBool( va( "oq4_feed%d_live", i ) ) ) {
-			const idStr attacker = hud.GetStateString( va( "oq4_feed%d_attacker", i ) );
-			const idStr victim	 = hud.GetStateString( va( "oq4_feed%d_victim", i ) );
-			Text( va( "%s > %s", attacker.c_str( ), victim.c_str( ) ), 115, 15 + i * 16, 214, gold );
-		}
-		if ( hud.GetStateBool( va( "oq4_chat%d_live", i ) ) &&
-			 ( ( !MatchAcademyMP( ) &&
-				 ( !TeamChatHeightJK2MP( ) || hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) != 1 ) ) ||
-			   hud.GetStateBool( "oq4_chatting" ) || hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) == 2 ) ) {
-			const idStr name = hud.GetStateString( va( "oq4_chat%d_name", i ) );
-			const idStr body = hud.GetStateString( va( "oq4_chat%d_text", i ) );
-			const bool	smallFont = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-			Text( va( "%s%s%s", name.c_str( ), name.IsEmpty( ) ? "" : ": ", body.c_str( ) ), 163,
-				  SCREEN_HEIGHT - 118 * scale - ( 3 - i ) * 16, 316,
-				  hud.GetStateInt( va( "oq4_chat%d_kind", i ) ) == 1 ? cyan : colorWhite, smallFont ? 0.78f : 1.0f,
-				  false, false, smallFont );
-		}
-	}
-	if ( hud.GetStateBool( "oq4_chatting" ) ) {
-		Text( va( "%s|%s", hud.GetStateString( "oq4_chatin_before" ), hud.GetStateString( "oq4_chatin_after" ) ), 320,
-			  192, 550, cyan );
+	if ( notices ) {
+		MatchFeedMP( *notices, hud );
+		PresentMatchMP( *notices );
 	}
 	if ( !local->IsType( jkxMultiplayerPlayer::Type ) ||
 		 !static_cast<const jkxMultiplayerPlayer *>( local )->scoreDisplay.visible ) {

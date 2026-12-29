@@ -46,10 +46,20 @@ static const idMaterial *TeamWeaponMP( idPlayer &actor, int slot, bool academy )
 	return icon ? icon : declManager->FindMaterial( academy ? "jk3/classic/defer" : "jk2/classic/defer", false );
 }
 
-static void TeamPowerupsMP( const idPlayer &actor, bool academy, bool alive, float x, float y, float width,
-							float height ) {
+static idUserInterface *TeamDocumentMP( const char *phase, float top ) {
+	idUserInterface *doc = jkx::StatusDocument( jkx::STATUS_TEAM );
+	if ( doc ) {
+		doc->SetStateString( "phase", phase );
+		doc->SetStateBool( "academy", MatchAcademyMP( ) );
+		doc->SetStateFloat( "top", top );
+	}
+	return doc;
+}
+
+static int TeamPowerupsMP( idUserInterface &doc, const idStr &key, const idPlayer &actor, bool academy, bool alive ) {
+	static_assert( jkx::powerIcons::pickupCount == 6 );
 	if ( !actor.IsType( jkxMultiplayerPlayer::Type ) ) {
-		return;
+		return 0;
 	}
 	const bool current = !gameLocal.isClient || actor.snapshotSequence == gameLocal.GetLocalPlayer( )->snapshotSequence;
 	const jkxMultiplayerPlayer &arena = static_cast<const jkxMultiplayerPlayer &>( actor );
@@ -65,6 +75,7 @@ static void TeamPowerupsMP( const idPlayer &actor, bool academy, bool alive, flo
 	// snapshot. Timed pickup changes also arrive by reliable entity event.
 	const int mask =
 		jkx::TeamPowerMaskMP( jkx::powerupIconsMP_t( arena ).mask, current, ctf != NULL, red, blue, alive );
+	int count = 0;
 	for ( int i = 0; i < jkx::powerIcons::pickupCount; i++ ) {
 		if ( !( mask & ( 1 << i ) ) ) {
 			continue;
@@ -72,49 +83,10 @@ static void TeamPowerupsMP( const idPlayer &actor, bool academy, bool alive, flo
 		const idMaterial *icon = declManager->FindMaterial(
 			va( "%s/classic/mpi_%s", academy ? "jk3" : "jk2", jkx::powerIcons::pickups[ i ] ), false );
 		if ( icon ) {
-			renderSystem->DrawStretchPic( x, y, width, height, 0, 0, 1, 1, icon );
-			x -= width;
+			MatchIconMP( doc, va( "%spower%d", key.c_str( ), count++ ), icon );
 		}
 	}
-}
-
-// Outcast and OpenJK draw the upper-right team table in unshadowed
-// TINYCHAR cells. Keep native text for names the grid cannot represent.
-static void TeamTextMP( const char *text, float x, float top, int columns, float cell, float height,
-						const idVec4 &color ) {
-	if ( !text || !*text || columns <= 0 ) {
-		return;
-	}
-	const idMaterial *grid =
-		declManager->FindMaterial( MatchAcademyMP( ) ? "jk3/hud/charsgrid_med" : "jk2/hud/charsgrid_med", false );
-	const char *cursor = text;
-	while ( *cursor ) {
-		const int escape = idStr::ColorEscapeLength( cursor );
-		if ( !escape && ( *cursor < 32 || static_cast<byte>( *cursor ) >= 127 ) ) {
-			break;
-		}
-		cursor += escape ? escape : 1;
-	}
-	if ( !grid || *cursor ) {
-		jkxClassicMatchHud::Text( text, x, top, columns * cell, color, 8.f / 15, false, true, false, false, true );
-		return;
-	}
-	renderSystem->SetColor( color );
-	while ( *text && columns > 0 ) {
-		const int escape = TextColorEscape( text, color, false );
-		if ( escape ) {
-			text += escape;
-			continue;
-		}
-		if ( *text != ' ' ) {
-			const jkx::gridGlyph_t glyph( *text );
-			renderSystem->DrawStretchPic( x, top, cell, height, glyph.s, glyph.t, glyph.s2, glyph.t2, grid );
-		}
-		text++;
-		x += cell;
-		columns--;
-	}
-	renderSystem->SetColor( colorWhite );
+	return count;
 }
 
 // JK2 CG_DrawTeamOverlay and the restored OpenJK Academy upper-right call.
@@ -166,30 +138,36 @@ static float DrawTeamOverlayMP( idPlayer &view, idUserInterface &, float top ) {
 	const float		  height  = TextScaleMP( 8 );
 	const float		  cell	  = Min( height * TextAspectMP( ), 640.f / columns );
 	const float		  left	  = 640 - cell * columns;
-	const idMaterial *bar =
-		declManager->FindMaterial( academy ? "jk3/classic/colorbar" : "jk2/classic/colorbar", false );
-	if ( bar ) {
-		renderSystem->SetColor4( RedTeam( view.team ) ? 1 : 0, 0, RedTeam( view.team ) ? 0 : 1, .33f );
-		renderSystem->DrawStretchPic( left, top, cell * columns, count * height, 0, 0, 1, 1, bar );
+	idUserInterface	 *doc	  = TeamDocumentMP( "overlay", top );
+	if ( !doc ) {
+		return top + count * height;
 	}
-	const float stats = left + ( names + locations + 3 ) * cell;
+	static_assert( jkx::overlayRowsMP == 8 );
+	doc->SetStateInt( "rows", count );
+	doc->SetStateInt( "names", names );
+	doc->SetStateInt( "locations", locations );
+	doc->SetStateFloat( "cell", cell );
+	doc->SetStateFloat( "left", left );
+	doc->SetStateFloat( "step", height );
+	doc->SetStateBool( "red", RedTeam( view.team ) );
 	for ( int i = 0; i < count; i++ ) {
 		const row_t &row = rows[ i ];
-		TeamTextMP( row.name, left + cell, top, names, cell, height, colorWhite );
+		const idStr	 key = va( "mate%d_", i );
+		PublishNameRunsMP( *doc, key + "player", row.name );
 		if ( locations ) {
 			const char *place =
 				row.location.IsEmpty( ) ? common->GetLocalizedString( "#str_107186" ) : row.location.c_str( );
-			TeamTextMP( place, left + ( 2 + names ) * cell, top, locations, cell, height, colorWhite );
+			PublishNameRunsMP( *doc, key + "location", place );
 		}
 		const idVec4 color = jkxClassicMatchHud::ColorForHealth( row.info.health, row.info.armor );
-		TeamTextMP( va( "%3i %3i", row.info.health, row.info.armor ), stats, top, 7, cell, height, color );
-		renderSystem->SetColor( colorWhite );
-		const idMaterial *weapon = TeamWeaponMP( *row.actor, row.info.weapon, academy );
-		if ( weapon ) {
-			renderSystem->DrawStretchPic( stats + 3 * cell, top, cell, height, 0, 0, 1, 1, weapon );
-		}
-		TeamPowerupsMP( *row.actor, academy, row.info.health > 0, left, top, cell, height );
-		top += height;
+		doc->SetStateFloat( key + "R", color.x );
+		doc->SetStateFloat( key + "G", color.y );
+		doc->SetStateFloat( key + "B", color.z );
+		doc->SetStateString( key + "health", va( "%3i", row.info.health ) );
+		doc->SetStateString( key + "armor", va( "%3i", row.info.armor ) );
+		MatchIconMP( *doc, key + "weapon", TeamWeaponMP( *row.actor, row.info.weapon, academy ) );
+		doc->SetStateInt( key + "items", TeamPowerupsMP( *doc, key, *row.actor, academy, row.info.health > 0 ) );
 	}
-	return top;
+	PresentMatchMP( *doc );
+	return top + count * height;
 }

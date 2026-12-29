@@ -4,13 +4,15 @@ static idUserInterface *statusPages[ STATUS_COUNT ];
 
 idUserInterface *StatusDocument( statusPage_t page ) {
 	static const char *const paths[] = {
-		"guis/hud/status_outcast.rui",	"guis/hud/status_academy.rui", "guis/hud/status_campaign.rui",
-		"guis/hud/status_selector.rui", "guis/hud/pad_academy.rui",	   "guis/hud/status_vehicle.rui",
-		"guis/hud/status_lock.rui",		"guis/hud/status_blob.rui",	   "guis/hud/status_tint.rui",
-		"guis/hud/status_optics.rui",	"guis/hud/status_target.rui",  "guis/hud/status_sight.rui",
-		"guis/hud/status_messages.rui", "guis/hud/status_flash.rui",   "guis/hud/status_network.rui",
-		"guis/hud/status_powers.rui",	"guis/hud/status_scores.rui",  "guis/hud/status_radar.rui",
-		"guis/hud/status_siege.rui",	"guis/hud/status_duel.rui" };
+		"guis/hud/status_outcast.rui",	 "guis/hud/status_academy.rui", "guis/hud/status_campaign.rui",
+		"guis/hud/status_selector.rui",	 "guis/hud/pad_academy.rui",	"guis/hud/status_vehicle.rui",
+		"guis/hud/status_lock.rui",		 "guis/hud/status_blob.rui",	"guis/hud/status_tint.rui",
+		"guis/hud/status_optics.rui",	 "guis/hud/status_target.rui",	"guis/hud/status_sight.rui",
+		"guis/hud/status_messages.rui",	 "guis/hud/status_flash.rui",	"guis/hud/status_network.rui",
+		"guis/hud/status_powers.rui",	 "guis/hud/status_scores.rui",	"guis/hud/status_radar.rui",
+		"guis/hud/status_siege.rui",	 "guis/hud/status_duel.rui",	"guis/hud/status_team.rui",
+		"guis/hud/status_chat.rui",		 "guis/hud/status_center.rui",	"guis/hud/status_damage.rui",
+		"guis/hud/status_standings.rui", "guis/hud/status_notices.rui" };
 	static_assert( sizeof( paths ) / sizeof( paths[ 0 ] ) == STATUS_COUNT );
 	idUserInterface *&gui = statusPages[ page ];
 	if ( !gui ) {

@@ -59,6 +59,48 @@ void jkxClassicMatchHud::CenterPrint( idPlayer &viewer, const idStr &message, in
 	viewer.spawnArgs.SetInt( "centerPrintY", y );
 }
 
+// Submit a few rows together without imposing a second chat history or
+// truncating a message that wraps beyond the document's last row.
+struct arenaMessageRowsMP_t {
+	idUserInterface *gui;
+	int				 count = 0;
+
+	explicit arenaMessageRowsMP_t( jkx::statusPage_t page ) : gui( jkx::StatusDocument( page ) ) {
+	}
+
+	void Present( ) {
+		if ( !count ) {
+			return;
+		}
+		gui->SetStateInt( "rowCount", count );
+		gui->StateChanged( gameLocal.realClientTime );
+		gui->Redraw( gameLocal.realClientTime );
+		renderSystem->SetUseUIViewportFor2D( false );
+		count = 0;
+	}
+
+	void Add( const idStr &text, float top, float size, float width, float x = 0, bool smallFont = false,
+			  bool right = false, float alpha = 1.f ) {
+		if ( !gui || text.IsEmpty( ) || top > 480 || top + size < 0 ) {
+			return;
+		}
+		const idStr	 key	 = va( "row%d", count++ );
+		const idVec2 metrics = jkxClassicMatchHud::FontMetrics( text, smallFont );
+		if ( metrics.x > 0 ) {
+			size = Min( size, width * metrics.y / metrics.x );
+		}
+		PublishNameRunsMP( *gui, key, text, idVec4( 1, 1, 1, alpha ) );
+		gui->SetStateFloat( key + "top", top );
+		gui->SetStateFloat( key + "size", size );
+		gui->SetStateFloat( key + "left", right ? x - width : x );
+		gui->SetStateFloat( key + "width", width );
+		gui->SetStateBool( key + "right", right );
+		if ( count == 4 ) {
+			Present( );
+		}
+	}
+};
+
 void jkxClassicMatchHud::DrawCenterString( const idPlayer &viewer ) {
 	const int start = viewer.spawnArgs.GetInt( "centerPrintTime" );
 	if ( viewer.scoreBoardOpen ) {
@@ -75,11 +117,13 @@ void jkxClassicMatchHud::DrawCenterString( const idPlayer &viewer ) {
 	const int	lines	= jkx::CenterLineCountMP( text, academy );
 	float		y		= jkx::CenterTopMP( viewer.spawnArgs.GetInt( "centerPrintY" ), lines );
 	const float height	= FontMetrics( "" ).y;
+	arenaMessageRowsMP_t rows( jkx::STATUS_CENTER );
 	while ( *text ) {
 		const jkx::centerLineMP_t span = jkx::CenterLineMP( text, academy );
 		const idStr				  line( text, 0, span.length );
-		Proportional( line, 320, y + height, 640, idVec4( 1, 1, 1, alpha ), 1.f, true, false, true );
+		rows.Add( line, y + height, height, 640, 0, false, false, alpha );
 		text += span.advance;
 		y += height + 6;
 	}
+	rows.Present( );
 }
