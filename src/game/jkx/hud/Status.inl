@@ -3,8 +3,10 @@ namespace jkx {
 static idUserInterface *statusPages[ STATUS_COUNT ];
 
 idUserInterface *StatusDocument( statusPage_t page ) {
-	static const char *const paths[] = { "guis/hud/status_outcast.rui", "guis/hud/status_academy.rui",
-										 "guis/hud/status_campaign.rui", "guis/hud/status_selector.rui" };
+	static const char *const paths[] = {
+		"guis/hud/status_outcast.rui",	"guis/hud/status_academy.rui", "guis/hud/status_campaign.rui",
+		"guis/hud/status_selector.rui", "guis/hud/pad_academy.rui",	   "guis/hud/status_vehicle.rui",
+		"guis/hud/status_lock.rui",		"guis/hud/status_blob.rui",	   "guis/hud/status_tint.rui" };
 	static_assert( sizeof( paths ) / sizeof( paths[ 0 ] ) == STATUS_COUNT );
 	idUserInterface *&gui = statusPages[ page ];
 	if ( !gui ) {

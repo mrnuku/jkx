@@ -2,25 +2,6 @@
 #include "../../gamesys/Projection.h"
 #include "../../jk3/vehicle/Volley.h"
 
-// CG_DrawRotatePic rotates around the upper right corner, not the quad centre.
-static void RocketWedge( float x, float y, float size, int index, const idMaterial *material ) {
-	const float angle = index * idMath::PI / 4;
-	const float c	  = idMath::Cos( angle );
-	const float s	  = idMath::Sin( angle );
-	idDrawVert	vertices[ 4 ];
-	for ( int i = 0; i < 4; i++ ) {
-		const float u = i == 1 || i == 2 ? 1 : 0;
-		const float v = i >= 2 ? 1 : 0;
-		vertices[ i ].Clear( );
-		vertices[ i ].xyz.Set( x + size * ( c * ( u - 1 ) - s * v ), y + size * ( s * ( u - 1 ) + c * v ), 0 );
-		vertices[ i ].st.Set( u, v );
-		vertices[ i ].SetColor( 0xffffffff );
-	}
-	static const glIndex_t indices[] = { 3, 0, 2, 2, 0, 1 };
-	renderSystem->SetColor4( 1, 0, 0, .2f + .1f * index );
-	renderSystem->DrawStretchPic( vertices, indices, 4, 6, material, false );
-}
-
 void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 	const renderView_t *camera = view.GetRenderView( );
 	if ( !camera || camera->fov_x <= 0 || camera->fov_y <= 0 || view.spectating || view.health <= 0 ) {
@@ -87,23 +68,20 @@ void jkxClassicMatchHud::DrawRocketLock( idPlayer &view ) {
 		const char *sound = va( "sound/%s/%s/%s", title, ride ? "vehicle" : "rocket", count == 8 ? "lock" : "tick" );
 		jkx::SoundAtSpot( point, declManager->FindSound( sound, false ) );
 	}
-	const idMaterial *wedge = declManager->FindMaterial( va( "%s/classic/wedge", title ), false );
-	if ( !count || !wedge ) {
+	if ( !count ) {
 		return;
 	}
+	idUserInterface *gui = jkx::StatusDocument( jkx::STATUS_LOCK );
+	if ( !gui )
+		return;
+	gui->SetStateFloat( "pulse", idMath::Sin( gameLocal.time * .05f ) * .5f + .5f );
+	gui->SetStateInt( "count", count );
+	gui->SetStateFloat( "x", x );
+	gui->SetStateFloat( "bottom", bottom );
+	gui->SetStateFloat( "size", size );
+	gui->StateChanged( gameLocal.time );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	for ( int i = 0; i < count; i++ ) {
-		RocketWedge( x, bottom - size, size, i, wedge );
-	}
-	if ( count == 8 ) {
-		const idMaterial *lock = declManager->FindMaterial( va( "%s/classic/lock", title ), false );
-		if ( lock ) {
-			const float pulse = idMath::Sin( gameLocal.time * .05f ) * .5f + .5f;
-			renderSystem->SetColor4( pulse, pulse, pulse, 1 );
-			renderSystem->DrawStretchPic( x - size, bottom - size * 2, size * 2, size * 2, 0, 0, 1, 1, lock );
-		}
-	}
-	renderSystem->SetColor( colorWhite );
+	gui->Redraw( gameLocal.time );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

@@ -51,6 +51,11 @@ enum statusPage_t {
 	STATUS_ACADEMY,
 	STATUS_CAMPAIGN,
 	STATUS_SELECTOR,
+	STATUS_PAD,
+	STATUS_VEHICLE,
+	STATUS_LOCK,
+	STATUS_BLOB,
+	STATUS_TINT,
 	STATUS_COUNT
 };
 
@@ -81,10 +86,12 @@ public:
 								const idEntity *boss = NULL );
 	static void DrawPanelTurret( const idEntity &panel );
 	static void DrawVehicleHud( const idPlayer &player, const jkxMount &mount );
-	static void VehicleFrame( float fraction );
-	static void VehicleBar( const char *key, int elapsed = 1, int recharge = 0 );
-	static void VehicleTics( const char *group, int count, float fraction, const idVec4 &color = colorWhite,
-							 bool dual = false );
+	static idUserInterface *VehicleStatus( const char *page );
+	static void PaintVehicleStatus( idUserInterface &status );
+	static void VehicleFrame( idUserInterface &status, float fraction );
+	static void VehicleBar( idUserInterface &status, int elapsed, int recharge );
+	static void VehicleTics( idUserInterface &status, const char *group, int count, float fraction,
+							 const idVec4 &color = colorWhite, bool dual = false );
 	static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount );
 	static const char *WeaponHudIcon( const idDict &definition, bool empty = false );
 	static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,

@@ -1,6 +1,88 @@
 // Copyright (C) 2026 JKX
 #include "Controls.h"
 #include "MenuPaint.h"
+
+// The campaign document owns stable controls in menu order. A group change
+// can replace the converted itemDef for a binding or a save-list column.
+struct controlLabels_t {
+	const jkx::controls_t &state;
+	controlTypeface_t	   type;
+	bool				   refresh = false;
+
+	explicit controlLabels_t( const jkx::controls_t &controls ) : state( controls ), type( !controls.multiplayer ) {
+		if ( state.multiplayer ) {
+			return;
+		}
+		const int	group	 = state.pause ? jkx::ControlGroups + state.storage.page : state.group;
+		const float scale	 = TextScaleMP( 1 );
+		const float aspect	 = TextAspectMP( );
+		refresh				 = state.labelGroup != group || state.labelScale != scale || state.labelAspect != aspect ||
+							   state.labelPixels != type.py || state.labelTextRatio != type.ratio;
+		state.labelGroup	 = group;
+		state.labelScale	 = scale;
+		state.labelAspect	 = aspect;
+		state.labelPixels	 = type.py;
+		state.labelTextRatio = type.ratio;
+		state.nextLabelRoles.SetNum( 0, false );
+	}
+
+	void operator( )( const idStr &role, const char *text, float x, float y, float width, const idVec4 &color, int face,
+					  float scale, int align, float upper, float lower, bool caption ) {
+		if ( state.multiplayer ) {
+			SetupTextMP( text, x, y, width, color, face, scale, align, upper, lower, caption );
+			return;
+		}
+		if ( !text || !*text || width <= 0 || lower <= upper || scale <= 0 ) {
+			return;
+		}
+		state.nextLabelRoles.Append( role );
+		idUserInterface &doc   = *state.document;
+		const idStr		 key   = "label." + role;
+		const idStr		 value = key + ".text";
+		// Moving a text caret changes its measured prefix even when its
+		// glyph is unchanged. Other labels keep their layout between paints.
+		if ( refresh || role == "caret" || idStr::Cmp( doc.State( ).GetString( value ), text ) ) {
+			doc.SetStateString( value, text );
+			const idMaterial  *material = nullptr;
+			const arenaFont_t *font		= ArenaTypefaceMP( face, material );
+			const float		   point	= font ? float( font->point ) : 18.f;
+			const float		   advance	= type.Advance( text );
+			float			   size		= Min( lower - upper, TextScaleMP( scale * point ) );
+			if ( advance > 0 ) {
+				// Leave room for RmlUi to snap each edge to a physical pixel.
+				const float limit = Max( 1.f, idMath::Floor( ( width * type.px - 2 ) / advance ) );
+				size			  = Min( size, limit / ( type.py * type.ratio ) );
+			} else {
+				size = Min( size, TextScaleMP( point * width / Max( 1.f, SetupLabelWidth( text, face ) ) ) );
+			}
+			doc.SetStateInt( key + ".align", align );
+			doc.SetStateFloat( key + ".x", x );
+			doc.SetStateFloat( key + ".y", y );
+			doc.SetStateFloat( key + ".width", width );
+			doc.SetStateFloat( key + ".size", size );
+		}
+		for ( int i = 0; i < 4; ++i ) {
+			doc.SetStateFloat( va( "%s.ink%d", key.c_str( ), i ), color[ i ] );
+		}
+	}
+
+	void Present( int time ) const {
+		if ( state.multiplayer ) {
+			return;
+		}
+		for ( int i = 0; i < state.labelRoles.Num( ); ++i ) {
+			const idStr &role = state.labelRoles[ i ];
+			if ( state.nextLabelRoles.FindIndex( role ) < 0 ) {
+				state.document->SetStateString( "label." + role + ".text", "" );
+			}
+		}
+		state.nextLabelRoles.Swap( state.labelRoles );
+		state.document->StateChanged( time );
+		state.document->Redraw( time );
+		renderSystem->SetUseUIViewportFor2D( false );
+	}
+};
+
 #include "SetupHud.inl"
 #include "../mp/hud/About.inl"
 #include "../mp/hud/CallVoteHud.inl"
@@ -87,16 +169,21 @@ void jkx::DrawControls( ) {
 			}
 		}
 	}
-	state->document->StateChanged( menuTime );
-	state->document->Redraw( menuTime );
-	renderSystem->SetUseUIViewportFor2D( false );
+	controlLabels_t labels( *state );
+	if ( state->multiplayer ) {
+		state->document->StateChanged( menuTime );
+		state->document->Redraw( menuTime );
+		renderSystem->SetUseUIViewportFor2D( false );
+	}
 	if ( state->setup.page == 7 ) {
-		DrawVideoWarning( *state, menuTime );
+		DrawVideoWarning( *state, menuTime, labels );
+		labels.Present( menuTime );
 		FinishControls( *state, viewport );
 		return;
 	}
 	if ( state->setup.driver ) {
-		DrawDriver( *state, menuTime );
+		DrawDriver( *state, menuTime, labels );
+		labels.Present( menuTime );
 		FinishControls( *state, viewport );
 		return;
 	}
@@ -157,7 +244,7 @@ void jkx::DrawControls( ) {
 			const int	blank	= int( SetupLabelWidth( " ", face ) * scale );
 			const int	width	= int( SetupLabelWidth( message, 0 ) * scale );
 			const float left	= x + BindStatusOffsetSP( blank, width );
-			SetupTextMP( message, left, y, 640 - left, color, face, scale, 0, y, bottom, false );
+			labels( "capture", message, left, y, 640 - left, color, face, scale, 0, y, bottom, false );
 			continue;
 		}
 		// Both controlbutton actions restore the title color on siblings.
@@ -191,19 +278,21 @@ void jkx::DrawControls( ) {
 								  "1 1 1 1" ) *
 					MenuFocusPulse( menuTime );
 		}
-		SetupTextMP( common->GetLocalizedString( text ), x, y,
-					 state->pause || button >= 0 ? rect.z
-					 : i >= 0					 ? offset
-					 : rect.z > 0				 ? rect.z
-												 : 500,
-					 color, face, scale, page.GetInt( slot + "_textalign" ), y, bottom, false );
+		const idStr role =
+			child || button >= 0 || state->pause ? slot : idStr( i < 0 ? va( "tab%d", -i ) : va( "action%d", i ) );
+		labels( role, common->GetLocalizedString( text ), x, y,
+				state->pause || button >= 0 ? rect.z
+				: i >= 0					? offset
+				: rect.z > 0				? rect.z
+											: 500,
+				color, face, scale, page.GetInt( slot + "_textalign" ), y, bottom, false );
 		if ( preference && !unavailable && !MenuEqual( page.GetString( slot + "_type" ), "slider" ) ) {
 			const char *label = MenuEqual( page.GetString( slot + "_type" ), "multi" )
 									? va( "autoswitch%d_text", idMath::ClampInt( 0, 2, int( value ) ) )
 								: value ? "yes_text"
 										: "no_text";
-			SetupTextMP( common->GetLocalizedString( page.GetString( label ) ), x + 8, y, rect.z - offset - 8, color,
-						 face, scale, 0, y, bottom, false );
+			labels( va( "value%d", i ), common->GetLocalizedString( page.GetString( label ) ), x + 8, y,
+					rect.z - offset - 8, color, face, scale, 0, y, bottom, false );
 		} else if ( i >= 0 && ControlCommand( action ) ) {
 			// Item_Bind_Paint pulses only the key names toward red. The
 			// caption stays on the ordinary Item_Text_Paint focus cycle.
@@ -211,14 +300,14 @@ void jkx::DrawControls( ) {
 				const float fraction = float( .5 + .5 * sin( double( MenuFocusPhase( menuTime ) ) ) );
 				color.Lerp( page.GetVec4( "focuscolor", "1 1 1 1" ), idVec4( .8f, 0, 0, .8f ), fraction );
 			}
-			SetupTextMP( state->keys[ action ].c_str( ), x + 8, y, rect.z - offset - 8, color, face, scale, 0, y,
-						 bottom, false );
+			labels( va( "value%d", i ), state->keys[ action ].c_str( ), x + 8, y, rect.z - offset - 8, color, face,
+					scale, 0, y, bottom, false );
 		}
 	}
 	if ( state->setup.page ) {
-		DrawSetup( *state, menuTime );
+		DrawSetup( *state, menuTime, labels );
 	} else if ( state->storage.page ) {
-		DrawStorage( *state, menuTime );
+		DrawStorage( *state, menuTime, labels );
 	} else if ( state->popup == pausePopup_t::CALL_VOTE ) {
 		DrawCallVoteMP( *state, menuTime );
 	} else if ( popup ) {
@@ -226,23 +315,24 @@ void jkx::DrawControls( ) {
 	}
 	if ( !state->waiting && *desc ) {
 		const float y = page.GetFloat( state->quit ? "quit_descy" : state->pause ? "pause_descy" : "descy" );
-		SetupTextMP( common->GetLocalizedString( desc ),
-					 page.GetFloat( state->quit	   ? "quit_descx"
-									: state->pause ? "pause_descx"
-												   : "descx" ),
-					 y, 510,
-					 page.GetVec4( state->quit	  ? "quit_desccolor"
-								   : state->pause ? "pause_desccolor"
-												  : "desccolor",
-								   "1 1 1 1" ),
-					 2,
-					 page.GetFloat( state->quit	   ? "quit_descscale"
-									: state->pause ? "pause_descscale"
-												   : "descscale" ),
-					 page.GetInt( state->quit	 ? "quit_descalignment"
-								  : state->pause ? "pause_descalignment"
-												 : "descalignment" ),
-					 y, y + 24, false );
+		labels( state->quit ? "quitHelp" : "help", common->GetLocalizedString( desc ),
+				page.GetFloat( state->quit	  ? "quit_descx"
+							   : state->pause ? "pause_descx"
+											  : "descx" ),
+				y, 510,
+				page.GetVec4( state->quit	 ? "quit_desccolor"
+							  : state->pause ? "pause_desccolor"
+											 : "desccolor",
+							  "1 1 1 1" ),
+				2,
+				page.GetFloat( state->quit	  ? "quit_descscale"
+							   : state->pause ? "pause_descscale"
+											  : "descscale" ),
+				page.GetInt( state->quit	? "quit_descalignment"
+							 : state->pause ? "pause_descalignment"
+											: "descalignment" ),
+				y, y + 24, false );
 	}
+	labels.Present( menuTime );
 	FinishControls( *state, viewport );
 }

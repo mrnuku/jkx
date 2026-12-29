@@ -83,6 +83,13 @@ struct controls_t {
 	idUserInterface *document;
 	int				 quit;
 	int				 group;
+	mutable idStrList		 labelRoles;
+	mutable idStrList		 nextLabelRoles;
+	mutable int				 labelGroup		= -1;
+	mutable float			 labelScale		= 0;
+	mutable float			 labelAspect	= 0;
+	mutable float			 labelPixels	= 0;
+	mutable float			 labelTextRatio = 0;
 	mutable menuTransition_t movementFade{ 0.0f };
 	int				 actions[ ControlGroups ][ ControlLimit ];
 	int				 row;

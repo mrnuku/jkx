@@ -55,11 +55,20 @@ void idPlayerView::DrawDamageBlob( const renderView_t &view ) const {
 	if ( cvarSystem->GetCVarBool( "ui_reducedFlashing" ) ) {
 		color *= 0.4f;
 	}
+	idUserInterface *gui = jkx::StatusDocument( jkx::STATUS_BLOB );
+	if ( !gui )
+		return;
+	gui->SetStateString( "blob", va( "q4-decl/%s", shader->GetName( ) ) );
+	gui->SetStateFloat( "x", x );
+	gui->SetStateFloat( "y", y );
+	gui->SetStateFloat( "radiusX", radius * xScale );
+	gui->SetStateFloat( "radiusY", radius * yScale );
+	gui->SetStateFloat( "red", color.x );
+	gui->SetStateFloat( "green", color.y );
+	gui->SetStateFloat( "blue", color.z );
+	gui->StateChanged( gameLocal.time );
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
-	renderSystem->SetColor4( color.x, color.y, color.z, 1 );
-	renderSystem->DrawStretchPic( x - radius * xScale, y - radius * yScale, 2 * radius * xScale, 2 * radius * yScale, 0,
-								  0, 1, 1, shader );
-	renderSystem->SetColor4( 1, 1, 1, 1 );
+	gui->Redraw( gameLocal.time );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

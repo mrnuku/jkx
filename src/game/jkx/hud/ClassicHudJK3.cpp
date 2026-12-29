@@ -24,16 +24,6 @@
 #include "Meter.inl"
 #include "../sp/force/Persistence.h"
 
-// Vehicle panels still consume signed rectangles from ui/hud.menu.
-static void DrawElement( const idDict &layout, const char *key, bool centered = false ) {
-	const char *material = layout.GetString( va( "pic_%s", key ) );
-	if ( !*material ) {
-		return;
-	}
-	const idVec4 rect = layout.GetVec4( key );
-	jkxClassicHud::ClassicPic( rect.x, rect.y, rect.z, rect.w, material, centered );
-}
-
 static void PublishMeterTint( idUserInterface &status, const char *group, const idVec4 &color ) {
 	for ( int i = 0; i < 3; ++i ) {
 		status.SetStateFloat( va( "%s%d", group, i ), color[ i ] );
@@ -529,82 +519,86 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
-static void VehicleImage( const idDict &layout, const char *key, const idVec4 &tint ) {
-	const idVec4 color = layout.GetVec4( va( "color_%s", key ), "1 1 1 1" );
-	renderSystem->SetColor4( tint.x * color.x, tint.y * color.y, tint.z * color.z, tint.w * color.w );
-	DrawElement( layout, key, true );
+idUserInterface *jkxClassicHud::VehicleStatus( const char *page ) {
+	idUserInterface *status = jkx::StatusDocument( jkx::STATUS_VEHICLE );
+	if ( status ) {
+		status->SetStateString( "page", page );
+		// A vehicle can lose a bank, switch seats or release its rider.
+		// Never reuse a previous mount's visibility or link indication.
+		for ( const char *group : { "shield", "speed", "animal", "armor", "ammo", "upper", "lower", "linked" } ) {
+			status->SetStateBool( group, false );
+		}
+		status->SetStateFloat( "turbo", 0 );
+	}
+	return status;
 }
 
-void jkxClassicHud::VehicleBar( const char *key, int elapsed, int recharge ) {
-	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
-	if ( layout && layout->FindKey( key ) ) {
-		const idVec4 rect = layout->GetVec4( key );
-		ClassicPic( rect.x, rect.y, rect.z, jkx::TurboHeightJK3( elapsed, recharge, int( rect.w ) ), "_white", true );
-	}
+void jkxClassicHud::PaintVehicleStatus( idUserInterface &status ) {
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	renderSystem->SetColor( colorWhite );
+	status.StateChanged( gameLocal.time );
+	status.Redraw( gameLocal.time );
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
 }
 
-void jkxClassicHud::VehicleFrame( float fraction ) {
-	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
-	if ( layout ) {
-		VehicleImage( *layout, "swoopvehiclehud_leftframe", colorWhite );
-		VehicleImage( *layout, "swoopvehiclehud_rightframe", colorWhite );
-		VehicleTics( "swoopvehiclehud_shield", 12, fraction );
-	}
+void jkxClassicHud::VehicleBar( idUserInterface &status, int elapsed, int recharge ) {
+	status.SetStateBool( "charged", elapsed > recharge );
+	status.SetStateFloat( "turbo", -jkx::TurboHeightJK3( elapsed, recharge ) );
 }
 
-void jkxClassicHud::VehicleTics( const char *group, int count, float fraction, const idVec4 &color, bool dual ) {
-	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
-	if ( !layout ) {
-		return;
-	}
-	VehicleImage( *layout, va( "%sbackground", group ), colorWhite );
+void jkxClassicHud::VehicleFrame( idUserInterface &status, float fraction ) {
+	VehicleTics( status, "shield", 12, fraction );
+}
+
+void jkxClassicHud::VehicleTics( idUserInterface &status, const char *group, int count, float fraction,
+								 const idVec4 &color, bool dual ) {
+	status.SetStateBool( group, true );
+	PublishMeterTint( status, group, color );
 	const float filled = fraction * count;
 	// Both arena dual-bank loops stop before MAX_VHUD_AMMO_TICS
 	// although the menu and the increment include the final tick.
-	for ( int i = 0; i < count - ( dual ? 1 : 0 ) && i < filled; ++i ) {
-		const idVec4 tint( color.x, color.y, color.z, color.w * Min( 1.f, filled - i ) );
-		VehicleImage( *layout, va( "%s_tic%d", group, i + 1 ), tint );
+	for ( int i = 0; i < count - ( dual ? 1 : 0 ); ++i ) {
+		status.SetStateFloat( va( "%s_tic%d", group, i + 1 ), color.w * jkx::DialSegment( filled, i ) );
 	}
 }
 
 void jkxClassicHud::DrawPanelTurret( const idEntity &panel ) {
-	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
-	renderSystem->SetUseUIViewportFor2D( false );
+	idUserInterface *status = VehicleStatus( "panel" );
+	if ( !status ) {
+		return;
+	}
 	const idDict &args	  = panel.spawnArgs;
 	const char	 *overlay = args.GetString( "mtr_panel_overlay" );
-	renderSystem->SetColor( colorWhite );
-	if ( *overlay ) {
-		ClassicPic( 30, 90, 128, 300, overlay );
-		ClassicPic( 610, 90, -128, 300, overlay );
-	}
-	if ( args.GetInt( "spawnflags" ) & 1 ) {
+	status->SetStateString( "overlay", *overlay ? va( "q4-decl/%s", overlay ) : "" );
+	const bool meter   = ( args.GetInt( "spawnflags" ) & 1 ) != 0;
+	const bool academy = panel.GetGameTitle( ) == jkx::GAME_JK3;
+	status->SetStateBool( "panelHealth", meter && !academy );
+	if ( meter ) {
 		const float fraction =
 			idMath::ClampFloat( 0, 1, float( panel.health ) / Max( 1, args.GetInt( "health", "200" ) ) );
-		if ( panel.GetGameTitle( ) == jkx::GAME_JK3 ) {
+		if ( academy ) {
 			// CG_DrawPanelTurretHud uses the swoop shield meter for gun health.
-			VehicleFrame( fraction );
+			VehicleFrame( *status, fraction );
 		} else {
-			renderSystem->SetColor4( 0, 0, 0, 0.3f );
-			ClassicPic( 14, 430, 94, 32, "_white" );
-			renderSystem->SetColor4( 0, 1, 0, 0.5f );
-			ClassicPic( 18, 439, 87 * fraction, 19, "_white" );
-			renderSystem->SetColor( colorWhite );
 			const char *frame = args.GetString( "mtr_panel_health" );
-			if ( *frame ) {
-				ClassicPic( 2, 416, 128, 64, frame );
-			}
+			status->SetStateFloat( "fraction", fraction );
+			status->SetStateString( "panelFrame", *frame ? va( "q4-decl/%s", frame ) : "" );
 		}
 	}
-	renderSystem->SetColor( colorWhite );
 	const char *crosshair = args.GetString( "mtr_panel_crosshair" );
 	if ( *crosshair && cvarSystem->GetCVarInteger( "cg_drawCrosshair" ) != 0 ) {
 		const idPlayer *viewer = gameLocal.GetLocalPlayer( );
 		const float		pickup =
 			viewer && viewer->lastPickupTime > 0 ? jkx::PickupScaleMP( gameLocal.time - viewer->lastPickupTime ) : 1.0f;
-		const float size = jkx::ReticleHeight( cvarSystem->GetCVarFloat( "cg_crosshairSize" ), pickup, true );
-		ClassicPic( 320 - size * 0.5f, 240 - size * 0.5f, size, size, crosshair, true );
+		status->SetStateFloat( "reticleSize",
+							   jkx::ReticleHeight( cvarSystem->GetCVarFloat( "cg_crosshairSize" ), pickup, true ) );
+		status->SetStateString( "reticle", va( "q4-decl/%s", crosshair ) );
+	} else {
+		status->SetStateString( "reticle", "" );
 	}
-	renderSystem->SetUseUIViewportFor2D( viewport );
+	PaintVehicleStatus( *status );
 }
 
 #include "../sp/hud/Vehicle.inl"

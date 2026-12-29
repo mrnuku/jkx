@@ -19,7 +19,7 @@ static void BindStorage( const jkx::controls_t &controls ) {
 	doc.SetStateString( "storagePreview", *preview ? preview : "_white" );
 }
 
-static void DrawStorage( const jkx::controls_t &controls, int time ) {
+static void DrawStorage( const jkx::controls_t &controls, int time, controlLabels_t &labels ) {
 	const idDict			 &page	  = *controls.page;
 	const jkx::storagePage_t &state	  = controls.storage;
 	const int				  focus	  = controls.row - jkx::StorageFirst;
@@ -30,13 +30,14 @@ static void DrawStorage( const jkx::controls_t &controls, int time ) {
 	if ( state.confirm && state.Selected( ) ) {
 		const int x = academy ? 320 : 375;
 		const int y = academy ? 384 : 380;
-		SetupTextMP( common->GetLocalizedString( page.GetString( prefix + "5_text" ) ), x, 210, 300, colorWhite, 3, 1,
-					 1, 210, 240, false );
-		SetupTextMP( state.slots[ state.selection ].label, x, 248, 300, idle, 2, .8f, 1, 248, 272, false );
+		labels( "confirmTitle", common->GetLocalizedString( page.GetString( prefix + "5_text" ) ), x, 210, 300,
+				colorWhite, 3, 1, 1, 210, 240, false );
+		labels( "confirmSlot", state.slots[ state.selection ].label, x, 248, 300, idle, 2, .8f, 1, 248, 272, false );
 		for ( int i = 0; i < 2; ++i ) {
 			const int left = academy ? ( i ? 434 : 78 ) : ( i ? 375 : 245 );
-			SetupTextMP( common->GetLocalizedString( page.GetString( i ? "yes_text" : "no_text" ) ), left + 65, y, 130,
-						 int( state.yes ) == i ? active : idle, 3, 1, 1, y, y + 24, false );
+			labels( i ? "confirmYes" : "confirmNo",
+					common->GetLocalizedString( page.GetString( i ? "yes_text" : "no_text" ) ), left + 65, y, 130,
+					int( state.yes ) == i ? active : idle, 3, 1, 1, y, y + 24, false );
 		}
 	}
 	for ( int i = 0; i < page.GetInt( prefix + "_count" ); ++i ) {
@@ -63,9 +64,10 @@ static void DrawStorage( const jkx::controls_t &controls, int time ) {
 				for ( int col = 0; col < 2; ++col ) {
 					const idVec3 layout = page.GetVector( slot + ( col ? "_column1" : "_column0" ) );
 					const float	 left	= rect.x + 5 + layout.x;
-					SetupTextMP( col ? save.date : save.label, left, top, Min( layout.z, rect.x + rect.z - 18 - left ),
-								 academy && j == state.selection ? colorWhite : color, face, scale, 0, top, top + 16,
-								 false );
+					labels( va( col ? "date%d" : "slot%d", j - state.first ), col ? save.date : save.label, left, top,
+							Min( layout.z, rect.x + rect.z - 18 - left ),
+							academy && j == state.selection ? colorWhite : color, face, scale, 0, top, top + 16,
+							false );
 				}
 			}
 			continue;
@@ -74,16 +76,16 @@ static void DrawStorage( const jkx::controls_t &controls, int time ) {
 			if ( state.Selected( ) ) {
 				// UI_ALLMAPS_SELECTION labels the thumbnail with the saved map,
 				// independent of the player's editable save description.
-				SetupTextMP( state.slots[ state.selection ].map, rect.x, bottom, rect.z, color, face, scale, 0, bottom,
-							 bottom + 20, false );
+				labels( "saveMap", state.slots[ state.selection ].map, rect.x, bottom, rect.z, color, face, scale, 0,
+						bottom, bottom + 20, false );
 			}
 			continue;
 		}
 		const char *label = common->GetLocalizedString( page.GetString( slot + "_text" ) );
 		if ( i == 1 ) {
 			// Both SP versions pass the pixel width to Item_TextField_Paint.
-			SetupEditField( state.description, state.caret, state.editing && focus == i, state.overstrike, 0, 0, label,
-							x, y, rect.z, bottom, focus == i ? active : color, face, scale, true );
+			PaintEditField( labels, state.description, state.caret, state.editing && focus == i, state.overstrike, 0, 0,
+							label, x, y, rect.z, bottom, focus == i ? active : color, face, scale, true );
 			continue;
 		}
 		if ( i >= 4 && i <= 6 && !state.Enabled( i, academy ) ) {
@@ -91,15 +93,16 @@ static void DrawStorage( const jkx::controls_t &controls, int time ) {
 		} else if ( i == focus ) {
 			color = active;
 		}
-		SetupTextMP( label, x, y, rect.z, color, face, scale, align, y, bottom, false );
+		labels( va( "storage%d", i ), label, x, y, rect.z, color, face, scale, align, y, bottom, false );
 	}
 	if ( !state.confirm && focus >= 0 ) {
 		const char *desc = page.GetString( va( "%s%d_desc", state.Prefix( ), focus ) );
 		if ( *desc ) {
 			const float y = page.GetFloat( prefix + "_descy" );
-			SetupTextMP( common->GetLocalizedString( desc ), page.GetFloat( prefix + "_descx" ), y, academy ? 600 : 480,
-						 page.GetVec4( prefix + "_desccolor" ), 2, page.GetFloat( prefix + "_descscale" ),
-						 page.GetInt( prefix + "_descalignment" ), y, y + 22, false );
+			labels( "storageHelp", common->GetLocalizedString( desc ), page.GetFloat( prefix + "_descx" ), y,
+					academy ? 600 : 480, page.GetVec4( prefix + "_desccolor" ), 2,
+					page.GetFloat( prefix + "_descscale" ), page.GetInt( prefix + "_descalignment" ), y, y + 22,
+					false );
 		}
 	}
 }

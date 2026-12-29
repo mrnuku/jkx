@@ -48,24 +48,25 @@ static void BindSetup( const jkx::controls_t &state ) {
 }
 
 struct driverLine_t {
+	controlLabels_t &labels;
 	idVec4 color;
 	int	   face;
 	float  scale;
 
-	void operator( )( const char *text, float x, float y, float width, int height ) const {
-		SetupTextMP( text, x, y, width, color, face, scale, 0, y, y + height, false );
+	void operator( )( const char *role, const char *text, float x, float y, float width, int height ) const {
+		labels( role, text, x, y, width, color, face, scale, 0, y, y + height, false );
 	}
 };
 
-static void DrawDriver( const jkx::controls_t &state, int time ) {
+static void DrawDriver( const jkx::controls_t &state, int time, controlLabels_t &labels ) {
 	const idDict &page = *state.page;
 	const idVec4  done = page.GetVec4( "driver_done_rect" );
 	const idVec4  tint =
 		state.setup.driverFocus ? colorWhite * jkx::MenuFocusPulse( time ) : page.GetVec4( "driver_done_forecolor" );
-	SetupTextMP( common->GetLocalizedString( page.GetString( "driver_done_text" ) ),
-				 done.x + page.GetFloat( "driver_done_textalignx" ), done.y + page.GetFloat( "driver_done_textaligny" ),
-				 done.z, tint, page.GetInt( "driver_done_font" ), page.GetFloat( "driver_done_textscale" ),
-				 page.GetInt( "driver_done_textalign" ), done.y, done.y + done.w, false );
+	labels( "driverDone", common->GetLocalizedString( page.GetString( "driver_done_text" ) ),
+			done.x + page.GetFloat( "driver_done_textalignx" ), done.y + page.GetFloat( "driver_done_textaligny" ),
+			done.z, tint, page.GetInt( "driver_done_font" ), page.GetFloat( "driver_done_textscale" ),
+			page.GetInt( "driver_done_textalign" ), done.y, done.y + done.w, false );
 
 	const glconfig_t  &config  = renderSystem->GetGLConfig( );
 	const idVec4	   rect	   = page.GetVec4( "driver_info_rect" );
@@ -78,9 +79,9 @@ static void DrawDriver( const jkx::controls_t &state, int time ) {
 	const char		  *vendor  = config.vendor_string ? config.vendor_string : "";
 	const char		  *version = config.version_string ? config.version_string : "";
 	const char		  *device  = config.renderer_string ? config.renderer_string : "";
-	const driverLine_t line	   = { color, face, scale };
-	line( gl ? va( "GL_VENDOR: %s", vendor ) : vendor, x, top, rect.z, 15 );
-	line( va( "%s%s: %s", gl ? "GL_VERSION: " : "", version, device ), x, top + 15, rect.z, 15 );
+	const driverLine_t line	   = { labels, color, face, scale };
+	line( "vendor", gl ? va( "GL_VENDOR: %s", vendor ) : vendor, x, top, rect.z, 15 );
+	line( "version", va( "%s%s: %s", gl ? "GL_VERSION: " : "", version, device ), x, top + 15, rect.z, 15 );
 	// Other backends can publish compatibility bit depths in glconfig_t.
 	// Only present a GL pixel format or GL extensions for a real GL context.
 	if ( !gl ) {
@@ -91,10 +92,10 @@ static void DrawDriver( const jkx::controls_t &state, int time ) {
 	format.Replace( "{d}", va( "%d", config.depthBits ) );
 	format.Replace( "{s}", va( "%d", config.stencilBits ) );
 	if ( state.multiplayer ) {
-		line( va( "GL_PIXELFORMAT: %s", format.c_str( ) ), x, top + 30, rect.z, 15 );
+		line( "format", va( "GL_PIXELFORMAT: %s", format.c_str( ) ), x, top + 30, rect.z, 15 );
 	} else {
-		line( "GL_PIXELFORMAT:", x, top + 30, rect.z, 15 );
-		line( format.c_str( ), x, top + 45, rect.z, 15 );
+		line( "formatTitle", "GL_PIXELFORMAT:", x, top + 30, rect.z, 15 );
+		line( "format", format.c_str( ), x, top + 45, rect.z, 15 );
 	}
 
 	// Limit by visible cells as in the OpenJK GL info correction. Never
@@ -109,11 +110,12 @@ static void DrawDriver( const jkx::controls_t &state, int time ) {
 			break;
 		}
 		const float left = i % columns ? rect.x + rect.z * .5f : x;
-		line( extension, left, top + ( state.multiplayer ? 45 : 60 ) + step * ( i / columns ), rect.z / columns, step );
+		line( va( "extension%d", i ), extension, left, top + ( state.multiplayer ? 45 : 60 ) + step * ( i / columns ),
+			  rect.z / columns, step );
 	}
 }
 
-static void DrawVideoWarning( const jkx::controls_t &state, int time ) {
+static void DrawVideoWarning( const jkx::controls_t &state, int time, controlLabels_t &labels ) {
 	const idDict &page	  = *state.page;
 	const char	 *slots[] = { "vidwarn_title", "vidwarn_text1", "vidwarn_text2", "vidwarn_yes", "vidwarn_no" };
 	for ( int i = 0; i < 5; ++i ) {
@@ -126,18 +128,18 @@ static void DrawVideoWarning( const jkx::controls_t &state, int time ) {
 			const char *desc = page.GetString( slot + "_desc" );
 			if ( *desc ) {
 				const float top = page.GetFloat( "vidwarn_descy" );
-				SetupTextMP( common->GetLocalizedString( desc ), page.GetFloat( "vidwarn_descx" ), top, 510,
-							 page.GetVec4( "vidwarn_desccolor" ), 1, page.GetFloat( "vidwarn_descscale" ), 1, top,
-							 top + 24, false );
+				labels( "warningHelp", common->GetLocalizedString( desc ), page.GetFloat( "vidwarn_descx" ), top, 510,
+						page.GetVec4( "vidwarn_desccolor" ), 1, page.GetFloat( "vidwarn_descscale" ), 1, top, top + 24,
+						false );
 			}
 		}
-		SetupTextMP( common->GetLocalizedString( page.GetString( slot + "_text" ) ),
-					 rect.x + page.GetFloat( slot + "_textalignx" ), y, rect.z, color, page.GetInt( slot + "_font" ),
-					 page.GetFloat( slot + "_textscale" ), page.GetInt( slot + "_textalign" ), y, y + 24, false );
+		labels( slots[ i ], common->GetLocalizedString( page.GetString( slot + "_text" ) ),
+				rect.x + page.GetFloat( slot + "_textalignx" ), y, rect.z, color, page.GetInt( slot + "_font" ),
+				page.GetFloat( slot + "_textscale" ), page.GetInt( slot + "_textalign" ), y, y + 24, false );
 	}
 }
 
-static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
+static void DrawSetup( const jkx::controls_t &state, int menuTime, controlLabels_t &labels ) {
 	const idDict &page = *state.page;
 	for ( int row = 0; row < jkx::SetupFocusRows; ++row ) {
 		if ( !jkx::SetupVisible( row ) ) {
@@ -149,9 +151,9 @@ static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 			for ( int line = 0; line < jkx::SetupModLines && state.setup.modFirst + line < state.modNames.Num( );
 				  ++line ) {
 				const float top = list.y + 2 + line * 16;
-				SetupTextMP( state.modNames[ state.setup.modFirst + line ].c_str( ), list.x + 3, top, 280,
-							 page.GetVec4( slot + "_forecolor" ), page.GetInt( slot + "_font" ),
-							 page.GetFloat( slot + "_textscale" ), 0, top, top + 16, false );
+				labels( va( "mod%d", line ), state.modNames[ state.setup.modFirst + line ].c_str( ), list.x + 3, top,
+						280, page.GetVec4( slot + "_forecolor" ), page.GetInt( slot + "_font" ),
+						page.GetFloat( slot + "_textscale" ), 0, top, top + 16, false );
 			}
 			continue;
 		}
@@ -179,21 +181,21 @@ static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 			const char *description = page.GetString( slot + "_desc" );
 			if ( *description ) {
 				const float top = page.GetFloat( "setup_descy" );
-				SetupTextMP( common->GetLocalizedString( description ), page.GetFloat( "setup_descx" ), top, 510,
-							 page.GetVec4( "setup_desccolor", "1 1 1 1" ), 2, page.GetFloat( "setup_descscale" ),
-							 page.GetInt( "setup_descalignment" ), top, top + 24, false );
+				labels( "setupHelp", common->GetLocalizedString( description ), page.GetFloat( "setup_descx" ), top,
+						510, page.GetVec4( "setup_desccolor", "1 1 1 1" ), 2, page.GetFloat( "setup_descscale" ),
+						page.GetInt( "setup_descalignment" ), top, top + 24, false );
 			}
 		} else if ( ( row < 5 && row == state.setup.page - 1 ) ||
 					( row == jkx::SetupModsTab && state.setup.page == jkx::SetupModsPage ) ) {
 			color = colorWhite;
 		}
 		const float width = multi && offset > 0 ? offset : rect.z > 0 ? rect.z : 500;
-		SetupTextMP( common->GetLocalizedString( text ), x, y, width, color, face, scale, align, y, y + 24, false );
+		labels( slot, common->GetLocalizedString( text ), x, y, width, color, face, scale, align, y, y + 24, false );
 		const char *second = page.GetString( slot + "_text2" );
 		if ( *second ) {
 			const float top = y + page.GetFloat( slot + "_text2aligny" );
-			SetupTextMP( common->GetLocalizedString( second ), x + page.GetFloat( slot + "_text2alignx" ), top, width,
-						 color, face, scale, align, top, top + 24, false );
+			labels( slot + "Second", common->GetLocalizedString( second ), x + page.GetFloat( slot + "_text2alignx" ),
+					top, width, color, face, scale, align, top, top + 24, false );
 		}
 		if ( !multi || !enabled ) {
 			continue;
@@ -208,7 +210,7 @@ static void DrawSetup( const jkx::controls_t &state, int menuTime ) {
 			value = va( "%d x %d", state.setup.video.width, state.setup.video.height );
 		}
 		if ( value ) {
-			SetupTextMP( value, x + 8, y, rect.z - offset - 8, color, face, scale, 0, y, y + 24, false );
+			labels( slot + "Value", value, x + 8, y, rect.z - offset - 8, color, face, scale, 0, y, y + 24, false );
 		}
 	}
 }
