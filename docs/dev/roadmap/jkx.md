@@ -2786,10 +2786,16 @@ power strips, Academy pickup, Siege timers and radar use retained layers.
 Vulkan loopbacks covered three-player FFA boards, local highlighting,
 leader portraits, free spectating and following a bot in each title.
 
-Next migrate remaining match text, team rows, flags, chat, votes, awards,
-kill notices, arena vehicle damage and loadout overlays. Check remote labels,
-compact and scrolled rows, impairment samples, team modes, Siege, death,
-respawn, reconnect and intermission before closing multiplayer.
+[Team and match notices](../jkx-presentation-source-inventory.md#ru9-team-and-match-notices)
+now cover team rows, flags, clocks, comparisons, chat, input, votes, kills,
+respawn, center prints and vehicle damage. The original clients disable
+the 2D medal overlay. Vulkan Team DM checks covered both games at 1x
+and 1.5x, including a before/after check of the team strip. Outcast also
+showed self-kill, countdown, respawn prompt and message expiry.
+
+Next migrate loadout, voice and Siege overlays. Check remote labels, compact
+and scrolled rows, votes, impaired connections, CTF, Siege, mounted damage,
+respawn completion, reconnect and intermission before closing multiplayer.
 
 #### Conversion and drawing boundary
 

@@ -2,6 +2,8 @@
 
 ## Classic HUD
 
+- Team panels now show the team tint over the original artwork. Multiplayer notices maintain their spacing at larger HUD scales, and chat messages stay readable after colored names.
+
 - Multiplayer scoreboards and spectator views preserve player name colors in both games. Scoreboard text stops growing at the original row size so larger HUD settings keep columns readable.
 
 - Binoculars, goggles and the disruptor scope use the retained HUD. Camera transitions hide and restore campaign messages alongside the HUD.
