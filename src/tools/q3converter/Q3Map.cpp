@@ -6344,10 +6344,84 @@ static bool WriteMapLevelKeys( int modelIndex, mapWriter_t &out, const mapSettin
 	return true;
 }
 
+// Raven adds collision prisms for triangles in baked map models. They have
+// no linked draw face and do not partition the source BSP. Treating them
+// as sealing walls fills the air under rock overhangs and cuts terrain.
+// Keep the solid hull, including its original surface response.
+static bool ModelCollisionPrism( const collisionHull_t &hull, const idList<unsigned char> &splitters,
+								 const idList<unsigned char> &triangleShaders ) {
+	if ( !splitters.Num( ) )
+		return false;
+	int					   faces = 0;
+	const collisionSide_t *triangle[ 5 ];
+	for ( int i = 0; i < hull.sides.Num( ); ++i ) {
+		const collisionSide_t &side = hull.sides[ i ];
+		if ( side.compilerBevel )
+			continue;
+		if ( side.source.surface > 0 || faces == 5 || side.source.shader < 0 ||
+			 side.source.shader >= triangleShaders.Num( ) || !triangleShaders[ side.source.shader ] ||
+			 ( faces && side.source.shader != triangle[ 0 ]->source.shader ) )
+			return false;
+		triangle[ faces++ ] = &side;
+	}
+	if ( faces != 5 )
+		return false;
+	// Q3Map2's model clipper extrudes a triangle one unit along its
+	// normal. An axial edge may coincide with an unrelated BSP partition.
+	for ( int i = 0; i < faces; ++i ) {
+		const bspPlane_t &a = triangle[ i ]->plane;
+		for ( int j = 0; j < i; ++j ) {
+			const bspPlane_t &b = triangle[ j ]->plane;
+			if ( a.normal[ 0 ] == -b.normal[ 0 ] && a.normal[ 1 ] == -b.normal[ 1 ] &&
+				 a.normal[ 2 ] == -b.normal[ 2 ] && fabsf( a.distance + b.distance - 1.0f ) <= 0.001f &&
+				 !splitters[ triangle[ i ]->source.plane / 2 ] && !splitters[ triangle[ j ]->source.plane / 2 ] )
+				return true;
+		}
+	}
+	return false;
+}
+
 static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int modelIndex, mapWriter_t &out,
 							  const mapSettings_t &settings, mapReport_t &report, size_t overhead ) {
 	idList<int>		nonBlockingBrushes;
 	idList<int>		noDropBrushes;
+	idList<unsigned char> splitters, triangleShaders;
+	if ( modelIndex == 0 && settings.brushMaterials && bsp.RecordCount( LUMP_NODES ) > 0 ) {
+		const int numPlanes = bsp.RecordCount( LUMP_PLANES );
+		const int pairs		= ( numPlanes + 1 ) / 2;
+		overhead += pairs + bsp.RecordCount( LUMP_SHADERS );
+		if ( settings.geometry.limits.memoryLimit < overhead + uint64_t( bsp.FileBytes( ) ) ) {
+			report.error		  = MAP_GEOMETRY_ERROR;
+			report.geometry.error = GEOMETRY_MEMORY_LIMIT;
+			return false;
+		}
+		// Model skins can use world textures. Identify their draw geometry
+		// from the BSP rather than guessing from the shader directory.
+		triangleShaders.SetNum( bsp.RecordCount( LUMP_SHADERS ) );
+		for ( int i = 0; i < triangleShaders.Num( ); ++i )
+			triangleShaders[ i ] = 0;
+		for ( int i = 0; i < model.surfaceCount; ++i ) {
+			bspSurface_t surface;
+			if ( !bsp.ReadSurface( model.firstSurface + i, surface ) || surface.shader < 0 ||
+				 surface.shader >= triangleShaders.Num( ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			if ( surface.type == MST_TRIANGLE_SOUP )
+				triangleShaders[ surface.shader ] = 1;
+		}
+		splitters.SetNum( pairs );
+		for ( int i = 0; i < pairs; ++i )
+			splitters[ i ] = 0;
+		for ( int i = 0; i < bsp.RecordCount( LUMP_NODES ); ++i ) {
+			bspNode_t node;
+			if ( !bsp.ReadNode( i, node ) || node.plane < 0 || node.plane >= numPlanes ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			splitters[ node.plane / 2 ] = 1;
+		}
+	}
 	collisionHull_t hull;
 	for ( int i = 0; i < model.brushCount; ++i ) {
 		geometrySettings_t geometry = settings.geometry;
@@ -6436,7 +6510,10 @@ static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int
 			return false;
 		}
 		const bool solid = ( hull.shader.contents & raven::CONTENTS_SOLID ) != 0;
-		const int  kind	 = RenderProxyOccludes( hull ) ? -2 : solid ? -1 : mask;
+		const int  kind =
+			RenderProxyOccludes( hull ) && !( solid && ModelCollisionPrism( hull, splitters, triangleShaders ) ) ? -2
+			: solid																								 ? -1
+																												 : mask;
 		out.Text( "{\nbrushDef3\n{\n" );
 		int face = 0;
 		for ( int sideIndex = 0; sideIndex < hull.sides.Num( ); ++sideIndex ) {
