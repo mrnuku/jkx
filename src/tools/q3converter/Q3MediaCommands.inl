@@ -1,5 +1,14 @@
 // Copyright (C) 2026 JKX
+#include "Q3Relief.inl"
 static bool DispatchMediaCommand( const idCmdArgs &args ) {
+	if ( !idStr::Icmp( args.Argv( 1 ), "relief" ) ) {
+		if ( args.Argc( ) != 5 || !ExportReliefSample( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) ) ) {
+			common->Warning( "jkxQ3Convert relief <texture.jpg> <wood|bark|leaves|blocks|rock> <sample> failed" );
+		} else {
+			common->Printf( "Exported relief sample %s\n", args.Argv( 4 ) );
+		}
+		return true;
+	}
 	if ( args.Argc( ) == 5 && idStr::Icmp( args.Argv( 1 ), "roq" ) == 0 ) {
 		ExportRoq( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ) );
 		return true;
