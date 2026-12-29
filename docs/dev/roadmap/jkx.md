@@ -2606,9 +2606,9 @@ Keep upstream paths clean across later merges. Repeat the U0 comparison against 
 
 ### Retained Jedi interface campaign
 
-**RU0–RU11 · Active.** Make the selected Jedi game the first screen of JKX
-and the destination after disconnect. Finish the Classic interface in the
-existing retained RmlUi system across JK2SP, JK2MP, JK3SP and JK3MP.
+**RU0–RU11 · Qualified on the Windows Vulkan stage.** The selected Jedi
+game owns startup and disconnect. The Classic interface uses retained
+RmlUi across JK2SP, JK2MP, JK3SP and JK3MP.
 [U0–U7](#ui-separation-campaign) established file ownership. This campaign
 changes the visible entry point and retires title-specific immediate UI drawing.
 
@@ -2838,12 +2838,11 @@ a retained fill for the plain white swatch. RU11 owns integrated qualification.
 Retail skips the legacy big font and ignores the unstyled Force background.
 Keep the absent `sound/misc/nomenu.wav` dependency explicit.
 
-#### RU11 integrated qualification (in progress)
+#### RU11 integrated qualification
 
 [Combined-install checks](../jkx-presentation-source-inventory.md#ru11-integrated-session-checks)
 covered four homes at three aspect ratios, both campaign restores, both
-arenas, reconnect and loose precedence. Finish the comprehensive resolver
-pass and check the dashboard, links and published register pin. Keep
+arenas, reconnect and loose precedence. Keep
 [single-title bank isolation](../jkx-presentation-source-inventory.md#single-title-bank-isolation)
 and [home localization](../jkx-presentation-source-inventory.md#home-language-coverage)
 separate from installer qualification. [Follow-up checks](../jkx-presentation-source-inventory.md#ru11-follow-up-checks)
@@ -2857,8 +2856,26 @@ are console-only team orders. [Loading, damage and credits](../jkx-presentation-
 cover all four loading routes, both SP locks, Academy vehicle panels
 and automatic credit return. [Campaign entry and Duel](../jkx-presentation-source-inventory.md#ru11-campaign-entry-and-duel)
 cover both SP starts, both arena hosts, Duel and a repeatable three-player
-Power Duel matchup. The focused review reached schema 6 revision 773.
-Live package transfer requires engine HTTP support and a packed arena.
+Power Duel matchup. The [full resolver review](../jkx-presentation-source-inventory.md#ru11-full-resolver-review)
+reconciled the single closing scan with the final edits at schema 6
+revision 797. All 14,007 bindings passed the fingerprint and link checks.
+
+Qualification limits and reproduction checks
+
+- Networking owns live package transfer. With HTTP enabled and a packed
+  pure arena, serve an extra PK4 over throttled loopback, cancel, retry and
+  check progress reset and pure restart. This stage tested transfer state
+  in fixtures. Its engine disables HTTP.
+- The native asset importer reports the missing `sound/misc/nomenu.wav`
+  cue. Check the original error-menu actions against the winning PK3
+  entries if another retail revision supplies it. Do not invent a sound.
+- The input owner verified controller mapping and focus with the retained
+  fixture. For physical hardware, use a focused interactive session and
+  repeat the four home switches. Hidden runs intentionally reject unfocused
+  device input. Sound evidence comes from mixer traces.
+- The UI inventory tracks console-only team orders separately. Recheck
+  those layouts if a reachable retail entry point is identified. Complex
+  portraits, illustrations, textured ornaments and movies stay as art.
 
 #### Conversion and drawing boundary
 
