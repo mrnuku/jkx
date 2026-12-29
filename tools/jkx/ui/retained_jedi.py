@@ -423,7 +423,21 @@ def _creation(doc, rect, image, navigation, *, arena=False):
             art["properties"]["opacity"] = number(1)
             if action in ("blade", "other"):
                 art["properties"]["image-color"] = colour([.75, .75, .75, 1])
-            doc.bind(name + ".image", art["id"], "image", icon)
+            if action == "tint":
+                # PublishCreation supplies either a plain white swatch or a
+                # material with its own tint stages. Keep the empty slot hidden.
+                plain = _eq(icon, "q4-decl/_white")
+                fill = group(name + "-white", {**inset, "pointer-events": keyword("none"),
+                                              "background-color": colour(white), "display": keyword("none"),
+                                              "opacity": number(1)})
+                doc.bind(name + ".fill", fill["id"], "display", _sel(plain, "block", "none"))
+                content.append(fill)
+                art["properties"]["display"] = keyword("block")
+                doc.bind(name + ".material", art["id"], "display", _sel(plain, "none", "block"))
+                source = _sel(plain, "", icon)
+            else:
+                source = icon
+            doc.bind(name + ".image", art["id"], "image", source)
             if action == "part":
                 art["properties"]["image-color"] = colour(white)
                 doc.bind(name + ".tint", art["id"], "image-color", [*tint, 1])
@@ -463,6 +477,8 @@ def _creation(doc, rect, image, navigation, *, arena=False):
                 changes[state] = [(name + "-glow", "opacity", number(1 if hot else 0))]
             else:
                 changes[state] = [(art["id"], "opacity", number(.5 if state == "disabled" else 1))]
+                if action == "tint":
+                    changes[state].append((fill["id"], "opacity", number(.5 if state == "disabled" else 1)))
         if action in ("blade", "other"):
             content.append(group(name + "-rim", {**FULL, "pointer-events": keyword("none"),
                                  "border-color": colour([.33, .33, .5, 1]),
