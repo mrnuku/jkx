@@ -370,10 +370,9 @@ static bool BuildOutcastGroundDroids( const char *base, assetSet_t &assets, idSt
 					   width, height, height - 6 );
 			out += "\"use_combat_bbox\" \"1\"\n\"offsetModel\" \"0 0 24\"\n\"use_aas\" \"aas32\"\n\"team\" \"2\"\n"
 				   "\"weapon_none\" \"1\"\n\"can_pickup_weapons\" \"0\"\n";
-			out += va( "\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n\"turn_rate\" \"%d\"\n"
-					   "\"script_walk_speed\" \"%d\"\n\"script_run_speed\" \"%d\"\n",
+			out += va( "\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n\"turn_rate\" \"%d\"\n",
 					   profile.GetInt( "health", "100" ), int( !profile.FindKey( "health" ) ),
-					   profile.GetInt( "yawSpeed" ), profile.GetInt( "walkSpeed" ), profile.GetInt( "runSpeed" ) );
+					   profile.GetInt( "yawSpeed" ) );
 			NPCProfileFields( profile, out, false );
 			if ( protocol ) {
 				out += "\"voice_profile\" \"protocol\"\n\"fx_droid_death\" \"effects/jk2/med_explode\"\n";

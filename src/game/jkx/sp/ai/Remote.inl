@@ -67,8 +67,7 @@ void jkxRemote::MaintainHeight( idVec3 &velocity ) {
 void jkxRemote::AdjustFlySpeed( idVec3 &velocity ) {
 	if ( move.fl.moving && !enemy.ent && DroidFlightOrderSP( spawnArgs ) ) {
 		const bool run = move.fl.noWalk;
-		move.speed	   = spawnArgs.GetFloat( run ? "script_run_speed" : "script_walk_speed",
-											 spawnArgs.GetString( run ? "runSpeed" : "walkSpeed" ) );
+		move.speed	   = jkx::GaitSpeed( spawnArgs, run, "0" );
 	}
 	idAI::AdjustFlySpeed( velocity );
 }

@@ -155,7 +155,7 @@ bool jkxNPC::TryJumpEdgeJK3( const idVec3 &destinationFeet, idEntity *target, bo
 	if ( !backup && horizontal > 0 && jkx::TimerDone( spawnArgs, "jumpBackupDebounce", now ) ) {
 		gameLocal.TracePoint( this, trace, start + raised, start + raised + direction * 34, mask, this );
 		if ( trace.fraction < 1 ) {
-			const float speed = spawnArgs.GetFloat( "script_run_speed", spawnArgs.GetString( "runSpeed", "300" ) );
+			const float speed = jkx::GaitSpeed( spawnArgs, true );
 			if ( speed <= 0 || !MoveTo( start - direction * speed, 1.0f ) ) {
 				return false;
 			}

@@ -640,6 +640,36 @@ static bool StageItemModels( publication_t &transaction, productIndex_t &index, 
 	return true;
 }
 
+// Mount::Spawn reads the title's walker tags even for an unoccupied
+// NPC_Droid_ATST. Resolve the rig and its clip library before the bindings.
+static bool ExportInstalledVehicles( const char *base, assetSet_t &assets, sceneStore_t &store ) {
+	if ( !outputNamespace.academy ) {
+		ExportSkeletal( base, "models/players/atst/model.glm", "models/players/atst/atst.gla", "legacy_atst_default",
+						NULL, NULL, "models/players/atst/model_default.skin", 0.0f, true );
+		return store.HasOutput( "models/jk2/legacy_atst_default.md5mesh" ) && ExportLegacyWalker( assets ) &&
+			   store.PromoteCampaign( false );
+	}
+	// Academy's configurable walker and its legacy counterpart share the
+	// same model. Keep the .veh skin plan and the standalone jobs identical.
+	const char *tasks[] = { "vehicle-plan", "vehicle-models", "vehicles", "vehicle-actors" };
+	for ( const char *task : tasks ) {
+		idCmdArgs args;
+		args.AppendArg( "jkxQ3Convert" );
+		args.AppendArg( "campaign-assets" );
+		args.AppendArg( base );
+		args.AppendArg( task );
+		if ( !ExportAcademyCampaign( assets, args ) || !store.PromoteCampaign( false ) ||
+			 ( !idStr::Cmp( task, "vehicle-plan" ) && !RunJobs( "jobs/vehicle-models.txt", base, &store ) ) ) {
+			common->Warning( "jkxQ3Convert: could not export Academy %s", task );
+			return false;
+		}
+	}
+	// The profile audit is a standalone diagnostic, never a runtime asset.
+	bool removed = false;
+	return store.Remove( "jobs/vehicles.txt", removed ) && removed &&
+		   store.HasOutput( "models/jk3/vehicle_atst_default.md5mesh" );
+}
+
 // Select the title's retail effects before any scene owns the output
 // stream. Reuse the installed model table just like a scene command.
 static bool ExportInstalledEffects( const char *base, assetSet_t &assets ) {
@@ -792,8 +822,9 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		}
 		context.recipe		  = &context;
 		const bool exported =
-			( !install || ( ExportInstalledSkies( assets, store ) && CampaignLibrary( assets ).Export( assets, true ) &&
-							ExportInstalledEffects( base, assets ) ) ) &&
+			( !install ||
+			  ( ExportInstalledSkies( assets, store ) && CampaignLibrary( assets ).Export( assets, true ) &&
+				ExportInstalledVehicles( base, assets, store ) && ExportInstalledEffects( base, assets ) ) ) &&
 			( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
 			jkxSetup::ExportCampaign( title, base, store ) &&
 			( !install || ExportExperimentalScenes( store, title, base ) );

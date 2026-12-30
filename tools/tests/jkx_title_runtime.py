@@ -133,6 +133,8 @@ void prepare() {
     entity resident = sys.getEntity( "resident" );
     visitor.jkxSetActor( "SET_IGNOREENEMIES", 1 );
     resident.jkxSetActor( "SET_IGNOREENEMIES", 1 );
+    if ( !visitor.jkxSetActor( "SET_WALKSPEED", 125 ) || !visitor.jkxSetActor( "SET_RUNSPEED", 125 ) ) { return; }
+    if ( !resident.jkxSetActor( "SET_WALKSPEED", 40 ) || !resident.jkxSetActor( "SET_RUNSPEED", 40 ) ) { return; }
     if ( !resident.playBodyAnim( "BOTH_PLAYER_PA_1" ) ) { return; }
     if ( resident.playBodyAnim( "BOTH_STAND1" ) ) { return; }
     if ( !resident.playBodyAnim( "BOTH_PLAYER_PA_3_FLY" ) ) { return; }
@@ -310,8 +312,8 @@ void acknowledge( entity actor ) {
         sys.println( "TITLE_NAV " + actor.getName() );
     }
     sys.println( "TITLE_CALLBACK " + actor.getName() );
-    actor.setKey( "script_walk_speed", actor.getKey( "walk_speed" ) );
-    actor.setKey( "script_run_speed", actor.getKey( "run_speed" ) );
+    actor.jkxSetActor( "SET_WALKSPEED", actor.getFloatKey( "walk_speed" ) );
+    actor.jkxSetActor( "SET_RUNSPEED", actor.getFloatKey( "run_speed" ) );
     actor.jkxSetActor( "SET_IGNOREENEMIES", 0 );
     // The test pair must fight each other, even with other allies in view.
     actor.setEnemy( sys.getEntity( goal ) );
@@ -451,8 +453,8 @@ def main():
         "spawn script_runner name title_invalid",
         # Cross the Yavin slope along its contour. Luke must keep closing
         # until the Academy pursuer (+24 Z) can reach its 64-unit goal.
-        'spawn luke name visitor navgoal_radius 64 navgoal_name visitor source_script_targetname visitor title jk2 origin "272 -4544 284" angle 0 script_walk_speed 125 script_run_speed 125',
-        'spawn academy_reborn name resident navgoal_radius 56 navgoal_name resident source_script_targetname resident origin "384 -4544 284" angle 180 script_walk_speed 40 script_run_speed 40',
+        'spawn luke name visitor navgoal_radius 64 navgoal_name visitor source_script_targetname visitor title jk2 origin "272 -4544 284" angle 0',
+        'spawn academy_reborn name resident navgoal_radius 56 navgoal_name resident source_script_targetname resident origin "384 -4544 284" angle 180',
         "testMission call jk3::prepare configs/academy_check.script",
         "waitMsec 450", "testMission visitor", "testMission resident",
         "testMission call playerChannels::beginSplit", "wait 4", "testMission player1",

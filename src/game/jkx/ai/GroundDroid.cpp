@@ -156,9 +156,7 @@ bool jkxGroundDroid::UpdateRunStatus( ) {
 }
 
 float jkxGroundDroid::GroundSpeed( bool running ) const {
-	return spawnArgs.GetFloat( running ? "script_run_speed" : "script_walk_speed",
-							   spawnArgs.GetString( running ? "run_speed" : "walk_speed",
-													spawnArgs.GetString( running ? "runSpeed" : "walkSpeed" ) ) );
+	return jkx::GaitSpeed( spawnArgs, running, "0" );
 }
 
 void jkxGroundDroid::UpdateMotor( bool moving ) {

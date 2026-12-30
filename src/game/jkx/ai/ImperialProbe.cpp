@@ -286,8 +286,7 @@ void jkxImperialProbe::AdjustFlySpeed( idVec3 &velocity ) {
 	}
 	// NPC_ApplyScriptFlags can override the walking request made in ImperialProbe_Patrol.
 	const bool run = move.fl.noWalk || spawnArgs.GetInt( "probe_route_enemy" );
-	move.speed	   = spawnArgs.GetFloat( run ? "script_run_speed" : "script_walk_speed",
-										 spawnArgs.GetString( run ? "runSpeed" : "walkSpeed" ) );
+	move.speed	   = jkx::GaitSpeed( spawnArgs, run, "0" );
 	idAI::AdjustFlySpeed( velocity );
 	const idVec3 travel = move.seekPos - physicsObj.GetOrigin( );
 	if ( travel.ToVec2( ).LengthSqr( ) > 0.0f ) {

@@ -90,7 +90,7 @@ static int HandlerVersion( const char *handler ) {
 
 static const int commonBankVersion = 5;
 static const int mapBankVersion	   = 7;
-static const int campaignVersion   = 37;
+static const int campaignVersion   = 38;
 
 // Compare the export contract without retail files. Individual product
 // fingerprints still decide which volumes the worker must actually replace.

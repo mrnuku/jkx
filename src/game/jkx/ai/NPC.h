@@ -29,6 +29,7 @@ idEntity *ControlledEnemySP( const idActor &observer, idEntity *candidate, bool 
 namespace jkx {
 struct alertEvent_t;
 enum class jediStepMP_t;
+float GaitSpeed( const idDict &args, bool running, const char *defaultSpeed = NULL );
 }
 
 namespace jk2 {

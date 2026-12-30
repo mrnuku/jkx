@@ -231,10 +231,8 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 			out += va( "\"mins\" \"-%d -%d %d\"\n\"maxs\" \"%d %d %d\"\n\"offsetModel\" \"0 0 %d\"\n\"eye_height\" "
 					   "\"%d\"\n\"use_combat_bbox\" \"1\"\n",
 					   width, width, bottom, width, width, bottom + height, bottom + 24, bottom + height - 6 );
-			out += va( "\"health\" \"%d\"\n\"team\" \"%d\"\n\"script_walk_speed\" \"%d\"\n\"script_run_speed\" "
-					   "\"%d\"\n\"turn_rate\" \"%d\"\n",
-					   fields.GetInt( "health", "100" ), fly ? 1 : 2, fields.GetInt( "walkSpeed" ),
-					   fields.GetInt( "runSpeed" ), fields.GetInt( "yawSpeed", "90" ) );
+			out += va( "\"health\" \"%d\"\n\"team\" \"%d\"\n\"turn_rate\" \"%d\"\n", fields.GetInt( "health", "100" ),
+					   fly ? 1 : 2, fields.GetInt( "yawSpeed", "90" ) );
 			if ( fly ) {
 				if ( model == "probe" ) {
 					out += "\"fx_probe_death\" \"effects/jk3/explosions/probeexplosion1\"\n";

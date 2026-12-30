@@ -98,8 +98,7 @@ static bool CampaignSeeker( assetSet_t &assets, const idStr &model, idStr &sound
 			   width, width, width, width, height - 24, height - 28, height / 2 - 24 );
 	out += va( "\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n\"turn_rate\" \"%d\"\n\"fov\" \"%d\"\n",
 			   health ? health : 100, int( !health ), profile.GetInt( "yawSpeed" ), profile.GetInt( "hfov" ) * 2 );
-	out += va( "\"script_walk_speed\" \"%d\"\n\"script_run_speed\" \"%d\"\n\"fly_speed\" \"%d\"\n",
-			   profile.GetInt( "walkSpeed" ), speed, speed );
+	out += va( "\"fly_speed\" \"%d\"\n", speed );
 	out +=
 		"\"flying\" \"1\"\n\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_offset\" \"0\"\n"
 		"\"fly_bob_strength\" \"0\"\n\"use_combat_bbox\" \"1\"\n\"can_pickup_weapons\" \"0\"\n\"use_aas\" \"aas48\"\n"

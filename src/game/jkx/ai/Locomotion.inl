@@ -24,8 +24,13 @@ static int RunSpeedJK3MP( const char *type, int run ) {
 	return int( NPCSpeedJK3MP( true, false, run, 0 ) );
 }
 
-static float GaitSpeed( const idDict &args, bool running ) {
-	const char *fallback = args.GetString( running ? "runSpeed" : "walkSpeed", running ? "300" : "90" );
+float GaitSpeed( const idDict &args, bool running, const char *defaultSpeed ) {
+	// idAI::Spawn treats script_* as callback names. Only ICARUS writes those
+	// overrides after spawn. An explicit SET speed of zero must still win.
+	if ( !defaultSpeed ) {
+		defaultSpeed = running ? "300" : "90";
+	}
+	const char *fallback = args.GetString( running ? "runSpeed" : "walkSpeed", defaultSpeed );
 	const char *profile	 = args.GetString( running ? "run_speed" : "walk_speed", fallback );
 	return Max( 0.0f, args.GetFloat( running ? "script_run_speed" : "script_walk_speed", profile ) );
 }
