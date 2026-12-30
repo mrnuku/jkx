@@ -95,7 +95,7 @@ public:
 					}
 				}
 			}
-			if ( runner.nextMap[ 0 ] || runner.campaignBoundary ) {
+			if ( runner.nextMap[ 0 ] ) {
 				ReserveOrigin( runner.origin, 48 );
 			}
 			if ( runner.triggerModel > 0 ) {

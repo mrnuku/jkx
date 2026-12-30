@@ -3885,10 +3885,10 @@ static void TestKejimPostExit( ) {
 							   "\"mapname\" \"kejim_base\" \"origin\" \"4 -12 36\"}";
 	const char	   trigger[] = "{\"model\" \"*118\" \"classname\" \"trigger_once\" "
 							   "\"spawnflags\" \"1\" \"target\" \"to_kejim_base\"}";
-	const int	   stubBytes = 278 * ( sizeof( stub ) - 1 );
+	const int	   stubBytes = 5 * ( sizeof( stub ) - 1 );
 	const int	   exitBytes = sizeof( exit ) - 1;
 	unsigned char *text		 = fixture.Allocate( LUMP_ENTITIES, stubBytes + exitBytes + sizeof( trigger ) );
-	for ( int i = 0; i < 278; ++i ) {
+	for ( int i = 0; i < 5; ++i ) {
 		memcpy( text + i * ( sizeof( stub ) - 1 ), stub, sizeof( stub ) - 1 );
 	}
 	memcpy( text + stubBytes, exit, exitBytes );
@@ -3900,10 +3900,17 @@ static void TestKejimPostExit( ) {
 		   "authored Post exit pair must accept a different source position" );
 	text[ stubBytes + exitBytes + 12 ] = '9';
 	bytes							   = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) && IsKejimPostExit( entities ),
+		   "Post exit must survive brush model renumbering" );
+	text[ stubBytes + exitBytes + sizeof( trigger ) - 4 ] = 'x';
+	bytes												  = fixture.Build( );
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) && !IsKejimPostExit( entities ),
-		   "Post exit accepted an unrelated trigger model" );
+		   "Post exit accepted an unrelated trigger target" );
+	text[ stubBytes + exitBytes + sizeof( trigger ) - 4 ] = 'e';
+	bytes												  = fixture.Build( );
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "restore exit pair" );
 	mapScriptRunner_t runner = { };
-	runner.sourceEntity		 = 278;
+	runner.sourceEntity		 = 5;
 	memcpy( runner.targetName, "to_kejim_base", sizeof( "to_kejim_base" ) );
 	memcpy( runner.nextMap, "q3convert/explicit_base", sizeof( "q3convert/explicit_base" ) );
 	mapSettings_t settings;
@@ -3915,7 +3922,7 @@ static void TestKejimPostExit( ) {
 	Check( WriteMap( bsp, 0, output, settings, report ), "authored Post exit native map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"post_exit\"\n\"name\" \"q3_exit_278\"" ) != NULL &&
+	Check( strstr( map, "\"classname\" \"post_exit\"\n\"name\" \"q3_exit_5\"" ) != NULL &&
 			   strstr( map, "\"source_targetname\" \"to_kejim_base\"" ) != NULL &&
 			   strstr( map, "\"nextMap\" \"q3convert/explicit_base\"" ) != NULL &&
 			   strstr( map, "artus_mine" ) == NULL && !strstr( map, "\"spawntarget\"" ),

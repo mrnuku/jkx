@@ -13,7 +13,7 @@ Invisible entities that affect other entities or the world when activated.
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/sp/CampaignCvars.h"
 #include "jkx/sp/script/Travel.h"
-#include "../framework/GameDirPolicy.h"
+#include "jkx/sp/script/Destination.h"
 #include "Projectile.h"
 #include "vehicle/VehicleStatic.h"
 
@@ -240,17 +240,8 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		return;
 	}
 
-	const bool boundary = spawnArgs.GetBool( "campaign_boundary" );
 	const bool compiled = spawnArgs.GetBool( "require_compiled_nextmap" );
-	if ( boundary ) {
-		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-			 idStr::Icmp( nextMap, "artus_mine" ) != 0 || activator == NULL ||
-			 ( !activator->IsType( idPlayer::Type ) && ( !activator->IsType( jkxScriptRunner::Type ) ||
-														 idStr::Icmp( activator->spawnArgs.GetString( "source_script" ),
-																	  "scripts/cinematics/cinematic3.ibi" ) != 0 ) ) ) {
-			return;
-		}
-	} else if ( compiled ) {
+	if ( compiled ) {
 		if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 			 !activator ||
 			 ( !activator->IsType( idPlayer::Type ) &&
@@ -259,9 +250,6 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 			gameLocal.Warning( "JKX exit has no valid campaign activator" );
 			return;
 		}
-	}
-
-	if ( compiled || boundary ) {
 		if ( IsUseInactive( ) ) {
 			return;
 		}
@@ -309,23 +297,14 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		}
 	}
 
-	if ( boundary ) {
-		if ( !spawnArgs.GetBool( "campaign_boundary_reached" ) ) {
-			spawnArgs.SetBool( "campaign_boundary_reached", true );
-			gameLocal.Printf( "JKX_CAMPAIGN_BOUNDARY: Kejim Base complete. Artus Mine is outside this milestone.\n" );
-		}
-		return;
-	}
-
 	if ( compiled ) {
 		idStr directory = gameLocal.GetMapName( );
 		directory.StripFilename( );
 		directory += "/";
 		const idStr path = idStr( "maps/" ) + nextMap;
 		if ( path.Cmpn( directory, directory.Length( ) ) != 0 ||
-			 !idGameDirPolicy::IsPortableSegment( path.c_str( ) + directory.Length( ) ) ||
-			 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
-			gameLocal.Warning( "JKX exit cannot enter the configured compiled map '%s'", nextMap.c_str( ) );
+			 !jkx::CampaignDestinationAvailable( nextMap, path.c_str( ) + directory.Length( ) ) ) {
+			gameLocal.Warning( "JKX campaign destination unavailable: %s", nextMap.c_str( ) );
 			return;
 		}
 	}

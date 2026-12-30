@@ -2,6 +2,7 @@
 
 ## Windows installation
 
+- Campaign exits and Academy mission selection can request first-time preparation of installed maps. The Kejim Base exit now leads to Artus Mine.
 - Setup now includes all 46 Outcast and 57 Academy map sources when both games are selected. The 98 experimental maps remain available for testing. Choose Kejim Post or Yavin 1 to compile first. Other maps compile on demand.
 - Follow overall setup progress alongside the current operation. Optionally prepare shared textures, characters and weapons during setup. New installations generate missing PBR textures on the game loading screen by default. Press Escape to skip enhancement. In-game generation remains available as an experimental option.
 - Setup checks write access before conversion. Converted PK4s go in `content\jkx` beside the game executable and generated PBR textures in `content\jkx\upscale`. If the game folder is read-only, JKX uses `%APPDATA%\JKX\content`. Saves and settings stay in `%APPDATA%\JKX`. Setup skips its redundant texture cache.

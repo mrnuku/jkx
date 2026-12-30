@@ -5845,7 +5845,7 @@ static bool WriteMapTransition( mapWriter_t &out, const mapSettings_t &settings,
 	}
 	out.Text( "\"nextMap\" \"" );
 	out.Text( runner.nextMap );
-	if ( runner.nextMap[ 0 ] != '+' && !runner.campaignBoundary && runner.exitSpawnTarget[ 0 ] ) {
+	if ( runner.nextMap[ 0 ] != '+' && runner.exitSpawnTarget[ 0 ] ) {
 		out.Text( "\"\n\"spawntarget\" \"" );
 		out.Text( runner.exitSpawnTarget );
 	}
@@ -5859,9 +5859,6 @@ static bool WriteMapTransition( mapWriter_t &out, const mapSettings_t &settings,
 			out.Text( "\" \"" );
 			out.Text( values[ field ] );
 		}
-	}
-	if ( runner.campaignBoundary ) {
-		out.Text( "\"\n\"campaign_boundary\" \"1" );
 	}
 	if ( !out.Text( "\"\n}\n" ) ) {
 		return false;

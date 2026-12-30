@@ -206,7 +206,6 @@ struct mapScriptRunner_t {
 	int					  skipIndex;
 	bool				 crystalCallback;
 	bool				 crystalPod;
-	bool				 campaignBoundary;
 	int					  triggerFlags;
 	int	  triggerModel;
 	int					 navigationObstacleModel;

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "../../../Game_local.h"
-#include "../../../../framework/GameDirPolicy.h"
+#include "../../sp/script/Destination.h"
 #include "../../hud/ClassicHud.h"
 #include "MissionMotion.h"
 #include "../../weapon/WeaponIdentity.h"
@@ -799,11 +799,9 @@ const char *MissionDestination( int tier, int row, int slot ) {
 void Confirm( idPlayer &player ) {
 	idDict	   &state = player.spawnArgs;
 	const idStr map	  = state.GetString( "selection_map" );
-	const idStr path  = idStr( "maps/jk3/" ) + map;
 	// A mission script can redirect a pending choice before the player confirms it.
 	if ( ( !player.CanChangeCampaignMap( ) && !state.GetBool( "missionFailedRetry" ) ) ||
-		 !idGameDirPolicy::IsPortableSegment( map ) || fileSystem->ReadFile( path + ".map", NULL ) <= 0 ||
-		 fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
+		 !jkx::CampaignDestinationAvailable( idStr( "jk3/" ) + map, map ) ) {
 		state.SetBool( "selection_failed", true );
 		gameLocal.Warning( "JKX campaign destination unavailable: %s", map.c_str( ) );
 		return;

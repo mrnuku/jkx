@@ -943,8 +943,8 @@ def export_scene(run, profile: Path, retail: Path, kind: str, source: Path, ligh
                 or '"blaster_attachment" "jan_e11_held"' not in jan_fields
                 or '"weapon_none"' in jan_fields):
             raise ValueError("Post scene is missing its armed gameplay Jan actor")
-    if kind == "base" and ('"nextMap" "artus_mine"' not in mapped or '"campaign_boundary" "1"' not in mapped):
-        raise ValueError("Base scene is missing the Artus campaign boundary")
+    if kind == "base" and ('"nextMap" "jk2/artus_mine"' not in mapped or '"campaign_boundary"' in mapped):
+        raise ValueError("Base scene is missing the playable Artus Mine exit")
 
 
 def compile_scene(run, runtime: Path, profile: Path, kind: str, *, fitted: bool = False) -> None:

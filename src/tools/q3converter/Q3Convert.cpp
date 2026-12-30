@@ -1402,6 +1402,14 @@ static bool HasCompiledAreaGeometry( const idList<procAreaBounds_t> &bounds ) {
 	return false;
 }
 
+// A full setup publishes all source maps atomically. Their PROC is built on entry.
+static bool InstalledCampaignDestination( assetSet_t &assets, const idStr &map ) {
+	const mapEntry_t *destination = FindInstalledMap( map );
+	assetReference_t  reference;
+	return destination && !destination->derived && FindMap( map, "sp", true ) &&
+		   assets.Find( destination->source, reference );
+}
+
 static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, const bspSettings_t &limits,
 										 uint64_t &work, idStr &nextMap, const char *playerDefinition ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) || strchr( stem, '.' ) != NULL || strlen( stem ) > 100 ) {
@@ -1409,13 +1417,9 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 	}
 	assetReference_t	  reference;
 	idList<unsigned char> bytes;
-	// A full setup publishes both source maps atomically. The destination's
-	// PROC is built on entry, so validate the source selected by the exit here.
 	if ( activeConversion && activeConversion->recipe && activeConversion->recipe->installedOutput ) {
-		nextMap						  = idStr( outputNamespace.maps ) + "/" + stem;
-		const mapEntry_t *destination = FindInstalledMap( nextMap );
-		return destination && !destination->derived && !idStr::Cmp( destination->modes, "sp" ) &&
-			   assets.Find( destination->source, reference );
+		nextMap = idStr( outputNamespace.maps ) + "/" + stem;
+		return InstalledCampaignDestination( assets, nextMap );
 	}
 	const uint64_t		  maximumSourceBytes = 32u * 1024u * 1024u;
 	const uint64_t sourceLimit = limits.memoryLimit < maximumSourceBytes ? limits.memoryLimit : maximumSourceBytes;
@@ -4538,14 +4542,12 @@ struct campaignReader_t {
 	campaignStep_t ReadBrushDoor( long modelIndex, bool supplyDoor, int supplyIndex );
 	campaignStep_t ReadBrush( );
 	campaignStep_t OpenCallback( idStr &path, icarusView_t &script, bool difficultyRunner, int &deferredCallback );
-	campaignStep_t InspectCallback( const icarusView_t &script, bool &cinematic3, const char *&skipSource,
-									int &deferredCallback );
+	campaignStep_t InspectCallback( const icarusView_t &script, const char *&skipSource, int &deferredCallback );
 	campaignStep_t TranslateCallback( const icarusView_t &script, const idStr &path, bool difficultyRunner,
 									  int firstSound, campaignSoundContext_t &soundContext, int &deferredCallback );
 	campaignStep_t ReadCallbackSkip( const char *skipSource, mapScriptRunner_t &skip, idFile_Memory &skipTranslated,
 									 int firstSound, campaignSoundContext_t &soundContext, int &deferredCallback );
 	campaignStep_t AppendCallback( const idStr &path, const mapScriptRunner_t &skip, idFile_Memory &skipTranslated );
-	campaignStep_t AppendCallbackBoundary( );
 	campaignStep_t ReadCallback( );
 	campaignStep_t Read( );
 };
@@ -4562,7 +4564,7 @@ campaignStep_t campaignReader_t::ClassifyTargets( ) {
 				  scene.entities.Find( index, "endframe" ) != NULL && scene.entities.Find( index, "usescript" ) == NULL;
 	sourceExplodingCrate = classname != NULL && scene.entities.Equal( *classname, "misc_exploding_crate" );
 	bridgeCrate			 = index == 83 && sourceExplodingCrate;
-	fuelCrate		   = ( index == 171 || index == 1389 ) && sourceExplodingCrate && IsKejimPostExit( scene.entities );
+	fuelCrate			 = ( index == 171 || index == 1389 ) && sourceExplodingCrate && scene.firstWalkwayPost;
 	sourceModel		   = scene.entities.Find( index, "model" );
 	generatorModel	   = classname != NULL && scene.entities.Equal( *classname, "misc_model_breakable" ) &&
 						 sourceModel != NULL &&
@@ -4737,8 +4739,7 @@ void campaignReader_t::ClassifyActors( ) {
 	location	 = classname != NULL && scene.entities.Equal( *classname, "trigger_location" );
 	tripMine	 = classname != NULL && scene.entities.Equal( *classname, "misc_trip_mine" );
 	mouseSpawner = classname && scene.entities.Equal( *classname, "NPC_Droid_Mouse" ) && pointName;
-	gonk =
-		classname != NULL && scene.entities.Equal( *classname, "NPC_Droid_Gonk" ) && IsKejimPostExit( scene.entities );
+	gonk		 = classname != NULL && scene.entities.Equal( *classname, "NPC_Droid_Gonk" ) && scene.firstWalkwayPost;
 	beamTrain		  = scene.beamTargets[ index ] != 0;
 	stormOfficerAlias = classname && scene.entities.Equal( *classname, "NPC_StormtrooperOfficer" );
 	swampAlias		  = classname && scene.entities.Equal( *classname, "NPC_SwampTrooper" );
@@ -5587,8 +5588,8 @@ campaignStep_t campaignReader_t::ReadBrushRoffs( const bspModel_t &model, long m
 		if ( classname == NULL || !scene.entities.Equal( *classname, "func_static" ) || flags != 0 ||
 			 scene.entities.Entity( index )->pairCount != 4 || runner.targetName[ 0 ] != '\0' ||
 			 modelIndex != binding.model || model.brushCount != binding.brushCount ||
-			 ( binding.frameCount == 160 && !IsKejimPostExit( scene.entities ) ) ||
-			 model.surfaceCount != binding.surfaceCount || !hasRunnerOrigin ||
+			 ( binding.frameCount == 160 && !scene.firstWalkwayPost ) || model.surfaceCount != binding.surfaceCount ||
+			 !hasRunnerOrigin ||
 			 !LoadCampaignIcarusRun( binding.archiveMember, scene.bytes, 20 + ROFF_FRAME_LIMIT * 32 + ROFF_NOTE_BYTES,
 									 &context ) ||
 			 !ReadRoffClip( scene.bytes.Ptr( ), scene.bytes.Num( ), clip ) || clip.frameCount != binding.frameCount ||
@@ -5708,8 +5709,8 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 	}
 	// SP_func_breakable leaves INVINCIBLE brushes usable but never enables damage.
 	const bool activationOnlyBreakable = breakable && ( int( flags ) & 1 );
-	const bool walkwayHall2b = activationOnlyBreakable && hasRunnerOrigin &&
-							   !idStr::Icmp( runner.scriptTargetName, "hall2b" ) && IsKejimPostExit( scene.entities );
+	const bool walkwayHall2b		   = activationOnlyBreakable && hasRunnerOrigin &&
+										 !idStr::Icmp( runner.scriptTargetName, "hall2b" ) && scene.firstWalkwayPost;
 
 	const bool thinBreakable  = breakable && ( int( flags ) & thinBreakableFlag ) != 0;
 	const int  breakableFlags = 1 | 32 | thinBreakableFlag | saberOnlyBreakableFlag | noExplosionBreakableFlag;
@@ -5882,9 +5883,10 @@ campaignStep_t campaignReader_t::OpenCallback( idStr &path, icarusView_t &script
 	return STEP_NEXT;
 }
 
-campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, bool &cinematic3, const char *&skipSource,
+campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, const char *&skipSource,
 												  int &deferredCallback ) {
 	bool				cinematic2 = false;
+	bool				cinematic3 = false;
 	bool				beerglass  = false;
 	icarusInstruction_t op;
 	for ( int at = icarusView_t::FIRST_INSTRUCTION; script.ReadInstruction( at, op ); at = op.nextOffset ) {
@@ -6012,30 +6014,6 @@ campaignStep_t campaignReader_t::AppendCallback( const idStr &path, const mapScr
 	return STEP_NEXT;
 }
 
-campaignStep_t campaignReader_t::AppendCallbackBoundary( ) {
-	bool				  found;
-	const int			  boundarySource = 232;
-	const entityString_t *className		 = scene.entities.Find( boundarySource, "classname" );
-	const entityString_t *target		 = scene.entities.Find( boundarySource, "targetname" );
-	const entityString_t *destination	 = scene.entities.Find( boundarySource, "mapname" );
-	mapScriptRunner_t	  boundary		 = { };
-	if ( className == NULL || !scene.entities.Equal( *className, "target_level_change" ) || target == NULL ||
-		 !scene.entities.Equal( *target, "endlevel" ) || destination == NULL ||
-		 !scene.entities.Equal( *destination, "artus_mine" ) ||
-		 !scene.entities.Vector( boundarySource, "origin", boundary.origin, found ) || !found ||
-		 scene.runners.entries.Num( ) - scene.combatPointCount >= RUNNER_LIMIT ) {
-		common->Warning( "jkxQ3Convert: rejected authored Kejim Base exit 232" );
-		return STEP_ERROR;
-	}
-	boundary.sourceEntity	  = boundarySource;
-	boundary.campaignBoundary = true;
-	idStr::Copynz( boundary.targetName, "endlevel", sizeof( boundary.targetName ) );
-	idStr::Copynz( boundary.nextMap, "artus_mine", sizeof( boundary.nextMap ) );
-	scene.runners.entries.Append( boundary );
-	++scene.relayCount;
-	return STEP_NEXT;
-}
-
 campaignStep_t campaignReader_t::ReadCallback( ) {
 	idStr		   path;
 	int			  &deferredCallback = relay ? scene.deferredRelays : scene.deferred;
@@ -6046,9 +6024,8 @@ campaignStep_t campaignReader_t::ReadCallback( ) {
 		return step;
 	}
 	scene.translated.Clear( false );
-	bool		cinematic3	 = false;
 	const char *skipSource	 = NULL;
-	step					 = InspectCallback( script, cinematic3, skipSource, deferredCallback );
+	step					 = InspectCallback( script, skipSource, deferredCallback );
 	if ( step != STEP_NEXT ) {
 		return step;
 	}
@@ -6073,12 +6050,6 @@ campaignStep_t campaignReader_t::ReadCallback( ) {
 	step = AppendCallback( path, skip, skipTranslated );
 	if ( step != STEP_NEXT ) {
 		return step;
-	}
-	if ( cinematic3 ) {
-		step = AppendCallbackBoundary( );
-		if ( step != STEP_NEXT ) {
-			return step;
-		}
 	}
 	return STEP_DONE;
 }
@@ -6154,6 +6125,10 @@ bool campaignImport_t::ReadEntities( ) {
 		work -= lookup;
 		const entityString_t *classname = entities.Find( index, "classname" );
 
+		// Defer level changes until their trigger brush links have been imported.
+		if ( classname && entities.Equal( *classname, "target_level_change" ) ) {
+			continue;
+		}
 		const campaignStep_t direct = ReadDirect( index, classname );
 		if ( direct == STEP_ERROR ) {
 			common->Warning( "jkxQ3Convert: %s entity %d failed direct import", sceneStem, index );
@@ -6213,42 +6188,79 @@ bool campaignImport_t::ValidateGroups( ) {
 }
 
 bool campaignImport_t::LinkExit( const entitySettings_t &settings ) {
-	if ( baseExitStem != NULL ) {
-		bool haveExitTrigger = false;
-		for ( int i = 0; i < runners.entries.Num( ); ++i ) {
-			const mapScriptRunner_t &entry = runners.entries[ i ];
-			if ( entry.sourceEntity == 279 && entry.triggerModel == 118 && entry.wait == -1 ) {
-				haveExitTrigger = true;
-				break;
-			}
-		}
-		idStr nextMap;
-		if ( !IsKejimPostExit( entities ) || !haveExitTrigger ||
-			 runners.entries.Num( ) - combatPointCount >= RUNNER_LIMIT ||
-			 !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap,
-										   runners.playerDefinition ) ) {
-			common->Warning( "jkxQ3Convert: rejected the authored Post exit or unverified converted Base destination" );
-			return false;
+	bool linkedBase = false;
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( !type || !entities.Equal( *type, "target_level_change" ) ) {
+			continue;
 		}
 		mapScriptRunner_t transition = { };
-		transition.sourceEntity		 = 278;
+		transition.sourceEntity		 = i;
+		char map[ 96 ];
 		bool found;
 		// The trigger's target activates this exit. Only the exit's own
 		// target can identify a player start on the destination map.
-		if ( !entities.Vector( transition.sourceEntity, "origin", transition.origin, found ) || !found ||
-			 !RunnerText( entities, transition.sourceEntity, "target", transition.exitSpawnTarget,
-						  sizeof( transition.exitSpawnTarget ) ) ||
-			 !RunnerText( entities, transition.sourceEntity, "spawnflags", transition.exitFlags,
-						  sizeof( transition.exitFlags ) ) ) {
+		if ( !RunnerText( entities, i, "mapname", map, sizeof( map ) ) || !idGameDirPolicy::IsPortableSegment( map ) ||
+			 strchr( map, '.' ) != NULL || !entities.Vector( i, "origin", transition.origin, found ) || !found ||
+			 !RunnerText( entities, i, "targetname", transition.targetName, sizeof( transition.targetName ) ) ||
+			 !RunnerText( entities, i, "target", transition.exitSpawnTarget, sizeof( transition.exitSpawnTarget ) ) ||
+			 !RunnerText( entities, i, "spawnflags", transition.exitFlags, sizeof( transition.exitFlags ) ) ) {
+			common->Warning( "jkxQ3Convert: invalid level change at %s entity %d", sceneStem, i );
 			return false;
 		}
-		idStr::Copynz( transition.targetName, "to_kejim_base", sizeof( transition.targetName ) );
+		idStr nextMap;
+		if ( firstWalkwayPost && !idStr::Icmp( map, "kejim_base" ) ) {
+			if ( !baseExitStem ) {
+				continue; // Standalone Post has no verified Base destination.
+			}
+			bool haveExitTrigger = false;
+			for ( int j = 0; j < runners.entries.Num( ); ++j ) {
+				const mapScriptRunner_t &entry = runners.entries[ j ];
+				if ( entry.triggerModel > 0 && entry.wait == -1 &&
+					 !idStr::Icmp( entry.relayTarget, transition.targetName ) ) {
+					haveExitTrigger = true;
+					break;
+				}
+			}
+			if ( !haveExitTrigger || !ResolveKejimBaseDestination( assets, baseExitStem, settings.limits, work, nextMap,
+																   runners.playerDefinition ) ) {
+				common->Warning(
+					"jkxQ3Convert: rejected the authored Post exit or unverified converted Base destination" );
+				return false;
+			}
+			linkedBase = true;
+		} else if ( !idStr::Icmp( map, "disconnect" ) ) {
+			nextMap = map;
+		} else {
+			nextMap = idStr( outputNamespace.maps ) + "/" + map;
+			if ( activeConversion && activeConversion->recipe && activeConversion->recipe->installedOutput &&
+				 !InstalledCampaignDestination( assets, nextMap ) ) {
+				common->Warning( "jkxQ3Convert: unavailable campaign destination %s", nextMap.c_str( ) );
+				return false;
+			}
+		}
+		char callback[ 512 ];
+		if ( !RunnerText( entities, i, "usescript", callback, sizeof( callback ) ) ) {
+			return false;
+		}
+		if ( callback[ 0 ] && idStr::Icmp( callback, "NULL" ) ) {
+			campaignRunContext_t context = { assets, work };
+			if ( !CanonicalIcarusPath( callback, transition.sourceScript ) ||
+				 !LinkCampaignRunner( context, runners, sceneStem, transition, "exit" ) ) {
+				return false;
+			}
+			idStr::snPrintf( transition.actorUseFunction, sizeof( transition.actorUseFunction ), "icarus_exit_%d", i );
+		}
+		if ( runners.entries.Num( ) - combatPointCount >= RUNNER_LIMIT ||
+			 nextMap.Length( ) >= int( sizeof( transition.nextMap ) ) ) {
+			return false;
+		}
 		idStr::Copynz( transition.nextMap, nextMap.c_str( ), sizeof( transition.nextMap ) );
 		runners.entries.Append( transition );
 		++relayCount;
-		common->Printf( "jkxQ3Convert: bound authored Post exit 278/279 to %s\n", nextMap.c_str( ) );
+		common->Printf( "jkxQ3Convert: bound %s exit %d to %s\n", sceneStem, i, nextMap.c_str( ) );
 	}
-	return true;
+	return !baseExitStem || linkedBase;
 }
 
 bool campaignImport_t::LinkBehaviors( ) {
@@ -6324,18 +6336,13 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	char				  installedExit[ 128 ];
 	if ( firstWalkwayPost && !baseExitStem && activeConversion && activeConversion->recipe &&
 		 activeConversion->recipe->installedOutput ) {
-		if ( !RunnerText( entities, 278, "mapname", installedExit, sizeof( installedExit ) ) ) {
+		if ( !RunnerText( entities, FindLevelChange( entities, "kejim_base" ), "mapname", installedExit,
+						  sizeof( installedExit ) ) ) {
 			return false;
 		}
 		baseExitStem = installedExit;
 	}
-	const entityString_t *baseExitClass	   = entities.Find( 232, "classname" );
-	const entityString_t *baseExitAlias	   = entities.Find( 232, "targetname" );
-	const entityString_t *baseExitMap	   = entities.Find( 232, "mapname" );
-	const bool			  kejimTurretMap =
-		firstWalkwayPost || ( baseExitClass != NULL && entities.Equal( *baseExitClass, "target_level_change" ) &&
-							  baseExitAlias != NULL && entities.Equal( *baseExitAlias, "endlevel" ) &&
-							  baseExitMap != NULL && entities.Equal( *baseExitMap, "artus_mine" ) );
+	const bool kejimTurretMap = firstWalkwayPost || FindLevelChange( entities, "artus_mine" ) >= 0;
 
 	campaignImport_t scene = {
 		bsp,	  assets,		 work,		  sceneStem,		baseExitStem,	  runners,

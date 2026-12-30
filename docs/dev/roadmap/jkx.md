@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0 complete, IB1–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0 complete, IB1 in qualification, IB2–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -67,6 +67,21 @@ declarations during IB2 and IB5. Loose Kejim Post and Yavin1b field/status
 counts matched the packed reports. Five synthetic cases covered actor
 ordering, missing callbacks, built-in behavior, skill flags, lost parameters,
 brush skipping and target chains. See [commands and report semantics](../jkx-mapvalidator.md#logical-entities-and-icarus).
+
+IB1 implementation and checks. Outcast imports authored level changes by
+relationship, including the Kejim Base exit to Artus Mine. Retain the loose
+Post export check for a verified Base. Managed exits and Academy mission
+confirmation accept a verified SP catalog entry backed by a mounted map
+member before its first compile. Loose destinations still need both source
+and PROC. Refresh the Base and brush-world exports before testing new links.
+
+The Release RBSP fixture accepted renumbered entities and rejected a broken
+trigger relationship. A hidden Vulkan run on loose Kejim Post skipped the
+opening once, restored both objectives and player movement, retained live Jan
+and crossed the authored trigger into playable Base. This checks the runtime
+handoff on existing loose data. IB1 remains open for cold and cached travel
+on refreshed banks along both chains above, including transfer state,
+Academy selection and failure paths. Reuse the IB0 baseline until IB10.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,

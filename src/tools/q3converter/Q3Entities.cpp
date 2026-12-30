@@ -394,31 +394,41 @@ bool entityView_t::Scalar( int entity, const char *key, float &out, bool &found 
 	return Numbers( entity, key, &out, 1, found );
 }
 
-bool IsKejimPostExit( const entityView_t &entities ) {
-	static const struct {
-		int			entity;
-		const char *key;
-		const char *value;
-	} expected[] = { { 278, "classname", "target_level_change" },
-					 { 278, "targetname", "to_kejim_base" },
-					 { 278, "mapname", "kejim_base" },
-					 { 279, "classname", "trigger_once" },
-					 { 279, "target", "to_kejim_base" },
-					 { 279, "model", "*118" },
-					 { 279, "spawnflags", "1" } };
-
-	if ( !entities.IsValid( ) || entities.Count( ) < 280 || entities.Entity( 278 )->pairCount != 4 ||
-		 entities.Entity( 279 )->pairCount != 4 ) {
-		return false;
-	}
-	for ( unsigned int i = 0; i < sizeof( expected ) / sizeof( expected[ 0 ] ); ++i ) {
-		const entityString_t *value = entities.Find( expected[ i ].entity, expected[ i ].key );
-		if ( value == NULL || !entities.Equal( *value, expected[ i ].value ) ) {
-			return false;
+int FindLevelChange( const entityView_t &entities, const char *map ) {
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		const entityString_t *type		  = entities.Find( i, "classname" );
+		const entityString_t *destination = entities.Find( i, "mapname" );
+		if ( type && entities.Equal( *type, "target_level_change" ) && destination &&
+			 entities.Equal( *destination, map ) ) {
+			return i;
 		}
 	}
-	float origin[ 3 ];
-	bool  hasOrigin;
-	return entities.Vector( 278, "origin", origin, hasOrigin ) && hasOrigin;
+	return -1;
+}
+
+bool IsKejimPostExit( const entityView_t &entities ) {
+	const int			  exit = FindLevelChange( entities, "kejim_base" );
+	const entityString_t *name = exit >= 0 ? entities.Find( exit, "targetname" ) : NULL;
+	char				  target[ 128 ];
+	float				  origin[ 3 ];
+	bool				  found;
+	if ( !name || !entities.CopyString( *name, target, sizeof( target ) ) || !target[ 0 ] ||
+		 !entities.Vector( exit, "origin", origin, found ) || !found ) {
+		return false;
+	}
+	for ( int i = 0; i < entities.Count( ); ++i ) {
+		const entityString_t *link = entities.Find( i, "target" );
+		if ( !link || !entities.Equal( *link, target ) ) {
+			continue;
+		}
+		const entityString_t *type	= entities.Find( i, "classname" );
+		const entityString_t *flags = entities.Find( i, "spawnflags" );
+		const entityString_t *model = entities.Find( i, "model" );
+		if ( type && entities.Equal( *type, "trigger_once" ) && flags && entities.Equal( *flags, "1" ) && model &&
+			 entities.StringData( *model )[ 0 ] == '*' ) {
+			return true;
+		}
+	}
+	return false;
 }
 } // namespace q3converter

@@ -100,6 +100,7 @@ private:
 	bool Numbers( int entity, const char *key, float *out, int count, bool &found ) const;
 };
 
+int FindLevelChange( const entityView_t &entities, const char *map );
 // Recognize the retail Kejim Post exit and its paired player touch trigger.
 bool IsKejimPostExit( const entityView_t &entities );
 } // namespace q3converter

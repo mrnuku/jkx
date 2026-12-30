@@ -22,6 +22,25 @@ Settings settings;
 idStr	 root;
 idStr	 installRoot;
 bool	 managed = false;
+// Publish the verified SP subset to the game DLL without exposing setup workers
+// or inferring an installation from the command-line jkx_configured switch.
+idCVar campaignMaps( "jkx_managedCampaignMaps", "", CVAR_SYSTEM | CVAR_ROM,
+					 "Installed JKX campaign destinations eligible for first-use preparation" );
+
+void PublishCampaignMaps( ) {
+	idStr ids = "|";
+	for ( int i = 0; i < q3converter::MapCount( ); ++i ) {
+		const char *id = q3converter::MapEntry( i ).id;
+		if ( ( !settings.outcast.IsEmpty( ) && !idStr::Cmpn( id, "jk2/", 4 ) ) ||
+			 ( !settings.academy.IsEmpty( ) && !idStr::Cmpn( id, "jk3/", 4 ) ) ) {
+			if ( q3converter::FindInstalledMap( id ) && q3converter::FindMap( id, "sp", true ) ) {
+				ids += id;
+				ids += "|";
+			}
+		}
+	}
+	campaignMaps.SetString( ids );
+}
 
 idStr Join( const idStr &parent, const char *leaf ) {
 	idStr path = parent;
@@ -463,6 +482,7 @@ void Startup( ) {
 		}
 	}
 	VerificationLog( installer, before, true );
+	PublishCampaignMaps( );
 	if ( unattended ) {
 		managed = true;
 		return;

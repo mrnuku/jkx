@@ -1791,11 +1791,12 @@ void probeCampaignExit() {
     if ($player1.getHealth() <= 0) {
         sys.trigger($guilt_runner);
     }
-    sys.setSpawnArg("nextMap", "artus_mine");
-    sys.setSpawnArg("campaign_boundary", "1");
+    // An absent destination reaches validation only when travel is permitted.
+    sys.println("GUILT_EXIT hp=" + $player1.getHealth());
+    sys.setSpawnArg("nextMap", "jk2/guilt_fixture_absent");
     entity exitTarget = sys.spawn("post_exit");
     sys.trigger(exitTarget);
-    sys.println("GUILT_EXIT hp=" + $player1.getHealth() + " reached=" + exitTarget.getFloatKey("campaign_boundary_reached"));
+    sys.println("GUILT_EXIT_DONE");
     exitTarget.remove();
 }
 void reportTurn() {
@@ -2481,8 +2482,11 @@ void killShadow() {
         tasks = re.findall(r"^GUILT_TASK (.+)$", log, re.M)
         if tasks != ["runner started", "child started"]:
             raise RuntimeError(f"Unexpected campaign task execution across friendly retaliation: {tasks}")
-        exits = re.findall(r"^GUILT_EXIT hp=(\d+) reached=([01])$", log, re.M)
-        if exits != [("100", "1"), ("100", "0"), ("0", "0")]:
+        probes = log.split("GUILT_EXIT hp=")[1:]
+        exits = [(part.splitlines()[0].strip(), "JKX campaign destination unavailable: jk2/guilt_fixture_absent"
+                  in part.partition("GUILT_EXIT_DONE")[0])
+                 for part in probes]
+        if exits != [("100", True), ("100", False), ("0", False)]:
             raise RuntimeError(f"Unexpected campaign exit before, during or after retaliation: {exits}")
         turn = re.search(r"^JEDI_FRIENDLY_TURN t=(\d+) actor=escort count=3 skill=2$", log, re.M)
         deaths = re.findall(r"^PLAYER_GUILT_DEATH t=(\d+) pose=(\w+) respawn=(\d+)$", log, re.M)

@@ -204,7 +204,8 @@ static bool DiscoverCampaignRunners( const bspView_t &bsp, bool &runners ) {
 	}
 	for ( int i = 0; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
-		if ( type && entities.Equal( *type, "target_scriptrunner" ) ) {
+		if ( type &&
+			 ( entities.Equal( *type, "target_scriptrunner" ) || entities.Equal( *type, "target_level_change" ) ) ) {
 			runners = true;
 			return true;
 		}
