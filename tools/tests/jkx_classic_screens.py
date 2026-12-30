@@ -28,7 +28,7 @@ FRONT = (
     ("All", "settings", "jk.paused", "Settings", "Pause → Setup → return to current session", "Live UI2/UI7 — Returned to Pit and Yavin1b. Both MP Video panels restored pause input and retained team membership."),
     ("All", "settings", "jk.quality", "Graphics", "Graphics → quality and overrides", "Live UI2 — Apply a fresh edit. Launcher and renderer guards have fixture coverage."),
     ("All", "settings", "jk.video2", "Settings", "More Video → advanced options", "Live UI2 — Open and close advanced options."),
-    ("All", "settings/system", "jk.setup", "Preferences", "Display → native settings and rollback", "Live UI2/7 — JK2SP home and pause rollback. Five tabs on Chinese JK2MP desktop and Korean JK3SP touch. Check rollback on the other routes."),
+    ("All", "settings/system", "jk.setup", "Preferences", "Display → native settings and rollback", "Live UI2/7 — All four homes and both SP pause menus reverted 1024 to 1280. Five tabs on Chinese JK2MP desktop and Korean JK3SP touch. MP pause rollback remains separate."),
     ("All", "settings", "jk.driver", "Settings", "Video driver details", "Live UI2/7 — Opened and dismissed details in Brazilian Portuguese Outcast MP and Italian Academy SP touch."),
     ("All", "settings", "jk.mix", "Settings", "Audio controls", "Live UI2/7 — Checked audio after dismissing driver details. Physical device switching remains unverified."),
     ("All", "settings", "jk.options", "Settings", "Gameplay choices", "Live UI2 — Open gameplay and return."),

@@ -12104,7 +12104,9 @@ idSessionLocal::UpdateScreen
 */
 void idSessionLocal::UpdateScreen( bool outOfSequence ) {
 
-	if ( IsDedicatedServer() ) {
+	// A failed display restart can pump screen updates between renderer
+	// shutdown and rollback. BeginFrame cannot allocate commands in that gap.
+	if ( IsDedicatedServer( ) || !renderSystem || !renderSystem->IsOpenGLRunning( ) ) {
 		return;
 	}
 

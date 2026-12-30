@@ -217,7 +217,9 @@ bool BuildDisplayRequest(const StateValues& values, const rendererDisplayState_t
 		expected.logicalWidth=p.width; expected.logicalHeight=p.height; expected.positionValid=topology.absolutePlacement; plan.checkPosition=topology.absolutePlacement;
 	} else {
 		expected.logicalWidth=p.width; expected.logicalHeight=p.height;
-		expected.positionValid=topology.absolutePlacement; plan.checkPosition=topology.absolutePlacement;
+		// SDL sizes hidden windows without pinning their decorated desktop position.
+		expected.positionValid = topology.absolutePlacement && !p.hiddenWindow;
+		plan.checkPosition	   = expected.positionValid;
 		// A bordered window keeps its place on its display. A fullscreen or
 		// borderless window sits at the display's origin, which would put the
 		// new window's title bar off the screen, so that one is centred.
@@ -242,7 +244,10 @@ bool BuildDisplayRestore(const rendererDisplayState_t& captured, const SystemDis
 	r.parms.hiddenWindow=w.hidden; r.parms.width=w.fullscreen?w.pixelWidth:w.logicalWidth; r.parms.height=w.fullscreen?w.pixelHeight:w.logicalHeight;
 	r.parms.multiSamples=captured.presentation.samples; r.swapInterval=captured.presentation.swapInterval;
 	r.parms.displayHz=w.fullscreen&&!w.fullscreenDesktop?int(std::floor(w.refreshRate+.5f)):0;
-	r.maximized=w.maximized; r.restorePlacement=w.positionValid && topology.absolutePlacement; r.windowX=w.windowX; r.windowY=w.windowY;
+	r.maximized		   = w.maximized;
+	r.restorePlacement = !w.hidden && w.positionValid && topology.absolutePlacement;
+	r.windowX		   = w.windowX;
+	r.windowY		   = w.windowY;
 	plan.checkPixels=plan.checkMode=plan.checkRefresh=true; plan.checkPosition=r.restorePlacement;
 	plan.monitors.push_back(*display);
 	if (r.parms.borderless && !topology.absolutePlacement) {

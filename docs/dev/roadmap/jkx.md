@@ -148,6 +148,13 @@ confirmed a fresh edit. The `--source pause` runs on Pit and Yavin1b
 also verified pause input ownership after both exits. Outcast SP
 `--source display` and `--source pause-display` exercised the native
 confirmation and rollback with window widths 1280 → 1024 → 1280.
+UI7 repeated this from all four homes and Academy's Yavin1b pause
+menu. Hidden SDL windows validate size, display and mode without
+requiring a desktop position. Requiring coordinates had rejected a
+valid resize, then a gameplay draw during renderer shutdown crashed
+in `R_FrameAlloc`. Screen updates now wait for a running renderer.
+Visible windows retain placement checks. The old hidden test's failed
+recovery record was archived alongside its dump.
 Live MP pause, physical device changes and controller input remain
 integrated checks for UI7.
 
