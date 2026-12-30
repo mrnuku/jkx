@@ -336,9 +336,16 @@ cover map loads. Remote download interruption is a separate check.
   checked 789 required keys per language without fallback.
   The audit now includes loading documents and six native startup phases.
   The Polish audit has no English fallbacks. Chinese, Japanese and
-  Korean still use English for 1,075 keys each. Check the inherited language
-  banks and per-key consumers in `.tmp/jkx/ui-languages.json` before
-  replacing them. Width estimates precede fitting and wrapping. See the
+  Korean still use English for 1,047 keys each after translating 28
+  settings, server, profile and loading keys per language. The audit
+  includes inactive routes. Check the per-key consumers in
+  `.tmp/jkx/ui-languages.json` before replacing inherited strings.
+  At 720p Vulkan, Chinese JK2MP Setup showed the translated saber color,
+  team default and Advanced button. Advanced showed the new gameplay
+  labels but still reported English in the language selector. Inspect
+  the retained Game Options language list and selected index with
+  `sys_lang chinese` before changing the selector. Several adjacent
+  sections also still show English. Width estimates precede fitting and wrapping. See the
   Spanish controls check below. French 4:3 captures now show the full
   Outcast saber color caption and Academy download caption. The selected
   footstep value still uses an ellipsis in its closed dropdown.

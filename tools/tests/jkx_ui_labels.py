@@ -35,6 +35,19 @@ def front_button(doc, variant):
 
 
 class Labels(unittest.TestCase):
+    def test_cjk_classic_choices(self):
+        # These engine labels are also used by Classic. The saber chooser
+        # indexes the palette by color ID and skips cyan in Outcast.
+        root = TOOLS.parent / "content/jkx/strings"
+        for language in ("chinese", "japanese", "korean"):
+            source = (root / f"{language}_jkx_classic.lang").read_text(encoding="utf-8")
+            labels = dict(re.findall(r'"#str_(\d+)"\s+"([^"\n]+)"', source))
+            for key, count in (("41213", 8), ("232540", 3), ("229977", 9)):
+                with self.subTest(language=language, key=key):
+                    options = labels[key].split(";")
+                    self.assertEqual(len(options), count)
+                    self.assertTrue(all(item.strip() for item in options))
+
     def test_front(self):
         for variant, key in KEYS.items():
             with self.subTest(variant=variant):
