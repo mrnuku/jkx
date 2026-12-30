@@ -19,6 +19,10 @@ static bool MoveFitOutput( sceneStore_t &store, const idStr &from, const idStr &
 }
 
 static bool AcceptFittedMap( sceneStore_t &store, const idStr &input, const idStr &output ) {
+	if ( !store.HasOutput( output + ".map" ) ) {
+		common->Warning( "jkxQ3Convert: lighting pass did not produce %s.map", output.c_str( ) );
+		return false;
+	}
 	const char *companions[] = { ".script", ".entities.json" };
 	bool		removed		 = false;
 	for ( const char *suffix : companions ) {
@@ -105,6 +109,10 @@ static bool InternFitMasks( sceneStore_t &store, const idStr &material, const id
 
 static bool FitSceneLighting( sceneStore_t &store, const mapEntry_t &map, assetSet_t &assets, const char *base,
 							  bool install ) {
+	const outputNamespaceScope_t scene( outputNamespace.assets );
+	if ( !outputNamespace.SetRuleSource( map.source ) ) {
+		return false;
+	}
 	const char		*stem	   = map.id + 4;
 	const idStr		 input	   = outputNamespace.Map( stem );
 	const idStr		 fitted	   = idStr( stem ) + "_fitted";

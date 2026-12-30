@@ -388,18 +388,8 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		}
 	}
 	outputNamespace.ruleStem[ 0 ] = 0;
-	// A fitted output has a different name, but must use the source BSP's
-	// emission rules to replace the same projectors as the initial scene.
-	if ( scene || surfaceRefresh ) {
-		idStr path = sourceBsp;
-		path.BackSlashesToSlashes( );
-		idStr sourceName;
-		path.ExtractFileBase( sourceName );
-		sourceName.ToLower( );
-		if ( sourceName.Length( ) >= int( sizeof( outputNamespace.ruleStem ) ) ) {
-			return;
-		}
-		idStr::Copynz( outputNamespace.ruleStem, sourceName, sizeof( outputNamespace.ruleStem ) );
+	if ( ( scene || surfaceRefresh ) && !outputNamespace.SetRuleSource( sourceBsp ) ) {
+		return;
 	}
 	bspView_t bsp;
 	if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ), settings.geometry.limits ) ) {

@@ -13,6 +13,21 @@ struct outputNamespace_t {
 	// the retail scene. Resolve conversion decisions against its BSP.
 	char ruleStem[ 128 ] = { };
 
+	// Both the installer and the console fit lights under temporary output
+	// names. The original BSP selects the emission rules in every pass.
+	bool SetRuleSource( const char *sourceBsp ) {
+		idStr path = sourceBsp;
+		path.BackSlashesToSlashes( );
+		idStr sourceName;
+		path.ExtractFileBase( sourceName );
+		sourceName.ToLower( );
+		if ( sourceName.IsEmpty( ) || sourceName.Length( ) >= int( sizeof( ruleStem ) ) ) {
+			return false;
+		}
+		idStr::Copynz( ruleStem, sourceName, sizeof( ruleStem ) );
+		return true;
+	}
+
 	const char *RuleStem( const char *output ) const {
 		return ruleStem[ 0 ] ? ruleStem : output;
 	}
