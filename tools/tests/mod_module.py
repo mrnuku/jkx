@@ -153,6 +153,9 @@ def validate_languages(archive: ZipFile) -> None:
     supplements_by_locale = {"french": {"90064366", "90064371", "90067028", "90067048"},
                              "german": {"90064366", "90000566", "90000567", "90067048"},
                              "spanish": {"90000566", "90000567", "90067048"}}
+    # The Outcast host's mastery selector also needs the unchanged Padawan and Jedi names.
+    for locale in ("french", "german", "spanish"):
+        supplements_by_locale[locale].update(("90000583", "90000584"))
     # Startup phases, password and binding prompts absent from these base tables.
     for locale in ("chinese", "japanese", "korean", "polish"):
         supplements_by_locale[locale] = {str(n) for n in (104321, 104343, *range(104346, 104352), 107000)}

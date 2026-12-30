@@ -25,6 +25,17 @@ ENTRY = re.compile(r'^\s*"(#str_\d+)"\s+"((?:[^"\\\r\n]|\\.)*)"', re.M)
 BANK = re.compile(r"strings/([a-z]+)_(.+)\.lang$")
 DOCS = ("guis/menu/", "guis/hud/", "guis/loading/")
 ADVANCED = {"guis/menu/settings/game.rui", "guis/menu/touch/game.rui"}
+ARENA = {f"guis/menu/{layout}{page}.rui" for layout in ("", "touch/")
+         for page in ("createserver", "joingame", "multiplayer", "mp_welcome")}
+# framework/jkx/Host.inl publishes these banks by row and selected title.
+# None of the numeric fields, mastery ranks or advanced option pairs are
+# guaranteed to appear as literal keys in the host documents.
+HOST_BANKS = (
+    (90000565, 90000569), (90000581, 90000588), (90069612, 90069617),
+    (90070908, 90070957), (90071100, 90071110),
+    (91205138, 91205142), (91205154, 91205161), (91209613, 91209618),
+    (91210909, 91210912), (91210915, 91210965), (91211100, 91211112),
+)
 
 
 def mounted(stage, stack):
@@ -92,8 +103,17 @@ def labels(node, name, bound, face="marine", size=16, caption_width=None):
         yield from labels(child, name, bound, face, size, column)
 
 
+def indexed_labels(node):
+    # Tooltips also contain semicolons. Only indexed choices use them as separators.
+    for option in node.get("control", {}).get("options", ()):
+        if "labelIndex" in option:
+            yield option["label"]
+    for child in node.get("children", ()):
+        yield from indexed_labels(child)
+
+
 def inventory(files):
-    keys, boxes = defaultdict(set), []
+    keys, boxes, choices = defaultdict(set), [], set()
     for name, path in sorted(files.items()):
         if not name.startswith(DOCS) or not name.endswith(".rui"):
             continue
@@ -102,6 +122,7 @@ def inventory(files):
         for key in KEY.findall(text):
             keys[key].add(name)
         doc = json.loads(text[text.index("{"):])
+        choices.update(indexed_labels(doc["root"]))
         bound = defaultdict(set)
         for binding in doc.get("bindings", ()):
             bound[binding.get("node")].add(binding.get("property"))
@@ -116,7 +137,10 @@ def inventory(files):
     # Folder, cache and VR profile commands emit their own result messages.
     for key in (234207, 234208, 234209, 234224, 234225, 234226, 234245, 234246, 234248, 234249, 234250):
         keys[f"#str_{key}"].update(ADVANCED)
-    return keys, boxes
+    for first, last in HOST_BANKS:
+        for key in range(first, last + 1):
+            keys[f"#str_{key}"].update(name for name in ARENA if name.endswith("/createserver.rui"))
+    return keys, boxes, choices
 
 
 def glyph_measure(files):
@@ -161,9 +185,10 @@ def lookup(table, key):
     return table.get(key, "").strip()
 
 
-def audit(language, banks, keys, boxes, measure):
+def audit(language, banks, keys, boxes, choices, measure):
     english, local = banks["english"], banks[language]
     missing, fallback, malformed, advanced_fallback = [], [], [], []
+    arena_fallback = []
     absent, used = defaultdict(set), defaultdict(set)
     widths, risky = [], []
     values = {}
@@ -174,15 +199,18 @@ def audit(language, banks, keys, boxes, measure):
             (fallback if text else missing).append(key)
             if text and ADVANCED.intersection(keys[key]):
                 advanced_fallback.append(key)
+            if text and ARENA.intersection(keys[key]):
+                arena_fallback.append(key)
         if "\ufffd" in text or KEY.search(text):
             malformed.append(key)
-        elif ADVANCED.intersection(keys[key]):
+        elif ADVANCED.intersection(keys[key]) or ARENA.intersection(keys[key]):
             # One missing separator silently changes every subsequent
             # choice index. Result notices also carry printf arguments.
             base = lookup(english, key)
-            if ((";" in base and (base.count(";") != text.count(";") or
-                                  not all(part.strip() for part in text.split(";"))))
-                    or re.findall(r"%[sd]", base) != re.findall(r"%[sd]", text)):
+            invalid_list = key in choices and (
+                base.count(";") != text.count(";") or not all(part.strip() for part in text.split(";"))
+            )
+            if invalid_list or re.findall(r"%[sd]", base) != re.findall(r"%[sd]", text):
                 malformed.append(key)
         values[key] = text
 
@@ -224,7 +252,8 @@ def audit(language, banks, keys, boxes, measure):
             values[key] = text
             advance(key, "marine")
             dynamic += 1
-    return dict(unresolved=missing, english_fallback=fallback, advanced_fallback=advanced_fallback, malformed=malformed,
+    return dict(unresolved=missing, english_fallback=fallback, advanced_fallback=advanced_fallback,
+                arena_fallback=arena_fallback, malformed=malformed,
                 additional_bank_entries=dynamic,
                 missing_glyphs={k: sorted(v) for k, v in sorted(absent.items())},
                 unique_glyphs={k: len(v) for k, v in sorted(used.items())},
@@ -244,7 +273,7 @@ def main():
     with ExitStack() as stack:
         files = mounted(args.stage, stack)
         banks = dictionary(files)
-        keys, boxes = inventory(files)
+        keys, boxes, choices = inventory(files)
         measure = glyph_measure(files)
         report = dict(keys={key: sorted(keys[key]) for key in sorted(keys)}, boxes=len(boxes), languages={})
         print(f"{len(keys)} keys, {len(boxes)} label references, {len(languages)} languages")
@@ -252,13 +281,16 @@ def main():
         for lang in languages:
             if not banks.get(lang) or f"strings/{lang}_jkx.lang" not in files:
                 raise ValueError(f"Missing staged {lang} JKX language bank")
-            row = audit(lang, banks, keys, boxes, measure)
+            row = audit(lang, banks, keys, boxes, choices, measure)
             report["languages"][lang] = row
             counts = [len(row[k]) for k in ("unresolved", "english_fallback", "malformed", "missing_glyphs", "width_risks")]
             widest = max(item["advance"] for group in row["longest"].values() for item in group)
             print(f"{lang:11} " + " ".join(f"{n:7}" for n in counts) + f" {widest:10.1f}")
             if row["advanced_fallback"]:
                 print(f"{lang} Advanced Options missing local entries: {row['advanced_fallback'][:10]}")
+                failed = True
+            if row["arena_fallback"]:
+                print(f"{lang} MP menus missing local entries: {row['arena_fallback'][:10]}")
                 failed = True
             failed |= bool(counts[0]) or any(counts[2:4]) or (args.strict and bool(counts[1]))
     args.report.parent.mkdir(parents=True, exist_ok=True)
