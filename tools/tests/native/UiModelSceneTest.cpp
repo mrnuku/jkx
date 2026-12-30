@@ -231,6 +231,26 @@ static void ActualRuntime() {
     Check(host.released.size()==2 && host.released[0]!=host.released[1],"shutdown releases the remaining scene");
 }
 
+static void ZoomedPreview() {
+    auto source = Source();
+    auto &box = source["root"]["children"][0]["properties"];
+    box["width"]["value"] = 1350;
+    box["height"]["value"] = 1500;
+    ModelHost host;
+    Runtime runtime(host);
+    std::vector<Diagnostic> diagnostics;
+    Viewport view;
+    view.width = 3840;
+    view.height = 2160;
+    view.displayScale = 3;
+    Check(runtime.Initialize() && runtime.LoadDocument(Encode(source), "zoom.rui", diagnostics) &&
+          runtime.Frame(view, .1) && host.calls.size() == 1 && !host.painted.empty(),
+          "zoom beyond the target budget keeps the menu visible");
+    Check(host.calls.back().width == 1944 && host.calls.back().height == 2160,
+          "4K zoom fits the viewport without distorting the model");
+    runtime.Shutdown();
+}
+
 static void MovieRuntime( ) {
 	Json::Value source = Source( );
 	auto	   &node   = source[ "root" ][ "children" ][ 0 ];
@@ -931,5 +951,6 @@ int main( int argc, char **argv ) {
 	MovieRuntime( );
 	SchemaAndTransactions( );
 	ActualRuntime( );
+	ZoomedPreview( );
 	std::printf( "retained model scene: %u checks passed\n", checks );
 }

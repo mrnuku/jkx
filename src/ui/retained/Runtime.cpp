@@ -5270,9 +5270,19 @@ bool Runtime::Frame(const Viewport& viewport, double seconds) {
 		Rml::Rectanglef projected;
 		if (!Rml::ElementUtilities::GetBoundingBox(projected,model.element,Rml::BoxArea::Border)) continue;
 		const double scale=std::max({1.0,double(projected.Width()/size.x),double(projected.Height()/size.y)});
-		const double width=std::ceil(size.x*scale),height=std::ceil(size.y*scale);
-		if (!std::isfinite(width) || !std::isfinite(height) || width>8192 || height>8192 || width*height>16777216) {
-			impl->host.Log(true,"Projected model scene exceeds its render-target budget"); return false;
+		double width = std::ceil( size.x * scale );
+		double height = std::ceil( size.y * scale );
+		if ( !std::isfinite( width ) || !std::isfinite( height ) ) {
+			impl->host.Log( true, "Invalid projected model dimensions" );
+			return false;
+		}
+		// Zoom animations can extend far outside the viewport. Fit the backing
+		// texture uniformly, leaving the projected rectangle and its clipping intact.
+		const double fit = std::min( { 1.0, std::min( viewport.width, 8192 ) / width,
+									   std::min( viewport.height, 8192 ) / height, std::sqrt( 16777216.0 / ( width * height ) ) } );
+		if ( fit < 1.0 ) {
+			width = std::max( 1.0, std::floor( width * fit ) );
+			height = std::max( 1.0, std::floor( height * fit ) );
 		}
 		ModelScene scene; std::string image,error;
 		if (!ResolveModelScene(*model.spec,impl->state.Variables(),scene,error)) { impl->host.Log(true,error); return false; }
