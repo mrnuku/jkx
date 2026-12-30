@@ -341,6 +341,21 @@ Both sides bound the staff with blade masks 3/0 on the next spawn.
 The dual pair was superseded before respawn. This check covers editor
 commands and simulated pointer input, leaving physical devices open.
 
+Run `python tools/tests/jkx_ui_status.py --q4 <retail-root>` for timed
+icons and connection recovery. On FFA Raven and FFA2 the staged 720p
+Vulkan clients showed Seeing at the title-specific position. Server and
+client each recorded one ten-second activation costing 20 Force points.
+The HUD mask changed from zero to bit 14 and back to zero. Captures
+confirmed that the icon appeared and cleared.
+
+The same clients dropped 136 of 136 and 150 of 150 incoming loopback
+packets respectively during a 3.65-second interruption. Both showed
+the warning, cleared it after delivery resumed and remained in play.
+Loss history fell from 41 and 40 red columns to zero on the two graphs.
+At unit HUD scale the Academy graph sits 25 virtual units higher to
+clear the dial. The checks use the steady warning and graph because
+the plug icon blinks. They do not measure its blink period.
+
 Run `tools/tests/jkx_ui_listen.py` with `--q4 <retail-root>` and
 `--home jk2mp`, then with `--home jk3mp --touch`. Both staged 720p
 Vulkan clients hosted local DM through Play → Create → Begin on

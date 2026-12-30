@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 68 · **Fixture** 11 · **Unverified** 13 · **Separate** 2
+**Live** 70 · **Fixture** 11 · **Unverified** 11 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -70,7 +70,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | MP | In-match player editor | `hud/player_setup` | `art.background_pic` | [PlayerSetup](../../src/game/jkx/common/hud/PlayerSetup.inl) | Live UI7 — Both clients selected a portrait from Pause → Player. Imperial Worker and Alora 2 persisted through respawn. |
 | JK3MP | In-match saber editor | `hud/saber_setup` | `focusCategory` | [SaberMenuHud](../../src/game/jkx/jk3mp/SaberMenuHud.inl) | Live UI7 — Cancel retained single_5. Dual and staff previews changed colors during play. The final staff bound both blades on respawn. |
 | MP | Arena popup, bot and voice actions | `hud/arena_popup` | `panel` | [ArenaPopup](../../src/game/jkx/mp/hud/ArenaPopup.inl) | Unverified — Open bot and voice panels and cancel separately. |
-| MP | Lag indicator or disconnect icon | `hud/arena_network` | `lag` | [ClassicHud](../../src/game/jkx/mp/hud/ClassicHud.cpp) | Unverified — Interrupt packets and verify recovery clears the icon. |
+| MP | Lag indicator or disconnect icon | `hud/arena_network` | `lag` | [ClassicHud](../../src/game/jkx/mp/hud/ClassicHud.cpp) | Live UI7 — Both clients showed the interruption warning during packet loss. It cleared on recovery and red history bars aged out. |
 | JK3MP | Hacking progress | `hud/arena_hacking` | `fill` | [ClassicHud](../../src/game/jkx/mp/hud/ClassicHud.cpp) | Unverified — Start and interrupt hacking on a compatible objective. |
 | JK3MP | Siege class selection | `hud/classic_siege` | `backdrop` | [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl) | Live UI5 — Request invalid_ui5 and compare with accepted class 33. |
 | JK3MP | Siege briefing | `hud/classic_briefing` | `mappic` | [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl) | Live UI5 — Open as a team member and confirm spectator denial. |
@@ -98,7 +98,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | SP | Cinematic bars and scripted text | `hud/status_messages` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Check Kejim notifications and caption expiry. Inspect cinematic bars separately. |
 | All | Clash and effect flashes | `hud/status_flash` | `clash` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Clash blades and check flash decay. |
 | MP | Lagometer samples | `hud/status_network` | `chart` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Lagometer alignment. Compare with injected jitter. |
-| MP | Active power icons | `hud/status_powers` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Activate a timed power and check icon removal. |
+| MP | Active power icons | `hud/status_powers` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both clients showed rank-one Seeing and cleared the icon on expiry. Server and client agreed on the ten-second duration. |
 | MP | Score display | `hud/status_scores` | `rank` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Check rank clearance above the network graph. |
 | JK3MP | Siege radar and brackets | `hud/status_radar` | `contacts` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Enter Siege and track a moving radar contact. |
 | JK3MP | Siege clock | `hud/status_siege` | `frame.x` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Check Siege headings and compare against a running round. |
