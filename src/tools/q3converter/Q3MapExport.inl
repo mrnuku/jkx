@@ -378,6 +378,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.arenaRoffs			 = &campaign->arenaRoffs;
 		settings.effectMotions		 = &campaign->effectMotions;
 		settings.behaviorPrograms	 = &campaign->behaviorPrograms;
+		settings.requiredSpeakers	 = &campaign->requiredSpeakers;
+		settings.entitySpawns		 = &campaign->entitySpawns;
 		settings.vehicleCallbacks	 = &campaign->vehicleCallbacks;
 		settings.scriptRunners		 = campaign->entries.Ptr( );
 		settings.railSounds			 = campaign->railSounds;

@@ -3363,31 +3363,22 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( confirmMap, "/solid_translucent\"" ) != NULL,
 		   "Post confirmation brush must retain its aliases, cooldown and invisible solid hull" );
 
-	mapScriptRunner_t exitField[ 2 ] = { };
-	exitField[ 0 ].sourceEntity		 = 281;
-	exitField[ 0 ].usableModel		 = 1;
-	exitField[ 1 ].sourceEntity		 = 1845;
-	exitField[ 1 ].stageLoopSpeaker	 = true;
-	for ( int i = 0; i < 2; ++i ) {
-		memcpy( exitField[ i ].targetName, "exit_force_field", sizeof( "exit_force_field" ) );
-	}
-	memcpy( exitField[ 1 ].cockpitSound, "sound/jk2/field_loop", sizeof( "sound/jk2/field_loop" ) );
+	mapScriptRunner_t exitField = { };
+	exitField.sourceEntity		= 281;
+	exitField.usableModel		= 1;
+	memcpy( exitField.targetName, "exit_force_field", sizeof( "exit_force_field" ) );
 	settings.campaignModelStem = "fixture";
-	settings.scriptRunners	   = exitField;
-	settings.scriptRunnerCount = 2;
+	settings.scriptRunners	   = &exitField;
+	settings.scriptRunnerCount = 1;
 	testFile_t exitFieldOutput;
 	Check( WriteMap( bsp, 0, exitFieldOutput, settings, report ), "Post exit force field export failed" );
 	exitFieldOutput.bytes.Append( 0 );
 	const char *fieldMap = reinterpret_cast<const char *>( exitFieldOutput.bytes.Ptr( ) );
 	Check( strstr( fieldMap, "\"name\" \"q3_usable_281\"\n\"clipmodel\" \"q3_usable_clip_281\"" ) != NULL &&
-			   strstr( fieldMap, "\"hide\" \"0\"\n\"source_targetname\" \"exit_force_field\"" ) != NULL &&
-			   strstr( fieldMap, "\"name\" \"q3_stage_speaker_1845\"" ) != NULL &&
-			   strstr( fieldMap, "\"source_targetname\" \"exit_force_field\"\n\"s_shader\" "
-								 "\"sound/jk2/field_loop\"\n\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"" ) != NULL,
-		   "Post exit force field and its autostart speaker must share the authored toggle alias" );
-	exitField[ 0 ].sourceEntity = 310;
-	memcpy( exitField[ 0 ].targetName, "core_control_shield", sizeof( "core_control_shield" ) );
-	settings.scriptRunnerCount = 1;
+			   strstr( fieldMap, "\"hide\" \"0\"\n\"source_targetname\" \"exit_force_field\"" ) != NULL,
+		   "Post exit force field must retain the authored toggle alias" );
+	exitField.sourceEntity = 310;
+	memcpy( exitField.targetName, "core_control_shield", sizeof( "core_control_shield" ) );
 	testFile_t coreFieldOutput;
 	Check( WriteMap( bsp, 0, coreFieldOutput, settings, report ), "Post core shield export failed" );
 	coreFieldOutput.bytes.Append( 0 );
@@ -3395,67 +3386,6 @@ static void TestBaseCoolantHurt( ) {
 	Check( strstr( coreFieldMap, "\"name\" \"q3_usable_310\"\n\"clipmodel\" \"q3_usable_clip_310\"" ) != NULL &&
 			   strstr( coreFieldMap, "\"hide\" \"0\"\n\"source_targetname\" \"core_control_shield\"" ) != NULL,
 		   "Post core shield lost its separate collision hull, visible start or toggle alias" );
-
-	mapScriptRunner_t alarm = { };
-	alarm.sourceEntity		= 326;
-	alarm.cinematicAudio	= true;
-	alarm.stageLoopSpeaker	= true;
-	alarm.origin[ 0 ]		= 56;
-	alarm.origin[ 1 ]		= 160;
-	alarm.origin[ 2 ]		= 472;
-	memcpy( alarm.targetName, "defense_alarm_sound", sizeof( "defense_alarm_sound" ) );
-	memcpy( alarm.cockpitSound, "sound/jk2/perimeter_alarm", sizeof( "sound/jk2/perimeter_alarm" ) );
-	settings.scriptRunners = &alarm;
-	testFile_t alarmOutput;
-	Check( WriteMap( bsp, 0, alarmOutput, settings, report ), "Post perimeter alarm export failed" );
-	alarmOutput.bytes.Append( 0 );
-	const char *alarmMap = reinterpret_cast<const char *>( alarmOutput.bytes.Ptr( ) );
-	Check( strstr( alarmMap,
-				   "\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_326\"\n\"q3_source_entity\" \"326\"\n"
-				   "\"source_targetname\" \"defense_alarm_sound\"\n\"s_shader\" \"sound/jk2/perimeter_alarm\"\n"
-				   "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
-				   "\"cinematic_speaker_loop\" \"1\"\n\"origin\" \"56 160 472\"" ) != NULL,
-		   "Post perimeter alarm must be positional, loop on activation and start silent" );
-	alarm.sourceEntity		   = 49;
-	alarm.cinematicAudio	   = false;
-	alarm.stageLoopSpeaker	   = false;
-	alarm.sourceOneShotSpeaker = true;
-	memcpy( alarm.targetName, "rotate_sound", sizeof( "rotate_sound" ) );
-	testFile_t armSoundOutput;
-	Check( WriteMap( bsp, 0, armSoundOutput, settings, report ), "Base arm sound export failed" );
-	armSoundOutput.bytes.Append( 0 );
-	const char *armSoundMap = reinterpret_cast<const char *>( armSoundOutput.bytes.Ptr( ) );
-	Check( strstr( armSoundMap, "\"classname\" \"speaker\"\n\"name\" \"q3_source_speaker_49\"" ) != NULL &&
-			   strstr( armSoundMap, "\"source_targetname\" \"rotate_sound\"" ) != NULL &&
-			   strstr( armSoundMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"" ) != NULL &&
-			   strstr( armSoundMap, "\"cinematic_speaker_loop\"" ) == NULL,
-		   "Base arm speaker must be a triggered positional one-shot" );
-
-	alarm.sourceEntity		  = 1779;
-	alarm.sourceSpeakerGlobal = true;
-	memcpy( alarm.targetName, "sound1", sizeof( "sound1" ) );
-	testFile_t walkwayCue;
-	Check( WriteMap( bsp, 0, walkwayCue, settings, report ), "Post walkway cue export failed" );
-	walkwayCue.bytes.Append( 0 );
-	const char *walkwayCueMap = reinterpret_cast<const char *>( walkwayCue.bytes.Ptr( ) );
-	Check( strstr( walkwayCueMap, "\"name\" \"q3_source_speaker_1779\"" ) != NULL &&
-			   strstr( walkwayCueMap, "\"source_targetname\" \"sound1\"" ) != NULL &&
-			   strstr( walkwayCueMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"1\"" ) != NULL,
-		   "Post walkway cue must be a triggered global one-shot" );
-
-	alarm.sourceEntity		  = 1843;
-	alarm.sourceSpeakerGlobal = false;
-	alarm.speakerOnActivator  = true;
-	memcpy( alarm.targetName, "generator_force_field", sizeof( "generator_force_field" ) );
-	testFile_t fieldCue;
-	Check( WriteMap( bsp, 0, fieldCue, settings, report ), "Post force field cue export failed" );
-	fieldCue.bytes.Append( 0 );
-	const char *fieldCueMap = reinterpret_cast<const char *>( fieldCue.bytes.Ptr( ) );
-	Check( strstr( fieldCueMap, "\"name\" \"q3_source_speaker_1843\"" ) != NULL &&
-			   strstr( fieldCueMap, "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"" ) != NULL &&
-			   strstr( fieldCueMap, "\"speaker_on_activator\" \"1\"" ) != NULL &&
-			   strstr( fieldCueMap, "\"cinematic_speaker_loop\"" ) == NULL,
-		   "Post force field cue must play once on the activator" );
 
 	mapScriptRunner_t hallTrail	   = { };
 	hallTrail.sourceEntity		   = 1770;
@@ -4132,32 +4062,66 @@ static void TestMaglockWriter( ) {
 }
 
 static void TestCockpitSpeaker( ) {
-	fixture_t			  fixture;
-	idList<unsigned char> bytes = fixture.Build( );
-	bspView_t			  bsp;
-	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cockpit speaker fixture source rejected" );
-	mapScriptRunner_t speaker = { };
-	speaker.sourceEntity	  = 1742;
-	memcpy( speaker.targetName, "cin1_sound1", sizeof( "cin1_sound1" ) );
-	memcpy( speaker.cockpitSound, "sound/jk2/fixture_cue_0", sizeof( "sound/jk2/fixture_cue_0" ) );
-	speaker.origin[ 0 ] = 4092;
-	speaker.origin[ 1 ] = -1764;
-	speaker.origin[ 2 ] = 58;
+	fixture_t  fixture;
+	const char source[] = "{ classname worldspawn }\n"
+						  "{ classname target_speaker origin \"4092 -1764 58\" targetname cin1_sound1 spawnflags 5 "
+						  "spawnscript cinematics/cinematic1_sounds noise sound/ambience/cockpit_screen1_lp.wav }\n"
+						  "{ classname target_speaker origin \"1 0 0\" targetname exit_force_field spawnflags 1 }\n"
+						  "{ classname target_speaker origin \"2 0 0\" targetname alarm spawnflags 2 }\n"
+						  "{ classname target_speaker origin \"3 0 0\" targetname walkway spawnflags 4 }\n"
+						  "{ classname target_speaker origin \"4 0 0\" targetname field_cue spawnflags 8 }\n"
+						  "{ classname target_speaker origin \"5 0 0\" targetname arm_sound }\n";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( source ) ), source, sizeof( source ) );
+	const idList<unsigned char> bytes = fixture.Build( );
+	bspView_t					bsp;
+	entityView_t				entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "speaker fixture BSP rejected" );
+	idList<mapVolumeCue_t> cues;
+	const mapVolumeCue_t   samples[] = {
+		{ 1, "snd_noise", "sound/jk2/cockpit" },		 { 2, "snd_noise", "sound/jk2/field_loop" },
+		{ 3, "snd_noise", "sound/jk2/perimeter_alarm" }, { 4, "snd_noise", "sound/jk2/walkway" },
+		{ 5, "snd_noise", "sound/jk2/activator" },		 { 6, "snd_noise", "sound/jk2/arm" } };
+	for ( const mapVolumeCue_t &cue : samples ) {
+		cues.Append( cue );
+	}
+	idList<int> spawnCallbacks;
+	spawnCallbacks.Append( 1 );
 	mapSettings_t settings;
-	settings.jk2Campaign	   = true;
-	settings.scriptRunners	   = &speaker;
-	settings.scriptRunnerCount = 1;
+	settings.jk2Campaign  = true;
+	settings.entities	  = &entities;
+	settings.volumeCues	  = &cues;
+	settings.entitySpawns = &spawnCallbacks;
 	testFile_t	output;
 	mapReport_t report;
-	Check( WriteMap( bsp, 0, output, settings, report ), "cockpit speaker map export failed" );
+	Check( WriteMap( bsp, 0, output, settings, report ), "speaker map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_1742\"" ) != NULL &&
-			   strstr( map, "\"source_targetname\" \"cin1_sound1\"" ) != NULL &&
-			   strstr( map, "\"s_shader\" \"sound/jk2/fixture_cue_0\"" ) != NULL &&
-			   strstr( map, "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"" ) != NULL &&
-			   strstr( map, "\"origin\" \"4092 -1764 58\"" ) != NULL,
-		   "cockpit speaker must export a positional autostart loop and preserve its cleanup alias" );
+	const char *cockpit	 = strstr( map, "\"classname\" \"target_speaker\"\n\"name\" \"q3_noise_1\"" );
+	const char *callback = "\"entity_spawn_function\" \"icarus_entity_spawn_1\"";
+	Check( SwitchKey( cockpit, callback ) && !strstr( strstr( map, callback ) + 1, callback ) &&
+			   SwitchKey( cockpit, "\"source_targetname\" \"cin1_sound1\"" ) &&
+			   SwitchKey( cockpit, "\"origin\" \"4092 -1764 58\"" ) && SwitchKey( cockpit, "\"spawnflags\" \"5\"" ) &&
+			   SwitchKey( cockpit, "\"snd_noise\" \"sound/jk2/cockpit\"" ),
+		   "cockpit speaker must own its spawn callback exactly once and keep its loop and global flags" );
+	const char *aliases[] = { "exit_force_field", "alarm", "walkway", "field_cue", "arm_sound" };
+	for ( int i = 0; i < 5; ++i ) {
+		char name[ 64 ], alias[ 64 ], sound[ 128 ], flags[ 64 ];
+		snprintf( name, sizeof( name ), "\"name\" \"q3_noise_%d\"", i + 2 );
+		snprintf( alias, sizeof( alias ), "\"source_targetname\" \"%s\"", aliases[ i ] );
+		snprintf( sound, sizeof( sound ), "\"snd_noise\" \"%s\"", samples[ i + 1 ].shader );
+		snprintf( flags, sizeof( flags ), "\"spawnflags\" \"%d\"", 1 << i );
+		const char *speaker = strstr( map, name );
+		Check( SwitchKey( speaker, alias ) && SwitchKey( speaker, sound ) &&
+				   ( i == 4 ? !SwitchKey( speaker, "\"spawnflags\"" ) : SwitchKey( speaker, flags ) ),
+			   "speaker loop, global, activator or default playback flags changed" );
+	}
+	settings.volumeCues = NULL;
+	testFile_t missing;
+	Check( !WriteMap( bsp, 0, missing, settings, report ), "missing scripted speaker silently dropped" );
+	settings.entitySpawns	  = NULL;
+	settings.requiredSpeakers = &spawnCallbacks;
+	testFile_t missingTarget;
+	Check( !WriteMap( bsp, 0, missingTarget, settings, report ), "missing speaker target silently dropped" );
 }
 
 static void TestCinematic2Audio( ) {
@@ -4165,57 +4129,33 @@ static void TestCinematic2Audio( ) {
 	idList<unsigned char> bytes = fixture.Build( );
 	bspView_t			  bsp;
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "cinematic2 audio fixture source rejected" );
-	mapScriptRunner_t audio[ 4 ]  = { };
-	const char		 *aliases[]	  = { "restart_music02", "music02", "cin2_bridgenoise2", "cin2_bridgenoise" };
-	const int		  sourceIds[] = { 1, 37, 1716, 1717 };
-	for ( int i = 0; i < 4; ++i ) {
-		audio[ i ].sourceEntity		  = sourceIds[ i ];
-		audio[ i ].cinematicAudio	  = true;
-		audio[ i ].cinematicMusic	  = i < 2;
-		audio[ i ].speakerOnActivator = i == 2;
+	mapScriptRunner_t audio[ 2 ]  = { };
+	const char		 *aliases[]	  = { "restart_music02", "music02" };
+	const int		  sourceIds[] = { 1, 37 };
+	for ( int i = 0; i < 2; ++i ) {
+		audio[ i ].sourceEntity = sourceIds[ i ];
 		snprintf( audio[ i ].targetName, sizeof( audio[ i ].targetName ), "%s", aliases[ i ] );
-		snprintf( audio[ i ].cockpitSound, sizeof( audio[ i ].cockpitSound ), "sound/jk2/audio_%d", i );
+		snprintf( audio[ i ].musicShader, sizeof( audio[ i ].musicShader ), "sound/jk2/audio_%d", i );
 	}
 	mapSettings_t settings;
 	settings.jk2Campaign	   = true;
 	settings.scriptRunners	   = audio;
-	settings.scriptRunnerCount = 4;
+	settings.scriptRunnerCount = 2;
 	testFile_t	output;
 	mapReport_t report;
 	Check( WriteMap( bsp, 0, output, settings, report ), "cinematic2 audio map export failed" );
 	output.bytes.Append( 0 );
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	for ( int i = 0; i < 4; ++i ) {
-		const char *namePrefix = i < 2 ? "q3_cinematic_music_" : "q3_cinematic_speaker_";
-		const char *classname  = i < 2 ? "cinematic_music" : "speaker";
-		char		header[ 128 ];
-		snprintf( header, sizeof( header ), "\"classname\" \"%s\"\n\"name\" \"%s%d\"", classname, namePrefix,
+	for ( int i = 0; i < 2; ++i ) {
+		char header[ 128 ], alias[ 128 ], sound[ 128 ];
+		snprintf( header, sizeof( header ), "\"classname\" \"cinematic_music\"\n\"name\" \"q3_cinematic_music_%d\"",
 				  sourceIds[ i ] );
-		const char *entity = strstr( map, header );
-		Check( entity != NULL, "cinematic2 native audio classname and source name must match" );
-		if ( entity == NULL ) {
-			continue;
-		}
-		const char *end = strchr( entity, '}' );
-		char		body[ 1024 ];
-		Check( end != NULL && size_t( end - entity ) < sizeof( body ), "cinematic2 audio entity must close" );
-		if ( end == NULL || size_t( end - entity ) >= sizeof( body ) ) {
-			continue;
-		}
-		memcpy( body, entity, end - entity );
-		body[ end - entity ] = '\0';
-		char alias[ 128 ];
 		snprintf( alias, sizeof( alias ), "\"source_targetname\" \"%s\"", aliases[ i ] );
-		char sound[ 128 ];
 		snprintf( sound, sizeof( sound ), "\"s_shader\" \"sound/jk2/audio_%d\"", i );
-		Check( strstr( body, alias ) != NULL && strstr( body, sound ) != NULL &&
-				   strstr( body, "\"s_waitfortrigger\" \"1\"" ) != NULL &&
-				   strstr( body, "\"cinematic\" \"1\"" ) != NULL &&
-				   ( strstr( body, "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"" ) != NULL ) ==
-					   ( i >= 2 ) &&
-				   ( strstr( body, "\"cinematic_speaker_loop\" \"1\"" ) != NULL ) == ( i >= 2 ) &&
-				   ( strstr( body, "\"speaker_on_activator\" \"1\"" ) != NULL ) == ( i == 2 ),
-			   "cinematic2 audio must preserve exact alias, trigger state and activator mode" );
+		const char *entity = strstr( map, header );
+		Check( SwitchKey( entity, alias ) && SwitchKey( entity, sound ) &&
+				   SwitchKey( entity, "\"s_waitfortrigger\" \"1\"" ) && SwitchKey( entity, "\"cinematic\" \"1\"" ),
+			   "cinematic2 music must preserve its alias and trigger state" );
 	}
 }
 

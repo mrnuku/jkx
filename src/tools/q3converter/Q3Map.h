@@ -350,13 +350,7 @@ struct mapScriptRunner_t {
 	char				  tagOwner[ 128 ];
 	bool			 cameraTrackCorner;
 	bool			 lookPoint;
-	char			 cockpitSound[ 128 ];
-	bool				 cinematicAudio;
-	bool				 sourceOneShotSpeaker;
-	bool				 sourceSpeakerGlobal;
-	bool				 cinematicMusic;
-	bool				 stageLoopSpeaker;
-	bool				 speakerOnActivator;
+	char				  musicShader[ 128 ];
 	bool  cameraTag;
 	float cameraAxis[ 9 ];
 	bool  breakable;
@@ -531,7 +525,9 @@ struct mapSettings_t {
 	const idList<flightClip_t> *arenaRoffs			 = NULL;
 	const idList<mapEffectMotion_t> *effectMotions		  = NULL;
 	const idDict			   *behaviorPrograms	 = NULL;
-	const idList<int>		   *vehicleCallbacks	 = NULL;
+	const idList<int>				*requiredSpeakers	  = NULL;
+	const idList<int>				*entitySpawns		  = NULL;
+	const idList<int>				*vehicleCallbacks	  = NULL;
 	const mapScriptRunner_t	   *scriptRunners		 = NULL;
 	int						  scriptRunnerCount	 = 0;
 	bool						jk2TavionDuel		 = false;
@@ -540,6 +536,7 @@ struct mapSettings_t {
 	bool					  jk2Campaign		 = false;
 };
 
+const char *CampaignMachine( const entityView_t &entities, const entityString_t &type, bool academy );
 const char *WorldTargetClass( const entityView_t &entities, int index, bool academy, bool multiplayer );
 bool GiveOnlyItem( const entityView_t &entities, const char *name );
 const char *PlayerStartClass( const entityView_t &entities, int index, bool academy, bool multiplayer );

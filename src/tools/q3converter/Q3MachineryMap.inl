@@ -1,5 +1,5 @@
 // Copyright (C) 2026 JKX
-static const char *CampaignMachine( const entityView_t &entities, const entityString_t &type, bool academy ) {
+const char *CampaignMachine( const entityView_t &entities, const entityString_t &type, bool academy ) {
 	if ( academy && entities.Equal( type, "misc_camera" ) ) {
 		return "security_camera";
 	}
@@ -50,6 +50,10 @@ static bool WriteCampaignMachine( mapWriter_t &out, const mapSettings_t &setting
 		if ( !WriteTargetString( out, entities, i, row[ 0 ], row[ 1 ] ) ) {
 			return false;
 		}
+	}
+	if ( !WriteBehaviorNames( out, settings, i ) || !WriteEntitySpawn( out, settings, i ) ||
+		 !WriteScriptParms( out, entities, i, 1 ) ) {
+		return false;
 	}
 	const char *const keys[] = { "spawnflags", "inactive", "count",	 "speed",		 "dmg",			"wait",
 								 "random",	   "delay",	   "health", "splashDamage", "splashRadius" };

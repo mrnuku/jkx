@@ -207,9 +207,9 @@ def verify_generator(log: str, after_alarm: bool) -> None:
     if after_alarm:
         encounter = log.partition("\nBEFORE_GENERATOR_TRIGGER")[0]
         raised, marker, console = encounter.partition("\nBASE_ALERT 1")
-        if not marker or "goal=set_alarm" not in raised or "testMission: name=q3_stage_speaker_644" not in raised:
+        if not marker or "goal=set_alarm" not in raised or "testMission: name=q3_noise_644" not in raised:
             raise RuntimeError("The booth officer did not raise the alarm before the player used the console")
-        if "goal=control_booth1" not in console or "testMission: missing=q3_stage_speaker_644" not in console:
+        if "goal=control_booth1" not in console or "testMission: missing=q3_noise_644" not in console:
             raise RuntimeError("Jan did not shut off the active alarm before the generator encounter")
     before = log.partition("\nBEFORE_GENERATOR_TRIGGER")[2].partition("\nWALK_TO_GENERATOR")[0]
     if not before:
@@ -900,14 +900,14 @@ def main() -> None:
             "ai_debugActions *", "waitMsec 700", "setviewpos 560 -498 83 0", "waitMsec 350",
             "openq4_testInput 1450 forward 127", "waitMsec 17000", "setviewpos 950 -469 -443 0",
             "waitMsec 2400", "setviewpos 1170 -335 -565 90", "waitMsec 450",
-            "openq4_testInput 650 forward 127 run", "waitMsec 10850", "testMission q3_stage_speaker_644",
+            "openq4_testInput 650 forward 127 run", "waitMsec 10850", "testMission q3_noise_644",
             """script 'sys.println("BASE_ALERT " + $player1.jkxTestFloatVar("base_alerted", 17, 1))'""",
             # Approach the console on foot so a surviving booth officer can block Kyle normally.
             # Enter on the console side of the booth, clear of the alarm officer's return lane.
             "setviewpos 1262 -176 -561 0", "waitMsec 1240", "openq4_testInput 335 right 127 run",
             "waitMsec 700", "getviewpos", "script \"$player1.setViewAngles('0 270 0')\"",
             "openq4_testInput 260 forward 127 use",
-            "waitMsec 1000", "openq4_testInput 250 use", "waitMsec 23500", "testMission q3_stage_speaker_644",
+            "waitMsec 1000", "openq4_testInput 250 use", "waitMsec 23500", "testMission q3_noise_644",
         ]
     if args.exterior_alarm_generator:
         label = "kejim-exterior-alarm-generator"

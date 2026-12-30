@@ -540,6 +540,15 @@ static bool WriteNPCBehaviorNames( mapWriter_t &out, const mapSettings_t &settin
 	return WriteBehaviorNames( out, settings, index, false, true );
 }
 
+static bool WriteEntitySpawn( mapWriter_t &out, const mapSettings_t &settings, int index ) {
+	if ( settings.multiplayerArena || !settings.entitySpawns || settings.entitySpawns->FindIndex( index ) < 0 ) {
+		return true;
+	}
+	return out.Text( "\"entity_spawn_function\" \"" ) &&
+		   out.Text( settings.academyScene ? "jk3::icarus_entity_spawn_" : "icarus_entity_spawn_" ) &&
+		   out.Integer( index ) && out.Text( "\"\n" );
+}
+
 static bool WriteScriptParms( mapWriter_t &out, const entityView_t &entities, int sourceEntity, int firstSlot ) {
 	for ( int slot = firstSlot; slot <= 16; ++slot ) {
 		char key[ 24 ];
@@ -1966,13 +1975,14 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		if ( !drivable && !npc && !configurable ) {
 			continue;
 		}
-		const entityString_t *trigger = configurable ? entities.LastField( i, "targetname" ) : NULL;
+		// In SP, NPC_Droid_ATST selects "atst" and enters the same
+		// NPC_Spawn_Do path as the configurable mounts.
+		const entityString_t *trigger = !drivable ? entities.LastField( i, "targetname" ) : NULL;
 		bool				  spawner = arena || trigger;
 		const bool			  linked =
-			configurable && !arena && settings.vehicleCallbacks && settings.vehicleCallbacks->FindIndex( i ) >= 0;
-		const bool scripted =
-			entities.Find( i, "spawnscript" ) || ( ( spawner || configurable ) && entities.Find( i, "deathscript" ) );
-		if ( ( npc && entities.Find( i, "targetname" ) ) || ( scripted && !linked ) ) {
+			!drivable && !arena && settings.vehicleCallbacks && settings.vehicleCallbacks->FindIndex( i ) >= 0;
+		const bool scripted = entities.Find( i, "spawnscript" ) || ( !drivable && entities.Find( i, "deathscript" ) );
+		if ( scripted && !linked ) {
 			++report.deferredVehicles;
 			continue;
 		}
@@ -2005,12 +2015,12 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 		// Even unnamed campaign vehicles need NPC_Spawn_Do for SAFE,
 		// DROPTOFLOOR and the final allocation's target chain.
 		int vehicleFlags = 0;
-		if ( configurable && !VehicleSpawnInteger( entities, i, "spawnflags", vehicleFlags ) ) {
+		if ( !drivable && !VehicleSpawnInteger( entities, i, "spawnflags", vehicleFlags ) ) {
 			report.error = MAP_BAD_INPUT;
 			return false;
 		}
 		const bool immediate =
-			configurable && !spawner &&
+			!drivable && !spawner &&
 			( ( vehicleFlags & ( 16 | 4096 ) ) || entities.Find( i, "target" ) || entities.Find( i, "closetarget" ) );
 		spawner = spawner || immediate;
 		out.Text( "{\n\"classname\" \"" );
@@ -2047,12 +2057,14 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 				// NPC_Spawn_Do copies behavior sets to the allocated actor.
 				// These keys must not dispatch on the dormant spawner.
 				if ( entities.Find( i, "spawnscript" ) ) {
-					out.Text( "\"vehicle_spawn_function\" \"jk3::icarus_vehicle_spawn_" );
+					out.Text( settings.academyScene ? "\"vehicle_spawn_function\" \"jk3::icarus_vehicle_spawn_"
+													: "\"vehicle_spawn_function\" \"icarus_vehicle_spawn_" );
 					out.Integer( i );
 					out.Text( "\"\n" );
 				}
 				if ( entities.Find( i, "deathscript" ) ) {
-					out.Text( "\"vehicle_death_function\" \"jk3::icarus_vehicle_death_" );
+					out.Text( settings.academyScene ? "\"vehicle_death_function\" \"jk3::icarus_vehicle_death_"
+													: "\"vehicle_death_function\" \"icarus_vehicle_death_" );
 					out.Integer( i );
 					out.Text( "\"\n" );
 				}
@@ -2068,11 +2080,10 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 			if ( immediate ) {
 				out.Text( "\"spawn_on_start\" \"1\"\n" );
 			}
-			if ( configurable && !arena &&
-				 ( !WriteTargetValue( out, entities, entities.LastField( i, "noVisTime", "endFrame" ),
-									  "vehicle_no_vis_time", false ) ||
-				   !WriteTargetValue( out, entities, entities.LastField( i, "NPC_target" ), "vehicle_death_target",
-									  false ) ) ) {
+			if ( !arena && ( !WriteTargetValue( out, entities, entities.LastField( i, "noVisTime", "endFrame" ),
+												"vehicle_no_vis_time", false ) ||
+							 !WriteTargetValue( out, entities, entities.LastField( i, "NPC_target" ),
+												"vehicle_death_target", false ) ) ) {
 				report.error = MAP_BAD_INPUT;
 				return false;
 			}
@@ -2769,7 +2780,7 @@ static bool WriteTargetMusic( mapWriter_t &out, const mapSettings_t &settings, i
 	const entityView_t &entities = *settings.entities;
 	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
 		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
-		if ( runner.sourceEntity == i && runner.cinematicMusic ) {
+		if ( runner.sourceEntity == i && runner.musicShader[ 0 ] ) {
 			return true;
 		}
 	}
@@ -2817,12 +2828,6 @@ static bool WriteTargetMusic( mapWriter_t &out, const mapSettings_t &settings, i
 
 static bool WriteSpeaker( mapWriter_t &out, const mapSettings_t &settings, int i ) {
 	const entityView_t &entities = *settings.entities;
-	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
-		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
-		if ( runner.sourceEntity == i && runner.cockpitSound[ 0 ] ) {
-			return true;
-		}
-	}
 	float origin[ 3 ] = { };
 	bool  found;
 	int	  flags;
@@ -2879,6 +2884,10 @@ static bool WriteSpeaker( mapWriter_t &out, const mapSettings_t &settings, int i
 			return false;
 		}
 		out.Text( "}\n" );
+	}
+	if ( !samples && ( ( settings.requiredSpeakers && settings.requiredSpeakers->FindIndex( i ) >= 0 ) ||
+					   ( settings.entitySpawns && settings.entitySpawns->FindIndex( i ) >= 0 ) ) ) {
+		return false;
 	}
 	return true;
 }
@@ -4221,44 +4230,17 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 	return true;
 }
 
-static bool WriteCockpitSound( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	if ( runner.cinematicMusic ) {
-		out.Text( "{\n\"classname\" \"cinematic_music\"\n\"name\" \"q3_cinematic_music_" );
-	} else if ( runner.stageLoopSpeaker ) {
-		out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_stage_speaker_" );
-	} else if ( runner.sourceOneShotSpeaker ) {
-		out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_source_speaker_" );
-	} else if ( runner.cinematicAudio ) {
-		out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cinematic_speaker_" );
-	} else {
-		out.Text( "{\n\"classname\" \"speaker\"\n\"name\" \"q3_cockpit_speaker_" );
-	}
+static bool WriteCampaignMusic( mapWriter_t &out, const mapScriptRunner_t &runner ) {
+	out.Text( "{\n\"classname\" \"cinematic_music\"\n\"name\" \"q3_cinematic_music_" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"q3_source_entity\" \"" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"source_targetname\" \"" );
 	out.Text( runner.targetName );
 	out.Text( "\"\n\"s_shader\" \"" );
-	out.Text( runner.cockpitSound );
+	out.Text( runner.musicShader );
 	out.Text( "\"\n" );
-	if ( runner.cinematicMusic ) {
-		out.Text( "\"s_waitfortrigger\" \"1\"\n" );
-	} else if ( runner.sourceOneShotSpeaker ) {
-		out.Text( "\"s_looping\" \"0\"\n\"s_waitfortrigger\" \"1\"\n" );
-		out.Text( runner.sourceSpeakerGlobal ? "\"s_global\" \"1\"\n" : "\"s_global\" \"0\"\n" );
-	} else {
-		out.Text( runner.cinematicAudio ? "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"1\"\n\"s_global\" \"0\"\n"
-										: "\"s_looping\" \"1\"\n\"s_waitfortrigger\" \"0\"\n\"s_global\" \"0\"\n" );
-	}
-	if ( runner.cinematicAudio && !runner.stageLoopSpeaker ) {
-		out.Text( "\"cinematic\" \"1\"\n" );
-	}
-	if ( runner.cinematicAudio && !runner.cinematicMusic ) {
-		out.Text( "\"cinematic_speaker_loop\" \"1\"\n" );
-	}
-	if ( runner.speakerOnActivator ) {
-		out.Text( "\"speaker_on_activator\" \"1\"\n" );
-	}
+	out.Text( "\"s_waitfortrigger\" \"1\"\n\"cinematic\" \"1\"\n" );
 	out.VectorKey( "origin", runner.origin );
 	out.Text( "}\n" );
 	return true;
@@ -5687,7 +5669,7 @@ static bool WriteUsableModel( const bspView_t &bsp, mapWriter_t &out, const mapS
 		out.VectorKey( "origin", runner.origin );
 	}
 	WriteNamedRoffs( out, runner );
-	if ( !WriteMoverAttachment( out, settings, runner ) ||
+	if ( !WriteMoverAttachment( out, settings, runner ) || !WriteEntitySpawn( out, settings, runner.sourceEntity ) ||
 		 ( !runner.worldBrush && !WriteBehaviorNames( out, settings, runner.sourceEntity ) ) ||
 		 ( runner.worldBrush && !WriteArenaScriptFields( out, settings, runner ) ) ) {
 		return false;
@@ -5719,7 +5701,7 @@ static bool WriteUsableModel( const bspView_t &bsp, mapWriter_t &out, const mapS
 	}
 	if ( !WriteCampaignNumericParms( out, runner ) ||
 		 ( ( settings.academyScene || settings.jk2Campaign ) && !settings.multiplayerArena && settings.entities &&
-		   runner.worldBrush && runner.usableCallback &&
+		   settings.entities->Entity( runner.sourceEntity ) &&
 		   !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) ) {
 		return false;
 	}
@@ -6042,8 +6024,8 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	if ( runner.actorKind != MAP_ACTOR_NONE ) {
 		return WriteCampaignActor( out, settings, report, runner, slots );
 	}
-	if ( runner.cockpitSound[ 0 ] != '\0' ) {
-		return WriteCockpitSound( out, runner );
+	if ( runner.musicShader[ 0 ] ) {
+		return WriteCampaignMusic( out, runner );
 	}
 	if ( runner.securityCamera ) {
 		return WriteSecurityCamera( out, settings, runner );

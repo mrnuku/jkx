@@ -1,24 +1,34 @@
 // Copyright (C) 2026 JKX
 static bool WriteWorldUseCallback( mapWriter_t &out, const mapSettings_t &settings, int i ) {
+	if ( !WriteEntitySpawn( out, settings, i ) ) {
+		return false;
+	}
+	int	 firstSlot	  = 1;
+	bool namesWritten = false;
 	for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
 		const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
 		if ( runner.sourceEntity == i && runner.worldTarget ) {
 			if ( !WriteArenaScriptFields( out, settings, runner ) ) {
 				return false;
 			}
+			namesWritten = true;
 			if ( !runner.relayCallback ) {
 				break;
 			}
 			out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_" : "\"function\" \"icarus_runner_" );
 			out.Integer( i );
 			out.Text( "\"\n" );
+			firstSlot += runner.numericParmCount;
 			if ( !WriteCampaignNumericParms( out, runner ) ) {
 				return false;
 			}
 			break;
 		}
 	}
-	return true;
+	return settings.multiplayerArena || !settings.entities || !settings.entities->Entity( i ) ||
+		   ( ( namesWritten || !settings.entities->Find( i, "spawnscript" ) ||
+			   WriteBehaviorNames( out, settings, i ) ) &&
+			 WriteScriptParms( out, *settings.entities, i, firstSlot ) );
 }
 
 static bool ShooterPoint( const entityView_t &entities, const entityString_t &type, bool multiplayer ) {

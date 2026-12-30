@@ -480,10 +480,10 @@ static bool ExportVolumeSounds( const entityView_t &entities, assetSet_t &assets
 			}
 			continue;
 		}
-		if ( entities.Equal( *type, "target_play_music" ) || entities.Equal( *type, "target_speaker" ) ) {
+		if ( entities.Equal( *type, "target_play_music" ) ) {
 			bool bound = false;
 			for ( int j = 0; j < runners.Num( ); ++j ) {
-				if ( runners[ j ].sourceEntity == i && runners[ j ].cockpitSound[ 0 ] ) {
+				if ( runners[ j ].sourceEntity == i && runners[ j ].musicShader[ 0 ] ) {
 					bound = true;
 					break;
 				}

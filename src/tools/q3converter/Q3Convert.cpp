@@ -850,7 +850,9 @@ struct campaignRunners_t {
 	idList<flightClip_t>	   arenaRoffs;
 	idList<mapEffectMotion_t>	effectMotions;
 	idList<icarusRoffRequest_t> motions;
+	idList<int>					entitySpawns;
 	idList<int>				   vehicleCallbacks;
+	idList<int>					requiredSpeakers;
 	idList<int>					requiredEffects;
 	idList<mapScriptRunner_t>  entries;
 	idFile_Memory			  script;
@@ -1791,6 +1793,14 @@ struct destructionLinks_t {
 					continue; // Hazard brushes are exported directly from the BSP.
 				}
 				const mapScriptRunner_t *entry = bySource[ i ] >= 0 ? &runners.entries[ bySource[ i ] ] : NULL;
+				// Direct target_speaker receivers are emitted from volume cues.
+				// WriteSpeaker must confirm their sample after media resolution.
+				if ( !entry && entities.Equal( *type, "target_speaker" ) &&
+					 ( entities.Find( i, "noise" ) || entities.Find( i, "sounds" ) ) &&
+					 !entities.Find( i, "soundSet" ) ) {
+					runners.requiredSpeakers.AddUnique( i );
+					continue;
+				}
 				// WriteEffectRunner exports these directly from the BSP. Keep script
 				// dependencies strict when the media pass resolves their EFX graphs.
 				if ( !entry && entities.Equal( *type, "fx_runner" ) && !idStr::Icmp( key, "targetname" ) ) {
@@ -3560,93 +3570,45 @@ static void ReadCampaignCompanionActor( const campaignEntity_t &input, mapScript
 	input.runners.entries.Append( runner );
 }
 
-static bool ReadCampaignCinematicAudio( const campaignEntity_t &input, mapScriptRunner_t &runner, bool playMusic,
-										int &deferred, int &cinematicAudioCount ) {
+static bool ReadCampaignMusic( const campaignEntity_t &input, mapScriptRunner_t &runner, int &deferred,
+							   int &musicCount ) {
 	char	  raw[ 512 ];
-	const int expectedFields = 4 + int( !playMusic && input.entities.Find( input.index, "spawnflags" ) );
-	if ( input.entities.Entity( input.index )->pairCount != expectedFields || ( int( input.flags ) & ~15 ) ||
-		 !input.hasRunnerOrigin ||
-		 !RunnerText( input.entities, input.index, playMusic ? "music" : "noise", raw, sizeof( raw ) ) || !*raw ) {
+	if ( input.entities.Entity( input.index )->pairCount != 4 || ( int( input.flags ) & ~15 ) ||
+		 !input.hasRunnerOrigin || !RunnerText( input.entities, input.index, "music", raw, sizeof( raw ) ) || !*raw ) {
 		common->Warning( "jkxQ3Convert: deferred Kejim audio '%s' (unsupported source fields)", runner.targetName );
 		++deferred;
 		return true;
 	}
 	campaignSoundContext_t soundContext = { input.assets, input.sceneStem, input.runners.sounds };
-	idStr				   sample		= raw;
-	if ( playMusic ) {
-		const targetMusicTracks_t tracks = ParseTargetMusic( raw );
-		sample							 = tracks.intro;
-		if ( sample.Icmpn( "music/", 6 ) ) {
-			assetReference_t	  source;
-			idList<unsigned char> metadata;
-			scoreProfile_t		  score;
-			if ( !input.assets.Find( "ext_data/dms.dat", source ) ||
-				 !input.assets.Read( source, metadata, 64u * 1024u ) || uint64_t( metadata.Num( ) ) > input.work ) {
-				return false;
-			}
-			input.work -= metadata.Num( );
-			metadata.Append( 0 );
-			if ( !ReadScoreMap( metadata, sample, score ) ) {
-				common->Warning( "jkxQ3Convert: unavailable score %s", raw );
-				return false;
-			}
-			sample = idStr( "music/" ) + score.folder + "/" + score.tracks[ 0 ];
+	idStr					  sample;
+	const targetMusicTracks_t tracks = ParseTargetMusic( raw );
+	sample							 = tracks.intro;
+	if ( sample.Icmpn( "music/", 6 ) ) {
+		assetReference_t	  source;
+		idList<unsigned char> metadata;
+		scoreProfile_t		  score;
+		if ( !input.assets.Find( "ext_data/dms.dat", source ) || !input.assets.Read( source, metadata, 64u * 1024u ) ||
+			 uint64_t( metadata.Num( ) ) > input.work ) {
+			return false;
 		}
-		sample.DefaultFileExtension( ".mp3" );
+		input.work -= metadata.Num( );
+		metadata.Append( 0 );
+		if ( !ReadScoreMap( metadata, sample, score ) ) {
+			common->Warning( "jkxQ3Convert: unavailable score %s", raw );
+			return false;
+		}
+		sample = idStr( "music/" ) + score.folder + "/" + score.tracks[ 0 ];
 	}
-	const bool				globalOneShot = !playMusic && input.flags == 4;
-	const icarusSoundMode_t mode		  = globalOneShot ? ICARUS_SOUND_GLOBAL : ICARUS_SOUND_DEFAULT;
-	if ( !CollectCampaignAudio( soundContext, sample.c_str( ), mode, playMusic, runner.cockpitSound ) ) {
+	sample.DefaultFileExtension( ".mp3" );
+	if ( !CollectCampaignAudio( soundContext, sample.c_str( ), ICARUS_SOUND_DEFAULT, true, runner.musicShader ) ) {
 		common->Warning( "jkxQ3Convert: deferred Kejim audio '%s' (missing '%s' or sound budget exhausted)",
 						 runner.targetName, sample.c_str( ) );
 		++deferred;
 		return true;
 	}
-	const bool startsLooping = int( input.flags ) == 1;
-	// Raven flags 1 and 2 control looping. Flag 8 only selects the emitter.
-	runner.sourceOneShotSpeaker = !playMusic && ( int( input.flags ) & 3 ) == 0;
-	runner.sourceSpeakerGlobal	= globalOneShot;
-	runner.cinematicAudio		= !startsLooping && !runner.sourceOneShotSpeaker;
-	runner.cinematicMusic		= playMusic;
-	runner.stageLoopSpeaker		= startsLooping || int( input.flags ) == 2;
-	runner.speakerOnActivator	= ( int( input.flags ) & 8 ) != 0;
 	input.runners.entries.Append( runner );
-	++cinematicAudioCount;
+	++musicCount;
 	return true;
-}
-
-static void ReadCampaignCockpitSpeaker( const campaignEntity_t &input, mapScriptRunner_t &runner,
-										int &cockpitSpeakerCount ) {
-	const int	loopOn	  = 1;
-	const int	broadcast = 4;
-	const bool	first	  = input.entities.Equal( *input.pointName, "cin1_sound1" );
-	const char *expectedSound =
-		first ? "sound/ambience/cockpit_screen1_lp.wav" : "sound/ambience/cockpit_screen2_lp.wav";
-	const entityString_t *sample	  = input.entities.Find( input.index, "noise" );
-	const entityString_t *spawnScript = input.entities.Find( input.index, "spawnscript" );
-	if ( input.flags != loopOn + broadcast || runner.wait != 0 || runner.delay != 0 || input.callback[ 0 ] != '\0' ||
-		 runner.scriptTargetName[ 0 ] != '\0' || input.entities.Find( input.index, "origin" ) == NULL ||
-		 input.entities.Find( input.index, "target" ) != NULL ||
-		 input.entities.Find( input.index, "soundSet" ) != NULL ||
-		 input.entities.Find( input.index, "random" ) != NULL || sample == NULL ||
-		 !input.entities.Equal( *sample, expectedSound ) ||
-		 ( spawnScript != NULL &&
-		   ( !first || !input.entities.Equal( *spawnScript, "cinematics/cinematic1_sounds" ) ) ) ) {
-		common->Warning( "jkxQ3Convert: deferred cockpit speaker %d (unsupported source fields)", input.index );
-		return;
-	}
-	campaignSoundContext_t soundContext = { input.assets, input.sceneStem, input.runners.sounds };
-	if ( !CollectCampaignSound( expectedSound, 0, ICARUS_SOUND_DEFAULT, runner.cockpitSound, &soundContext ) ) {
-		common->Warning( "jkxQ3Convert: deferred cockpit speaker %d (missing '%s' or sound budget exhausted)",
-						 input.index, expectedSound );
-		return;
-	}
-	if ( spawnScript != NULL ) {
-		common->Warning( "jkxQ3Convert: cockpit speaker %d loop exported; randomized spawn callback deferred",
-						 input.index );
-	}
-	input.runners.entries.Append( runner );
-	++cockpitSpeakerCount;
 }
 
 static void ReadCampaignLookPoint( const campaignEntity_t &input, mapScriptRunner_t &runner ) {
@@ -4177,8 +4139,7 @@ struct campaignImport_t {
 	int		   loosePickupCount		  = 0;
 	bool	   checkedGuardAssets	  = false;
 	bool	   haveGuardAssets		  = false;
-	int		   cockpitSpeakerCount	  = 0;
-	int		   cinematicAudioCount	  = 0;
+	int							musicCount			   = 0;
 	idList<outcastCastMember_t> castMembers;
 	idDict						comlinkCast;
 	idDict						crystalCast;
@@ -4378,9 +4339,7 @@ struct campaignReader_t {
 	bool				  walkwayTrail		= false;
 	bool				  refTag			= false;
 	bool				  cameraTrackCorner = false;
-	bool				  cockpitSpeaker	= false;
 	bool				  playMusic			= false;
-	bool				  cinematicAudio	= false;
 	bool				  lookPoint			= false;
 
 	const entityString_t *prop			 = NULL;
@@ -4546,14 +4505,8 @@ void campaignReader_t::ClassifyEffects( ) {
 	cameraTrackCorner = classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "path_corner" ) &&
 						( ( index == 1655 && scene.entities.Equal( *pointName, "fyyar_pan_track1" ) ) ||
 						  ( index == 1657 && scene.entities.Equal( *pointName, "fyyar_pan_track2" ) ) );
-	cockpitSpeaker =
-		classname != NULL && scene.entities.Equal( *classname, "target_speaker" ) && pointName != NULL &&
-		( scene.entities.Equal( *pointName, "cin1_sound1" ) || scene.entities.Equal( *pointName, "cin1_sound2" ) );
 	playMusic =
 		scene.kejimTurretMap && pointName && classname && scene.entities.Equal( *classname, "target_play_music" );
-	cinematicAudio =
-		playMusic || ( scene.kejimTurretMap && pointName && classname && !cockpitSpeaker &&
-					   scene.entities.Equal( *classname, "target_speaker" ) && scene.entities.Find( index, "noise" ) );
 	lookPoint =
 		classname != NULL && scene.entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
 		( scene.entities.Equal( *pointName, "jan_focus1" ) || scene.entities.Equal( *pointName, "jan_focus2" ) ||
@@ -4651,11 +4604,11 @@ campaignStep_t campaignReader_t::Admit( ) {
 	if ( !staticUse && !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate &&
 		 !generatorModel && !breakableGenerator && !jan && cast == CAST_NONE && !shuttleGuard && panelKey == 0 &&
 		 !sourceGlass && !location && !tripMine && !baseAmbushGuard && !sentry && !interrogator && !triggeredSquad &&
-		 !labMiner && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !cinematicAudio &&
-		 !sourceBeam && !walkwayTrail && !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
-		 !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera &&
-		 !beamTrain && !gonk && !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover &&
-		 !crystalCutter && !crystalPod && navGoalSize == 0 &&
+		 !labMiner && !refTag && !cameraTrackCorner && !lookPoint && !playMusic && !sourceBeam && !walkwayTrail &&
+		 !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !gravityModel &&
+		 !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !beamTrain && !gonk &&
+		 !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
+		 !crystalPod && navGoalSize == 0 &&
 		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
@@ -4956,14 +4909,10 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 		ReadCampaignCompanionActor( input, runner, scene.janCount );
 		return STEP_DONE;
 	}
-	if ( cinematicAudio ) {
-		if ( !ReadCampaignCinematicAudio( input, runner, playMusic, scene.deferred, scene.cinematicAudioCount ) ) {
+	if ( playMusic ) {
+		if ( !ReadCampaignMusic( input, runner, scene.deferred, scene.musicCount ) ) {
 			return STEP_ERROR;
 		}
-		return STEP_DONE;
-	}
-	if ( cockpitSpeaker ) {
-		ReadCampaignCockpitSpeaker( input, runner, scene.cockpitSpeakerCount );
 		return STEP_DONE;
 	}
 	if ( lookPoint ) {
@@ -6207,10 +6156,10 @@ bool campaignImport_t::LinkBehaviors( ) {
 void campaignImport_t::Report( ) const {
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 script runners, %d deferred\n",
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - combatPointCount -
-						janCount - cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
-						baseAmbushGuardCount - sentryCount - squadCount - baseSecurityCount - fixedBeamCount -
-						beamTrainCount - movingBeamCount - shieldPickupCount - bactaPickupCount - floorStationCount -
-						securityCount - loosePickupCount,
+						janCount - cinematicActorCount - musicCount - shuttleGuardCount - baseAmbushGuardCount -
+						sentryCount - squadCount - baseSecurityCount - fixedBeamCount - beamTrainCount -
+						movingBeamCount - shieldPickupCount - bactaPickupCount - floorStationCount - securityCount -
+						loosePickupCount,
 					deferred );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -6221,8 +6170,7 @@ void campaignImport_t::Report( ) const {
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 shuttle guards\n", shuttleGuardCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 Base ambush guards\n", baseAmbushGuardCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
-	common->Printf( "jkxQ3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
-	common->Printf( "jkxQ3Convert: prepared %d native JK2 Kejim audio targets\n", cinematicAudioCount );
+	common->Printf( "jkxQ3Convert: prepared %d native JK2 Kejim music targets\n", musicCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );
@@ -6234,6 +6182,9 @@ void campaignImport_t::Report( ) const {
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 squad actors\n", squadCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 toggled brush entities\n", usableCount );
 }
+
+static bool LinkCampaignVehicleScripts( const entityView_t &entities, assetSet_t &assets, uint64_t &work,
+										campaignRunners_t &campaign, const char *scene );
 
 static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, uint64_t available, uint64_t &work,
 									const char *sceneStem, const char *baseExitStem, campaignRunners_t &runners ) {
@@ -6269,8 +6220,8 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	campaignImport_t scene = {
 		bsp,	  assets,		 work,		  sceneStem,		baseExitStem,	  runners,
 		entities, sourceTargets, beamTargets, destructionLinks, firstWalkwayPost, kejimTurretMap };
-	if ( !scene.ReadEntities( ) || !scene.ValidateGroups( ) || !scene.LinkExit( settings ) ||
-		 !scene.LinkBehaviors( ) ) {
+	if ( !scene.ReadEntities( ) || !scene.ValidateGroups( ) || !scene.LinkExit( settings ) || !scene.LinkBehaviors( ) ||
+		 !LinkCampaignVehicleScripts( entities, assets, work, runners, sceneStem ) ) {
 		return false;
 	}
 	scene.Report( );
@@ -6680,6 +6631,9 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 	for ( int i = 0; i < skips.Num( ); ++i ) {
 		campaign.skipRequests.Add( runner.sourceEntity, skips[ i ] );
 	}
+	if ( role && brushMotion && !runner.campaignBrush ) {
+		*brushMotion = result.ownerMotion;
+	}
 	if ( !role ) {
 		// Only script_runner exposes source_script to SetCinematicSkipScript.
 		// An actor, trigger or relay may happen to reference the same IBI.
@@ -6861,6 +6815,70 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 	return true;
 }
 
+// G_SpawnGEntityFromSpawnVars activates BSET_SPAWN on the surviving
+// non-NPC entity. Resolve it after both scene and fallback movers exist.
+// The world, NPCs and their spawners have separate startup contracts.
+static bool LinkSceneOwners( const entityView_t &entities, campaignRunContext_t &context, const char *scene,
+							 campaignRunners_t &campaign ) {
+	bool			   loaded = false;
+	doorSoundLibrary_t sounds;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( !type || ( type->length >= 4 && !idStr::Icmpn( entities.StringData( *type ), "NPC_", 4 ) ) ) {
+			continue;
+		}
+		const bool doorUse = entities.Equal( *type, "func_door" ) && entities.Find( i, "usescript" );
+		if ( !doorUse && !entities.Find( i, "spawnscript" ) ) {
+			continue;
+		}
+		mapScriptRunner_t *brush = NULL;
+		for ( int j = 0; j < campaign.entries.Num( ); ++j ) {
+			mapScriptRunner_t &candidate = campaign.entries[ j ];
+			if ( candidate.sourceEntity == i && candidate.usableModel > 0 ) {
+				brush = &candidate;
+				break;
+			}
+		}
+		if ( !brush && !entities.Equal( *type, "target_speaker" ) &&
+			 !CampaignMachine( entities, *type, outputNamespace.academy ) ) {
+			continue;
+		}
+		mapScriptRunner_t binding = { };
+		binding.sourceEntity	  = i;
+		char value[ 512 ];
+		if ( doorUse && brush && brush->slidingDoor && !brush->usableCallback ) {
+			if ( !RunnerText( entities, i, "usescript", value, sizeof( value ) ) ||
+				 !CanonicalIcarusPath( value, binding.sourceScript ) ||
+				 !LinkCampaignRunner( context, campaign, scene, binding, "runner" ) ) {
+				return false;
+			}
+			brush->usableCallback = true;
+		}
+		if ( !RunnerText( entities, i, "spawnscript", value, sizeof( value ) ) ) {
+			return false;
+		}
+		if ( !*value || !idStr::Icmp( value, "NULL" ) ) {
+			continue;
+		}
+		bool motion = false;
+		if ( !CanonicalIcarusPath( value, binding.sourceScript ) ||
+			 // Spawn is the NPC patrol role. Scene loops live until removal,
+			 // including zero-health machinery and speakers.
+			 !LinkCampaignRunner( context, campaign, scene, binding, "entity_spawn", &motion ) ) {
+			return false;
+		}
+		campaign.entitySpawns.Append( i );
+		if ( motion && brush && brush->staticBrush && !brush->scriptedMover ) {
+			brush->scriptedMover = true;
+			if ( !ReadCampaignMoverSounds( entities, i, context.assets, scene, context.work, true, loaded, sounds,
+										   *brush, campaign ) ) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 static bool LinkCampaignEntityScripts( const bspView_t &bsp, assetSet_t &assets, const char *scene,
 									   campaignRunners_t &campaign, uint64_t &work ) {
 	entityView_t	 entities;
@@ -6871,6 +6889,9 @@ static bool LinkCampaignEntityScripts( const bspView_t &bsp, assetSet_t &assets,
 	}
 	work -= entities.Diagnostic( ).references;
 	campaignRunContext_t context = { assets, work };
+	if ( !LinkSceneOwners( entities, context, scene, campaign ) ) {
+		return false;
+	}
 	for ( int i = 0; i < campaign.entries.Num( ); ++i ) {
 		mapScriptRunner_t &item = campaign.entries[ i ];
 		if ( item.actorSpawnDef[ 0 ] || item.actorKind != MAP_ACTOR_NONE ) {
@@ -7499,18 +7520,17 @@ static bool ReadAcademyMoverSounds( const academySceneContext_t &source ) {
 	return true;
 }
 
-static bool LinkAcademyVehicleScripts( const academySceneContext_t &source ) {
-	const entityView_t	&entities = source.entities;
-	assetSet_t			&assets	  = source.assets;
-	const char			*scene	  = source.scene;
-	campaignRunners_t	&campaign = source.campaign;
-	uint64_t			&work	  = source.work;
+static bool LinkCampaignVehicleScripts( const entityView_t &entities, assetSet_t &assets, uint64_t &work,
+										campaignRunners_t &campaign, const char *scene ) {
 	campaignRunContext_t context  = { assets, work };
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
-		if ( type && entities.Equal( *type, "NPC_Vehicle" ) &&
+		if ( type &&
+			 ( entities.Equal( *type, "NPC_Droid_ATST" ) ||
+			   ( outputNamespace.academy && entities.Equal( *type, "NPC_Vehicle" ) &&
+				 VehicleProfile( entities, i, false ) ) ) &&
 			 ( entities.Find( i, "spawnscript" ) || entities.Find( i, "deathscript" ) ) &&
-			 VehicleProfile( entities, i, false ) && !LinkVehicleCallbacks( entities, i, context, campaign, scene ) ) {
+			 !LinkVehicleCallbacks( entities, i, context, campaign, scene ) ) {
 			return false;
 		}
 	}
@@ -7994,7 +8014,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( !LinkArenaActorScripts( context ) || !LinkArenaWorldScripts( context ) ) {
 			return false;
 		}
-	} else if ( !LinkAcademyVehicleScripts( context ) ) {
+	} else if ( !LinkCampaignVehicleScripts( entities, assets, work, campaign, scene ) ) {
 		return false;
 	}
 	if ( bindings ) {
