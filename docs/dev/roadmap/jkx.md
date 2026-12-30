@@ -200,6 +200,27 @@ page at the final Vulkan drawable size. E8 owns in-map qualification.
 
 ### E8 encounter qualification
 
+The [per-map export survey](../jkx-encounter-survey.md) covers all 60
+retail SP maps and checks derived Pit2 separately. Run
+`tools/tests/jkx_encounter_survey.py` with both retail base paths,
+`--q4` and a fresh `--output` under `.tmp`. The native converter writes
+isolated loose exports. The survey compares their actor identities,
+origins, difficulty masks and flood fields with the staged baseline.
+Only non-solid, non-flooding compiled-face models varied in this comparison.
+No reinforcement fields appeared on 48 staged MP maps or in fresh
+FFA Raven and FFA3 exports.
+
+| Campaign | Maps with sites | Eligible sources | Rejected floor | Extra sites 2× / 3× / 4× |
+|---|---:|---:|---:|---:|
+| JK2SP | 13/26 | 195 | 39 | 137 / 260 / 362 |
+| JK3SP | 11/34 | 200 | 41 | 152 / 290 / 408 |
+
+Each eligible source requests one additional site per tier. Across
+both titles, 315 sources passed floor checks. At successive tiers
+26, 54 and 95 of those lacked space for that tier's new site.
+The 770 cumulative sites at 4× are an upper bound across all maps.
+Skill, activation, clearance and capacity further limit live counts.
+
 Artus Detention exhausted the converter's remaining 6,464,455 reference
 checks during compiled-face selection. Grouping brush sides by shader and
 exact BSP plane lets a failed plane test skip all coplanar candidates.
