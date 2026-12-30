@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Audit staged JKX retained menu/HUD keys, fallback faces and label advances.
+
+Run after staging both titles. Widths are static risk indicators, before runtime
+fitting, wrapping and state substitutions. Use the report to select live checks.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+from contextlib import ExitStack
+from functools import lru_cache
+import json
+from pathlib import Path
+import re
+import struct
+import unicodedata
+import zipfile
+
+from ttf_font_integrity import Font
+
+ROOT = Path(__file__).resolve().parents[2]
+KEY = re.compile(r"#str_\d+")
+ENTRY = re.compile(r'^\s*"(#str_\d+)"\s+"((?:[^"\\\r\n]|\\.)*)"', re.M)
+BANK = re.compile(r"strings/([a-z]+)_(.+)\.lang$")
+DOCS = ("guis/menu/", "guis/hud/")
+
+
+def mounted(stage, stack):
+    files = {}
+    for folder in ("baseoq4", "jkx"):
+        root = stage / folder
+        prefixes = ("fonts/", "strings/") + (DOCS if folder == "jkx" else ())
+        for pack in sorted(root.glob("*.pk4")):
+            archive = stack.enter_context(zipfile.ZipFile(pack))
+            for name in archive.namelist():
+                if name.startswith(prefixes) and name.endswith((".ttf", ".lang", ".rui")):
+                    files[name] = zipfile.Path(archive, name)
+        for prefix in prefixes:
+            for path in (root / prefix).rglob("*"):
+                if path.suffix in (".ttf", ".lang", ".rui"):
+                    files[path.relative_to(root).as_posix()] = path
+    return files
+
+
+def dictionary(files):
+    banks = defaultdict(dict)
+    for name, path in sorted(files.items()):
+        m = BANK.fullmatch(name)
+        if not m or m[2].endswith("_captions"):
+            continue
+        data = path.read_bytes()
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            # Converted western Outcast string banks retain their legacy encoding.
+            if m[1] not in ("french", "german", "spanish") or m[2].startswith("jk3") or m[2] == "jkx":
+                raise
+            text = data.decode("cp1252")
+        for key, value in ENTRY.findall(text):
+            banks[m[1]][key] = re.sub(r'\\([nrt"\\])', lambda s: json.loads('"' + s[0] + '"'), value)
+    return banks
+
+
+def labels(node, name, bound, face="marine", size=16):
+    props = node.get("properties", {})
+    face = props.get("font-family", {}).get("value", face)
+    size = props.get("font-size", {}).get("value", size)
+    value = props.get("text", {}).get("value")
+    if isinstance(value, str) and KEY.fullmatch(value):
+        width = props.get("width", {})
+        height = props.get("height", {})
+        dynamic = bound.get(node["id"], set())
+        visible = props.get("display", {}).get("value") != "none" and "text" not in dynamic
+        single = (props.get("white-space", {}).get("value") == "nowrap"
+                  or (height.get("unit") == "dp" and height["value"] < 2 * size))
+        fixed = single and width.get("unit") == "dp" and not dynamic.intersection(("width", "font-size"))
+        yield name, node["id"], face, value, size, width.get("value") if fixed else None, visible
+    for child in node.get("children", ()):
+        yield from labels(child, name, bound, face, size)
+
+
+def inventory(files):
+    keys, boxes = defaultdict(set), []
+    for name, path in sorted(files.items()):
+        if not name.startswith(DOCS) or not name.endswith(".rui"):
+            continue
+        text = path.read_bytes().decode("utf-8-sig")
+        # Also capture control options, tooltips, prompts and initial state.
+        for key in KEY.findall(text):
+            keys[key].add(name)
+        doc = json.loads(text[text.index("{"):])
+        bound = defaultdict(set)
+        for binding in doc.get("bindings", ()):
+            bound[binding.get("node")].add(binding.get("property"))
+        boxes.extend(labels(doc["root"], name, bound))
+    if not all(any(box[0].startswith(prefix) for box in boxes) for prefix in DOCS):
+        raise ValueError("Missing staged JKX menu or HUD labels")
+    return keys, boxes
+
+
+def glyph_measure(files):
+    @lru_cache(None)
+    def face(name):
+        font = Font(files[name])
+        count = struct.unpack_from(">H", font.data, font.tables[b"hhea"][0] + 34)[0]
+        advances = [struct.unpack_from(">H", font.data, font.tables[b"hmtx"][0] + i*4)[0]
+                    / font.units_per_em for i in range(count)]
+        return font, advances
+
+    @lru_cache(None)
+    def measure(language, family, char):
+        # RetainedUI::GetFontMetrics, FindFace and GetRetainedFontGlyph.
+        primary = f"fonts/{language}/{family}.ttf"
+        if primary not in files:
+            primary = f"fonts/{family}.ttf"
+        if primary not in files:
+            raise ValueError(f"Missing primary face {primary}")
+        candidates = [primary]
+        if ord(char) >= 128:
+            candidates.extend((f"fonts/{language}/lowpixel.ttf", "fonts/lowpixel.ttf",
+                               "fonts/korean/lowpixel.ttf", "fonts/japanese/lowpixel.ttf",
+                               "fonts/chinese/lowpixel.ttf"))
+        for name in candidates:
+            if name in files:
+                font, advances = face(name)
+                gid = font.cmap.get(ord(char))
+                if gid:
+                    box = font.glyph_box(gid)
+                    if not char.isspace() and (not box or not box[0] or box[1] >= box[3] or box[2] >= box[4]):
+                        return None, 0
+                    return name, advances[min(gid, len(advances)-1)]
+        return None, 0
+    return measure
+
+
+def lookup(table, key):
+    # idLangDict::GetString retries legacy five-digit identifiers with a leading 1.
+    if key not in table and len(key) == 10:
+        key = "#str_1" + key[5:]
+    return table.get(key, "").strip()
+
+
+def audit(language, banks, keys, boxes, measure):
+    english, local = banks["english"], banks[language]
+    missing, fallback, malformed = [], [], []
+    absent, used = defaultdict(set), defaultdict(set)
+    widths, risky = [], []
+    values = {}
+    for key in sorted(keys):
+        text = lookup(local, key)
+        if not text:
+            text = lookup(english, key)
+            (fallback if text else missing).append(key)
+        if "\ufffd" in text or KEY.search(text):
+            malformed.append(key)
+        values[key] = text
+
+    @lru_cache(None)
+    def advance(key, family):
+        widest = 0
+        for line in values[key].splitlines():
+            width = 0
+            for char in line:
+                if unicodedata.category(char) in ("Cc", "Cf"):
+                    continue
+                name, amount = measure(language, family, char)
+                if name is None:
+                    absent[f"U+{ord(char):04X}"].add(key)
+                else:
+                    used[name].add(char)
+                width += amount
+            widest = max(widest, width)
+        return widest
+
+    for doc, node, family, key, size, width, visible in boxes:
+        pixels = advance(key, family) * size
+        if not visible:
+            continue
+        item = dict(key=key, document=doc, node=node, face=family, label=values[key],
+                    advance=round(pixels, 1), width=width)
+        widths.append(item)
+        if width and pixels > width:
+            risky.append(item)
+    # State-bound labels, options and accessibility metadata have no static box.
+    # Probe the default face, including its non-ASCII fallback chain.
+    for key in sorted(keys.keys() - {box[3] for box in boxes}):
+        advance(key, "marine")
+    # Native state also supplies localized strings by index. Probe the actual
+    # local JKX banks without asserting every retail ID is used by a document.
+    dynamic = 0
+    for key, text in sorted(local.items()):
+        if key.startswith("#str_9") and key not in values:
+            values[key] = text
+            advance(key, "marine")
+            dynamic += 1
+    return dict(unresolved=missing, english_fallback=fallback, malformed=malformed,
+                additional_bank_entries=dynamic,
+                missing_glyphs={k: sorted(v) for k, v in sorted(absent.items())},
+                unique_glyphs={k: len(v) for k, v in sorted(used.items())},
+                longest={area: sorted((x for x in widths if x["document"].startswith(area)),
+                                      key=lambda x: -x["advance"])[:10] for area in DOCS},
+                width_risks=sorted(risky, key=lambda x: x["advance"]-x["width"], reverse=True))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", type=Path, default=ROOT / ".install")
+    parser.add_argument("--report", type=Path, default=ROOT / ".tmp/jkx/ui-languages.json")
+    parser.add_argument("--strict", action="store_true", help="also fail English fallback")
+    args = parser.parse_args()
+    languages = sorted(p.name.removesuffix("_jkx.lang") for p in (ROOT / "content/jkx/strings").glob("*_jkx.lang"))
+    failed = False
+    with ExitStack() as stack:
+        files = mounted(args.stage, stack)
+        banks = dictionary(files)
+        keys, boxes = inventory(files)
+        measure = glyph_measure(files)
+        report = dict(keys={key: sorted(keys[key]) for key in sorted(keys)}, boxes=len(boxes), languages={})
+        print(f"{len(keys)} keys, {len(boxes)} label references, {len(languages)} languages")
+        print("Language    Missing English Malformed Glyphs WidthRisks Widest(dp)")
+        for lang in languages:
+            if not banks.get(lang) or f"strings/{lang}_jkx.lang" not in files:
+                raise ValueError(f"Missing staged {lang} JKX language bank")
+            row = audit(lang, banks, keys, boxes, measure)
+            report["languages"][lang] = row
+            counts = [len(row[k]) for k in ("unresolved", "english_fallback", "malformed", "missing_glyphs", "width_risks")]
+            widest = max(item["advance"] for group in row["longest"].values() for item in group)
+            print(f"{lang:11} " + " ".join(f"{n:7}" for n in counts) + f" {widest:10.1f}")
+            failed |= bool(counts[0]) or any(counts[2:4]) or (args.strict and bool(counts[1]))
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(args.report)
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

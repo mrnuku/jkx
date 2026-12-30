@@ -46,7 +46,8 @@ def build(language, region, digest):
     names = {f'"#str_{key}"' for key in range(989910, 989925)}
     for table in (CONTENT / "strings").glob(f"{language}_*.lang"):
         for line in table.read_text(encoding="utf8").splitlines():
-            chars = {ord(c) for c in line if c.isprintable()}
+            # Ideographic spaces carry a full-width advance in Japanese text.
+            chars = {ord(c) for c in line if c.isprintable() or c == "\u3000"}
             fields = line.split(maxsplit=1)
             if fields and fields[0] in names:
                 chars.intersection_update(font.getBestCmap())
