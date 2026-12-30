@@ -1361,24 +1361,33 @@ def campaign_bindings(doc, root):
             # Academy SP moves a single oversized glow. The MP page uses
             # individual glows extending ten units past their hit regions.
             wide = ja and not mp and section == 0
-            left = (60 if wide else 80) if ja else 120
-            width = 200 if wide else 170
+            # Keep the right alignment and extend Academy into the empty
+            # margin. The Outcast emblem occupies that space, so its longer
+            # SP headings can use two lines within the existing row.
+            left = 28 if ja else 120
+            width = (260 if wide else 250) - left if ja else 170
+            wrap = not ja and not mp and section in (3, 5)
             label_box = rect(0, 2 if ja else 5, width - (10 if wide or (ja and mp) else 0), 24)
-            caption = text(tab + "-label", f"#str_{base + heading}", label_box, tint, "right", 21)
+            if wrap:
+                label_box = rect(0, 0, width, 30)
+            size = 18 if wrap else 21
+            caption = text(tab + "-label", f"#str_{base + heading}", label_box, tint, "right", size)
             first_control = f"jk-bind-{15 * section}-{game}{suffix}" if lines and section != 6 else f"{prefix}input-{9 if section == 6 else 0}"
             entry = button(tab, rect(left, top, width, 24 if ja else 30), [caption], [
                 {"op": "setState", "values": {"jk.bindGroup": section}}, *change(0),
                 {"op": "focus", "control": first_control}])
             detail = base + (201 if mp and section in (3, 5) else heading + 1)
-            glow_box = (rect(0, 0, 180, 24) if mp else rect(40 - left, -1, 220, 26)) if ja else FULL
+            glow_box = (rect(0, 0, width + 10, 24) if mp else rect(0, -1, 260 - left, 26)) if ja else FULL
             glow = picture(tab + "-glow", "", {**glow_box, "pointer-events": keyword("none")}, fit="fill")
             doc.bind(tab + ".glow", glow["id"], "image",
                      _sel(visible, f"q4-decl/jk{game}/controls/menu_blendbox2", ""))
             entry["children"].insert(0, glow)
             # The two Force tabs share a description but have separate focus.
             selected = _eq(_s("jk.bindGroup"), section)
-            white = text(tab + "-selected", f"#str_{base + heading}", label_box, [1, 1, 1, 1], "right", 21)
+            white = text(tab + "-selected", f"#str_{base + heading}", label_box, [1, 1, 1, 1], "right", size)
             for child, active in ((caption, False), (white, True)):
+                if wrap:
+                    child["properties"].update({"white-space": keyword("normal"), "line-height": length(22)})
                 child["properties"]["display"] = keyword("none")
                 doc.bind(child["id"] + ".visible", child["id"], "display",
                          _sel(selected, "block" if active else "none", "none" if active else "block"))

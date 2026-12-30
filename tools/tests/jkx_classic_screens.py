@@ -34,7 +34,7 @@ FRONT = (
     ("All", "settings", "jk.options", "Settings", "Gameplay choices", "Live UI2 — Open gameplay and return."),
     ("All", "settings", "jk.mods", "Settings", "Mods", "Live UI2 — Visit the list. Switching active mods remains unverified."),
     ("All", "settings", "jk.confirm", "Settings", "Confirm changes or discard", "Live UI2 — Reject Apply, discard, then confirm a fresh edit."),
-    ("All", "settings/controls", "jk.bindTitle", "CampaignRoutes", "Controls → devices and binding groups", "Unverified — Rebind an action, cancel a conflict and verify the original key."),
+    ("All", "settings/controls", "jk.bindTitle", "CampaignRoutes", "Controls → devices and binding groups", "Live UI7 — All four homes restored Devices focus. Escape and JOY7 canceled capture. F10 reassignment survived reopening and Delete cleared it. Desktop and reduced-motion touch layouts used synthetic input."),
     ("JK2MP", "settings", "jk.player", "SettingsArena", "Player name, head and saber", "Live UI4 — Check profile focus. Verify persisted edits after reconnect."),
     ("MP", "multiplayer", "play.page", "SettingsArena", "Play (−1), rules and demos (6)", "Live UI4 — Open the demo list. Start and stop playback separately."),
     ("JK3MP", "multiplayer", "jk.stage", "SettingsArena", "Profile (7) → roster, character and saber", "Live UI4 — Change a custom body part and check focus."),

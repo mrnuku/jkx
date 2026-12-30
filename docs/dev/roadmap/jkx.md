@@ -311,8 +311,8 @@ Run `python tools/tests/jkx_classic_screens.py` to check the register.
   `--strict` still reports 1,077 English fallbacks each in Chinese,
   Japanese and Korean and three in Polish. Check the inherited language
   banks and per-key consumers in `.tmp/jkx/ui-languages.json` before
-  replacing them. Width estimates precede fitting and wrapping. Inspect
-  Spanish binding rows and French arena options at 4:3 for clipping.
+  replacing them. Width estimates precede fitting and wrapping. See the
+  Spanish controls check below. Inspect French arena options at 4:3.
 - The FFA Raven two-client foundations run added Outcast follow, restart,
   free camera and reconnect evidence to Academy's FFA2 checks. Network
   password rejection and retry do not certify the password dialog.
@@ -375,6 +375,24 @@ it and placed a solid rock in front of it. The trace fraction fell from
 release with debug bars disabled. First-person Rage reddened the view
 and faded on expiry with the recovery deadline still active. The fixture
 uses transient entities and leaves the staged map unchanged.
+
+Run `tools/tests/jkx_ui_bindings.py --q4 <retail-root>` and repeat with
+`--touch`. All four 720p Vulkan homes opened their retail initial group,
+visited the native device panel and returned to the Devices control.
+The reduced-motion runs loaded the touch override. Native
+`testControlsKey` events for Escape and JOY7 canceled capture and
+preserved F10 on Backpedal. As in Raven's `Item_Bind_HandleKey`,
+submitting an occupied key reassigns it immediately. F10 moved to
+Forward, survived reopening Controls and cleared with Delete. The
+combined keyboard and pad lists now show JOY19 and JOY20 in full
+on the Jump and Crouch rows. Longer lists use an ellipsis.
+
+Repeat with `--spanish` to capture every binding group at 960×720.
+The Outcast campaign wraps the Force and Quick Keys headings within
+their original rows. Academy uses the left margin to keep the heading
+and the multiplayer Force page number together. The check covers
+navigation and the key sequence automatically. Inspect the group
+captures for localization, including ellipses on long binding lists.
 
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen

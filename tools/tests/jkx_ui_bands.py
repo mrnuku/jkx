@@ -79,6 +79,18 @@ class AcademyBands(unittest.TestCase):
                     # The stock Crouch list can include two keys and both pad buttons.
                     self.assertGreaterEqual(keys["width"]["value"], len("c LEFT CTRL JOY4 JOY20") * 11.5)
                     self.assertEqual(keys["text-overflow"]["value"], "ellipsis")
+                    prefix = "jk" + tag[0] + "-bindings-" + ("arena-" if tag.endswith("mp") else "")
+                    for group in ("3", "5"):
+                        tab = nodes[prefix + group]
+                        self.assertLessEqual(tab["left"]["value"] + tab["width"]["value"], row["left"]["value"])
+                        for suffix in ("-label", "-selected"):
+                            title = nodes[prefix + group + suffix]
+                            if tag == "2":
+                                self.assertEqual(title["white-space"]["value"], "normal")
+                                self.assertLessEqual(2 * title["line-height"]["value"], tab["height"]["value"])
+                            if tag.startswith("3"):
+                                sample = "Poderes Fuerza 2" if tag == "3mp" else "TECLAS ACCESO RÁPIDO"
+                                self.assertGreaterEqual(title["width"]["value"], len(sample) * 16)
 
     def test_creation_hit_regions(self):
         for stem in ("singleplayer", "multiplayer", "touch/multiplayer"):

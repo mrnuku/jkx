@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 63 · **Fixture** 11 · **Unverified** 18 · **Separate** 2
+**Live** 64 · **Fixture** 11 · **Unverified** 17 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -34,7 +34,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | All | Gameplay choices | `menu/settings` | `jk.options` | [Settings](../../src/framework/jkx/Settings.inl) | Live UI2 — Open gameplay and return. |
 | All | Mods | `menu/settings` | `jk.mods` | [Settings](../../src/framework/jkx/Settings.inl) | Live UI2 — Visit the list. Switching active mods remains unverified. |
 | All | Confirm changes or discard | `menu/settings` | `jk.confirm` | [Settings](../../src/framework/jkx/Settings.inl) | Live UI2 — Reject Apply, discard, then confirm a fresh edit. |
-| All | Controls → devices and binding groups | `menu/settings/controls` † | `jk.bindTitle` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) | Unverified — Rebind an action, cancel a conflict and verify the original key. |
+| All | Controls → devices and binding groups | `menu/settings/controls` † | `jk.bindTitle` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) | Live UI7 — All four homes restored Devices focus. Escape and JOY7 canceled capture. F10 reassignment survived reopening and Delete cleared it. Desktop and reduced-motion touch layouts used synthetic input. |
 | JK2MP | Player name, head and saber | `menu/settings` | `jk.player` | [SettingsArena](../../src/framework/jkx/SettingsArena.inl) | Live UI4 — Check profile focus. Verify persisted edits after reconnect. |
 | MP | Play (−1), rules and demos (6) | `menu/multiplayer` † | `play.page` | [SettingsArena](../../src/framework/jkx/SettingsArena.inl) | Live UI4 — Open the demo list. Start and stop playback separately. |
 | JK3MP | Profile (7) → roster, character and saber | `menu/multiplayer` † | `jk.stage` | [SettingsArena](../../src/framework/jkx/SettingsArena.inl) | Live UI4 — Change a custom body part and check focus. |
