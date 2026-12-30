@@ -1386,6 +1386,11 @@ stateResult_t jkxNPC::State_HeldPose( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
+static bool ScriptNavTag( const idEntity &goal ) {
+	return goal.spawnArgs.FindKey( "navgoal_name" ) ||
+		   ( !gameLocal.isMultiplayer && goal.spawnArgs.GetBool( "ref_tag" ) );
+}
+
 void jkxNPC::JumpClip( const char *clip, bool both ) {
 	if ( gameLocal.isMultiplayer && !HasAnim( ANIMCHANNEL_LEGS, clip ) ) {
 		return;
@@ -1469,8 +1474,7 @@ void jkxNPC::UpdateJumpOrder( ) {
 		case LANDING:
 			if ( AnimDone( ANIMCHANNEL_LEGS, 0 ) ||
 				 ( gameLocal.isMultiplayer && !HasAnim( ANIMCHANNEL_LEGS, "BOTH_LAND1" ) ) ) {
-				if ( jkx::RetryJumpSP( AcademyBehavior( ), goal->spawnArgs.FindKey( "navgoal_name" ) != NULL,
-									   ReachedGoal( *goal ) ) ) {
+				if ( jkx::RetryJumpSP( AcademyBehavior( ), ScriptNavTag( *goal ), ReachedGoal( *goal ) ) ) {
 					spawnArgs.SetInt( "jumpPhase", FACING );
 					break;
 				}
@@ -2420,7 +2424,7 @@ void jkxNPC::Think( ) {
 	if ( !gameLocal.isMultiplayer && aifl.scripted && move.goalEntity && spawnArgs.GetBool( "navgoal_combat" ) ) {
 		idEntity  &goal		 = *move.goalEntity.GetEntity( );
 		const bool submitted = spawnArgs.GetInt( "navgoal_owner_id" ) == gameLocal.GetSpawnId( &goal );
-		const bool named	 = AcademyBehavior( ) && !goal.spawnArgs.FindKey( "navgoal_name" );
+		const bool named	 = AcademyBehavior( ) && !ScriptNavTag( goal );
 		if ( ( submitted || named ) && ReachedGoal( goal ) ) {
 			if ( submitted ) {
 				spawnArgs.SetBool( "navgoal_arrived", true );
@@ -2431,7 +2435,8 @@ void jkxNPC::Think( ) {
 			}
 			ClearMoveGoalSP( );
 		} else if ( submitted && AcademyBehavior( ) && move.moveCommand == MOVE_TO_ENTITY &&
-					move.moveType == MOVETYPE_ANIM && goal.spawnArgs.GetInt( "navgoal_half_width" ) == 16 &&
+					move.moveType == MOVETYPE_ANIM &&
+					( goal.spawnArgs.GetInt( "navgoal_half_width" ) == 16 || goal.spawnArgs.GetBool( "ref_tag" ) ) &&
 					( move.moveDest - physicsObj.GetOrigin( ) ).ToVec2( ).LengthSqr( ) <= Square( 16.0f ) &&
 					!NavGoalOverlapsAt( physicsObj, goal, move.moveDest ) ) {
 			// AAS can push a tag away from the wall far enough to miss a narrow
@@ -6310,8 +6315,12 @@ idEntity *jkxNPC::FindNavGoal( idEntity &owner, const char *goalName ) {
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return NULL;
 	}
-	// TAG_GetOrigin2 has priority over G_Find(targetname), even if the
-	// named entity was spawned first. Difficulty filtering leaves holes.
+	// Both Q3_SetNavGoal implementations call TAG_GetOrigin2(NULL, name)
+	// before G_Find(targetname). Owner-specific ref_tags are not visible here.
+	if ( idEntity *tag = idThread::FindTag( goalName ) ) {
+		return tag;
+	}
+	// Keep native markers without Raven waypoint bounds addressable too.
 	idEntity *named = NULL;
 	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity != NULL; entity = entity->spawnNode.Next( ) ) {
 		if ( idStr::Icmp( entity->spawnArgs.GetString( "navgoal_name" ), goalName ) == 0 ) {
@@ -6344,8 +6353,8 @@ bool jkxNPC::ReachedGoal( const idEntity &goal ) const {
 				   ( target - center ).LengthSqr( ) < Square( radius );
 		}
 	}
-	if ( !gameLocal.isMultiplayer && !goal.spawnArgs.GetInt( "navgoal_half_width" ) &&
-		 !goal.spawnArgs.FindKey( "navgoal_name" ) && goal.spawnArgs.FindKey( "source_targetname" ) ) {
+	if ( !gameLocal.isMultiplayer && !goal.spawnArgs.GetInt( "navgoal_half_width" ) && !ScriptNavTag( goal ) &&
+		 goal.spawnArgs.FindKey( "source_targetname" ) ) {
 		// NPC_Touch records both clients and solid objects, whose centers
 		// can remain out of reach even while their hulls are in contact.
 		if ( physicsObj.GetSlideMoveEntity( ) == &goal || physicsObj.GetGroundEntity( ) == &goal ) {
@@ -6371,11 +6380,14 @@ bool jkxNPC::ReachedGoal( const idEntity &goal ) const {
 
 bool jkxNPC::NavGoalOverlapsAt( const idPhysics &physics, const idEntity &goal, const idVec3 &origin ) {
 	const idVec3			&point	  = goal.GetPhysics( )->GetOrigin( );
-	const int				 width	  = goal.spawnArgs.GetInt( "navgoal_half_width" );
+	// ref_tag registers a plain radius of 16 with TAG_Add in both games.
+	// Only waypoint_navgoal substitutes the default radius of 12.
+	const bool				 refTag	  = !gameLocal.isMultiplayer && goal.spawnArgs.GetBool( "ref_tag" );
+	const int				 width	  = refTag ? 16 : goal.spawnArgs.GetInt( "navgoal_half_width" );
 	const float				 authored = goal.spawnArgs.GetFloat( "navgoal_radius" );
 	const jkx::gameVariant_t variant = jkx::GameVariant( physics.GetSelf( )->GetGameTitle( ), gameLocal.isMultiplayer );
 	const bool				 academy = variant == jkx::gameVariant_t::JK3SP;
-	const int				 radius	 = jkx::NavigationGoalRadius( width, authored );
+	const int				 radius	  = refTag ? 16 : jkx::NavigationGoalRadius( width, authored );
 	if ( variant == jkx::gameVariant_t::JK3MP && authored > 0.0f && ( !width || width == 16 ) &&
 		 physics.GetSelf( )->IsType( jkxNPC::Type ) ) {
 		// MCG's NAV_HitNavGoal uses distance near walls where a hull trace
@@ -6512,7 +6524,7 @@ bool jkxNPC::DirectNavGoalDestination( const idEntity &goal, idVec3 &destination
 	const idVec3 rise( 0.0f, 0.0f, step );
 	gameLocal.TracePoint( this, fromFloor, start + rise, start - rise, MASK_MONSTERSOLID, this );
 	gameLocal.TracePoint( this, toFloor, marker + rise, marker - idVec3( 0.0f, 0.0f, 64.0f ), MASK_MONSTERSOLID,
-						  goal.spawnArgs.FindKey( "navgoal_name" ) ? this : &goal );
+						  ScriptNavTag( goal ) ? this : &goal );
 	if ( fromFloor.fraction == 1.0f || toFloor.fraction == 1.0f ||
 		 idMath::Fabs( toFloor.endpos.z - fromFloor.endpos.z ) > step ) {
 		return false;
@@ -6625,7 +6637,7 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	const bool wait = jkx::WaitForNavGoalSP( AcademyBehavior( ), goal->spawnArgs.FindKey( "navgoal_name" ) != NULL );
+	const bool wait = jkx::WaitForNavGoalSP( AcademyBehavior( ), ScriptNavTag( *goal ) );
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
 		ClearJumpOrder( );
 		spawnArgs.Delete( "jumpCompletedGoal" );
