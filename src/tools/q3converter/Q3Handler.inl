@@ -90,12 +90,17 @@ static int HandlerVersion( const char *handler ) {
 
 static const int commonBankVersion = 5;
 static const int mapBankVersion	   = 7;
-static const int campaignVersion   = 38;
+
+// Each campaign has its own declarations and cached scenes. An Outcast
+// objective table change must not force a reinstall of Academy.
+static int CampaignVersion( const char *title ) {
+	return !idStr::Icmp( title, "jk2" ) ? 39 : 38;
+}
 
 // Compare the export contract without retail files. Individual product
 // fingerprints still decide which volumes the worker must actually replace.
 idStr InstallationVersion( const char *title ) {
-	idStr contract = va( "%s %d %d %d\n", title, commonBankVersion, mapBankVersion, campaignVersion );
+	idStr contract = va( "%s %d %d %d\n", title, commonBankVersion, mapBankVersion, CampaignVersion( title ) );
 	for ( const productHandler_t &handler : handlerVersions ) {
 		if ( handler.family != productFamily_t::PBR && handler.family != productFamily_t::COMPILED &&
 			 handler.family != productFamily_t::SCENE ) {

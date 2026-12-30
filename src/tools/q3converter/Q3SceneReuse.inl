@@ -20,7 +20,7 @@ bool sceneStore_t::BeginReuse( const char *base, const idStrList &sources, const
 			FingerprintNumber( stream, handler.version );
 		}
 	}
-	FingerprintNumber( stream, campaignVersion );
+	FingerprintNumber( stream, CampaignVersion( title ) );
 	FingerprintNumber( stream, mapBankVersion );
 	FingerprintNumber( stream, commonBankVersion );
 	inputKey		 = FinishFingerprint( stream );

@@ -126,6 +126,24 @@ def kejim_media():
                f"materials/jk2/{stem}.mtr")
 
 
+def check_campaign_objectives(files, title):
+    """Every literal SP objective needs a title-local lookup, even on a hide action."""
+    presentation = "presentation" if title == "jk2" else "jk3_presentation"
+    with ZipFile(files[f"assets_{title}3.pk4"]) as bank:
+        definition = bank.read(f"def/{presentation}.def")
+    keys = {key.lower() for key in re.findall(rb'"objective_([^"]+)"\s+"#str_\d+"', definition)}
+    # ObjectiveState.h reserves 3 and 7 for failure text and 4 for clearing all.
+    call = re.compile(rb'\.jkxObjective\(\s*"([^"]+)"\s*,\s*[01256]\s*\)')
+    used = set()
+    with ZipFile(files[f"maps_{title}.pk4"]) as maps:
+        for path in maps.namelist():
+            if path.startswith(f"maps/{title}/") and path.endswith(".script"):
+                used.update(key.lower() for key in call.findall(maps.read(path)))
+    if not used or used - keys:
+        raise ValueError(f"{title} resolved {len(used & keys)}/{len(used)} objectives, missing {sorted(used - keys)}")
+    return len(used)
+
+
 def check_kejim_media(files, owners):
     with ExitStack() as stack:
         banks = {}
@@ -1047,6 +1065,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
             with ZipFile(files["maps_jk2.pk4"]) as post:
                 check_masks(post, post.read("maps/jk2/kejim_post.map"))
         for title in titles:
+            check_campaign_objectives(files, title)
             check_sky(files, owners, title)
             check_audio_owners(files, owners, title)
             check_item_owners(files, owners, title)

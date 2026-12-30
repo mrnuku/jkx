@@ -913,7 +913,7 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 	}
 	return store.Paths( paths, "", install ? sceneStore_t::group_t::ASSETS : sceneStore_t::group_t::ORIGINAL ) &&
 		   StageOutputs( transaction, index, store, paths, leaf, title, install ? idStr( title ) : settings,
-						 campaignVersion ) &&
+						 CampaignVersion( title ) ) &&
 		   CommitProducts( transaction, index );
 }
 #endif

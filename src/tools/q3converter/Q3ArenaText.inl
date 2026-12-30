@@ -76,31 +76,9 @@ static bool WriteArenaTextTable( const idStr &title, const char *language, const
 
 static bool ReadServerStringsJK2( assetSet_t &assets, const char *source, const char *prefix, idStr &defs,
 								  idStr *tables ) {
-	assetReference_t ref;
-	idList<byte>	 bytes;
-	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 1024u * 1024u ) ) {
-		return false;
-	}
-	bytes.Append( 0 );
 	idStrList names;
-	for ( int pos = 0; pos < bytes.Num( ) - 1; ) {
-		const int start = pos;
-		while ( pos < bytes.Num( ) - 1 && bytes[ pos ] != '\n' ) {
-			++pos;
-		}
-		bytes[ pos++ ]	 = 0;
-		const char *line = reinterpret_cast<const char *>( bytes.Ptr( ) + start );
-		idLexer		lexer( line, pos - start - 1, source, LEXFL_ONLYSTRINGS | LEXFL_NOFATALERRORS );
-		idToken		key;
-		idToken		name;
-		if ( lexer.ReadToken( &key ) && key == "REFERENCE" && lexer.ReadToken( &name ) && name.Icmp( prefix ) ) {
-			if ( names.Num( ) >= 256 ||
-				 strspn( name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789" ) !=
-					 size_t( name.Length( ) ) ) {
-				return false;
-			}
-			names.Append( name );
-		}
+	if ( !ReadJK2PackageNames( assets, source, prefix, names ) ) {
+		return false;
 	}
 	idList<const char *>	   keys;
 	idList<jk2ObjectiveText_t> entries;

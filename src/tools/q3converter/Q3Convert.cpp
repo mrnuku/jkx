@@ -9272,10 +9272,34 @@ bool BindCrawlAudio( assetSet_t &assets, bool batch, idStr &wave, idStrList &own
 
 #include "Q3MediaOutput.inl"
 
-static const char *const kejimObjectiveIds[] = { "KEJIM_POST_OBJ1", "KEJIM_POST_OBJ2", "KEJIM_BASE_OBJ1",
-												 "KEJIM_BASE_OBJ2", "KEJIM_BASE_OBJ3", "KEJIM_POST_OBJ3",
-												 "KEJIM_POST_OBJ4", "KEJIM_POST_OBJ5" };
-static const int		 kejimObjectiveCount = sizeof( kejimObjectiveIds ) / sizeof( kejimObjectiveIds[ 0 ] );
+static bool ReadJK2PackageNames( assetSet_t &assets, const char *source, const char *prefix, idStrList &names ) {
+	assetReference_t ref;
+	idList<byte>	 bytes;
+	if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 1024u * 1024u ) ) {
+		return false;
+	}
+	bytes.Append( 0 );
+	for ( int pos = 0; pos < bytes.Num( ) - 1; ) {
+		const int start = pos;
+		while ( pos < bytes.Num( ) - 1 && bytes[ pos ] != '\n' ) {
+			++pos;
+		}
+		bytes[ pos++ ]	 = 0;
+		const char *line = reinterpret_cast<const char *>( bytes.Ptr( ) + start );
+		idLexer		lexer( line, pos - start - 1, source, LEXFL_ONLYSTRINGS | LEXFL_NOFATALERRORS );
+		idToken		key;
+		idToken		name;
+		if ( lexer.ReadToken( &key ) && key == "REFERENCE" && lexer.ReadToken( &name ) && name.Icmp( prefix ) ) {
+			if ( names.Num( ) >= 256 ||
+				 strspn( name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789" ) !=
+					 size_t( name.Length( ) ) ) {
+				return false;
+			}
+			names.Append( name );
+		}
+	}
+	return names.Num( ) > 0;
+}
 
 static const struct {
 	const char *field;
@@ -9292,7 +9316,7 @@ struct jk2ObjectiveText_t {
 };
 
 static bool ReadJK2ObjectiveText( assetSet_t &assets, const char *member, jk2ObjectiveText_t *objectives,
-								  const char *const *ids = kejimObjectiveIds, int count = kejimObjectiveCount ) {
+								  const char *const *ids, int count ) {
 	assetReference_t	  reference;
 	idList<unsigned char> bytes;
 	if ( !assets.Find( member, reference ) || !assets.Read( reference, bytes, 1024u * 1024u ) || bytes.Num( ) == 0 ) {
@@ -9627,14 +9651,26 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned,
 	if ( !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", pickup, pickupTextKeys, pickupTextCount ) ) {
 		return false;
 	}
-	const int		   total = kejimObjectiveCount + OUTCAST_FAILURE_COUNT;
-	jk2ObjectiveText_t objectives[ total ];
-	const char		  *ids[ total ];
-	for ( int i = 0; i < total; ++i ) {
-		ids[ i ] = i < kejimObjectiveCount ? kejimObjectiveIds[ i ] : CampaignFailureKey( i - kejimObjectiveCount );
+	// Q3_SetObjective addresses the whole campaign. Level startup can hide
+	// the preceding map's objectives even when that map was never loaded.
+	idStrList names;
+	if ( !ReadJK2PackageNames( assets, "strip/objectives.sp", "OBJECTIVES", names ) ) {
+		return false;
 	}
-	if ( !ReadJK2ObjectiveText( assets, "strip/objectives.sp", objectives ) ||
-		 !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", objectives, ids, total ) ) {
+	const int				   objectiveCount = names.Num( );
+	const int				   total		  = objectiveCount + OUTCAST_FAILURE_COUNT;
+	idList<jk2ObjectiveText_t> objectives;
+	idList<const char *>	   ids;
+	objectives.SetNum( total );
+	for ( int i = 0; i < objectiveCount; ++i ) {
+		ids.Append( names[ i ].c_str( ) );
+	}
+	for ( int i = 0; i < OUTCAST_FAILURE_COUNT; ++i ) {
+		ids.Append( CampaignFailureKey( i ) );
+	}
+	if ( !ReadJK2ObjectiveText( assets, "strip/objectives.sp", objectives.Ptr( ), ids.Ptr( ), objectiveCount ) ||
+		 !ReadJK2ObjectiveText( assets, "strip/sp_ingame.sp", objectives.Ptr( ) + objectiveCount,
+								ids.Ptr( ) + objectiveCount, OUTCAST_FAILURE_COUNT ) ) {
 		return false;
 	}
 	const char *const  prompts[] = { "EXIT_VIEW", "ALONGTIME" };
@@ -9667,7 +9703,7 @@ static bool WriteJK2ObjectivePresentation( assetSet_t &assets, idStrList &owned,
 			common->Warning( "jkxQ3Convert: missing retail objective text '%s'", ids[ i ] );
 			return false;
 		}
-		definition += va( "\"%s_%s\" \"#str_%d\"\n", i >= kejimObjectiveCount ? "failure" : "objective", ids[ i ],
+		definition += va( "\"%s_%s\" \"#str_%d\"\n", i >= objectiveCount ? "failure" : "objective", ids[ i ],
 						  objectives[ i ].stringId );
 	}
 	idStr			  materials;
@@ -9747,8 +9783,7 @@ static void ExportJK2ObjectivePresentation( const char *base, bool batch ) {
 			common->Printf( "jkxQ3Convert: campaign output %s\n", owned[ i ].c_str( ) + prefix.Length( ) );
 		}
 	}
-	common->Printf( "jkxQ3Convert: exported JK2 objective presentation (%d text entries, three clearance images)\n",
-					kejimObjectiveCount + OUTCAST_FAILURE_COUNT );
+	common->Printf( "jkxQ3Convert: exported JK2 objective presentation with three clearance images\n" );
 }
 
 static bool ExportIcarusSoundShader( const idStr &key, const idStr &sample, idStr &output, uint64_t &outputBudget,
