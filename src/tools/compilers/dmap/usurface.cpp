@@ -473,6 +473,65 @@ static void SplitSideWinding( const idWinding *w, const side_t *side, const node
 	w->Split( split, ON_EPSILON, front, back );
 }
 
+// In a reconstructed brush world a caulk hull can cross a surviving
+// terrain draw without having partitioned that draw in the source BSP.
+// Keep the fragment on the authored plane if it meets the invisible cap
+// of this leaf and projects through it directly into a single open area.
+// Do not change the solid classification, flood, or collision hull.
+static const node_t *ExposedThroughCaulk( const node_t *leaf, const side_t *side, const idWinding *w ) {
+	if ( !leaf->brushlist || !side->material || !side->material->IsDrawn( ) || dmapGlobals.entityNum != 0 ||
+		 !dmapGlobals.uEntities[ 0 ].mapEntity->epairs.GetBool( "q3_brush_world" ) )
+		return NULL;
+	const idVec3 &normal  = dmapGlobals.mapPlanes[ side->planenum ].Normal( );
+	const node_t *exposed = NULL;
+	for ( const uPortal_t *portal = leaf->portals; portal; ) {
+		const uPortal_t *p	= portal;
+		const int		 in = p->nodes[ 1 ] == leaf;
+		portal				= p->next[ in ];
+		const node_t *other = p->nodes[ in ^ 1 ];
+		if ( !p->onnode || other->opaque || !p->winding )
+			continue;
+		const int	   planeNum = p->onnode->planenum ^ ( in ^ 1 );
+		const idPlane &cap		= dmapGlobals.mapPlanes[ planeNum ];
+		if ( normal * cap.Normal( ) < 0.99f || ( planeNum >> 1 ) == ( side->planenum >> 1 ) )
+			continue;
+		int i = 0;
+		for ( ; i < w->GetNumPoints( ); ++i )
+			if ( idMath::Fabs( cap.Distance( ( *w )[ i ].ToVec3( ) ) ) <= ON_EPSILON )
+				break;
+		if ( i == w->GetNumPoints( ) )
+			continue;
+		float distance;
+		// A split portal may expose just the edge of a wide terrain face.
+		// Test the reverse projection as well when its center is covered.
+		if ( ( !p->winding->RayIntersection( cap, w->GetCenter( ), normal, distance ) || distance <= 0 ) &&
+			 ( !w->RayIntersection( dmapGlobals.mapPlanes[ side->planenum ], p->winding->GetCenter( ), -normal,
+									distance ) ||
+			   distance <= 0 ) )
+			continue;
+		bool hidden = false;
+		for ( const uBrush_t *part = leaf->brushlist; part; part = part->next ) {
+			const uBrush_t *brush = part->original;
+			if ( !part->opaque || !brush )
+				continue;
+			for ( int j = 0; j < brush->numsides; ++j ) {
+				const side_t &boundary = brush->sides[ j ];
+				if ( boundary.planenum != planeNum || !boundary.material )
+					continue;
+				if ( boundary.material->IsDrawn( ) )
+					return NULL;
+				hidden = true;
+			}
+		}
+		if ( hidden ) {
+			if ( exposed && exposed->area != other->area )
+				return NULL;
+			exposed = other;
+		}
+	}
+	return exposed;
+}
+
 /*
 ====================
 ClipSideByTree_r
@@ -510,7 +569,7 @@ static void ClipSideByTree_r( idWinding *w, side_t *side, node_t *node, bool tra
 	if ( trace ) {
 		TraceClipWinding( side, w, node->opaque ? "opaque" : "open" );
 	}
-	if ( !node->opaque && PrepareVisibleFragment( *w ) ) {
+	if ( ( !node->opaque || ExposedThroughCaulk( node, side, w ) ) && PrepareVisibleFragment( *w ) ) {
 		if ( !side->visibleHull ) {
 			side->visibleHull = w->Copy();
 		}
@@ -791,12 +850,13 @@ static void PutWindingIntoAreas_r( uEntity_t *e, const idWinding *w, side_t *sid
 	}
 
 	// if opaque leaf, don't add
-	if ( node->area >= 0 && !node->opaque ) {
+	const node_t *visible = node->opaque ? ExposedThroughCaulk( node, side, w ) : node;
+	if ( visible && visible->area >= 0 ) {
 		mapTri_t	*tri;
 
-		MarkSkyArea( e, side, node->area );
+		MarkSkyArea( e, side, visible->area );
 		tri = TriListForSide( side, w );
-		AddTriListToArea( e, tri, side->planenum, node->area, &side->texVec, TEXVEC_SIDE );
+		AddTriListToArea( e, tri, side->planenum, visible->area, &side->texVec, TEXVEC_SIDE );
 	}
 }
 
