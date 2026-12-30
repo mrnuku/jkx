@@ -98,7 +98,8 @@ def _encounters(doc):
         doc.events[event].append({"op": "setState", "values": {"jk.modifiers": False}})
 
     def caption(name, key, box, color, size=17, align="center"):
-        return label(name, f"#str_{key}", {**box, **typeface("profont", size, 27, color),
+        return label(name, f"#str_{key}", {"white-space": keyword("nowrap"), "overflow": keyword("hidden"),
+                     "text-overflow": keyword("ellipsis"), **box, **typeface("profont", size, 27, color),
                      "text-align": keyword(align), "pointer-events": keyword("none")})
 
     def control(name, text):
@@ -117,7 +118,8 @@ def _encounters(doc):
         start = int(field == "density")
         doc.state[state] = {"type": "number", "initial": start}
         box = absolute(left=82, top=90 + i*50, width=495, height=30)
-        text = caption(name + "-caption", 989984+i, absolute(left=12, top=0, width=293, height=27), ink, 16, "left")
+        # Leave space before the value column at x=282, even for long translations.
+        text = caption(name + "-caption", 989984+i, absolute(left=12, top=0, width=264, height=27), ink, 16, "left")
         children = [classic_menu.highlight(name + "-light", {**FULL, "opacity": number(0)}), text]
         if keys:
             entries = [(f"#str_{key}", index) for index, key in enumerate(keys, start)]

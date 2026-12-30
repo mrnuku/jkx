@@ -44,6 +44,7 @@ def dropdown(doc, panel, name, verb, entries, selected, children, caption, gamep
         props = part["properties"]
         if part["id"].endswith("-label"):
             props.update(ui.typeface("profont", 15, CHOICE_OPTION_H, [.87, .92, 1, 1]))
+            props["text-overflow"] = ui.keyword("ellipsis")
         elif part["id"].endswith("-highlight"):
             props["background-color"] = ui.colour([.14, .31, .75, .85])
         elif part["id"].endswith("-selected"):
@@ -52,8 +53,11 @@ def dropdown(doc, panel, name, verb, entries, selected, children, caption, gamep
             if path["id"] == "body":
                 path.update(fill=ui.solid(ui.rgb("#06092c")),
                             stroke=ui.stroke(ui.solid(ui.rgb("#6773ed")), 1))
-    children.append(caption(name + "-value", 229974, rect(left, 0, width, 18), [.4, .94, 1, 1],
-                            13 if gameplay else 16, "left" if gameplay else "right"))
+    value = caption(name + "-value", 229974, rect(left, 0, width, 18), [.4, .94, 1, 1],
+                    13 if gameplay else 16, "left" if gameplay else "right")
+    value["properties"].update({"white-space": ui.keyword("nowrap"), "overflow": ui.keyword("hidden"),
+                                "text-overflow": ui.keyword("ellipsis")})
+    children.append(value)
     children.append(ui.vector(name + "-arrow", {**rect(left + width + (3 if gameplay else 6), 6, 9, 6), "pointer-events": ui.keyword("none")},
                               [ui.path("down", [(0, 0), (12, 0), (6, 7)], fill=ui.solid([1, .7, .12, 1]))]))
     children.append(popup)
