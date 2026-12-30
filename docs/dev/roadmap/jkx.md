@@ -281,10 +281,15 @@ isolated profiles and English menus.
 The [screen inventory](../jkx-classic-screens.md) covers 94 routes or
 states across 72 documents, including nine touch variants. The inventory
 counts live observations, isolated fixtures and pending checks from the
-individual rows. Two separate hosts
-(native Game Options and the Strogg wristcomm) have no confirmed
-independent Classic entry. Each row links to the responsible code.
+individual rows. The Strogg wristcomm is the only separate host without
+a confirmed Classic entry. Each row links to the responsible code.
 Run `python tools/tests/jkx_classic_screens.py` to check the register.
+
+Run `tools/tests/jkx_ui_advanced.py --q4 <retail-root>` for Settings →
+Advanced. The native Game Options page opens on Auto Reload on desktop
+and General on the touch layout. On all four homes Back now restores
+Advanced, then the invoking Settings control. Previously the first Back
+focused the adjacent Classic Game Options tab, which has a different action.
 
 Run `tools/tests/jkx_ui_loading.py --q4 <retail-root>` for the seven
 720p Vulkan loading pairs. The four SP processes presented 59–61 startup

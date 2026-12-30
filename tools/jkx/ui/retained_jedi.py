@@ -2321,8 +2321,11 @@ def setup_pages(doc, stock_nodes):
             focus.append({"op": "if", "condition": _s("jk.player"),
                           "then": [{"op": "focus", "control": prefix + "player"}]})
         for section in ("controls", "display", "game", "audio"):
+            # The engine's Game subpage opens from Advanced. The Classic
+            # Game Options control changes panels within this document.
+            origin = "native" if section == "game" else section
             focus.append({"op": "if", "condition": _s("from_" + section),
-                          "then": [{"op": "focus", "control": prefix + section}]})
+                          "then": [{"op": "focus", "control": prefix + origin}]})
         doc.events["onActivate"].append({"op": "if", "condition": visible, "then": focus})
     pages.extend(video_warning(doc, _s("jk.defer"), _s("jk.defer"), setup=True))
     return pages

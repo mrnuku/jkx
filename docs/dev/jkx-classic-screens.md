@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 92 · **Fixture** 0 · **Unverified** 0 · **Separate** 2
+**Live** 93 · **Fixture** 0 · **Unverified** 0 · **Separate** 1
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) [overlays](roadmap/jkx.md#ui6-gameplay-overlays) and [qualification](roadmap/jkx.md#ui7-evidence-and-limits). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -81,7 +81,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | SP | Caption lines | `hud/subtitles` | `tint0` | [Subtitles](../../src/game/gamesys/Subtitles.inl) | Live UI6 — Kejim Post only. Compare Academy dialogue and expiry. |
 | All | Startup before title selection | `loading/initialization` | `step` | [RetainedUI](../../src/ui/RetainedUI.cpp) | Live UI7 — Startup submitted steps 4–6 on both campaign launches. Repeat without title banks at release setup. |
 | MP | Spectator and follow ownership | `hud/status_duel` | `phase` | [Match](../../src/game/jkx/mp/hud/Match.inl) | Live UI6/7 — Run --foundations on FFA Raven and FFA2. Follow across restart and reconnect. |
-| All | Native Game Options | `menu/settings/game` † | `game.crosshair` | [Session_menu](../../src/framework/Session_menu.cpp) | Separate — Trace the native settings route on desktop and touch. Classic Gameplay uses jk.options. |
+| All | Native Game Options | `menu/settings/game` † | `game.crosshair` | [Session_menu](../../src/framework/Session_menu.cpp) | Live UI7 — Settings → Advanced opened Game Options from all four homes. Back restored Advanced then Settings on desktop and touch. Classic Gameplay uses jk.options. |
 | SP | Strogg wristcomm | `hud/remastered_objectives_strogg` | `hud.width` | [RetainedHud](../../src/ui/RetainedHud.cpp) | Separate — Open both datapads and check the GUI path. Neither campaign requires a Strogg host. |
 | JK2 | Outcast meters and datapad | `hud/status_outcast` | `padPage` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Compare scaled SP and MP dials and open the datapad. |
 | JK3 | Academy meters | `hud/status_academy` | `hud.scale` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Compare scaled SP and MP dials and restore Classic after Stock. |
