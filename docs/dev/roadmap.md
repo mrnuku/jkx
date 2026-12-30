@@ -355,7 +355,7 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
-[Classic UI rework UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign) has completed UI0–UI6 and the UI7 four-variant screen audit under JKX-R05. The [screen inventory](jkx-classic-screens.md) records remaining live and physical input checks.
+[Classic UI rework UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign) completed under JKX-R05. The [screen inventory](jkx-classic-screens.md) records 93 live entries and one separate host. [Qualification limits](roadmap/jkx.md#ui7-evidence-and-limits) cover physical input and unavailable services.
 
 [Enhanced Encounters E0–E8](roadmap/jkx.md#enhanced-encounters-campaign) is complete for JK2SP and JK3SP under JKX-R05. Original encounters remain the default.
 

@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0–UI6 complete under JKX-R05. UI7 live qualification in progress.** See
+**UI0–UI7 complete under JKX-R05.** See
 [UI7 evidence and limits](#ui7-evidence-and-limits) for unverified routes.
 Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
@@ -460,6 +460,22 @@ With `--cancel` both titles rejected the password, admitted no client
 and returned focus to Play. Reopening Join succeeded in each title.
 Physical typing and interrupted transfers remain open.
 
+Run `python tools/tests/jkx_ui_demos.py --q4 <retail-root>` for Play →
+Demos. Both clients recorded eight seconds, disconnected, selected
+their own recording in the list and started playback through Play.
+The fixture then paused, resumed and stopped playback by command.
+The clock advanced from 1,386 to 2,119 ms on FFA Raven and from
+1,384 to 2,117 ms on FFA2. Both restored gravity 790 and knockback
+875 set after joining. In an earlier run the recording itself contained
+gravity 800 when the host set 790 before joining. Check the initial
+sync in `AsyncClient.cpp` separately from playback.
+
+The disconnected browser previously rejected both map-scoped cvars.
+Demo preflight recognizes their declarations. Playback and keyframe
+restore require actual network authority after worldspawn before
+applying the deferred values. `tools/tests/multiview_demo.py` checks
+both paths structurally. Only POV playback was exercised live.
+
 Run `python tools/tests/jkx_ui_equipment.py --q4 <retail-root>` for
 in-match edits. On staged 720p Vulkan, Pause → Player selected the second
 visible portrait on FFA Raven and FFA2. Kyle changed to Imperial Worker
@@ -696,8 +712,10 @@ abort separate. For both MP titles, repeat with an HTTP-enabled client,
 a pure loopback server and a referenced test pack served slowly over
 localhost. Press Escape during progress. Check for one cancellation,
 no late progress redraw and a working reconnect.
-Recheck the UI3 Vulkan vertex ring warnings during campaign
-entry separately from the home captures. This audit does not certify
+Repeating `jkx_ui_campaign_cycle.py --home jk3sp --source home`
+with the retail root in English and Italian showed both Vulkan vertex
+rings growing to 32 MiB without the earlier UI3 skipped-draw warnings.
+This audit does not certify
 every screen in every language or establish complete retail equivalence.
 
 ## Enhanced Encounters campaign

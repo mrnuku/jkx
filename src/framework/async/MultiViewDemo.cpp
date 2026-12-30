@@ -586,7 +586,9 @@ static bool MVD_ReadDict( idFile *file, idDict &dict, idStr &error ) {
 }
 
 static bool MVD_ValidateSyncedCVars( const idDict &recorded, idStr &error ) {
-	const idDict *networkSynced = cvarSystem->MoveCVarsToDict( CVAR_NETWORKSYNC );
+	// Browsing a recording from the menu precedes the map's choice of
+	// synchronized settings. Check the active flags again after worldspawn.
+	const idDict *networkSynced = cvarSystem->MoveCVarsToDict( CVAR_NETWORKSYNC | CVAR_MAPNETWORKSYNC );
 	if ( networkSynced == NULL ) {
 		error = "could not enumerate network-synchronized cvars";
 		return false;
@@ -598,6 +600,26 @@ static bool MVD_ValidateSyncedCVars( const idDict &recorded, idStr &error ) {
 				kv != NULL ? kv->GetKey().c_str() : "<invalid>" );
 			return false;
 		}
+	}
+	return true;
+}
+
+static bool MVD_ApplyMapCVars( const idDict &recorded, idStr &error ) {
+	idDict deferred;
+	for ( int i = 0; i < recorded.GetNumKeyVals( ); i++ ) {
+		const idKeyValue *kv	  = recorded.GetKeyVal( i );
+		const idCVar	 *setting = cvarSystem->Find( kv->GetKey( ) );
+		if ( !setting || ( setting->GetFlags( ) & ( CVAR_NETWORKSYNC | CVAR_PRIVATE ) ) != CVAR_NETWORKSYNC ) {
+			error = va( "MVD cvar '%s' is not synchronized on this map", kv->GetKey( ).c_str( ) );
+			return false;
+		}
+		if ( setting->GetFlags( ) & CVAR_MAPNETWORKSYNC ) {
+			deferred.Set( kv->GetKey( ), kv->GetValue( ) );
+		}
+	}
+	if ( !cvarSystem->SetCVarsFromDictByFlags( deferred, CVAR_NETWORKSYNC ) ) {
+		error = "Invalid synchronized MVD map settings";
+		return false;
 	}
 	return true;
 }
@@ -3643,6 +3665,9 @@ bool idMultiViewDemo::ApplyPlaybackNetworkState( const record_t &networkState, c
 
 	cvarSystem->SetCVarsFromDictByFlags( sessLocal.mapSpawnData.syncedCVars, CVAR_NETWORKSYNC );
 	sessLocal.ExecuteMapChange();
+	if ( !MVD_ApplyMapCVars( sessLocal.mapSpawnData.syncedCVars, lastError ) ) {
+		return false;
+	}
 	game->SetDemoState( DEMO_PLAYING, !clientView, false );
 	for ( int i = 0; i < MAX_ASYNC_CLIENTS; i++ ) {
 		game->SetUserInfo( i, sessLocal.mapSpawnData.userInfo[i], true );
@@ -4215,6 +4240,9 @@ bool idMultiViewDemo::JumpToKeyframe( int index, bool &worldReset ) {
 	sessLocal.numClients = 0;
 	cvarSystem->SetCVarsFromDictByFlags( sessLocal.mapSpawnData.syncedCVars, CVAR_NETWORKSYNC );
 	sessLocal.ExecuteMapChange();
+	if ( !MVD_ApplyMapCVars( sessLocal.mapSpawnData.syncedCVars, lastError ) ) {
+		return false;
+	}
 	game->SetDemoState( DEMO_PLAYING, true, false );
 	for ( int i = 0; i < MAX_ASYNC_CLIENTS; i++ ) {
 		game->SetUserInfo( i, sessLocal.mapSpawnData.userInfo[i], true );

@@ -239,6 +239,12 @@ def validate_container() -> None:
         "MVD network-cvar allowlist",
     )
     require(synced_cvars, "FindKey( kv->GetKey() )", "MVD network-cvar allowlist")
+    require(synced_cvars, "CVAR_NETWORKSYNC | CVAR_MAPNETWORKSYNC", "MVD map-scoped preflight")
+    require(synced_cvars, "( CVAR_NETWORKSYNC | CVAR_PRIVATE ) ) != CVAR_NETWORKSYNC",
+            "MVD map authority after worldspawn")
+    require(synced_cvars, "SetCVarsFromDictByFlags( deferred, CVAR_NETWORKSYNC )", "MVD deferred authority")
+    if source.count("sessLocal.ExecuteMapChange();\n\tif ( !MVD_ApplyMapCVars(") != 2:
+        raise AssertionError("MVD initial playback and keyframe seek must recheck map authority")
     require(
         synced_cvars,
         "contains non-network cvar",
