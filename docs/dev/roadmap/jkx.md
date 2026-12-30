@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0, IB1 and IB3–IB7 complete, IB2 in qualification, IB8–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0, IB1 and IB3–IB8 complete, IB2 in qualification, IB9–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -49,7 +49,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB5 | IB4 | Complete. Derive cinematic cast, props, skins, attachments and clip requirements from authored roles and script dependencies. Replace cockpit, walkway and ceremony recognition by name or field count. Verify player substitution and separate cinematic and gameplay actors in both campaigns. |
 | IB6 | IB3, IB4 | Complete. Apply skill exclusions independently of trigger flags. Preserve player, NPC, use-button, facing, inactive and one-shot conditions, delays and target fan-out. Recheck NS Starpad's hangar switch and Cairn Assembly's Kyle conversation. |
 | IB7 | IB4, IB6 | Complete. Bind surviving non-NPC spawn and use callbacks, parameters and target chains on movers, doors, breakables, props and machinery. Preserve temporary navigation entity removal. Recheck conditional receivers at IB10–IB11. |
-| IB8 | IB5, IB7 | Resolve ROFF paths and receivers from scripts and map data. Preserve multiple tracks, ordering, waits and independent playback. Compare Kejim hall movers, crystal and flight sequences with existing output and exercise Academy motion. |
+| IB8 | IB5, IB7 | Complete. Resolve ROFF paths and receivers from scripts and map data. Preserve multiple tracks, ordering, waits and independent playback. Compare Kejim hall movers, crystal and flight sequences with existing output and exercise Academy motion. |
 | IB9 | IB1–IB8 | Remove superseded Kejim and Yavin adapters after comparing the generic paths. Audit numeric Jan and crystal use setters, actor-name tests, camera indices, brush counts and motion tables. Preserve explicit clearing and proven title-specific behavior. |
 | IB10 | IB9 | Re-export affected content for both titles, validate the full catalog and compare loose and packed results against IB0. Explain each remaining finding by source, owner and reproducible check. Fail on new unexplained losses. |
 | IB11 | IB10 | Load every scripted map in isolated Vulkan sessions. Exercise representative trigger chains, companion movement, cinematics, combat callbacks, interruption, save/load and cold campaign travel in both games. Record structural, compilation and live evidence separately. |
@@ -274,6 +274,38 @@ guard script, reached 2,000 health and accepted a cinematic order through
 its alias in both titles. The staged and linked game DLLs matched
 (SHA-256 `DDC0FC0CABFF576242CDC0076E9DD057A0F92A6134D02DBDE1E5902A81C23BC0`).
 These fixtures qualify shared execution. Retail sequence checks remain at IB11.
+
+IB8 receiver-local ROFF playback. The native compiler records PLAY paths
+and the enclosing AFFECT or callback owner. Map linking attaches each
+distinct path once per receiver and preserves aliases, intervals, samples
+and notes. The former hall brush indices, crystal clip lengths and flight
+slot tables no longer select motions. Flybys own their source IDs directly.
+Eleven moving ships previously had a second breakable receiver across Artus
+Topside, Yavin Canyon, T3 Byss and Vjun 1. The escort remains a passive mover.
+
+Focused loose comparison against the prior stage used the authored source
+entity and path, resolving the old numeric slots before comparing calls.
+All 133 PLAY calls retained their order across those four maps, Kejim Post,
+Kejim Base and T2 Wedge. All 59 tracks on 43 receivers matched the prior
+8,908 frames, including intervals, positions, angles and notes. Kejim Post
+retained 22 hall tracks, including the joined breakable. Kejim Base retained
+both crystal paths. T2 Wedge retained the two 440-frame introductions and
+six routes each on the bomber and effect. A subsequent writer correction
+removed a duplicate origin key on the moving breakable. The native RBSP
+fixture checks that final output. Refresh maps and scripts together at IB10.
+Keep unrelated missing callback and asset diagnostics in the catalog review.
+
+Release RBSP, Raven text, logical fixtures, fresh clangd diagnostics and
+the include audit passed. In hidden Vulkan on Pit and Yavin1b,
+`tools/tests/jkx_roff_tracks.py` verified replacement of a running track,
+independent playback across a script flush, completion waits on a mover
+and a prop, and replay. Both runs ended at relative offsets (32, 24, 0)
+and (0, 0, 18). At test time the staged and linked DLLs matched (SHA-256
+`90BF09F44EB9D54FB49DEB04DCB576CC407E9427A4B75085FD9F2779A7D97610`).
+The final Release restage after the pivot fix also matched the linked DLL
+(SHA-256 `38B46F66E6CCD2C7EC999C1A3DE16CBB31E2A88B05E6AE7DE8831B9DCD0708F4`).
+These live checks used controlled receivers. Recheck authored sequences
+and persistence at IB11.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,
